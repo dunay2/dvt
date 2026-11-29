@@ -76,12 +76,6 @@ export function ShellProjectMenuTemplate({
         onCloseAutoFocus={onCloseAutoFocus}
       >
         <DropdownMenuLabel>{copy.projectSettings}</DropdownMenuLabel>
-        <DropdownMenuItem asChild>
-          <Link to="/projects">
-            <FolderCog aria-hidden="true" className={topAppBarClasses.menuItemIcon} />
-            {copy.manageProjects}
-          </Link>
-        </DropdownMenuItem>
         <div data-slot="shell-menu-workspace-context" className={topAppBarClasses.menuContextBody}>
           <div data-slot="shell-workspace-deployment-context" className={styles.workspaceField}>
             <span className={topAppBarClasses.contextLabel}>{copy.deploymentScope}</span>
@@ -105,6 +99,12 @@ export function ShellProjectMenuTemplate({
           </>
         ) : null}
         <DropdownMenuSeparator />
+        <DropdownMenuItem asChild>
+          <Link to="/projects">
+            <FolderCog aria-hidden="true" className={topAppBarClasses.menuItemIcon} />
+            {copy.manageProjects}
+          </Link>
+        </DropdownMenuItem>
         <DropdownMenuItem data-slot="shell-new-project-command" onSelect={onNewProject}>
           <FolderPlus aria-hidden="true" className={topAppBarClasses.menuItemIcon} />
           {newProjectLabel}
