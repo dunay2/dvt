@@ -55,15 +55,14 @@ export function registerBrowserRoutingGestures(): void {
     });
 
     it.each([
-      ['dbt-project-preview-run-live', 'visitProjectWithRequestObservations'],
+      ['dbt-project-preview-run-live', 'inspectProjectExecutionTarget'],
       ['dbt-project-yaml-description-edit-live', 'openModelWorkbench'],
     ])('targets the real title for dbt inspection in %s', (name, symbol) => {
       const ast = browserModules.get(resolve(`cypress/e2e/dbt/${name}.cy.ts`))!;
-      expect(ast.getText()).toContain('graph-node-card-title');
       const declaration = ast.statements.find(
         (statement) => ts.isFunctionDeclaration(statement) && statement.name?.text === symbol
       );
-      expect(declaration).toBeDefined();
+      expect(declaration?.getText()).toContain('graph-node-card-title');
       expect(ast.getText()).not.toMatch(/canvas-node-shell[^;]*\.dblclick\(\)/u);
       if (name === 'dbt-project-preview-run-live') {
         expect(ast.getText()).not.toContain('Order Summary Model');
@@ -100,7 +99,7 @@ export function registerBrowserRoutingGestures(): void {
     });
 
     it('fits and focuses a visible node before an unforced context selection gesture', () => {
-      const ast = browserModules.get(resolve('cypress/support/canvasExecutionSelection.ts'))!;
+      const ast = browserModules.get(resolve('cypress/support/canvasNodeInteraction.ts'))!;
       const declaration = ast.statements.find(
         (statement) =>
           ts.isFunctionDeclaration(statement) && statement.name?.text === 'openCanvasNodeOperations'
