@@ -87,6 +87,35 @@ authenticated users who have tenant scope but no effective project/workspace.
 
 ## Transitions
 
+### Projects management
+
+The project folder opens the protected `/projects` surface from its existing menu.
+The page uses `ListProjects` for project identity and `CreateProject` through the
+existing creation dialog. Browsing a project changes only the visible detail.
+Opening an environment uses `SelectWorkspaceScope`, and Canvas opens after the
+scope command returns an accepted receipt. Recent selection is a bounded browser
+preference projected against the current catalog and grants.
+
+```mermaid
+flowchart LR
+  Menu[Project menu] --> Page[Projects]
+  Catalog[ListProjects] --> Page
+  Page --> Detail[Inspect selected project]
+  Grants[Granted workspace scopes] --> Detail
+  Detail --> Open[Open chosen environment]
+  Open --> Selection[SelectWorkspaceScope]
+  Selection -->|Accepted| Canvas[Canvas]
+  Detail -->|Exact active environment| Data[Workspace files and warehouse connections]
+```
+
+The repository view reads the workspace file catalog for dbt configuration and
+links to Code. The connections view reads the active environment and links to
+Canvas for management. Pending, failed and empty catalogues have distinct
+presentation. An inactive environment does not trigger requests that would
+otherwise use the ambient workspace. Same project IDs in separate organizations
+remain separate identities. The existing selector and snapshot commands remain
+available from the menu.
+
 ```mermaid
 stateDiagram-v2
   [*] --> PublicLogin: unauthenticated protected route

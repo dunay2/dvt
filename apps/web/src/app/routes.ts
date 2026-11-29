@@ -32,6 +32,7 @@ import SqlView from './views/SqlView';
 
 const SemanticWorkbenchLab = lazy(() => import('./labs/SemanticWorkbenchLab'));
 const RelationalCompositionLab = lazy(() => import('./labs/RelationalCompositionLab'));
+const ProjectsView = lazy(() => import('./views/projects/ProjectsView'));
 
 function normalizeChildPath(path: string): string {
   return path.startsWith('/') ? path.slice(1) : path;
@@ -157,6 +158,12 @@ function createPluginRoute(
 function createStaticShellRoutes(pluginRoutePaths: ReadonlySet<string | undefined>): RouteObject[] {
   return [
     {
+      id: 'shell.projects',
+      path: 'projects',
+      component: ProjectsView,
+      routeHandle: createStaticShellRouteHandle('Projects'),
+    },
+    {
       id: 'shell.sql',
       path: 'sql',
       component: SqlView,
@@ -180,10 +187,10 @@ function createStaticShellRoutes(pluginRoutePaths: ReadonlySet<string | undefine
       id: route.id,
       path: route.path,
       handle: route.routeHandle,
-      element: withRouteBootstrapBoundary(
-        route.id,
-        route.routeHandle,
-        createElement(route.component)
+      element: createElement(
+        Suspense,
+        { fallback: createElement(PluginRouteFallback) },
+        withRouteBootstrapBoundary(route.id, route.routeHandle, createElement(route.component))
       ),
     }));
 }

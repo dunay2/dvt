@@ -17,6 +17,7 @@ export type ShellTopBarCopy = {
   readonly aboutBuildDateLabel: string;
   readonly aboutBuildDateUnavailable: string;
   readonly projectSettings: string;
+  readonly manageProjects: string;
   readonly workspacePanels: string;
   readonly globalNavigation: string;
   readonly workspaceContext: string;
@@ -83,6 +84,7 @@ const COPY_BY_KEY: Record<keyof ShellTopBarCopy, LocalizableString> = {
   aboutBuildDateLabel: { key: 'shell.about.buildDateLabel', fallback: 'Build date' },
   aboutBuildDateUnavailable: { key: 'shell.about.buildDateUnavailable', fallback: 'Not published' },
   projectSettings: { key: 'shell.projectSettings', fallback: 'Project properties' },
+  manageProjects: { key: 'shell.manageProjects', fallback: 'Manage projects' },
   workspacePanels: { key: 'shell.workspacePanels', fallback: 'Panels' },
   globalNavigation: { key: 'shell.globalNavigation', fallback: 'Navigation' },
   workspaceContext: { key: 'shell.workspaceContext', fallback: 'Workspace context' },
@@ -185,6 +187,7 @@ const COPY_ES: ShellTopBarCopy = {
   aboutBuildDateLabel: 'Fecha de build',
   aboutBuildDateUnavailable: 'No publicada',
   projectSettings: 'Propiedades del proyecto',
+  manageProjects: 'Gestionar proyectos',
   workspacePanels: 'Paneles',
   globalNavigation: 'Navegación',
   workspaceContext: 'Contexto del proyecto',
@@ -257,6 +260,7 @@ export function resolveShellTopBarCopy(locale?: string): ShellTopBarCopy {
     aboutBuildDateLabel: resolveString(COPY_BY_KEY.aboutBuildDateLabel, locale),
     aboutBuildDateUnavailable: resolveString(COPY_BY_KEY.aboutBuildDateUnavailable, locale),
     projectSettings: resolveString(COPY_BY_KEY.projectSettings, locale),
+    manageProjects: resolveString(COPY_BY_KEY.manageProjects, locale),
     workspacePanels: resolveString(COPY_BY_KEY.workspacePanels, locale),
     globalNavigation: resolveString(COPY_BY_KEY.globalNavigation, locale),
     workspaceContext: resolveString(COPY_BY_KEY.workspaceContext, locale),

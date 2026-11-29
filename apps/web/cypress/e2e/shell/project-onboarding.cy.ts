@@ -15,6 +15,7 @@ import {
 import {
   E2E_PROJECT_WORKSPACE,
   E2E_WORKSPACE_SESSION,
+  visitWithE2eWorkspaceSession,
   stubShellBootstrapApis,
 } from '../../support/workspaceSession';
 
@@ -137,5 +138,77 @@ describe('Project onboarding first-use flow', () => {
     cy.contains('src_orders').should('not.exist');
     cy.contains('model_orders').should('not.exist');
     cy.contains('orders_dashboard').should('not.exist');
+  });
+});
+
+const ALTERNATE_PROJECT = {
+  ...E2E_PROJECT_WORKSPACE,
+  projectId: 'inventory-project',
+  projectName: 'Inventory workspace',
+  environmentId: 'dev',
+};
+
+function stubProjectManagement(): void {
+  stubShellBootstrapApis({
+    projectIds: [E2E_PROJECT_WORKSPACE.projectId, ALTERNATE_PROJECT.projectId],
+  });
+  stubRuntimeCapabilities();
+  stubE2eJsonApi('GET', '/workspace/context', {
+    defaultWorkspace: E2E_PROJECT_WORKSPACE,
+    availableWorkspaces: [
+      E2E_PROJECT_WORKSPACE,
+      ALTERNATE_PROJECT,
+      { ...ALTERNATE_PROJECT, environmentId: 'test' },
+    ],
+    deploymentScope: { targetAdapter: 'temporal', availableTargetAdapters: ['temporal'] },
+  });
+  stubE2eJsonApi('GET', '/projects', {
+    tenants: [{ tenantId: E2E_WORKSPACE_SESSION.tenantId, canCreateProject: true }],
+    projects: [
+      {
+        tenantId: E2E_PROJECT_WORKSPACE.tenantId,
+        projectId: E2E_PROJECT_WORKSPACE.projectId,
+        name: E2E_PROJECT_WORKSPACE.projectName,
+        environmentIds: [E2E_PROJECT_WORKSPACE.environmentId],
+      },
+      {
+        tenantId: ALTERNATE_PROJECT.tenantId,
+        projectId: ALTERNATE_PROJECT.projectId,
+        name: ALTERNATE_PROJECT.projectName,
+        environmentIds: ['dev', 'test', 'prod'],
+      },
+    ],
+    integrityFindings: [],
+  });
+  stubE2eJsonApi('GET', '/workspace/warehouse/connections', []);
+  stubStatefulCanvasDraftAuthoring({ emptyCanvas: true, canvasKind: 'transformation' });
+}
+
+describe('Projects management', () => {
+  it('inspects a new project without switching until a granted environment is opened', () => {
+    cy.viewport(1400, 900);
+    stubProjectManagement();
+    visitWithE2eWorkspaceSession('/canvas');
+
+    cy.get('[data-slot="shell-workspace-menu-trigger"]').click();
+    cy.contains('[role="menuitem"]', /Manage projects|Gestionar proyectos/).click();
+    cy.location('pathname').should('eq', '/projects');
+
+    const screen = '[data-slot="projects-screen"]';
+    cy.get(screen).find('[data-slot="projects-empty-connections"]').should('exist');
+    cy.get(screen).contains('button', ALTERNATE_PROJECT.projectName).click();
+    cy.get(screen).find('h2').should('have.text', ALTERNATE_PROJECT.projectName);
+    cy.get(screen).should('contain.text', E2E_PROJECT_WORKSPACE.projectName);
+    cy.get(screen).find('option[value="prod"]').should('not.exist');
+    cy.get(screen).find('[data-slot="projects-empty-connections"]').should('not.exist');
+
+    cy.get(screen).find('select').select('test');
+    cy.get(screen)
+      .contains('button', /Open project|Abrir proyecto/)
+      .click();
+    cy.location('pathname').should('eq', '/canvas');
+    cy.get('[data-slot="shell-workspace-menu-trigger"]')
+      .invoke('attr', 'aria-label')
+      .should('include', ALTERNATE_PROJECT.projectName);
   });
 });
