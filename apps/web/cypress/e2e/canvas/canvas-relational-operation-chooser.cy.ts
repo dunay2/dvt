@@ -73,12 +73,12 @@ describe('Canonical operation discovery', () => {
     cy.get('[data-slot="dvt-select-operation-inner-join"]').click();
     connectDiscoveredJoin();
     cy.get('[data-operator="join"]').click();
-    cy.get('[aria-label="Editar condición"]').click();
-    cy.get('[aria-label="Tipo del operando derecho"]').select('literal');
-    cy.get('[aria-label="Valor literal del operando derecho"]').type('1');
-    cy.get('[aria-label^="Añadir función"]').should('not.exist');
-    cy.get('[aria-label="Comparador de la condición"]').select('not_equal');
-    cy.contains('button', 'Guardar condición').click();
+    cy.get('[data-slot="join-condition-edit"]').click();
+    cy.get('[aria-label="Right operand type"]').select('literal');
+    cy.get('[aria-label="Right operand literal value"]').type('1');
+    cy.get('[aria-label^="Add function"]').should('not.exist');
+    cy.get('[data-slot="join-condition-comparator"]').select('not_equal');
+    cy.get('[data-slot="join-condition-save"]').click();
     cy.then(() => expect(semanticWrites('join-transform')).to.have.length(0));
     cy.get('[data-slot="canvas-relational-tree-apply"]').click();
     cy.wrap(null, { timeout: 20_000 }).should(() =>
@@ -110,8 +110,8 @@ describe('Canonical operation discovery', () => {
     cy.get('[data-slot="dvt-select-operation-inner-join"]').click();
     connectDiscoveredJoin();
     cy.get('[data-operator="join"]').click();
-    cy.get('[aria-label="Editar condición"]').click();
-    cy.get('[aria-label="Tipo de dato de la condición"]').should('have.value', 'i64');
+    cy.get('[data-slot="join-condition-edit"]').click();
+    cy.get('[aria-label="Condition data type"]').should('have.value', 'i64');
     cy.get('[data-slot="canvas-relational-tree-apply"]').click();
     cy.wrap(null, { timeout: 20_000 }).should(() =>
       expect(semanticWrites('join-transform')).to.have.length(1)

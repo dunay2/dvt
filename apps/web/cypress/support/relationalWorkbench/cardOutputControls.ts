@@ -6,42 +6,22 @@
  * @version 1.0.0
  */
 import { getE2eApiCalls } from '../e2eApiStub';
+import { assertModelDraftIsDurable } from '../modelPersistence';
 
 import { openModelOutputs, reloadFieldSelection } from './fieldSelection';
 import { savedOutputs } from './savedOutputs';
 
-export function proveCardOutputControls(sourceCount: number): void {
-  const card = '.react-flow__node[data-id="join-transform"]';
-  const inspector = '[data-slot="canvas-model-output-inspector"]';
-  const rows = `${inspector} [data-slot="relation-output-field"]`;
-  const selected = `${inspector} [data-slot="relation-output-toggle"][data-included="true"]`;
-  const field = (name: string): string =>
-    `${rows}:has([data-slot="relation-output-toggle"][data-field-name="${name}"])`;
-  const toggle = `${field('order_id')} [data-slot="relation-output-toggle"]`;
-  let position: string;
+const card = '.react-flow__node[data-id="join-transform"]';
+const inspector = '[data-slot="canvas-model-output-inspector"]';
+const rows = `${inspector} [data-slot="relation-output-field"]`;
+const selected = `${inspector} [data-slot="relation-output-toggle"][data-included="true"]`;
+const field = (name: string): string =>
+  `${rows}:has([data-slot="relation-output-toggle"][data-field-name="${name}"])`;
+const toggle = `${field('order_id')} [data-slot="relation-output-toggle"]`;
+
+function toggleOrderId(rememberExcluded: (value: ReturnType<typeof savedOutputs>) => void): void {
   let originalRows: HTMLElement[];
   let originalToggle: HTMLElement;
-  let baseline: ReturnType<typeof savedOutputs>;
-  const expectSavedOrder = (names: string[], action: string): void => {
-    cy.wrap(null, { timeout: 20_000 }).should(() => {
-      expect(getE2eApiCalls('/workspace/graph/draft').at(-1)?.method).to.equal('GET');
-      const result = savedOutputs();
-      expect(result.operands.length).to.equal(sourceCount);
-      expect(
-        result.outputs.slice(0, 3).map((output) => output.displayName),
-        action
-      ).to.deep.equal(names);
-      if (baseline != null) {
-        expect(result.operands).to.deep.equal(baseline.operands);
-        expect(result.predicates).to.deep.equal(baseline.predicates);
-      }
-    });
-  };
-
-  cy.get(card).then(($card) => {
-    position = $card[0]!.style.transform;
-  });
-  openModelOutputs();
   cy.get(inspector).then(($panel) => {
     originalRows = [
       ...$panel[0]!.querySelectorAll<HTMLElement>('[data-slot="relation-output-field"]'),
@@ -70,7 +50,7 @@ export function proveCardOutputControls(sourceCount: number): void {
       result.outputs.map((output) => output.displayName),
       'persisted fields after exclusion'
     ).not.to.include('order_id');
-    baseline = result;
+    rememberExcluded(result);
   });
   cy.get(rows).should(($rows) => {
     expect($rows.length).to.equal(originalRows.length);
@@ -83,8 +63,9 @@ export function proveCardOutputControls(sourceCount: number): void {
   cy.get(toggle).should(($toggle) =>
     expect($toggle[0], 'same inclusion control after inclusion').to.equal(originalToggle)
   );
-  expectSavedOrder(['customer_id', 'name', 'order_id'], 'reinclude');
+}
 
+function assertFieldIdentities(): void {
   cy.get(selected).should(($fields) => {
     const outputs = savedOutputs().outputs;
     for (const field of $fields) {
@@ -94,7 +75,9 @@ export function proveCardOutputControls(sourceCount: number): void {
       ).to.equal(outputs.find((output) => output.displayName === field.dataset.fieldName)?.fieldId);
     }
   });
+}
 
+function dragOrderIdBeforeCustomerId(): void {
   cy.window().then((window) => {
     const dataTransfer = new window.DataTransfer();
     cy.get(field('order_id'))
@@ -113,8 +96,38 @@ export function proveCardOutputControls(sourceCount: number): void {
       'displayed pointer order'
     ).to.deep.equal(['order_id', 'customer_id', 'name'])
   );
+}
+
+export function proveCardOutputControls(sourceCount: number): void {
+  let position: string;
+  let baseline: ReturnType<typeof savedOutputs>;
+  const expectSavedOrder = (names: string[], action: string): void => {
+    cy.wrap(null, { timeout: 20_000 }).should(() => {
+      expect(getE2eApiCalls('/workspace/graph/draft').at(-1)?.method).to.equal('GET');
+      const result = savedOutputs();
+      expect(result.operands.length).to.equal(sourceCount);
+      expect(
+        result.outputs.slice(0, 3).map((output) => output.displayName),
+        action
+      ).to.deep.equal(names);
+      expect(result.operands).to.deep.equal(baseline.operands);
+      expect(result.predicates).to.deep.equal(baseline.predicates);
+    });
+  };
+
+  cy.get(card).then(($card) => {
+    position = $card[0]!.style.transform;
+  });
+  openModelOutputs();
+  toggleOrderId((result) => {
+    baseline = result;
+  });
+  expectSavedOrder(['customer_id', 'name', 'order_id'], 'reinclude');
+
+  assertFieldIdentities();
+  dragOrderIdBeforeCustomerId();
   expectSavedOrder(['order_id', 'customer_id', 'name'], 'persisted pointer order');
-  cy.get('[data-slot="canvas-model-save-status"]').should('have.text', 'Synced');
+  assertModelDraftIsDurable();
   cy.get('[data-slot="canvas-model-tab-close"]').click();
   cy.get(card).should(($card) => expect($card[0]!.style.transform).to.equal(position));
   reloadFieldSelection();
@@ -126,9 +139,9 @@ export function proveCardOutputControls(sourceCount: number): void {
     ]);
   });
   cy.get(toggle).should('have.attr', 'data-included', 'true');
-  cy.get('[data-slot="canvas-model-save-status"]').should('have.text', 'Synced');
+  assertModelDraftIsDurable();
   cy.get(field('order_id')).focus().should('be.focused').type('{alt}{downarrow}');
   expectSavedOrder(['customer_id', 'order_id', 'name'], 'persisted keyboard order');
-  cy.get('[data-slot="canvas-model-save-status"]').should('have.text', 'Synced');
+  assertModelDraftIsDurable();
   cy.get(field('order_id')).should('be.focused');
 }

@@ -4,6 +4,7 @@ import { deriveSubstraitSchemas } from '@dvt/substrait-analysis';
 
 import { decodeDvtSubstraitSemanticDocument } from '../../../src/app/views/canvas/canvasDvtSubstraitSemanticDocument';
 import { getE2eApiCalls, installE2eApiFetchStub } from '../../support/e2eApiStub';
+import { assertModelDraftIsDurable } from '../../support/modelPersistence';
 import {
   readWorkbenchCardPosition,
   verifyCompleteTreeFit,
@@ -76,7 +77,7 @@ describe('Completed relational layout persistence', () => {
       visitWorkbenchCanvas();
       openWorkbenchModel();
       verifyCompleteTreeFit('[data-slot="canvas-relational-tree-viewport"]');
-      cy.get('[data-slot="canvas-model-save-status"]').should('contain.text', 'Synced');
+      assertModelDraftIsDurable();
       cy.then(() => expect(getE2eApiCalls('/workspace/graph/draft', 'PUT')).to.have.length(0));
       const join = '[data-slot="canvas-relational-tree-node"][data-operator="join"]';
       let relationId = '';

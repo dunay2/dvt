@@ -21,6 +21,7 @@ import { connectCanvasNodes, getVisibleCanvasNodeByCardTitle } from './canvasGra
 import { createLiveProjectThroughUi } from './liveProjectAuthoring';
 import { readLiveGraphDraft, visitWithLiveWorkspaceSession } from './liveProtectedRuntime';
 import { livePostgresDatabaseName, placeRegisteredSource } from './liveWarehouseSourceImport';
+import { assertModelDraftIsDurable } from './modelPersistence';
 import { joinWorkbenchProducers } from './relationalWorkbench/joinChain';
 import {
   connectWorkbenchProducer,
@@ -112,7 +113,7 @@ export function composePublicationModel(modelId: string): void {
     port: null,
   });
   cy.get('[data-slot="canvas-relational-tree-apply"]').should('be.enabled').click();
-  cy.get('[data-slot="canvas-model-save-status"]').should('have.text', 'Synced');
+  assertModelDraftIsDurable();
   cy.get('[data-slot="canvas-model-tab-close"]').click();
 }
 

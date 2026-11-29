@@ -2,7 +2,6 @@
 import type { CanvasDraftStatusState } from './canvasDraftStatusState';
 import { Code2 } from 'lucide-react';
 import { Button } from '../../components/ui/button';
-import { canvasViewCopy } from './copy';
 import { CanvasDraftStatusIndicator } from './CanvasDraftSaveStatus';
 import styles from './model-sql/CanvasModelSqlPanel.module.css';
 
@@ -45,11 +44,10 @@ export function CanvasModelToolbar({
         </Button>
       ) : null}
       <CanvasDraftStatusIndicator
-        status={
-          data.draftStatus.persistence === 'durable'
-            ? { tone: data.draftStatus.tone, label: canvasViewCopy.draftSavedLabel }
-            : data.draftStatus
-        }
+        status={{
+          tone: data.draftStatus.tone,
+          label: data.draftStatus.modelLabel ?? data.draftStatus.label,
+        }}
         slot="canvas-model-save-status"
         appearance="text"
         className={styles.status}

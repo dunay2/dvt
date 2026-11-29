@@ -30,15 +30,12 @@ async function changeJoinCondition(): Promise<void> {
       .click()
   );
   await act(async () =>
-    harness.container.querySelector<HTMLButtonElement>('[aria-label="Editar condición"]')!.click()
+    harness.container.querySelector<HTMLButtonElement>('[data-slot="join-condition-edit"]')!.click()
   );
   await act(async () =>
-    fireEvent.change(
-      harness.container.querySelector('[aria-label="Comparador de la condición"]')!,
-      {
-        target: { value: 'not_equal' },
-      }
-    )
+    fireEvent.change(harness.container.querySelector('[data-slot="join-condition-comparator"]')!, {
+      target: { value: 'not_equal' },
+    })
   );
 }
 
@@ -102,11 +99,13 @@ describe('Canvas Model draft protection', () => {
         .click()
     );
     await act(async () =>
-      harness.container.querySelector<HTMLButtonElement>('[aria-label="Editar condición"]')!.click()
+      harness.container
+        .querySelector<HTMLButtonElement>('[data-slot="join-condition-edit"]')!
+        .click()
     );
     await act(async () => {
       const comparison = harness.container.querySelector<HTMLSelectElement>(
-        '[aria-label="Comparador de la condición"]'
+        '[data-slot="join-condition-comparator"]'
       )!;
       comparison.value = 'not_equal';
       comparison.dispatchEvent(new Event('change', { bubbles: true }));
@@ -118,7 +117,7 @@ describe('Canvas Model draft protection', () => {
     ).not.toBeNull();
     const editor = harness.container.querySelector('[data-slot="canvas-model-editor"]');
     const comparison = harness.container.querySelector<HTMLSelectElement>(
-      '[aria-label="Comparador de la condición"]'
+      '[data-slot="join-condition-comparator"]'
     )!;
     await act(async () =>
       fireEvent.mouseDown(
@@ -221,7 +220,7 @@ describe('Canvas document selection', () => {
     }[];
     await act(async () => graphNode!.data.onOpenNode?.(fixture.transform.id));
     await changeJoinCondition();
-    await act(async () => fireEvent.click(getByText(harness.container, 'Guardar condición')));
+    await act(async () => fireEvent.click(getByText(harness.container, 'Save condition')));
     const editor = harness.container.querySelector('[data-slot="canvas-model-editor"]');
     const select = useCanvasWorkspaceMenuContributionStore.getState().contribution!.onSelectCanvas!;
     await act(async () => select(nextCanvas.id));

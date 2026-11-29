@@ -9,6 +9,7 @@ import { WorkspaceGraphDraftSaveRequestSchema } from '@dvt/contracts';
 
 import { dragCanvasNodeByViewportDelta } from '../canvasGraphAuthoring';
 import { getE2eApiCalls } from '../e2eApiStub';
+import { assertModelDraftIsDurable } from '../modelPersistence';
 
 import { openModelOutputs, reloadFieldSelection } from './fieldSelection';
 import { savedOutputs } from './savedOutputs';
@@ -31,32 +32,8 @@ function waitForSavedEdges($edges: JQuery<HTMLElement>): void {
   cy.get('[data-slot="canvas-draft-save-status"]').should('not.exist');
 }
 
-export function proveEmptyJoinOutput(sourceCount: number): void {
-  const controls =
-    '[data-slot="canvas-model-output-inspector"] [data-slot="relation-output-toggle"]';
+function disconnectJoinInputs(): void {
   const stageEdges = '.react-flow__edge:not(.react-flow__edge-columnLineage)';
-  let baseline: ReturnType<typeof savedOutputs>;
-  const assertSaved = (outputCount?: number): void => {
-    cy.wrap(null).should(() => {
-      expect(getE2eApiCalls('/workspace/graph/draft').at(-1)?.method).to.equal('GET');
-      const saved = WorkspaceGraphDraftSaveRequestSchema.parse(
-        getE2eApiCalls('/workspace/graph/draft', 'PUT').at(-1)?.body
-      );
-      expect(saved.draft.edges.filter((edge) => edge.targetId === 'join-transform')).to.deep.equal(
-        []
-      );
-      const inspected = savedOutputs();
-      expect(inspected.operands).to.have.length(sourceCount);
-      if (outputCount == null) baseline = inspected;
-      else {
-        expect(inspected.outputs).to.have.length(outputCount);
-        if (baseline != null) {
-          expect(inspected.operands).to.deep.equal(baseline.operands);
-          expect(inspected.predicates).to.deep.equal(baseline.predicates);
-        }
-      }
-    });
-  };
   // Leave exposed connection segments: compact cards can cover a remaining edge
   // after its neighbouring connection is removed and the ports are measured again.
   dragCanvasNodeByViewportDelta('Customer Orders', { x: 160, y: 0 }, { nodeId: 'join-transform' });
@@ -83,6 +60,33 @@ export function proveEmptyJoinOutput(sourceCount: number): void {
         .then(waitForSavedEdges);
     }
   });
+}
+
+export function proveEmptyJoinOutput(sourceCount: number): void {
+  const controls =
+    '[data-slot="canvas-model-output-inspector"] [data-slot="relation-output-toggle"]';
+  let baseline: ReturnType<typeof savedOutputs>;
+  const assertSaved = (outputCount?: number): void => {
+    cy.wrap(null).should(() => {
+      expect(getE2eApiCalls('/workspace/graph/draft').at(-1)?.method).to.equal('GET');
+      const saved = WorkspaceGraphDraftSaveRequestSchema.parse(
+        getE2eApiCalls('/workspace/graph/draft', 'PUT').at(-1)?.body
+      );
+      expect(saved.draft.edges.filter((edge) => edge.targetId === 'join-transform')).to.deep.equal(
+        []
+      );
+      const inspected = savedOutputs();
+      expect(inspected.operands).to.have.length(sourceCount);
+      if (outputCount == null) {
+        baseline = inspected;
+        return;
+      }
+      expect(inspected.outputs).to.have.length(outputCount);
+      expect(inspected.operands).to.deep.equal(baseline.operands);
+      expect(inspected.predicates).to.deep.equal(baseline.predicates);
+    });
+  };
+  disconnectJoinInputs();
   assertSaved();
   openModelOutputs();
   cy.get(`${controls}[data-included="true"]`).should(($selected) => {
@@ -98,7 +102,7 @@ export function proveEmptyJoinOutput(sourceCount: number): void {
         .click();
       cy.get(`${controls}[data-included="true"]`).should('have.length', remaining);
       assertSaved(remaining);
-      cy.get('[data-slot="canvas-model-save-status"]').should('have.text', 'Synced');
+      assertModelDraftIsDurable();
     }
   });
   cy.get(controls).should('have.attr', 'data-included', 'false');
@@ -113,6 +117,6 @@ export function proveEmptyJoinOutput(sourceCount: number): void {
     .and('not.have.attr', 'aria-disabled', 'true')
     .click();
   assertSaved(1);
-  cy.get('[data-slot="canvas-model-save-status"]').should('have.text', 'Synced');
+  assertModelDraftIsDurable();
   cy.get(`${controls}[data-included="true"]`).should('have.length', 1);
 }

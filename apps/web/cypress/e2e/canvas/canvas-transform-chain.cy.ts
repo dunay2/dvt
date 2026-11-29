@@ -6,6 +6,7 @@
  * @version 1.0.0
  */
 import { getE2eApiCalls } from '../../support/e2eApiStub';
+import { assertModelDraftIsDurable } from '../../support/modelPersistence';
 import {
   openWorkbenchModel,
   revisitWorkbenchCanvas,
@@ -40,7 +41,7 @@ describe('Staged Transform field chain', () => {
       expect(JSON.stringify(saves.at(-1)?.body)).to.include('normalized_customer_id');
     });
     cy.get('[data-slot="canvas-relational-tree-apply"]').should('not.exist');
-    cy.get('[data-slot="canvas-model-save-status"]').should('contain.text', 'Synced');
+    assertModelDraftIsDurable();
     revisitWorkbenchCanvas();
     openWorkbenchModel();
     cy.get(card).should('have.length', 2);

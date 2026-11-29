@@ -305,7 +305,7 @@ const es: typeof en = {
   search: 'Buscar fuentes…',
   noMatches: 'No hay fuentes que coincidan.',
   noCompatibleJoinFields: 'No hay campos compatibles con esta selección.',
-  edit: 'Edit',
+  edit: 'Editar',
   selectedFieldsOnly: 'Solo seleccionados',
   editConditions: 'Editar condiciones',
   expand: 'Detalles',

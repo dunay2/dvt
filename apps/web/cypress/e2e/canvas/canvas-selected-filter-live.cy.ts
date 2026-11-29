@@ -13,6 +13,7 @@ import { decodeDvtSubstraitSemanticDocument } from '../../../src/app/views/canva
 import { resetE2eApiStubs } from '../../support/e2eApiStub';
 import { seedLiveSelectedClosureDraft } from '../../support/liveCanvasDraftAuthoring';
 import { hasLiveProtectedRuntimeEnv } from '../../support/liveProtectedRuntime';
+import { assertModelDraftIsDurable } from '../../support/modelPersistence';
 import { exteriorOutputColumns } from '../../support/relationalWorkbench/columns';
 import {
   connectWorkbenchProducer,
@@ -176,7 +177,7 @@ describe('Selected input transformations through real PostgreSQL', () => {
       'data-pending'
     );
     cy.get('[data-slot="canvas-relational-tree-apply"]').click();
-    cy.get('[data-slot="canvas-model-save-status"]').should('have.text', 'Synced');
+    assertModelDraftIsDurable();
     cy.then(() => readPersistedDocument(initial.semanticPlan.sha256)).then((document) => {
       persisted = document;
       assertSelectedInputComposition(document, joinId);

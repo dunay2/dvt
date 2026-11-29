@@ -114,6 +114,7 @@ export const canvasViewToolbarCopyEs = {
   projectSnapshotImportRejectedMessage: 'La importacion del snapshot fue rechazada.',
   projectSnapshotImportFailedMessage: 'La importacion del snapshot fallo.',
   draftSyncedLabel: 'Sincronizado',
+  modelNoChangesLabel: 'Sin cambios',
   savingDraftLabel: 'Guardando',
   draftSavedLabel: 'Guardado',
   draftSaveFailedLabel: 'Error al guardar',

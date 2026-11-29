@@ -112,6 +112,7 @@ export const canvasViewToolbarCopyByKey = {
   projectSnapshotImportRejectedMessage: 'Project snapshot import was rejected.',
   projectSnapshotImportFailedMessage: 'Project snapshot import failed.',
   draftSyncedLabel: 'Synced',
+  modelNoChangesLabel: 'No changes',
   savingDraftLabel: 'Saving',
   draftSavedLabel: 'Saved',
   draftSaveFailedLabel: 'Save failed',

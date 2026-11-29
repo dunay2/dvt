@@ -35,6 +35,7 @@ import {
   visitWithLiveWorkspaceSession,
 } from '../../support/liveProtectedRuntime';
 import { livePostgresDatabaseName } from '../../support/liveWarehouseSourceImport';
+import { assertModelDraftIsDurable } from '../../support/modelPersistence';
 import {
   createPublicationWorkspace,
   runPublicationModel,
@@ -76,7 +77,7 @@ function configurePublication(
   cy.contains('[data-slot="canvas-node-workbench-panel"] button', /^Apply$/).click();
   cy.get('[data-slot="canvas-node-workbench-close"]').click();
   openWorkbenchModel(modelId);
-  cy.get('[data-slot="canvas-model-save-status"]').should('have.text', 'Synced');
+  assertModelDraftIsDurable();
   readLiveGraphDraft(scope).then(({ status, body }) => {
     expect(status).to.equal(200);
     const draft = WorkspaceGraphAuthoringDraftSchema.parse(
@@ -102,7 +103,7 @@ function reopenModel(modelId: string): void {
 function verifyPersistedExpression(modelId: string): void {
   cy.reload();
   reopenModel(modelId);
-  cy.get('[data-slot="canvas-model-save-status"]').should('have.text', 'Synced');
+  assertModelDraftIsDurable();
   cy.get('[data-operator="project"]').should('have.length', 1).click();
   cy.get(transformInspector)
     .find('[data-slot="relation-output-field"]')
@@ -138,7 +139,7 @@ function changePublicationExpression(modelId: string): void {
     .find('button')
     .click();
   writePublicationFormula('UPPER(TRIM("customer_name"))');
-  cy.get('[data-slot="canvas-model-save-status"]').should('have.text', 'Synced');
+  assertModelDraftIsDurable();
   cy.get('[data-slot="canvas-model-tab-close"]').click();
 }
 

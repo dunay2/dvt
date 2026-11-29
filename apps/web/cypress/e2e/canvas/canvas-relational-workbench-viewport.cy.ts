@@ -20,6 +20,7 @@ import {
   readLiveWorkspaceFile,
   visitWithLiveWorkspaceSession,
 } from '../../support/liveProtectedRuntime';
+import { assertModelDraftIsDurable } from '../../support/modelPersistence';
 import { verifyRepeatedDbtProjectCodeBrowsing } from '../../support/relationalWorkbench/dbtProjectCodeBrowsing';
 import {
   verifyWheelZoom,
@@ -168,7 +169,7 @@ function verifyModelSourceControlsAndFocus(modelZoom: string): void {
       sourceBounds.bottom
     );
   });
-  cy.get('[data-slot="canvas-model-save-status"]').should('have.text', 'Synced');
+  assertModelDraftIsDurable();
   assertModelCardTypography();
   setWorkbenchInputsOpen(false);
   // Verify the exact focus token at native scale before exercising fractional graph zoom.
@@ -656,7 +657,7 @@ describe('Workbench viewport', () => {
       cy.get('[data-slot="canvas-relational-tree-detail"]').should('not.exist');
       verifyNarrowModelReflow();
       assertExplorerWidth(model, 32);
-      cy.get('[data-slot="canvas-model-save-status"]').should('have.text', 'Synced');
+      assertModelDraftIsDurable();
       cy.then(() => {
         expect(getE2eApiCalls('/workspace/graph/draft', 'PUT')).to.have.length(writesBeforeZoom);
       });
@@ -682,7 +683,7 @@ describe('Workbench viewport', () => {
       assertExplorerWidth(main, 15);
       openWorkbenchModel();
       assertExplorerWidth(model, 15);
-      cy.get('[data-slot="canvas-model-save-status"]').should('have.text', 'Synced');
+      assertModelDraftIsDurable();
       cy.then(() => {
         writesBeforeResize = getE2eApiCalls('/workspace/graph/draft', 'PUT').length;
       });
@@ -720,7 +721,7 @@ describe('Workbench viewport', () => {
       assertExplorerWidth(main, 25);
       fitAndOpenModel();
       assertExplorerWidth(model, 25);
-      cy.get('[data-slot="canvas-model-save-status"]').should('have.text', 'Synced');
+      assertModelDraftIsDurable();
       cy.then(() => {
         expect(getE2eApiCalls('/workspace/graph/draft', 'PUT')).to.have.length(writesBeforeResize);
       });
@@ -730,14 +731,14 @@ describe('Workbench viewport', () => {
       // Reload must rehydrate disclosure and width together, without reopening a rail the user hid.
       let writesBeforeDisclosure = 0;
       openWorkbenchModel();
-      cy.get('[data-slot="canvas-model-save-status"]').should('have.text', 'Synced');
+      assertModelDraftIsDurable();
       cy.then(() => {
         writesBeforeDisclosure = getE2eApiCalls('/workspace/graph/draft', 'PUT').length;
       });
       resizeExplorer(model, 'RIGHT', 32);
       cy.get(`${model} button[aria-label="Collapse explorer"]`).click();
       cy.get(canvasEntry).should('have.attr', 'aria-expanded', 'false');
-      cy.get('[data-slot="canvas-model-save-status"]').should('have.text', 'Synced');
+      assertModelDraftIsDurable();
       cy.then(() => {
         expect(getE2eApiCalls('/workspace/graph/draft', 'PUT')).to.have.length(
           writesBeforeDisclosure

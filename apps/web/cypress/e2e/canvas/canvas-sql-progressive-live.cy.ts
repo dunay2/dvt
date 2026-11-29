@@ -13,6 +13,7 @@ import {
 import { resetE2eApiStubs } from '../../support/e2eApiStub';
 import { seedLiveSelectedClosureDraft } from '../../support/liveCanvasDraftAuthoring';
 import { hasLiveProtectedRuntimeEnv, readLiveGraphDraft } from '../../support/liveProtectedRuntime';
+import { assertModelDraftIsDurable } from '../../support/modelPersistence';
 import {
   openWorkbenchModel,
   previewWorkbenchModel,
@@ -67,7 +68,7 @@ describe('Progressive SQL verticals', () => {
         );
         cy.get('[data-slot="canvas-relational-tree-apply"]').should('be.enabled').click();
         cy.get('[data-pending-operation="true"]').should('not.exist');
-        cy.get('[data-slot="canvas-model-save-status"]').should('contain.text', 'Synced');
+        assertModelDraftIsDurable();
         cy.get('[data-operator="project"]').should('have.length', 2);
         cy.get('[data-slot="canvas-relational-tree-fit"]').click();
       }
@@ -125,7 +126,7 @@ describe('Progressive SQL verticals', () => {
         });
         cy.get('[data-slot="canvas-relational-tree-apply"]').should('be.enabled').click();
         cy.get('[data-pending-operation="true"]').should('not.exist');
-        cy.get('[data-slot="canvas-model-save-status"]').should('contain.text', 'Synced');
+        assertModelDraftIsDurable();
       }
       cy.then(() => {
         expect(requests, 'Editing does not run data queries').to.equal(0);

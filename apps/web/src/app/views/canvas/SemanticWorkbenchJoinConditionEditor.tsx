@@ -28,6 +28,7 @@ import {
 } from './join-condition/conditionDraft';
 import { JoinConditionForm } from './join-condition/JoinConditionForm';
 import { JoinConditionList } from './join-condition/JoinConditionList';
+import { useJoinConditionCopy, type JoinConditionCopy } from './join-condition/copy';
 import styles from './SemanticWorkbenchJoinConditionEditor.module.css';
 
 type ConditionEdit = Readonly<{
@@ -63,98 +64,116 @@ export function hasPendingConditionDraft(draft: ConditionDraft | null): boolean 
   );
 }
 
+async function saveCondition(props: Props, condition: Comparison | null): Promise<void> {
+  const { draft } = props;
+  if (draft == null || condition == null) return;
+  const saved =
+    draft.conditionKey == null
+      ? await props.onAdd(condition, draft.groupWithPrevious)
+      : await props.onUpdate(draft.conditionKey, condition);
+  if (saved) props.onDraftChange((current) => (current === draft ? null : current));
+}
+
+async function removeCondition(props: Props, key: string): Promise<void> {
+  if (await props.onRemove(key)) {
+    props.onDraftChange((current) => (current?.conditionKey === key ? null : current));
+  }
+}
+
+function focusConditionPart(editor: HTMLDivElement | null, operand?: 'left' | 'right'): void {
+  const selector =
+    operand == null
+      ? '[data-slot="join-condition-comparator"]'
+      : '[data-join-operand="' + operand + '"]';
+  editor?.querySelector<HTMLSelectElement>(selector)?.focus({ preventScroll: true });
+}
+
+function selectConditionRow(
+  row: ComparisonRow | undefined,
+  draft: ConditionDraft | null,
+  edit: (row: ComparisonRow) => void
+): boolean {
+  if (!row) return false;
+  if (row.conditionKey === draft?.conditionKey) return true;
+  if (hasPendingConditionDraft(draft)) return false;
+  edit(row);
+  return true;
+}
+
+function renderConditionForm(
+  props: Props,
+  copy: JoinConditionCopy,
+  editRequest: ConditionEdit | null
+) {
+  const { draft } = props;
+  if (!draft || !editRequest) return null;
+  return (
+    <JoinConditionForm
+      copy={copy}
+      draft={draft}
+      fields={props.fields}
+      hasConditions={props.conditions.length > 0}
+      canApply={editRequest.condition != null && !props.saveBlocked}
+      formulaAction={props.renderFormulaAction?.(editRequest)}
+      onChange={props.onDraftChange}
+      onClose={() => props.onDraftChange(null)}
+      onSave={() => {
+        void saveCondition(props, editRequest.condition);
+      }}
+    />
+  );
+}
+
 export function SemanticWorkbenchJoinConditionEditor(props: Props) {
   const { draft, onDraftChange: setDraft } = props;
+  const copy = useJoinConditionCopy();
   const editorRef = useRef<HTMLDivElement>(null);
   const rows = useMemo(
     () => joinConditionRows(props.conditions, props.fields),
     [props.conditions, props.fields]
   );
   const condition = conditionFromDraft(draft);
-  const editing = hasPendingConditionDraft(draft);
   const edit = (row: ComparisonRow) => setDraft(editConditionDraft(props.fields, row));
-  const save = async () => {
-    if (draft == null || condition == null) return;
-    const saved =
-      draft.conditionKey == null
-        ? await props.onAdd(condition, draft.groupWithPrevious)
-        : await props.onUpdate(draft.conditionKey, condition);
-    if (saved) setDraft((current) => (current === draft ? null : current));
+  const editRequest =
+    draft == null
+      ? null
+      : { conditionKey: draft.conditionKey, condition, groupWithPrevious: draft.groupWithPrevious };
+  const selectOperand = (index: number, operand?: 'left' | 'right'): void => {
+    const row = rows.filter((item) => item.kind === 'comparison')[index];
+    if (selectConditionRow(row, draft, edit))
+      requestAnimationFrame(() => focusConditionPart(editorRef.current, operand));
   };
   return (
     <div className={props.renderExpression == null ? undefined : styles.editor}>
-      {props.renderExpression?.(
-        draft == null
-          ? null
-          : {
-              conditionKey: draft.conditionKey,
-              condition,
-              groupWithPrevious: draft.groupWithPrevious,
-            },
-        (index, operand) => {
-          const row = rows.filter((item) => item.kind === 'comparison')[index];
-          if (row?.kind !== 'comparison') return;
-          if (row.conditionKey !== draft?.conditionKey) {
-            if (editing) return;
-            edit(row);
-          }
-          requestAnimationFrame(() => {
-            const selector =
-              operand == null
-                ? '[aria-label="Comparador de la condición"]'
-                : `[data-slot="semantic-workbench-join-${operand === 'left' ? 'izquierdo' : 'derecho'}-operand"] select`;
-            editorRef.current
-              ?.querySelector<HTMLSelectElement>(selector)
-              ?.focus({ preventScroll: true });
-          });
-        }
-      )}
+      {props.renderExpression?.(editRequest, selectOperand)}
       <div
         ref={editorRef}
         data-slot="semantic-workbench-join-condition-list"
         className={styles.conditionList}
       >
         <div className={styles.header}>
-          <span className={styles.heading}>CONDICIONES DEL JOIN</span>
+          <span className={styles.heading}>{copy.heading}</span>
           <Button
             type="button"
             variant="ghost"
             size="icon"
-            aria-label="Añadir condición"
-            title="Añadir condición"
+            aria-label={copy.add}
+            title={copy.add}
             onClick={() => setDraft(newConditionDraft(props.fields))}
           >
             <Plus size={13} aria-hidden />
           </Button>
         </div>
         <JoinConditionList
+          copy={copy}
           rows={rows}
           activeKey={draft?.conditionKey ?? null}
           onEdit={edit}
           onRemove={(key) => {
-            void props.onRemove(key).then((saved) => {
-              if (saved) setDraft((current) => (current?.conditionKey === key ? null : current));
-            });
+            void removeCondition(props, key);
           }}
         />
-        {draft == null ? null : (
-          <JoinConditionForm
-            draft={draft}
-            fields={props.fields}
-            hasConditions={props.conditions.length > 0}
-            canApply={condition != null && !props.saveBlocked}
-            formulaAction={props.renderFormulaAction?.({
-              conditionKey: draft.conditionKey,
-              condition,
-              groupWithPrevious: draft.groupWithPrevious,
-            })}
-            onChange={setDraft}
-            onClose={() => setDraft(null)}
-            onSave={() => {
-              void save();
-            }}
-          />
-        )}
+        {renderConditionForm(props, copy, editRequest)}
       </div>
     </div>
   );

@@ -130,12 +130,12 @@ describe('explicit relational editing', () => {
       );
       if (change === 'predicate')
         await act(async () =>
-          container.querySelector<HTMLButtonElement>('[aria-label="Editar condición"]')!.click()
+          container.querySelector<HTMLButtonElement>('[data-slot="join-condition-edit"]')!.click()
         );
       const type = container.querySelector<HTMLSelectElement>(
         change === 'operator'
           ? '[data-slot="canvas-relational-tree-join-type"]'
-          : '[aria-label="Comparador de la condición"]'
+          : '[data-slot="join-condition-comparator"]'
       )!;
       await act(async () => {
         type.value = change === 'operator' ? '1' : 'not_equal';

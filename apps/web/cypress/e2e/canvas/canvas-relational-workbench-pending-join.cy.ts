@@ -151,9 +151,21 @@ describe('Workbench pending binary operations', () => {
         });
       const conditions = '[data-slot="dvt-substrait-join-predicate-editors"]:visible';
       cy.get(conditions).should('be.visible');
-      cy.get(`${conditions} [aria-label="Editar condición"]`).click();
-      cy.get(`${conditions} [aria-label="Comparador de la condición"]`).select('not_equal');
-      cy.contains(`${conditions} button`, 'Guardar condición').click();
+      cy.get(`${conditions} [data-slot="join-condition-edit"]`).should(
+        'have.attr',
+        'aria-label',
+        'Edit condition'
+      );
+      cy.get(`${conditions} [data-slot="join-condition-edit"]`).click();
+      cy.get(`${conditions} [data-slot="join-condition-comparator"]`).should(
+        'have.attr',
+        'aria-label',
+        'Condition comparator'
+      );
+      cy.get(`${conditions} [data-slot="join-condition-comparator"]`).select('not_equal');
+      cy.get(`${conditions} [data-slot="join-condition-save"]`)
+        .should('have.text', 'Save condition')
+        .click();
       cy.then(() => {
         expect(getE2eApiCalls('/workspace/graph/draft', 'PUT')).to.have.length(1);
         expect(getE2eApiCalls('/runs/start', 'POST')).to.have.length(0);

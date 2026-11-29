@@ -15,6 +15,7 @@ import { indexSubstraitRelations } from '@dvt/substrait-analysis';
 import { decodeDvtSubstraitSemanticDocument } from '../../../src/app/views/canvas/canvasDvtSubstraitSemanticDocument';
 import { stubStatefulCanvasDraftAuthoring } from '../../support/canvasDraftAuthoring';
 import { getE2eApiCalls, stubE2eJsonApi, waitForE2eApiCall } from '../../support/e2eApiStub';
+import { assertModelDraftIsDurable } from '../../support/modelPersistence';
 import {
   connectWorkbenchProducer,
   dragWorkbenchSource,
@@ -116,7 +117,7 @@ describe('Canvas Source filter boundary', () => {
       expect(indexed.index.relations.has(filters[0]!.inputs[0]!)).to.equal(true);
     });
 
-    cy.get('[data-slot="canvas-model-save-status"]').should('have.text', 'Synced');
+    assertModelDraftIsDurable();
     revisitWorkbenchCanvas(visitCanvas);
     card('source-orders').should('not.contain.text', 'Filter');
     openWorkbenchModel('model-orders');

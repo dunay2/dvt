@@ -61,10 +61,10 @@ describe('pending edits across relation selection', () => {
       container.querySelector<HTMLButtonElement>('[data-testid="apply"]')!;
     expect(apply().disabled).toBe(false);
     await act(async () =>
-      container.querySelector<HTMLButtonElement>('[aria-label="Editar condición"]')!.click()
+      container.querySelector<HTMLButtonElement>('[data-slot="join-condition-edit"]')!.click()
     );
     await act(async () =>
-      fireEvent.change(container.querySelector('[aria-label="Comparador de la condición"]')!, {
+      fireEvent.change(container.querySelector('[data-slot="join-condition-comparator"]')!, {
         target: { value: 'not_equal' },
       })
     );
@@ -78,7 +78,7 @@ describe('pending edits across relation selection', () => {
       container.querySelector<HTMLButtonElement>('[data-testid="join"]')!.click()
     );
     expect(
-      container.querySelector<HTMLSelectElement>('[aria-label="Comparador de la condición"]')!.value
+      container.querySelector<HTMLSelectElement>('[data-slot="join-condition-comparator"]')!.value
     ).toBe('not_equal');
     expect(apply().disabled).toBe(true);
   });

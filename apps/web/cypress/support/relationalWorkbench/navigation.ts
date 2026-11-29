@@ -5,9 +5,11 @@
  * @consequence No alternate editor, persistence or drag semantics live in a proof.
  * @version 1.0.1
  */
+import { resolveCanvasSemanticEditorCopy } from '../../../src/app/views/canvas/canvasSemanticEditorCopy';
 import { resolveCanvasViewCopy } from '../../../src/app/views/canvas/copy';
 import { openCanvasNodeOperations } from '../canvasExecutionSelection';
 import { getE2eApiCalls, waitForE2eApiCall } from '../e2eApiStub';
+import { assertModelDraftIsDurable } from '../modelPersistence';
 import { visitWithE2eWorkspaceSession } from '../workspaceSession';
 
 import { workbenchOperation } from './operationMenu';
@@ -112,8 +114,9 @@ export function editWorkbenchInspector(inspectorSelector: string): void {
     .should('have.length', 1)
     .and('be.visible')
     .and('be.enabled')
-    .and('have.text', 'Edit')
     .should(($edit) => {
+      const copy = resolveCanvasSemanticEditorCopy($edit[0]!.ownerDocument.documentElement.lang);
+      expect($edit.text(), 'inspector edit action').to.equal(copy.edit);
       expect($edit.attr('aria-pressed'), 'explicit inspector Edit mode').to.be.oneOf([
         'true',
         'false',
@@ -168,13 +171,7 @@ export function revisitWorkbenchCanvas(navigate: () => void = visitWorkbenchCanv
     for (const tab of tabs) {
       const selector = `[id="${tab.id}"]`;
       cy.get(selector).click().should('have.attr', 'aria-selected', 'true');
-      cy.get('[data-slot="canvas-model-save-status"]:visible').should(($status) => {
-        const copy = resolveCanvasViewCopy($status[0]!.ownerDocument.documentElement.lang);
-        expect($status.text(), 'the Model has acknowledged durable persistence').to.be.oneOf([
-          copy.draftSavedLabel,
-          copy.draftSyncedLabel,
-        ]);
-      });
+      assertModelDraftIsDurable();
       cy.get(selector).focus();
       cy.press(Cypress.Keyboard.Keys.DELETE);
       // A genuine unsaved transaction must still block closing this tab.

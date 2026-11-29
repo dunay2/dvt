@@ -38,46 +38,56 @@ describe('canvasDraftPersistenceRuntime', () => {
     expect(refs.confirmedSaveReceiptRef.current).toBeNull();
   });
 
-  it('holds a failed autosave signature until the draft changes', () => {
-    const refs = {
-      ...createDraftAttemptRefs(),
-      lastFailedSignatureRef: { current: 'draft-signature-1' },
-    };
-    const setDraftSaveStatus = vi.fn();
-
-    const cleanup = runCanvasDraftAutosaveEffect({
-      refs,
-      draftRepository: {} as never,
-      graphDraftQuery: { isPending: false, isError: false, data: undefined },
-      graphAuthorityQuery: { isPending: false, isError: false },
-      draftQueryCache: {} as never,
-      draftSession: {
-        syncState: 'editing',
-        baseline: { record: null },
-        workingSet: {
-          visibleNodeIds: [],
-          visibleEdges: [],
-          pendingExplicitNodeIds: [],
+  it.each(['saved', 'failed'] as const)(
+    'keeps the %s result for an unchanged signature',
+    (status) => {
+      const refs = {
+        ...createDraftAttemptRefs(),
+        [status === 'saved' ? 'lastSavedSignatureRef' : 'lastFailedSignatureRef']: {
+          current: 'draft-signature-1',
         },
-        draftRevision: 'rev-1',
-      },
-      setDraftSession: vi.fn(),
-      currentDraftPayloadSignature: 'draft-signature-1',
-      currentDraftPayload: {} as never,
-      canPersistGraphDraft: true,
-      canPersistCurrentDraft: true,
-      setDraftSaveStatus,
-      createDraftIdempotencyKey: () => 'idem-1',
-    });
-    const scheduledRetry = typeof cleanup === 'function';
-    if (typeof cleanup === 'function') {
-      cleanup();
-    }
+      };
+      let visibleStatus: string = status;
+      const setDraftSaveStatus: Parameters<
+        typeof runCanvasDraftAutosaveEffect
+      >[0]['setDraftSaveStatus'] = (next) => {
+        visibleStatus = typeof next === 'function' ? next(status) : next;
+      };
 
-    expect(scheduledRetry).toBe(false);
-    expect(refs.saveDebounceTimerRef.current).toBeNull();
-    expect(setDraftSaveStatus).toHaveBeenLastCalledWith('failed');
-  });
+      const cleanup = runCanvasDraftAutosaveEffect({
+        refs,
+        draftRepository: {} as never,
+        graphDraftQuery: { isPending: false, isError: false, data: undefined },
+        graphAuthorityQuery: { isPending: false, isError: false },
+        draftQueryCache: {} as never,
+        draftSession: {
+          syncState: 'editing',
+          baseline: { record: null },
+          workingSet: {
+            visibleNodeIds: [],
+            visibleEdges: [],
+            pendingExplicitNodeIds: [],
+          },
+          draftRevision: 'rev-1',
+        },
+        setDraftSession: vi.fn(),
+        currentDraftPayloadSignature: 'draft-signature-1',
+        currentDraftPayload: {} as never,
+        canPersistGraphDraft: true,
+        canPersistCurrentDraft: true,
+        setDraftSaveStatus,
+        createDraftIdempotencyKey: () => 'idem-1',
+      });
+      const scheduledRetry = typeof cleanup === 'function';
+      if (typeof cleanup === 'function') {
+        cleanup();
+      }
+
+      expect(scheduledRetry).toBe(false);
+      expect(refs.saveDebounceTimerRef.current).toBeNull();
+      expect(visibleStatus).toBe(status);
+    }
+  );
 
   it('clears stale saving markers when restoring editing after save failure', () => {
     const refs = createDraftAttemptRefs();

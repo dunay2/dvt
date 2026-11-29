@@ -3,6 +3,7 @@ import { SetRel_SetOp } from '@buf/substrait_substrait.bufbuild_es/substrait/alg
 import { deriveSubstraitSchemas } from '@dvt/substrait-analysis';
 
 import { decodeDvtSubstraitSemanticDocument } from '../../../src/app/views/canvas/canvasDvtSubstraitSemanticDocument';
+import { assertModelDraftIsDurable } from '../../support/modelPersistence';
 import {
   visitWorkbenchCanvas,
   openWorkbenchModel,
@@ -69,7 +70,7 @@ describe('SET persistence', () => {
         );
         identities = [...index.relations.keys()];
       });
-      cy.get('[data-slot="canvas-model-save-status"]').should('have.text', 'Synced');
+      assertModelDraftIsDurable();
       cy.get('[data-slot="canvas-model-tab-close"]').click();
       revisitWorkbenchCanvas();
       openWorkbenchModel('union-transform');

@@ -5,6 +5,7 @@
  * @consequence Both writes complete in order and the final selection survives reload.
  * @version 1.0.0
  */
+import { assertModelDraftIsDurable } from '../../support/modelPersistence';
 import {
   prepareFieldSelection,
   openModelOutputs,
@@ -20,7 +21,7 @@ describe('card output edits during save acknowledgement', () => {
     it(`persists the newest output selection with ${sourceCount} inputs`, () => {
       prepareFieldSelection(sourceCount);
       openModelOutputs();
-      cy.get('[data-slot="canvas-model-save-status"]').should('have.text', 'Synced');
+      assertModelDraftIsDurable();
       const toggle =
         '[data-slot="canvas-model-output-inspector"] [data-slot="relation-output-toggle"][data-field-name="order_id"]';
       let acknowledgementHeld = false;
@@ -31,16 +32,16 @@ describe('card output edits during save acknowledgement', () => {
         const gate = new Promise<void>((resolve) => {
           release = resolve;
         });
-        let wrote = false;
+        const acknowledgement = ['PUT', 'GET'];
         window.fetch = async (input, init) => {
           const request = new window.Request(input, init);
           const response = await fetch(input, init);
-          if (new URL(request.url).pathname === '/workspace/graph/draft') {
-            if (request.method === 'PUT') wrote = true;
-            if (request.method === 'GET' && wrote && !acknowledgementHeld) {
-              acknowledgementHeld = true;
-              await gate;
-            }
+          if (new URL(request.url).pathname !== '/workspace/graph/draft') return response;
+          if (request.method !== acknowledgement[0]) return response;
+          acknowledgement.shift();
+          if (acknowledgement.length === 0) {
+            acknowledgementHeld = true;
+            await gate;
           }
           return response;
         };
@@ -55,7 +56,7 @@ describe('card output edits during save acknowledgement', () => {
         expect(semanticWrites('join-transform')).to.have.length(writesBefore + 2);
         expect(savedOutputs().outputs.map((field) => field.displayName)).to.include('order_id');
       });
-      cy.get('[data-slot="canvas-model-save-status"]').should('have.text', 'Synced');
+      assertModelDraftIsDurable();
       cy.get(toggle).should('have.attr', 'data-included', 'true');
       reloadFieldSelection();
       cy.get(toggle).should('have.attr', 'data-included', 'true');

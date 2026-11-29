@@ -5,27 +5,24 @@ Owned concern: present a controlled condition form using one operand component f
 @consequence Formula and simple modes share their owner and authorization fences.
 @version 1.0.0
  */
-import { Braces, X } from 'lucide-react';
+import { Braces } from 'lucide-react';
 import type { ReactNode } from 'react';
-import type { DvtSubstraitJoinDataType } from '@dvt/postgres-projection';
 import { Button } from '../../../components/ui/button';
 import { SemanticWorkbenchJoinOperandEditor } from '../SemanticWorkbenchJoinOperandEditor';
 import {
   DVT_SUBSTRAIT_JOIN_PREDICATE_OPERATORS,
-  DVT_SUBSTRAIT_JOIN_CONDITION_COMBINATIONS,
   isDvtSubstraitJoinNullOperator,
   type DvtSubstraitJoinPredicateOperator,
-  type DvtSubstraitJoinConditionCombination,
 } from '../canvasDvtSubstraitJoinCondition';
-import {
-  changeConditionDataType,
-  type ConditionDraft,
-  type ConditionFieldOption,
-} from './conditionDraft';
 import { COMPARISON_LABEL } from './conditionRows';
+import {
+  JoinConditionFormHeader,
+  type JoinConditionFormHeaderProps,
+} from './JoinConditionFormHeader';
 import styles from './JoinConditionForm.module.css';
 
 export function JoinConditionForm({
+  copy,
   draft,
   fields,
   hasConditions,
@@ -34,18 +31,14 @@ export function JoinConditionForm({
   onClose,
   onSave,
   formulaAction,
-}: Readonly<{
-  draft: ConditionDraft;
-  fields: readonly ConditionFieldOption[];
-  hasConditions: boolean;
-  canApply: boolean;
-  onChange: (draft: ConditionDraft) => void;
-  onClose: () => void;
-  onSave: () => void;
-  formulaAction?: ReactNode;
-}>) {
+}: JoinConditionFormHeaderProps &
+  Readonly<{
+    hasConditions: boolean;
+    canApply: boolean;
+    onSave: () => void;
+    formulaAction?: ReactNode;
+  }>) {
   const fieldOptions = fields.filter((field) => field.dataType === draft.dataType);
-  const dataTypes = [...new Set(fields.map((field) => field.dataType))];
   return (
     <div
       data-slot="semantic-workbench-join-condition-editor"
@@ -57,74 +50,27 @@ export function JoinConditionForm({
         onClose();
       }}
     >
-      <div className={styles.header}>
-        <span className={styles.title}>
-          {draft.conditionKey == null ? 'NUEVA CONDICIÓN' : 'EDITAR CONDICIÓN'}
-        </span>
-        <select
-          aria-label="Conector de la condición"
-          hidden={!draft.combinationEditable}
-          value={draft.combination}
-          disabled={!draft.combinationEditable}
-          className={styles.select}
-          onChange={(event) =>
-            onChange({
-              ...draft,
-              combination: event.currentTarget.value as DvtSubstraitJoinConditionCombination,
-            })
-          }
-        >
-          {DVT_SUBSTRAIT_JOIN_CONDITION_COMBINATIONS.map((value) => (
-            <option key={value} value={value}>
-              {value.toUpperCase()}
-            </option>
-          ))}
-        </select>
-        <label className={styles.dataType}>
-          Tipo
-          <select
-            aria-label="Tipo de dato de la condición"
-            value={draft.dataType}
-            className={styles.select}
-            onChange={(event) =>
-              onChange(
-                changeConditionDataType(
-                  fields,
-                  draft,
-                  event.currentTarget.value as DvtSubstraitJoinDataType
-                )
-              )
-            }
-          >
-            {dataTypes.map((type) => (
-              <option key={type} value={type}>
-                {type}
-              </option>
-            ))}
-          </select>
-        </label>
-        <Button
-          size="icon"
-          variant="ghost"
-          aria-label="Cerrar editor"
-          title="Cerrar editor"
-          onClick={onClose}
-        >
-          <X size={12} aria-hidden />
-        </Button>
-      </div>
+      <JoinConditionFormHeader
+        copy={copy}
+        draft={draft}
+        fields={fields}
+        onChange={onChange}
+        onClose={onClose}
+      />
       <div className={styles.operands}>
         <SemanticWorkbenchJoinOperandEditor
-          side="izquierdo"
+          side="left"
+          copy={copy}
           operand={draft.left}
           dataType={draft.dataType}
           fields={fieldOptions}
           onChange={(left) => onChange({ ...draft, left })}
         />
         <label className={styles.comparison}>
-          COMPARACIÓN
+          {copy.comparison}
           <select
-            aria-label="Comparador de la condición"
+            data-slot="join-condition-comparator"
+            aria-label={copy.comparator}
             value={draft.operator}
             className={styles.select}
             onChange={(event) =>
@@ -143,7 +89,8 @@ export function JoinConditionForm({
         </label>
         {isDvtSubstraitJoinNullOperator(draft.operator) ? null : (
           <SemanticWorkbenchJoinOperandEditor
-            side="derecho"
+            side="right"
+            copy={copy}
             operand={draft.right}
             dataType={draft.dataType}
             fields={fieldOptions}
@@ -157,21 +104,22 @@ export function JoinConditionForm({
           variant="outline"
           className={styles.groupAction}
           aria-pressed={draft.groupWithPrevious}
-          title="Crea un grupo entre paréntesis con la condición anterior."
+          title={copy.groupHint}
           onClick={() => onChange({ ...draft, groupWithPrevious: !draft.groupWithPrevious })}
         >
           <Braces size={12} aria-hidden />
-          Agrupar con la condición anterior
+          {copy.group}
         </Button>
       )}
       <Button
         type="button"
         size="sm"
+        data-slot="join-condition-save"
         className={styles.saveAction}
         disabled={!canApply}
         onClick={onSave}
       >
-        {draft.conditionKey == null ? 'Añadir condición' : 'Guardar condición'}
+        {draft.conditionKey == null ? copy.add : copy.save}
       </Button>
       {formulaAction}
     </div>

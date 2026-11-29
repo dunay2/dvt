@@ -1,5 +1,6 @@
 /** Owned concern: cancelled native card gestures preserve automatic layout and query boundaries. */
 import { getE2eApiCalls } from '../../support/e2eApiStub';
+import { assertModelDraftIsDurable } from '../../support/modelPersistence';
 import {
   readWorkbenchCardPosition,
   verifyCompleteTreeFit,
@@ -98,7 +99,7 @@ describe('Relational card drag cancellation', () => {
           writesBeforeApply + 1
         );
       });
-      cy.get('[data-slot="canvas-model-save-status"]').should('have.text', 'Synced');
+      assertModelDraftIsDurable();
       cy.get(output).should(($output) =>
         expect(readWorkbenchCardPosition($output[0]!).x).to.be.greaterThan(outputX)
       );

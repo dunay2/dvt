@@ -190,6 +190,7 @@ export type CanvasViewCopy = {
   readonly projectSnapshotImportRejectedMessage: string;
   readonly projectSnapshotImportFailedMessage: string;
   readonly draftSyncedLabel: string;
+  readonly modelNoChangesLabel: string;
   readonly savingDraftLabel: string;
   readonly draftSavedLabel: string;
   readonly draftSaveFailedLabel: string;

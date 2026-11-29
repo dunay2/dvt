@@ -17,6 +17,7 @@ import { deriveSubstraitSchemas, type IndexedRelation } from '@dvt/substrait-ana
 
 import { decodeDvtSubstraitSemanticDocument } from '../../../src/app/views/canvas/canvasDvtSubstraitSemanticDocument';
 import { getE2eApiCalls } from '../../support/e2eApiStub';
+import { assertModelDraftIsDurable } from '../../support/modelPersistence';
 import {
   visitWorkbenchCanvas,
   openWorkbenchModel,
@@ -31,8 +32,6 @@ const card = '[data-slot="canvas-relational-tree-node"]';
 const relationCard = (id: string): string => `${card}[data-relation-id="${id}"]`;
 const writes = (): ReturnType<typeof getE2eApiCalls> =>
   getE2eApiCalls('/workspace/graph/draft', 'PUT');
-const synced = (): Cypress.Chainable<JQuery<HTMLElement>> =>
-  cy.get('[data-slot="canvas-model-save-status"]').should('have.text', 'Synced');
 
 type SavedUnion = Readonly<{
   draft: ReturnType<typeof WorkspaceGraphDraftSaveRequestSchema.parse>['draft'];
@@ -88,12 +87,12 @@ function addOccurrence(side: 'north' | 'south'): Cypress.Chainable<string> {
 }
 
 function applyUnion(): void {
-  synced();
+  assertModelDraftIsDurable();
   cy.then(() => {
     const before = writes().length;
     cy.get('[data-slot="canvas-relational-tree-apply"]').should('not.be.disabled').click();
     cy.wrap(null).should(() => expect(writes().length).to.equal(before + 1));
-    synced();
+    assertModelDraftIsDurable();
     cy.then(() => expect(writes().length, 'Apply saves exactly once').to.equal(before + 1));
   });
 }
@@ -245,14 +244,14 @@ describe('Workbench UNION', () => {
           first.reads[1]!.binding.sourceRef
         );
       });
-      synced();
+      assertModelDraftIsDurable();
       cy.then(() => {
         const beforeCancel = writes().length;
         cy.get(`${card}[data-operator="set"]`).click();
         cy.get('[data-slot="canvas-relational-tree-cancel"]').should('be.visible');
         removeMiddleInput();
         cy.get('[data-slot="canvas-relational-tree-cancel"]').click();
-        synced();
+        assertModelDraftIsDurable();
         cy.then(() => {
           expect(writes().length, 'Cancel creates no draft PUT').to.equal(beforeCancel);
           assertSaved([0, 2, 3]);

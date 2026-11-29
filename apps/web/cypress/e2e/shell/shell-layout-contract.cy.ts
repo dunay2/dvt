@@ -9,6 +9,7 @@ import type { CanvasModelView } from '../../../src/app/views/canvas/canvasWorksp
 import { stubStatefulCanvasDraftAuthoring } from '../../support/canvasDraftAuthoring';
 import { revealOperationalDrawer } from '../../support/canvasExecutionSelection';
 import { getE2eApiCalls, installE2eApiFetchStub, stubE2eJsonApi } from '../../support/e2eApiStub';
+import { assertModelDraftIsDurable } from '../../support/modelPersistence';
 import { pressNativeKey } from '../../support/nativeKeyboard';
 import { openWorkbenchModel } from '../../support/relationalWorkbench/navigation';
 import { workbenchOperation } from '../../support/relationalWorkbench/operationMenu';
@@ -653,7 +654,7 @@ describe('Shell layout contract', () => {
       .should('have.attr', 'aria-expanded', 'true');
     cy.get(`${canvas} [data-slot="canvas-explorer-panel"]:visible`).should('have.length', 1);
     openWorkbenchModel();
-    cy.get('[data-slot="canvas-model-save-status"]').should('have.text', 'Synced');
+    assertModelDraftIsDurable();
     cy.get(modelViewport).as('retainedModel', { type: 'static' });
     assertShellCanvasEntries('semantic');
     let initialWrites = 0;
@@ -760,7 +761,7 @@ describe('Shell layout contract', () => {
     stubStatefulCanvasDraftAuthoring({ canvasKind: 'transformation', substraitInnerJoin: true });
     visitShellRouteWithUiLayout('/canvas', { bottomDrawerVisible: false });
     openWorkbenchModel();
-    cy.get('[data-slot="canvas-model-save-status"]').should('have.text', 'Synced');
+    assertModelDraftIsDurable();
     cy.get('[data-slot="canvas-relational-tree-node"][data-operator="join"]').click();
     const expressionTab = '[data-slot="canvas-operation-tree-tab"]';
     cy.get(expressionTab).click().should('have.attr', 'aria-selected', 'true');

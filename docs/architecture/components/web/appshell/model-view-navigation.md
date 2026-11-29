@@ -106,6 +106,12 @@ semantic toolbar and leave dialog format Apply rejections from the same
 source. The project and Model use one draft status presentation with their
 existing styles and recovery affordances.
 
+The Model toolbar shows **No changes** when a document opens. Local edits expose
+the save action. **Saving** means the protected write is in flight, and **Saved**
+means the server acknowledged this revision. Rechecking the same draft keeps
+that confirmation. A failed write leaves the edits available for retry. Reopening
+the Model loads the stored revision, including any unfinished JOIN.
+
 ```mermaid
 flowchart LR
   Leave[Close, replace or leave Model] --> Apply[Apply private changes or retain current draft]

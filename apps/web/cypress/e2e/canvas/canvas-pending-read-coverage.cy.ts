@@ -247,7 +247,7 @@ function verifyPendingOutputSelectionGestures({
 function editPendingOccurrenceOutputs(rows: string): void {
   cy.get(`${rows} button`).should('not.exist');
   cy.get('[data-canvas-inspector="true"] [data-slot="canvas-relational-edit"]')
-    .should('have.text', 'Edit')
+    .should('have.text', 'Editar')
     .click();
   cy.get(`${rows} [role="checkbox"]`).should('not.exist');
 }

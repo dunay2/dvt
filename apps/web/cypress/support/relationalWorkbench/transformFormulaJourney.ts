@@ -1,5 +1,6 @@
 /** One stateful journey through Transform formula creation and editing. */
 import { getE2eApiCalls } from '../e2eApiStub';
+import { assertModelDraftIsDurable } from '../modelPersistence';
 
 import {
   connectWorkbenchProducer,
@@ -112,7 +113,7 @@ function persistAndReopenTransformFormulas(): void {
     const saved = JSON.stringify(getE2eApiCalls('/workspace/graph/draft', 'PUT').at(-1)?.body);
     expect(saved).to.include('normalized_name').and.include('fallback_name');
   });
-  cy.get('[data-slot="canvas-model-save-status"]').should('contain.text', 'Synced');
+  assertModelDraftIsDurable();
   revisitWorkbenchCanvas();
   openWorkbenchModel();
   cy.get(card).should('have.length', 1).click();
