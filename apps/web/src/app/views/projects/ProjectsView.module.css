@@ -1,0 +1,147 @@
+.root {
+  height: 100%;
+  min-height: 0;
+  overflow: auto;
+  padding: clamp(1rem, 3vw, 2rem);
+  color: var(--foreground);
+}
+
+.header,
+.detailHeader,
+.openControls,
+.filters,
+.sections {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.header,
+.detailHeader {
+  justify-content: space-between;
+}
+
+.header h1 {
+  font-size: 1.65rem;
+  font-weight: 650;
+}
+
+.header p,
+.muted,
+.search,
+.project span {
+  color: var(--muted-foreground);
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(13rem, 19rem) minmax(0, 1fr);
+  gap: 1rem;
+  margin-top: 1.25rem;
+}
+
+.detail,
+.sidebar {
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+
+.search,
+.openControls select {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.45rem 0.6rem;
+  background: var(--background);
+}
+
+.search {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.search input {
+  width: 100%;
+  min-width: 0;
+  color: var(--foreground);
+}
+
+.filters,
+.sections {
+  margin: 0.75rem 0;
+}
+
+.projects,
+.connectionList {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.project {
+  display: grid;
+  width: 100%;
+  gap: 0.25rem;
+  padding: 0.6rem;
+  text-align: start;
+  overflow-wrap: anywhere;
+  border-radius: var(--radius);
+}
+
+.project[aria-pressed='true'],
+.project:hover {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+
+.project .active,
+.active {
+  color: var(--primary);
+  font-size: 0.85rem;
+}
+
+.detail h2 {
+  font-size: 1.25rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.openControls label,
+.metadata {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.openControls label {
+  font-size: 0.85rem;
+}
+
+.openControls {
+  align-items: end;
+}
+
+.metadata {
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  overflow-wrap: anywhere;
+}
+
+.metadata dt {
+  color: var(--muted-foreground);
+  font-size: 0.85rem;
+}
+
+.resource {
+  display: grid;
+  justify-items: start;
+  gap: 0.6rem;
+  margin-top: 1rem;
+}
+
+@media (max-width: 47rem) {
+  .layout {
+    grid-template-columns: 1fr;
+  }
+}

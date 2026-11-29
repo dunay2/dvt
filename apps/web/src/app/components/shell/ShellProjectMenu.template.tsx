@@ -5,6 +5,7 @@
  */
 import type { RefObject } from 'react';
 import { FolderCog, FolderPlus } from 'lucide-react';
+import { Link } from 'react-router';
 import type { ProjectIdentityBadge } from '../../shell/projectIdentityBadge';
 import { Trigger as RailMenuTrigger } from '@radix-ui/react-dropdown-menu';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip';
@@ -75,6 +76,12 @@ export function ShellProjectMenuTemplate({
         onCloseAutoFocus={onCloseAutoFocus}
       >
         <DropdownMenuLabel>{copy.projectSettings}</DropdownMenuLabel>
+        <DropdownMenuItem asChild>
+          <Link to="/projects">
+            <FolderCog aria-hidden="true" className={topAppBarClasses.menuItemIcon} />
+            {copy.manageProjects}
+          </Link>
+        </DropdownMenuItem>
         <div data-slot="shell-menu-workspace-context" className={topAppBarClasses.menuContextBody}>
           <div data-slot="shell-workspace-deployment-context" className={styles.workspaceField}>
             <span className={topAppBarClasses.contextLabel}>{copy.deploymentScope}</span>

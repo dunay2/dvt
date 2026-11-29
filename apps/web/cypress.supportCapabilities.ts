@@ -17,10 +17,23 @@ const SCREEN_COMPOSITION_CONSUMER = {
   controlledSpecs: ['apps/web/cypress/e2e/shell/canvas-workbench-screen-composition.cy.ts'],
 } as const;
 
+const PROJECT_MANAGEMENT_CONSUMER = {
+  controlledSpecs: ['apps/web/cypress/e2e/shell/project-onboarding.cy.ts'],
+} as const;
+
 type BrowserCoverage =
   readonly WebCypressCapability[] | Readonly<{ controlledSpecs: readonly string[] }>;
 
 export const SUPPORT_CAPABILITIES: Readonly<Record<string, BrowserCoverage>> = {
+  'apps/web/src/app/views/projects/ProjectsView.tsx': PROJECT_MANAGEMENT_CONSUMER,
+  'apps/web/src/app/views/projects/ProjectsView.module.css': PROJECT_MANAGEMENT_CONSUMER,
+  'apps/web/src/app/views/projects/ProjectManagementList.tsx': PROJECT_MANAGEMENT_CONSUMER,
+  'apps/web/src/app/views/projects/ProjectManagementDetail.tsx': PROJECT_MANAGEMENT_CONSUMER,
+  'apps/web/src/app/views/projects/ProjectEnvironmentResources.tsx': PROJECT_MANAGEMENT_CONSUMER,
+  'apps/web/src/app/views/projects/projectManagementModel.ts': PROJECT_MANAGEMENT_CONSUMER,
+  'apps/web/src/app/views/projects/projectManagementCopy.ts': PROJECT_MANAGEMENT_CONSUMER,
+  'apps/web/src/app/views/projects/useManagedProjectCatalog.ts': PROJECT_MANAGEMENT_CONSUMER,
+  'apps/web/src/app/views/projects/useProjectsManagement.ts': PROJECT_MANAGEMENT_CONSUMER,
   'apps/web/cypress/support/canvasHappyPathCatalog.ts': {
     controlledSpecs: ['apps/web/cypress/e2e/canvas/canvas-happy-path-draggable.cy.ts'],
   },
