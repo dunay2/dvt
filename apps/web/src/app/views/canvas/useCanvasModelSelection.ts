@@ -1,5 +1,5 @@
 /** Own the scoped list of open Model tabs and the current guarded editor. */
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { toast } from 'sonner';
 import type { CanonicalNode } from '../../types/canonical';
 import type { WorkspaceScope } from '../../ports/sessionContext';
@@ -31,6 +31,37 @@ type Selection = Readonly<{
   opened: readonly OpenModel[];
 }>;
 
+type CanvasSelectionCommand = (canvasId: string) => void;
+
+type CurrentModelSelection = {
+  owner: object;
+  modelIds: ReadonlySet<string>;
+  opened: readonly OpenModel[];
+  selectedId: string | null;
+  workspaceScope?: WorkspaceScope;
+  onSelectCanvas?: CanvasSelectionCommand;
+};
+
+function matchingPublishedModel(canvasId: string | null, nodeId: string | null) {
+  const { modelTab } = useCanvasWorkspaceMenuContributionStore.getState();
+  return modelTab?.canvasId === canvasId && modelTab.nodeId === nodeId ? modelTab : null;
+}
+
+function guardModelDeparture(
+  current: RefObject<CurrentModelSelection>,
+  state: CurrentModelSelection,
+  tab: CanvasModelWorkspaceTabContribution | null,
+  depart: (latest: CurrentModelSelection) => void
+): void {
+  const { owner, selectedId } = state;
+  const resume = () => {
+    const latest = current.current;
+    if (latest?.owner === owner && latest.selectedId === selectedId) depart(latest);
+  };
+  if (tab == null) resume();
+  else tab.onClose(resume);
+}
+
 function selectPublishedModel(
   tab: CanvasModelWorkspaceTabContribution,
   view: CanvasModelView | undefined
@@ -46,6 +77,7 @@ export function useCanvasModelSelection({
   workspaceScope,
   projectRoot,
   onActivate,
+  onSelectCanvas,
 }: Readonly<{
   canvasId: string | null;
   nodes: readonly CanonicalNode[];
@@ -53,6 +85,7 @@ export function useCanvasModelSelection({
   workspaceScope?: WorkspaceScope;
   projectRoot?: string;
   onActivate?: () => void;
+  onSelectCanvas?: CanvasSelectionCommand;
 }>) {
   const scopeKey = canvasModelNavigationScopeKey(workspaceScope, canvasId, projectRoot);
   const owner = useMemo(() => ({}), [canvasId, scopeKey, projectRoot]);
@@ -69,19 +102,20 @@ export function useCanvasModelSelection({
     [eligible, owner, selection]
   );
   const selected = selection?.owner === owner ? (eligible.get(selection.id ?? '') ?? null) : null;
-  const current = useRef<{
-    owner: object;
-    modelIds: ReadonlySet<string>;
-    opened: readonly OpenModel[];
-    selectedId: string | null;
-    workspaceScope?: WorkspaceScope;
-  } | null>(null);
+  const current = useRef<CurrentModelSelection | null>(null);
   useLayoutEffect(() => {
-    current.current = { owner, modelIds, opened, selectedId: selected?.id ?? null, workspaceScope };
+    current.current = {
+      owner,
+      modelIds,
+      opened,
+      selectedId: selected?.id ?? null,
+      workspaceScope,
+      onSelectCanvas,
+    };
     return () => {
       current.current = null;
     };
-  }, [owner, modelIds, opened, selected, workspaceScope]);
+  }, [owner, modelIds, opened, selected, workspaceScope, onSelectCanvas]);
   const { capture, enter, restore } = focus;
   const commit = useCallback(
     (id: string | null, tabs: readonly OpenModel[]): boolean => {
@@ -119,11 +153,7 @@ export function useCanvasModelSelection({
         toast.info(copy.modelTabLimit.replace('{limit}', String(MAX_CANVAS_MODEL_TABS)));
         return;
       }
-      const published = useCanvasWorkspaceMenuContributionStore.getState().modelTab;
-      const currentTab =
-        published?.canvasId === canvasId && published.nodeId === state.selectedId
-          ? published
-          : null;
+      const currentTab = matchingPublishedModel(canvasId, state.selectedId);
       if (state.selectedId === nodeId) {
         if (currentTab != null) {
           selectPublishedModel(currentTab, view);
@@ -137,20 +167,30 @@ export function useCanvasModelSelection({
         }
         return;
       }
-      const select = () => {
-        const latest = current.current;
-        if (latest?.owner !== owner || !latest.modelIds.has(nodeId)) return;
+      guardModelDeparture(current, state, currentTab, (latest) => {
+        if (!latest.modelIds.has(nodeId)) return;
         const tabs = planModelTabSelection(latest.opened, nodeId, view, currentTab);
         if (tabs == null) return;
         if (!fromTab) capture(undefined, nodeId);
         if (!commit(nodeId, tabs)) return;
         activate(nodeId);
         if (!fromTab) enter('[data-slot="canvas-model-editor"]');
-      };
-      if (currentTab == null) select();
-      else currentTab.onClose(select);
+      });
     },
     [owner, canvasId, capture, enter, activate, commit]
+  );
+  const selectCanvas = useCallback(
+    (targetId: string) => {
+      const state = current.current;
+      if (state?.owner !== owner || targetId === canvasId) return;
+      guardModelDeparture(
+        current,
+        state,
+        matchingPublishedModel(canvasId, state.selectedId),
+        (latest) => latest.onSelectCanvas?.(targetId)
+      );
+    },
+    [canvasId, owner]
   );
   const close = useCallback(
     (nodeId: string, visible: boolean) => {
@@ -187,6 +227,7 @@ export function useCanvasModelSelection({
     },
     open,
     close,
+    selectCanvas: onSelectCanvas == null ? undefined : selectCanvas,
     setActive,
   };
 }

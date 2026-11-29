@@ -58,6 +58,7 @@ export type CanvasRelationalTreeApplyCommandArgs = {
   authoring?: CanvasRelationalTreeAuthoringContract;
   editable: boolean;
   relationalAuthoringDraft?: DvtRelationalAuthoringDraftV1 | null;
+  deferOutputPublication?: boolean;
   cleared?: boolean;
   joinDraft: SubstraitDocument | null;
   operation: CanvasRelationalOperation | null;

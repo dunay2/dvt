@@ -1,10 +1,14 @@
 /** Apply persists the edited document; it never silently authors a replacement. */
 import { DVT_RELATIONAL_AUTHORING_DRAFT_METADATA_KEY } from '@dvt/contracts';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi, type Mock } from 'vitest';
 import { graphJoin, graphModel } from './canvasRelationGraph.test-support';
 import { encodeDvtSubstraitSemanticDocument } from './canvasDvtSubstraitSemanticDocument';
 import { createCanvasRelationalTreeApplyCommand } from './canvasRelationalTreeApplyCommand';
 import { prepareCanvasRelationalTreeApply } from './canvasRelationalTreeApplyDraft';
+import type {
+  CanvasRelationalTreeApplyCommandArgs,
+  CanvasRelationalTreeApplyResult,
+} from './canvasRelationalTreeWorkbench.types';
 import type { CanvasInspectorNodeDraft } from './canvasInspectorAuthoring.types';
 import {
   areCanvasInspectorNodeDraftsEqual,
@@ -18,52 +22,92 @@ import {
 import { createPendingSourceOccurrence } from './relational-source-occurrence/pendingSourceOccurrence';
 import { occurrenceInput } from './relational-source-occurrence/occurrence.test.fixtures';
 
+const layoutCases = ['moved layout', 'retained layout', 'legacy defaults'] as const;
+type PrepareApplyArgs = Parameters<typeof prepareCanvasRelationalTreeApply>[0];
+
+function restoredLayoutDraft(layout: (typeof layoutCases)[number]): {
+  source: PrepareApplyArgs['pending']['sources'][number];
+  positions: PrepareApplyArgs['pending']['positions'];
+  args: PrepareApplyArgs;
+} {
+  const { document, session } = graphJoin();
+  const input = {
+    ...occurrenceInput.source,
+    fields: occurrenceInput.fields.map((name) => ({
+      name,
+      dataType: 'bigint',
+      joinDataType: 'i64' as const,
+    })),
+  };
+  const initial = createPendingSourceOccurrence(input);
+  const { initialOutputFieldIds: _initialSelection, ...configured } = initial;
+  const source = layout === 'legacy defaults' ? configured : initial;
+  const positions = new Map([[source.read.binding.relationId, { x: 80, y: 120 }]]);
+  const saved = createCanvasRelationalAuthoringDraft({
+    sources: [source],
+    operations: [],
+    outputRelationId: session.rootId,
+    positions,
+  });
+  const pending = restoreCanvasRelationalAuthoringDraft(saved, [input], document)!;
+  expect(pending).not.toBeNull();
+  const model = graphModel(document);
+  const transformNode = {
+    ...model,
+    metadata: {
+      ...model.metadata,
+      [DVT_RELATIONAL_AUTHORING_DRAFT_METADATA_KEY]: saved,
+    },
+  };
+  return {
+    source,
+    positions,
+    args: {
+      transformNode,
+      active: true,
+      joinDraft: document,
+      operation: 'inner_join' as const,
+      hasSelectedInputs: true,
+      pending,
+      baselineAuthoringDraft:
+        layout === 'legacy defaults' ? createCanvasRelationalAuthoringDraft(pending) : undefined,
+      baselineOutputId: session.rootId,
+      semanticRootId: session.rootId,
+    },
+  };
+}
+
+function createRecordingApply(
+  args: Omit<
+    CanvasRelationalTreeApplyCommandArgs,
+    'authoring' | 'editable' | 'inputChanges' | 'reject' | 'reset'
+  >
+): {
+  apply: () => CanvasRelationalTreeApplyResult;
+  onApplyNodeDraft: Mock<
+    (id: string, draft: CanvasInspectorNodeDraft) => { outcome: 'no_changes' }
+  >;
+} {
+  const onApplyNodeDraft = vi.fn((_id: string, _draft: CanvasInspectorNodeDraft) => ({
+    outcome: 'no_changes' as const,
+  }));
+  const apply = createCanvasRelationalTreeApplyCommand({
+    ...args,
+    editable: true,
+    authoring: { canEditNode: true, onApplyNodeDraft },
+    reject: vi.fn(),
+    reset: vi.fn(),
+  });
+  return { apply, onApplyNodeDraft };
+}
+
 describe('canonical draft apply', () => {
-  it.each(['moved layout', 'retained layout', 'legacy defaults'] as const)(
+  it.each(layoutCases)(
     'does not treat %s as an unapplied semantic edit after restoration',
     (layout) => {
-      const { document, session } = graphJoin();
-      const input = {
-        ...occurrenceInput.source,
-        fields: occurrenceInput.fields.map((name) => ({
-          name,
-          dataType: 'bigint',
-          joinDataType: 'i64' as const,
-        })),
-      };
-      const initial = createPendingSourceOccurrence(input);
-      const { initialOutputFieldIds: _initialSelection, ...configured } = initial;
-      const source = layout === 'legacy defaults' ? configured : initial;
-      const positions = new Map([[source.read.binding.relationId, { x: 80, y: 120 }]]);
-      const saved = createCanvasRelationalAuthoringDraft({
-        sources: [source],
-        operations: [],
-        outputRelationId: session.rootId,
-        positions,
-      });
-      const pending = restoreCanvasRelationalAuthoringDraft(saved, [input], document)!;
-      expect(pending).not.toBeNull();
-      const model = graphModel(document);
-      const transformNode = {
-        ...model,
-        metadata: {
-          ...model.metadata,
-          [DVT_RELATIONAL_AUTHORING_DRAFT_METADATA_KEY]: saved,
-        },
-      };
+      const { source, positions, args } = restoredLayoutDraft(layout);
+      const { transformNode, pending } = args;
       const before = JSON.stringify(transformNode);
-      const args = {
-        transformNode,
-        active: true,
-        joinDraft: document,
-        operation: 'inner_join' as const,
-        hasSelectedInputs: true,
-        pending,
-        baselineAuthoringDraft:
-          layout === 'legacy defaults' ? createCanvasRelationalAuthoringDraft(pending) : undefined,
-        baselineOutputId: session.rootId,
-        semanticRootId: session.rootId,
-      };
       expect(prepareCanvasRelationalTreeApply(args).hasDraftChanges).toBe(false);
       const retainedPositions = new Map(positions);
       if (layout !== 'legacy defaults')
@@ -168,14 +212,7 @@ describe('canonical draft apply', () => {
       hasIncompleteGraph: true,
       hasDraftChanges: true,
     });
-    const onApplyNodeDraft = vi.fn(() => ({ outcome: 'no_changes' as const }));
-    const apply = createCanvasRelationalTreeApplyCommand({
-      ...prepared.request,
-      editable: true,
-      authoring: { canEditNode: true, onApplyNodeDraft },
-      reject: vi.fn(),
-      reset: vi.fn(),
-    });
+    const { apply, onApplyNodeDraft } = createRecordingApply(prepared.request);
     expect(apply().outcome).toBe('no_changes');
     expect(onApplyNodeDraft).toHaveBeenCalledWith(
       'model',
@@ -185,19 +222,51 @@ describe('canonical draft apply', () => {
     );
   });
 
+  it('saves a staged terminal awaiting output fields without publishing it', () => {
+    const { document, session } = graphJoin();
+    const stagedJoin = {
+      id: session.rootId,
+      operation: 'inner_join' as const,
+      inputs: session.locate(session.rootId, session.revision).inputs,
+      semanticDocument: encodeDvtSubstraitSemanticDocument(document),
+    };
+    const prepared = prepareCanvasRelationalTreeApply({
+      transformNode: graphModel(),
+      active: true,
+      joinDraft: null,
+      operation: null,
+      hasSelectedInputs: false,
+      pending: {
+        sources: [],
+        operations: [stagedJoin],
+        outputRelationId: stagedJoin.id,
+        positions: new Map(),
+      },
+      baselineOutputId: null,
+      semanticRootId: null,
+      deferOutputPublication: true,
+    });
+    const { apply, onApplyNodeDraft } = createRecordingApply(prepared.request);
+    expect(apply().outcome).toBe('no_changes');
+    expect(onApplyNodeDraft).toHaveBeenCalledWith(
+      'model',
+      expect.objectContaining({
+        dvt: expect.objectContaining({ mode: 'uninitialized' }),
+        relationalAuthoringDraft: expect.objectContaining({
+          outputRelationId: stagedJoin.id,
+          operations: [expect.objectContaining({ semanticDocument: stagedJoin.semanticDocument })],
+        }),
+      })
+    );
+  });
+
   it.each(['projection', 'union_all'] as const)(
     'rejects missing %s documents instead of inventing one',
     (operation) => {
-      const transformNode = graphModel();
-      const onApplyNodeDraft = vi.fn();
-      const apply = createCanvasRelationalTreeApplyCommand({
-        editable: true,
-        authoring: { canEditNode: true, onApplyNodeDraft },
-        transformNode,
+      const { apply, onApplyNodeDraft } = createRecordingApply({
+        transformNode: graphModel(),
         operation,
         joinDraft: null,
-        reject: vi.fn(),
-        reset: vi.fn(),
       });
       expect(apply().outcome).toBe('rejected');
       expect(onApplyNodeDraft).not.toHaveBeenCalled();
@@ -206,9 +275,6 @@ describe('canonical draft apply', () => {
 
   it('persists an incomplete graph DTO without inventing semantic authority', () => {
     const transformNode = graphModel();
-    const onApplyNodeDraft = vi.fn((_id: string, _draft: CanvasInspectorNodeDraft) => ({
-      outcome: 'no_changes' as const,
-    }));
     const relationalAuthoringDraft = {
       version: 'v1' as const,
       sources: [],
@@ -222,15 +288,11 @@ describe('canonical draft apply', () => {
       outputRelationId: null,
       positions: {},
     };
-    const apply = createCanvasRelationalTreeApplyCommand({
-      editable: true,
-      authoring: { canEditNode: true, onApplyNodeDraft },
+    const { apply, onApplyNodeDraft } = createRecordingApply({
       transformNode,
       operation: null,
       joinDraft: null,
       relationalAuthoringDraft,
-      reject: vi.fn(),
-      reset: vi.fn(),
     });
 
     expect(apply().outcome).toBe('no_changes');
@@ -243,17 +305,12 @@ describe('canonical draft apply', () => {
   it('clears semantic authority when the final producer is explicitly removed', () => {
     const { document } = graphJoin();
     const transformNode = graphModel(document);
-    const onApplyNodeDraft = vi.fn(() => ({ outcome: 'no_changes' as const }));
-    const apply = createCanvasRelationalTreeApplyCommand({
-      editable: true,
-      authoring: { canEditNode: true, onApplyNodeDraft },
+    const { apply, onApplyNodeDraft } = createRecordingApply({
       transformNode,
       operation: null,
       joinDraft: null,
       relationalAuthoringDraft: null,
       cleared: true,
-      reject: vi.fn(),
-      reset: vi.fn(),
     });
 
     expect(apply().outcome).toBe('no_changes');
@@ -269,7 +326,6 @@ describe('canonical draft apply', () => {
   it('preserves an existing semantic producer with its incomplete consumer graph', () => {
     const { document, session } = graphJoin();
     const transformNode = graphModel(document);
-    const onApplyNodeDraft = vi.fn(() => ({ outcome: 'no_changes' as const }));
     const relationalAuthoringDraft = {
       version: 'v1' as const,
       sources: [],
@@ -283,15 +339,11 @@ describe('canonical draft apply', () => {
       outputRelationId: 'pending-operation:aggregate',
       positions: {},
     };
-    const apply = createCanvasRelationalTreeApplyCommand({
-      editable: true,
-      authoring: { canEditNode: true, onApplyNodeDraft },
+    const { apply, onApplyNodeDraft } = createRecordingApply({
       transformNode,
       operation: 'inner_join',
       joinDraft: document,
       relationalAuthoringDraft,
-      reject: vi.fn(),
-      reset: vi.fn(),
     });
 
     expect(apply().outcome).toBe('no_changes');
@@ -307,9 +359,6 @@ describe('canonical draft apply', () => {
   it('promotes a configured output operation to the transform semantic authority', () => {
     const { document, session } = graphJoin();
     const transformNode = graphModel();
-    const onApplyNodeDraft = vi.fn((_id: string, _draft: CanvasInspectorNodeDraft) => ({
-      outcome: 'no_changes' as const,
-    }));
     const semanticDocument = encodeDvtSubstraitSemanticDocument(document);
     const relationalAuthoringDraft = {
       version: 'v1' as const,
@@ -325,15 +374,11 @@ describe('canonical draft apply', () => {
       outputRelationId: session.rootId,
       positions: {},
     };
-    const apply = createCanvasRelationalTreeApplyCommand({
-      editable: true,
-      authoring: { canEditNode: true, onApplyNodeDraft },
+    const { apply, onApplyNodeDraft } = createRecordingApply({
       transformNode,
       operation: null,
       joinDraft: null,
       relationalAuthoringDraft,
-      reject: vi.fn(),
-      reset: vi.fn(),
     });
 
     expect(apply().outcome).toBe('no_changes');

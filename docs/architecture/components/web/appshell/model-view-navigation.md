@@ -71,6 +71,30 @@ fallback. The adapter owns only this native event handoff.
 
 ## Model view shortcuts
 
+Closing or replacing a Model tab and leaving through a shell route use the
+same durable-draft decision. Applying publishes the private edit to the Canvas
+draft. The continuation awaits the existing protected draft save for changes
+that need persistence. A failed save keeps the current editor and the
+destination decision available for retry. Changing the project Canvas from the
+Explorer or the global menu takes the same decision when a Model is retained.
+`SelectProjectCanvas` receives the current scoped draft after that save.
+
+The semantic Model, its SQL editor, and Model navigation reuse one command
+reservation and acknowledgement mechanism. The caller still owns what to do
+with a receipt and when cancellation may release the reservation. The
+semantic toolbar and leave dialog format Apply rejections from the same
+source. The project and Model use one draft status presentation with their
+existing styles and recovery affordances.
+
+```mermaid
+flowchart LR
+  Leave[Close, replace or leave Model] --> Apply[Apply private changes or retain current draft]
+  Apply --> Save[Existing protected draft save]
+  Save -->|Saved| Destination[Continue to requested destination]
+  Save -->|Failed| Retry[Keep editor and retry decision]
+  Destination -->|Change Canvas| Select[SelectProjectCanvas with current draft]
+```
+
 The SQL activity opens `/sql` for the authorized workspace. It works with an
 empty Canvas and keeps the worksheet destination selected. The editor uses
 the available area beside the collapsible Explorer. Choose a warehouse

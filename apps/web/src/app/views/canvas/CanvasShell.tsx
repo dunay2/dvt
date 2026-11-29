@@ -72,6 +72,7 @@ export default function CanvasShell({
     workspaceScope: panels.inspectorAuthoring.workspaceScope,
     projectRoot,
     onActivate: code.showCanvas,
+    onSelectCanvas: canvasCommands.onSelectCanvas,
   });
   const operationData = useCanvasOperationDataTab(semanticCopy);
   const catalogueUnavailable =
@@ -185,7 +186,8 @@ export default function CanvasShell({
     openProjectCode,
     openDbtProjectImport: onDbtProjectImported == null ? undefined : openDbtProjectImport,
   });
-  const { onAddCanvas, onSelectCanvas } = canvasCommands;
+  const { onAddCanvas } = canvasCommands;
+  const { selectCanvas: onSelectCanvas } = model;
   const explorerDocuments = useMemo(() => {
     if (!panels.activeCanvasId) return null;
     if (workbenchLayout.centerSurfaceVisible === true) return null;
@@ -262,7 +264,7 @@ export default function CanvasShell({
               chromeState={chromeState}
               graphCommands={graphCommands}
               chromeCommands={chromeCommands}
-              onSelectCanvas={canvasCommands.onSelectCanvas}
+              onSelectCanvas={onSelectCanvas}
               onOpenSourceImport={sourceImport.open}
               onOpenProjectCode={
                 code.available

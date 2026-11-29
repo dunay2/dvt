@@ -3,18 +3,16 @@
  * Reason: one gesture prepares the readable inspection and opens the separate logical authoring buffer.
  * Corner invariant: local field editing and hidden retained workspaces cannot publish saved SQL.
  */
-import { useContext } from 'react';
+import { useContext, type ContextType } from 'react';
 import { Code2, LoaderCircle, Pencil } from 'lucide-react';
 import { inspectorVisualClasses } from '../../components/inspector/inspectorVisualTokens';
-import { MonacoCodeViewer } from '../../components/monaco/MonacoCodeViewer';
-import { monacoVisualClasses } from '../../components/monaco/monacoVisualTokens';
 import { Button } from '../../components/ui/button';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
 import { resolveCanvasViewCopy } from './canvasCopyCatalog';
 import type { DvtSubstraitTransformOutputProjectionArgs } from './canvasDvtSubstraitOutputProjection';
 import { useCanvasOutputPresentation } from './CanvasRelationalTreeEditorFrame';
 import { useCanvasTransformSqlOutput } from './useCanvasTransformSqlOutput';
-import { CanvasSqlPresentationResult } from './CanvasSqlPresentationResult';
+import { CanvasSqlOutputViewer } from './CanvasSqlPresentationResult';
 import { CanvasModelSqlEditorAction } from './model-sql/CanvasModelSqlEditorAction';
 import { resolveModelSqlCopy } from './model-sql/modelSqlCopy';
 
@@ -31,8 +29,8 @@ function CanvasModelSqlOutputQuery(props: DvtSubstraitTransformOutputProjectionA
   const sqlCopy = resolveModelSqlCopy(language);
   const editSql = useContext(CanvasModelSqlEditorAction);
   const { state, isCurrent, request } = useCanvasTransformSqlOutput(props);
-  const failed = isCurrent && state.status === 'error';
-  const pending = isCurrent && state.status === 'loading';
+  const projection = isCurrent ? state : undefined;
+  const pending = projection?.status === 'loading';
   const available = props.codeProjection != null;
   return (
     <section
@@ -41,65 +39,92 @@ function CanvasModelSqlOutputQuery(props: DvtSubstraitTransformOutputProjectionA
       aria-busy={pending}
     >
       <div className={inspectorVisualClasses.inspectorActions}>
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          data-slot={editSql == null ? 'canvas-model-sql-generate' : 'canvas-model-sql-edit'}
-          aria-controls={editSql?.panelId}
-          aria-expanded={editSql?.expanded}
+        <CanvasModelSqlAction
+          editor={editSql}
+          pending={pending}
           disabled={pending || (editSql == null && !available)}
+          label={editSql == null ? copy.inspectorModelSqlGenerateAction : sqlCopy.edit}
           onClick={() => {
             if (available) request();
             editSql?.open();
           }}
-        >
-          {pending ? (
-            <LoaderCircle aria-hidden="true" className="size-3.5 animate-spin" />
-          ) : editSql == null ? (
-            <Code2
-              aria-hidden="true"
-              className={inspectorVisualClasses.inspectorFieldInclusionIcon}
-            />
-          ) : (
-            <Pencil
-              aria-hidden="true"
-              className={inspectorVisualClasses.inspectorFieldInclusionIcon}
-            />
-          )}
-          {editSql == null ? copy.inspectorModelSqlGenerateAction : sqlCopy.edit}
-        </Button>
+        />
       </div>
-      {isCurrent && state.status === 'ready' ? (
-        <CanvasSqlPresentationResult result={state.result}>
-          {(sql) => (
-            <MonacoCodeViewer
-              ariaLabel={copy.inspectorTransformOutputPostgresSqlLabel}
-              language="sql"
-              loadingLabel={copy.inspectorTransformOutputLoadingMessage}
-              containerClassName={monacoVisualClasses.surface}
-              value={sql}
-            />
-          )}
-        </CanvasSqlPresentationResult>
-      ) : (
-        <p
-          role={failed ? 'alert' : 'status'}
-          className={
-            failed
-              ? inspectorVisualClasses.inspectorErrorText
-              : inspectorVisualClasses.contextPanelSectionDescription
-          }
-        >
-          {!available
-            ? copy.inspectorModelSqlUnavailableMessage
-            : failed
-              ? copy.inspectorTransformOutputErrorMessage
-              : pending
-                ? copy.inspectorTransformOutputLoadingMessage
-                : copy.inspectorModelSqlIdleMessage}
-        </p>
-      )}
+      <CanvasModelSqlResult available={available} projection={projection} copy={copy} />
     </section>
+  );
+}
+
+function CanvasModelSqlAction({
+  editor,
+  pending,
+  disabled,
+  label,
+  onClick,
+}: Readonly<{
+  editor: ContextType<typeof CanvasModelSqlEditorAction>;
+  pending: boolean;
+  disabled: boolean;
+  label: string;
+  onClick: () => void;
+}>): JSX.Element {
+  const Icon = pending ? LoaderCircle : editor == null ? Code2 : Pencil;
+  return (
+    <Button
+      type="button"
+      variant="secondary"
+      size="sm"
+      data-slot={editor == null ? 'canvas-model-sql-generate' : 'canvas-model-sql-edit'}
+      aria-controls={editor?.panelId}
+      aria-expanded={editor?.expanded}
+      disabled={disabled}
+      onClick={onClick}
+    >
+      <Icon
+        aria-hidden="true"
+        className={
+          pending ? 'size-3.5 animate-spin' : inspectorVisualClasses.inspectorFieldInclusionIcon
+        }
+      />
+      {label}
+    </Button>
+  );
+}
+
+function CanvasModelSqlResult({
+  available,
+  projection,
+  copy,
+}: Readonly<{
+  available: boolean;
+  projection: ReturnType<typeof useCanvasTransformSqlOutput>['state'] | undefined;
+  copy: ReturnType<typeof resolveCanvasViewCopy>;
+}>): JSX.Element {
+  if (projection?.status === 'ready')
+    return (
+      <CanvasSqlOutputViewer
+        result={projection.result}
+        label={copy.inspectorTransformOutputPostgresSqlLabel}
+        loadingLabel={copy.inspectorTransformOutputLoadingMessage}
+      />
+    );
+  const status = projection?.status ?? 'idle';
+  const failed = status === 'error';
+  const messages = {
+    idle: copy.inspectorModelSqlIdleMessage,
+    loading: copy.inspectorTransformOutputLoadingMessage,
+    error: copy.inspectorTransformOutputErrorMessage,
+  };
+  return (
+    <p
+      role={failed ? 'alert' : 'status'}
+      className={
+        failed
+          ? inspectorVisualClasses.inspectorErrorText
+          : inspectorVisualClasses.contextPanelSectionDescription
+      }
+    >
+      {available ? messages[status] : copy.inspectorModelSqlUnavailableMessage}
+    </p>
   );
 }

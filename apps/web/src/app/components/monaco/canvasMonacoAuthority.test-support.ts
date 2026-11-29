@@ -7,5 +7,5 @@ export const CANVAS_MONACO_EDITOR_OWNERS = new Set([
 export const CANVAS_MONACO_READ_ONLY_OWNERS = new Set([
   'views/canvas/DbtModelCodeAuthoringSection.tsx',
   'views/canvas/DvtTransformOutputView.tsx',
-  'views/canvas/CanvasModelSqlOutput.tsx',
+  'views/canvas/CanvasSqlPresentationResult.tsx',
 ]);

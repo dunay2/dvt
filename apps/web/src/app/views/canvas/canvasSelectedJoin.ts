@@ -6,6 +6,7 @@ import { mapDvtSubstraitJoinConditionOperands } from './canvasDvtSubstraitJoinCo
 import type { CanvasRelationAnalysisSession } from './canvasRelationAnalysisSession';
 import { createCanvasFieldAliasLabels } from './canvasFieldAliasLabels';
 import type { DvtSubstraitFieldBindingV1 } from '@dvt/contracts';
+import { resolveCanvasDvtJoinFieldPair } from './canvasDvtJoinTypeAdmission';
 
 export type JoinConditionField = Readonly<{
   fieldId: string;
@@ -51,6 +52,61 @@ export function joinConditionFields(
   });
 }
 
+export function suggestCanvasJoinPredicate(
+  inputs: readonly Pick<RelationAnalysisResult, 'bindings' | 'fields'>[]
+): Readonly<{ leftFieldId: string; rightFieldId: string }> | undefined {
+  const fields = joinConditionFields(inputs, (field) => field.displayName ?? field.fieldId);
+  const options = (port: number) =>
+    fields
+      .filter((field) => field.inputIndex === port)
+      .map(({ label, dataType, fieldId }) => ({ name: label, joinDataType: dataType, fieldId }));
+  const pair = resolveCanvasDvtJoinFieldPair(options(0), options(1));
+  if (pair != null) return { leftFieldId: pair.left.fieldId, rightFieldId: pair.right.fieldId };
+}
+
+function selectedJoinLabels(
+  session: CanvasRelationAnalysisSession,
+  target: ReturnType<CanvasRelationAnalysisSession['locate']>,
+  revision: number
+) {
+  const locations = new Map([[target.binding.relationId, target]]);
+  const locate = (id: string) => {
+    const cached = locations.get(id);
+    if (cached != null) return cached;
+    const location = session.locate(id, revision);
+    locations.set(id, location);
+    return location;
+  };
+  return createCanvasFieldAliasLabels(
+    (field) =>
+      field.sourceFieldId == null
+        ? undefined
+        : locate(field.relationId)
+            .inputs.flatMap((id) => locate(id).fields)
+            .find((source) => source.fieldId === field.sourceFieldId),
+    (id) => locate(id).binding.displayName
+  );
+}
+
+function bindJoinConditions(
+  inspected: ReturnType<typeof inspectJoinConditionChain>,
+  fields: readonly JoinConditionField[]
+) {
+  if (inspected == null) return null;
+  const byOrdinal = new Map(fields.map((field) => [field.ordinal, field]));
+  const mapped = inspected.map((condition) =>
+    mapDvtSubstraitJoinConditionOperands(condition, (operand) => {
+      if (operand.kind === 'function') return null;
+      if (operand.kind === 'literal') return operand;
+      const binding = byOrdinal.get(operand.ordinal);
+      return binding == null ? null : { kind: 'field' as const, sourceFieldId: binding.fieldId };
+    })
+  );
+  return mapped.some((condition) => condition == null)
+    ? null
+    : mapped.filter((condition) => condition != null);
+}
+
 export async function querySelectedJoin(
   session: CanvasRelationAnalysisSession,
   relationId: string,
@@ -69,33 +125,10 @@ export async function querySelectedJoin(
   );
   session.locate(relationId, expectedRevision);
   signal?.throwIfAborted();
-  const locations = new Map([[relationId, target]]);
-  const locate = (id: string) => {
-    if (!locations.has(id)) locations.set(id, session.locate(id, expectedRevision));
-    return locations.get(id)!;
-  };
-  const label = createCanvasFieldAliasLabels(
-    (field) =>
-      field.sourceFieldId == null
-        ? undefined
-        : locate(field.relationId)
-            .inputs.flatMap((id) => locate(id).fields)
-            .find((source) => source.fieldId === field.sourceFieldId),
-    (id) => locate(id).binding.displayName
-  );
-  const fields = joinConditionFields(inputs, label);
-  const byOrdinal = new Map(fields.map((field) => [field.ordinal, field]));
+  const fields = joinConditionFields(inputs, selectedJoinLabels(session, target, expectedRevision));
   const inspected = inspectJoinConditionChain(
     target.plan,
     target.relation.relType.value.expression
-  );
-  const mapped = inspected?.map((condition) =>
-    mapDvtSubstraitJoinConditionOperands(condition, (operand) => {
-      if (operand.kind === 'function') return null;
-      if (operand.kind === 'literal') return operand;
-      const binding = byOrdinal.get(operand.ordinal);
-      return binding == null ? null : { kind: 'field' as const, sourceFieldId: binding.fieldId };
-    })
   );
   return {
     relationId,
@@ -105,10 +138,7 @@ export async function querySelectedJoin(
     inputs,
     fields,
     type: target.relation.relType.value.type,
-    conditions:
-      mapped == null || mapped.some((condition) => condition == null)
-        ? null
-        : mapped.filter((condition) => condition != null),
+    conditions: bindJoinConditions(inspected, fields),
   };
 }
 

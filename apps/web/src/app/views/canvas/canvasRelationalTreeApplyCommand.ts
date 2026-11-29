@@ -36,6 +36,7 @@ export const createCanvasRelationalTreeApplyCommand = ((
       operation,
       joinDraft,
       relationalAuthoringDraft: args.relationalAuthoringDraft,
+      deferOutputPublication: args.deferOutputPublication,
     });
     const settle = (result: CanvasRelationalTreeApplyResult): CanvasRelationalTreeApplyResult => {
       if (inputChanges?.signal?.aborted)

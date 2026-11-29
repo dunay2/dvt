@@ -56,17 +56,15 @@ const CanvasRelationalTreeWorkbenchSession = forwardRef<
     if (model.session.active) modelOutput.setOpen(false);
     else setPendingCondition(false);
   }, [model.session.active, modelOutput.setOpen]);
-  const sessionHandle = useCanvasRelationalTreeWorkbenchHandle(
-    ref,
-    model,
+  const sessionHandle = useCanvasRelationalTreeWorkbenchHandle(ref, model, {
     pendingCondition,
-    { pending: modelOutput.pending, discard: () => modelOutput.setOpen(false) },
-    (relationId) => {
+    directEdit: { pending: modelOutput.pending, discard: () => modelOutput.setOpen(false) },
+    onAppliedSelection: (relationId) => {
       model.retainAppliedSelection(relationId);
       setExpanded(true);
     },
-    () => setPresentationRevision((current) => current + 1)
-  );
+    onSettled: () => setPresentationRevision((current) => current + 1),
+  });
   const pending = pendingCondition || modelOutput.pending || sessionHandle.applying === true;
   const navigation = useCanvasRelationEditNavigation({
     modelId: transformNode.id,

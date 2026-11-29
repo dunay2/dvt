@@ -292,6 +292,28 @@ to repeated result names in that sample and uses them in the sample columns
 and ordering. Field order and identity come from the selected relation.
 Full model publications continue to require unique output names.
 
+### Default JOIN operands
+
+The existing `ConfigureCanvasDvtNode` authoring rail proposes operands from
+compatible fields. It gives exact unqualified names and aliases priority,
+then compares case and common separators, then compares names with an
+`id` prefix or suffix. A qualified display label remains presentation
+metadata. The same matcher serves the initial JOIN, staged JOIN and operation
+replacement. The existing compatible fallback remains an editable proposal.
+An explicit predicate or a CROSS JOIN retains its existing semantics.
+
+```mermaid
+flowchart LR
+  Inputs[Current compatible operands] --> Exact[Exact field name or alias]
+  Exact -->|No match| Folded[Compare case and separators]
+  Folded -->|No match| Identifier[Compare ID prefix and suffix]
+  Identifier -->|No match| Fallback[Existing compatible fallback]
+  Exact --> Proposal[Editable JOIN predicate]
+  Folded --> Proposal
+  Identifier --> Proposal
+  Fallback --> Proposal
+```
+
 Producer composition builds AST and projection metadata first. Internal producer
 bindings carry AST, ordering, output, and source metadata without SQL text. SQL
 serialization occurs once for the requested target at the existing public async

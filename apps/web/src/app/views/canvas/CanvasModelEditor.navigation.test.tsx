@@ -4,7 +4,7 @@
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { createMemoryRouter, RouterProvider, useNavigate } from 'react-router';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { waitFor } from '@testing-library/dom';
 
 import type { ConnectedSourceRef } from '@dvt/contracts';
@@ -88,6 +88,7 @@ function Editor(props: {
   draftStatus?: CanvasDraftStatusState;
   preparePreview?: React.ComponentProps<typeof CanvasModelEditor>['preparePreview'];
   onClose?: () => void;
+  onSelect?: () => void;
 }): React.JSX.Element {
   return (
     <CanvasModelEditor
@@ -99,7 +100,7 @@ function Editor(props: {
       draftStatus={props.draftStatus ?? durableStatus}
       preparePreview={props.preparePreview}
       onClose={props.onClose ?? vi.fn()}
-      onSelect={vi.fn()}
+      onSelect={props.onSelect ?? vi.fn()}
       onShowCanvas={vi.fn()}
     />
   );
@@ -159,6 +160,121 @@ function RouteHarness(props: React.ComponentProps<typeof Editor>): React.JSX.Ele
   );
 }
 
+type NavigationTarget = 'canvas' | 'route';
+
+type Deferred<T> = Readonly<{
+  promise: Promise<T>;
+  resolve: (value: T) => void;
+  reject: (reason: unknown) => void;
+}>;
+
+function deferred<T>(): Deferred<T> {
+  let resolve!: (value: T) => void;
+  let reject!: (reason: unknown) => void;
+  const promise = new Promise<T>((onResolve, onReject) => {
+    resolve = onResolve;
+    reject = onReject;
+  });
+  return { promise, resolve, reject };
+}
+
+const savedDraft = {
+  ok: true,
+  canonicalNodes: [source, model],
+  canonicalEdges: edges,
+  workspaceNodeIds: [source.id, model.id],
+} as const;
+
+type AsyncNavigation = Readonly<{
+  application: Deferred<CanvasRelationalTreeApplyResult>;
+  persistence: Deferred<typeof savedDraft>;
+  apply: Mock<() => Promise<CanvasRelationalTreeApplyResult>>;
+  preparePreview: Mock<() => Promise<typeof savedDraft>>;
+  onClose: Mock<() => void>;
+  proceed: Mock<() => void>;
+  copy: ReturnType<typeof resolveCanvasSemanticEditorCopy>;
+  submit: HTMLButtonElement;
+}>;
+
+async function startAsyncNavigation(
+  target: NavigationTarget,
+  root: Root,
+  container: HTMLElement,
+  persistenceStatus: CanvasDraftStatusState['persistence'] = 'durable'
+): Promise<AsyncNavigation> {
+  const application = deferred<CanvasRelationalTreeApplyResult>();
+  const persistence = deferred<typeof savedDraft>();
+  const apply = vi.fn(() => application.promise);
+  const preparePreview = vi.fn(() => persistence.promise);
+  const onClose = vi.fn<() => void>();
+  const proceed = vi.fn<() => void>();
+  const copy = resolveCanvasSemanticEditorCopy('en');
+  const workbench: React.RefObject<CanvasRelationalTreeWorkbenchHandle> = {
+    current: {
+      hasUnappliedChanges: true,
+      canApply: true,
+      applyRejection: null,
+      apply,
+      cancel: vi.fn(),
+    },
+  };
+
+  function Host(): React.JSX.Element {
+    const navigation = useCanvasModelNavigation({
+      workbench,
+      onClose,
+      preparePreview,
+      draftStatus: { ...durableStatus, persistence: persistenceStatus },
+      copy,
+    });
+    const leave = (): void => {
+      if (target === 'canvas') navigation.requestClose();
+      else navigation.onRouteBlocked({ proceed, reset: vi.fn() });
+    };
+    return (
+      <>
+        <button type="button" data-slot="request-async-navigation" onClick={leave}>
+          Leave
+        </button>
+        <CanvasDraftDecisionDialog {...navigation.decision} />
+      </>
+    );
+  }
+
+  await act(async () => root.render(<Host />));
+  await act(async () =>
+    container.querySelector<HTMLButtonElement>('[data-slot="request-async-navigation"]')!.click()
+  );
+  const submit = findButton('Apply and continue');
+  await act(async () => {
+    submit.click();
+    submit.click();
+  });
+  return { application, persistence, apply, preparePreview, onClose, proceed, copy, submit };
+}
+
+function expectNoContinuation(fixture: AsyncNavigation): void {
+  expect(fixture.onClose).not.toHaveBeenCalled();
+  expect(fixture.proceed).not.toHaveBeenCalled();
+}
+
+async function finishSuccessfulNavigation(
+  target: NavigationTarget,
+  fixture: AsyncNavigation
+): Promise<void> {
+  if (target === 'route') {
+    expect(fixture.preparePreview).toHaveBeenCalledOnce();
+    expectNoContinuation(fixture);
+    await act(async () => fixture.persistence.resolve(savedDraft));
+    expect(fixture.proceed).toHaveBeenCalledOnce();
+    expect(fixture.onClose).not.toHaveBeenCalled();
+  } else {
+    expect(fixture.onClose).toHaveBeenCalledOnce();
+    expect(fixture.preparePreview).not.toHaveBeenCalled();
+  }
+  expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+}
+
 describe('CanvasModelEditor navigation', () => {
   let container: HTMLDivElement;
   let root: Root;
@@ -180,153 +296,80 @@ describe('CanvasModelEditor navigation', () => {
     globalThis.Request = NativeRequest;
   });
 
+  it.each(['canvas', 'route'] as const)(
+    'waits for Apply before continuing to %s',
+    async (target) => {
+      const fixture = await startAsyncNavigation(target, root, container);
+      expect(fixture.apply).toHaveBeenCalledOnce();
+      expectNoContinuation(fixture);
+      expect(fixture.preparePreview).not.toHaveBeenCalled();
+      expect(document.querySelector('[role="alertdialog"]')).not.toBeNull();
+      expect(fixture.submit.disabled).toBe(true);
+
+      await act(async () => fixture.application.resolve({ outcome: 'no_changes' }));
+      await finishSuccessfulNavigation(target, fixture);
+    }
+  );
+
   it.each([
-    ['canvas', 'no_changes'],
-    ['route', 'no_changes'],
     ['canvas', 'rejected'],
     ['route', 'rejected'],
     ['canvas', 'throws'],
-    ['canvas', 'unmounted'],
-    ['route', 'unmountedSave'],
-  ] as const)('waits for Apply before continuing to %s (%s)', async (target, outcome) => {
-    let finishApply!: (result: CanvasRelationalTreeApplyResult) => void;
-    let failApply!: (reason: unknown) => void;
-    const receipt = new Promise<CanvasRelationalTreeApplyResult>((resolve, reject) => {
-      finishApply = resolve;
-      failApply = reject;
+  ] as const)('retains the decision on %s when Apply %s', async (target, outcome) => {
+    const fixture = await startAsyncNavigation(target, root, container);
+    await act(async () => {
+      if (outcome === 'throws') fixture.application.reject(new Error('Admission failed'));
+      else fixture.application.resolve({ outcome: 'rejected', reason: 'node_unavailable' });
     });
-    let finishSave!: (result: {
-      ok: true;
-      canonicalNodes: readonly CanonicalNode[];
-      canonicalEdges: readonly CanonicalEdge[];
-      workspaceNodeIds: readonly string[];
-    }) => void;
-    const durableSave = new Promise<{
-      ok: true;
-      canonicalNodes: readonly CanonicalNode[];
-      canonicalEdges: readonly CanonicalEdge[];
-      workspaceNodeIds: readonly string[];
-    }>((resolve) => {
-      finishSave = resolve;
-    });
-    const apply = vi.fn(() => receipt);
-    const onClose = vi.fn();
-    const proceed = vi.fn();
-    const preparePreview = vi.fn(() => durableSave);
-    const copy = resolveCanvasSemanticEditorCopy('en');
-    const workbench: React.RefObject<CanvasRelationalTreeWorkbenchHandle> = {
-      current: {
-        hasUnappliedChanges: true,
-        canApply: true,
-        applyRejection: null,
-        apply,
-        cancel: vi.fn(),
-      },
-    };
-    function Host(): React.JSX.Element {
-      const navigation = useCanvasModelNavigation({
-        workbench,
-        onClose,
-        preparePreview,
-        draftStatus: durableStatus,
-        copy,
-      });
-      return (
-        <>
-          <button
-            type="button"
-            data-slot="request-async-navigation"
-            onClick={() =>
-              target === 'canvas'
-                ? navigation.requestClose()
-                : navigation.onRouteBlocked({ proceed, reset: vi.fn() })
-            }
-          >
-            Leave
-          </button>
-          <CanvasDraftDecisionDialog {...navigation.decision} />
-        </>
-      );
-    }
-    await act(async () => root.render(<Host />));
-    await act(async () =>
-      container.querySelector<HTMLButtonElement>('[data-slot="request-async-navigation"]')!.click()
+
+    const message =
+      outcome === 'rejected' ? fixture.copy.applyNodeUnavailable : fixture.copy.applyRejected;
+    expect(document.querySelector('[role="alertdialog"] [role="alert"]')?.textContent).toBe(
+      message
     );
-    const submit = findButton('Apply and continue');
-    await act(async () => {
-      submit.click();
-      submit.click();
-    });
-    expect(apply).toHaveBeenCalledOnce();
-    expect(onClose).not.toHaveBeenCalled();
-    expect(proceed).not.toHaveBeenCalled();
-    expect(preparePreview).not.toHaveBeenCalled();
-    expect(document.querySelector('[role="alertdialog"]')).not.toBeNull();
-    expect(submit.disabled).toBe(true);
-    if (outcome === 'unmounted') {
-      await act(async () => root.render(<div>Another workspace</div>));
-    }
-    await act(async () => {
-      if (outcome === 'throws') failApply(new Error('Admission failed'));
-      else
-        finishApply(
-          outcome === 'rejected'
-            ? { outcome: 'rejected', reason: 'node_unavailable' }
-            : { outcome: 'no_changes' }
-        );
-    });
-    if (outcome === 'unmounted') {
-      expect(container.textContent).toBe('Another workspace');
-      expect(onClose).not.toHaveBeenCalled();
-      expect(proceed).not.toHaveBeenCalled();
-      expect(preparePreview).not.toHaveBeenCalled();
-      return;
-    }
-    if (outcome === 'rejected' || outcome === 'throws') {
-      expect(document.querySelector('[role="alertdialog"] [role="alert"]')?.textContent).toBe(
-        outcome === 'rejected' ? copy.applyNodeUnavailable : copy.applyRejected
-      );
-      expect(onClose).not.toHaveBeenCalled();
-      expect(proceed).not.toHaveBeenCalled();
-      expect(preparePreview).not.toHaveBeenCalled();
-      expect(submit.disabled).toBe(false);
-      apply.mockReturnValueOnce(Promise.resolve({ outcome: 'no_changes' }));
-      await act(async () => submit.click());
-      expect(apply).toHaveBeenCalledTimes(2);
-    }
-    if (target === 'route') {
-      expect(preparePreview).toHaveBeenCalledOnce();
-      expect(proceed).not.toHaveBeenCalled();
-      if (outcome === 'unmountedSave') {
-        await act(async () => root.render(<div>Another workspace</div>));
-        await act(async () =>
-          finishSave({
-            ok: true,
-            canonicalNodes: [source, model],
-            canonicalEdges: edges,
-            workspaceNodeIds: [source.id, model.id],
-          })
-        );
-        expect(container.textContent).toBe('Another workspace');
-        expect(proceed).not.toHaveBeenCalled();
-        expect(onClose).not.toHaveBeenCalled();
-        return;
-      }
-      await act(async () =>
-        finishSave({
-          ok: true,
-          canonicalNodes: [source, model],
-          canonicalEdges: edges,
-          workspaceNodeIds: [source.id, model.id],
-        })
-      );
-      expect(proceed).toHaveBeenCalledOnce();
-      expect(onClose).not.toHaveBeenCalled();
-    } else {
-      expect(onClose).toHaveBeenCalledOnce();
-      expect(preparePreview).not.toHaveBeenCalled();
-    }
+    expectNoContinuation(fixture);
+    expect(fixture.preparePreview).not.toHaveBeenCalled();
+    expect(fixture.submit.disabled).toBe(false);
+    fixture.apply.mockReturnValueOnce(Promise.resolve({ outcome: 'no_changes' }));
+    await act(async () => fixture.submit.click());
+    expect(fixture.apply).toHaveBeenCalledTimes(2);
+    await finishSuccessfulNavigation(target, fixture);
+  });
+
+  it('saves the remaining Canvas draft when Discard follows a rejected Apply', async () => {
+    const fixture = await startAsyncNavigation('canvas', root, container, 'pending');
+    await act(async () =>
+      fixture.application.resolve({ outcome: 'rejected', reason: 'node_unavailable' })
+    );
+    expect(document.querySelector('[role="alertdialog"] [role="alert"]')?.textContent).toBe(
+      fixture.copy.applyNodeUnavailable
+    );
+    await act(async () => findButton('Discard changes').click());
+    expect(fixture.preparePreview).toHaveBeenCalledOnce();
+    expectNoContinuation(fixture);
+    await act(async () => fixture.persistence.resolve(savedDraft));
+    expect(fixture.onClose).toHaveBeenCalledOnce();
+    expect(fixture.apply).toHaveBeenCalledOnce();
     expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+  });
+
+  it('ignores a pending Apply after leaving its workspace', async () => {
+    const fixture = await startAsyncNavigation('canvas', root, container);
+    await act(async () => root.render(<div>Another workspace</div>));
+    await act(async () => fixture.application.resolve({ outcome: 'no_changes' }));
+    expect(container.textContent).toBe('Another workspace');
+    expectNoContinuation(fixture);
+    expect(fixture.preparePreview).not.toHaveBeenCalled();
+  });
+
+  it('ignores a pending save after leaving its workspace', async () => {
+    const fixture = await startAsyncNavigation('route', root, container);
+    await act(async () => fixture.application.resolve({ outcome: 'no_changes' }));
+    expect(fixture.preparePreview).toHaveBeenCalledOnce();
+    await act(async () => root.render(<div>Another workspace</div>));
+    await act(async () => fixture.persistence.resolve(savedDraft));
+    expect(container.textContent).toBe('Another workspace');
+    expectNoContinuation(fixture);
   });
 
   it('keeps a rejected model output draft open and explains the dependent model', async () => {
@@ -437,6 +480,61 @@ describe('CanvasModelEditor navigation', () => {
     act(() => findButton('Discard changes').click());
     expect(continuation).toHaveBeenCalledOnce();
     expect(onApplyNodeDraft).not.toHaveBeenCalled();
+  });
+
+  it('continues past a clean retained Model without reactivating it', async () => {
+    const onSelect = vi.fn();
+    const continuation = vi.fn();
+    await act(async () =>
+      root.render(
+        <Editor
+          authoring={{ canEditNode: true, onApplyNodeDraft: () => ({ outcome: 'no_changes' }) }}
+          onSelect={onSelect}
+        />
+      )
+    );
+
+    act(() => useCanvasWorkspaceMenuContributionStore.getState().modelTab?.onClose(continuation));
+
+    expect(continuation).toHaveBeenCalledOnce();
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it('waits for a durable draft before replacing a Model after Apply', async () => {
+    let finishSave!: (
+      result: Awaited<
+        ReturnType<NonNullable<React.ComponentProps<typeof CanvasModelEditor>['preparePreview']>>
+      >
+    ) => void;
+    const preparePreview = vi.fn(
+      () => new Promise<Parameters<typeof finishSave>[0]>((resolve) => (finishSave = resolve))
+    );
+    const continuation = vi.fn();
+    await act(async () =>
+      root.render(
+        <Editor
+          authoring={{ canEditNode: true, onApplyNodeDraft: () => ({ outcome: 'no_changes' }) }}
+          draftStatus={{ ...durableStatus, persistence: 'pending' }}
+          preparePreview={preparePreview}
+        />
+      )
+    );
+    await beginProjection(container);
+
+    act(() => useCanvasWorkspaceMenuContributionStore.getState().modelTab?.onClose(continuation));
+    await act(async () => findButton('Apply and continue').click());
+    expect(preparePreview).toHaveBeenCalledOnce();
+    expect(continuation).not.toHaveBeenCalled();
+
+    await act(async () =>
+      finishSave({
+        ok: true,
+        canonicalNodes: [source, model],
+        canonicalEdges: edges,
+        workspaceNodeIds: [source.id, model.id],
+      })
+    );
+    expect(continuation).toHaveBeenCalledOnce();
   });
 
   it('keeps save failure visible, omits semantic Discard after Apply, and retries the CAS flush', async () => {

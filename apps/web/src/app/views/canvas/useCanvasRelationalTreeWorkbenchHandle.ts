@@ -5,12 +5,13 @@
  * @consequence Partial and rejected writes retain their editor; explicit close is not undone.
  * @version 1.1.0
  */
-import { useEffect, useImperativeHandle, useRef, useState, type ForwardedRef } from 'react';
+import { useImperativeHandle, type ForwardedRef } from 'react';
 import type { useCanvasRelationalTreeWorkbenchModel } from './useCanvasRelationalTreeWorkbenchModel';
 import type {
   CanvasRelationalTreeApplyResult,
   RelationalApplyRejection,
 } from './canvasRelationalTreeWorkbench.types';
+import { useCanvasDraftCommandLifetime } from './useCanvasDraftCommandLifetime';
 
 export type CanvasRelationalTreeWorkbenchHandle = Readonly<{
   hasUnappliedChanges: boolean;
@@ -21,79 +22,83 @@ export type CanvasRelationalTreeWorkbenchHandle = Readonly<{
   cancel: () => void;
 }>;
 
+type WorkbenchModel = ReturnType<typeof useCanvasRelationalTreeWorkbenchModel>;
+type WorkbenchSession = WorkbenchModel['session'];
+
+function hasApplicableDraft(session: WorkbenchSession): boolean {
+  if (!session.hasDraftChanges) return false;
+  if (session.hasIncompleteGraph || session.cleared) return true;
+  return (
+    session.output.relationId != null && session.operation != null && session.joinDraft != null
+  );
+}
+
+function canApplyDraft(
+  model: WorkbenchModel,
+  pendingCondition: boolean,
+  editInFlight: boolean
+): boolean {
+  if (!model.authoringAvailable) return false;
+  if (pendingCondition || editInFlight) return false;
+  if (model.session.sourceInputRecovery.busy) return false;
+  return hasApplicableDraft(model.session);
+}
+
+function hasUnappliedDraft(session: WorkbenchSession, pendingCondition: boolean): boolean {
+  return session.active && (session.hasDraftChanges || pendingCondition);
+}
+
+const unavailableApply = { outcome: 'rejected', reason: 'command_unavailable' } as const;
+
+function settleWorkbenchApply(
+  result: CanvasRelationalTreeApplyResult,
+  signal: AbortSignal,
+  accept: () => void
+): CanvasRelationalTreeApplyResult {
+  if (signal.aborted) return unavailableApply;
+  if (result.outcome !== 'rejected') accept();
+  return result;
+}
+
 export function useCanvasRelationalTreeWorkbenchHandle(
   ref: ForwardedRef<CanvasRelationalTreeWorkbenchHandle>,
-  model: ReturnType<typeof useCanvasRelationalTreeWorkbenchModel>,
-  pendingCondition: boolean,
-  directEdit: Readonly<{ pending: boolean; discard: () => void }>,
-  onAppliedSelection?: (relationId: string) => void,
-  onSettled?: () => void
+  model: WorkbenchModel,
+  {
+    pendingCondition,
+    directEdit,
+    onAppliedSelection,
+    onSettled,
+  }: Readonly<{
+    pendingCondition: boolean;
+    directEdit: Readonly<{ pending: boolean; discard: () => void }>;
+    onAppliedSelection?: (relationId: string) => void;
+    onSettled?: () => void;
+  }>
 ): CanvasRelationalTreeWorkbenchHandle {
   const { session } = model;
-  const pending = useRef<AbortController | null>(null);
-  const [applying, setApplying] = useState(false);
-  useEffect(
-    () => () => {
-      pending.current?.abort();
-      pending.current = null;
-    },
-    []
-  );
-  // Existing canonical authoring is hydrated atomically with both its operation
-  // identity and semantic document. New graph composition is governed separately
-  // by hasIncompleteGraph, so Apply does not need another per-operation matrix here.
-  const completeSemanticDraft = session.operation != null && session.joinDraft != null;
+  const lifetime = useCanvasDraftCommandLifetime();
+  const editInFlight = lifetime.applying || directEdit.pending;
+  const accept = (selectedId: string | null) => {
+    if (selectedId != null) onAppliedSelection?.(selectedId);
+    onSettled?.();
+  };
   const handle = {
-    hasUnappliedChanges:
-      applying ||
-      directEdit.pending ||
-      (session.active && (session.hasDraftChanges || pendingCondition)),
-    applying,
-    canApply:
-      !directEdit.pending &&
-      !applying &&
-      !session.sourceInputRecovery.busy &&
-      !pendingCondition &&
-      !session.sourceOutputInitialization.blocked &&
-      model.authoringAvailable &&
-      session.hasDraftChanges &&
-      (session.hasIncompleteGraph ||
-        session.cleared ||
-        (session.output.relationId != null && completeSemanticDraft)),
-    applyRejection: model.session.applyRejection,
+    hasUnappliedChanges: editInFlight || hasUnappliedDraft(session, pendingCondition),
+    applying: lifetime.applying,
+    canApply: canApplyDraft(model, pendingCondition, editInFlight),
+    applyRejection: session.applyRejection,
     apply: () => {
-      if (pending.current != null)
-        return { outcome: 'rejected', reason: 'command_unavailable' } as const;
-      const controller = new AbortController();
-      pending.current = controller;
       const selectedId = session.staged.selectedId ?? session.occurrences.selectedId;
-      const settle = (result: CanvasRelationalTreeApplyResult) => {
-        if (controller.signal.aborted)
-          return { outcome: 'rejected', reason: 'command_unavailable' } as const;
-        if (result.outcome !== 'rejected') {
-          if (selectedId != null) onAppliedSelection?.(selectedId);
-          onSettled?.();
-        }
-        return result;
-      };
-      const result = session.apply(controller.signal);
-      if (result instanceof Promise) {
-        setApplying(true);
-        return result.then(settle).finally(() => {
-          if (pending.current === controller) {
-            pending.current = null;
-            setApplying(false);
-          }
-        });
-      }
-      pending.current = null;
-      return settle(result);
+      return (
+        lifetime.run(
+          (signal) => session.apply(signal),
+          (result, signal) => settleWorkbenchApply(result, signal, () => accept(selectedId))
+        ) ?? unavailableApply
+      );
     },
     cancel: () => {
-      pending.current?.abort();
-      pending.current = null;
-      setApplying(false);
-      model.session.cancel();
+      lifetime.cancel();
+      session.cancel();
       onSettled?.();
       if (directEdit.pending) directEdit.discard();
     },
