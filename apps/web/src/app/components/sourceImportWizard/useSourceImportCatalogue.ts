@@ -109,14 +109,7 @@ export function useSourceImportCatalogue(
     dbtSourceBindingReady,
     initiallySelectedSourceObjectsForConnection,
   } = useImportBinding(session, selectedSourceObjects);
-  const {
-    loadSchemaPage,
-    loadMoreSchemas,
-    loadSearchPage,
-    catalogueState,
-    catalogueRecovery: queryRecovery,
-    cataloguePageFailure,
-  } = useSourceCatalogLoader({
+  const catalogue = useSourceCatalogLoader({
     open: open && (currentEntry.intent === 'import-sources' || activeSection !== 'connections'),
     selectedConnection: state.selectedConnection,
     sourceObjectSearchQuery: state.sourceObjectSearchQuery,
@@ -127,10 +120,10 @@ export function useSourceImportCatalogue(
   });
 
   const catalogueRecovery = {
-    ...queryRecovery,
+    ...catalogue.catalogueRecovery,
     failure:
-      queryRecovery.failure ??
-      (catalogueState.status === 'succeeded' && !dbtSourceBindingReady
+      catalogue.catalogueRecovery.failure ??
+      (catalogue.catalogueState.status === 'succeeded' && !dbtSourceBindingReady
         ? buildSourceImportFailure('match-dbt-source-tables')
         : null),
   };
@@ -143,13 +136,9 @@ export function useSourceImportCatalogue(
     dbtSourceBindingReady,
     dbtSourceBinding,
     dbtSourceTargetMatch,
-    catalogueState,
+    ...catalogue,
     catalogueRecovery,
-    cataloguePageFailure,
     sourceImportOptionValues,
-    loadSchemaPage,
-    loadMoreSchemas,
-    loadSearchPage,
   };
 }
 export type SourceImportCatalogue = ReturnType<typeof useSourceImportCatalogue>;
