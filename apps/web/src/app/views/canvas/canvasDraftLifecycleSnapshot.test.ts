@@ -95,53 +95,63 @@ describe('canvas draft lifecycle snapshot', () => {
     ).toBe(true);
   });
 
-  it('projects locally authored catalog nodes into the persisted graph draft payload', () => {
-    const sourceNode = buildNode({
-      id: 'warehouse-source',
-      name: 'Postgres public',
-      pluginId: 'dvt.warehouse-source',
-      kind: 'dvt:source',
-      role: 'input',
-      tags: ['source', 'public'],
-    });
-    const localModelNode = buildNode({
-      id: 'dbt-model-1',
-      name: 'Model 1',
-      pluginId: 'dvt',
-      kind: 'dvt:transform',
-      role: 'transform',
-    });
-    const draftSession: CanvasDraftSession = {
-      syncState: 'editing',
-      baseline: { record: null },
-      draftRevision: 'rev-1',
-      workingSet: {
-        visibleNodeIds: ['warehouse-source', 'dbt-model-1'],
-        visibleEdges: [{ sourceId: 'warehouse-source', targetId: 'dbt-model-1' }],
-        pendingExplicitNodeIds: [],
-      },
-      localNodeCatalog: {
-        'dbt-model-1': localModelNode,
-      },
-    };
+  it.each([
+    { persisted: { x: 420, y: 80 }, expected: { x: 420, y: 80 } },
+    { persisted: undefined, expected: { x: 250, y: 0 } },
+  ])(
+    'projects a newly admitted local card at $expected before saving',
+    ({ persisted, expected }) => {
+      const sourceNode = buildNode({
+        id: 'warehouse-source',
+        name: 'Postgres public',
+        pluginId: 'dvt.warehouse-source',
+        kind: 'dvt:source',
+        role: 'input',
+        tags: ['source', 'public'],
+      });
+      const localModelNode = buildNode({
+        id: 'dbt-model-1',
+        name: 'Model 1',
+        pluginId: 'dvt',
+        kind: 'dvt:transform',
+        role: 'transform',
+      });
+      const draftSession: CanvasDraftSession = {
+        syncState: 'editing',
+        baseline: { record: null },
+        draftRevision: 'rev-1',
+        workingSet: {
+          visibleNodeIds: ['warehouse-source', 'dbt-model-1'],
+          visibleEdges: [{ sourceId: 'warehouse-source', targetId: 'dbt-model-1' }],
+          pendingExplicitNodeIds: [],
+        },
+        localNodeCatalog: {
+          'dbt-model-1': localModelNode,
+        },
+      };
 
-    const payload = buildCurrentDraftPayload(
-      {
+      const payload = buildCurrentDraftPayload(
+        {
+          'warehouse-source': { x: 120, y: 80 },
+          ...(persisted ? { 'dbt-model-1': persisted } : {}),
+        },
+        draftSession,
+        { canvas: { kind: 'dbt', title: 'dbt canvas' }, baseline: null },
+        { canonicalNodes: [sourceNode], canonicalEdges: [] }
+      );
+
+      expect(payload.nodeIds).toEqual(['warehouse-source', 'dbt-model-1']);
+      expect(payload.nodePositions).toEqual({
         'warehouse-source': { x: 120, y: 80 },
-        'dbt-model-1': { x: 420, y: 80 },
-      },
-      draftSession,
-      { canvas: { kind: 'dbt', title: 'dbt canvas' }, baseline: null },
-      { canonicalNodes: [sourceNode], canonicalEdges: [] }
-    );
-
-    expect(payload.nodeIds).toEqual(['warehouse-source', 'dbt-model-1']);
-    expect(payload.nodes.map((node) => node.id)).toEqual(['warehouse-source', 'dbt-model-1']);
-    expect(payload.edges).toEqual([
-      expect.objectContaining({ sourceId: 'warehouse-source', targetId: 'dbt-model-1' }),
-    ]);
-    expect(isCurrentDraftProjectable(payload, draftSession)).toBe(true);
-  });
+        'dbt-model-1': expected,
+      });
+      expect(payload.nodes.map((node) => node.id)).toEqual(['warehouse-source', 'dbt-model-1']);
+      expect(payload.edges).toEqual([
+        expect.objectContaining({ sourceId: 'warehouse-source', targetId: 'dbt-model-1' }),
+      ]);
+      expect(isCurrentDraftProjectable(payload, draftSession)).toBe(true);
+    }
+  );
 
   it('persists a local replacement instead of the stale canonical node with the same identity', () => {
     const canonical = buildNode({ id: 'transform-1', name: 'Before' });

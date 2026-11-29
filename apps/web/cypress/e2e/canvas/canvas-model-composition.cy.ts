@@ -24,6 +24,7 @@ import {
 } from '../../support/dbtModelComposition';
 import { getE2eApiCalls, stubE2eApi, stubE2eJsonApi } from '../../support/e2eApiStub';
 import { pressNativeKey } from '../../support/nativeKeyboard';
+import { readWorkbenchCardPosition } from '../../support/relationalWorkbench/geometry';
 import {
   dragWorkbenchSource,
   openWorkbenchModel,
@@ -160,6 +161,17 @@ function assertSavedPhysicalOccurrences(
     writesBeforeReload: calls.length,
     ledgerFingerprint: JSON.stringify(calls),
   };
+}
+
+function pendingReadPositions(
+  reads: JQuery<HTMLElement>
+): Record<string, { x: number; y: number }> {
+  return Object.fromEntries(
+    [...reads].map((read) => [
+      read.getAttribute('data-relation-id')!,
+      readWorkbenchCardPosition(read),
+    ])
+  );
 }
 
 function assertSavedUnfinishedComposition(
@@ -408,11 +420,11 @@ describe('Model composition inside the selected Model', () => {
     );
     dragWorkbenchSource(source.name);
     const pendingReads = `${pending}[data-operator="read"]`;
-    let ids: string[];
+    let positions: ReturnType<typeof pendingReadPositions>;
     cy.get(pendingReads)
       .should('have.length', 2)
       .then(($reads) => {
-        ids = [...$reads].map((read) => read.getAttribute('data-relation-id')!);
+        positions = pendingReadPositions($reads);
       });
     cy.get('[data-slot="canvas-model-tab-close"]').click();
     cy.get('[data-slot="canvas-draft-apply"]').should('be.enabled').click();
@@ -420,12 +432,12 @@ describe('Model composition inside the selected Model', () => {
     cy.wrap(null).should(() => {
       const writes = getE2eApiCalls('/workspace/graph/draft', 'PUT');
       expect(writes, 'one protected draft save').to.have.length(1);
-      assertSavedUnfinishedComposition(writes[0]!.body, source.id, ids);
+      assertSavedUnfinishedComposition(writes[0]!.body, source.id, Object.keys(positions));
     });
     visitWorkbenchCanvas();
     openModel();
     cy.get(pendingReads).should(($reads) => {
-      expect([...$reads].map((read) => read.getAttribute('data-relation-id'))).to.have.members(ids);
+      expect(pendingReadPositions($reads)).to.deep.equal(positions);
     });
     cy.get('[data-slot="canvas-relational-output-input-port"]').should(
       'not.have.attr',
