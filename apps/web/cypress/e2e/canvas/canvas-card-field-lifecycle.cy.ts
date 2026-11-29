@@ -5,6 +5,7 @@
  * @consequence Reload must preserve outputs without rewriting operands or predicates.
  * @version 1.0.0
  */
+import { API_ACKNOWLEDGEMENT_TIMEOUT_MS } from '../../support/apiAcknowledgement';
 import { getE2eApiCalls, installE2eApiFetchStub } from '../../support/e2eApiStub';
 import { assertModelDraftIsDurable } from '../../support/modelPersistence';
 import { proveCardOutputControls } from '../../support/relationalWorkbench/cardOutputControls';
@@ -144,7 +145,7 @@ describe('Canvas field lifecycle', () => {
         'name'
       );
       cy.get(`${rows} button`).should('not.exist');
-      cy.wrap(null, { timeout: 20_000 }).should(() => {
+      cy.wrap(null, { timeout: API_ACKNOWLEDGEMENT_TIMEOUT_MS }).should(() => {
         excluded = savedOutputs();
         expect(excluded.operands).to.have.length(sourceCount);
         expect(excluded.outputs.some((field) => field.displayName === 'name')).to.equal(false);
@@ -161,7 +162,7 @@ describe('Canvas field lifecycle', () => {
       cy.get('[data-slot="canvas-relational-tree-apply"]').should('be.enabled').click();
       cy.get(`${rows} [data-slot="source-occurrence-output-field"]`).should('contain.text', 'name');
       cy.get(`${rows} button`).should('not.exist');
-      cy.wrap(null, { timeout: 20_000 }).should(() => {
+      cy.wrap(null, { timeout: API_ACKNOWLEDGEMENT_TIMEOUT_MS }).should(() => {
         const restored = savedOutputs();
         expect(restored.outputs).to.have.length(excluded.outputs.length + 1);
         expect(restored.outputs.map((field) => field.displayName)).to.include('name');

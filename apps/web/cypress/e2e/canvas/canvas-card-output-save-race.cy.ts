@@ -5,6 +5,7 @@
  * @consequence Both writes complete in order and the final selection survives reload.
  * @version 1.0.0
  */
+import { API_ACKNOWLEDGEMENT_TIMEOUT_MS } from '../../support/apiAcknowledgement';
 import { assertModelDraftIsDurable } from '../../support/modelPersistence';
 import {
   prepareFieldSelection,
@@ -48,11 +49,19 @@ describe('card output edits during save acknowledgement', () => {
       });
       cy.get(toggle).should('have.attr', 'data-included', 'true').and('be.enabled').click();
       cy.get(toggle).should('have.attr', 'data-included', 'false');
-      cy.wrap(null).should(() => expect(acknowledgementHeld).to.equal(true));
+      cy.wrap(null, { timeout: API_ACKNOWLEDGEMENT_TIMEOUT_MS }).should(() =>
+        expect(acknowledgementHeld).to.equal(true)
+      );
+      cy.get('[data-slot="canvas-model-toolbar"]:visible').should(
+        'have.attr',
+        'data-persistence',
+        'pending'
+      );
+      cy.get('[data-slot="canvas-model-save-status"]:visible').should('have.text', 'Saving');
       cy.get(toggle).should('be.enabled').and('not.have.attr', 'aria-disabled', 'true').click();
       cy.get(toggle).should('have.attr', 'data-included', 'true');
       cy.then(() => release!());
-      cy.wrap(null, { timeout: 20_000 }).should(() => {
+      cy.wrap(null, { timeout: API_ACKNOWLEDGEMENT_TIMEOUT_MS }).should(() => {
         expect(semanticWrites('join-transform')).to.have.length(writesBefore + 2);
         expect(savedOutputs().outputs.map((field) => field.displayName)).to.include('order_id');
       });

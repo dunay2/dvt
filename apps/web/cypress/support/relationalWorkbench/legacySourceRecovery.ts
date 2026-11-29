@@ -6,6 +6,7 @@ import { projectCanonicalNodeToAuthoringNode } from '../../../src/app/views/canv
 import { encodeDvtSubstraitSemanticDocument } from '../../../src/app/views/canvas/canvasDvtSubstraitSemanticDocument';
 import { normalizeProjectCanvasDraft } from '../../../src/app/views/canvas/canvasProjectCanvasLifecycle';
 import { createSourceJoin } from '../../../src/app/views/canvas/canvasSourceJoin';
+import { API_ACKNOWLEDGEMENT_TIMEOUT_MS } from '../apiAcknowledgement';
 import { getE2eApiCalls } from '../e2eApiStub';
 
 import { savedOutputs } from './savedOutputs';
@@ -118,7 +119,7 @@ export function stubLegacySourceRecovery(): LegacySourceRecovery {
 }
 
 export function assertRecoveredSourceWrite(seed: LegacySourceRecovery): void {
-  cy.wrap(null, { timeout: 20_000 }).should(() => {
+  cy.wrap(null, { timeout: API_ACKNOWLEDGEMENT_TIMEOUT_MS }).should(() => {
     const calls = getE2eApiCalls('/workspace/graph/draft', 'PUT');
     expect(calls).to.have.length(1);
     const saved = WorkspaceGraphDraftSaveRequestSchema.parse(calls[0]!.body).draft;
