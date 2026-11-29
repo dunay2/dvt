@@ -1,4 +1,11 @@
-/** Public project administration contract for a verified GitHub App repository binding. */
+/**
+ * Public project administration contract for a verified GitHub App repository binding.
+ *
+ * @baseline ADR-0062: Server-owned granted workspace context and default
+ * @decision The server verifies the GitHub installation and repository within the granted project.
+ * @consequence The client submits repository identifiers and the expected binding revision.
+ * @version 1.0.0
+ */
 import { z } from 'zod';
 
 export function isGitHubId(id: string): boolean {
