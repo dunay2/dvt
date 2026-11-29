@@ -140,8 +140,11 @@ describe('Canvas execution readiness for a dbt preview', () => {
 
     expect(executionStateGraph.canPlanGraph).toBe(false);
     expect(executionStateGraph.failure?.cause).toBe('execution_selection_unavailable');
-    expect(presentPlanRunReadiness(executionState.planRunReadiness).summary).toBe(
+    expect(presentPlanRunReadiness(executionState.planRunReadiness, 'en').summary).toBe(
       'Execution selection contains unavailable or non-executable resources. Open Problems to update the selection before previewing.'
+    );
+    expect(presentPlanRunReadiness(executionState.planRunReadiness, 'es').summary).toBe(
+      'La selección incluye elementos que no se pueden ejecutar. Abre Problemas para revisar la selección antes de crear la vista previa.'
     );
     expect(executionState.planRunReadiness.blockers).toContain('plan_integrity');
   });
