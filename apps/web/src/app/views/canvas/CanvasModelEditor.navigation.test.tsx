@@ -199,7 +199,8 @@ type AsyncNavigation = Readonly<{
 async function startAsyncNavigation(
   target: NavigationTarget,
   root: Root,
-  container: HTMLElement
+  container: HTMLElement,
+  persistenceStatus: CanvasDraftStatusState['persistence'] = 'durable'
 ): Promise<AsyncNavigation> {
   const application = deferred<CanvasRelationalTreeApplyResult>();
   const persistence = deferred<typeof savedDraft>();
@@ -223,7 +224,7 @@ async function startAsyncNavigation(
       workbench,
       onClose,
       preparePreview,
-      draftStatus: durableStatus,
+      draftStatus: { ...durableStatus, persistence: persistenceStatus },
       copy,
     });
     const leave = (): void => {
@@ -333,6 +334,23 @@ describe('CanvasModelEditor navigation', () => {
     await act(async () => fixture.submit.click());
     expect(fixture.apply).toHaveBeenCalledTimes(2);
     await finishSuccessfulNavigation(target, fixture);
+  });
+
+  it('saves the remaining Canvas draft when Discard follows a rejected Apply', async () => {
+    const fixture = await startAsyncNavigation('canvas', root, container, 'pending');
+    await act(async () =>
+      fixture.application.resolve({ outcome: 'rejected', reason: 'node_unavailable' })
+    );
+    expect(document.querySelector('[role="alertdialog"] [role="alert"]')?.textContent).toBe(
+      fixture.copy.applyNodeUnavailable
+    );
+    await act(async () => findButton('Discard changes').click());
+    expect(fixture.preparePreview).toHaveBeenCalledOnce();
+    expectNoContinuation(fixture);
+    await act(async () => fixture.persistence.resolve(savedDraft));
+    expect(fixture.onClose).toHaveBeenCalledOnce();
+    expect(fixture.apply).toHaveBeenCalledOnce();
+    expect(document.querySelector('[role="alertdialog"]')).toBeNull();
   });
 
   it('ignores a pending Apply after leaving its workspace', async () => {

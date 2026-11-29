@@ -149,8 +149,10 @@ export function useCanvasModelNavigation({
 
   const discard = () => {
     workbench.current?.cancel();
-    if (needsDraftSave) setAppliedForNavigation(true);
-    else if (pendingNavigation != null) navigate(pendingNavigation);
+    if (needsDraftSave) {
+      setNavigationError(null);
+      setAppliedForNavigation(true);
+    } else if (pendingNavigation != null) navigate(pendingNavigation);
   };
   return {
     onRouteBlocked,
