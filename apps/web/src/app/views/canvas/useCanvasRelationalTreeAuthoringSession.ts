@@ -48,6 +48,14 @@ export function useCanvasRelationalTreeAuthoringSession(
   });
   const effectiveOutputRelationId =
     (!state.active && seed != null ? seed.outputRelationId : state.outputRelationId) ?? null;
+  const sourceOutputInitialization = useCanvasSourceOutputInitialization({
+    state,
+    editable: enabled && editable,
+    inputs: sourceInputRecovery.inputs,
+    nodeId: transformNode.id,
+    nodes,
+    edges: sourceInputRecovery.edges,
+  });
   const prepared = prepareCanvasRelationalTreeApply({
     transformNode,
     active: state.active,
@@ -63,6 +71,7 @@ export function useCanvasRelationalTreeAuthoringSession(
     baselineOutputId: seed?.outputRelationId ?? null,
     semanticRootId: analysis?.document == null ? null : analysis.session.rootId,
     baselineAuthoringDraft: hydration.baselineAuthoringDraft,
+    deferOutputPublication: sourceOutputInitialization.blocked,
   });
   const apply = createCanvasRelationalTreeApplyCommand({
     ...prepared.request,
@@ -92,20 +101,12 @@ export function useCanvasRelationalTreeAuthoringSession(
     outputRelationId: effectiveOutputRelationId,
     sourceNodeIds: !state.active && seed != null ? seed.inputIds : state.slots.selectedInputIds,
   });
-  const sourceOutputInitialization = useCanvasSourceOutputInitialization({
-    state,
-    editable: enabled && editable,
-    inputs: sourceInputRecovery.inputs,
-    nodeId: transformNode.id,
-    nodes,
-    edges: sourceInputRecovery.edges,
-  });
   const hasInputChanges = sourceInputRecovery.additions.length > 0 || state.modelCopies.length > 0;
   const applyCurrent = (
     document?: SubstraitDocument,
     signal?: AbortSignal
   ): W.CanvasRelationalTreeApplyResult | Promise<W.CanvasRelationalTreeApplyResult> => {
-    if (sourceOutputInitialization.blocked || sourceInputRecovery.isPending())
+    if (sourceInputRecovery.isPending())
       return { outcome: 'rejected', reason: 'source_output_unavailable' };
     const settle = (
       result: W.CanvasRelationalTreeApplyResult
@@ -152,7 +153,7 @@ export function useCanvasRelationalTreeAuthoringSession(
     seed,
     apply: (signal?: AbortSignal) => applyCurrent(undefined, signal),
     applyOutputOrder: (document: SubstraitDocument) => {
-      if (hasInputChanges) return false;
+      if (hasInputChanges || sourceOutputInitialization.blocked) return false;
       const result = applyCurrent(document);
       return !(result instanceof Promise) && result.outcome !== 'rejected';
     },

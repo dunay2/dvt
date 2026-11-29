@@ -54,7 +54,6 @@ export function useCanvasRelationalTreeWorkbenchHandle(
       !applying &&
       !session.sourceInputRecovery.busy &&
       !pendingCondition &&
-      !session.sourceOutputInitialization.blocked &&
       model.authoringAvailable &&
       session.hasDraftChanges &&
       (session.hasIncompleteGraph ||

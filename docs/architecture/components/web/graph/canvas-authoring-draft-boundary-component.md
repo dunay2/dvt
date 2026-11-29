@@ -187,6 +187,12 @@ not current architecture; protected contract and port names still use
 
 ## Invariants
 
+When default field selection is unavailable for the proposed terminal of a
+Model, Apply can still retain the staged sources, operations and requested
+terminal in the existing relational authoring draft. It preserves the last
+accepted semantic output. Only a terminal with initialized output fields is
+eligible for semantic publication, SQL generation and execution.
+
 ### Source definitions and explicit instances
 
 The Elements catalogue uses the existing `CreateCanvasNode` ingress for both

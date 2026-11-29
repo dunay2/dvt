@@ -10,20 +10,43 @@ export function hasCompatibleCanvasDvtJoinFields(
   return right.some((field) => field.joinDataType != null && leftTypes.has(field.joinDataType));
 }
 
-/** Suggest an editable pair, not a key inference or an implicit type conversion. */
-export function resolveCanvasDvtJoinFieldPair<
-  Left extends Readonly<{ name: string; joinDataType: DvtSubstraitJoinDataType | null }>,
-  Right extends Readonly<{ name: string; joinDataType: DvtSubstraitJoinDataType | null }>,
->(left: readonly Left[], right: readonly Right[]): Readonly<{ left: Left; right: Right }> | null {
-  let fallback: Readonly<{ left: Left; right: Right }> | null = null;
+function comparableJoinName(name: string): string {
+  return name.toLowerCase().replace(/[\s_-]+/gu, '');
+}
+
+function identifierBase(name: string): string {
+  const comparable = comparableJoinName(name);
+  if (comparable === 'id') return comparable;
+  return comparable.replace(/^id|id$/u, '');
+}
+
+type NamedJoinField = Readonly<{ name: string; joinDataType: DvtSubstraitJoinDataType | null }>;
+
+function findJoinFieldPair<Left extends NamedJoinField, Right extends NamedJoinField>(
+  left: readonly Left[],
+  right: readonly Right[],
+  key: (name: string) => string
+): Readonly<{ left: Left; right: Right }> | null {
   for (const leftField of left) {
     if (leftField.joinDataType == null) continue;
-    for (const rightField of right) {
-      if (leftField.joinDataType !== rightField.joinDataType) continue;
-      const pair = { left: leftField, right: rightField };
-      if (leftField.name === rightField.name) return pair;
-      fallback ??= pair;
-    }
+    const leftKey = key(leftField.name);
+    const rightField = right.find(
+      (field) => leftField.joinDataType === field.joinDataType && leftKey === key(field.name)
+    );
+    if (rightField != null) return { left: leftField, right: rightField };
   }
-  return fallback;
+  return null;
+}
+
+/** Propose an editable pair using compatible types and unqualified field names. */
+export function resolveCanvasDvtJoinFieldPair<
+  Left extends NamedJoinField,
+  Right extends NamedJoinField,
+>(left: readonly Left[], right: readonly Right[]): Readonly<{ left: Left; right: Right }> | null {
+  return (
+    findJoinFieldPair(left, right, (name) => name) ??
+    findJoinFieldPair(left, right, comparableJoinName) ??
+    findJoinFieldPair(left, right, identifierBase) ??
+    findJoinFieldPair(left, right, () => '')
+  );
 }

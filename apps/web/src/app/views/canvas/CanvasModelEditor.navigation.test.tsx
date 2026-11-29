@@ -439,6 +439,43 @@ describe('CanvasModelEditor navigation', () => {
     expect(onApplyNodeDraft).not.toHaveBeenCalled();
   });
 
+  it('waits for a durable draft before replacing a Model after Apply', async () => {
+    let finishSave!: (
+      result: Awaited<
+        ReturnType<NonNullable<React.ComponentProps<typeof CanvasModelEditor>['preparePreview']>>
+      >
+    ) => void;
+    const preparePreview = vi.fn(
+      () => new Promise<Parameters<typeof finishSave>[0]>((resolve) => (finishSave = resolve))
+    );
+    const continuation = vi.fn();
+    await act(async () =>
+      root.render(
+        <Editor
+          authoring={{ canEditNode: true, onApplyNodeDraft: () => ({ outcome: 'no_changes' }) }}
+          draftStatus={{ ...durableStatus, persistence: 'pending' }}
+          preparePreview={preparePreview}
+        />
+      )
+    );
+    await beginProjection(container);
+
+    act(() => useCanvasWorkspaceMenuContributionStore.getState().modelTab?.onClose(continuation));
+    await act(async () => findButton('Apply and continue').click());
+    expect(preparePreview).toHaveBeenCalledOnce();
+    expect(continuation).not.toHaveBeenCalled();
+
+    await act(async () =>
+      finishSave({
+        ok: true,
+        canonicalNodes: [source, model],
+        canonicalEdges: edges,
+        workspaceNodeIds: [source.id, model.id],
+      })
+    );
+    expect(continuation).toHaveBeenCalledOnce();
+  });
+
   it('keeps save failure visible, omits semantic Discard after Apply, and retries the CAS flush', async () => {
     const preparePreview = vi
       .fn()

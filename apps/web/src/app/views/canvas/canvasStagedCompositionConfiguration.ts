@@ -9,9 +9,8 @@ import { type SubstraitDocument } from '@dvt/substrait-analysis';
 import type { CanvasDvtCompositionInput } from './canvasDvtCompositionInputCatalog';
 import { createCanonicalComposition } from './canvasCanonicalComposition';
 import { mergeCanvasCompositionOperands } from './canvasCompositionOperands';
-import { resolveCanvasDvtJoinFieldPair } from './canvasDvtJoinTypeAdmission';
 import { encodeDvtSubstraitSemanticDocument } from './canvasDvtSubstraitSemanticDocument';
-import { joinConditionFields } from './canvasSelectedJoin';
+import { suggestCanvasJoinPredicate } from './canvasSelectedJoin';
 import { createSourceDocument } from './canvasSourceDocument';
 import { resolveCanvasCompositionConnection } from './canvasCompositionConnection';
 import {
@@ -23,27 +22,6 @@ import {
 import { resolveCanvasStagedProducerDocument } from './canvasStagedOperationDocument';
 import type { PendingSourceOccurrence } from './relational-source-occurrence/pendingSourceOccurrence';
 import { rebindCanvasUnionComposition } from './canvasRetainedUnionComposition';
-
-function compositionPredicate(
-  operands: ReturnType<typeof mergeCanvasCompositionOperands>['operands']
-) {
-  const fields = joinConditionFields(
-    operands.map((operand) => ({ bindings: operand.root.fields, fields: operand.schema })),
-    (field) => field.displayName ?? field.fieldId
-  );
-  const options = (port: number) =>
-    fields
-      .filter((field) => field.inputIndex === port)
-      .map((field) => ({
-        name: field.label,
-        joinDataType: field.dataType,
-        fieldId: field.fieldId,
-      }));
-  const pair = resolveCanvasDvtJoinFieldPair(options(0), options(1));
-  return pair == null
-    ? undefined
-    : { leftFieldId: pair.left.fieldId, rightFieldId: pair.right.fieldId };
-}
 
 export function configureCanvasStagedComposition(
   operation: CanvasStagedOperation,
@@ -84,7 +62,12 @@ export function configureCanvasStagedComposition(
             operation: canonicalOperation,
             inputs: operands.map((operand) => operand.root),
             schemas: operands.map((operand) => operand.schema),
-            predicate: signature.operator === 'join' ? compositionPredicate(operands) : undefined,
+            predicate:
+              signature.operator === 'join'
+                ? suggestCanvasJoinPredicate(
+                    operands.map(({ root, schema }) => ({ bindings: root.fields, fields: schema }))
+                  )
+                : undefined,
           });
     const { configurationDocument: _retained, ...configured } = operation;
     return {

@@ -37,6 +37,20 @@ describe('Canvas DVT JOIN type admission', () => {
     expect(resolveCanvasDvtJoinFieldPair(left, right)).toEqual({ left: left[1], right: right[0] });
   });
 
+  it.each([
+    ['Customer-ID', 'customer_id'],
+    ['IDCustomer', 'customer-id'],
+    ['customerId', 'customer'],
+    ['id_order', 'orderid'],
+  ])('suggests %s = %s before unrelated fields with the same type', (alias, name) => {
+    const left = [
+      { name: 'other', joinDataType: 'i64' as const },
+      { name: alias, joinDataType: 'i64' as const },
+    ];
+    const right = [{ name, joinDataType: 'i64' as const }];
+    expect(resolveCanvasDvtJoinFieldPair(left, right)).toEqual({ left: left[1], right: right[0] });
+  });
+
   it('returns no pair for missing, unknown or incompatible types', () => {
     const left = [{ name: 'id', joinDataType: 'i64' as const }];
     expect(resolveCanvasDvtJoinFieldPair(left, [])).toBeNull();

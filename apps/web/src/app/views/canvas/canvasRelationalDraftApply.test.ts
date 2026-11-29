@@ -185,6 +185,51 @@ describe('canonical draft apply', () => {
     );
   });
 
+  it('saves a staged terminal awaiting output fields without publishing it', () => {
+    const { document, session } = graphJoin();
+    const stagedJoin = {
+      id: session.rootId,
+      operation: 'inner_join' as const,
+      inputs: session.locate(session.rootId, session.revision).inputs,
+      semanticDocument: encodeDvtSubstraitSemanticDocument(document),
+    };
+    const prepared = prepareCanvasRelationalTreeApply({
+      transformNode: graphModel(),
+      active: true,
+      joinDraft: null,
+      operation: null,
+      hasSelectedInputs: false,
+      pending: {
+        sources: [],
+        operations: [stagedJoin],
+        outputRelationId: stagedJoin.id,
+        positions: new Map(),
+      },
+      baselineOutputId: null,
+      semanticRootId: null,
+      deferOutputPublication: true,
+    });
+    const onApplyNodeDraft = vi.fn(() => ({ outcome: 'no_changes' as const }));
+    const apply = createCanvasRelationalTreeApplyCommand({
+      ...prepared.request,
+      editable: true,
+      authoring: { canEditNode: true, onApplyNodeDraft },
+      reject: vi.fn(),
+      reset: vi.fn(),
+    });
+    expect(apply().outcome).toBe('no_changes');
+    expect(onApplyNodeDraft).toHaveBeenCalledWith(
+      'model',
+      expect.objectContaining({
+        dvt: expect.objectContaining({ mode: 'uninitialized' }),
+        relationalAuthoringDraft: expect.objectContaining({
+          outputRelationId: stagedJoin.id,
+          operations: [expect.objectContaining({ semanticDocument: stagedJoin.semanticDocument })],
+        }),
+      })
+    );
+  });
+
   it.each(['projection', 'union_all'] as const)(
     'rejects missing %s documents instead of inventing one',
     (operation) => {

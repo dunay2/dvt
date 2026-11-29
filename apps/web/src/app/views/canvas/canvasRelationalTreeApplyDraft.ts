@@ -45,6 +45,7 @@ export function prepareCanvasRelationalTreeApply(
     baselineOutputId: string | null;
     semanticRootId: string | null;
     baselineAuthoringDraft?: DvtRelationalAuthoringDraftV1;
+    deferOutputPublication?: boolean;
   }>
 ) {
   const { pending } = args;
@@ -67,6 +68,7 @@ export function prepareCanvasRelationalTreeApply(
     cleared,
     operation: args.operation,
     joinDraft: args.joinDraft,
+    deferOutputPublication: args.deferOutputPublication ?? false,
     relationalAuthoringDraft: cleared
       ? null
       : hasIncompleteGraph
@@ -100,12 +102,16 @@ export function prepareCanvasRelationalTreeApply(
 
 function resolveAppliedSemantic(args: {
   relationalAuthoringDraft?: DvtRelationalAuthoringDraftV1 | null;
+  deferOutputPublication?: boolean;
   joinDraft: SubstraitDocument | null;
   operation: CanvasRelationalOperation | null;
 }): Readonly<{
   document: SubstraitDocument | null;
   operation: CanvasRelationalOperation | null;
 }> {
+  if (args.deferOutputPublication === true) {
+    return { document: args.joinDraft, operation: args.operation };
+  }
   const direct = args.relationalAuthoringDraft?.sources.some(
     (source) => source.relationId === args.relationalAuthoringDraft?.outputRelationId
   );
@@ -153,6 +159,7 @@ function removeAppliedRelations(
 export function createCanvasRelationalTreeApplyDraft(args: {
   transformNode: CanonicalNode;
   relationalAuthoringDraft?: DvtRelationalAuthoringDraftV1 | null;
+  deferOutputPublication?: boolean;
   joinDraft: SubstraitDocument | null;
   operation: CanvasRelationalOperation | null;
 }): CanvasInspectorNodeDraft {

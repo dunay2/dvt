@@ -14,8 +14,7 @@ import { changeSelectedJoinType } from './canvasSelectedJoinType';
 import { createCanonicalComposition } from './canvasCanonicalComposition';
 import { commitSelectedRelation } from './canvasCommitSelectedRelation';
 import { sourceSetOperations } from './canvasSourceSet';
-import { joinConditionFields } from './canvasSelectedJoin';
-import { resolveCanvasDvtJoinFieldPair } from './canvasDvtJoinTypeAdmission';
+import { suggestCanvasJoinPredicate } from './canvasSelectedJoin';
 
 export async function replaceSelectedComposition(
   session: CanvasRelationAnalysisSession,
@@ -58,19 +57,9 @@ export async function replaceSelectedComposition(
   }
   const inputs = target.inputs.map((id) => session.locate(id, request.expectedRevision));
   const schemas = await Promise.all(target.inputs.map((id) => session.query(id, request.signal)));
-  const fields = joinConditionFields(
-    schemas,
-    (field, port) => `${inputs[port]!.binding.displayName}.${field.displayName}`
-  );
-  const options = (port: number) =>
-    fields
-      .filter((field) => field.inputIndex === port)
-      .map((field) => ({
-        name: field.label,
-        joinDataType: field.dataType,
-        fieldId: field.fieldId,
-      }));
-  const pair = resolveCanvasDvtJoinFieldPair(options(0), options(1));
+  const predicate = isCanvasJoinOperation(request.operation)
+    ? suggestCanvasJoinPredicate(schemas)
+    : undefined;
   const built = createCanonicalComposition({
     plan: target.plan,
     inputs,
@@ -78,9 +67,7 @@ export async function replaceSelectedComposition(
     binding: { ...target.binding, displayName: request.operation },
     operation: request.operation,
     previousFields: target.fields,
-    ...(pair == null
-      ? {}
-      : { predicate: { leftFieldId: pair.left.fieldId, rightFieldId: pair.right.fieldId } }),
+    ...(predicate == null ? {} : { predicate }),
   });
   return commitSelectedRelation(session, {
     ...request,

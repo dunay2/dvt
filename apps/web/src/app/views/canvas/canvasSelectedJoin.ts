@@ -6,6 +6,7 @@ import { mapDvtSubstraitJoinConditionOperands } from './canvasDvtSubstraitJoinCo
 import type { CanvasRelationAnalysisSession } from './canvasRelationAnalysisSession';
 import { createCanvasFieldAliasLabels } from './canvasFieldAliasLabels';
 import type { DvtSubstraitFieldBindingV1 } from '@dvt/contracts';
+import { resolveCanvasDvtJoinFieldPair } from './canvasDvtJoinTypeAdmission';
 
 export type JoinConditionField = Readonly<{
   fieldId: string;
@@ -49,6 +50,18 @@ export function joinConditionFields(
     offset += input.fields.length;
     return fields;
   });
+}
+
+export function suggestCanvasJoinPredicate(
+  inputs: readonly Pick<RelationAnalysisResult, 'bindings' | 'fields'>[]
+): Readonly<{ leftFieldId: string; rightFieldId: string }> | undefined {
+  const fields = joinConditionFields(inputs, (field) => field.displayName ?? field.fieldId);
+  const options = (port: number) =>
+    fields
+      .filter((field) => field.inputIndex === port)
+      .map(({ label, dataType, fieldId }) => ({ name: label, joinDataType: dataType, fieldId }));
+  const pair = resolveCanvasDvtJoinFieldPair(options(0), options(1));
+  if (pair != null) return { leftFieldId: pair.left.fieldId, rightFieldId: pair.right.fieldId };
 }
 
 export async function querySelectedJoin(

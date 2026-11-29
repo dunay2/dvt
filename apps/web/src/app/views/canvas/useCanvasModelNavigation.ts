@@ -1,11 +1,27 @@
 /** Own the existing Model leave decision, including rejection and durable-save outcomes. */
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import type { CanvasRelationalTreeWorkbenchHandle } from './useCanvasRelationalTreeWorkbenchHandle';
+import type { RelationalApplyRejection } from './canvasRelationalTreeWorkbench.types';
 import type { CanvasModelBlockedNavigation } from './CanvasModelNavigationGuard';
 import type { CanvasModelPreviewPreparation } from './canvasDraftLifecycle.types';
 import type { CanvasDraftStatusState } from './canvasDraftStatusState';
 import type { resolveCanvasSemanticEditorCopy } from './canvasSemanticEditorCopy';
 import { formatCanvasModelOutputDependencyRejection } from './canvasCopyFormatting';
+
+function applyError(
+  result: RelationalApplyRejection,
+  copy: ReturnType<typeof resolveCanvasSemanticEditorCopy>
+): string {
+  switch (result.reason) {
+    case 'model_output_required':
+    case 'model_output_dependency_unavailable':
+      return formatCanvasModelOutputDependencyRejection(result);
+    case 'node_unavailable':
+      return copy.applyNodeUnavailable;
+    default:
+      return copy.applyRejected;
+  }
+}
 
 export function useCanvasModelNavigation({
   workbench,
@@ -23,16 +39,14 @@ export function useCanvasModelNavigation({
   const [pendingNavigation, setPendingNavigation] = useState<'canvas' | 'route' | null>(null);
   const routeNavigation = useRef<CanvasModelBlockedNavigation | null>(null);
   const afterClose = useRef<(() => void) | undefined>(undefined);
-  const [saving, setSaving] = useState(false);
-  const [applying, setApplying] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [appliedForNavigation, setAppliedForNavigation] = useState(false);
   const [navigationError, setNavigationError] = useState<string | null>(null);
-  const applyDecisionInFlight = useRef<object | null>(null);
-  const routeSaveInFlight = useRef<object | null>(null);
+  const inFlight = useRef<object | null>(null);
+  const needsDraftSave = preparePreview != null && draftStatus.persistence !== 'durable';
   useEffect(
     () => () => {
-      applyDecisionInFlight.current = null;
-      routeSaveInFlight.current = null;
+      inFlight.current = null;
     },
     []
   );
@@ -41,105 +55,88 @@ export function useCanvasModelNavigation({
     setPendingNavigation('route');
     if (workbench.current?.hasUnappliedChanges !== true) setAppliedForNavigation(true);
   }, []);
-  const navigate = useCallback(
-    (target: 'canvas' | 'route') => {
-      if (target === 'route') {
-        routeNavigation.current?.proceed();
-        routeNavigation.current = null;
-      } else if (target === 'canvas') {
-        const continuation = afterClose.current;
-        afterClose.current = undefined;
-        if (continuation != null) continuation();
-        else onClose();
-      }
-      routeSaveInFlight.current = null;
-      setSaving(false);
-      applyDecisionInFlight.current = null;
-      setApplying(false);
-      setPendingNavigation(null);
-      setNavigationError(null);
-      setAppliedForNavigation(false);
-    },
-    [onClose]
-  );
-  const stay = useCallback(() => {
+  const clearDecision = useCallback(() => {
     afterClose.current = undefined;
-    routeNavigation.current?.reset();
     routeNavigation.current = null;
-    routeSaveInFlight.current = null;
-    setSaving(false);
-    applyDecisionInFlight.current = null;
-    setApplying(false);
+    inFlight.current = null;
+    setBusy(false);
     setPendingNavigation(null);
     setNavigationError(null);
     setAppliedForNavigation(false);
   }, []);
+  const navigate = useCallback(
+    (target: 'canvas' | 'route') => {
+      const route = routeNavigation.current;
+      const continuation = afterClose.current ?? onClose;
+      clearDecision();
+      if (target === 'route') route?.proceed();
+      else continuation();
+    },
+    [clearDecision, onClose]
+  );
+  const stay = useCallback(() => {
+    const route = routeNavigation.current;
+    clearDecision();
+    route?.reset();
+  }, [clearDecision]);
   const applyAndContinue = async () => {
-    if (
-      pendingNavigation == null ||
-      (!appliedForNavigation && workbench.current?.canApply !== true) ||
-      saving ||
-      applying
-    )
-      return;
+    if (pendingNavigation == null || inFlight.current != null) return;
     if (appliedForNavigation) {
       setNavigationError(null);
       return;
     }
-    if (applyDecisionInFlight.current != null) return;
+    const editor = workbench.current;
+    if (editor?.canApply !== true) return;
     const decision = {};
-    applyDecisionInFlight.current = decision;
-    setApplying(true);
+    inFlight.current = decision;
+    setBusy(true);
     try {
-      const result = await workbench.current?.apply();
-      if (applyDecisionInFlight.current !== decision) return;
-      if (result?.outcome === 'rejected') {
-        setNavigationError(
-          result.reason === 'model_output_required' ||
-            result.reason === 'model_output_dependency_unavailable'
-            ? formatCanvasModelOutputDependencyRejection(result)
-            : result.reason === 'node_unavailable'
-              ? copy.applyNodeUnavailable
-              : copy.applyRejected
-        );
-      } else if (result != null) {
+      const result = await editor.apply();
+      if (inFlight.current !== decision) return;
+      if (result.outcome === 'rejected') {
+        setNavigationError(applyError(result, copy));
+      } else {
+        if (result.outcome === 'no_changes' && pendingNavigation === 'canvas' && !needsDraftSave) {
+          navigate(pendingNavigation);
+          return;
+        }
         setNavigationError(null);
         setAppliedForNavigation(true);
       }
     } catch {
-      if (applyDecisionInFlight.current === decision) setNavigationError(copy.applyRejected);
+      if (inFlight.current === decision) setNavigationError(copy.applyRejected);
     } finally {
-      if (applyDecisionInFlight.current === decision) {
-        applyDecisionInFlight.current = null;
-        setApplying(false);
+      if (inFlight.current === decision) {
+        inFlight.current = null;
+        setBusy(false);
       }
     }
   };
   useEffect(() => {
     if (!appliedForNavigation || pendingNavigation == null || navigationError != null) return;
-    if (pendingNavigation !== 'route') {
+    if (pendingNavigation === 'canvas' && preparePreview == null) {
       navigate(pendingNavigation);
       return;
     }
-    if (routeSaveInFlight.current != null) return;
+    if (inFlight.current != null) return;
     const decision = {};
-    routeSaveInFlight.current = decision;
-    setSaving(true);
+    inFlight.current = decision;
+    setBusy(true);
     void (async () => {
       try {
         const saved = await preparePreview?.();
-        if (routeSaveInFlight.current !== decision) return;
+        if (inFlight.current !== decision) return;
         if (saved?.ok !== true) {
           setNavigationError(copy.saveFailed);
           return;
         }
-        navigate('route');
+        navigate(pendingNavigation);
       } catch {
-        if (routeSaveInFlight.current === decision) setNavigationError(copy.saveFailed);
+        if (inFlight.current === decision) setNavigationError(copy.saveFailed);
       } finally {
-        if (routeSaveInFlight.current === decision) {
-          routeSaveInFlight.current = null;
-          setSaving(false);
+        if (inFlight.current === decision) {
+          inFlight.current = null;
+          setBusy(false);
         }
       }
     })();
@@ -151,16 +148,21 @@ export function useCanvasModelNavigation({
     pendingNavigation,
     preparePreview,
   ]);
-  const requestNavigation = (target: 'canvas') => {
-    if (workbench.current?.hasUnappliedChanges) setPendingNavigation(target);
-    else navigate(target);
+  const requestClose = (continuation?: () => void) => {
+    afterClose.current = continuation;
+    if (workbench.current?.hasUnappliedChanges) {
+      setPendingNavigation('canvas');
+    } else if (needsDraftSave) {
+      setPendingNavigation('canvas');
+      setAppliedForNavigation(true);
+    } else {
+      navigate('canvas');
+    }
   };
   useEffect(() => {
     const preventLostDraft = (event: BeforeUnloadEvent) => {
       if (
-        !saving &&
-        applyDecisionInFlight.current == null &&
-        routeSaveInFlight.current == null &&
+        inFlight.current == null &&
         !workbench.current?.hasUnappliedChanges &&
         draftStatus.persistence === 'durable'
       )
@@ -170,16 +172,13 @@ export function useCanvasModelNavigation({
     };
     window.addEventListener('beforeunload', preventLostDraft);
     return () => window.removeEventListener('beforeunload', preventLostDraft);
-  }, [draftStatus.persistence, saving]);
+  }, [draftStatus.persistence, workbench]);
   return {
     onRouteBlocked,
-    requestClose: (continuation?: () => void) => {
-      afterClose.current = continuation;
-      requestNavigation('canvas');
-    },
+    requestClose,
     decision: {
       open: pendingNavigation != null,
-      busy: saving || applying,
+      busy,
       error: navigationError,
       canApply: appliedForNavigation || workbench.current?.canApply === true,
       onStay: stay,
@@ -190,7 +189,7 @@ export function useCanvasModelNavigation({
         ? undefined
         : () => {
             workbench.current?.cancel();
-            if (pendingNavigation === 'route' && draftStatus.persistence !== 'durable') {
+            if (needsDraftSave) {
               setAppliedForNavigation(true);
             } else if (pendingNavigation != null) navigate(pendingNavigation);
           },

@@ -71,6 +71,20 @@ fallback. The adapter owns only this native event handoff.
 
 ## Model view shortcuts
 
+Closing or replacing a Model tab and leaving through a shell route use the
+same durable-draft decision. Applying publishes the private edit to the Canvas
+draft. The continuation awaits the existing protected draft save for changes
+that need persistence. A failed save keeps the current editor and destination decision
+available for retry. No runtime execution is part of this transition.
+
+```mermaid
+flowchart LR
+  Leave[Close, replace or leave Model] --> Apply[Apply private changes or retain current draft]
+  Apply --> Save[Existing protected draft save]
+  Save -->|Saved| Destination[Continue to requested destination]
+  Save -->|Failed| Retry[Keep editor and retry decision]
+```
+
 The SQL activity opens `/sql` for the authorized workspace. It works with an
 empty Canvas and keeps the worksheet destination selected. The editor uses
 the available area beside the collapsible Explorer. Choose a warehouse
