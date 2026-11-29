@@ -3,6 +3,7 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import type { ProjectDescriptor, ProjectGitHubBindingState } from '@dvt/contracts';
 import { useState } from 'react';
 import { Button } from '../../components/ui/button';
+import { queryKeys } from '../../queries/queryKeys';
 import type { projectGitHubService } from '../../services/projectOnboarding/projectGitHubService';
 import { ProjectEditDialog } from './ProjectEditDialog';
 import type { ProjectManagementCopy } from './projectManagementCopy';
@@ -58,7 +59,7 @@ function RepositoryPicker({
 }): JSX.Element {
   const { installationId, repositoryId } = selection;
   const pages = useInfiniteQuery({
-    queryKey: ['project-github-repositories', project.tenantId, project.projectId, installationId],
+    queryKey: queryKeys.projects.githubRepositories(project, installationId),
     queryFn: ({ pageParam, signal }) => service.repositories(installationId, pageParam, signal),
     initialPageParam: 1,
     getNextPageParam: (page) => page.nextPage,

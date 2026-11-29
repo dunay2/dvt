@@ -540,17 +540,17 @@ function buildLiveProofOutboxWorkerEnv(apiEnv, adminPort) {
   };
 }
 
-function prepareLiveProofOutboxWorkerDependencies({ spawnCommand = spawnSync } = {}) {
-  console.log('[selected-closure-live] Building outbox worker runtime workspace dependencies');
+function prepareLiveProofServerDependencies({ spawnCommand = spawnSync } = {}) {
+  console.log('[selected-closure-live] Building the API and outbox runtime dependencies');
   const result = spawnCommand(
     process.execPath,
-    [WORKSPACE_RUNTIME_BUILD_SCRIPT, 'dvt-outbox-worker'],
+    [WORKSPACE_RUNTIME_BUILD_SCRIPT, 'dvt-outbox-worker', '--include-package', 'dvt-api'],
     { stdio: 'inherit', env: process.env, windowsHide: true }
   );
   if (result.error) throw result.error;
   if (result.status !== 0 || result.signal != null) {
     throw new Error(
-      `Outbox worker runtime dependency build failed: exit ${result.status}, signal ${result.signal}`
+      `Live server dependency build failed: exit ${result.status}, signal ${result.signal}`
     );
   }
 }
@@ -738,16 +738,12 @@ async function main() {
     }
     await seedSelectedClosureLocalWarehouseProof(apiEnv);
 
-    prepareLiveProofOutboxWorkerDependencies();
+    prepareLiveProofServerDependencies();
     if (temporalWorkerRuntime === 'available') {
       prepareTemporalWorkerRuntimeDependencies(apiEnv);
     }
 
-    const apiHandle = spawnProcess(
-      'api-live-proof',
-      ['--filter', 'dvt-api', 'exec', 'tsx', 'src/server.ts'],
-      apiEnv
-    );
+    const apiHandle = spawnProcess('api-live-proof', ['--filter', 'dvt-api', 'start'], apiEnv);
     processHandles.push(apiHandle);
 
     await waitForUrlOrProcessExit(
@@ -924,7 +920,7 @@ module.exports = {
   buildLiveProofTemporalWorkerEnv,
   buildLiveProofTemporalTimeSkippingOptions,
   prepareLiveProofDbtAnalyzerProfile,
-  prepareLiveProofOutboxWorkerDependencies,
+  prepareLiveProofServerDependencies,
   resolveLiveProofDbtExecutable,
   resolveLiveProofDatabaseUrl,
   resolveLiveProofCypressRuntime,

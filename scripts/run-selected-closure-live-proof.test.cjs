@@ -24,7 +24,7 @@ const {
   buildLiveProofTemporalWorkerEnv,
   buildLiveProofTemporalTimeSkippingOptions,
   prepareLiveProofDbtAnalyzerProfile,
-  prepareLiveProofOutboxWorkerDependencies,
+  prepareLiveProofServerDependencies,
   resolveLiveProofDbtExecutable,
   resolveLiveProofDatabaseUrl,
   resolveLiveProofCypressRuntime,
@@ -90,10 +90,10 @@ test('selected closure explicitly prepares an available worker before starting t
   );
   assert.match(
     source.slice(apiStart),
-    /^const apiHandle = spawnProcess\(\s*'api-live-proof',\s*\['--filter', 'dvt-api', 'exec', 'tsx', 'src\/server.ts'\],\s*apiEnv\s*\)/,
+    /^const apiHandle = spawnProcess\(\s*'api-live-proof',\s*\['--filter', 'dvt-api', 'start'\],\s*apiEnv\s*\)/,
     'Run the protected API entrypoint once so interactive edits cannot restart an active browser proof'
   );
-  const prepareOutbox = source.indexOf('prepareLiveProofOutboxWorkerDependencies();');
+  const prepareOutbox = source.indexOf('prepareLiveProofServerDependencies();');
   assert.ok(prepareOutbox > 0 && prepareOutbox < apiStart);
   const startOutbox = source.indexOf('await startLiveProofOutboxWorker(apiEnv, processHandles);');
   assert.ok(startOutbox > source.indexOf("'API db/ready'"));
@@ -147,9 +147,9 @@ test('outbox composition uses only the proof database, topology, archive and rea
   assert.equal(apiEnv.DVT_RUN_EVENT_RETENTION_ARCHIVE_DIRECTORY, 'C:\\unrelated-archive');
 });
 
-test('outbox dependency preparation reuses the canonical builder and rejects spawn, exit and signal failures', () => {
+test('built API and outbox dependencies share one canonical build and propagate failures', () => {
   const calls = [];
-  prepareLiveProofOutboxWorkerDependencies({
+  prepareLiveProofServerDependencies({
     spawnCommand: (...args) => {
       calls.push(args);
       return { status: 0, signal: null };
@@ -160,6 +160,8 @@ test('outbox dependency preparation reuses the canonical builder and rejects spa
   assert.deepEqual(calls[0][1], [
     path.resolve(__dirname, 'build-workspace-runtime-deps.cjs'),
     'dvt-outbox-worker',
+    '--include-package',
+    'dvt-api',
   ]);
   assert.equal(calls[0][2].stdio, 'inherit');
   assert.equal(calls[0][2].windowsHide, true);
@@ -171,8 +173,8 @@ test('outbox dependency preparation reuses the canonical builder and rejects spa
     { status: 0, signal: 'SIGTERM' },
   ]) {
     assert.throws(
-      () => prepareLiveProofOutboxWorkerDependencies({ spawnCommand: () => result }),
-      result.error ?? /Outbox worker runtime dependency build failed/
+      () => prepareLiveProofServerDependencies({ spawnCommand: () => result }),
+      result.error ?? /Live server dependency build failed/
     );
   }
 });

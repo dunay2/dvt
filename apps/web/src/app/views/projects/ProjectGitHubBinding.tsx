@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ProjectDescriptor, ProjectGitHubBindingState } from '@dvt/contracts';
 import { useState } from 'react';
 import { Button } from '../../components/ui/button';
+import { queryKeys } from '../../queries/queryKeys';
 import { projectGitHubService } from '../../services/projectOnboarding/projectGitHubService';
 import { ProjectGitHubBindingEditor } from './ProjectGitHubBindingEditor';
 import type { ProjectManagementCopy } from './projectManagementCopy';
@@ -39,7 +40,7 @@ export function ProjectGitHubBinding({
   const cache = useQueryClient();
   const [opened, setOpened] = useState<ProjectGitHubBindingState>();
   const service = projectGitHubService(project);
-  const queryKey = ['project-github-binding', project.tenantId, project.projectId];
+  const queryKey = queryKeys.projects.githubBinding(project);
   const query = useQuery({
     queryKey,
     queryFn: ({ signal }) => service.state(signal),

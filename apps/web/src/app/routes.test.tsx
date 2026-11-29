@@ -510,6 +510,7 @@ describe('app routes', () => {
       'Runs',
       'Plugins',
       'Admin',
+      'Manage projects',
     ]);
     expect(capabilitiesPort.loadCapabilities).toHaveBeenCalledTimes(1);
   });
