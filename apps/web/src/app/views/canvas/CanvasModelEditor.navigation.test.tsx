@@ -4,7 +4,7 @@
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { createMemoryRouter, RouterProvider, useNavigate } from 'react-router';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { waitFor } from '@testing-library/dom';
 
 import type { ConnectedSourceRef } from '@dvt/contracts';
@@ -162,7 +162,13 @@ function RouteHarness(props: React.ComponentProps<typeof Editor>): React.JSX.Ele
 
 type NavigationTarget = 'canvas' | 'route';
 
-function deferred<T>() {
+type Deferred<T> = Readonly<{
+  promise: Promise<T>;
+  resolve: (value: T) => void;
+  reject: (reason: unknown) => void;
+}>;
+
+function deferred<T>(): Deferred<T> {
   let resolve!: (value: T) => void;
   let reject!: (reason: unknown) => void;
   const promise = new Promise<T>((onResolve, onReject) => {
@@ -179,13 +185,28 @@ const savedDraft = {
   workspaceNodeIds: [source.id, model.id],
 } as const;
 
-async function startAsyncNavigation(target: NavigationTarget, root: Root, container: HTMLElement) {
+type AsyncNavigation = Readonly<{
+  application: Deferred<CanvasRelationalTreeApplyResult>;
+  persistence: Deferred<typeof savedDraft>;
+  apply: Mock<() => Promise<CanvasRelationalTreeApplyResult>>;
+  preparePreview: Mock<() => Promise<typeof savedDraft>>;
+  onClose: Mock<() => void>;
+  proceed: Mock<() => void>;
+  copy: ReturnType<typeof resolveCanvasSemanticEditorCopy>;
+  submit: HTMLButtonElement;
+}>;
+
+async function startAsyncNavigation(
+  target: NavigationTarget,
+  root: Root,
+  container: HTMLElement
+): Promise<AsyncNavigation> {
   const application = deferred<CanvasRelationalTreeApplyResult>();
   const persistence = deferred<typeof savedDraft>();
   const apply = vi.fn(() => application.promise);
   const preparePreview = vi.fn(() => persistence.promise);
-  const onClose = vi.fn();
-  const proceed = vi.fn();
+  const onClose = vi.fn<() => void>();
+  const proceed = vi.fn<() => void>();
   const copy = resolveCanvasSemanticEditorCopy('en');
   const workbench: React.RefObject<CanvasRelationalTreeWorkbenchHandle> = {
     current: {
@@ -205,7 +226,7 @@ async function startAsyncNavigation(target: NavigationTarget, root: Root, contai
       draftStatus: durableStatus,
       copy,
     });
-    const leave = () => {
+    const leave = (): void => {
       if (target === 'canvas') navigation.requestClose();
       else navigation.onRouteBlocked({ proceed, reset: vi.fn() });
     };
@@ -231,14 +252,15 @@ async function startAsyncNavigation(target: NavigationTarget, root: Root, contai
   return { application, persistence, apply, preparePreview, onClose, proceed, copy, submit };
 }
 
-type AsyncNavigation = Awaited<ReturnType<typeof startAsyncNavigation>>;
-
 function expectNoContinuation(fixture: AsyncNavigation): void {
   expect(fixture.onClose).not.toHaveBeenCalled();
   expect(fixture.proceed).not.toHaveBeenCalled();
 }
 
-async function finishSuccessfulNavigation(target: NavigationTarget, fixture: AsyncNavigation) {
+async function finishSuccessfulNavigation(
+  target: NavigationTarget,
+  fixture: AsyncNavigation
+): Promise<void> {
   if (target === 'route') {
     expect(fixture.preparePreview).toHaveBeenCalledOnce();
     expectNoContinuation(fixture);
