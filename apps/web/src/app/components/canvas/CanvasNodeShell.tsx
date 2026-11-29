@@ -20,6 +20,7 @@ import styles from './CanvasNodeShell.module.css';
 
 type CanvasNodeShellProps = Readonly<{
   children: ReactNode;
+  dataAction?: ReactNode;
   contextMenuModel: CanvasNodeContextMenuModel;
   shouldShowSourceHandle: boolean;
   shouldShowTargetHandle: boolean;
@@ -38,6 +39,7 @@ type CanvasNodeShellProps = Readonly<{
 
 export function CanvasNodeShell({
   children,
+  dataAction,
   contextMenuModel,
   shouldShowSourceHandle,
   shouldShowTargetHandle,
@@ -82,27 +84,32 @@ export function CanvasNodeShell({
           onDragOver={onDragOver}
           onDrop={onDrop}
         >
-          {shouldShowTargetHandle && (
-            <CanvasNodePortHandle
-              id={'target' satisfies CanvasNodePortHandleKind}
-              kind="target"
-              tone={targetHandleTone}
-              label={targetPortLabel}
-              compatibility={targetPortCompatibility}
-            />
-          )}
+          <div className="relative">
+            {shouldShowTargetHandle && (
+              <CanvasNodePortHandle
+                nodeId={contextMenuModel.target.nodeId}
+                id={'target' satisfies CanvasNodePortHandleKind}
+                kind="target"
+                tone={targetHandleTone}
+                label={targetPortLabel}
+                compatibility={targetPortCompatibility}
+              />
+            )}
 
-          <div className="relative">{children}</div>
+            {children}
 
-          {shouldShowSourceHandle && (
-            <CanvasNodePortHandle
-              id={'source' satisfies CanvasNodePortHandleKind}
-              kind="source"
-              tone={sourceHandleTone}
-              label={sourcePortLabel}
-              compatibility={sourcePortCompatibility}
-            />
-          )}
+            {shouldShowSourceHandle && (
+              <CanvasNodePortHandle
+                nodeId={contextMenuModel.target.nodeId}
+                id={'source' satisfies CanvasNodePortHandleKind}
+                kind="source"
+                tone={sourceHandleTone}
+                label={sourcePortLabel}
+                compatibility={sourcePortCompatibility}
+              />
+            )}
+          </div>
+          {dataAction}
         </div>
       </ContextMenuTrigger>
 

@@ -150,7 +150,12 @@ export function registerBrowserRoutingHelperClosure(): void {
       const inputConsumers = [modelChain, inputMapping].map(webPath);
       expect(samples.sort()).toEqual(expected.sort());
       expect(revisits.sort()).toEqual(
-        [...expected, ...inputConsumers, ...additionalRevisitConsumers].sort()
+        [
+          ...expected,
+          webPath(modelChain),
+          resolve('cypress/e2e/canvas/canvasColumnLineageScenario.ts'),
+          ...additionalRevisitConsumers,
+        ].sort()
       );
       assertAdmittedRevisitConsumers(revisits);
       assertSingleRegistration([

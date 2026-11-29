@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 
+import { ReactFlowProvider } from '@xyflow/react';
 import { fireEvent } from '@testing-library/dom';
 import React, { act, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { GraphNodeColumnSection } from './GraphNodeColumnSection';
 
@@ -22,6 +23,37 @@ describe('GraphNodeColumnSection controlled disclosure', () => {
     act(() => root.render(<></>));
     const runtime = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
     runtime.IS_REACT_ACT_ENVIRONMENT = previousActEnvironment;
+  });
+
+  it('remeasures replaced handles when a disclosed card retains its row count', () => {
+    const onColumnLayoutChange = vi.fn();
+    function renderFields(ids: readonly string[]): void {
+      act(() =>
+        root.render(
+          <ReactFlowProvider>
+            <GraphNodeColumnSection
+              nodeId="client"
+              expanded
+              portDirections={['source']}
+              onColumnLayoutChange={onColumnLayoutChange}
+              columns={ids.map((id) => ({
+                id,
+                name: 'client_id',
+                type: 'integer',
+                sourceHandleId: id,
+              }))}
+            />
+          </ReactFlowProvider>
+        )
+      );
+    }
+    renderFields(['first', 'second']);
+    onColumnLayoutChange.mockClear();
+    renderFields(['replacement', 'second']);
+    expect(container.querySelector('[data-handleid="replacement"]')).not.toBeNull();
+    expect(onColumnLayoutChange).toHaveBeenCalledOnce();
+    renderFields(['replacement', 'second']);
+    expect(onColumnLayoutChange).toHaveBeenCalledOnce();
   });
 
   it('retains the expanded state when the graph remounts the node', async () => {

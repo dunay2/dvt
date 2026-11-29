@@ -69,6 +69,26 @@ keyboard, context menus and drag clear the transient record. Changed Canvas,
 disconnected or hidden cards cannot receive a late entry. Sources gain no open
 fallback. The adapter owns only this native event handoff.
 
+## Keyboard focus and the active surface
+
+Tab reaches visible graph controls and cards. Project Canvas uses React Flow
+focus navigation; the relational workbench reveals the focused card with its
+own camera. Both offer zoom and fit controls. The SQL worksheet binds
+Ctrl/Cmd+Enter to its Monaco instance. In SQL and Code, Monaco owns editing
+keys and its Tab navigation mode. A graph command applies within its viewport.
+
+In a docked inspector, Escape first belongs to the focused control. When a
+nested control handles it, the panel stays open. A fresh, unhandled Escape
+closes one panel through its existing close command and returns focus to the
+opener. Holding Escape must not cascade through panels.
+
+React Flow documents focus-based graph navigation. DBeaver provides separate controls for
+zooming, panning and rearranging the diagram. VS Code documents separate Tab
+behavior for editing and moving focus.
+[React Flow accessibility](https://reactflow.dev/learn/advanced-use/accessibility),
+[DBeaver diagrams](https://dbeaver.com/docs/dbeaver/ER-Diagrams/),
+[VS Code accessibility](https://code.visualstudio.com/docs/configure/accessibility/accessibility#_tab-navigation).
+
 ## Model view shortcuts
 
 Closing or replacing a Model tab and leaving through a shell route use the

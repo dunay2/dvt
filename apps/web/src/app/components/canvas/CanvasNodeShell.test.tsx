@@ -10,7 +10,7 @@ const surface = setupCanvasNodeShellTestSurface();
 import { ReactFlowProvider } from '@xyflow/react';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-const canvasNodeShellCssPath = resolve(import.meta.dirname, 'CanvasNodeShell.module.css');
+const canvasNodePortCssPath = resolve(import.meta.dirname, 'CanvasNodePortHandle.module.css');
 const themeCssPath = resolve(import.meta.dirname, '../../../styles/theme.css');
 /** Prove semantic port identity, compatibility and global presentation tokens. */
 describe('Canvas node port presentation', () => {
@@ -156,7 +156,7 @@ describe('Canvas node port presentation', () => {
   });
 
   it('keeps graph port tone colors in global design tokens instead of component-local hex values', () => {
-    const componentCss = readFileSync(canvasNodeShellCssPath, 'utf8');
+    const componentCss = readFileSync(canvasNodePortCssPath, 'utf8');
     const themeCss = readFileSync(themeCssPath, 'utf8');
 
     expect(componentCss).not.toMatch(/#[0-9a-fA-F]{3,8}/u);

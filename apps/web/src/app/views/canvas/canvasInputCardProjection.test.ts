@@ -13,6 +13,7 @@ import {
   selectGraphNodeCardColumns,
 } from './canvasGraphNodeColumnProjection';
 import { projectCanvasColumnLineage } from './canvasColumnLineageProjection';
+import { canvasGraphPresentations } from './canvasColumnLineageProjection.test-fixtures';
 import { createCanvasColumnHandleId } from './canvasColumnHandleIdentity';
 import { canvasInputSlotId, projectCanvasInputBindings } from './canvasInputBindings';
 import { createProducerInput } from '@dvt/substrait-analysis';
@@ -167,12 +168,13 @@ describe('consumer card input publication boundary', () => {
     expect(consumer.metadata).toBeUndefined();
   });
   it('draws every producer field to its Input slot, including the second producer', async () => {
-    const truth = await projectCanvasNodePresentationTruth({ node: consumer, nodes, edges });
+    const presentations = await canvasGraphPresentations({ nodes, edges });
+    const truth = presentations.get(consumer.id)!;
     const lines = projectCanvasColumnLineage({
       nodes,
       edges,
       expandedNodeIds: new Set(nodes.map((node) => node.id)),
-      presentations: new Map([[consumer.id, truth]]),
+      presentations,
     });
     expect(lines).toHaveLength(4);
     const inputId = canvasInputSlotId(second.id, 'shared');

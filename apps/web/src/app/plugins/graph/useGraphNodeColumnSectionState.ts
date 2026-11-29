@@ -1,8 +1,32 @@
 /** Owned concern: coordinate graph-node column section interaction state. */
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useLayoutEffect, useState } from 'react';
 
+import { useShallow } from 'zustand/react/shallow';
+import { CanvasMeasuredColumnPorts } from '../../components/canvas/canvasMeasuredColumnPorts';
 import type { GraphNodeColumn, GraphNodeColumnSectionProps } from './graphNodeColumnContracts';
 import { useGraphNodeColumnReorder } from './useGraphNodeColumnReorder';
+
+function useMeasuredColumnLayout(
+  props: GraphNodeColumnSectionProps,
+  columns: readonly GraphNodeColumn[]
+): void {
+  const report = useContext(CanvasMeasuredColumnPorts);
+  const directions = props.portDirections;
+  const visibleHandles = useShallow((rows: readonly GraphNodeColumn[]) =>
+    rows.flatMap((row) =>
+      (directions ?? []).flatMap((direction) => {
+        const id = direction === 'source' ? row.sourceHandleId : row.targetHandleId;
+        return id == null ? [] : [id];
+      })
+    )
+  )(columns);
+  const directionKey = directions?.join(':') ?? '';
+  const { nodeId, onColumnLayoutChange } = props;
+  useLayoutEffect(() => {
+    onColumnLayoutChange?.();
+    if (nodeId != null) return report?.(nodeId, visibleHandles);
+  }, [visibleHandles, directionKey, report, nodeId, onColumnLayoutChange]);
+}
 
 export function useGraphNodeColumnSectionState(props: GraphNodeColumnSectionProps) {
   const maxPreviewColumns = 5;
@@ -13,7 +37,6 @@ export function useGraphNodeColumnSectionState(props: GraphNodeColumnSectionProp
     sourceColumn: GraphNodeColumn;
     targetColumn: GraphNodeColumn;
   }> | null>(null);
-  const portDirectionKey = props.portDirections?.join(':') ?? '';
   const columnReorder = useGraphNodeColumnReorder({
     columns: props.columns,
     nodeId: props.nodeId,
@@ -26,15 +49,7 @@ export function useGraphNodeColumnSectionState(props: GraphNodeColumnSectionProp
     : columnReorder.orderedColumns.slice(0, maxPreviewColumns);
   const remainingColumnCount = Math.max(props.columns.length - maxPreviewColumns, 0);
 
-  useEffect(() => {
-    props.onColumnLayoutChange?.();
-  }, [
-    columnsExpanded,
-    portDirectionKey,
-    props.onColumnLayoutChange,
-    showAllColumns,
-    visibleColumns.length,
-  ]);
+  useMeasuredColumnLayout(props, columnsExpanded ? visibleColumns : []);
 
   useEffect(() => {
     if (props.expanded != null) setColumnsExpanded(props.expanded);

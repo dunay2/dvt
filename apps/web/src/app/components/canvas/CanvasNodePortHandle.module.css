@@ -1,0 +1,160 @@
+/* The outside edge of the measured Handle is React Flow's SVG endpoint. */
+.portHandle {
+  --port-anchor: 0%;
+  --port-glyph: 0.625rem;
+  --port-hit: 1.75rem;
+  width: var(--port-glyph) !important;
+  height: var(--port-glyph) !important;
+  transform: translateY(-50%) !important;
+  border: 0 !important;
+  background: transparent !important;
+  cursor: grab !important;
+  z-index: 1;
+}
+
+.portHandle[data-port='source'] {
+  --port-anchor: 100%;
+}
+
+.portHandle[data-port-variant='column'] {
+  --port-glyph: 0.5rem;
+  --port-hit: 1.125rem;
+}
+
+.portHandle::before,
+.portHandle::after {
+  position: absolute;
+  top: 50%;
+  left: var(--port-anchor);
+  transform: translate(-50%, -50%);
+  content: '';
+  border-radius: 50%;
+}
+
+/* Keep a stable pointer target even when only the glyph is hidden. */
+.portHandle::after {
+  width: var(--port-hit);
+  height: var(--port-hit);
+}
+
+.portHandle::before {
+  width: var(--port-glyph);
+  height: var(--port-glyph);
+  border: 2px solid var(--node-port-ring);
+  background: var(--node-port-fill);
+  visibility: hidden;
+}
+
+.portHandle[data-connected='true']::before,
+.portHandle[aria-pressed='true']::before,
+:global([data-slot='canvas-node-shell']:is(:hover, :focus-within)) .portHandle::before,
+:global(.react-flow__node:focus-visible) .portHandle::before,
+:global(.react-flow__nodes:has(.connectingfrom, .clickconnecting))
+  .portHandle:global(.connectionindicator)::before,
+:global(.react-flow__nodes:has([data-port-variant='column'][aria-pressed='true']))
+  .portHandle[data-port-variant='column'][data-port='target']::before {
+  visibility: visible;
+}
+
+@media (hover: none), (pointer: coarse) {
+  .portHandle::before {
+    visibility: visible;
+  }
+  .portHandle[data-port-variant='column'] {
+    --port-hit: 1.5rem;
+  }
+}
+
+.portHandle[data-port-compatibility='blocked']::before {
+  border-style: dashed;
+}
+
+.portHandle:is(:hover, :focus-visible)::before {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--node-port-ring) 30%, transparent);
+}
+
+.portHandle:focus-visible {
+  outline: none;
+}
+
+.portHandle:focus-visible::before {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.portHandle:active {
+  cursor: grabbing !important;
+}
+
+.portCompatibilityHint {
+  position: absolute;
+  top: 50%;
+  z-index: 6;
+  max-width: 14rem;
+  transform: translateY(-50%);
+  border: 1px solid color-mix(in srgb, var(--node-port-ring) 34%, transparent);
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, var(--surface-overlay) 92%, transparent);
+  box-shadow: var(--elevation-low);
+  color: var(--text-default);
+  font-size: var(--text-meta);
+  font-weight: 600;
+  line-height: var(--text-meta-line-height);
+  opacity: 0;
+  overflow: hidden;
+  padding: 0.35rem 0.5rem;
+  pointer-events: none;
+  text-overflow: ellipsis;
+  transition:
+    opacity 120ms ease,
+    transform 120ms ease;
+  white-space: nowrap;
+}
+
+.portCompatibilityHint[data-port='source'] {
+  left: calc(100% + 0.5rem);
+}
+
+.portCompatibilityHint[data-port='target'] {
+  right: calc(100% + 0.5rem);
+}
+
+.portHandle:hover + .portCompatibilityHint,
+.portHandle:focus-visible + .portCompatibilityHint {
+  opacity: 1;
+}
+
+.portHandle:hover + .portCompatibilityHint[data-port='source'],
+.portHandle:focus-visible + .portCompatibilityHint[data-port='source'] {
+  transform: translate(0.2rem, -50%);
+}
+
+.portHandle:hover + .portCompatibilityHint[data-port='target'],
+.portHandle:focus-visible + .portCompatibilityHint[data-port='target'] {
+  transform: translate(-0.2rem, -50%);
+}
+
+.portHandle[data-tone='source'] {
+  --node-port-ring: var(--canvas-node-port-source-ring);
+  --node-port-fill: var(--canvas-node-port-source-fill);
+}
+
+.portHandle[data-tone='model'] {
+  --node-port-ring: var(--canvas-node-port-model-ring);
+  --node-port-fill: var(--canvas-node-port-model-fill);
+}
+
+.portHandle[data-tone='test'] {
+  --node-port-ring: var(--canvas-node-port-test-ring);
+  --node-port-fill: var(--canvas-node-port-test-fill);
+}
+
+.portHandle[data-tone='output'] {
+  --node-port-ring: var(--canvas-node-port-output-ring);
+  --node-port-fill: var(--canvas-node-port-output-fill);
+}
+
+.portHandle[data-tone='control'] {
+  --node-port-ring: var(--canvas-node-port-control-ring);
+  --node-port-fill: var(--canvas-node-port-control-fill);
+}

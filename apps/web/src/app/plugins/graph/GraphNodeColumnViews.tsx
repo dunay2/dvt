@@ -61,30 +61,32 @@ export function GraphNodeColumnViews(props: GraphNodeColumnSectionProps) {
             onDrop: (event) => event.stopPropagation(),
           })}
     >
-      <div className={styles.heading} aria-hidden="true">
-        {copy.columnsLabel}
+      <div className={styles.switcher}>
+        <div className={styles.heading} aria-hidden="true">
+          {copy.columnsLabel}
+        </div>
+        <TabsList
+          aria-label={copy.columnsLabel}
+          className={graphNodeColumnClasses.viewList}
+          {...canvasNodeEmbeddedControlProps}
+        >
+          <TabsTrigger
+            value="input"
+            aria-label={`${copy.inputColumnsLabel} (${props.inputColumns.length})`}
+            className={graphNodeColumnClasses.viewTrigger}
+          >
+            {copy.inputLabel} ({props.inputColumns.length})
+          </TabsTrigger>
+          <TabsTrigger
+            value="output"
+            aria-label={`${copy.outputColumnsLabel} (${status ?? output.length})`}
+            className={graphNodeColumnClasses.viewTrigger}
+          >
+            {copy.outputLabel} ({status ?? output.length})
+          </TabsTrigger>
+        </TabsList>
       </div>
-      <TabsList
-        aria-label={copy.columnsLabel}
-        className={graphNodeColumnClasses.viewList}
-        {...canvasNodeEmbeddedControlProps}
-      >
-        <TabsTrigger
-          value="input"
-          aria-label={`${copy.inputColumnsLabel} (${props.inputColumns.length})`}
-          className={graphNodeColumnClasses.viewTrigger}
-        >
-          {copy.inputLabel} ({props.inputColumns.length})
-        </TabsTrigger>
-        <TabsTrigger
-          value="output"
-          aria-label={`${copy.outputColumnsLabel} (${status ?? output.length})`}
-          className={graphNodeColumnClasses.viewTrigger}
-        >
-          {copy.outputLabel} ({status ?? output.length})
-        </TabsTrigger>
-      </TabsList>
-      <TabsContent value={view}>
+      <TabsContent value={view} className={styles.panel}>
         <GraphNodeColumnViewContent
           {...props}
           inputColumns={props.inputColumns}

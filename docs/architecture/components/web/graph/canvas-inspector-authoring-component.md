@@ -2,7 +2,7 @@
 title: Canvas Inspector Authoring Component
 status: Active
 owner: Frontend / Architecture
-last_reviewed: 2026-09-08
+last_reviewed: 2026-11-29
 planning_type: architecture
 ---
 
@@ -102,6 +102,23 @@ changes the relation. Those operations require an explicit connected Transform.
 - Generic Canvas readiness does not acquire dbt- or DVT-specific definition rules.
 
 ## Focused Responsibilities
+
+### Field associations on project cards
+
+`RenderCanvasContextualGraphSurface` projects the current graph into React Flow.
+Each field endpoint belongs to one node occurrence and one published field.
+The projection resolves both ends against the expanded cards and the selected
+input or output view. A hidden field, an ambiguous slot or a removed dependency
+leaves the line out of the view. Only rows mounted and measured at both ends
+receive edges. Expanding the remaining columns admits those edges, and folding
+the list withdraws them. Reordering fields updates the anchor geometry.
+Two occurrences of the same table can therefore expose the same column name
+and retain distinct connections.
+
+The visible port is centred on the same edge coordinate React Flow measures.
+Its independent pointer target stays available when the glyph is hidden.
+Connected ports are visible at rest. Hover, keyboard focus and starting a
+connection reveal the relevant ports. Touch layouts retain visible targets.
 
 ### Standard Properties Entry And Section Copy
 
@@ -214,6 +231,8 @@ The command rejects or fails closed for:
 - `canvasDvtTransformAuthoringAuthority.test.ts`
 - `canvasColumnMappingAuthoring.test.ts`
 - `canvasColumnLineageProjection.test.ts`
+- `canvasColumnLineageProjection.occurrences.test.ts`
+- `canvas-node-ports.cy.ts` and `canvas-column-lineage-mapping.cy.ts`
 - `canvasSelectedRelationDerivedOutput.test.ts`
 - `canvasAlgebraicComposition.test.ts`
 - `canvasDvtSubstraitPilot.test.ts`

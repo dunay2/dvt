@@ -2,6 +2,7 @@
 import type { ReactElement } from 'react';
 import { ModelIdentitySelect } from '../../components/inspector/ModelIdentitySelect';
 import { cn } from '../../components/ui/utils';
+import { visibleCardSubtitle } from './graphNodeCardVisibility';
 import { GraphNodeCardTitle } from './GraphNodeCardTitle';
 import { GraphNodeMetricRow } from './GraphNodeMetricRow';
 import { graphNodeCardLayoutClasses } from './graphCardVisualTokens';
@@ -10,10 +11,14 @@ import type { GraphNodeCardMetric } from './graphNodeCardStrategyContracts';
 
 type HeaderProps = Pick<
   GraphNodeCardViewProps,
-  'cardModel' | 'icon' | 'modelIdentity' | 'onChangeModelIcon' | 'materializationControl'
+  | 'cardModel'
+  | 'icon'
+  | 'modelIdentity'
+  | 'onChangeModelIcon'
+  | 'materializationControl'
+  | 'sourceCardAppearance'
 > &
   Readonly<{
-    tinted: boolean;
     metrics: readonly GraphNodeCardMetric[];
   }>;
 
@@ -24,14 +29,15 @@ export function GraphNodeCardHeader({
   onChangeModelIcon,
   materializationControl,
   metrics,
-  tinted,
+  sourceCardAppearance,
 }: HeaderProps): ReactElement {
+  const subtitle = visibleCardSubtitle(cardModel, sourceCardAppearance);
   return (
     <div
       data-slot="graph-node-card-header"
       className={cn(
         graphNodeCardLayoutClasses.header,
-        tinted && graphNodeCardLayoutClasses.sourceTintedHeader
+        sourceCardAppearance?.color != null && graphNodeCardLayoutClasses.sourceTintedHeader
       )}
     >
       <div className={graphNodeCardLayoutClasses.titleRow}>
@@ -57,7 +63,14 @@ export function GraphNodeCardHeader({
             />
           )
         )}
-        <GraphNodeCardTitle cardModel={cardModel} />
+        <div className={graphNodeCardLayoutClasses.identity}>
+          <GraphNodeCardTitle cardModel={cardModel} />
+          {subtitle && (
+            <span className={graphNodeCardLayoutClasses.path} title={subtitle}>
+              {subtitle}
+            </span>
+          )}
+        </div>
       </div>
       {metrics.length === 0 ? null : (
         <div
