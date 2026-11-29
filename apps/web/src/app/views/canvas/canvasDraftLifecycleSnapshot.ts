@@ -69,6 +69,7 @@ export function buildCurrentDraftPayload(
   draftDocument: Readonly<{
     canvas: CanvasAuthoringCanvasDocument;
     baseline: WorkspaceGraphAuthoringDraft | null;
+    newCardPositions?: CanvasNodePositions;
   }>,
   semanticGraph: Readonly<{
     canonicalNodes: readonly CanonicalNode[];
@@ -82,7 +83,12 @@ export function buildCurrentDraftPayload(
   const visibleNodeIds = draftSession.workingSet.visibleNodeIds.filter((id) =>
     knownCanonicalNodeIds.has(id)
   );
-  const placed = resolveDraftCardPlacements(visibleNodeIds, persistedNodePositions, draftSession);
+  const placed = resolveDraftCardPlacements(
+    visibleNodeIds,
+    persistedNodePositions,
+    draftSession,
+    draftDocument.newCardPositions
+  );
   const buildableNodeIds = [...placed.keys()];
   const visibleNodeIdSet = new Set(buildableNodeIds);
 
@@ -116,7 +122,8 @@ export function buildCurrentDraftPayload(
 function resolveDraftCardPlacements(
   visibleNodeIds: readonly string[],
   persistedPositions: CanvasNodePositions,
-  session: CanvasDraftSession
+  session: CanvasDraftSession,
+  newCardPositions?: CanvasNodePositions
 ): Map<string, CanvasNodePositions[string]> {
   const previouslyPlaced = new Set(session.baseline.record?.draft.nodeIds);
   const placed = new Map<string, CanvasNodePositions[string]>();
@@ -124,7 +131,7 @@ function resolveDraftCardPlacements(
     const position = persistedPositions[id];
     if (position != null) placed.set(id, position);
     else if (session.localNodeCatalog?.[id] && !previouslyPlaced.has(id)) {
-      placed.set(id, initialCanvasNodePosition(index));
+      placed.set(id, newCardPositions?.[id] ?? initialCanvasNodePosition(index));
     }
   }
   return placed;

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { CanonicalNode } from '../../types/canonical';
 import type { CanvasDraftSession } from './canvasDraftSession';
+import { readNewCanvasCardPositions } from './canvasNodePlacement';
 import {
   buildCurrentDraftPayload,
   isCurrentDraftProjectable,
@@ -96,11 +97,12 @@ describe('canvas draft lifecycle snapshot', () => {
   });
 
   it.each([
-    { persisted: { x: 420, y: 80 }, expected: { x: 420, y: 80 } },
-    { persisted: undefined, expected: { x: 250, y: 0 } },
+    { persisted: { x: 420, y: 80 }, placed: { x: 120, y: 120 }, expected: { x: 420, y: 80 } },
+    { persisted: undefined, placed: { x: 120, y: 120 }, expected: { x: 120, y: 120 } },
+    { persisted: undefined, placed: undefined, expected: { x: 250, y: 0 } },
   ])(
     'projects a newly admitted local card at $expected before saving',
-    ({ persisted, expected }) => {
+    ({ persisted, placed, expected }) => {
       const sourceNode = buildNode({
         id: 'warehouse-source',
         name: 'Postgres public',
@@ -130,13 +132,19 @@ describe('canvas draft lifecycle snapshot', () => {
         },
       };
 
+      const saved = {
+        'warehouse-source': { x: 120, y: 80 },
+        ...(persisted ? { 'dbt-model-1': persisted } : {}),
+      };
+      const cards = placed ? [{ id: localModelNode.id, position: placed }] : [];
       const payload = buildCurrentDraftPayload(
-        {
-          'warehouse-source': { x: 120, y: 80 },
-          ...(persisted ? { 'dbt-model-1': persisted } : {}),
-        },
+        saved,
         draftSession,
-        { canvas: { kind: 'dbt', title: 'dbt canvas' }, baseline: null },
+        {
+          canvas: { kind: 'dbt', title: 'dbt canvas' },
+          baseline: null,
+          newCardPositions: readNewCanvasCardPositions(cards, saved),
+        },
         { canonicalNodes: [sourceNode], canonicalEdges: [] }
       );
 

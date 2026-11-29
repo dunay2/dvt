@@ -13,6 +13,7 @@ import type { CanvasCurrentDraftPayloadDto } from './canvasDraftLifecycle.types'
 
 export function useCanvasCurrentDraftPayload({
   persistedNodePositions,
+  newCardPositions,
   draftSession,
   canvasDocument,
   baselineDraft,
@@ -24,8 +25,12 @@ export function useCanvasCurrentDraftPayload({
       buildCurrentDraftPayload(
         persistedNodePositions,
         draftSession,
-        { canvas: canvasDocument ?? { kind: '', title: '' }, baseline: baselineDraft },
-        { canonicalNodes: canonicalNodes, canonicalEdges: canonicalEdges }
+        {
+          canvas: canvasDocument ?? { kind: '', title: '' },
+          baseline: baselineDraft,
+          newCardPositions,
+        },
+        { canonicalNodes, canonicalEdges }
       ),
     [
       baselineDraft,
@@ -33,6 +38,7 @@ export function useCanvasCurrentDraftPayload({
       canonicalEdges,
       canonicalNodes,
       draftSession,
+      newCardPositions,
       persistedNodePositions,
     ]
   );
