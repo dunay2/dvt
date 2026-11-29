@@ -18,54 +18,65 @@ import {
 
 export type { CanvasNodeWorkbenchPanelProps } from './useCanvasNodeWorkbenchController';
 
-export function CanvasNodeWorkbenchPanel(props: CanvasNodeWorkbenchPanelProps): JSX.Element {
-  const controller = useCanvasNodeWorkbenchController(props);
-  const { node, copy, semanticEditorCopy, semanticDvtTransform, containsCanonicalCodeOutput } =
-    controller;
-  const { onClose, onOpenSemanticEditor } = props;
+function WorkbenchIdentity({
+  panel,
+  controller,
+}: Readonly<{
+  panel: CanvasNodeWorkbenchPanelProps;
+  controller: ReturnType<typeof useCanvasNodeWorkbenchController>;
+}>): JSX.Element {
+  const { node } = controller;
   const identityControl = (
     <CanvasModelIdentityField
       node={node}
-      nodes={props.nodes}
-      edges={props.edges}
-      authoring={props.authoring}
+      nodes={panel.nodes}
+      edges={panel.edges}
+      authoring={panel.authoring}
       draftController={controller.draftController}
       presentation="icon"
     />
   );
   const dotClass = inspectorStatusDotClasses[node.status] ?? inspectorStatusDotClasses.idle;
   return (
+    <div className="min-w-0 flex-1">
+      {node.kind === 'dvt:source' ? (
+        <SourceNodeWorkbenchHeaderIdentity
+          node={node}
+          identityControl={identityControl}
+          kindLabel={controller.kindLabel}
+        />
+      ) : (
+        <div className="flex min-w-0 items-center gap-2">
+          {identityControl}
+          <div
+            data-slot="canvas-node-workbench-status"
+            className={cn('size-2 shrink-0 rounded-full', dotClass)}
+          />
+          <h2 className={cn('truncate', inspectorVisualClasses.contextPanelTitle)}>{node.name}</h2>
+          <span
+            data-slot="canvas-node-workbench-kind"
+            className={cn('shrink-0 font-mono', inspectorVisualClasses.contextPanelSubtitle)}
+          >
+            {controller.kindLabel}
+          </span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function CanvasNodeWorkbenchPanel(props: CanvasNodeWorkbenchPanelProps): JSX.Element {
+  const controller = useCanvasNodeWorkbenchController(props);
+  const { copy, semanticEditorCopy, semanticDvtTransform, containsCanonicalCodeOutput } =
+    controller;
+  const { onClose, onOpenSemanticEditor } = props;
+  return (
     <div
       data-slot="canvas-node-workbench-panel"
       className="flex h-full min-h-0 min-w-0 w-full flex-col"
     >
       <div className={inspectorVisualClasses.contextPanelHeaderRow}>
-        <div className="min-w-0 flex-1">
-          {node.kind === 'dvt:source' ? (
-            <SourceNodeWorkbenchHeaderIdentity
-              node={node}
-              identityControl={identityControl}
-              kindLabel={controller.kindLabel}
-            />
-          ) : (
-            <div className="flex min-w-0 items-center gap-2">
-              {identityControl}
-              <div
-                data-slot="canvas-node-workbench-status"
-                className={cn('size-2 shrink-0 rounded-full', dotClass)}
-              />
-              <h2 className={cn('truncate', inspectorVisualClasses.contextPanelTitle)}>
-                {node.name}
-              </h2>
-              <span
-                data-slot="canvas-node-workbench-kind"
-                className={cn('shrink-0 font-mono', inspectorVisualClasses.contextPanelSubtitle)}
-              >
-                {controller.kindLabel}
-              </span>
-            </div>
-          )}
-        </div>
+        <WorkbenchIdentity panel={props} controller={controller} />
         <div
           data-slot="canvas-node-workbench-header-actions"
           className="ml-auto flex shrink-0 items-center gap-0"

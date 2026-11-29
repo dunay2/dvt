@@ -223,6 +223,28 @@ describe('buildProtectedRuntimeRouteDependencies', () => {
     return { planStore, planValidator };
   }
 
+  const previewAuthorization = {
+    principal: {
+      principalId: 'principal-1',
+      subjectId: 'principal-1',
+      issuer: 'issuer',
+      audience: 'audience',
+      principalType: 'user' as const,
+      expiresAt: new Date('2030-01-01T00:00:00.000Z'),
+      rawScopes: [],
+      assertedTenantIds: ['tenant-1'],
+      assertedProjectIds: ['project-1'],
+    },
+    scope: buildEnvironmentAccessScope(
+      TenantId.unsafe('tenant-1'),
+      ProjectId.unsafe('project-1'),
+      EnvironmentId.unsafe('env-1')
+    ),
+    action: AUTHORIZATION_ACTION.runStart,
+    requestId: 'req-dbt-preview-route-deps',
+    authorizedAt: new Date('2026-05-28T00:00:00.000Z'),
+  };
+
   it('keeps generic dbt previews on the runtime planner while deriving selection from the runtime planner', async () => {
     const selectedNodeIds = ['node_1'].map(asNonBlankString);
     const buildResult = {
@@ -277,27 +299,7 @@ describe('buildProtectedRuntimeRouteDependencies', () => {
           nodeIds: selectedNodeIds,
         },
       },
-      {
-        principal: {
-          principalId: 'principal-1',
-          subjectId: 'principal-1',
-          issuer: 'issuer',
-          audience: 'audience',
-          principalType: 'user',
-          expiresAt: new Date('2030-01-01T00:00:00.000Z'),
-          rawScopes: [],
-          assertedTenantIds: ['tenant-1'],
-          assertedProjectIds: ['project-1'],
-        },
-        scope: buildEnvironmentAccessScope(
-          TenantId.unsafe('tenant-1'),
-          ProjectId.unsafe('project-1'),
-          EnvironmentId.unsafe('env-1')
-        ),
-        action: AUTHORIZATION_ACTION.runStart,
-        requestId: 'req-dbt-preview-route-deps',
-        authorizedAt: new Date('2026-05-28T00:00:00.000Z'),
-      }
+      previewAuthorization
     );
 
     expect(result.kind).toBe('accepted');

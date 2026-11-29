@@ -64,7 +64,7 @@ it('saves the selected numeric repository and edited branch only after confirmat
     await waitForReactQuery(
       () => screen.queryByRole('button', { name: copy.githubConfigure }) != null
     );
-    await act(() => screen.getByRole('button', { name: copy.githubConfigure }).click());
+    await act(async () => screen.getByRole('button', { name: copy.githubConfigure }).click());
     await waitForReactQuery(() => screen.queryByRole('option', { name: 'acme/etl' }) != null);
     await act(() =>
       fireEvent.change(screen.getByLabelText(copy.repository), { target: { value: '12' } })
@@ -73,7 +73,7 @@ it('saves the selected numeric repository and edited branch only after confirmat
       fireEvent.change(screen.getByLabelText(copy.githubBranch), { target: { value: 'release' } })
     );
     expect(service.save).not.toHaveBeenCalled();
-    await act(() => screen.getByRole('button', { name: copy.save }).click());
+    await act(async () => screen.getByRole('button', { name: copy.save }).click());
     await waitForReactQuery(() => screen.queryByRole('dialog') == null);
     expect(service.save).toHaveBeenCalledWith({
       installationId: '88',
