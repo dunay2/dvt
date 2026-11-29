@@ -226,7 +226,9 @@ it('searches metadata and the localized Source property in one identity-preservi
     'source'
   );
   expect(screen.getByText('Fuente')).toBeTruthy();
-  act(() => fireEvent.change(search, { target: { value: 'modelo' } }));
+  act(() => {
+    fireEvent.change(search, { target: { value: 'modelo' } });
+  });
   const model = screen.getByRole('button', { name: 'Orders models/orders.sql' });
   expect(container.querySelectorAll('[data-element-id]')).toHaveLength(1);
   expect(model.getAttribute('aria-describedby')?.split(' ')).toContain(

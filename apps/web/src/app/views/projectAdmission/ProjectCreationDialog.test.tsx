@@ -75,6 +75,26 @@ function descriptionOf(control: HTMLElement): HTMLElement {
 describe('ProjectCreationDialog', () => {
   let mounted: Awaited<ReturnType<typeof withTestQueryClient>> | null;
 
+  async function mountDialog(
+    props: Partial<React.ComponentProps<typeof ProjectCreationDialog>> = {}
+  ): Promise<HTMLFormElement> {
+    mounted = await withTestQueryClient(
+      <AppServicesProvider overrides={createAppServicesTestOverrides()}>
+        <ProjectCreationDialog
+          open
+          activateCreatedProject={vi.fn()}
+          onOpenChange={vi.fn()}
+          service={buildProjectOnboardingService()}
+          {...props}
+        />
+      </AppServicesProvider>
+    );
+    await waitForReactQuery(() => document.querySelector('input[name="projectName"]') != null, {
+      description: 'new project dialog form',
+    });
+    return requiredElement<HTMLFormElement>('[data-slot="project-creation-form"]');
+  }
+
   beforeEach(() => {
     mounted = null;
     useApplicationLanguageStore.getState().configureApplicationLanguage('es');
@@ -93,21 +113,11 @@ describe('ProjectCreationDialog', () => {
     const activateCreatedProject = vi.fn().mockResolvedValue(undefined);
     const onOpenChange = vi.fn();
 
-    mounted = await withTestQueryClient(
-      <AppServicesProvider overrides={createAppServicesTestOverrides()}>
-        <ProjectCreationDialog
-          activateCreatedProject={activateCreatedProject}
-          onOpenChange={onOpenChange}
-          open
-          service={buildProjectOnboardingService({ createProject })}
-        />
-      </AppServicesProvider>
-    );
-
-    await waitForReactQuery(
-      () => document.body.querySelector('input[name="projectName"]') != null,
-      { description: 'new project dialog form' }
-    );
+    await mountDialog({
+      activateCreatedProject,
+      onOpenChange,
+      service: buildProjectOnboardingService({ createProject }),
+    });
 
     expect(document.body.textContent).toContain('Crea un proyecto');
     expect(document.body.textContent).toContain('Nombre del proyecto');
@@ -182,19 +192,7 @@ describe('ProjectCreationDialog', () => {
           integrityFindings: [],
         }),
       });
-      mounted = await withTestQueryClient(
-        <AppServicesProvider overrides={createAppServicesTestOverrides()}>
-          <ProjectCreationDialog
-            open
-            fixedTenantId="selected"
-            service={service}
-            activateCreatedProject={vi.fn()}
-            onOpenChange={vi.fn()}
-          />
-        </AppServicesProvider>
-      );
-      await waitForReactQuery(() => document.querySelector('input[name="projectName"]') != null);
-      const form = document.querySelector<HTMLFormElement>('[data-slot="project-creation-form"]')!;
+      const form = await mountDialog({ fixedTenantId: 'selected', service });
       expect(form.textContent).toContain('selected');
       expect(form.querySelector('select')).toBeNull();
       const description = getByRole(form, 'textbox', {
@@ -226,32 +224,15 @@ describe('ProjectCreationDialog', () => {
   it('localizes the visible dialog hierarchy in English', async () => {
     useApplicationLanguageStore.getState().configureApplicationLanguage('en');
 
-    mounted = await withTestQueryClient(
-      <AppServicesProvider overrides={createAppServicesTestOverrides()}>
-        <ProjectCreationDialog
-          activateCreatedProject={vi.fn()}
-          onOpenChange={vi.fn()}
-          open
-          service={buildProjectOnboardingService()}
-        />
-      </AppServicesProvider>
-    );
+    await mountDialog();
 
-    await waitForReactQuery(
-      () => document.body.querySelector('input[name="projectName"]') != null,
-      { description: 'English new project dialog form' }
-    );
-
-    const dialog = document.body.querySelector('[role="dialog"]');
-    const descriptionId = dialog?.getAttribute('aria-describedby');
-    const description = descriptionId ? document.getElementById(descriptionId) : null;
-    const input = document.body.querySelector<HTMLInputElement>('input[name="projectName"]');
-    const helpId = input?.getAttribute('aria-describedby');
-    const help = helpId ? document.getElementById(helpId) : null;
+    const dialog = getByRole(document.body, 'dialog');
+    const description = descriptionOf(dialog);
+    const help = descriptionOf(getByRole(dialog, 'textbox', { name: 'Project name' }));
 
     expect(document.body.textContent).toContain('Create a new project');
-    expect(description?.textContent).toBe('Start from scratch with an empty governed project.');
-    expect(help?.textContent).toBe('Use a clear, recognizable name.');
+    expect(description.textContent).toBe('Start from scratch with an empty governed project.');
+    expect(help.textContent).toBe('Use a clear, recognizable name.');
   });
 
   it.each([
@@ -277,21 +258,11 @@ describe('ProjectCreationDialog', () => {
         .fn()
         .mockRejectedValue(projectCreationApiError('duplicate_project_name'));
 
-      mounted = await withTestQueryClient(
-        <AppServicesProvider overrides={createAppServicesTestOverrides()}>
-          <ProjectCreationDialog
-            activateCreatedProject={activateCreatedProject}
-            onOpenChange={onOpenChange}
-            open
-            service={buildProjectOnboardingService({ createProject })}
-          />
-        </AppServicesProvider>
-      );
-
-      await waitForReactQuery(
-        () => document.body.querySelector('input[name="projectName"]') != null,
-        { description: 'new project dialog form' }
-      );
+      await mountDialog({
+        activateCreatedProject,
+        onOpenChange,
+        service: buildProjectOnboardingService({ createProject }),
+      });
 
       await act(async () => {
         fireEvent.input(document.body.querySelector('input[name="projectName"]')!, {
@@ -354,21 +325,10 @@ describe('ProjectCreationDialog', () => {
         .fn<ProjectOnboardingService['createProject']>()
         .mockRejectedValue(projectCreationApiError(reason));
 
-      mounted = await withTestQueryClient(
-        <AppServicesProvider overrides={createAppServicesTestOverrides()}>
-          <ProjectCreationDialog
-            activateCreatedProject={vi.fn()}
-            onOpenChange={onOpenChange}
-            open
-            service={buildProjectOnboardingService({ createProject })}
-          />
-        </AppServicesProvider>
-      );
-
-      await waitForReactQuery(
-        () => document.body.querySelector('input[name="projectName"]') != null,
-        { description: 'new project dialog form' }
-      );
+      await mountDialog({
+        onOpenChange,
+        service: buildProjectOnboardingService({ createProject }),
+      });
 
       const input = document.body.querySelector('input[name="projectName"]') as HTMLInputElement;
       await act(async () => {
@@ -414,21 +374,7 @@ describe('ProjectCreationDialog', () => {
     const createProject = vi.fn(buildProjectOnboardingService().createProject);
     const onOpenChange = vi.fn();
 
-    mounted = await withTestQueryClient(
-      <AppServicesProvider overrides={createAppServicesTestOverrides()}>
-        <ProjectCreationDialog
-          activateCreatedProject={vi.fn()}
-          onOpenChange={onOpenChange}
-          open
-          service={buildProjectOnboardingService({ createProject })}
-        />
-      </AppServicesProvider>
-    );
-
-    await waitForReactQuery(
-      () => document.body.querySelector('input[name="projectName"]') != null,
-      { description: 'new project dialog form' }
-    );
+    await mountDialog({ onOpenChange, service: buildProjectOnboardingService({ createProject }) });
 
     await act(async () => {
       close();

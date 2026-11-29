@@ -214,7 +214,9 @@ function importJoinModel(): void {
     name: 'Orders + Client + Details',
     resultRelation: joinTarget,
   });
-  joinSources.forEach((id) => getVisibleCanvasNode(id).should('exist'));
+  for (const id of joinSources) {
+    getVisibleCanvasNode(id).should('exist');
+  }
 }
 
 function previewJoin(): Cypress.Chainable<string> {

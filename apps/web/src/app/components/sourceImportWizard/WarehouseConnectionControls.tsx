@@ -32,7 +32,7 @@ export function WarehouseConnectionControls({
       <ConnectionStep
         title={title}
         connections={state.connections}
-        selectedConnection={state.selectedConnection}
+        selectedConnection={controller.selectedConnectionObject}
         createConnectionFormOpen={state.createConnectionFormOpen}
         createConnectionForm={state.createConnectionForm}
         renameConnectionFormOpen={state.renameConnectionFormOpen}

@@ -11,7 +11,7 @@ import { vi } from 'vitest';
 import { createAppServicesTestOverrides } from '../../../testing/appServicesTestDoubles';
 import { AppServicesProvider } from '../../services/AppServicesContext';
 import CanvasShell from './CanvasShell';
-import { CanvasWorkspaceTopBarIdentity } from './CanvasWorkspaceMenuControls';
+import { CanvasWorkspaceTopBarIdentity } from './CanvasWorkspaceTopBarIdentity';
 import type { CodeViewProps } from '../CodeView';
 import { DEFAULT_CANVAS_GRID_COLOR, DEFAULT_CANVAS_PALETTE_ID } from './canvasPalette';
 import type { CanvasDraftStatusState } from './canvasDraftStatusState';

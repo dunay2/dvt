@@ -6,7 +6,6 @@
  * @consequence Expanded field rows and startup timing cannot substitute for admitted selection.
  * @version 1.0.1
  */
-import { APPLICATION_LANGUAGE_STORAGE_KEY } from '../../../src/app/stores/applicationLanguageStore';
 import {
   clickButtonNatively,
   clickPreviewExecutionPlan,
@@ -14,17 +13,18 @@ import {
   selectCanvasClosure,
 } from '../../support/canvasExecutionSelection';
 import {
+  visitObservedDbtProject,
+  waitForCompletedDbtRun,
+  type ObservedRequest,
+  type LiveRunEvents,
+} from '../../support/dbtFileProjection/observedRun';
+import {
   adoptLiveDbtProjectFileAuthority,
   requestLiveDbtProjectGraph,
   seedLiveWorkspaceFiles,
 } from '../../support/dbtProjectLive';
 import { resetE2eApiStubs } from '../../support/e2eApiStub';
-import {
-  hasLiveProtectedRuntimeEnv,
-  readLiveRunEvents,
-  readLiveRunSnapshot,
-  visitWithLiveWorkspaceSession,
-} from '../../support/liveProtectedRuntime';
+import { hasLiveProtectedRuntimeEnv, readLiveRunEvents } from '../../support/liveProtectedRuntime';
 
 const PROJECT_ROOT = 'analytics-run';
 const CANVAS_ID = 'analytics-run-files';
@@ -85,74 +85,6 @@ select count(*) as order_count, sum(amount) as gross_amount
 from {{ ref('orders') }}
 `,
 };
-
-type ObservedRequest = {
-  method: string;
-  url: string;
-  status?: number;
-  responseBody?: string;
-};
-
-type LiveRunSnapshot = Readonly<{
-  runId: string;
-  status: string;
-  provenance?: Readonly<{
-    persistedPlan?: Readonly<{ sourceRef?: string }>;
-  }>;
-}>;
-
-type LiveRunEvents = Readonly<{
-  items?: ReadonlyArray<Readonly<{ eventType?: string; stepId?: string }>>;
-}>;
-
-function waitForCompletedDbtRun(runId: string, attempt = 0): Cypress.Chainable<LiveRunSnapshot> {
-  return readLiveRunSnapshot(runId).then((response) => {
-    expect(response.status).to.equal(200);
-    const snapshot = response.body as LiveRunSnapshot;
-    const status = snapshot.status.toLowerCase();
-
-    if (status === 'completed') {
-      return cy.wrap(snapshot, { log: false });
-    }
-    if (status === 'failed') {
-      throw new Error(`Live dbt run ${runId} failed before completion.`);
-    }
-    if (attempt >= 120) {
-      throw new Error(`Timed out waiting for live dbt run ${runId} to complete.`);
-    }
-
-    return cy.wait(500).then(() => waitForCompletedDbtRun(runId, attempt + 1));
-  });
-}
-
-function visitProjectWithRequestObservations(observedRequests: ObservedRequest[]): void {
-  cy.viewport(1500, 900);
-  visitWithLiveWorkspaceSession(
-    `/canvas?authority=dbt-project-files&canvasId=${CANVAS_ID}&projectRoot=${PROJECT_ROOT}`,
-    {
-      onBeforeLoad(window) {
-        window.localStorage.setItem(
-          APPLICATION_LANGUAGE_STORAGE_KEY,
-          JSON.stringify({ state: { language: 'en' }, version: 0 })
-        );
-        const originalFetch = window.fetch.bind(window);
-        window.fetch = (input, init) => {
-          const request = input instanceof window.Request ? input : undefined;
-          const observation: ObservedRequest = {
-            method: (init?.method ?? request?.method ?? 'GET').toUpperCase(),
-            url: typeof input === 'string' ? input : (request?.url ?? input.toString()),
-          };
-          observedRequests.push(observation);
-          return originalFetch(input, init).then(async (response) => {
-            observation.status = response.status;
-            if (!response.ok) observation.responseBody = await response.clone().text();
-            return response;
-          });
-        };
-      },
-    }
-  );
-}
 
 function expectSourceCannotExecute(): void {
   openCanvasNodeOperations(SOURCE_UNIQUE_ID);
@@ -306,7 +238,7 @@ describe('dbt project file Preview and Run live vertical', () => {
 
     expectFreshProjectRevision();
 
-    visitProjectWithRequestObservations(observedRequests);
+    visitObservedDbtProject(PROJECT_ROOT, CANVAS_ID, observedRequests);
 
     inspectProjectExecutionTarget();
     expectSourceCannotExecute();
@@ -352,7 +284,7 @@ describe('dbt project file Preview and Run live vertical', () => {
 
   it('does not present a DBT source as an executable selection root', () => {
     const observedRequests: ObservedRequest[] = [];
-    visitProjectWithRequestObservations(observedRequests);
+    visitObservedDbtProject(PROJECT_ROOT, CANVAS_ID, observedRequests);
 
     cy.get(`.react-flow__node[data-id="${SOURCE_UNIQUE_ID}"]`, { timeout: 60_000 }).should(
       'be.visible'

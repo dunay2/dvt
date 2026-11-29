@@ -2,7 +2,7 @@
 title: Web Auth Project Onboarding Component
 status: Review
 owner: Frontend / Product Architecture
-last_reviewed: 2026-08-13
+last_reviewed: 2026-11-29
 planning_type: component
 task_ids:
   - E-MAND-WEB-AUTH-ONBOARDING-CANON
@@ -42,9 +42,10 @@ authenticated users who have tenant scope but no effective project/workspace.
 
 - No product route may render tenant/project graph data before authentication
   and granted workspace context resolve.
-- Each requested pathname, search and hash owns its admission lifetime. Changing
-  that identity starts a fresh checking boundary before protected child effects
-  run; navigating to the identical identity retains the current boundary.
+- The requested pathname, search and hash identify an admission lifetime.
+  Only the Projects catalog parameters described under Projects management are
+  excluded. Changing the admission identity starts a fresh check before
+  protected child effects run.
 - Initial checking mounts no shell. After the first valid admission, subsequent
   checking retains the same Root, frame and navigation DOM while blocking only
   the protected Outlet. Denial replaces both shell and route with the existing
@@ -87,44 +88,6 @@ authenticated users who have tenant scope but no effective project/workspace.
 
 ## Transitions
 
-### Projects management
-
-The project folder in the navigation rail links directly to the protected `/projects` surface.
-The adjacent project options menu holds the commands for the current workspace.
-The page uses `ListProjects` for project identity and `CreateProject` through the
-existing creation dialog. Browsing a project changes only the visible detail.
-Activating an environment uses `SelectWorkspaceScope`. Its accepted receipt updates
-the active scope and enables management inside the current Projects detail. Recent selection is a bounded browser
-preference projected against the current catalog and grants.
-
-```mermaid
-flowchart LR
-  Folder[Project folder in navigation rail] --> Page[Projects]
-  Catalog[ListProjects] --> Page
-  Page --> Detail[Inspect selected project]
-  Grants[Granted workspace scopes] --> Detail
-  Detail --> Open[Activate granted environment]
-  Open --> Selection[SelectWorkspaceScope]
-  Selection -->|Accepted| Detail
-  Detail -->|Exact active environment| Data[Workspace files and warehouse connections]
-```
-
-General reads the project description and metadata revision from the scoped
-`projects` row through `ListProjects`. Its edit action requires the effective
-`project:update` grant returned by the catalog. `UpdateProjectDescription`
-compares the submitted revision after rechecking authorization. A conflicting
-edit reloads the current revision before another save. Clearing the description
-stores empty text in the same project row. New creators receive this action on
-their project independently of permissions granted on its environments.
-
-The Repository and Connections panels use existing workspace-scoped ports in the
-selected project detail. Connection management uses the protected list, create,
-rename and test operations. Pending, failed and empty catalogues have distinct
-presentation. An inactive environment does not trigger requests that would
-otherwise use the ambient workspace. Same project IDs in separate organizations
-remain separate identities. The existing selector and snapshot commands remain
-available from the menu.
-
 ```mermaid
 stateDiagram-v2
   [*] --> PublicLogin: unauthenticated protected route
@@ -135,7 +98,7 @@ stateDiagram-v2
   WorkspaceContextChecking --> ProjectOnboarding: no granted project or manifest empty
   WorkspaceContextChecking --> WorkspaceDenied: workspace_context_not_granted
   WorkspaceContextChecking --> WorkspaceOpen: granted tenant/project/workspace
-  ProjectOnboarding --> WorkspaceOpen: CreateProject / SelectProjectScope
+  ProjectOnboarding --> WorkspaceOpen: CreateProject / SelectWorkspaceScope
   WorkspaceOpen --> CanvasAuthoring: GetWorkspaceManifest then GetWorkspaceGraphDraft
   WorkspaceOpen --> RouteRechecking: pathname, search or hash changes
   RouteRechecking --> WorkspaceOpen: current session and workspace publication accepted
@@ -168,44 +131,56 @@ a cached authorization grant. Tests compose the real gate and resolver with
 controlled transport, proving both retained shell identity and absent route
 layout effects before current admission. The resolver remains the only publisher.
 
-### Project administration within the selected scope
+### Projects management
 
-The Projects route retains its selected project and section in the URL. A
-project ID is qualified by tenant. A link cannot grant an environment or
-activate a different scope. After admission, switching the Projects tab or
-inspecting a catalog row preserves the mounted workspace and its search filters.
-The browser gate ignores only the three catalog presentation parameters on
-this route. The protected APIs authorize each resource operation. Other
-protected route transitions keep their admission lifecycle. Project identity and description belong to the
-project catalog across environments. Documentation and dbt configuration are
-files in the selected active environment. A separately inspected project does
-not query files or connections from the ambient workspace.
+The project folder opens the protected `/projects` route. The adjacent menu
+contains the workspace selector and snapshot commands. `ListProjects` supplies
+the catalog and the existing creation dialog runs `CreateProject`.
+
+The URL parameters `tenant`, `project` and `section` select the visible catalog
+entry and tab. These three parameters preserve route admission, the mounted
+workspace and search filters. Other search parameters, the path and the hash
+participate in the usual admission check. A project ID is qualified by tenant.
+Recent selections are a bounded browser preference checked against current grants.
+
+Opening a granted environment runs `SelectWorkspaceScope`. Only an accepted
+receipt enables resources for that exact tenant, project and environment.
+Protected APIs enforce authorization on each operation.
 
 ```mermaid
 flowchart LR
-  Picker[Granted project catalog] --> Page[Projects detail]
-  Page --> Profile[Project metadata]
-  Page --> Tenant[Effective tenant access]
-  Page --> Env[Activate granted environment]
-  Env --> Docs[Workspace Markdown]
-  Env --> Config[dbt project configuration]
-  Env --> Repo[Scoped Git history]
-  Docs --> Files[Workspace file ports]
-  Config --> Files
-  Files --> CAS[Authorized conditional file save]
+  Folder[Project folder] --> Detail[Inspect catalog entry]
+  Catalog[ListProjects] --> Detail
+  Detail --> Project[Project metadata and GitHub binding]
+  Detail --> Tenant[Effective tenant access]
+  Detail --> Open[Activate granted environment]
+  Open -->|SelectWorkspaceScope accepted| Env[Active environment]
+  Env --> Files[Workspace Markdown and dbt configuration]
+  Env --> History[Git history of workspace files]
+  Env --> Connections[Warehouse connections]
+  Files --> Save[Authorized conditional file save]
 ```
 
-The documentation and configuration sections reuse `ListWorkspaceFiles`,
-`GetWorkspaceFileContent` and `SaveWorkspaceFileContent`. Their owner is
-Workspace Files. The read model is the scoped file tree and its versioned
-content. The application ports are the workspace file query and file content
-command ports. The protected workspace-file HTTP adapter enforces read and
-write actions against tenant, project and environment. Document creation
-requires absence, edits require the digest opened by the user. A conflict
-keeps the edited content available. Tests cover empty catalogs, concurrent
-edits, rejected access, and inspection of an inactive environment. Configuration
-uses files discovered in the actual workspace; settings represented by those
-files must not acquire a second persistence mechanism.
+### Project administration within the selected scope
+
+- **General.** `ListProjects` returns the description, metadata revision and
+  effective `project:update` grant. `UpdateProjectDescription` rechecks the
+  grant and revision before saving. On conflict, reload the current revision
+  before retrying. Clearing the text updates the same project row shared by
+  all environments. New creators receive this project grant independently of
+  environment permissions.
+- **Repository.** The GitHub App binding belongs to the inspected project.
+  Local Git history belongs to files in the active environment.
+- **Documentation and configuration.** Workspace Files owns Markdown and dbt
+  configuration in the actual workspace. The existing query and command ports
+  expose `ListWorkspaceFiles`, `GetWorkspaceFileContent` and
+  `SaveWorkspaceFileContent`. The protected HTTP adapter checks read and write
+  actions in scope. Creation requires absence and editing requires the digest
+  opened by the user. A conflict preserves the edited text.
+- **Connections.** The existing management panel lists, creates, renames and
+  tests warehouse connections. It distinguishes loading, failed and empty
+  catalogs. Tests cover empty catalogs, concurrent edits, access denial and
+  inspection of a project outside the active environment.
 
 ## Sequence
 

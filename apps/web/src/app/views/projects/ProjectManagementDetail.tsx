@@ -1,13 +1,13 @@
 /** Inspect a catalog row and request an explicit environment activation. */
 import { useState } from 'react';
-import { Button } from '../../components/ui/button';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../../components/ui/tabs';
 import type { WorkspaceScopeIdentity } from '../../ports/workspaceScopeSelection';
 import type {
   ProjectDescriptor,
   ProjectOnboardingCatalog,
 } from '../../services/projectOnboarding/projectOnboardingService';
-import { sameWorkspaceScopeIdentity } from '../../services/session/workspaceScopeSelectionPort';
+import { EnvironmentHeader, GrantedEnvironments } from './ProjectEnvironments';
+import { inspectedEnvironment } from './projectManagementModel';
 import { ProjectEnvironmentResources } from './ProjectEnvironmentResources';
 import { ProjectGitHubBinding } from './ProjectGitHubBinding';
 import type { ProjectManagementCopy } from './projectManagementCopy';
@@ -40,112 +40,6 @@ function ProjectGeneral({
         </div>
       </dl>
     </>
-  );
-}
-
-function GrantedEnvironments({
-  environments,
-  active,
-  copy,
-  onActivate,
-}: Readonly<{
-  environments: readonly WorkspaceScopeIdentity[];
-  active: WorkspaceScopeIdentity;
-  copy: ProjectManagementCopy;
-  onActivate: (scope: WorkspaceScopeIdentity) => void;
-}>): JSX.Element {
-  if (environments.length === 0) return <p>{copy.noEnvironments}</p>;
-  return (
-    <ul className={styles.environmentList}>
-      {environments.map((scope) => (
-        <li key={scope.environmentId}>
-          {scope.environmentId}
-          {sameWorkspaceScopeIdentity(scope, active) ? (
-            <span className={styles.active}>{copy.active}</span>
-          ) : (
-            <Button size="sm" variant="outline" onClick={() => onActivate(scope)}>
-              {copy.open}
-            </Button>
-          )}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function inspectedEnvironment(
-  environments: readonly WorkspaceScopeIdentity[],
-  active: WorkspaceScopeIdentity,
-  environmentId?: string
-) {
-  const activeGrant = environments.find((scope) => sameWorkspaceScopeIdentity(scope, active));
-  const environment =
-    environments.find((scope) => scope.environmentId === environmentId) ??
-    activeGrant ??
-    environments[0];
-  const isActive = environment != null && sameWorkspaceScopeIdentity(environment, active);
-  return { activeGrant, environment, isActive };
-}
-
-type EnvironmentHeaderProps = ReturnType<typeof inspectedEnvironment> &
-  Readonly<{
-    environments: readonly WorkspaceScopeIdentity[];
-    name: string;
-    copy: ProjectManagementCopy;
-    onInspect: (id: string) => void;
-    onActivate: (scope: WorkspaceScopeIdentity) => void;
-  }>;
-
-function EnvironmentHeader({
-  environments,
-  name,
-  copy,
-  activeGrant,
-  environment,
-  isActive,
-  onInspect,
-  onActivate,
-}: EnvironmentHeaderProps): JSX.Element {
-  return (
-    <div className={styles.detailHeader}>
-      <div>
-        <h2 id="selected-project">{name}</h2>
-        {activeGrant && (
-          <p className={styles.active}>
-            {copy.active} · {activeGrant.environmentId}
-          </p>
-        )}
-      </div>
-      <div className={styles.openControls}>
-        <label>
-          <span>{copy.environment}</span>
-          <select
-            disabled={environments.length === 0}
-            value={environment?.environmentId ?? ''}
-            onChange={(event) => {
-              onInspect(event.target.value);
-            }}
-          >
-            {environments.map((scope) => (
-              <option key={scope.environmentId} value={scope.environmentId}>
-                {scope.environmentId}
-              </option>
-            ))}
-          </select>
-        </label>
-        {!isActive && (
-          <Button
-            size="sm"
-            disabled={environment == null}
-            onClick={() => {
-              if (environment) onActivate(environment);
-            }}
-          >
-            {copy.open}
-          </Button>
-        )}
-      </div>
-    </div>
   );
 }
 

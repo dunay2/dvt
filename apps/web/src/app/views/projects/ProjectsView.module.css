@@ -101,8 +101,7 @@
   flex-wrap: wrap;
 }
 
-.projects,
-.connectionList {
+.projects {
   display: grid;
   gap: var(--spacing);
   list-style: none;

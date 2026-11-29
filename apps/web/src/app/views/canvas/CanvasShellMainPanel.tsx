@@ -17,7 +17,7 @@ import {
 } from './CanvasShellWorkspaceComposition';
 import { useCanvasNativeNodeEntry } from './useCanvasNativeNodeEntry';
 import CanvasViewport from './CanvasViewport';
-import { CanvasWorkspaceMenuContributionRegistrar } from './CanvasWorkspaceMenuControls';
+import { CanvasWorkspaceMenuContributionRegistrar } from './CanvasWorkspaceMenuContributionRegistrar';
 import type { CanvasWorkspaceMenuContribution } from './canvasWorkspaceMenuContributionStore';
 import type { CanvasContextMenuPresenter } from './useCanvasContextMenuPresenter';
 import type {

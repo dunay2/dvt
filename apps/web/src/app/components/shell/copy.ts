@@ -7,70 +7,7 @@
  */
 import { resolveString, type LocalizableString } from '../../plugins/contracts/PluginManifest';
 
-export type ShellTopBarCopy = {
-  readonly skipToMainContent: string;
-  readonly shell: string;
-  readonly aboutCommand: string;
-  readonly aboutTitle: string;
-  readonly aboutDescription: string;
-  readonly aboutVersionLabel: string;
-  readonly aboutBuildDateLabel: string;
-  readonly aboutBuildDateUnavailable: string;
-  readonly projectSettings: string;
-  readonly workspacePanels: string;
-  readonly globalNavigation: string;
-  readonly workspaceContext: string;
-  readonly currentProject: string;
-  readonly availableProjects: string;
-  readonly noAlternativeProjects: string;
-  readonly projectUnavailable: string;
-  readonly gitContext: string;
-  readonly projectCode: string;
-  readonly semanticView: string;
-  readonly modelSqlView: string;
-  readonly modelViewUnavailable: string;
-  readonly modelViewBusy: string;
-  readonly viewOptions: string;
-  readonly language: string;
-  readonly languageEnglish: string;
-  readonly languageSpanish: string;
-  readonly operationalDrawer: string;
-  readonly operationalDrawerLog: string;
-  readonly operationalDrawerProblems: string;
-  readonly closeOperationalDrawer: string;
-  readonly closeOperationalDrawerTab: string;
-  readonly restoreOperationalDrawerTabs: string;
-  readonly focusMode: string;
-  readonly canvasPalette: string;
-  readonly canvasColorHexValue: string;
-  readonly canvasColorInputLabel: string;
-  readonly gridSize: string;
-  readonly gridDensityDense: string;
-  readonly gridDensityDefault: string;
-  readonly gridDensitySparse: string;
-  readonly resetGrid: string;
-  readonly tenantScope: string;
-  readonly projectScope: string;
-  readonly environmentScope: string;
-  readonly deploymentScope: string;
-  readonly deploymentScopeAria: string;
-  readonly checking: string;
-  readonly checkingTooltip: string;
-  readonly offline: string;
-  readonly offlineTooltipFallback: string;
-  readonly degraded: string;
-  readonly degradedTooltipFallback: string;
-  readonly restApiLabel: string;
-  readonly liveEventsLabel: string;
-  readonly canvasRunStatusTemplate: string;
-  readonly runningTemplate: string;
-  readonly runReady: string;
-  readonly previewRequired: string;
-  readonly runBlocked: string;
-  readonly runCommand: string;
-};
-
-const COPY_BY_KEY: Record<keyof ShellTopBarCopy, LocalizableString> = {
+const COPY_BY_KEY = {
   skipToMainContent: { key: 'shell.skipToMainContent', fallback: 'Skip to main content' },
   shell: { key: 'shell.view', fallback: 'View' },
   aboutCommand: { key: 'shell.about.command', fallback: 'About Raven' },
@@ -173,7 +110,9 @@ const COPY_BY_KEY: Record<keyof ShellTopBarCopy, LocalizableString> = {
   previewRequired: { key: 'shell.previewRequired', fallback: 'Preview required' },
   runBlocked: { key: 'shell.runBlocked', fallback: 'Run blocked' },
   runCommand: { key: 'shell.runCommand', fallback: 'Run' },
-};
+} satisfies Record<string, LocalizableString>;
+
+export type ShellTopBarCopy = Readonly<Record<keyof typeof COPY_BY_KEY, string>>;
 
 const COPY_ES: ShellTopBarCopy = {
   skipToMainContent: 'Saltar al contenido principal',
@@ -247,66 +186,7 @@ export function resolveShellTopBarCopy(locale?: string): ShellTopBarCopy {
     return COPY_ES;
   }
 
-  return {
-    skipToMainContent: resolveString(COPY_BY_KEY.skipToMainContent, locale),
-    shell: resolveString(COPY_BY_KEY.shell, locale),
-    aboutCommand: resolveString(COPY_BY_KEY.aboutCommand, locale),
-    aboutTitle: resolveString(COPY_BY_KEY.aboutTitle, locale),
-    aboutDescription: resolveString(COPY_BY_KEY.aboutDescription, locale),
-    aboutVersionLabel: resolveString(COPY_BY_KEY.aboutVersionLabel, locale),
-    aboutBuildDateLabel: resolveString(COPY_BY_KEY.aboutBuildDateLabel, locale),
-    aboutBuildDateUnavailable: resolveString(COPY_BY_KEY.aboutBuildDateUnavailable, locale),
-    projectSettings: resolveString(COPY_BY_KEY.projectSettings, locale),
-    workspacePanels: resolveString(COPY_BY_KEY.workspacePanels, locale),
-    globalNavigation: resolveString(COPY_BY_KEY.globalNavigation, locale),
-    workspaceContext: resolveString(COPY_BY_KEY.workspaceContext, locale),
-    currentProject: resolveString(COPY_BY_KEY.currentProject, locale),
-    availableProjects: resolveString(COPY_BY_KEY.availableProjects, locale),
-    noAlternativeProjects: resolveString(COPY_BY_KEY.noAlternativeProjects, locale),
-    projectUnavailable: resolveString(COPY_BY_KEY.projectUnavailable, locale),
-    gitContext: resolveString(COPY_BY_KEY.gitContext, locale),
-    projectCode: resolveString(COPY_BY_KEY.projectCode, locale),
-    semanticView: resolveString(COPY_BY_KEY.semanticView, locale),
-    modelSqlView: resolveString(COPY_BY_KEY.modelSqlView, locale),
-    modelViewUnavailable: resolveString(COPY_BY_KEY.modelViewUnavailable, locale),
-    modelViewBusy: resolveString(COPY_BY_KEY.modelViewBusy, locale),
-    viewOptions: resolveString(COPY_BY_KEY.viewOptions, locale),
-    language: resolveString(COPY_BY_KEY.language, locale),
-    languageEnglish: resolveString(COPY_BY_KEY.languageEnglish, locale),
-    languageSpanish: resolveString(COPY_BY_KEY.languageSpanish, locale),
-    operationalDrawer: resolveString(COPY_BY_KEY.operationalDrawer, locale),
-    operationalDrawerLog: resolveString(COPY_BY_KEY.operationalDrawerLog, locale),
-    operationalDrawerProblems: resolveString(COPY_BY_KEY.operationalDrawerProblems, locale),
-    closeOperationalDrawer: resolveString(COPY_BY_KEY.closeOperationalDrawer, locale),
-    closeOperationalDrawerTab: resolveString(COPY_BY_KEY.closeOperationalDrawerTab, locale),
-    restoreOperationalDrawerTabs: resolveString(COPY_BY_KEY.restoreOperationalDrawerTabs, locale),
-    focusMode: resolveString(COPY_BY_KEY.focusMode, locale),
-    canvasPalette: resolveString(COPY_BY_KEY.canvasPalette, locale),
-    canvasColorHexValue: resolveString(COPY_BY_KEY.canvasColorHexValue, locale),
-    canvasColorInputLabel: resolveString(COPY_BY_KEY.canvasColorInputLabel, locale),
-    gridSize: resolveString(COPY_BY_KEY.gridSize, locale),
-    gridDensityDense: resolveString(COPY_BY_KEY.gridDensityDense, locale),
-    gridDensityDefault: resolveString(COPY_BY_KEY.gridDensityDefault, locale),
-    gridDensitySparse: resolveString(COPY_BY_KEY.gridDensitySparse, locale),
-    resetGrid: resolveString(COPY_BY_KEY.resetGrid, locale),
-    tenantScope: resolveString(COPY_BY_KEY.tenantScope, locale),
-    projectScope: resolveString(COPY_BY_KEY.projectScope, locale),
-    environmentScope: resolveString(COPY_BY_KEY.environmentScope, locale),
-    deploymentScope: resolveString(COPY_BY_KEY.deploymentScope, locale),
-    deploymentScopeAria: resolveString(COPY_BY_KEY.deploymentScopeAria, locale),
-    checking: resolveString(COPY_BY_KEY.checking, locale),
-    checkingTooltip: resolveString(COPY_BY_KEY.checkingTooltip, locale),
-    offline: resolveString(COPY_BY_KEY.offline, locale),
-    offlineTooltipFallback: resolveString(COPY_BY_KEY.offlineTooltipFallback, locale),
-    degraded: resolveString(COPY_BY_KEY.degraded, locale),
-    degradedTooltipFallback: resolveString(COPY_BY_KEY.degradedTooltipFallback, locale),
-    restApiLabel: resolveString(COPY_BY_KEY.restApiLabel, locale),
-    liveEventsLabel: resolveString(COPY_BY_KEY.liveEventsLabel, locale),
-    canvasRunStatusTemplate: resolveString(COPY_BY_KEY.canvasRunStatusTemplate, locale),
-    runningTemplate: resolveString(COPY_BY_KEY.runningTemplate, locale),
-    runReady: resolveString(COPY_BY_KEY.runReady, locale),
-    previewRequired: resolveString(COPY_BY_KEY.previewRequired, locale),
-    runBlocked: resolveString(COPY_BY_KEY.runBlocked, locale),
-    runCommand: resolveString(COPY_BY_KEY.runCommand, locale),
-  };
+  return Object.fromEntries(
+    Object.entries(COPY_BY_KEY).map(([key, value]) => [key, resolveString(value, locale)])
+  ) as ShellTopBarCopy;
 }

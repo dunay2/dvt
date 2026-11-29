@@ -20,7 +20,7 @@ import { WarehouseConnectionRenameForm } from './WarehouseConnectionRenameForm';
 interface ConnectionStepProps {
   title?: string;
   connections: readonly WarehouseConnection[];
-  selectedConnection: string | null;
+  selectedConnection: WarehouseConnection | undefined;
   createConnectionFormOpen: boolean;
   createConnectionForm: CreateWarehouseConnectionInput;
   renameConnectionFormOpen: boolean;
@@ -160,7 +160,6 @@ function ConnectionForms({
   cancelRename,
 }: Readonly<{ props: ConnectionStepProps; cancelRename: () => void }>) {
   const {
-    connections,
     selectedConnection,
     createConnectionFormOpen,
     createConnectionForm,
@@ -177,9 +176,6 @@ function ConnectionForms({
     onRenameConnectionNameChange,
     onRenameConnection,
   } = props;
-  const selectedConnectionObject = connections.find(
-    (connection) => connection.id === selectedConnection
-  );
   return (
     <>
       {createConnectionFormOpen ? (
@@ -194,9 +190,9 @@ function ConnectionForms({
         />
       ) : null}
 
-      {renameConnectionFormOpen && selectedConnectionObject ? (
+      {renameConnectionFormOpen && selectedConnection ? (
         <WarehouseConnectionRenameForm
-          currentName={selectedConnectionObject.name}
+          currentName={selectedConnection.name}
           form={renameConnectionForm}
           isRenaming={isRenamingConnection}
           error={renameConnectionError}
@@ -248,7 +244,7 @@ export function ConnectionStep(props: ConnectionStepProps) {
             <ConnectionForms props={props} cancelRename={cancelRename} />
             <ConnectionOptions
               connections={connections}
-              selectedConnection={selectedConnection}
+              selectedConnection={selectedConnection?.id ?? null}
               hasConnectionSnapshot={hasConnectionSnapshot}
               onSelectConnection={onSelectConnection}
               searchValue={searchValue}

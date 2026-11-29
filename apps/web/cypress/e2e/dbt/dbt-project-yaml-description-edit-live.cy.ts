@@ -6,13 +6,18 @@
  * @consequence YAML transactions remain lossless while Code preserves the original SQL revision.
  * @version 2.0.0
  */
-import { APPLICATION_LANGUAGE_STORAGE_KEY } from '../../../src/app/stores/applicationLanguageStore';
 import {
   clickButtonNatively,
   clickPreviewExecutionPlan,
   openCanvasNodeOperations,
   selectCanvasClosure,
 } from '../../support/canvasExecutionSelection';
+import {
+  visitObservedDbtProject,
+  waitForCompletedDbtRun,
+  type ObservedRequest,
+  type LiveRunEvents,
+} from '../../support/dbtFileProjection/observedRun';
 import {
   adoptLiveDbtProjectFileAuthority,
   requestLiveDbtProjectGraph,
@@ -22,9 +27,7 @@ import { resetE2eApiStubs } from '../../support/e2eApiStub';
 import {
   hasLiveProtectedRuntimeEnv,
   readLiveRunEvents,
-  readLiveRunSnapshot,
   readLiveWorkspaceFile,
-  visitWithLiveWorkspaceSession,
 } from '../../support/liveProtectedRuntime';
 
 const PROJECT_ROOT = 'analytics-description-edit';
@@ -69,54 +72,6 @@ select 1::integer as order_id
   [`${PROJECT_ROOT}/models/untouched_model.sql`]: `select 2::integer as untouched_id
 `,
 };
-
-type ObservedRequest = {
-  method: string;
-  url: string;
-  status?: number;
-  responseBody?: string;
-};
-
-type LiveRunSnapshot = Readonly<{
-  runId: string;
-  status: string;
-  provenance?: Readonly<{
-    persistedPlan?: Readonly<{ sourceRef?: string }>;
-  }>;
-}>;
-
-type LiveRunEvents = Readonly<{
-  items?: ReadonlyArray<Readonly<{ eventType?: string; stepId?: string }>>;
-}>;
-
-function visitProject(observedRequests: ObservedRequest[]): void {
-  cy.viewport(1500, 900);
-  visitWithLiveWorkspaceSession(
-    `/canvas?authority=dbt-project-files&canvasId=${CANVAS_ID}&projectRoot=${PROJECT_ROOT}`,
-    {
-      onBeforeLoad(window) {
-        window.localStorage.setItem(
-          APPLICATION_LANGUAGE_STORAGE_KEY,
-          JSON.stringify({ state: { language: 'en' }, version: 0 })
-        );
-        const originalFetch = window.fetch.bind(window);
-        window.fetch = (input, init) => {
-          const request = input instanceof window.Request ? input : undefined;
-          const observation: ObservedRequest = {
-            method: (init?.method ?? request?.method ?? 'GET').toUpperCase(),
-            url: typeof input === 'string' ? input : (request?.url ?? input.toString()),
-          };
-          observedRequests.push(observation);
-          return originalFetch(input, init).then(async (response) => {
-            observation.status = response.status;
-            if (!response.ok) observation.responseBody = await response.clone().text();
-            return response;
-          });
-        };
-      },
-    }
-  );
-}
 
 function openModelWorkbench(): void {
   cy.get(`.react-flow__node[data-id="${MODEL_UNIQUE_ID}"]`, { timeout: 60_000 }).should(
@@ -222,20 +177,6 @@ function expectAuthoritativeDescription(expectedDescription: string): void {
   });
 }
 
-function waitForCompletedRun(runId: string, attempt = 0): Cypress.Chainable<LiveRunSnapshot> {
-  return readLiveRunSnapshot(runId).then((response) => {
-    expect(response.status).to.equal(200);
-    const snapshot = response.body as LiveRunSnapshot;
-    const status = snapshot.status.toLowerCase();
-    if (status === 'completed') return cy.wrap(snapshot, { log: false });
-    if (status === 'failed') throw new Error(`Live dbt run ${runId} failed before completion.`);
-    if (attempt >= 120) {
-      throw new Error(`Timed out waiting for live dbt run ${runId} to complete.`);
-    }
-    return cy.wait(500).then(() => waitForCompletedRun(runId, attempt + 1));
-  });
-}
-
 function attemptOpenCodeEdit(content: string): void {
   cy.get('[data-testid="monaco-code-viewer"] .view-line').first().click();
   cy.get('[data-testid="monaco-code-viewer"] textarea.inputarea')
@@ -277,7 +218,7 @@ describe('dbt YAML description edit live vertical', () => {
   it('applies, reverts, runs, and reopens one lossless file-authoritative edit', () => {
     const observedRequests: ObservedRequest[] = [];
     let originalSqlRevision: string;
-    visitProject(observedRequests);
+    visitObservedDbtProject(PROJECT_ROOT, CANVAS_ID, observedRequests);
     readLiveWorkspaceFile(MODEL_SQL_PATH).then((response) => {
       expect(response.status).to.equal(200);
       const file = response.body as { content: string; contentSha256: string };
@@ -396,7 +337,7 @@ describe('dbt YAML description edit live vertical', () => {
     cy.location('pathname').then((pathname) => {
       const runId = pathname.split('/').pop();
       expect(runId).to.be.a('string').and.not.to.equal('');
-      return waitForCompletedRun(runId!).then((snapshot) => {
+      return waitForCompletedDbtRun(runId!).then((snapshot) => {
         expect(snapshot.provenance?.persistedPlan?.sourceRef).to.match(/^dvt-plan:\/\//);
         return readLiveRunEvents(runId!).then((eventsResponse) => {
           expect(eventsResponse.status).to.equal(200);
@@ -411,7 +352,7 @@ describe('dbt YAML description edit live vertical', () => {
       });
     });
 
-    visitProject(observedRequests);
+    visitObservedDbtProject(PROJECT_ROOT, CANVAS_ID, observedRequests);
     openModelWorkbench();
     cy.get('[data-slot="dbt-yaml-description-input"]').should('have.value', RUN_DESCRIPTION);
     cy.get('[data-slot="canvas-node-workbench-tab-code"]').should('be.visible');

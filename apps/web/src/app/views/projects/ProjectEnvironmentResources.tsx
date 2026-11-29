@@ -12,11 +12,10 @@ export function ProjectEnvironmentResources({
   copy,
   active,
 }: Readonly<{
-  section: ProjectSection;
+  section: Exclude<ProjectSection, 'environments' | 'tenant'>;
   copy: ProjectManagementCopy;
   active: boolean;
-}>): JSX.Element | null {
-  if (section === 'environments' || section === 'tenant') return null;
+}>): JSX.Element {
   if (!active) return <p className={styles.muted}>{copy.scopeNotice}</p>;
   if (section === 'documentation' || section === 'configuration')
     return <ProjectArtifactPanel section={section} copy={copy} />;

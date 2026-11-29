@@ -1,6 +1,6 @@
 /** Persist one versioned GitHub binding per project and recheck grants before commit. */
 import type { ProjectGitHubBinding } from '@dvt/contracts';
-import type { Pool } from 'pg';
+import { escapeIdentifier, type Pool } from 'pg';
 
 import type { PrincipalGrantSnapshot } from '../../application/ports/principalGrantRepository.js';
 import {
@@ -9,6 +9,7 @@ import {
   type ProjectGitHubScope,
   type SaveProjectGitHubBinding,
 } from '../../application/ports/projectGitHub.js';
+import { withPoolTransaction } from '../../db/withPoolTransaction.js';
 import { EmbeddedPrincipalGrantRepository } from '../auth/embeddedPrincipalGrantRepository.js';
 
 const columns =
@@ -21,7 +22,7 @@ export class PostgresProjectGitHubBindingStore implements IProjectGitHubBindingS
     private readonly pool: Pick<Pool, 'connect' | 'query'>,
     private readonly schema: string
   ) {
-    this.namespace = '"' + schema.replaceAll('"', '""') + '"';
+    this.namespace = escapeIdentifier(schema);
     this.table = this.namespace + '.project_github_bindings';
   }
 
@@ -46,9 +47,7 @@ export class PostgresProjectGitHubBindingStore implements IProjectGitHubBindingS
     { scope, binding, expected, principal }: SaveProjectGitHubBinding,
     authorize: (snapshot: PrincipalGrantSnapshot | null) => boolean
   ): Promise<ProjectGitHubBinding> {
-    const client = await this.pool.connect();
-    try {
-      await client.query('BEGIN');
+    return withPoolTransaction(this.pool, async (client) => {
       const grants = new EmbeddedPrincipalGrantRepository(client, this.schema);
       if (!authorize(await grants.load(principal, { forUpdate: true })))
         throw new ProjectGitHubError('project_forbidden');
@@ -72,13 +71,7 @@ export class PostgresProjectGitHubBindingStore implements IProjectGitHubBindingS
             );
       const saved = result.rows[0];
       if (!saved) throw new ProjectGitHubError('revision_conflict');
-      await client.query('COMMIT');
       return saved;
-    } catch (error) {
-      await client.query('ROLLBACK');
-      throw error;
-    } finally {
-      client.release();
-    }
+    });
   }
 }
