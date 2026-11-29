@@ -245,7 +245,7 @@ async function startAsyncNavigation(
   await act(async () =>
     container.querySelector<HTMLButtonElement>('[data-slot="request-async-navigation"]')!.click()
   );
-  const submit = findButton('Apply and continue');
+  const submit = findButton('Save and continue');
   await act(async () => {
     submit.click();
     submit.click();
@@ -396,7 +396,7 @@ describe('CanvasModelEditor navigation', () => {
     expect(container.querySelector('[data-slot="canvas-model-editor"]')).not.toBeNull();
     expect(onClose).not.toHaveBeenCalled();
     act(() => useCanvasWorkspaceMenuContributionStore.getState().modelTab?.onClose());
-    await act(async () => findButton('Apply and continue').click());
+    await act(async () => findButton('Save and continue').click());
     expect(document.querySelector('[role="alertdialog"] [role="alert"]')?.textContent).toContain(
       'Model 2'
     );
@@ -413,7 +413,7 @@ describe('CanvasModelEditor navigation', () => {
     await beginProjection(container);
 
     act(() => useCanvasWorkspaceMenuContributionStore.getState().modelTab?.onClose());
-    const applyAndContinue = findButton('Apply and continue');
+    const applyAndContinue = findButton('Save and continue');
     applyAndContinue.focus();
     await act(async () => applyAndContinue.click());
 
@@ -433,7 +433,7 @@ describe('CanvasModelEditor navigation', () => {
     await beginProjection(container);
 
     act(() => useCanvasWorkspaceMenuContributionStore.getState().modelTab?.onClose());
-    const applyAndContinue = findButton('Apply and continue');
+    const applyAndContinue = findButton('Save and continue');
     await act(async () => {
       applyAndContinue.click();
       applyAndContinue.click();
@@ -522,7 +522,7 @@ describe('CanvasModelEditor navigation', () => {
     await beginProjection(container);
 
     act(() => useCanvasWorkspaceMenuContributionStore.getState().modelTab?.onClose(continuation));
-    await act(async () => findButton('Apply and continue').click());
+    await act(async () => findButton('Save and continue').click());
     expect(preparePreview).toHaveBeenCalledOnce();
     expect(continuation).not.toHaveBeenCalled();
 
@@ -591,7 +591,7 @@ describe('CanvasModelEditor navigation', () => {
     ).toBe(false);
 
     await act(async () => {
-      findButton('Apply and continue').click();
+      findButton('Save and continue').click();
       await Promise.resolve();
       await Promise.resolve();
     });

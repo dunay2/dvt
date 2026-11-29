@@ -142,7 +142,7 @@ describe('model-session', () => {
     cy.get('[data-operator="aggregate"]').should('have.length', 1);
 
     cy.get('[data-slot="canvas-model-tab-close"]').click();
-    cy.contains('[role="alertdialog"] button', 'Apply and continue')
+    cy.contains('[role="alertdialog"] button', 'Save and continue')
       .should(($button) => {
         const button = $button[0]!;
         const document = button.ownerDocument;

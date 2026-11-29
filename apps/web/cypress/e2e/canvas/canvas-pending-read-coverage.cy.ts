@@ -314,11 +314,15 @@ describe('Pending Read persistence coverage', () => {
     editPendingOccurrenceOutputs(rows);
     cy.get(toggle).should('have.attr', 'data-included', 'true');
     cy.then(() => expect(getE2eApiCalls('/workspace/graph/draft', 'PUT')).to.have.length(0));
+    cy.get('[data-slot="canvas-relational-tree-apply"]').should('have.text', 'Guardar cambios');
+    cy.get('[data-slot="canvas-model-save-status"]').should('not.be.visible');
     cy.get('[data-slot="canvas-relational-tree-apply"]').should('be.enabled').click();
     cy.wrap(null).should(() =>
       assertPendingOccurrenceSelection({ selectedId, siblingId, initialEdges, initialSources })
     );
-    cy.get('[data-slot="canvas-model-save-status"]').should('have.text', 'Sincronizado');
+    cy.get('[data-slot="canvas-model-save-status"]')
+      .should('be.visible')
+      .and('have.text', 'Guardado');
     cy.get(`${rows} button`).should('not.exist');
     reopenPendingSelectionWithoutSaving({
       rows,

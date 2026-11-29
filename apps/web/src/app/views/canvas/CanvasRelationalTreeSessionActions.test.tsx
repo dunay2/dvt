@@ -92,8 +92,7 @@ describe('Passive relational session actions', () => {
     const cancel = container.querySelector<HTMLButtonElement>(
       '[data-slot="canvas-relational-tree-cancel"]'
     )!;
-    expect(apply.getAttribute('aria-label')).toBe(copy.inspectorDvtRelationalApply);
-    expect(apply.title).toBe(copy.inspectorDvtRelationalApply);
+    expect(apply.textContent).toBe('Save changes');
     expect(cancel.getAttribute('aria-label')).toBe(copy.inspectorDvtRelationalCancel);
     expect(container.querySelector('[role="status"]')?.textContent).toBe(
       resolveCanvasSemanticEditorCopy('en').draft

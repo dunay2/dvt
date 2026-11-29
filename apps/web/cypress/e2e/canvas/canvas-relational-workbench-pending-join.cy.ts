@@ -142,11 +142,11 @@ describe('Workbench pending binary operations', () => {
             .and(
               'have.attr',
               'title',
-              'Save the condition and apply the composition to preview this revision.'
+              'Complete the operation and save your changes to preview its data.'
             );
           cy.get('[data-slot="canvas-operation-preview-reason"]').should(
             'contain.text',
-            'Save the condition and apply the composition'
+            'Complete the operation and save your changes'
           );
         });
       const conditions = '[data-slot="dvt-substrait-join-predicate-editors"]:visible';

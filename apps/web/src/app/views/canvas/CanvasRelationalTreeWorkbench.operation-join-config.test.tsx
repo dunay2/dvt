@@ -30,6 +30,72 @@ import { createCanvasRelationalAuthoringDraft } from './canvasRelationalAuthorin
 describe('Canvas relational-tree JOIN configuration', () => {
   setupWorkbenchTest();
 
+  it('explains the mismatched fields on reopening an unfinished model and accepts a compatible replacement', async () => {
+    const client = sourceNode('client', 'client');
+    const lines = sourceNode('demo_sales_lines', 'demo_sales_lines');
+    lines.metadata = { ...lines.metadata, columns: [{ name: 'customer_id', type: 'integer' }] };
+    const replacement = sourceNode('another_client', 'another_client');
+    const sources = [lines, client, replacement];
+    const model = transformNode();
+    const inputs = resolveCanvasDvtCompositionInputs({
+      targetNodeId: model.id,
+      nodes: [...sources, model],
+      edges: sources.map((node) => edge(node.id)),
+    });
+    const reads = inputs.map(createPendingSourceOccurrence);
+    const joinId = 'pending-operation:incomplete-join';
+    const draft = createCanvasRelationalAuthoringDraft({
+      sources: reads,
+      operations: [
+        {
+          id: joinId,
+          operation: 'inner_join',
+          inputs: reads.slice(0, 2).map((read) => read.read.binding.relationId),
+        },
+      ],
+      outputRelationId: joinId,
+      positions: new Map(),
+    });
+    const save = vi.fn(() => ({ outcome: 'no_changes' as const }));
+    await renderOperationWorkbench(
+      { ...model, metadata: { relationalAuthoringDraft: draft } },
+      sources,
+      save
+    );
+    const join = (): HTMLElement => stagedOperation('join');
+    await act(async () =>
+      join().querySelector<HTMLButtonElement>('[data-operator="join"]')!.click()
+    );
+    const inspector = container.querySelector<HTMLElement>(
+      '[data-slot="canvas-staged-operation-inspector"]'
+    )!;
+    expect(inspector.textContent).toContain('same data type');
+    expect(inspector.textContent).toContain('demo_sales_lines');
+    expect(inspector.textContent).toContain('integer');
+    expect(inspector.textContent).toContain('client');
+    expect(inspector.textContent).toContain('text');
+    expect(
+      inspector.querySelector<HTMLButtonElement>(
+        '[data-slot="canvas-staged-operation-reconfigure"]'
+      )?.disabled
+    ).toBe(true);
+    await act(async () =>
+      container
+        .querySelector<SVGElement>(
+          '[data-slot="canvas-relational-pending-edge-action"][data-port="0"]'
+        )!
+        .dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }))
+    );
+    await dragElement(
+      pendingSourceOutputPorts()[2]!,
+      join().querySelector<HTMLElement>('[data-slot="canvas-relational-input-port"]')!
+    );
+    expect(
+      container.querySelector('[data-slot="dvt-substrait-join-predicate-editors"]')
+    ).not.toBeNull();
+    expect(save).not.toHaveBeenCalled();
+  });
+
   it('Cancel restores the saved pending JOIN and its retained condition without writing', async () => {
     const sources = [sourceNode('customers', 'customers'), sourceNode('orders', 'orders')];
     const model = transformNode();

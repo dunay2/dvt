@@ -265,7 +265,7 @@ export const canvasViewAuthoringCopyByKey = {
   relationalTreeSelectNextSourceMessage: 'Add a second Source to enable JOIN or UNION.',
   relationalTreeSourceActionHint: 'Drag or press to add',
   relationalTreeSelectedInputsLabel: 'Selected inputs',
-  inspectorDvtRelationalApply: 'Apply',
+  inspectorDvtRelationalApply: 'Save changes',
   inspectorDvtRelationalCancel: 'Cancel',
   inspectorDvtSinkTitle: 'DVT sink',
   inspectorDvtSchemaLabel: 'Schema',

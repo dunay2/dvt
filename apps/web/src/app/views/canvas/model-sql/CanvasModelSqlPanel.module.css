@@ -131,9 +131,9 @@
   .inputs {
     width: 10rem;
   }
-  .status {
-    display: none;
-  }
+}
+[data-persistence='durable']:has([data-slot='canvas-model-unsaved-changes']) > .status {
+  display: none;
 }
 @container (max-width: 42rem) {
   .actionLabel {

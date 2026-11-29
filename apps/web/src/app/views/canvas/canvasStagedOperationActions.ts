@@ -4,6 +4,7 @@ import {
   createCanvasStagedOperation,
   disconnectCanvasStagedOperation,
   readCanvasStagedCompositionSignature,
+  deriveCanvasStagedCompositionState,
   type CanvasStagedOperation,
   type CanvasStagedOperationKind,
 } from './canvasStagedOperation';
@@ -84,8 +85,7 @@ export function createCanvasStagedOperationActions(
       if (target == null) return false;
       if (
         update === 'reconfigure' &&
-        (target.configurationDocument == null ||
-          target.semanticDocument != null ||
+        (deriveCanvasStagedCompositionState(target) !== 'ready' ||
           readCanvasStagedCompositionSignature(target.operation).operator !== 'join')
       )
         return false;
