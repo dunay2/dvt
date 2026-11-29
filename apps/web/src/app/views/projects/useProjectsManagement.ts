@@ -7,7 +7,11 @@ import {
 } from '../../ports/workspaceScopeSelection';
 import { useWorkspaceScopeSelection } from '../../services/AppServicesContext';
 import { activateProjectWorkspace } from '../../services/projectOnboarding/activateProjectWorkspace';
-import { createProjectOnboardingService } from '../../services/projectOnboarding/projectOnboardingService';
+import {
+  createProjectOnboardingService,
+  type ProjectDescriptor,
+  type ProjectOnboardingService,
+} from '../../services/projectOnboarding/projectOnboardingService';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
 import type { ProjectAdmissionCallbacks } from '../projectAdmission/useProjectAdmissionController';
 import { resolveProjectManagementCopy } from './projectManagementCopy';
@@ -18,6 +22,33 @@ import {
   rememberOpenedProject,
 } from './projectManagementModel';
 import { useManagedProjectCatalog } from './useManagedProjectCatalog';
+
+function useProjectCreation(
+  service: ProjectOnboardingService,
+  catalog: ReturnType<typeof useManagedProjectCatalog>,
+  scopePort: ReturnType<typeof useWorkspaceScopeSelection>,
+  onCreated: (project: ProjectDescriptor) => void
+) {
+  const [open, onOpenChange] = useState(false);
+  const creationService = useMemo(() => {
+    if (catalog.status !== 'ready') return service;
+    return { ...service, listProjects: async () => catalog.data };
+  }, [catalog, service]);
+
+  const activateCreatedProject: ProjectAdmissionCallbacks['onProjectCreated'] = async (
+    { defaultWorkspace, project },
+    signal
+  ) => {
+    const publication = await activateProjectWorkspace(defaultWorkspace, {
+      workspaceScopeSelection: scopePort,
+      signal,
+    });
+    publication.assertCurrent();
+    if (!signal.aborted) onCreated(project);
+  };
+
+  return { open, onOpenChange, service: creationService, activateCreatedProject };
+}
 
 export function useProjectsManagement() {
   const service = useMemo(() => createProjectOnboardingService(), []);
@@ -35,7 +66,6 @@ export function useProjectsManagement() {
   const [query, setQuery] = useState('');
   const [recentOnly, setRecentOnly] = useState(false);
   const [recent, setRecent] = useState(readRecentProjects);
-  const [creating, setCreating] = useState(false);
   const projects = catalog.status === 'ready' ? catalog.data.projects : [];
   const activeKey = projectIdentityKey(selection.selectedScope);
   const activeName = projects.find((project) => projectIdentityKey(project) === activeKey)?.name;
@@ -48,11 +78,13 @@ export function useProjectsManagement() {
     visible.find((project) => projectIdentityKey(project) === (selectedKey ?? activeKey)) ??
     visible[0];
 
-  // The existing creation dialog can consume the list already loaded by this route.
-  const creationService = useMemo(() => {
-    if (catalog.status !== 'ready') return service;
-    return { ...service, listProjects: async () => catalog.data };
-  }, [catalog, service]);
+  const creation = useProjectCreation(service, catalog, scopePort, (project) => {
+    setRecent(rememberOpenedProject(project, recent));
+    setSelectedKey(projectIdentityKey(project));
+    setRecentOnly(false);
+    setQuery('');
+    reload();
+  });
 
   function reload(): void {
     setVersion((value) => value + 1);
@@ -66,23 +98,6 @@ export function useProjectsManagement() {
     return true;
   }
 
-  const created: ProjectAdmissionCallbacks['onProjectCreated'] = async (
-    { defaultWorkspace, project },
-    signal
-  ) => {
-    const publication = await activateProjectWorkspace(defaultWorkspace, {
-      workspaceScopeSelection: scopePort,
-      signal,
-    });
-    publication.assertCurrent();
-    if (signal.aborted) return;
-    setRecent(rememberOpenedProject(project, recent));
-    setSelectedKey(projectIdentityKey(project));
-    setRecentOnly(false);
-    setQuery('');
-    reload();
-  };
-
   return {
     copy,
     selection,
@@ -95,11 +110,6 @@ export function useProjectsManagement() {
     filters: { query, onQuery: setQuery, recentOnly, onFilter: setRecentOnly },
     inspect: setSelectedKey,
     open,
-    creation: {
-      open: creating,
-      onOpenChange: setCreating,
-      service: creationService,
-      activateCreatedProject: created,
-    },
+    creation,
   };
 }
