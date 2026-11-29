@@ -1,5 +1,5 @@
 /** Own shared scoped connection metadata queries; commands and credentials stay behind their ports. */
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useMemo, useSyncExternalStore } from 'react';
 
 import type { SessionContextPort, WorkspaceScope } from '../ports/sessionContext';
@@ -58,6 +58,15 @@ export function useWarehouseConnectionsQuery(
   });
 }
 
+export async function refreshConnectionIdentityProjections(
+  queryClient: QueryClient
+): Promise<void> {
+  await Promise.allSettled([
+    queryClient.invalidateQueries({ queryKey: queryKeys.workspace.graphDraftRoot() }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.workspace.dbtProjectGraphRoot() }),
+  ]);
+}
+
 /** Apply real command receipts to their captured scope, never the later ambient selection. */
 export function useWarehouseConnectionCatalogCache() {
   const session = useSessionContext();
@@ -71,6 +80,7 @@ export function useWarehouseConnectionCatalogCache() {
       isCurrentScope(scope: WarehouseConnectionCatalogScope): boolean {
         return sameScope(scope, session.getWorkspaceScope());
       },
+      refreshRenamedProjections: () => refreshConnectionIdentityProjections(queryClient),
       async acceptReceipt(
         scope: WarehouseConnectionCatalogScope,
         connection: WarehouseConnection

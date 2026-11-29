@@ -20,8 +20,8 @@ import type {
   CanvasExplorerActivityRail,
   CanvasExplorerProjectWorkspace,
 } from './CanvasExplorer.types';
+import styles from './CanvasExplorer.module.css';
 import { CanvasExplorerList } from './CanvasExplorerList';
-import { CanvasExplorerCatalogPanel } from './CanvasExplorerDocuments';
 import { projectCanvasExplorerModels } from './canvasExplorerItems';
 import { CanvasWarehouseConnections } from './CanvasWarehouseConnections';
 import { resolveCanvasExplorerCopy } from './canvasExplorerCopy';
@@ -120,7 +120,6 @@ export function CanvasGraphExplorer({
       activityRail={activityRail}
       elements={buildCanvasGraphExplorerElements({
         projectFiles,
-        copy,
         items,
         presentation: cataloguePresentation,
         onAddModel,
@@ -226,15 +225,12 @@ function createGraphExplorerDragHandler(
 
 function buildCanvasGraphExplorerElements({
   projectFiles,
-  copy,
   ...input
-}: Pick<CanvasGraphExplorerProps, 'projectFiles'> &
-  Readonly<{ copy: ReturnType<typeof resolveCanvasExplorerCopy> }> &
-  Omit<CanvasProjectElementsInput, 'enabled'>) {
+}: Pick<CanvasGraphExplorerProps, 'projectFiles'> & Omit<CanvasProjectElementsInput, 'enabled'>) {
   if (projectFiles?.renderElements != null)
     return (enabled: boolean) => projectFiles.renderElements?.({ enabled, ...input });
   return (
-    <CanvasExplorerCatalogPanel key={input.catalogueScopeKey} copy={copy}>
+    <div className={styles.listPanel} key={input.catalogueScopeKey}>
       <CanvasExplorerList
         items={input.items}
         presentation={input.presentation}
@@ -245,7 +241,7 @@ function buildCanvasGraphExplorerElements({
         onSelect={(id) => input.onInspectNode({ kind: 'canonical-node', nodeId: id })}
         onDragStart={input.onDragStart}
       />
-    </CanvasExplorerCatalogPanel>
+    </div>
   );
 }
 

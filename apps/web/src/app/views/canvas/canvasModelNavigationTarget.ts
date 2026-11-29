@@ -5,6 +5,7 @@
  * @consequence Model navigation allocates no occurrence and cannot silently open another context.
  * @version 1.0.0
  */
+import type { CanvasResourceLabels } from './canvasResourceKind';
 import { workspaceNodeDefinitionId } from '@dvt/contracts';
 import type { CanonicalNode } from '../../types/canonical';
 import type {
@@ -33,7 +34,7 @@ export function resolveCanvasModelViewEntry({
   selectedId,
   rememberedId,
   query,
-  sourceLabel,
+  resourceLabels,
 }: Readonly<{
   view: CanvasModelView;
   nodes: readonly CanonicalNode[];
@@ -44,7 +45,7 @@ export function resolveCanvasModelViewEntry({
   selectedId?: string;
   rememberedId?: string;
   query: string;
-  sourceLabel: string;
+  resourceLabels: CanvasResourceLabels;
 }>): CanvasInspectorRequest | undefined {
   if (activeEditorId === selectedId && selectedId != null) return selectedId;
   if (view === 'sql' && inspected?.kind === 'dbt-file-model') return inspected;
@@ -62,7 +63,7 @@ export function resolveCanvasModelViewEntry({
   return catalogue.find(
     (item) =>
       modelIds.has(item.id) &&
-      (!search || canvasExplorerSearchText(item, sourceLabel).includes(search))
+      (!search || canvasExplorerSearchText(item, resourceLabels).includes(search))
   )?.id;
 }
 

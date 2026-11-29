@@ -1,0 +1,85 @@
+/** Inspect the active environment's working files and their scoped Git versions. */
+import { useState } from 'react';
+import { Button } from '../../components/ui/button';
+import {
+  useWorkspaceFileContentQuery,
+  useWorkspaceFileTreeQuery,
+} from '../../queries/workspaceQueries';
+import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
+import { CodeFileVersionHistory } from '../code/CodeFileVersionHistory';
+import { resolveCodeViewCopy } from '../code/codeViewCopy';
+import { flattenCodeWorkspaceFiles } from '../code/codeViewFileSelection';
+import { isWorkspaceOperationSqlPath } from '../code/codeWorkspaceFileEditPosture';
+import { findProjectConfiguration } from '../code/workspaceDbtProjectConfiguration';
+import type { ProjectManagementCopy } from './projectManagementCopy';
+import styles from './ProjectsView.module.css';
+
+type RepositoryProps = Readonly<{ copy: ProjectManagementCopy }>;
+
+function RepositoryReadError({ copy, retry }: RepositoryProps & { retry: () => void }) {
+  return (
+    <div className={styles.resource}>
+      <p role="alert">{copy.unavailableRepository}</p>
+      <Button variant="outline" onClick={retry}>
+        {copy.retry}
+      </Button>
+    </div>
+  );
+}
+
+function RepositoryFile({ path, copy }: RepositoryProps & { path: string }) {
+  const content = useWorkspaceFileContentQuery(path);
+  const language = useApplicationLanguageStore((state) => state.language);
+  if (content.isPending) return <p role="status">{copy.loadingRepository}</p>;
+  if (content.data?.path !== path || content.isError)
+    return <RepositoryReadError copy={copy} retry={() => void content.refetch()} />;
+  const file = content.data;
+  return (
+    <>
+      <details>
+        <summary>{copy.fileContents}</summary>
+        <pre>{file.content}</pre>
+      </details>
+      <CodeFileVersionHistory
+        copy={resolveCodeViewCopy(language)}
+        path={path}
+        value={file.content}
+        language={file.language}
+        synchronized={isWorkspaceOperationSqlPath(path) || undefined}
+      />
+    </>
+  );
+}
+
+export function ProjectRepository({ copy }: RepositoryProps) {
+  const tree = useWorkspaceFileTreeQuery();
+  const [selected, select] = useState<string>();
+  if (tree.isPending) return <p role="status">{copy.loadingRepository}</p>;
+  if (tree.isError) return <RepositoryReadError copy={copy} retry={() => void tree.refetch()} />;
+  const files = flattenCodeWorkspaceFiles(tree.data);
+  const configuration = findProjectConfiguration(files, true);
+  const path = files.some((file) => file.path === selected) ? selected : configuration.path;
+  return (
+    <div className={styles.resource}>
+      {!configuration.path && (
+        <p>{configuration.count > 1 ? copy.ambiguousConfiguration : copy.noConfiguration}</p>
+      )}
+      {files.length > 0 && (
+        <label>
+          {copy.repositoryFile}
+          <select value={path ?? ''} onChange={(event) => select(event.target.value)}>
+            <option value="" disabled>
+              {copy.repositoryFile}
+            </option>
+            {files.map((file) => (
+              <option key={file.path} value={file.path}>
+                {file.path}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {path && <RepositoryFile key={path} path={path} copy={copy} />}
+    </div>
+  );
+}

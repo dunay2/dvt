@@ -211,6 +211,61 @@ describe('CanvasWorkspaceMenuControls', () => {
     expect(container.textContent).not.toContain('Import');
   });
 
+  it('retains visited documents, closes only after accepted navigation and resets on scope change', async () => {
+    const select = vi.fn<(id: string, onSelected?: () => void) => void>();
+    const documents = ['Orders', 'Customers', 'Sales'].map((title) => ({
+      id: title.toLowerCase(),
+      kind: 'transformation',
+      title,
+    }));
+    const render = (index: number, scope = 'first', saving = false): Promise<void> =>
+      act(async () =>
+        root.render(
+          <>
+            <CanvasWorkspaceMenuContributionRegistrar
+              activeCanvas={documents[index]}
+              documentScope={scope}
+              canvasDocuments={documents}
+              onSelectCanvas={saving ? undefined : select}
+              canExportProjectSnapshot={false}
+              canImportProjectSnapshot={false}
+            />
+            <CanvasWorkspaceTopBarIdentity />
+          </>
+        )
+      );
+    const tabs = (): (string | null)[] =>
+      within(container)
+        .getAllByRole('tab')
+        .map((tab) => tab.textContent);
+    await render(0);
+    expect(tabs()).toEqual(['Orders']);
+    await render(1);
+    await render(0);
+    expect(tabs()).toEqual(['Orders', 'Customers']);
+    await render(0, 'first', true);
+    await act(async () =>
+      fireEvent.keyDown(within(container).getByRole('tab', { name: 'Customers' }), {
+        key: 'Delete',
+      })
+    );
+    expect(select).not.toHaveBeenCalled();
+    expect(tabs()).toEqual(['Orders', 'Customers']);
+    await render(0);
+    await act(async () =>
+      fireEvent.keyDown(within(container).getByRole('tab', { name: 'Orders' }), { key: 'Delete' })
+    );
+    expect(select.mock.lastCall?.[0]).toBe('customers');
+    expect(tabs()).toEqual(['Orders', 'Customers']);
+    await act(async () => select.mock.lastCall?.[1]?.());
+    await render(1);
+    expect(tabs()).toEqual(['Customers']);
+    await render(0);
+    expect(tabs()).toEqual(['Customers', 'Orders']);
+    await render(0, 'second');
+    expect(tabs()).toEqual(['Orders']);
+  });
+
   it.each(['canvas', 'model'] as const)(
     'activates the selected %s tab once when a pointer gesture also moves focus',
     async (kind) => {

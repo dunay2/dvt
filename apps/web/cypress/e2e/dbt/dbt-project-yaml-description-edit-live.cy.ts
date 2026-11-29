@@ -9,7 +9,7 @@
 import { APPLICATION_LANGUAGE_STORAGE_KEY } from '../../../src/app/stores/applicationLanguageStore';
 import {
   clickButtonNatively,
-  clickPreviewExecutionPlanFromOperationalDrawer,
+  clickPreviewExecutionPlan,
   openCanvasNodeOperations,
   selectCanvasClosure,
 } from '../../support/canvasExecutionSelection';
@@ -376,7 +376,7 @@ describe('dbt YAML description edit live vertical', () => {
       'be.visible'
     );
     cy.get('body').type('{esc}');
-    clickPreviewExecutionPlanFromOperationalDrawer();
+    clickPreviewExecutionPlan();
     cy.wrap(null, { timeout: 60_000 }).should(() => {
       const previewRequest = observedRequests.find(
         ({ method, url }) => method === 'POST' && url.includes('/plans/preview')

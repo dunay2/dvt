@@ -1,7 +1,6 @@
 import { resolveSourceImportFailureMessage, useSourceImportLocalization } from './copy';
-import { buildSourceImportFailure } from './types';
 import { Card } from '../ui/card';
-import { ConnectionStep } from './ConnectionStep';
+import { WarehouseConnectionControls } from './WarehouseConnectionControls';
 import { ResultStep } from './ResultStep';
 import { ReviewStep } from './ReviewStep';
 import { SelectionStep } from './SelectionStep';
@@ -15,26 +14,9 @@ interface WizardStepContentProps {
 export function WizardStepContent({ controller }: WizardStepContentProps) {
   const { copy } = useSourceImportLocalization();
   const { state } = controller;
-  const testState = controller.connectionTest.model;
   const loadError = resolveSourceImportFailureMessage(
     copy,
     state.loadError ?? controller.cataloguePageFailure
-  );
-  const connectionError = resolveSourceImportFailureMessage(
-    copy,
-    testState.status === 'failed'
-      ? testState.failure
-      : controller.connectionsQuery.isError
-        ? buildSourceImportFailure('load-connections', controller.connectionsQuery.error)
-        : state.loadError
-  );
-  const createConnectionError = resolveSourceImportFailureMessage(
-    copy,
-    state.createConnectionError
-  );
-  const renameConnectionError = resolveSourceImportFailureMessage(
-    copy,
-    state.renameConnectionError
   );
   const hasSelectedSourceObjects = controller.selectedSourceObjects.length > 0;
   const metadataSourceObjects = hasSelectedSourceObjects
@@ -44,45 +26,7 @@ export function WizardStepContent({ controller }: WizardStepContentProps) {
       : [];
   switch (state.currentStep) {
     case 'connection':
-      return (
-        <div id="source-import-section-connections">
-          <ConnectionStep
-            connections={state.connections}
-            selectedConnection={state.selectedConnection}
-            createConnectionFormOpen={state.createConnectionFormOpen}
-            createConnectionForm={state.createConnectionForm}
-            renameConnectionFormOpen={state.renameConnectionFormOpen}
-            renameConnectionForm={state.renameConnectionForm}
-            isLoadingConnections={state.isLoadingConnections}
-            hasConnectionSnapshot={controller.connectionsQuery.data !== undefined}
-            isCreatingConnection={state.isCreatingConnection}
-            isRenamingConnection={state.isRenamingConnection}
-            isTestingConnection={testState.status === 'loading'}
-            connectionTestResult={testState.status === 'succeeded' ? testState.value : null}
-            loadError={connectionError}
-            createConnectionError={createConnectionError}
-            createConnectionErrorCode={state.createConnectionError?.code ?? null}
-            renameConnectionError={renameConnectionError}
-            renameConnectionSucceeded={state.renameConnectionSucceeded}
-            onSelectConnection={controller.setSelectedConnection}
-            onOpenCreateConnectionForm={controller.openCreateConnectionForm}
-            onCancelCreateConnectionForm={controller.cancelCreateConnectionForm}
-            onCreateConnectionFormChange={controller.setCreateConnectionFormField}
-            onOpenRenameConnectionForm={controller.openRenameConnectionForm}
-            onCancelRenameConnectionForm={controller.cancelRenameConnectionForm}
-            onRenameConnectionNameChange={controller.setRenameConnectionName}
-            onCreateConnection={() => {
-              void controller.handleCreateConnection();
-            }}
-            onTestConnection={() => {
-              void controller.connectionTest.test();
-            }}
-            onRenameConnection={() => {
-              void controller.handleRenameConnection();
-            }}
-          />
-        </div>
-      );
+      return <WarehouseConnectionControls controller={controller} />;
     case 'selection':
       return (
         <div id="source-import-section-browse">

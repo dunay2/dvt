@@ -247,7 +247,7 @@ describe('Canvas explorer', () => {
               {
                 id: 'orders',
                 label: 'Orders',
-                isSource: true,
+                resourceKind: 'source',
                 details: [{ label: 'object', value: 'raw.orders' }],
               },
               { id: 'revenue', label: 'Revenue', selected: true },

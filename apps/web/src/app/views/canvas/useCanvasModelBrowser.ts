@@ -77,7 +77,7 @@ export function useCanvasModelBrowser({
   );
   const cataloguePresentation = useCanvasExplorerCatalogPresentation(catalogueKey);
   const language = useApplicationLanguageStore((state) => state.language);
-  const sourceLabel = resolveCanvasExplorerCopy(language).source;
+  const resourceLabels = resolveCanvasExplorerCopy(language);
   const owner = useMemo(
     function createBrowserOwner() {
       return {};
@@ -175,7 +175,7 @@ export function useCanvasModelBrowser({
         selectedId: selectedId,
         rememberedId: readCanvasModelNavigationPreference(model.scopeKey),
         query: cataloguePresentation.query,
-        sourceLabel,
+        resourceLabels,
       });
       if (request != null) {
         Promise.resolve(onSelect(request, null, view)).catch(reportInspectionFailure);
@@ -193,7 +193,7 @@ export function useCanvasModelBrowser({
       model.modelIds,
       model.scopeKey,
       cataloguePresentation.query,
-      sourceLabel,
+      resourceLabels,
       reportInspectionFailure,
       onSelect,
       revealCanvas,

@@ -1,5 +1,9 @@
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  useCanvasWorkspaceMenuContributionStore,
+  type CanvasWorkspaceMenuContribution,
+} from './canvas/canvasWorkspaceMenuContributionStore';
 
 import {
   createCanvasRouteHarness,
@@ -26,6 +30,22 @@ describe('Canvas route draft recovery', () => {
 
   afterEach(() => {
     harness.cleanup();
+  });
+
+  it('withdraws document navigation while the previous selection is saving', async () => {
+    const select = vi.fn();
+    const renderStatus = (draftSaveStatus: 'saved' | 'saving'): Promise<void> =>
+      renderCanvasRouteWithController(harness, {
+        draftSaveStatus,
+        handleSelectCanvasDocument: select,
+      });
+    const command = (): CanvasWorkspaceMenuContribution['onSelectCanvas'] =>
+      useCanvasWorkspaceMenuContributionStore.getState().contribution?.onSelectCanvas;
+    await renderStatus('saving');
+    expect(command()).toBeUndefined();
+    await renderStatus('saved');
+    await act(async () => command()?.('next'));
+    expect(select).toHaveBeenCalledExactlyOnceWith('next');
   });
 
   it('shows the missing-remote draft banner and disables canvas actions while keeping inspection visible', async () => {

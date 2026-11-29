@@ -3,7 +3,7 @@
  * PlanRef obtained from the persisted native Canvas Preview.
  */
 import {
-  clickPreviewExecutionPlanFromOperationalDrawer,
+  clickPreviewExecutionPlan,
   getVisibleCanvasNode,
   selectCanvasClosure,
 } from '../../support/canvasExecutionSelection';
@@ -37,7 +37,7 @@ describe('DVT protected StartRun boundaries live', () => {
     visitWithLiveWorkspaceSession('/canvas');
     getVisibleCanvasNode('dvt-transform-1').should('be.visible');
     selectCanvasClosure(['dvt-transform-1']);
-    clickPreviewExecutionPlanFromOperationalDrawer();
+    clickPreviewExecutionPlan();
 
     return cy.wait(`@${alias}`, { timeout: 30_000 }).then((interception) => {
       expect(interception.response?.statusCode).to.equal(200);

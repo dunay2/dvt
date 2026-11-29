@@ -2,7 +2,6 @@
 import { useApplicationLanguageStore } from '../../../stores/applicationLanguageStore';
 import { useWorkspaceDbtProjectContext } from '../../code/useWorkspaceDbtProjectContext';
 import { CanvasExplorerList } from './CanvasExplorerList';
-import { CanvasExplorerCatalogPanel } from './CanvasExplorerDocuments';
 import { resolveCanvasExplorerCopy } from './canvasExplorerCopy';
 import type { CanvasProjectElementsInput } from './CanvasExplorer.types';
 import styles from './CanvasExplorer.module.css';
@@ -95,7 +94,7 @@ export function CanvasProjectElementsExplorerView({
   }
 
   return (
-    <CanvasExplorerCatalogPanel key={catalogueScopeKey} copy={copy}>
+    <div className={styles.listPanel} key={catalogueScopeKey}>
       <CanvasExplorerList
         key={JSON.stringify([catalogueScopeKey, projectRoot])}
         items={mergeCanvasExplorerModels(items, models)}
@@ -119,7 +118,7 @@ export function CanvasProjectElementsExplorerView({
         onDragStart={dragModel}
         onSelect={selectModel}
       />
-    </CanvasExplorerCatalogPanel>
+    </div>
   );
 }
 

@@ -1,6 +1,7 @@
 /** Inspect a catalog row and request an explicit environment activation. */
 import { useState } from 'react';
 import { Button } from '../../components/ui/button';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '../../components/ui/tabs';
 import type { WorkspaceScopeIdentity } from '../../ports/workspaceScopeSelection';
 import type { ProjectDescriptor } from '../../services/projectOnboarding/projectOnboardingService';
 import { sameWorkspaceScopeIdentity } from '../../services/session/workspaceScopeSelectionPort';
@@ -19,24 +20,44 @@ function GrantedEnvironments({
   environments,
   active,
   copy,
+  onActivate,
 }: Readonly<{
   environments: readonly WorkspaceScopeIdentity[];
   active: WorkspaceScopeIdentity;
   copy: ProjectManagementCopy;
+  onActivate: (scope: WorkspaceScopeIdentity) => void;
 }>): JSX.Element {
   if (environments.length === 0) return <p>{copy.noEnvironments}</p>;
   return (
-    <ul className={styles.connectionList}>
+    <ul className={styles.environmentList}>
       {environments.map((scope) => (
         <li key={scope.environmentId}>
           {scope.environmentId}
-          {sameWorkspaceScopeIdentity(scope, active) && (
-            <span className={styles.active}> · {copy.active}</span>
+          {sameWorkspaceScopeIdentity(scope, active) ? (
+            <span className={styles.active}>{copy.active}</span>
+          ) : (
+            <Button size="sm" variant="outline" onClick={() => onActivate(scope)}>
+              {copy.open}
+            </Button>
           )}
         </li>
       ))}
     </ul>
   );
+}
+
+function inspectedEnvironment(
+  environments: readonly WorkspaceScopeIdentity[],
+  active: WorkspaceScopeIdentity,
+  environmentId?: string
+) {
+  const activeGrant = environments.find((scope) => sameWorkspaceScopeIdentity(scope, active));
+  const environment =
+    environments.find((scope) => scope.environmentId === environmentId) ??
+    activeGrant ??
+    environments[0];
+  const isActive = environment != null && sameWorkspaceScopeIdentity(environment, active);
+  return { activeGrant, environment, isActive };
 }
 
 export function ProjectManagementDetail({
@@ -52,16 +73,18 @@ export function ProjectManagementDetail({
   copy: ProjectManagementCopy;
   onOpen: (scope: WorkspaceScopeIdentity) => boolean;
 }>): JSX.Element {
-  const [section, setSection] = useState<ProjectSection>('general');
   const [environmentId, setEnvironmentId] = useState<string | undefined>();
   const [rejected, setRejected] = useState(false);
-  const activeGrant = environments.find((scope) => sameWorkspaceScopeIdentity(scope, active));
-  const environment =
-    environments.find((scope) => scope.environmentId === environmentId) ??
-    activeGrant ??
-    environments[0];
-  const inspectedEnvironmentIsActive =
-    environment != null && sameWorkspaceScopeIdentity(environment, active);
+  const { activeGrant, environment, isActive } = inspectedEnvironment(
+    environments,
+    active,
+    environmentId
+  );
+
+  function activate(scope: WorkspaceScopeIdentity): void {
+    setEnvironmentId(scope.environmentId);
+    setRejected(!onOpen(scope));
+  }
 
   return (
     <section className={styles.detail} aria-labelledby="selected-project">
@@ -92,50 +115,59 @@ export function ProjectManagementDetail({
               ))}
             </select>
           </label>
-          <Button
-            disabled={environment == null}
-            onClick={() => {
-              if (environment != null) setRejected(!onOpen(environment));
-            }}
-          >
-            {copy.open}
-          </Button>
+          {!isActive && (
+            <Button
+              size="sm"
+              disabled={environment == null}
+              onClick={() => {
+                if (environment) activate(environment);
+              }}
+            >
+              {copy.open}
+            </Button>
+          )}
         </div>
       </div>
       {rejected && <p role="alert">{copy.rejected}</p>}
-      <div role="group" aria-label={copy.title} className={styles.sections}>
-        {SECTIONS.map((id) => (
-          <Button
-            key={id}
-            size="sm"
-            variant={section === id ? 'secondary' : 'ghost'}
-            aria-pressed={section === id}
-            onClick={() => setSection(id)}
-          >
-            {copy[id]}
-          </Button>
+      <Tabs defaultValue="general" className={styles.sectionWorkspace}>
+        <TabsList aria-label={project.name} className={styles.sections}>
+          {SECTIONS.map((id) => (
+            <TabsTrigger key={id} value={id}>
+              {copy[id]}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+        {SECTIONS.map((section) => (
+          <TabsContent key={section} value={section} className={styles.sectionPanel}>
+            {section === 'general' && (
+              <dl className={styles.metadata}>
+                <div>
+                  <dt>{copy.organization}</dt>
+                  <dd>{project.tenantId}</dd>
+                </div>
+                <div>
+                  <dt>{copy.identifier}</dt>
+                  <dd>{project.projectId}</dd>
+                </div>
+              </dl>
+            )}
+            {section === 'environments' && (
+              <GrantedEnvironments
+                environments={environments}
+                active={active}
+                copy={copy}
+                onActivate={activate}
+              />
+            )}
+            <ProjectEnvironmentResources
+              key={environment?.environmentId}
+              section={section}
+              copy={copy}
+              active={isActive}
+            />
+          </TabsContent>
         ))}
-      </div>
-      {section === 'general' && (
-        <dl className={styles.metadata}>
-          <div>
-            <dt>{copy.organization}</dt>
-            <dd>{project.tenantId}</dd>
-          </div>
-          <div>
-            <dt>{copy.identifier}</dt>
-            <dd>{project.projectId}</dd>
-          </div>
-        </dl>
-      )}
-      {section === 'environments' && (
-        <GrantedEnvironments environments={environments} active={active} copy={copy} />
-      )}
-      <ProjectEnvironmentResources
-        section={section}
-        copy={copy}
-        active={inspectedEnvironmentIsActive}
-      />
+      </Tabs>
     </section>
   );
 }

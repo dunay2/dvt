@@ -23,6 +23,7 @@ import { useCanvasWorkspaceMenuContributionStore } from './canvasWorkspaceMenuCo
 import { canvasViewCopy } from './copy';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
 import { CanvasWorkspaceModelTabs } from './CanvasWorkspaceModelTabs';
+import { CanvasCreateDocumentControl } from './CanvasCreateDocumentControl';
 import styles from './CanvasWorkspaceMenuControls.module.css';
 
 import { projectWorkspaceMenuContribution } from './canvasWorkspaceMenuContributionProjection';
@@ -58,6 +59,8 @@ export function CanvasWorkspaceMenuContributionRegistrar(
       activeCanvas?.title,
       props.canExportProjectSnapshot,
       props.canvasDocuments,
+      props.documentScope,
+      props.onAddCanvas,
       hasSelectCanvasCommand,
       props.canImportProjectSnapshot,
       props.canOpenProjectCode,
@@ -193,15 +196,13 @@ export function CanvasWorkspaceTopBarIdentity(): JSX.Element | null {
   const modelTab = useCanvasWorkspaceMenuContributionStore((state) => state.modelTab);
   const modelTabList = useCanvasWorkspaceMenuContributionStore((state) => state.modelTabList);
   const modelBrowser = useCanvasWorkspaceMenuContributionStore((state) => state.modelBrowser);
-  const codeTab = useCanvasWorkspaceMenuContributionStore((state) => state.contribution?.codeTab);
-  const activeCanvas = useCanvasWorkspaceMenuContributionStore(
-    (state) => state.contribution?.activeCanvas ?? null
-  );
+  const contribution = useCanvasWorkspaceMenuContributionStore((state) => state.contribution);
+  const activeCanvas = contribution?.activeCanvas ?? null;
+  const codeTab = contribution?.codeTab;
   useApplicationLanguageStore((state) => state.language);
 
-  if (activeCanvas == null && codeTab == null) {
-    return null;
-  }
+  if (!contribution) return null;
+  if (activeCanvas == null && codeTab == null) return null;
 
   const identity = projectCanvasWorkspaceTopBar({
     activeCanvas,
@@ -222,12 +223,23 @@ export function CanvasWorkspaceTopBarIdentity(): JSX.Element | null {
       )}
     >
       <CanvasWorkspaceModelTabs
+        key={contribution.documentScope}
+        documentNavigation={{
+          activeId: identity.canvasId,
+          canvasDocuments: contribution.canvasDocuments,
+          onSelectCanvas: contribution.onSelectCanvas,
+        }}
         canvasTitle={identity.canvasTitle}
         tab={identity.tab}
         modelTabs={identity.modelTabs}
         codeTab={codeTab}
         onShowCanvas={identity.onShowCanvas}
       />
+      {activeCanvas != null && (
+        <CanvasCreateDocumentControl
+          key={JSON.stringify([contribution.documentScope, activeCanvas.id])}
+        />
+      )}
     </div>
   );
 }

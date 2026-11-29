@@ -5,10 +5,7 @@ import {
   SourceObjectCatalogResponseSchema,
 } from '@dvt/contracts';
 
-import {
-  clickPreviewExecutionPlanFromOperationalDrawer,
-  selectCanvasClosure,
-} from '../canvasExecutionSelection';
+import { clickPreviewExecutionPlan, selectCanvasClosure } from '../canvasExecutionSelection';
 import {
   readLiveRunEvents,
   readLiveRunSnapshot,
@@ -45,7 +42,7 @@ export function executePersistedModel(
   let planSha = '';
   cy.intercept('POST', '**/plans/preview').as('livePlan');
   selectCanvasClosure([modelId]);
-  clickPreviewExecutionPlanFromOperationalDrawer();
+  clickPreviewExecutionPlan();
   cy.wait('@livePlan', { timeout: 30_000 }).then(({ request, response }) => {
     expect(request.body.selection).to.deep.equal({ mode: 'upstream', nodeIds: [modelId] });
     expect(response?.statusCode).to.equal(200);

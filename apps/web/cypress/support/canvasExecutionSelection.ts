@@ -136,17 +136,8 @@ export function revealOperationalDrawer(): void {
   cy.get('[data-slot="bottom-operational-drawer-tab"]', { timeout: 20_000 }).should('be.visible');
 }
 
-export function clickPreviewExecutionPlanFromOperationalDrawer(): void {
-  revealOperationalDrawer();
-  cy.get('[data-slot="bottom-operational-drawer-tab"][data-tab="preview"]')
-    .should('be.visible')
-    .click();
-  cy.get('[data-slot="bottom-operational-preview-action"]')
-    .should('be.visible')
-    .should('be.enabled')
-    .then(($button) => {
-      ($button.get(0) as HTMLButtonElement).click();
-    });
+export function clickPreviewExecutionPlan(): void {
+  cy.get('[data-slot="shell-preview-command"]').should('be.visible').and('be.enabled').click();
 }
 
 export function expectPreviewExecutionPlanUnavailableFromCanvasContextMenu(): void {
@@ -155,7 +146,7 @@ export function expectPreviewExecutionPlanUnavailableFromCanvasContextMenu(): vo
     'not.contain.text',
     'Create Execution Preview'
   );
-  cy.get('[data-slot="canvas-context-menu"]').should('not.contain.text', 'Crear Execution Preview');
+  cy.get('[data-slot="canvas-context-menu"]').should('not.contain.text', 'Crear vista previa');
   cy.get('[data-slot="canvas-context-menu"]').should('not.contain.text', 'Preview execution plan');
   cy.get('[data-slot="canvas-context-menu"]').should('not.contain.text', 'Previsualizar plan');
   cy.get('body').type('{esc}', { force: true });

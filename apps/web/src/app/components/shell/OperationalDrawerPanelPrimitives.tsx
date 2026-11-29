@@ -16,10 +16,6 @@ const operationalDrawerPanelClassNames = {
     'h-fit rounded border border-amber-400/50 px-2 py-0.5 text-[11px] font-semibold uppercase text-amber-100',
   codeToken: 'rounded border border-amber-400/40 px-2 py-0.5 font-mono text-[11px] text-amber-100',
   detailCode: 'mt-1 block font-mono text-[11px] text-[var(--text-muted)]',
-  previewLayout: 'flex flex-wrap items-start gap-3',
-  previewContent: 'min-w-0 flex-1',
-  previewSummary: 'mt-1 text-[var(--text-default)]',
-  previewBlockers: 'mt-2 flex flex-wrap gap-1.5',
   sectionKicker: 'text-[11px] font-semibold uppercase text-[var(--text-muted)]',
   tabPanel: 'min-w-0 flex-1',
   dataNotice: 'mb-2 text-xs text-[var(--text-muted)]',
@@ -143,73 +139,6 @@ export function OperationalDrawerSectionKicker({
   children,
 }: Readonly<{ children: ReactNode }>): JSX.Element {
   return <div className={operationalDrawerPanelClassNames.sectionKicker}>{children}</div>;
-}
-
-export function OperationalDrawerPreviewLayout({
-  action,
-  children,
-}: Readonly<{ action: ReactNode; children: ReactNode }>): JSX.Element {
-  return (
-    <div className={operationalDrawerPanelClassNames.previewLayout}>
-      <div className={operationalDrawerPanelClassNames.previewContent}>{children}</div>
-      {action}
-    </div>
-  );
-}
-
-export function OperationalDrawerPreviewSummary({
-  blockers,
-  statusLabel,
-  summary,
-}: Readonly<{
-  blockers: readonly string[];
-  statusLabel: string;
-  summary: string;
-}>): JSX.Element {
-  return (
-    <>
-      <OperationalDrawerSectionKicker>{statusLabel}</OperationalDrawerSectionKicker>
-      <p className={operationalDrawerPanelClassNames.previewSummary}>{summary}</p>
-      {blockers.length > 0 ? (
-        <div className={operationalDrawerPanelClassNames.previewBlockers}>
-          {blockers.map((blocker) => (
-            <OperationalDrawerInlineToken
-              key={blocker}
-              variant="code"
-              dataSlot="bottom-operational-preview-blocker"
-            >
-              {blocker}
-            </OperationalDrawerInlineToken>
-          ))}
-        </div>
-      ) : null}
-    </>
-  );
-}
-
-export function OperationalDrawerPrimaryAction({
-  children,
-  dataSlot,
-  disabled,
-  onClick,
-}: Readonly<{
-  children: ReactNode;
-  dataSlot: string;
-  disabled: boolean;
-  onClick: () => void;
-}>): JSX.Element {
-  return (
-    <Button
-      type="button"
-      variant="outline"
-      size="sm"
-      data-slot={dataSlot}
-      disabled={disabled}
-      onClick={onClick}
-    >
-      {children}
-    </Button>
-  );
 }
 
 export function OperationalDrawerSecondaryAction(

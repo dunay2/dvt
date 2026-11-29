@@ -2,6 +2,7 @@
 import { create } from 'zustand';
 
 import type { ProjectCanvasDocument } from './canvasProjectCanvasLifecycle';
+import type { CanvasShellCanvasCommands } from './canvasShell.types';
 
 export type CanvasModelView = 'semantic' | 'sql';
 export type CanvasModelBrowserContribution = Readonly<{
@@ -14,7 +15,9 @@ export type CanvasModelBrowserContribution = Readonly<{
 export type CanvasWorkspaceMenuContribution = Readonly<{
   activeCanvas?: ProjectCanvasDocument | null;
   canvasDocuments?: readonly ProjectCanvasDocument[];
-  onSelectCanvas?: (canvasId: string) => void;
+  documentScope?: string;
+  onAddCanvas?: (title: string) => void;
+  onSelectCanvas?: CanvasShellCanvasCommands['onSelectCanvas'];
   canExportProjectSnapshot: boolean;
   canImportProjectSnapshot: boolean;
   canOpenProjectCode?: boolean;

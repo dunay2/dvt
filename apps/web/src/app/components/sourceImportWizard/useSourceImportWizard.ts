@@ -59,12 +59,12 @@ import {
 
 interface UseSourceImportWizardParams {
   open: boolean;
-  canvasId: string;
+  canvasId?: string;
   warehouseSourceImport: IWarehouseSourceImportPort;
   sourceImportOptions: readonly SourceImportOptionContribution[];
   onComplete?: (result: ImportSourcesResult) => void;
   onConnectionRenamed?: (connection: WarehouseConnection) => void | Promise<void>;
-  onClose: () => void;
+  onClose?: () => void;
   entry?: SourceImportWizardEntry;
 }
 
@@ -148,7 +148,9 @@ export function useSourceImportWizard({
   const entryScope = useRef({ entry, contextKey });
   if (entryScope.current.entry !== entry) entryScope.current = { entry, contextKey };
   const currentEntry =
-    entryScope.current.contextKey === contextKey ? entry : DEFAULT_SOURCE_IMPORT_ENTRY;
+    entry.intent === 'manage-connections' || entryScope.current.contextKey === contextKey
+      ? entry
+      : DEFAULT_SOURCE_IMPORT_ENTRY;
   const initialWizardState = useMemo(
     () =>
       initializeSourceImportEntry(
@@ -516,6 +518,7 @@ export function useSourceImportWizard({
         { name }
       );
       await connectionCache.acceptReceipt(commandScope, connection);
+      await connectionCache.refreshRenamedProjections();
       if (!isCurrentRequest()) return;
       await onConnectionRenamed?.(connection);
       if (!isCurrentRequest()) return;
@@ -547,6 +550,7 @@ export function useSourceImportWizard({
   };
 
   const canImport =
+    canvasId != null &&
     currentEntry.intent === 'import-sources' &&
     state.selectedConnection != null &&
     catalogueState.status === 'succeeded' &&
@@ -608,7 +612,7 @@ export function useSourceImportWizard({
   };
 
   const handleComplete = () => {
-    onClose();
+    onClose?.();
     setState(initialWizardState);
   };
 

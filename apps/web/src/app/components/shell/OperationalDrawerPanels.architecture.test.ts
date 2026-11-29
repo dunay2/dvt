@@ -41,7 +41,7 @@ describe('Operational drawer architecture', () => {
     expect(panelsSource).toContain("from './OperationalDrawerPanelPrimitives'");
     expect(panelsSource).toContain('OperationalDrawerPanelSurface');
     expect(panelsSource).toContain('OperationalDrawerProblemItem');
-    expect(panelsSource).toContain('OperationalDrawerPreviewLayout');
+    expect(panelsSource).toContain('OperationalDrawerSelectionRecoveryView');
     expect(panelsSource).not.toContain('RunControlActions');
     expect(panelsSource).not.toContain('className=');
     expect(panelsSource).not.toContain('border-amber-400/40');
@@ -50,7 +50,7 @@ describe('Operational drawer architecture', () => {
 
     expect(primitivesSource).toContain('export function OperationalDrawerPanelSurface');
     expect(primitivesSource).toContain('export function OperationalDrawerProblemItem');
-    expect(primitivesSource).toContain('export function OperationalDrawerPreviewLayout');
+    expect(primitivesSource).toContain('export function OperationalDrawerTabPanel');
     expect(primitivesSource).toContain('const operationalDrawerPanelClassNames');
     expect(primitivesSource).not.toContain('className="');
   });

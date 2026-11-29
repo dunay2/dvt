@@ -3,7 +3,7 @@
  * @decision Keep status in the shared tooltip instead of occupying header space.
  * @consequence A disabled command retains native gating and a focusable help target.
  */
-import { Play } from 'lucide-react';
+import { FileSearch, Play } from 'lucide-react';
 import { useState } from 'react';
 
 import { Button } from '../ui/button';
@@ -50,39 +50,55 @@ export function ShellRunStatusIndicator({
   const runDisabled = contribution.runs.activeRunId != null || !contribution.runs.canStartRun;
 
   return (
-    <Tooltip open={helpOpen} onOpenChange={setHelpOpen}>
-      <TooltipTrigger asChild>
-        <div
-          data-slot="shell-run-status-indicator"
-          className={styles.runStatusControl}
-          role="group"
-          tabIndex={runDisabled ? 0 : undefined}
-          aria-label={copy.canvasRunStatusTemplate.replace('{status}', statusLabel)}
-          onClick={(event) => {
-            if (!runDisabled) return;
-            // A tap has no hover; prevent Radix's click dismissal only for blocked Run help.
-            event.preventDefault();
-            setHelpOpen(true);
-          }}
-        >
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            data-slot="shell-run-command"
-            className={topAppBarClasses.menuButton}
-            disabled={runDisabled}
-            onClick={contribution.runs.onStartRun}
-            aria-label={copy.runCommand}
+    <>
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        data-slot="shell-preview-command"
+        className={topAppBarClasses.menuButton}
+        aria-label={contribution.copy.previewAction}
+        title={contribution.copy.previewAction}
+        disabled={!contribution.preview.canPreview}
+        onClick={contribution.preview.onPreviewExecutionPlan}
+      >
+        <FileSearch aria-hidden="true" className={topAppBarClasses.menuTriggerIcon} />
+        <span className={styles.runCommandLabel}>{contribution.copy.previewAction}</span>
+      </Button>
+      <Tooltip open={helpOpen} onOpenChange={setHelpOpen}>
+        <TooltipTrigger asChild>
+          <div
+            data-slot="shell-run-status-indicator"
+            className={styles.runStatusControl}
+            role="group"
+            tabIndex={runDisabled ? 0 : undefined}
+            aria-label={copy.canvasRunStatusTemplate.replace('{status}', statusLabel)}
+            onClick={(event) => {
+              if (!runDisabled) return;
+              // A tap has no hover; prevent Radix's click dismissal only for blocked Run help.
+              event.preventDefault();
+              setHelpOpen(true);
+            }}
           >
-            <Play aria-hidden="true" className={topAppBarClasses.menuTriggerIcon} />
-            <span className={styles.runCommandLabel}>{copy.runCommand}</span>
-          </Button>
-        </div>
-      </TooltipTrigger>
-      <TooltipContent side="bottom" sideOffset={6} className={styles.runStatusTooltip}>
-        {statusLabel}
-      </TooltipContent>
-    </Tooltip>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              data-slot="shell-run-command"
+              className={topAppBarClasses.menuButton}
+              disabled={runDisabled}
+              onClick={contribution.runs.onStartRun}
+              aria-label={copy.runCommand}
+            >
+              <Play aria-hidden="true" className={topAppBarClasses.menuTriggerIcon} />
+              <span className={styles.runCommandLabel}>{copy.runCommand}</span>
+            </Button>
+          </div>
+        </TooltipTrigger>
+        <TooltipContent side="bottom" sideOffset={6} className={styles.runStatusTooltip}>
+          {statusLabel}
+        </TooltipContent>
+      </Tooltip>
+    </>
   );
 }

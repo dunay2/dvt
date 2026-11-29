@@ -20,7 +20,7 @@ import { exportProjectSnapshot } from '../../../src/app/views/canvas/canvasProje
 import { runPublicationSampleCopy } from '../../../src/app/views/runs/runPublicationSampleCopy';
 import { buildCanvasAuthoringDraft } from '../../support/canvasDrafts/buildCanvasAuthoringDraft';
 import {
-  clickPreviewExecutionPlanFromOperationalDrawer,
+  clickPreviewExecutionPlan,
   getVisibleCanvasNode,
   selectCanvasClosure,
 } from '../../support/canvasExecutionSelection';
@@ -329,7 +329,7 @@ describe('N-input DVT Run live', () => {
       request.continue();
     }).as('joinPreview');
     selectCanvasClosure([transform.id]);
-    clickPreviewExecutionPlanFromOperationalDrawer();
+    clickPreviewExecutionPlan();
     cy.wait('@joinPreview', { timeout: 30_000 }).then(({ response }) => {
       expect(response?.statusCode).to.equal(200);
       const preview = response?.body as {

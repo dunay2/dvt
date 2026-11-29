@@ -39,7 +39,8 @@ function resolveProviderPresentation(provider: string | null): SourceProviderPre
 export function SourceNodeWorkbenchHeaderIdentity({
   node,
   identityControl,
-}: Readonly<{ node: CanonicalNode; identityControl?: ReactNode }>): JSX.Element {
+  kindLabel,
+}: Readonly<{ node: CanonicalNode; identityControl?: ReactNode; kindLabel: string }>): JSX.Element {
   const metadata = metadataOf(node);
   const connectedSourceRef = ConnectedSourceRefSchema.safeParse(metadata.connectedSourceRef);
   const provider = connectedSourceRef.success
@@ -75,7 +76,7 @@ export function SourceNodeWorkbenchHeaderIdentity({
           {node.name}
         </h2>
         <p className={cn(styles.subtitle, inspectorVisualClasses.contextPanelSubtitle)}>
-          {node.kind}
+          <span data-slot="canvas-node-workbench-kind">{kindLabel}</span>
           {providerPresentation != null ? (
             <>
               {' '}

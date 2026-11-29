@@ -8,9 +8,8 @@ import type { OperationalDrawerSelectionRecoveryMessages } from './operationalDr
 import type { CanvasDataSample } from '../../ports/canvasDataSample';
 import type { ReactNode } from 'react';
 
-export type OperationalDrawerBuiltInTabId = 'preview' | 'data' | 'semantic';
 export type OperationalDrawerDataTabId = `data:${string}`;
-export type OperationalDrawerTabId = OperationalDrawerBuiltInTabId | OperationalDrawerDataTabId;
+export type OperationalDrawerTabId = 'data' | OperationalDrawerDataTabId;
 
 export type OperationalDrawerDataSample =
   | Readonly<{ status: 'idle' }>
@@ -54,10 +53,7 @@ export type OperationalDrawerContribution = Readonly<{
   copy: Readonly<{
     problemsAriaLabel: string;
     noProblemsMessage: string;
-    previewAriaLabel: string;
     previewAction: string;
-    previewReadyStatus: string;
-    previewBlockedStatus: string;
     dataAriaLabel: string;
     dataIdleMessage: string;
     dataLoadingTemplate: string;
@@ -89,8 +85,6 @@ export type OperationalDrawerContribution = Readonly<{
   }>;
   preview: Readonly<{
     status: 'ready' | 'blocked';
-    summary: string;
-    blockers: readonly string[];
     canPreview: boolean;
     onPreviewExecutionPlan: () => void;
     selectionRecovery: Readonly<{

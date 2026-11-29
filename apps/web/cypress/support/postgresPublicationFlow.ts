@@ -11,7 +11,7 @@ import {
 import { APPLICATION_LANGUAGE_STORAGE_KEY } from '../../src/app/stores/applicationLanguageStore';
 
 import {
-  clickPreviewExecutionPlanFromOperationalDrawer,
+  clickPreviewExecutionPlan,
   clickCanvasAddCatalogAction,
   clickCanvasContextMenuAction,
   openCanvasContextMenuAt,
@@ -123,7 +123,7 @@ export function runPublicationModel(
   let planSha = '';
   cy.intercept('POST', '**/plans/preview').as('publicationPreview');
   selectCanvasClosure([modelId]);
-  clickPreviewExecutionPlanFromOperationalDrawer();
+  clickPreviewExecutionPlan();
   cy.wait('@publicationPreview', { timeout: 30_000 }).then(({ request, response }) => {
     expect(request.body).not.to.have.property('graphSource');
     expect(request.body.selection).to.deep.equal({ mode: 'upstream', nodeIds: [modelId] });

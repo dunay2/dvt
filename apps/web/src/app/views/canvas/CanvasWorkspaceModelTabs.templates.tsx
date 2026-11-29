@@ -22,6 +22,7 @@ export function CanvasWorkspaceModelTabsTemplate({
     tabId: string;
     panelId: string;
     label: string;
+    unavailable?: boolean;
     close?: Readonly<{ label: string; action: () => void }>;
   }>[];
   activeKey: string;
@@ -52,6 +53,7 @@ export function CanvasWorkspaceModelTabsTemplate({
               value={item.key}
               id={item.tabId}
               aria-controls={item.panelId}
+              aria-disabled={item.unavailable || undefined}
               data-slot={canvasWorkspaceTabs[item.kind].tabId}
               title={item.label}
               aria-keyshortcuts={item.close == null ? undefined : 'Delete'}

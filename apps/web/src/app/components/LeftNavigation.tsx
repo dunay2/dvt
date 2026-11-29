@@ -31,6 +31,7 @@ export function LeftNavigationRail({
   const items = [...navigationModel.primaryItems, ...navigationModel.footerItems];
   const canvasItem = items.find((item) => item.to === '/canvas');
   const adminItem = items.find((item) => item.to === '/admin');
+  const projectsItem = items.find((item) => item.to === '/projects');
   const costItem = items.find((item) => item.to === '/cost');
   const routeActiveOverride = operationalView == null ? undefined : false;
   const renderDestination = (item: ShellNavigationItem): JSX.Element => {
@@ -89,7 +90,7 @@ export function LeftNavigationRail({
             )}
             <div className={cn(styles.nav, styles.destinations)}>
               {items
-                .filter((item) => item !== canvasItem && item !== adminItem && item !== costItem)
+                .filter((item) => ![canvasItem, adminItem, costItem, projectsItem].includes(item))
                 .map(renderDestination)}
             </div>
             {onOperationalViewChange == null ? null : (
@@ -115,6 +116,7 @@ export function LeftNavigationRail({
             />
           )}
           <ShellProjectMenu copy={copy} />
+          {projectsItem == null ? null : renderDestination(projectsItem)}
           <ShellAbout copy={copy} />
         </div>
       </TooltipProvider>

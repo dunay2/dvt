@@ -4,7 +4,7 @@ import type { Interception } from 'cypress/types/net-stubbing';
 
 import { APPLICATION_LANGUAGE_STORAGE_KEY } from '../../../src/app/stores/applicationLanguageStore';
 import {
-  clickPreviewExecutionPlanFromOperationalDrawer,
+  clickPreviewExecutionPlan,
   getVisibleCanvasNode,
   selectCanvasClosure,
 } from '../../support/canvasExecutionSelection';
@@ -304,7 +304,7 @@ describe('Protected model save and readiness', () => {
     changeAndReadSavedType('view');
     visitSavedModel('view');
     selectCanvasClosure(['dvt-transform-1']);
-    clickPreviewExecutionPlanFromOperationalDrawer();
+    clickPreviewExecutionPlan();
     cy.wait('@preview', { timeout: 30_000 }).then(({ response }) => {
       expect(response?.statusCode).to.equal(422);
       expect(response?.body.error.details.rejection.cause).to.equal(
@@ -319,14 +319,16 @@ describe('Protected model save and readiness', () => {
       .contains('button', /^(Close|Cerrar)$/)
       .click();
     changeAndReadSavedType('ephemeral');
-    cy.get('[data-slot="bottom-operational-drawer"]')
+    cy.get('#shell-operational-problems').click();
+    cy.get('[data-slot="bottom-operational-drawer-problems"]')
       .should('not.contain.text', 'The current materialization blocks execution')
       .and('not.contain.text', 'Authorization denied');
+    cy.get('#shell-operational-problems').click();
     visitSavedModel('ephemeral');
     changeAndReadSavedType('table');
     visitSavedModel('table');
     selectCanvasClosure(['dvt-transform-1']);
-    clickPreviewExecutionPlanFromOperationalDrawer();
+    clickPreviewExecutionPlan();
     cy.wait('@preview', { timeout: 30_000 }).then(({ response }) => {
       expect(response?.statusCode).to.equal(422);
       expect(response?.body.error.details.rejection.cause).to.equal(

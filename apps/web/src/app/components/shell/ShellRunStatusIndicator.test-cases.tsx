@@ -3,11 +3,6 @@
  * Why: each suite protects one presentation contract.
  * Corner: existing negative paths and focus assertions remain intact.
  */
-/**
- * Owned concern: verify Run readiness help and command admission.
- * Why: each suite protects one presentation contract.
- * Corner: existing negative paths and focus assertions remain intact.
- */
 import { fireEvent, waitFor } from '@testing-library/dom';
 import { act } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -18,6 +13,23 @@ import { buildCanvasRunContribution } from './shellRunContribution.test-fixtures
 
 describe('Run readiness help and command admission', () => {
   const shell = createShellTopBarHarness();
+
+  it.each([true, false])(
+    'admits preview once from the header when allowed: %s',
+    async (canPreview) => {
+      const contribution = buildCanvasRunContribution();
+      useOperationalDrawerContributionStore.setState({
+        contribution: { ...contribution, preview: { ...contribution.preview, canPreview } },
+      });
+      await act(async () => shell.root.render(shell.render('/canvas')));
+      const action = shell.container.querySelector<HTMLButtonElement>(
+        '[data-slot="shell-preview-command"]'
+      );
+      expect(action?.disabled).toBe(!canPreview);
+      await act(async () => action!.click());
+      expect(contribution.preview.onPreviewExecutionPlan).toHaveBeenCalledTimes(canPreview ? 1 : 0);
+    }
+  );
 
   // The reason must remain discoverable without occupying header space or enabling Run.
   it('shows blocked Run readiness on focus without rendering a persistent header label', async () => {
@@ -90,10 +102,7 @@ describe('Run readiness help and command admission', () => {
     const onStartRun = vi.fn();
     useOperationalDrawerContributionStore.setState({
       contribution: buildCanvasRunContribution({
-        tabs: [
-          { id: 'preview', label: 'Preview', count: null },
-          { id: 'data', label: 'Data', count: null },
-        ],
+        tabs: [{ id: 'data', label: 'Data', count: null }],
         runs: {
           activeRunId: null,
           canStartRun: true,
@@ -102,8 +111,6 @@ describe('Run readiness help and command admission', () => {
         },
         preview: {
           status: 'ready',
-          summary: 'Preview ready.',
-          blockers: [],
           canPreview: true,
           onPreviewExecutionPlan: vi.fn(),
           selectionRecovery: null,

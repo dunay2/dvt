@@ -20,10 +20,7 @@ function buildCanvasOperationalDrawerContribution(
     copy: {
       problemsAriaLabel: 'Canvas problems',
       noProblemsMessage: 'No current Canvas problems.',
-      previewAriaLabel: 'Canvas execution preview',
       previewAction: 'Create Execution Preview',
-      previewReadyStatus: 'Preview ready',
-      previewBlockedStatus: 'Preview blocked',
       dataAriaLabel: 'Source data sample',
       dataIdleMessage: 'Open a source sample.',
       dataLoadingTemplate: 'Loading {nodeName}.',
@@ -43,7 +40,7 @@ function buildCanvasOperationalDrawerContribution(
       tabsAriaLabel: 'Canvas operational drawer',
       severity: { info: 'Info', warning: 'Warning', error: 'Error' },
     },
-    tabs: [{ id: 'preview', label: 'Preview', count: 1 }],
+    tabs: [],
     problems: {
       items: [
         {
@@ -62,8 +59,6 @@ function buildCanvasOperationalDrawerContribution(
     },
     preview: {
       status: 'blocked',
-      summary: 'Preview required before running.',
-      blockers: ['Execution Preview integrity'],
       canPreview: true,
       onPreviewExecutionPlan: vi.fn(),
       selectionRecovery: null,
@@ -283,18 +278,8 @@ describe('OperationalDrawerPanels', () => {
     expect(onRefresh).not.toHaveBeenCalled();
   });
 
-  it('renders Problems and Preview from the route contribution', async () => {
-    const onPreviewExecutionPlan = vi.fn();
-    const contribution = buildCanvasOperationalDrawerContribution({
-      preview: {
-        status: 'blocked',
-        summary: 'Preview required before running.',
-        blockers: ['Execution Preview integrity'],
-        canPreview: true,
-        onPreviewExecutionPlan,
-        selectionRecovery: null,
-      },
-    });
+  it('shows the blocked preview once in Problems', async () => {
+    const contribution = buildCanvasOperationalDrawerContribution();
 
     await act(async () => {
       root.render(<BottomOperationalProblemsPanel contribution={contribution} />);
@@ -308,35 +293,9 @@ describe('OperationalDrawerPanels', () => {
     ).toBe('Warning');
 
     await act(async () => {
-      root.render(<BottomOperationalDrawerBody activeTab="preview" contribution={contribution} />);
+      root.render(<BottomOperationalDrawerBody activeTab={null} contribution={contribution} />);
     });
-
-    expect(container.textContent).toContain('Preview required before running.');
-    expect(
-      container.querySelector('[data-slot="bottom-operational-preview-blocker"]')?.textContent
-    ).toBe('Execution Preview integrity');
-    expect(container.textContent).not.toContain('plan_integrity');
-
-    const previewPanel = container.querySelector<HTMLElement>(
-      '#bottom-operational-drawer-panel-preview'
-    );
-    expect(previewPanel?.getAttribute('role')).toBe('tabpanel');
-    expect(previewPanel?.getAttribute('aria-labelledby')).toBe(
-      'bottom-operational-drawer-tab-preview'
-    );
-    expect(previewPanel?.hidden).toBe(false);
-
-    const previewButton = container.querySelector<HTMLButtonElement>(
-      '[data-slot="bottom-operational-preview-action"]'
-    );
-    expect(previewButton).not.toBeNull();
-    expect(previewButton?.textContent).toContain('Create Execution Preview');
-
-    await act(async () => {
-      fireEvent.click(previewButton!);
-    });
-
-    expect(onPreviewExecutionPlan).toHaveBeenCalledTimes(1);
+    expect(container.textContent).toBe('');
   });
 
   it('renders no drawer content without a route contribution', async () => {
@@ -354,7 +313,6 @@ function buildReadySourceSampleContribution(
 ): OperationalDrawerContribution {
   return buildCanvasOperationalDrawerContribution({
     tabs: [
-      { id: 'preview', label: 'Preview', count: null },
       {
         id: 'data:orders',
         label: 'orders',

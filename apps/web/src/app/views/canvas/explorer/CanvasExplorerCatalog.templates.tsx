@@ -96,11 +96,16 @@ function CanvasExplorerModelRow({
   const activation = useCanvasNodeActivation(unavailable ? undefined : () => onSelect(item.id));
   const draggable = !unavailable && item.draggable !== false && onDragStart != null;
   const detailsId = `${id}-${encodeURIComponent(item.id)}-details`;
-  const sourceId = `${id}-${encodeURIComponent(item.id)}-source`;
+  const kindId = `${id}-${encodeURIComponent(item.id)}-kind`;
   const formatId = `${id}-${encodeURIComponent(item.id)}-format`;
   const sqlFile = item.definitionFormat === 'sql';
   const badges = [
-    { present: item.isSource, id: sourceId, className: styles.property, label: copy.source },
+    {
+      present: item.resourceKind != null,
+      id: kindId,
+      className: styles.property,
+      label: item.resourceKind && copy[item.resourceKind],
+    },
     { present: sqlFile, id: formatId, className: styles.format, label: copy.sql },
     {
       present: item.publicationState === 'draft',

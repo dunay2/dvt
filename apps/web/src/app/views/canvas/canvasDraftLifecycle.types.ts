@@ -156,7 +156,7 @@ export type CanvasDraftLifecycle = {
   >;
   reloadLatestDraft: () => void;
   handleCreateCanvasDocument: (command: CanvasCreateCanvasDocumentCommand) => Promise<void>;
-  handleSelectCanvasDocument: (canvasId: string) => Promise<void>;
+  handleSelectCanvasDocument: (canvasId: string, onSelected?: () => void) => Promise<void>;
   canCreateCanvasDocument: boolean;
   canExportProjectSnapshot: boolean;
   canImportProjectSnapshot: boolean;

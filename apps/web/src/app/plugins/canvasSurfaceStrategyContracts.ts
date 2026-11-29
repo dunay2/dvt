@@ -42,7 +42,7 @@ export type CanvasNodeWorkbenchSurfacePolicy = {
 
 export type CanvasOperationalDrawerSurfacePolicy = {
   placement: 'bottom-drawer';
-  tabs: readonly ('preview' | 'data' | 'semantic')[];
+  tabs: readonly 'data'[];
 };
 
 export type CanvasSurfaceStrategy = Readonly<{
@@ -61,5 +61,5 @@ export const contextualCanvasGlobalNavigationPolicy: CanvasGlobalNavigationPolic
 
 export const contextualCanvasOperationalDrawerPolicy: CanvasOperationalDrawerSurfacePolicy = {
   placement: 'bottom-drawer',
-  tabs: ['preview', 'data'],
+  tabs: ['data'],
 };

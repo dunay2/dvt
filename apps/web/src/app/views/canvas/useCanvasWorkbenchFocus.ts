@@ -8,6 +8,22 @@ type WorkbenchOpener = Readonly<{
   fallbackNodeId?: string;
 }>;
 
+export function focusAfterCanvasNavigation(selector: string): void {
+  const previous = document.activeElement;
+  window.requestAnimationFrame(() => {
+    if (document.activeElement !== previous && document.activeElement !== document.body) return;
+    document.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });
+  });
+}
+
+function findWorkbenchOpener(opener: WorkbenchOpener | null) {
+  if (opener == null) return null;
+  if (opener.element?.isConnected) return opener.element;
+  const node = findCanvasGraphNodeElement(opener.fallbackNodeId ?? null);
+  if (node != null || opener.fallbackSelector == null) return node;
+  return document.querySelector<HTMLElement>(opener.fallbackSelector);
+}
+
 export function useCanvasWorkbenchFocus() {
   const openerRef = useRef<WorkbenchOpener | null>(null);
   const capture = useCallback((fallbackSelector?: string, fallbackNodeId?: string) => {
@@ -17,28 +33,14 @@ export function useCanvasWorkbenchFocus() {
       fallbackNodeId,
     };
   }, []);
-  const enter = useCallback((selector: string) => {
-    const previous = document.activeElement;
-    window.requestAnimationFrame(() => {
-      if (document.activeElement !== previous && document.activeElement !== document.body) return;
-      document.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });
-    });
-  }, []);
   const restore = useCallback(() => {
     const opener = openerRef.current;
     openerRef.current = null;
     window.requestAnimationFrame(() => {
-      const target =
-        opener?.element?.isConnected === true
-          ? opener.element
-          : (findCanvasGraphNodeElement(opener?.fallbackNodeId ?? null) ??
-            (opener?.fallbackSelector == null
-              ? null
-              : document.querySelector<HTMLElement>(opener.fallbackSelector)));
-      target?.focus({ preventScroll: true });
+      findWorkbenchOpener(opener)?.focus({ preventScroll: true });
     });
   }, []);
-  return { capture, enter, restore };
+  return { capture, enter: focusAfterCanvasNavigation, restore };
 }
 
 /** Recover only focus lost to a removed control, including the portalled session footer. */
@@ -46,12 +48,8 @@ export function useCanvasWorkbenchFocusRecovery() {
   const ref = useRef<HTMLDivElement>(null);
   const focused = useRef<HTMLElement | null>(null);
   useLayoutEffect(() => {
-    if (
-      focused.current == null ||
-      focused.current.isConnected ||
-      document.activeElement !== document.body
-    )
-      return;
+    if (focused.current?.isConnected !== false) return;
+    if (document.activeElement !== document.body) return;
     const scope = ref.current;
     if (scope == null || scope.closest('[inert]') != null) return;
     const target =

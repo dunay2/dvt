@@ -190,10 +190,14 @@ describe('Projects management', () => {
     stubProjectManagement();
     visitWithE2eWorkspaceSession('/canvas');
 
-    cy.get('[data-slot="shell-workspace-menu-trigger"]').click();
-    cy.contains('[role="menuitem"]', /Manage projects|Gestionar proyectos/).click();
+    cy.get('[data-slot="left-navigation-rail"] a[href="/projects"]').should('be.visible').click();
     cy.location('pathname').should('eq', '/projects');
 
+    cy.get('[data-slot="left-navigation-rail"] a[href="/projects"]').should(
+      'have.attr',
+      'aria-current',
+      'page'
+    );
     const screen = '[data-slot="projects-screen"]';
     cy.get(screen).find('[data-slot="projects-empty-connections"]').should('exist');
     cy.get(screen).contains('button', ALTERNATE_PROJECT.projectName).click();
@@ -204,9 +208,13 @@ describe('Projects management', () => {
 
     cy.get(screen).find('select').select('test');
     cy.get(screen)
-      .contains('button', /Open project|Abrir proyecto/)
+      .contains('button', /Activate environment|Activar entorno/)
       .click();
-    cy.location('pathname').should('eq', '/canvas');
+    cy.location('pathname').should('eq', '/projects');
+    cy.contains('[role="tab"]', /Connections|Conexiones/).click();
+    cy.get('[data-slot="project-manage-connections"]').click();
+    cy.get('[data-slot="source-import-workspace"]').should('be.visible');
+    cy.location('pathname').should('eq', '/projects');
     cy.get('[data-slot="shell-workspace-menu-trigger"]')
       .invoke('attr', 'aria-label')
       .should('include', ALTERNATE_PROJECT.projectName);

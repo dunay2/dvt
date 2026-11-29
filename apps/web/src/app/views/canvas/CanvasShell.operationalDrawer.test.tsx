@@ -58,13 +58,12 @@ describe('CanvasShell operational drawer registration', () => {
     expect(contribution).toMatchObject({
       source: 'canvas',
       title: 'Canvas operations',
-      tabs: [{ id: 'preview', label: 'Preview' }],
+      tabs: [],
       runs: {
         activeRunId: 'run-42',
       },
       preview: {
         status: 'blocked',
-        summary: canvasViewCopy.planStatusPreviewRequiredMessage,
       },
     });
     expect(contribution?.problems.items).toEqual([
@@ -264,17 +263,10 @@ function expectModelDrawerDisposition(
   position: { x: number; y: number }
 ): void {
   expect(document.querySelector('[data-slot="canvas-model-editor"]')).not.toBeNull();
-  expect(
-    useOperationalDrawerContributionStore
-      .getState()
-      .contribution?.tabs.some((tab) => tab.id === 'semantic')
-  ).toBe(false);
   expect(projectedNode?.position).toBe(position);
-  expect(
-    useOperationalDrawerContributionStore
-      .getState()
-      .contribution?.tabs.filter((tab) => tab.id === 'data:operation')
-  ).toEqual([expect.objectContaining({ id: 'data:operation', label: 'Data' })]);
+  expect(useOperationalDrawerContributionStore.getState().contribution?.tabs).toEqual([
+    expect.objectContaining({ id: 'data:operation', label: 'Data' }),
+  ]);
 }
 
 function buildLateTransformSample(transformNodeId: string): TransformDataSampleResponse {

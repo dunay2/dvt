@@ -2,7 +2,7 @@ import { QueryClient } from '@tanstack/react-query';
 import { describe, expect, it, vi } from 'vitest';
 
 import { queryKeys } from '../../queries/queryKeys';
-import { refreshConnectionIdentityProjections } from './CanvasSourceImportDialogHost';
+import { refreshConnectionIdentityProjections } from '../../queries/warehouseConnectionQueries';
 
 describe('CanvasSourceImportDialogHost connection identity refresh', () => {
   it('invalidates both active graph authority families after a connection rename', async () => {

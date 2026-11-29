@@ -89,28 +89,29 @@ authenticated users who have tenant scope but no effective project/workspace.
 
 ### Projects management
 
-The project folder opens the protected `/projects` surface from its existing menu.
+The project folder in the navigation rail links directly to the protected `/projects` surface.
+The adjacent project options menu holds the commands for the current workspace.
 The page uses `ListProjects` for project identity and `CreateProject` through the
 existing creation dialog. Browsing a project changes only the visible detail.
-Opening an environment uses `SelectWorkspaceScope`, and Canvas opens after the
-scope command returns an accepted receipt. Recent selection is a bounded browser
+Activating an environment uses `SelectWorkspaceScope`. Its accepted receipt updates
+the active scope and enables management inside the current Projects detail. Recent selection is a bounded browser
 preference projected against the current catalog and grants.
 
 ```mermaid
 flowchart LR
-  Menu[Project menu] --> Page[Projects]
+  Folder[Project folder in navigation rail] --> Page[Projects]
   Catalog[ListProjects] --> Page
   Page --> Detail[Inspect selected project]
   Grants[Granted workspace scopes] --> Detail
-  Detail --> Open[Open chosen environment]
+  Detail --> Open[Activate granted environment]
   Open --> Selection[SelectWorkspaceScope]
-  Selection -->|Accepted| Canvas[Canvas]
+  Selection -->|Accepted| Detail
   Detail -->|Exact active environment| Data[Workspace files and warehouse connections]
 ```
 
-The repository view reads the workspace file catalog for dbt configuration and
-links to Code. The connections view reads the active environment and links to
-Canvas for management. Pending, failed and empty catalogues have distinct
+The Repository and Connections panels use existing workspace-scoped ports in the
+selected project detail. Connection management uses the protected list, create,
+rename and test operations. Pending, failed and empty catalogues have distinct
 presentation. An inactive environment does not trigger requests that would
 otherwise use the ambient workspace. Same project IDs in separate organizations
 remain separate identities. The existing selector and snapshot commands remain

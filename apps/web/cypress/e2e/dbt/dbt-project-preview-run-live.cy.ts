@@ -9,7 +9,7 @@
 import { APPLICATION_LANGUAGE_STORAGE_KEY } from '../../../src/app/stores/applicationLanguageStore';
 import {
   clickButtonNatively,
-  clickPreviewExecutionPlanFromOperationalDrawer,
+  clickPreviewExecutionPlan,
   openCanvasNodeOperations,
   selectCanvasClosure,
 } from '../../support/canvasExecutionSelection';
@@ -245,7 +245,7 @@ describe('dbt project file Preview and Run live vertical', () => {
       .and('contain.text', 'Order Summary');
     selectCanvasClosure([SUMMARY_MODEL_UNIQUE_ID]);
 
-    clickPreviewExecutionPlanFromOperationalDrawer();
+    clickPreviewExecutionPlan();
 
     cy.wrap(null, { timeout: 60_000 }).should(() => {
       const previewRequest = observedRequests.find(

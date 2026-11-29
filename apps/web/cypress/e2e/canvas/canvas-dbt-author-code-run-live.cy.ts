@@ -10,7 +10,7 @@ import { canvasViewCopy } from '../../../src/app/views/canvas/copy';
 import { resolveCodeViewCopy } from '../../../src/app/views/code/codeViewCopy';
 import {
   clickButtonNatively,
-  clickPreviewExecutionPlanFromOperationalDrawer,
+  clickPreviewExecutionPlan,
 } from '../../support/canvasExecutionSelection';
 import { replaceLiveWorkspaceFile } from '../../support/dbtProjectLive';
 import { seedLiveSelectedClosureDraft } from '../../support/liveCanvasDraftAuthoring';
@@ -214,7 +214,7 @@ describe('Canvas dbt authoring Code and Run live protected runtime', () => {
     closeNodeWorkbench();
     cy.get('.react-flow__node[data-id="orders_model"]').should('contain.text', 'Payments Model');
 
-    clickPreviewExecutionPlanFromOperationalDrawer();
+    clickPreviewExecutionPlan();
     cy.get('[data-testid="plan-preview-modal"]', { timeout: 30_000 }).should('be.visible');
     cy.contains(canvasViewCopy.planPreviewIdentityTitle).should('be.visible');
     cy.contains(canvasViewCopy.planPreviewPersistenceTitle).scrollIntoView().should('be.visible');
@@ -318,7 +318,7 @@ describe('Canvas dbt authoring Code and Run live protected runtime', () => {
     cy.get('[data-slot="canvas-code-workspace-surface"]').should('not.be.visible');
 
     replaceLiveWorkspaceFile(workingTreePath, EXTERNAL_MODEL_SQL);
-    clickPreviewExecutionPlanFromOperationalDrawer();
+    clickPreviewExecutionPlan();
     cy.contains(
       canvasViewCopy.planGraphModelSqlDivergenceMessageTemplate.replace('{path}', workingTreePath),
       { timeout: 30_000 }

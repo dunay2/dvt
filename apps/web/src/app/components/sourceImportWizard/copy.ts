@@ -46,6 +46,7 @@ const EN_COPY = {
   },
   selectConnectionError: 'Please select a connection',
   selectAtLeastOneObjectError: 'Select at least one importable source object.',
+  accessDenied: 'You do not have permission to perform this action.',
   loadConnectionsError: 'Failed to load warehouse connections.',
   loadSourceObjectsError: 'Failed to load source objects.',
   retryCatalogueAction: 'Retry catalogue',
@@ -281,6 +282,7 @@ const ES_COPY = {
   },
   selectConnectionError: 'Selecciona una conexión',
   selectAtLeastOneObjectError: 'Selecciona al menos un objeto de origen importable.',
+  accessDenied: 'No tienes permiso para realizar esta acción.',
   loadConnectionsError: 'No se pudieron cargar las conexiones del warehouse.',
   loadSourceObjectsError: 'No se pudieron cargar los objetos de origen.',
   retryCatalogueAction: 'Reintentar catálogo',
@@ -502,32 +504,21 @@ export function resolveSourceImportFailureMessage(
     return null;
   }
 
-  switch (failure.code) {
-    case 'select-connection':
-      return copy.selectConnectionError;
-    case 'load-connections':
-      return copy.loadConnectionsError;
-    case 'load-source-objects':
-      return copy.loadSourceObjectsError;
-    case 'match-dbt-source-tables':
-      return copy.matchDbtSourceTablesError;
-    case 'test-connection':
-      return copy.connection.testError;
-    case 'create-connection-validation':
-      return copy.connection.createValidationError;
-    case 'create-connection-credential-reference':
-      return copy.connection.createCredentialRefError;
-    case 'create-connection':
-      return copy.connection.createError;
-    case 'rename-connection-validation':
-      return copy.connection.renameValidationError;
-    case 'connection-name-conflict':
-      return copy.connection.duplicateNameError;
-    case 'rename-connection':
-      return copy.connection.renameError;
-    case 'import-sources':
-      return copy.importError;
-  }
+  return {
+    'access-denied': copy.accessDenied,
+    'select-connection': copy.selectConnectionError,
+    'load-connections': copy.loadConnectionsError,
+    'load-source-objects': copy.loadSourceObjectsError,
+    'match-dbt-source-tables': copy.matchDbtSourceTablesError,
+    'test-connection': copy.connection.testError,
+    'create-connection-validation': copy.connection.createValidationError,
+    'create-connection-credential-reference': copy.connection.createCredentialRefError,
+    'create-connection': copy.connection.createError,
+    'rename-connection-validation': copy.connection.renameValidationError,
+    'connection-name-conflict': copy.connection.duplicateNameError,
+    'rename-connection': copy.connection.renameError,
+    'import-sources': copy.importError,
+  }[failure.code];
 }
 
 export function useSourceImportLocalization(): Readonly<{

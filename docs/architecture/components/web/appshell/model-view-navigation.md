@@ -169,6 +169,17 @@ changes reset that presentation and reject obsolete callbacks. Keep only the
 current scoped state, without a growing map of past projects. Opening a Model
 or receiving its file projection must not clear the current filter.
 
+Canvas documents open in the top workspace tab strip. The strip identifies them by
+project scope and document ID. The Project menu lists the saved documents, including
+those whose tabs have been closed. Opening a document reuses its tab. Creating a
+Canvas uses `CreateProjectCanvas`. Switching documents uses `SelectProjectCanvas`
+and preserves the current graph and the Model departure decision. Closing a tab
+only changes the open set. Renaming a document updates its displayed title.
+
+The execution control opens the plan preview on request. When a preview is unavailable,
+the existing Problems notice explains the reason and recovery. The lower drawer is for
+requested results such as data samples.
+
 `ListCanvasWorkbenchTabs` projects the open Model tabs in insertion order from
 the current Canvas selection session. The tab identity is the authorized Model
 context within the Canvas. Canvas and Code do not count against the limit of six

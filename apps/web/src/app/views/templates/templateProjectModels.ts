@@ -26,14 +26,15 @@ function quotedRelation(schema: string, relation: string): string {
   return [schema, relation].map((part) => '"' + part.replaceAll('"', '""') + '"').join('.');
 }
 
-function configuredRelation(node: CanonicalNode, isSource: boolean): string | undefined {
+function materializedRelation(node: CanonicalNode): string | undefined {
   const config = readDvtNodeConfig(node);
-  if (!isSource) {
-    const target = DvtTransformResultTargetV1Schema.safeParse(config.resultTarget);
-    return config.materialized !== 'ephemeral' && target.success
-      ? quotedRelation(target.data.schema, target.data.relation)
-      : undefined;
-  }
+  if (config.materialized === 'ephemeral') return undefined;
+  const target = DvtTransformResultTargetV1Schema.safeParse(config.resultTarget);
+  return target.success ? quotedRelation(target.data.schema, target.data.relation) : undefined;
+}
+
+function sourceRelation(node: CanonicalNode): string | undefined {
+  const config = readDvtNodeConfig(node);
   try {
     if (resolveEffectiveDvtConnectionRef(node)?.provider !== 'postgres') return undefined;
   } catch {
@@ -45,6 +46,37 @@ function configuredRelation(node: CanonicalNode, isSource: boolean): string | un
     readDvtString(node.metadata?.tableName) ??
     readDvtString(config.table);
   return schema && table ? quotedRelation(schema, table) : undefined;
+}
+
+type DbtResource = DbtProjectGraphProjection['nodes'][number];
+
+function dbtReference(resource: DbtResource, sources: readonly DbtResource[]): string | undefined {
+  const { name, packageName, sourceName, resourceType } = resource;
+  if (resourceType === 'model') {
+    if (resource.uniqueId !== `model.${packageName}.${name}`) return undefined;
+    return `{{ ref(${JSON.stringify(packageName)}, ${JSON.stringify(name)}) }}`;
+  }
+  if (resourceType !== 'source' || !sourceName) return undefined;
+  const matches = sources.filter((item) => item.sourceName === sourceName && item.name === name);
+  return matches.length === 1
+    ? `{{ source(${JSON.stringify(sourceName)}, ${JSON.stringify(name)}) }}`
+    : undefined;
+}
+
+function physicalReference(node: CanonicalNode | undefined, isSource: boolean): string | undefined {
+  if (!node) return undefined;
+  return isSource ? sourceRelation(node) : materializedRelation(node);
+}
+
+function referenceForDefinition(
+  identity: { canvasId: string; uniqueId: string } | undefined,
+  graphId: string | undefined,
+  byIdentity: ReadonlyMap<string, DbtResource>,
+  sources: readonly DbtResource[]
+): string | undefined {
+  if (!identity || identity.canvasId !== graphId) return undefined;
+  const resource = byIdentity.get(identity.uniqueId);
+  return resource && dbtReference(resource, sources);
 }
 
 export function projectTemplateModels(
@@ -62,7 +94,7 @@ export function projectTemplateModels(
     ...sources.map((n) => ({
       id: canvasDbtModelDefinitionId(graphId!, n.uniqueId),
       label: n.name,
-      isSource: true,
+      resourceKind: 'source' as const,
       definitionIdentity: { canvasId: graphId!, uniqueId: n.uniqueId },
     })),
   ]);
@@ -70,30 +102,15 @@ export function projectTemplateModels(
   const byIdentity = new Map(resources.map((n) => [n.uniqueId, n]));
   return catalog.map((item) => {
     const references: References = {};
-    const node = byId.get(item.id);
-    const sql = node && configuredRelation(node, !!item.isSource);
+    const isSource = item.resourceKind === 'source';
+    const sql = physicalReference(byId.get(item.id), isSource);
     if (sql) references.postgresql = sql;
-    const identity = item.definitionIdentity;
-    const dbt = identity && identity.canvasId === graphId && byIdentity.get(identity.uniqueId);
-    if (
-      dbt &&
-      dbt.resourceType === 'model' &&
-      dbt.uniqueId === `model.${dbt.packageName}.${dbt.name}`
-    ) {
-      references.dbt = `{{ ref(${JSON.stringify(dbt.packageName)}, ${JSON.stringify(dbt.name)}) }}`;
-    }
-    if (
-      dbt &&
-      dbt.resourceType === 'source' &&
-      dbt.sourceName &&
-      sources.filter((n) => n.sourceName === dbt.sourceName && n.name === dbt.name).length === 1
-    ) {
-      references.dbt = `{{ source(${JSON.stringify(dbt.sourceName)}, ${JSON.stringify(dbt.name)}) }}`;
-    }
+    const dbt = referenceForDefinition(item.definitionIdentity, graphId, byIdentity, sources);
+    if (dbt) references.dbt = dbt;
     return {
       id: item.id,
       label: item.label,
-      isSource: !!item.isSource,
+      isSource,
       context: item.description,
       references,
     };

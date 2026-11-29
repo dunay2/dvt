@@ -1,7 +1,6 @@
 /** Render the node-workbench header and container using its coordinated view state. */
 import { CircleHelp, Pencil, X } from 'lucide-react';
 
-import { resolveNodeKindRegistration } from '../../plugins/nodeTypeRegistry';
 import {
   inspectorStatusDotClasses,
   inspectorVisualClasses,
@@ -43,7 +42,11 @@ export function CanvasNodeWorkbenchPanel(props: CanvasNodeWorkbenchPanelProps): 
       <div className={inspectorVisualClasses.contextPanelHeaderRow}>
         <div className="min-w-0 flex-1">
           {node.kind === 'dvt:source' ? (
-            <SourceNodeWorkbenchHeaderIdentity node={node} identityControl={identityControl} />
+            <SourceNodeWorkbenchHeaderIdentity
+              node={node}
+              identityControl={identityControl}
+              kindLabel={controller.kindLabel}
+            />
           ) : (
             <div className="flex min-w-0 items-center gap-2">
               {identityControl}
@@ -58,7 +61,7 @@ export function CanvasNodeWorkbenchPanel(props: CanvasNodeWorkbenchPanelProps): 
                 data-slot="canvas-node-workbench-kind"
                 className={cn('shrink-0 font-mono', inspectorVisualClasses.contextPanelSubtitle)}
               >
-                {resolveNodeKindRegistration(node.kind).label}
+                {controller.kindLabel}
               </span>
             </div>
           )}

@@ -1,5 +1,5 @@
 /** Present searchable catalog rows independently of the workspace activation command. */
-import { Search } from 'lucide-react';
+import { Folder, Search } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import type { ProjectDescriptor } from '../../services/projectOnboarding/projectOnboardingService';
 import type { ProjectManagementCopy } from './projectManagementCopy';
@@ -71,8 +71,11 @@ export function ProjectManagementList({
                   aria-pressed={key === inspectedKey}
                   onClick={() => onInspect(key)}
                 >
-                  <strong>{project.name}</strong>
-                  <span>{project.tenantId}</span>
+                  <Folder aria-hidden="true" size={16} />
+                  <span className={styles.projectText}>
+                    <strong>{project.name}</strong>
+                    <span>{project.tenantId}</span>
+                  </span>
                   {key === activeKey && <span className={styles.active}>{copy.active}</span>}
                 </button>
               </li>

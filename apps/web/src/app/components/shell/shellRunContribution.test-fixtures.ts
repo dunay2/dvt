@@ -17,10 +17,7 @@ export function buildCanvasRunContribution(
     copy: {
       problemsAriaLabel: 'Canvas problems',
       noProblemsMessage: 'No current Canvas problems.',
-      previewAriaLabel: 'Canvas execution preview',
       previewAction: 'Create Execution Preview',
-      previewReadyStatus: 'Preview ready',
-      previewBlockedStatus: 'Preview blocked',
       dataAriaLabel: 'Source data sample',
       dataIdleMessage: 'Open a source sample.',
       dataLoadingTemplate: 'Loading {nodeName}.',
@@ -40,7 +37,7 @@ export function buildCanvasRunContribution(
       tabsAriaLabel: 'Canvas operational drawer',
       severity: { info: 'Info', warning: 'Warning', error: 'Error' },
     },
-    tabs: [{ id: 'preview', label: 'Preview', count: 1 }],
+    tabs: [],
     problems: {
       items: [],
     },
@@ -52,8 +49,6 @@ export function buildCanvasRunContribution(
     },
     preview: {
       status: 'blocked',
-      summary: 'Preview required before running.',
-      blockers: ['plan_integrity'],
       canPreview: true,
       onPreviewExecutionPlan: vi.fn(),
       selectionRecovery: null,

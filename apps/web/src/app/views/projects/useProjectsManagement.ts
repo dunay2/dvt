@@ -1,6 +1,5 @@
 /** Maintain Projects screen state and delegate protected project and scope operations. */
 import { useMemo, useState, useSyncExternalStore } from 'react';
-import { useNavigate } from 'react-router';
 import {
   WORKSPACE_SCOPE_SELECTION_STATUS,
   type WorkspaceScopeIdentity,
@@ -58,7 +57,6 @@ export function useProjectsManagement() {
     scopePort.getSelection,
     scopePort.getSelection
   );
-  const navigate = useNavigate();
   const copy = resolveProjectManagementCopy(useApplicationLanguageStore((state) => state.language));
   const [version, setVersion] = useState(0);
   const catalog = useManagedProjectCatalog(service, version);
@@ -94,7 +92,6 @@ export function useProjectsManagement() {
     const result = scopePort.selectWorkspaceScope(scope);
     if (result.status !== WORKSPACE_SCOPE_SELECTION_STATUS.selected) return false;
     setRecent(rememberOpenedProject(result.selectedScope, recent));
-    void navigate('/canvas');
     return true;
   }
 

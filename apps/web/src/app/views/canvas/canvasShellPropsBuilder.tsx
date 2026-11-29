@@ -198,22 +198,23 @@ export function useCanvasShellCanvasCommands({
 }: CanvasShellRouteComposerArgs): CanvasShellProps['canvasCommands'] {
   const { handleCreateCanvasDocument, handleSelectCanvasDocument } = controller;
   const kind = routeViewState.canvasDocument?.kind;
+  const saving = routeViewState.draftSaveStatus === 'saving';
   const available =
     controller.canAddCanvasDocument &&
     routeViewState.effectiveUserPermissions.canEditEdges &&
     !routeViewState.draftAccessPosture.mutationBlocked &&
-    routeViewState.draftSaveStatus !== 'saving';
+    !saving;
   const onAddCanvas = useMemo(
     () => getAddCanvasCommand(kind, available, handleCreateCanvasDocument),
     [kind, available, handleCreateCanvasDocument]
   );
   const onSelectCanvas = useCallback(
-    (canvasId: string) => {
-      void handleSelectCanvasDocument(canvasId);
+    (...args: Parameters<typeof handleSelectCanvasDocument>) => {
+      void handleSelectCanvasDocument(...args);
     },
     [handleSelectCanvasDocument]
   );
-  return { onAddCanvas, onSelectCanvas };
+  return { onAddCanvas, onSelectCanvas: saving ? undefined : onSelectCanvas };
 }
 
 export function buildCanvasShellProps(

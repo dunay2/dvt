@@ -62,8 +62,8 @@ export function useCanvasProjectCanvasCommands({
   const handleSelectCanvasDocument = useCallback<
     CanvasDraftLifecycle['handleSelectCanvasDocument']
   >(
-    async (canvasId) => {
-      await executeSelectCanvasDocumentCommand({ ...commandDto, canvasId });
+    async (canvasId, onSelected) => {
+      if (await executeSelectCanvasDocumentCommand({ ...commandDto, canvasId })) onSelected?.();
     },
     [commandDto]
   );

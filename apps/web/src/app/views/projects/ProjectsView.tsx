@@ -1,6 +1,6 @@
 /** Compose the protected Projects screen from catalog, details and creation surfaces. */
 import { useRef } from 'react';
-import { FolderPlus } from 'lucide-react';
+import { FolderCog, FolderPlus } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { ProjectCreationDialog } from '../projectAdmission/ProjectCreationDialog';
 import { ProjectManagementDetail } from './ProjectManagementDetail';
@@ -62,13 +62,16 @@ export default function ProjectsView(): JSX.Element {
     <section className={styles.root} data-slot="projects-screen" aria-labelledby="projects-title">
       <div className={styles.header}>
         <div>
-          <h1 id="projects-title">{copy.title}</h1>
+          <h1 id="projects-title">
+            <FolderCog aria-hidden="true" size={18} />
+            {copy.title}
+          </h1>
           <p>
             {copy.activeWorkspace} · {management.activeName ?? projectId} / {environmentId}
           </p>
         </div>
         {canCreate && (
-          <Button ref={newProjectButton} onClick={() => creation.onOpenChange(true)}>
+          <Button size="sm" ref={newProjectButton} onClick={() => creation.onOpenChange(true)}>
             <FolderPlus aria-hidden="true" />
             {copy.newProject}
           </Button>

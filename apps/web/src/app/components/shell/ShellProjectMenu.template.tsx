@@ -4,8 +4,7 @@
  * @consequence Render existing callbacks without owning commands or persistence.
  */
 import type { RefObject } from 'react';
-import { FolderCog, FolderPlus } from 'lucide-react';
-import { Link } from 'react-router';
+import { Ellipsis, FolderPlus } from 'lucide-react';
 import type { ProjectIdentityBadge } from '../../shell/projectIdentityBadge';
 import { Trigger as RailMenuTrigger } from '@radix-ui/react-dropdown-menu';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip';
@@ -63,7 +62,7 @@ export function ShellProjectMenuTemplate({
               aria-label={`${copy.projectSettings}: ${badge.projectLabel}`}
               className={`${navigationStyles.link} ${navigationStyles.linkInteractive}`}
             >
-              <FolderCog aria-hidden="true" className={navigationStyles.icon} />
+              <Ellipsis aria-hidden="true" className={navigationStyles.icon} />
             </button>
           </RailMenuTrigger>
         </TooltipTrigger>
@@ -99,12 +98,6 @@ export function ShellProjectMenuTemplate({
           </>
         ) : null}
         <DropdownMenuSeparator />
-        <DropdownMenuItem asChild>
-          <Link to="/projects">
-            <FolderCog aria-hidden="true" className={topAppBarClasses.menuItemIcon} />
-            {copy.manageProjects}
-          </Link>
-        </DropdownMenuItem>
         <DropdownMenuItem data-slot="shell-new-project-command" onSelect={onNewProject}>
           <FolderPlus aria-hidden="true" className={topAppBarClasses.menuItemIcon} />
           {newProjectLabel}

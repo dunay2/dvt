@@ -7,7 +7,7 @@ import {
 
 const contribution = {
   tabs: [
-    { id: 'preview', label: 'Vista previa', count: 1 },
+    { id: 'data:clients', label: 'Clients', count: 1 },
     { id: 'data:orders', label: 'Pedidos', count: null },
   ],
 } as unknown as OperationalDrawerContribution;
@@ -16,46 +16,46 @@ describe('operational drawer tab visibility', () => {
   beforeEach(() => {
     useOperationalDrawerContributionStore.setState({
       contribution,
-      activeTab: 'preview',
+      activeTab: 'data:clients',
       hiddenTabs: [],
     });
   });
 
   it('hides the active tab without deleting its contribution and selects its next neighbor', () => {
     useOperationalDrawerContributionStore.getState().setOperationalDrawerTabVisibility({
-      tab: 'preview',
+      tab: 'data:clients',
       visible: false,
     });
 
     const state = useOperationalDrawerContributionStore.getState();
-    expect(state.hiddenTabs).toEqual(['preview']);
+    expect(state.hiddenTabs).toEqual(['data:clients']);
     expect(state.activeTab).toBe('data:orders');
-    expect(state.contribution?.tabs.map((tab) => tab.id)).toEqual(['preview', 'data:orders']);
+    expect(state.contribution?.tabs.map((tab) => tab.id)).toEqual(['data:clients', 'data:orders']);
   });
 
   it('keeps selection when a neighbor closes and clears it when every tab is hidden', () => {
     const command =
       useOperationalDrawerContributionStore.getState().setOperationalDrawerTabVisibility;
     command({ tab: 'data:orders', visible: false });
-    expect(useOperationalDrawerContributionStore.getState().activeTab).toBe('preview');
+    expect(useOperationalDrawerContributionStore.getState().activeTab).toBe('data:clients');
 
-    command({ tab: 'preview', visible: false });
+    command({ tab: 'data:clients', visible: false });
 
     expect(useOperationalDrawerContributionStore.getState()).toMatchObject({
       activeTab: null,
-      hiddenTabs: ['data:orders', 'preview'],
+      hiddenTabs: ['data:orders', 'data:clients'],
     });
   });
 
   it('restores a hidden tab when it is shown or explicitly selected', () => {
     const command =
       useOperationalDrawerContributionStore.getState().setOperationalDrawerTabVisibility;
-    command({ tab: 'preview', visible: false });
+    command({ tab: 'data:clients', visible: false });
     command({ tab: 'data:orders', visible: false });
 
-    command({ tab: 'preview', visible: true });
+    command({ tab: 'data:clients', visible: true });
     expect(useOperationalDrawerContributionStore.getState()).toMatchObject({
-      activeTab: 'preview',
+      activeTab: 'data:clients',
       hiddenTabs: ['data:orders'],
     });
 

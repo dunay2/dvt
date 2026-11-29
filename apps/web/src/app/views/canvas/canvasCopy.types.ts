@@ -321,17 +321,11 @@ export type CanvasViewCopy = {
   readonly planStatusPreviewNotPersistedMessage: string;
   readonly planStatusPreviewReadyMessage: string;
   readonly operationalDrawerTitle: string;
-  readonly operationalDrawerPreviewTab: string;
-  readonly operationalDrawerDataTab: string;
-  readonly operationalDrawerSemanticTab: string;
   readonly operationalDrawerSemanticTopologyMismatchTitle: string;
   readonly operationalDrawerSemanticTopologyMismatchMessage: string;
   readonly operationalDrawerProblemsAriaLabel: string;
   readonly operationalDrawerNoProblemsMessage: string;
-  readonly operationalDrawerPreviewAriaLabel: string;
   readonly operationalDrawerPreviewAction: string;
-  readonly operationalDrawerPreviewReadyStatus: string;
-  readonly operationalDrawerPreviewBlockedStatus: string;
   readonly operationalDrawerDataAriaLabel: string;
   readonly operationalDrawerDataIdleMessage: string;
   readonly operationalDrawerDataLoadingTemplate: string;

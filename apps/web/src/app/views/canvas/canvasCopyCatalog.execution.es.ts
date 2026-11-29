@@ -10,7 +10,7 @@ export const canvasViewExecutionCopyEs = {
   planGraphDbtCompilationFailedMessage:
     'La previsualización se detuvo porque la compilación nativa de DBT no validó los modelos generados. Revisa el SQL del modelo y la configuración del destino.',
   previewProvenanceTransformPathRequiredMessage:
-    'Execution Preview necesita una proyección ejecutable del Transform. Selecciona un Transform del workspace o usa uno creado en el Canvas para que DVT la genere.',
+    'Para ver la vista previa de este Canvas, selecciona un único modelo final o su salida y comprueba que sus fuentes estén conectadas.',
   runNoPlanMessage: 'No hay un Execution Preview disponible: previsualiza la ejecucion antes.',
   runPreviewStaleMessage:
     'Execution Preview esta obsoleto. Previsualiza la ejecucion otra vez antes de arrancar.',
@@ -22,7 +22,7 @@ export const canvasViewExecutionCopyEs = {
   canvasExecutionUnavailableMessage:
     'Execution Preview y el arranque de run no estan disponibles para este tipo de canvas.',
   dbtExplicitSelectionRequiresExecutableResourceMessage:
-    'La seleccion contiene recursos no disponibles o no ejecutables. Resuelve la seleccion explicita en Operaciones antes del Preview.',
+    'La selección incluye elementos que no se pueden ejecutar. Abre Problemas para revisar la selección antes de crear la vista previa.',
   planCreatedMessage: 'Vista previa de ejecución creada',
   planPreviewTitle: 'Vista previa de ejecución',
   planPreviewReadOnlyLabel: 'Solo lectura',
@@ -134,18 +134,12 @@ export const canvasViewExecutionCopyEs = {
     'Execution Preview no esta persistido. Previsualiza la ejecucion para crear un preview persistido.',
   planStatusPreviewReadyMessage: 'La vista previa actual está lista para iniciar.',
   operationalDrawerTitle: 'Operaciones del Canvas',
-  operationalDrawerPreviewTab: 'Vista previa',
-  operationalDrawerDataTab: 'Datos',
-  operationalDrawerSemanticTab: 'Árbol relacional',
   operationalDrawerSemanticTopologyMismatchTitle: 'Composición semántica pendiente',
   operationalDrawerSemanticTopologyMismatchMessage:
     '{transformName} tiene {connectedInputCount} entradas conectadas que ya no coinciden con su semántica guardada. Define la nueva composición para sustituirla.',
   operationalDrawerProblemsAriaLabel: 'Problemas del Canvas',
   operationalDrawerNoProblemsMessage: 'No hay problemas actuales en el Canvas.',
-  operationalDrawerPreviewAriaLabel: 'Vista previa de ejecución del Canvas',
-  operationalDrawerPreviewAction: 'Crear Execution Preview',
-  operationalDrawerPreviewReadyStatus: 'Vista previa lista',
-  operationalDrawerPreviewBlockedStatus: 'Vista previa bloqueada',
+  operationalDrawerPreviewAction: 'Crear vista previa',
   operationalDrawerDataAriaLabel: 'Muestra de datos del origen',
   operationalDrawerDataIdleMessage: 'Usa Preview en una tarjeta para consultar sus datos.',
   operationalDrawerDataLoadingTemplate: 'Cargando una muestra de datos de {nodeName}…',

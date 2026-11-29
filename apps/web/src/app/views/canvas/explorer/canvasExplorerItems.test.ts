@@ -55,7 +55,7 @@ describe('Canvas explorer node projection', () => {
       const before = JSON.stringify(node);
       const item = projectCanvasExplorerModels([node])[0]!;
       expect(item.definitionFormat).toBe(format);
-      expect(item.isSource).toBe(source);
+      expect(item.resourceKind).toBe(source ? 'source' : 'model');
       expect(item.details?.find((detail) => detail.label === 'file')?.value).toBe(path);
       expect(JSON.stringify(node)).toBe(before);
     }
@@ -106,7 +106,7 @@ describe('Canvas explorer node projection', () => {
       value: 'analytics/models/Orders.SQL',
     });
     expect(items[0]?.searchText).toContain('analytics/models/Orders.SQL');
-    expect(items.every((item) => item.isSource === false)).toBe(true);
+    expect(items.every((item) => item.resourceKind === 'model')).toBe(true);
     expect(JSON.stringify(projection)).toBe(before);
   });
 
@@ -145,7 +145,13 @@ describe('Canvas explorer node projection', () => {
     const before = JSON.stringify(catalogue);
     const items = projectCanvasExplorerModels(catalogue);
     expect(items.map((item) => item.id)).toEqual(catalogue.map((node) => node.id));
-    expect(items.map((item) => item.isSource)).toEqual([false, true, false, false, false]);
+    expect(items.map((item) => item.resourceKind)).toEqual([
+      'model',
+      'source',
+      'seed',
+      'seed',
+      'model',
+    ]);
     expect(items[0]?.details?.some((detail) => detail.label === 'connection')).toBe(false);
     expect(JSON.stringify(catalogue)).toBe(before);
   });
@@ -213,7 +219,7 @@ describe('Canvas explorer node projection', () => {
     const items = projectCanvasExplorerModels(catalogue);
     expect(items.map((item) => item.id)).toEqual(['first', 'second', 'third', 'transform']);
     expect(items.every((item) => item.label === 'Orders')).toBe(true);
-    expect(items.map((item) => item.isSource)).toEqual([true, true, true, false]);
+    expect(items.map((item) => item.resourceKind)).toEqual(['source', 'source', 'source', 'model']);
     expect(items[0]?.description).toBe('raw');
     expect(items[1]?.description).toBeUndefined();
     expect(JSON.stringify(catalogue)).toBe(before);
@@ -233,7 +239,7 @@ describe('Canvas explorer node projection', () => {
       metadata: { connectedSourceRef: { connectionRef: 'invalid' } },
     };
     const item = projectCanvasExplorerModels([node])[0]!;
-    expect(item.isSource).toBe(true);
+    expect(item.resourceKind).toBe('source');
     expect(item.details?.some((detail) => detail.label === 'connection')).toBe(false);
   });
 
