@@ -110,6 +110,7 @@ function assertProjectMenuAndDirectNavigation(): void {
       '/runs',
       '/plugins',
       '/admin',
+      '/projects',
     ]);
   });
   cy.get('[data-slot="left-navigation-link"][href="/plugins"]').should('be.visible');

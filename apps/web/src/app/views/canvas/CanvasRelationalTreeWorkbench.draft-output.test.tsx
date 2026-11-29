@@ -4,6 +4,8 @@ import { describe, expect, it, type Mock, vi } from 'vitest';
 
 import { CanvasRelationalTreeWorkbench } from './CanvasRelationalTreeWorkbench';
 import {
+  connectWorkbenchOutput,
+  disconnectWorkbenchOutput,
   dropWorkbenchSource,
   removeWorkbenchConnection,
   stageWorkbenchOperation,
@@ -15,6 +17,8 @@ import {
   setupWorkbenchTest,
 } from './CanvasRelationalTreeWorkbench.test-support';
 import { occurrenceGraph } from './relational-source-occurrence/occurrence.test.fixtures';
+import { pendingSourceOutputPorts } from './CanvasRelationalTreeWorkbench.operation-drag.test-support';
+import * as sourceOutput from './canvasSourceOutputDefaults';
 
 const outputInspector = '[data-slot="canvas-model-output-inspector"]';
 const outputCard = '[data-slot="canvas-relational-tree-output-open"]';
@@ -24,6 +28,44 @@ const pendingSource = '[data-pending="true"][data-operator="read"]';
 
 describe('Model Output in an active relational draft', () => {
   setupWorkbenchTest();
+
+  it('waits for terminal fields before saving a configured Output', async () => {
+    const { apply, sourceId } = await renderDraftWorkbench();
+    await disconnectWorkbenchOutput(container);
+    await dropWorkbenchSource(sourceId);
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const initialize = sourceOutput.initializeCanvasSourceOutputs;
+    const delayed = vi
+      .spyOn(sourceOutput, 'initializeCanvasSourceOutputs')
+      .mockImplementation(async (args) => {
+        await gate;
+        return initialize(args);
+      });
+    try {
+      await connectWorkbenchOutput(container, pendingSourceOutputPorts()[0]);
+      const button = container.querySelector<HTMLButtonElement>(
+        '[data-slot="canvas-relational-tree-apply"]'
+      )!;
+      expect(delayed).toHaveBeenCalled();
+      expect(button.disabled).toBe(true);
+      await act(async () => button.click());
+      expect(apply).not.toHaveBeenCalled();
+      await act(async () => release());
+      expect(button.disabled).toBe(false);
+      await act(async () => button.click());
+      expect(apply).toHaveBeenCalledExactlyOnceWith(
+        expect.any(String),
+        expect.objectContaining({ dvt: expect.objectContaining({ mode: 'substrait' }) }),
+        undefined
+      );
+    } finally {
+      release();
+      delayed.mockRestore();
+    }
+  });
 
   it('keeps the operation editor mounted and inspects the connected draft without writes', async () => {
     const { apply, projectTransformSql } = await renderDraftWorkbench();
