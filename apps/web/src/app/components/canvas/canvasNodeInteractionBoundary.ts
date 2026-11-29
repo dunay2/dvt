@@ -8,6 +8,13 @@ export const canvasNodeEmbeddedControlProps: Readonly<
 
 const CANVAS_NODE_EMBEDDED_CONTROL_SELECTOR = `[${CANVAS_NODE_EMBEDDED_CONTROL_ATTRIBUTE}]`;
 
+export function consumeCanvasNodeInteraction(
+  event: Pick<Event, 'preventDefault' | 'stopPropagation'>
+): void {
+  event.preventDefault();
+  event.stopPropagation();
+}
+
 export function isCanvasElement(target: EventTarget | null): target is Element {
   const view = (target as Element | null)?.ownerDocument?.defaultView;
   return view != null && target instanceof view.Element;

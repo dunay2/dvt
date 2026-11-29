@@ -1,5 +1,6 @@
 /** Negotiate typed connection gestures and leave catalogue placement to the enclosing viewport. */
 import type { DragEvent } from 'react';
+import { consumeCanvasNodeInteraction } from '../../components/canvas/canvasNodeInteractionBoundary';
 import {
   CANVAS_RELATIONAL_FIELD_DRAG_TYPE,
   CANVAS_RELATIONAL_RELATION_DRAG_TYPE,
@@ -18,18 +19,13 @@ export function canvasRelationalPortDropEffect(
   return undefined;
 }
 
-function consume(event: DragEvent): void {
-  event.preventDefault();
-  event.stopPropagation();
-}
-
 export function allowCanvasRelationalPortDrop(
   event: DragEvent,
   fieldEffect?: 'copy' | 'none'
 ): void {
   const effect = canvasRelationalPortDropEffect(event.dataTransfer, fieldEffect);
   if (effect == null) return;
-  consume(event);
+  consumeCanvasNodeInteraction(event);
   event.dataTransfer.dropEffect = effect;
 }
 
@@ -43,7 +39,7 @@ export function handleCanvasRelationalPortDrop(
     onField == null ? undefined : 'copy'
   );
   if (effect == null) return;
-  consume(event);
+  consumeCanvasNodeInteraction(event);
   if (effect === 'link') {
     const id = readCanvasRelationalRelationDrag(event.dataTransfer);
     if (id != null) onRelation?.(id);
