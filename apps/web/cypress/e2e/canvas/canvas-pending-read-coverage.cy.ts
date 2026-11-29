@@ -325,7 +325,7 @@ describe('Pending Read persistence coverage', () => {
     editPendingOccurrenceOutputs(rows);
     cy.get(toggle).should('have.attr', 'data-included', 'true');
     savePendingModel();
-    const assertSavedReads = () =>
+    const assertSavedReads = (): void =>
       assertPendingOccurrenceSelection({ selectedId, siblingId, initialEdges, initialSources });
     cy.wrap(null).should(assertSavedReads);
     cy.get(`${rows} button`).should('not.exist');
