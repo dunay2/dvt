@@ -59,13 +59,13 @@ async function changedProducerFixture(): Promise<ChangedProducer> {
   const producerRead = graph.consumerDocument.sidecar.relations.find(
     (entry) => entry.producerRef?.nodeId === producer.id
   )!;
-  const oldFields = new Map(
-    producerRead.producerRef!.fields.map((mapping) => [
-      graph.consumerDocument.sidecar.fields.find((field) => field.fieldId === mapping.fieldId)!
-        .displayName,
-      mapping.producerFieldId,
-    ])
-  );
+  const oldFields = new Map<string, string>();
+  for (const mapping of producerRead.producerRef!.fields) {
+    const name = graph.consumerDocument.sidecar.fields.find(
+      (field) => field.fieldId === mapping.fieldId
+    )?.displayName;
+    if (name != null) oldFields.set(name, mapping.producerFieldId);
+  }
   return { graph, producer, nodes, oldFields };
 }
 
