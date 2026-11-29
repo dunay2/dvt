@@ -109,6 +109,14 @@ flowchart LR
   Detail -->|Exact active environment| Data[Workspace files and warehouse connections]
 ```
 
+General reads the project description and metadata revision from the scoped
+`projects` row through `ListProjects`. Its edit action requires the effective
+`project:update` grant returned by the catalog. `UpdateProjectDescription`
+compares the submitted revision after rechecking authorization. A conflicting
+edit reloads the current revision before another save. Clearing the description
+stores empty text in the same project row. New creators receive this action on
+their project independently of permissions granted on its environments.
+
 The Repository and Connections panels use existing workspace-scoped ports in the
 selected project detail. Connection management uses the protected list, create,
 rename and test operations. Pending, failed and empty catalogues have distinct
@@ -159,6 +167,45 @@ This is presentation lifetime inside the existing admission state machine, not
 a cached authorization grant. Tests compose the real gate and resolver with
 controlled transport, proving both retained shell identity and absent route
 layout effects before current admission. The resolver remains the only publisher.
+
+### Project administration within the selected scope
+
+The Projects route retains its selected project and section in the URL. A
+project ID is qualified by tenant. A link cannot grant an environment or
+activate a different scope. After admission, switching the Projects tab or
+inspecting a catalog row preserves the mounted workspace and its search filters.
+The browser gate ignores only the three catalog presentation parameters on
+this route. The protected APIs authorize each resource operation. Other
+protected route transitions keep their admission lifecycle. Project identity and description belong to the
+project catalog across environments. Documentation and dbt configuration are
+files in the selected active environment. A separately inspected project does
+not query files or connections from the ambient workspace.
+
+```mermaid
+flowchart LR
+  Picker[Granted project catalog] --> Page[Projects detail]
+  Page --> Profile[Project metadata]
+  Page --> Tenant[Effective tenant access]
+  Page --> Env[Activate granted environment]
+  Env --> Docs[Workspace Markdown]
+  Env --> Config[dbt project configuration]
+  Env --> Repo[Scoped Git history]
+  Docs --> Files[Workspace file ports]
+  Config --> Files
+  Files --> CAS[Authorized conditional file save]
+```
+
+The documentation and configuration sections reuse `ListWorkspaceFiles`,
+`GetWorkspaceFileContent` and `SaveWorkspaceFileContent`. Their owner is
+Workspace Files. The read model is the scoped file tree and its versioned
+content. The application ports are the workspace file query and file content
+command ports. The protected workspace-file HTTP adapter enforces read and
+write actions against tenant, project and environment. Document creation
+requires absence, edits require the digest opened by the user. A conflict
+keeps the edited content available. Tests cover empty catalogs, concurrent
+edits, rejected access, and inspection of an inactive environment. Configuration
+uses files discovered in the actual workspace; settings represented by those
+files must not acquire a second persistence mechanism.
 
 ## Sequence
 

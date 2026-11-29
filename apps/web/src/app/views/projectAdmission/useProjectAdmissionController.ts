@@ -1,6 +1,7 @@
 /** Owned concern: coordinate project admission within the initiating view's lifetime. */
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 
+import { extractHttpErrorReason } from '../../services/api/classifyHttpError';
 import { ApiError } from '../../services/api/createApiClient';
 import {
   createProjectOnboardingService,
@@ -34,6 +35,7 @@ type ProjectAdmissionControllerOptions = ProjectAdmissionCallbacks &
   Readonly<{
     service?: ProjectOnboardingService;
     active?: boolean;
+    fixedTenantId?: string;
   }>;
 
 export interface ProjectAdmissionBinding {
@@ -41,7 +43,10 @@ export interface ProjectAdmissionBinding {
   readonly catalogState: ProjectCatalogState;
   readonly copy: ProjectOnboardingCopy;
   readonly selectedTenantId: string;
+  readonly fixedTenantId?: string;
   readonly setSelectedTenantId: (tenantId: string) => void;
+  readonly description: string;
+  readonly setDescription: (description: string) => void;
   readonly projectName: string;
   readonly setProjectName: (name: string) => void;
   readonly submissionState: 'idle' | 'submitting' | 'created';
@@ -60,14 +65,7 @@ function readableErrorMessage(
   copy?: ProjectOnboardingCopy
 ): string {
   if (error instanceof ApiError && copy !== undefined) {
-    const envelope = error.responseBody;
-    const detail =
-      typeof envelope === 'object' && envelope !== null && 'error' in envelope
-        ? envelope.error
-        : null;
-    const reason =
-      typeof detail === 'object' && detail !== null && 'reason' in detail ? detail.reason : null;
-    switch (reason) {
+    switch (extractHttpErrorReason(error)) {
       case 'duplicate_project_name':
         return copy.duplicateProjectNameMessage;
       case 'idempotency_conflict':
@@ -82,6 +80,7 @@ function readableErrorMessage(
 export function useProjectAdmissionController({
   service,
   active = true,
+  fixedTenantId,
   onProjectCreated,
   onProjectSelected,
 }: ProjectAdmissionControllerOptions): ProjectAdmissionBinding {
@@ -92,8 +91,10 @@ export function useProjectAdmissionController({
   const language = useApplicationLanguageStore((state) => state.language);
   const copy = resolveProjectOnboardingCopy(language);
   const [catalogState, setCatalogState] = useState<ProjectCatalogState>({ kind: 'loading' });
-  const [selectedTenantId, setSelectedTenantId] = useState('');
+  const [chosenTenantId, setSelectedTenantId] = useState('');
+  const selectedTenantId = fixedTenantId ?? chosenTenantId;
   const [projectName, setProjectName] = useState('');
+  const [description, setDescription] = useState('');
   const [submissionState, setSubmissionState] = useState<'idle' | 'submitting' | 'created'>('idle');
   const [formError, setFormError] = useState<string | null>(null);
   const lifetimeRef = useRef<AbortController | null>(null);
@@ -139,34 +140,44 @@ export function useProjectAdmissionController({
     };
   }, [active, loadCatalog]);
 
-  async function refreshCatalog(): Promise<void> {
+  function currentSignal(): AbortSignal | undefined {
     const signal = lifetimeRef.current?.signal;
-    if (active && signal && !signal.aborted) await loadCatalog(signal);
+    return active && !signal?.aborted ? signal : undefined;
   }
 
-  async function createProject(event: FormEvent<HTMLFormElement>): Promise<void> {
-    event.preventDefault();
-    const signal = lifetimeRef.current?.signal;
-    const trimmedName = projectName.trim();
-    if (
-      !active ||
-      !signal ||
-      signal.aborted ||
-      submissionLockedRef.current ||
-      submissionState !== 'idle' ||
-      catalogState.kind !== 'ready' ||
-      trimmedName.length === 0 ||
-      selectedTenantId.length === 0
-    )
-      return;
+  async function refreshCatalog(): Promise<void> {
+    const signal = currentSignal();
+    if (signal) await loadCatalog(signal);
+  }
+
+  function beginSubmission(): AbortSignal | undefined {
+    const signal = currentSignal();
+    if (!signal || submissionLockedRef.current) return undefined;
     submissionLockedRef.current = true;
     setSubmissionState('submitting');
     setFormError(null);
+    return signal;
+  }
+
+  const catalog = catalogState.kind === 'ready' ? catalogState.catalog : null;
+  const canCreateProject =
+    catalog?.tenants.find((tenant) => tenant.tenantId === selectedTenantId)?.canCreateProject ===
+    true;
+  const trimmedName = projectName.trim();
+  const canSubmit =
+    active && canCreateProject && trimmedName.length > 0 && submissionState === 'idle';
+
+  async function createProject(event: FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault();
+    if (!canSubmit) return;
+    const signal = beginSubmission();
+    if (!signal) return;
     let response: CreateProjectResponse;
     try {
       response = await projectOnboardingService.createProject({
         tenantId: selectedTenantId,
         name: trimmedName,
+        ...(description.trim() ? { description: description.trim() } : {}),
       });
     } catch (error) {
       if (signal.aborted) return;
@@ -175,6 +186,13 @@ export function useProjectAdmissionController({
       setSubmissionState('idle');
       return;
     }
+    await activateCreatedProject(response, signal);
+  }
+
+  async function activateCreatedProject(
+    response: CreateProjectResponse,
+    signal: AbortSignal
+  ): Promise<void> {
     if (signal.aborted) return;
     setSubmissionState('created');
     try {
@@ -188,12 +206,9 @@ export function useProjectAdmissionController({
   }
 
   async function selectProject(project: ProjectDescriptor): Promise<void> {
-    const signal = lifetimeRef.current?.signal;
-    if (!active || !signal || signal.aborted || !onProjectSelected || submissionLockedRef.current)
-      return;
-    submissionLockedRef.current = true;
-    setFormError(null);
-    setSubmissionState('submitting');
+    if (!onProjectSelected) return;
+    const signal = beginSubmission();
+    if (!signal) return;
     try {
       await onProjectSelected(
         {
@@ -215,28 +230,22 @@ export function useProjectAdmissionController({
     }
   }
 
-  const catalog = catalogState.kind === 'ready' ? catalogState.catalog : null;
-  const canCreateProject =
-    catalog?.tenants.find((tenant) => tenant.tenantId === selectedTenantId)?.canCreateProject ===
-    true;
   return {
     catalog,
     catalogState,
     copy,
     selectedTenantId,
+    ...(fixedTenantId === undefined ? {} : { fixedTenantId }),
     setSelectedTenantId,
     projectName,
     setProjectName,
+    description,
+    setDescription,
     submissionState,
     formError,
     hasMultipleOrganizations: (catalog?.tenants.length ?? 0) > 1,
     canCreateProject,
-    canSubmit:
-      active &&
-      catalogState.kind === 'ready' &&
-      canCreateProject &&
-      projectName.trim().length > 0 &&
-      submissionState === 'idle',
+    canSubmit,
     refreshCatalog,
     createProject,
     selectProject,

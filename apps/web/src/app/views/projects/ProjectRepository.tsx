@@ -61,6 +61,8 @@ export function ProjectRepository({ copy }: RepositoryProps) {
   const path = files.some((file) => file.path === selected) ? selected : configuration.path;
   return (
     <div className={styles.resource}>
+      <h3>{copy.repositoryIdentity}</h3>
+      <p className={styles.muted}>{copy.repositoryVersionScope}</p>
       {!configuration.path && (
         <p>{configuration.count > 1 ? copy.ambiguousConfiguration : copy.noConfiguration}</p>
       )}

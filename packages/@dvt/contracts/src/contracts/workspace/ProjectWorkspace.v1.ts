@@ -11,6 +11,10 @@ import { z } from 'zod';
 
 const NonBlankStringSchema = z.string().trim().min(1);
 
+export const PROJECT_DESCRIPTION_MAX_LENGTH = 2_000;
+const DescriptionSchema = z.string().trim().max(PROJECT_DESCRIPTION_MAX_LENGTH);
+const MetadataRevisionSchema = z.number().int().nonnegative().safe();
+
 export const PROJECT_WORKSPACE_CONTRACT_VERSION = 'project-workspace.v1';
 export const PROJECT_ONBOARDING_DEFAULT_ENVIRONMENT_ID = 'dev';
 
@@ -36,6 +40,9 @@ export const ProjectDescriptorSchema = z
     projectId: NonBlankStringSchema,
     name: NonBlankStringSchema,
     environmentIds: z.array(NonBlankStringSchema).readonly(),
+    description: DescriptionSchema.optional(),
+    metadataRevision: MetadataRevisionSchema.optional(),
+    canUpdateProject: z.boolean().optional(),
   })
   .strict();
 
@@ -59,8 +66,30 @@ export const CreateProjectRequestSchema = z
   .object({
     tenantId: NonBlankStringSchema,
     name: NonBlankStringSchema,
+    description: DescriptionSchema.optional(),
   })
   .strict();
+
+export const UpdateProjectDescriptionRequestSchema = z
+  .object({
+    description: DescriptionSchema,
+    expectedRevision: MetadataRevisionSchema,
+  })
+  .strict();
+
+export const UpdateProjectDescriptionResponseSchema = z
+  .object({
+    tenantId: NonBlankStringSchema,
+    projectId: NonBlankStringSchema,
+    description: DescriptionSchema,
+    metadataRevision: MetadataRevisionSchema,
+  })
+  .strict();
+
+export type UpdateProjectDescriptionRequest = z.infer<typeof UpdateProjectDescriptionRequestSchema>;
+export type UpdateProjectDescriptionResponse = z.infer<
+  typeof UpdateProjectDescriptionResponseSchema
+>;
 
 export const CreateProjectResponseSchema = z
   .object({

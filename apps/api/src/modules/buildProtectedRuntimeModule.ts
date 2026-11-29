@@ -9,6 +9,7 @@ import type { IObservability } from '@dvt/observability';
 import type { FastifyInstance } from 'fastify';
 import type { Logger } from 'pino';
 
+import { ProjectGitHubConfiguration } from '../application/services/ProjectGitHubConfiguration.js';
 import { getPgPool } from '../db/pool.js';
 import { MAX_BATCH_ROWS } from '../domain/localDataBatch.js';
 import { ArtifactBackedRunExecutionContextInheritanceWriter } from '../infrastructure/dbt/ArtifactBackedRunExecutionContextInheritanceWriter.js';
@@ -20,6 +21,9 @@ import { LocalDbtProjectImportInspector } from '../infrastructure/dbt/LocalDbtPr
 import { PostgresDbtProjectImportProcessStore } from '../infrastructure/dbt/PostgresDbtProjectImportProcessStore.js';
 import { validateDuckDbLocalDataRoots } from '../infrastructure/duckdb/duckDbLocalDataPaths.js';
 import { DuckDbLocalDataRuntime } from '../infrastructure/duckdb/DuckDbLocalDataRuntime.js';
+import { GitHubAppCatalog } from '../infrastructure/projectGitHub/GitHubAppCatalog.js';
+import { readGitHubAppCredentials } from '../infrastructure/projectGitHub/githubAppCredentials.js';
+import { PostgresProjectGitHubBindingStore } from '../infrastructure/projectGitHub/PostgresProjectGitHubBindingStore.js';
 import type { Env } from '../plugins/env.js';
 
 import { buildCanvasAuthoringAuthorityRuntime } from './canvasAuthoringAuthority/buildCanvasAuthoringAuthorityRuntime.js';
@@ -97,6 +101,13 @@ export async function buildProtectedRuntimeModule(
     env,
     pool,
   });
+  const githubBindings = new PostgresProjectGitHubBindingStore(pool, env.DVT_PG_SCHEMA);
+  const projectGitHub = new ProjectGitHubConfiguration(
+    githubBindings,
+    new GitHubAppCatalog(readGitHubAppCredentials(env)),
+    securityRuntime.listProjectsUseCase,
+    securityRuntime.accessDecisionService
+  );
   const workspaceGraphDraftRuntime = buildWorkspaceGraphDraftRuntime({
     appLogger,
     commandAuthorizer: securityRuntime.commandAuthorizer,
@@ -223,6 +234,8 @@ export async function buildProtectedRuntimeModule(
     workspaceContextQuery: securityRuntime.workspaceContextQuery,
     listProjectsUseCase: securityRuntime.listProjectsUseCase,
     createProjectUseCase: securityRuntime.createProjectUseCase,
+    projectGitHub,
+    updateProjectDescriptionUseCase: securityRuntime.updateProjectDescriptionUseCase,
     listWorkspacePluginsUseCase: securityRuntime.listWorkspacePluginsUseCase,
     engine: executionRuntime.engine,
     planIntegrityValidator: executionRuntime.planIntegrityValidator,
@@ -268,6 +281,7 @@ export async function buildProtectedRuntimeModule(
     migrate: async () => {
       await securityRuntime.migrateAccessDecisionService();
       await securityRuntime.migrateProjectOnboardingRepository();
+      await githubBindings.migrate();
       await securityRuntime.migrateWorkspacePluginCatalogRepository();
       await securityRuntime.ensureAuthAuditSchema();
       await migratePostgresRuntimeStores({

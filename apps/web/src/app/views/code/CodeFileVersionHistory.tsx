@@ -71,18 +71,13 @@ export function CodeFileVersionHistory({
         }}
       />
       {synchronized != null && (
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={!canSaveVersion}
-          onClick={() => commit.mutate(sha256HexUtf8(value))}
-        >
-          {copy.versionSave}
-        </Button>
+        <FileVersionSave
+          copy={copy}
+          enabled={canSaveVersion}
+          status={commit.status}
+          save={() => commit.mutate(sha256HexUtf8(value))}
+        />
       )}
-      {commit.isError && <p role="alert">{copy.versionSaveError}</p>}
-      {commit.isSuccess && <p role="status">{copy.versionSaved}</p>}
 
       <CodeFileVersionComparison
         copy={copy}
@@ -97,6 +92,28 @@ export function CodeFileVersionHistory({
         onRestore={onRestore && restore}
       />
     </section>
+  );
+}
+
+function FileVersionSave({
+  copy,
+  enabled,
+  status,
+  save,
+}: Readonly<{
+  copy: CodeViewCopy;
+  enabled: boolean;
+  status: ReturnType<typeof useMutation>['status'];
+  save: () => void;
+}>): JSX.Element {
+  return (
+    <>
+      <Button type="button" variant="outline" size="sm" disabled={!enabled} onClick={save}>
+        {copy.versionSave}
+      </Button>
+      {status === 'error' && <p role="alert">{copy.versionSaveError}</p>}
+      {status === 'success' && <p role="status">{copy.versionSaved}</p>}
+    </>
   );
 }
 

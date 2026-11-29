@@ -16,6 +16,39 @@ const PRINCIPAL = {
 };
 
 describe('ListProjectsUseCase', () => {
+  it('projects edit capability for the selected project without changing the legacy catalog', async () => {
+    const project = {
+      tenantId: 'tenant-a',
+      projectId: 'sales',
+      name: 'Sales',
+      environmentIds: ['dev'],
+    };
+    const repository = {
+      listGrantedProjects: vi.fn(async () => ({
+        grantSnapshot: null,
+        tenantIds: [],
+        projects: [{ ...project, description: 'Revenue reporting', metadataRevision: 3 }],
+        integrityFindings: [],
+      })),
+    };
+    const decideManyFromSnapshot = vi.fn(
+      () => [{ ok: false, reason: 'ACTION_NOT_GRANTED' }] as const
+    );
+    const service = new ListProjectsUseCase(repository as never, { decideManyFromSnapshot });
+    expect((await service.execute(PRINCIPAL)).projects).toEqual([project]);
+    expect((await service.execute(PRINCIPAL, true)).projects).toEqual([
+      {
+        ...project,
+        description: 'Revenue reporting',
+        metadataRevision: 3,
+        canUpdateProject: false,
+      },
+    ]);
+    expect(decideManyFromSnapshot).toHaveBeenLastCalledWith(PRINCIPAL, null, [
+      expect.objectContaining({ resource: 'project', action: AUTHORIZATION_ACTION.projectUpdate }),
+    ]);
+  });
+
   it('derives catalog visibility and create capability from the same grant snapshot', async () => {
     const grantSnapshot = {
       principal: PRINCIPAL,

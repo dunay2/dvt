@@ -2,7 +2,11 @@
  * Owned concern: persist projects and project-creation idempotency after the
  * application boundary has authorized the command.
  */
-import { type ProjectDescriptor, type ProjectWorkspaceDescriptor } from '@dvt/contracts';
+import {
+  PROJECT_DESCRIPTION_MAX_LENGTH,
+  type ProjectDescriptor,
+  type ProjectWorkspaceDescriptor,
+} from '@dvt/contracts';
 import { jcsCanonicalize, sha256HexUtf8 } from '@dvt/crypto';
 import type { Pool, PoolClient } from 'pg';
 
@@ -15,6 +19,8 @@ import type {
   GrantedProjectCatalog,
   IProjectOnboardingRepository,
   PersistProjectCreationCommand,
+  UpdateProjectDescriptionCommand,
+  UpdateProjectDescriptionOutcome,
 } from '../../application/ports/projectOnboarding.js';
 import type { AuthenticatedPrincipal, PrincipalRef } from '../../domain/auth/types.js';
 
@@ -24,6 +30,8 @@ interface ProjectRow {
   tenant_id: string;
   project_id: string;
   name: string;
+  description: string;
+  metadata_revision: number;
 }
 
 interface IdempotencyRow {
@@ -69,6 +77,11 @@ export class EmbeddedProjectOnboardingRepository implements IProjectOnboardingRe
         created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
         PRIMARY KEY (tenant_id, project_id)
       );
+    `);
+    await this.pool.query(`
+      ALTER TABLE ${quoteIdentifier(this.schema)}.projects
+        ADD COLUMN IF NOT EXISTS description TEXT NOT NULL DEFAULT '' CHECK (char_length(description) <= ${PROJECT_DESCRIPTION_MAX_LENGTH}),
+        ADD COLUMN IF NOT EXISTS metadata_revision INTEGER NOT NULL DEFAULT 0 CHECK (metadata_revision >= 0);
     `);
     await this.pool.query(`
       CREATE UNIQUE INDEX IF NOT EXISTS projects_tenant_name_key
@@ -128,6 +141,8 @@ export class EmbeddedProjectOnboardingRepository implements IProjectOnboardingRe
         tenantId: reference.tenantId,
         projectId: reference.projectId,
         name: row.name,
+        description: row.description,
+        metadataRevision: row.metadata_revision,
         environmentIds: [...reference.environmentIds].sort(),
       });
     }
@@ -144,14 +159,52 @@ export class EmbeddedProjectOnboardingRepository implements IProjectOnboardingRe
     command: PersistProjectCreationCommand,
     revalidateLockedGrants: (effectiveAccess: PrincipalGrantSnapshot) => boolean
   ): Promise<CreateProjectOutcome> {
+    return this.withTransaction((client) =>
+      this.createProjectInTransaction(client, command, revalidateLockedGrants)
+    );
+  }
+
+  public async updateProjectDescription(
+    command: UpdateProjectDescriptionCommand & { principal: PrincipalRef },
+    revalidateLockedGrants: (grants: PrincipalGrantSnapshot | null) => boolean
+  ): Promise<UpdateProjectDescriptionOutcome> {
+    return this.withTransaction(async (client) => {
+      const grants = await this.buildTransactionGrants(client).load(command.principal, {
+        forUpdate: true,
+      });
+      if (!revalidateLockedGrants(grants)) return { kind: 'forbidden' };
+      const table = `${quoteIdentifier(this.schema)}.projects`;
+      const result = await client.query<{ description: string; metadata_revision: number }>(
+        `UPDATE ${table} SET description = $3, metadata_revision = metadata_revision + 1
+         WHERE tenant_id = $1 AND project_id = $2 AND metadata_revision = $4 RETURNING description, metadata_revision`,
+        [command.tenantId, command.projectId, command.description, command.expectedRevision]
+      );
+      const row = result.rows[0];
+      if (row)
+        return {
+          kind: 'updated',
+          receipt: {
+            tenantId: command.tenantId,
+            projectId: command.projectId,
+            description: row.description,
+            metadataRevision: row.metadata_revision,
+          },
+        };
+      const existing = await client.query(
+        `SELECT 1 FROM ${table} WHERE tenant_id = $1 AND project_id = $2`,
+        [command.tenantId, command.projectId]
+      );
+      return {
+        kind: existing.rows.length === 0 ? 'project_not_found' : 'project_revision_conflict',
+      };
+    });
+  }
+
+  private async withTransaction<T>(work: (client: PoolClient) => Promise<T>): Promise<T> {
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
-      const outcome = await this.createProjectInTransaction(
-        client,
-        command,
-        revalidateLockedGrants
-      );
+      const outcome = await work(client);
       await client.query('COMMIT');
       return outcome;
     } catch (error) {
@@ -200,29 +253,8 @@ export class EmbeddedProjectOnboardingRepository implements IProjectOnboardingRe
         : { kind: 'idempotency_conflict' };
     }
 
-    const project: ProjectDescriptor = {
-      tenantId: command.tenantId,
-      projectId: buildProjectId(command),
-      name: command.name,
-      environmentIds: [command.defaultEnvironmentId],
-    };
-    const inserted = await client.query<{ project_id: string }>(
-      `INSERT INTO ${quoteIdentifier(this.schema)}.projects
-        (tenant_id, project_id, name, created_by_id, created_by_type)
-       VALUES ($1, $2, $3, $4, $5)
-       ON CONFLICT DO NOTHING
-       RETURNING project_id`,
-      [
-        project.tenantId,
-        project.projectId,
-        project.name,
-        command.principal.principalId,
-        command.principal.principalType,
-      ]
-    );
-    if (inserted.rows.length === 0) {
-      return { kind: 'duplicate_project_name' };
-    }
+    const project = await this.insertProject(client, command);
+    if (project === null) return { kind: 'duplicate_project_name' };
 
     const defaultWorkspace: ProjectWorkspaceDescriptor = {
       tenantId: project.tenantId,
@@ -246,6 +278,37 @@ export class EmbeddedProjectOnboardingRepository implements IProjectOnboardingRe
     return { kind: 'created', project, defaultWorkspace };
   }
 
+  private async insertProject(
+    client: PoolClient,
+    command: PersistProjectCreationCommand
+  ): Promise<ProjectDescriptor | null> {
+    const project: ProjectDescriptor = {
+      tenantId: command.tenantId,
+      projectId: buildProjectId(command),
+      name: command.name,
+      environmentIds: [command.defaultEnvironmentId],
+      ...(command.description === undefined
+        ? {}
+        : { description: command.description, metadataRevision: 0 }),
+    };
+    const inserted = await client.query<{ project_id: string }>(
+      `INSERT INTO ${quoteIdentifier(this.schema)}.projects
+        (tenant_id, project_id, name, created_by_id, created_by_type, description)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       ON CONFLICT DO NOTHING
+       RETURNING project_id`,
+      [
+        project.tenantId,
+        project.projectId,
+        project.name,
+        command.principal.principalId,
+        command.principal.principalType,
+        command.description ?? '',
+      ]
+    );
+    return inserted.rows.length === 0 ? null : project;
+  }
+
   private async loadProjectRows(
     references: readonly ProjectReference[]
   ): Promise<readonly ProjectRow[]> {
@@ -256,7 +319,7 @@ export class EmbeddedProjectOnboardingRepository implements IProjectOnboardingRe
       `WITH requested(tenant_id, project_id) AS (
          SELECT * FROM UNNEST($1::text[], $2::text[])
        )
-       SELECT project.tenant_id, project.project_id, project.name
+       SELECT project.tenant_id, project.project_id, project.name, project.description, project.metadata_revision
          FROM ${quoteIdentifier(this.schema)}.projects AS project
          JOIN requested
            ON requested.tenant_id = project.tenant_id
@@ -325,7 +388,7 @@ function addProjectGrant(
               ...tenant.projectAccess,
               {
                 projectId: project.projectId,
-                allowedActions: command.creatorWorkspaceActions,
+                allowedActions: command.creatorProjectActions,
                 environmentAccess: [
                   {
                     environmentId: command.defaultEnvironmentId,
@@ -357,7 +420,13 @@ function buildProjectId(command: PersistProjectCreationCommand): string {
 }
 
 function hashCreateProjectRequest(command: PersistProjectCreationCommand): string {
-  return sha256HexUtf8(jcsCanonicalize({ tenantId: command.tenantId, name: command.name }));
+  return sha256HexUtf8(
+    jcsCanonicalize({
+      tenantId: command.tenantId,
+      name: command.name,
+      ...(command.description ? { description: command.description } : {}),
+    })
+  );
 }
 
 function isAssertedValueAllowed(assertedValues: readonly string[], value: string): boolean {

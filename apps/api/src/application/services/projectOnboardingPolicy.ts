@@ -1,6 +1,11 @@
 import { PROJECT_ONBOARDING_DEFAULT_ENVIRONMENT_ID } from '@dvt/contracts';
 
-import { AUTHORIZATION_ACTION, AUTHORIZATION_ACTION_NAME } from '../ports/accessDecision.js';
+import { ProjectId, TenantId } from '../../domain/auth/types.js';
+import {
+  AUTHORIZATION_ACTION,
+  AUTHORIZATION_ACTION_NAME,
+  buildProjectAccessScope,
+} from '../ports/accessDecision.js';
 
 export const PROJECT_ONBOARDING_POLICY = Object.freeze({
   createAction: AUTHORIZATION_ACTION.projectCreate,
@@ -21,6 +26,16 @@ export const PROJECT_ONBOARDING_POLICY = Object.freeze({
     AUTHORIZATION_ACTION_NAME.workspaceSqlHistoryView,
   ]),
 });
+
+export function projectUpdateScope(project: { tenantId: string; projectId: string }) {
+  return {
+    ...buildProjectAccessScope(
+      TenantId.unsafe(project.tenantId),
+      ProjectId.unsafe(project.projectId)
+    ),
+    action: AUTHORIZATION_ACTION.projectUpdate,
+  };
+}
 
 export function isCreatorWorkspaceActionGranted(
   allowedActions: readonly string[],

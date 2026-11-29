@@ -136,6 +136,7 @@ describe('buildProtectedRuntimeRouteDependencies', () => {
       authorizer: {},
       close: async () => undefined,
       createProjectUseCase: {},
+      updateProjectDescriptionUseCase: {},
       dbtProjectImport: {
         projectGraphUseCase: {
           execute: vi.fn(),

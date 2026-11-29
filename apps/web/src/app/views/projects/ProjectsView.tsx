@@ -11,7 +11,15 @@ import styles from './ProjectsView.module.css';
 
 type Management = ReturnType<typeof useProjectsManagement>;
 
-function ProjectsCatalog({ management }: Readonly<{ management: Management }>): JSX.Element {
+type StartProjectCreation = (tenantId: string | undefined, trigger: HTMLButtonElement) => void;
+
+function ProjectsCatalog({
+  management,
+  openCreation,
+}: Readonly<{
+  management: Management;
+  openCreation: StartProjectCreation;
+}>): JSX.Element {
   const { catalog, copy, inspected, selection } = management;
   if (catalog.status === 'loading') return <p role="status">{copy.loading}</p>;
   if (catalog.status === 'failed') {
@@ -40,6 +48,11 @@ function ProjectsCatalog({ management }: Readonly<{ management: Management }>): 
         <ProjectManagementDetail
           key={projectIdentityKey(inspected)}
           project={inspected}
+          section={management.navigation.section}
+          onSectionChange={management.navigation.changeSection}
+          onProfileSaved={management.reload}
+          catalog={catalog.data}
+          onCreateTenantProject={openCreation}
           environments={projectEnvironments(inspected, selection.availableScopes)}
           active={selection.selectedScope}
           copy={copy}
@@ -53,7 +66,12 @@ function ProjectsCatalog({ management }: Readonly<{ management: Management }>): 
 export default function ProjectsView(): JSX.Element {
   const management = useProjectsManagement();
   const { copy, selection, catalog, creation } = management;
+  const creationTrigger = useRef<HTMLButtonElement | null>(null);
   const newProjectButton = useRef<HTMLButtonElement>(null);
+  function openCreation(tenantId: string | undefined, trigger: HTMLButtonElement): void {
+    creationTrigger.current = trigger;
+    creation.start(tenantId);
+  }
   const { projectId, environmentId } = selection.selectedScope;
   const canCreate =
     catalog.status === 'ready' && catalog.data.tenants.some((tenant) => tenant.canCreateProject);
@@ -71,14 +89,29 @@ export default function ProjectsView(): JSX.Element {
           </p>
         </div>
         {canCreate && (
-          <Button size="sm" ref={newProjectButton} onClick={() => creation.onOpenChange(true)}>
+          <Button
+            size="sm"
+            ref={newProjectButton}
+            onClick={(event) => openCreation(undefined, event.currentTarget)}
+          >
             <FolderPlus aria-hidden="true" />
             {copy.newProject}
           </Button>
         )}
       </div>
-      <ProjectsCatalog management={management} />
-      {creation.open && <ProjectCreationDialog {...creation} returnFocusRef={newProjectButton} />}
+      <ProjectsCatalog management={management} openCreation={openCreation} />
+      {creation.dialog.open && (
+        <ProjectCreationDialog
+          {...creation.dialog}
+          returnFocusRef={{
+            get current() {
+              return creationTrigger.current?.isConnected
+                ? creationTrigger.current
+                : newProjectButton.current;
+            },
+          }}
+        />
+      )}
     </section>
   );
 }

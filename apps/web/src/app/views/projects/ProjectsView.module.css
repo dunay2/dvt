@@ -266,3 +266,49 @@
     overflow: visible;
   }
 }
+
+.artifact,
+.editForm,
+.editFields,
+.editForm label {
+  display: grid;
+  gap: calc(var(--spacing) * 2);
+}
+
+.artifactBar,
+.artifactBar label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: calc(var(--spacing) * 2);
+}
+.artifactBar {
+  justify-content: space-between;
+}
+.artifactBar h3 {
+  font-weight: var(--font-weight-semibold);
+  overflow-wrap: anywhere;
+}
+.artifact pre {
+  padding: calc(var(--spacing) * 3);
+  overflow: auto;
+  max-height: 55vh;
+  background: var(--surface-app);
+  border: 1px solid var(--border-subtle);
+}
+.editDialog {
+  width: min(44rem, calc(100vw - 2rem));
+  max-width: none;
+}
+.editForm textarea {
+  min-height: 12rem;
+  resize: vertical;
+}
+.editForm [role='alert'] {
+  color: var(--destructive);
+}
+.description {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-width: 78ch;
+}

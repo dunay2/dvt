@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 
 const {
   LOCAL_PROTECTED_RUNTIME_TENANT_ACTIONS,
+  LOCAL_PROTECTED_RUNTIME_PROJECT_ACTIONS,
   resolveDevWorkspaceScope,
   seedLocalProtectedRuntimeGrant,
   shouldBootstrapLocalProtectedRuntimeAuth,
@@ -52,6 +53,8 @@ test('shouldBootstrapLocalProtectedRuntimeAuth only when the protected-runtime O
 
 test('local protected-runtime tenant actions include workspace authoring, files, plugins, and source import', () => {
   assert.ok(LOCAL_PROTECTED_RUNTIME_TENANT_ACTIONS.includes('project:create'));
+  assert.ok(!LOCAL_PROTECTED_RUNTIME_TENANT_ACTIONS.includes('project:update'));
+  assert.deepEqual(LOCAL_PROTECTED_RUNTIME_PROJECT_ACTIONS, ['project:update']);
   assert.ok(LOCAL_PROTECTED_RUNTIME_TENANT_ACTIONS.includes('workspace:graph-draft:view'));
   assert.ok(LOCAL_PROTECTED_RUNTIME_TENANT_ACTIONS.includes('workspace:graph-draft:save'));
   assert.ok(LOCAL_PROTECTED_RUNTIME_TENANT_ACTIONS.includes('workspace:files:view'));
@@ -88,6 +91,7 @@ test('seedLocalProtectedRuntimeGrant preserves the project catalog referent for 
     end: async () => undefined,
     query: async (sql, params = []) => {
       queries.push({ sql, params });
+      return { rowCount: 1 };
     },
   };
 
@@ -136,6 +140,40 @@ test('seedLocalProtectedRuntimeGrant preserves the project catalog referent for 
     },
   ]);
   assert.equal(queries[3].sql, 'COMMIT');
+});
+
+test('restarting the developer stack preserves existing projects and grants only the requested project action', async () => {
+  const project = { projectId: 'other', allowedActions: ['old'], environmentAccess: [] };
+  const tenantAccess = [{ tenantId: 'tenant', allowedActions: [], projectAccess: [project] }];
+  let stored;
+  const client = {
+    connect: async () => {},
+    end: async () => {},
+    query: async (sql, params) => {
+      if (sql.includes('SELECT tenant_access')) return { rows: [{ tenant_access: tenantAccess }] };
+      if (sql.includes('SET tenant_access')) stored = JSON.parse(params[1]);
+      return { rowCount: 0 };
+    },
+  };
+  await seedLocalProtectedRuntimeGrant(
+    {
+      databaseUrl: 'unused',
+      principalId: 'local',
+      tenantActions: [],
+      projectActions: LOCAL_PROTECTED_RUNTIME_PROJECT_ACTIONS,
+      workspaceScope: { tenantId: 'tenant', projectId: 'active', environmentId: 'dev' },
+    },
+    { createClient: () => client }
+  );
+  assert.deepEqual(stored[0].allowedActions, []);
+  assert.deepEqual(stored[0].projectAccess, [
+    project,
+    {
+      projectId: 'active',
+      allowedActions: ['project:update'],
+      environmentAccess: [{ environmentId: 'dev', allowedActions: [] }],
+    },
+  ]);
 });
 
 test('seedLocalProtectedRuntimeGrant rolls back when project catalog seeding fails', async () => {

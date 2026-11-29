@@ -17,6 +17,7 @@ const DEFAULT_JWK_KID = 'dev-stack-local-key';
 const DEFAULT_DEV_BEARER_TOKEN_TTL_SECONDS = 24 * 60 * 60;
 const LOCAL_TOKEN_REFRESH_PATH = '/__dvt/local-protected-runtime/token';
 
+const LOCAL_PROTECTED_RUNTIME_PROJECT_ACTIONS = Object.freeze(['project:update']);
 const LOCAL_PROTECTED_RUNTIME_TENANT_ACTIONS = Object.freeze([
   'project:create',
   'run:start',
@@ -182,7 +183,11 @@ async function startLocalProtectedRuntimeAuth(options = {}) {
     : Array.isArray(options.additionalProjectIds)
       ? resolveAssertedProjectIds(scope, options.additionalProjectIds)
       : [];
-  const tokenScopes = ['dvt:runtime', ...LOCAL_PROTECTED_RUNTIME_TENANT_ACTIONS].join(' ');
+  const tokenScopes = [
+    'dvt:runtime',
+    ...LOCAL_PROTECTED_RUNTIME_TENANT_ACTIONS,
+    ...LOCAL_PROTECTED_RUNTIME_PROJECT_ACTIONS,
+  ].join(' ');
   const principalId = readNonEmptyEnv(env.DVT_DEV_PRINCIPAL_ID) ?? DEFAULT_DEV_PRINCIPAL_ID;
   const issuer = readNonEmptyEnv(env.DVT_DEV_PROTECTED_RUNTIME_ISSUER) ?? DEFAULT_DEV_ISSUER;
   const audience = readNonEmptyEnv(env.DVT_DEV_PROTECTED_RUNTIME_AUDIENCE) ?? DEFAULT_DEV_AUDIENCE;
@@ -269,19 +274,84 @@ async function startLocalProtectedRuntimeAuth(options = {}) {
   };
 }
 
+function mergeGrantList(existing, additions, id, merge) {
+  const result = new Map(existing.map((grant) => [grant[id], grant]));
+  for (const addition of additions) {
+    const previous = result.get(addition[id]);
+    result.set(addition[id], previous === undefined ? addition : merge(previous, addition));
+  }
+  return [...result.values()];
+}
+
+function mergeGrantActions(previous, addition) {
+  return {
+    ...previous,
+    allowedActions: [...new Set([...previous.allowedActions, ...addition.allowedActions])],
+  };
+}
+
+function mergeProjectGrant(previous, addition) {
+  return {
+    ...mergeGrantActions(previous, addition),
+    environmentAccess: mergeGrantList(
+      previous.environmentAccess,
+      addition.environmentAccess,
+      'environmentId',
+      mergeGrantActions
+    ),
+  };
+}
+
+function mergeTenantGrant(previous, addition) {
+  return {
+    ...mergeGrantActions(previous, addition),
+    projectAccess: mergeGrantList(
+      previous.projectAccess,
+      addition.projectAccess,
+      'projectId',
+      mergeProjectGrant
+    ),
+  };
+}
+
+async function storeSeedGrant(client, schema, principalId, tenantAccess) {
+  const table = `${schema}.principal_grants`;
+  const inserted = await client.query(
+    `INSERT INTO ${table} (principal_id, principal_type, suspended, tenant_access)
+     VALUES ($1, 'user', FALSE, $2::jsonb) ON CONFLICT (principal_id, principal_type) DO NOTHING`,
+    [principalId, JSON.stringify(tenantAccess)]
+  );
+  if (inserted.rowCount > 0) return;
+  const result = await client.query(
+    `SELECT tenant_access FROM ${table} WHERE principal_id = $1 AND principal_type = 'user' FOR UPDATE`,
+    [principalId]
+  );
+  const merged = mergeGrantList(
+    result.rows[0].tenant_access,
+    tenantAccess,
+    'tenantId',
+    mergeTenantGrant
+  );
+  await client.query(
+    `UPDATE ${table} SET tenant_access = $2::jsonb, updated_at = now()
+     WHERE principal_id = $1 AND principal_type = 'user' AND tenant_access IS DISTINCT FROM $2::jsonb`,
+    [principalId, JSON.stringify(merged)]
+  );
+}
+
 async function seedLocalProtectedRuntimeGrant(
   args,
   deps = { createClient: (options) => new Client(options) }
 ) {
   const schema = readNonEmptyEnv(args.schema) ?? 'dvt';
-  const tenantAccess = JSON.stringify([
+  const tenantAccess = [
     {
       tenantId: args.workspaceScope.tenantId,
       allowedActions: [...args.tenantActions],
       projectAccess: [
         {
           projectId: args.workspaceScope.projectId,
-          allowedActions: [],
+          allowedActions: args.projectActions ?? [],
           environmentAccess: [
             ...new Set([
               args.workspaceScope.environmentId,
@@ -291,7 +361,7 @@ async function seedLocalProtectedRuntimeGrant(
         },
       ],
     },
-  ]);
+  ];
   const client = deps.createClient({ connectionString: args.databaseUrl });
 
   await client.connect();
@@ -310,16 +380,7 @@ async function seedLocalProtectedRuntimeGrant(
         args.principalId,
       ]
     );
-    await client.query(
-      `INSERT INTO ${quoteIdentifier(schema)}.principal_grants
-         (principal_id, principal_type, suspended, tenant_access)
-       VALUES ($1, 'user', FALSE, $2::jsonb)
-       ON CONFLICT (principal_id, principal_type)
-       DO UPDATE SET tenant_access = EXCLUDED.tenant_access,
-                     suspended = FALSE,
-                     updated_at = NOW()`,
-      [args.principalId, tenantAccess]
-    );
+    await storeSeedGrant(client, quoteIdentifier(schema), args.principalId, tenantAccess);
     await client.query('COMMIT');
   } catch (error) {
     await client.query('ROLLBACK');
@@ -340,6 +401,7 @@ module.exports = {
   DEFAULT_DEV_AUDIENCE,
   DEFAULT_DEV_ISSUER,
   LOCAL_PROTECTED_RUNTIME_TENANT_ACTIONS,
+  LOCAL_PROTECTED_RUNTIME_PROJECT_ACTIONS,
   resolveDevWorkspaceScope,
   shouldBootstrapLocalProtectedRuntimeAuth,
   startLocalProtectedRuntimeAuth,

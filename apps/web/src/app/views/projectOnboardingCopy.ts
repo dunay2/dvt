@@ -10,6 +10,7 @@ export type ProjectOnboardingCopy = Readonly<{
   loadingMessage: string;
   organizationLabel: string;
   projectNameLabel: string;
+  projectDescriptionLabel: string;
   projectNameHelpText: string;
   projectNamePlaceholder: string;
   creationUnavailableMessage: string;
@@ -39,6 +40,7 @@ const COPY_BY_LANGUAGE: Record<ApplicationLanguage, ProjectOnboardingCopy> = {
     loadingMessage: 'Loading project access…',
     organizationLabel: 'Organization',
     projectNameLabel: 'Project name',
+    projectDescriptionLabel: 'Project description (optional)',
     projectNameHelpText: 'Use a clear, recognizable name.',
     projectNamePlaceholder: 'Orders',
     creationUnavailableMessage: 'Project creation is not granted for this organization.',
@@ -69,6 +71,7 @@ const COPY_BY_LANGUAGE: Record<ApplicationLanguage, ProjectOnboardingCopy> = {
     loadingMessage: 'Cargando acceso a proyectos…',
     organizationLabel: 'Organización',
     projectNameLabel: 'Nombre del proyecto',
+    projectDescriptionLabel: 'Descripción del proyecto (opcional)',
     projectNameHelpText: 'Usa un nombre claro y reconocible.',
     projectNamePlaceholder: 'Pedidos',
     creationUnavailableMessage: 'No tienes permiso para crear proyectos en esta organización.',

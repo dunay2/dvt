@@ -42,6 +42,7 @@ it('admits repository reads only for the active environment and versions eligibl
     await mounted.render(view(true));
     await waitForReactQuery(() => history.mock.calls.length === 1);
     expect(history.mock.calls[0]?.[0]).toBe(paths[0]);
+    expect(screen.getByRole('heading', { name: copy.repositoryIdentity })).toBeDefined();
     expect(screen.queryByRole('button', { name: 'Save version' })).toBeNull();
     await act(() =>
       fireEvent.change(screen.getByLabelText(copy.repositoryFile), { target: { value: paths[1] } })

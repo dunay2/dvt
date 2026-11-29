@@ -22,7 +22,9 @@ describe('Project connection management', () => {
   let mounted: Awaited<ReturnType<typeof withTestQueryClient>> | undefined;
   afterEach(async () => mounted?.cleanup());
 
-  async function mount(port: ReturnType<typeof createMockWarehouseSourceImportPort>) {
+  async function mount(
+    port: ReturnType<typeof createMockWarehouseSourceImportPort>
+  ): Promise<void> {
     mounted = await withTestQueryClient(
       <AppServicesProvider
         overrides={{ ...createAppServicesTestOverrides(), warehouseSourceImport: port }}

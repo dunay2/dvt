@@ -2,9 +2,10 @@
  * Owned concern: adapt authenticated project onboarding rails to HTTP.
  */
 import { CreateProjectRequestSchema } from '@dvt/contracts';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyReply } from 'fastify';
 
 import type { IAuthenticator } from '../../application/ports/auth.js';
+import type { CreateProjectOutcome } from '../../application/ports/projectOnboarding.js';
 import type { CreateProjectUseCase } from '../../application/services/createProjectUseCase.js';
 import type { ListProjectsUseCase } from '../../application/services/listProjectsUseCase.js';
 
@@ -22,14 +23,18 @@ export function registerProjectOnboardingRoutes(
   app: FastifyInstance,
   deps: ProjectOnboardingRouteDeps
 ): void {
-  app.get(
+  app.get<{ Querystring: { include?: string } }>(
     RUNTIME_ROUTE_PATH.projects,
     { config: { rateLimit: deps.rateLimit } },
     async (request, reply) => {
       const principal = await authenticateHttpBearerRequest(request, reply, deps.authenticator);
       if (principal === null) return;
 
-      reply.code(200).send(await deps.listProjectsUseCase.execute(principal));
+      reply
+        .code(200)
+        .send(
+          await deps.listProjectsUseCase.execute(principal, request.query.include === 'metadata')
+        );
     }
   );
 
@@ -52,40 +57,27 @@ export function registerProjectOnboardingRoutes(
       }
 
       const outcome = await deps.createProjectUseCase.execute(principal, parsed.command);
-      switch (outcome.kind) {
-        case 'created':
-          reply.code(201).send({
-            project: outcome.project,
-            defaultWorkspace: outcome.defaultWorkspace,
-          });
-          return;
-        case 'replayed':
-          reply.code(200).send({
-            project: outcome.project,
-            defaultWorkspace: outcome.defaultWorkspace,
-          });
-          return;
-        case 'tenant_not_granted':
-        case 'action_not_granted':
-          reply.code(403).send({
-            error: {
-              type: 'forbidden',
-              reason: outcome.kind,
-            },
-          });
-          return;
-        case 'duplicate_project_name':
-        case 'idempotency_conflict':
-          reply.code(409).send({
-            error: {
-              type: 'conflict',
-              reason: outcome.kind,
-            },
-          });
-          return;
-      }
+      sendCreationOutcome(reply, outcome);
     }
   );
+}
+
+function sendCreationOutcome(reply: FastifyReply, outcome: CreateProjectOutcome): void {
+  switch (outcome.kind) {
+    case 'created':
+    case 'replayed':
+      reply
+        .code(outcome.kind === 'created' ? 201 : 200)
+        .send({ project: outcome.project, defaultWorkspace: outcome.defaultWorkspace });
+      return;
+    case 'tenant_not_granted':
+    case 'action_not_granted':
+      reply.code(403).send({ error: { type: 'forbidden', reason: outcome.kind } });
+      return;
+    case 'duplicate_project_name':
+    case 'idempotency_conflict':
+      reply.code(409).send({ error: { type: 'conflict', reason: outcome.kind } });
+  }
 }
 
 function parseCreateProjectRequest(
@@ -97,6 +89,7 @@ function parseCreateProjectRequest(
       readonly command: {
         readonly tenantId: string;
         readonly name: string;
+        readonly description?: string;
         readonly idempotencyKey: string;
       };
     }
@@ -118,6 +111,9 @@ function parseCreateProjectRequest(
     command: {
       tenantId: parsedBody.data.tenantId,
       name: parsedBody.data.name,
+      ...(parsedBody.data.description === undefined
+        ? {}
+        : { description: parsedBody.data.description }),
       idempotencyKey: idempotencyKey.trim(),
     },
   };

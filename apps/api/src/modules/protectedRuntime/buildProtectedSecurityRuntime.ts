@@ -9,6 +9,7 @@ import { AuthorizeCommandScopeService } from '../../application/services/authori
 import { CreateProjectUseCase } from '../../application/services/createProjectUseCase.js';
 import { ListProjectsUseCase } from '../../application/services/listProjectsUseCase.js';
 import { ListWorkspacePluginsUseCase } from '../../application/services/listWorkspacePluginsUseCase.js';
+import { UpdateProjectDescriptionUseCase } from '../../application/services/updateProjectDescriptionUseCase.js';
 import {
   CompositeAuthAuditPort,
   PostgresAuthAuditAdapter,
@@ -36,6 +37,7 @@ export type ProtectedSecurityRuntime = {
   readonly workspaceContextQuery: EmbeddedWorkspaceContextQuery;
   readonly listProjectsUseCase: ListProjectsUseCase;
   readonly createProjectUseCase: CreateProjectUseCase;
+  readonly updateProjectDescriptionUseCase: UpdateProjectDescriptionUseCase;
   readonly listWorkspacePluginsUseCase: ListWorkspacePluginsUseCase;
   readonly migrateAccessDecisionService: () => Promise<void>;
   readonly migrateProjectOnboardingRepository: () => Promise<void>;
@@ -90,6 +92,10 @@ export function buildProtectedSecurityRuntime(
     accessDecisionService: embeddedAccessDecisionService,
     workspaceContextQuery,
     listProjectsUseCase: new ListProjectsUseCase(
+      projectOnboardingRepository,
+      embeddedAccessDecisionService
+    ),
+    updateProjectDescriptionUseCase: new UpdateProjectDescriptionUseCase(
       projectOnboardingRepository,
       embeddedAccessDecisionService
     ),

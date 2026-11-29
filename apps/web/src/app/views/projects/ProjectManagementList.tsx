@@ -25,7 +25,7 @@ export function ProjectManagementList({
   onQuery: (query: string) => void;
   recentOnly: boolean;
   onFilter: (recent: boolean) => void;
-  onInspect: (projectKey: string) => void;
+  onInspect: (project: ProjectDescriptor) => void;
 }>): JSX.Element {
   return (
     <aside className={styles.sidebar} aria-label={copy.title}>
@@ -69,7 +69,7 @@ export function ProjectManagementList({
                   type="button"
                   className={styles.project}
                   aria-pressed={key === inspectedKey}
-                  onClick={() => onInspect(key)}
+                  onClick={() => onInspect(project)}
                 >
                   <Folder aria-hidden="true" size={16} />
                   <span className={styles.projectText}>

@@ -38,7 +38,9 @@ export function AuthRouteSurface({
   );
 }
 
-function hasWorkspaceContextNotGrantedBody(apiError: Pick<ApiError, 'responseBody'>): boolean {
+function hasWorkspaceContextNotGrantedBody(
+  apiError: Partial<Pick<ApiError, 'responseBody'>>
+): boolean {
   const body = apiError.responseBody;
   if (typeof body !== 'object' || body === null) {
     return false;
@@ -49,51 +51,31 @@ function hasWorkspaceContextNotGrantedBody(apiError: Pick<ApiError, 'responseBod
 }
 
 export function classifyProtectedRouteSessionError(error: unknown): AuthGateDeniedReason {
-  const apiError = error as Partial<ApiError>;
-  if (apiError?.statusCode === 404 && apiError.endpoint === '/session') {
-    return 'runtime_unavailable';
+  const apiError = error as Partial<ApiError> | null;
+  switch (apiError?.statusCode) {
+    case 404:
+      return apiError.endpoint === '/session' ? 'runtime_unavailable' : 'session_check_failed';
+    case 403:
+      if (apiError.endpoint === '/workspace/context' && hasWorkspaceContextNotGrantedBody(apiError))
+        return 'workspace_context_not_granted';
+      return 'unauthenticated';
+    case 401:
+      return 'unauthenticated';
+    default:
+      return 'session_check_failed';
   }
-
-  if (
-    apiError?.statusCode === 403 &&
-    apiError.endpoint === '/workspace/context' &&
-    hasWorkspaceContextNotGrantedBody(apiError as ApiError)
-  ) {
-    return 'workspace_context_not_granted';
-  }
-
-  if (apiError?.statusCode === 401 || apiError?.statusCode === 403) {
-    return 'unauthenticated';
-  }
-
-  return 'session_check_failed';
 }
 
-export default function AuthRouteGate({
-  children,
-}: Readonly<{ children: React.ReactNode }>): JSX.Element {
-  const location = useLocation();
-  const routeKey = `${location.pathname}${location.search}${location.hash}`;
+function protectedRouteKey(location: Pick<Location, 'pathname' | 'search' | 'hash'>): string {
+  if (location.pathname !== '/projects') return location.pathname + location.search + location.hash;
+  const query = new URLSearchParams(location.search);
+  for (const key of ['section', 'tenant', 'project']) query.delete(key);
+  const remainder = query.toString();
+  return location.pathname + (remainder ? '?' + remainder : '') + location.hash;
+}
+
+function useRouteAdmission(routeKey: string) {
   const [state, setState] = useState<AuthGateState>({ kind: 'checking', routeKey });
-
-  function handleProjectCreated(
-    response: CreateProjectResponse,
-    signal: AbortSignal
-  ): Promise<void> {
-    return handleProjectSelected(response.defaultWorkspace, signal);
-  }
-
-  async function handleProjectSelected(
-    selection: EffectiveProjectWorkspaceContext,
-    signal: AbortSignal
-  ): Promise<void> {
-    const publication = await activateProjectWorkspace(selection, {
-      apiClient: sessionApiClient,
-      signal,
-    });
-    publication.assertCurrent();
-    setState({ kind: 'allowed', routeKey });
-  }
 
   useEffect(() => {
     const lifetime = new AbortController();
@@ -120,6 +102,10 @@ export default function AuthRouteGate({
     };
   }, [routeKey]);
 
+  return { state, setState };
+}
+
+function useOnboardingBootstrapStatus(state: AuthGateState): void {
   useEffect(() => {
     if (state.kind !== 'denied' || state.reason !== 'workspace_context_not_granted') {
       return;
@@ -142,8 +128,41 @@ export default function AuthRouteGate({
     });
     completeBootstrapScreen();
   }, [state]);
+}
 
-  if (state.kind === 'checking' || (state.kind === 'denied' && state.routeKey !== routeKey)) {
+function waitingForAdmission(state: AuthGateState, routeKey: string): boolean {
+  if (state.kind === 'denied') return state.routeKey !== routeKey;
+  return state.kind === 'checking';
+}
+
+export default function AuthRouteGate({
+  children,
+}: Readonly<{ children: React.ReactNode }>): JSX.Element {
+  const location = useLocation();
+  const routeKey = protectedRouteKey(location);
+  const { state, setState } = useRouteAdmission(routeKey);
+  useOnboardingBootstrapStatus(state);
+
+  function handleProjectCreated(
+    response: CreateProjectResponse,
+    signal: AbortSignal
+  ): Promise<void> {
+    return handleProjectSelected(response.defaultWorkspace, signal);
+  }
+
+  async function handleProjectSelected(
+    selection: EffectiveProjectWorkspaceContext,
+    signal: AbortSignal
+  ): Promise<void> {
+    const publication = await activateProjectWorkspace(selection, {
+      apiClient: sessionApiClient,
+      signal,
+    });
+    publication.assertCurrent();
+    setState({ kind: 'allowed', routeKey });
+  }
+
+  if (waitingForAdmission(state, routeKey)) {
     return (
       <div className={`${styles.checking} ${styles.initialChecking}`}>Checking session...</div>
     );

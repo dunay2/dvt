@@ -4,6 +4,8 @@
  */
 import type {
   ProjectCatalogIntegrityFinding,
+  UpdateProjectDescriptionRequest,
+  UpdateProjectDescriptionResponse,
   ProjectDescriptor,
   ProjectWorkspaceDescriptor,
 } from '@dvt/contracts';
@@ -15,12 +17,14 @@ import type { PrincipalGrantSnapshot } from './principalGrantRepository.js';
 export interface CreateProjectCommand {
   readonly tenantId: string;
   readonly name: string;
+  readonly description?: string;
   readonly idempotencyKey: string;
 }
 
 export interface PersistProjectCreationCommand extends CreateProjectCommand {
   readonly principal: PrincipalRef;
   readonly defaultEnvironmentId: string;
+  readonly creatorProjectActions: readonly string[];
   readonly creatorWorkspaceActions: readonly string[];
 }
 
@@ -42,8 +46,22 @@ export interface GrantedProjectCatalog {
   readonly integrityFindings: readonly ProjectCatalogIntegrityFinding[];
 }
 
+export type UpdateProjectDescriptionCommand = Readonly<
+  UpdateProjectDescriptionRequest & {
+    tenantId: string;
+    projectId: string;
+  }
+>;
+export type UpdateProjectDescriptionOutcome =
+  | { readonly kind: 'updated'; readonly receipt: UpdateProjectDescriptionResponse }
+  | { readonly kind: 'forbidden' | 'project_not_found' | 'project_revision_conflict' };
+
 export interface IProjectOnboardingRepository {
   migrate(): Promise<void>;
+  updateProjectDescription(
+    command: UpdateProjectDescriptionCommand & { principal: PrincipalRef },
+    revalidateLockedGrants: (grants: PrincipalGrantSnapshot | null) => boolean
+  ): Promise<UpdateProjectDescriptionOutcome>;
   listGrantedProjects(principal: AuthenticatedPrincipal): Promise<GrantedProjectCatalog>;
   createProject(
     command: PersistProjectCreationCommand,

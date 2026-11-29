@@ -20,6 +20,7 @@ import {
   readRecentProjects,
   rememberOpenedProject,
 } from './projectManagementModel';
+import { useProjectManagementNavigation } from './projectManagementNavigation';
 import { useManagedProjectCatalog } from './useManagedProjectCatalog';
 
 function useProjectCreation(
@@ -28,11 +29,12 @@ function useProjectCreation(
   scopePort: ReturnType<typeof useWorkspaceScopeSelection>,
   onCreated: (project: ProjectDescriptor) => void
 ) {
-  const [open, onOpenChange] = useState(false);
+  const [request, setRequest] = useState<{ tenantId?: string } | null>(null);
+  const fixedTenantId = request?.tenantId;
   const creationService = useMemo(() => {
-    if (catalog.status !== 'ready') return service;
+    if (fixedTenantId || catalog.status !== 'ready') return service;
     return { ...service, listProjects: async () => catalog.data };
-  }, [catalog, service]);
+  }, [catalog, fixedTenantId, service]);
 
   const activateCreatedProject: ProjectAdmissionCallbacks['onProjectCreated'] = async (
     { defaultWorkspace, project },
@@ -46,11 +48,25 @@ function useProjectCreation(
     if (!signal.aborted) onCreated(project);
   };
 
-  return { open, onOpenChange, service: creationService, activateCreatedProject };
+  return {
+    start: (tenantId?: string) => setRequest(tenantId ? { tenantId } : {}),
+    dialog: {
+      open: request !== null,
+      ...(fixedTenantId === undefined ? {} : { fixedTenantId }),
+      onOpenChange: (open: boolean) => {
+        if (!open) setRequest(null);
+      },
+      service: creationService,
+      activateCreatedProject,
+    },
+  };
 }
 
 export function useProjectsManagement() {
-  const service = useMemo(() => createProjectOnboardingService(), []);
+  const service = useMemo(
+    () => createProjectOnboardingService(undefined, { includeMetadata: true }),
+    []
+  );
   const scopePort = useWorkspaceScopeSelection();
   const selection = useSyncExternalStore(
     scopePort.subscribeSelection,
@@ -60,7 +76,8 @@ export function useProjectsManagement() {
   const copy = resolveProjectManagementCopy(useApplicationLanguageStore((state) => state.language));
   const [version, setVersion] = useState(0);
   const catalog = useManagedProjectCatalog(service, version);
-  const [selectedKey, setSelectedKey] = useState<string>();
+  const navigation = useProjectManagementNavigation();
+  const { selectedKey } = navigation;
   const [query, setQuery] = useState('');
   const [recentOnly, setRecentOnly] = useState(false);
   const [recent, setRecent] = useState(readRecentProjects);
@@ -74,11 +91,11 @@ export function useProjectsManagement() {
   });
   const inspected =
     visible.find((project) => projectIdentityKey(project) === (selectedKey ?? activeKey)) ??
-    visible[0];
+    (selectedKey && !query && !recentOnly ? undefined : visible[0]);
 
   const creation = useProjectCreation(service, catalog, scopePort, (project) => {
     setRecent(rememberOpenedProject(project, recent));
-    setSelectedKey(projectIdentityKey(project));
+    navigation.selectProject(project, 'general');
     setRecentOnly(false);
     setQuery('');
     reload();
@@ -105,7 +122,8 @@ export function useProjectsManagement() {
     visible,
     inspected,
     filters: { query, onQuery: setQuery, recentOnly, onFilter: setRecentOnly },
-    inspect: setSelectedKey,
+    navigation,
+    inspect: navigation.selectProject,
     open,
     creation,
   };

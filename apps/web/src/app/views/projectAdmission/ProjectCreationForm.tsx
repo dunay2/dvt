@@ -1,8 +1,10 @@
 /** Owned concern: present project creation using its admission binding. */
+import { PROJECT_DESCRIPTION_MAX_LENGTH } from '@dvt/contracts';
 import { FolderPlus, LoaderCircle } from 'lucide-react';
 import { useId, type ReactNode } from 'react';
 
 import { Button } from '../../components/ui/button';
+import { Textarea } from '../../components/ui/textarea';
 import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
 import type { ProjectOnboardingCopy } from '../projectOnboardingCopy';
@@ -23,6 +25,125 @@ type ProjectCreationFormProps = Readonly<{
   renderActions?: (actions: ReactNode) => ReactNode;
 }>;
 
+function ProjectOrganization({
+  controller,
+  copy,
+}: Readonly<{
+  controller: ProjectCreationFormProps['controller'];
+  copy: ProjectOnboardingCopy;
+}>): JSX.Element | null {
+  if (controller.fixedTenantId) {
+    return (
+      <div className={styles.field}>
+        <span>{copy.organizationLabel}</span>
+        <strong>{controller.fixedTenantId}</strong>
+      </div>
+    );
+  }
+  if (!controller.hasMultipleOrganizations || controller.catalogState.kind !== 'ready') return null;
+  return (
+    <Label className={styles.field}>
+      <span>{copy.organizationLabel}</span>
+      <select
+        className={styles.organization}
+        name="tenantId"
+        disabled={controller.submissionState !== 'idle'}
+        onChange={(event) => controller.setSelectedTenantId(event.target.value)}
+        value={controller.selectedTenantId}
+      >
+        {controller.catalogState.catalog.tenants.map(({ tenantId }) => (
+          <option key={tenantId} value={tenantId}>
+            {tenantId}
+          </option>
+        ))}
+      </select>
+    </Label>
+  );
+}
+
+function ProjectCreationFields({
+  controller,
+  copy,
+  autoFocusProjectName,
+  showProjectNameHelp,
+}: Readonly<{
+  controller: ProjectCreationFormProps['controller'];
+  copy: ProjectOnboardingCopy;
+  autoFocusProjectName: boolean;
+  showProjectNameHelp: boolean;
+}>): JSX.Element {
+  const projectNameHelpId = useId();
+  const projectNameInputId = `${projectNameHelpId}-input`;
+  return (
+    <>
+      <ProjectOrganization controller={controller} copy={copy} />
+      <div className={styles.field}>
+        <Label htmlFor={projectNameInputId}>{copy.projectNameLabel}</Label>
+        <Input
+          aria-describedby={showProjectNameHelp ? projectNameHelpId : undefined}
+          autoFocus={autoFocusProjectName}
+          className={styles.input}
+          id={projectNameInputId}
+          name="projectName"
+          disabled={controller.submissionState !== 'idle'}
+          onChange={(event) => controller.setProjectName(event.target.value)}
+          placeholder={copy.projectNamePlaceholder}
+          value={controller.projectName}
+        />
+        {showProjectNameHelp ? (
+          <span className={styles.help} data-slot="project-name-help" id={projectNameHelpId}>
+            {copy.projectNameHelpText}
+          </span>
+        ) : null}
+      </div>
+      <Label className={styles.field}>
+        <span>{copy.projectDescriptionLabel}</span>
+        <Textarea
+          className={styles.input}
+          name="description"
+          rows={3}
+          value={controller.description}
+          maxLength={PROJECT_DESCRIPTION_MAX_LENGTH}
+          disabled={controller.submissionState !== 'idle'}
+          onChange={(event) => controller.setDescription(event.target.value)}
+        />
+      </Label>
+      {!controller.canCreateProject ? (
+        <div className={styles.warning} role="alert">
+          {copy.creationUnavailableMessage}
+        </div>
+      ) : null}
+      {controller.formError ? (
+        <div className={styles.error} role="alert">
+          {controller.formError}
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+function ProjectCatalogStatus({
+  state,
+  loading,
+}: Readonly<{
+  state: ProjectAdmissionBinding['catalogState'];
+  loading: string;
+}>): JSX.Element | null {
+  if (state.kind === 'failed')
+    return (
+      <div className={styles.error} role="alert">
+        {state.message}
+      </div>
+    );
+  if (state.kind === 'ready') return null;
+  return (
+    <div className={styles.status} role="status">
+      <LoaderCircle className={styles.spinner} aria-hidden="true" />
+      {loading}
+    </div>
+  );
+}
+
 export function ProjectCreationForm({
   controller,
   copy = controller.copy,
@@ -36,8 +157,6 @@ export function ProjectCreationForm({
   leadingAction,
   renderActions,
 }: ProjectCreationFormProps): JSX.Element {
-  const projectNameHelpId = useId();
-  const projectNameInputId = `${projectNameHelpId}-input`;
   const actions = (
     <>
       {leadingAction}
@@ -60,67 +179,16 @@ export function ProjectCreationForm({
     >
       <div className={contentClassName} data-slot="project-creation-fields">
         {showTitle ? <h2 className={styles.title}>{copy.createProjectTitle}</h2> : null}
-        {showCatalogStatus && controller.catalogState.kind === 'loading' ? (
-          <div className={styles.status} role="status">
-            <LoaderCircle className={styles.spinner} aria-hidden="true" />
-            {copy.loadingMessage}
-          </div>
-        ) : null}
-        {showCatalogStatus && controller.catalogState.kind === 'failed' ? (
-          <div className={styles.error} role="alert">
-            {controller.catalogState.message}
-          </div>
-        ) : null}
+        {showCatalogStatus && (
+          <ProjectCatalogStatus state={controller.catalogState} loading={copy.loadingMessage} />
+        )}
         {controller.catalogState.kind === 'ready' ? (
-          <>
-            {controller.hasMultipleOrganizations ? (
-              <Label className={styles.field}>
-                <span>{copy.organizationLabel}</span>
-                <select
-                  className={styles.organization}
-                  name="tenantId"
-                  disabled={controller.submissionState !== 'idle'}
-                  onChange={(event) => controller.setSelectedTenantId(event.target.value)}
-                  value={controller.selectedTenantId}
-                >
-                  {controller.catalogState.catalog.tenants.map((tenant) => (
-                    <option key={tenant.tenantId} value={tenant.tenantId}>
-                      {tenant.tenantId}
-                    </option>
-                  ))}
-                </select>
-              </Label>
-            ) : null}
-            <div className={styles.field}>
-              <Label htmlFor={projectNameInputId}>{copy.projectNameLabel}</Label>
-              <Input
-                aria-describedby={showProjectNameHelp ? projectNameHelpId : undefined}
-                autoFocus={autoFocusProjectName}
-                className={styles.input}
-                id={projectNameInputId}
-                name="projectName"
-                disabled={controller.submissionState !== 'idle'}
-                onChange={(event) => controller.setProjectName(event.target.value)}
-                placeholder={copy.projectNamePlaceholder}
-                value={controller.projectName}
-              />
-              {showProjectNameHelp ? (
-                <span className={styles.help} data-slot="project-name-help" id={projectNameHelpId}>
-                  {copy.projectNameHelpText}
-                </span>
-              ) : null}
-            </div>
-            {!controller.canCreateProject ? (
-              <div className={styles.warning} role="alert">
-                {copy.creationUnavailableMessage}
-              </div>
-            ) : null}
-            {controller.formError ? (
-              <div className={styles.error} role="alert">
-                {controller.formError}
-              </div>
-            ) : null}
-          </>
+          <ProjectCreationFields
+            controller={controller}
+            copy={copy}
+            autoFocusProjectName={autoFocusProjectName}
+            showProjectNameHelp={showProjectNameHelp}
+          />
         ) : null}
       </div>
       {controller.catalogState.kind === 'ready' ? (

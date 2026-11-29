@@ -26,6 +26,11 @@ const CREATE_COMMAND = {
   name: 'Analytics',
   idempotencyKey: 'request-1',
   defaultEnvironmentId: 'dev',
+  creatorProjectActions: [
+    'project:update',
+    'workspace:graph-draft:view',
+    'workspace:graph-draft:save',
+  ],
   creatorWorkspaceActions: ['workspace:graph-draft:view', 'workspace:graph-draft:save'],
 };
 
@@ -76,7 +81,7 @@ describe('EmbeddedProjectOnboardingRepository', () => {
           expect.objectContaining({
             projectAccess: [
               expect.objectContaining({
-                allowedActions: CREATE_COMMAND.creatorWorkspaceActions,
+                allowedActions: CREATE_COMMAND.creatorProjectActions,
                 environmentAccess: [
                   expect.objectContaining({
                     allowedActions: CREATE_COMMAND.creatorWorkspaceActions,
@@ -255,6 +260,47 @@ describeWithPostgres('EmbeddedProjectOnboardingRepository concurrency', () => {
     ).resolves.toEqual({ kind: 'idempotency_conflict' });
   });
 
+  it('stores one description for the project and rejects concurrent stale revisions', async () => {
+    const created = await integrationRepository.createProject(
+      { ...CREATE_COMMAND, description: 'Initial description' },
+      canCreateProject
+    );
+    if (created.kind !== 'created') throw new Error('Expected project creation');
+    const command = {
+      tenantId: created.project.tenantId,
+      projectId: created.project.projectId,
+      principal: GRANTS.principal,
+      expectedRevision: 0,
+    };
+    const results = await Promise.all(
+      ['First', 'Second'].map((description) =>
+        integrationRepository.updateProjectDescription({ ...command, description }, () => true)
+      )
+    );
+    expect(results.map((r) => r.kind).sort()).toEqual(['project_revision_conflict', 'updated']);
+    await expect(
+      integrationRepository.updateProjectDescription(
+        { ...command, description: 'Revoked', expectedRevision: 1 },
+        () => false
+      )
+    ).resolves.toEqual({ kind: 'forbidden' });
+    await expect(
+      integrationRepository.updateProjectDescription(
+        { ...command, description: '', expectedRevision: 1 },
+        () => true
+      )
+    ).resolves.toMatchObject({
+      kind: 'updated',
+      receipt: { description: '', metadataRevision: 2 },
+    });
+    await expect(
+      integrationRepository.updateProjectDescription(
+        { ...command, projectId: 'missing', description: '' },
+        () => true
+      )
+    ).resolves.toEqual({ kind: 'project_not_found' });
+  });
+
   it('maps a concurrent duplicate name to the typed outcome', async () => {
     const outcomes = await Promise.all([
       integrationRepository.createProject(
@@ -307,7 +353,7 @@ describeWithPostgres('EmbeddedProjectOnboardingRepository concurrency', () => {
     const expectedActions = [...CREATE_COMMAND.creatorWorkspaceActions].sort();
     expect(projectGrants).toHaveLength(2);
     for (const grant of projectGrants) {
-      expect(grant.allowedActions).toEqual(expectedActions);
+      expect(grant.allowedActions).toEqual([...CREATE_COMMAND.creatorProjectActions].sort());
       expect(grant.environmentAccess).toEqual([
         {
           environmentId: CREATE_COMMAND.defaultEnvironmentId,
@@ -334,25 +380,21 @@ function createClient(events: string[]): PoolClient {
   return {
     release: vi.fn(),
     query: vi.fn(async (sql: string) => {
-      if (sql === 'BEGIN' || sql === 'COMMIT' || sql === 'ROLLBACK') {
+      if (['BEGIN', 'COMMIT', 'ROLLBACK'].includes(sql)) {
         events.push(sql.toLowerCase());
         return { rows: [] };
       }
-      if (sql.includes('pg_advisory_xact_lock')) {
-        events.push('advisory-lock');
-        return { rows: [] };
-      }
-      if (sql.includes('FROM "dvt".project_creation_idempotency')) {
-        events.push('load-idempotency');
-        return { rows: [] };
-      }
-      if (sql.includes('INSERT INTO "dvt".projects')) {
-        events.push('insert-project');
-        return { rows: [{ project_id: 'analytics-12345678' }] };
-      }
-      if (sql.includes('INSERT INTO "dvt".project_creation_idempotency')) {
-        events.push('save-idempotency');
-        return { rows: [] };
+      const statements = [
+        ['pg_advisory_xact_lock', 'advisory-lock'],
+        ['FROM "dvt".project_creation_idempotency', 'load-idempotency'],
+        ['INSERT INTO "dvt".projects', 'insert-project'],
+        ['INSERT INTO "dvt".project_creation_idempotency', 'save-idempotency'],
+      ] as const;
+      const matched = statements.find(([pattern]) => sql.includes(pattern));
+      if (matched) {
+        const event = matched[1];
+        events.push(event);
+        return { rows: event === 'insert-project' ? [{ project_id: 'analytics-12345678' }] : [] };
       }
       throw new Error(`Unexpected SQL: ${sql}`);
     }),

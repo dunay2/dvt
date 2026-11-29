@@ -1,7 +1,7 @@
 /** Present the active project environment’s connection catalog and its authorized commands. */
 import { Button } from '../../components/ui/button';
 import { WarehouseConnectionControls } from '../../components/sourceImportWizard/WarehouseConnectionControls';
-import { useSourceImportWizard } from '../../components/sourceImportWizard/useSourceImportWizard';
+import { useWarehouseConnectionEditor } from '../../components/sourceImportWizard/useWarehouseConnectionEditor';
 import { useWarehouseConnectionsQuery } from '../../queries/warehouseConnectionQueries';
 import { useWarehouseSourceImportPort } from '../../services/AppServicesContext';
 import { classifyHttpError } from '../../services/api/classifyHttpError';
@@ -44,13 +44,15 @@ function ConnectionSummary({ copy }: CopyProps) {
 }
 
 function ConnectionEditor({ copy }: CopyProps) {
-  const controller = useSourceImportWizard({
+  const { controller } = useWarehouseConnectionEditor({
     ...manageConnections,
     warehouseSourceImport: useWarehouseSourceImportPort(),
   });
   if (controller.connectionsQuery.isError)
     return <ConnectionCatalogError copy={copy} query={controller.connectionsQuery} />;
-  return <WarehouseConnectionControls controller={controller} />;
+  return (
+    <WarehouseConnectionControls controller={controller} title={copy.environmentConnections} />
+  );
 }
 
 export function ProjectConnections({ copy, expand }: CopyProps & { expand: boolean }): JSX.Element {

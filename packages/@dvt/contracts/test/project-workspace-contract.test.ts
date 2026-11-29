@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import {
   CreateProjectResponseSchema,
+  CreateProjectRequestSchema,
+  UpdateProjectDescriptionRequestSchema,
   PROJECT_ONBOARDING_DEFAULT_ENVIRONMENT_ID,
   ProjectOnboardingCatalogSchema,
   WorkspaceContextResponseSchema,
@@ -27,6 +29,35 @@ describe('project and workspace public contract', () => {
     });
 
     expect(response.defaultWorkspace.projectName).toBe(response.project.name);
+  });
+
+  it('allows a description at creation and requires its current revision for edits', () => {
+    expect(
+      CreateProjectRequestSchema.parse({
+        tenantId: 'team',
+        name: 'Sales',
+        description: ' Annual reporting ',
+      })
+    ).toMatchObject({ description: 'Annual reporting' });
+    expect(
+      UpdateProjectDescriptionRequestSchema.safeParse({ description: '', expectedRevision: 0 })
+        .success
+    ).toBe(true);
+    expect(UpdateProjectDescriptionRequestSchema.safeParse({ description: 'value' }).success).toBe(
+      false
+    );
+    expect(
+      UpdateProjectDescriptionRequestSchema.safeParse({
+        description: 'value',
+        expectedRevision: -1,
+      }).success
+    ).toBe(false);
+    expect(
+      UpdateProjectDescriptionRequestSchema.safeParse({
+        description: 'x'.repeat(2001),
+        expectedRevision: 0,
+      }).success
+    ).toBe(false);
   });
 
   it('reports orphaned grant references instead of fabricating project descriptors', () => {

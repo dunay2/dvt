@@ -26,6 +26,7 @@ type ProjectCreationDialogProps = Readonly<{
   open: boolean;
   onOpenChange: (open: boolean) => void;
   service?: ProjectOnboardingService;
+  fixedTenantId?: string;
   activateCreatedProject?: ProjectAdmissionCallbacks['onProjectCreated'];
   returnFocusRef?: RefObject<HTMLElement>;
 }>;
@@ -34,6 +35,7 @@ export function ProjectCreationDialog({
   open,
   onOpenChange,
   service,
+  fixedTenantId,
   activateCreatedProject,
   returnFocusRef,
 }: ProjectCreationDialogProps): JSX.Element {
@@ -41,6 +43,7 @@ export function ProjectCreationDialog({
   const controller = useProjectAdmissionController({
     service,
     active: open,
+    ...(fixedTenantId === undefined ? {} : { fixedTenantId }),
     onProjectCreated: async (response, signal) => {
       if (activateCreatedProject) {
         await activateCreatedProject(response, signal);

@@ -48,98 +48,50 @@ describe('Canvas route draft recovery', () => {
     expect(select).toHaveBeenCalledExactlyOnceWith('next');
   });
 
-  it('shows the missing-remote draft banner and disables canvas actions while keeping inspection visible', async () => {
-    const reloadLatestDraft = vi.fn();
-    await renderCanvasRouteWithController(harness, {
-      draftRecoveryReason: 'missing_remote',
-      draftStatusState: {
-        label: 'Draft missing',
-        tone: 'warning',
-        showReloadAction: true,
-        persistence: 'blocked',
-      },
-      reloadLatestDraft,
-    });
-    const reloadButton = findCanvasButton(harness.container, 'Reload latest draft');
-
-    expect(harness.container.querySelector('[data-slot="canvas-viewport"]')).not.toBeNull();
-    expect(
-      harness.container.querySelector('[data-slot="canvas-missing-remote-draft-state"]')
-    ).not.toBeNull();
-    expect(harness.container.textContent).toContain('Persisted draft no longer exists');
-    expectCanvasActionsPaused(harness.container);
-    expect(reloadButton).not.toBeNull();
-    expect(
-      findCanvasButton(harness.container, 'Adopt current protected draft authority')
-    ).toBeUndefined();
-
-    await act(async () => {
-      reloadButton?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    });
-
-    expect(reloadLatestDraft).toHaveBeenCalledTimes(1);
-  });
-
-  it('shows the stale-draft banner and disables canvas actions until reload recovers the draft', async () => {
-    const reloadLatestDraft = vi.fn();
-    await renderCanvasRouteWithController(harness, {
-      draftRecoveryReason: 'stale_conflict',
-      draftStatusState: {
-        label: 'Stale version',
-        tone: 'danger',
-        showReloadAction: true,
-        persistence: 'blocked',
-      },
-      reloadLatestDraft,
-    });
-    const reloadButton = findCanvasButton(harness.container, 'Reload latest draft');
-
-    expect(harness.container.querySelector('[data-slot="canvas-viewport"]')).not.toBeNull();
-    expect(
-      harness.container.querySelector('[data-slot="canvas-stale-draft-state"]')
-    ).not.toBeNull();
-    expectCanvasActionsPaused(harness.container);
-    expect(reloadButton).not.toBeNull();
-
-    await act(async () => {
-      reloadButton?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    });
-
-    expect(reloadLatestDraft).toHaveBeenCalledTimes(1);
-  });
-
-  it('shows the projection-gap banner and pauses canvas actions until recovery resolves it', async () => {
-    const reloadLatestDraft = vi.fn();
-    await renderCanvasRouteWithController(harness, {
-      draftRecoveryReason: 'projection_gap',
-      draftStatusState: {
-        label: 'Projection gap',
-        tone: 'warning',
-        showReloadAction: true,
-        persistence: 'blocked',
-      },
-      reloadLatestDraft,
-    });
-    const reloadButton = findCanvasButton(harness.container, 'Reload latest draft');
-
-    expect(harness.container.querySelector('[data-slot="canvas-viewport"]')).not.toBeNull();
-    expect(
-      harness.container.querySelector('[data-slot="canvas-draft-projection-gap-state"]')
-    ).not.toBeNull();
-    expect(harness.container.textContent).toContain(
-      'Persisted draft is ahead of the current protected draft authority'
-    );
-    expectCanvasActionsPaused(harness.container);
-    expect(
-      findCanvasButton(harness.container, 'Adopt current protected draft authority')
-    ).toBeUndefined();
-
-    await act(async () => {
-      reloadButton?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    });
-
-    expect(reloadLatestDraft).toHaveBeenCalledTimes(1);
-  });
+  it.each([
+    {
+      reason: 'missing_remote',
+      label: 'Draft missing',
+      tone: 'warning',
+      slot: 'canvas-missing-remote-draft-state',
+      message: 'Persisted draft no longer exists',
+    },
+    {
+      reason: 'stale_conflict',
+      label: 'Stale version',
+      tone: 'danger',
+      slot: 'canvas-stale-draft-state',
+      message: undefined,
+    },
+    {
+      reason: 'projection_gap',
+      label: 'Projection gap',
+      tone: 'warning',
+      slot: 'canvas-draft-projection-gap-state',
+      message: 'Persisted draft is ahead of the current protected draft authority',
+    },
+  ] as const)(
+    'retains inspection and pauses Canvas actions during $reason recovery',
+    async ({ reason, label, tone, slot, message }) => {
+      const reloadLatestDraft = vi.fn();
+      await renderCanvasRouteWithController(harness, {
+        draftRecoveryReason: reason,
+        draftStatusState: { label, tone, showReloadAction: true, persistence: 'blocked' },
+        reloadLatestDraft,
+      });
+      expect(harness.container.querySelector('[data-slot="canvas-viewport"]')).not.toBeNull();
+      expect(harness.container.querySelector(`[data-slot="${slot}"]`)).not.toBeNull();
+      if (message) expect(harness.container.textContent).toContain(message);
+      expectCanvasActionsPaused(harness.container);
+      expect(
+        findCanvasButton(harness.container, 'Adopt current protected draft authority')
+      ).toBeUndefined();
+      const reload = findCanvasButton(harness.container, 'Reload latest draft');
+      expect(reload).toBeDefined();
+      await act(async () => reload!.click());
+      expect(reloadLatestDraft).toHaveBeenCalledOnce();
+    }
+  );
 
   it('yields to the graph error route state when recovery and graph failure coexist', async () => {
     await renderCanvasRouteWithController(harness, {
