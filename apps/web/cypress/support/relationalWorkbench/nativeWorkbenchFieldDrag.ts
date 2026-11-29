@@ -1,4 +1,4 @@
-/** Deliver the workbench field payload produced by a native HTML drag. */
+/** Drive real workbench HTML drags, retaining browser negotiation or recording a field payload. */
 import {
   browserPoint,
   browserProtocol,
@@ -81,6 +81,29 @@ export function dragWorkbenchField(
           const from = browserPoint(source);
           const to = fieldDropPoint($target[0]!, targetOffset);
           cy.then({ timeout: 15_000 }, () => dispatchFieldDrag(source, from, to, writer));
+        });
+    });
+}
+
+/** Let Chrome negotiate the MIME and effect before deciding whether to deliver a drop. */
+export function dragWorkbenchItemTo(source: string, destination: string): void {
+  cy.get(source)
+    .should('be.visible')
+    .then(([item]) => {
+      cy.get(destination)
+        .should('be.visible')
+        .then(async ([target]) => {
+          const from = browserPoint(item);
+          const to = browserPoint(target);
+          await moveBrowserPointer(from);
+          await pressBrowserPointer(from);
+          try {
+            await moveBrowserPointer({ x: from.x + 10, y: from.y }, 1);
+            await moveBrowserPointer(to, 1);
+            await moveBrowserPointer({ x: to.x + 1, y: to.y }, 1);
+          } finally {
+            await releaseBrowserPointer(to);
+          }
         });
     });
 }

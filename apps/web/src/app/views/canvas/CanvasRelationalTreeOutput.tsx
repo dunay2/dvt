@@ -8,7 +8,10 @@ import {
   type CanvasRelationalTreeLayout,
 } from './canvasRelationalTreeGeometry';
 import type { CanvasRelationalTreeWorkbenchCopy } from './canvasRelationalTreeWorkbench.types';
-import { readCanvasRelationalRelationDrag } from './canvasRelationalTreeDrag';
+import {
+  allowCanvasRelationalPortDrop,
+  handleCanvasRelationalPortDrop,
+} from './canvasRelationalPortDrop';
 import { RelationalConnectionMenu } from './relational-layout/RelationalConnectionMenu';
 import styles from './CanvasRelationalTreeOutput.module.css';
 import portStyles from './CanvasRelationalPorts.module.css';
@@ -63,18 +66,8 @@ export function CanvasRelationalTreeOutput({
         event.stopPropagation();
         onDisconnect?.();
       }}
-      onDragOver={(event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        event.dataTransfer.dropEffect = 'link';
-      }}
-      onDrop={(event) => {
-        const relationId = readCanvasRelationalRelationDrag(event.dataTransfer);
-        if (relationId == null) return;
-        event.preventDefault();
-        event.stopPropagation();
-        onConnect?.(relationId);
-      }}
+      onDragOver={allowCanvasRelationalPortDrop}
+      onDrop={(event) => handleCanvasRelationalPortDrop(event, onConnect)}
       className={portStyles.centeredInputPort}
     />
   );

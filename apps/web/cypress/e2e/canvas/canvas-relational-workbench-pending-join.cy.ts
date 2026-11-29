@@ -9,6 +9,7 @@ import { CanvasRelationAnalysisSession } from '../../../src/app/views/canvas/can
 import { querySelectedJoin } from '../../../src/app/views/canvas/canvasSelectedJoin';
 import { getE2eApiCalls } from '../../support/e2eApiStub';
 import { pressNativeKey } from '../../support/nativeKeyboard';
+import { dragWorkbenchItemTo } from '../../support/relationalWorkbench/nativeWorkbenchFieldDrag';
 import {
   visitWorkbenchCanvas,
   revisitWorkbenchCanvas,
@@ -23,7 +24,6 @@ import {
   semanticWrites,
   semanticDocumentFromWrite,
 } from '../../support/relationalWorkbench/persistence';
-import { dragWorkbenchField } from '../../support/relationalWorkbench/pointer';
 import { stubWorkbenchScenario } from '../../support/relationalWorkbench/scenario';
 
 describe('Workbench pending binary operations', () => {
@@ -35,16 +35,16 @@ describe('Workbench pending binary operations', () => {
   });
 
   it('accepts a native drag and an add-button occurrence in an Output-only Model', () => {
-    const viewport = '[data-slot="canvas-relational-tree-draft-viewport"]';
+    const output = '[data-slot="canvas-relational-output-input-port"]';
     const reads = '[data-slot="canvas-relational-tree-node"][data-operator="read"]';
-    cy.get('[data-slot="canvas-relational-output-input-port"]').should('be.visible');
+    cy.get(output).should('be.visible');
     cy.get(reads).should('not.exist');
     setWorkbenchInputsOpen(true);
-    dragWorkbenchField(
+    dragWorkbenchItemTo(
       '[data-slot="canvas-relational-tree-source"][data-node-id="source-customers"]',
-      viewport,
-      { x: 130, y: 220 }
+      output
     );
+    cy.get(output).should('not.have.attr', 'data-connected');
     cy.get(reads).should('have.length', 1);
     setWorkbenchInputsOpen(true);
     cy.get('[data-slot="canvas-relational-tree-source"][data-node-id="source-orders"]')
@@ -67,7 +67,12 @@ describe('Workbench pending binary operations', () => {
     }
     workbenchOperation('inner_join').click();
     cy.get('[data-pending-operation="true"]').last().as('join', { type: 'static' });
-    connectWorkbenchProducer({ producer: '@producer0', consumer: '@join', port: 0 });
+    cy.get('@producer0').find('[data-slot="canvas-relational-output-port"]').as('sourcePort');
+    cy.get('@join').find('[data-slot="canvas-relational-input-port"]').first().as('joinPort');
+    revealWorkbenchCard('@sourcePort');
+    revealWorkbenchCard('@joinPort');
+    dragWorkbenchItemTo('@sourcePort', '@joinPort');
+    cy.get('@joinPort').should('have.attr', 'data-connected', 'true');
     connectWorkbenchProducer({ producer: '@producer1', consumer: '@join', port: 1 });
     cy.get('[data-slot="canvas-staged-operation-inspector"]').should('contain.text', 'INNER JOIN');
     cy.get('[data-slot="canvas-relational-tree-cancel"]').click();

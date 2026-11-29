@@ -5,16 +5,15 @@
  * @consequence The passive template and CSS change independently from mutation rules.
  * @version 1.0.0
  */
-import type { DragEvent, PointerEvent, MouseEvent } from 'react';
+import type { PointerEvent, MouseEvent } from 'react';
 import type { CanvasStagedOperation } from './canvasStagedOperation';
 import type { CanvasRelationalTreeNode } from './canvasRelationalTreeProjection';
 import type { CanvasRelationalTreeWorkbenchCopy } from './canvasRelationalTreeWorkbench.types';
+import { writeCanvasRelationalRelationDrag } from './canvasRelationalTreeDrag';
 import {
-  CANVAS_RELATIONAL_FIELD_DRAG_TYPE,
-  readCanvasRelationalFieldDrag,
-  readCanvasRelationalRelationDrag,
-  writeCanvasRelationalRelationDrag,
-} from './canvasRelationalTreeDrag';
+  allowCanvasRelationalPortDrop,
+  handleCanvasRelationalPortDrop,
+} from './canvasRelationalPortDrop';
 import { useCanvasRelationalFieldSelection } from './CanvasRelationalFieldSelectionProvider';
 import {
   canvasRelationalInputOwner,
@@ -41,28 +40,6 @@ export function CanvasRelationalOperationPorts({
   const relationId = node.relationId;
   if (relationId == null) return null;
   const stop = (event: PointerEvent | MouseEvent) => event.stopPropagation();
-  const dragOver = (event: DragEvent) => {
-    event.preventDefault();
-    event.stopPropagation();
-    event.dataTransfer.dropEffect = event.dataTransfer.types.includes(
-      CANVAS_RELATIONAL_FIELD_DRAG_TYPE
-    )
-      ? fields?.enabled
-        ? 'copy'
-        : 'none'
-      : 'link';
-  };
-  const drop = (event: DragEvent, port: number) => {
-    event.preventDefault();
-    event.stopPropagation();
-    if (event.dataTransfer.types.includes(CANVAS_RELATIONAL_FIELD_DRAG_TYPE)) {
-      const reference = readCanvasRelationalFieldDrag(event.dataTransfer);
-      if (reference != null) fields?.connect(reference, relationId, port);
-    } else {
-      const source = readCanvasRelationalRelationDrag(event.dataTransfer);
-      if (source != null) onConnect(relationId, port, source);
-    }
-  };
   return (
     <CanvasRelationalOperationPortsTemplate
       outputLabel={copy.relationalTreeOutputLabel}
@@ -81,8 +58,16 @@ export function CanvasRelationalOperationPorts({
         stop(event);
         if (selectedSource != null) onConnect(relationId, port, selectedSource);
       }}
-      onInputDragOver={dragOver}
-      onInputDrop={drop}
+      onInputDragOver={(event) =>
+        allowCanvasRelationalPortDrop(event, fields?.enabled ? 'copy' : 'none')
+      }
+      onInputDrop={(event, port) =>
+        handleCanvasRelationalPortDrop(
+          event,
+          (source) => onConnect(relationId, port, source),
+          (reference) => fields?.connect(reference, relationId, port)
+        )
+      }
     />
   );
 }
