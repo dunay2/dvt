@@ -83,17 +83,18 @@ test('selected closure explicitly prepares an available worker before starting t
     path.join(__dirname, 'run-selected-closure-live-proof.cjs'),
     'utf8'
   );
-  assert.ok(
-    /if \(temporalWorkerRuntime === 'available'\) \{\s+prepareTemporalWorkerRuntimeDependencies\(apiEnv\);\s+\}\s+const apiHandle = spawnProcess\('api-live-proof'/.test(
-      source
-    ),
-    'Available workers must be prepared before API startup, without swallowing preparation failures'
+  const apiStart = source.indexOf('const apiHandle = spawnProcess(');
+  assert.match(
+    source.slice(0, apiStart),
+    /if \(temporalWorkerRuntime === 'available'\) \{\s+prepareTemporalWorkerRuntimeDependencies\(apiEnv\);\s+\}\s*$/
+  );
+  assert.match(
+    source.slice(apiStart),
+    /^const apiHandle = spawnProcess\(\s*'api-live-proof',\s*\['--filter', 'dvt-api', 'exec', 'tsx', 'src\/server.ts'\],\s*apiEnv\s*\)/,
+    'Run the protected API entrypoint once so interactive edits cannot restart an active browser proof'
   );
   const prepareOutbox = source.indexOf('prepareLiveProofOutboxWorkerDependencies();');
-  assert.ok(
-    prepareOutbox > 0 &&
-      prepareOutbox < source.indexOf("const apiHandle = spawnProcess('api-live-proof'")
-  );
+  assert.ok(prepareOutbox > 0 && prepareOutbox < apiStart);
   const startOutbox = source.indexOf('await startLiveProofOutboxWorker(apiEnv, processHandles);');
   assert.ok(startOutbox > source.indexOf("'API db/ready'"));
   assert.ok(startOutbox < source.indexOf('await startCompiledLiveProofWeb('));

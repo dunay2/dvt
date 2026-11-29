@@ -743,7 +743,11 @@ async function main() {
       prepareTemporalWorkerRuntimeDependencies(apiEnv);
     }
 
-    const apiHandle = spawnProcess('api-live-proof', ['--filter', 'dvt-api', 'dev'], apiEnv);
+    const apiHandle = spawnProcess(
+      'api-live-proof',
+      ['--filter', 'dvt-api', 'exec', 'tsx', 'src/server.ts'],
+      apiEnv
+    );
     processHandles.push(apiHandle);
 
     await waitForUrlOrProcessExit(

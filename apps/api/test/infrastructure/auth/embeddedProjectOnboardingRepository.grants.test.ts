@@ -2,9 +2,37 @@ import type { PoolClient } from 'pg';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { PrincipalGrantSnapshot } from '../../../src/application/ports/principalGrantRepository.js';
+import type { AuthenticatedPrincipal } from '../../../src/domain/auth/types.js';
 import { EmbeddedProjectOnboardingRepository } from '../../../src/infrastructure/auth/embeddedProjectOnboardingRepository.js';
 
 import { CREATE_COMMAND, GRANTS } from './projectOnboarding.test-support.js';
+
+const CATALOG_PRINCIPAL: AuthenticatedPrincipal = {
+  ...GRANTS.principal,
+  subjectId: 'user-1',
+  issuer: 'issuer',
+  audience: 'audience',
+  expiresAt: new Date('2030-01-01T00:00:00Z'),
+  rawScopes: [],
+  assertedTenantIds: [],
+  assertedProjectIds: [],
+};
+
+function grantsForProjects(...projectIds: string[]): PrincipalGrantSnapshot {
+  return {
+    ...GRANTS,
+    tenantAccess: [
+      {
+        ...GRANTS.tenantAccess[0]!,
+        projectAccess: projectIds.map((projectId) => ({
+          projectId,
+          allowedActions: [],
+          environmentAccess: [],
+        })),
+      },
+    ],
+  };
+}
 
 describe('EmbeddedProjectOnboardingRepository', () => {
   it('serializes grant mutation and persists the exact authorized profile', async () => {
@@ -111,54 +139,25 @@ describe('EmbeddedProjectOnboardingRepository', () => {
   });
 
   it('reports missing project records instead of fabricating names from ids', async () => {
-    const query = vi.fn(async (sql: string) =>
-      sql.includes('WITH requested')
-        ? {
-            rows: [
-              {
-                tenant_id: 'tenant-a',
-                project_id: 'project-a',
-                name: 'Analytics',
-                description: 'Monthly sales',
-                metadata_revision: 2,
-              },
-            ],
-          }
-        : { rows: [] }
-    );
+    const query = vi.fn().mockResolvedValue({
+      rows: [
+        {
+          tenant_id: 'tenant-a',
+          project_id: 'project-a',
+          name: 'Analytics',
+          description: 'Monthly sales',
+          metadata_revision: 2,
+        },
+      ],
+    });
+    const grants = grantsForProjects('project-a', 'project-missing');
     const repository = new EmbeddedProjectOnboardingRepository(
       { query, connect: vi.fn() } as never,
       'dvt',
-      {
-        migrate: vi.fn(),
-        save: vi.fn(),
-        load: vi.fn(async () => ({
-          ...GRANTS,
-          tenantAccess: [
-            {
-              ...GRANTS.tenantAccess[0]!,
-              projectAccess: [
-                { projectId: 'project-a', allowedActions: [], environmentAccess: [] },
-                { projectId: 'project-missing', allowedActions: [], environmentAccess: [] },
-              ],
-            },
-          ],
-        })),
-      }
+      { migrate: vi.fn(), save: vi.fn(), load: vi.fn().mockResolvedValue(grants) }
     );
 
-    await expect(
-      repository.listGrantedProjects({
-        ...GRANTS.principal,
-        subjectId: 'user-1',
-        issuer: 'issuer',
-        audience: 'audience',
-        expiresAt: new Date('2030-01-01T00:00:00Z'),
-        rawScopes: [],
-        assertedTenantIds: [],
-        assertedProjectIds: [],
-      })
-    ).resolves.toEqual({
+    await expect(repository.listGrantedProjects(CATALOG_PRINCIPAL)).resolves.toEqual({
       grantSnapshot: expect.objectContaining({ principal: GRANTS.principal }),
       tenantIds: ['tenant-a'],
       projects: [
@@ -179,7 +178,10 @@ describe('EmbeddedProjectOnboardingRepository', () => {
         },
       ],
     });
-    expect(query).toHaveBeenCalledOnce();
+    expect(query).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('WITH requested'), [
+      ['tenant-a', 'tenant-a'],
+      ['project-a', 'project-missing'],
+    ]);
   });
 });
 
