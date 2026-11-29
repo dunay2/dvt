@@ -148,7 +148,7 @@ export function useCanvasModelNavigation({
     pendingNavigation,
     preparePreview,
   ]);
-  const requestClose = (continuation?: () => void) => {
+  const requestNavigation = (continuation?: () => void) => {
     afterClose.current = continuation;
     if (workbench.current?.hasUnappliedChanges) {
       setPendingNavigation('canvas');
@@ -175,7 +175,7 @@ export function useCanvasModelNavigation({
   }, [draftStatus.persistence, workbench]);
   return {
     onRouteBlocked,
-    requestClose,
+    requestClose: requestNavigation,
     decision: {
       open: pendingNavigation != null,
       busy,
