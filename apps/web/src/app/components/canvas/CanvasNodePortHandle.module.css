@@ -65,7 +65,7 @@
   }
 }
 
-.portHandle[data-port-compatibility='blocked']::before {
+.portHandle[data-connected='false'][data-port-compatibility='blocked']::before {
   border-style: dashed;
 }
 
