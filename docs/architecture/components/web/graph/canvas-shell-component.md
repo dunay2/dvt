@@ -365,12 +365,13 @@ remain intact. The applied view shows only included fields without editing
 controls. The existing Edit action opens the Model draft; its Source inspector
 shows included and excluded fields with the existing add/remove actions.
 Apply persists the draft selection; Cancel restores the previously applied
-document. The shared header action is literally `Edit`, and entering it never
-writes a command. Edit shows all admitted fields in stable order by default.
-The shared explicit `Solo seleccionados` selector may narrow that presentation;
-a field toggle does not change the filter, reorder rows or move focus, scroll or
-card coordinates. Selecting a connected Source during an already-active Model
-draft does not itself enter that Source's local Edit mode.
+document. The shared header action reads `Edit` in English and `Editar` in
+Spanish. Entering edit mode issues no write command and shows all admitted
+fields in stable order by default.
+The `Selected fields only` filter (`Solo seleccionados` in Spanish) narrows the
+list to included fields. Toggling a field preserves the filter, row order, focus,
+scroll position and card coordinates. Selecting a connected Source in an active
+Model draft leaves that Source in inspection mode until the user chooses Edit.
 
 An explicit plus on a physical Read field still published by its connected
 producer but omitted from the incoming Input binding stages additive recovery.
