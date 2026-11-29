@@ -1,17 +1,46 @@
 // @vitest-environment jsdom
 /** Protect the same draft when closing or replacing the Model workspace. */
 import { act } from 'react';
-import { fireEvent } from '@testing-library/dom';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { fireEvent, getByText } from '@testing-library/dom';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DbtNodeData } from '../../components/canvas/DbtNodeComponent';
-import { getCanvasShellState } from './CanvasShell.testHarness';
+import { buildSemanticWorkbenchFixture } from '../../labs/semanticWorkbenchFixture';
+import type { CanvasModelPreviewPreparation } from './canvasDraftLifecycle.types';
+import { buildCanvasShellProps, getCanvasShellState } from './CanvasShell.testHarness';
 import { MAX_CANVAS_MODEL_TABS } from './canvasWorkspaceTabs';
+import { useCanvasWorkspaceMenuContributionStore } from './canvasWorkspaceMenuContributionStore';
 import {
   setupSemanticEditorShell,
   harness,
   navigation,
   mountModel,
 } from './CanvasShell.semanticEditor.test-support';
+
+async function changeJoinCondition(): Promise<void> {
+  await act(async () =>
+    harness.container
+      .querySelector<HTMLButtonElement>(
+        '[data-slot="canvas-relational-tree-node"][data-operator="join"]'
+      )!
+      .click()
+  );
+  await act(async () =>
+    harness.container
+      .querySelector<HTMLButtonElement>('[data-slot="canvas-relational-edit"]')!
+      .click()
+  );
+  await act(async () =>
+    harness.container.querySelector<HTMLButtonElement>('[aria-label="Editar condición"]')!.click()
+  );
+  await act(async () =>
+    fireEvent.change(
+      harness.container.querySelector('[aria-label="Comparador de la condición"]')!,
+      {
+        target: { value: 'not_equal' },
+      }
+    )
+  );
+}
 
 describe('Canvas Model draft protection', () => {
   setupSemanticEditorShell();
@@ -23,28 +52,7 @@ describe('Canvas Model draft protection', () => {
 
   it('guards replacement by another Model and cancels the queued replacement when staying', async () => {
     const { fixture, onApplyNodeDraft } = model;
-    await act(async () =>
-      harness.container
-        .querySelector<HTMLButtonElement>(
-          '[data-slot="canvas-relational-tree-node"][data-operator="join"]'
-        )!
-        .click()
-    );
-    await act(async () =>
-      harness.container
-        .querySelector<HTMLButtonElement>('[data-slot="canvas-relational-edit"]')!
-        .click()
-    );
-    await act(async () =>
-      harness.container.querySelector<HTMLButtonElement>('[aria-label="Editar condición"]')!.click()
-    );
-    await act(async () => {
-      const field = harness.container.querySelector<HTMLSelectElement>(
-        '[aria-label="Comparador de la condición"]'
-      )!;
-      field.value = 'not_equal';
-      field.dispatchEvent(new Event('change', { bubbles: true }));
-    });
+    await changeJoinCondition();
     await act(async () =>
       fireEvent.mouseDown(
         navigation.querySelector<HTMLButtonElement>('[data-slot="canvas-workspace-tab"]')!,
@@ -156,6 +164,79 @@ describe('Canvas Model draft protection', () => {
     await act(async () => button('Discard changes').click());
     expect(harness.container.querySelector('[data-slot="canvas-model-editor"]')).toBeNull();
     expect(onApplyNodeDraft).not.toHaveBeenCalled();
+  });
+});
+
+describe('Canvas document selection', () => {
+  setupSemanticEditorShell();
+
+  it('keeps the dirty Model until save succeeds and selects using the current command', async () => {
+    const fixture = buildSemanticWorkbenchFixture();
+    const onApplyNodeDraft = vi.fn(() => ({ outcome: 'no_changes' }) as const);
+    const inspectorGraphNodes = [...fixture.sources, fixture.transform];
+    let saveDraft!: () => void;
+    const saving = new Promise<void>((resolve) => {
+      saveDraft = resolve;
+    });
+    const prepareModelPreview: CanvasModelPreviewPreparation = async () => {
+      await saving;
+      return {
+        ok: true,
+        canonicalNodes: inspectorGraphNodes,
+        canonicalEdges: fixture.edges,
+        workspaceNodeIds: inspectorGraphNodes.map(({ id }) => id),
+      };
+    };
+    const previousSelection = vi.fn();
+    const nextCanvas = {
+      id: 'second-canvas',
+      kind: 'transformation',
+      title: 'Second canvas',
+    } as const;
+    const defaults = buildCanvasShellProps();
+    const props = await harness.render({
+      panels: {
+        canvasDocuments: [...defaults.panels.canvasDocuments, nextCanvas],
+        inspectorGraphNodes,
+        inspectorGraphEdges: fixture.edges,
+        relationalTreeAuthoring: { canEditNode: true, onApplyNodeDraft },
+      },
+      graph: {
+        nodesWithImpact: [
+          {
+            id: fixture.transform.id,
+            position: { x: 200, y: 140 },
+            data: { ...fixture.transform, pluginKind: fixture.transform.kind },
+          },
+        ],
+      },
+      chromeState: {
+        draftStatusState: { ...defaults.chromeState.draftStatusState, persistence: 'pending' },
+      },
+      canvasCommands: { onSelectCanvas: previousSelection },
+      prepareModelPreview,
+    });
+    const [graphNode] = getCanvasShellState().canvasViewportProps!.nodesWithImpact as {
+      data: DbtNodeData;
+    }[];
+    await act(async () => graphNode!.data.onOpenNode?.(fixture.transform.id));
+    await changeJoinCondition();
+    await act(async () => fireEvent.click(getByText(harness.container, 'Guardar condición')));
+    const editor = harness.container.querySelector('[data-slot="canvas-model-editor"]');
+    const select = useCanvasWorkspaceMenuContributionStore.getState().contribution!.onSelectCanvas!;
+    await act(async () => select(nextCanvas.id));
+    expect(previousSelection).not.toHaveBeenCalled();
+    expect(harness.container.querySelector('[data-slot="canvas-model-editor"]')).toBe(editor);
+    await act(async () =>
+      fireEvent.click(document.querySelector('[data-slot="canvas-draft-apply"]')!)
+    );
+    expect(onApplyNodeDraft).toHaveBeenCalledOnce();
+    expect(previousSelection).not.toHaveBeenCalled();
+    const onSelectCanvas = vi.fn();
+    await harness.renderProps({ ...props, canvasCommands: { onSelectCanvas } });
+    await act(async () => saveDraft());
+    expect(previousSelection).not.toHaveBeenCalled();
+    expect(onSelectCanvas).toHaveBeenCalledExactlyOnceWith(nextCanvas.id);
   });
 });
 

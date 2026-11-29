@@ -49,20 +49,17 @@ export function prepareCanvasRelationalTreeApply(
   }>
 ) {
   const { pending } = args;
+  const hasPendingRelations = pending.sources.length + pending.operations.length > 0;
   const cleared =
     args.active &&
     args.joinDraft == null &&
     args.operation == null &&
     !args.hasSelectedInputs &&
-    pending.sources.length === 0 &&
-    pending.operations.length === 0;
+    !hasPendingRelations;
   const outputChanged = pending.outputRelationId !== args.baselineOutputId;
   const selectsSemanticRoot =
     pending.outputRelationId != null && pending.outputRelationId === args.semanticRootId;
-  const hasIncompleteGraph =
-    pending.sources.length > 0 ||
-    pending.operations.length > 0 ||
-    (outputChanged && !selectsSemanticRoot);
+  const hasIncompleteGraph = hasPendingRelations || (outputChanged && !selectsSemanticRoot);
   const request = {
     transformNode: args.transformNode,
     cleared,
@@ -76,11 +73,10 @@ export function prepareCanvasRelationalTreeApply(
         : undefined,
   };
   const draft = createCanvasRelationalTreeApplyDraft(request);
+  const accepted = createCanvasInspectorNodeDraft(args.transformNode);
   const baseline = {
-    ...createCanvasInspectorNodeDraft(args.transformNode),
-    ...(args.baselineAuthoringDraft == null
-      ? {}
-      : { relationalAuthoringDraft: args.baselineAuthoringDraft }),
+    ...accepted,
+    relationalAuthoringDraft: args.baselineAuthoringDraft ?? accepted.relationalAuthoringDraft,
   };
   const current = canonicalizeCanvasInspectorNodeDraft(args.transformNode, draft);
   return {
@@ -100,43 +96,57 @@ export function prepareCanvasRelationalTreeApply(
   };
 }
 
+type AppliedSemantic = Readonly<{
+  document: SubstraitDocument | null;
+  operation: CanvasRelationalOperation | null;
+}>;
+
+function hasReadRoot(document: SubstraitDocument, relationId: string | null | undefined): boolean {
+  const indexed = indexSubstraitRelations(document);
+  if (!indexed.ok || indexed.index.rootId !== relationId) return false;
+  return indexed.index.relations.get(indexed.index.rootId)?.relation.relType.case === 'read';
+}
+
+function resolveDirectSourceOutput(
+  draft: DvtRelationalAuthoringDraftV1,
+  document: SubstraitDocument | null
+): AppliedSemantic | null {
+  if (document == null) return null;
+  const selectedSource = draft.sources.some(
+    ({ relationId }) => relationId === draft.outputRelationId
+  );
+  if (!selectedSource || !hasReadRoot(document, draft.outputRelationId)) return null;
+  return { document, operation: 'projection' };
+}
+
+function resolveStagedOperationOutput(
+  draft: DvtRelationalAuthoringDraftV1,
+  fallbackOperation: CanvasRelationalOperation | null
+): AppliedSemantic | null {
+  const output = draft.operations.find(
+    ({ relationId, semanticDocument }) =>
+      relationId === draft.outputRelationId && semanticDocument != null
+  );
+  if (output?.semanticDocument == null) return null;
+  const operation = canvasStagedOperationAppliedOperation(output.operation, fallbackOperation);
+  if (operation == null) return null;
+  return { document: decodeDvtSubstraitSemanticDocument(output.semanticDocument), operation };
+}
+
 function resolveAppliedSemantic(args: {
   relationalAuthoringDraft?: DvtRelationalAuthoringDraftV1 | null;
   deferOutputPublication?: boolean;
   joinDraft: SubstraitDocument | null;
   operation: CanvasRelationalOperation | null;
-}): Readonly<{
-  document: SubstraitDocument | null;
-  operation: CanvasRelationalOperation | null;
-}> {
-  if (args.deferOutputPublication === true) {
-    return { document: args.joinDraft, operation: args.operation };
-  }
-  const direct = args.relationalAuthoringDraft?.sources.some(
-    (source) => source.relationId === args.relationalAuthoringDraft?.outputRelationId
+}): AppliedSemantic {
+  const fallback = { document: args.joinDraft, operation: args.operation };
+  const draft = args.relationalAuthoringDraft;
+  if (draft == null || args.deferOutputPublication === true) return fallback;
+  return (
+    resolveDirectSourceOutput(draft, args.joinDraft) ??
+    resolveStagedOperationOutput(draft, args.operation) ??
+    fallback
   );
-  if (direct && args.joinDraft != null) {
-    const indexed = indexSubstraitRelations(args.joinDraft);
-    if (
-      indexed.ok &&
-      indexed.index.rootId === args.relationalAuthoringDraft?.outputRelationId &&
-      indexed.index.relations.get(indexed.index.rootId)?.relation.relType.case === 'read'
-    )
-      return { document: args.joinDraft, operation: 'projection' };
-  }
-  const output = args.relationalAuthoringDraft?.operations.find(
-    (candidate) =>
-      candidate.relationId === args.relationalAuthoringDraft?.outputRelationId &&
-      candidate.semanticDocument != null
-  );
-  const operation =
-    output == null ? null : canvasStagedOperationAppliedOperation(output.operation, args.operation);
-  if (output?.semanticDocument == null || operation == null)
-    return { document: args.joinDraft, operation: args.operation };
-  return {
-    document: decodeDvtSubstraitSemanticDocument(output.semanticDocument),
-    operation,
-  };
 }
 
 function removeAppliedRelations(
@@ -163,26 +173,32 @@ export function createCanvasRelationalTreeApplyDraft(args: {
   joinDraft: SubstraitDocument | null;
   operation: CanvasRelationalOperation | null;
 }): CanvasInspectorNodeDraft {
+  const { transformNode, relationalAuthoringDraft } = args;
+  if (relationalAuthoringDraft === null) {
+    return {
+      ...createCanvasRelationalTreeNodeDraft(transformNode, null, null),
+      relationalAuthoringDraft: null,
+    };
+  }
   const applied = resolveAppliedSemantic(args);
+  // A structured draft can be saved while its selected terminal is still unresolved.
   const semanticDraft =
-    args.relationalAuthoringDraft === null
-      ? createCanvasRelationalTreeNodeDraft(args.transformNode, null, null)
-      : applied.operation == null || applied.document == null
-        ? args.relationalAuthoringDraft != null && args.joinDraft == null
-          ? createCanvasRelationalTreeNodeDraft(args.transformNode, null, null)
-          : createCanvasInspectorNodeDraft(args.transformNode)
-        : createCanvasRelationalTreeNodeDraft(
-            args.transformNode,
-            applied.operation,
-            applied.document
-          );
+    applied.operation != null && applied.document != null
+      ? createCanvasRelationalTreeNodeDraft(transformNode, applied.operation, applied.document)
+      : createUnpublishedInspectorDraft(transformNode, relationalAuthoringDraft, args.joinDraft);
+  if (relationalAuthoringDraft == null) return semanticDraft;
   return {
     ...semanticDraft,
-    relationalAuthoringDraft:
-      args.relationalAuthoringDraft === undefined
-        ? semanticDraft.relationalAuthoringDraft
-        : args.relationalAuthoringDraft === null
-          ? null
-          : removeAppliedRelations(args.relationalAuthoringDraft, applied.document),
+    relationalAuthoringDraft: removeAppliedRelations(relationalAuthoringDraft, applied.document),
   };
+}
+
+function createUnpublishedInspectorDraft(
+  node: CanonicalNode,
+  draft: DvtRelationalAuthoringDraftV1 | undefined,
+  document: SubstraitDocument | null
+): CanvasInspectorNodeDraft {
+  if (draft != null && document == null)
+    return createCanvasRelationalTreeNodeDraft(node, null, null);
+  return createCanvasInspectorNodeDraft(node);
 }

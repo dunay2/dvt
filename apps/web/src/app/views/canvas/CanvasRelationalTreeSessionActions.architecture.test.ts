@@ -63,7 +63,7 @@ describe('Relational session-action presentation ownership', () => {
     expect(SessionActionsModelSource).not.toMatch(
       /CanvasRelationalTreeWorkbenchHandle|ReturnType|onApplyNodeDraft|createCanvasRelationalTreeApplyCommand/u
     );
-    expect(SessionActionsModelSource).toContain('formatCanvasModelOutputDependencyRejection');
+    expect(SessionActionsModelSource).toContain('formatCanvasDraftApplyRejection');
   });
 
   it('limits the action controller to locale, projection and current callback binding', () => {

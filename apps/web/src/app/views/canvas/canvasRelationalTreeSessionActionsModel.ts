@@ -10,7 +10,7 @@ import type {
   RelationalApplyRejection,
 } from './canvasRelationalTreeWorkbench.types';
 import { resolveCanvasSemanticEditorCopy } from './canvasSemanticEditorCopy';
-import { formatCanvasModelOutputDependencyRejection } from './canvasCopyFormatting';
+import { formatCanvasDraftApplyRejection } from './canvasDraftRejectionCopy';
 
 type CanvasRelationalTreeSessionActionsState = Readonly<{
   active: boolean;
@@ -50,25 +50,16 @@ export function buildCanvasRelationalTreeSessionActionsModel(
 ): CanvasRelationalTreeSessionActionsModel {
   if (!state.active) return { kind: 'hidden' };
   const localCopy = resolveCanvasSemanticEditorCopy(language);
-  const rejection = state.applyRejection;
-  const rejectionMessage =
-    rejection?.reason === 'model_output_required' ||
-    rejection?.reason === 'model_output_dependency_unavailable'
-      ? formatCanvasModelOutputDependencyRejection(rejection, language)
-      : rejection?.reason === 'source_output_unavailable'
-        ? localCopy.fieldSelectionRejected
-        : rejection?.reason === 'node_unavailable'
-          ? localCopy.applyNodeUnavailable
-          : rejection == null
-            ? null
-            : localCopy.applyRejected;
   return {
     kind: 'active',
     applyLabel: copy.inspectorDvtRelationalApply,
     cancelLabel: copy.inspectorDvtRelationalCancel,
     applyDisabled: !state.canApply || !state.hasUnappliedChanges,
     draftLabel: state.hasUnappliedChanges ? localCopy.draft : null,
-    rejectionMessage,
+    rejectionMessage:
+      state.applyRejection == null
+        ? null
+        : formatCanvasDraftApplyRejection(state.applyRejection, localCopy, language),
     decision: { open: state.pendingNavigation, canApply: state.canApply },
   };
 }

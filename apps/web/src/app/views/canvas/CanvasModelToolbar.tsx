@@ -2,6 +2,7 @@
 import type { CanvasDraftStatusState } from './canvasDraftStatusState';
 import { Code2 } from 'lucide-react';
 import { Button } from '../../components/ui/button';
+import { CanvasDraftStatusIndicator } from './CanvasDraftSaveStatus';
 import styles from './model-sql/CanvasModelSqlPanel.module.css';
 
 export function CanvasModelToolbar({
@@ -41,14 +42,12 @@ export function CanvasModelToolbar({
           SQL
         </Button>
       ) : null}
-      <span
-        role="status"
-        data-tone={data.draftStatus.tone}
-        data-slot="canvas-model-save-status"
+      <CanvasDraftStatusIndicator
+        status={data.draftStatus}
+        slot="canvas-model-save-status"
+        appearance="text"
         className={styles.status}
-      >
-        {data.draftStatus.label}
-      </span>
+      />
       <div
         ref={actions.onActionsHost}
         data-slot="canvas-model-actions"

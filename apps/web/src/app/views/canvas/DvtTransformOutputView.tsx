@@ -8,7 +8,7 @@ import { cn } from '../../components/ui/utils';
 import type { CanvasViewCopy } from './canvasCopy.types';
 import type { DvtSubstraitTransformOutputProjectionArgs } from './canvasDvtSubstraitOutputProjection';
 import { useCanvasTransformSqlOutput } from './useCanvasTransformSqlOutput';
-import { CanvasSqlPresentationResult } from './CanvasSqlPresentationResult';
+import { CanvasSqlOutputViewer } from './CanvasSqlPresentationResult';
 
 type TransformOutputViewId = 'substrait' | 'postgres-sql';
 
@@ -40,27 +40,12 @@ export function DvtTransformOutputView({
     request,
   } = useCanvasTransformSqlOutput({ transformNode, nodes, edges, codeProjection });
   const selectedView = isCurrentProjection ? activeView : 'substrait';
-  const displayedCode =
-    selectedView === 'substrait'
-      ? {
-          language: 'json',
-          label: copy.inspectorTransformOutputSubstraitLabel,
-          value: canonicalContent,
-        }
-      : derivedSql.status === 'ready'
-        ? {
-            language: 'sql',
-            label: copy.inspectorTransformOutputPostgresSqlLabel,
-            value: derivedSql.result.sql,
-          }
-        : null;
 
   const selectOutputView = (event: ChangeEvent<HTMLSelectElement>): void => {
     const nextView = event.currentTarget.value as TransformOutputViewId;
     setActiveView(nextView);
-    if (nextView === 'substrait' || (isCurrentProjection && derivedSql.status === 'loading'))
-      return;
-
+    if (nextView === 'substrait') return;
+    if (isCurrentProjection && derivedSql.status === 'loading') return;
     request();
   };
 
@@ -82,42 +67,56 @@ export function DvtTransformOutputView({
         </select>
       </label>
 
-      {displayedCode != null ? (
-        selectedView === 'postgres-sql' && derivedSql.status === 'ready' ? (
-          <CanvasSqlPresentationResult result={derivedSql.result}>
-            {(sql) => (
-              <MonacoCodeViewer
-                ariaLabel={displayedCode.label}
-                language="sql"
-                loadingLabel={displayedCode.label}
-                containerClassName={cn(monacoVisualClasses.surface, monacoVisualClasses.flexFill)}
-                value={sql}
-              />
-            )}
-          </CanvasSqlPresentationResult>
-        ) : (
-          <MonacoCodeViewer
-            ariaLabel={displayedCode.label}
-            language={displayedCode.language}
-            loadingLabel={displayedCode.label}
-            containerClassName={cn(monacoVisualClasses.surface, monacoVisualClasses.flexFill)}
-            value={displayedCode.value}
-          />
-        )
-      ) : (
-        <p
-          role={derivedSql.status === 'error' ? 'alert' : 'status'}
-          className={
-            derivedSql.status === 'error'
-              ? inspectorVisualClasses.inspectorErrorText
-              : inspectorVisualClasses.inspectorMuted
-          }
-        >
-          {derivedSql.status === 'error'
-            ? copy.inspectorTransformOutputErrorMessage
-            : copy.inspectorTransformOutputLoadingMessage}
-        </p>
-      )}
+      <DvtTransformOutputContent
+        view={selectedView}
+        derivedSql={derivedSql}
+        canonicalContent={canonicalContent}
+        copy={copy}
+      />
     </div>
+  );
+}
+
+function DvtTransformOutputContent({
+  view,
+  derivedSql,
+  canonicalContent,
+  copy,
+}: Readonly<{
+  view: TransformOutputViewId;
+  derivedSql: ReturnType<typeof useCanvasTransformSqlOutput>['state'];
+  canonicalContent: string;
+  copy: DvtTransformOutputViewProps['copy'];
+}>): JSX.Element {
+  if (view === 'substrait')
+    return (
+      <MonacoCodeViewer
+        ariaLabel={copy.inspectorTransformOutputSubstraitLabel}
+        language="json"
+        loadingLabel={copy.inspectorTransformOutputSubstraitLabel}
+        containerClassName={cn(monacoVisualClasses.surface, monacoVisualClasses.flexFill)}
+        value={canonicalContent}
+      />
+    );
+  if (derivedSql.status === 'ready')
+    return (
+      <CanvasSqlOutputViewer
+        result={derivedSql.result}
+        label={copy.inspectorTransformOutputPostgresSqlLabel}
+        fill
+      />
+    );
+  const failed = derivedSql.status === 'error';
+  return (
+    <p
+      role={failed ? 'alert' : 'status'}
+      className={
+        failed ? inspectorVisualClasses.inspectorErrorText : inspectorVisualClasses.inspectorMuted
+      }
+    >
+      {failed
+        ? copy.inspectorTransformOutputErrorMessage
+        : copy.inspectorTransformOutputLoadingMessage}
+    </p>
   );
 }

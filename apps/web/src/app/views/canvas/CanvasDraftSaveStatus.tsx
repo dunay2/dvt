@@ -6,6 +6,25 @@ import { canvasChromeClasses, resolveCanvasDraftStatusClassName } from './canvas
 import { canvasViewCopy } from './copy';
 import type { CanvasDraftStatusState } from './canvasDraftStatusState';
 
+export function CanvasDraftStatusIndicator({
+  status,
+  slot,
+  className,
+  appearance,
+}: Readonly<{
+  status: Pick<CanvasDraftStatusState, 'label' | 'tone'>;
+  slot: string;
+  className?: string;
+  appearance: 'badge' | 'text';
+}>): JSX.Element {
+  const label = { 'data-slot': slot, 'data-tone': status.tone, children: status.label };
+  return appearance === 'badge' ? (
+    <Badge {...label} variant="outline" className={className} />
+  ) : (
+    <span {...label} role="status" className={className} />
+  );
+}
+
 type CanvasDraftSaveStatusProps = {
   draftStatusState: CanvasDraftStatusState;
   onReloadLatestDraft: () => void;
@@ -16,16 +35,15 @@ export function CanvasDraftSaveStatus({
   onReloadLatestDraft,
 }: CanvasDraftSaveStatusProps): JSX.Element {
   const statusBadge = (
-    <Badge
-      data-slot="canvas-draft-save-status"
-      variant="outline"
+    <CanvasDraftStatusIndicator
+      status={draftStatusState}
+      slot="canvas-draft-save-status"
+      appearance="badge"
       className={cn(
         canvasChromeClasses.statusBadge,
         resolveCanvasDraftStatusClassName(draftStatusState.tone)
       )}
-    >
-      {draftStatusState.label}
-    </Badge>
+    />
   );
 
   if (!draftStatusState.showReloadAction) {

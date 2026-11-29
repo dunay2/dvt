@@ -2,9 +2,13 @@
 
 /** Prove the mounted shell publishes explorer changes only for actual context dependencies. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ContextType } from 'react';
 import { buildCanvasShellProps, createCanvasShellHarness } from './CanvasShell.testHarness';
+import type { CanvasExplorerDocumentsContext } from './explorer/CanvasExplorerDocuments';
 
-const observations = vi.hoisted(() => ({ values: [] as unknown[] }));
+const observations = vi.hoisted(() => ({
+  values: [] as ContextType<typeof CanvasExplorerDocumentsContext>[],
+}));
 
 vi.mock('./CanvasShellMainPanel', async () => {
   const { useContext } = await import('react');
@@ -50,7 +54,7 @@ describe('CanvasShell explorer context identity', () => {
     expect(observations.values.at(-1)).toBe(first);
   });
 
-  it('publishes each changed callback rather than retaining stale commands', async () => {
+  it('keeps a stable guarded selector that invokes the latest command', async () => {
     const props = buildCanvasShellProps();
     await harness.renderProps(props);
     const first = observations.values.at(-1);
@@ -66,8 +70,10 @@ describe('CanvasShell explorer context identity', () => {
     const onSelectCanvas = vi.fn<(id: string) => void>();
     await harness.renderProps({ ...props, canvasCommands: { onAddCanvas, onSelectCanvas } });
 
-    expect(observations.values.at(-1)).not.toBe(added);
-    expect(observations.values.at(-1)).toMatchObject({ onAddCanvas, onSelectCanvas });
+    expect(observations.values.at(-1)).toBe(added);
+    added!.onSelectCanvas!('second-canvas');
+    expect(onSelectCanvas).toHaveBeenCalledExactlyOnceWith('second-canvas');
+    expect(props.canvasCommands.onSelectCanvas).not.toHaveBeenCalled();
   });
 
   it('publishes changed documents and clears the context when Canvas is unavailable', async () => {
