@@ -121,12 +121,18 @@ export type CanvasRelationalCompositionTruth =
 
 export type CanvasInputBindingPosture = 'current' | 'repair-only' | 'unavailable';
 
+export function needsCanvasInputReconnection(composition?: CanvasRelationalCompositionTruth) {
+  return composition?.state === 'incomplete' || composition?.state === 'unresolved';
+}
+
 export type CanvasNodePresentationTruth = Readonly<{
   inputBindingPosture?: CanvasInputBindingPosture;
   inputBindings?: readonly CanvasInputBindingPresentation[];
   columns: CanvasNodeColumnTruth;
   code: CanvasNodeCodeTruth;
   relationalComposition?: CanvasRelationalCompositionTruth;
+  /** Display the previous notice slot while its inputs are being checked again. */
+  recheckingModelInputs?: true;
   filterSummary?: string;
 }>;
 
@@ -138,90 +144,4 @@ export type CanvasInputBindingPresentation = Readonly<{
   state: 'available' | 'unresolved';
 }>;
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
-
-function isInputBindingPresentation(value: unknown): value is CanvasInputBindingPresentation {
-  if (!isRecord(value) || !isRecord(value.source)) return false;
-  const fields = [
-    value.inputId,
-    value.name,
-    value.type,
-    value.source.nodeId,
-    value.source.columnId,
-  ];
-  return (
-    fields.every((field) => typeof field === 'string' && field.trim().length > 0) &&
-    (value.state === 'available' || value.state === 'unresolved')
-  );
-}
-
-function isInputBindings(value: unknown): value is readonly CanvasInputBindingPresentation[] {
-  if (!Array.isArray(value)) return false;
-  for (const input of value) {
-    if (!isInputBindingPresentation(input)) return false;
-  }
-  return true;
-}
-
-function hasConsistentInputBindingPosture(
-  value: Record<string, unknown>,
-  columns: Record<string, unknown>
-): boolean {
-  if (value.inputBindingPosture === undefined) return true;
-  const inputBindings = value.inputBindings;
-  if (inputBindings !== undefined && !isInputBindings(inputBindings)) return false;
-
-  switch (value.inputBindingPosture) {
-    case 'current':
-      return columns.state === 'ready' || columns.state === 'unconfigured';
-    case 'unavailable':
-      return columns.state === 'pending' || columns.state === 'unavailable';
-    case 'repair-only':
-      return (
-        columns.state === 'unavailable' &&
-        isRecord(value.relationalComposition) &&
-        value.relationalComposition.state === 'incomplete' &&
-        inputBindings !== undefined &&
-        inputBindings.some((input) => input.state === 'unresolved')
-      );
-    default:
-      return false;
-  }
-}
-
-export function isCanvasNodePresentationTruth(
-  value: unknown
-): value is CanvasNodePresentationTruth {
-  if (!isRecord(value) || !isRecord(value.columns) || !isRecord(value.code)) {
-    return false;
-  }
-
-  const relationalComposition = value.relationalComposition;
-  const hasValidRelationalComposition =
-    relationalComposition == null ||
-    (isRecord(relationalComposition) &&
-      typeof relationalComposition.connectedInputCount === 'number' &&
-      (relationalComposition.state === 'single-input' ||
-        relationalComposition.state === 'pending' ||
-        relationalComposition.state === 'canonical' ||
-        relationalComposition.state === 'incomplete' ||
-        relationalComposition.state === 'unresolved'));
-
-  return (
-    (value.filterSummary == null || typeof value.filterSummary === 'string') &&
-    typeof value.columns.visibleCount === 'number' &&
-    (value.columns.visibleProvenance === 'declared' ||
-      value.columns.visibleProvenance === 'inherited' ||
-      value.columns.visibleProvenance === 'mixed' ||
-      value.columns.visibleProvenance === 'none') &&
-    (value.code.kind === 'inline' ||
-      value.code.kind === 'workspace-file' ||
-      value.code.kind === 'generated' ||
-      value.code.kind === 'canonical' ||
-      value.code.kind === 'unavailable') &&
-    hasValidRelationalComposition &&
-    hasConsistentInputBindingPosture(value, value.columns)
-  );
-}
+export { isCanvasNodePresentationTruth } from './canvasNodePresentationTruth.guard';

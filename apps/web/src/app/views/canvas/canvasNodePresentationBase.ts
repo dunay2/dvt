@@ -1,6 +1,9 @@
 /** Adapt non-semantic plugin metadata without interpreting Substrait. */
 import { buildCanvasNodePresentationTruth } from '../../components/canvas/canvasNodePresentationTruth';
-import type { CanvasNodePresentationTruth } from '../../components/canvas/canvasNodePresentationTruth.contract';
+import {
+  needsCanvasInputReconnection,
+  type CanvasNodePresentationTruth,
+} from '../../components/canvas/canvasNodePresentationTruth.contract';
 import type { CanonicalNode } from '../../types/canonical';
 import type { CanvasInputBindingEdge } from './canvasInputBindings';
 import { createDbtModelArtifactProjector } from './canvasDbtModelArtifactProjection';
@@ -48,8 +51,17 @@ export function canvasNodePresentationBase(
 }
 
 export function pendingCanvasNodePresentation(
-  args: CanvasPresentationQuery
+  args: CanvasPresentationQuery,
+  previous?: CanvasNodePresentationTruth
 ): CanvasNodePresentationTruth {
   const base = canvasNodePresentationBase(args);
-  return { ...base, columns: { ...canvasColumnTruth([], []), state: 'pending' } };
+  const columns =
+    previous?.columns.state === 'ready' ? previous.columns : canvasColumnTruth([], []);
+  return {
+    ...base,
+    columns: { ...columns, state: 'pending' },
+    ...(needsCanvasInputReconnection(previous?.relationalComposition) && {
+      recheckingModelInputs: true,
+    }),
+  };
 }

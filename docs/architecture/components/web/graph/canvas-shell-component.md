@@ -914,6 +914,12 @@ sidecar, and declared column facts. Missing or invalid native authority and
 non-native nodes retain their current metadata as invalidation inputs. Existing
 source-publication, edge/binding, scope and request-currentness guards remain.
 
+When an input changes on a Model that displayed a reconnect notice, the card
+keeps that row in place and displays “Checking inputs” until the current
+projection settles. Healthy cards keep their existing dimensions during this
+check. Only the completed projection determines whether the Model needs input
+repair and which outputs or SQL are available. [Issue #3759](https://github.com/dunay2/dvt/issues/3759)
+
 The Readiness registrar replaces its drawer contribution while retaining the
 active view's lifetime. It clears only its latest committed contribution on
 actual unmount; the existing store identity guard protects a newer owner.
