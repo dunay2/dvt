@@ -15,10 +15,7 @@ import {
   expectIntentReconcilerHealth,
   expectUnavailableReadyz,
 } from './healthReadinessAppTestSupport.js';
-import {
-  withMockedPgPool,
-  withProtectedRuntimeApp,
-} from './protectedRuntimeAppTestSupport.js';
+import { withMockedPgPool, withProtectedRuntimeApp } from './protectedRuntimeAppTestSupport.js';
 
 describe('buildApp health and readiness', () => {
   it('returns 503 on /readyz when database dependency is not configured', async () => {
@@ -94,7 +91,7 @@ describe('buildApp health and readiness', () => {
           ok: true,
           status: 'ready',
         });
-        expect(queryMock).toHaveBeenCalledOnce();
+        expect(queryMock).toHaveBeenCalledExactlyOnceWith('SELECT 1 AS ok');
       },
       {
         env: mergeEnv(READYZ_ENABLED_ENV, { DVT_INTENT_RECONCILER_ENABLED: undefined }),
