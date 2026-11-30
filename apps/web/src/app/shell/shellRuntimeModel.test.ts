@@ -19,11 +19,11 @@ describe('buildShellRuntimeState', () => {
     expect(state.enabledPluginIds.has('cost')).toBe(false);
     expect(state.registeredPluginIds.has('cost')).toBe(false);
     expect(state.navigationViews.some((view) => view.path === '/cost')).toBe(false);
-    expect(state.navigationModel.primaryItems.some((item) => item.to === '/cost')).toBe(false);
-    expect(state.navigationModel.footerItems.map((item) => item.to)).toEqual([
-      '/plugins',
-      '/admin',
-    ]);
+    const navigationItems = [
+      ...state.navigationModel.primaryItems,
+      ...state.navigationModel.footerItems,
+    ];
+    expect(navigationItems.map((item) => item.to)).not.toContain('/cost');
   });
 
   it('keeps frontend-only runtime views while excluding backend-backed plugins when capability data is absent', () => {

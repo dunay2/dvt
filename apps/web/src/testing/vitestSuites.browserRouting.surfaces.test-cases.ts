@@ -89,6 +89,21 @@ function registerColumnViewBrowserCoverage(): void {
 export function registerBrowserRoutingSurfaces(): void {
   registerColumnViewBrowserCoverage();
   describe('browser admission by changed surface', () => {
+    it('runs the pointer and touch port proofs once for a component and stylesheet edit', () => {
+      const port = 'apps/web/src/app/components/canvas/CanvasNodePortHandle';
+      const paths = [port + '.tsx', port + '.module.css'];
+      const { browserCommands } = resolveWebVitestChangedSuitePlan(paths);
+      expect(browserCommands).toMatchObject([
+        {
+          capability: 'controlled',
+          specPaths: [
+            'apps/web/cypress/e2e/canvas/canvas-node-ports.cy.ts',
+            'apps/web/cypress/e2e/shell/canvas-workbench-coarse-pointer.cy.ts',
+          ],
+        },
+      ]);
+      expect(resolveWebCypressChangedPlan(paths).vitestFiles).toEqual(paths);
+    });
     it.each([retired, retired.replaceAll('/', '\\'), retired.slice('apps/web/'.length)])(
       'requires the retirement guard and real proof when the retired path changes: %s',
       (file) => {

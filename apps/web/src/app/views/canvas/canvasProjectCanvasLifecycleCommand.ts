@@ -17,9 +17,8 @@ function resolveExpectedRevision({
   canPersistGraphDraft,
 }: Pick<CanvasProjectCanvasLifecycleCommandDto, 'graphDraftQuery' | 'canPersistGraphDraft'>):
   string | null {
-  if (!canPersistGraphDraft || graphDraftQuery.isPending || graphDraftQuery.isError) {
-    return null;
-  }
+  if (!canPersistGraphDraft) return null;
+  if (graphDraftQuery.isPending || graphDraftQuery.isError) return null;
 
   return graphDraftQuery.data?.record?.revision ?? null;
 }
@@ -27,9 +26,9 @@ function resolveExpectedRevision({
 async function executeProjectCanvasDraftSave(
   args: CanvasProjectCanvasLifecycleCommandDto,
   input: SaveGraphDraftInput | null
-): Promise<void> {
+): Promise<boolean> {
   if (input == null) {
-    return;
+    return false;
   }
 
   args.invalidateInFlightSaveAttempt();
@@ -45,7 +44,7 @@ async function executeProjectCanvasDraftSave(
         setDraftSaveStatus: args.setDraftSaveStatus,
         lastSavedSignatureRef: args.lastSavedSignatureRef,
       });
-      return;
+      return true;
     }
 
     applyCanvasDocumentSaveConflict({
@@ -57,11 +56,12 @@ async function executeProjectCanvasDraftSave(
   } catch {
     args.setDraftSaveStatus('idle');
   }
+  return false;
 }
 
 export async function executeSelectCanvasDocumentCommand(
   args: CanvasProjectCanvasLifecycleCommandDto & { canvasId: string }
-): Promise<void> {
+): Promise<boolean> {
   const expectedRevision = resolveExpectedRevision(args);
   const draft =
     expectedRevision == null
@@ -71,7 +71,7 @@ export async function executeSelectCanvasDocumentCommand(
           canvasId: args.canvasId,
         });
 
-  await executeProjectCanvasDraftSave(
+  return executeProjectCanvasDraftSave(
     args,
     draft == null
       ? null

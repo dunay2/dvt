@@ -7,10 +7,7 @@
  */
 import { APPLICATION_LANGUAGE_STORAGE_KEY } from '../../../src/app/stores/applicationLanguageStore';
 import { canvasViewExecutionCopyByKey } from '../../../src/app/views/canvas/canvasCopyCatalog.execution';
-import {
-  revealOperationalDrawer,
-  selectCanvasClosure,
-} from '../../support/canvasExecutionSelection';
+import { selectCanvasClosure } from '../../support/canvasExecutionSelection';
 import {
   adoptLiveDbtProjectFileAuthority,
   seedLiveWorkspaceFiles,
@@ -118,8 +115,7 @@ describe('Canvas DBT read-only Code selection integrity live protected runtime',
     cy.get(`.react-flow__node[data-id="${SELECTED_MODEL_ID}"]`).should('be.visible');
     cy.get(`.react-flow__node[data-id="${SURVIVING_MODEL_ID}"]`).should('be.visible');
 
-    revealOperationalDrawer();
-    cy.get('[data-slot="bottom-operational-drawer-tab"][data-tab="preview"]').click();
+    cy.get('#shell-operational-problems').click();
     cy.get('[data-slot="bottom-operational-selection-status"]')
       .invoke('text')
       .should('match', /ready|lista/i);
@@ -142,7 +138,8 @@ describe('Canvas DBT read-only Code selection integrity live protected runtime',
       'button',
       canvasViewExecutionCopyByKey.selectionRecoveryUseWorkspaceScopeAction
     ).should('not.exist');
-    cy.get('[data-slot="bottom-operational-preview-action"]').should('be.enabled');
+    cy.get('#shell-operational-problems').click();
+    cy.get('[data-slot="shell-preview-command"]').should('be.enabled');
     cy.get('@readOnlyFileWrites.all').should('have.length', 0);
     cy.screenshot('canvas-dbt-readonly-selected-scope-preserved');
   });

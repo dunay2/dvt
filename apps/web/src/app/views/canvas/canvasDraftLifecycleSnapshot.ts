@@ -7,6 +7,7 @@ import { buildCanvasAuthoringDraft } from './canvasDraftAuthoring';
 import type { CanvasDraftEdge, CanvasDraftSession } from './canvasDraftSession';
 import type { CanvasAuthoringCanvasDocument } from './canvasDraftReadModel';
 import { preserveProjectCanvasWorkspaces } from './canvasProjectCanvasLifecycle';
+import { initialCanvasNodePosition } from './canvasNodePlacement';
 
 export type CanvasDraftLifecycleCanonicalSnapshot = {
   canonicalNodeIds: string[];
@@ -68,6 +69,7 @@ export function buildCurrentDraftPayload(
   draftDocument: Readonly<{
     canvas: CanvasAuthoringCanvasDocument;
     baseline: WorkspaceGraphAuthoringDraft | null;
+    newCardPositions?: CanvasNodePositions;
   }>,
   semanticGraph: Readonly<{
     canonicalNodes: readonly CanonicalNode[];
@@ -77,20 +79,18 @@ export function buildCurrentDraftPayload(
   const { canvas: canvasDocument, baseline: baselineDraft } = draftDocument;
   const { canonicalNodes, canonicalEdges } = semanticGraph;
   const draftCanonicalNodes = projectDraftCanonicalNodes(draftSession, canonicalNodes);
-  const visibleNodeIds = draftSession.workingSet.visibleNodeIds.filter(
-    (nodeId) => persistedNodePositions[nodeId] != null
-  );
   const knownCanonicalNodeIds = new Set(draftCanonicalNodes.map((node) => node.id));
-  const buildableNodeIds = visibleNodeIds.filter((nodeId) => knownCanonicalNodeIds.has(nodeId));
+  const visibleNodeIds = draftSession.workingSet.visibleNodeIds.filter((id) =>
+    knownCanonicalNodeIds.has(id)
+  );
+  const placed = resolveDraftCardPlacements(
+    visibleNodeIds,
+    persistedNodePositions,
+    draftSession,
+    draftDocument.newCardPositions
+  );
+  const buildableNodeIds = [...placed.keys()];
   const visibleNodeIdSet = new Set(buildableNodeIds);
-  const nodePositions: Record<string, { x: number; y: number }> = {};
-
-  for (const nodeId of buildableNodeIds) {
-    const position = persistedNodePositions[nodeId];
-    if (position != null) {
-      nodePositions[nodeId] = position;
-    }
-  }
 
   const activeDraft = buildCanvasAuthoringDraft({
     canvas: {
@@ -105,7 +105,7 @@ export function buildCurrentDraftPayload(
         : { defaultPermission: canvasDocument.defaultPermission }),
     },
     nodeIds: buildableNodeIds,
-    nodePositions,
+    nodePositions: Object.fromEntries(placed),
     visibleEdges: draftSession.workingSet.visibleEdges.filter(
       (edge) => visibleNodeIdSet.has(edge.sourceId) && visibleNodeIdSet.has(edge.targetId)
     ),
@@ -117,6 +117,24 @@ export function buildCurrentDraftPayload(
     currentDraft: activeDraft,
     baselineDraft,
   });
+}
+
+function resolveDraftCardPlacements(
+  visibleNodeIds: readonly string[],
+  persistedPositions: CanvasNodePositions,
+  session: CanvasDraftSession,
+  newCardPositions?: CanvasNodePositions
+): Map<string, CanvasNodePositions[string]> {
+  const previouslyPlaced = new Set(session.baseline.record?.draft.nodeIds);
+  const placed = new Map<string, CanvasNodePositions[string]>();
+  for (const [index, id] of visibleNodeIds.entries()) {
+    const position = persistedPositions[id];
+    if (position != null) placed.set(id, position);
+    else if (session.localNodeCatalog?.[id] && !previouslyPlaced.has(id)) {
+      placed.set(id, newCardPositions?.[id] ?? initialCanvasNodePosition(index));
+    }
+  }
+  return placed;
 }
 
 function projectDraftCanonicalNodes(

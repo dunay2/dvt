@@ -9,6 +9,7 @@ import type { CanvasModelView } from '../../../src/app/views/canvas/canvasWorksp
 import { stubStatefulCanvasDraftAuthoring } from '../../support/canvasDraftAuthoring';
 import { revealOperationalDrawer } from '../../support/canvasExecutionSelection';
 import { getE2eApiCalls, installE2eApiFetchStub, stubE2eJsonApi } from '../../support/e2eApiStub';
+import { assertModelDraftIsDurable } from '../../support/modelPersistence';
 import { pressNativeKey } from '../../support/nativeKeyboard';
 import { openWorkbenchModel } from '../../support/relationalWorkbench/navigation';
 import { workbenchOperation } from '../../support/relationalWorkbench/operationMenu';
@@ -447,6 +448,7 @@ function assertResizedDrawerSurvivesReopenAndReload(saveCount: number): void {
     const sessionReads = getE2eApiCalls('/session', 'GET').length;
     cy.on('window:before:load', installE2eApiFetchStub);
     cy.reload();
+    openWorkbenchModel();
     cy.get(drawer).should(($reloaded) => {
       expect(
         $reloaded[0]!.getBoundingClientRect().height,
@@ -652,7 +654,7 @@ describe('Shell layout contract', () => {
       .should('have.attr', 'aria-expanded', 'true');
     cy.get(`${canvas} [data-slot="canvas-explorer-panel"]:visible`).should('have.length', 1);
     openWorkbenchModel();
-    cy.get('[data-slot="canvas-model-save-status"]').should('have.text', 'Synced');
+    assertModelDraftIsDurable();
     cy.get(modelViewport).as('retainedModel', { type: 'static' });
     assertShellCanvasEntries('semantic');
     let initialWrites = 0;
@@ -691,6 +693,7 @@ describe('Shell layout contract', () => {
     // The title-only row took content space; removing it must keep close and tab restoration reachable.
     stubStatefulCanvasDraftAuthoring({ canvasKind: 'transformation', substraitInnerJoin: true });
     visitShellRouteWithUiLayout('/canvas');
+    openWorkbenchModel();
     revealOperationalDrawer();
     const drawer = '[data-slot="bottom-operational-drawer"]';
     const controls = '[data-slot="bottom-operational-drawer-controls"]';
@@ -726,9 +729,9 @@ describe('Shell layout contract', () => {
       .focus()
       .should('be.focused');
     pressNativeKey('Enter');
-    cy.get('[data-restore-tab="preview"]').should('be.visible').focus();
+    cy.get('[data-restore-tab="data:operation"]').should('be.visible').focus();
     pressNativeKey('Enter');
-    cy.get('[data-slot="bottom-operational-drawer-tab"][data-tab="preview"]').should(
+    cy.get('[data-slot="bottom-operational-drawer-tab"][data-tab="data:operation"]').should(
       'have.attr',
       'aria-selected',
       'true'
@@ -758,7 +761,7 @@ describe('Shell layout contract', () => {
     stubStatefulCanvasDraftAuthoring({ canvasKind: 'transformation', substraitInnerJoin: true });
     visitShellRouteWithUiLayout('/canvas', { bottomDrawerVisible: false });
     openWorkbenchModel();
-    cy.get('[data-slot="canvas-model-save-status"]').should('have.text', 'Synced');
+    assertModelDraftIsDurable();
     cy.get('[data-slot="canvas-relational-tree-node"][data-operator="join"]').click();
     const expressionTab = '[data-slot="canvas-operation-tree-tab"]';
     cy.get(expressionTab).click().should('have.attr', 'aria-selected', 'true');
@@ -766,7 +769,7 @@ describe('Shell layout contract', () => {
       '[data-slot="canvas-relational-tree-inline-editor"] [data-slot="canvas-relational-expression-tree"]';
     cy.get(expression).find('[data-slot="canvas-relational-expression-node"]').first().click();
     revealOperationalDrawer();
-    cy.get('[data-slot="bottom-operational-drawer-tab"][data-tab="preview"]').click();
+    cy.get('[data-slot="bottom-operational-drawer-tab"][data-tab="data:operation"]').click();
 
     const handle = '#app-shell-bottom-drawer-resize-handle';
     const drawer = '#app-shell-bottom-drawer-panel';
@@ -809,7 +812,7 @@ describe('Shell layout contract', () => {
         expect(getE2eApiCalls('/workspace/graph/draft', 'PUT')).to.have.lengthOf(saveCount);
       });
       cy.get(expressionTab).should('have.attr', 'aria-selected', 'true');
-      cy.get('[data-slot="bottom-operational-drawer-tab"][data-tab="preview"]').should(
+      cy.get('[data-slot="bottom-operational-drawer-tab"][data-tab="data:operation"]').should(
         'have.attr',
         'aria-selected',
         'true'

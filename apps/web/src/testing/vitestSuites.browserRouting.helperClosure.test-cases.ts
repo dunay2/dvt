@@ -20,7 +20,6 @@ import {
   savedSampleConsumers,
   savedSampleHelper,
   transformStage,
-  treeJourney,
 } from './vitestSuites.browserRouting.fixtures';
 import {
   browserModules,
@@ -37,7 +36,7 @@ const additionalRevisitConsumers = [
   resolve('cypress/e2e/canvas/canvas-relational-workbench-removal.cy.ts'),
   resolve('cypress/e2e/canvas/canvas-relational-workbench-union.cy.ts'),
   webPath(transformStage),
-  webPath(treeJourney),
+  resolve('cypress/support/relationalWorkbench/transformProjectionPersistence.ts'),
   webPath(formulaJourney),
   resolve('cypress/e2e/canvas/canvas-measure-pipeline.cy.ts'),
   resolve('cypress/e2e/canvas/canvas-calculated-column-authoring.cy.ts'),
@@ -150,7 +149,12 @@ export function registerBrowserRoutingHelperClosure(): void {
       const inputConsumers = [modelChain, inputMapping].map(webPath);
       expect(samples.sort()).toEqual(expected.sort());
       expect(revisits.sort()).toEqual(
-        [...expected, ...inputConsumers, ...additionalRevisitConsumers].sort()
+        [
+          ...expected,
+          webPath(modelChain),
+          resolve('cypress/e2e/canvas/canvasColumnLineageScenario.ts'),
+          ...additionalRevisitConsumers,
+        ].sort()
       );
       assertAdmittedRevisitConsumers(revisits);
       assertSingleRegistration([

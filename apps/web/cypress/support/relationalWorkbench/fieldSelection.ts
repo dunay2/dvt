@@ -6,6 +6,7 @@
  * @version 1.0.0
  */
 import { installE2eApiFetchStub, waitForE2eApiCall } from '../e2eApiStub';
+import { assertModelDraftIsDurable } from '../modelPersistence';
 import { visitWithE2eWorkspaceSession } from '../workspaceSession';
 
 import { joinWorkbenchProducers } from './joinChain';
@@ -113,7 +114,7 @@ export function prepareFieldSelection(sourceCount: 2 | 3): void {
     cy.wrap(null, { timeout: 20_000 }).should(() =>
       expect(semanticWrites('join-transform')).to.have.length(1)
     );
-    cy.get('[data-slot="canvas-model-save-status"]').should('have.text', 'Synced');
+    assertModelDraftIsDurable();
     cy.get('[data-slot="canvas-model-tab-close"]').click();
     cy.get(opener).should(assertOpenerFocused).and('be.focused');
   }

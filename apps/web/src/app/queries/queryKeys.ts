@@ -8,6 +8,8 @@
 
 import type { WorkspaceScope } from '../ports/sessionContext';
 
+type ProjectScope = Pick<WorkspaceScope, 'tenantId' | 'projectId'>;
+
 const bindWorkspaceQueryKeys = (workspaceLayoutKey: string) =>
   ({
     graphDraft: () => ['workspace', 'graph-draft', workspaceLayoutKey] as const,
@@ -33,6 +35,13 @@ export const queryKeys = {
   shell: {
     platformHealthSnapshot: () => ['shell', 'platform-health', 'snapshot'] as const,
     capabilities: () => ['shell', 'capabilities'] as const,
+  },
+
+  projects: {
+    githubBinding: (project: ProjectScope) =>
+      ['project-github-binding', project.tenantId, project.projectId] as const,
+    githubRepositories: (project: ProjectScope, installationId: string) =>
+      ['project-github-repositories', project.tenantId, project.projectId, installationId] as const,
   },
 
   // -------------------------------------------------------------------------

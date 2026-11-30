@@ -5,9 +5,6 @@ import { OperationalDrawerDataSamplePanel } from './OperationalDrawerDataSampleP
 import {
   OperationalDrawerEmptyState,
   OperationalDrawerPanelSurface,
-  OperationalDrawerPreviewLayout,
-  OperationalDrawerPreviewSummary,
-  OperationalDrawerPrimaryAction,
   OperationalDrawerProblemItem,
   OperationalDrawerProblemList,
   OperationalDrawerTabPanel,
@@ -46,49 +43,9 @@ export function BottomOperationalProblemsPanel({
           ))}
         </OperationalDrawerProblemList>
       )}
-    </OperationalDrawerPanelSurface>
-  );
-}
-
-export function BottomOperationalPreviewPanel({
-  contribution,
-}: Readonly<{ contribution: OperationalDrawerContribution }>): JSX.Element {
-  return (
-    <OperationalDrawerPanelSurface
-      dataSlot="bottom-operational-drawer-preview"
-      ariaLabel={contribution.copy.previewAriaLabel}
-      textSm
-    >
-      <>
-        <OperationalDrawerPreviewLayout
-          action={
-            <OperationalDrawerPrimaryAction
-              dataSlot="bottom-operational-preview-action"
-              disabled={!contribution.preview.canPreview}
-              onClick={contribution.preview.onPreviewExecutionPlan}
-            >
-              {contribution.copy.previewAction}
-            </OperationalDrawerPrimaryAction>
-          }
-        >
-          <OperationalDrawerPreviewSummary
-            blockers={contribution.preview.blockers}
-            statusLabel={
-              contribution.preview.status === 'ready'
-                ? contribution.copy.previewReadyStatus
-                : contribution.copy.previewBlockedStatus
-            }
-            summary={contribution.preview.summary}
-          />
-        </OperationalDrawerPreviewLayout>
-        {contribution.preview.selectionRecovery == null ? null : (
-          <OperationalDrawerSelectionRecoveryView
-            model={contribution.preview.selectionRecovery.model}
-            commands={contribution.preview.selectionRecovery.commands}
-            messages={contribution.preview.selectionRecovery.messages}
-          />
-        )}
-      </>
+      {contribution.preview.selectionRecovery != null && (
+        <OperationalDrawerSelectionRecoveryView {...contribution.preview.selectionRecovery} />
+      )}
     </OperationalDrawerPanelSurface>
   );
 }
@@ -103,7 +60,6 @@ export function BottomOperationalDrawerBody({
   if (contribution == null) return null;
   const renderTabBody = (tab: OperationalDrawerTab): ReactNode => {
     if (tab.content !== undefined) return tab.content;
-    if (tab.id === 'preview') return <BottomOperationalPreviewPanel contribution={contribution} />;
     if (tab.dataSample !== undefined) {
       return (
         <OperationalDrawerDataSamplePanel

@@ -9,6 +9,34 @@ import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import { browserModules } from './vitestSuites.browserRouting.moduleGraph';
 
+function propertyCallsIn(source: ts.SourceFile): (name: string) => ts.CallExpression[] {
+  const calls: ts.CallExpression[] = [];
+  function visit(node: ts.Node): void {
+    if (ts.isCallExpression(node)) calls.push(node);
+    ts.forEachChild(node, visit);
+  }
+  visit(source);
+  return (name) =>
+    calls.filter(
+      ({ expression }) => ts.isPropertyAccessExpression(expression) && expression.name.text === name
+    );
+}
+
+function literalArgs(call: ts.CallExpression): Array<string | null> {
+  return call.arguments.map((argument) => (ts.isStringLiteral(argument) ? argument.text : null));
+}
+
+function expectTimeoutClock(clocks: readonly ts.CallExpression[]): void {
+  expect(clocks).toHaveLength(1);
+  const timers = clocks[0]!.arguments[1];
+  expect(timers && ts.isArrayLiteralExpression(timers)).toBe(true);
+  if (timers && ts.isArrayLiteralExpression(timers)) {
+    expect(timers.elements.map((timer) => (ts.isStringLiteral(timer) ? timer.text : null))).toEqual(
+      ['setTimeout', 'clearTimeout']
+    );
+  }
+}
+
 export function registerBrowserRoutingGestures(): void {
   describe('public Canvas gesture and notification preconditions', () => {
     it('requeries direction cues until all original marker and edge invariants hold', () => {
@@ -55,15 +83,14 @@ export function registerBrowserRoutingGestures(): void {
     });
 
     it.each([
-      ['dbt-project-preview-run-live', 'visitProjectWithRequestObservations'],
+      ['dbt-project-preview-run-live', 'inspectProjectExecutionTarget'],
       ['dbt-project-yaml-description-edit-live', 'openModelWorkbench'],
     ])('targets the real title for dbt inspection in %s', (name, symbol) => {
       const ast = browserModules.get(resolve(`cypress/e2e/dbt/${name}.cy.ts`))!;
-      expect(ast.getText()).toContain('graph-node-card-title');
       const declaration = ast.statements.find(
         (statement) => ts.isFunctionDeclaration(statement) && statement.name?.text === symbol
       );
-      expect(declaration).toBeDefined();
+      expect(declaration?.getText()).toContain('graph-node-card-title');
       expect(ast.getText()).not.toMatch(/canvas-node-shell[^;]*\.dblclick\(\)/u);
       if (name === 'dbt-project-preview-run-live') {
         expect(ast.getText()).not.toContain('Order Summary Model');
@@ -100,7 +127,7 @@ export function registerBrowserRoutingGestures(): void {
     });
 
     it('fits and focuses a visible node before an unforced context selection gesture', () => {
-      const ast = browserModules.get(resolve('cypress/support/canvasExecutionSelection.ts'))!;
+      const ast = browserModules.get(resolve('cypress/support/canvasNodeInteraction.ts'))!;
       const declaration = ast.statements.find(
         (statement) =>
           ts.isFunctionDeclaration(statement) && statement.name?.text === 'openCanvasNodeOperations'
@@ -131,29 +158,8 @@ export function registerBrowserRoutingGestures(): void {
       const ast = browserModules.get(
         resolve('cypress/e2e/canvas/canvas-dbt-source-connection-binding.cy.ts')
       )!;
-      const calls: ts.CallExpression[] = [];
-      const visit = (node: ts.Node): void => {
-        if (ts.isCallExpression(node)) calls.push(node);
-        ts.forEachChild(node, visit);
-      };
-      visit(ast);
-      const namedCalls = (name: string): ts.CallExpression[] =>
-        calls.filter(
-          (call) =>
-            ts.isPropertyAccessExpression(call.expression) && call.expression.name.text === name
-        );
-      const literalArgs = (call: ts.CallExpression): Array<string | null> =>
-        call.arguments.map((argument) => (ts.isStringLiteral(argument) ? argument.text : null));
-      const clocks = namedCalls('clock');
-      expect(clocks).toHaveLength(1);
-      const clock = clocks[0]!;
-      const timers = clock.arguments[1];
-      expect(timers && ts.isArrayLiteralExpression(timers)).toBe(true);
-      if (timers && ts.isArrayLiteralExpression(timers)) {
-        expect(
-          timers.elements.map((timer) => (ts.isStringLiteral(timer) ? timer.text : null))
-        ).toEqual(['setTimeout', 'clearTimeout']);
-      }
+      const namedCalls = propertyCallsIn(ast);
+      expectTimeoutClock(namedCalls('clock'));
       const ticks = namedCalls('tick');
       expect(ticks.map((tick) => Number(tick.arguments[0]?.getText(ast)))).toEqual([0, 4000, 200]);
       const expiry = ticks[1]!;

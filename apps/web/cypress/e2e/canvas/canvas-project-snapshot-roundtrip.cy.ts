@@ -83,6 +83,33 @@ describe('Canvas project snapshot round trip', () => {
     });
   }
 
+  it('creates, closes and reopens a saved Canvas in the top workspace strip', () => {
+    stubRuntimeCapabilities();
+    stubStatefulCanvasDraftAuthoring({ emptyCanvas: true });
+    visitReadyCanvas();
+    const top = '[data-slot="shell-active-canvas-identity"]';
+    const documentTab = (name: string): Cypress.Chainable<JQuery<HTMLElement>> =>
+      cy.contains(top + ' [role="tab"]', name);
+    documentTab('Sales canvas').should('have.attr', 'aria-selected', 'true');
+    cy.get(top + ' [data-slot="canvas-create-document"]').click();
+    cy.get('[data-slot="canvas-document-name-form"] input').type('Forecast');
+    cy.get('[data-slot="canvas-document-name-form"] button[type="submit"]').click();
+    documentTab('Forecast').should('have.attr', 'aria-selected', 'true');
+    documentTab('Sales canvas').click();
+    documentTab('Sales canvas').should('have.attr', 'aria-selected', 'true');
+    documentTab('Forecast').click();
+    documentTab('Forecast').should('have.attr', 'aria-selected', 'true');
+    documentTab('Forecast').should('be.focused');
+    cy.press(Cypress.Keyboard.Keys.DELETE);
+    documentTab('Sales canvas').should('have.attr', 'aria-selected', 'true');
+    documentTab('Forecast').should('not.exist');
+    cy.get('[data-slot="canvas-explorer-canvases"]').should('not.exist');
+    openProjectMenuIfClosed();
+    cy.get('[data-slot="canvas-workspace-canvases-command"]').focus().type('{rightarrow}');
+    cy.contains('[role="menuitemradio"]', 'Forecast').click();
+    documentTab('Forecast').should('have.attr', 'aria-selected', 'true');
+  });
+
   it('exports a saved project snapshot and imports it into a clean workspace draft', () => {
     const downloadPath = `${Cypress.config('downloadsFolder')}/sales-canvas-project-snapshot.json`;
 

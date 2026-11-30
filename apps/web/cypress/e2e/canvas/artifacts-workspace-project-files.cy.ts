@@ -14,7 +14,7 @@ import {
   stubCanvasDraftRead,
   stubStatefulCanvasDraftAuthoring,
 } from '../../support/canvasDraftAuthoring';
-import { clickPreviewExecutionPlanFromOperationalDrawer } from '../../support/canvasExecutionSelection';
+import { clickPreviewExecutionPlan } from '../../support/canvasExecutionSelection';
 import {
   getE2eApiCalls,
   stubE2eApi,
@@ -308,7 +308,7 @@ describe('Central project Code workflow files', () => {
         '[data-slot="canvas-code-workspace-surface"] [data-workspace-path="models/orders_model.sql"]'
       ).should('not.exist');
       cy.then(() => getE2eApiCalls('/workspace/files', 'GET').length).then((initialReadCount) => {
-        clickPreviewExecutionPlanFromOperationalDrawer();
+        clickPreviewExecutionPlan();
         waitForE2eApiCall('/workspace/dbt/graph-artifacts/publications', 'POST');
         waitForE2eApiCall('/workspace/dbt/graph-artifacts/compiled-models', 'POST');
         cy.wrap(null).should(() => {
@@ -318,8 +318,11 @@ describe('Central project Code workflow files', () => {
         });
       });
       cy.contains(copy.planGraphDbtCompilationFailedMessage).should('be.visible');
-      cy.get('[data-slot="bottom-operational-drawer-tab"][data-tab="preview"]').click();
-      cy.contains(copy.planStatusPreviewRequiredMessage).should('be.visible');
+      cy.get('#shell-operational-problems').click();
+      cy.get('[data-slot="bottom-operational-drawer-problems"]')
+        .contains(copy.planStatusPreviewRequiredMessage)
+        .should('be.visible');
+      cy.get('#shell-operational-problems').click();
       cy.get(
         '[data-slot="canvas-code-workspace-surface"] [data-workspace-path="models/orders_model.sql"]'
       )
@@ -386,7 +389,7 @@ describe('Central project Code workflow files', () => {
           );
         },
       });
-      clickPreviewExecutionPlanFromOperationalDrawer();
+      clickPreviewExecutionPlan();
       waitForE2eApiCall('/plans/preview', 'POST');
       cy.get('[data-testid="plan-preview-modal"] [data-slot="dialog-footer"]')
         .contains('button', resolveCanvasViewCopy(language).planPreviewCloseLabel)
@@ -397,10 +400,7 @@ describe('Central project Code workflow files', () => {
         .contains(reason)
         .should('be.visible');
       cy.get('#shell-operational-problems').click();
-      cy.get('[data-slot="bottom-operational-drawer-tab"][data-tab="preview"]').click();
-      cy.get('[data-slot="bottom-operational-drawer-preview"]')
-        .contains(reason)
-        .should('be.visible');
+      cy.get('[data-slot="bottom-operational-drawer"]').should('not.exist');
       cy.get('[data-slot="shell-run-command"]').should('be.disabled');
       cy.then(() => {
         expect(getE2eApiCalls('/plans/preview', 'POST')).to.have.length(1);

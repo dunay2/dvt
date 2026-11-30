@@ -91,19 +91,24 @@ function buildAutosaveReceiptScenario(outcome: 'saved' | 'conflict' | 'unconfirm
     release = resolve;
     reject = rejectSave;
   });
+  async function readSavedFixture(): Promise<
+    Extract<Awaited<ReturnType<typeof read>>, { kind: 'ok' }>
+  > {
+    const remote = await read();
+    if (remote.kind !== 'ok') throw new Error('Expected remote draft.');
+    return remote;
+  }
   port.readGraphDraft = vi.fn(async () => confirmedRead ?? read());
   port.saveGraphDraft = vi.fn(async (input: Parameters<typeof acceptSave>[0]) => {
     await pending;
     if (outcome === 'conflict') {
-      const remote = await read();
-      if (remote.kind !== 'ok' || remote.record == null) throw new Error('Expected remote draft.');
+      const remote = await readSavedFixture();
       confirmedRead = { ...remote, record: { ...remote.record, revision: 'rev-conflict' } };
       return buildDraftSaveConflictResponse(WORKSPACE_SCOPE, { currentRevision: 'rev-conflict' });
     }
     const receipt = await acceptSave(input);
-    const remote = await read();
-    if (receipt.kind !== 'saved' || remote.kind !== 'ok' || remote.record == null)
-      throw new Error('Expected saved fixture receipt.');
+    if (receipt.kind !== 'saved') throw new Error('Expected saved fixture receipt.');
+    const remote = await readSavedFixture();
     const nextRevision = `rev-${++revision}`;
     confirmedRead = {
       ...remote,
@@ -492,7 +497,7 @@ describe('useCanvasExecutionDraftFlush', () => {
     await harness.render();
     const autosave = harness.save();
     const wire = scenario.save.mock.results[0]!.value;
-    let command: Promise<void> | undefined;
+    let command: Promise<void | boolean> | undefined;
     let flush: ReturnType<NonNullable<FlushHook>> | undefined;
     try {
       if (phase === 'confirmed') {
@@ -546,7 +551,7 @@ describe('useCanvasExecutionDraftFlush', () => {
       await harness.render();
       const autosave = harness.save();
       const wire = scenario.save.mock.results[0]!.value;
-      let command: Promise<void> | undefined;
+      let command: Promise<boolean> | undefined;
       try {
         if (phase === 'confirmed') {
           scenario.release();

@@ -13,6 +13,8 @@ import type {
 } from '../../ports/workspace';
 import type { SourceImportOptionContribution } from '../../plugins/registry';
 
+import { classifyHttpError } from '../../services/api/classifyHttpError';
+
 export interface SourceImportWizardProps {
   open: boolean;
   canvasId: string;
@@ -68,6 +70,7 @@ export type SourceImportDatabaseIdentity = Readonly<{
 }>;
 
 export type SourceImportFailureCode =
+  | 'access-denied'
   | 'select-connection'
   | 'load-connections'
   | 'load-source-objects'
@@ -91,7 +94,7 @@ export function buildSourceImportFailure(
   cause?: unknown
 ): SourceImportFailure {
   return {
-    code,
+    code: classifyHttpError(cause) === 'access-denied' ? 'access-denied' : code,
     diagnostic: cause instanceof Error ? cause.message : null,
   };
 }

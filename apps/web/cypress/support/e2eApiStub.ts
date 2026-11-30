@@ -1,3 +1,5 @@
+import { API_ACKNOWLEDGEMENT_TIMEOUT_MS } from './apiAcknowledgement';
+
 type E2eApiStubRequest = {
   method: string;
   url: URL;
@@ -79,17 +81,16 @@ function completeWorkspaceContextStubBody(
     return body;
   }
 
-  if (body === null || typeof body !== 'object' || Array.isArray(body)) {
+  if (body === null || typeof body !== 'object') {
     return body;
   }
 
-  const record = body as Record<string, unknown>;
-  if (record.deploymentScope !== undefined) {
+  if (Array.isArray(body) || Reflect.get(body, 'deploymentScope') !== undefined) {
     return body;
   }
 
   return {
-    ...record,
+    ...body,
     deploymentScope: {
       targetAdapter: 'temporal',
       availableTargetAdapters: ['temporal'],
@@ -188,7 +189,7 @@ export function getLastE2eApiCall(
 }
 
 export function waitForE2eApiCall(pathname: string | RegExp, method?: string): Cypress.Chainable {
-  return cy.wrap(null, { timeout: 20_000 }).should(() => {
+  return cy.wrap(null, { timeout: API_ACKNOWLEDGEMENT_TIMEOUT_MS }).should(() => {
     const matchingCalls = getE2eApiCalls(pathname, method);
     const recordedCalls = e2eApiCalls.map((call) => `${call.method} ${call.url.pathname}`);
     if (matchingCalls.length === 0) {

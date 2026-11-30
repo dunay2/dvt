@@ -5,7 +5,7 @@ export const graphNodeColumnClasses = {
   outputStatus:
     'nodrag nopan px-3 py-2 text-[length:var(--text-meta)] leading-(--text-meta-line-height) text-(--text-subtle) data-[state=unavailable]:text-(--status-danger)',
   viewList:
-    'nodrag nopan h-7 w-full justify-start rounded-none border-b border-(--border-default) bg-transparent p-0',
+    'nodrag nopan h-7 max-w-full justify-start overflow-x-auto rounded-none bg-transparent p-0',
   viewTrigger:
     'flex-none rounded-none border-0 border-b-2 border-transparent px-3 py-1 text-[length:var(--text-meta)] leading-(--text-meta-line-height) data-[state=active]:border-(--primary) data-[state=active]:bg-transparent data-[state=active]:shadow-none',
   shell: 'mt-2 border-t border-(--border-default) pt-2',

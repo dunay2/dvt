@@ -25,7 +25,7 @@ type AutosaveOutcome =
   | { kind: 'wait' }
   | { kind: 'clear_and_idle' }
   | { kind: 'idle_if_saving' }
-  | { kind: 'idle' }
+  | { kind: 'unchanged' }
   | { kind: 'hold_failed_signature' }
   | { kind: 'schedule' };
 
@@ -78,7 +78,7 @@ function resolveAutosaveOutcome(args: {
   }
 
   if (args.currentDraftPayloadSignature === args.lastSavedSignature) {
-    return { kind: 'idle' };
+    return { kind: 'unchanged' };
   }
 
   if (args.currentDraftPayloadSignature === args.lastFailedSignature) {
@@ -116,7 +116,7 @@ function applyAutosaveNonSchedulingOutcome(
     return;
   }
 
-  setIdleDraftSaveStatus(args.setDraftSaveStatus);
+  args.setDraftSaveStatus((status) => (status === 'saved' ? status : 'idle'));
 }
 
 function scheduleCanvasDraftAutosave(args: {

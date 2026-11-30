@@ -120,19 +120,6 @@ function createCanvasDraftAccessPosture({
   };
 }
 
-function resolveWritableDraftStatusLabel(draftSaveStatus: DraftSaveStatus): string {
-  switch (draftSaveStatus) {
-    case 'saving':
-      return canvasViewCopy.savingDraftLabel;
-    case 'saved':
-      return canvasViewCopy.draftSavedLabel;
-    case 'failed':
-      return canvasViewCopy.draftSaveFailedLabel;
-    default:
-      return canvasViewCopy.draftSyncedLabel;
-  }
-}
-
 function resolveWritablePostureKind(
   draftSaveStatus: DraftSaveStatus
 ): Extract<CanvasDraftAccessPostureKind, 'writable' | 'saving' | 'saved' | 'save_failed'> {
@@ -141,12 +128,6 @@ function resolveWritablePostureKind(
   }
 
   return draftSaveStatus === 'saving' || draftSaveStatus === 'saved' ? draftSaveStatus : 'writable';
-}
-
-function resolveWritableDraftStatusTone(
-  draftSaveStatus: DraftSaveStatus
-): CanvasDraftStatusState['tone'] {
-  return draftSaveStatus === 'failed' ? 'danger' : 'neutral';
 }
 
 function resolveDraftFormatPostureContent(
@@ -213,14 +194,12 @@ function isForbiddenScopeReason(reason: WorkspaceGraphDraftCapabilityReason | nu
   return reason === 'workspace_scope_denied' || reason === 'tenant_mismatch';
 }
 
-function deriveCanvasDraftAccessPresentation({
+function resolveAccessRestriction({
   draftAccessMode,
   draftCapabilityReason,
   draftFormatError,
   authTransportPosture,
-  recoveryReason,
-  draftSaveStatus,
-}: DeriveCanvasDraftAccessPostureArgs): Omit<CanvasDraftAccessPosture, 'persistence'> {
+}: DeriveCanvasDraftAccessPostureArgs): Omit<CanvasDraftAccessPosture, 'persistence'> | null {
   if (
     authTransportPosture === 'unauthorized_final' ||
     draftCapabilityReason === 'unauthenticated'
@@ -276,6 +255,16 @@ function deriveCanvasDraftAccessPresentation({
     });
   }
 
+  return null;
+}
+
+function deriveCanvasDraftAccessPresentation(
+  args: DeriveCanvasDraftAccessPostureArgs,
+  status: CanvasDraftStatusState
+): Omit<CanvasDraftAccessPosture, 'persistence'> {
+  const restriction = resolveAccessRestriction(args);
+  if (restriction) return restriction;
+  const { recoveryReason, draftAccessMode, draftSaveStatus } = args;
   if (recoveryReason != null) {
     return deriveRecoveryDraftAccessPosture(recoveryReason);
   }
@@ -285,8 +274,8 @@ function deriveCanvasDraftAccessPresentation({
       kind: resolveWritablePostureKind(draftSaveStatus),
       title: canvasViewCopy.canvasReadyDetail,
       message: canvasViewCopy.canvasReadyDetail,
-      statusLabel: resolveWritableDraftStatusLabel(draftSaveStatus),
-      statusTone: resolveWritableDraftStatusTone(draftSaveStatus),
+      statusLabel: status.label,
+      statusTone: status.tone,
       recoveryAction: 'none',
       mutationBlocked: false,
     });
@@ -310,8 +299,9 @@ export function isCanvasDraftPostureMutationBlocked(posture: CanvasDraftAccessPo
 export function deriveCanvasDraftAccessPosture(
   args: DeriveCanvasDraftAccessPostureArgs
 ): CanvasDraftAccessPosture {
-  const presentation = deriveCanvasDraftAccessPresentation(args);
-  const { persistence } = deriveCanvasDraftStatusState(args);
+  const status = deriveCanvasDraftStatusState(args);
+  const presentation = deriveCanvasDraftAccessPresentation(args, status);
+  const { persistence } = status;
   return {
     ...presentation,
     persistence:
@@ -324,6 +314,7 @@ export function toCanvasDraftStatusState(
 ): CanvasDraftStatusState {
   return {
     label: posture.statusLabel,
+    ...(posture.kind === 'writable' ? { modelLabel: canvasViewCopy.modelNoChangesLabel } : {}),
     tone: posture.statusTone,
     showReloadAction: posture.showReloadAction,
     persistence: posture.persistence,
@@ -333,19 +324,14 @@ export function toCanvasDraftStatusState(
 export function toCanvasDraftTransportSurfaceState(
   posture: CanvasDraftAccessPosture
 ): CanvasDraftTransportSurfaceState | null {
-  if (
-    posture.kind !== 'unauthenticated' &&
-    posture.kind !== 'forbidden_scope' &&
-    posture.kind !== 'format_error'
-  ) {
-    return null;
+  switch (posture.kind) {
+    case 'unauthenticated':
+    case 'forbidden_scope':
+    case 'format_error':
+      return { kind: posture.kind, title: posture.title, message: posture.message };
+    default:
+      return null;
   }
-
-  return {
-    kind: posture.kind,
-    title: posture.title,
-    message: posture.message,
-  };
 }
 
 function resolveCanvasDraftRecoveryActionLabel(posture: CanvasDraftAccessPosture): string {
@@ -381,11 +367,7 @@ function resolveCanvasDraftRecoveryBannerDataSlot(posture: CanvasDraftAccessPost
 export function toCanvasDraftRecoveryBannerViewState(
   posture: CanvasDraftAccessPosture
 ): CanvasDraftRecoveryBannerState | null {
-  if (
-    posture.recoveryAction === 'none' ||
-    posture.recoveryAction === 'wait' ||
-    posture.recoveryAction === 'inspect_only'
-  ) {
+  if (['none', 'wait', 'inspect_only'].includes(posture.recoveryAction)) {
     return null;
   }
 

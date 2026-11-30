@@ -6,6 +6,7 @@ import {
   installE2eApiFetchStub,
   waitForE2eApiCall,
 } from '../../support/e2eApiStub';
+import { assertModelDraftIsDurable } from '../../support/modelPersistence';
 import {
   filteredModelSqlSource,
   modelSqlSource,
@@ -31,7 +32,6 @@ const projectCard = `${stageCard}[data-operator="project"]`;
 const outputCard = '[data-slot="canvas-relational-tree-output-open"]';
 const workbenchViewport = '[data-slot="canvas-relational-tree-viewport"]';
 const collapseSqlButton = 'button[aria-label="Collapse SQL panel"]';
-const saveStatus = '[data-slot="canvas-model-save-status"]';
 const physicalSql = 'SELECT customers.country FROM public.customers';
 
 type ModelSqlJourney = ReturnType<typeof stubModelSqlAuthoring> & { writesBefore: number };
@@ -93,7 +93,7 @@ describe('Model SQL authoring', () => {
     replaceModelSql(filteredModelSqlSource);
     cy.contains(`${panel} button`, 'Generate Model').should('be.enabled').click();
     waitForE2eApiCall(`${prefix}/sql-compilation`, 'POST');
-    cy.get(saveStatus).should('have.text', 'Synced');
+    assertModelDraftIsDurable();
     assertGeneratedFilterLayout(retained);
   });
 });
@@ -142,7 +142,7 @@ function regenerateWithoutMoving(
   });
   openContextualModelSql();
   cy.contains(`${panel} button`, 'Generate Model').should('be.enabled').click();
-  cy.get(saveStatus).should('have.text', 'Synced');
+  assertModelDraftIsDurable();
   cy.wrap(null).should(() =>
     expect(getE2eApiCalls('/workspace/graph/draft', 'PUT')).to.have.length(journey.writesBefore + 1)
   );
@@ -330,7 +330,7 @@ function generateSemanticModel(journey: ModelSqlJourney): void {
     expect(getE2eApiCalls(`${prefix}/data-sample`, 'POST')).to.have.length(1);
   });
   cy.get('[data-slot="canvas-relational-tree-output"]').should('be.visible');
-  cy.get(saveStatus).should('have.text', 'Synced');
+  assertModelDraftIsDurable();
   cy.then(() =>
     cy.writeFile(
       '../../.dvt/evidence/gh3944/saved-browser-draft.json',

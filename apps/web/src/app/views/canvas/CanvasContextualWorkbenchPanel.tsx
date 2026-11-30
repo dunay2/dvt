@@ -1,7 +1,8 @@
 /** Owned concern: render contextual Canvas workbench panels without replacing the graph. */
 import { CircleHelp, X } from 'lucide-react';
-import { useEffect, useRef, type HTMLAttributes, type ReactNode } from 'react';
+import { useEffect, useRef, type HTMLAttributes, type KeyboardEvent, type ReactNode } from 'react';
 import { cn } from '../../components/ui/utils';
+import { resolveCanvasKeyboardAction } from './canvasViewportInteraction';
 
 import {
   Tooltip,
@@ -33,6 +34,13 @@ export type CanvasContextualWorkbenchPanelProps = Readonly<{
   className?: string;
 }>;
 
+function closeOnEscape(event: KeyboardEvent<HTMLElement>, onClose: () => void): void {
+  if (event.defaultPrevented || resolveCanvasKeyboardAction(event) !== 'dismiss') return;
+  event.preventDefault();
+  event.stopPropagation();
+  onClose();
+}
+
 export function CanvasContextualWorkbenchPanel({
   title,
   closeLabel,
@@ -54,11 +62,7 @@ export function CanvasContextualWorkbenchPanel({
       aria-label={title}
       className={cn(panelClassName, className ?? defaultPanelSizeClassName)}
       onKeyDown={(event) => {
-        if (autoFocus && event.key === 'Escape') {
-          event.preventDefault();
-          event.stopPropagation();
-          onClose();
-        }
+        if (autoFocus) closeOnEscape(event, onClose);
       }}
     >
       <div data-slot="canvas-contextual-workbench-header" className={headerClassName}>

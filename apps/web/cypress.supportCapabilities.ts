@@ -21,10 +21,19 @@ const PROJECT_MANAGEMENT_CONSUMER = {
   controlledSpecs: ['apps/web/cypress/e2e/shell/project-onboarding.cy.ts'],
 } as const;
 
+const CANVAS_PORT_CONSUMERS = {
+  controlledSpecs: [
+    'apps/web/cypress/e2e/canvas/canvas-node-ports.cy.ts',
+    'apps/web/cypress/e2e/shell/canvas-workbench-coarse-pointer.cy.ts',
+  ],
+} as const;
+
 type BrowserCoverage =
   readonly WebCypressCapability[] | Readonly<{ controlledSpecs: readonly string[] }>;
 
 export const SUPPORT_CAPABILITIES: Readonly<Record<string, BrowserCoverage>> = {
+  'apps/web/src/app/components/canvas/CanvasNodePortHandle.module.css': CANVAS_PORT_CONSUMERS,
+  'apps/web/src/app/components/canvas/CanvasNodePortHandle.tsx': CANVAS_PORT_CONSUMERS,
   'apps/web/src/app/views/projects/ProjectsView.tsx': PROJECT_MANAGEMENT_CONSUMER,
   'apps/web/src/app/views/projects/ProjectsView.module.css': PROJECT_MANAGEMENT_CONSUMER,
   'apps/web/src/app/views/projects/ProjectManagementList.tsx': PROJECT_MANAGEMENT_CONSUMER,
@@ -137,11 +146,14 @@ export const SUPPORT_CAPABILITIES: Readonly<Record<string, BrowserCoverage>> = {
     'available',
     'unavailable',
   ],
+  'apps/web/cypress/support/canvasNodeInteraction.ts': CAPABILITIES,
+  'apps/web/cypress/support/canvasEdgeEndpoint.ts': ['controlled', 'available'],
   'apps/web/cypress/support/canvasGraphAuthoring.ts': ['controlled', 'available'],
   'apps/web/cypress/support/canvasFirstAuthoring.ts': ['available'],
   'apps/web/cypress/support/dbtProjectLive.ts': ['available'],
   'apps/web/cypress/support/dbtFileProjection/inspection.ts': ['available'],
   'apps/web/cypress/support/dbtFileProjection/mixedModelSql.ts': ['available'],
+  'apps/web/cypress/support/dbtFileProjection/observedRun.ts': ['available'],
   'apps/web/cypress/support/dbtFileProjection/project.ts': ['available'],
   'apps/web/cypress/support/dbtFileProjection/references.ts': ['available'],
   'apps/web/cypress/support/codeWorkbench/bootstrap.ts': ['controlled'],
@@ -149,6 +161,7 @@ export const SUPPORT_CAPABILITIES: Readonly<Record<string, BrowserCoverage>> = {
   'apps/web/cypress/support/emptyModelDeletion.ts': {
     controlledSpecs: ['apps/web/cypress/e2e/canvas/canvas-model-session.cy.ts'],
   },
+  'apps/web/cypress/support/apiAcknowledgement.ts': CAPABILITIES,
   'apps/web/cypress/support/e2eApiStub.ts': CAPABILITIES,
   'apps/web/cypress/support/nativeKeyboard.ts': ['controlled', 'available'],
   'apps/web/cypress/support/shellWorkbench/browserEmulation.ts': ['controlled'],
@@ -194,6 +207,7 @@ export const SUPPORT_CAPABILITIES: Readonly<Record<string, BrowserCoverage>> = {
   'apps/web/cypress/support/relationalWorkbench/navigation.ts': ['controlled', 'available'],
   'apps/web/cypress/support/relationalWorkbench/joinChain.ts': ['controlled', 'available'],
   'apps/web/cypress/support/relationalWorkbench/operationMenu.ts': ['controlled', 'available'],
+  'apps/web/cypress/support/modelPersistence.ts': ['controlled', 'available'],
   'apps/web/cypress/support/relationalWorkbench/persistence.ts': ['controlled', 'available'],
   'apps/web/cypress/support/relationalWorkbench/columns.ts': ['controlled', 'available'],
   'apps/web/cypress/support/relationalWorkbench/cardOutputControls.ts': ['controlled'],
@@ -202,6 +216,9 @@ export const SUPPORT_CAPABILITIES: Readonly<Record<string, BrowserCoverage>> = {
   'apps/web/cypress/support/relationalWorkbench/savedOutputs.ts': ['controlled', 'available'],
   'apps/web/cypress/support/relationalWorkbench/emptyOutputs.ts': ['controlled'],
   'apps/web/cypress/support/relationalWorkbench/fieldSelection.ts': ['controlled'],
+  'apps/web/cypress/support/relationalWorkbench/modelOutputFixture.ts': ['controlled'],
+  'apps/web/cypress/support/relationalWorkbench/modelPropertiesAssertions.ts': ['controlled'],
+  'apps/web/cypress/support/relationalWorkbench/legacySourceRecovery.ts': ['controlled'],
   'apps/web/cypress/support/relationalWorkbench/geometry.ts': ['controlled', 'available'],
   'apps/web/cypress/support/relationalWorkbench/inspectorCodeLayout.ts': ['available'],
   'apps/web/cypress/support/relationalWorkbench/browserPointer.ts': ['controlled', 'available'],
@@ -221,6 +238,7 @@ export const SUPPORT_CAPABILITIES: Readonly<Record<string, BrowserCoverage>> = {
     'available',
   ],
   'apps/web/cypress/support/relationalWorkbench/transformTreeJourney.ts': ['available'],
+  'apps/web/cypress/support/relationalWorkbench/transformProjectionPersistence.ts': ['available'],
   'apps/web/cypress/support/semanticLive/fixture.ts': ['available'],
   'apps/web/cypress/support/semanticLive/unsupportedFixture.ts': ['available'],
   'apps/web/cypress/support/semanticLive/canonicalAssertions.ts': ['available'],
@@ -233,6 +251,9 @@ export const SUPPORT_CAPABILITIES: Readonly<Record<string, BrowserCoverage>> = {
   'apps/web/cypress/support/liveProtectedRuntime.ts': ['available', 'unavailable'],
   'apps/web/cypress/support/liveProtectedRequest.ts': ['available', 'unavailable'],
   'apps/web/cypress/e2e/canvas/liveRunEventRecovery.proof.ts': ['available'],
+  'apps/web/cypress/e2e/canvas/canvasColumnLineageScenario.ts': ['available'],
+  'apps/web/cypress/e2e/canvas/canvasColumnLineageControls.ts': ['available'],
+  'apps/web/cypress/e2e/canvas/canvasColumnLineageRepair.proof.ts': ['available'],
   'apps/web/cypress/e2e/canvas/canvasNodeDataActions.proof.ts': ['available'],
 };
 

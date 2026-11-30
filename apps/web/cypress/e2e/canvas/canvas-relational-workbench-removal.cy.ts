@@ -6,6 +6,7 @@ import {
 } from '@dvt/contracts';
 
 import { getE2eApiCalls } from '../../support/e2eApiStub';
+import { assertModelDraftIsDurable } from '../../support/modelPersistence';
 import { readWorkbenchCardPosition } from '../../support/relationalWorkbench/geometry';
 import {
   visitWorkbenchCanvas,
@@ -53,7 +54,7 @@ describe('Workbench removal', () => {
     cy.viewport(1280, 800);
     visitWorkbenchCanvas();
     openWorkbenchModel('join-transform');
-    cy.get('[data-slot="canvas-model-save-status"]').should('contain.text', 'Synced');
+    assertModelDraftIsDurable();
     verifyInlineRemovalCancellation();
     // The surviving read is placed manually while the JOIN and Output are automatic.
     moveWorkbenchCard(`${source}:contains("customers")`, 25, 35);
@@ -91,7 +92,7 @@ describe('Workbench removal', () => {
     assertSurvivorPositions();
     cy.then(() => expect(getE2eApiCalls('/workspace/graph/draft', 'PUT')).to.have.length(0));
     cy.get('[data-slot="canvas-relational-tree-apply"]').click();
-    cy.get('[data-slot="canvas-model-save-status"]').should('contain.text', 'Synced');
+    assertModelDraftIsDurable();
     cy.wrap(null).should(() =>
       expect(getE2eApiCalls('/workspace/graph/draft', 'PUT')).to.have.length(1)
     );

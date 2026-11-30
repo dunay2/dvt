@@ -24,7 +24,7 @@ const {
   buildLiveProofTemporalWorkerEnv,
   buildLiveProofTemporalTimeSkippingOptions,
   prepareLiveProofDbtAnalyzerProfile,
-  prepareLiveProofOutboxWorkerDependencies,
+  prepareLiveProofServerDependencies,
   resolveLiveProofDbtExecutable,
   resolveLiveProofDatabaseUrl,
   resolveLiveProofCypressRuntime,
@@ -83,17 +83,18 @@ test('selected closure explicitly prepares an available worker before starting t
     path.join(__dirname, 'run-selected-closure-live-proof.cjs'),
     'utf8'
   );
-  assert.ok(
-    /if \(temporalWorkerRuntime === 'available'\) \{\s+prepareTemporalWorkerRuntimeDependencies\(apiEnv\);\s+\}\s+const apiHandle = spawnProcess\('api-live-proof'/.test(
-      source
-    ),
-    'Available workers must be prepared before API startup, without swallowing preparation failures'
+  const apiStart = source.indexOf('const apiHandle = spawnProcess(');
+  assert.match(
+    source.slice(0, apiStart),
+    /if \(temporalWorkerRuntime === 'available'\) \{\s+prepareTemporalWorkerRuntimeDependencies\(apiEnv\);\s+\}\s*$/
   );
-  const prepareOutbox = source.indexOf('prepareLiveProofOutboxWorkerDependencies();');
-  assert.ok(
-    prepareOutbox > 0 &&
-      prepareOutbox < source.indexOf("const apiHandle = spawnProcess('api-live-proof'")
+  assert.match(
+    source.slice(apiStart),
+    /^const apiHandle = spawnProcess\(\s*'api-live-proof',\s*\['--filter', 'dvt-api', 'start'\],\s*apiEnv\s*\)/,
+    'Run the protected API entrypoint once so interactive edits cannot restart an active browser proof'
   );
+  const prepareOutbox = source.indexOf('prepareLiveProofServerDependencies();');
+  assert.ok(prepareOutbox > 0 && prepareOutbox < apiStart);
   const startOutbox = source.indexOf('await startLiveProofOutboxWorker(apiEnv, processHandles);');
   assert.ok(startOutbox > source.indexOf("'API db/ready'"));
   assert.ok(startOutbox < source.indexOf('await startCompiledLiveProofWeb('));
@@ -146,9 +147,9 @@ test('outbox composition uses only the proof database, topology, archive and rea
   assert.equal(apiEnv.DVT_RUN_EVENT_RETENTION_ARCHIVE_DIRECTORY, 'C:\\unrelated-archive');
 });
 
-test('outbox dependency preparation reuses the canonical builder and rejects spawn, exit and signal failures', () => {
+test('built API and outbox dependencies share one canonical build and propagate failures', () => {
   const calls = [];
-  prepareLiveProofOutboxWorkerDependencies({
+  prepareLiveProofServerDependencies({
     spawnCommand: (...args) => {
       calls.push(args);
       return { status: 0, signal: null };
@@ -159,6 +160,8 @@ test('outbox dependency preparation reuses the canonical builder and rejects spa
   assert.deepEqual(calls[0][1], [
     path.resolve(__dirname, 'build-workspace-runtime-deps.cjs'),
     'dvt-outbox-worker',
+    '--include-package',
+    'dvt-api',
   ]);
   assert.equal(calls[0][2].stdio, 'inherit');
   assert.equal(calls[0][2].windowsHide, true);
@@ -170,8 +173,8 @@ test('outbox dependency preparation reuses the canonical builder and rejects spa
     { status: 0, signal: 'SIGTERM' },
   ]) {
     assert.throws(
-      () => prepareLiveProofOutboxWorkerDependencies({ spawnCommand: () => result }),
-      result.error ?? /Outbox worker runtime dependency build failed/
+      () => prepareLiveProofServerDependencies({ spawnCommand: () => result }),
+      result.error ?? /Live server dependency build failed/
     );
   }
 });

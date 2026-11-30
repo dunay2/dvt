@@ -33,6 +33,7 @@ type GraphNodeCardCopy = Readonly<{
   readyStatusLabel: string;
   draftStatusLabel: string;
   relationalCompositionIncompleteLabel: string;
+  checkingInputsLabel: string;
   relationalCompositionJoinSummaryTemplate: string;
   relationalCompositionCrossSummaryTemplate: string;
   relationalCompositionUnionAllSummaryTemplate: string;
@@ -145,6 +146,7 @@ const ENGLISH_GRAPH_NODE_CARD_COPY: GraphNodeCardCopy = {
   readyStatusLabel: 'Ready',
   draftStatusLabel: 'Draft',
   relationalCompositionIncompleteLabel: 'RECONNECT INPUT',
+  checkingInputsLabel: 'Checking inputs',
   relationalCompositionJoinSummaryTemplate:
     '{operation}, inputs: {inputCount}, predicates: {predicateCount}',
   relationalCompositionCrossSummaryTemplate:
@@ -286,6 +288,7 @@ const SPANISH_GRAPH_NODE_CARD_COPY: GraphNodeCardCopy = {
   readyStatusLabel: 'Listo',
   draftStatusLabel: 'Borrador',
   relationalCompositionIncompleteLabel: 'RECONECTAR ENTRADA',
+  checkingInputsLabel: 'Comprobando entradas',
   relationalCompositionJoinSummaryTemplate:
     '{operation}, entradas: {inputCount}, predicados: {predicateCount}',
   relationalCompositionCrossSummaryTemplate:

@@ -44,7 +44,7 @@ describe('configured staged JOIN formula context', () => {
         />
       )
     );
-    await act(async () => fireEvent.click(getByLabelText(container, 'Editar condición')));
+    await act(async () => fireEvent.click(getByLabelText(container, 'Edit condition')));
     const action = container.querySelector<HTMLButtonElement>(
       '[data-slot="join-condition-formula-edit"]'
     )!;
@@ -83,7 +83,7 @@ describe('configured staged JOIN formula context', () => {
       );
     }
     await act(async () => root.render(<Host />));
-    await act(async () => fireEvent.click(getByLabelText(container, 'Editar condición')));
+    await act(async () => fireEvent.click(getByLabelText(container, 'Edit condition')));
     await act(async () =>
       container
         .querySelector<HTMLButtonElement>('[data-slot="join-condition-formula-edit"]')!

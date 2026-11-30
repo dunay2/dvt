@@ -181,6 +181,7 @@ function stubProjectManagement(): void {
     integrityFindings: [],
   });
   stubE2eJsonApi('GET', '/workspace/warehouse/connections', []);
+  stubE2eJsonApi('GET', '/workspace/files', []);
   stubStatefulCanvasDraftAuthoring({ emptyCanvas: true, canvasKind: 'transformation' });
 }
 
@@ -190,10 +191,14 @@ describe('Projects management', () => {
     stubProjectManagement();
     visitWithE2eWorkspaceSession('/canvas');
 
-    cy.get('[data-slot="shell-workspace-menu-trigger"]').click();
-    cy.contains('[role="menuitem"]', /Manage projects|Gestionar proyectos/).click();
+    cy.get('[data-slot="left-navigation-rail"] a[href="/projects"]').should('be.visible').click();
     cy.location('pathname').should('eq', '/projects');
 
+    cy.get('[data-slot="left-navigation-rail"] a[href="/projects"]').should(
+      'have.attr',
+      'aria-current',
+      'page'
+    );
     const screen = '[data-slot="projects-screen"]';
     cy.get(screen).find('[data-slot="projects-empty-connections"]').should('exist');
     cy.get(screen).contains('button', ALTERNATE_PROJECT.projectName).click();
@@ -204,9 +209,33 @@ describe('Projects management', () => {
 
     cy.get(screen).find('select').select('test');
     cy.get(screen)
-      .contains('button', /Open project|Abrir proyecto/)
+      .contains('button', /Activate environment|Activar entorno/)
       .click();
-    cy.location('pathname').should('eq', '/canvas');
+    cy.location('pathname').should('eq', '/projects');
+    cy.contains('[role="tab"]', /Connections|Conexiones/).click();
+    cy.contains('[role="tabpanel"] button', /New connection|Nueva conexión/)
+      .should('be.visible')
+      .click();
+    cy.get('[role="tabpanel"]').find('input').should('have.length.greaterThan', 0);
+    cy.location('pathname').should('eq', '/projects');
+    cy.get(screen).as('mountedProjects', { type: 'static' });
+    cy.contains('[role="tab"]', /Documentation|Documentación/).click();
+    cy.location('search').should('include', 'section=documentation');
+    cy.contains('[role="tabpanel"] button', /New document|Nuevo documento/).should('be.visible');
+    cy.get('@mountedProjects').should(($root) => expect($root[0]?.isConnected).to.equal(true));
+    cy.go('back');
+    cy.location('search').should('include', 'section=connections');
+    cy.contains('[role="tab"]', /Connections|Conexiones/).should(
+      'have.attr',
+      'aria-selected',
+      'true'
+    );
+    cy.go('forward');
+    cy.contains('[role="tab"]', /Documentation|Documentación/).should(
+      'have.attr',
+      'aria-selected',
+      'true'
+    );
     cy.get('[data-slot="shell-workspace-menu-trigger"]')
       .invoke('attr', 'aria-label')
       .should('include', ALTERNATE_PROJECT.projectName);

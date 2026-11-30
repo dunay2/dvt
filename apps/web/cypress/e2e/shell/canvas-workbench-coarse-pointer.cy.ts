@@ -26,7 +26,7 @@ describe('Canvas Focus with coarse pointer input', () => {
       defaultWorkspace: E2E_PROJECT_WORKSPACE,
       availableWorkspaces: [E2E_PROJECT_WORKSPACE],
     });
-    stubCanvasDraftRead({ readOnly: true });
+    stubCanvasDraftRead({ readOnly: true, includeLooseNode: true });
   });
 
   afterEach(() => {
@@ -59,6 +59,13 @@ describe('Canvas Focus with coarse pointer input', () => {
         'touch input profile'
       ).to.equal(true);
     });
+    cy.get('.react-flow__node[data-id="orphan_metrics"] [data-handleid="source"]').should(
+      ([port]) => {
+        expect(port!.dataset.connected).to.equal('false');
+        expect(getComputedStyle(port!, '::before').visibility).to.equal('visible');
+        expect(parseFloat(getComputedStyle(port!, '::after').width)).to.be.at.least(24);
+      }
+    );
     cy.get('[data-slot="shell-menu-trigger"]').click();
     cy.contains('[role="menuitemcheckbox"]', /Focus Mode|Modo foco/).click();
     cy.get('[data-slot="app-shell-outlet"]').click('bottomRight');

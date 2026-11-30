@@ -13,6 +13,7 @@ import type {
 } from '../../components/canvas/CanvasNodePortHandle';
 import type { DbtNodeData } from '../../components/canvas/DbtNodeComponent';
 import type { CanvasNodePortCompatibilityByDirection } from './canvasConnectionCompatibilityPresenter';
+import { initialCanvasNodePosition } from './canvasNodePlacement';
 import { resolveCanvasViewCopy } from './canvasCopyCatalog';
 import type { CanvasViewCopy } from './canvasCopy.types';
 import type { CanvasNodePresentationTruth } from '../../components/canvas/canvasNodePresentationTruth.contract';
@@ -113,6 +114,94 @@ export function projectCanvasNodeAccessibleHealth<TData extends Record<string, u
   };
 }
 
+function cardControlLabels(copy: CanvasViewCopy) {
+  return {
+    portLabels: {
+      target: copy.canvasNodePortTargetLabel,
+      source: copy.canvasNodePortSourceLabel,
+    },
+    contextMenuCopy: {
+      editGroupLabel: copy.canvasNodeContextEditGroupLabel,
+      propertiesLabel: copy.canvasNodeContextPropertiesLabel,
+      duplicateLabel: copy.canvasNodeContextDuplicateLabel,
+      selectForExecutionLabel: copy.canvasNodeContextSelectForExecutionLabel,
+      deselectForExecutionLabel: copy.canvasNodeContextDeselectForExecutionLabel,
+      dangerGroupLabel: copy.canvasNodeContextDangerGroupLabel,
+      deleteLabel: copy.canvasNodeContextDeleteLabel,
+    },
+    executionSelectionCopy: {
+      selectLabel: copy.canvasNodeContextSelectForExecutionLabel,
+      deselectLabel: copy.canvasNodeContextDeselectForExecutionLabel,
+    },
+  };
+}
+
+function buildCardNode({
+  node,
+  position,
+  showColumns,
+  columns,
+  truth,
+  copy,
+  locale,
+}: Readonly<{
+  node: CanonicalNode;
+  position: CanvasNodePosition;
+  showColumns: boolean;
+  columns: ReturnType<typeof projectGraphNodeColumn>[];
+  truth: CanvasNodePresentationTruth;
+  copy: CanvasViewCopy;
+  locale: string | undefined;
+}>): Node<DbtNodeData> {
+  const registration = resolveNodeKindRegistration(node.kind);
+  const presentationCopy = buildCanvasNodePresentationCopy(copy, locale);
+  const typeLabel = presentationCopy.kindLabels?.[node.kind] ?? registration.label;
+  return {
+    id: node.id,
+    type: 'dbtNode',
+    ariaLabel: copy.canvasNodeAccessibleLabelTemplate
+      .replace('{name}', node.name)
+      .replace('{kind}', typeLabel),
+    position,
+    data: {
+      name: node.name,
+      type: registration.label,
+      pluginId: node.pluginId,
+      pluginKind: node.kind,
+      role: node.role,
+      typeLabel,
+      status: node.status,
+      path: node.path,
+      description: node.description,
+      lastDuration: node.lastDuration,
+      lastCost: node.lastCost,
+      tags: node.tags,
+      displayTags: node.tags.map((tag) => ({
+        value: tag,
+        label: tag === 'authoring' ? (presentationCopy.authoringTagLabel ?? tag) : tag,
+      })),
+      metadata: node.metadata == null ? undefined : { ...node.metadata },
+      presentationTruth: truth,
+      presentationCopy,
+      columns,
+      showColumns: showColumns || columns.length > 0,
+      ...cardControlLabels(copy),
+    },
+  };
+}
+
+function visibleCardColumns(
+  node: CanonicalNode,
+  columns: CanvasNodePresentationTruth['columns']['visible']
+) {
+  return columns.map((column) =>
+    projectGraphNodeColumn(
+      column,
+      column.selected ?? (node.kind !== 'dvt:transform' || column.provenance === 'declared')
+    )
+  );
+}
+
 export function mapCanonicalNodeToCanvasNode({
   canonicalNode,
   index,
@@ -124,77 +213,32 @@ export function mapCanonicalNodeToCanvasNode({
   locale,
   presentationTruth,
 }: MapCanonicalNodeToCanvasNodeArgs): Node<DbtNodeData> {
-  const kindRegistration = resolveNodeKindRegistration(canonicalNode.kind);
-  const copy = resolveCanvasViewCopy(locale);
-  const resolvedPresentationTruth =
+  const truth =
     presentationTruth ??
     buildCanvasNodePresentationTruth({ node: canonicalNode, nodes: [canonicalNode], edges: [] });
-  const cardColumns = selectGraphNodeCardColumns(resolvedPresentationTruth);
-  const presentedColumns = isDbtCompatibleModel(canonicalNode)
-    ? projectDbtModelColumnStates(canonicalNode, cardColumns)
-    : cardColumns.map((column) => ({
-        column,
-        output:
-          column.selected ??
-          (canonicalNode.kind !== 'dvt:transform' || column.provenance === 'declared'),
-      }));
-  const columns = presentedColumns.map(({ column, output }) =>
-    projectGraphNodeColumn(column, output)
-  );
-  const presentationCopy = buildCanvasNodePresentationCopy(copy, locale);
-
+  const cardColumns = selectGraphNodeCardColumns(truth);
+  const columns = isDbtCompatibleModel(canonicalNode)
+    ? projectDbtModelColumnStates(canonicalNode, cardColumns).map(({ column, output }) =>
+        projectGraphNodeColumn(column, output)
+      )
+    : visibleCardColumns(canonicalNode, cardColumns);
+  const copy = resolveCanvasViewCopy(locale);
+  const node = buildCardNode({
+    node: canonicalNode,
+    position: persistedPosition ?? initialCanvasNodePosition(index),
+    showColumns,
+    columns,
+    truth,
+    copy,
+    locale,
+  });
   return {
-    id: canonicalNode.id,
-    type: 'dbtNode',
-    ariaLabel: copy.canvasNodeAccessibleLabelTemplate
-      .replace('{name}', canonicalNode.name)
-      .replace(
-        '{kind}',
-        presentationCopy.kindLabels?.[canonicalNode.kind] ?? kindRegistration.label
-      ),
-    position: persistedPosition ?? { x: (index % 3) * 250, y: Math.floor(index / 3) * 150 },
+    ...node,
     draggable: !frozen,
     data: {
-      name: canonicalNode.name,
-      type: kindRegistration.label,
-      pluginId: canonicalNode.pluginId,
-      pluginKind: canonicalNode.kind,
-      role: canonicalNode.role,
-      typeLabel: presentationCopy.kindLabels?.[canonicalNode.kind] ?? kindRegistration.label,
-      status: canonicalNode.status,
-      path: canonicalNode.path,
-      description: canonicalNode.description,
-      lastDuration: canonicalNode.lastDuration,
-      lastCost: canonicalNode.lastCost,
+      ...node.data,
       overlayDecoration: overlayDecoration ?? null,
-      tags: canonicalNode.tags,
-      displayTags: canonicalNode.tags.map((tag) => ({
-        value: tag,
-        label: tag === 'authoring' ? (presentationCopy.authoringTagLabel ?? tag) : tag,
-      })),
-      metadata: canonicalNode.metadata == null ? undefined : { ...canonicalNode.metadata },
-      presentationTruth: resolvedPresentationTruth,
-      presentationCopy,
-      columns,
-      showColumns: showColumns || (columns?.length ?? 0) > 0,
-      portLabels: {
-        target: copy.canvasNodePortTargetLabel,
-        source: copy.canvasNodePortSourceLabel,
-      },
       portCompatibility: toPortCompatibilityViewModel(portCompatibility, copy),
-      contextMenuCopy: {
-        editGroupLabel: copy.canvasNodeContextEditGroupLabel,
-        propertiesLabel: copy.canvasNodeContextPropertiesLabel,
-        duplicateLabel: copy.canvasNodeContextDuplicateLabel,
-        selectForExecutionLabel: copy.canvasNodeContextSelectForExecutionLabel,
-        deselectForExecutionLabel: copy.canvasNodeContextDeselectForExecutionLabel,
-        dangerGroupLabel: copy.canvasNodeContextDangerGroupLabel,
-        deleteLabel: copy.canvasNodeContextDeleteLabel,
-      },
-      executionSelectionCopy: {
-        selectLabel: copy.canvasNodeContextSelectForExecutionLabel,
-        deselectLabel: copy.canvasNodeContextDeselectForExecutionLabel,
-      },
     },
   };
 }
@@ -256,75 +300,20 @@ export function mapDroppedCanonicalNodeToCanvasNode(
   showColumns: boolean,
   locale?: string
 ): Node<DbtNodeData> {
-  const kindRegistration = resolveNodeKindRegistration(canonicalNode.kind);
-  const copy = resolveCanvasViewCopy(locale);
-  const presentationTruth = buildCanvasNodePresentationTruth({
+  const truth = buildCanvasNodePresentationTruth({
     node: canonicalNode,
     nodes: [canonicalNode],
     edges: [],
   });
-  const columns = presentationTruth.columns.visible.map((column) =>
-    projectGraphNodeColumn(
-      column,
-      column.selected ??
-        (canonicalNode.kind !== 'dvt:transform' || column.provenance === 'declared')
-    )
-  );
-  const presentationCopy = buildCanvasNodePresentationCopy(copy, locale);
-  const typeLabelFromMetadata =
-    typeof canonicalNode.metadata?.typeLabel === 'string'
-      ? canonicalNode.metadata.typeLabel
-      : undefined;
-
-  return {
-    id: canonicalNode.id,
-    type: 'dbtNode',
-    ariaLabel: copy.canvasNodeAccessibleLabelTemplate
-      .replace('{name}', canonicalNode.name)
-      .replace(
-        '{kind}',
-        presentationCopy.kindLabels?.[canonicalNode.kind] ?? kindRegistration.label
-      ),
+  const node = buildCardNode({
+    node: canonicalNode,
     position,
-    data: {
-      name: canonicalNode.name,
-      type: typeLabelFromMetadata ?? kindRegistration.label,
-      pluginId: canonicalNode.pluginId,
-      pluginKind: canonicalNode.kind,
-      role: canonicalNode.role,
-      typeLabel: presentationCopy.kindLabels?.[canonicalNode.kind] ?? kindRegistration.label,
-      status: canonicalNode.status,
-      path: canonicalNode.path,
-      description: canonicalNode.description,
-      lastDuration: canonicalNode.lastDuration,
-      lastCost: canonicalNode.lastCost,
-      tags: canonicalNode.tags,
-      displayTags: canonicalNode.tags.map((tag) => ({
-        value: tag,
-        label: tag === 'authoring' ? (presentationCopy.authoringTagLabel ?? tag) : tag,
-      })),
-      metadata: canonicalNode.metadata == null ? undefined : { ...canonicalNode.metadata },
-      presentationTruth,
-      presentationCopy,
-      columns,
-      showColumns: showColumns || (columns?.length ?? 0) > 0,
-      portLabels: {
-        target: copy.canvasNodePortTargetLabel,
-        source: copy.canvasNodePortSourceLabel,
-      },
-      contextMenuCopy: {
-        editGroupLabel: copy.canvasNodeContextEditGroupLabel,
-        propertiesLabel: copy.canvasNodeContextPropertiesLabel,
-        duplicateLabel: copy.canvasNodeContextDuplicateLabel,
-        selectForExecutionLabel: copy.canvasNodeContextSelectForExecutionLabel,
-        deselectForExecutionLabel: copy.canvasNodeContextDeselectForExecutionLabel,
-        dangerGroupLabel: copy.canvasNodeContextDangerGroupLabel,
-        deleteLabel: copy.canvasNodeContextDeleteLabel,
-      },
-      executionSelectionCopy: {
-        selectLabel: copy.canvasNodeContextSelectForExecutionLabel,
-        deselectLabel: copy.canvasNodeContextDeselectForExecutionLabel,
-      },
-    },
-  };
+    showColumns,
+    truth,
+    columns: visibleCardColumns(canonicalNode, truth.columns.visible),
+    copy: resolveCanvasViewCopy(locale),
+    locale,
+  });
+  const type = canonicalNode.metadata?.typeLabel;
+  return typeof type === 'string' ? { ...node, data: { ...node.data, type } } : node;
 }

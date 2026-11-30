@@ -12,6 +12,7 @@ import {
   type ConnectionRef,
   type DbtProjectGraphProjection,
 } from '@dvt/contracts';
+import { canvasResourceKind, type CanvasResourceKind } from '../canvasResourceKind';
 import { canvasDbtModelDefinitionId } from '../canvasDbtModelReference';
 import { resolveCanvasPhysicalCompositionInput } from '../canvasPhysicalCompositionInput';
 import { isEmptyCanvasModelDefinition } from '../canvasEmptyModelDefinition';
@@ -36,7 +37,7 @@ export type CanvasExplorerItem = Readonly<{
   draggable?: boolean;
   disabled?: boolean;
   /** Read-only adaptation of an explicit resource discriminator, never persisted node metadata. */
-  isSource?: boolean;
+  resourceKind?: CanvasResourceKind;
   /** File-format fact from the accepted path, independent of Source and execution readiness. */
   definitionFormat?: 'sql';
   publicationState?: 'draft';
@@ -147,12 +148,6 @@ function readDefinitionIdentity(
   };
 }
 
-function sourceDefinition(node: CanonicalNode): boolean {
-  const resourceType = text(node.metadata?.resourceType);
-  if (resourceType != null) return resourceType === 'source';
-  return ['dvt:source', 'dbt:source'].includes(node.kind);
-}
-
 function definitionLocation(
   node: CanonicalNode,
   binding: DefinitionBinding,
@@ -200,8 +195,8 @@ function projectRegisteredDefinition(
 ): CanvasExplorerItem {
   const binding = readDefinitionBinding(node);
   const identity = readDefinitionIdentity(node, binding, sourceCanvas);
-  const isSource = sourceDefinition(node);
-  const location = definitionLocation(node, binding, isSource);
+  const resourceKind = canvasResourceKind(node);
+  const location = definitionLocation(node, binding, resourceKind === 'source');
   return withSearchText(
     {
       id: node.id,
@@ -209,7 +204,7 @@ function projectRegisteredDefinition(
       ...draftPublication(node, binding),
       emptyDefinition: isEmptyCanvasModelDefinition(node),
       description: location.description,
-      isSource,
+      resourceKind,
       definitionFormat: definitionFormatForPath(node.path),
       details: definitionDetails(node, binding, identity.uniqueId, location.schema),
       ...(identity.identity == null ? {} : { definitionIdentity: identity.identity }),
@@ -250,7 +245,7 @@ export function projectCanvasExplorerFileModels(
           id: canvasDbtModelDefinitionId(canvasId, node.uniqueId),
           label: node.name,
           description: path ?? node.description,
-          isSource: false,
+          resourceKind: 'model',
           definitionFormat: definitionFormatForPath(path),
           details: projectDetails({
             file: path,

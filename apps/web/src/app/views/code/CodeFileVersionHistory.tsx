@@ -31,8 +31,8 @@ export function CodeFileVersionHistory({
   path: string;
   language: string;
   value: string;
-  synchronized: boolean;
-  onRestore: (value: string) => void;
+  synchronized?: boolean;
+  onRestore?: (value: string) => void;
 }>): JSX.Element {
   const [selected, setSelected] = useState<string>();
   const opener = useRef<HTMLButtonElement | null>(null);
@@ -45,12 +45,12 @@ export function CodeFileVersionHistory({
     onSuccess: () => cache.invalidateQueries({ queryKey: historyKey }),
   });
   const comparison = version.data;
-  const canSaveVersion = synchronized && !commit.isPending;
+  const canSaveVersion = synchronized === true && !commit.isPending;
   const canRestore = canSaveVersion && comparison != null && value !== comparison.content;
 
   function restore(): void {
     if (comparison == null || !canRestore) return;
-    onRestore(comparison.content);
+    onRestore?.(comparison.content);
     setSelected(undefined);
   }
 
@@ -70,17 +70,14 @@ export function CodeFileVersionHistory({
           setSelected(commitSha);
         }}
       />
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        disabled={!canSaveVersion}
-        onClick={() => commit.mutate(sha256HexUtf8(value))}
-      >
-        {copy.versionSave}
-      </Button>
-      {commit.isError && <p role="alert">{copy.versionSaveError}</p>}
-      {commit.isSuccess && <p role="status">{copy.versionSaved}</p>}
+      {synchronized != null && (
+        <FileVersionSave
+          copy={copy}
+          enabled={canSaveVersion}
+          status={commit.status}
+          save={() => commit.mutate(sha256HexUtf8(value))}
+        />
+      )}
 
       <CodeFileVersionComparison
         copy={copy}
@@ -92,9 +89,31 @@ export function CodeFileVersionHistory({
         opener={opener}
         canRestore={canRestore}
         onClose={() => setSelected(undefined)}
-        onRestore={restore}
+        onRestore={onRestore && restore}
       />
     </section>
+  );
+}
+
+function FileVersionSave({
+  copy,
+  enabled,
+  status,
+  save,
+}: Readonly<{
+  copy: CodeViewCopy;
+  enabled: boolean;
+  status: ReturnType<typeof useMutation>['status'];
+  save: () => void;
+}>): JSX.Element {
+  return (
+    <>
+      <Button type="button" variant="outline" size="sm" disabled={!enabled} onClick={save}>
+        {copy.versionSave}
+      </Button>
+      {status === 'error' && <p role="alert">{copy.versionSaveError}</p>}
+      {status === 'success' && <p role="status">{copy.versionSaved}</p>}
+    </>
   );
 }
 
@@ -177,7 +196,7 @@ function CodeFileVersionComparison({
   opener: RefObject<HTMLButtonElement | null>;
   canRestore: boolean;
   onClose: () => void;
-  onRestore: () => void;
+  onRestore?: () => void;
 }>): JSX.Element {
   const comparison = version.data;
   return (
@@ -215,11 +234,13 @@ function CodeFileVersionComparison({
             loadingLabel={copy.historyLoadingMessage}
           />
         )}
-        <DialogFooter>
-          <Button type="button" size="sm" disabled={!canRestore} onClick={onRestore}>
-            {copy.versionRestore}
-          </Button>
-        </DialogFooter>
+        {onRestore && (
+          <DialogFooter>
+            <Button type="button" size="sm" disabled={!canRestore} onClick={onRestore}>
+              {copy.versionRestore}
+            </Button>
+          </DialogFooter>
+        )}
       </DialogContent>
     </Dialog>
   );

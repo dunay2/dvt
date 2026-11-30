@@ -3,6 +3,7 @@ import { indexSubstraitRelations } from '@dvt/substrait-analysis';
 
 import { decodeDvtSubstraitSemanticDocument } from '../../../src/app/views/canvas/canvasDvtSubstraitSemanticDocument';
 import { getE2eApiCalls } from '../../support/e2eApiStub';
+import { assertModelDraftIsDurable } from '../../support/modelPersistence';
 import {
   openWorkbenchModel,
   previewWorkbenchModel,
@@ -61,7 +62,7 @@ describe('Sort/Fetch data navigation (controlled API boundary)', () => {
       });
       cy.get('[data-slot="canvas-relational-tree-apply"]').click();
       cy.wrap(null).should(() => expect(semanticWrites('join-transform')).not.to.have.length(0));
-      cy.get('[data-slot="canvas-model-save-status"]').should('contain.text', 'Synced');
+      assertModelDraftIsDurable();
 
       let sortId = '';
       let fetchId = '';

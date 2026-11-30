@@ -3,8 +3,8 @@ const assert = require('node:assert/strict');
 
 const {
   LOCAL_PROTECTED_RUNTIME_TENANT_ACTIONS,
+  LOCAL_PROTECTED_RUNTIME_PROJECT_ACTIONS,
   resolveDevWorkspaceScope,
-  seedLocalProtectedRuntimeGrant,
   shouldBootstrapLocalProtectedRuntimeAuth,
   startLocalProtectedRuntimeAuth,
 } = require('./run-dev-stack.auth.cjs');
@@ -52,6 +52,8 @@ test('shouldBootstrapLocalProtectedRuntimeAuth only when the protected-runtime O
 
 test('local protected-runtime tenant actions include workspace authoring, files, plugins, and source import', () => {
   assert.ok(LOCAL_PROTECTED_RUNTIME_TENANT_ACTIONS.includes('project:create'));
+  assert.ok(!LOCAL_PROTECTED_RUNTIME_TENANT_ACTIONS.includes('project:update'));
+  assert.deepEqual(LOCAL_PROTECTED_RUNTIME_PROJECT_ACTIONS, ['project:update']);
   assert.ok(LOCAL_PROTECTED_RUNTIME_TENANT_ACTIONS.includes('workspace:graph-draft:view'));
   assert.ok(LOCAL_PROTECTED_RUNTIME_TENANT_ACTIONS.includes('workspace:graph-draft:save'));
   assert.ok(LOCAL_PROTECTED_RUNTIME_TENANT_ACTIONS.includes('workspace:files:view'));
@@ -79,104 +81,6 @@ test('local selected-principal SQL scopes are carried by the authentic signed se
   } finally {
     await bootstrap.close();
   }
-});
-
-test('seedLocalProtectedRuntimeGrant preserves the project catalog referent for the granted workspace', async () => {
-  const queries = [];
-  const client = {
-    connect: async () => undefined,
-    end: async () => undefined,
-    query: async (sql, params = []) => {
-      queries.push({ sql, params });
-    },
-  };
-
-  await seedLocalProtectedRuntimeGrant(
-    {
-      databaseUrl: 'postgresql://proof:proof@127.0.0.1:5432/proof',
-      schema: 'proof_schema',
-      principalId: 'principal-proof',
-      tenantActions: ['workspace:graph-draft:view'],
-      workspaceScope: {
-        tenantId: 'tenant-proof',
-        projectId: 'project-proof',
-        environmentId: 'dev',
-      },
-      additionalEnvironmentIds: ['project-files-proof', 'dev', 'project-files-proof'],
-    },
-    {
-      createClient: () => client,
-    }
-  );
-
-  assert.equal(queries.length, 4);
-  assert.equal(queries[0].sql, 'BEGIN');
-  assert.match(queries[1].sql, /INSERT INTO "proof_schema"\.projects/);
-  assert.deepEqual(queries[1].params, [
-    'tenant-proof',
-    'project-proof',
-    'project-proof',
-    'principal-proof',
-  ]);
-  assert.match(queries[2].sql, /INSERT INTO "proof_schema"\.principal_grants/);
-  assert.deepEqual(JSON.parse(queries[2].params[1]), [
-    {
-      tenantId: 'tenant-proof',
-      allowedActions: ['workspace:graph-draft:view'],
-      projectAccess: [
-        {
-          projectId: 'project-proof',
-          allowedActions: [],
-          environmentAccess: [
-            { environmentId: 'dev', allowedActions: [] },
-            { environmentId: 'project-files-proof', allowedActions: [] },
-          ],
-        },
-      ],
-    },
-  ]);
-  assert.equal(queries[3].sql, 'COMMIT');
-});
-
-test('seedLocalProtectedRuntimeGrant rolls back when project catalog seeding fails', async () => {
-  const queries = [];
-  const client = {
-    connect: async () => undefined,
-    end: async () => {
-      queries.push({ sql: 'END', params: [] });
-    },
-    query: async (sql, params = []) => {
-      queries.push({ sql, params });
-      if (sql.includes('.projects')) {
-        throw new Error('project catalog unavailable');
-      }
-    },
-  };
-
-  await assert.rejects(
-    seedLocalProtectedRuntimeGrant(
-      {
-        databaseUrl: 'postgresql://proof:proof@127.0.0.1:5432/proof',
-        schema: 'proof_schema',
-        principalId: 'principal-proof',
-        tenantActions: ['workspace:graph-draft:view'],
-        workspaceScope: {
-          tenantId: 'tenant-proof',
-          projectId: 'project-proof',
-          environmentId: 'dev',
-        },
-      },
-      {
-        createClient: () => client,
-      }
-    ),
-    /project catalog unavailable/
-  );
-
-  assert.equal(queries[0].sql, 'BEGIN');
-  assert.match(queries[1].sql, /INSERT INTO "proof_schema"\.projects/);
-  assert.equal(queries[2].sql, 'ROLLBACK');
-  assert.equal(queries[3].sql, 'END');
 });
 
 test('startLocalProtectedRuntimeAuth provides OIDC env and a bearer token for the coordinated dev stack', async () => {

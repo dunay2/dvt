@@ -108,6 +108,9 @@ describe('CanvasNodeWorkbenchPanel header hardening', () => {
   it('uses the existing localized name for the Spanish semantic icon', async () => {
     useApplicationLanguageStore.getState().configureApplicationLanguage('es');
     await renderPanel();
+    expect(container.querySelector('[data-slot="canvas-node-workbench-kind"]')?.textContent).toBe(
+      'Modelo'
+    );
     const openEditor = getByRole(container, 'button', { name: 'Abrir editor semántico' });
     expect(openEditor.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
 

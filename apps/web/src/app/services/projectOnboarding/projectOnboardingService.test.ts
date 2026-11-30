@@ -65,6 +65,38 @@ describe('createProjectOnboardingService', () => {
     );
   });
 
+  it('reuses the key for an unchanged retry and rotates it for edited project metadata', async () => {
+    const { apiClient, postJson } = createApiClientHarness({
+      postJson: async () => {
+        throw new Error('Response unavailable');
+      },
+    });
+    let sequence = 0;
+    const service = createProjectOnboardingService(apiClient, {
+      createIdempotencyKey: () => String(++sequence),
+    });
+    const command = { tenantId: 'a', name: 'Calendar', description: 'Business dates' };
+    for (const description of [
+      command.description,
+      '  Business dates  ',
+      'Fiscal calendar',
+      '   ',
+    ]) {
+      await expect(service.createProject({ ...command, description })).rejects.toThrow(
+        'Response unavailable'
+      );
+    }
+    expect(
+      postJson.mock.calls.map((call) => new Headers(call[2]?.headers).get('Idempotency-Key'))
+    ).toEqual(['1', '1', '2', '3']);
+    expect(postJson.mock.calls.map((call) => call[1])).toEqual([
+      command,
+      command,
+      { ...command, description: 'Fiscal calendar' },
+      { tenantId: 'a', name: 'Calendar' },
+    ]);
+  });
+
   it('uses a secure project-prefixed UUID when no idempotency factory is injected', async () => {
     vi.stubGlobal('crypto', {
       getRandomValues: (target: Uint8Array) => {

@@ -1,5 +1,5 @@
 /**
- * Owned concern: compose contextual Preview and data tabs within the operational drawer.
+ * Owned concern: compose contextual data tabs within the operational drawer.
  * @baseline GH-3629: drawer appearance does not depend on the TopBar stylesheet.
  * @decision Import concern-owned CSS directly without changing contribution or feed lifecycle.
  * @consequence Tab navigation, close, restore and drawer layout retain their existing owners.

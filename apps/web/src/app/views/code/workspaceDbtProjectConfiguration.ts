@@ -6,6 +6,7 @@
  * @version 1.0.0
  */
 import type { DbtProjectFilesAuthorityBinding } from '../../ports/dbtProjectGraph';
+import type { WorkspaceFileEntry } from '../../ports/workspace';
 import type {
   useWorkspaceFileTreeQuery,
   useWorkspaceFileContentQuery,
@@ -28,15 +29,17 @@ export function discoverProjectConfiguration(
     projectRoot == null
       ? (tree.data ?? [])
       : resolveProjectRootScopedCodeWorkspaceFileTree(tree.data ?? [], projectRoot);
-  const configurations = flattenCodeWorkspaceFiles(entries).filter(
-    (entry) => entry.name === 'dbt_project.yml'
-  );
+  return findProjectConfiguration(flattenCodeWorkspaceFiles(entries), enabled && tree.isSuccess);
+}
+
+export function findProjectConfiguration(
+  files: readonly WorkspaceFileEntry[],
+  enabled: boolean
+): ConfigurationDiscovery {
+  const configurations = files.filter((entry) => entry.name === 'dbt_project.yml');
   return {
     count: configurations.length,
-    path:
-      enabled && tree.isSuccess && configurations.length === 1
-        ? configurations[0]?.path
-        : undefined,
+    path: enabled && configurations.length === 1 ? configurations[0]?.path : undefined,
   };
 }
 

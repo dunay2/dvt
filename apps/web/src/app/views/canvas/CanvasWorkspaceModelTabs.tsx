@@ -12,15 +12,18 @@ import { canvasModelWorkspaceTabIds, canvasWorkspaceTabs } from './canvasWorkspa
 import { resolveCodeViewCopy } from '../code/codeViewCopy';
 import { resolveCanvasViewCopy } from './canvasCopyCatalog';
 import { CANVAS_MODEL_COMPOSITION_DRAG_MIME_TYPE } from './canvasNodeDropPayload';
+import { useCanvasDocumentTabs, type CanvasDocumentNavigation } from './useCanvasDocumentTabs';
 
 export function CanvasWorkspaceModelTabs({
   canvasTitle,
+  documentNavigation,
   tab,
   modelTabs,
   codeTab,
   onShowCanvas,
 }: Readonly<{
   canvasTitle: string;
+  documentNavigation?: CanvasDocumentNavigation;
   tab?: CanvasModelWorkspaceTabContribution;
   modelTabs?: CanvasModelTabListContribution['tabs'];
   codeTab?: CanvasWorkspaceMenuContribution['codeTab'];
@@ -30,19 +33,19 @@ export function CanvasWorkspaceModelTabs({
   const copy = resolveCanvasSemanticEditorCopy(language);
   const codeTitle = resolveCodeViewCopy(language).title;
   const models = modelTabs ?? (tab == null ? [] : [tab]);
+  const closeLabel = resolveCanvasViewCopy(language).nodeWorkbenchCloseLabel;
+  const documents = useCanvasDocumentTabs(
+    documentNavigation ?? {},
+    canvasTitle,
+    onShowCanvas ??
+      (() => {
+        codeTab?.onCanvas();
+        tab?.onCanvas();
+      }),
+    closeLabel
+  );
   const tabs = [
-    {
-      key: 'canvas',
-      kind: 'canvas' as const,
-      ...canvasWorkspaceTabs.canvas,
-      label: canvasTitle,
-      select:
-        onShowCanvas ??
-        (() => {
-          codeTab?.onCanvas();
-          tab?.onCanvas();
-        }),
-    },
+    ...documents.tabs,
     ...(codeTab == null
       ? []
       : [
@@ -56,7 +59,7 @@ export function CanvasWorkspaceModelTabs({
               codeTab.onClose == null
                 ? undefined
                 : {
-                    label: `${resolveCanvasViewCopy(language).nodeWorkbenchCloseLabel}: ${codeTitle}`,
+                    label: `${closeLabel}: ${codeTitle}`,
                     action: codeTab.onClose,
                   },
           },
@@ -74,12 +77,16 @@ export function CanvasWorkspaceModelTabs({
     })),
   ];
   const activeKey =
-    codeTab?.active === true ? 'code' : tab?.active === true ? `model:${tab.nodeId}` : 'canvas';
+    codeTab?.active === true
+      ? 'code'
+      : tab?.active === true
+        ? `model:${tab.nodeId}`
+        : documents.activeKey;
   const stripRef = useRef<HTMLDivElement>(null);
   const pointerFocus = useRef(false);
   const selectTab = (key: string) => tabs.find((item) => item.key === key)?.select?.();
   const revealModelDropTarget = (event: DragEvent<HTMLButtonElement>, key: string): void => {
-    if (activeKey !== 'canvas') return;
+    if (activeKey !== documents.activeKey) return;
     if (!event.dataTransfer.types.includes(CANVAS_MODEL_COMPOSITION_DRAG_MIME_TYPE)) return;
     selectTab(key);
   };

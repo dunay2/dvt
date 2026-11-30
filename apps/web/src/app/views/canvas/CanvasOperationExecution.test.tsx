@@ -26,8 +26,8 @@ it.each(
     useApplicationLanguageStore.setState({ language });
     const unappliedReason =
       language === 'es'
-        ? 'Guarda la condición y aplica la composición para previsualizar esta revisión.'
-        : 'Save the condition and apply the composition to preview this revision.';
+        ? 'Completa la operación y guarda los cambios para ver sus datos.'
+        : 'Complete the operation and save your changes to preview its data.';
     const outsideReason = language === 'es' ? 'no forma parte del plan' : 'not part of the model';
     const Mode = strict ? StrictMode : Fragment;
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);

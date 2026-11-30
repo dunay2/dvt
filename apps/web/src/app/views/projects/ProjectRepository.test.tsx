@@ -1,0 +1,58 @@
+// @vitest-environment jsdom
+/** Verify selected-environment admission and the real file history surface. */
+import { act } from 'react';
+import { fireEvent, screen } from '@testing-library/dom';
+import { expect, it, vi } from 'vitest';
+import { createAppServicesTestOverrides } from '../../../testing/appServicesTestDoubles';
+import { withTestQueryClient, waitForReactQuery } from '../../../testing/reactQueryHarness';
+import { AppServicesProvider } from '../../services/AppServicesContext';
+import { ProjectEnvironmentResources } from './ProjectEnvironmentResources';
+import { resolveProjectManagementCopy } from './projectManagementCopy';
+
+it('admits repository reads only for the active environment and versions eligible SQL files', async () => {
+  const copy = resolveProjectManagementCopy('en');
+  const paths = ['dbt_project.yml', 'operations/check.sql'];
+  const files = vi
+    .fn()
+    .mockResolvedValue(paths.map((path) => ({ path, name: path, kind: 'file' })));
+  const content = vi.fn(async (path: string) => ({
+    path,
+    name: path,
+    language: 'text',
+    content: 'SELECT 1',
+    lastModified: '',
+    contentSha256: '',
+  }));
+  const history = vi.fn().mockResolvedValue([]);
+  const commit = vi.fn().mockResolvedValue({});
+  const services = {
+    ...createAppServicesTestOverrides(),
+    workspaceFilesQuery: { listFiles: files, getFileContent: content },
+    workspaceFileHistoryQuery: { getFileHistory: history, getFileVersionContent: vi.fn() },
+    workspaceFileVersionCommand: { commitFileVersion: commit },
+  };
+  const view = (active: boolean): JSX.Element => (
+    <AppServicesProvider overrides={services}>
+      <ProjectEnvironmentResources section="repository" copy={copy} active={active} />
+    </AppServicesProvider>
+  );
+  const mounted = await withTestQueryClient(view(false));
+  try {
+    expect(files).not.toHaveBeenCalled();
+    await mounted.render(view(true));
+    await waitForReactQuery(() => history.mock.calls.length === 1);
+    expect(history.mock.calls[0]?.[0]).toBe(paths[0]);
+    expect(screen.getByRole('heading', { name: copy.repositoryIdentity })).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Save version' })).toBeNull();
+    await act(() =>
+      fireEvent.change(screen.getByLabelText(copy.repositoryFile), { target: { value: paths[1] } })
+    );
+    await waitForReactQuery(() => history.mock.calls.length === 2);
+    expect(history.mock.calls[1]?.[0]).toBe(paths[1]);
+    await act(async () => screen.getByRole('button', { name: 'Save version' }).click());
+    expect(commit.mock.calls[0]?.[0]).toBe(paths[1]);
+    expect(screen.queryByRole('link')).toBeNull();
+  } finally {
+    await mounted.cleanup();
+  }
+});

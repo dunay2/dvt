@@ -146,6 +146,7 @@ describe('RootShell chrome', () => {
         '/runs',
         '/plugins',
         '/admin',
+        '/projects',
       ]);
       expect(links[0]?.getAttribute('aria-current')).toBe('page');
       expect(mounted.container.querySelector('[data-slot="shell-app-menu-trigger"]')).toBeNull();
@@ -277,6 +278,7 @@ describe('RootShell chrome', () => {
   it('preserves the contextual drawer and Canvas when switching to the workbench views', async () => {
     setRootShellBottomDrawer({ visible: true, height: 160 });
     const contribution = buildCanvasRunContribution({
+      tabs: [{ id: 'data:orders', label: 'orders', count: null }],
       problems: {
         items: [
           { id: 'preview', severity: 'warning', message: 'Preview required', detail: 'Draft' },

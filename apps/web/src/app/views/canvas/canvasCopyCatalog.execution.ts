@@ -10,7 +10,7 @@ export const canvasViewExecutionCopyByKey = {
   planGraphDbtCompilationFailedMessage:
     'Preview stopped because native DBT compilation did not validate the generated models. Review the model SQL and target configuration.',
   previewProvenanceTransformPathRequiredMessage:
-    'Execution Preview needs an executable Transform projection. Select a workspace Transform or use a Canvas-authored Transform so DVT can generate one.',
+    'To preview this Canvas, select a single final model or its output and check that its input sources are connected.',
   runNoPlanMessage: 'No Execution Preview available - preview execution first.',
   runPreviewStaleMessage: 'Execution Preview is stale. Preview execution again before starting.',
   runPlanRefUnavailableMessage: 'Execution Preview reference is unavailable for this mode',
@@ -20,7 +20,7 @@ export const canvasViewExecutionCopyByKey = {
   canvasExecutionUnavailableMessage:
     'Execution Preview and run start are not available for this canvas kind.',
   dbtExplicitSelectionRequiresExecutableResourceMessage:
-    'Execution selection contains unavailable or non-executable resources. Resolve the explicit selection in Operations before Preview.',
+    'Execution selection contains unavailable or non-executable resources. Open Problems to update the selection before previewing.',
   planCreatedMessage: 'Execution Preview created',
   planPreviewTitle: 'Execution Preview',
   planPreviewReadOnlyLabel: 'Read-only',
@@ -133,18 +133,12 @@ export const canvasViewExecutionCopyByKey = {
     'Execution Preview is not persisted. Preview execution to create a persisted preview.',
   planStatusPreviewReadyMessage: 'Preview is current and ready to run.',
   operationalDrawerTitle: 'Canvas operations',
-  operationalDrawerPreviewTab: 'Preview',
-  operationalDrawerDataTab: 'Data',
-  operationalDrawerSemanticTab: 'Relational tree',
   operationalDrawerSemanticTopologyMismatchTitle: 'Semantic composition pending',
   operationalDrawerSemanticTopologyMismatchMessage:
     '{transformName} has {connectedInputCount} connected inputs that no longer match its saved semantics. Define the new composition to replace it.',
   operationalDrawerProblemsAriaLabel: 'Canvas problems',
   operationalDrawerNoProblemsMessage: 'No current Canvas problems.',
-  operationalDrawerPreviewAriaLabel: 'Canvas execution preview',
   operationalDrawerPreviewAction: 'Create Execution Preview',
-  operationalDrawerPreviewReadyStatus: 'Preview ready',
-  operationalDrawerPreviewBlockedStatus: 'Preview blocked',
   operationalDrawerDataAriaLabel: 'Source data sample',
   operationalDrawerDataIdleMessage: 'Use Preview on a card to inspect its data.',
   operationalDrawerDataLoadingTemplate: 'Loading a data sample from {nodeName}…',

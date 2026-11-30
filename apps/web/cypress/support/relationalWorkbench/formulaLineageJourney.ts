@@ -5,6 +5,8 @@
  * @consequence Controlled and LIVE proofs exercise the same formula without semantic injection.
  * @version 1.0.0
  */
+import { assertModelDraftIsDurable } from '../modelPersistence';
+
 import { editWorkbenchInspector, openWorkbenchModel } from './navigation';
 
 export function authorLineageFormula(nodeId: string, formula: string): void {
@@ -27,7 +29,7 @@ export function authorLineageFormula(nodeId: string, formula: string): void {
     cy.get('button[type="submit"]').should('be.enabled').click();
   });
   cy.get('[data-slot="canvas-derived-output-form"]').should('not.exist');
-  cy.get('[data-slot="canvas-model-save-status"]').should('contain.text', 'Synced');
+  assertModelDraftIsDurable();
 }
 
 export function inspectLineageOutput(nodeId: string, expression: string): void {

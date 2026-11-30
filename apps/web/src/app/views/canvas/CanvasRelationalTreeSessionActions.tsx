@@ -31,7 +31,7 @@ export function CanvasRelationalTreeSessionActions({
         </span>
       )}
       {model.draftLabel == null ? null : (
-        <span role="status" className={styles.draft}>
+        <span data-slot="canvas-model-unsaved-changes" role="status" className={styles.draft}>
           {model.draftLabel}
         </span>
       )}

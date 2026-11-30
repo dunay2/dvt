@@ -16,6 +16,7 @@ function protectedRuntimeModule(): ProtectedRuntimeModule {
     },
     authorizer: { authorize: async () => ({ ok: false, reason: 'missing_scope' }) },
     close: async () => undefined,
+    updateProjectDescriptionUseCase: { execute: async () => ({ kind: 'forbidden' }) },
     createProjectUseCase: { execute: async () => ({ kind: 'tenant_not_granted' }) },
     dbtProjectImport: {
       projectGraphUseCase: {},

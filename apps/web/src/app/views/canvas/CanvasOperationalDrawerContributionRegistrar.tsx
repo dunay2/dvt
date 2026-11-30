@@ -1,5 +1,5 @@
 /** Owned concern: publish Canvas route posture into the shell operational drawer. */
-import { useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 
 import type { CanvasOperationalDrawerSurfacePolicy } from '../../plugins/canvasSurfaceStrategyContracts';
 import { useOperationalDrawerContributionStore } from '../../components/shell/operationalDrawerContributionStore';
@@ -20,7 +20,6 @@ type CanvasOperationalDrawerContributionRegistrarProps = Readonly<{
   onStartRun: () => void;
   selectionRecoveryCommands: CanvasExecutionSelectionRecoveryCommands | null;
   dataSampleTabs: readonly OperationalDrawerDataSampleTab[];
-  semanticBody?: ReactNode;
   operationDataTab?: OperationalDrawerTab;
 }>;
 
@@ -32,7 +31,6 @@ export function CanvasOperationalDrawerContributionRegistrar({
   chromeState,
   selectionRecoveryCommands,
   dataSampleTabs,
-  semanticBody = null,
   operationDataTab,
 }: CanvasOperationalDrawerContributionRegistrarProps): null {
   const applicationLanguage = useApplicationLanguageStore((state) => state.language);
@@ -45,15 +43,8 @@ export function CanvasOperationalDrawerContributionRegistrar({
   );
   const latestCommandsRef = useRef({ onPreviewExecutionPlan, onStartRun });
   latestCommandsRef.current = { onPreviewExecutionPlan, onStartRun };
-  const policyTabKey = policy.tabs.join('|');
-  const stablePolicy = useMemo<CanvasOperationalDrawerSurfacePolicy>(
-    () => ({
-      placement: policy.placement,
-      tabs: policyTabKey.split('|') as CanvasOperationalDrawerSurfacePolicy['tabs'],
-    }),
-    [policy.placement, policyTabKey]
-  );
   // The complete data-only DTO is the semantic key, including optional diagnostics.
+  const allowData = policy.tabs.includes('data');
   const readinessKey = JSON.stringify(chromeState.planRunReadiness);
   const readiness = useMemo(
     () => JSON.parse(readinessKey) as PlanRunReadinessReadModel,
@@ -62,7 +53,7 @@ export function CanvasOperationalDrawerContributionRegistrar({
   const contribution = useMemo(
     () =>
       buildCanvasOperationalDrawerContribution({
-        policy: stablePolicy,
+        allowData,
         canPlan: panels.userPermissions.canPlan,
         activeRunId: panels.activeRunId ?? null,
         canPlanGraph: chromeState.canPlanGraph,
@@ -72,7 +63,6 @@ export function CanvasOperationalDrawerContributionRegistrar({
         selectionRecoveryCommands,
         selectionRecoveryMessages: copy,
         dataSampleTabs,
-        semanticBody,
         operationDataTab,
         copy,
         onPreviewExecutionPlan: () => latestCommandsRef.current.onPreviewExecutionPlan(),
@@ -87,8 +77,7 @@ export function CanvasOperationalDrawerContributionRegistrar({
       dataSampleTabs,
       panels.activeRunId,
       panels.userPermissions.canPlan,
-      stablePolicy,
-      semanticBody,
+      allowData,
       operationDataTab,
       selectionRecoveryCommands,
     ]

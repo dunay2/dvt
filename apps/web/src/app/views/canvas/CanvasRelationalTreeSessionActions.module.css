@@ -45,6 +45,13 @@
   }
 
   .applyButton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    width: auto;
+    padding-inline: 0.5rem;
+    font-size: var(--text-ui-caption);
     color: var(--color-emerald-300);
   }
 

@@ -11,7 +11,7 @@ import {
 import { APPLICATION_LANGUAGE_STORAGE_KEY } from '../../src/app/stores/applicationLanguageStore';
 
 import {
-  clickPreviewExecutionPlanFromOperationalDrawer,
+  clickPreviewExecutionPlan,
   clickCanvasAddCatalogAction,
   clickCanvasContextMenuAction,
   openCanvasContextMenuAt,
@@ -21,6 +21,7 @@ import { connectCanvasNodes, getVisibleCanvasNodeByCardTitle } from './canvasGra
 import { createLiveProjectThroughUi } from './liveProjectAuthoring';
 import { readLiveGraphDraft, visitWithLiveWorkspaceSession } from './liveProtectedRuntime';
 import { livePostgresDatabaseName, placeRegisteredSource } from './liveWarehouseSourceImport';
+import { assertModelDraftIsDurable } from './modelPersistence';
 import { joinWorkbenchProducers } from './relationalWorkbench/joinChain';
 import {
   connectWorkbenchProducer,
@@ -112,7 +113,7 @@ export function composePublicationModel(modelId: string): void {
     port: null,
   });
   cy.get('[data-slot="canvas-relational-tree-apply"]').should('be.enabled').click();
-  cy.get('[data-slot="canvas-model-save-status"]').should('have.text', 'Synced');
+  assertModelDraftIsDurable();
   cy.get('[data-slot="canvas-model-tab-close"]').click();
 }
 
@@ -123,7 +124,7 @@ export function runPublicationModel(
   let planSha = '';
   cy.intercept('POST', '**/plans/preview').as('publicationPreview');
   selectCanvasClosure([modelId]);
-  clickPreviewExecutionPlanFromOperationalDrawer();
+  clickPreviewExecutionPlan();
   cy.wait('@publicationPreview', { timeout: 30_000 }).then(({ request, response }) => {
     expect(request.body).not.to.have.property('graphSource');
     expect(request.body.selection).to.deep.equal({ mode: 'upstream', nodeIds: [modelId] });

@@ -17,6 +17,8 @@ import {
   type CanvasNodeWorkbenchContribution,
 } from './canvasNodeWorkbenchContribution';
 import { resolveCanvasNodeWorkbenchSectionModel } from './canvasNodeWorkbenchSectionStrategy';
+import { canvasResourceKind, canvasResourceLabels } from './canvasResourceKind';
+import { resolveNodeKindRegistration } from '../../plugins/nodeTypeRegistry';
 import { resolveCanvasViewCopy } from './canvasCopyCatalog';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
 import { buildCanvasNodePresentationCopy } from './canvasNodePresentationCopy';
@@ -55,12 +57,9 @@ function resolveActiveNodeWorkbenchTab({
   model: NodePropertiesReadModel;
   panelIds: readonly string[];
 }>): string {
-  if (
-    activeTab != null &&
-    (model.sections.some((section) => section.id === activeTab) || panelIds.includes(activeTab))
-  ) {
-    return activeTab;
-  }
+  const selected = model.sections.find((section) => section.id === activeTab);
+  if (selected) return selected.id;
+  if (activeTab && panelIds.includes(activeTab)) return activeTab;
 
   return model.sections[0]?.id ?? 'general';
 }
@@ -179,8 +178,14 @@ export function useCanvasNodeWorkbenchController({
     resolvedActiveTab === 'code' &&
     canonicalSubstraitTransformAuthority &&
     presentationTruth.code.kind === 'canonical';
+  const resourceKind = canvasResourceKind(node);
+  const kindLabel =
+    resourceKind == null
+      ? resolveNodeKindRegistration(node.kind).label
+      : canvasResourceLabels[applicationLanguage][resourceKind];
   return {
     node,
+    kindLabel,
     copy,
     semanticEditorCopy,
     workspaceLayoutKey,

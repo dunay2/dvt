@@ -11,6 +11,7 @@ const { defaultPgUrl, defaultWarehousePgUrl } = require('./run-local-postgres.cj
 const buildLocalPostgresProofSeedSql = require('./run-dev-stack.postgres-seed.cjs');
 const {
   LOCAL_PROTECTED_RUNTIME_TENANT_ACTIONS,
+  LOCAL_PROTECTED_RUNTIME_PROJECT_ACTIONS,
   seedLocalProtectedRuntimeGrant,
   shouldBootstrapLocalProtectedRuntimeAuth,
   startLocalProtectedRuntimeAuth,
@@ -709,6 +710,7 @@ async function main() {
         schema: apiEnv.DVT_PG_SCHEMA,
         principalId: localProtectedRuntimeAuth.principalId,
         tenantActions: LOCAL_PROTECTED_RUNTIME_TENANT_ACTIONS,
+        projectActions: LOCAL_PROTECTED_RUNTIME_PROJECT_ACTIONS,
         workspaceScope: localProtectedRuntimeAuth.workspaceScope,
       });
 

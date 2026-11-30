@@ -9,6 +9,7 @@ import { SortField_SortDirection } from '@buf/substrait_substrait.bufbuild_es/su
 import { deriveSubstraitSchemas } from '@dvt/substrait-analysis';
 
 import { decodeDvtSubstraitSemanticDocument } from '../../../src/app/views/canvas/canvasDvtSubstraitSemanticDocument';
+import { assertModelDraftIsDurable } from '../../support/modelPersistence';
 import {
   connectWorkbenchProducer,
   openWorkbenchModel,
@@ -93,7 +94,7 @@ function authorSortAndFetchDraft(): void {
     port: null,
   });
   cy.get('[data-slot="canvas-relational-tree-apply"]').click();
-  cy.get('[data-slot="canvas-model-save-status"]').should('have.text', 'Synced');
+  assertModelDraftIsDurable();
   cy.get('[data-operator="sort"]').should('contain.text', 'DESC NULLS LAST');
   cy.get('[data-operator="fetch"]').should('contain.text', 'LIMIT 3 · OFFSET 2');
 }
@@ -129,7 +130,7 @@ describe('unary-lifecycle', () => {
       port: null,
     });
     cy.get('[data-slot="canvas-relational-tree-apply"]').click();
-    cy.get('[data-slot="canvas-model-save-status"]').should('have.text', 'Synced');
+    assertModelDraftIsDurable();
     cy.then(() => {
       const index = savedIndex();
       expect(index.rootId).to.equal(filterId);
@@ -158,7 +159,7 @@ describe('unary-lifecycle', () => {
     });
     cy.get('[data-slot="canvas-relational-tree-apply"]').click();
     cy.get('[data-slot="canvas-relational-tree-apply"]').should('not.exist');
-    cy.get('[data-slot="canvas-model-save-status"]').should('have.text', 'Synced');
+    assertModelDraftIsDurable();
     cy.then(() => {
       const index = savedIndex();
       expect(index.relations.has(filterId)).to.equal(false);
@@ -195,7 +196,7 @@ describe('unary-lifecycle', () => {
       assertSavedSortAndFetchIdentities(first);
     });
 
-    cy.get('[data-slot="canvas-model-save-status"]').should('have.text', 'Synced');
+    assertModelDraftIsDurable();
     revisitWorkbenchCanvas();
     openWorkbenchModel();
     cy.get<string>('@sortRelationId').then((relationId) => {

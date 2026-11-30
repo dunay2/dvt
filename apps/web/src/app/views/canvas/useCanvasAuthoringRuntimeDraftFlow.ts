@@ -2,6 +2,7 @@
 import { useMemo } from 'react';
 
 import type { UseCanvasAuthoringRuntimeDraftFlowArgs } from './canvasAuthoringRuntime.types';
+import { readNewCanvasCardPositions } from './canvasNodePlacement';
 import { useCanvasAuthoringProjection } from './useCanvasAuthoringProjection';
 import { useCanvasDraftBaseline } from './useCanvasDraftBaseline';
 import { useCanvasDraftLifecycle } from './useCanvasDraftLifecycle';
@@ -54,6 +55,10 @@ export function useCanvasAuthoringRuntimeDraftFlow({
     persistedNodePositions,
     frozenNodeIds,
   });
+  const newCardPositions = useMemo(
+    () => readNewCanvasCardPositions(graphModel.nodes, persistedNodePositions),
+    [graphModel.nodes, persistedNodePositions]
+  );
   const lifecycle = useCanvasDraftLifecycle({
     baseline: {
       draftRepository,
@@ -67,6 +72,7 @@ export function useCanvasAuthoringRuntimeDraftFlow({
       setDraftSession,
       canonicalSnapshot,
       persistedNodePositions,
+      newCardPositions,
       setCanvasNodePositions,
     },
     projection: {

@@ -35,6 +35,7 @@ import {
   installE2eApiFetchStub,
   waitForE2eApiCall,
 } from '../../support/e2eApiStub';
+import { assertModelDraftIsDurable } from '../../support/modelPersistence';
 import {
   connectWorkbenchProducer,
   dragWorkbenchSource,
@@ -440,7 +441,7 @@ function openNativeChainProjection(): void {
     port: null,
   });
   cy.get('[data-slot="canvas-relational-tree-apply"]').should('be.enabled').click();
-  cy.get('[data-slot="canvas-model-save-status"]').should('have.text', 'Synced');
+  assertModelDraftIsDurable();
 }
 
 function inspectDbtPaymentAppearance(): void {
@@ -932,7 +933,7 @@ describe('Canvas ready node authoring', () => {
       expect(model.types, 'source nullability and types retained').to.deep.equal(inputTypes);
       restoredIds = model.fields.map((field) => field.fieldId);
     });
-    cy.get('[data-slot="canvas-model-save-status"]').should('have.text', 'Synced');
+    assertModelDraftIsDurable();
     moveNativeChainTotalOutput(toggle);
     cy.wrap(null).should(() => {
       const model = readNativeChainModel();
@@ -943,7 +944,7 @@ describe('Canvas ready node authoring', () => {
       ]);
       expect(model.root.binding.relationId).to.equal(rootId);
     });
-    cy.get('[data-slot="canvas-model-save-status"]').should('have.text', 'Synced');
+    assertModelDraftIsDurable();
     assertReopenedNativeChain({ edge, node, readState: () => ({ restoredIds, rootId }) });
   });
 

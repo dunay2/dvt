@@ -15,15 +15,16 @@ export const graphNodeCardLayoutClasses = {
   header: 'flex items-start justify-between gap-3',
   sourceTintedHeader:
     '-mx-4 -mt-3 px-4 pt-3 pb-[3px] bg-[linear-gradient(105deg,color-mix(in_srgb,var(--source-card-color)_38%,var(--surface-panel)),color-mix(in_srgb,var(--source-card-color)_18%,var(--surface-panel)))]',
-  titleRow: 'flex min-w-0 flex-1 items-center gap-2',
-  icon: 'shrink-0 opacity-80',
+  titleRow: 'flex min-w-0 flex-1 items-center gap-2.5',
+  identity: 'grid min-w-0 flex-1 gap-0.5',
+  icon: 'shrink-0',
   title:
     'truncate text-[length:var(--text-body)] leading-(--text-body-line-height) font-semibold text-(--text-strong)',
   sourceIdentityTrigger:
     'min-w-0 cursor-help rounded-sm text-left focus-visible:outline-[length:var(--focus-ring-width)] focus-visible:outline-(--focus-ring) focus-visible:outline-offset-[var(--focus-ring-offset)]',
   headerActions: 'flex shrink-0 items-center justify-end gap-2',
   kind: 'mt-2 text-[length:var(--text-meta)] leading-(--text-meta-line-height) font-medium text-(--text-muted)',
-  path: 'mt-1 truncate text-[length:var(--text-meta)] leading-(--text-meta-line-height) text-(--text-subtle)',
+  path: 'truncate font-mono text-[length:var(--text-meta)] leading-(--text-meta-line-height) text-(--text-muted)',
   iconTone: {
     source: 'text-(--canvas-node-port-source-ring)',
     model: 'text-(--canvas-node-port-model-ring)',
@@ -43,7 +44,7 @@ export const graphNodeSourceIdentityTooltipClasses = {
 } as const;
 
 export const graphNodeTagListClasses = {
-  root: 'mt-3 flex flex-wrap gap-1.5',
+  root: 'mt-2 flex flex-wrap gap-1',
   tag: 'max-w-64 truncate rounded border border-(--border-default) bg-(--surface-panel) px-2 py-0.5 text-[length:var(--text-meta)] leading-(--text-meta-line-height) text-(--text-muted)',
   interactiveTag:
     'nodrag nopan cursor-pointer transition hover:brightness-125 focus-visible:outline-[length:var(--focus-ring-width)] focus-visible:outline-(--focus-ring) focus-visible:outline-offset-[var(--focus-ring-offset)]',

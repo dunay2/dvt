@@ -1,7 +1,7 @@
 /**
  * Owned concern: local protected-runtime auth bootstrap for the coordinated dev stack.
  */
-const { Client } = require('pg');
+const { seedLocalProtectedRuntimeGrant } = require('./run-dev-stack.grant-seed.cjs');
 const { createServer } = require('node:http');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
@@ -17,6 +17,7 @@ const DEFAULT_JWK_KID = 'dev-stack-local-key';
 const DEFAULT_DEV_BEARER_TOKEN_TTL_SECONDS = 24 * 60 * 60;
 const LOCAL_TOKEN_REFRESH_PATH = '/__dvt/local-protected-runtime/token';
 
+const LOCAL_PROTECTED_RUNTIME_PROJECT_ACTIONS = Object.freeze(['project:update']);
 const LOCAL_PROTECTED_RUNTIME_TENANT_ACTIONS = Object.freeze([
   'project:create',
   'run:start',
@@ -62,10 +63,6 @@ function resolveDevBearerTokenTtlSeconds(env = process.env) {
   }
 
   return parsedTtl;
-}
-
-function quoteIdentifier(identifier) {
-  return `"${identifier.replaceAll('"', '""')}"`;
 }
 
 function resolveDevWorkspaceScope(env = process.env) {
@@ -182,7 +179,11 @@ async function startLocalProtectedRuntimeAuth(options = {}) {
     : Array.isArray(options.additionalProjectIds)
       ? resolveAssertedProjectIds(scope, options.additionalProjectIds)
       : [];
-  const tokenScopes = ['dvt:runtime', ...LOCAL_PROTECTED_RUNTIME_TENANT_ACTIONS].join(' ');
+  const tokenScopes = [
+    'dvt:runtime',
+    ...LOCAL_PROTECTED_RUNTIME_TENANT_ACTIONS,
+    ...LOCAL_PROTECTED_RUNTIME_PROJECT_ACTIONS,
+  ].join(' ');
   const principalId = readNonEmptyEnv(env.DVT_DEV_PRINCIPAL_ID) ?? DEFAULT_DEV_PRINCIPAL_ID;
   const issuer = readNonEmptyEnv(env.DVT_DEV_PROTECTED_RUNTIME_ISSUER) ?? DEFAULT_DEV_ISSUER;
   const audience = readNonEmptyEnv(env.DVT_DEV_PROTECTED_RUNTIME_AUDIENCE) ?? DEFAULT_DEV_AUDIENCE;
@@ -269,77 +270,11 @@ async function startLocalProtectedRuntimeAuth(options = {}) {
   };
 }
 
-async function seedLocalProtectedRuntimeGrant(
-  args,
-  deps = { createClient: (options) => new Client(options) }
-) {
-  const schema = readNonEmptyEnv(args.schema) ?? 'dvt';
-  const tenantAccess = JSON.stringify([
-    {
-      tenantId: args.workspaceScope.tenantId,
-      allowedActions: [...args.tenantActions],
-      projectAccess: [
-        {
-          projectId: args.workspaceScope.projectId,
-          allowedActions: [],
-          environmentAccess: [
-            ...new Set([
-              args.workspaceScope.environmentId,
-              ...(args.additionalEnvironmentIds ?? []),
-            ]),
-          ].map((environmentId) => ({ environmentId, allowedActions: [] })),
-        },
-      ],
-    },
-  ]);
-  const client = deps.createClient({ connectionString: args.databaseUrl });
-
-  await client.connect();
-
-  try {
-    await client.query('BEGIN');
-    await client.query(
-      `INSERT INTO ${quoteIdentifier(schema)}.projects
-         (tenant_id, project_id, name, created_by_id, created_by_type)
-       VALUES ($1, $2, $3, $4, 'user')
-       ON CONFLICT (tenant_id, project_id) DO NOTHING`,
-      [
-        args.workspaceScope.tenantId,
-        args.workspaceScope.projectId,
-        args.workspaceScope.projectId,
-        args.principalId,
-      ]
-    );
-    await client.query(
-      `INSERT INTO ${quoteIdentifier(schema)}.principal_grants
-         (principal_id, principal_type, suspended, tenant_access)
-       VALUES ($1, 'user', FALSE, $2::jsonb)
-       ON CONFLICT (principal_id, principal_type)
-       DO UPDATE SET tenant_access = EXCLUDED.tenant_access,
-                     suspended = FALSE,
-                     updated_at = NOW()`,
-      [args.principalId, tenantAccess]
-    );
-    await client.query('COMMIT');
-  } catch (error) {
-    await client.query('ROLLBACK');
-    throw error;
-  } finally {
-    await client.end();
-  }
-
-  return {
-    principalId: args.principalId,
-    schema,
-    tenantActions: [...args.tenantActions],
-    workspaceScope: args.workspaceScope,
-  };
-}
-
 module.exports = {
   DEFAULT_DEV_AUDIENCE,
   DEFAULT_DEV_ISSUER,
   LOCAL_PROTECTED_RUNTIME_TENANT_ACTIONS,
+  LOCAL_PROTECTED_RUNTIME_PROJECT_ACTIONS,
   resolveDevWorkspaceScope,
   shouldBootstrapLocalProtectedRuntimeAuth,
   startLocalProtectedRuntimeAuth,

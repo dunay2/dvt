@@ -1,5 +1,5 @@
 /** Owned concern: normalize shell navigation views into render-ready shell rail items. */
-import { Shield, Puzzle } from 'lucide-react';
+import { FolderCog, Shield, Puzzle } from 'lucide-react';
 
 import { resolveString, type LocalizableString } from '../plugins/contracts/PluginManifest';
 import type { ShellNavigationViewContribution } from '../plugins/registry';
@@ -34,6 +34,17 @@ const SHELL_NAV: readonly Readonly<
     to: '/plugins',
     icon: Puzzle,
     label: { key: 'navigation.plugins', fallback: 'Plugins', translations: { es: 'Plugins' } },
+    level: 'extended',
+    source: 'shell',
+  },
+  {
+    to: '/projects',
+    icon: FolderCog,
+    label: {
+      key: 'shell.manageProjects',
+      fallback: 'Manage projects',
+      translations: { es: 'Gestionar proyectos' },
+    },
     level: 'extended',
     source: 'shell',
   },

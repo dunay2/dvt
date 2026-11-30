@@ -60,10 +60,12 @@ describe('SourceNodeWorkbenchHeaderIdentity', () => {
       tableName: 'auth_audit_events',
     });
 
-    act(() => root.render(<SourceNodeWorkbenchHeaderIdentity node={node} />));
+    act(() => root.render(<SourceNodeWorkbenchHeaderIdentity node={node} kindLabel="Source" />));
 
     expect(container.textContent).toContain('aut');
-    expect(container.textContent).toContain('dvt:source');
+    expect(container.querySelector('[data-slot="canvas-node-workbench-kind"]')?.textContent).toBe(
+      'Source'
+    );
     expect(container.textContent).toContain('PostgreSQL');
     expect(
       container.querySelector('[data-slot="canvas-source-qualified-resource"]')?.textContent
@@ -85,7 +87,7 @@ describe('SourceNodeWorkbenchHeaderIdentity', () => {
   it('does not invent provider labels or connection context without canonical facts', () => {
     const node = sourceNode({ schema: 'dvt', tableName: 'auth_audit_events' });
 
-    act(() => root.render(<SourceNodeWorkbenchHeaderIdentity node={node} />));
+    act(() => root.render(<SourceNodeWorkbenchHeaderIdentity node={node} kindLabel="Source" />));
 
     expect(container.querySelector('[data-slot="canvas-source-provider-label"]')).toBeNull();
     const icon = container.querySelector('[data-slot="canvas-source-provider-icon"]');

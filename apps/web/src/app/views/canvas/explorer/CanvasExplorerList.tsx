@@ -55,9 +55,9 @@ export function CanvasExplorerList({
     () =>
       items.map((item) => ({
         item,
-        text: canvasExplorerSearchText(item, copy.source),
+        text: canvasExplorerSearchText(item, copy),
       })),
-    [items, copy.source]
+    [items, copy]
   );
   const matches = useMemo(() => {
     if (!search) return items;

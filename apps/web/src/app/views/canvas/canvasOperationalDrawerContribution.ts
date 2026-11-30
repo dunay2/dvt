@@ -1,14 +1,11 @@
 /** Owned concern: project Canvas execution posture into the bottom operational drawer. */
-import type { ReactNode } from 'react';
 
 import type {
   OperationalDrawerContribution,
-  OperationalDrawerBuiltInTabId,
   OperationalDrawerDataSampleTab,
   OperationalDrawerProblem,
   OperationalDrawerTab,
 } from '../../components/shell/operationalDrawerContributionStore';
-import type { CanvasOperationalDrawerSurfacePolicy } from '../../plugins/canvasSurfaceStrategyContracts';
 import type {
   CanvasExecutionSelectionRecoveryCommands,
   CanvasExecutionSelectionRecoveryReadModel,
@@ -22,7 +19,7 @@ import {
 import { canvasViewCopy, type CanvasViewCopy } from './copy';
 
 type BuildCanvasOperationalDrawerContributionArgs = Readonly<{
-  policy: CanvasOperationalDrawerSurfacePolicy;
+  allowData: boolean;
   canPlan: boolean;
   activeRunId: string | null;
   canPlanGraph: boolean;
@@ -35,7 +32,6 @@ type BuildCanvasOperationalDrawerContributionArgs = Readonly<{
   onPreviewExecutionPlan: () => void;
   onStartRun: () => void;
   dataSampleTabs?: readonly OperationalDrawerDataSampleTab[];
-  semanticBody?: ReactNode;
   operationDataTab?: OperationalDrawerTab;
 }>;
 
@@ -88,34 +84,24 @@ export function buildCanvasOperationalDrawerContribution(
     canStartRun,
     onPreviewExecutionPlan,
     onStartRun,
-    planRunReadiness,
-    policy,
+    allowData,
     copy = canvasViewCopy,
     selectionRecovery = null,
     selectionRecoveryCommands = null,
     selectionRecoveryMessages = canvasViewCopy,
     dataSampleTabs = [],
-    semanticBody,
     operationDataTab,
   } = args;
   const labelBlocker = (blocker: PlanRunReadinessBlocker): string =>
     resolvePlanRunReadinessBlockerLabel(blocker, copy);
-  const { canPreviewExecutionPlan, problems, previewStatus, previewBlockers, runsStatus } =
+  const { canPreviewExecutionPlan, problems, previewStatus, runsStatus } =
     buildCanvasDrawerReadiness({ ...args, copy, labelBlocker });
 
   return {
     source: 'canvas',
     title: copy.operationalDrawerTitle,
     copy: buildCanvasOperationalDrawerCopy(copy),
-    tabs: buildCanvasOperationalDrawerTabs({
-      policy,
-      copy,
-      dataSampleTabs,
-      semanticBody,
-      operationDataTab,
-      previewStatus,
-      previewBlockers,
-    }),
+    tabs: buildCanvasOperationalDrawerTabs({ allowData, dataSampleTabs, operationDataTab }),
     problems: {
       items: problems,
     },
@@ -127,8 +113,6 @@ export function buildCanvasOperationalDrawerContribution(
     },
     preview: {
       status: previewStatus,
-      summary: planRunReadiness.summary,
-      blockers: previewBlockers,
       canPreview: canPreviewExecutionPlan,
       onPreviewExecutionPlan,
       selectionRecovery:
@@ -179,13 +163,9 @@ function buildCanvasDrawerReadiness({
     });
   const previewStatus: OperationalDrawerContribution['preview']['status'] =
     planRunReadiness.status === 'ready' && !selectionRecoveryBlocked ? 'ready' : 'blocked';
-  const previewBlockers = [
-    ...readinessBlockers.map(labelBlocker),
-    ...(selectionRecoveryBlocked ? [selectionRecoveryMessages.selectionRecoveryBlockerLabel] : []),
-  ];
   const runsStatus = resolveDrawerRunStatus(activeRunId, canStartRun);
 
-  return { canPreviewExecutionPlan, problems, previewStatus, previewBlockers, runsStatus };
+  return { canPreviewExecutionPlan, problems, previewStatus, runsStatus };
 }
 
 function buildCanvasOperationalDrawerCopy(
@@ -194,10 +174,7 @@ function buildCanvasOperationalDrawerCopy(
   return {
     problemsAriaLabel: copy.operationalDrawerProblemsAriaLabel,
     noProblemsMessage: copy.operationalDrawerNoProblemsMessage,
-    previewAriaLabel: copy.operationalDrawerPreviewAriaLabel,
     previewAction: copy.operationalDrawerPreviewAction,
-    previewReadyStatus: copy.operationalDrawerPreviewReadyStatus,
-    previewBlockedStatus: copy.operationalDrawerPreviewBlockedStatus,
     dataAriaLabel: copy.operationalDrawerDataAriaLabel,
     dataIdleMessage: copy.operationalDrawerDataIdleMessage,
     dataLoadingTemplate: copy.operationalDrawerDataLoadingTemplate,
@@ -224,52 +201,22 @@ function buildCanvasOperationalDrawerCopy(
 }
 
 function buildCanvasOperationalDrawerTabs({
-  policy,
-  copy,
+  allowData,
   dataSampleTabs = [],
-  semanticBody,
   operationDataTab,
-  previewStatus,
-  previewBlockers,
 }: Pick<
   BuildCanvasOperationalDrawerContributionArgs,
-  'policy' | 'dataSampleTabs' | 'semanticBody' | 'operationDataTab'
-> &
-  Readonly<{
-    copy: CanvasViewCopy;
-    previewStatus: 'ready' | 'blocked';
-    previewBlockers: readonly string[];
-  }>): readonly OperationalDrawerTab[] {
-  const tabLabels = {
-    preview: copy.operationalDrawerPreviewTab,
-    data: copy.operationalDrawerDataTab,
-    semantic: copy.operationalDrawerSemanticTab,
-  } satisfies Record<OperationalDrawerBuiltInTabId, string>;
-
-  return policy.tabs.flatMap<OperationalDrawerTab>((id) =>
-    id === 'data'
-      ? [
-          ...(operationDataTab == null ? [] : [operationDataTab]),
-          ...dataSampleTabs.map((tab) => ({
-            id: tab.id,
-            label: tab.dataSample.status === 'idle' ? tab.id : tab.dataSample.nodeName,
-            count: null,
-            dataSample: tab.dataSample,
-            onRefresh: tab.onRefresh,
-          })),
-        ]
-      : [
-          {
-            id,
-            label: tabLabels[id],
-            ...(id === 'semantic' && semanticBody !== undefined ? { content: semanticBody } : {}),
-            count:
-              id === 'preview' && previewStatus === 'blocked'
-                ? Math.max(1, previewBlockers.length)
-                : null,
-          },
-        ]
-  );
+  'allowData' | 'dataSampleTabs' | 'operationDataTab'
+>): readonly OperationalDrawerTab[] {
+  if (!allowData) return [];
+  const samples = dataSampleTabs.map((tab) => ({
+    id: tab.id,
+    label: tab.dataSample.status === 'idle' ? tab.id : tab.dataSample.nodeName,
+    count: null,
+    dataSample: tab.dataSample,
+    onRefresh: tab.onRefresh,
+  }));
+  return operationDataTab == null ? samples : [operationDataTab, ...samples];
 }
 
 function resolveDrawerReadinessBlockers(

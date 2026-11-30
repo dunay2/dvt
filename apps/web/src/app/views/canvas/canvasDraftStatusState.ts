@@ -7,6 +7,7 @@ export type CanvasDraftRecoveryReason =
 
 export type CanvasDraftStatusState = {
   label: string;
+  modelLabel?: string;
   tone: 'neutral' | 'warning' | 'danger';
   showReloadAction: boolean;
   persistence: 'durable' | 'pending' | 'failed' | 'blocked';

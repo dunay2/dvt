@@ -243,12 +243,9 @@ describe('CanvasOperationalDrawerContributionRegistrar', () => {
     expect(spanishContribution).not.toBe(englishContribution);
     expect(spanishContribution).toMatchObject({
       title: 'Operaciones del Canvas',
-      tabs: [
-        { id: 'preview', label: 'Vista previa' },
-        { id: 'semantic', label: 'Árbol relacional' },
-      ],
+      tabs: [],
       copy: {
-        previewAction: 'Crear Execution Preview',
+        previewAction: 'Crear vista previa',
         tabsAriaLabel: 'Cajón operativo del Canvas',
       },
     });

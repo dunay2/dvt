@@ -69,6 +69,26 @@ keyboard, context menus and drag clear the transient record. Changed Canvas,
 disconnected or hidden cards cannot receive a late entry. Sources gain no open
 fallback. The adapter owns only this native event handoff.
 
+## Keyboard focus and the active surface
+
+Tab reaches visible graph controls and cards. Project Canvas uses React Flow
+focus navigation; the relational workbench reveals the focused card with its
+own camera. Both offer zoom and fit controls. The SQL worksheet binds
+Ctrl/Cmd+Enter to its Monaco instance. In SQL and Code, Monaco owns editing
+keys and its Tab navigation mode. A graph command applies within its viewport.
+
+In a docked inspector, Escape first belongs to the focused control. When a
+nested control handles it, the panel stays open. A fresh, unhandled Escape
+closes one panel through its existing close command and returns focus to the
+opener. Holding Escape must not cascade through panels.
+
+React Flow documents focus-based graph navigation. DBeaver provides separate controls for
+zooming, panning and rearranging the diagram. VS Code documents separate Tab
+behavior for editing and moving focus.
+[React Flow accessibility](https://reactflow.dev/learn/advanced-use/accessibility),
+[DBeaver diagrams](https://dbeaver.com/docs/dbeaver/ER-Diagrams/),
+[VS Code accessibility](https://code.visualstudio.com/docs/configure/accessibility/accessibility#_tab-navigation).
+
 ## Model view shortcuts
 
 Closing or replacing a Model tab and leaving through a shell route use the
@@ -85,6 +105,12 @@ with a receipt and when cancellation may release the reservation. The
 semantic toolbar and leave dialog format Apply rejections from the same
 source. The project and Model use one draft status presentation with their
 existing styles and recovery affordances.
+
+The Model toolbar shows **No changes** when a document opens. Local edits expose
+the save action. **Saving** means the protected write is in flight, and **Saved**
+means the server acknowledged this revision. Rechecking the same draft keeps
+that confirmation. A failed write leaves the edits available for retry. Reopening
+the Model loads the stored revision, including any unfinished JOIN.
 
 ```mermaid
 flowchart LR
@@ -168,6 +194,17 @@ remain with their existing owners. Workspace scope, Canvas and project-root
 changes reset that presentation and reject obsolete callbacks. Keep only the
 current scoped state, without a growing map of past projects. Opening a Model
 or receiving its file projection must not clear the current filter.
+
+Canvas documents open in the top workspace tab strip. The strip identifies them by
+project scope and document ID. The Project menu lists the saved documents, including
+those whose tabs have been closed. Opening a document reuses its tab. Creating a
+Canvas uses `CreateProjectCanvas`. Switching documents uses `SelectProjectCanvas`
+and preserves the current graph and the Model departure decision. Closing a tab
+only changes the open set. Renaming a document updates its displayed title.
+
+The execution control opens the plan preview on request. When a preview is unavailable,
+the existing Problems notice explains the reason and recovery. The lower drawer is for
+requested results such as data samples.
 
 `ListCanvasWorkbenchTabs` projects the open Model tabs in insertion order from
 the current Canvas selection session. The tab identity is the authorized Model

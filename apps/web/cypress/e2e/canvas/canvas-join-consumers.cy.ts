@@ -1,4 +1,5 @@
 import { getE2eApiCalls, installE2eApiFetchStub } from '../../support/e2eApiStub';
+import { assertModelDraftIsDurable } from '../../support/modelPersistence';
 import {
   connectWorkbenchProducer,
   stageWorkbenchUnary,
@@ -80,7 +81,7 @@ describe('join-consumers', () => {
         expect(saved.sidecar.relations).to.deep.equal(original.sidecar.relations);
         expect(saved.sidecar.fields).to.deep.equal(original.sidecar.fields);
       });
-      cy.get('[data-slot="canvas-model-save-status"]').should('have.text', 'Synced');
+      assertModelDraftIsDurable();
     };
     applyType('LEFT JOIN');
     applyType('RIGHT JOIN');
@@ -161,13 +162,13 @@ describe('join-consumers', () => {
       'true'
     );
     cy.get('[data-slot="canvas-operation-properties-tab"]:visible').click();
-    cy.get('[aria-label="Editar condición"]').click();
-    cy.get('[aria-label="Comparador de la condición"]').select('not_equal');
+    cy.get('[data-slot="join-condition-edit"]').click();
+    cy.get('[data-slot="join-condition-comparator"]').select('not_equal');
     cy.get('[data-slot="join-condition-formula-edit"]').should('be.enabled').click();
     const formulaForm = '[data-slot="join-predicate-formula"]';
     cy.get(formulaForm).find('.view-lines').should('contain.text', 'NOT_EQUAL');
     cy.get(formulaForm).contains('button', 'Cancel').click();
-    cy.get('[aria-label="Comparador de la condición"]').should('have.value', 'not_equal');
+    cy.get('[data-slot="join-condition-comparator"]').should('have.value', 'not_equal');
     cy.get('[data-slot="join-condition-formula-edit"]').should('be.enabled').click();
 
     cy.get('[data-slot="canvas-relational-tree-apply"]').should('be.disabled');
@@ -250,10 +251,11 @@ describe('join-consumers', () => {
       .first()
       .click();
     cy.get('[data-slot="semantic-workbench-join-condition-editor"]').should('be.visible');
+    cy.focused().should('have.attr', 'data-join-operand', 'left');
     cy.screenshot('selected-join-connected-expression-under-window');
-    cy.get('[aria-label="Comparador de la condición"]').select('not_equal');
+    cy.get('[data-slot="join-condition-comparator"]').select('not_equal');
     cy.get('[data-slot="canvas-relational-tree-apply"]').should('be.disabled');
-    cy.contains('button', 'Guardar condición').click();
+    cy.get('[data-slot="join-condition-save"]').click();
     cy.contains('[data-operator="project"]', 'Window').rightclick();
     cy.get(
       '[data-slot="context-menu-content"][data-state="open"] [data-slot="canvas-relational-remove-source"]'

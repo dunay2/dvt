@@ -76,6 +76,7 @@ describe('React Flow visual token convergence architecture', () => {
         'graphColumnVisualTokens.ts',
         'graphMetricVisualTokens.ts',
         '../../components/canvas/CanvasNodeShell.module.css',
+        '../../components/canvas/CanvasNodePortHandle.module.css',
         '../../views/canvas/CanvasRelationalPorts.module.css',
         '../../views/canvas/CanvasRelationalScalarTree.tsx',
       ].map((path) => readArchitectureSiblingSource(import.meta.dirname, path)),

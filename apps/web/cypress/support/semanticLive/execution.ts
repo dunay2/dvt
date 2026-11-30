@@ -5,10 +5,7 @@ import {
   SourceObjectCatalogResponseSchema,
 } from '@dvt/contracts';
 
-import {
-  clickPreviewExecutionPlanFromOperationalDrawer,
-  selectCanvasClosure,
-} from '../canvasExecutionSelection';
+import { clickPreviewExecutionPlan, selectCanvasClosure } from '../canvasExecutionSelection';
 import {
   readLiveRunEvents,
   readLiveRunSnapshot,
@@ -16,6 +13,13 @@ import {
 } from '../liveProtectedRuntime';
 
 import { expectedColumns, expectedRows, modelId, resultRelation } from './fixture';
+
+type PublishedResult = Readonly<{
+  columns: readonly string[];
+  rows: readonly (readonly unknown[])[];
+  screenshot: string;
+  resultRelation?: string;
+}>;
 
 function waitForCompletedRun(runId: string, attempt = 0): Cypress.Chainable<unknown> {
   return readLiveRunSnapshot(runId).then<unknown>((response) => {
@@ -30,23 +34,24 @@ function waitForCompletedRun(runId: string, attempt = 0): Cypress.Chainable<unkn
 
 export function executePersistedModel(
   semanticSha: string,
-  expected: Readonly<{
-    columns: readonly string[];
-    rows: readonly (readonly unknown[])[];
-    screenshot: string;
-    resultRelation?: string;
-  }> = {
+  expected: PublishedResult = {
     columns: expectedColumns,
     rows: expectedRows,
     screenshot: 'semantic-live-published-result',
   }
 ): void {
-  const target = expected.resultRelation ?? resultRelation;
-  let planSha = '';
+  previewModel(semanticSha).then((planSha) =>
+    startRunAndVerifyPublication(planSha, expected.rows.length)
+  );
+  verifyPublishedRows(expected);
+  cy.screenshot(expected.screenshot);
+}
+
+function previewModel(semanticSha: string): Cypress.Chainable<string> {
   cy.intercept('POST', '**/plans/preview').as('livePlan');
   selectCanvasClosure([modelId]);
-  clickPreviewExecutionPlanFromOperationalDrawer();
-  cy.wait('@livePlan', { timeout: 30_000 }).then(({ request, response }) => {
+  clickPreviewExecutionPlan();
+  return cy.wait('@livePlan', { timeout: 30_000 }).then(({ request, response }) => {
     expect(request.body.selection).to.deep.equal({ mode: 'upstream', nodeIds: [modelId] });
     expect(response?.statusCode).to.equal(200);
     const preview = response!.body;
@@ -59,9 +64,13 @@ export function executePersistedModel(
     });
     expect(workload.targetProjection.semanticPlanSha256).to.equal(semanticSha);
     expect(workload.output.disposition).to.equal('table');
-    planSha = preview.planRef.sha256;
+    const planSha = preview.planRef.sha256;
     expect(planSha).to.match(/^[a-f0-9]{64}$/);
+    return planSha;
   });
+}
+
+export function startRunAndVerifyPublication(planSha: string, rowCount: number): void {
   cy.get('[data-slot="plan-preview-start-run"]').should('be.enabled').click();
   cy.location('pathname', { timeout: 20_000 })
     .should('match', /^\/runs\/[^/]+$/)
@@ -86,11 +95,15 @@ export function executePersistedModel(
         expect(completed).to.have.length(1);
         expect(completed[0]?.payload?.resultEvidence).to.deep.include({
           evidenceType: 'dvt-postgres-publication',
-          rowsWritten: expected.rows.length,
+          rowsWritten: rowCount,
         });
         expect(completed[0]?.payload?.resultEvidence?.plan?.sha256).to.equal(planSha);
       });
     });
+}
+
+function verifyPublishedRows(expected: PublishedResult): void {
+  const target = expected.resultRelation ?? resultRelation;
   cy.get('[data-slot="run-result-tab"]').click();
   cy.get('[data-slot="run-dvt-postgres-publication-card"]', { timeout: 30_000 }).should(
     'contain.text',
@@ -137,5 +150,4 @@ export function executePersistedModel(
         [...expected.rows].sort()
       );
     });
-  cy.screenshot(expected.screenshot);
 }

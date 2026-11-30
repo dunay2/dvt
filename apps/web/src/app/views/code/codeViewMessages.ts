@@ -84,7 +84,7 @@ export const CODE_VIEW_MESSAGES = {
     versionSaveError:
       'The version could not be saved. Check the file revision and your permissions.',
     versionSaved: 'Version saved.',
-    versionCurrent: 'Current SQL',
+    versionCurrent: 'Current file',
     versionClose: 'Close comparison',
     bootstrapLoadingFilesDetail: 'Loading workspace files for the code route',
     bootstrapNoWorkspaceFilesDetail: 'Code route is ready with no workspace files',
@@ -175,7 +175,7 @@ export const CODE_VIEW_MESSAGES = {
     versionSaveError:
       'No se pudo guardar la versión. Comprueba la revisión del archivo y tus permisos.',
     versionSaved: 'Versión guardada.',
-    versionCurrent: 'SQL actual',
+    versionCurrent: 'Archivo actual',
     versionClose: 'Cerrar comparación',
     bootstrapLoadingFilesDetail: 'Cargando archivos del workspace para la ruta de código',
     bootstrapNoWorkspaceFilesDetail: 'La ruta de código está lista sin archivos del workspace',

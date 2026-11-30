@@ -112,6 +112,29 @@ commands or queries are still needed for a mature end-to-end workflow.
 - Notes: command carries an idempotency key generated at the frontend adapter
   edge.
 
+### `UpdateProjectDescription`
+
+- Command owned by the project aggregate. The authenticated adapter is
+  `PATCH /projects/:tenantId/:projectId/description`, with `description` and
+  `expectedRevision`. The receipt names the project, stored description and revision.
+- `GET /projects?include=metadata` projects the description, metadata revision and effective
+  `project:update` permission from the same grants snapshot that admitted the project.
+  Clients requesting the original catalog receive its strict v1 shape.
+  `CreateProject` accepts an optional description.
+- `UpdateProjectDescriptionUseCase` requires project-scoped authorization and
+  `IProjectOnboardingRepository.updateProjectDescription` rechecks the grant
+  under lock before comparing the revision. All environments share the
+  `projects` row keyed by tenant and project. Empty text clears it.
+- Negative cases cover missing authentication, denied or revoked grants,
+  missing projects, stale revision and invalid input.
+
+```mermaid
+flowchart LR
+  General[Project General] -->|UpdateProjectDescription| Auth[Project grant]
+  Auth -->|Recheck grant and revision| Record[(projects)]
+  Record -->|ListProjects| General
+```
+
 ### `SelectWorkspaceScope`
 
 - Type: command.
@@ -219,6 +242,41 @@ commands or queries are still needed for a mature end-to-end workflow.
   - `CodeFileHistoryPanel` and the operation history in file properties.
 - Backend surface: `GET /workspace/file-history/:path`, with an optional older
   commit cursor in the same file lineage.
+
+### GitHub repository configuration
+
+Project Administration owns the GitHub binding for the pair of tenant and project IDs.
+The binding persists repository identity, installation and base branch with an independent
+revision. The workspace's local per-file Git history has a separate lifecycle.
+
+| Rail                            | Kind    | Port and protected adapter                                                        | Admission and negative cases                                                                                                                                                             |
+| ------------------------------- | ------- | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GetProjectGitHubBinding`       | Query   | `IProjectGitHubBindingStore`, GET `/projects/:tenantId/:projectId/github`         | Exact project membership. Only project administrators receive the tenant's installation identifiers. A missing binding is distinct from an unconfigured provider.                        |
+| `ListProjectGitHubRepositories` | Query   | `IProjectGitHubCatalog`, GET `/projects/:tenantId/:projectId/github/repositories` | Explicit `project:update`, deployment-authorized installation for this tenant, paginated GitHub App installation repositories. Reject foreign installations before any provider request. |
+| `BindProjectGitHubRepository`   | Command | `ProjectGitHubConfiguration`, PUT `/projects/:tenantId/:projectId/github`         | Explicit `project:update`, verified installation/repository/branch and expected binding revision. Reject stale, revoked, missing or inaccessible targets.                                |
+
+The API reads the GitHub App client ID, private key file and tenant installation allowlist
+from operator configuration. The browser receives repository metadata. Saving the binding
+records the association without modifying the working tree or publishing commits.
+
+#### Operator configuration for GitHub.com
+
+1. Register a GitHub App with read access to repository contents. Install it on the
+   repositories that project administrators may select. Record its client ID and each
+   installation ID. [GitHub App installation permissions](https://docs.github.com/en/rest/branches/branches#get-a-branch)
+2. Mount the App's RSA private key as a secret file readable by the API process. Configure
+   `DVT_GITHUB_APP_PRIVATE_KEY_FILE` with its absolute path and
+   `DVT_GITHUB_APP_CLIENT_ID` with the client ID. Keep the key on the server.
+   [GitHub App signing requirements](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-a-json-web-token-jwt-for-a-github-app)
+3. Set `DVT_GITHUB_APP_TENANT_INSTALLATIONS` to a JSON object mapping DVT tenant IDs
+   to arrays of installation IDs as decimal strings, for example
+   `{"tenant-a":["123456"],"tenant-b":["678901"]}`. Each installation belongs to
+   one tenant. Restart the API after changing the mapping or rotating the key.
+4. In **Projects > Repository**, choose an installation, repository and base branch.
+   Saving verifies the branch using a token restricted to that repository. GitHub
+   controls repository access after changes to the installation. Unconfigured tenants
+   can still consult their workspace's local file history.
+   [Repository-scoped installation tokens](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-an-installation-access-token-for-a-github-app)
 
 ### `GetWorkspaceFileVersionContent`
 

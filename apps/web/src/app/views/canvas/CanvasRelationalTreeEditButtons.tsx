@@ -21,8 +21,6 @@ export function CanvasRelationalTreeEditButtons({
       <button
         type="button"
         data-slot="canvas-relational-tree-apply"
-        aria-label={model.applyLabel}
-        title={model.applyLabel}
         disabled={model.applyDisabled}
         onClick={() => {
           void binding.onApply();
@@ -30,6 +28,7 @@ export function CanvasRelationalTreeEditButtons({
         className={styles.applyButton}
       >
         <Check aria-hidden="true" className={styles.icon} />
+        {model.applyLabel}
       </button>
       <button
         type="button"

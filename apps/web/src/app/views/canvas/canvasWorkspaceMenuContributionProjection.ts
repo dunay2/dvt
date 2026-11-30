@@ -66,9 +66,11 @@ export function projectWorkspaceMenuContribution(
     activeCanvas: projectCanvasIdentity(props.activeCanvas),
     canExportProjectSnapshot: props.canExportProjectSnapshot,
     canvasDocuments: props.canvasDocuments,
+    documentScope: props.documentScope,
+    onAddCanvas: props.onAddCanvas,
     onSelectCanvas:
       props.onSelectCanvas != null
-        ? (canvasId) => latest.current.onSelectCanvas?.(canvasId)
+        ? (...args) => latest.current.onSelectCanvas?.(...args)
         : undefined,
     canImportProjectSnapshot: props.canImportProjectSnapshot,
     canOpenProjectCode: props.canOpenProjectCode,

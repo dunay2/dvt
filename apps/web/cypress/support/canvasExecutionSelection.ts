@@ -6,6 +6,14 @@
  * @consequence Selection evidence retains actionability and restores focus to its real opener.
  * @version 1.0.1
  */
+import type {
+  CanvasContextMenuCanvasAction,
+  CanvasContextMenuCatalogAction,
+} from '../../src/app/views/canvas/canvasInteractionCommandSurface';
+
+import { openCanvasNodeOperations } from './canvasNodeInteraction';
+export { getVisibleCanvasNode, openCanvasNodeOperations } from './canvasNodeInteraction';
+
 type CanvasMenuLabel = string | RegExp;
 
 export function clickButtonNatively(label: string): void {
@@ -14,57 +22,6 @@ export function clickButtonNatively(label: string): void {
     .then(($button) => {
       ($button.get(0) as HTMLButtonElement).click();
     });
-}
-
-export function getVisibleCanvasNode(nodeName: string): Cypress.Chainable<JQuery<HTMLElement>> {
-  return cy
-    .get('.react-flow__node', { timeout: 20_000 })
-    .should(($nodes) => {
-      expect(
-        filterVisibleCanvasNodes($nodes, nodeName).length,
-        `visible node ${nodeName}`
-      ).to.be.greaterThan(0);
-    })
-    .then(($nodes) => cy.wrap(filterVisibleCanvasNodes($nodes, nodeName).first()));
-}
-
-export function openCanvasNodeOperations(nodeName: string): void {
-  cy.get('.react-flow__controls-fitview').click();
-  getVisibleCanvasNode(nodeName)
-    .find('[data-slot="canvas-node-shell"]')
-    .should('be.visible')
-    .focus()
-    .should('be.focused')
-    .find('[data-slot="graph-node-card-title"], [data-slot="graph-node-source-identity-trigger"]')
-    .should('be.visible')
-    .rightclick('center');
-  cy.get('[data-slot="canvas-node-context-menu"]').should('be.visible');
-}
-
-function filterVisibleCanvasNodes(
-  $nodes: JQuery<HTMLElement>,
-  nodeIdentity: string
-): JQuery<HTMLElement> {
-  const normalizedNodeIdentity = nodeIdentity.toLocaleLowerCase();
-
-  return $nodes.filter((_, element) => {
-    const nodeName = element
-      .querySelector('[data-slot="canvas-node-shell"]')
-      ?.getAttribute('aria-label')
-      ?.toLocaleLowerCase();
-    const nodeId = element.getAttribute('data-id')?.toLocaleLowerCase();
-    const rect = element.getBoundingClientRect();
-    const style = getComputedStyle(element);
-
-    return (
-      (nodeId === normalizedNodeIdentity || nodeName === normalizedNodeIdentity) &&
-      rect.width > 0 &&
-      rect.height > 0 &&
-      style.visibility !== 'hidden' &&
-      style.display !== 'none' &&
-      style.opacity !== '0'
-    );
-  });
 }
 
 export function openCanvasContextMenuAt(x = 96, y = 220): void {
@@ -87,7 +44,9 @@ export function clickCanvasContextMenuItem(label: CanvasMenuLabel): void {
     .click();
 }
 
-export function clickCanvasContextMenuAction(action: string): void {
+export function clickCanvasContextMenuAction(
+  action: CanvasContextMenuCanvasAction['action']
+): void {
   cy.get(`[data-slot="canvas-context-menu"] [data-menu-action="${action}"]`)
     .should('be.visible')
     .should(($item) => {
@@ -98,7 +57,10 @@ export function clickCanvasContextMenuAction(action: string): void {
     });
 }
 
-export function clickCanvasAddCatalogAction(action: string, registrationKind?: string): void {
+export function clickCanvasAddCatalogAction(
+  action: CanvasContextMenuCatalogAction['action'],
+  registrationKind?: string
+): void {
   const selector = registrationKind
     ? `[data-slot="canvas-context-menu-add-catalog-item"][data-menu-action="${action}"][data-registration-kind="${registrationKind}"]`
     : `[data-slot="canvas-context-menu-add-catalog-item"][data-menu-action="${action}"]`;
@@ -136,17 +98,8 @@ export function revealOperationalDrawer(): void {
   cy.get('[data-slot="bottom-operational-drawer-tab"]', { timeout: 20_000 }).should('be.visible');
 }
 
-export function clickPreviewExecutionPlanFromOperationalDrawer(): void {
-  revealOperationalDrawer();
-  cy.get('[data-slot="bottom-operational-drawer-tab"][data-tab="preview"]')
-    .should('be.visible')
-    .click();
-  cy.get('[data-slot="bottom-operational-preview-action"]')
-    .should('be.visible')
-    .should('be.enabled')
-    .then(($button) => {
-      ($button.get(0) as HTMLButtonElement).click();
-    });
+export function clickPreviewExecutionPlan(): void {
+  cy.get('[data-slot="shell-preview-command"]').should('be.visible').and('be.enabled').click();
 }
 
 export function expectPreviewExecutionPlanUnavailableFromCanvasContextMenu(): void {
@@ -155,7 +108,7 @@ export function expectPreviewExecutionPlanUnavailableFromCanvasContextMenu(): vo
     'not.contain.text',
     'Create Execution Preview'
   );
-  cy.get('[data-slot="canvas-context-menu"]').should('not.contain.text', 'Crear Execution Preview');
+  cy.get('[data-slot="canvas-context-menu"]').should('not.contain.text', 'Crear vista previa');
   cy.get('[data-slot="canvas-context-menu"]').should('not.contain.text', 'Preview execution plan');
   cy.get('[data-slot="canvas-context-menu"]').should('not.contain.text', 'Previsualizar plan');
   cy.get('body').type('{esc}', { force: true });

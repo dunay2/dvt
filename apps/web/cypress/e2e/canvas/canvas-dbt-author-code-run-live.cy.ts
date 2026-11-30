@@ -10,7 +10,7 @@ import { canvasViewCopy } from '../../../src/app/views/canvas/copy';
 import { resolveCodeViewCopy } from '../../../src/app/views/code/codeViewCopy';
 import {
   clickButtonNatively,
-  clickPreviewExecutionPlanFromOperationalDrawer,
+  clickPreviewExecutionPlan,
 } from '../../support/canvasExecutionSelection';
 import { replaceLiveWorkspaceFile } from '../../support/dbtProjectLive';
 import { seedLiveSelectedClosureDraft } from '../../support/liveCanvasDraftAuthoring';
@@ -68,72 +68,21 @@ function clickCommandSlotNatively(slot: string): void {
     });
 }
 
-function waitForPersistedWarehousePaymentsConfig(attempt = 0): Cypress.Chainable<unknown> {
-  return readLiveGraphDraft().then<unknown>((response) => {
-    expect(response.status).to.equal(200);
-    const nodes = (
-      response.body as {
-        record?: {
-          draft?: {
-            nodes?: Array<{ id: string; metadata?: Record<string, unknown> }>;
-          };
-        };
-      }
-    ).record?.draft?.nodes;
-    const source = nodes?.find((node) => node.id === 'warehouse_payments');
-    const metadata = source?.metadata?.dbt as
-      | { packageName?: string; sourceName?: string; schemaName?: string; tableName?: string }
-      | undefined;
+type ExpectedDbtNode = { id: string; name?: string; metadata: { dbt: Record<string, string> } };
 
-    if (
-      metadata?.packageName === 'finance analytics' &&
-      metadata.sourceName === 'finance_warehouse' &&
-      metadata.schemaName === 'warehouse raw' &&
-      metadata.tableName === 'payments_final'
-    ) {
-      return;
-    }
-
-    if (attempt >= 30) {
-      throw new Error('Timed out waiting for persisted warehouse payments source configuration.');
-    }
-
-    return cy.wait(250).then(() => waitForPersistedWarehousePaymentsConfig(attempt + 1));
+function waitForPersistedNode(expected: ExpectedDbtNode, attempt = 0): Cypress.Chainable<unknown> {
+  return readLiveGraphDraft().then<unknown>(({ status, body }) => {
+    expect(status).to.equal(200);
+    const draft = (body as { record?: { draft?: { nodes?: { id: string }[] } } }).record?.draft;
+    const node = draft?.nodes?.find((candidate) => candidate.id === expected.id);
+    if (node && Cypress._.isMatch(node, expected)) return;
+    if (attempt >= 30)
+      throw new Error(`Timed out waiting for persisted dbt configuration of ${expected.id}.`);
+    return cy.wait(250).then(() => waitForPersistedNode(expected, attempt + 1));
   });
 }
 
-function waitForPersistedDbtModelConfig(attempt = 0): Cypress.Chainable<unknown> {
-  return readLiveGraphDraft().then<unknown>((response) => {
-    expect(response.status).to.equal(200);
-    const nodes = (
-      response.body as {
-        record?: {
-          draft?: {
-            nodes?: Array<{ id: string; name: string; metadata?: Record<string, unknown> }>;
-          };
-        };
-      }
-    ).record?.draft?.nodes;
-    const model = nodes?.find((node) => node.id === 'orders_model');
-    const metadata = model?.metadata?.dbt as
-      { materialized?: string; selectedSourceId?: string; packageName?: string } | undefined;
-
-    if (
-      model?.name === 'payments model' &&
-      metadata?.materialized === 'table' &&
-      metadata.selectedSourceId === 'warehouse_payments' &&
-      metadata.packageName === 'finance analytics'
-    ) {
-      return;
-    }
-
-    if (attempt >= 30) {
-      throw new Error('Timed out waiting for persisted dbt model card configuration.');
-    }
-
-    return cy.wait(250).then(() => waitForPersistedDbtModelConfig(attempt + 1));
-  });
-}
+const workingTreePath = 'models/payments_model.sql';
 
 function openReadOnlyDbtProjectCodeFile(path: string): void {
   cy.get('[data-slot="shell-project-code-command"]')
@@ -163,6 +112,195 @@ function openReadOnlyDbtProjectCodeFile(path: string): void {
     });
 }
 
+function openAuthoringCanvas(): void {
+  cy.viewport(1500, 900);
+  visitWithLiveWorkspaceSession('/canvas');
+
+  cy.contains('dbt authoring live', { timeout: 20_000 }).should('be.visible');
+  cy.get('.react-flow__node[data-id="raw_orders"]')
+    .should('be.visible')
+    .and('contain.text', 'Raw Orders');
+  cy.get('.react-flow__node[data-id="warehouse_payments"]')
+    .should('be.visible')
+    .and('contain.text', 'Warehouse Payments');
+  cy.get('.react-flow__node[data-id="orders_model"]')
+    .should('be.visible')
+    .and('contain.text', 'Orders Model');
+}
+
+function configurePaymentSource(): void {
+  openNodeWorkbench('warehouse_payments');
+  replaceInput('dbt-package', 'finance analytics');
+  replaceInput('dbt-source', 'finance warehouse');
+  replaceInput('dbt-schema', 'warehouse raw');
+  replaceInput('dbt-table', 'payments final');
+  clickButtonNatively(canvasViewCopy.inspectorApplyLabel);
+  waitForPersistedNode({
+    id: 'warehouse_payments',
+    metadata: {
+      dbt: {
+        packageName: 'finance analytics',
+        sourceName: 'finance_warehouse',
+        schemaName: 'warehouse raw',
+        tableName: 'payments_final',
+      },
+    },
+  });
+  closeNodeWorkbench();
+}
+
+function configurePaymentModel(): void {
+  openNodeWorkbench('orders_model');
+  replaceInput('node-name', 'payments model');
+  replaceInput('dbt-package', 'finance analytics');
+  cy.get('select[name="dbt-materialized"]').should('be.enabled').select('table');
+  cy.get('select[name="dbt-origin"]').should('be.enabled').select('warehouse_payments');
+  closeNodeWorkbench();
+  waitForPersistedNode({
+    id: 'orders_model',
+    name: 'payments model',
+    metadata: {
+      dbt: {
+        materialized: 'table',
+        selectedSourceId: 'warehouse_payments',
+        packageName: 'finance analytics',
+      },
+    },
+  });
+  cy.get('.react-flow__node[data-id="orders_model"]').should('contain.text', 'Payments Model');
+
+  openNodeCodeWorkbench('orders_model');
+  expectGeneratedModelSql();
+  closeNodeWorkbench();
+  cy.get('.react-flow__node[data-id="orders_model"]').should('contain.text', 'Payments Model');
+}
+
+function verifyPlanAndPersistedSql(): void {
+  clickPreviewExecutionPlan();
+  cy.get('[data-testid="plan-preview-modal"]', { timeout: 30_000 }).should('be.visible');
+  cy.contains(canvasViewCopy.planPreviewIdentityTitle).should('be.visible');
+  cy.contains(canvasViewCopy.planPreviewPersistenceTitle).scrollIntoView().should('be.visible');
+  cy.get('body').type('{esc}', { force: true });
+  cy.get('[data-testid="plan-preview-modal"]').should('not.exist');
+
+  readLiveWorkspaceFile(workingTreePath).then((fileResponse) => {
+    expect(fileResponse.status).to.equal(200);
+    const content = String((fileResponse.body as { content?: unknown }).content ?? '');
+
+    expect(content).to.contain("{{ config(materialized='table') }}");
+    expect(content).to.contain("{{ source('finance_warehouse', 'payments_final') }}");
+    expect(content).to.contain(GENERATED_ORDER_ID_PROJECTION);
+    expect(content).to.contain(GENERATED_AMOUNT_PROJECTION);
+  });
+}
+
+function startAndInspectDbtRun(): void {
+  clickCommandSlotNatively('shell-run-command');
+
+  cy.location('pathname', { timeout: 20_000 })
+    .should('match', /^\/runs\/[^/]+$/)
+    .then((pathname) => {
+      const runId = pathname.split('/').pop();
+      expect(runId).to.be.a('string').and.not.to.equal('');
+
+      readLiveRunSnapshot(runId!).then((snapshotResponse) => {
+        expect(snapshotResponse.status).to.equal(200);
+        expect((snapshotResponse.body as { runId: string }).runId).to.equal(runId);
+      });
+
+      readLiveRunEvents(runId!).then((eventsResponse) => {
+        expect(eventsResponse.status).to.equal(200);
+      });
+    });
+
+  cy.get('[data-slot="run-detail-tabs"]', { timeout: 20_000 }).should('exist');
+}
+
+function attemptReadOnlyEdit(): void {
+  cy.intercept({ method: 'POST', pathname: '/workspace/files/**' }).as('projectCodeWrites');
+  openReadOnlyDbtProjectCodeFile(workingTreePath);
+  cy.get('[data-slot="canvas-code-workspace-surface"]').within(() => {
+    cy.get('button').should(($buttons) => {
+      const labels = [...$buttons].map((button) => button.textContent?.trim());
+      expect(labels).not.to.include.members(['Save', 'Guardar']);
+    });
+    cy.get('[data-testid="monaco-code-viewer"]')
+      .find('.view-lines')
+      .should(($lines) => {
+        const renderedCode = $lines
+          .text()
+          .replace(/\u00a0/g, ' ')
+          .replace(/\s+/g, ' ');
+        expect(renderedCode).to.contain(GENERATED_ORDER_ID_PROJECTION);
+        expect(renderedCode).to.contain(GENERATED_AMOUNT_PROJECTION);
+      });
+    cy.get('[data-testid="monaco-code-viewer"] .view-line').first().click();
+    cy.get('[data-testid="monaco-code-viewer"] textarea.inputarea')
+      .should('have.prop', 'readOnly', true)
+      .and('be.focused');
+    cy.get('[data-testid="monaco-code-viewer"] textarea.inputarea').type(
+      'blocked_generated_code_edit',
+      { force: true, delay: 0 }
+    );
+    cy.get('[data-testid="monaco-code-viewer"] .view-lines').should(
+      'not.contain.text',
+      'blocked_generated_code_edit'
+    );
+  });
+}
+
+function verifyGeneratedFileIsReadOnly(): void {
+  let inspectedRevision: string;
+
+  visitWithLiveWorkspaceSession('/canvas');
+  cy.contains('dbt authoring live', { timeout: 20_000 }).should('be.visible');
+  cy.get('.react-flow__node[data-id="orders_model"]').should('contain.text', 'Payments Model');
+  openNodeCodeWorkbench('orders_model');
+  cy.get('[data-slot="canvas-node-workbench-tab-code"]').should(
+    'have.attr',
+    'aria-selected',
+    'true'
+  );
+  expectGeneratedModelSql();
+  cy.get('[data-slot="canvas-node-workbench-close"]').click();
+  readLiveWorkspaceFile(workingTreePath).then(({ status, body }) => {
+    expect(status).to.equal(200);
+    inspectedRevision = (body as { contentSha256: string }).contentSha256;
+    expect(inspectedRevision).to.match(/^[a-f0-9]{64}$/);
+  });
+  attemptReadOnlyEdit();
+  readLiveWorkspaceFile(workingTreePath).then((response) => {
+    expect(response.status).to.equal(200);
+    const content = String((response.body as { content?: unknown }).content ?? '');
+    expect((response.body as { contentSha256: string }).contentSha256).to.equal(inspectedRevision);
+    expect(content).to.contain(GENERATED_ORDER_ID_PROJECTION);
+    expect(content).to.contain(GENERATED_AMOUNT_PROJECTION);
+  });
+  cy.get('@projectCodeWrites.all').should('have.length', 0);
+  cy.get('[data-slot="canvas-workspace-tab"]')
+    .should('be.visible')
+    .click()
+    .should('have.attr', 'aria-selected', 'true');
+  cy.get('[data-slot="canvas-workspace-surface"]').should('be.visible');
+  cy.get('[data-slot="canvas-code-workspace-surface"]').should('not.be.visible');
+}
+
+function verifyExternalEditBlocksPreview(): void {
+  replaceLiveWorkspaceFile(workingTreePath, EXTERNAL_MODEL_SQL);
+  clickPreviewExecutionPlan();
+  cy.contains(
+    canvasViewCopy.planGraphModelSqlDivergenceMessageTemplate.replace('{path}', workingTreePath),
+    { timeout: 30_000 }
+  ).should('be.visible');
+  cy.get('[data-testid="plan-preview-modal"]').should('not.exist');
+  readLiveWorkspaceFile(workingTreePath).then((response) => {
+    expect(response.status).to.equal(200);
+    expect(String((response.body as { content?: unknown }).content ?? '')).to.equal(
+      EXTERNAL_MODEL_SQL
+    );
+  });
+}
+
 describe('Canvas dbt authoring Code and Run live protected runtime', () => {
   beforeEach(function () {
     if (!hasLiveProtectedRuntimeEnv()) {
@@ -177,158 +315,12 @@ describe('Canvas dbt authoring Code and Run live protected runtime', () => {
   });
 
   it('lets a user configure dbt-compatible models, inspect generated code, and execute', () => {
-    cy.viewport(1500, 900);
-    visitWithLiveWorkspaceSession('/canvas');
-
-    cy.contains('dbt authoring live', { timeout: 20_000 }).should('be.visible');
-    cy.get('.react-flow__node[data-id="raw_orders"]')
-      .should('be.visible')
-      .and('contain.text', 'Raw Orders');
-    cy.get('.react-flow__node[data-id="warehouse_payments"]')
-      .should('be.visible')
-      .and('contain.text', 'Warehouse Payments');
-    cy.get('.react-flow__node[data-id="orders_model"]')
-      .should('be.visible')
-      .and('contain.text', 'Orders Model');
-
-    openNodeWorkbench('warehouse_payments');
-    replaceInput('dbt-package', 'finance analytics');
-    replaceInput('dbt-source', 'finance warehouse');
-    replaceInput('dbt-schema', 'warehouse raw');
-    replaceInput('dbt-table', 'payments final');
-    clickButtonNatively(canvasViewCopy.inspectorApplyLabel);
-    waitForPersistedWarehousePaymentsConfig();
-    closeNodeWorkbench();
-
-    openNodeWorkbench('orders_model');
-    replaceInput('node-name', 'payments model');
-    replaceInput('dbt-package', 'finance analytics');
-    cy.get('select[name="dbt-materialized"]').should('be.enabled').select('table');
-    cy.get('select[name="dbt-origin"]').should('be.enabled').select('warehouse_payments');
-    closeNodeWorkbench();
-    waitForPersistedDbtModelConfig();
-    cy.get('.react-flow__node[data-id="orders_model"]').should('contain.text', 'Payments Model');
-
-    openNodeCodeWorkbench('orders_model');
-    expectGeneratedModelSql();
-    closeNodeWorkbench();
-    cy.get('.react-flow__node[data-id="orders_model"]').should('contain.text', 'Payments Model');
-
-    clickPreviewExecutionPlanFromOperationalDrawer();
-    cy.get('[data-testid="plan-preview-modal"]', { timeout: 30_000 }).should('be.visible');
-    cy.contains(canvasViewCopy.planPreviewIdentityTitle).should('be.visible');
-    cy.contains(canvasViewCopy.planPreviewPersistenceTitle).scrollIntoView().should('be.visible');
-    cy.get('body').type('{esc}', { force: true });
-    cy.get('[data-testid="plan-preview-modal"]').should('not.exist');
-
-    readLiveWorkspaceFile('models/payments_model.sql').then((fileResponse) => {
-      expect(fileResponse.status).to.equal(200);
-      const content = String((fileResponse.body as { content?: unknown }).content ?? '');
-
-      expect(content).to.contain("{{ config(materialized='table') }}");
-      expect(content).to.contain("{{ source('finance_warehouse', 'payments_final') }}");
-      expect(content).to.contain(GENERATED_ORDER_ID_PROJECTION);
-      expect(content).to.contain(GENERATED_AMOUNT_PROJECTION);
-    });
-
-    clickCommandSlotNatively('shell-run-command');
-
-    cy.location('pathname', { timeout: 20_000 })
-      .should('match', /^\/runs\/[^/]+$/)
-      .then((pathname) => {
-        const runId = pathname.split('/').pop();
-        expect(runId).to.be.a('string').and.not.to.equal('');
-
-        readLiveRunSnapshot(runId!).then((snapshotResponse) => {
-          expect(snapshotResponse.status).to.equal(200);
-          expect((snapshotResponse.body as { runId: string }).runId).to.equal(runId);
-        });
-
-        readLiveRunEvents(runId!).then((eventsResponse) => {
-          expect(eventsResponse.status).to.equal(200);
-        });
-      });
-
-    cy.get('[data-slot="run-detail-tabs"]', { timeout: 20_000 }).should('exist');
-
-    const workingTreePath = 'models/payments_model.sql';
-    let inspectedRevision: string;
-
-    visitWithLiveWorkspaceSession('/canvas');
-    cy.contains('dbt authoring live', { timeout: 20_000 }).should('be.visible');
-    cy.get('.react-flow__node[data-id="orders_model"]').should('contain.text', 'Payments Model');
-    openNodeCodeWorkbench('orders_model');
-    cy.get('[data-slot="canvas-node-workbench-tab-code"]').should(
-      'have.attr',
-      'aria-selected',
-      'true'
-    );
-    expectGeneratedModelSql();
-    cy.get('[data-slot="canvas-node-workbench-close"]').click();
-    readLiveWorkspaceFile(workingTreePath).then(({ status, body }) => {
-      expect(status).to.equal(200);
-      inspectedRevision = (body as { contentSha256: string }).contentSha256;
-      expect(inspectedRevision).to.match(/^[a-f0-9]{64}$/);
-    });
-    cy.intercept({ method: 'POST', pathname: '/workspace/files/**' }).as('projectCodeWrites');
-    openReadOnlyDbtProjectCodeFile(workingTreePath);
-    cy.get('[data-slot="canvas-code-workspace-surface"]').within(() => {
-      cy.get('button').should(($buttons) => {
-        const labels = [...$buttons].map((button) => button.textContent?.trim());
-        expect(labels).not.to.include.members(['Save', 'Guardar']);
-      });
-      cy.get('[data-testid="monaco-code-viewer"]')
-        .find('.view-lines')
-        .should(($lines) => {
-          const renderedCode = $lines
-            .text()
-            .replace(/\u00a0/g, ' ')
-            .replace(/\s+/g, ' ');
-          expect(renderedCode).to.contain(GENERATED_ORDER_ID_PROJECTION);
-          expect(renderedCode).to.contain(GENERATED_AMOUNT_PROJECTION);
-        });
-      cy.get('[data-testid="monaco-code-viewer"] .view-line').first().click();
-      cy.get('[data-testid="monaco-code-viewer"] textarea.inputarea')
-        .should('have.prop', 'readOnly', true)
-        .and('be.focused');
-      cy.get('[data-testid="monaco-code-viewer"] textarea.inputarea').type(
-        'blocked_generated_code_edit',
-        { force: true, delay: 0 }
-      );
-      cy.get('[data-testid="monaco-code-viewer"] .view-lines').should(
-        'not.contain.text',
-        'blocked_generated_code_edit'
-      );
-    });
-    readLiveWorkspaceFile(workingTreePath).then((response) => {
-      expect(response.status).to.equal(200);
-      const content = String((response.body as { content?: unknown }).content ?? '');
-      expect((response.body as { contentSha256: string }).contentSha256).to.equal(
-        inspectedRevision
-      );
-      expect(content).to.contain(GENERATED_ORDER_ID_PROJECTION);
-      expect(content).to.contain(GENERATED_AMOUNT_PROJECTION);
-    });
-    cy.get('@projectCodeWrites.all').should('have.length', 0);
-    cy.get('[data-slot="canvas-workspace-tab"]')
-      .should('be.visible')
-      .click()
-      .should('have.attr', 'aria-selected', 'true');
-    cy.get('[data-slot="canvas-workspace-surface"]').should('be.visible');
-    cy.get('[data-slot="canvas-code-workspace-surface"]').should('not.be.visible');
-
-    replaceLiveWorkspaceFile(workingTreePath, EXTERNAL_MODEL_SQL);
-    clickPreviewExecutionPlanFromOperationalDrawer();
-    cy.contains(
-      canvasViewCopy.planGraphModelSqlDivergenceMessageTemplate.replace('{path}', workingTreePath),
-      { timeout: 30_000 }
-    ).should('be.visible');
-    cy.get('[data-testid="plan-preview-modal"]').should('not.exist');
-    readLiveWorkspaceFile(workingTreePath).then((response) => {
-      expect(response.status).to.equal(200);
-      expect(String((response.body as { content?: unknown }).content ?? '')).to.equal(
-        EXTERNAL_MODEL_SQL
-      );
-    });
+    openAuthoringCanvas();
+    configurePaymentSource();
+    configurePaymentModel();
+    verifyPlanAndPersistedSql();
+    startAndInspectDbtRun();
+    verifyGeneratedFileIsReadOnly();
+    verifyExternalEditBlocksPreview();
   });
 });

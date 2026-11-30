@@ -60,6 +60,7 @@ Evidence documents that justify or validate relevant changes.
 - [Readable Model SQL](ED-20261116-readable-model-sql.md)
 - [RIGHT and FULL OUTER JOIN end to end](ED-20260919-right-full-join-end-to-end.md)
 - [Scope](ed-20260924-historical-document-test-consumers.md)
+- [Scoped project administration and repository binding](ED-20261129-project-administration.md)
 - [SEMI and ANTI JOIN end to end](ED-20260919-semi-anti-join-end-to-end.md)
 - [Shared source configuration and independent Canvas placements](ED-20261011-source-instance-identity.md)
 - [Single operational workload V1 hard cut](ED-20261004-single-operational-workload-v1.md)

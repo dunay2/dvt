@@ -38,6 +38,7 @@ describe('CanvasNodePortHandle', () => {
       root.render(
         <ReactFlowProvider>
           <CanvasNodePortHandle
+            nodeId="orders"
             kind="source"
             id="orders-output"
             tone="source"
@@ -60,6 +61,7 @@ describe('CanvasNodePortHandle', () => {
       root.render(
         <ReactFlowProvider>
           <CanvasNodePortHandle
+            nodeId="model"
             kind="target"
             id="model-input"
             tone="model"
@@ -87,6 +89,7 @@ describe('CanvasNodePortHandle', () => {
       root.render(
         <ReactFlowProvider>
           <CanvasNodePortHandle
+            nodeId="orders"
             kind="source"
             id="source-output"
             tone="source"
@@ -119,6 +122,7 @@ describe('CanvasNodePortHandle', () => {
       root.render(
         <ReactFlowProvider>
           <CanvasNodePortHandle
+            nodeId="orders"
             kind="source"
             id="column:source:orders:order_id"
             tone="source"
@@ -142,5 +146,31 @@ describe('CanvasNodePortHandle', () => {
     });
 
     expect(onActivate).toHaveBeenCalledTimes(2);
+  });
+
+  it('reveals only the endpoint used by a projected edge', () => {
+    act(() => {
+      root.render(
+        <ReactFlowProvider
+          initialEdges={[
+            {
+              id: 'orders-model',
+              source: 'orders',
+              sourceHandle: 'source',
+              target: 'model',
+              targetHandle: 'target',
+            },
+          ]}
+        >
+          <CanvasNodePortHandle nodeId="orders" kind="source" id="source" />
+          <CanvasNodePortHandle nodeId="model" kind="target" id="target" />
+          <CanvasNodePortHandle nodeId="model" kind="source" id="source" />
+        </ReactFlowProvider>
+      );
+    });
+    const ports = Array.from(
+      container.querySelectorAll<HTMLElement>('[data-slot="canvas-node-port-handle"]')
+    );
+    expect(ports.map((port) => port.dataset.connected)).toEqual(['true', 'true', 'false']);
   });
 });

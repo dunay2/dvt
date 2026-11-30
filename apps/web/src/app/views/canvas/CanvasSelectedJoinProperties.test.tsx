@@ -37,14 +37,14 @@ describe('selected JOIN properties', () => {
       );
     }
     await act(async () => root.render(<Host />));
-    expect(container.querySelector('[aria-label="Comparador de la condición"]')).toBeNull();
-    await act(async () => fireEvent.click(getByLabelText(container, 'Editar condición')));
+    expect(container.querySelector('[data-slot="join-condition-comparator"]')).toBeNull();
+    await act(async () => fireEvent.click(getByLabelText(container, 'Edit condition')));
     await act(async () =>
-      fireEvent.change(getByLabelText(container, 'Comparador de la condición'), {
+      fireEvent.change(getByLabelText(container, 'Condition comparator'), {
         target: { value: 'not_equal' },
       })
     );
-    await act(async () => fireEvent.click(getByText(container, 'Guardar condición')));
+    await act(async () => fireEvent.click(getByText(container, 'Save condition')));
     const reopened = new CanvasRelationAnalysisSession('model');
     reopened.receive(saved);
     expect((await querySelectedJoin(reopened, id, reopened.revision)).conditions).toMatchObject([

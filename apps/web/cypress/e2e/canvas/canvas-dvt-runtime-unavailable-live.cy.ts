@@ -3,7 +3,7 @@
  * capacity is unavailable.
  */
 import {
-  clickPreviewExecutionPlanFromOperationalDrawer,
+  clickPreviewExecutionPlan,
   getVisibleCanvasNode,
   openCanvasNodeOperations,
   selectCanvasClosure,
@@ -45,7 +45,7 @@ describe('DVT runtime-unavailable Canvas boundary live', () => {
       runIdsBefore = runIds;
     });
     selectCanvasClosure(['dvt-transform-1']);
-    clickPreviewExecutionPlanFromOperationalDrawer();
+    clickPreviewExecutionPlan();
 
     cy.wait('@runtimeUnavailablePreview', { timeout: 30_000 })
       .its('response.statusCode')

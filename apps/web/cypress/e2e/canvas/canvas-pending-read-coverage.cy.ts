@@ -247,7 +247,7 @@ function verifyPendingOutputSelectionGestures({
 function editPendingOccurrenceOutputs(rows: string): void {
   cy.get(`${rows} button`).should('not.exist');
   cy.get('[data-canvas-inspector="true"] [data-slot="canvas-relational-edit"]')
-    .should('have.text', 'Edit')
+    .should('have.text', 'Editar')
     .click();
   cy.get(`${rows} [role="checkbox"]`).should('not.exist');
 }
@@ -266,6 +266,17 @@ function preparePendingOccurrenceFixture(): {
   visitWorkbenchCanvas('es');
   openWorkbenchModel();
   return { initialEdges, initialSources };
+}
+
+function savePendingModel(): void {
+  cy.then(() => expect(getE2eApiCalls('/workspace/graph/draft', 'PUT')).to.have.length(0));
+  const status = '[data-slot="canvas-model-save-status"]';
+  cy.get(status).should('not.be.visible');
+  cy.get('[data-slot="canvas-relational-tree-apply"]')
+    .should('have.text', 'Guardar cambios')
+    .and('be.enabled')
+    .click();
+  cy.get(status).should('be.visible').and('have.text', 'Guardado');
 }
 
 describe('Pending Read persistence coverage', () => {
@@ -313,12 +324,10 @@ describe('Pending Read persistence coverage', () => {
     });
     editPendingOccurrenceOutputs(rows);
     cy.get(toggle).should('have.attr', 'data-included', 'true');
-    cy.then(() => expect(getE2eApiCalls('/workspace/graph/draft', 'PUT')).to.have.length(0));
-    cy.get('[data-slot="canvas-relational-tree-apply"]').should('be.enabled').click();
-    cy.wrap(null).should(() =>
-      assertPendingOccurrenceSelection({ selectedId, siblingId, initialEdges, initialSources })
-    );
-    cy.get('[data-slot="canvas-model-save-status"]').should('have.text', 'Sincronizado');
+    savePendingModel();
+    const assertSavedReads = (): void =>
+      assertPendingOccurrenceSelection({ selectedId, siblingId, initialEdges, initialSources });
+    cy.wrap(null).should(assertSavedReads);
     cy.get(`${rows} button`).should('not.exist');
     reopenPendingSelectionWithoutSaving({
       rows,
@@ -327,9 +336,7 @@ describe('Pending Read persistence coverage', () => {
       selectRead,
       readIds: () => ({ selectedId, siblingId }),
     });
-    cy.wrap(null).should(() =>
-      assertPendingOccurrenceSelection({ selectedId, siblingId, initialEdges, initialSources })
-    );
+    cy.wrap(null).should(assertSavedReads);
     connectPendingTerminalJoin(read, () => ({ customerId, selectedId }));
     cy.wrap(null).should(() => {
       assertTerminalPendingOutput({ siblingId, initialEdges });

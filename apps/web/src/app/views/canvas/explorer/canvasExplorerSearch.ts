@@ -1,13 +1,18 @@
 /** Own the searchable, localized text of a project catalogue row. */
 import type { CanvasExplorerItem } from './canvasExplorerItems';
 
-export function canvasExplorerSearchText(item: CanvasExplorerItem, sourceLabel: string): string {
+import type { CanvasResourceLabels } from '../canvasResourceKind';
+
+export function canvasExplorerSearchText(
+  item: CanvasExplorerItem,
+  labels: CanvasResourceLabels
+): string {
   return [
     item.label,
     item.description,
     item.searchText,
     ...(item.details ?? []).map((detail) => detail.value),
-    item.isSource ? sourceLabel : undefined,
+    item.resourceKind && labels[item.resourceKind],
   ]
     .filter(Boolean)
     .join(' ')

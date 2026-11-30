@@ -174,6 +174,14 @@ function DbtNodeComponent(props: NodeProps<DbtFlowNode>) {
       onContextMenuAction={projection.runAction}
       onSelectNode={projection.selectNode}
       onOpenNode={projection.openNode}
+      dataAction={
+        !data.dataActionLabel || data.onOpenSourceDataSample == null ? null : (
+          <CanvasNodeDataAction
+            label={data.dataActionLabel}
+            onExecute={() => data.onOpenSourceDataSample?.(id)}
+          />
+        )
+      }
       onDragOver={(event) => {
         fieldTransfer.onDragOver(event);
         if (!event.defaultPrevented) handleSchemaResourceDragOver(event);
@@ -189,12 +197,6 @@ function DbtNodeComponent(props: NodeProps<DbtFlowNode>) {
       >
         <Renderer {...projection.rendererProps} />
       </PluginContributionBoundary>
-      {data.dataActionLabel == null || data.onOpenSourceDataSample == null ? null : (
-        <CanvasNodeDataAction
-          label={data.dataActionLabel}
-          onExecute={() => data.onOpenSourceDataSample?.(id)}
-        />
-      )}
       {projection.badges.map((badge, index) => (
         <PluginContributionBoundary
           key={`${badge.position}-${badge.text ?? badge.tooltip ?? index}`}

@@ -1,4 +1,5 @@
 import type { DvtSubstraitJoinDataType } from '@dvt/postgres-projection';
+import type { JoinConditionCopy } from './join-condition/copy';
 import { selectStyle } from './join-condition/operandStyles';
 import {
   defaultSemanticWorkbenchJoinLiteralValue,
@@ -6,17 +7,18 @@ import {
   type SemanticWorkbenchJoinFieldOption,
 } from './join-condition/operandDraft';
 export function SemanticWorkbenchJoinOperandEditor(props: {
-  side: 'izquierdo' | 'derecho';
+  side: 'left' | 'right';
+  copy: JoinConditionCopy;
   operand: SemanticWorkbenchJoinOperandDraft;
   dataType: DvtSubstraitJoinDataType;
   fields: readonly SemanticWorkbenchJoinFieldOption[];
   onChange: (operand: SemanticWorkbenchJoinOperandDraft) => void;
 }) {
+  const labels = props.copy[props.side];
+  const slotSide = props.side === 'left' ? 'izquierdo' : 'derecho';
   return (
-    <div data-slot={`semantic-workbench-join-${props.side}-operand`} style={{ marginTop: 9 }}>
-      <div style={{ color: '#94a3b8', fontSize: 9, fontWeight: 700 }}>
-        OPERANDO {props.side.toUpperCase()}
-      </div>
+    <div data-slot={`semantic-workbench-join-${slotSide}-operand`} style={{ marginTop: 9 }}>
+      <div style={{ color: '#94a3b8', fontSize: 9, fontWeight: 700 }}>{labels.title}</div>
       <div
         style={{
           display: 'grid',
@@ -26,7 +28,8 @@ export function SemanticWorkbenchJoinOperandEditor(props: {
         }}
       >
         <select
-          aria-label={`Tipo del operando ${props.side}`}
+          data-join-operand={props.side}
+          aria-label={labels.kind}
           value={props.operand.kind}
           onChange={(event) =>
             props.onChange({
@@ -40,12 +43,12 @@ export function SemanticWorkbenchJoinOperandEditor(props: {
           }
           style={selectStyle}
         >
-          <option value="field">FIELD</option>
-          <option value="literal">VALUE</option>
+          <option value="field">{props.copy.field}</option>
+          <option value="literal">{props.copy.value}</option>
         </select>
         {props.operand.kind === 'field' ? (
           <select
-            aria-label={`Campo del operando ${props.side}`}
+            aria-label={labels.field}
             value={props.operand.fieldId}
             onChange={(event) =>
               props.onChange({ ...props.operand, fieldId: event.currentTarget.value })
@@ -60,13 +63,13 @@ export function SemanticWorkbenchJoinOperandEditor(props: {
           </select>
         ) : (
           <input
-            aria-label={`Valor literal del operando ${props.side}`}
-            title={`Literal tipado como ${props.dataType}.`}
+            aria-label={labels.value}
+            title={props.copy.literalHint(props.dataType)}
             value={props.operand.rawValue}
             onChange={(event) =>
               props.onChange({ ...props.operand, rawValue: event.currentTarget.value })
             }
-            placeholder={`VALUE · ${props.dataType}`}
+            placeholder={`${props.copy.value} · ${props.dataType}`}
             style={selectStyle}
           />
         )}

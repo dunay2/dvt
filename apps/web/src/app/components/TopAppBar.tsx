@@ -11,7 +11,7 @@ import { resolveShellNavigationDisposition } from '../shell/shellNavigationDispo
 import { usePlatformConnectionStore } from '../stores/platformConnectionStore';
 import { useUiLayoutStore } from '../stores/uiLayoutStore';
 import { useApplicationLanguageStore } from '../stores/applicationLanguageStore';
-import { CanvasWorkspaceTopBarIdentity } from '../views/canvas/CanvasWorkspaceMenuControls';
+import { CanvasWorkspaceTopBarIdentity } from '../views/canvas/CanvasWorkspaceTopBarIdentity';
 import { topAppBarClasses } from './shell/chrome';
 import { resolveShellTopBarCopy } from './shell/copy';
 import { useOperationalDrawerContributionStore } from './shell/operationalDrawerContributionStore';

@@ -48,9 +48,9 @@ describe('exact JOIN predicate selection', () => {
         </RelationAnalysisTestHost>
       )
     );
-    await act(async () => fireEvent.click(getByLabelText(container, 'Editar condición')));
+    await act(async () => fireEvent.click(getByLabelText(container, 'Edit condition')));
     await act(async () =>
-      fireEvent.change(getByLabelText(container, 'Comparador de la condición'), {
+      fireEvent.change(getByLabelText(container, 'Condition comparator'), {
         target: { value: 'not_equal' },
       })
     );
@@ -63,11 +63,11 @@ describe('exact JOIN predicate selection', () => {
     const copy = resolveCanvasSemanticEditorCopy(useApplicationLanguageStore.getState().language);
     expect(container.querySelector<HTMLTextAreaElement>('textarea')?.value).toContain('NOT_EQUAL');
     expect(container.textContent).toContain(copy.derivedOutput.functions);
-    expect(container.querySelector('[aria-label="Comparador de la condición"]')).toBeNull();
+    expect(container.querySelector('[data-slot="join-condition-comparator"]')).toBeNull();
     expect(writes).not.toHaveBeenCalled();
     await act(async () => fireEvent.click(getByText(container, copy.joinFormula.cancel)));
     expect(
-      container.querySelector<HTMLSelectElement>('[aria-label="Comparador de la condición"]')?.value
+      container.querySelector<HTMLSelectElement>('[data-slot="join-condition-comparator"]')?.value
     ).toBe('not_equal');
     expect(writes).not.toHaveBeenCalled();
     expect(encodeDvtSubstraitSemanticDocument(document)).toEqual(before);
@@ -94,7 +94,7 @@ describe('exact JOIN predicate selection', () => {
       );
     }
     await act(async () => root.render(<Host />));
-    await act(async () => fireEvent.click(getByLabelText(container, 'Editar condición')));
+    await act(async () => fireEvent.click(getByLabelText(container, 'Edit condition')));
     await act(async () =>
       container
         .querySelector<HTMLButtonElement>('[data-slot="join-condition-formula-edit"]')!
@@ -158,7 +158,7 @@ describe('exact JOIN predicate selection', () => {
         </RelationAnalysisTestHost>
       );
       await act(async () => root.render(render(false)));
-      await act(async () => fireEvent.click(getByLabelText(container, 'Editar condición')));
+      await act(async () => fireEvent.click(getByLabelText(container, 'Edit condition')));
       if (reason === 'read-only') await act(async () => root.render(render(true)));
       else
         await act(async () =>
@@ -213,9 +213,9 @@ describe('exact JOIN predicate selection', () => {
       );
     }
     await act(async () => root.render(<Host />));
-    await act(async () => fireEvent.click(getByLabelText(container, 'Editar condición')));
+    await act(async () => fireEvent.click(getByLabelText(container, 'Edit condition')));
     await act(async () =>
-      fireEvent.change(getByLabelText(container, 'Comparador de la condición'), {
+      fireEvent.change(getByLabelText(container, 'Condition comparator'), {
         target: { value: 'not_equal' },
       })
     );
@@ -244,13 +244,13 @@ describe('exact JOIN predicate selection', () => {
       )?.disabled
     ).toBe(true);
     expect(
-      container.querySelector<HTMLSelectElement>('[aria-label="Comparador de la condición"]')?.value
+      container.querySelector<HTMLSelectElement>('[data-slot="join-condition-comparator"]')?.value
     ).toBe('not_equal');
     expect(writes).not.toHaveBeenCalled();
-    await act(async () => fireEvent.click(getByLabelText(container, 'Cerrar editor')));
+    await act(async () => fireEvent.click(getByLabelText(container, 'Close editor')));
     expect(container.querySelector('[role="alert"]')).toBeNull();
     await act(async () =>
-      container.querySelector<HTMLButtonElement>('[aria-label="Editar condición"]')!.click()
+      container.querySelector<HTMLButtonElement>('[data-slot="join-condition-edit"]')!.click()
     );
     expect(
       container.querySelector<HTMLButtonElement>('[data-slot="join-condition-formula-edit"]')
@@ -294,7 +294,7 @@ describe('exact JOIN predicate selection', () => {
     expect(
       container.querySelector('[data-slot="dvt-substrait-join-predicate-editors"]')
     ).toBeNull();
-    expect(container.querySelector('[aria-label="Editar condición"]')).toBeNull();
+    expect(container.querySelector('[data-slot="join-condition-edit"]')).toBeNull();
     expect(writes).toBe(0);
     expect(encodeDvtSubstraitSemanticDocument(document)).toEqual(before);
     session.dispose();
@@ -324,14 +324,14 @@ describe('exact JOIN predicate selection', () => {
         );
       }
       await act(async () => root.render(<Host />));
-      expect(container.querySelector('[aria-label="Comparador de la condición"]')).toBeNull();
-      await act(async () => fireEvent.click(getByLabelText(container, 'Editar condición')));
+      expect(container.querySelector('[data-slot="join-condition-comparator"]')).toBeNull();
+      await act(async () => fireEvent.click(getByLabelText(container, 'Edit condition')));
       await act(async () =>
-        fireEvent.change(getByLabelText(container, 'Comparador de la condición'), {
+        fireEvent.change(getByLabelText(container, 'Condition comparator'), {
           target: { value: 'not_equal' },
         })
       );
-      await act(async () => fireEvent.click(getByText(container, 'Guardar condición')));
+      await act(async () => fireEvent.click(getByText(container, 'Save condition')));
       const reopened = new CanvasRelationAnalysisSession('model');
       reopened.receive(
         decodeDvtSubstraitSemanticDocument(encodeDvtSubstraitSemanticDocument(saved))

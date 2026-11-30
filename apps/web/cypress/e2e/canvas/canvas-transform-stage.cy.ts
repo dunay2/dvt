@@ -11,6 +11,7 @@ import { decodeDvtSubstraitSemanticDocument } from '../../../src/app/views/canva
 import { readCanvasTransformDependencyModel } from '../../../src/app/views/canvas/canvasTransformDependencyModel';
 import { transformExpressionDependencies } from '../../../src/app/views/canvas/canvasTransformExpressionReferences';
 import { getE2eApiCalls } from '../../support/e2eApiStub';
+import { assertModelDraftIsDurable } from '../../support/modelPersistence';
 import {
   connectWorkbenchProducer,
   visitWorkbenchCanvas,
@@ -91,7 +92,7 @@ function reopenTransformDependencyAndRejectCycle({
 }): void {
   revisitWorkbenchCanvas();
   openWorkbenchModel(modelId);
-  cy.get('[data-slot="canvas-model-save-status"]').should('have.text', 'Synced');
+  assertModelDraftIsDurable();
   cy.get(card)
     .should('have.length', 1)
     .should(($card) => expect($card.attr('data-relation-id')).to.equal(readState().relationId))
@@ -203,7 +204,7 @@ function editTransformProducerFormula({
   cy.wrap(null).should(() =>
     expect(writes().length, 'one direct save for the producer edit').to.equal(readBefore() + 3)
   );
-  cy.get('[data-slot="canvas-model-save-status"]').should('have.text', 'Synced');
+  assertModelDraftIsDurable();
 }
 
 function authorDependentTransformFormulas({
@@ -249,7 +250,7 @@ function authorDependentTransformFormulas({
         readBefore() + ordinal + 1
       )
     );
-    cy.get('[data-slot="canvas-model-save-status"]').should('have.text', 'Synced');
+    assertModelDraftIsDurable();
     cy.contains(`${inspector} [data-slot="canvas-derived-output"] span`, new RegExp(`^${alias}$`))
       .closest('[data-slot="canvas-derived-output"]')
       .invoke('attr', 'data-field-id')
@@ -327,7 +328,7 @@ describe('Semantic dataset Transform', () => {
     cy.wrap(null).should(() =>
       expect(getE2eApiCalls('/workspace/graph/draft', 'PUT').length).to.be.greaterThan(writes)
     );
-    cy.get('[data-slot="canvas-model-save-status"]').should('contain.text', 'Synced');
+    assertModelDraftIsDurable();
     revisitWorkbenchCanvas();
     openModel();
     cy.get(card).click();
@@ -363,7 +364,7 @@ describe('Semantic dataset Transform', () => {
     stubWorkbenchScenario('projection');
     visitWorkbenchCanvas();
     openWorkbenchModel(modelId);
-    cy.get('[data-slot="canvas-model-save-status"]').should('have.text', 'Synced');
+    assertModelDraftIsDurable();
     cy.then(() => {
       before = writes().length;
     });

@@ -13,6 +13,7 @@ import { decodeDvtSubstraitSemanticDocument } from '../../../src/app/views/canva
 import { resolveCanvasSemanticEditorCopy } from '../../../src/app/views/canvas/canvasSemanticEditorCopy';
 import { operatorFormCopy } from '../../../src/app/views/canvas/relational-operator-form/operatorFormCopy';
 import { getE2eApiCalls } from '../../support/e2eApiStub';
+import { assertModelDraftIsDurable } from '../../support/modelPersistence';
 import {
   connectWorkbenchProducer,
   dragWorkbenchSource,
@@ -113,7 +114,7 @@ describe('measure-pipeline', () => {
         expect(schemas.get(index.rootId)?.at(-1)?.type.kind.case).to.equal('i64');
         expect(index.relations.get(root.inputs[0]!)?.relation.relType.case).to.equal('aggregate');
       });
-      cy.get('[data-slot="canvas-model-save-status"]').should('have.text', 'Synced');
+      assertModelDraftIsDurable();
       let savedWriteCount = 0;
       cy.then(() => {
         savedWriteCount = getE2eApiCalls('/workspace/graph/draft', 'PUT').length;
@@ -237,7 +238,7 @@ describe('measure-pipeline', () => {
           ).to.deep.equal(['country']);
         }
       });
-      cy.get('[data-slot="canvas-model-save-status"]').should('have.text', 'Synced');
+      assertModelDraftIsDurable();
       cy.get('[data-slot="canvas-model-tab-close"]').click();
       revisitWorkbenchCanvas();
       openWorkbenchModel(model);

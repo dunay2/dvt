@@ -1,4 +1,4 @@
-import { openCanvasContextMenuAt, revealOperationalDrawer } from '../canvasExecutionSelection';
+import { openCanvasContextMenuAt } from '../canvasExecutionSelection';
 import { getE2eApiCalls, waitForE2eApiCall } from '../e2eApiStub';
 import { pressNativeKey } from '../nativeKeyboard';
 import { assertNoSeriousAccessibilityViolations } from '../shellWorkbench/accessibilityAssertions';
@@ -188,14 +188,7 @@ function assertNarrowCodeReturnsToCanvas(): void {
 }
 
 function assertNarrowOperationalDrawerControls(): void {
-  revealOperationalDrawer();
-  cy.get('[data-slot="bottom-operational-drawer-tabs"]')
-    .should('have.attr', 'aria-label', 'Cajón operativo del Canvas')
-    .and(($tabList) => {
-      const element = $tabList.get(0);
-      expect(element.scrollWidth).to.be.at.most(element.clientWidth);
-    });
-  cy.get('[data-slot="bottom-operational-drawer-tab"]').should('have.length', 1);
+  cy.get('[data-slot="bottom-operational-drawer"]').should('not.exist');
   cy.get('#shell-operational-problems')
     .should('have.attr', 'aria-label')
     .and('match', /^Problemas \([1-9]\d*\)$/u);
@@ -207,18 +200,9 @@ function assertNarrowOperationalDrawerControls(): void {
   cy.get('[data-slot="shell-operational-workspace"][data-view="log"]').should('be.visible');
   cy.get('#shell-operational-log').click();
   cy.get('[data-slot="canvas-workspace-surface"]').should('be.visible');
-  cy.get('[data-slot="bottom-operational-drawer-tab"][data-tab="preview"]')
-    .should('have.attr', 'aria-selected', 'true')
-    .and('have.attr', 'tabindex', '0');
+  cy.get('[data-slot="bottom-operational-drawer"]').should('not.exist');
   assertViewportHasNoGlobalHorizontalOverflow(390);
-  assertNoSeriousAccessibilityViolations('[data-slot="bottom-operational-drawer"]');
-  cy.get('[data-tab-close="preview"]').click();
-  cy.get('[data-slot="bottom-operational-drawer-tab"][data-tab="preview"]').should('not.exist');
-  cy.get('[data-slot="bottom-operational-drawer-restore"]').click();
-  cy.get('[data-restore-tab="preview"]').should('be.visible').click();
-  cy.get('[data-slot="bottom-operational-drawer-tab"][data-tab="preview"]')
-    .should('be.visible')
-    .and('have.attr', 'aria-selected', 'true');
+  assertNoSeriousAccessibilityViolations('[data-slot="shell-top-bar"]');
 }
 
 function assertNarrowCanvasPropertiesCancel(): void {

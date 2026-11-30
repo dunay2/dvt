@@ -16,9 +16,6 @@ export const dvtCanvasSurfaceStrategy: CanvasSurfaceStrategy = {
     openedFrom: ['click', 'double-click'],
     sections: ['properties', 'columns', 'inputs-outputs', 'sql', 'sink', 'preview', 'runs'],
   },
-  operationalDrawer: {
-    ...contextualCanvasOperationalDrawerPolicy,
-    tabs: [...contextualCanvasOperationalDrawerPolicy.tabs, 'semantic'],
-  },
+  operationalDrawer: contextualCanvasOperationalDrawerPolicy,
   globalNavigation: contextualCanvasGlobalNavigationPolicy,
 };

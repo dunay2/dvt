@@ -53,6 +53,7 @@ export type DraftAttemptRefs = {
 
 export type CanvasCurrentDraftPayloadDto = {
   persistedNodePositions: CanvasNodePositions;
+  newCardPositions?: CanvasNodePositions;
   draftSession: CanvasDraftSession;
   canvasDocument: NonNullable<CanvasAuthoringDraftReadModel['record']>['draft']['canvas'] | null;
   baselineDraft: WorkspaceGraphAuthoringDraft | null;
@@ -75,6 +76,7 @@ export type CanvasDraftLifecycleSessionDto = {
   setDraftSession: Dispatch<SetStateAction<CanvasDraftSession>>;
   canonicalSnapshot: CanvasDraftLifecycleCanonicalSnapshot;
   persistedNodePositions: CanvasNodePositions;
+  newCardPositions?: CanvasNodePositions;
   setCanvasNodePositions: (workspaceLayoutKey: string, positions: CanvasNodePositions) => void;
 };
 
@@ -156,7 +158,7 @@ export type CanvasDraftLifecycle = {
   >;
   reloadLatestDraft: () => void;
   handleCreateCanvasDocument: (command: CanvasCreateCanvasDocumentCommand) => Promise<void>;
-  handleSelectCanvasDocument: (canvasId: string) => Promise<void>;
+  handleSelectCanvasDocument: (canvasId: string, onSelected?: () => void) => Promise<void>;
   canCreateCanvasDocument: boolean;
   canExportProjectSnapshot: boolean;
   canImportProjectSnapshot: boolean;

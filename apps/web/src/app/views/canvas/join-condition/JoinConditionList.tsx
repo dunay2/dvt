@@ -4,12 +4,16 @@ import { Button } from '../../../components/ui/button';
 import type { SemanticWorkbenchJoinConditionRow } from './conditionRows';
 import type { ComparisonRow } from './conditionDraft';
 
+import type { JoinConditionCopy } from './copy';
+
 export function JoinConditionList({
+  copy,
   rows,
   activeKey = null,
   onEdit,
   onRemove,
 }: Readonly<{
+  copy: JoinConditionCopy;
   rows: readonly SemanticWorkbenchJoinConditionRow[];
   activeKey?: string | null;
   onEdit?: (row: ComparisonRow) => void;
@@ -18,7 +22,7 @@ export function JoinConditionList({
   const canRemove = rows.filter((row) => row.kind === 'comparison').length > 1;
   return (
     <div className="mt-2 grid gap-1 text-xs">
-      {rows.length === 0 ? <p className="text-(--text-muted)">Sin condiciones.</p> : null}
+      {rows.length === 0 ? <p className="text-(--text-muted)">{copy.empty}</p> : null}
       {rows.map((row, index) =>
         row.kind === 'comparison' ? (
           <div
@@ -36,8 +40,9 @@ export function JoinConditionList({
                 type="button"
                 variant="ghost"
                 size="icon"
-                aria-label="Editar condición"
-                title="Editar condición"
+                data-slot="join-condition-edit"
+                aria-label={copy.edit}
+                title={copy.edit}
                 onClick={() => onEdit(row)}
               >
                 <Pencil size={12} aria-hidden />
@@ -48,8 +53,8 @@ export function JoinConditionList({
                 type="button"
                 variant="ghost"
                 size="icon"
-                aria-label="Eliminar condición"
-                title="Eliminar condición"
+                aria-label={copy.remove}
+                title={copy.remove}
                 onClick={() => onRemove(row.conditionKey)}
               >
                 <Trash2 size={12} aria-hidden />

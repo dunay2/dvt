@@ -17,6 +17,7 @@ import {
   stubE2eJsonApi,
   waitForE2eApiCall,
 } from '../../support/e2eApiStub';
+import { assertModelDraftIsDurable } from '../../support/modelPersistence';
 import {
   openWorkbenchModel,
   editWorkbenchInspector,
@@ -126,7 +127,7 @@ function composeProjection(nodeId: string, sourceLabel: string): void {
   });
   cy.get('[data-slot="canvas-relational-tree-apply"]').should('be.enabled').click();
   cy.wrap(null).should(() => expect(writes()).to.have.length(before + 1));
-  cy.get('[data-slot="canvas-model-save-status"]').should('have.text', 'Synced');
+  assertModelDraftIsDurable();
   cy.get(project).should('have.length', 1).click();
   cy.get(inspector).should('be.visible');
   editWorkbenchInspector(inspector);
@@ -145,7 +146,7 @@ function addFormula(alias: string, formula: string): void {
   cy.get(form).find('button[type="submit"]').should('be.enabled').click();
   cy.get(form).should('not.exist');
   cy.wrap(null).should(() => expect(writes()).to.have.length(before + 1));
-  cy.get('[data-slot="canvas-model-save-status"]').should('have.text', 'Synced');
+  assertModelDraftIsDurable();
 }
 
 function expectDirectAlias({
@@ -192,7 +193,7 @@ function renameOutput(name: string, alias: string): void {
   });
   cy.get(row).find('input').clear().type(alias).should('have.value', alias).blur();
   cy.wrap(null).should(() => expect(writes()).to.have.length(before + 1));
-  cy.get('[data-slot="canvas-model-save-status"]').should('have.text', 'Synced');
+  assertModelDraftIsDurable();
   cy.get(inspector)
     .find(`[data-slot="relation-output-toggle"][data-field-name="${alias}"]`)
     .closest('[data-slot="relation-output-field"]')
@@ -279,7 +280,7 @@ describe('Canvas calculated-column authoring', () => {
     const status = `${inspector} [data-slot="relation-output-toggle"][data-field-name="status"]`;
     cy.get(status).should('have.attr', 'data-included', 'true').click();
     cy.get(status).should('have.attr', 'data-included', 'false');
-    cy.get('[data-slot="canvas-model-save-status"]').should('have.text', 'Synced');
+    assertModelDraftIsDurable();
     cy.then(() =>
       expect(savedModel('model-orders').outputs.map((field) => field.displayName)).not.to.include(
         'status'
@@ -291,7 +292,7 @@ describe('Canvas calculated-column authoring', () => {
     });
     cy.get(status).should('be.enabled').click();
     cy.wrap(null).should(() => expect(writes()).to.have.length(before + 1));
-    cy.get('[data-slot="canvas-model-save-status"]').should('have.text', 'Synced');
+    assertModelDraftIsDurable();
     renameOutput('status', 'status_alias');
     cy.then(() => {
       expectDirectAlias({ nodeId: 'model-orders', alias: 'status_alias', inputName: 'status' });
@@ -376,8 +377,8 @@ describe('Canvas calculated-column authoring', () => {
     cy.contains(modelTab, primaryModel).should('have.attr', 'aria-selected', 'true');
     cy.get('[data-slot="canvas-model-toolbar"]').within(() => {
       cy.get('button[aria-label="Open Model SQL"]').should('have.attr', 'aria-expanded', 'false');
-      cy.contains('button', /^Apply$/).should('not.exist');
-      cy.contains('button', /^Cancel$/).should('not.exist');
+      cy.get('[data-slot="canvas-relational-tree-apply"]').should('not.exist');
+      cy.get('[data-slot="canvas-relational-tree-cancel"]').should('not.exist');
     });
 
     cy.get(canvasTab).click().should('have.attr', 'aria-selected', 'true');

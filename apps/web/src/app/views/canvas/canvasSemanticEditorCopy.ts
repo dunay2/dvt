@@ -8,11 +8,17 @@ import {
 const en = {
   joinRecovery: {
     action: 'Reconfigure JOIN',
+    initialAction: 'Configure condition',
+    initialHint: 'Configure the condition that matches rows from these inputs.',
     hint: 'The inputs changed. Configure a new condition for the current inputs. The saved configuration is kept until you apply; Cancel restores it.',
     failed:
       'The JOIN could not be reconfigured. Check that both inputs are available, use the same connection and have compatible fields.',
   },
   stagedAnalysis: {
+    'incompatible-fields':
+      'The JOIN needs a field of the same data type on both sides. Publish the keys with a supported common type, such as text or bigint, or connect a different input.',
+    'invalid-inputs':
+      'An input has an invalid definition. Review its output before configuring this JOIN.',
     'missing-input':
       'This operation has an unavailable input. Reconnect its Source or Model before editing.',
     'mixed-connections':
@@ -54,7 +60,7 @@ const en = {
   openEditorAction: 'Open semantic editor',
   model: 'Relational transformation',
   applied: 'Applied version',
-  draft: 'Unapplied changes',
+  draft: 'Unsaved changes',
   preview: 'Preview data',
   refresh: 'Refresh preview',
   dataQueriedAtLabel: 'Queried at',
@@ -64,8 +70,7 @@ const en = {
   previewEmpty: 'Run a preview to explore this model’s rows.',
   operationPreviewRecords: '{count}/{limit} records',
   operationPreviewEmpty: 'Preview the output of this operation.',
-  operationPreviewUnapplied:
-    'Save the condition and apply the composition to preview this revision.',
+  operationPreviewUnapplied: 'Complete the operation and save your changes to preview its data.',
   operationPreviewOutsideOutputPlan:
     'This operation is not part of the model’s output plan. Only operations included in that plan can currently be previewed.',
   operationPreviewFailed:
@@ -86,8 +91,8 @@ const en = {
   noModel: 'Connect a source and compose an operation to start.',
   leaveTitle: 'Keep your changes?',
   leaveDescription:
-    'This operation has unapplied changes. Apply them to the model or discard them before leaving.',
-  apply: 'Apply and continue',
+    'Save your changes to resume editing this model later. You can save an unfinished model.',
+  apply: 'Save and continue',
   discard: 'Discard changes',
   stay: 'Keep editing',
   resources: 'Resources',
@@ -203,11 +208,17 @@ const en = {
 const es: typeof en = {
   joinRecovery: {
     action: 'Reconfigurar JOIN',
+    initialAction: 'Configurar condición',
+    initialHint: 'Configura la condición que relaciona las filas de ambas entradas.',
     hint: 'Las entradas cambiaron. Configura una condición nueva para las entradas actuales. La configuración guardada se conserva hasta aplicar; Cancelar la recupera.',
     failed:
       'No se pudo reconfigurar el JOIN. Comprueba que ambas entradas estén disponibles, usen la misma conexión y tengan campos compatibles.',
   },
   stagedAnalysis: {
+    'incompatible-fields':
+      'El JOIN necesita un campo del mismo tipo en cada entrada. Publica las claves con un tipo compatible, como text o bigint, o conecta otra entrada.',
+    'invalid-inputs':
+      'Una entrada tiene una definición no válida. Revisa su salida antes de configurar el JOIN.',
     'missing-input':
       'Esta operación tiene una entrada no disponible. Reconecta su origen o modelo antes de editar.',
     'mixed-connections':
@@ -252,7 +263,7 @@ const es: typeof en = {
   openEditorAction: 'Abrir editor semántico',
   model: 'Transformación relacional',
   applied: 'Versión aplicada',
-  draft: 'Cambios sin aplicar',
+  draft: 'Cambios sin guardar',
   preview: 'Vista previa de datos',
   refresh: 'Actualizar vista previa',
   dataQueriedAtLabel: 'Consultado a las',
@@ -262,8 +273,7 @@ const es: typeof en = {
   previewEmpty: 'Ejecuta una vista previa para explorar las filas del modelo.',
   operationPreviewRecords: '{count}/{limit} registros',
   operationPreviewEmpty: 'Previsualiza la salida de esta operación.',
-  operationPreviewUnapplied:
-    'Guarda la condición y aplica la composición para previsualizar esta revisión.',
+  operationPreviewUnapplied: 'Completa la operación y guarda los cambios para ver sus datos.',
   operationPreviewOutsideOutputPlan:
     'Esta operación no forma parte del plan de salida del modelo. Actualmente solo pueden previsualizarse las operaciones incluidas en ese plan.',
   operationPreviewFailed:
@@ -287,15 +297,15 @@ const es: typeof en = {
   noModel: 'Conecta una fuente y compón una operación para empezar.',
   leaveTitle: '¿Qué hacemos con tus cambios?',
   leaveDescription:
-    'Esta operación tiene cambios sin aplicar. Aplícalos al modelo o descártalos antes de salir.',
-  apply: 'Aplicar y continuar',
+    'Guarda tus cambios para retomar la edición más tarde. Puedes guardar el modelo aunque esté incompleto.',
+  apply: 'Guardar y continuar',
   discard: 'Descartar cambios',
   stay: 'Seguir editando',
   resources: 'Recursos',
   search: 'Buscar fuentes…',
   noMatches: 'No hay fuentes que coincidan.',
   noCompatibleJoinFields: 'No hay campos compatibles con esta selección.',
-  edit: 'Edit',
+  edit: 'Editar',
   selectedFieldsOnly: 'Solo seleccionados',
   editConditions: 'Editar condiciones',
   expand: 'Detalles',

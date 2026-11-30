@@ -2,7 +2,7 @@
  * Owned concern: execute the authenticated CreateProject command.
  */
 import { TenantId, type AuthenticatedPrincipal } from '../../domain/auth/types.js';
-import type { IAccessDecisionService } from '../ports/accessDecision.js';
+import { AUTHORIZATION_ACTION_NAME, type IAccessDecisionService } from '../ports/accessDecision.js';
 import type {
   CreateProjectCommand,
   CreateProjectOutcome,
@@ -43,6 +43,10 @@ export class CreateProjectUseCase {
         ...command,
         principal,
         defaultEnvironmentId: PROJECT_ONBOARDING_POLICY.defaultEnvironmentId,
+        creatorProjectActions: [
+          ...PROJECT_ONBOARDING_POLICY.creatorWorkspaceActions,
+          AUTHORIZATION_ACTION_NAME.projectUpdate,
+        ],
         creatorWorkspaceActions: PROJECT_ONBOARDING_POLICY.creatorWorkspaceActions,
       },
       (effectiveAccess) =>

@@ -8,7 +8,7 @@
 import type { DbtProjectGraphProjection } from '@dvt/contracts';
 
 import {
-  clickPreviewExecutionPlanFromOperationalDrawer,
+  clickPreviewExecutionPlan,
   selectCanvasClosure,
 } from '../../support/canvasExecutionSelection';
 import {
@@ -200,7 +200,7 @@ describe('Run controls live protected runtime', () => {
     inspectLongRunningModel();
     selectCanvasClosure([MODEL_ID]);
     cy.intercept('POST', '**/plans/preview').as('runControlsPreview');
-    clickPreviewExecutionPlanFromOperationalDrawer();
+    clickPreviewExecutionPlan();
     cy.wait('@runControlsPreview').its('response.statusCode').should('equal', 200);
     cy.get('[data-testid="plan-preview-modal"]').should('be.visible');
     cy.get('[data-slot="plan-preview-start-run"]').should('be.enabled').click();

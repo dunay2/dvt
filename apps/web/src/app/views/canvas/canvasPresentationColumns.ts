@@ -3,7 +3,19 @@ import type {
   CanvasNodeColumnTruth,
   CanvasNodePresentationColumn,
 } from '../../components/canvas/canvasNodePresentationTruth.contract';
+import type { CoreNodeRole } from '../../types/canonical';
 import { projectTransformColumnsInStableOrder } from './canvasTransformColumnOrderProjection';
+
+export function publishedCanvasFieldId(
+  role: CoreNodeRole,
+  column: CanvasNodePresentationColumn
+): string | undefined {
+  return role === 'input' ? (column.sourceFieldName ?? column.name) : column.reference;
+}
+
+export function canvasColumnPublicationAvailable(columns: CanvasNodeColumnTruth): boolean {
+  return columns.state !== 'pending' && columns.state !== 'unavailable';
+}
 
 export function canvasColumnTruth(
   declared: readonly CanvasNodePresentationColumn[],

@@ -77,7 +77,9 @@ export function useCanvasRelationalTreeWorkbenchHandle(
 ): CanvasRelationalTreeWorkbenchHandle {
   const { session } = model;
   const lifetime = useCanvasDraftCommandLifetime();
-  const editInFlight = lifetime.applying || directEdit.pending;
+  const editInFlight =
+    lifetime.applying || directEdit.pending || session.sourceOutputInitialization.pending;
+  const canApply = canApplyDraft(model, pendingCondition, editInFlight);
   const accept = (selectedId: string | null) => {
     if (selectedId != null) onAppliedSelection?.(selectedId);
     onSettled?.();
@@ -85,9 +87,10 @@ export function useCanvasRelationalTreeWorkbenchHandle(
   const handle = {
     hasUnappliedChanges: editInFlight || hasUnappliedDraft(session, pendingCondition),
     applying: lifetime.applying,
-    canApply: canApplyDraft(model, pendingCondition, editInFlight),
+    canApply,
     applyRejection: session.applyRejection,
     apply: () => {
+      if (!canApply) return unavailableApply;
       const selectedId = session.staged.selectedId ?? session.occurrences.selectedId;
       return (
         lifetime.run(

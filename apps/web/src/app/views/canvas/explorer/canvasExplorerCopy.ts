@@ -5,6 +5,8 @@
  * @consequence Navigation never invents domain statuses.
  * @version 1.0.0
  */
+import { canvasResourceLabels } from '../canvasResourceKind';
+
 const en = {
   navigation: 'Canvas explorer',
   elements: 'Elements',
@@ -14,7 +16,7 @@ const en = {
   search: 'Search models…',
   empty: 'No models yet.',
   noMatches: 'No matching models.',
-  source: 'Source',
+  ...canvasResourceLabels.en,
   sql: 'SQL',
   unpublishedDefinition: 'Draft · no published SQL definition',
   connections: 'Connections',
@@ -41,11 +43,9 @@ const en = {
   collapse: 'Collapse explorer',
   close: 'Close explorer',
   models: 'Models',
-  canvases: 'Canvases',
   addCanvas: 'Add canvas',
   canvasName: 'Canvas name',
   createCanvas: 'Create',
-  cancelCanvas: 'Cancel',
   modelInputs: 'Model inputs',
   chooseModelContext: 'Choose a Model block',
   modelContextDescription:
@@ -63,7 +63,7 @@ const es: typeof en = {
   search: 'Buscar modelos…',
   empty: 'Todavía no hay modelos.',
   noMatches: 'No hay coincidencias.',
-  source: 'Fuente',
+  ...canvasResourceLabels.es,
   sql: 'SQL',
   unpublishedDefinition: 'Borrador · sin definición SQL publicada',
   connections: 'Conexiones',
@@ -91,11 +91,9 @@ const es: typeof en = {
   collapse: 'Plegar explorador',
   close: 'Cerrar explorador',
   models: 'Modelos',
-  canvases: 'Canvas',
   addCanvas: 'Añadir canvas',
   canvasName: 'Nombre del canvas',
   createCanvas: 'Crear',
-  cancelCanvas: 'Cancelar',
   modelInputs: 'Entradas del modelo',
   chooseModelContext: 'Elegir un bloque del modelo',
   modelContextDescription:

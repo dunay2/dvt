@@ -6,8 +6,8 @@
  */
 import {
   Controls,
-  MiniMap,
   ReactFlow,
+  MiniMap,
   type Edge,
   type MiniMapProps,
   type Node,
@@ -27,6 +27,10 @@ import { GraphNodeHealthPopoverView } from '../../plugins/graph/GraphNodeHealthP
 import type { GraphNodeOperationalDetail } from '../../plugins/graph/graphNodeCardStrategyContracts';
 import { resolveNodeKindRegistration } from '../../plugins/nodeTypeRegistry';
 import type { CanvasHexColor } from './canvasPalette';
+import {
+  CanvasMeasuredColumnPorts,
+  useMeasuredColumnEdges,
+} from '../../components/canvas/canvasMeasuredColumnPorts';
 import { CanvasContextMenuView } from './CanvasContextMenuView';
 import { CanvasGraphFilterControl } from './CanvasGraphFilterControl';
 import { CanvasGraphSearchControl } from './CanvasGraphSearchControl';
@@ -148,6 +152,7 @@ function CanvasViewportReactFlowSurface({
   onCloseGraphFilter,
   copy,
 }: CanvasReactFlowSurfaceProps): JSX.Element {
+  const columnPorts = useMeasuredColumnEdges(edges);
   const algebraicDrop = useCanvasAlgebraicDrop(nodesWithImpact, canEditEdges);
   const dragFrames = useCanvasViewportDragFrames(algebraicDrop.nodes, onNodesChange);
   const interaction = resolveCanvasViewportInteraction(canDeleteWithKeyboard);
@@ -212,57 +217,59 @@ function CanvasViewportReactFlowSurface({
         }
       }}
     >
-      <ReactFlow
-        {...interaction.flow}
-        nodes={dragFrames.nodes}
-        edges={edges}
-        onNodesChange={canMoveNodes ? dragFrames.onNodesChange : undefined}
-        onEdgesChange={canEditEdges ? onEdgesChange : undefined}
-        onConnect={canEditEdges ? onConnect : undefined}
-        onReconnect={canEditEdges ? onReconnect : undefined}
-        onPaneClick={handlePaneClick}
-        onNodeDragStart={handleNodeDragStart}
-        onNodeDrag={handleNodeDrag}
-        onNodeDragStop={handleNodeDragStop}
-        nodeTypes={nodeTypes}
-        edgeTypes={CANVAS_EDGE_TYPES}
-        nodesDraggable={canMoveNodes}
-        nodesConnectable={canEditEdges}
-        snapToGrid={canvasSnapToGrid}
-        snapGrid={[gridSize, gridSize]}
-        nodesFocusable={canSelectNodes}
-        edgesFocusable={canEditEdges}
-        edgesReconnectable={canEditEdges}
-        elementsSelectable={canSelectNodes}
-        disableKeyboardA11y={!canSelectNodes}
-        fitView={viewport == null}
-        fitViewOptions={CANVAS_FIT_VIEW_OPTIONS}
-        minZoom={0.35}
-        defaultViewport={viewport ?? undefined}
-        onMoveEnd={function onMoveEndHandler(event, nextViewport) {
-          if (event != null) {
-            onViewportChange(nextViewport);
-          }
-        }}
-        onDrop={onDrop}
-        onDragOver={onDragOver}
-        onEdgeContextMenu={handleEdgeContextMenu}
-        className={`${styles.flow} ${interactionStyles.surface}`}
-        ariaLabelConfig={buildCanvasReactFlowAriaLabelConfig(copy)}
-      >
-        <Controls {...interaction.controls} fitViewOptions={CANVAS_FIT_VIEW_OPTIONS} />
-        <MiniMap
-          pannable
-          zoomable
-          onNodeClick={onMiniMapNodeClick}
-          className={styles.minimap}
-          maskColor="var(--canvas-minimap-mask)"
-          maskStrokeColor="var(--canvas-minimap-mask-stroke)"
-          maskStrokeWidth={3}
-          nodeColor={resolveMiniMapNodeColor}
-          nodeBorderRadius={4}
-        />
-      </ReactFlow>
+      <CanvasMeasuredColumnPorts.Provider value={columnPorts.onColumnLayout}>
+        <ReactFlow
+          {...interaction.flow}
+          nodes={dragFrames.nodes}
+          edges={columnPorts.edges}
+          onNodesChange={canMoveNodes ? dragFrames.onNodesChange : undefined}
+          onEdgesChange={canEditEdges ? onEdgesChange : undefined}
+          onConnect={canEditEdges ? onConnect : undefined}
+          onReconnect={canEditEdges ? onReconnect : undefined}
+          onPaneClick={handlePaneClick}
+          onNodeDragStart={handleNodeDragStart}
+          onNodeDrag={handleNodeDrag}
+          onNodeDragStop={handleNodeDragStop}
+          nodeTypes={nodeTypes}
+          edgeTypes={CANVAS_EDGE_TYPES}
+          nodesDraggable={canMoveNodes}
+          nodesConnectable={canEditEdges}
+          snapToGrid={canvasSnapToGrid}
+          snapGrid={[gridSize, gridSize]}
+          nodesFocusable={canSelectNodes}
+          edgesFocusable={canEditEdges}
+          edgesReconnectable={canEditEdges}
+          elementsSelectable={canSelectNodes}
+          disableKeyboardA11y={!canSelectNodes}
+          fitView={viewport == null}
+          fitViewOptions={CANVAS_FIT_VIEW_OPTIONS}
+          minZoom={0.35}
+          defaultViewport={viewport ?? undefined}
+          onMoveEnd={function onMoveEndHandler(event, nextViewport) {
+            if (event != null) {
+              onViewportChange(nextViewport);
+            }
+          }}
+          onDrop={onDrop}
+          onDragOver={onDragOver}
+          onEdgeContextMenu={handleEdgeContextMenu}
+          className={`${styles.flow} ${interactionStyles.surface}`}
+          ariaLabelConfig={buildCanvasReactFlowAriaLabelConfig(copy)}
+        >
+          <Controls {...interaction.controls} fitViewOptions={CANVAS_FIT_VIEW_OPTIONS} />
+          <MiniMap
+            pannable
+            zoomable
+            onNodeClick={onMiniMapNodeClick}
+            className={styles.minimap}
+            maskColor="var(--canvas-minimap-mask)"
+            maskStrokeColor="var(--canvas-minimap-mask-stroke)"
+            maskStrokeWidth={3}
+            nodeColor={resolveMiniMapNodeColor}
+            nodeBorderRadius={4}
+          />
+        </ReactFlow>
+      </CanvasMeasuredColumnPorts.Provider>
     </div>
   );
 }

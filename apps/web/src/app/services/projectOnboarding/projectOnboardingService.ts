@@ -25,6 +25,7 @@ export type ProjectOnboardingService = {
 };
 
 type ProjectOnboardingServiceDeps = {
+  readonly includeMetadata?: boolean;
   readonly createIdempotencyKey?: () => string;
 };
 
@@ -35,26 +36,38 @@ export function createProjectOnboardingService(
   const createIdempotencyKey =
     deps.createIdempotencyKey ?? (() => createBrowserIdempotencyKey('project'));
 
+  let pending: { fingerprint: string; key: string } | undefined;
+  async function createProject(command: CreateProjectRequest): Promise<CreateProjectResponse> {
+    const description = command.description?.trim();
+    const payload = {
+      tenantId: command.tenantId,
+      name: command.name.trim(),
+      ...(description ? { description } : {}),
+    };
+    const fingerprint = JSON.stringify(payload);
+    if (pending?.fingerprint !== fingerprint)
+      pending = { fingerprint, key: createIdempotencyKey() };
+    const attempt = pending;
+    const response = CreateProjectResponseSchema.parse(
+      await apiClient.postJson<CreateProjectRequest, unknown>('/projects', payload, {
+        headers: { 'Idempotency-Key': attempt.key },
+        includeSessionHeaders: false,
+      })
+    );
+    if (pending === attempt) pending = undefined;
+    return response;
+  }
+
   return {
     listProjects: async () =>
       ProjectOnboardingCatalogSchema.parse(
-        await apiClient.getJson<unknown>('/projects', {
-          includeSessionHeaders: false,
-        })
-      ),
-    createProject: async (command) =>
-      CreateProjectResponseSchema.parse(
-        await apiClient.postJson<CreateProjectRequest, unknown>(
-          '/projects',
+        await apiClient.getJson<unknown>(
+          deps.includeMetadata ? '/projects?include=metadata' : '/projects',
           {
-            tenantId: command.tenantId,
-            name: command.name.trim(),
-          },
-          {
-            headers: { 'Idempotency-Key': createIdempotencyKey() },
             includeSessionHeaders: false,
           }
         )
       ),
+    createProject,
   };
 }

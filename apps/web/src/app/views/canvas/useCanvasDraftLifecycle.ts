@@ -62,6 +62,7 @@ export function useCanvasDraftLifecycle({
   const { currentDraftPayload, currentDraftPayloadSignature, canPersistCurrentDraft } =
     useCanvasCurrentDraftPayload({
       persistedNodePositions,
+      newCardPositions: session.newCardPositions,
       draftSession,
       canvasDocument: graphDraftQuery.data?.record?.draft.canvas ?? null,
       baselineDraft: graphDraftQuery.data?.record?.draft ?? null,

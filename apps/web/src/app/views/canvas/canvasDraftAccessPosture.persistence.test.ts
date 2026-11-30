@@ -1,3 +1,7 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { canvasViewCopy } from './copy';
+import { CanvasModelToolbar } from './CanvasModelToolbar';
 import { describe, expect, it } from 'vitest';
 import {
   deriveCanvasDraftAccessPosture,
@@ -13,6 +17,23 @@ const base: DeriveCanvasDraftAccessPostureArgs = {
   recoveryReason: null,
   draftSaveStatus: 'idle',
 };
+it.each([
+  ['idle', 'modelNoChangesLabel', 'durable'],
+  ['saving', 'savingDraftLabel', 'pending'],
+  ['saved', 'draftSavedLabel', 'durable'],
+  ['failed', 'draftSaveFailedLabel', 'failed'],
+] as const)('renders writable Model feedback for %s', (draftSaveStatus, label, persistence) => {
+  const posture = deriveCanvasDraftAccessPosture({ ...base, draftSaveStatus });
+  const html = renderToStaticMarkup(
+    createElement(CanvasModelToolbar, {
+      data: { modelName: 'Model', draftStatus: toCanvasDraftStatusState(posture) },
+      actions: { onActionsHost: () => undefined },
+    })
+  );
+  expect(html).toContain(`data-persistence="${persistence}"`);
+  expect(html).toContain(`>${canvasViewCopy[label]}</span>`);
+});
+
 const denials: readonly [string, Partial<DeriveCanvasDraftAccessPostureArgs>][] = [
   ['session expired', { authTransportPosture: 'unauthorized_final' }],
   ['read only', { draftAccessMode: 'read_only' }],

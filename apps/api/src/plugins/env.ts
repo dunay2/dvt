@@ -9,6 +9,22 @@ const strictTrueBoolean = z.preprocess((value) => {
   return false;
 }, z.boolean());
 
+const optionalSetting = z.string().trim().min(1).optional();
+const projectWorkspaceSettings = {
+  DVT_WORKSPACE_FILES_ROOT: z.string().optional(),
+  DVT_GITHUB_APP_CLIENT_ID: optionalSetting,
+  DVT_GITHUB_APP_PRIVATE_KEY_FILE: optionalSetting,
+  DVT_GITHUB_APP_TENANT_INSTALLATIONS: optionalSetting,
+  DVT_DBT_ANALYZER_BIN: z.string().trim().min(1).default('dbt'),
+  DVT_DBT_ANALYZER_PROFILES_DIR: optionalSetting,
+  DVT_DBT_ANALYZER_TIMEOUT_MS: z.coerce.number().int().positive().default(30000),
+  DVT_DBT_ANALYZER_MAX_OUTPUT_BYTES: z.coerce.number().int().positive().default(1000000),
+  DVT_DBT_EXECUTION_ADAPTER: optionalSetting,
+  DVT_DBT_EXECUTION_TARGET_NAME: optionalSetting,
+  DVT_DBT_EXECUTION_CONNECTION_ID: optionalSetting,
+  DVT_DBT_EXECUTION_CREDENTIAL_REF: optionalSetting,
+};
+
 const EnvSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   // Railway injects PORT. We still keep a sane default for local runs.
@@ -72,15 +88,7 @@ const EnvSchema = z.object({
   DVT_CAS_BACKEND: z.enum(['file', 's3']).optional(),
   DVT_CAS_FILE_ROOT: z.string().optional(),
   DVT_CAS_S3_BUCKET: z.string().optional(),
-  DVT_WORKSPACE_FILES_ROOT: z.string().optional(),
-  DVT_DBT_ANALYZER_BIN: z.string().trim().min(1).default('dbt'),
-  DVT_DBT_ANALYZER_PROFILES_DIR: z.string().trim().min(1).optional(),
-  DVT_DBT_ANALYZER_TIMEOUT_MS: z.coerce.number().int().positive().default(30000),
-  DVT_DBT_ANALYZER_MAX_OUTPUT_BYTES: z.coerce.number().int().positive().default(1000000),
-  DVT_DBT_EXECUTION_ADAPTER: z.string().trim().min(1).optional(),
-  DVT_DBT_EXECUTION_TARGET_NAME: z.string().trim().min(1).optional(),
-  DVT_DBT_EXECUTION_CONNECTION_ID: z.string().trim().min(1).optional(),
-  DVT_DBT_EXECUTION_CREDENTIAL_REF: z.string().trim().min(1).optional(),
+  ...projectWorkspaceSettings,
   DVT_POSTGRES_CREDENTIAL_BINDINGS: z.string().trim().min(2).optional(),
   // OIDC / auth -- all three required together when auth is enabled
   OIDC_JWKS_URI: z.string().optional(),

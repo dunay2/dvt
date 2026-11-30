@@ -10,6 +10,7 @@ import { indexSubstraitRelations } from '@dvt/substrait-analysis';
 import { decodeDvtSubstraitSemanticDocument } from '../../../src/app/views/canvas/canvasDvtSubstraitSemanticDocument';
 import { dvtSubstraitTextComparison } from '../../../src/app/views/canvas/canvasDvtSubstraitTextComparison';
 import { getE2eApiCalls } from '../../support/e2eApiStub';
+import { assertModelDraftIsDurable } from '../../support/modelPersistence';
 import { exteriorOutputColumns } from '../../support/relationalWorkbench/columns';
 import {
   openWorkbenchModel,
@@ -87,7 +88,7 @@ describe('Filter on selected input (controlled API boundary)', () => {
         expect(indexed.index.rootId, 'original JOIN identity').to.equal(joinId);
         expect(join.inputs[operand]).to.equal(filterId);
       });
-      cy.get('[data-slot="canvas-model-save-status"]').should('have.text', 'Synced');
+      assertModelDraftIsDurable();
       cy.get('[data-slot="canvas-model-tab-close"]').click();
       revisitWorkbenchCanvas();
       exteriorOutputColumns('join-transform').should((names) =>

@@ -1,6 +1,7 @@
 /** Predicate edits survive persistence without replacing relation or source-field identities. */
 import { CanvasRelationAnalysisSession } from '../../../src/app/views/canvas/canvasRelationAnalysisSession';
 import { querySelectedJoin } from '../../../src/app/views/canvas/canvasSelectedJoin';
+import { assertModelDraftIsDurable } from '../../support/modelPersistence';
 import {
   prepareFieldSelection,
   openJoinWorkbench,
@@ -33,9 +34,9 @@ describe('Canonical relation inspection', () => {
     for (const operator of ['gt', 'lt'] as const) {
       cy.get('[data-operator="join"]').click();
       cy.get('[data-slot="canvas-relational-edit"]').click();
-      cy.get('[aria-label="Editar condición"]').click();
-      cy.get('[aria-label="Comparador de la condición"]:visible').select(operator);
-      cy.contains('button', 'Guardar condición').click();
+      cy.get('[data-slot="join-condition-edit"]').click();
+      cy.get('[data-slot="join-condition-comparator"]:visible').select(operator);
+      cy.get('[data-slot="join-condition-save"]').click();
       let writesBefore = 0;
       cy.then(() => {
         writesBefore = semanticWrites('join-transform').length;
@@ -63,7 +64,7 @@ describe('Canonical relation inspection', () => {
           session.dispose();
         }
       });
-      cy.get('[data-slot="canvas-model-save-status"]').should('have.text', 'Synced');
+      assertModelDraftIsDurable();
       revisitWorkbenchCanvas();
       openWorkbenchModel();
     }

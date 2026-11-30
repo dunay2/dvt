@@ -1,21 +1,9 @@
 /** Owned concern: host the contextual Add Source dialog outside Canvas shell layout code. */
-import { useQueryClient, type QueryClient } from '@tanstack/react-query';
-
 import SourceImportWizard from '../../components/SourceImportWizard';
 import type { ImportSourcesResult } from '../../ports/workspace';
 import type { SourceImportOptionContribution } from '../../plugins/registry';
 import type { SourceImportWizardEntry } from '../../components/sourceImportWizard/types';
 import type { CanvasShellSourceImportPlacement } from './canvasShell.types';
-import { queryKeys } from '../../queries/queryKeys';
-
-export async function refreshConnectionIdentityProjections(
-  queryClient: QueryClient
-): Promise<void> {
-  await Promise.allSettled([
-    queryClient.invalidateQueries({ queryKey: queryKeys.workspace.graphDraftRoot() }),
-    queryClient.invalidateQueries({ queryKey: queryKeys.workspace.dbtProjectGraphRoot() }),
-  ]);
-}
 
 type CanvasSourceImportDialogHostProps = Readonly<{
   open: boolean;
@@ -38,8 +26,6 @@ export function CanvasSourceImportDialogHost({
   onRestoreFocus,
   onComplete,
 }: CanvasSourceImportDialogHostProps): JSX.Element {
-  const queryClient = useQueryClient();
-
   return (
     <SourceImportWizard
       open={open}
@@ -47,7 +33,6 @@ export function CanvasSourceImportDialogHost({
       onClose={onClose}
       onRestoreFocus={onRestoreFocus}
       onComplete={(result) => onComplete(result, placement)}
-      onConnectionRenamed={() => refreshConnectionIdentityProjections(queryClient)}
       sourceImportOptions={sourceImportOptions}
       entry={entry}
     />

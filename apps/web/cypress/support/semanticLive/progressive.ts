@@ -1,8 +1,5 @@
 /** Scenario setup only: formulas and aggregate edits are authored by the live browser. */
-import {
-  WorkspaceGraphDraftReadSuccessSchema,
-  type DvtSubstraitSemanticDocumentV1,
-} from '@dvt/contracts';
+import type { DvtSubstraitSemanticDocumentV1 } from '@dvt/contracts';
 import { selectDvtSubstraitRelation } from '@dvt/substrait-analysis';
 
 import {
@@ -11,9 +8,10 @@ import {
 } from '../../../src/app/views/canvas/canvasDvtSubstraitSemanticDocument';
 import { CanvasRelationAnalysisSession } from '../../../src/app/views/canvas/canvasRelationAnalysisSession';
 import { insertSelectedRelationTransform } from '../../../src/app/views/canvas/canvasSelectedRelationTransform';
-import { readLiveGraphDraft } from '../liveProtectedRuntime';
+import { assertModelDraftIsDurable } from '../modelPersistence';
 import { editWorkbenchInspector } from '../relationalWorkbench/navigation';
 
+import { readPersistedDocument } from './canonicalAssertions';
 import { leftJoinDocument, modelId } from './fixture';
 
 export async function progressiveDocument(level: number): Promise<DvtSubstraitSemanticDocumentV1> {
@@ -36,9 +34,9 @@ export async function progressiveDocument(level: number): Promise<DvtSubstraitSe
 }
 
 export function addLiveFormula(alias: string, formula: string): void {
-  let previousRevision: string;
-  readLiveGraphDraft().then(({ body }) => {
-    previousRevision = WorkspaceGraphDraftReadSuccessSchema.parse(body).record.revision;
+  let previousHash: string;
+  readPersistedDocument().then((document) => {
+    previousHash = document.semanticPlan.sha256;
   });
   editWorkbenchInspector('[data-slot="canvas-transform-inspector"]');
   cy.get(
@@ -52,13 +50,8 @@ export function addLiveFormula(alias: string, formula: string): void {
     cy.get('button[type="submit"]').should('be.enabled').click();
   });
   cy.get('[data-slot="canvas-derived-output-form"]').should('not.exist');
-  cy.get('[data-slot="canvas-model-save-status"]').should('contain.text', 'Synced');
-  readLiveGraphDraft().then(({ body }) => {
-    expect(
-      WorkspaceGraphDraftReadSuccessSchema.parse(body).record.revision,
-      'Formula is durably saved'
-    ).not.to.equal(previousRevision);
-  });
+  assertModelDraftIsDurable();
+  cy.then(() => readPersistedDocument(previousHash));
 }
 
 export const progressiveScenarios = [

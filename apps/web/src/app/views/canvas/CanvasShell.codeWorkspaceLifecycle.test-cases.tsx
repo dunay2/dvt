@@ -181,6 +181,32 @@ export function registerCodeWorkspaceLifecycleCases(
     expect(editor?.closest('[inert]')).toBeNull();
   });
 
+  it('requires the retained Code owner to flush before replacing its Canvas document', async () => {
+    const select = vi.fn();
+    await scope().renderShell({ canvasCommands: { onSelectCanvas: select } });
+    await act(async () =>
+      fireEvent.click(scope().container.querySelector('[data-slot="shell-project-code-command"]')!)
+    );
+    await act(async () =>
+      fireEvent.mouseDown(scope().navigation.querySelector('[data-slot="canvas-workspace-tab"]')!, {
+        button: 0,
+      })
+    );
+    const flush = getCanvasShellState().codeFlush;
+    const chooseDocument = () =>
+      act(async () =>
+        useCanvasWorkspaceMenuContributionStore.getState().contribution!.onSelectCanvas!('second')
+      );
+    flush.mockResolvedValue(false);
+    await chooseDocument();
+    expect(select).not.toHaveBeenCalled();
+    expect(scope().navigation.querySelector('[data-slot="canvas-code-main-tab"]')).not.toBeNull();
+    flush.mockResolvedValue(true);
+    await chooseDocument();
+    expect(select).toHaveBeenCalledExactlyOnceWith('second');
+    expect(flush).toHaveBeenCalledTimes(2);
+  });
+
   it('keeps pending Code open and rejects a stale close after a newer Code activation', async () => {
     await scope().renderShell();
     await act(async () =>

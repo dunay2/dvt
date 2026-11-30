@@ -11,9 +11,8 @@ import type { Interception, CyHttpMessages } from 'cypress/types/net-stubbing';
 
 import { APPLICATION_LANGUAGE_STORAGE_KEY } from '../../../src/app/stores/applicationLanguageStore';
 import {
-  clickPreviewExecutionPlanFromOperationalDrawer,
+  clickPreviewExecutionPlan,
   getVisibleCanvasNode,
-  revealOperationalDrawer,
   selectCanvasClosure,
 } from '../../support/canvasExecutionSelection';
 import { resetE2eApiStubs } from '../../support/e2eApiStub';
@@ -281,7 +280,7 @@ describe('DVT terminal Transform Preview and Run live', () => {
     assertTerminalSourcePreview();
     assertTerminalTransformPreview();
     selectCanvasClosure(['dvt-transform-1']);
-    clickPreviewExecutionPlanFromOperationalDrawer();
+    clickPreviewExecutionPlan();
 
     assertAcceptedTerminalPreview().then((sha) => {
       previewSha = sha;
@@ -347,7 +346,7 @@ describe('DVT terminal Transform Preview and Run live', () => {
     visitEnglishLiveCanvas();
     getVisibleCanvasNode('dvt-transform-1').should('be.visible');
     selectCanvasClosure(['dvt-transform-1']);
-    clickPreviewExecutionPlanFromOperationalDrawer();
+    clickPreviewExecutionPlan();
     cy.wait('@dvtPreviewBeforeEdit', { timeout: 30_000 })
       .its('response.statusCode')
       .should('equal', 200);
@@ -369,7 +368,6 @@ describe('DVT terminal Transform Preview and Run live', () => {
     cy.get('[data-slot="canvas-node-workbench-close"]').click();
 
     cy.get('[data-slot="shell-run-command"]').should('be.disabled');
-    revealOperationalDrawer();
     cy.get('#shell-operational-problems').click();
     cy.get('[data-slot="bottom-operational-drawer-problems"]')
       .should('be.visible')
@@ -417,7 +415,7 @@ describe('DVT terminal Transform Preview and Run live', () => {
     cy.get('[data-slot="canvas-node-workbench-close"]').click();
 
     selectCanvasClosure(['dvt-transform-1']);
-    clickPreviewExecutionPlanFromOperationalDrawer();
+    clickPreviewExecutionPlan();
     cy.wait('@unsupportedDispositionPreview', { timeout: 30_000 }).then(({ response }) => {
       expect(response?.statusCode).to.equal(422);
       expect(response?.body.error.details.rejection.cause).to.equal(

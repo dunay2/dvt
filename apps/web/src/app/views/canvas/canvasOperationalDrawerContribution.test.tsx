@@ -19,10 +19,7 @@ describe('buildCanvasOperationalDrawerContribution', () => {
         content: <div>Operation preview host</div>,
       };
       const contribution = buildCanvasOperationalDrawerContribution({
-        policy: {
-          ...props.layout.surfaceStrategy!.operationalDrawer!,
-          tabs: allowData ? ['data'] : [],
-        },
+        allowData,
         canPlan: false,
         activeRunId: null,
         canPlanGraph: false,
@@ -37,7 +34,7 @@ describe('buildCanvasOperationalDrawerContribution', () => {
       );
     }
   );
-  it('projects readiness blockers into actionable Problems and Preview counters', () => {
+  it('projects readiness blockers into actionable Problems without opening a lower tab', () => {
     const props = buildCanvasShellProps({
       chromeState: {
         canPlanGraph: true,
@@ -51,7 +48,7 @@ describe('buildCanvasOperationalDrawerContribution', () => {
     const onPreviewExecutionPlan = vi.fn();
 
     const contribution = buildCanvasOperationalDrawerContribution({
-      policy: props.layout.surfaceStrategy!.operationalDrawer!,
+      allowData: true,
       canPlan: props.panels.userPermissions.canPlan,
       activeRunId: props.panels.activeRunId ?? null,
       canPlanGraph: props.chromeState.canPlanGraph,
@@ -61,10 +58,7 @@ describe('buildCanvasOperationalDrawerContribution', () => {
       onStartRun: vi.fn(),
     });
 
-    expect(contribution.tabs).toEqual([
-      { id: 'preview', label: 'Preview', count: 2 },
-      { id: 'semantic', label: 'Relational tree', count: null },
-    ]);
+    expect(contribution.tabs).toEqual([]);
     expect(contribution.problems.items).toEqual([
       expect.objectContaining({
         id: 'plan_integrity',
@@ -90,7 +84,6 @@ describe('buildCanvasOperationalDrawerContribution', () => {
     });
     expect(contribution.preview).toMatchObject({
       status: 'blocked',
-      blockers: ['Preview', resolveCanvasViewCopy('en').operationalDrawerDraftSavingBlocker],
       canPreview: true,
     });
   });
@@ -112,7 +105,7 @@ describe('buildCanvasOperationalDrawerContribution', () => {
     });
 
     const contribution = buildCanvasOperationalDrawerContribution({
-      policy: props.layout.surfaceStrategy!.operationalDrawer!,
+      allowData: true,
       canPlan: props.panels.userPermissions.canPlan,
       activeRunId: props.panels.activeRunId ?? null,
       canPlanGraph: props.chromeState.canPlanGraph,
@@ -122,15 +115,13 @@ describe('buildCanvasOperationalDrawerContribution', () => {
       onStartRun: vi.fn(),
     });
 
-    expect(contribution.tabs.find((tab) => tab.id === 'preview')?.count).toBeNull();
+    expect(contribution.tabs.map((tab) => tab.id)).toEqual([]);
     expect(contribution.problems.items).toEqual([]);
     expect(contribution.runs).toMatchObject({
       status: 'ready',
     });
     expect(contribution.preview).toMatchObject({
       status: 'ready',
-      summary: 'Preview ready.',
-      blockers: [],
     });
   });
 
@@ -177,7 +168,7 @@ describe('buildCanvasOperationalDrawerContribution', () => {
     ];
 
     const contribution = buildCanvasOperationalDrawerContribution({
-      policy: props.layout.surfaceStrategy!.operationalDrawer!,
+      allowData: true,
       canPlan: props.panels.userPermissions.canPlan,
       activeRunId: null,
       canPlanGraph: props.chromeState.canPlanGraph,
@@ -231,7 +222,7 @@ describe('buildCanvasOperationalDrawerContribution', () => {
     };
 
     const contribution = buildCanvasOperationalDrawerContribution({
-      policy: props.layout.surfaceStrategy!.operationalDrawer!,
+      allowData: true,
       canPlan: props.panels.userPermissions.canPlan,
       activeRunId: null,
       canPlanGraph: false,
@@ -243,6 +234,7 @@ describe('buildCanvasOperationalDrawerContribution', () => {
       onStartRun: vi.fn(),
     });
 
+    expect(contribution.tabs.map((tab) => tab.id)).toEqual([]);
     expect(contribution.problems.items).toContainEqual(
       expect.objectContaining({
         id: 'execution_selection',
@@ -252,7 +244,6 @@ describe('buildCanvasOperationalDrawerContribution', () => {
     );
     expect(contribution.preview).toMatchObject({
       status: 'blocked',
-      blockers: expect.arrayContaining(['Run selection']),
       canPreview: false,
       selectionRecovery: { model: selectionRecovery, commands: recoveryCommands },
     });
@@ -272,7 +263,7 @@ describe('buildCanvasOperationalDrawerContribution', () => {
     const copy = resolveCanvasViewCopy('es');
 
     const contribution = buildCanvasOperationalDrawerContribution({
-      policy: props.layout.surfaceStrategy!.operationalDrawer!,
+      allowData: true,
       canPlan: props.panels.userPermissions.canPlan,
       activeRunId: null,
       canPlanGraph: props.chromeState.canPlanGraph,
@@ -289,22 +280,16 @@ describe('buildCanvasOperationalDrawerContribution', () => {
       copy: {
         problemsAriaLabel: 'Problemas del Canvas',
         noProblemsMessage: 'No hay problemas actuales en el Canvas.',
-        previewAriaLabel: 'Vista previa de ejecución del Canvas',
-        previewAction: 'Crear Execution Preview',
-        previewBlockedStatus: 'Vista previa bloqueada',
+        previewAction: 'Crear vista previa',
         tabsAriaLabel: 'Cajón operativo del Canvas',
         severity: { info: 'Información', warning: 'Advertencia', error: 'Error' },
       },
-      tabs: [
-        { id: 'preview', label: 'Vista previa', count: 2 },
-        { id: 'semantic', label: 'Árbol relacional', count: null },
-      ],
+      tabs: [],
     });
     expect(contribution.problems.items.map((problem) => problem.detail)).toEqual([
       'Vista previa',
       'Autorización denegada',
     ]);
-    expect(contribution.problems.items[0]?.action?.label).toBe('Crear Execution Preview');
-    expect(contribution.preview.blockers).toEqual(['Vista previa', 'Autorización denegada']);
+    expect(contribution.problems.items[0]?.action?.label).toBe('Crear vista previa');
   });
 });

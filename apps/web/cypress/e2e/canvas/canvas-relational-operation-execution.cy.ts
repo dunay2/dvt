@@ -3,6 +3,7 @@ import { deriveSubstraitSchemas } from '@dvt/substrait-analysis';
 
 import { decodeDvtSubstraitSemanticDocument } from '../../../src/app/views/canvas/canvasDvtSubstraitSemanticDocument';
 import { getE2eApiCalls, stubE2eJsonApi } from '../../support/e2eApiStub';
+import { assertModelDraftIsDurable } from '../../support/modelPersistence';
 import {
   openWorkbenchModel,
   revisitWorkbenchCanvas,
@@ -45,7 +46,7 @@ describe('Internal operation card execution', () => {
     });
     cy.get('[data-slot="canvas-staged-operation-inspector"] button[type="submit"]').click();
     cy.get('[data-slot="canvas-relational-tree-apply"]').should('be.enabled').click();
-    cy.get('[data-slot="canvas-model-save-status"]').should('contain.text', 'Synced');
+    assertModelDraftIsDurable();
     cy.wrap(null).should(() => expect(semanticWrites('join-transform')).not.to.have.length(0));
     cy.get('[data-slot="canvas-model-tab-close"]').click();
     revisitWorkbenchCanvas();
@@ -105,7 +106,7 @@ describe('Internal operation card execution', () => {
       cy.viewport(1440, 900);
       visitWorkbenchCanvas();
       openWorkbenchModel();
-      cy.get('[data-slot="canvas-model-save-status"]').should('contain.text', 'Synced');
+      assertModelDraftIsDurable();
       cy.then(() => expect(getE2eApiCalls('/workspace/graph/draft', 'PUT')).to.have.length(0));
       if (wrapped) {
         cy.get(card).closest('li').as('joinInput');
@@ -127,7 +128,7 @@ describe('Internal operation card execution', () => {
           port: null,
         });
         cy.get('[data-slot="canvas-relational-tree-apply"]').click();
-        cy.get('[data-slot="canvas-model-save-status"]').should('contain.text', 'Synced');
+        assertModelDraftIsDurable();
       }
       let relationId = '';
       let writeCount = 0;
@@ -217,7 +218,7 @@ describe('Internal operation card execution', () => {
           expect(getE2eApiCalls('/workspace/graph/draft', 'PUT')).to.have.length(writeCount)
         );
         cy.get('[data-slot="canvas-relational-tree-apply"]').should('be.enabled').click();
-        cy.get('[data-slot="canvas-model-save-status"]').should('contain.text', 'Synced');
+        assertModelDraftIsDurable();
         cy.wrap(null).should(() =>
           expect(getE2eApiCalls('/workspace/graph/draft', 'PUT')).to.have.length(writeCount + 1)
         );
@@ -324,7 +325,7 @@ describe('Internal operation card execution', () => {
           expect(semanticWrites('join-transform')).to.have.length(writesBefore);
         });
         cy.get('[data-slot="canvas-relational-tree-cancel"]').should('be.visible').click();
-        cy.get('[data-slot="canvas-model-save-status"]').should('contain.text', 'Synced');
+        assertModelDraftIsDurable();
         cy.get('[data-slot="canvas-model-tab-close"]').click();
         cy.get('[data-slot="canvas-model-editor"]').should('not.exist');
         cy.get('[data-slot="canvas-model-main-tab"]').should('not.exist');

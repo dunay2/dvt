@@ -1,5 +1,12 @@
 /** Owned concern: compose one interactive graph-node column row. */
-import { useEffect, useRef, useState, type ReactElement } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ComponentPropsWithRef,
+  type KeyboardEvent,
+  type ReactElement,
+} from 'react';
 
 import { CanvasNodePortHandle } from '../../components/canvas/CanvasNodePortHandle';
 import { graphColumnInspectionProps, type GraphNodeColumnInspect } from './graphColumnInspection';
@@ -21,7 +28,7 @@ import {
 import { graphNodeColumnClasses } from './graphColumnVisualTokens';
 import type { GraphNodeColumnReorderController } from './useGraphNodeColumnReorder';
 
-export function GraphNodeColumnRow(props: {
+type GraphNodeColumnRowProps = {
   onColumnInspect?: GraphNodeColumnInspect;
   column: GraphNodeColumn;
   nodeId?: string;
@@ -46,12 +53,63 @@ export function GraphNodeColumnRow(props: {
   onStructuredFieldApply?: GraphNodeColumnSectionProps['onStructuredFieldApply'];
   onColumnOutputToggle?: (identity: GraphNodeColumnOutputToggleIdentity) => void;
   onColumnReorder?: (identity: GraphNodeColumnReorderIdentity) => void;
-}): ReactElement {
-  const pieceRef = useRef<HTMLDivElement>(null);
-  const [keyboardFunctionMenuOpen, setKeyboardFunctionMenuOpen] = useState(false);
-  const { column, nodeId, copy, reorder } = props;
+};
+
+function columnPort(
+  props: GraphNodeColumnRowProps,
+  direction: GraphNodeColumnPortDirection
+): ReactElement | null {
+  const { column, nodeId, copy } = props;
+  if (nodeId == null || !props.portDirections.includes(direction)) return null;
+  const source = direction === 'source';
+  const id = source ? column.sourceHandleId : column.targetHandleId;
+  if (id == null) return null;
+  const label = source ? copy.sourceColumnPortLabelTemplate : copy.targetColumnPortLabelTemplate;
+  return (
+    <CanvasNodePortHandle
+      nodeId={nodeId}
+      kind={direction}
+      id={id}
+      tone={source ? 'source' : 'model'}
+      variant="column"
+      active={props.activeColumnHandleId === id}
+      label={label.replace('{column}', column.name)}
+      onActivate={() =>
+        props.onColumnPortActivate?.({ direction, nodeId, columnId: column.id ?? column.name })
+      }
+    />
+  );
+}
+
+function toggleColumnOutput({
+  column,
+  nodeId,
+  reorder,
+  onColumnOutputToggle,
+}: GraphNodeColumnRowProps): void {
+  if (nodeId == null) return;
   const columnId = column.id ?? column.name;
-  const isOutput = column.output !== false;
+  const enable = column.output === false;
+  onColumnOutputToggle?.({
+    nodeId,
+    columnId,
+    columnType: column.type,
+    output: enable,
+    ...(column.source == null ? {} : { source: column.source }),
+    ...(enable ? { placement: reorder.resolveActivationPlacement(columnId) } : {}),
+  });
+}
+
+function isContextMenuShortcut(event: KeyboardEvent): boolean {
+  if (event.key === 'ContextMenu') return true;
+  return event.shiftKey && event.key === 'F10';
+}
+
+function useColumnPieceProps(
+  props: GraphNodeColumnRowProps
+): ComponentPropsWithRef<typeof GraphNodeColumnPiece> {
+  const pieceRef = useRef<HTMLDivElement>(null);
+  const { column, nodeId, copy, reorder } = props;
   const inspectionProps = graphColumnInspectionProps(
     column,
     nodeId,
@@ -63,37 +121,29 @@ export function GraphNodeColumnRow(props: {
     pieceRef.current?.focus();
     props.onFocusFulfilled?.();
   }, [props.focusRequested, props.onFocusFulfilled]);
-  const piece = (
-    <GraphNodeColumnPiece
-      {...inspectionProps}
-      ref={pieceRef}
-      column={column}
-      isOutput={isOutput}
-      canReorder={reorder.canReorder(column)}
-      outputToggleDisabled={
-        column.outputToggleDisabled === true || nodeId == null || props.onColumnOutputToggle == null
-      }
-      copy={copy}
-      view={props.view}
-      showSourceName={props.showSourceName}
-      nodeId={nodeId}
-      onNestedColumnReorder={props.onColumnReorder}
-      onDragStart={(event) => reorder.startDrag(column, event)}
-      onDragEnd={reorder.endDrag}
-      onOutputToggle={() => {
-        if (nodeId == null) return;
-        props.onColumnOutputToggle?.({
-          nodeId,
-          columnId,
-          columnType: column.type,
-          output: !isOutput,
-          ...(column.source == null ? {} : { source: column.source }),
-          ...(!isOutput ? { placement: reorder.resolveActivationPlacement(columnId) } : {}),
-        });
-      }}
-    />
-  );
+  return {
+    ...inspectionProps,
+    ref: pieceRef,
+    column,
+    isOutput: column.output !== false,
+    canReorder: reorder.canReorder(column),
+    outputToggleDisabled:
+      column.outputToggleDisabled === true || nodeId == null || props.onColumnOutputToggle == null,
+    copy,
+    view: props.view,
+    showSourceName: props.showSourceName,
+    nodeId,
+    onNestedColumnReorder: props.onColumnReorder,
+    onDragStart: (event) => reorder.startDrag(column, event),
+    onDragEnd: reorder.endDrag,
+    onOutputToggle: () => toggleColumnOutput(props),
+  };
+}
 
+export function GraphNodeColumnRow(props: GraphNodeColumnRowProps): ReactElement {
+  const { column, nodeId, copy, reorder } = props;
+  const pieceProps = useColumnPieceProps(props);
+  const [keyboardFunctionMenuOpen, setKeyboardFunctionMenuOpen] = useState(false);
   return (
     <div
       data-slot="graph-node-column-row"
@@ -105,34 +155,20 @@ export function GraphNodeColumnRow(props: {
       onKeyDown={(event) => {
         if (reorder.composeWithKeyboard(column, event)) return;
         if (reorder.moveWithKeyboard(column, event)) return;
-        if (
-          nodeId != null &&
-          ((event.key === 'F10' && event.shiftKey) || event.key === 'ContextMenu')
-        ) {
+        if (nodeId == null) return;
+        if (isContextMenuShortcut(event)) {
           event.preventDefault();
           event.stopPropagation();
           setKeyboardFunctionMenuOpen(true);
         }
       }}
     >
-      {nodeId != null &&
-      column.targetHandleId != null &&
-      props.portDirections.includes('target') ? (
-        <CanvasNodePortHandle
-          kind="target"
-          id={column.targetHandleId}
-          tone="model"
-          variant="column"
-          active={props.activeColumnHandleId === column.targetHandleId}
-          label={copy.targetColumnPortLabelTemplate.replace('{column}', column.name)}
-          onActivate={() => props.onColumnPortActivate?.({ direction: 'target', nodeId, columnId })}
-        />
-      ) : null}
+      {columnPort(props, 'target')}
       <GraphNodeColumnActions
         column={column}
         nodeId={nodeId}
         copy={copy}
-        piece={piece}
+        piece={<GraphNodeColumnPiece {...pieceProps} />}
         tooltip={<GraphNodeColumnTooltip type={column.type} />}
         appendCandidates={props.structuredAppendCandidates}
         keyboardOpen={keyboardFunctionMenuOpen}
@@ -151,19 +187,7 @@ export function GraphNodeColumnRow(props: {
           onStructuredFieldApply={props.onStructuredFieldApply}
         />
       )}
-      {nodeId != null &&
-      column.sourceHandleId != null &&
-      props.portDirections.includes('source') ? (
-        <CanvasNodePortHandle
-          kind="source"
-          id={column.sourceHandleId}
-          tone="source"
-          variant="column"
-          active={props.activeColumnHandleId === column.sourceHandleId}
-          label={copy.sourceColumnPortLabelTemplate.replace('{column}', column.name)}
-          onActivate={() => props.onColumnPortActivate?.({ direction: 'source', nodeId, columnId })}
-        />
-      ) : null}
+      {columnPort(props, 'source')}
     </div>
   );
 }

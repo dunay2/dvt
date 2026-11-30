@@ -8,6 +8,7 @@ import type {
 import { CanvasRelationalTreeInlineEditor } from './CanvasRelationalTreeInlineEditor';
 import { CanvasStagedOperationInspector } from './CanvasStagedOperationInspector';
 import { CanvasPendingSourceInspector } from './CanvasPendingSourceOutputs';
+import { inspectCanvasPendingJoin } from './canvasStagedCompositionConfiguration';
 import {
   resolveCanvasStagedProducerDocument,
   resolveCanvasStagedEditingDocument,
@@ -33,26 +34,29 @@ export function CanvasRelationalOperationDraftInspector({
   sourceOutputFieldsByRelationId,
 }: CanvasRelationalOperationDraftInspectorProps): JSX.Element {
   const { selectedPendingId: pendingId, selectedStagedOperationId: stagedId } = data;
-  const pending = data.pendingSources.find((item) => item.read.binding.relationId === pendingId);
-  const staged = data.stagedOperations.find((operation) => operation.id === stagedId);
-  const { editingDocument, producerDocument } = useMemo(
+  const { draft, inputs, pendingSources: sources, stagedOperations: operations } = data;
+  const pending = sources.find((item) => item.read.binding.relationId === pendingId);
+  const staged = operations.find((operation) => operation.id === stagedId);
+  const { editingDocument, producerDocument, joinBlocker } = useMemo(
     () => ({
+      joinBlocker: inspectCanvasPendingJoin(staged, inputs, sources, operations, draft),
       editingDocument:
-        staged == null ? null : resolveCanvasStagedEditingDocument(staged, data.stagedOperations),
+        staged == null ? null : resolveCanvasStagedEditingDocument(staged, operations),
       producerDocument: resolveCanvasStagedProducerDocument({
         relationId: staged?.inputs[0] ?? null,
-        canonical: data.draft,
-        operations: data.stagedOperations,
-        sources: data.pendingSources,
+        canonical: draft,
+        operations,
+        sources,
       }),
     }),
-    [staged, data.draft, data.stagedOperations, data.pendingSources]
+    [staged, draft, operations, sources, inputs]
   );
   if (staged != null)
     return (
       <CanvasStagedOperationInspector
         binding={data.analysisBinding}
         staged={staged}
+        joinBlocker={joinBlocker}
         editingDocument={editingDocument}
         producerDocument={producerDocument}
         transformNode={data.transformNode}

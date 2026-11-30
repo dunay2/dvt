@@ -2,6 +2,13 @@
 /** Dragging never replaces the mounted applied tree before a valid drop. */
 import React, { act } from 'react';
 import { describe, expect, it } from 'vitest';
+import {
+  CANVAS_RELATIONAL_FIELD_DRAG_TYPE,
+  CANVAS_RELATIONAL_OPERATION_DRAG_TYPE,
+  CANVAS_RELATIONAL_RELATION_DRAG_TYPE,
+  CANVAS_RELATIONAL_SOURCE_DRAG_TYPE,
+} from './canvasRelationalTreeDrag';
+import { canvasRelationalPortDropEffect } from './canvasRelationalPortDrop';
 import { CanvasRelationalTreeWorkbench } from './CanvasRelationalTreeWorkbench';
 import { openOperationMenu } from './operation-menu/operationMenu.test-support';
 import { projectionTarget } from './CanvasRelationalTreeWorkbench.operation-drag.test-support';
@@ -16,6 +23,17 @@ import {
 
 describe('Canvas relational-tree source drag lifecycle', () => {
   setupWorkbenchTest();
+
+  it.each([
+    [CANVAS_RELATIONAL_RELATION_DRAG_TYPE, 'link', 'link'],
+    [CANVAS_RELATIONAL_FIELD_DRAG_TYPE, undefined, 'copy'],
+    [CANVAS_RELATIONAL_SOURCE_DRAG_TYPE, undefined, undefined],
+    [CANVAS_RELATIONAL_OPERATION_DRAG_TYPE, undefined, undefined],
+  ] as const)('routes %s to its owning port or viewport', (mime, outputEffect, operationEffect) => {
+    const transfer = { types: [mime] };
+    expect(canvasRelationalPortDropEffect(transfer)).toBe(outputEffect);
+    expect(canvasRelationalPortDropEffect(transfer, 'copy')).toBe(operationEffect);
+  });
 
   it('stages a second input only after a valid drop', async () => {
     const customers = sourceNode('customers', 'customers');

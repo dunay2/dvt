@@ -7,6 +7,7 @@
  */
 import { useRef, type HTMLAttributes, type MouseEvent } from 'react';
 import {
+  consumeCanvasNodeInteraction,
   isCanvasElement,
   isCanvasNodeEmbeddedControlTarget,
 } from '../../components/canvas/canvasNodeInteractionBoundary';
@@ -21,14 +22,49 @@ export type CanvasNativeNodeEntryCapture = Pick<
   | 'onContextMenuCapture'
   | 'onDragStartCapture'
 >;
+
+type EntryEvent = MouseEvent<HTMLDivElement>;
 type Origin = {
   canvasId: string;
   shell: Element;
   nodeId: string;
   open: boolean;
-  clicked: boolean;
-  secondPressed: boolean;
+  stage: 'pressed' | 'clicked' | 'second-press';
 };
+
+const modifierKeys = ['ctrlKey', 'metaKey', 'shiftKey', 'altKey'] as const;
+
+function isPrimaryPress(event: EntryEvent): boolean {
+  if (event.defaultPrevented || event.button !== 0) return false;
+  return !modifierKeys.some((key) => event[key]);
+}
+
+function cardShell(target: EventTarget): Element | null {
+  if (!isCanvasElement(target) || isCanvasNodeEmbeddedControlTarget(target)) return null;
+  return target.closest('[data-slot="canvas-node-shell"]');
+}
+
+function readOrigin(canvasId: string | null, target: EventTarget): Origin | null {
+  const shell = cardShell(target);
+  if (canvasId == null || shell == null) return null;
+  const activation = shell.getAttribute('data-canvas-node-activation');
+  if (activation !== 'open' && activation !== 'inspect') return null;
+  const nodeId = shell.closest('.react-flow__node')?.getAttribute('data-id');
+  return nodeId ? { canvasId, shell, nodeId, open: activation === 'open', stage: 'pressed' } : null;
+}
+
+function isVisibleCard(shell: Element, boundary: Element): boolean {
+  if (!shell.isConnected || !boundary.contains(shell)) return false;
+  return shell.closest('[hidden], [inert], [aria-hidden="true"]') == null;
+}
+
+function secondPressTarget(origin: Origin, event: EntryEvent): 'card' | 'inspector' | null {
+  if (!isVisibleCard(origin.shell, event.currentTarget) || !isCanvasElement(event.target))
+    return null;
+  if (event.target.closest('[data-slot="canvas-node-workbench-overlay"]')) return 'inspector';
+  if (isCanvasNodeEmbeddedControlTarget(event.target)) return null;
+  return origin.shell.contains(event.target) ? 'card' : null;
+}
 
 export function useCanvasNativeNodeEntry(
   canvasId: string | null,
@@ -38,106 +74,45 @@ export function useCanvasNativeNodeEntry(
   const clear = (): void => {
     origin.current = null;
   };
-  const covered = (
-    event: MouseEvent<HTMLDivElement>,
-    target: 'inspector' | 'card-or-inspector' = 'inspector'
-  ): Origin | null => {
+  const currentOrigin = (): Origin | null => {
     const first = origin.current;
-    return first != null &&
-      first.clicked &&
-      first.canvasId === canvasId &&
-      first.shell.isConnected &&
-      event.currentTarget.contains(first.shell) &&
-      first.shell.closest('[hidden], [inert], [aria-hidden="true"]') == null &&
-      isCanvasElement(event.target) &&
-      (event.target.closest('[data-slot="canvas-node-workbench-overlay"]') != null ||
-        (target === 'card-or-inspector' &&
-          first.shell.contains(event.target) &&
-          !isCanvasNodeEmbeddedControlTarget(event.target)))
-      ? first
-      : null;
+    return first?.canvasId === canvasId ? first : null;
   };
-  const suppress = (event: MouseEvent<HTMLDivElement>): void => {
-    event.preventDefault();
-    event.stopPropagation();
+  const inspectorEntry = (event: EntryEvent): Origin | null => {
+    const first = currentOrigin();
+    if (first?.stage !== 'second-press') return null;
+    return secondPressTarget(first, event) === 'inspector' ? first : null;
   };
+  const retainSecondPress = (event: EntryEvent): void => {
+    const first = currentOrigin();
+    if (!first || first.stage === 'pressed') return clear();
+    const target = secondPressTarget(first, event);
+    if (!target) return clear();
+    first.stage = 'second-press';
+    if (target === 'inspector') consumeCanvasNodeInteraction(event);
+  };
+
   return {
     onMouseDownCapture: (event) => {
-      if (
-        event.defaultPrevented ||
-        event.button !== 0 ||
-        event.ctrlKey ||
-        event.metaKey ||
-        event.shiftKey ||
-        event.altKey
-      ) {
-        clear();
-        return;
-      }
-      if (event.detail === 1) {
-        clear();
-        if (
-          canvasId == null ||
-          !isCanvasElement(event.target) ||
-          isCanvasNodeEmbeddedControlTarget(event.target)
-        )
-          return;
-        const shell = event.target.closest('[data-slot="canvas-node-shell"]');
-        const nodeId = shell?.closest('.react-flow__node')?.getAttribute('data-id');
-        const capability = shell?.getAttribute('data-canvas-node-activation');
-        if (shell != null && nodeId && (capability === 'open' || capability === 'inspect'))
-          origin.current = {
-            canvasId,
-            shell,
-            nodeId,
-            open: capability === 'open',
-            clicked: false,
-            secondPressed: false,
-          };
-      } else if (event.detail === 2) {
-        const first = covered(event, 'card-or-inspector');
-        if (first == null) {
-          clear();
-          return;
-        }
-        first.secondPressed = true;
-        if (covered(event) != null) suppress(event);
-      } else clear();
+      if (!isPrimaryPress(event)) return clear();
+      if (event.detail === 2) return retainSecondPress(event);
+      origin.current = event.detail === 1 ? readOrigin(canvasId, event.target) : null;
     },
     onClickCapture: (event) => {
-      if (event.defaultPrevented) {
-        clear();
-        return;
-      }
-      if (event.detail === 2 && covered(event)?.secondPressed) suppress(event);
+      if (event.defaultPrevented) return clear();
+      if (event.detail === 2 && inspectorEntry(event)) consumeCanvasNodeInteraction(event);
     },
     onClick: (event) => {
-      const first = origin.current;
-      if (
-        event.detail === 1 &&
-        !event.defaultPrevented &&
-        first?.canvasId === canvasId &&
-        isCanvasElement(event.target) &&
-        first.shell.contains(event.target)
-      )
-        first.clicked = true;
+      if (event.detail !== 1 || event.defaultPrevented) return;
+      const first = currentOrigin();
+      if (first?.stage !== 'pressed' || !isCanvasElement(event.target)) return;
+      if (first.shell.contains(event.target)) first.stage = 'clicked';
     },
     onDoubleClickCapture: (event) => {
-      if (
-        event.defaultPrevented ||
-        event.button !== 0 ||
-        event.ctrlKey ||
-        event.metaKey ||
-        event.shiftKey ||
-        event.altKey
-      ) {
-        clear();
-        return;
-      }
-      const first = covered(event);
+      const first = isPrimaryPress(event) && event.detail === 2 ? inspectorEntry(event) : null;
       clear();
-      if (event.detail !== 2 || first?.secondPressed !== true) return;
-      suppress(event);
+      if (!first) return;
+      consumeCanvasNodeInteraction(event);
       if (first.open) openModel?.(first.nodeId);
     },
     onKeyDownCapture: clear,

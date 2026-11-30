@@ -3,6 +3,7 @@ import { useMemo, useState, type ReactElement } from 'react';
 import type { SubstraitDocument } from '@dvt/substrait-analysis';
 import type { CanonicalNode } from '../../types/canonical';
 import { CanvasStagedCompositionInspector } from './CanvasStagedCompositionInspector';
+import type { CanvasStagedJoinBlocker } from './canvasStagedCompositionConfiguration';
 import { CanvasStagedTransformInspector } from './CanvasStagedTransformInspector';
 import {
   CanvasStagedUnaryOperationInspector,
@@ -28,6 +29,7 @@ import { resolveCanvasSemanticEditorCopy } from './canvasSemanticEditorCopy';
 export function CanvasStagedOperationInspector({
   binding,
   staged,
+  joinBlocker,
   editingDocument,
   producerDocument,
   transformNode,
@@ -38,6 +40,7 @@ export function CanvasStagedOperationInspector({
   onReconfigure,
 }: Readonly<{
   binding: CanvasStagedAnalysisBinding;
+  joinBlocker?: CanvasStagedJoinBlocker;
   staged: CanvasStagedOperation;
   editingDocument?: SubstraitDocument | null;
   producerDocument: SubstraitDocument | null;
@@ -99,6 +102,7 @@ export function CanvasStagedOperationInspector({
       staged={staged}
       copy={copy}
       onReconfigure={onReconfigure}
+      blocker={joinBlocker}
     />
   ) : (
     <CanvasStagedAnalysisProvider
@@ -111,22 +115,39 @@ export function CanvasStagedOperationInspector({
   );
 }
 
+function pendingJoinRecovery(
+  staged: CanvasStagedOperation,
+  blocker: CanvasStagedJoinBlocker | undefined,
+  copy: ReturnType<typeof resolveCanvasSemanticEditorCopy>
+) {
+  if (readCanvasStagedCompositionSignature(staged.operation).operator !== 'join') return null;
+  const ready = deriveCanvasStagedCompositionState(staged) === 'ready';
+  const retained = staged.configurationDocument != null;
+  if (!retained && !ready) return null;
+  const prompt = retained ? copy.joinRecovery.hint : copy.joinRecovery.initialHint;
+  return {
+    action: retained ? copy.joinRecovery.action : copy.joinRecovery.initialAction,
+    hint: blocker == null ? prompt : copy.stagedAnalysis[blocker.reason],
+    disabled: !ready || blocker != null,
+  };
+}
+
 function CanvasStagedOperationProperties({
   staged,
   copy,
+  blocker,
   onReconfigure,
 }: Readonly<{
   staged: CanvasStagedOperation;
   copy: CanvasRelationalTreeWorkbenchCopy;
   onReconfigure?: () => boolean;
+  blocker?: CanvasStagedJoinBlocker;
 }>): JSX.Element {
   const title = copy[resolveCanvasRelationalOperationPresentation(staged.operation).labelKey];
   const language = useApplicationLanguageStore((state) => state.language);
-  const recoveryCopy = resolveCanvasSemanticEditorCopy(language).joinRecovery;
+  const editorCopy = resolveCanvasSemanticEditorCopy(language);
   const [rejected, setRejected] = useState(false);
-  const retainedJoin =
-    staged.configurationDocument != null &&
-    readCanvasStagedCompositionSignature(staged.operation).operator === 'join';
+  const recovery = pendingJoinRecovery(staged, blocker, editorCopy);
   return (
     <aside data-slot="canvas-staged-operation-inspector" className={styles.inspector}>
       <p className={styles.eyebrow}>{copy.canvasNodeContextPropertiesLabel}</p>
@@ -144,28 +165,29 @@ function CanvasStagedOperationProperties({
               {canvasRelationalInputPortLabel(staged, port, copy)}
             </dt>
             <dd className={styles.inputValue}>
-              {connected == null
-                ? copy.relationalTreeMissingLabel
-                : copy.relationalTreeParticipatingLabel}
+              {blocker?.inputSummaries?.[port] ??
+                (connected == null
+                  ? copy.relationalTreeMissingLabel
+                  : copy.relationalTreeParticipatingLabel)}
             </dd>
           </div>
         ))}
       </dl>
-      {retainedJoin && onReconfigure != null ? (
+      {recovery != null && onReconfigure != null ? (
         <div className={styles.recovery}>
-          <p>{recoveryCopy.hint}</p>
+          <p>{recovery.hint}</p>
           <button
             type="button"
             data-slot="canvas-staged-operation-reconfigure"
             className={styles.reconfigure}
-            disabled={deriveCanvasStagedCompositionState(staged) !== 'ready'}
+            disabled={recovery.disabled}
             onClick={() => setRejected(!onReconfigure())}
           >
-            {recoveryCopy.action}
+            {recovery.action}
           </button>
           {rejected ? (
             <p role="alert" className={styles.status}>
-              {recoveryCopy.failed}
+              {editorCopy.joinRecovery.failed}
             </p>
           ) : null}
         </div>

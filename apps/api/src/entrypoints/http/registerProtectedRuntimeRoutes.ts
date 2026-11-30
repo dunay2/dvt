@@ -22,6 +22,8 @@ import { registerProtectedDbtSelectedModelAnalysisRouteGroup } from './dbtSelect
 import { registerProtectedDbtYamlDescriptionEditRouteGroup } from './dbtYamlDescriptionEditRouteGroup.js';
 import { registerProtectedGraphDbtModelCompilationRouteGroup } from './graphDbtModelCompilationRouteGroup.js';
 import { registerProtectedGraphDbtWorkspaceArtifactPublicationRouteGroup } from './graphDbtWorkspaceArtifactPublicationRouteGroup.js';
+import { registerProjectDescriptionRoute } from './projectDescriptionRoute.js';
+import { registerProjectGitHubRoutes } from './projectGitHubRoutes.js';
 import { registerProjectOnboardingRoutes } from './projectOnboardingRoutes.js';
 import { registerProtectedAdminRouteGroup } from './protectedRuntimeAdminRouteGroup.js';
 import { registerProtectedPlanRoutes } from './protectedRuntimePlanRoutes.js';
@@ -91,10 +93,20 @@ function registerProtectedWorkspaceContextRoutes(
   { protectedModule }: RegisterProtectedRuntimeRoutesOptions,
   protectedRateLimit: { max: number; timeWindow: number }
 ): void {
+  registerProjectDescriptionRoute(app, {
+    authenticator: protectedModule.authenticator,
+    updateProjectDescriptionUseCase: protectedModule.updateProjectDescriptionUseCase,
+    rateLimit: protectedRateLimit,
+  });
   registerProjectOnboardingRoutes(app, {
     authenticator: protectedModule.authenticator,
     listProjectsUseCase: protectedModule.listProjectsUseCase,
     createProjectUseCase: protectedModule.createProjectUseCase,
+    rateLimit: protectedRateLimit,
+  });
+  registerProjectGitHubRoutes(app, {
+    authenticator: protectedModule.authenticator,
+    service: protectedModule.projectGitHub,
     rateLimit: protectedRateLimit,
   });
   app.get(

@@ -17,7 +17,8 @@ import {
 } from './CanvasShellWorkspaceComposition';
 import { useCanvasNativeNodeEntry } from './useCanvasNativeNodeEntry';
 import CanvasViewport from './CanvasViewport';
-import { CanvasWorkspaceMenuContributionRegistrar } from './CanvasWorkspaceMenuControls';
+import { CanvasWorkspaceMenuContributionRegistrar } from './CanvasWorkspaceMenuContributionRegistrar';
+import type { CanvasWorkspaceMenuContribution } from './canvasWorkspaceMenuContributionStore';
 import type { CanvasContextMenuPresenter } from './useCanvasContextMenuPresenter';
 import type {
   CanvasShellChromeCommands,
@@ -38,7 +39,8 @@ type CanvasShellMainPanelProps = Readonly<{
   chromeCommands: CanvasShellChromeCommands;
   onOpenSourceImport?: CanvasShellOpenDataRegistryCommand;
   onOpenProjectCode?: () => void;
-  onSelectCanvas?: (canvasId: string) => void;
+  onAddCanvas?: CanvasWorkspaceMenuContribution['onAddCanvas'];
+  onSelectCanvas?: CanvasWorkspaceMenuContribution['onSelectCanvas'];
   onOpenCanvasSettings?: () => void;
   onOpenModelEditor?: (nodeId: string) => void;
   contextMenuPresenter: CanvasContextMenuPresenter;
@@ -58,6 +60,7 @@ function CanvasShellMenuContributionRegistrars({
   chromeCommands,
   onOpenProjectCode,
   onSelectCanvas,
+  onAddCanvas,
   projectFiles,
   workspaceTask,
 }: Pick<
@@ -67,6 +70,7 @@ function CanvasShellMenuContributionRegistrars({
   | 'chromeCommands'
   | 'onOpenProjectCode'
   | 'onSelectCanvas'
+  | 'onAddCanvas'
   | 'projectFiles'
   | 'workspaceTask'
 >): JSX.Element {
@@ -74,8 +78,10 @@ function CanvasShellMenuContributionRegistrars({
   return (
     <CanvasWorkspaceMenuContributionRegistrar
       activeCanvas={panels.activeCanvas}
+      documentScope={JSON.stringify(panels.inspectorAuthoring.workspaceScope)}
       canvasDocuments={panels.canvasDocuments}
       onSelectCanvas={onSelectCanvas}
+      onAddCanvas={onAddCanvas}
       canExportProjectSnapshot={chromeState.canExportProjectSnapshot}
       canImportProjectSnapshot={chromeState.canImportProjectSnapshot}
       canOpenProjectCode={typeof onOpenProjectCode === 'function'}
@@ -277,6 +283,7 @@ export function CanvasShellMainPanel({
   onOpenSourceImport,
   onOpenProjectCode,
   onSelectCanvas,
+  onAddCanvas,
   onOpenCanvasSettings,
   onOpenModelEditor,
   contextMenuPresenter,
@@ -297,6 +304,7 @@ export function CanvasShellMainPanel({
         chromeCommands={chromeCommands}
         onOpenProjectCode={onOpenProjectCode}
         onSelectCanvas={onSelectCanvas}
+        onAddCanvas={onAddCanvas}
         projectFiles={projectFiles}
         workspaceTask={workspaceTask}
       />

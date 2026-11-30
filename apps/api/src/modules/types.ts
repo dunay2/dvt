@@ -35,8 +35,10 @@ import type { CreateProjectUseCase } from '../application/services/createProject
 import type { GetWorkspaceGraphDraftUseCase } from '../application/services/getWorkspaceGraphDraftUseCase.js';
 import type { ListProjectsUseCase } from '../application/services/listProjectsUseCase.js';
 import type { ListWorkspacePluginsUseCase } from '../application/services/listWorkspacePluginsUseCase.js';
+import type { ProjectGitHubConfiguration } from '../application/services/ProjectGitHubConfiguration.js';
 import type { SaveWorkspaceGraphDraftUseCase } from '../application/services/saveWorkspaceGraphDraftUseCase.js';
 import type { StoredPlanExecutabilityValidator } from '../application/services/StoredPlanExecutabilityValidator.js';
+import type { UpdateProjectDescriptionUseCase } from '../application/services/updateProjectDescriptionUseCase.js';
 
 import type { DbtProjectImportRuntime } from './dbtProjectImport/buildDbtProjectImportRuntime.js';
 import type { DbtProjectRootRelocationRuntime } from './dbtProjectRootRelocation/buildDbtProjectRootRelocationRuntime.js';
@@ -52,6 +54,8 @@ export interface ProtectedRuntimeModule {
   workspaceContextQuery: IWorkspaceContextQuery;
   listProjectsUseCase: ListProjectsUseCase;
   createProjectUseCase: CreateProjectUseCase;
+  projectGitHub: Pick<ProjectGitHubConfiguration, 'state' | 'repositories' | 'bind'>;
+  updateProjectDescriptionUseCase: UpdateProjectDescriptionUseCase;
   listWorkspacePluginsUseCase: ListWorkspacePluginsUseCase;
   engine: IWorkflowEngine;
   planIntegrityValidator: IPlanIntegrityValidator;

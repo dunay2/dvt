@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import type { CanonicalNode } from '../../../types/canonical';
 import { useSelectedJoin } from '../useSelectedJoin';
 import { joinConditionRows } from '../join-condition/conditionRows';
+import { useJoinConditionCopy } from '../join-condition/copy';
 import { JoinConditionList } from '../join-condition/JoinConditionList';
 import { CanvasRelationalExpressionTree } from '../CanvasRelationalExpressionTree';
 
@@ -13,6 +14,7 @@ export function JoinConditionSummary({
   relationId: string;
   transformNode: CanonicalNode;
 }>) {
+  const copy = useJoinConditionCopy();
   const selected = useSelectedJoin(relationId);
   const rows = useMemo(
     () =>
@@ -21,8 +23,8 @@ export function JoinConditionSummary({
   );
   return (
     <section className="mb-4">
-      <h3 className="text-xs font-semibold text-(--text-muted)">CONDICIONES DEL JOIN</h3>
-      {rows == null ? null : <JoinConditionList rows={rows} />}
+      <h3 className="text-xs font-semibold text-(--text-muted)">{copy.heading}</h3>
+      {rows == null ? null : <JoinConditionList copy={copy} rows={rows} />}
       <CanvasRelationalExpressionTree
         transformNode={transformNode}
         relationId={relationId}

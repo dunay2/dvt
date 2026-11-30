@@ -14,7 +14,7 @@ import {
 } from './graphCardVisualTokens';
 import type { GraphNodeCardViewProps } from './graphNodeCardViewContracts';
 import { GraphNodeCardHeader } from './GraphNodeCardHeader';
-import { visibleCardMetrics, visibleCardSubtitle } from './graphNodeCardVisibility';
+import { visibleCardMetrics } from './graphNodeCardVisibility';
 
 function cardClassName({
   sourceCardAppearance,
@@ -78,7 +78,6 @@ export function GraphNodeCardView(props: GraphNodeCardViewProps): ReactElement {
   } = sourceCardAppearance ?? {};
   const cardStyle = { ...overlay, '--source-card-color': sourceColor } as CSSProperties;
   const metrics = visibleCardMetrics(cardModel, showOperationalMetrics, sourceCardAppearance);
-  const subtitle = visibleCardSubtitle(cardModel, sourceCardAppearance);
 
   return (
     <div data-slot="graph-node-card" className={cardClassName(props)} style={cardStyle}>
@@ -90,7 +89,7 @@ export function GraphNodeCardView(props: GraphNodeCardViewProps): ReactElement {
           onChangeModelIcon={onChangeModelIcon}
           materializationControl={materializationControl}
           metrics={metrics.header}
-          tinted={sourceColor != null}
+          sourceCardAppearance={sourceCardAppearance}
         />
 
         {cardModel.kindLabel != null && (
@@ -100,8 +99,6 @@ export function GraphNodeCardView(props: GraphNodeCardViewProps): ReactElement {
         )}
 
         <GraphNodeMetricRow metrics={metrics.body} onOpenCode={onOpenCode} />
-
-        {subtitle && <div className={graphNodeCardLayoutClasses.path}>{subtitle}</div>}
 
         {showTags && (
           <GraphNodeTagList

@@ -1,3 +1,4 @@
+import { canvasResourceLabels } from './canvasResourceKind';
 /** Prove catalog identity resolves an existing context without choosing or allocating an occurrence. */
 import { expect, it } from 'vitest';
 import type { CanonicalNode } from '../../types/canonical';
@@ -25,7 +26,7 @@ it('admits only matching catalog definitions as the first Model in a filtered Ex
     nodes,
     catalogue: projectCanvasExplorerModels(nodes),
     modelIds: new Set(nodes.map((node) => node.id)),
-    sourceLabel: 'Source',
+    resourceLabels: canvasResourceLabels.en,
   };
   expect(resolveCanvasModelViewEntry({ ...input, query: '' })).toBe(definition.id);
   expect(resolveCanvasModelViewEntry({ ...input, query: ' FINANCE ' })).toBe(matched.id);

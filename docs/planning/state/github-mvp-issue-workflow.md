@@ -2,7 +2,7 @@
 title: GitHub MVP Issue Workflow
 status: Active
 owner: Product / Architecture / Delivery
-last_reviewed: 2026-07-31
+last_reviewed: 2026-11-29
 planning_type: guide
 ---
 
@@ -15,7 +15,8 @@ projections.
 
 ## Required Flow
 
-1. Select an open issue from the active MVP epic.
+1. Search open issues by product intent. Reuse the issue that owns the change.
+   If none covers it, create one under the active MVP epic and link related issues.
 2. Confirm its acceptance criteria and dependencies in GitHub.
 3. Implement the smallest complete vertical slice.
 4. Open a short PR linked to the issue.

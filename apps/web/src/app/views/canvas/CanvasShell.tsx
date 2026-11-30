@@ -5,7 +5,7 @@
  * @consequence Import returns focus to Code; project navigation never authors graph state.
  * @version 1.0.0
  */
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { ResizablePanelGroup } from '../../components/ui/resizable';
 import { DbtProjectImportDialog } from '../../components/dbtProjectImport/DbtProjectImportDialog';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
@@ -19,7 +19,6 @@ import { resolveCanvasSemanticEditorCopy } from './canvasSemanticEditorCopy';
 import { useCanvasOutputExpressionInspection } from './useCanvasOutputExpressionInspection';
 import { useCanvasWorkbenchFocus } from './useCanvasWorkbenchFocus';
 import { useCanvasModelSelection } from './useCanvasModelSelection';
-import { CanvasExplorerDocumentsContext } from './explorer/CanvasExplorerDocuments';
 import { useCanvasModelBrowser } from './useCanvasModelBrowser';
 import { CanvasModelBrowserProvider } from './CanvasModelBrowser';
 import { useCanvasCodeWorkbench } from './useCanvasCodeWorkbench';
@@ -73,6 +72,11 @@ export default function CanvasShell({
     projectRoot,
     onActivate: code.showCanvas,
     onSelectCanvas: canvasCommands.onSelectCanvas,
+    onAddCanvas: canvasCommands.onAddCanvas,
+    closeCode:
+      code.layout.contextualWorkbench?.id === 'project-code'
+        ? code.layout.contextualWorkbench.requestClose
+        : undefined,
   });
   const operationData = useCanvasOperationDataTab(semanticCopy);
   const catalogueUnavailable =
@@ -186,29 +190,6 @@ export default function CanvasShell({
     openProjectCode,
     openDbtProjectImport: onDbtProjectImported == null ? undefined : openDbtProjectImport,
   });
-  const { onAddCanvas } = canvasCommands;
-  const { selectCanvas: onSelectCanvas } = model;
-  const explorerDocuments = useMemo(() => {
-    if (!panels.activeCanvasId) return null;
-    if (workbenchLayout.centerSurfaceVisible === true) return null;
-    if (code.active) return null;
-    if (modelBrowser.mode != null) return null;
-    return {
-      activeId: panels.activeCanvasId,
-      documents: panels.canvasDocuments,
-      onAddCanvas,
-      onSelectCanvas,
-    };
-  }, [
-    panels.activeCanvasId,
-    panels.canvasDocuments,
-    workbenchLayout.centerSurfaceVisible,
-    code.active,
-    modelBrowser.mode,
-    onAddCanvas,
-    onSelectCanvas,
-  ]);
-
   return (
     <CanvasModelBrowserProvider
       navigation={modelBrowser}
@@ -233,12 +214,7 @@ export default function CanvasShell({
         />
         {layout.surfaceStrategy?.operationalDrawer == null ? null : (
           <CanvasOperationalDrawerContributionRegistrar
-            policy={{
-              ...layout.surfaceStrategy.operationalDrawer,
-              tabs: layout.surfaceStrategy.operationalDrawer.tabs.filter(
-                (tab) => tab !== 'semantic'
-              ),
-            }}
+            policy={layout.surfaceStrategy.operationalDrawer}
             panels={panels}
             chromeState={chromeState}
             onPreviewExecutionPlan={chromeCommands.onPreviewExecutionPlan}
@@ -248,40 +224,39 @@ export default function CanvasShell({
             operationDataTab={model.selected == null ? undefined : operationData.tab}
           />
         )}
-        <CanvasExplorerDocumentsContext.Provider value={explorerDocuments}>
-          <CanvasCodeRouteEntry
-            ownerKey={code.ownerKey}
-            modelOwnerKey={
-              catalogueUnavailable ? null : (modelBrowser.scopeKey ?? panels.activeCanvasId)
+        <CanvasCodeRouteEntry
+          ownerKey={code.ownerKey}
+          modelOwnerKey={
+            catalogueUnavailable ? null : (modelBrowser.scopeKey ?? panels.activeCanvasId)
+          }
+          onOpen={onWorkbenchEntry}
+        >
+          <CanvasShellMainPanel
+            projectFiles={projectFiles}
+            layout={workbenchLayout}
+            panels={graphPresentation.panels}
+            graph={graphPresentation.graph}
+            chromeState={chromeState}
+            graphCommands={graphCommands}
+            chromeCommands={chromeCommands}
+            onSelectCanvas={model.selectCanvas}
+            onAddCanvas={model.addCanvas}
+            onOpenSourceImport={sourceImport.open}
+            onOpenProjectCode={
+              code.available
+                ? () => {
+                    void openProjectCode();
+                  }
+                : undefined
             }
-            onOpen={onWorkbenchEntry}
-          >
-            <CanvasShellMainPanel
-              projectFiles={projectFiles}
-              layout={workbenchLayout}
-              panels={graphPresentation.panels}
-              graph={graphPresentation.graph}
-              chromeState={chromeState}
-              graphCommands={graphCommands}
-              chromeCommands={chromeCommands}
-              onSelectCanvas={onSelectCanvas}
-              onOpenSourceImport={sourceImport.open}
-              onOpenProjectCode={
-                code.available
-                  ? () => {
-                      void openProjectCode();
-                    }
-                  : undefined
-              }
-              onOpenCanvasSettings={openCanvasSettings}
-              onOpenModelEditor={openModel}
-              contextMenuPresenter={contextMenuPresenter}
-              workspaceTask={sourceImport.renderTask(
-                contextMenuPresenter.restoreContextMenuOpenerFocus
-              )}
-            />
-          </CanvasCodeRouteEntry>
-        </CanvasExplorerDocumentsContext.Provider>
+            onOpenCanvasSettings={openCanvasSettings}
+            onOpenModelEditor={openModel}
+            contextMenuPresenter={contextMenuPresenter}
+            workspaceTask={sourceImport.renderTask(
+              contextMenuPresenter.restoreContextMenuOpenerFocus
+            )}
+          />
+        </CanvasCodeRouteEntry>
         <CanvasSettingsDialog
           open={canvasSettingsOpen}
           impactOverlayEnabled={chromeState.impactOverlayEnabled}

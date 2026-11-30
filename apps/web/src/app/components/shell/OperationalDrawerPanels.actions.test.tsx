@@ -5,10 +5,7 @@ import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import {
-  BottomOperationalDrawerBody,
-  BottomOperationalProblemsPanel,
-} from './OperationalDrawerPanels';
+import { BottomOperationalProblemsPanel } from './OperationalDrawerPanels';
 import type { OperationalDrawerContribution } from './operationalDrawerContributionStore';
 import { resolveCanvasViewCopy } from '../../views/canvas/canvasCopyCatalog';
 
@@ -21,10 +18,7 @@ function buildContribution(
     copy: {
       problemsAriaLabel: 'Canvas problems',
       noProblemsMessage: 'No current Canvas problems.',
-      previewAriaLabel: 'Canvas execution preview',
       previewAction: 'Create Execution Preview',
-      previewReadyStatus: 'Preview ready',
-      previewBlockedStatus: 'Preview blocked',
       dataAriaLabel: 'Source data sample',
       dataIdleMessage: 'Open a source sample.',
       dataLoadingTemplate: 'Loading {nodeName}.',
@@ -44,10 +38,7 @@ function buildContribution(
       tabsAriaLabel: 'Canvas operational drawer',
       severity: { info: 'Info', warning: 'Warning', error: 'Error' },
     },
-    tabs: [
-      { id: 'preview', label: 'Preview', count: 1 },
-      { id: 'data', label: 'Data', count: null },
-    ],
+    tabs: [{ id: 'data', label: 'Data', count: null }],
     problems: {
       items: [
         {
@@ -70,8 +61,6 @@ function buildContribution(
     },
     preview: {
       status: 'blocked',
-      summary: 'Preview required before running.',
-      blockers: ['Execution Preview integrity'],
       canPreview: true,
       onPreviewExecutionPlan: vi.fn(),
       selectionRecovery: null,
@@ -127,13 +116,11 @@ describe('OperationalDrawerPanels action surfaces', () => {
     expect(onAction).toHaveBeenCalledTimes(1);
   });
 
-  it('delegates explicit selection recovery from Preview', async () => {
+  it('delegates explicit selection recovery from Problems', async () => {
     const useWorkspaceScope = vi.fn();
     const contribution = buildContribution({
       preview: {
         status: 'blocked',
-        summary: 'Execution selection requires recovery.',
-        blockers: ['Execution selection'],
         canPreview: false,
         onPreviewExecutionPlan: vi.fn(),
         selectionRecovery: {
@@ -166,7 +153,7 @@ describe('OperationalDrawerPanels action surfaces', () => {
     });
 
     await act(async () => {
-      root.render(<BottomOperationalDrawerBody activeTab="preview" contribution={contribution} />);
+      root.render(<BottomOperationalProblemsPanel contribution={contribution} />);
     });
 
     expect(container.textContent).toContain('Selected nodes');

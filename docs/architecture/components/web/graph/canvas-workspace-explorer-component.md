@@ -11,9 +11,10 @@ last_reviewed: 2026-05-27
 
 The Canvas Workspace Explorer renders existing project resources available to
 the active Canvas route. It is the left contextual panel for discovery and
-reference actions. It also exposes the project canvas worksheet catalog: users
-can see every canvas stored in the draft, select the active worksheet, and send
-canvas lifecycle edits to the Inspector and protected draft command rails.
+reference actions. The trailing label of each resource identifies a source or a model,
+and the Inspector uses the same classification. The top workspace strip opens,
+creates and switches Canvas documents. Project > Canvas lists saved documents
+for reopening. The Inspector retains its document lifecycle controls.
 
 It does not create new node kinds. Fresh graph object creation belongs to the
 top-menu or toolbar `Insert` command.
@@ -45,9 +46,6 @@ type DbtExplorerProps = {
 
 The local read model currently supports:
 
-- `canvas`: the active Canvas document as a non-draggable project resource;
-- `canvas`: all project canvas worksheets as non-draggable project resources,
-  with an active marker and selection command;
 - `canvas_node`: existing graph resources backed by canonical node drag
   payloads;
 - `schema`: project schema resources inferred from canonical node metadata and
@@ -102,7 +100,7 @@ stateDiagram-v2
   [*] --> Inspectable: visible + read-only
   [*] --> Referenceable: visible + graph edit permission
   Inspectable --> Inspectable: resource rows visible, drag disabled
-  Inspectable --> CanvasSelected: user selects another canvas
+  Inspectable --> CanvasSelected: user selects a top Canvas tab
   CanvasSelected --> Inspectable: active workspace changes
   Referenceable --> DragStarted: user drags existing resource
   DragStarted --> Referenceable: graph or inspector accepts resource
@@ -125,8 +123,7 @@ sequenceDiagram
 
   Shell-->>Explorer: resourceGroups + canEditGraph
   User->>Explorer: browse grouped resources
-  User->>Explorer: select canvas row
-  Explorer-->>Shell: selected canvas id
+  User->>Shell: select top tab or reopen from Project menu
   Shell->>Draft: SelectProjectCanvas
   Shell-->>Inspector: active canvas properties
   User->>Inspector: rename, select execution environment, or delete canvas
@@ -274,20 +271,20 @@ that I can work with several project worksheets in the same draft.
 Acceptance:
 
 - `New canvas` creates a new worksheet and makes it active;
-- the previous active canvas remains listed in the left Explorer;
-- the active canvas row is visibly marked;
+- the previous document remains open in the top tab strip;
+- the selected document is marked as the active tab;
 - the saved protected draft contains all canvas workspaces.
 
 #### US-WEB-CANVAS-EXPLORER-007: Select a canvas from the project list
 
-As an operator, I can select another canvas from the left Explorer so that I
+As an operator, I can select another canvas from the top tab strip or the Project menu so that I
 can move between worksheets naturally.
 
 Acceptance:
 
-- selecting a canvas row activates that canvas;
+- selecting a document tab activates its canvas;
 - the current active graph is preserved before switching;
-- selecting the already-active row is a no-op;
+- selecting the already-visible canvas preserves the graph and viewport;
 - node-type creation remains in `Insert`, not in the Explorer.
 
 #### US-WEB-CANVAS-EXPLORER-008: Rename and inspect canvas properties

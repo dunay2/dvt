@@ -176,7 +176,7 @@ export type CanvasShellChromeCommands = {
 
 export type CanvasShellCanvasCommands = {
   onAddCanvas?: (title: string) => Promise<void>;
-  onSelectCanvas?: (canvasId: string) => void;
+  onSelectCanvas?: (canvasId: string, onSelected?: () => void) => void;
 };
 
 export type CanvasShellWorkspaceCommands = Readonly<{
