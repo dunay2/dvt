@@ -1,7 +1,11 @@
 /** Fence explicit async SQL actions by current buffer, scope and cancellation. */
 import { useEffect, useRef, useState } from 'react';
 import type { ModelSqlCompilationResponse, ModelSqlContextResponse } from '@dvt/contracts';
-import { CanvasModelSqlQueryError, type ModelSqlFailure } from '../../../ports/canvasModelSql';
+import {
+  CanvasModelSqlQueryError,
+  type ModelSqlFailure,
+  type ModelSqlFailureDetails,
+} from '../../../ports/canvasModelSql';
 
 export async function compileWithCurrentModelSqlContext(
   context: ModelSqlContextResponse,
@@ -65,7 +69,7 @@ export function useModelSqlAnalysis(revision: string) {
     run: async <T>(
       buffer: string | null,
       action: (signal: AbortSignal, isCurrent: () => boolean) => Promise<T>,
-      fail: (reason: ModelSqlFailure) => void
+      fail: (reason: ModelSqlFailure, details?: ModelSqlFailureDetails) => void
     ): Promise<T | null> => {
       abortModelSqlAnalysis(current.current);
       const controller = new AbortController();
@@ -78,7 +82,10 @@ export function useModelSqlAnalysis(revision: string) {
         return isCurrent() ? result : null;
       } catch (error) {
         if (isCurrent())
-          fail(error instanceof CanvasModelSqlQueryError ? error.reason : 'unavailable');
+          fail(
+            error instanceof CanvasModelSqlQueryError ? error.reason : 'unavailable',
+            error instanceof CanvasModelSqlQueryError ? error.details : undefined
+          );
         return null;
       } finally {
         if (current.current.controller === controller) {

@@ -1,12 +1,8 @@
-/** Keep complete Read admission separate from the logical namespace's published subset. */
+/** Validate current publication facts and project its visible field ordinals. */
 import { RelSchema } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
-import { TypeSchema } from '@buf/substrait_substrait.bufbuild_es/substrait/type_pb.js';
+import { TypeSchema, type Type } from '@buf/substrait_substrait.bufbuild_es/substrait/type_pb.js';
 import { create, equals } from '@bufbuild/protobuf';
-import {
-  createProducerInput,
-  resolveProducerInput,
-  type IndexedRelation,
-} from '@dvt/substrait-analysis';
+import { resolveProducerInput, type IndexedRelation } from '@dvt/substrait-analysis';
 
 import {
   appendSourceRelation,
@@ -17,20 +13,33 @@ import {
   type SqlCompilationState,
 } from './context.js';
 
+type ReadRelation = Extract<IndexedRelation['relation']['relType'], { case: 'read' }>['value'];
+type RetainedSchema = Readonly<{ names: readonly string[]; types: readonly Type[] }>;
+
+function publicationFieldIndex(
+  entry: IndexedRelation
+): ReadonlyMap<string | undefined, IndexedRelation['fields'][number] | undefined> {
+  const reference = entry.binding.producerRef;
+  if (reference == null) return new Map(entry.fields.map((field) => [field.displayName, field]));
+  const local = new Map(entry.fields.map((field) => [field.fieldId, field]));
+  return new Map(
+    reference.fields.map((mapping) => [mapping.producerFieldId, local.get(mapping.fieldId)])
+  );
+}
+
 export function sourcePublicationOrdinals(
   entry: IndexedRelation,
   input: ModelSqlSourceInput
 ): number[] {
+  const fields = publicationFieldIndex(entry);
   return input.columns.map((column) => {
-    const field = entry.fields.find((candidate) =>
-      entry.binding.producerRef != null
-        ? entry.binding.producerRef.fields.some(
-            (mapping) =>
-              mapping.fieldId === candidate.fieldId && mapping.producerFieldId === column.id
-          )
-        : candidate.displayName === column.id
-    );
-    if (field == null || field.parentFieldId != null || field.displayName !== column.name)
+    const field = fields.get(column.id);
+    if (field == null)
+      return sourceError(
+        'input_unavailable',
+        'The requested field is outside the current Read publication.'
+      );
+    if (field.parentFieldId != null || field.displayName !== column.name)
       return sourceError(
         'input_unavailable',
         'The requested field is outside the current Read publication.'
@@ -39,116 +48,91 @@ export function sourcePublicationOrdinals(
   });
 }
 
-export function admitRetainedSourceColumns(
-  entry: IndexedRelation,
-  input: ModelSqlSourceInput
-): void {
-  if (entry.relation.relType.case !== 'read')
-    return sourceError('invalid_model', 'Expected a Read.');
-  const read = entry.relation.relType.value;
-  const names = read.baseSchema?.names ?? [];
-  const types = read.baseSchema?.struct?.types ?? [];
-  if (
-    read.projection != null ||
-    read.filter != null ||
-    read.bestEffortFilter != null ||
-    read.common?.emitKind.case === 'emit' ||
-    names.length !== entry.fields.length ||
-    new Set(names).size !== names.length
-  )
-    return sourceError(
+function retainedSchema(read: ReadRelation): RetainedSchema {
+  const schema = read.baseSchema;
+  if (schema?.struct == null)
+    return sourceError('input_unavailable', 'The retained Read schema is unavailable.');
+  return { names: schema.names, types: schema.struct.types };
+}
+
+function requireRetainedProfile(entry: IndexedRelation, read: ReadRelation): RetainedSchema {
+  const schema = retainedSchema(read);
+  const names = schema.names;
+  const modifiers = [
+    read.projection != null,
+    read.filter != null,
+    read.bestEffortFilter != null,
+    read.common?.emitKind.case === 'emit',
+  ];
+  if (modifiers.some((present) => present))
+    sourceError(
       'input_unavailable',
       'The retained Read is outside the admitted publication profile.'
     );
-  if ('producer' in input.source) resolveProducerInput(entry, input.source.producer.document);
-  else {
-    const facts = input.source.columns ?? input.columns;
-    if (
-      names.some((name, ordinal) => {
-        const column = facts.find((candidate) => candidate.id === name && candidate.name === name);
-        return (
-          column == null ||
-          types[ordinal] == null ||
-          !equals(TypeSchema, column.type, types[ordinal]!)
-        );
-      })
+  const cardinalities = [entry.fields.length, new Set(names).size, schema.types.length];
+  if (!cardinalities.every((count) => count === names.length))
+    sourceError(
+      'input_unavailable',
+      'The retained Read is outside the admitted publication profile.'
+    );
+  return schema;
+}
+
+function sameSourceType(left: Type | undefined, right: Type | undefined): boolean {
+  if (left == null || right == null) return false;
+  return equals(TypeSchema, left, right);
+}
+
+function admittedReadTypes(
+  entry: IndexedRelation,
+  input: ModelSqlSourceInput,
+  schema: RetainedSchema
+): readonly Type[] {
+  if ('producer' in input.source)
+    return resolveProducerInput(entry, input.source.producer.document).types;
+  const { names, types } = schema;
+  const facts = input.source.columns ?? input.columns;
+  const exact = names.every((name, ordinal) =>
+    sameSourceType(
+      facts.find((candidate) => candidate.id === name && candidate.name === name)?.type,
+      types[ordinal]
     )
-      return sourceError(
-        'input_unavailable',
-        'The retained physical Read no longer matches its complete publication facts.'
-      );
-  }
+  );
+  if (!exact)
+    return sourceError(
+      'input_unavailable',
+      'The retained physical Read no longer matches its complete publication facts.'
+    );
+  return types;
+}
+
+export function admitRetainedSourceColumns(
+  entry: IndexedRelation,
+  input: ModelSqlSourceInput
+): readonly Type[] {
+  if (entry.relation.relType.case !== 'read')
+    return sourceError('invalid_model', 'Expected a Read.');
+  const read = entry.relation.relType.value;
+  const schema = requireRetainedProfile(entry, read);
+  const types = admittedReadTypes(entry, input, schema);
+  if (types.length !== schema.types.length)
+    return sourceError('input_unavailable', 'The retained visible field type changed.');
   const ordinals = sourcePublicationOrdinals(entry, input);
   if (
     ordinals.some(
-      (ordinal, position) =>
-        types[ordinal] == null ||
-        !equals(TypeSchema, input.columns[position]!.type, types[ordinal]!)
+      (ordinal, position) => !sameSourceType(input.columns[position]!.type, types[ordinal])
     )
   )
     return sourceError('input_unavailable', 'The retained visible field type changed.');
-}
-
-export function createSourceProducerOccurrence(
-  input: ModelSqlSourceInput,
-  name: string,
-  anchor: number
-): ReturnType<typeof createProducerInput> {
-  if (!('producer' in input.source))
-    return sourceError('invalid_model', 'Expected a producer publication.');
-  const bundle = createProducerInput({ ...input.source.producer, name }, anchor);
-  const references = bundle.binding.producerRef!.fields;
-  const fields = input.columns.map((column, outputOrdinal) => {
-    const field = bundle.fields.find((candidate) =>
-      references.some(
-        (mapping) => mapping.fieldId === candidate.fieldId && mapping.producerFieldId === column.id
-      )
-    );
-    const read = bundle.relation.relType;
-    const original =
-      read.case === 'read'
-        ? read.value.baseSchema?.struct?.types[field?.outputOrdinal ?? -1]
-        : undefined;
-    if (
-      field == null ||
-      field.parentFieldId != null ||
-      field.displayName !== column.name ||
-      original == null ||
-      !equals(TypeSchema, original, column.type)
-    )
-      return sourceError(
-        'input_unavailable',
-        'Producer occurrence is outside its current publication.'
-      );
-    return { ...field, outputOrdinal };
-  });
-  if (bundle.relation.relType.case !== 'read')
-    return sourceError('invalid_model', 'Expected a producer Read.');
-  bundle.relation.relType.value.baseSchema!.names = input.columns.map((column) => column.name);
-  bundle.relation.relType.value.baseSchema!.struct!.types = input.columns.map(
-    (column) => column.type
-  );
-  return {
-    ...bundle,
-    fields,
-    binding: {
-      ...bundle.binding,
-      producerRef: {
-        ...bundle.binding.producerRef!,
-        fields: references.filter((mapping) =>
-          fields.some((field) => field.fieldId === mapping.fieldId)
-        ),
-      },
-    },
-  };
+  return types;
 }
 
 export function projectSourcePublication(
   state: SqlCompilationState,
   entry: IndexedRelation,
-  input: ModelSqlSourceInput
+  input: ModelSqlSourceInput,
+  ordinals: readonly number[]
 ): IndexedRelation {
-  const ordinals = sourcePublicationOrdinals(entry, input);
   if (
     ordinals.length === entry.fields.length &&
     ordinals.every((ordinal, position) => ordinal === position)
@@ -164,7 +148,7 @@ export function projectSourcePublication(
         value: {
           common: {
             relAnchor: binding.relAnchor,
-            emitKind: { case: 'emit', value: { outputMapping: ordinals } },
+            emitKind: { case: 'emit', value: { outputMapping: [...ordinals] } },
           },
           input: entry.relation,
         },

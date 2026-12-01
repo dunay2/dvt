@@ -184,6 +184,7 @@ function buildFixture(persistedAuthority = false): {
       .mockResolvedValue('a'.repeat(64)),
   };
   const runtime = buildDbtProjectImportRuntime({
+    modelOutputTypes: { describe: vi.fn() },
     analyzer,
     authorizer: {
       authorize: vi

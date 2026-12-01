@@ -437,6 +437,9 @@ function assertContextualSqlRetainsBuffer(prefix: string, expectedSql: string): 
     .should(($lines) => {
       expect($lines.text().replaceAll('\u00a0', ' ').trim()).to.equal(expectedSql);
     });
+  cy.get('[data-slot="canvas-model-prepared-source"] .view-lines').should(($source) => {
+    expect($source.text().replaceAll('\u00a0', ' ').trim()).to.equal(modelSqlSource);
+  });
   cy.get('[data-slot="canvas-model-sql-edit"]').should('have.attr', 'aria-expanded', 'true');
   cy.then(() => {
     expect(getE2eApiCalls(`${prefix}/sql-compilation`, 'POST')).to.have.length(compilationCount);

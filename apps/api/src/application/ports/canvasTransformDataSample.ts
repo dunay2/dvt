@@ -37,8 +37,15 @@ export type CanvasTransformDataSampleFailureReason =
   | 'query_failed';
 
 export class CanvasTransformDataSampleUnavailableError extends Error {
-  public constructor(readonly reason: CanvasTransformDataSampleFailureReason) {
-    super(`Canvas Transform data sample is unavailable: ${reason}`);
+  public readonly sqlState?: string;
+
+  public constructor(
+    readonly reason: CanvasTransformDataSampleFailureReason,
+    options?: ErrorOptions & { readonly sqlState?: string }
+  ) {
+    super(`Canvas Transform data sample is unavailable: ${reason}`, options);
     this.name = 'CanvasTransformDataSampleUnavailableError';
+    const sqlState = options?.sqlState;
+    if (sqlState !== undefined && /^[0-9A-Z]{5}$/.test(sqlState)) this.sqlState = sqlState;
   }
 }

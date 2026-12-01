@@ -45,9 +45,9 @@ function selectStarTarget(
   const fields = names.bindings.filter((binding) => matchesSqlQualifier(binding, qualifier));
   if (fields.length === 0)
     sourceError('unknown_input', 'Qualified star is outside the prepared scope.', reference);
-  return fields.map(({ name, ordinal }) => {
-    consumeSourceOrdinal(state, names, ordinal);
-    return { name, ordinal };
+  return fields.map((binding) => {
+    consumeSourceOrdinal(state, names, binding, reference);
+    return { name: binding.name, ordinal: binding.ordinal };
   });
 }
 

@@ -4,6 +4,7 @@ import { URL } from 'node:url';
 import { sha256HexUtf8 } from '@dvt/crypto';
 import { describe, expect, it } from 'vitest';
 
+import { DVT_SUBSTRAIT_STANDARD_CANDIDATES_V1 } from '../src/contracts/planner/DvtSubstraitStandardCandidates.v1.js';
 import {
   DVT_SUBSTRAIT_CAPABILITY_CATALOG_V1,
   DvtSubstraitExtensionProposalV1Schema,
@@ -61,11 +62,31 @@ function extensionProposal(overrides: Record<string, unknown> = {}): Record<stri
 }
 
 describe('DVT Substrait standard-first capability admission', () => {
-  it('preserves the published catalog across the explicit-posture hard cut (#3485)', () => {
-    // Captured from main ee66b4d before changing the internal group declarations.
+  it('preserves previously published capabilities when admitting decimal (#4032)', () => {
+    const decimalId = buildDvtSubstraitStandardCapabilityId('type', {
+      sourceKind: 'core',
+      message: 'substrait.Type',
+      selector: 'kind.decimal',
+    });
+    const previousDecimal = DVT_SUBSTRAIT_STANDARD_CANDIDATES_V1.find(
+      (entry) => entry.entryId === decimalId
+    )!;
+    const previous = {
+      ...DVT_SUBSTRAIT_CAPABILITY_CATALOG_V1,
+      entries: DVT_SUBSTRAIT_CAPABILITY_CATALOG_V1.entries.map((entry) =>
+        entry.entryId === decimalId ? previousDecimal : entry
+      ),
+    };
+    // Retain the original catalog fingerprint for every capability outside the explicit admission.
+    expect(sha256HexUtf8(serializeDvtSubstraitCapabilityCatalogV1(previous))).toBe(
+      'f36095bf7065f4bf342e57895b9c0d58de8d76161b0c46943abcc3993a0fed88'
+    );
     expect(
-      sha256HexUtf8(serializeDvtSubstraitCapabilityCatalogV1(DVT_SUBSTRAIT_CAPABILITY_CATALOG_V1))
-    ).toBe('f36095bf7065f4bf342e57895b9c0d58de8d76161b0c46943abcc3993a0fed88');
+      DVT_SUBSTRAIT_CAPABILITY_CATALOG_V1.entries.find((entry) => entry.entryId === decimalId)
+    ).toMatchObject({
+      profileStatus: 'supported-profile',
+      admission: { productUseCaseRef: 'dvt:#4032' },
+    });
   });
 
   it.each([

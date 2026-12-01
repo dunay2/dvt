@@ -1,10 +1,10 @@
 /**
  * Owned concern: expose one explicit SQL action while preserving protected projection and logical authoring.
- * Reason: one gesture prepares the readable inspection and opens the separate logical authoring buffer.
+ * Reason: the editable Model uses prepared inputs; execution inspection can expand upstream producers.
  * Corner invariant: local field editing and hidden retained workspaces cannot publish saved SQL.
  */
-import { useContext, type ContextType } from 'react';
-import { Code2, LoaderCircle, Pencil } from 'lucide-react';
+import { useContext } from 'react';
+import { Code2, LoaderCircle } from 'lucide-react';
 import { inspectorVisualClasses } from '../../components/inspector/inspectorVisualTokens';
 import { Button } from '../../components/ui/button';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
@@ -14,7 +14,7 @@ import { useCanvasOutputPresentation } from './CanvasRelationalTreeEditorFrame';
 import { useCanvasTransformSqlOutput } from './useCanvasTransformSqlOutput';
 import { CanvasSqlOutputViewer } from './CanvasSqlPresentationResult';
 import { CanvasModelSqlEditorAction } from './model-sql/CanvasModelSqlEditorAction';
-import { resolveModelSqlCopy } from './model-sql/modelSqlCopy';
+import { CanvasModelSqlInspectionViews } from './model-sql/CanvasModelSqlInspectionViews';
 
 export function CanvasModelSqlOutput(
   props: DvtSubstraitTransformOutputProjectionArgs
@@ -26,57 +26,66 @@ export function CanvasModelSqlOutput(
 function CanvasModelSqlOutputQuery(props: DvtSubstraitTransformOutputProjectionArgs): JSX.Element {
   const language = useApplicationLanguageStore((state) => state.language);
   const copy = resolveCanvasViewCopy(language);
-  const sqlCopy = resolveModelSqlCopy(language);
-  const editSql = useContext(CanvasModelSqlEditorAction);
+  const editor = useContext(CanvasModelSqlEditorAction);
   const { state, isCurrent, request } = useCanvasTransformSqlOutput(props);
   const projection = isCurrent ? state : undefined;
   const pending = projection?.status === 'loading';
   const available = props.codeProjection != null;
+  const execution = (
+    <>
+      <div className={inspectorVisualClasses.inspectorActions}>
+        <CanvasModelSqlAction
+          pending={pending}
+          disabled={pending || !available}
+          label={copy.inspectorModelSqlGenerateAction}
+          onClick={request}
+        />
+      </div>
+      <CanvasModelSqlResult available={available} projection={projection} copy={copy} />
+    </>
+  );
   return (
     <section
       data-slot="canvas-model-sql-output"
       className={inspectorVisualClasses.inspectorField}
       aria-busy={pending}
     >
-      <div className={inspectorVisualClasses.inspectorActions}>
-        <CanvasModelSqlAction
-          editor={editSql}
-          pending={pending}
-          disabled={pending || (editSql == null && !available)}
-          label={editSql == null ? copy.inspectorModelSqlGenerateAction : sqlCopy.edit}
-          onClick={() => {
-            if (available) request();
-            editSql?.open();
+      {editor != null && props.relationId == null ? (
+        <CanvasModelSqlInspectionViews
+          editor={editor}
+          label={copy.inspectorTransformOutputViewLabel}
+          language={language}
+          inspect={() => {
+            if (available && !isCurrent) request();
           }}
-        />
-      </div>
-      <CanvasModelSqlResult available={available} projection={projection} copy={copy} />
+        >
+          {execution}
+        </CanvasModelSqlInspectionViews>
+      ) : (
+        execution
+      )}
     </section>
   );
 }
 
 function CanvasModelSqlAction({
-  editor,
   pending,
   disabled,
   label,
   onClick,
 }: Readonly<{
-  editor: ContextType<typeof CanvasModelSqlEditorAction>;
   pending: boolean;
   disabled: boolean;
   label: string;
   onClick: () => void;
 }>): JSX.Element {
-  const Icon = pending ? LoaderCircle : editor == null ? Code2 : Pencil;
+  const Icon = pending ? LoaderCircle : Code2;
   return (
     <Button
       type="button"
       variant="secondary"
       size="sm"
-      data-slot={editor == null ? 'canvas-model-sql-generate' : 'canvas-model-sql-edit'}
-      aria-controls={editor?.panelId}
-      aria-expanded={editor?.expanded}
+      data-slot="canvas-model-sql-generate"
       disabled={disabled}
       onClick={onClick}
     >

@@ -2,7 +2,7 @@
 title: PostgreSQL Model SQL Source
 status: Review
 owner: Adapters / Canvas Model Authoring
-last_reviewed: 2026-11-17
+last_reviewed: 2026-11-30
 planning_type: architecture
 ---
 
@@ -73,6 +73,11 @@ Either spelling preserves the published fields, Read occurrence, SourceRef,
 producerRef and FieldId. Unknown, ambiguous, stale, unauthorized and
 cross-connection inputs fail closed.
 
+A single occurrence keeps its published name and accepts its saved SQL alias.
+For repeated reads of the same publication, the alias must identify exactly
+one prepared occurrence. The native round trip covers `clientes` and
+`pedidos` referenced with the saved aliases `i0` and `i1`.
+
 Context reads allocate no authoring identities. An explicit compilation proposal
 reuses valid current occurrences and allocates opaque IDs for new occurrences
 and operations. Output identity is retained only through a unique exact current
@@ -82,6 +87,67 @@ The existing dependency policy rejects destructive output changes.
 An empty or incomplete Model has an honest empty source state. Unknown published
 types are not silently converted to strings. File producers remain external
 publications with their existing file permission and compilation checks.
+
+### Editing inspector SQL and diagnosing a failed preview
+
+The [round-trip defect](https://github.com/dunay2/dvt/issues/4032) reproduced
+two independent failures. The inspector displayed physical reads of
+`raw.client` and `raw.orders` for the prepared dbt Models `clientes` and
+`pedidos`. Pasting that text into the editor lost the Model boundary. After
+using the logical names, compilation instead rejected `pedidos.amount` because
+its published type was missing. The row-preview response hid both causes behind
+the same message.
+
+```mermaid
+flowchart LR
+    Models["Authorized Model publications and their schemas"] --> Context["Prepare Model SQL context"]
+    Context --> Editable["Inspector and editor share SQL bound to these inputs"]
+    Editable --> Compile["CompileCanvasModelSql"]
+    Compile -->|Proposal| Rows["PreviewCanvasTransformRows"]
+    Compile -->|Diagnostics| Editor["Editor diagnostic and source range"]
+    Rows -->|Rows| Data["Data panel"]
+    Rows -->|Compile rejection| Editor
+```
+
+Editable SQL must refer to the prepared occurrences. The inspector and editor
+use the same input namespace for a given saved revision, including aliases,
+JOIN conditions and filters. A dbt Model can filter or reshape its source,
+so substituting a physical base table can change the rows. Physical references
+remain valid for the uniquely bound Source described above. For a dbt output
+declared as generic `numeric`, resolve precision and scale from the PostgreSQL
+result descriptor of the authorized, compiled Model on its bound connection.
+For example, `numeric(12,2)` yields the canonical decimal with precision 12
+and scale 2. When the descriptor is unbounded, mismatched or unsupported,
+referencing the field produces a diagnostic. Base table metadata and sample
+values cannot establish the type of a computed output.
+
+Publishing a compiled dbt model requires a self-contained SELECT. The publisher
+checks the parsed PostgreSQL tree for unbound positional parameters before
+requesting a result descriptor or exposing the model as a preview input.
+Dollar-number text in a literal, identifier or comment remains valid. The
+preview transport binds its own row limit separately.
+
+A saved consumer Read may recover a formerly unbound field as a published
+decimal when the producer field identity is still the same. Explicitly
+replacing a missing field requires an exact match to its retained type.
+Other fields in that Read may still recover their own published decimals.
+
+The compile and preview adapters preserve the compiler's diagnostics across
+HTTP. The editor identifies the cause, marks a reported source range and exposes
+copyable technical details and the request identifier when available. Diagnostics
+exclude credentials, connection secrets and raw driver errors. One editor alert
+owns the explanation. The data panel marks any retained rows as previous
+results. A rejected request leaves the SQL buffer available for correction.
+When PostgreSQL rejects execution, the adapter retains the driver exception
+as the private cause. The HTTP boundary logs the request ID, the failure reason
+and the five-character SQLSTATE when PostgreSQL supplied one. The editor can
+copy the same request ID and SQLSTATE for support.
+
+The round-trip proof starts with the inspector and executes the editable SQL
+against the same saved context. It checks the resulting rows and both filters
+for the joined `clientes` and `pedidos` publications. Negative cases cover an
+unknown physical input, a field without an admitted type, a stale context and
+an execution error after successful compilation.
 
 ## Initial source profile
 
@@ -159,15 +225,11 @@ section is hidden while collapsed. Its draft remains mounted and its data portal
 belongs to the external drawer. The workspace's focused layout hook controls
 resizing; the template remains passive.
 
-Model SQL inspection exposes one Edit SQL action in an authoring workspace.
-That explicit gesture requests the existing protected readable SQL projection
-and opens the SQL editor with its expanded state and controlled section.
-The scoped inspector retains generated SQL, original/readable presentation and
-simplification evidence. The editor starts with the logical SQL seed and accepts
-physical names from the same prepared inputs.
-Projection failure does not prevent opening authoring. A read-only host retains
-its existing explicit generation action. Both paths reuse the shared Button,
-icons, language catalog and existing query rails.
+In an authoring workspace, Edit SQL opens the editor with the prepared Model
+SQL from the protected context. The inspector shows the same source. Selecting
+the database execution view requests the physical projection and exposes its
+original SQL, readable SQL and simplification details. The two views reuse
+the current draft revision. A read-only host offers the physical projection.
 SQL results use the existing compact sample grid: search and actions precede
 rows, with identity, counts and LIVE provenance in the footer. Revision and
 execution semantics remain available in its disclosure. No additional heading,

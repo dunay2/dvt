@@ -2,6 +2,8 @@
 import type { Expression_ScalarFunction } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
 import type { Type } from '@buf/substrait_substrait.bufbuild_es/substrait/type_pb.js';
 
+import { isAdmittedPostgresDecimal } from '../postgresDecimal.js';
+
 export type ScalarArgumentGuard = (types: readonly Type[]) => boolean;
 export const valuesOnly = (fn: Expression_ScalarFunction): boolean =>
   fn.arguments.every((arg) => arg.argType.case === 'value');
@@ -17,18 +19,26 @@ export const comparable: ScalarArgumentGuard = (types) => {
     types.every((type) => type.kind.case === first)
   );
 };
-export const utcYear = (fn: Expression_ScalarFunction): boolean => {
-  const component = fn.arguments[0]?.argType;
-  const timestamp = fn.arguments[1]?.argType;
-  const timezone = fn.arguments[2]?.argType;
-  const literal = timezone?.case === 'value' ? timezone.value.rexType : undefined;
-  return (
-    fn.arguments.length === 3 &&
-    component?.case === 'enum' &&
-    component.value === 'YEAR' &&
-    timestamp?.case === 'value' &&
-    literal?.case === 'literal' &&
-    literal.value.literalType.case === 'string' &&
-    literal.value.literalType.value === 'UTC'
-  );
-};
+/** Reading a value or testing NULL needs no numeric comparison or arithmetic semantics. */
+export function isNullTestable(type: Type): boolean {
+  const kind = type.kind;
+  if (kind.case !== 'decimal') return comparable([type]);
+  const { precision, scale, typeVariationReference } = kind.value;
+  return typeVariationReference === 0 && isAdmittedPostgresDecimal(precision, scale);
+}
+type ScalarArgument = Expression_ScalarFunction['arguments'][number]['argType'];
+
+function stringLiteral(argument: ScalarArgument): string | undefined {
+  if (argument.case !== 'value') return undefined;
+  const expression = argument.value.rexType;
+  if (expression.case !== 'literal') return undefined;
+  const literal = expression.value.literalType;
+  return literal.case === 'string' ? literal.value : undefined;
+}
+
+export function utcYear(fn: Expression_ScalarFunction): boolean {
+  if (fn.arguments.length !== 3) return false;
+  const [component, timestamp, timezone] = fn.arguments;
+  if (component!.argType.case !== 'enum' || component!.argType.value !== 'YEAR') return false;
+  return timestamp!.argType.case === 'value' && stringLiteral(timezone!.argType) === 'UTC';
+}

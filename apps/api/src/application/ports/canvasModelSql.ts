@@ -18,7 +18,10 @@ import type { AuthorizedExecutionContext } from './authContract.js';
 import type { DbtModelProducer } from './dbtModelProducer.js';
 
 export class CanvasModelSqlUnavailableError extends Error {
-  public constructor(readonly code: ModelSqlDiagnostic['code']) {
+  public constructor(
+    readonly code: ModelSqlDiagnostic['code'],
+    readonly diagnostics: readonly ModelSqlDiagnostic[] = []
+  ) {
     super(`Model SQL context is unavailable: ${code}`);
     this.name = 'CanvasModelSqlUnavailableError';
   }

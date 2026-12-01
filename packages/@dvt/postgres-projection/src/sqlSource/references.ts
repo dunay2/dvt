@@ -68,9 +68,9 @@ export function resolveSourceOrdinal(
         : `Column ${parts.join('.')} is outside the prepared scope.`,
       sqlObject(node['ColumnRef'])
     );
-  const ordinal = candidates[0]!.ordinal;
-  consumeSourceOrdinal(state, scope, ordinal);
-  return ordinal;
+  const binding = candidates[0]!;
+  consumeSourceOrdinal(state, scope, binding, sqlObject(node['ColumnRef']));
+  return binding.ordinal;
 }
 export function sourceFieldExpression(ordinal: number): Expression {
   return create(ExpressionSchema, {

@@ -151,6 +151,7 @@ export {
   type PostgresSqlSimplificationStep,
 } from './sqlPresentation/simplify.js';
 export { resolvePostgresInputDataType, sourceFieldType } from './postgresInputType.js';
+export { isAdmittedPostgresDecimal, postgresDecimalType } from './postgresDecimal.js';
 export { projectModelSqlSource } from './relationalSql/modelSource.js';
 export { inspectDvtConnectedFieldProjection } from './substraitConnectedFieldReader.js';
 export type {

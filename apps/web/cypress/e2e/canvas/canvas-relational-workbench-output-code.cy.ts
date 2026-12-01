@@ -35,11 +35,7 @@ function inspectModelOutputSql(): void {
     cy.get('[role="tablist"]').should('have.length', 1);
     cy.get('[data-slot="canvas-operation-sql-tab"]').click();
     cy.then(() => expect(getE2eApiCalls(SQL_ENDPOINT, 'GET')).to.have.length(0));
-    cy.get('[data-slot="canvas-model-sql-edit"]').click();
-    cy.root()
-      .closest('[data-slot="canvas-model-editor"]')
-      .find('[data-slot="canvas-model-toolbar"] button[aria-label="Collapse SQL panel"]')
-      .click();
+    cy.get('[data-slot="canvas-model-sql-view"]').should('have.value', 'model').select('execution');
     cy.get('[data-slot="canvas-model-sql-output"] .monaco-editor')
       .should('be.visible')
       .and('contain.text', 'customers');
@@ -73,8 +69,7 @@ function inspectModelOutputSql(): void {
   });
   cy.get('[data-slot="canvas-operation-output-tab"]').should('have.attr', 'aria-selected', 'true');
   cy.get('[data-slot="canvas-operation-sql-tab"]').click();
-  cy.get('[data-slot="canvas-model-sql-edit"]').should('be.enabled').click();
-  cy.get('[data-slot="canvas-model-toolbar"] button[aria-label="Collapse SQL panel"]').click();
+  cy.get('[data-slot="canvas-model-sql-view"]').select('execution');
   cy.get('[data-slot="canvas-model-sql-output"] .monaco-editor').should('be.visible');
   moveWorkbenchCard('[data-slot="canvas-relational-tree-output-open"]', 0, 0);
   cy.then(() => {

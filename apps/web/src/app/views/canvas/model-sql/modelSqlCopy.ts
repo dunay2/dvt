@@ -5,6 +5,8 @@ const en = {
   title: 'SQL',
   open: 'Open Model SQL',
   edit: 'Edit SQL',
+  executionSql: 'Database execution SQL',
+  savedSql: 'Saved Model SQL',
   close: 'Collapse SQL panel',
   editor: 'Model SQL source',
   validate: 'Validate',
@@ -21,7 +23,7 @@ const en = {
   valid: 'Valid',
   inputs: 'Inputs',
   noInputs: 'Connect a Source or Model on the canvas to prepare SQL inputs.',
-  hint: 'Use a logical or physical name for a prepared input. Generate Model validates and applies the SQL.',
+  hint: 'Use published Model names or a connected Source’s logical or physical name.',
   unsupported:
     'Initial profile: SELECT fields, aliases, joins, filters, ordering and limits. Functions, aggregation and CTEs are not yet representable.',
   tooLong:
@@ -33,6 +35,24 @@ const en = {
   cancel: 'Cancel request',
   unknown: 'Unknown',
   diagnostics: 'SQL diagnostics',
+  details: 'Technical details',
+  copyDetails: 'Copy details',
+  copied: 'Copied',
+  copyFailed: 'Could not copy. Select the details below.',
+  location: 'Line {line}, column {column}',
+  failureCode: 'SQL error {code}',
+  failureReasons: {
+    connection_mismatch: 'The prepared inputs do not share the selected connection.',
+    query_failed:
+      'PostgreSQL could not execute the query. Use the request ID to inspect the server log.',
+    input_unavailable: 'A required input is unavailable. Check its publication and connection.',
+    invalid_model: 'The SQL cannot be represented by this Model. Review its diagnostics.',
+    selection_unavailable: 'The selected operation is unavailable in this Model.',
+    projection_unsupported:
+      'An operation in the Model cannot be executed by the selected database.',
+    stale_context: 'The Model or its inputs changed. Refresh inputs and retry.',
+    canvas_changed: 'The Canvas changed after this query was prepared. Refresh inputs and retry.',
+  },
   contextRequired: 'Refresh inputs before continuing.',
   data: 'SQL results',
   failure: {
@@ -51,6 +71,8 @@ const es: ModelSqlCopy = {
   title: 'SQL',
   open: 'Abrir SQL del modelo',
   edit: 'Editar SQL',
+  executionSql: 'SQL de ejecución en la base de datos',
+  savedSql: 'SQL guardado del modelo',
   close: 'Plegar panel SQL',
   editor: 'SQL del modelo',
   validate: 'Validar',
@@ -79,6 +101,27 @@ const es: ModelSqlCopy = {
   cancel: 'Cancelar solicitud',
   unknown: 'Desconocido',
   diagnostics: 'Diagnósticos SQL',
+  details: 'Detalles técnicos',
+  copyDetails: 'Copiar detalles',
+  copied: 'Copiado',
+  copyFailed: 'No se pudo copiar. Selecciona los detalles de abajo.',
+  location: 'Línea {line}, columna {column}',
+  failureCode: 'Error SQL {code}',
+  failureReasons: {
+    connection_mismatch: 'Las entradas preparadas no comparten la conexión seleccionada.',
+    query_failed:
+      'PostgreSQL no ha podido ejecutar la consulta. Usa el identificador de solicitud para consultar el registro del servidor.',
+    input_unavailable:
+      'Una entrada necesaria no está disponible. Comprueba su publicación y conexión.',
+    invalid_model: 'El SQL no se puede representar con este modelo. Revisa sus diagnósticos.',
+    selection_unavailable: 'La operación seleccionada no está disponible en este modelo.',
+    projection_unsupported:
+      'Una operación del modelo no se puede ejecutar en la base de datos seleccionada.',
+    stale_context:
+      'Han cambiado el modelo o sus entradas. Actualiza las entradas y vuelve a intentarlo.',
+    canvas_changed:
+      'El Canvas cambió después de preparar la consulta. Actualiza las entradas y vuelve a intentarlo.',
+  },
   contextRequired: 'Actualiza las entradas antes de continuar.',
   data: 'Resultados SQL',
   failure: {

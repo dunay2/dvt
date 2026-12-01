@@ -10,7 +10,13 @@ import { clone, create } from '@bufbuild/protobuf';
 import { pgString, pgStringLiteral, type PostgresAstNode } from '../postgresAst.js';
 import { pgAnd, pgOr, pgComparison, pgNullTest } from '../postgresPredicateAst.js';
 
-import { comparable, sameType, utcYear, type ScalarArgumentGuard } from './scalarArguments.js';
+import {
+  isNullTestable,
+  comparable,
+  sameType,
+  utcYear,
+  type ScalarArgumentGuard,
+} from './scalarArguments.js';
 
 type Binding = Readonly<{
   family: string;
@@ -58,7 +64,7 @@ const nullTest = (signature: string, negated: boolean): Binding => ({
   signature,
   minimum: 1,
   maximum: 1,
-  accepts: comparable,
+  accepts: (types) => types.every(isNullTestable),
   output: 'bool',
   required: true,
   sql: (args) => pgNullTest(args[0]!, negated),

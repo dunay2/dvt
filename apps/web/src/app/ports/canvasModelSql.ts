@@ -1,6 +1,7 @@
 /** Model SQL authoring queries; Generate remains the existing Model draft command. */
 import type {
   ModelSqlTarget,
+  ModelSqlDiagnostic,
   ModelSqlContextResponse,
   ModelSqlCompilationRequest,
   ModelSqlCompilationResponse,
@@ -9,8 +10,18 @@ import type {
 } from '@dvt/contracts';
 
 export type ModelSqlFailure = 'unavailable' | 'stale' | 'denied' | 'contract';
+export type ModelSqlFailureDetails = Readonly<{
+  code: string;
+  status: number | null;
+  requestId?: string;
+  sqlState?: string;
+  diagnostics: readonly ModelSqlDiagnostic[];
+}>;
 export class CanvasModelSqlQueryError extends Error {
-  constructor(readonly reason: ModelSqlFailure) {
+  constructor(
+    readonly reason: ModelSqlFailure,
+    readonly details?: ModelSqlFailureDetails
+  ) {
     super(`Model SQL query failed: ${reason}`);
     this.name = 'CanvasModelSqlQueryError';
   }

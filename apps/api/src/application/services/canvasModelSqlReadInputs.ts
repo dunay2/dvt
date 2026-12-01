@@ -3,7 +3,6 @@ import { isDvtSubstraitLiteralRowPlanV1 } from '@dvt/contracts';
 import { jcsCanonicalize } from '@dvt/crypto';
 import {
   deriveSubstraitSchemas,
-  resolveProducerInput,
   type IndexedRelation,
   type SubstraitDocument,
 } from '@dvt/substrait-analysis';
@@ -13,7 +12,11 @@ import {
   type ModelSqlPublishedInput,
 } from '../ports/canvasModelSql.js';
 
-type ReadRelation = Extract<IndexedRelation['relation']['relType'], { case: 'read' }>['value'];
+import {
+  admittedReadSchema,
+  assertReadColumn,
+  type AdmittedRead,
+} from './canvasModelSqlReadSchema.js';
 
 function matchingReadPublication(
   publications: readonly ModelSqlPublishedInput[],
@@ -31,7 +34,7 @@ function matchingReadPublication(
 
 function bindPublishedReadField(
   publication: ModelSqlPublishedInput,
-  occurrence: Readonly<{ binding: IndexedRelation['binding']; read: ReadRelation }>,
+  occurrence: Readonly<{ binding: IndexedRelation['binding']; read: AdmittedRead }>,
   field: IndexedRelation['fields'][number],
   ordinal: number
 ): ModelSqlPublishedInput['input']['columns'][number] | undefined {
@@ -40,25 +43,21 @@ function bindPublishedReadField(
       ?.producerFieldId ?? field.displayName;
   const physicalFacts =
     'sourceRef' in publication.input.source ? publication.input.source.columns : undefined;
-  const current = (physicalFacts ?? publication.input.columns).find(
-    (candidate) => candidate.id === id
-  );
-  const expectedType = (occurrence.read.baseSchema?.struct?.types ?? [])[ordinal];
-  const expectedName = (occurrence.read.baseSchema?.names ?? [])[ordinal];
-  if (current == null || expectedType == null)
-    throw new CanvasModelSqlUnavailableError('input_unavailable');
-  if (
-    current.name !== expectedName ||
-    jcsCanonicalize(current.type) !== jcsCanonicalize(expectedType)
-  )
-    throw new CanvasModelSqlUnavailableError('input_unavailable');
-  return publication.input.columns.find((candidate) => candidate.id === id);
+  const published = publication.input.columns.find((candidate) => candidate.id === id);
+  if (physicalFacts)
+    assertReadColumn(
+      occurrence.read,
+      ordinal,
+      physicalFacts.find((column) => column.id === id)
+    );
+  if (published || !physicalFacts) assertReadColumn(occurrence.read, ordinal, published);
+  return published;
 }
 
 function readPublicationColumns(
   publication: ModelSqlPublishedInput,
   entry: IndexedRelation,
-  read: ReadRelation
+  read: AdmittedRead
 ): ModelSqlPublishedInput['input']['columns'] {
   const fields = entry.fields
     .filter((field) => field.parentFieldId == null)
@@ -69,35 +68,9 @@ function readPublicationColumns(
     return column == null ? [] : [column];
   });
   if (columns.length === 0) throw new CanvasModelSqlUnavailableError('input_unavailable');
-  if (
-    (read.baseSchema?.names ?? []).length !== fields.length ||
-    entry.fields.length !== fields.length
-  )
+  if (read.names.length !== fields.length || entry.fields.length !== fields.length)
     throw new CanvasModelSqlUnavailableError('input_unavailable');
   return columns;
-}
-
-function admitPhysicalRead(publication: ModelSqlPublishedInput, read: ReadRelation): void {
-  if (!('sourceRef' in publication.input.source)) return;
-  if (read.readType.case !== 'namedTable')
-    throw new CanvasModelSqlUnavailableError('input_unavailable');
-  if (
-    jcsCanonicalize(read.readType.value.names) !== jcsCanonicalize(publication.input.source.names)
-  )
-    throw new CanvasModelSqlUnavailableError('input_unavailable');
-}
-
-function admittedReadForPublication(
-  publication: ModelSqlPublishedInput,
-  entry: IndexedRelation
-): ReadRelation {
-  if ('producer' in publication.input.source)
-    resolveProducerInput(entry, publication.input.source.producer.document);
-  if (entry.relation.relType.case !== 'read')
-    throw new CanvasModelSqlUnavailableError('input_unavailable');
-  const read = entry.relation.relType.value;
-  admitPhysicalRead(publication, read);
-  return read;
 }
 
 function bindReadOccurrence(
@@ -105,7 +78,7 @@ function bindReadOccurrence(
   entry: IndexedRelation
 ): ModelSqlPublishedInput {
   const publication = matchingReadPublication(publications, entry);
-  const read = admittedReadForPublication(publication, entry);
+  const read = admittedReadSchema(publication, entry);
   const columns = readPublicationColumns(publication, entry, read);
   return {
     ...publication,
@@ -156,14 +129,24 @@ function appendRemainingPublications(
 function uniqueSqlInputNames(
   publications: readonly ModelSqlPublishedInput[]
 ): ModelSqlPublishedInput[] {
-  const names = new Set<string>();
+  const counts = new Map<string, number>();
+  for (const { name } of publications) counts.set(name, (counts.get(name) ?? 0) + 1);
+  // A published name shared by multiple occurrences is never an implicit choice of the first Read.
+  const occupied = new Set(counts.keys());
   return publications.map((publication) => {
-    const base = publication.input.sqlName;
+    const input = publication.input;
+    const uniquePublication = counts.get(publication.name) === 1;
+    const base = uniquePublication ? publication.name : input.sqlName;
     let name = base;
     let ordinal = 2;
-    while (names.has(name)) name = `${base}_${ordinal++}`;
-    names.add(name);
-    return { ...publication, input: { ...publication.input, sqlName: name } };
+    if (!uniquePublication) {
+      while (occupied.has(name)) name = `${base}_${ordinal++}`;
+    }
+    occupied.add(name);
+    const aliases = [...new Set([publication.name, input.sqlName])].filter(
+      (alias) => alias !== name
+    );
+    return { ...publication, input: { ...input, sqlName: name, aliases } };
   });
 }
 

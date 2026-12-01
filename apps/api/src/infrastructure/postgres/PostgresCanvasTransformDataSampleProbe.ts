@@ -1,7 +1,7 @@
 /** Owned concern: execute server-owned Transform SQL as one bounded, read-only PostgreSQL sample. */
 import type { IPostgresCredentialBindingResolver } from '@dvt/adapter-postgres';
-import { TRANSFORM_DATA_SAMPLE_MAX_LIMIT } from '@dvt/contracts';
-import { Client } from 'pg';
+import { PostgresIdentifierV1Schema, TRANSFORM_DATA_SAMPLE_MAX_LIMIT } from '@dvt/contracts';
+import { Client, DatabaseError, type QueryResult } from 'pg';
 
 import type {
   CanvasTransformDataSampleProbeInput,
@@ -10,6 +10,7 @@ import type {
 } from '../../application/ports/canvasTransformDataSample.js';
 import { CanvasTransformDataSampleUnavailableError } from '../../application/ports/canvasTransformDataSample.js';
 
+import { quotePostgresIdentifier } from './postgresAuthorizedSourceObject.js';
 import {
   postgresTypeNameFromDataTypeId,
   serializePostgresSampleCell,
@@ -31,76 +32,111 @@ export class PostgresCanvasTransformDataSampleProbe implements ICanvasTransformD
   public async previewTransformRows(
     input: CanvasTransformDataSampleProbeInput
   ): Promise<CanvasTransformDataSampleProbeResult> {
-    if (
-      input.type !== 'postgres' ||
-      !Number.isInteger(input.limit) ||
-      input.limit < 1 ||
-      input.limit > TRANSFORM_DATA_SAMPLE_MAX_LIMIT
-    ) {
-      throw new CanvasTransformDataSampleUnavailableError('connection_mismatch');
-    }
-    const connectionString = await this.options.credentialResolver.resolveCredential(
-      input.credentialRef
-    );
-    if (connectionString === null || connectionString.trim().length === 0) {
-      throw new CanvasTransformDataSampleUnavailableError('connection_mismatch');
-    }
-
-    const createClient =
-      this.options.createClient ?? ((value: string) => new Client({ connectionString: value }));
-    const client = createClient(connectionString);
-    let transactionStarted = false;
+    requirePostgresSample(input);
+    const client = await this.openClient(input.credentialRef);
     try {
       await client.connect();
-      await client.query('begin transaction isolation level repeatable read read only');
-      transactionStarted = true;
-      await client.query(`set local statement_timeout = '${TRANSFORM_DATA_SAMPLE_TIMEOUT_MS}ms'`);
-      const outerOrder =
-        input.orderBy == null || input.orderBy.length === 0
-          ? ''
-          : ` order by ${input.orderBy
-              .map((key) => `${quoteIdentifier(key.name)} ${key.direction} NULLS ${key.nulls}`)
-              .join(', ')}`;
-      const result = await client.query<Readonly<Record<string, unknown>>>(
-        `select * from (\n${withoutTrailingSemicolon(input.sql)}\n) as dvt_transform_preview${outerOrder} limit ${input.limit + 1}`
-      );
-      const fields = result.fields ?? [];
-      const truncated = result.rows.length > input.limit;
-      const rows = result.rows.slice(0, input.limit).map((row) => ({
-        values: fields.map((field) => serializePostgresSampleCell(row[field.name])),
-      }));
-      await client.query('commit');
-      transactionStarted = false;
+      const result = await runSampleTransaction(client, input);
       return {
-        columns: fields.map((field) => ({
-          name: field.name,
-          type: postgresTypeNameFromDataTypeId(field.dataTypeID),
-          nullable: true,
-        })),
-        rows,
-        truncated,
+        ...result,
         queriedAt: this.options.now().toISOString(),
         navigation: 'bounded-first-page',
       };
     } catch (error) {
-      if (transactionStarted) {
-        await client.query('rollback').catch(() => undefined);
-      }
-      if (error instanceof CanvasTransformDataSampleUnavailableError) throw error;
-      throw new CanvasTransformDataSampleUnavailableError('query_failed');
+      throw sampleError(error);
     } finally {
       await client.end().catch(() => undefined);
     }
   }
+
+  private async openClient(credentialRef: string): Promise<PostgresSampleClient> {
+    const connectionString = await this.options.credentialResolver.resolveCredential(credentialRef);
+    if (!connectionString?.trim())
+      throw new CanvasTransformDataSampleUnavailableError('connection_mismatch');
+    const createClient =
+      this.options.createClient ?? ((value: string) => new Client({ connectionString: value }));
+    return createClient(connectionString);
+  }
+}
+
+function sampleError(cause: unknown): CanvasTransformDataSampleUnavailableError {
+  if (cause instanceof CanvasTransformDataSampleUnavailableError) return cause;
+  const sqlState = cause instanceof DatabaseError ? cause.code : undefined;
+  return new CanvasTransformDataSampleUnavailableError(
+    'query_failed',
+    sqlState === undefined ? { cause } : { cause, sqlState }
+  );
+}
+
+function requirePostgresSample(input: CanvasTransformDataSampleProbeInput): void {
+  if (input.type !== 'postgres')
+    throw new CanvasTransformDataSampleUnavailableError('connection_mismatch');
+  const bounded =
+    Number.isInteger(input.limit) &&
+    input.limit >= 1 &&
+    input.limit <= TRANSFORM_DATA_SAMPLE_MAX_LIMIT;
+  if (!bounded) throw new CanvasTransformDataSampleUnavailableError('connection_mismatch');
+}
+
+type SampleRows = QueryResult<Readonly<Record<string, unknown>>>;
+type SamplePage = Pick<CanvasTransformDataSampleProbeResult, 'columns' | 'rows' | 'truncated'>;
+
+async function runSampleTransaction(
+  client: PostgresSampleClient,
+  input: CanvasTransformDataSampleProbeInput
+): Promise<SamplePage> {
+  await client.query('begin transaction isolation level repeatable read read only');
+  try {
+    await client.query(`set local statement_timeout = '${TRANSFORM_DATA_SAMPLE_TIMEOUT_MS}ms'`);
+    const result = await client.query<Readonly<Record<string, unknown>>>(
+      sampleSql(input.sql, input.orderBy),
+      [input.limit + 1]
+    );
+    const page = sampleResult(result, input.limit);
+    await client.query('commit');
+    return page;
+  } catch (error) {
+    await client.query('rollback').catch(() => undefined);
+    throw error;
+  }
+}
+
+const sortClauses = new Map([
+  ['ASC:FIRST', 'ASC NULLS FIRST'],
+  ['ASC:LAST', 'ASC NULLS LAST'],
+  ['DESC:FIRST', 'DESC NULLS FIRST'],
+  ['DESC:LAST', 'DESC NULLS LAST'],
+]);
+
+type SampleOrder = NonNullable<CanvasTransformDataSampleProbeInput['orderBy']>[number];
+
+function sortKey({ name, direction, nulls }: SampleOrder): string {
+  const clause = sortClauses.get(`${direction}:${nulls}`);
+  if (!clause || !PostgresIdentifierV1Schema.safeParse(name).success)
+    throw new CanvasTransformDataSampleUnavailableError('query_failed');
+  return `${quotePostgresIdentifier(name)} ${clause}`;
+}
+
+function sampleSql(projectedSql: string, orderBy: readonly SampleOrder[] | undefined): string {
+  const order = orderBy?.length ? ' order by ' + orderBy.map(sortKey).join(', ') : '';
+  return `select * from (
+${withoutTrailingSemicolon(projectedSql)}
+) as dvt_transform_preview${order} limit $1`;
+}
+
+function sampleResult(result: SampleRows, limit: number): SamplePage {
+  const fields = result.fields ?? [];
+  const columns = fields.map((field) => ({
+    name: field.name,
+    type: postgresTypeNameFromDataTypeId(field.dataTypeID),
+    nullable: true,
+  }));
+  const rows = result.rows.slice(0, limit).map((row) => ({
+    values: fields.map((field) => serializePostgresSampleCell(row[field.name])),
+  }));
+  return { columns, rows, truncated: result.rows.length > limit };
 }
 
 function withoutTrailingSemicolon(sql: string): string {
   return sql.trim().replace(/;\s*$/, '');
-}
-
-function quoteIdentifier(value: string): string {
-  if (value.length === 0 || value !== value.trim()) {
-    throw new CanvasTransformDataSampleUnavailableError('query_failed');
-  }
-  return `"${value.replaceAll('"', '""')}"`;
 }

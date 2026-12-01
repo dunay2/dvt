@@ -32,10 +32,17 @@ export const response = TransformSqlProjectionResponseSchema.parse({
 
 export function render(
   binding?: CanvasTransformSqlQueryBinding,
-  active = true,
-  editing = false,
-  relationId?: string,
-  onEditSql?: () => void
+  {
+    active = true,
+    editing = false,
+    relationId,
+    onEditSql,
+  }: {
+    active?: boolean;
+    editing?: boolean;
+    relationId?: string;
+    onEditSql?: () => void;
+  } = {}
 ): void {
   act(() =>
     root.render(
@@ -43,7 +50,12 @@ export function render(
         value={
           onEditSql == null
             ? null
-            : { open: onEditSql, panelId: 'model-sql-panel', expanded: false }
+            : {
+                open: onEditSql,
+                panelId: 'model-sql-panel',
+                expanded: false,
+                setInspectionHost: () => undefined,
+              }
         }
       >
         <CanvasOperationInspectorTabs active={active}>

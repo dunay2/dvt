@@ -48,14 +48,18 @@ type ModelSqlScenario = Readonly<{
   prefix: string;
 }>;
 
-export function stubModelSqlAuthoring(regenerate = false): Readonly<{
+export function stubModelSqlAuthoring(
+  regenerate = false,
+  preview?: Parameters<typeof stubE2eApi>[2]
+): Readonly<{
   model: WorkspaceGraphAuthoringNode;
   prefix: string;
 }> {
   const scenario = prepareModelSqlJourney(regenerate);
   stubModelSqlContext(scenario);
   stubModelSqlCompilation(scenario, regenerate);
-  stubModelSqlPreview(scenario);
+  if (preview == null) stubModelSqlPreview(scenario);
+  else stubE2eApi('POST', `${scenario.prefix}/data-sample`, preview);
   return { model: scenario.model, prefix: scenario.prefix };
 }
 
