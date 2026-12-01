@@ -104,9 +104,27 @@ Parse operations do not accept this compile-only option. This extends the intern
 port input; it does not create another connection configuration or authoring authority.
 
 Python, dbt and installed runtime dependencies are immutable for the API runtime
-generation. Upgrades require restart/recomposition, discarding retained analyses.
-Hot installation replacement is unsupported; launcher timestamps and TTLs do not
-establish library identity. Retention is neither persistent nor cross-process.
+generation. Upgrades require restart and recomposition. Process-local retention
+requires no explicit runtime build identity. Cross-restart retention of eligible
+compiled analysis requires an operator-provisioned, private
+`DVT_DBT_ANALYZER_CACHE_DIR` and `DVT_DBT_ANALYZER_RUNTIME_SHA256`, the verified
+digest of the immutable deployment of Python, dbt and its installed dependencies.
+Use an absolute `DVT_DBT_ANALYZER_BIN`. Its bytes are hashed once at analyzer
+initialization and included in the persistent identity. Replace the configured
+runtime digest when the deployment changes. Hot installation replacement is
+unsupported.
+
+The cache directory must exist outside both the workspace tree and its ancestors.
+On POSIX the API verifies private directory permissions and ownership. On Windows,
+provision the directory with access restricted to the service account and trusted
+administrators. The cache uses eight replaceable slots of at most 2 MB. Each slot
+is addressed by the complete request and runtime identity and checked against a
+payload SHA-256. A successful native compile publishes its entry through an atomic
+rename. Collision, damage or storage failure causes native compilation, with
+process-local retention still available. Keep the directory separate from
+authoring and deployment artifacts. It contains compiled SQL and analysis metadata,
+with no profiles, credentials or preview rows. Preview still authorizes each
+request and queries current warehouse rows. [Design and acceptance in #4035](https://github.com/dunay2/dvt/issues/4035#issuecomment-7328892444).
 
 Eligible execution reads a private copy of the profile bytes used in its identity.
 Managed profiles resolve outside the workspace by path segments, after `realpath`.
@@ -158,6 +176,7 @@ Numeric request/snapshot/process/projection durations, source counts, operation,
 status and reuse disposition go to the existing logger. SQL, profiles, environment
 values, credentials and private context fingerprints do not. Timing values are
 diagnostics, not pass thresholds.
+The `restored` disposition records a verified disk hit and zero native process time.
 
 Tests cover repeated/concurrent requests, scope/root separation, secondary-file,
 profile and environment changes, in-flight drift, dynamic bypass, operation and

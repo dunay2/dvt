@@ -1,11 +1,19 @@
 import type { DbtProjectAnalysis } from '../../application/ports/dbtProjectAnalysis.js';
 
-export type DbtAnalysisReuseDisposition = 'executed' | 'joined' | 'reused' | 'bypassed';
+import type { DbtCompiledAnalysisCache } from './dbtCompiledAnalysisCache.js';
+
+export type DbtAnalysisReuseDisposition =
+  'executed' | 'joined' | 'reused' | 'restored' | 'bypassed';
+
+type AcquiredAnalysis = Readonly<{
+  serialized: string;
+  disposition: 'executed' | 'restored';
+}>;
 
 /** Instance-local, bounded evidence retention; authorization stays with each caller. */
 export class DbtAnalysisReuse {
   private readonly completed = new Map<string, string>();
-  private readonly pending = new Map<string, Promise<string>>();
+  private readonly pending = new Map<string, Promise<AcquiredAnalysis>>();
   private retainedBytes = 0;
 
   public constructor(
@@ -21,7 +29,8 @@ export class DbtAnalysisReuse {
 
   public async getOrAnalyze(
     key: string,
-    analyze: () => Promise<DbtProjectAnalysis>
+    analyze: () => Promise<DbtProjectAnalysis>,
+    cache?: DbtCompiledAnalysisCache
   ): Promise<Readonly<{ analysis: DbtProjectAnalysis; disposition: DbtAnalysisReuseDisposition }>> {
     const retained = this.completed.get(key);
     if (retained !== undefined) {
@@ -31,26 +40,45 @@ export class DbtAnalysisReuse {
     }
     const pending = this.pending.get(key);
     if (pending !== undefined) {
-      return { analysis: JSON.parse(await pending) as DbtProjectAnalysis, disposition: 'joined' };
+      return {
+        analysis: JSON.parse((await pending).serialized) as DbtProjectAnalysis,
+        disposition: 'joined',
+      };
     }
     if (this.pending.size >= this.maxEntries) {
       return { analysis: await analyze(), disposition: 'bypassed' };
     }
     const computation = Promise.resolve()
-      .then(analyze)
-      .then((analysis) => {
-        const serialized = JSON.stringify(analysis);
-        if (analysis.status === 'valid') this.retain(key, serialized);
-        return serialized;
-      })
+      .then(() => this.acquire(key, analyze, cache))
       .finally(() => {
         this.pending.delete(key);
       });
     this.pending.set(key, computation);
+    const { serialized, disposition } = await computation;
     return {
-      analysis: JSON.parse(await computation) as DbtProjectAnalysis,
-      disposition: 'executed',
+      analysis: JSON.parse(serialized) as DbtProjectAnalysis,
+      disposition,
     };
+  }
+
+  private async acquire(
+    key: string,
+    analyze: () => Promise<DbtProjectAnalysis>,
+    cache: DbtCompiledAnalysisCache | undefined
+  ): Promise<AcquiredAnalysis> {
+    const restored = await cache?.read(key);
+    if (restored !== undefined && isValidEvidence(restored)) {
+      this.retain(key, restored);
+      return { serialized: restored, disposition: 'restored' };
+    }
+    const analysis = await analyze();
+    const serialized = JSON.stringify(analysis);
+    if (analysis.status === 'valid') {
+      this.retain(key, serialized);
+      if (cache !== undefined && analysis.resources.some(({ compiledSql }) => compiledSql?.trim()))
+        await cache.write(key, serialized);
+    }
+    return { serialized, disposition: 'executed' };
   }
 
   private retain(key: string, serialized: string): void {
@@ -64,5 +92,22 @@ export class DbtAnalysisReuse {
     }
     this.completed.set(key, serialized);
     this.retainedBytes += bytes;
+  }
+}
+
+function isValidEvidence(serialized: string): boolean {
+  try {
+    const analysis = JSON.parse(serialized) as Partial<DbtProjectAnalysis> | null;
+    return (
+      analysis?.status === 'valid' &&
+      typeof analysis.analysisSha256 === 'string' &&
+      analysis.projectRevision != null &&
+      Array.isArray(analysis.resources) &&
+      Array.isArray(analysis.dependencies) &&
+      Array.isArray(analysis.diagnostics) &&
+      analysis.semanticEvidence != null
+    );
+  } catch {
+    return false;
   }
 }

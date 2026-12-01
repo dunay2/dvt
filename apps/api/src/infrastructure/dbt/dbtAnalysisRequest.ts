@@ -32,6 +32,7 @@ import {
 import type { DbtAnalysisReuse } from './dbtAnalysisReuse.js';
 import { isDbtAnalysisReuseEligible } from './dbtAnalysisReuseEligibility.js';
 import type { DbtProcessRunner } from './dbtAnalyzerProcess.js';
+import type { DbtCompiledAnalysisCache } from './dbtCompiledAnalysisCache.js';
 import type { ProjectContentLimits } from './dbtProjectContentRevision.js';
 import { evaluateDbtProjectSnapshotPathPolicy } from './dbtProjectPathPolicy.js';
 import {
@@ -56,6 +57,7 @@ export type DbtAnalysisRequestRuntime = Readonly<{
   processEnvironment: NodeJS.ProcessEnv;
   now: () => Date;
   reuse: DbtAnalysisReuse;
+  compiledCache?: DbtCompiledAnalysisCache;
 }>;
 
 export async function analyzeDbtProjectRequest(
@@ -184,22 +186,25 @@ export async function analyzeDbtProjectRequest(
         snapshotSemanticEvidence
       );
     };
-    const result = await runtime.reuse.getOrAnalyze(key, async () =>
-      verifyCurrent(
-        await analyzeDbtSnapshot(
-          {
-            ...snapshot,
-            profilesDirectory: await writeDbtProfilesSnapshot(analysisRoot, context),
-            environment: context.environment,
-          },
-          runtime
-        )
-      )
+    const result = await runtime.reuse.getOrAnalyze(
+      key,
+      async () =>
+        verifyCurrent(
+          await analyzeDbtSnapshot(
+            {
+              ...snapshot,
+              profilesDirectory: await writeDbtProfilesSnapshot(analysisRoot, context),
+              environment: context.environment,
+            },
+            runtime
+          )
+        ),
+      operation.kind === 'compile' ? runtime.compiledCache : undefined
     );
     work.reuse = result.disposition;
-    return result.disposition === 'joined' || result.disposition === 'reused'
-      ? await verifyCurrent(result.analysis)
-      : result.analysis;
+    return result.disposition === 'executed' || result.disposition === 'bypassed'
+      ? result.analysis
+      : await verifyCurrent(result.analysis);
   } catch {
     return unavailableDbtAnalysis(
       projectRevision,
