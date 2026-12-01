@@ -160,51 +160,7 @@ export async function analyzeDbtProjectRequest(
       profileContents: context.profiles.map((profile) => profile.contents.toString('utf8')),
     });
     if (!eligible) return await analyzeDbtSnapshot(snapshot, runtime);
-    const key = dbtAnalysisReuseKey({
-      request: input,
-      projectDirectory,
-      contentSetSha256,
-      contextIdentity: context.identity,
-      analyzerVersion: ANALYZER_VERSION,
-    });
-    const verifyCurrent = async (analysis: DbtProjectAnalysis) => {
-      if (
-        analysis.status !== 'valid' ||
-        (await isDbtAnalysisContextCurrent({
-          request: input,
-          ...runtime,
-          projectDirectory,
-          contentSetSha256,
-          context,
-        }))
-      )
-        return analysis;
-      return unavailableDbtAnalysis(
-        projectRevision,
-        'dbt_project_changed_during_analysis',
-        'The dbt project or its managed analysis context changed during analysis.',
-        snapshotSemanticEvidence
-      );
-    };
-    const result = await runtime.reuse.getOrAnalyze(
-      key,
-      async () =>
-        verifyCurrent(
-          await analyzeDbtSnapshot(
-            {
-              ...snapshot,
-              profilesDirectory: await writeDbtProfilesSnapshot(analysisRoot, context),
-              environment: context.environment,
-            },
-            runtime
-          )
-        ),
-      operation.kind === 'compile' ? runtime.compiledCache : undefined
-    );
-    work.reuse = result.disposition;
-    return result.disposition === 'executed' || result.disposition === 'bypassed'
-      ? result.analysis
-      : await verifyCurrent(result.analysis);
+    return await analyzeReusableSnapshot({ runtime, snapshot, projectDirectory, context });
   } catch {
     return unavailableDbtAnalysis(
       projectRevision,
@@ -215,4 +171,50 @@ export async function analyzeDbtProjectRequest(
   } finally {
     await rm(analysisRoot, { recursive: true, force: true });
   }
+}
+
+async function analyzeReusableSnapshot(args: {
+  runtime: DbtAnalysisRequestRuntime;
+  snapshot: DbtSnapshotAnalysisInput;
+  projectDirectory: string;
+  context: Awaited<ReturnType<typeof readDbtAnalysisContext>>;
+}): Promise<DbtProjectAnalysis> {
+  const { runtime, snapshot, projectDirectory, context } = args;
+  const { input, contentRevision, projectRevision, snapshotSemanticEvidence } = snapshot;
+  const current = {
+    request: input,
+    projectDirectory,
+    contentSetSha256: contentRevision.sha256,
+  };
+  const key = dbtAnalysisReuseKey({
+    ...current,
+    contextIdentity: context.identity,
+    analyzerVersion: ANALYZER_VERSION,
+  });
+  const verifyCurrent = async (analysis: DbtProjectAnalysis) => {
+    if (analysis.status !== 'valid') return analysis;
+    if (await isDbtAnalysisContextCurrent({ ...runtime, ...current, context })) return analysis;
+    return unavailableDbtAnalysis(
+      projectRevision,
+      'dbt_project_changed_during_analysis',
+      'The dbt project or its managed analysis context changed during analysis.',
+      snapshotSemanticEvidence
+    );
+  };
+  const result = await runtime.reuse.getOrAnalyze(
+    key,
+    async () => {
+      const profilesDirectory = await writeDbtProfilesSnapshot(snapshot.analysisRoot, context);
+      const analysis = await analyzeDbtSnapshot(
+        { ...snapshot, profilesDirectory, environment: context.environment },
+        runtime
+      );
+      return verifyCurrent(analysis);
+    },
+    input.operation?.kind === 'compile' ? runtime.compiledCache : undefined
+  );
+  snapshot.work.reuse = result.disposition;
+  return result.disposition === 'executed' || result.disposition === 'bypassed'
+    ? result.analysis
+    : verifyCurrent(result.analysis);
 }
