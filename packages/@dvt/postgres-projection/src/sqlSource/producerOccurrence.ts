@@ -18,8 +18,13 @@ export function createSourceProducerOccurrence(
   if (read.case !== 'read') return sourceError('invalid_model', 'Expected a producer Read.');
   const references = bundle.binding.producerRef!.fields;
   const ordinals = sourcePublicationOrdinals({ ...bundle, inputs: [], consumers: [] }, input);
+  const rootFields = new Map(
+    bundle.fields
+      .filter((field) => field.parentFieldId == null)
+      .map((field) => [field.outputOrdinal, field])
+  );
   const fields = input.columns.map((column, outputOrdinal) => {
-    const field = bundle.fields[ordinals[outputOrdinal]!]!;
+    const field = rootFields.get(ordinals[outputOrdinal]!)!;
     const original = read.value.baseSchema?.struct?.types[field.outputOrdinal];
     if (original == null || !equals(TypeSchema, original, column.type))
       return sourceError(
