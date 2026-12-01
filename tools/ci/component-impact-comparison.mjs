@@ -1,4 +1,6 @@
 /** Compare observed contract consumers with current architectural ownership. */
+import { checkedTests, includeUncertainImports } from './component-impact-test-obligations.mjs';
+
 const dependencyTypes = new Set(['depends_on', 'consumes', 'reads']);
 
 function observedConsumers(observations) {
@@ -16,18 +18,6 @@ function observedConsumers(observations) {
     revisions: [...revisions],
     symbols: [...symbols].sort(),
   }));
-}
-
-function checkedTests(paths, subject, state) {
-  const tests = [...new Set(paths)];
-  if (!tests.length) state.findings.push({ code: 'missing-test-binding', subject });
-  for (const path of tests) {
-    if (!state.candidatePaths.has(path))
-      state.findings.push({ code: 'missing-test', subject, path });
-    else if (!state.admittedTests.has(path))
-      state.findings.push({ code: 'uncollected-test', subject, path });
-    else state.requiredTests.add(path);
-  }
 }
 
 function inspectConsumer(consumer, authority, dependencies, state) {
@@ -70,21 +60,6 @@ function inspectProvider(contractPath, providers, state) {
   if (!state.candidatePaths.has(contractPath))
     state.findings.push({ code: 'removed-provider', path: contractPath });
   for (const provider of providers) checkedTests(provider.tests, provider.id, state);
-}
-
-function includeUncertainImports(observations, state) {
-  const additionalTestReasons = [];
-  for (const { revision, uncertainties } of observations) {
-    for (const { path, reason } of uncertainties) {
-      if (reason === 'opaque-import' && state.admittedTests.has(path)) {
-        state.requiredTests.add(path);
-        additionalTestReasons.push({ revision, path, reason });
-      } else {
-        state.findings.push({ code: 'incomplete-observation', revision, path, reason });
-      }
-    }
-  }
-  return additionalTestReasons;
 }
 
 export function compareContractImpact({
