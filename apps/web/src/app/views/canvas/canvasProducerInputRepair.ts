@@ -14,8 +14,24 @@ import {
 } from '@dvt/substrait-analysis';
 
 type Fields = readonly DvtSubstraitFieldBindingV1[];
+type FieldPair = readonly [DvtSubstraitFieldBindingV1, DvtSubstraitFieldBindingV1];
 function reject(message: string): never {
   throw new SubstraitAnalysisError('invalid_binding', message);
+}
+
+function correspondingChildren(
+  [before, after]: FieldPair,
+  localFields: Fields,
+  published: Fields
+): FieldPair[] {
+  const children = localFields.filter((field) => field.parentFieldId === before.fieldId);
+  const next = published.filter((field) => field.parentFieldId === after.fieldId);
+  if (children.length !== next.length) reject('Replacement field hierarchy does not match.');
+  return children.map((child) => {
+    const match = next.find((field) => field.outputOrdinal === child.outputOrdinal);
+    if (match == null) reject('Replacement field hierarchy is incomplete.');
+    return [child, match];
+  });
 }
 
 function fieldTreeMapping(
@@ -25,20 +41,11 @@ function fieldTreeMapping(
   published: Fields
 ): ReadonlyMap<string, string> {
   const result = new Map<string, string>();
-  const pending: Array<readonly [DvtSubstraitFieldBindingV1, DvtSubstraitFieldBindingV1]> = [
-    [local, replacement],
-  ];
+  const pending: FieldPair[] = [[local, replacement]];
   while (pending.length > 0) {
-    const [before, after] = pending.pop()!;
-    result.set(before.fieldId, after.fieldId);
-    const children = localFields.filter((field) => field.parentFieldId === before.fieldId);
-    const next = published.filter((field) => field.parentFieldId === after.fieldId);
-    if (children.length !== next.length) reject('Replacement field hierarchy does not match.');
-    for (const child of children) {
-      const match = next.find((field) => field.outputOrdinal === child.outputOrdinal);
-      if (match == null) reject('Replacement field hierarchy is incomplete.');
-      pending.push([child, match]);
-    }
+    const pair = pending.pop()!;
+    result.set(pair[0].fieldId, pair[1].fieldId);
+    pending.push(...correspondingChildren(pair, localFields, published));
   }
   return result;
 }
@@ -96,7 +103,8 @@ export function repairCanvasProducerInput(
           },
         },
       },
-      request.producerDocument
+      request.producerDocument,
+      { exactTypeFieldIds: new Set(replacements.keys()) }
     );
     repaired = true;
     return next;

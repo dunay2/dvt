@@ -121,6 +121,11 @@ and scale 2. When the descriptor is unbounded, mismatched or unsupported,
 referencing the field produces a diagnostic. Base table metadata and sample
 values cannot establish the type of a computed output.
 
+A saved consumer Read may recover a formerly unbound field as a published
+decimal when the producer field identity is still the same. Explicitly
+replacing a missing field requires an exact match to its retained type.
+Other fields in that Read may still recover their own published decimals.
+
 The compile and preview adapters preserve the compiler's diagnostics across
 HTTP. The editor identifies the cause, marks a reported source range and exposes
 copyable technical details and the request identifier when available. Diagnostics

@@ -38,13 +38,19 @@ function read(type: Type): IndexedRelation {
 }
 
 describe('producer field type refinement', () => {
-  it('admits a known type for an unknown legacy Read without changing its stored schema', () => {
+  it('recovers the published decimal for an unknown legacy Read without changing its stored schema', () => {
     const entry = read(unknown);
     expect(resolveProducerInput(entry, producer(decimal)).fields[0]?.fieldId).toBe('amount');
     expect(
       entry.relation.relType.case === 'read' &&
         entry.relation.relType.value.baseSchema?.struct?.types[0]?.kind.case
     ).toBe('unbound');
+  });
+  it('retains an unknown field and rejects its change to text', () => {
+    const text = create(TypeSchema, { kind: { case: 'string', value: {} } });
+    const entry = read(unknown);
+    expect(resolveProducerInput(entry, producer(unknown)).fields[0]?.fieldId).toBe('amount');
+    expect(() => resolveProducerInput(entry, producer(text))).toThrow(/type changed/);
   });
   it('rejects a change in known precision and a removed field identity', () => {
     const other = create(TypeSchema, {

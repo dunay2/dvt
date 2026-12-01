@@ -265,9 +265,11 @@ compiler diagnostics with source offsets, stale-context rejection and safe
 handling of an unexpected driver exception. A PostgreSQL execution error is
 correlated with its operator log by request ID and SQLSTATE. The adapter tests
 cover a PostgreSQL error, a transport error and an invalid SQLSTATE.
-The producer binding tests cover a
-legacy unknown Read that acquires an exact published decimal, a removed field
-identity and a known precision that changed. The UTC extraction tests preserve
+The producer binding tests cover a legacy unknown Read that acquires an exact
+published decimal, a rejected change to text, a removed field identity and a
+known precision that changed. The Canvas repair tests cover a rejected decimal
+replacement and a valid repair alongside a retained decimal in the same Read.
+The UTC extraction tests preserve
 the existing timestamp guard. A native PostgreSQL test checks that result
 metadata supplies the precision and scale for a published dbt Model.
 

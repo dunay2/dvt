@@ -73,9 +73,13 @@ export function createProducerInput(
   };
 }
 
-function acceptsPublishedType(expected: Type | undefined, published: Type | undefined): boolean {
+function acceptsPublishedType(
+  expected: Type | undefined,
+  published: Type | undefined,
+  exact: boolean
+): boolean {
   if (expected == null || published == null) return false;
-  if (expected.kind.case === 'unbound') return true;
+  if (expected.kind.case === 'unbound' && published.kind.case === 'decimal') return !exact;
   return (
     jcsCanonicalize(toJson(TypeSchema, expected)) === jcsCanonicalize(toJson(TypeSchema, published))
   );
@@ -115,7 +119,8 @@ function producerRead(entry: IndexedRelation): {
 /** Validate by published identity and schema, never by column name or ordinal. */
 export function resolveProducerInput(
   entry: IndexedRelation,
-  producer: SubstraitDocument
+  producer: SubstraitDocument,
+  options: Readonly<{ exactTypeFieldIds?: ReadonlySet<string> }> = {}
 ): {
   analysis: ReturnType<typeof deriveSubstraitSchemas>;
   root: IndexedRelation;
@@ -130,7 +135,8 @@ export function resolveProducerInput(
   for (const { field, producerFieldId } of top) {
     const current = published.get(producerFieldId);
     const type = types[field.outputOrdinal];
-    if (!acceptsPublishedType(type, current?.type))
+    const exact = options.exactTypeFieldIds?.has(field.fieldId) === true;
+    if (!acceptsPublishedType(type, current?.type, exact))
       throw new SubstraitAnalysisError(
         'invalid_binding',
         'A producer field was removed or its type changed.'
