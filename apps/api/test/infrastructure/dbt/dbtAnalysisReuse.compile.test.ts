@@ -31,13 +31,13 @@ describe('native dbt analysis reuse compile operation, selection and target isol
       ...fixture.input,
       operation: { kind: 'compile' as const, selectors: ['orders'] },
     };
-    const compile = (runtimeSha256 = 'a'.repeat(64), request = input) =>
+    const compile = (runtimeSha256 = 'a'.repeat(64)): Promise<DbtProjectAnalysis> =>
       fixture
         .analyzer({
           dbtExecutable: executable,
           compiledCache: { directory, runtimeSha256 },
         })
-        .analyze(request);
+        .analyze(input);
 
     const first = await compile();
     expect(await compile()).toEqual(first);
