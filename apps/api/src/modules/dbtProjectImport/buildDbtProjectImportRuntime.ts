@@ -7,6 +7,7 @@ import type {
   IDbtExecutionConnectionBindingVerifier,
   IDbtExecutionTargetResolver,
 } from '../../application/ports/dbtExecutionTarget.js';
+import type { IDbtModelOutputTypes } from '../../application/ports/dbtModelOutputTypes.js';
 import type {
   IDbtProjectAnalyzerPort,
   IDbtProjectSourceRevisionReader,
@@ -30,6 +31,7 @@ import { ValidateDbtProjectImportUseCase } from '../../application/services/vali
 export type BuildDbtProjectImportRuntimeDeps = {
   readonly authorizer: Pick<AuthorizeCommandScopeService, 'authorize'>;
   readonly analyzer: IDbtProjectAnalyzerPort;
+  readonly modelOutputTypes: IDbtModelOutputTypes;
   readonly sourceRevisionReader: IDbtProjectSourceRevisionReader;
   readonly executionConnectionBindingVerifier: IDbtExecutionConnectionBindingVerifier;
   readonly executionTargetResolver: IDbtExecutionTargetResolver;
@@ -59,6 +61,7 @@ export function buildDbtProjectImportRuntime(deps: BuildDbtProjectImportRuntimeD
     analyzer: deps.analyzer,
     authorityPolicy: deps.authorityPolicy,
     projectGraph: projectGraphUseCase,
+    outputTypes: deps.modelOutputTypes,
     authorizer: deps.authorizer,
   });
   const selectedModelAnalysisQuery = new AnalyzeSelectedDbtModelQuery(

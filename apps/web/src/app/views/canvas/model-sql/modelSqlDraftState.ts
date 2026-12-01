@@ -4,7 +4,7 @@ import type {
   ModelSqlCompilationResponse,
   TransformSqlDraftDataSampleResponse,
 } from '@dvt/contracts';
-import type { ModelSqlFailure } from '../../../ports/canvasModelSql';
+import type { ModelSqlFailure, ModelSqlFailureDetails } from '../../../ports/canvasModelSql';
 
 export type ModelSqlAction = 'context' | 'validate' | 'execute' | 'generate';
 export type ModelSqlDraftState = Readonly<{
@@ -16,6 +16,7 @@ export type ModelSqlDraftState = Readonly<{
   data: Readonly<{ sql: string; result: TransformSqlDraftDataSampleResponse }> | null;
   pending: ModelSqlAction | null;
   failure: ModelSqlFailure | null;
+  failureDetails: ModelSqlFailureDetails | null;
 }>;
 export const initialModelSqlDraft: ModelSqlDraftState = {
   sql: '',
@@ -26,6 +27,7 @@ export const initialModelSqlDraft: ModelSqlDraftState = {
   data: null,
   pending: null,
   failure: null,
+  failureDetails: null,
 };
 type Action =
   | { type: 'text'; sql: string }
@@ -33,7 +35,7 @@ type Action =
   | { type: 'analysis'; sql: string; result: ModelSqlCompilationResponse }
   | { type: 'data'; sql: string; result: TransformSqlDraftDataSampleResponse }
   | { type: 'pending'; action: ModelSqlAction | null }
-  | { type: 'failure'; reason: ModelSqlFailure }
+  | { type: 'failure'; reason: ModelSqlFailure; details?: ModelSqlFailureDetails }
   | { type: 'applied'; sql: string; semanticSha256: string }
   | { type: 'invalidate' | 'discard' };
 export function hasModelSqlChanges(state: ModelSqlDraftState) {
@@ -45,45 +47,69 @@ export function currentModelSqlAnalysis(state: ModelSqlDraftState) {
     ? state.analysis.result
     : null;
 }
+function receiveContext(
+  state: ModelSqlDraftState,
+  context: ModelSqlContextResponse
+): ModelSqlDraftState {
+  const accepted =
+    state.acceptedSemanticSha256 != null &&
+    state.acceptedSemanticSha256 === context.semanticPlanSha256;
+  const baseline = accepted ? state.baseline : (context.sql ?? '');
+  return {
+    ...state,
+    context: context,
+    failure: null,
+    failureDetails: null,
+    baseline,
+    acceptedSemanticSha256: accepted ? state.acceptedSemanticSha256 : null,
+    ...(!hasModelSqlChanges(state) ? { sql: baseline } : {}),
+  };
+}
+
+function reduceSqlReceipt(state: ModelSqlDraftState, action: Action): ModelSqlDraftState {
+  switch (action.type) {
+    case 'context':
+      return receiveContext(state, action.context);
+    case 'analysis':
+      return { ...state, analysis: { sql: action.sql, result: action.result } };
+    case 'data':
+      return { ...state, data: { sql: action.sql, result: action.result } };
+    case 'pending':
+      return { ...state, pending: action.action, failure: null, failureDetails: null };
+    case 'failure':
+      return {
+        ...state,
+        failure: action.reason,
+        failureDetails: action.details ?? null,
+        pending: null,
+        ...(action.reason === 'stale' ? { context: null } : {}),
+      };
+    default:
+      return state;
+  }
+}
+
 export function modelSqlDraftReducer(
   state: ModelSqlDraftState,
   action: Action
 ): ModelSqlDraftState {
   switch (action.type) {
     case 'text':
-      return { ...state, sql: action.sql, failure: null };
-    case 'context': {
-      const accepted =
-        state.acceptedSemanticSha256 != null &&
-        state.acceptedSemanticSha256 === action.context.semanticPlanSha256;
-      const baseline = accepted ? state.baseline : (action.context.sql ?? '');
-      return {
-        ...state,
-        context: action.context,
-        failure: null,
-        baseline,
-        acceptedSemanticSha256: accepted ? state.acceptedSemanticSha256 : null,
-        ...(!hasModelSqlChanges(state) ? { sql: baseline } : {}),
-      };
-    }
-    case 'analysis':
-      return { ...state, analysis: { sql: action.sql, result: action.result } };
-    case 'data':
-      return { ...state, data: { sql: action.sql, result: action.result } };
-    case 'pending':
-      return { ...state, pending: action.action, failure: null };
-    case 'failure':
-      return {
-        ...state,
-        failure: action.reason,
-        pending: null,
-        ...(action.reason === 'stale' ? { context: null } : {}),
-      };
+      return { ...state, sql: action.sql, failure: null, failureDetails: null };
     case 'applied':
       return { ...state, baseline: action.sql, acceptedSemanticSha256: action.semanticSha256 };
     case 'invalidate':
       return { ...state, context: null, pending: null };
     case 'discard':
-      return { ...state, sql: state.baseline, analysis: null, pending: null, failure: null };
+      return {
+        ...state,
+        sql: state.baseline,
+        analysis: null,
+        pending: null,
+        failure: null,
+        failureDetails: null,
+      };
+    default:
+      return reduceSqlReceipt(state, action);
   }
 }

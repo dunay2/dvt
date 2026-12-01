@@ -7,9 +7,10 @@ import {
 } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
 import { create } from '@bufbuild/protobuf';
 
+import type { PostgresAstNode } from '../postgresAst.js';
+
 import {
   appendSourceRelation,
-  consumeSourceOrdinal,
   nextSourceRelation,
   sourceError,
   sourceNameScope,
@@ -18,19 +19,25 @@ import {
   sqlObject,
   type SqlCompilationState,
   type SqlScope,
+  type SqlNameScope,
 } from './context.js';
 import { resolveSourceOrdinal, sourceFieldExpression, sqlColumnParts } from './references.js';
 import type { SqlTargetSelection } from './selection.js';
+
+function integerText(node: PostgresAstNode): unknown {
+  if (node['ival'] == null) {
+    return node['fval'] == null ? undefined : sqlObject(node['fval'])['fval'];
+  }
+  // An Integer message without a scalar property is the protobuf encoding of zero.
+  const integer = sqlObject(node['ival'])['ival'] ?? 0;
+  return Number.isSafeInteger(integer) ? String(integer) : undefined;
+}
 
 function exactFetchBound(value: unknown): bigint | null {
   if (value == null) return null;
   const node = sqlObject(sqlObject(value)['A_Const']);
   if (node['isnull'] === true) return null;
-  // A present Integer node with no scalar property denotes native protobuf zero.
-  const integer = node['ival'] == null ? undefined : (sqlObject(node['ival'])['ival'] ?? 0);
-  const decimal = node['fval'] == null ? undefined : sqlObject(node['fval'])['fval'];
-  const text =
-    typeof integer === 'number' && Number.isSafeInteger(integer) ? String(integer) : decimal;
+  const text = integerText(node);
   if (typeof text !== 'string' || !/^\d+$/u.test(text))
     return sourceError(
       'unsupported_sql',
@@ -41,6 +48,55 @@ function exactFetchBound(value: unknown): bigint | null {
   if (bound > 9_223_372_036_854_775_807n)
     return sourceError('unsupported_sql', 'Fetch bound exceeds signed i64.', node);
   return bound;
+}
+const ascending = {
+  SORTBY_NULLS_DEFAULT: SortField_SortDirection.ASC_NULLS_LAST,
+  SORTBY_NULLS_FIRST: SortField_SortDirection.ASC_NULLS_FIRST,
+  SORTBY_NULLS_LAST: SortField_SortDirection.ASC_NULLS_LAST,
+};
+const descending = {
+  SORTBY_NULLS_DEFAULT: SortField_SortDirection.DESC_NULLS_FIRST,
+  SORTBY_NULLS_FIRST: SortField_SortDirection.DESC_NULLS_FIRST,
+  SORTBY_NULLS_LAST: SortField_SortDirection.DESC_NULLS_LAST,
+};
+const directions: ReadonlyMap<string, ReadonlyMap<string, SortField_SortDirection>> = new Map([
+  ['SORTBY_DEFAULT', new Map(Object.entries(ascending))],
+  ['SORTBY_ASC', new Map(Object.entries(ascending))],
+  ['SORTBY_DESC', new Map(Object.entries(descending))],
+]);
+
+function sortDirection(sort: PostgresAstNode): SortField_SortDirection {
+  const order = String(sort['sortby_dir'] ?? 'SORTBY_DEFAULT');
+  const nulls = String(sort['sortby_nulls'] ?? 'SORTBY_NULLS_DEFAULT');
+  const direction = directions.get(order)?.get(nulls);
+  if (direction === undefined || sqlList(sort['useOp']).length > 0) {
+    return sourceError('unsupported_sql', 'Custom sorting is outside the source profile.', sort);
+  }
+  return direction;
+}
+
+function sortOrdinal(
+  state: SqlCompilationState,
+  names: SqlNameScope,
+  selected: readonly SqlTargetSelection[],
+  node: PostgresAstNode
+): number {
+  if (node['A_Const'] == null) {
+    const parts = sqlColumnParts(node);
+    const output =
+      parts.length === 1 ? selected.find((field) => field.name === parts[0]) : undefined;
+    return output?.ordinal ?? resolveSourceOrdinal(state, names, node);
+  }
+  const position = exactFetchBound(node) ?? 0n;
+  const target = selected[Number(position - 1n)];
+  if (target == null) {
+    return sourceError(
+      'unknown_column',
+      'ORDER BY position is outside the output.',
+      sqlObject(node['A_Const'])
+    );
+  }
+  return target.ordinal;
 }
 export function orderSqlSource(
   state: SqlCompilationState,
@@ -53,41 +109,8 @@ export function orderSqlSource(
   const names = sourceNameScope(state, scope);
   const sorts = syntax.map((item) => {
     const sort = sqlObject(sqlObject(item)['SortBy']);
-    if (
-      sqlList(sort['useOp']).length > 0 ||
-      ![undefined, 'SORTBY_DEFAULT', 'SORTBY_ASC', 'SORTBY_DESC'].includes(
-        sort['sortby_dir'] as string | undefined
-      ) ||
-      ![undefined, 'SORTBY_NULLS_DEFAULT', 'SORTBY_NULLS_FIRST', 'SORTBY_NULLS_LAST'].includes(
-        sort['sortby_nulls'] as string | undefined
-      )
-    )
-      return sourceError('unsupported_sql', 'Custom sorting is outside the source profile.', sort);
-    const node = sqlObject(sort['node']);
-    let ordinal: number;
-    if (node['A_Const'] != null) {
-      const position = exactFetchBound(node);
-      if (position == null || position < 1n || position > BigInt(selected.length))
-        return sourceError('unknown_column', 'ORDER BY position is outside the output.', sort);
-      ordinal = selected[Number(position - 1n)]!.ordinal;
-    } else {
-      const parts = sqlColumnParts(node);
-      const output =
-        parts.length === 1 ? selected.find((field) => field.name === parts[0]) : undefined;
-      ordinal = output?.ordinal ?? resolveSourceOrdinal(state, names, node);
-    }
-    consumeSourceOrdinal(state, names, ordinal);
-    const descending = sort['sortby_dir'] === 'SORTBY_DESC';
-    const nullsFirst =
-      sort['sortby_nulls'] === 'SORTBY_NULLS_FIRST' ||
-      (sort['sortby_nulls'] !== 'SORTBY_NULLS_LAST' && descending);
-    const direction = descending
-      ? nullsFirst
-        ? SortField_SortDirection.DESC_NULLS_FIRST
-        : SortField_SortDirection.DESC_NULLS_LAST
-      : nullsFirst
-        ? SortField_SortDirection.ASC_NULLS_FIRST
-        : SortField_SortDirection.ASC_NULLS_LAST;
+    const direction = sortDirection(sort);
+    const ordinal = sortOrdinal(state, names, selected, sqlObject(sort['node']));
     return {
       expr: sourceFieldExpression(ordinal),
       sortKind: { case: 'direction' as const, value: direction },

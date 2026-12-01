@@ -9,6 +9,7 @@ import {
   installWorkspaceScopeHarness,
   setWorkspaceScope,
 } from '../workspace/workspaceScope.test.harness';
+import { ApiError } from '../api/createApiClient';
 import { createApiCanvasModelSqlQueryPort } from './canvasModelSql.api';
 
 installWorkspaceScopeHarness();
@@ -42,6 +43,14 @@ describe('Model SQL transport', () => {
     expect(postJson.mock.calls[0]?.[0]).not.toContain('SELECT');
     expect(postJson.mock.calls[0]?.[1]).toEqual(input);
   });
+  it('keeps the query methods callable when passed independently to a consumer', async () => {
+    setWorkspaceScope(buildWorkspaceScope());
+    const { apiClient } = createApiClientHarness({
+      postJson: async <T, R>(_endpoint: string, _input: T) => invalid as R,
+    });
+    const { compile } = createApiCanvasModelSqlQueryPort(apiClient, { record: vi.fn() });
+    expect(await compile(input)).toEqual(invalid);
+  });
   it.each(['draftRevision', 'contextSha256', 'sqlSha256', 'transformNodeId'])(
     'rejects a response with another %s',
     async (key) => {
@@ -61,6 +70,122 @@ describe('Model SQL transport', () => {
       });
     }
   );
+  it('preserves admitted SQL diagnostics without exposing arbitrary response fields', async () => {
+    setWorkspaceScope(buildWorkspaceScope());
+    const diagnostics = [
+      {
+        code: 'unknown_type',
+        source: 'binding',
+        message: 'No admitted type for pedidos.amount.',
+        startOffset: 7,
+        endOffset: 13,
+      },
+    ];
+    const { apiClient } = createApiClientHarness({
+      postJson: async () => {
+        throw new ApiError({
+          message: 'Internal connection secret',
+          endpoint: '/data-sample',
+          statusCode: 422,
+          category: 'client',
+          responseBody: {
+            error: {
+              type: 'unprocessable_entity',
+              reason: 'invalid_model',
+              details: { requestId: 'req-4032', diagnostics, password: 'secret' },
+            },
+          },
+        });
+      },
+    });
+    await expect(
+      createApiCanvasModelSqlQueryPort(apiClient, { record: vi.fn() }).preview({
+        ...input,
+        schemaVersion: 'canvas-transform-sql-draft-data-sample.v1',
+        limit: 20,
+      })
+    ).rejects.toMatchObject({
+      reason: 'unavailable',
+      details: {
+        code: 'invalid_model',
+        requestId: 'req-4032',
+        status: 422,
+        diagnostics,
+      },
+    });
+  });
+  it('retains the validated PostgreSQL error code for request correlation', async () => {
+    setWorkspaceScope(buildWorkspaceScope());
+    const { apiClient } = createApiClientHarness({
+      postJson: async () => {
+        throw new ApiError({
+          message: 'Database failed',
+          endpoint: '/data-sample',
+          statusCode: 422,
+          category: 'client',
+          responseBody: {
+            error: {
+              type: 'unprocessable_entity',
+              reason: 'query_failed',
+              details: {
+                requestId: 'req-db',
+                sqlState: '42703',
+              },
+            },
+          },
+        });
+      },
+    });
+    await expect(
+      createApiCanvasModelSqlQueryPort(apiClient, { record: vi.fn() }).preview({
+        ...input,
+        schemaVersion: 'canvas-transform-sql-draft-data-sample.v1',
+        limit: 20,
+      })
+    ).rejects.toMatchObject({
+      details: { code: 'query_failed', sqlState: '42703', requestId: 'req-db' },
+    });
+  });
+  it('omits malformed diagnostics, request identity and driver secrets', async () => {
+    setWorkspaceScope(buildWorkspaceScope());
+    const { apiClient } = createApiClientHarness({
+      postJson: async () => {
+        throw new ApiError({
+          message: 'postgres://secret',
+          endpoint: '/data-sample',
+          statusCode: 500,
+          category: 'server',
+          responseBody: {
+            error: {
+              type: 'internal_error',
+              reason: 'query_failed',
+              details: {
+                requestId: 'postgres://secret',
+                sqlState: 'password=secret',
+                diagnostics: [{ code: 'internal', message: 'password=secret' }],
+              },
+            },
+          },
+        });
+      },
+    });
+    const result = await createApiCanvasModelSqlQueryPort(apiClient, { record: vi.fn() })
+      .preview({
+        ...input,
+        schemaVersion: 'canvas-transform-sql-draft-data-sample.v1',
+        limit: 20,
+      })
+      .catch((error: unknown) => error);
+    expect(result).toMatchObject({
+      reason: 'unavailable',
+      details: {
+        code: 'query_failed',
+        status: 500,
+        diagnostics: [],
+      },
+    });
+    expect(JSON.stringify(result)).not.toContain('secret');
+  });
   it('forwards cancellation rather than concealing it as success', async () => {
     setWorkspaceScope(buildWorkspaceScope());
     const { apiClient, getJson } = createApiClientHarness({

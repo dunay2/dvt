@@ -1,25 +1,23 @@
 /** Compare real parser → canonical source compilation → SQL with an independent PostgreSQL oracle. */
 import { createRequire } from 'node:module';
 
-import { jcsCanonicalize } from '@dvt/crypto';
-import {
-  compileModelSqlSource,
-  projectModelSqlSource,
-  projectSubstraitToPostgresSql,
-  type ModelSqlSourceContext,
-} from '@dvt/postgres-projection';
-import { deriveSubstraitSchemas } from '@dvt/substrait-analysis';
+import { compileModelSqlSource, type ModelSqlSourceContext } from '@dvt/postgres-projection';
 import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { parsePostgresTransformSqlStructure } from '../../../src/application/services/postgresTransformSqlPolicy.js';
 
 import {
+  projectFilteredModelJoin,
+  reopenRepeatedModelInputs,
+} from './modelSqlPublishedInputs.fixtures.js';
+import {
   createModelSqlSourceFixtures,
   modelSqlSourceCases,
   modelSqlSourceDatasets,
   seedModelSqlSourceFixtures,
 } from './modelSqlSource.fixtures.js';
+import { physicalRoundTrip } from './modelSqlSourceEquivalence.fixtures.js';
 import { comparePostgresSql } from './oracle.js';
 
 type Lease = Readonly<{ url: string; dispose(): Promise<void> }>;
@@ -50,85 +48,56 @@ describe.skipIf(adminUrl === undefined)('Model SQL source native PostgreSQL equi
     }
   });
 
-  for (const dataset of modelSqlSourceDatasets) {
-    describe(dataset.name, () => {
-      for (const scenario of modelSqlSourceCases) {
-        it(scenario.sql, async () => {
-          await seedModelSqlSourceFixtures(client!, dataset);
-          const parsed = await parsePostgresTransformSqlStructure(scenario.sql);
-          if (parsed.status !== 'valid')
-            throw new Error('Native source fixture did not parse: ' + scenario.sql);
-          const inputs = context.inputs.map((input) => ({
-            ...input,
-            sqlName:
-              'quotedInput' in scenario && scenario.quotedInput && input.sqlName === 'client'
-                ? 'ClientModels'
-                : input.sqlName,
-          }));
-          let currentDocument;
-          if ('publicationSubset' in scenario && scenario.publicationSubset) {
-            const full = await parsePostgresTransformSqlStructure('SELECT * FROM client');
-            if (full.status !== 'valid') throw new Error('Expected the native saved Read fixture.');
-            currentDocument = compileModelSqlSource(full.ast, { inputs }).document;
-            const read = [...deriveSubstraitSchemas(currentDocument).index.relations.values()].find(
-              (entry) => entry.relation.relType.case === 'read'
-            )!;
-            const input = inputs[0]!;
-            inputs.splice(0, inputs.length, {
-              ...input,
-              columns: input.columns.filter((column) => column.name === 'country'),
-              source: { ...input.source, columns: input.columns },
-              retainedRead: read,
-            });
-          }
-          const result = compileModelSqlSource(parsed.ast, {
-            inputs,
-            ...(currentDocument == null ? {} : { currentDocument }),
-          });
-          const projected = await projectSubstraitToPostgresSql(result.document);
-          expect(
-            await comparePostgresSql(
-              client!,
-              scenario.sql,
-              projected.sql,
-              'ordered' in scenario && scenario.ordered === true
-            )
-          ).toEqual({ equivalent: true, reason: 'equal', differences: 0 });
-          const analysis = deriveSubstraitSchemas(result.document);
-          const occurrences = [...analysis.index.relations.values()]
-            .filter((entry) => entry.relation.relType.case === 'read')
-            .map((entry, ordinal) => {
-              const original = inputs.find(
-                (input) =>
-                  'sourceRef' in input.source &&
-                  jcsCanonicalize(input.source.sourceRef) ===
-                    jcsCanonicalize(entry.binding.sourceRef)
-              );
-              if (original == null)
-                throw new Error('Native oracle Read must belong to a declared physical fixture.');
-              return { ...original, sqlName: `logical_${ordinal}`, retainedRead: entry };
-            });
-          const seed = await projectModelSqlSource(result.document, occurrences);
-          const seedSyntax = await parsePostgresTransformSqlStructure(seed);
-          if (seedSyntax.status !== 'valid')
-            throw new Error('Canonical logical source did not parse.');
-          const roundtrip = compileModelSqlSource(seedSyntax.ast, {
-            inputs: occurrences,
-            currentDocument: result.document,
-          });
-          const repeated = await projectSubstraitToPostgresSql(roundtrip.document);
-          expect(
-            await comparePostgresSql(
-              client!,
-              scenario.sql,
-              repeated.sql,
-              'ordered' in scenario && scenario.ordered === true
-            )
-          ).toEqual({ equivalent: true, reason: 'equal', differences: 0 });
+  describe.each(modelSqlSourceDatasets)('$name', (dataset) => {
+    it.each(modelSqlSourceCases)('$sql', async (scenario) => {
+      await seedModelSqlSourceFixtures(client!, dataset);
+      const projections = await physicalRoundTrip(context, scenario);
+      const ordered = 'ordered' in scenario && scenario.ordered === true;
+      for (const { sql } of projections) {
+        expect(await comparePostgresSql(client!, scenario.sql, sql, ordered)).toEqual({
+          equivalent: true,
+          reason: 'equal',
+          differences: 0,
         });
       }
     });
-  }
+  });
+
+  it('executes copied Model SQL over both filtered publications and keeps duplicate rows', async () => {
+    await seedModelSqlSourceFixtures(client!, modelSqlSourceDatasets[1]);
+    const { editable, execution, resumedProducers } = await projectFilteredModelJoin(context);
+    expect(resumedProducers.sort()).toEqual(['clientes', 'pedidos']);
+    expect(editable).toMatch(/\bclientes\b/i);
+    expect(editable).toMatch(/\bpedidos\b/i);
+    expect(editable).not.toContain('physical.');
+    expect((await client!.query(execution)).rows).toEqual([
+      { market: 'ES', amount: 1.5 },
+      { market: 'ES', amount: 1.5 },
+    ]);
+  });
+
+  it.each([
+    { keepPublishedName: false, titles: ['billing', 'shipping'] },
+    { keepPublishedName: true, titles: ['billing', 'clientes_2'] },
+  ])(
+    'reopens both saved occurrences and rejects their ambiguous shared name: $titles',
+    async ({ keepPublishedName, titles }) => {
+      const reopened = await reopenRepeatedModelInputs(context, keepPublishedName);
+      expect(reopened.titles).toEqual(titles);
+      await expect(reopened.compile('SELECT country FROM clientes')).rejects.toMatchObject({
+        code: 'ambiguous_reference',
+      });
+      const copied = await reopened.compile(reopened.editable);
+      const authored = await reopened.compile(reopened.authored);
+      const reads = (document: typeof copied): string[] =>
+        document.sidecar.relations
+          .filter(({ producerRef }) => producerRef != null)
+          .map(({ relationId }) => relationId)
+          .sort();
+      expect(reads(copied)).toHaveLength(2);
+      expect(reads(copied)).toEqual(reads(authored));
+    }
+  );
 
   it.each([
     'SELECT country FROM public.client',

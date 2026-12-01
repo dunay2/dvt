@@ -15,6 +15,7 @@ import {
 } from '../substraitJoinInspectionGuards.js';
 
 import type { ProducerSqlBinding } from './producerRead.js';
+import { isNullTestable } from './scalarArguments.js';
 import { unsupported } from './scope.js';
 
 export type SqlSource = Readonly<{
@@ -74,7 +75,7 @@ export function admitSqlSources(
       const kind = field.type.kind;
       if (
         kind.case == null ||
-        !['unbound', 'string', 'bool', 'i64', 'fp64', 'precisionTimestampTz'].includes(kind.case) ||
+        (kind.case !== 'unbound' && !isNullTestable(field.type)) ||
         ('typeVariationReference' in kind.value && kind.value.typeVariationReference !== 0)
       )
         unsupported('Read type is outside the admitted PostgreSQL profile.');

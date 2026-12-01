@@ -30,27 +30,46 @@ function matchesPhysicalPath(input: ModelSqlSourceInput, path: readonly string[]
   return object.every((part, index) => part === names[names.length - object.length + index]);
 }
 
-function selectPhysicalInput(
-  inputs: readonly ModelSqlSourceInput[],
+function selectInput(
+  matching: readonly ModelSqlSourceInput[],
   path: readonly string[],
   alias: string | null,
   range: PostgresAstNode
 ): ModelSqlSourceInput {
-  const matching = inputs.filter((input) => matchesPhysicalPath(input, path));
   if (matching.length === 1) return matching[0]!;
-  const aliased = matching.find((input) => input.sqlName === alias);
-  if (aliased != null) return aliased;
-  if (matching.length > 1)
+  if (matching.length === 0)
     return sourceError(
-      'ambiguous_reference',
-      'The physical name matches multiple prepared inputs. Use a unique logical name or alias.',
+      'unknown_input',
+      `Input ${path.join('.')} is outside the prepared Model context. Use a published Model or a connected Source.`,
       range
     );
+  const selected =
+    alias == null
+      ? []
+      : matching.filter(
+          (input) => input.sqlName === alias || input.retainedRead?.binding.displayName === alias
+        );
+
+  if (selected.length === 1) return selected[0]!;
   return sourceError(
-    'unknown_input',
-    'The SQL input is outside the prepared Model context.',
+    'ambiguous_reference',
+    `Input ${path.join('.')} matches multiple prepared occurrences. Use a unique logical name or alias.`,
     range
   );
+}
+
+function inputCandidates(
+  inputs: readonly ModelSqlSourceInput[],
+  path: readonly string[]
+): readonly ModelSqlSourceInput[] {
+  if (path.length === 1) {
+    const name = path[0]!;
+    const primary = inputs.filter((input) => input.sqlName === name);
+    if (primary.length > 0) return primary;
+    const aliases = inputs.filter((input) => input.aliases?.includes(name));
+    if (aliases.length > 0) return aliases;
+  }
+  return inputs.filter((input) => matchesPhysicalPath(input, path));
 }
 
 export function bindSourceRange(state: SqlCompilationState, range: PostgresAstNode): SqlScope {
@@ -63,12 +82,9 @@ export function bindSourceRange(state: SqlCompilationState, range: PostgresAstNo
   const path = [range['catalogname'], range['schemaname'], table].filter(
     (part): part is string => typeof part === 'string'
   );
-  const logical = path.length === 1 ? inputs.find((input) => input.sqlName === table) : undefined;
-  if (logical != null) return readSourceOccurrence(state, logical, qualifier);
-
-  const input = selectPhysicalInput(inputs, path, alias, range);
+  const input = selectInput(inputCandidates(inputs, path), path, alias, range);
   const scope = readSourceOccurrence(state, input, qualifier);
-  return alias == null
+  return alias == null && path.length > 1
     ? { ...scope, bindings: scope.bindings.map((binding) => ({ ...binding, physicalPath: path })) }
     : scope;
 }

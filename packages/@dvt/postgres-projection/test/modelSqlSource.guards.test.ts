@@ -36,15 +36,22 @@ describe('Model SQL source admission', () => {
     ).toThrow();
   });
 
-  it('does not resolve physical tables outside the prepared inputs', () => {
-    for (const from of [
-      pgRangeVar({ table: 'missing' }),
-      pgRangeVar({ schema: 'other', table: 'client' }),
-    ])
+  it.each(['missing', 'other.client'])(
+    'identifies the unprepared input %s at its location',
+    (name) => {
+      const parts = name.split('.');
+      const source = { RangeVar: { relname: parts.pop(), schemaname: parts.pop(), location: 17 } };
       expect(() =>
-        compileModelSqlSource(sqlSelect([sqlTarget(sqlStar())], [from]), modelSqlContext())
-      ).toThrow();
-  });
+        compileModelSqlSource(sqlSelect([sqlTarget(sqlStar())], [source]), modelSqlContext())
+      ).toThrow(
+        expect.objectContaining({
+          code: 'unknown_input',
+          message: expect.stringContaining(name),
+          byteOffset: 17,
+        })
+      );
+    }
+  );
 
   it('binds a qualified physical table to the same prepared publication as its logical name', () => {
     const context = modelSqlContext();
@@ -121,11 +128,14 @@ describe('Model SQL source admission', () => {
     ).toThrow();
   });
 
-  it('never invents string meaning for an unknown publication type', () => {
+  it('identifies an untyped published field at its column reference', () => {
     const context = modelSqlContext();
     const input = context.inputs[0]!;
+    const reference = {
+      ColumnRef: { fields: [pgString('client'), pgString('country')], location: 7 },
+    };
     expect(() =>
-      compileModelSqlSource(sqlSelect([sqlTarget(sqlField('country'))]), {
+      compileModelSqlSource(sqlSelect([sqlTarget(reference)]), {
         ...context,
         inputs: [
           {
@@ -137,7 +147,13 @@ describe('Model SQL source admission', () => {
           },
         ],
       })
-    ).toThrow();
+    ).toThrow(
+      expect.objectContaining({
+        code: 'unknown_type',
+        byteOffset: 7,
+        message: expect.stringContaining('client.country'),
+      })
+    );
   });
 
   it('rejects computed projections, casts and parameters outside the source profile', () => {

@@ -258,6 +258,19 @@ was performed. The fresh final-head native check remains an integration gate.
 
 ## Completion boundary
 
+The [Model SQL round-trip correction](https://github.com/dunay2/dvt/issues/4032)
+checks which SQL can be edited and how PostgreSQL field metadata reaches that
+editor. The protected HTTP route tests exercise scope denial before a row probe,
+compiler diagnostics with source offsets, stale-context rejection and safe
+handling of an unexpected driver exception. A PostgreSQL execution error is
+correlated with its operator log by request ID and SQLSTATE. The adapter tests
+cover a PostgreSQL error, a transport error and an invalid SQLSTATE.
+The producer binding tests cover a
+legacy unknown Read that acquires an exact published decimal, a removed field
+identity and a known precision that changed. The UTC extraction tests preserve
+the existing timestamp guard. A native PostgreSQL test checks that result
+metadata supplies the precision and scale for a published dbt Model.
+
 Native component, port, contract, test and query records describe actual
 implementation. The issue/PR must retain exact final prepush, required CI,
 review and base/head implementation-validation results before integration.

@@ -6,7 +6,11 @@ import {
   type ModelSqlContextResponse,
 } from '@dvt/contracts';
 
-import type { ICanvasModelSqlQueryPort, ModelSqlFailure } from '../../../ports/canvasModelSql';
+import type {
+  ICanvasModelSqlQueryPort,
+  ModelSqlFailure,
+  ModelSqlFailureDetails,
+} from '../../../ports/canvasModelSql';
 import type { CanonicalNode } from '../../../types/canonical';
 import type { CanvasModelPreviewPreparation } from '../canvasDraftLifecycle.types';
 import type {
@@ -73,7 +77,8 @@ export function useCanvasModelSql(
     lastRevision.current = args.revision;
     dispatch({ type: 'invalidate' });
   }, [args.revision]);
-  const fail = (reason: ModelSqlFailure) => dispatch({ type: 'failure', reason });
+  const fail = (reason: ModelSqlFailure, details?: ModelSqlFailureDetails) =>
+    dispatch({ type: 'failure', reason, details });
   const loadContext = async () => {
     if (args.query == null || command.isApplying()) return;
     dispatch({ type: 'pending', action: 'context' });
@@ -184,7 +189,9 @@ export function useCanvasModelSql(
   return {
     state,
     analysis,
-    diagnostics: analysis?.diagnostics ?? state.context?.diagnostics ?? [],
+    diagnostics: state.failureDetails?.diagnostics.length
+      ? state.failureDetails.diagnostics
+      : (analysis?.diagnostics ?? state.context?.diagnostics ?? []),
     pending: command.applying ? 'generate' : pendingQuery,
     problem,
     dirty: hasModelSqlChanges(state),

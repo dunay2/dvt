@@ -44,10 +44,17 @@ this record does not accept new debt.
   pending SQL Apply; cancellation releases it only after actual settlement.
   Namespace invalidation includes name and instance-reference changes as well
   as plugin, kind, role, path and metadata.
-- Preserve protected physical SQL inspection and logical authoring as separate
-  representations behind one explicit entry. Keep the original/readable result
-  and simplification evidence; never copy physical SQL into the logical buffer.
-  A projection failure cannot prevent opening the independent editor.
+- Edit SQL opens the prepared Model source. The execution view exposes expanded
+  database SQL and its simplification evidence. A native round trip uses a
+  filtered dbt producer so replacing a published Model with a base table would
+  change the rows and fail the test.
+- Resolve an unconstrained dbt `numeric` from the exact authorized compiled
+  result descriptor. Require a supported precision and scale. Preserve an
+  unknown field type when the output lacks a usable descriptor. SQL errors
+  carry a bounded compiler diagnostic and request ID so operators can correlate
+  a failure. The row probe retains its private driver cause. The response and
+  the correlated operator log allow only the validated PostgreSQL SQLSTATE
+  alongside the reason and request identity for execution errors.
 - Closing an inspector ends its local edit mode and discards an uncommitted
   focused input without a blur-triggered save. Reopening enables SQL inspection;
   already acknowledged edits and the separate Model transaction keep their

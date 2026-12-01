@@ -1,11 +1,7 @@
 /** Compose SQL source, diagnostics and the existing data drawer without another save controller. */
-import { forwardRef, useEffect, useImperativeHandle, useRef, type RefObject } from 'react';
+import { forwardRef, useImperativeHandle, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { MODEL_SQL_MAX_LENGTH } from '@dvt/contracts';
-import {
-  MonacoCodeEditor,
-  type MonacoCodeEditorMount,
-} from '../../../components/monaco/MonacoCodeEditor';
 import { useOptionalCanvasModelSqlQueryPort } from '../../../services/AppServicesContext';
 import { useApplicationLanguageStore } from '../../../stores/applicationLanguageStore';
 import type { CanonicalNode } from '../../../types/canonical';
@@ -17,15 +13,18 @@ import type {
   CanvasModelLayoutCapture,
 } from '../canvasRelationalTreeWorkbench.types';
 import type { CanvasRelationalTreeWorkbenchHandle } from '../useCanvasRelationalTreeWorkbenchHandle';
+import { CanvasModelSqlMessages } from './CanvasModelSqlMessages';
 import { CanvasModelSqlToolbar } from './CanvasModelSqlToolbar';
+import { CanvasModelSqlPreparedSource } from './CanvasModelSqlPreparedSource';
 import { resolveModelSqlCopy } from './modelSqlCopy';
-import { installModelSqlEditorActions } from './modelSqlEditorActions';
+import { CanvasModelSqlEditorContents } from './CanvasModelSqlEditorContents';
 import { useCanvasModelSql } from './useCanvasModelSql';
 import styles from './CanvasModelSqlPanel.module.css';
 
 type CanvasModelSqlPanelProps = Readonly<{
   canvasId: string;
   panelId: string;
+  inspectionHost?: HTMLDivElement | null;
   node: CanonicalNode;
   revision: string;
   scopeKey?: string;
@@ -52,7 +51,6 @@ export const CanvasModelSqlPanel = forwardRef<
   const dataCopy = resolveCanvasSemanticEditorCopy(language);
   const query = useOptionalCanvasModelSqlQueryPort();
   const model = useCanvasModelSql({ ...props, query, open: props.open && props.active });
-  const mount = useCanvasModelSqlEditor(model, copy.execute);
   useImperativeHandle(ref, () =>
     modelSqlDraftHandle(model, query != null && props.authoring?.canEditNode === true)
   );
@@ -66,6 +64,13 @@ export const CanvasModelSqlPanel = forwardRef<
       aria-label={copy.editor}
       className={styles.panel}
     >
+      <CanvasModelSqlPreparedSource
+        host={props.inspectionHost}
+        context={model.state.context}
+        canvasId={props.canvasId}
+        nodeId={props.node.id}
+        copy={copy}
+      />
       {tooLong ? (
         <p role="alert" className={`${styles.message} ${styles.error}`}>
           {copy.tooLong}
@@ -93,17 +98,14 @@ export const CanvasModelSqlPanel = forwardRef<
           node={props.node}
           canvasId={props.canvasId}
           scopeKey={props.scopeKey}
-          sql={model.state.sql}
-          onSqlChange={model.setSql}
-          readOnly={model.pending === 'generate'}
-          context={model.state.context}
-          diagnostics={diagnostics}
-          mount={mount}
+          model={model}
           copy={copy}
         />
       ) : null}
       <CanvasModelSqlMessages
         failure={model.state.failure}
+        failureDetails={model.state.failureDetails}
+        sql={model.state.sql}
         problem={model.problem}
         pending={model.pending}
         hasContext={model.state.context != null}
@@ -123,117 +125,6 @@ export const CanvasModelSqlPanel = forwardRef<
     </section>
   );
 });
-
-function CanvasModelSqlInputs({
-  inputs,
-  copy,
-}: Readonly<{
-  inputs: NonNullable<CanvasModelSqlState['state']['context']>['inputs'] | undefined;
-  copy: ReturnType<typeof resolveModelSqlCopy>;
-}>): JSX.Element {
-  return (
-    <aside aria-label={copy.inputs} className={styles.inputs}>
-      {inputs?.length === 0 ? <p className={styles.meta}>{copy.noInputs}</p> : null}
-      {inputs?.map((input) => (
-        <details className={styles.input} key={input.sqlName}>
-          <summary>
-            <code>{input.sqlName}</code> <span className={styles.meta}>{input.columns.length}</span>
-          </summary>
-          {input.columns.map((column) => (
-            <div className={styles.column} key={column.id}>
-              <code>{column.name}</code>
-              <span className={styles.meta}>{column.dataType ?? copy.unknown}</span>
-            </div>
-          ))}
-        </details>
-      ))}
-    </aside>
-  );
-}
-
-function CanvasModelSqlEditorContents({
-  node,
-  canvasId,
-  scopeKey,
-  sql,
-  onSqlChange,
-  readOnly,
-  context,
-  diagnostics,
-  mount,
-  copy,
-}: Readonly<{
-  node: CanonicalNode;
-  canvasId: string;
-  scopeKey?: string;
-  sql: string;
-  onSqlChange: (sql: string) => void;
-  readOnly: boolean;
-  context: CanvasModelSqlState['state']['context'];
-  diagnostics: NonNullable<CanvasModelSqlState['state']['context']>['diagnostics'];
-  mount: MonacoCodeEditorMount;
-  copy: ReturnType<typeof resolveModelSqlCopy>;
-}>): JSX.Element {
-  return (
-    <div className={styles.body}>
-      <MonacoCodeEditor
-        ariaLabel={copy.editor}
-        loadingLabel={copy.loading}
-        language="sql"
-        path={`dvt-model-sql:///${encodeURIComponent(scopeKey ?? '')}/${encodeURIComponent(canvasId)}/${encodeURIComponent(node.id)}.sql`}
-        value={sql}
-        onChange={onSqlChange}
-        readOnly={readOnly}
-        diagnostics={diagnostics}
-        onMount={mount}
-        containerClassName={styles.editor}
-      />
-      <CanvasModelSqlInputs inputs={context?.inputs} copy={copy} />
-    </div>
-  );
-}
-
-function CanvasModelSqlMessages({
-  failure,
-  problem,
-  pending,
-  hasContext,
-  diagnostics,
-  copy,
-}: Readonly<{
-  failure: CanvasModelSqlState['state']['failure'];
-  problem: CanvasModelSqlState['problem'];
-  pending: CanvasModelSqlState['pending'];
-  hasContext: boolean;
-  diagnostics: NonNullable<CanvasModelSqlState['state']['context']>['diagnostics'];
-  copy: ReturnType<typeof resolveModelSqlCopy>;
-}>): JSX.Element {
-  return (
-    <>
-      {' '}
-      {failure != null ? (
-        <p role="alert" className={`${styles.message} ${styles.error}`}>
-          {copy.failure[failure]}
-        </p>
-      ) : null}
-      {problem != null ? (
-        <p role="alert" className={`${styles.message} ${styles.error}`}>
-          {copy[problem]}
-        </p>
-      ) : null}
-      {diagnostics.length > 0 ? (
-        <ul aria-label={copy.diagnostics} className={`${styles.diagnostics} ${styles.error}`}>
-          {diagnostics.map((diagnostic, index) => (
-            <li key={`${diagnostic.code}:${index}`}>{diagnostic.message}</li>
-          ))}
-        </ul>
-      ) : null}
-      <p className={styles.message} title={copy.unsupported}>
-        {!hasContext && pending == null ? copy.contextRequired : copy.hint}
-      </p>
-    </>
-  );
-}
 
 function CanvasModelSqlData({
   active,
@@ -266,9 +157,9 @@ function CanvasModelSqlData({
           data={{
             sample: model.state.data?.result.sample ?? null,
             loading: model.pending === 'execute',
-            error: model.state.failure == null ? null : copy.failure[model.state.failure],
+            error: null,
             available: ready && model.pending == null,
-            stale: model.staleData,
+            stale: model.staleData || model.state.failure != null,
           }}
           actions={{
             load: async () => {
@@ -279,29 +170,6 @@ function CanvasModelSqlData({
         dataHost
       )
     : null;
-}
-
-function useCanvasModelSqlEditor(
-  model: CanvasModelSqlState,
-  executeLabel: string
-): MonacoCodeEditorMount {
-  const current = useRef(model);
-  current.current = model;
-  const editorActions = useRef<{ dispose: () => void } | null>(null);
-  useEffect(() => () => editorActions.current?.dispose(), []);
-  const mount: MonacoCodeEditorMount = (editor, monaco) => {
-    editorActions.current?.dispose();
-    editorActions.current = installModelSqlEditorActions(
-      editor,
-      monaco,
-      () => current.current.state.context?.inputs ?? [],
-      () => {
-        void current.current.execute();
-      },
-      executeLabel
-    );
-  };
-  return mount;
 }
 
 function modelSqlDraftHandle(

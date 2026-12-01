@@ -188,6 +188,7 @@ function fixture(): Fixture {
   const analyze = vi.fn(async (_input: AnalyzeDbtProjectInput) => nativeAnalysis);
   const projectValidatedAnalysis = vi.fn(async () => projection);
   const producers = new ResolveDbtModelProducers({
+    outputTypes: { describe: vi.fn() },
     analyzer: { analyze },
     projectGraph: { projectValidatedAnalysis },
     authorityPolicy: { resolve: async () => binding },

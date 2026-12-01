@@ -168,9 +168,10 @@ function useCanvasModelSqlWorkspace({
     pending: sqlApplying,
   });
   const sqlPanelId = useId();
+  const [inspectionHost, setInspectionHost] = useState<HTMLDivElement | null>(null);
   const openSql = useCallback(() => setSqlOpen(true), []);
   const sqlEditorAction = useMemo(
-    () => ({ open: openSql, panelId: sqlPanelId, expanded: sqlOpen }),
+    () => ({ open: openSql, panelId: sqlPanelId, expanded: sqlOpen, setInspectionHost }),
     [openSql, sqlPanelId, sqlOpen]
   );
   const [dataOwner, setDataOwner] = useState<'operation' | 'sql'>('operation');
@@ -194,6 +195,7 @@ function useCanvasModelSqlWorkspace({
     sqlPanelId,
     openSql,
     sqlEditorAction,
+    inspectionHost,
     dataOwner,
     setDataOwner,
     sqlRevision,
@@ -405,6 +407,7 @@ function CanvasModelSqlWorkspacePanel({
     workspace: Pick<
       CanvasModelSqlWorkspace,
       | 'sqlWorkbench'
+      | 'inspectionHost'
       | 'sqlPanelId'
       | 'scopeKey'
       | 'sqlRevision'
@@ -421,6 +424,7 @@ function CanvasModelSqlWorkspacePanel({
     <CanvasModelSqlPanel
       ref={workspace.sqlWorkbench}
       panelId={workspace.sqlPanelId}
+      inspectionHost={workspace.inspectionHost}
       canvasId={canvasId}
       node={transformNode}
       scopeKey={workspace.scopeKey}

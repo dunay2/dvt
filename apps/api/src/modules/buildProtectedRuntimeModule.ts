@@ -21,6 +21,7 @@ import { LocalDbtProjectImportInspector } from '../infrastructure/dbt/LocalDbtPr
 import { PostgresDbtProjectImportProcessStore } from '../infrastructure/dbt/PostgresDbtProjectImportProcessStore.js';
 import { validateDuckDbLocalDataRoots } from '../infrastructure/duckdb/duckDbLocalDataPaths.js';
 import { DuckDbLocalDataRuntime } from '../infrastructure/duckdb/DuckDbLocalDataRuntime.js';
+import { PostgresDbtModelOutputTypes } from '../infrastructure/postgres/PostgresDbtModelOutputTypes.js';
 import { GitHubAppCatalog } from '../infrastructure/projectGitHub/GitHubAppCatalog.js';
 import { readGitHubAppCredentials } from '../infrastructure/projectGitHub/githubAppCredentials.js';
 import { PostgresProjectGitHubBindingStore } from '../infrastructure/projectGitHub/PostgresProjectGitHubBindingStore.js';
@@ -164,6 +165,7 @@ export async function buildProtectedRuntimeModule(
     }
   );
   const dbtProjectImport = buildDbtProjectImportRuntime({
+    modelOutputTypes: new PostgresDbtModelOutputTypes(storageRuntime.postgresCredentialResolver),
     authorizer: securityRuntime.commandAuthorizer,
     analyzer: dbtProjectAnalyzer,
     sourceRevisionReader: dbtProjectAnalyzer,

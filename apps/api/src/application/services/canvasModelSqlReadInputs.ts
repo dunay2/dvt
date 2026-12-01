@@ -156,14 +156,24 @@ function appendRemainingPublications(
 function uniqueSqlInputNames(
   publications: readonly ModelSqlPublishedInput[]
 ): ModelSqlPublishedInput[] {
-  const names = new Set<string>();
+  const counts = new Map<string, number>();
+  for (const { name } of publications) counts.set(name, (counts.get(name) ?? 0) + 1);
+  // A published name shared by multiple occurrences is never an implicit choice of the first Read.
+  const occupied = new Set(counts.keys());
   return publications.map((publication) => {
-    const base = publication.input.sqlName;
+    const input = publication.input;
+    const uniquePublication = counts.get(publication.name) === 1;
+    const base = uniquePublication ? publication.name : input.sqlName;
     let name = base;
     let ordinal = 2;
-    while (names.has(name)) name = `${base}_${ordinal++}`;
-    names.add(name);
-    return { ...publication, input: { ...publication.input, sqlName: name } };
+    if (!uniquePublication) {
+      while (occupied.has(name)) name = `${base}_${ordinal++}`;
+    }
+    occupied.add(name);
+    const aliases = [...new Set([publication.name, input.sqlName])].filter(
+      (alias) => alias !== name
+    );
+    return { ...publication, input: { ...input, sqlName: name, aliases } };
   });
 }
 

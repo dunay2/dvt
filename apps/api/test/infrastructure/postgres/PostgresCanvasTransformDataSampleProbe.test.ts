@@ -1,3 +1,4 @@
+import { DatabaseError } from 'pg';
 import { describe, expect, it, vi, type Mock } from 'vitest';
 
 import { PostgresCanvasTransformDataSampleProbe } from '../../../src/infrastructure/postgres/PostgresCanvasTransformDataSampleProbe.js';
@@ -79,22 +80,37 @@ describe('PostgresCanvasTransformDataSampleProbe', () => {
     );
   });
 
-  it('rolls back and returns a stable failure without leaking the database error', async () => {
-    const { probe, query, end } = harness();
-    query.mockImplementation(async (sql: string) => {
-      if (sql.startsWith('select * from (')) throw new Error('secret database detail');
-      return { rows: [], fields: [] };
-    });
+  it.each([
+    { kind: 'postgres', code: '42703', expected: '42703' },
+    { kind: 'postgres', code: 'invalid', expected: undefined },
+    { kind: 'transport', code: 'EPIPE', expected: undefined },
+  ])(
+    'retains the internal $kind cause and exposes only a PostgreSQL SQLSTATE: $code',
+    async ({ kind, code, expected }) => {
+      const { probe, query, end } = harness();
+      const detail = 'private database connection detail';
+      const cause = kind === 'postgres' ? new DatabaseError(detail, 0, 'error') : new Error(detail);
+      Object.assign(cause, { code });
+      query.mockImplementation(async (sql: string) => {
+        if (sql.startsWith('select * from (')) throw cause;
+        return { rows: [], fields: [] };
+      });
 
-    await expect(
-      probe.previewTransformRows({
+      const failed = probe.previewTransformRows({
         type: 'postgres',
         credentialRef: 'postgres:local',
         sql: 'select order_id from raw.orders',
         limit: 20,
-      })
-    ).rejects.toMatchObject({ reason: 'query_failed' });
-    expect(query).toHaveBeenCalledWith('rollback');
-    expect(end).toHaveBeenCalledOnce();
-  });
+      });
+      const error = await failed.catch((reason: unknown) => reason);
+      expect(error).toBeInstanceOf(Error);
+      expect(error).toHaveProperty('reason', 'query_failed');
+      expect(error).toHaveProperty('cause', cause);
+      expect(error).toHaveProperty('sqlState', expected);
+      expect(String(error)).not.toContain(detail);
+      expect(JSON.stringify(error)).not.toContain(detail);
+      expect(query).toHaveBeenCalledWith('rollback');
+      expect(end).toHaveBeenCalledOnce();
+    }
+  );
 });

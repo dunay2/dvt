@@ -22,10 +22,10 @@ vi.mock('../../components/monaco/MonacoCodeViewer', () => ({
 
 describe('Model Output SQL inspection', () => {
   setupWorkbenchTest();
-  it('uses one explicit action to project saved SQL and open scoped logical authoring', async () => {
+  it('shares the editor source and fetches expanded SQL only on explicit inspection', async () => {
     const query = { projectTransformSql: vi.fn().mockResolvedValue(response) };
     const edit = vi.fn();
-    render({ canvasId: response.canvasId, query }, true, false, undefined, edit);
+    render({ canvasId: response.canvasId, query }, { onEditSql: edit });
     selectSqlTab();
     const button = container.querySelector<HTMLButtonElement>(
       '[data-slot="canvas-model-sql-edit"]'
@@ -38,6 +38,12 @@ describe('Model Output SQL inspection', () => {
     expect(query.projectTransformSql).not.toHaveBeenCalled();
     await act(async () => button!.click());
     expect(edit).toHaveBeenCalledOnce();
+    expect(output?.querySelector('[data-slot="canvas-model-prepared-source"]')).not.toBeNull();
+    expect(query.projectTransformSql).not.toHaveBeenCalled();
+    await act(async () =>
+      fireEvent.change(output!.querySelector('select')!, { target: { value: 'execution' } })
+    );
+
     expect(query.projectTransformSql).toHaveBeenCalledExactlyOnceWith({
       canvasId: response.canvasId,
       transformNodeId: graph.targetNode.id,
@@ -50,12 +56,17 @@ describe('Model Output SQL inspection', () => {
   it('opens logical authoring even when the protected SQL projection fails', async () => {
     const query = { projectTransformSql: vi.fn().mockRejectedValue(new Error('Denied')) };
     const edit = vi.fn();
-    render({ canvasId: response.canvasId, query }, true, false, undefined, edit);
+    render({ canvasId: response.canvasId, query }, { onEditSql: edit });
     selectSqlTab();
     await act(async () =>
       container.querySelector<HTMLButtonElement>('[data-slot="canvas-model-sql-edit"]')!.click()
     );
     expect(edit).toHaveBeenCalledOnce();
+    await act(async () =>
+      fireEvent.change(container.querySelector('[data-slot="canvas-model-sql-output"] select')!, {
+        target: { value: 'execution' },
+      })
+    );
     expect(query.projectTransformSql).toHaveBeenCalledOnce();
     expect(container.querySelector('[role="alert"]')).not.toBeNull();
     expect(container.querySelector('pre')).toBeNull();
@@ -69,7 +80,7 @@ describe('Model Output SQL inspection', () => {
   it('queries only on explicit generation with the protected target and digest', async () => {
     const query = { projectTransformSql: vi.fn().mockResolvedValue(response) };
     const binding = { canvasId: response.canvasId, scopeKey: 'tenant::project::dev', query };
-    render(binding, false);
+    render(binding, { active: false });
     selectSqlTab();
     expect(query.projectTransformSql).not.toHaveBeenCalled();
     render(binding);
@@ -85,7 +96,7 @@ describe('Model Output SQL inspection', () => {
       presentation: 'readable',
     });
     expect(container.querySelector('pre')?.textContent).toBe(response.sql);
-    render(binding, true, true);
+    render(binding, { editing: true });
     expect(container.querySelector('pre')).toBeNull();
     expect(container.querySelector('[data-slot="canvas-model-sql-output"]')).toBeNull();
     expect(
@@ -135,10 +146,10 @@ describe('Model Output SQL inspection', () => {
       )
       .mockResolvedValue({ ...response, relationId: second });
     const binding = { canvasId: response.canvasId, query: { projectTransformSql } };
-    render(binding, true, false, first);
+    render(binding, { relationId: first });
     selectSqlTab();
     await generate();
-    render(binding, true, false, second);
+    render(binding, { relationId: second });
     await act(async () => resolve({ ...response, relationId: first }));
     expect(container.querySelector('pre')).toBeNull();
     await generate();
@@ -168,7 +179,7 @@ describe('Model Output SQL inspection', () => {
       expect(query.projectTransformSql).toHaveBeenCalledOnce();
       await generate();
       expect(query.projectTransformSql).toHaveBeenCalledOnce();
-      if (destination === 'workspace') render(binding, false);
+      if (destination === 'workspace') render(binding, { active: false });
       else
         act(() => {
           fireEvent.mouseDown(

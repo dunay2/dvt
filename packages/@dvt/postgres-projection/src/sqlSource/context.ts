@@ -18,11 +18,13 @@ import {
 } from '@dvt/substrait-analysis';
 
 import type { PostgresAstNode } from '../postgresAst.js';
+import { isNullTestable } from '../relationalSql/scalarArguments.js';
 
 export type ModelSqlSourceColumn = Readonly<{ id: string; name: string; type: Type }>;
 export type ModelSqlSourceInput = Readonly<{
   nodeId: string;
   sqlName: string;
+  aliases?: readonly string[];
   columns: readonly ModelSqlSourceColumn[];
   source:
     | Readonly<{
@@ -169,13 +171,14 @@ export function sourceNameScope(state: SqlCompilationState, scope: SqlScope): Sq
 export function consumeSourceOrdinal(
   state: SqlCompilationState,
   scope: SqlNameScope,
-  ordinal: number
+  binding: SqlNameBinding,
+  reference: PostgresAstNode
 ): void {
-  const unknownType = 'The referenced field has no admitted canonical type.';
-  const field = scope.schema[ordinal] ?? sourceError('unknown_type', unknownType);
-  const kind = field.type.kind.case ?? '';
-  if (!['string', 'bool', 'i64', 'fp64', 'precisionTimestampTz'].includes(kind))
-    sourceError('unknown_type', unknownType);
+  const field = scope.schema[binding.ordinal];
+  if (field == null || !isNullTestable(field.type)) {
+    const name = [binding.qualifier, binding.name].filter(Boolean).join('.');
+    return sourceError('unknown_type', `Column ${name} has no admitted canonical type.`, reference);
+  }
   for (const id of field.sourceFieldIds) {
     const origin = state.readOrigins.get(id);
     if (origin != null)
