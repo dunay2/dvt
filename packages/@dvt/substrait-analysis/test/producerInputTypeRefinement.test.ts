@@ -6,6 +6,7 @@ import {
 import { create } from '@bufbuild/protobuf';
 import { describe, expect, it } from 'vitest';
 
+import type { SubstraitDocument } from '../src/document.js';
 import { createExternalProducerSignature } from '../src/externalProducerSignature.js';
 import { createProducerInput, resolveProducerInput } from '../src/producerInput.js';
 import type { IndexedRelation } from '../src/relationIndex.js';
@@ -21,7 +22,7 @@ const decimal = create(TypeSchema, {
   },
 });
 const unknown = create(TypeSchema, { kind: { case: 'unbound', value: {} } });
-function producer(type: Type, fieldId = 'amount') {
+function producer(type: Type, fieldId = 'amount'): SubstraitDocument {
   return createExternalProducerSignature({
     relationId: 'published',
     names: ['orders'],

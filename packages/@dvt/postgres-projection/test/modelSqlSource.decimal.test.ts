@@ -9,10 +9,11 @@ import { pgRangeVar } from '../src/postgresAst.js';
 import { pgComparison, pgNullTest } from '../src/postgresPredicateAst.js';
 import { projectSubstraitToPostgresSql } from '../src/relationalSql/project.js';
 import { compileModelSqlSource } from '../src/sqlSource/compile.js';
+import type { ModelSqlSourceContext } from '../src/sqlSource/context.js';
 
 import { modelSqlContext, sqlField, sqlSelect, sqlTarget } from './modelSqlSource.fixture.js';
 
-function decimalContext(precision = 12, scale = 2) {
+function decimalContext(precision = 12, scale = 2): ModelSqlSourceContext {
   const context = modelSqlContext();
   return {
     ...context,
