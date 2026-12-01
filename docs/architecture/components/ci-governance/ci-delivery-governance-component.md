@@ -16,6 +16,37 @@ assertion.
 
 ## Public API
 
+### Comparing component impact with hosted selection
+
+The local comparison for `ClassifyChangedCiScope` reads the existing hosted
+selection for a committed base and head. Its first contract is Canvas Transform
+SQL. It compares consumers observed in Git with the implemented incoming
+dependencies and verifying tests held in Planning DB. Both revisions contribute
+evidence so a deletion cannot erase its own consumer. Tests must exist in the
+candidate tree. An isolated Canvas port stylesheet exercises the existing Web
+selector as a control.
+
+```mermaid
+flowchart LR
+  D[Git diff] --> H[Existing CI and Web selection]
+  D --> I[Contract imports at base and head]
+  B[Planning DB owners, relations and tests] --> C[Compare by consumer]
+  I --> C
+  C --> R[Report required tests and reasons to widen]
+  H --> R
+```
+
+Use `node tools/ci/explain-component-impact.mjs --base <sha> --head HEAD` in
+the candidate checkout. Repeat `--file <tracked-path>` to model an isolated
+change. The report labels an explicit file set as a scenario. It preserves
+the hosted selection and reports discrepancies separately. An unknown consumer,
+unverified dependency, missing test or unavailable authority widens the proposed
+evidence to exhaustive validation. A possible import inside a collected test
+adds that whole test to the obligations. This pilot produces a comparison for review.
+Hosted jobs continue to consume their existing selector.
+
+Design and acceptance cases are recorded in [issue #2926](https://github.com/dunay2/dvt/issues/2926).
+
 ### Selected Planning DB consumers
 
 PR Quality consumes the existing `ClassifyChangedCiScope` outputs. The former

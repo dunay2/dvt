@@ -110,7 +110,7 @@ function importsFromClause(clause) {
   return names;
 }
 
-function dependencySymbols(statement) {
+export function dependencySymbols(statement) {
   if (ts.isImportDeclaration(statement)) return importsFromClause(statement.importClause);
   if (!ts.isExportDeclaration(statement)) return [];
   const clause = statement.exportClause;
