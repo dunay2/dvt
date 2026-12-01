@@ -125,6 +125,7 @@ export function resolveProducerInput(
   analysis: ReturnType<typeof deriveSubstraitSchemas>;
   root: IndexedRelation;
   fields: IndexedRelation['fields'];
+  types: readonly Type[];
 } {
   const { reference, types } = producerRead(entry);
   const analysis = deriveSubstraitSchemas(producer);
@@ -132,6 +133,7 @@ export function resolveProducerInput(
   const published = bindSchemaFields(analysis.schemas.get(analysis.index.rootId)!, root.fields);
   const output = new Map(root.fields.map((field) => [field.fieldId, field]));
   const top = orderedReadFields(entry.fields, reference);
+  const resolvedTypes: Type[] = [];
   for (const { field, producerFieldId } of top) {
     const current = published.get(producerFieldId);
     const type = types[field.outputOrdinal];
@@ -141,6 +143,12 @@ export function resolveProducerInput(
         'invalid_binding',
         'A producer field was removed or its type changed.'
       );
+    resolvedTypes.push(current!.type);
   }
-  return { analysis, root, fields: top.map((field) => output.get(field.producerFieldId)!) };
+  return {
+    analysis,
+    root,
+    fields: top.map((field) => output.get(field.producerFieldId)!),
+    types: resolvedTypes,
+  };
 }

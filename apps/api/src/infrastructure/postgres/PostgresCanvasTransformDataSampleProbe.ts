@@ -1,6 +1,6 @@
 /** Owned concern: execute server-owned Transform SQL as one bounded, read-only PostgreSQL sample. */
 import type { IPostgresCredentialBindingResolver } from '@dvt/adapter-postgres';
-import { TRANSFORM_DATA_SAMPLE_MAX_LIMIT } from '@dvt/contracts';
+import { PostgresIdentifierV1Schema, TRANSFORM_DATA_SAMPLE_MAX_LIMIT } from '@dvt/contracts';
 import { Client, DatabaseError, type QueryResult } from 'pg';
 
 import type {
@@ -10,6 +10,7 @@ import type {
 } from '../../application/ports/canvasTransformDataSample.js';
 import { CanvasTransformDataSampleUnavailableError } from '../../application/ports/canvasTransformDataSample.js';
 
+import { quotePostgresIdentifier } from './postgresAuthorizedSourceObject.js';
 import {
   postgresTypeNameFromDataTypeId,
   serializePostgresSampleCell,
@@ -87,7 +88,10 @@ async function runSampleTransaction(
   await client.query('begin transaction isolation level repeatable read read only');
   try {
     await client.query(`set local statement_timeout = '${TRANSFORM_DATA_SAMPLE_TIMEOUT_MS}ms'`);
-    const result = await client.query<Readonly<Record<string, unknown>>>(sampleSql(input));
+    const result = await client.query<Readonly<Record<string, unknown>>>(
+      sampleSql(input.sql, input.orderBy),
+      [input.limit + 1]
+    );
     const page = sampleResult(result, input.limit);
     await client.query('commit');
     return page;
@@ -97,14 +101,27 @@ async function runSampleTransaction(
   }
 }
 
-function sampleSql(input: CanvasTransformDataSampleProbeInput): string {
-  const keys = input.orderBy?.map(
-    (key) => `${quoteIdentifier(key.name)} ${key.direction} NULLS ${key.nulls}`
-  );
-  const order = keys?.length ? ' order by ' + keys.join(', ') : '';
+const sortClauses = new Map([
+  ['ASC:FIRST', 'ASC NULLS FIRST'],
+  ['ASC:LAST', 'ASC NULLS LAST'],
+  ['DESC:FIRST', 'DESC NULLS FIRST'],
+  ['DESC:LAST', 'DESC NULLS LAST'],
+]);
+
+type SampleOrder = NonNullable<CanvasTransformDataSampleProbeInput['orderBy']>[number];
+
+function sortKey({ name, direction, nulls }: SampleOrder): string {
+  const clause = sortClauses.get(`${direction}:${nulls}`);
+  if (!clause || !PostgresIdentifierV1Schema.safeParse(name).success)
+    throw new CanvasTransformDataSampleUnavailableError('query_failed');
+  return `${quotePostgresIdentifier(name)} ${clause}`;
+}
+
+function sampleSql(projectedSql: string, orderBy: readonly SampleOrder[] | undefined): string {
+  const order = orderBy?.length ? ' order by ' + orderBy.map(sortKey).join(', ') : '';
   return `select * from (
-${withoutTrailingSemicolon(input.sql)}
-) as dvt_transform_preview${order} limit ${input.limit + 1}`;
+${withoutTrailingSemicolon(projectedSql)}
+) as dvt_transform_preview${order} limit $1`;
 }
 
 function sampleResult(result: SampleRows, limit: number): SamplePage {
@@ -122,11 +139,4 @@ function sampleResult(result: SampleRows, limit: number): SamplePage {
 
 function withoutTrailingSemicolon(sql: string): string {
   return sql.trim().replace(/;\s*$/, '');
-}
-
-function quoteIdentifier(value: string): string {
-  if (value.length === 0 || value !== value.trim()) {
-    throw new CanvasTransformDataSampleUnavailableError('query_failed');
-  }
-  return `"${value.replaceAll('"', '""')}"`;
 }

@@ -272,6 +272,12 @@ replacement and a valid repair alongside a retained decimal in the same Read.
 The UTC extraction tests preserve
 the existing timestamp guard. A native PostgreSQL test checks that result
 metadata supplies the precision and scale for a published dbt Model.
+A PostgreSQL integration test reopens a persisted revision, previews the exact
+decimal value, saves the new projection, then reopens and previews it again.
+It also verifies that preview alone preserves the stored revision. Transport
+tests check the row limit in the query's bound values. Publication tests
+reject an unbound dbt parameter before the descriptor query and accept
+dollar-number text in literals, identifiers and comments.
 
 Native component, port, contract, test and query records describe actual
 implementation. The issue/PR must retain exact final prepush, required CI,

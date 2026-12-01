@@ -115,6 +115,26 @@ describe('scoped dbt model producer binding', () => {
   ])('rejects compilation outside the read-only SELECT policy: %s', async (sql) => {
     await expect(fixture(sql).resolver.resolve([node], context)).rejects.toThrow();
   });
+  it('rejects an unbound dbt parameter before describing or publishing the model', async () => {
+    const model = {
+      ...reference,
+      fields: [{ ...reference.fields[0], dataType: 'numeric' }],
+    };
+    const f = fixture('SELECT (SELECT $1::numeric) AS client_id', model);
+    await expect(
+      f.resolver.resolve([{ ...node, metadata: { dbtModelReference: model } }], context)
+    ).rejects.toThrow('unbound SQL parameters');
+    expect(f.describeOutput).not.toHaveBeenCalled();
+  });
+  it.each([
+    "SELECT '$1' AS client_id",
+    'SELECT $tag$literal $1$tag$ AS client_id',
+    'SELECT "$1" AS client_id FROM raw.client',
+    'SELECT client_id FROM raw.client /* $1 */',
+  ])('publishes ordinary SQL containing dollar-number text: %s', async (sql) => {
+    const published = await fixture(sql).resolver.resolve([node], context);
+    expect(published.has(node.id)).toBe(true);
+  });
   it.each([
     { fields: [{ ...reference.fields[0], name: 'removed' }] },
     { fields: [{ ...reference.fields[0], dataType: 'bigint' }] },

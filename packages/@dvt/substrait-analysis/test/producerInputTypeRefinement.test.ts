@@ -40,7 +40,9 @@ function read(type: Type): IndexedRelation {
 describe('producer field type refinement', () => {
   it('recovers the published decimal for an unknown legacy Read without changing its stored schema', () => {
     const entry = read(unknown);
-    expect(resolveProducerInput(entry, producer(decimal)).fields[0]?.fieldId).toBe('amount');
+    const resolved = resolveProducerInput(entry, producer(decimal));
+    expect(resolved.fields[0]?.fieldId).toBe('amount');
+    expect(resolved.types).toEqual([decimal]);
     expect(
       entry.relation.relType.case === 'read' &&
         entry.relation.relType.value.baseSchema?.struct?.types[0]?.kind.case

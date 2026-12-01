@@ -30,10 +30,10 @@ import {
 } from './context.js';
 import { preserveSqlOutputIdentity } from './identity.js';
 import { compileLiteralRow } from './literalRow.js';
-import { prepareRetainedSourceAuthority } from './occurrence.js';
 import { fetchSqlSource, orderSqlSource } from './ordering.js';
 import { sourcePredicate } from './predicates.js';
 import { combineSqlSources, sourceFromSyntax } from './relations.js';
+import { prepareRetainedSourceAuthority } from './retainedReadAuthority.js';
 import { projectSourceTargets, selectSourceTargets } from './selection.js';
 
 const selectFields = new Set([

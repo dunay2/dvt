@@ -13,6 +13,7 @@ import type { DbtProjectAnalysis } from '../ports/dbtProjectAnalysis.js';
 
 import { dbtModelPublicationField, requiresDecimalEvidence } from './dbtModelPublicationFields.js';
 import { sameConnection } from './dvtSourceCoverage.js';
+import { hasPostgresSqlParameters } from './postgresSqlParameters.js';
 import { parsePostgresTransformSqlStructure } from './postgresTransformSqlPolicy.js';
 
 export type DbtModelOccurrence = Readonly<{
@@ -60,6 +61,8 @@ export async function publishDbtModelOccurrences(
   const parsed = await parsePostgresTransformSqlStructure(sql);
   if (parsed.status !== 'valid')
     throw new Error('A model producer must compile to one read-only SELECT.');
+  if (hasPostgresSqlParameters(parsed.ast))
+    throw new Error('A published dbt model cannot contain unbound SQL parameters.');
   const needsDescriptor = occurrences.some(({ reference }) =>
     reference.fields.some(requiresDecimalEvidence)
   );

@@ -55,6 +55,9 @@ this record does not accept new debt.
   a failure. The row probe retains its private driver cause. The response and
   the correlated operator log allow only the validated PostgreSQL SQLSTATE
   alongside the reason and request identity for execution errors.
+- Bind the preview row limit as a PostgreSQL parameter. Check the compiled dbt
+  producer AST for unresolved parameters before describing or publishing it,
+  so a model cannot consume the preview's private binding.
 - Closing an inspector ends its local edit mode and discards an uncommitted
   focused input without a blur-triggered save. Reopening enables SQL inspection;
   already acknowledged edits and the separate Model transaction keep their

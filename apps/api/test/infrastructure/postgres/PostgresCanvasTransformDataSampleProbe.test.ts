@@ -53,11 +53,14 @@ describe('PostgresCanvasTransformDataSampleProbe', () => {
       queriedAt: '2026-09-15T10:00:00.000Z',
       navigation: 'bounded-first-page' as const,
     });
-    expect(query.mock.calls.map(([sql]) => sql)).toEqual([
-      'begin transaction isolation level repeatable read read only',
-      "set local statement_timeout = '3000ms'",
-      'select * from (\nselect order_id from raw.orders\n) as dvt_transform_preview limit 3',
-      'commit',
+    expect(query.mock.calls).toEqual([
+      ['begin transaction isolation level repeatable read read only'],
+      ["set local statement_timeout = '3000ms'"],
+      [
+        'select * from (\nselect order_id from raw.orders\n) as dvt_transform_preview limit $1',
+        [3],
+      ],
+      ['commit'],
     ]);
   });
 
@@ -73,12 +76,62 @@ describe('PostgresCanvasTransformDataSampleProbe', () => {
         { name: 'id', direction: 'ASC', nulls: 'FIRST' },
       ],
     });
-    expect(query.mock.calls[2]?.[0]).toBe(
+    expect(query.mock.calls[2]).toEqual([
       'select * from (\n' +
         'select id, amount from raw.orders order by amount desc nulls last, id asc\n' +
-        ') as dvt_transform_preview order by "amount" DESC NULLS LAST, "id" ASC NULLS FIRST limit 21'
+        ') as dvt_transform_preview order by "amount" DESC NULLS LAST, "id" ASC NULLS FIRST limit $1',
+      [21],
+    ]);
+  });
+
+  it('quotes punctuation and embedded double quotes as a single projected column name', async () => {
+    const { probe, query } = harness();
+    await probe.previewTransformRows({
+      type: 'postgres',
+      credentialRef: 'postgres:local',
+      sql: 'select 1 as "Total; ""net"""',
+      limit: 1,
+      orderBy: [{ name: 'Total; "net"', direction: 'ASC', nulls: 'LAST' }],
+    });
+    expect(query).toHaveBeenCalledWith(
+      expect.stringContaining('order by "Total; ""net""" ASC NULLS LAST limit $1'),
+      [2]
     );
   });
+
+  it.each([
+    { name: 'order_id', direction: 'SIDEWAYS', nulls: 'LAST' },
+    { name: 'order_id', direction: 'ASC', nulls: 'MIDDLE' },
+    { name: 'bad\u0000name', direction: 'ASC', nulls: 'LAST' },
+  ])('rejects invalid projected ordering before sending a sample query: %j', async (key) => {
+    const { probe, query } = harness();
+    await expect(
+      probe.previewTransformRows({
+        type: 'postgres',
+        credentialRef: 'postgres:local',
+        sql: 'select 1 as order_id',
+        limit: 1,
+        orderBy: [key as never],
+      })
+    ).rejects.toMatchObject({ reason: 'query_failed' });
+    expect(query.mock.calls.filter(([sql]) => sql.startsWith('select * from ('))).toHaveLength(0);
+  });
+
+  it.each([0, 0.1, '3 rows', Number.MAX_SAFE_INTEGER])(
+    'rejects invalid limits before connecting: %j',
+    async (limit) => {
+      const { probe, connect } = harness();
+      await expect(
+        probe.previewTransformRows({
+          type: 'postgres',
+          credentialRef: 'postgres:local',
+          sql: 'select 1',
+          limit: limit as number,
+        })
+      ).rejects.toMatchObject({ reason: 'connection_mismatch' });
+      expect(connect).not.toHaveBeenCalled();
+    }
+  );
 
   it.each([
     { kind: 'postgres', code: '42703', expected: '42703' },

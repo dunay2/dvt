@@ -11,6 +11,7 @@ import {
   WorkspaceSqlQueryError,
   type IWorkspaceSqlExecutor,
 } from '../../application/ports/sqlWorksheet.js';
+import { hasPostgresSqlParameters } from '../../application/services/postgresSqlParameters.js';
 import { parsePostgresTransformSqlStructure } from '../../application/services/postgresTransformSqlPolicy.js';
 
 export async function admitSql(
@@ -27,27 +28,12 @@ export async function admitSql(
     });
   const admitted = await parsePostgresTransformSqlStructure(input.sql);
   if (admitted.status === 'invalid') throw worksheetSqlValidationFailure(admitted.diagnostics);
-  if (hasWorksheetSqlParameters(admitted.ast))
+  if (hasPostgresSqlParameters(admitted.ast))
     throw new WorkspaceSqlQueryError({
       code: 'sql_invalid',
       message: 'SQL parameters are not supported in the worksheet.',
     });
   return admitted.canonicalSql;
-}
-
-function hasWorksheetSqlParameters(ast: unknown): boolean {
-  const pending: unknown[] = [ast];
-  while (pending.length > 0) {
-    const value = pending.pop();
-    if (Array.isArray(value)) {
-      pending.push(...value);
-      continue;
-    }
-    if (value == null || typeof value !== 'object') continue;
-    if (Object.hasOwn(value, 'ParamRef')) return true;
-    pending.push(...Object.values(value));
-  }
-  return false;
 }
 
 function worksheetSqlValidationFailure(

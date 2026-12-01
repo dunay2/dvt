@@ -121,6 +121,12 @@ and scale 2. When the descriptor is unbounded, mismatched or unsupported,
 referencing the field produces a diagnostic. Base table metadata and sample
 values cannot establish the type of a computed output.
 
+Publishing a compiled dbt model requires a self-contained SELECT. The publisher
+checks the parsed PostgreSQL tree for unbound positional parameters before
+requesting a result descriptor or exposing the model as a preview input.
+Dollar-number text in a literal, identifier or comment remains valid. The
+preview transport binds its own row limit separately.
+
 A saved consumer Read may recover a formerly unbound field as a published
 decimal when the producer field identity is still the same. Explicitly
 replacing a missing field requires an exact match to its retained type.
