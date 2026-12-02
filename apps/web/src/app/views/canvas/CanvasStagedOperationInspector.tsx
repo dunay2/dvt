@@ -18,6 +18,7 @@ import { resolveCanvasRelationalOperationPresentation } from './canvasRelational
 import type { CanvasRelationalTreeWorkbenchCopy } from './canvasRelationalTreeWorkbench.types';
 import styles from './CanvasStagedOperationInspector.module.css';
 import { CanvasStagedOperationInputs } from './CanvasStagedOperationInputs';
+import { CanvasPendingJoinFieldPicker } from './CanvasPendingJoinFieldPicker';
 import { decodeCanvasStagedOperation } from './canvasStagedOperationDocument';
 import {
   CanvasStagedAnalysisProvider,
@@ -168,15 +169,23 @@ function CanvasStagedOperationProperties({
           <p id={diagnostic?.targetId} tabIndex={-1} data-slot="canvas-staged-join-diagnostic">
             {recovery.hint}
           </p>
-          <button
-            type="button"
-            data-slot="canvas-staged-operation-reconfigure"
-            className={styles.reconfigure}
-            disabled={recovery.disabled}
-            onClick={() => setRejected(!onReconfigure())}
-          >
-            {recovery.action}
-          </button>
+          {blocker?.inputFields == null ? (
+            <button
+              type="button"
+              data-slot="canvas-staged-operation-reconfigure"
+              className={styles.reconfigure}
+              disabled={recovery.disabled}
+              onClick={() => setRejected(!onReconfigure())}
+            >
+              {recovery.action}
+            </button>
+          ) : (
+            <CanvasPendingJoinFieldPicker
+              action={recovery.action}
+              fields={blocker.inputFields}
+              copy={editorCopy.joinRecovery}
+            />
+          )}
           {rejected ? (
             <p role="alert" className={styles.status}>
               {editorCopy.joinRecovery.failed}

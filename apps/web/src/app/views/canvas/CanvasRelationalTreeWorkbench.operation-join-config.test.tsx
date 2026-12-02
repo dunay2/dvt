@@ -27,6 +27,30 @@ import { createPendingSourceOccurrence } from './relational-source-occurrence/pe
 import { configureCanvasStagedComposition } from './canvasStagedCompositionConfiguration';
 import { createCanvasRelationalAuthoringDraft } from './canvasRelationalAuthoringDraft';
 
+async function inspectBlockedFieldChoice(inspector: HTMLElement): Promise<void> {
+  const configure = inspector.querySelector<HTMLButtonElement>(
+    '[data-slot="canvas-staged-operation-reconfigure"]'
+  )!;
+  expect(configure.disabled).toBe(false);
+  await act(async () => configure.click());
+  const fields = inspector.querySelectorAll<HTMLSelectElement>(
+    '[data-slot="canvas-staged-join-field"]'
+  );
+  expect([...fields].map((field) => field.options[1]?.text)).toEqual([
+    'customer_id (integer)',
+    'client_id (text)',
+  ]);
+  await act(async () => {
+    for (const field of fields) {
+      field.selectedIndex = 1;
+      field.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  });
+  expect(inspector.textContent).toContain(
+    'customer_id (integer) and client_id (text) cannot be compared in this JOIN.'
+  );
+}
+
 describe('Canvas relational-tree JOIN configuration', () => {
   setupWorkbenchTest();
 
@@ -85,11 +109,7 @@ describe('Canvas relational-tree JOIN configuration', () => {
     expect(inspector.textContent).toContain('integer');
     expect(inspector.textContent).toContain('client');
     expect(inspector.textContent).toContain('text');
-    expect(
-      inspector.querySelector<HTMLButtonElement>(
-        '[data-slot="canvas-staged-operation-reconfigure"]'
-      )?.disabled
-    ).toBe(true);
+    await inspectBlockedFieldChoice(inspector);
     const disconnect = inspector.querySelector<HTMLButtonElement>(
       '[data-port="0"] [data-slot="canvas-staged-join-disconnect"]'
     )!;

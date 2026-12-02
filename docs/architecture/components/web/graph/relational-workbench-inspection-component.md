@@ -101,6 +101,10 @@ disappears when the editor can configure the operation.
 Properties can disconnect either side of an incomplete JOIN through the
 existing staged connection command. Its free port accepts a replacement through
 the usual connection controls and the draft retains its explicit Apply/Cancel.
+When the initial predicate has no comparable fields, Configure condition
+opens both field lists with their current types. Selecting a pair explains the
+specific comparison failure. The existing condition editor handles admitted
+predicates and the Model transaction owns Apply.
 
 In JOIN Output, exclusion targets the selected field identity. An imported JOIN
 can expose two fields with the same alias. Removing one may prune its forwarded

@@ -99,3 +99,19 @@
   opacity: 0.5;
   cursor: not-allowed;
 }
+
+.fieldPicker,
+.fieldChoice {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.fieldSelect {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--border-subtle);
+  border-radius: 0.25rem;
+  padding: 0.375rem 0.5rem;
+  background: var(--surface-elevated);
+  color: var(--text-strong);
+}

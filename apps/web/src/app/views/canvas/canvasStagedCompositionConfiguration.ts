@@ -82,27 +82,36 @@ function resolveCompositionDocuments(
 }
 
 type ConnectionIssue = Extract<CanvasCompositionConnection, { state: 'unavailable' }>['reason'];
+export type CanvasStagedJoinField = Readonly<{
+  id: string;
+  name: string;
+  dataType: string | null;
+}>;
+
 export type CanvasStagedJoinBlocker = Readonly<{
   reason: ConnectionIssue | 'incompatible-fields' | 'invalid-inputs';
   inputSummaries?: readonly string[];
+  inputFields?: readonly (readonly CanvasStagedJoinField[])[];
 }>;
 
 function describeOperandTypes(
   { root, schema }: ReturnType<typeof readCanvasCompositionOperand>,
   inputs: readonly CanvasDvtCompositionInput[]
-): string {
+) {
   const physical = resolveCanvasCompositionInput(root.binding, inputs);
   const catalogTypes = new Map(physical?.fields.map((field) => [field.name, field.dataType]));
-  const types = new Set(
-    root.fields
-      .filter((field) => field.parentFieldId == null)
-      .map(
-        (field) =>
-          catalogTypes.get(field.displayName ?? '') ??
-          derivedOutputDataType(schema[field.outputOrdinal]!.type)
-      )
-  );
-  return [root.binding.displayName, ...types].filter(Boolean).join(' · ');
+  const fields: CanvasStagedJoinField[] = root.fields
+    .filter((field) => field.parentFieldId == null)
+    .map((field) => ({
+      id: field.fieldId,
+      name: field.displayName ?? field.fieldId,
+      dataType:
+        catalogTypes.get(field.displayName ?? '') ??
+        derivedOutputDataType(schema[field.outputOrdinal]!.type),
+    }));
+  const types = new Set(fields.map((field) => field.dataType));
+  const summary = [root.binding.displayName, ...types].filter(Boolean).join(' · ');
+  return { fields, summary };
 }
 
 function prepareCompositionInputs(
@@ -123,8 +132,15 @@ function prepareCompositionInputs(
         )
       : undefined;
     if (needsJoinPredicate && predicate == null) {
-      const inputSummaries = operands.map((operand) => describeOperandTypes(operand, graph[0]));
-      return { blocked: { reason: 'incompatible-fields', inputSummaries } } as const;
+      const details = operands.map((operand) => describeOperandTypes(operand, graph[0]));
+      const inputFields = details.map(({ fields }) => fields);
+      return {
+        blocked: {
+          reason: 'incompatible-fields',
+          inputSummaries: details.map(({ summary }) => summary),
+          inputFields: inputFields.every((fields) => fields.length > 0) ? inputFields : undefined,
+        },
+      } as const;
     }
     return { operands, predicate };
   } catch {
