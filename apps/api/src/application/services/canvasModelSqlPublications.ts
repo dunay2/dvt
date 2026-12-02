@@ -1,11 +1,12 @@
 /** Adapt authorized physical/native publications to the SQL input namespace. */
 import { ConnectedSourceRefSchema, type WorkspaceGraphAuthoringNode } from '@dvt/contracts';
-import { resolvePostgresInputDataType, sourceFieldType } from '@dvt/postgres-projection';
+import { resolvePostgresSourceDataType, sourceFieldType } from '@dvt/postgres-projection';
 import {
   deriveSubstraitSchemas,
   isSchemaTypeNullable,
   type SubstraitDocument,
 } from '@dvt/substrait-analysis';
+import { z } from 'zod';
 
 import {
   CanvasModelSqlUnavailableError,
@@ -14,48 +15,34 @@ import {
 
 import { dvtSourcePublication } from './dvtSourcePublication.js';
 
+const physicalColumnSchema = z.object({
+  name: z.string().min(1),
+  type: z.string().optional().catch(undefined),
+  nullable: z.boolean().nullable().catch(null),
+});
+
+const physicalSourceSchema = z.object({
+  schema: z.string().min(1),
+  tableName: z.string().min(1),
+  columns: z.array(physicalColumnSchema),
+});
+
+function physicalSqlColumn({ name, type, nullable }: z.infer<typeof physicalColumnSchema>) {
+  // Absent catalog nullability cannot authorize a typed operation.
+  const dataType = nullable == null || type == null ? null : resolvePostgresSourceDataType(type);
+  return { id: name, name, nullable, dataType, type: sourceFieldType(dataType, nullable ?? false) };
+}
+
 export function physicalModelSqlPublication(
   node: WorkspaceGraphAuthoringNode
 ): ModelSqlPublishedInput {
   const ref = ConnectedSourceRefSchema.parse(node.metadata?.connectedSourceRef);
-  const schema = node.metadata?.['schema'];
-  const table = node.metadata?.['tableName'];
-  if (
-    ref.connectionRef.provider !== 'postgres' ||
-    typeof schema !== 'string' ||
-    typeof table !== 'string' ||
-    !schema ||
-    !table
-  )
+  const metadata = physicalSourceSchema.safeParse(node.metadata);
+  if (ref.connectionRef.provider !== 'postgres' || !metadata.success)
     throw new CanvasModelSqlUnavailableError('input_unavailable');
+  const { schema, tableName, columns: raw } = metadata.data;
   const publication = dvtSourcePublication(node);
-  const raw = node.metadata?.['columns'];
-  if (!Array.isArray(raw)) throw new CanvasModelSqlUnavailableError('input_unavailable');
-  // Existing imported Sources without a custom output publish their catalog columns.
-  // Legacy absent nullability remains unknown; it cannot authorize typed SQL operations.
-  const catalogColumns = raw.map((value: unknown) => {
-    if (
-      value == null ||
-      typeof value !== 'object' ||
-      !('name' in value) ||
-      typeof value.name !== 'string' ||
-      !value.name
-    )
-      throw new CanvasModelSqlUnavailableError('input_unavailable');
-    const nullable =
-      'nullable' in value && typeof value.nullable === 'boolean' ? value.nullable : null;
-    const type =
-      nullable != null && 'type' in value && typeof value.type === 'string'
-        ? resolvePostgresInputDataType(value.type)
-        : null;
-    return {
-      id: value.name,
-      name: value.name,
-      nullable,
-      dataType: type,
-      type: sourceFieldType(type, nullable ?? false),
-    };
-  });
+  const catalogColumns = raw.map(physicalSqlColumn);
   const columns = catalogColumns.filter(
     (column) => publication == null || publication.has(column.name)
   );
@@ -68,7 +55,7 @@ export function physicalModelSqlPublication(
       nodeId: node.id,
       sqlName: node.name,
       columns,
-      source: { sourceRef: ref, names: [schema, table], columns: catalogColumns },
+      source: { sourceRef: ref, names: [schema, tableName], columns: catalogColumns },
     },
     columns: columns.map(({ id, name, dataType, nullable }) => ({ id, name, dataType, nullable })),
   };

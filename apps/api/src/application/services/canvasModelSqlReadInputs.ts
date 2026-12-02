@@ -43,13 +43,9 @@ function bindPublishedReadField(
       ?.producerFieldId ?? field.displayName;
   const physicalFacts =
     'sourceRef' in publication.input.source ? publication.input.source.columns : undefined;
+  if (physicalFacts && id !== occurrence.read.names[ordinal])
+    throw new CanvasModelSqlUnavailableError('input_unavailable');
   const published = publication.input.columns.find((candidate) => candidate.id === id);
-  if (physicalFacts)
-    assertReadColumn(
-      occurrence.read,
-      ordinal,
-      physicalFacts.find((column) => column.id === id)
-    );
   if (published || !physicalFacts) assertReadColumn(occurrence.read, ordinal, published);
   return published;
 }

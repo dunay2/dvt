@@ -22,6 +22,7 @@ export const comparable: ScalarArgumentGuard = (types) => {
 /** Reading a value or testing NULL needs no numeric comparison or arithmetic semantics. */
 export function isNullTestable(type: Type): boolean {
   const kind = type.kind;
+  if (kind.case === 'i32') return kind.value.typeVariationReference === 0;
   if (kind.case !== 'decimal') return comparable([type]);
   const { precision, scale, typeVariationReference } = kind.value;
   return typeVariationReference === 0 && isAdmittedPostgresDecimal(precision, scale);

@@ -88,6 +88,47 @@ describe('saved dbt producer Read in the Model SQL context', () => {
 });
 
 describe('saved physical Read in the Model SQL context', () => {
+  it.each([
+    ['integer', false],
+    ['int4', true],
+  ] as const)('compiles inspector SQL with a retained %s field', async (type, nullable) => {
+    const h = modelSqlHarness();
+    const node = h.draft.nodes.find((candidate) => candidate.id === 'source-client')!;
+    const target = h.draft.nodes.find((candidate) => candidate.id === sqlTarget.transformNodeId)!;
+    node.metadata = {
+      ...node.metadata,
+      columns: [
+        { name: 'client_id', type: 'text', nullable: false },
+        { name: 'customer_id', type: 'unknown', nullable },
+      ],
+    };
+    const legacy = await proposeSql(h, 'SELECT client_id FROM client');
+    retainModel(target, legacy);
+    node.metadata.columns = [
+      { name: 'client_id', type: 'text', nullable: false },
+      { name: 'customer_id', type, nullable },
+    ];
+    const snapshot = JSON.stringify(h.record.draftPayload);
+    const context = await h.query.execute(sqlTarget, sqlAuth);
+    expect(context.inputs.find((input) => input.name === 'client')?.columns).toContainEqual({
+      id: 'customer_id',
+      name: 'customer_id',
+      dataType: 'i32',
+      nullable,
+    });
+    expect(context.sql).toEqual(expect.any(String));
+    const proposed = await proposeSql(h, context.sql!);
+    const analyze = (document: typeof legacy) =>
+      deriveSubstraitSchemas({
+        plan: decodeDvtSubstraitPlanV1(document),
+        sidecar: document.sidecar,
+      });
+    const retainedRead = legacy.sidecar.relations.find((relation) => relation.sourceRef != null)!;
+    const typed = analyze(proposed).schemas.get(retainedRead.relationId)?.[1]?.type;
+    expect(typed?.kind.case).toBe('i32');
+    expect(JSON.stringify(h.record.draftPayload)).toBe(snapshot);
+  });
+
   it('rejects a promised type that conflicts with the catalog even if the stored physical type still matches', async () => {
     const h = modelSqlHarness();
     const legacy = await proposeSql(h, 'SELECT country FROM client');

@@ -132,6 +132,14 @@ decimal when the producer field identity is still the same. Explicitly
 replacing a missing field requires an exact match to its retained type.
 Other fields in that Read may still recover their own published decimals.
 
+For a physical PostgreSQL Source, SQL authoring maps `integer` (`int4`) to
+Substrait `i32` with the published nullability. It can project the field and
+test it for NULL. The compiler can recover a previously unbound field of the
+same authorized Read from that physical publication, including when compiling
+the inspector SQL for a saved Model. A known type mismatch still rejects the
+proposal, including for fields the query does not use. Validation and preview
+leave the saved Read and its revision intact. See [#4037](https://github.com/dunay2/dvt/issues/4037).
+
 The compile and preview adapters preserve the compiler's diagnostics across
 HTTP. The editor identifies the cause, marks a reported source range and exposes
 copyable technical details and the request identifier when available. Diagnostics
