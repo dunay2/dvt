@@ -9,7 +9,11 @@ import { Button } from '../../components/ui/button';
 import type { CanvasSemanticEditorCopy } from './canvasSemanticEditorCopy';
 import type { FormulaSuggestion } from './canvasFormulaAssist';
 import type { DerivedOutputFormulaDragScope } from './DerivedOutputFormulaForm';
-import { DerivedOutputFormulaPalette, FormulaEditorTools } from './DerivedOutputFormulaPalette';
+import {
+  DerivedOutputFormulaPalette,
+  FormulaEditorTools,
+  type FormulaUnavailableField,
+} from './DerivedOutputFormulaPalette';
 import { configureFormulaEditor } from './canvasFormulaMonaco';
 import {
   CANVAS_RELATIONAL_FIELD_DRAG_TYPE,
@@ -120,6 +124,7 @@ function FormulaEditorHeading({
 export function DerivedOutputFormulaEditor({
   formula,
   suggestions,
+  unavailableFields,
   dragScope,
   copy,
   disabled,
@@ -129,6 +134,7 @@ export function DerivedOutputFormulaEditor({
 }: Readonly<{
   formula: string;
   suggestions: readonly FormulaSuggestion[];
+  unavailableFields?: readonly FormulaUnavailableField[];
   dragScope: DerivedOutputFormulaDragScope;
   copy: CanvasSemanticEditorCopy['derivedOutput'];
   disabled: boolean;
@@ -156,6 +162,7 @@ export function DerivedOutputFormulaEditor({
     <div className="formula-workspace" data-formula-expanded={expanded}>
       <DerivedOutputFormulaPalette
         suggestions={suggestions}
+        unavailableFields={unavailableFields}
         dragScope={dragScope}
         copy={copy}
         disabled={insertionDisabled}

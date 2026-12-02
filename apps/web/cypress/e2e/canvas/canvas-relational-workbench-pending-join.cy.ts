@@ -85,21 +85,48 @@ function expectFormulaEditorCanWiden(): void {
   });
 }
 
-it('opens and saves a formula when the connected JOIN fields have incompatible types', () => {
-  cy.viewport(1440, 900);
+function expectJoinFormulaFieldInventory(): void {
+  const unavailable = '[data-slot="formula-unavailable-field"]';
+  cy.get('[data-slot="formula-operand"][data-kind="field"]').should('contain.text', 'R.client_id');
+  cy.get(unavailable).should(($fields) => {
+    expect($fields.toArray().map((field) => field.textContent)).to.deep.equal([
+      'L.customer_idinteger',
+      'L.order_datedate',
+      'L.amountnumeric',
+    ]);
+  });
+  cy.get('input[type="search"]').type('order_date');
+  cy.get(unavailable).should('have.length', 1).and('contain.text', 'L.order_date');
+  cy.get('input[type="search"]').clear();
+}
+
+function prepareMixedTypeJoinSources(): string[] {
   const draft = stubWorkbenchScenario('pending-join');
-  const columns = [
-    { source: 'customers', name: 'customer_id', type: 'integer' },
-    { source: 'orders', name: 'client_id', type: 'text' },
+  const inputs = [
+    {
+      source: 'customers',
+      columns: [
+        { name: 'customer_id', type: 'integer' },
+        { name: 'order_date', type: 'date' },
+        { name: 'amount', type: 'numeric' },
+      ],
+    },
+    { source: 'orders', columns: [{ name: 'client_id', type: 'text' }] },
   ];
-  for (const { source, name, type } of columns) {
+  for (const { source, columns } of inputs) {
     const node = draft.nodes.find((entry) => entry.id === `source-${source}`)!;
-    node.metadata = { ...node.metadata, columns: [{ name, type }] };
+    node.metadata = { ...node.metadata, columns };
   }
   Object.assign(draft, normalizeProjectCanvasDraft(draft));
+  return inputs.map(({ source }) => source);
+}
+
+it('opens and saves a formula when the connected JOIN fields have incompatible types', () => {
+  cy.viewport(1440, 900);
+  const sources = prepareMixedTypeJoinSources();
   visitWorkbenchCanvas();
   openWorkbenchModel();
-  for (const [port, { source }] of columns.entries()) {
+  for (const [port, source] of sources.entries()) {
     dragWorkbenchSource(source, { x: 120, y: 120 + port * 160 });
     cy.contains('[data-slot="canvas-relational-tree-node"][data-operator="read"]', source)
       .closest('li')
@@ -122,6 +149,7 @@ it('opens and saves a formula when the connected JOIN fields have incompatible t
   cy.get('[data-slot="canvas-staged-join-field"]').should('have.length', 2);
   cy.get('[data-slot="join-predicate-formula-open"]').should('be.visible').click();
   cy.get('[data-slot="join-predicate-formula"]').within(() => {
+    expectJoinFormulaFieldInventory();
     cy.get('button[type="submit"]').should('be.disabled');
     const editor = '[data-slot="formula-editor"] .monaco-editor textarea';
     cy.get(editor).type('"L.customer_id" = "R.client_id"', { force: true });

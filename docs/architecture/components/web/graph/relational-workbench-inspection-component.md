@@ -108,6 +108,11 @@ failure. When two mapped inputs share an admitted connection, Edit condition
 as formula opens the shared formula editor. Cancel returns to the choices and
 the disclosure stays open while a formula is being edited.
 
+For incompatible inputs, the formula palette lists the fields already
+described by the JOIN diagnosis. It shows the original type for fields
+outside the formula compiler's admitted types. These entries are searchable
+and the editor offers insertion and completion for admitted fields.
+
 The pending operation header uses the compact inspector typography and
 displays its status badge to the right of the operation name.
 

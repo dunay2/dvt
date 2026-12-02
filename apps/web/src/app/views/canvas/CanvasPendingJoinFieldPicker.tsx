@@ -180,6 +180,7 @@ export function CanvasPendingJoinConfiguration({
           {formula != null ? (
             <CanvasPendingJoinFormula
               scope={formula}
+              inputFields={fields}
               copy={copy}
               onPendingChange={(pending) => {
                 setFormulaPending(pending);

@@ -3,7 +3,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { CanvasJoinPredicateFormulaTemplate } from './CanvasJoinPredicateFormulaTemplate';
 import { DerivedOutputFormulaEditor } from './DerivedOutputFormulaEditor';
 import { formulaSuggestions } from './canvasFormulaAssist';
-import { JoinPredicateFormulaError } from './canvasJoinPredicateFormula';
+import { JoinPredicateFormulaError, joinPredicateOperandName } from './canvasJoinPredicateFormula';
 import type { CanvasSemanticEditorCopy } from './canvasSemanticEditorCopy';
 import type { CanvasStagedOperation } from './canvasStagedOperation';
 import {
@@ -13,6 +13,7 @@ import {
 import type { CanvasRelationalTreeAuthoringDto } from './canvasRelationalTreeAuthoringView';
 import { resolveCanvasReadFieldEligibility } from './canvasInputFieldEligibility';
 import { focusAfterCanvasNavigation } from './useCanvasWorkbenchFocus';
+import type { CanvasStagedJoinField } from './canvasStagedCompositionConfiguration';
 
 export function useCanvasPendingJoinFormula(
   staged: CanvasStagedOperation | undefined,
@@ -42,12 +43,29 @@ export function useCanvasPendingJoinFormula(
 
 type Props = Readonly<{
   scope: CanvasStagedJoinFormula;
+  inputFields?: readonly (readonly CanvasStagedJoinField[])[];
   copy: CanvasSemanticEditorCopy;
   onPendingChange: (pending: boolean) => void;
   onUpdate: (
     update: Pick<CanvasStagedOperation, 'operation' | 'semanticDocument'>
   ) => void | boolean;
 }>;
+
+function unavailableJoinFields(
+  inputFields: NonNullable<Props['inputFields']>,
+  scope: CanvasStagedJoinFormula,
+  unknownType: string
+) {
+  const admitted = new Set(scope.fields.map((field) => field.name));
+  return inputFields
+    .flatMap((fields, port) =>
+      fields.map((field) => ({
+        label: joinPredicateOperandName(port, field.name),
+        detail: field.dataType ?? unknownType,
+      }))
+    )
+    .filter((field) => !admitted.has(field.label));
+}
 
 function readFormula(scope: CanvasStagedJoinFormula, formula: string, copy: Props['copy']) {
   if (formula.trim() === '') return { result: null, error: null };
@@ -64,7 +82,13 @@ function readFormula(scope: CanvasStagedJoinFormula, formula: string, copy: Prop
   }
 }
 
-export function CanvasPendingJoinFormula({ scope, copy, onPendingChange, onUpdate }: Props) {
+export function CanvasPendingJoinFormula({
+  scope,
+  inputFields,
+  copy,
+  onPendingChange,
+  onUpdate,
+}: Props) {
   const rootId = useId();
   const [draft, setDraft] = useState<Readonly<{
     scope: CanvasStagedJoinFormula;
@@ -85,6 +109,10 @@ export function CanvasPendingJoinFormula({ scope, copy, onPendingChange, onUpdat
     [scope, formula, copy]
   );
   const suggestions = useMemo(() => formulaSuggestions(scope.fields, scope.provider), [scope]);
+  const unavailableFields = useMemo(
+    () => unavailableJoinFields(inputFields ?? [], scope, copy.joinRecovery.unknownType),
+    [copy.joinRecovery.unknownType, inputFields, scope]
+  );
   const close = () => {
     setError(null);
     setDraft(null);
@@ -117,6 +145,7 @@ export function CanvasPendingJoinFormula({ scope, copy, onPendingChange, onUpdat
             <DerivedOutputFormulaEditor
               formula={formula}
               suggestions={suggestions}
+              unavailableFields={unavailableFields}
               dragScope={{ rootId, revision: 0, references: scope.references }}
               copy={copy.derivedOutput}
               disabled={stale}

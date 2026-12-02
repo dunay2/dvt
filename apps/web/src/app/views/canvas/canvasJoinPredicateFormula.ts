@@ -33,10 +33,14 @@ export class JoinPredicateFormulaError extends Error {
   }
 }
 
+export function joinPredicateOperandName(inputIndex: number, label: string): string {
+  return `${inputIndex === 0 ? 'L' : 'R'}.${label}`;
+}
+
 export function joinPredicateFormulaFields(fields: readonly JoinConditionField[]) {
   return fields.map((field) => ({
     fieldId: field.fieldId,
-    name: `${field.inputIndex === 0 ? 'L' : 'R'}.${field.label}`,
+    name: joinPredicateOperandName(field.inputIndex, field.label),
     dataType: derivedOutputDataType(sourceFieldType(field.dataType, true))!,
     expression: dvtSubstraitExpression.field(field.ordinal),
   }));

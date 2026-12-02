@@ -40,6 +40,12 @@ async function inspectPendingJoinFormula(inspector: HTMLElement): Promise<void> 
   expect(open?.disabled).toBe(false);
   await act(async () => open!.click());
   const form = inspector.querySelector<HTMLFormElement>('[data-slot="join-predicate-formula"]')!;
+  expect(form.querySelector('[data-slot="formula-unavailable-field"]')?.textContent).toBe(
+    'L.customer_idinteger'
+  );
+  expect(form.querySelector('[data-slot="formula-operand"] > span')?.textContent).toBe(
+    'R.client_id'
+  );
   const editor = form.querySelector('textarea')!;
   const save = form.querySelector<HTMLButtonElement>('[type="submit"]')!;
   expect(save.disabled).toBe(true);

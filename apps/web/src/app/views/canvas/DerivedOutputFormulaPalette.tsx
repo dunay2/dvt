@@ -8,6 +8,8 @@ import type { DerivedOutputFormulaDragScope } from './DerivedOutputFormulaForm';
 import { writeCanvasRelationalFieldDrag } from './canvasRelationalTreeDrag';
 import './derivedOutputFormula.css';
 
+export type FormulaUnavailableField = Readonly<{ label: string; detail: string }>;
+
 const operators = [' + ', ' - ', ' * ', ' / ', '(', ')'].map((text): FormulaSuggestion => ({
   kind: 'literal',
   label: text.trim(),
@@ -91,14 +93,43 @@ function FormulaPaletteItem({
   );
 }
 
+function FormulaUnavailableFields({
+  fields,
+  label,
+}: Readonly<{
+  fields: readonly FormulaUnavailableField[];
+  label: string;
+}>): JSX.Element | null {
+  if (fields.length === 0) return null;
+  return (
+    <section aria-label={label}>
+      <h4 className="formula-palette-group-heading">{label}</h4>
+      <ul>
+        {fields.map((field) => (
+          <li
+            key={field.label}
+            className="formula-palette-item formula-unavailable-field"
+            data-slot="formula-unavailable-field"
+          >
+            <span title={field.label}>{field.label}</span>
+            <small>{field.detail}</small>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export function DerivedOutputFormulaPalette({
   suggestions,
+  unavailableFields = [],
   dragScope,
   copy,
   disabled,
   onInsert,
 }: Readonly<{
   suggestions: readonly FormulaSuggestion[];
+  unavailableFields?: readonly FormulaUnavailableField[];
   dragScope: DerivedOutputFormulaDragScope;
   copy: CanvasSemanticEditorCopy['derivedOutput'];
   disabled: boolean;
@@ -106,10 +137,11 @@ export function DerivedOutputFormulaPalette({
 }>): JSX.Element {
   const [group, setGroup] = useState<'field' | 'function'>('field');
   const [search, setSearch] = useState('');
-  const visible = suggestions.filter(
-    (item) =>
-      item.kind === group && item.label.toLocaleLowerCase().includes(search.toLocaleLowerCase())
-  );
+  const searchTerm = search.trim().toLocaleLowerCase();
+  const matches = (item: FormulaUnavailableField) =>
+    item.label.toLocaleLowerCase().includes(searchTerm);
+  const visible = suggestions.filter((item) => item.kind === group).filter(matches);
+  const unavailable = group === 'field' ? unavailableFields.filter(matches) : [];
   const groups =
     group === 'field'
       ? (['input', 'calculated'] as const).map((origin) => ({
@@ -165,8 +197,11 @@ export function DerivedOutputFormulaPalette({
               </ul>
             </section>
           ))}
+        <FormulaUnavailableFields fields={unavailable} label={copy.unsupportedFieldTypes} />
       </div>
-      {visible.length === 0 ? <p className="formula-muted">{copy.noMatches}</p> : null}
+      {visible.length + unavailable.length === 0 ? (
+        <p className="formula-muted">{copy.noMatches}</p>
+      ) : null}
     </section>
   );
 }
