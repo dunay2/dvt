@@ -6,6 +6,7 @@ import {
   MODEL_SQL_MAX_LENGTH,
   ModelSqlCompilationResponseSchema,
   type ModelSqlCompilationRequest,
+  type ModelSqlContextResponse,
   type ModelSqlDiagnostic,
 } from '@dvt/contracts';
 import { sha256HexUtf8 } from '@dvt/crypto';
@@ -77,6 +78,14 @@ function modelProposal(proposal: ReturnType<typeof compileModelSqlSource>, norma
   };
 }
 
+function requireCurrentSqlContext(
+  input: ModelSqlCompilationRequest,
+  saved: ModelSqlContextResponse
+) {
+  if (saved.draftRevision !== input.draftRevision || saved.contextSha256 !== input.contextSha256)
+    throw new CanvasModelSqlUnavailableError('stale_context');
+}
+
 export class CompileCanvasModelSqlQuery {
   public constructor(private readonly contextQuery: ICanvasModelSqlContextQuery) {}
 
@@ -86,11 +95,7 @@ export class CompileCanvasModelSqlQuery {
 
   public async prepare(input: ModelSqlCompilationRequest, context: AuthorizedExecutionContext) {
     const prepared = await this.contextQuery.prepare(input, context);
-    if (
-      prepared.response.draftRevision !== input.draftRevision ||
-      prepared.response.contextSha256 !== input.contextSha256
-    )
-      throw new CanvasModelSqlUnavailableError('stale_context');
+    requireCurrentSqlContext(input, prepared.response);
     const identity = {
       schemaVersion: 'canvas-model-sql-compilation.v1' as const,
       canvasId: input.canvasId,
@@ -122,6 +127,7 @@ export class CompileCanvasModelSqlQuery {
       const proposal = compileModelSqlSource(parsed.ast, prepared.source);
       return {
         prepared,
+        ast: parsed.ast,
         response: ModelSqlCompilationResponseSchema.parse({
           ...identity,
           ...modelProposal(proposal, parsed.canonicalSql),
