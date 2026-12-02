@@ -106,6 +106,7 @@ describe('Relational session-action controller', () => {
     const originalSession = session;
     const originalNavigation = navigation;
     let active = false;
+    let workspaceActive = true;
     let current: Readonly<{
       model: CanvasRelationalTreeSessionActionsModel;
       binding: CanvasRelationalTreeSessionActionsBinding;
@@ -115,6 +116,7 @@ describe('Relational session-action controller', () => {
         active,
         session,
         hasAppliedOutput: true,
+        workspaceActive,
         navigation,
         copy: { inspectorDvtRelationalApply: 'Apply', inspectorDvtRelationalCancel: 'Cancel' },
       });
@@ -161,5 +163,12 @@ describe('Relational session-action controller', () => {
       originalNavigation.discard,
     ])
       expect(callback).not.toHaveBeenCalled();
+
+    session = { ...session, hasUnappliedChanges: false, canApply: false };
+    act(() => root.render(<Host />));
+    expect(current!.model).toMatchObject({ sqlInspection: 'saved' });
+    workspaceActive = false;
+    act(() => root.render(<Host />));
+    expect(current!.model).toMatchObject({ sqlInspection: 'unavailable' });
   });
 });
