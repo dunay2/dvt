@@ -6,8 +6,39 @@ import { formulaSuggestions } from './canvasFormulaAssist';
 import { JoinPredicateFormulaError } from './canvasJoinPredicateFormula';
 import type { CanvasSemanticEditorCopy } from './canvasSemanticEditorCopy';
 import type { CanvasStagedOperation } from './canvasStagedOperation';
-import type { CanvasStagedJoinFormula } from './canvasStagedJoinFormula';
+import {
+  prepareCanvasStagedJoinFormula,
+  type CanvasStagedJoinFormula,
+} from './canvasStagedJoinFormula';
+import type { CanvasRelationalTreeAuthoringDto } from './canvasRelationalTreeAuthoringView';
+import { resolveCanvasReadFieldEligibility } from './canvasInputFieldEligibility';
 import { focusAfterCanvasNavigation } from './useCanvasWorkbenchFocus';
+
+export function useCanvasPendingJoinFormula(
+  staged: CanvasStagedOperation | undefined,
+  {
+    inputs,
+    pendingSources,
+    stagedOperations,
+    draft,
+    transformNode,
+    nodes,
+    edges,
+  }: CanvasRelationalTreeAuthoringDto
+) {
+  const nodeId = transformNode.id;
+  return useMemo(
+    () =>
+      staged == null
+        ? null
+        : prepareCanvasStagedJoinFormula(
+            staged,
+            [inputs, pendingSources, stagedOperations, draft],
+            (document) => resolveCanvasReadFieldEligibility({ document, nodeId, nodes, edges })
+          ),
+    [staged, inputs, pendingSources, stagedOperations, draft, nodeId, nodes, edges]
+  );
+}
 
 type Props = Readonly<{
   scope: CanvasStagedJoinFormula;

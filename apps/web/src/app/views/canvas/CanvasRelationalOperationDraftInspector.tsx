@@ -8,8 +8,7 @@ import type {
 import { CanvasRelationalTreeInlineEditor } from './CanvasRelationalTreeInlineEditor';
 import { CanvasStagedOperationInspector } from './CanvasStagedOperationInspector';
 import { CanvasPendingSourceInspector } from './CanvasPendingSourceOutputs';
-import { prepareCanvasStagedJoinFormula } from './canvasStagedJoinFormula';
-import { resolveCanvasReadFieldEligibility } from './canvasInputFieldEligibility';
+import { useCanvasPendingJoinFormula } from './CanvasPendingJoinFormula';
 import {
   resolveCanvasStagedProducerDocument,
   resolveCanvasStagedEditingDocument,
@@ -36,7 +35,6 @@ export function CanvasRelationalOperationDraftInspector({
 }: CanvasRelationalOperationDraftInspectorProps): JSX.Element {
   const { selectedPendingId: pendingId, selectedStagedOperationId: stagedId } = data;
   const { draft, pendingSources: sources, stagedOperations: operations } = data;
-  const { inputs, nodes, edges, transformNode } = data;
   const pending = sources.find((item) => item.read.binding.relationId === pendingId);
   const staged = operations.find((operation) => operation.id === stagedId);
   const { editingDocument, producerDocument } = useMemo(
@@ -52,15 +50,7 @@ export function CanvasRelationalOperationDraftInspector({
     }),
     [staged, draft, operations, sources]
   );
-  const pendingFormula = useMemo(
-    () =>
-      staged == null
-        ? null
-        : prepareCanvasStagedJoinFormula(staged, [inputs, sources, operations, draft], (document) =>
-            resolveCanvasReadFieldEligibility({ document, nodeId: transformNode.id, nodes, edges })
-          ),
-    [staged, inputs, sources, operations, draft, transformNode.id, nodes, edges]
-  );
+  const pendingFormula = useCanvasPendingJoinFormula(staged, data);
   if (staged != null)
     return (
       <CanvasStagedOperationInspector
