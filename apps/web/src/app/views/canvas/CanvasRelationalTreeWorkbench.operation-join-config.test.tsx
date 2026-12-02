@@ -59,8 +59,14 @@ async function inspectBlockedFieldChoice(inspector: HTMLElement): Promise<void> 
   const configure = inspector.querySelector<HTMLButtonElement>(
     '[data-slot="canvas-staged-operation-reconfigure"]'
   )!;
+  const input = inspector.querySelector('[data-slot="canvas-staged-operation-input-property"]')!;
+  expect(configure.compareDocumentPosition(input)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   expect(configure.disabled).toBe(false);
+  expect(configure.getAttribute('aria-expanded')).toBe('false');
+  expect(inspector.querySelector('[data-slot="join-predicate-formula-open"]')).toBeNull();
   await act(async () => configure.click());
+  expect(configure.getAttribute('aria-expanded')).toBe('true');
+  await act(async () => getByRole(inspector, 'button', { name: 'Compare columns' }).click());
   const fields = inspector.querySelectorAll<HTMLSelectElement>(
     '[data-slot="canvas-staged-join-field"]'
   );
@@ -209,6 +215,7 @@ describe('Canvas relational-tree JOIN configuration', () => {
         .querySelector<HTMLButtonElement>('[data-slot="canvas-staged-operation-reconfigure"]')!
         .click()
     );
+    await act(async () => getByRole(container, 'button', { name: 'Compare columns' }).click());
     expect(
       container.querySelector('[data-slot="dvt-substrait-join-predicate-editors"]')
     ).not.toBeNull();

@@ -33,13 +33,19 @@ function expectCompactJoinInspector(): void {
     `${inputProperty} dd > span`,
     '[data-slot="join-predicate-formula-open"]',
     '[data-slot="canvas-staged-operation-reconfigure"]',
+    '[data-slot="canvas-pending-join-compare-columns"]',
   ];
   cy.get(`${inputProperty} dt`)
     .first()
     .then(($label) => {
       const compactSize = $label.css('font-size');
+      cy.get('[data-slot="canvas-staged-operation-reconfigure"]').should(($button) => {
+        expect($button[0]!.compareDocumentPosition($label[0]!)).to.equal(
+          Node.DOCUMENT_POSITION_FOLLOWING
+        );
+      });
       cy.get(compactControls.join(','))
-        .should('have.length', 4)
+        .should('have.length', 5)
         .each(($control) => {
           expect($control.css('font-size')).to.equal(compactSize);
         });
@@ -73,7 +79,13 @@ it('opens and saves a formula when the connected JOIN fields have incompatible t
   cy.get('@formulaJoin')
     .find('[data-slot="canvas-relational-join-diagnostic"]')
     .should('be.visible');
+  cy.get('[data-slot="join-predicate-formula-open"]').should('not.exist');
+  cy.get('[data-slot="canvas-staged-operation-reconfigure"]')
+    .should('have.attr', 'aria-expanded', 'false')
+    .click();
   expectCompactJoinInspector();
+  cy.get('[data-slot="canvas-pending-join-compare-columns"]').click();
+  cy.get('[data-slot="canvas-staged-join-field"]').should('have.length', 2);
   cy.get('[data-slot="join-predicate-formula-open"]').should('be.visible').click();
   cy.get('[data-slot="join-predicate-formula"]').within(() => {
     cy.get('button[type="submit"]').should('be.disabled');
@@ -210,6 +222,7 @@ describe('Workbench pending binary operations', () => {
       cy.get('[data-slot="canvas-relational-join-diagnostic"]').should('not.exist');
       cy.get(join).click();
       cy.get('[data-slot="canvas-staged-operation-reconfigure"]').focus().click();
+      cy.get('[data-slot="canvas-pending-join-compare-columns"]').click();
       cy.get(join)
         .closest('li')
         .within(() => {

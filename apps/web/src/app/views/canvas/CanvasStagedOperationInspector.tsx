@@ -19,8 +19,7 @@ import { resolveCanvasRelationalOperationPresentation } from './canvasRelational
 import type { CanvasRelationalTreeWorkbenchCopy } from './canvasRelationalTreeWorkbench.types';
 import styles from './CanvasStagedOperationInspector.module.css';
 import { CanvasStagedOperationInputs } from './CanvasStagedOperationInputs';
-import { CanvasPendingJoinFieldPicker } from './CanvasPendingJoinFieldPicker';
-import { CanvasPendingJoinFormula } from './CanvasPendingJoinFormula';
+import { CanvasPendingJoinConfiguration } from './CanvasPendingJoinFieldPicker';
 import type { CanvasStagedJoinFormula } from './canvasStagedJoinFormula';
 import { decodeCanvasStagedOperation } from './canvasStagedOperationDocument';
 import {
@@ -166,32 +165,25 @@ function CanvasStagedOperationProperties({
   const diagnostic = useCanvasPendingJoinDiagnostic(staged.id);
   const blocker = diagnostic?.blocker;
   const recovery = pendingJoinRecovery(staged, blocker, editorCopy);
+  const fields = blocker?.inputFields;
   return (
     <aside data-slot="canvas-staged-operation-inspector" className={styles.inspector}>
       <p className={styles.eyebrow}>{copy.canvasNodeContextPropertiesLabel}</p>
       <h2 className={styles.title}>{title}</h2>
       <p className={styles.status}>{copy.relationalTreePendingLabel}</p>
-      <CanvasStagedOperationInputs
-        staged={staged}
-        copy={copy}
-        joinCopy={editorCopy.joinRecovery}
-        summaries={blocker?.inputSummaries}
-        onDisconnect={onDisconnectInput}
-      />
       {recovery != null && onReconfigure != null ? (
         <div className={styles.recovery}>
-          <p id={diagnostic?.targetId} tabIndex={-1} data-slot="canvas-staged-join-diagnostic">
-            {recovery.hint}
-          </p>
-          {pendingFormula != null ? (
-            <CanvasPendingJoinFormula
-              scope={pendingFormula}
+          {fields != null || pendingFormula != null ? (
+            <CanvasPendingJoinConfiguration
+              action={recovery.action}
+              fields={fields}
+              formula={pendingFormula}
               copy={editorCopy}
+              onCompareColumns={recovery.disabled ? undefined : () => setRejected(!onReconfigure())}
               onPendingChange={onPendingChange}
               onUpdate={onUpdate}
             />
-          ) : null}
-          {blocker?.inputFields == null ? (
+          ) : (
             <Button
               type="button"
               size="sm"
@@ -203,12 +195,6 @@ function CanvasStagedOperationProperties({
             >
               {recovery.action}
             </Button>
-          ) : (
-            <CanvasPendingJoinFieldPicker
-              action={recovery.action}
-              fields={blocker.inputFields}
-              copy={editorCopy.joinRecovery}
-            />
           )}
           {rejected ? (
             <p role="alert" className={styles.status}>
@@ -217,6 +203,23 @@ function CanvasStagedOperationProperties({
           ) : null}
         </div>
       ) : null}
+      <CanvasStagedOperationInputs
+        staged={staged}
+        copy={copy}
+        joinCopy={editorCopy.joinRecovery}
+        summaries={blocker?.inputSummaries}
+        onDisconnect={onDisconnectInput}
+      />
+      {recovery == null ? null : (
+        <p
+          id={diagnostic?.targetId}
+          className={styles.recovery}
+          tabIndex={-1}
+          data-slot="canvas-staged-join-diagnostic"
+        >
+          {recovery.hint}
+        </p>
+      )}
     </aside>
   );
 }

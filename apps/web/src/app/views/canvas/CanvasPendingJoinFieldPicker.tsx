@@ -1,8 +1,10 @@
 /** Inspect the explicit pair when a staged JOIN has no executable predicate. */
 import { useId, useState } from 'react';
 import { Button } from '../../components/ui/button';
+import { CanvasPendingJoinFormula } from './CanvasPendingJoinFormula';
 import type { resolveCanvasSemanticEditorCopy } from './canvasSemanticEditorCopy';
 import type { CanvasStagedJoinField } from './canvasStagedCompositionConfiguration';
+import type { CanvasStagedJoinFormula } from './canvasStagedJoinFormula';
 import { focusAfterCanvasNavigation } from './useCanvasWorkbenchFocus';
 import styles from './CanvasStagedOperationInspector.module.css';
 
@@ -61,11 +63,9 @@ function JoinFieldChoice({
 }
 
 export function CanvasPendingJoinFieldPicker({
-  action,
   fields: [leftFields = [], rightFields = []],
   copy,
 }: Readonly<{
-  action: string;
   fields: readonly (readonly CanvasStagedJoinField[])[];
   copy: FieldCopy;
 }>): JSX.Element {
@@ -84,9 +84,9 @@ export function CanvasPendingJoinFieldPicker({
       <Button
         type="button"
         size="sm"
-        variant="outline"
+        variant="ghost"
         className="text-xs"
-        data-slot="canvas-staged-operation-reconfigure"
+        data-slot="canvas-pending-join-compare-columns"
         aria-expanded={open}
         aria-controls={open ? id : undefined}
         onClick={() => {
@@ -94,7 +94,7 @@ export function CanvasPendingJoinFieldPicker({
           if (!open) focusAfterCanvasNavigation(`[id="${id}-left"]`);
         }}
       >
-        {action}
+        {copy.compareColumns}
       </Button>
       {open ? (
         <div id={id} className={styles.fieldPicker}>
@@ -115,6 +115,79 @@ export function CanvasPendingJoinFieldPicker({
             copy={copy}
           />
           <p role="status">{message}</p>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+export function CanvasPendingJoinConfiguration({
+  action,
+  fields,
+  formula,
+  copy,
+  onCompareColumns,
+  onPendingChange,
+  onUpdate,
+}: Readonly<{
+  action: string;
+  fields: readonly (readonly CanvasStagedJoinField[])[] | undefined;
+  formula: CanvasStagedJoinFormula | null | undefined;
+  copy: ReturnType<typeof resolveCanvasSemanticEditorCopy>;
+  onCompareColumns?: () => void;
+  onPendingChange: (pending: boolean) => void;
+  onUpdate: Parameters<typeof CanvasPendingJoinFormula>[0]['onUpdate'];
+}>): JSX.Element {
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const [formulaPending, setFormulaPending] = useState(false);
+  return (
+    <>
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        className="text-xs"
+        data-slot="canvas-staged-operation-reconfigure"
+        aria-expanded={open}
+        aria-controls={open ? id : undefined}
+        disabled={formulaPending}
+        onClick={() => {
+          setOpen(!open);
+          if (!open) focusAfterCanvasNavigation(`[id="${id}"] button`);
+        }}
+      >
+        {action}
+      </Button>
+      {open ? (
+        <div id={id} className={styles.conditionChoices}>
+          <div hidden={formulaPending}>
+            {fields != null ? (
+              <CanvasPendingJoinFieldPicker fields={fields} copy={copy.joinRecovery} />
+            ) : onCompareColumns != null ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className="text-xs"
+                data-slot="canvas-pending-join-compare-columns"
+                onClick={onCompareColumns}
+              >
+                {copy.joinRecovery.compareColumns}
+              </Button>
+            ) : null}
+          </div>
+          {formula != null ? (
+            <CanvasPendingJoinFormula
+              scope={formula}
+              copy={copy}
+              onPendingChange={(pending) => {
+                setFormulaPending(pending);
+                onPendingChange(pending);
+              }}
+              onUpdate={onUpdate}
+            />
+          ) : null}
         </div>
       ) : null}
     </>

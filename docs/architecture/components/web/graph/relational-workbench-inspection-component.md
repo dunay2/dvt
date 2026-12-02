@@ -101,14 +101,17 @@ disappears when the editor can configure the operation.
 Properties can disconnect either side of an incomplete JOIN through the
 existing staged connection command. Its free port accepts a replacement through
 the usual connection controls and the draft retains its explicit Apply/Cancel.
-When the initial predicate has no comparable fields, Configure condition
-opens both field lists with their current types. Selecting a pair explains the
-specific comparison failure. An incomplete JOIN with two available inputs on
-the same connection can also open the shared formula editor directly.
+Configure condition appears above the input cards. When there is no suggested
+comparison, it opens the available authoring choices. Compare columns shows
+the current fields and types on both sides and explains a specific comparison
+failure. When two mapped inputs share an admitted connection, Edit condition
+as formula opens the shared formula editor. Cancel returns to the choices and
+the disclosure stays open while a formula is being edited.
 
 ```text
 Connected inputs -> suggested comparison -> configured JOIN editor
-Connected inputs -> no suggested comparison -> formula using admitted fields
+Connected inputs -> no suggested comparison -> Configure condition
+  -> compare columns or write a formula using admitted fields
   -> boolean predicate -> ConfigureCanvasDvtNode -> Model Apply
 ```
 

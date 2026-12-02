@@ -16,6 +16,7 @@ const en = {
     rightField: 'Right column',
     chooseField: 'Choose a column',
     chooseFieldsHint: 'Choose one column from each input.',
+    compareColumns: 'Compare columns',
     incompatiblePair:
       '{left} and {right} cannot be compared in this JOIN. Use the same key with a supported type on both sides.',
     unknownType: 'unknown type',
@@ -228,6 +229,7 @@ const es: typeof en = {
     rightField: 'Columna derecha',
     chooseField: 'Elige una columna',
     chooseFieldsHint: 'Elige una columna de cada entrada.',
+    compareColumns: 'Comparar columnas',
     incompatiblePair:
       '{left} y {right} no se pueden comparar en este JOIN. Usa la misma clave con un tipo admitido en ambos lados.',
     unknownType: 'tipo desconocido',
