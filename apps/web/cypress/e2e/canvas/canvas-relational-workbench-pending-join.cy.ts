@@ -52,6 +52,15 @@ function expectCompactJoinInspector(): void {
           expect($control.css('font-size')).to.equal(compactSize);
         });
     });
+  cy.get(`${inputProperty} [data-slot="canvas-staged-join-disconnect"]`)
+    .should('have.length', 2)
+    .each(($button) => {
+      const button = $button[0]!.getBoundingClientRect();
+      const summary = $button.siblings('span')[0]!.getBoundingClientRect();
+      const row = $button.parent()[0]!.getBoundingClientRect();
+      expect(button.right).to.be.closeTo(row.right, 1);
+      expect(button.top).to.be.closeTo(summary.top, 1);
+    });
 }
 
 function expectPendingStatusBesideTitle(): void {

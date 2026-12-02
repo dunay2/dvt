@@ -61,8 +61,7 @@
 
 .inputValue {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 0.5rem;
   margin-top: 0.25rem;
@@ -70,7 +69,13 @@
   font-size: var(--text-xs);
 }
 
+.inputValue > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .disconnect {
+  flex-shrink: 0;
   padding: 0.25rem 0.5rem;
   border: 1px solid var(--border-subtle);
   border-radius: 0.25rem;
