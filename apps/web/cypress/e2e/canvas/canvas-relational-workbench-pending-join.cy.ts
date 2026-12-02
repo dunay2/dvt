@@ -74,6 +74,7 @@ it('opens and saves a formula when the connected JOIN fields have incompatible t
   revisitWorkbenchCanvas();
   openWorkbenchModel();
   cy.get('[data-slot="canvas-relational-tree-node"][data-operator="join"]').click();
+  cy.get('[data-slot="canvas-relational-edit"]').click();
   cy.get('[data-slot="join-predicate-formula-open"]').click();
   cy.get('[data-slot="formula-editor"] .view-lines').should('contain.text', 'UPPER');
 });
