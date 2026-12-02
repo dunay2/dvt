@@ -16,7 +16,7 @@ const en = {
   },
   stagedAnalysis: {
     'incompatible-fields':
-      'The JOIN needs a field of the same data type on both sides. Publish the keys with a supported common type, such as text or bigint, or connect a different input.',
+      'The editor found no comparable columns in these inputs. Use the same key with a supported type on both sides or connect a different input with a compatible key. You can save the draft with this JOIN still pending.',
     'invalid-inputs':
       'An input has an invalid definition. Review its output before configuring this JOIN.',
     'missing-input':
@@ -70,7 +70,7 @@ const en = {
   previewEmpty: 'Run a preview to explore this model’s rows.',
   operationPreviewRecords: '{count}/{limit} records',
   operationPreviewEmpty: 'Preview the output of this operation.',
-  operationPreviewUnapplied: 'Complete the operation and save your changes to preview its data.',
+  operationPreviewUnapplied: 'Preview requires a configured and saved operation.',
   operationPreviewOutsideOutputPlan:
     'This operation is not part of the model’s output plan. Only operations included in that plan can currently be previewed.',
   operationPreviewFailed:
@@ -216,7 +216,7 @@ const es: typeof en = {
   },
   stagedAnalysis: {
     'incompatible-fields':
-      'El JOIN necesita un campo del mismo tipo en cada entrada. Publica las claves con un tipo compatible, como text o bigint, o conecta otra entrada.',
+      'El editor no encuentra columnas que pueda comparar entre estas entradas. Usa la misma clave con un tipo admitido en ambos lados o conecta otra fuente con una clave compatible. Puedes guardar el borrador con el JOIN pendiente.',
     'invalid-inputs':
       'Una entrada tiene una definición no válida. Revisa su salida antes de configurar el JOIN.',
     'missing-input':
@@ -273,7 +273,7 @@ const es: typeof en = {
   previewEmpty: 'Ejecuta una vista previa para explorar las filas del modelo.',
   operationPreviewRecords: '{count}/{limit} registros',
   operationPreviewEmpty: 'Previsualiza la salida de esta operación.',
-  operationPreviewUnapplied: 'Completa la operación y guarda los cambios para ver sus datos.',
+  operationPreviewUnapplied: 'Para ver los datos, la operación debe estar configurada y guardada.',
   operationPreviewOutsideOutputPlan:
     'Esta operación no forma parte del plan de salida del modelo. Actualmente solo pueden previsualizarse las operaciones incluidas en ese plan.',
   operationPreviewFailed:

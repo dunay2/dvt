@@ -69,7 +69,11 @@ describe('Canvas relational-tree JOIN configuration', () => {
     const inspector = container.querySelector<HTMLElement>(
       '[data-slot="canvas-staged-operation-inspector"]'
     )!;
-    expect(inspector.textContent).toContain('same data type');
+    expect(inspector.textContent).toContain(
+      'The editor found no comparable columns in these inputs.'
+    );
+    expect(inspector.textContent).toContain('connect a different input with a compatible key');
+    expect(inspector.textContent).toContain('You can save the draft with this JOIN still pending.');
     expect(inspector.textContent).toContain('demo_sales_lines');
     expect(inspector.textContent).toContain('integer');
     expect(inspector.textContent).toContain('client');

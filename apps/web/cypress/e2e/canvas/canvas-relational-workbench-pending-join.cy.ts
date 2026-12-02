@@ -139,14 +139,10 @@ describe('Workbench pending binary operations', () => {
         .within(() => {
           cy.get('[data-slot="canvas-node-execute"]')
             .should('be.disabled')
-            .and(
-              'have.attr',
-              'title',
-              'Complete the operation and save your changes to preview its data.'
-            );
+            .and('have.attr', 'title', 'Preview requires a configured and saved operation.');
           cy.get('[data-slot="canvas-operation-preview-reason"]').should(
             'contain.text',
-            'Complete the operation and save your changes'
+            'configured and saved'
           );
         });
       const conditions = '[data-slot="dvt-substrait-join-predicate-editors"]:visible';
