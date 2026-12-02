@@ -118,13 +118,12 @@ describe('saved physical Read in the Model SQL context', () => {
     });
     expect(context.sql).toEqual(expect.any(String));
     const proposed = await proposeSql(h, context.sql!);
-    const analyze = (document: typeof legacy) =>
-      deriveSubstraitSchemas({
-        plan: decodeDvtSubstraitPlanV1(document),
-        sidecar: document.sidecar,
-      });
+    const analysis = deriveSubstraitSchemas({
+      plan: decodeDvtSubstraitPlanV1(proposed),
+      sidecar: proposed.sidecar,
+    });
     const retainedRead = legacy.sidecar.relations.find((relation) => relation.sourceRef != null)!;
-    const typed = analyze(proposed).schemas.get(retainedRead.relationId)?.[1]?.type;
+    const typed = analysis.schemas.get(retainedRead.relationId)?.[1]?.type;
     expect(typed?.kind.case).toBe('i32');
     expect(JSON.stringify(h.record.draftPayload)).toBe(snapshot);
   });
