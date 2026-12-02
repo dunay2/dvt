@@ -63,12 +63,19 @@ describe('Canvas relational-tree JOIN configuration', () => {
       save
     );
     const join = (): HTMLElement => stagedOperation('join');
-    await act(async () =>
-      join().querySelector<HTMLButtonElement>('[data-operator="join"]')!.click()
-    );
+    const warning = '[data-slot="canvas-relational-join-diagnostic"]';
+    const button = join().closest('li')!.querySelector<HTMLButtonElement>(warning)!;
+    expect(container.querySelectorAll(warning)).toHaveLength(1);
+    expect(button.getAttribute('aria-label')).toBe('Show JOIN problem');
+    await act(async () => {
+      button.focus();
+      button.click();
+    });
     const inspector = container.querySelector<HTMLElement>(
       '[data-slot="canvas-staged-operation-inspector"]'
     )!;
+    const diagnostic = inspector.querySelector('[data-slot="canvas-staged-join-diagnostic"]');
+    await vi.waitFor(() => expect(document.activeElement).toBe(diagnostic));
     expect(inspector.textContent).toContain(
       'The editor found no comparable columns in these inputs.'
     );
@@ -97,6 +104,7 @@ describe('Canvas relational-tree JOIN configuration', () => {
     expect(
       container.querySelector('[data-slot="dvt-substrait-join-predicate-editors"]')
     ).not.toBeNull();
+    expect(container.querySelector(warning)).toBeNull();
     expect(save).not.toHaveBeenCalled();
   });
 

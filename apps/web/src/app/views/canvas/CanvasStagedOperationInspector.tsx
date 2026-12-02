@@ -25,11 +25,11 @@ import {
 } from './CanvasStagedAnalysisProvider';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
 import { resolveCanvasSemanticEditorCopy } from './canvasSemanticEditorCopy';
+import { useCanvasPendingJoinDiagnostic } from './CanvasPendingJoinDiagnostics';
 
 export function CanvasStagedOperationInspector({
   binding,
   staged,
-  joinBlocker,
   editingDocument,
   producerDocument,
   transformNode,
@@ -40,7 +40,6 @@ export function CanvasStagedOperationInspector({
   onReconfigure,
 }: Readonly<{
   binding: CanvasStagedAnalysisBinding;
-  joinBlocker?: CanvasStagedJoinBlocker;
   staged: CanvasStagedOperation;
   editingDocument?: SubstraitDocument | null;
   producerDocument: SubstraitDocument | null;
@@ -102,7 +101,6 @@ export function CanvasStagedOperationInspector({
       staged={staged}
       copy={copy}
       onReconfigure={onReconfigure}
-      blocker={joinBlocker}
     />
   ) : (
     <CanvasStagedAnalysisProvider
@@ -135,18 +133,18 @@ function pendingJoinRecovery(
 function CanvasStagedOperationProperties({
   staged,
   copy,
-  blocker,
   onReconfigure,
 }: Readonly<{
   staged: CanvasStagedOperation;
   copy: CanvasRelationalTreeWorkbenchCopy;
   onReconfigure?: () => boolean;
-  blocker?: CanvasStagedJoinBlocker;
 }>): JSX.Element {
   const title = copy[resolveCanvasRelationalOperationPresentation(staged.operation).labelKey];
   const language = useApplicationLanguageStore((state) => state.language);
   const editorCopy = resolveCanvasSemanticEditorCopy(language);
   const [rejected, setRejected] = useState(false);
+  const diagnostic = useCanvasPendingJoinDiagnostic(staged.id);
+  const blocker = diagnostic?.blocker;
   const recovery = pendingJoinRecovery(staged, blocker, editorCopy);
   return (
     <aside data-slot="canvas-staged-operation-inspector" className={styles.inspector}>
@@ -175,7 +173,9 @@ function CanvasStagedOperationProperties({
       </dl>
       {recovery != null && onReconfigure != null ? (
         <div className={styles.recovery}>
-          <p>{recovery.hint}</p>
+          <p id={diagnostic?.targetId} tabIndex={-1} data-slot="canvas-staged-join-diagnostic">
+            {recovery.hint}
+          </p>
           <button
             type="button"
             data-slot="canvas-staged-operation-reconfigure"

@@ -132,6 +132,7 @@ describe('Workbench pending binary operations', () => {
       });
       revisitWorkbenchCanvas();
       openWorkbenchModel();
+      cy.get('[data-slot="canvas-relational-join-diagnostic"]').should('not.exist');
       cy.get(join).click();
       cy.get('[data-slot="canvas-staged-operation-reconfigure"]').focus().click();
       cy.get(join)

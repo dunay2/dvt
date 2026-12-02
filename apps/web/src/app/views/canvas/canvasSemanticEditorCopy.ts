@@ -7,6 +7,7 @@ import {
 
 const en = {
   joinRecovery: {
+    showProblem: 'Show JOIN problem',
     action: 'Reconfigure JOIN',
     initialAction: 'Configure condition',
     initialHint: 'Configure the condition that matches rows from these inputs.',
@@ -207,6 +208,7 @@ const en = {
 };
 const es: typeof en = {
   joinRecovery: {
+    showProblem: 'Ver problema del JOIN',
     action: 'Reconfigurar JOIN',
     initialAction: 'Configurar condición',
     initialHint: 'Configura la condición que relaciona las filas de ambas entradas.',

@@ -7,6 +7,7 @@ import type {
 import type { useCanvasRelationalTreeWorkbenchModel } from './useCanvasRelationalTreeWorkbenchModel';
 import { CanvasJoinTypeChangeProvider } from './CanvasJoinTypeChangeContext';
 import { CanvasRelationalTreeAuthoring } from './CanvasRelationalTreeAuthoring';
+import { CanvasPendingJoinDiagnostics } from './CanvasPendingJoinDiagnostics';
 import { projectCanvasRelationalTreeAuthoringView } from './canvasRelationalTreeAuthoringView';
 import { CanvasRelationalTreeInspection } from './CanvasRelationalTreeInspection';
 import type { CanvasModelOutputInspectorState } from './CanvasRelationalTreeSideInspector';
@@ -67,17 +68,19 @@ function CanvasRelationalTreeContentView(
   const showsDraft = model.projection == null || model.session.active;
   if (model.authoringAvailable && showsDraft) {
     return (
-      <CanvasRelationalTreeAuthoring
-        {...props.authoringView}
-        onPendingConditionChange={props.onPendingConditionChange}
-        expanded={props.expanded}
-        onExpandedChange={props.onExpandedChange}
-        modelOutput={props.modelOutput}
-        codeProjection={props.codeProjection}
-        sqlInspection={props.sqlInspection}
-        copy={props.copy}
-        sourceOutputFieldsByRelationId={model.sourceOutputFieldsByRelationId}
-      />
+      <CanvasPendingJoinDiagnostics data={props.authoringView.data}>
+        <CanvasRelationalTreeAuthoring
+          {...props.authoringView}
+          onPendingConditionChange={props.onPendingConditionChange}
+          expanded={props.expanded}
+          onExpandedChange={props.onExpandedChange}
+          modelOutput={props.modelOutput}
+          codeProjection={props.codeProjection}
+          sqlInspection={props.sqlInspection}
+          copy={props.copy}
+          sourceOutputFieldsByRelationId={model.sourceOutputFieldsByRelationId}
+        />
+      </CanvasPendingJoinDiagnostics>
     );
   }
   if (model.projection == null || model.session.restorationUnavailable)

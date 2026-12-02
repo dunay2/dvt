@@ -94,6 +94,11 @@ Apply saves the working copy through `SaveWorkspaceGraphDraft`. Cancel restores
 the original type. Read-only cards and incomplete JOINs keep a passive icon.
 Keyboard focus on the type control is independent of card selection and drag.
 
+A pending JOIN with a diagnosed blocker exposes a warning on its card. The
+card and Properties read the same diagnosis for the current draft. Activating
+the warning selects that JOIN and focuses its Properties message. The warning
+disappears when the editor can configure the operation.
+
 In JOIN Output, exclusion targets the selected field identity. An imported JOIN
 can expose two fields with the same alias. Removing one may prune its forwarded
 copies from intermediate operations and rebase their input ordinals in the same
