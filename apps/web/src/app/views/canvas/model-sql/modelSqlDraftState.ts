@@ -2,18 +2,24 @@
 import type {
   ModelSqlContextResponse,
   ModelSqlCompilationResponse,
+  ExecuteWorkspaceSqlResponse,
   TransformSqlDraftDataSampleResponse,
 } from '@dvt/contracts';
 import type { ModelSqlFailure, ModelSqlFailureDetails } from '../../../ports/canvasModelSql';
 
 export type ModelSqlAction = 'context' | 'validate' | 'execute' | 'generate';
+type SqlRows = Readonly<{
+  sql: string;
+  contextSha256: string;
+  result: TransformSqlDraftDataSampleResponse | ExecuteWorkspaceSqlResponse;
+}>;
 export type ModelSqlDraftState = Readonly<{
   sql: string;
   baseline: string;
   acceptedSemanticSha256: string | null;
   context: ModelSqlContextResponse | null;
   analysis: Readonly<{ sql: string; result: ModelSqlCompilationResponse }> | null;
-  data: Readonly<{ sql: string; result: TransformSqlDraftDataSampleResponse }> | null;
+  data: SqlRows | null;
   pending: ModelSqlAction | null;
   failure: ModelSqlFailure | null;
   failureDetails: ModelSqlFailureDetails | null;
@@ -33,7 +39,7 @@ type Action =
   | { type: 'text'; sql: string }
   | { type: 'context'; context: ModelSqlContextResponse }
   | { type: 'analysis'; sql: string; result: ModelSqlCompilationResponse }
-  | { type: 'data'; sql: string; result: TransformSqlDraftDataSampleResponse }
+  | { type: 'data'; data: SqlRows }
   | { type: 'pending'; action: ModelSqlAction | null }
   | { type: 'failure'; reason: ModelSqlFailure; details?: ModelSqlFailureDetails }
   | { type: 'applied'; sql: string; semanticSha256: string }
@@ -73,7 +79,7 @@ function reduceSqlReceipt(state: ModelSqlDraftState, action: Action): ModelSqlDr
     case 'analysis':
       return { ...state, analysis: { sql: action.sql, result: action.result } };
     case 'data':
-      return { ...state, data: { sql: action.sql, result: action.result } };
+      return { ...state, data: action.data };
     case 'pending':
       return { ...state, pending: action.action, failure: null, failureDetails: null };
     case 'failure':

@@ -9,7 +9,11 @@ import {
   type ModelSqlDiagnostic,
 } from '@dvt/contracts';
 import { sha256HexUtf8 } from '@dvt/crypto';
-import { compileModelSqlSource, ModelSqlSourceError } from '@dvt/postgres-projection';
+import {
+  compileModelSqlSource,
+  ModelSqlSourceError,
+  type PostgresAstNode,
+} from '@dvt/postgres-projection';
 import { deriveSubstraitSchemas, isSchemaTypeNullable } from '@dvt/substrait-analysis';
 
 import type { AuthorizedExecutionContext } from '../ports/authContract.js';
@@ -17,8 +21,61 @@ import {
   CanvasModelSqlUnavailableError,
   type ICanvasModelSqlContextQuery,
 } from '../ports/canvasModelSql.js';
+import type { PostgresTransformSqlValidationResult } from '../ports/postgresTransformSqlValidation.js';
 
 import { parsePostgresTransformSqlStructure } from './postgresTransformSqlPolicy.js';
+
+function parserDiagnostic(
+  diagnostic: Extract<
+    PostgresTransformSqlValidationResult,
+    { status: 'invalid' }
+  >['diagnostics'][number]
+): ModelSqlDiagnostic {
+  const parsed = diagnostic.source === 'parser';
+  return {
+    ...diagnostic,
+    code: parsed ? 'syntax_error' : 'unsupported_sql',
+    source: parsed ? 'parser' : 'semantic',
+  };
+}
+
+function sourceDiagnostic(error: ModelSqlSourceError, sql: string): ModelSqlDiagnostic {
+  const start =
+    error.byteOffset == null
+      ? undefined
+      : Buffer.from(sql).subarray(0, error.byteOffset).toString('utf8').length;
+  return {
+    code: error.code,
+    source: 'binding',
+    message: error.message,
+    ...(start == null ? {} : { startOffset: start, endOffset: Math.min(start + 1, sql.length) }),
+  };
+}
+
+function modelProposal(proposal: ReturnType<typeof compileModelSqlSource>, normalizedSql: string) {
+  const { document, inputAdditions } = proposal;
+  const { index, schemas } = deriveSubstraitSchemas(document);
+  const schema = schemas.get(index.rootId)!;
+  const fields = index.relations.get(index.rootId)!.fields;
+  return {
+    status: 'valid',
+    normalizedSql,
+    semanticDocument: {
+      schemaVersion: DVT_SUBSTRAIT_SEMANTIC_DOCUMENT_SCHEMA_VERSION,
+      profile: DVT_SUBSTRAIT_PROFILE_REF_V1,
+      semanticPlan: encodeDvtSubstraitPlanV1(document.plan),
+      sidecar: document.sidecar,
+    },
+    columns: schema.map((field, ordinal) => ({
+      id: fields[ordinal]!.fieldId,
+      name: fields[ordinal]!.displayName,
+      dataType: field.type.kind.case ?? null,
+      nullable: isSchemaTypeNullable(field.type),
+    })),
+    inputAdditions,
+    diagnostics: [],
+  };
+}
 
 export class CompileCanvasModelSqlQuery {
   public constructor(private readonly contextQuery: ICanvasModelSqlContextQuery) {}
@@ -42,8 +99,9 @@ export class CompileCanvasModelSqlQuery {
       contextSha256: input.contextSha256,
       sqlSha256: sha256HexUtf8(input.sql),
     };
-    const invalid = (diagnostics: ModelSqlDiagnostic[]) => ({
+    const invalid = (diagnostics: ModelSqlDiagnostic[], ast?: PostgresAstNode) => ({
       prepared,
+      ast,
       response: ModelSqlCompilationResponseSchema.parse({
         ...identity,
         status: 'invalid',
@@ -51,14 +109,7 @@ export class CompileCanvasModelSqlQuery {
       }),
     });
     const parsed = await parsePostgresTransformSqlStructure(input.sql);
-    if (parsed.status === 'invalid')
-      return invalid(
-        parsed.diagnostics.map((diagnostic) => ({
-          ...diagnostic,
-          code: diagnostic.source === 'parser' ? 'syntax_error' : 'unsupported_sql',
-          source: diagnostic.source === 'parser' ? 'parser' : 'semantic',
-        }))
-      );
+    if (parsed.status === 'invalid') return invalid(parsed.diagnostics.map(parserDiagnostic));
     if (parsed.canonicalSql.length > MODEL_SQL_MAX_LENGTH)
       return invalid([
         {
@@ -69,47 +120,16 @@ export class CompileCanvasModelSqlQuery {
       ]);
     try {
       const proposal = compileModelSqlSource(parsed.ast, prepared.source);
-      const { index, schemas } = deriveSubstraitSchemas(proposal.document);
-      const schema = schemas.get(index.rootId)!;
-      const fields = index.relations.get(index.rootId)!.fields;
       return {
         prepared,
         response: ModelSqlCompilationResponseSchema.parse({
           ...identity,
-          status: 'valid',
-          normalizedSql: parsed.canonicalSql,
-          semanticDocument: {
-            schemaVersion: DVT_SUBSTRAIT_SEMANTIC_DOCUMENT_SCHEMA_VERSION,
-            profile: DVT_SUBSTRAIT_PROFILE_REF_V1,
-            semanticPlan: encodeDvtSubstraitPlanV1(proposal.document.plan),
-            sidecar: proposal.document.sidecar,
-          },
-          columns: schema.map((field, ordinal) => ({
-            id: fields[ordinal]!.fieldId,
-            name: fields[ordinal]!.displayName,
-            dataType: field.type.kind.case ?? null,
-            nullable: isSchemaTypeNullable(field.type),
-          })),
-          inputAdditions: proposal.inputAdditions,
-          diagnostics: [],
+          ...modelProposal(proposal, parsed.canonicalSql),
         }),
       };
     } catch (error) {
       if (!(error instanceof ModelSqlSourceError)) throw error;
-      const offset =
-        error.byteOffset == null
-          ? undefined
-          : Buffer.from(input.sql).subarray(0, error.byteOffset).toString('utf8').length;
-      return invalid([
-        {
-          code: error.code,
-          source: 'binding',
-          message: error.message,
-          ...(offset == null
-            ? {}
-            : { startOffset: offset, endOffset: Math.min(offset + 1, input.sql.length) }),
-        },
-      ]);
+      return invalid([sourceDiagnostic(error, input.sql)], parsed.ast);
     }
   }
 }

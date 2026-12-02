@@ -19,7 +19,7 @@ import type { DbtModelProducer } from './dbtModelProducer.js';
 
 export class CanvasModelSqlUnavailableError extends Error {
   public constructor(
-    readonly code: ModelSqlDiagnostic['code'],
+    readonly code: ModelSqlDiagnostic['code'] | 'workspace_sql_required',
     readonly diagnostics: readonly ModelSqlDiagnostic[] = []
   ) {
     super(`Model SQL context is unavailable: ${code}`);

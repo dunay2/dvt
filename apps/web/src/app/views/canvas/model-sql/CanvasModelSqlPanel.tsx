@@ -1,12 +1,12 @@
 /** Compose SQL source, diagnostics and the existing data drawer without another save controller. */
 import { forwardRef, useImperativeHandle, type RefObject } from 'react';
-import { createPortal } from 'react-dom';
 import { MODEL_SQL_MAX_LENGTH } from '@dvt/contracts';
-import { useOptionalCanvasModelSqlQueryPort } from '../../../services/AppServicesContext';
+import {
+  useOptionalCanvasModelSqlQueryPort,
+  useOptionalSqlWorksheetPort,
+} from '../../../services/AppServicesContext';
 import { useApplicationLanguageStore } from '../../../stores/applicationLanguageStore';
 import type { CanonicalNode } from '../../../types/canonical';
-import { CanvasModelDataPanel } from '../CanvasModelDataPanel';
-import { resolveCanvasSemanticEditorCopy } from '../canvasSemanticEditorCopy';
 import type { CanvasModelPreviewPreparation } from '../canvasDraftLifecycle.types';
 import type {
   CanvasRelationalTreeAuthoringContract,
@@ -18,6 +18,7 @@ import { CanvasModelSqlToolbar } from './CanvasModelSqlToolbar';
 import { CanvasModelSqlPreparedSource } from './CanvasModelSqlPreparedSource';
 import { resolveModelSqlCopy } from './modelSqlCopy';
 import { CanvasModelSqlEditorContents } from './CanvasModelSqlEditorContents';
+import { CanvasModelSqlData } from './CanvasModelSqlData';
 import { useCanvasModelSql } from './useCanvasModelSql';
 import styles from './CanvasModelSqlPanel.module.css';
 
@@ -48,9 +49,9 @@ export const CanvasModelSqlPanel = forwardRef<
 >(function CanvasModelSqlPanel(props, ref) {
   const language = useApplicationLanguageStore((value) => value.language);
   const copy = resolveModelSqlCopy(language);
-  const dataCopy = resolveCanvasSemanticEditorCopy(language);
   const query = useOptionalCanvasModelSqlQueryPort();
-  const model = useCanvasModelSql({ ...props, query, open: props.open && props.active });
+  const workspace = useOptionalSqlWorksheetPort();
+  const model = useCanvasModelSql({ ...props, query, workspace, open: props.open && props.active });
   useImperativeHandle(ref, () =>
     modelSqlDraftHandle(model, query != null && props.authoring?.canEditNode === true)
   );
@@ -113,64 +114,17 @@ export const CanvasModelSqlPanel = forwardRef<
         copy={copy}
       />
       <CanvasModelSqlData
+        host={props.dataHost}
         active={props.active}
         ownsData={props.ownsData}
-        dataHost={props.dataHost}
         nodeName={props.node.name}
         model={model}
         ready={ready}
-        copy={copy}
-        dataCopy={dataCopy}
+        language={language}
       />
     </section>
   );
 });
-
-function CanvasModelSqlData({
-  active,
-  ownsData,
-  dataHost,
-  nodeName,
-  model,
-  ready,
-  copy,
-  dataCopy,
-}: Pick<CanvasModelSqlPanelProps, 'active' | 'ownsData' | 'dataHost'> &
-  Readonly<{
-    nodeName: string;
-    model: Pick<CanvasModelSqlState, 'state' | 'pending' | 'staleData' | 'execute'>;
-    ready: boolean;
-    copy: ReturnType<typeof resolveModelSqlCopy>;
-    dataCopy: ReturnType<typeof resolveCanvasSemanticEditorCopy>;
-  }>): React.ReactPortal | null {
-  return active && ownsData && dataHost != null
-    ? createPortal(
-        <CanvasModelDataPanel
-          compact
-          nodeName={`${nodeName} · ${copy.data}`}
-          copy={{
-            ...dataCopy,
-            previewHint: copy.dataHint,
-            stale: copy.staleDataTitle,
-            staleHint: copy.staleData,
-          }}
-          data={{
-            sample: model.state.data?.result.sample ?? null,
-            loading: model.pending === 'execute',
-            error: null,
-            available: ready && model.pending == null,
-            stale: model.staleData || model.state.failure != null,
-          }}
-          actions={{
-            load: async () => {
-              await model.execute();
-            },
-          }}
-        />,
-        dataHost
-      )
-    : null;
-}
 
 function modelSqlDraftHandle(
   model: CanvasModelSqlState,

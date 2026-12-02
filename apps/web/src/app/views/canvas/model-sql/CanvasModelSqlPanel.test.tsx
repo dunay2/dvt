@@ -74,7 +74,36 @@ describe('Model SQL panel', () => {
     expect(details?.textContent).toContain('the semantic Model has not been changed');
     await act(async () => refresh.click());
     expect(h.query.preview).toHaveBeenCalledTimes(2);
+    expect(h.sqlWorksheet.execute).not.toHaveBeenCalled();
     expect(h.onApplyNodeDraft).not.toHaveBeenCalled();
+  });
+  it('executes copied database SQL unchanged without generating a model', async () => {
+    const h = await mount();
+    const sql = 'SELECT count(*) FROM raw.client';
+    await h.type(sql);
+    h.query.preview.mockRejectedValueOnce(
+      new CanvasModelSqlQueryError('unavailable', {
+        code: 'workspace_sql_required',
+        status: 422,
+        diagnostics: [],
+      })
+    );
+    await h.click('Execute');
+    expect(h.sqlWorksheet.execute).toHaveBeenCalledExactlyOnceWith(
+      { connectionId: modelSqlContext.connectionRef!.connectionId, limit: 20, sql },
+      expect.any(AbortSignal)
+    );
+    expect(h.query.compile).not.toHaveBeenCalled();
+    expect(h.onApplyNodeDraft).not.toHaveBeenCalled();
+    expect(dataHost.querySelector('table')?.textContent).toContain('total');
+  });
+  it('keeps denied preview requests on their original rail', async () => {
+    const h = await mount();
+    await h.type('SELECT count(*) FROM raw.client');
+    h.query.preview.mockRejectedValueOnce(new CanvasModelSqlQueryError('denied'));
+    await h.click('Execute');
+    expect(h.sqlWorksheet.execute).not.toHaveBeenCalled();
+    expect(getByRole(container, 'alert').textContent).toContain('do not have access');
   });
   it('generates only through the existing draft command and retains rejected SQL', async () => {
     const retain = vi.fn<() => void>();

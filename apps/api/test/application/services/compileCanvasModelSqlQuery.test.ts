@@ -78,6 +78,22 @@ describe('CompileCanvasModelSql', () => {
     });
     expect(result).not.toHaveProperty('semanticDocument');
   });
+  it.each([
+    ['SELECT count(*) FROM raw.orders', 'workspace_sql_required'],
+    ['SELECT country FROM raw.absent', 'workspace_sql_required'],
+    ['SELECT upper(country) FROM client', 'invalid_model'],
+    ['SELECT * FROM raw.orders CROSS JOIN client', 'invalid_model'],
+    ['DELETE FROM raw.orders', 'invalid_model'],
+  ])('routes only admissible independent SQL to workspace execution: %s', async (sql, code) => {
+    const h = await fixture();
+    const projection = new PrepareCanvasSqlDraftProjection(h.query);
+    await expect(
+      projection.execute(
+        { ...h.input, sql, schemaVersion: 'canvas-transform-sql-draft-data-sample.v1', limit: 20 },
+        sqlAuth
+      )
+    ).rejects.toMatchObject({ code });
+  });
   it('rejects a stale context before parsing or proposing identities', async () => {
     const h = await fixture();
     await expect(
@@ -264,7 +280,7 @@ describe('CompileCanvasModelSql', () => {
       externalProjections: new Map([['unused-file', producer.projection]]),
       modelRefs: new Map([['unused-file', provenance]]),
     };
-    const compilation = { prepare: async () => ({ response: admitted.response, prepared }) };
+    const compilation = { prepare: async () => ({ ...admitted, prepared }) };
     const result = await new PrepareCanvasSqlDraftProjection(compilation).execute(
       { ...h.input, schemaVersion: 'canvas-transform-sql-draft-data-sample.v1', limit: 20 },
       sqlAuth

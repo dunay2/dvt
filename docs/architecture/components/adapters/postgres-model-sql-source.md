@@ -56,6 +56,18 @@ explicit SQL-draft POST variant recompiles the proposal against the protected
 context, renders canonical SQL and uses the existing bounded read-only probe.
 SQL never enters URLs. Execute calls neither Apply, save, Publisher nor Run.
 
+The same editor accepts direct PostgreSQL SELECTs such as the expanded SQL
+copied from a JOIN inspector ([#4042](https://github.com/dunay2/dvt/issues/4042)).
+When a structurally admitted statement cannot compile as Model SQL and uses
+no prepared logical relation name, the preview identifies it as eligible for
+workspace SQL execution. The editor sends the original text to
+`ExecuteWorkspaceSql` on the connection from the current Model context. That
+command owns the independent execution permission, bounded read-only transaction
+and history. It returns its own execution receipt to the Data panel.
+Statements that name a prepared logical input retain Model input semantics.
+Syntax, stale context, authorization, ambiguity and provider failures are
+terminal for that attempt. Validate and Generate use only the Model compiler.
+
 Generate uses the existing `onApplyNodeDraft` command, dependency rejection,
 autosave and revision CAS. No second persistence controller, raw-SQL execution
 service, connection configuration or warehouse migration is introduced.
