@@ -5,6 +5,7 @@ import {
 } from '@dvt/contracts';
 
 import { decodeDvtSubstraitSemanticDocument } from '../../../src/app/views/canvas/canvasDvtSubstraitSemanticDocument';
+import { normalizeProjectCanvasDraft } from '../../../src/app/views/canvas/canvasProjectCanvasLifecycle';
 import { CanvasRelationAnalysisSession } from '../../../src/app/views/canvas/canvasRelationAnalysisSession';
 import { querySelectedJoin } from '../../../src/app/views/canvas/canvasSelectedJoin';
 import { getE2eApiCalls } from '../../support/e2eApiStub';
@@ -25,6 +26,57 @@ import {
   semanticDocumentFromWrite,
 } from '../../support/relationalWorkbench/persistence';
 import { stubWorkbenchScenario } from '../../support/relationalWorkbench/scenario';
+
+it('opens and saves a formula when the connected JOIN fields have incompatible types', () => {
+  cy.viewport(1440, 900);
+  const draft = stubWorkbenchScenario('pending-join');
+  const columns = [
+    { source: 'customers', name: 'customer_id', type: 'integer' },
+    { source: 'orders', name: 'client_id', type: 'text' },
+  ];
+  for (const { source, name, type } of columns) {
+    const node = draft.nodes.find((entry) => entry.id === `source-${source}`)!;
+    node.metadata = { ...node.metadata, columns: [{ name, type }] };
+  }
+  Object.assign(draft, normalizeProjectCanvasDraft(draft));
+  visitWorkbenchCanvas();
+  openWorkbenchModel();
+  for (const [port, { source }] of columns.entries()) {
+    dragWorkbenchSource(source, { x: 120, y: 120 + port * 160 });
+    cy.contains('[data-slot="canvas-relational-tree-node"][data-operator="read"]', source)
+      .closest('li')
+      .as(`formulaInput${port}`);
+  }
+  workbenchOperation('inner_join').click();
+  cy.get('[data-pending-operation="true"]').last().as('formulaJoin', { type: 'static' });
+  connectWorkbenchProducer({ producer: '@formulaInput0', consumer: '@formulaJoin', port: 0 });
+  connectWorkbenchProducer({ producer: '@formulaInput1', consumer: '@formulaJoin', port: 1 });
+  cy.get('@formulaJoin')
+    .find('[data-slot="canvas-relational-join-diagnostic"]')
+    .should('be.visible');
+  cy.get('[data-slot="join-predicate-formula-open"]').should('be.visible').click();
+  cy.get('[data-slot="join-predicate-formula"]').within(() => {
+    cy.get('button[type="submit"]').should('be.disabled');
+    const editor = '[data-slot="formula-editor"] .monaco-editor textarea';
+    cy.get(editor).type('"L.customer_id" = "R.client_id"', { force: true });
+    cy.get('button[type="submit"]').should('be.disabled');
+    cy.get(editor).type(`{selectall}UPPER("R.client_id") = 'C-001'`, { force: true });
+    cy.get('button[type="submit"]').should('be.enabled').click();
+  });
+  cy.wrap(null).should(() => expect(semanticWrites('join-transform')).to.have.length(0));
+  connectWorkbenchProducer({
+    producer: '@formulaJoin',
+    consumer: '[data-slot="canvas-relational-output-input-port"]',
+    port: null,
+  });
+  cy.get('[data-slot="canvas-relational-tree-apply"]').should('be.enabled').click();
+  cy.wrap(null).should(() => expect(semanticWrites('join-transform')).to.have.length(1));
+  revisitWorkbenchCanvas();
+  openWorkbenchModel();
+  cy.get('[data-slot="canvas-relational-tree-node"][data-operator="join"]').click();
+  cy.get('[data-slot="join-predicate-formula-open"]').click();
+  cy.get('[data-slot="formula-editor"] .view-lines').should('contain.text', 'UPPER');
+});
 
 describe('Workbench pending binary operations', () => {
   beforeEach(() => {

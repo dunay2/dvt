@@ -103,8 +103,21 @@ existing staged connection command. Its free port accepts a replacement through
 the usual connection controls and the draft retains its explicit Apply/Cancel.
 When the initial predicate has no comparable fields, Configure condition
 opens both field lists with their current types. Selecting a pair explains the
-specific comparison failure. The existing condition editor handles admitted
-predicates and the Model transaction owns Apply.
+specific comparison failure. An incomplete JOIN with two available inputs on
+the same connection can also open the shared formula editor directly.
+
+```text
+Connected inputs -> suggested comparison -> configured JOIN editor
+Connected inputs -> no suggested comparison -> formula using admitted fields
+  -> boolean predicate -> ConfigureCanvasDvtNode -> Model Apply
+```
+
+The pending editor derives field ordinals from the two input schemas before a
+JOIN expression exists. It uses the same formula compiler, provider and mapped
+Input restrictions as the configured editor. Opening and cancelling leave the
+operation pending. Invalid results and changes to either input invalidate the
+submission. A valid predicate configures the working copy and the Model
+transaction owns Apply.
 
 In JOIN Output, exclusion targets the selected field identity. An imported JOIN
 can expose two fields with the same alias. Removing one may prune its forwarded

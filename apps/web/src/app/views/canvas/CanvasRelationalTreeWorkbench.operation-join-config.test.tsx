@@ -26,6 +26,34 @@ import { resolveCanvasDvtCompositionInputs } from './canvasDvtCompositionInputCa
 import { createPendingSourceOccurrence } from './relational-source-occurrence/pendingSourceOccurrence';
 import { configureCanvasStagedComposition } from './canvasStagedCompositionConfiguration';
 import { createCanvasRelationalAuthoringDraft } from './canvasRelationalAuthoringDraft';
+import { fireEvent, getByRole } from '@testing-library/dom';
+
+vi.mock('../../components/monaco/MonacoCodeEditor', async () => ({
+  MonacoCodeEditor: (await import('./formulaMonaco.test-support')).FormulaMonacoTestSurface,
+}));
+vi.mock('./canvasFormulaMonaco', () => ({ configureFormulaEditor: () => () => undefined }));
+
+async function inspectPendingJoinFormula(inspector: HTMLElement): Promise<void> {
+  const open = inspector.querySelector<HTMLButtonElement>(
+    '[data-slot="join-predicate-formula-open"]'
+  );
+  expect(open?.disabled).toBe(false);
+  await act(async () => open!.click());
+  const form = inspector.querySelector<HTMLFormElement>('[data-slot="join-predicate-formula"]')!;
+  const editor = form.querySelector('textarea')!;
+  const save = form.querySelector<HTMLButtonElement>('[type="submit"]')!;
+  expect(save.disabled).toBe(true);
+  await act(async () =>
+    fireEvent.change(editor, { target: { value: '"L.customer_id" = "R.client_id"' } })
+  );
+  expect(save.disabled).toBe(true);
+  await act(async () =>
+    fireEvent.change(editor, { target: { value: 'UPPER("R.client_id") = \'C-001\'' } })
+  );
+  expect(save.disabled).toBe(false);
+  await act(async () => getByRole(form, 'button', { name: 'Cancel' }).click());
+  expect(inspector.querySelector('[data-slot="join-predicate-formula"]')).toBeNull();
+}
 
 async function inspectBlockedFieldChoice(inspector: HTMLElement): Promise<void> {
   const configure = inspector.querySelector<HTMLButtonElement>(
@@ -110,6 +138,7 @@ describe('Canvas relational-tree JOIN configuration', () => {
     expect(inspector.textContent).toContain('client');
     expect(inspector.textContent).toContain('text');
     await inspectBlockedFieldChoice(inspector);
+    await inspectPendingJoinFormula(inspector);
     const disconnect = inspector.querySelector<HTMLButtonElement>(
       '[data-port="0"] [data-slot="canvas-staged-join-disconnect"]'
     )!;

@@ -19,6 +19,8 @@ import type { CanvasRelationalTreeWorkbenchCopy } from './canvasRelationalTreeWo
 import styles from './CanvasStagedOperationInspector.module.css';
 import { CanvasStagedOperationInputs } from './CanvasStagedOperationInputs';
 import { CanvasPendingJoinFieldPicker } from './CanvasPendingJoinFieldPicker';
+import { CanvasPendingJoinFormula } from './CanvasPendingJoinFormula';
+import type { CanvasStagedJoinFormula } from './canvasStagedJoinFormula';
 import { decodeCanvasStagedOperation } from './canvasStagedOperationDocument';
 import {
   CanvasStagedAnalysisProvider,
@@ -33,6 +35,7 @@ export function CanvasStagedOperationInspector({
   staged,
   editingDocument,
   producerDocument,
+  pendingFormula,
   transformNode,
   copy,
   onClose,
@@ -45,6 +48,7 @@ export function CanvasStagedOperationInspector({
   staged: CanvasStagedOperation;
   editingDocument?: SubstraitDocument | null;
   producerDocument: SubstraitDocument | null;
+  pendingFormula?: CanvasStagedJoinFormula | null;
   transformNode: CanonicalNode;
   copy: CanvasRelationalTreeWorkbenchCopy;
   onClose: () => void;
@@ -103,6 +107,9 @@ export function CanvasStagedOperationInspector({
       key={staged.id}
       staged={staged}
       copy={copy}
+      pendingFormula={pendingFormula}
+      onPendingChange={onPendingChange}
+      onUpdate={onUpdate}
       onReconfigure={onReconfigure}
       onDisconnectInput={onDisconnectInput}
     />
@@ -137,11 +144,17 @@ function pendingJoinRecovery(
 function CanvasStagedOperationProperties({
   staged,
   copy,
+  pendingFormula,
+  onPendingChange,
+  onUpdate,
   onReconfigure,
   onDisconnectInput,
 }: Readonly<{
   staged: CanvasStagedOperation;
   copy: CanvasRelationalTreeWorkbenchCopy;
+  pendingFormula: CanvasStagedJoinFormula | null | undefined;
+  onPendingChange: (pending: boolean) => void;
+  onUpdate: Parameters<typeof CanvasStagedOperationInspector>[0]['onUpdate'];
   onReconfigure?: () => boolean;
   onDisconnectInput?: (port: number) => void;
 }>): JSX.Element {
@@ -169,6 +182,14 @@ function CanvasStagedOperationProperties({
           <p id={diagnostic?.targetId} tabIndex={-1} data-slot="canvas-staged-join-diagnostic">
             {recovery.hint}
           </p>
+          {pendingFormula != null ? (
+            <CanvasPendingJoinFormula
+              scope={pendingFormula}
+              copy={editorCopy}
+              onPendingChange={onPendingChange}
+              onUpdate={onUpdate}
+            />
+          ) : null}
           {blocker?.inputFields == null ? (
             <button
               type="button"
