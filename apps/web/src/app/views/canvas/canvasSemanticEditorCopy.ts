@@ -8,6 +8,10 @@ import {
 const en = {
   joinRecovery: {
     showProblem: 'Show JOIN problem',
+    disconnect: 'Disconnect',
+    disconnectLeft: 'Disconnect left input',
+    disconnectRight: 'Disconnect right input',
+    connectMissing: 'Connect another card’s output port to the missing JOIN input.',
     action: 'Reconfigure JOIN',
     initialAction: 'Configure condition',
     initialHint: 'Configure the condition that matches rows from these inputs.',
@@ -209,6 +213,10 @@ const en = {
 const es: typeof en = {
   joinRecovery: {
     showProblem: 'Ver problema del JOIN',
+    disconnect: 'Desconectar',
+    disconnectLeft: 'Desconectar la entrada izquierda',
+    disconnectRight: 'Desconectar la entrada derecha',
+    connectMissing: 'Conecta el puerto de salida de otra tarjeta a la entrada que falta.',
     action: 'Reconfigurar JOIN',
     initialAction: 'Configurar condición',
     initialHint: 'Configura la condición que relaciona las filas de ambas entradas.',

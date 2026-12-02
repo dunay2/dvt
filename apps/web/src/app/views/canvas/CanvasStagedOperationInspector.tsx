@@ -17,7 +17,7 @@ import {
 import { resolveCanvasRelationalOperationPresentation } from './canvasRelationalOperationPresentation';
 import type { CanvasRelationalTreeWorkbenchCopy } from './canvasRelationalTreeWorkbench.types';
 import styles from './CanvasStagedOperationInspector.module.css';
-import { canvasRelationalInputPortLabel } from './canvasRelationalInputPorts';
+import { CanvasStagedOperationInputs } from './CanvasStagedOperationInputs';
 import { decodeCanvasStagedOperation } from './canvasStagedOperationDocument';
 import {
   CanvasStagedAnalysisProvider,
@@ -38,6 +38,7 @@ export function CanvasStagedOperationInspector({
   onPendingChange,
   onUpdate,
   onReconfigure,
+  onDisconnectInput,
 }: Readonly<{
   binding: CanvasStagedAnalysisBinding;
   staged: CanvasStagedOperation;
@@ -51,6 +52,7 @@ export function CanvasStagedOperationInspector({
     update: Pick<CanvasStagedOperation, 'operation' | 'semanticDocument'>
   ) => void | boolean;
   onReconfigure?: () => boolean;
+  onDisconnectInput?: (port: number) => void;
 }>): JSX.Element {
   const editor = readCanvasStagedCompositionSignature(staged.operation).editor;
   const configured = useMemo(
@@ -101,6 +103,7 @@ export function CanvasStagedOperationInspector({
       staged={staged}
       copy={copy}
       onReconfigure={onReconfigure}
+      onDisconnectInput={onDisconnectInput}
     />
   ) : (
     <CanvasStagedAnalysisProvider
@@ -134,10 +137,12 @@ function CanvasStagedOperationProperties({
   staged,
   copy,
   onReconfigure,
+  onDisconnectInput,
 }: Readonly<{
   staged: CanvasStagedOperation;
   copy: CanvasRelationalTreeWorkbenchCopy;
   onReconfigure?: () => boolean;
+  onDisconnectInput?: (port: number) => void;
 }>): JSX.Element {
   const title = copy[resolveCanvasRelationalOperationPresentation(staged.operation).labelKey];
   const language = useApplicationLanguageStore((state) => state.language);
@@ -151,26 +156,13 @@ function CanvasStagedOperationProperties({
       <p className={styles.eyebrow}>{copy.canvasNodeContextPropertiesLabel}</p>
       <h2 className={styles.title}>{title}</h2>
       <p className={styles.status}>{copy.relationalTreePendingLabel}</p>
-      <dl className={styles.inputs}>
-        {staged.inputs.map((connected, port) => (
-          <div
-            key={port}
-            data-slot="canvas-staged-operation-input-property"
-            data-port={port}
-            className={styles.input}
-          >
-            <dt className={styles.inputLabel}>
-              {canvasRelationalInputPortLabel(staged, port, copy)}
-            </dt>
-            <dd className={styles.inputValue}>
-              {blocker?.inputSummaries?.[port] ??
-                (connected == null
-                  ? copy.relationalTreeMissingLabel
-                  : copy.relationalTreeParticipatingLabel)}
-            </dd>
-          </div>
-        ))}
-      </dl>
+      <CanvasStagedOperationInputs
+        staged={staged}
+        copy={copy}
+        joinCopy={editorCopy.joinRecovery}
+        summaries={blocker?.inputSummaries}
+        onDisconnect={onDisconnectInput}
+      />
       {recovery != null && onReconfigure != null ? (
         <div className={styles.recovery}>
           <p id={diagnostic?.targetId} tabIndex={-1} data-slot="canvas-staged-join-diagnostic">

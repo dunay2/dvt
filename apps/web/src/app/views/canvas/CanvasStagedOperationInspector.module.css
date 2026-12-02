@@ -47,9 +47,32 @@
 }
 
 .inputValue {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
   margin-top: 0.25rem;
   color: var(--text-strong);
   font-size: 0.875rem;
+}
+
+.disconnect {
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: 0.25rem;
+  color: var(--text-strong);
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.disconnect:hover {
+  background: var(--surface-selected);
+}
+
+.disconnect:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
 }
 
 .recovery {

@@ -98,6 +98,9 @@ A pending JOIN with a diagnosed blocker exposes a warning on its card. The
 card and Properties read the same diagnosis for the current draft. Activating
 the warning selects that JOIN and focuses its Properties message. The warning
 disappears when the editor can configure the operation.
+Properties can disconnect either side of an incomplete JOIN through the
+existing staged connection command. Its free port accepts a replacement through
+the usual connection controls and the draft retains its explicit Apply/Cancel.
 
 In JOIN Output, exclusion targets the selected field identity. An imported JOIN
 can expose two fields with the same alias. Removing one may prune its forwarded

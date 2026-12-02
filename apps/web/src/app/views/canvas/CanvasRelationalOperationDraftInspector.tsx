@@ -62,6 +62,7 @@ export function CanvasRelationalOperationDraftInspector({
         onPendingChange={onPendingConditionChange}
         onUpdate={(update) => actions.updateStagedOperation(staged.id, update)}
         onReconfigure={() => actions.updateStagedOperation(staged.id, 'reconfigure')}
+        onDisconnectInput={(port) => actions.disconnectStagedOperation(staged.id, port)}
       />
     );
   if (pending != null)

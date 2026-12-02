@@ -90,13 +90,19 @@ describe('Canvas relational-tree JOIN configuration', () => {
         '[data-slot="canvas-staged-operation-reconfigure"]'
       )?.disabled
     ).toBe(true);
-    await act(async () =>
-      container
-        .querySelector<SVGElement>(
-          '[data-slot="canvas-relational-pending-edge-action"][data-port="0"]'
-        )!
-        .dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }))
+    const disconnect = inspector.querySelector<HTMLButtonElement>(
+      '[data-port="0"] [data-slot="canvas-staged-join-disconnect"]'
+    )!;
+    expect(disconnect.getAttribute('aria-label')).toBe('Disconnect left input');
+    await act(async () => disconnect.click());
+    expect(inspector.textContent).toContain(
+      'Connect another card’s output port to the missing JOIN input.'
     );
+    expect(
+      join()
+        .querySelector('[data-slot="canvas-relational-input-port"]')
+        ?.getAttribute('data-connected')
+    ).not.toBe('true');
     await dragElement(
       pendingSourceOutputPorts()[2]!,
       join().querySelector<HTMLElement>('[data-slot="canvas-relational-input-port"]')!
