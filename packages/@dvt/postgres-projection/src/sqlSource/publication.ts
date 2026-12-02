@@ -83,6 +83,26 @@ function sameSourceType(left: Type | undefined, right: Type | undefined): boolea
   return equals(TypeSchema, left, right);
 }
 
+export function resolveRetainedPostgresSourceTypes(
+  schema: RetainedSchema,
+  columns: ModelSqlSourceInput['columns']
+): readonly Type[] | null {
+  const facts = new Map(columns.map((column) => [column.id, column]));
+  if (facts.size !== columns.length || schema.names.length !== schema.types.length) return null;
+  const resolved: Type[] = [];
+  for (const [ordinal, name] of schema.names.entries()) {
+    const column = facts.get(name);
+    if (column?.name !== name) return null;
+    const stored = schema.types[ordinal]!;
+    const published = column.type;
+    if (stored.kind.case === 'unbound' && published.kind.case === 'i32') {
+      if (published.kind.value.typeVariationReference !== 0) return null;
+    } else if (!equals(TypeSchema, stored, published)) return null;
+    resolved.push(published);
+  }
+  return resolved;
+}
+
 function admittedReadTypes(
   entry: IndexedRelation,
   input: ModelSqlSourceInput,
@@ -90,20 +110,13 @@ function admittedReadTypes(
 ): readonly Type[] {
   if ('producer' in input.source)
     return resolveProducerInput(entry, input.source.producer.document).types;
-  const { names, types } = schema;
-  const facts = input.source.columns ?? input.columns;
-  const exact = names.every((name, ordinal) =>
-    sameSourceType(
-      facts.find((candidate) => candidate.id === name && candidate.name === name)?.type,
-      types[ordinal]
-    )
-  );
-  if (!exact)
-    return sourceError(
+  return (
+    resolveRetainedPostgresSourceTypes(schema, input.source.columns ?? input.columns) ??
+    sourceError(
       'input_unavailable',
       'The retained physical Read no longer matches its complete publication facts.'
-    );
-  return types;
+    )
+  );
 }
 
 export function admitRetainedSourceColumns(

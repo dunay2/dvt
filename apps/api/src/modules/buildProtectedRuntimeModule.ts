@@ -132,6 +132,15 @@ export async function buildProtectedRuntimeModule(
       ? {}
       : { profilesDirectory: env.DVT_DBT_ANALYZER_PROFILES_DIR }),
     dbtExecutable: env.DVT_DBT_ANALYZER_BIN,
+    ...(env.DVT_DBT_ANALYZER_CACHE_DIR !== undefined &&
+    env.DVT_DBT_ANALYZER_RUNTIME_SHA256 !== undefined
+      ? {
+          compiledCache: {
+            directory: env.DVT_DBT_ANALYZER_CACHE_DIR,
+            runtimeSha256: env.DVT_DBT_ANALYZER_RUNTIME_SHA256,
+          },
+        }
+      : {}),
     timeoutMs: env.DVT_DBT_ANALYZER_TIMEOUT_MS,
     maxOutputBytes: env.DVT_DBT_ANALYZER_MAX_OUTPUT_BYTES,
     onAnalysis: (measurement) =>

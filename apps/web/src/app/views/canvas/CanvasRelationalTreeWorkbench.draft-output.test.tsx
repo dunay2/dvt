@@ -67,7 +67,7 @@ describe('Model Output in an active relational draft', () => {
     }
   });
 
-  it('keeps the operation editor mounted and inspects the connected draft without writes', async () => {
+  it('shows saved SQL in a clean edit session and gates SQL after changing the output', async () => {
     const { apply, projectTransformSql } = await renderDraftWorkbench();
     expect(container.querySelector('[data-slot="canvas-relational-tree-draft"]')).not.toBeNull();
     const originalEditor = container.querySelector(operationEditor);
@@ -90,7 +90,11 @@ describe('Model Output in an active relational draft', () => {
         .querySelector('[data-slot="canvas-operation-sql-tab"]')!
         .dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }));
     });
-    expect(inspector.textContent).toContain('Apply the model changes before generating SQL.');
+    expect(
+      container.querySelector<HTMLButtonElement>('[data-slot="canvas-relational-tree-apply"]')
+        ?.disabled
+    ).toBe(true);
+    expect(inspector.querySelector('[data-slot="canvas-model-sql-generate"]')).not.toBeNull();
     await clickWorkbenchElement(`${outputInspector} [data-slot="canvas-relational-collapse"]`);
     expect(container.querySelector(outputInspector)).toBeNull();
     expect(container.querySelector(operationEditor)).toBe(originalEditor);
@@ -103,6 +107,15 @@ describe('Model Output in an active relational draft', () => {
     const unavailable = container.querySelector(`${outputInspector} [data-value="output"]`);
     expect(unavailable?.textContent).toContain(COPY.relationalTreeUnavailableMessage);
     expect(unavailable?.querySelector('[data-slot="relation-output-field"]')).toBeNull();
+    await act(async () => {
+      container
+        .querySelector(`${outputInspector} [data-slot="canvas-operation-sql-tab"]`)!
+        .dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }));
+    });
+    expect(container.querySelector(outputInspector)?.textContent).toContain(
+      'Apply the model changes before generating SQL.'
+    );
+    expect(container.querySelector('[data-slot="canvas-model-sql-generate"]')).toBeNull();
     expect(projectTransformSql).not.toHaveBeenCalled();
     expect(apply).not.toHaveBeenCalled();
   });

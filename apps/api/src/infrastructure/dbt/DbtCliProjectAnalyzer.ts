@@ -18,6 +18,10 @@ import type { DbtAnalysisMeasurement, DbtAnalysisWork } from './dbtAnalysisResul
 import { DbtAnalysisReuse } from './dbtAnalysisReuse.js';
 import { NODE_DBT_PROCESS_RUNNER, type DbtProcessRunner } from './dbtAnalyzerProcess.js';
 import {
+  DbtCompiledAnalysisCache,
+  type DbtCompiledAnalysisCacheOptions,
+} from './dbtCompiledAnalysisCache.js';
+import {
   DEFAULT_DBT_PROJECT_SOURCE_LIMITS,
   hashDbtProjectSource,
 } from './dbtProjectSourceSnapshot.js';
@@ -38,6 +42,7 @@ export type DbtCliProjectAnalyzerOptions = Readonly<{
   now?: () => Date;
   maxCachedAnalyses?: number;
   maxCachedAnalysisBytes?: number;
+  compiledCache?: DbtCompiledAnalysisCacheOptions;
   onAnalysis?: (measurement: DbtAnalysisMeasurement) => void;
 }>;
 
@@ -48,11 +53,13 @@ export class DbtCliProjectAnalyzer
   private readonly onAnalysis: DbtCliProjectAnalyzerOptions['onAnalysis'];
 
   public constructor(options: DbtCliProjectAnalyzerOptions) {
+    const workspaceFilesRoot = path.resolve(options.workspaceFilesRoot);
+    const dbtExecutable = options.dbtExecutable ?? 'dbt';
     this.runtime = {
-      workspaceFilesRoot: path.resolve(options.workspaceFilesRoot),
+      workspaceFilesRoot,
       profilesDirectory:
         options.profilesDirectory === undefined ? null : path.resolve(options.profilesDirectory),
-      dbtExecutable: options.dbtExecutable ?? 'dbt',
+      dbtExecutable,
       timeoutMs: options.timeoutMs ?? 30_000,
       maxOutputBytes: options.maxOutputBytes ?? 1_000_000,
       sourceLimits: {
@@ -66,6 +73,15 @@ export class DbtCliProjectAnalyzer
       processEnvironment: options.processEnvironment ?? process.env,
       now: options.now ?? (() => new Date()),
       reuse: new DbtAnalysisReuse(options.maxCachedAnalyses, options.maxCachedAnalysisBytes),
+      ...(options.compiledCache === undefined
+        ? {}
+        : {
+            compiledCache: new DbtCompiledAnalysisCache({
+              ...options.compiledCache,
+              workspaceFilesRoot,
+              dbtExecutable,
+            }),
+          }),
     };
     this.onAnalysis = options.onAnalysis;
   }

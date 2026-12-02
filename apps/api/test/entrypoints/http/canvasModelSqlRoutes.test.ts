@@ -73,7 +73,7 @@ describe('Model SQL HTTP queries', () => {
     });
     expect(result.statusCode).toBe(422);
     expect(result.json().error).toMatchObject({
-      reason: 'invalid_model',
+      reason: 'workspace_sql_required',
       details: {
         requestId: expect.any(String),
         diagnostics: [

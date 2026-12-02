@@ -110,6 +110,10 @@ export function useSqlWorksheetPort(): ISqlWorksheetPort {
   return useRequiredAppServicesContext().sqlWorksheet;
 }
 
+export function useOptionalSqlWorksheetPort(): ISqlWorksheetPort | undefined {
+  return useContext(AppServicesContext)?.sqlWorksheet;
+}
+
 export function useWorksheetCanvasModelQuery(): IWorksheetCanvasModelQueryPort {
   return useRequiredAppServicesContext().worksheetCanvasModelQuery;
 }

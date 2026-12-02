@@ -1,4 +1,7 @@
 /** Owned concern: compile operation, selection and target isolation using the unchanged native-analysis fixture. */
+import { mkdir, readdir, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import type { DbtProjectAnalysis } from '../../../src/application/ports/dbtProjectAnalysis.js';
@@ -17,6 +20,39 @@ describe('native dbt analysis reuse compile operation, selection and target isol
   });
   afterEach(async () => {
     await fixture.dispose();
+  });
+
+  it('restores compile evidence across analyzers and replaces corrupt or incompatible entries', async () => {
+    const directory = path.join(fixture.root, 'cache');
+    await mkdir(directory, { mode: 0o700 });
+    const executable = path.join(fixture.root, 'dbt');
+    await writeFile(executable, 'native launcher fixture');
+    const input = {
+      ...fixture.input,
+      operation: { kind: 'compile' as const, selectors: ['orders'] },
+    };
+    const compile = (runtimeSha256 = 'a'.repeat(64)): Promise<DbtProjectAnalysis> =>
+      fixture
+        .analyzer({
+          dbtExecutable: executable,
+          compiledCache: { directory, runtimeSha256 },
+        })
+        .analyze(input);
+
+    const first = await compile();
+    expect(await compile()).toEqual(first);
+    expect(fixture.run).toHaveBeenCalledTimes(1);
+    const entries = await readdir(directory);
+    expect(entries).toHaveLength(1);
+    await writeFile(path.join(directory, entries[0]!), 'corrupt');
+    expect((await compile()).analysisSha256).toBe(first.analysisSha256);
+    expect(fixture.run).toHaveBeenCalledTimes(2);
+    await compile();
+    expect(fixture.run).toHaveBeenCalledTimes(2);
+    await compile('b'.repeat(64));
+    await fixture.writeSource('models/clients.sql', 'select 2 as client_id');
+    await compile('b'.repeat(64));
+    expect(fixture.run).toHaveBeenCalledTimes(4);
   });
 
   it('partitions native compilation reuse by execution target', async () => {

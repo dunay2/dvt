@@ -1,18 +1,23 @@
-/** Inspect the terminal producer of an active draft without publishing or compiling it. */
+/** Inspect the terminal producer and show SQL from the applied output when current. */
 import { indexSubstraitRelations } from '@dvt/substrait-analysis';
 import { useMemo, type ComponentProps } from 'react';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
 import { CanvasModelOutputInspector } from './CanvasModelOutputInspector';
+import { CanvasModelSqlOutput } from './CanvasModelSqlOutput';
 import { resolveCanvasViewCopy } from './canvasCopyCatalog';
 import { CanvasOperationInspectorTabs } from './CanvasRelationalTreeEditorFrame';
 import { buildCanvasRelationalTreeRelation } from './canvasRelationalTreeRelationProjection';
 import type { CanvasRelationalTreeNode } from './canvasRelationalTreeProjection';
 import type { CanvasRelationalTreeAuthoringDto } from './canvasRelationalTreeAuthoringView';
 import { resolveCanvasStagedProducerDocument } from './canvasStagedOperationDocument';
+import type { CanvasTransformSqlQueryBinding } from '../../ports/canvasTransformSql';
+import type { CanvasRelationalTreeSqlInspection } from './canvasRelationalTreeSessionActionsModel';
 
 export function CanvasDraftModelOutputInspector({
   data,
   canonicalRoot,
+  codeProjection,
+  sqlInspection,
   ...inspector
 }: Omit<
   ComponentProps<typeof CanvasModelOutputInspector>,
@@ -21,8 +26,11 @@ export function CanvasDraftModelOutputInspector({
   Readonly<{
     data: CanvasRelationalTreeAuthoringDto;
     canonicalRoot: CanvasRelationalTreeNode | null;
+    codeProjection?: CanvasTransformSqlQueryBinding;
+    sqlInspection: CanvasRelationalTreeSqlInspection;
   }>): JSX.Element {
   const language = useApplicationLanguageStore((state) => state.language);
+  const copy = resolveCanvasViewCopy(language);
   const { outputRelationId, draft, stagedOperations, pendingSources } = data;
   const terminal = useMemo(() => {
     if (outputRelationId == null) return { root: null };
@@ -45,6 +53,12 @@ export function CanvasDraftModelOutputInspector({
     terminal.document == null
       ? undefined
       : { binding: data.analysisBinding, document: terminal.document };
+  const sqlMessages = {
+    unapplied: copy.inspectorModelSqlApplyHint,
+    blocked: copy.inspectorModelSqlPendingHint,
+    saving: copy.savingDraftLabel,
+    unavailable: copy.inspectorModelSqlNoAppliedOutput,
+  };
   return (
     <CanvasOperationInspectorTabs>
       <CanvasModelOutputInspector
@@ -53,7 +67,18 @@ export function CanvasDraftModelOutputInspector({
         root={terminal.root}
         draftAnalysis={draftAnalysis}
         editable={false}
-        sqlOutput={<output>{resolveCanvasViewCopy(language).inspectorModelSqlApplyHint}</output>}
+        sqlOutput={
+          sqlInspection === 'saved' ? (
+            <CanvasModelSqlOutput
+              transformNode={data.transformNode}
+              nodes={data.nodes}
+              edges={data.edges}
+              codeProjection={codeProjection}
+            />
+          ) : (
+            <output>{sqlMessages[sqlInspection]}</output>
+          )
+        }
       />
     </CanvasOperationInspectorTabs>
   );

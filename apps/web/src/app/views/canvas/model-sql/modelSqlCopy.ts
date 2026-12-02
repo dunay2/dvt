@@ -23,7 +23,7 @@ const en = {
   valid: 'Valid',
   inputs: 'Inputs',
   noInputs: 'Connect a Source or Model on the canvas to prepare SQL inputs.',
-  hint: 'Use published Model names or a connected Source’s logical or physical name.',
+  hint: 'Execute a PostgreSQL SELECT. Generate Model uses published inputs and supported operations.',
   unsupported:
     'Initial profile: SELECT fields, aliases, joins, filters, ordering and limits. Functions, aggregation and CTEs are not yet representable.',
   tooLong:
@@ -89,7 +89,7 @@ const es: ModelSqlCopy = {
   valid: 'Válido',
   inputs: 'Entradas',
   noInputs: 'Conecta una fuente o un modelo en el canvas para preparar las entradas SQL.',
-  hint: 'Usa el nombre lógico o físico de una entrada preparada. Generar modelo valida y aplica el SQL.',
+  hint: 'Ejecuta un SELECT de PostgreSQL. Generar modelo usa entradas publicadas y operaciones admitidas.',
   unsupported:
     'Perfil inicial: SELECT de campos, alias, joins, filtros, ordenación y límites. Todavía no se representan funciones, agregaciones ni CTE.',
   tooLong: 'El SQL supera la longitud admitida. Se conserva tu texto; redúcelo antes de continuar.',

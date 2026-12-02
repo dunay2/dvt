@@ -1,4 +1,9 @@
 /** Prove published source isolation before any consuming operation. */
+import {
+  Type_Nullability,
+  TypeSchema,
+} from '@buf/substrait_substrait.bufbuild_es/substrait/type_pb.js';
+import { create } from '@bufbuild/protobuf';
 import { deriveSubstraitSchemas } from '@dvt/substrait-analysis';
 import { describe, expect, it } from 'vitest';
 
@@ -16,6 +21,43 @@ import {
 } from './modelSqlSource.fixture.js';
 
 describe('Model SQL source publication', () => {
+  it('recovers the exact int4 type of a saved physical field', () => {
+    const input = modelSqlContext().inputs[0]!;
+    const columns = [
+      ...input.columns,
+      { id: 'customer_id', name: 'customer_id', type: sourceFieldType(null, false) },
+    ];
+    const old = compileModelSqlSource(sqlSelect([sqlTarget(sqlField('client_id'))]), {
+      inputs: [{ ...input, columns }],
+    }).document;
+    const read = firstRead(old);
+    const type = create(TypeSchema, {
+      kind: { case: 'i32', value: { nullability: Type_Nullability.REQUIRED } },
+    });
+    const currentInput = {
+      ...input,
+      columns: [...input.columns, { ...columns[2]!, type }],
+      retainedRead: read,
+    };
+    const { document } = compileModelSqlSource(
+      sqlSelect([sqlTarget(sqlField('customer_id'))], undefined, {
+        whereClause: { NullTest: { arg: sqlField('customer_id'), nulltesttype: 'IS_NOT_NULL' } },
+      }),
+      { currentDocument: old, inputs: [currentInput] }
+    );
+    const next = firstRead(document);
+    const analysis = deriveSubstraitSchemas(document);
+    expect(next.binding).toEqual(read.binding);
+    expect(next.fields).toEqual(read.fields);
+    expect(analysis.schemas.get(analysis.index.rootId)?.[0]?.type.kind).toMatchObject({
+      case: 'i32',
+      value: { nullability: Type_Nullability.REQUIRED },
+    });
+    expect(
+      deriveSubstraitSchemas(old).schemas.get(read.binding.relationId)?.[2]?.type.kind.case
+    ).toBe('unbound');
+  });
+
   it('retains an exact Read while projecting only its published subset before filtering', () => {
     const context = modelSqlContext();
     const original = context.inputs[0]!;

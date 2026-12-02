@@ -12,6 +12,7 @@ import type {
   ModelSqlFailureDetails,
 } from '../../../ports/canvasModelSql';
 import type { CanonicalNode } from '../../../types/canonical';
+import type { ISqlWorksheetPort } from '../../../ports/sqlWorksheet';
 import type { CanvasModelPreviewPreparation } from '../canvasDraftLifecycle.types';
 import type {
   CanvasRelationalTreeAuthoringContract,
@@ -27,6 +28,7 @@ import {
 } from './modelSqlDraftState';
 import { compileWithCurrentModelSqlContext, useModelSqlAnalysis } from './useModelSqlAnalysis';
 import { applyModelSqlProposal, useModelSqlApplyCommand } from './modelSqlApplyCommand';
+import { executeModelSql } from './modelSqlExecution';
 
 function hasCanvasModelSqlVisualConflict(
   visual: React.RefObject<CanvasRelationalTreeWorkbenchHandle>,
@@ -52,6 +54,7 @@ export function useCanvasModelSql(
     revision: string;
     open: boolean;
     query?: ICanvasModelSqlQueryPort;
+    workspace?: ISqlWorksheetPort;
     authoring?: CanvasRelationalTreeAuthoringContract;
     visual: React.RefObject<CanvasRelationalTreeWorkbenchHandle>;
     preparePreview?: CanvasModelPreviewPreparation;
@@ -133,15 +136,19 @@ export function useCanvasModelSql(
         });
         if (action === 'execute') {
           args.onOpenData();
-          const result = await args.query!.preview(
-            {
+          const result = await executeModelSql({
+            input: {
               ...input(context),
               schemaVersion: 'canvas-transform-sql-draft-data-sample.v1',
               limit: 20,
             },
-            signal
-          );
-          if (current()) dispatch({ type: 'data', sql, result });
+            context,
+            query: args.query!,
+            workspace: args.workspace,
+            signal,
+          });
+          if (current())
+            dispatch({ type: 'data', data: { sql, contextSha256: context.contextSha256, result } });
           return null;
         }
         const compile = (context: ModelSqlContextResponse) =>
@@ -197,8 +204,7 @@ export function useCanvasModelSql(
     dirty: hasModelSqlChanges(state),
     staleData:
       state.data != null &&
-      (state.data.sql !== state.sql ||
-        state.data.result.contextSha256 !== state.context?.contextSha256),
+      (state.data.sql !== state.sql || state.data.contextSha256 !== state.context?.contextSha256),
     setSql: (sql: string) => {
       if (command.isApplying()) return;
       if (latest.current.pending !== 'context') request.cancel();

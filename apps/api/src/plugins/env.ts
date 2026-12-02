@@ -17,6 +17,11 @@ const projectWorkspaceSettings = {
   DVT_GITHUB_APP_TENANT_INSTALLATIONS: optionalSetting,
   DVT_DBT_ANALYZER_BIN: z.string().trim().min(1).default('dbt'),
   DVT_DBT_ANALYZER_PROFILES_DIR: optionalSetting,
+  DVT_DBT_ANALYZER_CACHE_DIR: optionalSetting,
+  DVT_DBT_ANALYZER_RUNTIME_SHA256: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/u)
+    .optional(),
   DVT_DBT_ANALYZER_TIMEOUT_MS: z.coerce.number().int().positive().default(30000),
   DVT_DBT_ANALYZER_MAX_OUTPUT_BYTES: z.coerce.number().int().positive().default(1000000),
   DVT_DBT_EXECUTION_ADAPTER: optionalSetting,

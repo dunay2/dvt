@@ -7,6 +7,7 @@ import { afterEach, expect, vi } from 'vitest';
 import {
   TRANSFORM_DATA_SAMPLE_CONTRACT_VERSION,
   TransformSqlDraftDataSampleResponseSchema,
+  type ExecuteWorkspaceSqlRequest,
   type ModelSqlCompilationRequest,
 } from '@dvt/contracts';
 import { sha256HexUtf8 } from '@dvt/crypto';
@@ -21,6 +22,7 @@ import type {
 } from '../canvasRelationalTreeWorkbench.types';
 import { CanvasModelSqlPanel } from './CanvasModelSqlPanel';
 import { modelSqlContext as context, proposal } from './modelSqlProtocol.test-fixtures';
+import { buildSqlWorksheetTestResponse } from '../../sql/sqlWorksheet.test-fixtures';
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
@@ -74,9 +76,16 @@ export async function mount(captureGeneratedLayout?: CanvasModelLayoutCapture) {
     ),
   };
   const onOpenData = vi.fn();
+  const sqlWorksheet = {
+    execute: vi.fn(async (input: ExecuteWorkspaceSqlRequest) =>
+      buildSqlWorksheetTestResponse(input)
+    ),
+    listHistory: vi.fn(),
+    getExecution: vi.fn(),
+  };
   const render = (revision = 'r1') =>
     root!.render(
-      <AppServicesProvider overrides={{ canvasModelSqlQuery: query }}>
+      <AppServicesProvider overrides={{ canvasModelSqlQuery: query, sqlWorksheet }}>
         <CanvasModelSqlPanel
           ref={ref}
           panelId="sql-panel"
@@ -109,7 +118,7 @@ export async function mount(captureGeneratedLayout?: CanvasModelLayoutCapture) {
       fireEvent.click(getByRole(container, 'button', { name }));
     });
   };
-  return { ref, visual, query, onApplyNodeDraft, onOpenData, type, click, render };
+  return { ref, visual, query, sqlWorksheet, onApplyNodeDraft, onOpenData, type, click, render };
 }
 function documentElement() {
   const element = globalThis.document.createElement('div');

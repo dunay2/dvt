@@ -56,6 +56,22 @@ explicit SQL-draft POST variant recompiles the proposal against the protected
 context, renders canonical SQL and uses the existing bounded read-only probe.
 SQL never enters URLs. Execute calls neither Apply, save, Publisher nor Run.
 
+The same editor accepts direct PostgreSQL SELECTs such as the expanded SQL
+copied from a JOIN inspector ([#4042](https://github.com/dunay2/dvt/issues/4042)).
+When a structurally admitted statement cannot compile as Model SQL and uses
+no prepared logical relation name, the preview identifies it as eligible for
+workspace SQL execution. The editor sends the original text to
+`ExecuteWorkspaceSql` on the connection from the current Model context. That
+command owns the independent execution permission, bounded read-only transaction
+and history. It returns its own execution receipt to the Data panel.
+Statements that name a prepared logical input retain Model input semantics.
+Local WITH aliases are resolved in their PostgreSQL scope before comparing
+relation names to the prepared inputs. Nonrecursive definitions can see earlier
+siblings and recursive definitions can see every sibling. Nested aliases leave
+the containing query's namespace intact.
+Syntax, stale context, authorization, ambiguity and provider failures are
+terminal for that attempt. Validate and Generate use only the Model compiler.
+
 Generate uses the existing `onApplyNodeDraft` command, dependency rejection,
 autosave and revision CAS. No second persistence controller, raw-SQL execution
 service, connection configuration or warehouse migration is introduced.
@@ -131,6 +147,14 @@ A saved consumer Read may recover a formerly unbound field as a published
 decimal when the producer field identity is still the same. Explicitly
 replacing a missing field requires an exact match to its retained type.
 Other fields in that Read may still recover their own published decimals.
+
+For a physical PostgreSQL Source, SQL authoring maps `integer` (`int4`) to
+Substrait `i32` with the published nullability. It can project the field and
+test it for NULL. The compiler can recover a previously unbound field of the
+same authorized Read from that physical publication, including when compiling
+the inspector SQL for a saved Model. A known type mismatch still rejects the
+proposal, including for fields the query does not use. Validation and preview
+leave the saved Read and its revision intact. See [#4037](https://github.com/dunay2/dvt/issues/4037).
 
 The compile and preview adapters preserve the compiler's diagnostics across
 HTTP. The editor identifies the cause, marks a reported source range and exposes
@@ -230,6 +254,17 @@ SQL from the protected context. The inspector shows the same source. Selecting
 the database execution view requests the physical projection and exposes its
 original SQL, readable SQL and simplification details. The two views reuse
 the current draft revision. A read-only host offers the physical projection.
+
+The visual session's presentation model projects its save controls and SQL
+inspection from the same transaction snapshot. While Apply is in flight, it
+shows the saving state. Pending changes prompt to apply when Apply is enabled
+and to complete editing while it is blocked. A clean session can inspect SQL
+when its terminal matches the applied output. A clean draft without a matching
+applied terminal reports that the output has no applied SQL.
+When the contextual SQL editor is already open, the model view
+shows the prepared SQL from that editor's current context immediately. See
+[#4040](https://github.com/dunay2/dvt/issues/4040).
+
 SQL results use the existing compact sample grid: search and actions precede
 rows, with identity, counts and LIVE provenance in the footer. Revision and
 execution semantics remain available in its disclosure. No additional heading,

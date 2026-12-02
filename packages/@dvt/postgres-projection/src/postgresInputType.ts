@@ -13,10 +13,21 @@ import {
 } from './substraitColumnFunctionCatalog.js';
 import type { DvtSubstraitJoinDataType } from './substraitJoinReadModel.js';
 
+type PostgresSourceDataType = DvtSubstraitJoinDataType | 'i32';
+
+export function resolvePostgresSourceDataType(physicalType: string): PostgresSourceDataType | null {
+  const normalized = normalizeProjectionDataType(physicalType);
+  if (normalized === 'integer' || normalized === 'int4') return 'i32';
+  return resolveJoinDataType(normalized);
+}
+
 export function resolvePostgresInputDataType(
   physicalType: string
 ): DvtSubstraitJoinDataType | null {
-  const normalized = normalizeProjectionDataType(physicalType);
+  return resolveJoinDataType(normalizeProjectionDataType(physicalType));
+}
+
+function resolveJoinDataType(normalized: string): DvtSubstraitJoinDataType | null {
   if (STRING_DATA_TYPES.has(normalized)) return 'string';
   if (TIMESTAMPTZ_DATA_TYPES.has(normalized)) return 'precisionTimestampTz';
   if (normalized === 'bool' || normalized === 'boolean') return 'bool';
@@ -25,15 +36,13 @@ export function resolvePostgresInputDataType(
   return normalized === 'precisiontimestamptz' ? 'precisionTimestampTz' : null;
 }
 
-export function sourceFieldType(
-  dataType: DvtSubstraitJoinDataType | null,
-  nullable: boolean
-): Type {
+export function sourceFieldType(dataType: PostgresSourceDataType | null, nullable: boolean): Type {
   if (dataType === null) return create(TypeSchema, { kind: { case: 'unbound', value: {} } });
   const nullability = nullable ? Type_Nullability.NULLABLE : Type_Nullability.REQUIRED;
-  const builders: Record<DvtSubstraitJoinDataType, () => Type> = {
+  const builders: Record<PostgresSourceDataType, () => Type> = {
     string: () => create(TypeSchema, { kind: { case: 'string', value: { nullability } } }),
     bool: () => create(TypeSchema, { kind: { case: 'bool', value: { nullability } } }),
+    i32: () => create(TypeSchema, { kind: { case: 'i32', value: { nullability } } }),
     i64: () => create(TypeSchema, { kind: { case: 'i64', value: { nullability } } }),
     fp64: () => create(TypeSchema, { kind: { case: 'fp64', value: { nullability } } }),
     precisionTimestampTz: () =>

@@ -73,9 +73,12 @@ const CanvasRelationalTreeWorkbenchSession = forwardRef<
     session: sessionHandle,
     onSelect: model.selectRelation,
   });
+  const appliedRootId = model.projection?.root.relationId;
   const sessionActions = useCanvasRelationalTreeSessionActions({
     active: model.session.active,
     session: sessionHandle,
+    hasAppliedOutput: appliedRootId != null && appliedRootId === model.session.output.relationId,
+    workspaceActive: props.active,
     navigation,
     copy,
   });
@@ -138,6 +141,7 @@ const CanvasRelationalTreeWorkbenchSession = forwardRef<
                       onSelectRelation={navigation.select}
                       modelOutput={modelOutput}
                       codeProjection={props.codeProjection}
+                      sqlInspection={sessionActions.model.sqlInspection}
                     />
                   </CanvasModelCompositionDropSurface>
                 </CanvasOperationInspectorTabs>

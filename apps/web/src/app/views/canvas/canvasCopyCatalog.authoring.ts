@@ -156,6 +156,8 @@ export const canvasViewAuthoringCopyByKey = {
   inspectorModelSqlIdleMessage: 'Generate SQL for the applied model when you need it.',
   inspectorModelSqlUnavailableMessage: 'SQL generation is unavailable in this workspace.',
   inspectorModelSqlApplyHint: 'Apply the model changes before generating SQL.',
+  inspectorModelSqlPendingHint: 'Finish the pending edit to inspect SQL.',
+  inspectorModelSqlNoAppliedOutput: 'This output does not have applied SQL yet.',
   inspectorDbtCardTitle: 'dbt export',
   inspectorDbtPackageLabel: 'Package',
   inspectorDbtSourceLabel: 'Source',
