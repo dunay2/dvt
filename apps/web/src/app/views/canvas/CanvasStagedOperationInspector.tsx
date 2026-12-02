@@ -1,5 +1,6 @@
 /** Route a selected staged operation to its specific property editor. */
 import { useMemo, useState, type ReactElement } from 'react';
+import { Button } from '../../components/ui/button';
 import type { SubstraitDocument } from '@dvt/substrait-analysis';
 import type { CanonicalNode } from '../../types/canonical';
 import { CanvasStagedCompositionInspector } from './CanvasStagedCompositionInspector';
@@ -191,15 +192,17 @@ function CanvasStagedOperationProperties({
             />
           ) : null}
           {blocker?.inputFields == null ? (
-            <button
+            <Button
               type="button"
+              size="sm"
+              variant="outline"
+              className="text-xs"
               data-slot="canvas-staged-operation-reconfigure"
-              className={styles.reconfigure}
               disabled={recovery.disabled}
               onClick={() => setRejected(!onReconfigure())}
             >
               {recovery.action}
-            </button>
+            </Button>
           ) : (
             <CanvasPendingJoinFieldPicker
               action={recovery.action}

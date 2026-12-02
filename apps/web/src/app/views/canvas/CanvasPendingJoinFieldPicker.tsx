@@ -1,5 +1,6 @@
 /** Inspect the explicit pair when a staged JOIN has no executable predicate. */
 import { useId, useState } from 'react';
+import { Button } from '../../components/ui/button';
 import type { resolveCanvasSemanticEditorCopy } from './canvasSemanticEditorCopy';
 import type { CanvasStagedJoinField } from './canvasStagedCompositionConfiguration';
 import { focusAfterCanvasNavigation } from './useCanvasWorkbenchFocus';
@@ -80,10 +81,12 @@ export function CanvasPendingJoinFieldPicker({
       : incompatiblePairMessage(left, right, copy);
   return (
     <>
-      <button
+      <Button
         type="button"
+        size="sm"
+        variant="outline"
+        className="text-xs"
         data-slot="canvas-staged-operation-reconfigure"
-        className={styles.reconfigure}
         aria-expanded={open}
         aria-controls={open ? id : undefined}
         onClick={() => {
@@ -92,7 +95,7 @@ export function CanvasPendingJoinFieldPicker({
         }}
       >
         {action}
-      </button>
+      </Button>
       {open ? (
         <div id={id} className={styles.fieldPicker}>
           <JoinFieldChoice

@@ -54,6 +54,21 @@ it('opens and saves a formula when the connected JOIN fields have incompatible t
   cy.get('@formulaJoin')
     .find('[data-slot="canvas-relational-join-diagnostic"]')
     .should('be.visible');
+  cy.get('[data-slot="canvas-staged-operation-input-property"] dt')
+    .first()
+    .then(($label) => {
+      const compactSize = $label.css('font-size');
+      cy.get('[data-slot="join-predicate-formula-open"]').should(
+        'have.css',
+        'font-size',
+        compactSize
+      );
+      cy.get('[data-slot="canvas-staged-operation-reconfigure"]').should(
+        'have.css',
+        'font-size',
+        compactSize
+      );
+    });
   cy.get('[data-slot="join-predicate-formula-open"]').should('be.visible').click();
   cy.get('[data-slot="join-predicate-formula"]').within(() => {
     cy.get('button[type="submit"]').should('be.disabled');
