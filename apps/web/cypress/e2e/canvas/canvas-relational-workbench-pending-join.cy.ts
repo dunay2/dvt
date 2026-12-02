@@ -77,6 +77,8 @@ it('opens and saves a formula when the connected JOIN fields have incompatible t
   cy.get('[data-slot="canvas-relational-edit"]').click();
   cy.get('[data-slot="join-predicate-formula-open"]').click();
   cy.get('[data-slot="formula-editor"] .view-lines').should('contain.text', 'UPPER');
+  cy.get('[data-slot="join-predicate-formula"]').contains('button', 'Cancel').click();
+  cy.get('[data-slot="join-predicate-formula"]').should('not.exist');
 });
 
 describe('Workbench pending binary operations', () => {
