@@ -16,15 +16,11 @@ export type DbtCompiledAnalysisCacheOptions = Readonly<{
 }>;
 
 type CacheLocation = Readonly<{ file: string; key: string }>;
+type CacheDirectory = Readonly<{ directory: string; workspaceFilesRoot: string }>;
 
 function isWithin(parent: string, child: string): boolean {
   const relative = path.relative(parent, child);
   return relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
-}
-
-function isSeparatePhysicalDirectory(requested: string, root: string, workspace: string): boolean {
-  const overlaps = isWithin(workspace, root) || isWithin(root, workspace);
-  return root === path.resolve(requested) && !overlaps;
 }
 
 function isServicePrivate(entry: Stats): boolean {
@@ -32,9 +28,10 @@ function isServicePrivate(entry: Stats): boolean {
   return uid === undefined || (entry.uid === uid && (entry.mode & 0o077) === 0);
 }
 
-async function privateCacheDirectory(directory: string, workspaceRoot: string) {
-  const [root, workspace] = await Promise.all([realpath(directory), realpath(workspaceRoot)]);
-  if (!isSeparatePhysicalDirectory(directory, root, workspace)) return undefined;
+async function privateCacheDirectory({ directory, workspaceFilesRoot }: CacheDirectory) {
+  const [root, workspace] = await Promise.all([realpath(directory), realpath(workspaceFilesRoot)]);
+  if (root !== path.resolve(directory)) return undefined;
+  if (isWithin(workspace, root) || isWithin(root, workspace)) return undefined;
   const entry = await lstat(root);
   if (entry.isDirectory() && isServicePrivate(entry)) return root;
   return undefined;
@@ -55,11 +52,7 @@ async function hashLauncher(executable: string): Promise<string | undefined> {
   }
 }
 
-function encodeEntry(key: string, payload: string): string {
-  return `${key}\n${sha256HexUtf8(payload)}\n${payload}`;
-}
-
-function decodeEntry(entry: string, key: string): string | undefined {
+function decodeEntry(entry: string, { key }: CacheLocation): string | undefined {
   const prefix = `${key}\n`;
   if (!entry.startsWith(prefix) || entry[prefix.length + 64] !== '\n') return undefined;
   const digest = entry.slice(prefix.length, prefix.length + 64);
@@ -71,18 +64,17 @@ export class DbtCompiledAnalysisCache {
   private readonly launcherSha256: Promise<string | undefined>;
 
   public constructor(
-    private readonly options: DbtCompiledAnalysisCacheOptions,
-    private readonly workspaceFilesRoot: string,
-    executable: string
+    private readonly options: DbtCompiledAnalysisCacheOptions &
+      Readonly<{ workspaceFilesRoot: string; dbtExecutable: string }>
   ) {
-    this.launcherSha256 = hashLauncher(executable);
+    this.launcherSha256 = hashLauncher(options.dbtExecutable);
   }
 
   public async read(reuseKey: string): Promise<string | undefined> {
     try {
       const location = await this.location(reuseKey);
       if (location === undefined) return undefined;
-      const { file, key } = location;
+      const { file } = location;
       const entry = await lstat(file);
       if (!isReadableEntry(entry)) return undefined;
       const handle = await open(file, 'r');
@@ -90,7 +82,7 @@ export class DbtCompiledAnalysisCache {
         const bytes = Buffer.alloc(maxSlotBytes + 1);
         const read = await handle.read(bytes, 0, bytes.length, 0);
         if (read.bytesRead > maxSlotBytes) return undefined;
-        return decodeEntry(bytes.subarray(0, read.bytesRead).toString('utf8'), key);
+        return decodeEntry(bytes.subarray(0, read.bytesRead).toString('utf8'), location);
       } finally {
         await handle.close();
       }
@@ -99,12 +91,15 @@ export class DbtCompiledAnalysisCache {
     }
   }
 
-  public async write(reuseKey: string, payload: string): Promise<void> {
+  public async write({
+    reuseKey,
+    payload,
+  }: Readonly<{ reuseKey: string; payload: string }>): Promise<void> {
     try {
       const location = await this.location(reuseKey);
       if (location === undefined) return;
       const { key, file } = location;
-      const entry = encodeEntry(key, payload);
+      const entry = `${key}\n${sha256HexUtf8(payload)}\n${payload}`;
       if (Buffer.byteLength(entry) > maxSlotBytes) return;
       const temporary = `${file}.${randomUUID()}.tmp`;
       try {
@@ -125,7 +120,7 @@ export class DbtCompiledAnalysisCache {
     if (!path.isAbsolute(directory)) return undefined;
     const launcherSha256 = await this.launcherSha256;
     if (launcherSha256 === undefined) return undefined;
-    const root = await privateCacheDirectory(directory, this.workspaceFilesRoot);
+    const root = await privateCacheDirectory(this.options);
     if (root === undefined) return undefined;
     const key = sha256HexUtf8(JSON.stringify([1, runtimeSha256, launcherSha256, reuseKey]));
     const slot = Number.parseInt(key.slice(0, 8), 16) % slotCount;

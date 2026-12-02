@@ -39,6 +39,11 @@ runtime contract; collaborators do not depend on the facade's configuration type
 | Context and eligibility collaborators                    | Effective input identity and safe reuse admission                            |
 | `DbtAnalysisReuse`                                       | Bounded sharing of in-flight work and valid results                          |
 
+An analysis request prepares its authorized project location and owns cleanup of the private
+snapshot. The prepared snapshot resolves the managed profile and evaluates reuse eligibility
+before choosing native execution or retained evidence. The cache owns the private directory
+boundary and stores each payload under its matching reuse key.
+
 Graph, selected-model and model-producer consumers call the same adapter instance through the existing application
 port. Their authorization, binding, connection and CAS checks remain independent
 on every request. An analysis grants no permission.

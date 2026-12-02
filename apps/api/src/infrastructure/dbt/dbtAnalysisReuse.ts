@@ -76,7 +76,7 @@ export class DbtAnalysisReuse {
     if (analysis.status === 'valid') {
       this.retain(key, serialized);
       if (cache !== undefined && analysis.resources.some(({ compiledSql }) => compiledSql?.trim()))
-        await cache.write(key, serialized);
+        await cache.write({ reuseKey: key, payload: serialized });
     }
     return { serialized, disposition: 'executed' };
   }

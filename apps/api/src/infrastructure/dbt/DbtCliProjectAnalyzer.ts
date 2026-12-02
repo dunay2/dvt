@@ -76,11 +76,11 @@ export class DbtCliProjectAnalyzer
       ...(options.compiledCache === undefined
         ? {}
         : {
-            compiledCache: new DbtCompiledAnalysisCache(
-              options.compiledCache,
+            compiledCache: new DbtCompiledAnalysisCache({
+              ...options.compiledCache,
               workspaceFilesRoot,
-              dbtExecutable
-            ),
+              dbtExecutable,
+            }),
           }),
     };
     this.onAnalysis = options.onAnalysis;

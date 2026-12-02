@@ -70,33 +70,11 @@ export async function analyzeDbtProjectRequest(
   const unavailableRevision = (reason: string) =>
     buildDbtAnalysisRevision(input.projectRoot, sha256HexUtf8(reason), analyzedAt);
 
-  let projectDirectory: string;
+  const location = await prepareAnalysisLocation(input, runtime, unavailableRevision);
+  if ('analysis' in location) return location.analysis;
+  const { projectDirectory, analysisRoot } = location;
   let projectRevision = unavailableRevision(`analysis:${input.projectRoot}`);
   let snapshotSemanticEvidence = EMPTY_DBT_PROJECT_SEMANTIC_EVIDENCE;
-  try {
-    projectDirectory = await resolveDbtProjectDirectory({
-      workspaceFilesRoot: runtime.workspaceFilesRoot,
-      scope: input.scope,
-      projectRoot: input.projectRoot,
-    });
-  } catch {
-    return unavailableDbtAnalysis(
-      unavailableRevision(`missing:${input.projectRoot}`),
-      'dbt_project_not_found',
-      'The dbt project is not available in the authorized workspace.'
-    );
-  }
-
-  let analysisRoot: string;
-  try {
-    analysisRoot = await mkdtemp(path.join(tmpdir(), 'dvt-dbt-analysis-'));
-  } catch {
-    return unavailableDbtAnalysis(
-      unavailableRevision(`analysis-root:${input.projectRoot}`),
-      'dbt_analyzer_unavailable',
-      'The server-managed dbt analyzer process is unavailable.'
-    );
-  }
 
   try {
     const snapshotDirectory = path.join(analysisRoot, 'project');
@@ -129,38 +107,16 @@ export async function analyzeDbtProjectRequest(
       return invalidDbtAnalysis(projectRevision, snapshotSemanticEvidence, operation.kind);
     }
 
-    const profilesDirectory = await resolveDbtProfilesDirectory(
-      runtime.workspaceFilesRoot,
-      runtime.profilesDirectory
-    );
-    if (profilesDirectory === null) {
-      return unavailableDbtAnalysis(
-        projectRevision,
-        'dbt_analyzer_profiles_unavailable',
-        'The server-managed dbt profiles directory is unavailable.',
-        snapshotSemanticEvidence
-      );
-    }
-
-    const context = await readDbtAnalysisContext(profilesDirectory, runtime.processEnvironment);
-    const snapshot: DbtSnapshotAnalysisInput = {
+    return await analyzePreparedSnapshot(runtime, projectDirectory, {
       input,
       analysisRoot,
       snapshotDirectory,
-      profilesDirectory,
       contentRevision,
       projectRevision,
       snapshotSemanticEvidence,
       environment: runtime.processEnvironment,
       work,
-    };
-    const eligible = await isDbtAnalysisReuseEligible({
-      snapshotDirectory,
-      contentRevision,
-      profileContents: context.profiles.map((profile) => profile.contents.toString('utf8')),
     });
-    if (!eligible) return await analyzeDbtSnapshot(snapshot, runtime);
-    return await analyzeReusableSnapshot({ runtime, snapshot, projectDirectory, context });
   } catch {
     return unavailableDbtAnalysis(
       projectRevision,
@@ -171,6 +127,72 @@ export async function analyzeDbtProjectRequest(
   } finally {
     await rm(analysisRoot, { recursive: true, force: true });
   }
+}
+
+async function prepareAnalysisLocation(
+  input: AnalyzeDbtProjectInput,
+  { workspaceFilesRoot }: DbtAnalysisRequestRuntime,
+  unavailableRevision: (reason: string) => ReturnType<typeof buildDbtAnalysisRevision>
+): Promise<{ projectDirectory: string; analysisRoot: string } | { analysis: DbtProjectAnalysis }> {
+  let projectDirectory: string;
+  try {
+    projectDirectory = await resolveDbtProjectDirectory({
+      workspaceFilesRoot,
+      scope: input.scope,
+      projectRoot: input.projectRoot,
+    });
+  } catch {
+    return {
+      analysis: unavailableDbtAnalysis(
+        unavailableRevision(`missing:${input.projectRoot}`),
+        'dbt_project_not_found',
+        'The dbt project is not available in the authorized workspace.'
+      ),
+    };
+  }
+
+  try {
+    const analysisRoot = await mkdtemp(path.join(tmpdir(), 'dvt-dbt-analysis-'));
+    return { projectDirectory, analysisRoot };
+  } catch {
+    return {
+      analysis: unavailableDbtAnalysis(
+        unavailableRevision(`analysis-root:${input.projectRoot}`),
+        'dbt_analyzer_unavailable',
+        'The server-managed dbt analyzer process is unavailable.'
+      ),
+    };
+  }
+}
+
+async function analyzePreparedSnapshot(
+  runtime: DbtAnalysisRequestRuntime,
+  projectDirectory: string,
+  prepared: Omit<DbtSnapshotAnalysisInput, 'profilesDirectory'>
+): Promise<DbtProjectAnalysis> {
+  const profilesDirectory = await resolveDbtProfilesDirectory(
+    runtime.workspaceFilesRoot,
+    runtime.profilesDirectory
+  );
+  if (profilesDirectory === null) {
+    return unavailableDbtAnalysis(
+      prepared.projectRevision,
+      'dbt_analyzer_profiles_unavailable',
+      'The server-managed dbt profiles directory is unavailable.',
+      prepared.snapshotSemanticEvidence
+    );
+  }
+
+  const context = await readDbtAnalysisContext(profilesDirectory, runtime.processEnvironment);
+  const snapshot = { ...prepared, profilesDirectory };
+  const eligible = await isDbtAnalysisReuseEligible({
+    snapshotDirectory: snapshot.snapshotDirectory,
+    contentRevision: snapshot.contentRevision,
+    profileContents: context.profiles.map((profile) => profile.contents.toString('utf8')),
+  });
+  return eligible
+    ? analyzeReusableSnapshot({ runtime, snapshot, projectDirectory, context })
+    : analyzeDbtSnapshot(snapshot, runtime);
 }
 
 async function analyzeReusableSnapshot(args: {
