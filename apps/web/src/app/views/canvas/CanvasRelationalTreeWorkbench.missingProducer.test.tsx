@@ -10,7 +10,7 @@ import {
   modelDependencyDocument,
 } from './canvasModelOutputDependency.test-support';
 import { applyCanvasInspectorNodeDraftWithInputsToSession } from './canvasInspectorAuthoringCommand';
-import { canvasDraftSession } from './canvasDraftSession';
+import { canvasDraftSession, type CanvasDraftSession } from './canvasDraftSession';
 import { resolveCanvasDraftNodes } from './canvasDraftNodeCatalog';
 import { analyzeCanvasRelations } from './canvasRelationalAnalysis';
 import {
@@ -30,8 +30,18 @@ import type {
 } from './canvasInspectorAuthoring.types';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
 import type { CanonicalEdge, CanonicalNode } from '../../types/canonical';
+import type { CanvasRelationalTreeAuthoringContract } from './canvasRelationalTreeWorkbench.types';
 
-async function createMissingProducerWorkbench() {
+async function createMissingProducerWorkbench(): Promise<{
+  producerId: string;
+  replacement: CanonicalNode;
+  initial: CanvasDraftSession;
+  apply: CanvasRelationalTreeAuthoringContract['onApplyNodeDraft'];
+  current: () => { node: CanonicalNode; nodes: CanonicalNode[]; edges: CanonicalEdge[] };
+  render: () => Promise<void>;
+  missingReadId: string;
+  workspace: () => CanvasDraftSession;
+}> {
   const graph = await createModelOutputDependencyFixture();
   const replacement = { ...graph.producer, id: 'replacement-model', name: graph.producer.name };
   const nodes = [graph.source, graph.right, replacement, graph.consumer];
@@ -106,7 +116,7 @@ async function createMissingProducerWorkbench() {
     (entry) => entry.binding.producerRef?.nodeId === graph.producer.id
   )!.binding.relationId;
   return {
-    graph,
+    producerId: graph.producer.id,
     replacement,
     initial,
     apply,
@@ -136,7 +146,7 @@ describe('Model missing producer structural repair', () => {
 
   it('keeps Cancel read-only, then explicitly replaces the missing Read, applies and reopens the JOIN', async () => {
     useApplicationLanguageStore.setState({ language: 'en' });
-    const { graph, replacement, initial, apply, current, render, missingReadId, workspace } =
+    const { producerId, replacement, initial, apply, current, render, missingReadId, workspace } =
       await createMissingProducerWorkbench();
     await render();
     expect(analyzeCanvasRelations(current()).semantic?.state).toBe('disconnected');
@@ -188,7 +198,7 @@ describe('Model missing producer structural repair', () => {
     expect(workspace()).not.toBe(initial);
     const saved = modelDependencyDocument(current().node);
     expect(
-      saved.sidecar.relations.some((binding) => binding.producerRef?.nodeId === graph.producer.id)
+      saved.sidecar.relations.some((binding) => binding.producerRef?.nodeId === producerId)
     ).toBe(false);
     expect(
       saved.sidecar.relations.some((binding) => binding.producerRef?.nodeId === replacement.id)
