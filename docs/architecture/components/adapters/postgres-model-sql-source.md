@@ -238,6 +238,17 @@ SQL from the protected context. The inspector shows the same source. Selecting
 the database execution view requests the physical projection and exposes its
 original SQL, readable SQL and simplification details. The two views reuse
 the current draft revision. A read-only host offers the physical projection.
+
+The visual session's presentation model projects its save controls and SQL
+inspection from the same transaction snapshot. While Apply is in flight, it
+shows the saving state. Pending changes prompt to apply when Apply is enabled
+and to complete editing while it is blocked. A clean session can inspect SQL
+when its terminal matches the applied output. A clean draft without a matching
+applied terminal reports that the output has no applied SQL.
+When the contextual SQL editor is already open, the model view
+shows the prepared SQL from that editor's current context immediately. See
+[#4040](https://github.com/dunay2/dvt/issues/4040).
+
 SQL results use the existing compact sample grid: search and actions precede
 rows, with identity, counts and LIVE provenance in the footer. Revision and
 execution semantics remain available in its disclosure. No additional heading,

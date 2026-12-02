@@ -22,6 +22,17 @@ vi.mock('../../components/monaco/MonacoCodeViewer', () => ({
 
 describe('Model Output SQL inspection', () => {
   setupWorkbenchTest();
+
+  it('displays the prepared source immediately when the SQL editor is already open', () => {
+    const query = { projectTransformSql: vi.fn() };
+    const edit = vi.fn();
+    render({ canvasId: response.canvasId, query }, { onEditSql: edit, sqlOpen: true });
+    selectSqlTab();
+    expect(container.querySelector('[data-slot="canvas-model-prepared-source"]')).not.toBeNull();
+    expect(edit).not.toHaveBeenCalled();
+    expect(query.projectTransformSql).not.toHaveBeenCalled();
+  });
+
   it('shares the editor source and fetches expanded SQL only on explicit inspection', async () => {
     const query = { projectTransformSql: vi.fn().mockResolvedValue(response) };
     const edit = vi.fn();

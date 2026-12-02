@@ -169,6 +169,8 @@ export const canvasViewAuthoringCopyEs = {
   inspectorModelSqlUnavailableMessage:
     'La generación de SQL no está disponible en este espacio de trabajo.',
   inspectorModelSqlApplyHint: 'Aplica los cambios del modelo antes de generar SQL.',
+  inspectorModelSqlPendingHint: 'Completa la edición pendiente para consultar el SQL.',
+  inspectorModelSqlNoAppliedOutput: 'Esta salida aún no tiene SQL aplicado.',
   inspectorDbtCardTitle: 'Exportación dbt',
   inspectorDbtPackageLabel: 'Paquete',
   inspectorDbtSourceLabel: 'Origen',

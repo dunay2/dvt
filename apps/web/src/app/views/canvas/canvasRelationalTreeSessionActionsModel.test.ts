@@ -9,9 +9,26 @@ describe('Relational session-action Presentation Model', () => {
   const state = Object.freeze({
     active: true,
     canApply: true,
+    applying: false,
+    hasAppliedOutput: true,
     hasUnappliedChanges: true,
     applyRejection: null,
     pendingNavigation: false,
+  });
+
+  it.each([
+    [{ hasUnappliedChanges: false }, 'saved', true],
+    [{ hasUnappliedChanges: false, hasAppliedOutput: false }, 'unavailable', true],
+    [{}, 'unapplied', false],
+    [{ canApply: false }, 'blocked', true],
+    [{ canApply: false, applying: true }, 'saving', true],
+  ] as const)('projects SQL and save availability together for %j', (overrides, sql, disabled) => {
+    const model = buildCanvasRelationalTreeSessionActionsModel(
+      { ...state, ...overrides },
+      resolveCanvasViewCopy('es'),
+      'es'
+    );
+    expect(model).toMatchObject({ sqlInspection: sql, applyDisabled: disabled });
   });
 
   it('shows the Source Output rejection without inventing an Input mapping failure', () => {
@@ -38,7 +55,7 @@ describe('Relational session-action Presentation Model', () => {
         resolveCanvasViewCopy('en'),
         'en'
       )
-    ).toEqual({ kind: 'hidden' });
+    ).toMatchObject({ kind: 'hidden' });
   });
 
   it.each([

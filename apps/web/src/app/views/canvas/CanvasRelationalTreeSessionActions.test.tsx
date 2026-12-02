@@ -29,6 +29,8 @@ describe('Passive relational session actions', () => {
       {
         active: true,
         canApply,
+        applying: false,
+        hasAppliedOutput: true,
         hasUnappliedChanges: true,
         applyRejection: null,
         pendingNavigation,
@@ -72,7 +74,10 @@ describe('Passive relational session actions', () => {
     const binding = createBinding();
     act(() =>
       root.render(
-        <CanvasRelationalTreeSessionActions model={{ kind: 'hidden' }} binding={binding} />
+        <CanvasRelationalTreeSessionActions
+          model={{ kind: 'hidden', sqlInspection: 'unavailable' }}
+          binding={binding}
+        />
       )
     );
     expect(container.childElementCount).toBe(0);

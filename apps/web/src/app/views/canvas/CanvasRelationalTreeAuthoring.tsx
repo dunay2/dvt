@@ -5,6 +5,8 @@ import { CanvasRelationalTreeAuthoringTemplate } from './CanvasRelationalTreeAut
 import type { CanvasModelOutputInspectorState } from './CanvasRelationalTreeSideInspector';
 import { CanvasDraftModelOutputInspector } from './CanvasDraftModelOutputInspector';
 import { useCanvasRelationalDraftProjection } from './useCanvasRelationalDraftProjection';
+import type { CanvasTransformSqlQueryBinding } from '../../ports/canvasTransformSql';
+import type { CanvasRelationalTreeSqlInspection } from './canvasRelationalTreeSessionActionsModel';
 
 import {
   CanvasRelationalOperationDraftInspector,
@@ -12,7 +14,11 @@ import {
 } from './CanvasRelationalOperationDraftInspector';
 
 type CanvasRelationalTreeAuthoringProps = CanvasRelationalOperationDraftInspectorProps &
-  Readonly<{ modelOutput: CanvasModelOutputInspectorState }>;
+  Readonly<{
+    modelOutput: CanvasModelOutputInspectorState;
+    codeProjection?: CanvasTransformSqlQueryBinding;
+    sqlInspection: CanvasRelationalTreeSqlInspection;
+  }>;
 
 export function CanvasRelationalTreeAuthoring({
   data,
@@ -21,6 +27,8 @@ export function CanvasRelationalTreeAuthoring({
   expanded,
   onExpandedChange,
   modelOutput,
+  codeProjection,
+  sqlInspection,
   onPendingConditionChange,
   sourceOutputFieldsByRelationId,
 }: CanvasRelationalTreeAuthoringProps): JSX.Element {
@@ -94,6 +102,8 @@ export function CanvasRelationalTreeAuthoring({
             <CanvasDraftModelOutputInspector
               data={data}
               canonicalRoot={projection.projection?.root ?? null}
+              codeProjection={codeProjection}
+              sqlInspection={sqlInspection}
               copy={copy}
               onOutputChange={actions.changeDraft}
               onPendingOutputChange={modelOutput.setPending}

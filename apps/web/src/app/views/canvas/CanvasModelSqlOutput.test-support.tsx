@@ -35,11 +35,13 @@ export function render(
   {
     active = true,
     editing = false,
+    sqlOpen = false,
     relationId,
     onEditSql,
   }: {
     active?: boolean;
     editing?: boolean;
+    sqlOpen?: boolean;
     relationId?: string;
     onEditSql?: () => void;
   } = {}
@@ -53,7 +55,7 @@ export function render(
             : {
                 open: onEditSql,
                 panelId: 'model-sql-panel',
-                expanded: false,
+                expanded: sqlOpen,
                 setInspectionHost: () => undefined,
               }
         }

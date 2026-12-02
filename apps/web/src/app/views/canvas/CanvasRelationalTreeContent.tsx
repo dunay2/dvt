@@ -13,9 +13,11 @@ import type { CanvasModelOutputInspectorState } from './CanvasRelationalTreeSide
 import { CanvasRelationalFieldSelectionProvider } from './CanvasRelationalFieldSelectionProvider';
 import { CanvasRelationalOperationMenuProvider } from './operation-menu/CanvasRelationalOperationMenuContext';
 import type { CanvasTransformSqlQueryBinding } from '../../ports/canvasTransformSql';
+import type { CanvasRelationalTreeSqlInspection } from './canvasRelationalTreeSessionActionsModel';
 
 type CanvasRelationalTreeContentProps = Readonly<{
   codeProjection?: CanvasTransformSqlQueryBinding;
+  sqlInspection: CanvasRelationalTreeSqlInspection;
   model: ReturnType<typeof useCanvasRelationalTreeWorkbenchModel>;
   authoring?: CanvasRelationalTreeAuthoringContract;
   transformNode: CanonicalNode;
@@ -71,6 +73,8 @@ function CanvasRelationalTreeContentView(
         expanded={props.expanded}
         onExpandedChange={props.onExpandedChange}
         modelOutput={props.modelOutput}
+        codeProjection={props.codeProjection}
+        sqlInspection={props.sqlInspection}
         copy={props.copy}
         sourceOutputFieldsByRelationId={model.sourceOutputFieldsByRelationId}
       />

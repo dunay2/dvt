@@ -65,6 +65,7 @@ describe('Relational session-action controller', () => {
       current = useCanvasRelationalTreeSessionActions({
         active: true,
         session,
+        hasAppliedOutput: true,
         navigation,
         copy: {
           inspectorDvtRelationalApply: 'Explicit Apply',
@@ -113,13 +114,14 @@ describe('Relational session-action controller', () => {
       current = useCanvasRelationalTreeSessionActions({
         active,
         session,
+        hasAppliedOutput: true,
         navigation,
         copy: { inspectorDvtRelationalApply: 'Apply', inspectorDvtRelationalCancel: 'Cancel' },
       });
       return null;
     }
     act(() => root.render(<Host />));
-    expect(current!.model).toEqual({ kind: 'hidden' });
+    expect(current!.model).toMatchObject({ kind: 'hidden' });
     expect(current!.binding.onApply).toBe(session.apply);
     expect(current!.binding.onApplyAndNavigate).toBe(navigation.apply);
     expect(session.apply).not.toHaveBeenCalled();

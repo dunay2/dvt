@@ -23,11 +23,13 @@ type CanvasRelationalTreeSessionActionsNavigation = Readonly<{
 export function useCanvasRelationalTreeSessionActions({
   active,
   session,
+  hasAppliedOutput,
   navigation,
   copy,
 }: Readonly<{
   active: boolean;
   session: CanvasRelationalTreeWorkbenchHandle;
+  hasAppliedOutput: boolean;
   navigation: CanvasRelationalTreeSessionActionsNavigation;
   copy: Pick<
     CanvasRelationalTreeWorkbenchCopy,
@@ -43,6 +45,8 @@ export function useCanvasRelationalTreeSessionActions({
       {
         active,
         canApply: session.canApply,
+        applying: session.applying === true,
+        hasAppliedOutput,
         hasUnappliedChanges: session.hasUnappliedChanges,
         applyRejection: session.applyRejection,
         pendingNavigation: navigation.pending,

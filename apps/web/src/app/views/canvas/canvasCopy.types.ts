@@ -472,6 +472,8 @@ export type CanvasViewCopy = {
   readonly inspectorModelSqlIdleMessage: string;
   readonly inspectorModelSqlUnavailableMessage: string;
   readonly inspectorModelSqlApplyHint: string;
+  readonly inspectorModelSqlPendingHint: string;
+  readonly inspectorModelSqlNoAppliedOutput: string;
   readonly inspectorDbtCardTitle: string;
   readonly inspectorDbtPackageLabel: string;
   readonly inspectorDbtSourceLabel: string;
