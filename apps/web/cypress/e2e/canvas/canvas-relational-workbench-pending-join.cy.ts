@@ -58,6 +58,9 @@ it('opens and saves a formula when the connected JOIN fields have incompatible t
     .first()
     .then(($label) => {
       const compactSize = $label.css('font-size');
+      cy.get('[data-slot="canvas-staged-operation-input-property"] dd > span').each(($summary) =>
+        expect($summary.css('font-size')).to.equal(compactSize)
+      );
       cy.get('[data-slot="join-predicate-formula-open"]').should(
         'have.css',
         'font-size',

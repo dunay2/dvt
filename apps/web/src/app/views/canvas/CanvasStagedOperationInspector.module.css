@@ -43,7 +43,7 @@
 
 .inputLabel {
   color: var(--text-muted);
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
 }
 
 .inputValue {
@@ -54,7 +54,7 @@
   gap: 0.5rem;
   margin-top: 0.25rem;
   color: var(--text-strong);
-  font-size: 0.875rem;
+  font-size: var(--text-xs);
 }
 
 .disconnect {
