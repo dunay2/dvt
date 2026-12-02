@@ -65,6 +65,10 @@ workspace SQL execution. The editor sends the original text to
 command owns the independent execution permission, bounded read-only transaction
 and history. It returns its own execution receipt to the Data panel.
 Statements that name a prepared logical input retain Model input semantics.
+Local WITH aliases are resolved in their PostgreSQL scope before comparing
+relation names to the prepared inputs. Nonrecursive definitions can see earlier
+siblings and recursive definitions can see every sibling. Nested aliases leave
+the containing query's namespace intact.
 Syntax, stale context, authorization, ambiguity and provider failures are
 terminal for that attempt. Validate and Generate use only the Model compiler.
 

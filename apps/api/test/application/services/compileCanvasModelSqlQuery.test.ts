@@ -83,6 +83,36 @@ describe('CompileCanvasModelSql', () => {
     ['SELECT country FROM raw.absent', 'workspace_sql_required'],
     ['SELECT upper(country) FROM client', 'invalid_model'],
     ['SELECT * FROM raw.orders CROSS JOIN client', 'invalid_model'],
+    [
+      'WITH client AS (SELECT * FROM raw.orders) SELECT count(*) FROM client',
+      'workspace_sql_required',
+    ],
+    [
+      'WITH client AS (SELECT * FROM raw.orders), t AS (SELECT * FROM client) SELECT * FROM t',
+      'workspace_sql_required',
+    ],
+    ['WITH client AS (SELECT * FROM client) SELECT * FROM client', 'invalid_model'],
+    [
+      'WITH t AS (SELECT * FROM client), client AS (SELECT * FROM raw.orders) SELECT * FROM t',
+      'invalid_model',
+    ],
+    [
+      'WITH RECURSIVE t AS (SELECT * FROM client), client AS (SELECT * FROM raw.orders) SELECT * FROM t',
+      'workspace_sql_required',
+    ],
+    [
+      'SELECT * FROM (WITH client AS (SELECT * FROM raw.orders) SELECT * FROM client) AS t',
+      'workspace_sql_required',
+    ],
+    [
+      'SELECT count(*) FROM raw.orders UNION ALL (WITH client AS (SELECT * FROM raw.orders) SELECT count(*) FROM client)',
+      'workspace_sql_required',
+    ],
+    [
+      'SELECT * FROM (WITH client AS (SELECT * FROM raw.orders) SELECT * FROM client) AS t JOIN client ON true',
+      'invalid_model',
+    ],
+    ['WITH client AS (DELETE FROM raw.orders RETURNING *) SELECT * FROM client', 'invalid_model'],
     ['DELETE FROM raw.orders', 'invalid_model'],
   ])('routes only admissible independent SQL to workspace execution: %s', async (sql, code) => {
     const h = await fixture();
