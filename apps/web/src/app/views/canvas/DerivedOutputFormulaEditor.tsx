@@ -1,18 +1,121 @@
 /** Coordinate local editor gestures; the formula string remains the only draft authority. */
-import { useEffect, useId, useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { useEffect, useId, useRef, useState, type DragEvent } from 'react';
 import {
   MonacoCodeEditor,
   type MonacoCodeEditorMount,
 } from '../../components/monaco/MonacoCodeEditor';
+import { Button } from '../../components/ui/button';
 import type { CanvasSemanticEditorCopy } from './canvasSemanticEditorCopy';
 import type { FormulaSuggestion } from './canvasFormulaAssist';
 import type { DerivedOutputFormulaDragScope } from './DerivedOutputFormulaForm';
-import { DerivedOutputFormulaPalette } from './DerivedOutputFormulaPalette';
+import { DerivedOutputFormulaPalette, FormulaEditorTools } from './DerivedOutputFormulaPalette';
 import { configureFormulaEditor } from './canvasFormulaMonaco';
 import {
   CANVAS_RELATIONAL_FIELD_DRAG_TYPE,
   readCanvasRelationalFieldDrag,
 } from './canvasRelationalTreeDrag';
+
+function allowFormulaFieldDrop(event: DragEvent): void {
+  if (!event.dataTransfer.types.includes(CANVAS_RELATIONAL_FIELD_DRAG_TYPE)) return;
+  event.preventDefault();
+  event.stopPropagation();
+  event.dataTransfer.dropEffect = 'copy';
+}
+
+function findDroppedFormulaField(
+  transfer: DataTransfer,
+  scope: DerivedOutputFormulaDragScope,
+  suggestions: readonly FormulaSuggestion[]
+): FormulaSuggestion | undefined {
+  const reference = readCanvasRelationalFieldDrag(transfer);
+  if (reference?.rootId !== scope.rootId || reference.revision !== scope.revision) return;
+  const field = scope.references.find(
+    (item) => item.fieldId === reference.fieldId && item.relationId === reference.relationId
+  );
+  return suggestions.find((item) => item.kind === 'field' && item.label === field?.name);
+}
+
+function handleFormulaFieldDrop(
+  event: DragEvent,
+  options: Readonly<{
+    disabled: boolean;
+    dragScope: DerivedOutputFormulaDragScope;
+    suggestions: readonly FormulaSuggestion[];
+    onInvalidDrop: () => void;
+    insert: (suggestion: FormulaSuggestion) => void;
+  }>
+): void {
+  event.preventDefault();
+  event.stopPropagation();
+  if (options.disabled) return;
+  const suggestion = findDroppedFormulaField(
+    event.dataTransfer,
+    options.dragScope,
+    options.suggestions
+  );
+  if (suggestion == null) options.onInvalidDrop();
+  else options.insert(suggestion);
+}
+
+function insertFormulaSuggestion(
+  editor: Parameters<MonacoCodeEditorMount>[0],
+  item: FormulaSuggestion
+): void {
+  const model = editor.getModel();
+  const range = editor.getSelection();
+  if (model == null || range == null) return;
+  const start = model.getOffsetAt(range.getStartPosition());
+  const selected = model.getValueInRange(range);
+  const template =
+    item.template ??
+    `${item.text}({column}${', '.repeat(Math.max(0, (item.argumentCount ?? 1) - 1))})`;
+  const isFunction = item.kind === 'function';
+  const text = isFunction ? template.replace('{column}', selected) : item.text;
+  const cursorOffset = isFunction ? template.indexOf('{column}') + selected.length : text.length;
+  editor.pushUndoStop();
+  editor.executeEdits('formula-insert', [{ range, text, forceMoveMarkers: true }]);
+  editor.setPosition(model.getPositionAt(start + cursorOffset));
+  editor.pushUndoStop();
+  editor.focus();
+}
+
+function FormulaEditorHeading({
+  copy,
+  expanded,
+  editorId,
+  onToggle,
+}: Readonly<{
+  copy: CanvasSemanticEditorCopy['derivedOutput'];
+  expanded: boolean;
+  editorId: string;
+  onToggle: () => void;
+}>): JSX.Element {
+  const ResizeIcon = expanded ? ChevronRight : ChevronLeft;
+  const label = expanded ? copy.restoreEditorWidth : copy.expandEditor;
+  return (
+    <div className="formula-editor-heading">
+      <div className="formula-heading-label">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="size-6"
+          data-slot="formula-width-toggle"
+          aria-label={label}
+          title={label}
+          aria-expanded={expanded}
+          aria-controls={editorId}
+          onClick={onToggle}
+        >
+          <ResizeIcon aria-hidden="true" className="size-4" />
+        </Button>
+        <span>{copy.formulaLabel}</span>
+      </div>
+      <small>{copy.completionHint}</small>
+    </div>
+  );
+}
 
 export function DerivedOutputFormulaEditor({
   formula,
@@ -35,6 +138,7 @@ export function DerivedOutputFormulaEditor({
 }>): JSX.Element {
   const id = useId();
   const [ready, setReady] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const editor = useRef<Parameters<MonacoCodeEditorMount>[0] | null>(null);
   const cleanup = useRef<(() => void) | null>(null);
   useEffect(
@@ -45,71 +149,31 @@ export function DerivedOutputFormulaEditor({
     []
   );
   const insert = (item: FormulaSuggestion) => {
-    const current = editor.current;
-    const model = current?.getModel();
-    const range = current?.getSelection();
-    if (disabled || current == null || model == null || range == null) return;
-    const start = model.getOffsetAt(range.getStartPosition());
-    const selected = model.getValueInRange(range);
-    const template =
-      item.template ??
-      `${item.text}({column}${', '.repeat(Math.max(0, (item.argumentCount ?? 1) - 1))})`;
-    const text = item.kind === 'function' ? template.replace('{column}', selected) : item.text;
-    current.pushUndoStop();
-    current.executeEdits('formula-insert', [{ range, text, forceMoveMarkers: true }]);
-    current.setPosition(
-      model.getPositionAt(
-        start +
-          (item.kind === 'function' ? template.indexOf('{column}') + selected.length : text.length)
-      )
-    );
-    current.pushUndoStop();
-    current.focus();
+    if (!disabled && editor.current != null) insertFormulaSuggestion(editor.current, item);
   };
+  const insertionDisabled = disabled || !ready;
   return (
-    <div className="formula-workspace">
+    <div className="formula-workspace" data-formula-expanded={expanded}>
       <DerivedOutputFormulaPalette
         suggestions={suggestions}
         dragScope={dragScope}
         copy={copy}
-        disabled={disabled || !ready}
+        disabled={insertionDisabled}
         onInsert={insert}
       />
-      <div className="formula-editor-heading">
-        <span>{copy.formulaLabel}</span>
-        <small>{copy.completionHint}</small>
-      </div>
+      <FormulaEditorHeading
+        copy={copy}
+        editorId={id}
+        expanded={expanded}
+        onToggle={() => setExpanded((current) => !current)}
+      />
       <div
+        id={id}
         data-slot="formula-editor"
-        onDragOver={(event) => {
-          if (disabled || !event.dataTransfer.types.includes(CANVAS_RELATIONAL_FIELD_DRAG_TYPE))
-            return;
-          event.preventDefault();
-          event.stopPropagation();
-          event.dataTransfer.dropEffect = 'copy';
-        }}
-        onDropCapture={(event) => {
-          event.preventDefault();
-          event.stopPropagation();
-          if (disabled) return;
-          const reference = readCanvasRelationalFieldDrag(event.dataTransfer);
-          const field =
-            reference?.rootId === dragScope.rootId && reference.revision === dragScope.revision
-              ? dragScope.references.find(
-                  (item) =>
-                    item.fieldId === reference.fieldId && item.relationId === reference.relationId
-                )
-              : undefined;
-          const suggestion =
-            field == null
-              ? undefined
-              : suggestions.find((item) => item.kind === 'field' && item.label === field.name);
-          if (suggestion == null) {
-            onInvalidDrop();
-            return;
-          }
-          insert(suggestion);
-        }}
+        onDragOver={disabled ? undefined : allowFormulaFieldDrop}
+        onDropCapture={(event) =>
+          handleFormulaFieldDrop(event, { disabled, dragScope, suggestions, onInvalidDrop, insert })
+        }
       >
         <MonacoCodeEditor
           ariaLabel={copy.formulaLabel}
@@ -133,31 +197,12 @@ export function DerivedOutputFormulaEditor({
           }}
         />
       </div>
-      <div className="formula-tools" aria-label={copy.constantsAndOperators}>
-        {suggestions
-          .filter((item) => item.kind === 'literal')
-          .map((item) => (
-            <button
-              type="button"
-              key={item.text}
-              disabled={disabled || !ready}
-              onClick={() => insert(item)}
-              title={item.text === "''" ? copy.emptyText : undefined}
-            >
-              {item.text === "''" ? copy.emptyText : item.label}
-            </button>
-          ))}
-        {[' + ', ' - ', ' * ', ' / ', '(', ')'].map((text) => (
-          <button
-            type="button"
-            key={text}
-            disabled={disabled || !ready}
-            onClick={() => insert({ kind: 'literal', label: text, text, detail: '' })}
-          >
-            {text.trim()}
-          </button>
-        ))}
-      </div>
+      <FormulaEditorTools
+        copy={copy}
+        disabled={insertionDisabled}
+        suggestions={suggestions}
+        onInsert={insert}
+      />
     </div>
   );
 }

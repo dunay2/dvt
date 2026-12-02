@@ -1,5 +1,6 @@
 /** Route a selected staged operation to its specific property editor. */
 import { useMemo, useState, type ReactElement } from 'react';
+import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
 import type { SubstraitDocument } from '@dvt/substrait-analysis';
 import type { CanonicalNode } from '../../types/canonical';
@@ -169,8 +170,16 @@ function CanvasStagedOperationProperties({
   return (
     <aside data-slot="canvas-staged-operation-inspector" className={styles.inspector}>
       <p className={styles.eyebrow}>{copy.canvasNodeContextPropertiesLabel}</p>
-      <h2 className={styles.title}>{title}</h2>
-      <p className={styles.status}>{copy.relationalTreePendingLabel}</p>
+      <header className={styles.heading}>
+        <h2 className={styles.title}>{title}</h2>
+        <Badge
+          variant="outline"
+          className={styles.pending}
+          data-slot="canvas-staged-operation-status"
+        >
+          {copy.relationalTreePendingLabel}
+        </Badge>
+      </header>
       {recovery != null && onReconfigure != null ? (
         <div className={styles.recovery}>
           {fields != null || pendingFormula != null ? (

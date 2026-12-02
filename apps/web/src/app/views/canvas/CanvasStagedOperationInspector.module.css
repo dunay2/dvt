@@ -16,11 +16,24 @@
   text-transform: uppercase;
 }
 
+.heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
 .title {
   margin: 0;
   color: var(--text-strong);
-  font-size: 0.875rem;
+  font-size: var(--text-xs);
   font-weight: 600;
+}
+
+.pending {
+  color: var(--status-degraded);
+  border-color: color-mix(in srgb, var(--status-degraded) 45%, transparent);
+  font-size: var(--text-xs);
 }
 
 .status {

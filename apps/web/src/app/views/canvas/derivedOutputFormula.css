@@ -23,6 +23,7 @@
 }
 .formula-workspace {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.5rem;
   min-width: 0;
 }
@@ -95,6 +96,11 @@
 .formula-muted {
   color: var(--text-muted);
   font-size: 0.7rem;
+}
+.formula-heading-label {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
 }
 .formula-code-surface {
   height: 10rem;

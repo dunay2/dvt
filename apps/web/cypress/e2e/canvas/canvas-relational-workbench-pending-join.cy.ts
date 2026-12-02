@@ -30,6 +30,8 @@ import { stubWorkbenchScenario } from '../../support/relationalWorkbench/scenari
 function expectCompactJoinInspector(): void {
   const inputProperty = '[data-slot="canvas-staged-operation-input-property"]';
   const compactControls = [
+    '[data-slot="canvas-staged-operation-status"]',
+    '[data-slot="canvas-staged-operation-inspector"] header h2',
     `${inputProperty} dd > span`,
     '[data-slot="join-predicate-formula-open"]',
     '[data-slot="canvas-staged-operation-reconfigure"]',
@@ -45,11 +47,42 @@ function expectCompactJoinInspector(): void {
         );
       });
       cy.get(compactControls.join(','))
-        .should('have.length', 5)
+        .should('have.length', 7)
         .each(($control) => {
           expect($control.css('font-size')).to.equal(compactSize);
         });
     });
+}
+
+function expectPendingStatusBesideTitle(): void {
+  cy.get('[data-slot="canvas-staged-operation-status"]')
+    .should('have.text', 'Pending')
+    .should(($status) => {
+      const badge = $status[0]!.getBoundingClientRect();
+      const title = $status.siblings('h2')[0]!.getBoundingClientRect();
+      expect(badge.left).to.be.greaterThan(title.right);
+      expect(badge.top + badge.height / 2).to.be.closeTo(title.top + title.height / 2, 1);
+    });
+}
+
+function expectFormulaEditorCanWiden(): void {
+  const editor = '[data-slot="formula-editor"]';
+  const toggle = '[data-slot="formula-width-toggle"]';
+  cy.get(editor).then(($editor) => {
+    const usualWidth = $editor[0]!.getBoundingClientRect().width;
+    cy.get(toggle).should('have.attr', 'aria-expanded', 'false').click();
+    cy.get(toggle).should('have.attr', 'aria-expanded', 'true');
+    cy.get(editor).should(($wider) => {
+      expect($wider[0]).to.equal($editor[0]);
+      expect($wider[0]!.getBoundingClientRect().width).to.be.greaterThan(usualWidth);
+    });
+    cy.get(toggle).click();
+    cy.get(toggle).should('have.attr', 'aria-expanded', 'false');
+    cy.get(editor).should(($restored) => {
+      expect($restored[0]!.getBoundingClientRect().width).to.equal(usualWidth);
+    });
+    cy.get(`${editor} .view-lines`).should('contain.text', 'UPPER');
+  });
 }
 
 it('opens and saves a formula when the connected JOIN fields have incompatible types', () => {
@@ -84,6 +117,7 @@ it('opens and saves a formula when the connected JOIN fields have incompatible t
     .should('have.attr', 'aria-expanded', 'false')
     .click();
   expectCompactJoinInspector();
+  expectPendingStatusBesideTitle();
   cy.get('[data-slot="canvas-pending-join-compare-columns"]').click();
   cy.get('[data-slot="canvas-staged-join-field"]').should('have.length', 2);
   cy.get('[data-slot="join-predicate-formula-open"]').should('be.visible').click();
@@ -93,6 +127,7 @@ it('opens and saves a formula when the connected JOIN fields have incompatible t
     cy.get(editor).type('"L.customer_id" = "R.client_id"', { force: true });
     cy.get('button[type="submit"]').should('be.disabled');
     cy.get(editor).type(`{selectall}UPPER("R.client_id") = 'C-001'`, { force: true });
+    expectFormulaEditorCanWiden();
     cy.get('button[type="submit"]').should('be.enabled').click();
   });
   cy.wrap(null).should(() => expect(semanticWrites('join-transform')).to.have.length(0));
@@ -108,7 +143,7 @@ it('opens and saves a formula when the connected JOIN fields have incompatible t
   cy.get('[data-slot="canvas-relational-tree-node"][data-operator="join"]').click();
   cy.get('[data-slot="canvas-relational-edit"]').click();
   cy.get('[data-slot="join-predicate-formula-open"]').click();
-  cy.get('[data-slot="formula-editor"] .view-lines').should('contain.text', 'UPPER');
+  expectFormulaEditorCanWiden();
   cy.get('[data-slot="join-predicate-formula"]').contains('button', 'Cancel').click();
   cy.get('[data-slot="join-predicate-formula"]').should('not.exist');
 });

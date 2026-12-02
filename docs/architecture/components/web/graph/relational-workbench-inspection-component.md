@@ -108,6 +108,13 @@ failure. When two mapped inputs share an admitted connection, Edit condition
 as formula opens the shared formula editor. Cancel returns to the choices and
 the disclosure stays open while a formula is being edited.
 
+The pending operation header uses the compact inspector typography and
+displays its status badge to the right of the operation name.
+
+The formula heading can widen the Properties inspector into the graph and
+restore its usual width. Resizing keeps the same formula buffer and writes
+nothing to the Model. The wider layout follows the visible formula editor.
+
 ```text
 Connected inputs -> suggested comparison -> configured JOIN editor
 Connected inputs -> no suggested comparison -> Configure condition
