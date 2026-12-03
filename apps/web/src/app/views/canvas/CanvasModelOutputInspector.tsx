@@ -20,10 +20,8 @@ import {
   CanvasStagedAnalysisProvider,
   type CanvasStagedAnalysisBinding,
 } from './CanvasStagedAnalysisProvider';
-import {
-  CanvasRelationalTreeEditorFrame,
-  useCanvasInspectorEditing,
-} from './CanvasRelationalTreeEditorFrame';
+import { CanvasRelationalTreeEditorFrame } from './CanvasRelationalTreeEditorFrame';
+import { useCanvasInspectorEditing } from './canvasOperationInspectorPresentation';
 
 export function CanvasModelOutputInspector({
   modelName,

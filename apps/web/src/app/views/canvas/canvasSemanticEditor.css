@@ -56,3 +56,9 @@
     box-shadow: -8px 0 24px #0003;
   }
 }
+
+:is(.canvas-operation-properties, [data-slot='canvas-staged-operation-inspector']):has(
+  [data-formula-expanded='true']:not([data-state='inactive'] *)
+) {
+  width: min(44rem, max(26rem, 72%), 100%);
+}

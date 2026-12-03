@@ -10,7 +10,7 @@ import styles from './CanvasRelationalTreeInspection.module.css';
 import { CanvasRelationalTreeOperationShelf } from './CanvasRelationalTreeOperationShelf';
 import { CanvasRelationalTreeSideInspector } from './CanvasRelationalTreeSideInspector';
 import { CanvasRelationalTreeView } from './CanvasRelationalTreeView';
-import { useCanvasInspectorOutputSelection } from './CanvasRelationalTreeEditorFrame';
+import { useCanvasInspectorOutputSelection } from './canvasOperationInspectorPresentation';
 
 export function CanvasRelationalTreeInspection(
   props: ComponentProps<typeof CanvasRelationalTreeSideInspector>

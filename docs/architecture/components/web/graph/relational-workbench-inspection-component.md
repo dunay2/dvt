@@ -21,15 +21,17 @@ local edit presentation or its handoff to the existing Model transaction.
 
 ## Physical responsibilities
 
-| Surface                             | Owned concern                                               |
-| ----------------------------------- | ----------------------------------------------------------- |
-| `CanvasRelationalTreeSideInspector` | Select the one visible relational inspector                 |
-| `CanvasOperationInspectorTabs`      | Retain Model-scoped relation and tab presentation           |
-| `CanvasRelationalTreeEditorFrame`   | Present tabs, edit state and close control                  |
-| `CanvasTransformInspector`          | Inspect Transform properties and calculated outputs         |
-| `CanvasModelOutputInspector`        | Inspect final Model composition and fields                  |
-| `CanvasDraftModelOutputInspector`   | Present the current draft Output through the same inspector |
-| `CanvasModelSqlOutput`              | Explicit protected SQL projection and logical-editor entry  |
+| Surface                                | Owned concern                                               |
+| -------------------------------------- | ----------------------------------------------------------- |
+| `CanvasRelationalTreeSideInspector`    | Select the one visible relational inspector                 |
+| `CanvasOperationInspectorTabs`         | Retain Model-scoped relation and tab presentation           |
+| `CanvasRelationalTreeEditorFrame`      | Compose the inspector and route Edit and Close actions      |
+| `canvasOperationInspectorPresentation` | Retain tab selection and editing presentation per Model     |
+| `CanvasOperationInspectorPanels`       | Render tabs, panels and the selected-fields filter          |
+| `CanvasTransformInspector`             | Inspect Transform properties and calculated outputs         |
+| `CanvasModelOutputInspector`           | Inspect final Model composition and fields                  |
+| `CanvasDraftModelOutputInspector`      | Present the current draft Output through the same inspector |
+| `CanvasModelSqlOutput`                 | Explicit protected SQL projection and logical-editor entry  |
 
 These existing functions and components live under
 `apps/web/src/app/views/canvas/`. Domain analysis, command acceptance, persistence
@@ -93,6 +95,46 @@ Properties selector share `ConfigureCanvasDvtNode` and its output-field checks.
 Apply saves the working copy through `SaveWorkspaceGraphDraft`. Cancel restores
 the original type. Read-only cards and incomplete JOINs keep a passive icon.
 Keyboard focus on the type control is independent of card selection and drag.
+
+A pending JOIN with a diagnosed blocker exposes a warning on its card. The
+card and Properties read the same diagnosis for the current draft. Activating
+the warning selects that JOIN and focuses its Properties message. The warning
+disappears when the editor can configure the operation.
+Properties can disconnect either side of an incomplete JOIN through the
+existing staged connection command. Its free port accepts a replacement through
+the usual connection controls and the draft retains its explicit Apply/Cancel.
+Configure condition appears above the input cards. When there is no suggested
+comparison, it opens the available authoring choices. Compare columns shows
+the current fields and types on both sides and explains a specific comparison
+failure. When two mapped inputs share an admitted connection, Edit condition
+as formula opens the shared formula editor. Cancel returns to the choices and
+the disclosure stays open while a formula is being edited.
+
+For incompatible inputs, the formula palette lists the fields already
+described by the JOIN diagnosis. It shows the original type for fields
+outside the formula compiler's admitted types. These entries are searchable
+and the editor offers insertion and completion for admitted fields.
+
+The pending operation header uses the compact inspector typography and
+displays its status badge to the right of the operation name.
+
+The formula heading can widen the Properties inspector into the graph and
+restore its usual width. Resizing keeps the same formula buffer and writes
+nothing to the Model. The wider layout follows the visible formula editor.
+
+```text
+Connected inputs -> suggested comparison -> configured JOIN editor
+Connected inputs -> no suggested comparison -> Configure condition
+  -> compare columns or write a formula using admitted fields
+  -> boolean predicate -> ConfigureCanvasDvtNode -> Model Apply
+```
+
+The pending editor derives field ordinals from the two input schemas before a
+JOIN expression exists. It uses the same formula compiler, provider and mapped
+Input restrictions as the configured editor. Opening and cancelling leave the
+operation pending. Invalid results and changes to either input invalidate the
+submission. A valid predicate configures the working copy and the Model
+transaction owns Apply.
 
 In JOIN Output, exclusion targets the selected field identity. An imported JOIN
 can expose two fields with the same alias. Removing one may prune its forwarded

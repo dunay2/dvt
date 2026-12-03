@@ -1,10 +1,60 @@
 /** Present one card's already projected semantic detail. */
+import { ChevronDown } from 'lucide-react';
+import { useId } from 'react';
 import type { SemanticWorkbenchGraph } from './semanticWorkbenchProjection';
 import type { CanvasStagedOperation } from './canvasStagedOperation';
+import type { CanvasRelationalTreeNode } from './canvasRelationalTreeProjection';
 import { CanvasRelationalScalarTree } from './CanvasRelationalScalarTree';
 import styles from './CanvasRelationalTreeCard.module.css';
 
 export function CanvasRelationalTreeCardDetail({
+  node,
+  label,
+  graph,
+  expanded,
+  stagedOperation,
+  onToggle,
+}: Readonly<{
+  node: CanvasRelationalTreeNode;
+  label: string;
+  graph?: SemanticWorkbenchGraph;
+  expanded: boolean;
+  stagedOperation?: CanvasStagedOperation;
+  onToggle?: () => void;
+}>): JSX.Element | null {
+  const id = useId();
+  if (graph == null) return null;
+  const title = `${label}: ${node.operator.toUpperCase()}`;
+  return (
+    <>
+      {expanded ? (
+        <RelationalCardDetailBody
+          id={id}
+          relationId={node.relationId ?? undefined}
+          label={label}
+          graph={graph}
+          stagedOperation={stagedOperation}
+        />
+      ) : null}
+      {onToggle == null ? null : (
+        <button
+          type="button"
+          data-slot="canvas-relational-node-expand"
+          aria-label={`${title} · ${node.displayName ?? ''}`}
+          title={title}
+          aria-expanded={expanded}
+          aria-controls={expanded ? id : undefined}
+          onClick={onToggle}
+          className={styles.expand}
+        >
+          <ChevronDown aria-hidden="true" data-expanded={expanded} className={styles.expandIcon} />
+        </button>
+      )}
+    </>
+  );
+}
+
+function RelationalCardDetailBody({
   id,
   relationId,
   label,

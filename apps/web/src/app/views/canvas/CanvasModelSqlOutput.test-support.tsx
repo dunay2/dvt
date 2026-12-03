@@ -4,10 +4,8 @@ import { fireEvent } from '@testing-library/dom';
 import { TransformSqlProjectionResponseSchema } from '@dvt/contracts';
 import type { CanvasTransformSqlQueryBinding } from '../../ports/canvasTransformSql';
 import { CanvasModelSqlOutput } from './CanvasModelSqlOutput';
-import {
-  CanvasOperationInspectorTabs,
-  CanvasRelationalTreeEditorFrame,
-} from './CanvasRelationalTreeEditorFrame';
+import { CanvasRelationalTreeEditorFrame } from './CanvasRelationalTreeEditorFrame';
+import { CanvasOperationInspectorTabs } from './canvasOperationInspectorPresentation';
 import { container, root } from './CanvasRelationalTreeWorkbench.test-support';
 import {
   occurrenceGraph,

@@ -2,7 +2,7 @@
 import { FieldInclusionToggle } from '../../components/inspector/FieldInclusionToggle';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
 import { resolveCanvasSemanticEditorCopy } from './canvasSemanticEditorCopy';
-import { useCanvasOutputPresentation } from './CanvasRelationalTreeEditorFrame';
+import { useCanvasOutputPresentation } from './canvasOperationInspectorPresentation';
 
 export type SourceOccurrenceOutputField = Readonly<{
   id: string;

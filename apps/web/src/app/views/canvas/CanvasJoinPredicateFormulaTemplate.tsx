@@ -32,6 +32,7 @@ export function CanvasJoinPredicateFormulaTemplate(
           type="button"
           size="sm"
           variant="ghost"
+          className="text-xs"
           data-slot="join-predicate-formula-open"
           disabled={props.editDisabled}
           onClick={props.onEdit}

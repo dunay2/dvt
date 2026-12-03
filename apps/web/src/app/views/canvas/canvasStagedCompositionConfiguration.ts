@@ -31,7 +31,7 @@ import { resolveCanvasStagedProducerDocument } from './canvasStagedOperationDocu
 import type { PendingSourceOccurrence } from './relational-source-occurrence/pendingSourceOccurrence';
 import { rebindCanvasUnionComposition } from './canvasRetainedUnionComposition';
 
-type CompositionGraph = [
+export type CompositionGraph = [
   inputs: readonly CanvasDvtCompositionInput[],
   sources: readonly PendingSourceOccurrence[],
   operations: readonly CanvasStagedOperation[],
@@ -43,7 +43,7 @@ type MergedOperands = ReturnType<typeof mergePreparedCanvasCompositionOperands>;
 function buildCompositionRoot(
   operation: CanvasStagedOperation,
   merged: MergedOperands,
-  predicate: ReturnType<typeof suggestCanvasJoinPredicate>
+  predicate: Parameters<typeof createCanonicalComposition>[0]['predicate']
 ) {
   if (operation.configurationDocument != null)
     return rebindCanvasUnionComposition(operation, merged);
@@ -82,30 +82,39 @@ function resolveCompositionDocuments(
 }
 
 type ConnectionIssue = Extract<CanvasCompositionConnection, { state: 'unavailable' }>['reason'];
+export type CanvasStagedJoinField = Readonly<{
+  id: string;
+  name: string;
+  dataType: string | null;
+}>;
+
 export type CanvasStagedJoinBlocker = Readonly<{
   reason: ConnectionIssue | 'incompatible-fields' | 'invalid-inputs';
   inputSummaries?: readonly string[];
+  inputFields?: readonly (readonly CanvasStagedJoinField[])[];
 }>;
 
 function describeOperandTypes(
   { root, schema }: ReturnType<typeof readCanvasCompositionOperand>,
   inputs: readonly CanvasDvtCompositionInput[]
-): string {
+) {
   const physical = resolveCanvasCompositionInput(root.binding, inputs);
   const catalogTypes = new Map(physical?.fields.map((field) => [field.name, field.dataType]));
-  const types = new Set(
-    root.fields
-      .filter((field) => field.parentFieldId == null)
-      .map(
-        (field) =>
-          catalogTypes.get(field.displayName ?? '') ??
-          derivedOutputDataType(schema[field.outputOrdinal]!.type)
-      )
-  );
-  return [root.binding.displayName, ...types].filter(Boolean).join(' · ');
+  const fields: CanvasStagedJoinField[] = root.fields
+    .filter((field) => field.parentFieldId == null)
+    .map((field) => ({
+      id: field.fieldId,
+      name: field.displayName ?? field.fieldId,
+      dataType:
+        catalogTypes.get(field.displayName ?? '') ??
+        derivedOutputDataType(schema[field.outputOrdinal]!.type),
+    }));
+  const types = new Set(fields.map((field) => field.dataType));
+  const summary = [root.binding.displayName, ...types].filter(Boolean).join(' · ');
+  return { fields, summary };
 }
 
-function prepareCompositionInputs(
+export function prepareCompositionInputs(
   operation: CanvasStagedOperation,
   graph: CompositionGraph,
   needsJoinPredicate: boolean
@@ -123,10 +132,17 @@ function prepareCompositionInputs(
         )
       : undefined;
     if (needsJoinPredicate && predicate == null) {
-      const inputSummaries = operands.map((operand) => describeOperandTypes(operand, graph[0]));
-      return { blocked: { reason: 'incompatible-fields', inputSummaries } } as const;
+      const details = operands.map((operand) => describeOperandTypes(operand, graph[0]));
+      const inputFields = details.map(({ fields }) => fields);
+      return {
+        blocked: {
+          reason: 'incompatible-fields',
+          inputSummaries: details.map(({ summary }) => summary),
+          inputFields: inputFields.every((fields) => fields.length > 0) ? inputFields : undefined,
+        },
+      } as const;
     }
-    return { operands, predicate };
+    return { operands, predicate, connection: connection.connection };
   } catch {
     return { blocked: { reason: 'invalid-inputs' } } as const;
   }
@@ -154,21 +170,29 @@ function configureReadyComposition(
     const prepared = prepareCompositionInputs(operation, graph, needsJoinPredicate);
     if (prepared.blocked != null) return operation;
     const merged = mergePreparedCanvasCompositionOperands(prepared.operands);
-    const root = buildCompositionRoot(operation, merged, prepared.predicate);
-    const { configurationDocument: _retained, ...configured } = operation;
-    return {
-      ...configured,
-      semanticDocument: encodeDvtSubstraitSemanticDocument(
-        createSourceDocument(
-          [...merged.operands.flatMap(({ entries }) => entries), root],
-          root,
-          'extensions' in root ? (root.extensions ?? merged.plan) : merged.plan
-        )
-      ),
-    };
+    return materializeCanvasComposition(operation, merged, prepared.predicate);
   } catch {
     return operation;
   }
+}
+
+export function materializeCanvasComposition(
+  operation: CanvasStagedOperation,
+  merged: MergedOperands,
+  predicate: Parameters<typeof createCanonicalComposition>[0]['predicate']
+): CanvasStagedOperation {
+  const root = buildCompositionRoot(operation, merged, predicate);
+  const { configurationDocument: _retained, ...configured } = operation;
+  return {
+    ...configured,
+    semanticDocument: encodeDvtSubstraitSemanticDocument(
+      createSourceDocument(
+        [...merged.operands.flatMap(({ entries }) => entries), root],
+        root,
+        'extensions' in root ? (root.extensions ?? merged.plan) : merged.plan
+      )
+    ),
+  };
 }
 
 export function configureCanvasStagedComposition(

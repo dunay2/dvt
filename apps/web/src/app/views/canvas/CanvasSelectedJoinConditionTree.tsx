@@ -1,7 +1,7 @@
 /** Render a local predicate preview without rebuilding or accepting the containing model. */
 import { useContext, useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import { CanvasOperationExpressionHost } from './CanvasRelationalTreeEditorFrame';
+import { CanvasOperationExpressionHost } from './canvasOperationInspectorPresentation';
 import { CanvasRelationalScalarTree } from './CanvasRelationalScalarTree';
 import type { SelectedJoin } from './canvasSelectedJoin';
 import type { DvtSubstraitJoinPredicateCondition } from './canvasDvtSubstraitJoinCondition';

@@ -5,6 +5,7 @@ import {
 } from '@dvt/contracts';
 
 import { decodeDvtSubstraitSemanticDocument } from '../../../src/app/views/canvas/canvasDvtSubstraitSemanticDocument';
+import { normalizeProjectCanvasDraft } from '../../../src/app/views/canvas/canvasProjectCanvasLifecycle';
 import { CanvasRelationAnalysisSession } from '../../../src/app/views/canvas/canvasRelationAnalysisSession';
 import { querySelectedJoin } from '../../../src/app/views/canvas/canvasSelectedJoin';
 import { getE2eApiCalls } from '../../support/e2eApiStub';
@@ -25,6 +26,164 @@ import {
   semanticDocumentFromWrite,
 } from '../../support/relationalWorkbench/persistence';
 import { stubWorkbenchScenario } from '../../support/relationalWorkbench/scenario';
+
+function expectCompactJoinInspector(): void {
+  const inputProperty = '[data-slot="canvas-staged-operation-input-property"]';
+  const compactControls = [
+    '[data-slot="canvas-staged-operation-status"]',
+    '[data-slot="canvas-staged-operation-inspector"] header h2',
+    `${inputProperty} dd > span`,
+    '[data-slot="join-predicate-formula-open"]',
+    '[data-slot="canvas-staged-operation-reconfigure"]',
+    '[data-slot="canvas-pending-join-compare-columns"]',
+  ];
+  cy.get(`${inputProperty} dt`)
+    .first()
+    .then(($label) => {
+      const compactSize = $label.css('font-size');
+      cy.get('[data-slot="canvas-staged-operation-reconfigure"]').should(($button) => {
+        expect($button[0]!.compareDocumentPosition($label[0]!)).to.equal(
+          Node.DOCUMENT_POSITION_FOLLOWING
+        );
+      });
+      cy.get(compactControls.join(','))
+        .should('have.length', 7)
+        .each(($control) => {
+          expect($control.css('font-size')).to.equal(compactSize);
+        });
+    });
+  cy.get(`${inputProperty} [data-slot="canvas-staged-join-disconnect"]`)
+    .should('have.length', 2)
+    .each(($button) => {
+      const button = $button[0]!.getBoundingClientRect();
+      const summary = $button.siblings('span')[0]!.getBoundingClientRect();
+      const row = $button.parent()[0]!.getBoundingClientRect();
+      expect(button.right).to.be.closeTo(row.right, 1);
+      expect(button.top).to.be.closeTo(summary.top, 1);
+    });
+}
+
+function expectPendingStatusBesideTitle(): void {
+  cy.get('[data-slot="canvas-staged-operation-status"]')
+    .should('have.text', 'Pending')
+    .should(($status) => {
+      const badge = $status[0]!.getBoundingClientRect();
+      const title = $status.siblings('h2')[0]!.getBoundingClientRect();
+      expect(badge.left).to.be.greaterThan(title.right);
+      expect(badge.top + badge.height / 2).to.be.closeTo(title.top + title.height / 2, 1);
+    });
+}
+
+function expectFormulaEditorCanWiden(): void {
+  const editor = '[data-slot="formula-editor"]';
+  const toggle = '[data-slot="formula-width-toggle"]';
+  cy.get(editor).then(($editor) => {
+    const usualWidth = $editor[0]!.getBoundingClientRect().width;
+    cy.get(toggle).should('have.attr', 'aria-expanded', 'false').click();
+    cy.get(toggle).should('have.attr', 'aria-expanded', 'true');
+    cy.get(editor).should(($wider) => {
+      expect($wider[0]).to.equal($editor[0]);
+      expect($wider[0]!.getBoundingClientRect().width).to.be.greaterThan(usualWidth);
+    });
+    cy.get(toggle).click();
+    cy.get(toggle).should('have.attr', 'aria-expanded', 'false');
+    cy.get(editor).should(($restored) => {
+      expect($restored[0]!.getBoundingClientRect().width).to.equal(usualWidth);
+    });
+    cy.get(`${editor} .view-lines`).should('contain.text', 'UPPER');
+  });
+}
+
+function expectJoinFormulaFieldInventory(): void {
+  const unavailable = '[data-slot="formula-unavailable-field"]';
+  cy.get('[data-slot="formula-operand"][data-kind="field"]').should('contain.text', 'R.client_id');
+  cy.get(unavailable).should(($fields) => {
+    expect($fields.toArray().map((field) => field.textContent)).to.deep.equal([
+      'L.customer_idinteger',
+      'L.order_datedate',
+      'L.amountnumeric',
+    ]);
+  });
+  cy.get('input[type="search"]').type('order_date');
+  cy.get(unavailable).should('have.length', 1).and('contain.text', 'L.order_date');
+  cy.get('input[type="search"]').clear();
+}
+
+function prepareMixedTypeJoinSources(): string[] {
+  const draft = stubWorkbenchScenario('pending-join');
+  const inputs = [
+    {
+      source: 'customers',
+      columns: [
+        { name: 'customer_id', type: 'integer' },
+        { name: 'order_date', type: 'date' },
+        { name: 'amount', type: 'numeric' },
+      ],
+    },
+    { source: 'orders', columns: [{ name: 'client_id', type: 'text' }] },
+  ];
+  for (const { source, columns } of inputs) {
+    const node = draft.nodes.find((entry) => entry.id === `source-${source}`)!;
+    node.metadata = { ...node.metadata, columns };
+  }
+  Object.assign(draft, normalizeProjectCanvasDraft(draft));
+  return inputs.map(({ source }) => source);
+}
+
+it('opens and saves a formula when the connected JOIN fields have incompatible types', () => {
+  cy.viewport(1440, 900);
+  const sources = prepareMixedTypeJoinSources();
+  visitWorkbenchCanvas();
+  openWorkbenchModel();
+  for (const [port, source] of sources.entries()) {
+    dragWorkbenchSource(source, { x: 120, y: 120 + port * 160 });
+    cy.contains('[data-slot="canvas-relational-tree-node"][data-operator="read"]', source)
+      .closest('li')
+      .as(`formulaInput${port}`);
+  }
+  workbenchOperation('inner_join').click();
+  cy.get('[data-pending-operation="true"]').last().as('formulaJoin', { type: 'static' });
+  connectWorkbenchProducer({ producer: '@formulaInput0', consumer: '@formulaJoin', port: 0 });
+  connectWorkbenchProducer({ producer: '@formulaInput1', consumer: '@formulaJoin', port: 1 });
+  cy.get('@formulaJoin')
+    .find('[data-slot="canvas-relational-join-diagnostic"]')
+    .should('be.visible');
+  cy.get('[data-slot="join-predicate-formula-open"]').should('not.exist');
+  cy.get('[data-slot="canvas-staged-operation-reconfigure"]')
+    .should('have.attr', 'aria-expanded', 'false')
+    .click();
+  expectCompactJoinInspector();
+  expectPendingStatusBesideTitle();
+  cy.get('[data-slot="canvas-pending-join-compare-columns"]').click();
+  cy.get('[data-slot="canvas-staged-join-field"]').should('have.length', 2);
+  cy.get('[data-slot="join-predicate-formula-open"]').should('be.visible').click();
+  cy.get('[data-slot="join-predicate-formula"]').within(() => {
+    expectJoinFormulaFieldInventory();
+    cy.get('button[type="submit"]').should('be.disabled');
+    const editor = '[data-slot="formula-editor"] .monaco-editor textarea';
+    cy.get(editor).type('"L.customer_id" = "R.client_id"', { force: true });
+    cy.get('button[type="submit"]').should('be.disabled');
+    cy.get(editor).type(`{selectall}UPPER("R.client_id") = 'C-001'`, { force: true });
+    expectFormulaEditorCanWiden();
+    cy.get('button[type="submit"]').should('be.enabled').click();
+  });
+  cy.wrap(null).should(() => expect(semanticWrites('join-transform')).to.have.length(0));
+  connectWorkbenchProducer({
+    producer: '@formulaJoin',
+    consumer: '[data-slot="canvas-relational-output-input-port"]',
+    port: null,
+  });
+  cy.get('[data-slot="canvas-relational-tree-apply"]').should('be.enabled').click();
+  cy.wrap(null).should(() => expect(semanticWrites('join-transform')).to.have.length(1));
+  revisitWorkbenchCanvas();
+  openWorkbenchModel();
+  cy.get('[data-slot="canvas-relational-tree-node"][data-operator="join"]').click();
+  cy.get('[data-slot="canvas-relational-edit"]').click();
+  cy.get('[data-slot="join-predicate-formula-open"]').click();
+  expectFormulaEditorCanWiden();
+  cy.get('[data-slot="join-predicate-formula"]').contains('button', 'Cancel').click();
+  cy.get('[data-slot="join-predicate-formula"]').should('not.exist');
+});
 
 describe('Workbench pending binary operations', () => {
   beforeEach(() => {
@@ -132,21 +291,19 @@ describe('Workbench pending binary operations', () => {
       });
       revisitWorkbenchCanvas();
       openWorkbenchModel();
+      cy.get('[data-slot="canvas-relational-join-diagnostic"]').should('not.exist');
       cy.get(join).click();
       cy.get('[data-slot="canvas-staged-operation-reconfigure"]').focus().click();
+      cy.get('[data-slot="canvas-pending-join-compare-columns"]').click();
       cy.get(join)
         .closest('li')
         .within(() => {
           cy.get('[data-slot="canvas-node-execute"]')
             .should('be.disabled')
-            .and(
-              'have.attr',
-              'title',
-              'Complete the operation and save your changes to preview its data.'
-            );
+            .and('have.attr', 'title', 'Preview requires a configured and saved operation.');
           cy.get('[data-slot="canvas-operation-preview-reason"]').should(
             'contain.text',
-            'Complete the operation and save your changes'
+            'configured and saved'
           );
         });
       const conditions = '[data-slot="dvt-substrait-join-predicate-editors"]:visible';

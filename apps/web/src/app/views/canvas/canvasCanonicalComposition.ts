@@ -1,6 +1,9 @@
 /** Build a canonical binary relation from typed operands; their internal shapes are irrelevant. */
 import { create } from '@bufbuild/protobuf';
-import { RelSchema } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
+import {
+  RelSchema,
+  type Expression,
+} from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
 import type { Plan } from '@buf/substrait_substrait.bufbuild_es/substrait/plan_pb.js';
 import {
   SubstraitAnalysisError,
@@ -31,7 +34,7 @@ type Composition = Readonly<{
   inputs: readonly Entry[];
   schemas: readonly (readonly SchemaField[])[];
   operation: CanvasRelationalOperation;
-  predicate?: Readonly<{ leftFieldId: string; rightFieldId: string }>;
+  predicate?: Readonly<{ leftFieldId: string; rightFieldId: string }> | Expression;
   previousFields?: readonly DvtSubstraitFieldBindingV1[];
 }>;
 type Built = Readonly<{ relation: Entry['relation']; fields: Entry['fields']; extensions?: Plan }>;
@@ -71,13 +74,10 @@ function binaryFields(args: Composition) {
   );
 }
 
-function buildJoin(args: Composition): Built {
-  if (!isCanvasJoinOperation(args.operation) || args.predicate == null)
-    throw new SubstraitAnalysisError(
-      'invalid_binding',
-      'JOIN requires an explicit typed predicate.'
-    );
-  const type = toSubstraitJoinType(args.operation);
+function buildJoinExpression(
+  args: Composition,
+  pair: Readonly<{ leftFieldId: string; rightFieldId: string }>
+) {
   const fields = joinConditionFields(
     args.inputs.map((input, port) => ({
       bindings: input.fields,
@@ -85,15 +85,28 @@ function buildJoin(args: Composition): Built {
     })),
     (field, port) => `${args.inputs[port]!.binding.displayName}.${field.displayName}`
   );
-  const built = buildSelectedJoinExpression(
+  return buildSelectedJoinExpression(
     { plan: args.plan, relationId: args.binding.relationId, fields },
     [
       {
-        left: { kind: 'field', sourceFieldId: args.predicate.leftFieldId },
-        right: { kind: 'field', sourceFieldId: args.predicate.rightFieldId },
+        left: { kind: 'field', sourceFieldId: pair.leftFieldId },
+        right: { kind: 'field', sourceFieldId: pair.rightFieldId },
       },
     ]
   );
+}
+
+function buildJoin(args: Composition): Built {
+  if (!isCanvasJoinOperation(args.operation) || args.predicate == null)
+    throw new SubstraitAnalysisError(
+      'invalid_binding',
+      'JOIN requires an explicit typed predicate.'
+    );
+  const type = toSubstraitJoinType(args.operation);
+  const built =
+    'rexType' in args.predicate
+      ? { plan: args.plan, expression: args.predicate }
+      : buildJoinExpression(args, args.predicate);
   return {
     extensions: built.plan,
     fields: retainCompositionOutputs(
@@ -142,11 +155,9 @@ export function createCanonicalComposition(args: Composition) {
     : isCanvasSetOperation(args.operation)
       ? 'set'
       : args.operation;
-  if (
-    kind === 'projection' ||
-    args.inputs.length < 2 ||
-    (kind !== 'set' && args.inputs.length !== 2)
-  )
+  const arity = args.inputs.length;
+  const validArity = kind === 'set' ? arity >= 2 : arity === 2;
+  if (kind === 'projection' || !validArity)
     throw new SubstraitAnalysisError(
       'invalid_binding',
       'The operation arity does not match its selected inputs.'

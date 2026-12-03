@@ -62,7 +62,9 @@ function assertReorderedJoinPublication({
     reads
   );
   expect(saved.output.bindings.map((field) => field.fieldId)).toEqual(expected);
-  expect(saved.output.bindings.map((field) => field.outputOrdinal)).toEqual([0, 1, 2, 3]);
+  expect(saved.output.bindings.map((field) => field.outputOrdinal)).toEqual(
+    expected.map((_, ordinal) => ordinal)
+  );
 }
 
 async function inspectPassiveJoinOutput({
@@ -108,9 +110,11 @@ async function inspectPassiveJoinOutput({
   expect(inspectionMove.defaultPrevented).toBe(false);
   expect(applied).not.toHaveBeenCalled();
   expect(handle.current!.hasUnappliedChanges).toBe(false);
-  await act(async () =>
-    inspector().querySelector<HTMLButtonElement>('[data-slot="canvas-relational-edit"]')!.click()
-  );
+  const editOutput = inspector().querySelector<HTMLButtonElement>(
+    '[data-slot="canvas-relational-edit"]'
+  )!;
+  expect(editOutput.textContent).toBe('Edit output');
+  await act(async () => editOutput.click());
   expect(
     inspector()
       .querySelector('[data-slot="canvas-operation-output-tab"]')
@@ -149,7 +153,7 @@ function assertReopenedJoinOutput({
 
 describe('direct output ordering', () => {
   setupWorkbenchTest();
-  it('keeps writable JOIN inspection passive and applies reordered outputs only through Edit and Apply', async () => {
+  it.each(['reorder', 'exclude'] as const)('applies JOIN output %s', async (action) => {
     const graph = occurrenceGraph();
     const session = new CanvasRelationAnalysisSession('inspected-output-order');
     session.receive(graph.draft);
@@ -182,15 +186,26 @@ describe('direct output ordering', () => {
       applied,
       handle,
     });
-    const move = new KeyboardEvent('keydown', {
-      key: 'ArrowDown',
-      altKey: true,
-      bubbles: true,
-      cancelable: true,
-    });
-    await act(async () => includedRows()[0]!.dispatchEvent(move));
-    const expected = [before[1], before[0], ...before.slice(2)];
-    expect(move.defaultPrevented).toBe(true);
+    const first = includedRows()[0]!;
+    if (action === 'exclude') {
+      const toggle = first.querySelector<HTMLButtonElement>(
+        '[data-slot="relation-output-toggle"]'
+      )!;
+      expect(toggle.getAttribute('aria-label')).toContain('Remove field');
+      await act(async () => toggle.click());
+      expect(toggle.getAttribute('data-included')).toBe('false');
+    } else {
+      const move = new KeyboardEvent('keydown', {
+        key: 'ArrowDown',
+        altKey: true,
+        bubbles: true,
+        cancelable: true,
+      });
+      await act(async () => first.dispatchEvent(move));
+      expect(move.defaultPrevented).toBe(true);
+    }
+    const expected =
+      action === 'exclude' ? before.slice(1) : [before[1], before[0], ...before.slice(2)];
     expect(includedRows().map((row) => row.dataset.fieldId)).toEqual(expected);
     expect(handle.current!.hasUnappliedChanges).toBe(true);
     expect(applied).not.toHaveBeenCalled();

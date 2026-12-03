@@ -17,7 +17,7 @@ import { resolveRelationalInspection } from './relational-inspection/inspectionM
 import { CanvasTransformInspector } from './CanvasTransformInspector';
 import { CanvasSourceOccurrenceOutputSelection } from './CanvasSourceOccurrenceOutputSelection';
 import type { CanvasRelationalTreeAuthoringContract } from './canvasRelationalTreeWorkbench.types';
-import { useCanvasInspectorEditing } from './CanvasRelationalTreeEditorFrame';
+import { useCanvasInspectorEditing } from './canvasOperationInspectorPresentation';
 
 export type CanvasModelOutputInspectorState = Readonly<{
   open: boolean;

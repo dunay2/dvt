@@ -8,14 +8,128 @@ import type { DerivedOutputFormulaDragScope } from './DerivedOutputFormulaForm';
 import { writeCanvasRelationalFieldDrag } from './canvasRelationalTreeDrag';
 import './derivedOutputFormula.css';
 
+export type FormulaUnavailableField = Readonly<{ label: string; detail: string }>;
+
+const operators = [' + ', ' - ', ' * ', ' / ', '(', ')'].map((text): FormulaSuggestion => ({
+  kind: 'literal',
+  label: text.trim(),
+  text,
+  detail: '',
+}));
+
+export function FormulaEditorTools({
+  copy,
+  disabled,
+  suggestions,
+  onInsert,
+}: Readonly<{
+  copy: CanvasSemanticEditorCopy['derivedOutput'];
+  disabled: boolean;
+  suggestions: readonly FormulaSuggestion[];
+  onInsert: (item: FormulaSuggestion) => void;
+}>): JSX.Element {
+  const literals = suggestions.filter((item) => item.kind === 'literal');
+  return (
+    <div className="formula-tools" aria-label={copy.constantsAndOperators}>
+      {[...literals, ...operators].map((item) => {
+        const emptyText = item.text === "''" ? copy.emptyText : undefined;
+        return (
+          <button
+            type="button"
+            key={item.text}
+            disabled={disabled}
+            onClick={() => onInsert(item)}
+            title={emptyText}
+          >
+            {emptyText ?? item.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function FormulaPaletteItem({
+  item,
+  dragScope,
+  disabled,
+  onInsert,
+}: Readonly<{
+  item: FormulaSuggestion;
+  dragScope: DerivedOutputFormulaDragScope;
+  disabled: boolean;
+  onInsert: (suggestion: FormulaSuggestion) => void;
+}>): JSX.Element {
+  const field = item.kind === 'field';
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      className="formula-palette-item"
+      data-slot="formula-operand"
+      data-kind={item.kind}
+      data-origin={item.origin}
+      title={item.detail}
+      draggable={!disabled && field}
+      onDragStart={(event) => {
+        event.stopPropagation();
+        const reference = dragScope.references.find((entry) => entry.fieldId === item.fieldId);
+        if (disabled || reference == null) {
+          event.preventDefault();
+          return;
+        }
+        writeCanvasRelationalFieldDrag(event.dataTransfer, {
+          ...reference,
+          rootId: dragScope.rootId,
+          revision: dragScope.revision,
+        });
+      }}
+      onClick={() => onInsert(item)}
+    >
+      {field ? <GripVertical size={12} aria-hidden="true" /> : <span aria-hidden="true">ƒ</span>}
+      <span>{item.label}</span>
+      <small>{item.detail}</small>
+    </button>
+  );
+}
+
+function FormulaUnavailableFields({
+  fields,
+  label,
+}: Readonly<{
+  fields: readonly FormulaUnavailableField[];
+  label: string;
+}>): JSX.Element | null {
+  if (fields.length === 0) return null;
+  return (
+    <section aria-label={label}>
+      <h4 className="formula-palette-group-heading">{label}</h4>
+      <ul>
+        {fields.map((field) => (
+          <li
+            key={field.label}
+            className="formula-palette-item formula-unavailable-field"
+            data-slot="formula-unavailable-field"
+          >
+            <span title={field.label}>{field.label}</span>
+            <small>{field.detail}</small>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export function DerivedOutputFormulaPalette({
   suggestions,
+  unavailableFields = [],
   dragScope,
   copy,
   disabled,
   onInsert,
 }: Readonly<{
   suggestions: readonly FormulaSuggestion[];
+  unavailableFields?: readonly FormulaUnavailableField[];
   dragScope: DerivedOutputFormulaDragScope;
   copy: CanvasSemanticEditorCopy['derivedOutput'];
   disabled: boolean;
@@ -23,10 +137,11 @@ export function DerivedOutputFormulaPalette({
 }>): JSX.Element {
   const [group, setGroup] = useState<'field' | 'function'>('field');
   const [search, setSearch] = useState('');
-  const visible = suggestions.filter(
-    (item) =>
-      item.kind === group && item.label.toLocaleLowerCase().includes(search.toLocaleLowerCase())
-  );
+  const searchTerm = search.trim().toLocaleLowerCase();
+  const matches = (item: FormulaUnavailableField) =>
+    item.label.toLocaleLowerCase().includes(searchTerm);
+  const visible = suggestions.filter((item) => item.kind === group).filter(matches);
+  const unavailable = group === 'field' ? unavailableFields.filter(matches) : [];
   const groups =
     group === 'field'
       ? (['input', 'calculated'] as const).map((origin) => ({
@@ -71,47 +186,22 @@ export function DerivedOutputFormulaPalette({
               <ul className="formula-palette-items">
                 {section.items.map((item) => (
                   <li key={`${item.kind}/${item.fieldId ?? item.label}`}>
-                    <button
-                      type="button"
+                    <FormulaPaletteItem
+                      item={item}
+                      dragScope={dragScope}
                       disabled={disabled}
-                      className="formula-palette-item"
-                      data-slot="formula-operand"
-                      data-kind={item.kind}
-                      data-origin={item.origin}
-                      title={item.detail}
-                      draggable={!disabled && item.kind === 'field'}
-                      onDragStart={(event) => {
-                        event.stopPropagation();
-                        const reference = dragScope.references.find(
-                          (field) => field.fieldId === item.fieldId
-                        );
-                        if (disabled || reference == null) {
-                          event.preventDefault();
-                          return;
-                        }
-                        writeCanvasRelationalFieldDrag(event.dataTransfer, {
-                          ...reference,
-                          rootId: dragScope.rootId,
-                          revision: dragScope.revision,
-                        });
-                      }}
-                      onClick={() => onInsert(item)}
-                    >
-                      {item.kind === 'field' ? (
-                        <GripVertical size={12} aria-hidden="true" />
-                      ) : (
-                        <span aria-hidden="true">ƒ</span>
-                      )}
-                      <span>{item.label}</span>
-                      <small>{item.detail}</small>
-                    </button>
+                      onInsert={onInsert}
+                    />
                   </li>
                 ))}
               </ul>
             </section>
           ))}
+        <FormulaUnavailableFields fields={unavailable} label={copy.unsupportedFieldTypes} />
       </div>
-      {visible.length === 0 ? <p className="formula-muted">{copy.noMatches}</p> : null}
+      {visible.length + unavailable.length === 0 ? (
+        <p className="formula-muted">{copy.noMatches}</p>
+      ) : null}
     </section>
   );
 }

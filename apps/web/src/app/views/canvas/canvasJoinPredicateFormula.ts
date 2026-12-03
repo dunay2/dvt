@@ -6,8 +6,8 @@
  * @version 1.0.0
  */
 import { clone } from '@bufbuild/protobuf';
-import { PlanSchema } from '@buf/substrait_substrait.bufbuild_es/substrait/plan_pb.js';
-import type { SelectedJoin } from './canvasSelectedJoin';
+import { PlanSchema, type Plan } from '@buf/substrait_substrait.bufbuild_es/substrait/plan_pb.js';
+import type { JoinConditionField, SelectedJoin } from './canvasSelectedJoin';
 import {
   compileDerivedOutputFormula,
   describeDerivedOutputFormula,
@@ -33,13 +33,21 @@ export class JoinPredicateFormulaError extends Error {
   }
 }
 
-export function joinPredicateFormulaScope(selected: SelectedJoin) {
-  const fields = selected.fields.map((field) => ({
+export function joinPredicateOperandName(inputIndex: number, label: string): string {
+  return `${inputIndex === 0 ? 'L' : 'R'}.${label}`;
+}
+
+export function joinPredicateFormulaFields(fields: readonly JoinConditionField[]) {
+  return fields.map((field) => ({
     fieldId: field.fieldId,
-    name: `${field.inputIndex === 0 ? 'L' : 'R'}.${field.label}`,
+    name: joinPredicateOperandName(field.inputIndex, field.label),
     dataType: derivedOutputDataType(sourceFieldType(field.dataType, true))!,
     expression: dvtSubstraitExpression.field(field.ordinal),
   }));
+}
+
+export function joinPredicateFormulaScope(selected: SelectedJoin) {
+  const fields = joinPredicateFormulaFields(selected.fields);
   const names: string[] = [];
   selected.fields.forEach((field, index) => {
     names[field.ordinal] = fields[index]!.name;
@@ -67,12 +75,26 @@ export function compileJoinPredicateFormula(
   formula: string,
   provider: string
 ) {
-  const plan = clone(PlanSchema, { ...selected.target.plan, relations: [] });
+  return compileJoinFormulaInScope(
+    selected.target.plan,
+    joinPredicateFormulaFields(selected.fields),
+    formula,
+    provider
+  );
+}
+
+export function compileJoinFormulaInScope(
+  inputPlan: Plan,
+  fields: ReturnType<typeof joinPredicateFormulaFields>,
+  formula: string,
+  provider: string
+) {
+  const plan = clone(PlanSchema, { ...inputPlan, relations: [] });
   let result: ReturnType<typeof compileDerivedOutputFormula>;
   try {
     result = compileDerivedOutputFormula({
       formula,
-      fields: joinPredicateFormulaScope(selected).fields,
+      fields,
       provider,
       plan,
     });

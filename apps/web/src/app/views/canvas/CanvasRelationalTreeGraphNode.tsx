@@ -1,6 +1,5 @@
 /** Owned concern: compose one relational card, contextual actions and semantic detail. */
-import { ChevronDown } from 'lucide-react';
-import { useContext, useId } from 'react';
+import { useContext } from 'react';
 import { CanvasCardRemovalContext } from './CanvasCardRemovalContext';
 import { CanvasNodeDataAction } from '../../components/canvas/CanvasNodeDataAction';
 import { useCanvasRelationalOperationExecution } from './useCanvasRelationalOperationExecution';
@@ -12,6 +11,7 @@ import type { CanvasRelationalTreePlacedNode } from './canvasRelationalTreeGeome
 import type { CanvasRelationalTreeWorkbenchCopy } from './canvasRelationalTreeWorkbench.types';
 import type { CanvasStagedOperation } from './canvasStagedOperation';
 import { CanvasRelationalOperationPorts } from './CanvasRelationalOperationPorts';
+import { CanvasPendingJoinNotice } from './CanvasPendingJoinDiagnostics';
 import styles from './CanvasRelationalTreeCard.module.css';
 
 export function CanvasRelationalTreeGraphNode({
@@ -47,19 +47,15 @@ export function CanvasRelationalTreeGraphNode({
   onSelectConnectionSource?: (relationId: string) => void;
   onConnectOperation?: (operationId: string, port: number, relationId: string) => void;
 }>): JSX.Element {
-  const detailId = useId();
-  const removal = useContext(CanvasCardRemovalContext);
+  const removalImpact = useRelationalRemovalImpact(placed.node.relationId);
   const detailed = expanded && semanticGraph != null;
-  const execution = useCanvasRelationalOperationExecution(placed.node);
   return (
     <CanvasRelationalTreeCardMenu node={placed.node} onRemove={onRemove} onExpand={onExpand}>
       <li
         role="none"
         data-slot="canvas-relational-card"
         className={styles.card}
-        data-removal-impact={
-          removal?.pending?.affectedIds.includes(placed.node.relationId ?? '') || undefined
-        }
+        data-removal-impact={removalImpact}
         style={{ left: placed.x, top: placed.y, width: placed.width, height: placed.height }}
         data-parent-locator={placed.parentLocator ?? undefined}
         data-pending-operation={stagedOperation == null ? undefined : true}
@@ -82,6 +78,7 @@ export function CanvasRelationalTreeGraphNode({
           missingInput={stagedOperation?.inputs.includes(null)}
           hideDetail={stagedOperation != null && !pending}
         />
+        <CanvasPendingJoinNotice node={placed.node} onSelect={onSelect} />
         {onSelectConnectionSource == null || onConnectOperation == null ? null : (
           <CanvasRelationalOperationPorts
             node={placed.node}
@@ -92,44 +89,39 @@ export function CanvasRelationalTreeGraphNode({
             onConnect={onConnectOperation}
           />
         )}
-        {execution == null ? null : (
-          <div className={styles.execution}>
-            <CanvasNodeDataAction {...execution} />
-            {execution.disabledReason == null ? null : (
-              <p data-slot="canvas-operation-preview-reason" className={styles.previewReason}>
-                {execution.disabledReason}
-              </p>
-            )}
-          </div>
-        )}
-        {!detailed ? null : (
-          <CanvasRelationalTreeCardDetail
-            id={detailId}
-            relationId={placed.node.relationId ?? undefined}
-            label={copy.relationalTreeDetailLabel}
-            graph={semanticGraph}
-            stagedOperation={stagedOperation}
-          />
-        )}
-        {semanticGraph == null || onToggleDetail == null ? null : (
-          <button
-            type="button"
-            data-slot="canvas-relational-node-expand"
-            aria-label={`${copy.relationalTreeDetailLabel}: ${placed.node.operator.toUpperCase()} · ${placed.node.displayName ?? ''}`}
-            title={`${copy.relationalTreeDetailLabel}: ${placed.node.operator.toUpperCase()}`}
-            aria-expanded={detailed}
-            aria-controls={detailed ? detailId : undefined}
-            onClick={onToggleDetail}
-            className={styles.expand}
-          >
-            <ChevronDown
-              aria-hidden="true"
-              data-expanded={detailed}
-              className={styles.expandIcon}
-            />
-          </button>
-        )}
+        <RelationalCardExecution node={placed.node} />
+        <CanvasRelationalTreeCardDetail
+          node={placed.node}
+          label={copy.relationalTreeDetailLabel}
+          graph={semanticGraph}
+          expanded={detailed}
+          stagedOperation={stagedOperation}
+          onToggle={onToggleDetail}
+        />
       </li>
     </CanvasRelationalTreeCardMenu>
+  );
+}
+
+function useRelationalRemovalImpact(relationId: string | null): true | undefined {
+  const pending = useContext(CanvasCardRemovalContext)?.pending;
+  if (pending == null || relationId == null) return undefined;
+  return pending.affectedIds.includes(relationId) || undefined;
+}
+
+function RelationalCardExecution({
+  node,
+}: Readonly<{ node: CanvasRelationalTreePlacedNode['node'] }>) {
+  const execution = useCanvasRelationalOperationExecution(node);
+  if (execution == null) return null;
+  return (
+    <div className={styles.execution}>
+      <CanvasNodeDataAction {...execution} />
+      {execution.disabledReason == null ? null : (
+        <p data-slot="canvas-operation-preview-reason" className={styles.previewReason}>
+          {execution.disabledReason}
+        </p>
+      )}
+    </div>
   );
 }

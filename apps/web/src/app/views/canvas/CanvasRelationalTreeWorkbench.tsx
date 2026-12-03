@@ -18,7 +18,7 @@ import { useCanvasRelationalTreeWorkbenchModel } from './useCanvasRelationalTree
 import { useCanvasWorkbenchFocusRecovery } from './useCanvasWorkbenchFocus';
 import { useCanvasRelationalTreeSessionActions } from './useCanvasRelationalTreeSessionActions';
 import { CanvasOperationPreviewProvider } from './CanvasOperationDataPreview';
-import { CanvasOperationInspectorTabs } from './CanvasRelationalTreeEditorFrame';
+import { CanvasOperationInspectorTabs } from './canvasOperationInspectorPresentation';
 import { useCanvasModelOutputInspectorState } from './CanvasRelationalTreeSideInspector';
 import styles from './CanvasRelationalTreeWorkbench.module.css';
 import { CanvasModelCompositionDropSurface } from './CanvasModelCompositionDropSurface';

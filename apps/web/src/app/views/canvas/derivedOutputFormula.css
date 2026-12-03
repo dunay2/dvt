@@ -23,6 +23,7 @@
 }
 .formula-workspace {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.5rem;
   min-width: 0;
 }
@@ -51,6 +52,11 @@
   overflow: auto;
   margin-top: 0.4rem;
 }
+.formula-palette-groups:has(.formula-unavailable-field) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 0.5rem;
+}
 .formula-palette-group-heading {
   padding: 0.4rem;
   font-size: 0.7rem;
@@ -67,12 +73,15 @@
   text-align: left;
   font-size: 0.75rem;
 }
-.formula-palette-item:hover,
+button.formula-palette-item:hover,
 .formula-tools button:hover {
   background: var(--surface-panel);
 }
 .formula-palette-item[draggable='true'] {
   cursor: grab;
+}
+.formula-unavailable-field {
+  color: var(--text-muted);
 }
 .formula-palette-item > span {
   overflow: hidden;
@@ -95,6 +104,11 @@
 .formula-muted {
   color: var(--text-muted);
   font-size: 0.7rem;
+}
+.formula-heading-label {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
 }
 .formula-code-surface {
   height: 10rem;

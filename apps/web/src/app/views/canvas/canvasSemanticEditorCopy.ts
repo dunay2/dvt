@@ -7,6 +7,19 @@ import {
 
 const en = {
   joinRecovery: {
+    showProblem: 'Show JOIN problem',
+    disconnect: 'Disconnect',
+    disconnectLeft: 'Disconnect left input',
+    disconnectRight: 'Disconnect right input',
+    connectMissing: 'Connect another card’s output port to the missing JOIN input.',
+    leftField: 'Left column',
+    rightField: 'Right column',
+    chooseField: 'Choose a column',
+    chooseFieldsHint: 'Choose one column from each input.',
+    compareColumns: 'Compare columns',
+    incompatiblePair:
+      '{left} and {right} cannot be compared in this JOIN. Use the same key with a supported type on both sides.',
+    unknownType: 'unknown type',
     action: 'Reconfigure JOIN',
     initialAction: 'Configure condition',
     initialHint: 'Configure the condition that matches rows from these inputs.',
@@ -16,7 +29,7 @@ const en = {
   },
   stagedAnalysis: {
     'incompatible-fields':
-      'The JOIN needs a field of the same data type on both sides. Publish the keys with a supported common type, such as text or bigint, or connect a different input.',
+      'The editor found no comparable columns in these inputs. Use the same key with a supported type on both sides or connect a different input with a compatible key. You can save the draft with this JOIN still pending.',
     'invalid-inputs':
       'An input has an invalid definition. Review its output before configuring this JOIN.',
     'missing-input':
@@ -70,7 +83,7 @@ const en = {
   previewEmpty: 'Run a preview to explore this model’s rows.',
   operationPreviewRecords: '{count}/{limit} records',
   operationPreviewEmpty: 'Preview the output of this operation.',
-  operationPreviewUnapplied: 'Complete the operation and save your changes to preview its data.',
+  operationPreviewUnapplied: 'Preview requires a configured and saved operation.',
   operationPreviewOutsideOutputPlan:
     'This operation is not part of the model’s output plan. Only operations included in that plan can currently be previewed.',
   operationPreviewFailed:
@@ -100,6 +113,7 @@ const en = {
   noMatches: 'No matching sources.',
   noCompatibleJoinFields: 'No compatible fields for this selection.',
   edit: 'Edit',
+  editOutput: 'Edit output',
   selectedFieldsOnly: 'Selected fields only',
   editConditions: 'Edit conditions',
   expand: 'Details',
@@ -162,6 +176,9 @@ const en = {
     noMatches: 'No matching items.',
     loadingEditor: 'Loading formula editor…',
     completionHint: 'Ctrl+Space · suggestions',
+    expandEditor: 'Widen formula editor',
+    restoreEditorWidth: 'Restore formula editor width',
+    unsupportedFieldTypes: 'Fields with unsupported types',
     constantsAndOperators: 'Constants and operators',
     emptyText: 'Empty text',
     resultType: 'Result type',
@@ -207,6 +224,19 @@ const en = {
 };
 const es: typeof en = {
   joinRecovery: {
+    showProblem: 'Ver problema del JOIN',
+    disconnect: 'Desconectar',
+    disconnectLeft: 'Desconectar la entrada izquierda',
+    disconnectRight: 'Desconectar la entrada derecha',
+    connectMissing: 'Conecta el puerto de salida de otra tarjeta a la entrada que falta.',
+    leftField: 'Columna izquierda',
+    rightField: 'Columna derecha',
+    chooseField: 'Elige una columna',
+    chooseFieldsHint: 'Elige una columna de cada entrada.',
+    compareColumns: 'Comparar columnas',
+    incompatiblePair:
+      '{left} y {right} no se pueden comparar en este JOIN. Usa la misma clave con un tipo admitido en ambos lados.',
+    unknownType: 'tipo desconocido',
     action: 'Reconfigurar JOIN',
     initialAction: 'Configurar condición',
     initialHint: 'Configura la condición que relaciona las filas de ambas entradas.',
@@ -216,7 +246,7 @@ const es: typeof en = {
   },
   stagedAnalysis: {
     'incompatible-fields':
-      'El JOIN necesita un campo del mismo tipo en cada entrada. Publica las claves con un tipo compatible, como text o bigint, o conecta otra entrada.',
+      'El editor no encuentra columnas que pueda comparar entre estas entradas. Usa la misma clave con un tipo admitido en ambos lados o conecta otra fuente con una clave compatible. Puedes guardar el borrador con el JOIN pendiente.',
     'invalid-inputs':
       'Una entrada tiene una definición no válida. Revisa su salida antes de configurar el JOIN.',
     'missing-input':
@@ -273,7 +303,7 @@ const es: typeof en = {
   previewEmpty: 'Ejecuta una vista previa para explorar las filas del modelo.',
   operationPreviewRecords: '{count}/{limit} registros',
   operationPreviewEmpty: 'Previsualiza la salida de esta operación.',
-  operationPreviewUnapplied: 'Completa la operación y guarda los cambios para ver sus datos.',
+  operationPreviewUnapplied: 'Para ver los datos, la operación debe estar configurada y guardada.',
   operationPreviewOutsideOutputPlan:
     'Esta operación no forma parte del plan de salida del modelo. Actualmente solo pueden previsualizarse las operaciones incluidas en ese plan.',
   operationPreviewFailed:
@@ -306,6 +336,7 @@ const es: typeof en = {
   noMatches: 'No hay fuentes que coincidan.',
   noCompatibleJoinFields: 'No hay campos compatibles con esta selección.',
   edit: 'Editar',
+  editOutput: 'Editar salida',
   selectedFieldsOnly: 'Solo seleccionados',
   editConditions: 'Editar condiciones',
   expand: 'Detalles',
@@ -370,6 +401,9 @@ const es: typeof en = {
     noMatches: 'Sin coincidencias.',
     loadingEditor: 'Cargando editor de fórmulas…',
     completionHint: 'Ctrl+Espacio · sugerencias',
+    expandEditor: 'Ensanchar el editor de fórmulas',
+    restoreEditorWidth: 'Restaurar el ancho del editor de fórmulas',
+    unsupportedFieldTypes: 'Campos con tipo no admitido',
     constantsAndOperators: 'Constantes y operadores',
     emptyText: 'Texto vacío',
     resultType: 'Tipo de resultado',

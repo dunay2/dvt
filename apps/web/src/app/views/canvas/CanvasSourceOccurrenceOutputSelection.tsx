@@ -12,7 +12,7 @@ import { changeSelectedRelationOutputs } from './canvasSelectedRelationOutputs';
 import { useRelationCommand } from './useRelationCommand';
 import { resolveCanvasSemanticEditorCopy } from './canvasSemanticEditorCopy';
 import type { CanvasDvtCompositionInput } from './canvasDvtCompositionInputCatalog';
-import { useCanvasOutputPresentation } from './CanvasRelationalTreeEditorFrame';
+import { useCanvasOutputPresentation } from './canvasOperationInspectorPresentation';
 
 export function CanvasSourceOccurrenceOutputSelection({
   relationId,

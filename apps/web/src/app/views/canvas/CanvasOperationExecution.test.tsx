@@ -26,8 +26,8 @@ it.each(
     useApplicationLanguageStore.setState({ language });
     const unappliedReason =
       language === 'es'
-        ? 'Completa la operación y guarda los cambios para ver sus datos.'
-        : 'Complete the operation and save your changes to preview its data.';
+        ? 'Para ver los datos, la operación debe estar configurada y guardada.'
+        : 'Preview requires a configured and saved operation.';
     const outsideReason = language === 'es' ? 'no forma parte del plan' : 'not part of the model';
     const Mode = strict ? StrictMode : Fragment;
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);

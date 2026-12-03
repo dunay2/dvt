@@ -1,5 +1,7 @@
 /** Route a selected staged operation to its specific property editor. */
 import { useMemo, useState, type ReactElement } from 'react';
+import { Badge } from '../../components/ui/badge';
+import { Button } from '../../components/ui/button';
 import type { SubstraitDocument } from '@dvt/substrait-analysis';
 import type { CanonicalNode } from '../../types/canonical';
 import { CanvasStagedCompositionInspector } from './CanvasStagedCompositionInspector';
@@ -17,7 +19,9 @@ import {
 import { resolveCanvasRelationalOperationPresentation } from './canvasRelationalOperationPresentation';
 import type { CanvasRelationalTreeWorkbenchCopy } from './canvasRelationalTreeWorkbench.types';
 import styles from './CanvasStagedOperationInspector.module.css';
-import { canvasRelationalInputPortLabel } from './canvasRelationalInputPorts';
+import { CanvasStagedOperationInputs } from './CanvasStagedOperationInputs';
+import { CanvasPendingJoinConfiguration } from './CanvasPendingJoinFieldPicker';
+import type { CanvasStagedJoinFormula } from './canvasStagedJoinFormula';
 import { decodeCanvasStagedOperation } from './canvasStagedOperationDocument';
 import {
   CanvasStagedAnalysisProvider,
@@ -25,25 +29,27 @@ import {
 } from './CanvasStagedAnalysisProvider';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
 import { resolveCanvasSemanticEditorCopy } from './canvasSemanticEditorCopy';
+import { useCanvasPendingJoinDiagnostic } from './CanvasPendingJoinDiagnostics';
 
 export function CanvasStagedOperationInspector({
   binding,
   staged,
-  joinBlocker,
   editingDocument,
   producerDocument,
+  pendingFormula,
   transformNode,
   copy,
   onClose,
   onPendingChange,
   onUpdate,
   onReconfigure,
+  onDisconnectInput,
 }: Readonly<{
   binding: CanvasStagedAnalysisBinding;
-  joinBlocker?: CanvasStagedJoinBlocker;
   staged: CanvasStagedOperation;
   editingDocument?: SubstraitDocument | null;
   producerDocument: SubstraitDocument | null;
+  pendingFormula?: CanvasStagedJoinFormula | null;
   transformNode: CanonicalNode;
   copy: CanvasRelationalTreeWorkbenchCopy;
   onClose: () => void;
@@ -52,6 +58,7 @@ export function CanvasStagedOperationInspector({
     update: Pick<CanvasStagedOperation, 'operation' | 'semanticDocument'>
   ) => void | boolean;
   onReconfigure?: () => boolean;
+  onDisconnectInput?: (port: number) => void;
 }>): JSX.Element {
   const editor = readCanvasStagedCompositionSignature(staged.operation).editor;
   const configured = useMemo(
@@ -101,8 +108,11 @@ export function CanvasStagedOperationInspector({
       key={staged.id}
       staged={staged}
       copy={copy}
+      pendingFormula={pendingFormula}
+      onPendingChange={onPendingChange}
+      onUpdate={onUpdate}
       onReconfigure={onReconfigure}
-      blocker={joinBlocker}
+      onDisconnectInput={onDisconnectInput}
     />
   ) : (
     <CanvasStagedAnalysisProvider
@@ -135,56 +145,66 @@ function pendingJoinRecovery(
 function CanvasStagedOperationProperties({
   staged,
   copy,
-  blocker,
+  pendingFormula,
+  onPendingChange,
+  onUpdate,
   onReconfigure,
+  onDisconnectInput,
 }: Readonly<{
   staged: CanvasStagedOperation;
   copy: CanvasRelationalTreeWorkbenchCopy;
+  pendingFormula: CanvasStagedJoinFormula | null | undefined;
+  onPendingChange: (pending: boolean) => void;
+  onUpdate: Parameters<typeof CanvasStagedOperationInspector>[0]['onUpdate'];
   onReconfigure?: () => boolean;
-  blocker?: CanvasStagedJoinBlocker;
+  onDisconnectInput?: (port: number) => void;
 }>): JSX.Element {
   const title = copy[resolveCanvasRelationalOperationPresentation(staged.operation).labelKey];
   const language = useApplicationLanguageStore((state) => state.language);
   const editorCopy = resolveCanvasSemanticEditorCopy(language);
   const [rejected, setRejected] = useState(false);
+  const diagnostic = useCanvasPendingJoinDiagnostic(staged.id);
+  const blocker = diagnostic?.blocker;
   const recovery = pendingJoinRecovery(staged, blocker, editorCopy);
+  const fields = blocker?.inputFields;
   return (
     <aside data-slot="canvas-staged-operation-inspector" className={styles.inspector}>
       <p className={styles.eyebrow}>{copy.canvasNodeContextPropertiesLabel}</p>
-      <h2 className={styles.title}>{title}</h2>
-      <p className={styles.status}>{copy.relationalTreePendingLabel}</p>
-      <dl className={styles.inputs}>
-        {staged.inputs.map((connected, port) => (
-          <div
-            key={port}
-            data-slot="canvas-staged-operation-input-property"
-            data-port={port}
-            className={styles.input}
-          >
-            <dt className={styles.inputLabel}>
-              {canvasRelationalInputPortLabel(staged, port, copy)}
-            </dt>
-            <dd className={styles.inputValue}>
-              {blocker?.inputSummaries?.[port] ??
-                (connected == null
-                  ? copy.relationalTreeMissingLabel
-                  : copy.relationalTreeParticipatingLabel)}
-            </dd>
-          </div>
-        ))}
-      </dl>
+      <header className={styles.heading}>
+        <h2 className={styles.title}>{title}</h2>
+        <Badge
+          variant="outline"
+          className={styles.pending}
+          data-slot="canvas-staged-operation-status"
+        >
+          {copy.relationalTreePendingLabel}
+        </Badge>
+      </header>
       {recovery != null && onReconfigure != null ? (
         <div className={styles.recovery}>
-          <p>{recovery.hint}</p>
-          <button
-            type="button"
-            data-slot="canvas-staged-operation-reconfigure"
-            className={styles.reconfigure}
-            disabled={recovery.disabled}
-            onClick={() => setRejected(!onReconfigure())}
-          >
-            {recovery.action}
-          </button>
+          {fields != null || pendingFormula != null ? (
+            <CanvasPendingJoinConfiguration
+              action={recovery.action}
+              fields={fields}
+              formula={pendingFormula}
+              copy={editorCopy}
+              onCompareColumns={recovery.disabled ? undefined : () => setRejected(!onReconfigure())}
+              onPendingChange={onPendingChange}
+              onUpdate={onUpdate}
+            />
+          ) : (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="text-xs"
+              data-slot="canvas-staged-operation-reconfigure"
+              disabled={recovery.disabled}
+              onClick={() => setRejected(!onReconfigure())}
+            >
+              {recovery.action}
+            </Button>
+          )}
           {rejected ? (
             <p role="alert" className={styles.status}>
               {editorCopy.joinRecovery.failed}
@@ -192,6 +212,23 @@ function CanvasStagedOperationProperties({
           ) : null}
         </div>
       ) : null}
+      <CanvasStagedOperationInputs
+        staged={staged}
+        copy={copy}
+        joinCopy={editorCopy.joinRecovery}
+        summaries={blocker?.inputSummaries}
+        onDisconnect={onDisconnectInput}
+      />
+      {recovery == null ? null : (
+        <p
+          id={diagnostic?.targetId}
+          className={styles.recovery}
+          tabIndex={-1}
+          data-slot="canvas-staged-join-diagnostic"
+        >
+          {recovery.hint}
+        </p>
+      )}
     </aside>
   );
 }

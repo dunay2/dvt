@@ -9,10 +9,8 @@ import { useContext, useMemo, useState, type ReactNode } from 'react';
 import type { SubstraitDocument } from '@dvt/substrait-analysis';
 import type { CanonicalNode } from '../../types/canonical';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
-import {
-  CanvasRelationalTreeEditorFrame,
-  useCanvasInspectorEditing,
-} from './CanvasRelationalTreeEditorFrame';
+import { CanvasRelationalTreeEditorFrame } from './CanvasRelationalTreeEditorFrame';
+import { useCanvasInspectorEditing } from './canvasOperationInspectorPresentation';
 import { CanvasRelationalExpressionTree } from './CanvasRelationalExpressionTree';
 import { CanvasCalculatedRelationOutputs } from './CanvasCalculatedRelationOutputs';
 import { CanvasRelationFields } from './CanvasRelationFields';

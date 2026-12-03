@@ -8,7 +8,7 @@ import type {
 import { CanvasRelationalTreeInlineEditor } from './CanvasRelationalTreeInlineEditor';
 import { CanvasStagedOperationInspector } from './CanvasStagedOperationInspector';
 import { CanvasPendingSourceInspector } from './CanvasPendingSourceOutputs';
-import { inspectCanvasPendingJoin } from './canvasStagedCompositionConfiguration';
+import { useCanvasPendingJoinFormula } from './CanvasPendingJoinFormula';
 import {
   resolveCanvasStagedProducerDocument,
   resolveCanvasStagedEditingDocument,
@@ -34,12 +34,11 @@ export function CanvasRelationalOperationDraftInspector({
   sourceOutputFieldsByRelationId,
 }: CanvasRelationalOperationDraftInspectorProps): JSX.Element {
   const { selectedPendingId: pendingId, selectedStagedOperationId: stagedId } = data;
-  const { draft, inputs, pendingSources: sources, stagedOperations: operations } = data;
+  const { draft, pendingSources: sources, stagedOperations: operations } = data;
   const pending = sources.find((item) => item.read.binding.relationId === pendingId);
   const staged = operations.find((operation) => operation.id === stagedId);
-  const { editingDocument, producerDocument, joinBlocker } = useMemo(
+  const { editingDocument, producerDocument } = useMemo(
     () => ({
-      joinBlocker: inspectCanvasPendingJoin(staged, inputs, sources, operations, draft),
       editingDocument:
         staged == null ? null : resolveCanvasStagedEditingDocument(staged, operations),
       producerDocument: resolveCanvasStagedProducerDocument({
@@ -49,22 +48,24 @@ export function CanvasRelationalOperationDraftInspector({
         sources,
       }),
     }),
-    [staged, draft, operations, sources, inputs]
+    [staged, draft, operations, sources]
   );
+  const pendingFormula = useCanvasPendingJoinFormula(staged, data);
   if (staged != null)
     return (
       <CanvasStagedOperationInspector
         binding={data.analysisBinding}
         staged={staged}
-        joinBlocker={joinBlocker}
         editingDocument={editingDocument}
         producerDocument={producerDocument}
+        pendingFormula={pendingFormula}
         transformNode={data.transformNode}
         copy={copy}
         onClose={actions.clearStagedOperationSelection}
         onPendingChange={onPendingConditionChange}
         onUpdate={(update) => actions.updateStagedOperation(staged.id, update)}
         onReconfigure={() => actions.updateStagedOperation(staged.id, 'reconfigure')}
+        onDisconnectInput={(port) => actions.disconnectStagedOperation(staged.id, port)}
       />
     );
   if (pending != null)
