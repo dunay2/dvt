@@ -97,15 +97,18 @@ the original type. Read-only cards and incomplete JOINs keep a passive icon.
 Keyboard focus on the type control is independent of card selection and drag.
 
 On a configured JOIN, the conditions panel opens the column pairing editor in
-the same inspector. Each input has a searchable list of its admitted field
-bindings. Selecting both sides by keyboard or dropping a field on the opposite
-list opens a local comparison with the same FieldIds. A drag belongs to the
-current editor instance and revision. Incompatible pairs and unsaved comparison
-edits remain visible without applying another predicate.
+the same inspector. Each input has a searchable list of all its field bindings
+and their types. Comparison admission runs after discovery. Selecting both sides
+by keyboard or dropping a field on the opposite list opens a local comparison
+with the same FieldIds. A drag belongs to the current editor instance and revision.
+PostgreSQL pairs can offer an explicit conversion of either side between text,
+integer and bigint when the selected direction is supported. Choosing a side
+opens the formula with the existing predicate and the new comparison grouped.
 
 ```text
 JOIN Properties -> open column pairing -> search and pair input fields
-  -> existing comparison (operator, conjunction, formula and validation)
+  -> comparison or explicit cast of one operand -> canonical Substrait predicate
+  -> PostgreSQL projection of the validated ON expression
   -> ConfigureCanvasDvtNode -> Model Apply -> SaveWorkspaceGraphDraft
 ```
 
@@ -134,10 +137,12 @@ and the editor offers insertion and completion for admitted fields.
 The pending operation header uses the compact inspector typography and
 displays its status badge to the right of the operation name.
 
-The formula heading can widen the Properties inspector into the graph and
-restore its usual width. Resizing keeps the same formula buffer and writes
-nothing to the Model. At the wider size the formula uses the left two thirds
-and its field and function palette sits on the right.
+The formula heading can widen the Properties inspector up to the edge of its
+graph container. The Explorer and the application rail are sibling surfaces.
+Restoring the usual width keeps the same formula buffer. At the wider size the
+formula uses the left two thirds and its field and function palette sits on the
+right. The validated ON expression has a read-only PostgreSQL projection.
+Conversions that can reject a data value report the execution behaviour.
 
 ```text
 Connected inputs -> suggested comparison -> configured JOIN editor

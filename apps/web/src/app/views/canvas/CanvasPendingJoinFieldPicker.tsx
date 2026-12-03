@@ -8,6 +8,7 @@ import type { CanvasStagedJoinFormula } from './canvasStagedJoinFormula';
 import { focusAfterCanvasNavigation } from './useCanvasWorkbenchFocus';
 import { JoinPairFields } from './join-condition/JoinPairFields';
 import { useJoinConditionCopy } from './join-condition/copy';
+import { joinPairChoices } from './join-condition/joinPairConversion';
 import styles from './CanvasStagedOperationInspector.module.css';
 
 type FieldCopy = ReturnType<typeof resolveCanvasSemanticEditorCopy>['joinRecovery'];
@@ -31,9 +32,13 @@ function incompatiblePairMessage(
 export function CanvasPendingJoinFieldPicker({
   fields,
   copy,
+  formula,
+  onChoose,
 }: Readonly<{
   fields: readonly (readonly CanvasStagedJoinField[])[];
   copy: FieldCopy;
+  formula?: CanvasStagedJoinFormula;
+  onChoose?: (formula: string) => void;
 }>): JSX.Element {
   const { pairing } = useJoinConditionCopy();
   const entries = fields.flatMap((side, inputIndex) =>
@@ -45,14 +50,31 @@ export function CanvasPendingJoinFieldPicker({
       inputIndex,
     }))
   );
+  const formulaField = (fieldId: string, inputIndex: number) =>
+    formula?.fields.find((field) => field.fieldId === fieldId && field.inputIndex === inputIndex);
+  const revisionKey = JSON.stringify([entries, formula?.references]);
   return (
     <JoinPairFields
+      key={revisionKey}
       copy={{ ...pairing, open: copy.compareColumns }}
       fields={entries}
       inputIds={['left', 'right']}
       revision={0}
       toggleSlot="canvas-pending-join-compare-columns"
-      onPair={(left, right) => incompatiblePairMessage(left, right, copy)}
+      onChoose={onChoose}
+      onPair={(left, right) => {
+        const choices = joinPairChoices(
+          formulaField(left.id, 0),
+          formulaField(right.id, 1),
+          formula?.provider
+        );
+        return {
+          message: choices.some((choice) => choice.side == null)
+            ? ''
+            : incompatiblePairMessage(left, right, copy),
+          choices,
+        };
+      }}
     />
   );
 }
@@ -77,6 +99,30 @@ export function CanvasPendingJoinConfiguration({
   const id = useId();
   const [open, setOpen] = useState(false);
   const [formulaPending, setFormulaPending] = useState(false);
+  const columns = (onChoose?: (formula: string) => void) => {
+    if (fields != null)
+      return (
+        <CanvasPendingJoinFieldPicker
+          fields={fields}
+          copy={copy.joinRecovery}
+          formula={formula ?? undefined}
+          onChoose={onChoose}
+        />
+      );
+    if (onCompareColumns == null) return null;
+    return (
+      <Button
+        type="button"
+        size="sm"
+        variant="ghost"
+        className="text-xs"
+        data-slot="canvas-pending-join-compare-columns"
+        onClick={onCompareColumns}
+      >
+        {copy.joinRecovery.compareColumns}
+      </Button>
+    );
+  };
   return (
     <>
       <Button
@@ -97,22 +143,6 @@ export function CanvasPendingJoinConfiguration({
       </Button>
       {open ? (
         <div id={id} className={styles.conditionChoices}>
-          <div hidden={formulaPending}>
-            {fields != null ? (
-              <CanvasPendingJoinFieldPicker fields={fields} copy={copy.joinRecovery} />
-            ) : onCompareColumns != null ? (
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                className="text-xs"
-                data-slot="canvas-pending-join-compare-columns"
-                onClick={onCompareColumns}
-              >
-                {copy.joinRecovery.compareColumns}
-              </Button>
-            ) : null}
-          </div>
           {formula != null ? (
             <CanvasPendingJoinFormula
               scope={formula}
@@ -123,8 +153,12 @@ export function CanvasPendingJoinConfiguration({
                 onPendingChange(pending);
               }}
               onUpdate={onUpdate}
-            />
-          ) : null}
+            >
+              {columns}
+            </CanvasPendingJoinFormula>
+          ) : (
+            columns()
+          )}
         </div>
       ) : null}
     </>

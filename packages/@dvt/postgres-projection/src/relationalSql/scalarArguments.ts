@@ -15,7 +15,7 @@ export const comparable: ScalarArgumentGuard = (types) => {
   const first = types[0]?.kind.case;
   return (
     first != null &&
-    ['string', 'i64', 'fp64', 'bool', 'precisionTimestampTz'].includes(first) &&
+    ['string', 'i32', 'i64', 'fp64', 'bool', 'precisionTimestampTz'].includes(first) &&
     types.every((type) => type.kind.case === first)
   );
 };

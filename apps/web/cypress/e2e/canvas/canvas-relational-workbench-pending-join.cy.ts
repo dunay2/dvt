@@ -74,7 +74,7 @@ function expectPendingStatusBesideTitle(): void {
     });
 }
 
-function expectFormulaEditorCanWiden(): void {
+function expectFormulaEditorCanWiden(formula = 'UPPER'): void {
   const editor = '[data-slot="formula-editor"]';
   const toggle = '[data-slot="formula-width-toggle"]';
   cy.get(editor).then(($editor) => {
@@ -90,16 +90,17 @@ function expectFormulaEditorCanWiden(): void {
     cy.get(editor).should(($restored) => {
       expect($restored[0]!.getBoundingClientRect().width).to.equal(usualWidth);
     });
-    cy.get(`${editor} .view-lines`).should('contain.text', 'UPPER');
+    cy.get(`${editor} .view-lines`).should('contain.text', formula);
   });
 }
 
 function expectJoinFormulaFieldInventory(): void {
   const unavailable = '[data-slot="formula-unavailable-field"]';
-  cy.get('[data-slot="formula-operand"][data-kind="field"]').should('contain.text', 'R.client_id');
+  cy.get('[data-slot="formula-operand"][data-kind="field"]')
+    .should('contain.text', 'L.customer_id')
+    .and('contain.text', 'R.client_id');
   cy.get(unavailable).should(($fields) => {
     expect($fields.toArray().map((field) => field.textContent)).to.deep.equal([
-      'L.customer_idinteger',
       'L.order_datedate',
       'L.amountnumeric',
     ]);
@@ -128,6 +129,34 @@ function prepareMixedTypeJoinSources(): string[] {
   }
   Object.assign(draft, normalizeProjectCanvasDraft(draft));
   return inputs.map(({ source }) => source);
+}
+
+function expectExpandedConversion(): void {
+  cy.contains('button', 'Convert R to integer').click();
+  cy.get('[data-slot="join-predicate-sql-preview"]').should('contain.text', 'client_id');
+  cy.get('[data-slot="formula-width-toggle"]').should('have.attr', 'aria-expanded', 'true');
+  cy.get('[data-slot="canvas-staged-operation-inspector"]').should(($inspector) => {
+    const workspace = $inspector.closest('.canvas-operation-workspace')[0]!.getBoundingClientRect();
+    const inspector = $inspector[0]!.getBoundingClientRect();
+    expect(inspector.left).to.be.closeTo(workspace.left, 1);
+    expect(inspector.right).to.be.closeTo(workspace.right, 1);
+  });
+  cy.get('[data-slot="join-predicate-formula"]').contains('button', 'Cancel').click();
+}
+
+function editPendingJoinFormula(): void {
+  cy.get('[data-slot="join-predicate-formula-open"]').should('be.visible').click();
+  cy.get('[data-slot="join-predicate-formula"]').within(() => {
+    expectJoinFormulaFieldInventory();
+    cy.get('button[type="submit"]').should('be.disabled');
+    const editor = '[data-slot="formula-editor"] .monaco-editor textarea';
+    cy.get(editor).type('"L.customer_id" = "R.client_id"', { force: true });
+    cy.get('button[type="submit"]').should('be.disabled');
+    cy.get(editor).type(`{selectall}UPPER("R.client_id") = 'C-001'`, { force: true });
+    expectFormulaEditorCanWiden();
+    cy.get('button[type="submit"]').should('be.enabled');
+    cy.contains('button', 'Cancel').click();
+  });
 }
 
 it('drags opposite fields into the JOIN conditions and reopens the applied pair', () => {
@@ -185,17 +214,11 @@ it('opens and saves a formula when the connected JOIN fields have incompatible t
     'contain.text',
     'client_id (text)'
   );
-  cy.get('[data-slot="join-predicate-formula-open"]').should('be.visible').click();
-  cy.get('[data-slot="join-predicate-formula"]').within(() => {
-    expectJoinFormulaFieldInventory();
-    cy.get('button[type="submit"]').should('be.disabled');
-    const editor = '[data-slot="formula-editor"] .monaco-editor textarea';
-    cy.get(editor).type('"L.customer_id" = "R.client_id"', { force: true });
-    cy.get('button[type="submit"]').should('be.disabled');
-    cy.get(editor).type(`{selectall}UPPER("R.client_id") = 'C-001'`, { force: true });
-    expectFormulaEditorCanWiden();
-    cy.get('button[type="submit"]').should('be.enabled').click();
-  });
+  expectExpandedConversion();
+  editPendingJoinFormula();
+  cy.contains('button', 'Convert L to text').click();
+  cy.get('[data-slot="join-predicate-sql-preview"]').should('contain.text', '::text');
+  cy.get('[data-slot="join-predicate-formula"] button[type="submit"]').should('be.enabled').click();
   cy.wrap(null).should(() => expect(semanticWrites('join-transform')).to.have.length(0));
   connectWorkbenchProducer({
     producer: '@formulaJoin',
@@ -209,7 +232,7 @@ it('opens and saves a formula when the connected JOIN fields have incompatible t
   cy.get('[data-slot="canvas-relational-tree-node"][data-operator="join"]').click();
   cy.get('[data-slot="canvas-relational-edit"]').click();
   cy.get('[data-slot="join-predicate-formula-open"]').click();
-  expectFormulaEditorCanWiden();
+  expectFormulaEditorCanWiden('CAST');
   cy.get('[data-slot="join-predicate-formula"]').contains('button', 'Cancel').click();
   cy.get('[data-slot="join-predicate-formula"]').should('not.exist');
 });

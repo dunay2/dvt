@@ -28,7 +28,6 @@ import {
 } from './join-condition/conditionDraft';
 import { JoinConditionForm } from './join-condition/JoinConditionForm';
 import { JoinConditionList } from './join-condition/JoinConditionList';
-import { JoinPairFields } from './join-condition/JoinPairFields';
 import { useJoinConditionCopy, type JoinConditionCopy } from './join-condition/copy';
 import styles from './SemanticWorkbenchJoinConditionEditor.module.css';
 
@@ -47,7 +46,7 @@ type Props = Readonly<{
   draft: ConditionDraft | null;
   onDraftChange: Dispatch<SetStateAction<ConditionDraft | null>>;
   fields: readonly ConditionFieldOption[];
-  pairScope: Readonly<{ inputIds: readonly [string, string]; revision: number }>;
+  pairing: ReactNode;
   conditions: readonly DvtSubstraitJoinPredicateCondition[];
   onAdd: (condition: Comparison, groupWithPrevious: boolean) => Promise<boolean>;
   onUpdate: (key: string, condition: Comparison) => Promise<boolean>;
@@ -156,21 +155,7 @@ export function SemanticWorkbenchJoinConditionEditor(props: Props) {
         <div className={styles.header}>
           <span className={styles.heading}>{copy.heading}</span>
         </div>
-        <JoinPairFields
-          {...props.pairScope}
-          copy={copy.pairing}
-          fields={props.fields}
-          disabled={props.saveBlocked}
-          onPair={(left, right) => {
-            if (hasPendingConditionDraft(draft)) return copy.pairing.pending;
-            if (left.dataType !== right.dataType)
-              return copy.pairing.incompatible(
-                `${left.label} (${left.dataType})`,
-                `${right.label} (${right.dataType})`
-              );
-            setDraft(newConditionDraft([left, right]));
-          }}
-        />
+        {props.pairing}
         <JoinConditionList
           copy={copy}
           rows={rows}

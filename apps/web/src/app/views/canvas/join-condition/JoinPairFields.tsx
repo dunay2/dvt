@@ -1,117 +1,28 @@
 /** Present JOIN inputs and send field pairing intent to the existing condition editor. */
-import { useId, useState, type DragEvent } from 'react';
-import { Input } from '../../../components/ui/input';
-import {
-  CANVAS_RELATIONAL_FIELD_DRAG_TYPE,
-  readCanvasRelationalFieldDrag,
-  writeCanvasRelationalFieldDrag,
-  type CanvasRelationalFieldReference,
-} from '../canvasRelationalTreeDrag';
-import type { JoinConditionCopy } from './copy';
+import { useId, useState } from 'react';
+import type { CanvasRelationalFieldReference } from '../canvasRelationalTreeDrag';
+import type { JoinPairChoice } from './joinPairConversion';
+import { Button } from '../../../components/ui/button';
 import styles from '../SemanticWorkbenchJoinConditionEditor.module.css';
 
-type JoinPairField = Readonly<{
-  fieldId: string;
-  label: string;
-  dataType: string;
-  inputIndex: number;
-}>;
-type Props<Field extends JoinPairField> = Readonly<{
-  copy: JoinConditionCopy['pairing'];
-  fields: readonly Field[];
-  inputIds: readonly [string, string];
-  revision: number;
-  disabled?: boolean;
-  toggleSlot?: string;
-  onPair: (left: Field, right: Field) => string | undefined;
-}>;
-type Port = 0 | 1;
-type Column = Pick<Props<JoinPairField>, 'copy' | 'fields' | 'inputIds' | 'revision' | 'disabled'> &
+import { JoinPairInput, type JoinPairField, type JoinPairInputProps } from './JoinPairInput';
+type PairFeedback = Readonly<{ message: string; choices: readonly JoinPairChoice[] }>;
+type Props<Field extends JoinPairField> = JoinPairInputProps<Field> &
   Readonly<{
-    side: Port;
-    rootId: string;
-    selected?: CanvasRelationalFieldReference;
-    onSelect: (reference: CanvasRelationalFieldReference) => void;
-    onDropField: (
-      first: CanvasRelationalFieldReference,
-      second: CanvasRelationalFieldReference
-    ) => void;
+    toggleSlot?: string;
+    onPair: (left: Field, right: Field) => string | PairFeedback | undefined;
+    onChoose?: (formula: string) => void;
   }>;
-
-function PairInput({
-  copy,
-  fields,
-  inputIds,
-  revision,
-  disabled,
-  side,
-  rootId,
-  selected,
-  onSelect,
-  onDropField,
-}: Column) {
-  const [search, setSearch] = useState('');
-  const query = search.trim().toLocaleLowerCase();
-  const visible = fields.filter(
-    (field) => field.inputIndex === side && field.label.toLocaleLowerCase().includes(query)
-  );
-  const relationId = inputIds[side];
-  const slot = side === 0 ? 'join-pair-left' : 'join-pair-right';
-  const allowDrop = (event: DragEvent) => {
-    if (!disabled && event.dataTransfer.types.includes(CANVAS_RELATIONAL_FIELD_DRAG_TYPE)) {
-      event.preventDefault();
-      event.dataTransfer.dropEffect = 'copy';
-    }
-  };
-  return (
-    <section className={styles.pairInput} data-slot={slot} aria-label={copy.input[side]}>
-      <h4 className={styles.heading}>{copy.input[side]}</h4>
-      <Input
-        type="search"
-        aria-label={copy.search[side]}
-        placeholder={copy.searchPlaceholder}
-        value={search}
-        onChange={(event) => setSearch(event.currentTarget.value)}
-      />
-      {visible.length === 0 ? <p className={styles.pairHint}>{copy.empty}</p> : null}
-      <ul className={styles.pairFields}>
-        {visible.map(({ fieldId, label, dataType }) => {
-          const field = { fieldId, relationId, revision, rootId };
-          return (
-            <li key={fieldId}>
-              <button
-                type="button"
-                className={styles.pairField}
-                aria-pressed={selected?.relationId === relationId && selected.fieldId === fieldId}
-                disabled={disabled}
-                draggable={!disabled}
-                onClick={() => onSelect(field)}
-                onDragStart={(event) => writeCanvasRelationalFieldDrag(event.dataTransfer, field)}
-                onDragOver={allowDrop}
-                onDrop={(event) => {
-                  if (disabled) return;
-                  const source = readCanvasRelationalFieldDrag(event.dataTransfer);
-                  if (source == null) return;
-                  event.preventDefault();
-                  event.stopPropagation();
-                  onDropField(source, field);
-                }}
-              >
-                <span>{label}</span>
-                <small>{dataType}</small>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-    </section>
-  );
-}
-
 export function JoinPairFields<Field extends JoinPairField>(props: Props<Field>) {
   const rootId = useId();
   const [choice, setChoice] = useState<CanvasRelationalFieldReference>();
-  const [feedback, setFeedback] = useState<string>();
+  const [result, setResult] = useState<
+    Readonly<{
+      revision: number;
+      feedback: string | PairFeedback | undefined;
+    }>
+  >();
+  const feedback = result?.revision === props.revision ? result.feedback : undefined;
   const selected = choice?.revision === props.revision ? choice : undefined;
   const fieldFor = (reference: CanvasRelationalFieldReference): Field | undefined => {
     if (reference.rootId !== rootId || reference.revision !== props.revision) return;
@@ -128,21 +39,17 @@ export function JoinPairFields<Field extends JoinPairField>(props: Props<Field>)
     if (props.disabled) return;
     const firstField = fieldFor(first);
     const secondField = fieldFor(second);
-    if (
-      firstField == null ||
-      secondField == null ||
-      firstField.inputIndex === secondField.inputIndex
-    )
-      return;
+    if (firstField == null || secondField == null) return;
+    if (firstField.inputIndex === secondField.inputIndex) return;
     const [left, right] =
       firstField.inputIndex === 0 ? [firstField, secondField] : [secondField, firstField];
-    setFeedback(props.onPair(left, right));
+    setResult({ revision: props.revision, feedback: props.onPair(left, right) });
     setChoice(undefined);
   };
   const select = (field: CanvasRelationalFieldReference): void => {
     if (selected == null || selected.relationId === field.relationId) {
       setChoice(field);
-      setFeedback(undefined);
+      setResult(undefined);
       return;
     }
     pair(selected, field);
@@ -153,7 +60,7 @@ export function JoinPairFields<Field extends JoinPairField>(props: Props<Field>)
       <p className={styles.pairHint}>{props.copy.hint}</p>
       <div className={styles.pairInputs}>
         {([0, 1] as const).map((side) => (
-          <PairInput
+          <JoinPairInput
             key={side}
             side={side}
             rootId={rootId}
@@ -168,11 +75,45 @@ export function JoinPairFields<Field extends JoinPairField>(props: Props<Field>)
           />
         ))}
       </div>
-      {feedback == null ? null : (
+      <JoinPairFeedback
+        feedback={feedback}
+        copy={props.copy}
+        onChoose={props.disabled ? undefined : props.onChoose}
+      />
+    </details>
+  );
+}
+
+function JoinPairFeedback({
+  feedback,
+  copy,
+  onChoose,
+}: Readonly<{
+  feedback?: string | PairFeedback;
+  copy: Props<JoinPairField>['copy'];
+  onChoose?: (formula: string) => void;
+}>) {
+  if (feedback == null) return null;
+  const selection = typeof feedback === 'string' ? { message: feedback, choices: [] } : feedback;
+  return (
+    <div className={styles.pairActionGroup}>
+      {selection.message && (
         <p role="status" className={styles.pairFeedback}>
-          {feedback}
+          {selection.message}
         </p>
       )}
-    </details>
+      {onChoose != null &&
+        selection.choices.map(({ side, type, formula }) => (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            key={formula}
+            onClick={() => onChoose(formula)}
+          >
+            {side == null || type == null ? copy.usePair : copy.convert(side, type)}
+          </Button>
+        ))}
+    </div>
   );
 }

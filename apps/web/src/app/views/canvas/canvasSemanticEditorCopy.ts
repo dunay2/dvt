@@ -37,6 +37,11 @@ const en = {
   },
   joinFormula: {
     edit: 'Edit condition as formula',
+    previewSql: 'PostgreSQL condition',
+    projectingSql: 'Projecting the condition…',
+    sqlUnavailable: 'This condition has no PostgreSQL projection.',
+    castValueWarning:
+      'Values with invalid format or outside the target range will fail at execution.',
     save: 'Save condition',
     cancel: 'Cancel',
     hint: 'Use L and R input fields. The complete condition must return a boolean.',
@@ -250,6 +255,10 @@ const es: typeof en = {
   },
   joinFormula: {
     edit: 'Editar condición como fórmula',
+    previewSql: 'Condición en PostgreSQL',
+    projectingSql: 'Proyectando la condición…',
+    sqlUnavailable: 'La condición no tiene una proyección para PostgreSQL.',
+    castValueWarning: 'Los valores con formato inválido o fuera de rango fallarán al ejecutar.',
     save: 'Guardar condición',
     cancel: 'Cancelar',
     hint: 'Usa campos de las entradas L y R. La condición completa debe devolver un booleano.',

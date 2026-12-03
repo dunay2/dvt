@@ -9,10 +9,18 @@ import type { SubstraitDocument } from '@dvt/substrait-analysis';
 import type { SelectedJoin } from './canvasSelectedJoin';
 import { replaceSelectedJoinConditions } from './canvasSelectedJoinPredicate';
 import { useRelationCommand } from './useRelationCommand';
-import { SemanticWorkbenchJoinConditionEditor } from './SemanticWorkbenchJoinConditionEditor';
+import {
+  hasPendingConditionDraft,
+  SemanticWorkbenchJoinConditionEditor,
+} from './SemanticWorkbenchJoinConditionEditor';
 import { CanvasSelectedJoinConditionTree } from './CanvasSelectedJoinConditionTree';
 import type { Dispatch, SetStateAction } from 'react';
-import type { Comparison, ConditionDraft } from './join-condition/conditionDraft';
+import {
+  newConditionDraft,
+  type Comparison,
+  type ConditionDraft,
+} from './join-condition/conditionDraft';
+import { CanvasConfiguredJoinPairs } from './join-condition/CanvasConfiguredJoinPairs';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
 import { resolveCanvasSemanticEditorCopy } from './canvasSemanticEditorCopy';
 import { Button } from '../../components/ui/button';
@@ -38,6 +46,7 @@ export function DvtSubstraitJoinPredicateEditors({
   draft,
   onDraftChange,
   onEditFormula,
+  pairFormula,
   formulaDisabled = false,
   saveBlocked = false,
 }: Readonly<{
@@ -47,6 +56,7 @@ export function DvtSubstraitJoinPredicateEditors({
   draft: ConditionDraft | null;
   onDraftChange: Dispatch<SetStateAction<ConditionDraft | null>>;
   onEditFormula?: (conditions: readonly DvtSubstraitJoinPredicateCondition[]) => void;
+  pairFormula?: React.ComponentProps<typeof CanvasConfiguredJoinPairs>['formula'];
   formulaDisabled?: boolean;
   saveBlocked?: boolean;
 }>) {
@@ -55,6 +65,23 @@ export function DvtSubstraitJoinPredicateEditors({
   const copy = resolveCanvasSemanticEditorCopy(language).joinFormula;
   const conditions = selected.conditions;
   const controlsDisabled = disabled || command.state === 'busy';
+  const pairing = (
+    <CanvasConfiguredJoinPairs
+      key={selected.relationId}
+      selected={selected}
+      disabled={controlsDisabled || saveBlocked}
+      pending={hasPendingConditionDraft(draft)}
+      formula={pairFormula}
+      onCompare={(left, right) => {
+        if (conditions == null) return false;
+        const a = selected.fields.find((field) => field.ordinal === left.ordinal);
+        const b = selected.fields.find((field) => field.ordinal === right.ordinal);
+        if (a == null || b == null || a.dataType !== b.dataType) return false;
+        onDraftChange(newConditionDraft([a, b]));
+        return true;
+      }}
+    />
+  );
   const commit = (next: readonly DvtSubstraitJoinPredicateCondition[] | null) =>
     next == null || saveBlocked
       ? Promise.resolve(false)
@@ -70,6 +97,7 @@ export function DvtSubstraitJoinPredicateEditors({
           onSelectCondition={() => undefined}
         />
         <p role="status">{copy.advanced}</p>
+        {pairing}
       </>
     );
   return (
@@ -83,10 +111,7 @@ export function DvtSubstraitJoinPredicateEditors({
       <SemanticWorkbenchJoinConditionEditor
         key={selected.relationId}
         fields={selected.fields}
-        pairScope={{
-          inputIds: [selected.inputs[0]!.relationId, selected.inputs[1]!.relationId],
-          revision: selected.revision,
-        }}
+        pairing={pairing}
         conditions={conditions}
         draft={draft}
         onDraftChange={onDraftChange}

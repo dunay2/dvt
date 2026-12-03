@@ -40,11 +40,9 @@ async function inspectPendingJoinFormula(inspector: HTMLElement): Promise<void> 
   expect(open?.disabled).toBe(false);
   await act(async () => open!.click());
   const form = inspector.querySelector<HTMLFormElement>('[data-slot="join-predicate-formula"]')!;
-  expect(form.querySelector('[data-slot="formula-unavailable-field"]')?.textContent).toBe(
-    'L.customer_idinteger'
-  );
-  expect(form.querySelector('[data-slot="formula-operand"] > span')?.textContent).toBe(
-    'R.client_id'
+  const fields = [...form.querySelectorAll('[data-slot="formula-operand"] > span')];
+  expect(fields.map(({ textContent }) => textContent)).toEqual(
+    expect.arrayContaining(['L.customer_id', 'R.client_id'])
   );
   const editor = form.querySelector('textarea')!;
   const save = form.querySelector<HTMLButtonElement>('[type="submit"]')!;
@@ -83,6 +81,19 @@ async function inspectBlockedFieldChoice(inspector: HTMLElement): Promise<void> 
   expect(inspector.textContent).toContain(
     'customer_id (integer) and client_id (text) cannot be compared in this JOIN.'
   );
+  expect(getByRole(inspector, 'button', { name: 'Convert L to text' })).toBeDefined();
+  await act(async () => getByRole(inspector, 'button', { name: 'Convert R to integer' }).click());
+  const form = inspector.querySelector<HTMLFormElement>('[data-slot="join-predicate-formula"]')!;
+  expect(form.querySelector('textarea')?.value).toBe(
+    '"L.customer_id" = CAST("R.client_id" AS integer)'
+  );
+  await vi.waitFor(() =>
+    expect(form.querySelector('[data-slot="join-predicate-sql-preview"]')?.textContent).toMatch(
+      /client_id.*(?:integer|int4)/i
+    )
+  );
+  expect(form.textContent).toContain('outside the target range will fail at execution');
+  await act(async () => getByRole(form, 'button', { name: 'Cancel' }).click());
 }
 
 describe('Canvas relational-tree JOIN configuration', () => {

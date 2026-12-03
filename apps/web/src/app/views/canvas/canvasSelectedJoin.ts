@@ -7,14 +7,17 @@ import type { CanvasRelationAnalysisSession } from './canvasRelationAnalysisSess
 import { createCanvasFieldAliasLabels } from './canvasFieldAliasLabels';
 import type { DvtSubstraitFieldBindingV1 } from '@dvt/contracts';
 import { resolveCanvasDvtJoinFieldPair } from './canvasDvtJoinTypeAdmission';
+import type { Type } from '@buf/substrait_substrait.bufbuild_es/substrait/type_pb.js';
 
-export type JoinConditionField = Readonly<{
+export type JoinInputField = Readonly<{
   fieldId: string;
   label: string;
-  dataType: DvtSubstraitJoinDataType;
   inputIndex: number;
   ordinal: number;
+  type: Type;
 }>;
+
+export type JoinConditionField = JoinInputField & Readonly<{ dataType: DvtSubstraitJoinDataType }>;
 
 export function conditionDataType(kind: string | undefined): DvtSubstraitJoinDataType | null {
   return kind === 'string' ||
@@ -26,30 +29,44 @@ export function conditionDataType(kind: string | undefined): DvtSubstraitJoinDat
     : null;
 }
 
-export function joinConditionFields(
+export function joinInputFields(
   inputs: readonly Pick<RelationAnalysisResult, 'bindings' | 'fields'>[],
   label: (field: DvtSubstraitFieldBindingV1, inputIndex: number) => string
-): readonly JoinConditionField[] {
+): readonly JoinInputField[] {
   let offset = 0;
   return inputs.flatMap((input, inputIndex) => {
     const fields = input.bindings.flatMap((field) => {
       if (field.parentFieldId != null) return [];
-      const dataType = conditionDataType(input.fields[field.outputOrdinal]?.type.kind.case);
-      return dataType == null
+      const schema = input.fields[field.outputOrdinal];
+      return schema == null
         ? []
         : [
             {
               fieldId: field.fieldId,
               label: label(field, inputIndex),
-              dataType,
               inputIndex,
               ordinal: offset + field.outputOrdinal,
+              type: schema.type,
             },
           ];
     });
     offset += input.fields.length;
     return fields;
   });
+}
+
+function comparisonFields(fields: readonly JoinInputField[]): readonly JoinConditionField[] {
+  return fields.flatMap((field) => {
+    const dataType = conditionDataType(field.type.kind.case);
+    return dataType == null ? [] : [{ ...field, dataType }];
+  });
+}
+
+export function joinConditionFields(
+  inputs: Parameters<typeof joinInputFields>[0],
+  label: Parameters<typeof joinInputFields>[1]
+): readonly JoinConditionField[] {
+  return comparisonFields(joinInputFields(inputs, label));
 }
 
 export function suggestCanvasJoinPredicate(
@@ -125,7 +142,11 @@ export async function querySelectedJoin(
   );
   session.locate(relationId, expectedRevision);
   signal?.throwIfAborted();
-  const fields = joinConditionFields(inputs, selectedJoinLabels(session, target, expectedRevision));
+  const inputFields = joinInputFields(
+    inputs,
+    selectedJoinLabels(session, target, expectedRevision)
+  );
+  const fields = comparisonFields(inputFields);
   const inspected = inspectJoinConditionChain(
     target.plan,
     target.relation.relType.value.expression
@@ -136,6 +157,7 @@ export async function querySelectedJoin(
     target,
     output: output!,
     inputs,
+    inputFields,
     fields,
     type: target.relation.relType.value.type,
     conditions: bindJoinConditions(inspected, fields),

@@ -15,9 +15,36 @@
 }
 
 .canvas-operation-properties {
+  --canvas-inspector-width: clamp(340px, 38%, 480px);
   container-type: inline-size;
-  width: clamp(340px, 38%, 480px);
+  width: var(--canvas-inspector-width);
   height: 100%;
+}
+
+[data-slot='canvas-staged-operation-inspector'] {
+  --canvas-inspector-width: min(20rem, 100%);
+  container-type: inline-size;
+}
+
+.canvas-operation-workspace
+  :is(.canvas-operation-properties, [data-slot='canvas-staged-operation-inspector']):has(
+    [data-slot='join-predicate-formula'] [data-formula-expanded='true']
+  ):not([data-state='inactive'] *, [hidden] *) {
+  position: relative;
+  z-index: 20;
+  width: 100%;
+  margin-inline-start: calc(var(--canvas-inspector-width) - 100%);
+}
+
+@container (max-width: 600px) {
+  .canvas-operation-workspace
+    :is(.canvas-operation-properties, [data-slot='canvas-staged-operation-inspector']):has(
+      [data-slot='join-predicate-formula'] [data-formula-expanded='true']
+    ):not([data-state='inactive'] *, [hidden] *) {
+    position: absolute;
+    inset: 0;
+    margin-inline-start: 0;
+  }
 }
 
 .canvas-operation-editors {
@@ -58,7 +85,7 @@
 }
 
 :is(.canvas-operation-properties, [data-slot='canvas-staged-operation-inspector']):has(
-  :is([data-formula-expanded='true'], [data-slot='join-pair-fields'][open]):not(
+  :is([data-formula-expanded='true'], [data-slot='join-pair-fields'][open]:not([hidden] *)):not(
     [data-state='inactive'] *,
     [hidden] *
   )
