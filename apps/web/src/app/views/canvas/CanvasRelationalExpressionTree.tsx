@@ -7,7 +7,7 @@
  */
 import { useContext, useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import { CanvasOperationExpressionHost } from './CanvasRelationalTreeEditorFrame';
+import { CanvasOperationExpressionHost } from './canvasOperationInspectorPresentation';
 import type { CanvasRelationalSemanticContext } from './canvasRelationalTreeDetails';
 import { indexSubstraitRelations, readSubstraitAuthoringGroup } from '@dvt/substrait-analysis';
 import { createCanvasRelationalTreeNodeDraft } from './canvasRelationalTreeAuthoringModel';

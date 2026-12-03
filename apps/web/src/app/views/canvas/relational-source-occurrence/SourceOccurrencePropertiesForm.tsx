@@ -4,7 +4,7 @@ import { useApplicationLanguageStore } from '../../../stores/applicationLanguage
 import { parseOccurrenceAlias } from './renameSourceOccurrence';
 import { sourceOccurrenceCopy } from './sourceOccurrenceCopy';
 import { SourceOccurrencePropertiesTemplate } from './SourceOccurrenceProperties.templates';
-import { useCanvasInspectorEditing } from '../CanvasRelationalTreeEditorFrame';
+import { useCanvasInspectorEditing } from '../canvasOperationInspectorPresentation';
 
 export function SourceOccurrencePropertiesForm({
   data,

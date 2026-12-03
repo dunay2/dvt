@@ -10,7 +10,7 @@ import { Button } from '../../components/ui/button';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
 import { resolveCanvasViewCopy } from './canvasCopyCatalog';
 import type { DvtSubstraitTransformOutputProjectionArgs } from './canvasDvtSubstraitOutputProjection';
-import { useCanvasOutputPresentation } from './CanvasRelationalTreeEditorFrame';
+import { useCanvasOutputPresentation } from './canvasOperationInspectorPresentation';
 import { useCanvasTransformSqlOutput } from './useCanvasTransformSqlOutput';
 import { CanvasSqlOutputViewer } from './CanvasSqlPresentationResult';
 import { CanvasModelSqlEditorAction } from './model-sql/CanvasModelSqlEditorAction';

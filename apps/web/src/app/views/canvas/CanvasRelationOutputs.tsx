@@ -10,7 +10,7 @@ import { useRelationCommand } from './useRelationCommand';
 import { changeSelectedRelationOutputs } from './canvasSelectedRelationOutputs';
 import { RelationOutputRow } from './RelationOutputRow';
 import { useInspectorListReorder } from '../../components/inspector/useInspectorListReorder';
-import { useCanvasOutputPresentation } from './CanvasRelationalTreeEditorFrame';
+import { useCanvasOutputPresentation } from './canvasOperationInspectorPresentation';
 
 export function CanvasRelationOutputs({
   relationId,

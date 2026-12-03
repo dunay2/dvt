@@ -9,7 +9,7 @@ import type { SubstraitDocument } from '@dvt/substrait-analysis';
 import { CanvasRelationOutputs } from './CanvasRelationOutputs';
 import { CanvasDerivedOutputSection } from './CanvasDerivedOutputSection';
 import { usePendingRelationEdits } from './usePendingRelationEdits';
-import { useCanvasOutputPresentation } from './CanvasRelationalTreeEditorFrame';
+import { useCanvasOutputPresentation } from './canvasOperationInspectorPresentation';
 
 export function CanvasCalculatedRelationOutputs({
   relationId,

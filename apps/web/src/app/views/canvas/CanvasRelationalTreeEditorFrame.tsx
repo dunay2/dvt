@@ -26,14 +26,6 @@ import {
   useInspectorPresentation,
 } from './canvasOperationInspectorPresentation';
 
-export {
-  CanvasOperationExpressionHost,
-  CanvasOperationInspectorTabs,
-  useCanvasInspectorEditing,
-  useCanvasInspectorOutputSelection,
-  useCanvasOutputPresentation,
-} from './canvasOperationInspectorPresentation';
-
 type FrameProps = Readonly<{
   operation: CanvasPresentationOperation;
   children: ReactNode;

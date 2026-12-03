@@ -5,7 +5,7 @@ import { useApplicationLanguageStore } from '../../stores/applicationLanguageSto
 import { CanvasModelOutputInspector } from './CanvasModelOutputInspector';
 import { CanvasModelSqlOutput } from './CanvasModelSqlOutput';
 import { resolveCanvasViewCopy } from './canvasCopyCatalog';
-import { CanvasOperationInspectorTabs } from './CanvasRelationalTreeEditorFrame';
+import { CanvasOperationInspectorTabs } from './canvasOperationInspectorPresentation';
 import { buildCanvasRelationalTreeRelation } from './canvasRelationalTreeRelationProjection';
 import type { CanvasRelationalTreeNode } from './canvasRelationalTreeProjection';
 import type { CanvasRelationalTreeAuthoringDto } from './canvasRelationalTreeAuthoringView';

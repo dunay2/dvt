@@ -7,7 +7,7 @@ import { container, root, setupWorkbenchTest } from '../CanvasRelationalTreeWork
 import { SourceOccurrencePropertiesForm } from './SourceOccurrencePropertiesForm';
 import { CanvasSourceOccurrenceOutputs } from '../CanvasSourceOccurrenceOutputs';
 import { useApplicationLanguageStore } from '../../../stores/applicationLanguageStore';
-import { CanvasOperationInspectorTabs } from '../CanvasRelationalTreeEditorFrame';
+import { CanvasOperationInspectorTabs } from '../canvasOperationInspectorPresentation';
 
 describe('Source occurrence editing presentation', () => {
   setupWorkbenchTest();
