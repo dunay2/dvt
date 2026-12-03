@@ -46,7 +46,11 @@ export type SqlNameBinding = Readonly<{
   physicalPath?: readonly string[];
   ordinal: number;
 }>;
-export type SqlScope = Readonly<{ entry: IndexedRelation; bindings: readonly SqlNameBinding[] }>;
+export type SqlScope = Readonly<{
+  entry: IndexedRelation;
+  bindings: readonly SqlNameBinding[];
+  targetProjection?: Readonly<{ input: IndexedRelation; ordinals: readonly number[] }>;
+}>;
 export type SqlNameScope = Readonly<{
   bindings: readonly SqlNameBinding[];
   schema: readonly SchemaField[];

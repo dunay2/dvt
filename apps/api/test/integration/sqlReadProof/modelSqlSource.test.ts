@@ -27,6 +27,14 @@ const { allocateDisposablePostgresDatabase } = createRequire(import.meta.url)(
   allocateDisposablePostgresDatabase(url: string, label: string): Promise<Lease>;
 };
 const adminUrl = process.env['DVT_PG_URL'];
+const nestedDirectJoin = {
+  sql: `SELECT q.market, q.order_id FROM (
+    SELECT p.order_id, p.market FROM (
+      SELECT c.country AS market, c.client_id AS k, o.order_id
+      FROM physical.client c LEFT JOIN physical.orders o ON c.client_id = o.client_id
+    ) p
+  ) q`,
+};
 
 describe.skipIf(adminUrl === undefined)('Model SQL source native PostgreSQL equivalence', () => {
   let lease: Lease | undefined;
@@ -49,7 +57,7 @@ describe.skipIf(adminUrl === undefined)('Model SQL source native PostgreSQL equi
   });
 
   describe.each(modelSqlSourceDatasets)('$name', (dataset) => {
-    it.each(modelSqlSourceCases)('$sql', async (scenario) => {
+    it.each([...modelSqlSourceCases, nestedDirectJoin])('$sql', async (scenario) => {
       await seedModelSqlSourceFixtures(client!, dataset);
       const projections = await physicalRoundTrip(context, scenario);
       const ordered = 'ordered' in scenario && scenario.ordered === true;

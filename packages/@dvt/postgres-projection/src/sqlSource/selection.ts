@@ -86,11 +86,34 @@ export function selectSourceTargets(
   assertOutputNames(selected);
   return selected;
 }
+
+function replaceAdjacentTargetProjection(
+  state: SqlCompilationState,
+  scope: SqlScope,
+  selected: readonly SqlTargetSelection[]
+): NonNullable<SqlScope['targetProjection']> {
+  const ordinals = selected.map((field) => field.ordinal);
+  const previous = scope.targetProjection;
+  if (previous == null || state.entries.at(-1) !== scope.entry) {
+    return { input: scope.entry, ordinals };
+  }
+
+  // The compiler's last SELECT target has no consumers yet. A publication scope has no target.
+  state.entries.pop();
+  state.schemas.delete(scope.entry.binding.relationId);
+  return {
+    input: previous.input,
+    ordinals: ordinals.map((ordinal) => previous.ordinals[ordinal]!),
+  };
+}
+
 export function projectSourceTargets(
   state: SqlCompilationState,
   scope: SqlScope,
   selected: readonly SqlTargetSelection[]
 ): SqlScope {
+  const targetProjection = replaceAdjacentTargetProjection(state, scope, selected);
+  const { input, ordinals } = targetProjection;
   const binding = nextSourceRelation(state);
   const names = selected.map((field) => field.name);
   const entry = appendSourceRelation(state, {
@@ -102,20 +125,24 @@ export function projectSourceTargets(
             relAnchor: binding.relAnchor,
             emitKind: {
               case: 'emit',
-              value: { outputMapping: selected.map((field) => field.ordinal) },
+              value: { outputMapping: [...ordinals] },
             },
           },
-          input: scope.entry.relation,
+          input: input.relation,
         },
       },
     }),
     binding,
-    inputs: [scope.entry.binding.relationId],
+    inputs: [input.binding.relationId],
     fields: sourceOutputFields(
       binding.relationId,
       names,
-      selected.map((field) => scope.entry.fields[field.ordinal]!.fieldId)
+      ordinals.map((ordinal) => input.fields[ordinal]!.fieldId)
     ),
   });
-  return { entry, bindings: names.map((name, ordinal) => ({ name, qualifier: null, ordinal })) };
+  return {
+    entry,
+    bindings: names.map((name, ordinal) => ({ name, qualifier: null, ordinal })),
+    targetProjection,
+  };
 }
