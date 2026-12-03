@@ -16,8 +16,8 @@ export const CanvasOperationExpressionHost = createContext<Readonly<{
   openProperties: () => void;
 }> | null>(null);
 
-type Presentation = Readonly<{ tab?: string; editing?: boolean; selectedOnly?: boolean }>;
-type InspectorSelection = Presentation & Readonly<{ relationId: string }>;
+type InspectorPresentation = Readonly<{ tab?: string; editing?: boolean; selectedOnly?: boolean }>;
+type InspectorSelection = InspectorPresentation & Readonly<{ relationId: string }>;
 type InspectorTabsValue = readonly [
   InspectorSelection | null,
   Dispatch<SetStateAction<InspectorSelection | null>>,
@@ -57,8 +57,8 @@ function matchingSelection(selection: InspectorSelection | null, relationId: str
 function readPresentation(
   shared: InspectorTabsValue | null,
   relationId: string | null | undefined,
-  local: Presentation
-): Presentation {
+  local: InspectorPresentation
+): InspectorPresentation {
   if (shared == null || relationId == null) return local;
   return matchingSelection(shared[0], relationId) ?? {};
 }
@@ -66,9 +66,9 @@ function readPresentation(
 export function useInspectorPresentation(relationId: string | null | undefined) {
   const shared = useContext(InspectorTabs);
   const select = shared?.[1];
-  const [local, setLocal] = useState<Presentation>({});
+  const [local, setLocal] = useState<InspectorPresentation>({});
   const update = useCallback(
-    (changes: Partial<Presentation>) => {
+    (changes: Partial<InspectorPresentation>) => {
       if (select == null || relationId == null) {
         setLocal((previous) => ({ ...previous, ...changes }));
         return;

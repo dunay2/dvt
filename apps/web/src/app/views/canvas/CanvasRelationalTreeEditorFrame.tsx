@@ -5,7 +5,7 @@
  * @consequence Edit, Apply and Cancel retain the tab without persisting it in the document.
  * @version 1.1.0
  */
-import { Pencil, X, type LucideIcon } from 'lucide-react';
+import { Pencil, X } from 'lucide-react';
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import {
   resolveCanvasRelationalOperationPresentation,
@@ -61,7 +61,7 @@ function InspectorHeader({
   onEdit,
   onClose,
 }: Readonly<{
-  icon: LucideIcon;
+  icon: ReturnType<typeof resolveCanvasRelationalOperationPresentation>['icon'];
   editing: boolean;
   title: string;
   operation: CanvasPresentationOperation;
