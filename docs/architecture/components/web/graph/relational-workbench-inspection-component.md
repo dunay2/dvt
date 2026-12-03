@@ -21,15 +21,17 @@ local edit presentation or its handoff to the existing Model transaction.
 
 ## Physical responsibilities
 
-| Surface                             | Owned concern                                               |
-| ----------------------------------- | ----------------------------------------------------------- |
-| `CanvasRelationalTreeSideInspector` | Select the one visible relational inspector                 |
-| `CanvasOperationInspectorTabs`      | Retain Model-scoped relation and tab presentation           |
-| `CanvasRelationalTreeEditorFrame`   | Present tabs, edit state and close control                  |
-| `CanvasTransformInspector`          | Inspect Transform properties and calculated outputs         |
-| `CanvasModelOutputInspector`        | Inspect final Model composition and fields                  |
-| `CanvasDraftModelOutputInspector`   | Present the current draft Output through the same inspector |
-| `CanvasModelSqlOutput`              | Explicit protected SQL projection and logical-editor entry  |
+| Surface                                | Owned concern                                               |
+| -------------------------------------- | ----------------------------------------------------------- |
+| `CanvasRelationalTreeSideInspector`    | Select the one visible relational inspector                 |
+| `CanvasOperationInspectorTabs`         | Retain Model-scoped relation and tab presentation           |
+| `CanvasRelationalTreeEditorFrame`      | Compose the inspector and route Edit and Close actions      |
+| `canvasOperationInspectorPresentation` | Retain tab selection and editing presentation per Model     |
+| `CanvasOperationInspectorPanels`       | Render tabs, panels and the selected-fields filter          |
+| `CanvasTransformInspector`             | Inspect Transform properties and calculated outputs         |
+| `CanvasModelOutputInspector`           | Inspect final Model composition and fields                  |
+| `CanvasDraftModelOutputInspector`      | Present the current draft Output through the same inspector |
+| `CanvasModelSqlOutput`                 | Explicit protected SQL projection and logical-editor entry  |
 
 These existing functions and components live under
 `apps/web/src/app/views/canvas/`. Domain analysis, command acceptance, persistence
