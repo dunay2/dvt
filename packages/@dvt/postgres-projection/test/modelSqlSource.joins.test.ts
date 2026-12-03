@@ -125,6 +125,55 @@ describe('Model SQL source JOIN and SELECT scopes', () => {
     ).toThrow(expect.objectContaining({ code: 'unknown_column' }));
   });
 
+  it('composes adjacent direct projections while retaining JOIN inputs and output lineage', () => {
+    const joinOutput = sqlSelect(
+      [
+        sqlTarget(pgQualifiedColumnRef('c', 'country'), 'region'),
+        sqlTarget(pgQualifiedColumnRef('c', 'client_id'), 'key'),
+        sqlTarget(pgQualifiedColumnRef('o', 'order_id'), 'order_number'),
+      ],
+      [join('JOIN_LEFT')]
+    );
+    const selected = sqlSelect(
+      [sqlTarget(sqlField('order_number'), 'order_id'), sqlTarget(sqlField('region'), 'market')],
+      [pgRangeSubselect(joinOutput, 'joined')]
+    );
+    const query = sqlSelect(
+      [sqlTarget(sqlField('market')), sqlTarget(sqlField('order_id'))],
+      [pgRangeSubselect(selected, 'selected')]
+    );
+    const { document } = compileModelSqlSource(query, modelSqlContext());
+    const { index, schemas } = deriveSubstraitSchemas(document);
+    const entries = [...index.relations.values()];
+    const output = index.relations.get(index.rootId)!;
+    const upstream = index.relations.get(output.inputs[0]!)!;
+
+    expect(entries.filter((entry) => entry.relation.relType.case === 'project')).toHaveLength(1);
+    expect(upstream.relation.relType.case).toBe('join');
+    expect(output.fields.map((field) => field.displayName)).toEqual(['market', 'order_id']);
+    expect(output.fields.map((field) => field.sourceFieldId)).toEqual([
+      upstream.fields[1]!.fieldId,
+      upstream.fields[3]!.fieldId,
+    ]);
+    expect(schemas.get(index.rootId)!.map((field) => isSchemaTypeNullable(field.type))).toEqual([
+      true,
+      true,
+    ]);
+  });
+
+  it('keeps both target projections at a nested LIMIT', () => {
+    const targets = [sqlTarget(sqlField('country'))];
+    const limited = sqlSelect(targets, undefined, { limitCount: { A_Const: { ival: {} } } });
+    const query = sqlSelect(targets, [pgRangeSubselect(limited, 'limited')]);
+    const { document } = compileModelSqlSource(query, modelSqlContext());
+    const { index } = deriveSubstraitSchemas(document);
+    const output = index.relations.get(index.rootId)!;
+    const fetch = index.relations.get(output.inputs[0]!)!;
+
+    expect(fetch.relation.relType.case).toBe('fetch');
+    expect(index.relations.get(fetch.inputs[0]!)?.relation.relType.case).toBe('project');
+  });
+
   it('validates unprojected branches before any field pruning', () => {
     const forbidden = sqlSelect([
       sqlTarget(

@@ -131,7 +131,7 @@ function sourceSubquery(subquery: PostgresAstNode, select: SelectSource, depth: 
   const scope = select(sqlObject(subquery['subquery']), depth);
   const qualifier = sourceAlias(subquery['alias']);
   return {
-    entry: scope.entry,
+    ...scope,
     bindings: scope.entry.fields.map((field) => ({
       name: field.displayName!,
       qualifier,

@@ -100,6 +100,14 @@ and operations. Output identity is retained only through a unique exact current
 provenance mapping. Name, ordinal, SQL text and AST paths never mint identity.
 The existing dependency policy rejects destructive output changes.
 
+When two adjacent projections produced by the Model SQL compiler only select,
+rename or reorder direct fields, the compiler composes their Substrait `emit`
+mappings in the proposed document. SQL aliases and scopes are resolved before
+composition. The surviving projection retains the outer names, order and direct
+field provenance. JOIN, Filter, Sort and Fetch remain boundaries. Compilation
+still counts each SQL SELECT against its complexity budget and independently
+validates the resulting plan and sidecar. See [#4046](https://github.com/dunay2/dvt/issues/4046).
+
 An empty or incomplete Model has an honest empty source state. Unknown published
 types are not silently converted to strings. File producers remain external
 publications with their existing file permission and compilation checks.
