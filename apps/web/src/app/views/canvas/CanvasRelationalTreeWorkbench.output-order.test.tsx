@@ -62,7 +62,9 @@ function assertReorderedJoinPublication({
     reads
   );
   expect(saved.output.bindings.map((field) => field.fieldId)).toEqual(expected);
-  expect(saved.output.bindings.map((field) => field.outputOrdinal)).toEqual([0, 1, 2, 3]);
+  expect(saved.output.bindings.map((field) => field.outputOrdinal)).toEqual(
+    expected.map((_, ordinal) => ordinal)
+  );
 }
 
 async function inspectPassiveJoinOutput({
@@ -108,9 +110,11 @@ async function inspectPassiveJoinOutput({
   expect(inspectionMove.defaultPrevented).toBe(false);
   expect(applied).not.toHaveBeenCalled();
   expect(handle.current!.hasUnappliedChanges).toBe(false);
-  await act(async () =>
-    inspector().querySelector<HTMLButtonElement>('[data-slot="canvas-relational-edit"]')!.click()
-  );
+  const editOutput = inspector().querySelector<HTMLButtonElement>(
+    '[data-slot="canvas-relational-edit"]'
+  )!;
+  expect(editOutput.textContent).toBe('Edit output');
+  await act(async () => editOutput.click());
   expect(
     inspector()
       .querySelector('[data-slot="canvas-operation-output-tab"]')
@@ -149,79 +153,95 @@ function assertReopenedJoinOutput({
 
 describe('direct output ordering', () => {
   setupWorkbenchTest();
-  it('keeps writable JOIN inspection passive and applies reordered outputs only through Edit and Apply', async () => {
-    const graph = occurrenceGraph();
-    const session = new CanvasRelationAnalysisSession('inspected-output-order');
-    session.receive(graph.draft);
-    const original = await querySelectedJoin(session, session.rootId, session.revision);
-    const bindings = original.output.bindings
-      .filter((field) => field.parentFieldId == null)
-      .sort((left, right) => left.outputOrdinal - right.outputOrdinal);
-    const before = bindings.map((field) => field.fieldId);
-    const reads = original.target.inputs.map((id) => session.locate(id, session.revision).relation);
-    const applied = vi.fn((_nodeId: string, _draft: CanvasInspectorNodeDraft) => ({
-      outcome: 'no_changes' as const,
-    }));
-    const handle = createRef<CanvasRelationalTreeWorkbenchHandle>();
-    await act(async () =>
-      root.render(
-        <CanvasRelationalTreeWorkbench
-          ref={handle}
-          transformNode={graph.targetNode}
-          nodes={graph.nodes}
-          edges={graph.edges}
-          copy={COPY}
-          authoring={{ canEditNode: true, onApplyNodeDraft: applied }}
-        />
-      )
-    );
-    const { inspector, includedRows } = await inspectPassiveJoinOutput({
-      original,
-      bindings,
-      before,
-      applied,
-      handle,
-    });
-    const move = new KeyboardEvent('keydown', {
-      key: 'ArrowDown',
-      altKey: true,
-      bubbles: true,
-      cancelable: true,
-    });
-    await act(async () => includedRows()[0]!.dispatchEvent(move));
-    const expected = [before[1], before[0], ...before.slice(2)];
-    expect(move.defaultPrevented).toBe(true);
-    expect(includedRows().map((row) => row.dataset.fieldId)).toEqual(expected);
-    expect(handle.current!.hasUnappliedChanges).toBe(true);
-    expect(applied).not.toHaveBeenCalled();
-    await act(async () =>
-      container
-        .querySelector<HTMLButtonElement>('[data-slot="canvas-relational-tree-apply"]')!
-        .click()
-    );
-    expect(applied).toHaveBeenCalledOnce();
-    const draft = applied.mock.calls[0]![1];
-    if (draft.dvt?.kind !== 'transform' || draft.dvt.mode !== 'substrait')
-      throw new Error('Expected canonical JOIN draft');
-    session.receive({ plan: draft.dvt.plan, sidecar: draft.dvt.sidecar });
-    const saved = await querySelectedJoin(session, session.rootId, session.revision);
-    assertReorderedJoinPublication({ original, saved, session, reads, expected });
-    const node = applyCanvasInspectorNodeDraft(graph.targetNode, draft);
-    await act(async () =>
-      root.render(
-        <CanvasRelationalTreeWorkbench
-          ref={handle}
-          transformNode={node}
-          nodes={[graph.source, node]}
-          edges={graph.edges}
-          copy={COPY}
-          authoring={{ canEditNode: true, onApplyNodeDraft: applied }}
-        />
-      )
-    );
-    assertReopenedJoinOutput({ handle, inspector, expected, applied });
-    session.dispose();
-  });
+  it.each(['reorder', 'exclude'] as const)(
+    'keeps JOIN inspection passive and applies %s only through output editing',
+    async (action) => {
+      const graph = occurrenceGraph();
+      const session = new CanvasRelationAnalysisSession('inspected-output-order');
+      session.receive(graph.draft);
+      const original = await querySelectedJoin(session, session.rootId, session.revision);
+      const bindings = original.output.bindings
+        .filter((field) => field.parentFieldId == null)
+        .sort((left, right) => left.outputOrdinal - right.outputOrdinal);
+      const before = bindings.map((field) => field.fieldId);
+      const reads = original.target.inputs.map(
+        (id) => session.locate(id, session.revision).relation
+      );
+      const applied = vi.fn((_nodeId: string, _draft: CanvasInspectorNodeDraft) => ({
+        outcome: 'no_changes' as const,
+      }));
+      const handle = createRef<CanvasRelationalTreeWorkbenchHandle>();
+      await act(async () =>
+        root.render(
+          <CanvasRelationalTreeWorkbench
+            ref={handle}
+            transformNode={graph.targetNode}
+            nodes={graph.nodes}
+            edges={graph.edges}
+            copy={COPY}
+            authoring={{ canEditNode: true, onApplyNodeDraft: applied }}
+          />
+        )
+      );
+      const { inspector, includedRows } = await inspectPassiveJoinOutput({
+        original,
+        bindings,
+        before,
+        applied,
+        handle,
+      });
+      const first = includedRows()[0]!;
+      if (action === 'exclude') {
+        const toggle = first.querySelector<HTMLButtonElement>(
+          '[data-slot="relation-output-toggle"]'
+        )!;
+        expect(toggle.getAttribute('aria-label')).toContain('Remove field');
+        await act(async () => toggle.click());
+        expect(toggle.getAttribute('data-included')).toBe('false');
+      } else {
+        const move = new KeyboardEvent('keydown', {
+          key: 'ArrowDown',
+          altKey: true,
+          bubbles: true,
+          cancelable: true,
+        });
+        await act(async () => first.dispatchEvent(move));
+        expect(move.defaultPrevented).toBe(true);
+      }
+      const expected =
+        action === 'exclude' ? before.slice(1) : [before[1], before[0], ...before.slice(2)];
+      expect(includedRows().map((row) => row.dataset.fieldId)).toEqual(expected);
+      expect(handle.current!.hasUnappliedChanges).toBe(true);
+      expect(applied).not.toHaveBeenCalled();
+      await act(async () =>
+        container
+          .querySelector<HTMLButtonElement>('[data-slot="canvas-relational-tree-apply"]')!
+          .click()
+      );
+      expect(applied).toHaveBeenCalledOnce();
+      const draft = applied.mock.calls[0]![1];
+      if (draft.dvt?.kind !== 'transform' || draft.dvt.mode !== 'substrait')
+        throw new Error('Expected canonical JOIN draft');
+      session.receive({ plan: draft.dvt.plan, sidecar: draft.dvt.sidecar });
+      const saved = await querySelectedJoin(session, session.rootId, session.revision);
+      assertReorderedJoinPublication({ original, saved, session, reads, expected });
+      const node = applyCanvasInspectorNodeDraft(graph.targetNode, draft);
+      await act(async () =>
+        root.render(
+          <CanvasRelationalTreeWorkbench
+            ref={handle}
+            transformNode={node}
+            nodes={[graph.source, node]}
+            edges={graph.edges}
+            copy={COPY}
+            authoring={{ canEditNode: true, onApplyNodeDraft: applied }}
+          />
+        )
+      );
+      assertReopenedJoinOutput({ handle, inspector, expected, applied });
+      session.dispose();
+    }
+  );
   it.each([true, false])(
     'retains final JOIN output controls after disconnection without enabling general edits (%s)',
     async (canEditNode) => {

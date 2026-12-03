@@ -27,6 +27,7 @@ import { Checkbox } from '../../components/ui/checkbox';
 import { inspectorVisualClasses } from '../../components/inspector/inspectorVisualTokens';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
 import { resolveCanvasSemanticEditorCopy } from './canvasSemanticEditorCopy';
+import { isCanvasJoinOperation } from './canvasRelationalTreeJoinType';
 
 export const CanvasOperationExpressionHost = createContext<Readonly<{
   host: HTMLDivElement | null;
@@ -168,6 +169,8 @@ export function CanvasRelationalTreeEditorFrame({
     (sqlOutput == null && requestedTab === 'sql')
       ? 'properties'
       : requestedTab;
+  const editLabel =
+    activeTab === 'output' && isCanvasJoinOperation(operation) ? copy.editOutput : copy.edit;
   const outputPresentation = useMemo(
     () => ({
       editing,
@@ -211,7 +214,7 @@ export function CanvasRelationalTreeEditorFrame({
             className="ml-auto flex items-center gap-1 rounded px-2 py-1 text-xs hover:bg-(--surface-selected)"
           >
             <Pencil aria-hidden="true" className="size-3" />
-            {copy.edit}
+            {editLabel}
           </button>
         )}
         <button
