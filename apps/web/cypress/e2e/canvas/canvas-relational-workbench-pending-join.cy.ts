@@ -130,6 +130,30 @@ function prepareMixedTypeJoinSources(): string[] {
   return inputs.map(({ source }) => source);
 }
 
+it('drags opposite fields into the JOIN conditions and reopens the applied pair', () => {
+  cy.viewport(1440, 900);
+  stubWorkbenchScenario('saved-join');
+  visitWorkbenchCanvas();
+  openWorkbenchModel();
+  const join = '[data-slot="canvas-relational-tree-node"][data-operator="join"]';
+  const pair = '[data-slot="semantic-workbench-join-condition-row"]';
+  cy.get(join).click();
+  cy.get('[data-slot="canvas-relational-edit"]').click();
+  cy.get('[data-slot="join-pair-fields"] summary').click();
+  cy.get('[data-slot="join-pair-right"]').contains('button', 'order_id').as('rightField');
+  cy.get('[data-slot="join-pair-left"]').contains('button', 'name').as('leftField');
+  dragWorkbenchItemTo('@rightField', '@leftField');
+  cy.get('[data-slot="join-condition-save"]').should('be.enabled').click();
+  cy.get(pair).should('have.length', 2).and('contain.text', 'order_id');
+  cy.wrap(null).should(() => expect(semanticWrites('join-transform')).to.have.length(0));
+  cy.get('[data-slot="canvas-relational-tree-apply"]').click();
+  cy.wrap(null).should(() => expect(semanticWrites('join-transform')).to.have.length(1));
+  revisitWorkbenchCanvas();
+  openWorkbenchModel();
+  cy.get(join).click();
+  cy.get(pair).should('have.length', 2).and('contain.text', 'order_id');
+});
+
 it('opens and saves a formula when the connected JOIN fields have incompatible types', () => {
   cy.viewport(1440, 900);
   const sources = prepareMixedTypeJoinSources();
@@ -155,7 +179,12 @@ it('opens and saves a formula when the connected JOIN fields have incompatible t
   expectCompactJoinInspector();
   expectPendingStatusBesideTitle();
   cy.get('[data-slot="canvas-pending-join-compare-columns"]').click();
-  cy.get('[data-slot="canvas-staged-join-field"]').should('have.length', 2);
+  cy.get('[data-slot="join-pair-left"]').contains('button', 'customer_id').click();
+  cy.get('[data-slot="join-pair-right"]').contains('button', 'client_id').click();
+  cy.get('[data-slot="join-pair-fields"] [role="status"]').should(
+    'contain.text',
+    'client_id (text)'
+  );
   cy.get('[data-slot="join-predicate-formula-open"]').should('be.visible').click();
   cy.get('[data-slot="join-predicate-formula"]').within(() => {
     expectJoinFormulaFieldInventory();

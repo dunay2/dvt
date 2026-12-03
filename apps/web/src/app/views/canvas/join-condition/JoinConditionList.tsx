@@ -5,6 +5,7 @@ import type { SemanticWorkbenchJoinConditionRow } from './conditionRows';
 import type { ComparisonRow } from './conditionDraft';
 
 import type { JoinConditionCopy } from './copy';
+import styles from '../SemanticWorkbenchJoinConditionEditor.module.css';
 
 export function JoinConditionList({
   copy,
@@ -32,9 +33,14 @@ export function JoinConditionList({
             className={`items-center gap-1 rounded border border-cyan-900 p-2 ${activeKey === row.conditionKey ? 'hidden' : 'flex'}`}
             style={{ marginLeft: row.depth * 12 }}
           >
-            <span className="min-w-0 flex-1 break-words font-mono text-emerald-100">
-              {row.label}
-            </span>
+            <div className={styles.pairRow}>
+              <span>
+                {row.connectorLabel ? <strong>{row.connectorLabel} </strong> : null}
+                {row.leftLabel}
+              </span>{' '}
+              <span className={styles.pairOperator}>{row.operatorLabel}</span>{' '}
+              <span>{row.rightLabel}</span>
+            </div>
             {onEdit == null ? null : (
               <Button
                 type="button"

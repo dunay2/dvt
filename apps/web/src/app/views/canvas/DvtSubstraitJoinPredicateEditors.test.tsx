@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React, { act, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, getByLabelText, getByText } from '@testing-library/dom';
+import { fireEvent, getByLabelText, getByText, within } from '@testing-library/dom';
 import { CanvasRelationalTreeJoinEditor } from './CanvasRelationalTreeJoinEditor';
 import { RelationAnalysisTestHost } from './SelectedUnaryForm.test-support';
 import {
@@ -33,6 +33,51 @@ vi.mock('./canvasFormulaMonaco', () => ({ configureFormulaEditor: () => () => un
 
 describe('exact JOIN predicate selection', () => {
   setupWorkbenchTest();
+
+  it('creates a comparison from opposite input fields before saving the exact JOIN', async () => {
+    const { session, document } = graphJoin();
+    const writes = vi.fn<(next: SubstraitDocument) => void>();
+    await act(async () =>
+      root.render(
+        <RelationAnalysisTestHost document={document}>
+          <CanvasRelationalTreeJoinEditor
+            copy={COPY}
+            selectedRelationId={session.rootId}
+            onChange={writes}
+          />
+        </RelationAnalysisTestHost>
+      )
+    );
+    await act(async () => fireEvent.click(getByText(container, 'Pair input fields')));
+    const left = within(container.querySelector<HTMLElement>('[data-slot="join-pair-left"]')!);
+    const right = within(container.querySelector<HTMLElement>('[data-slot="join-pair-right"]')!);
+    await act(async () =>
+      fireEvent.change(left.getByRole('searchbox'), { target: { value: 'name' } })
+    );
+    expect(left.queryByRole('button', { name: /customer_id/ })).toBeNull();
+    await act(async () => fireEvent.click(left.getByRole('button', { name: /name/ })));
+    await act(async () => fireEvent.click(right.getByRole('button', { name: /name/ })));
+    expect(writes).not.toHaveBeenCalled();
+    await act(async () =>
+      fireEvent.click(container.querySelector('[data-slot="join-condition-save"]')!)
+    );
+    expect(writes).toHaveBeenCalledTimes(1);
+    const saved = writes.mock.calls[0]![0];
+    const reopened = new CanvasRelationAnalysisSession('model');
+    reopened.receive(saved);
+    const before = await querySelectedJoin(session, session.rootId, session.revision);
+    const after = await querySelectedJoin(reopened, session.rootId, reopened.revision);
+    expect(after.conditions).toHaveLength(2);
+    expect(after.conditions?.[0]).toEqual(before.conditions?.[0]);
+    expect(after.conditions?.[1]).toMatchObject({
+      left: { sourceFieldId: before.fields.find(({ label }) => label === 'left.name')?.fieldId },
+      right: { sourceFieldId: before.fields.find(({ label }) => label === 'right.name')?.fieldId },
+    });
+    expect(after.output.bindings).toEqual(before.output.bindings);
+    reopened.dispose();
+    session.dispose();
+  });
+
   it('hands pending simple edits to functions without writing, and restores the draft on Cancel', async () => {
     const { session, document } = graphJoin();
     const before = encodeDvtSubstraitSemanticDocument(document);

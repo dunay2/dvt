@@ -96,6 +96,21 @@ Apply saves the working copy through `SaveWorkspaceGraphDraft`. Cancel restores
 the original type. Read-only cards and incomplete JOINs keep a passive icon.
 Keyboard focus on the type control is independent of card selection and drag.
 
+On a configured JOIN, the conditions panel opens the column pairing editor in
+the same inspector. Each input has a searchable list of its admitted field
+bindings. Selecting both sides by keyboard or dropping a field on the opposite
+list opens a local comparison with the same FieldIds. A drag belongs to the
+current editor instance and revision. Incompatible pairs and unsaved comparison
+edits remain visible without applying another predicate.
+
+```text
+JOIN Properties -> open column pairing -> search and pair input fields
+  -> existing comparison (operator, conjunction, formula and validation)
+  -> ConfigureCanvasDvtNode -> Model Apply -> SaveWorkspaceGraphDraft
+```
+
+The existing Output and SQL tabs keep their own commands and query scope.
+
 A pending JOIN with a diagnosed blocker exposes a warning on its card. The
 card and Properties read the same diagnosis for the current draft. Activating
 the warning selects that JOIN and focuses its Properties message. The warning
@@ -105,8 +120,9 @@ existing staged connection command. Its free port accepts a replacement through
 the usual connection controls and the draft retains its explicit Apply/Cancel.
 Configure condition appears above the input cards. When there is no suggested
 comparison, it opens the available authoring choices. Compare columns shows
-the current fields and types on both sides and explains a specific comparison
-failure. When two mapped inputs share an admitted connection, Edit condition
+the current fields and types on both sides through the same pairing surface
+and explains why the chosen pair cannot configure the draft. When two mapped
+inputs share an admitted connection, Edit condition
 as formula opens the shared formula editor. Cancel returns to the choices and
 the disclosure stays open while a formula is being edited.
 
@@ -120,7 +136,8 @@ displays its status badge to the right of the operation name.
 
 The formula heading can widen the Properties inspector into the graph and
 restore its usual width. Resizing keeps the same formula buffer and writes
-nothing to the Model. The wider layout follows the visible formula editor.
+nothing to the Model. At the wider size the formula uses the left two thirds
+and its field and function palette sits on the right.
 
 ```text
 Connected inputs -> suggested comparison -> configured JOIN editor

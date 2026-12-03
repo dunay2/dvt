@@ -28,6 +28,7 @@ import {
 } from './join-condition/conditionDraft';
 import { JoinConditionForm } from './join-condition/JoinConditionForm';
 import { JoinConditionList } from './join-condition/JoinConditionList';
+import { JoinPairFields } from './join-condition/JoinPairFields';
 import { useJoinConditionCopy, type JoinConditionCopy } from './join-condition/copy';
 import styles from './SemanticWorkbenchJoinConditionEditor.module.css';
 
@@ -46,6 +47,7 @@ type Props = Readonly<{
   draft: ConditionDraft | null;
   onDraftChange: Dispatch<SetStateAction<ConditionDraft | null>>;
   fields: readonly ConditionFieldOption[];
+  pairScope: Readonly<{ inputIds: readonly [string, string]; revision: number }>;
   conditions: readonly DvtSubstraitJoinPredicateCondition[];
   onAdd: (condition: Comparison, groupWithPrevious: boolean) => Promise<boolean>;
   onUpdate: (key: string, condition: Comparison) => Promise<boolean>;
@@ -153,17 +155,22 @@ export function SemanticWorkbenchJoinConditionEditor(props: Props) {
       >
         <div className={styles.header}>
           <span className={styles.heading}>{copy.heading}</span>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            aria-label={copy.add}
-            title={copy.add}
-            onClick={() => setDraft(newConditionDraft(props.fields))}
-          >
-            <Plus size={13} aria-hidden />
-          </Button>
         </div>
+        <JoinPairFields
+          {...props.pairScope}
+          copy={copy.pairing}
+          fields={props.fields}
+          disabled={props.saveBlocked}
+          onPair={(left, right) => {
+            if (hasPendingConditionDraft(draft)) return copy.pairing.pending;
+            if (left.dataType !== right.dataType)
+              return copy.pairing.incompatible(
+                `${left.label} (${left.dataType})`,
+                `${right.label} (${right.dataType})`
+              );
+            setDraft(newConditionDraft([left, right]));
+          }}
+        />
         <JoinConditionList
           copy={copy}
           rows={rows}
@@ -174,6 +181,17 @@ export function SemanticWorkbenchJoinConditionEditor(props: Props) {
           }}
         />
         {renderConditionForm(props, copy, editRequest)}
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          aria-label={copy.add}
+          disabled={hasPendingConditionDraft(draft)}
+          onClick={() => setDraft(newConditionDraft(props.fields))}
+        >
+          <Plus size={13} aria-hidden />
+          {copy.add}
+        </Button>
       </div>
     </div>
   );

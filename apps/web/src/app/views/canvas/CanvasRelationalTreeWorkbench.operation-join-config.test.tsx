@@ -72,20 +72,14 @@ async function inspectBlockedFieldChoice(inspector: HTMLElement): Promise<void> 
   expect(inspector.querySelector('[data-slot="join-predicate-formula-open"]')).toBeNull();
   await act(async () => configure.click());
   expect(configure.getAttribute('aria-expanded')).toBe('true');
-  await act(async () => getByRole(inspector, 'button', { name: 'Compare columns' }).click());
-  const fields = inspector.querySelectorAll<HTMLSelectElement>(
-    '[data-slot="canvas-staged-join-field"]'
-  );
-  expect([...fields].map((field) => field.options[1]?.text)).toEqual([
-    'customer_id (integer)',
-    'client_id (text)',
-  ]);
-  await act(async () => {
-    for (const field of fields) {
-      field.selectedIndex = 1;
-      field.dispatchEvent(new Event('change', { bubbles: true }));
-    }
-  });
+  const compare = inspector.querySelector<HTMLElement>(
+    '[data-slot="canvas-pending-join-compare-columns"]'
+  )!;
+  await act(async () => compare.click());
+  const left = getByRole(inspector, 'button', { name: /customer_id.*integer/ });
+  const right = getByRole(inspector, 'button', { name: /client_id.*text/ });
+  await act(async () => left.click());
+  await act(async () => right.click());
   expect(inspector.textContent).toContain(
     'customer_id (integer) and client_id (text) cannot be compared in this JOIN.'
   );

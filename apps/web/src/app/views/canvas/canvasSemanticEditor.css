@@ -58,7 +58,37 @@
 }
 
 :is(.canvas-operation-properties, [data-slot='canvas-staged-operation-inspector']):has(
-  [data-formula-expanded='true']:not([data-state='inactive'] *)
+  :is([data-formula-expanded='true'], [data-slot='join-pair-fields'][open]):not(
+    [data-state='inactive'] *,
+    [hidden] *
+  )
 ) {
   width: min(44rem, max(26rem, 72%), 100%);
+}
+
+@container (min-width: 36rem) {
+  [data-slot='join-predicate-formula'] .formula-workspace[data-formula-expanded='true'] {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    grid-template-areas:
+      'heading palette'
+      'code palette'
+      'tools palette';
+    align-items: start;
+  }
+
+  [data-slot='join-predicate-formula'] [data-formula-expanded='true'] .formula-editor-heading {
+    grid-area: heading;
+  }
+
+  [data-slot='join-predicate-formula'] [data-formula-expanded='true'] [data-slot='formula-editor'] {
+    grid-area: code;
+  }
+
+  [data-slot='join-predicate-formula'] [data-formula-expanded='true'] .formula-tools {
+    grid-area: tools;
+  }
+
+  [data-slot='join-predicate-formula'] [data-formula-expanded='true'] .formula-palette {
+    grid-area: palette;
+  }
 }

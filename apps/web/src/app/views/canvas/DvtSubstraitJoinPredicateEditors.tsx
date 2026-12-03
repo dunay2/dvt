@@ -54,6 +54,7 @@ export function DvtSubstraitJoinPredicateEditors({
   const language = useApplicationLanguageStore((state) => state.language);
   const copy = resolveCanvasSemanticEditorCopy(language).joinFormula;
   const conditions = selected.conditions;
+  const controlsDisabled = disabled || command.state === 'busy';
   const commit = (next: readonly DvtSubstraitJoinPredicateCondition[] | null) =>
     next == null || saveBlocked
       ? Promise.resolve(false)
@@ -73,7 +74,7 @@ export function DvtSubstraitJoinPredicateEditors({
     );
   return (
     <fieldset
-      disabled={disabled || command.state === 'busy'}
+      disabled={controlsDisabled}
       className={styles.editors}
       data-slot="dvt-substrait-join-predicate-editors"
       data-relation-id={selected.relationId}
@@ -82,10 +83,14 @@ export function DvtSubstraitJoinPredicateEditors({
       <SemanticWorkbenchJoinConditionEditor
         key={selected.relationId}
         fields={selected.fields}
+        pairScope={{
+          inputIds: [selected.inputs[0]!.relationId, selected.inputs[1]!.relationId],
+          revision: selected.revision,
+        }}
         conditions={conditions}
         draft={draft}
         onDraftChange={onDraftChange}
-        saveBlocked={saveBlocked}
+        saveBlocked={saveBlocked || controlsDisabled}
         renderFormulaAction={
           onEditFormula == null
             ? undefined

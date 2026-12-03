@@ -12,10 +12,6 @@ const en = {
     disconnectLeft: 'Disconnect left input',
     disconnectRight: 'Disconnect right input',
     connectMissing: 'Connect another card’s output port to the missing JOIN input.',
-    leftField: 'Left column',
-    rightField: 'Right column',
-    chooseField: 'Choose a column',
-    chooseFieldsHint: 'Choose one column from each input.',
     compareColumns: 'Compare columns',
     incompatiblePair:
       '{left} and {right} cannot be compared in this JOIN. Use the same key with a supported type on both sides.',
@@ -229,10 +225,6 @@ const es: typeof en = {
     disconnectLeft: 'Desconectar la entrada izquierda',
     disconnectRight: 'Desconectar la entrada derecha',
     connectMissing: 'Conecta el puerto de salida de otra tarjeta a la entrada que falta.',
-    leftField: 'Columna izquierda',
-    rightField: 'Columna derecha',
-    chooseField: 'Elige una columna',
-    chooseFieldsHint: 'Elige una columna de cada entrada.',
     compareColumns: 'Comparar columnas',
     incompatiblePair:
       '{left} y {right} no se pueden comparar en este JOIN. Usa la misma clave con un tipo admitido en ambos lados.',
