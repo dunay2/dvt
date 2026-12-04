@@ -340,6 +340,7 @@
 .itemRow {
   composes: actionRow;
   position: relative;
+  gap: calc(var(--spacing) / 2);
   margin: 0;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
@@ -470,7 +471,7 @@
   display: grid;
   place-items: center;
   flex-shrink: 0;
-  width: var(--shell-control-height);
+  width: calc(var(--spacing) * 7);
   min-height: var(--shell-control-height);
   padding: var(--spacing);
   border: 0;
