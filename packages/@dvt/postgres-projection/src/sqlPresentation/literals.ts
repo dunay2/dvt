@@ -24,14 +24,13 @@ export function literal(payload: unknown, path: SqlPath): 'value' | 'boolean' {
   keys(value, ['isnull', 'ival', 'fval', 'sval', 'boolval', 'location'], path);
   const present = Object.keys(literalValidators).filter((key) => value[key] !== undefined);
   if (value['isnull'] === true && present.length === 0) return 'boolean';
-  if (value['isnull'] !== undefined && value['isnull'] !== false)
-    reject('unsupported_shape', path, 'Malformed scalar literal.');
-  if (present.length !== 1) reject('unsupported_shape', path, 'Malformed scalar literal.');
+  if (value['isnull'] !== undefined && value['isnull'] !== false) reject('unsupported_shape', path);
+  if (present.length !== 1) reject('unsupported_shape', path);
   const kind = present[0];
-  if (kind === undefined) reject('unsupported_shape', path, 'Literal value is absent.');
+  if (kind === undefined) reject('unsupported_shape', path);
   const inner = objectAt(value[kind], path);
   keys(inner, [kind], path);
   if (!literalValidators[kind]?.(inner[kind] ?? scalarDefaults[kind]))
-    reject('unsupported_shape', path, 'Unsupported scalar literal.');
+    reject('unsupported_shape', path);
   return kind === 'boolval' ? 'boolean' : 'value';
 }

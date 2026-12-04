@@ -30,9 +30,7 @@ function retained(ast: PostgresAstNode, options = sqlResolution): void {
   const result = simplifyPostgresSqlAst(ast, options);
   expect(result.ast).toBe(ast);
   expect(result.steps).toEqual([]);
-  expect(result.retained).toEqual(
-    expect.objectContaining({ code: expect.any(String), path: expect.any(String) })
-  );
+  expect(result.retained).toEqual({ code: expect.any(String), path: expect.any(String) });
   expect(ast).toEqual(before);
 }
 

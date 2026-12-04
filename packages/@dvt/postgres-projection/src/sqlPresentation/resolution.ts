@@ -26,24 +26,21 @@ export function relationKey(schema: string, table: string): string {
   return JSON.stringify([schema, table]);
 }
 
-function invalidEvidence(message: string): never {
-  return reject('invalid_resolution', [], message);
+function invalidEvidence(): never {
+  return reject('invalid_resolution', []);
 }
 
 function assertPhysicalSource(source: PhysicalSource | null): asserts source is PhysicalSource {
-  const message = 'A resolved schema, table and scalar column list are required.';
-  if (source == null) invalidEvidence(message);
-  if (!hasName(source.schema) || !hasName(source.table)) invalidEvidence(message);
-  if (!Array.isArray(source.columns) || source.columns.length === 0) invalidEvidence(message);
+  if (source == null) invalidEvidence();
+  if (!hasName(source.schema) || !hasName(source.table)) invalidEvidence();
+  if (!Array.isArray(source.columns) || source.columns.length === 0) invalidEvidence();
 }
 
 function knownColumns(values: readonly string[], remaining: number): ReadonlySet<string> {
   const columns = new Set<string>();
   for (const column of values) {
-    if (!isBoundedName(column) || columns.has(column))
-      invalidEvidence('Scalar column evidence must be unambiguous.');
-    if (columns.size === remaining)
-      reject('resolution_limit', [], 'Resolution evidence exceeds its bound.');
+    if (!isBoundedName(column) || columns.has(column)) invalidEvidence();
+    if (columns.size === remaining) reject('resolution_limit', []);
     columns.add(column);
   }
   return columns;
@@ -53,12 +50,10 @@ function scalarSubset(
   values: readonly string[],
   columns: ReadonlySet<string>
 ): ReadonlySet<string> {
-  if (!Array.isArray(values))
-    invalidEvidence('Scalar column evidence must be a subset of known columns.');
+  if (!Array.isArray(values)) invalidEvidence();
   const subset = new Set<string>();
   for (const column of values) {
-    if (!columns.has(column) || subset.has(column))
-      invalidEvidence('Scalar column evidence must be an unambiguous subset of known columns.');
+    if (!columns.has(column) || subset.has(column)) invalidEvidence();
     subset.add(column);
   }
   return subset;
@@ -70,8 +65,7 @@ export function compileLogicalSqlResolution(inputs: readonly LogicalSqlSource[])
   for (const input of inputs) {
     const name = nameAt(input.name, []);
     const columns = new Set(input.columns);
-    if (sources.has(name) || columns.size !== input.columns.length)
-      invalidEvidence('Logical input and column names must be unambiguous.');
+    if (sources.has(name) || columns.size !== input.columns.length) invalidEvidence();
     sources.set(name, columns);
   }
   return {
@@ -87,12 +81,10 @@ export function compileSqlResolution(
   context?: SqlResolutionInput,
   generated = false
 ): SqlResolution {
-  if (context == null || !Array.isArray(context.resolvedColumns))
-    reject('missing_resolution', [], 'Resolved scalar columns are required before simplification.');
+  if (context == null || !Array.isArray(context.resolvedColumns)) reject('missing_resolution', []);
   const evidence = compilePhysicalSources(context.resolvedColumns);
   const scalarSemantics = context.scalarSemantics === 'pg_catalog';
-  if (context.scalarSemantics !== undefined && !scalarSemantics)
-    invalidEvidence('Unknown scalar resolution profile.');
+  if (context.scalarSemantics !== undefined && !scalarSemantics) invalidEvidence();
   const currentDatabase =
     context.currentDatabase === undefined ? undefined : nameAt(context.currentDatabase, []);
   return {
@@ -114,7 +106,7 @@ function compilePhysicalSources(
     const key = relationKey(source.schema, source.table);
     const columns = knownColumns(source.columns, remaining);
     remaining -= columns.size;
-    if (sources.has(key)) invalidEvidence('A relation has duplicate resolution evidence.');
+    if (sources.has(key)) invalidEvidence();
     sources.set(key, columns);
     if (source.scalarColumns !== undefined)
       scalarSources.set(key, scalarSubset(source.scalarColumns, columns));

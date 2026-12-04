@@ -129,7 +129,6 @@ function exhausted(
     retained: {
       code: 'resolution_limit',
       path: '$',
-      message: 'Generated SQL exceeded the simplification step budget.',
     },
   };
 }

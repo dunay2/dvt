@@ -467,6 +467,7 @@ export type CanvasViewCopy = {
   readonly inspectorSqlUnsupportedShapeMessage: string;
   readonly inspectorSqlUnknownReferenceMessage: string;
   readonly inspectorSqlAmbiguousReferenceMessage: string;
+  readonly inspectorSqlDuplicateBindingMessage: string;
   readonly inspectorSqlInvalidResolutionMessage: string;
   readonly inspectorSqlResolutionLimitMessage: string;
   readonly inspectorModelSqlIdleMessage: string;

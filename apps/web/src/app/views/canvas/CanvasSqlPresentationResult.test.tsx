@@ -2,6 +2,7 @@
 /** Server-derived variants share one local selector, with actual rules and explicit retention. */
 import React, { act } from 'react';
 import { describe, expect, it } from 'vitest';
+import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
 import { CanvasSqlPresentationResult } from './CanvasSqlPresentationResult';
 import { ShellTextSelectionBoundary } from '../../components/shell/ShellTextSelectionBoundary';
 import { container, root, setupWorkbenchTest } from './CanvasRelationalTreeWorkbench.test-support';
@@ -77,6 +78,33 @@ describe('SQL presentation result', () => {
       expect(openTrace().querySelector('code')?.textContent).toContain(code);
     }
   );
+  it('localizes a duplicate binding in the open trace when the language changes', () => {
+    const { language, configureApplicationLanguage } = useApplicationLanguageStore.getState();
+    const path = '$.SelectStmt.fromClause';
+    try {
+      act(() => {
+        configureApplicationLanguage('en');
+        root.render(
+          <CanvasSqlPresentationResult
+            result={{
+              sql: 'original bytes',
+              presentation: { status: 'retained', diagnostic: { code: 'duplicate_binding', path } },
+            }}
+          >
+            {(sql) => <pre>{sql}</pre>}
+          </CanvasSqlPresentationResult>
+        );
+      });
+      const trace = openTrace();
+      expect(trace.textContent).toContain('An input alias or output name is duplicated.');
+      act(() => configureApplicationLanguage('es'));
+      expect(trace.textContent).toContain('Se repite un alias de entrada o un nombre de salida.');
+      expect(trace.querySelector('code')?.textContent).toBe('duplicate_binding · ' + path);
+    } finally {
+      act(() => configureApplicationLanguage(language));
+    }
+  });
+
   it('distinguishes a true fixed point from a retained candidate', () => {
     act(() =>
       root.render(
