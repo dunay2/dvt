@@ -171,6 +171,7 @@ function sqlTraceContent(
     unsupported_shape: copy.inspectorSqlUnsupportedShapeMessage,
     unknown_reference: copy.inspectorSqlUnknownReferenceMessage,
     ambiguous_reference: copy.inspectorSqlAmbiguousReferenceMessage,
+    duplicate_binding: copy.inspectorSqlDuplicateBindingMessage,
     invalid_resolution: copy.inspectorSqlInvalidResolutionMessage,
     resolution_limit: copy.inspectorSqlResolutionLimitMessage,
   };

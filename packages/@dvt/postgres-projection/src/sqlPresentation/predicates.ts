@@ -37,23 +37,22 @@ export class SqlPredicateAdmission {
       if (node['NullTest'] !== undefined) return this.nullTest(node, position);
       const { path } = position;
       keys(node, ['A_Const'], path);
-      if (literal(node['A_Const'], path) !== 'boolean')
-        reject('unsupported_shape', path, 'Predicate must be Boolean.');
+      if (literal(node['A_Const'], path) !== 'boolean') reject('unsupported_shape', path);
     });
   }
 
-  private requireNativeScalars(path: SqlPath, message: string): void {
+  private requireNativeScalars(path: SqlPath): void {
     if (!this.resolution.logical && !this.resolution.scalarSemantics)
-      reject('missing_resolution', path, message);
+      reject('missing_resolution', path);
   }
 
   private comparison(node: SqlObject, position: SqlPosition): void {
     const { path } = position;
     const expr = payload(node, 'A_Expr', ['kind', 'name', 'lexpr', 'rexpr', 'location'], path);
-    this.requireNativeScalars(path, 'Comparisons require native builtin scalar resolution.');
+    this.requireNativeScalars(path);
     const name = builtinName(namesAt(expr['name'], path));
     if (expr['kind'] !== 'AEXPR_OP' || !comparisons.has(name ?? ''))
-      reject('unsupported_shape', path, 'Only resolved builtin scalar comparisons are admitted.');
+      reject('unsupported_shape', path);
     this.scalar(expr['lexpr'], childPosition(position, 'A_Expr', 'lexpr'));
     this.scalar(expr['rexpr'], childPosition(position, 'A_Expr', 'rexpr'));
   }
@@ -62,8 +61,7 @@ export class SqlPredicateAdmission {
     const { path } = position;
     const expr = payload(node, 'BoolExpr', ['boolop', 'args', 'location'], path);
     const args = arrayAt(expr['args'], path);
-    if (!validBooleanArity(expr['boolop'], args.length))
-      reject('unsupported_shape', path, 'Unsupported Boolean syntax.');
+    if (!validBooleanArity(expr['boolop'], args.length)) reject('unsupported_shape', path);
     args.forEach((arg, index) =>
       this.admit(arg, childPosition(position, 'BoolExpr', 'args', index))
     );
@@ -74,8 +72,7 @@ export class SqlPredicateAdmission {
     const test = payload(node, 'NullTest', ['arg', 'nulltesttype', 'argisrow', 'location'], path);
     const type = test['nulltesttype'];
     const admitted = typeof type === 'string' && nullTests.has(type);
-    if (!admitted || !isDefault(test['argisrow'], false))
-      reject('unsupported_shape', path, 'Whole-row null tests are not scalar tests.');
+    if (!admitted || !isDefault(test['argisrow'], false)) reject('unsupported_shape', path);
     this.scalar(test['arg'], childPosition(position, 'NullTest', 'arg'));
   }
 
@@ -92,12 +89,12 @@ export class SqlPredicateAdmission {
   private cast(node: SqlObject, position: SqlPosition): void {
     const { path } = position;
     const cast = payload(node, 'TypeCast', ['arg', 'typeName', 'location'], path);
-    this.requireNativeScalars(path, 'Literal casts require native builtin resolution.');
+    this.requireNativeScalars(path);
     const type = objectAt(cast['typeName'], path);
     keys(type, ['names', 'typemod', 'location'], path);
     const name = builtinName(namesAt(type['names'], path));
     if (!this.admitsCastType(name ?? '') || !isDefault(type['typemod'], -1))
-      reject('unsupported_shape', path, 'Only builtin scalar literal casts are admitted.');
+      reject('unsupported_shape', path);
     const operand = childPosition(position, 'TypeCast', 'arg');
     if (this.resolution.generated) return this.scalar(cast['arg'], operand);
     this.traversal.visit(cast['arg'], operand, (node) => admitLiteral(node, path));

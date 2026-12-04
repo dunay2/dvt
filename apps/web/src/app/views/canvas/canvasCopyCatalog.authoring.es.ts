@@ -163,6 +163,7 @@ export const canvasViewAuthoringCopyEs = {
     'La consulta contiene sintaxis fuera del perfil de simplificación admitido.',
   inspectorSqlUnknownReferenceMessage: 'No se ha podido resolver una referencia escalar.',
   inspectorSqlAmbiguousReferenceMessage: 'Una referencia escalar es ambigua.',
+  inspectorSqlDuplicateBindingMessage: 'Se repite un alias de entrada o un nombre de salida.',
   inspectorSqlInvalidResolutionMessage: 'La evidencia de resolución de fuentes es incoherente.',
   inspectorSqlResolutionLimitMessage: 'La consulta supera el perfil de resolución acotado.',
   inspectorModelSqlIdleMessage: 'Genera la SQL del modelo aplicado cuando la necesites.',

@@ -151,6 +151,7 @@ export const canvasViewAuthoringCopyByKey = {
     'The query contains syntax outside the admitted simplification profile.',
   inspectorSqlUnknownReferenceMessage: 'A scalar reference could not be resolved.',
   inspectorSqlAmbiguousReferenceMessage: 'A scalar reference is ambiguous.',
+  inspectorSqlDuplicateBindingMessage: 'An input alias or output name is duplicated.',
   inspectorSqlInvalidResolutionMessage: 'Source resolution evidence is inconsistent.',
   inspectorSqlResolutionLimitMessage: 'The query exceeds the bounded resolution profile.',
   inspectorModelSqlIdleMessage: 'Generate SQL for the applied model when you need it.',

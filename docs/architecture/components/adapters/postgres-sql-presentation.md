@@ -38,9 +38,10 @@ flowchart LR
 The [R1–R6 design](https://github.com/dunay2/dvt/issues/3787#issuecomment-6700898834)
 extends the same query through `rewritePostgresSqlOnce` and
 `simplifyPostgresSqlAst`. Both return an immutable derived AST, ordered rewrite
-trace and an explicit retained diagnostic when admission fails. The old fusion
-module and its renderer wrapper are retired; `renderPostgresAst` remains the
-only renderer. The parser already used by `parsePostgresTransformSqlStructure`
+trace and an explicit retained diagnostic when admission fails. A diagnostic
+carries a stable code and AST path. Canvas resolves the description from its
+language catalogue at presentation time. `renderPostgresAst` is the only
+renderer. The parser already used by `parsePostgresTransformSqlStructure`
 supplies the same PostgreSQL syntax representation as the Substrait projector.
 
 R1 admits the complete candidate and resolves references in their owning SELECT

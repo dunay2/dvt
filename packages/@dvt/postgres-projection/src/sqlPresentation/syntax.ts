@@ -3,11 +3,21 @@ import type { PostgresAstNode } from '../postgresAst.js';
 export type SqlObject = PostgresAstNode;
 export type SqlPath = readonly (string | number)[];
 export type SqlPosition = Readonly<{ path: SqlPath; depth: number }>;
-export type SqlDiagnostic = Readonly<{ code: string; path: string; message: string }>;
+export type SqlDiagnostic = Readonly<{
+  code:
+    | 'ambiguous_reference'
+    | 'duplicate_binding'
+    | 'invalid_resolution'
+    | 'missing_resolution'
+    | 'resolution_limit'
+    | 'unknown_reference'
+    | 'unsupported_shape';
+  path: string;
+}>;
 
 export class SqlAdmissionError extends Error {
   constructor(readonly diagnostic: SqlDiagnostic) {
-    super(diagnostic.message);
+    super(diagnostic.code);
   }
 }
 
@@ -19,8 +29,8 @@ export function childPosition({ path, depth }: SqlPosition, ...suffix: SqlPath):
   return { path: [...path, ...suffix], depth: depth + 1 };
 }
 
-export function reject(code: string, path: SqlPath, message: string): never {
-  throw new SqlAdmissionError({ code, path: sqlPath(path), message });
+export function reject(code: SqlDiagnostic['code'], path: SqlPath): never {
+  throw new SqlAdmissionError({ code, path: sqlPath(path) });
 }
 
 export function sqlObject(value: unknown): SqlObject | undefined {
@@ -29,14 +39,12 @@ export function sqlObject(value: unknown): SqlObject | undefined {
 }
 
 export function objectAt(value: unknown, path: SqlPath): SqlObject {
-  return (
-    sqlObject(value) ?? reject('unsupported_shape', path, 'Expected a PostgreSQL syntax node.')
-  );
+  return sqlObject(value) ?? reject('unsupported_shape', path);
 }
 
 export function keys(node: SqlObject, allowed: readonly string[], path: SqlPath): void {
   if (Object.keys(node).some((key) => !allowed.includes(key))) {
-    reject('unsupported_shape', path, 'Syntax outside the admitted PostgreSQL profile.');
+    reject('unsupported_shape', path);
   }
 }
 
@@ -53,9 +61,8 @@ export function payload(
 }
 
 export function arrayAt(value: unknown, path: SqlPath): readonly unknown[] {
-  if (!Array.isArray(value)) reject('unsupported_shape', path, 'Expected a syntax list.');
-  if (value.length > 10000)
-    reject('resolution_limit', path, 'Syntax list exceeds its bounded profile.');
+  if (!Array.isArray(value)) reject('unsupported_shape', path);
+  if (value.length > 10000) reject('resolution_limit', path);
   return value;
 }
 
@@ -68,7 +75,7 @@ export function isBoundedName(value: unknown): value is string {
 }
 
 export function nameAt(value: unknown, path: SqlPath): string {
-  if (!isBoundedName(value)) reject('unsupported_shape', path, 'A bounded SQL name is required.');
+  if (!isBoundedName(value)) reject('unsupported_shape', path);
   return value;
 }
 
@@ -108,6 +115,6 @@ export class SqlSyntaxTraversal {
   }
 
   private exhausted(path: SqlPath): never {
-    return reject('resolution_limit', path, 'Cyclic or over-budget PostgreSQL syntax is retained.');
+    return reject('resolution_limit', path);
   }
 }

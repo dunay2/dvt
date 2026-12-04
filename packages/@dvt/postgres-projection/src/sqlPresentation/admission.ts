@@ -55,7 +55,7 @@ class SqlAdmission {
     const from = arrayAt(statement['fromClause'], path).map((value, index) =>
       this.from(value, { parent: position, path: ['fromClause', index], references })
     );
-    if (from.length === 0) reject('unsupported_shape', path, 'A resolved input is required.');
+    if (from.length === 0) reject('unsupported_shape', path);
     const inputs = from.flatMap((item) => item.inputs);
     const scope = inputScope(inputs, references, path);
     const outputs = this.outputs(statement['targetList'], scope, position);
@@ -86,12 +86,10 @@ class SqlAdmission {
     arrayAt(value, position.path).forEach((value, index) => {
       const field = childPosition(position, 'SelectStmt', 'targetList', index);
       const target = this.target(value, scope, field);
-      if (outputs.has(target.name))
-        reject('duplicate_binding', field.path, 'Output names must be unambiguous.');
+      if (outputs.has(target.name)) reject('duplicate_binding', field.path);
       outputs.set(target.name, target);
     });
-    if (outputs.size === 0)
-      reject('unsupported_shape', position.path, 'A scalar output is required.');
+    if (outputs.size === 0) reject('unsupported_shape', position.path);
     return outputs;
   }
 
@@ -121,8 +119,7 @@ class SqlAdmission {
   private subquery(node: SqlObject, path: SqlPath, position: SqlPosition): SqlInput {
     const fullPath = position.path;
     const range = payload(node, 'RangeSubselect', ['subquery', 'alias', 'lateral'], fullPath);
-    if (!isDefault(range['lateral'], false))
-      reject('unsupported_shape', fullPath, 'LATERAL is outside the admitted profile.');
+    if (!isDefault(range['lateral'], false)) reject('unsupported_shape', fullPath);
     const alias = inputAlias(range['alias'], undefined, fullPath);
     const select = this.select(
       range['subquery'],
@@ -178,11 +175,10 @@ function selectPayload(ast: PostgresAstNode, path: SqlPath): SqlObject {
     ['targetList', 'fromClause', 'whereClause', 'op', 'limitOption', 'all'],
     path
   );
-  const message = 'Semantic SELECT barriers are retained.';
-  if (!isDefault(statement['op'], 'SETOP_NONE')) reject('unsupported_shape', path, message);
+  if (!isDefault(statement['op'], 'SETOP_NONE')) reject('unsupported_shape', path);
   if (!isDefault(statement['limitOption'], 'LIMIT_OPTION_DEFAULT'))
-    reject('unsupported_shape', path, message);
-  if (!isDefault(statement['all'], false)) reject('unsupported_shape', path, message);
+    reject('unsupported_shape', path);
+  if (!isDefault(statement['all'], false)) reject('unsupported_shape', path);
   return statement;
 }
 
