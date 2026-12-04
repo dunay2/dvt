@@ -3,12 +3,15 @@ import type { CanvasAuthoringDraft } from './canvasDrafts/scenario';
 import { getE2eApiCalls, stubE2eJsonApi } from './e2eApiStub';
 import { pressNativeKey } from './nativeKeyboard';
 import { dragWorkbenchField } from './relationalWorkbench/pointer';
+
+const catalogSearch = '[data-slot="canvas-explorer-catalogue-search"]';
+
 export function seedCatalogModels(initialDraft: CanvasAuthoringDraft): void {
   stubE2eJsonApi('GET', '/workspace/files', []);
   initialDraft.nodes.push(
     {
       id: 'catalog-client',
-      name: 'Customers',
+      name: 'Customers with a very long physical warehouse name',
       pluginId: 'dvt',
       kind: 'dvt:source',
       role: 'input',
@@ -18,7 +21,7 @@ export function seedCatalogModels(initialDraft: CanvasAuthoringDraft): void {
     },
     {
       id: 'catalog-revenue',
-      name: 'Revenue without physical connection',
+      name: 'Revenue by customer and monthly total without physical connection',
       pluginId: 'dvt',
       kind: 'dvt:transform',
       role: 'transform',
@@ -39,14 +42,16 @@ export function seedCatalogModels(initialDraft: CanvasAuthoringDraft): void {
 }
 
 export function assertCatalogFacets(): void {
-  cy.get('[data-slot="canvas-explorer-model-count"]').should('have.text', '3');
+  cy.get('[data-slot="canvas-explorer-source-count"]').should('have.text', '1');
+  cy.get('[data-slot="canvas-explorer-sources"]')
+    .find('[data-element-id="catalog-client"]')
+    .should('have.length', 1);
+  cy.get('[data-slot="canvas-explorer-model-count"]').should('have.text', '2');
   cy.get('[data-slot="canvas-explorer-models"]')
-    .should('contain.text', 'Customers')
-    .and('contain.text', 'Revenue without physical connection')
+    .should('contain.text', 'Revenue by customer')
     .and('contain.text', 'Country seed');
-  cy.get('[data-element-id="catalog-client"]').should('contain.text', 'Fuente');
-  cy.get('[data-element-id="catalog-seed"]').should('not.contain.text', 'Fuente');
-  cy.get('[data-slot="canvas-explorer-models"] [data-model-icon="model"]').should('have.length', 3);
+  cy.get('[data-element-id="catalog-client"]').should('have.length', 1);
+  cy.get('[data-slot="canvas-explorer-models"] [data-model-icon="model"]').should('have.length', 2);
   cy.get('[data-slot="canvas-explorer-connections"] button[aria-expanded]').first().focus();
   pressNativeKey('Enter');
   cy.get('[data-slot="canvas-explorer-connection-count"]').should('have.text', '1');
@@ -70,14 +75,15 @@ export function inspectCatalogDisclosureAndSearch(): void {
   cy.then(() =>
     expect(getE2eApiCalls('/workspace/graph/draft', 'PUT')).to.have.length(writesBeforeDisclosure)
   );
-  cy.get('[data-slot="canvas-explorer-models"] input[type="search"]').type('Fuente');
-  cy.get('[data-slot="canvas-explorer-model-count"]').should('have.text', '1');
+  cy.get(catalogSearch).type('Fuente');
+  cy.get('[data-slot="canvas-explorer-model-count"]').should('have.text', '0');
+  cy.get('[data-slot="canvas-explorer-source-count"]').should('have.text', '1');
   cy.get('[data-element-id="catalog-client"]').should('be.visible');
   cy.get('[data-element-id="catalog-seed"]').should('not.exist');
-  cy.get('[data-slot="canvas-explorer-models"] input[type="search"]').clear().type('no-such-model');
+  cy.get(catalogSearch).clear().type('no-such-model');
   cy.get('[data-slot="canvas-explorer-model-count"]').should('have.text', '0');
-  cy.get('[data-slot="canvas-explorer-models"]').should('contain.text', 'No hay coincidencias.');
-  cy.get('[data-slot="canvas-explorer-models"] input[type="search"]').clear();
+  cy.get('[data-slot="canvas-explorer-panel"]').should('contain.text', 'No hay coincidencias.');
+  cy.get(catalogSearch).clear();
   cy.get('[data-slot="canvas-explorer-model-disclosure"][data-model-id="catalog-client"]').click();
   cy.get('[data-slot="canvas-explorer-connections"] button[aria-expanded]').first().click();
 }
@@ -100,26 +106,49 @@ export function assertCatalogControlScale(): void {
       button,
       document.querySelector('[data-slot="canvas-explorer"] h3')!,
       document.querySelector('[data-slot="canvas-explorer-models"] button[aria-expanded]')!,
-      document.querySelector('[data-slot="canvas-explorer-models"] input[type="search"]')!,
+      document.querySelector(catalogSearch)!,
     ]) {
       expect(
         Number.parseFloat(window.getComputedStyle(control).fontSize),
         'shared UI control scale'
       ).to.equal(controlSize);
     }
-    const facet = document.getElementById(button.getAttribute('aria-describedby')!);
-    expect(facet, 'the real Source property remains accessible').not.to.equal(null);
-    expect(Number.parseFloat(window.getComputedStyle(facet!).fontSize)).to.equal(
-      roleSize('--text-ui-micro')
-    );
     expect(roleSize('--text-ui-micro')).to.be.lessThan(controlSize);
   });
+  assertCatalogRowsStayOnOneLine();
   cy.contains('[data-slot="canvas-explorer"] h3', 'Explorador').should('be.visible');
   cy.get('[data-slot="canvas-explorer"]').screenshot('project-catalog--connections-models');
   cy.viewport(1544, 868);
   cy.document().should((document) => {
     expect(document.documentElement.scrollWidth).to.be.at.most(1544);
   });
+}
+
+function assertCatalogRowsStayOnOneLine(): void {
+  cy.get('[data-element-id="catalog-client"], [data-element-id="catalog-revenue"]').should(
+    ($rows) => {
+      expect($rows).to.have.length(2);
+      for (const button of $rows.toArray()) {
+        const document = button.ownerDocument;
+        const title = button.querySelector('[data-slot="canvas-explorer-model-title"]')!;
+        const name = title.firstElementChild!;
+        const style = document.defaultView!.getComputedStyle(name);
+        expect(style.textOverflow).to.equal('ellipsis');
+        expect(style.whiteSpace).to.equal('nowrap');
+        expect(name.scrollWidth).to.be.greaterThan(name.clientWidth);
+        expect(name.getBoundingClientRect().height).to.be.closeTo(
+          Number.parseFloat(style.lineHeight),
+          1
+        );
+        expect(button.getAttribute('title')).to.contain(name.textContent);
+        const row = button.parentElement!;
+        expect(row.getBoundingClientRect().height).to.be.closeTo(
+          button.getBoundingClientRect().height + 2,
+          1
+        );
+      }
+    }
+  );
 }
 
 export function inspectAndPlaceCatalogSource(writesBeforeDisclosure = 0): void {
@@ -156,7 +185,8 @@ export function inspectAndPlaceCatalogSource(writesBeforeDisclosure = 0): void {
     'true'
   );
   cy.get('[data-slot="canvas-node-workbench-close"]').click();
-  cy.get('[data-slot="canvas-explorer-model-count"]').should('have.text', '3');
+  cy.get('[data-slot="canvas-explorer-source-count"]').should('have.text', '1');
+  cy.get('[data-slot="canvas-explorer-model-count"]').should('have.text', '2');
   cy.get('#canvas-code-main-tab').should('not.exist');
   cy.then(() => expect(getE2eApiCalls('/workspace/files', 'POST')).to.have.length(0));
   // Element screenshots restore runner geometry asynchronously; capture after native gestures.

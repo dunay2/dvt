@@ -20,6 +20,20 @@ const en = {
   field: 'Field',
   value: 'Value',
   literalHint: (type: string) => `Literal of type ${type}.`,
+  pairing: {
+    open: 'Pair input fields',
+    input: ['Left input', 'Right input'],
+    search: ['Search left input fields', 'Search right input fields'],
+    searchPlaceholder: 'Search fields',
+    empty: 'No matching fields.',
+    unknownType: 'Unknown type',
+    hint: 'Drag a field to the opposite input or select one field on each side.',
+    pending: 'Save or cancel the current condition before adding another pair.',
+    usePair: 'Use this pair',
+    convert: (side: number, type: string) => `Convert ${side === 0 ? 'L' : 'R'} to ${type}`,
+    incompatible: (left: string, right: string) =>
+      `${left} and ${right} require a compatible type. Choose an available conversion or prepare the input.`,
+  },
   left: {
     title: 'Left operand',
     kind: 'Left operand type',
@@ -55,6 +69,20 @@ const es: JoinConditionCopy = {
   field: 'Campo',
   value: 'Valor',
   literalHint: (type) => `Literal de tipo ${type}.`,
+  pairing: {
+    open: 'Cremallera de condiciones',
+    input: ['Entrada izquierda', 'Entrada derecha'],
+    search: ['Buscar campos de la entrada izquierda', 'Buscar campos de la entrada derecha'],
+    searchPlaceholder: 'Buscar campos',
+    empty: 'No hay campos que coincidan.',
+    unknownType: 'Tipo desconocido',
+    hint: 'Arrastra un campo a la entrada opuesta o selecciona un campo de cada lado.',
+    pending: 'Guarda o cancela la condición actual antes de añadir otro par.',
+    usePair: 'Usar este par',
+    convert: (side, type) => `Convertir ${side === 0 ? 'L' : 'R'} a ${type}`,
+    incompatible: (left, right) =>
+      `${left} y ${right} requieren un tipo compatible. Elige una conversión disponible o prepara la entrada.`,
+  },
   left: {
     title: 'Operando izquierdo',
     kind: 'Tipo del operando izquierdo',

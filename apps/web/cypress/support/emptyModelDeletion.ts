@@ -78,7 +78,7 @@ function visitEmptyModelDeletionCanvas(
   cy.get('#shell-canvas-navigation').click();
   cy.get(
     '[data-slot="canvas-explorer-panel"]:visible [data-slot="canvas-explorer-model-count"]'
-  ).should('have.text', '4');
+  ).should('have.text', '3');
   cy.get(
     `[data-slot="canvas-explorer-panel"]:visible [data-element-id="${scenario.target.id}"]`
   ).should('be.visible');
@@ -167,7 +167,7 @@ function assertRetainedEmptyModelNeighbors(
 ): void {
   cy.get(
     '[data-slot="canvas-explorer-panel"]:visible [data-slot="canvas-explorer-model-count"]'
-  ).should('have.text', '3');
+  ).should('have.text', '2');
   cy.get(
     `[data-slot="canvas-explorer-panel"]:visible [data-element-id="${scenario.target.id}"]`
   ).should('not.exist');

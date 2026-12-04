@@ -5,11 +5,15 @@ import {
   resolveProducerInput,
   type IndexedRelation,
 } from '@dvt/substrait-analysis';
-import { toJson } from '@bufbuild/protobuf';
-import { TypeSchema } from '@buf/substrait_substrait.bufbuild_es/substrait/type_pb.js';
+import { create } from '@bufbuild/protobuf';
+import {
+  RelSchema,
+  type ReadRel,
+} from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
 import { jcsCanonicalize } from '@dvt/crypto';
 import type { CanvasDvtCompositionInput } from '../canvasDvtCompositionInputCatalog';
-import { createCanvasInputRead, sourceFieldType } from '../canvasSourceRelation';
+import { createCanvasInputRead } from '../canvasSourceRelation';
+import { restorePhysicalRead } from './restorePhysicalRead';
 import type { DvtRelationalAuthoringDraftV1 } from '@dvt/contracts';
 import { decodeDvtSubstraitSemanticDocument } from '../canvasDvtSubstraitSemanticDocument';
 import { selectedCanvasInputOrdinals } from '../canvasInputComposition';
@@ -68,12 +72,14 @@ export function restorePendingSourceOccurrence(
     const indexed = indexSubstraitRelations(document);
     if (!indexed.ok || indexed.index.relations.size !== 1) return null;
     const read = indexed.index.relations.get(source.relationId);
-    if (read == null || !validatePendingSourceInput(read, input, source.sourceNodeId)) return null;
-    deriveRelationSchema(read, []);
+    if (read == null) return null;
+    const relation = validatePendingSourceInput(read, input, source.sourceNodeId);
+    if (relation == null) return null;
+    deriveRelationSchema({ ...read, relation }, []);
     const occurrence: PendingSourceOccurrence = {
       sourceNodeId: source.sourceNodeId,
       read: {
-        relation: read.relation,
+        relation,
         binding: { ...read.binding, displayName: source.displayName },
         fields: read.fields,
       },
@@ -92,51 +98,54 @@ export function restorePendingSourceOccurrence(
   }
 }
 
+function retainedReadIsOwned(
+  read: IndexedRelation,
+  relation: ReadRel,
+  sourceNodeId: string
+): boolean {
+  const { producerRef, sourceRef } = read.binding;
+  if (producerRef != null) return producerRef.nodeId === sourceNodeId && sourceRef == null;
+  const table = relation.readType;
+  if (sourceRef == null || table.case !== 'namedTable') return false;
+  return (
+    table.value.names.length === 2 && table.value.names.every((name) => name.trim().length > 0)
+  );
+}
+
 function validatePendingSourceInput(
   read: IndexedRelation,
   input: CanvasDvtCompositionInput | undefined,
   sourceNodeId: string
-): boolean {
-  if (read.relation.relType.case !== 'read') return false;
+) {
+  const { relation } = read;
+  if (relation.relType.case !== 'read') return null;
+  const saved = relation.relType.value;
   if (input == null) {
-    // The saved occurrence owns editor provenance, not current connectivity or publication.
-    if (read.binding.producerRef != null)
-      return read.binding.producerRef.nodeId === sourceNodeId && read.binding.sourceRef == null;
-    const table = read.relation.relType.value.readType;
-    return (
-      read.binding.sourceRef != null &&
-      table.case === 'namedTable' &&
-      table.value.names.length === 2 &&
-      table.value.names.every((name) => name.trim().length > 0)
-    );
+    return retainedReadIsOwned(read, saved, sourceNodeId) ? relation : null;
   }
-  if (input.sourceRef == null) {
-    if (read.binding.producerRef?.nodeId !== input.nodeId) return false;
-    resolveProducerInput(read, input.producer.document);
-    return true;
-  }
+  if (input.sourceRef == null) return restoreProducerRead(read, input);
+  return restoreConnectedRead(read, saved, input);
+}
+
+function restoreProducerRead(
+  read: IndexedRelation,
+  input: Extract<CanvasDvtCompositionInput, { sourceRef: null }>
+) {
+  if (read.binding.producerRef?.nodeId !== input.nodeId) return null;
+  resolveProducerInput(read, input.producer.document);
+  return read.relation;
+}
+
+function restoreConnectedRead(
+  read: IndexedRelation,
+  saved: ReadRel,
+  input: CanvasDvtCompositionInput
+) {
   if (jcsCanonicalize(read.binding.sourceRef ?? null) !== jcsCanonicalize(input.sourceRef))
-    return false;
-  const saved = read.relation.relType.value;
-  if (
-    saved.readType.case !== 'namedTable' ||
-    jcsCanonicalize(saved.readType.value.names) !== jcsCanonicalize([input.schema, input.table])
-  )
-    return false;
-  const names = saved.baseSchema?.names ?? [];
-  const types = saved.baseSchema?.struct?.types ?? [];
-  return (
-    names.length === input.fields.length &&
-    names.length === types.length &&
-    names.every((name, ordinal) => {
-      const field = input.fields.find((candidate) => candidate.name === name);
-      return (
-        field != null &&
-        jcsCanonicalize(toJson(TypeSchema, types[ordinal]!)) ===
-          jcsCanonicalize(
-            toJson(TypeSchema, sourceFieldType(field.joinDataType, field.nullable ?? true))
-          )
-      );
-    })
-  );
+    return null;
+  const updated = restorePhysicalRead(saved, input);
+  if (updated == null) return null;
+  return updated === saved
+    ? read.relation
+    : create(RelSchema, { relType: { case: 'read', value: updated } });
 }

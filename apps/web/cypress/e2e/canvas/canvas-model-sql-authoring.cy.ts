@@ -209,7 +209,7 @@ function assertSqlViewRetainsSelection(model: ModelSqlJourney['model']): void {
   cy.get('[data-slot="left-navigation-nav"] [data-active="true"]').should('have.length', 1);
   cy.get(panel).should('be.visible');
   cy.get(
-    '[data-slot="canvas-workspace-surface"] [data-slot="canvas-explorer-models"] input'
+    '[data-slot="canvas-workspace-surface"] [data-slot="canvas-explorer-catalogue-search"]'
   ).should('have.value', model.name);
   cy.get('[data-slot="canvas-model-main-tab"][aria-selected="true"]').should(
     'have.text',
@@ -395,7 +395,9 @@ function assertPendingOutputIsNotSaved(): void {
   );
   cy.get(
     '[data-slot="canvas-model-output-inspector"] [data-slot="canvas-operation-sql-tab"]'
-  ).should('be.disabled');
+  ).click();
+  cy.get('[data-slot="canvas-operation-sql-editing"]').should('be.visible');
+  cy.get('[data-slot="canvas-model-sql-generate"]').should('not.exist');
   cy.get(
     '[data-slot="canvas-model-output-inspector"] [data-slot="canvas-relational-collapse"]'
   ).click();

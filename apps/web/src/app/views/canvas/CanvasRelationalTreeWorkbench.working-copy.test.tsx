@@ -31,9 +31,11 @@ const modelBrowser: CanvasModelBrowserPresentation = {
   cataloguePresentation: {
     query: '',
     open: true,
+    sourcesOpen: true,
     expandedIds: new Set(),
     onQuery: () => {},
     onOpenChange: () => {},
+    onSourcesOpenChange: () => {},
     onToggleDetails: () => {},
   },
 };

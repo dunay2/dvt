@@ -1,14 +1,17 @@
 /** Iterative expression schema derivation over the original protobuf messages. */
 import type {
   Expression,
-  FunctionArgument,
+  Expression_FieldReference,
+  Expression_ReferenceSegment,
 } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
 import {
   TypeSchema,
   Type_Nullability,
+  type Type,
 } from '@buf/substrait_substrait.bufbuild_es/substrait/type_pb.js';
 import { create } from '@bufbuild/protobuf';
 
+import { evaluateSubstraitExpression } from './expressionTraversal.js';
 import { deriveLiteralType } from './schemaLiteral.js';
 import {
   invalidSchema,
@@ -18,33 +21,38 @@ import {
   withSchemaNullability,
   type SchemaField,
 } from './schemaTypes.js';
+export { argumentExpressions } from './expressionTraversal.js';
 
-export function argumentExpressions(args: readonly FunctionArgument[]): Expression[] {
-  return args.flatMap((argument) =>
-    argument.argType.case === 'value' ? [argument.argType.value] : []
-  );
+function readField(
+  reference: Expression_FieldReference,
+  input: readonly SchemaField[]
+): SchemaField {
+  if (
+    reference.rootType.case !== 'rootReference' ||
+    reference.referenceType.case !== 'directReference'
+  )
+    return invalidSchema('Only fields in the current input scope are supported.');
+  return readFieldPath(reference.referenceType.value, input);
 }
 
-function childrenOf(expression: Expression): readonly Expression[] {
-  const rex = expression.rexType;
-  switch (rex.case) {
-    case 'scalarFunction':
-      return argumentExpressions(rex.value.arguments);
-    case 'windowFunction':
-      return [
-        ...argumentExpressions(rex.value.arguments),
-        ...rex.value.partitions,
-        ...rex.value.sorts.map(
-          (sort) => sort.expr ?? invalidSchema('Window sort expression is missing.')
-        ),
-      ];
-    case 'nested':
-      if (rex.value.nestedType.case !== 'struct')
-        return invalidSchema('Nested constructor is outside the schema profile.');
-      return rex.value.nestedType.value.fields;
-    default:
-      return [];
+function readFieldPath(
+  start: Expression_ReferenceSegment,
+  input: readonly SchemaField[]
+): SchemaField {
+  let segment = start;
+  let siblings = input;
+  let nullableParent = false;
+  while (segment.referenceType.case === 'structField') {
+    const { field: ordinal, child } = segment.referenceType.value;
+    const field = schemaFieldAt(siblings, ordinal);
+    if (child == null) return nullableParent ? withSchemaNullability(field, true) : field;
+    if (field.children == null)
+      return invalidSchema('A field reference descends into a non-struct value.');
+    nullableParent ||= isSchemaTypeNullable(field.type);
+    siblings = field.children;
+    segment = child;
   }
+  return invalidSchema('Expected struct field reference.');
 }
 
 function deriveValue(
@@ -55,47 +63,23 @@ function deriveValue(
   const rex = expression.rexType;
   const sourceFieldIds = [...new Set(children.flatMap((field) => field.sourceFieldIds))];
   switch (rex.case) {
-    case 'selection': {
-      const reference = rex.value;
-      if (
-        reference.rootType.case !== 'rootReference' ||
-        reference.referenceType.case !== 'directReference'
-      )
-        return invalidSchema('Only fields in the current input scope are supported.');
-      let segment = reference.referenceType.value;
-      let siblings = input;
-      let nullableParent = false;
-      while (true) {
-        if (segment.referenceType.case !== 'structField')
-          return invalidSchema('Expected struct field reference.');
-        const { field: ordinal, child } = segment.referenceType.value;
-        const field = schemaFieldAt(siblings, ordinal);
-        if (child == null) return nullableParent ? withSchemaNullability(field, true) : field;
-        if (field.children == null)
-          return invalidSchema('A field reference descends into a non-struct value.');
-        nullableParent ||= isSchemaTypeNullable(field.type);
-        siblings = field.children;
-        segment = child;
-      }
-    }
+    case 'selection':
+      return readField(rex.value, input);
     case 'literal':
       return { type: deriveLiteralType(rex.value), sourceFieldIds: [] };
+    case 'cast': {
+      const type = requireSchemaType(rex.value.type);
+      return withSchemaNullability(
+        { type, sourceFieldIds },
+        isSchemaTypeNullable(type) || isSchemaTypeNullable(children[0]!.type)
+      );
+    }
     case 'scalarFunction':
     case 'windowFunction':
       return { type: requireSchemaType(rex.value.outputType), sourceFieldIds };
     case 'nested':
       return {
-        type: create(TypeSchema, {
-          kind: {
-            case: 'struct',
-            value: {
-              types: children.map((field) => field.type),
-              nullability: rex.value.nullable
-                ? Type_Nullability.NULLABLE
-                : Type_Nullability.REQUIRED,
-            },
-          },
-        }),
+        type: structType(children, rex.value.nullable),
         sourceFieldIds,
         children,
       };
@@ -104,29 +88,23 @@ function deriveValue(
   }
 }
 
+function structType(children: readonly SchemaField[], nullable: boolean): Type {
+  return create(TypeSchema, {
+    kind: {
+      case: 'struct',
+      value: {
+        types: children.map((field) => field.type),
+        nullability: nullable ? Type_Nullability.NULLABLE : Type_Nullability.REQUIRED,
+      },
+    },
+  });
+}
+
 export function deriveExpressionSchema(
   expression: Expression,
   input: readonly SchemaField[]
 ): SchemaField {
-  const results = new Map<Expression, SchemaField>();
-  const pending = [{ expression, ready: false }];
-  while (pending.length > 0) {
-    const item = pending.pop()!;
-    if (results.has(item.expression)) continue;
-    const children = childrenOf(item.expression);
-    if (!item.ready) {
-      pending.push({ ...item, ready: true });
-      for (let i = children.length - 1; i >= 0; i -= 1)
-        pending.push({ expression: children[i]!, ready: false });
-    } else
-      results.set(
-        item.expression,
-        deriveValue(
-          item.expression,
-          input,
-          children.map((child) => results.get(child)!)
-        )
-      );
-  }
-  return results.get(expression)!;
+  return evaluateSubstraitExpression<SchemaField>(expression, (node, children) =>
+    deriveValue(node, input, children)
+  );
 }

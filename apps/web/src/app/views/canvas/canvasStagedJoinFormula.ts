@@ -5,8 +5,9 @@ import { canvasInputSchemaIsEligible } from './canvasInputFieldEligibility';
 import {
   compileJoinFormulaInScope,
   joinPredicateFormulaFields,
+  joinPredicateSqlInputs,
 } from './canvasJoinPredicateFormula';
-import { joinConditionFields } from './canvasSelectedJoin';
+import { joinInputFields } from './canvasSelectedJoin';
 import {
   materializeCanvasComposition,
   prepareCompositionInputs,
@@ -41,12 +42,12 @@ export function prepareCanvasStagedJoinFormula(
     )
   )
     return null;
-  const operands = joinConditionFields(inputs, (field) => field.displayName ?? field.fieldId);
+  const operands = joinInputFields(inputs, (field) => field.displayName ?? field.fieldId);
   const fields = joinPredicateFormulaFields(operands);
-  const references = operands.map((field, index) => ({
+  const references = fields.map((field) => ({
     relationId: prepared.operands[field.inputIndex]!.root.binding.relationId,
     fieldId: field.fieldId,
-    name: fields[index]!.name,
+    name: field.name,
   }));
   const provider = prepared.connection.provider;
   try {
@@ -54,6 +55,7 @@ export function prepareCanvasStagedJoinFormula(
     return {
       fields,
       references,
+      sqlInputs: joinPredicateSqlInputs(inputs),
       provider,
       compile: (formula: string) =>
         compileJoinFormulaInScope(merged.plan, fields, formula, provider),

@@ -7,13 +7,15 @@
  */
 import { clone } from '@bufbuild/protobuf';
 import { PlanSchema, type Plan } from '@buf/substrait_substrait.bufbuild_es/substrait/plan_pb.js';
-import type { JoinConditionField, SelectedJoin } from './canvasSelectedJoin';
+import type { JoinInputField, SelectedJoin } from './canvasSelectedJoin';
+import type { RelationAnalysisResult } from '@dvt/substrait-analysis';
+import type { CanvasSemanticEditorCopy } from './canvasSemanticEditorCopy';
 import {
   compileDerivedOutputFormula,
   describeDerivedOutputFormula,
 } from './canvasDerivedOutputFormula';
 import { derivedOutputDataType } from './canvasDerivedOutputExpression';
-import { sourceFieldType } from './canvasSourceRelation';
+import { postgresCastTypeName } from '@dvt/postgres-projection';
 import { dvtSubstraitExpression } from './canvasDvtSubstraitExpression';
 import { buildSelectedJoinExpression } from './canvasSelectedJoinExpression';
 import type { DvtSubstraitJoinPredicateCondition } from './canvasDvtSubstraitJoinCondition';
@@ -37,20 +39,57 @@ export function joinPredicateOperandName(inputIndex: number, label: string): str
   return `${inputIndex === 0 ? 'L' : 'R'}.${label}`;
 }
 
-export function joinPredicateFormulaFields(fields: readonly JoinConditionField[]) {
-  return fields.map((field) => ({
-    fieldId: field.fieldId,
-    name: joinPredicateOperandName(field.inputIndex, field.label),
-    dataType: derivedOutputDataType(sourceFieldType(field.dataType, true))!,
-    expression: dvtSubstraitExpression.field(field.ordinal),
-  }));
+export function joinPredicateSqlInputs(
+  inputs: readonly Pick<RelationAnalysisResult, 'bindings' | 'fields'>[]
+) {
+  return inputs.map(({ bindings, fields }) => {
+    const names = new Map(
+      bindings
+        .filter((field) => field.parentFieldId == null)
+        .map((field) => [field.outputOrdinal, field.displayName ?? field.fieldId])
+    );
+    return fields.map((field, ordinal) => ({ field, name: names.get(ordinal) ?? String(ordinal) }));
+  });
+}
+
+export function inspectJoinFormula(
+  formula: string,
+  compile: (formula: string) => ReturnType<typeof compileJoinFormulaInScope>,
+  copy: CanvasSemanticEditorCopy['joinFormula']
+) {
+  if (formula.trim() === '') return { result: null, error: null };
+  try {
+    return { result: compile(formula), error: null };
+  } catch (cause) {
+    return {
+      result: null,
+      error: cause instanceof JoinPredicateFormulaError ? copy[cause.reason] : copy.invalid,
+    };
+  }
+}
+
+export function joinPredicateFormulaFields(fields: readonly JoinInputField[]) {
+  return fields.flatMap((field) => {
+    const dataType = derivedOutputDataType(field.type) ?? postgresCastTypeName(field.type);
+    if (dataType == null || dataType === 'unknown') return [];
+    return [
+      {
+        fieldId: field.fieldId,
+        ordinal: field.ordinal,
+        inputIndex: field.inputIndex,
+        name: joinPredicateOperandName(field.inputIndex, field.label),
+        dataType,
+        expression: dvtSubstraitExpression.field(field.ordinal),
+      },
+    ];
+  });
 }
 
 export function joinPredicateFormulaScope(selected: SelectedJoin) {
-  const fields = joinPredicateFormulaFields(selected.fields);
+  const fields = joinPredicateFormulaFields(selected.inputFields);
   const names: string[] = [];
-  selected.fields.forEach((field, index) => {
-    names[field.ordinal] = fields[index]!.name;
+  fields.forEach((field) => {
+    names[field.ordinal] = field.name;
   });
   const expression =
     selected.target.relation.relType.case === 'join'
@@ -62,10 +101,10 @@ export function joinPredicateFormulaScope(selected: SelectedJoin) {
       expression == null
         ? null
         : describeDerivedOutputFormula(selected.target.plan, expression, names),
-    references: selected.fields.map((field, index) => ({
+    references: fields.map((field) => ({
       relationId: selected.inputs[field.inputIndex]!.relationId,
       fieldId: field.fieldId,
-      name: fields[index]!.name,
+      name: field.name,
     })),
   };
 }
@@ -77,7 +116,7 @@ export function compileJoinPredicateFormula(
 ) {
   return compileJoinFormulaInScope(
     selected.target.plan,
-    joinPredicateFormulaFields(selected.fields),
+    joinPredicateFormulaFields(selected.inputFields),
     formula,
     provider
   );
@@ -97,13 +136,14 @@ export function compileJoinFormulaInScope(
       fields,
       provider,
       plan,
+      allowColumnCast: true,
     });
   } catch (cause) {
     throw new JoinPredicateFormulaError(JOIN_PREDICATE_FORMULA_REJECTION.invalid, cause);
   }
   if (result.dataType !== 'boolean')
     throw new JoinPredicateFormulaError(JOIN_PREDICATE_FORMULA_REJECTION.booleanRequired);
-  return { plan, expression: result.expression };
+  return { plan, expression: result.expression, mayRejectValue: result.mayRejectValue };
 }
 
 export function describeJoinConditionFormula(
@@ -114,10 +154,9 @@ export function describeJoinConditionFormula(
     { ...selected, plan: selected.target.plan },
     conditions
   );
-  const scope = joinPredicateFormulaScope(selected);
   const names: string[] = [];
-  selected.fields.forEach((field, index) => {
-    names[field.ordinal] = scope.fields[index]!.name;
+  joinPredicateFormulaFields(selected.inputFields).forEach((field) => {
+    names[field.ordinal] = field.name;
   });
   return describeDerivedOutputFormula(plan, expression, names);
 }

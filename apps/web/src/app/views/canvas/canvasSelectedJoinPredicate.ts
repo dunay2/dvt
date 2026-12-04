@@ -41,7 +41,7 @@ export async function replaceSelectedJoinConditions(
       ? compileJoinPredicateFormula(
           {
             ...selected,
-            fields: selected.fields.filter((field) =>
+            inputFields: selected.inputFields.filter((field) =>
               session.allowsInputSchema(inputSchemas[field.ordinal]!)
             ),
           },

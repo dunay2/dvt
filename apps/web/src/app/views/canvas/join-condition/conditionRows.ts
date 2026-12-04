@@ -52,6 +52,10 @@ export type SemanticWorkbenchJoinConditionRow =
       conditionKey: string;
       condition: DvtSubstraitJoinComparisonCondition<DvtSubstraitJoinPredicateOperand>;
       combinationEditable: boolean;
+      leftLabel: string;
+      operatorLabel: string;
+      rightLabel: string;
+      connectorLabel: string;
     }>;
 
 const predicateOperandKey = (operand: DvtSubstraitJoinPredicateOperand) =>
@@ -99,18 +103,20 @@ export function projectSemanticWorkbenchJoinConditionRows(args: {
       rows.push({ kind: 'group-close', depth, label: ')' });
       return;
     }
+    const connectorLabel = showCombination ? combination.toUpperCase() : '';
+    const leftLabel = operandText(condition.left, args.fieldLabelById, functionNameById);
+    const operatorLabel = COMPARISON_LABEL[condition.operator ?? 'equal'];
+    const rightLabel = isDvtSubstraitJoinNullCondition(condition)
+      ? ''
+      : operandText(condition.right, args.fieldLabelById, functionNameById);
     rows.push({
       kind: 'comparison',
       depth,
-      label: `${showCombination ? `${combination.toUpperCase()} ` : ''}${operandText(
-        condition.left,
-        args.fieldLabelById,
-        functionNameById
-      )} ${COMPARISON_LABEL[condition.operator ?? 'equal']}${
-        isDvtSubstraitJoinNullCondition(condition)
-          ? ''
-          : ` ${operandText(condition.right, args.fieldLabelById, functionNameById)}`
-      }`,
+      label: [connectorLabel, leftLabel, operatorLabel, rightLabel].filter(Boolean).join(' '),
+      connectorLabel,
+      leftLabel,
+      operatorLabel,
+      rightLabel,
       conditionKey: dvtSubstraitJoinConditionKey(condition, predicateOperandKey),
       condition,
       combinationEditable: showCombination,

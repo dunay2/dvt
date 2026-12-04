@@ -1,7 +1,6 @@
 /** Owned concern: compose existing Canvas, Model and Code workspace surfaces without changing their DOM or lifetime. */
 import type { ReactNode } from 'react';
 import { RouteWorkbenchFrame } from '../../components/workbench/RouteWorkbenchFrame';
-import { useCanvasModelRouteEntryPending } from './CanvasCodeRouteEntry';
 import { CanvasShellWorkspaceSurfaces } from './CanvasShellMainPanelFrame';
 import { isCanvasNodeWorkbenchVisible } from './canvasNodeWorkbenchVisibility';
 import type { CanvasShellLayout, CanvasShellPanels } from './canvasShell.types';
@@ -11,6 +10,7 @@ type CanvasShellSurfaceInput = Readonly<{
   panels: CanvasShellPanels;
   projectFiles?: Readonly<{ active: boolean; panel?: ReactNode; tree: ReactNode }>;
   workspaceTask?: ReactNode;
+  modelEntryPending?: boolean;
 }>;
 
 function isExternalCanvasSurfaceActive(
@@ -41,8 +41,10 @@ export function projectCanvasShellSurfacePolicy(input: CanvasShellSurfaceInput) 
   return {
     contextualWorkbench,
     inspectorInViewport: layout.centerSurface == null || layout.centerSurfaceVisible === false,
-    hideNodeInspector: workspaceTask != null || contextualWorkbench != null,
-    externalNodeSurfaceActive: isExternalCanvasSurfaceActive(input, contextualWorkbench),
+    hideNodeInspector:
+      input.modelEntryPending === true || workspaceTask != null || contextualWorkbench != null,
+    externalNodeSurfaceActive:
+      input.modelEntryPending === true || isExternalCanvasSurfaceActive(input, contextualWorkbench),
   };
 }
 
@@ -67,20 +69,18 @@ export function CanvasShellWorkspaceBody({
   workspaceTask,
   viewport,
   codeVisible,
+  modelEntryPending = false,
 }: CanvasShellSurfaceInput & { viewport: ReactNode; codeVisible: boolean }): JSX.Element {
   const modelWorkspaceOpen = layout.centerSurfaceVisible != null;
-  const pendingModelEntry = useCanvasModelRouteEntryPending();
-  const canvasViewport = pendingModelEntry ? null : viewport;
   return (
     <CanvasShellWorkspaceSurfaces
       viewport={
-        modelWorkspaceOpen || workspaceTask != null
-          ? canvasViewport
-          : (layout.centerSurface ?? canvasViewport)
+        modelWorkspaceOpen || workspaceTask != null ? viewport : (layout.centerSurface ?? viewport)
       }
       editor={modelWorkspaceOpen ? layout.centerSurface : null}
       modelWorkspace={layout.modelWorkspace}
       editorVisible={workspaceTask == null && layout.centerSurfaceVisible === true}
+      canvasSuspended={modelEntryPending}
       hasWorkspaceTabs={panels.activeCanvas != null || projectFiles?.panel != null}
       code={renderCanvasShellProjectCodeSurface({ projectFiles })}
       codeVisible={codeVisible}

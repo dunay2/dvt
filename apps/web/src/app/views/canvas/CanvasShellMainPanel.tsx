@@ -15,6 +15,7 @@ import {
   CanvasShellWorkspaceBody,
   projectCanvasShellSurfacePolicy,
 } from './CanvasShellWorkspaceComposition';
+import { useCanvasModelRouteEntryPending } from './CanvasCodeRouteEntry';
 import { useCanvasNativeNodeEntry } from './useCanvasNativeNodeEntry';
 import CanvasViewport from './CanvasViewport';
 import { CanvasWorkspaceMenuContributionRegistrar } from './CanvasWorkspaceMenuContributionRegistrar';
@@ -220,6 +221,7 @@ function CanvasShellMainSurface({
   wrapInspector,
   workspaceTask,
   projectFiles,
+  modelEntryPending,
 }: Pick<
   CanvasShellMainPanelProps,
   | 'layout'
@@ -231,10 +233,19 @@ function CanvasShellMainSurface({
   | 'contextMenuPresenter'
   | 'workspaceTask'
   | 'projectFiles'
-> & { wrapInspector: (surface: ReactNode, hidden: boolean) => ReactNode }): JSX.Element {
+> & {
+  wrapInspector: (surface: ReactNode, hidden: boolean) => ReactNode;
+  modelEntryPending: boolean;
+}): JSX.Element {
   const codeVisible = workspaceTask == null && projectFiles?.active === true;
   const { inspectorInViewport, contextualWorkbench, externalNodeSurfaceActive, hideNodeInspector } =
-    projectCanvasShellSurfacePolicy({ layout, panels, projectFiles, workspaceTask });
+    projectCanvasShellSurfacePolicy({
+      layout,
+      panels,
+      projectFiles,
+      workspaceTask,
+      modelEntryPending,
+    });
   // Suspend transient node surfaces and global Delete while another surface is active.
   const viewport = (
     <CanvasShellViewport
@@ -261,6 +272,7 @@ function CanvasShellMainSurface({
       workspaceTask={workspaceTask}
       viewport={viewport}
       codeVisible={codeVisible}
+      modelEntryPending={modelEntryPending}
     />
   );
 
@@ -290,7 +302,9 @@ export function CanvasShellMainPanel({
   workspaceTask,
   projectFiles,
 }: CanvasShellMainPanelProps): JSX.Element {
+  const modelEntryPending = useCanvasModelRouteEntryPending();
   const shouldShowGraphStatusOverlay =
+    !modelEntryPending &&
     workspaceTask == null &&
     projectFiles?.active !== true &&
     (layout.centerSurface == null || layout.centerSurfaceVisible === false);
@@ -312,6 +326,7 @@ export function CanvasShellMainPanel({
         <CanvasShellReadOnlyBannerSlot>{layout.readOnlyBanner}</CanvasShellReadOnlyBannerSlot>
       ) : null}
       <CanvasShellMainSurface
+        modelEntryPending={modelEntryPending}
         workspaceTask={workspaceTask}
         projectFiles={projectFiles}
         layout={layout}

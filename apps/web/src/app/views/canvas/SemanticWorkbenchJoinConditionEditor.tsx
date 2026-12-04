@@ -46,6 +46,7 @@ type Props = Readonly<{
   draft: ConditionDraft | null;
   onDraftChange: Dispatch<SetStateAction<ConditionDraft | null>>;
   fields: readonly ConditionFieldOption[];
+  pairing: ReactNode;
   conditions: readonly DvtSubstraitJoinPredicateCondition[];
   onAdd: (condition: Comparison, groupWithPrevious: boolean) => Promise<boolean>;
   onUpdate: (key: string, condition: Comparison) => Promise<boolean>;
@@ -153,17 +154,8 @@ export function SemanticWorkbenchJoinConditionEditor(props: Props) {
       >
         <div className={styles.header}>
           <span className={styles.heading}>{copy.heading}</span>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            aria-label={copy.add}
-            title={copy.add}
-            onClick={() => setDraft(newConditionDraft(props.fields))}
-          >
-            <Plus size={13} aria-hidden />
-          </Button>
         </div>
+        {props.pairing}
         <JoinConditionList
           copy={copy}
           rows={rows}
@@ -174,6 +166,17 @@ export function SemanticWorkbenchJoinConditionEditor(props: Props) {
           }}
         />
         {renderConditionForm(props, copy, editRequest)}
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          aria-label={copy.add}
+          disabled={hasPendingConditionDraft(draft)}
+          onClick={() => setDraft(newConditionDraft(props.fields))}
+        >
+          <Plus size={13} aria-hidden />
+          {copy.add}
+        </Button>
       </div>
     </div>
   );

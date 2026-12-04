@@ -8,13 +8,16 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import type { CanvasExplorerCatalogPresentation } from './CanvasExplorer.types';
 
-type Values = Pick<CanvasExplorerCatalogPresentation, 'query' | 'open' | 'expandedIds'>;
+type Values = Pick<
+  CanvasExplorerCatalogPresentation,
+  'query' | 'open' | 'sourcesOpen' | 'expandedIds'
+>;
 
 export function useCanvasExplorerCatalogPresentation(
   scopeKey?: string
 ): CanvasExplorerCatalogPresentation {
   const initial = useMemo<Values>(
-    () => ({ query: '', open: true, expandedIds: new Set<string>() }),
+    () => ({ query: '', open: true, sourcesOpen: true, expandedIds: new Set<string>() }),
     [scopeKey]
   );
   const currentOwner = useRef(initial);
@@ -36,6 +39,7 @@ export function useCanvasExplorerCatalogPresentation(
       ...values,
       onQuery: (query) => update((value) => ({ ...value, query })),
       onOpenChange: (open) => update((value) => ({ ...value, open })),
+      onSourcesOpenChange: (sourcesOpen) => update((value) => ({ ...value, sourcesOpen })),
       onToggleDetails: (id) =>
         update((value) => {
           const expandedIds = new Set(value.expandedIds);

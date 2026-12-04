@@ -7,6 +7,20 @@ last_reviewed: 2026-05-27
 
 # Canvas Workspace Explorer Component
 
+## Project catalogue
+
+The shared catalogue in `explorer/CanvasExplorerList.tsx` uses one search for
+Sources and Models. The resource kind from the catalogue projection assigns
+each identity to one section. The counts reflect the filtered rows in each
+section. The presentation owner retains separate section disclosure under the
+current scope.
+
+Catalogue rows fit on one line. The visible name uses an ellipsis at the dock
+width while the title and accessible name retain the full name. Section
+headings carry Source and Model identity. SQL format, draft state and other
+resource kinds retain their own metadata. Inspection, details and placement
+continue through their existing callbacks.
+
 ## Purpose
 
 The Canvas Workspace Explorer renders existing project resources available to

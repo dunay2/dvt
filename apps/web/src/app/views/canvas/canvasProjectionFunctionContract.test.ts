@@ -3,15 +3,71 @@ import { create } from '@bufbuild/protobuf';
 import {
   FunctionOptionSchema,
   type Expression_ScalarFunction,
+  type ProjectRel,
 } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
 import {
   applyDvtSubstraitProjectionFunction,
   inspectDvtSubstraitProjectionDraft,
   resolveDvtSubstraitColumnFunctions,
   type DvtSubstraitProjectionDraft,
+  type DvtSubstraitProjectionInspection,
 } from './canvasDvtSubstraitProjection';
 import { createDvtSubstraitProjectionOutput } from './canvasLegacyProjectionOutput.test-support';
 import { connectedOrdersProjectionDraft } from './canvasProjectionCommand.test-support';
+
+function changeCustomerFunction(
+  draft: DvtSubstraitProjectionDraft,
+  name: string
+): DvtSubstraitProjectionDraft {
+  const capability = resolveDvtSubstraitColumnFunctions({
+    dataTypes: ['text'],
+    provider: 'postgres',
+  }).find((item) => item.name === name);
+  if (capability == null) throw new Error(`Expected admitted ${name} capability.`);
+  return applyDvtSubstraitProjectionFunction(draft, {
+    fieldId: 'output:customer',
+    operandFieldIds: ['output:customer'],
+    capabilityId: capability.capabilityId,
+    alias: 'buyer',
+    dataTypes: ['text'],
+    provider: 'postgres',
+  });
+}
+
+function readProject(draft: DvtSubstraitProjectionDraft): ProjectRel {
+  const root = draft.plan.relations[0]!.relType;
+  if (root.case !== 'root') throw new Error('Expected model root.');
+  const project = root.value.input!.relType;
+  if (project.case !== 'project') throw new Error('Expected projection root.');
+  return project.value;
+}
+
+function readScalarFunction(draft: DvtSubstraitProjectionDraft): Expression_ScalarFunction {
+  const expression = readProject(draft).expressions[0];
+  if (expression?.rexType.case !== 'scalarFunction') {
+    throw new Error('Expected one scalar function expression.');
+  }
+  return expression.rexType.value;
+}
+
+function readProjection(
+  draft: DvtSubstraitProjectionDraft
+): Extract<DvtSubstraitProjectionInspection, { ok: true }>['projection'] {
+  const inspection = inspectDvtSubstraitProjectionDraft(draft);
+  if (!inspection.ok) throw new Error('Expected admitted scalar projection.');
+  return inspection.projection;
+}
+
+function shareCustomerExpression(draft: DvtSubstraitProjectionDraft): DvtSubstraitProjectionDraft {
+  const sourceFieldId = readProjection(draft).outputs[1]!.sourceFieldId;
+  if (sourceFieldId == null) throw new Error('Expected customer source lineage.');
+  const emit = readProject(draft).common!.emitKind;
+  if (emit.case !== 'emit') throw new Error('Expected projection output mapping.');
+  emit.value.outputMapping[2] = emit.value.outputMapping[1]!;
+  draft.sidecar.fields.find((field) => field.fieldId === 'output:amount')!.sourceFieldId =
+    sourceFieldId;
+  return draft;
+}
 
 describe('Canonical scalar authoring contract', () => {
   it('rejects false caller type claims against canonical Substrait source types', () => {
@@ -59,8 +115,10 @@ describe('Canonical scalar authoring contract', () => {
     ).toBe(true);
     expect(textFunctions.every((item) => item.capabilityId.includes('scalar-function'))).toBe(true);
     expect(
-      resolveDvtSubstraitColumnFunctions({ dataType: 'integer', provider: 'postgres' })
-    ).toEqual([]);
+      resolveDvtSubstraitColumnFunctions({ dataType: 'integer', provider: 'postgres' }).map(
+        (item) => item.name
+      )
+    ).toEqual(['is_not_null', 'is_null']);
     expect(
       resolveDvtSubstraitColumnFunctions({ dataType: 'numeric', provider: 'postgres' })
     ).toEqual([]);
@@ -69,91 +127,23 @@ describe('Canonical scalar authoring contract', () => {
     );
   });
   it('rejects scalar functions whose return type or behavioral options exceed the profile', () => {
-    const trim = resolveDvtSubstraitColumnFunctions({
-      dataTypes: ['text'],
-      provider: 'postgres',
-    }).find((item) => item.name === 'trim');
-    if (trim == null) throw new Error('Expected admitted trim capability.');
-    const applyTrim = (): DvtSubstraitProjectionDraft =>
-      applyDvtSubstraitProjectionFunction(connectedOrdersProjectionDraft(), {
-        fieldId: 'output:customer',
-        operandFieldIds: ['output:customer'],
-        capabilityId: trim.capabilityId,
-        alias: 'buyer',
-        dataTypes: ['text'],
-        provider: 'postgres',
-      });
-    const readScalarFunction = (draft: DvtSubstraitProjectionDraft): Expression_ScalarFunction => {
-      const root = draft.plan.relations[0]?.relType;
-      const project = root?.case === 'root' ? root.value.input?.relType : undefined;
-      const expression = project?.case === 'project' ? project.value.expressions[0] : undefined;
-      if (expression?.rexType.case !== 'scalarFunction') {
-        throw new Error('Expected one scalar function expression.');
-      }
-      return expression.rexType.value;
-    };
-
-    const invalidReturnType = applyTrim();
+    const invalidReturnType = changeCustomerFunction(connectedOrdersProjectionDraft(), 'trim');
     readScalarFunction(invalidReturnType).outputType = undefined;
     expect(inspectDvtSubstraitProjectionDraft(invalidReturnType)).toEqual({ ok: false });
 
-    const unsupportedOptions = applyTrim();
+    const unsupportedOptions = changeCustomerFunction(connectedOrdersProjectionDraft(), 'trim');
     readScalarFunction(unsupportedOptions).options.push(
       create(FunctionOptionSchema, { name: 'unsupported', preference: ['enabled'] })
     );
     expect(inspectDvtSubstraitProjectionDraft(unsupportedOptions)).toEqual({ ok: false });
   });
   it('applies a function only to the selected output when expressions are shared', () => {
-    const functions = resolveDvtSubstraitColumnFunctions({
-      dataTypes: ['text'],
-      provider: 'postgres',
-    });
-    const trim = functions.find((item) => item.name === 'trim');
-    const upper = functions.find((item) => item.name === 'upper');
-    if (trim == null || upper == null) throw new Error('Expected admitted text functions.');
-    const withTrim = applyDvtSubstraitProjectionFunction(connectedOrdersProjectionDraft(), {
-      fieldId: 'output:customer',
-      operandFieldIds: ['output:customer'],
-      capabilityId: trim.capabilityId,
-      alias: 'buyer',
-      dataTypes: ['text'],
-      provider: 'postgres',
-    });
-    const trimInspection = inspectDvtSubstraitProjectionDraft(withTrim);
-    if (!trimInspection.ok) throw new Error('Expected admitted trim projection.');
-    const sharedSourceFieldId = trimInspection.projection.outputs[1]?.sourceFieldId;
-    if (sharedSourceFieldId == null) throw new Error('Expected trim source lineage.');
-    const root = withTrim.plan.relations[0]?.relType;
-    const project = root?.case === 'root' ? root.value.input?.relType : undefined;
-    const emitKind = project?.case === 'project' ? project.value.common?.emitKind : undefined;
-    if (emitKind?.case !== 'emit') throw new Error('Expected projection output mapping.');
-    emitKind.value.outputMapping[2] = emitKind.value.outputMapping[1]!;
-    const sharedTrim: DvtSubstraitProjectionDraft = {
-      ...withTrim,
-      sidecar: {
-        ...withTrim.sidecar,
-        fields: withTrim.sidecar.fields.map((field) =>
-          field.fieldId === 'output:amount'
-            ? { ...field, sourceFieldId: sharedSourceFieldId }
-            : field
-        ),
-      },
-    };
+    const withTrim = changeCustomerFunction(connectedOrdersProjectionDraft(), 'trim');
+    const sharedTrim = shareCustomerExpression(withTrim);
     expect(inspectDvtSubstraitProjectionDraft(sharedTrim).ok).toBe(true);
 
-    const withUpper = applyDvtSubstraitProjectionFunction(sharedTrim, {
-      fieldId: 'output:customer',
-      operandFieldIds: ['output:customer'],
-      capabilityId: upper.capabilityId,
-      alias: 'buyer',
-      dataTypes: ['text'],
-      provider: 'postgres',
-    });
-    const inspection = inspectDvtSubstraitProjectionDraft(withUpper);
-
-    expect(inspection.ok).toBe(true);
-    if (!inspection.ok) return;
-    expect(inspection.projection.outputs[1]?.operations).toEqual(['trim', 'upper']);
-    expect(inspection.projection.outputs[2]?.operations).toEqual(['trim']);
+    const { outputs } = readProjection(changeCustomerFunction(sharedTrim, 'upper'));
+    expect(outputs[1]?.operations).toEqual(['trim', 'upper']);
+    expect(outputs[2]?.operations).toEqual(['trim']);
   });
 });

@@ -2,7 +2,12 @@
 import { deriveSubstraitSchemas } from '@dvt/substrait-analysis';
 import { describe, expect, it } from 'vitest';
 
-import { pgQualifiedColumnRef, pgRangeSubselect, pgRangeVar } from '../src/postgresAst.js';
+import {
+  pgQualifiedColumnRef,
+  pgRangeSubselect,
+  pgRangeVar,
+  pgString,
+} from '../src/postgresAst.js';
 import { pgComparison, pgNullTest } from '../src/postgresPredicateAst.js';
 import { projectModelSqlSource } from '../src/relationalSql/modelSource.js';
 import { compileModelSqlSource } from '../src/sqlSource/compile.js';
@@ -78,7 +83,11 @@ describe('Prepared Model SQL', () => {
     expect(sql).not.toContain('public.');
   });
 
-  it('removes direct JOIN wrappers over the prepared inputs', async () => {
+  it.each([false, true])('removes direct JOIN wrappers with CAST=%s', async (cast) => {
+    const orderId = pgQualifiedColumnRef('o', 'order_id');
+    const right = cast
+      ? { TypeCast: { arg: orderId, typeName: { names: [pgString('text')] } } }
+      : pgQualifiedColumnRef('o', 'client_id');
     const sql = await prepare(
       sqlSelect(
         [
@@ -91,11 +100,7 @@ describe('Prepared Model SQL', () => {
               jointype: 'JOIN_INNER',
               larg: pgRangeVar({ table: 'client', alias: 'c' }),
               rarg: pgRangeVar({ table: 'orders', alias: 'o' }),
-              quals: pgComparison(
-                '=',
-                pgQualifiedColumnRef('c', 'client_id'),
-                pgQualifiedColumnRef('o', 'client_id')
-              ),
+              quals: pgComparison('=', pgQualifiedColumnRef('c', 'client_id'), right),
             },
           },
         ]
@@ -103,7 +108,8 @@ describe('Prepared Model SQL', () => {
     );
     expect(sql.match(/\bSELECT\b/gi)).toHaveLength(1);
     expect(sql).toMatch(/FROM client AS i0\s+JOIN orders AS i1 ON/i);
-    expect(sql).toMatch(/i0\.client_id = i1\.client_id/i);
+    expect(sql).toMatch(/i0\.client_id = i1\./i);
+    if (cast) expect(sql).toMatch(/i1\.order_id::text/i);
   });
 
   it('keeps a filtered LEFT JOIN input on its own side of the join', async () => {

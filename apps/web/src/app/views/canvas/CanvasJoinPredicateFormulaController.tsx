@@ -14,7 +14,8 @@ import { formulaSuggestions } from './canvasFormulaAssist';
 import {
   compileJoinPredicateFormula,
   joinPredicateFormulaScope,
-  JoinPredicateFormulaError,
+  inspectJoinFormula,
+  joinPredicateSqlInputs,
   describeJoinConditionFormula,
 } from './canvasJoinPredicateFormula';
 import { CanvasJoinPredicateFormulaTemplate } from './CanvasJoinPredicateFormulaTemplate';
@@ -23,11 +24,15 @@ import type { SelectedJoin } from './canvasSelectedJoin';
 import { useRelationCommand } from './useRelationCommand';
 import { SubstraitAnalysisError, type SubstraitDocument } from '@dvt/substrait-analysis';
 import type { DvtSubstraitJoinPredicateCondition } from './canvasDvtSubstraitJoinCondition';
+import type { CanvasConfiguredJoinPairs } from './join-condition/CanvasConfiguredJoinPairs';
+import { JoinPredicateSqlPreview } from './join-condition/JoinPredicateSqlPreview';
+import type { ComponentProps } from 'react';
 
 export type JoinPredicateFormulaDraft = Readonly<{
   relationId: string;
   revision: number;
   formula: string;
+  startExpanded?: boolean;
 }>;
 
 export function CanvasJoinPredicateFormula({
@@ -49,7 +54,8 @@ export function CanvasJoinPredicateFormula({
   onAccepted?: () => void;
   children: (
     onEdit: (conditions: readonly DvtSubstraitJoinPredicateCondition[]) => void,
-    disabled: boolean
+    disabled: boolean,
+    pairing?: ComponentProps<typeof CanvasConfiguredJoinPairs>['formula']
   ) => ReactNode;
 }>) {
   const analysis = useContext(CanvasRelationAnalysisContext);
@@ -57,7 +63,15 @@ export function CanvasJoinPredicateFormula({
   const copy = resolveCanvasSemanticEditorCopy(language);
   const command = useRelationCommand(selected.relationId, onChange);
   const [error, setError] = useState<string | null>(null);
-  const scope = useMemo(() => joinPredicateFormulaScope(selected), [selected]);
+  const scope = useMemo(() => {
+    const raw = joinPredicateFormulaScope(selected);
+    const schemas = selected.inputs.flatMap((input) => input.fields);
+    const fields = raw.fields.filter(({ ordinal }) =>
+      analysis?.session.allowsInputSchema(schemas[ordinal]!)
+    );
+    return { ...raw, fields };
+  }, [selected, analysis]);
+  const sqlInputs = useMemo(() => joinPredicateSqlInputs(selected.inputs), [selected.inputs]);
   const provider = useMemo(() => {
     try {
       return analysis?.session.executionProvider(selected.revision);
@@ -70,26 +84,25 @@ export function CanvasJoinPredicateFormula({
     [scope, provider]
   );
   const stale = draft != null && draft.revision !== selected.revision;
-  const diagnostic = useMemo(() => {
-    if (draft == null || draft.formula.trim() === '' || provider == null) return null;
-    try {
-      compileJoinPredicateFormula(selected, draft.formula, provider);
-      return null;
-    } catch (cause) {
-      return cause instanceof JoinPredicateFormulaError
-        ? copy.joinFormula[cause.reason]
-        : copy.joinFormula.invalid;
-    }
-  }, [draft, selected, provider, copy]);
+  const { result, error: diagnostic } = useMemo(() => {
+    if (draft == null || provider == null || stale) return { result: null, error: null };
+    const admitted = new Set(scope.fields.map((field) => field.ordinal));
+    return inspectJoinFormula(
+      draft.formula,
+      (formula) =>
+        compileJoinPredicateFormula(
+          {
+            ...selected,
+            inputFields: selected.inputFields.filter((field) => admitted.has(field.ordinal)),
+          },
+          formula,
+          provider
+        ),
+      copy.joinFormula
+    );
+  }, [draft, selected, provider, stale, scope.fields, copy.joinFormula]);
   const busy = command.state === 'busy';
-  const saveDisabled =
-    disabled ||
-    busy ||
-    stale ||
-    provider == null ||
-    draft == null ||
-    draft.formula.trim() === '' ||
-    diagnostic != null;
+  const saveDisabled = disabled || busy || result == null;
   const submit = async () => {
     if (saveDisabled || draft == null) return;
     const result = await command.execute((session, request) => {
@@ -121,6 +134,22 @@ export function CanvasJoinPredicateFormula({
       setError(copy.joinFormula.invalid);
     }
   };
+  const pairFormula =
+    editDisabled || editBlocked || scope.formula == null
+      ? undefined
+      : {
+          provider,
+          fields: scope.fields,
+          onChoose: (comparison: string) => {
+            setError(null);
+            onDraftChange({
+              relationId: selected.relationId,
+              revision: selected.revision,
+              formula: `(${scope.formula}) AND (${comparison})`,
+              startExpanded: true,
+            });
+          },
+        };
   return (
     <CanvasJoinPredicateFormulaTemplate
       copy={copy.joinFormula}
@@ -135,10 +164,16 @@ export function CanvasJoinPredicateFormula({
         onDraftChange(null);
       }}
       onSubmit={() => void submit()}
+      preview={
+        result == null ? null : (
+          <JoinPredicateSqlPreview compiled={result} inputs={sqlInputs} copy={copy.joinFormula} />
+        )
+      }
       editor={
         draft == null ? null : (
           <DerivedOutputFormulaEditor
             formula={draft.formula}
+            startExpanded={draft.startExpanded}
             suggestions={suggestions}
             dragScope={{
               rootId: analysis?.session.rootId ?? '',
@@ -158,7 +193,7 @@ export function CanvasJoinPredicateFormula({
       }
     >
       {draft == null && error != null ? <p role="alert">{error}</p> : null}
-      {children(openFormula, editDisabled)}
+      {children(openFormula, editDisabled, pairFormula)}
     </CanvasJoinPredicateFormulaTemplate>
   );
 }

@@ -47,6 +47,12 @@ Source and Model publications. The context query renders the editable SQL seed.
 Compilation and row preview reuse the same protected input preparation and
 revision check. They consume the user buffer and skip the editor seed projection.
 
+An explicit scalar CAST in a predicate compiles to the canonical Substrait Cast
+expression for admitted PostgreSQL conversions between text, integer and bigint.
+Predicate authoring and SQL source compilation share the provider conversion
+matrix. The existing PostgreSQL expression lowering produces the SQL projection
+from the Cast, with errors on invalid values as declared in the plan.
+
 `CompileCanvasModelSql` reauthorizes and resolves the expected context, parses one
 SELECT with the existing PostgreSQL parser, and proposes a complete canonical
 document or diagnostics. It neither saves a graph nor executes rows.

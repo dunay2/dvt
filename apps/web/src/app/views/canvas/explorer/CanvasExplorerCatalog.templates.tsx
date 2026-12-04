@@ -1,21 +1,20 @@
 /**
- * Owned concern: render shared catalogue sections and the single project model list.
+ * Owned concern: render the project catalogue search and section disclosure.
  * Reason: catalogue rows and metadata disclosure evolve independently of retained docking.
  * Corner invariant: disclosure never selects or places a model; click inspection and drag retain their owners.
  */
-import { Box, Search, Plus, ChevronRight, ChevronDown } from 'lucide-react';
+import { Search, Plus, ChevronDown } from 'lucide-react';
 import { useId, type DragEvent, type JSX, type ReactNode } from 'react';
 import {
   Collapsible,
   CollapsibleTrigger,
   CollapsibleContent,
 } from '../../../components/ui/collapsible';
-import { useCanvasNodeActivation } from '../../../components/canvas/useCanvasNodeActivation';
-import type { CanvasExplorerCopy } from './CanvasExplorer.types';
+import type { CanvasExplorerCatalogPresentation, CanvasExplorerCopy } from './CanvasExplorer.types';
 import type { CanvasExplorerItem } from './canvasExplorerItems';
 import styles from './CanvasExplorer.module.css';
-import { CanvasExplorerRemoveEmptyModelAction } from './CanvasExplorerRemoveEmptyModelAction';
 import { CanvasExplorerModelStatus } from './CanvasExplorerModelStatus';
+import { CanvasExplorerResourceRows } from './CanvasExplorerResourceRows';
 
 /** Shared disclosure structure for Explorer sections. */
 export function CanvasExplorerSection({
@@ -41,7 +40,7 @@ export function CanvasExplorerSection({
 }>): JSX.Element {
   const id = useId();
   return (
-    <section className={styles.catalogSection} data-slot={slot} aria-busy={busy}>
+    <section className={styles.catalogSection} data-slot={slot} aria-label={title} aria-busy={busy}>
       <Collapsible open={open} onOpenChange={onOpenChange}>
         <div className={styles.categoryHeader}>
           <h4 className={styles.categoryHeading} aria-label={title}>
@@ -69,156 +68,24 @@ export function CanvasExplorerSection({
   );
 }
 
-/** Passive model rows preserve command activation and expose independent metadata controls. */
-
-function CanvasExplorerModelRow({
-  id,
-  item,
-  expanded,
-  onToggleDetails,
-  copy,
-  disabled,
-  onSelect,
-  onDragStart,
-  onRemoveEmptyModel,
-}: Readonly<{
-  id: string;
-  item: CanvasExplorerItem;
-  expanded: boolean;
-  onToggleDetails: (id: string) => void;
-  copy: CanvasExplorerCopy;
-  disabled?: boolean;
-  onSelect: (id: string) => void;
-  onDragStart?: (id: string, event: DragEvent<HTMLButtonElement>) => void;
-  onRemoveEmptyModel?: (id: string) => void;
-}>): JSX.Element {
-  const unavailable = disabled || item.disabled;
-  const activation = useCanvasNodeActivation(unavailable ? undefined : () => onSelect(item.id));
-  const draggable = !unavailable && item.draggable !== false && onDragStart != null;
-  const detailsId = `${id}-${encodeURIComponent(item.id)}-details`;
-  const kindId = `${id}-${encodeURIComponent(item.id)}-kind`;
-  const formatId = `${id}-${encodeURIComponent(item.id)}-format`;
-  const sqlFile = item.definitionFormat === 'sql';
-  const badges = [
-    {
-      present: item.resourceKind != null,
-      id: kindId,
-      className: styles.property,
-      label: item.resourceKind && copy[item.resourceKind],
-    },
-    { present: sqlFile, id: formatId, className: styles.format, label: copy.sql },
-    {
-      present: item.publicationState === 'draft',
-      id: `${id}-${encodeURIComponent(item.id)}-draft`,
-      className: styles.property,
-      label: copy.unpublishedDefinition,
-    },
-  ].filter((badge) => badge.present);
-  const descriptions = badges.map((badge) => badge.id).join(' ');
-  const selected = item.selected === true;
-  const description = item.description?.trim();
-  return (
-    <li data-slot="canvas-explorer-model-row" data-model-id={item.id} data-workbench-navigation="">
-      <div className={styles.itemRow} data-selected={selected}>
-        <button
-          type="button"
-          className={styles.item}
-          aria-pressed={selected}
-          aria-label={description ? `${item.label} ${description}` : item.label}
-          aria-describedby={descriptions || undefined}
-          title={description ? `${item.label} · ${description}` : item.label}
-          data-element-id={item.id}
-          disabled={unavailable}
-          onClick={activation.onClick}
-          onDoubleClick={(event) => {
-            event.stopPropagation();
-            activation.onDoubleClick(event);
-          }}
-          draggable={draggable}
-          onDragStart={draggable ? (event) => onDragStart?.(item.id, event) : undefined}
-        >
-          <span className={styles.catalogModelIcon}>
-            <Box aria-hidden="true" data-model-icon="model" />
-          </span>
-          <span className={styles.itemText}>
-            <span className={styles.titleLine} data-slot="canvas-explorer-model-title">
-              <span className={styles.name}>{item.label}</span>
-              {badges.length > 0 ? (
-                <span className={styles.facets}>
-                  {badges.map((badge) => (
-                    <span key={badge.id} id={badge.id} className={badge.className}>
-                      {badge.label}
-                    </span>
-                  ))}
-                </span>
-              ) : null}
-            </span>
-          </span>
-        </button>
-        <CanvasExplorerRemoveEmptyModelAction
-          item={item}
-          copy={copy}
-          disabled={disabled}
-          onRemove={onRemoveEmptyModel}
-        />
-        {item.details?.length ? (
-          <button
-            type="button"
-            className={styles.detailsToggle}
-            data-slot="canvas-explorer-model-disclosure"
-            data-model-id={item.id}
-            aria-label={`${copy.details}: ${item.label}`}
-            aria-expanded={expanded}
-            aria-controls={detailsId}
-            onClick={() => onToggleDetails(item.id)}
-          >
-            <ChevronRight aria-hidden="true" />
-          </button>
-        ) : null}
-      </div>
-      {item.details?.length ? (
-        <dl id={detailsId} className={styles.details} hidden={!expanded}>
-          {item.details.map((detail) => (
-            <div key={`${detail.label}:${detail.value}`}>
-              <dt>{copy[detail.label]}</dt>
-              <dd>{detail.value}</dd>
-            </div>
-          ))}
-        </dl>
-      ) : null}
-    </li>
-  );
-}
-
 export function CanvasExplorerListTemplate({
-  items,
-  open,
-  onOpenChange,
-  expandedIds,
-  onToggleDetails,
-  query,
-  copy,
-  disabled,
-  onQuery,
-  onSelect,
-  onDragStart,
+  models,
+  sources,
+  presentation,
   onAddModel,
-  onRemoveEmptyModel,
   connections,
   status,
   countKnown,
   pending,
-  hasModels,
+  hasItems,
+  hasSources,
+  ...rowControls
 }: Readonly<{
-  items: readonly CanvasExplorerItem[];
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  expandedIds: ReadonlySet<string>;
-  onToggleDetails: (id: string) => void;
-  query: string;
+  models: readonly CanvasExplorerItem[];
+  sources: readonly CanvasExplorerItem[];
+  presentation: CanvasExplorerCatalogPresentation;
   copy: CanvasExplorerCopy;
   disabled?: boolean;
-  onQuery: (value: string) => void;
   onSelect: (id: string) => void;
   onDragStart?: (id: string, event: DragEvent<HTMLButtonElement>) => void;
   onAddModel?: (opener: HTMLButtonElement) => void;
@@ -227,24 +94,53 @@ export function CanvasExplorerListTemplate({
   status?: ReactNode;
   countKnown: boolean;
   pending: boolean;
-  hasModels: boolean;
+  hasItems: boolean;
+  hasSources: boolean;
 }>): JSX.Element {
-  const id = useId();
+  const { copy, disabled } = rowControls;
+  const { query, onQuery, expandedIds, onToggleDetails } = presentation;
+  const rows = { ...rowControls, expandedIds, onToggleDetails };
+  const modelCount = countKnown ? models.length : undefined;
+  const emptyLabel = query.trim() ? copy.noMatches : copy.empty;
+  const showEmpty = countKnown && sources.length === 0 && models.length === 0;
   return (
     <>
       {connections}
+      <label className={styles.search}>
+        <Search aria-hidden="true" />
+        <input
+          type="search"
+          data-slot="canvas-explorer-catalogue-search"
+          value={query}
+          onChange={(event) => onQuery(event.currentTarget.value)}
+          aria-label={copy.search}
+          placeholder={copy.search}
+        />
+      </label>
+      {hasSources ? (
+        <CanvasExplorerSection
+          title={copy.sources}
+          count={countKnown ? sources.length : undefined}
+          countSlot="canvas-explorer-source-count"
+          slot="canvas-explorer-sources"
+          open={presentation.sourcesOpen}
+          onOpenChange={presentation.onSourcesOpenChange}
+        >
+          <CanvasExplorerResourceRows items={sources} {...rows} />
+        </CanvasExplorerSection>
+      ) : null}
       <CanvasExplorerSection
         title={copy.models}
-        count={countKnown ? items.length : undefined}
+        count={modelCount}
         countSlot="canvas-explorer-model-count"
         slot="canvas-explorer-models"
-        open={open}
-        onOpenChange={onOpenChange}
+        open={presentation.open}
+        onOpenChange={presentation.onOpenChange}
         busy={pending}
         action={
           <>
             <CanvasExplorerModelStatus
-              status={hasModels ? status : undefined}
+              status={hasItems ? status : undefined}
               pending={pending}
               label={copy.details}
             />
@@ -261,37 +157,10 @@ export function CanvasExplorerListTemplate({
           </>
         }
       >
-        <label className={styles.search}>
-          <Search aria-hidden="true" />
-          <input
-            type="search"
-            value={query}
-            onChange={(event) => onQuery(event.currentTarget.value)}
-            aria-label={copy.search}
-            placeholder={copy.search}
-          />
-        </label>
-        {hasModels ? null : status}
-        <ul className={styles.list}>
-          {items.map((item) => (
-            <CanvasExplorerModelRow
-              key={item.id}
-              id={id}
-              item={item}
-              expanded={expandedIds.has(item.id)}
-              onToggleDetails={onToggleDetails}
-              copy={copy}
-              disabled={disabled}
-              onSelect={onSelect}
-              onDragStart={onDragStart}
-              onRemoveEmptyModel={onRemoveEmptyModel}
-            />
-          ))}
-        </ul>
-        {countKnown && items.length === 0 ? (
-          <p className={styles.empty}>{query.trim() ? copy.noMatches : copy.empty}</p>
-        ) : null}
+        <CanvasExplorerResourceRows items={models} {...rows} />
       </CanvasExplorerSection>
+      {hasItems ? null : status}
+      {showEmpty ? <p className={styles.empty}>{emptyLabel}</p> : null}
     </>
   );
 }

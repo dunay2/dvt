@@ -19,9 +19,11 @@ export type CanvasExplorerHeading = Readonly<{ label: string; contextLabel?: str
 export type CanvasExplorerCatalogPresentation = Readonly<{
   query: string;
   open: boolean;
+  sourcesOpen: boolean;
   expandedIds: ReadonlySet<string>;
   onQuery: (query: string) => void;
   onOpenChange: (open: boolean) => void;
+  onSourcesOpenChange: (open: boolean) => void;
   onToggleDetails: (id: string) => void;
 }>;
 

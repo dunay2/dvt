@@ -6,7 +6,7 @@ import { encodeDvtSubstraitSemanticDocument } from '../canvasDvtSubstraitSemanti
 import type { SourceRelationInput } from '../canvasSourceRelation';
 import { applyDvtSubstraitSemanticDocument } from '../canvasDvtTransformAuthoringAuthority';
 
-export const occurrenceInput: SourceRelationInput = {
+export const occurrenceInput = {
   source: {
     nodeId: 'source-places',
     schema: 'public',
@@ -24,7 +24,7 @@ export const occurrenceInput: SourceRelationInput = {
   fields: ['id', 'parent_id'],
   fieldTypes: ['i64', 'i64'],
   fieldNullabilities: [false, true],
-};
+} satisfies SourceRelationInput;
 
 export function repeatedOccurrenceDraft() {
   return createSourceJoin({
