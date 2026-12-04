@@ -68,7 +68,7 @@ describe('selected JOIN type control', () => {
   it.each([JoinRel_JoinType.LEFT, JoinRel_JoinType.RIGHT, JoinRel_JoinType.OUTER])(
     'persists type %s without replacing the selected relation',
     async (joinType) => {
-      const requiredInput = (name: string) => ({
+      const requiredInput = (name: string): Parameters<typeof createSourceJoin>[0]['left'] => ({
         source: source(name),
         fields: ['customer_id'],
         fieldNullabilities: [false],
