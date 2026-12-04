@@ -40,7 +40,7 @@ export function CanvasExplorerList({
 }>): JSX.Element {
   const localPresentation = useCanvasExplorerCatalogPresentation();
   const controls = presentation ?? localPresentation;
-  const { query, open, expandedIds } = controls;
+  const { query } = controls;
   const [inspectionFailed, setInspectionFailed] = useState(false);
   const inspectionAttempt = useRef(0);
   useEffect(
@@ -59,24 +59,22 @@ export function CanvasExplorerList({
       })),
     [items, copy]
   );
-  const matches = useMemo(() => {
-    if (!search) return items;
-    const result: CanvasExplorerItem[] = [];
+  const matchingGroups = useMemo(() => {
+    const models: CanvasExplorerItem[] = [];
+    const sources: CanvasExplorerItem[] = [];
     for (const { item, text } of searchIndex) {
-      if (text.includes(search)) result.push(item);
+      if (!text.includes(search)) continue;
+      const group = item.resourceKind === 'source' ? sources : models;
+      group.push(item);
     }
-    return result;
-  }, [items, search, searchIndex]);
+    return { models, sources };
+  }, [search, searchIndex]);
   return (
     <CanvasExplorerListTemplate
-      items={matches}
-      hasModels={items.length > 0}
-      open={open}
-      onOpenChange={controls.onOpenChange}
-      expandedIds={expandedIds}
-      onToggleDetails={controls.onToggleDetails}
-      query={query}
-      onQuery={controls.onQuery}
+      {...matchingGroups}
+      hasItems={items.length > 0}
+      hasSources={items.some((item) => item.resourceKind === 'source')}
+      presentation={controls}
       onSelect={(id) => {
         const attempt = ++inspectionAttempt.current;
         setInspectionFailed(false);

@@ -200,24 +200,22 @@ it('keeps real drag separate and never dispatches delayed inspection after owner
   expect(onSelect).toHaveBeenCalledOnce();
 });
 
-it('searches metadata and the localized Source property in one identity-preserving list', () => {
-  // Equal display names and source properties must not split the project catalogue into entity types.
+it('groups equal names by identity and searches both sections with one filter', () => {
   act(() => root.render(<CanvasExplorerList items={items} onSelect={vi.fn()} />));
-  expect(screen.getByRole('button', { name: 'Models' }).textContent).toContain('2');
-  expect(container.querySelectorAll('[data-model-icon]')).toHaveLength(2);
-  expect(
-    new Set(
-      Array.from(container.querySelectorAll('[data-model-icon]'), (icon) =>
-        icon.getAttribute('data-model-icon')
-      )
-    ).size
-  ).toBe(1);
+  const sources = screen.getByRole('region', { name: 'Sources' });
+  const models = screen.getByRole('region', { name: 'Models' });
+  expect(sources.querySelector('[data-element-id="source"]')).not.toBeNull();
+  expect(models.querySelector('[data-element-id="logical"]')).not.toBeNull();
+  expect(container.querySelectorAll('[data-element-id]')).toHaveLength(2);
+  expect(screen.getByRole('button', { name: 'Sources' }).textContent).toContain('1');
+  expect(screen.getByRole('button', { name: 'Models' }).textContent).toContain('1');
   const search = screen.getByRole('searchbox');
   act(() => {
     fireEvent.change(search, { target: { value: 'warehouse north' } });
   });
   expect(container.querySelectorAll('[data-element-id]')).toHaveLength(1);
-  expect(screen.getByRole('button', { name: 'Models' }).textContent).toContain('1');
+  expect(screen.getByRole('button', { name: 'Sources' }).textContent).toContain('1');
+  expect(screen.getByRole('button', { name: 'Models' }).textContent).toContain('0');
   act(() => {
     useApplicationLanguageStore.setState({ language: 'es' });
     fireEvent.change(search, { target: { value: 'fuente' } });
@@ -225,15 +223,13 @@ it('searches metadata and the localized Source property in one identity-preservi
   expect(container.querySelector('[data-element-id]')?.getAttribute('data-element-id')).toBe(
     'source'
   );
-  expect(screen.getByText('Fuente')).toBeTruthy();
+  expect(screen.getByRole('region', { name: 'Fuentes' })).toBeTruthy();
   act(() => {
     fireEvent.change(search, { target: { value: 'modelo' } });
   });
   const model = screen.getByRole('button', { name: 'Orders models/orders.sql' });
   expect(container.querySelectorAll('[data-element-id]')).toHaveLength(1);
-  expect(model.getAttribute('aria-describedby')?.split(' ')).toContain(
-    within(model).getByText('Modelo').id
-  );
+  expect(within(model).queryByText('Modelo')).toBeNull();
   act(() => {
     fireEvent.change(search, { target: { value: 'unmatched' } });
   });
@@ -340,8 +336,7 @@ it('keeps status messages outside the search and populated list flow', () => {
   expect(indicator?.getAttribute('data-state')).toBe('ready');
 });
 
-it('keeps the full model name and Source facet in a wrapping title group', () => {
-  // Native proof at the retained dock width exposed a fixed badge column squeezing Customers into letter fragments.
+it('keeps the complete name in a compact Source row with independent details', () => {
   act(() =>
     root.render(
       <CanvasExplorerList
@@ -357,13 +352,10 @@ it('keeps the full model name and Source facet in a wrapping title group', () =>
       />
     )
   );
-  const name = screen.getByText('Customers');
-  const facet = screen.getByText('Source');
-  expect(name.parentElement?.getAttribute('data-slot')).toBe('canvas-explorer-model-title');
-  expect(facet.closest('[data-slot="canvas-explorer-model-title"]')).toBe(name.parentElement);
-  expect(screen.getByRole('button', { name: 'Customers' }).getAttribute('aria-describedby')).toBe(
-    facet.id
-  );
+  const source = within(screen.getByRole('region', { name: 'Sources' }));
+  const row = source.getByRole<HTMLButtonElement>('button', { name: 'Customers' });
+  expect(row.title).toBe('Customers');
+  expect(row.textContent).toBe('Customers');
   act(() => {
     fireEvent.click(screen.getByRole('button', { name: 'Details: Customers' }));
   });
@@ -371,8 +363,7 @@ it('keeps the full model name and Source facet in a wrapping title group', () =>
   expect(screen.getByText('catalog-client').tagName).toBe('DD');
 });
 
-it('keeps collapsed rows compact while exposing independent real Source and SQL facets', () => {
-  // The visual reference puts metadata behind detail disclosure; format must remain an admitted file fact.
+it('exposes SQL format without repeating the Source section label on the row', () => {
   act(() =>
     root.render(
       <CanvasExplorerList
@@ -394,10 +385,9 @@ it('keeps collapsed rows compact while exposing independent real Source and SQL 
   const row = screen.getByRole('button', { name: 'Customers models/customers.sql' });
   expect(row.textContent).not.toContain('models/customers.sql');
   expect(row.title).toBe('Customers · models/customers.sql');
-  const source = within(row).getByText('Source');
   const format = within(row).getByText('SQL');
-  expect(source.parentElement).toBe(format.parentElement);
-  expect(row.getAttribute('aria-describedby')?.split(' ')).toEqual([source.id, format.id]);
+  expect(within(row).queryByText('Source')).toBeNull();
+  expect(row.getAttribute('aria-describedby')).toBe(format.id);
   expect(
     within(
       screen.getByRole('button', { name: 'Inline SQL An unbound logical definition' })

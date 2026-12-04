@@ -300,6 +300,11 @@ describe('Canvas explorer', () => {
     act(() => {
       fireEvent.click(screen.getByRole('button', { name: 'Models' }));
     });
+    expect(screen.queryByRole('button', { name: 'Revenue' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Orders' })).toBeTruthy();
+    act(() => {
+      fireEvent.click(screen.getByRole('button', { name: 'Sources' }));
+    });
     expect(screen.queryByRole('button', { name: 'Orders' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Connections' }).getAttribute('aria-expanded')).toBe(
       'true'
@@ -864,7 +869,7 @@ describe('Canvas explorer', () => {
       fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'missing' } });
     });
     expect(container.querySelectorAll('[data-element-id]')).toHaveLength(0);
-    expect(screen.getByText('No matching models.')).toBeTruthy();
+    expect(screen.getByText('No matching resources.')).toBeTruthy();
   });
 
   it('does not dispatch selection while navigation is disabled by pending edits', () => {

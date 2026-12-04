@@ -1,6 +1,6 @@
 /**
  * Owned concern: localized navigation copy, independent of graph and provider semantics.
- * @baseline GH-3765: one project Model catalogue with an independent Source property.
+ * @baseline GH-4054: one project catalogue with separate Source and Model sections.
  * @decision Keep ES/EN labels at the presentation boundary.
  * @consequence Navigation never invents domain statuses.
  * @version 1.0.0
@@ -13,11 +13,12 @@ const en = {
   explorerTitle: 'Explorer',
   project: 'Project',
   git: 'Git',
-  search: 'Search models…',
+  search: 'Search resources…',
   empty: 'No models yet.',
-  noMatches: 'No matching models.',
+  noMatches: 'No matching resources.',
   ...canvasResourceLabels.en,
   sql: 'SQL',
+  draft: 'Draft',
   unpublishedDefinition: 'Draft · no published SQL definition',
   connections: 'Connections',
   manageConnections: 'Configure connections',
@@ -43,6 +44,7 @@ const en = {
   collapse: 'Collapse explorer',
   close: 'Close explorer',
   models: 'Models',
+  sources: 'Sources',
   addCanvas: 'Add canvas',
   canvasName: 'Canvas name',
   createCanvas: 'Create',
@@ -60,11 +62,12 @@ const es: typeof en = {
   explorerTitle: 'Explorador',
   project: 'Proyecto',
   git: 'Git',
-  search: 'Buscar modelos…',
+  search: 'Buscar recursos…',
   empty: 'Todavía no hay modelos.',
   noMatches: 'No hay coincidencias.',
   ...canvasResourceLabels.es,
   sql: 'SQL',
+  draft: 'Borrador',
   unpublishedDefinition: 'Borrador · sin definición SQL publicada',
   connections: 'Conexiones',
   manageConnections: 'Configurar conexiones',
@@ -91,6 +94,7 @@ const es: typeof en = {
   collapse: 'Plegar explorador',
   close: 'Cerrar explorador',
   models: 'Modelos',
+  sources: 'Fuentes',
   addCanvas: 'Añadir canvas',
   canvasName: 'Nombre del canvas',
   createCanvas: 'Crear',

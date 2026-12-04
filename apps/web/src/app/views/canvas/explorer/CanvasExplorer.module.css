@@ -325,6 +325,7 @@
 }
 .list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: calc(var(--spacing) / 2);
   padding: 0;
   margin: 0;
@@ -391,21 +392,24 @@
 }
 .titleLine {
   display: flex;
-  flex-wrap: wrap;
+  flex: 1;
   align-items: center;
   gap: var(--spacing);
   min-width: 0;
 }
 .titleLine .name {
-  max-width: 100%;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .facets {
   display: inline-flex;
-  flex-wrap: wrap;
+  flex-shrink: 0;
   align-items: center;
   gap: var(--spacing);
-  max-width: 100%;
-  margin-inline-start: auto;
+  white-space: nowrap;
 }
 .name {
   display: block;
@@ -440,6 +444,11 @@
   composes: modelIcon;
   color: var(--catalog-model-accent);
   background: color-mix(in srgb, var(--catalog-model-accent) 12%, var(--surface-panel));
+}
+.catalogSourceIcon {
+  composes: modelIcon;
+  color: var(--catalog-source-accent);
+  background: color-mix(in srgb, var(--catalog-source-accent) 12%, var(--surface-panel));
 }
 .property {
   flex-shrink: 0;
