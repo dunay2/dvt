@@ -71,6 +71,12 @@ fallback. The adapter owns only this native event handoff.
 
 ## Keyboard focus and the active surface
 
+The Canvas viewport keeps its identity while a routed Model entry awaits
+admission. The shell projects that pending state as an inactive surface and
+suppresses Canvas-level actions until the intent settles. It restores the
+existing Canvas on rejection and activates the retained Model on success.
+The scope boundary still resets incompatible Model and query state.
+
 Tab reaches visible graph controls and cards. Project Canvas uses React Flow
 focus navigation; the relational workbench reveals the focused card with its
 own camera. Both offer zoom and fit controls. The SQL worksheet binds

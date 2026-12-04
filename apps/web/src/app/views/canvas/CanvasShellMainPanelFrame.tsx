@@ -20,11 +20,47 @@ const canvasShellMainPanelFrameClassNames = {
     'absolute z-20 flex h-[min(42rem,calc(100%-2rem))] w-[min(48rem,calc(100%-2rem))] overflow-hidden rounded-md border border-(--border-default) bg-(--surface-panel) shadow-xl',
 } as const;
 
+function CanvasRetainedSurface({
+  content,
+  kind,
+  visible,
+  modelId,
+  hasWorkspaceTabs,
+}: Readonly<{
+  content: ReactNode;
+  kind: keyof typeof canvasWorkspaceTabs;
+  visible: boolean;
+  modelId: string | null | undefined;
+  hasWorkspaceTabs: boolean;
+}>): JSX.Element | null {
+  if (content == null) return null;
+  const { tabId, panelId } =
+    kind === 'model' && modelId != null
+      ? canvasModelWorkspaceTabIds(modelId)
+      : canvasWorkspaceTabs[kind];
+  return (
+    <div
+      {...(hasWorkspaceTabs
+        ? { id: panelId, role: 'tabpanel', 'aria-labelledby': tabId, tabIndex: 0 }
+        : {})}
+      aria-hidden={!visible}
+      {...(visible ? {} : { inert: '' })}
+      data-slot={canvasWorkspaceTabs[kind].panelId}
+      className={`${canvasShellMainPanelFrameClassNames.workspaceSurface} ${
+        visible ? '' : canvasShellMainPanelFrameClassNames.workspaceSurfaceInactive
+      }`}
+    >
+      {content}
+    </div>
+  );
+}
+
 export function CanvasShellWorkspaceSurfaces({
   viewport,
   editor,
   modelWorkspace,
   editorVisible,
+  canvasSuspended = false,
   hasWorkspaceTabs,
   code,
   codeVisible = false,
@@ -33,6 +69,7 @@ export function CanvasShellWorkspaceSurfaces({
   editor: ReactNode;
   modelWorkspace?: CanvasShellLayout['modelWorkspace'];
   editorVisible: boolean;
+  canvasSuspended?: boolean;
   hasWorkspaceTabs: boolean;
   code?: ReactNode;
   codeVisible?: boolean;
@@ -46,38 +83,22 @@ export function CanvasShellWorkspaceSurfaces({
       <div className={canvasShellMainPanelFrameClassNames.workspaceSurfaces}>
         {(
           [
-            { kind: 'canvas', content: viewport, visible: !editorVisible && !codeVisible },
+            {
+              kind: 'canvas',
+              content: viewport,
+              visible: !canvasSuspended && !editorVisible && !codeVisible,
+            },
             { kind: 'model', content: editor, visible: modelVisible },
             { kind: 'code', content: code, visible: codeVisible },
           ] as const
-        ).map(({ kind, content, visible }) => {
-          if (content == null) return null;
-          const { tabId, panelId } =
-            kind === 'model' && modelWorkspace?.currentId != null
-              ? canvasModelWorkspaceTabIds(modelWorkspace.currentId)
-              : canvasWorkspaceTabs[kind];
-          return (
-            <div
-              key={kind}
-              {...(hasWorkspaceTabs
-                ? {
-                    id: panelId,
-                    role: 'tabpanel',
-                    'aria-labelledby': tabId,
-                    tabIndex: 0,
-                  }
-                : {})}
-              aria-hidden={!visible}
-              {...(visible ? {} : { inert: '' })}
-              data-slot={canvasWorkspaceTabs[kind].panelId}
-              className={`${canvasShellMainPanelFrameClassNames.workspaceSurface} ${
-                visible ? '' : canvasShellMainPanelFrameClassNames.workspaceSurfaceInactive
-              }`}
-            >
-              {content}
-            </div>
-          );
-        })}
+        ).map((surface) => (
+          <CanvasRetainedSurface
+            key={surface.kind}
+            {...surface}
+            modelId={modelWorkspace?.currentId}
+            hasWorkspaceTabs={hasWorkspaceTabs}
+          />
+        ))}
         {hasWorkspaceTabs &&
           modelWorkspace?.openIds
             .filter((id) => id !== modelWorkspace.currentId)
