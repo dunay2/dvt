@@ -13,6 +13,7 @@ code_refs:
   - apps/web/src/app/views/canvas/canvasJoinPredicateFormula.ts
 evidence:
   tests:
+    - pnpm --filter @dvt/contracts test
     - pnpm exec vitest run packages/@dvt/postgres-projection/test/relationalScalarCast.test.ts
     - pnpm --filter @dvt/web exec vitest run src/app/views/canvas/DvtSubstraitJoinPredicateEditors.test.tsx src/app/views/canvas/CanvasRelationalTreeWorkbench.operation-join-config.test.tsx
     - pnpm --filter @dvt/web test:e2e:native --browser chrome --spec cypress/e2e/canvas/canvas-relational-workbench-pending-join.cy.ts
@@ -33,7 +34,9 @@ predicates are retained when appending the comparison.
 
 The proof covers text to integer, integer to text, source compilation,
 lineage, and rejection of an unsupported target type or a mismatched failure
-policy. The Web proof exercises the existing JOIN editor, its width control,
+policy. The capability catalog proof restores the prior `decimal` and `CAST`
+entries and verifies the unchanged fingerprint of the preceding catalog. The
+Web proof exercises the existing JOIN editor, its width control,
 the unapplied preview and the model's Apply boundary.
 
 See the [cast execution risk](../risk-register/explicit-join-cast-20261203.md).
