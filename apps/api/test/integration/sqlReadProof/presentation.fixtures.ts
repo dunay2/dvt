@@ -87,7 +87,13 @@ function presentationContext(): AuthorizedExecutionContext {
   };
 }
 
-function nativePresentation(databaseUrl: string, context: AuthorizedExecutionContext) {
+function nativePresentation(
+  databaseUrl: string,
+  context: AuthorizedExecutionContext
+): {
+  reader: PostgresSqlPresentationEvidenceReader;
+  presentation: ProjectCanvasSqlPresentation;
+} {
   const credentialResolver = {
     resolveCredential: async (ref: string) => (ref === 'proof-credential' ? databaseUrl : null),
   };

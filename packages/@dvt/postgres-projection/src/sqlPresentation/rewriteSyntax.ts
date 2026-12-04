@@ -26,7 +26,11 @@ export function replaceSqlNode(
   return sqlObject(replace(root, 0)) ?? invariant('replacement must retain an AST object');
 }
 
-function replaceArrayItem(value: unknown, index: number, replace: (value: unknown) => unknown) {
+function replaceArrayItem(
+  value: unknown,
+  index: number,
+  replace: (value: unknown) => unknown
+): readonly unknown[] {
   if (!Array.isArray(value)) return invalidPath();
   const inRange = index >= 0 && index < value.length;
   if (!inRange) return invalidPath();
@@ -35,7 +39,11 @@ function replaceArrayItem(value: unknown, index: number, replace: (value: unknow
   return result;
 }
 
-function replaceProperty(value: unknown, key: string, replace: (value: unknown) => unknown) {
+function replaceProperty(
+  value: unknown,
+  key: string,
+  replace: (value: unknown) => unknown
+): SqlObject {
   const node = sqlObject(value);
   if (node === undefined || !Object.hasOwn(node, key)) return invalidPath();
   return { ...node, [key]: replace(node[key]) };

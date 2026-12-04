@@ -103,7 +103,9 @@ export function compileSqlResolution(
   };
 }
 
-function compilePhysicalSources(inputs: readonly PhysicalSource[]) {
+function compilePhysicalSources(
+  inputs: readonly PhysicalSource[]
+): Pick<SqlResolution, 'sources' | 'scalarSources'> {
   const sources = new Map<string, ReadonlySet<string>>();
   const scalarSources = new Map<string, ReadonlySet<string>>();
   let remaining = 10000;
