@@ -2,6 +2,7 @@
 import {
   ExpressionSchema,
   type Expression,
+  type Expression_Literal,
 } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
 import {
   SimpleExtensionDeclarationSchema,
@@ -57,10 +58,6 @@ export function predicateCall(plan: Plan, name: string, args: readonly Expressio
   });
 }
 
-export function predicateLiteral(value: string | boolean): Expression {
-  const literalType =
-    typeof value === 'string'
-      ? { case: 'string' as const, value }
-      : { case: 'boolean' as const, value };
+export function predicateLiteral(literalType: Expression_Literal['literalType']): Expression {
   return create(ExpressionSchema, { rexType: { case: 'literal', value: { literalType } } });
 }

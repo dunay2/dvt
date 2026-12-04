@@ -11,6 +11,7 @@ import type { PostgresAstNode } from '../postgresAst.js';
 
 import {
   appendSourceRelation,
+  integerText,
   nextSourceRelation,
   sourceError,
   sourceNameScope,
@@ -23,15 +24,6 @@ import {
 } from './context.js';
 import { resolveSourceOrdinal, sourceFieldExpression, sqlColumnParts } from './references.js';
 import type { SqlTargetSelection } from './selection.js';
-
-function integerText(node: PostgresAstNode): unknown {
-  if (node['ival'] == null) {
-    return node['fval'] == null ? undefined : sqlObject(node['fval'])['fval'];
-  }
-  // An Integer message without a scalar property is the protobuf encoding of zero.
-  const integer = sqlObject(node['ival'])['ival'] ?? 0;
-  return Number.isSafeInteger(integer) ? String(integer) : undefined;
-}
 
 function exactFetchBound(value: unknown): bigint | null {
   if (value == null) return null;

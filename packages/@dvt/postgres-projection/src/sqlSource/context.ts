@@ -98,6 +98,15 @@ export function sqlObject(value: unknown): PostgresAstNode {
     'Expected PostgreSQL syntax in the admitted source profile.'
   );
 }
+export function integerText(node: PostgresAstNode): unknown {
+  if (node['ival'] == null) {
+    return node['fval'] == null ? undefined : sqlObject(node['fval'])['fval'];
+  }
+  // An Integer message without a scalar property is the protobuf encoding of zero.
+  const integer = sqlObject(node['ival'])['ival'] ?? 0;
+  return Number.isSafeInteger(integer) ? String(integer) : undefined;
+}
+
 export function sqlList(value: unknown): readonly unknown[] {
   if (value == null) return [];
   if (!Array.isArray(value))
