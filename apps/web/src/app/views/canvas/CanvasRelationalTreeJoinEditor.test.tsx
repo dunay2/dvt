@@ -7,6 +7,7 @@ import { projectSubstraitToPostgresSql } from '@dvt/postgres-projection';
 import { fireEvent } from '@testing-library/dom';
 import { JoinRel_JoinType } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
 import { CanvasRelationalTreeJoinEditor } from './CanvasRelationalTreeJoinEditor';
+import { CanvasRelationFields } from './CanvasRelationFields';
 import { RelationAnalysisTestHost } from './SelectedUnaryForm.test-support';
 import {
   setupWorkbenchTest,
@@ -14,7 +15,8 @@ import {
   container,
   COPY,
 } from './CanvasRelationalTreeWorkbench.test-support';
-import { graphJoin } from './canvasRelationGraph.test-support';
+import { createSourceJoin } from './canvasSourceJoin';
+import { source } from './canvasRelationalOperator.test-support';
 import { CanvasRelationAnalysisSession } from './canvasRelationAnalysisSession';
 import { querySelectedJoin } from './canvasSelectedJoin';
 
@@ -66,7 +68,20 @@ describe('selected JOIN type control', () => {
   it.each([JoinRel_JoinType.LEFT, JoinRel_JoinType.RIGHT, JoinRel_JoinType.OUTER])(
     'persists type %s without replacing the selected relation',
     async (joinType) => {
-      const { document, session } = graphJoin();
+      const requiredInput = (name: string) => ({
+        source: source(name),
+        fields: ['customer_id'],
+        fieldNullabilities: [false],
+      });
+      const document = createSourceJoin({
+        left: requiredInput('left'),
+        right: requiredInput('right'),
+        leftFieldName: 'customer_id',
+        rightFieldName: 'customer_id',
+        targetNodeId: 'model',
+      });
+      const session = new CanvasRelationAnalysisSession('model');
+      session.receive(document);
       const id = session.rootId;
       let saved = document;
       function Host(): React.JSX.Element {
@@ -81,6 +96,7 @@ describe('selected JOIN type control', () => {
                 setDraft(next);
               }}
             />
+            <CanvasRelationFields relationId={id} />
           </RelationAnalysisTestHost>
         );
       }
@@ -94,6 +110,14 @@ describe('selected JOIN type control', () => {
         )?.disabled
       ).toBe(true);
       await act(async () => fireEvent.change(select, { target: { value: String(joinType) } }));
+      expect(select.parentElement?.textContent).not.toContain('unavailable');
+      const outputTypes = [
+        ...container.querySelectorAll('[data-slot="canvas-relation-fields"] dd'),
+      ];
+      expect(outputTypes.map((column) => column.textContent)).toEqual([
+        joinType === JoinRel_JoinType.LEFT ? 'string' : 'string · Allows nulls',
+        joinType === JoinRel_JoinType.RIGHT ? 'string' : 'string · Allows nulls',
+      ]);
       const sql = await projectSubstraitToPostgresSql(saved);
       const expectedSql = joinType === JoinRel_JoinType.OUTER ? 'FULL' : JoinRel_JoinType[joinType];
       expect(sql.sql).toMatch(new RegExp(expectedSql + '(?: OUTER)? JOIN', 'i'));

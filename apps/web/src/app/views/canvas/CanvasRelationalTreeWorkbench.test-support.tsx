@@ -61,13 +61,6 @@ export const COPY = {
   inspectorDvtSubstraitRightAntiJoinAction: 'RIGHT ANTI JOIN',
   inspectorDvtSubstraitCrossJoinAction: 'CROSS JOIN',
   inspectorDvtSubstraitJoinTypeLabel: 'Join type',
-  inspectorDvtSubstraitJoinTypeImpactHint:
-    'Types that would remove selected columns are unavailable.',
-  inspectorDvtSubstraitLeftJoinRolesHint: 'L preserved · R nullable',
-  inspectorDvtSubstraitRightJoinRolesHint: 'L nullable · R preserved',
-  inspectorDvtSubstraitFullOuterJoinRolesHint: 'L nullable · R nullable',
-  inspectorDvtSubstraitLeftFilteringJoinRolesHint: 'L retained · R queried',
-  inspectorDvtSubstraitRightFilteringJoinRolesHint: 'L queried · R retained',
   inspectorDvtSubstraitAppendInputAction: 'Add input',
   inspectorDvtSubstraitAppendInputTitle: 'Add connected input',
   inspectorDvtSubstraitConnectedFieldLabel: 'Connected field',

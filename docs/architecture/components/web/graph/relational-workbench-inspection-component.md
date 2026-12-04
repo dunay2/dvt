@@ -92,6 +92,8 @@ acceptance and persistence.
 The type icon on a configured JOIN opens its eligible types. Choosing LEFT or
 RIGHT preserves the identity and order of both inputs. The icon and the
 Properties selector share `ConfigureCanvasDvtNode` and its output-field checks.
+The Properties selector highlights the current type. The Output tab indicates
+which columns allow nulls using the derived schema of the selected relation.
 Apply saves the working copy through `SaveWorkspaceGraphDraft`. Cancel restores
 the original type. Read-only cards and incomplete JOINs keep a passive icon.
 Keyboard focus on the type control is independent of card selection and drag.
