@@ -126,7 +126,7 @@ export function RelationOutputRow({
               {field.expression != null ? (
                 <code
                   data-slot="relation-output-expression"
-                  className="block break-words text-xs text-(--text-muted)"
+                  className="block wrap-break-word text-xs text-(--text-muted)"
                 >
                   {field.expression}
                 </code>

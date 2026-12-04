@@ -72,7 +72,9 @@ export class SqlPredicateAdmission {
   private nullTest(node: SqlObject, position: SqlPosition): void {
     const { path } = position;
     const test = payload(node, 'NullTest', ['arg', 'nulltesttype', 'argisrow', 'location'], path);
-    if (!nullTests.has(String(test['nulltesttype'])) || !isDefault(test['argisrow'], false))
+    const type = test['nulltesttype'];
+    const admitted = typeof type === 'string' && nullTests.has(type);
+    if (!admitted || !isDefault(test['argisrow'], false))
       reject('unsupported_shape', path, 'Whole-row null tests are not scalar tests.');
     this.scalar(test['arg'], childPosition(position, 'NullTest', 'arg'));
   }
@@ -114,5 +116,6 @@ function admitLiteral(node: SqlObject, path: SqlPath): void {
 
 function validBooleanArity(operator: unknown, length: number): boolean {
   if (operator === 'NOT_EXPR') return length === 1;
-  return booleanConnectives.has(String(operator)) && length >= 2;
+  if (typeof operator !== 'string') return false;
+  return booleanConnectives.has(operator) && length >= 2;
 }

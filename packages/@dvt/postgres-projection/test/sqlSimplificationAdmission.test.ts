@@ -9,7 +9,11 @@ import {
   type PostgresAstNode,
 } from '../src/postgresAst.js';
 import { pgComparison } from '../src/postgresPredicateAst.js';
-import { rewritePostgresSqlOnce, simplifyPostgresSqlAst } from '../src/sqlPresentation/simplify.js';
+import {
+  rewritePostgresSqlOnce,
+  simplifyGeneratedPostgresSqlAst,
+  simplifyPostgresSqlAst,
+} from '../src/sqlPresentation/simplify.js';
 
 import {
   clientSql,
@@ -33,6 +37,32 @@ function retained(ast: PostgresAstNode, options = sqlResolution): void {
 }
 
 describe('SQLREAD complete admission and lexical resolution', () => {
+  it('rejects operator tokens that only become valid names through coercion', () => {
+    const column = pgQualifiedColumnRef('result', 'c1');
+    const nullTest = { arg: column, nulltesttype: 'IS_NULL' };
+    const predicates = [
+      { NullTest: { ...nullTest, nulltesttype: ['IS_NULL'] } },
+      {
+        BoolExpr: { boolop: ['AND_EXPR'], args: [{ NullTest: nullTest }, { NullTest: nullTest }] },
+      },
+    ];
+    for (const whereClause of predicates) {
+      expect(
+        simplifyPostgresSqlAst(sqlWith(nestedSql(), { whereClause }), sqlResolution).retained
+      ).toMatchObject({ code: 'unsupported_shape' });
+    }
+
+    const join = {
+      jointype: ['JOIN_LEFT'],
+      larg: pgRangeVar({ schema: 'raw', table: 'client', alias: 'c' }),
+      rarg: pgRangeVar({ schema: 'raw', table: 'orders', alias: 'o' }),
+    };
+    const ast = sqlSelect([{ from: 'c', column: 'client_id' }], [{ JoinExpr: join }]);
+    expect(simplifyGeneratedPostgresSqlAst(ast, sqlResolution).retained).toMatchObject({
+      code: 'unsupported_shape',
+    });
+  });
+
   it('keeps complete names while checking the observed scalar subset only on actual physical references', () => {
     const options = {
       ...sqlResolution,

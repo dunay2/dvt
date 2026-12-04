@@ -109,7 +109,8 @@ export function joinPayload(node: SqlObject, generated: boolean, path: SqlPath):
 
 function joinTypeAdmitted(type: unknown, generated: boolean): boolean {
   if (type === 'JOIN_INNER') return true;
-  return generated && generatedOuterJoins.has(String(type));
+  if (typeof type !== 'string') return false;
+  return generated && generatedOuterJoins.has(type);
 }
 
 function emptyUsingClause(value: unknown): boolean {

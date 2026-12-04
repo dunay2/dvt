@@ -87,7 +87,7 @@ function visitEmptyModelDeletionCanvas(
     const fetch = window.fetch.bind(window);
     window.fetch = (...args) => {
       const pending = fetch(...args);
-      if (args[1]?.method === 'PUT' && String(args[0]).includes('/workspace/graph/draft')) {
+      if (args[1]?.method === 'PUT' && readRequestUrl(args[0]).includes('/workspace/graph/draft')) {
         scenario.saveReceipt = pending.then(async (response) => ({
           status: response.status,
           payload: await response.clone().json(),
@@ -96,6 +96,11 @@ function visitEmptyModelDeletionCanvas(
       return pending;
     };
   });
+}
+
+function readRequestUrl(input: RequestInfo | URL): string {
+  if (typeof input === 'string') return input;
+  return 'url' in input ? input.url : input.href;
 }
 
 function deleteEmptyExplorerModel(
