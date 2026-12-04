@@ -47,6 +47,12 @@ Source and Model publications. The context query renders the editable SQL seed.
 Compilation and row preview reuse the same protected input preparation and
 revision check. They consume the user buffer and skip the editor seed projection.
 
+An explicit scalar CAST in a predicate compiles to the canonical Substrait Cast
+expression for admitted PostgreSQL conversions between text, integer and bigint.
+Predicate authoring and SQL source compilation share the provider conversion
+matrix. The existing PostgreSQL expression lowering produces the SQL projection
+from the Cast, with errors on invalid values as declared in the plan.
+
 `CompileCanvasModelSql` reauthorizes and resolves the expected context, parses one
 SELECT with the existing PostgreSQL parser, and proposes a complete canonical
 document or diagnostics. It neither saves a graph nor executes rows.
@@ -258,7 +264,12 @@ belongs to the external drawer. The workspace's focused layout hook controls
 resizing; the template remains passive.
 
 In an authoring workspace, Edit SQL opens the editor with the prepared Model
-SQL from the protected context. The inspector shows the same source. Selecting
+SQL from the protected context. The inspector shows the same source. The
+projection resolves its generated SQL against the published logical names and
+columns. It removes direct projection layers while preserving the original JOIN
+and predicate scopes, including explicit casts. A shape outside this
+simplification profile retains its original projection. Manually entered SQL
+and the physical presentation retain their own admission rules. Selecting
 the database execution view requests the physical projection and exposes its
 original SQL, readable SQL and simplification details. The two views reuse
 the current draft revision. A read-only host offers the physical projection.

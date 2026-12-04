@@ -19,6 +19,7 @@ export function CanvasJoinPredicateFormulaTemplate(
     saveDisabled: boolean;
     error: string | null;
     editor: ReactNode;
+    preview?: ReactNode;
     children: ReactNode;
     onEdit: () => void;
     onCancel: () => void;
@@ -54,6 +55,7 @@ export function CanvasJoinPredicateFormulaTemplate(
     >
       <p className="formula-save-reason">{props.copy.hint}</p>
       {props.editor}
+      {props.preview}
       <div className="formula-actions">
         <p className="formula-save-reason" role={props.error == null ? 'status' : 'alert'}>
           {props.error}

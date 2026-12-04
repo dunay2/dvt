@@ -78,6 +78,7 @@ describe.skipIf(adminUrl === undefined)('Model SQL source native PostgreSQL equi
     expect(editable).toMatch(/\bclientes\b/i);
     expect(editable).toMatch(/\bpedidos\b/i);
     expect(editable).not.toContain('physical.');
+    expect(editable.match(/\bSELECT\b/gi)).toHaveLength(1);
     expect((await client!.query(execution)).rows).toEqual([
       { market: 'ES', amount: 1.5 },
       { market: 'ES', amount: 1.5 },

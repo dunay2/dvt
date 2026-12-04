@@ -15,6 +15,7 @@ import type { CanvasInspectorNodeDraftErrorCode } from './canvasInspectorAuthori
 import { formatCanvasInspectorNodeDraftError } from './canvasCopyFormatting';
 import { FieldInclusionToggle } from '../../components/inspector/FieldInclusionToggle';
 import { canAcceptWorkbenchFieldBlur } from '../../components/workbench/workbenchFieldBlur';
+import { formatCanvasOutputType } from './canvasOutputTypeLabel';
 
 export function RelationOutputRow({
   field,
@@ -125,7 +126,7 @@ export function RelationOutputRow({
               {field.expression != null ? (
                 <code
                   data-slot="relation-output-expression"
-                  className="block break-words text-xs text-(--text-muted)"
+                  className="block wrap-break-word text-xs text-(--text-muted)"
                 >
                   {field.expression}
                 </code>
@@ -133,7 +134,9 @@ export function RelationOutputRow({
             </div>
           </>
         )}
-        <span className="text-xs text-(--text-muted)">{field.schema.type.kind.case}</span>
+        <span className="shrink-0 text-xs text-(--text-muted)">
+          {formatCanvasOutputType(field.schema.type, copy.inspectorOutputAllowsNullLabel)}
+        </span>
       </div>
       {error == null ? null : (
         <p id={errorId} role="alert" className="text-xs text-red-400">

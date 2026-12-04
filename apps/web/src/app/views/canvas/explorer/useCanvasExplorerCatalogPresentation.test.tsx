@@ -25,7 +25,12 @@ let activePresentation: CanvasExplorerCatalogPresentation | undefined;
 let queryClient: QueryClient;
 let services: AppServicesOverrides;
 const items = [
-  { id: 'orders', label: 'Orders', details: [{ label: 'object' as const, value: 'raw.orders' }] },
+  {
+    id: 'orders',
+    label: 'Orders',
+    resourceKind: 'source' as const,
+    details: [{ label: 'object' as const, value: 'raw.orders' }],
+  },
   { id: 'customers', label: 'Customers' },
 ];
 function Surface(): JSX.Element {
@@ -112,9 +117,13 @@ it('retains filtering and details when opening Models and returning to the Canva
   await act(() =>
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Customers' } })
   );
+  await act(() => fireEvent.click(screen.getByRole('button', { name: 'Sources' })));
   await act(() => fireEvent.click(screen.getByRole('button', { name: 'Customers' })));
   await act(() => fireEvent.click(screen.getByRole('button', { name: 'Canvas' })));
+  const sources = screen.getByRole('button', { name: 'Sources' });
+  expect(sources.getAttribute('aria-expanded')).toBe('false');
   expect((screen.getByRole('searchbox') as HTMLInputElement).value).toBe('Customers');
+  await act(() => fireEvent.click(sources));
   await act(() => fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Orders' } }));
   expect(
     screen.getByRole('button', { name: 'Details: Orders' }).getAttribute('aria-expanded')
@@ -133,9 +142,13 @@ it.each([
   act(() => {
     obsolete.onQuery('obsolete');
     obsolete.onOpenChange(false);
+    obsolete.onSourcesOpenChange(false);
     obsolete.onToggleDetails('orders');
   });
   expect((screen.getByRole('searchbox') as HTMLInputElement).value).toBe('');
+  expect(screen.getByRole('button', { name: 'Sources' }).getAttribute('aria-expanded')).toBe(
+    'true'
+  );
   expect(
     screen.getByRole('button', { name: 'Details: Orders' }).getAttribute('aria-expanded')
   ).toBe('false');

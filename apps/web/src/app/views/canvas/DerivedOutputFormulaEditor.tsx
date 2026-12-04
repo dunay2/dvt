@@ -1,11 +1,10 @@
 /** Coordinate local editor gestures; the formula string remains the only draft authority. */
-import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type DragEvent } from 'react';
 import {
   MonacoCodeEditor,
   type MonacoCodeEditorMount,
 } from '../../components/monaco/MonacoCodeEditor';
-import { Button } from '../../components/ui/button';
+import { FormulaEditorHeading } from './FormulaEditorHeading';
 import type { CanvasSemanticEditorCopy } from './canvasSemanticEditorCopy';
 import type { FormulaSuggestion } from './canvasFormulaAssist';
 import type { DerivedOutputFormulaDragScope } from './DerivedOutputFormulaForm';
@@ -84,43 +83,6 @@ function insertFormulaSuggestion(
   editor.focus();
 }
 
-function FormulaEditorHeading({
-  copy,
-  expanded,
-  editorId,
-  onToggle,
-}: Readonly<{
-  copy: CanvasSemanticEditorCopy['derivedOutput'];
-  expanded: boolean;
-  editorId: string;
-  onToggle: () => void;
-}>): JSX.Element {
-  const ResizeIcon = expanded ? ChevronRight : ChevronLeft;
-  const label = expanded ? copy.restoreEditorWidth : copy.expandEditor;
-  return (
-    <div className="formula-editor-heading">
-      <div className="formula-heading-label">
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="size-6"
-          data-slot="formula-width-toggle"
-          aria-label={label}
-          title={label}
-          aria-expanded={expanded}
-          aria-controls={editorId}
-          onClick={onToggle}
-        >
-          <ResizeIcon aria-hidden="true" className="size-4" />
-        </Button>
-        <span>{copy.formulaLabel}</span>
-      </div>
-      <small>{copy.completionHint}</small>
-    </div>
-  );
-}
-
 export function DerivedOutputFormulaEditor({
   formula,
   suggestions,
@@ -129,6 +91,7 @@ export function DerivedOutputFormulaEditor({
   copy,
   disabled,
   diagnostic,
+  startExpanded = false,
   onChange,
   onInvalidDrop,
 }: Readonly<{
@@ -139,12 +102,13 @@ export function DerivedOutputFormulaEditor({
   copy: CanvasSemanticEditorCopy['derivedOutput'];
   disabled: boolean;
   diagnostic?: string;
+  startExpanded?: boolean;
   onChange: (formula: string) => void;
   onInvalidDrop: () => void;
 }>): JSX.Element {
   const id = useId();
   const [ready, setReady] = useState(false);
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(startExpanded);
   const editor = useRef<Parameters<MonacoCodeEditorMount>[0] | null>(null);
   const cleanup = useRef<(() => void) | null>(null);
   useEffect(

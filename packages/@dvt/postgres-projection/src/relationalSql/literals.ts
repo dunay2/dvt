@@ -1,0 +1,53 @@
+/** Lower scalar literals for the PostgreSQL expression projection. */
+import type { Expression } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
+
+import {
+  pgString,
+  pgStringLiteral,
+  pgTimestampTzLiteral,
+  type PostgresAstNode,
+} from '../postgresAst.js';
+import { pgBooleanLiteral, pgI64Literal, pgFp64Literal } from '../postgresPredicateAst.js';
+import { dvtSubstraitExpressionReader } from '../substraitExpressionReader.js';
+
+import { unsupported } from './scope.js';
+
+const nullNames = new Map([
+  ['string', 'text'],
+  ['i64', 'bigint'],
+  ['fp64', 'float8'],
+  ['bool', 'boolean'],
+]);
+const literalRenderers = {
+  string: pgStringLiteral,
+  bool: pgBooleanLiteral,
+  i64: pgI64Literal,
+  fp64: pgFp64Literal,
+  precisionTimestampTz: pgTimestampTzLiteral,
+};
+
+function lowerNull(expression: Expression): PostgresAstNode {
+  const type = dvtSubstraitExpressionReader.nullType(expression);
+  const name = nullNames.get(type?.kind.case ?? '');
+  if (name == null) return unsupported('NULL type is outside the admitted PostgreSQL profile.');
+  return {
+    TypeCast: {
+      arg: { A_Const: { isnull: true } },
+      typeName: { names: [pgString(name)], typemod: -1 },
+    },
+  };
+}
+
+export function lowerLiteral(expression: Expression): PostgresAstNode {
+  const rex = expression.rexType;
+  if (rex.case !== 'literal') return unsupported('Expected a literal.');
+  if (rex.value.typeVariationReference !== 0)
+    return unsupported('Literal type variation is outside the admitted PostgreSQL profile.');
+  if (rex.value.literalType.case === 'null') return lowerNull(expression);
+  const value = dvtSubstraitExpressionReader.literalValue(expression);
+  if (value == null) return unsupported('Literal is outside the admitted PostgreSQL profile.');
+  const renderer = literalRenderers[value.dataType] as (
+    argument: NonNullable<ReturnType<typeof dvtSubstraitExpressionReader.literalValue>>['value']
+  ) => PostgresAstNode;
+  return renderer(value.value);
+}

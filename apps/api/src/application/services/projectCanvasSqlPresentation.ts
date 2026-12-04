@@ -10,8 +10,10 @@ import type {
 } from '@dvt/contracts';
 import {
   renderPostgresAst,
+  simplifyGeneratedPostgresSqlAst,
   simplifyPostgresSqlAst,
   type PostgresAstNode,
+  type PostgresSqlSimplificationResult,
 } from '@dvt/postgres-projection';
 
 import { AUTHORIZATION_ACTION } from '../ports/accessDecision.js';
@@ -27,6 +29,17 @@ import type { AuthorizeCommandScopeService } from './authorizeCommandScopeServic
 import { collectPostgresSqlPresentationRelations } from './collectPostgresSqlPresentationRelations.js';
 import type { ValidatePostgresTransformSqlUseCase } from './validatePostgresTransformSqlUseCase.js';
 
+type PresentationInput = Readonly<{
+  scope: WorkspaceGraphDraftScope;
+  connectionRef: ConnectionRef;
+  ast: PostgresAstNode;
+  sql: string;
+  generatedFromSubstrait?: boolean;
+}>;
+type Evidence = NonNullable<Awaited<ReturnType<IPostgresSqlPresentationEvidenceReader['read']>>>;
+type EvidenceResult = { evidence: Evidence } | { code: string };
+type Retained = Extract<TransformSqlPresentation, { status: 'retained' }>;
+
 export class ProjectCanvasSqlPresentation {
   constructor(
     private readonly deps: Readonly<{
@@ -38,61 +51,17 @@ export class ProjectCanvasSqlPresentation {
   ) {}
 
   async execute(
-    input: Readonly<{
-      scope: WorkspaceGraphDraftScope;
-      connectionRef: ConnectionRef;
-      ast: PostgresAstNode;
-      sql: string;
-    }>,
+    input: PresentationInput,
     context: AuthorizedExecutionContext
   ): Promise<TransformSqlPresentation> {
-    const permission = await this.deps.authorizer.authorize(
-      context.principal,
-      { ...context.scope, action: AUTHORIZATION_ACTION.workspaceSourceImportView },
-      context.requestId
-    );
-    if (
-      !permission.ok ||
-      permission.context.scope.tenantId.value !== input.scope.tenantId ||
-      permission.context.scope.projectId?.value !== input.scope.projectId ||
-      permission.context.scope.environmentId?.value !== input.scope.environmentId
-    )
+    if (!(await this.canReadEvidence(input.scope, context)))
       return retained('metadata_permission_denied');
-    const relations = collectPostgresSqlPresentationRelations(input.ast);
-    if (relations === null) return retained('relation_resolution_unavailable');
-    if (input.connectionRef.provider !== 'postgres') return retained('metadata_unavailable');
-    let connection;
-    try {
-      connection = await this.deps.catalog.getConnection(
-        input.scope,
-        input.connectionRef.connectionId
-      );
-    } catch (error) {
-      if (error instanceof WarehouseConnectionNotFoundError)
-        return retained('metadata_unavailable');
-      throw error;
-    }
-    if (
-      connection.id !== input.connectionRef.connectionId ||
-      connection.type !== 'postgres' ||
-      !connection.credentialRef
-    )
-      return retained('metadata_unavailable');
-    const evidence = await this.deps.reader.read({
-      credentialRef: connection.credentialRef,
-      database: connection.database,
-      relations,
-    });
-    if (evidence === null) return retained('metadata_unavailable');
-    if (!(await admitPostgresSqlPresentationViews(evidence))) return retained('unsupported_shape');
-    let result;
-    try {
-      result = simplifyPostgresSqlAst(input.ast, evidence);
-    } catch (error) {
-      if (error instanceof RangeError) return retained('resolution_limit');
-      throw error;
-    }
-    if (result.retained !== undefined) return retained(result.retained.code, result.retained.path);
+    const observed = await this.readEvidence(input);
+    if ('code' in observed) return retained(observed.code);
+    if (!(await admitPostgresSqlPresentationViews(observed.evidence)))
+      return retained('unsupported_shape');
+    const result = rewrite(input, observed.evidence);
+    if ('status' in result) return result;
     const validation = await this.deps.validator.execute({
       scope: input.scope,
       connectionRef: input.connectionRef,
@@ -103,8 +72,68 @@ export class ProjectCanvasSqlPresentation {
       ? { status: 'unchanged', sql: input.sql, steps: [] }
       : { status: 'rewritten', sql: await renderPostgresAst(result.ast), steps: [...result.steps] };
   }
+
+  private async canReadEvidence(
+    scope: WorkspaceGraphDraftScope,
+    context: AuthorizedExecutionContext
+  ): Promise<boolean> {
+    const permission = await this.deps.authorizer.authorize(
+      context.principal,
+      { ...context.scope, action: AUTHORIZATION_ACTION.workspaceSourceImportView },
+      context.requestId
+    );
+    if (!permission.ok) return false;
+    const granted = permission.context.scope;
+    if (granted.tenantId.value !== scope.tenantId) return false;
+    if (granted.projectId?.value !== scope.projectId) return false;
+    return granted.environmentId?.value === scope.environmentId;
+  }
+
+  private async readEvidence(input: PresentationInput): Promise<EvidenceResult> {
+    const relations = collectPostgresSqlPresentationRelations(input.ast);
+    if (relations === null) return { code: 'relation_resolution_unavailable' };
+    if (input.connectionRef.provider !== 'postgres') return { code: 'metadata_unavailable' };
+    const connection = await this.findConnection(input.scope, input.connectionRef.connectionId);
+    if (connection?.id !== input.connectionRef.connectionId)
+      return { code: 'metadata_unavailable' };
+    if (connection.type !== 'postgres' || !connection.credentialRef)
+      return { code: 'metadata_unavailable' };
+    const evidence = await this.deps.reader.read({
+      credentialRef: connection.credentialRef,
+      database: connection.database,
+      relations,
+    });
+    return evidence === null ? { code: 'metadata_unavailable' } : { evidence };
+  }
+
+  private async findConnection(scope: WorkspaceGraphDraftScope, connectionId: string) {
+    try {
+      return await this.deps.catalog.getConnection(scope, connectionId);
+    } catch (error) {
+      if (error instanceof WarehouseConnectionNotFoundError) return undefined;
+      throw error;
+    }
+  }
 }
 
-function retained(code: string, path = '$'): TransformSqlPresentation {
+function rewrite(
+  input: PresentationInput,
+  evidence: Evidence
+): PostgresSqlSimplificationResult | Retained {
+  const simplify = input.generatedFromSubstrait
+    ? simplifyGeneratedPostgresSqlAst
+    : simplifyPostgresSqlAst;
+  try {
+    const result = simplify(input.ast, evidence);
+    return result.retained === undefined
+      ? result
+      : retained(result.retained.code, result.retained.path);
+  } catch (error) {
+    if (error instanceof RangeError) return retained('resolution_limit');
+    throw error;
+  }
+}
+
+function retained(code: string, path = '$'): Retained {
   return { status: 'retained', diagnostic: { code, path } };
 }

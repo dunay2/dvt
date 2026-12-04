@@ -18,7 +18,6 @@ import {
   resolveCanvasSemanticEditorCopy,
   type CanvasSemanticEditorCopy,
 } from './canvasSemanticEditorCopy';
-import { isCanvasJoinOperation } from './canvasRelationalTreeJoinType';
 import { CanvasOperationInspectorPanels } from './CanvasOperationInspectorPanels';
 import {
   CanvasOperationExpressionHost,
@@ -31,6 +30,7 @@ type FrameProps = Readonly<{
   children: ReactNode;
   output?: ReactNode;
   sqlOutput?: ReactNode;
+  draftSql?: boolean;
   hidden?: boolean;
   onClose: () => void;
   relationId?: string | null;
@@ -47,8 +47,6 @@ function InspectorHeader({
   icon: Icon,
   editing,
   title,
-  operation,
-  tab,
   copy,
   onEdit,
   onClose,
@@ -56,14 +54,10 @@ function InspectorHeader({
   icon: ReturnType<typeof resolveCanvasRelationalOperationPresentation>['icon'];
   editing: boolean;
   title: string;
-  operation: CanvasPresentationOperation;
-  tab: string;
   copy: CanvasSemanticEditorCopy;
   onEdit?: () => void;
   onClose: () => void;
 }>) {
-  const editLabel =
-    tab === 'output' && isCanvasJoinOperation(operation) ? copy.editOutput : copy.edit;
   return (
     <header className="flex h-9 shrink-0 items-center gap-2 border-b border-(--border-subtle) bg-(--surface-panel) px-3">
       <Icon className="size-4 text-(--status-info)" />
@@ -77,7 +71,7 @@ function InspectorHeader({
           className="ml-auto flex items-center gap-1 rounded px-2 py-1 text-xs hover:bg-(--surface-selected)"
         >
           <Pencil aria-hidden="true" className="size-3" />
-          {editLabel}
+          {copy.edit}
         </button>
       )}
       <button
@@ -97,11 +91,9 @@ function InspectorHeader({
 
 function resolveActiveTab(
   tab: string,
-  editing: boolean,
   panels: Readonly<Record<'tree' | 'output' | 'sql', boolean>>
 ) {
-  const requested = editing && tab === 'sql' ? 'output' : tab;
-  return panels[requested as keyof typeof panels] === false ? 'properties' : requested;
+  return panels[tab as keyof typeof panels] === false ? 'properties' : tab;
 }
 
 function isOutputTab(tab: string) {
@@ -113,6 +105,7 @@ export function CanvasRelationalTreeEditorFrame({
   children,
   output,
   sqlOutput,
+  draftSql = false,
   hidden = false,
   onClose,
   relationId,
@@ -130,10 +123,11 @@ export function CanvasRelationalTreeEditorFrame({
   const presentation = resolveCanvasRelationalOperationPresentation(operation);
   const title = label ?? viewCopy[presentation.labelKey];
   const [inspector, updateInspector, active] = useInspectorPresentation(relationId);
-  const tab = resolveActiveTab(inspector.tab ?? initialTab, editing, {
+  const hasSql = sqlOutput != null || draftSql;
+  const tab = resolveActiveTab(inspector.tab ?? initialTab, {
     tree: hasExpression,
     output: output != null,
-    sql: sqlOutput != null,
+    sql: hasSql,
   });
   const selectedOnly = inspector.selectedOnly ?? false;
   const setTab = useCallback((next: string) => updateInspector({ tab: next }), [updateInspector]);
@@ -147,7 +141,7 @@ export function CanvasRelationalTreeEditorFrame({
     [expressionHost, setTab]
   );
   const startEditing = () => {
-    updateInspector({ selectedOnly: false, tab: tab === 'sql' ? 'output' : tab });
+    updateInspector({ selectedOnly: false, tab });
     onEdit?.();
   };
   const close = () => {
@@ -167,8 +161,6 @@ export function CanvasRelationalTreeEditorFrame({
         icon={presentation.icon}
         title={title}
         editing={editing}
-        operation={operation}
-        tab={tab}
         copy={copy}
         onEdit={onEdit == null ? undefined : startEditing}
         onClose={close}
@@ -186,7 +178,7 @@ export function CanvasRelationalTreeEditorFrame({
             hasExpression={hasExpression}
             setExpressionHost={setExpressionHost}
             showInspectionHint={readOnly && onEdit == null}
-            sqlBlockedHint={editing ? viewCopy.inspectorModelSqlApplyHint : undefined}
+            sqlBlockedHint={editing && hasSql ? copy.finishEditingForSql : undefined}
             output={output}
             sqlOutput={sqlOutput}
           >

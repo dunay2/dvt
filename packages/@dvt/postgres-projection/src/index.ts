@@ -144,7 +144,14 @@ export {
 } from './postgresAst.js';
 export { renderPostgresAst } from './renderPostgresAst.js';
 export {
+  buildPostgresScalarCast,
+  postgresCastTypeName,
+  resolvePostgresScalarCast,
+} from './postgresScalarCast.js';
+export { renderPostgresJoinPredicate } from './relationalSql/joinPredicatePreview.js';
+export {
   rewritePostgresSqlOnce,
+  simplifyGeneratedPostgresSqlAst,
   simplifyPostgresSqlAst,
   type PostgresSqlSimplificationOptions,
   type PostgresSqlSimplificationResult,

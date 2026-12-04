@@ -5,6 +5,7 @@ import {
   type TransformSqlProjectionRequest,
 } from '@dvt/contracts';
 import { describe, expect, it, vi } from 'vitest';
+import { fireEvent } from '@testing-library/dom';
 
 import { applyCanvasInspectorNodeDraft } from './canvasInspectorAuthoringModel';
 import type { CanvasInspectorNodeDraft } from './canvasInspectorAuthoring.types';
@@ -25,6 +26,30 @@ import { JoinRel_JoinType } from '@buf/substrait_substrait.bufbuild_es/substrait
 import { applyDvtSubstraitSemanticDocument } from './canvasDvtTransformAuthoringAuthority';
 import { encodeDvtSubstraitSemanticDocument } from './canvasDvtSubstraitSemanticDocument';
 import { resolveCanvasViewCopy } from './canvasCopyCatalog';
+
+const outputCard = '[data-slot="canvas-relational-tree-output-open"]';
+const modelInspector = '[data-slot="canvas-model-output-inspector"]';
+const outputAlias = '[data-slot="relation-output-field"] input:not([type="checkbox"])';
+
+async function clickControl(scope: ParentNode, selector: string): Promise<void> {
+  const control = scope.querySelector(selector);
+  expect(control, selector).not.toBeNull();
+  await act(async () => fireEvent.click(control!));
+}
+
+async function selectTab(inspector: Element, tab: string): Promise<void> {
+  const trigger = inspector.querySelector(`[data-slot="canvas-operation-${tab}-tab"]`);
+  expect(trigger).not.toBeNull();
+  await act(async () => fireEvent.mouseDown(trigger!, { button: 0 }));
+  expect(trigger!.getAttribute('aria-selected')).toBe('true');
+}
+
+async function editOutputAlias(inspector: Element, value: string): Promise<HTMLInputElement> {
+  const input = inspector.querySelector<HTMLInputElement>(outputAlias);
+  expect(input).not.toBeNull();
+  await act(async () => fireEvent.input(input!, { target: { value } }));
+  return input!;
+}
 
 describe('Model composition Workbench', () => {
   setupWorkbenchTest();
@@ -59,11 +84,7 @@ describe('Model composition Workbench', () => {
           />
         )
       );
-      await act(async () =>
-        container
-          .querySelector<HTMLButtonElement>('[data-slot="canvas-relational-tree-output-open"]')!
-          .click()
-      );
+      await clickControl(container, outputCard);
       const step = container.querySelector(
         '[data-slot="canvas-model-composition-steps"] [data-operator="join"]'
       )!;
@@ -95,30 +116,27 @@ describe('Model composition Workbench', () => {
         />
       )
     );
-    const source = container.querySelector<HTMLElement>('[data-operator="read"]');
-    await act(async () => source?.click());
-    const inspector = container.querySelector<HTMLElement>('[data-canvas-inspector="true"]');
+    await clickControl(container, '[data-operator="read"]');
+    const inspector = container.querySelector<HTMLElement>('[data-canvas-inspector="true"]')!;
     expect(
       inspector
-        ?.querySelector('[data-slot="canvas-operation-output-tab"]')
+        .querySelector('[data-slot="canvas-operation-output-tab"]')
         ?.getAttribute('data-state')
     ).toBe('active');
-    expect(inspector?.querySelector('[data-slot="source-occurrence-outputs"]')).not.toBeNull();
-    expect(
-      inspector?.querySelectorAll('[data-slot="source-occurrence-remove-field"]')
-    ).toHaveLength(0);
-    expect(
-      inspector?.querySelectorAll('[data-slot="source-occurrence-output-field"]')
-    ).toHaveLength(2);
-    await act(async () =>
-      inspector?.querySelector<HTMLButtonElement>('[data-slot="canvas-relational-edit"]')?.click()
+    expect(inspector.querySelector('[data-slot="source-occurrence-outputs"]')).not.toBeNull();
+    expect(inspector.querySelectorAll('[data-slot="source-occurrence-remove-field"]')).toHaveLength(
+      0
     );
+    expect(inspector.querySelectorAll('[data-slot="source-occurrence-output-field"]')).toHaveLength(
+      2
+    );
+    await clickControl(inspector, '[data-slot="canvas-relational-edit"]');
     expect(container.querySelectorAll('[data-slot="source-occurrence-remove-field"]')).toHaveLength(
       2
     );
     expect(onMapInput).not.toHaveBeenCalled();
     expect(onRemoveInput).not.toHaveBeenCalled();
-    expect(inspector?.querySelector('input[type="checkbox"]')).toBeNull();
+    expect(inspector.querySelector('input[type="checkbox"]')).toBeNull();
   });
 
   it.each(['read', 'join'] as const)(
@@ -146,20 +164,12 @@ describe('Model composition Workbench', () => {
           />
         )
       );
-      await act(async () =>
-        container.querySelector<HTMLElement>(`[data-operator="${operator}"]`)?.click()
-      );
+      await clickControl(container, `[data-operator="${operator}"]`);
       const panel = container.querySelector('[data-canvas-inspector="true"]')!;
       expect(projectTransformSql).not.toHaveBeenCalled();
-      await act(async () =>
-        panel
-          .querySelector<HTMLButtonElement>('[data-slot="canvas-operation-sql-tab"]')
-          ?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }))
-      );
+      await selectTab(panel, 'sql');
       expect(projectTransformSql).not.toHaveBeenCalled();
-      await act(async () =>
-        panel.querySelector<HTMLButtonElement>('[data-slot="canvas-model-sql-generate"]')?.click()
-      );
+      await clickControl(panel, '[data-slot="canvas-model-sql-generate"]');
       expect(projectTransformSql).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({
           transformNodeId: graph.targetNode.id,
@@ -195,82 +205,56 @@ describe('Model composition Workbench', () => {
     }
 
     await act(async () => root.render(<Host />));
-    const output = container.querySelector<HTMLButtonElement>(
-      '[data-slot="canvas-relational-tree-output-open"]'
-    );
+    const output = container.querySelector<HTMLButtonElement>(outputCard);
     expect(output?.tagName).toBe('BUTTON');
-    await act(async () => output?.click());
+    await clickControl(container, outputCard);
 
-    const panel = container.querySelector('[data-slot="canvas-model-output-inspector"]');
+    const panel = container.querySelector(modelInspector)!;
     expect(panel).not.toBeNull();
     expect(
       panel
-        ?.querySelector('[data-slot="canvas-operation-output-tab"]')
+        .querySelector('[data-slot="canvas-operation-output-tab"]')
         ?.getAttribute('aria-selected')
     ).toBe('true');
     expect(container.querySelectorAll('[data-canvas-inspector="true"]')).toHaveLength(1);
-    expect(panel?.parentElement?.parentElement?.dataset.slot).toBe(
+    expect(panel.parentElement?.parentElement?.dataset.slot).toBe(
       'canvas-relational-tree-inspection'
     );
     expect(
       container.querySelector('[data-slot="canvas-contextual-workbench-drag-handle"]')
     ).toBeNull();
     expect(
-      panel?.querySelectorAll('[data-slot="canvas-model-composition-steps"] [data-kind="input"]')
+      panel.querySelectorAll('[data-slot="canvas-model-composition-steps"] [data-kind="input"]')
     ).toHaveLength(2);
     expect(
-      panel?.querySelectorAll(
-        '[data-slot="canvas-model-composition-steps"] [data-kind="operation"]'
-      )
+      panel.querySelectorAll('[data-slot="canvas-model-composition-steps"] [data-kind="operation"]')
     ).toHaveLength(1);
 
-    await act(async () => {
-      panel
-        ?.querySelector<HTMLButtonElement>('[data-slot="canvas-operation-properties-tab"]')
-        ?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }));
-    });
-    await act(async () => output?.click());
+    await selectTab(panel, 'properties');
+    await clickControl(container, outputCard);
     expect(
       panel
-        ?.querySelector('[data-slot="canvas-operation-output-tab"]')
+        .querySelector('[data-slot="canvas-operation-output-tab"]')
         ?.getAttribute('aria-selected')
     ).toBe('true');
 
-    await act(async () =>
-      panel?.querySelector<HTMLButtonElement>('[data-slot="canvas-relational-edit"]')?.click()
-    );
-    const alias = panel?.querySelector<HTMLInputElement>(
-      '[data-slot="relation-output-field"] input:not([type="checkbox"])'
-    );
-    expect(alias).not.toBeNull();
-    await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(
-        alias,
-        'order_key'
-      );
-      alias!.dispatchEvent(new Event('input', { bubbles: true }));
-    });
-    await act(async () => {
-      alias!.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
-    });
+    await clickControl(panel, '[data-slot="canvas-relational-edit"]');
+    const alias = await editOutputAlias(panel, 'order_key');
+    await act(async () => fireEvent.focusOut(alias));
 
     const draft = applied.mock.calls.at(-1)?.[0] as CanvasInspectorNodeDraft;
     expect(draft.dvt?.kind).toBe('transform');
-    if (draft.dvt?.kind !== 'transform' || draft.dvt.mode !== 'substrait') return;
-    expect(draft.dvt.sidecar.fields.some((field) => field.displayName === 'order_key')).toBe(true);
+    expect(draft.dvt).toMatchObject({
+      mode: 'substrait',
+      sidecar: {
+        fields: expect.arrayContaining([expect.objectContaining({ displayName: 'order_key' })]),
+      },
+    });
 
-    await act(async () => {
-      container
-        .querySelector<HTMLButtonElement>('[data-slot="canvas-relational-collapse"]')!
-        .click();
-    });
-    expect(container.querySelector('[data-slot="canvas-model-output-inspector"]')).toBeNull();
-    await act(async () => {
-      container
-        .querySelector<HTMLButtonElement>('[data-slot="canvas-relational-tree-output-open"]')!
-        .click();
-    });
-    const reopened = container.querySelector('[data-slot="canvas-model-output-inspector"]')!;
+    await clickControl(panel, '[data-slot="canvas-relational-collapse"]');
+    expect(container.querySelector(modelInspector)).toBeNull();
+    await clickControl(container, outputCard);
+    const reopened = container.querySelector(modelInspector)!;
     expect(reopened).not.toBeNull();
     expect(
       reopened.querySelector('[data-slot="canvas-relational-edit"]')?.getAttribute('aria-pressed')
@@ -297,15 +281,9 @@ describe('Model composition Workbench', () => {
         />
       )
     );
-    await act(async () =>
-      container
-        .querySelector<HTMLButtonElement>('[data-slot="canvas-relational-tree-output-open"]')!
-        .click()
-    );
-    await act(async () =>
-      container.querySelector<HTMLButtonElement>('[data-operator="join"]')!.click()
-    );
-    expect(container.querySelector('[data-slot="canvas-model-output-inspector"]')).toBeNull();
+    await clickControl(container, outputCard);
+    await clickControl(container, '[data-operator="join"]');
+    expect(container.querySelector(modelInspector)).toBeNull();
     expect(container.querySelectorAll('[data-canvas-inspector="true"]')).toHaveLength(1);
     expect(applied).not.toHaveBeenCalled();
   });
@@ -330,92 +308,42 @@ describe('Model composition Workbench', () => {
         />
       )
     );
-    await act(async () =>
-      container
-        .querySelector<HTMLButtonElement>('[data-slot="canvas-relational-tree-output-open"]')!
-        .click()
-    );
-    await act(async () => {
-      container
-        .querySelector<HTMLButtonElement>(
-          '[data-slot="canvas-model-output-inspector"] [data-slot="canvas-operation-output-tab"]'
-        )!
-        .dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }));
-    });
-    await act(async () => {
-      container
-        .querySelector<HTMLButtonElement>('[data-slot="canvas-operation-sql-tab"]')!
-        .dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }));
-    });
-    expect(
-      container
-        .querySelector('[data-slot="canvas-operation-sql-tab"]')
-        ?.getAttribute('aria-selected')
-    ).toBe('true');
+    await clickControl(container, outputCard);
+    const panel = container.querySelector(modelInspector)!;
+    await selectTab(panel, 'sql');
     expect(projectTransformSql).not.toHaveBeenCalled();
-    await act(async () =>
-      container
-        .querySelector<HTMLButtonElement>(
-          '[data-slot="canvas-model-output-inspector"] [data-slot="canvas-relational-edit"]'
-        )
-        ?.click()
-    );
+    await clickControl(panel, '[data-slot="canvas-relational-edit"]');
     expect(
-      container
-        .querySelector('[data-slot="canvas-operation-output-tab"]')
-        ?.getAttribute('aria-selected')
+      panel.querySelector('[data-slot="canvas-operation-sql-tab"]')!.getAttribute('aria-selected')
     ).toBe('true');
-    const alias = container.querySelector<HTMLInputElement>(
-      '[data-slot="canvas-model-output-inspector"] [data-slot="relation-output-field"] input:not([type="checkbox"])'
-    )!;
-    await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(
-        alias,
-        'pending_alias'
-      );
-      alias.dispatchEvent(new Event('input', { bubbles: true }));
-    });
+    expect(container.querySelector('[data-slot="canvas-operation-sql-editing"]')).not.toBeNull();
+    expect(container.querySelector('[data-slot="canvas-model-sql-generate"]')).toBeNull();
+    await selectTab(panel, 'output');
+    await editOutputAlias(panel, 'pending_alias');
 
     expect(applied).not.toHaveBeenCalled();
     expect(handle.current?.hasUnappliedChanges).toBe(true);
     expect(handle.current?.canApply).toBe(false);
     expect(projectTransformSql).not.toHaveBeenCalled();
+    await selectTab(panel, 'sql');
+    expect(panel.querySelector('[data-slot="canvas-operation-sql-editing"]')).not.toBeNull();
+    await selectTab(panel, 'properties');
+    await clickControl(container, outputCard);
+    expect(panel.querySelector<HTMLInputElement>(outputAlias)!.value).toBe('pending_alias');
     expect(
-      container.querySelector<HTMLButtonElement>('[data-slot="canvas-operation-sql-tab"]')?.disabled
-    ).toBe(true);
-    await act(async () => {
-      container
-        .querySelector<HTMLButtonElement>(
-          '[data-slot="canvas-model-output-inspector"] [data-slot="canvas-operation-properties-tab"]'
-        )!
-        .dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }));
-    });
-    await act(async () =>
-      container
-        .querySelector<HTMLButtonElement>('[data-slot="canvas-relational-tree-output-open"]')!
-        .click()
-    );
-    expect(
-      container.querySelector<HTMLInputElement>(
-        '[data-slot="canvas-model-output-inspector"] [data-slot="relation-output-field"] input:not([type="checkbox"])'
-      )?.value
-    ).toBe('pending_alias');
-    expect(
-      container
-        .querySelector(
-          '[data-slot="canvas-model-output-inspector"] [data-slot="canvas-operation-output-tab"]'
-        )
-        ?.getAttribute('aria-selected')
+      panel
+        .querySelector('[data-slot="canvas-operation-output-tab"]')!
+        .getAttribute('aria-selected')
     ).toBe('true');
     expect(container.querySelector('[data-slot="canvas-model-sql-output"]')).toBeNull();
     expect(projectTransformSql).not.toHaveBeenCalled();
     expect(applied).not.toHaveBeenCalled();
     expect(handle.current?.hasUnappliedChanges).toBe(true);
 
-    await act(async () => handle.current?.cancel());
+    await act(async () => handle.current!.cancel());
 
-    expect(container.querySelector('[data-slot="canvas-model-output-inspector"]')).toBeNull();
-    expect(handle.current?.hasUnappliedChanges).toBe(false);
+    expect(container.querySelector(modelInspector)).toBeNull();
+    expect(handle.current!.hasUnappliedChanges).toBe(false);
     expect(applied).not.toHaveBeenCalled();
   });
 });

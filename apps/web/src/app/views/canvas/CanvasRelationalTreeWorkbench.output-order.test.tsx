@@ -96,7 +96,7 @@ async function inspectPassiveJoinOutput({
   expect(rows.map((row) => row.querySelector('dt')?.textContent)).toEqual(
     bindings.map((field) => field.displayName)
   );
-  expect(rows.map((row) => row.querySelector('dd')?.textContent)).toEqual(
+  expect(rows.map((row) => row.querySelector('dd')?.textContent?.split(' · ')[0])).toEqual(
     bindings.map((field) => original.output.fields[field.outputOrdinal]!.type.kind.case)
   );
   expect(output.querySelector('input, select, textarea, button, [draggable="true"]')).toBeNull();
@@ -110,11 +110,11 @@ async function inspectPassiveJoinOutput({
   expect(inspectionMove.defaultPrevented).toBe(false);
   expect(applied).not.toHaveBeenCalled();
   expect(handle.current!.hasUnappliedChanges).toBe(false);
-  const editOutput = inspector().querySelector<HTMLButtonElement>(
+  const edit = inspector().querySelector<HTMLButtonElement>(
     '[data-slot="canvas-relational-edit"]'
   )!;
-  expect(editOutput.textContent).toBe('Edit output');
-  await act(async () => editOutput.click());
+  expect(edit.textContent).toBe('Edit');
+  await act(async () => edit.click());
   expect(
     inspector()
       .querySelector('[data-slot="canvas-operation-output-tab"]')

@@ -10,10 +10,12 @@ import {
   type ConnectedSourceRef,
   type DvtInputBindingsV1,
 } from '@dvt/contracts';
-import type { DvtSubstraitJoinDataType } from '@dvt/postgres-projection';
-import { sourceFieldType } from '@dvt/postgres-projection';
+import { resolvePostgresSourceDataType, sourceFieldType } from '@dvt/postgres-projection';
 export { sourceFieldType } from '@dvt/postgres-projection';
-import type { CanvasDvtCompositionInput } from './canvasDvtCompositionInputCatalog';
+import type {
+  CanvasDvtCompositionField,
+  CanvasDvtCompositionInput,
+} from './canvasDvtCompositionInputCatalog';
 import { createProducerInput, type IndexedRelation } from '@dvt/substrait-analysis';
 
 export type ConnectedRelationSource = Readonly<{
@@ -34,10 +36,14 @@ export type SourceRelationInput<
   source: Source;
   fields: readonly string[];
   fieldIds?: readonly string[];
-  fieldTypes?: readonly (DvtSubstraitJoinDataType | null)[];
+  fieldTypes?: readonly Parameters<typeof sourceFieldType>[0][];
   fieldNullabilities?: readonly boolean[];
   inputBindings?: DvtInputBindingsV1;
 }>;
+
+export function canvasInputSourceType(field: CanvasDvtCompositionField) {
+  return field.joinDataType ?? resolvePostgresSourceDataType(field.dataType);
+}
 
 export function toSourceRelationInput(
   input: CanvasDvtCompositionInput
@@ -46,7 +52,7 @@ export function toSourceRelationInput(
     source: input,
     fields: input.fields.map((field) => field.name),
     fieldIds: input.fields.map((field) => field.id ?? field.name),
-    fieldTypes: input.fields.map((field) => field.joinDataType),
+    fieldTypes: input.fields.map(canvasInputSourceType),
     fieldNullabilities: input.fields.map((field) => field.nullable ?? true),
     ...(input.inputBindings == null ? {} : { inputBindings: input.inputBindings }),
   };

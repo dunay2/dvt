@@ -62,31 +62,42 @@ function extensionProposal(overrides: Record<string, unknown> = {}): Record<stri
 }
 
 describe('DVT Substrait standard-first capability admission', () => {
-  it('preserves previously published capabilities when admitting decimal (#4032)', () => {
+  it('preserves previously published capabilities when admitting decimal and cast', () => {
     const decimalId = buildDvtSubstraitStandardCapabilityId('type', {
       sourceKind: 'core',
       message: 'substrait.Type',
       selector: 'kind.decimal',
     });
-    const previousDecimal = DVT_SUBSTRAIT_STANDARD_CANDIDATES_V1.find(
-      (entry) => entry.entryId === decimalId
-    )!;
+    const castId = buildDvtSubstraitStandardCapabilityId('expression-form', {
+      sourceKind: 'core',
+      message: 'substrait.Expression',
+      selector: 'rex_type.cast',
+    });
+    const admissions = new Map([
+      [decimalId, 'dvt:#4032'],
+      [castId, 'dvt:#4049'],
+    ]);
+    const previousEntries = new Map(
+      DVT_SUBSTRAIT_STANDARD_CANDIDATES_V1.filter((entry) => admissions.has(entry.entryId)).map(
+        (entry) => [entry.entryId, entry]
+      )
+    );
+    expect(previousEntries.size).toBe(admissions.size);
+    for (const [entryId, productUseCaseRef] of admissions) {
+      expect(
+        DVT_SUBSTRAIT_CAPABILITY_CATALOG_V1.entries.find((entry) => entry.entryId === entryId)
+      ).toMatchObject({ profileStatus: 'supported-profile', admission: { productUseCaseRef } });
+    }
     const previous = {
       ...DVT_SUBSTRAIT_CAPABILITY_CATALOG_V1,
-      entries: DVT_SUBSTRAIT_CAPABILITY_CATALOG_V1.entries.map((entry) =>
-        entry.entryId === decimalId ? previousDecimal : entry
+      entries: DVT_SUBSTRAIT_CAPABILITY_CATALOG_V1.entries.map(
+        (entry) => previousEntries.get(entry.entryId) ?? entry
       ),
     };
-    // Retain the original catalog fingerprint for every capability outside the explicit admission.
+    // Reconstruct the catalog before these two admissions without replacing its fingerprint.
     expect(sha256HexUtf8(serializeDvtSubstraitCapabilityCatalogV1(previous))).toBe(
       'f36095bf7065f4bf342e57895b9c0d58de8d76161b0c46943abcc3993a0fed88'
     );
-    expect(
-      DVT_SUBSTRAIT_CAPABILITY_CATALOG_V1.entries.find((entry) => entry.entryId === decimalId)
-    ).toMatchObject({
-      profileStatus: 'supported-profile',
-      admission: { productUseCaseRef: 'dvt:#4032' },
-    });
   });
 
   it.each([

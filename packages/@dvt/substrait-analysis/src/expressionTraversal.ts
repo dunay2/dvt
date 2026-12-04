@@ -1,0 +1,61 @@
+/** Evaluate canonical expression children before their parent without recursive stack growth. */
+import type {
+  Expression,
+  FunctionArgument,
+} from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
+
+import { invalidSchema } from './schemaTypes.js';
+
+export function argumentExpressions(args: readonly FunctionArgument[]): Expression[] {
+  return args.flatMap((argument) =>
+    argument.argType.case === 'value' ? [argument.argType.value] : []
+  );
+}
+
+function childrenOf({ rexType }: Expression): readonly Expression[] {
+  switch (rexType.case) {
+    case 'cast':
+      return [rexType.value.input ?? invalidSchema('Cast operand is missing.')];
+    case 'scalarFunction':
+      return argumentExpressions(rexType.value.arguments);
+    case 'windowFunction':
+      return [
+        ...argumentExpressions(rexType.value.arguments),
+        ...rexType.value.partitions,
+        ...rexType.value.sorts.map(
+          (sort) => sort.expr ?? invalidSchema('Window sort expression is missing.')
+        ),
+      ];
+    case 'nested':
+      if (rexType.value.nestedType.case === 'struct') return rexType.value.nestedType.value.fields;
+      return invalidSchema('Nested constructor is outside the schema profile.');
+    default:
+      return [];
+  }
+}
+
+export function evaluateSubstraitExpression<T>(
+  root: Expression,
+  evaluate: (node: Expression, childValues: readonly T[]) => T
+): T {
+  const results = new Map<Expression, T>();
+  const pending: Array<{ node: Expression; children?: readonly Expression[] }> = [{ node: root }];
+  while (pending.length > 0) {
+    const { node, children } = pending.pop()!;
+    if (results.has(node)) continue;
+    if (children != null) {
+      results.set(
+        node,
+        evaluate(
+          node,
+          children.map((child) => results.get(child)!)
+        )
+      );
+      continue;
+    }
+    const operands = childrenOf(node);
+    pending.push({ node, children: operands });
+    for (const child of [...operands].reverse()) pending.push({ node: child });
+  }
+  return results.get(root)!;
+}

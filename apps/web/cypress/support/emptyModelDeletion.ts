@@ -78,7 +78,7 @@ function visitEmptyModelDeletionCanvas(
   cy.get('#shell-canvas-navigation').click();
   cy.get(
     '[data-slot="canvas-explorer-panel"]:visible [data-slot="canvas-explorer-model-count"]'
-  ).should('have.text', '4');
+  ).should('have.text', '3');
   cy.get(
     `[data-slot="canvas-explorer-panel"]:visible [data-element-id="${scenario.target.id}"]`
   ).should('be.visible');
@@ -87,7 +87,7 @@ function visitEmptyModelDeletionCanvas(
     const fetch = window.fetch.bind(window);
     window.fetch = (...args) => {
       const pending = fetch(...args);
-      if (args[1]?.method === 'PUT' && String(args[0]).includes('/workspace/graph/draft')) {
+      if (args[1]?.method === 'PUT' && readRequestUrl(args[0]).includes('/workspace/graph/draft')) {
         scenario.saveReceipt = pending.then(async (response) => ({
           status: response.status,
           payload: await response.clone().json(),
@@ -96,6 +96,11 @@ function visitEmptyModelDeletionCanvas(
       return pending;
     };
   });
+}
+
+function readRequestUrl(input: RequestInfo | URL): string {
+  if (typeof input === 'string') return input;
+  return 'url' in input ? input.url : input.href;
 }
 
 function deleteEmptyExplorerModel(
@@ -167,7 +172,7 @@ function assertRetainedEmptyModelNeighbors(
 ): void {
   cy.get(
     '[data-slot="canvas-explorer-panel"]:visible [data-slot="canvas-explorer-model-count"]'
-  ).should('have.text', '3');
+  ).should('have.text', '2');
   cy.get(
     `[data-slot="canvas-explorer-panel"]:visible [data-element-id="${scenario.target.id}"]`
   ).should('not.exist');

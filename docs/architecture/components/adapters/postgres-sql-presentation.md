@@ -88,6 +88,13 @@ admission bounds depth and node count. Wrappers disappear, unused output counts
 shrink, and pushdown crosses existing boundaries without creating new ones;
 the engine cannot report a truncated run as complete.
 
+The presentation component compiles input evidence separately from walking the
+syntax. Admission owns SELECT and JOIN scope composition and shares a single
+syntax budget across all nested inputs and predicates. Column binding resolves
+references in the current scope and records them for the rewrite rules.
+Predicate admission verifies operators, literals and casts against the same
+resolution evidence. The scheduler consumes the admitted views in postorder.
+
 PostgreSQL syntax bindings are ephemeral views of the admitted AST, never a
 second DVT semantic IR. Other dialects would be target adapters from canonical
 Substrait with their own native proofs; PostgreSQL rules do not certify Oracle
@@ -154,13 +161,20 @@ projector, Preview, publication hashes and Run SQL remain unchanged.
 
 Resolution keeps every observed column name for lexical binding. A native
 `scalarColumns` subset can additionally mark the fields admitted by the bounded
-primitive profile. R1 resolves against the complete names, then rejects an actual
-physical reference outside that subset before any rewrite, including an unused
-nested output. An unrelated column therefore cannot cause a false rejection or
-be silently hidden from ambiguity checks. Missing subsets preserve the existing
+primitive profile. Manual and external producer SQL require that subset for
+every reference, including unused outputs. Missing subsets preserve the existing
 caller contract that all supplied columns are known scalar inputs. The
 [prospective subset rationale](https://github.com/dunay2/dvt/issues/3786#issuecomment-6921418325)
 records this separation; it adds no SQL type IR or rewrite rule.
+
+For SQL lowered entirely from canonical Substrait, the inspector can compact
+direct projections using the full set of observed columns. Predicate operands
+still require native scalar evidence, including through projection aliases.
+Builtin column casts stay in their original predicate. In this profile the
+shared scheduler fuses and unwraps direct projections without relocating
+predicates. A filtered input to an outer join retains its filter inside the
+input. The stricter profile applies to manual syntax, external producers and
+native view definitions.
 
 The [same-database/opaque-view continuation](https://github.com/dunay2/dvt/issues/3786#issuecomment-6920704890)
 handles compiled dbt references to views. The reader collects only the selected

@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 /** Prove Router consumption precedes the existing Code admission without extra tab state. */
-import { act, StrictMode, useState } from 'react';
+import { act, StrictMode, useState, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { createMemoryRouter, RouterProvider, useBlocker } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
-import { CanvasCodeRouteEntry } from './CanvasCodeRouteEntry';
+import { CanvasCodeRouteEntry, useCanvasModelRouteEntryPending } from './CanvasCodeRouteEntry';
+import { CanvasShellWorkspaceBody } from './CanvasShellWorkspaceComposition';
+import { buildCanvasShellProps } from './CanvasShell.testHarness';
 
 let container: HTMLDivElement;
 let root: Root;
@@ -29,6 +31,7 @@ async function mountEntry({
   blocked = false,
   strict = false,
   onOpen = vi.fn(async () => true),
+  children = null as ReactNode,
 } = {}): Promise<{
   router: ReturnType<typeof createMemoryRouter>;
   onOpen: Mock<() => Promise<boolean>>;
@@ -41,7 +44,11 @@ async function mountEntry({
     const [owner, setOwner] = useState(ownerKey);
     changeOwner = setOwner;
     observedBlocker = useBlocker(blocked);
-    return <CanvasCodeRouteEntry ownerKey={owner} modelOwnerKey={modelOwnerKey} onOpen={onOpen} />;
+    return (
+      <CanvasCodeRouteEntry ownerKey={owner} modelOwnerKey={modelOwnerKey} onOpen={onOpen}>
+        {children}
+      </CanvasCodeRouteEntry>
+    );
   }
   const router = createMemoryRouter([{ path: '/canvas', element: <Route /> }], {
     initialEntries: [
@@ -73,6 +80,35 @@ async function mountEntry({
 }
 
 describe('Canvas Code route entry', () => {
+  it('retains the same Canvas viewport through a rejected semantic entry', async () => {
+    const { layout, panels } = buildCanvasShellProps();
+    function Workspace(): JSX.Element {
+      const modelEntryPending = useCanvasModelRouteEntryPending();
+      return (
+        <CanvasShellWorkspaceBody
+          layout={layout}
+          panels={panels}
+          codeVisible={false}
+          modelEntryPending={modelEntryPending}
+          viewport={<button data-testid="retained-viewport">Canvas viewport</button>}
+        />
+      );
+    }
+    const mounted = await mountEntry({
+      state: null,
+      onOpen: vi.fn(async () => false),
+      children: <Workspace />,
+    });
+    const viewport = container.querySelector('[data-testid="retained-viewport"]')!;
+    expect(viewport).not.toBeNull();
+    await act(async () => {
+      await mounted.router.navigate('/canvas', { state: { canvasWorkbench: 'semantic' } });
+    });
+    expect(mounted.onOpen).toHaveBeenCalledExactlyOnceWith('semantic');
+    expect(container.querySelector('[data-testid="retained-viewport"]')).toBe(viewport);
+    expect(viewport.closest('[inert]')).toBeNull();
+  });
+
   it.each(['semantic', 'sql'])(
     'consumes %s through the active Model catalog owner',
     async (view) => {

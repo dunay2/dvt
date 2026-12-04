@@ -10,7 +10,7 @@ import type { SubstraitDocument } from '@dvt/substrait-analysis';
 import { DvtSubstraitJoinPredicateEditors } from './DvtSubstraitJoinPredicateEditors';
 import { useSelectedJoin } from './useSelectedJoin';
 import { CanvasJoinTypeProperties } from './CanvasJoinTypeProperties';
-import { useEffect, useRef, useState } from 'react';
+import { useState, type SetStateAction } from 'react';
 import type { ConditionDraft } from './join-condition/conditionDraft';
 import { hasPendingConditionDraft } from './SemanticWorkbenchJoinConditionEditor';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
@@ -20,8 +20,42 @@ import {
   CanvasJoinPredicateFormula,
   type JoinPredicateFormulaDraft,
 } from './CanvasJoinPredicateFormulaController';
+import { useJoinDraftPending } from './join-condition/useJoinDraftPending';
 
 type ComparisonDraft = Readonly<{ revision: number; condition: ConditionDraft }>;
+type Drafts = Readonly<Record<string, ComparisonDraft | null>>;
+
+function updateComparison(
+  current: Drafts,
+  relationId: string,
+  revision: number,
+  update: SetStateAction<ConditionDraft | null>
+): Drafts {
+  const previous = current[relationId];
+  const condition = typeof update === 'function' ? update(previous?.condition ?? null) : update;
+  return {
+    ...current,
+    [relationId]:
+      condition == null ? null : { revision: previous?.revision ?? revision, condition },
+  };
+}
+
+function useComparisonDrafts(relationId: string | null) {
+  const [drafts, setDrafts] = useState<Drafts>({});
+  const current = relationId == null ? null : drafts[relationId];
+  const pending = Object.values(drafts).some((draft) =>
+    hasPendingConditionDraft(draft?.condition ?? null)
+  );
+  return { current, pending, setDrafts };
+}
+
+function comparisonIsStale(draft: ComparisonDraft | null | undefined, revision: number): boolean {
+  return draft != null && draft.revision !== revision;
+}
+
+function formulaForRelation(draft: JoinPredicateFormulaDraft | null, relationId: string) {
+  return draft?.relationId === relationId ? draft : null;
+}
 
 export function CanvasRelationalTreeJoinEditor({
   copy,
@@ -37,23 +71,17 @@ export function CanvasRelationalTreeJoinEditor({
   disabled?: boolean;
 }>): JSX.Element | null {
   const selected = useSelectedJoin(selectedRelationId);
-  const [drafts, setDrafts] = useState<Readonly<Record<string, ComparisonDraft | null>>>({});
+  const {
+    current: comparisonDraft,
+    pending: pendingComparisons,
+    setDrafts,
+  } = useComparisonDrafts(selectedRelationId);
   const [formulaDraft, setFormulaDraft] = useState<JoinPredicateFormulaDraft | null>(null);
   const language = useApplicationLanguageStore((state) => state.language);
   const semanticCopy = resolveCanvasSemanticEditorCopy(language);
-  const pendingComparisons = Object.values(drafts).some((draft) =>
-    hasPendingConditionDraft(draft?.condition ?? null)
-  );
-  const pending = formulaDraft != null || pendingComparisons;
-  const callback = useRef(onPendingConditionChange);
-  callback.current = onPendingConditionChange;
-  useEffect(() => {
-    callback.current?.(pending);
-    return () => callback.current?.(false);
-  }, [pending]);
+  useJoinDraftPending(formulaDraft != null || pendingComparisons, onPendingConditionChange);
   if (selected == null) return null;
-  const comparisonDraft = drafts[selected.relationId];
-  const stale = comparisonDraft != null && comparisonDraft.revision !== selected.revision;
+  const stale = comparisonIsStale(comparisonDraft, selected.revision);
   return (
     <div className={styles.editor}>
       {stale ? <p role="alert">{semanticCopy.derivedOutput.stale}</p> : null}
@@ -65,38 +93,27 @@ export function CanvasRelationalTreeJoinEditor({
       />
       <CanvasJoinPredicateFormula
         selected={selected}
-        draft={formulaDraft?.relationId === selected.relationId ? formulaDraft : null}
+        draft={formulaForRelation(formulaDraft, selected.relationId)}
         onDraftChange={setFormulaDraft}
         onChange={onChange}
         disabled={disabled}
         editBlocked={stale || pendingComparisons}
         onAccepted={() => setDrafts((current) => ({ ...current, [selected.relationId]: null }))}
       >
-        {(onEditFormula, formulaDisabled) => (
+        {(onEditFormula, formulaDisabled, pairFormula) => (
           <DvtSubstraitJoinPredicateEditors
             selected={selected}
             disabled={disabled}
             saveBlocked={stale}
             onEditFormula={onEditFormula}
+            pairFormula={pairFormula}
             formulaDisabled={formulaDisabled || stale}
             onChange={onChange}
             draft={comparisonDraft?.condition ?? null}
             onDraftChange={(update) =>
-              setDrafts((current) => {
-                const previous = current[selected.relationId];
-                const condition =
-                  typeof update === 'function' ? update(previous?.condition ?? null) : update;
-                return {
-                  ...current,
-                  [selected.relationId]:
-                    condition == null
-                      ? null
-                      : {
-                          revision: previous?.revision ?? selected.revision,
-                          condition,
-                        },
-                };
-              })
+              setDrafts((current) =>
+                updateComparison(current, selected.relationId, selected.revision, update)
+              )
             }
           />
         )}

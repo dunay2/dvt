@@ -92,9 +92,31 @@ acceptance and persistence.
 The type icon on a configured JOIN opens its eligible types. Choosing LEFT or
 RIGHT preserves the identity and order of both inputs. The icon and the
 Properties selector share `ConfigureCanvasDvtNode` and its output-field checks.
+The Properties selector highlights the current type. The Output tab indicates
+which columns allow nulls using the derived schema of the selected relation.
+One Edit action opens the entire JOIN draft from any inspector tab. The selected
+tab stays active. During editing, SQL explains that generation requires Apply.
 Apply saves the working copy through `SaveWorkspaceGraphDraft`. Cancel restores
 the original type. Read-only cards and incomplete JOINs keep a passive icon.
 Keyboard focus on the type control is independent of card selection and drag.
+
+On a configured JOIN, the conditions panel opens the column pairing editor in
+the same inspector. Each input has a searchable list of all its field bindings
+and their types. Comparison admission runs after discovery. Selecting both sides
+by keyboard or dropping a field on the opposite list opens a local comparison
+with the same FieldIds. A drag belongs to the current editor instance and revision.
+PostgreSQL pairs can offer an explicit conversion of either side between text,
+integer and bigint when the selected direction is supported. Choosing a side
+opens the formula with the existing predicate and the new comparison grouped.
+
+```text
+JOIN Properties -> open column pairing -> search and pair input fields
+  -> comparison or explicit cast of one operand -> canonical Substrait predicate
+  -> PostgreSQL projection of the validated ON expression
+  -> ConfigureCanvasDvtNode -> Model Apply -> SaveWorkspaceGraphDraft
+```
+
+The existing Output and SQL tabs keep their own commands and query scope.
 
 A pending JOIN with a diagnosed blocker exposes a warning on its card. The
 card and Properties read the same diagnosis for the current draft. Activating
@@ -105,8 +127,9 @@ existing staged connection command. Its free port accepts a replacement through
 the usual connection controls and the draft retains its explicit Apply/Cancel.
 Configure condition appears above the input cards. When there is no suggested
 comparison, it opens the available authoring choices. Compare columns shows
-the current fields and types on both sides and explains a specific comparison
-failure. When two mapped inputs share an admitted connection, Edit condition
+the current fields and types on both sides through the same pairing surface
+and explains why the chosen pair cannot configure the draft. When two mapped
+inputs share an admitted connection, Edit condition
 as formula opens the shared formula editor. Cancel returns to the choices and
 the disclosure stays open while a formula is being edited.
 
@@ -118,9 +141,12 @@ and the editor offers insertion and completion for admitted fields.
 The pending operation header uses the compact inspector typography and
 displays its status badge to the right of the operation name.
 
-The formula heading can widen the Properties inspector into the graph and
-restore its usual width. Resizing keeps the same formula buffer and writes
-nothing to the Model. The wider layout follows the visible formula editor.
+The formula heading can widen the Properties inspector up to the edge of its
+graph container. The Explorer and the application rail are sibling surfaces.
+Restoring the usual width keeps the same formula buffer. At the wider size the
+formula uses the left two thirds and its field and function palette sits on the
+right. The validated ON expression has a read-only PostgreSQL projection.
+Conversions that can reject a data value report the execution behaviour.
 
 ```text
 Connected inputs -> suggested comparison -> configured JOIN editor

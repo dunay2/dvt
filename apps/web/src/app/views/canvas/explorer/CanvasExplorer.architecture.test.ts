@@ -6,6 +6,7 @@ import { inspectEmbeddedComponentStyles } from '../../../../testing/embeddedComp
 import frame from './CanvasExplorer.tsx?raw';
 import template from './CanvasExplorer.templates.tsx?raw';
 import projectCatalogue from './CanvasExplorerCatalog.templates.tsx?raw';
+import resourceRows from './CanvasExplorerResourceRows.tsx?raw';
 import contracts from './CanvasExplorer.types.ts?raw';
 import list from './CanvasExplorerList.tsx?raw';
 import connections from './CanvasExplorerConnections.tsx?raw';
@@ -47,7 +48,13 @@ describe('Canvas explorer ownership', () => {
     const declared = new Set(
       Array.from(explorerStyles.matchAll(/\.([a-zA-Z_][\w-]*)/g), (match) => match[1])
     );
-    for (const consumer of [template, projectCatalogue, catalogueTemplate, connections]) {
+    for (const consumer of [
+      template,
+      projectCatalogue,
+      resourceRows,
+      catalogueTemplate,
+      connections,
+    ]) {
       expect(inspectEmbeddedComponentStyles(consumer)).toEqual([]);
       for (const match of consumer.matchAll(/styles\.([a-zA-Z_][\w]*)/g)) {
         expect(declared.has(match[1]!), `Live shared class ${match[1]} must be declared`).toBe(
@@ -80,7 +87,7 @@ describe('Canvas explorer ownership', () => {
 
   it('keeps topology writes and domain/provider decisions out of shared presentation', () => {
     // Opening or hiding Elements must not become a second path for editing the graph.
-    for (const source of [frame, template, projectCatalogue, list]) {
+    for (const source of [frame, template, projectCatalogue, resourceRows, list]) {
       expect(source).not.toMatch(
         /fetch\(|\.occurrences|setNodes|addNode|applyDvt|postgres|dbt|zustand/
       );
@@ -107,7 +114,7 @@ describe('Canvas explorer ownership', () => {
 
   it('keeps shared connection acquisition and graph writes outside catalogue presentation', () => {
     // GH-3765: the sidebar must consume the shared scoped query, never create a competing cache/provider rail.
-    for (const source of [list, projectCatalogue, connections]) {
+    for (const source of [list, projectCatalogue, resourceRows, connections]) {
       expect(source).not.toMatch(
         /fetch\(|useQuery\(|useMutation\(|listWarehouseConnections\(|credentialRef|setNodes|addNode/
       );

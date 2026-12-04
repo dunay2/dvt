@@ -174,6 +174,13 @@ const SUPPORTED_CAPABILITY_GROUPS: readonly SupportedCapabilityGroup[] = [
     visualExposure: { status: 'exposed' },
   },
   {
+    entryIds: [standardId('expression-form', 'substrait.Expression', 'rex_type.cast')],
+    useCaseRefs: ['dvt:#4049'],
+    proofRef: 'packages/@dvt/postgres-projection/test/relationalScalarCast.test.ts',
+    targetConformance: [{ targetId: 'postgres', status: 'mapped' }],
+    visualExposure: { status: 'exposed' },
+  },
+  {
     entryIds: [LOWER_ID],
     useCaseRefs: ['dvt:#2598', 'dvt:#2827'],
     proofRef: 'docs/evidence/ED-20260902-transform-function-alias-authoring.md',

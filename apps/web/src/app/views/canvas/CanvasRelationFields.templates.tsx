@@ -5,7 +5,7 @@ export function CanvasRelationFieldsTemplate({
   error,
   label,
 }: Readonly<{
-  fields: readonly Readonly<{ id: string; name: string; type: string | undefined }>[];
+  fields: readonly Readonly<{ id: string; name: string; type: string }>[];
   loading: boolean;
   error: string | null;
   label: string;
@@ -26,7 +26,7 @@ export function CanvasRelationFieldsTemplate({
               className="flex justify-between gap-3 border-b border-(--border-subtle) py-2"
             >
               <dt className="truncate">{field.name}</dt>
-              <dd className="text-(--text-muted)">{field.type}</dd>
+              <dd className="shrink-0 text-(--text-muted)">{field.type}</dd>
             </div>
           ))}
         </dl>

@@ -68,7 +68,8 @@ describe('Canvas happy path remains writable after create/save', () => {
     ];
     stubE2eApi('GET', '/workspace/warehouse/connections', () => ({ body: warehouseConnections }));
   });
-  it('keeps Source models in one searchable catalog and metadata disclosure separate from placement', () => {
+  it('groups Sources and Models in one searchable catalog with compact rows', () => {
+    cy.viewport(900, 850);
     seedCatalogModels(initialDraft);
     visitWorkbenchCanvas('es');
     assertCatalogFacets();

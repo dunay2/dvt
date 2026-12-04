@@ -519,12 +519,7 @@ export type CanvasViewCopy = {
   readonly inspectorDvtSubstraitRightAntiJoinAction: string;
   readonly inspectorDvtSubstraitCrossJoinAction: string;
   readonly inspectorDvtSubstraitJoinTypeLabel: string;
-  readonly inspectorDvtSubstraitJoinTypeImpactHint: string;
-  readonly inspectorDvtSubstraitLeftJoinRolesHint: string;
-  readonly inspectorDvtSubstraitRightJoinRolesHint: string;
-  readonly inspectorDvtSubstraitFullOuterJoinRolesHint: string;
-  readonly inspectorDvtSubstraitLeftFilteringJoinRolesHint: string;
-  readonly inspectorDvtSubstraitRightFilteringJoinRolesHint: string;
+  readonly inspectorOutputAllowsNullLabel: string;
   readonly inspectorDvtSubstraitAppendInputTitle: string;
   readonly inspectorDvtSubstraitExistingFieldLabel: string;
   readonly inspectorDvtSubstraitConnectedFieldLabel: string;

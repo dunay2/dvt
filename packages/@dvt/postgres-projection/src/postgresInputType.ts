@@ -6,12 +6,27 @@ import {
 } from '@buf/substrait_substrait.bufbuild_es/substrait/type_pb.js';
 import { create } from '@bufbuild/protobuf';
 
-import {
-  STRING_DATA_TYPES,
-  TIMESTAMPTZ_DATA_TYPES,
-  normalizeProjectionDataType,
-} from './substraitColumnFunctionCatalog.js';
 import type { DvtSubstraitJoinDataType } from './substraitJoinReadModel.js';
+
+export const STRING_DATA_TYPES = new Set([
+  'text',
+  'string',
+  'varchar',
+  'character varying',
+  'char',
+  'character',
+  'bpchar',
+]);
+
+export const TIMESTAMPTZ_DATA_TYPES = new Set([
+  'timestamp with time zone',
+  'timestamptz',
+  'timestamp_tz',
+]);
+
+export function normalizeProjectionDataType(dataType: unknown): string {
+  return typeof dataType === 'string' ? dataType.trim().toLowerCase().replaceAll(/\s+/g, ' ') : '';
+}
 
 type PostgresSourceDataType = DvtSubstraitJoinDataType | 'i32';
 

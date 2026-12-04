@@ -168,13 +168,23 @@ describe.skipIf(adminUrl === undefined)('Native readable SQL inspection', () => 
     });
   });
 
-  it('retains a complete view with an unused volatile expression', async () => {
-    await client.query(
-      'create view public.volatile_orders as select order_id,client_id,random() as unused from raw.orders'
-    );
-    const parsed = await parsePostgresTransformSqlStructure(
-      'select order_id,client_id from public.volatile_orders'
-    );
+  it.each([
+    {
+      barrier: 'a complete view with an unused volatile expression',
+      setup:
+        'create view public.volatile_orders as select order_id,client_id,random() as unused from raw.orders',
+      sql: 'select order_id,client_id from public.volatile_orders',
+      retainedSql: 'public.volatile_orders',
+    },
+    {
+      barrier: 'a referenced non-primitive column before pruning an unused producer output',
+      setup: 'alter table raw.orders add column order_date date',
+      sql: 'select order_id,client_id,order_date as unused from raw.orders',
+      retainedSql: 'order_date',
+    },
+  ])('retains $barrier', async ({ setup, sql, retainedSql }) => {
+    await client.query(setup);
+    const parsed = await parsePostgresTransformSqlStructure(sql);
     if (parsed.status !== 'valid') throw new Error('Expected valid SELECT.');
     const f = presentationFixture(lease.url, parsed.ast);
     const result = await f.query.execute({ ...f.request, presentation: 'readable' }, f.context);
@@ -182,21 +192,48 @@ describe.skipIf(adminUrl === undefined)('Native readable SQL inspection', () => 
       status: 'retained',
       diagnostic: { code: 'unsupported_shape' },
     });
-    expect(result.sql).toContain('public.volatile_orders');
+    expect(result.sql).toContain(retainedSql);
   });
-  it('retains a referenced non-primitive column before pruning an unused producer output', async () => {
-    await client.query('alter table raw.orders add column order_date date');
-    const parsed = await parsePostgresTransformSqlStructure(
-      'select order_id,client_id,order_date as unused from raw.orders'
+
+  it('compacts a canonical JOIN carrying dates while preserving row cast results and errors', async () => {
+    await seedSqlReadDataset(client, sqlReadDatasets[0]!);
+    await client.query(`
+      alter table raw.orders add column order_date date;
+      insert into raw.orders (order_id, order_date)
+        values ('2', date '2025-01-03'), ('2', date '2025-01-03'), ('4', null);
+      insert into raw.items (value) values (2), (2), (null)
+    `);
+    const sql = `select q.day, q.value from (
+      select o.order_date as day, i.value
+      from (select order_id, order_date from raw.orders) o
+      left join (select value from raw.items) i on o.order_id::bigint = i.value
+    ) q`;
+    const parsed = await parsePostgresTransformSqlStructure(sql);
+    if (parsed.status !== 'valid') throw new Error('Expected generated SQL fixture to parse.');
+    const f = presentationFixture(lease.url);
+    const result = await f.presentation.execute(
+      {
+        scope: { tenantId: 'tenant', projectId: 'project', environmentId: 'dev' },
+        connectionRef: f.externalProducers.values().next().value!.connection,
+        ast: parsed.ast,
+        sql,
+        generatedFromSubstrait: true,
+      },
+      f.context
     );
-    if (parsed.status !== 'valid') throw new Error('Expected valid SELECT.');
-    const f = presentationFixture(lease.url, parsed.ast);
-    const result = await f.query.execute({ ...f.request, presentation: 'readable' }, f.context);
-    expect(result.presentation).toMatchObject({
-      status: 'retained',
-      diagnostic: { code: 'unsupported_shape' },
+    if (result.status !== 'rewritten') throw new Error(JSON.stringify(result));
+    expect(result.sql.match(/\bselect\b/gi)).toHaveLength(1);
+    expect(result.sql).toMatch(/LEFT JOIN raw\.items AS i ON CAST\(o\.order_id AS bigint\)/i);
+    expect(await comparePostgresSql(client, sql, result.sql)).toEqual({
+      equivalent: true,
+      reason: 'equal',
+      differences: 0,
     });
-    expect(result.sql).toContain('order_date');
+    expect((await client.query(result.sql)).rowCount).toBe(5);
+    await client.query("insert into raw.orders (order_id) values ('invalid')");
+    for (const statement of [sql, result.sql]) {
+      await expect(client.query(statement)).rejects.toMatchObject({ code: '22P02' });
+    }
   });
 
   it('retains security-barrier views, missing addresses and row-security tables without partial evidence', async () => {

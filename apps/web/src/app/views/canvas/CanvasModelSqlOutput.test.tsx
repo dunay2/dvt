@@ -110,9 +110,10 @@ describe('Model Output SQL inspection', () => {
     render(binding, { editing: true });
     expect(container.querySelector('pre')).toBeNull();
     expect(container.querySelector('[data-slot="canvas-model-sql-output"]')).toBeNull();
+    expect(container.querySelector('[data-slot="canvas-operation-sql-editing"]')).not.toBeNull();
     expect(
       container
-        .querySelector('[data-slot="canvas-operation-output-tab"]')
+        .querySelector('[data-slot="canvas-operation-sql-tab"]')
         ?.getAttribute('aria-selected')
     ).toBe('true');
   });

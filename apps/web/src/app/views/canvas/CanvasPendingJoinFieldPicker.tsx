@@ -6,6 +6,9 @@ import type { resolveCanvasSemanticEditorCopy } from './canvasSemanticEditorCopy
 import type { CanvasStagedJoinField } from './canvasStagedCompositionConfiguration';
 import type { CanvasStagedJoinFormula } from './canvasStagedJoinFormula';
 import { focusAfterCanvasNavigation } from './useCanvasWorkbenchFocus';
+import { JoinPairFields } from './join-condition/JoinPairFields';
+import { useJoinConditionCopy } from './join-condition/copy';
+import { joinPairChoices } from './join-condition/joinPairConversion';
 import styles from './CanvasStagedOperationInspector.module.css';
 
 type FieldCopy = ReturnType<typeof resolveCanvasSemanticEditorCopy>['joinRecovery'];
@@ -26,98 +29,53 @@ function incompatiblePairMessage(
   );
 }
 
-function JoinFieldChoice({
-  id,
-  label,
-  fields,
-  selected,
-  onChange,
-  copy,
-}: Readonly<{
-  id: string;
-  label: string;
-  fields: readonly CanvasStagedJoinField[];
-  selected: string;
-  onChange: (fieldId: string) => void;
-  copy: FieldCopy;
-}>): JSX.Element {
-  return (
-    <label className={styles.fieldChoice}>
-      {label}
-      <select
-        id={id}
-        data-slot="canvas-staged-join-field"
-        className={styles.fieldSelect}
-        value={selected}
-        onChange={(event) => onChange(event.currentTarget.value)}
-      >
-        <option value="">{copy.chooseField}</option>
-        {fields.map((field) => (
-          <option key={field.id} value={field.id}>
-            {fieldLabel(field, copy)}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
-
 export function CanvasPendingJoinFieldPicker({
-  fields: [leftFields = [], rightFields = []],
+  fields,
   copy,
+  formula,
+  onChoose,
 }: Readonly<{
   fields: readonly (readonly CanvasStagedJoinField[])[];
   copy: FieldCopy;
+  formula?: CanvasStagedJoinFormula;
+  onChoose?: (formula: string) => void;
 }>): JSX.Element {
-  const id = useId();
-  const [open, setOpen] = useState(false);
-  const [leftId, setLeftId] = useState('');
-  const [rightId, setRightId] = useState('');
-  const left = leftFields.find((field) => field.id === leftId);
-  const right = rightFields.find((field) => field.id === rightId);
-  const message =
-    left == null || right == null
-      ? copy.chooseFieldsHint
-      : incompatiblePairMessage(left, right, copy);
+  const { pairing } = useJoinConditionCopy();
+  const entries = fields.flatMap((side, inputIndex) =>
+    side.map((field) => ({
+      ...field,
+      fieldId: field.id,
+      label: field.name,
+      dataType: field.dataType ?? copy.unknownType,
+      inputIndex,
+    }))
+  );
+  const formulaField = (fieldId: string, inputIndex: number) =>
+    formula?.fields.find((field) => field.fieldId === fieldId && field.inputIndex === inputIndex);
+  const revisionKey = JSON.stringify([entries, formula?.references]);
   return (
-    <>
-      <Button
-        type="button"
-        size="sm"
-        variant="ghost"
-        className="text-xs"
-        data-slot="canvas-pending-join-compare-columns"
-        aria-expanded={open}
-        aria-controls={open ? id : undefined}
-        onClick={() => {
-          setOpen(!open);
-          if (!open) focusAfterCanvasNavigation(`[id="${id}-left"]`);
-        }}
-      >
-        {copy.compareColumns}
-      </Button>
-      {open ? (
-        <div id={id} className={styles.fieldPicker}>
-          <JoinFieldChoice
-            id={`${id}-left`}
-            label={copy.leftField}
-            fields={leftFields}
-            selected={left?.id ?? ''}
-            onChange={setLeftId}
-            copy={copy}
-          />
-          <JoinFieldChoice
-            id={`${id}-right`}
-            label={copy.rightField}
-            fields={rightFields}
-            selected={right?.id ?? ''}
-            onChange={setRightId}
-            copy={copy}
-          />
-          <p role="status">{message}</p>
-        </div>
-      ) : null}
-    </>
+    <JoinPairFields
+      key={revisionKey}
+      copy={{ ...pairing, open: copy.compareColumns }}
+      fields={entries}
+      inputIds={['left', 'right']}
+      revision={0}
+      toggleSlot="canvas-pending-join-compare-columns"
+      onChoose={onChoose}
+      onPair={(left, right) => {
+        const choices = joinPairChoices(
+          formulaField(left.id, 0),
+          formulaField(right.id, 1),
+          formula?.provider
+        );
+        return {
+          message: choices.some((choice) => choice.side == null)
+            ? ''
+            : incompatiblePairMessage(left, right, copy),
+          choices,
+        };
+      }}
+    />
   );
 }
 
@@ -141,6 +99,30 @@ export function CanvasPendingJoinConfiguration({
   const id = useId();
   const [open, setOpen] = useState(false);
   const [formulaPending, setFormulaPending] = useState(false);
+  const columns = (onChoose?: (formula: string) => void) => {
+    if (fields != null)
+      return (
+        <CanvasPendingJoinFieldPicker
+          fields={fields}
+          copy={copy.joinRecovery}
+          formula={formula ?? undefined}
+          onChoose={onChoose}
+        />
+      );
+    if (onCompareColumns == null) return null;
+    return (
+      <Button
+        type="button"
+        size="sm"
+        variant="ghost"
+        className="text-xs"
+        data-slot="canvas-pending-join-compare-columns"
+        onClick={onCompareColumns}
+      >
+        {copy.joinRecovery.compareColumns}
+      </Button>
+    );
+  };
   return (
     <>
       <Button
@@ -154,29 +136,13 @@ export function CanvasPendingJoinConfiguration({
         disabled={formulaPending}
         onClick={() => {
           setOpen(!open);
-          if (!open) focusAfterCanvasNavigation(`[id="${id}"] button`);
+          if (!open) focusAfterCanvasNavigation(`[id="${id}"] :is(button, summary)`);
         }}
       >
         {action}
       </Button>
       {open ? (
         <div id={id} className={styles.conditionChoices}>
-          <div hidden={formulaPending}>
-            {fields != null ? (
-              <CanvasPendingJoinFieldPicker fields={fields} copy={copy.joinRecovery} />
-            ) : onCompareColumns != null ? (
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                className="text-xs"
-                data-slot="canvas-pending-join-compare-columns"
-                onClick={onCompareColumns}
-              >
-                {copy.joinRecovery.compareColumns}
-              </Button>
-            ) : null}
-          </div>
           {formula != null ? (
             <CanvasPendingJoinFormula
               scope={formula}
@@ -187,8 +153,12 @@ export function CanvasPendingJoinConfiguration({
                 onPendingChange(pending);
               }}
               onUpdate={onUpdate}
-            />
-          ) : null}
+            >
+              {columns}
+            </CanvasPendingJoinFormula>
+          ) : (
+            columns()
+          )}
         </div>
       ) : null}
     </>

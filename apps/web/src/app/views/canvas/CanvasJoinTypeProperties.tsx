@@ -1,5 +1,4 @@
 /** JOIN type presentation uses output-impact facts, never speculative command execution. */
-import { JoinRel_JoinType } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
 import type { SubstraitDocument } from '@dvt/substrait-analysis';
 import type { DvtSubstraitJoinType } from '@dvt/postgres-projection';
 import type { SelectedJoin } from './canvasSelectedJoin';
@@ -20,16 +19,6 @@ export function CanvasJoinTypeProperties({
   const command = useCanvasJoinTypeControl(selected, copy, onChange);
   const { choices } = command;
   if (choices.length === 0) return null;
-  const unavailable = choices.some((choice) => choice.disabled);
-  const roles: Partial<Record<JoinRel_JoinType, string>> = {
-    [JoinRel_JoinType.LEFT]: copy.inspectorDvtSubstraitLeftJoinRolesHint,
-    [JoinRel_JoinType.RIGHT]: copy.inspectorDvtSubstraitRightJoinRolesHint,
-    [JoinRel_JoinType.OUTER]: copy.inspectorDvtSubstraitFullOuterJoinRolesHint,
-    [JoinRel_JoinType.LEFT_SEMI]: copy.inspectorDvtSubstraitLeftFilteringJoinRolesHint,
-    [JoinRel_JoinType.LEFT_ANTI]: copy.inspectorDvtSubstraitLeftFilteringJoinRolesHint,
-    [JoinRel_JoinType.RIGHT_SEMI]: copy.inspectorDvtSubstraitRightFilteringJoinRolesHint,
-    [JoinRel_JoinType.RIGHT_ANTI]: copy.inspectorDvtSubstraitRightFilteringJoinRolesHint,
-  };
   return (
     <div className="mb-3 space-y-2 border-b border-(--border-subtle) pb-2">
       <label className="block space-y-1 text-[11px] text-(--text-muted)">
@@ -38,29 +27,24 @@ export function CanvasJoinTypeProperties({
           data-slot="canvas-relational-tree-join-type"
           value={selected.type}
           disabled={disabled || command.state === 'busy'}
-          className="h-8 w-full rounded border border-(--border-subtle) bg-(--surface-subtle) px-2 text-xs"
+          className="h-8 w-full rounded border border-(--border-subtle) bg-(--surface-subtle) px-2 text-xs font-medium text-(--primary)"
           onChange={(event) => {
             const joinType = Number(event.currentTarget.value) as DvtSubstraitJoinType;
             void command.select(joinType);
           }}
         >
           {choices.map((choice) => (
-            <option key={choice.type} value={choice.type} disabled={choice.disabled}>
+            <option
+              key={choice.type}
+              value={choice.type}
+              disabled={choice.disabled}
+              className="bg-(--surface-subtle) text-(--text-default)"
+            >
               {choice.label}
             </option>
           ))}
         </select>
-        {unavailable ? (
-          <span data-slot="canvas-relational-tree-join-type-impact">
-            {copy.inspectorDvtSubstraitJoinTypeImpactHint}
-          </span>
-        ) : null}
       </label>
-      {roles[selected.type] == null ? null : (
-        <p data-slot="canvas-relational-tree-join-roles" className="text-xs">
-          {roles[selected.type]}
-        </p>
-      )}
       {command.state === 'error' ? (
         <p role="alert">{copy.inspectorDvtRelationalUnavailable}</p>
       ) : null}
