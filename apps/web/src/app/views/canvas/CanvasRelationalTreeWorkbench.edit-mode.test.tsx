@@ -22,6 +22,7 @@ describe('explicit relational editing', () => {
     { operator: 'read', tab: 'output' },
     { operator: 'join', tab: 'output' },
     { operator: 'join', tab: 'tree' },
+    { operator: 'join', tab: 'sql' },
   ])('keeps $operator $tab selected through Edit and Cancel', async ({ operator, tab }) => {
     const tabSelector = `[data-slot="canvas-operation-${tab}-tab"]`;
     const visibleTabSelector = `[data-canvas-inspector="true"]:not([hidden]) ${tabSelector}`;
@@ -55,7 +56,7 @@ describe('explicit relational editing', () => {
     const edit = inspector!.querySelector<HTMLButtonElement>(
       '[data-slot="canvas-relational-edit"]'
     );
-    expect(edit).not.toBeNull();
+    expect(edit?.textContent).toBe('Edit');
     await act(async () =>
       fireEvent.mouseDown(inspector!.querySelector(tabSelector)!, { button: 0 })
     );

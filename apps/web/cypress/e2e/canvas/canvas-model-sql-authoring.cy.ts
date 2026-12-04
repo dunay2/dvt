@@ -395,7 +395,9 @@ function assertPendingOutputIsNotSaved(): void {
   );
   cy.get(
     '[data-slot="canvas-model-output-inspector"] [data-slot="canvas-operation-sql-tab"]'
-  ).should('be.disabled');
+  ).click();
+  cy.get('[data-slot="canvas-operation-sql-editing"]').should('be.visible');
+  cy.get('[data-slot="canvas-model-sql-generate"]').should('not.exist');
   cy.get(
     '[data-slot="canvas-model-output-inspector"] [data-slot="canvas-relational-collapse"]'
   ).click();

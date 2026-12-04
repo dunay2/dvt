@@ -9,7 +9,7 @@ import { createPendingSourceOccurrence } from './relational-source-occurrence/pe
 import { createSourceDocument } from './canvasSourceDocument';
 
 describe('compose source occurrence with a transformed result', () => {
-  it('retains unbound catalogue fields without guessing types or losing physical identity', () => {
+  it('binds PostgreSQL integer without guessing unsupported types or losing field identity', () => {
     const input = {
       ...source('orders'),
       fields: [
@@ -22,7 +22,7 @@ describe('compose source occurrence with a transformed result', () => {
     const schemas = deriveSubstraitSchemas(createSourceDocument([read], read));
     expect(
       schemas.schemas.get(read.binding.relationId)?.map((field) => field.type.kind.case)
-    ).toEqual(['unbound', 'unbound', 'string']);
+    ).toEqual(['i32', 'unbound', 'string']);
     expect(read.binding.sourceRef).toEqual(input.sourceRef);
     expect(read.fields.map((field) => field.displayName)).toEqual(
       input.fields.map((field) => field.name)

@@ -31,8 +31,7 @@ function tabChoices(props: Props) {
     {
       value: 'sql',
       label: props.copy.sql,
-      visible: props.sqlOutput != null,
-      hint: props.sqlBlockedHint,
+      visible: props.sqlOutput != null || props.sqlBlockedHint != null,
     },
   ].filter((tab) => tab.visible);
 }
@@ -69,14 +68,12 @@ export function CanvasOperationInspectorPanels(props: Props): JSX.Element {
         aria-label={props.title}
         className="workspace-navigation-tabs border-b border-(--border-subtle)"
       >
-        {tabChoices(props).map(({ value, label, hint }) => (
+        {tabChoices(props).map(({ value, label }) => (
           <TabsTrigger
             key={value}
             value={value}
             data-slot={`canvas-operation-${value}-tab`}
             className="workspace-navigation-tab"
-            disabled={hint != null}
-            title={hint}
           >
             {label}
           </TabsTrigger>
@@ -97,9 +94,13 @@ export function CanvasOperationInspectorPanels(props: Props): JSX.Element {
         ) : null}
       </TabsContent>
       <OutputPanel {...props} />
-      {props.sqlOutput == null ? null : (
+      {props.sqlOutput == null && props.sqlBlockedHint == null ? null : (
         <TabsContent value="sql" className="min-h-0 overflow-auto p-3">
-          {props.sqlOutput}
+          {props.sqlBlockedHint == null ? (
+            props.sqlOutput
+          ) : (
+            <output data-slot="canvas-operation-sql-editing">{props.sqlBlockedHint}</output>
+          )}
         </TabsContent>
       )}
     </Tabs>

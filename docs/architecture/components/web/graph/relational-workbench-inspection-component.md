@@ -94,6 +94,8 @@ RIGHT preserves the identity and order of both inputs. The icon and the
 Properties selector share `ConfigureCanvasDvtNode` and its output-field checks.
 The Properties selector highlights the current type. The Output tab indicates
 which columns allow nulls using the derived schema of the selected relation.
+One Edit action opens the entire JOIN draft from any inspector tab. The selected
+tab stays active. During editing, SQL explains that generation requires Apply.
 Apply saves the working copy through `SaveWorkspaceGraphDraft`. Cancel restores
 the original type. Read-only cards and incomplete JOINs keep a passive icon.
 Keyboard focus on the type control is independent of card selection and drag.

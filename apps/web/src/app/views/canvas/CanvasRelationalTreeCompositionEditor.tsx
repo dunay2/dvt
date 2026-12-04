@@ -1,4 +1,5 @@
 /** Own the JOIN/CROSS/SET inspector frame and its independent pending form channels. */
+import type { Rel } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
 import { usePendingRelationEdits } from './usePendingRelationEdits';
 import { useSelectedRelation } from './useSelectedRelation';
 import { CanvasRelationalTreeEditorFrame } from './CanvasRelationalTreeEditorFrame';
@@ -21,21 +22,37 @@ export type CanvasRelationalTreeCompositionEditorProps = Omit<
     onSelectRelation?: (relationId: string) => void;
   }>;
 
+function compositionPresentation(
+  selected: Rel['relType'] | undefined,
+  operation: CanvasRelationalOperation
+) {
+  const cross = selected?.case === 'cross';
+  const set = selected?.case === 'set';
+  const join = selected?.case === 'join';
+  return {
+    cross,
+    set,
+    join,
+    visible: join || cross || set,
+    operation: join ? canvasJoinOperationForType(selected.value.type) : operation,
+  };
+}
+
 export function CanvasRelationalTreeCompositionEditor(
   props: CanvasRelationalTreeCompositionEditorProps
 ): JSX.Element {
   const [setPropertiesPending, setOutputsPending] = usePendingRelationEdits(
     props.onPendingConditionChange
   );
-  const selected = useSelectedRelation(props.selectedRelationId)?.relation.relType;
-  const join = selected?.case === 'join' ? selected.value : null;
-  const unary = join == null && selected?.case !== 'cross' && selected?.case !== 'set';
+  const selection = useSelectedRelation(props.selectedRelationId);
+  const presentation = compositionPresentation(selection?.relation.relType, props.operation);
   return (
     <CanvasRelationalTreeEditorFrame
-      operation={join == null ? props.operation : canvasJoinOperationForType(join.type)}
+      operation={presentation.operation}
       relationId={props.selectedRelationId}
-      hasExpression={join != null}
-      hidden={unary || !props.expanded}
+      hasExpression={presentation.join}
+      draftSql={presentation.join}
+      hidden={!presentation.visible || !props.expanded}
       onClose={props.onClose}
       output={
         props.selectedRelationId == null ? null : (
@@ -45,15 +62,15 @@ export function CanvasRelationalTreeCompositionEditor(
             onChange={props.onChangeJoinDraft}
             onPendingChange={setOutputsPending}
             onSaved={props.onSelectRelation}
-            allowCalculatedFields={join != null}
+            allowCalculatedFields={presentation.join}
           />
         )
       }
     >
       <CanvasRelationalTreeOperationEditor
         {...props}
-        cross={selected?.case === 'cross'}
-        set={selected?.case === 'set'}
+        cross={presentation.cross}
+        set={presentation.set}
         onPendingConditionChange={setPropertiesPending}
       />
     </CanvasRelationalTreeEditorFrame>
