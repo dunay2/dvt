@@ -85,7 +85,7 @@
 }
 
 :is(.canvas-operation-properties, [data-slot='canvas-staged-operation-inspector']):has(
-  :is([data-formula-expanded='true'], [data-slot='join-pair-fields'][open]:not([hidden] *)):not(
+  :where([data-formula-expanded='true'], [data-slot='join-pair-fields'][open]):not(
     [data-state='inactive'] *,
     [hidden] *
   )
