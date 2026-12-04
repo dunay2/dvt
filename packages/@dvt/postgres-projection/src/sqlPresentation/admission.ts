@@ -22,6 +22,8 @@ export type SqlResolutionInput = Readonly<{
 }>;
 export type SqlResolution = Readonly<{
   currentDatabase?: string;
+  logical?: true;
+  generated: boolean;
   sources: ReadonlyMap<string, ReadonlySet<string>>;
   scalarSources: ReadonlyMap<string, ReadonlySet<string>>;
   scalarSemantics: boolean;
@@ -112,7 +114,31 @@ function relationKey(schema: string, table: string): string {
   return JSON.stringify([schema, table]);
 }
 
-export function compileSqlResolution(context?: SqlResolutionInput): SqlResolution {
+export type LogicalSqlSource = Readonly<{ name: string; columns: readonly string[] }>;
+
+/** Evidence for SQL lowered from the saved plan's authorized logical publications. */
+export function compileLogicalSqlResolution(inputs: readonly LogicalSqlSource[]): SqlResolution {
+  const sources = new Map<string, ReadonlySet<string>>();
+  for (const input of inputs) {
+    const name = nameAt(input.name, []);
+    const columns = new Set(input.columns);
+    if (sources.has(name) || columns.size !== input.columns.length)
+      reject('invalid_resolution', [], 'Logical input and column names must be unambiguous.');
+    sources.set(name, columns);
+  }
+  return {
+    logical: true,
+    generated: true,
+    sources,
+    scalarSources: new Map(),
+    scalarSemantics: false,
+  };
+}
+
+export function compileSqlResolution(
+  context?: SqlResolutionInput,
+  generated = false
+): SqlResolution {
   if (context == null || !Array.isArray(context.resolvedColumns)) {
     reject('missing_resolution', [], 'Resolved scalar columns are required before simplification.');
   }
@@ -176,6 +202,7 @@ export function compileSqlResolution(context?: SqlResolutionInput): SqlResolutio
     reject('invalid_resolution', [], 'Unknown scalar resolution profile.');
   }
   return {
+    generated,
     sources,
     scalarSources,
     scalarSemantics: context.scalarSemantics === 'pg_catalog',
@@ -195,11 +222,27 @@ function inputScope(inputs: readonly SqlInput[], path: SqlPath): ReadonlyMap<str
   return scope;
 }
 
+function admitsScalar({ input, column }: SqlReference): boolean {
+  return input.scalarColumns?.has(column) ?? true;
+}
+
+function requireScalar(reference: SqlReference, path: SqlPath): void {
+  if (!admitsScalar(reference))
+    reject(
+      'unsupported_shape',
+      path,
+      'The referenced physical column is outside the admitted scalar profile.'
+    );
+}
+
 type Scope = ReadonlyMap<string, SqlInput>;
 type References = Map<PostgresAstNode, SqlReference>;
 type FromView = Readonly<{ inputs: readonly SqlInput[]; joins: SqlSelect['joins'] }>;
+type FromScope = Readonly<{ queryPath: SqlPath; refs: References; depth: number }>;
 const comparisons = new Set(['=', '<>', '!=', '<', '<=', '>', '>=']);
 const literalTypes = new Set(['bigint', 'int8', 'float8', 'text', 'boolean', 'bool']);
+const generatedCastTypes = new Set(['integer', 'int4']);
+const logicalJoinTypes = new Set(['JOIN_LEFT', 'JOIN_RIGHT', 'JOIN_FULL']);
 
 class SqlAdmission {
   private nodes = 0;
@@ -229,63 +272,63 @@ class SqlAdmission {
     return nameAt(alias['aliasname'], path);
   }
 
-  private from(
-    value: unknown,
-    path: SqlPath,
-    queryPath: SqlPath,
-    refs: References,
-    depth: number
-  ): FromView {
-    const full = [...queryPath, 'SelectStmt', ...path];
-    return this.visit(value, full, depth, (node) => {
-      if (node['RangeVar'] !== undefined) {
-        keys(node, ['RangeVar'], full);
-        const range = objectAt(node['RangeVar'], full);
-        keys(
+  private rangeKey(range: SqlObject, table: string, path: SqlPath): string {
+    if (!this.resolution.logical) return relationKey(nameAt(range['schemaname'], path), table);
+    if (range['schemaname'] !== undefined || range['catalogname'] !== undefined)
+      reject(
+        'unsupported_shape',
+        path,
+        'A saved Model input requires an unqualified logical name.'
+      );
+    return table;
+  }
+
+  private range(node: SqlObject, path: SqlPath, full: SqlPath): FromView {
+    keys(node, ['RangeVar'], full);
+    const range = objectAt(node['RangeVar'], full);
+    keys(
+      range,
+      ['catalogname', 'schemaname', 'relname', 'alias', 'inh', 'relpersistence', 'location'],
+      full
+    );
+    if (
+      range['catalogname'] !== undefined &&
+      nameAt(range['catalogname'], full) !== this.resolution.currentDatabase
+    )
+      reject(
+        'missing_resolution',
+        full,
+        'A qualified catalog requires exact native database evidence.'
+      );
+    const table = nameAt(range['relname'], full);
+    const key = this.rangeKey(range, table, full);
+    const columns = this.resolution.sources.get(key);
+    if (columns === undefined)
+      reject('unknown_reference', full, 'The input has no column resolution evidence.');
+    if (range['inh'] !== undefined && typeof range['inh'] !== 'boolean')
+      reject('unsupported_shape', full, 'Unsupported physical range metadata.');
+    if (range['relpersistence'] !== undefined && range['relpersistence'] !== 'p')
+      reject('unsupported_shape', full, 'Unsupported physical range metadata.');
+    const scalarColumns = this.resolution.scalarSources.get(key);
+    return {
+      inputs: [
+        {
+          alias: this.alias(range['alias'], table, full),
+          columns,
+          node,
           range,
-          ['catalogname', 'schemaname', 'relname', 'alias', 'inh', 'relpersistence', 'location'],
-          full
-        );
-        if (
-          range['catalogname'] !== undefined &&
-          nameAt(range['catalogname'], full) !== this.resolution.currentDatabase
-        )
-          reject(
-            'missing_resolution',
-            full,
-            'A qualified catalog requires exact native database evidence.'
-          );
-        const schema = nameAt(range['schemaname'], full);
-        const table = nameAt(range['relname'], full);
-        const columns = this.resolution.sources.get(relationKey(schema, table));
-        if (columns === undefined)
-          reject(
-            'unknown_reference',
-            full,
-            'The physical input has no scalar resolution evidence.'
-          );
-        if (
-          (range['inh'] !== undefined && typeof range['inh'] !== 'boolean') ||
-          (range['relpersistence'] !== undefined && range['relpersistence'] !== 'p')
-        ) {
-          reject('unsupported_shape', full, 'Unsupported physical range metadata.');
-        }
-        return {
-          inputs: [
-            {
-              alias: this.alias(range['alias'], table, full),
-              columns,
-              node,
-              range,
-              path,
-              ...(this.resolution.scalarSources.has(relationKey(schema, table))
-                ? { scalarColumns: this.resolution.scalarSources.get(relationKey(schema, table))! }
-                : {}),
-            },
-          ],
-          joins: [],
-        };
-      }
+          path,
+          ...(scalarColumns === undefined ? {} : { scalarColumns }),
+        },
+      ],
+      joins: [],
+    };
+  }
+
+  private from(value: unknown, path: SqlPath, scope: FromScope): FromView {
+    const full = [...scope.queryPath, 'SelectStmt', ...path];
+    return this.visit(value, full, scope.depth, (node) => {
+      if (node['RangeVar'] !== undefined) return this.range(node, path, full);
       if (node['RangeSubselect'] !== undefined) {
         keys(node, ['RangeSubselect'], full);
         const range = objectAt(node['RangeSubselect'], full);
@@ -297,68 +340,79 @@ class SqlAdmission {
         const select = this.select(
           range['subquery'],
           [...full, 'RangeSubselect', 'subquery'],
-          depth + 1
+          scope.depth + 1
+        );
+        const scalarColumns = new Set(
+          select.targets.filter(({ reference }) => admitsScalar(reference)).map(({ name }) => name)
         );
         return {
-          inputs: [{ alias, columns: new Set(select.outputs.keys()), node, range, path, select }],
+          inputs: [
+            {
+              alias,
+              columns: new Set(select.outputs.keys()),
+              scalarColumns,
+              node,
+              range,
+              path,
+              select,
+            },
+          ],
           joins: [],
         };
       }
       keys(node, ['JoinExpr'], full);
-      const join = objectAt(node['JoinExpr'], full);
-      keys(
-        join,
-        [
-          'jointype',
-          'isNatural',
-          'larg',
-          'rarg',
-          'usingClause',
-          'join_using_alias',
-          'quals',
-          'alias',
-          'rtindex',
-        ],
-        full
-      );
-      if (
-        join['jointype'] !== 'JOIN_INNER' ||
-        (join['isNatural'] !== undefined && join['isNatural'] !== false) ||
-        (join['usingClause'] !== undefined &&
-          (!Array.isArray(join['usingClause']) || join['usingClause'].length !== 0)) ||
-        join['join_using_alias'] != null ||
-        join['alias'] != null ||
-        (join['rtindex'] !== undefined && join['rtindex'] !== 0)
-      ) {
-        reject(
-          'unsupported_shape',
-          full,
-          'Only explicit unaliased INNER/CROSS joins are admitted.'
-        );
-      }
-      const left = this.from(
-        join['larg'],
-        [...path, 'JoinExpr', 'larg'],
-        queryPath,
-        refs,
-        depth + 1
-      );
-      const right = this.from(
-        join['rarg'],
-        [...path, 'JoinExpr', 'rarg'],
-        queryPath,
-        refs,
-        depth + 1
-      );
-      const inputs = [...left.inputs, ...right.inputs];
-      const scope = inputScope(inputs, full);
-      if (join['quals'] !== undefined)
-        this.predicate(join['quals'], scope, refs, [...full, 'JoinExpr', 'quals'], depth + 1);
-      return {
-        inputs,
-        joins: [...left.joins, ...right.joins, { path: [...path, 'JoinExpr'], payload: join }],
-      };
+      return this.join(objectAt(node['JoinExpr'], full), path, full, scope);
     });
+  }
+
+  private join(join: SqlObject, path: SqlPath, full: SqlPath, parent: FromScope): FromView {
+    keys(
+      join,
+      [
+        'jointype',
+        'isNatural',
+        'larg',
+        'rarg',
+        'usingClause',
+        'join_using_alias',
+        'quals',
+        'alias',
+        'rtindex',
+      ],
+      full
+    );
+    const jointype = join['jointype'];
+    const supportedType =
+      jointype === 'JOIN_INNER' ||
+      (this.resolution.generated && logicalJoinTypes.has(String(jointype)));
+    if (
+      !supportedType ||
+      (join['isNatural'] !== undefined && join['isNatural'] !== false) ||
+      (join['usingClause'] !== undefined &&
+        (!Array.isArray(join['usingClause']) || join['usingClause'].length !== 0)) ||
+      join['join_using_alias'] != null ||
+      join['alias'] != null ||
+      (join['rtindex'] !== undefined && join['rtindex'] !== 0)
+    ) {
+      reject('unsupported_shape', full, 'JOIN is outside the explicit unaliased profile.');
+    }
+    const child = { ...parent, depth: parent.depth + 1 };
+    const left = this.from(join['larg'], [...path, 'JoinExpr', 'larg'], child);
+    const right = this.from(join['rarg'], [...path, 'JoinExpr', 'rarg'], child);
+    const inputs = [...left.inputs, ...right.inputs];
+    const scope = inputScope(inputs, full);
+    if (join['quals'] !== undefined)
+      this.predicate(
+        join['quals'],
+        scope,
+        parent.refs,
+        [...full, 'JoinExpr', 'quals'],
+        child.depth
+      );
+    return {
+      inputs,
+      joins: [...left.joins, ...right.joins, { path: [...path, 'JoinExpr'], payload: join }],
+    };
   }
 
   private column(
@@ -388,12 +442,6 @@ class SqlAdmission {
       const input = candidates[0];
       if (input === undefined)
         reject('unknown_reference', path, 'Unknown, external or whole-row reference.');
-      if (input.scalarColumns !== undefined && !input.scalarColumns.has(name))
-        reject(
-          'unsupported_shape',
-          path,
-          'The referenced physical column is outside the admitted scalar profile.'
-        );
       const reference = { input, column: name };
       refs.set(node, reference);
       return reference;
@@ -439,7 +487,7 @@ class SqlAdmission {
   ): void {
     const object = objectAt(value, path);
     if (object['ColumnRef'] !== undefined) {
-      this.column(value, scope, refs, path, depth);
+      requireScalar(this.column(value, scope, refs, path, depth), path);
       return;
     }
     this.visit(value, path, depth, (node) => {
@@ -451,7 +499,7 @@ class SqlAdmission {
       keys(node, ['TypeCast'], path);
       const cast = objectAt(node['TypeCast'], path);
       keys(cast, ['arg', 'typeName', 'location'], path);
-      if (!this.resolution.scalarSemantics)
+      if (!this.resolution.logical && !this.resolution.scalarSemantics)
         reject('missing_resolution', path, 'Literal casts require native builtin resolution.');
       const type = objectAt(cast['typeName'], path);
       keys(type, ['names', 'typemod', 'location'], path);
@@ -459,14 +507,19 @@ class SqlAdmission {
       const name = names[names.length - 1];
       if (
         name === undefined ||
-        !literalTypes.has(name) ||
+        !(literalTypes.has(name) || (this.resolution.generated && generatedCastTypes.has(name))) ||
         names.length > 2 ||
         (names.length === 2 && names[0] !== 'pg_catalog') ||
         (type['typemod'] !== undefined && type['typemod'] !== -1)
       ) {
         reject('unsupported_shape', path, 'Only builtin scalar literal casts are admitted.');
       }
-      this.visit(cast['arg'], [...path, 'TypeCast', 'arg'], depth + 1, (argument) => {
+      const operandPath = [...path, 'TypeCast', 'arg'];
+      if (this.resolution.generated) {
+        this.scalar(cast['arg'], scope, refs, operandPath, depth + 1);
+        return;
+      }
+      this.visit(cast['arg'], operandPath, depth + 1, (argument) => {
         keys(argument, ['A_Const'], path);
         this.literal(argument['A_Const'], path);
       });
@@ -485,7 +538,7 @@ class SqlAdmission {
         keys(node, ['A_Expr'], path);
         const expr = objectAt(node['A_Expr'], path);
         keys(expr, ['kind', 'name', 'lexpr', 'rexpr', 'location'], path);
-        if (!this.resolution.scalarSemantics)
+        if (!this.resolution.logical && !this.resolution.scalarSemantics)
           reject(
             'missing_resolution',
             path,
@@ -564,7 +617,11 @@ class SqlAdmission {
       }
       const references: References = new Map();
       const from = arrayAt(statement['fromClause'], path).map((input, index) =>
-        this.from(input, ['fromClause', index], path, references, depth + 1)
+        this.from(input, ['fromClause', index], {
+          queryPath: path,
+          refs: references,
+          depth: depth + 1,
+        })
       );
       if (from.length === 0) reject('unsupported_shape', path, 'A resolved input is required.');
       const inputs = from.flatMap((item) => item.inputs);
@@ -576,13 +633,9 @@ class SqlAdmission {
         keys(node, ['ResTarget'], targetPath);
         const target = objectAt(node['ResTarget'], targetPath);
         keys(target, ['name', 'val', 'location'], targetPath);
-        const reference = this.column(
-          target['val'],
-          scope,
-          references,
-          [...targetPath, 'ResTarget', 'val'],
-          depth + 1
-        );
+        const valuePath = [...targetPath, 'ResTarget', 'val'];
+        const reference = this.column(target['val'], scope, references, valuePath, depth + 1);
+        if (!this.resolution.generated) requireScalar(reference, valuePath);
         const name =
           target['name'] === undefined ? reference.column : nameAt(target['name'], targetPath);
         if (outputs.has(name))

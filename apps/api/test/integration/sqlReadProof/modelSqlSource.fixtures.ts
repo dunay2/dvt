@@ -113,6 +113,9 @@ export const modelSqlSourceCases = [
   ...['INNER', 'LEFT', 'RIGHT', 'FULL'].map((kind) => ({
     sql: `SELECT c.client_id AS client, o.order_id FROM client c ${kind} JOIN orders o ON c.client_id = o.client_id`,
   })),
+  {
+    sql: 'SELECT c.country, o.order_id FROM client c LEFT JOIN (SELECT client_id, order_id FROM orders WHERE amount IS NOT NULL) o ON c.client_id = o.client_id',
+  },
   { sql: 'SELECT c.country, o.order_id FROM client c CROSS JOIN orders o' },
   { sql: 'SELECT a.client_id, b.country FROM client a JOIN client b ON a.client_id = b.client_id' },
   {

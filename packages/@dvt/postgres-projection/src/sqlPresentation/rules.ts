@@ -135,18 +135,25 @@ function rewriteOwn(view: SqlSelect, statement: SqlObject, mapper: ReferenceMapp
   return result;
 }
 
-function fuse(view: SqlSelect): SqlRewrite | undefined {
-  const input = view.inputs[0];
-  if (view.inputs.length !== 1 || input?.select === undefined) return undefined;
+function soleInput(view: SqlSelect): SqlInput | undefined {
+  return view.inputs.length === 1 ? view.inputs[0] : undefined;
+}
+
+function fuse(view: SqlSelect, preservePredicates: boolean): SqlRewrite | undefined {
+  const input = soleInput(view);
+  if (input?.select === undefined) return undefined;
+  if (preservePredicates && view.where !== undefined) return undefined;
   const child = input.select;
   const mapper: ReferenceMapper = (reference) => {
     if (reference.input !== input) return invariant('projection reference escaped its sole input');
     return column(projected(input, reference.column));
   };
-  const where = conjunction([
-    child.where,
-    view.where === undefined ? undefined : mapReferences(view.where, view, mapper),
-  ]);
+  const where = preservePredicates
+    ? child.where
+    : conjunction([
+        child.where,
+        view.where === undefined ? undefined : mapReferences(view.where, view, mapper),
+      ]);
   return {
     ast: selectAst(view, {
       ...withWhere(child.statement, where),
@@ -230,17 +237,23 @@ function prune(view: SqlSelect): SqlRewrite | undefined {
   return undefined;
 }
 
-function unwrap(view: SqlSelect): SqlRewrite | undefined {
+function transparentBase(
+  input: SqlInput,
+  preservePredicates: boolean
+): { child: SqlSelect; base: SqlInput } | undefined {
+  const child = input.select;
+  if (child === undefined) return undefined;
+  if (preservePredicates && child.where !== undefined) return undefined;
+  const base = soleInput(child);
+  if (base === undefined || base.select !== undefined) return undefined;
+  return { child, base };
+}
+
+function unwrap(view: SqlSelect, preservePredicates: boolean): SqlRewrite | undefined {
   for (const input of view.inputs) {
-    const child = input.select;
-    const base = child?.inputs[0];
-    if (
-      child === undefined ||
-      child.inputs.length !== 1 ||
-      base === undefined ||
-      base.select !== undefined
-    )
-      continue;
+    const binding = transparentBase(input, preservePredicates);
+    if (binding === undefined) continue;
+    const { child, base } = binding;
     const next = { RangeVar: { ...base.range, alias: { aliasname: input.alias } } };
     const mapper: ReferenceMapper = (reference) =>
       reference.input === input
@@ -254,8 +267,11 @@ function unwrap(view: SqlSelect): SqlRewrite | undefined {
         : mapReferences(child.where, child, (reference) =>
             pgQualifiedColumnRef(input.alias, reference.column)
           );
+    const statement = preservePredicates
+      ? own
+      : withWhere(own, conjunction([sqlObject(own['whereClause']), filter]));
     return {
-      ast: selectAst(view, withWhere(own, conjunction([sqlObject(own['whereClause']), filter]))),
+      ast: selectAst(view, statement),
       rule: 'SQLREAD1.TRANSPARENT_SUBQUERY',
       path: [...view.path, 'SelectStmt', ...input.path],
     };
@@ -264,9 +280,16 @@ function unwrap(view: SqlSelect): SqlRewrite | undefined {
 }
 
 /** Postorder comes from the single admission pass; rule priority is fixed here. */
-export function rewriteAdmittedSql(selects: readonly SqlSelect[]): SqlRewrite | undefined {
+export function rewriteAdmittedSql(
+  selects: readonly SqlSelect[],
+  preservePredicates = false
+): SqlRewrite | undefined {
   for (const select of selects) {
-    const rewrite = fuse(select) ?? push(select) ?? prune(select) ?? unwrap(select);
+    const rewrite =
+      fuse(select, preservePredicates) ??
+      (preservePredicates ? undefined : push(select)) ??
+      prune(select) ??
+      unwrap(select, preservePredicates);
     if (rewrite !== undefined)
       return {
         ...rewrite,

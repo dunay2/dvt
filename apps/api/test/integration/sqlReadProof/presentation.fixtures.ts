@@ -30,6 +30,7 @@ export function presentationFixture(
 ): ReturnType<typeof buildDbtInputPreviewFixture> &
   Readonly<{
     query: ProjectCanvasTransformSqlQuery;
+    presentation: ProjectCanvasSqlPresentation;
     reader: PostgresSqlPresentationEvidenceReader;
     context: AuthorizedExecutionContext;
     request: TransformSqlProjectionRequest;
@@ -103,6 +104,7 @@ export function presentationFixture(
     ...f,
     externalProducers: producers,
     query,
+    presentation,
     reader,
     context,
     request: TransformSqlProjectionRequestSchema.parse({

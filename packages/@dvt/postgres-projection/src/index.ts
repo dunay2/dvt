@@ -145,6 +145,7 @@ export {
 export { renderPostgresAst } from './renderPostgresAst.js';
 export {
   rewritePostgresSqlOnce,
+  simplifyGeneratedPostgresSqlAst,
   simplifyPostgresSqlAst,
   type PostgresSqlSimplificationOptions,
   type PostgresSqlSimplificationResult,

@@ -199,6 +199,47 @@ describe.skipIf(adminUrl === undefined)('Native readable SQL inspection', () => 
     expect(result.sql).toContain('order_date');
   });
 
+  it('compacts a canonical JOIN carrying dates while preserving row cast results and errors', async () => {
+    await seedSqlReadDataset(client, sqlReadDatasets[0]!);
+    await client.query(`
+      alter table raw.orders add column order_date date;
+      insert into raw.orders (order_id, order_date)
+        values ('2', date '2025-01-03'), ('2', date '2025-01-03'), ('4', null);
+      insert into raw.items (value) values (2), (2), (null)
+    `);
+    const sql = `select q.day, q.value from (
+      select o.order_date as day, i.value
+      from (select order_id, order_date from raw.orders) o
+      left join (select value from raw.items) i on o.order_id::bigint = i.value
+    ) q`;
+    const parsed = await parsePostgresTransformSqlStructure(sql);
+    if (parsed.status !== 'valid') throw new Error('Expected generated SQL fixture to parse.');
+    const f = presentationFixture(lease.url);
+    const result = await f.presentation.execute(
+      {
+        scope: { tenantId: 'tenant', projectId: 'project', environmentId: 'dev' },
+        connectionRef: f.externalProducers.values().next().value!.connection,
+        ast: parsed.ast,
+        sql,
+        generatedFromSubstrait: true,
+      },
+      f.context
+    );
+    if (result.status !== 'rewritten') throw new Error(JSON.stringify(result));
+    expect(result.sql.match(/\bselect\b/gi)).toHaveLength(1);
+    expect(result.sql).toMatch(/LEFT JOIN raw\.items AS i ON CAST\(o\.order_id AS bigint\)/i);
+    expect(await comparePostgresSql(client, sql, result.sql)).toEqual({
+      equivalent: true,
+      reason: 'equal',
+      differences: 0,
+    });
+    expect((await client.query(result.sql)).rowCount).toBe(5);
+    await client.query("insert into raw.orders (order_id) values ('invalid')");
+    for (const statement of [sql, result.sql]) {
+      await expect(client.query(statement)).rejects.toMatchObject({ code: '22P02' });
+    }
+  });
+
   it('retains security-barrier views, missing addresses and row-security tables without partial evidence', async () => {
     await client.query(
       'create view raw.client_view with (security_barrier=true) as select client_id, country from raw.client; alter table raw.items enable row level security'

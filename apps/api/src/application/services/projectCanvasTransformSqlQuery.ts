@@ -44,6 +44,7 @@ export class ProjectCanvasTransformSqlQuery {
                 connectionRef: closure.connectionRef,
                 ast: projection.ast,
                 sql: projection.sql,
+                generatedFromSubstrait: closure.externalProducers.size === 0,
               },
               context
             ),

@@ -23,7 +23,7 @@ const context: AuthorizedExecutionContext = {
   authorizedAt: new Date(),
 };
 const sql = 'select q.id as id from (select c.client_id as id from raw.client c) q';
-async function harness(): Promise<
+async function harness(candidateSql = sql): Promise<
   Readonly<{
     policy: ProjectCanvasSqlPresentation;
     input: Parameters<ProjectCanvasSqlPresentation['execute']>[0];
@@ -33,7 +33,7 @@ async function harness(): Promise<
     execute: ReturnType<typeof vi.fn>;
   }>
 > {
-  const parsed = await parsePostgresTransformSqlStructure(sql);
+  const parsed = await parsePostgresTransformSqlStructure(candidateSql);
   if (parsed.status !== 'valid') throw new Error('Expected valid SELECT fixture.');
   const authorize = vi.fn().mockResolvedValue({ ok: true, context });
   const getConnection = vi.fn().mockResolvedValue({
@@ -61,7 +61,7 @@ async function harness(): Promise<
       provider: 'postgres' as const,
     },
     ast: parsed.ast,
-    sql,
+    sql: candidateSql,
   };
   return { policy, input, authorize, getConnection, read, execute };
 }
@@ -146,5 +146,30 @@ describe('Readable Canvas SQL policy', () => {
       await h.policy.execute({ ...h.input, ast: parsed.ast, sql: parsed.canonicalSql }, context)
     ).toMatchObject({ status: 'retained', diagnostic: { code: 'missing_resolution' } });
     expect(h.execute).not.toHaveBeenCalled();
+  });
+
+  it('only treats date as a directly copied output of a canonical projection', async () => {
+    const h = await harness('select q.day from (select c.created_on as day from raw.client c) q');
+    h.read.mockResolvedValue({
+      resolvedColumns: [
+        { schema: 'raw', table: 'client', columns: ['created_on'], scalarColumns: [] },
+      ],
+      scalarSemantics: 'pg_catalog',
+    });
+    const generated = { ...h.input, generatedFromSubstrait: true };
+    expect(await h.policy.execute(generated, context)).toMatchObject({
+      status: 'rewritten',
+      sql: expect.stringMatching(/^SELECT\s+c\.created_on AS day\s+FROM raw\.client AS c$/i),
+    });
+    expect(await h.policy.execute(h.input, context)).toMatchObject({
+      status: 'retained',
+      diagnostic: { code: 'unsupported_shape' },
+    });
+    const compared = await parsePostgresTransformSqlStructure(h.input.sql + ' where q.day = q.day');
+    if (compared.status !== 'valid') throw new Error('Expected valid date comparison fixture.');
+    expect(await h.policy.execute({ ...generated, ast: compared.ast }, context)).toMatchObject({
+      status: 'retained',
+      diagnostic: { code: 'unsupported_shape' },
+    });
   });
 });

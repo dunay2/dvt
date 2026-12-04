@@ -154,13 +154,20 @@ projector, Preview, publication hashes and Run SQL remain unchanged.
 
 Resolution keeps every observed column name for lexical binding. A native
 `scalarColumns` subset can additionally mark the fields admitted by the bounded
-primitive profile. R1 resolves against the complete names, then rejects an actual
-physical reference outside that subset before any rewrite, including an unused
-nested output. An unrelated column therefore cannot cause a false rejection or
-be silently hidden from ambiguity checks. Missing subsets preserve the existing
+primitive profile. Manual and external producer SQL require that subset for
+every reference, including unused outputs. Missing subsets preserve the existing
 caller contract that all supplied columns are known scalar inputs. The
 [prospective subset rationale](https://github.com/dunay2/dvt/issues/3786#issuecomment-6921418325)
 records this separation; it adds no SQL type IR or rewrite rule.
+
+For SQL lowered entirely from canonical Substrait, the inspector can compact
+direct projections using the full set of observed columns. Predicate operands
+still require native scalar evidence, including through projection aliases.
+Builtin column casts stay in their original predicate. In this profile the
+shared scheduler fuses and unwraps direct projections without relocating
+predicates. A filtered input to an outer join retains its filter inside the
+input. The stricter profile applies to manual syntax, external producers and
+native view definitions.
 
 The [same-database/opaque-view continuation](https://github.com/dunay2/dvt/issues/3786#issuecomment-6920704890)
 handles compiled dbt references to views. The reader collects only the selected

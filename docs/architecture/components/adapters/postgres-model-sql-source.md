@@ -258,7 +258,12 @@ belongs to the external drawer. The workspace's focused layout hook controls
 resizing; the template remains passive.
 
 In an authoring workspace, Edit SQL opens the editor with the prepared Model
-SQL from the protected context. The inspector shows the same source. Selecting
+SQL from the protected context. The inspector shows the same source. The
+projection resolves its generated SQL against the published logical names and
+columns. It removes direct projection layers while preserving the original JOIN
+and predicate scopes, including explicit casts. A shape outside this
+simplification profile retains its original projection. Manually entered SQL
+and the physical presentation retain their own admission rules. Selecting
 the database execution view requests the physical projection and exposes its
 original SQL, readable SQL and simplification details. The two views reuse
 the current draft revision. A read-only host offers the physical projection.

@@ -9,9 +9,11 @@ import type { PostgresAstNode } from '../postgresAst.js';
 
 import {
   admitSqlAst,
+  compileLogicalSqlResolution,
   compileSqlResolution,
   SqlAdmissionError,
   sqlPath,
+  type LogicalSqlSource,
   type SqlDiagnostic,
   type SqlResolution,
   type SqlResolutionInput,
@@ -37,10 +39,10 @@ function maxSteps(options?: PostgresSqlSimplificationOptions): number {
 
 function prepare(
   ast: PostgresAstNode,
-  options?: PostgresSqlSimplificationOptions
+  resolve: () => SqlResolution
 ): Readonly<{ resolution: SqlResolution; selects: readonly SqlSelect[] }> | SqlDiagnostic {
   try {
-    const resolution = compileSqlResolution(options);
+    const resolution = resolve();
     return { resolution, selects: admitSqlAst(ast, resolution) };
   } catch (error) {
     if (error instanceof SqlAdmissionError) return error.diagnostic;
@@ -54,7 +56,7 @@ export function rewritePostgresSqlOnce(
   options?: PostgresSqlSimplificationOptions
 ): PostgresSqlSimplificationResult {
   maxSteps(options);
-  const admitted = prepare(ast, options);
+  const admitted = prepare(ast, () => compileSqlResolution(options));
   if ('code' in admitted) return { ast, steps: [], retained: admitted };
   const next = rewriteAdmittedSql(admitted.selects);
   return next === undefined
@@ -67,25 +69,68 @@ export function simplifyPostgresSqlAst(
   ast: PostgresAstNode,
   options?: PostgresSqlSimplificationOptions
 ): PostgresSqlSimplificationResult {
-  const limit = maxSteps(options);
-  const admitted = prepare(ast, options);
+  return simplify(ast, () => compileSqlResolution(options), maxSteps(options));
+}
+
+/** Compact an execution projection lowered exclusively from canonical Substrait. */
+export function simplifyGeneratedPostgresSqlAst(
+  ast: PostgresAstNode,
+  evidence: PostgresSqlSimplificationOptions
+): PostgresSqlSimplificationResult {
+  return simplify(ast, () => compileSqlResolution(evidence, true), maxSteps(evidence));
+}
+
+/** Accept only the AST generated from a canonical Model, never user-entered SQL. */
+export function simplifyLogicalModelSqlAst(
+  ast: PostgresAstNode,
+  inputs: readonly LogicalSqlSource[]
+): PostgresSqlSimplificationResult {
+  return simplify(ast, () => compileLogicalSqlResolution(inputs), maxSteps());
+}
+
+function simplify(
+  ast: PostgresAstNode,
+  resolve: () => SqlResolution,
+  limit: number
+): PostgresSqlSimplificationResult {
+  const admitted = prepare(ast, resolve);
   if ('code' in admitted) return { ast, steps: [], retained: admitted };
   const steps: PostgresSqlSimplificationStep[] = [];
   let current = ast;
   let selects = admitted.selects;
   for (;;) {
-    const next = rewriteAdmittedSql(selects);
+    const next = rewriteAdmittedSql(selects, admitted.resolution.generated);
     if (next === undefined) return { ast: current, steps };
-    if (steps.length === limit)
-      throw new RangeError('SQL simplification exceeded maxSteps before reaching a fixed point.');
+    if (steps.length === limit) return exhausted(ast, admitted.resolution);
     current = next.ast;
     steps.push({ rule: next.rule, path: sqlPath(next.path) });
-    try {
-      selects = admitSqlAst(current, admitted.resolution);
-    } catch (error) {
-      throw new Error('SQL presentation rule violated its admitted syntax invariant.', {
-        cause: error,
-      });
-    }
+    selects = rebind(current, admitted.resolution);
   }
+}
+
+function rebind(ast: PostgresAstNode, resolution: SqlResolution): readonly SqlSelect[] {
+  try {
+    return admitSqlAst(ast, resolution);
+  } catch (error) {
+    throw new Error('SQL presentation rule violated its admitted syntax invariant.', {
+      cause: error,
+    });
+  }
+}
+
+function exhausted(
+  ast: PostgresAstNode,
+  resolution: SqlResolution
+): PostgresSqlSimplificationResult {
+  if (!resolution.generated)
+    throw new RangeError('SQL simplification exceeded maxSteps before reaching a fixed point.');
+  return {
+    ast,
+    steps: [],
+    retained: {
+      code: 'resolution_limit',
+      path: '$',
+      message: 'Generated SQL exceeded the simplification step budget.',
+    },
+  };
 }

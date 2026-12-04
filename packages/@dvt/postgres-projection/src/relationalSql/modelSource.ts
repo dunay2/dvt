@@ -12,7 +12,7 @@ import {
 
 import { pgColumnRef, type PostgresAstNode } from '../postgresAst.js';
 import { renderPostgresAst } from '../renderPostgresAst.js';
-import { simplifyPostgresSqlAst } from '../sqlPresentation/simplify.js';
+import { simplifyLogicalModelSqlAst } from '../sqlPresentation/simplify.js';
 import type { ModelSqlSourceInput } from '../sqlSource/context.js';
 import { sourcePublicationOrdinals } from '../sqlSource/publication.js';
 
@@ -133,13 +133,12 @@ export async function projectModelSqlSource(
     return renderPostgresAst(literalModelSelect(root.value));
   }
   const ast = logicalModelSelect(document, analysis, inputs);
-  // The logical namespace proves names only. Rules requiring pg_catalog scalar evidence remain closed.
-  const presentation = simplifyPostgresSqlAst(ast, {
-    resolvedColumns: inputs.map((input) => ({
-      schema: 'public',
-      table: input.sqlName,
+  const presentation = simplifyLogicalModelSqlAst(
+    ast,
+    inputs.map((input) => ({
+      name: input.sqlName,
       columns: input.columns.map((column) => column.name),
-    })),
-  });
+    }))
+  );
   return renderPostgresAst(presentation.ast);
 }

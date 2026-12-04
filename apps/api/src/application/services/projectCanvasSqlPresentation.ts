@@ -10,6 +10,7 @@ import type {
 } from '@dvt/contracts';
 import {
   renderPostgresAst,
+  simplifyGeneratedPostgresSqlAst,
   simplifyPostgresSqlAst,
   type PostgresAstNode,
 } from '@dvt/postgres-projection';
@@ -43,6 +44,7 @@ export class ProjectCanvasSqlPresentation {
       connectionRef: ConnectionRef;
       ast: PostgresAstNode;
       sql: string;
+      generatedFromSubstrait?: boolean;
     }>,
     context: AuthorizedExecutionContext
   ): Promise<TransformSqlPresentation> {
@@ -85,9 +87,12 @@ export class ProjectCanvasSqlPresentation {
     });
     if (evidence === null) return retained('metadata_unavailable');
     if (!(await admitPostgresSqlPresentationViews(evidence))) return retained('unsupported_shape');
+    const simplify = input.generatedFromSubstrait
+      ? simplifyGeneratedPostgresSqlAst
+      : simplifyPostgresSqlAst;
     let result;
     try {
-      result = simplifyPostgresSqlAst(input.ast, evidence);
+      result = simplify(input.ast, evidence);
     } catch (error) {
       if (error instanceof RangeError) return retained('resolution_limit');
       throw error;
