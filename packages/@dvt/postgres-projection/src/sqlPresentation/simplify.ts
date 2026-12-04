@@ -7,19 +7,17 @@
  */
 import type { PostgresAstNode } from '../postgresAst.js';
 
+import { admitSqlAst } from './admission.js';
+import type { SqlSelect } from './bindings.js';
 import {
-  admitSqlAst,
   compileLogicalSqlResolution,
   compileSqlResolution,
-  SqlAdmissionError,
-  sqlPath,
   type LogicalSqlSource,
-  type SqlDiagnostic,
   type SqlResolution,
   type SqlResolutionInput,
-  type SqlSelect,
-} from './admission.js';
+} from './resolution.js';
 import { rewriteAdmittedSql, type SqlRule } from './rules.js';
+import { SqlAdmissionError, sqlPath, type SqlDiagnostic } from './syntax.js';
 
 export type PostgresSqlSimplificationOptions = SqlResolutionInput & Readonly<{ maxSteps?: number }>;
 export type PostgresSqlSimplificationStep = Readonly<{ rule: SqlRule; path: string }>;
@@ -31,7 +29,8 @@ export type PostgresSqlSimplificationResult = Readonly<{
 
 function maxSteps(options?: PostgresSqlSimplificationOptions): number {
   const value = options?.maxSteps ?? 256;
-  if (!Number.isSafeInteger(value) || value < 1 || value > 10000) {
+  const inRange = value >= 1 && value <= 10000;
+  if (!inRange || !Number.isSafeInteger(value)) {
     throw new RangeError('maxSteps must be a positive safe integer no greater than 10000.');
   }
   return value;

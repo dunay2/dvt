@@ -24,10 +24,12 @@ import { PostgresSqlPresentationEvidenceReader } from '../../../src/infrastructu
 import { WorkspacePostgresTransformSqlValidator } from '../../../src/infrastructure/warehouseSourceImport/WorkspacePostgresTransformSqlValidator.js';
 import { buildDbtInputPreviewFixture } from '../../fixtures/dvtDbtInputPreviewFixture.js';
 
+type DraftFixture = ReturnType<typeof buildDbtInputPreviewFixture>;
+
 export function presentationFixture(
   databaseUrl: string,
   compiledAst?: PostgresAstNode
-): ReturnType<typeof buildDbtInputPreviewFixture> &
+): DraftFixture &
   Readonly<{
     query: ProjectCanvasTransformSqlQuery;
     presentation: ProjectCanvasSqlPresentation;
@@ -35,17 +37,44 @@ export function presentationFixture(
     context: AuthorizedExecutionContext;
     request: TransformSqlProjectionRequest;
   }> {
-  const f = buildDbtInputPreviewFixture();
-  const producers =
-    compiledAst === undefined
-      ? f.externalProducers
-      : new Map(
-          [...f.externalProducers].map(([id, producer]) => [
-            id,
-            { ...producer, projection: projectExternalProducerAst(producer.document, compiledAst) },
-          ])
-        );
-  const context: AuthorizedExecutionContext = {
+  const fixture = buildDbtInputPreviewFixture();
+  const producers = externalProducers(fixture.externalProducers, compiledAst);
+  const context = presentationContext();
+  const { reader, presentation } = nativePresentation(databaseUrl, context);
+  const query = new ProjectCanvasTransformSqlQuery({
+    presentation,
+    projection: fixtureProjection(fixture.draft, producers),
+  });
+  return {
+    ...fixture,
+    externalProducers: producers,
+    query,
+    presentation,
+    reader,
+    context,
+    request: TransformSqlProjectionRequestSchema.parse({
+      canvasId: fixture.draft.activeCanvasId ?? fixture.draft.canvas.id,
+      transformNodeId: fixture.targetId,
+      semanticPlanSha256: fixture.semanticPlanSha256,
+    }),
+  };
+}
+
+function externalProducers(
+  producers: DraftFixture['externalProducers'],
+  compiledAst: PostgresAstNode | undefined
+): DraftFixture['externalProducers'] {
+  if (compiledAst === undefined) return producers;
+  return new Map(
+    [...producers].map(([id, producer]) => [
+      id,
+      { ...producer, projection: projectExternalProducerAst(producer.document, compiledAst) },
+    ])
+  );
+}
+
+function presentationContext(): AuthorizedExecutionContext {
+  return {
     principal: { principalId: 'proof' } as AuthorizedExecutionContext['principal'],
     scope: buildEnvironmentAccessScope(
       TenantId.unsafe('tenant'),
@@ -56,6 +85,9 @@ export function presentationFixture(
     requestId: 'sql-proof',
     authorizedAt: new Date(),
   };
+}
+
+function nativePresentation(databaseUrl: string, context: AuthorizedExecutionContext) {
   const credentialResolver = {
     resolveCredential: async (ref: string) => (ref === 'proof-credential' ? databaseUrl : null),
   };
@@ -84,33 +116,24 @@ export function presentationFixture(
       semanticValidator: new WorkspacePostgresTransformSqlValidator({ credentialResolver }),
     }),
   });
-  const query = new ProjectCanvasTransformSqlQuery({
-    presentation,
-    projection: new ResolveCanvasTransformProjection({
-      graphDraftResolver: new ResolveAuthorizedExecutableSubgraphService({
-        planner: new PlannerFacade(),
-        workspaceGraphDraftStore: {
-          read: async () => ({
-            schemaVersion: WORKSPACE_GRAPH_DRAFT_ACTIVE_SCHEMA_VERSION,
-            revision: 'proof-revision',
-            draftPayload: f.draft,
-          }),
-        } as never,
-      }),
-      modelProducers: { resolve: async () => producers },
+  return { reader, presentation };
+}
+
+function fixtureProjection(
+  draft: DraftFixture['draft'],
+  producers: DraftFixture['externalProducers']
+): ResolveCanvasTransformProjection {
+  return new ResolveCanvasTransformProjection({
+    graphDraftResolver: new ResolveAuthorizedExecutableSubgraphService({
+      planner: new PlannerFacade(),
+      workspaceGraphDraftStore: {
+        read: async () => ({
+          schemaVersion: WORKSPACE_GRAPH_DRAFT_ACTIVE_SCHEMA_VERSION,
+          revision: 'proof-revision',
+          draftPayload: draft,
+        }),
+      } as never,
     }),
+    modelProducers: { resolve: async () => producers },
   });
-  return {
-    ...f,
-    externalProducers: producers,
-    query,
-    presentation,
-    reader,
-    context,
-    request: TransformSqlProjectionRequestSchema.parse({
-      canvasId: f.draft.activeCanvasId ?? f.draft.canvas.id,
-      transformNodeId: f.targetId,
-      semanticPlanSha256: f.semanticPlanSha256,
-    }),
-  };
 }

@@ -88,6 +88,13 @@ admission bounds depth and node count. Wrappers disappear, unused output counts
 shrink, and pushdown crosses existing boundaries without creating new ones;
 the engine cannot report a truncated run as complete.
 
+The presentation component compiles input evidence separately from walking the
+syntax. Admission owns SELECT and JOIN scope composition and shares a single
+syntax budget across all nested inputs and predicates. Column binding resolves
+references in the current scope and records them for the rewrite rules.
+Predicate admission verifies operators, literals and casts against the same
+resolution evidence. The scheduler consumes the admitted views in postorder.
+
 PostgreSQL syntax bindings are ephemeral views of the admitted AST, never a
 second DVT semantic IR. Other dialects would be target adapters from canonical
 Substrait with their own native proofs; PostgreSQL rules do not certify Oracle

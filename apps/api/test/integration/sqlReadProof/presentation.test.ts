@@ -168,13 +168,23 @@ describe.skipIf(adminUrl === undefined)('Native readable SQL inspection', () => 
     });
   });
 
-  it('retains a complete view with an unused volatile expression', async () => {
-    await client.query(
-      'create view public.volatile_orders as select order_id,client_id,random() as unused from raw.orders'
-    );
-    const parsed = await parsePostgresTransformSqlStructure(
-      'select order_id,client_id from public.volatile_orders'
-    );
+  it.each([
+    {
+      barrier: 'a complete view with an unused volatile expression',
+      setup:
+        'create view public.volatile_orders as select order_id,client_id,random() as unused from raw.orders',
+      sql: 'select order_id,client_id from public.volatile_orders',
+      retainedSql: 'public.volatile_orders',
+    },
+    {
+      barrier: 'a referenced non-primitive column before pruning an unused producer output',
+      setup: 'alter table raw.orders add column order_date date',
+      sql: 'select order_id,client_id,order_date as unused from raw.orders',
+      retainedSql: 'order_date',
+    },
+  ])('retains $barrier', async ({ setup, sql, retainedSql }) => {
+    await client.query(setup);
+    const parsed = await parsePostgresTransformSqlStructure(sql);
     if (parsed.status !== 'valid') throw new Error('Expected valid SELECT.');
     const f = presentationFixture(lease.url, parsed.ast);
     const result = await f.query.execute({ ...f.request, presentation: 'readable' }, f.context);
@@ -182,21 +192,7 @@ describe.skipIf(adminUrl === undefined)('Native readable SQL inspection', () => 
       status: 'retained',
       diagnostic: { code: 'unsupported_shape' },
     });
-    expect(result.sql).toContain('public.volatile_orders');
-  });
-  it('retains a referenced non-primitive column before pruning an unused producer output', async () => {
-    await client.query('alter table raw.orders add column order_date date');
-    const parsed = await parsePostgresTransformSqlStructure(
-      'select order_id,client_id,order_date as unused from raw.orders'
-    );
-    if (parsed.status !== 'valid') throw new Error('Expected valid SELECT.');
-    const f = presentationFixture(lease.url, parsed.ast);
-    const result = await f.query.execute({ ...f.request, presentation: 'readable' }, f.context);
-    expect(result.presentation).toMatchObject({
-      status: 'retained',
-      diagnostic: { code: 'unsupported_shape' },
-    });
-    expect(result.sql).toContain('order_date');
+    expect(result.sql).toContain(retainedSql);
   });
 
   it('compacts a canonical JOIN carrying dates while preserving row cast results and errors', async () => {
