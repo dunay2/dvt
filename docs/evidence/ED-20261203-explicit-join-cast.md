@@ -1,6 +1,6 @@
 ---
 title: Explicit JOIN operand conversion
-status: Proposed
+status: pending
 date: 2026-12-03
 owners:
   - Web
