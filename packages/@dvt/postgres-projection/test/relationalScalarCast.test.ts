@@ -62,7 +62,7 @@ describe('canonical CAST PostgreSQL projection', () => {
 
   it('compiles a builtin SQL CAST and projects the same supported operation', async () => {
     const field = sqlField('client_id');
-    const comparison = (typeName: string) =>
+    const comparison = (typeName: string): PostgresAstNode =>
       pgComparison(
         '=',
         {
@@ -74,7 +74,7 @@ describe('canonical CAST PostgreSQL projection', () => {
         pgStringLiteral('1')
       );
     // Text to integer compiles as Cast; the mismatched comparison remains inadmissible.
-    const statement = (whereClause: PostgresAstNode) =>
+    const statement = (whereClause: PostgresAstNode): PostgresAstNode =>
       sqlSelect([sqlTarget(field)], undefined, { whereClause });
     expect(() => compileModelSqlSource(statement(comparison('int4')), modelSqlContext())).toThrow(
       /same admitted native type/
