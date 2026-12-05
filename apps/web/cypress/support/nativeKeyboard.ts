@@ -22,7 +22,7 @@ export function replaceNativeEditorText(editor: string, value: string): void {
       params: { ...selectAll, type: 'keyUp', modifiers: 0 },
     });
   });
-  cy.press(Cypress.Keyboard.Keys.DELETE);
+  pressNativeKey('Delete');
   cy.get(editor)
     .find('.view-lines')
     .should(($lines) => expect($lines.text().trim(), 'editor text was cleared').to.equal(''));
@@ -36,7 +36,7 @@ export function replaceNativeEditorText(editor: string, value: string): void {
 
 /** Send complete native keys when Chromium's default action needs more than Cypress supplies. */
 export function pressNativeKey(
-  key: 'Enter' | 'Space' | 'Escape' | 'Home' | 'End' | 'ArrowUp' | 'ArrowDown',
+  key: 'Enter' | 'Space' | 'Escape' | 'Home' | 'End' | 'ArrowUp' | 'ArrowDown' | 'Delete',
   modifiers: Readonly<{ alt?: boolean; shift?: boolean }> = {}
 ): void {
   const keyCode = {
@@ -47,6 +47,7 @@ export function pressNativeKey(
     End: 35,
     ArrowUp: 38,
     ArrowDown: 40,
+    Delete: 46,
   }[key];
   const nativeKey = key === 'Space' ? ' ' : key;
   const textByKey: Partial<Record<typeof key, string>> = { Enter: '\r', Space: ' ' };
