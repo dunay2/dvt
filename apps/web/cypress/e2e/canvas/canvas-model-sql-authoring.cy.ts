@@ -91,7 +91,7 @@ describe('Model SQL authoring', () => {
     }
     openContextualModelSql();
     cy.get(`${panel} .monaco-editor .view-lines`).should('contain.text', 'country');
-    replaceNativeEditorText(`${panel} .monaco-editor`, filteredModelSqlSource);
+    replaceModelSql(filteredModelSqlSource);
     cy.contains(`${panel} button`, 'Generate Model').should('be.enabled').click();
     waitForE2eApiCall(`${prefix}/sql-compilation`, 'POST');
     assertModelDraftIsDurable();
@@ -346,8 +346,12 @@ function generateSemanticModel(journey: ModelSqlJourney): void {
 }
 
 function editSqlWithPreviousResults(): void {
-  replaceNativeEditorText(`${panel} .monaco-editor`, physicalSql);
+  replaceModelSql(physicalSql);
   cy.contains('[data-slot="canvas-model-data"]', 'Previous results').should('be.visible');
+}
+
+function replaceModelSql(nextSql: string): void {
+  replaceNativeEditorText(`${panel} .monaco-editor`, nextSql);
 }
 
 function assertPendingOutputIsNotSaved(): void {

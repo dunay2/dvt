@@ -21,11 +21,17 @@ export function replaceNativeEditorText(editor: string, value: string): void {
       command: 'Input.dispatchKeyEvent',
       params: { ...selectAll, type: 'keyUp', modifiers: 0 },
     });
-    await Cypress.automation('remote:debugger:protocol', {
+  });
+  cy.press(Cypress.Keyboard.Keys.DELETE);
+  cy.get(editor)
+    .find('.view-lines')
+    .should(($lines) => expect($lines.text().trim(), 'editor text was cleared').to.equal(''));
+  cy.then(() =>
+    Cypress.automation('remote:debugger:protocol', {
       command: 'Input.insertText',
       params: { text: value },
-    });
-  });
+    })
+  );
 }
 
 /** Send complete native keys when Chromium's default action needs more than Cypress supplies. */
