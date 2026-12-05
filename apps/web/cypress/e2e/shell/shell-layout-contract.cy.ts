@@ -135,24 +135,26 @@ function assertShellCanvasEntries(
   assertSelectedNavigation(activeSurface);
 }
 
-function assertSelectedNavigation(activeSurface: 'canvas' | 'code' | CanvasModelView): void {
+function assertSelectedNavigation(
+  activeSurface: 'canvas' | 'code' | 'cost' | CanvasModelView
+): void {
   const destination = {
     canvas: '[data-slot="left-navigation-link"][href="/canvas"]',
     code: '[data-slot="shell-project-code-command"]',
+    cost: '[data-slot="left-navigation-link"][href="/cost"]',
     semantic: '[data-slot="shell-model-semantic-command"]',
     sql: '[data-slot="shell-model-sql-command"]',
   }[activeSurface];
   cy.get<HTMLElement>('[data-slot="left-navigation-rail"]').should(($rail) => {
     const rail = $rail[0]!;
-    const selected = Array.from(rail.querySelectorAll('a, button')).filter((control) => {
-      const appearance = getComputedStyle(control);
-      return (
-        parseFloat(appearance.borderTopWidth) > 0 &&
-        appearance.borderTopColor !== 'rgba(0, 0, 0, 0)'
-      );
-    });
-    expect(selected, 'one visually selected destination').to.have.length(1);
+    const selected = Array.from(rail.querySelectorAll('a, button')).filter(
+      (control) => getComputedStyle(control, '::before').content !== 'none'
+    );
+    expect(selected, 'one destination with a selection mark').to.have.length(1);
     expect(selected[0]).to.equal(rail.querySelector(destination));
+    const marker = getComputedStyle(selected[0]!, '::before');
+    expect(marker.borderInlineStartWidth, 'visible stroke').to.equal('2px');
+    expect(marker.insetInlineStart, 'mark at the inline start').to.equal('0px');
   });
 }
 
@@ -204,15 +206,9 @@ function assertNavigationTargetGeometry(): void {
       expect(glyph.top + glyph.height / 2).to.be.closeTo(rect.top + rect.height / 2, 0.5);
       expect(icon.getAttribute('aria-hidden')).to.equal('true');
       expect(parseFloat(getComputedStyle(icon).strokeWidth)).to.equal(2);
-      const appearance = getComputedStyle(control);
-      if (
-        control.getAttribute('aria-disabled') !== 'true' &&
-        appearance.borderTopColor === 'rgba(0, 0, 0, 0)'
-      ) {
-        expect(getComputedStyle(icon).color, 'inactive glyph has the shared accent').not.to.equal(
-          appearance.color
-        );
-      }
+      expect(getComputedStyle(icon).color, 'glyph inherits the control foreground').to.equal(
+        getComputedStyle(control).color
+      );
       expect(control.getAttribute('aria-label')).to.be.a('string').and.not.equal('');
     }
   );
@@ -494,6 +490,7 @@ describe('Shell layout contract', () => {
 
     assertRailFillsShell();
     assertNavigationTargetGeometry();
+    assertSelectedNavigation('cost');
     cy.get('[data-slot="canvas-explorer-elements-toggle"]').should('not.exist');
     cy.viewport(640, 400);
     cy.get('[data-slot="left-navigation-link"]')

@@ -58,19 +58,18 @@ describe('LeftNavigation stylesheet ownership', () => {
     expect(active).toBe(readNavigationRule(".link[data-active='true']"));
     expect(readNavigationRule(".link[aria-expanded='true']")).toBeUndefined();
     expect(focus).toContain('var(--focus-ring)');
-    expect(active).toContain('var(--primary)');
-    expect(active).not.toMatch(/--status-/u);
+    expect(active).toContain('var(--text-strong)');
     expect(active).toContain('var(--surface-selected)');
-    expect(hover).toContain('var(--surface-selected)');
+    expect(hover).toContain('var(--surface-elevated)');
     expect(hover).toContain('var(--text-strong)');
-    expect(readNavigationRule('.icon')).toContain('var(--primary)');
-    const activeIcon = readNavigationRule(".link[data-active='true'] .icon");
-    expect(activeIcon).toContain('var(--text-strong)');
-    expect(activeIcon).toBe(
-      readNavigationRule(".link[aria-current='page']:not([data-active='false']) .icon")
+    expect(readNavigationRule('.link')).toContain('var(--text-muted)');
+    expect(readNavigationRule('.icon')).not.toContain('color:');
+    const indicator = readNavigationRule(".link[data-active='true']::before");
+    expect(indicator).toContain('solid var(--primary)');
+    expect(indicator).toContain('inset-inline-start: 0');
+    expect(indicator).toBe(
+      readNavigationRule(".link[aria-current='page']:not([data-active='false'])::before")
     );
-    expect(readNavigationRule(".link[aria-disabled='true'] .icon")).toContain(
-      'var(--text-disabled)'
-    );
+    expect(readNavigationRule(".link[aria-disabled='true']")).toContain('var(--text-disabled)');
   });
 });

@@ -37,20 +37,19 @@
   width: var(--control-size-navigation);
   height: var(--control-size-navigation);
   flex: 0 0 auto;
-  border: 1px solid transparent;
+  border: 0;
   border-radius: var(--radius);
   padding: 0;
   background: transparent;
-  color: var(--text-subtle);
+  color: var(--text-muted);
   cursor: pointer;
   transition:
     color 150ms,
-    background-color 150ms,
-    border-color 150ms;
+    background-color 150ms;
 }
 @media (hover: hover) {
   .linkInteractive:hover {
-    background: var(--surface-selected);
+    background: var(--surface-elevated);
     color: var(--text-strong);
   }
 }
@@ -60,20 +59,23 @@
 }
 .link[aria-current='page']:not([data-active='false']),
 .link[data-active='true'] {
-  border-color: var(--primary);
   background: var(--surface-selected);
   color: var(--text-strong);
 }
-.link[aria-current='page']:not([data-active='false']) .icon,
-.link[data-active='true'] .icon {
-  color: var(--text-strong);
+.link[aria-current='page']:not([data-active='false'])::before,
+.link[data-active='true']::before {
+  position: absolute;
+  inset-block: calc(var(--spacing) * 2);
+  inset-inline-start: 0;
+  border-inline-start: calc(var(--spacing) / 2) solid var(--primary);
+  border-radius: var(--radius);
+  content: '';
+  pointer-events: none;
 }
-.link[aria-disabled='true'],
-.link[aria-disabled='true'] .icon {
+.link[aria-disabled='true'] {
   color: var(--text-disabled);
 }
 .icon {
-  color: var(--primary);
   width: var(--icon-size-navigation);
   height: var(--icon-size-navigation);
   flex-shrink: 0;
