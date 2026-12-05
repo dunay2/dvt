@@ -1595,9 +1595,7 @@ query combinations and unresolved targets remain uncertainty/source observation.
 No filename, framework or package exception is used.
 
 Before spawning an exact Vitest command, the existing CLI verifies every filter
-is a current regular file under its Web cwd. The CLI starts the installed Vitest
-entry directly with Node, keeping the complete filter list outside the Windows
-command shell. A valid owner cannot mask an absent
+is a current regular file under its Web cwd. A valid owner cannot mask an absent
 mandatory guard. The initial cohort covers only the thirteen current browser
 routing helpers, including both real owners of the shared fixture helper, and
 eight observed non-architecture test roots. The physical evidence and pure
