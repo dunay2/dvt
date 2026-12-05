@@ -78,6 +78,11 @@
   min-width: 0;
 }
 
+.workspaceField > span {
+  font-size: var(--text-ui-caption);
+  line-height: var(--text-ui-caption-line-height);
+}
+
 .scopeSelector {
   display: grid;
   gap: calc(var(--spacing) * 3);

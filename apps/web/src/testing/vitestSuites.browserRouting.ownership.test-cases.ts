@@ -119,12 +119,12 @@ export function registerBrowserRoutingOwnership(): void {
         'canvas-minimap-focus-live',
         'canvas-source-identity-live',
         'canvas-source-import-live-clean',
-      ];
+      ].map((name) => `apps/web/cypress/e2e/canvas/${name}.cy.ts`);
+      expected.push('apps/web/cypress/e2e/shell/active-project-creation-live.cy.ts');
       expect(consumers).toEqual(
-        expected.map((name) => resolve(`cypress/e2e/canvas/${name}.cy.ts`)).sort()
+        expected.map((path) => resolve(path.replace('apps/web/', ''))).sort()
       );
-      for (const name of expected) {
-        const path = `apps/web/cypress/e2e/canvas/${name}.cy.ts`;
+      for (const path of expected) {
         const plan = resolveWebVitestChangedSuitePlan([path]);
         expect(
           plan.browserCommands.map((command) => command.capability),
