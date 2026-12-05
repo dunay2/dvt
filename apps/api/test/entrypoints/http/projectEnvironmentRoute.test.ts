@@ -1,5 +1,5 @@
-import Fastify from 'fastify';
-import { describe, expect, it, vi } from 'vitest';
+import Fastify, { type LightMyRequestResponse } from 'fastify';
+import { describe, expect, it, vi, type Mock } from 'vitest';
 
 import type { CreateProjectEnvironmentOutcome } from '../../../src/application/ports/projectOnboarding.js';
 import { registerProjectEnvironmentRoute } from '../../../src/entrypoints/http/projectEnvironmentRoute.js';
@@ -26,7 +26,10 @@ async function postEnvironment(
   outcome: CreateProjectEnvironmentOutcome,
   payload: Record<string, string> = { environmentId: 'qa' },
   authenticated = true
-) {
+): Promise<{
+  response: LightMyRequestResponse;
+  execute: Mock<() => Promise<CreateProjectEnvironmentOutcome>>;
+}> {
   const app = Fastify();
   const execute = vi.fn(async () => outcome);
   registerProjectEnvironmentRoute(app, {

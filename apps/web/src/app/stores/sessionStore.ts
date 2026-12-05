@@ -1,6 +1,6 @@
 /** Owned concern: own web workspace session scope and run context projection. */
 import { create } from 'zustand';
-import { asNonBlankString } from '@dvt/contracts';
+import { asNonBlankString, ProjectWorkspaceDescriptorSchema } from '@dvt/contracts';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 import {
@@ -22,6 +22,7 @@ export interface SessionState {
   targetAdapter: RunContext['targetAdapter'];
   availableTargetAdapters: readonly RunContext['targetAdapter'][];
   availableWorkspaces: readonly WorkspaceScopeIdentity[];
+  workspaceScopePreference?: WorkspaceScopeIdentity;
   workspaceScopeSelectionStatus: WorkspaceScopeSelectionStatus;
   workspaceScopeSelectionRejectionReason?: WorkspaceScopeSelectionRejectionReason;
   rejectedWorkspaceScope?: WorkspaceScopeIdentity;
@@ -47,6 +48,7 @@ export interface SessionState {
 
 const workspaceBootstrap = resolveWorkspaceBootstrapConfig();
 const DEFAULT_TARGET_ADAPTER: RunContext['targetAdapter'] = 'temporal';
+const WorkspaceScopePreferenceSchema = ProjectWorkspaceDescriptorSchema.omit({ projectName: true });
 
 type PersistedSessionState = Pick<SessionState, 'tenantId' | 'projectId' | 'environmentId'> & {
   targetAdapter?: RunContext['targetAdapter'];
@@ -116,6 +118,7 @@ export const useSessionStore = create<SessionState>()(
             ? [...availableTargetAdapters]
             : get().availableTargetAdapters,
           availableWorkspaces: [...availableWorkspaces],
+          workspaceScopePreference: undefined,
           workspaceScopeSelectionStatus: WORKSPACE_SCOPE_SELECTION_STATUS.selected,
           workspaceScopeSelectionRejectionReason: undefined,
           rejectedWorkspaceScope: undefined,
@@ -166,12 +169,18 @@ export const useSessionStore = create<SessionState>()(
             ? (readPersistedNonBlankValue(persistedSessionState.projectId) ??
               currentState.projectId)
             : currentState.projectId;
+        const preference = WorkspaceScopePreferenceSchema.safeParse({
+          tenantId: persistedTenantId,
+          projectId: readPersistedNonBlankValue(persistedSessionState.projectId),
+          environmentId: persistedEnvironmentId,
+        });
 
         return {
           ...currentState,
           tenantId,
           projectId,
           environmentId,
+          workspaceScopePreference: preference.success ? preference.data : undefined,
           availableWorkspaces: currentState.availableWorkspaces,
           workspaceScopeSelectionStatus: currentState.workspaceScopeSelectionStatus,
           workspaceScopeSelectionRejectionReason:

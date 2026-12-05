@@ -14,6 +14,12 @@ import styles from './ShellWorkspaceContext.module.css';
 
 type ScopeChoice = Readonly<{ id: string; label: string }>;
 
+function formatWorkspaceScope(copy: ShellTopBarCopy, scope: WorkspaceScopeIdentity): string {
+  return copy.openWorkspace
+    .replace('{project}', () => scope.projectName ?? scope.projectId)
+    .replace('{environment}', () => scope.environmentId);
+}
+
 function ScopeField({
   name,
   label,
@@ -113,9 +119,7 @@ function ScopeForm({
         </p>
       )}
       <Button type="submit" size="sm" className={styles.scopeSubmit} disabled={!canOpen}>
-        {copy.openWorkspace
-          .replace('{project}', () => target.projectName ?? target.projectId)
-          .replace('{environment}', () => target.environmentId)}
+        {formatWorkspaceScope(copy, target)}
       </Button>
     </form>
   );

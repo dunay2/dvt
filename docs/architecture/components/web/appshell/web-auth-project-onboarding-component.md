@@ -346,6 +346,9 @@ so that `localStorage` cannot resurrect deleted or revoked projects.
 Acceptance:
 
 - `dvt-web-session` is only a projection cache.
+- Startup reads the stored organization, project and environment together as a
+  preference for server validation. Dynamically granted environments can be
+  restored even when they are absent from static bootstrap labels.
 - The selected workspace is replaced with the server default workspace when
   the persisted scope is absent from grants.
 - Negative tests cover revoked tenant, deleted project, and changed environment.
