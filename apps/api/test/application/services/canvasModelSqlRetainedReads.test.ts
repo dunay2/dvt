@@ -1,5 +1,9 @@
-import { decodeDvtSubstraitPlanV1, encodeDvtSubstraitPlanV1 } from '@dvt/contracts';
-import { postgresDecimalType } from '@dvt/postgres-projection';
+import {
+  decodeDvtSubstraitPlanV1,
+  encodeDvtSubstraitPlanV1,
+  type DvtSubstraitSemanticDocumentV1,
+} from '@dvt/contracts';
+import { postgresDecimalType, sourceFieldType } from '@dvt/postgres-projection';
 import { deriveSubstraitSchemas } from '@dvt/substrait-analysis';
 import { describe, expect, it } from 'vitest';
 
@@ -8,6 +12,7 @@ import {
   producerModelSqlPublication,
 } from '../../../src/application/services/canvasModelSqlPublications.js';
 import { bindModelSqlReadInputs } from '../../../src/application/services/canvasModelSqlReadInputs.js';
+import { CompileCanvasModelSqlQuery } from '../../../src/application/services/compileCanvasModelSqlQuery.js';
 
 import { modelSqlHarness, sqlAuth, sqlTarget } from './canvasModelSql.fixtures.js';
 import {
@@ -87,7 +92,63 @@ describe('saved dbt producer Read in the Model SQL context', () => {
   });
 });
 
+function withOpaqueCountry(
+  document: DvtSubstraitSemanticDocumentV1
+): DvtSubstraitSemanticDocumentV1 {
+  const plan = decodeDvtSubstraitPlanV1(document);
+  const { sidecar } = document;
+  const { index } = deriveSubstraitSchemas({ plan, sidecar });
+  const read = [...index.relations.values()].find(
+    (entry) => entry.relation.relType.case === 'read'
+  );
+  if (read?.relation.relType.case !== 'read') throw new Error('Expected the physical Source read.');
+  const schema = read.relation.relType.value.baseSchema!;
+  schema.struct!.types[schema.names.indexOf('country')] = sourceFieldType(null, true);
+  const semanticPlan = encodeDvtSubstraitPlanV1(plan);
+  return {
+    ...document,
+    semanticPlan,
+    sidecar: { ...sidecar, semanticPlanSha256: semanticPlan.sha256 },
+  };
+}
+
 describe('saved physical Read in the Model SQL context', () => {
+  it('reuses the saved plan for its exact SQL when a direct publication type is opaque', async () => {
+    const h = modelSqlHarness();
+    const candidate = await proposeSql(h, 'SELECT country FROM client');
+    const semanticDocument = withOpaqueCountry(candidate);
+    const transform = h.draft.nodes.find((node) => node.id === sqlTarget.transformNodeId)!;
+    retainModel(transform, semanticDocument);
+    const query = new CompileCanvasModelSqlQuery(h.query);
+    const source = h.draft.nodes.find((node) => node.id === 'source-client')!;
+    source.metadata = {
+      ...source.metadata,
+      columns: [
+        { name: 'client_id', type: 'text', nullable: true },
+        { name: 'country', type: 'date', nullable: true },
+      ],
+    };
+    const context = await h.query.execute(sqlTarget, sqlAuth);
+    if (context.sql == null) throw new Error(JSON.stringify(context.diagnostics));
+    const input = {
+      ...sqlTarget,
+      draftRevision: context.draftRevision,
+      contextSha256: context.contextSha256,
+      sql: context.sql,
+    };
+    expect(await query.execute(input, sqlAuth)).toMatchObject({
+      status: 'valid',
+      semanticDocument,
+      inputAdditions: [],
+    });
+    expect(
+      await query.execute({ ...input, sql: input.sql + ' WHERE TRUE' }, sqlAuth)
+    ).toMatchObject({
+      status: 'invalid',
+      diagnostics: [expect.objectContaining({ code: 'unknown_type' })],
+    });
+  });
+
   it.each([
     ['integer', false],
     ['int4', true],

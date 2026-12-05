@@ -29,6 +29,49 @@ const { allocateDisposablePostgresDatabase } = createRequire(import.meta.url)(
 };
 const adminUrl = process.env['DVT_PG_URL'];
 
+function populateNativeInputs(
+  h: ReturnType<typeof modelSqlHarness>,
+  { inputs }: Awaited<ReturnType<typeof createModelSqlSourceFixtures>>
+): void {
+  const target = h.draft.nodes.find((node) => node.id === sqlTarget.transformNodeId)!;
+  h.draft.nodes = [
+    ...inputs.map((input) => {
+      if (!('sourceRef' in input.source))
+        throw new Error('Expected native physical fixture authority.');
+      return {
+        id: input.nodeId,
+        name: input.sqlName,
+        kind: 'dvt:source',
+        pluginId: 'dvt.warehouse-source',
+        role: 'input' as const,
+        status: 'idle' as const,
+        tags: [],
+        metadata: {
+          schema: input.source.names[0],
+          tableName: input.source.names[1],
+          connectedSourceRef: input.source.sourceRef,
+          columns: input.columns.map((column) => ({
+            name: column.name,
+            type: column.type.kind.case,
+            nullable: isSchemaTypeNullable(column.type),
+          })),
+        },
+      };
+    }),
+    target,
+  ];
+  h.draft.nodeIds = h.draft.nodes.map((node) => node.id);
+  h.draft.nodePositions = Object.fromEntries(
+    h.draft.nodes.map((node, ordinal) => [node.id, { x: ordinal * 200, y: 0 }])
+  );
+  h.draft.edges = inputs.map((input) => ({
+    id: `${input.nodeId}-target`,
+    sourceId: input.nodeId,
+    targetId: target.id,
+    relation: 'lineage',
+  }));
+}
+
 describe.skipIf(adminUrl === undefined)('Model SQL application native PostgreSQL rows', () => {
   it('queries exact native rows and truncation without changing the incomplete saved Model', async () => {
     if (adminUrl === undefined)
@@ -40,43 +83,7 @@ describe.skipIf(adminUrl === undefined)('Model SQL application native PostgreSQL
       const source = await createModelSqlSourceFixtures(client);
       await seedModelSqlSourceFixtures(client, modelSqlSourceDatasets[1]);
       const h = modelSqlHarness();
-      const target = h.draft.nodes.find((node) => node.id === sqlTarget.transformNodeId)!;
-      h.draft.nodes = [
-        ...source.inputs.map((input) => {
-          if (!('sourceRef' in input.source))
-            throw new Error('Expected native physical fixture authority.');
-          return {
-            id: input.nodeId,
-            name: input.sqlName,
-            kind: 'dvt:source',
-            pluginId: 'dvt.warehouse-source',
-            role: 'input' as const,
-            status: 'idle' as const,
-            tags: [],
-            metadata: {
-              schema: input.source.names[0],
-              tableName: input.source.names[1],
-              connectedSourceRef: input.source.sourceRef,
-              columns: input.columns.map((column) => ({
-                name: column.name,
-                type: column.type.kind.case,
-                nullable: isSchemaTypeNullable(column.type),
-              })),
-            },
-          };
-        }),
-        target,
-      ];
-      h.draft.nodeIds = h.draft.nodes.map((node) => node.id);
-      h.draft.nodePositions = Object.fromEntries(
-        h.draft.nodes.map((node, ordinal) => [node.id, { x: ordinal * 200, y: 0 }])
-      );
-      h.draft.edges = source.inputs.map((input) => ({
-        id: `${input.nodeId}-target`,
-        sourceId: input.nodeId,
-        targetId: target.id,
-        relation: 'lineage',
-      }));
+      populateNativeInputs(h, source);
       const context = await h.query.execute(sqlTarget, sqlAuth);
       const compilation = new CompileCanvasModelSqlQuery(h.query);
       const rows = new PreviewCanvasTransformRowsUseCase({
@@ -105,7 +112,7 @@ describe.skipIf(adminUrl === undefined)('Model SQL application native PostgreSQL
           draftRevision: context.draftRevision,
           contextSha256: context.contextSha256,
           limit: 2,
-          sql: 'SELECT c.client_id, c.country, o.order_id FROM client c LEFT JOIN orders o ON c.client_id = o.client_id ORDER BY c.client_id, o.order_id LIMIT 3',
+          sql: 'SELECT c.client_id, c.country, o.order_id FROM client c LEFT JOIN orders o ON c.client_id = o.client_id AND CAST(1 AS bigint) = CAST(1 AS bigint) ORDER BY c.client_id, o.order_id LIMIT 3',
         },
         sqlAuth
       );

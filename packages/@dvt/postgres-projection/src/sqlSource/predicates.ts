@@ -93,7 +93,12 @@ function bindPredicate(
   const value = operand(ctx, node);
   if (deriveExpressionSchema(value, ctx.scope.schema).type.kind.case !== 'bool')
     return sourceError('unknown_type', 'WHERE and ON require a Boolean expression.', node);
-  return negated ? predicateCall(ctx.state.plan, 'equal', [value, predicateLiteral(false)]) : value;
+  return negated
+    ? predicateCall(ctx.state.plan, 'equal', [
+        value,
+        predicateLiteral({ case: 'boolean', value: false }),
+      ])
+    : value;
 }
 
 export function sourcePredicate(

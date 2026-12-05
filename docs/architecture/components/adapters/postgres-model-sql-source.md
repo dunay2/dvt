@@ -52,10 +52,15 @@ expression for admitted PostgreSQL conversions between text, integer and bigint.
 Predicate authoring and SQL source compilation share the provider conversion
 matrix. The existing PostgreSQL expression lowering produces the SQL projection
 from the Cast, with errors on invalid values as declared in the plan.
+Explicit PostgreSQL bigint literals emitted as CAST expressions compile back
+to the canonical i64 literal when their integer values fit its signed range.
 
 `CompileCanvasModelSql` reauthorizes and resolves the expected context, parses one
 SELECT with the existing PostgreSQL parser, and proposes a complete canonical
 document or diagnostics. It neither saves a graph nor executes rows.
+If source compilation rejects the exact prepared SQL for the current authorized
+revision, the query can return that saved semantic document with its existing
+identities. An edited buffer still requires source compilation.
 
 `PreviewCanvasTransformRows` retains its strict saved-Model GET contract. Its
 explicit SQL-draft POST variant recompiles the proposal against the protected

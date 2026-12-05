@@ -25,6 +25,7 @@ import {
 import type { PostgresTransformSqlValidationResult } from '../ports/postgresTransformSqlValidation.js';
 
 import { parsePostgresTransformSqlStructure } from './postgresTransformSqlPolicy.js';
+import { savedSqlBuffer } from './projectCanvasModelSqlContextQuery.js';
 
 function parserDiagnostic(
   diagnostic: Extract<
@@ -123,18 +124,22 @@ export class CompileCanvasModelSqlQuery {
           message: 'Normalized SQL exceeds the source buffer limit.',
         },
       ]);
+    const valid = (proposal: ReturnType<typeof compileModelSqlSource>) => ({
+      prepared,
+      ast: parsed.ast,
+      response: ModelSqlCompilationResponseSchema.parse({
+        ...identity,
+        ...modelProposal(proposal, parsed.canonicalSql),
+      }),
+    });
     try {
-      const proposal = compileModelSqlSource(parsed.ast, prepared.source);
-      return {
-        prepared,
-        ast: parsed.ast,
-        response: ModelSqlCompilationResponseSchema.parse({
-          ...identity,
-          ...modelProposal(proposal, parsed.canonicalSql),
-        }),
-      };
+      return valid(compileModelSqlSource(parsed.ast, prepared.source));
     } catch (error) {
       if (!(error instanceof ModelSqlSourceError)) throw error;
+      const document = prepared.source.currentDocument;
+      if (document && (await savedSqlBuffer(prepared.source)).sql === input.sql) {
+        return valid({ document, inputAdditions: [] });
+      }
       return invalid([sourceDiagnostic(error, input.sql)], parsed.ast);
     }
   }

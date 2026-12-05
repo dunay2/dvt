@@ -50,7 +50,9 @@ function nativeTarget(draft: WorkspaceGraphAuthoringDraft, id: string): string {
   return node.id;
 }
 
-async function savedSqlBuffer(source: ResolvedInputs['source']): Promise<SqlBuffer> {
+export async function savedSqlBuffer(
+  source: PreparedCanvasModelSqlContext['source']
+): Promise<SqlBuffer> {
   if (!source.currentDocument) return emptySqlBuffer;
   try {
     return {
