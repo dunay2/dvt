@@ -52,7 +52,8 @@ export function sqlColumnParts(node: PostgresAstNode): readonly string[] {
 export function resolveSourceOrdinal(
   state: SqlCompilationState,
   scope: SqlNameScope,
-  node: PostgresAstNode
+  node: PostgresAstNode,
+  usage: 'operation' | 'projection' = 'operation'
 ): number {
   const parts = sqlColumnParts(node);
   const name = parts.at(-1)!;
@@ -69,7 +70,7 @@ export function resolveSourceOrdinal(
       sqlObject(node['ColumnRef'])
     );
   const binding = candidates[0]!;
-  consumeSourceOrdinal(state, scope, binding, sqlObject(node['ColumnRef']));
+  consumeSourceOrdinal(state, scope, binding, sqlObject(node['ColumnRef']), usage);
   return binding.ordinal;
 }
 export function sourceFieldExpression(ordinal: number): Expression {

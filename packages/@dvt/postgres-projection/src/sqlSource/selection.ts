@@ -46,7 +46,7 @@ function selectStarTarget(
   if (fields.length === 0)
     sourceError('unknown_input', 'Qualified star is outside the prepared scope.', reference);
   return fields.map((binding) => {
-    consumeSourceOrdinal(state, names, binding, reference);
+    consumeSourceOrdinal(state, names, binding, reference, 'projection');
     return { name: binding.name, ordinal: binding.ordinal };
   });
 }
@@ -79,7 +79,7 @@ export function selectSourceTargets(
     const node = sqlObject(item['val']);
     const star = readStarTarget(node);
     if (star != null) return selectStarTarget(state, names, item, star);
-    const ordinal = resolveSourceOrdinal(state, names, node);
+    const ordinal = resolveSourceOrdinal(state, names, node, 'projection');
     const name = readOutputAlias(item) ?? scope.entry.fields[ordinal]!.displayName!;
     return [{ name, ordinal }];
   });

@@ -61,6 +61,7 @@ export type SqlCompilationState = {
   entries: IndexedRelation[];
   schemas: Map<string, readonly SchemaField[]>;
   readOrigins: Map<string, ModelSqlInputAddition>;
+  retainedPhysicalFields: Set<string>;
   consumed: Map<string, ModelSqlInputAddition>;
   usedReadIds: Set<string>;
   retainedReads: Map<string, IndexedRelation>;
@@ -135,6 +136,7 @@ export function createSqlCompilationState(context: ModelSqlSourceContext): SqlCo
     entries: [],
     schemas: new Map(),
     readOrigins: new Map(),
+    retainedPhysicalFields: new Set(),
     consumed: new Map(),
     usedReadIds: new Set(),
     retainedReads: new Map(),
@@ -181,14 +183,25 @@ export function appendSourceRelation(
 export function sourceNameScope(state: SqlCompilationState, scope: SqlScope): SqlNameScope {
   return { bindings: scope.bindings, schema: state.schemas.get(scope.entry.binding.relationId)! };
 }
+function admitsSourceUse(
+  state: SqlCompilationState,
+  field: SchemaField,
+  usage: 'operation' | 'projection'
+): boolean {
+  if (isNullTestable(field.type)) return true;
+  if (usage !== 'projection' || field.type.kind.case !== 'unbound') return false;
+  const origins = field.sourceFieldIds;
+  return origins.length > 0 && origins.every((id) => state.retainedPhysicalFields.has(id));
+}
 export function consumeSourceOrdinal(
   state: SqlCompilationState,
   scope: SqlNameScope,
   binding: SqlNameBinding,
-  reference: PostgresAstNode
+  reference: PostgresAstNode,
+  usage: 'operation' | 'projection' = 'operation'
 ): void {
   const field = scope.schema[binding.ordinal];
-  if (field == null || !isNullTestable(field.type)) {
+  if (field == null || !admitsSourceUse(state, field, usage)) {
     const name = [binding.qualifier, binding.name].filter(Boolean).join('.');
     return sourceError('unknown_type', `Column ${name} has no admitted canonical type.`, reference);
   }

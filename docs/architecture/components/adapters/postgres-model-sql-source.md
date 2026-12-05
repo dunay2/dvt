@@ -179,7 +179,8 @@ The compile and preview adapters preserve the compiler's diagnostics across
 HTTP. The editor identifies the cause, marks a reported source range and exposes
 copyable technical details and the request identifier when available. Diagnostics
 exclude credentials, connection secrets and raw driver errors. One editor alert
-owns the explanation. The data panel marks any retained rows as previous
+owns the explanation. The toolbar shows successful validation for an edited
+buffer while retaining its discard action. The data panel marks any retained rows as previous
 results. A rejected request leaves the SQL buffer available for correction.
 When PostgreSQL rejects execution, the adapter retains the driver exception
 as the private cause. The HTTP boundary logs the request ID, the failure reason
@@ -191,6 +192,12 @@ against the same saved context. It checks the resulting rows and both filters
 for the joined `clientes` and `pedidos` publications. Negative cases cover an
 unknown physical input, a field without an admitted type, a stale context and
 an execution error after successful compilation.
+
+An edited projection can keep an opaque field from an admitted saved physical
+Read when the current publication confirms the same field. Direct targets and
+stars preserve its field lineage and native value. Predicate operands and sort
+keys still require an admitted type, including sort aliases and ordinals.
+A new Read does not acquire opaque-field admission.
 
 ## Initial source profile
 

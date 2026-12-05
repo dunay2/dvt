@@ -113,9 +113,9 @@ function withOpaqueCountry(
 }
 
 describe('saved physical Read in the Model SQL context', () => {
-  it('reuses the saved plan for its exact SQL when a direct publication type is opaque', async () => {
+  it('validates an edited output that keeps a saved opaque physical field', async () => {
     const h = modelSqlHarness();
-    const candidate = await proposeSql(h, 'SELECT country FROM client');
+    const candidate = await proposeSql(h, 'SELECT client_id, country FROM client');
     const semanticDocument = withOpaqueCountry(candidate);
     const transform = h.draft.nodes.find((node) => node.id === sqlTarget.transformNodeId)!;
     retainModel(transform, semanticDocument);
@@ -136,17 +136,22 @@ describe('saved physical Read in the Model SQL context', () => {
       contextSha256: context.contextSha256,
       sql: context.sql,
     };
-    expect(await query.execute(input, sqlAuth)).toMatchObject({
+    const edited = { ...input, sql: 'SELECT client.country AS market FROM client' };
+    const compiled = await query.execute(edited, sqlAuth);
+    expect(compiled).toMatchObject({
       status: 'valid',
-      semanticDocument,
-      inputAdditions: [],
+      columns: [{ name: 'market', dataType: 'unbound' }],
+      semanticDocument: {
+        sidecar: { relations: expect.arrayContaining([semanticDocument.sidecar.relations[0]]) },
+      },
     });
-    expect(
-      await query.execute({ ...input, sql: input.sql + ' WHERE TRUE' }, sqlAuth)
-    ).toMatchObject({
-      status: 'invalid',
-      diagnostics: [expect.objectContaining({ code: 'unknown_type' })],
-    });
+    for (const clause of ['WHERE country IS NOT NULL', 'ORDER BY market', 'ORDER BY 1']) {
+      const sql = edited.sql + ' ' + clause;
+      expect(await query.execute({ ...edited, sql }, sqlAuth)).toMatchObject({
+        status: 'invalid',
+        diagnostics: [expect.objectContaining({ code: 'unknown_type' })],
+      });
+    }
   });
 
   it.each([

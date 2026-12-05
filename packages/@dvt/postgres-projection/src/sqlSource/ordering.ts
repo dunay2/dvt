@@ -8,6 +8,7 @@ import {
 import { create } from '@bufbuild/protobuf';
 
 import type { PostgresAstNode } from '../postgresAst.js';
+import { isNullTestable } from '../relationalSql/scalarArguments.js';
 
 import {
   appendSourceRelation,
@@ -102,7 +103,10 @@ export function orderSqlSource(
   const sorts = syntax.map((item) => {
     const sort = sqlObject(sqlObject(item)['SortBy']);
     const direction = sortDirection(sort);
-    const ordinal = sortOrdinal(state, names, selected, sqlObject(sort['node']));
+    const node = sqlObject(sort['node']);
+    const ordinal = sortOrdinal(state, names, selected, node);
+    if (!isNullTestable(names.schema[ordinal]!.type))
+      sourceError('unknown_type', 'ORDER BY requires an admitted canonical type.', node);
     return {
       expr: sourceFieldExpression(ordinal),
       sortKind: { case: 'direction' as const, value: direction },
