@@ -94,6 +94,7 @@ function SqlDiagnosticList({
 export function CanvasModelSqlMessages(props: Props): JSX.Element {
   const { failure, problem, pending, hasContext, diagnostics, copy } = props;
   const hasDiagnostics = diagnostics.length > 0;
+  const needsInputs = !hasContext && pending == null;
   const details = diagnosticDetails(props);
   return (
     <>
@@ -108,9 +109,7 @@ export function CanvasModelSqlMessages(props: Props): JSX.Element {
           {copy[problem]}
         </p>
       )}
-      <p className={styles.message} title={copy.unsupported}>
-        {!hasContext && pending == null ? copy.contextRequired : copy.hint}
-      </p>
+      {needsInputs ? <p className={styles.message}>{copy.contextRequired}</p> : null}
     </>
   );
 }
