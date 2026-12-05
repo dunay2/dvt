@@ -1,3 +1,33 @@
+/** Replace Monaco text through the browser instead of the editor's backing textarea value. */
+export function replaceNativeEditorText(editor: string, value: string): void {
+  cy.get(editor).find('.view-lines').click(80, 9);
+  cy.get(editor).find('textarea.inputarea').should('be.focused');
+  const selectAll = {
+    key: 'a',
+    code: 'KeyA',
+    windowsVirtualKeyCode: 65,
+    nativeVirtualKeyCode: 65,
+  };
+  cy.then(async () => {
+    await Cypress.automation('remote:debugger:protocol', {
+      command: 'Input.dispatchKeyEvent',
+      params: {
+        ...selectAll,
+        type: 'rawKeyDown',
+        modifiers: Cypress.platform === 'darwin' ? 4 : 2,
+      },
+    });
+    await Cypress.automation('remote:debugger:protocol', {
+      command: 'Input.dispatchKeyEvent',
+      params: { ...selectAll, type: 'keyUp', modifiers: 0 },
+    });
+    await Cypress.automation('remote:debugger:protocol', {
+      command: 'Input.insertText',
+      params: { text: value },
+    });
+  });
+}
+
 /** Send complete native keys when Chromium's default action needs more than Cypress supplies. */
 export function pressNativeKey(
   key: 'Enter' | 'Space' | 'Escape' | 'Home' | 'End' | 'ArrowUp' | 'ArrowDown',

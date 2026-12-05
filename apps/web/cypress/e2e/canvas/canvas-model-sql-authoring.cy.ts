@@ -12,6 +12,7 @@ import {
   modelSqlSource,
   stubModelSqlAuthoring,
 } from '../../support/modelSqlAuthoring';
+import { replaceNativeEditorText } from '../../support/nativeKeyboard';
 import {
   readWorkbenchCardPosition,
   verifyCompleteTreeFit,
@@ -90,7 +91,7 @@ describe('Model SQL authoring', () => {
     }
     openContextualModelSql();
     cy.get(`${panel} .monaco-editor .view-lines`).should('contain.text', 'country');
-    replaceModelSql(filteredModelSqlSource);
+    replaceNativeEditorText(`${panel} .monaco-editor`, filteredModelSqlSource);
     cy.contains(`${panel} button`, 'Generate Model').should('be.enabled').click();
     waitForE2eApiCall(`${prefix}/sql-compilation`, 'POST');
     assertModelDraftIsDurable();
@@ -345,32 +346,8 @@ function generateSemanticModel(journey: ModelSqlJourney): void {
 }
 
 function editSqlWithPreviousResults(): void {
-  replaceModelSql(physicalSql);
+  replaceNativeEditorText(`${panel} .monaco-editor`, physicalSql);
   cy.contains('[data-slot="canvas-model-data"]', 'Previous results').should('be.visible');
-}
-
-function replaceModelSql(nextSql: string): void {
-  cy.get(`${panel} .monaco-editor .view-lines`).click(80, 9);
-  cy.get(`${panel} .monaco-editor textarea.inputarea`).should('be.focused');
-  cy.then(() =>
-    Cypress.automation('remote:debugger:protocol', {
-      command: 'Input.dispatchKeyEvent',
-      params: {
-        type: 'rawKeyDown',
-        key: 'a',
-        code: 'KeyA',
-        windowsVirtualKeyCode: 65,
-        nativeVirtualKeyCode: 65,
-        modifiers: 2,
-      },
-    })
-  );
-  cy.then(() =>
-    Cypress.automation('remote:debugger:protocol', {
-      command: 'Input.insertText',
-      params: { text: nextSql },
-    })
-  );
 }
 
 function assertPendingOutputIsNotSaved(): void {
