@@ -133,9 +133,15 @@ layout effects before current admission. The resolver remains the only publisher
 
 ### Projects management
 
-The project folder opens the protected `/projects` route. The adjacent menu
-contains the workspace selector and snapshot commands. `ListProjects` supplies
-the catalog and the existing creation dialog runs `CreateProject`.
+The project folder opens the protected `/projects` route. The shell header
+shows the active workspace and offers one selector for server-granted
+organizations, projects and environments. A single organization is read-only.
+Changes to the selector's form remain local until the user submits a full
+workspace identity through `SelectWorkspaceScope`.
+
+`ListProjects` supplies the catalog. The creation dialog displays the target
+organization and its initial environment before running `CreateProject`.
+Canvas snapshot commands remain available from the active Canvas's View menu.
 
 The URL parameters `tenant`, `project` and `section` select the visible catalog
 entry and tab. These three parameters preserve route admission, the mounted
@@ -153,7 +159,8 @@ flowchart LR
   Catalog[ListProjects] --> Detail
   Detail --> Project[Project metadata and GitHub binding]
   Detail --> Tenant[Effective tenant access]
-  Detail --> Open[Activate granted environment]
+  Header[Header workspace selector] --> Open[Open project in granted environment]
+  Detail --> Open
   Open -->|SelectWorkspaceScope accepted| Env[Active environment]
   Env --> Files[Workspace Markdown and dbt configuration]
   Env --> History[Git history of workspace files]
@@ -339,6 +346,9 @@ so that `localStorage` cannot resurrect deleted or revoked projects.
 Acceptance:
 
 - `dvt-web-session` is only a projection cache.
+- Startup reads the stored organization, project and environment together as a
+  preference for server validation. Dynamically granted environments can be
+  restored even when they are absent from static bootstrap labels.
 - The selected workspace is replaced with the server default workspace when
   the persisted scope is absent from grants.
 - Negative tests cover revoked tenant, deleted project, and changed environment.

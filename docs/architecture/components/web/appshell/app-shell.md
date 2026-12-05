@@ -236,8 +236,9 @@ Use the existing Lucide family at 24px/stroke 2 in 44px targets, with a 52px rai
 roles extend the existing spacing scale. Selection, focus and execution health
 remain different visual meanings. Only the current surface is visually selected:
 Canvas route identity remains announced while an active Code contribution selects
-Git instead. Opening a menu does not select another destination. Rail icons reuse
-primary, strong selected foreground and disabled foreground tokens. Preserve forced colors, reduced motion and
+Git instead. Opening a menu does not select another destination. Rail icons use
+muted foreground at rest. The selected surface and a primary mark at its inline
+start indicate the active destination. Preserve forced colors, reduced motion and
 hover/focus tooltip equivalence. See the
 [disposition contract](../shell-navigation-disposition-component.md) for the
 state diagram, active-surface rules and required browser evidence.
@@ -516,11 +517,11 @@ Rules for the shared seam:
 The shell workspace context is the bounded replacement for tenant, project, and
 environment dropdowns that previously consumed the main top bar.
 
-Workspace identity is a read-only header breadcrumb. Deployment adapter, known Git context
-and available-project selection live in left-rail Project properties.
-Tenant, project, environment, and deployment adapter labels are read-only.
-The on-demand workspace menu delegates selection among server-granted scopes to
-`SelectWorkspaceScope`; it cannot create grants or construct an unvalidated scope.
+The header breadcrumb displays the active workspace. Its project opens the
+organization, project, and environment selector for server-granted scopes.
+The explicit open action delegates the complete destination to `SelectWorkspaceScope`.
+The deployment adapter appears in the active project's Configuration. Git context
+is available in Repository.
 
 The dedicated local component guide is
 [Shell Workspace Context Component](./shell-workspace-context-component.md).
@@ -531,25 +532,25 @@ It uses a Fowler Presentation Model split:
 
 - `buildProjectIdentityBadge(...)` resolves workspace scope into read-only
   labels;
-- `useShellProjectIdentity` binds the same session projection for both consumers;
-- `ShellProjectMenu` owns operational properties and granted-scope selection;
-- `ShellWorkspaceBreadcrumb` displays tenant / project / environment in the header.
+- `useShellProjectIdentity` binds the session projection for the header;
+- `ShellWorkspaceBreadcrumb` displays tenant / project / environment in the header;
+- `ShellWorkspaceScopeSelector` delegates granted-scope selection to the existing port.
 
 ### Public API
 
-| API                         | Kind          | Owner                  | Contract                                                                                          |
-| --------------------------- | ------------- | ---------------------- | ------------------------------------------------------------------------------------------------- |
-| `ProjectIdentityBadge`      | read model    | Web shell presentation | Carries tenant, project, environment, deployment adapter, compact id, slug, and draft-scope label |
-| `buildProjectIdentityBadge` | query adapter | Web shell presentation | Resolves granted option labels and falls back to raw ids without fabricating                      |
-| `ShellProjectMenu`          | details UI    | Shell context display  | Exposes read-only details and delegates granted-scope selection                                   |
-| `ShellWorkspaceBreadcrumb`  | passive view  | Shell context display  | Displays tenant / project / environment without fake links or mutation controls                   |
+| API                           | Kind          | Owner                  | Contract                                                                                          |
+| ----------------------------- | ------------- | ---------------------- | ------------------------------------------------------------------------------------------------- |
+| `ProjectIdentityBadge`        | read model    | Web shell presentation | Carries tenant, project, environment, deployment adapter, compact id, slug, and draft-scope label |
+| `buildProjectIdentityBadge`   | query adapter | Web shell presentation | Resolves granted option labels and falls back to raw ids without fabricating                      |
+| `ShellWorkspaceScopeSelector` | command UI    | Shell context display  | Offers granted destinations and delegates explicit selection                                      |
+| `ShellWorkspaceBreadcrumb`    | identity view | Shell context display  | Shows tenant / project / environment and hosts the selector                                       |
 
 ### Invariants
 
 - the main top bar renders no `role="combobox"` workspace controls;
 - `ProjectIdentityBadge` is read-only and cannot dispatch session commands;
 - scope labels are passive; only `SelectWorkspaceScope` may change the validated selection;
-- the menu offers existing granted scopes as keyboard-accessible radio menu items, not free-form tenant or environment inputs;
+- the popover offers existing granted choices and fixes the organization when there is one;
 - the menu must not create a parallel auth, RBAC, tenant-admin,
   project-selection, or environment-selection rail;
 - Git context remains read-only in this slice and does not become a branch
@@ -561,20 +562,20 @@ It uses a Fowler Presentation Model split:
 stateDiagram-v2
   [*] --> ResolvedScope
   ResolvedScope --> VisibleBreadcrumb: tenant / project / environment
-  ResolvedScope --> ScopeMenuClosed: project rail trigger from read model
-  ScopeMenuClosed --> ContextMenuOpen: user opens Project
-  ContextMenuOpen --> ReadOnlyDetails: show deployment and granted-project choices
-  ReadOnlyDetails --> ScopeMenuClosed: close Project
+  VisibleBreadcrumb --> ChoosingScope: open context selector
+  ChoosingScope --> VisibleBreadcrumb: dismiss
+  ChoosingScope --> ResolvedScope: explicitly open granted project and environment
+  ChoosingScope --> ChoosingScope: selection rejected
 ```
 
 ### Consumers
 
-| Consumer                   | Use                                                                            |
-| -------------------------- | ------------------------------------------------------------------------------ |
-| `LeftNavigationRail`       | Composes Project context, scope selection, creation and snapshots              |
-| Canvas workbench route     | Reads the same session scope through its existing query/controller             |
-| Runs and other workbenches | React to session-scope changes through their existing route queries            |
-| Cypress posture proof      | Verifies the single Project entry, no top-bar comboboxes and read-only details |
+| Consumer                   | Use                                                                 |
+| -------------------------- | ------------------------------------------------------------------- |
+| `LeftNavigationRail`       | Links directly to Manage projects and About                         |
+| Canvas workbench route     | Reads the same session scope through its existing query/controller  |
+| Runs and other workbenches | React to session-scope changes through their existing route queries |
+| Cypress posture proof      | Verifies the header selector and direct Manage projects link        |
 
 ### Component Flow
 
@@ -583,8 +584,9 @@ flowchart LR
   Store["sessionStore scope"] --> Model["buildProjectIdentityBadge"]
   Config["WorkspaceBootstrapConfig"] --> Model
   Model --> Binding["useShellProjectIdentity"]
-  Binding --> Menu["ShellProjectMenu: operational properties"]
   Binding --> Breadcrumb["ShellWorkspaceBreadcrumb: visible identity"]
+  Breadcrumb --> Selector["ShellWorkspaceScopeSelector"]
+  Selector --> Rail["SelectWorkspaceScope"]
 ```
 
 ## UX Rules
@@ -846,10 +848,9 @@ multi-language ready, and style-consistent.
 ### Component Boundary
 
 `TopAppBar.tsx` composes brand, route/workspace tabs, View, execution and health.
-`LeftNavigation` owns the single Project trigger. `ShellProjectMenu` projects
-existing session context and delegates scope selection, project creation and
-Canvas snapshot actions to their existing owners. Code owns the file tree and
-dbt import entry; the File menu and duplicate Explorer dialog are retired.
+`LeftNavigation` links to Manage projects. The header hosts the workspace
+selector, Projects owns project creation and View hosts Canvas snapshots.
+Code owns the file tree and dbt import entry.
 
 ### Runtime Composition
 
@@ -859,12 +860,12 @@ flowchart LR
   TopBar --> Tabs[Existing workspace tabs]
   TopBar --> View[ShellMenu]
   TopBar --> Health[ShellConnectionStatus]
-  Rail[LeftNavigation] --> Project[ShellProjectMenu]
+  Rail[LeftNavigation] --> Project[Manage projects]
   Rail --> About[ShellAbout]
-  Project --> Context[ProjectIdentityBadge and passive details]
-  Project --> Scope[SelectWorkspaceScope]
+  TopBar --> Context[ShellWorkspaceBreadcrumb]
+  Context --> Scope[SelectWorkspaceScope]
   Project --> Create[Existing ProjectCreationDialog]
-  Project --> Snapshots[CanvasWorkspaceMenuControls]
+  View --> Snapshots[CanvasWorkspaceMenuControls]
   Code --> Import[Existing DbtProjectImportDialog]
 ```
 
@@ -1559,7 +1560,7 @@ planning, execution, project storage or authorization.
 - `CanvasWorkspaceTopBarIdentity`
 
 `CanvasShellMainPanel` registers the active contribution. The shell
-`ShellProjectMenuTemplate` composes `CanvasWorkspaceMenuControls`; the owning
+`ShellViewMenuTemplate` composes `CanvasWorkspaceMenuControls`; the owning
 Canvas handlers still execute snapshots; Code dispatches its existing dbt import command.
 `CanvasWorkspaceTopBarIdentity` presents the active Canvas/model tabs separately.
 
@@ -1603,7 +1604,7 @@ flowchart LR
   Panel[CanvasShellMainPanel] --> Registrar[CanvasWorkspaceMenuContributionRegistrar]
   Registrar --> Store[canvasWorkspaceMenuContributionStore]
   Store --> Controls[CanvasWorkspaceMenuControls]
-  Project[ShellProjectMenuTemplate] --> Controls
+  View[ShellViewMenuTemplate] --> Controls
   Controls --> Handlers[Existing Canvas-owned project and snapshot handlers]
 ```
 
@@ -1612,7 +1613,7 @@ flowchart LR
 #### Native Snapshot Selection Lifecycle
 
 The retained receiver preserves the picker lifecycle fixed in
-[PR-3627](https://github.com/dunay2/dvt/pull/3627). Selection now notifies `ShellProjectMenu`
+[PR-3627](https://github.com/dunay2/dvt/pull/3627). Selection notifies the owning View menu
 through a specific callback passed by its passive template. The controller owns
 menu closure; the Canvas contribution retains import admission and dispatch.
 Unlike New Project, snapshot import does not transfer focus to another
@@ -1637,7 +1638,7 @@ Project scope selection remains `SelectWorkspaceScope` in Project.
 ### Consumers And Evidence
 
 - `CanvasShellMainPanel`
-- `ShellProjectMenuTemplate`
+- `ShellViewMenuTemplate`
 - `ShellTopBar` (identity only)
 - `CanvasWorkspaceMenuControls.test.tsx`
 - `TopAppBar.test.tsx`

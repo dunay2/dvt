@@ -12,6 +12,7 @@ import { readCanvasTransformDependencyModel } from '../../../src/app/views/canva
 import { transformExpressionDependencies } from '../../../src/app/views/canvas/canvasTransformExpressionReferences';
 import { getE2eApiCalls } from '../../support/e2eApiStub';
 import { assertModelDraftIsDurable } from '../../support/modelPersistence';
+import { replaceNativeEditorText } from '../../support/nativeKeyboard';
 import {
   connectWorkbenchProducer,
   visitWorkbenchCanvas,
@@ -26,6 +27,7 @@ import { exerciseTransformTreeSelection } from '../../support/relationalWorkbenc
 
 const inspector = '[data-slot="canvas-transform-inspector"]';
 const card = '[data-slot="canvas-relational-tree-node"][data-operator="project"]';
+const formulaEditor = '[data-slot="formula-editor"] .monaco-editor';
 
 function openModel(): void {
   cy.get('.react-flow__node[data-id="join-transform"] [data-slot="canvas-node-shell"]')
@@ -77,14 +79,12 @@ function assertReopenedTransformOutput(
 
 function reopenTransformDependencyAndRejectCycle({
   form,
-  formulaInput,
   formulaText,
   modelId,
   writes,
   readState,
 }: {
   form: string;
-  formulaInput: string;
   formulaText: string;
   modelId: string;
   writes: () => ReturnType<typeof getE2eApiCalls>;
@@ -109,8 +109,7 @@ function reopenTransformDependencyAndRejectCycle({
     .find('button')
     .click();
   cy.get(formulaText).should('contain.text', "'updated'");
-  cy.get(formulaInput).type('{selectall}{backspace}', { force: true });
-  cy.get(formulaInput).type('UPPER(B)', { force: true });
+  replaceNativeEditorText(formulaEditor, 'UPPER(B)');
   cy.get(formulaText).should('have.text', 'UPPER(B)');
   cy.get(form).find('button[type="submit"]').should('be.enabled').click();
   cy.get(form)
@@ -181,13 +180,11 @@ async function assertSavedTransformDependencyDocument(
 
 function editTransformProducerFormula({
   form,
-  formulaInput,
   formulaText,
   writes,
   readBefore,
 }: {
   form: string;
-  formulaInput: string;
   formulaText: string;
   writes: () => ReturnType<typeof getE2eApiCalls>;
   readBefore: () => number;
@@ -196,8 +193,7 @@ function editTransformProducerFormula({
     .closest('[data-slot="canvas-derived-output"]')
     .find('button')
     .click();
-  cy.get(formulaInput).type('{selectall}{backspace}', { force: true });
-  cy.get(formulaInput).type("'updated'", { force: true });
+  replaceNativeEditorText(formulaEditor, "'updated'");
   cy.get(formulaText).should('have.text', "'updated'");
   cy.get(form).find('button[type="submit"]').should('be.enabled').click();
   cy.get(form).should('not.exist');
@@ -350,7 +346,7 @@ describe('Semantic dataset Transform', () => {
 
   it('direct-saves A → B through producer edits and reopen, and preserves a rejected cycle draft', () => {
     const form = '[data-slot="canvas-derived-output-form"]';
-    const formulaInput = '[data-slot="formula-editor"] .monaco-editor textarea';
+    const formulaInput = `${formulaEditor} textarea`;
     const formulaText = '[data-slot="formula-editor"] .view-lines';
     const modelId = 'transform-customers';
     const writes = (): ReturnType<typeof getE2eApiCalls> =>
@@ -392,7 +388,6 @@ describe('Semantic dataset Transform', () => {
     });
     editTransformProducerFormula({
       form,
-      formulaInput,
       formulaText,
       writes,
       readBefore: () => before,
@@ -409,7 +404,6 @@ describe('Semantic dataset Transform', () => {
     });
     reopenTransformDependencyAndRejectCycle({
       form,
-      formulaInput,
       formulaText,
       modelId,
       writes,

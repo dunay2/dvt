@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   CreateProjectResponseSchema,
   CreateProjectRequestSchema,
+  CreateProjectEnvironmentRequestSchema,
   UpdateProjectDescriptionRequestSchema,
   PROJECT_ONBOARDING_DEFAULT_ENVIRONMENT_ID,
   ProjectOnboardingCatalogSchema,
@@ -72,6 +73,22 @@ describe('project and workspace public contract', () => {
     expect(catalog.integrityFindings).toEqual([
       { kind: 'missing_project_record', tenantId: 'tenant-a', projectId: 'missing-project' },
     ]);
+  });
+
+  it('uses the same environment identifier contract for project and environment creation', () => {
+    const environmentIds = [' qa-west_2 ', 'prod.eu', '../prod', '', 'x'.repeat(65)];
+    for (const [index, environmentId] of environmentIds.entries()) {
+      const createProject = CreateProjectRequestSchema.safeParse({
+        tenantId: 'team',
+        name: 'Sales',
+        initialEnvironmentId: environmentId,
+      });
+      const createEnvironment = CreateProjectEnvironmentRequestSchema.safeParse({ environmentId });
+      expect(createProject.success).toBe(index < 2);
+      expect(createEnvironment.success).toBe(createProject.success);
+      if (createEnvironment.success)
+        expect(createEnvironment.data.environmentId).toBe(environmentId.trim());
+    }
   });
 
   it('keeps the server default distinct from the available granted workspace catalog', () => {

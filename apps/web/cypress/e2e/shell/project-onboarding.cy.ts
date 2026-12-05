@@ -122,7 +122,8 @@ describe('Project onboarding first-use flow', () => {
     cy.contains(/Create a project|Crear un proyecto/, { timeout: 20_000 }).should('be.visible');
     cy.get('[data-slot="project-onboarding-form"]').within(() => {
       cy.get('select[name="tenantId"]').should('not.exist');
-      cy.contains(E2E_WORKSPACE_SESSION.tenantId).should('not.exist');
+      cy.contains(E2E_WORKSPACE_SESSION.tenantId).should('be.visible');
+      cy.get('input[name="initialEnvironmentId"]').should('have.value', 'dev');
       cy.get('input[name="projectName"]').type('Orders workspace');
       cy.contains('button', /Create project|Crear proyecto/).click();
     });
@@ -209,7 +210,7 @@ describe('Projects management', () => {
 
     cy.get(screen).find('select').select('test');
     cy.get(screen)
-      .contains('button', /Activate environment|Activar entorno/)
+      .contains('button', /(?:Open|Abrir) Inventory workspace (?:in|en) test/)
       .click();
     cy.location('pathname').should('eq', '/projects');
     cy.contains('[role="tab"]', /Connections|Conexiones/).click();
@@ -236,7 +237,7 @@ describe('Projects management', () => {
       'aria-selected',
       'true'
     );
-    cy.get('[data-slot="shell-workspace-menu-trigger"]')
+    cy.get('[data-slot="shell-workspace-scope-trigger"]')
       .invoke('attr', 'aria-label')
       .should('include', ALTERNATE_PROJECT.projectName);
   });

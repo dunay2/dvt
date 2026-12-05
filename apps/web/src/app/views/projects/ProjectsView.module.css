@@ -136,8 +136,45 @@
 
 .project .active,
 .active {
-  color: var(--primary);
-  font-size: var(--text-ui-caption);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing);
+  padding-inline: calc(var(--spacing) * 2);
+  border-radius: var(--radius);
+  background: var(--surface-selected);
+  color: var(--text-strong);
+  font-size: var(--text-ui);
+  font-weight: var(--font-weight-medium);
+}
+
+.active::before {
+  width: 0.375rem;
+  height: 0.375rem;
+  border-radius: 50%;
+  background: var(--status-success);
+  content: '';
+}
+
+.primaryAction {
+  color: var(--text-inverse);
+}
+
+.environmentForm {
+  display: grid;
+  gap: calc(var(--spacing) * 2);
+  max-width: 24rem;
+  margin-bottom: calc(var(--spacing) * 3);
+}
+
+.environmentForm label {
+  display: grid;
+  gap: var(--spacing);
+}
+
+.environmentActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: calc(var(--spacing) * 2);
 }
 
 .detail h2 {

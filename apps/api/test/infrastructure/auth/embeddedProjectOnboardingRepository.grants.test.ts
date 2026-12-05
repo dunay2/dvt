@@ -74,6 +74,8 @@ describe('EmbeddedProjectOnboardingRepository', () => {
     });
     expect(events.indexOf('advisory-lock')).toBeLessThan(events.indexOf('load-idempotency'));
     expect(events.indexOf('load-grants-for-update')).toBeLessThan(events.indexOf('insert-project'));
+    expect(events.indexOf('insert-project')).toBeLessThan(events.indexOf('insert-environment'));
+    expect(events.indexOf('insert-environment')).toBeLessThan(events.indexOf('save-grants'));
     expect(events.indexOf('save-grants')).toBeLessThan(events.indexOf('save-idempotency'));
     expect(save).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -197,6 +199,7 @@ function createClient(events: string[]): PoolClient {
         ['pg_advisory_xact_lock', 'advisory-lock'],
         ['FROM "dvt".project_creation_idempotency', 'load-idempotency'],
         ['INSERT INTO "dvt".projects', 'insert-project'],
+        ['INSERT INTO "dvt".project_environments', 'insert-environment'],
         ['INSERT INTO "dvt".project_creation_idempotency', 'save-idempotency'],
       ] as const;
       const matched = statements.find(([pattern]) => sql.includes(pattern));

@@ -97,7 +97,7 @@ function assertNarrowComponentCatalog(): void {
   cy.get('[data-slot="canvas-context-menu-add-catalog-layout"]').should('not.exist');
 }
 
-function assertNarrowProjectMenuAfterCreation(): void {
+function assertNarrowScopeSelectorAfterCreation(): void {
   openCanvasContextMenuAt(260, 260);
   cy.get('[data-menu-action="open-add-node-catalog"]').click();
   cy.get('[role="dialog"] input[type="search"]').type('modelo');
@@ -108,9 +108,9 @@ function assertNarrowProjectMenuAfterCreation(): void {
     .click();
   cy.get('[role="dialog"]').should('not.exist');
   cy.get('.react-flow__node').should('have.length.at.least', 1);
-  // The same Project entry must remain usable at mobile width, without a second dialog.
-  cy.get('[data-slot="shell-workspace-menu-trigger"]').focus().type('{enter}');
-  cy.get('[role="menu"]')
+  // The same context selector must remain usable at mobile width, without a second dialog.
+  cy.get('[data-slot="shell-workspace-scope-trigger"]').focus().click();
+  cy.get('[data-slot="shell-workspace-scope-selector"]')
     .should('be.visible')
     .and(($menu) => {
       const rect = $menu.get(0).getBoundingClientRect();
@@ -119,9 +119,9 @@ function assertNarrowProjectMenuAfterCreation(): void {
       expect(rect.top).to.be.at.least(0);
       expect(rect.bottom).to.be.at.most(844);
     });
-  cy.focused().type('{esc}');
-  cy.get('[role="menu"]').should('not.exist');
-  cy.get('[data-slot="shell-workspace-menu-trigger"]').should('be.focused');
+  pressNativeKey('Escape');
+  cy.get('[data-slot="shell-workspace-scope-selector"]').should('not.exist');
+  cy.get('[data-slot="shell-workspace-scope-trigger"]').should('be.focused');
 }
 
 function assertNarrowCodeZoomGeometry(): void {
@@ -332,14 +332,14 @@ function assertEnglishCatalogAtMaximumZoom(): void {
   cy.get('body').type('{esc}');
 
   emulateBrowserZoom(4, { width: 1280, height: 1800 });
-  cy.get('[data-slot="shell-workspace-menu-trigger"]').should('be.visible');
+  cy.get('[data-slot="shell-workspace-scope-trigger"]').should('be.visible');
   assertViewportHasNoGlobalHorizontalOverflow(320);
 }
 
 export function assertNarrowScreenComposition(): void {
   assertNarrowCanvasEntryAndReadiness();
   assertNarrowComponentCatalog();
-  assertNarrowProjectMenuAfterCreation();
+  assertNarrowScopeSelectorAfterCreation();
   assertNarrowCodeZoomGeometry();
   assertNarrowCodeReturnsToCanvas();
   assertNarrowOperationalDrawerControls();

@@ -16,7 +16,7 @@ import type { ShellTopBarCopy } from './copy';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip';
 import { cn } from '../ui/utils';
 import styles from '../LeftNavigation.module.css';
-import { isDirectShellLinkActivation } from './ShellProjectMenu';
+import { isDirectShellLinkActivation } from './ShellProjectCodeLink';
 
 type ModelViewNavigationProps = Readonly<{
   tab: CanvasModelWorkspaceTabContribution | null;

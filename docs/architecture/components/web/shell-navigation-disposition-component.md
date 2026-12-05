@@ -140,10 +140,10 @@ Only one destination is visually selected. Canvas keeps its current-route ARIA
 when Code is open, but its visual `data-active` override is false; Git is selected
 from the existing active Code contribution on the Canvas route. Other destinations
 retain route currentness. Administration remains current across its sections.
-Icons use the shared primary color, strong foreground when selected and disabled
-foreground when unavailable; no route-specific palette is introduced.
-
-Selection uses primary/selected roles and focus uses the canonical focus ring,
+Rail icons use muted foreground at rest, strong foreground on hover or selection,
+and disabled foreground when unavailable. Hover uses the elevated surface.
+The active destination uses the selected surface and a short primary indicator
+at the inline start of the target. Keyboard focus uses the canonical focus ring,
 width and offset. The 2px outline plus 2px offset fits the 4px padding. Tooltip
 names work on hover and keyboard focus. About remains reachable at 400px height
 while constrained navigation scrolls. Preserve forced-colors focus and reduced

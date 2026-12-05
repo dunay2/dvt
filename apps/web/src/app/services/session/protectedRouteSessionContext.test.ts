@@ -92,6 +92,7 @@ describe('resolveProtectedRouteSessionContext', () => {
       targetAdapter: 'temporal',
       availableTargetAdapters: ['temporal'],
       availableWorkspaces: [],
+      workspaceScopePreference: undefined,
       workspaceScopeSelectionStatus: 'unresolved',
       workspaceScopeSelectionRejectionReason: undefined,
       rejectedWorkspaceScope: undefined,
@@ -110,6 +111,7 @@ describe('resolveProtectedRouteSessionContext', () => {
       targetAdapter: originalSessionState.targetAdapter,
       availableTargetAdapters: originalSessionState.availableTargetAdapters,
       availableWorkspaces: originalSessionState.availableWorkspaces,
+      workspaceScopePreference: originalSessionState.workspaceScopePreference,
       workspaceScopeSelectionStatus: originalSessionState.workspaceScopeSelectionStatus,
       workspaceScopeSelectionRejectionReason:
         originalSessionState.workspaceScopeSelectionRejectionReason,
@@ -216,6 +218,35 @@ describe('resolveProtectedRouteSessionContext', () => {
       environmentId: 'prod',
     });
   });
+
+  it.each([true, false])(
+    'restores an environment absent from startup options only when the server grants it (%s)',
+    async (granted) => {
+      const defaultWorkspace = testProject('project-a', 'Analytics');
+      const requested = { ...defaultWorkspace, environmentId: 'new-qa' };
+      const getJson = sessionEndpoints(
+        scopedSession([]),
+        workspaceContext(defaultWorkspace, ...(granted ? [requested] : []))
+      );
+      localStorage.setItem(
+        'dvt-web-session',
+        JSON.stringify({
+          state: {
+            tenantId: requested.tenantId,
+            projectId: requested.projectId,
+            environmentId: requested.environmentId,
+          },
+        })
+      );
+      await useSessionStore.persist.rehydrate();
+      expect(useSessionStore.getState().environmentId).not.toBe(requested.environmentId);
+      await resolveProtectedRouteSessionContext({ getJson } as never);
+      expect(useSessionStore.getState().environmentId).toBe(
+        granted ? requested.environmentId : defaultWorkspace.environmentId
+      );
+      expect(useSessionStore.getState().workspaceScopePreference).toBeUndefined();
+    }
+  );
 
   it('does not apply local or partial context when workspace context resolution fails', async () => {
     const getJson = vi.fn(async (endpoint: string) => {

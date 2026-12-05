@@ -16,6 +16,7 @@ import styles from './ProjectsView.module.css';
 import { projectSections, type ProjectSection } from './projectManagementNavigation';
 import { ProjectTenantAccess } from './ProjectTenantAccess';
 import { ProjectDescription } from './ProjectDescription';
+import { ProjectEnvironmentCreation } from './ProjectEnvironmentCreation';
 
 function ProjectGeneral({
   project,
@@ -76,12 +77,20 @@ function ProjectSectionContent({
     );
   if (section === 'environments')
     return (
-      <GrantedEnvironments
-        environments={detail.environments}
-        active={detail.active}
-        copy={copy}
-        onActivate={activate}
-      />
+      <>
+        <ProjectEnvironmentCreation
+          project={project}
+          copy={copy}
+          onCreated={detail.onProfileSaved}
+        />
+        <GrantedEnvironments
+          environments={detail.environments}
+          name={project.name}
+          active={detail.active}
+          copy={copy}
+          onActivate={activate}
+        />
+      </>
     );
   return (
     <>

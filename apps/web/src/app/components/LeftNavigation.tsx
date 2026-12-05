@@ -2,11 +2,7 @@
 import { NavLink } from 'react-router';
 import type { ShellNavigationItem, ShellNavigationModel } from '../shell/shellNavigationModel';
 import { ShellAbout } from './shell/ShellAbout';
-import {
-  isDirectShellLinkActivation,
-  ShellProjectCodeLink,
-  ShellProjectMenu,
-} from './shell/ShellProjectMenu';
+import { isDirectShellLinkActivation, ShellProjectCodeLink } from './shell/ShellProjectCodeLink';
 import { ShellModelViewNavigation } from './shell/ShellModelViewNavigation';
 import type { ShellTopBarCopy } from './shell/copy';
 import { ShellOperationalRail } from './shell/ShellOperationalRail';
@@ -115,7 +111,6 @@ export function LeftNavigationRail({
               onActivate={() => onOperationalViewChange?.(null)}
             />
           )}
-          <ShellProjectMenu copy={copy} />
           {projectsItem == null ? null : renderDestination(projectsItem)}
           <ShellAbout copy={copy} />
         </div>

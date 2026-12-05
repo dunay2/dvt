@@ -90,7 +90,9 @@ export default function ProjectsView(): JSX.Element {
         </div>
         {canCreate && (
           <Button
+            data-slot="projects-new-project"
             size="sm"
+            className={styles.primaryAction}
             ref={newProjectButton}
             onClick={(event) => openCreation(undefined, event.currentTarget)}
           >

@@ -1,6 +1,42 @@
+/** Replace Monaco text through the browser instead of the editor's backing textarea value. */
+export function replaceNativeEditorText(editor: string, value: string): void {
+  cy.get(editor).find('.view-lines').click(80, 9);
+  cy.get(editor).find('textarea.inputarea').should('be.focused');
+  const selectAll = {
+    key: 'a',
+    code: 'KeyA',
+    windowsVirtualKeyCode: 65,
+    nativeVirtualKeyCode: 65,
+  };
+  cy.then(async () => {
+    await Cypress.automation('remote:debugger:protocol', {
+      command: 'Input.dispatchKeyEvent',
+      params: {
+        ...selectAll,
+        type: 'rawKeyDown',
+        modifiers: Cypress.platform === 'darwin' ? 4 : 2,
+      },
+    });
+    await Cypress.automation('remote:debugger:protocol', {
+      command: 'Input.dispatchKeyEvent',
+      params: { ...selectAll, type: 'keyUp', modifiers: 0 },
+    });
+  });
+  pressNativeKey('Delete');
+  cy.get(editor)
+    .find('.view-lines')
+    .should(($lines) => expect($lines.text().trim(), 'editor text was cleared').to.equal(''));
+  cy.then(() =>
+    Cypress.automation('remote:debugger:protocol', {
+      command: 'Input.insertText',
+      params: { text: value },
+    })
+  );
+}
+
 /** Send complete native keys when Chromium's default action needs more than Cypress supplies. */
 export function pressNativeKey(
-  key: 'Enter' | 'Space' | 'Escape' | 'Home' | 'End' | 'ArrowUp' | 'ArrowDown',
+  key: 'Enter' | 'Space' | 'Escape' | 'Home' | 'End' | 'ArrowUp' | 'ArrowDown' | 'Delete',
   modifiers: Readonly<{ alt?: boolean; shift?: boolean }> = {}
 ): void {
   const keyCode = {
@@ -11,6 +47,7 @@ export function pressNativeKey(
     End: 35,
     ArrowUp: 38,
     ArrowDown: 40,
+    Delete: 46,
   }[key];
   const nativeKey = key === 'Space' ? ' ' : key;
   const textByKey: Partial<Record<typeof key, string>> = { Enter: '\r', Space: ' ' };

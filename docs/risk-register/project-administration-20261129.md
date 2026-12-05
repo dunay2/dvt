@@ -24,4 +24,9 @@ installation token. Revocation or provider errors prevent a new binding.
 The last saved binding identifies the recorded target; remote access is checked
 again when changing it.
 
+Environment creation authorizes the project selected in the request and
+revalidates permission inside the same transaction that stores the environment
+and scoped grant. A key on tenant, project and environment prevents duplicate
+records. The environment becomes selectable through refreshed server grants.
+
 [Implementation evidence](../evidence/ED-20261129-project-administration.md).

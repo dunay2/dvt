@@ -196,7 +196,8 @@ export function createWorkspaceScopeSelectionPort(): WorkspaceScopeSelectionPort
       left.length === right.length &&
       left.every((leftScope, index) => {
         const rightScope = right[index];
-        return rightScope ? sameWorkspaceScopeIdentity(leftScope, rightScope) : false;
+        if (!rightScope || leftScope.projectName !== rightScope.projectName) return false;
+        return sameWorkspaceScopeIdentity(leftScope, rightScope);
       })
     );
   }

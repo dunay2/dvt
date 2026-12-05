@@ -51,10 +51,10 @@ describe('Canvas project snapshot round trip', () => {
     clickCanvasAddCatalogAction('create-node', 'dvt:transform');
   }
 
-  function openProjectMenuIfClosed(): void {
+  function openViewMenuIfClosed(): void {
     cy.get('body').then(($body) => {
       if ($body.find('[data-slot="canvas-workspace-import-input"]').length === 0) {
-        cy.get('[data-slot="shell-workspace-menu-trigger"]').click();
+        cy.get('[data-slot="shell-menu-trigger"]').click();
       }
     });
   }
@@ -70,9 +70,9 @@ describe('Canvas project snapshot round trip', () => {
     cy.get('[data-slot="canvas-workspace-export-command"]').click();
   }
 
-  function assertSnapshotSelectionClosedProject(): void {
+  function assertSnapshotSelectionClosedView(): void {
     cy.get('[data-slot="canvas-workspace-import-input"]').should('not.exist');
-    cy.get('[data-slot="shell-workspace-menu-trigger"]')
+    cy.get('[data-slot="shell-menu-trigger"]')
       .should('have.attr', 'aria-expanded', 'false')
       .and('be.focused');
   }
@@ -104,7 +104,7 @@ describe('Canvas project snapshot round trip', () => {
     documentTab('Sales canvas').should('have.attr', 'aria-selected', 'true');
     documentTab('Forecast').should('not.exist');
     cy.get('[data-slot="canvas-explorer-canvases"]').should('not.exist');
-    openProjectMenuIfClosed();
+    openViewMenuIfClosed();
     cy.get('[data-slot="canvas-workspace-canvases-command"]').focus().type('{rightarrow}');
     cy.contains('[role="menuitemradio"]', 'Forecast').click();
     documentTab('Forecast').should('have.attr', 'aria-selected', 'true');
@@ -120,7 +120,7 @@ describe('Canvas project snapshot round trip', () => {
     addSqlTransformNode();
     cy.get('.react-flow__node[data-id="dvt-transform-1"]').should('be.visible');
     waitForDraftSaveCount(1);
-    cy.get('[data-slot="shell-workspace-menu-trigger"]').click();
+    cy.get('[data-slot="shell-menu-trigger"]').click();
     clickVisibleWorkspaceExportSnapshotCommand();
 
     cy.readFile(downloadPath).then((contents) => {
@@ -148,7 +148,7 @@ describe('Canvas project snapshot round trip', () => {
     visitReadyCanvas();
 
     cy.contains('.react-flow__node', 'model_orders').should('not.exist');
-    openProjectMenuIfClosed();
+    openViewMenuIfClosed();
     cy.get('[data-slot="canvas-workspace-export-command"]').should(($command) => {
       expect($command.attr('data-disabled'), 'settled initial draft').to.be.undefined;
     });
@@ -164,18 +164,18 @@ describe('Canvas project snapshot round trip', () => {
       },
       { force: true }
     );
-    assertSnapshotSelectionClosedProject();
+    assertSnapshotSelectionClosedView();
     cy.then(() => {
       expect(getE2eApiCalls('/workspace/graph/draft', 'PUT')).to.have.length(
         saveCountBeforeRejectedImport
       );
     });
 
-    openProjectMenuIfClosed();
+    openViewMenuIfClosed();
     cy.get('[data-slot="canvas-workspace-import-input"]').selectFile(downloadPath, {
       force: true,
     });
-    assertSnapshotSelectionClosedProject();
+    assertSnapshotSelectionClosedView();
     cy.then(() => waitForDraftSaveCount(saveCountBeforeRejectedImport + 1));
 
     visitReadyCanvas();

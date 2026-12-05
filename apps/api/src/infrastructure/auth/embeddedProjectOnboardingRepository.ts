@@ -8,6 +8,8 @@ import type {
   PrincipalGrantSnapshot,
 } from '../../application/ports/principalGrantRepository.js';
 import type {
+  CreateProjectEnvironmentCommand,
+  CreateProjectEnvironmentOutcome,
   CreateProjectOutcome,
   GrantedProjectCatalog,
   IProjectOnboardingRepository,
@@ -26,6 +28,10 @@ import {
   saveIdempotency,
 } from './projectCreationIdempotency.js';
 import { updateProjectDescriptionRecord } from './projectDescriptionRecord.js';
+import {
+  createProjectEnvironmentRecord,
+  insertProjectEnvironmentRecord,
+} from './projectEnvironmentRecord.js';
 import { migrateProjectOnboarding } from './projectOnboardingSchema.js';
 
 export class EmbeddedProjectOnboardingRepository implements IProjectOnboardingRepository {
@@ -78,6 +84,21 @@ export class EmbeddedProjectOnboardingRepository implements IProjectOnboardingRe
     });
   }
 
+  public async createEnvironment(
+    command: CreateProjectEnvironmentCommand & { principal: PrincipalRef },
+    revalidateLockedGrants: (grants: PrincipalGrantSnapshot) => boolean
+  ): Promise<CreateProjectEnvironmentOutcome> {
+    return withPoolTransaction(this.pool, async (client) => {
+      const repository = this.buildTransactionGrants(client);
+      const grants = await repository.load(command.principal, { forUpdate: true });
+      if (grants == null || !revalidateLockedGrants(grants)) return { kind: 'forbidden' };
+      return createProjectEnvironmentRecord(client, this.schema, command, {
+        grants,
+        saveGrants: (next) => repository.save(next),
+      });
+    });
+  }
+
   private async createProjectInTransaction(
     client: PoolClient,
     command: PersistProjectCreationCommand,
@@ -125,6 +146,7 @@ export class EmbeddedProjectOnboardingRepository implements IProjectOnboardingRe
       projectName: project.name,
       environmentId: command.defaultEnvironmentId,
     };
+    await insertProjectEnvironmentRecord(client, this.schema, defaultWorkspace);
     await transactionGrants.save(addProjectGrant(grants, command, project));
     await saveIdempotency(
       client,

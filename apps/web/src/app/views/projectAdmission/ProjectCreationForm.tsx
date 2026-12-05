@@ -40,7 +40,15 @@ function ProjectOrganization({
       </div>
     );
   }
-  if (!controller.hasMultipleOrganizations || controller.catalogState.kind !== 'ready') return null;
+  if (controller.catalogState.kind !== 'ready' || !controller.selectedTenantId) return null;
+  if (!controller.hasMultipleOrganizations) {
+    return (
+      <div className={styles.field}>
+        <span>{copy.organizationLabel}</span>
+        <strong>{controller.selectedTenantId}</strong>
+      </div>
+    );
+  }
   return (
     <Label className={styles.field}>
       <span>{copy.organizationLabel}</span>
@@ -51,8 +59,8 @@ function ProjectOrganization({
         onChange={(event) => controller.setSelectedTenantId(event.target.value)}
         value={controller.selectedTenantId}
       >
-        {controller.catalogState.catalog.tenants.map(({ tenantId }) => (
-          <option key={tenantId} value={tenantId}>
+        {controller.catalogState.catalog.tenants.map(({ tenantId, canCreateProject }) => (
+          <option key={tenantId} value={tenantId} disabled={!canCreateProject}>
             {tenantId}
           </option>
         ))}
@@ -74,6 +82,8 @@ function ProjectCreationFields({
 }>): JSX.Element {
   const projectNameHelpId = useId();
   const projectNameInputId = `${projectNameHelpId}-input`;
+  const environmentInputId = `${projectNameHelpId}-environment`;
+  const environmentHelpId = `${environmentInputId}-help`;
   return (
     <>
       <ProjectOrganization controller={controller} copy={copy} />
@@ -95,6 +105,21 @@ function ProjectCreationFields({
             {copy.projectNameHelpText}
           </span>
         ) : null}
+      </div>
+      <div className={styles.field}>
+        <Label htmlFor={environmentInputId}>{copy.initialEnvironmentLabel}</Label>
+        <Input
+          id={environmentInputId}
+          aria-describedby={environmentHelpId}
+          className={styles.input}
+          name="initialEnvironmentId"
+          value={controller.initialEnvironmentId}
+          disabled={controller.submissionState !== 'idle'}
+          onChange={(event) => controller.setInitialEnvironmentId(event.currentTarget.value)}
+        />
+        <span id={environmentHelpId} className={styles.help}>
+          {copy.environmentIdentifierHint}
+        </span>
       </div>
       <Label className={styles.field}>
         <span>{copy.projectDescriptionLabel}</span>

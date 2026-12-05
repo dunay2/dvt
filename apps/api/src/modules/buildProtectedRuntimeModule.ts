@@ -247,6 +247,7 @@ export async function buildProtectedRuntimeModule(
     createProjectUseCase: securityRuntime.createProjectUseCase,
     projectGitHub,
     updateProjectDescriptionUseCase: securityRuntime.updateProjectDescriptionUseCase,
+    createProjectEnvironmentUseCase: securityRuntime.createProjectEnvironmentUseCase,
     listWorkspacePluginsUseCase: securityRuntime.listWorkspacePluginsUseCase,
     engine: executionRuntime.engine,
     planIntegrityValidator: executionRuntime.planIntegrityValidator,

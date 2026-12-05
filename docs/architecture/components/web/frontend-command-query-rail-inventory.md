@@ -153,6 +153,23 @@ flowchart LR
   protected workspace-file requests before grant resolution, and source import
   before grant resolution.
 
+### `CreateProjectEnvironment`
+
+- Command in Project Administration. `ProjectEnvironment` is a project-owned
+  identity keyed by tenant, project and environment.
+- `CreateProjectEnvironmentUseCase.execute` uses the project-onboarding
+  repository through the protected `POST /projects/:tenantId/:projectId/environments`
+  adapter. The Environments tab submits the command and refreshes
+  `GetEffectiveWorkspaceContext` while the current allowed selection remains active.
+- `project:update` is checked before work and against the same principal's locked
+  grants in the write transaction. The new environment is recorded with its
+  project foreign key and unique identity. The caller receives an environment
+  grant with no new action permissions; existing project and tenant actions
+  still apply. The registry and grant commit together.
+- Negative cases cover unauthorized or revoked project access, unsafe names,
+  missing projects, and environments taken by another principal. Repeating the
+  same creation for an already granted environment is idempotent.
+
 ## Workspace Graph Draft Rails
 
 ### `GetWorkspaceGraphDraft`

@@ -6,6 +6,7 @@
 import { Activity, Languages, Maximize2, Minimize2, SlidersHorizontal } from 'lucide-react';
 import type { ApplicationLanguage } from '../../stores/applicationLanguageStore';
 import { CanvasExplorerViewMenu } from '../../views/canvas/explorer/CanvasExplorerViewMenu';
+import { CanvasWorkspaceMenuControls } from '../../views/canvas/CanvasWorkspaceMenuControls';
 import { Button } from '../ui/button';
 import {
   DropdownMenu,
@@ -102,6 +103,7 @@ export function ShellViewMenuTemplate({
             {copy.languageSpanish}
           </DropdownMenuRadioItem>
         </DropdownMenuRadioGroup>
+        <CanvasWorkspaceMenuControls onSnapshotFileSelected={() => onOpenChange(false)} />
       </DropdownMenuContent>
     </DropdownMenu>
   );

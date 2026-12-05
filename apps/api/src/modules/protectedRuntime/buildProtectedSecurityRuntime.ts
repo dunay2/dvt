@@ -6,6 +6,7 @@ import type { Logger } from 'pino';
 
 import type { IAccessDecisionService } from '../../application/ports/accessDecision.js';
 import { AuthorizeCommandScopeService } from '../../application/services/authorizeCommandScopeService.js';
+import { CreateProjectEnvironmentUseCase } from '../../application/services/createProjectEnvironmentUseCase.js';
 import { CreateProjectUseCase } from '../../application/services/createProjectUseCase.js';
 import { ListProjectsUseCase } from '../../application/services/listProjectsUseCase.js';
 import { ListWorkspacePluginsUseCase } from '../../application/services/listWorkspacePluginsUseCase.js';
@@ -37,6 +38,7 @@ export type ProtectedSecurityRuntime = {
   readonly workspaceContextQuery: EmbeddedWorkspaceContextQuery;
   readonly listProjectsUseCase: ListProjectsUseCase;
   readonly createProjectUseCase: CreateProjectUseCase;
+  readonly createProjectEnvironmentUseCase: CreateProjectEnvironmentUseCase;
   readonly updateProjectDescriptionUseCase: UpdateProjectDescriptionUseCase;
   readonly listWorkspacePluginsUseCase: ListWorkspacePluginsUseCase;
   readonly migrateAccessDecisionService: () => Promise<void>;
@@ -100,6 +102,10 @@ export function buildProtectedSecurityRuntime(
       embeddedAccessDecisionService
     ),
     createProjectUseCase: new CreateProjectUseCase(
+      projectOnboardingRepository,
+      embeddedAccessDecisionService
+    ),
+    createProjectEnvironmentUseCase: new CreateProjectEnvironmentUseCase(
       projectOnboardingRepository,
       embeddedAccessDecisionService
     ),

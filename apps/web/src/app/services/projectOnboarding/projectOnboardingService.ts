@@ -43,6 +43,9 @@ export function createProjectOnboardingService(
       tenantId: command.tenantId,
       name: command.name.trim(),
       ...(description ? { description } : {}),
+      ...(command.initialEnvironmentId === undefined
+        ? {}
+        : { initialEnvironmentId: command.initialEnvironmentId }),
     };
     const fingerprint = JSON.stringify(payload);
     if (pending?.fingerprint !== fingerprint)

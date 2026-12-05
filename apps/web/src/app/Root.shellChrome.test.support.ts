@@ -68,11 +68,13 @@ function expectRootShellHeaderChrome(container: ParentNode, mode: RootShellHeade
   );
   expect(breadcrumb.querySelectorAll('[data-slot="breadcrumb-item"]')).toHaveLength(3);
   expect(breadcrumb.querySelector('[aria-current="location"]')).not.toBeNull();
-  expect(breadcrumb.querySelector('a, button, [role="combobox"]')).toBeNull();
-  const project = container.querySelector(
-    '[data-slot="left-navigation-rail"] [data-slot="shell-workspace-menu-trigger"]'
-  );
-  expect(project, `${mode} route retains project configuration in the rail`).not.toBeNull();
+  expect(breadcrumb.querySelector('a, [role="combobox"]')).toBeNull();
+  expect(
+    container.querySelector(
+      '[data-slot="left-navigation-rail"] [data-slot="shell-workspace-scope-trigger"]'
+    ),
+    `${mode} route keeps context selection in the header`
+  ).toBeNull();
   expect(shellMenuTrigger.textContent).toContain('View');
 }
 

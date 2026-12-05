@@ -23,6 +23,7 @@ import { registerProtectedDbtYamlDescriptionEditRouteGroup } from './dbtYamlDesc
 import { registerProtectedGraphDbtModelCompilationRouteGroup } from './graphDbtModelCompilationRouteGroup.js';
 import { registerProtectedGraphDbtWorkspaceArtifactPublicationRouteGroup } from './graphDbtWorkspaceArtifactPublicationRouteGroup.js';
 import { registerProjectDescriptionRoute } from './projectDescriptionRoute.js';
+import { registerProjectEnvironmentRoute } from './projectEnvironmentRoute.js';
 import { registerProjectGitHubRoutes } from './projectGitHubRoutes.js';
 import { registerProjectOnboardingRoutes } from './projectOnboardingRoutes.js';
 import { registerProtectedAdminRouteGroup } from './protectedRuntimeAdminRouteGroup.js';
@@ -96,6 +97,11 @@ function registerProtectedWorkspaceContextRoutes(
   registerProjectDescriptionRoute(app, {
     authenticator: protectedModule.authenticator,
     updateProjectDescriptionUseCase: protectedModule.updateProjectDescriptionUseCase,
+    rateLimit: protectedRateLimit,
+  });
+  registerProjectEnvironmentRoute(app, {
+    authenticator: protectedModule.authenticator,
+    useCase: protectedModule.createProjectEnvironmentUseCase,
     rateLimit: protectedRateLimit,
   });
   registerProjectOnboardingRoutes(app, {

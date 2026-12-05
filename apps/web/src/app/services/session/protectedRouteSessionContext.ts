@@ -90,10 +90,9 @@ export async function resolveProtectedRouteSessionContext(
     );
     publication.assertCurrent();
 
-    const selectedWorkspaceContext = resolveRouteWorkspaceContext(
-      useSessionStore.getState(),
-      workspaceContext
-    );
+    const currentScope = useSessionStore.getState();
+    const selection = currentScope.workspaceScopePreference ?? currentScope;
+    const selectedWorkspaceContext = resolveRouteWorkspaceContext(selection, workspaceContext);
     const resolvedWorkspaceContext = resolveSelectedWorkspaceScope({
       currentScope: selectedWorkspaceContext,
       defaultWorkspace: workspaceContext.defaultWorkspace,

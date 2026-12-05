@@ -36,12 +36,9 @@ describe('shell navigation disposition architecture', () => {
     const rootSource = readAppSource('Root.tsx');
     const topBarSource = readAppSource('components/TopAppBar.tsx');
     const railSource = readAppSource('components/LeftNavigation.tsx');
-    const projectToolsSource = readAppSource('components/shell/ShellProjectMenu.tsx');
+    const projectToolsSource = readAppSource('components/shell/ShellProjectCodeLink.tsx');
     const explorerSource = readAppSource('views/canvas/explorer/CanvasExplorer.tsx');
-    const entriesSource = [
-      readAppSource('components/shell/ShellProjectMenu.template.tsx'),
-      readAppSource('components/shell/ShellViewMenu.template.tsx'),
-    ].join('\n');
+    const viewMenu = readAppSource('components/shell/ShellViewMenu.template.tsx');
     const componentDoc = readRepoSource(
       'docs/architecture/components/web/shell-navigation-disposition-component.md'
     );
@@ -54,7 +51,7 @@ describe('shell navigation disposition architecture', () => {
     expect(railSource).toContain('navigationModel.primaryItems');
     expect(railSource).toContain('navigationModel.footerItems');
     expect(railSource).not.toMatch(/useShellRuntime|plugins\/registry|capabilitiesPort/u);
-    expect(entriesSource).not.toContain('ShellNavigationEntriesTemplate');
+    expect(viewMenu).not.toContain('ShellNavigationEntriesTemplate');
     expect(explorerSource).not.toMatch(/shellNavigationModel|useNavigate|NavLink/u);
     expect(railSource).toContain('<ShellProjectCodeLink');
     expect(projectToolsSource).toContain('data-slot="shell-project-code-command"');

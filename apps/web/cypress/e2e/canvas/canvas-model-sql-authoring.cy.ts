@@ -12,6 +12,7 @@ import {
   modelSqlSource,
   stubModelSqlAuthoring,
 } from '../../support/modelSqlAuthoring';
+import { replaceNativeEditorText } from '../../support/nativeKeyboard';
 import {
   readWorkbenchCardPosition,
   verifyCompleteTreeFit,
@@ -350,27 +351,7 @@ function editSqlWithPreviousResults(): void {
 }
 
 function replaceModelSql(nextSql: string): void {
-  cy.get(`${panel} .monaco-editor .view-lines`).click(80, 9);
-  cy.get(`${panel} .monaco-editor textarea.inputarea`).should('be.focused');
-  cy.then(() =>
-    Cypress.automation('remote:debugger:protocol', {
-      command: 'Input.dispatchKeyEvent',
-      params: {
-        type: 'rawKeyDown',
-        key: 'a',
-        code: 'KeyA',
-        windowsVirtualKeyCode: 65,
-        nativeVirtualKeyCode: 65,
-        modifiers: 2,
-      },
-    })
-  );
-  cy.then(() =>
-    Cypress.automation('remote:debugger:protocol', {
-      command: 'Input.insertText',
-      params: { text: nextSql },
-    })
-  );
+  replaceNativeEditorText(`${panel} .monaco-editor`, nextSql);
 }
 
 function assertPendingOutputIsNotSaved(): void {

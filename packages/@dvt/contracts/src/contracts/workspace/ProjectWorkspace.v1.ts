@@ -17,6 +17,9 @@ const MetadataRevisionSchema = z.number().int().nonnegative().safe();
 
 export const PROJECT_WORKSPACE_CONTRACT_VERSION = 'project-workspace.v1';
 export const PROJECT_ONBOARDING_DEFAULT_ENVIRONMENT_ID = 'dev';
+export const ProjectEnvironmentIdSchema = NonBlankStringSchema.max(64).regex(
+  /^[A-Za-z0-9][A-Za-z0-9._-]*$/u
+);
 
 export const ProjectWorkspaceDescriptorSchema = z
   .object({
@@ -67,8 +70,15 @@ export const CreateProjectRequestSchema = z
     tenantId: NonBlankStringSchema,
     name: NonBlankStringSchema,
     description: DescriptionSchema.optional(),
+    initialEnvironmentId: ProjectEnvironmentIdSchema.optional(),
   })
   .strict();
+
+export const CreateProjectEnvironmentRequestSchema = z
+  .object({ environmentId: ProjectEnvironmentIdSchema })
+  .strict();
+
+export type CreateProjectEnvironmentRequest = z.infer<typeof CreateProjectEnvironmentRequestSchema>;
 
 export const UpdateProjectDescriptionRequestSchema = z
   .object({

@@ -53,10 +53,10 @@ The user always understands:
 ### Shell workspace context
 
 Global identity lives in the header breadcrumb: tenant / project / environment.
-Deployment adapter and granted-project selection live in left-rail Project properties.
-The identity projection is a
-read-only presentation model; scope changes use the separate governed
-project-selection flow rather than mutating those labels.
+The header opens the selector for granted scopes. The identity projection is a
+read-only presentation model. The governed selection flow updates the active
+workspace after an explicit open action. Manage projects opens the catalog and
+the active project's Configuration shows its deployment adapter.
 
 The [Shell Workspace Context Component](./appshell/shell-workspace-context-component.md)
 and [Shell Workspace Context User Stories](appshell/shell-workspace-context-component.md#section-shell-workspace-context-user-stories)

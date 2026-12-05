@@ -9,6 +9,8 @@ export type ProjectOnboardingCopy = Readonly<{
   createProjectTitle: string;
   loadingMessage: string;
   organizationLabel: string;
+  initialEnvironmentLabel: string;
+  environmentIdentifierHint: string;
   projectNameLabel: string;
   projectDescriptionLabel: string;
   projectNameHelpText: string;
@@ -23,7 +25,6 @@ export type ProjectOnboardingCopy = Readonly<{
   projectCreationConflictMessage: string;
   projectCreationFailureMessage: string;
   projectActivationFailureMessage: string;
-  newProjectActionLabel: string;
   newProjectDialogTitle: string;
   newProjectDialogDescription: string;
   cancelActionLabel: string;
@@ -39,6 +40,8 @@ const COPY_BY_LANGUAGE: Record<ApplicationLanguage, ProjectOnboardingCopy> = {
     createProjectTitle: 'Create a project',
     loadingMessage: 'Loading project access…',
     organizationLabel: 'Organization',
+    initialEnvironmentLabel: 'Initial environment',
+    environmentIdentifierHint: 'Use letters, numbers, dots, hyphens or underscores.',
     projectNameLabel: 'Project name',
     projectDescriptionLabel: 'Project description (optional)',
     projectNameHelpText: 'Use a clear, recognizable name.',
@@ -56,7 +59,6 @@ const COPY_BY_LANGUAGE: Record<ApplicationLanguage, ProjectOnboardingCopy> = {
     projectCreationFailureMessage: 'The project could not be created. Try again.',
     projectActivationFailureMessage:
       'The project was created, but it could not be opened. Refresh projects and open it from the list.',
-    newProjectActionLabel: 'New project…',
     newProjectDialogTitle: 'Create a new project',
     newProjectDialogDescription: 'Start from scratch with an empty governed project.',
     cancelActionLabel: 'Cancel',
@@ -70,6 +72,8 @@ const COPY_BY_LANGUAGE: Record<ApplicationLanguage, ProjectOnboardingCopy> = {
     createProjectTitle: 'Crear un proyecto',
     loadingMessage: 'Cargando acceso a proyectos…',
     organizationLabel: 'Organización',
+    initialEnvironmentLabel: 'Entorno inicial',
+    environmentIdentifierHint: 'Usa letras, números, puntos, guiones o guiones bajos.',
     projectNameLabel: 'Nombre del proyecto',
     projectDescriptionLabel: 'Descripción del proyecto (opcional)',
     projectNameHelpText: 'Usa un nombre claro y reconocible.',
@@ -87,7 +91,6 @@ const COPY_BY_LANGUAGE: Record<ApplicationLanguage, ProjectOnboardingCopy> = {
     projectCreationFailureMessage: 'No se pudo crear el proyecto. Inténtalo de nuevo.',
     projectActivationFailureMessage:
       'El proyecto se creó, pero no se pudo abrir. Actualiza los proyectos y ábrelo desde la lista.',
-    newProjectActionLabel: 'Nuevo proyecto…',
     newProjectDialogTitle: 'Crea un proyecto',
     newProjectDialogDescription: 'Empieza desde cero con un proyecto vacío y gobernado.',
     cancelActionLabel: 'Cancelar',

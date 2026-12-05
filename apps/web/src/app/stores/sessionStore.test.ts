@@ -22,6 +22,7 @@ const bootstrapState = {
   targetAdapter: useSessionStore.getState().targetAdapter,
   availableTargetAdapters: useSessionStore.getState().availableTargetAdapters,
   availableWorkspaces: useSessionStore.getState().availableWorkspaces,
+  workspaceScopePreference: useSessionStore.getState().workspaceScopePreference,
   workspaceScopeSelectionStatus: useSessionStore.getState().workspaceScopeSelectionStatus,
   workspaceScopeSelectionRejectionReason:
     useSessionStore.getState().workspaceScopeSelectionRejectionReason,
@@ -150,6 +151,13 @@ describe('sessionStore persistence', () => {
 
     await useSessionStore.persist.rehydrate();
 
-    expect(useSessionStore.getState()).toMatchObject(bootstrapState);
+    expect(useSessionStore.getState()).toMatchObject({
+      ...bootstrapState,
+      workspaceScopePreference: {
+        tenantId: 'retired-tenant',
+        projectId: 'retired-project',
+        environmentId: 'retired-env',
+      },
+    });
   });
 });
