@@ -184,6 +184,16 @@ describe('Model SQL panel', () => {
       expect(h.onApplyNodeDraft).toHaveBeenCalledOnce();
     }
   );
+  it('shows a successful validation of an edited SQL draft', async () => {
+    const h = await mount();
+    await h.type('SELECT orders_id FROM orders');
+    await h.click('Validate');
+    expect(getByRole(container, 'status').textContent).toBe('Valid');
+    expect(queryByRole(container, 'button', { name: 'Discard SQL changes' })).not.toBeNull();
+    await h.type('SELECT * FROM orders');
+    expect(getByRole(container, 'status').textContent).not.toBe('Valid');
+  });
+
   it('discards a late validation response after text changes', async () => {
     const h = await mount();
     await h.type('SELECT orders_id FROM orders');

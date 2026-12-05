@@ -96,8 +96,11 @@ function registerReadOrigins(
   input: ModelSqlSourceInput,
   ordinals: readonly number[]
 ): void {
+  const retainedPhysical =
+    entry.binding.sourceRef != null && state.retainedReads.has(entry.binding.relationId);
   for (const [position, ordinal] of ordinals.entries()) {
     const field = entry.fields[ordinal]!;
+    if (retainedPhysical) state.retainedPhysicalFields.add(field.fieldId);
     state.readOrigins.set(field.fieldId, {
       nodeId: input.nodeId,
       columnId: input.columns[position]!.id,

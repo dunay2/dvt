@@ -36,7 +36,7 @@ export function CanvasModelSqlToolbar({
         <Code2 className={styles.icon} aria-hidden="true" />
         <h2 className={styles.title}>{copy.title}</h2>
         <span role="status" className={styles.status}>
-          {pending != null ? copy.working : dirty ? copy.modified : valid ? copy.valid : copy.ready}
+          {pending != null ? copy.working : valid ? copy.valid : dirty ? copy.modified : copy.ready}
         </span>
       </div>
       <Button
