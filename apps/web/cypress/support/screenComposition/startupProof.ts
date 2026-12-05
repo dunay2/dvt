@@ -40,21 +40,16 @@ function assertRouteLocalStartupChrome(): void {
       );
       expect($brand[0]!.getAttribute('tabindex')).not.to.equal('0');
     });
-  // Context is visible without opening properties; it cannot mutate scope.
+  // Active context is visible before a destination is chosen.
   cy.get('@topBar')
     .find('[data-slot="shell-workspace-breadcrumb"]')
     .should('be.visible')
     .and('contain.text', 'E2E Project')
     .find('[aria-current="location"]')
     .should('have.text', E2E_WORKSPACE_SESSION.environmentId);
-  cy.get('@topBar')
-    .find(
-      '[data-slot="shell-workspace-breadcrumb"] a, [data-slot="shell-workspace-breadcrumb"] button'
-    )
-    .should('not.exist');
   cy.get('@topBar').should('contain.text', 'Vista');
-  cy.get('@topBar').find('[data-slot="shell-workspace-menu-trigger"]').should('not.exist');
-  cy.get('[data-slot="left-navigation-rail"] [data-slot="shell-workspace-menu-trigger"]')
+  cy.get('@topBar')
+    .find('[data-slot="shell-workspace-scope-trigger"]')
     .should('have.attr', 'aria-label')
     .and('contain', 'E2E Project');
   cy.get('@topBar').find('[data-slot="shell-project-identity-badge"]').should('not.exist');
@@ -82,7 +77,7 @@ function assertRouteLocalStartupChrome(): void {
   cy.get('[data-slot="canvas-toolbar-run-command"]').should('not.exist');
 }
 
-function assertProjectMenuAndDirectNavigation(): void {
+function assertContextSelectorAndDirectNavigation(): void {
   cy.get('[data-slot="shell-menu-trigger"]').click();
   cy.get('[data-slot="shell-menu-navigation-link"]').should('not.exist');
   cy.get('[data-slot="shell-menu-workspace-context"]').should('not.exist');
@@ -91,17 +86,16 @@ function assertProjectMenuAndDirectNavigation(): void {
   cy.contains('Opciones de vista').should('be.visible');
   cy.get('body').type('{esc}');
 
-  cy.get('[data-slot="shell-workspace-menu-trigger"]').focus().type('{enter}');
-  cy.contains('Propiedades del proyecto').should('be.visible');
-  cy.get('[data-slot="shell-menu-workspace-context"]')
+  cy.get('[data-slot="shell-workspace-scope-trigger"]').focus();
+  pressNativeKey('Enter');
+  cy.get('[data-slot="shell-workspace-scope-selector"]')
     .should('be.visible')
-    .find('[data-slot="shell-workspace-deployment-context"]')
-    .should('contain.text', 'temporal');
-  cy.get('[data-slot="shell-workspace-context-details"]').should('not.exist');
+    .and('contain.text', 'Organización')
+    .and('not.contain.text', 'temporal');
   cy.get('nav[aria-label="Contexto del proyecto"]').should('be.visible');
-  cy.contains('Contexto Git').should('be.visible');
   cy.get('[data-slot="shell-menu-navigation-link"]').should('not.exist');
-  cy.get('body').type('{esc}');
+  pressNativeKey('Escape');
+  cy.get('[data-slot="shell-workspace-scope-trigger"]').should('be.focused');
 
   cy.get('[data-slot="left-navigation-link"]').then(($links) => {
     expect([...$links].map((link) => link.getAttribute('href'))).to.deep.equal([
@@ -226,17 +220,19 @@ function assertCreatedCanvasCodeSurface({
 }
 
 function assertAlternateWorkspaceModelAndContextActions(): void {
-  // Scope choices must participate in Radix arrow navigation, not require pointer focus.
-  cy.get('[data-slot="shell-workspace-menu-trigger"]').focus();
+  cy.get('[data-slot="shell-workspace-scope-trigger"]').focus();
   pressNativeKey('Enter');
-  cy.focused().should('have.attr', 'role', 'menuitemradio').and('contain.text', 'E2E Project');
-  pressNativeKey('ArrowDown');
-  cy.focused().should('contain.text', 'Alternate Project / staging');
+  cy.focused().should('have.attr', 'name', 'projectId');
+  cy.get('[data-slot="shell-workspace-scope-selector"] select[name="projectId"]').select(
+    'Alternate Project'
+  );
+  cy.get('[data-slot="shell-workspace-breadcrumb"]').should('contain.text', 'E2E Project');
+  cy.contains('button', 'Abrir Alternate Project en staging').focus();
   pressNativeKey('Enter');
-  cy.get('[data-slot="shell-workspace-menu-trigger"]').should(
+  cy.get('[data-slot="shell-workspace-scope-trigger"]').should(
     'have.attr',
     'aria-label',
-    'Propiedades del proyecto: Alternate Project'
+    'Cambiar espacio de trabajo: Alternate Project'
   );
   cy.get('[data-slot="shell-workspace-breadcrumb"]')
     .should('contain.text', 'Alternate Project')
@@ -313,11 +309,11 @@ function assertWorkspaceRunIsolation({
     .should('contain.text', 'run_alternate_project')
     .and('not.contain.text', 'run_primary_project');
 
-  cy.get('[data-slot="shell-workspace-menu-trigger"]').click();
-  cy.contains(
-    '[data-slot="shell-workspace-scope-selector"] [role="menuitemradio"]',
-    'E2E Project / e2e-env'
-  ).click();
+  cy.get('[data-slot="shell-workspace-scope-trigger"]').click();
+  cy.get('[data-slot="shell-workspace-scope-selector"] select[name="projectId"]').select(
+    'E2E Project'
+  );
+  cy.contains('button', 'Abrir E2E Project en e2e-env').click();
   cy.get('[data-slot="run-operational-table"]', { timeout: 20_000 })
     .should('contain.text', 'run_primary_project')
     .and('not.contain.text', 'run_alternate_project');
@@ -361,7 +357,7 @@ function assertWorkspaceRunIsolation({
 export function assertStartupScreenComposition(input: ScreenCompositionFixtureInput): void {
   visitSpanishStartupCanvas();
   assertRouteLocalStartupChrome();
-  assertProjectMenuAndDirectNavigation();
+  assertContextSelectorAndDirectNavigation();
   assertAboutDialogKeyboardReturn();
   assertEmptyProjectCodeAndImportEntry();
   assertCreatedCanvasCodeSurface(input);

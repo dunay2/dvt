@@ -1,4 +1,8 @@
-import type { ProjectDescriptor, ProjectWorkspaceDescriptor } from '@dvt/contracts';
+import {
+  PROJECT_ONBOARDING_DEFAULT_ENVIRONMENT_ID,
+  type ProjectDescriptor,
+  type ProjectWorkspaceDescriptor,
+} from '@dvt/contracts';
 import { jcsCanonicalize, sha256HexUtf8 } from '@dvt/crypto';
 import { escapeIdentifier, type PoolClient } from 'pg';
 
@@ -59,6 +63,9 @@ export function hashCreateProjectRequest(command: PersistProjectCreationCommand)
       tenantId: command.tenantId,
       name: command.name,
       ...(command.description ? { description: command.description } : {}),
+      ...(command.defaultEnvironmentId === PROJECT_ONBOARDING_DEFAULT_ENVIRONMENT_ID
+        ? {}
+        : { initialEnvironmentId: command.defaultEnvironmentId }),
     })
   );
 }

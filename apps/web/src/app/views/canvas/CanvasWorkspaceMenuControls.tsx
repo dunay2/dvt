@@ -1,8 +1,8 @@
 /**
  * Owned concern: present Canvas document selection and project snapshot commands.
- * @baseline GH-3765: project snapshots belong in the rail Project menu; files belong in Code.
+ * @baseline GH-4068: View hosts Canvas document and snapshot commands.
  * @decision Retain the native picker receiver; notify its menu owner only after capturing a file.
- * @consequence Cancellation retains the receiver; file selection closes Project before existing dispatch.
+ * @consequence Cancellation retains the receiver; file selection closes View before existing dispatch.
  * @version 1.0.0
  */
 import { Download, Upload, PanelsTopLeft } from 'lucide-react';

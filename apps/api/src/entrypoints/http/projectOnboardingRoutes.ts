@@ -5,7 +5,10 @@ import { CreateProjectRequestSchema } from '@dvt/contracts';
 import type { FastifyInstance, FastifyReply } from 'fastify';
 
 import type { IAuthenticator } from '../../application/ports/auth.js';
-import type { CreateProjectOutcome } from '../../application/ports/projectOnboarding.js';
+import type {
+  CreateProjectCommand,
+  CreateProjectOutcome,
+} from '../../application/ports/projectOnboarding.js';
 import type { CreateProjectUseCase } from '../../application/services/createProjectUseCase.js';
 import type { ListProjectsUseCase } from '../../application/services/listProjectsUseCase.js';
 
@@ -86,12 +89,7 @@ function parseCreateProjectRequest(
 ):
   | {
       readonly ok: true;
-      readonly command: {
-        readonly tenantId: string;
-        readonly name: string;
-        readonly description?: string;
-        readonly idempotencyKey: string;
-      };
+      readonly command: CreateProjectCommand;
     }
   | { readonly ok: false; readonly reason: string } {
   const idempotencyKey = Array.isArray(idempotencyHeader)
@@ -114,6 +112,9 @@ function parseCreateProjectRequest(
       ...(parsedBody.data.description === undefined
         ? {}
         : { description: parsedBody.data.description }),
+      ...(parsedBody.data.initialEnvironmentId === undefined
+        ? {}
+        : { initialEnvironmentId: parsedBody.data.initialEnvironmentId }),
       idempotencyKey: idempotencyKey.trim(),
     },
   };

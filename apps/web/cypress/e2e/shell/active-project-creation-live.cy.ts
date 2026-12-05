@@ -1,130 +1,65 @@
-/**
- * Owned concern: prove active-session project creation and workspace isolation
- * through the real protected runtime without request stubs.
- * @baseline GH-3622: retained menu evidence requires the granted protected-runtime session.
- * @decision Reuse the live session owner, require completed startup and reject absent runtime.
- * @consequence The complete available plan executes the original isolation and single-POST proof.
- * @version 1.0.0
- */
+/** Owned concern: prove project and environment creation through the real protected runtime. */
+import { createLiveProjectThroughUi } from '../../support/liveProjectAuthoring';
 import {
   hasLiveProtectedRuntimeEnv,
   visitWithLiveWorkspaceSession,
 } from '../../support/liveProtectedRuntime';
 
-type ProjectCreationWindow = Window & {
-  __dvtProjectCreationPostCount?: number;
-};
+const breadcrumb = '[data-slot="shell-workspace-breadcrumb"]';
+const contextTrigger = '[data-slot="shell-workspace-scope-trigger"]';
+const contextForm = '[data-slot="shell-workspace-scope-selector"]';
 
-function visitCanvasWithProjectCreationObservation(): void {
-  visitWithLiveWorkspaceSession('/canvas', {
-    onBeforeLoad(window) {
-      const observedWindow = window as ProjectCreationWindow;
-      const originalFetch = window.fetch.bind(window);
-      observedWindow.__dvtProjectCreationPostCount = 0;
-      window.fetch = (input, init) => {
-        const request = new window.Request(input, init);
-        const requestUrl = new URL(request.url);
-        if (request.method.toUpperCase() === 'POST' && requestUrl.pathname === '/projects') {
-          observedWindow.__dvtProjectCreationPostCount =
-            (observedWindow.__dvtProjectCreationPostCount ?? 0) + 1;
-        }
-        return originalFetch(input, init);
-      };
-    },
-  });
+function openWorkspace(project: string): void {
+  cy.get(contextTrigger).click();
+  cy.get(contextForm).find('select[name="projectId"]').select(project);
+  cy.get(contextForm).find('button[type="submit"]').click();
+  cy.get(breadcrumb).should('contain.text', project);
+  cy.get(contextForm).should('not.exist');
 }
 
-function openProjectMenu(): void {
-  cy.get('[data-slot="shell-workspace-menu-trigger"]').should(
-    'have.attr',
-    'aria-expanded',
-    'false'
-  );
-  cy.get('[data-slot="shell-workspace-menu-trigger"]').click();
-  cy.get('[data-slot="shell-workspace-menu-trigger"]').should('have.attr', 'aria-expanded', 'true');
-  cy.get('[data-slot="shell-workspace-scope-selector"]').should('be.visible');
-}
 describe('Active project creation live vertical', () => {
   before(() => {
     expect(hasLiveProtectedRuntimeEnv(), 'protected project-creation runtime').to.equal(true);
   });
 
-  it('creates B from A, proves B is empty, switches A → B, and survives reload', () => {
+  it('creates an empty project, switches scope, and persists an inactive environment', () => {
     cy.viewport(1366, 768);
-    const projectName = `PTH1 live ${Date.now()}`;
-
-    visitCanvasWithProjectCreationObservation();
+    const project = `Workspace context ${Date.now()}`;
+    visitWithLiveWorkspaceSession('/canvas');
     cy.get('#app-loading-screen', { timeout: 30_000 }).should('not.exist');
 
-    cy.get('[data-slot="shell-workspace-menu-trigger"]', { timeout: 30_000 })
-      .should('be.visible')
-      .invoke('attr', 'aria-label')
-      .then((initialProjectTriggerText) => {
-        openProjectMenu();
-        cy.get('[data-slot="shell-new-project-command"]')
-          .should('be.visible')
-          .should(($command) => {
-            expect($command.text()).to.match(/New project|Nuevo proyecto/);
-          })
-          .click();
+    cy.get('[data-slot="shell-workspace-project-context"]')
+      .invoke('text')
+      .then((initialProject) => {
+        createLiveProjectThroughUi(project).then((scope) => {
+          cy.get('[data-slot="canvas-playground-empty-state"] h2').should('be.visible');
+          cy.get('.react-flow__node').should('not.exist');
+          openWorkspace(initialProject);
+          openWorkspace(project);
 
-        cy.get('[data-slot="project-creation-dialog"]')
-          .should('be.visible')
-          .within(() => {
-            cy.get('select[name="tenantId"]').should('not.exist');
-            cy.get('input[name="projectName"]')
-              .should('have.focus')
-              .type(projectName)
-              .should('have.value', projectName);
-            cy.contains('button', /Create project|Crear proyecto/).click();
-          });
-
-        cy.get('[data-slot="project-creation-dialog"]', { timeout: 30_000 }).should('not.exist');
-        cy.window().its('__dvtProjectCreationPostCount').should('eq', 1);
-        cy.get('[data-slot="shell-workspace-menu-trigger"]')
-          .should('have.attr', 'aria-label')
-          .and('contain', projectName)
-          .and('not.contain', (initialProjectTriggerText ?? '').trim());
-        cy.get('[data-slot="canvas-playground-empty-state"] h2')
-          .contains('Canvas', {
-            timeout: 30_000,
-          })
-          .should('be.visible');
-        cy.get('.react-flow__node').should('not.exist');
-
-        openProjectMenu();
-        cy.get('[data-slot="shell-workspace-scope-selector"]')
-          .contains(
-            '[role="menuitemradio"]',
-            (initialProjectTriggerText ?? '').replace(/^.*?:\s*/, '').trim()
-          )
-          .click();
-        cy.get('[data-slot="shell-workspace-menu-trigger"]')
-          .should('have.attr', 'aria-label')
-          .and('contain', (initialProjectTriggerText ?? '').replace(/^.*?:\s*/, '').trim())
-          .and('not.contain', projectName);
-        cy.get('[data-slot="shell-workspace-scope-selector"]').should('not.exist');
-
-        openProjectMenu();
-        cy.get('[data-slot="shell-workspace-scope-selector"] [role="menuitemradio"]')
-          .contains(projectName)
-          .click();
-        cy.get('[data-slot="shell-workspace-menu-trigger"]')
-          .invoke('attr', 'aria-label')
-          .should('contain', projectName)
-          .then((projectLabel) => {
-            // Keep the full localized identity across reload, including Spanish sessions.
-            cy.reload();
-            cy.get('#app-loading-screen', { timeout: 30_000 }).should('not.exist');
-            cy.get('[data-slot="shell-workspace-menu-trigger"]', { timeout: 30_000 }).should(
-              'have.attr',
-              'aria-label',
-              projectLabel
-            );
-            cy.get('[data-slot="canvas-playground-empty-state"] h2')
-              .contains('Canvas')
-              .should('be.visible');
-          });
+          cy.intercept('POST', `**/projects/${scope.tenantId}/${scope.projectId}/environments`).as(
+            'environment'
+          );
+          cy.get('[data-slot="left-navigation-rail"] a[href="/projects"]').click();
+          cy.contains('[role="tab"]', /Environments|Entornos/).click();
+          cy.contains('[role="tabpanel"] button', /Add environment|Añadir entorno/).click();
+          cy.get('[role="tabpanel"] input[name="environmentId"]').type('qa');
+          cy.get('[role="tabpanel"] form button[type="submit"]').click();
+          cy.wait('@environment').its('response.statusCode').should('eq', 201);
+          cy.contains('[role="tabpanel"] li', 'qa').should('be.visible');
+          cy.get(breadcrumb).find('[aria-current="location"]').should('have.text', 'dev');
+          cy.get(contextTrigger).click();
+          cy.get(contextForm).find('select[name="environmentId"]').select('qa');
+          cy.get(contextForm).find('button[type="submit"]').click();
+          cy.get(breadcrumb).find('[aria-current="location"]').should('have.text', 'qa');
+          cy.reload();
+          cy.get(breadcrumb, { timeout: 30_000 })
+            .find('[aria-current="location"]')
+            .should('have.text', 'qa');
+          cy.contains('[role="tabpanel"] li', 'qa')
+            .invoke('text')
+            .should('match', /Active|Activo/);
+        });
       });
   });
 });

@@ -2,7 +2,7 @@
 title: Shell Workspace Context Component
 status: Active
 owner: Frontend / Architecture
-last_reviewed: 2026-11-11
+last_reviewed: 2026-12-05
 planning_type: architecture
 ---
 
@@ -11,8 +11,9 @@ planning_type: architecture
 ## Purpose
 
 Shell workspace context is the App Shell component that presents the active
-tenant, project and environment in a compact header breadcrumb. Deployment adapter,
-known Git context and granted-project selection live in left-rail Project properties.
+tenant, project and environment in a compact header breadcrumb. The project
+opens the scope selector. Projects owns creation, Configuration shows the
+deployment adapter, and Repository shows the Git context.
 
 It is a shell-owned Presentation Model boundary. It projects existing session
 scope into read-only identity labels through `useShellProjectIdentity`. The on-demand
@@ -29,28 +30,25 @@ graph state, Git operations, or route-local workbench commands.
 
 ## Public API
 
-| API                              | Kind                | Rail                           | Contract                                                                                            |
-| -------------------------------- | ------------------- | ------------------------------ | --------------------------------------------------------------------------------------------------- |
-| `ProjectIdentityBadge`           | read model          | `GetEffectiveWorkspaceContext` | Carries active tenant, project, environment, deployment adapter, compact id, slug, and draft        |
-| `ProjectIdentityBadgeInput`      | query input         | `GetEffectiveWorkspaceContext` | Supplies session ids and bootstrap option labels                                                    |
-| `buildProjectIdentityBadge`      | projection function | `GetEffectiveWorkspaceContext` | Resolves labels and preserves raw ids when labels are unavailable                                   |
-| `ShellProjectMenu`               | details UI          | shell context display          | Opens read-only details, the granted-scope selector, project creation and existing snapshot actions |
-| `useShellProjectIdentity`        | query binding       | `GetEffectiveWorkspaceContext` | Shares session subscriptions and the existing identity projection between both consumers            |
-| `ShellWorkspaceBreadcrumb`       | passive view        | shell context display          | Displays tenant / project / environment without fake links or mutation controls                     |
-| `TopAppBar.architecture.test.ts` | semantic fitness    | semantic posture proof         | Guards ownership, docs, invariants, and read-only posture                                           |
+| API                              | Kind                | Rail                           | Contract                                                                                     |
+| -------------------------------- | ------------------- | ------------------------------ | -------------------------------------------------------------------------------------------- |
+| `ProjectIdentityBadge`           | read model          | `GetEffectiveWorkspaceContext` | Carries active tenant, project, environment, deployment adapter, compact id, slug, and draft |
+| `ProjectIdentityBadgeInput`      | query input         | `GetEffectiveWorkspaceContext` | Supplies session ids and bootstrap option labels                                             |
+| `buildProjectIdentityBadge`      | projection function | `GetEffectiveWorkspaceContext` | Resolves labels and preserves raw ids when labels are unavailable                            |
+| `ShellWorkspaceScopeSelector`    | command UI          | `SelectWorkspaceScope`         | Offers granted scopes and submits the complete selection after an explicit open action       |
+| `useShellProjectIdentity`        | query binding       | `GetEffectiveWorkspaceContext` | Binds session subscriptions to the existing identity projection                              |
+| `ShellWorkspaceBreadcrumb`       | identity view       | shell context display          | Displays tenant / project / environment and hosts the scope selector                         |
+| `TopAppBar.architecture.test.ts` | semantic fitness    | semantic posture proof         | Guards ownership, docs, invariants, and read-only posture                                    |
 
 The browser posture proof is the Canvas-first shell composition check.
 
 ## Invariants
 
-- workspace identity is a read-only header breadcrumb; operational details stay in Project properties;
+- the header shows active workspace identity during selection;
 - the breadcrumb uses the common UI typography tokens and preserves full accessible labels when ellipsized;
 - the top bar has no File or Project menu; Code owns file import and the file tree;
-- the persistent top bar does not render tenant, project, or environment
-  comboboxes;
-- `ShellProjectMenu` does not render tenant, project, or environment
-  comboboxes;
-- tenant, project, environment, and deployment adapter labels are read-only;
+- scope fields are rendered on demand in a popover, with fixed labels for single options;
+- the deployment adapter is shown in Configuration for the active workspace;
 - scope changes use `SelectWorkspaceScope` with a complete server-granted identity;
 - `ProjectIdentityBadge` may display fallback ids, but must not fabricate
   unavailable labels or grants;
@@ -65,22 +63,22 @@ stateDiagram-v2
   [*] --> SessionScope
   SessionScope --> IdentityProjection: buildProjectIdentityBadge
   IdentityProjection --> VisibleBreadcrumb: tenant / project / environment
-  IdentityProjection --> ContextMenuClosed: label the Project properties rail trigger
-  ContextMenuClosed --> ContextMenuOpen: user opens Project
-  ContextMenuOpen --> ReadOnlyDetails: deployment and granted-project choices
-  ReadOnlyDetails --> ContextMenuClosed: close Project
+  VisibleBreadcrumb --> ChoosingScope: open context selector
+  ChoosingScope --> VisibleBreadcrumb: dismiss
+  ChoosingScope --> SessionScope: open granted workspace
+  ChoosingScope --> ChoosingScope: rejection preserves active workspace
 ```
 
 ## Consumers
 
-| Consumer                        | Consumption rule                                                                       |
-| ------------------------------- | -------------------------------------------------------------------------------------- |
-| `LeftNavigationRail`            | Composes Project and About while TopAppBar retains View, execution and health          |
-| `Root.shellChrome.test.support` | Verifies rendered shell posture from the mounted root shell                            |
-| Canvas workbench                | Reads session scope through route-owned queries and controllers                        |
-| Runs and other routes           | React through existing session-aware data loading, not through this component          |
-| Cypress Stage 1 posture proof   | Verifies the single Project entry, no top-bar comboboxes and read-only context details |
-| F-28-A feature mechanization    | Tracks the public API, rails, Fowler signals, and closeout commands                    |
+| Consumer                        | Consumption rule                                                              |
+| ------------------------------- | ----------------------------------------------------------------------------- |
+| `LeftNavigationRail`            | Links to Manage projects and About                                            |
+| `Root.shellChrome.test.support` | Verifies rendered shell posture from the mounted root shell                   |
+| Canvas workbench                | Reads session scope through route-owned queries and controllers               |
+| Runs and other routes           | React through existing session-aware data loading, not through this component |
+| Cypress Stage 1 posture proof   | Verifies the direct Projects entry and explicit selection in the header       |
+| F-28-A feature mechanization    | Tracks the public API, rails, Fowler signals, and closeout commands           |
 
 ## Component Flow
 
@@ -91,7 +89,8 @@ flowchart LR
   Input --> Projection["buildProjectIdentityBadge"]
   Projection --> Binding["useShellProjectIdentity"]
   Binding --> Breadcrumb["ShellWorkspaceBreadcrumb: tenant / project / environment"]
-  Binding --> Menu["ShellProjectMenu: deployment, grants and project actions"]
+  Breadcrumb --> Selector["ShellWorkspaceScopeSelector"]
+  Selector --> Rail["SelectWorkspaceScope"]
 ```
 
 ## Boundary Map
@@ -100,7 +99,7 @@ flowchart LR
 flowchart TB
   subgraph Shell["Web shell presentation"]
     BadgeModel["ProjectIdentityBadge"]
-    Menu["ShellProjectMenu"]
+    Selector["ShellWorkspaceScopeSelector"]
     Breadcrumb["ShellWorkspaceBreadcrumb"]
   end
 
@@ -114,8 +113,8 @@ flowchart TB
     Persistence["Save / export / import"]
   end
 
-  BadgeModel --> Menu
   BadgeModel --> Breadcrumb
+  Breadcrumb --> Selector
   Shell -. "must not own" .-> OutOfScope
 ```
 
@@ -126,8 +125,7 @@ The architecture guard in
 checks more than import shape. It validates:
 
 - each module declares its owned concern;
-- the rail composes the existing project read model and command owners;
-- details remain passive; the menu delegates scope selection, creation and snapshots;
+- the rail links to Manage projects and the header delegates granted-scope selection;
 - no direct tenant/project/environment setters bypass `SelectWorkspaceScope`;
 - available scopes and accepted selection remain server-granted;
 - local component docs, user stories, and mailbox analysis exist;
@@ -144,7 +142,7 @@ F-28-A manifest, and the architecture guard in the same PR when they alter:
 
 - public API shape;
 - command/query rail ownership;
-- visible breadcrumb or project-properties behavior;
+- visible breadcrumb or selector behavior;
 - read-only detail behavior;
 - fallback or unavailable-state copy;
 - any consumer listed above.
@@ -167,12 +165,12 @@ keep Stage 1 acceptance tied to scenarios instead of only file structure.
 | Scenario | User intent                         | Expected behavior                                               | Guard                 |
 | -------- | ----------------------------------- | --------------------------------------------------------------- | --------------------- |
 | S1       | Confirm current workspace           | Header breadcrumb shows tenant / project / environment directly | Unit, Cypress         |
-| S2       | Avoid accidental scope switching    | Tenant/project/environment controls are hidden from top bar     | Unit, architecture    |
-| S3       | Verify tenant context               | Breadcrumb shows tenant as read-only content                    | Architecture, Cypress |
-| S4       | Verify project context              | Breadcrumb shows project as read-only content                   | Architecture, Cypress |
+| S2       | Avoid accidental scope switching    | Selecting a destination leaves the active scope until Open      | Unit, Cypress         |
+| S3       | Verify organization context         | One authorized organization is fixed in the selector            | Unit, Cypress         |
+| S4       | Open an authorized project          | The project and environment choices follow the selected tenant  | Architecture, Cypress |
 | S5       | Verify environment context          | Breadcrumb shows environment as current context                 | Architecture, Cypress |
 | S6       | Work with unavailable option labels | Badge displays raw ids instead of inventing labels or grants    | Unit                  |
-| S7       | Keep Git reference passive          | Known Git branch and SHA remain read-only in Project            | Architecture          |
+| S7       | Find Git context                    | Known Git branch and SHA remain available in Repository         | Architecture          |
 | S8       | Preserve route authority            | Canvas/Runs read session scope through existing route queries   | Regression tests      |
 
 ### User Stories
@@ -187,45 +185,43 @@ Acceptance:
 - given a selected tenant, project, and environment;
 - when the shell renders;
 - then the header breadcrumb shows tenant / project / environment;
-- Project properties in the left rail shows deployment, granted projects and existing actions;
-- changing granted scope updates both consumers; long names retain full accessible text.
+- opening a granted scope updates the identity and scope-dependent route queries;
+- long names retain full accessible text.
 
-#### US-SWC-2: Keep Scope Controls Out Of Main Chrome
+#### US-SWC-2: Open A Scope Explicitly
 
-As an operator focused on graph authoring, I want workspace selectors out of
-the main top bar so workspace switching does not dominate or endanger the
-authoring surface.
+As an operator, I want to choose a destination in the header and keep editing
+the current workspace until I explicitly open the destination.
 
 Acceptance:
 
 - given the shell top bar renders on Canvas;
 - when the persistent top bar is inspected;
-- then it contains no tenant/project/environment comboboxes;
-- and workspace context is presented as read-only content.
+- then the selector opens on demand and displays granted choices;
+- changing fields keeps the current workspace until Open accepts a complete scope.
 
-#### US-SWC-3: Keep Tenant Read-Only
+#### US-SWC-3: Show The Authorized Organization
 
-As an operator inside an active project, I want tenant context to be read-only
-so displaying context cannot create or expand tenant grants.
+As an operator, I want a fixed organization label when I have only one granted
+organization, and authorized organization options when I have several.
 
 Acceptance:
 
 - given the header breadcrumb is visible;
 - when tenant context is shown;
-- then it is rendered as read-only content;
+- then a single organization is rendered as fixed content;
 - and no direct `setTenantId` or tenant command mirror exists; selection delegates
   complete granted scopes to `SelectWorkspaceScope`.
 
-#### US-SWC-4: Keep Project Read-Only
+#### US-SWC-4: Choose A Granted Project
 
-As an operator inside the main workbench, I want project context to be read-only
-while explicit project changes use the existing granted-scope command.
+As an operator, I want to choose a granted project from the active context header.
 
 Acceptance:
 
 - given the header breadcrumb is visible;
 - when project context is shown;
-- then it is rendered as read-only content;
+- then it shows the active project and opens the authorized project choices;
 - and no direct `setProjectId` or project command mirror exists; selection delegates
   complete granted scopes to `SelectWorkspaceScope`.
 
@@ -262,8 +258,8 @@ Stage 1 so branch management does not appear without a governed Git rail.
 Acceptance:
 
 - given a known Git branch or SHA;
-- when the workspace Project menu is opened;
-- then Project shows those values as read-only context;
+- when Repository is opened for the active project;
+- then it shows those values as context;
 - and no branch-switch command is introduced.
 
 #### US-SWC-8: Preserve Route Authority
@@ -287,7 +283,7 @@ flowchart LR
   Stories --> Browser["Canvas Stage 1 Cypress posture proof"]
   Arch --> Docs["Component guide and mailbox analysis"]
   Unit --> Model["ProjectIdentityBadge"]
-  Browser --> Posture["Visible breadcrumb + no top-bar project menu + operational properties"]
+  Browser --> Posture["Visible active scope and explicit selector"]
 ```
 
 ### Drift Triggers

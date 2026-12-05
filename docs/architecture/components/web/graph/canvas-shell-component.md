@@ -290,22 +290,22 @@ not accept the entire Figma migration or introduce another application rail.
 The later explicit [#3765 instruction](https://github.com/dunay2/dvt/issues/3765#issuecomment-6724940225)
 replaces its Raven-dropdown placement with direct icons in the existing left
 activity rail. The subsequent project consolidation removes File, moves dbt import
-to Code, and puts context, creation and snapshots in the left-rail Project menu.
-View, execution and authorization retain their owners. Raven becomes noninteractive identity.
+to Code. The header opens the granted workspace selector, Manage projects owns
+creation, and View hosts Canvas snapshots. Raven remains noninteractive identity.
 
 | Surface            | Owned concern                                                            | Existing authority                                                                                 |
 | ------------------ | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
 | Left shell rail    | Single Canvas entry, contextual Git, remaining destinations; About below | `ListShellNavigationItems`, `ConfigureCanvasViewportPreferences`, `GetCompiledApplicationMetadata` |
-| Project menu       | Granted scope selection, context, Git, creation and snapshots            | `GetEffectiveWorkspaceContext`, `SelectWorkspaceScope`                                             |
+| Header context     | Active scope and selection of authorized destinations                    | `GetEffectiveWorkspaceContext`, `SelectWorkspaceScope`                                             |
 | Code workspace     | Project file tree, open files and dbt import                             | Existing Code admission, workspace file queries and `ImportDbtProject`                             |
-| View menu          | Explorer/drawer recovery, focus mode and ES/EN preference                | Existing layout commands, `ConfigureApplicationLanguage`                                           |
+| View menu          | Explorer/drawer recovery, focus, language and Canvas snapshots           | Existing layout and snapshot commands, `ConfigureApplicationLanguage`                              |
 | Execution controls | Existing explicit execution intent/readiness                             | Unchanged operational contribution                                                                 |
 
 ```mermaid
 flowchart LR
   Rail[Direct left shell links] --> Routes[Existing Router navigation and pending-edit guard]
   Rail --> About[Existing About dialog and focus return]
-  Rail --> Project[Project settings]
+  Rail --> Project[Manage projects]
   Project --> Scope[Granted scope port and read-only context]
   Project --> Contribution[Existing creation and snapshot commands]
   Code[Code workspace] --> Files[Existing file queries and dbt import]
@@ -742,19 +742,18 @@ forced-click workaround.
 
 ### Public API
 
-| API                          | Kind                   | Responsibility                                                                                                  |
-| ---------------------------- | ---------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `ShellTopBar`                | shell renderer         | Composes concern-owned menus and unchanged execution/connection controls.                                       |
-| `LeftNavigationRail`         | shell presentation     | Presents direct links from the existing navigation model and the active route host.                             |
-| `ShellAbout`                 | shell presentation     | Opens the existing compiled-metadata dialog and restores focus to its direct button.                            |
-| `ShellProjectMenu`           | shell controller       | Coordinates the rail Project menu: scope selection, context, creation and snapshots.                            |
-| `ShellMenu`                  | shell controller       | Coordinates View preferences only.                                                                              |
-| `ShellProjectMenuTemplate`   | passive presentation   | Presents existing Project context and command delegates through Radix primitives.                               |
-| `ShellViewMenuTemplate`      | passive presentation   | Presents existing View preference callbacks through Radix primitives.                                           |
-| `CanvasShellMainPanel`       | Canvas route renderer  | Places Canvas tabs, route-local toolbar, banners, viewport, and center-surface states.                          |
-| `CanvasToolbar`              | Canvas route renderer  | Renders graph/document commands only inside the Canvas workbench.                                               |
-| `CanvasTemplatePresentation` | presentation model     | Resolves route-visible first-canvas template title and description from a `CanvasKindRegistration` plus locale. |
-| `CanvasPlaygroundHost`       | Canvas host controller | Builds `CreateCanvasDocumentCommand` from the selected template presentation.                                   |
+| API                           | Kind                   | Responsibility                                                                                                  |
+| ----------------------------- | ---------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `ShellTopBar`                 | shell renderer         | Composes concern-owned menus and unchanged execution/connection controls.                                       |
+| `LeftNavigationRail`          | shell presentation     | Presents direct links from the existing navigation model and the active route host.                             |
+| `ShellAbout`                  | shell presentation     | Opens the existing compiled-metadata dialog and restores focus to its direct button.                            |
+| `ShellWorkspaceScopeSelector` | shell presentation     | Confirms complete server-granted destinations through the existing selection port.                              |
+| `ShellMenu`                   | shell controller       | Coordinates View preferences and hosts Canvas snapshot commands.                                                |
+| `ShellViewMenuTemplate`       | passive presentation   | Presents existing View preference callbacks through Radix primitives.                                           |
+| `CanvasShellMainPanel`        | Canvas route renderer  | Places Canvas tabs, route-local toolbar, banners, viewport, and center-surface states.                          |
+| `CanvasToolbar`               | Canvas route renderer  | Renders graph/document commands only inside the Canvas workbench.                                               |
+| `CanvasTemplatePresentation`  | presentation model     | Resolves route-visible first-canvas template title and description from a `CanvasKindRegistration` plus locale. |
+| `CanvasPlaygroundHost`        | Canvas host controller | Builds `CreateCanvasDocumentCommand` from the selected template presentation.                                   |
 
 ### Invariants
 
@@ -810,7 +809,7 @@ flowchart LR
   TopBar["ShellTopBar"]
   Rail["LeftNavigationRail and active contextual host"]
   About["ShellAbout"]
-  ProjectMenu["ShellProjectMenu"]
+  Context["ShellWorkspaceScopeSelector"]
   ViewMenu["ShellMenu: View"]
   CanvasPanel["CanvasShellMainPanel"]
   Toolbar["CanvasToolbar"]
@@ -821,7 +820,7 @@ flowchart LR
   Disposition --> TopBar
   Navigation["Existing runtime navigation model"] --> Rail
   Rail --> About
-  Rail --> ProjectMenu
+  TopBar --> Context
   TopBar --> ViewMenu
   Router --> CanvasPanel
   CanvasPanel --> Toolbar
@@ -854,18 +853,18 @@ sequenceDiagram
 
 ### Consumers
 
-| Consumer                              | Use                                                                  |
-| ------------------------------------- | -------------------------------------------------------------------- |
-| `RootShell`                           | Passes the existing navigation model to the direct left rail.        |
-| `ShellTopBar`                         | Applies route-family context and command posture; logo is identity.  |
-| `LeftNavigationRail`                  | Presents direct links without bypassing pending-edit guards.         |
-| `ShellAbout`                          | Presents compiled metadata and restores focus to its own trigger.    |
-| `ShellProjectMenu`                    | Composes the existing granted scope selector and context read model. |
-| `ShellMenu`                           | Coordinates View preferences without navigation or project actions.  |
-| `CanvasShellMainPanel`                | Applies Canvas route-local command placement.                        |
-| `CanvasPlaygroundHost`                | Resolves first-canvas template presentation and command title.       |
-| `CanvasToolbar.architecture.test.tsx` | Guards route-local toolbar ownership.                                |
-| `Root.shellChrome.test.tsx`           | Guards direct navigation, active state and retained shell context.   |
+| Consumer                              | Use                                                                 |
+| ------------------------------------- | ------------------------------------------------------------------- |
+| `RootShell`                           | Passes the existing navigation model to the direct left rail.       |
+| `ShellTopBar`                         | Applies route-family context and command posture; logo is identity. |
+| `LeftNavigationRail`                  | Presents direct links without bypassing pending-edit guards.        |
+| `ShellAbout`                          | Presents compiled metadata and restores focus to its own trigger.   |
+| `ShellWorkspaceScopeSelector`         | Presents the granted workspace choices in the header.               |
+| `ShellMenu`                           | Coordinates View preferences and hosts Canvas snapshot commands.    |
+| `CanvasShellMainPanel`                | Applies Canvas route-local command placement.                       |
+| `CanvasPlaygroundHost`                | Resolves first-canvas template presentation and command title.      |
+| `CanvasToolbar.architecture.test.tsx` | Guards route-local toolbar ownership.                               |
+| `Root.shellChrome.test.tsx`           | Guards direct navigation, active state and retained shell context.  |
 
 ### Command And Query Rails
 
@@ -1185,9 +1184,8 @@ Acceptance:
 
 - Plan, Run, draft status and reload actions render in the Canvas route-local
   toolbar after a canvas document or graph-operable state exists.
-- Snapshot Export and Import render in `ShellProjectMenu` through
-  `CanvasWorkspaceMenuControls`. Project owns their menu placement; Canvas owns
-  their commands and availability.
+- Snapshot Export and Import render in View through `CanvasWorkspaceMenuControls`.
+  Canvas owns their commands and availability.
 - `ShellTopBar` does not own Canvas command semantics.
 - Canvas visual preferences remain in the shell `View` menu contribution.
 

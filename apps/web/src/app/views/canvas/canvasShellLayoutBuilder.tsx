@@ -9,7 +9,7 @@ import type { CanvasShellLayoutBuilderArgs } from './canvasShellBuilder.types';
 import type { CanvasShellLayout } from './canvasShell.types';
 
 function focusWorkspaceScopeControls(): void {
-  document.querySelector<HTMLElement>('[data-slot="shell-workspace-menu-trigger"]')?.focus();
+  document.querySelector<HTMLElement>('[data-slot="shell-workspace-scope-trigger"]')?.focus();
 }
 
 function renderCanvasShellReadOnlyBanner(

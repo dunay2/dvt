@@ -44,7 +44,7 @@ describe('View language and focus recovery', () => {
       shell.root.render(shell.render('/legacy'));
     });
     expect(
-      shell.container.querySelector('[data-slot="shell-workspace-menu-trigger"]')
+      shell.container.querySelector('[data-slot="shell-workspace-scope-trigger"]')
     ).not.toBeNull();
     expect(shell.container.querySelector('[data-slot="shell-file-menu-trigger"]')).toBeNull();
     expect(shell.container.querySelector('[data-slot="shell-menu-trigger"]')).not.toBeNull();
@@ -56,12 +56,12 @@ describe('View language and focus recovery', () => {
   it('resolves Spanish shell copy for the menu and workspace context labels', () => {
     expect(resolveShellTopBarCopy('es-ES')).toMatchObject({
       shell: 'Vista',
-      projectSettings: 'Propiedades del proyecto',
+      switchWorkspace: 'Cambiar espacio de trabajo',
       globalNavigation: 'Navegación',
       workspaceContext: 'Contexto del proyecto',
       projectScope: 'Proyecto',
       environmentScope: 'Entorno',
-      deploymentScope: 'Adaptador de despliegue',
+      tenantScope: 'Organización',
       canvasColorHexValue: 'Valor hexadecimal',
       canvasColorInputLabel: 'Establecer el color hexadecimal del fondo del Canvas',
       gridSize: 'Tamaño de rejilla',
@@ -102,9 +102,9 @@ describe('View language and focus recovery', () => {
     ).toContain('Vista');
     expect(
       shell.container
-        .querySelector('[data-slot="shell-workspace-menu-trigger"]')
+        .querySelector('[data-slot="shell-workspace-scope-trigger"]')
         ?.getAttribute('aria-label')
-    ).toContain('Propiedades del proyecto');
+    ).toContain('Cambiar espacio de trabajo');
     await waitFor(() => {
       expect(document.body.querySelector('[data-slot="shell-language-menu"]')).toBeNull();
     });

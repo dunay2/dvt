@@ -1,4 +1,8 @@
 /** Owned concern: coordinate project admission within the initiating view's lifetime. */
+import {
+  PROJECT_ONBOARDING_DEFAULT_ENVIRONMENT_ID,
+  ProjectEnvironmentIdSchema,
+} from '@dvt/contracts';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 
 import { extractHttpErrorReason } from '../../services/api/classifyHttpError';
@@ -45,6 +49,8 @@ export interface ProjectAdmissionBinding {
   readonly selectedTenantId: string;
   readonly fixedTenantId?: string;
   readonly setSelectedTenantId: (tenantId: string) => void;
+  readonly initialEnvironmentId: string;
+  readonly setInitialEnvironmentId: (environmentId: string) => void;
   readonly description: string;
   readonly setDescription: (description: string) => void;
   readonly projectName: string;
@@ -94,6 +100,9 @@ export function useProjectAdmissionController({
   const [chosenTenantId, setSelectedTenantId] = useState('');
   const selectedTenantId = fixedTenantId ?? chosenTenantId;
   const [projectName, setProjectName] = useState('');
+  const [initialEnvironmentId, setInitialEnvironmentId] = useState<string>(
+    PROJECT_ONBOARDING_DEFAULT_ENVIRONMENT_ID
+  );
   const [description, setDescription] = useState('');
   const [submissionState, setSubmissionState] = useState<'idle' | 'submitting' | 'created'>('idle');
   const [formError, setFormError] = useState<string | null>(null);
@@ -164,12 +173,17 @@ export function useProjectAdmissionController({
     catalog?.tenants.find((tenant) => tenant.tenantId === selectedTenantId)?.canCreateProject ===
     true;
   const trimmedName = projectName.trim();
+  const initialEnvironment = ProjectEnvironmentIdSchema.safeParse(initialEnvironmentId);
   const canSubmit =
-    active && canCreateProject && trimmedName.length > 0 && submissionState === 'idle';
+    active &&
+    canCreateProject &&
+    trimmedName.length > 0 &&
+    initialEnvironment.success &&
+    submissionState === 'idle';
 
   async function createProject(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
-    if (!canSubmit) return;
+    if (!canSubmit || !initialEnvironment.success) return;
     const signal = beginSubmission();
     if (!signal) return;
     let response: CreateProjectResponse;
@@ -178,6 +192,9 @@ export function useProjectAdmissionController({
         tenantId: selectedTenantId,
         name: trimmedName,
         ...(description.trim() ? { description: description.trim() } : {}),
+        ...(initialEnvironment.data === PROJECT_ONBOARDING_DEFAULT_ENVIRONMENT_ID
+          ? {}
+          : { initialEnvironmentId: initialEnvironment.data }),
       });
     } catch (error) {
       if (signal.aborted) return;
@@ -237,6 +254,8 @@ export function useProjectAdmissionController({
     selectedTenantId,
     ...(fixedTenantId === undefined ? {} : { fixedTenantId }),
     setSelectedTenantId,
+    initialEnvironmentId,
+    setInitialEnvironmentId,
     projectName,
     setProjectName,
     description,

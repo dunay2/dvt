@@ -18,6 +18,7 @@ export interface CreateProjectCommand {
   readonly tenantId: string;
   readonly name: string;
   readonly description?: string;
+  readonly initialEnvironmentId?: string;
   readonly idempotencyKey: string;
 }
 
@@ -56,8 +57,22 @@ export type UpdateProjectDescriptionOutcome =
   | { readonly kind: 'updated'; readonly receipt: UpdateProjectDescriptionResponse }
   | { readonly kind: 'forbidden' | 'project_not_found' | 'project_revision_conflict' };
 
+export type CreateProjectEnvironmentCommand = Readonly<{
+  tenantId: string;
+  projectId: string;
+  environmentId: string;
+}>;
+
+export type CreateProjectEnvironmentOutcome =
+  | { readonly kind: 'created' | 'replayed'; readonly workspace: ProjectWorkspaceDescriptor }
+  | { readonly kind: 'forbidden' | 'project_not_found' | 'environment_exists' };
+
 export interface IProjectOnboardingRepository {
   migrate(): Promise<void>;
+  createEnvironment(
+    command: CreateProjectEnvironmentCommand & { principal: PrincipalRef },
+    revalidateLockedGrants: (grants: PrincipalGrantSnapshot) => boolean
+  ): Promise<CreateProjectEnvironmentOutcome>;
   updateProjectDescription(
     command: UpdateProjectDescriptionCommand & { principal: PrincipalRef },
     revalidateLockedGrants: (grants: PrincipalGrantSnapshot | null) => boolean

@@ -42,7 +42,8 @@ export class CreateProjectUseCase {
       {
         ...command,
         principal,
-        defaultEnvironmentId: PROJECT_ONBOARDING_POLICY.defaultEnvironmentId,
+        defaultEnvironmentId:
+          command.initialEnvironmentId ?? PROJECT_ONBOARDING_POLICY.defaultEnvironmentId,
         creatorProjectActions: [
           ...PROJECT_ONBOARDING_POLICY.creatorWorkspaceActions,
           AUTHORIZATION_ACTION_NAME.projectUpdate,

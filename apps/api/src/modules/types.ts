@@ -31,6 +31,7 @@ import type { IWorkspaceGraphDraftStore } from '../application/ports/workspaceGr
 import type { AuthorizeCommandScopeService } from '../application/services/authorizeCommandScopeService.js';
 import type { AuthorizeWorkspaceGraphDraftCapabilityService } from '../application/services/authorizeWorkspaceGraphDraftCapabilityService.js';
 import type { CanvasAuthoringAuthorityPolicy } from '../application/services/canvasAuthoringAuthorityPolicy.js';
+import type { CreateProjectEnvironmentUseCase } from '../application/services/createProjectEnvironmentUseCase.js';
 import type { CreateProjectUseCase } from '../application/services/createProjectUseCase.js';
 import type { GetWorkspaceGraphDraftUseCase } from '../application/services/getWorkspaceGraphDraftUseCase.js';
 import type { ListProjectsUseCase } from '../application/services/listProjectsUseCase.js';
@@ -54,6 +55,7 @@ export interface ProtectedRuntimeModule {
   workspaceContextQuery: IWorkspaceContextQuery;
   listProjectsUseCase: ListProjectsUseCase;
   createProjectUseCase: CreateProjectUseCase;
+  createProjectEnvironmentUseCase: CreateProjectEnvironmentUseCase;
   projectGitHub: Pick<ProjectGitHubConfiguration, 'state' | 'repositories' | 'bind'>;
   updateProjectDescriptionUseCase: UpdateProjectDescriptionUseCase;
   listWorkspacePluginsUseCase: ListWorkspacePluginsUseCase;

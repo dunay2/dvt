@@ -38,40 +38,24 @@ describe('ShellTopBar workspace context architecture', () => {
       'topAppBarClasses',
     ]);
     expect(topBarClassesSource).toContain("from './ShellChrome.module.css'");
-    expect(topBarClassesSource).toContain("from './ShellWorkspaceContext.module.css'");
     expect(topBarClassesSource).not.toMatch(/:\s*['"`]/u);
-    const contextKeys = [
-      'menuContextBody',
-      'menuGitContext',
-      'menuGitSeparator',
-      'readOnlyScopeField',
-      'contextLabel',
-      'gitRefSha',
-    ];
     for (const key of [
       'menuItemIcon',
       'menuTriggerIcon',
       'contextMenuContent',
-      'menuContextBody',
-      'menuGitContext',
-      'menuGitSeparator',
       'menuLanguageLabel',
       'shellBar',
       'contextCluster',
       'commandCluster',
-      'readOnlyScopeField',
-      'contextLabel',
-      'gitRefSha',
       'smallStatusText',
       'menuButton',
     ]) {
-      const stylesheet = contextKeys.includes(key) ? 'contextStyles' : 'styles';
-      expect(topBarClassesSource).toContain(`${key}: ${stylesheet}.${key}`);
+      expect(topBarClassesSource).toContain(`${key}: styles.${key}`);
     }
     for (const sourcePath of [
       'components/TopAppBar.tsx',
       'components/shell/ShellAbout.tsx',
-      'components/shell/ShellProjectMenu.template.tsx',
+      'components/shell/ShellWorkspaceScopeSelector.tsx',
       'components/shell/ShellViewMenu.template.tsx',
       'components/shell/ShellWorkspaceBreadcrumb.tsx',
       'components/shell/ShellRunStatusIndicator.tsx',
@@ -126,47 +110,34 @@ describe('ShellTopBar workspace context architecture', () => {
   it('keeps project presentation and command dispatch behind their existing owners', () => {
     const header = readAppSource('components/TopAppBar.tsx');
     const rail = readAppSource('components/LeftNavigation.tsx');
-    const project = readAppSource('components/shell/ShellProjectMenu.tsx');
-    const template = readAppSource('components/shell/ShellProjectMenu.template.tsx');
     const viewTemplate = readAppSource('components/shell/ShellViewMenu.template.tsx');
     const selector = readAppSource('components/shell/ShellWorkspaceScopeSelector.tsx');
     expect(header).not.toMatch(/ShellFileMenu|ShellProjectMenu|useSessionStore/);
-    expect(rail).toContain('ShellProjectMenu');
+    expect(rail).not.toContain('ShellWorkspaceScopeSelector');
+    expect(rail).toContain("item.to === '/projects'");
     const identity = readAppSource('components/shell/useShellProjectIdentity.ts');
     const breadcrumb = readAppSource('components/shell/ShellWorkspaceBreadcrumb.tsx');
     expect(header).toContain('ShellWorkspaceBreadcrumb');
-    expect(project).toContain('useShellProjectIdentity');
     expect(breadcrumb).toContain('useShellProjectIdentity');
     expect(identity).toContain('buildProjectIdentityBadge');
     expect(breadcrumb).not.toMatch(/useSessionStore|onClick|onSelect/);
-    expect(project).toContain('ProjectCreationDialog');
-    expect(template).not.toContain('ShellWorkspaceBreadcrumb');
+    expect(breadcrumb).toContain('ShellWorkspaceScopeSelector');
     expect(viewTemplate).not.toContain('ShellWorkspaceBreadcrumb');
-    expect(viewTemplate).not.toMatch(
-      /ShellWorkspaceScopeSelector|CanvasWorkspaceMenuControls|ProjectCreationDialog/u
-    );
-    expect(template).toContain('ShellWorkspaceScopeSelector');
-    expect(template).toContain('CanvasWorkspaceMenuControls');
+    expect(viewTemplate).not.toMatch(/ShellWorkspaceScopeSelector|ProjectCreationDialog/u);
+    expect(viewTemplate).toContain('CanvasWorkspaceMenuControls');
     expect(selector).toContain('useWorkspaceScopeSelection');
     expect(selector).toContain('selectWorkspaceScope');
-    for (const source of [header, rail, project, template, viewTemplate, identity, breadcrumb]) {
+    for (const source of [header, rail, selector, viewTemplate, identity, breadcrumb]) {
       expect(source).not.toMatch(/setTenantId|setProjectId|setEnvironmentId|fetch\s*\(/);
       expect(source.trimStart()).toMatch(OWNED_CONCERN_DOCBLOCK);
     }
   });
 
-  it('documents API, invariants, transitions, consumers, and user stories', () => {
+  it('documents API, invariants, transitions and consumers in the shell guide', () => {
     const appShellGuide = readRepoSource('docs/architecture/components/web/appshell/app-shell.md');
     const workbenchManual = readRepoSource(
       'docs/architecture/components/web/screen-manuals-and-user-stories.md'
     );
-    const componentGuide = readRepoSource(
-      'docs/architecture/components/web/appshell/shell-workspace-context-component.md'
-    );
-    const userStories = readRepoSource(
-      'docs/architecture/components/web/appshell/shell-workspace-context-component.md'
-    );
-
     for (const requiredGuideSection of [
       '## Shell Workspace Context Component',
       '## Public API',
@@ -174,10 +145,10 @@ describe('ShellTopBar workspace context architecture', () => {
       '## Transitions',
       '## Consumers',
       'ProjectIdentityBadge',
-      'ShellProjectMenu',
+      'ShellWorkspaceScopeSelector',
       'ShellWorkspaceBreadcrumb',
-      'Workspace identity is a read-only header breadcrumb',
-      'Tenant, project, environment, and deployment adapter labels are read-only',
+      'The header breadcrumb displays the active workspace',
+      'The deployment adapter appears in the active project',
       'SelectWorkspaceScope',
       '```mermaid',
     ]) {
@@ -189,17 +160,21 @@ describe('ShellTopBar workspace context architecture', () => {
       'Shell workspace context',
       'read-only presentation model',
       'shell-workspace-context-component.md',
-      'shell-workspace-context-component.md',
     ]) {
       expect(workbenchManual).toContain(requiredManualSignal);
     }
+  });
 
+  it('records workspace selector ownership and user stories in its component guide', () => {
+    const guide = readRepoSource(
+      'docs/architecture/components/web/appshell/shell-workspace-context-component.md'
+    );
     for (const requiredCanonicalSignal of [
-      'ShellProjectMenu',
+      'ShellWorkspaceScopeSelector',
       'Semantic Fitness Function',
       '## Scenario Matrix',
     ]) {
-      expect(`${componentGuide}\n${userStories}`).toContain(requiredCanonicalSignal);
+      expect(guide).toContain(requiredCanonicalSignal);
     }
 
     for (const requiredComponentGuideSection of [
@@ -213,7 +188,7 @@ describe('ShellTopBar workspace context architecture', () => {
       '## Semantic Fitness Function',
       '```mermaid',
     ]) {
-      expect(componentGuide).toContain(requiredComponentGuideSection);
+      expect(guide).toContain(requiredComponentGuideSection);
     }
 
     for (const requiredStorySection of [
@@ -229,7 +204,7 @@ describe('ShellTopBar workspace context architecture', () => {
       '## Coverage Map',
       '```mermaid',
     ]) {
-      expect(userStories).toContain(requiredStorySection);
+      expect(guide).toContain(requiredStorySection);
     }
   });
 });

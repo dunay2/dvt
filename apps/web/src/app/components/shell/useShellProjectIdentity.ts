@@ -35,7 +35,5 @@ export function useShellProjectIdentity() {
       selectedEnvironment,
       targetAdapter,
     }),
-    gitBranch: workspaceBootstrap.gitBranch,
-    gitSha: workspaceBootstrap.gitSha,
   };
 }

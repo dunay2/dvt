@@ -121,6 +121,10 @@ describe('ProjectCreationDialog', () => {
 
     expect(document.body.textContent).toContain('Crea un proyecto');
     expect(document.body.textContent).toContain('Nombre del proyecto');
+    expect(document.body.textContent).toContain('organization-a');
+    expect(
+      (getByRole(document.body, 'textbox', { name: 'Entorno inicial' }) as HTMLInputElement).value
+    ).toBe('dev');
     expect(document.body.textContent).not.toContain('Tenant');
     const dialog = getByRole(document.body, 'dialog');
     const description = descriptionOf(dialog);
@@ -206,6 +210,9 @@ describe('ProjectCreationDialog', () => {
         fireEvent.input(form.querySelector<HTMLInputElement>('input[name="projectName"]')!, {
           target: { value: 'Orders' },
         });
+        fireEvent.input(getByRole(form, 'textbox', { name: 'Entorno inicial' }), {
+          target: { value: 'qa' },
+        });
       });
       expect(form.querySelector<HTMLButtonElement>('[type="submit"]')?.disabled).toBe(!allowed);
       await act(async () => {
@@ -216,6 +223,7 @@ describe('ProjectCreationDialog', () => {
           tenantId: 'selected',
           name: 'Orders',
           description: 'Ventas semanales',
+          initialEnvironmentId: 'qa',
         });
       else expect(createProject).not.toHaveBeenCalled();
     }

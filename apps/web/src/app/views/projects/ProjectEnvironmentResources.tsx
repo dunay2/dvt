@@ -1,4 +1,5 @@
 /** Present verified metadata for the active project environment. */
+import { useSessionStore } from '../../stores/sessionStore';
 import { ProjectConnections } from './ProjectConnections';
 import { ProjectRepository } from './ProjectRepository';
 import type { ProjectManagementCopy } from './projectManagementCopy';
@@ -16,9 +17,22 @@ export function ProjectEnvironmentResources({
   copy: ProjectManagementCopy;
   active: boolean;
 }>): JSX.Element {
+  const targetAdapter = useSessionStore((state) => state.targetAdapter);
   if (!active) return <p className={styles.muted}>{copy.scopeNotice}</p>;
-  if (section === 'documentation' || section === 'configuration')
-    return <ProjectArtifactPanel section={section} copy={copy} />;
+  if (section === 'configuration') {
+    return (
+      <>
+        <dl className={styles.metadata}>
+          <div>
+            <dt>{copy.executionAdapter}</dt>
+            <dd>{targetAdapter}</dd>
+          </div>
+        </dl>
+        <ProjectArtifactPanel section={section} copy={copy} />
+      </>
+    );
+  }
+  if (section === 'documentation') return <ProjectArtifactPanel section={section} copy={copy} />;
   if (section === 'repository') return <ProjectRepository copy={copy} />;
   return <ProjectConnections copy={copy} expand={section === 'connections'} />;
 }

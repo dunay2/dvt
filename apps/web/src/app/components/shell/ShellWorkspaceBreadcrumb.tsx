@@ -1,14 +1,15 @@
 /**
  * Owned concern: display the active workspace path in the persistent shell header.
  * @baseline GH-3765: identity is visible; operational properties remain in the rail.
- * @decision Reuse breadcrumb primitives and the shared workspace identity query.
- * @consequence Scope labels have no fake navigation links or mutation handlers.
+ * @decision Present the existing scope selector beside the current organization and environment.
+ * @consequence The header delegates workspace changes to the existing selection port.
  * @version 1.0.0
  */
 import { Breadcrumb, BreadcrumbItem, BreadcrumbList, BreadcrumbSeparator } from '../ui/breadcrumb';
 import type { ShellTopBarCopy } from './copy';
 import styles from './ShellWorkspaceContext.module.css';
 import { useShellProjectIdentity } from './useShellProjectIdentity';
+import { ShellWorkspaceScopeSelector } from './ShellWorkspaceScopeSelector';
 
 export function ShellWorkspaceBreadcrumb({ copy }: Readonly<{ copy: ShellTopBarCopy }>) {
   const { badge } = useShellProjectIdentity();
@@ -31,13 +32,7 @@ export function ShellWorkspaceBreadcrumb({ copy }: Readonly<{ copy: ShellTopBarC
         </BreadcrumbItem>
         <BreadcrumbSeparator className={styles.workspaceSeparator}>/</BreadcrumbSeparator>
         <BreadcrumbItem className={styles.workspaceSegment}>
-          <span
-            data-slot="shell-workspace-project-context"
-            title={`${copy.projectScope}: ${badge.projectLabel}`}
-            className={styles.workspaceProjectLabel}
-          >
-            {badge.projectLabel}
-          </span>
+          <ShellWorkspaceScopeSelector copy={copy} projectLabel={badge.projectLabel} />
         </BreadcrumbItem>
         <BreadcrumbSeparator className={styles.workspaceSeparator}>/</BreadcrumbSeparator>
         <BreadcrumbItem className={styles.workspaceSegment}>

@@ -8,6 +8,7 @@ export const RUNTIME_ROUTE_PATH = {
   projectGitHub: '/projects/:tenantId/:projectId/github',
   projectGitHubRepositories: '/projects/:tenantId/:projectId/github/repositories',
   projectDescription: '/projects/:tenantId/:projectId/description',
+  projectEnvironments: '/projects/:tenantId/:projectId/environments',
   workspaceContext: '/workspace/context',
   workspacePlugins: '/workspace/plugins',
   workspaceGraphDraft: '/workspace/graph/draft',

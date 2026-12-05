@@ -130,6 +130,73 @@ describeWithPostgres('EmbeddedProjectOnboardingRepository concurrency', () => {
     ]);
   });
 
+  it('creates an environment and its scoped grant atomically with idempotent retries', async () => {
+    const created = await integrationRepository.createProject(CREATE_COMMAND, canCreateProject);
+    if (created.kind !== 'created') throw new Error('Expected project creation');
+    const command = {
+      tenantId: created.project.tenantId,
+      projectId: created.project.projectId,
+      environmentId: 'staging',
+      principal: GRANTS.principal,
+    };
+    await expect(integrationRepository.createEnvironment(command, () => false)).resolves.toEqual({
+      kind: 'forbidden',
+    });
+    const results = await Promise.all([
+      integrationRepository.createEnvironment(command, () => true),
+      integrationRepository.createEnvironment(command, () => true),
+    ]);
+    expect(results.map((result) => result.kind).sort()).toEqual(['created', 'replayed']);
+    const table = await integrationPool.query<{ environment_id: string }>(
+      `SELECT environment_id FROM "${integrationSchema}".project_environments
+        WHERE tenant_id = $1 AND project_id = $2 ORDER BY environment_id`,
+      [command.tenantId, command.projectId]
+    );
+    expect(table.rows).toEqual([{ environment_id: 'dev' }, { environment_id: 'staging' }]);
+  });
+
+  it('backfills environments from existing grants and retains a custom initial environment', async () => {
+    const command = { ...CREATE_COMMAND, defaultEnvironmentId: 'qa' };
+    const created = await integrationRepository.createProject(command, canCreateProject);
+    if (created.kind !== 'created') throw new Error('Expected project creation');
+    expect(created.defaultWorkspace.environmentId).toBe('qa');
+    await expect(
+      integrationRepository.createProject(CREATE_COMMAND, canCreateProject)
+    ).resolves.toEqual({ kind: 'idempotency_conflict' });
+    await integrationPool.query(`DELETE FROM "${integrationSchema}".project_environments`);
+    await integrationRepository.migrate();
+    await integrationRepository.migrate();
+    const result = await integrationPool.query<{ environment_id: string }>(
+      `SELECT environment_id FROM "${integrationSchema}".project_environments`
+    );
+    expect(result.rows).toEqual([{ environment_id: 'qa' }]);
+  });
+
+  it('keeps environment identity unique across project operators', async () => {
+    const created = await integrationRepository.createProject(CREATE_COMMAND, canCreateProject);
+    if (created.kind !== 'created') throw new Error('Expected project creation');
+    const { tenantId, projectId } = created.defaultWorkspace;
+    const operator = { ...GRANTS.principal, principalId: 'other-operator' };
+    const grants = new EmbeddedPrincipalGrantRepository(integrationPool, integrationSchema);
+    await grants.save({
+      ...GRANTS,
+      principal: operator,
+      tenantAccess: [
+        {
+          tenantId,
+          allowedActions: [],
+          projectAccess: [{ projectId, allowedActions: ['project:update'], environmentAccess: [] }],
+        },
+      ],
+    });
+    const command = { tenantId, projectId, environmentId: 'qa', principal: GRANTS.principal };
+    const results = await Promise.all([
+      integrationRepository.createEnvironment(command, () => true),
+      integrationRepository.createEnvironment({ ...command, principal: operator }, () => true),
+    ]);
+    expect(results.map((result) => result.kind).sort()).toEqual(['created', 'environment_exists']);
+  });
+
   it('preserves both grants when different projects are created concurrently', async () => {
     const outcomes = await Promise.all([
       integrationRepository.createProject(

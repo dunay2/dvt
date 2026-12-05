@@ -2,6 +2,9 @@
 .fields > :not(:last-child) {
   margin-bottom: 1rem;
 }
+.submit {
+  color: var(--text-inverse);
+}
 .submit:disabled {
   border: 1px solid var(--border-default);
   background: var(--surface-elevated);

@@ -1,79 +1,18 @@
 /**
- * Owned concern: verify Project command and snapshot picker lifetimes.
+ * Owned concern: verify View snapshot picker lifetimes.
  * Why: each suite protects one presentation contract.
  * Corner: existing negative paths and focus assertions remain intact.
  */
 import { fireEvent, waitFor } from '@testing-library/dom';
 import { act } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { useSessionStore } from '../../stores/sessionStore';
-import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
 import { useCanvasWorkspaceMenuContributionStore } from '../../views/canvas/canvasWorkspaceMenuContributionStore';
 import { createShellTopBarHarness } from './ShellTopBar.test-support';
 
-describe('Project command and snapshot picker lifetimes', () => {
+describe('View snapshot picker lifetimes', () => {
   const shell = createShellTopBarHarness();
 
-  it('opens the localized new-project dialog from Project and returns focus without changing scope', async () => {
-    useApplicationLanguageStore.getState().configureApplicationLanguage('es');
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue(
-        new Response(
-          JSON.stringify({
-            tenants: [{ tenantId: 'acme-corp', canCreateProject: true }],
-            projects: [],
-            integrityFindings: [],
-          }),
-          { status: 200, headers: { 'content-type': 'application/json' } }
-        )
-      )
-    );
-
-    await act(async () => {
-      shell.root.render(shell.render('/canvas'));
-    });
-
-    const projectMenuTrigger = shell.container.querySelector<HTMLElement>(
-      '[data-slot="shell-workspace-menu-trigger"]'
-    );
-    await act(async () => {
-      fireEvent.pointerDown(projectMenuTrigger!);
-    });
-
-    const newProjectCommand = await waitFor(() => {
-      const command = document.body.querySelector<HTMLElement>(
-        '[data-slot="shell-new-project-command"]'
-      );
-      expect(command?.textContent).toContain('Nuevo proyecto');
-      return command!;
-    });
-
-    await act(async () => {
-      fireEvent.click(newProjectCommand);
-    });
-
-    await waitFor(() => {
-      expect(document.body.querySelector('[data-slot="project-creation-dialog"]')).not.toBeNull();
-      expect(document.body.textContent).toContain('Crea un proyecto');
-    });
-    expect(document.body.textContent).not.toContain('Tenant');
-
-    const cancelButton = [...document.body.querySelectorAll<HTMLButtonElement>('button')].find(
-      (button) => button.textContent === 'Cancelar'
-    );
-    await act(async () => {
-      fireEvent.click(cancelButton!);
-    });
-
-    await waitFor(() => {
-      expect(document.body.querySelector('[data-slot="project-creation-dialog"]')).toBeNull();
-      expect(document.activeElement).toBe(projectMenuTrigger);
-    });
-    expect(useSessionStore.getState().projectId).toBe('dbt-analytics');
-  });
-
-  it('keeps unavailable Project snapshot commands disabled and never dispatches them', async () => {
+  it('keeps unavailable Canvas snapshot commands disabled and never dispatches them', async () => {
     const rejectedCommand = vi.fn();
     useCanvasWorkspaceMenuContributionStore.setState({
       contribution: {
@@ -87,9 +26,7 @@ describe('Project command and snapshot picker lifetimes', () => {
     });
     await act(async () => shell.root.render(shell.render('/canvas')));
     await act(async () => {
-      fireEvent.pointerDown(
-        shell.container.querySelector('[data-slot="shell-workspace-menu-trigger"]')!
-      );
+      fireEvent.pointerDown(shell.container.querySelector('[data-slot="shell-menu-trigger"]')!);
     });
     const commands = await waitFor(() => {
       const entries = document.body.querySelectorAll<HTMLElement>(
@@ -105,7 +42,7 @@ describe('Project command and snapshot picker lifetimes', () => {
     expect(rejectedCommand).not.toHaveBeenCalled();
   });
 
-  it('retains the snapshot receiver until selection, then closes Project and restores focus', async () => {
+  it('retains the snapshot receiver until selection, then closes View and restores focus', async () => {
     const onImportProjectSnapshotFile = vi.fn();
     useCanvasWorkspaceMenuContributionStore.setState({
       contribution: {
@@ -116,7 +53,7 @@ describe('Project command and snapshot picker lifetimes', () => {
     });
     await act(async () => shell.root.render(shell.render('/canvas')));
     const fileTrigger = shell.container.querySelector<HTMLElement>(
-      '[data-slot="shell-workspace-menu-trigger"]'
+      '[data-slot="shell-menu-trigger"]'
     )!;
     await act(async () => {
       fireEvent.pointerDown(fileTrigger);

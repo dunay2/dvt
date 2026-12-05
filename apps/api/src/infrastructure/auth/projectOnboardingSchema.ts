@@ -28,6 +28,29 @@ export async function migrateProjectOnboarding(
       ON ${namespace}.projects (tenant_id, lower(name));
   `);
   await pool.query(`
+    CREATE TABLE IF NOT EXISTS ${namespace}.project_environments (
+      tenant_id TEXT NOT NULL,
+      project_id TEXT NOT NULL,
+      environment_id TEXT NOT NULL,
+      PRIMARY KEY (tenant_id, project_id, environment_id),
+      FOREIGN KEY (tenant_id, project_id)
+        REFERENCES ${namespace}.projects (tenant_id, project_id) ON DELETE CASCADE
+    );
+  `);
+  await pool.query(`
+    INSERT INTO ${namespace}.project_environments (tenant_id, project_id, environment_id)
+    SELECT DISTINCT project.tenant_id, project.project_id, environment_grant->>'environmentId'
+    FROM ${namespace}.principal_grants AS principal
+    CROSS JOIN LATERAL jsonb_array_elements(principal.tenant_access) AS tenant_grant
+    CROSS JOIN LATERAL jsonb_array_elements(tenant_grant->'projectAccess') AS project_grant
+    CROSS JOIN LATERAL jsonb_array_elements(project_grant->'environmentAccess') AS environment_grant
+    JOIN ${namespace}.projects AS project
+      ON project.tenant_id = tenant_grant->>'tenantId'
+     AND project.project_id = project_grant->>'projectId'
+    WHERE NULLIF(environment_grant->>'environmentId', '') IS NOT NULL
+    ON CONFLICT DO NOTHING;
+  `);
+  await pool.query(`
     CREATE TABLE IF NOT EXISTS ${namespace}.project_creation_idempotency (
       principal_id     TEXT  NOT NULL,
       principal_type   TEXT  NOT NULL,

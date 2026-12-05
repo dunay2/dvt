@@ -8,6 +8,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { AppServicesProvider } from '../../services/AppServicesContext';
+import { createWorkspaceScopeSelectionPort } from '../../services/session/workspaceScopeSelectionPort';
 import { useSessionStore } from '../../stores/sessionStore';
 import { useUiLayoutStore } from '../../stores/uiLayoutStore';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
@@ -48,7 +49,12 @@ export function createShellTopBarHarness() {
     routeHeading: ShellRouteHeading | null = null
   ): JSX.Element {
     return (
-      <AppServicesProvider overrides={createAppServicesTestOverrides()}>
+      <AppServicesProvider
+        overrides={{
+          ...createAppServicesTestOverrides(),
+          workspaceScopeSelection: createWorkspaceScopeSelectionPort(),
+        }}
+      >
         <MemoryRouter initialEntries={[pathname]}>
           <ShellTopBar routeHeading={routeHeading} />
           <TestNavigation />
@@ -79,7 +85,9 @@ export function createShellTopBarHarness() {
       environmentId: 'dev',
       targetAdapter: 'temporal',
       availableTargetAdapters: ['temporal'],
-      availableWorkspaces: [],
+      availableWorkspaces: [
+        { tenantId: 'acme-corp', projectId: 'dbt-analytics', environmentId: 'dev' },
+      ],
     });
     useUiLayoutStore.setState({ focusMode: false });
     useApplicationLanguageStore.setState({ language: 'en' });

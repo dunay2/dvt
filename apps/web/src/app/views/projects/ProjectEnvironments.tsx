@@ -6,13 +6,19 @@ import type { inspectedEnvironment } from './projectManagementModel';
 import type { ProjectManagementCopy } from './projectManagementCopy';
 import styles from './ProjectsView.module.css';
 
+function openLabel(copy: ProjectManagementCopy, name: string, environmentId: string): string {
+  return copy.open.replace('{project}', () => name).replace('{environment}', () => environmentId);
+}
+
 export function GrantedEnvironments({
   environments,
+  name,
   active,
   copy,
   onActivate,
 }: Readonly<{
   environments: readonly WorkspaceScopeIdentity[];
+  name: string;
   active: WorkspaceScopeIdentity;
   copy: ProjectManagementCopy;
   onActivate: (scope: WorkspaceScopeIdentity) => void;
@@ -27,7 +33,7 @@ export function GrantedEnvironments({
             <span className={styles.active}>{copy.active}</span>
           ) : (
             <Button size="sm" variant="outline" onClick={() => onActivate(scope)}>
-              {copy.open}
+              {openLabel(copy, name, scope.environmentId)}
             </Button>
           )}
         </li>
@@ -82,15 +88,13 @@ export function EnvironmentHeader({
             ))}
           </select>
         </label>
-        {!isActive && (
+        {!isActive && environment && (
           <Button
             size="sm"
-            disabled={environment == null}
-            onClick={() => {
-              if (environment) onActivate(environment);
-            }}
+            className={styles.primaryAction}
+            onClick={() => onActivate(environment)}
           >
-            {copy.open}
+            {openLabel(copy, name, environment.environmentId)}
           </Button>
         )}
       </div>
