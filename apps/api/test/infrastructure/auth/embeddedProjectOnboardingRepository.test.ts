@@ -177,18 +177,23 @@ describeWithPostgres('EmbeddedProjectOnboardingRepository concurrency', () => {
     if (created.kind !== 'created') throw new Error('Expected project creation');
     const { tenantId, projectId } = created.defaultWorkspace;
     const operator = { ...GRANTS.principal, principalId: 'other-operator' };
-    const grants = new EmbeddedPrincipalGrantRepository(integrationPool, integrationSchema);
-    await grants.save({
-      ...GRANTS,
-      principal: operator,
-      tenantAccess: [
-        {
-          tenantId,
-          allowedActions: [],
-          projectAccess: [{ projectId, allowedActions: ['project:update'], environmentAccess: [] }],
-        },
-      ],
-    });
+    await integrationPool.query(
+      `INSERT INTO "${integrationSchema}".principal_grants
+        (principal_id, principal_type, tenant_access) VALUES ($1, $2, $3::jsonb)`,
+      [
+        operator.principalId,
+        operator.principalType,
+        JSON.stringify([
+          {
+            tenantId,
+            allowedActions: [],
+            projectAccess: [
+              { projectId, allowedActions: ['project:update'], environmentAccess: [] },
+            ],
+          },
+        ]),
+      ]
+    );
     const command = { tenantId, projectId, environmentId: 'qa', principal: GRANTS.principal };
     const results = await Promise.all([
       integrationRepository.createEnvironment(command, () => true),

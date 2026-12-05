@@ -27,7 +27,7 @@ export function createLiveProjectThroughUi(
       environmentId: defaultWorkspace.environmentId,
     };
     cy.get('[data-slot="project-creation-dialog"]').should('not.exist');
-    cy.get('[data-slot="left-navigation-rail"] a[href="/canvas"]').click();
+    cy.get('[data-slot="left-navigation-link"][href="/canvas"]').click();
     return cy
       .get('[data-slot="shell-workspace-scope-trigger"]')
       .should('have.attr', 'aria-label')
