@@ -22,6 +22,7 @@ import { createLiveProjectThroughUi } from './liveProjectAuthoring';
 import { readLiveGraphDraft, visitWithLiveWorkspaceSession } from './liveProtectedRuntime';
 import { livePostgresDatabaseName, placeRegisteredSource } from './liveWarehouseSourceImport';
 import { assertModelDraftIsDurable } from './modelPersistence';
+import { replaceNativeEditorText } from './nativeKeyboard';
 import { joinWorkbenchProducers } from './relationalWorkbench/joinChain';
 import {
   connectWorkbenchProducer,
@@ -47,10 +48,7 @@ export const transformInspector = '[data-slot="canvas-transform-inspector"]';
 const derivedForm = '[data-slot="canvas-derived-output-form"]';
 
 export function writePublicationFormula(formula: string): void {
-  cy.get(derivedForm).find('[data-slot="formula-editor"] .monaco-editor').click();
-  cy.focused()
-    .type('{selectall}{backspace}')
-    .type(formula, { parseSpecialCharSequences: false, delay: 0 });
+  replaceNativeEditorText(`${derivedForm} [data-slot="formula-editor"] .monaco-editor`, formula);
   cy.get(derivedForm).find('.view-lines').should('have.text', formula);
   cy.get(derivedForm).find('button[type="submit"]').should('be.enabled').click();
   cy.get(derivedForm).should('not.exist');
