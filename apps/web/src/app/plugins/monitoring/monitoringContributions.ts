@@ -1,4 +1,4 @@
-import { Activity, Check, GitMerge, Minus, Play, X } from 'lucide-react';
+import { Activity, Check, createLucideIcon, GitMerge, Minus, Play, X } from 'lucide-react';
 
 import type { PluginContributions } from '../registry';
 import type { LucideIcon } from 'lucide-react';
@@ -14,6 +14,11 @@ import { createDeferredView } from '../createDeferredView';
 
 const MONITORING_PLUGIN_ID = 'monitoring';
 const RunsView = createDeferredView(() => import('../../views/RunsView'));
+const RunHistory = createLucideIcon('RunHistory', [
+  ['path', { d: 'M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8', key: 'history' }],
+  ['path', { d: 'M3 3v5h5', key: 'arrow' }],
+  ['path', { d: 'm10 8 6 4-6 4Z', key: 'play' }],
+]);
 
 // Run status → overlay border color
 const STATUS_BORDER_COLOR: Record<string, string> = {
@@ -55,7 +60,7 @@ export const monitoringContributions: PluginContributions = {
           fallback: 'Runs',
           translations: { es: 'Ejecuciones' },
         },
-        icon: Activity,
+        icon: RunHistory,
         order: 20,
         level: 'core',
         showRouteHeading: true,

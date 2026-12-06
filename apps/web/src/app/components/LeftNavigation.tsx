@@ -80,6 +80,7 @@ export function LeftNavigationRail({
                 available={canvas.onCanvasRoute}
                 entryPath={canvasItem.to}
                 foreground={canvas.workbenchForeground}
+                routeActiveOverride={routeActiveOverride}
                 onActivate={() => onOperationalViewChange?.(null)}
                 copy={copy}
               />
