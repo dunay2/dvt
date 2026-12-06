@@ -136,12 +136,13 @@ function assertShellCanvasEntries(
 }
 
 function assertSelectedNavigation(
-  activeSurface: 'canvas' | 'code' | 'cost' | CanvasModelView
+  activeSurface: 'canvas' | 'code' | 'cost' | 'log' | CanvasModelView
 ): void {
   const destination = {
     canvas: '[data-slot="left-navigation-link"][href="/canvas"]',
     code: '[data-slot="shell-project-code-command"]',
     cost: '[data-slot="left-navigation-link"][href="/cost"]',
+    log: '#shell-operational-log',
     semantic: '[data-slot="shell-model-semantic-command"]',
     sql: '[data-slot="shell-model-sql-command"]',
   }[activeSurface];
@@ -491,6 +492,18 @@ describe('Shell layout contract', () => {
     assertRailFillsShell();
     assertNavigationTargetGeometry();
     assertSelectedNavigation('cost');
+    const destinationIcons = {
+      '[href="/sql"]': 'code-xml',
+      '[href="/templates"]': 'panels-top-left',
+      '[href="/runs"]': 'run-history',
+      '#shell-operational-log': 'list',
+      '[href="/projects"]': 'folder-open',
+    };
+    cy.get('[data-slot="left-navigation-rail"]').within(() => {
+      for (const [destination, icon] of Object.entries(destinationIcons)) {
+        cy.get(`${destination} svg.lucide-${icon}`).should('be.visible');
+      }
+    });
     cy.get('[data-slot="canvas-explorer-elements-toggle"]').should('not.exist');
     cy.viewport(640, 400);
     cy.get('[data-slot="left-navigation-link"]')
@@ -752,6 +765,12 @@ describe('Shell layout contract', () => {
     cy.get('[data-slot="bottom-operational-drawer"]').should('not.exist');
     cy.get('#shell-operational-log').click();
     cy.get('[data-slot="shell-operational-workspace"]').should('not.exist');
+    cy.get('[data-slot="shell-model-sql-command"]').click();
+    assertSelectedNavigation('sql');
+    cy.get('#shell-operational-log').click();
+    assertSelectedNavigation('log');
+    cy.get('#shell-operational-log').click();
+    assertSelectedNavigation('sql');
   });
 
   it('resizes the operational drawer without losing the selected expression or saving a draft', () => {

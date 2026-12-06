@@ -5,8 +5,8 @@
  * @consequence Missing, busy and obsolete owners cannot issue a view action.
  * @version 1.0.0
  */
-import { Workflow, SquareCode } from 'lucide-react';
-import { Link, NavLink, useMatch } from 'react-router';
+import { CodeXml, Workflow } from 'lucide-react';
+import { Link, NavLink } from 'react-router';
 import type {
   CanvasModelWorkspaceTabContribution,
   CanvasModelBrowserContribution,
@@ -24,6 +24,7 @@ type ModelViewNavigationProps = Readonly<{
   available: boolean;
   entryPath?: string;
   foreground: boolean;
+  routeActiveOverride?: false;
   onActivate?: () => void;
   copy: ShellTopBarCopy;
 }>;
@@ -124,9 +125,8 @@ function ModelViewShortcut({
 }
 
 export function ShellModelViewNavigation(props: ModelViewNavigationProps) {
-  const sqlActive = useMatch('/sql/*') != null;
   const navigation = resolveModelViewNavigation(props);
-  const { copy, onActivate } = props;
+  const { copy, onActivate, routeActiveOverride } = props;
   return (
     <>
       <ModelViewShortcut
@@ -142,13 +142,13 @@ export function ShellModelViewNavigation(props: ModelViewNavigationProps) {
             to="/sql"
             data-slot="shell-model-sql-command"
             aria-label={copy.modelSqlView}
-            data-active={sqlActive}
+            data-active={routeActiveOverride}
             className={cn(styles.link, styles.linkInteractive)}
             onClick={(event) => {
               if (isDirectShellLinkActivation(event)) onActivate?.();
             }}
           >
-            <SquareCode aria-hidden="true" className={styles.icon} />
+            <CodeXml aria-hidden="true" className={styles.icon} />
             <span className={styles.caption}>{copy.modelSqlView}</span>
           </NavLink>
         </TooltipTrigger>

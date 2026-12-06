@@ -1,5 +1,5 @@
 /** Owned concern: expose operational views and their current diagnostic count on the shell rail. */
-import { CircleAlert, Terminal } from 'lucide-react';
+import { CircleAlert, List } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip';
 import { cn } from '../ui/utils';
 import styles from '../LeftNavigation.module.css';
@@ -25,7 +25,7 @@ export function ShellOperationalRail({
     <div className={cn(styles.nav, styles.destinations)}>
       {(
         [
-          ['log', copy.operationalDrawerLog, Terminal, null],
+          ['log', copy.operationalDrawerLog, List, null],
           ['problems', copy.operationalDrawerProblems, CircleAlert, problemCount],
         ] as const
       ).map(([id, label, Icon, count]) => {

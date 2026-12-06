@@ -136,10 +136,14 @@ width. Derive the consumed `--control-size-navigation` and
 `--icon-size-navigation` roles from existing `--spacing`; reuse A's typography,
 focus and elevation. Do not create another spacing scale or status palette.
 
+SQL uses code brackets, Templates a pane layout, Runs a history arrow with a
+play triangle, Log a bulleted list and Projects a folder.
+
 Only one destination is visually selected. Canvas keeps its current-route ARIA
 when Code is open, but its visual `data-active` override is false; Git is selected
-from the existing active Code contribution on the Canvas route. Other destinations
-retain route currentness. Administration remains current across its sections.
+from the existing active Code contribution on the Canvas route. The operational
+workspace selects Log or Problems while the underlying route retains its identity.
+Administration remains current across its sections.
 Rail icons use muted foreground at rest, strong foreground on hover or selection,
 and disabled foreground when unavailable. Hover uses the elevated surface.
 The active destination uses the selected surface and a short primary indicator

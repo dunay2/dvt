@@ -1,4 +1,4 @@
-import { FileCode2 } from 'lucide-react';
+import { PanelsTopLeft } from 'lucide-react';
 
 import { createPublishedRouteBootstrapHandle } from '../../bootstrap/routeBootstrapContract';
 import type { PluginContributions } from '../registry';
@@ -50,7 +50,7 @@ export const dvtContributions: PluginContributions = {
           fallback: 'Templates',
           translations: { es: 'Plantillas' },
         },
-        icon: FileCode2,
+        icon: PanelsTopLeft,
         order: 15,
         level: 'extended',
       },
