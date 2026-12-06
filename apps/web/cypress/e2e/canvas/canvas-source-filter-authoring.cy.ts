@@ -19,7 +19,7 @@ import { assertModelDraftIsDurable } from '../../support/modelPersistence';
 import {
   connectWorkbenchProducer,
   dragWorkbenchSource,
-  openWorkbenchModel,
+  openWorkbenchProperties,
   revisitWorkbenchCanvas,
   stageWorkbenchUnary,
 } from '../../support/relationalWorkbench/navigation';
@@ -72,6 +72,12 @@ function latestNode(nodeId: string): WorkspaceGraphAuthoringNode | undefined {
   ).draft.nodes.find((candidate) => candidate.id === nodeId);
 }
 
+function openFilterModel(): void {
+  openWorkbenchProperties('model-orders');
+  cy.get('[data-slot="canvas-open-semantic-editor"]').click();
+  cy.get('[data-slot="canvas-model-editor"]').should('be.visible');
+}
+
 describe('Canvas Source filter boundary', () => {
   it('keeps Source stable while a connected Transform authors and reloads the filter', () => {
     const sourceMetadata = stubCanvas().nodes.find((node) => node.id === 'source-orders')!.metadata;
@@ -84,7 +90,7 @@ describe('Canvas Source filter boundary', () => {
     card('source-orders').should('not.contain.text', 'Filter');
     cy.get('[data-slot="canvas-node-workbench-close"]').click();
 
-    openWorkbenchModel('model-orders');
+    openFilterModel();
     dragWorkbenchSource('Orders source');
     stageWorkbenchUnary({ operation: 'filter', producer: '[data-operator="read"]' });
     cy.get(form).within(() => {
@@ -120,7 +126,7 @@ describe('Canvas Source filter boundary', () => {
     assertModelDraftIsDurable();
     revisitWorkbenchCanvas(visitCanvas);
     card('source-orders').should('not.contain.text', 'Filter');
-    openWorkbenchModel('model-orders');
+    openFilterModel();
     cy.get('[data-operator="filter"]').should('have.length', 1).click();
     cy.get('[data-slot="canvas-relational-edit"]').click();
     cy.get(form).find('select').first().find('option:selected').should('have.text', 'customer');

@@ -47,23 +47,6 @@ function runCommand(command: string, cwd: string, env = process.env): void {
   }
 }
 
-function pnpmInvocation(): { command: string; argsPrefix: string[] } {
-  if (process.platform !== 'win32') {
-    return { command: 'pnpm', argsPrefix: [] };
-  }
-
-  const pnpmHome = process.env.PNPM_HOME || resolve(process.env.APPDATA ?? '', 'npm');
-  const pnpmScript = resolve(pnpmHome, 'pnpm.ps1');
-  if (existsSync(pnpmScript)) {
-    return {
-      command: 'powershell.exe',
-      argsPrefix: ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', pnpmScript],
-    };
-  }
-
-  return { command: 'pnpm.cmd', argsPrefix: [] };
-}
-
 function validateVitestFileFilters(filePaths: readonly string[], cwd: string): void {
   if (filePaths.length === 0) {
     throw new Error('Cannot run exact Vitest without file filters.');
@@ -84,17 +67,13 @@ function validateVitestFileFilters(filePaths: readonly string[], cwd: string): v
 }
 
 function runVitestFilesCommand(config: string, filePaths: readonly string[], cwd: string): void {
-  const pnpm = pnpmInvocation();
-  const result = spawnSync(
-    pnpm.command,
-    [...pnpm.argsPrefix, 'exec', 'vitest', 'run', '--config', config, ...filePaths],
-    {
-      cwd,
-      shell: false,
-      stdio: 'inherit',
-      env: process.env,
-    }
-  );
+  const packageDir = dirname(fileURLToPath(import.meta.resolve('vitest/package.json')));
+  const entry = resolve(packageDir, 'vitest.mjs');
+  const result = spawnSync(process.execPath, [entry, 'run', '--config', config, ...filePaths], {
+    cwd,
+    stdio: 'inherit',
+    env: process.env,
+  });
 
   if (result.error) {
     console.error(result.error.message);

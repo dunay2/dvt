@@ -29,6 +29,8 @@ export function registerBrowserRoutingOwnership(): void {
         .map((path) => `apps/web/${path.slice(resolve('.').length + 1).replaceAll('\\', '/')}`)
         .sort();
       const expectedConsumers = [
+        ['available', 'apps/web/cypress/e2e/canvas/canvas-dvt-join-preview-live.cy.ts'],
+        ['available', 'apps/web/cypress/e2e/canvas/canvas-dvt-sink-publication-live.cy.ts'],
         ['controlled', 'apps/web/cypress/e2e/canvas/canvas-happy-path-draggable.cy.ts'],
         ['controlled', 'apps/web/cypress/e2e/canvas/canvas-model-composition.cy.ts'],
         ['controlled', 'apps/web/cypress/e2e/canvas/canvas-model-output-toggle.cy.ts'],

@@ -89,6 +89,7 @@
 .primaryAction {
   background: var(--primary);
   color: var(--text-inverse);
+  transition-property: background-color, color;
 }
 .primaryAction:disabled {
   opacity: 0.5;

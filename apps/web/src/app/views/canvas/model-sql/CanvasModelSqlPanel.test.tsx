@@ -189,6 +189,7 @@ describe('Model SQL panel', () => {
     await h.type('SELECT orders_id FROM orders');
     await h.click('Validate');
     expect(getByRole(container, 'status').textContent).toBe('Valid');
+    expect(container.textContent).not.toContain('Execute a PostgreSQL SELECT.');
     expect(queryByRole(container, 'button', { name: 'Discard SQL changes' })).not.toBeNull();
     await h.type('SELECT * FROM orders');
     expect(getByRole(container, 'status').textContent).not.toBe('Valid');
