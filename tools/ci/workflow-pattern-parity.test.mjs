@@ -4,6 +4,7 @@ import './workflow-contracts/code-quality-outcome.cases.mjs';
 import './workflow-contracts/workflow-governance-preparation.cases.mjs';
 import './workflow-contracts/release-authority.cases.mjs';
 import './workflow-contracts/security-action-pins.cases.mjs';
+import './workflow-contracts/branch-target-routing.cases.mjs';
 
 /** Owned concern: workflow pattern parity.
  * Why: retain focused workflow contracts through the existing two catalog entrypoints.

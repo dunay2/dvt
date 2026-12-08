@@ -22,7 +22,8 @@ test('Turbo cache uses a fresh writer key and a stable per-producer restore pref
   assert.ok(cache);
   assert.ok(pnpmCache);
   assert.equal(cache.with.path, '.turbo');
-  assert.equal(cache.if, undefined);
+  assert.equal(action.inputs['cache-turbo'].default, 'true');
+  assert.equal(cache.if, "inputs.cache-turbo == 'true'");
   assert.equal(pnpmCache.with.path, '${{ env.STORE_PATH }}');
 
   const setupNode = action.runs.steps.find((step) => step.name === 'Setup Node.js');

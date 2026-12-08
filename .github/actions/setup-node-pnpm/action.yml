@@ -11,6 +11,10 @@ inputs:
     description: Arguments passed to pnpm install
     required: false
     default: '--frozen-lockfile --prefer-offline'
+  cache-turbo:
+    description: Restore and save the Turbo cache for jobs that run Turbo
+    required: false
+    default: 'true'
   turbo-cache-variant:
     description: Stable identity for parallel variants of the same producing job
     required: false
@@ -42,6 +46,7 @@ runs:
           pnpm-store-${{ runner.os }}-
 
     - name: Cache Turbo
+      if: inputs.cache-turbo == 'true'
       uses: actions/cache@668228422ae6a00e4ad889ee87cd7109ec5666a7 # v5
       with:
         path: .turbo

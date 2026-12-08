@@ -22,6 +22,53 @@ Use this guide for implementation slices and PR-green recovery work.
 
 ## Standard Flow
 
+### Pull request targets
+
+Use `develop` for daily integration and `main` for release promotion. Keep
+`main` as the default branch and the target of Release Please. The branch
+rules require a fast status on `develop` and the existing seven release
+statuses on `main`.
+
+`Develop readiness` checks the candidate's actual merge diff for whitespace,
+changed-file lint and formatting, and the repository's static CI tool
+contracts. Its single job reuses the pinned Node and pnpm setup and the pnpm
+store. It builds only the changed-file validator's crypto dependency and
+cancels superseded runs. It runs on PRs to `develop`, including drafts, without
+a path filter. A push to either long-lived branch does not run this PR-only job.
+
+Release PRs to `main` run the required Code Quality, Test Suite, Contracts,
+CodeQL, Dependency Review, PR Quality and Release Candidate Integrity
+checks. Their existing affected-scope rules and required aggregates continue
+to own package, browser, provider, and contract evidence. The seven required
+GitHub contexts for release are preserved.
+
+Promote `develop` through a PR to `main`. Once it is squashed and published,
+open the synchronization PR from `main` back to `develop` and use a merge
+commit. That commit retains the new release SHA as an ancestor of `develop`
+so the next promotion starts at the latest release. Do the same for fixes
+merged straight to `main`. Enable merge commits at the repository level to
+support synchronization, allow them in the `develop` ruleset, and keep the
+`main` ruleset squash-only.
+
+```mermaid
+flowchart LR
+  Feature[Feature branch] --> Fast[PR to develop and Develop readiness]
+  Fast --> Develop[develop]
+  Develop --> Strict[PR to main and seven required statuses]
+  Strict --> Main[main and Release Please]
+  Main --> Sync[PR back to develop with a merge commit]
+  Sync --> Develop
+```
+
+The routing cut in [#4076](https://github.com/dunay2/dvt/issues/4076) reuses the
+existing `ValidateChangedFiles` command and `ClassifyChangedCiScope` query.
+The branch contract rejects broadening the fast PR trigger, removing a
+release check, or running a release workflow for a PR to `develop`. The
+fast hosted receipt does not establish release acceptance or replace the
+ordinary local pre-push gate.
+
+### Validate the selected change
+
 1. Run local diagnostics and branch hygiene:
    - `powershell -ExecutionPolicy Bypass -File .\scripts\hygiene.ps1 -BaseBranch main`
 2. Run slice validations (package-level tests/build/typecheck for touched scope).
