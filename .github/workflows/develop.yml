@@ -45,5 +45,5 @@ jobs:
 
       - name: Check static CI contracts
         run: |
-          node --test tools/ci/workflow-pattern-parity.test.mjs
+          node --test tools/ci/workflow-contracts/branch-target-routing.test.mjs
           node tools/ci/ci-tool-test-suite.mjs static
