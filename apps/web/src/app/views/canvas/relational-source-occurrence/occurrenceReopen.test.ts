@@ -97,15 +97,32 @@ describe('source occurrence reopening', () => {
       outputRelationId: null,
       positions: new Map(),
     });
-    const [restored] = restoreCanvasRelationalAuthoringDraft(saved, [published])?.sources ?? [];
-    expect(restored?.read.binding).toEqual(initial.read.binding);
-    expect(restored?.read.fields).toEqual(initial.read.fields);
-    expect(restored?.initialOutputFieldIds).toEqual(initial.initialOutputFieldIds);
-    const relation = restored?.read.relation.relType;
-    expect(relation?.case === 'read' && relation.value.baseSchema?.struct?.types).toMatchObject([
-      { kind: { case: 'date' } },
-      { kind: { case: 'decimal', value: { precision: 10, scale: 2 } } },
-    ]);
+    expect(restoreCanvasRelationalAuthoringDraft(saved, [published])).toMatchObject({
+      sources: [
+        {
+          initialOutputFieldIds: initial.initialOutputFieldIds,
+          read: {
+            binding: initial.read.binding,
+            fields: initial.read.fields,
+            relation: {
+              relType: {
+                case: 'read',
+                value: {
+                  baseSchema: {
+                    struct: {
+                      types: [
+                        { kind: { case: 'date' } },
+                        { kind: { case: 'decimal', value: { precision: 10, scale: 2 } } },
+                      ],
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      ],
+    });
   });
 
   it('retains occurrence order on reopen without duplicating the physical source catalogue', () => {

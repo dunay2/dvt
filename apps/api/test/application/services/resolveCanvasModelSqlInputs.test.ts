@@ -1,4 +1,5 @@
 /** Prove context preparation does not require or execute an incomplete target. */
+import type { SourceObjectColumn } from '@dvt/contracts';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -8,7 +9,10 @@ import {
   sqlTarget,
 } from './canvasModelSql.fixtures.js';
 
-function decimalCatalogHarness(type: string, nullable = false) {
+function decimalCatalogHarness(
+  type: string,
+  nullable = false
+): ReturnType<typeof modelSqlPhysicalHarness> & { columns: SourceObjectColumn[] } {
   const h = modelSqlPhysicalHarness();
   const columns = [
     { name: 'order_id', type: 'text', nullable: false },
