@@ -4,6 +4,8 @@ import { TypeSchema, type Type } from '@buf/substrait_substrait.bufbuild_es/subs
 import { create, equals } from '@bufbuild/protobuf';
 import { resolveProducerInput, type IndexedRelation } from '@dvt/substrait-analysis';
 
+import { postgresOutputType } from '../postgresOutputType.js';
+
 import {
   appendSourceRelation,
   nextSourceRelation,
@@ -83,6 +85,12 @@ function sameSourceType(left: Type | undefined, right: Type | undefined): boolea
   return equals(TypeSchema, left, right);
 }
 
+function retainSourceType(stored: Type, published: Type): Type | null {
+  if (equals(TypeSchema, stored, published)) return stored;
+  if (stored.kind.case !== 'unbound') return null;
+  return postgresOutputType(published) == null ? null : published;
+}
+
 export function resolveRetainedPostgresSourceTypes(
   schema: RetainedSchema,
   columns: ModelSqlSourceInput['columns']
@@ -93,12 +101,9 @@ export function resolveRetainedPostgresSourceTypes(
   for (const [ordinal, name] of schema.names.entries()) {
     const column = facts.get(name);
     if (column?.name !== name) return null;
-    const stored = schema.types[ordinal]!;
-    const published = column.type;
-    if (stored.kind.case === 'unbound' && published.kind.case === 'i32') {
-      if (published.kind.value.typeVariationReference !== 0) return null;
-    } else if (!equals(TypeSchema, stored, published)) return null;
-    resolved.push(published);
+    const type = retainSourceType(schema.types[ordinal]!, column.type);
+    if (type == null) return null;
+    resolved.push(type);
   }
   return resolved;
 }

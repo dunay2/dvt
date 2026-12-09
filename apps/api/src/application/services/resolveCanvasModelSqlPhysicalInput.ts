@@ -1,11 +1,6 @@
-/** Resolve absent legacy physical type facts through the existing bounded, authorized catalog query. */
-import type {
-  ConnectedSourceRef,
-  SourceObjectCatalogResponse,
-  WorkspaceGraphAuthoringNode,
-} from '@dvt/contracts';
+/** Complete physical type facts through the bounded, authorized catalog query. */
+import type { ConnectedSourceRef, WorkspaceGraphAuthoringNode } from '@dvt/contracts';
 import { WorkspaceGraphDraftScopeSchema } from '@dvt/contracts';
-import { z } from 'zod';
 
 import { AUTHORIZATION_ACTION } from '../ports/accessDecision.js';
 import type { AuthorizedExecutionContext } from '../ports/authContract.js';
@@ -20,47 +15,21 @@ import {
 
 import type { AuthorizeCommandScopeService } from './authorizeCommandScopeService.js';
 import {
+  completeSqlCatalogColumns,
+  needsDecimalDescriptor,
+  sqlCatalogLookup,
+  typedSqlCatalogColumns,
+} from './canvasModelSqlCatalogColumns.js';
+import {
   physicalModelSqlPublication,
   physicalModelSqlSourceRef,
 } from './canvasModelSqlPublications.js';
 import type { ListWarehouseConnectionSourceObjectsUseCase } from './listWarehouseConnectionSourceObjectsUseCase.js';
 
-const typedColumns = z.array(z.object({ type: z.string(), nullable: z.boolean() }));
-const catalogLookup = z.object({
-  schema: z.string(),
-  tableName: z.string(),
-  columns: z.array(z.object({ name: z.string() })),
-});
-type CatalogLookup = z.infer<typeof catalogLookup>;
 type CatalogReader = Pick<ListWarehouseConnectionSourceObjectsUseCase, 'execute'>;
 
 function scopeIdentity(scope: AuthorizedExecutionContext['scope']) {
   return [scope.tenantId.value, scope.projectId?.value, scope.environmentId?.value];
-}
-
-function matchCatalogSource(
-  page: SourceObjectCatalogResponse,
-  sourceObjectId: string,
-  lookup: CatalogLookup
-) {
-  if (page.kind !== 'object-page') return undefined;
-  return page.objects.find(({ objectId, locator }) => {
-    if (objectId !== sourceObjectId || locator.kind !== 'relation') return false;
-    return locator.schema === lookup.schema && locator.name === lookup.tableName;
-  });
-}
-
-function resolveCatalogColumns(
-  node: WorkspaceGraphAuthoringNode,
-  source: ReturnType<typeof matchCatalogSource>,
-  lookup: CatalogLookup
-) {
-  const columns = source?.columns ?? [];
-  return lookup.columns.map(({ name }) => {
-    const column = columns.find((candidate) => candidate.name === name);
-    if (column == null) throw CanvasModelSqlUnavailableError.forInput(node, 'source_columns');
-    return column;
-  });
 }
 
 export class ResolveCanvasModelSqlPhysicalInput {
@@ -72,16 +41,21 @@ export class ResolveCanvasModelSqlPhysicalInput {
   ) {}
 
   public async execute(node: WorkspaceGraphAuthoringNode, context: AuthorizedExecutionContext) {
-    if (typedColumns.safeParse(node.metadata?.['columns']).success)
+    const savedColumns = typedSqlCatalogColumns.safeParse(node.metadata?.['columns']).data;
+    if (savedColumns?.every(({ type }) => !needsDecimalDescriptor(type)))
       return physicalModelSqlPublication(node);
     const ref = physicalModelSqlSourceRef(node);
-    const lookup = catalogLookup.safeParse(node.metadata);
+    const lookup = sqlCatalogLookup.safeParse(node.metadata);
     if (!lookup.success) throw CanvasModelSqlUnavailableError.forInput(node, 'source_columns');
 
     const scope = await this.authorizeCatalogScope(context);
     const page = await this.readCatalog(node, scope, ref, lookup.data.tableName);
-    const source = matchCatalogSource(page, ref.sourceObjectId, lookup.data);
-    const columns = resolveCatalogColumns(node, source, lookup.data);
+    const columns = completeSqlCatalogColumns(node, {
+      page,
+      sourceObjectId: ref.sourceObjectId,
+      lookup: lookup.data,
+      savedColumns,
+    });
     return physicalModelSqlPublication({ ...node, metadata: { ...node.metadata, columns } });
   }
 
