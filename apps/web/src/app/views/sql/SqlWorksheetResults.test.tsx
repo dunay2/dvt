@@ -44,6 +44,7 @@ it('shows actual result cells and complete captured execution metadata', () => {
   expect(view.getByRole('table', { name: 'Results' })).toBeDefined();
   expect(view.getByRole('cell', { name: '1' })).toBeDefined();
   expect(view.getByText('125 ms')).toBeDefined();
+  expect(view.queryByText('Rows')).toBeNull();
   expect(view.getByText('principal')).toBeDefined();
   expect(
     view.getByText('The buffer or connection has changed since this execution.')
@@ -61,6 +62,7 @@ it('shows a history receipt without claiming historic row values are persisted',
     )
   ).toBeDefined();
   expect(view.getByText('Succeeded')).toBeDefined();
+  expect(view.getByText('Rows')).toBeDefined();
 });
 
 it('presents failure and truncation facts independently of transport availability', () => {
@@ -79,9 +81,8 @@ it('presents failure and truncation facts independently of transport availabilit
   expect(within(container).getByRole('alert').textContent).toBe('relation missing');
   expect(within(container).getByText('Failed')).toBeDefined();
   render({ execution: { ...execution, status: 'succeeded', truncated: true }, failure: 'denied' });
-  expect(
-    within(container).getByText('The result was limited; additional rows may exist.')
-  ).toBeDefined();
+  const summary = container.querySelector('[data-slot="data-sample-summary"]');
+  expect(summary?.textContent).toContain('More rows available');
   expect(within(container).getByRole('alert').textContent).toBe(
     'You do not have permission to execute SQL in this workspace.'
   );

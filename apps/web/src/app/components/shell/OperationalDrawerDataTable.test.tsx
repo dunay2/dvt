@@ -159,7 +159,9 @@ describe('OperationalDrawerDataTable', () => {
       ['2', 'alpha'],
       ['3', 'alpha'],
     ]);
-    expect(container.textContent).toContain('2 / 4 loaded rows');
+    expect(container.querySelector('[data-slot="data-sample-summary"]')?.textContent).toBe(
+      '2 of 4 loaded rows · 2 columns'
+    );
     const grid = container.querySelector('[data-slot="bottom-operational-data-grid"]')!;
     expect(grid.getAttribute('data-density')).toBe('compact');
     await act(() => fireEvent.click(getByRole(container, 'button', { name: 'Comfortable rows' })));
@@ -263,6 +265,8 @@ describe('OperationalDrawerDataTable', () => {
   it('localizes controls and feedback without changing the sample', async () => {
     renderTable();
     act(() => useApplicationLanguageStore.getState().configureApplicationLanguage('es'));
+    const summary = container.querySelector('[data-slot="data-sample-summary"]');
+    expect(summary?.textContent).toBe('4 filas · 2 columnas');
     expect(
       getByRole(container, 'searchbox', { name: 'Buscar en las filas cargadas' })
     ).toBeTruthy();
@@ -273,6 +277,13 @@ describe('OperationalDrawerDataTable', () => {
     await act(() => fireEvent.input(swatch, { target: { value: '#284560' } }));
     expect(grid.style.getPropertyValue('--grid-primary')).toBe('#284560');
     expect(visibleRows()[0]).toEqual(['1', 'beta']);
+    const search = getByRole(container, 'searchbox', { name: 'Buscar en las filas cargadas' });
+    await act(() => fireEvent.change(search, { target: { value: 'beta' } }));
+    expect(summary?.textContent).toBe('1 de 4 filas cargadas · 2 columnas');
+    await act(() => fireEvent.change(search, { target: { value: 'missing' } }));
+    expect(summary?.textContent).toBe('0 de 4 filas cargadas · 2 columnas');
+    await act(() => fireEvent.change(search, { target: { value: '' } }));
+    expect(summary?.textContent).toBe('4 filas · 2 columnas');
   });
 
   it('combines one column filter with loaded-row search and clears the column independently', async () => {
@@ -353,6 +364,9 @@ describe('OperationalDrawerDataTable', () => {
     expect(toggle.getAttribute('aria-pressed')).toBe('false');
     expect(customer.isConnected).toBe(false);
     expect(visibleRows()).toEqual([['2'], ['3'], ['1'], ['4']]);
+    expect(container.querySelector('[data-slot="data-sample-summary"]')?.textContent).toBe(
+      '4 rows · 1 of 2 columns'
+    );
     expect(getByRole(container, 'button', { name: 'Copy cell' })).toHaveProperty('disabled', true);
 
     const toggleId = getByRole(dialog, 'button', { name: 'Show id' });

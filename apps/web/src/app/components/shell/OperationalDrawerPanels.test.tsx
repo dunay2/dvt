@@ -29,10 +29,7 @@ function buildCanvasOperationalDrawerContribution(
       dataSourceObjectNotFoundTemplate: 'Object missing for {nodeName}.',
       dataUnavailableTemplate: 'Sample unavailable for {nodeName}.',
       dataUnknownErrorTemplate: 'Sample failed for {nodeName}.',
-      dataTruncatedTemplate: 'Showing {limit} rows.',
       dataCaptionTemplate: 'Sample from {nodeName}',
-      dataRowsLabel: 'rows',
-      dataColumnsLabel: 'columns',
       dataNullValue: 'NULL',
       dataRefreshAction: 'Refresh',
       dataQueriedAtLabel: 'Queried at',
@@ -239,7 +236,7 @@ describe('OperationalDrawerPanels', () => {
       '0 rows'
     );
     expect(container.querySelector('[data-slot="data-sample-summary"]')?.textContent).toContain(
-      '1 columns'
+      '1 column'
     );
     expect(container.querySelector('thead')?.textContent).toContain('order_id');
     expect(container.querySelector('thead')?.textContent).not.toContain('integer');
@@ -366,8 +363,10 @@ function expectSourceSampleTable(container: HTMLElement, longPayload: string): H
       ?.closest('[data-slot="data-grid-toolbar"]')
   ).not.toBeNull();
   expect(container.querySelector('[data-slot="bottom-operational-drawer-data"] h3')).toBeNull();
-  expect(summary.textContent).toContain('2 rows');
-  expect(summary.textContent).toContain('2 columns');
+  expect(summary.textContent).toBe('2 rows · 2 columns · More rows available');
+  expect(container.querySelector('[data-slot="data-grid-toolbar"]')?.textContent).not.toContain(
+    'loaded rows'
+  );
   expect(container.querySelector('thead')?.textContent).not.toContain('integer');
 
   const table = getByRole(container, 'table', { name: 'Sample from orders' });
@@ -384,7 +383,6 @@ function expectSourceSampleTable(container: HTMLElement, longPayload: string): H
   expect(longValue.getAttribute('title')).toBe(longPayload);
   expect(longValue.getAttribute('aria-label')).toBe(longPayload);
   expect(table.textContent).toContain('NULL');
-  expect(container.textContent).toContain('Showing 20 rows.');
   return table;
 }
 

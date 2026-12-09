@@ -37,6 +37,7 @@ export function SourceImportSampleTemplate({
             caption={name}
             columns={state.sample.columns}
             rows={state.sample.rows}
+            truncated={state.sample.truncated}
             nullValueLabel="NULL"
           />
         </>

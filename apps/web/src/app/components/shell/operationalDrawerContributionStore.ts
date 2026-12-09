@@ -62,10 +62,7 @@ export type OperationalDrawerContribution = Readonly<{
     dataSourceObjectNotFoundTemplate: string;
     dataUnavailableTemplate: string;
     dataUnknownErrorTemplate: string;
-    dataTruncatedTemplate: string;
     dataCaptionTemplate: string;
-    dataRowsLabel: string;
-    dataColumnsLabel: string;
     dataNullValue: string;
     dataRefreshAction: string;
     dataQueriedAtLabel: string;

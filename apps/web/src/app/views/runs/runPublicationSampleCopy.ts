@@ -19,7 +19,6 @@ const en = {
   queriedAt: 'Queried at',
   caption: 'Loaded publication rows',
   empty: 'No rows were returned by this query.',
-  truncated: 'More rows exist; only the first page is shown.',
   unavailable:
     'Rows cannot be queried without completed publication evidence matching the current workspace.',
   nullValue: 'NULL',
@@ -51,7 +50,6 @@ export const runPublicationSampleCopy: Record<'en' | 'es', RunPublicationSampleC
     queriedAt: 'Consulta realizada el',
     caption: 'Filas cargadas de la publicación',
     empty: 'Esta consulta no ha devuelto filas.',
-    truncated: 'Hay más filas; sólo se muestra la primera página.',
     unavailable:
       'No se pueden consultar filas sin evidencia de una publicación completada que coincida con el espacio de trabajo actual.',
     nullValue: 'NULL',

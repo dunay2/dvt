@@ -178,10 +178,34 @@ describe('selected operation data preview', () => {
     expect(container.textContent).not.toContain('removed-operation');
   });
   it.each([
-    { language: 'es' as const, count: 3, limit: 20, truncated: false, expected: '3/20 registros' },
-    { language: 'es' as const, count: 0, limit: 20, truncated: false, expected: '0/20 registros' },
-    { language: 'en' as const, count: 20, limit: 20, truncated: true, expected: '20/20 records' },
-    { language: 'en' as const, count: 1, limit: 10, truncated: false, expected: '1/10 records' },
+    {
+      language: 'es' as const,
+      count: 3,
+      limit: 20,
+      truncated: false,
+      expected: '3 filas · 1 columna',
+    },
+    {
+      language: 'es' as const,
+      count: 0,
+      limit: 20,
+      truncated: false,
+      expected: '0 filas · 1 columna',
+    },
+    {
+      language: 'en' as const,
+      count: 20,
+      limit: 20,
+      truncated: true,
+      expected: '20 rows · 1 column · More rows available',
+    },
+    {
+      language: 'en' as const,
+      count: 1,
+      limit: 10,
+      truncated: false,
+      expected: '1 row · 1 column',
+    },
   ])(
     'uses the shared compact toolbar and provenance footer for $expected',
     async ({ language, count, limit, truncated, expected }) => {
@@ -199,31 +223,28 @@ describe('selected operation data preview', () => {
       await preview();
       expect(container.querySelector('header')).toBeNull();
       expect(container.querySelector('h2')).toBeNull();
-      const recordCount = container.querySelector('[data-slot="data-sample-summary"]');
-      expect(recordCount?.getAttribute('title')).toBe(expected);
-      expect(recordCount?.textContent).toContain(String(count));
-      expect(recordCount?.textContent).toContain('1');
-      const facts = container.querySelector('[data-slot="live-preview-facts"]');
-      expect(recordCount?.parentElement).toBe(facts?.parentElement);
-      expect(facts?.textContent).toContain('INNER JOIN');
-      const refresh = container.querySelector('[data-slot="canvas-model-preview"]');
-      expect(refresh?.closest('[data-slot="data-grid-toolbar"]')).not.toBeNull();
+      const recordCount = container.querySelector('[data-slot="data-sample-summary"]')!;
+      expect(recordCount.textContent).toBe(expected);
+      const facts = container.querySelector('[data-slot="live-preview-facts"]')!;
+      expect(recordCount.parentElement).toBe(facts.parentElement);
+      expect(facts.textContent).toContain('INNER JOIN');
+      expect(
+        container.querySelector(
+          '[data-slot="data-grid-toolbar"] [data-slot="canvas-model-preview"]'
+        )
+      ).not.toBeNull();
       expect(container.querySelector('code')).toBeNull();
-      expect(container.querySelector('[data-slot="live-preview-facts"]')?.textContent).toContain(
-        'LIVE'
-      );
+      expect(facts.textContent).toContain('LIVE');
       expect(container.querySelector('time')?.dateTime).toBe('2026-09-19T00:00:00.000Z');
       expect(container.querySelector('thead')?.textContent).toContain('id');
-      expect(recordCount?.textContent).toContain(`${count}${truncated ? '+' : ''}`);
-      const details = Array.from(facts!.querySelectorAll('details')).find((item) =>
+      const details = Array.from(facts.querySelectorAll('details')).find((item) =>
         item.textContent?.includes('r7')
       );
       expect(details).toBeTruthy();
       expect(details?.open).toBe(false);
-      expect(refresh).not.toBeNull();
       render('join-2');
       expect(container.querySelector('[data-slot="data-sample-summary"]')?.textContent).toBe(
-        recordCount?.textContent
+        expected
       );
       expect(query.previewTransformRows).toHaveBeenCalledOnce();
     }

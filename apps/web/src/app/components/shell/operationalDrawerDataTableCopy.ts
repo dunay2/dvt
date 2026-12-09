@@ -8,7 +8,19 @@
 const en = {
   search: 'Search loaded rows',
   scope: 'Search and sort apply only to loaded rows',
-  count: '{visible} / {total} loaded rows',
+  rowCount: {
+    one: '{count} row',
+    many: '{count} rows',
+    filteredOne: '{visible} of 1 loaded row',
+    filteredMany: '{visible} of {total} loaded rows',
+  },
+  columnCount: {
+    one: '{count} column',
+    many: '{count} columns',
+    filteredOne: '{visible} of 1 column',
+    filteredMany: '{visible} of {total} columns',
+  },
+  moreRows: 'More rows available',
   comfortable: 'Comfortable rows',
   compact: 'Compact rows',
   wrap: 'Wrap text',
@@ -40,7 +52,19 @@ export const operationalDrawerDataTableCopy: Record<'en' | 'es', OperationalDraw
   es: {
     search: 'Buscar en las filas cargadas',
     scope: 'La búsqueda y el orden se aplican sólo a las filas cargadas',
-    count: '{visible} / {total} filas cargadas',
+    rowCount: {
+      one: '{count} fila',
+      many: '{count} filas',
+      filteredOne: '{visible} de 1 fila cargada',
+      filteredMany: '{visible} de {total} filas cargadas',
+    },
+    columnCount: {
+      one: '{count} columna',
+      many: '{count} columnas',
+      filteredOne: '{visible} de 1 columna',
+      filteredMany: '{visible} de {total} columnas',
+    },
+    moreRows: 'Hay más filas',
     comfortable: 'Filas cómodas',
     compact: 'Filas compactas',
     wrap: 'Ajustar texto',
@@ -67,3 +91,16 @@ export const operationalDrawerDataTableCopy: Record<'en' | 'es', OperationalDraw
       'Pulsa para ordenar las filas cargadas. Arrastra o usa Alt+Flecha izquierda/derecha para mover la columna.',
   },
 };
+
+export function formatDataGridCount(
+  visible: number,
+  total: number,
+  copy: OperationalDrawerDataTableCopy['rowCount']
+): string {
+  if (visible !== total) {
+    const template = total === 1 ? copy.filteredOne : copy.filteredMany;
+    return template.replace('{visible}', String(visible)).replace('{total}', String(total));
+  }
+  const template = visible === 1 ? copy.one : copy.many;
+  return template.replace('{count}', String(visible));
+}

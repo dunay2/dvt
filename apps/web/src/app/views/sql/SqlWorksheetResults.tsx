@@ -10,16 +10,18 @@ function SqlWorksheetExecutionFacts({
   execution,
   copy,
   locale,
+  hasResult,
 }: Readonly<{
   execution: WorkspaceSqlExecution;
   copy: SqlWorksheetCopy;
   locale: string;
+  hasResult: boolean;
 }>): JSX.Element {
   const fields = [
     [copy.status, execution.status === 'succeeded' ? copy.succeeded : copy.failed],
     [copy.connection, execution.connectionName],
     [copy.duration, formatSqlWorksheetDuration(execution.durationMs, locale)],
-    [copy.rows, String(execution.rowCount)],
+    ...(hasResult ? [] : [[copy.rows, String(execution.rowCount)]]),
     [copy.startedAt, new Date(execution.startedAt).toLocaleString(locale)],
   ];
   return (
@@ -63,6 +65,41 @@ function SqlWorksheetExecutionFacts({
   );
 }
 
+function SqlWorksheetResultBody({
+  execution,
+  result,
+  copy,
+}: Readonly<{
+  execution: WorkspaceSqlExecution;
+  result: WorkspaceSqlResult | null;
+  copy: SqlWorksheetCopy;
+}>): JSX.Element {
+  if (execution.status === 'failed') {
+    return (
+      <p role="alert" className={styles.error}>
+        {execution.error.message}
+      </p>
+    );
+  }
+  if (result == null) {
+    return (
+      <>
+        <p className={styles.message}>{copy.historyRows}</p>
+        {execution.truncated ? <p className={styles.message}>{copy.truncated}</p> : null}
+      </>
+    );
+  }
+  return (
+    <OperationalDrawerDataTable
+      caption={copy.results}
+      nullValueLabel={copy.nullValue}
+      columns={result.columns}
+      rows={result.rows}
+      truncated={execution.truncated}
+    />
+  );
+}
+
 export function SqlWorksheetResults({
   execution,
   result,
@@ -98,27 +135,18 @@ export function SqlWorksheetResults({
         </p>
       ) : (
         <>
-          <SqlWorksheetExecutionFacts execution={execution} copy={copy} locale={locale} />
+          <SqlWorksheetExecutionFacts
+            execution={execution}
+            copy={copy}
+            locale={locale}
+            hasResult={result != null}
+          />
           {stale ? (
             <p role="status" className={styles.message}>
               {copy.staleResults}
             </p>
           ) : null}
-          {execution.status === 'failed' ? (
-            <p role="alert" className={styles.error}>
-              {execution.error.message}
-            </p>
-          ) : result == null ? (
-            <p className={styles.message}>{copy.historyRows}</p>
-          ) : (
-            <OperationalDrawerDataTable
-              caption={copy.results}
-              nullValueLabel={copy.nullValue}
-              columns={result.columns}
-              rows={result.rows}
-            />
-          )}
-          {execution.truncated ? <p className={styles.message}>{copy.truncated}</p> : null}
+          <SqlWorksheetResultBody execution={execution} result={result} copy={copy} />
         </>
       )}
     </section>
