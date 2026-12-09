@@ -82,14 +82,6 @@ function reduceSqlReceipt(state: ModelSqlDraftState, action: Action): ModelSqlDr
       return { ...state, data: action.data };
     case 'pending':
       return { ...state, pending: action.action, failure: null, failureDetails: null };
-    case 'failure':
-      return {
-        ...state,
-        failure: action.reason,
-        failureDetails: action.details ?? null,
-        pending: null,
-        ...(action.reason === 'stale' ? { context: null } : {}),
-      };
     default:
       return state;
   }
@@ -101,7 +93,10 @@ export function modelSqlDraftReducer(
 ): ModelSqlDraftState {
   switch (action.type) {
     case 'text':
+      if (state.context == null) return { ...state, sql: action.sql };
       return { ...state, sql: action.sql, failure: null, failureDetails: null };
+    case 'failure':
+      return receiveFailure(state, action);
     case 'applied':
       return { ...state, baseline: action.sql, acceptedSemanticSha256: action.semanticSha256 };
     case 'invalidate':
@@ -118,4 +113,18 @@ export function modelSqlDraftReducer(
     default:
       return reduceSqlReceipt(state, action);
   }
+}
+
+function receiveFailure(
+  state: ModelSqlDraftState,
+  { reason, details }: Extract<Action, { type: 'failure' }>
+): ModelSqlDraftState {
+  const lostContext = state.pending === 'context' || reason === 'stale' || details?.input != null;
+  return {
+    ...state,
+    pending: null,
+    failure: reason,
+    failureDetails: details ?? null,
+    context: lostContext ? null : state.context,
+  };
 }

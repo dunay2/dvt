@@ -11,7 +11,7 @@ import type { CanvasRelationalTreePlacedNode } from './canvasRelationalTreeGeome
 import type { CanvasRelationalTreeWorkbenchCopy } from './canvasRelationalTreeWorkbench.types';
 import type { CanvasStagedOperation } from './canvasStagedOperation';
 import { CanvasRelationalOperationPorts } from './CanvasRelationalOperationPorts';
-import { CanvasPendingJoinNotice } from './CanvasPendingJoinDiagnostics';
+import { CanvasJoinDiagnosticNotice } from './CanvasPendingJoinDiagnostics';
 import styles from './CanvasRelationalTreeCard.module.css';
 
 export function CanvasRelationalTreeGraphNode({
@@ -78,7 +78,7 @@ export function CanvasRelationalTreeGraphNode({
           missingInput={stagedOperation?.inputs.includes(null)}
           hideDetail={stagedOperation != null && !pending}
         />
-        <CanvasPendingJoinNotice node={placed.node} onSelect={onSelect} />
+        <CanvasJoinDiagnosticNotice node={placed.node} onSelect={onSelect} onExpand={onExpand} />
         {onSelectConnectionSource == null || onConnectOperation == null ? null : (
           <CanvasRelationalOperationPorts
             node={placed.node}

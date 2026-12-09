@@ -59,6 +59,33 @@ describe('Model SQL HTTP queries', () => {
       )
     ).toBe(true);
   });
+  it('identifies an authorized Source with missing connection metadata and recovers when restored', async () => {
+    const h = await createModelSqlHttpHarness();
+    const source = h.draft.nodes.find((node) => node.name === 'client')!;
+    h.store.read.mockResolvedValueOnce({
+      ...h.record,
+      draftPayload: {
+        ...h.draft,
+        nodes: h.draft.nodes.map((node) =>
+          node.id === source.id
+            ? { ...node, metadata: { ...node.metadata, connectedSourceRef: undefined } }
+            : node
+        ),
+      },
+    });
+    const request = { method: 'GET', url: `${modelSqlPath}/sql-context?${modelSqlScope}` } as const;
+    const result = await h.app.inject(request);
+    expect(result.statusCode).toBe(422);
+    expect(result.json().error).toMatchObject({
+      reason: 'input_unavailable',
+      details: {
+        input: { id: source.id, name: source.name, cause: 'source_connection' },
+        requestId: expect.any(String),
+      },
+    });
+    expect(h.probe.previewTransformRows).not.toHaveBeenCalled();
+    expect((await h.app.inject(request)).statusCode).toBe(200);
+  });
   it('keeps compilation diagnostics and a request identity when execution is rejected', async () => {
     const h = await createModelSqlHttpHarness();
     const result = await h.app.inject({

@@ -16,6 +16,7 @@ export default function CanvasModalHost({ planPreview }: CanvasModalHostProps) {
       startRunDisabled={!planPreview.canStartRun}
       startRunMessage={planPreview.startRunMessage}
       onStartRun={planPreview.onStartRun}
+      repair={planPreview.repair}
     />
   );
 }

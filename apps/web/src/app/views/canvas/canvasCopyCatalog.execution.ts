@@ -93,6 +93,7 @@ export const canvasViewExecutionCopyByKey = {
   planPreviewStartRunAction: 'Start Run',
   planPreviewSelectionRejectedTitle: 'Could not create the execution preview',
   planPreviewAffectedModelLabel: 'Affected model',
+  planPreviewReviewMaterialization: 'Review materialization',
   planPreviewAffectedModelMessageTemplate: 'Model “{name}”. {message}',
   planPreviewTechnicalDetailsLabel: 'Technical details',
   planPreviewPlanInvalidTitle: 'Execution Preview is not executable',

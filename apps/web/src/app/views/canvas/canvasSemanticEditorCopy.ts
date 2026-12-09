@@ -8,6 +8,9 @@ import {
 const en = {
   joinRecovery: {
     showProblem: 'Show JOIN problem',
+    reviewUnconditional: 'Review always-true JOIN condition',
+    unconditional:
+      'This INNER JOIN matches every left row with every right row. Edit the condition to specify how the inputs should match.',
     disconnect: 'Disconnect',
     disconnectLeft: 'Disconnect left input',
     disconnectRight: 'Disconnect right input',
@@ -227,6 +230,9 @@ const en = {
 const es: typeof en = {
   joinRecovery: {
     showProblem: 'Ver problema del JOIN',
+    reviewUnconditional: 'Revisar condición del JOIN siempre verdadera',
+    unconditional:
+      'Este INNER JOIN combina cada fila izquierda con todas las filas derechas. Edita la condición para indicar qué filas deben coincidir.',
     disconnect: 'Desconectar',
     disconnectLeft: 'Desconectar la entrada izquierda',
     disconnectRight: 'Desconectar la entrada derecha',

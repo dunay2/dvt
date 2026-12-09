@@ -48,29 +48,32 @@ function SqlFailureDetails({ text, copy }: Readonly<{ text: string; copy: ModelS
 }
 
 function failureMessage(props: Props): string | null {
+  const input = props.failureDetails?.input;
+  if (input != null)
+    return props.copy.unavailableInput[input.cause].replace('{name}', () => input.name);
   const code = props.failureDetails?.code;
   if (code != null && Object.hasOwn(props.copy.failureReasons, code))
     return props.copy.failureReasons[code as keyof ModelSqlCopy['failureReasons']];
   return props.failure == null ? null : props.copy.failure[props.failure];
 }
 
-function diagnosticDetails(props: Props): string {
-  const { diagnostics, sql, copy, failureDetails } = props;
-  const diagnosticText = diagnostics
-    .map((d) =>
-      [d.code, diagnosticLocation(sql, d.startOffset, copy), d.message].filter(Boolean).join(' · ')
-    )
-    .join('\n');
-  const details = [
-    diagnosticText,
-    failureDetails?.code,
-    failureDetails?.status == null ? null : `HTTP ${failureDetails.status}`,
-    failureDetails?.requestId,
-    failureDetails?.sqlState == null ? null : `SQLSTATE ${failureDetails.sqlState}`,
-  ]
-    .filter(Boolean)
-    .join('\n');
-  return details;
+function requestDetails(details: ModelSqlFailureDetails | null) {
+  if (details == null) return [];
+  const { code, status, requestId, sqlState, input } = details;
+  return [
+    code,
+    status == null ? null : `HTTP ${status}`,
+    requestId,
+    sqlState == null ? null : `SQLSTATE ${sqlState}`,
+    ...Object.values(input ?? {}),
+  ];
+}
+
+function diagnosticDetails({ diagnostics, sql, copy, failureDetails }: Props): string {
+  const lines = diagnostics.map((d) =>
+    [d.code, diagnosticLocation(sql, d.startOffset, copy), d.message].filter(Boolean).join(' · ')
+  );
+  return [...lines, ...requestDetails(failureDetails)].filter(Boolean).join('\n');
 }
 
 function SqlDiagnosticList({
@@ -94,7 +97,7 @@ function SqlDiagnosticList({
 export function CanvasModelSqlMessages(props: Props): JSX.Element {
   const { failure, problem, pending, hasContext, diagnostics, copy } = props;
   const hasDiagnostics = diagnostics.length > 0;
-  const needsInputs = !hasContext && pending == null;
+  const needsInputs = !hasContext && pending == null && failure == null;
   const details = diagnosticDetails(props);
   return (
     <>

@@ -6,6 +6,7 @@
  * @version 1.0.0
  */
 import type { Rel } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
+import type { Plan } from '@buf/substrait_substrait.bufbuild_es/substrait/plan_pb.js';
 import {
   readSubstraitAuthoringGroup,
   type SubstraitRelationIndex,
@@ -26,6 +27,7 @@ import {
   sortFetchSummary,
 } from './canvasRelationalRelationPresentation';
 import { projectCanvasRelationalProjectStage } from './canvasRelationalProjectStage';
+import { isCanvasUnconditionalJoin } from './canvasUnconditionalJoin';
 
 export function relationExpressionRefs(rel: Rel): readonly CanvasRelationalTreeExpressionRef[] {
   switch (rel.relType.case) {
@@ -76,7 +78,8 @@ export function buildCanvasRelationalTreeRelation(
     index: SubstraitRelationIndex;
     digest: string;
     publication?: ReadonlyMap<string, RelationPublication>;
-  }>
+  }>,
+  plan?: Plan
 ): CanvasRelationalTreeNode {
   const { index, digest } = args;
   const entries = index.postorder
@@ -132,6 +135,7 @@ export function buildCanvasRelationalTreeRelation(
       output: { fields: fields.filter((field) => !unavailable.has(field.fieldId)) },
       unavailableFields: fields.filter((field) => unavailable.has(field.fieldId)),
       rowUnavailable: validity?.rowUnavailable ?? false,
+      ...(plan != null && isCanvasUnconditionalJoin(rel, plan) ? { unconditionalJoin: true } : {}),
       expressionRefs:
         group == null
           ? relationExpressionRefs(rel)

@@ -146,6 +146,35 @@ describe('Model SQL transport', () => {
       details: { code: 'query_failed', sqlState: '42703', requestId: 'req-db' },
     });
   });
+  it.each([422, 403])(
+    'preserves the input identity only in an authorized %s response',
+    async (statusCode) => {
+      setWorkspaceScope(buildWorkspaceScope());
+      const unavailable = { id: 'orders', name: 'Orders', cause: 'model_publication' };
+      const { apiClient } = createApiClientHarness({
+        getJson: async () => {
+          throw new ApiError({
+            message: 'Input unavailable',
+            endpoint: '/sql-context',
+            statusCode,
+            category: 'client',
+            responseBody: {
+              error: {
+                type: statusCode === 422 ? 'unprocessable_entity' : 'forbidden',
+                reason: 'input_unavailable',
+                details: { input: unavailable },
+              },
+            },
+          });
+        },
+      });
+      const failure = await createApiCanvasModelSqlQueryPort(apiClient, { record: vi.fn() })
+        .context(target)
+        .catch((error: unknown) => error);
+      if (statusCode === 422) expect(failure).toMatchObject({ details: { input: unavailable } });
+      else expect(failure).not.toHaveProperty('details.input');
+    }
+  );
   it('omits malformed diagnostics, request identity and driver secrets', async () => {
     setWorkspaceScope(buildWorkspaceScope());
     const { apiClient } = createApiClientHarness({
