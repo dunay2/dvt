@@ -46,6 +46,21 @@ test('manual preflight admits an explicit destination and reports an unknown tar
   assert.throws(() => resolvePrepushTarget(['--base', 'feature'], fixture()), /main.*develop/);
 });
 
+test('promotions and back-sync use the actual PR base even when its source is a protected branch', () => {
+  assert.equal(resolvePrepushTarget([], fixture({ current: 'develop', bases: ['main'] })), 'main');
+  assert.equal(
+    resolvePrepushTarget([], fixture({ current: 'main', bases: ['develop'] })),
+    'develop'
+  );
+  assert.equal(
+    resolvePrepushTarget(
+      ['--hook'],
+      fixture({ current: 'main', bases: ['develop'], updates: update('main') })
+    ),
+    'main'
+  );
+});
+
 test('a protected destination or tag keeps its real policy regardless of branch preferences', () => {
   const main = fixture({ configured: 'develop', updates: update('main') });
   assert.equal(resolvePrepushTarget(['--hook'], main), 'main');

@@ -44,6 +44,7 @@ function strongestBase(targets) {
 }
 
 function preferredBase(branch, git) {
+  if (bases.includes(branch)) return branch;
   const preference = git(['config', '--get', 'branch.' + branch + '.gh-merge-base']);
   if (preference) return checkedBase(preference);
   throw new Error(
@@ -71,8 +72,7 @@ function pushedBranches(updates, git) {
 }
 
 function destinationBase(branch, { explicit, hook, current, git, pullRequests }) {
-  if (branch === 'main') return 'main';
-  if (branch === 'develop') return hook ? 'develop' : (explicit ?? 'develop');
+  if (hook && bases.includes(branch)) return branch;
   if (branch) return strongestBase(pullRequests(branch)) ?? explicit ?? preferredBase(current, git);
   if (explicit) return explicit;
   throw new Error('Detached HEAD requires --base main or develop.');
