@@ -46,17 +46,16 @@ export function CanvasConfiguredJoinPairs({
 }: Props) {
   const { pairing } = useJoinConditionCopy();
   const ordinals = conditionFieldOrdinals(selected);
-  const fields = selected.inputFields
-    .map((field) => ({
-      ...field,
-      inCondition: ordinals.has(field.ordinal),
-      dataType:
-        postgresCastTypeName(field.type) ??
-        derivedOutputDataType(field.type) ??
-        field.type.kind.case ??
-        pairing.unknownType,
-    }))
-    .toSorted((left, right) => Number(right.inCondition) - Number(left.inCondition));
+  const fields = selected.inputFields.map((field) => ({
+    ...field,
+    inCondition: ordinals.has(field.ordinal),
+    dataType:
+      postgresCastTypeName(field.type) ??
+      derivedOutputDataType(field.type) ??
+      field.type.kind.case ??
+      pairing.unknownType,
+  }));
+  fields.sort((left, right) => Number(right.inCondition) - Number(left.inCondition));
   const formulaField = (field: JoinInputField) =>
     formula?.fields.find(({ ordinal }) => ordinal === field.ordinal);
   return (
