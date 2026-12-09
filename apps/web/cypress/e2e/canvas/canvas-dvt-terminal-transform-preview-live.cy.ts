@@ -145,7 +145,7 @@ function assertTerminalTransformPreview(): void {
 }
 
 function assertAcceptedTerminalPreview(
-  alias = '@dvtTerminalTransformPreview'
+  alias: `@${string}` = '@dvtTerminalTransformPreview'
 ): Cypress.Chainable<string> {
   return cy.wait(alias, { timeout: 30_000 }).then((interception) => {
     expect(interception.response?.statusCode).to.equal(200);
