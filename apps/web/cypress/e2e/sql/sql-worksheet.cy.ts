@@ -237,6 +237,7 @@ function recoverHistory(original: HTMLElement): void {
     expect(output.getBoundingClientRect().height).to.be.lessThan(120);
     expect(output.querySelector('li')!.getBoundingClientRect().height).to.be.lessThan(60);
   });
+  cy.get(panel).screenshot('compact-sql-history');
   cy.then(() => {
     const historyReads = getE2eApiCalls(executionPath, 'GET').length;
     cy.get(panel).find('button[aria-label="Refresh history"]').click();
