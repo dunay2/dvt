@@ -152,10 +152,11 @@ export function SemanticWorkbenchJoinConditionEditor(props: Props) {
         data-slot="semantic-workbench-join-condition-list"
         className={styles.conditionList}
       >
+        {props.pairing}
+        {renderConditionForm(props, copy, editRequest)}
         <div className={styles.header}>
           <span className={styles.heading}>{copy.heading}</span>
         </div>
-        {props.pairing}
         <JoinConditionList
           copy={copy}
           rows={rows}
@@ -165,7 +166,6 @@ export function SemanticWorkbenchJoinConditionEditor(props: Props) {
             void removeCondition(props, key);
           }}
         />
-        {renderConditionForm(props, copy, editRequest)}
         <Button
           type="button"
           variant="ghost"

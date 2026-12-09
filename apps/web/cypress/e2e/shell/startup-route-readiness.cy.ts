@@ -26,6 +26,9 @@ function assertRavenMarkContrast(mark: HTMLElement, surface: HTMLElement): void 
   const window = ownerDocument.defaultView!;
   const markStyle = window.getComputedStyle(mark);
   expect(markStyle.maskImage).to.include('/favicon/raven-mark.png');
+  expect(markStyle.maskImage).to.include('radial-gradient');
+  expect(markStyle.maskComposite).to.include('intersect');
+  expect(markStyle.transform, 'Raven faces left').to.equal('matrix(-1, 0, 0, 1, 0, 0)');
   const context = ownerDocument.createElement('canvas').getContext('2d')!;
   const foreground = relativeLuminance(context, markStyle.backgroundColor);
   const background = relativeLuminance(context, window.getComputedStyle(surface).backgroundColor);
@@ -157,10 +160,6 @@ describe('Startup route readiness', () => {
     cy.get('[data-slot="shell-brand-identity"] .raven-brand-mark').should(($mark) => {
       const mark = $mark[0]!;
       const bar = mark.closest<HTMLElement>('[data-slot="shell-top-bar"]')!;
-      const style = mark.ownerDocument.defaultView!.getComputedStyle(mark);
-      expect(style.transform, 'Raven mark horizontal reflection').to.equal(
-        'matrix(-1, 0, 0, 1, 0, 0)'
-      );
       assertRavenMarkContrast(mark, bar);
     });
     cy.get('#app-loading-screen').should('have.attr', 'data-state', 'complete');

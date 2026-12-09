@@ -73,7 +73,11 @@
 
 .raven-brand-mark {
   background-color: currentColor;
-  mask: url('/favicon/raven-mark.png') center / contain no-repeat;
+  mask:
+    radial-gradient(circle at 72% 29%, transparent 1px, #000 1.5px),
+    url('/favicon/raven-mark.png') center / contain no-repeat;
+  mask-composite: intersect;
+  transform: scaleX(-1);
 }
 
 #app-loading-logo {
