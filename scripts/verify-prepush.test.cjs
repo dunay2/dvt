@@ -9,7 +9,7 @@
 
   const { buildPrepushPlan, classifyPrepushScope } = require('./local-validation-plan.cjs');
   const { commandLabel } = require('./lib/local-validation-plan-values.cjs');
-  const { main, parseArgs } = require('./verify-prepush.cjs');
+  const { runReleaseReadiness: main, parseArgs } = require('./verify-prepush.cjs');
 
   function stepIds(plan) {
     return plan.map((step) => step.id);
@@ -257,6 +257,8 @@
       members.sort(),
       [
         'scripts/verify-prepush.test.cjs',
+        'scripts/lib/prepush-target.test.cjs',
+        'scripts/verify-develop.test.cjs',
         'scripts/verify-changed.test.cjs',
         'scripts/local-validation-plan.test.cjs',
         'scripts/lib/changed-test-selection.test.cjs',

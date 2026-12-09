@@ -10,6 +10,10 @@ last_reviewed: 2026-11-24
 This guide lists the test and CI capabilities currently implemented in the repository, with the
 canonical command and source file for each one.
 
+The [PR target guide](./pr-preflight-and-ci-triage.md#pull-request-targets)
+distinguishes the DB-free checks for daily integration into `develop` from
+the release controls for `main` described below.
+
 ## Purpose
 
 - Provide a single entry point for engineers who need to know what can be executed locally.
@@ -797,7 +801,7 @@ Command semantics:
   consumers, and user stories are documented in
   [Local Changed Files Gate Component](../architecture/components/ci-governance/local-changed-files-gate-component.md).
 - `pnpm verify:prepush` routes validation through the current changed-file gates; GitHub Issues owns task status.
-- `pnpm verify:prepush` proves local push readiness. It runs changed-file docs,
+- For release promotion, `pnpm verify:prepush` runs changed-file docs,
   markdown, formatting, ARC/QA evidence, fresh feature implementation validation,
   affected tests and applicable ADR-0000 traceability. It admits the complete Web
   browser plan; positively admitted product changes run Vitest plus declared
@@ -805,9 +809,9 @@ Command semantics:
   acceptance. Native/toolchain/unknown inputs keep full local proof. Explicit
   `test:web:changed` still runs both phases. Root type-check, dependency checks,
   global governance maps and verifier self-tests remain full-mode groups.
-- `.husky/pre-push` routes through `pnpm verify:prepush -- --hook` by default
-  and `pnpm verify:prepush -- --full --hook` when `DVT_PREPUSH_STRICT=1`.
-  Only successful outer `pnpm verify:prepush` writes a v2 local `.git` validation
+- The pre-push hook uses the PR destination. On the release route,
+  `DVT_PREPUSH_STRICT=1` requests full verification.
+  Only successful outer release pre-push writes a v2 local `.git` validation
   stamp with `purpose: local-push-readiness` for the current `HEAD`, changed-file
   set, and local diff fingerprint; inner `verify:changed` never writes it.
   the hook skips only when that exact state already passed an equivalent or
@@ -1239,8 +1243,8 @@ Frontend Tests` lane and the manual `Full CI` baseline both set the same web
   when missing. Temporal integration jobs keep shallow checkout because they do
   not compute changed-file diffs.
 
-DB-authoritative implementation mechanization runs locally before merge, not
-against the imported CI database. The exact base/head SHAs, command and result
+DB-authoritative implementation mechanization runs locally before a merge to
+`main`. The exact base/head SHAs, command and result
 are recorded on the PR under the approved
 [single-team validation boundary](../planning/proposals/mandatory/governance-and-docs/feature-mechanization-db-first-read-model-plan-20260605.md#single-team-validation-boundary).
 GitHub does not independently enforce this local control. Repository manifest

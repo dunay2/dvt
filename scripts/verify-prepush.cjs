@@ -9,20 +9,13 @@
 {
   const path = require('node:path');
 
-  const { buildPrepushPlan, classifyPrepushScope } = require('./local-validation-plan.cjs');
-  const { listLocalChangedFiles } = require('./git-local-changes.cjs');
-  const { executeCommandPlan } = require('./lib/local-validation-executor.cjs');
-  const { commandLabel } = require('./lib/local-validation-plan-values.cjs');
-  const {
-    buildPrepushStamp,
-    isPrepushStampValid,
-    readPrepushStamp,
-    writePrepushStamp,
-  } = require('./lib/prepush-validation-stamp.cjs');
+  const { execFileSync } = require('node:child_process');
+  const { resolvePrepushTarget } = require('./lib/prepush-target.cjs');
 
   const repoRoot = path.resolve(__dirname, '..');
 
   function listPrepushChangedFiles(options = {}) {
+    const { listLocalChangedFiles } = require('./git-local-changes.cjs');
     return listLocalChangedFiles({
       ...options,
       repoRootPath: options.repoRootPath || repoRoot,
@@ -31,6 +24,7 @@
   }
 
   function executePrepushPlan(plan, options = {}) {
+    const { executeCommandPlan } = require('./lib/local-validation-executor.cjs');
     return executeCommandPlan(plan, {
       ...options,
       label: 'verify:prepush',
@@ -47,6 +41,7 @@
   }
 
   function printPrepushPlan(changedFiles, scope, plan) {
+    const { commandLabel } = require('./lib/local-validation-plan-values.cjs');
     console.log('[verify:prepush] Local push readiness; hosted merge acceptance remains required.');
     console.log('[verify:prepush] changed files:');
     if (changedFiles.length === 0) {
@@ -68,7 +63,14 @@
     }
   }
 
-  async function main(argv = process.argv.slice(2), options = {}) {
+  async function runReleaseReadiness(argv, options = {}) {
+    const { buildPrepushPlan, classifyPrepushScope } = require('./local-validation-plan.cjs');
+    const {
+      buildPrepushStamp,
+      isPrepushStampValid,
+      readPrepushStamp,
+      writePrepushStamp,
+    } = require('./lib/prepush-validation-stamp.cjs');
     const args = parseArgs(argv);
     const root = options.repoRootPath || repoRoot;
     const changedFiles =
@@ -81,10 +83,12 @@
       stateFingerprint: options.stateFingerprint,
       validationFingerprint: options.validationFingerprint,
     });
-    const readStamp = options.readPrepushStamp || readPrepushStamp;
-    const writeStamp = options.writePrepushStamp || writePrepushStamp;
-    const executePlan = options.executePrepushPlan || executePrepushPlan;
-    const printPlan = options.printPrepushPlan || printPrepushPlan;
+    const {
+      readPrepushStamp: readStamp = readPrepushStamp,
+      writePrepushStamp: writeStamp = writePrepushStamp,
+      executePrepushPlan: executePlan = executePrepushPlan,
+      printPrepushPlan: printPlan = printPrepushPlan,
+    } = options;
 
     printPlan(changedFiles, scope, plan);
     if (isPrepushStampValid(readStamp({ repoRootPath: root }), expectedStamp)) {
@@ -98,6 +102,32 @@
       await executePlan(plan, { repoRootPath: root });
       writeStamp(expectedStamp, { repoRootPath: root });
     }
+    return 0;
+  }
+
+  function runDevelop(base, head) {
+    execFileSync(
+      process.execPath,
+      [path.join(repoRoot, 'scripts/verify-develop.cjs'), base, head],
+      {
+        cwd: repoRoot,
+        stdio: 'inherit',
+      }
+    );
+  }
+
+  async function main(argv = process.argv.slice(2), options = {}) {
+    const target = (options.resolveTarget ?? resolvePrepushTarget)(argv);
+    if (!target) return 0;
+    if (target === 'main') {
+      // The release plan and its receipt must cover the whole promotion frontier.
+      process.env.GIT_BASE = 'refs/remotes/origin/main';
+      delete process.env.GIT_HEAD;
+      return runReleaseReadiness(argv, options);
+    }
+    const base = 'refs/remotes/origin/develop';
+    console.log('[verify:prepush] develop: diff, changed-file formatting and lint.');
+    if (!parseArgs(argv).dryRun) (options.runDevelop ?? runDevelop)(base, 'HEAD');
     return 0;
   }
 
@@ -116,5 +146,6 @@
     listPrepushChangedFiles,
     main,
     parseArgs,
+    runReleaseReadiness,
   };
 }

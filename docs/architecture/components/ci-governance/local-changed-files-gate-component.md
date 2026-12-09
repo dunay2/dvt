@@ -47,7 +47,17 @@ The component does not own:
 
 ## Push Readiness And Merge Acceptance
 
-`verify:prepush` proves local push readiness. It invokes the existing
+`verify:prepush` selects its validation contract by PR destination. For a PR
+to `develop`, the local gate and the hosted `Develop readiness` job both use
+`ValidateChangedFiles` for the committed candidate. They check Git comparison
+evidence, whitespace, formatting and lint. Any reported lint warning fails.
+This path needs neither a database nor feature mechanization. GitHub evaluates
+the proposed merge with the current `develop` base. An integration result is
+valid only for that destination and candidate.
+
+### Release readiness for main
+
+For `main`, `verify:prepush` invokes the existing
 `RunChangedSliceVerification` rail with `--push-readiness`; the plan still owns
 the complete changed-file frontier, static checks, affected tests, applicable
 fresh Planning DB validation and complete browser-plan admission. It does not
@@ -176,7 +186,7 @@ failure or a plan-only comparison is not a successful-path speedup measurement.
 
 ## Hosted CI Tool Contract Ownership
 
-PR Quality and Code Quality previously executed the same complete CI tool
+On release PRs, PR Quality and Code Quality previously executed the same complete CI tool
 catalog for a tooling change. The existing static and executable partitions
 already cover that finite catalog without overlap. The PR adapter can delegate
 that complete step to Code Quality; it does not reduce the catalog or claim that
@@ -272,7 +282,7 @@ base/head Planning DB proof; a delegated plan is not acceptance evidence.
 - `verify:changed` is an iteration helper, not a replacement for the full
   `verify:prepush` closeout gate.
 - Any skipped full-scan behavior must remain covered by `verify:prepush`.
-- Governance and feature-mechanization admission precede the complete changed-file
+- On the release route, governance and feature-mechanization admission precede the complete changed-file
   lint/format check. That check runs once before every affected test step, including
   provider and browser acceptance; the forbidden-tracked-file check remains last.
 - Reordering validation does not change the selected commands, their arguments,
@@ -717,6 +727,8 @@ or the Prettier gate disappear.
 
 ## User Stories
 
+The governance and feature-ownership scenarios below exercise the release route.
+
 | Story            | Scenario                                                   | Acceptance criteria                                                                  | Negative coverage                                                            |
 | ---------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
 | `US-CI-LCFG-001` | As an agent, I create a new source file before committing. | `verify:prepush` sees the untracked file and validates governance/feature ownership. | The gate fails if the file is outside `allowedImplementationSurfaces`.       |
@@ -772,7 +784,7 @@ are governed by issue #3004; this correction does not close its global scope.
   no-stamp integration coverage.
 - `pnpm docs:feature-mechanization:implementation` proves changed files stay
   inside planned implementation rails.
-- `pnpm verify:prepush` proves the full local readiness gate.
+- `pnpm verify:prepush` proves local readiness for the selected destination.
 
 ## Mature-System Comparison
 

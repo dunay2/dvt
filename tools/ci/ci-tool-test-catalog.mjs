@@ -73,6 +73,7 @@ export const EXECUTABLE_CI_TOOL_TESTS = Object.freeze([
   'tools/ci/test-suite-outcome.test.mjs',
   'tools/ci/web-canvas-nightly.test.mjs',
   'tools/ci/web-network-diagnostics.test.mjs',
+  'tools/ci/workflow-contracts/branch-target-routing.test.mjs',
   'tools/ci/workflow-pattern-parity.test.mjs',
 ]);
 

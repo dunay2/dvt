@@ -7,7 +7,6 @@ const { spawnSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const { listLocalChangedFiles } = require('./git-local-changes.cjs');
-const { reportChangedWebDuplication } = require('./web-code-duplication.cjs');
 
 const DEFAULT_BATCH_SIZE = 40;
 const repoRoot = path.resolve(__dirname, '..');
@@ -51,38 +50,33 @@ function chunk(items, size) {
   return out;
 }
 
+function processStatus(result) {
+  if (result.error) {
+    console.error(result.error.message);
+    return 1;
+  }
+  return result.status ?? 1;
+}
+
+function checkBatch(runner, baseArgs, batch, label) {
+  const result = runner([...baseArgs, ...batch]);
+  if (result.error?.code !== 'EINVAL' || batch.length === 1) return processStatus(result);
+  for (const file of batch) {
+    console.log(`Checking ${label} (single-file fallback): ${file}`);
+    const status = processStatus(runner([...baseArgs, file]));
+    if (status !== 0) return status;
+  }
+  return 0;
+}
+
 function runToolBatched(runner, baseArgs, files, label) {
   const groups = chunk(files, DEFAULT_BATCH_SIZE);
-
-  for (let i = 0; i < groups.length; i += 1) {
-    const batch = groups[i];
-    const args = [...baseArgs, ...batch];
+  for (const [i, batch] of groups.entries()) {
     const prefix = groups.length > 1 ? ` (${i + 1}/${groups.length})` : '';
     console.log(`Checking ${label}${prefix}...`);
-
-    const res = runner(args);
-
-    if (res.error) {
-      if (res.error.code === 'EINVAL' && batch.length > 1) {
-        for (const singleFile of batch) {
-          console.log(`Checking ${label} (single-file fallback): ${singleFile}`);
-          const singleRes = runner([...baseArgs, singleFile]);
-          if (singleRes.error) {
-            console.error(singleRes.error.message);
-            return 1;
-          }
-          if (singleRes.status !== 0) return singleRes.status || 1;
-        }
-        continue;
-      }
-
-      console.error(res.error.message);
-      return 1;
-    }
-
-    if (res.status !== 0) return res.status || 1;
+    const status = checkBatch(runner, baseArgs, batch, label);
+    if (status !== 0) return status;
   }
-
   return 0;
 }
 
@@ -115,42 +109,38 @@ async function runEslint(files, options = {}) {
   }
 }
 
-async function main() {
-  const changed = listLocalChangedFiles({ repoRootPath: repoRoot });
+async function checkFormattingAndLint(changed) {
   if (changed.length === 0) {
     console.log('No changed files detected. Skipping format/lint checks.');
     return 0;
   }
 
-  const prettierFiles = changed.filter((f) => /\.(ts|tsx|js|cjs|mjs|json|md|yml|yaml)$/.test(f));
-  const eslintFiles = changed
-    .filter((f) => /\.(ts|tsx|js|cjs|mjs)$/.test(f))
-    // Declaration files and packages/frontend are outside this ESLint project.
-    .filter((f) => !f.endsWith('.d.ts') && !f.startsWith('packages/frontend/'));
+  const existing = changed.filter((file) => fs.existsSync(path.join(repoRoot, file)));
+  const prettierFiles = existing.filter((file) =>
+    /\.(ts|tsx|js|cjs|mjs|json|md|yml|yaml)$/.test(file)
+  );
+  const status = runToolBatched(
+    (args) => runNodeCli('Prettier', PRETTIER_CLI, args),
+    ['--check', '--end-of-line', 'auto', '--'],
+    prettierFiles,
+    'Prettier files'
+  );
+  if (status !== 0) return status;
 
-  // Deleted files are in the diff but cannot be passed to format or lint tools.
-  const existingPrettierFiles = prettierFiles.filter((f) => fs.existsSync(path.join(repoRoot, f)));
-  const existingEslintFiles = eslintFiles.filter((f) => fs.existsSync(path.join(repoRoot, f)));
+  // Declaration files and packages/frontend are outside this ESLint project.
+  const eslintFiles = existing
+    .filter((file) => /\.(ts|tsx|js|cjs|mjs)$/.test(file))
+    .filter((file) => !file.endsWith('.d.ts') && !file.startsWith('packages/frontend/'));
+  if (!eslintFiles.length) return 0;
+  console.log('Running ESLint on changed files:', eslintFiles.join('\n'));
+  return runEslint(eslintFiles);
+}
 
-  if (existingPrettierFiles.length) {
-    console.log('Running Prettier check on changed files:');
-    console.log(existingPrettierFiles.join('\n'));
-    const status = runToolBatched(
-      (args) => runNodeCli('Prettier', PRETTIER_CLI, args),
-      ['--check', '--end-of-line', 'auto'],
-      existingPrettierFiles,
-      'Prettier files'
-    );
-    if (status !== 0) return status;
-  }
-
-  if (existingEslintFiles.length) {
-    console.log('Running ESLint on changed files:');
-    console.log(existingEslintFiles.join('\n'));
-    const status = await runEslint(existingEslintFiles);
-    if (status !== 0) return status;
-  }
-
+async function main() {
+  const changed = listLocalChangedFiles({ repoRootPath: repoRoot });
+  const status = await checkFormattingAndLint(changed);
+  if (status !== 0) return status;
+  const { reportChangedWebDuplication } = require('./web-code-duplication.cjs');
   const duplicationStatus = reportChangedWebDuplication(changed);
   if (duplicationStatus !== 0) return duplicationStatus;
 
@@ -169,4 +159,4 @@ if (require.main === module) {
     });
 }
 
-module.exports = { main, runEslint };
+module.exports = { checkFormattingAndLint, main, runEslint };

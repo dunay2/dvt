@@ -207,14 +207,17 @@ authority; it neither reconstructs authority from Git nor weakens freshness.
 
 The approved single-team posture in
 [#2957](https://github.com/dunay2/dvt/issues/2957#issuecomment-5777984750) keeps
-Planning DB local and authoritative. Before merge, the operator runs
+Planning DB local and authoritative. PRs to the shared `develop` branch
+use DB-free checks locally and in GitHub Actions. Before a merge to `main`,
+the operator runs
 `pnpm docs:feature-mechanization:implementation` against that existing DB with
 explicit `GIT_BASE` and `GIT_HEAD` commit SHAs and a clean worktree. The PR must
 record those SHAs, command and result. A changed candidate or comparison base
-requires revalidation. An unavailable DB or invalid Git evidence blocks local
-acceptance; a cached pre-push stamp alone is not fresh DB evidence.
+requires revalidation. An unavailable DB or invalid Git evidence blocks
+release acceptance. A promotion from `develop` covers the entire diff
+against `main`, including changes already integrated on `develop`.
 
-CI validates repository manifests, tests, lint, types and its other governed
+Release CI validates repository manifests, tests, lint, types and its other governed
 checks. It does not invoke DB-authoritative implementation validation or claim
 that imported repository evidence restores DB-authored decisions. Disposable
 DB preparation remains only for other checks that require repository-derived

@@ -153,15 +153,22 @@ At minimum, this means:
 - `pnpm verify:prepush` before claiming the slice is ready, unless the user
   explicitly limits validation and that limit is reported
 
-`verify:prepush` establishes local push readiness. For positively admitted Web
-product changes it admits the complete browser plan, runs affected Vitest and
-retains the selected declared host-specific browser proof. Native infrastructure,
-toolchain or unclassified companions retain complete local execution. Explicit
-`test:web:changed` remains complete. The local receipt never attests hosted
-acceptance: integration requires a non-draft PR, successful required checks for
-the current candidate SHA and fresh Planning DB implementation evidence for the
-exact base/head. A branch push, diagnostic `pr:checks` summary or skipped required
-aggregate cannot satisfy that boundary. See the Local Changed Files Gate contract.
+Use the [PR preflight guide](docs/guides/pr-preflight-and-ci-triage.md#pull-request-targets)
+to select the PR destination for local readiness. The pre-push hook stays enabled.
+
+- Daily integration targets the shared `develop` branch. Both local readiness
+  and GitHub check the candidate diff, formatting and lint without connecting
+  to a database or running feature mechanization. Require a successful
+  `Develop readiness` result for the current candidate before merge.
+- Release promotion targets `main`. Apply its governed pre-push plan, including
+  the selected native and browser proof. Require the current candidate's
+  hosted release checks and fresh local Planning DB implementation evidence
+  for its exact base and head. A successful develop check proves only daily
+  integration readiness.
+
+Merge through a non-draft PR. See the
+[Local Changed Files Gate](docs/architecture/components/ci-governance/local-changed-files-gate-component.md#push-readiness-and-merge-acceptance)
+for the evidence owned by each route.
 
 ## Prettier Pre-Commit Behaviour
 
@@ -328,14 +335,15 @@ pnpm pr:validate-title "<title>"
 This runs the same canonical validator used by the CI title check. A failed
 validation here means a failed CI check — fix the title before creating the PR.
 
-**Full PR creation sequence:**
+**PR creation sequence** (set the branch destination as described in the
+preflight guide before the first push):
 
 ```bash
 git add <intended files>
 pnpm commit <type> <scope> "<Subject>"
-pnpm verify:prepush
+pnpm verify:prepush -- --base <develop-or-main>
 pnpm pr:validate-title "<title>"
-gh pr create --title "<title>" --body "..."
+gh pr create --base <develop-or-main> --title "<title>" --body "..."
 ```
 
 Use `gh pr create` with an explicit `--body`. Never open a PR with an empty or one-line description.

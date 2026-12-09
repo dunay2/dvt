@@ -18,7 +18,7 @@ const {
   readPrepushStamp,
   validationLevelSatisfies,
 } = require('./prepush-validation-stamp.cjs');
-const { main } = require('../verify-prepush.cjs');
+const { runReleaseReadiness: main } = require('../verify-prepush.cjs');
 
 test('prepush validation stamp skips only equivalent or stronger validation', () => {
   const changedFiles = ['apps/web/src/app/AppProviders.tsx'];
