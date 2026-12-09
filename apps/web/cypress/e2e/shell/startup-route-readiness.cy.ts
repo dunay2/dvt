@@ -157,8 +157,10 @@ describe('Startup route readiness', () => {
     cy.get('[data-slot="shell-brand-identity"] .raven-brand-mark').should(($mark) => {
       const mark = $mark[0]!;
       const bar = mark.closest<HTMLElement>('[data-slot="shell-top-bar"]')!;
-      const inset = mark.getBoundingClientRect().left - bar.getBoundingClientRect().left;
-      expect(inset, 'Raven mark left inset in the header').to.be.within(0, 12);
+      const style = mark.ownerDocument.defaultView!.getComputedStyle(mark);
+      expect(style.transform, 'Raven mark horizontal reflection').to.equal(
+        'matrix(-1, 0, 0, 1, 0, 0)'
+      );
       assertRavenMarkContrast(mark, bar);
     });
     cy.get('#app-loading-screen').should('have.attr', 'data-state', 'complete');
