@@ -1,5 +1,5 @@
 /*
- * Owned concern: style the critical HTML startup surface independently of React.
+ * Owned concern: style the critical HTML startup surface and the shared Raven mark.
  * Reason: this unlayered public stylesheet retains the existing appearance and
  * loads through HTML before modules, without inline CSS or a second JS owner.
  */
@@ -70,6 +70,12 @@
   font-size: 0.88rem;
   font-weight: 700;
 }
+
+.raven-brand-mark {
+  background-color: currentColor;
+  mask: url('/favicon/raven-mark.png') center / contain no-repeat;
+}
+
 #app-loading-logo {
   width: 28px;
   height: 28px;

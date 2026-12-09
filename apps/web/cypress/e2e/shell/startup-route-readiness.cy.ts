@@ -10,6 +10,30 @@ import {
 
 const tabSizes = ['16x16', '32x32', '48x48'];
 
+function relativeLuminance(context: CanvasRenderingContext2D, color: string): number {
+  context.fillStyle = color;
+  context.fillRect(0, 0, 1, 1);
+  const rgba = context.getImageData(0, 0, 1, 1).data;
+  const [red, green, blue] = Array.from(rgba.slice(0, 3), (channel) => {
+    const srgb = channel / 255;
+    return srgb <= 0.04045 ? srgb / 12.92 : ((srgb + 0.055) / 1.055) ** 2.4;
+  });
+  return red! * 0.2126 + green! * 0.7152 + blue! * 0.0722;
+}
+
+function assertRavenMarkContrast(mark: HTMLElement, surface: HTMLElement): void {
+  const { ownerDocument } = mark;
+  const window = ownerDocument.defaultView!;
+  const markStyle = window.getComputedStyle(mark);
+  expect(markStyle.maskImage).to.include('/favicon/raven-mark.png');
+  const context = ownerDocument.createElement('canvas').getContext('2d')!;
+  const foreground = relativeLuminance(context, markStyle.backgroundColor);
+  const background = relativeLuminance(context, window.getComputedStyle(surface).backgroundColor);
+  const contrast =
+    (Math.max(foreground, background) + 0.05) / (Math.min(foreground, background) + 0.05);
+  expect(contrast, 'Raven mark contrast against its rendered surface').to.be.at.least(4.5);
+}
+
 function assertRavenIco(url: string): void {
   cy.request<string>({ url, encoding: 'binary' }).then(({ body, headers }) => {
     expect(headers['content-type']).to.include('image/x-icon');
@@ -68,9 +92,6 @@ describe('Startup route readiness', () => {
       expect(
         document.querySelector<HTMLLinkElement>('link[rel="apple-touch-icon"]')?.href
       ).to.include('/favicon/raven-maskable-192.png');
-      expect(document.querySelector<HTMLImageElement>('#app-loading-logo')?.src).to.include(
-        '/favicon/raven-mark.png'
-      );
       expect(document.querySelector<HTMLLinkElement>('link[rel="manifest"]')?.href).to.include(
         '/favicon/site.webmanifest'
       );
@@ -113,6 +134,10 @@ describe('Startup route readiness', () => {
     const releaseCapabilities = visitCanvasWithPendingCapabilities();
 
     cy.get('#app-loading-screen').should('be.visible');
+    cy.get('#app-loading-logo').should(($mark) => {
+      const mark = $mark[0]!;
+      assertRavenMarkContrast(mark, mark.closest<HTMLElement>('#app-loading-status')!);
+    });
     cy.get('#app-loading-screen').should('not.have.attr', 'data-state', 'complete');
     cy.contains('Preparing initial route').should('be.visible');
     cy.contains(/2\/5 startup checks settled|2\/5 comprobaciones de arranque resueltas/).should(
@@ -129,10 +154,9 @@ describe('Startup route readiness', () => {
 
     waitForE2eApiCall('/workspace/graph/draft', 'GET');
     cy.contains('Sales canvas').should('be.visible');
-    cy.get('[data-slot="shell-brand-identity"] img').should(($mark) => {
-      const mark = $mark[0] as HTMLImageElement;
-      expect(new URL(mark.src).pathname).to.equal('/favicon/raven-mark.png');
-      expect(mark.naturalWidth).to.equal(64);
+    cy.get('[data-slot="shell-brand-identity"] .raven-brand-mark').should(($mark) => {
+      const mark = $mark[0]!;
+      assertRavenMarkContrast(mark, mark.closest<HTMLElement>('[data-slot="shell-top-bar"]')!);
     });
     cy.get('#app-loading-screen').should('have.attr', 'data-state', 'complete');
     cy.get('#app-loading-screen').should('not.be.visible');
