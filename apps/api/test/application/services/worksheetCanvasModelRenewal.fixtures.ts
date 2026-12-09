@@ -3,7 +3,11 @@ import {
   WorksheetCanvasModelObservationSchema,
   WorksheetCanvasModelRequestSchema,
   WorkspaceDbtModelOutputObservationSchema,
+  type WorksheetCanvasModelObservation,
+  type WorksheetCanvasModelRequest,
+  type WorkspaceDbtModelOutputObservation,
   type WorkspaceDbtModelReference,
+  type WorkspaceGraphAuthoringNode,
 } from '@dvt/contracts';
 import { sha256HexUtf8 } from '@dvt/crypto';
 import { renderPostgresAst } from '@dvt/postgres-projection';
@@ -12,9 +16,23 @@ import { parsePostgresTransformSqlStructure } from '../../../src/application/ser
 import { appendWorksheetFileModel } from '../../../src/application/services/worksheetCanvasFileModel.js';
 
 import { fixture, node, reference } from './dbtModelProducer.fixtures.js';
-import { worksheetCanvasHarness } from './worksheetCanvasModel.fixtures.js';
+import {
+  worksheetCanvasHarness,
+  type WorksheetCanvasHarness,
+} from './worksheetCanvasModel.fixtures.js';
 
-export async function worksheetRenewalHarness() {
+type WorksheetRenewalHarness = {
+  h: WorksheetCanvasHarness;
+  file: ReturnType<typeof fixture>;
+  input: WorksheetCanvasModelRequest;
+  selection: Extract<WorksheetCanvasModelObservation, { kind: 'dbt-model' }>;
+  retained: ReturnType<typeof appendWorksheetFileModel>;
+  instances: WorkspaceGraphAuthoringNode[];
+  previous: WorkspaceDbtModelOutputObservation;
+  current: WorkspaceDbtModelReference;
+};
+
+export async function worksheetRenewalHarness(): Promise<WorksheetRenewalHarness> {
   const h = worksheetCanvasHarness();
   const declared: WorkspaceDbtModelReference = {
     ...reference,
