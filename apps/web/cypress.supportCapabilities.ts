@@ -101,6 +101,7 @@ export const SUPPORT_CAPABILITIES: Readonly<Record<string, BrowserCoverage>> = {
   'apps/web/src/app/views/sql/SqlWorksheetOutputPanel.tsx': WORKSHEET_CONSUMER,
   'apps/web/src/app/views/sql/SqlWorksheetNotices.tsx': WORKSHEET_CONSUMER,
   'apps/web/src/app/views/sql/SqlWorksheet.module.css': WORKSHEET_CONSUMER,
+  'apps/web/src/app/views/sql/SqlWorksheetOutput.module.css': WORKSHEET_CONSUMER,
   'apps/web/src/app/views/sql/SqlWorksheetToolbar.tsx': WORKSHEET_CONSUMER,
   'apps/web/src/app/views/sql/SqlWorksheetMonaco.tsx': WORKSHEET_CONSUMER,
   'apps/web/src/app/views/sql/SqlWorksheetExplorer.tsx': WORKSHEET_CONSUMER,
