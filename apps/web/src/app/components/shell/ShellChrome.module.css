@@ -158,7 +158,6 @@ Owned concern: own shell top-bar and application-menu appearance without route o
   width: 1.5rem;
   height: 1.5rem;
   flex-shrink: 0;
-  transform: scaleX(-1);
 }
 
 @media (hover: hover) {
