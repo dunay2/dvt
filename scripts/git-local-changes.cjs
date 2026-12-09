@@ -198,11 +198,11 @@ function listCommittedChangedFiles(options = {}) {
   }
 
   const mergeBaseArgs = withPathspec(
-    ['diff', '--name-only', `--diff-filter=${diffFilter}`, `${baseRef}...${headRef}`],
+    ['diff', '--name-only', '-z', `--diff-filter=${diffFilter}`, `${baseRef}...${headRef}`],
     pathspecs
   );
   const directTreeArgs = withPathspec(
-    ['diff', '--name-only', `--diff-filter=${diffFilter}`, baseRef, headRef],
+    ['diff', '--name-only', '-z', `--diff-filter=${diffFilter}`, baseRef, headRef],
     pathspecs
   );
 

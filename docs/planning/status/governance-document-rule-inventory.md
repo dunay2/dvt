@@ -49,19 +49,19 @@ There is no intermediate planning authority. Local lane files, workboards,
 open-task routes, task rows in Planning DB, and DB-to-GitHub task projections
 are retired and MUST NOT be recreated.
 
-DB-authoritative implementation validation follows the approved
+Release promotion to `main` follows the approved
 [single-team local acceptance boundary](../proposals/mandatory/governance-and-docs/feature-mechanization-db-first-read-model-plan-20260605.md#single-team-validation-boundary).
-Planning DB remains authoritative; GitHub CI does not independently enforce that
-local check. Its result must be recorded for the exact base/head before merge.
+The operator records Planning DB implementation evidence for the exact release
+base and head before merge. Daily integration into the single `develop` branch
+runs independently of Planning DB and feature mechanization, locally and in CI.
 
 `verify:prepush` establishes local push readiness under the
 [Local Changed Files Gate](../../architecture/components/ci-governance/local-changed-files-gate-component.md#push-readiness-and-merge-acceptance).
-Its receipt does not attest hosted browser acceptance. Merge acceptance requires
-a non-draft PR, successful required results for the current candidate SHA and
-fresh local implementation validation for the exact base/head. Declared native
-host proof remains local when selected; native infrastructure, toolchain and
-unknown companions retain complete execution. Diagnostic summaries and skipped
-required aggregates do not establish acceptance.
+Require a non-draft PR and successful required checks for the current candidate.
+`develop` requires `Develop readiness`. `main` requires its release checks and
+the fresh local DB evidence above. The
+[preflight guide](../../guides/pr-preflight-and-ci-triage.md#pull-request-targets)
+describes the two destinations and the evidence to record.
 
 ## Governance Layers
 

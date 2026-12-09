@@ -3,7 +3,7 @@ name: Develop CI
 on:
   pull_request:
     branches: [develop]
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review, edited]
 
 permissions:
   contents: read
@@ -28,22 +28,15 @@ jobs:
           persist-credentials: false
 
       - name: Check candidate diff
-        run: |
-          git merge-base --is-ancestor "$GIT_BASE" "$GIT_HEAD"
-          git diff --check "$GIT_BASE" "$GIT_HEAD" --
+        run: git diff --check "$GIT_BASE" "$GIT_HEAD" --
 
       - name: Set up Node and pnpm
         uses: ./.github/actions/setup-node-pnpm
+        env:
+          CYPRESS_INSTALL_BINARY: '0'
         with:
           cache-turbo: 'false'
+          install-args: --frozen-lockfile --prefer-offline --filter=dvt --filter="[$GIT_BASE]..."
 
-      - name: Build changed-file validator dependency
-        run: pnpm --filter @dvt/crypto build
-
-      - name: Check formatting and lint for changed files
-        run: node scripts/check-changed.cjs
-
-      - name: Check static CI contracts
-        run: |
-          node --test tools/ci/workflow-contracts/branch-target-routing.test.mjs
-          node tools/ci/ci-tool-test-suite.mjs static
+      - name: Validate changed files
+        run: node scripts/verify-develop.cjs "$GIT_BASE" "$GIT_HEAD"

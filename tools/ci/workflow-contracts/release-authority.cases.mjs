@@ -9,17 +9,14 @@ import yaml from 'js-yaml';
 import { assertWorkflowContains } from './assertions.mjs';
 import { pinnedActionReferences } from './action-pins.mjs';
 
-test('release generation and candidate admission have one trusted owner each', () => {
-  const releaseWorkflow = readFileSync('.github/workflows/release.yml', 'utf8');
-  const prQualityWorkflow = readFileSync('.github/workflows/pr-quality-gate.yml', 'utf8');
-  const integrityWorkflow = readFileSync(
-    '.github/workflows/release-candidate-integrity.yml',
-    'utf8'
-  );
-  const release = yaml.load(releaseWorkflow);
-  const prQuality = yaml.load(prQualityWorkflow);
-  const integrity = yaml.load(integrityWorkflow);
+const releaseWorkflow = readFileSync('.github/workflows/release.yml', 'utf8');
+const prQualityWorkflow = readFileSync('.github/workflows/pr-quality-gate.yml', 'utf8');
+const integrityWorkflow = readFileSync('.github/workflows/release-candidate-integrity.yml', 'utf8');
+const release = yaml.load(releaseWorkflow);
+const prQuality = yaml.load(prQualityWorkflow);
+const integrity = yaml.load(integrityWorkflow);
 
+test('release generation uses one trusted owner and its dedicated credential', () => {
   assert.equal(
     pinnedActionReferences(releaseWorkflow, 'googleapis/release-please-action').length,
     1
@@ -45,12 +42,15 @@ test('release generation and candidate admission have one trusted owner each', (
   assert.equal(release.on.workflow_dispatch, undefined);
   assert.equal(Object.keys(release.jobs).length, 1);
   assert.doesNotMatch(releaseWorkflow, /actions\/checkout|checks:\s*write|candidate_validation/u);
+});
 
+test('candidate admission listens to release PR updates on trusted code', () => {
   assert.deepEqual(integrity.on.pull_request_target.types, [
     'opened',
     'synchronize',
     'reopened',
     'ready_for_review',
+    'edited',
   ]);
   assert.deepEqual(integrity.permissions, { contents: 'read' });
   assert.deepEqual(Object.keys(integrity.jobs), [
@@ -62,6 +62,9 @@ test('release generation and candidate admission have one trusted owner each', (
   assert.deepEqual(integrity.jobs.classify_release_candidate_authority.permissions, {
     contents: 'read',
   });
+});
+
+test('candidate assessment and completion share the trusted classification', () => {
   assert.equal(
     integrity.jobs.begin_release_candidate_integrity.needs,
     'classify_release_candidate_authority'
@@ -79,6 +82,9 @@ test('release generation and candidate admission have one trusted owner each', (
     'begin_release_candidate_integrity',
     'assess_release_candidate_integrity',
   ]);
+});
+
+test('candidate check publications identify the classified revision', () => {
   const beginPublication = integrity.jobs.begin_release_candidate_integrity.steps.find(
     (step) => step.id === 'publish'
   );
@@ -101,6 +107,9 @@ test('release generation and candidate admission have one trusted owner each', (
     /needs\.assess_release_candidate_integrity\.result == 'success'/u
   );
   assert.match(String(assessmentEnforcement.if), /assessmentDisposition != 'not_applicable'/u);
+});
+
+test('only check publication can write checks', () => {
   assert.deepEqual(integrity.jobs.begin_release_candidate_integrity.permissions, {
     contents: 'read',
     checks: 'write',
@@ -123,6 +132,9 @@ test('release generation and candidate admission have one trusted owner each', (
     contents: 'read',
     checks: 'write',
   });
+});
+
+test('the published integrity check has a unique name', () => {
   assert.notEqual(
     integrity.jobs.begin_release_candidate_integrity.name,
     'Release candidate integrity'
@@ -135,6 +147,9 @@ test('release generation and candidate admission have one trusted owner each', (
     integrity.jobs.complete_release_candidate_integrity.name,
     'Release candidate integrity'
   );
+});
+
+test('candidate evaluation consumes trusted code and exact GitHub revisions', () => {
   assertWorkflowContains(integrityWorkflow, 'github.event.pull_request.base.sha');
   assertWorkflowContains(integrityWorkflow, 'github.event.pull_request.head.sha');
   assertWorkflowContains(integrityWorkflow, 'github.event.pull_request.merge_commit_sha');
@@ -154,7 +169,9 @@ test('release generation and candidate admission have one trusted owner each', (
   assert.doesNotMatch(integrityWorkflow, /name:\s*Classify pull request authority/u);
   assert.doesNotMatch(integrityWorkflow, /if \[\[ "\$HEAD_REF"/u);
   assert.doesNotMatch(integrityWorkflow, /pnpm\s+--dir\s+candidate/u);
+});
 
+test('PR quality reads metadata and delegates release authority', () => {
   assert.equal(prQuality.permissions['pull-requests'], 'read');
   assert.equal(prQuality.jobs['release-candidate-integrity'], undefined);
   assert.equal(

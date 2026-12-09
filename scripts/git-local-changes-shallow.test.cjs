@@ -20,8 +20,8 @@ test('listCommittedChangedFiles falls back to direct tree diff when merge-base d
   });
 
   assert.deepEqual(calls, [
-    'diff --name-only --diff-filter=AR base-sha...merge-sha',
-    'diff --name-only --diff-filter=AR base-sha merge-sha',
+    'diff --name-only -z --diff-filter=AR base-sha...merge-sha',
+    'diff --name-only -z --diff-filter=AR base-sha merge-sha',
   ]);
   assert.deepEqual(changedFiles, ['buzon/new.md', 'docs/changed.md']);
 });

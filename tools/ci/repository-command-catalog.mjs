@@ -168,12 +168,12 @@ const SCRIPT_FILE_RULES = [
   [/^scripts\/lib\/feature-mechanization-git-fixture\.cjs$/u, 'test-tooling'],
   [/^scripts\/lib\/risk-document-records\.cjs$/u, 'docs-governance'],
   [
-    /^scripts\/lib\/(changed-test-selection|hosted-ci-tool-ownership|local-web-validation-policy|local-test-coverage|local-test-membership|local-validation-(plan-values|executor)|prepush-validation-stamp)\.cjs$/u,
+    /^scripts\/lib\/(changed-test-selection|hosted-ci-tool-ownership|local-web-validation-policy|local-test-coverage|local-test-membership|local-validation-(plan-values|executor)|prepush-target|prepush-validation-stamp)\.cjs$/u,
     'developer-workflow',
   ],
   [/^tools\/docs\/.+\.ts$/u, 'docs-governance'],
   [
-    /^scripts\/(ai-preflight|closeout-changed|commit|fix-changed|format-markdown-changed|git-local-changes|lib\/git-repository-environment|local-validation-plan|pr-closeout|run-determinism-precommit|setup-git-hooks|validate-pr-title|verify-changed|verify-prepush)\.cjs$/u,
+    /^scripts\/(ai-preflight|closeout-changed|commit|fix-changed|format-markdown-changed|git-local-changes|lib\/git-repository-environment|local-validation-plan|pr-closeout|run-determinism-precommit|setup-git-hooks|validate-pr-title|verify-changed|verify-develop|verify-prepush)\.cjs$/u,
     'developer-workflow',
   ],
   [
@@ -236,48 +236,25 @@ function firstMatchingDomain(rules, value) {
   return rules.find(([pattern]) => pattern.test(value))?.[1];
 }
 
+const REFERENCED_DOMAIN_PRIORITY = [
+  'unknown',
+  'runtime-root',
+  'runtime-capability',
+  'contracts',
+  'planning-db',
+  'docs-governance',
+  'release-ops',
+  'ci-tooling',
+  'developer-workflow',
+  'test-tooling',
+  'dev-local',
+];
+
 function classifyCommandByReferencedFiles(command) {
-  const referencedFiles = extractReferencedCommandFiles(command);
-  if (referencedFiles.length === 0) {
-    return undefined;
-  }
-
-  const fileClasses = referencedFiles.map((filePath) => classifyScriptFilePath(filePath));
-  if (fileClasses.some(({ domain }) => domain === 'unknown')) {
-    return 'unknown';
-  }
-  if (fileClasses.some(({ runtimeFanout }) => runtimeFanout)) {
-    return 'runtime-root';
-  }
-  if (fileClasses.some(({ domain }) => domain === 'runtime-capability')) {
-    return 'runtime-capability';
-  }
-  if (fileClasses.some(({ domain }) => domain === 'contracts')) {
-    return 'contracts';
-  }
-  if (fileClasses.some(({ domain }) => domain === 'planning-db')) {
-    return 'planning-db';
-  }
-  if (fileClasses.some(({ domain }) => domain === 'docs-governance')) {
-    return 'docs-governance';
-  }
-  if (fileClasses.some(({ domain }) => domain === 'release-ops')) {
-    return 'release-ops';
-  }
-  if (fileClasses.some(({ domain }) => domain === 'ci-tooling')) {
-    return 'ci-tooling';
-  }
-  if (fileClasses.some(({ domain }) => domain === 'developer-workflow')) {
-    return 'developer-workflow';
-  }
-  if (fileClasses.some(({ domain }) => domain === 'test-tooling')) {
-    return 'test-tooling';
-  }
-  if (fileClasses.some(({ domain }) => domain === 'dev-local')) {
-    return 'dev-local';
-  }
-
-  return undefined;
+  const domains = new Set(
+    extractReferencedCommandFiles(command).map((file) => classifyScriptFilePath(file).domain)
+  );
+  return REFERENCED_DOMAIN_PRIORITY.find((domain) => domains.has(domain));
 }
 
 export function classifyPackageScriptCommand(name, command = '') {
@@ -404,7 +381,9 @@ export function assertRepositoryCommandCatalogCoverage(catalog) {
       .map((filePath) => `${name} -> ${filePath}`)
   );
 
-  if (unknownPackageScripts.length > 0 || unknownFiles.length > 0 || unknownReferences.length > 0) {
+  if (
+    [unknownPackageScripts, unknownFiles, unknownReferences].some((entries) => entries.length > 0)
+  ) {
     throw new Error(
       [
         'Repository command catalog has unclassified entries.',

@@ -13,7 +13,7 @@ import {
 } from './assertions.mjs';
 
 const DRAFT_AWARE_PR_TYPES =
-  'types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]';
+  'types: [opened, synchronize, reopened, ready_for_review, converted_to_draft, edited]';
 
 test('Turbo cache uses a fresh writer key and a stable per-producer restore prefix', () => {
   const action = yaml.load(readFileSync('.github/actions/setup-node-pnpm/action.yml', 'utf8'));

@@ -2,7 +2,7 @@
 title: PR Preflight And CI Triage
 status: Active
 owner: Product / Architecture / Delivery / Docs
-last_reviewed: 2026-09-17
+last_reviewed: 2026-12-09
 ---
 
 # PR Preflight And CI Triage
@@ -24,56 +24,75 @@ Use this guide for implementation slices and PR-green recovery work.
 
 ### Pull request targets
 
-Use `develop` for daily integration and `main` for release promotion. Keep
-`main` as the default branch and the target of Release Please. The branch
-rules require a fast status on `develop` and the existing seven release
-statuses on `main`.
-
-`Develop readiness` checks the candidate's actual merge diff for whitespace,
-changed-file lint and formatting, and the repository's static CI tool
-contracts. Its single job reuses the pinned Node and pnpm setup and the pnpm
-store. It builds only the changed-file validator's crypto dependency and
-cancels superseded runs. It runs on PRs to `develop`, including drafts, without
-a path filter. A push to either long-lived branch does not run this PR-only job.
-
-Release PRs to `main` run the required Code Quality, Test Suite, Contracts,
-CodeQL, Dependency Review, PR Quality and Release Candidate Integrity
-checks. Their existing affected-scope rules and required aggregates continue
-to own package, browser, provider, and contract evidence. The seven required
-GitHub contexts for release are preserved.
-
-Promote `develop` through a PR to `main`. Once it is squashed and published,
-open the synchronization PR from `main` back to `develop` and use a merge
-commit. That commit retains the new release SHA as an ancestor of `develop`
-so the next promotion starts at the latest release. Do the same for fixes
-merged straight to `main`. Enable merge commits at the repository level to
-support synchronization, allow them in the `develop` ruleset, and keep the
-`main` ruleset squash-only.
+There is one shared `develop` branch for daily integration. Changes reach
+`main`, the default branch and Release Please target, through a promotion PR.
 
 ```mermaid
 flowchart LR
-  Feature[Feature branch] --> Fast[PR to develop and Develop readiness]
-  Fast --> Develop[develop]
-  Develop --> Strict[PR to main and seven required statuses]
-  Strict --> Main[main and Release Please]
+  Feature[Working branch] --> Fast[PR to develop]
+  Fast -->|Develop readiness| Develop[develop]
+  Develop --> Strict[PR to main with exact base/head DB evidence]
+  Strict -->|Seven release checks| Main[main and Release Please]
   Main --> Sync[PR back to develop with a merge commit]
   Sync --> Develop
 ```
 
-The routing cut in [#4076](https://github.com/dunay2/dvt/issues/4076) reuses the
-existing `ValidateChangedFiles` command and `ClassifyChangedCiScope` query.
-The branch contract rejects broadening the fast PR trigger, removing a
-release check, or running a release workflow for a PR to `develop`. The
-fast hosted receipt does not establish release acceptance or replace the
-ordinary local pre-push gate.
+#### Integrate into develop
 
-### Validate the selected change
+1. Fetch the current base. Before the first push of a working branch, set
+   its GitHub PR destination with `git config branch.<branch-name>.gh-merge-base develop`
+   (substitute the actual branch name). You can also name the destination for
+   a single manual check with `pnpm verify:prepush -- --base develop`. Once
+   the PR exists, its actual base takes precedence over the stored preference.
+2. Commit through the helper, run `pnpm verify:prepush` and push with the hook
+   enabled. Both local entry points use the destination to select checks. Local
+   validation requires Git comparison evidence, a checkout matching the committed candidate,
+   whitespace checks and the repository formatter and lint rules for affected
+   files. A lint warning blocks integration.
+3. Open the PR with `gh pr create --base develop`, supplying its validated title
+   and body. GitHub evaluates the candidate merge in one required job,
+   `Develop readiness`. Superseded runs for that PR are cancelled. Resolve
+   conflicts or correct failing files, then wait for a successful current
+   result on the non-draft PR before merging.
+
+The local and hosted develop checks run without database services, Planning DB
+queries, feature-mechanization checks or full test suites. A change to a
+PostgreSQL adapter, for example, can integrate here after static checks. Its
+actual PostgreSQL behavior must pass the applicable integration tests before
+publication.
+
+#### Promote to main
+
+The database-backed `pnpm pr:closeout` helper belongs to release validation.
+Run the release validation below for the entire `main` to `develop` diff and
+open a PR with base `main`. A retargeted PR must pass the checks for its new
+destination. GitHub requires Code Quality, Test Suite, Contracts, CodeQL,
+Dependency Review, PR Quality and Release Candidate Integrity. The operator
+also records the local Planning DB result for the exact release base and head.
+After a squash merge to `main`, synchronize `main` back into `develop` through
+a PR using a merge commit. This preserves the published revision as an
+ancestor and retains any work integrated since promotion.
+
+#### Verify the rollout
+
+Land the workflow change by itself before integrating product work. The
+bootstrap also needs the trusted workflows for labeling and release-candidate
+integrity to carry their `main` destination filter. Promote and synchronize
+the CI change, then use a new PR to `develop` to confirm that only
+`Develop readiness` runs. Verify a passing candidate and a lint failure, with the local and hosted
+develop checks running without database access. Confirm that a promotion still
+requires the release checks and local DB evidence. Track the first 20 develop
+PRs in [#4076](https://github.com/dunay2/dvt/issues/4076). The proposed target
+is a 90th-percentile job duration of three minutes. Report runner queue time
+and local pre-push time separately.
+
+### Validate the release candidate
 
 1. Run local diagnostics and branch hygiene:
    - `powershell -ExecutionPolicy Bypass -File .\scripts\hygiene.ps1 -BaseBranch main`
 2. Run slice validations (package-level tests/build/typecheck for touched scope).
 3. Run repository gate before push:
-   - `pnpm verify:prepush`
+   - `pnpm verify:prepush -- --base main`
    - This is local push readiness: affected checks and complete browser admission,
      including declared native host proof. Common browser scenarios run in the
      required hosted Test Suite. Native/toolchain/unknown inputs retain full
@@ -109,7 +128,7 @@ readiness cannot replace required Windows proof in a shared checkout.
 Existing fingerprint and validation-level rules
 remain unchanged. Historical v1 or wrong-purpose receipts cannot be reused.
 
-Before merging, run `pnpm docs:feature-mechanization:implementation` against the
+Before merging into `main`, run `pnpm docs:feature-mechanization:implementation` against the
 existing local Planning DB with explicit `GIT_BASE` and `GIT_HEAD` commit SHAs
 and a clean worktree. Record both SHAs, the command and result on the PR. Repeat
 when either SHA changes; a cached pre-push stamp is not fresh DB evidence.
