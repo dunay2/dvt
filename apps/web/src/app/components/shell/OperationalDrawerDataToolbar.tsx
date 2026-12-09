@@ -73,11 +73,6 @@ export function OperationalDrawerDataToolbar({
           onChange={(event) => model.setSearch(event.target.value)}
         />
       </label>
-      <span className={styles.count} title={copy.scope}>
-        {copy.count
-          .replace('{visible}', String(model.rows.length))
-          .replace('{total}', String(model.total))}
-      </span>
       <div className={styles.actions}>
         {children}
         <ColumnVisibilityMenu columns={model.columnVisibility} copy={copy} />

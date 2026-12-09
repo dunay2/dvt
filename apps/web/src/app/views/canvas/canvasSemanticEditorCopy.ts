@@ -86,7 +86,6 @@ const en = {
     'Up to {limit} rows · First page only · No guaranteed row order. The source may have changed since this query.',
   previewHint: 'Explore the applied model without publishing a result.',
   previewEmpty: 'Run a preview to explore this model’s rows.',
-  operationPreviewRecords: '{count}/{limit} records',
   operationPreviewEmpty: 'Preview the output of this operation.',
   operationPreviewUnapplied: 'Preview requires a configured and saved operation.',
   operationPreviewOutsideOutputPlan:
@@ -103,7 +102,6 @@ const en = {
   stale: 'Out of date',
   staleHint: 'The model has changed. Refresh to see the applied version.',
   revision: 'Revision',
-  rows: 'rows',
   sqlHint: 'Read-only SQL generated from the applied model.',
   sqlError: 'SQL is not available for this composition. Check its inputs and supported operations.',
   noModel: 'Connect a source and compose an operation to start.',
@@ -125,7 +123,6 @@ const en = {
   focus: 'Focus',
   exitFocus: 'Back to tree',
   conditions: 'conditions',
-  columns: 'columns',
   pending: 'Sources available to add',
   queryInProgress: 'Preparing a preview of the applied version…',
   pendingPreview: 'Connected sources are still outside this model’s relational tree:',
@@ -309,7 +306,6 @@ const es: typeof en = {
     'Hasta {limit} filas · Solo primera página · Sin orden garantizado. El origen puede haber cambiado desde esta consulta.',
   previewHint: 'Explora el modelo aplicado sin publicar un resultado.',
   previewEmpty: 'Ejecuta una vista previa para explorar las filas del modelo.',
-  operationPreviewRecords: '{count}/{limit} registros',
   operationPreviewEmpty: 'Previsualiza la salida de esta operación.',
   operationPreviewUnapplied: 'Para ver los datos, la operación debe estar configurada y guardada.',
   operationPreviewOutsideOutputPlan:
@@ -328,7 +324,6 @@ const es: typeof en = {
   stale: 'Obsoleto',
   staleHint: 'El modelo ha cambiado. Actualiza para ver la versión aplicada.',
   revision: 'Revisión',
-  rows: 'filas',
   sqlHint: 'SQL de solo lectura generado a partir del modelo aplicado.',
   sqlError:
     'El SQL no está disponible para esta composición. Comprueba sus entradas y operaciones admitidas.',
@@ -351,7 +346,6 @@ const es: typeof en = {
   focus: 'Focus',
   exitFocus: 'Volver al árbol',
   conditions: 'condiciones',
-  columns: 'columnas',
   pending: 'Fuentes disponibles para añadir',
   queryInProgress: 'Preparando la vista previa de la versión aplicada…',
   pendingPreview: 'Hay fuentes conectadas que aún no forman parte del árbol relacional:',

@@ -338,10 +338,7 @@ export type CanvasViewCopy = {
   readonly operationalDrawerDataSourceObjectNotFoundTemplate: string;
   readonly operationalDrawerDataUnavailableTemplate: string;
   readonly operationalDrawerDataUnknownErrorTemplate: string;
-  readonly operationalDrawerDataTruncatedTemplate: string;
   readonly operationalDrawerDataCaptionTemplate: string;
-  readonly operationalDrawerDataRowsLabel: string;
-  readonly operationalDrawerDataColumnsLabel: string;
   readonly operationalDrawerDataNullValue: string;
   readonly operationalDrawerDataRefreshAction: string;
   readonly operationalDrawerDataQueriedAtLabel: string;

@@ -505,7 +505,7 @@ export function registerCanvasNodeDataActionsProof(): void {
         waitForE2eApiCall(path, 'GET');
         cy.get('[data-slot="data-sample-summary"]')
           .should('contain.text', '0 rows')
-          .and('contain.text', '1 columns');
+          .and('contain.text', '1 column');
         const table = '[data-slot="bottom-operational-data-table"]';
         const customerHeader = `${table} [data-column-id="customer"]`;
         cy.get(customerHeader).closest('th').should('have.text', 'customer');
