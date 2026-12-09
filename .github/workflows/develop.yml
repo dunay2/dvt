@@ -32,11 +32,11 @@ jobs:
 
       - name: Set up Node and pnpm
         uses: ./.github/actions/setup-node-pnpm
-        env:
-          CYPRESS_INSTALL_BINARY: '0'
         with:
           cache-turbo: 'false'
-          install-args: --frozen-lockfile --prefer-offline --filter=dvt --filter="[$GIT_BASE]..."
+          install-args: >-
+            --frozen-lockfile --prefer-offline --config.ignore-dep-scripts=true --filter=dvt
+            --filter="[$GIT_BASE]..."
 
       - name: Validate changed files
         run: node scripts/verify-develop.cjs "$GIT_BASE" "$GIT_HEAD"

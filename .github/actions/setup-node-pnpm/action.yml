@@ -29,8 +29,12 @@ runs:
       with:
         node-version: ${{ inputs.node-version }}
 
-    - name: Setup pnpm
-      uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
+    - name: Enable the repository's pnpm version
+      shell: bash
+      run: |
+        mkdir -p "$RUNNER_TEMP/pnpm-bin"
+        corepack enable --install-directory "$RUNNER_TEMP/pnpm-bin" pnpm
+        echo "$RUNNER_TEMP/pnpm-bin" >> "$GITHUB_PATH"
 
     - name: Get pnpm store path
       id: pnpm-store-path

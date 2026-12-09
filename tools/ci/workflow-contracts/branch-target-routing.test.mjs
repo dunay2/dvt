@@ -49,11 +49,14 @@ test('develop always checks the candidate merge diff through the fast existing c
   assert.deepEqual(checkout.with, { 'fetch-depth': 2, 'persist-credentials': false });
   assert.equal(diff.run, 'git diff --check "$GIT_BASE" "$GIT_HEAD" --');
   assert.equal(setup.uses, './.github/actions/setup-node-pnpm');
-  assert.deepEqual(setup.with, {
-    'cache-turbo': 'false',
-    'install-args': '--frozen-lockfile --prefer-offline --filter=dvt --filter="[$GIT_BASE]..."',
-  });
-  assert.equal(setup.env.CYPRESS_INSTALL_BINARY, '0');
+  assert.equal(setup.with['cache-turbo'], 'false');
+  assert.deepEqual(setup.with['install-args'].split(' '), [
+    '--frozen-lockfile',
+    '--prefer-offline',
+    '--config.ignore-dep-scripts=true',
+    '--filter=dvt',
+    '--filter="[$GIT_BASE]..."',
+  ]);
   assert.deepEqual(readiness.env, {
     GIT_BASE: '${{ github.event.pull_request.base.sha }}',
     GIT_HEAD: '${{ github.sha }}',
