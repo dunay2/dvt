@@ -13,6 +13,7 @@ import { useWorkspaceDbtProjectContext } from '../code/useWorkspaceDbtProjectCon
 import type { CanvasDbtModelPublication } from './canvasDbtModelCompositionDiscovery';
 import { CanvasModelContextPicker } from './CanvasModelContextPicker';
 import type { CanvasExplorerCatalogPresentation } from './explorer/CanvasExplorer.types';
+import { useCanvasDbtOutputObserver } from './useCanvasDbtOutputObserver';
 
 export type CanvasModelBrowserPresentation = Readonly<{
   scopeKey: string | null;
@@ -48,7 +49,8 @@ export function CanvasModelBrowserProvider({
     enabled,
     projectRoot,
   });
-  const { projection, refresh } = projectContext;
+  const { binding, projection, refresh } = projectContext;
+  const observeOutput = useCanvasDbtOutputObserver(binding);
   const value = useMemo(
     () => ({
       scopeKey,
@@ -56,9 +58,18 @@ export function CanvasModelBrowserProvider({
       onSelect,
       cataloguePresentation,
       onManageConnections,
-      fileModels: { projection, refresh },
+      fileModels: { projection, refresh, observeOutput },
     }),
-    [scopeKey, mode, onSelect, cataloguePresentation, onManageConnections, projection, refresh]
+    [
+      scopeKey,
+      mode,
+      onSelect,
+      cataloguePresentation,
+      onManageConnections,
+      projection,
+      refresh,
+      observeOutput,
+    ]
   );
   return (
     <CanvasModelBrowser.Provider value={value}>

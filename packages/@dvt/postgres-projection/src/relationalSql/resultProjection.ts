@@ -3,6 +3,7 @@ import { PostgresIdentifierV1Schema } from '@dvt/contracts';
 import { isSchemaTypeNullable, type SubstraitDocument } from '@dvt/substrait-analysis';
 
 import { pgQualifiedColumnRef } from '../postgresAst.js';
+import { materializePostgresOutput, postgresOutputType } from '../postgresOutputType.js';
 
 import { sortAst } from './ordering.js';
 import type { SubstraitPostgresAstProjection } from './project.js';
@@ -36,22 +37,27 @@ export function projectSqlResult(
   rootId: string,
   result: SqlInput,
   inputs: SubstraitPostgresAstProjection['projection']['inputs'] = [],
-  resultMode: 'publication' | 'selected-relation' = 'publication'
+  resultMode: 'publication' | 'selected-relation' | 'materialization' = 'publication'
 ): SubstraitPostgresAstProjection {
   const root = document.plan.relations[0]!.relType;
   if (root.case !== 'root') return unsupported('Root relation is absent.');
   const declaredNames = root.value.names;
   if (
     declaredNames.some((name) => !PostgresIdentifierV1Schema.safeParse(name).success) ||
-    (resultMode === 'publication' && new Set(declaredNames).size !== declaredNames.length)
+    (resultMode !== 'selected-relation' && new Set(declaredNames).size !== declaredNames.length)
   )
     return unsupported('Root outputs require unique PostgreSQL identifiers.');
   const names =
     resultMode === 'selected-relation' ? aliasSelectedOutputNames(declaredNames) : declaredNames;
   const ast = selectAst([], [inputRange(result, 'result')], {
-    targetList: names.map((name, ordinal) => ({
-      ResTarget: { name, val: pgQualifiedColumnRef('result', columnName(ordinal)) },
-    })),
+    targetList: names.map((name, ordinal) => {
+      const column = pgQualifiedColumnRef('result', columnName(ordinal));
+      const val =
+        resultMode === 'materialization'
+          ? materializePostgresOutput(column, result.fields[ordinal]!.type)
+          : column;
+      return { ResTarget: { name, val } };
+    }),
     ...(result.orderBy.length === 0
       ? {}
       : {
@@ -77,6 +83,7 @@ export function projectSqlResult(
         name: names[outputOrdinal]!,
         outputOrdinal,
         dataType: field.type.kind.case === 'unbound' ? 'unknown' : field.type.kind.case!,
+        postgresType: postgresOutputType(field.type),
         nullable: isSchemaTypeNullable(field.type),
       })),
     },

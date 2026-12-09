@@ -60,7 +60,11 @@ describe('DvtPostgresStepActivity', () => {
         runner: { execute },
       });
       const run = buildDvtWorkload();
-      const { schemaDigestSha256: _digest, ...targetProjection } = run.targetProjection;
+      const {
+        schemaDigestSha256: _digest,
+        sourceSchemas: _sourceSchemas,
+        ...targetProjection
+      } = run.targetProjection;
       const preview = DvtOperationalPreviewWorkloadV1Schema.parse({
         schemaVersion: run.schemaVersion,
         executionIntent: 'preview',

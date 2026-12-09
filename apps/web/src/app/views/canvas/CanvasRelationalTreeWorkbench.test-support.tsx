@@ -87,7 +87,12 @@ export function sourceRef(table: string): ConnectedSourceRef {
   };
 }
 
-export function sourceNode(id: string, table: string): CanonicalNode {
+export function sourceNode(
+  id: string,
+  table: string,
+  fieldName = `${table}_id`,
+  type = 'text'
+): CanonicalNode {
   return {
     id,
     name: table,
@@ -100,7 +105,7 @@ export function sourceNode(id: string, table: string): CanonicalNode {
       schema: 'public',
       tableName: table,
       connectedSourceRef: sourceRef(table),
-      columns: [{ name: `${table}_id`, type: 'text' }],
+      columns: [{ name: fieldName, type, nullable: true }],
     },
   };
 }

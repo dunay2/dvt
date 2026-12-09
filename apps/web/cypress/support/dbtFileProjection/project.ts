@@ -32,12 +32,13 @@ sources:
     schema: public
     tables:
       - name: orders
+        identifier: source_1
         description: Governed order intake
         columns:
           - name: order_id
             data_type: integer
             description: Stable order identifier
-          - name: customer_id
+          - name: customer
             data_type: text
 models:
   - name: orders

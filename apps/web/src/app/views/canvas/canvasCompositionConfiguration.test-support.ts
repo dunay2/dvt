@@ -4,6 +4,7 @@ import type { SubstraitDocument } from '@dvt/substrait-analysis';
 import { compositionGraphHarness } from './canvasCompositionSequence.test-support';
 import { CanvasRelationAnalysisSession } from './canvasRelationAnalysisSession';
 import { configureCanvasStagedComposition } from './canvasStagedCompositionConfiguration';
+import { configureTestJoin } from './stagedAnalysisContext.test-support';
 import { configureCanvasStagedTransform } from './canvasStagedTransformConfiguration';
 import {
   readCanvasStagedCompositionSignature,
@@ -43,6 +44,12 @@ async function configureOperation(
   operation: CanvasStagedOperation
 ): Promise<CanvasStagedOperation> {
   const signature = readCanvasStagedCompositionSignature(operation.operation);
+  if (signature.operator === 'join')
+    return configureTestJoin(operation, [
+      harness.inputs,
+      harness.state.sources,
+      harness.state.operations,
+    ]);
   if (signature.configuration === 'composition')
     return configureCanvasStagedComposition(
       operation,

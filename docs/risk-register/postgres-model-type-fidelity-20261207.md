@@ -1,0 +1,31 @@
+---
+id: R-20261207-POSTGRES-MODEL-TYPE-FIDELITY
+title: Model results can lose native PostgreSQL precision
+status: Mitigating
+date: 2026-12-07
+owners:
+  - PostgreSQL Projection
+  - Canvas Model Authoring
+severity: High
+probability: Low
+---
+
+# PostgreSQL type modifiers and preview values
+
+A catalog lookup that drops typmod can lose a decimal scale or a character
+bound. Converting a timestamp to a JavaScript Date can silently discard
+microseconds even when the query returned the correct value. Obtain each
+field's native descriptor on the authorized connection and preserve PostgreSQL
+temporal text when reading sample rows. Compare planned output types with the
+actual CTAS catalog and compare values, multiplicity and specified ordering in
+a disposable PostgreSQL database.
+
+The output digest is evaluated after casts. A physical source that changes
+after a model is saved can otherwise lose values before that check sees the
+result. Current workloads retain the bound physical Read types and validate
+them under relation locks before materialization. Bindings inside external dbt
+SQL depend on the authorized descriptor path.
+
+If publication disagrees with the physical schema or a preview changes a
+native value, retain the input, expected descriptor and actual output as a
+regression in the [native proofs](../evidence/ED-20261207-postgres-model-type-fidelity.md).

@@ -6,17 +6,18 @@ import {
 } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
 import { TypeSchema, type Type } from '@buf/substrait_substrait.bufbuild_es/substrait/type_pb.js';
 import { jcsCanonicalize } from '@dvt/crypto';
+import { joinDataType } from '@dvt/postgres-projection';
 import type { CanvasDvtCompositionInput } from '../canvasDvtCompositionInputCatalog';
-import { canvasInputSourceType, sourceFieldType } from '../canvasSourceRelation';
+import { canvasInputSourceType } from '../canvasSourceRelation';
 
 function matchedSourceType(
   saved: Type,
   field: CanvasDvtCompositionInput['fields'][number]
 ): Type | null {
-  const kind = canvasInputSourceType(field);
-  const type = sourceFieldType(kind, field.nullable ?? true);
+  const type = canvasInputSourceType(field);
+  if (joinDataType(type) !== field.joinDataType) return null;
   if (equals(TypeSchema, saved, type)) return saved;
-  return saved.kind.case === 'unbound' && kind === 'i32' ? type : null;
+  return saved.kind.case === 'unbound' && type.kind.case === 'i32' ? type : null;
 }
 
 export function restorePhysicalRead(saved: ReadRel, input: CanvasDvtCompositionInput) {

@@ -100,18 +100,21 @@ export function registerBrowserRoutingCli(): void {
         expect(calls).toHaveLength(1);
         return calls;
       });
-      const localControlled = [1, 2, 3].flatMap((index) =>
-        execute([
+      const controlledSpecs = [1, 2, 3].map((index) => {
+        const [call] = execute([
           '--phase=browser',
           '--browser-capability=controlled',
           `--browser-shard=${index}/3`,
-        ])
-      );
-      const localBrowser = [...localControlled, ...partitioned.slice(1)];
-      expect([...vitest, ...localBrowser]).toEqual(complete);
+        ]);
+        return String(call?.[0]).split(' --spec ')[1];
+      });
+      const localControlled = String(complete[vitest.length]?.[0]).split(' --spec-batch ').slice(1);
+      expect(localControlled).toEqual(controlledSpecs);
+      expect(complete.slice(0, vitest.length)).toEqual(vitest);
+      expect(complete[vitest.length]?.[1]).toEqual(partitioned[0]?.[1]);
+      expect(complete.slice(vitest.length + 1)).toEqual(partitioned.slice(1));
       expect(partitioned).toEqual(execute(['--phase=browser']));
       expect(new Set(partitioned.map(([command]) => command)).size).toBe(3);
-      expect(new Set(localBrowser.map(([command]) => command)).size).toBe(5);
     });
   });
 }

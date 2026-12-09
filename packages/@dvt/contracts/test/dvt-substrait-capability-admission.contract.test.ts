@@ -62,6 +62,48 @@ function extensionProposal(overrides: Record<string, unknown> = {}): Record<stri
 }
 
 describe('DVT Substrait standard-first capability admission', () => {
+  const fieldTypes = [
+    'i16',
+    'i32',
+    'fp32',
+    'date',
+    'fixed_char',
+    'varchar',
+    'binary',
+    'uuid',
+    'precision_timestamp',
+  ];
+  const newCoreTypes = new Set(['i16', 'fp32', 'fixed_char', 'varchar', 'binary']);
+  const beforeFieldTypes = {
+    ...DVT_SUBSTRAIT_CAPABILITY_CATALOG_V1,
+    entries: DVT_SUBSTRAIT_CAPABILITY_CATALOG_V1.entries.flatMap((entry) => {
+      if (entry.kind !== 'standard' || entry.admission?.productUseCaseRef !== 'dvt:#4039')
+        return [entry];
+      if (newCoreTypes.has(entry.entryId.split('.').at(-1)!)) return [];
+      return DVT_SUBSTRAIT_STANDARD_CANDIDATES_V1.filter(
+        (candidate) => candidate.entryId === entry.entryId
+      );
+    }),
+  };
+  it('admits the verified PostgreSQL field types through the pinned core profile', () => {
+    for (const name of fieldTypes) {
+      const entryId = buildDvtSubstraitStandardCapabilityId('type', {
+        sourceKind: 'core',
+        message: 'substrait.Type',
+        selector: `kind.${name}`,
+      });
+      expect(
+        DVT_SUBSTRAIT_CAPABILITY_CATALOG_V1.entries.find((entry) => entry.entryId === entryId)
+      ).toMatchObject({
+        profileStatus: 'supported-profile',
+        admission: { productUseCaseRef: 'dvt:#4039' },
+      });
+    }
+    expect(sha256HexUtf8(serializeDvtSubstraitCapabilityCatalogV1(beforeFieldTypes))).toBe(
+      'cd68da2f6dcf9cf43ebae0d704b2fd2e479f33964fa45a67c5123616d7cc8682'
+    );
+  });
+
   it('preserves previously published capabilities when admitting decimal and cast', () => {
     const decimalId = buildDvtSubstraitStandardCapabilityId('type', {
       sourceKind: 'core',
@@ -89,10 +131,8 @@ describe('DVT Substrait standard-first capability admission', () => {
       ).toMatchObject({ profileStatus: 'supported-profile', admission: { productUseCaseRef } });
     }
     const previous = {
-      ...DVT_SUBSTRAIT_CAPABILITY_CATALOG_V1,
-      entries: DVT_SUBSTRAIT_CAPABILITY_CATALOG_V1.entries.map(
-        (entry) => previousEntries.get(entry.entryId) ?? entry
-      ),
+      ...beforeFieldTypes,
+      entries: beforeFieldTypes.entries.map((entry) => previousEntries.get(entry.entryId) ?? entry),
     };
     // Reconstruct the catalog before these two admissions without replacing its fingerprint.
     expect(sha256HexUtf8(serializeDvtSubstraitCapabilityCatalogV1(previous))).toBe(

@@ -53,7 +53,11 @@ function buildRepeatedReadWorkload(intent: 'preview' | 'run'): DvtOperationalWor
     ? {
         ...shared,
         schemaVersion: 'dvt-operational-workload.v1',
-        targetProjection: { ...shared.targetProjection, schemaDigestSha256: 'c'.repeat(64) },
+        targetProjection: {
+          ...shared.targetProjection,
+          schemaDigestSha256: 'c'.repeat(64),
+          sourceSchemas: [],
+        },
         executionIntent: 'run',
         publicationBoundaries: [],
         output: {

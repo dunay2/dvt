@@ -147,6 +147,35 @@ and [its conservative runtime clarification](https://github.com/dunay2/dvt/issue
 
 ## CI Tool Timing Evidence
 
+The changed Web plan runs architecture checks before its behavioral Vitest
+suites. It still selects the same exact files and complete suites. The
+architecture check for Workbench size takes about one minute as part of the full
+architecture suite and can reject a candidate before presentation collection.
+
+Complete local controlled browser evidence retains its three disjoint Cypress
+batches. The native runner validates all admitted batches before build, builds
+the candidate once, and runs each batch against its owned preview. Each batch
+must produce complete result evidence. Preview cleanup is part of acceptance.
+The preview and build are shared within the invocation and expire with it.
+Hosted shard admission and the separate LIVE runtimes keep their existing proofs.
+The existing `RouteChangedWebVitestSuites` and `RunWebCypressNative` rails
+govern the two steps. The Planning DB designs for execution partitions, local
+controlled browser batches, and preview lifecycle are
+`GH-3840-CHANGED-WEB-EXECUTION-PARTITIONS`,
+`GH-3747-LOCAL-CONTROLLED-BROWSER-PARTITIONS`, and
+`GH-3696-NATIVE-PREVIEW-LIFECYCLE`. The combined local execution scope is
+`GH-3747-LOCAL-CONTROLLED-PREVIEW-REUSE`.
+
+```mermaid
+flowchart LR
+  Admit[Admit changed test obligations] --> Architecture[Run architecture]
+  Architecture --> Behavior[Run behavioral suites]
+  Behavior --> Validate[Validate all controlled browser batches]
+  Validate --> Build[Build and start one preview]
+  Build --> Batches[Run every batch in sequence]
+  Batches --> Cleanup[Close preview and accept evidence]
+```
+
 `pnpm test:ci-tools` retains one native Node test process, the same selected
 files, isolation and concurrency. Its usual TAP/spec output remains available.
 Alongside it, `# ci-tool-timing` JSON comments report observed file-container
@@ -429,6 +458,12 @@ with the selection. Narrow or reordered diffs therefore keep the same group
 ownership. Each group shares one Turbo build of its dependency graphs, followed
 by its existing `test` scripts in separate processes. Web, engine coverage,
 PostgreSQL and Temporal retain dedicated lanes.
+
+The API row provisions the digest-pinned PostgreSQL 16 image from the existing
+container catalog as a GitHub service. Actions waits for database readiness and
+passes the allocated loopback port to the API unit and integration command via
+`DVT_PG_URL`. Native integration suites share the provider with at most two
+test workers. The other package groups receive no database service or endpoint.
 
 Each shared package row uses pnpm's recursive execution with one package at a
 time, topological ordering and `--no-bail`. It executes `pnpm run test` in
@@ -1163,7 +1198,12 @@ Current workflow consumers:
   same wrapper with the existing package filters; the test, coverage, and
   integration commands remain explicit package commands. The API package matrix command uses
   `pnpm --filter dvt-api test:ci` after this Turbo build step, so CI avoids
-  re-entering the local `pretest` dependency build while direct
+  re-entering the local `pretest` dependency build. A PR that changes the PostgreSQL
+  projection or Substrait analysis source, the PostgreSQL output schema contract,
+  or the Substrait capability catalog, profile or admission rules,
+  also exercises the API SQL read-proof suite on PostgreSQL 16. The matrix selects
+  the focused `sql-read-proof` row when the full API row is absent. Either row
+  participates in the required package-test result. Direct
   `pnpm --filter dvt-api test` keeps its cold-worktree safety net. The shared
   `root_build_sensitive` scope includes root build graph inputs and runtime
   orchestration helpers, so PRs that change the Turbo graph or its

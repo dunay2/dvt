@@ -35,23 +35,44 @@ export function buildBrowserCommand(
 
 export type WebCypressShard = Readonly<{ index: number; count: number }>;
 
+export function buildLocalControlledBrowserCommand(command: WebCypressCommand): WebCypressCommand {
+  const indexes = [1, 2, 3];
+  const batches = indexes.flatMap((index) => {
+    const shard = selectWebCypressShard(command, { index, count: indexes.length });
+    return shard == null
+      ? []
+      : [shard.specPaths.map((path) => path.slice('apps/web/'.length)).join(',')];
+  });
+  if (batches.length <= 1) return command;
+  const args = batches.map((spec) => `--spec-batch ${spec}`).join(' ');
+  return { ...command, command: `pnpm run test:e2e:native --browser chrome ${args}` };
+}
+
+function validateShard({ index, count }: WebCypressShard): void {
+  const integer = [index, count].every(Number.isSafeInteger);
+  const validRange = 1 <= index && index <= count;
+  if (integer && validRange) return;
+  throw new Error(
+    'Browser shard requires positive safe integers with index no greater than count.'
+  );
+}
+
 export function selectWebCypressShard(
   command: WebCypressCommand,
   shard?: WebCypressShard
 ): WebCypressCommand | undefined {
   if (shard === undefined) return command;
-  if (command.capability !== 'available' && command.capability !== 'controlled') {
-    throw new Error('Browser shards require the controlled or available capability.');
-  }
+  validateShardedCommand(command);
+  validateShard(shard);
   const { index, count } = shard;
-  if (!Number.isSafeInteger(index) || !Number.isSafeInteger(count) || index < 1 || count < index) {
-    throw new Error(
-      'Browser shard requires positive safe integers with index no greater than count.'
-    );
-  }
-  if (command.specPaths.length === 0) throw new Error('Cannot partition empty browser evidence.');
   const specPaths = command.specPaths.filter((_, position) => position % count === index - 1);
-  if (specPaths.length === 0 && command.capability === 'controlled') return undefined;
-  if (specPaths.length === 0) throw new Error('Cannot execute an empty browser shard.');
-  return buildBrowserCommand(command.capability, specPaths);
+  if (specPaths.length > 0) return buildBrowserCommand(command.capability, specPaths);
+  if (command.capability === 'controlled') return undefined;
+  throw new Error('Cannot execute an empty browser shard.');
+}
+
+function validateShardedCommand(command: WebCypressCommand): void {
+  if (command.capability === 'unavailable')
+    throw new Error('Browser shards require the controlled or available capability.');
+  if (command.specPaths.length === 0) throw new Error('Cannot partition empty browser evidence.');
 }

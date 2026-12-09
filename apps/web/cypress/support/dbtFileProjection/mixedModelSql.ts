@@ -1,24 +1,11 @@
 import {
   ConnectedSourceRefSchema,
-  DbtProjectGraphProjectionSchema,
   DvtTransformAuthoringAuthorityV1Schema,
   TransformSqlProjectionResponseSchema,
   type DbtProjectGraphProjection,
-  type WorkspaceGraphAuthoringDraft,
   type WorkspaceGraphDraftReadSuccess,
 } from '@dvt/contracts';
 
-import { projectWorkspaceGraphAuthoringDraftSemanticGraph } from '../../../src/app/services/workspace/workspaceGraphDraftProjection';
-import type { CanonicalEdge, CanonicalNode } from '../../../src/app/types/canonical';
-import { createCanvasDbtModelDefinition } from '../../../src/app/views/canvas/canvasDbtModelReference';
-import { projectCanonicalNodeToAuthoringNode } from '../../../src/app/views/canvas/canvasDraftAuthoring';
-import { resolveCanvasDvtCompositionInputs } from '../../../src/app/views/canvas/canvasDvtCompositionInputCatalog';
-import { applyDvtSubstraitSemanticDocument } from '../../../src/app/views/canvas/canvasDvtTransformAuthoringAuthority';
-import { configureCanvasStagedComposition } from '../../../src/app/views/canvas/canvasStagedCompositionConfiguration';
-import { createPendingSourceOccurrence } from '../../../src/app/views/canvas/relational-source-occurrence/pendingSourceOccurrence';
-import { buildCanvasAuthoringDraft } from '../canvasDrafts/buildCanvasAuthoringDraft';
-import { buildScenarioDraft } from '../canvasDrafts/scenario';
-import { requestLiveDbtProjectGraph } from '../dbtProjectLive';
 import { seedLiveSelectedClosureDraft } from '../liveCanvasDraftAuthoring';
 import {
   buildAuthorizationHeaders,
@@ -26,74 +13,13 @@ import {
   buildDraftReadUrl,
 } from '../liveProtectedRequest';
 import { readLiveWorkspaceFile, resolveLiveWorkspaceSession } from '../liveProtectedRuntime';
-import { livePostgresDatabaseName } from '../liveWarehouseSourceImport';
 import { openWorkbenchProperties } from '../relationalWorkbench/navigation';
 
+import { MIXED_MODEL_ID, prepareMixedFileModelDraft } from './mixedModelDraft';
 import { CANVAS_ID, PROJECT_ROOT, PROJECT_FILES, visitProjectCanvas } from './project';
 
-const MIXED_MODEL_ID = 'mixed-file-model-transform';
-
-/** Build real canonical JOIN semantics from a current file publication and the LIVE source fixture. */
-function buildMixedFileModelDraft(
-  projection: DbtProjectGraphProjection
-): WorkspaceGraphAuthoringDraft {
-  const seed = buildCanvasAuthoringDraft({
-    authoringGenerated: true,
-    terminalTransformPreview: true,
-    sourceDatabaseName: livePostgresDatabaseName(),
-  });
-  const source = projectWorkspaceGraphAuthoringDraftSemanticGraph(seed).canonicalNodes.find(
-    (node) => node.id === 'source-1'
-  )!;
-  const producer = createCanvasDbtModelDefinition(projection, 'model.analytics.orders');
-  const model: CanonicalNode = {
-    id: MIXED_MODEL_ID,
-    name: 'Mixed file model',
-    pluginId: 'dvt',
-    kind: 'dvt:transform',
-    role: 'transform',
-    status: 'idle',
-    tags: ['authoring'],
-    metadata: {},
-  };
-  const edges: CanonicalEdge[] = [source, producer].map((input) => ({
-    id: `${input.id}-mixed-model`,
-    sourceId: input.id,
-    targetId: model.id,
-    relation: 'lineage',
-  }));
-  const inputs = resolveCanvasDvtCompositionInputs({
-    nodes: [source, producer, model],
-    edges,
-    targetNodeId: model.id,
-  });
-  expect(inputs, 'one physical source and one current file publication').to.have.length(2);
-  const sources = inputs.map(createPendingSourceOccurrence);
-  const configured = configureCanvasStagedComposition(
-    {
-      id: 'mixed-inner-join',
-      operation: 'inner_join',
-      inputs: sources.map((input) => input.read.binding.relationId),
-    },
-    inputs,
-    sources,
-    []
-  );
-  if (configured.semanticDocument == null) throw new Error('The real mixed JOIN was not admitted.');
-  const configuredModel = applyDvtSubstraitSemanticDocument(model, configured.semanticDocument);
-  return buildScenarioDraft({
-    canvas: seed.canvas,
-    nodes: [source, producer, configuredModel].map(projectCanonicalNodeToAuthoringNode),
-    edges,
-    nodePositions: {
-      [source.id]: { x: 50, y: 70 },
-      [producer.id]: { x: 50, y: 300 },
-      [model.id]: { x: 500, y: 170 },
-    },
-  });
-}
-
 type MixedModelEvidence = Readonly<{
+  compiledAnalysisSha256: DbtProjectGraphProjection['analysisSha256'];
   draftRevision: string;
   semanticPlanSha256: string;
   sourceRef: ReturnType<typeof ConnectedSourceRefSchema.parse>;
@@ -111,10 +37,7 @@ function readMixedDraft(): Cypress.Chainable<Cypress.Response<WorkspaceGraphDraf
 }
 
 export function seedMixedModel(): Cypress.Chainable<MixedModelEvidence> {
-  return requestLiveDbtProjectGraph(PROJECT_ROOT, CANVAS_ID).then((response) => {
-    expect(response.status).to.equal(200);
-    const projection = DbtProjectGraphProjectionSchema.parse(response.body);
-    const draft = buildMixedFileModelDraft(projection);
+  return prepareMixedFileModelDraft().then(({ projection, draft, compiledAnalysisSha256 }) => {
     const model = draft.nodes.find((node) => node.id === MIXED_MODEL_ID)!;
     const semanticPlanSha256 = DvtTransformAuthoringAuthorityV1Schema.parse(
       model.metadata?.transformAuthoring
@@ -128,6 +51,7 @@ export function seedMixedModel(): Cypress.Chainable<MixedModelEvidence> {
         expect(body.record.revision).to.equal(draftRevision);
         return {
           projection,
+          compiledAnalysisSha256,
           draftRevision,
           semanticPlanSha256,
           sourceRef,
@@ -154,7 +78,13 @@ function readSqlProjection(
 
 function assertCompiledModel(
   sql: ReturnType<typeof TransformSqlProjectionResponseSchema.parse>,
-  { draftRevision, semanticPlanSha256, sourceRef, projection }: MixedModelEvidence
+  {
+    draftRevision,
+    semanticPlanSha256,
+    sourceRef,
+    projection,
+    compiledAnalysisSha256,
+  }: MixedModelEvidence
 ): void {
   expect(sql.presentation, 'explicit readable presentation envelope').not.to.be.undefined;
   expect(sql).to.include({
@@ -171,6 +101,7 @@ function assertCompiledModel(
     uniqueId: 'model.analytics.orders',
     contentSetSha256: projection.projectRevision.contentSetSha256,
   });
+  expect(analysisSha256, 'the same authorized compilation').to.equal(compiledAnalysisSha256);
   // Native compilation includes compiled SQL in the analysis identity; parse is a different phase.
   expect(
     analysisSha256,
@@ -181,7 +112,7 @@ function assertCompiledModel(
     .and.contain('customer-1');
   expect(sql.sql)
     .to.match(/raw"?\."?orders/)
-    .and.match(/public"?\."?orders/);
+    .and.match(/public"?\."?source_1/);
 }
 
 function assertDisplayedSql(): void {

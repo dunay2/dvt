@@ -1,19 +1,13 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
-/** Owned concern: verify warehouse connection metadata with server-resolved credentials. */
-import { type IPostgresCredentialBindingResolver } from '@dvt/adapter-postgres';
-import {
-  buildRelationalSourceObjectId,
-  SourceObjectConstraintSchema,
-  type SourceObjectCatalogRequest,
-  type SourceObjectCatalogResponse,
-  type SourceObjectCatalogSchemaSummary,
-  type RelationalSourceObjectLocator,
-  type SourceObject,
-  type SourceObjectColumn,
-  type SourceObjectConstraint,
+import type { IPostgresCredentialBindingResolver } from '@dvt/adapter-postgres';
+import type {
+  SourceObjectCatalogRequest,
+  SourceObjectCatalogResponse,
+  SourceObjectCatalogSchemaSummary,
 } from '@dvt/contracts';
 import { Client } from 'pg';
+import { z } from 'zod';
 
 import type {
   IWarehouseConnectionProbe,
@@ -29,79 +23,33 @@ import type {
 import {
   SourceObjectNotFoundError,
   UnsupportedWarehouseAdapterError,
-  WarehouseSourceDataSampleFailedError,
   WarehouseSourceDiscoveryFailedError,
-  WarehouseSourcePublicationChangedError,
 } from '../../application/ports/warehouseSourceImport.js';
+import { parseRelationalSourceObjectId } from '../postgres/postgresAuthorizedSourceObject.js';
+import { postgresSampleTypes } from '../postgres/postgresDataSampleSerialization.js';
+
+import type { PostgresColumnDiscoveryRow } from './postgresCatalogColumns.js';
+import { postgresCatalogObjects } from './postgresCatalogObjects.js';
+import { queryCatalogPage, queryCatalogRelations } from './postgresCatalogQueries.js';
 import {
-  authorizePostgresSourceObject,
-  parseRelationalSourceObjectId,
-  quotePostgresIdentifier,
-} from '../postgres/postgresAuthorizedSourceObject.js';
+  parseOptionalNonNegativeInteger,
+  type PostgresTableDiscoveryRow,
+} from './postgresCatalogRelation.js';
 import {
-  postgresTypeNameFromDataTypeId,
-  serializePostgresSampleCell,
-} from '../postgres/postgresDataSampleSerialization.js';
-
-import { assertPostgresWarehouseDatabase } from './assertPostgresWarehouseDatabase.js';
-import {
-  buildPostgresSourceObjectMetricEvidence,
-  type PostgresRowCountEvidence,
-} from './postgresSourceObjectMetricEvidence.js';
-
-type PostgresTableDiscoveryRow = {
-  readonly table_catalog: string;
-  readonly table_schema: string;
-  readonly table_name: string;
-  readonly database_user?: string;
-  readonly relation_kind: 'r' | 'p' | 'v' | 'm' | 'f';
-  readonly row_count: number | string | null;
-  readonly relation_comment?: string | null;
-};
-
-type PostgresByteSizeRow = {
-  readonly byte_size: number | string | null;
-};
-
-type PostgresRowCountRow = {
-  readonly row_count: number | string | null;
-};
-
-type PostgresColumnDiscoveryRow = {
-  readonly table_catalog: string;
-  readonly table_schema: string;
-  readonly table_name: string;
-  readonly column_name: string;
-  readonly data_type: string;
-  readonly is_nullable: 'YES' | 'NO';
-  readonly column_comment?: string | null;
-  readonly constraints?: unknown;
-};
-
-type PostgresObjectCountRow = {
-  readonly object_count: number | string;
-};
+  testWarehouseConnection,
+  withProbeConnection,
+  withWarehouseClient,
+  discoveryError,
+  requireProbeCredential,
+  isPostgresPermissionError,
+} from './postgresWarehouseProbeConnection.js';
+import { postgresSampleError, samplePostgresRelation } from './postgresWarehouseSourceSample.js';
 
 type PostgresSchemaSummaryRow = {
   readonly table_catalog: string;
   readonly table_schema: string;
   readonly object_count: number | string;
 };
-
-type PostgresQueryResult<T> = {
-  readonly rows: readonly T[];
-  readonly fields?: readonly PostgresField[];
-};
-
-type PostgresField = {
-  readonly name: string;
-  readonly dataTypeID?: number;
-};
-
-type PostgresExplainRow = Readonly<Record<'QUERY PLAN', unknown>>;
-
-const EXACT_ROW_COUNT_TIMEOUT_MS = 2000;
-const SOURCE_DATA_SAMPLE_TIMEOUT_MS = 3000;
 
 export class WorkspaceWarehouseConnectionProbe
   implements IWarehouseConnectionProbe, IWarehouseSourceDataSampleProbe
@@ -124,7 +72,21 @@ export class WorkspaceWarehouseConnectionProbe
     }
 
     const observedAt = this.checkedAt();
-    const sourceObjects = await this.loadPostgresSourceObjects(input, observedAt);
+    const sourceObjects = await withProbeConnection(
+      this.options.credentialResolver,
+      input.credentialRef,
+      input.database,
+      async (client) => {
+        const result = await queryCatalogRelations(client);
+        const columns = await loadPostgresCatalogColumnsForRelations(client, result.rows);
+        const objects = await postgresCatalogObjects(client, result.rows, columns, {
+          observedAt,
+          allowExactRowCount: true,
+        });
+        const databaseUser = result.rows[0]?.database_user?.trim();
+        return { ...(databaseUser ? { databaseUser } : {}), sourceObjects: objects };
+      }
+    );
     if (!sourceObjects.ok) {
       return this.failedInspection(sourceObjects.reason, sourceObjects.message);
     }
@@ -144,69 +106,25 @@ export class WorkspaceWarehouseConnectionProbe
     request: SourceObjectCatalogRequest
   ): Promise<SourceObjectCatalogResponse> {
     if (input.type !== 'postgres') throw new UnsupportedWarehouseAdapterError(input.type);
-    const connectionString = await this.options.credentialResolver.resolveCredential(
+    const connectionString = await requireProbeCredential(
+      this.options.credentialResolver,
       input.credentialRef
     );
-    if (connectionString === null || connectionString.trim().length === 0) {
-      throw new WarehouseSourceDiscoveryFailedError(
-        'invalid_credentials',
-        'Credential reference could not be resolved.'
-      );
-    }
     const cursorAuthority = buildCatalogCursorAuthority(input, request, connectionString);
     const client = new Client({ connectionString });
-    try {
-      await client.connect();
-      await assertPostgresWarehouseDatabase(client, input.database);
-      if (request.kind === 'schema-list') {
-        return await loadPostgresSchemaCatalogPage(client, request, cursorAuthority);
-      }
-      return await loadPostgresObjectCatalogPage(
-        client,
-        request,
-        this.checkedAt(),
-        cursorAuthority
-      );
-    } catch (error) {
-      if (
-        error instanceof UnsupportedWarehouseAdapterError ||
-        error instanceof WarehouseSourceDiscoveryFailedError
-      )
-        throw error;
-      throw new WarehouseSourceDiscoveryFailedError(
-        classifyPostgresProbeFailure(error),
-        'Warehouse source discovery failed.'
-      );
-    } finally {
-      await client.end().catch(() => undefined);
-    }
+    return withWarehouseClient(client, input.database, () =>
+      request.kind === 'schema-list'
+        ? loadPostgresSchemaCatalogPage(client, request, cursorAuthority)
+        : loadPostgresObjectCatalogPage(client, request, this.checkedAt(), cursorAuthority)
+    ).catch((error: unknown) => {
+      throw discoveryError(error);
+    });
   }
 
   public async testConnection(
     input: WarehouseConnectionCatalogEntry
   ): Promise<TestWarehouseConnectionResult> {
-    if (input.type !== 'postgres') {
-      return this.failed(
-        input.id,
-        'unsupported_adapter',
-        `Unsupported warehouse adapter: ${input.type}`
-      );
-    }
-    if (input.credentialRef === undefined) {
-      return this.failed(input.id, 'invalid_credentials', 'Credential reference is missing.');
-    }
-
-    const connection = await this.testPostgresConnection(input.credentialRef, input.database);
-    if (!connection.ok) {
-      return this.failed(input.id, connection.reason, connection.message);
-    }
-
-    return {
-      connectionId: input.id,
-      status: 'passed',
-      checkedAt: this.checkedAt(),
-      objectCount: connection.objectCount,
-    };
+    return testWarehouseConnection(input, this.options.credentialResolver, this.options.now);
   }
 
   public async previewSourceObjectRows(
@@ -219,216 +137,16 @@ export class WorkspaceWarehouseConnectionProbe
     if (locator === null || locator.catalog !== input.database) {
       throw new SourceObjectNotFoundError(input.objectId);
     }
-    const connectionString = await this.options.credentialResolver.resolveCredential(
+    const connectionString = await requireProbeCredential(
+      this.options.credentialResolver,
       input.credentialRef
     );
-    if (connectionString === null || connectionString.trim().length === 0) {
-      throw new WarehouseSourceDiscoveryFailedError(
-        'invalid_credentials',
-        'Credential reference could not be resolved.'
-      );
-    }
-    const client = new Client({ connectionString });
-    let transactionStarted = false;
-    try {
-      await client.connect();
-      await assertPostgresWarehouseDatabase(client, input.database);
-      await client.query('begin transaction isolation level repeatable read read only');
-      transactionStarted = true;
-      await client.query(`set local statement_timeout = '${SOURCE_DATA_SAMPLE_TIMEOUT_MS}ms'`);
-      await authorizePostgresSourceObject(
-        client,
-        locator,
-        input.objectId,
-        input.expectedPublicationToken
-      );
-
-      const result = (await client.query(
-        `select * from ${toPostgresQualifiedTableName({
-          table_schema: locator.schema,
-          table_name: locator.name,
-        })} limit ${input.limit + 1}`
-      )) as PostgresQueryResult<Readonly<Record<string, unknown>>>;
-      const fields = result.fields ?? [];
-      const truncated = result.rows.length > input.limit;
-      const rows = result.rows.slice(0, input.limit).map((row) => ({
-        values: fields.map((field) => serializePostgresSampleCell(row[field.name])),
-      }));
-      await client.query('commit');
-      transactionStarted = false;
-      return {
-        columns: fields.map((field) => ({
-          name: field.name,
-          type: postgresTypeNameFromDataTypeId(field.dataTypeID),
-          nullable: true,
-        })),
-        rows,
-        truncated,
-        queriedAt: this.checkedAt(),
-        navigation: 'bounded-first-page',
-      };
-    } catch (error) {
-      if (transactionStarted) {
-        await client.query('rollback').catch(() => undefined);
-      }
-      if (
-        error instanceof SourceObjectNotFoundError ||
-        error instanceof WarehouseSourceDiscoveryFailedError ||
-        error instanceof UnsupportedWarehouseAdapterError ||
-        error instanceof WarehouseSourcePublicationChangedError
-      ) {
-        throw error;
-      }
-      throw new WarehouseSourceDataSampleFailedError();
-    } finally {
-      await client.end().catch(() => undefined);
-    }
-  }
-
-  private async loadPostgresSourceObjects(
-    input: WarehouseConnectionProbeTarget,
-    observedAt: string
-  ): Promise<
-    | {
-        readonly ok: true;
-        readonly databaseUser?: string;
-        readonly sourceObjects: readonly SourceObject[];
-      }
-    | {
-        readonly ok: false;
-        readonly reason: 'invalid_credentials' | 'connection_failed';
-        readonly message: string;
-      }
-  > {
-    const connectionString = await this.options.credentialResolver.resolveCredential(
-      input.credentialRef
-    );
-    if (connectionString === null || connectionString.trim().length === 0) {
-      return {
-        ok: false,
-        reason: 'invalid_credentials',
-        message: 'Credential reference could not be resolved.',
-      };
-    }
-    const client = new Client({ connectionString });
-    try {
-      await client.connect();
-      await assertPostgresWarehouseDatabase(client, input.database);
-      const result = await client.query<PostgresTableDiscoveryRow>(
-        [
-          'select current_database() as table_catalog, current_user as database_user, namespace.nspname as table_schema, relation.relname as table_name, relation.relkind as relation_kind,',
-          "obj_description(relation.oid, 'pg_class') as relation_comment,",
-          "case when relation.reltuples >= 0 then relation.reltuples::bigint when relation.relkind in ('r', 'p', 'm') then pg_stat_get_live_tuples(relation.oid)::bigint else null end as row_count",
-          'from pg_class relation',
-          'join pg_namespace namespace on namespace.oid = relation.relnamespace',
-          "where namespace.nspname not in ('pg_catalog', 'information_schema')",
-          "and relation.relkind in ('r', 'p', 'v', 'm', 'f')",
-          "and has_table_privilege(relation.oid, 'SELECT')",
-          'order by table_catalog, table_schema, table_name',
-        ].join(' ')
-      );
-      const columnRows = await loadPostgresCatalogColumnsForRelations(client, result.rows);
-      const columnsByTable = groupPostgresColumnsByTable(columnRows);
-      const constraintsByTable = groupPostgresConstraintsByTable(columnRows);
-
-      const sourceObjects: SourceObject[] = [];
-      for (const row of result.rows) {
-        const sourceObject = await toPostgresSourceObject(
-          client,
-          row,
-          columnsByTable.get(postgresTableKey(row)) ?? [],
-          constraintsByTable.get(postgresTableKey(row)) ?? [],
-          observedAt
-        );
-        if (sourceObject !== null) {
-          sourceObjects.push(sourceObject);
-        }
-      }
-
-      const databaseUser = parseOptionalNonBlankString(result.rows[0]?.database_user);
-      return {
-        ok: true,
-        ...(databaseUser === undefined ? {} : { databaseUser }),
-        sourceObjects,
-      };
-    } catch (error) {
-      return {
-        ok: false,
-        reason: classifyPostgresProbeFailure(error),
-        message:
-          error instanceof WarehouseSourceDiscoveryFailedError
-            ? error.message
-            : 'Warehouse connection test failed.',
-      };
-    } finally {
-      await client.end().catch(() => undefined);
-    }
-  }
-
-  private async testPostgresConnection(
-    credentialRef: string,
-    database: string
-  ): Promise<
-    | { readonly ok: true; readonly objectCount: number }
-    | {
-        readonly ok: false;
-        readonly reason: 'invalid_credentials' | 'connection_failed';
-        readonly message: string;
-      }
-  > {
-    const connectionString = await this.options.credentialResolver.resolveCredential(credentialRef);
-    if (connectionString === null || connectionString.trim().length === 0) {
-      return {
-        ok: false,
-        reason: 'invalid_credentials',
-        message: 'Credential reference could not be resolved.',
-      };
-    }
-    const client = new Client({ connectionString });
-    try {
-      await client.connect();
-      await assertPostgresWarehouseDatabase(client, database);
-      const result = await client.query<PostgresObjectCountRow>(
-        [
-          'select count(*)::bigint as object_count',
-          'from pg_class relation',
-          'join pg_namespace namespace on namespace.oid = relation.relnamespace',
-          "where namespace.nspname not in ('pg_catalog', 'information_schema')",
-          "and relation.relkind in ('r', 'p', 'v', 'm', 'f')",
-          "and has_table_privilege(relation.oid, 'SELECT')",
-        ].join(' ')
-      );
-      const objectCount = parseOptionalNonNegativeInteger(result.rows[0]?.object_count);
-      if (objectCount === undefined) {
-        throw new Error('Postgres relation count was not a non-negative safe integer.');
-      }
-      return { ok: true, objectCount };
-    } catch (error) {
-      return {
-        ok: false,
-        reason: classifyPostgresProbeFailure(error),
-        message:
-          error instanceof WarehouseSourceDiscoveryFailedError
-            ? error.message
-            : 'Warehouse connection test failed.',
-      };
-    } finally {
-      await client.end().catch(() => undefined);
-    }
-  }
-
-  private failed(
-    connectionId: string,
-    reason: 'invalid_credentials' | 'unsupported_adapter' | 'connection_failed',
-    message: string
-  ): TestWarehouseConnectionResult {
-    return {
-      connectionId,
-      status: 'failed',
-      reason,
-      message,
-      checkedAt: this.checkedAt(),
-    };
+    const client = new Client({ connectionString, types: postgresSampleTypes });
+    return withWarehouseClient(client, input.database, () =>
+      samplePostgresRelation(client, input, locator, this.options.now)
+    ).catch((error: unknown) => {
+      throw postgresSampleError(error);
+    });
   }
 
   private failedInspection(
@@ -503,51 +221,13 @@ async function loadPostgresObjectCatalogPage(
   const cursor = request.cursor
     ? readCatalogCursor(request.cursor, 3, cursorAuthority)
     : ['', '', ''];
-  const schemaPage = request.kind === 'schema-page';
-  const sql = schemaPage
-    ? [
-        'select current_database() as table_catalog, current_user as database_user, namespace.nspname as table_schema, relation.relname as table_name, relation.relkind as relation_kind,',
-        "obj_description(relation.oid, 'pg_class') as relation_comment,",
-        "case when relation.reltuples >= 0 then relation.reltuples::bigint when relation.relkind in ('r', 'p', 'm') then pg_stat_get_live_tuples(relation.oid)::bigint else null end as row_count",
-        'from pg_class relation join pg_namespace namespace on namespace.oid = relation.relnamespace',
-        'where current_database() = $1 and namespace.nspname = $2 and relation.relname > $3',
-        "and namespace.nspname not in ('pg_catalog', 'information_schema')",
-        "and relation.relkind in ('r', 'p', 'v', 'm', 'f')",
-        "and has_table_privilege(relation.oid, 'SELECT')",
-        'order by table_catalog, table_schema, table_name limit $4',
-      ].join(' ')
-    : [
-        'select current_database() as table_catalog, current_user as database_user, namespace.nspname as table_schema, relation.relname as table_name, relation.relkind as relation_kind,',
-        "obj_description(relation.oid, 'pg_class') as relation_comment,",
-        "case when relation.reltuples >= 0 then relation.reltuples::bigint when relation.relkind in ('r', 'p', 'm') then pg_stat_get_live_tuples(relation.oid)::bigint else null end as row_count",
-        'from pg_class relation join pg_namespace namespace on namespace.oid = relation.relnamespace',
-        'where position(lower($1) in lower(relation.relname)) > 0',
-        'and (namespace.nspname, relation.relname) > ($2, $3)',
-        "and namespace.nspname not in ('pg_catalog', 'information_schema')",
-        "and relation.relkind in ('r', 'p', 'v', 'm', 'f')",
-        "and has_table_privilege(relation.oid, 'SELECT')",
-        'order by table_catalog, table_schema, table_name limit $4',
-      ].join(' ');
-  const parameters = schemaPage
-    ? [request.catalog, request.schema, cursor[2] ?? '', request.limit + 1]
-    : [request.name, cursor[1] ?? '', cursor[2] ?? '', request.limit + 1];
-  const result = await client.query<PostgresTableDiscoveryRow>(sql, parameters);
+  const result = await queryCatalogPage(client, request, cursor);
   const visibleRows = result.rows.slice(0, request.limit);
   const columnRows = await loadPostgresCatalogColumnsForRelations(client, visibleRows);
-  const columnsByTable = groupPostgresColumnsByTable(columnRows);
-  const constraintsByTable = groupPostgresConstraintsByTable(columnRows);
-  const objects: SourceObject[] = [];
-  for (const row of visibleRows) {
-    const sourceObject = await toPostgresSourceObject(
-      client,
-      row,
-      columnsByTable.get(postgresTableKey(row)) ?? [],
-      constraintsByTable.get(postgresTableKey(row)) ?? [],
-      observedAt,
-      { allowExactRowCount: false }
-    );
-    if (sourceObject !== null) objects.push(sourceObject);
-  }
+  const objects = await postgresCatalogObjects(client, visibleRows, columnRows, {
+    observedAt,
+    allowExactRowCount: false,
+  });
   const truncated = result.rows.length > request.limit;
   const last = visibleRows.at(-1);
   return {
@@ -584,7 +264,7 @@ async function loadPostgresCatalogColumnsForRelations(
         'and keys.constraint_name = constraints.constraint_name and keys.table_schema = constraints.table_schema and keys.table_name = constraints.table_name',
         "where constraints.constraint_type in ('PRIMARY KEY', 'UNIQUE')",
         'group by constraints.constraint_catalog, constraints.constraint_schema, constraints.table_name, constraints.constraint_name, constraints.constraint_type)',
-        'select columns.table_catalog, columns.table_schema, columns.table_name, columns.column_name, columns.data_type, columns.is_nullable,',
+        'select columns.table_catalog, columns.table_schema, columns.table_name, columns.column_name, pg_catalog.format_type(attribute.atttypid, attribute.atttypmod) as data_type, columns.is_nullable,',
         'col_description(relation.oid, attribute.attnum) as column_comment,',
         "coalesce(jsonb_agg(distinct jsonb_build_object('name', constraints.constraint_name, 'kind', case when constraints.constraint_type = 'PRIMARY KEY' then 'primary-key' else 'unique' end, 'columns', constraints.column_names)) filter (where constraints.constraint_name is not null), '[]'::jsonb) as constraints",
         'from selected_relations selected join information_schema.columns columns',
@@ -595,7 +275,7 @@ async function loadPostgresCatalogColumnsForRelations(
         'left join relation_constraints constraints on constraints.table_catalog = columns.table_catalog',
         'and constraints.table_schema = columns.table_schema and constraints.table_name = columns.table_name',
         'and columns.column_name = any(constraints.column_names)',
-        'group by columns.table_catalog, columns.table_schema, columns.table_name, columns.ordinal_position, columns.column_name, columns.data_type, columns.is_nullable, relation.oid, attribute.attnum',
+        'group by columns.table_catalog, columns.table_schema, columns.table_name, columns.ordinal_position, columns.column_name, columns.is_nullable, relation.oid, attribute.attnum, attribute.atttypid, attribute.atttypmod',
         'order by columns.table_catalog, columns.table_schema, columns.table_name, columns.ordinal_position',
       ].join(' '),
       [
@@ -656,27 +336,17 @@ function readCatalogCursor(
   authority: CatalogCursorAuthority
 ): readonly string[] {
   try {
-    const [payload, signature, extra] = value.split('.');
-    if (!payload || !signature || extra !== undefined) throw new Error('invalid');
-    const actual = Buffer.from(signature, 'base64url');
-    const expected = Buffer.from(signCatalogCursor(payload, authority.signingKey), 'base64url');
-    if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) {
-      throw new Error('invalid');
-    }
+    const [payload, signature] = z
+      .tuple([z.string().min(1), z.string().regex(/^[A-Za-z0-9_-]+$/)])
+      .parse(value.split('.'));
+    const expected = signCatalogCursor(payload, authority.signingKey);
+    if (!matchesCatalogSignature(signature, expected)) throw new Error('invalid');
     const parsed: unknown = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
-    if (
-      typeof parsed !== 'object' ||
-      parsed === null ||
-      !('context' in parsed) ||
-      parsed.context !== authority.context ||
-      !('parts' in parsed) ||
-      !Array.isArray(parsed.parts) ||
-      parsed.parts.length !== expectedLength ||
-      parsed.parts.some((part) => typeof part !== 'string' || part.length === 0)
-    ) {
-      throw new Error('invalid');
-    }
-    return parsed.parts;
+    const schema = z.object({
+      context: z.literal(authority.context),
+      parts: z.array(z.string().min(1)).length(expectedLength),
+    });
+    return schema.parse(parsed).parts;
   } catch (_error) {
     throw new WarehouseSourceDiscoveryFailedError(
       'connection_failed',
@@ -684,288 +354,9 @@ function readCatalogCursor(
     );
   }
 }
-async function toPostgresSourceObject(
-  client: Pick<Client, 'query'>,
-  row: PostgresTableDiscoveryRow,
-  columns: readonly SourceObjectColumn[],
-  constraints: readonly SourceObjectConstraint[],
-  observedAt: string,
-  options: Readonly<{ allowExactRowCount: boolean }> = { allowExactRowCount: true }
-): Promise<SourceObject | null> {
-  const fallbackColumns =
-    columns.length > 0 ? columns : await loadPostgresColumnsFromDataPlane(client, row);
-  const rowCount =
-    resolvePostgresStatisticsRowCount(row.row_count) ??
-    (await loadPostgresPlanRowCount(client, row)) ??
-    (options.allowExactRowCount ? await loadPostgresExactRowCount(client, row) : null);
-  if (rowCount === null) {
-    return null;
-  }
-  const byteSize = await loadPostgresRelationByteSize(client, row);
 
-  const metricEvidence = buildPostgresSourceObjectMetricEvidence({
-    observedAt,
-    rowCount,
-    byteSize: byteSize ?? null,
-    columns: fallbackColumns,
-  });
-  const locator: RelationalSourceObjectLocator = {
-    kind: 'relation',
-    catalog: row.table_catalog,
-    schema: row.table_schema,
-    name: row.table_name,
-    relationType: postgresRelationType(row.relation_kind),
-  };
-  return {
-    objectId: buildRelationalSourceObjectId(locator),
-    displayName: row.table_name,
-    ...(row.relation_comment?.trim() ? { comment: row.relation_comment } : {}),
-    locator,
-    metricEvidence,
-    ...(fallbackColumns.length > 0 ? { columns: [...fallbackColumns] } : {}),
-    ...(constraints.length > 0 ? { constraints: [...constraints] } : {}),
-  };
-}
-
-async function loadPostgresExactRowCount(
-  client: Pick<Client, 'query'>,
-  row: PostgresTableDiscoveryRow
-): Promise<PostgresRowCountEvidence | null> {
-  try {
-    await client.query(`set statement_timeout = '${EXACT_ROW_COUNT_TIMEOUT_MS}ms'`);
-    const result = (await client.query(
-      `select count(*)::bigint as row_count from ${toPostgresQualifiedTableName(row)}`
-    )) as PostgresQueryResult<PostgresRowCountRow>;
-    const rowCount = parseOptionalRowCount(result.rows[0]?.row_count);
-    return rowCount === undefined
-      ? null
-      : {
-          value: rowCount,
-          provenance: 'measured',
-          method: 'data-scan',
-          confidence: 'exact',
-        };
-  } catch (_error) {
-    return null;
-  } finally {
-    await client.query('reset statement_timeout').catch(() => undefined);
-  }
-}
-
-async function loadPostgresRelationByteSize(
-  client: Pick<Client, 'query'>,
-  row: PostgresTableDiscoveryRow
-): Promise<number | null> {
-  try {
-    const relationName = toPostgresQualifiedTableName(row);
-    const result = (await client.query(
-      `select pg_total_relation_size(${quotePostgresLiteral(relationName)}::regclass)::bigint as byte_size`
-    )) as PostgresQueryResult<PostgresByteSizeRow>;
-    return parseOptionalByteSize(result.rows[0]?.byte_size) ?? null;
-  } catch (_error) {
-    return null;
-  }
-}
-
-function resolvePostgresStatisticsRowCount(
-  value: number | string | null
-): PostgresRowCountEvidence | null {
-  const rowCount = parseOptionalRowCount(value);
-  return rowCount === undefined
-    ? null
-    : {
-        value: rowCount,
-        provenance: 'estimated',
-        method: 'provider-statistics',
-        confidence: 'medium',
-      };
-}
-
-async function loadPostgresPlanRowCount(
-  client: Pick<Client, 'query'>,
-  row: PostgresTableDiscoveryRow
-): Promise<PostgresRowCountEvidence | null> {
-  try {
-    const result = (await client.query(
-      `explain (format json) select * from ${toPostgresQualifiedTableName(row)}`
-    )) as PostgresQueryResult<PostgresExplainRow>;
-    const rowCount = parsePostgresExplainRowCount(result.rows[0]?.['QUERY PLAN']);
-    return rowCount === undefined
-      ? null
-      : {
-          value: rowCount,
-          provenance: 'estimated',
-          method: 'query-plan',
-          confidence: 'low',
-        };
-  } catch (_error) {
-    return null;
-  }
-}
-
-function parsePostgresExplainRowCount(value: unknown): number | undefined {
-  if (!Array.isArray(value) || value.length === 0) {
-    return undefined;
-  }
-  const root = value[0];
-  if (typeof root !== 'object' || root === null || !('Plan' in root)) {
-    return undefined;
-  }
-  const plan = (root as { readonly Plan?: unknown }).Plan;
-  if (typeof plan !== 'object' || plan === null || !('Plan Rows' in plan)) {
-    return undefined;
-  }
-  return parseOptionalRowCount((plan as { readonly 'Plan Rows'?: unknown })['Plan Rows']);
-}
-
-async function loadPostgresColumnsFromDataPlane(
-  client: Pick<Client, 'query'>,
-  row: PostgresTableDiscoveryRow
-): Promise<readonly SourceObjectColumn[]> {
-  try {
-    const result = (await client.query(
-      `select * from ${toPostgresQualifiedTableName(row)} limit 0`
-    )) as PostgresQueryResult<Record<string, never>>;
-    return (
-      result.fields?.map((field) => ({
-        name: field.name,
-        type: postgresTypeNameFromDataTypeId(field.dataTypeID),
-        nullable: true,
-      })) ?? []
-    ).filter((column) => column.name.trim().length > 0 && column.type.trim().length > 0);
-  } catch (_error) {
-    return [];
-  }
-}
-
-function toPostgresQualifiedTableName(
-  row: Pick<PostgresTableDiscoveryRow, 'table_schema' | 'table_name'>
-): string {
-  return `${quotePostgresIdentifier(row.table_schema)}.${quotePostgresIdentifier(row.table_name)}`;
-}
-
-function quotePostgresLiteral(value: string): string {
-  return `'${value.replace(/'/g, "''")}'`;
-}
-
-function groupPostgresColumnsByTable(
-  rows: readonly PostgresColumnDiscoveryRow[]
-): ReadonlyMap<string, readonly SourceObjectColumn[]> {
-  const columnsByTable = new Map<string, SourceObjectColumn[]>();
-  for (const row of rows) {
-    const key = postgresTableKey(row);
-    const columns = columnsByTable.get(key) ?? [];
-    columns.push({
-      name: row.column_name,
-      type: row.data_type,
-      nullable: row.is_nullable === 'YES',
-      ...(row.column_comment?.trim() ? { comment: row.column_comment } : {}),
-    });
-    columnsByTable.set(key, columns);
-  }
-  return columnsByTable;
-}
-
-function groupPostgresConstraintsByTable(
-  rows: readonly PostgresColumnDiscoveryRow[]
-): ReadonlyMap<string, readonly SourceObjectConstraint[]> {
-  const constraintsByTable = new Map<string, Map<string, SourceObjectConstraint>>();
-  for (const row of rows) {
-    const tableConstraints = constraintsByTable.get(postgresTableKey(row)) ?? new Map();
-    for (const constraint of parsePostgresConstraints(row.constraints)) {
-      const key = JSON.stringify([constraint.kind, constraint.name ?? '', constraint.columns]);
-      tableConstraints.set(key, constraint);
-    }
-    constraintsByTable.set(postgresTableKey(row), tableConstraints);
-  }
-  return new Map(
-    Array.from(constraintsByTable.entries()).map(([key, constraints]) => [
-      key,
-      Array.from(constraints.values()).sort((left, right) =>
-        `${left.kind}:${left.name ?? ''}`.localeCompare(`${right.kind}:${right.name ?? ''}`)
-      ),
-    ])
-  );
-}
-
-function parsePostgresConstraints(value: unknown): readonly SourceObjectConstraint[] {
-  if (!Array.isArray(value)) {
-    return [];
-  }
-  return value.map((constraint) => SourceObjectConstraintSchema.parse(constraint));
-}
-
-function postgresRelationType(
-  relationKind: PostgresTableDiscoveryRow['relation_kind']
-): RelationalSourceObjectLocator['relationType'] {
-  switch (relationKind) {
-    case 'r':
-      return 'table';
-    case 'p':
-      return 'partitioned-table';
-    case 'v':
-      return 'view';
-    case 'm':
-      return 'materialized-view';
-    case 'f':
-      return 'foreign-table';
-  }
-}
-
-function postgresTableKey(
-  row: Pick<PostgresTableDiscoveryRow, 'table_catalog' | 'table_schema' | 'table_name'>
-): string {
-  return JSON.stringify([row.table_catalog, row.table_schema, row.table_name]);
-}
-
-function parseOptionalRowCount(value: unknown): number | undefined {
-  return parseOptionalNonNegativeInteger(value);
-}
-
-function parseOptionalByteSize(value: unknown): number | undefined {
-  return parseOptionalNonNegativeInteger(value);
-}
-
-function parseOptionalNonBlankString(value: unknown): string | undefined {
-  if (typeof value !== 'string') return undefined;
-  const normalized = value.trim();
-  return normalized.length > 0 ? normalized : undefined;
-}
-
-function parseOptionalNonNegativeInteger(value: unknown): number | undefined {
-  if (value === null || value === undefined) {
-    return undefined;
-  }
-  const parsed =
-    typeof value === 'number' ? value : typeof value === 'string' ? Number(value) : NaN;
-  return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : undefined;
-}
-
-function classifyPostgresProbeFailure(error: unknown): 'invalid_credentials' | 'connection_failed' {
-  return isPgAuthError(error) ||
-    (error instanceof WarehouseSourceDiscoveryFailedError && error.reason === 'invalid_credentials')
-    ? 'invalid_credentials'
-    : 'connection_failed';
-}
-
-function isPgAuthError(error: unknown): boolean {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    'code' in error &&
-    (error as { readonly code?: unknown }).code === '28P01'
-  );
-}
-
-function isPostgresPermissionError(error: unknown): boolean {
-  if (typeof error !== 'object' || error === null) {
-    return false;
-  }
-  const code = 'code' in error ? (error as { readonly code?: unknown }).code : undefined;
-  if (code === '42501') {
-    return true;
-  }
-  const message =
-    'message' in error ? (error as { readonly message?: unknown }).message : undefined;
-  return typeof message === 'string' && /permission denied/i.test(message);
+function matchesCatalogSignature(signature: string, expected: string): boolean {
+  const submitted = Buffer.from(signature, 'ascii');
+  const required = Buffer.from(expected, 'ascii');
+  return submitted.length === required.length && timingSafeEqual(submitted, required);
 }

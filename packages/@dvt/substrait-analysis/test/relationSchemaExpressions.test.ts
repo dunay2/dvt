@@ -11,6 +11,7 @@ import { create } from '@bufbuild/protobuf';
 import { describe, expect, it } from 'vitest';
 
 import { deriveSubstraitSchemas } from '../src/relationSchema.js';
+import { deriveExpressionSchema } from '../src/schemaExpression.js';
 
 import { relationsFixture } from './relationsFixture.js';
 
@@ -34,6 +35,18 @@ const stringType = create(TypeSchema, {
 });
 
 describe('expression schema and field dependencies', () => {
+  it.each(['i32', 'date'] as const)('derives the declared literal type %s', (kind) => {
+    const expression = create(ExpressionSchema, {
+      rexType: {
+        case: 'literal',
+        value: { literalType: { case: kind, value: 0 }, nullable: false },
+      },
+    });
+    expect(deriveExpressionSchema(expression, []).type.kind).toMatchObject({
+      case: kind,
+      value: { nullability: Type_Nullability.REQUIRED },
+    });
+  });
   it('collects only referenced fields across both inputs, without treating declared functions as executable', () => {
     const f = relationsFixture();
     const cross = f.combine('cross', [f.read(), f.read()], [0, 1]);

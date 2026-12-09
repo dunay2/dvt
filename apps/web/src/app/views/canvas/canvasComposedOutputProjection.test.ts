@@ -9,47 +9,53 @@ import { applyDvtSubstraitSemanticDocument } from './canvasDvtTransformAuthoring
 import { projectCanvasFixtureToPostgresSql } from './canvasOutputProjection.test-support';
 import { transformNode } from './CanvasRelationalTreeWorkbench.test-support';
 import type { CanonicalNode } from '../../types/canonical';
+import type { ConnectedSourceRef } from '@dvt/contracts';
+
+function source(table: string, fields: readonly string[]): CanonicalNode {
+  return {
+    id: table,
+    name: table,
+    pluginId: 'dvt',
+    kind: 'dvt:source',
+    role: 'input',
+    status: 'idle',
+    tags: [],
+    metadata: {
+      schema: 'raw',
+      tableName: table,
+      connectedSourceRef: {
+        schemaVersion: 'connected-source-ref.v1',
+        sourceObjectId: table,
+        connectionRef: {
+          schemaVersion: 'connection-ref.v1',
+          connectionId: 'warehouse',
+          provider: 'postgres',
+        },
+      },
+      columns: fields.map((name) => ({ name, type: 'string', nullable: true })),
+    },
+  };
+}
+
+function joinSource(node: CanonicalNode): Parameters<typeof createCustomerOrdersJoin>[0]['left'] {
+  return {
+    nodeId: node.id,
+    schema: 'raw',
+    table: node.id,
+    sourceRef: node.metadata!.connectedSourceRef as ConnectedSourceRef,
+  };
+}
 
 describe('explicit SQL projection of composed inputs', () => {
   it.each([0, 1])(
     'projects a filter on operand %s and rejects stale physical binding',
     async (operand) => {
-      const sources: CanonicalNode[] = ['orders', 'customers'].map((table, ordinal) => ({
-        id: table,
-        name: table,
-        pluginId: 'dvt',
-        kind: 'dvt:source',
-        role: 'input',
-        status: 'idle',
-        tags: [],
-        metadata: {
-          schema: 'raw',
-          tableName: table,
-          connectedSourceRef: {
-            schemaVersion: 'connected-source-ref.v1',
-            sourceObjectId: table,
-            connectionRef: {
-              schemaVersion: 'connection-ref.v1',
-              connectionId: 'warehouse',
-              provider: 'postgres',
-            },
-          },
-          columns: (ordinal === 0 ? ['customer_id', 'name'] : ['order_id', 'customer_id']).map(
-            (name) => ({ name, type: 'string' })
-          ),
-        },
-      }));
-      const source = (ordinal: number): Parameters<typeof createCustomerOrdersJoin>[0]['left'] => ({
-        nodeId: sources[ordinal]!.id,
-        schema: 'raw',
-        table: sources[ordinal]!.id,
-        sourceRef: sources[ordinal]!.metadata!.connectedSourceRef as Parameters<
-          typeof createCustomerOrdersJoin
-        >[0]['left']['sourceRef'],
-      });
+      const orders = source('orders', ['customer_id', 'name']);
+      const customers = source('customers', ['order_id', 'customer_id']);
+      const sources = [orders, customers];
       const draft = createCustomerOrdersJoin({
-        left: source(0),
-        right: source(1),
+        left: joinSource(orders),
+        right: joinSource(customers),
         targetNodeId: 'model',
       });
       const indexed = indexSubstraitRelations(draft);
@@ -66,6 +72,7 @@ describe('explicit SQL projection of composed inputs', () => {
         capabilityId: dvtSubstraitTextComparison.capabilities[0]!.capabilityId,
         value: 'selected',
       });
+      session.dispose();
       const transform = applyDvtSubstraitSemanticDocument(
         transformNode(),
         encodeDvtSubstraitSemanticDocument(filtered)

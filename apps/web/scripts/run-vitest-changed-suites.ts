@@ -11,8 +11,10 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { WEB_CYPRESS_CATALOG_PATH } from '../cypress.catalog';
-import { selectWebCypressShard, selectWebCypressLocalReadiness } from '../cypress.changed';
-import { resolveWebVitestChangedSuitePlan } from '../vitest/changedPlan';
+import {
+  resolveWebVitestChangedSuitePlan,
+  type WebVitestChangedSuitePlan,
+} from '../vitest/changedPlan';
 import {
   absorbWebVitestCommandPlan,
   type WebVitestChangedCommandPlanEntry,
@@ -22,16 +24,14 @@ import { WEB_VITEST_TEST_SOURCE_OWNERSHIP_GUARD_PATH } from '../vitest/paths';
 
 import { parseChangedSuiteArgs } from './changed-suite-args';
 import { readWebVitestCoverageInventory } from './changed-suite-coverage';
+import { selectChangedWebExecution } from './changed-suite-execution-plan';
 import {
   readChangedFiles,
   readBrowserCatalogSnapshots,
   readGitComparison,
 } from './changed-suite-git';
 import { readWebVitestImpactWitness } from './changed-suite-impact';
-import {
-  selectWebVitestExecutionPartition,
-  describeWebVitestExecutionPartitions,
-} from './vitest-execution-partitions';
+import { describeWebVitestExecutionPartitions } from './vitest-execution-partitions';
 import { resolveWebEvidenceEnvironment } from './web-evidence-environment';
 
 function runCommand(command: string, cwd: string, env = process.env): void {
@@ -109,14 +109,11 @@ export function resolveRepositoryRoot(scriptPath: string = fileURLToPath(import.
   return resolve(dirname(scriptPath), '..', '..', '..');
 }
 
-export function main(argv: readonly string[] = process.argv.slice(2)): void {
-  const repoRoot = resolveRepositoryRoot();
-  const webRoot = resolve(repoRoot, 'apps/web');
-  if (!existsSync(webRoot)) {
-    throw new Error(`Unable to resolve web workspace at ${webRoot}.`);
-  }
-
-  const args = parseChangedSuiteArgs(argv);
+function resolveChangedEvidence(
+  args: ReturnType<typeof parseChangedSuiteArgs>,
+  repoRoot: string,
+  webRoot: string
+): Readonly<{ plan: WebVitestChangedSuitePlan; changedFiles: readonly string[] }> {
   const comparison = args.files.length > 0 ? undefined : readGitComparison(repoRoot);
   const changedFiles =
     args.files.length > 0 ? args.files : readChangedFiles(repoRoot, { env: comparison });
@@ -150,6 +147,13 @@ export function main(argv: readonly string[] = process.argv.slice(2)): void {
       args.phase === 'browser' ? null : readWebVitestCoverageInventory(impactPlan, webRoot)
     ),
   };
+  return { plan, changedFiles };
+}
+
+function validateBrowserEvidence(
+  plan: ReturnType<typeof resolveChangedEvidence>['plan'],
+  repoRoot: string
+): void {
   for (const path of plan.browserFiles) {
     if (!existsSync(resolve(repoRoot, path))) {
       throw new Error(`Browser evidence requires an existing consumer or helper: ${path}`);
@@ -160,36 +164,23 @@ export function main(argv: readonly string[] = process.argv.slice(2)): void {
       throw new Error(`Retired browser evidence must remain absent: ${path}`);
     }
   }
-  const phase =
-    args.phase === 'push-readiness' &&
-    (args.full || plan.catalogAdditions === null || !['win32', 'linux'].includes(process.platform))
-      ? 'all'
-      : args.phase;
-  const vitestCommands =
-    phase === 'browser'
-      ? []
-      : selectWebVitestExecutionPartition(plan.commandPlan, args.vitestGroup);
-  const browserCommands = plan.browserCommands
-    .filter(
-      (entry) =>
-        phase !== 'vitest' &&
-        (args.browserCapability === undefined || entry.capability === args.browserCapability)
-    )
-    .flatMap((entry) =>
-      phase === 'all' && entry.capability === 'controlled'
-        ? [1, 2, 3].map((index) => selectWebCypressShard(entry, { index, count: 3 }))
-        : phase === 'push-readiness'
-          ? [
-              selectWebCypressLocalReadiness(
-                entry,
-                process.platform,
-                changedFiles,
-                plan.catalogAdditions ?? []
-              ),
-            ]
-          : [selectWebCypressShard(entry, args.browserShard)]
-    )
-    .filter((entry) => entry !== undefined);
+}
+
+export function main(argv: readonly string[] = process.argv.slice(2)): void {
+  const repoRoot = resolveRepositoryRoot();
+  const webRoot = resolve(repoRoot, 'apps/web');
+  if (!existsSync(webRoot)) {
+    throw new Error(`Unable to resolve web workspace at ${webRoot}.`);
+  }
+
+  const args = parseChangedSuiteArgs(argv);
+  const { plan, changedFiles } = resolveChangedEvidence(args, repoRoot, webRoot);
+  validateBrowserEvidence(plan, repoRoot);
+  const { vitestCommands, browserCommands } = selectChangedWebExecution({
+    args,
+    plan,
+    changedFiles,
+  });
 
   if (args.plan) {
     const vitestPartitions = describeWebVitestExecutionPartitions(plan.commandPlan);

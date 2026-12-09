@@ -1,8 +1,12 @@
 /** Publish all authorized Canvas occurrences of one compiled dbt model from one result descriptor. */
-import type {
-  ConnectionRef,
-  DbtProjectGraphProjection,
-  WorkspaceDbtModelReference,
+import {
+  WorkspaceDbtModelOutputObservationSchema,
+  hasSameDbtModelFieldDeclarations,
+  hasSameDbtModelOutput,
+  type WorkspaceDbtModelOutputObservation,
+  type ConnectionRef,
+  type DbtProjectGraphProjection,
+  type WorkspaceDbtModelReference,
 } from '@dvt/contracts';
 import { projectExternalProducerAst } from '@dvt/postgres-projection';
 import { createExternalProducerSignature } from '@dvt/substrait-analysis';
@@ -11,7 +15,7 @@ import type { DbtModelOutputTarget, IDbtModelOutputTypes } from '../ports/dbtMod
 import type { DbtModelProducer } from '../ports/dbtModelProducer.js';
 import type { DbtProjectAnalysis } from '../ports/dbtProjectAnalysis.js';
 
-import { dbtModelPublicationField, requiresDecimalEvidence } from './dbtModelPublicationFields.js';
+import { dbtModelPublicationField } from './dbtModelPublicationFields.js';
 import { sameConnection } from './dvtSourceCoverage.js';
 import { hasPostgresSqlParameters } from './postgresSqlParameters.js';
 import { parsePostgresTransformSqlStructure } from './postgresTransformSqlPolicy.js';
@@ -26,10 +30,9 @@ function assertPublishedFields(
   model: DbtProjectGraphProjection['nodes'][number],
   connection: ConnectionRef
 ): void {
-  const current = new Map(model.columns.map((column) => [column.name, column.dataType]));
   if (
     !sameConnection(reference.connectionRef, connection) ||
-    !reference.fields.every((field) => current.get(field.name) === field.dataType)
+    !hasSameDbtModelFieldDeclarations(reference.fields, model.columns)
   )
     throw new Error('The referenced model fields or execution connection changed.');
 }
@@ -63,23 +66,34 @@ export async function publishDbtModelOccurrences(
     throw new Error('A model producer must compile to one read-only SELECT.');
   if (hasPostgresSqlParameters(parsed.ast))
     throw new Error('A published dbt model cannot contain unbound SQL parameters.');
-  const needsDescriptor = occurrences.some(({ reference }) =>
-    reference.fields.some(requiresDecimalEvidence)
-  );
-  const decimals =
-    needsDescriptor && verifiedTarget != null
-      ? await outputTypes.describe(verifiedTarget, parsed.canonicalSql)
-      : new Map();
+  const outputDeclarations =
+    verifiedTarget === undefined
+      ? undefined
+      : await outputTypes.describe(verifiedTarget, parsed.canonicalSql);
   for (const { nodeId, reference } of occurrences) {
     const document = createExternalProducerSignature({
       relationId: reference.relationId,
       names: [reference.canvasId, uniqueId],
-      fields: reference.fields.map((field) => dbtModelPublicationField(field, decimals)),
+      fields: reference.fields.map((field) => dbtModelPublicationField(field, outputDeclarations)),
     });
+    const targetProjection = projectExternalProducerAst(document, parsed.ast);
+    const observedOutput =
+      outputDeclarations === undefined
+        ? undefined
+        : WorkspaceDbtModelOutputObservationSchema.parse({
+            projectRevisionSha256: projection.projectRevision.contentSetSha256,
+            analysisSha256: projection.analysisSha256,
+            fields: targetProjection.projection.outputs.map(({ name, postgresType }) => ({
+              name,
+              postgresType: postgresType ?? null,
+            })),
+          });
+    assertCurrentOutputObservation(reference.observedOutput, observedOutput);
     input.results.set(nodeId, {
       document,
       connection,
-      projection: projectExternalProducerAst(document, parsed.ast),
+      projection: targetProjection,
+      ...(observedOutput === undefined ? {} : { observedOutput }),
       provenance: {
         canvasId: reference.canvasId,
         uniqueId,
@@ -88,4 +102,12 @@ export async function publishDbtModelOccurrences(
       },
     });
   }
+}
+
+function assertCurrentOutputObservation(
+  expected: WorkspaceDbtModelOutputObservation | undefined,
+  actual: WorkspaceDbtModelOutputObservation | undefined
+): void {
+  if (expected != null && !hasSameDbtModelOutput(expected, actual))
+    throw new Error('The authorized dbt Model output observation has changed.');
 }

@@ -23,6 +23,7 @@ import { createCanvasCanonicalGraphEditingCommands } from './canvasCanonicalGrap
 import { vi } from 'vitest';
 import { createPendingSourceOccurrence } from './relational-source-occurrence/pendingSourceOccurrence';
 import { configureCanvasStagedComposition } from './canvasStagedCompositionConfiguration';
+import { configureTestJoin } from './stagedAnalysisContext.test-support';
 import { createSourceDocument } from './canvasSourceDocument';
 import { source } from './canvasRelationalOperator.test-support';
 import { canvasCanonicalProducerIdentity } from './canvasCanonicalProducerIdentity';
@@ -288,15 +289,14 @@ describe('canonical graph disconnection', () => {
       })),
     }));
     const sources = inputs.map(createPendingSourceOccurrence);
-    const configured = configureCanvasStagedComposition(
+    const configured = configureTestJoin(
       {
         id: 'join',
         operation: 'inner_join',
         inputs: sources.map((entry) => entry.read.binding.relationId),
       },
-      inputs,
-      sources,
-      []
+      [inputs, sources, []],
+      '"L.customer_id" = "R.customer_id"'
     );
     expect(configured.semanticDocument).toBeDefined();
     const detached = disconnectCanvasStagedOperation(configured, 1);

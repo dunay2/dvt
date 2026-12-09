@@ -68,23 +68,31 @@ function admittedOperations(args: {
   targetNode: CanonicalNode;
   draftSession: CanvasDraftSession;
 }): CanvasAlgebraicCompositionOperation[] {
-  const edges = canonicalEdges(args.draftSession);
-  return [
-    resolveDvtSubstraitJoinEntry({ ...args, edges }) == null ? null : 'inner_join',
-    resolveDvtSubstraitJoinEntry({ ...args, edges }) == null ? null : 'left_join',
-    resolveDvtSubstraitJoinEntry({ ...args, edges }) == null ? null : 'right_join',
-    resolveDvtSubstraitJoinEntry({ ...args, edges }) == null ? null : 'full_outer_join',
-    resolveDvtSubstraitJoinEntry({ ...args, edges }) == null ? null : 'left_semi_join',
-    resolveDvtSubstraitJoinEntry({ ...args, edges }) == null ? null : 'left_anti_join',
-    resolveDvtSubstraitJoinEntry({ ...args, edges }) == null ? null : 'right_semi_join',
-    resolveDvtSubstraitJoinEntry({ ...args, edges }) == null ? null : 'right_anti_join',
-    resolveConnectedSetEntry({ ...args, edges }) == null ? null : 'union_all',
-    resolveConnectedSetEntry({ ...args, edges }) == null ? null : 'union_distinct',
-    resolveConnectedSetEntry({ ...args, edges }) == null ? null : 'intersect_distinct',
-    resolveConnectedSetEntry({ ...args, edges }) == null ? null : 'except_distinct',
-    resolveConnectedSetEntry({ ...args, edges }) == null ? null : 'intersect_all',
-    resolveConnectedSetEntry({ ...args, edges }) == null ? null : 'except_all',
-  ].filter((operation): operation is CanvasAlgebraicCompositionOperation => operation != null);
+  const graph = { ...args, edges: canonicalEdges(args.draftSession) };
+  const operations: CanvasAlgebraicCompositionOperation[] = [];
+  if (resolveDvtSubstraitJoinEntry(graph)) {
+    operations.push(
+      'inner_join',
+      'left_join',
+      'right_join',
+      'full_outer_join',
+      'left_semi_join',
+      'left_anti_join',
+      'right_semi_join',
+      'right_anti_join'
+    );
+  }
+  if (resolveConnectedSetEntry(graph)) {
+    operations.push(
+      'union_all',
+      'union_distinct',
+      'intersect_distinct',
+      'except_distinct',
+      'intersect_all',
+      'except_all'
+    );
+  }
+  return operations;
 }
 
 export function resolveCanvasAlgebraicCompositionOperations(

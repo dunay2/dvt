@@ -4,6 +4,7 @@ export const canvasViewAuthoringCopyByKey = {
   showCardMetricsLabel: 'Show metrics on card',
   relationalModelCopyDropLabel: 'Add an independent copy to',
   relationalModelReferenceDropLabel: 'Use the linked dbt Model as input to',
+  relationalModelOutputObservingMessage: 'Checking the output columns of the selected dbt Model…',
   relationalModelCopyUnavailableMessage:
     'This Model cannot be added here. Check its current publication, inputs and edit permission.',
   sourceOccurrenceFieldsUnavailable: 'The fields of this relation could not be analyzed.',

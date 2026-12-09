@@ -18,7 +18,7 @@ import { createModelOutputDependencyFixture } from './canvasModelOutputDependenc
 import { CANVAS_MODEL_COMPOSITION_DRAG_MIME_TYPE } from './canvasNodeDropPayload';
 import { CanvasModelBrowser, type CanvasModelBrowserPresentation } from './CanvasModelBrowser';
 import { useCanvasRelationalTreeWorkbenchModel } from './useCanvasRelationalTreeWorkbenchModel';
-import { dbtModelProjection } from './canvasDbtModelReference.test-fixtures';
+import { dbtModelProjection, observedModelReceipt } from './canvasDbtModelReference.test-fixtures';
 import { DbtProjectGraphProjectionSchema } from '@dvt/contracts';
 import { canvasDbtModelDefinitionId } from './canvasDbtModelReference';
 import type { CanvasRelationalTreeAuthoringContract } from './canvasRelationalTreeWorkbench.types';
@@ -88,7 +88,11 @@ describe('working Models inside the open Model', () => {
     }));
     const context: CanvasModelBrowserPresentation = {
       ...modelBrowser,
-      fileModels: { projection, refresh },
+      fileModels: {
+        projection,
+        refresh,
+        observeOutput: async (reference) => observedModelReceipt(reference),
+      },
     };
     const id = canvasDbtModelDefinitionId(
       projection.authorityBinding.canvasId,
@@ -150,13 +154,23 @@ describe('working Models inside the open Model', () => {
       },
     };
     const apply = vi.fn();
-    await renderDropTarget({
-      transformNode: graph.producer,
-      nodes: [...graph.nodes, definition],
-      edges: graph.edges,
-      copy: COPY,
-      authoring: { canEditNode: true, onApplyNodeDraft: apply },
-    });
+    await renderDropTarget(
+      {
+        transformNode: graph.producer,
+        nodes: [...graph.nodes, definition],
+        edges: graph.edges,
+        copy: COPY,
+        authoring: { canEditNode: true, onApplyNodeDraft: apply },
+      },
+      {
+        ...modelBrowser,
+        fileModels: {
+          projection: undefined,
+          refresh: async () => undefined,
+          observeOutput: async (reference) => observedModelReceipt(reference),
+        },
+      }
+    );
     await dropModel(definition.id);
     expect(container.querySelectorAll('[data-pending="true"]')).toHaveLength(1);
     expect(container.querySelector('[data-pending="true"]')?.textContent).toContain('clientes');

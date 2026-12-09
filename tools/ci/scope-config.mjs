@@ -62,6 +62,7 @@ function readWorkflowScopePolicy() {
     'workspace_plan_interpreter',
     'workspace_plan_verifier',
     'workspace_postgres_projection',
+    'postgres_sql_read_proof',
     'workspace_substrait_analysis',
     'workspace_planner',
     'workspace_run_domain',
@@ -95,6 +96,7 @@ function readAdapterPostgresPolicy() {
 }
 
 const WORKFLOW_SCOPE_POLICY = readWorkflowScopePolicy();
+export const POSTGRES_SQL_READ_PROOF_PATTERNS = WORKFLOW_SCOPE_POLICY.postgres_sql_read_proof;
 const ADAPTER_POSTGRES_POLICY = readAdapterPostgresPolicy();
 const ENGINE_WORKSPACE_PATTERNS = WORKFLOW_SCOPE_POLICY.workspace_engine;
 export const ADAPTER_POSTGRES_RELEVANT_PATTERNS = ADAPTER_POSTGRES_POLICY.adapter_postgres_relevant;
@@ -388,6 +390,7 @@ export const TEST_SCOPE_PATTERNS = {
     'scripts/run-selected-closure-cypress.cjs',
     'scripts/live-proof-process.cjs',
     'tools/ci/run-web-cypress-native.mjs',
+    'tools/ci/native-cypress-proof-plan.mjs',
     ...WEB_FRONTEND_TEST_GOVERNANCE_PATTERNS,
   ],
   artifacts: ['packages/@dvt/artifacts/**'],

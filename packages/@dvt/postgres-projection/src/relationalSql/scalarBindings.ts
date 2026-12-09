@@ -146,7 +146,7 @@ export const scalarBindings: Readonly<Record<string, Binding>> = {
     family: 'functions_comparison',
     signature: 'coalesce:any1',
     minimum: 2,
-    accepts: (types) => comparable(types) && types[0]?.kind.case !== 'precisionTimestampTz',
+    accepts: comparable,
     output: 'operand',
     sql: (args) => ({ CoalesceExpr: { args } }),
   },

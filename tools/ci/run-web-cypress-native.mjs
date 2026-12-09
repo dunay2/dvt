@@ -17,28 +17,17 @@ import {
   createProcessLifetime,
 } from '../../scripts/live-proof-process.cjs';
 import {
-  validateCypressProofSpecs,
-  validateCypressProofResult,
-} from '../../scripts/run-selected-closure-cypress.cjs';
+  awaitWithSignal,
+  createCypressProcessEnv,
+  readNativeCypressProofPlan,
+  runNativeCypressProofPlan,
+} from './native-cypress-proof-plan.mjs';
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(scriptDir, '..', '..');
 const defaultWebDir = path.join(repoRoot, 'apps', 'web');
 const defaultPreviewUrl = 'http://127.0.0.1:4173';
 const require = createRequire(import.meta.url);
-const evidenceEnv = Object.fromEntries(
-  ['screenshots', 'downloads', 'videos'].map((kind) => [
-    `CYPRESS_${kind.toUpperCase()}_FOLDER`,
-    path.join(repoRoot, '.dvt/evidence/selected-closure', kind),
-  ])
-);
-
-export function createCypressProcessEnv(sourceEnv = process.env) {
-  const env = { ...evidenceEnv, ...sourceEnv };
-  delete env.ELECTRON_RUN_AS_NODE;
-  return env;
-}
-
 export function parseCypressRunnerArgs(argv) {
   if (argv[0] === '--') argv = argv.slice(1);
   const [firstArg, ...remainingArgs] = argv;
@@ -52,47 +41,6 @@ export function parseCypressRunnerArgs(argv) {
   }
 
   return { mode: 'run', extraArgs: argv };
-}
-
-async function readCypressProofOptions(cypress, args) {
-  let options;
-  try {
-    options = await cypress.cli.parseRunArguments(['cypress', 'run', ...args]);
-  } catch {
-    throw new Error('Cypress native arguments are invalid');
-  }
-  const specs = validateCypressProofSpecs(options.spec?.split(','));
-  return { options, specs };
-}
-
-export async function runCypressProof(cypress, options, specs, signal) {
-  const keys = ['ELECTRON_RUN_AS_NODE', ...Object.keys(evidenceEnv)];
-  const previous = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
-  const clean = createCypressProcessEnv();
-  let result;
-  try {
-    signal?.throwIfAborted();
-    for (const key of keys) {
-      if (clean[key] === undefined) delete process.env[key];
-      else process.env[key] = clean[key];
-    }
-    const execution = Promise.resolve().then(async () => {
-      signal?.throwIfAborted();
-      try {
-        return await cypress.run(options);
-      } catch {
-        // Module exceptions may include credentials; cancellation retains its own reason.
-        throw new Error('Cypress native execution failed');
-      }
-    });
-    result = await awaitWithSignal(execution, signal);
-  } finally {
-    for (const [key, value] of Object.entries(previous)) {
-      if (value === undefined) delete process.env[key];
-      else process.env[key] = value;
-    }
-  }
-  return validateCypressProofResult(result, specs);
 }
 
 function resolvePnpmCommand(platform = process.platform) {
@@ -114,22 +62,7 @@ export function buildSpawnOptions(options = {}, platform = process.platform) {
   };
 }
 
-async function awaitWithSignal(operation, signal) {
-  if (!signal) return operation;
-  let onAbort;
-  const interrupted = new Promise((_resolve, reject) => {
-    onAbort = () => reject(signal.reason);
-    if (signal.aborted) onAbort();
-    else signal.addEventListener('abort', onAbort, { once: true });
-  });
-  try {
-    return await Promise.race([interrupted, operation]);
-  } finally {
-    signal.removeEventListener('abort', onAbort);
-  }
-}
-
-async function runOwnedCommand(name, command, args, spawnOptions, options, runtime) {
+async function runOwnedCommand({ name, command, args, spawnOptions }, options, runtime) {
   options.signal?.throwIfAborted();
   const handle = runtime.spawnLiveProofProcess(
     name,
@@ -151,13 +84,16 @@ async function waitForPreview(url, options = {}) {
   const intervalMs = options.intervalMs ?? 250;
   const deadline = Date.now() + timeoutMs;
 
-  while (!(await isPreviewReachable(url, intervalMs, options.signal))) {
+  async function checkPreview() {
+    if (await isPreviewReachable(url, intervalMs, options.signal)) return;
     if (Date.now() >= deadline) throw new Error(`Timed out waiting for ${url}`);
     await delay(intervalMs, undefined, { signal: options.signal });
+    return checkPreview();
   }
+  await checkPreview();
 }
 
-function isPreviewReachable(url, timeoutMs = 500, signal) {
+function isPreviewReachable(url, timeoutMs, signal) {
   return new Promise((resolve, reject) => {
     const request = http.get(url, { signal }, (response) => {
       response.resume();
@@ -208,33 +144,38 @@ async function withOwnedPreview(preview, options, runtime, work) {
   });
 }
 
+async function settle(work) {
+  try {
+    return { ok: true, value: await work() };
+  } catch (error) {
+    return { ok: false, error };
+  }
+}
+
+function requireProcessCleanup(outcome, cleanup) {
+  if (cleanup.ok) return;
+  if (!outcome.ok) {
+    throw new AggregateError(
+      [outcome.error, cleanup.error],
+      'Native operation and process cleanup failed'
+    );
+  }
+  throw cleanup.error;
+}
+
 async function withOwnedProcess(handle, options, runtime, work) {
-  let outcome;
-  try {
+  const operation = await settle(() => {
     options.signal?.throwIfAborted();
-    outcome = { ok: true, value: await work() };
-  } catch (error) {
-    outcome = { ok: false, error };
-  }
-  let cleanup;
-  try {
-    await runtime.terminateLiveProofProcess(handle, { platform: options.platform });
-    cleanup = { ok: true };
-  } catch (error) {
-    cleanup = { ok: false, error };
-  }
-  if (outcome.ok && options.signal?.aborted) {
-    outcome = { ok: false, error: options.signal.reason };
-  }
-  if (!cleanup.ok) {
-    if (!outcome.ok) {
-      throw new AggregateError(
-        [outcome.error, cleanup.error],
-        'Native operation and process cleanup failed'
-      );
-    }
-    throw cleanup.error;
-  }
+    return work();
+  });
+  const cleanup = await settle(() =>
+    runtime.terminateLiveProofProcess(handle, { platform: options.platform })
+  );
+  const outcome =
+    operation.ok && options.signal?.aborted
+      ? { ok: false, error: options.signal.reason }
+      : operation;
+  requireProcessCleanup(outcome, cleanup);
   if (!outcome.ok) throw outcome.error;
   return outcome.value;
 }
@@ -280,18 +221,16 @@ async function executeNativeCypress(options, deps) {
   const pnpmCommand = resolvePnpmCommand(options.platform);
   const argv = options.argv ?? process.argv.slice(2);
   const parsed = parseCypressRunnerArgs(argv);
-  const cypress =
-    parsed.mode === 'run'
-      ? (deps.cypress ?? require(require.resolve('cypress', { paths: [webDir] })))
-      : null;
-  const proof = cypress === null ? null : await readCypressProofOptions(cypress, parsed.extraArgs);
+  const { cypress, proofPlan } = await prepareBrowserRun(parsed, deps, webDir);
 
   options.signal?.throwIfAborted();
   await runOwnedCommand(
-    'native-web-build',
-    pnpmCommand,
-    ['build:e2e'],
-    { cwd: webDir },
+    {
+      name: 'native-web-build',
+      command: pnpmCommand,
+      args: ['build:e2e'],
+      spawnOptions: { cwd: webDir },
+    },
     options,
     runtime
   );
@@ -312,53 +251,66 @@ async function executeNativeCypress(options, deps) {
     { platform: options.platform }
   );
 
-  const result = await withOwnedPreview(preview, options, runtime, async (signal) => {
-    await awaitWithSignal(runtime.waitForPreview(previewUrl, { signal }), signal);
-    signal.throwIfAborted();
-    if (proof === null) {
-      const code = await runOwnedCommand(
-        'native-web-open',
-        pnpmCommand,
-        ['exec', 'cypress', 'open', '--config-file', 'cypress.config.ts', ...parsed.extraArgs],
-        { cwd: webDir, env: createCypressProcessEnv() },
-        { ...options, signal },
-        runtime
-      );
-      return { code };
-    }
-    const evidence = await runCypressProof(
-      cypress,
-      {
-        ...proof.options,
-        project: webDir,
-        configFile: path.join(webDir, 'cypress.config.ts'),
-        spec: proof.specs.map((spec) => path.resolve(webDir, spec)).join(','),
-      },
-      proof.specs,
-      signal
-    );
-    return { code: 0, evidence };
-  });
+  const result = await runInPreview(
+    { preview, previewUrl, proofPlan, cypress, webDir, pnpmCommand, parsed },
+    options,
+    runtime
+  );
   options.checkDeadline?.();
   options.signal?.throwIfAborted();
-  if (result.evidence) {
+  for (const evidence of result.evidence ?? []) {
     (deps.log ?? console.log)(
-      `[web-cypress-native] Cypress proof: ${result.evidence.passed} passed (${result.evidence.specs.join(',')})`
+      `[web-cypress-native] Cypress proof: ${evidence.passed} passed (${evidence.specs.join(',')})`
     );
   }
   return result.code;
 }
 
+async function prepareBrowserRun(parsed, deps, webDir) {
+  if (parsed.mode !== 'run') return { cypress: null, proofPlan: null };
+  const cypress = deps.cypress ?? require(require.resolve('cypress', { paths: [webDir] }));
+  const proofPlan = await readNativeCypressProofPlan(cypress, parsed.extraArgs);
+  return { cypress, proofPlan };
+}
+
+function runInPreview(config, options, runtime) {
+  const { preview, previewUrl, cypress, proofPlan, webDir, pnpmCommand, parsed } = config;
+  return withOwnedPreview(preview, options, runtime, async (signal) => {
+    await awaitWithSignal(runtime.waitForPreview(previewUrl, { signal }), signal);
+    signal.throwIfAborted();
+    if (proofPlan !== null) {
+      const evidence = await runNativeCypressProofPlan(cypress, proofPlan, webDir, signal);
+      return { code: 0, evidence };
+    }
+    const code = await runOwnedCommand(
+      {
+        name: 'native-web-open',
+        command: pnpmCommand,
+        args: [
+          'exec',
+          'cypress',
+          'open',
+          '--config-file',
+          'cypress.config.ts',
+          ...parsed.extraArgs,
+        ],
+        spawnOptions: { cwd: webDir, env: createCypressProcessEnv() },
+      },
+      { ...options, signal },
+      runtime
+    );
+    return { code };
+  });
+}
+
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  runWebCypressNative()
-    .then((code) => {
-      process.exitCode = code;
-    })
-    .catch((error) => {
-      console.error(error);
-      process.exitCode =
-        Number.isInteger(error?.exitCode) && error.exitCode > 0 && error.exitCode <= 255
-          ? error.exitCode
-          : 1;
-    });
+  try {
+    process.exitCode = await runWebCypressNative();
+  } catch (error) {
+    console.error(error);
+    process.exitCode =
+      Number.isInteger(error?.exitCode) && error.exitCode > 0 && error.exitCode <= 255
+        ? error.exitCode
+        : 1;
+  }
 }

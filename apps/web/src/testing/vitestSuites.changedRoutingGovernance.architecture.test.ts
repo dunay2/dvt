@@ -132,6 +132,7 @@ describe('web Vitest governance-test routing', () => {
     'apps/web/vitest/changedPlan.ts',
     'apps/web/scripts/run-vitest-changed-suites.ts',
     'apps/web/scripts/changed-suite-args.ts',
+    'apps/web/scripts/changed-suite-execution-plan.ts',
     'apps/web/scripts/changed-suite-git.ts',
     'apps/web/scripts/web-evidence-environment.ts',
     'apps/web/scripts/vitest-execution-partitions.ts',

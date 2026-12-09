@@ -3,20 +3,28 @@ import { JoinRel_JoinType } from '@buf/substrait_substrait.bufbuild_es/substrait
 import type { Plan } from '@buf/substrait_substrait.bufbuild_es/substrait/plan_pb.js';
 import type { ConnectedSourceRef, DvtSubstraitAuthoringSidecarV1 } from '@dvt/contracts';
 
+import type { PostgresComparableKind } from './relationalSql/scalarArguments.js';
 import type { DvtSubstraitJoinPredicateCondition } from './substraitJoinCondition.js';
 import type { DvtSubstraitInspectedJoinOperand } from './substraitJoinOperandReader.js';
 
-export type DvtSubstraitJoinDataType = 'string' | 'bool' | 'i64' | 'fp64' | 'precisionTimestampTz';
+export type DvtSubstraitJoinDataType = PostgresComparableKind;
 
-export type DvtSubstraitJoinType =
-  | JoinRel_JoinType.INNER
-  | JoinRel_JoinType.LEFT
-  | JoinRel_JoinType.RIGHT
-  | JoinRel_JoinType.OUTER
-  | JoinRel_JoinType.LEFT_SEMI
-  | JoinRel_JoinType.LEFT_ANTI
-  | JoinRel_JoinType.RIGHT_SEMI
-  | JoinRel_JoinType.RIGHT_ANTI;
+const supportedJoinTypes = [
+  JoinRel_JoinType.INNER,
+  JoinRel_JoinType.LEFT,
+  JoinRel_JoinType.RIGHT,
+  JoinRel_JoinType.OUTER,
+  JoinRel_JoinType.LEFT_SEMI,
+  JoinRel_JoinType.LEFT_ANTI,
+  JoinRel_JoinType.RIGHT_SEMI,
+  JoinRel_JoinType.RIGHT_ANTI,
+] as const;
+
+export type DvtSubstraitJoinType = (typeof supportedJoinTypes)[number];
+
+export function isSupportedJoinType(type: JoinRel_JoinType): type is DvtSubstraitJoinType {
+  return supportedJoinTypes.some((supported) => supported === type);
+}
 
 export function dvtSubstraitJoinRetainedSide(
   joinType: DvtSubstraitJoinType

@@ -63,9 +63,9 @@ export function buildProjectionDraft(
           tableName: 'customers',
           connectedSourceRef: semanticDraft.sidecar.relations[0]!.sourceRef,
           columns: [
-            { name: 'name', type: 'string' },
-            { name: 'email', type: 'string' },
-            { name: 'country', type: 'string' },
+            { name: 'name', type: 'string', nullable: true },
+            { name: 'email', type: 'string', nullable: true },
+            { name: 'country', type: 'string', nullable: true },
           ],
         },
       },

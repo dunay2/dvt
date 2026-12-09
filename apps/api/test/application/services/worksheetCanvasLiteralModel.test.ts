@@ -33,7 +33,7 @@ describe('literal SQL worksheet Model proposal', () => {
     expect(authority.semanticDocument.sidecar.relations[0]).not.toHaveProperty('sourceRef');
     expect(authority.semanticDocument.sidecar.relations[0]).not.toHaveProperty('producerRef');
     expect(proposal.columns).toMatchObject([
-      { name: 'comprobacion_editor_sql', dataType: 'i32', nullable: false },
+      { name: 'comprobacion_editor_sql', dataType: 'integer', nullable: false },
     ]);
     expect(h.catalog.execute).not.toHaveBeenCalled();
     expect(h.getConnection).toHaveBeenCalledTimes(1);

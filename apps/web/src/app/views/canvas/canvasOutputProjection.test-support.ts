@@ -28,8 +28,8 @@ export const SOURCE: CanonicalNode = {
       sourceObjectId: 'raw.orders',
     },
     columns: [
-      { name: 'order_id', type: 'integer' },
-      { name: 'customer', type: 'text' },
+      { name: 'order_id', type: 'integer', nullable: true },
+      { name: 'customer', type: 'text', nullable: true },
     ],
   },
 };

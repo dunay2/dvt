@@ -15,7 +15,11 @@ import { changeSelectedRelationOutputs } from './canvasSelectedRelationOutputs';
 import { relationOutputSlots } from './canvasRelationOutputSchema';
 import { resolveCanvasDvtCompositionInputs } from './canvasDvtCompositionInputCatalog';
 import { createCanvasRelationalTreeProjectionDraft } from './canvasRelationalTreeProjectionAuthoring';
-import { configureCanvasStagedComposition } from './canvasStagedCompositionConfiguration';
+import {
+  configureCanvasStagedComposition,
+  type CompositionGraph,
+} from './canvasStagedCompositionConfiguration';
+import { configureTestJoin } from './stagedAnalysisContext.test-support';
 import { decodeCanvasStagedOperation } from './canvasStagedOperationDocument';
 import { createPendingSourceOccurrence } from './relational-source-occurrence/pendingSourceOccurrence';
 import { compositionKinds } from './canvasCompositionSequence.test-support';
@@ -46,8 +50,8 @@ function fixture(
     metadata: {
       ...SOURCE.metadata,
       columns: [
-        { name: 'id', type: 'text' },
-        { name: 'value', type: 'text' },
+        { name: 'id', type: 'text', nullable: true },
+        { name: 'value', type: 'text', nullable: true },
       ],
       connectedSourceRef: {
         schemaVersion: 'connected-source-ref.v1',
@@ -244,16 +248,16 @@ describe('explicit composition consumes producer references', () => {
         'intersect_distinct',
         'except_distinct',
       ] as const) {
-        const configured = configureCanvasStagedComposition(
-          {
-            id: 'composition',
-            operation,
-            inputs: sources.map((source) => source.read.binding.relationId),
-          },
-          [...graph.inputs].reverse(),
-          sources,
-          []
-        );
+        const pending = {
+          id: 'composition',
+          operation,
+          inputs: sources.map((source) => source.read.binding.relationId),
+        };
+        const operands: CompositionGraph = [[...graph.inputs].reverse(), sources, []];
+        const configured =
+          operation === 'inner_join'
+            ? configureTestJoin(pending, operands, '"L.id" = "R.id"')
+            : configureCanvasStagedComposition(pending, ...operands);
         const document = decodeCanvasStagedOperation(configured)!;
         const { index } = deriveSubstraitSchemas(document);
         expect(index.relations.get(index.rootId)!.inputs).toEqual(configured.inputs);

@@ -3,6 +3,7 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     environment: 'node',
+    ...(process.env['DVT_PG_URL'] ? { maxWorkers: 2 } : {}),
     include: [
       'test/integration/**/*.test.ts',
       ...(process.env['DVT_LOCAL_DATA_TEST_ADMIN_URL'] !== undefined

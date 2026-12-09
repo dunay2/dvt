@@ -15,8 +15,10 @@ import { normalizeProjectCanvasDraft } from '../../../src/app/views/canvas/canva
 import { canvasModelWorkspaceTabIds } from '../../../src/app/views/canvas/canvasWorkspaceTabs';
 import { stubCanvasDraftSave } from '../../support/canvasDraftAuthoring';
 import { buildCanvasAuthoringDraft } from '../../support/canvasDrafts/buildCanvasAuthoringDraft';
+import { connectCanvasNodes } from '../../support/canvasGraphAuthoring';
 import {
   assertSavedDbtComposition,
+  assertSavedDbtConnection,
   stubDbtComposition,
   stubDiscoveredDbtComposition,
   captureDiscoveredDbtComposition,
@@ -94,9 +96,9 @@ function assertIndependentModelCopy({
   expect(saved.nodeIds, 'copy is an admitted producer, not a hidden definition').to.include(
     copy.id
   );
-  expect(copy.definitionId).to.equal(undefined);
-  expect(copy.path).to.equal(undefined);
-  expect(copy.metadata?.resultTarget).to.equal(undefined);
+  expect(copy.definitionId).to.be.undefined;
+  expect(copy.path).to.be.undefined;
+  expect(copy.metadata?.resultTarget).to.be.undefined;
   const copied = DvtTransformAuthoringAuthorityV1Schema.parse(
     copy.metadata?.transformAuthoring
   ).semanticDocument;
@@ -184,7 +186,7 @@ function assertSavedUnfinishedComposition(
   const pendingDraft = DvtRelationalAuthoringDraftV1Schema.parse(
     metadata?.relationalAuthoringDraft
   );
-  expect(pendingDraft.outputRelationId).to.equal(null);
+  expect(pendingDraft.outputRelationId).to.be.null;
   expect(pendingDraft.sources.map((source) => source.relationId)).to.have.members(expectedIds);
   expect(
     DvtTransformAuthoringAuthorityV1Schema.safeParse(metadata?.transformAuthoring).success
@@ -270,6 +272,23 @@ function stubUnplacedSource(): ReturnType<typeof buildCanvasAuthoringDraft>['nod
 }
 
 describe('Model composition inside the selected Model', () => {
+  it('saves and reopens an observed dbt dependency connected by the project Canvas ports', () => {
+    const placement = { id: 'dbt-clientes-placement', name: 'Clientes Dbt' };
+    const seed = stubDbtComposition(placement);
+    cy.viewport(1440, 900);
+    visitWorkbenchCanvas();
+    cy.then(() =>
+      expect(getE2eApiCalls('/workspace/dbt/analysis/selected-model', 'GET')).to.have.length(0)
+    );
+    connectCanvasNodes(placement.name, 'Customer Orders');
+    cy.wrap(null).should(() => {
+      expect(getE2eApiCalls('/workspace/dbt/analysis/selected-model', 'GET')).to.have.length(1);
+      assertSavedDbtConnection(seed, placement.id);
+    });
+    revisitWorkbenchCanvas(() => visitWorkbenchCanvas());
+    cy.get(`.react-flow__edge[data-id="draft_edge_${placement.id}_${receiver}"]`).should('exist');
+  });
+
   it('registers a file-only published model on one Apply and reopens the same linked input', () => {
     const seed = stubDiscoveredDbtComposition();
     let saved: DbtCompositionSeed;

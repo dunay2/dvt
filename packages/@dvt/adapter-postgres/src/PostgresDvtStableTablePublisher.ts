@@ -16,13 +16,13 @@ import {
   readPostgresDvtCandidateSchema,
   readPostgresDvtTargetMetadata,
   validatePostgresDvtTarget,
+  verifyPostgresDvtSourceSchemas,
   type PostgresDvtTargetMetadata,
 } from './PostgresDvtPublicationMetadata.js';
 import {
   ACQUIRE_PUBLICATION_LOCK_SQL,
   CURRENT_DATABASE_SQL,
   commentTargetSql,
-  countCandidateSql,
   countRelationSql,
   createCandidateSql,
   createTargetSql,
@@ -63,12 +63,16 @@ export class PostgresDvtStableTablePublisher {
     input: PostgresDvtStableTablePublishInput
   ): Promise<PostgresDvtStableTablePublishResult> {
     assertNotAborted(input.signal);
+    await verifyPostgresDvtSourceSchemas(client, input.sourceSchemas);
     const candidate = `dvt_candidate_${input.publicationToken.slice(0, 16)}`;
-    await client.query(createCandidateSql(candidate, input.sql));
+    await client.query(createCandidateSql({ candidate, projectionSql: input.sql }));
     const candidateSchema = await readPostgresDvtCandidateSchema(client, candidate);
     const candidateDigest = createDvtPostgresOutputSchemaDigestV1(candidateSchema);
     if (candidateDigest !== input.expectedSchemaDigestSha256) reject('schemaMismatch');
-    const rowsWritten = await countRows(client, countCandidateSql(candidate));
+    const rowsWritten = await countRows(
+      client,
+      countRelationSql({ schema: 'pg_temp', relation: candidate })
+    );
     assertNotAborted(input.signal);
 
     const databaseResult = await client.query<{ readonly database: string }>(CURRENT_DATABASE_SQL);
@@ -88,7 +92,7 @@ export class PostgresDvtStableTablePublisher {
     );
     if (target !== null) {
       if (target.relationKind !== 'r') reject('unmanaged');
-      await client.query(lockTargetSql(input.target.schema, input.target.relation));
+      await client.query(lockTargetSql(input.target));
       target = await readPostgresDvtTargetMetadata(
         client,
         input.target.schema,
@@ -121,7 +125,7 @@ export class PostgresDvtStableTablePublisher {
     if (currentMarker?.token === input.publicationToken) {
       return result(
         input,
-        await countRows(client, countRelationSql(input.target.schema, input.target.relation)),
+        await countRows(client, countRelationSql(input.target)),
         currentMarker.token,
         'verified-existing'
       );
@@ -130,22 +134,20 @@ export class PostgresDvtStableTablePublisher {
 
     const outcome = target === null ? 'created' : 'replaced';
     if (target === null) {
-      await client.query(createTargetSql(input.target.schema, input.target.relation, candidate));
+      await client.query(createTargetSql(input.target, candidate));
     } else {
-      await client.query(deleteTargetSql(input.target.schema, input.target.relation));
+      await client.query(deleteTargetSql(input.target));
     }
     await client.query(
       insertTargetSql(
-        input.target.schema,
-        input.target.relation,
+        input.target,
         candidate,
         columns.map((column) => column.name)
       )
     );
     await client.query(
       commentTargetSql(
-        input.target.schema,
-        input.target.relation,
+        input.target,
         renderPostgresDvtPublicationMarker({
           token: input.publicationToken,
           schemaDigestSha256: input.expectedSchemaDigestSha256,
@@ -183,14 +185,11 @@ function reject(key: keyof typeof POSTGRES_DVT_PUBLICATION_ERROR_CODE): never {
 }
 
 function assertInput(input: PostgresDvtStableTablePublishInput): void {
+  if (!Array.isArray(input.sourceSchemas)) throw new Error('DVT_SOURCE_SCHEMA_EVIDENCE_REQUIRED');
   if (input.sql.trim().length === 0) throw new Error('DVT_PROJECTION_SQL_EMPTY');
-  for (const digest of [input.expectedSchemaDigestSha256, input.publicationToken]) {
-    if (!/^[0-9a-f]{64}$/u.test(digest)) throw new Error('DVT_PUBLICATION_IDENTITY_INVALID');
-  }
-  if (
-    input.expectedPredecessorToken !== null &&
-    !/^[0-9a-f]{64}$/u.test(input.expectedPredecessorToken)
-  ) {
+  const digests = [input.expectedSchemaDigestSha256, input.publicationToken];
+  if (input.expectedPredecessorToken !== null) digests.push(input.expectedPredecessorToken);
+  if (!digests.every((digest) => /^[0-9a-f]{64}$/u.test(digest))) {
     throw new Error('DVT_PUBLICATION_IDENTITY_INVALID');
   }
 }

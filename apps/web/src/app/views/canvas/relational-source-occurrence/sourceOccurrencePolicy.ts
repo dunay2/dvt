@@ -2,13 +2,29 @@
 import type { RelationAnalysisResult } from '@dvt/substrait-analysis';
 import type { CanvasRelationAnalysisSession } from '../canvasRelationAnalysisSession';
 import type { CanvasDvtCompositionInput } from '../canvasDvtCompositionInputCatalog';
-import { conditionDataType } from '../canvasSelectedJoin';
+import { postgresOutputType } from '@dvt/postgres-projection';
+import { haveComparableTypes } from '../canvasComparableTypes';
+import { canvasInputSourceType } from '../canvasSourceRelation';
 import type { CanvasRelationalOperation } from '../canvasRelationalOperationChoices';
 import { isCanvasSetOperation } from '../canvasRelationalOperationChoices';
 import { canvasInputRequiresProjection } from '../canvasInputComposition';
 
 export type SourceOccurrenceRejection =
   'read_only' | 'unsupported' | 'unavailable' | 'incompatible' | 'input_projection_required';
+
+function matchesOccurrence(
+  session: CanvasRelationAnalysisSession,
+  input: CanvasDvtCompositionInput,
+  revision: number
+): boolean {
+  try {
+    if (input.producer == null) session.matchingSources(input.sourceRef, revision);
+    else session.matchingProducer(input.nodeId, input.producer.connection, revision);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 export function sourceOccurrenceAppendRejection(
   args: Readonly<{
@@ -24,25 +40,21 @@ export function sourceOccurrenceAppendRejection(
   if (args.input == null) return 'unavailable';
   if (canvasInputRequiresProjection(args.input)) return 'input_projection_required';
   if (args.output == null || args.session == null) return 'unsupported';
-  try {
-    if (args.input.producer == null)
-      args.session.matchingSources(args.input.sourceRef, args.revision);
-    else
-      args.session.matchingProducer(
-        args.input.nodeId,
-        args.input.producer.connection,
-        args.revision
-      );
-  } catch {
-    return 'unavailable';
-  }
-  const types = args.input.fields.map((field) => field.joinDataType);
+  if (!matchesOccurrence(args.session, args.input, args.revision)) return 'unavailable';
+  return typeRejection(args.input, args.output, args.operation);
+}
+
+function typeRejection(
+  input: CanvasDvtCompositionInput,
+  output: RelationAnalysisResult,
+  operation?: CanvasRelationalOperation | null
+): SourceOccurrenceRejection | null {
+  const types = input.fields.map((field) => postgresOutputType(canvasInputSourceType(field)));
   if (types.length === 0 || types.some((type) => type == null)) return 'incompatible';
-  if (args.operation === 'cross_join' || args.operation === 'projection' || args.operation == null)
-    return null;
-  const outputs = args.output.fields.map((field) => conditionDataType(field.type.kind.case));
-  const compatible = isCanvasSetOperation(args.operation)
+  if (operation == null || ['cross_join', 'projection'].includes(operation)) return null;
+  const outputs = output.fields.map((field) => postgresOutputType(field.type));
+  const compatible = isCanvasSetOperation(operation)
     ? outputs.length === types.length && outputs.every((type, index) => type === types[index])
-    : outputs.some((type) => type != null && types.includes(type));
+    : haveComparableTypes(outputs, types);
   return compatible ? null : 'incompatible';
 }

@@ -1,3 +1,4 @@
+import type { ReadRel } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
 import { Type_Nullability } from '@buf/substrait_substrait.bufbuild_es/substrait/type_pb.js';
 import type { IContentAddressedArtifactStore } from '@dvt/artifacts';
 import {
@@ -10,6 +11,7 @@ import {
 } from '@dvt/contracts';
 import { sha256Hex } from '@dvt/crypto';
 import { projectDvtPostgresOutputSchemaV1 } from '@dvt/postgres-projection';
+import { indexSubstraitRelations, type SubstraitDocument } from '@dvt/substrait-analysis';
 import { describe, expect, it, vi, type Mock } from 'vitest';
 
 import {
@@ -17,6 +19,15 @@ import {
   type DvtPostgresTargetProjectionPublishInput,
 } from '../../../src/application/services/dvtPostgresTargetProjectionPublisher.js';
 import { buildDvtTerminalTransformPreviewDraft } from '../../fixtures/workspaceGraphDraftFixture.js';
+
+function fixtureRead(document: SubstraitDocument): ReadRel {
+  const analysis = indexSubstraitRelations(document);
+  if (!analysis.ok) throw analysis.error;
+  for (const { relation } of analysis.index.relations.values()) {
+    if (relation.relType.case === 'read') return relation.relType.value;
+  }
+  throw new Error('Expected connected-field fixture.');
+}
 
 function input(typed: boolean): DvtPostgresTargetProjectionPublishInput {
   const draft = buildDvtTerminalTransformPreviewDraft();
@@ -27,14 +38,7 @@ function input(typed: boolean): DvtPostgresTargetProjectionPublishInput {
   const document = authority.semanticDocument;
   if (typed) {
     const plan = decodeDvtSubstraitPlanV1(document);
-    const root = plan.relations[0]!.relType;
-    if (
-      root.case !== 'root' ||
-      root.value.input?.relType.case !== 'project' ||
-      root.value.input.relType.value.input?.relType.case !== 'read'
-    )
-      throw new Error('Expected connected-field fixture');
-    root.value.input.relType.value.input.relType.value.baseSchema!.struct!.types[0]!.kind = {
+    fixtureRead({ plan, sidecar: document.sidecar }).baseSchema!.struct!.types[0]!.kind = {
       case: 'i64',
       value: {
         $typeName: 'substrait.Type.I64',
@@ -90,7 +94,12 @@ describe('DvtPostgresTargetProjectionPublisher with canonical documents', () => 
       if (typed) {
         expect(result).toMatchObject({
           ok: true,
-          value: { schemaDigestSha256: expect.any(String) },
+          value: {
+            schemaDigestSha256: expect.any(String),
+            sourceSchemas: [
+              expect.objectContaining({ columns: [{ name: 'order_id', postgresType: 'bigint' }] }),
+            ],
+          },
         });
         expect(publish).toHaveBeenCalledOnce();
       } else {

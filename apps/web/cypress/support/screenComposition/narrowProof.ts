@@ -7,22 +7,11 @@ import {
   assertViewportHasNoGlobalHorizontalOverflow,
   assertCanvasPropertiesFitsViewport,
 } from '../shellWorkbench/viewportGeometry';
-import { visitWithE2eWorkspaceSession } from '../workspaceSession';
+import { visitSpanishStartupCanvas } from '../startupReadiness';
 
 function assertNarrowCanvasEntryAndReadiness(): void {
   cy.viewport(390, 844);
-  visitWithE2eWorkspaceSession('/canvas', {
-    onBeforeLoad(window) {
-      Object.defineProperty(window.navigator, 'language', {
-        configurable: true,
-        value: 'es-ES',
-      });
-      window.localStorage.removeItem('dvt-web-application-language');
-      window.document.documentElement.lang = 'es-ES';
-    },
-  });
-
-  waitForE2eApiCall('/workspace/graph/draft', 'GET');
+  visitSpanishStartupCanvas();
   cy.get('[data-slot="shell-top-bar"]').should(($topBar) => {
     const rect = $topBar.get(0).getBoundingClientRect();
     expect(rect.left).to.be.at.least(0);

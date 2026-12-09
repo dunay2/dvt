@@ -3,6 +3,8 @@ import type { CanvasViewCopy } from './canvasCopy.types';
 export const canvasViewToolbarCopyByKey = {
   dependencyAddedMessage: 'Dependency added',
   dependencyCreationFailedMessage: 'The connection failed. Check the model and try again.',
+  dependencyDbtOutputUnavailableMessage:
+    'The dbt model output could not be verified. Check its connection and reanalyze the model before connecting it.',
   layoutAppliedMessage: 'Layout applied',
   toolbarImpactLabel: 'Impact',
   toolbarColumnsLabel: 'Columns',

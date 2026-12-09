@@ -1,8 +1,9 @@
 /** PostgreSQL invocation guards; semantic analysis remains target-independent. */
 import type { Expression_ScalarFunction } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
 import type { Type } from '@buf/substrait_substrait.bufbuild_es/substrait/type_pb.js';
+import { findAdmittedDvtSubstraitScalarFunction } from '@dvt/contracts';
 
-import { isAdmittedPostgresDecimal } from '../postgresDecimal.js';
+import { postgresOutputType } from '../postgresOutputType.js';
 
 export type ScalarArgumentGuard = (types: readonly Type[]) => boolean;
 export const valuesOnly = (fn: Expression_ScalarFunction): boolean =>
@@ -11,21 +12,52 @@ export const sameType =
   (kind: 'string' | 'bool' | 'i64' | 'fp64'): ScalarArgumentGuard =>
   (types) =>
     types.every((type) => type.kind.case === kind);
+const orderable = [
+  'bool',
+  'i16',
+  'i32',
+  'i64',
+  'fp32',
+  'fp64',
+  'decimal',
+  'string',
+  'fixedChar',
+  'varchar',
+  'binary',
+  'uuid',
+  'date',
+  'precisionTimestamp',
+  'precisionTimestampTz',
+] as const satisfies readonly Type['kind']['case'][];
+export type PostgresComparableKind = (typeof orderable)[number];
+const orderableKinds: ReadonlySet<Type['kind']['case']> = new Set(orderable);
+function isOrderableKind(kind: Type['kind']['case']): kind is PostgresComparableKind {
+  return orderableKinds.has(kind);
+}
+export function postgresComparableType(type: Type): PostgresComparableKind | null {
+  const kind = type.kind.case;
+  return isOrderableKind(kind) && postgresOutputType(type) != null ? kind : null;
+}
 export const comparable: ScalarArgumentGuard = (types) => {
-  const first = types[0]?.kind.case;
-  return (
-    first != null &&
-    ['string', 'i32', 'i64', 'fp64', 'bool', 'precisionTimestampTz'].includes(first) &&
-    types.every((type) => type.kind.case === first)
-  );
+  const first = types[0] && postgresOutputType(types[0]);
+  return first != null && types.every((type) => postgresOutputType(type) === first);
 };
-/** Reading a value or testing NULL needs no numeric comparison or arithmetic semantics. */
+
+export function haveSamePostgresComparisonType(left: Type, right: Type | undefined): boolean {
+  return right != null && comparable([left, right]);
+}
+
+export function postgresEqualityComparisonKey(type: Type): string | null {
+  const identity = { urn: 'extension:io.substrait:functions_comparison', name: 'equal' };
+  return findAdmittedDvtSubstraitScalarFunction(identity) == null ? null : postgresOutputType(type);
+}
+
+export function canComparePostgresFields(left: Type, right: Type): boolean {
+  const key = postgresEqualityComparisonKey(left);
+  return key != null && key === postgresOutputType(right);
+}
 export function isNullTestable(type: Type): boolean {
-  const kind = type.kind;
-  if (kind.case === 'i32') return kind.value.typeVariationReference === 0;
-  if (kind.case !== 'decimal') return comparable([type]);
-  const { precision, scale, typeVariationReference } = kind.value;
-  return typeVariationReference === 0 && isAdmittedPostgresDecimal(precision, scale);
+  return postgresOutputType(type) != null;
 }
 type ScalarArgument = Expression_ScalarFunction['arguments'][number]['argType'];
 

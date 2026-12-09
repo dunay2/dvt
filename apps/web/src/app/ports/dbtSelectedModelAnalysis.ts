@@ -1,7 +1,9 @@
 /** Owned concern: query the authoritative semantic analysis of a selected dbt model. */
 import type {
   DbtSelectedModelAnalysis,
+  DbtSelectedModelExecutionSql,
   DbtSelectedModelExecutionSqlSelection,
+  WorkspaceDbtModelReference,
 } from '@dvt/contracts';
 
 import type { DbtProjectFilesAuthorityBinding } from './dbtProjectGraph';
@@ -19,3 +21,8 @@ export interface IDbtSelectedModelAnalysisQueryPort {
     executionSql?: DbtSelectedModelExecutionSqlSelection
   ): Promise<DbtSelectedModelAnalysis>;
 }
+
+export type ObserveCanvasDbtOutput = (
+  reference: WorkspaceDbtModelReference,
+  revision?: DbtSelectedModelExecutionSqlSelection['expectedProjectRevision']
+) => Promise<DbtSelectedModelExecutionSql | undefined>;

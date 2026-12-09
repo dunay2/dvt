@@ -18,6 +18,7 @@ import {
   unavailableCanvasRelationIds,
   canAuthorCanvasRelationalTree,
 } from './canvasRelationalTreeWorkbenchModel';
+import { relationUnavailableMessage } from './canvasRelationalTreeUnavailableMessage';
 import type {
   CanvasRelationalTreeCatalogueItem,
   CanvasRelationalTreeWorkbenchProps,
@@ -27,10 +28,8 @@ import { useCanvasRelationalTreeDraftState } from './useCanvasRelationalTreeDraf
 import { useCanvasModelCompositionDrop } from './useCanvasModelCompositionDrop';
 import { getPluginPortMap } from '../../plugins/registry';
 import { useCanvasModelBrowserPresentation } from './CanvasModelBrowser';
-import {
-  discoverCanvasDbtModels,
-  guardDiscoveredDbtCompositionApply,
-} from './canvasDbtModelCompositionDiscovery';
+import { discoverCanvasDbtModels } from './canvasDbtModelCompositionDiscovery';
+import { guardDiscoveredDbtCompositionApply } from './canvasDiscoveredDbtCompositionApply';
 
 export function canOpenCanvasRelationalTreeWorkbench(node: CanonicalNode): boolean {
   return (
@@ -44,7 +43,7 @@ export function canOpenCanvasRelationalTreeWorkbench(node: CanonicalNode): boole
 export function useCanvasRelationalTreeWorkbenchModel(
   inputArgs: Pick<
     CanvasRelationalTreeWorkbenchProps,
-    'transformNode' | 'nodes' | 'edges' | 'copy' | 'authoring'
+    'transformNode' | 'nodes' | 'edges' | 'copy' | 'authoring' | 'active'
   >
 ) {
   const state = useCanvasRelationalTreeDraftState();
@@ -59,7 +58,7 @@ export function useCanvasRelationalTreeWorkbenchModel(
     [inputArgs.authoring, publication?.refresh]
   );
   const query = useCanvasRelationalTreeAnalysis({ ...inputArgs, copies: state.modelCopies });
-  const { graph, analysis, result, projection, composition, outputPlanRelationIds } = query;
+  const { graph, analysis, projection, composition, outputPlanRelationIds } = query;
   const args = { ...inputArgs, ...graph, authoring };
   const pluginPorts = useMemo(() => getPluginPortMap(), []);
   const pendingAuthoring =
@@ -80,12 +79,13 @@ export function useCanvasRelationalTreeWorkbenchModel(
   const modelComposition = useCanvasModelCompositionDrop({
     ...graph,
     targetId: args.transformNode.id,
-    enabled: authoringAvailable,
+    enabled: authoringAvailable && inputArgs.active !== false,
     pluginPorts,
     state,
     start: session.start,
     analysis: session.analysis,
     discoveries,
+    observeOutput: publication?.observeOutput,
     inputs: session.sourceInputRecovery.inputs,
     occurrences: session.occurrences,
   });
@@ -121,18 +121,6 @@ export function useCanvasRelationalTreeWorkbenchModel(
     occurrences: session.occurrences,
     operations: session.staged.operations,
   });
-  const unavailableMessage =
-    analysis.semantic?.state === 'retained'
-      ? args.copy.relationalTreeProducerFieldsUnavailableMessage
-      : session.restorationUnavailable
-        ? args.copy.relationalTreeInputIdentityUnavailableMessage
-        : result.ok
-          ? null
-          : result.failure.code === 'invalid-semantic-authority'
-            ? args.copy.relationalTreeInvalidMessage
-            : result.failure.code === 'input-identity-unavailable'
-              ? args.copy.relationalTreeInputIdentityUnavailableMessage
-              : args.copy.relationalTreeUnavailableMessage;
   const selectCatalogueItem = (item: CanvasRelationalTreeCatalogueItem): void => {
     const locator = projection == null ? null : item.treeLocator;
     if (!session.active && locator != null) selectTreeNode(locator);
@@ -169,6 +157,10 @@ export function useCanvasRelationalTreeWorkbenchModel(
     },
     selectCatalogueItem,
     session,
-    unavailableMessage,
+    unavailableMessage: relationUnavailableMessage(
+      query,
+      session.restorationUnavailable,
+      args.copy
+    ),
   } as const;
 }

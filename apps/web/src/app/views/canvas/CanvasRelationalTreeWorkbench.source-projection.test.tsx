@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** Producer occurrences retain publication and query identity through Apply and reopen. */
 import React, { act } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi, type Mock } from 'vitest';
 import { waitFor } from '@testing-library/dom';
 import {
   allocateDvtFieldId,
@@ -9,6 +9,7 @@ import {
   asIsoUtcString,
   TransformDataSampleResponseSchema,
   type TransformDataSampleRequest,
+  type TransformDataSampleResponse,
 } from '@dvt/contracts';
 import { indexSubstraitRelations } from '@dvt/substrait-analysis';
 import { CanvasRelationalTreeWorkbench } from './CanvasRelationalTreeWorkbench';
@@ -37,88 +38,163 @@ import {
 } from './CanvasRelationalTreeWorkbench.test-support';
 import { occurrenceGraph } from './relational-source-occurrence/occurrence.test.fixtures';
 
+type ProducerKind = 'source' | 'dbt-model';
+type WorkbenchNode = ReturnType<typeof sourceNode>;
+
+type SourceProjectionHarness = {
+  producer: WorkbenchNode;
+  original: WorkbenchNode;
+  additional: WorkbenchNode;
+  target: WorkbenchNode;
+  dataHost: HTMLDivElement;
+  query: {
+    previewTransformRows: Mock<
+      (request: TransformDataSampleRequest) => Promise<TransformDataSampleResponse>
+    >;
+  };
+  apply: Mock<(id: string, draft: CanvasInspectorNodeDraft) => { outcome: 'no_changes' }>;
+  render: (node?: WorkbenchNode, includeAdditional?: boolean) => Promise<void>;
+};
+
+function sourceProjectionHarness(kind: ProducerKind): SourceProjectionHarness {
+  const producer = sourceNode('customers', 'customers');
+  if (kind === 'dbt-model') {
+    producer.kind = 'dvt:transform';
+    producer.role = 'transform';
+    producer.path = 'models/customers.sql';
+    producer.metadata = {
+      dbtModelReference: {
+        schemaVersion: 'workspace-dbt-model-reference.v1',
+        canvasId: 'file-owner',
+        uniqueId: 'model.demo.customers',
+        connectionRef: sourceRef('customers').connectionRef,
+        relationId: allocateDvtRelationId(),
+        observedOutput: {
+          projectRevisionSha256: 'a'.repeat(64),
+          analysisSha256: 'b'.repeat(64),
+          fields: [
+            { name: 'customer_id', postgresType: 'text' },
+            { name: 'amount', postgresType: 'numeric(10,2)' },
+          ],
+        },
+        fields: ['text', 'numeric'].map((dataType, ordinal) => ({
+          fieldId: allocateDvtFieldId(),
+          name: ordinal === 0 ? 'customer_id' : 'amount',
+          dataType,
+          nullable: true,
+        })),
+      },
+    };
+  }
+  const original = structuredClone(producer);
+  const additional = sourceNode('clients', 'clients');
+  const target = transformNode();
+  const dataHost = document.createElement('div');
+  const query = {
+    previewTransformRows: vi.fn(async (request: TransformDataSampleRequest) =>
+      TransformDataSampleResponseSchema.parse({
+        ...request,
+        contractVersion: 1,
+        draftRevision: 'saved-read',
+        columns: [
+          { name: 'customer_id', type: 'text', nullable: true },
+          { name: 'amount', type: 'numeric', nullable: true },
+        ],
+        rows: [{ values: ['C-1', '1.25'] }],
+        truncated: false,
+        provenance: {
+          mode: 'live',
+          sourceRefs: [sourceRef('customers')],
+          queriedAt: asIsoUtcString('2026-11-04T00:00:00.000Z'),
+          limit: 20,
+          navigation: 'bounded-first-page',
+        },
+      })
+    ),
+  };
+  const apply = vi.fn((_id: string, _draft: CanvasInspectorNodeDraft) => ({
+    outcome: 'no_changes' as const,
+  }));
+  const render = async (node = target, includeAdditional = false): Promise<void> => {
+    const nodes = [producer, ...(includeAdditional ? [additional] : []), node];
+    const edges = [edge(producer.id), ...(includeAdditional ? [edge(additional.id)] : [])];
+    await act(async () =>
+      root.render(
+        <CanvasRelationalTreeWorkbench
+          transformNode={node}
+          nodes={nodes}
+          edges={edges}
+          copy={COPY}
+          authoring={{ canEditNode: true, onApplyNodeDraft: apply }}
+          preview={{
+            canvasId: 'canvas',
+            query,
+            dataHost,
+            preparePreview: async () => ({
+              ok: true,
+              canonicalNodes: nodes,
+              canonicalEdges: edges,
+              workspaceNodeIds: nodes.map((input) => input.id),
+            }),
+          }}
+        />
+      )
+    );
+  };
+  return { producer, original, additional, target, dataHost, query, apply, render };
+}
+
+async function assertRetainedDbtPreview(
+  { dataHost, query, apply, render, target, additional }: SourceProjectionHarness,
+  saved: WorkbenchNode,
+  readId: string,
+  semanticPlanSha256: string
+): Promise<void> {
+  const preview = container.querySelector<HTMLButtonElement>('[data-slot="canvas-node-execute"]')!;
+  expect(preview.disabled).toBe(false);
+  await act(async () => preview.click());
+  expect(query.previewTransformRows).toHaveBeenCalledExactlyOnceWith({
+    canvasId: 'canvas',
+    transformNodeId: target.id,
+    relationId: readId,
+    semanticPlanSha256: semanticPlanSha256,
+    limit: 20,
+  });
+  expect(dataHost.querySelector('table')?.textContent).toContain('C-1');
+  expect(dataHost.querySelector('table')?.textContent).toContain('1.25');
+  expect(apply).toHaveBeenCalledOnce();
+  const retainedTable = dataHost.querySelector('table');
+  await render(saved, true);
+  expect(dataHost.querySelector('table')).toBe(retainedTable);
+  await dropWorkbenchSource(additional.id);
+  expect(container.querySelectorAll('[data-operator="read"]')).toHaveLength(2);
+  const retainedPreview = container
+    .querySelector<HTMLButtonElement>(`[data-relation-id="${readId}"]`)
+    ?.closest('[data-slot="canvas-relational-card"]')
+    ?.querySelector<HTMLButtonElement>('[data-slot="canvas-node-execute"]');
+  expect(retainedPreview?.disabled).toBe(false);
+  expect(dataHost.querySelector('table')).toBe(retainedTable);
+  expect(query.previewTransformRows).toHaveBeenCalledTimes(1);
+  expect(apply).toHaveBeenCalledTimes(1);
+  await disconnectWorkbenchOutput(container);
+  await stageWorkbenchOperation('inner-join');
+  await connectStagedWorkbenchBinaryOperation();
+  expect(container.querySelectorAll('[data-slot="canvas-relational-pending-edge"]')).toHaveLength(
+    2
+  );
+  expect(container.querySelector(`[data-relation-id="${readId}"]`)).not.toBeNull();
+  expect(query.previewTransformRows).toHaveBeenCalledTimes(1);
+  expect(apply).toHaveBeenCalledTimes(1);
+}
+
 describe('Canvas relational-tree source projection', () => {
   setupWorkbenchTest();
 
   it.each(['source', 'dbt-model'] as const)(
     'connects a %s directly to Output and retains its publication through Apply and reopen',
     async (kind) => {
-      const producer = sourceNode('customers', 'customers');
-      if (kind === 'dbt-model') {
-        producer.kind = 'dvt:transform';
-        producer.role = 'transform';
-        producer.path = 'models/customers.sql';
-        producer.metadata = {
-          dbtModelReference: {
-            schemaVersion: 'workspace-dbt-model-reference.v1',
-            canvasId: 'file-owner',
-            uniqueId: 'model.demo.customers',
-            connectionRef: sourceRef('customers').connectionRef,
-            relationId: allocateDvtRelationId(),
-            fields: ['text', 'numeric'].map((dataType, ordinal) => ({
-              fieldId: allocateDvtFieldId(),
-              name: ordinal === 0 ? 'customer_id' : 'amount',
-              dataType,
-              nullable: true,
-            })),
-          },
-        };
-      }
-      const original = structuredClone(producer);
-      const additional = sourceNode('clients', 'clients');
-      const target = transformNode();
-      const dataHost = document.createElement('div');
-      const query = {
-        previewTransformRows: vi.fn(async (request: TransformDataSampleRequest) =>
-          TransformDataSampleResponseSchema.parse({
-            ...request,
-            contractVersion: 1,
-            draftRevision: 'saved-read',
-            columns: [
-              { name: 'customer_id', type: 'text', nullable: true },
-              { name: 'amount', type: 'numeric', nullable: true },
-            ],
-            rows: [{ values: ['C-1', '1.25'] }],
-            truncated: false,
-            provenance: {
-              mode: 'live',
-              sourceRefs: [sourceRef('customers')],
-              queriedAt: asIsoUtcString('2026-11-04T00:00:00.000Z'),
-              limit: 20,
-              navigation: 'bounded-first-page',
-            },
-          })
-        ),
-      };
-      const apply = vi.fn((_id: string, _draft: CanvasInspectorNodeDraft) => ({
-        outcome: 'no_changes' as const,
-      }));
-      const render = async (node = target, includeAdditional = false): Promise<void> => {
-        const nodes = [producer, ...(includeAdditional ? [additional] : []), node];
-        const edges = [edge(producer.id), ...(includeAdditional ? [edge(additional.id)] : [])];
-        await act(async () =>
-          root.render(
-            <CanvasRelationalTreeWorkbench
-              transformNode={node}
-              nodes={nodes}
-              edges={edges}
-              copy={COPY}
-              authoring={{ canEditNode: true, onApplyNodeDraft: apply }}
-              preview={{
-                canvasId: 'canvas',
-                query,
-                dataHost,
-                preparePreview: async () => ({
-                  ok: true,
-                  canonicalNodes: nodes,
-                  canonicalEdges: edges,
-                  workspaceNodeIds: nodes.map((input) => input.id),
-                }),
-              }}
-            />
-          )
-        );
-      };
+      const harness = sourceProjectionHarness(kind);
+      const { producer, original, target, apply, render } = harness;
       await render();
       await dropWorkbenchSource(producer.id);
       const readId = container
@@ -150,45 +226,13 @@ describe('Canvas relational-tree source projection', () => {
       expect(
         container.querySelector('[data-operator="read"]')?.getAttribute('data-relation-id')
       ).toBe(readId);
-      if (kind === 'dbt-model') {
-        const preview = container.querySelector<HTMLButtonElement>(
-          '[data-slot="canvas-node-execute"]'
-        )!;
-        expect(preview.disabled).toBe(false);
-        await act(async () => preview.click());
-        expect(query.previewTransformRows).toHaveBeenCalledExactlyOnceWith({
-          canvasId: 'canvas',
-          transformNodeId: target.id,
-          relationId: readId,
-          semanticPlanSha256: semanticDocument.sidecar.semanticPlanSha256,
-          limit: 20,
-        });
-        expect(dataHost.querySelector('table')?.textContent).toContain('C-1');
-        expect(dataHost.querySelector('table')?.textContent).toContain('1.25');
-        expect(apply).toHaveBeenCalledOnce();
-        const retainedTable = dataHost.querySelector('table');
-        await render(saved, true);
-        expect(dataHost.querySelector('table')).toBe(retainedTable);
-        await dropWorkbenchSource(additional.id);
-        expect(container.querySelectorAll('[data-operator="read"]')).toHaveLength(2);
-        const retainedPreview = container
-          .querySelector<HTMLButtonElement>(`[data-relation-id="${readId}"]`)
-          ?.closest('[data-slot="canvas-relational-card"]')
-          ?.querySelector<HTMLButtonElement>('[data-slot="canvas-node-execute"]');
-        expect(retainedPreview?.disabled).toBe(false);
-        expect(dataHost.querySelector('table')).toBe(retainedTable);
-        expect(query.previewTransformRows).toHaveBeenCalledTimes(1);
-        expect(apply).toHaveBeenCalledTimes(1);
-        await disconnectWorkbenchOutput(container);
-        await stageWorkbenchOperation('inner-join');
-        await connectStagedWorkbenchBinaryOperation();
-        expect(
-          container.querySelectorAll('[data-slot="canvas-relational-pending-edge"]')
-        ).toHaveLength(2);
-        expect(container.querySelector(`[data-relation-id="${readId}"]`)).not.toBeNull();
-        expect(query.previewTransformRows).toHaveBeenCalledTimes(1);
-        expect(apply).toHaveBeenCalledTimes(1);
-      }
+      if (kind === 'dbt-model')
+        await assertRetainedDbtPreview(
+          harness,
+          saved,
+          readId!,
+          semanticDocument.sidecar.semanticPlanSha256
+        );
     }
   );
 

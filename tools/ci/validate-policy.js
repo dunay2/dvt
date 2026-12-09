@@ -51,6 +51,7 @@ const requiredKeys = [
         'workspace_observability_otel',
         'workspace_plan_interpreter',
         'workspace_plan_verifier',
+        'postgres_sql_read_proof',
         'workspace_planner',
         'workspace_run_domain',
         'workspace_state_store',

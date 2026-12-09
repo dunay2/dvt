@@ -6,7 +6,12 @@ import {
 } from '@buf/substrait_substrait.bufbuild_es/substrait/type_pb.js';
 import { create } from '@bufbuild/protobuf';
 
-import type { DvtSubstraitJoinDataType } from './substraitJoinReadModel.js';
+import { postgresDecimalType } from './postgresDecimal.js';
+import {
+  postgresTypeDeclaration,
+  type PostgresTypeDeclaration,
+} from './postgresTypeDeclaration.js';
+export { normalizeProjectionDataType } from './postgresTypeDeclaration.js';
 
 export const STRING_DATA_TYPES = new Set([
   'text',
@@ -18,52 +23,49 @@ export const STRING_DATA_TYPES = new Set([
   'bpchar',
 ]);
 
-export const TIMESTAMPTZ_DATA_TYPES = new Set([
-  'timestamp with time zone',
-  'timestamptz',
-  'timestamp_tz',
-]);
+export const TIMESTAMPTZ_DATA_TYPES = {
+  has: (physicalType: string): boolean =>
+    postgresTypeDeclaration(physicalType)?.kind === 'precisionTimestampTz',
+};
 
-export function normalizeProjectionDataType(dataType: unknown): string {
-  return typeof dataType === 'string' ? dataType.trim().toLowerCase().replaceAll(/\s+/g, ' ') : '';
+type FieldKind = PostgresTypeDeclaration['kind'];
+
+export function resolvePostgresSourceDataType(physicalType: string): FieldKind | null {
+  return postgresTypeDeclaration(physicalType)?.kind ?? null;
 }
 
-type PostgresSourceDataType = DvtSubstraitJoinDataType | 'i32';
-
-export function resolvePostgresSourceDataType(physicalType: string): PostgresSourceDataType | null {
-  const normalized = normalizeProjectionDataType(physicalType);
-  if (normalized === 'integer' || normalized === 'int4') return 'i32';
-  return resolveJoinDataType(normalized);
+export function resolvePostgresInputDataType(physicalType: string): FieldKind | null {
+  return resolvePostgresSourceDataType(physicalType);
 }
 
-export function resolvePostgresInputDataType(
-  physicalType: string
-): DvtSubstraitJoinDataType | null {
-  return resolveJoinDataType(normalizeProjectionDataType(physicalType));
-}
-
-function resolveJoinDataType(normalized: string): DvtSubstraitJoinDataType | null {
-  if (STRING_DATA_TYPES.has(normalized)) return 'string';
-  if (TIMESTAMPTZ_DATA_TYPES.has(normalized)) return 'precisionTimestampTz';
-  if (normalized === 'bool' || normalized === 'boolean') return 'bool';
-  if (['bigint', 'int8', 'int64', 'i64'].includes(normalized)) return 'i64';
-  if (['double precision', 'double', 'float8', 'fp64'].includes(normalized)) return 'fp64';
-  return normalized === 'precisiontimestamptz' ? 'precisionTimestampTz' : null;
-}
-
-export function sourceFieldType(dataType: PostgresSourceDataType | null, nullable: boolean): Type {
-  if (dataType === null) return create(TypeSchema, { kind: { case: 'unbound', value: {} } });
+function createFieldType(declaration: PostgresTypeDeclaration | null, nullable: boolean): Type {
+  if (declaration == null) return create(TypeSchema, { kind: { case: 'unbound', value: {} } });
   const nullability = nullable ? Type_Nullability.NULLABLE : Type_Nullability.REQUIRED;
-  const builders: Record<PostgresSourceDataType, () => Type> = {
-    string: () => create(TypeSchema, { kind: { case: 'string', value: { nullability } } }),
-    bool: () => create(TypeSchema, { kind: { case: 'bool', value: { nullability } } }),
-    i32: () => create(TypeSchema, { kind: { case: 'i32', value: { nullability } } }),
-    i64: () => create(TypeSchema, { kind: { case: 'i64', value: { nullability } } }),
-    fp64: () => create(TypeSchema, { kind: { case: 'fp64', value: { nullability } } }),
-    precisionTimestampTz: () =>
-      create(TypeSchema, {
-        kind: { case: 'precisionTimestampTz', value: { nullability, precision: 3 } },
-      }),
-  };
-  return builders[dataType]();
+  const { kind } = declaration;
+  switch (kind) {
+    case 'decimal':
+      return postgresDecimalType(declaration.precision, declaration.scale, nullable);
+    case 'fixedChar':
+    case 'varchar':
+      return create(TypeSchema, {
+        kind: { case: kind, value: { nullability, length: declaration.length } },
+      });
+    case 'precisionTimestamp':
+    case 'precisionTimestampTz':
+      return create(TypeSchema, {
+        kind: { case: kind, value: { nullability, precision: declaration.precision } },
+      });
+    default:
+      return create(TypeSchema, { kind: { case: kind, value: { nullability } } });
+  }
+}
+
+export function resolvePostgresFieldType(physicalType: string, nullable: boolean): Type {
+  return createFieldType(postgresTypeDeclaration(physicalType), nullable);
+}
+
+export function sourceFieldType(kind: FieldKind | null, nullable: boolean): Type {
+  if (kind === 'precisionTimestamp' || kind === 'precisionTimestampTz')
+    return createFieldType({ kind, precision: 6 }, nullable);
+  return resolvePostgresFieldType(kind ?? '', nullable);
 }

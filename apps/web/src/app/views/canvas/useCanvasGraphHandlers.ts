@@ -20,6 +20,7 @@ import { useCanvasSelectionHandlers } from './useCanvasSelectionHandlers';
 import { useCanvasAlgebraicCompositionHandler } from './useCanvasAlgebraicCompositionHandler';
 import { useCanvasColumnAuthoringCommandRunner } from './useCanvasColumnAuthoringCommandRunner';
 import { setCanvasColumnDisclosure } from './useCanvasZoomColumnDisclosure';
+import { useCanvasDbtOutputObserver } from './useCanvasDbtOutputObserver';
 
 export function useCanvasGraphHandlers(
   params: UseCanvasGraphHandlersParams
@@ -27,13 +28,17 @@ export function useCanvasGraphHandlers(
   const { setNodes, runDraftSessionCommand } = params;
   const interactionContracts = buildCanvasGraphInteractionContracts(params);
   const { state: interactionState } = interactionContracts;
+  const observeOutput = useCanvasDbtOutputObserver();
   const columnCommandRunner = useCanvasColumnAuthoringCommandRunner({
     state: interactionState,
     effects: { runDraftSessionCommand },
+    editable: interactionContracts.policy.canEditEdges,
+    observeOutput,
   });
   const edgeAuthoringHandlers = useCanvasEdgeAuthoringHandlers(
     canvasGraphHandlerContractBuilders.edgeAuthoring(interactionContracts),
-    columnCommandRunner
+    columnCommandRunner,
+    observeOutput
   );
   const algebraicComposition = useCanvasAlgebraicCompositionHandler(interactionContracts);
   const handleColumnDisclosureChange = useCallback(

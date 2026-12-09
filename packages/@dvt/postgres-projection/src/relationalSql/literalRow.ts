@@ -5,7 +5,7 @@ import type {
 } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
 
 import { pgStringLiteral, type PostgresAstNode } from '../postgresAst.js';
-import { pgBooleanLiteral } from '../postgresPredicateAst.js';
+import { pgBooleanLiteral, pgI32Literal } from '../postgresPredicateAst.js';
 
 import { selectAst, unsupported } from './scope.js';
 
@@ -14,7 +14,7 @@ function literalAst(field: Expression): PostgresAstNode {
   const kind = field.rexType.value.literalType;
   switch (kind.case) {
     case 'i32':
-      return { A_Const: { ival: { ival: kind.value } } };
+      return pgI32Literal(kind.value);
     case 'boolean':
       return pgBooleanLiteral(kind.value);
     case 'string':

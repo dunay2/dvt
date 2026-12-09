@@ -1,10 +1,24 @@
 /**
- * Owned concern: share the pending-capabilities setup between its two startup browser proofs.
- * Reason: callers own readiness or stylesheet assertions; this fixture never publishes fake completion.
+ * Owned concern: exercise Canvas startup with the browser locale or a pending capabilities response.
  */
 import { stubCanvasDraftRead } from './canvasDraftAuthoring';
-import { stubE2eApi, stubE2eJsonApi } from './e2eApiStub';
+import { stubE2eApi, stubE2eJsonApi, waitForE2eApiCall } from './e2eApiStub';
 import { E2E_PROJECT_WORKSPACE, visitWithE2eWorkspaceSession } from './workspaceSession';
+
+export function visitSpanishStartupCanvas(): void {
+  visitWithE2eWorkspaceSession('/canvas', {
+    onBeforeLoad(window) {
+      Object.defineProperties(window.navigator, {
+        language: { configurable: true, value: 'es-ES' },
+        languages: { configurable: true, value: ['es-ES'] },
+      });
+    },
+  });
+  cy.get('html[lang="es"] [data-slot="shell-top-bar"]', {
+    timeout: Cypress.config('pageLoadTimeout'),
+  }).should('be.visible');
+  waitForE2eApiCall('/workspace/graph/draft', 'GET');
+}
 
 export function visitCanvasWithPendingCapabilities(): () => void {
   let releaseCapabilities: (() => void) | undefined;

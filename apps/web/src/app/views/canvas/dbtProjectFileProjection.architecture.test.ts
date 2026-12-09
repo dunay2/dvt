@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import ts from 'typescript';
 
 import { describe, expect, it } from 'vitest';
 
@@ -11,7 +12,27 @@ function readAppSource(relativePath: string): string {
   return readFileSync(appPath(relativePath), 'utf8');
 }
 
+function contractImports(path: string): string[] {
+  const file = ts.createSourceFile(path, readAppSource(path), ts.ScriptTarget.Latest);
+  const imports = file.statements.filter(ts.isImportDeclaration);
+  const contract = imports.find(
+    (entry) =>
+      ts.isStringLiteral(entry.moduleSpecifier) && entry.moduleSpecifier.text === '@dvt/contracts'
+  );
+  const bindings = contract?.importClause?.namedBindings;
+  if (!bindings || !ts.isNamedImports(bindings)) return [];
+  return bindings.elements.map((binding) => (binding.propertyName ?? binding.name).text);
+}
+
 describe('dbt external-authority Canvas projection architecture', () => {
+  it.each([
+    'canvasDbtModelOutputBinding.ts',
+    'canvasDiscoveredDbtCompositionApply.ts',
+    '../../../../../api/src/application/services/worksheetCanvasFileModel.ts',
+    '../../../../../api/src/application/services/dbtModelProducerPublication.ts',
+  ])('uses the public dbt declaration contract in %s', (consumer) => {
+    expect(contractImports(consumer)).toContain('hasSameDbtModelFieldDeclarations');
+  });
   it('adapts external dbt authority into the one shared Canvas composition and kind', () => {
     const route = readAppSource('../Canvas.tsx');
     const authoritySurface = readAppSource('useDbtProjectFilesAuthoritySurface.tsx');

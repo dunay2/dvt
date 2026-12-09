@@ -139,9 +139,21 @@ class FormulaReader {
     const token = this.requiredToken();
     if (token.kind !== 'name') throw new Error('Expected a CAST target type.');
     const type = token.value.toUpperCase();
+    if (['NUMERIC', 'DECIMAL'].includes(type) && this.take('(')) {
+      const precision = this.numericModifier();
+      const scale = this.take(',') ? this.numericModifier() : '0';
+      this.closeParenthesis();
+      return `NUMERIC(${precision},${scale})`;
+    }
     if (type !== 'DOUBLE') return type;
     this.requireWords(['PRECISION'], 'Expected DOUBLE PRECISION.');
     return 'DOUBLE PRECISION';
+  }
+
+  private numericModifier(): string {
+    const token = this.requiredToken();
+    if (token.kind === 'number' && /^\d+$/.test(token.value)) return token.value;
+    throw new Error('Expected an unsigned decimal precision or scale.');
   }
 
   private cast(): FormulaValue {

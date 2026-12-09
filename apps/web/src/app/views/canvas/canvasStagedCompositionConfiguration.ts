@@ -15,12 +15,7 @@ import {
 import { encodeDvtSubstraitSemanticDocument } from './canvasDvtSubstraitSemanticDocument';
 import { suggestCanvasJoinPredicate } from './canvasSelectedJoin';
 import { createSourceDocument } from './canvasSourceDocument';
-import {
-  resolveCanvasCompositionConnection,
-  resolveCanvasCompositionInput,
-  type CanvasCompositionConnection,
-} from './canvasCompositionConnection';
-import { derivedOutputDataType } from './canvasDerivedOutputExpression';
+import { resolveCanvasCompositionConnection } from './canvasCompositionConnection';
 import {
   canvasStagedOperationAppliedOperation,
   deriveCanvasStagedCompositionState,
@@ -30,6 +25,8 @@ import {
 import { resolveCanvasStagedProducerDocument } from './canvasStagedOperationDocument';
 import type { PendingSourceOccurrence } from './relational-source-occurrence/pendingSourceOccurrence';
 import { rebindCanvasUnionComposition } from './canvasRetainedUnionComposition';
+import { unmatchedJoinInputs, type CanvasStagedJoinBlocker } from './canvasStagedJoinInputs';
+export type { CanvasStagedJoinBlocker, CanvasStagedJoinField } from './canvasStagedJoinInputs';
 
 export type CompositionGraph = [
   inputs: readonly CanvasDvtCompositionInput[],
@@ -81,39 +78,6 @@ function resolveCompositionDocuments(
   return documents;
 }
 
-type ConnectionIssue = Extract<CanvasCompositionConnection, { state: 'unavailable' }>['reason'];
-export type CanvasStagedJoinField = Readonly<{
-  id: string;
-  name: string;
-  dataType: string | null;
-}>;
-
-export type CanvasStagedJoinBlocker = Readonly<{
-  reason: ConnectionIssue | 'incompatible-fields' | 'invalid-inputs';
-  inputSummaries?: readonly string[];
-  inputFields?: readonly (readonly CanvasStagedJoinField[])[];
-}>;
-
-function describeOperandTypes(
-  { root, schema }: ReturnType<typeof readCanvasCompositionOperand>,
-  inputs: readonly CanvasDvtCompositionInput[]
-) {
-  const physical = resolveCanvasCompositionInput(root.binding, inputs);
-  const catalogTypes = new Map(physical?.fields.map((field) => [field.name, field.dataType]));
-  const fields: CanvasStagedJoinField[] = root.fields
-    .filter((field) => field.parentFieldId == null)
-    .map((field) => ({
-      id: field.fieldId,
-      name: field.displayName ?? field.fieldId,
-      dataType:
-        catalogTypes.get(field.displayName ?? '') ??
-        derivedOutputDataType(schema[field.outputOrdinal]!.type),
-    }));
-  const types = new Set(fields.map((field) => field.dataType));
-  const summary = [root.binding.displayName, ...types].filter(Boolean).join(' · ');
-  return { fields, summary };
-}
-
 export function prepareCompositionInputs(
   operation: CanvasStagedOperation,
   graph: CompositionGraph,
@@ -132,15 +96,7 @@ export function prepareCompositionInputs(
         )
       : undefined;
     if (needsJoinPredicate && predicate == null) {
-      const details = operands.map((operand) => describeOperandTypes(operand, graph[0]));
-      const inputFields = details.map(({ fields }) => fields);
-      return {
-        blocked: {
-          reason: 'incompatible-fields',
-          inputSummaries: details.map(({ summary }) => summary),
-          inputFields: inputFields.every((fields) => fields.length > 0) ? inputFields : undefined,
-        },
-      } as const;
+      return { blocked: unmatchedJoinInputs(operands, graph[0]) } as const;
     }
     return { operands, predicate, connection: connection.connection };
   } catch {

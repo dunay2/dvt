@@ -65,6 +65,7 @@ export function registerBrowserRoutingRetirement(): void {
       [
         'cypress/support/startupReadiness.ts',
         [
+          'cypress/e2e/shell/canvas-workbench-screen-composition.cy.ts',
           'cypress/e2e/shell/startup-route-readiness.cy.ts',
           'cypress/e2e/shell/startup-stylesheet-loading.cy.ts',
         ],
@@ -72,11 +73,13 @@ export function registerBrowserRoutingRetirement(): void {
       [
         'cypress/support/relationalWorkbench/pendingComposition.ts',
         [
+          'cypress/e2e/canvas/canvas-integer-join.cy.ts',
           'cypress/e2e/canvas/canvas-join-output-policies.cy.ts',
           'cypress/e2e/canvas/canvas-relational-operation-chooser.cy.ts',
+          'cypress/e2e/canvas/canvas-relational-workbench-pending-join.cy.ts',
         ],
       ],
-    ] as const)('keeps %s scoped to its two real browser consumers', (helperPath, specPaths) => {
+    ] as const)('keeps %s scoped to its real browser consumers', (helperPath, specPaths) => {
       const graph = new Map(
         [...browserModules].map(([path, ast]) => [path, runtimeImports(path, ast)])
       );

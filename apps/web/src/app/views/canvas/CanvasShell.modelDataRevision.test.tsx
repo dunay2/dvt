@@ -291,6 +291,10 @@ describe('Canvas Model card revision-safe execution', () => {
               dbtModelReference: {
                 ...reference,
                 fields: reference.fields.map((field) => ({ ...field, dataType: 'integer' })),
+                observedOutput: {
+                  ...reference.observedOutput,
+                  fields: [{ name: 'id', postgresType: 'integer' }],
+                },
               },
             },
           },

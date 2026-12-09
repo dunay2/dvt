@@ -1,32 +1,48 @@
 /** Bind only the file-published fields to their authorized compiled output types. */
+import { TypeSchema, type Type } from '@buf/substrait_substrait.bufbuild_es/substrait/type_pb.js';
+import { equals } from '@bufbuild/protobuf';
 import type { WorkspaceDbtModelReference } from '@dvt/contracts';
 import {
-  postgresDecimalType,
-  resolvePostgresInputDataType,
+  normalizeProjectionDataType,
+  resolvePostgresFieldType,
   sourceFieldType,
 } from '@dvt/postgres-projection';
 
-import type { DbtDecimalOutputs } from '../ports/dbtModelOutputTypes.js';
+import type { DbtModelOutputTypes } from '../ports/dbtModelOutputTypes.js';
 
 type Field = WorkspaceDbtModelReference['fields'][number];
 
-const numericDeclaration = /^(?:numeric|decimal)(?:\s*\(\s*(\d+)\s*(?:,\s*(\d+)\s*)?\))?$/i;
+const declarationsWithNativeModifiers = new Map<string, ReadonlySet<string>>([
+  ['decimal', new Set(['decimal', 'numeric'])],
+  ['varchar', new Set(['varchar', 'character varying'])],
+  ['fixedChar', new Set(['char', 'character', 'bpchar'])],
+  ['precisionTimestamp', new Set(['timestamp', 'timestamp without time zone'])],
+  ['precisionTimestampTz', new Set(['timestamptz', 'timestamp_tz', 'timestamp with time zone'])],
+]);
 
-export function requiresDecimalEvidence(field: Pick<Field, 'dataType'>): boolean {
-  return numericDeclaration.test(field.dataType.trim());
+function requiresNativeTypeEvidence(field: Pick<Field, 'dataType'>): boolean {
+  return /^(numeric|decimal|timestamp|timestamptz|timestamp_tz|char|character|varchar|bpchar)\b/.test(
+    normalizeProjectionDataType(field.dataType)
+  );
 }
 
-export function dbtModelPublicationField(field: Field, outputs: DbtDecimalOutputs) {
-  const declaration = numericDeclaration.exec(field.dataType.trim());
-  const shape = outputs.get(field.name);
-  if (shape != null && declaration != null) {
-    const [, precision, scale] = declaration;
-    const sameShape = shape.precision === Number(precision) && shape.scale === Number(scale ?? 0);
-    if (precision == null || sameShape)
-      return { ...field, type: postgresDecimalType(shape.precision, shape.scale, field.nullable) };
+function matchesDeclaration(field: Field, native: Type): boolean {
+  const declaration = normalizeProjectionDataType(field.dataType);
+  const declared = resolvePostgresFieldType(declaration, field.nullable);
+  if (equals(TypeSchema, native, declared)) return true;
+  return declarationsWithNativeModifiers.get(native.kind.case ?? '')?.has(declaration) ?? false;
+}
+
+export function dbtModelPublicationField(field: Field, outputs: DbtModelOutputTypes | undefined) {
+  const unknown = sourceFieldType(null, field.nullable);
+  if (outputs === undefined) {
+    const type = requiresNativeTypeEvidence(field)
+      ? unknown
+      : resolvePostgresFieldType(field.dataType, field.nullable);
+    return { ...field, type };
   }
-  return {
-    ...field,
-    type: sourceFieldType(resolvePostgresInputDataType(field.dataType), field.nullable),
-  };
+  const declaration = outputs.get(field.name);
+  if (declaration === undefined) return { ...field, type: unknown };
+  const native = resolvePostgresFieldType(declaration, field.nullable);
+  return { ...field, type: matchesDeclaration(field, native) ? native : unknown };
 }

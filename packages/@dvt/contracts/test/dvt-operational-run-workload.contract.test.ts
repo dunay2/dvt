@@ -16,8 +16,8 @@ type TableWorkload = DvtOperationalRunWorkloadV1 & {
   output: Extract<DvtOperationalRunWorkloadV1['output'], { disposition: 'table' }>;
 };
 
-function buildWorkload(): TableWorkload {
-  const schemaDigestSha256 = createDvtPostgresOutputSchemaDigestV1({
+function orderIdSchemaDigest(): string {
+  return createDvtPostgresOutputSchemaDigestV1({
     schemaVersion: 'dvt-postgres-output-schema.v1',
     columns: [
       {
@@ -33,7 +33,9 @@ function buildWorkload(): TableWorkload {
     constraints: [],
     indexes: [],
   });
+}
 
+function buildWorkload(): TableWorkload {
   return {
     schemaVersion: 'dvt-operational-workload.v1',
     executionIntent: 'run',
@@ -55,7 +57,8 @@ function buildWorkload(): TableWorkload {
       profileId: DVT_POSTGRES_PROJECT_REL_PROFILE_ID,
       toolIdentity: DVT_POSTGRES_PROJECT_REL_TOOL_IDENTITY,
       semanticPlanSha256: SEMANTIC_DIGEST,
-      schemaDigestSha256,
+      schemaDigestSha256: orderIdSchemaDigest(),
+      sourceSchemas: [],
       artifact: {
         artifactKind: 'compiled-sql',
         sha256: 'b'.repeat(64),
@@ -90,6 +93,15 @@ function buildWorkload(): TableWorkload {
 }
 
 describe('DVT operational Run intent under the single V1 contract', () => {
+  it('distinguishes a projection with zero physical Reads from omitted schema evidence', () => {
+    const workload = buildWorkload();
+    const { sourceSchemas, ...targetProjection } = workload.targetProjection;
+    expect(sourceSchemas).toEqual([]);
+    expect(DvtOperationalWorkloadContractV1.schema.safeParse(workload).success).toBe(true);
+    expect(
+      DvtOperationalWorkloadContractV1.schema.safeParse({ ...workload, targetProjection }).success
+    ).toBe(false);
+  });
   it('does not publish a second version or a compatibility contract', () => {
     for (const name of [
       'DvtOperationalWorkloadContractV2',

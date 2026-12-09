@@ -124,8 +124,8 @@ describe('pending occurrence Output adapter', () => {
       metadata: {
         ...SOURCE.metadata,
         columns: [
-          { name: 'order_id', type: 'bigint' },
-          { name: 'customer', type: 'text' },
+          { name: 'order_id', type: 'bigint', nullable: true },
+          { name: 'customer', type: 'text', nullable: true },
         ],
       },
     };
@@ -214,8 +214,8 @@ describe('pending occurrence Output adapter', () => {
         )
       );
       for (const [name, type] of [
-        ['order_id', 'i64'],
-        ['customer_name', 'string'],
+        ['order_id', 'bigint'],
+        ['customer_name', 'text'],
       ] as const) {
         const local = occurrence.read.fields.find((field) => field.displayName === name)!;
         const row = container.querySelector(
@@ -286,7 +286,8 @@ describe('pending occurrence Output adapter', () => {
               updateStagedOperation: (id, update) => {
                 configurationChange(id, update);
                 const result = staged.updateConfiguration(id, update);
-                if (result && update !== 'reconfigure' && update.semanticDocument != null)
+                if (!result || update === 'reconfigure') return result;
+                if (update.semanticDocument != null)
                   accepted = decodeDvtSubstraitSemanticDocument(update.semanticDocument);
                 return result;
               },

@@ -25,7 +25,20 @@ export const DbtSelectedModelExecutionSqlSchema = z
     sqlSha256: ModelSqlDigestSchema,
     sql: z.string().min(1).max(MODEL_SQL_MAX_LENGTH),
   })
-  .strict();
+  .strict()
+  .superRefine((receipt, context) => {
+    const observation = receipt.reference.observedOutput;
+    if (
+      observation != null &&
+      (observation.projectRevisionSha256 !== receipt.projectRevisionSha256 ||
+        observation.analysisSha256 !== receipt.analysisSha256)
+    )
+      context.addIssue({
+        code: 'custom',
+        path: ['reference', 'observedOutput'],
+        message: 'Output observation must belong to the selected Model revision.',
+      });
+  });
 
 export type DbtSelectedModelExecutionSqlSelection = z.infer<
   typeof DbtSelectedModelExecutionSqlSelectionSchema

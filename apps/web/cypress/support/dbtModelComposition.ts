@@ -11,6 +11,7 @@ import {
   ConnectedSourceRefSchema,
   DbtProjectGraphProjectionSchema,
   DvtRelationalAuthoringDraftV1Schema,
+  readWorkspaceDbtModelReference,
   WorkspaceDbtModelReferenceSchema,
   WorkspaceGraphDraftSaveRequestSchema,
   type WorkspaceGraphAuthoringNode,
@@ -18,8 +19,14 @@ import {
 } from '@dvt/contracts';
 import { jcsCanonicalize } from '@dvt/crypto';
 
-import { canvasDbtModelDefinitionId } from '../../src/app/views/canvas/canvasDbtModelReference';
-import { dbtModelProjection } from '../../src/app/views/canvas/canvasDbtModelReference.test-fixtures';
+import {
+  canvasDbtModelDefinitionId,
+  createCanvasDbtModelDefinition,
+} from '../../src/app/views/canvas/canvasDbtModelReference';
+import {
+  dbtModelProjection,
+  observedModelAnalysis,
+} from '../../src/app/views/canvas/canvasDbtModelReference.test-fixtures';
 import { normalizeProjectCanvasDraft } from '../../src/app/views/canvas/canvasProjectCanvasLifecycle';
 
 import { getE2eApiCalls, stubE2eJsonApi } from './e2eApiStub';
@@ -60,6 +67,12 @@ export function stubDiscoveredDbtComposition(): DiscoveredDbtCompositionSeed {
     authoringAuthority: { kind: 'resolved', binding: projection.authorityBinding },
   });
   stubE2eJsonApi('GET', '/workspace/dbt/graph', projection);
+  const definition = createCanvasDbtModelDefinition(projection, 'model.demo.clientes');
+  stubE2eJsonApi(
+    'GET',
+    '/workspace/dbt/analysis/selected-model',
+    observedModelAnalysis(readWorkspaceDbtModelReference(definition)!)
+  );
   return {
     definitionId: canvasDbtModelDefinitionId(
       projection.authorityBinding.canvasId,
@@ -91,6 +104,9 @@ export function captureDiscoveredDbtComposition(
     uniqueId: 'model.demo.clientes',
     connectionRef: seed.projection.executionTarget!.connectionRef,
   });
+  expect(reference.observedOutput?.projectRevisionSha256).to.equal(
+    seed.projection.projectRevision.contentSetSha256
+  );
   expect(
     reference.fields.map((field) => ({ name: field.name, dataType: field.dataType }))
   ).to.deep.equal(seed.projection.nodes[0]!.columns);
@@ -106,7 +122,9 @@ export function captureDiscoveredDbtComposition(
   };
 }
 
-export function stubDbtComposition(): DbtCompositionSeed {
+type DbtPlacement = Readonly<{ id: string; name: string }>;
+
+export function stubDbtComposition(placement?: DbtPlacement): DbtCompositionSeed {
   const initial = stubWorkbenchScenario('saved-join');
   const source = initial.nodes.find((node) => node.role === 'input')!;
   const reference = WorkspaceDbtModelReferenceSchema.parse({
@@ -134,27 +152,61 @@ export function stubDbtComposition(): DbtCompositionSeed {
     path: 'models/clientes.sql',
     metadata: { dbtModelReference: reference },
   };
+  const withDefinition = { ...initial, nodes: [...initial.nodes, definition] };
   Object.assign(
     initial,
-    normalizeProjectCanvasDraft({ ...initial, nodes: [...initial.nodes, definition] })
+    normalizeProjectCanvasDraft(placeDbtModel(withDefinition, definition, placement))
   );
+  const analysis = observedModelAnalysis(reference);
+  stubE2eJsonApi('GET', '/workspace/dbt/analysis/selected-model', analysis);
+  const admittedDefinition = {
+    ...definition,
+    metadata: {
+      dbtModelReference: {
+        ...reference,
+        observedOutput: analysis.executionSql!.reference.observedOutput,
+      },
+    },
+  };
   return {
     definitionId: definition.id,
-    definitionFingerprint: jcsCanonicalize(definition),
+    definitionFingerprint: jcsCanonicalize(admittedDefinition),
     originalIds: new Set(initial.nodes.map((node) => node.id)),
     receiverName: initial.nodes.find((node) => node.id === 'join-transform')!.name,
   };
 }
 
+function placeDbtModel(
+  draft: ReturnType<typeof stubWorkbenchScenario>,
+  definition: WorkspaceGraphAuthoringNode,
+  placement?: DbtPlacement
+): ReturnType<typeof stubWorkbenchScenario> {
+  if (placement == null) return draft;
+  const { metadata: _metadata, path: _path, ...identity } = definition;
+  const instance = { ...identity, ...placement, definitionId: definition.id };
+  return {
+    ...draft,
+    nodes: [...draft.nodes, instance],
+    nodeIds: [...draft.nodeIds, instance.id],
+    nodePositions: { ...draft.nodePositions, [instance.id]: { x: 65, y: 430 } },
+  };
+}
+
+export function assertSavedDbtConnection(seed: DbtCompositionSeed, placementId: string): void {
+  const draft = assertDbtDefinitionSaved(seed);
+  const instance = draft.nodes.find((node) => node.id === placementId);
+  expect(instance?.definitionId).to.equal(seed.definitionId);
+  expect(instance?.metadata).to.be.undefined;
+  expect(instance?.path).to.be.undefined;
+  expect(draft.nodeIds).to.include(placementId).and.not.include(seed.definitionId);
+  expect(draft.edges.find((edge) => edge.sourceId === placementId)).to.deep.include({
+    targetId: 'join-transform',
+    relation: 'lineage',
+  });
+}
+
 export function assertSavedDbtComposition(seed: DbtCompositionSeed): string {
-  const calls = getE2eApiCalls('/workspace/graph/draft', 'PUT');
-  expect(calls, 'one guarded linked-input Apply').to.have.length(1);
-  const saved = WorkspaceGraphDraftSaveRequestSchema.parse(calls[0]!.body).draft;
-  const definition = saved.nodes.find((node) => node.id === seed.definitionId);
-  expect(
-    jcsCanonicalize(definition),
-    'same complete file definition and field identities'
-  ).to.equal(seed.definitionFingerprint);
+  const saved = assertDbtDefinitionSaved(seed);
   const additions = saved.nodes.filter((node) => !seed.originalIds.has(node.id));
   expect(additions, 'only one linked placement; canceled input was private').to.have.length(1);
   const instance = additions[0]!;
@@ -178,4 +230,18 @@ export function assertSavedDbtComposition(seed: DbtCompositionSeed): string {
     'producer identity remains the linked placement'
   ).to.equal(true);
   return instance.id;
+}
+
+function assertDbtDefinitionSaved(
+  seed: DbtCompositionSeed
+): ReturnType<typeof stubWorkbenchScenario> {
+  const calls = getE2eApiCalls('/workspace/graph/draft', 'PUT');
+  expect(calls, 'one guarded linked-input Apply').to.have.length(1);
+  const saved = WorkspaceGraphDraftSaveRequestSchema.parse(calls[0]!.body).draft;
+  const definition = saved.nodes.find((node) => node.id === seed.definitionId);
+  expect(
+    jcsCanonicalize(definition),
+    'same complete file definition and field identities'
+  ).to.equal(seed.definitionFingerprint);
+  return saved;
 }

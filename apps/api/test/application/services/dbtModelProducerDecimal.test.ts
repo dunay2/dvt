@@ -21,7 +21,7 @@ function pedidos(
 describe('published dbt numeric fields', () => {
   it('resolves both placements against one verified descriptor and publishes the assigned field identity', async () => {
     const f = pedidos();
-    f.describeOutput.mockResolvedValue(new Map([['amount', { precision: 12, scale: 2 }]]));
+    f.describeOutput.mockResolvedValue(new Map([['amount', 'numeric(12,2)']]));
     const producers = await f.resolver.resolve(
       [f.instance, { ...f.instance, id: 'second' }],
       context
@@ -37,7 +37,7 @@ describe('published dbt numeric fields', () => {
         producer.connection
       );
       expect(publication.columns).toEqual([
-        { id: 'assigned-amount', name: 'amount', dataType: 'decimal', nullable: true },
+        { id: 'assigned-amount', name: 'amount', dataType: 'numeric(12,2)', nullable: true },
       ]);
       expect(publication.input.columns[0]?.type.kind.value).toMatchObject({
         precision: 12,
@@ -47,9 +47,12 @@ describe('published dbt numeric fields', () => {
   });
 
   it.each([
+    ['integer', new Map([['amount', 'text']])],
+    ['integer', new Map()],
+    ['date', new Map([['duplicated_name_was_excluded', 'date']])],
     ['numeric', new Map()],
-    ['numeric(12,2)', new Map([['amount', { precision: 8, scale: 4 }]])],
-    ['numeric', new Map([['another_column', { precision: 12, scale: 2 }]])],
+    ['numeric(12,2)', new Map([['amount', 'numeric(8,4)']])],
+    ['numeric', new Map([['another_column', 'numeric(12,2)']])],
   ] as const)(
     'leaves unavailable or contradictory evidence unbound for %s',
     async (declaration, output) => {
@@ -61,6 +64,39 @@ describe('published dbt numeric fields', () => {
       ).toMatchObject({ id: 'assigned-amount', dataType: null, nullable: null });
     }
   );
+
+  it.each([
+    ['DATE', 'date', 'date', {}],
+    ['int4', 'integer', 'i32', {}],
+    ['smallint', 'smallint', 'i16', {}],
+    ['character(2)', 'character(2)', 'fixedChar', { length: 2 }],
+    ['varchar', 'character varying(80)', 'varchar', { length: 80 }],
+    ['timestamptz', 'timestamp(2) with time zone', 'precisionTimestampTz', { precision: 2 }],
+    ['numeric(10,2)', 'numeric(10,2)', 'decimal', { precision: 10, scale: 2 }],
+  ] as const)('materializes the published %s type', async (declared, actual, kind, attributes) => {
+    const f = pedidos(declared);
+    f.describeOutput.mockResolvedValue(new Map([['amount', actual]]));
+    const producer = (await f.resolver.resolve([f.instance], context)).get(f.instance.id)!;
+    const published = producerModelSqlPublication(
+      f.instance,
+      producer.document,
+      producer.connection
+    );
+    expect(published.input.columns[0]?.type.kind).toMatchObject({ case: kind, value: attributes });
+  });
+
+  it('uses the primitive file declaration when no warehouse target was verified', async () => {
+    const f = pedidos('integer');
+    f.projectValidatedAnalysis.mockResolvedValue(f.projection);
+    const producer = (await f.resolver.resolve([f.instance], context)).get(f.instance.id)!;
+    const published = producerModelSqlPublication(
+      f.instance,
+      producer.document,
+      producer.connection
+    );
+    expect(published.input.columns[0]?.type.kind.case).toBe('i32');
+    expect(f.describeOutput).not.toHaveBeenCalled();
+  });
 
   it('rejects file access before asking for PostgreSQL metadata', async () => {
     const f = pedidos();

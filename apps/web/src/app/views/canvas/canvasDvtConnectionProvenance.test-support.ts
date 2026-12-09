@@ -37,6 +37,11 @@ export function dbtModel(
         relationId: 'model-relation',
         connectionRef: connection,
         fields: [{ fieldId: 'model-id', name: 'id', dataType: 'text', nullable: true }],
+        observedOutput: {
+          projectRevisionSha256: 'a'.repeat(64),
+          analysisSha256: 'b'.repeat(64),
+          fields: [{ name: 'id', postgresType: 'text' }],
+        },
       },
     },
   };

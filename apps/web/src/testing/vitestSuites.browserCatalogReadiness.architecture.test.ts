@@ -75,8 +75,6 @@ function expectComplete(plan: ReturnType<typeof resolveWebVitestChangedSuitePlan
   expect(specs).toEqual(expect.arrayContaining(allSpecs));
   expect(plan.browserCommands.map((entry) => entry.capability)).toEqual([
     'controlled',
-    'controlled',
-    'controlled',
     'available',
     'unavailable',
   ]);

@@ -85,6 +85,50 @@ describe.skipIf(adminUrl === undefined)('Model SQL source native PostgreSQL equi
     ]);
   });
 
+  it('joins nullable int4 customer keys at both signed limits in a current Model and its copied SQL', async () => {
+    const sql =
+      'SELECT l.customer_id FROM sales_lines l INNER JOIN customers r ON l.customer_id = r.customer_id';
+    await client!.query(`
+      INSERT INTO physical.sales_lines VALUES (-2147483648), (2147483647), (7), (7), (NULL), (-1);
+      INSERT INTO physical.customers VALUES (-2147483648), (2147483647), (7), (7), (NULL), (1);
+    `);
+    const keys = context.inputs.filter((input) =>
+      ['sales_lines', 'customers'].includes(input.sqlName)
+    );
+    expect(keys.map((input) => input.columns[0]?.type.kind.case)).toEqual(['i32', 'i32']);
+    for (const projected of await physicalRoundTrip(context, { sql })) {
+      expect(await comparePostgresSql(client!, sql, projected.sql, false)).toEqual({
+        equivalent: true,
+        reason: 'equal',
+        differences: 0,
+      });
+      const { fields, rows } = await client!.query<{ customer_id: number }>(projected.sql);
+      expect(fields[0]?.dataTypeID).toBe(23);
+      expect(rows.map((row) => row.customer_id).sort((a, b) => a - b)).toEqual([
+        -2147483648, 7, 7, 7, 7, 2147483647,
+      ]);
+    }
+  });
+
+  it.each([
+    ['order_id = 5', [5, 5]],
+    ['order_id = 0', [0]],
+    ["order_date = DATE '2025-04-28'", [5, 6]],
+    ["order_date = DATE '1969-12-31'", [-1]],
+    ["order_date = DATE '2000-02-29'", [7]],
+  ] as const)('compiles and reopens the typed filter %s', async (predicate, ids) => {
+    const sql = `SELECT order_id FROM sales_lines WHERE ${predicate} ORDER BY order_id`;
+    for (const projected of await physicalRoundTrip(context, { sql })) {
+      expect(await comparePostgresSql(client!, sql, projected.sql, true)).toEqual({
+        equivalent: true,
+        reason: 'equal',
+        differences: 0,
+      });
+      const { rows } = await client!.query<{ order_id: number }>(projected.sql);
+      expect(rows.map((row) => row.order_id)).toEqual(ids);
+    }
+  });
+
   it.each([
     { keepPublishedName: false, titles: ['billing', 'shipping'] },
     { keepPublishedName: true, titles: ['billing', 'clientes_2'] },

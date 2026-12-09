@@ -11,6 +11,7 @@ import {
   dvtSubstraitExpressionReader as dvtSubstraitExpression,
   type DvtSubstraitLiteralValue,
 } from './substraitExpressionReader.js';
+import type { DvtSubstraitJoinDataType } from './substraitJoinReadModel.js';
 
 export type JoinFieldOperand = Readonly<{ kind: 'field' }>;
 
@@ -61,13 +62,8 @@ export function functionIdentity(
   const entry = DVT_SUBSTRAIT_CAPABILITY_CATALOG_V1.entries.find(
     (candidate) => candidate.entryId === capability.capabilityId
   );
-  if (
-    entry?.kind !== 'standard' ||
-    entry.category !== 'scalar-function' ||
-    entry.identity.sourceKind !== 'simple-extension'
-  ) {
-    return null;
-  }
+  if (entry?.kind !== 'standard' || entry.category !== 'scalar-function') return null;
+  if (entry.identity.sourceKind !== 'simple-extension') return null;
   return {
     urn: entry.identity.urn,
     name: entry.invocation?.signature ?? `${entry.identity.name}:str`,
@@ -89,8 +85,8 @@ export function mapDvtSubstraitJoinOperandFields<
 
 export function resolveDvtSubstraitJoinOperandDataType<Field extends JoinFieldOperand>(
   operand: DvtSubstraitJoinOperand<Field>,
-  fieldDataType: (field: Field) => DvtSubstraitLiteralValue['dataType'] | null
-): DvtSubstraitLiteralValue['dataType'] | null {
+  fieldDataType: (field: Field) => DvtSubstraitJoinDataType | null
+): DvtSubstraitJoinDataType | null {
   if (operand.kind === 'field') return fieldDataType(operand as Field);
   if (operand.kind === 'literal') return operand.literal.dataType;
   const inputDataType = resolveDvtSubstraitJoinOperandDataType(operand.input, fieldDataType);
@@ -111,6 +107,13 @@ export function inspectDvtSubstraitJoinOperandExpression(
   if (ordinal != null) return { kind: 'field', ordinal };
   const literal = dvtSubstraitExpression.literalValue(expression);
   if (literal != null) return { kind: 'literal', literal };
+  return inspectUnaryOperand(plan, expression);
+}
+
+function inspectUnaryOperand(
+  plan: Plan,
+  expression: Expression
+): DvtSubstraitInspectedJoinOperand | null {
   for (const capability of resolveDvtSubstraitJoinUnaryFunctions({
     dataType: 'string',
     provider: 'postgres',
@@ -118,16 +121,20 @@ export function inspectDvtSubstraitJoinOperandExpression(
     const identity = functionIdentity(capability);
     if (identity == null) continue;
     const scalar = dvtSubstraitExpression.inspectScalarFunction(plan, expression, identity);
-    if (
-      scalar?.arguments.length !== 1 ||
-      scalar.outputType?.kind.case !== capability.outputDataType
-    ) {
-      continue;
-    }
-    const input = inspectDvtSubstraitJoinOperandExpression(plan, scalar.arguments[0]!);
+    const argument = unaryArgument(scalar, capability.outputDataType);
+    if (!argument) continue;
+    const input = inspectDvtSubstraitJoinOperandExpression(plan, argument);
     if (input != null) return { kind: 'function', capabilityId: capability.capabilityId, input };
   }
   return null;
+}
+
+function unaryArgument(
+  scalar: ReturnType<typeof dvtSubstraitExpression.inspectScalarFunction>,
+  outputType: 'string'
+): Expression | null {
+  if (scalar?.arguments.length !== 1 || scalar.outputType?.kind.case !== outputType) return null;
+  return scalar.arguments[0]!;
 }
 
 export type DvtSubstraitJoinPredicateOperand = DvtSubstraitJoinOperand<

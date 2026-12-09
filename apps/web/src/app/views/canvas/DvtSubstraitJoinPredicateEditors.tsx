@@ -6,6 +6,7 @@ Owned concern: edit one selected JOIN through the shared typed read model and at
 @version 1.0.0
  */
 import type { SubstraitDocument } from '@dvt/substrait-analysis';
+import { canComparePostgresFields } from '@dvt/postgres-projection';
 import type { SelectedJoin } from './canvasSelectedJoin';
 import { replaceSelectedJoinConditions } from './canvasSelectedJoinPredicate';
 import { useRelationCommand } from './useRelationCommand';
@@ -56,7 +57,7 @@ export function DvtSubstraitJoinPredicateEditors({
   draft: ConditionDraft | null;
   onDraftChange: Dispatch<SetStateAction<ConditionDraft | null>>;
   onEditFormula?: (conditions: readonly DvtSubstraitJoinPredicateCondition[]) => void;
-  pairFormula?: React.ComponentProps<typeof CanvasConfiguredJoinPairs>['formula'];
+  pairFormula: React.ComponentProps<typeof CanvasConfiguredJoinPairs>['formula'];
   formulaDisabled?: boolean;
   saveBlocked?: boolean;
 }>) {
@@ -76,7 +77,7 @@ export function DvtSubstraitJoinPredicateEditors({
         if (conditions == null) return false;
         const a = selected.fields.find((field) => field.ordinal === left.ordinal);
         const b = selected.fields.find((field) => field.ordinal === right.ordinal);
-        if (a == null || b == null || a.dataType !== b.dataType) return false;
+        if (a == null || b == null || !canComparePostgresFields(a.type, b.type)) return false;
         onDraftChange(newConditionDraft([a, b]));
         return true;
       }}
@@ -96,7 +97,9 @@ export function DvtSubstraitJoinPredicateEditors({
           conditions={null}
           onSelectCondition={() => undefined}
         />
-        <p role="status">{copy.advanced}</p>
+        <p>
+          <output>{copy.advanced}</output>
+        </p>
         {pairing}
       </>
     );

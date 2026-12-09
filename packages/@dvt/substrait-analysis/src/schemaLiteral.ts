@@ -9,19 +9,26 @@ import { create } from '@bufbuild/protobuf';
 
 import { invalidSchema, isSchemaTypeNullable, requireSchemaType } from './schemaTypes.js';
 
+type ScalarKind = 'string' | 'bool' | 'i32' | 'i64' | 'fp64' | 'date';
+const scalarLiteralKinds = new Map<Expression_Literal['literalType']['case'], ScalarKind>([
+  ['string', 'string'],
+  ['boolean', 'bool'],
+  ['i32', 'i32'],
+  ['i64', 'i64'],
+  ['fp64', 'fp64'],
+  ['date', 'date'],
+]);
+
 export function deriveLiteralType(literal: Expression_Literal): Type {
   const attributes = {
     nullability: literal.nullable ? Type_Nullability.NULLABLE : Type_Nullability.REQUIRED,
     typeVariationReference: literal.typeVariationReference,
   };
   const value = literal.literalType;
+  const scalar = scalarLiteralKinds.get(value.case);
+  if (scalar !== undefined)
+    return create(TypeSchema, { kind: { case: scalar, value: attributes } });
   switch (value.case) {
-    case 'string':
-    case 'i64':
-    case 'fp64':
-      return create(TypeSchema, { kind: { case: value.case, value: attributes } });
-    case 'boolean':
-      return create(TypeSchema, { kind: { case: 'bool', value: attributes } });
     case 'precisionTimestampTz':
       return create(TypeSchema, {
         kind: { case: value.case, value: { ...attributes, precision: value.value.precision } },

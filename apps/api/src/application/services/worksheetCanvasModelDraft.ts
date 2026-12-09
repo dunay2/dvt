@@ -5,11 +5,9 @@ import {
   workspaceNodeDefinitionId,
   resolveWorkspaceNodeInstances,
   isSourceFreeDvtSubstraitDocumentV1,
-  readWorkspaceDbtModelReference,
   type ConnectedSourceRef,
   type ModelSqlCompilationResponse,
   type WorksheetCanvasModelRequest,
-  type WorkspaceDbtModelReference,
   type WorkspaceGraphAuthoringDraft,
   type WorkspaceGraphAuthoringNode,
 } from '@dvt/contracts';
@@ -19,7 +17,7 @@ import { CanvasModelSqlUnavailableError } from '../ports/canvasModelSql.js';
 
 import type { WorksheetCatalogRelation } from './worksheetCanvasModelCatalog.js';
 
-function replaceActiveCanvas(
+export function replaceActiveCanvas(
   draft: WorkspaceGraphAuthoringDraft,
   nodes: WorkspaceGraphAuthoringDraft['nodes'],
   edges: WorkspaceGraphAuthoringDraft['edges'],
@@ -163,68 +161,6 @@ export function appendWorksheetVirtualTarget(
       },
     })
   );
-}
-
-function fileModelIdentity(reference: WorkspaceDbtModelReference | undefined) {
-  if (!reference) return null;
-  return jcsCanonicalize({
-    canvasId: reference.canvasId,
-    uniqueId: reference.uniqueId,
-    connection: reference.connectionRef,
-  });
-}
-
-function fileModelPublication(reference: WorkspaceDbtModelReference) {
-  return jcsCanonicalize(
-    reference.fields.map(({ name, dataType, nullable }) => ({ name, dataType, nullable }))
-  );
-}
-
-function existingWorksheetFileModel(
-  draft: WorkspaceGraphAuthoringDraft,
-  reference: WorkspaceDbtModelReference
-) {
-  const matching = resolveWorkspaceNodeInstances(draft.nodes).filter(
-    (node) =>
-      fileModelIdentity(readWorkspaceDbtModelReference(node)) === fileModelIdentity(reference)
-  );
-  if (!matching.length) return;
-  const owners = new Set(matching.map((node) => workspaceNodeDefinitionId(node) ?? node.id));
-  if (owners.size !== 1) throw new CanvasModelSqlUnavailableError('ambiguous_reference');
-  const node = matching.find((node) => draft.nodeIds.includes(node.id)) ?? matching[0]!;
-  if (
-    fileModelPublication(readWorkspaceDbtModelReference(node)!) !== fileModelPublication(reference)
-  )
-    throw new CanvasModelSqlUnavailableError('stale_context');
-  return node;
-}
-
-export function appendWorksheetFileModel(
-  draft: WorkspaceGraphAuthoringDraft,
-  reference: WorkspaceDbtModelReference
-): Readonly<{ draft: WorkspaceGraphAuthoringDraft; node: WorkspaceGraphAuthoringNode }> {
-  const existing = existingWorksheetFileModel(draft, reference);
-  if (existing != null) return { draft, node: existing };
-  const id = 'dbt_model_' + sha256HexUtf8(jcsCanonicalize(reference)).slice(0, 24);
-  if (draft.nodes.some((node) => node.id === id))
-    throw new CanvasModelSqlUnavailableError('invalid_model');
-  const node: WorkspaceGraphAuthoringNode = {
-    id,
-    name: reference.uniqueId,
-    pluginId: 'dvt',
-    kind: 'dvt:transform',
-    role: 'transform',
-    status: 'idle',
-    tags: ['model'],
-    metadata: { dbtModelReference: reference },
-  };
-  return {
-    node,
-    draft: replaceActiveCanvas(draft, [...draft.nodes, node], draft.edges, [...draft.nodeIds, id], {
-      ...draft.nodePositions,
-      [id]: { x: 80, y: 80 + draft.nodeIds.length * 160 },
-    }),
-  };
 }
 
 export function completeWorksheetDraft(

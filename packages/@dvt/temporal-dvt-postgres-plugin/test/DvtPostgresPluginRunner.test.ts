@@ -42,6 +42,14 @@ describe('DvtPostgresPluginRunner', () => {
     });
 
     const input = buildExecutionInput();
+    const sourceSchemas = [
+      {
+        schema: 'raw',
+        table: 'orders',
+        columns: [{ name: 'order_id', postgresType: 'bigint' }],
+      },
+    ];
+    input.config.targetProjection.sourceSchemas = sourceSchemas;
     const result = await runner.execute(input);
 
     expect(resolveCredential).toHaveBeenCalledWith('env:DVT_POSTGRES_URL');
@@ -49,6 +57,7 @@ describe('DvtPostgresPluginRunner', () => {
       sql: 'select 1',
       target: resolveDvtPostgresPublication(input.config).target,
       expectedSchemaDigestSha256: SHA.schema,
+      sourceSchemas,
       publicationToken: SHA.publication,
       expectedPredecessorToken: SHA.predecessor,
     });

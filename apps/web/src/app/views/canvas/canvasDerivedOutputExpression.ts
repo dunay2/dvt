@@ -1,10 +1,7 @@
 /** Resolve reusable operands and build scalar chains for the canonical Transform command. */
 import type { Expression } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
 import type { Plan } from '@buf/substrait_substrait.bufbuild_es/substrait/plan_pb.js';
-import {
-  Type_Nullability,
-  type Type,
-} from '@buf/substrait_substrait.bufbuild_es/substrait/type_pb.js';
+import { inspectPostgresFieldType as derivedOutputDataType } from '@dvt/postgres-projection';
 import { SubstraitAnalysisError } from '@dvt/substrait-analysis';
 import { buildDvtSubstraitScalarFunction } from './canvasDvtSubstraitScalarFunction';
 export type DvtSubstraitOutputExpressionCandidate =
@@ -19,32 +16,7 @@ export type DvtSubstraitOutputExpressionCandidate =
   | Readonly<{ kind: 'row-number'; orderFieldId: string }>;
 
 /** Capability labels for admitted scalar operands; do not alter their semantic types. */
-export function derivedOutputDataType(type: Type): string | null {
-  const kind = type.kind;
-  if (kind.case === 'unbound') return 'unknown';
-  if (
-    kind.case !== 'string' &&
-    kind.case !== 'i64' &&
-    kind.case !== 'fp64' &&
-    kind.case !== 'bool' &&
-    kind.case !== 'precisionTimestampTz'
-  )
-    return null;
-  if (
-    kind.value.typeVariationReference !== 0 ||
-    (kind.value.nullability !== Type_Nullability.NULLABLE &&
-      kind.value.nullability !== Type_Nullability.REQUIRED)
-  )
-    return null;
-  const labels = {
-    string: 'string',
-    i64: 'bigint',
-    fp64: 'double precision',
-    bool: 'boolean',
-    precisionTimestampTz: 'timestamp with time zone',
-  };
-  return labels[kind.case];
-}
+export { derivedOutputDataType };
 
 export function rootFields<T extends Readonly<{ parentFieldId?: string; outputOrdinal: number }>>(
   fields: readonly T[]

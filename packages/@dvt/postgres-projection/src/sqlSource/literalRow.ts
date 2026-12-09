@@ -25,55 +25,7 @@ import {
   type SqlCompilationState,
   type SqlScope,
 } from './context.js';
-
-function integerLiteral(value: unknown): Expression_Literal['literalType'] {
-  const integer = value === undefined ? 0 : value;
-  if (
-    typeof integer !== 'number' ||
-    !Number.isInteger(integer) ||
-    integer < -2147483648 ||
-    integer > 2147483647
-  )
-    return sourceError('unsupported_sql', 'A literal integer must fit PostgreSQL int4.');
-  return { case: 'i32', value: integer };
-}
-
-function scalarLiteral(kind: string, value: unknown): Expression_Literal['literalType'] {
-  if (kind === 'ival') return integerLiteral(value);
-  if (kind === 'boolval') {
-    const flag = value === undefined ? false : value;
-    if (typeof flag === 'boolean') return { case: 'boolean', value: flag };
-  }
-  if (kind === 'sval') {
-    const text = value === undefined ? '' : value;
-    if (typeof text === 'string') return { case: 'string', value: text };
-  }
-  return sourceError('unsupported_sql', 'Only int4, Boolean and text literals are admitted.');
-}
-
-function readLiteral(node: PostgresAstNode): Expression_Literal['literalType'] {
-  if (Object.keys(node).length !== 1 || node['A_Const'] == null)
-    return sourceError('unsupported_sql', 'A source-free output requires a literal.', node);
-  const constant = sqlObject(node['A_Const']);
-  const kinds = ['ival', 'boolval', 'sval'].filter((kind) => Object.hasOwn(constant, kind));
-  if (
-    kinds.length !== 1 ||
-    (Object.hasOwn(constant, 'isnull') && constant['isnull'] !== false) ||
-    Object.keys(constant).some(
-      (key) => !['ival', 'boolval', 'sval', 'isnull', 'location'].includes(key)
-    )
-  )
-    return sourceError(
-      'unsupported_sql',
-      'A source-free literal must have exactly one admitted value.',
-      node
-    );
-  const kind = kinds[0]!;
-  const scalar = sqlObject(constant[kind]);
-  if (Object.keys(scalar).some((key) => key !== kind))
-    return sourceError('unsupported_sql', 'The literal value contains unsupported facts.', node);
-  return scalarLiteral(kind, scalar[kind]);
-}
+import { readLiteral } from './scalarLiteral.js';
 
 function literalType(literal: Expression_Literal['literalType']): Type {
   const attributes = { nullability: Type_Nullability.REQUIRED };

@@ -21,7 +21,7 @@ describe('file Model published inputs', () => {
     node.metadata = { ...node.metadata, dbtModelReference: reference };
     expect(node.metadata?.transformAuthoring).toBeUndefined();
     expect(await readCanvasPublishedInputFields({ node, nodes: [node], edges: [] })).toEqual([
-      { columnId: reference.fields[0]!.fieldId, name: 'id', type: 'string' },
+      { columnId: reference.fields[0]!.fieldId, name: 'id', type: 'text' },
     ]);
   });
   it('does not publish fields after cancellation', async () => {
@@ -31,5 +31,15 @@ describe('file Model published inputs', () => {
     expect(
       await readCanvasPublishedInputFields({ node, nodes: [node], edges: [] }, controller.signal)
     ).toEqual([]);
+  });
+
+  it('exposes an unobserved declaration without assigning it a PostgreSQL type', async () => {
+    const node = dbtModel();
+    const { observedOutput: _observation, ...reference } =
+      resolveCanvasDbtModelSignature(node)!.reference;
+    node.metadata = { ...node.metadata, dbtModelReference: reference };
+    expect(await readCanvasPublishedInputFields({ node, nodes: [node], edges: [] })).toEqual([
+      { columnId: reference.fields[0]!.fieldId, name: 'id', type: 'unknown' },
+    ]);
   });
 });

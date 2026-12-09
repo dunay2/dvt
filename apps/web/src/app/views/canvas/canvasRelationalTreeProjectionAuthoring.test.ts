@@ -6,11 +6,20 @@ import { source } from './canvasRelationalOperator.test-support';
 
 describe('typed source projection', () => {
   it('preserves arbitrary fields, canonical types and nullability instead of a pilot schema', () => {
-    const types = ['string', 'i64', 'fp64', 'bool', 'precisionTimestampTz'] as const;
-    const fields = types.map((type, ordinal) => ({
+    const declarations = [
+      ['text', 'string'],
+      ['bigint', 'i64'],
+      ['double precision', 'fp64'],
+      ['boolean', 'bool'],
+      ['timestamp(3) with time zone', 'precisionTimestampTz'],
+      ['integer', 'i32'],
+      ['date', 'date'],
+      ['numeric(10,2)', 'decimal'],
+    ] as const;
+    const fields = declarations.map(([dataType, joinDataType], ordinal) => ({
       name: 'field_' + ordinal,
-      dataType: type,
-      joinDataType: type,
+      dataType,
+      joinDataType,
       nullable: ordinal % 2 === 0,
     }));
     const document = createCanvasRelationalTreeProjectionDraft({
@@ -19,7 +28,15 @@ describe('typed source projection', () => {
     });
     const result = deriveSubstraitSchemas(document);
     const rootFields = result.schemas.get(result.index.rootId)!;
-    expect(rootFields.map((field) => field.type.kind.case)).toEqual(types);
+    expect(rootFields.map((field) => field.type.kind.case)).toEqual(
+      fields.map((field) => field.joinDataType)
+    );
+    expect(
+      rootFields.find((field) => field.type.kind.case === 'precisionTimestampTz')?.type.kind.value
+    ).toMatchObject({ precision: 3 });
+    expect(
+      rootFields.find((field) => field.type.kind.case === 'decimal')?.type.kind.value
+    ).toMatchObject({ precision: 10, scale: 2 });
     expect(
       rootFields.map((field) =>
         'nullability' in field.type.kind.value! ? field.type.kind.value.nullability : null
@@ -34,4 +51,20 @@ describe('typed source projection', () => {
     ).toEqual(fields.map((field) => field.name));
     expect(rootFields.every((field) => field.sourceFieldIds.length === 1)).toBe(true);
   });
+
+  it.each([
+    ['precisionTimestampTz', 'precisionTimestampTz'],
+    ['integer', 'i64'],
+  ] as const)(
+    'rejects a physical declaration %s inconsistent with the published %s',
+    (dataType, joinDataType) => {
+      const input = {
+        ...source('measurements'),
+        fields: [{ name: 'field', dataType, joinDataType }],
+      };
+      expect(() =>
+        createCanvasRelationalTreeProjectionDraft({ targetNodeId: 'model', input })
+      ).toThrow('The field declaration differs from its published JOIN type.');
+    }
+  );
 });
