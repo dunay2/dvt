@@ -15,6 +15,20 @@ import {
 const DRAFT_AWARE_PR_TYPES =
   'types: [opened, synchronize, reopened, ready_for_review, converted_to_draft, edited]';
 
+test('shared setup activates the repository pnpm pin before restoring its store', () => {
+  const action = yaml.load(readFileSync('.github/actions/setup-node-pnpm/action.yml', 'utf8'));
+  const manifest = JSON.parse(readFileSync('package.json', 'utf8'));
+  const steps = action.runs.steps;
+  const enable = steps.findIndex((step) => step.run?.includes('corepack enable'));
+  const locateStore = steps.findIndex((step) => step.id === 'pnpm-store-path');
+  assert.match(manifest.packageManager, /^pnpm@\d+\.\d+\.\d+(?:\+.+)?$/u);
+  assert.equal(steps[enable - 1]?.id, 'setup_node');
+  assert.ok(enable < locateStore);
+  assert.match(steps[enable].run, /corepack enable --install-directory "\$[^"]+" pnpm/u);
+  assert.match(steps[enable].run, />> "\$GITHUB_PATH"/u);
+  assert.equal(action.inputs['install-args'].default, '--frozen-lockfile --prefer-offline');
+});
+
 test('Turbo cache uses a fresh writer key and a stable per-producer restore prefix', () => {
   const action = yaml.load(readFileSync('.github/actions/setup-node-pnpm/action.yml', 'utf8'));
   const cache = action.runs.steps.find((step) => step.name === 'Cache Turbo');
