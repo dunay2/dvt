@@ -98,6 +98,7 @@ export const canvasViewExecutionCopyEs = {
   planPreviewStartRunAction: 'Iniciar ejecución',
   planPreviewSelectionRejectedTitle: 'No se pudo crear la vista previa de ejecución',
   planPreviewAffectedModelLabel: 'Modelo afectado',
+  planPreviewReviewMaterialization: 'Revisar materialización',
   planPreviewAffectedModelMessageTemplate: 'Modelo «{name}». {message}',
   planPreviewTechnicalDetailsLabel: 'Detalles técnicos',
   planPreviewPlanInvalidTitle: 'Vista previa de ejecución no ejecutable',

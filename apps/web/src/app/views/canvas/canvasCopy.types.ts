@@ -292,6 +292,7 @@ export type CanvasViewCopy = {
   readonly planPreviewStartRunAction: string;
   readonly planPreviewSelectionRejectedTitle: string;
   readonly planPreviewAffectedModelLabel: string;
+  readonly planPreviewReviewMaterialization: string;
   readonly planPreviewAffectedModelMessageTemplate: string;
   readonly planPreviewTechnicalDetailsLabel: string;
   readonly planPreviewPlanInvalidTitle: string;

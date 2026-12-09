@@ -1,6 +1,6 @@
 /** Retain only admitted SQL diagnostics and safe request metadata from failed queries. */
-import { ModelSqlDiagnosticSchema } from '@dvt/contracts';
-import { CanvasModelSqlQueryError } from '../../ports/canvasModelSql';
+import { ModelSqlDiagnosticSchema, WorkspaceGraphAuthoringNodeSchema } from '@dvt/contracts';
+import { CanvasModelSqlQueryError, type ModelSqlFailureDetails } from '../../ports/canvasModelSql';
 import { ApiError } from '../api/createApiClient';
 import { isWorkspaceHttpErrorEnvelope } from '../workspace/workspaceGraphDraftHttp';
 
@@ -23,7 +23,21 @@ function databaseState(value: unknown): { sqlState?: string } {
   return typeof value === 'string' && /^[0-9A-Z]{5}$/.test(value) ? { sqlState: value } : {};
 }
 
-function failureDetails(error: ApiError) {
+const inputFields = WorkspaceGraphAuthoringNodeSchema.shape;
+const inputCauses = ['source_connection', 'source_columns', 'model_publication'] as const;
+
+function unavailableInput(status: number | null, code: unknown, value: unknown) {
+  if (status !== 422 || code !== 'input_unavailable') return {};
+  if (value == null || typeof value !== 'object') return {};
+  const raw = value as Record<string, unknown>;
+  const cause = inputCauses.find((candidate) => candidate === raw['cause']);
+  if (cause == null) return {};
+  const id = inputFields.id.safeParse(raw['id']);
+  const name = inputFields.name.safeParse(raw['name']);
+  return id.success && name.success ? { input: { id: id.data, name: name.data, cause } } : {};
+}
+
+function failureDetails(error: ApiError): ModelSqlFailureDetails {
   const envelope = isWorkspaceHttpErrorEnvelope(error.responseBody)
     ? error.responseBody.error
     : null;
@@ -37,6 +51,7 @@ function failureDetails(error: ApiError) {
     diagnostics: parsed.success ? parsed.data : [],
     ...correlationId(requestId),
     ...databaseState(details['sqlState']),
+    ...unavailableInput(error.statusCode, code, details['input']),
   };
 }
 

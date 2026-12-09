@@ -17,10 +17,24 @@ import type { ProducerGraph } from '@dvt/substrait-analysis';
 import type { AuthorizedExecutionContext } from './authContract.js';
 import type { DbtModelProducer } from './dbtModelProducer.js';
 
+type UnavailableModelSqlInput = Readonly<{
+  id: string;
+  name: string;
+  cause: 'source_connection' | 'source_columns' | 'model_publication';
+}>;
+
 export class CanvasModelSqlUnavailableError extends Error {
+  public static forInput(
+    { id, name }: Pick<UnavailableModelSqlInput, 'id' | 'name'>,
+    cause: UnavailableModelSqlInput['cause']
+  ): CanvasModelSqlUnavailableError {
+    return new CanvasModelSqlUnavailableError('input_unavailable', [], { id, name, cause });
+  }
+
   public constructor(
     readonly code: ModelSqlDiagnostic['code'] | 'workspace_sql_required',
-    readonly diagnostics: readonly ModelSqlDiagnostic[] = []
+    readonly diagnostics: readonly ModelSqlDiagnostic[] = [],
+    readonly input?: UnavailableModelSqlInput
   ) {
     super(`Model SQL context is unavailable: ${code}`);
     this.name = 'CanvasModelSqlUnavailableError';

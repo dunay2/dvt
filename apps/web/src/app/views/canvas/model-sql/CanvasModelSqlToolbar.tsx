@@ -5,18 +5,24 @@ import type { ModelSqlCopy } from './modelSqlCopy';
 import type { ModelSqlAction } from './modelSqlDraftState';
 import styles from './CanvasModelSqlPanel.module.css';
 
-export function CanvasModelSqlToolbar({
+function sqlStatus({
   copy,
   pending,
-  ready,
-  dirty,
+  hasContext,
   valid,
-  editable,
-  actions,
-}: Readonly<{
+  dirty,
+}: Pick<ToolbarProps, 'copy' | 'pending' | 'hasContext' | 'valid' | 'dirty'>) {
+  if (pending != null) return copy.working;
+  if (!hasContext) return copy.inputsUnavailable;
+  if (valid) return copy.valid;
+  return dirty ? copy.modified : copy.ready;
+}
+
+type ToolbarProps = Readonly<{
   copy: ModelSqlCopy;
   pending: ModelSqlAction | null;
   ready: boolean;
+  hasContext: boolean;
   dirty: boolean;
   valid: boolean;
   editable: boolean;
@@ -29,14 +35,17 @@ export function CanvasModelSqlToolbar({
     cancel: () => void;
     discard: () => void;
   }>;
-}>) {
+}>;
+
+export function CanvasModelSqlToolbar(props: ToolbarProps) {
+  const { copy, pending, ready, hasContext, dirty, editable, actions } = props;
   return (
     <header className={styles.toolbar}>
       <div className={styles.heading}>
         <Code2 className={styles.icon} aria-hidden="true" />
         <h2 className={styles.title}>{copy.title}</h2>
         <span role="status" className={styles.status}>
-          {pending != null ? copy.working : valid ? copy.valid : dirty ? copy.modified : copy.ready}
+          {sqlStatus(props)}
         </span>
       </div>
       <Button
@@ -49,6 +58,7 @@ export function CanvasModelSqlToolbar({
         onClick={actions.refresh}
       >
         <RefreshCw className={styles.icon} aria-hidden="true" />
+        {hasContext ? null : <span className={styles.actionLabel}>{copy.refresh}</span>}
       </Button>
       <Button
         className={styles.action}

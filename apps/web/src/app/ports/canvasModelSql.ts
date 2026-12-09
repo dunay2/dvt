@@ -15,6 +15,11 @@ export type ModelSqlFailureDetails = Readonly<{
   status: number | null;
   requestId?: string;
   sqlState?: string;
+  input?: Readonly<{
+    id: string;
+    name: string;
+    cause: 'source_connection' | 'source_columns' | 'model_publication';
+  }>;
   diagnostics: readonly ModelSqlDiagnostic[];
 }>;
 export class CanvasModelSqlQueryError extends Error {

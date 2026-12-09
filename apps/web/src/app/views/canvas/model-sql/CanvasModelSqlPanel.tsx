@@ -52,11 +52,11 @@ export const CanvasModelSqlPanel = forwardRef<
   const query = useOptionalCanvasModelSqlQueryPort();
   const workspace = useOptionalSqlWorksheetPort();
   const model = useCanvasModelSql({ ...props, query, workspace, open: props.open && props.active });
-  useImperativeHandle(ref, () =>
-    modelSqlDraftHandle(model, query != null && props.authoring?.canEditNode === true)
-  );
   const diagnostics = model.diagnostics;
   const { tooLong, ready } = modelSqlPanelReadiness(model.state, query != null);
+  useImperativeHandle(ref, () =>
+    modelSqlDraftHandle(model, ready && props.authoring?.canEditNode === true)
+  );
   return (
     <section
       id={props.panelId}
@@ -81,6 +81,7 @@ export const CanvasModelSqlPanel = forwardRef<
         copy={copy}
         pending={model.pending}
         ready={ready}
+        hasContext={model.state.context != null}
         dirty={model.dirty}
         valid={model.analysis?.status === 'valid'}
         editable={props.authoring?.canEditNode === true}
@@ -132,7 +133,7 @@ function modelSqlDraftHandle(
 ): CanvasRelationalTreeWorkbenchHandle {
   return {
     hasUnappliedChanges: model.dirty || model.pending === 'generate',
-    canApply: editable && model.state.sql.trim().length > 0 && model.pending == null,
+    canApply: editable && model.pending == null,
     applying: model.pending === 'generate',
     applyRejection: null,
     apply: async () =>

@@ -3,6 +3,7 @@
  */
 import type { PlanViewModel } from '../../types/plans';
 import type { PlanPreviewOutcome } from '../../ports/plans';
+import type { PlanPreviewRepair } from '../../components/planPreview/PlanPreviewRejection';
 
 export type CanvasPlanPreviewModalContract = Readonly<{
   open: boolean;
@@ -12,6 +13,7 @@ export type CanvasPlanPreviewModalContract = Readonly<{
   startRunMessage: string;
   onClose: () => void;
   onStartRun: () => void;
+  repair?: PlanPreviewRepair;
 }>;
 
 export type CanvasModalHostProps = Readonly<{

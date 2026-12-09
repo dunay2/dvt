@@ -55,6 +55,7 @@ export type CanvasRelationalTreeNode = Readonly<{
   output: Readonly<{ fields: readonly CanvasRelationalTreeField[] }>;
   unavailableFields?: readonly CanvasRelationalTreeField[];
   rowUnavailable?: boolean;
+  unconditionalJoin?: true;
   expressionRefs: readonly CanvasRelationalTreeExpressionRef[];
   projectionSummary?: Readonly<{
     passthroughFieldCount: number;
@@ -103,7 +104,10 @@ export function projectAnalyzedCanvasRelationalTree(
   if (analysis.semantic == null)
     return { ok: false, failure: { code: 'missing-semantic-authority' } };
   try {
-    const root = buildCanvasRelationalTreeRelation(analysis.semantic);
+    const root = buildCanvasRelationalTreeRelation(
+      analysis.semantic,
+      analysis.semantic.document.plan
+    );
     return {
       ok: true,
       projection: {

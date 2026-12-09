@@ -26,6 +26,34 @@ vi.mock('../../../components/monaco/MonacoCodeEditor', () => ({
 afterEach(() => vi.unstubAllGlobals());
 
 describe('visible Model SQL execution diagnostics', () => {
+  it('names the blocked input and keeps the SQL through a failed refresh and retry', async () => {
+    const h = await mount();
+    const sql = 'SELECT orders_id FROM orders';
+    await h.type(sql);
+    h.query.context.mockRejectedValueOnce(
+      new CanvasModelSqlQueryError('unavailable', {
+        code: 'input_unavailable',
+        status: 422,
+        diagnostics: [],
+        input: { id: 'orders', name: 'Orders', cause: 'model_publication' },
+      })
+    );
+    await h.click('Refresh inputs');
+    expect(getByRole(container, 'alert').textContent).toContain('Model “Orders” is unavailable');
+    expect(getByRole(container, 'button', { name: 'Validate' })).toHaveProperty('disabled', true);
+    expect(h.ref.current?.canApply).toBe(false);
+    await h.type(`${sql} LIMIT 5`);
+    expect(getByRole(container, 'alert').textContent).toContain('Orders');
+    await h.click('Refresh inputs');
+    expect(queryByRole(container, 'alert')).toBeNull();
+    expect(getByRole(container, 'textbox')).toHaveProperty('value', `${sql} LIMIT 5`);
+    await h.click('Validate');
+    expect(h.query.compile).toHaveBeenCalledWith(
+      expect.objectContaining({ sql: `${sql} LIMIT 5` }),
+      expect.any(AbortSignal)
+    );
+    expect(h.onApplyNodeDraft).not.toHaveBeenCalled();
+  });
   it('retains the failed SQL, highlights its location and offers one copyable diagnostic', async () => {
     const h = await mount();
     const sql = 'SELECT\n  amount FROM pedidos';

@@ -48,9 +48,10 @@ export function DvtAuthoringFields({
   onChange,
 }: DvtAuthoringFieldsProps): JSX.Element | null {
   if (!draft.dvt) return null;
+  if (section !== 'all' && section !== 'general') return null;
 
   if (draft.dvt.kind === 'source') {
-    return section === 'all' || section === 'general' ? (
+    return (
       <DvtSourceAuthoringSection
         node={node}
         disabled={disabled}
@@ -59,14 +60,14 @@ export function DvtAuthoringFields({
         sourceTarget={formatQualifiedTarget([draft.dvt.schema, draft.dvt.table]) || '-'}
         onChange={onChange}
       />
-    ) : null;
+    );
   }
 
+  const provenance = resolveDvtConnectionProvenance({ node, nodes, edges });
+  const connection = provenance.kind === 'resolved' ? provenance.connectionRef : undefined;
   if (draft.dvt.kind === 'transform') {
-    if (section !== 'all' && section !== 'general') return null;
-    const provenance = resolveDvtConnectionProvenance({ node, nodes, edges });
     return (
-      <div className={inspectorVisualClasses.inspectorFields}>
+      <div data-model-id={node.id} className={inspectorVisualClasses.inspectorFields}>
         <DvtTransformMaterializationField
           binding={createDvtTransformMaterializationBinding({
             draft: draft.dvt,
@@ -84,7 +85,7 @@ export function DvtAuthoringFields({
               disabled,
               errors: errors.dvt,
               onChange,
-              connection: provenance.kind === 'resolved' ? provenance.connectionRef : undefined,
+              connection,
             })}
             copy={canvasViewCopy}
           />
@@ -93,8 +94,6 @@ export function DvtAuthoringFields({
     );
   }
 
-  if (section !== 'all' && section !== 'general') return null;
-  const provenance = resolveDvtConnectionProvenance({ node, nodes, edges });
   return (
     <DvtSinkAuthoringSection
       binding={createDvtSinkAuthoringBinding({
@@ -103,7 +102,7 @@ export function DvtAuthoringFields({
         errors: errors.dvt,
         onChange,
         copy: canvasViewCopy,
-        connection: provenance.kind === 'resolved' ? provenance.connectionRef : undefined,
+        connection,
       })}
       copy={canvasViewCopy}
     />

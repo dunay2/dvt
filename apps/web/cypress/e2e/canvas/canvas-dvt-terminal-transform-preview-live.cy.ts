@@ -435,6 +435,20 @@ describe('DVT terminal Transform Preview and Run live', () => {
       });
     cy.get('[data-slot="plan-preview-start-run"]').should('not.exist');
     cy.get('[data-slot="shell-run-command"]').should('be.disabled');
+    cy.get('[data-testid="plan-preview-modal"]')
+      .contains('button', 'Review materialization')
+      .click();
+    cy.focused().should('have.attr', 'name', 'dvt-transform-materialization');
+    cy.get('[data-model-id="dvt-transform-1"] select[name="dvt-transform-materialization"]')
+      .should('have.value', 'view')
+      .select('table');
+    cy.contains('[data-slot="canvas-node-workbench-panel"] button', 'Apply').click();
+    cy.get('[data-slot="canvas-node-workbench-close"]').click();
+    clickPreviewExecutionPlan();
+    cy.wait('@unsupportedDispositionPreview', { timeout: 30_000 }).then(({ response }) => {
+      expect(response?.statusCode).to.equal(200);
+      expect(response?.body.planRef?.planId).to.be.a('string').and.not.to.be.empty;
+    });
     cy.then(() => {
       expect(startRunRequests).to.equal(0);
     });
