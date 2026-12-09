@@ -144,8 +144,10 @@ function assertTerminalTransformPreview(): void {
   assertTerminalLiveFactsAndRefresh('@transformLivePreview');
 }
 
-function assertAcceptedTerminalPreview(): Cypress.Chainable<string> {
-  return cy.wait('@dvtTerminalTransformPreview', { timeout: 30_000 }).then((interception) => {
+function assertAcceptedTerminalPreview(
+  alias = '@dvtTerminalTransformPreview'
+): Cypress.Chainable<string> {
+  return cy.wait(alias, { timeout: 30_000 }).then((interception) => {
     expect(interception.response?.statusCode).to.equal(200);
     const preview = interception.response?.body as PreviewAcceptedEnvelope;
     expect(preview.plan).not.to.equal(undefined);
@@ -161,6 +163,16 @@ function assertAcceptedTerminalPreview(): Cypress.Chainable<string> {
     expect(preview.persisted?.canonicalPlanSha256).to.match(/^[a-f0-9]{64}$/);
     return previewSha;
   });
+}
+
+function correctRejectedModelMaterialization(): void {
+  cy.get('[data-testid="plan-preview-modal"]').contains('button', 'Review materialization').click();
+  cy.focused().should('have.attr', 'name', 'dvt-transform-materialization');
+  cy.get('[data-model-id="dvt-transform-1"] select[name="dvt-transform-materialization"]')
+    .should('have.value', 'view')
+    .select('table');
+  cy.contains('[data-slot="canvas-node-workbench-panel"] button', 'Apply').click();
+  cy.get('[data-slot="canvas-node-workbench-close"]').click();
 }
 
 function assertPublicationStepEvidence(
@@ -435,20 +447,9 @@ describe('DVT terminal Transform Preview and Run live', () => {
       });
     cy.get('[data-slot="plan-preview-start-run"]').should('not.exist');
     cy.get('[data-slot="shell-run-command"]').should('be.disabled');
-    cy.get('[data-testid="plan-preview-modal"]')
-      .contains('button', 'Review materialization')
-      .click();
-    cy.focused().should('have.attr', 'name', 'dvt-transform-materialization');
-    cy.get('[data-model-id="dvt-transform-1"] select[name="dvt-transform-materialization"]')
-      .should('have.value', 'view')
-      .select('table');
-    cy.contains('[data-slot="canvas-node-workbench-panel"] button', 'Apply').click();
-    cy.get('[data-slot="canvas-node-workbench-close"]').click();
+    correctRejectedModelMaterialization();
     clickPreviewExecutionPlan();
-    cy.wait('@unsupportedDispositionPreview', { timeout: 30_000 }).then(({ response }) => {
-      expect(response?.statusCode).to.equal(200);
-      expect(response?.body.planRef?.planId).to.be.a('string').and.not.to.be.empty;
-    });
+    assertAcceptedTerminalPreview('@unsupportedDispositionPreview');
     cy.then(() => {
       expect(startRunRequests).to.equal(0);
     });
