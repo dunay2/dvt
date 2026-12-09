@@ -28,6 +28,9 @@ pnpm i
 pnpm -C packages/@dvt/traceability-service build
 ```
 
+The installed `dvt-trace` command and the `trace` package script share a
+launcher. Build the package before running either command.
+
 ### 2) Configure
 
 Copy config:
