@@ -1,12 +1,12 @@
 /** Verify file discovery remains private until one current, authorized Apply. */
 import { describe, expect, it, vi } from 'vitest';
-import { DbtProjectGraphProjectionSchema } from '@dvt/contracts';
-import { dbtModelProjection } from './canvasDbtModelReference.test-fixtures';
+import { DbtProjectGraphProjectionSchema, readWorkspaceDbtModelReference } from '@dvt/contracts';
+import { dbtModelProjection, observedModelReceipt } from './canvasDbtModelReference.test-fixtures';
 import {
   discoverCanvasDbtModels,
-  guardDiscoveredDbtCompositionApply,
+  prepareCanvasDbtModelCompositionReference,
 } from './canvasDbtModelCompositionDiscovery';
-import { prepareCanvasDbtModelCompositionReference } from './canvasDbtModelCompositionDiscovery';
+import { guardDiscoveredDbtCompositionApply } from './canvasDiscoveredDbtCompositionApply';
 import { createCanvasInspectorNodeDraft } from './canvasInspectorAuthoringModel';
 import { TRANSFORM } from './canvasOutputProjection.test-support';
 import type { CanvasInspectorNodeDraftInputChanges } from './canvasInspectorAuthoring.types';
@@ -16,6 +16,7 @@ function discoveredChanges(): CanvasInspectorNodeDraftInputChanges {
   const copy = prepareCanvasDbtModelCompositionReference({
     nodes: [discovery.definition],
     sourceId: discovery.definition.id,
+    receipt: observedModelReceipt(readWorkspaceDbtModelReference(discovery.definition)!),
     discovery,
   });
   return {

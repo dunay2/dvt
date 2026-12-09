@@ -27,8 +27,17 @@ describe('canonical lab fixture', () => {
       'Client',
       'Order Details',
     ]);
+    const postgresTypes = {
+      integer: 'bigint',
+      numeric: 'double precision',
+      text: 'text',
+      boolean: 'boolean',
+      timestamp: 'timestamp with time zone',
+    };
     expect(SEMANTIC_WORKBENCH_SOURCE.map((source) => source.metadata?.columns)).toEqual(
-      datasets.map((dataset) => dataset.columns)
+      datasets.map((dataset) =>
+        dataset.columns.map((column) => ({ ...column, type: postgresTypes[column.type] }))
+      )
     );
     expect(SEMANTIC_WORKBENCH_SOURCE.map((source) => source.metadata?.sampleRows)).toEqual(
       datasets.map((dataset) => dataset.rows)
@@ -78,6 +87,24 @@ describe('canonical lab fixture', () => {
         dataset.columns.map((column) => types[column.type])
       );
     }
+  });
+
+  it('uses the PostgreSQL timestamp with time zone precision on all three source Reads', () => {
+    const authority = readDvtTransformAuthoringAuthority(SEMANTIC_WORKBENCH_TRANSFORM)!;
+    const { index, schemas } = deriveSubstraitSchemas(
+      decodeDvtSubstraitSemanticDocument(authority.semanticDocument)
+    );
+    const reads = [...index.relations.values()].filter(
+      (entry) => entry.relation.relType.case === 'read'
+    );
+    const precisions = reads.flatMap(({ binding }) =>
+      schemas
+        .get(binding.relationId)!
+        .flatMap(({ type }) =>
+          type.kind.case === 'precisionTimestampTz' ? [type.kind.value.precision] : []
+        )
+    );
+    expect(precisions).toEqual([6, 6, 6]);
   });
 
   it('rejects Order Details rows that do not reference an existing order', () => {

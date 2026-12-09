@@ -42,6 +42,7 @@ describe('Explicit Sink activity and publication', () => {
       expect.objectContaining({
         target: workload.publicationBoundaries[0]!.target,
         expectedSchemaDigestSha256: SHA.schema,
+        sourceSchemas: [],
       })
     );
     expect(close).toHaveBeenCalledOnce();

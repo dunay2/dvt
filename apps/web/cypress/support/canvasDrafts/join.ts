@@ -92,7 +92,12 @@ export function buildJoinDraft(
     role: 'input',
     status: 'idle',
     tags: ['authoring'],
-    metadata: { schema: 'public', tableName: table, columns, connectedSourceRef: sourceRef(table) },
+    metadata: {
+      schema: 'public',
+      tableName: table,
+      columns: columns.map((column) => ({ ...column, nullable: true })),
+      connectedSourceRef: sourceRef(table),
+    },
   }));
   return buildScenarioDraft({
     canvas,

@@ -1,4 +1,14 @@
 /** Owned concern: convert PostgreSQL result metadata and values into display-safe sample cells. */
+import { types, type CustomTypesConfig } from 'pg';
+
+// JavaScript Date adds a time to DATE and rounds native microseconds to milliseconds.
+export const postgresSampleTypes: CustomTypesConfig = {
+  getTypeParser(oid, format) {
+    if (format !== 'binary' && [1082, 1114, 1184].includes(oid)) return String;
+    return types.getTypeParser(oid, format);
+  },
+};
+
 export function serializePostgresSampleCell(value: unknown): string | null {
   if (value === null || value === undefined) return null;
   if (value instanceof Date) return value.toISOString();
@@ -11,47 +21,28 @@ export function serializePostgresSampleCell(value: unknown): string | null {
   return String(value);
 }
 
+const builtinTypeNames = new Map<number, string>([
+  [16, 'boolean'],
+  [17, 'bytea'],
+  [20, 'bigint'],
+  [21, 'smallint'],
+  [23, 'integer'],
+  [25, 'text'],
+  [700, 'real'],
+  [701, 'double precision'],
+  [1042, 'bpchar'],
+  [1043, 'character varying'],
+  [1082, 'date'],
+  [1083, 'time'],
+  [1114, 'timestamp without time zone'],
+  [114, 'json'],
+  [1184, 'timestamp with time zone'],
+  [1266, 'time with time zone'],
+  [1700, 'numeric'],
+  [2950, 'uuid'],
+  [3802, 'jsonb'],
+]);
+
 export function postgresTypeNameFromDataTypeId(dataTypeId: number | undefined): string {
-  switch (dataTypeId) {
-    case 16:
-      return 'boolean';
-    case 17:
-      return 'bytea';
-    case 20:
-      return 'bigint';
-    case 21:
-      return 'smallint';
-    case 23:
-      return 'integer';
-    case 25:
-      return 'text';
-    case 700:
-      return 'real';
-    case 701:
-      return 'double precision';
-    case 1042:
-      return 'character';
-    case 1043:
-      return 'character varying';
-    case 1082:
-      return 'date';
-    case 1083:
-      return 'time';
-    case 1114:
-      return 'timestamp';
-    case 114:
-      return 'json';
-    case 1184:
-      return 'timestamp with time zone';
-    case 1266:
-      return 'time with time zone';
-    case 1700:
-      return 'numeric';
-    case 2950:
-      return 'uuid';
-    case 3802:
-      return 'jsonb';
-    default:
-      return 'unknown';
-  }
+  return dataTypeId === undefined ? 'unknown' : (builtinTypeNames.get(dataTypeId) ?? 'unknown');
 }

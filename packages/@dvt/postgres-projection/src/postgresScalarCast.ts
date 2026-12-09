@@ -11,7 +11,8 @@ import {
 import { create } from '@bufbuild/protobuf';
 
 import { pgString, type PostgresAstNode } from './postgresAst.js';
-import { sourceFieldType } from './postgresInputType.js';
+import { resolvePostgresFieldType, sourceFieldType } from './postgresInputType.js';
+import { materializePostgresOutput, postgresOutputType } from './postgresOutputType.js';
 
 const names = { string: 'text', i32: 'integer', i64: 'bigint' } as const;
 type CastKind = keyof typeof names;
@@ -29,6 +30,8 @@ const typeAliases = new Map<string, CastKind>([
 export function postgresCastTypeName(type: Type | undefined): string | undefined {
   const kind = type?.kind;
   switch (kind?.case) {
+    case 'decimal':
+      return postgresOutputType(type!) ?? undefined;
     case 'string':
     case 'i32':
     case 'i64':
@@ -42,6 +45,8 @@ export function resolvePostgresScalarCast(
   source: string,
   target: string
 ): Readonly<{ type: Type; sqlType: string; mayRejectValue: boolean }> | null {
+  const sourceType = resolvePostgresFieldType(source, true);
+  if (sourceType.kind.case === 'decimal') return decimalCast(sourceType.kind.value, target);
   const from = typeAliases.get(source.trim().toLowerCase());
   const to = typeAliases.get(target.trim().toLowerCase());
   if (from == null || to == null) return null;
@@ -51,6 +56,21 @@ export function resolvePostgresScalarCast(
     sqlType: names[to],
     mayRejectValue: to !== 'string' && from !== 'i32',
   };
+}
+
+function decimalCast(
+  source: { precision: number; scale: number },
+  target: string
+): ReturnType<typeof resolvePostgresScalarCast> {
+  const type = resolvePostgresFieldType(target, true);
+  if (type.kind.case !== 'decimal') return null;
+  const { precision, scale } = type.kind.value;
+  if (source.precision === precision && source.scale === scale) return null;
+  const wholeDigits = precision - scale;
+  const sourceWholeDigits = source.precision - source.scale;
+  const mayRejectValue =
+    wholeDigits < sourceWholeDigits || (wholeDigits === sourceWholeDigits && scale < source.scale);
+  return { type, sqlType: postgresOutputType(type)!, mayRejectValue };
 }
 
 export function buildPostgresScalarCast(input: Expression, type: Type): Expression {
@@ -74,6 +94,8 @@ export function lowerPostgresScalarCast(
   const type = cast.type!;
   const value = type.kind.value as { nullability: Type_Nullability };
   if (value.nullability !== Type_Nullability.NULLABLE) return null;
+  if (type.kind.case === 'decimal')
+    return { ast: materializePostgresOutput(input.ast, type), type };
   return {
     ast: { TypeCast: { arg: input.ast, typeName: { names: [pgString(to)], typemod: -1 } } },
     type,

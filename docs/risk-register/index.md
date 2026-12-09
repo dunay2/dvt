@@ -29,6 +29,7 @@ Open technical and delivery risks that still need mitigation or explicit accepta
 - [Parameter drift between dbt compilation and materialization](code-model-run-parameters-20261118.md)
 - [Pending Source Output Risks](pending-source-output-selection-20261026.md)
 - [Per-Plan Admission Changes Temporal Command Ordering](temporal-plan-concurrency-20261015.md)
+- [PostgreSQL type modifiers and preview values](postgres-model-type-fidelity-20261207.md)
 - [Project edits can target an unauthorized or superseded scope](project-administration-20261129.md)
 - [Readable SQL inspection](readable-model-sql-20261116.md)
 - [Retained Model configuration can appear operational](incomplete-model-draft-execution-20261127.md)

@@ -2,7 +2,7 @@
 title: PostgreSQL Model SQL Source
 status: Review
 owner: Adapters / Canvas Model Authoring
-last_reviewed: 2026-11-30
+last_reviewed: 2026-12-07
 planning_type: architecture
 ---
 
@@ -48,7 +48,10 @@ Compilation and row preview reuse the same protected input preparation and
 revision check. They consume the user buffer and skip the editor seed projection.
 
 An explicit scalar CAST in a predicate compiles to the canonical Substrait Cast
-expression for admitted PostgreSQL conversions between text, integer and bigint.
+expression for admitted PostgreSQL conversions between text, integer and bigint,
+and for explicit conversions between two fixed-precision decimal declarations.
+For example, `CAST(cost AS numeric(12,2)) = price` makes the comparison type
+explicit when cost is numeric(10,2) and price is numeric(12,2).
 Predicate authoring and SQL source compilation share the provider conversion
 matrix. The existing PostgreSQL expression lowering produces the SQL projection
 from the Cast, with errors on invalid values as declared in the plan.
@@ -156,6 +159,15 @@ and scale 2. When the descriptor is unbounded, mismatched or unsupported,
 referencing the field produces a diagnostic. Base table metadata and sample
 values cannot establish the type of a computed output.
 
+For newly created Models, Source catalog discovery obtains the declared type
+from PostgreSQL with `pg_catalog.format_type(atttypid, atttypmod)`. A dbt
+output uses the descriptor of its authorized compiled SELECT. Both enter
+the same PostgreSQL-to-Substrait mapping. A bounded decimal keeps its precision
+and scale. A timestamp keeps its resolution and whether it represents an instant
+or a local time. Direct projection and ordering retain those types.
+The [type fidelity matrix and native proofs](../../../evidence/ED-20261207-postgres-model-type-fidelity.md)
+record the input, publication and preview boundaries for #4039.
+
 Publishing a compiled dbt model requires a self-contained SELECT. The publisher
 checks the parsed PostgreSQL tree for unbound positional parameters before
 requesting a result descriptor or exposing the model as a preview input.
@@ -261,6 +273,22 @@ worksheet-to-Canvas flow and reopen, a native PostgreSQL value/type oracle,
 alias preservation, repeated conversion, denied connection authority and
 malformed virtual rows. The original physical-input, producer and unsupported
 SQL negatives remain in force.
+
+When a worksheet proposal connects a file Model already placed on the Canvas,
+`ProposeWorksheetCanvasModel` verifies the compiled producer and attaches the
+observed PostgreSQL output to the existing definition. The proposed edge uses
+the placement and preserves its relation and field identities. Reopening the
+Model can therefore derive its Substrait input types from the same authorized
+observation. Reopening or executing a saved model verifies its retained
+publication against the current project revision. A stale revision blocks
+execution until the user explicitly selects the current file Model.
+
+On explicit reselection, the worksheet obtains a fresh descriptor from the
+authorized producer. A matching connection, project and analysis revision, SQL
+digest and ordered field contract allow it to renew the existing definition.
+All placements keep their assigned relation and field identities. Changed field
+names, order or types, stale selection evidence, a missing descriptor or revoked
+access reject the proposal. Only confirmation persists the renewed definition.
 
 ## Presentation and currentness
 

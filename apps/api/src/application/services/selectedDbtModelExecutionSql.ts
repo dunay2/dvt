@@ -1,6 +1,7 @@
 /** Project file-owned SQL through the existing authorized producer resolver, never a label or Jinja buffer. */
 import {
   DbtSelectedModelExecutionSqlSchema,
+  readWorkspaceDbtModelReference,
   type DbtSelectedModelExecutionSqlSelection,
   type DbtSelectedModelExecutionSql,
   type WorkspaceGraphAuthoringNode,
@@ -111,7 +112,10 @@ function createSelectedSqlReceipt({
 }>): DbtSelectedModelExecutionSql {
   const receipt = DbtSelectedModelExecutionSqlSchema.safeParse({
     schemaVersion: 'dbt-selected-model-execution-sql.v1',
-    reference: node.metadata?.dbtModelReference,
+    reference: {
+      ...readWorkspaceDbtModelReference(node),
+      ...(producer.observedOutput === undefined ? {} : { observedOutput: producer.observedOutput }),
+    },
     projectRevisionSha256: producer.provenance.contentSetSha256,
     analysisSha256: producer.provenance.analysisSha256,
     sqlSha256: sha256HexUtf8(sql),

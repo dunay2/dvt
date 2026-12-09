@@ -9,12 +9,18 @@ import { randomUUID } from 'node:crypto';
 import { clearTimeout, setTimeout } from 'node:timers';
 import { URL } from 'node:url';
 
-import { PostgresDvtPublicationCapability } from '@dvt/adapter-postgres';
+import type { ReadRel } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
+import {
+  PostgresDvtPublicationCapability,
+  type PostgresDvtStableTablePublishInput,
+} from '@dvt/adapter-postgres';
 import {
   buildRelationalSourceObjectId,
   ConnectedSourceRefSchema,
   createDvtPostgresOutputSchemaDigestV1,
+  type ConnectedSourceRef,
 } from '@dvt/contracts';
+import { deriveSubstraitSchemas } from '@dvt/substrait-analysis';
 import { Client } from 'pg';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 
@@ -22,6 +28,7 @@ import {
   AUTHORIZATION_ACTION,
   buildEnvironmentAccessScope,
 } from '../../src/application/ports/accessDecision.js';
+import type { AuthorizedExecutionContext } from '../../src/application/ports/authContract.js';
 import { WarehouseSourcePublicationChangedError } from '../../src/application/ports/warehouseSourceImport.js';
 import { PreviewCanvasTransformRowsUseCase } from '../../src/application/services/previewCanvasTransformRowsUseCase.js';
 import { PreviewWarehouseSourceObjectRowsUseCase } from '../../src/application/services/previewWarehouseSourceObjectRowsUseCase.js';
@@ -32,9 +39,13 @@ import { WorkspaceWarehouseConnectionProbe } from '../../src/infrastructure/ware
 import { producerDocument, withProducerDocument } from '../fixtures/dvtProducerPreviewFixture.js';
 import { buildDvtTerminalTransformPreviewDraft } from '../fixtures/workspaceGraphDraftFixture.js';
 
-const databaseUrl = process.env['DVT_SOURCE_LIVE_PROOF_DATABASE_URL'];
-if (databaseUrl == null)
-  throw new Error('Source LIVE proof requires its disposable PostgreSQL lease.');
+function proofDatabaseUrl(): string {
+  const url = process.env['DVT_SOURCE_LIVE_PROOF_DATABASE_URL'];
+  if (url == null) throw new Error('Source LIVE proof requires its disposable PostgreSQL lease.');
+  return url;
+}
+
+const databaseUrl = proofDatabaseUrl();
 const parsed = new URL(databaseUrl);
 if (
   !['localhost', '127.0.0.1', '[::1]'].includes(parsed.hostname) ||
@@ -55,7 +66,7 @@ beforeAll(async () => {
   await client.query(`INSERT INTO "${schema}".items VALUES ('before'), ('before'), ('before')`);
 });
 
-it('discovers real relation and column comments without confusing dropped attribute numbers', async () => {
+async function seedCommentedRelation(): Promise<void> {
   await client.query(
     `CREATE TABLE "${schema}".commented (discarded text, id integer, detail text)`
   );
@@ -64,6 +75,35 @@ it('discovers real relation and column comments without confusing dropped attrib
     `COMMENT ON TABLE "${schema}".commented IS 'Warehouse orders.\n  Provider documentation.'`
   );
   await client.query(`COMMENT ON COLUMN "${schema}".commented.id IS 'External <id>.'`);
+}
+
+type ObjectPage = Extract<
+  Awaited<ReturnType<WorkspaceWarehouseConnectionProbe['listSourceObjectCatalog']>>,
+  { kind: 'object-page' }
+>;
+type PassedInspection = Extract<
+  Awaited<ReturnType<WorkspaceWarehouseConnectionProbe['inspectConnection']>>,
+  { status: 'passed' }
+>;
+
+function commentedObject(
+  result: Awaited<ReturnType<WorkspaceWarehouseConnectionProbe['listSourceObjectCatalog']>>
+): ObjectPage['objects'][number] | undefined {
+  expect(result.kind).toBe('object-page');
+  if (result.kind !== 'object-page') throw new Error('Expected object page.');
+  return result.objects.find((object) => object.displayName === 'commented');
+}
+
+function inspectCommentedObject(
+  inspection: Awaited<ReturnType<WorkspaceWarehouseConnectionProbe['inspectConnection']>>
+): PassedInspection['sourceObjects'][number] | undefined {
+  expect(inspection.status).toBe('passed');
+  if (inspection.status !== 'passed') throw new Error('Expected inspection.');
+  return inspection.sourceObjects.find((object) => object.displayName === 'commented');
+}
+
+it('discovers real relation and column comments without confusing dropped attribute numbers', async () => {
+  await seedCommentedRelation();
   const probe = new WorkspaceWarehouseConnectionProbe({
     credentialResolver: { resolveCredential: async () => databaseUrl },
     now: () => new Date(),
@@ -75,36 +115,34 @@ it('discovers real relation and column comments without confusing dropped attrib
     credentialRef: 'postgres:source-live-proof',
     scope: { tenantId: 'proof', projectId: 'proof', environmentId: 'dev' },
   };
-  for (const request of [
+  const requests = [
     { kind: 'schema-page' as const, catalog: database, schema, limit: 10 },
     { kind: 'name-search' as const, name: 'commented', limit: 10 },
-  ]) {
-    const page = await probe.listSourceObjectCatalog(target, request);
-    expect(page.kind).toBe('object-page');
-    if (page.kind !== 'object-page') throw new Error('Expected object page.');
-    const object = page.objects.find((object) => object.displayName === 'commented');
+  ];
+  const pages = await Promise.all(
+    requests.map((request) => probe.listSourceObjectCatalog(target, request))
+  );
+  for (const page of pages) {
+    const object = commentedObject(page);
     expect(object?.comment).toBe('Warehouse orders.\n  Provider documentation.');
     expect(object?.columns).toEqual([
       { name: 'id', type: 'integer', nullable: true, comment: 'External <id>.' },
       { name: 'detail', type: 'text', nullable: true },
     ]);
   }
-  const inspection = await probe.inspectConnection(target);
-  expect(inspection.status).toBe('passed');
-  if (inspection.status !== 'passed') throw new Error('Expected inspection.');
-  expect(
-    inspection.sourceObjects.find((object) => object.displayName === 'commented')?.comment
-  ).toBe('Warehouse orders.\n  Provider documentation.');
+  expect(inspectCommentedObject(await probe.inspectConnection(target))).toMatchObject({
+    comment: 'Warehouse orders.\n  Provider documentation.',
+  });
   await client.query(`COMMENT ON TABLE "${schema}".commented IS NULL`);
   await client.query(`COMMENT ON COLUMN "${schema}".commented.id IS NULL`);
-  const cleared = await probe.listSourceObjectCatalog(target, {
-    kind: 'schema-page',
-    catalog: database,
-    schema,
-    limit: 10,
-  });
-  if (cleared.kind !== 'object-page') throw new Error('Expected object page.');
-  const object = cleared.objects.find((object) => object.displayName === 'commented');
+  const object = commentedObject(
+    await probe.listSourceObjectCatalog(target, {
+      kind: 'schema-page',
+      catalog: database,
+      schema,
+      limit: 10,
+    })
+  );
   expect(object).not.toHaveProperty('comment');
   expect(object?.columns?.[0]).not.toHaveProperty('comment');
 });
@@ -154,9 +192,28 @@ it('rejects a mismatched declared database across inspection, test, discovery an
   expect(unchanged.rows).toEqual([{ rows: 3 }]);
 });
 
-it('refreshes a projected Transform from PostgreSQL without acquiring or publishing data', async () => {
-  await client.query(`CREATE TABLE "${schema}".orders (order_id integer)`);
-  await client.query(`INSERT INTO "${schema}".orders VALUES (1), (1), (1)`);
+function fixtureSourceRead(document: ReturnType<typeof producerDocument>): ReadRel {
+  const { index } = deriveSubstraitSchemas(document);
+  const source = [...index.relations.values()].find(({ binding }) => binding.sourceRef != null);
+  const read = source?.relation.relType;
+  if (read?.case !== 'read') throw new Error('Expected fixture Read.');
+  return read.value;
+}
+
+function setFixtureReadTable(document: ReturnType<typeof producerDocument>): void {
+  const table = fixtureSourceRead(document).readType;
+  if (table.case !== 'namedTable') throw new Error('Expected fixture named table.');
+  table.value.names = [schema, 'orders'];
+}
+
+type PreviewGraphDraft = ReturnType<typeof buildDvtTerminalTransformPreviewDraft>;
+type OrdersFixture = {
+  draft: PreviewGraphDraft;
+  ref: ConnectedSourceRef;
+  transform: PreviewGraphDraft['nodes'][number];
+};
+
+function ordersTransformDraft(): OrdersFixture {
   const draft = buildDvtTerminalTransformPreviewDraft();
   const source = draft.nodes[0]!;
   const transform = draft.nodes[1]!;
@@ -165,13 +222,7 @@ it('refreshes a projected Transform from PostgreSQL without acquiring or publish
     sourceObjectId: `relation/${database}/${schema}/orders`,
   });
   const document = producerDocument(transform);
-  const root = document.plan.relations[0]!.relType;
-  if (root.case !== 'root' || root.value.input?.relType.case !== 'project')
-    throw new Error('Expected fixture Project.');
-  const read = root.value.input.relType.value.input?.relType;
-  if (read?.case !== 'read' || read.value.readType.case !== 'namedTable')
-    throw new Error('Expected fixture Read.');
-  read.value.readType.value.names = [schema, 'orders'];
+  setFixtureReadTable(document);
   const current = withProducerDocument(transform, {
     ...document,
     sidecar: {
@@ -185,35 +236,46 @@ it('refreshes a projected Transform from PostgreSQL without acquiring or publish
     { ...source, metadata: { ...source.metadata, schema, connectedSourceRef: ref } },
     current,
   ];
-  const query = new PreviewCanvasTransformRowsUseCase({
+  return { draft, ref, transform };
+}
+
+function orderRowsQuery({ draft, ref }: OrdersFixture): PreviewCanvasTransformRowsUseCase {
+  return new PreviewCanvasTransformRowsUseCase({
     projection: new ResolveCanvasTransformProjection({
       graphDraftResolver: {
-        executeWithAuthorizedDraft: async () => ({
-          ok: true,
-          value: {
-            nodeIds: draft.nodeIds,
-            edgeIds: draft.edges.map((edge) => edge.id),
-            authorizedDraft: { draft, revision: 'proof-revision' },
-          },
-        }),
+        executeWithAuthorizedDraft: () =>
+          Promise.resolve({
+            ok: true,
+            value: {
+              nodeIds: draft.nodeIds,
+              edgeIds: draft.edges.map((edge) => edge.id),
+              authorizedDraft: { draft, revision: 'proof-revision' },
+            },
+          }),
       } as never,
     }),
     connectionCatalog: {
-      getConnection: async () => ({
-        id: ref.connectionRef.connectionId,
-        name: 'Proof',
-        type: 'postgres',
-        database,
-        credentialRef: 'postgres:transform-live-proof',
-        sourceObjects: [],
-      }),
+      getConnection: () =>
+        Promise.resolve({
+          id: ref.connectionRef.connectionId,
+          name: 'Proof',
+          type: 'postgres',
+          database,
+          credentialRef: 'postgres:transform-live-proof',
+          sourceObjects: [],
+        }),
     } as never,
     probe: new PostgresCanvasTransformDataSampleProbe({
       credentialResolver: { resolveCredential: async () => databaseUrl },
       now: () => new Date(),
     }),
   });
-  const context = {
+}
+
+function authorizedPreviewContext(): AuthorizedExecutionContext<
+  typeof AUTHORIZATION_ACTION.workspaceGraphDraftView
+> {
+  return {
     principal: {
       principalId: 'proof',
       subjectId: 'proof',
@@ -234,6 +296,15 @@ it('refreshes a projected Transform from PostgreSQL without acquiring or publish
     requestId: 'transform-live-proof',
     authorizedAt: new Date(),
   };
+}
+
+it('refreshes a projected Transform from PostgreSQL without acquiring or publishing data', async () => {
+  await client.query(`CREATE TABLE "${schema}".orders (order_id integer)`);
+  await client.query(`INSERT INTO "${schema}".orders VALUES (1), (1), (1)`);
+  const fixture = ordersTransformDraft();
+  const { draft, ref, transform } = fixture;
+  const query = orderRowsQuery(fixture);
+  const context = authorizedPreviewContext();
   const input = { canvasId: draft.canvas.id!, transformNodeId: transform.id, limit: 2 };
   const before = await query.execute(input, context);
   expect(before.rows).toEqual([{ values: ['1'] }, { values: ['1'] }]);
@@ -278,7 +349,7 @@ it('returns new LIVE rows after a provider change and preserves facts for empty 
     listSourceObjects: vi.fn(),
     createConnection: vi.fn(),
     renameConnection: vi.fn(),
-    getConnection: vi.fn(async () => connection),
+    getConnection: vi.fn(() => Promise.resolve(connection)),
   };
   const probe = new WorkspaceWarehouseConnectionProbe({
     credentialResolver: { resolveCredential: async () => databaseUrl },
@@ -325,18 +396,15 @@ it('returns new LIVE rows after a provider change and preserves facts for empty 
   expect(catalog.getConnection).toHaveBeenLastCalledWith(input.scope, input.connectionId);
 });
 
-it('keeps marker and rows in one snapshot while a real publisher replaces A with B', async () => {
-  const relation = 'publication_race';
-  const tokenA = 'a'.repeat(64);
-  const tokenB = 'b'.repeat(64);
-  const publisher = new PostgresDvtPublicationCapability({
-    connectionString: databaseUrl,
-    statementTimeoutMs: 2_000,
-    queryTimeoutMs: 3_000,
-  });
-  const publication = {
+function customerPublication(
+  relation: string
+): Pick<
+  PostgresDvtStableTablePublishInput,
+  'target' | 'sourceSchemas' | 'expectedSchemaDigestSha256'
+> {
+  return {
+    sourceSchemas: [],
     target: {
-      schemaVersion: 'dvt-transform-result-target.v1' as const,
       connectionRef: {
         schemaVersion: 'connection-ref.v1' as const,
         connectionId: 'proof-publication',
@@ -362,11 +430,12 @@ it('keeps marker and rows in one snapshot while a real publisher replaces A with
       indexes: [],
     }),
   };
-  const probe = new WorkspaceWarehouseConnectionProbe({
-    credentialResolver: { resolveCredential: async () => databaseUrl },
-    now: () => new Date(),
-  });
-  const input = {
+}
+
+function publicationSampleInput(
+  relation: string
+): Parameters<WorkspaceWarehouseConnectionProbe['previewSourceObjectRows']>[0] {
+  return {
     type: 'postgres' as const,
     database,
     credentialRef: 'postgres:source-live-proof',
@@ -379,51 +448,55 @@ it('keeps marker and rows in one snapshot while a real publisher replaces A with
     }),
     limit: 20,
   };
-  let markerRead!: () => void;
-  const observedMarker = new Promise<void>((resolve) => {
-    markerRead = resolve;
+}
+
+function isPublicationMarkerQuery(text: unknown, parameters: unknown, relation: string): boolean {
+  if (typeof text !== 'string' || !text.includes('obj_description')) return false;
+  if (!Array.isArray(parameters) || parameters.length !== 3) return false;
+  const expected = [database, schema, relation];
+  return expected.every((value, index) => parameters[index] === value);
+}
+
+function deferredSignal(): { promise: Promise<void>; resolve: () => void } {
+  let release!: () => void;
+  const promise = new Promise<void>((resolve) => {
+    release = resolve;
   });
-  let resumeSample!: () => void;
-  const sampleBarrier = new Promise<void>((resolve) => {
-    resumeSample = resolve;
-  });
-  let readingA: ReturnType<typeof probe.previewSourceObjectRows> | undefined;
-  let markerTimeout: ReturnType<typeof setTimeout> | undefined;
+  return { promise, resolve: release };
+}
+
+type PublicationSampleBarrier = {
+  marker: Promise<void>;
+  resume: () => void;
+  restore: () => void;
+};
+
+function pauseSampleAfterMarker(relation: string): PublicationSampleBarrier {
+  const marker = deferredSignal();
+  const sample = deferredSignal();
   const originalQuery = Client.prototype.query;
   const querySpy = vi.spyOn(Client.prototype, 'query');
   querySpy.mockImplementation(function (this: Client, ...args: unknown[]): unknown {
     const result: unknown = Reflect.apply(originalQuery, this, args);
     const [text, parameters] = args;
-    if (
-      typeof text === 'string' &&
-      text.includes('obj_description') &&
-      Array.isArray(parameters) &&
-      parameters.length === 3 &&
-      parameters[0] === database &&
-      parameters[1] === schema &&
-      parameters[2] === relation &&
-      result instanceof Promise
-    ) {
+    if (result instanceof Promise && isPublicationMarkerQuery(text, parameters, relation)) {
       return result.then(async (rows: unknown) => {
-        markerRead();
-        await sampleBarrier;
+        marker.resolve();
+        await sample.promise;
         return rows;
       });
     }
     return result;
   });
+  return { marker: marker.promise, resume: sample.resolve, restore: () => querySpy.mockRestore() };
+}
 
+async function waitForPause(marker: Promise<void>, reading: Promise<unknown>): Promise<void> {
+  let markerTimeout: ReturnType<typeof setTimeout> | undefined;
   try {
-    await publisher.publish({
-      ...publication,
-      sql: "SELECT 'A'::text AS customer",
-      publicationToken: tokenA,
-      expectedPredecessorToken: null,
-    });
-    readingA = probe.previewSourceObjectRows({ ...input, expectedPublicationToken: tokenA });
     await Promise.race([
-      observedMarker,
-      readingA.then(() => {
+      marker,
+      reading.then(() => {
         throw new Error('Sample completed without observing its marker.');
       }),
       new Promise<never>((_, reject) => {
@@ -433,7 +506,37 @@ it('keeps marker and rows in one snapshot while a real publisher replaces A with
         );
       }),
     ]);
+  } finally {
     clearTimeout(markerTimeout);
+  }
+}
+
+it('keeps marker and rows in one snapshot while a real publisher replaces A with B', async () => {
+  const relation = 'publication_race';
+  const tokenA = 'a'.repeat(64);
+  const tokenB = 'b'.repeat(64);
+  const publisher = new PostgresDvtPublicationCapability({
+    connectionString: databaseUrl,
+    statementTimeoutMs: 2_000,
+    queryTimeoutMs: 3_000,
+  });
+  const probe = new WorkspaceWarehouseConnectionProbe({
+    credentialResolver: { resolveCredential: async () => databaseUrl },
+    now: () => new Date(),
+  });
+  const publication = customerPublication(relation);
+  const input = publicationSampleInput(relation);
+  const barrier = pauseSampleAfterMarker(relation);
+  let readingA: ReturnType<typeof probe.previewSourceObjectRows> | undefined;
+  try {
+    await publisher.publish({
+      ...publication,
+      sql: "SELECT 'A'::text AS customer",
+      publicationToken: tokenA,
+      expectedPredecessorToken: null,
+    });
+    readingA = probe.previewSourceObjectRows({ ...input, expectedPublicationToken: tokenA });
+    await waitForPause(barrier.marker, readingA);
     await expect(
       publisher.publish({
         ...publication,
@@ -442,7 +545,7 @@ it('keeps marker and rows in one snapshot while a real publisher replaces A with
         expectedPredecessorToken: tokenA,
       })
     ).resolves.toMatchObject({ publicationOutcome: 'replaced', predecessorToken: tokenA });
-    resumeSample();
+    barrier.resume();
     expect((await readingA).rows).toEqual([{ values: ['A'] }]);
     await expect(
       probe.previewSourceObjectRows({ ...input, expectedPublicationToken: tokenA })
@@ -451,12 +554,11 @@ it('keeps marker and rows in one snapshot while a real publisher replaces A with
       (await probe.previewSourceObjectRows({ ...input, expectedPublicationToken: tokenB })).rows
     ).toEqual([{ values: ['B'] }]);
   } finally {
-    resumeSample();
-    clearTimeout(markerTimeout);
+    barrier.resume();
     try {
       await readingA;
     } finally {
-      querySpy.mockRestore();
+      barrier.restore();
       await publisher.close();
     }
   }

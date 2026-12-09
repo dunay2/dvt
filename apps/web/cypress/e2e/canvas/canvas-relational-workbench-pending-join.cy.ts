@@ -9,7 +9,7 @@ import { normalizeProjectCanvasDraft } from '../../../src/app/views/canvas/canva
 import { CanvasRelationAnalysisSession } from '../../../src/app/views/canvas/canvasRelationAnalysisSession';
 import { querySelectedJoin } from '../../../src/app/views/canvas/canvasSelectedJoin';
 import { getE2eApiCalls } from '../../support/e2eApiStub';
-import { pressNativeKey } from '../../support/nativeKeyboard';
+import { pressNativeKey, replaceNativeEditorText } from '../../support/nativeKeyboard';
 import { dragWorkbenchItemTo } from '../../support/relationalWorkbench/nativeWorkbenchFieldDrag';
 import {
   visitWorkbenchCanvas,
@@ -21,6 +21,7 @@ import {
   setWorkbenchInputsOpen,
 } from '../../support/relationalWorkbench/navigation';
 import { workbenchOperation } from '../../support/relationalWorkbench/operationMenu';
+import { confirmPendingJoinFieldPair } from '../../support/relationalWorkbench/pendingComposition';
 import {
   semanticWrites,
   semanticDocumentFromWrite,
@@ -96,17 +97,17 @@ function expectFormulaEditorCanWiden(formula = 'UPPER'): void {
 
 function expectJoinFormulaFieldInventory(): void {
   const unavailable = '[data-slot="formula-unavailable-field"]';
-  cy.get('[data-slot="formula-operand"][data-kind="field"]')
+  const selectable = '[data-slot="formula-operand"][data-kind="field"]';
+  cy.get(selectable)
     .should('contain.text', 'L.customer_id')
+    .and('contain.text', 'L.order_date')
     .and('contain.text', 'R.client_id');
   cy.get(unavailable).should(($fields) => {
-    expect($fields.toArray().map((field) => field.textContent)).to.deep.equal([
-      'L.order_datedate',
-      'L.amountnumeric',
-    ]);
+    expect($fields.toArray().map((field) => field.textContent)).to.deep.equal(['L.amountnumeric']);
   });
   cy.get('input[type="search"]').type('order_date');
-  cy.get(unavailable).should('have.length', 1).and('contain.text', 'L.order_date');
+  cy.get(selectable).should('have.length', 1).and('contain.text', 'L.order_date');
+  cy.get(unavailable).should('not.exist');
   cy.get('input[type="search"]').clear();
 }
 
@@ -116,12 +117,12 @@ function prepareMixedTypeJoinSources(): string[] {
     {
       source: 'customers',
       columns: [
-        { name: 'customer_id', type: 'integer' },
-        { name: 'order_date', type: 'date' },
-        { name: 'amount', type: 'numeric' },
+        { name: 'customer_id', type: 'integer', nullable: true },
+        { name: 'order_date', type: 'date', nullable: true },
+        { name: 'amount', type: 'numeric', nullable: true },
       ],
     },
-    { source: 'orders', columns: [{ name: 'client_id', type: 'text' }] },
+    { source: 'orders', columns: [{ name: 'client_id', type: 'text', nullable: true }] },
   ];
   for (const { source, columns } of inputs) {
     const node = draft.nodes.find((entry) => entry.id === `source-${source}`)!;
@@ -149,10 +150,10 @@ function editPendingJoinFormula(): void {
   cy.get('[data-slot="join-predicate-formula"]').within(() => {
     expectJoinFormulaFieldInventory();
     cy.get('button[type="submit"]').should('be.disabled');
-    const editor = '[data-slot="formula-editor"] .monaco-editor textarea';
-    cy.get(editor).type('"L.customer_id" = "R.client_id"', { force: true });
+    const editor = '[data-slot="formula-editor"] .monaco-editor';
+    replaceNativeEditorText(editor, '"L.customer_id" = "R.client_id"');
     cy.get('button[type="submit"]').should('be.disabled');
-    cy.get(editor).type(`{selectall}UPPER("R.client_id") = 'C-001'`, { force: true });
+    replaceNativeEditorText(editor, `UPPER("R.client_id") = 'C-001'`);
     expectFormulaEditorCanWiden();
     cy.get('button[type="submit"]').should('be.enabled');
     cy.contains('button', 'Cancel').click();
@@ -306,6 +307,7 @@ describe('Workbench pending binary operations', () => {
       cy.get(join).closest('li').as('join', { type: 'static' });
       connectWorkbenchProducer({ producer: '@original0', consumer: '@join', port: 0 });
       connectWorkbenchProducer({ producer: '@original1', consumer: '@join', port: 1 });
+      confirmPendingJoinFieldPair('@join', 'customer_id');
       connectWorkbenchProducer({
         producer: '@join',
         consumer: '[data-slot="canvas-relational-output-input-port"]',
@@ -338,8 +340,8 @@ describe('Workbench pending binary operations', () => {
             ?.relationalAuthoringDraft
         );
         savedConfiguration = structuredClone(retained.operations[0]!.configurationDocument);
-        expect(savedConfiguration).not.to.equal(undefined);
-        expect(retained.operations[0]!.semanticDocument).to.equal(undefined);
+        expect(savedConfiguration).not.to.be.undefined;
+        expect(retained.operations[0]!.semanticDocument).to.be.undefined;
       });
       revisitWorkbenchCanvas();
       openWorkbenchModel();

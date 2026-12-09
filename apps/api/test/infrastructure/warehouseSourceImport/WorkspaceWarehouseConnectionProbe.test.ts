@@ -179,16 +179,18 @@ describe('WorkspaceWarehouseConnectionProbe', () => {
       ],
       truncated: true,
     });
-    const relationSql = pgMock.query.mock.calls[0]?.[0];
+    const [relationSql, relationArgs] = pgMock.query.mock.calls[0]!;
+    const [columnSql, columnArgs] = pgMock.query.mock.calls[1]!;
     expect(relationSql).toContain('position(lower($1) in lower(relation.relname)) > 0');
-    expect(pgMock.query.mock.calls[0]?.[1]).toEqual(['orders', '', '', 2]);
-    expect(pgMock.query.mock.calls[1]?.[0]).toContain('selected_relations');
-    expect(pgMock.query.mock.calls[1]?.[1]).toEqual([['dvt'], ['public'], ['orders']]);
+    expect(relationArgs).toEqual(['orders', '', '', 2]);
+    expect(columnSql).toContain('selected_relations');
+    expect(columnSql).toContain(
+      'pg_catalog.format_type(attribute.atttypid, attribute.atttypmod) as data_type'
+    );
+    expect(columnArgs).toEqual([['dvt'], ['public'], ['orders']]);
     expect(pgMock.query).toHaveBeenCalledTimes(3);
     expect(relationSql).toContain("obj_description(relation.oid, 'pg_class')");
-    expect(pgMock.query.mock.calls[1]?.[0]).toContain(
-      'col_description(relation.oid, attribute.attnum)'
-    );
+    expect(columnSql).toContain('col_description(relation.oid, attribute.attnum)');
     expect(pgMock.query.mock.calls.some(([sql]) => sql.includes('orders_archive'))).toBe(false);
     const cursor = result.nextCursor;
     if (cursor === undefined) throw new Error('Expected a continuation cursor.');

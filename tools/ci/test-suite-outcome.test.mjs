@@ -8,6 +8,7 @@ import test from 'node:test';
 import { runInNewContext } from 'node:vm';
 
 import yaml from 'js-yaml';
+import { buildTestMatrixOutputs } from './package-test-matrix.mjs';
 
 const workflow = yaml.load(readFileSync('.github/workflows/test.yml', 'utf8'));
 const browserPreparation = yaml.load(
@@ -766,6 +767,18 @@ test('push and manual require all lanes even when PR scope would be empty', () =
       );
     }
   }
+});
+
+test('a failed SQL proof rejects the required aggregate for a compiler-only PR', () => {
+  const matrix = buildTestMatrixOutputs([
+    'packages/@dvt/postgres-projection/src/sqlSource/ordering.ts',
+  ]);
+  assert.ok(matrix.include.some((row) => row.name === 'sql-read-proof'));
+  const input = fixture('pull_request', matrix.anyTests ? ['any_tests'] : []);
+  assert.ok(aggregate.needs.includes('package-tests'));
+  assert.equal(workflow.jobs['package-tests']['continue-on-error'], undefined);
+  input.jobs['package-tests'].result = 'failure';
+  assert.match(assess(input).join(' '), /package-tests: expected success, got failure/u);
 });
 
 test('selected missing, skipped, failed and cancelled results always reject', () => {

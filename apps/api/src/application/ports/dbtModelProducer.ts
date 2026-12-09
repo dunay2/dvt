@@ -1,5 +1,9 @@
 /** Resolve file-owned producer results inside an already authorized native Canvas selection. */
-import type { ConnectionRef, WorkspaceGraphAuthoringNode } from '@dvt/contracts';
+import type {
+  ConnectionRef,
+  WorkspaceDbtModelOutputObservation,
+  WorkspaceGraphAuthoringNode,
+} from '@dvt/contracts';
 import type { SubstraitPostgresAstProjection } from '@dvt/postgres-projection';
 import type { SubstraitDocument } from '@dvt/substrait-analysis';
 
@@ -9,6 +13,7 @@ export type DbtModelProducer = Readonly<{
   document: SubstraitDocument;
   connection: ConnectionRef;
   projection: SubstraitPostgresAstProjection;
+  observedOutput?: WorkspaceDbtModelOutputObservation;
   provenance: Readonly<{
     canvasId: string;
     uniqueId: string;

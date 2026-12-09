@@ -40,17 +40,17 @@ export function stubLegacySourceRecovery(): LegacySourceRecovery {
     tableName: 'client',
     connectedSourceRef: clientRef,
     columns: [
-      { name: 'client_id', type: 'text' },
-      { name: 'country', type: 'text' },
+      { name: 'client_id', type: 'text', nullable: true },
+      { name: 'country', type: 'text', nullable: true },
     ],
   };
   orders.metadata = {
     ...orders.metadata,
     columns: [
-      { name: 'order_id', type: 'bigint' },
-      { name: 'client_id', type: 'text' },
-      { name: 'customer', type: 'text' },
-      { name: 'amount', type: 'double' },
+      { name: 'order_id', type: 'bigint', nullable: true },
+      { name: 'client_id', type: 'text', nullable: true },
+      { name: 'customer', type: 'text', nullable: true },
+      { name: 'amount', type: 'double', nullable: true },
     ],
   };
   const document = createSourceJoin({

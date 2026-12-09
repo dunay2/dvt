@@ -5,7 +5,8 @@ import {
 import { create } from '@bufbuild/protobuf';
 import { describe, expect, it } from 'vitest';
 
-import { pgRangeVar } from '../src/postgresAst.js';
+import { pgRangeVar, pgString } from '../src/postgresAst.js';
+import { resolvePostgresFieldType } from '../src/postgresInputType.js';
 import { pgComparison, pgNullTest } from '../src/postgresPredicateAst.js';
 import { projectSubstraitToPostgresSql } from '../src/relationalSql/project.js';
 import { compileModelSqlSource } from '../src/sqlSource/compile.js';
@@ -41,6 +42,32 @@ function decimalContext(precision = 12, scale = 2): ModelSqlSourceContext {
 }
 
 describe('exact decimal Model SQL fields', () => {
+  const amounts = decimalContext(10, 2).inputs.map((input) => ({
+    ...input,
+    columns: [
+      ...input.columns,
+      { id: 'budget', name: 'budget', type: resolvePostgresFieldType('numeric(12,2)', false) },
+    ],
+  }));
+  const condition = (left: ReturnType<typeof sqlField>): ReturnType<typeof sqlSelect> =>
+    sqlSelect([sqlTarget(sqlField('amount'))], [pgRangeVar({ table: 'orders' })], {
+      whereClause: pgComparison('=', left, sqlField('budget')),
+    });
+  it('requires an explicit cast between distinct decimal declarations', () => {
+    expect(() => compileModelSqlSource(condition(sqlField('amount')), { inputs: amounts })).toThrow(
+      /same admitted native type/
+    );
+  });
+  it('preserves both modifiers of an explicit decimal comparison cast', async () => {
+    const typeName = {
+      names: [pgString('numeric')],
+      typmods: [12, 2].map((ival) => ({ A_Const: { ival: { ival } } })),
+    };
+    const cast = { TypeCast: { arg: sqlField('amount'), typeName } };
+    const { document } = compileModelSqlSource(condition(cast), { inputs: amounts });
+    const { sql } = await projectSubstraitToPostgresSql(document);
+    expect(sql).toMatch(/numeric\(12,\s*2\)/i);
+  });
   it('projects numeric precision and NULL tests without converting amount to floating point', async () => {
     const { document } = compileModelSqlSource(
       sqlSelect([sqlTarget(sqlField('amount'))], [pgRangeVar({ table: 'orders' })], {
@@ -65,14 +92,24 @@ describe('exact decimal Model SQL fields', () => {
       )
     ).toThrow();
   });
-  it('keeps decimal comparison outside the admitted profile', () => {
-    expect(() =>
-      compileModelSqlSource(
-        sqlSelect([sqlTarget(sqlField('amount'))], [pgRangeVar({ table: 'orders' })], {
-          whereClause: pgComparison('=', sqlField('amount'), sqlField('amount')),
-        }),
-        decimalContext()
-      )
-    ).toThrow();
+  it('compares and sorts exact decimals without floating-point coercion', async () => {
+    const { document } = compileModelSqlSource(
+      sqlSelect([sqlTarget(sqlField('amount'))], [pgRangeVar({ table: 'orders' })], {
+        whereClause: pgComparison('=', sqlField('amount'), sqlField('amount')),
+        sortClause: [
+          {
+            SortBy: {
+              node: sqlField('amount'),
+              sortby_dir: 'SORTBY_DESC',
+              sortby_nulls: 'SORTBY_NULLS_LAST',
+            },
+          },
+        ],
+      }),
+      decimalContext()
+    );
+    const { sql } = await projectSubstraitToPostgresSql(document);
+    expect(sql).toMatch(/ORDER BY[\s\S]+DESC NULLS LAST/i);
+    expect(sql).not.toMatch(/double|float|CAST/i);
   });
 });

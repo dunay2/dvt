@@ -15,12 +15,15 @@ import {
 } from './canvasDvtTransformAuthoringAuthority';
 
 export const sourceColumns = [
-  { name: 'order_id', type: 'integer' },
-  { name: 'customer', type: 'text' },
-  { name: 'amount', type: 'numeric' },
+  { name: 'order_id', type: 'integer', nullable: true },
+  { name: 'customer', type: 'text', nullable: true },
+  { name: 'amount', type: 'numeric', nullable: true },
 ];
 
-export function sourceNode(id = 'source', columns = sourceColumns): CanonicalNode {
+export function sourceNode(
+  id = 'source',
+  columns: readonly { name: string; type: string; nullable?: boolean }[] = sourceColumns
+): CanonicalNode {
   return {
     id,
     name: id,
@@ -30,7 +33,7 @@ export function sourceNode(id = 'source', columns = sourceColumns): CanonicalNod
     status: 'idle',
     tags: [],
     metadata: {
-      columns,
+      columns: columns.map(({ name, type, nullable = true }) => ({ name, type, nullable })),
       schema: 'public',
       tableName: id,
       connectedSourceRef: {
@@ -69,10 +72,9 @@ export function projectionDraft(
       schema: 'public',
       table: source.id,
       sourceRef: source.metadata!.connectedSourceRef as ConnectedSourceRef,
-      fields: (source.metadata!.columns as typeof sourceColumns).map(({ name, type }) => ({
-        name,
-        dataType: type,
-      })),
+      fields: (source.metadata!.columns as typeof sourceColumns).map(
+        ({ name, type, nullable }) => ({ name, dataType: type, nullable })
+      ),
     },
     targetNodeId: 'model',
     outputs: names.map((name) => ({ fieldId: `output:${name}`, name, sourceFieldName: name })),

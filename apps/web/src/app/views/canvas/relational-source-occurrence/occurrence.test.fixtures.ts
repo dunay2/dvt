@@ -22,7 +22,7 @@ export const occurrenceInput = {
     },
   },
   fields: ['id', 'parent_id'],
-  fieldTypes: ['i64', 'i64'],
+  fieldTypes: ['i64', 'i64'] as const,
   fieldNullabilities: [false, true],
 } satisfies SourceRelationInput;
 

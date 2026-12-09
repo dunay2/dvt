@@ -202,6 +202,11 @@ export function useDbtSelectedModelAnalysisQueryPort(): IDbtSelectedModelAnalysi
   return useRequiredAppServicesContext().dbtSelectedModelAnalysisQueryPort;
 }
 
+export function useOptionalDbtSelectedModelAnalysisQueryPort():
+  IDbtSelectedModelAnalysisQueryPort | undefined {
+  return useContext(AppServicesContext)?.dbtSelectedModelAnalysisQueryPort;
+}
+
 export function useDbtProjectImportPort(): IDbtProjectImportPort {
   return useRequiredAppServicesContext().dbtProjectImportPort;
 }

@@ -9,6 +9,11 @@ export {
   type ModelSqlSourceInput,
 } from './sqlSource/context.js';
 export { resolveFunctionReference } from './substrait-profile/functionReference.js';
+export {
+  canComparePostgresFields,
+  haveSamePostgresComparisonType,
+  postgresEqualityComparisonKey,
+} from './relationalSql/scalarArguments.js';
 export { sumOverload } from './substrait-profile/sum.js';
 export { createSumFunction } from './substraitSumFunction.js';
 export { inspectFunctionProfile } from './substrait-profile/functions.js';
@@ -158,6 +163,7 @@ export {
   type PostgresSqlSimplificationStep,
 } from './sqlPresentation/simplify.js';
 export {
+  resolvePostgresFieldType,
   resolvePostgresInputDataType,
   resolvePostgresSourceDataType,
   sourceFieldType,
@@ -174,6 +180,12 @@ export type {
   DvtSubstraitProjectionDraft,
 } from './substraitProjectionReadModel.js';
 export { projectDvtPostgresOutputSchemaV1 } from './dvtPostgresOutputSchema.js';
+export { postgresOutputType } from './postgresOutputType.js';
+export {
+  readHasOnlyProjectionSemantics,
+  projectHasOnlyFieldSelection,
+  sortedRelationFields,
+} from './substraitFieldProjectionShape.js';
 export type {
   DvtSubstraitSetDraft,
   DvtSubstraitSetInspection,
@@ -206,3 +218,4 @@ export {
   type SubstraitPostgresAstProjection,
 } from './relationalSql/project.js';
 export { projectSubstraitProducerGraph } from './relationalSql/producerGraph.js';
+export { inspectPostgresFieldType } from './postgresFieldPresentation.js';

@@ -66,7 +66,7 @@ export function registerBrowserRoutingFixtureClosure(): void {
       const consumers = [...browserModules.keys()]
         .filter((path) => path.endsWith('.cy.ts') && reachesModule(graph, path, target))
         .map((path) => `apps/web/${path.slice(resolve('.').length + 1).replaceAll('\\', '/')}`)
-        .sort();
+        .sort((left, right) => left.localeCompare(right));
       const plan = resolveWebVitestChangedSuitePlan([helperPath]);
       const expectedCapabilities = new Set<string>();
       expect(consumers.length).toBeGreaterThan(0);
@@ -124,13 +124,14 @@ export function registerBrowserRoutingFixtureClosure(): void {
       const target = resolve('cypress/support/canvasGraphAuthoring.ts');
       const consumers = [...browserModules.keys()]
         .filter((path) => path.endsWith('.cy.ts') && reachesModule(graph, path, target))
-        .sort();
+        .sort((left, right) => left.localeCompare(right));
       const expected = {
         controlled: [
           'canvas-calculated-column-authoring',
           'canvas-card-field-lifecycle',
           'canvas-geometry-performance',
           'canvas-happy-path-draggable',
+          'canvas-model-composition',
           'canvas-ready-node-authoring',
         ],
         available: [
@@ -144,7 +145,7 @@ export function registerBrowserRoutingFixtureClosure(): void {
         Object.values(expected)
           .flat()
           .map((name) => resolve(`cypress/e2e/canvas/${name}.cy.ts`))
-          .sort()
+          .sort((left, right) => left.localeCompare(right))
       );
       for (const [capability, names] of Object.entries(expected)) {
         for (const name of names) {
@@ -218,7 +219,7 @@ function registerBrowserRoutingSupportAdmission(): void {
     it.each([
       'apps/web/cypress/support/screenComposition/focusProofAdjacent.ts',
       'cypress/support/relationalWorkbench/joinChainAdjacent.ts',
-      'apps\\web\\cypress\\support\\semanticLive\\unknownFixture.ts',
+      String.raw`apps\web\cypress\support\semanticLive\unknownFixture.ts`,
     ])('rejects unregistered adjacent helpers without borrowing ownership: %s', (path) => {
       expect(() => resolveWebVitestChangedSuitePlan([path])).toThrow(/not admitted/);
     });
@@ -226,7 +227,7 @@ function registerBrowserRoutingSupportAdmission(): void {
     it.each([
       'apps/web/cypress/support/screenComposition/focusProof.ts',
       'cypress/support/screenComposition/narrowProof.ts',
-      'apps\\web\\cypress\\support\\screenComposition\\startupProof.ts',
+      String.raw`apps\web\cypress\support\screenComposition\startupProof.ts`,
     ])('keeps an exact screen helper out of Vitest in every spelling: %s', (path) => {
       const browser = resolveWebCypressChangedPlan([path]);
       expect(browser.vitestFiles).toEqual([]);

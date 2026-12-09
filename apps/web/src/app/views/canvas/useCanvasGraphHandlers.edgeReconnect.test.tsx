@@ -70,7 +70,7 @@ describe('useCanvasGraphHandlers edge reconnect', () => {
     });
     await harness.render();
 
-    act(() => {
+    await act(async () => {
       (
         harness.latest() as unknown as {
           onReconnect?: (

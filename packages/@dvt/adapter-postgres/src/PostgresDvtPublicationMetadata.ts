@@ -17,12 +17,15 @@ import type { PoolClient } from 'pg';
 import { parsePostgresDvtPublicationMarker } from './PostgresDvtPublicationMarker.js';
 import {
   RELATION_COLUMNS_SQL,
+  SOURCE_COLUMN_MISMATCH_SQL,
   TARGET_METADATA_SQL,
   TEMP_RELATION_COLUMNS_SQL,
+  publicationSourceLockSql,
 } from './PostgresDvtPublicationSql.js';
 import {
   POSTGRES_DVT_PUBLICATION_ERROR_CODE,
   PostgresDvtPublicationRejectedError,
+  type PostgresDvtStableTablePublishInput,
 } from './PostgresDvtPublicationTypes.js';
 
 export type PostgresDvtTargetMetadata = {
@@ -54,6 +57,42 @@ export async function readPostgresDvtCandidateSchema(
   const result = await client.query<ColumnRow>(TEMP_RELATION_COLUMNS_SQL, [candidate]);
   return parseColumns(result.rows);
 }
+
+export async function verifyPostgresDvtSourceSchemas(
+  client: PoolClient,
+  sources: PostgresDvtStableTablePublishInput['sourceSchemas']
+): Promise<void> {
+  if (sources.length === 0) return;
+  const relations = sources.map(({ schema, table }) => ({ schema, relation: table }));
+  // ACCESS SHARE conflicts with schema replacement and is held until the CTAS transaction ends.
+  await client.query(publicationSourceLockSql(relations));
+  const fields = sources.flatMap(({ schema, table, columns }) =>
+    columns.map(({ name, postgresType }) => ({
+      schema,
+      relation: table,
+      name,
+      expected: postgresType,
+    }))
+  );
+  const { rows } = await client.query<SourceColumnMismatch>(SOURCE_COLUMN_MISMATCH_SQL, [
+    JSON.stringify(fields),
+  ]);
+  const mismatch = rows[0];
+  if (mismatch === undefined) return;
+  const { schema, relation, name, expected, actual } = mismatch;
+  throw new PostgresDvtPublicationRejectedError(
+    POSTGRES_DVT_PUBLICATION_ERROR_CODE.sourceSchemaMismatch,
+    `${schema}.${relation}.${name}: expected ${expected}, found ${actual ?? 'missing column'}.`
+  );
+}
+
+type SourceColumnMismatch = Readonly<{
+  schema: string;
+  relation: string;
+  name: string;
+  expected: string;
+  actual: string | null;
+}>;
 
 export async function readPostgresDvtTargetSchemaDigest(
   client: PoolClient,

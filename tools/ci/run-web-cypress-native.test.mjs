@@ -17,11 +17,10 @@ import { executeCommandPlan } from '../../scripts/lib/local-validation-executor.
 
 import {
   buildSpawnOptions,
-  createCypressProcessEnv,
   parseCypressRunnerArgs,
-  runCypressProof,
   runWebCypressNative,
 } from './run-web-cypress-native.mjs';
+import { createCypressProcessEnv, runCypressProof } from './native-cypress-proof-plan.mjs';
 import {
   spawnLiveProofProcess,
   terminateLiveProofProcess,
@@ -96,13 +95,13 @@ const specs = [
   'cypress/e2e/canvas/canvas-model-session.cy.ts',
   'cypress/e2e/canvas/canvas-draft-access-posture.cy.ts',
 ];
-const proof = () => ({
-  totalTests: 2,
-  totalPassed: 2,
+const proof = (completed = specs) => ({
+  totalTests: completed.length,
+  totalPassed: completed.length,
   totalFailed: 0,
   totalPending: 0,
   totalSkipped: 0,
-  runs: specs.map((relative) => ({
+  runs: completed.map((relative) => ({
     spec: { relative },
     error: null,
     stats: { tests: 1, passes: 1, failures: 0, pending: 0, skipped: 0 },
@@ -125,7 +124,7 @@ function runnerFixture(parsedOptions = { spec: specs.join(',') }, execute = asyn
         parseRunArguments: async (args) => {
           events.push('parse');
           assert.deepEqual(args.slice(0, 2), ['cypress', 'run']);
-          return parsedOptions;
+          return typeof parsedOptions === 'function' ? parsedOptions(args) : parsedOptions;
         },
       },
       run: async (options) => {
@@ -201,6 +200,57 @@ test('native run validates a complete literal batch independently of caller cwd 
   }
 });
 
+const parseBatchSpecs = (args) => ({ spec: args[args.indexOf('--spec') + 1] });
+
+test('native run shares one build and preview across sequential disjoint batches', async () => {
+  const completed = [];
+  const fixture = runnerFixture(parseBatchSpecs, async (options) => {
+    const spec = specs[completed.length];
+    assert.equal(options.spec, path.resolve('apps/web', spec));
+    completed.push(spec);
+    return proof([spec]);
+  });
+  const argv = specs.flatMap((spec) => ['--spec-batch', spec]);
+
+  assert.equal(await runWebCypressNative({ argv }, fixture.deps), 0);
+  assert.deepEqual(completed, specs);
+  assert.deepEqual(fixture.events, [
+    'parse',
+    'parse',
+    'build',
+    'build-stop',
+    'probe',
+    'spawn',
+    'ready',
+    'run',
+    'run',
+    'stop',
+  ]);
+  assert.equal(fixture.messages.length, 2);
+  assert.ok(fixture.messages.every((message) => message.includes('1 passed')));
+});
+
+test('native run rejects overlapping batches before creating a preview', async () => {
+  const fixture = runnerFixture(parseBatchSpecs);
+  const argv = ['--spec-batch', specs[0], '--spec-batch', specs.join(',')];
+  await assert.rejects(runWebCypressNative({ argv }, fixture.deps), /only one batch/);
+  assert.deepEqual(fixture.events, ['parse', 'parse']);
+});
+
+test('native run stops the owned preview when a batch fails and never runs the next one', async () => {
+  const fixture = runnerFixture(parseBatchSpecs, async () => {
+    throw new Error('incomplete evidence');
+  });
+  const argv = specs.flatMap((spec) => ['--spec-batch', spec]);
+  await assert.rejects(
+    runWebCypressNative({ argv }, fixture.deps),
+    /Cypress native execution failed/
+  );
+  assert.equal(fixture.events.filter((event) => event === 'run').length, 1);
+  assert.equal(fixture.events.at(-1), 'stop');
+  assert.deepEqual(fixture.messages, []);
+});
+
 test('native run rejects malformed or missing spec selection before build or browser', async () => {
   for (const value of [
     undefined,
@@ -250,14 +300,19 @@ test('native run rejects incomplete evidence and cleans preview on module or rea
   }
 });
 
-test('native module restores scoped process environment after success, rejection and execution failure', async (t) => {
-  const keys = [
-    'ELECTRON_RUN_AS_NODE',
-    'CYPRESS_SCREENSHOTS_FOLDER',
-    'CYPRESS_DOWNLOADS_FOLDER',
-    'CYPRESS_VIDEOS_FOLDER',
-  ];
-  const original = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
+const evidenceEnvironmentKeys = [
+  'ELECTRON_RUN_AS_NODE',
+  'CYPRESS_SCREENSHOTS_FOLDER',
+  'CYPRESS_DOWNLOADS_FOLDER',
+  'CYPRESS_VIDEOS_FOLDER',
+];
+
+function captureEvidenceEnvironment() {
+  return Object.fromEntries(evidenceEnvironmentKeys.map((key) => [key, process.env[key]]));
+}
+
+function controlledEvidenceEnvironment(t, downloads) {
+  const original = captureEvidenceEnvironment();
   t.after(() => {
     for (const [key, value] of Object.entries(original)) {
       if (value === undefined) delete process.env[key];
@@ -266,9 +321,13 @@ test('native module restores scoped process environment after success, rejection
   });
   process.env.ELECTRON_RUN_AS_NODE = '1';
   delete process.env.CYPRESS_SCREENSHOTS_FOLDER;
-  process.env.CYPRESS_DOWNLOADS_FOLDER = 'custom-downloads';
-  const before = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
-  for (const outcome of ['pass', 'skip', 'throw']) {
+  process.env.CYPRESS_DOWNLOADS_FOLDER = downloads;
+  return captureEvidenceEnvironment();
+}
+
+for (const outcome of ['pass', 'skip', 'throw']) {
+  test(`native module restores scoped environment after ${outcome}`, async (t) => {
+    const before = controlledEvidenceEnvironment(t, 'custom-downloads');
     const execute = runCypressProof(
       {
         run: async () => {
@@ -291,9 +350,9 @@ test('native module restores scoped process environment after success, rejection
         execute,
         outcome === 'skip' ? /Cypress proof/ : /^Error: Cypress native execution failed$/
       );
-    assert.deepEqual(Object.fromEntries(keys.map((key) => [key, process.env[key]])), before);
-  }
-});
+    assert.deepEqual(captureEvidenceEnvironment(), before);
+  });
+}
 
 test('native Cypress runner uses a Windows shell for pnpm command shims', () => {
   assert.deepEqual(buildSpawnOptions({ cwd: 'apps/web' }, 'win32'), {
@@ -312,7 +371,8 @@ test('native Cypress runner uses a Windows shell for pnpm command shims', () => 
 test('native Cypress runner delegates Windows command and preview ownership to the shared process gateway', async () => {
   const fixture = runnerFixture();
   const spawnOwned = fixture.deps.spawnLiveProofProcess;
-  fixture.deps.spawnLiveProofProcess = (name, command, args, options, dependencies) => {
+  fixture.deps.spawnLiveProofProcess = (...call) => {
+    const [name, command, args, options, dependencies] = call;
     assert.equal(command, 'pnpm.cmd');
     assert.deepEqual(args, name === 'native-web-build' ? ['build:e2e'] : ['preview:e2e']);
     assert.equal(options.shell, true);
@@ -441,28 +501,33 @@ test('native run observes early preview exit and spawn rejection without waiting
   }
 });
 
-test('native run never cleans an unowned preview on build, stale preview or synchronous spawn failure', async () => {
-  for (const phase of ['build', 'stale', 'spawn']) {
-    const fixture = runnerFixture();
-    const failure = new Error('spawn failed synchronously');
-    if (phase === 'build') fixture.build.completion = Promise.resolve({ code: 17, signal: null });
-    if (phase === 'stale') fixture.deps.isPreviewReachable = async () => true;
-    if (phase === 'spawn') {
-      const spawnOwned = fixture.deps.spawnLiveProofProcess;
-      fixture.deps.spawnLiveProofProcess = (name, ...args) => {
-        if (name === 'native-web-preview') throw failure;
-        return spawnOwned(name, ...args);
-      };
-    }
-    if (phase === 'build') assert.equal(await runWebCypressNative({}, fixture.deps), 17);
-    else
-      await assert.rejects(
-        runWebCypressNative({}, fixture.deps),
-        phase === 'spawn' ? (error) => error === failure : /already responds/
-      );
-    assert.equal(fixture.events.includes('stop'), false);
-    assert.deepEqual(fixture.messages, []);
-  }
+test('native run never cleans an unowned preview after build failure', async () => {
+  const fixture = runnerFixture();
+  fixture.build.completion = Promise.resolve({ code: 17, signal: null });
+  assert.equal(await runWebCypressNative({}, fixture.deps), 17);
+  assert.equal(fixture.events.includes('stop'), false);
+  assert.deepEqual(fixture.messages, []);
+});
+
+test('native run never cleans a stale preview', async () => {
+  const fixture = runnerFixture();
+  fixture.deps.isPreviewReachable = async () => true;
+  await assert.rejects(runWebCypressNative({}, fixture.deps), /already responds/);
+  assert.equal(fixture.events.includes('stop'), false);
+  assert.deepEqual(fixture.messages, []);
+});
+
+test('native run never cleans a preview when its spawn fails synchronously', async () => {
+  const fixture = runnerFixture();
+  const failure = new Error('spawn failed synchronously');
+  const spawnOwned = fixture.deps.spawnLiveProofProcess;
+  fixture.deps.spawnLiveProofProcess = (name, ...args) => {
+    if (name === 'native-web-preview') throw failure;
+    return spawnOwned(name, ...args);
+  };
+  await assert.rejects(runWebCypressNative({}, fixture.deps), (error) => error === failure);
+  assert.equal(fixture.events.includes('stop'), false);
+  assert.deepEqual(fixture.messages, []);
 });
 
 test('native run cancellation retires owned preview and cannot publish late browser acceptance', async () => {
@@ -488,14 +553,21 @@ test('native run cancellation retires owned preview and cannot publish late brow
 });
 
 test('native browser cooperates with an inherited deadline without accepting a late result', async (t) => {
-  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1000 });
+  let now = 1000;
+  let expire;
+  t.mock.method(Date, 'now', () => now);
+  t.mock.method(globalThis, 'setTimeout', (callback, delay) => {
+    assert.equal(delay, 10);
+    expire = callback;
+  });
   const pending = deferred();
   const fixture = runnerFixture(undefined, () => pending.promise);
   const run = runWebCypressNative({ env: { DVT_VALIDATION_DEADLINE_MS: '1010' } }, fixture.deps);
   const rejected = assert.rejects(run, { exitCode: 124 });
   await nextTurn();
   assert.ok(fixture.events.includes('run'));
-  t.mock.timers.tick(10);
+  now += 10;
+  expire();
   await rejected;
   assert.equal(fixture.events.at(-1), 'stop');
   pending.resolve(proof());
@@ -504,23 +576,7 @@ test('native browser cooperates with an inherited deadline without accepting a l
 });
 
 test('native cancellation restores scoped environment immediately and late browser completion cannot overwrite it', async (t) => {
-  const keys = [
-    'ELECTRON_RUN_AS_NODE',
-    'CYPRESS_SCREENSHOTS_FOLDER',
-    'CYPRESS_DOWNLOADS_FOLDER',
-    'CYPRESS_VIDEOS_FOLDER',
-  ];
-  const original = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
-  t.after(() => {
-    for (const [key, value] of Object.entries(original)) {
-      if (value === undefined) delete process.env[key];
-      else process.env[key] = value;
-    }
-  });
-  process.env.ELECTRON_RUN_AS_NODE = '1';
-  delete process.env.CYPRESS_SCREENSHOTS_FOLDER;
-  process.env.CYPRESS_DOWNLOADS_FOLDER = 'before-cancellation';
-  const before = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
+  const before = controlledEvidenceEnvironment(t, 'before-cancellation');
   const pending = deferred();
   const fixture = runnerFixture(undefined, () => pending.promise);
   let browserSignal;
@@ -537,12 +593,12 @@ test('native cancellation restores scoped environment immediately and late brows
     controller.abort(reason);
     await assertion;
     assert.equal(getEventListeners(browserSignal, 'abort').length, 0);
-    assert.deepEqual(Object.fromEntries(keys.map((key) => [key, process.env[key]])), before);
-    for (const key of keys) process.env[key] = `new-owner:${key}`;
-    const after = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
+    assert.deepEqual(captureEvidenceEnvironment(), before);
+    for (const key of evidenceEnvironmentKeys) process.env[key] = `new-owner:${key}`;
+    const after = captureEvidenceEnvironment();
     pending.resolve(proof());
     await nextTurn();
-    assert.deepEqual(Object.fromEntries(keys.map((key) => [key, process.env[key]])), after);
+    assert.deepEqual(captureEvidenceEnvironment(), after);
     assert.deepEqual(fixture.messages, []);
   } finally {
     pending.resolve(proof());

@@ -168,17 +168,28 @@ it('preserves explicit unpartitioned policy requests', () => {
 });
 
 it.each([1, 2, WEB_CYPRESS_SPECS.controlled.length])(
-  'executes all %s local controlled consumers once through the existing sequential partitions',
+  'executes all %s local controlled consumers through one native browser command',
   (count) => {
     const files = WEB_CYPRESS_SPECS.controlled.slice(0, count);
     const command = resolveWebCypressChangedPlan(files).commands[0]!;
-    const expected = [1, 2, 3]
+    const batches = [1, 2, 3]
       .map((index) => selectWebCypressShard(command, { index, count: 3 }))
       .filter((entry) => entry !== undefined);
+    const batchArguments = batches.map(
+      (entry) =>
+        `--spec-batch ${entry.specPaths.map((path) => path.slice('apps/web/'.length)).join(',')}`
+    );
+    const expected =
+      count === 1
+        ? command
+        : {
+            ...command,
+            command: `pnpm run test:e2e:native --browser chrome ${batchArguments.join(' ')}`,
+          };
     const output = vi.spyOn(process.stdout, 'write').mockReturnValue(true);
     main(['--plan', '--files', ...files]);
     const plan = JSON.parse(String(output.mock.calls[0]![0]));
-    expect(plan.browserCommands).toEqual(expected);
+    expect(plan.browserCommands).toEqual([expected]);
     expect(spawnSync).not.toHaveBeenCalled();
     main(['--files', ...files]);
     const executed = vi
@@ -187,8 +198,9 @@ it.each([1, 2, WEB_CYPRESS_SPECS.controlled.length])(
         ([command]) =>
           typeof command === 'string' && command.startsWith('pnpm run test:e2e:native ')
       );
-    expect(executed.map(([command]) => command)).toEqual(expected.map((entry) => entry.command));
-    expect(new Set(expected.flatMap((entry) => entry.specPaths))).toEqual(new Set(files));
+    expect(executed.map(([command]) => command)).toEqual([expected.command]);
+    expect(batches.flatMap((entry) => entry.specPaths)).toHaveLength(files.length);
+    expect(new Set(batches.flatMap((entry) => entry.specPaths))).toEqual(new Set(files));
   }
 );
 

@@ -1,15 +1,14 @@
 import { createSourceDocument, createSourcePlan } from './canvasSourceDocument';
 
 /** Initial JOIN construction from typed source occurrences; no fixture-specific product schema. */
-import { create, equals } from '@bufbuild/protobuf';
+import { create } from '@bufbuild/protobuf';
 import {
   JoinRel_JoinType,
   RelSchema,
 } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
-import { TypeSchema } from '@buf/substrait_substrait.bufbuild_es/substrait/type_pb.js';
 import { allocateDvtRelationId, allocateDvtFieldId } from '@dvt/contracts';
 import { type SubstraitDocument } from '@dvt/substrait-analysis';
-import { hasSameConnectionRef } from '@dvt/postgres-projection';
+import { hasSameConnectionRef, postgresOutputType } from '@dvt/postgres-projection';
 import {
   createSourceRelation,
   sourceFieldType,
@@ -50,10 +49,12 @@ export function createSourceJoin(
   ];
   if (ordinals.some((ordinal) => ordinal < 0))
     throw new Error('Predicate field is outside its input.');
-  const types = [args.left, args.right].map((input, side) =>
-    sourceFieldType(input.fieldTypes?.[ordinals[side]!] ?? 'string', true)
-  );
-  if (!equals(TypeSchema, types[0]!, types[1]!))
+  const types = inputs.map(({ relation }, side) => {
+    const read = relation.relType;
+    const type = read.case === 'read' && read.value.baseSchema?.struct?.types[ordinals[side]!];
+    return type ? postgresOutputType(type) : null;
+  });
+  if (types[0] == null || types[0] !== types[1])
     throw new Error('JOIN comparison input types differ.');
   const plan = createSourcePlan();
   const functionReference = dvtSubstraitExpression.ensureScalarFunction(

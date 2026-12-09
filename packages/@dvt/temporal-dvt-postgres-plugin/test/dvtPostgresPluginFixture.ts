@@ -42,6 +42,7 @@ export function buildDvtWorkload(): DvtOperationalRunWorkloadV1 {
       toolIdentity: DVT_POSTGRES_PROJECT_REL_TOOL_IDENTITY,
       semanticPlanSha256: SHA.semantic,
       schemaDigestSha256: SHA.schema,
+      sourceSchemas: [],
       artifact: {
         artifactKind: 'compiled-sql',
         sha256: SHA.artifact,

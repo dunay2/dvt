@@ -24,6 +24,7 @@ const en = {
       'The JOIN could not be reconfigured. Check that both inputs are available, use the same connection and have compatible fields.',
   },
   stagedAnalysis: {
+    'choose-join-fields': 'Select the left and right columns to use in the JOIN condition.',
     'incompatible-fields':
       'The editor found no comparable columns in these inputs. Use the same key with a supported type on both sides or connect a different input with a compatible key. You can save the draft with this JOIN still pending.',
     'invalid-inputs':
@@ -242,6 +243,7 @@ const es: typeof en = {
       'No se pudo reconfigurar el JOIN. Comprueba que ambas entradas estén disponibles, usen la misma conexión y tengan campos compatibles.',
   },
   stagedAnalysis: {
+    'choose-join-fields': 'Elige las columnas izquierda y derecha para la condición del JOIN.',
     'incompatible-fields':
       'El editor no encuentra columnas que pueda comparar entre estas entradas. Usa la misma clave con un tipo admitido en ambos lados o conecta otra fuente con una clave compatible. Puedes guardar el borrador con el JOIN pendiente.',
     'invalid-inputs':

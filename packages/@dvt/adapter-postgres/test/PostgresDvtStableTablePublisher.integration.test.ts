@@ -98,6 +98,51 @@ describeIfPg('PostgresDvtStableTablePublisher integration', () => {
     }
   });
 
+  it('rejects source type drift before a cast can truncate the publication', async () => {
+    const relation = 'orders_source_drift';
+    const source = `${quoteIdentifier(schema)}.typed_source`;
+    const reference = `${quoteIdentifier(schema)}.reference_source`;
+    const capability = new PostgresDvtPublicationCapability({ connectionString });
+    const sql = `SELECT 1::bigint AS order_id, s.country::varchar(2)::text AS country
+      FROM ${source} s CROSS JOIN ${reference} r WHERE r.country = 'ES'`;
+    const sourceSchemas = [
+      {
+        schema,
+        table: 'typed_source',
+        columns: [{ name: 'country', postgresType: 'character varying(2)' }],
+      },
+      {
+        schema,
+        table: 'reference_source',
+        columns: [{ name: 'country', postgresType: 'text' }],
+      },
+    ];
+    const first = { ...input(relation, 'a', null, sql), sourceSchemas };
+    try {
+      await client.query(`CREATE TABLE ${source} (country varchar(2), unused integer)`);
+      await client.query(`INSERT INTO ${source} (country) VALUES ('ES')`);
+      await client.query(`CREATE TABLE ${reference} (country text)`);
+      await client.query(`INSERT INTO ${reference} (country) VALUES ('ES')`);
+      await capability.publish(first);
+      await client.query(`ALTER TABLE ${source} ALTER COLUMN unused TYPE bigint`);
+      const second = { ...input(relation, 'b', first.publicationToken, sql), sourceSchemas };
+      await expect(capability.publish(second)).resolves.toMatchObject({ rowsWritten: 1 });
+      await client.query(`ALTER TABLE ${source} ALTER COLUMN country TYPE text`);
+      await client.query(`UPDATE ${source} SET country = 'Africa/Abidjan'`);
+      const third = { ...input(relation, 'c', second.publicationToken, sql), sourceSchemas };
+      await expect(capability.publish(third)).rejects.toMatchObject({
+        code: POSTGRES_DVT_PUBLICATION_ERROR_CODE.sourceSchemaMismatch,
+        message: expect.stringContaining('country: expected character varying(2), found text'),
+      });
+      const previous = await client.query(
+        `SELECT country FROM ${quoteIdentifier(schema)}.${quoteIdentifier(relation)}`
+      );
+      expect(previous.rows).toEqual([{ country: 'ES' }]);
+    } finally {
+      await capability.close();
+    }
+  });
+
   it('rejects stale and unmanaged targets without mutating them', async () => {
     const capability = new PostgresDvtPublicationCapability({ connectionString });
     const managedRelation = 'orders_stale';
@@ -148,6 +193,7 @@ function input(
       relation,
     },
     expectedSchemaDigestSha256: schemaDigest,
+    sourceSchemas: [],
     publicationToken: tokenCharacter.repeat(64),
     expectedPredecessorToken,
   };

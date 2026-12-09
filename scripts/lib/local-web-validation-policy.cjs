@@ -18,6 +18,7 @@ const NATIVE_RUNTIME_INPUTS = new Set([
   'scripts/live-proof-process.cjs',
   'scripts/live-proof-web-runtime.cjs',
   'tools/ci/run-web-cypress-native.mjs',
+  'tools/ci/native-cypress-proof-plan.mjs',
 ]);
 
 function webTestPhase(files, options = {}) {

@@ -120,6 +120,7 @@ function input(
       outputNodeId: 'transform-a',
       semanticPlanSha256: semantic.semanticPlan.sha256,
       schemaDigestSha256: 'd'.repeat(64),
+      sourceSchemas: [],
       connectionRef: CONNECTION,
       artifact: {
         artifactKind: 'compiled-sql',

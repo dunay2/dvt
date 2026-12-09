@@ -21,6 +21,8 @@ import { type CanvasColumnHandleIdentity } from './canvasColumnHandleIdentity';
 import { type CanvasColumnLineageEdgeData } from './canvasColumnLineageEdgeModel';
 import type { CanvasColumnAuthoringCommandRunner } from './useCanvasColumnAuthoringCommandRunner';
 import { useCanvasColumnConnectionHandlers } from './useCanvasColumnConnectionHandlers';
+import type { ObserveCanvasDbtOutput } from '../../ports/dbtSelectedModelAnalysis';
+import type { CanvasEdgeAdmissionRejection } from './canvasEdgeAdmissionTransaction';
 import {
   useCanvasEdgeCommandRunner,
   type CanvasEdgeCommandRunner,
@@ -63,10 +65,12 @@ function resolveVisibleDraftPluginPortMap(args: {
   return resolvedPortMap;
 }
 
-function notifyRejectedConnection(
-  rejection: Parameters<typeof formatCanvasConnectionRejection>[0]
-) {
-  toast.error(formatCanvasConnectionRejection(rejection));
+function notifyRejectedConnection(rejection: CanvasEdgeAdmissionRejection) {
+  const message =
+    rejection.code === 'dbt_output_unavailable'
+      ? canvasViewCopy.dependencyDbtOutputUnavailableMessage
+      : formatCanvasConnectionRejection(rejection);
+  toast.error(message);
 }
 
 function useCanvasConnectionCreationHandler({
@@ -119,11 +123,9 @@ function useCanvasEdgeReconnectHandler({
         return;
       }
 
-      edgeCommandRunner.reconnectEdge({
-        edge,
-        connection,
-        onNoop: notifyRejectedConnection,
-      });
+      void edgeCommandRunner
+        .reconnectEdge({ edge, connection, onNoop: notifyRejectedConnection })
+        .catch(() => toast.error(canvasViewCopy.dependencyCreationFailedMessage));
     },
     [canEditEdges, edgeCommandRunner]
   );
@@ -131,7 +133,8 @@ function useCanvasEdgeReconnectHandler({
 
 export function useCanvasEdgeAuthoringHandlers(
   { state, effects, policy }: UseCanvasEdgeAuthoringHandlersArgs,
-  columnAuthoringCommandRunner: CanvasColumnAuthoringCommandRunner
+  columnAuthoringCommandRunner: CanvasColumnAuthoringCommandRunner,
+  observeOutput?: ObserveCanvasDbtOutput
 ): UseCanvasEdgeAuthoringHandlersResult {
   const pluginPortMap = useMemo(
     () =>
@@ -146,6 +149,7 @@ export function useCanvasEdgeAuthoringHandlers(
     effects,
     pluginPortMap,
     canEditEdges: policy.canEditEdges,
+    observeOutput,
   });
   const columnMappingHandlers = useCanvasColumnConnectionHandlers(
     { state, effects, policy },

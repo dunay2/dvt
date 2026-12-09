@@ -32,6 +32,8 @@ function webPath(relative: string): string {
 }
 
 const additionalRevisitConsumers = [
+  resolve('cypress/e2e/canvas/canvas-date-ordering.cy.ts'),
+  resolve('cypress/e2e/canvas/canvas-integer-join.cy.ts'),
   resolve('cypress/e2e/canvas/canvas-relational-workbench-pending-join.cy.ts'),
   resolve('cypress/e2e/canvas/canvas-relational-workbench-removal.cy.ts'),
   resolve('cypress/e2e/canvas/canvas-relational-workbench-union.cy.ts'),

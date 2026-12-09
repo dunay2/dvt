@@ -3,29 +3,10 @@ import { getE2eApiCalls, waitForE2eApiCall } from '../e2eApiStub';
 import { pressNativeKey } from '../nativeKeyboard';
 import { assertNoSeriousAccessibilityViolations } from '../shellWorkbench/accessibilityAssertions';
 import { readProjectCode } from '../shellWorkbench/projectCodeReadback';
-import { E2E_WORKSPACE_SESSION, visitWithE2eWorkspaceSession } from '../workspaceSession';
+import { visitSpanishStartupCanvas } from '../startupReadiness';
+import { E2E_WORKSPACE_SESSION } from '../workspaceSession';
 
 import type { ScreenCompositionFixtureInput } from './scenario';
-
-function visitSpanishStartupCanvas(): void {
-  // Moving global navigation must preserve route-local commands and the existing workspace scope.
-  visitWithE2eWorkspaceSession('/canvas', {
-    onBeforeLoad(window) {
-      Object.defineProperty(window.navigator, 'language', {
-        configurable: true,
-        value: 'es-ES',
-      });
-      Object.defineProperty(window.navigator, 'languages', {
-        configurable: true,
-        value: ['es-ES'],
-      });
-      window.localStorage.removeItem('dvt-web-application-language');
-      window.document.documentElement.lang = 'es-ES';
-    },
-  });
-
-  waitForE2eApiCall('/workspace/graph/draft', 'GET');
-}
 
 function assertRouteLocalStartupChrome(): void {
   cy.get('[data-slot="app-shell-left-navigation"]').should('be.visible');

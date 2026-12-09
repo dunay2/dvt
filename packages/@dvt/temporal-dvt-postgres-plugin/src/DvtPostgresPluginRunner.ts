@@ -66,36 +66,7 @@ export class DvtPostgresPluginRunner implements DvtPostgresPluginRunnerPort {
     const startedAt = this.now();
     const artifact = input.config.targetProjection.artifact;
     const sql = decodeSql(await readSqlArtifact(this.sqlArtifactReader, artifact, signal));
-    const connectionString = await this.options.credentialResolver.resolveCredential(
-      input.pluginContext.credentialRef
-    );
-    if (connectionString === null) reject('DVT_POSTGRES_CREDENTIAL_UNAVAILABLE');
-    assertNotAborted(signal);
-
-    const capability = this.publicationCapabilityFactory(connectionString);
-    let published: PostgresDvtStableTablePublishResult;
-    try {
-      published = await capability.publish({
-        sql,
-        target: publication.target,
-        expectedSchemaDigestSha256: input.config.targetProjection.schemaDigestSha256,
-        publicationToken: input.pluginContext.publicationToken,
-        expectedPredecessorToken:
-          input.pluginContext.expectedPredecessorToken === 'absent'
-            ? null
-            : input.pluginContext.expectedPredecessorToken,
-        ...(signal === undefined ? {} : { signal }),
-      });
-    } catch (error) {
-      if (error instanceof PostgresDvtPublicationRejectedError) reject(error.code);
-      throw error;
-    } finally {
-      try {
-        await capability.close();
-      } catch (cleanupError) {
-        this.options.onCleanupFailure?.(cleanupError);
-      }
-    }
+    const published = await this.publishProjection(input, publication.target, sql, signal);
     const completedAt = this.now();
     const semantic = input.config.semantics[0];
     if (semantic === undefined) reject('DVT_SEMANTIC_REFERENCE_REQUIRED');
@@ -140,6 +111,46 @@ export class DvtPostgresPluginRunner implements DvtPostgresPluginRunnerPort {
         durationMs: Math.max(0, completedAt.getTime() - startedAt.getTime()),
       }),
     };
+  }
+
+  private async publishProjection(
+    input: DvtPostgresPluginExecutionInput,
+    target: ReturnType<typeof resolveDvtPostgresPublication>['target'],
+    sql: string,
+    signal: globalThis.AbortSignal | undefined
+  ): Promise<PostgresDvtStableTablePublishResult> {
+    const connectionString = await this.options.credentialResolver.resolveCredential(
+      input.pluginContext.credentialRef
+    );
+    if (connectionString === null) reject('DVT_POSTGRES_CREDENTIAL_UNAVAILABLE');
+    assertNotAborted(signal);
+
+    const capability = this.publicationCapabilityFactory(connectionString);
+
+    try {
+      return await capability.publish({
+        sql,
+        target,
+        expectedSchemaDigestSha256: input.config.targetProjection.schemaDigestSha256,
+        sourceSchemas: input.config.targetProjection.sourceSchemas,
+        publicationToken: input.pluginContext.publicationToken,
+        expectedPredecessorToken:
+          input.pluginContext.expectedPredecessorToken === 'absent'
+            ? null
+            : input.pluginContext.expectedPredecessorToken,
+        ...(signal === undefined ? {} : { signal }),
+      });
+    } catch (error) {
+      if (error instanceof PostgresDvtPublicationRejectedError)
+        throw new DvtPostgresExecutionRejectedError(error.code, error.message);
+      throw error;
+    } finally {
+      try {
+        await capability.close();
+      } catch (cleanupError) {
+        this.options.onCleanupFailure?.(cleanupError);
+      }
+    }
   }
 }
 

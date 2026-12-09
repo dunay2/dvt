@@ -1,6 +1,6 @@
 /** Adapt authorized physical/native publications to the SQL input namespace. */
 import { ConnectedSourceRefSchema, type WorkspaceGraphAuthoringNode } from '@dvt/contracts';
-import { resolvePostgresSourceDataType, sourceFieldType } from '@dvt/postgres-projection';
+import { postgresOutputType, resolvePostgresFieldType } from '@dvt/postgres-projection';
 import {
   deriveSubstraitSchemas,
   isSchemaTypeNullable,
@@ -27,10 +27,17 @@ const physicalSourceSchema = z.object({
   columns: z.array(physicalColumnSchema),
 });
 
-function physicalSqlColumn({ name, type, nullable }: z.infer<typeof physicalColumnSchema>) {
+function physicalSqlColumn({
+  name,
+  type: declaration,
+  nullable,
+}: z.infer<typeof physicalColumnSchema>) {
   // Absent catalog nullability cannot authorize a typed operation.
-  const dataType = nullable == null || type == null ? null : resolvePostgresSourceDataType(type);
-  return { id: name, name, nullable, dataType, type: sourceFieldType(dataType, nullable ?? false) };
+  const type = resolvePostgresFieldType(
+    nullable == null ? '' : (declaration ?? ''),
+    nullable ?? false
+  );
+  return { id: name, name, nullable, dataType: postgresOutputType(type), type };
 }
 
 export function physicalModelSqlPublication(
@@ -91,7 +98,7 @@ export function producerModelSqlPublication(
     columns: columns.map((column) => ({
       id: column.id,
       name: column.name,
-      dataType: column.type.kind.case === 'unbound' ? null : (column.type.kind.case ?? null),
+      dataType: postgresOutputType(column.type),
       nullable: column.type.kind.case === 'unbound' ? null : isSchemaTypeNullable(column.type),
     })),
   };

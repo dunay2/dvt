@@ -14,6 +14,7 @@ import {
   KNOWN_STEP_KINDS,
   type ConnectionRef,
   type DvtOperationalWorkloadV1,
+  type DvtOperationalRunWorkloadV1,
   type DvtOperationalRejection,
   type GenericGraphSourceV1,
   type WorkspaceGraphAuthoringDraft,
@@ -27,6 +28,7 @@ import { resolveDvtWorkloadPublication } from './dvtWorkloadPublication.js';
 import { resolveDvtTerminalTransformClosure } from './resolveDvtTerminalTransformClosure.js';
 
 export type DvtTerminalTransformProjectionBinding = {
+  readonly sourceSchemas: DvtOperationalRunWorkloadV1['targetProjection']['sourceSchemas'];
   readonly outputNodeId: string;
   readonly semanticPlanSha256: string;
   readonly schemaDigestSha256?: string;
@@ -74,53 +76,7 @@ export class DvtOperationalWorkloadProjector {
         return { ok: false, ...DVT_REJECTIONS.runSchemaDigestRequired };
       }
 
-      const commonWorkload = {
-        schemaVersion: 'dvt-operational-workload.v1',
-        scope: input.scope,
-        graph: {
-          draftRevision: input.draftRevision,
-          canvasId: input.canvasId,
-          selectedNodeIds: [
-            ...closure.sources.map(({ node }) => node.id),
-            ...closure.transformNodes.map((node) => node.id),
-            ...(closure.sink === undefined ? [] : [closure.sink.id]),
-          ].sort(compareGraphIds),
-          selectedEdgeIds: closure.edges.map((edge) => edge.id).sort(compareGraphIds),
-        },
-        semantics: [
-          {
-            transformNodeId: closure.transform.id,
-            semanticPlanSha256: semanticDocument.semanticPlan.sha256,
-            profile: semanticDocument.profile,
-          },
-        ],
-        targetProjection: {
-          profileId: closure.profileId,
-          toolIdentity: DVT_POSTGRES_PROJECT_REL_TOOL_IDENTITY,
-          semanticPlanSha256: semanticDocument.semanticPlan.sha256,
-          artifact: projection.artifact,
-        },
-        connectionRef: closure.connectionRef,
-      };
-      let workloadInput: unknown;
-      if (publication === null) {
-        workloadInput = {
-          ...commonWorkload,
-          executionIntent: 'preview',
-          output: { kind: 'ephemeral-preview', nodeId: closure.transform.id },
-        };
-      } else {
-        workloadInput = {
-          ...commonWorkload,
-          executionIntent: 'run',
-          targetProjection: {
-            ...commonWorkload.targetProjection,
-            schemaDigestSha256: projection.schemaDigestSha256,
-          },
-          ...publication,
-        };
-      }
-      const workload = DvtOperationalWorkloadContractV1.schema.parse(workloadInput);
+      const workload = parseProjectedWorkload(input, closure, publication);
 
       return {
         ok: true,
@@ -143,4 +99,61 @@ export class DvtOperationalWorkloadProjector {
       return { ok: false, ...DVT_REJECTIONS.previewWorkloadProjectionFailed };
     }
   }
+}
+
+function parseProjectedWorkload(
+  input: DvtOperationalWorkloadProjectorInput,
+  closure: ReturnType<typeof resolveDvtTerminalTransformClosure>,
+  publication: Extract<ReturnType<typeof resolveDvtWorkloadPublication>, { ok: true }>['intent']
+): DvtOperationalWorkloadV1 {
+  const projection = input.targetProjection;
+  const semanticDocument = closure.semanticDocument;
+  const commonWorkload = {
+    schemaVersion: 'dvt-operational-workload.v1',
+    scope: input.scope,
+    graph: {
+      draftRevision: input.draftRevision,
+      canvasId: input.canvasId,
+      selectedNodeIds: [
+        ...closure.sources.map(({ node }) => node.id),
+        ...closure.transformNodes.map((node) => node.id),
+        ...(closure.sink === undefined ? [] : [closure.sink.id]),
+      ].sort(compareGraphIds),
+      selectedEdgeIds: closure.edges.map((edge) => edge.id).sort(compareGraphIds),
+    },
+    semantics: [
+      {
+        transformNodeId: closure.transform.id,
+        semanticPlanSha256: semanticDocument.semanticPlan.sha256,
+        profile: semanticDocument.profile,
+      },
+    ],
+    targetProjection: {
+      profileId: closure.profileId,
+      toolIdentity: DVT_POSTGRES_PROJECT_REL_TOOL_IDENTITY,
+      semanticPlanSha256: semanticDocument.semanticPlan.sha256,
+      artifact: projection.artifact,
+    },
+    connectionRef: closure.connectionRef,
+  };
+  let workloadInput: unknown;
+  if (publication === null) {
+    workloadInput = {
+      ...commonWorkload,
+      executionIntent: 'preview',
+      output: { kind: 'ephemeral-preview', nodeId: closure.transform.id },
+    };
+  } else {
+    workloadInput = {
+      ...commonWorkload,
+      executionIntent: 'run',
+      targetProjection: {
+        ...commonWorkload.targetProjection,
+        schemaDigestSha256: projection.schemaDigestSha256,
+        sourceSchemas: projection.sourceSchemas,
+      },
+      ...publication,
+    };
+  }
+  return DvtOperationalWorkloadContractV1.schema.parse(workloadInput);
 }

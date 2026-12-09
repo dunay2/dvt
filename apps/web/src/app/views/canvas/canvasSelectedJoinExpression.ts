@@ -2,7 +2,9 @@
 import { clone } from '@bufbuild/protobuf';
 import { PlanSchema, type Plan } from '@buf/substrait_substrait.bufbuild_es/substrait/plan_pb.js';
 import type { Expression } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
-import { SubstraitAnalysisError } from '@dvt/substrait-analysis';
+import { deriveExpressionSchema, SubstraitAnalysisError } from '@dvt/substrait-analysis';
+import { findAdmittedDvtSubstraitScalarFunction } from '@dvt/contracts';
+import { haveSamePostgresComparisonType, postgresOutputType } from '@dvt/postgres-projection';
 import type { JoinConditionField } from './canvasSelectedJoin';
 import {
   reduceDvtSubstraitJoinConditions,
@@ -11,7 +13,6 @@ import {
 } from './canvasDvtSubstraitJoinCondition';
 import {
   buildDvtSubstraitJoinOperandExpression,
-  resolveDvtSubstraitJoinOperandDataType,
   type DvtSubstraitJoinPredicateOperand,
 } from './canvasDvtSubstraitJoinOperand';
 import {
@@ -31,17 +32,23 @@ export function buildSelectedJoinExpression(
     identity: Readonly<{ urn: string; name: string }>,
     operands: readonly Expression[],
     nullable = true
-  ) =>
-    dvtSubstraitExpression.scalarFunction({
+  ) => {
+    if (!findAdmittedDvtSubstraitScalarFunction(identity))
+      throw new SubstraitAnalysisError(
+        'invalid_binding',
+        'Predicate is outside the admitted Model profile.',
+        selected.relationId
+      );
+    return dvtSubstraitExpression.scalarFunction({
       functionReference: dvtSubstraitExpression.ensureScalarFunction(plan, identity).functionAnchor,
       arguments: operands,
       outputType: sourceFieldType('bool', nullable),
     });
-  const typeOf = (operand: DvtSubstraitJoinPredicateOperand) =>
-    resolveDvtSubstraitJoinOperandDataType(
-      operand,
-      (field) => fields.get(field.sourceFieldId)?.dataType ?? null
-    );
+  };
+  const typeOf = (operand: DvtSubstraitJoinPredicateOperand) => {
+    if (operand.kind === 'field') return fields.get(operand.sourceFieldId)?.type;
+    return deriveExpressionSchema(expressionOf(operand), []).type;
+  };
   const expressionOf = (operand: DvtSubstraitJoinPredicateOperand) =>
     buildDvtSubstraitJoinOperandExpression({
       operand,
@@ -61,7 +68,11 @@ export function buildSelectedJoinExpression(
     comparison: (condition) => {
       const nullable = !isDvtSubstraitJoinNullCondition(condition);
       const left = typeOf(condition.left);
-      if (left == null || (nullable && left !== typeOf(condition.right!)))
+      const right = nullable ? typeOf(condition.right!) : undefined;
+      const compatible =
+        left != null &&
+        (nullable ? haveSamePostgresComparisonType(left, right) : postgresOutputType(left) != null);
+      if (!compatible)
         throw new SubstraitAnalysisError(
           'invalid_binding',
           'Predicate operands must have compatible types in the selected input scope.',

@@ -16,7 +16,10 @@ import {
   resolveCanvasEdgeReconnectTransaction,
 } from './canvasEdgeAdmissionTransaction';
 import { projectCanvasNodePresentationTruth } from './canvasNodePresentationProjection';
-import { projectCanvasRelationalTree } from './canvasRelationalTreeProjection';
+import {
+  projectCanvasRelationalTree,
+  type CanvasRelationalTreeProjection,
+} from './canvasRelationalTreeProjection';
 import { resolveCanvasSubstraitGraphBindings } from './canvasSubstraitGraphBindings';
 import { readDvtTransformAuthoringAuthority } from './canvasDvtTransformAuthoringAuthority';
 import {
@@ -31,16 +34,24 @@ import { createSourceDocument } from './canvasSourceDocument';
 import { createCanvasRelationalAnalysisReader } from './canvasRelationalAnalysisMemo';
 import { setDvtSourceOutputIncluded } from './canvasDvtSourceSemanticAuthoring';
 
-function scenario(): { model: CanonicalNode; nodes: CanonicalNode[]; draft: CanvasDraftSession } {
+function scenario(): {
+  model: CanonicalNode;
+  nodes: [CanonicalNode, CanonicalNode, CanonicalNode];
+  draft: CanvasDraftSession;
+} {
   const client = graphSource('client');
   client.metadata = {
     ...client.metadata,
-    columns: ['client_id', 'country'].map((name) => ({ name, type: 'string' })),
+    columns: ['client_id', 'country'].map((name) => ({ name, type: 'string', nullable: true })),
   };
   const orders = graphSource('orders');
   orders.metadata = {
     ...orders.metadata,
-    columns: ['order_id', 'client_id', 'product'].map((name) => ({ name, type: 'string' })),
+    columns: ['order_id', 'client_id', 'product'].map((name) => ({
+      name,
+      type: 'string',
+      nullable: true,
+    })),
   };
   const source = resolveDvtSubstraitProjectionSource(client)!;
   const model = applyDvtSubstraitSemanticDocument(
@@ -53,7 +64,7 @@ function scenario(): { model: CanonicalNode; nodes: CanonicalNode[]; draft: Canv
       })
     )
   );
-  const nodes = [client, orders, model];
+  const nodes: [CanonicalNode, CanonicalNode, CanonicalNode] = [client, orders, model];
   const draft: CanvasDraftSession = {
     syncState: 'editing',
     baseline: { record: null },
@@ -71,7 +82,7 @@ function scenario(): { model: CanonicalNode; nodes: CanonicalNode[]; draft: Canv
 describe('connection preserves authored output', () => {
   it('keeps the tree inspectable when Source withdraws a field still named by a saved binding', () => {
     const { model, nodes } = scenario();
-    const result = setDvtSourceOutputIncluded(nodes[0]!, 'client_id', false);
+    const result = setDvtSourceOutputIncluded(nodes[0], 'client_id', false);
     if (result.outcome !== 'applied') throw new Error('Expected source publication update');
     const edges = [
       {
@@ -87,17 +98,13 @@ describe('connection preserves authored output', () => {
       },
     ];
     const before = structuredClone(edges);
-    const tree = projectCanvasRelationalTree({
+    const tree = inspectTree({
       node: model,
-      nodes: [result.node, nodes[1]!, model],
+      nodes: [result.node, nodes[1], model],
       edges,
     });
-    expect(tree.ok).toBe(true);
-    if (!tree.ok) throw new Error('Expected inspectable withdrawn field');
-    expect(tree.projection.root.output.fields).toEqual([]);
-    expect(tree.projection.root.unavailableFields?.map((field) => field.displayName)).toEqual([
-      'id_cliente',
-    ]);
+    expect(tree.root.output.fields).toEqual([]);
+    expect(tree.root.unavailableFields).toMatchObject([{ displayName: 'id_cliente' }]);
     expect(edges).toEqual(before);
   });
   it('recomputes a retained document when only persisted Input bindings change and recovers on reconnection', () => {
@@ -146,14 +153,10 @@ describe('connection preserves authored output', () => {
         },
       ],
     };
-    const tree = projectCanvasRelationalTree(graph);
-    expect(tree.ok).toBe(true);
-    if (!tree.ok) throw new Error('Expected inspectable retained document');
-    expect(tree.projection.root.output.fields).toEqual([]);
-    expect(tree.projection.root.unavailableFields?.map((field) => field.displayName)).toEqual([
-      'id_cliente',
-    ]);
-    expect(tree.projection.root.projectionSummary?.passthroughFieldCount).toBe(0);
+    const tree = inspectTree(graph);
+    expect(tree.root.output.fields).toEqual([]);
+    expect(tree.root.unavailableFields).toMatchObject([{ displayName: 'id_cliente' }]);
+    expect(tree.root.projectionSummary).toMatchObject({ passthroughFieldCount: 0 });
     const truth = await projectCanvasNodePresentationTruth(graph);
     expect(truth.columns.visible.filter((field) => field.selected !== false)).toEqual([]);
     expect(model).toEqual(before);
@@ -182,15 +185,13 @@ describe('connection preserves authored output', () => {
     const graph = { node: connected!, nodes: [...nodes, connected!], edges };
     const truth = await projectCanvasNodePresentationTruth(graph);
     expect(truth.columns.inherited.map((column) => column.name)).toEqual(['id_cliente']);
-    const tree = projectCanvasRelationalTree(graph);
-    expect(tree.ok).toBe(true);
-    if (!tree.ok) throw new Error('Expected a consumer tree');
-    const operations = (node: typeof tree.projection.root): string[] => [
+    const tree = inspectTree(graph);
+    const operations = (node: typeof tree.root): string[] => [
       node.operator,
       ...node.children.flatMap((child) => operations(child.node)),
     ];
-    expect(operations(tree.projection.root)).toEqual(['read']);
-    expect(tree.projection.root.displayName).toBe(producer.name);
+    expect(operations(tree.root)).toEqual(['read']);
+    expect(tree.root.displayName).toBe(producer.name);
   });
   it('does not borrow another field identity through a shared column name', () => {
     const columns = projectInteractiveCanvasColumns(
@@ -231,7 +232,7 @@ describe('connection preserves authored output', () => {
         model,
         encodeDvtSubstraitSemanticDocument(document)
       );
-      const graph = { node: composed, nodes: [nodes[0]!, nodes[1]!, composed], edges };
+      const graph = { node: composed, nodes: [nodes[0], nodes[1], composed], edges };
       const truth = await projectCanvasNodePresentationTruth(graph);
       expect(truth.columns.declared.map((column) => column.name)).toEqual([
         'id_cliente',
@@ -248,56 +249,75 @@ describe('connection preserves authored output', () => {
       analysis.dispose();
     }
   });
-  it.each(['additional', 'replacement', 'reconnect'] as const)(
-    '%s dependency does not restore excluded fields or replace aliases',
-    async (intent) => {
+  it.each([
+    { intent: 'additional', preservesClient: true, replacesEdges: false, outcome: 'created' },
+    { intent: 'replacement', preservesClient: false, replacesEdges: true, outcome: 'created' },
+    { intent: 'reconnect', preservesClient: false, replacesEdges: false, outcome: 'reconnected' },
+  ])(
+    '$intent dependency does not restore excluded fields or replace aliases',
+    async ({ preservesClient, replacesEdges, outcome }) => {
       const { model, nodes, draft } = scenario();
       const edge = { id: 'client-model', source: 'client', target: 'model' };
       const args = {
-        draftSession:
-          intent === 'replacement' ? canvasGraphLifecycle.edge.replaceVisible(draft, []) : draft,
+        draftSession: replacesEdges ? canvasGraphLifecycle.edge.replaceVisible(draft, []) : draft,
         canonicalNodesById: new Map(nodes.map((node) => [node.id, node])),
-        edges: intent === 'replacement' ? [] : [edge],
+        edges: replacesEdges ? [] : [edge],
         pluginPortMap: getPluginPortMap(),
         connection: { source: 'orders', target: 'model', sourceHandle: null, targetHandle: null },
       };
-      const result =
-        intent === 'reconnect'
-          ? resolveCanvasEdgeReconnectTransaction({ ...args, edge })
-          : await resolveCanvasEdgeCreationTransaction(args);
-      expect(result.outcome).toBe(intent === 'reconnect' ? 'reconnected' : 'created');
+      const result = await (outcome === 'reconnected'
+        ? resolveCanvasEdgeReconnectTransaction({ ...args, edge })
+        : resolveCanvasEdgeCreationTransaction(args));
+      expect(result.outcome).toBe(outcome);
       if (result.outcome === 'noop') throw new Error('Expected admitted dependency');
       const after = result.draftSession.localNodeCatalog?.model ?? model;
-      expect(after.metadata?.transformAuthoring).toEqual(model.metadata?.transformAuthoring);
+      expect(after.metadata).toMatchObject({
+        transformAuthoring: readDvtTransformAuthoringAuthority(model),
+      });
       const graph = {
         node: after,
-        nodes: [nodes[0]!, nodes[1]!, after],
+        nodes: [nodes[0], nodes[1], after],
         edges: result.draftSession.workingSet.visibleEdges,
       };
       const truth = await projectCanvasNodePresentationTruth(graph);
-      expect(truth.columns.declared.map((column) => column.name)).toEqual(
-        intent === 'additional' ? ['id_cliente'] : []
-      );
-      expect(
-        truth.columns.inherited
-          .filter((column) => column.sourceNodeId === 'orders')
-          .map((column) => column.name)
-      ).toEqual(['order_id', 'client_id', 'product']);
-      expect(truth.relationalComposition?.state).toBe(
-        intent === 'additional' ? 'pending' : 'incomplete'
-      );
-      const tree = projectCanvasRelationalTree(graph);
-      expect(tree.ok).toBe(true);
-      if (!tree.ok) throw new Error('Expected inspectable incomplete draft');
-      if (intent !== 'additional')
-        expect(tree.projection.root.unavailableFields?.map((field) => field.displayName)).toEqual([
-          'id_cliente',
-        ]);
-      expect(tree.projection.inputs).toContainEqual(
-        expect.objectContaining({ sourceNodeId: 'orders', state: 'pending' })
-      );
-      if (intent !== 'additional')
-        expect(() => resolveCanvasSubstraitGraphBindings(graph)).toThrow();
+      expectPendingOrders(truth, preservesClient);
+      expectPendingOrdersTree(graph, preservesClient);
     }
   );
 });
+
+function expectPendingOrders(
+  truth: Awaited<ReturnType<typeof projectCanvasNodePresentationTruth>>,
+  preservesClient: boolean
+): void {
+  expect(truth.columns.declared.map((column) => column.name)).toEqual(
+    preservesClient ? ['id_cliente'] : []
+  );
+  expect(
+    truth.columns.inherited
+      .filter((column) => column.sourceNodeId === 'orders')
+      .map((column) => column.name)
+  ).toEqual(['order_id', 'client_id', 'product']);
+  expect(truth.relationalComposition?.state).toBe(preservesClient ? 'pending' : 'incomplete');
+}
+
+function expectPendingOrdersTree(
+  graph: Parameters<typeof projectCanvasRelationalTree>[0],
+  preservesClient: boolean
+): void {
+  const tree = inspectTree(graph);
+  expect(tree.inputs).toContainEqual(
+    expect.objectContaining({ sourceNodeId: 'orders', state: 'pending' })
+  );
+  if (preservesClient) return;
+  expect(tree.root.unavailableFields).toMatchObject([{ displayName: 'id_cliente' }]);
+  expect(() => resolveCanvasSubstraitGraphBindings(graph)).toThrow();
+}
+
+function inspectTree(
+  graph: Parameters<typeof projectCanvasRelationalTree>[0]
+): CanvasRelationalTreeProjection {
+  const result = projectCanvasRelationalTree(graph);
+  if (!result.ok) throw new Error('Expected an inspectable Canvas tree.');
+  return result.projection;
+}

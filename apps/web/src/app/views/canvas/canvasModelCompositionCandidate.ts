@@ -46,9 +46,7 @@ export function projectCanvasModelCopies(
             [
               ...args.nodes,
               ...pending.flatMap(({ copy }) =>
-                'linkedReference' in copy && copy.discovery != null
-                  ? [copy.discovery.definition, copy.node]
-                  : [copy.node]
+                'definition' in copy ? [copy.definition, copy.node] : [copy.node]
               ),
             ].map((node) => [node.id, node])
           ).values(),
@@ -134,7 +132,7 @@ export function admitCanvasModelCopiesToSession(
     const origin =
       session.localNodeCatalog?.[copy.sourceId] ??
       args.canonicalNodesById.get(copy.sourceId) ??
-      ('linkedReference' in copy ? copy.discovery?.definition : undefined);
+      ('definition' in copy ? copy.discovery?.definition : undefined);
     if (origin != null && !nodes.some((node) => node.id === origin.id)) nodes.push(origin);
     const candidate = prepareCanvasModelCompositionCandidate({
       ...args,
@@ -142,16 +140,8 @@ export function admitCanvasModelCopiesToSession(
       nodes,
       edges: canvasModelCompositionSessionEdges(session),
     });
-    if (
-      'linkedReference' in copy &&
-      copy.discovery != null &&
-      !args.canonicalNodesById.has(copy.sourceId) &&
-      session.localNodeCatalog?.[copy.sourceId] == null
-    )
-      session = canvasDraftSession.workingSet.updateNodeDefinition(
-        session,
-        copy.discovery.definition
-      );
+    if ('definition' in copy)
+      session = canvasDraftSession.workingSet.updateNodeDefinition(session, copy.definition);
     session = canvasDraftSession.workingSet.upsertNode(session, copy.node);
     session = canvasDraftSession.workingSet.replaceEdges(
       session,

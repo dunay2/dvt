@@ -27,22 +27,29 @@ function parseJoinLiteral(
   if (dataType === 'string') {
     return { kind: 'literal', literal: { dataType: 'string', value: rawValue } };
   }
-  if (dataType === 'bool') {
-    return rawValue === 'true' || rawValue === 'false'
-      ? { kind: 'literal', literal: { dataType: 'bool', value: rawValue === 'true' } }
-      : null;
-  }
+  if (dataType === 'bool') return booleanLiteral(rawValue);
   if (dataType === 'i64') {
     return /^-?\d+$/.test(rawValue)
       ? { kind: 'literal', literal: { dataType: 'i64', value: BigInt(rawValue) } }
       : null;
   }
-  if (dataType === 'fp64') {
-    const value = Number(rawValue);
-    return rawValue.trim().length > 0 && Number.isFinite(value)
-      ? { kind: 'literal', literal: { dataType: 'fp64', value } }
-      : null;
-  }
+  if (dataType === 'fp64') return floatingPointLiteral(rawValue);
+  return dataType === 'precisionTimestampTz' ? timestampLiteral(rawValue) : null;
+}
+
+function booleanLiteral(rawValue: string): DvtSubstraitJoinPredicateOperand | null {
+  if (rawValue !== 'true' && rawValue !== 'false') return null;
+  return { kind: 'literal', literal: { dataType: 'bool', value: rawValue === 'true' } };
+}
+
+function floatingPointLiteral(rawValue: string): DvtSubstraitJoinPredicateOperand | null {
+  const value = Number(rawValue);
+  return rawValue.trim().length > 0 && Number.isFinite(value)
+    ? { kind: 'literal', literal: { dataType: 'fp64', value } }
+    : null;
+}
+
+function timestampLiteral(rawValue: string): DvtSubstraitJoinPredicateOperand | null {
   const milliseconds = Date.parse(rawValue);
   return Number.isFinite(milliseconds)
     ? {

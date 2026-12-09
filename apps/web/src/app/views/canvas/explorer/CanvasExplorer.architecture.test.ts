@@ -1,3 +1,4 @@
+// @vitest-environment node
 /** Owned concern: the shared explorer stays a presentation component, not a second authoring rail. */
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';

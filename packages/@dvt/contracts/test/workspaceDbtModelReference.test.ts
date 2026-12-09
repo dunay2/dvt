@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
 import { TransformDataSampleResponseSchema } from '../src/contracts/canvas/TransformDataSample.v1.js';
-import { WorkspaceDbtModelReferenceSchema } from '../src/contracts/planner/WorkspaceDbtModelReference.v1.js';
+import {
+  hasSameDbtModelFieldDeclarations,
+  hasSameDbtModelOutput,
+  hasSameDbtModelOutputFields,
+  WorkspaceDbtModelReferenceSchema,
+} from '../src/contracts/planner/WorkspaceDbtModelReference.v1.js';
 import { WorkspaceGraphAuthoringNodeSchema } from '../src/contracts/planner/WorkspaceGraphAuthoringDraft.v1.js';
 
 const reference = {
@@ -17,6 +22,38 @@ const reference = {
   fields: [{ fieldId: 'assigned-client', name: 'client_id', dataType: 'text', nullable: true }],
 };
 describe('file-model reference identity', () => {
+  it('compares the complete declaration independently of placement IDs', () => {
+    const client = reference.fields[0]!;
+    const amount = { name: 'amount', dataType: 'numeric' };
+    const declared = [client, amount];
+    const placement = [{ ...client, fieldId: 'other' }, amount];
+    expect(hasSameDbtModelFieldDeclarations(declared, placement)).toBe(true);
+    for (const changed of [
+      [amount, client],
+      [client],
+      [...declared, amount],
+      [client, { ...amount, dataType: 'integer' }],
+    ]) {
+      expect(hasSameDbtModelFieldDeclarations(declared, changed)).toBe(false);
+    }
+  });
+  it('distinguishes matching physical fields across revisions from the same published output', () => {
+    const fields = [
+      { name: 'client_id', postgresType: 'text' },
+      { name: 'amount', postgresType: 'numeric(12,2)' },
+    ];
+    const observed = {
+      projectRevisionSha256: 'a'.repeat(64),
+      analysisSha256: 'b'.repeat(64),
+      fields,
+    };
+    const fresh = { ...observed, projectRevisionSha256: 'c'.repeat(64) };
+    expect(hasSameDbtModelOutputFields(observed, fresh)).toBe(true);
+    expect(hasSameDbtModelOutput(observed, fresh)).toBe(false);
+    expect(hasSameDbtModelOutputFields(observed, { ...fresh, fields: [...fields].reverse() })).toBe(
+      false
+    );
+  });
   it.each([
     { sql: 'select 1' },
     { config: { sql: 'select 1' } },

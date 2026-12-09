@@ -11,9 +11,11 @@ import {
 import type { Plan } from '@buf/substrait_substrait.bufbuild_es/substrait/plan_pb.js';
 import { Type_Nullability } from '@buf/substrait_substrait.bufbuild_es/substrait/type_pb.js';
 import { create } from '@bufbuild/protobuf';
+import { findAdmittedDvtSubstraitScalarFunction } from '@dvt/contracts';
 
-function registerFamily(plan: Plan, name: string): number {
-  const urn = 'extension:io.substrait:' + name;
+import { sourceError } from './context.js';
+
+function registerFamily(plan: Plan, urn: string): number {
   const existing = plan.extensionUrns.find((entry) => entry.urn === urn);
   if (existing != null) return existing.extensionUrnAnchor;
   const anchor = plan.extensionUrns.length + 1;
@@ -23,7 +25,10 @@ function registerFamily(plan: Plan, name: string): number {
 
 function registerFunction(plan: Plan, name: string): number {
   const family = ['and', 'or'].includes(name) ? 'functions_boolean' : 'functions_comparison';
-  const extensionUrnReference = registerFamily(plan, family);
+  const urn = `extension:io.substrait:${family}`;
+  if (!findAdmittedDvtSubstraitScalarFunction({ urn, name }))
+    return sourceError('unsupported_sql', 'Predicate is outside the admitted Model profile.');
+  const extensionUrnReference = registerFamily(plan, urn);
   for (const { mappingType } of plan.extensions) {
     if (mappingType.case !== 'extensionFunction') continue;
     const fn = mappingType.value;

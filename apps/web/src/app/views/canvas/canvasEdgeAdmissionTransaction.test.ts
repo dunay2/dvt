@@ -99,7 +99,7 @@ function resolveReconnectionToTransform(
 }
 
 function assertReconnectionToTransform(
-  transaction: ReturnType<typeof resolveCanvasEdgeReconnectTransaction>
+  transaction: Awaited<ReturnType<typeof resolveCanvasEdgeReconnectTransaction>>
 ): void {
   expect(transaction.outcome).toBe('reconnected');
   if (transaction.outcome !== 'reconnected') {
@@ -336,8 +336,8 @@ describe('canvasEdgeAdmissionTransaction', () => {
     expect(readInputsOutputs(sink.id)?.tableRows ?? []).toEqual([]);
   });
 
-  it('reconnects an edge with a stable edge identity and draft visible edges together', () => {
-    const transaction = resolveReconnectionToTransform('sink-node');
+  it('reconnects an edge with a stable edge identity and draft visible edges together', async () => {
+    const transaction = await resolveReconnectionToTransform('sink-node');
     assertReconnectionToTransform(transaction);
   });
 
@@ -370,7 +370,7 @@ describe('canvasEdgeAdmissionTransaction', () => {
       },
     };
 
-    const transaction = resolveCanvasEdgeReconnectTransaction({
+    const transaction = await resolveCanvasEdgeReconnectTransaction({
       canonicalNodesById,
       connection: {
         source: replacementSource.id,
@@ -415,8 +415,8 @@ describe('canvasEdgeAdmissionTransaction', () => {
     );
   });
 
-  it('keeps reconnecting to the same target idempotent instead of duplicating edges', () => {
-    const transaction = resolveReconnectionToTransform('transform-node');
+  it('keeps reconnecting to the same target idempotent instead of duplicating edges', async () => {
+    const transaction = await resolveReconnectionToTransform('transform-node');
     assertReconnectionToTransform(transaction);
   });
 });

@@ -1,3 +1,4 @@
+import { resolvePostgresInputDataType } from '@dvt/postgres-projection';
 import { sourceOperationFacts } from './canvasSourceOperationFacts';
 import { describe, expect, it } from 'vitest';
 
@@ -11,8 +12,9 @@ function input(args: {
   nodeId: string;
   connectionId?: string;
   provider?: 'postgres' | 'snowflake';
-  joinDataType?: CanvasDvtCompositionInput['fields'][number]['joinDataType'];
+  dataType?: string;
 }): CanvasDvtCompositionInput {
+  const dataType = args.dataType ?? 'text';
   return {
     nodeId: args.nodeId,
     schema: 'raw',
@@ -29,8 +31,8 @@ function input(args: {
     fields: [
       {
         name: 'id',
-        dataType: args.joinDataType == null ? 'text' : args.joinDataType,
-        joinDataType: args.joinDataType === undefined ? 'string' : args.joinDataType,
+        dataType,
+        joinDataType: resolvePostgresInputDataType(dataType),
       },
     ],
   };
@@ -55,45 +57,31 @@ function availability(args: {
 }
 
 describe('resolveCanvasRelationalOperationChoices', () => {
-  it('separates a pending JOIN predicate from an available schema-compatible UNION ALL', () => {
-    expect(availability({ unionAllAvailable: true })).toEqual({
-      inner_join: 'needs-predicate',
-      left_join: 'needs-predicate',
-      right_join: 'needs-predicate',
-      full_outer_join: 'needs-predicate',
-      left_semi_join: 'needs-predicate',
-      left_anti_join: 'needs-predicate',
-      right_semi_join: 'needs-predicate',
-      right_anti_join: 'needs-predicate',
-      cross_join: 'available',
-      union_all: 'available',
-      union_distinct: 'available',
-      intersect_distinct: 'available',
-      except_distinct: 'available',
-      intersect_all: 'available',
-      except_all: 'available',
-    });
-  });
-
-  it('reports schema alignment instead of offering an incompatible UNION ALL', () => {
-    expect(availability({})).toEqual({
-      inner_join: 'needs-predicate',
-      left_join: 'needs-predicate',
-      right_join: 'needs-predicate',
-      full_outer_join: 'needs-predicate',
-      left_semi_join: 'needs-predicate',
-      left_anti_join: 'needs-predicate',
-      right_semi_join: 'needs-predicate',
-      right_anti_join: 'needs-predicate',
-      cross_join: 'available',
-      union_all: 'needs-schema-alignment',
-      union_distinct: 'needs-schema-alignment',
-      intersect_distinct: 'needs-schema-alignment',
-      except_distinct: 'needs-schema-alignment',
-      intersect_all: 'needs-schema-alignment',
-      except_all: 'needs-schema-alignment',
-    });
-  });
+  it.each([
+    { aligned: true, setOperation: 'available' },
+    { aligned: false, setOperation: 'needs-schema-alignment' },
+  ])(
+    'requires a JOIN predicate when set operations are $setOperation',
+    ({ aligned, setOperation }) => {
+      expect(availability({ unionAllAvailable: aligned })).toEqual({
+        inner_join: 'needs-predicate',
+        left_join: 'needs-predicate',
+        right_join: 'needs-predicate',
+        full_outer_join: 'needs-predicate',
+        left_semi_join: 'needs-predicate',
+        left_anti_join: 'needs-predicate',
+        right_semi_join: 'needs-predicate',
+        right_anti_join: 'needs-predicate',
+        cross_join: 'available',
+        union_all: setOperation,
+        union_distinct: setOperation,
+        intersect_distinct: setOperation,
+        except_distinct: setOperation,
+        intersect_all: setOperation,
+        except_all: setOperation,
+      });
+    }
+  );
 
   it('offers INNER JOIN when a valid predicate proposal is already available', () => {
     expect(availability({ predicateAvailable: true }).inner_join).toBe('available');
@@ -137,8 +125,8 @@ describe('resolveCanvasRelationalOperationChoices', () => {
     expect(
       availability({
         inputs: [
-          input({ nodeId: 'orders', joinDataType: 'i64' }),
-          input({ nodeId: 'customers', joinDataType: 'i64' }),
+          input({ nodeId: 'orders', dataType: 'bigint' }),
+          input({ nodeId: 'customers', dataType: 'bigint' }),
         ],
       }).inner_join
     ).toBe('needs-predicate');
@@ -148,24 +136,24 @@ describe('resolveCanvasRelationalOperationChoices', () => {
     expect(
       availability({
         inputs: [
-          input({ nodeId: 'orders', joinDataType: null }),
-          input({ nodeId: 'customers', joinDataType: null }),
+          input({ nodeId: 'orders', dataType: 'jsonb' }),
+          input({ nodeId: 'customers', dataType: 'jsonb' }),
         ],
       }).inner_join
     ).toBe('semantically-unavailable');
     expect(
       availability({
         inputs: [
-          input({ nodeId: 'orders', joinDataType: null }),
-          input({ nodeId: 'customers', joinDataType: null }),
+          input({ nodeId: 'orders', dataType: 'jsonb' }),
+          input({ nodeId: 'customers', dataType: 'jsonb' }),
         ],
       }).cross_join
     ).toBe('semantically-unavailable');
     expect(
       availability({
         inputs: [
-          input({ nodeId: 'orders', joinDataType: 'i64' }),
-          input({ nodeId: 'customers', joinDataType: 'bool' }),
+          input({ nodeId: 'orders', dataType: 'bigint' }),
+          input({ nodeId: 'customers', dataType: 'boolean' }),
         ],
       }).inner_join
     ).toBe('semantically-unavailable');

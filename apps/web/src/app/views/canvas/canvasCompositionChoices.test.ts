@@ -31,7 +31,11 @@ describe('selected composition choices', () => {
       outputs: [{ slot: 0 }, { slot: 2 }],
     });
     const choices = (): ReturnType<typeof queryCompositionChoices> =>
-      queryCompositionChoices(session, root.binding.relationId, session.revision, false);
+      queryCompositionChoices(session, {
+        relationId: root.binding.relationId,
+        revision: session.revision,
+        readOnly: false,
+      });
     const selectable = (
       items: Awaited<ReturnType<typeof choices>>,
       operation: string
@@ -57,15 +61,16 @@ describe('selected composition choices', () => {
     session.receive(
       createSourceSet({ inputs: ['a', 'b', 'c'].map(source), targetNodeId: 'model' })
     );
-    const choices = await queryCompositionChoices(session, session.rootId, session.revision, false);
+    const query = { relationId: session.rootId, revision: session.revision, readOnly: false };
+    const choices = await queryCompositionChoices(session, query);
     expect(
       choices.filter((choice) => choice.selectable).map((choice) => choice.operation)
     ).toHaveLength(6);
     expect(choices.find((choice) => choice.operation === 'cross_join')?.selectable).toBe(false);
     const read = session.locate(session.rootId, session.revision).inputs[0]!;
-    expect(await queryCompositionChoices(session, read, session.revision, false)).toEqual([]);
+    expect(await queryCompositionChoices(session, { ...query, relationId: read })).toEqual([]);
     expect(
-      (await queryCompositionChoices(session, session.rootId, session.revision, true)).every(
+      (await queryCompositionChoices(session, { ...query, readOnly: true })).every(
         (choice) => !choice.selectable
       )
     ).toBe(true);

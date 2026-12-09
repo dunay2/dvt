@@ -13,10 +13,36 @@ import {
 } from './canvasRelationalTreeCatalogue';
 import { encodeDvtSubstraitSemanticDocument } from './canvasDvtSubstraitSemanticDocument';
 import { resolveCanvasPhysicalCompositionInput } from './canvasPhysicalCompositionInput';
+import { canvasInputSourceType } from './canvasSourceRelation';
 import { createPendingSourceOccurrence } from './relational-source-occurrence/pendingSourceOccurrence';
 import { occurrenceGraph } from './relational-source-occurrence/occurrence.test.fixtures';
 
 describe('Source occurrence publication projection', () => {
+  it('keeps a catalog field visible and unbound until its nullability is known', () => {
+    const graph = occurrenceGraph();
+    const source = {
+      ...graph.source,
+      metadata: {
+        ...graph.source.metadata,
+        columns: [
+          { name: 'missing', type: 'date' },
+          { name: 'known', type: 'date', nullable: false },
+        ],
+      },
+    };
+    const input = resolveCanvasPhysicalCompositionInput(source, graph.edges[0]!)!;
+    expect(input.fields.map(({ name }) => name)).toEqual(['missing', 'known']);
+    expect(input.fields.map((field) => canvasInputSourceType(field).kind.case)).toEqual([
+      'unbound',
+      'date',
+    ]);
+    const { relation } = createPendingSourceOccurrence(input).read;
+    expect(
+      relation.relType.case === 'read' &&
+        relation.relType.value.baseSchema?.struct?.types.map(({ kind }) => kind.case)
+    ).toEqual(['unbound', 'date']);
+  });
+
   it('projects catalogue selection independently from configured participation', () => {
     const graph = occurrenceGraph();
     const input = resolveCanvasPhysicalCompositionInput(graph.source, graph.edges[0]!)!;

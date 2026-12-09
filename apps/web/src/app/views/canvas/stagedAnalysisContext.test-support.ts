@@ -4,7 +4,9 @@ import type { CanvasDvtCompositionInput } from './canvasDvtCompositionInputCatal
 import { createDvtSubstraitProjectionDraft } from './canvasDvtSubstraitProjection';
 import { source } from './canvasRelationalOperator.test-support';
 import { createPendingSourceOccurrence } from './relational-source-occurrence/pendingSourceOccurrence';
-import { configureCanvasStagedComposition } from './canvasStagedCompositionConfiguration';
+import type { CompositionGraph } from './canvasStagedCompositionConfiguration';
+import { prepareCanvasStagedJoinFormula } from './canvasStagedJoinFormula';
+import type { CanvasStagedOperation } from './canvasStagedOperation';
 import { decodeCanvasStagedOperation } from './canvasStagedOperationDocument';
 
 export function compositionInput(
@@ -45,15 +47,13 @@ export function stagedModelJoinFixture(models: readonly [boolean, boolean] = [tr
     compositionInput(port === 0 ? 'left' : 'right', model)
   );
   const sources = inputs.map(createPendingSourceOccurrence);
-  const staged = configureCanvasStagedComposition(
+  const staged = configureTestJoin(
     {
       id: 'pending-operation:join',
       operation: 'inner_join',
       inputs: sources.map((item) => item.read.binding.relationId),
     },
-    inputs,
-    sources,
-    []
+    [inputs, sources, []]
   );
   const document = decodeCanvasStagedOperation(staged)!;
   return {
@@ -66,3 +66,30 @@ export function stagedModelJoinFixture(models: readonly [boolean, boolean] = [tr
     },
   };
 }
+
+/** Explicit equality for fixture scenarios testing JOIN consumers rather than key suggestion. */
+export function configureTestJoin(
+  staged: CanvasStagedOperation,
+  graph: CompositionGraph,
+  formula?: string
+) {
+  const scope = prepareCanvasStagedJoinFormula(staged, graph, () => ({ denied: new Set() }))!;
+  const key = (side: number) =>
+    JSON.stringify(scope.fields.find((field) => field.inputIndex === side)!.name);
+  return scope.configure(scope.compile(formula ?? `${key(0)} = ${key(1)}`));
+}
+
+export const placesInput = {
+  ...source('places'),
+  nodeId: 'places-source',
+  fields: [
+    { id: 'places-id', name: 'id', dataType: 'bigint', joinDataType: 'i64', nullable: false },
+    {
+      id: 'places-parent-id',
+      name: 'parent_id',
+      dataType: 'bigint',
+      joinDataType: 'i64',
+      nullable: true,
+    },
+  ],
+} satisfies CanvasDvtCompositionInput;

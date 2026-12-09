@@ -19,7 +19,28 @@ export const WEB_VITEST_EXECUTION_GROUPS = [
 export type WebVitestExecutionGroup = (typeof WEB_VITEST_EXECUTION_GROUPS)[number];
 
 export function isWebVitestExecutionGroup(value: string): value is WebVitestExecutionGroup {
-  return WEB_VITEST_EXECUTION_GROUPS.some((group) => group === value);
+  return WEB_VITEST_EXECUTION_GROUPS.includes(value as WebVitestExecutionGroup);
+}
+
+function architectureCommand(entry: WebVitestChangedCommandPlanEntry): boolean {
+  const identity = entry.kind === 'shell' ? entry.command : entry.config;
+  return architectureCommands.has(identity);
+}
+
+const architectureCommands = new Set([
+  WEB_VITEST_CHANGED_SUITE_COMMANDS.architecture,
+  WEB_VITEST_CHANGED_SUITE_COMMANDS['canvas-architecture'],
+  'vitest.architecture.config.ts',
+  'vitest.canvas-architecture.config.ts',
+]);
+
+export function orderWebVitestExecution(
+  commands: readonly WebVitestChangedCommandPlanEntry[]
+): readonly WebVitestChangedCommandPlanEntry[] {
+  return [
+    ...commands.filter(architectureCommand),
+    ...commands.filter((entry) => !architectureCommand(entry)),
+  ];
 }
 
 export function selectWebVitestExecutionPartition(
@@ -70,8 +91,15 @@ function selectExactVitestPartition(
   if (suite !== 'presentation') return group === suite ? [entry] : [];
   if (!group.startsWith('presentation-')) return [];
   const index = Number(group.slice(-1)) - 1;
-  const filePaths = [...entry.filePaths].sort().filter((_, position) => position % 3 === index);
+  const filePaths = [...entry.filePaths]
+    .sort(compareFilePaths)
+    .filter((_, position) => position % 3 === index);
   return filePaths.length > 0 ? [{ ...entry, filePaths }] : [];
+}
+
+function compareFilePaths(left: string, right: string): number {
+  if (left === right) return 0;
+  return left < right ? -1 : 1;
 }
 
 /** Project the admitted plan once for hosted matrix discovery. */

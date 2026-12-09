@@ -1,5 +1,5 @@
 /** One serialized draft/CAS boundary for asynchronous column commands. */
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
 import { jcsCanonicalize } from '@dvt/crypto';
 import type { CanvasDraftSession } from './canvasDraftSession';
 import type { CanvasDraftSessionCommandRunner } from './useCanvasWorkspaceDraftSession';
@@ -9,28 +9,36 @@ type Result =
   | Readonly<{ outcome: 'no_changes' }>
   | Readonly<{ outcome: 'rejected'; reason: string }>;
 
-export function useCanvasColumnDraftCommand(run: CanvasDraftSessionCommandRunner) {
+export function useCanvasColumnDraftCommand(
+  run: CanvasDraftSessionCommandRunner,
+  authority?: Readonly<{ editable: boolean }>
+) {
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const lifetime = useRef(new AbortController());
-  useEffect(() => {
+  const owner = useMemo(() => ({ run, authority }), [run, authority]);
+  const activeOwner = useRef(owner);
+  useLayoutEffect(() => {
     const controller = new AbortController();
     lifetime.current = controller;
+    activeOwner.current = owner;
     return () => controller.abort();
-  }, [run]);
+  }, [owner]);
   return useCallback(
     <T extends Result>(
       command: (draft: CanvasDraftSession, signal: AbortSignal) => Promise<T>,
       rejected: () => T
     ): Promise<T> => {
+      if (owner.authority?.editable === false || activeOwner.current !== owner)
+        return Promise.resolve(rejected());
       const signal = lifetime.current.signal;
       const execute = async (): Promise<T> => {
         try {
           signal.throwIfAborted();
-          const snapshot = run((draft) => ({ outcome: 'no_changes', draft })).draft;
+          const snapshot = owner.run((draft) => ({ outcome: 'no_changes', draft })).draft;
           const result = await command(snapshot, signal);
           signal.throwIfAborted();
           if (result.outcome !== 'applied') return result;
-          return run((current) => {
+          return owner.run((current) => {
             if (current !== snapshot && jcsCanonicalize(current) !== jcsCanonicalize(snapshot))
               return rejected();
             return result;
@@ -43,6 +51,6 @@ export function useCanvasColumnDraftCommand(run: CanvasDraftSessionCommandRunner
       queue.current = result;
       return result;
     },
-    [run]
+    [owner]
   );
 }

@@ -18,7 +18,7 @@ function source(
     metadata: {
       schema: 'raw',
       tableName: id,
-      columns,
+      columns: columns.map((column) => ({ ...column, nullable: true })),
       connectedSourceRef: {
         schemaVersion: 'connected-source-ref.v1',
         connectionRef: {
@@ -59,7 +59,7 @@ describe('Canvas DVT composition input catalog', () => {
       {
         nodeId: orders.id,
         fields: [
-          { name: 'order_id', joinDataType: null },
+          { name: 'order_id', joinDataType: 'i32' },
           { name: 'customer', joinDataType: 'string' },
           { name: 'active', joinDataType: 'bool' },
           { name: 'sequence', joinDataType: 'i64' },

@@ -27,7 +27,10 @@ import {
   SelectedDbtModelAnalysisResolver,
   type ResolvedSelectedDbtModelAnalysis,
 } from '../../src/application/services/selectedDbtModelAnalysisResolver.js';
-import { projectSelectedDbtModelExecutionSql } from '../../src/application/services/selectedDbtModelExecutionSql.js';
+import {
+  projectSelectedDbtModelExecutionSql,
+  type SelectedDbtModelSqlDependencies,
+} from '../../src/application/services/selectedDbtModelExecutionSql.js';
 import {
   TenantId,
   ProjectId,
@@ -176,19 +179,29 @@ interface Fixture {
   projection: DbtProjectGraphProjection;
   analyze: Mock<(input: AnalyzeDbtProjectInput) => Promise<DbtProjectAnalysis>>;
   deps: {
-    projectGraph: { projectValidatedAnalysis: Mock<() => Promise<DbtProjectGraphProjection>> };
+    projectGraph: {
+      projectValidatedAnalysis: Mock<
+        SelectedDbtModelSqlDependencies['projectGraph']['projectValidatedAnalysis']
+      >;
+    };
     producers: ResolveDbtModelProducers;
   };
   resolved: ResolvedSelectedDbtModelAnalysis;
 }
 
-function fixture(): Fixture {
+function fixture(verifyOutput = false): Fixture {
   const nativeAnalysis = nativeAnalysisFixture();
   const projection = projectionFixture(nativeAnalysis);
   const analyze = vi.fn(async (_input: AnalyzeDbtProjectInput) => nativeAnalysis);
-  const projectValidatedAnalysis = vi.fn(async () => projection);
+  const projectValidatedAnalysis = vi.fn<
+    SelectedDbtModelSqlDependencies['projectGraph']['projectValidatedAnalysis']
+  >(async (input) => {
+    if (verifyOutput)
+      input.onVerifiedTarget?.({ database: 'demo', credentialRef: 'env:WAREHOUSE' });
+    return projection;
+  });
   const producers = new ResolveDbtModelProducers({
-    outputTypes: { describe: vi.fn() },
+    outputTypes: { describe: vi.fn(async () => new Map([['id', 'integer']])) },
     analyzer: { analyze },
     projectGraph: { projectValidatedAnalysis },
     authorityPolicy: { resolve: async () => binding },
@@ -221,6 +234,29 @@ function request(): Parameters<typeof projectSelectedDbtModelExecutionSql>[1] {
     }),
   };
 }
+
+it('attests the observed output of the authorized selected compilation', async () => {
+  const verified = fixture(true);
+  const receipt = await projectSelectedDbtModelExecutionSql(
+    verified.deps,
+    request(),
+    verified.resolved,
+    context
+  );
+  expect(receipt.reference.observedOutput).toEqual({
+    projectRevisionSha256: receipt.projectRevisionSha256,
+    analysisSha256: receipt.analysisSha256,
+    fields: [{ name: 'id', postgresType: 'integer' }],
+  });
+  const unverified = fixture();
+  const declaration = await projectSelectedDbtModelExecutionSql(
+    unverified.deps,
+    request(),
+    unverified.resolved,
+    context
+  );
+  expect(declaration.reference.observedOutput).toBeUndefined();
+});
 
 it.each([true, false])(
   'reuses one producer compile for a file-only ephemeral Model with pinned revision: %s',

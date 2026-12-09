@@ -7,13 +7,11 @@
  * @version 1.0.0
  */
 import { useRef, useState, type ReactNode, type DragEvent } from 'react';
-import {
-  readCanvasCatalogNodeDragReference,
-  CANVAS_MODEL_COMPOSITION_DRAG_MIME_TYPE,
-} from './canvasNodeDropPayload';
+import { CANVAS_MODEL_COMPOSITION_DRAG_MIME_TYPE } from './canvasNodeDropPayload';
 import { useCanvasModelBrowserPresentation } from './CanvasModelBrowser';
 import { resolveCanvasViewCopy } from './copy';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
+import { useCanvasCatalogueDrop, type CopyModel, type DropStatus } from './useCanvasCatalogueDrop';
 import styles from './CanvasRelationalTreeWorkbench.module.css';
 
 type CatalogDrag = DragEvent<HTMLDivElement>;
@@ -23,22 +21,6 @@ function consumeCatalogGesture(event: CatalogDrag): boolean {
   event.preventDefault();
   event.stopPropagation();
   return true;
-}
-
-function admitCatalogDrop(
-  event: CatalogDrag,
-  enabled: boolean,
-  scopeKey: string | undefined,
-  onCopy: (id: string) => boolean
-): boolean {
-  if (!enabled) return false;
-  if (scopeKey == null) return false;
-  const reference = readCanvasCatalogNodeDragReference(
-    event.dataTransfer,
-    CANVAS_MODEL_COMPOSITION_DRAG_MIME_TYPE
-  );
-  if (reference?.scopeKey !== scopeKey) return false;
-  return onCopy(reference.id);
 }
 
 function compositionDropEffect(transfer: DataTransfer): 'link' | 'copy' {
@@ -70,22 +52,28 @@ function useCompositionHover() {
 }
 
 function CompositionHint({
-  failed,
+  status,
   linked,
   modelName,
-}: Readonly<{ failed: boolean; linked: boolean; modelName: string }>): JSX.Element {
+}: Readonly<{ status: DropStatus; linked: boolean; modelName: string }>): JSX.Element {
   const copy = resolveCanvasViewCopy(useApplicationLanguageStore((state) => state.language));
+  if (status === 'failed')
+    return (
+      <div className={styles.compositionHint} role="alert">
+        {copy.relationalModelCopyUnavailableMessage}
+      </div>
+    );
+  if (status === 'observing')
+    return (
+      <output className={styles.compositionHint}>
+        {copy.relationalModelOutputObservingMessage}
+      </output>
+    );
   return (
-    <div className={styles.compositionHint} role={failed ? 'alert' : 'status'}>
-      {failed ? (
-        copy.relationalModelCopyUnavailableMessage
-      ) : (
-        <>
-          {linked ? copy.relationalModelReferenceDropLabel : copy.relationalModelCopyDropLabel}:{' '}
-          <strong>{modelName}</strong>
-        </>
-      )}
-    </div>
+    <output className={styles.compositionHint}>
+      {linked ? copy.relationalModelReferenceDropLabel : copy.relationalModelCopyDropLabel}{' '}
+      <strong>{modelName}</strong>
+    </output>
   );
 }
 
@@ -97,37 +85,39 @@ export function CanvasModelCompositionDropSurface({
 }: Readonly<{
   enabled: boolean;
   modelName: string;
-  onCopy: (id: string) => boolean;
+  onCopy: CopyModel;
   children: ReactNode;
 }>): JSX.Element {
   const browser = useCanvasModelBrowserPresentation();
   const feedback = useCompositionHover();
-  const [failed, setFailed] = useState(false);
+  const { status, drop, clearFailure } = useCanvasCatalogueDrop(enabled, browser?.scopeKey, onCopy);
+  const canDrop = enabled && status !== 'observing';
+  const hint = feedback.hover || status !== 'idle';
   return (
     <div
       className={styles.compositionSurface}
       data-slot="canvas-model-composition-target"
       onDragEnterCapture={(event) => {
         feedback.enter(event);
-        setFailed(false);
+        clearFailure();
       }}
       onDragLeaveCapture={feedback.leave}
       onDragOverCapture={(event) => {
         if (!consumeCatalogGesture(event)) return;
-        event.dataTransfer.dropEffect = enabled
+        event.dataTransfer.dropEffect = canDrop
           ? compositionDropEffect(event.dataTransfer)
           : 'none';
       }}
       onDropCapture={(event) => {
         if (!consumeCatalogGesture(event)) return;
         feedback.reset();
-        setFailed(!admitCatalogDrop(event, enabled, browser?.scopeKey ?? undefined, onCopy));
+        void drop(event.dataTransfer);
       }}
     >
       {children}
-      {feedback.hover || failed ? (
+      {hint ? (
         <CompositionHint
-          failed={failed || !enabled}
+          status={enabled ? status : 'failed'}
           linked={feedback.linked}
           modelName={modelName}
         />

@@ -5,6 +5,16 @@ import { E2E_PROJECT_WORKSPACE, stubShellBootstrapApis } from '../workspaceSessi
 
 import { setWorkbenchInputsOpen } from './navigation';
 
+export function confirmPendingJoinFieldPair(join: string, key: string): void {
+  cy.get(join).find('[data-slot="canvas-relational-join-diagnostic"]').should('be.visible').click();
+  cy.get('[data-slot="canvas-staged-operation-reconfigure"]').click();
+  cy.get('[data-slot="canvas-pending-join-compare-columns"]').click();
+  cy.get('[data-slot="join-pair-left"]').contains('button', key).click();
+  cy.get('[data-slot="join-pair-right"]').contains('button', key).click();
+  cy.contains('button', 'Use this pair').click();
+  cy.get('[data-slot="join-predicate-formula"] button[type="submit"]').should('be.enabled').click();
+}
+
 export function stubPendingComposition(type: 'string' | 'bigint' = 'string'): void {
   cy.viewport(1400, 900);
   stubShellBootstrapApis({ scopes: ['workspace:graph-draft:view', 'workspace:graph-draft:save'] });

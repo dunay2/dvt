@@ -17,7 +17,7 @@ describe('ProjectCanvasModelSqlContext', () => {
     expect(result.semanticPlanSha256).toBeNull();
     expect(result.inputs[0]?.columns[0]).toMatchObject({
       id: 'order_id',
-      dataType: 'string',
+      dataType: 'text',
       nullable: true,
     });
     expect(h.projection.execute).not.toHaveBeenCalled();
@@ -75,7 +75,7 @@ describe('ProjectCanvasModelSqlContext', () => {
     const h = modelSqlPhysicalHarness();
     const result = await h.reader.execute(h.node, sqlAuth);
     expect(result.columns).toEqual([
-      { id: 'order_id', name: 'order_id', dataType: 'string', nullable: false },
+      { id: 'order_id', name: 'order_id', dataType: 'text', nullable: false },
     ]);
     expect(h.execute).toHaveBeenCalledWith(
       { tenantId: 'tenant', projectId: 'project', environmentId: 'dev' },

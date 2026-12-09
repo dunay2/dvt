@@ -7,12 +7,33 @@ import { main } from '../../scripts/run-vitest-changed-suites';
 import { readWebVitestImpactWitness } from '../../scripts/changed-suite-impact';
 import { parseChangedSuiteArgs } from '../../scripts/changed-suite-args';
 import {
+  orderWebVitestExecution,
   selectWebVitestExecutionPartition,
   WEB_VITEST_EXECUTION_GROUPS,
 } from '../../scripts/vitest-execution-partitions';
 import { resolveWebVitestChangedSuitePlan } from '../../vitest/changedPlan';
 import { WEB_VITEST_CHANGED_SUITE_COMMANDS } from '../../vitest/commands';
 import { listWebVitestFiles, suiteMatchesFile, webRoot } from './vitestSuites.architecture.support';
+
+it('executes both architecture profiles before behavior and preserves the admitted entries', () => {
+  const behavior = { kind: 'shell', command: WEB_VITEST_CHANGED_SUITE_COMMANDS.unit } as const;
+  const general = {
+    kind: 'shell',
+    command: WEB_VITEST_CHANGED_SUITE_COMMANDS.architecture,
+  } as const;
+  const canvas = {
+    kind: 'vitest-files',
+    config: 'vitest.canvas-architecture.config.ts',
+    filePaths: ['src/app/views/canvas/Canvas.architecture.test.ts'],
+  } as const;
+  const presentation = {
+    kind: 'shell',
+    command: WEB_VITEST_CHANGED_SUITE_COMMANDS.presentation,
+  } as const;
+  const admitted = [behavior, general, presentation, canvas];
+  expect(orderWebVitestExecution(admitted)).toEqual([general, canvas, behavior, presentation]);
+  expect(admitted).toEqual([behavior, general, presentation, canvas]);
+});
 
 vi.mock('../../scripts/changed-suite-impact', () => ({
   readWebVitestImpactWitness: vi.fn(() => null),

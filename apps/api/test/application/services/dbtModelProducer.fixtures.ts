@@ -155,7 +155,9 @@ export function fixture(
       input.onVerifiedTarget?.({ database: 'demo', credentialRef: 'env:WAREHOUSE' });
       return projection;
     });
-  const describeOutput = vi.fn<IDbtModelOutputTypes['describe']>().mockResolvedValue(new Map());
+  const describeOutput = vi
+    .fn<IDbtModelOutputTypes['describe']>()
+    .mockResolvedValue(new Map(model.fields.map(({ name, dataType }) => [name, dataType])));
   const authorize = vi.fn().mockResolvedValue({ ok: true, context });
   return {
     resolver: new ResolveDbtModelProducers({

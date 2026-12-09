@@ -63,6 +63,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.detect_test_matrix.outputs.matrix) }}
+    services:
+      postgres:
+        image: ${{ matrix.postgresImage || '' }}
+        env:
+          POSTGRES_USER: dvt_test
+          POSTGRES_DB: postgres
+          POSTGRES_PASSWORD: ${{ github.run_id }}-${{ github.run_attempt }}
+        options: >-
+          --health-cmd pg_isready --health-interval 2s --health-timeout 5s --health-retries 15
+        ports:
+          - 127.0.0.1::5432
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -80,6 +91,15 @@ jobs:
         env:
           TURBO_TOKEN: ${{ github.event_name != 'pull_request' && secrets.TURBO_TOKEN || '' }}
           TURBO_TEAM: ${{ github.event_name != 'pull_request' && secrets.TURBO_TEAM || '' }}
+
+      - name: Set API integration database
+        if: matrix.postgresImage != ''
+        env:
+          POSTGRES_PORT: ${{ job.services.postgres.ports[5432] }}
+          POSTGRES_PASSWORD: ${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          test -n "$POSTGRES_PORT"
+          echo "DVT_PG_URL=postgresql://dvt_test:$POSTGRES_PASSWORD@127.0.0.1:$POSTGRES_PORT/postgres" >> "$GITHUB_ENV"
 
       - name: Run package tests
         run: ${{ matrix.command }}
