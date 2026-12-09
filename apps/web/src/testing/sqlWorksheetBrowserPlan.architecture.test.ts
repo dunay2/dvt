@@ -14,15 +14,16 @@ it('admits the independent SQL journey as a controlled browser consumer', () => 
   expect(plan.requiredFiles).toContain(spec);
 });
 
-it.each([product, 'apps/web/src/app/views/sql/SqlWorksheet.module.css'])(
-  'runs the worksheet journey and retains Vitest dependency selection for %s',
-  (source) => {
-    const plan = resolveWebCypressChangedPlan([source]);
-    expect(plan.commands.map((command) => command.specPaths)).toEqual([[spec]]);
-    expect(plan.requiredFiles).toEqual(expect.arrayContaining([source, spec]));
-    expect(plan.vitestFiles).toContain(source);
-  }
-);
+it.each([
+  product,
+  'apps/web/src/app/views/sql/SqlWorksheet.module.css',
+  'apps/web/src/app/views/sql/SqlWorksheetOutput.module.css',
+])('runs the worksheet journey and retains Vitest dependency selection for %s', (source) => {
+  const plan = resolveWebCypressChangedPlan([source]);
+  expect(plan.commands.map((command) => command.specPaths)).toEqual([[spec]]);
+  expect(plan.requiredFiles).toEqual(expect.arrayContaining([source, spec]));
+  expect(plan.vitestFiles).toContain(source);
+});
 
 it('recognizes package-relative worksheet changes and preserves their Vitest file identity', () => {
   const relative = 'src/app/views/sql/SqlWorksheet.tsx';
