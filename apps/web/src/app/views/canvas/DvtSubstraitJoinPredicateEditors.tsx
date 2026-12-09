@@ -97,9 +97,6 @@ export function DvtSubstraitJoinPredicateEditors({
           conditions={null}
           onSelectCondition={() => undefined}
         />
-        <p>
-          <output>{copy.advanced}</output>
-        </p>
         {pairing}
       </>
     );

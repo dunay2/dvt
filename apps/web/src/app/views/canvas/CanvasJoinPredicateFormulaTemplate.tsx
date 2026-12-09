@@ -19,6 +19,7 @@ export function CanvasJoinPredicateFormulaTemplate(
     saveDisabled: boolean;
     error: string | null;
     editor: ReactNode;
+    summary?: string | null;
     preview?: ReactNode;
     children: ReactNode;
     onEdit: () => void;
@@ -26,23 +27,36 @@ export function CanvasJoinPredicateFormulaTemplate(
     onSubmit: () => void;
   }>
 ) {
-  if (!props.editing)
+  if (!props.editing) {
+    const edit = (
+      <Button
+        type="button"
+        size="sm"
+        variant="ghost"
+        className="text-xs"
+        data-slot="join-predicate-formula-open"
+        disabled={props.editDisabled}
+        onClick={props.onEdit}
+      >
+        {props.copy.edit}
+      </Button>
+    );
     return (
       <>
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          className="text-xs"
-          data-slot="join-predicate-formula-open"
-          disabled={props.editDisabled}
-          onClick={props.onEdit}
-        >
-          {props.copy.edit}
-        </Button>
+        {props.summary == null ? (
+          edit
+        ) : (
+          <div className="join-formula-summary">
+            <code data-slot="join-condition-summary" title={props.summary}>
+              {props.summary}
+            </code>
+            {edit}
+          </div>
+        )}
         {props.children}
       </>
     );
+  }
   return (
     <form
       className="formula-form"

@@ -40,7 +40,7 @@ const en = {
       'The execution connection is unavailable for this operation. Check its inputs.',
   },
   joinFormula: {
-    edit: 'Edit condition as formula',
+    edit: 'Edit formula',
     previewSql: 'PostgreSQL condition',
     projectingSql: 'Projecting the condition…',
     sqlUnavailable: 'This condition has no PostgreSQL projection.',
@@ -49,7 +49,6 @@ const en = {
     save: 'Save condition',
     cancel: 'Cancel',
     hint: 'Use L and R input fields. The complete condition must return a boolean.',
-    advanced: 'This condition uses an expression. Use the formula editor to edit it.',
     invalid: 'Invalid condition. Check field names, argument types and supported scalar functions.',
     booleanRequired: 'The JOIN condition must return true, false or NULL, not a value to output.',
     failed: 'The condition could not be saved. Check input availability and model changes.',
@@ -262,7 +261,7 @@ const es: typeof en = {
       'La conexión de ejecución no está disponible para esta operación. Revisa sus entradas.',
   },
   joinFormula: {
-    edit: 'Editar condición como fórmula',
+    edit: 'Editar fórmula',
     previewSql: 'Condición en PostgreSQL',
     projectingSql: 'Proyectando la condición…',
     sqlUnavailable: 'La condición no tiene una proyección para PostgreSQL.',
@@ -270,7 +269,6 @@ const es: typeof en = {
     save: 'Guardar condición',
     cancel: 'Cancelar',
     hint: 'Usa campos de las entradas L y R. La condición completa debe devolver un booleano.',
-    advanced: 'Esta condición usa una expresión. Usa el editor de fórmulas para modificarla.',
     invalid:
       'Condición no válida. Revisa los campos, los tipos de argumentos y las funciones escalares admitidas.',
     booleanRequired:

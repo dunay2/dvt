@@ -20,14 +20,14 @@ export function CanvasJoinTypeProperties({
   const { choices } = command;
   if (choices.length === 0) return null;
   return (
-    <div className="mb-3 space-y-2 border-b border-(--border-subtle) pb-2">
-      <label className="block space-y-1 text-[11px] text-(--text-muted)">
+    <div>
+      <label className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2 text-xs text-(--text-muted)">
         <span>{copy.inspectorDvtSubstraitJoinTypeLabel}</span>
         <select
           data-slot="canvas-relational-tree-join-type"
           value={selected.type}
           disabled={disabled || command.state === 'busy'}
-          className="h-8 w-full rounded border border-(--border-subtle) bg-(--surface-subtle) px-2 text-xs font-medium text-(--primary)"
+          className="h-7 w-full rounded border border-(--border-subtle) bg-(--surface-subtle) px-2 text-xs font-medium text-(--primary)"
           onChange={(event) => {
             const joinType = Number(event.currentTarget.value) as DvtSubstraitJoinType;
             void command.select(joinType);

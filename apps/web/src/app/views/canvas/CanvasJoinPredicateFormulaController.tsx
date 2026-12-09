@@ -153,6 +153,7 @@ export function CanvasJoinPredicateFormula({
   return (
     <CanvasJoinPredicateFormulaTemplate
       copy={copy.joinFormula}
+      summary={selected.conditions == null ? scope.formula : null}
       editing={draft != null}
       busy={busy}
       editDisabled={editDisabled || editBlocked}

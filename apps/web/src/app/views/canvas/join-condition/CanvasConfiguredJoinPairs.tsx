@@ -3,9 +3,27 @@ import type { JoinInputField, SelectedJoin } from '../canvasSelectedJoin';
 import { derivedOutputDataType } from '../canvasDerivedOutputExpression';
 import type { joinPredicateFormulaFields } from '../canvasJoinPredicateFormula';
 import { postgresCastTypeName } from '@dvt/postgres-projection';
+import { evaluateSubstraitExpression, SubstraitAnalysisError } from '@dvt/substrait-analysis';
+import { dvtSubstraitExpression } from '../canvasDvtSubstraitExpression';
 import { JoinPairFields } from './JoinPairFields';
 import { joinPairChoices } from './joinPairConversion';
 import { useJoinConditionCopy } from './copy';
+
+function conditionFieldOrdinals(selected: SelectedJoin): ReadonlySet<number> {
+  const ordinals = new Set<number>();
+  const { relType } = selected.target.relation;
+  if (relType.case !== 'join' || relType.value.expression == null) return ordinals;
+  try {
+    evaluateSubstraitExpression(relType.value.expression, (expression) => {
+      const ordinal = dvtSubstraitExpression.fieldOrdinal(expression);
+      if (ordinal != null) ordinals.add(ordinal);
+    });
+  } catch (error) {
+    if (!(error instanceof SubstraitAnalysisError)) throw error;
+    ordinals.clear();
+  }
+  return ordinals;
+}
 
 type Props = Readonly<{
   selected: SelectedJoin;
@@ -27,14 +45,18 @@ export function CanvasConfiguredJoinPairs({
   formula,
 }: Props) {
   const { pairing } = useJoinConditionCopy();
-  const fields = selected.inputFields.map((field) => ({
-    ...field,
-    dataType:
-      postgresCastTypeName(field.type) ??
-      derivedOutputDataType(field.type) ??
-      field.type.kind.case ??
-      pairing.unknownType,
-  }));
+  const ordinals = conditionFieldOrdinals(selected);
+  const fields = selected.inputFields
+    .map((field) => ({
+      ...field,
+      inCondition: ordinals.has(field.ordinal),
+      dataType:
+        postgresCastTypeName(field.type) ??
+        derivedOutputDataType(field.type) ??
+        field.type.kind.case ??
+        pairing.unknownType,
+    }))
+    .toSorted((left, right) => Number(right.inCondition) - Number(left.inCondition));
   const formulaField = (field: JoinInputField) =>
     formula?.fields.find(({ ordinal }) => ordinal === field.ordinal);
   return (

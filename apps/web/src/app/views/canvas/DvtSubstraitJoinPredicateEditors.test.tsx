@@ -48,7 +48,6 @@ describe('exact JOIN predicate selection', () => {
         </RelationAnalysisTestHost>
       )
     );
-    await act(async () => fireEvent.click(getByText(container, 'Pair input fields')));
     const left = within(container.querySelector<HTMLElement>('[data-slot="join-pair-left"]')!);
     const right = within(container.querySelector<HTMLElement>('[data-slot="join-pair-right"]')!);
     await act(async () =>
@@ -330,8 +329,17 @@ describe('exact JOIN predicate selection', () => {
       )
     );
     expect(container.textContent).toContain('TRIM');
-    const copy = resolveCanvasSemanticEditorCopy(useApplicationLanguageStore.getState().language);
-    expect(container.textContent).toContain(copy.joinFormula.advanced);
+    expect(container.querySelector('[data-slot="join-condition-summary"]')?.textContent).toContain(
+      'TRIM'
+    );
+    expect(container.querySelectorAll('[data-condition-field="true"]')).toHaveLength(2);
+    for (const side of ['left', 'right']) {
+      expect(
+        container
+          .querySelector(`[data-slot="join-pair-${side}"] ul button`)
+          ?.getAttribute('data-condition-field')
+      ).toBe('true');
+    }
     const edit = container.querySelector<HTMLButtonElement>(
       '[data-slot="join-predicate-formula-open"]'
     );

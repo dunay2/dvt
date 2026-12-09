@@ -169,7 +169,7 @@ it('drags opposite fields into the JOIN conditions and reopens the applied pair'
   const pair = '[data-slot="semantic-workbench-join-condition-row"]';
   cy.get(join).click();
   cy.get('[data-slot="canvas-relational-edit"]').click();
-  cy.get('[data-slot="join-pair-fields"] summary').click();
+  cy.get('[data-slot="join-pair-fields"] input[type="search"]').should('be.visible');
   cy.get('[data-slot="join-pair-right"]').contains('button', 'order_id').as('rightField');
   cy.get('[data-slot="join-pair-left"]').contains('button', 'name').as('leftField');
   dragWorkbenchItemTo('@rightField', '@leftField');
@@ -232,6 +232,13 @@ it('opens and saves a formula when the connected JOIN fields have incompatible t
   openWorkbenchModel();
   cy.get('[data-slot="canvas-relational-tree-node"][data-operator="join"]').click();
   cy.get('[data-slot="canvas-relational-edit"]').click();
+  cy.get('[data-slot="join-condition-summary"]').should('be.visible').and('contain.text', 'CAST');
+  cy.get('[data-slot="join-pair-left"] ul button')
+    .first()
+    .should('have.attr', 'data-condition-field', 'true');
+  cy.get('[data-slot="join-pair-right"] ul button')
+    .first()
+    .should('have.attr', 'data-condition-field', 'true');
   cy.get('[data-slot="join-predicate-formula-open"]').click();
   expectFormulaEditorCanWiden('CAST');
   cy.get('[data-slot="join-predicate-formula"]').contains('button', 'Cancel').click();
