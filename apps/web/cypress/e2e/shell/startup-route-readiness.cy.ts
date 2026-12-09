@@ -156,7 +156,12 @@ describe('Startup route readiness', () => {
     cy.contains('Sales canvas').should('be.visible');
     cy.get('[data-slot="shell-brand-identity"] .raven-brand-mark').should(($mark) => {
       const mark = $mark[0]!;
-      assertRavenMarkContrast(mark, mark.closest<HTMLElement>('[data-slot="shell-top-bar"]')!);
+      const bar = mark.closest<HTMLElement>('[data-slot="shell-top-bar"]')!;
+      const style = mark.ownerDocument.defaultView!.getComputedStyle(mark);
+      expect(style.transform, 'Raven mark horizontal reflection').to.equal(
+        'matrix(-1, 0, 0, 1, 0, 0)'
+      );
+      assertRavenMarkContrast(mark, bar);
     });
     cy.get('#app-loading-screen').should('have.attr', 'data-state', 'complete');
     cy.get('#app-loading-screen').should('not.be.visible');
