@@ -8,6 +8,21 @@ import {
   sqlTarget,
 } from './canvasModelSql.fixtures.js';
 
+function decimalCatalogHarness(type: string, nullable = false) {
+  const h = modelSqlPhysicalHarness();
+  const columns = [
+    { name: 'order_id', type: 'text', nullable: false },
+    { name: 'unit_price', type: 'numeric', nullable: false },
+  ];
+  h.node.metadata = { ...h.node.metadata, columns };
+  if (h.page.kind !== 'object-page') throw new Error('Expected an object page.');
+  h.page.objects[0]!.columns = [
+    { name: 'order_id', type: 'text', nullable: false },
+    { name: 'unit_price', type, nullable },
+  ];
+  return { ...h, columns };
+}
+
 describe('ProjectCanvasModelSqlContext', () => {
   it('prepares physical logical inputs for an incomplete target without rows or native target projection', async () => {
     const h = modelSqlHarness();
@@ -98,5 +113,35 @@ describe('ProjectCanvasModelSqlContext', () => {
     await expect(h.reader.execute(h.node, sqlAuth)).rejects.toMatchObject({
       code: 'input_unavailable',
     });
+  });
+  it.each([
+    ['numeric(10,2)', 'numeric(10,2)'],
+    ['numeric', null],
+    ['numeric(80,2)', null],
+  ])(
+    'uses the exact catalog descriptor %s for an incomplete decimal declaration',
+    async (type, dataType) => {
+      const h = decimalCatalogHarness(type);
+      const result = await h.reader.execute(h.node, sqlAuth);
+      expect(result.columns.map((column) => column.dataType)).toEqual(['text', dataType]);
+      expect(h.execute).toHaveBeenCalledOnce();
+      expect(h.node.metadata?.columns).toEqual(h.columns);
+    }
+  );
+  it.each([
+    ['text', false],
+    ['numeric(10,2)', true],
+  ])('rejects contradictory catalog type %s or nullability %s', async (type, nullable) => {
+    const h = decimalCatalogHarness(type, nullable);
+    await expect(h.reader.execute(h.node, sqlAuth)).rejects.toMatchObject({
+      code: 'input_unavailable',
+    });
+  });
+  it('uses a complete publication without a catalog read', async () => {
+    const h = decimalCatalogHarness('numeric(10,2)');
+    h.columns[1]!.type = 'numeric(10,2)';
+    const result = await h.reader.execute(h.node, sqlAuth);
+    expect(result.columns[1]?.dataType).toBe('numeric(10,2)');
+    expect(h.execute).not.toHaveBeenCalled();
   });
 });

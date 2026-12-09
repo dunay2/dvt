@@ -1,10 +1,11 @@
-/** Resolve absent legacy physical type facts through the existing bounded, authorized catalog query. */
+/** Complete physical type facts through the bounded, authorized catalog query. */
 import type {
   ConnectedSourceRef,
   SourceObjectCatalogResponse,
   WorkspaceGraphAuthoringNode,
 } from '@dvt/contracts';
 import { WorkspaceGraphDraftScopeSchema } from '@dvt/contracts';
+import { normalizeProjectionDataType } from '@dvt/postgres-projection';
 import { z } from 'zod';
 
 import { AUTHORIZATION_ACTION } from '../ports/accessDecision.js';
@@ -25,7 +26,8 @@ import {
 } from './canvasModelSqlPublications.js';
 import type { ListWarehouseConnectionSourceObjectsUseCase } from './listWarehouseConnectionSourceObjectsUseCase.js';
 
-const typedColumns = z.array(z.object({ type: z.string(), nullable: z.boolean() }));
+const typedColumn = z.object({ name: z.string(), type: z.string(), nullable: z.boolean() });
+const typedColumns = z.array(typedColumn);
 const catalogLookup = z.object({
   schema: z.string(),
   tableName: z.string(),
@@ -33,6 +35,24 @@ const catalogLookup = z.object({
 });
 type CatalogLookup = z.infer<typeof catalogLookup>;
 type CatalogReader = Pick<ListWarehouseConnectionSourceObjectsUseCase, 'execute'>;
+type PhysicalColumn = z.infer<typeof typedColumn>;
+
+function needsDecimalDescriptor(type: string): boolean {
+  return ['numeric', 'decimal'].includes(normalizeProjectionDataType(type));
+}
+
+function completeDecimalColumn(
+  node: WorkspaceGraphAuthoringNode,
+  saved: PhysicalColumn,
+  observed: PhysicalColumn
+): PhysicalColumn {
+  if (observed.nullable !== saved.nullable)
+    throw CanvasModelSqlUnavailableError.forInput(node, 'source_columns');
+  const [base] = observed.type.split('(', 1);
+  if (!needsDecimalDescriptor(base ?? ''))
+    throw CanvasModelSqlUnavailableError.forInput(node, 'source_columns');
+  return observed;
+}
 
 function scopeIdentity(scope: AuthorizedExecutionContext['scope']) {
   return [scope.tenantId.value, scope.projectId?.value, scope.environmentId?.value];
@@ -53,13 +73,16 @@ function matchCatalogSource(
 function resolveCatalogColumns(
   node: WorkspaceGraphAuthoringNode,
   source: ReturnType<typeof matchCatalogSource>,
-  lookup: CatalogLookup
+  lookup: CatalogLookup,
+  savedColumns?: readonly PhysicalColumn[]
 ) {
   const columns = source?.columns ?? [];
-  return lookup.columns.map(({ name }) => {
+  return lookup.columns.map(({ name }, ordinal) => {
+    const saved = savedColumns?.[ordinal];
+    if (saved && !needsDecimalDescriptor(saved.type)) return saved;
     const column = columns.find((candidate) => candidate.name === name);
     if (column == null) throw CanvasModelSqlUnavailableError.forInput(node, 'source_columns');
-    return column;
+    return saved ? completeDecimalColumn(node, saved, column) : column;
   });
 }
 
@@ -72,7 +95,8 @@ export class ResolveCanvasModelSqlPhysicalInput {
   ) {}
 
   public async execute(node: WorkspaceGraphAuthoringNode, context: AuthorizedExecutionContext) {
-    if (typedColumns.safeParse(node.metadata?.['columns']).success)
+    const savedColumns = typedColumns.safeParse(node.metadata?.['columns']).data;
+    if (savedColumns?.every(({ type }) => !needsDecimalDescriptor(type)))
       return physicalModelSqlPublication(node);
     const ref = physicalModelSqlSourceRef(node);
     const lookup = catalogLookup.safeParse(node.metadata);
@@ -81,7 +105,7 @@ export class ResolveCanvasModelSqlPhysicalInput {
     const scope = await this.authorizeCatalogScope(context);
     const page = await this.readCatalog(node, scope, ref, lookup.data.tableName);
     const source = matchCatalogSource(page, ref.sourceObjectId, lookup.data);
-    const columns = resolveCatalogColumns(node, source, lookup.data);
+    const columns = resolveCatalogColumns(node, source, lookup.data, savedColumns);
     return physicalModelSqlPublication({ ...node, metadata: { ...node.metadata, columns } });
   }
 

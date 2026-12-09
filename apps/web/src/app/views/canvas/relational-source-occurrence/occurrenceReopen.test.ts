@@ -71,6 +71,43 @@ describe('source occurrence reopening', () => {
     expect(graph.edges[0]).not.toHaveProperty('inputBindings');
   });
 
+  it('uses published date and decimal types when reopening an untyped Source occurrence', () => {
+    const graph = occurrenceGraph();
+    const [input] = resolveCanvasDvtCompositionInputs({
+      ...graph,
+      targetNodeId: graph.targetNode.id,
+    });
+    const fields = [
+      { name: 'order_date', dataType: 'date', joinDataType: 'date' as const, nullable: false },
+      {
+        name: 'unit_price',
+        dataType: 'numeric(10,2)',
+        joinDataType: 'decimal' as const,
+        nullable: false,
+      },
+    ];
+    const published = { ...input!, fields };
+    const initial = createPendingSourceOccurrence({
+      ...published,
+      fields: fields.map(({ name }) => ({ name, dataType: 'unknown', joinDataType: null })),
+    });
+    const saved = createCanvasRelationalAuthoringDraft({
+      sources: [initial],
+      operations: [],
+      outputRelationId: null,
+      positions: new Map(),
+    });
+    const [restored] = restoreCanvasRelationalAuthoringDraft(saved, [published])?.sources ?? [];
+    expect(restored?.read.binding).toEqual(initial.read.binding);
+    expect(restored?.read.fields).toEqual(initial.read.fields);
+    expect(restored?.initialOutputFieldIds).toEqual(initial.initialOutputFieldIds);
+    const relation = restored?.read.relation.relType;
+    expect(relation?.case === 'read' && relation.value.baseSchema?.struct?.types).toMatchObject([
+      { kind: { case: 'date' } },
+      { kind: { case: 'decimal', value: { precision: 10, scale: 2 } } },
+    ]);
+  });
+
   it('retains occurrence order on reopen without duplicating the physical source catalogue', () => {
     const graph = occurrenceGraph();
     const result = projectCanvasRelationalTree({ ...graph, node: graph.targetNode });
