@@ -119,6 +119,7 @@ export default function CanvasShell({
     modelIds: model.modelIds,
     openModel,
     inspectOutput: outputInspection.open,
+    showLineage: chromeState.columnLevelLineageEnabled || chromeState.impactOverlayEnabled,
   });
 
   const [canvasSettingsOpen, setCanvasSettingsOpen] = useState(false);

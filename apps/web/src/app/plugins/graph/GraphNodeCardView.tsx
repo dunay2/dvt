@@ -90,6 +90,7 @@ export function GraphNodeCardView(props: GraphNodeCardViewProps): ReactElement {
           materializationControl={materializationControl}
           metrics={metrics.header}
           sourceCardAppearance={sourceCardAppearance}
+          onOpenCode={modelIdentity == null ? undefined : onOpenCode}
         />
 
         {cardModel.kindLabel != null && (

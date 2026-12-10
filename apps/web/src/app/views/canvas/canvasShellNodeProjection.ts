@@ -8,7 +8,7 @@ Owned concern: project Canvas card actions and observed execution evidence witho
 import type { DbtNodeData } from '../../components/canvas/DbtNodeComponent';
 import type { CanvasShellGraph, CanvasShellProps } from './canvasShell.types';
 import { resolveCanvasSinkRunEvidence } from './canvasSinkRunEvidence';
-import { resolveWorkspaceFilePath } from './canvasWorkspaceFilePath';
+import { isExternalDbtResource, resolveWorkspaceFilePath } from './canvasWorkspaceFilePath';
 import type { CanvasNodeDataSampleProjection } from './useCanvasNodeDataSample';
 import type { SourceCardAppearance } from '../../types/sourceCardAppearance';
 
@@ -40,6 +40,18 @@ function resolveNodeOpenAction(
   return data.onOpenNode;
 }
 
+function hasInspectableCode(data: DbtNodeData): boolean {
+  if (typeof data.onInspectNode !== 'function' || data.canOpenNodeCode === false) return false;
+  if (isExternalDbtResource(data.metadata)) return false;
+  const codeKind = data.presentationTruth?.code.kind;
+  return (
+    resolveWorkspaceFilePath(data) != null ||
+    codeKind === 'inline' ||
+    codeKind === 'generated' ||
+    codeKind === 'canonical'
+  );
+}
+
 export function projectCanvasShellNodes(
   nodes: CanvasShellGraph['nodesWithImpact'],
   projection: CanvasShellNodeProjection
@@ -48,14 +60,6 @@ export function projectCanvasShellNodes(
     const data = node.data as DbtNodeData;
     const { runSnapshot } = projection;
     const isNativeTransform = data.pluginKind === 'dvt:transform';
-    const codeKind = data.presentationTruth?.code.kind;
-    const canInspectCode =
-      typeof data.onInspectNode === 'function' &&
-      (resolveWorkspaceFilePath(data) != null ||
-        codeKind === 'inline' ||
-        codeKind === 'generated' ||
-        codeKind === 'canonical');
-    const canOpenNodeCode = data.canOpenNodeCode !== false && canInspectCode;
     const sample = projection.projectSample(node.id, data);
     const sinkEvidence = resolveCanvasSinkRunEvidence(node.id, data, runSnapshot);
     const activeRunAt =
@@ -66,7 +70,7 @@ export function projectCanvasShellNodes(
       sourceCardAppearance: projection.sourceAppearanceByNode?.[node.id],
       sourceMetricAvailability: sample.sourceMetricAvailability,
       dataActionLabel: sample.canOpen ? projection.previewLabel : undefined,
-      canOpenNodeCode,
+      canOpenNodeCode: hasInspectableCode(data),
       onOpenSourceDataSample: sample.onOpen,
       onInspectCanvasColumn: isNativeTransform ? projection.inspectOutput : undefined,
       onOpenNode: resolveNodeOpenAction(node.id, data, projection),

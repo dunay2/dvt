@@ -30,6 +30,7 @@ import type {
 } from '../../stores/canvasInspectorTarget';
 import { projectCanvasGraphFilterPresentation } from './canvasGraphFilterPresentation';
 import { projectCanvasGraphSearchPresentation } from './canvasGraphSearchPresentation';
+import { projectCanvasCompactedSources } from './canvasModelInputCards';
 import {
   createCanvasNodeContextSurfaceState,
   reduceCanvasNodeContextSurface,
@@ -232,6 +233,7 @@ function useCanvasViewportLiveGeometry(semanticNodes: Node[], liveNodes: Node[])
               ariaLabel: semanticNode.ariaLabel,
               className: semanticNode.className,
               data: semanticNode.data,
+              ...(semanticNode.hidden === true ? { hidden: true } : {}),
             };
       nextNodes.set(semanticNode.id, { liveNode, semanticNode, projectedNode });
       return projectedNode;
@@ -384,18 +386,23 @@ function CanvasViewportWithPresenter({
 
   const graphSearchPresentation = useMemo(
     function graphSearchPresentationCallback() {
-      return projectCanvasGraphSearchPresentation({
+      const presentation = projectCanvasGraphSearchPresentation({
         nodes: graphFilterPresentation.nodes,
         edges: graphFilterPresentation.edges,
         status: graphSearchController.model.status,
         matchingNodeIds: graphSearchController.matchingNodeIds,
         activeNodeId: graphSearchController.model.activeNodeId,
       });
+      return graphSearchController.model.status === 'idle' &&
+        graphFilterController.result.status === 'idle'
+        ? projectCanvasCompactedSources(presentation)
+        : presentation;
     },
     [
       graphSearchController.matchingNodeIds,
       graphSearchController.model.activeNodeId,
       graphSearchController.model.status,
+      graphFilterController.result.status,
       graphFilterPresentation.edges,
       graphFilterPresentation.nodes,
     ]
