@@ -24,6 +24,7 @@ export type SqlWorksheetOutputProps = Readonly<{
   onRestore: (id: string) => void;
   copy: SqlWorksheetCopy;
   locale: string;
+  inlineExecutionError?: boolean;
 }>;
 
 function hasStaleExecution({
@@ -48,6 +49,7 @@ export function SqlWorksheetOutputContent({
   panel,
   copy,
   locale,
+  inlineExecutionError,
   executionDetails,
 }: SqlWorksheetOutputProps & Readonly<{ executionDetails?: ReactNode }>): JSX.Element {
   const busy = state.pending != null;
@@ -60,6 +62,7 @@ export function SqlWorksheetOutputContent({
         stale={hasStaleExecution(state)}
         failure={state.failure}
         copy={copy}
+        inlineExecutionError={inlineExecutionError}
         executionDetails={executionDetails}
       />
     );

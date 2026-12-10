@@ -7,6 +7,7 @@ import {
   TransformSqlProjectionResponseSchema,
   WorkspaceSqlExecutionSchema,
   buildRelationalSourceObjectId,
+  type ExecuteWorkspaceSqlRequest,
   type WorkspaceGraphAuthoringDraft,
   type WorkspaceSqlExecution,
 } from '@dvt/contracts';
@@ -21,6 +22,7 @@ import {
   waitForE2eApiCall,
 } from '../../support/e2eApiStub';
 import { registerLiteralModelConversionJourney } from '../../support/literalModelConversion';
+import { pressNativeKey } from '../../support/nativeKeyboard';
 import {
   E2E_PROJECT_WORKSPACE,
   stubShellBootstrapApis,
@@ -29,6 +31,8 @@ import {
 
 const editor = '[data-slot="sql-worksheet-editor"] .monaco-editor';
 const executionPath = '/workspace/sql/executions';
+const bareRelation = '"raw"."orders"';
+const objectPath = '/workspace/warehouse/connections/warehouse-a/objects';
 const executionId = `1795478400000-${'a'.repeat(32)}-00000000-0000-4000-8000-000000000001`;
 const locator = {
   kind: 'relation',
@@ -49,6 +53,10 @@ function prepareWarehouse(): void {
     objectId: buildRelationalSourceObjectId(locator),
     displayName: 'Orders',
     locator,
+    columns: [
+      { name: 'order_id', type: 'integer', nullable: false },
+      { name: 'total', type: 'numeric', nullable: false },
+    ],
     metricEvidence: {
       observedAt: '2026-11-25T00:00:00.000Z',
       observationScope: { kind: 'snapshot' },
@@ -63,7 +71,7 @@ function prepareWarehouse(): void {
     },
   });
   stubE2eJsonApi('GET', '/workspace/warehouse/connections', [connection]);
-  stubE2eApi('GET', '/workspace/warehouse/connections/warehouse-a/objects', ({ url }) => ({
+  stubE2eApi('GET', objectPath, ({ url }) => ({
     body:
       url.searchParams.get('kind') === 'schema-list'
         ? {
@@ -75,37 +83,51 @@ function prepareWarehouse(): void {
   }));
 }
 
+function buildProofExecution(request: ExecuteWorkspaceSqlRequest): WorkspaceSqlExecution {
+  const facts = {
+    schemaVersion: 'workspace-sql-execution.v1',
+    executionId,
+    sql: request.sql,
+    connectionRef: {
+      schemaVersion: 'connection-ref.v1',
+      connectionId: connection.id,
+      provider: 'postgres',
+    },
+    connectionName: connection.name,
+    principalId: 'e2e-principal',
+    startedAt: '2026-11-25T00:00:00.000Z',
+    finishedAt: '2026-11-25T00:00:00.125Z',
+    durationMs: 125,
+    limit: request.limit,
+  };
+  const outcome =
+    request.sql === bareRelation
+      ? {
+          status: 'failed',
+          rowCount: 0,
+          truncated: false,
+          columns: [],
+          error: { code: 'sql_invalid', message: 'The SQL statement is not an admitted SELECT.' },
+        }
+      : {
+          status: 'succeeded',
+          rowCount: 1,
+          truncated: false,
+          columns: [{ name: 'order_id', type: 'integer', nullable: false }],
+        };
+  return WorkspaceSqlExecutionSchema.parse({ ...facts, ...outcome });
+}
+
 function prepareExecutions(): void {
   let execution: WorkspaceSqlExecution | undefined;
   stubE2eApi('POST', executionPath, ({ body }) => {
     const request = ExecuteWorkspaceSqlRequestSchema.parse(body);
     expect(request.connectionId).to.equal(connection.id);
-    execution = WorkspaceSqlExecutionSchema.parse({
-      schemaVersion: 'workspace-sql-execution.v1',
-      executionId,
-      status: 'succeeded',
-      sql: request.sql,
-      connectionRef: {
-        schemaVersion: 'connection-ref.v1',
-        connectionId: connection.id,
-        provider: 'postgres',
-      },
-      connectionName: connection.name,
-      principalId: 'e2e-principal',
-      startedAt: '2026-11-25T00:00:00.000Z',
-      finishedAt: '2026-11-25T00:00:00.125Z',
-      durationMs: 125,
-      limit: request.limit,
-      rowCount: 1,
-      truncated: false,
-      columns: [{ name: 'order_id', type: 'integer', nullable: false }],
-    });
+    execution = buildProofExecution(request);
+    const receipt = { schemaVersion: 'workspace-sql-execution-response.v1', execution };
+    if (execution.status === 'failed') return { body: receipt };
     return {
-      body: {
-        schemaVersion: 'workspace-sql-execution-response.v1',
-        execution,
-        result: { columns: execution.columns, rows: [{ values: ['7'] }] },
-      },
+      body: { ...receipt, result: { columns: execution.columns, rows: [{ values: ['7'] }] } },
     };
   });
   stubE2eApi('GET', executionPath, () => ({
@@ -200,13 +222,13 @@ function prepareWorksheet(): void {
   prepareFiles();
 }
 
-function visitWorksheet(path = '/sql'): void {
+function visitWorksheet(path = '/sql', language: 'en' | 'es' = 'en'): void {
   cy.viewport(1280, 800);
   visitWithE2eWorkspaceSession(path, {
     onBeforeLoad(window) {
       window.localStorage.setItem(
         'dvt-web-application-language',
-        JSON.stringify({ state: { language: 'en' }, version: 0 })
+        JSON.stringify({ state: { language }, version: 0 })
       );
     },
   });
@@ -226,6 +248,23 @@ function typeSql(sql: string): void {
 function assertEditorContains(sql: string): void {
   cy.get(`${editor} .view-lines`).should(($lines) => {
     expect($lines.text().replaceAll('\u00a0', ' ')).to.contain(sql);
+  });
+}
+
+function undoSqlEdit(): void {
+  cy.get(`${editor} .view-lines`).click(350, 9);
+  cy.get(`${editor} textarea.inputarea`).should('be.focused');
+  const key = { key: 'z', code: 'KeyZ', windowsVirtualKeyCode: 90, nativeVirtualKeyCode: 90 };
+  const modifiers = Cypress.platform === 'darwin' ? 4 : 2;
+  cy.then(async () => {
+    await Cypress.automation('remote:debugger:protocol', {
+      command: 'Input.dispatchKeyEvent',
+      params: { ...key, type: 'rawKeyDown', modifiers },
+    });
+    await Cypress.automation('remote:debugger:protocol', {
+      command: 'Input.dispatchKeyEvent',
+      params: { ...key, type: 'keyUp', modifiers: 0 },
+    });
   });
 }
 
@@ -397,6 +436,61 @@ function inspectCanvasSqlExecution(sql: string): void {
 describe('independent SQL worksheet', () => {
   beforeEach(prepareWorksheet);
   registerLiteralModelConversionJourney();
+
+  it('filters contextual SELECT alternatives and executes only the explicitly submitted query', () => {
+    visitWorksheet('/sql', 'es');
+    cy.get('[data-slot="sql-worksheet-connection"] select').select(connection.id);
+    typeSql(bareRelation);
+    cy.get('button[aria-label="Ejecutar consulta"]').click();
+    const help = '[data-slot="sql-worksheet-select-help"]';
+    cy.get(help)
+      .find('[role="alert"]')
+      .should('have.text', 'Añade un SELECT para consultar esta relación.');
+    cy.contains('The SQL statement is not an admitted SELECT.').should('not.exist');
+    cy.contains('button', 'Completar SELECT').click();
+    cy.get(help)
+      .contains('button', /^SELECT \*$/)
+      .should('be.visible');
+    cy.get(help)
+      .contains('button', /^SELECT 1$/)
+      .should('be.visible');
+    cy.get(help)
+      .contains('button', /^SELECT DISTINCT \*$/)
+      .should('be.visible');
+    cy.get(help)
+      .contains('button', /^SELECT "order_id"$/)
+      .should('be.visible');
+    cy.screenshot('sql-worksheet-select-alternatives', { capture: 'viewport' });
+    cy.get(help).find('input').type('distinct tot');
+    cy.get(help).find('li').should('have.length', 1);
+    assertEditorContains(bareRelation);
+    cy.get(help).contains('button', 'SELECT DISTINCT "total"').should('be.visible');
+    cy.get(help).find('input').should('be.focused');
+    pressNativeKey('Enter');
+    const selected = `SELECT DISTINCT "total" FROM ${bareRelation};`;
+    assertEditorContains(selected);
+    cy.get(help).should('not.exist');
+    cy.get('[data-slot="sql-worksheet-results"] [role="alert"]').should('not.exist');
+    cy.get(`${editor} textarea.inputarea`).should('be.focused');
+    cy.then(() => {
+      expect(getE2eApiCalls(executionPath, 'POST')).to.have.length(1);
+      const searches = getE2eApiCalls(objectPath, 'GET').filter(
+        ({ url }) => url.searchParams.get('kind') === 'name-search'
+      );
+      expect(searches).to.have.length(1);
+    });
+    cy.get('button[aria-label="Ejecutar consulta"]').click();
+    cy.get('[data-slot="sql-worksheet-results"] tbody').should('contain.text', '7');
+    cy.then(() => {
+      const requests = getE2eApiCalls(executionPath, 'POST');
+      expect(
+        requests.map(({ body }) => ExecuteWorkspaceSqlRequestSchema.parse(body).sql)
+      ).to.deep.equal([bareRelation, selected]);
+    });
+    undoSqlEdit();
+    cy.get(help).should('be.visible');
+    cy.get(`${editor} .view-lines`).should('have.text', bareRelation);
+  });
 
   it('runs and restores SQL in sibling Canvas tabs and preserves an independent laboratory', () => {
     const sql = 'SELECT 7 AS order_id';

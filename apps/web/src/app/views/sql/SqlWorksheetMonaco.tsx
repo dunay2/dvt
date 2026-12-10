@@ -13,7 +13,9 @@ import styles from './SqlWorksheet.module.css';
 export type SqlWorksheetMonacoHandle = Readonly<{
   value: () => string;
   insert: (fragment: string) => string | null;
+  replace: (edit: SqlWorksheetBufferEdit) => void;
 }>;
+type SqlWorksheetBufferEdit = Readonly<{ previous: string; sql: string }>;
 type Props = Readonly<{
   scopeKey: string;
   dragScopeKey: string;
@@ -61,6 +63,19 @@ function insertSqlWorksheetFragment(
   return current.getValue();
 }
 
+function replaceSqlWorksheetBuffer(
+  current: editor.IStandaloneCodeEditor | null,
+  { previous, sql }: SqlWorksheetBufferEdit
+): void {
+  const model = current?.getModel();
+  if (current == null || model == null) return;
+  if (model.getValue() !== previous) return;
+  current.pushUndoStop();
+  current.executeEdits('sql-worksheet-select', [{ range: model.getFullModelRange(), text: sql }]);
+  current.pushUndoStop();
+  current.focus();
+}
+
 function receiveSqlWorksheetDrop(
   event: DragEvent<HTMLDivElement>,
   current: editor.IStandaloneCodeEditor | null,
@@ -91,6 +106,7 @@ export const SqlWorksheetMonaco = forwardRef<SqlWorksheetMonacoHandle, Props>(
       () => ({
         value: () => instance.current?.getValue() ?? latest.current.sql,
         insert: (fragment) => insertSqlWorksheetFragment(instance.current, fragment),
+        replace: (edit) => replaceSqlWorksheetBuffer(instance.current, edit),
       }),
       []
     );

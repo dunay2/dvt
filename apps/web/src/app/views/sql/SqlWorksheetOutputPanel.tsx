@@ -23,6 +23,7 @@ export function SqlWorksheetOutputPanel({
   onRestore,
   panel,
   onPanelChange,
+  inlineExecutionError,
   copy,
   locale,
 }: Props): JSX.Element | null {
@@ -70,6 +71,7 @@ export function SqlWorksheetOutputPanel({
       </div>
       <SqlWorksheetOutputContent
         {...output}
+        inlineExecutionError={inlineExecutionError}
         onRestore={(id) => {
           onPanelChange('results');
           void onRestore(id);

@@ -11,11 +11,13 @@ function SqlWorksheetResultBody({
   result,
   copy,
   executionDetails,
+  hideExecutionError,
 }: Readonly<{
   execution: WorkspaceSqlExecution | null;
   result: WorkspaceSqlResult | null;
   copy: SqlWorksheetCopy;
   executionDetails?: ReactNode;
+  hideExecutionError: boolean;
 }>): JSX.Element | null {
   if (execution?.status === 'succeeded' && result != null) {
     return (
@@ -32,9 +34,9 @@ function SqlWorksheetResultBody({
   return (
     <>
       {executionDetails ? <div className={styles.resultActions}>{executionDetails}</div> : null}
-      {execution?.status === 'failed' ? (
+      {execution?.status === 'failed' && !hideExecutionError ? (
         <p role="alert" className={styles.error}>
-          {execution.error.message}
+          {execution.error.code === 'sql_invalid' ? copy.invalidSelect : execution.error.message}
         </p>
       ) : null}
     </>
@@ -49,6 +51,7 @@ export function SqlWorksheetResults({
   failure,
   copy,
   executionDetails,
+  inlineExecutionError,
 }: Readonly<{
   execution: WorkspaceSqlExecution | null;
   result: WorkspaceSqlResult | null;
@@ -57,6 +60,7 @@ export function SqlWorksheetResults({
   failure: SqlWorksheetFailure | null;
   copy: SqlWorksheetCopy;
   executionDetails?: ReactNode;
+  inlineExecutionError?: boolean;
 }>): JSX.Element {
   return (
     <section
@@ -85,6 +89,7 @@ export function SqlWorksheetResults({
         result={result}
         copy={copy}
         executionDetails={executionDetails}
+        hideExecutionError={inlineExecutionError === true || stale}
       />
     </section>
   );
