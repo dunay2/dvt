@@ -84,6 +84,24 @@ describe('PostgresCanvasTransformDataSampleProbe', () => {
     ]);
   });
 
+  it('keeps the columns and LIVE sample metadata for a valid result with zero rows', async () => {
+    const { probe } = harness([]);
+    await expect(
+      probe.previewTransformRows({
+        type: 'postgres',
+        credentialRef: 'postgres:local',
+        sql: 'select order_id from raw.orders except all select order_id from raw.orders',
+        limit: 20,
+      })
+    ).resolves.toMatchObject({
+      columns: [{ name: 'order_id', type: 'integer', nullable: true }],
+      rows: [],
+      truncated: false,
+      queriedAt: '2026-09-15T10:00:00.000Z',
+      navigation: 'bounded-first-page',
+    });
+  });
+
   it('quotes punctuation and embedded double quotes as a single projected column name', async () => {
     const { probe, query } = harness();
     await probe.previewTransformRows({
