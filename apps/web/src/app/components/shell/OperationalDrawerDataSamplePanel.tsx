@@ -57,11 +57,17 @@ function OperationalDrawerSampleContent({
     );
   }
   const { nodeName, sample } = state;
+  const sampleKey =
+    'objectId' in sample
+      ? sample.objectId
+      : 'transformNodeId' in sample
+        ? sample.transformNodeId
+        : nodeName;
   const values = { nodeName, limit: String(sample.limit) };
   return (
     <>
       <OperationalDrawerDataTable
-        key={'objectId' in sample ? sample.objectId : sample.transformNodeId}
+        key={sampleKey}
         caption={formatDataSampleTemplate(copy.dataCaptionTemplate, values)}
         columns={sample.columns}
         rows={sample.rows}

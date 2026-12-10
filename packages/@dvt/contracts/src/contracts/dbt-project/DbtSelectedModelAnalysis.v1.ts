@@ -14,7 +14,10 @@ import { isSha256HexString, SHA256_HEX_STRING_MESSAGE } from '../../utils/contra
 import { CanvasAuthoringAuthorityBindingSchema } from '../planner/CanvasAuthoringAuthorityBinding.v1.js';
 import { DbtProjectRevisionSchema } from '../planner/DbtProjectGraphProjection.v1.js';
 
-import { DbtSelectedModelExecutionSqlSchema } from './DbtSelectedModelExecutionSql.v1.js';
+import {
+  DbtSelectedModelDataSampleSchema,
+  DbtSelectedModelExecutionSqlSchema,
+} from './DbtSelectedModelExecutionSql.v1.js';
 
 const NonBlankStringSchema = z.string().trim().min(1);
 const Sha256Schema = NonBlankStringSchema.refine(isSha256HexString, {
@@ -142,6 +145,7 @@ export const DbtSelectedModelAnalysisSchema = z
     regions: z.array(DbtSemanticRegionSchema),
     diagnostics: z.array(DbtAnalysisDiagnosticSchema),
     executionSql: DbtSelectedModelExecutionSqlSchema.optional(),
+    preview: DbtSelectedModelDataSampleSchema.optional(),
   })
   .strict()
   .superRefine((analysis, ctx) => {

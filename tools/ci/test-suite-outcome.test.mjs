@@ -397,7 +397,7 @@ function assess({ jobs, context }) {
 
 test('hosted CI gives product tests one push owner and retains manual full validation', () => {
   assert.equal(aggregate.name, 'Test Suite Required for Merge');
-  assert.equal(aggregate.if, 'always()');
+  assert.match(aggregate.if, /^always\(\) && /u);
   assert.deepEqual([...aggregate.needs].sort(), ['detect_test_matrix', ...lanes].sort());
   assert.equal(workflow.jobs['test-determinism'], undefined);
   assert.equal(workflow.jobs.detect_test_matrix.outputs.determinism_relevant, undefined);

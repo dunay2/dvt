@@ -8,11 +8,35 @@
 import { z } from 'zod';
 
 import { ModelSqlDigestSchema, MODEL_SQL_MAX_LENGTH } from '../canvas/ModelSqlContext.v1.js';
+import {
+  TRANSFORM_DATA_SAMPLE_MAX_COLUMNS,
+  TRANSFORM_DATA_SAMPLE_MAX_LIMIT,
+  TransformDataSampleRowSchema,
+} from '../canvas/TransformDataSample.v1.js';
+import { LiveDataPreviewProvenanceSchema } from '../data-access/DataAccess.v1.js';
 import { WorkspaceDbtModelReferenceSchema } from '../planner/WorkspaceDbtModelReference.v1.js';
+import { SourceObjectColumnSchema } from '../source-import/SourceObjectCatalog.js';
+
+const PreviewLimit = z.number().int().positive().max(TRANSFORM_DATA_SAMPLE_MAX_LIMIT);
+
+export const DbtSelectedModelDataSampleSchema = z
+  .object({
+    columns: z.array(SourceObjectColumnSchema).max(TRANSFORM_DATA_SAMPLE_MAX_COLUMNS),
+    rows: z.array(TransformDataSampleRowSchema).max(TRANSFORM_DATA_SAMPLE_MAX_LIMIT),
+    truncated: z.boolean(),
+    limit: PreviewLimit,
+    provenance: LiveDataPreviewProvenanceSchema.safeExtend({ sourceRefs: z.tuple([]) }),
+    compiledAnalysisSha256: ModelSqlDigestSchema,
+  })
+  .strict()
+  .refine((value) => value.provenance.limit === value.limit)
+  .refine((value) => value.rows.length <= value.limit)
+  .refine((value) => value.rows.every((row) => row.values.length === value.columns.length));
 
 export const DbtSelectedModelExecutionSqlSelectionSchema = z
   .object({
     expectedProjectRevision: ModelSqlDigestSchema.optional(),
+    previewLimit: PreviewLimit.optional(),
   })
   .strict();
 
@@ -44,3 +68,4 @@ export type DbtSelectedModelExecutionSqlSelection = z.infer<
   typeof DbtSelectedModelExecutionSqlSelectionSchema
 >;
 export type DbtSelectedModelExecutionSql = z.infer<typeof DbtSelectedModelExecutionSqlSchema>;
+export type DbtSelectedModelDataSample = z.infer<typeof DbtSelectedModelDataSampleSchema>;

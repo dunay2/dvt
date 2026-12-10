@@ -44,6 +44,7 @@
   --surface-shell: #09111f;
   --surface-route: #060c18;
   --surface-panel: #0b1425;
+  --surface-subtle: var(--muted);
   --surface-elevated: #10192d;
   --surface-selected: #17243c;
   --surface-overlay: rgba(5, 9, 15, 0.78);

@@ -25,7 +25,9 @@ Use this guide for implementation slices and PR-green recovery work.
 ### Pull request targets
 
 There is one shared `develop` branch for daily integration. Changes reach
-`main`, the default branch and Release Please target, through a promotion PR.
+`main` through a promotion PR from `develop` or an urgent correction PR from
+`hotfix/*` in this repository. The protected integrator checks the source
+on the trusted base branch.
 
 ```mermaid
 flowchart LR
@@ -33,6 +35,7 @@ flowchart LR
   Fast -->|Develop readiness| Develop[develop]
   Develop --> Strict[PR to main with exact base/head DB evidence]
   Strict -->|Seven release checks| Main[main and Release Please]
+  Hotfix[hotfix branch from main] -->|PR with source validation| Main
   Main --> Sync[PR back to develop with a merge commit]
   Sync --> Develop
 ```
@@ -72,6 +75,19 @@ also records the local Planning DB result for the exact release base and head.
 After a squash merge to `main`, synchronize `main` back into `develop` through
 a PR using a merge commit. This preserves the published revision as an
 ancestor and retains any work integrated since promotion.
+
+#### Apply an urgent correction
+
+Create `hotfix/<issue-or-description>` from the current `main` revision. Open its
+PR directly against `main`. GitHub checks the source repository and branch in
+the mandatory Release Candidate Integrity workflow. The six other release
+checks report a job-level skip on this route. Direct pushes and PRs from forks
+or other branch families remain blocked. Synchronize the published correction
+back into `develop` with a merge PR.
+
+Release Please can still produce a version proposal. Its generated branch is
+outside the publication routes, so version changes follow the ordinary
+integration and promotion path from `develop`.
 
 #### Verify the rollout
 

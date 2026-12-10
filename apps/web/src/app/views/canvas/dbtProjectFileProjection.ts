@@ -38,6 +38,41 @@ function normalizeWorkspacePath(path: string): string {
   return path.replaceAll('\\', '/');
 }
 
+function previewMetadata(source: DbtProjectGraphProjection) {
+  if (source.freshness !== 'fresh' || !source.capabilities.canPreview) return {};
+  return {
+    dbtPreviewCanvasId: source.authorityBinding.canvasId,
+    dbtPreviewRevision: source.projectRevision.contentSetSha256,
+  };
+}
+
+function testMetadata(node: DbtProjectedNode) {
+  const test = node.testMetadata;
+  if (test == null) return {};
+  return {
+    testMetadata: test,
+    testType: test.name,
+    testTarget: test.targetUniqueId,
+    testTargetModel: test.targetUniqueId,
+    testTargetColumn: test.columnName,
+    severity: test.severity,
+  };
+}
+
+function dbtModelMetadata(node: DbtProjectedNode) {
+  return {
+    ...(node.sourceName === undefined ? {} : { sourceName: node.sourceName }),
+    ...(node.resourceType === 'source' ? { tableIdentifier: node.identifier ?? node.name } : {}),
+    ...(node.sourceIdentity === undefined ? {} : node.sourceIdentity),
+    ...(node.materialized === undefined ? {} : { materialized: node.materialized }),
+    columns: node.columns.map((column) => ({
+      name: column.name,
+      type: column.dataType ?? 'unknown',
+      ...(column.description === undefined ? {} : { description: column.description }),
+    })),
+  };
+}
+
 export type DbtProjectFileCanvasProjection = Readonly<{
   nodes: CanonicalNode[];
   edges: CanonicalEdge[];
@@ -46,10 +81,8 @@ export type DbtProjectFileCanvasProjection = Readonly<{
   projectRevision: DbtProjectGraphProjection['projectRevision'];
 }>;
 
-function projectNode(
-  node: DbtProjectedNode,
-  freshness: DbtProjectGraphProjection['freshness']
-): CanonicalNode {
+function projectNode(node: DbtProjectedNode, source: DbtProjectGraphProjection): CanonicalNode {
+  const { freshness } = source;
   const presentation = RESOURCE_PRESENTATION[node.resourceType];
   const hasProjectionWarning =
     freshness !== 'fresh' || node.visualEditability.status !== 'editable';
@@ -69,30 +102,14 @@ function projectNode(
     metadata: {
       dbtUniqueId: node.uniqueId,
       resourceType: node.resourceType,
+      ...previewMetadata(source),
       packageName: node.packageName,
       ...(node.descriptionFilePath === undefined
         ? {}
         : { descriptionFilePath: normalizeWorkspacePath(node.descriptionFilePath) }),
-      ...(node.sourceName === undefined ? {} : { sourceName: node.sourceName }),
-      ...(node.resourceType === 'source' ? { tableIdentifier: node.identifier ?? node.name } : {}),
-      ...(node.sourceIdentity === undefined ? {} : { ...node.sourceIdentity }),
-      ...(node.materialized === undefined ? {} : { materialized: node.materialized }),
-      columns: node.columns.map((column) => ({
-        name: column.name,
-        type: column.dataType ?? 'unknown',
-        ...(column.description === undefined ? {} : { description: column.description }),
-      })),
+      ...dbtModelMetadata(node),
       visualEditability: node.visualEditability,
-      ...(node.testMetadata === undefined
-        ? {}
-        : {
-            testMetadata: node.testMetadata,
-            testType: node.testMetadata.name,
-            testTarget: node.testMetadata.targetUniqueId,
-            testTargetModel: node.testMetadata.targetUniqueId,
-            testTargetColumn: node.testMetadata.columnName,
-            severity: node.testMetadata.severity,
-          }),
+      ...testMetadata(node),
       authority: 'dbt-project-files',
     },
   };
@@ -102,7 +119,7 @@ export function projectDbtProjectGraphToCanonicalCanvas(
   source: DbtProjectGraphProjection
 ): DbtProjectFileCanvasProjection {
   return {
-    nodes: source.nodes.map((node) => projectNode(node, source.freshness)),
+    nodes: source.nodes.map((node) => projectNode(node, source)),
     edges: source.edges.map((edge) => ({
       id: edge.id,
       sourceId: edge.sourceUniqueId,
