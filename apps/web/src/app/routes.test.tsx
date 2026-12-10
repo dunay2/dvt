@@ -48,7 +48,10 @@ function mountBootstrapDom(): void {
           <li data-bootstrap-step="health" data-status="pending"><span data-bootstrap-detail></span></li>
           <li data-bootstrap-step="route" data-status="pending"><span data-bootstrap-detail></span></li>
         </ul>
-        <div id="app-loading-progress"></div>
+        <div id="app-loading-progress">
+          <progress max="100" value="0"></progress>
+          <span data-app-loading-progress-percent></span>
+        </div>
         <span id="app-loading-version"></span>
         <span id="app-loading-build-date"></span>
       </div>

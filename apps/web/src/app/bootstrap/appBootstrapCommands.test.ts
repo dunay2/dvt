@@ -15,7 +15,7 @@ describe('appBootstrapCommands', () => {
     expect(createServicesReadyBootstrapCommand({ copy })).toEqual({
       step: 'services',
       status: 'complete',
-      detail: 'Servicios de aplicacion y query client preparados',
+      detail: 'Servicios preparados',
     });
     expect(createCapabilitiesFallbackBootstrapCommand({ copy })).toEqual({
       step: 'capabilities',
