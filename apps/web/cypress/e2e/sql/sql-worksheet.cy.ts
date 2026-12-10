@@ -225,11 +225,19 @@ function dragReference(source: string): void {
   });
 }
 
+function expectHighlightedOutputTab(panel: string, label: string): void {
+  cy.get(panel)
+    .contains('button[aria-pressed="true"]', label)
+    .invoke('css', 'background-color')
+    .should('not.equal', 'rgba(0, 0, 0, 0)');
+}
+
 function recoverHistory(original: HTMLElement): void {
   cy.get('[data-slot="sql-worksheet-output"]')
     .contains('button', /^History$/)
     .click();
   const panel = '[data-slot="sql-worksheet-output"][data-panel="history"]';
+  expectHighlightedOutputTab(panel, 'History');
   cy.get(panel).find('ol').should('contain.text', '"raw"."orders"');
   cy.get(panel).should(($panel) => {
     const output = $panel[0]!;
@@ -249,6 +257,7 @@ function recoverHistory(original: HTMLElement): void {
   });
   cy.get(panel).contains('pre', '"raw"."orders"').dblclick();
   waitForE2eApiCall(`${executionPath}/${executionId}`, 'GET');
+  expectHighlightedOutputTab('[data-slot="sql-worksheet-output"][data-panel="results"]', 'Results');
   cy.get(editor).should(($current) => {
     expect($current[0]).to.equal(original);
   });
