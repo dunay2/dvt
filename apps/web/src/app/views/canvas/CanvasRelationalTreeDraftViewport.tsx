@@ -8,7 +8,6 @@ import type {
 } from './canvasRelationalTreeAuthoringView';
 import { RelationalViewportSurface } from './relational-layout/RelationalViewportSurface';
 import type { useCanvasRelationalDraftProjection } from './useCanvasRelationalDraftProjection';
-
 import {
   readCanvasRelationalOperationDrag,
   readCanvasRelationalSourceDrag,
@@ -18,7 +17,7 @@ import { CanvasRelationalTreeZoomControls } from './CanvasRelationalTreeZoomCont
 import { useCanvasRelationalTreeViewport } from './useCanvasRelationalTreeViewport';
 import type { CanvasRelationalTreeWorkbenchCopy } from './canvasRelationalTreeWorkbench.types';
 
-export function CanvasRelationalTreeDraftViewport({
+function DraftViewport({
   copy,
   data,
   actions,
@@ -39,7 +38,6 @@ export function CanvasRelationalTreeDraftViewport({
   const { projection: draftProjection, selectedLocator, relationIdFor } = projection;
   const viewport = useCanvasRelationalTreeViewport();
   usePlaceNewOperationInViewport(viewport, data.selectedStagedOperationId);
-
   const { setPosition } = useRelationalLayout();
 
   return (
@@ -122,6 +120,8 @@ export function CanvasRelationalTreeDraftViewport({
     </div>
   );
 }
+
+export const CanvasRelationalTreeDraftViewport = DraftViewport;
 
 type PlacementViewport = Pick<
   ReturnType<typeof useCanvasRelationalTreeViewport>,
