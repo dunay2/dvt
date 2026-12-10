@@ -11,7 +11,7 @@ import {
   sqlTarget,
 } from './modelSqlSource.fixture.js';
 
-function cte(name: string, ctequery: PostgresAstNode) {
+function cte(name: string, ctequery: PostgresAstNode): PostgresAstNode {
   return { CommonTableExpr: { ctename: name, ctematerialized: 'CTEMaterializeDefault', ctequery } };
 }
 
