@@ -3,6 +3,7 @@ type AppBuildMetadataEnv = Partial<
   Readonly<{
     VITE_APP_VERSION?: string;
     VITE_APP_BUILD_DATE?: string;
+    VITE_APP_DEV_STARTED_AT?: string;
   }>
 >;
 
@@ -10,11 +11,12 @@ export type CompiledApplicationMetadata = Readonly<{
   productName: 'Raven';
   version: string;
   buildDate: string | null;
+  devStartedAt: string | null;
 }>;
 
-function readNonBlankBuildValue(value: string | undefined): string | null {
-  const normalized = value?.trim();
-  return normalized && normalized.length > 0 ? normalized : null;
+function readTimestamp(value: string | undefined): string | null {
+  const timestamp = Date.parse(value?.trim() ?? '');
+  return Number.isNaN(timestamp) ? null : new Date(timestamp).toISOString();
 }
 
 export function resolveCompiledApplicationMetadata(
@@ -22,7 +24,8 @@ export function resolveCompiledApplicationMetadata(
 ): CompiledApplicationMetadata {
   return {
     productName: 'Raven',
-    version: readNonBlankBuildValue(env.VITE_APP_VERSION) ?? '0.0.0',
-    buildDate: readNonBlankBuildValue(env.VITE_APP_BUILD_DATE),
+    version: env.VITE_APP_VERSION?.trim() || '0.0.0',
+    buildDate: readTimestamp(env.VITE_APP_BUILD_DATE),
+    devStartedAt: readTimestamp(env.VITE_APP_DEV_STARTED_AT),
   };
 }

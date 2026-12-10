@@ -13,6 +13,11 @@ export function ShellAbout({ copy }: Readonly<{ copy: ShellTopBarCopy }>) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const metadata = resolveCompiledApplicationMetadata();
+  const timestamp = metadata.buildDate ?? metadata.devStartedAt;
+  const timestampLabel =
+    metadata.devStartedAt != null && metadata.buildDate == null
+      ? copy.aboutDevStartedAtLabel
+      : copy.aboutBuildDateLabel;
   return (
     <>
       <Tooltip>
@@ -34,24 +39,33 @@ export function ShellAbout({ copy }: Readonly<{ copy: ShellTopBarCopy }>) {
         <DialogContent
           data-slot="shell-about-dialog"
           className={styles.aboutDialog}
+          closeLabel={copy.aboutClose}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
             trigger.current?.focus();
           }}
         >
-          <DialogHeader>
-            <DialogTitle>{copy.aboutTitle}</DialogTitle>
-            <DialogDescription>{copy.aboutDescription}</DialogDescription>
+          <DialogHeader className={styles.aboutHeader}>
+            <DialogTitle className={styles.aboutTitle}>{copy.aboutTitle}</DialogTitle>
+            <DialogDescription className="sr-only">{copy.aboutDescription}</DialogDescription>
           </DialogHeader>
           <dl className={styles.aboutMetadata}>
             <div className={styles.aboutMetadataRow}>
               <dt className={styles.aboutLabel}>{copy.aboutVersionLabel}</dt>
-              <dd className={styles.aboutValue}>{metadata.version}</dd>
+              <dd className={styles.aboutValue}>
+                <span className={styles.aboutVersion}>{metadata.version}</span>
+              </dd>
             </div>
             <div className={styles.aboutMetadataRow}>
-              <dt className={styles.aboutLabel}>{copy.aboutBuildDateLabel}</dt>
+              <dt className={styles.aboutLabel}>{timestampLabel}</dt>
               <dd className={styles.aboutValue}>
-                {metadata.buildDate ?? copy.aboutBuildDateUnavailable}
+                {timestamp == null ? (
+                  copy.aboutBuildDateUnavailable
+                ) : (
+                  <time dateTime={timestamp}>
+                    {timestamp.replace('T', ' ').replace(/Z$/u, ' UTC')}
+                  </time>
+                )}
               </dd>
             </div>
           </dl>

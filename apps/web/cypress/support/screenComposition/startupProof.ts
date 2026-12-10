@@ -110,6 +110,10 @@ function assertAboutDialogKeyboardReturn(): void {
     .should('be.visible')
     .and('contain.text', 'Acerca de Raven')
     .and('contain.text', 'Versión');
+  cy.get('[data-slot="shell-about-dialog"] time').should(($timestamp) => {
+    expect($timestamp.attr('datetime')).to.match(/T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u);
+    expect($timestamp.text()).to.match(/\d{2}:\d{2}:\d{2}\.\d{3} UTC$/u);
+  });
   assertNoSeriousAccessibilityViolations('[data-slot="shell-about-dialog"]');
   pressNativeKey('Escape');
   cy.get('[data-slot="shell-about-dialog"]').should('not.exist');
