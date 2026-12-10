@@ -207,7 +207,7 @@ describe('selected operation data preview', () => {
       expected: '1 row · 1 column',
     },
   ])(
-    'uses the shared compact toolbar and provenance footer for $expected',
+    'uses the shared compact heading and toolbar for $expected',
     async ({ language, count, limit, truncated, expected }) => {
       useApplicationLanguageStore.setState({ language });
       query.previewTransformRows.mockResolvedValue({
@@ -221,13 +221,14 @@ describe('selected operation data preview', () => {
       expect(container.querySelector('h2')).toBeNull();
       expect(container.querySelector('[data-slot="canvas-operation-record-count"]')).toBeNull();
       await preview();
-      expect(container.querySelector('header')).toBeNull();
-      expect(container.querySelector('h2')).toBeNull();
+      const heading = container.querySelector('header');
+      const title = language === 'es' ? 'Datos de INNER JOIN' : 'Data from INNER JOIN';
+      expect(heading?.querySelector('h2')?.textContent).toBe(title);
       const recordCount = container.querySelector('[data-slot="data-sample-summary"]')!;
       expect(recordCount.textContent).toBe(expected);
       const facts = container.querySelector('[data-slot="live-preview-facts"]')!;
-      expect(recordCount.parentElement).toBe(facts.parentElement);
-      expect(facts.textContent).toContain('INNER JOIN');
+      expect(recordCount.parentElement).toBe(heading);
+      expect(facts.parentElement).toBe(heading);
       expect(
         container.querySelector(
           '[data-slot="data-grid-toolbar"] [data-slot="canvas-model-preview"]'
