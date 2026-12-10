@@ -276,7 +276,7 @@ describe('Direct shell navigation', () => {
       fireEvent.click(trigger);
     });
     const dialog = await waitFor(() => within(document.body).getByRole('dialog'));
-    expect(dialog.textContent).toContain('Compiled version');
+    expect(within(dialog).getByText('Version', { exact: true })).toBeTruthy();
     expect(dialog.textContent).toMatch(/\d+\.\d+\.\d+/u);
     expect(dialog.contains(document.activeElement)).toBe(true);
     await act(async () => {
