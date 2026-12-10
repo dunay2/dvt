@@ -35,17 +35,21 @@ export function registerBrowserRoutingOwnership(): void {
         ['controlled', 'apps/web/cypress/e2e/canvas/canvas-model-composition.cy.ts'],
         ['controlled', 'apps/web/cypress/e2e/canvas/canvas-model-output-toggle.cy.ts'],
         ['controlled', 'apps/web/cypress/e2e/canvas/canvas-model-sql-authoring.cy.ts'],
+        ['available', 'apps/web/cypress/e2e/canvas/canvas-relational-workbench-cross.cy.ts'],
         ['available', 'apps/web/cypress/e2e/canvas/canvas-relational-workbench-output-code.cy.ts'],
         [
           'controlled',
           'apps/web/cypress/e2e/canvas/canvas-relational-workbench-pending-join.cy.ts',
         ],
         ['available', 'apps/web/cypress/e2e/canvas/canvas-transform-stage.cy.ts'],
+        ['controlled', 'apps/web/cypress/e2e/canvas/canvas-visual-audit.cy.ts'],
+        ['available', 'apps/web/cypress/e2e/dbt/dbt-project-file-projection-live.cy.ts'],
         ['controlled', 'apps/web/cypress/e2e/runs/runs-runtime-contract.cy.ts'],
         ['controlled', 'apps/web/cypress/e2e/shell/canvas-workbench-screen-composition.cy.ts'],
         ['controlled', 'apps/web/cypress/e2e/shell/route-workbench-slots.cy.ts'],
         ['controlled', 'apps/web/cypress/e2e/shell/shell-context-menu.cy.ts'],
         ['controlled', 'apps/web/cypress/e2e/shell/shell-layout-contract.cy.ts'],
+        ['controlled', 'apps/web/cypress/e2e/sql/sql-worksheet.cy.ts'],
       ] as const;
       expect(consumers).toEqual(expectedConsumers.map(([, consumer]) => consumer).sort());
       for (const [capability, consumer] of expectedConsumers) {

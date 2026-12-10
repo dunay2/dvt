@@ -80,7 +80,10 @@ function expectAnnouncementDomContract(announcement: HTMLElement): void {
 
 function expectProductionBootstrapMeta(): void {
   expect(getRequiredElement('app-loading-version').textContent?.trim()).toBe('Version --');
-  expect(getRequiredElement('app-loading-build-date').textContent?.trim()).toBe('Build --');
+  expect(getRequiredElement('app-loading-build-date').hidden).toBe(true);
+  expect(getRequiredElement('app-loading-meta').nextElementSibling?.id).toBe(
+    'app-loading-progress'
+  );
 }
 
 function expectProductionBootstrapSteps(): void {
@@ -268,7 +271,9 @@ describe('appBootstrapScreen', () => {
     expect(document.getElementById('app-loading-screen')).not.toBeNull();
   });
 
-  it('hides the build-date meta item when no explicit build date is injected', () => {
+  it('hides the timestamp when no compiled metadata supplies one', () => {
+    vi.stubEnv('VITE_APP_BUILD_DATE', undefined);
+    vi.stubEnv('VITE_APP_DEV_STARTED_AT', undefined);
     startBootstrapScreen();
 
     expect(document.getElementById('app-loading-version')?.textContent).toBe('Version 0.0.0');
@@ -276,14 +281,16 @@ describe('appBootstrapScreen', () => {
     expect(document.getElementById('app-loading-build-date')?.hidden).toBe(true);
   });
 
-  it('shows a formatted build date when explicit metadata is injected', () => {
-    vi.stubEnv('VITE_APP_BUILD_DATE', '2026-04-18T10:20:00.000Z');
+  it.each([
+    ['2026-04-18T10:20:00.123Z', 'Built 2026-04-18 10:20:00.123 UTC'],
+    [undefined, 'Vite started 2026-04-18 10:21:00.456 UTC'],
+  ])('shows the timestamp from compiled metadata (%s)', (buildDate, expected) => {
+    vi.stubEnv('VITE_APP_BUILD_DATE', buildDate);
+    vi.stubEnv('VITE_APP_DEV_STARTED_AT', '2026-04-18T10:21:00.456Z');
 
     startBootstrapScreen();
 
-    expect(document.getElementById('app-loading-build-date')?.textContent).toBe(
-      'Build 2026-04-18 10:20 UTC'
-    );
+    expect(document.getElementById('app-loading-build-date')?.textContent).toBe(expected);
     expect(document.getElementById('app-loading-build-date')?.hidden).toBe(false);
   });
 });

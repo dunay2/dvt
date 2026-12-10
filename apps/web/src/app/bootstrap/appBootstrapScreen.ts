@@ -1,4 +1,5 @@
 /** Owned concern: apply resolved pre-React bootstrap presentation snapshots to the startup DOM. */
+import { resolveCompiledApplicationMetadata } from '../components/shell/appBuildMetadata';
 import {
   canCompleteBootstrapSteps,
   createBootstrapStepState,
@@ -125,18 +126,16 @@ function syncBootstrapScreenState(): void {
 
 function updateBootstrapBuildMeta(): void {
   const copy = resolveAppBootstrapCopy();
-  const appVersion = import.meta.env.VITE_APP_VERSION?.trim() || '0.0.0';
-  const rawBuildDate = import.meta.env.VITE_APP_BUILD_DATE?.trim() || '';
+  const { version, buildDate, devStartedAt } = resolveCompiledApplicationMetadata();
+  const timestamp = buildDate ?? devStartedAt;
+  const label = buildDate == null ? copy.devStartedPrefix : copy.buildPrefix;
 
-  updateBootstrapText({ target: 'version', text: `${copy.versionPrefix} ${appVersion}` });
+  updateBootstrapText({ target: 'version', text: `${copy.versionPrefix} ${version}` });
   setBootstrapMetaItem({
     target: 'buildDate',
     presentation: {
-      text:
-        rawBuildDate.length > 0
-          ? `${copy.buildPrefix} ${formatBootstrapBuildDate(rawBuildDate)}`
-          : '',
-      visible: rawBuildDate.length > 0,
+      text: timestamp == null ? '' : `${label} ${formatBootstrapBuildDate(timestamp)}`,
+      visible: timestamp != null,
     },
   });
 }

@@ -170,12 +170,17 @@ describe('Startup route readiness', () => {
       expect(Number($mark.css('opacity'))).to.be.within(0.5, 0.8);
       return assertOriginalRavenMark(mark, mark.closest<HTMLElement>('#app-loading-status')!);
     });
-    cy.get('#app-loading-status').screenshot('raven-original-startup');
     cy.get('#app-loading-screen').should('not.have.attr', 'data-state', 'complete');
+    cy.get('#app-loading-build-date')
+      .should('be.visible')
+      .invoke('text')
+      .should('match', /\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3} UTC$/u);
+    cy.get('#app-loading-meta').next('#app-loading-progress').should('be.visible');
     cy.get('#app-loading-progress progress').should('have.length', 1).and('have.prop', 'value', 40);
     cy.get('[data-app-loading-progress-percent]').should('have.text', '40%');
     cy.get('[data-bootstrap-step="capabilities"]').should('be.visible');
     cy.get('[data-bootstrap-step="route"]').should('have.attr', 'data-status', 'pending');
+    cy.get('#app-loading-status').screenshot('raven-original-startup');
 
     waitForE2eApiCall('/capabilities', 'GET');
     cy.then(() => {

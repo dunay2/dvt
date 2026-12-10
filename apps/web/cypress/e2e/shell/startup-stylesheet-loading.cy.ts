@@ -39,11 +39,14 @@ describe('Startup stylesheet loading', () => {
       });
     cy.get('#app-loading-status').should('be.visible');
     cy.get('#app-loading-title').should('be.visible');
-    cy.get('#app-loading-status-flow').should(($flow) => {
-      const progress = $flow.find('progress')[0]!.getBoundingClientRect();
-      const messages = $flow.find('#app-loading-steps')[0]!.getBoundingClientRect();
-      expect(messages.top).to.be.greaterThan(progress.bottom);
-      expect(messages.right).to.be.at.most(360);
+    cy.get('#app-loading-status').should(($status) => {
+      const progress = $status.find('progress')[0]!.getBoundingClientRect();
+      const messages = $status.find('#app-loading-steps')[0]!.getBoundingClientRect();
+      const timestamp = $status.find('#app-loading-build-date')[0]!.getBoundingClientRect();
+      expect(progress.top).to.be.greaterThan(messages.bottom);
+      expect(progress.top).to.be.greaterThan(timestamp.bottom);
+      expect(timestamp.width).to.be.greaterThan(0);
+      expect(timestamp.right).to.be.at.most(360);
     });
     cy.get('#app-loading-status').screenshot('raven-startup-narrow');
     cy.then(() => releaseCapabilities());

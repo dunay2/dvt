@@ -152,7 +152,9 @@ describe('appBootstrapPresentation', () => {
     expect(resolveBootstrapStepDetail('route', 'error')).toBe(
       'Preparing initial route failed during startup.'
     );
-    expect(formatBootstrapBuildDate('2026-04-18T10:20:00.000Z')).toBe('2026-04-18 10:20 UTC');
+    expect(formatBootstrapBuildDate('2026-04-18T10:20:00.123Z')).toBe(
+      '2026-04-18 10:20:00.123 UTC'
+    );
     expect(formatBootstrapBuildDate('not-a-date')).toBe('not-a-date');
   });
 

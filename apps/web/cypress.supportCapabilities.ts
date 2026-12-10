@@ -61,7 +61,10 @@ export const SUPPORT_CAPABILITIES: Readonly<Record<string, BrowserCoverage>> = {
   'apps/web/src/app/plugins/graph/GraphNodeColumnViews.tsx': ['available'],
   'apps/web/src/app/plugins/graph/GraphNodeColumnViews.module.css': ['available'],
   'apps/web/cypress/support/dbtModelComposition.ts': {
-    controlledSpecs: ['apps/web/cypress/e2e/canvas/canvas-model-composition.cy.ts'],
+    controlledSpecs: [
+      'apps/web/cypress/e2e/canvas/canvas-model-composition.cy.ts',
+      ...WORKSHEET_CONSUMER.controlledSpecs,
+    ],
   },
   'apps/web/cypress/support/literalModelConversion.ts': WORKSHEET_CONSUMER,
   'apps/web/cypress/support/sqlWorksheetScenario.ts': WORKSHEET_CONSUMER,

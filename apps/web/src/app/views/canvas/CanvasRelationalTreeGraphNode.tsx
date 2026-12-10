@@ -1,41 +1,35 @@
 /** Owned concern: compose one relational card, contextual actions and semantic detail. */
 import { useContext } from 'react';
 import { CanvasCardRemovalContext } from './CanvasCardRemovalContext';
-import { CanvasNodeDataAction } from '../../components/canvas/CanvasNodeDataAction';
-import { useCanvasRelationalOperationExecution } from './useCanvasRelationalOperationExecution';
+import {
+  CanvasRelationalTreeCardActions,
+  type RelationalCardActionsProps,
+} from './CanvasRelationalTreeCardActions';
 import { CanvasRelationalTreeCardMenu } from './CanvasRelationalTreeCardMenu';
 import { CanvasRelationalTreeCardDetail } from './CanvasRelationalTreeCardDetail';
 import { CanvasRelationalTreeNodeButton } from './CanvasRelationalTreeNodeButton';
 import type { SemanticWorkbenchGraph } from './semanticWorkbenchProjection';
 import type { CanvasRelationalTreePlacedNode } from './canvasRelationalTreeGeometry';
-import type { CanvasRelationalTreeWorkbenchCopy } from './canvasRelationalTreeWorkbench.types';
-import type { CanvasStagedOperation } from './canvasStagedOperation';
-import { CanvasRelationalOperationPorts } from './CanvasRelationalOperationPorts';
 import { CanvasJoinDiagnosticNotice } from './CanvasPendingJoinDiagnostics';
 import { CanvasCompactJoinCard } from './CanvasCompactJoinCard';
 import type { CanvasCompactJoinGroup } from './canvasCompactJoinGroups';
 import styles from './CanvasRelationalTreeCard.module.css';
 
-type RelationalGraphNodeProps = Readonly<{
-  placed: CanvasRelationalTreePlacedNode;
-  selected: boolean;
-  copy: CanvasRelationalTreeWorkbenchCopy;
-  onSelect: (locator: string) => void;
-  onExpand?: (locator: string) => void;
-  onRemove?: (relationId: string) => void;
-  semanticGraph?: SemanticWorkbenchGraph;
-  expanded: boolean;
-  onToggleDetail?: () => void;
-  movable: boolean;
-  pending?: boolean;
-  stagedOperation?: CanvasStagedOperation;
-  selectedConnectionSource?: string | null;
-  onSelectConnectionSource?: (relationId: string) => void;
-  onConnectOperation?: (operationId: string, port: number, relationId: string) => void;
-  compactGroup?: CanvasCompactJoinGroup;
-  onToggleCompactJoin?: (id: string) => void;
-  onSelectGroupMember?: (node: CanvasRelationalTreePlacedNode['node']) => void;
-}>;
+type RelationalGraphNodeProps = RelationalCardActionsProps &
+  Readonly<{
+    selected: boolean;
+    onSelect: (locator: string) => void;
+    onExpand?: (locator: string) => void;
+    onRemove?: (relationId: string) => void;
+    semanticGraph?: SemanticWorkbenchGraph;
+    expanded: boolean;
+    onToggleDetail?: () => void;
+    movable: boolean;
+    pending?: boolean;
+    compactGroup?: CanvasCompactJoinGroup;
+    onToggleCompactJoin?: (id: string) => void;
+    onSelectGroupMember?: (node: CanvasRelationalTreePlacedNode['node']) => void;
+  }>;
 
 export function CanvasRelationalTreeGraphNode(props: RelationalGraphNodeProps): JSX.Element {
   const {
@@ -82,8 +76,7 @@ export function CanvasRelationalTreeGraphNode(props: RelationalGraphNodeProps): 
           hideDetail={stagedOperation != null && !pending}
         />
         <CanvasJoinDiagnosticNotice node={placed.node} onSelect={onSelect} onExpand={onExpand} />
-        <RelationalCardPorts {...props} />
-        <RelationalCardExecution node={placed.node} />
+        <CanvasRelationalTreeCardActions {...props} />
         <RelationalCardDetails {...props} joinId={joinId} />
       </li>
     </CanvasRelationalTreeCardMenu>
@@ -95,27 +88,6 @@ function cardDeleteAction(
   onRemove: RelationalGraphNodeProps['onRemove']
 ) {
   return onRemove == null || relationId == null ? undefined : () => onRemove(relationId);
-}
-
-function RelationalCardPorts({
-  placed,
-  stagedOperation,
-  copy,
-  selectedConnectionSource,
-  onSelectConnectionSource,
-  onConnectOperation,
-}: RelationalGraphNodeProps) {
-  if (onSelectConnectionSource == null || onConnectOperation == null) return null;
-  return (
-    <CanvasRelationalOperationPorts
-      node={placed.node}
-      staged={stagedOperation}
-      copy={copy}
-      selectedSource={selectedConnectionSource ?? null}
-      onSelectSource={onSelectConnectionSource}
-      onConnect={onConnectOperation}
-    />
-  );
 }
 
 function RelationalCardDetails({
@@ -159,21 +131,4 @@ function useRelationalRemovalImpact(relationId: string | null): true | undefined
   const pending = useContext(CanvasCardRemovalContext)?.pending;
   if (pending == null || relationId == null) return undefined;
   return pending.affectedIds.includes(relationId) || undefined;
-}
-
-function RelationalCardExecution({
-  node,
-}: Readonly<{ node: CanvasRelationalTreePlacedNode['node'] }>) {
-  const execution = useCanvasRelationalOperationExecution(node);
-  if (execution == null) return null;
-  return (
-    <div className={styles.execution}>
-      <CanvasNodeDataAction {...execution} />
-      {execution.disabledReason == null ? null : (
-        <p data-slot="canvas-operation-preview-reason" className={styles.previewReason}>
-          {execution.disabledReason}
-        </p>
-      )}
-    </div>
-  );
 }
