@@ -72,7 +72,9 @@ describe('DVT runtime-unavailable Canvas boundary live', () => {
       expect(runIdsAfter).to.deep.equal(runIdsBefore);
     });
 
-    cy.get('[data-testid="plan-preview-modal"] [data-slot="dialog-close"]').click();
+    cy.get('[data-testid="plan-preview-modal"]')
+      .contains('button', /^(Close|Cerrar)$/)
+      .click();
     openCanvasNodeOperations('dvt-transform-1');
     cy.contains('[data-slot="canvas-node-context-menu-item"]', /^(Properties|Propiedades)$/)
       .should('be.visible')
