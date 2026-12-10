@@ -19,7 +19,7 @@ export function relationalCardKeyboardOffset(
   return { x: direction.x * step, y: direction.y * step };
 }
 
-type HeldCard = Readonly<{ id: string; target: HTMLElement; moved: boolean }>;
+type HeldCard = Readonly<{ id: string; moved: boolean }>;
 
 export function acceptRelationalCardDrop(
   event: PointerEvent<HTMLDivElement>,
@@ -30,8 +30,11 @@ export function acceptRelationalCardDrop(
   const surface = event.currentTarget;
   const target = surface.ownerDocument
     .elementsFromPoint(event.clientX, event.clientY)
-    .map((element) => element.closest<HTMLElement>('[data-relational-card-id]'))
-    .find((element) => element != null && element !== held.target && surface.contains(element));
-  const id = target?.dataset.relationalCardId;
-  return id != null && onDrop(held.id, id);
+    .map((element) =>
+      element.closest<HTMLElement>('[data-relational-card-id], [data-relational-card-drop-id]')
+    )
+    .filter((element): element is HTMLElement => element != null && surface.contains(element))
+    .map((element) => element.dataset.relationalCardId ?? element.dataset.relationalCardDropId)
+    .find((id) => id != null && id !== held.id);
+  return target != null && onDrop(held.id, target);
 }

@@ -11,6 +11,7 @@ import type { PendingSourceOccurrence } from './relational-source-occurrence/pen
 import type { CanvasStagedOperation } from './canvasStagedOperation';
 import type { CanvasModelCompositionCopy } from './canvasModelCompositionCandidate';
 import type { prepareCanvasSourceOccurrenceInputRecovery } from './canvasSourceOccurrenceInputRecovery';
+import { encodeDvtSubstraitSemanticDocument } from './canvasDvtSubstraitSemanticDocument';
 
 export type GraphSnapshot = Readonly<{
   modelCopies: readonly CanvasModelCompositionCopy[];
@@ -33,6 +34,34 @@ export const emptyGraph: GraphSnapshot = {
   inputRecovery: null,
 };
 
+export function initializeDraftOutput(
+  current: GraphSnapshot,
+  document: SubstraitDocument,
+  consumedIds: readonly string[]
+): GraphSnapshot {
+  if (current.outputRelationId == null) return current;
+  const stagedRoot = current.stagedOperations.find(
+    (stage) => stage.id === current.outputRelationId
+  );
+  const pendingSources = current.pendingSources.map((source) => {
+    if (!consumedIds.includes(source.read.binding.relationId)) return source;
+    const { initialOutputFieldIds: _initialOutputFieldIds, ...retained } = source;
+    return retained;
+  });
+  if (stagedRoot == null) return { ...current, joinDraft: document, pendingSources };
+  const configured = {
+    ...stagedRoot,
+    semanticDocument: encodeDvtSubstraitSemanticDocument(document),
+  };
+  return {
+    ...current,
+    pendingSources,
+    stagedOperations: current.stagedOperations.map((stage) =>
+      stage === stagedRoot ? configured : stage
+    ),
+  };
+}
+
 /** Seed a private graph without changing the identities of its pending producers. */
 export function initializeCanvasRelationalTreeDraftGraph(
   current: GraphSnapshot,
@@ -48,8 +77,7 @@ export function initializeCanvasRelationalTreeDraftGraph(
   };
 }
 
-/** Deleting a pending Read must not later publish an unused working definition. */
-export function retainReferencedModelCopies(graph: GraphSnapshot): GraphSnapshot {
+function referencedProducerIds(graph: GraphSnapshot): Set<string> {
   const needed = new Set(graph.pendingSources.map((source) => source.sourceNodeId));
   const documents = [
     graph.joinDraft,
@@ -61,6 +89,12 @@ export function retainReferencedModelCopies(graph: GraphSnapshot): GraphSnapshot
   for (const document of documents)
     for (const relation of document?.sidecar.relations ?? [])
       if (relation.producerRef != null) needed.add(relation.producerRef.nodeId);
+  return needed;
+}
+
+/** Deleting a pending Read must not later publish an unused working definition. */
+export function retainReferencedModelCopies(graph: GraphSnapshot): GraphSnapshot {
+  const needed = referencedProducerIds(graph);
   for (let previous = -1; previous !== needed.size;) {
     previous = needed.size;
     for (const addition of graph.modelCopies)

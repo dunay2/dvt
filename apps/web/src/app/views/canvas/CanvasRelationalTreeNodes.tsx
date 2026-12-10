@@ -6,6 +6,7 @@ import type { CanvasRelationalTreeWorkbenchCopy } from './canvasRelationalTreeWo
 import type { SourceOccurrenceActions } from './relational-source-occurrence/sourceOccurrenceActions';
 import type { CanvasStagedOperation } from './canvasStagedOperation';
 import { CanvasRelationalTreeGraphNode } from './CanvasRelationalTreeGraphNode';
+import type { CanvasCompactJoinGroup } from './canvasCompactJoinGroups';
 
 export function CanvasRelationalTreeNodes({
   layout,
@@ -20,6 +21,8 @@ export function CanvasRelationalTreeNodes({
   selectedConnectionSource,
   copy,
   actions,
+  compactGroups,
+  toggleCompactJoin,
 }: Readonly<{
   layout: CanvasRelationalTreeLayout;
   graphs: ReadonlyMap<string, SemanticWorkbenchGraph>;
@@ -32,6 +35,8 @@ export function CanvasRelationalTreeNodes({
   selectedLocator: string;
   selectedConnectionSource: string | null;
   copy: CanvasRelationalTreeWorkbenchCopy;
+  compactGroups: ReadonlyMap<string, CanvasCompactJoinGroup>;
+  toggleCompactJoin: (id: string) => void;
   actions: Readonly<{
     select: (locator: string) => void;
     expand?: (locator: string) => void;
@@ -105,6 +110,15 @@ export function CanvasRelationalTreeNodes({
             selectedConnectionSource={selectedConnectionSource}
             onSelectConnectionSource={actions.selectConnectionSource}
             onConnectOperation={actions.connectOperation}
+            compactGroup={relationId == null ? undefined : compactGroups.get(relationId)}
+            onToggleCompactJoin={toggleCompactJoin}
+            onSelectGroupMember={(member) => {
+              const { relationId, locator } = member;
+              if (relationId == null) return;
+              if (stagedById.has(relationId)) actions.selectStaged?.(relationId);
+              else if (pendingSourceIds.has(relationId)) occurrences?.select(relationId);
+              else actions.select(locator);
+            }}
           />
         );
       })}
