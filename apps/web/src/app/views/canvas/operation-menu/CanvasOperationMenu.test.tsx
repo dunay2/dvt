@@ -90,7 +90,7 @@ describe('Canvas operation menu', () => {
     expect(host.querySelectorAll('button')).toHaveLength(1);
     expect(document.querySelector('[role="listbox"]')).toBeNull();
     open();
-    for (const label of ['Combine', 'Transform', 'Order and limit']) {
+    for (const label of ['Joins and sets', 'Transform', 'Order and limit']) {
       expect(document.querySelector('[role="listbox"]')?.textContent).toContain(label);
     }
     expect(onStage).not.toHaveBeenCalled();

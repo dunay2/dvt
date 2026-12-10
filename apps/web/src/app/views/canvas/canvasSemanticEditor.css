@@ -66,13 +66,6 @@
   min-width: 0;
 }
 
-@media (max-width: 767px) {
-  [data-slot='canvas-relational-tree-operation-shelf'] {
-    max-height: 112px;
-    overflow: auto;
-  }
-}
-
 @container (max-width: 600px) {
   .canvas-operation-properties {
     position: absolute;

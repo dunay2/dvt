@@ -9,7 +9,7 @@ import {
   resolveCanvasRelationalStagedOperationChoices,
 } from './canvasRelationalOperationChoices';
 import type { CanvasStagedOperationActions } from './canvasStagedOperationActions';
-import { useContext } from 'react';
+import { useContext, type ContextType } from 'react';
 import { CanvasCardRemovalContext } from './CanvasCardRemovalContext';
 import { CanvasCardRemovalBar } from './CanvasCardRemovalBar';
 import { resolveCanvasSemanticEditorCopy } from './canvasSemanticEditorCopy';
@@ -17,6 +17,9 @@ import { resolveCanvasRelationalOperationPresentation } from './canvasRelational
 import type { CanvasRemovalCard } from './canvasCardRemoval';
 import { useCanvasRelationalOperationMenu } from './operation-menu/CanvasRelationalOperationMenuContext';
 import { useRelationalLayout } from './relational-layout/RelationalLayoutSession';
+import styles from './CanvasRelationalTreeWorkbench.module.css';
+
+type Removal = ContextType<typeof CanvasCardRemovalContext>;
 
 export function CanvasRelationalTreeOperationShelf({
   copy,
@@ -29,7 +32,6 @@ export function CanvasRelationalTreeOperationShelf({
 }>): JSX.Element {
   const language = useApplicationLanguageStore((state) => state.language);
   const removal = useContext(CanvasCardRemovalContext);
-  const removalCopy = resolveCanvasSemanticEditorCopy(language).cardRemoval;
   const menuCopy = resolveCanvasOperationMenuCopy(language);
   const menu = useCanvasRelationalOperationMenu();
   const layout = useRelationalLayout();
@@ -43,43 +45,9 @@ export function CanvasRelationalTreeOperationShelf({
     editable: canStage,
     copy,
   });
-  const name = (card: CanvasRemovalCard) =>
-    card.displayName ?? copy[resolveCanvasRelationalOperationPresentation(card.operation).labelKey];
-  if (removal?.pending != null) {
-    const { target, dependents, disconnectsOutput } = removal.pending;
-    const description =
-      dependents.length > 0
-        ? removalCopy.dependents.replace('{cards}', dependents.map(name).join(' · '))
-        : disconnectsOutput
-          ? removalCopy.output
-          : removalCopy.preserve;
-    return (
-      <CanvasCardRemovalBar
-        targetId={target.id}
-        title={removalCopy.title.replace('{name}', name(target))}
-        description={description}
-        cancelLabel={removalCopy.cancel}
-        confirmLabel={removalCopy.confirm}
-        onCancel={removal.cancel}
-        onConfirm={removal.confirm}
-      />
-    );
-  }
-  if (removal?.error != null)
-    return (
-      <CanvasCardRemovalBar
-        title={removalCopy.errors[removal.error]}
-        cancelLabel={removalCopy.dismiss}
-        confirmLabel={removalCopy.confirm}
-        onCancel={removal.clearError}
-      />
-    );
   return (
-    <section
-      data-slot="canvas-relational-tree-operation-shelf"
-      className="shrink-0 border-b border-(--border-subtle) bg-(--surface-panel)"
-    >
-      <div className="flex min-h-10 items-center gap-2 px-3 py-1">
+    describeRemoval(removal, copy, language) ?? (
+      <section data-slot="canvas-relational-tree-operation-shelf" className={styles.operationShelf}>
         <CanvasOperationMenu
           items={items}
           copy={menuCopy}
@@ -92,7 +60,45 @@ export function CanvasRelationalTreeOperationShelf({
             }
           }}
         />
-      </div>
-    </section>
+      </section>
+    )
+  );
+}
+
+function describeRemoval(
+  removal: Removal,
+  copy: CanvasRelationalTreeWorkbenchCopy,
+  language: string
+): JSX.Element | null {
+  if (removal == null) return null;
+  const removalCopy = resolveCanvasSemanticEditorCopy(language).cardRemoval;
+  if (removal.pending == null)
+    return removal.error == null ? null : (
+      <CanvasCardRemovalBar
+        title={removalCopy.errors[removal.error]}
+        cancelLabel={removalCopy.dismiss}
+        confirmLabel={removalCopy.confirm}
+        onCancel={removal.clearError}
+      />
+    );
+  const name = (card: CanvasRemovalCard) =>
+    card.displayName ?? copy[resolveCanvasRelationalOperationPresentation(card.operation).labelKey];
+  const { target, dependents, disconnectsOutput } = removal.pending;
+  const description =
+    dependents.length > 0
+      ? removalCopy.dependents.replace('{cards}', dependents.map(name).join(' · '))
+      : disconnectsOutput
+        ? removalCopy.output
+        : removalCopy.preserve;
+  return (
+    <CanvasCardRemovalBar
+      targetId={target.id}
+      title={removalCopy.title.replace('{name}', name(target))}
+      description={description}
+      cancelLabel={removalCopy.cancel}
+      confirmLabel={removalCopy.confirm}
+      onCancel={removal.cancel}
+      onConfirm={removal.confirm}
+    />
   );
 }
