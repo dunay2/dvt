@@ -18,7 +18,6 @@ import {
   createSqlCompilationState,
   sourceBudget,
   sourceError,
-  sourceNameScope,
   sqlList,
   sqlObject,
   type ModelSqlSourceContext,
@@ -27,15 +26,14 @@ import {
 } from './context.js';
 import { normalizePostgresModelCtes } from './cteScope.js';
 import { filterDistinctOn } from './distinctOn.js';
-import { filterSourceRows } from './filterRelation.js';
 import { preserveSqlOutputIdentity } from './identity.js';
 import { compileLiteralRow } from './literalRow.js';
 import { fetchSqlSource, orderSqlSource } from './ordering.js';
-import { sourcePredicate } from './predicates.js';
 import { combineSqlSources, sourceFromSyntax } from './relations.js';
 import { prepareRetainedSourceAuthority } from './retainedReadAuthority.js';
 import { projectSourceTargets, selectSourceTargets } from './selection.js';
 import { compileSourceSet } from './setOperations.js';
+import { applySourceWhere } from './sourceWhere.js';
 
 const selectFields = new Set([
   'distinctClause',
@@ -117,12 +115,7 @@ function compileSelect(state: SqlCompilationState, node: PostgresAstNode, depth:
     );
   let scope = sources.map(from).reduce((left, right) => combineSqlSources(state, left, right));
   if (select['whereClause'] != null) {
-    const condition = sourcePredicate(
-      state,
-      sourceNameScope(state, scope),
-      sqlObject(select['whereClause'])
-    );
-    scope = filterSourceRows(state, scope, condition);
+    scope = applySourceWhere(state, scope, sqlObject(select['whereClause']), from);
   }
   const prepared = computeSourceTargets(state, scope, select);
   const selected = selectSourceTargets(

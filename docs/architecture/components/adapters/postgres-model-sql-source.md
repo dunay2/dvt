@@ -247,6 +247,11 @@ bound on a ranking result. See [#4156](https://github.com/dunay2/dvt/issues/4156
 row per partition using the existing canonical row number and filter. The
 temporary field never appears in the output. See [#4157](https://github.com/dunay2/dvt/issues/4157).
 
+An admitted `NOT EXISTS` in a `WHERE` conjunction uses a canonical left
+anti join. The inner `SELECT 1` binds through one source and an explicit
+predicate. The output retains the outer scope and its field identities.
+Nested set, grouping, limit and correlation within an OR are outside this profile.
+
 Reject unsupported syntax as a whole: grouping, other windows, ordinary DISTINCT,
 function calls, casts/coercions, correlated/lateral/USING/NATURAL/aliased joins,
 parameters, writes and locking. Unsupported literal/native type meanings must

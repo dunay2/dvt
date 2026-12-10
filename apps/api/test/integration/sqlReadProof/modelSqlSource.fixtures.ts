@@ -172,6 +172,14 @@ export const modelSqlSourceCases = [
     ordered: true,
   },
   {
+    sql: `SELECT s.client_id, s.order_id FROM orders s
+      WHERE s.order_id > 0 AND NOT EXISTS (
+        SELECT 1 FROM orders earlier
+        WHERE earlier.client_id = s.client_id AND earlier.order_id < s.order_id
+      ) ORDER BY s.client_id, s.order_id`,
+    ordered: true,
+  },
+  {
     sql: 'SELECT amount FROM prices WHERE CAST(amount AS numeric(12,2)) = total ORDER BY amount',
     ordered: true,
   },
