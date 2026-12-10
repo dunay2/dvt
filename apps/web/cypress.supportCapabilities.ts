@@ -143,6 +143,12 @@ export const SUPPORT_CAPABILITIES: Readonly<Record<string, BrowserCoverage>> = {
   'apps/web/cypress.config.ts': ['controlled', 'available', 'unavailable'],
   'apps/web/cypress/node/chromiumNetworkDiagnostics.ts': ['controlled', 'available', 'unavailable'],
   'apps/web/cypress/node/chromiumNetworkProjection.ts': ['controlled', 'available', 'unavailable'],
+  'apps/web/cypress/node/chromiumCaptureSyntax.ts': ['controlled', 'available', 'unavailable'],
+  'apps/web/cypress/node/chromiumProcessLogProjection.ts': [
+    'controlled',
+    'available',
+    'unavailable',
+  ],
   'apps/web/cypress/node/chromiumNetworkEvidence.ts': ['controlled', 'available', 'unavailable'],
   'apps/web/cypress/node/chromiumProcessObserver.ts': ['controlled', 'available', 'unavailable'],
   'apps/web/cypress/node/linuxChromiumProcessObserver.py': ['available'],

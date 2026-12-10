@@ -80,13 +80,21 @@ export function assertCaptureSyntax(
   const tail = events.children?.at(-1);
   if (tail === undefined) throw new ChromiumProjectionError('captureSyntax', 'lastEventMissing');
   const suffix = text.slice(tail.offset + tail.length);
-  if (!/^\s*(?:,\s*|\]\s*)?$/u.test(suffix) && !hasChromiumTrailer(text, events, suffix)) {
+  if (!/^\s*(?:,\s*|\]\s*)?$/u.test(suffix) && !hasChromiumTrailer(text, root, events, suffix)) {
     throw new ChromiumProjectionError('captureSyntax', 'suffixNotAdmitted');
   }
 }
 
-function hasChromiumTrailer(text: string, events: JsonNode, suffix: string): boolean {
+function hasChromiumTrailer(
+  text: string,
+  root: JsonNode,
+  events: JsonNode,
+  suffix: string
+): boolean {
   // Chromium writes optional polledData after closing the events array.
   const eventsEnd = events.offset + events.length;
-  return text[eventsEnd - 1] === ']' && /^\s*\]\s*,\s*"polledData"\s*:/u.test(suffix);
+  if (text[eventsEnd - 1] !== ']') return false;
+  const keys = root.children?.map((property) => property.children?.[0]?.value);
+  if (keys?.length !== 3 || keys[2] !== 'polledData') return false;
+  return /^\s*\]\s*,\s*"polledData"\s*:\s*\{/u.test(suffix);
 }

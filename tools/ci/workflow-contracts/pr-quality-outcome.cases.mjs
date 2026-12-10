@@ -125,7 +125,10 @@ test('scope is the only integration prerequisite and its exact filters reach Vit
   );
   for (const name of ['pr-checks', ...integrations.map(([id]) => id)])
     assert.deepEqual(quality.jobs[name].needs, ['detect-pr-scope'], name);
-  assert.equal(quality.jobs['all-checks-passed'].if, 'always()');
+  assert.match(
+    quality.jobs['all-checks-passed'].if,
+    /^always\(\) && .*startsWith\(github.head_ref, 'hotfix\/'\)/u
+  );
   assert.deepEqual(
     [...quality.jobs['all-checks-passed'].needs].sort(),
     ['detect-pr-scope', 'pr-checks', ...integrations.map(([id]) => id)].sort()
