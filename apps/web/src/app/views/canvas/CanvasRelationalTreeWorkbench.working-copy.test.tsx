@@ -22,6 +22,7 @@ import { dbtModelProjection, observedModelReceipt } from './canvasDbtModelRefere
 import { DbtProjectGraphProjectionSchema } from '@dvt/contracts';
 import { canvasDbtModelDefinitionId } from './canvasDbtModelReference';
 import type { CanvasRelationalTreeAuthoringContract } from './canvasRelationalTreeWorkbench.types';
+import { initialCanvasExplorerConnections } from './explorer/useCanvasExplorerCatalogPresentation';
 
 const workspaceScope = 'project/native';
 const modelBrowser: CanvasModelBrowserPresentation = {
@@ -33,6 +34,7 @@ const modelBrowser: CanvasModelBrowserPresentation = {
     open: true,
     sourcesOpen: true,
     expandedIds: new Set(),
+    connections: { value: initialCanvasExplorerConnections, update: () => {} },
     onQuery: () => {},
     onOpenChange: () => {},
     onSourcesOpenChange: () => {},

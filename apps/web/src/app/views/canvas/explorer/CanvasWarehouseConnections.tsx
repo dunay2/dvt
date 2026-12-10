@@ -3,26 +3,35 @@ import { useWarehouseConnectionsQuery } from '../../../queries/warehouseConnecti
 import { useOptionalWarehouseSourceImportPort } from '../../../services/AppServicesContext';
 import type { IWarehouseSourceImportPort } from '../../../ports/workspace';
 import { useSourceImportLocalization } from '../../../components/sourceImportWizard/copy';
+import { useCanvasModelBrowserPresentation } from '../CanvasModelBrowser';
 import {
   CanvasExplorerConnections,
   type CanvasExplorerConnectionState,
+  type CanvasExplorerConnectionsProps,
 } from './CanvasExplorerConnections';
 
-type Props = Readonly<{ onManage?: () => void }>;
+type Props = Pick<CanvasExplorerConnectionsProps, 'onManage'>;
 
 export function CanvasWarehouseConnections(props: Props): JSX.Element {
   const port = useOptionalWarehouseSourceImportPort();
+  const browser = useCanvasModelBrowserPresentation();
+  const presentation = browser?.cataloguePresentation.connections;
   return port == null ? (
-    <CanvasExplorerConnections state={{ status: 'unavailable' }} {...props} />
+    <CanvasExplorerConnections
+      state={{ status: 'unavailable' }}
+      presentation={presentation}
+      {...props}
+    />
   ) : (
-    <ConnectedWarehouseConnections port={port} {...props} />
+    <ConnectedWarehouseConnections port={port} presentation={presentation} {...props} />
   );
 }
 
 function ConnectedWarehouseConnections({
   port,
-  onManage,
-}: Props & Readonly<{ port: IWarehouseSourceImportPort }>): JSX.Element {
+  ...props
+}: Omit<CanvasExplorerConnectionsProps, 'state' | 'onRetry'> &
+  Readonly<{ port: IWarehouseSourceImportPort }>): JSX.Element {
   const query = useWarehouseConnectionsQuery(port);
   const { copy } = useSourceImportLocalization();
   const state: CanvasExplorerConnectionState =
@@ -39,7 +48,7 @@ function ConnectedWarehouseConnections({
   return (
     <CanvasExplorerConnections
       state={state}
-      {...(onManage == null ? {} : { onManage })}
+      {...props}
       onRetry={() => {
         void query.refetch();
       }}

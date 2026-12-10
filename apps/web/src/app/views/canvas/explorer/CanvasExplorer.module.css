@@ -171,7 +171,8 @@
   display: block;
   color: var(--status-danger);
 }
-.modelStatusMessage {
+.modelStatusMessage,
+.connectionRefresh {
   position: absolute;
   width: 1px;
   height: 1px;
