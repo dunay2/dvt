@@ -228,7 +228,13 @@ operand's names and keeps provenance for both operands. Set-level ORDER BY
 uses an output name or position, with Fetch applied after the set. Operand
 parentheses, ordering and Fetch are preserved. See [#4154](https://github.com/dunay2/dvt/issues/4154).
 
-Reject unsupported syntax as a whole: CTE, grouping, windows, DISTINCT,
+An admitted `ROW_NUMBER` target uses the existing Substrait window function
+profile. Its `OVER` clause binds direct input fields for partitioning and ordering
+before the query's final sort or fetch. A simple named window and an inline
+window have the same canonical representation. The initial scope covers the
+PostgreSQL default window frame. See [#4155](https://github.com/dunay2/dvt/issues/4155).
+
+Reject unsupported syntax as a whole: CTE, grouping, other windows, DISTINCT,
 function calls, casts/coercions, correlated/lateral/USING/NATURAL/aliased joins,
 parameters, writes and locking. Unsupported literal/native type meanings must
 be diagnosed, not widened. Syntax validity does not imply representability.

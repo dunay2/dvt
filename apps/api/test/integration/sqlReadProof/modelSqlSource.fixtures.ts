@@ -137,6 +137,18 @@ export const modelSqlSourceCases = [
     ordered: true,
   },
   {
+    sql: `SELECT client_id, order_id,
+      ROW_NUMBER() OVER (PARTITION BY client_id ORDER BY order_id) AS position
+      FROM orders ORDER BY client_id, order_id`,
+    ordered: true,
+  },
+  {
+    sql: `SELECT client_id, ROW_NUMBER() OVER recent AS position
+      FROM orders WINDOW recent AS (PARTITION BY client_id ORDER BY order_id DESC NULLS LAST)
+      ORDER BY client_id, position LIMIT 3`,
+    ordered: true,
+  },
+  {
     sql: 'SELECT amount FROM prices WHERE CAST(amount AS numeric(12,2)) = total ORDER BY amount',
     ordered: true,
   },

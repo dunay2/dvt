@@ -4,6 +4,7 @@ import {
   RelSchema,
   SortField_SortDirection,
   type Expression,
+  type SortField,
 } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
 import { create } from '@bufbuild/protobuf';
 
@@ -91,6 +92,21 @@ function sortOrdinal(
   }
   return target.ordinal;
 }
+export function sourceSortField(
+  names: SqlNameScope,
+  sort: PostgresAstNode,
+  resolveOrdinal: (node: PostgresAstNode) => number
+): Pick<SortField, 'expr' | 'sortKind'> {
+  const node = sqlObject(sort['node']);
+  const ordinal = resolveOrdinal(node);
+  if (postgresComparableType(names.schema[ordinal]!.type) == null)
+    sourceError('unknown_type', 'ORDER BY requires an admitted canonical type.', node);
+  return {
+    expr: sourceFieldExpression(ordinal),
+    sortKind: { case: 'direction', value: sortDirection(sort) },
+  };
+}
+
 export function orderSqlSource(
   state: SqlCompilationState,
   scope: SqlScope,
@@ -100,18 +116,11 @@ export function orderSqlSource(
   const syntax = sqlList(clause);
   if (syntax.length === 0) return scope;
   const names = sourceNameScope(state, scope);
-  const sorts = syntax.map((item) => {
-    const sort = sqlObject(sqlObject(item)['SortBy']);
-    const direction = sortDirection(sort);
-    const node = sqlObject(sort['node']);
-    const ordinal = sortOrdinal(state, names, selected, node);
-    if (postgresComparableType(names.schema[ordinal]!.type) == null)
-      sourceError('unknown_type', 'ORDER BY requires an admitted canonical type.', node);
-    return {
-      expr: sourceFieldExpression(ordinal),
-      sortKind: { case: 'direction' as const, value: direction },
-    };
-  });
+  const sorts = syntax.map((item) =>
+    sourceSortField(names, sqlObject(sqlObject(item)['SortBy']), (node) =>
+      sortOrdinal(state, names, selected, node)
+    )
+  );
   const binding = nextSourceRelation(state);
   return {
     bindings: scope.bindings,
