@@ -130,6 +130,9 @@ function recoverHistory(original: HTMLElement): void {
   cy.get(panel).find('ol').should('contain.text', '"raw"."orders"');
   cy.get(panel).find('li').first().should('contain.text', 'Run by e2e-principal');
   cy.get(panel).find('li').last().should('contain.text', 'Run by earlier-principal');
+  cy.get(panel)
+    .contains('pre span', '/* History note */')
+    .should('have.css', 'color', 'rgb(34, 197, 94)');
   cy.then(() => {
     expect(getE2eApiCalls(executionPath, 'GET')).to.have.length(1);
   });
@@ -153,13 +156,13 @@ function recoverHistory(original: HTMLElement): void {
       expect(getE2eApiCalls(executionPath, 'GET')).to.have.length(historyReads + 1);
     });
   });
-  cy.get(panel).contains('pre', '"raw"."orders"').dblclick();
+  cy.get(panel).contains('pre span', '/* History note */').dblclick();
   waitForE2eApiCall(`${executionPath}/${executionId}`, 'GET');
   expectHighlightedOutputTab('[data-slot="sql-worksheet-output"][data-panel="results"]', 'Results');
   cy.get(editor).should(($current) => {
     expect($current[0]).to.equal(original);
   });
-  cy.get(`${editor} .view-lines`).should('contain.text', '"raw"."orders"');
+  assertEditorContains('/* History note */ SELECT * FROM "raw"."orders"');
   const receipt = 'button[aria-label="Restored query. Execution details"]';
   cy.get('[data-slot="sql-worksheet-output"][data-fit="true"]')
     .should(($panel) => {
@@ -409,7 +412,7 @@ describe('independent SQL worksheet', () => {
     cy.get(connectionSelect).focus().select(connection.id);
     cy.get(connectionSelect).should('be.focused');
     cy.get('[data-slot="sql-worksheet-connection"]').should('have.attr', 'data-missing', 'false');
-    typeSql('SELECT * FROM ');
+    typeSql('/* History note */ SELECT * FROM ');
     cy.contains('label', 'Schema')
       .find('select')
       .select(JSON.stringify(['dvt', 'raw']));
