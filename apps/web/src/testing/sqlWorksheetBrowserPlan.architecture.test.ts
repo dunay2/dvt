@@ -19,6 +19,9 @@ it.each([
   'apps/web/src/app/views/sql/SqlWorksheet.module.css',
   'apps/web/src/app/views/sql/SqlWorksheetOutput.module.css',
   'apps/web/src/app/views/sql/SqlWorksheetExecutionDetails.tsx',
+  'apps/web/src/app/views/sql/SqlWorksheetMetrics.tsx',
+  'apps/web/src/app/views/sql/SqlWorksheetMetrics.module.css',
+  'apps/web/src/app/views/sql/sqlWorksheetExecutionMetrics.ts',
 ])('runs the worksheet journey and retains Vitest dependency selection for %s', (source) => {
   const plan = resolveWebCypressChangedPlan([source]);
   expect(plan.commands.map((command) => command.specPaths)).toEqual([[spec]]);

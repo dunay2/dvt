@@ -1,0 +1,95 @@
+.metrics {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: calc(var(--spacing) * 2) calc(var(--spacing) * 3);
+  font-size: var(--text-ui-caption);
+  line-height: var(--text-ui-caption-line-height);
+}
+.sample,
+.metrics p[role] {
+  margin: 0;
+  color: var(--text-secondary);
+}
+.metrics p[role='alert'] {
+  color: var(--status-danger-text, #fda4af);
+}
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: var(--spacing) calc(var(--spacing) * 2);
+  margin: calc(var(--spacing) * 2) 0;
+}
+.facts > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: calc(var(--spacing) * 2);
+  padding: var(--spacing) calc(var(--spacing) * 2);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--spacing);
+  background: var(--surface-elevated);
+}
+.facts dt,
+.connection {
+  color: var(--text-secondary);
+}
+.facts dd,
+.duration {
+  margin: 0;
+  color: var(--text-strong);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.heading {
+  margin: 0;
+  font-size: var(--text-ui-caption);
+  line-height: var(--text-ui-caption-line-height);
+  font-weight: var(--font-weight-semibold);
+}
+.slowest {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.slowest li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 8rem) minmax(0, 6rem) max-content max-content;
+  align-items: center;
+  gap: calc(var(--spacing) * 2);
+  padding-block: var(--spacing);
+  border-bottom: 1px solid var(--border-subtle);
+}
+.slowest code,
+.connection {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.slowest code {
+  font-family: var(--font-mono);
+}
+.slowest meter {
+  width: 100%;
+  height: calc(var(--spacing) * 2);
+}
+.slowest meter::-webkit-meter-bar {
+  border: 0;
+  background: var(--surface-selected);
+}
+.slowest meter::-webkit-meter-optimum-value {
+  background: var(--focus-ring);
+}
+.slowest meter::-moz-meter-bar {
+  background: var(--focus-ring);
+}
+@media (width <= 44rem) {
+  .slowest li {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 7rem) max-content max-content;
+  }
+  .slowest meter {
+    display: none;
+  }
+}

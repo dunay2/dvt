@@ -66,7 +66,7 @@ beforeEach(() => {
     port,
     canExecute: true,
     canViewHistory: true,
-    historyOpen: false,
+    readsHistory: false,
     connections: [{ id: 'warehouse', name: 'Warehouse', type: 'postgres', database: 'analytics' }],
   };
   render();
@@ -155,7 +155,7 @@ it('restores immutable SQL and metadata without executing or inventing historic 
 });
 
 it('denies execution and history IO when their exact grants are missing', async () => {
-  render({ ...args, canExecute: false, canViewHistory: false, historyOpen: true });
+  render({ ...args, canExecute: false, canViewHistory: false, readsHistory: true });
   await ready();
   await act(async () => {
     await current.execute();
