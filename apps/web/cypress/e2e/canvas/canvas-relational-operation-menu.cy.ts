@@ -223,9 +223,10 @@ describe('Compact semantic operation menu', () => {
       expect(bounds.left).to.be.at.least(0);
       expect(bounds.right).to.be.at.most(820);
     });
-    cy.get('[data-canvas-operation-palette] [role="status"]')
-      .should('be.visible')
-      .and('contain.text', 'Add a second Source');
+    cy.get('[data-canvas-operation-palette]')
+      .contains('Connect the inputs after adding the operation.')
+      .should('be.visible');
+    cy.get('[data-operation="inner_join"]').should('not.have.attr', 'aria-disabled', 'true');
     cy.screenshot('compact-operation-menu');
     setWorkbenchInputsOpen(true);
     cy.get('[data-slot="canvas-relational-tree-source"]').first().click();
