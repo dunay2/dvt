@@ -264,7 +264,7 @@ describe('deferred route bootstrap composition', () => {
     return element;
   }
 
-  function stubBootstrapRequests() {
+  function stubBootstrapRequests(): void {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (input: RequestInfo | URL) => {
@@ -295,7 +295,7 @@ describe('deferred route bootstrap composition', () => {
     );
   }
 
-  function waitForModuleLoading() {
+  function waitForModuleLoading(): Promise<void> {
     return waitFor(() => {
       expect(
         mounted?.container.querySelector('[data-slot="plugin-route-module-loading"]')
@@ -303,14 +303,16 @@ describe('deferred route bootstrap composition', () => {
     });
   }
 
-  function rejectModuleStylesheet(pending: ReturnType<typeof createPendingModule>) {
-    return act(async () => {
+  async function rejectModuleStylesheet(
+    pending: ReturnType<typeof createPendingModule>
+  ): Promise<void> {
+    await act(async () => {
       pending.reject(new Error(cssFailureMessage));
       await pending.promise.catch(() => undefined);
     });
   }
 
-  function expectBootstrapStylesheetError() {
+  function expectBootstrapStylesheetError(): void {
     expect(screen.dataset.state).toBe('error');
     expect(screen.querySelector('#app-loading-message')?.textContent).toBe(cssFailureMessage);
     expect(screen.querySelector('[data-bootstrap-step="route"]')?.getAttribute('data-status')).toBe(
