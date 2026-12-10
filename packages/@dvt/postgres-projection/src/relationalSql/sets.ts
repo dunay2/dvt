@@ -15,6 +15,14 @@ const operations: Partial<Record<SetRel_SetOp, Readonly<{ op: string; all: boole
   [SetRel_SetOp.MINUS_PRIMARY]: { op: 'SETOP_EXCEPT', all: false },
   [SetRel_SetOp.MINUS_PRIMARY_ALL]: { op: 'SETOP_EXCEPT', all: true },
 };
+
+export function canonicalPostgresSetOperation(op: unknown, all: boolean): SetRel_SetOp | undefined {
+  const match = Object.entries(operations).find(
+    ([, syntax]) => syntax.op === op && syntax.all === all
+  );
+  return match == null ? undefined : Number(match[0]);
+}
+
 export function setSql(set: SetRel, inputs: readonly SqlInput[]): SqlInput {
   const operation = operations[set.op];
   if (operation == null || inputs.length < 2)

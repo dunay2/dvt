@@ -115,6 +115,28 @@ export async function seedModelSqlSourceFixtures(
 
 export const modelSqlSourceCases = [
   {
+    sql: 'SELECT client_id FROM client EXCEPT SELECT client_id FROM client ORDER BY client_id',
+    ordered: true,
+  },
+  {
+    sql: `SELECT country AS market FROM client
+      UNION ALL SELECT country AS other_name FROM client
+      ORDER BY market NULLS FIRST OFFSET 1 LIMIT 4`,
+    ordered: true,
+  },
+  {
+    sql: `(SELECT order_id FROM orders ORDER BY order_id DESC LIMIT 4)
+      INTERSECT ALL (SELECT order_id FROM orders ORDER BY order_id LIMIT 3)
+      ORDER BY 1`,
+    ordered: true,
+  },
+  {
+    sql: `SELECT country FROM client EXCEPT ALL
+      (SELECT country FROM client WHERE country = 'ES'
+       UNION SELECT country FROM client WHERE country IS NULL) ORDER BY country NULLS FIRST`,
+    ordered: true,
+  },
+  {
     sql: 'SELECT amount FROM prices WHERE CAST(amount AS numeric(12,2)) = total ORDER BY amount',
     ordered: true,
   },
