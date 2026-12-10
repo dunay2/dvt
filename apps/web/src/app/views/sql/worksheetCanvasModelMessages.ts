@@ -17,6 +17,8 @@ export const worksheetCanvasModelMessages = {
     invalid: 'This SQL cannot produce a complete Canvas Model.',
     useDbt: 'Use dbt for this SQL',
     created: 'Created Canvas Model',
+    openModel: 'Open model',
+    keepSql: 'Stay in SQL',
     conflict: 'The Canvas changed before this save. Refresh it and prepare a new proposal.',
     unknown:
       'The save could not be confirmed. Retry this same confirmation to recover its outcome before creating another Model.',
@@ -41,6 +43,8 @@ export const worksheetCanvasModelMessages = {
     invalid: 'Este SQL no puede producir un modelo de Canvas completo.',
     useDbt: 'Usar dbt con este SQL',
     created: 'Modelo de Canvas creado',
+    openModel: 'Abrir modelo',
+    keepSql: 'Seguir en SQL',
     conflict: 'El Canvas cambió antes de guardar. Actualízalo y prepara otra propuesta.',
     unknown:
       'No se pudo confirmar el guardado. Reintenta esta misma confirmación para recuperar su resultado antes de crear otro modelo.',

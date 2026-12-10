@@ -9,15 +9,7 @@ import {
 import { buildWorksheetCanvasLiteralProposal } from '../../src/app/views/sql/worksheetCanvasModel.test-fixtures';
 
 import { stubStatefulCanvasDraftAuthoring } from './canvasDraftAuthoring';
-import {
-  getE2eApiCalls,
-  installE2eApiFetchStub,
-  stubE2eApi,
-  stubE2eJsonApi,
-  waitForE2eApiCall,
-} from './e2eApiStub';
-import { exteriorOutputColumns } from './relationalWorkbench/columns';
-import { openWorkbenchModel } from './relationalWorkbench/navigation';
+import { getE2eApiCalls, stubE2eApi, stubE2eJsonApi, waitForE2eApiCall } from './e2eApiStub';
 import {
   E2E_PROJECT_WORKSPACE,
   stubShellBootstrapApis,
@@ -44,6 +36,19 @@ export function registerLiteralModelConversionJourney(): void {
     confirmLiteralModel();
     assertLiteralModelSaved(state);
     reopenLiteralModel(state);
+  });
+
+  it('continues in the worksheet after confirmation and preserves the SQL', () => {
+    prepareLiteralWorkspace();
+    const state = prepareLiteralProposal();
+    enterLiteralSql();
+    prepareLiteralModel();
+    confirmLiteralModel();
+    cy.contains('button', 'Stay in SQL').click();
+    cy.get('[role="dialog"]').should('not.exist');
+    cy.location('pathname').should('eq', '/sql');
+    cy.get(`${editor} .view-lines`).should('contain.text', 'comprobacion_editor_sql');
+    assertLiteralModelSaved(state);
   });
 }
 
@@ -142,7 +147,8 @@ function confirmLiteralModel(): void {
     cy.contains('button', 'Confirm Canvas Model').should('be.enabled').click();
     cy.get('[role="status"]')
       .should('contain.text', 'Created Canvas Model')
-      .and('contain.text', modelName);
+      .and('contain.text', modelName)
+      .and('contain.text', `Canvas / ${E2E_PROJECT_WORKSPACE.environmentId}`);
   });
   waitForE2eApiCall('/workspace/graph/draft', 'PUT');
 }
@@ -183,19 +189,11 @@ function assertLiteralModelSaved(state: { proposal?: WorksheetCanvasModelProposa
 }
 
 function reopenLiteralModel(state: { proposal?: WorksheetCanvasModelProposal }): void {
-  cy.press(Cypress.Keyboard.Keys.ESC);
+  cy.contains('a', 'Open model').click();
   cy.get('[role="dialog"]').should('not.exist');
-  cy.get('#shell-canvas-navigation').click();
   cy.location('pathname').should('eq', '/canvas');
-  cy.on('window:before:load', installE2eApiFetchStub);
-  cy.reload();
   waitForE2eApiCall('/workspace/graph/draft', 'GET');
   cy.get('#app-loading-screen').should('not.exist');
-  cy.then(() => {
-    if (state.proposal?.status !== 'valid') throw new Error('Expected the saved literal proposal.');
-    exteriorOutputColumns(state.proposal.modelId).should('deep.equal', ['comprobacion_editor_sql']);
-    openWorkbenchModel(state.proposal.modelId);
-  });
   cy.get('[data-slot="canvas-model-editor"]')
     .should('have.attr', 'aria-label')
     .and('contain', modelName);
@@ -203,5 +201,9 @@ function reopenLiteralModel(state: { proposal?: WorksheetCanvasModelProposal }):
     'have.length',
     1
   );
+  cy.location('search').should((search) => {
+    if (state.proposal?.status !== 'valid') throw new Error('Expected the saved literal proposal.');
+    expect(new URLSearchParams(search).get('model')).to.equal(state.proposal.modelId);
+  });
   cy.then(() => expect(getE2eApiCalls('/workspace/graph/draft', 'PUT')).to.have.length(1));
 }

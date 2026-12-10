@@ -1,5 +1,5 @@
 /**
- * Owned concern: resolve a run's model link after the destination Canvas loads.
+ * Owned concern: resolve a scoped model link after the destination Canvas loads.
  * Corner: URL identities must match the active workspace, Canvas and authoritative node.
  */
 import { useEffect, useRef, useSyncExternalStore } from 'react';
@@ -11,7 +11,7 @@ import type { CanvasRouteState } from './canvasDraftPresentationModel';
 import {
   admitRunModelOnce,
   canAdmitRunModelTarget,
-  readRunModelDestinationIdentity,
+  readCanvasModelDestination,
   type RunModelAdmissionAttempt,
 } from './canvasRunModelRouteAdmission';
 
@@ -45,10 +45,9 @@ function ResolveRunModel({
   const attempt = useRef<RunModelAdmissionAttempt>();
   useEffect(() => {
     if (WAITING_FOR_CANVAS.has(state)) return;
-    const identity = readRunModelDestinationIdentity(params);
+    const identity = readCanvasModelDestination(params);
     if (identity === null) return;
-    const { runId, modelId } = identity;
-    const file = params.get('authority') === 'dbt-project-files';
+    const { modelId, file, fallback } = identity;
     const admissible = canAdmitRunModelTarget({
       params,
       canvasId,
@@ -58,10 +57,7 @@ function ResolveRunModel({
       modelId,
       file,
     });
-    const unavailable = () =>
-      navigate('/runs/' + encodeURIComponent(runId) + '?tab=models&unavailable=1', {
-        replace: true,
-      });
+    const unavailable = () => navigate(fallback, { replace: true });
     let active = true;
     // Defer admission past StrictMode cleanup. Later effect instances observe the
     // same command promise rather than repeating it or losing its rejection.
@@ -93,7 +89,7 @@ function ResolveRunModel({
 }
 function RoutedRunModel(props: Props) {
   const [params] = useSearchParams();
-  return params.has('fromRun') && params.has('model') ? (
+  return readCanvasModelDestination(params) != null ? (
     <ResolveRunModel {...props} params={params} />
   ) : null;
 }

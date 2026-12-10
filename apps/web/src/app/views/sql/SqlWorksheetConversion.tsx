@@ -262,6 +262,7 @@ export function SqlWorksheetConversion(props: SqlWorksheetConversionProps) {
               onNameChange={setName}
               onBusyChange={setCanvasBusy}
               onUseDbt={() => choose('dbt')}
+              onKeepSql={() => toggle(false)}
             />
           </div>
         )}

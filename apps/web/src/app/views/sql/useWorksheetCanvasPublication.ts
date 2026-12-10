@@ -67,7 +67,7 @@ async function saveWorksheetProposal(
 
 function invalidateWorksheetDraft(cache: QueryClient, scope: WorkspaceGraphDraftScope) {
   const { tenantId, projectId, environmentId } = scope;
-  void cache.invalidateQueries({
+  return cache.invalidateQueries({
     queryKey: queryKeys.workspace
       .forLayout(`${tenantId}::${projectId}::${environmentId}`)
       .graphDraft(),
@@ -96,7 +96,7 @@ export function useWorksheetCanvasPublication(
       }
       const kind = await saveWorksheetProposal(authoring, prepared);
       if (kind === 'saved' || kind === 'conflict')
-        invalidateWorksheetDraft(cache, prepared.proposal.scope);
+        await invalidateWorksheetDraft(cache, prepared.proposal.scope);
       if (operation.alive())
         setReceipt({ kind, name: prepared.proposal.name, modelId: prepared.proposal.modelId });
     });
