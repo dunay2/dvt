@@ -262,6 +262,16 @@ function inspectCanvasSqlExecution(sql: string): void {
   assertEditorContains(sql);
   cy.then(() => {
     expect(getE2eApiCalls(executionPath, 'GET')).to.have.length(1);
+  });
+
+  replaceNativeEditorText(editor, 'SELECT 42 AS draft');
+  assertEditorContains('SELECT 42 AS draft');
+  canvasSqlDrawerTab('sql:metrics').click();
+  cy.get('[data-slot="sql-worksheet-metrics"]').contains('li code', sql).dblclick();
+  canvasSqlDrawerTab('sql').should('have.attr', 'aria-selected', 'true');
+  assertEditorContains(sql);
+  cy.then(() => {
+    expect(getE2eApiCalls(`${executionPath}/${executionId}`, 'GET')).to.have.length(2);
     expect(getE2eApiCalls(executionPath, 'POST')).to.have.length(1);
     expect(getE2eApiCalls(draftPath, 'PUT')).to.have.length(0);
   });

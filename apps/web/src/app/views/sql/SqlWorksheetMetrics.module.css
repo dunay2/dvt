@@ -68,6 +68,10 @@
 .slowest li:last-child {
   border-bottom-color: transparent;
 }
+.slowest li[data-restorable='true'] {
+  cursor: pointer;
+}
+.slowest li[data-restorable='true']:hover,
 .slowest li:focus-within {
   background-color: var(--surface-elevated);
 }
