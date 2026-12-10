@@ -38,6 +38,7 @@
   color: var(--text-muted);
 }
 .tab[aria-pressed='true'] {
+  background-color: var(--surface-selected);
   border-bottom-color: var(--focus-ring);
   color: var(--text-strong);
 }
