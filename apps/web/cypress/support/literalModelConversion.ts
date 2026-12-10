@@ -123,7 +123,7 @@ function enterLiteralSql(): void {
 }
 
 function prepareLiteralModel(): void {
-  cy.contains('button', 'Convert to model').click();
+  cy.get('button[aria-label="Convert to model"]').click();
   cy.get('[role="dialog"]').within(() => {
     cy.get('input[name="worksheet-model-destination"]:checked').should('have.length', 0);
     cy.contains('label', 'Active Canvas').find('input').check();

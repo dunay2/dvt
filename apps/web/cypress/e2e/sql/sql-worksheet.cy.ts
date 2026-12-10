@@ -226,7 +226,9 @@ function dragReference(source: string): void {
 }
 
 function recoverHistory(original: HTMLElement): void {
-  cy.contains('button', /^History$/).click();
+  cy.get('[data-slot="sql-worksheet-output"]')
+    .contains('button', /^History$/)
+    .click();
   const panel = '[data-slot="sql-worksheet-output"][data-panel="history"]';
   cy.get(panel).find('ol').should('contain.text', '"raw"."orders"');
   cy.get(panel).should(($panel) => {
@@ -271,7 +273,7 @@ function recoverHistory(original: HTMLElement): void {
 }
 
 function recoverFile(original: HTMLElement): void {
-  cy.contains('button', 'SQL files and Git').click();
+  cy.get('button[aria-label="SQL files and Git"]').click();
   cy.get('[role="dialog"]').within(() => {
     cy.contains('label', 'Saved queries').find('select').select('operations/recovered.sql');
     cy.contains('button', 'Replace editor text').click();
@@ -283,6 +285,20 @@ function recoverFile(original: HTMLElement): void {
     expect($current[0]).to.equal(original);
   });
   assertEditorContains('SELECT 99 AS recovered');
+}
+
+function expectDisconnectedToolbar(): void {
+  const picker = '[data-slot="sql-worksheet-connection"]';
+  cy.get(picker).should('have.attr', 'data-missing', 'true').find('svg').should('be.visible');
+  cy.get(picker).find('select').focus();
+  cy.contains('[role="tooltip"]', 'Select the PostgreSQL connection for this worksheet.').should(
+    'exist'
+  );
+  cy.press(Cypress.Keyboard.Keys.ESC);
+  cy.get('[data-slot="sql-worksheet-toolbar"]')
+    .should(($toolbar) => expect($toolbar[0]!.getBoundingClientRect().height).to.be.lessThan(46))
+    .screenshot('sql-worksheet-disconnected');
+  cy.contains('Database objects').should('not.exist');
 }
 
 describe('independent SQL worksheet', () => {
@@ -299,15 +315,17 @@ describe('independent SQL worksheet', () => {
     cy.get(editor).should(($editor) => {
       expect($editor[0]!.getBoundingClientRect().height).to.be.greaterThan(400);
     });
-    cy.contains('button', 'Run query').should('be.disabled');
+    expectDisconnectedToolbar();
+    cy.get('button[aria-label="Run query"]').should('be.disabled');
     cy.contains('label', 'Connection').find('select').select(connection.id);
+    cy.get('[data-slot="sql-worksheet-connection"]').should('have.attr', 'data-missing', 'false');
     typeSql('SELECT * FROM ');
     cy.contains('label', 'Schema')
       .find('select')
       .select(JSON.stringify(['dvt', 'raw']));
     dragReference(`[data-object-id="${buildRelationalSourceObjectId(locator)}"]`);
     cy.get(`${editor} .view-lines`).should('contain.text', '"raw"."orders"');
-    cy.contains('button', 'Run query').click();
+    cy.get('button[aria-label="Run query"]').click();
     waitForE2eApiCall(executionPath, 'POST');
     cy.get('[data-slot="sql-worksheet-results"]').should('contain.text', '7');
     cy.contains('125 ms').should('not.exist');
@@ -334,7 +352,7 @@ describe('independent SQL worksheet', () => {
     );
     assertEditorContains('SELECT order_id, total FROM raw.orders');
     assertEditorContains('model_');
-    cy.contains('button', 'Convert to model').click();
+    cy.get('button[aria-label="Convert to model"]').click();
     cy.get('[role="dialog"]').within(() => {
       cy.get('input[name="worksheet-model-destination"]:checked').should('have.length', 0);
       cy.contains('label', 'Active Canvas').find('input').check();

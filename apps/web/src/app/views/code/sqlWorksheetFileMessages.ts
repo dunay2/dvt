@@ -2,6 +2,7 @@
 export const worksheetFileMessages = {
   es: {
     title: 'Archivos SQL y Git',
+    action: 'Archivos',
     saved: 'Consultas guardadas',
     choose: 'Elegir consulta',
     open: 'Abrir consulta',
@@ -20,6 +21,7 @@ export const worksheetFileMessages = {
   },
   en: {
     title: 'SQL files and Git',
+    action: 'Files',
     saved: 'Saved queries',
     choose: 'Choose a query',
     open: 'Open query',

@@ -16,6 +16,7 @@ import {
   DialogTrigger,
 } from '../../components/ui/dialog';
 import { Input } from '../../components/ui/input';
+import { Tooltip, TooltipContent, TooltipTrigger } from '../../components/ui/tooltip';
 import type { FileContent } from '../../ports/workspace';
 import { queryKeys } from '../../queries/queryKeys';
 import {
@@ -197,11 +198,22 @@ export function SqlWorksheetConversion(props: SqlWorksheetConversionProps) {
   }
   return (
     <Dialog open={open} onOpenChange={toggle}>
-      <DialogTrigger asChild>
-        <Button type="button" size="sm" variant="outline" disabled={!props.sql.trim()}>
-          {copy.title}
-        </Button>
-      </DialogTrigger>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <DialogTrigger asChild>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              aria-label={copy.title}
+              disabled={!props.sql.trim()}
+            >
+              {copy.action}
+            </Button>
+          </DialogTrigger>
+        </TooltipTrigger>
+        <TooltipContent>{copy.title}</TooltipContent>
+      </Tooltip>
       <DialogContent closeLabel={copy.close}>
         <DialogTitle>{copy.title}</DialogTitle>
         <DialogDescription>{copy.destination}</DialogDescription>
