@@ -26,7 +26,10 @@ test('security and nightly workflows stay wired to pinned actions and failure no
   );
   assertWorkflowContains(dependencyReview, 'fail-on-severity: high');
   assertWorkflowContains(dependencyReview, "vars.GH_ADVANCED_SECURITY_ENABLED == 'true'");
-  assertWorkflowContains(dependencyReview, "github.event.repository.visibility == 'public'");
+  assertWorkflowContains(
+    dependencyReview.replace(/\s+/gu, ' '),
+    "github.event.repository.visibility == 'public'"
+  );
 
   const codeqlActionPins = [
     ...codeql.matchAll(/github\/codeql-action\/(init|analyze)@([0-9a-f]{40}) # (v\d+\.\d+\.\d+)/gu),
@@ -37,7 +40,10 @@ test('security and nightly workflows stay wired to pinned actions and failure no
   assertWorkflowContains(codeql, 'security-events: write');
   assertWorkflowContains(codeql, 'javascript-typescript');
   assertWorkflowContains(codeql, "vars.GH_ADVANCED_SECURITY_ENABLED == 'true'");
-  assertWorkflowContains(codeql, "github.event.repository.visibility == 'public'");
+  assertWorkflowContains(
+    codeql.replace(/\s+/gu, ' '),
+    "github.event.repository.visibility == 'public'"
+  );
   assertWorkflowContains(codeql, 'name: Detect security analysis scope');
   assertWorkflowContains(codeql, 'node tools/ci/emit-scope.mjs');
   assertWorkflowContains(codeql, 'security_analysis_relevant:');

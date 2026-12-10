@@ -88,7 +88,7 @@ test('code quality aggregate always inspects all seven producers', () => {
     'full-ci',
     'markdown-lint',
   ]);
-  assert.equal(aggregate.if, 'always()');
+  assert.match(aggregate.if, /^always\(\) && .*startsWith\(github.head_ref, 'hotfix\/'\)/u);
 });
 
 test('each supported delivery event accepts its required evidence', () => {

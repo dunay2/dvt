@@ -79,7 +79,7 @@ for (const [syntaxReason, capture] of [
   ['interiorSyntaxError', completeCapture + ' private-token'],
   ['unsupportedEofError', completeCapture.slice(0, -1) + ',"unfinished"'],
   ['lastEventMissing', '{"constants":{},"events":['],
-  ['suffixNotAdmitted', completeCapture.slice(0, -1) + ',"polledData":{}'],
+  ['suffixNotAdmitted', completeCapture.slice(0, -1) + ',"unknownFooter":{}'],
 ]) {
   test(`capture rejection identifies its first existing condition: ${syntaxReason}`, () => {
     assert.throws(
@@ -124,14 +124,20 @@ for (const [label, capture, syntaxReason] of [
   });
 }
 
-test('a closed events array missing only the root brace remains terminated evidence', () => {
+test('a closed events array remains terminated evidence with an unfinished Chromium footer', () => {
   const complete = projectChromiumNetworkCapture(completeCapture);
-  for (const whitespace of ['', '\n', ' \r\n ']) {
-    const result = projectChromiumNetworkCapture(completeCapture.slice(0, -1) + whitespace);
+  const endings = ['', '\n', ' \r\n ', ',"polledData":{"token":"private"}', ',"polledData":{'];
+  for (const ending of endings) {
+    const result = projectChromiumNetworkCapture(completeCapture.slice(0, -1) + ending);
     assert.deepEqual(result, { ...complete, captureState: 'terminated' });
     assert.doesNotMatch(JSON.stringify(result), /private|secret|Authorization|headers|body|token/);
   }
-  for (const suffix of [',"polledData":{}', ',"polledData":{', ',"other":1', 'private-token']) {
+  for (const suffix of [
+    ',"polledData":[]',
+    ',"polledData":{},"other":1',
+    ',"other":1',
+    'private-token',
+  ]) {
     assert.throws(
       () => projectChromiumNetworkCapture(completeCapture.slice(0, -1) + suffix),
       /Invalid Chromium network capture/

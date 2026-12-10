@@ -157,7 +157,7 @@ test('test and contract workflows expose stable merge-blocking outcomes', () => 
   ]);
 
   for (const aggregator of [testAggregator, contractsAggregator]) {
-    assert.equal(aggregator.if, 'always()');
+    assert.match(aggregator.if, /^always\(\) && .*startsWith\(github.head_ref, 'hotfix\/'\)/u);
   }
   assert.match(contractsAggregator.steps[0].with.script, /\['failure', 'cancelled'\]/u);
 });

@@ -35,6 +35,9 @@ const EXCEPTIONS = Object.freeze({
   'scripts/lib/feature-mechanization-manifest.cjs': 'scripts/check-feature-mechanization.test.cjs',
   'apps/web/cypress/node/chromiumNetworkProjection.ts':
     'scripts/chromium-network-projection.test.cjs',
+  'apps/web/cypress/node/chromiumCaptureSyntax.ts': 'scripts/chromium-network-projection.test.cjs',
+  'apps/web/cypress/node/chromiumProcessLogProjection.ts':
+    'scripts/chromium-network-projection.test.cjs',
   'apps/web/cypress/node/chromiumNetworkDiagnostics.ts':
     'scripts/chromium-network-diagnostics.test.cjs',
   'apps/web/cypress/node/chromiumNetworkEvidence.ts':
