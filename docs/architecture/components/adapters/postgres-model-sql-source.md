@@ -296,6 +296,12 @@ revision and SQL digest before the one `SaveWorkspaceGraphDraft` command.
 Repeated conversion must retain existing revision/idempotency behavior and leave
 no empty or orphaned Model. The dbt file destination keeps its existing contract.
 
+An admitted worksheet proposal that cannot compile returns the compiler
+diagnostic without a draft to confirm. Diagnostic positions locate worksheet
+text only when binding left that text unchanged. The worksheet keeps the
+query and model name when the user selects dbt. Publishing to that destination
+still requires its own confirmation.
+
 ```mermaid
 flowchart LR
   SQL[Aliased literal SELECT without FROM] --> Proposal[Existing worksheet proposal]
