@@ -44,6 +44,8 @@
 }
 .heading {
   margin: 0;
+  font-size: var(--text-ui-caption);
+  line-height: var(--text-ui-caption-line-height);
   font-weight: var(--font-weight-semibold);
 }
 .slowest {
