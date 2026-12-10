@@ -68,6 +68,26 @@ export function CanvasExplorerSection({
   );
 }
 
+export function CanvasExplorerSearch({
+  label,
+  value,
+  onChange,
+}: Readonly<{ label: string; value: string; onChange: (value: string) => void }>): JSX.Element {
+  return (
+    <label className={styles.search}>
+      <Search aria-hidden="true" />
+      <input
+        type="search"
+        data-slot="canvas-explorer-catalogue-search"
+        value={value}
+        onChange={(event) => onChange(event.currentTarget.value)}
+        aria-label={label}
+        placeholder={label}
+      />
+    </label>
+  );
+}
+
 export function CanvasExplorerListTemplate({
   models,
   sources,
@@ -106,17 +126,7 @@ export function CanvasExplorerListTemplate({
   return (
     <>
       {connections}
-      <label className={styles.search}>
-        <Search aria-hidden="true" />
-        <input
-          type="search"
-          data-slot="canvas-explorer-catalogue-search"
-          value={query}
-          onChange={(event) => onQuery(event.currentTarget.value)}
-          aria-label={copy.search}
-          placeholder={copy.search}
-        />
-      </label>
+      <CanvasExplorerSearch label={copy.search} value={query} onChange={onQuery} />
       {hasSources ? (
         <CanvasExplorerSection
           title={copy.sources}
