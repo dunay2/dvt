@@ -20,6 +20,10 @@
   line-height: var(--text-body-line-height);
 }
 
+.aboutDescription {
+  composes: sr-only from global;
+}
+
 .aboutMetadata {
   font-size: var(--text-ui);
   line-height: var(--text-ui-line-height);
