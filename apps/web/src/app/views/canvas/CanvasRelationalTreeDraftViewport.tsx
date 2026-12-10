@@ -1,5 +1,5 @@
 /** Owned concern: render and accept drops on one scalable canonical relational draft graph. */
-import { useLayoutEffect } from 'react';
+import { useLayoutEffect, type ComponentProps } from 'react';
 import { useRelationalLayout } from './relational-layout/RelationalLayoutSession';
 import { placeCanvasCardInViewport } from './canvasRelationalUnplacedCards';
 import type {
@@ -51,25 +51,16 @@ function DraftViewport({
         }}
         onDrop={(event) => {
           event.preventDefault();
-          const droppedOperation = readCanvasRelationalOperationDrag(event.dataTransfer);
-          if (droppedOperation != null) {
-            const position = viewport.projectPointer(event);
-            const id = actions.stageOperation(droppedOperation);
-            if (id != null && position != null) {
-              viewport.stopAutoFit();
-              setPosition(id, position);
-            }
-            return;
-          }
-          const nodeId = readCanvasRelationalSourceDrag(event.dataTransfer);
-          if (nodeId != null) {
-            const position = viewport.projectPointer(event);
-            const id = actions.dropSource(nodeId);
-            if (id != null && position != null) {
-              viewport.stopAutoFit();
-              setPosition(id, position);
-            }
-          }
+          const operation = readCanvasRelationalOperationDrag(event.dataTransfer);
+          const source =
+            operation == null ? readCanvasRelationalSourceDrag(event.dataTransfer) : null;
+          if (operation == null && source == null) return;
+          const position = viewport.projectPointer(event);
+          const id =
+            operation != null ? actions.stageOperation(operation) : actions.dropSource(source!);
+          if (id == null || position == null) return;
+          viewport.stopAutoFit();
+          setPosition(id, position);
         }}
       >
         <div
@@ -121,7 +112,11 @@ function DraftViewport({
   );
 }
 
-export const CanvasRelationalTreeDraftViewport = DraftViewport;
+export function CanvasRelationalTreeDraftViewport(
+  props: ComponentProps<typeof DraftViewport>
+): JSX.Element {
+  return <DraftViewport {...props} />;
+}
 
 type PlacementViewport = Pick<
   ReturnType<typeof useCanvasRelationalTreeViewport>,
