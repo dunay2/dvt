@@ -205,6 +205,11 @@ describe('Workbench chain-persistence', () => {
       outputColumns,
     }: Readonly<{ input: string; output: string; outputColumns: string }>): void => {
       const card = '.react-flow__node[data-id="join-transform"]';
+      cy.get('[data-testid="canvas-viewport"]:visible').then(($viewport) => {
+        if ($viewport.is('[data-overview]')) {
+          cy.wrap($viewport).find('.react-flow__controls-zoomin').click().click();
+        }
+      });
       cy.then(() => {
         const { outputs } = savedOutputs();
         expect(outputs, 'the four-source chain publishes eight fields').to.have.length(8);
@@ -245,7 +250,10 @@ describe('Workbench chain-persistence', () => {
     });
     cy.then(() => expect(getE2eApiCalls(/\/data-sample$/, 'GET')).to.have.length(0));
     previewWorkbenchModel();
-    cy.get('[data-slot="bottom-operational-drawer-data"] table').should('contain.text', 'C-001');
+    cy.get('[data-slot="bottom-operational-drawer-data"]')
+      .should('have.css', 'padding', '0px')
+      .find('table')
+      .should('contain.text', 'C-001');
     cy.screenshot('semantic-editor-data-preview');
     cy.get('[data-slot="canvas-model-tab-close"]').click();
     cy.get('html').should('have.attr', 'lang', 'es');
