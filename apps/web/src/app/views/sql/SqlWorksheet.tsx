@@ -8,6 +8,8 @@ import { SqlWorksheetWorkbench } from './SqlWorksheetWorkbench';
 import { SqlWorksheetMonaco } from './SqlWorksheetMonaco';
 import { SqlWorksheetOutputPanel } from './SqlWorksheetOutputPanel';
 import { SqlWorksheetNotices } from './SqlWorksheetNotices';
+import { SqlWorksheetSelectHelp } from './SqlWorksheetSelectHelp';
+import { projectSqlWorksheetSelectHelp } from './sqlWorksheetSelect';
 import {
   readsSqlWorksheetHistory,
   type SqlWorksheetDragReference,
@@ -28,7 +30,8 @@ export function SqlWorksheet(props: Props): JSX.Element {
   const dispatchExplorer = useUiLayoutStore((state) => state.dispatchCanvasExplorer);
   const catalogue = useSqlWorksheetCatalogue(props.scope, worksheet.connection, explorerOpen);
   const references = useSqlWorksheetReferences(props, worksheet, catalogue);
-  const { state } = worksheet;
+  const { state, connection } = worksheet;
+  const selectHelp = worksheet.canRun ? projectSqlWorksheetSelectHelp(state, connection) : null;
   const run = (): void => {
     if (!worksheet.canRun) return;
     setPanel('results');
@@ -99,6 +102,16 @@ export function SqlWorksheet(props: Props): JSX.Element {
           onReference={insertReference}
           copy={copy}
         />
+        {selectHelp !== null ? (
+          <SqlWorksheetSelectHelp
+            key={JSON.stringify([selectHelp.connection.id, selectHelp.relation.sql])}
+            {...selectHelp}
+            scope={props.scope}
+            scopeKey={props.scopeKey}
+            copy={copy}
+            onChoose={(sql) => references.editor.current?.replace({ previous: state.sql, sql })}
+          />
+        ) : null}
         <SqlWorksheetOutputPanel
           state={state}
           history={worksheet.history}
@@ -106,6 +119,7 @@ export function SqlWorksheet(props: Props): JSX.Element {
           onRestore={worksheet.restore}
           panel={panel}
           onPanelChange={setPanel}
+          inlineExecutionError={selectHelp?.rejected}
           copy={copy}
           locale={locale}
         />

@@ -31,6 +31,12 @@ mounted. Executing selects Results and restoring from
 History or Metrics returns to the console. The laboratory owns its own draft
 and provides the explorer, files and explicit Model conversion actions.
 
+The laboratory can offer SELECT projections for a standalone relation reference.
+It filters local suggestions and reads named columns through the existing scoped
+`ListWarehouseConnectionSourceObjects` query after the operator opens the picker.
+Selecting an alternative is an undoable editor action. PostgreSQL admission and
+execution remain behind the explicit `ExecuteWorkspaceSql` command.
+
 ```mermaid
 sequenceDiagram
   participant UI as SQL worksheet
