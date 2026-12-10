@@ -124,18 +124,18 @@ export function CanvasModelDataPanel({
           {sample.rows.length === 0 ? <p>{copy.empty}</p> : null}
           <OperationalDrawerDataTable
             key={`${sample.draftRevision}:${sample.semanticPlanSha256}`}
-            caption={nodeName}
+            caption={compact ? copy.dataForNode.replace('{node}', () => nodeName) : nodeName}
             columns={sample.columns}
             rows={sample.rows}
             truncated={sample.truncated}
             nullValueLabel="NULL"
             toolbarActions={compact ? previewAction : undefined}
-            footer={
+            headingFacts={
               compact ? (
                 <OperationalDrawerLivePreviewFacts
                   provenance={sample.provenance}
                   copy={copy}
-                  nodeName={nodeName}
+                  placement="heading"
                   notice={`${copy.previewHint}\n${copy.revision}: ${sample.draftRevision}\n${sample.semanticPlanSha256}`}
                 />
               ) : undefined

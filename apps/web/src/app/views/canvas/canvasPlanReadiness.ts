@@ -8,19 +8,26 @@ export type PlanRunReadinessBlocker = 'plan_integrity' | CanvasRunBlocker;
 
 export type CanvasExecutableGraphFailure =
   | Readonly<{
-      cause:
-        | 'execution_selection_unavailable'
-        | 'graph_authority_unavailable'
-        | 'protected_path_required';
+      cause: 'execution_selection_unavailable' | 'graph_authority_unavailable';
+    }>
+  | Readonly<{
+      cause: 'protected_path_required';
+      outputCandidates?: readonly CanvasPreviewOutputCandidate[];
     }>
   | Readonly<{ cause: 'dbt_projection_failed'; diagnostic: string }>;
+
+export type CanvasPreviewOutputCandidate = Readonly<{ id: string; name: string }>;
 
 export type PlanRunReadinessReadModel = Readonly<{
   rail: 'ObservePlanRunReadiness';
   status: 'ready' | 'blocked';
   blockers: readonly PlanRunReadinessBlocker[];
   summary: string;
-  diagnostic?: Readonly<{ blocker: PlanRunReadinessBlocker; message: string }>;
+  diagnostic?: Readonly<{
+    blocker: PlanRunReadinessBlocker;
+    message: string;
+    outputCandidates?: readonly CanvasPreviewOutputCandidate[];
+  }>;
 }>;
 
 export type PlanRunPreviewState =
@@ -68,26 +75,27 @@ function evaluatePreviewProof(args: PlanRunReadinessArgs): PreviewProof {
   if (args.isCurrentPlanStale) return { state: 'stale', target: null };
   const planRef = plan.planRef;
   if (!planRef) return { state: 'plan_ref_unavailable', target: null };
+  if (args.previewProvenanceMismatch) return { state: 'identity_mismatch', target: null };
+  return evaluatePersistedPreviewProof(plan, planRef);
+}
+
+function evaluatePersistedPreviewProof(plan: PlanViewModel, planRef: PlanRef): PreviewProof {
   const persisted = plan.preview?.persisted;
-  const hasRecord = Boolean(persisted?.planRecordId && persisted.canonicalPlanSha256);
-  if (
-    args.previewProvenanceMismatch ||
-    (hasRecord &&
-      (persisted?.planRecordId !== plan.planId || planRef.planId !== persisted?.planRecordId))
-  )
+  if (!persisted?.planRecordId || !persisted.canonicalPlanSha256) {
+    return { state: 'not_persisted', target: null };
+  }
+  if (persisted.planRecordId !== plan.planId || planRef.planId !== persisted.planRecordId) {
     return { state: 'identity_mismatch', target: null };
-  if (!hasRecord) return { state: 'not_persisted', target: null };
+  }
   return { state: 'ready', target: { plan, planRef } };
 }
 
-export function observePlanRunReadiness(args: PlanRunReadinessArgs): PlanRunReadinessEvaluation {
-  const proof = evaluatePreviewProof(args);
-  const diagnostic: PlanRunReadinessDiagnostic | null =
-    args.previewRejection ??
-    (args.graphFailure == null
-      ? null
-      : { kind: 'graph', blocker: 'plan_integrity', failure: args.graphFailure });
-  const blockers = [
+function collectRunReadinessBlockers(
+  args: PlanRunReadinessArgs,
+  proof: PreviewProof,
+  diagnostic: PlanRunReadinessDiagnostic | null
+): PlanRunReadinessBlocker[] {
+  return [
     ...new Set(
       [
         args.runAdmission.allowed ? null : args.runAdmission.reason,
@@ -97,6 +105,16 @@ export function observePlanRunReadiness(args: PlanRunReadinessArgs): PlanRunRead
       ].filter((blocker): blocker is PlanRunReadinessBlocker => blocker !== null)
     ),
   ];
+}
+
+export function observePlanRunReadiness(args: PlanRunReadinessArgs): PlanRunReadinessEvaluation {
+  const proof = evaluatePreviewProof(args);
+  const diagnostic: PlanRunReadinessDiagnostic | null =
+    args.previewRejection ??
+    (args.graphFailure == null
+      ? null
+      : { kind: 'graph', blocker: 'plan_integrity', failure: args.graphFailure });
+  const blockers = collectRunReadinessBlockers(args, proof, diagnostic);
   const facts: ReadinessFacts = {
     rail: 'ObservePlanRunReadiness',
     previewState: proof.state,

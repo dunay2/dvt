@@ -15,10 +15,12 @@ export function OperationalDrawerLivePreviewFacts({
   copy,
   nodeName,
   notice,
+  placement,
 }: Readonly<{
   provenance: Extract<DataPreviewProvenance, { mode: 'live' }>;
   nodeName?: string;
   notice?: string;
+  placement?: 'heading';
   copy: Pick<
     OperationalDrawerContribution['copy'],
     'dataQueriedAtLabel' | 'dataBoundedLiveTemplate'
@@ -32,7 +34,7 @@ export function OperationalDrawerLivePreviewFacts({
     ),
   ];
   return (
-    <div data-slot="live-preview-facts" className={styles.facts}>
+    <div data-slot="live-preview-facts" data-placement={placement} className={styles.facts}>
       <div className={styles.summary}>
         {nodeName == null ? null : (
           <span className={styles.name} title={nodeName}>

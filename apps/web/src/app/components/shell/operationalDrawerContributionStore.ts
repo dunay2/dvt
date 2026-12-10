@@ -46,6 +46,7 @@ export type OperationalDrawerProblem = Readonly<{
   action?: Readonly<{
     label: string;
     onAction: () => void;
+    returnToWorkspace?: true;
   }> | null;
 }>;
 

@@ -35,6 +35,16 @@ const groups = {
   CanvasOperationMenuGroup | null
 >;
 
+function choiceReason(
+  choice: CanvasRelationalOperationChoice,
+  editable: boolean,
+  copy: CanvasRelationalTreeWorkbenchCopy
+): string | null {
+  if (!editable) return copy.inspectorDvtRelationalReadOnly;
+  if (['available', 'needs-input'].includes(choice.availability)) return null;
+  return canvasRelationalAvailabilityLabel(choice.availability, copy);
+}
+
 export function buildCanvasOperationMenuItems(
   args: Readonly<{
     choices: readonly CanvasRelationalOperationChoice[];
@@ -60,11 +70,7 @@ export function buildCanvasOperationMenuItems(
     ...args.choices.map((choice) =>
       item(
         choice.operation,
-        !args.editable
-          ? args.copy.inspectorDvtRelationalReadOnly
-          : choice.availability === 'available'
-            ? null
-            : canvasRelationalAvailabilityLabel(choice.availability, args.copy),
+        choiceReason(choice, args.editable, args.copy),
         args.editable &&
           choice.availability !== 'read-only' &&
           choice.availability !== 'semantically-unavailable' &&

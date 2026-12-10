@@ -28,3 +28,57 @@
 .minimap {
   border-radius: var(--radius-lg);
 }
+.viewport[data-overview] [data-slot='graph-node-card-columns'] {
+  display: none;
+}
+
+.overviewOutput {
+  position: absolute;
+  inset-block-start: calc(var(--spacing) * 3);
+  inset-inline-start: calc(var(--spacing) * 3);
+  z-index: 3;
+  min-block-size: 24px;
+  min-inline-size: 24px;
+  font-size: var(--text-ui-caption);
+  background: var(--surface-panel);
+}
+
+.previewChoices {
+  position: absolute;
+  inset-block-start: calc(var(--spacing) * 3);
+  inset-inline-start: calc(var(--spacing) * 3);
+  z-index: 3;
+  max-inline-size: min(27rem, 75%);
+  padding: calc(var(--spacing) * 2);
+  border: 1px solid var(--border-subtle);
+  border-inline-start: 2px solid var(--status-warning);
+  border-radius: var(--radius-sm);
+  background: var(--surface-panel);
+  color: var(--text-strong);
+  font-size: var(--text-ui-caption);
+  line-height: var(--text-ui-caption-line-height);
+}
+.previewChoices p {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--spacing);
+  margin: 0;
+}
+.previewChoices svg {
+  flex: none;
+  inline-size: 1em;
+  block-size: 1em;
+  color: var(--status-warning);
+}
+.previewChoicesActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing);
+  max-block-size: 20vh;
+  margin-block-start: var(--spacing);
+  overflow: auto;
+}
+.previewChoicesActions button {
+  block-size: var(--shell-control-height);
+  font-size: inherit;
+}

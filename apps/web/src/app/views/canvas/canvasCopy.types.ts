@@ -31,6 +31,8 @@ export type CanvasViewCopy = {
   readonly backendLoadingTitle: string;
   readonly backendLoadingMessage: string;
   readonly canvasViewportContextSurfaceLabel: string;
+  readonly canvasOverviewInspectOutput: string;
+  readonly canvasPreviewReviewOutputs: string;
   readonly canvasContextMenuLabel: string;
   readonly routeNeedsCanvasTitle: string;
   readonly routeNeedsCanvasMessage: string;

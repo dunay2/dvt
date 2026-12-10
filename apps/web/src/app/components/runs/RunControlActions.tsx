@@ -1,6 +1,6 @@
 import { CircleStop, LoaderCircle, RotateCcw } from 'lucide-react';
 
-import type { RunControlAvailability } from '../../ports/runs';
+import type { RunControlActionAvailability, RunControlAvailability } from '../../ports/runs';
 import type {
   RunControlCommandFailure,
   RunControlCommandOutcome,
@@ -39,6 +39,70 @@ function describeOutcome(outcome: RunControlCommandOutcome, locale?: string): st
   }
 }
 
+function presentRunControlReceipt(
+  runId: string,
+  { activity, outcome, failure }: Pick<RunControlActionsProps, 'activity' | 'outcome' | 'failure'>
+) {
+  return {
+    activeForRun: activity?.runId === runId ? activity : null,
+    outcomeForRun: outcome?.runId === runId ? outcome : null,
+    failureForRun: failure?.runId === runId ? failure : null,
+  };
+}
+
+const actionPresentation = {
+  cancel: { variant: 'destructive', Icon: CircleStop },
+  recover: { variant: 'outline', Icon: RotateCcw },
+} as const;
+
+function RunControlActionButton({
+  action,
+  availability,
+  activeAction,
+  compact,
+  copy,
+  pending,
+  onClick,
+}: Readonly<{
+  action: keyof typeof actionPresentation;
+  availability: RunControlActionAvailability;
+  activeAction?: keyof typeof actionPresentation;
+  compact: boolean;
+  copy: ReturnType<typeof resolveRunControlCopy>;
+  pending: boolean;
+  onClick: () => void;
+}>): JSX.Element {
+  const { Icon, variant } = actionPresentation[action];
+  const label = copy[action];
+  const description = availability.available ? label : copy.unavailableReason[availability.reason];
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span data-available={availability.available}>
+          <Button
+            type="button"
+            variant={variant}
+            size={compact ? 'icon' : 'sm'}
+            data-slot={`run-${action}-action`}
+            aria-label={label}
+            aria-description={description}
+            disabled={pending || !availability.available}
+            onClick={onClick}
+          >
+            {activeAction === action ? (
+              <LoaderCircle aria-hidden="true" className="animate-spin" />
+            ) : (
+              <Icon aria-hidden="true" />
+            )}
+            {compact ? null : label}
+          </Button>
+        </span>
+      </TooltipTrigger>
+      <TooltipContent>{description}</TooltipContent>
+    </Tooltip>
+  );
+}
+
 export function RunControlActions({
   activity,
   availability,
@@ -57,16 +121,12 @@ export function RunControlActions({
 
   const resolvedLocale = locale ?? applicationLanguage;
   const copy = resolveRunControlCopy(resolvedLocale);
-  const activeForRun = activity?.runId === runId ? activity : null;
-  const outcomeForRun = outcome?.runId === runId ? outcome : null;
-  const failureForRun = failure?.runId === runId ? failure : null;
-  const commandsPending = activity !== null;
-  const cancelDescription = availability.cancel.available
-    ? copy.cancel
-    : copy.unavailableReason[availability.cancel.reason];
-  const recoverDescription = availability.recover.available
-    ? copy.recover
-    : copy.unavailableReason[availability.recover.reason];
+  const { activeForRun, outcomeForRun, failureForRun } = presentRunControlReceipt(runId, {
+    activity,
+    outcome,
+    failure,
+  });
+  const options = { activeAction: activeForRun?.action, compact, copy, pending: activity !== null };
   const feedback = failureForRun
     ? copy.failure(failureForRun.error.message)
     : outcomeForRun
@@ -75,55 +135,18 @@ export function RunControlActions({
 
   return (
     <div data-slot="run-control-actions" className="flex flex-wrap items-center gap-2">
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <span>
-            <Button
-              type="button"
-              variant="destructive"
-              size={compact ? 'icon' : 'sm'}
-              data-slot="run-cancel-action"
-              aria-label={copy.cancel}
-              aria-description={cancelDescription}
-              disabled={commandsPending || !availability.cancel.available}
-              onClick={onCancel}
-            >
-              {activeForRun?.action === 'cancel' ? (
-                <LoaderCircle aria-hidden="true" className="animate-spin" />
-              ) : (
-                <CircleStop aria-hidden="true" />
-              )}
-              {compact ? null : copy.cancel}
-            </Button>
-          </span>
-        </TooltipTrigger>
-        <TooltipContent>{cancelDescription}</TooltipContent>
-      </Tooltip>
-
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <span>
-            <Button
-              type="button"
-              variant="outline"
-              size={compact ? 'icon' : 'sm'}
-              data-slot="run-recover-action"
-              aria-label={copy.recover}
-              aria-description={recoverDescription}
-              disabled={commandsPending || !availability.recover.available}
-              onClick={onRecover}
-            >
-              {activeForRun?.action === 'recover' ? (
-                <LoaderCircle aria-hidden="true" className="animate-spin" />
-              ) : (
-                <RotateCcw aria-hidden="true" />
-              )}
-              {compact ? null : copy.recover}
-            </Button>
-          </span>
-        </TooltipTrigger>
-        <TooltipContent>{recoverDescription}</TooltipContent>
-      </Tooltip>
+      <RunControlActionButton
+        {...options}
+        action="cancel"
+        availability={availability.cancel}
+        onClick={onCancel}
+      />
+      <RunControlActionButton
+        {...options}
+        action="recover"
+        availability={availability.recover}
+        onClick={onRecover}
+      />
 
       {feedback ? (
         <span

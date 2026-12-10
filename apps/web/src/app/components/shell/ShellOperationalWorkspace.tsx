@@ -90,7 +90,12 @@ function OperationalLogBody({
 export function ShellOperationalWorkspace({
   view,
   copy,
-}: Readonly<{ view: ShellOperationalView; copy: ShellTopBarCopy }>): JSX.Element {
+  onReturnToWorkspace,
+}: Readonly<{
+  view: ShellOperationalView;
+  copy: ShellTopBarCopy;
+  onReturnToWorkspace?: () => void;
+}>): JSX.Element {
   const contribution = useOperationalDrawerContributionStore((state) =>
     view === 'problems' ? state.contribution : null
   );
@@ -100,7 +105,10 @@ export function ShellOperationalWorkspace({
     contribution == null ? (
       <p className={styles.bodyMessage}>{copy.modelViewUnavailable}</p>
     ) : (
-      <BottomOperationalProblemsPanel contribution={contribution} />
+      <BottomOperationalProblemsPanel
+        contribution={contribution}
+        onReturnToWorkspace={onReturnToWorkspace}
+      />
     );
   return (
     <section

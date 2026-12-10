@@ -18,6 +18,7 @@ export function OperationalDrawerDataTable(
   props: OperationalDrawerDataTableInput &
     Readonly<{
       toolbarActions?: ReactNode;
+      headingFacts?: ReactNode;
       footer?: ReactNode;
       truncated?: boolean;
     }>
@@ -30,6 +31,7 @@ export function OperationalDrawerDataTable(
       copy={operationalDrawerDataTableCopy[language]}
       truncated={props.truncated}
       toolbarActions={props.toolbarActions}
+      headingFacts={props.headingFacts}
       footer={props.footer}
     />
   );

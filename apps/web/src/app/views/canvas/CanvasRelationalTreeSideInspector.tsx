@@ -13,6 +13,7 @@ import type { CanvasRelationalTreeWorkbenchCopy } from './canvasRelationalTreeWo
 import type { useCanvasRelationalTreeWorkbenchModel } from './useCanvasRelationalTreeWorkbenchModel';
 import { CanvasModelOutputInspector } from './CanvasModelOutputInspector';
 import { RelationalInspectionPanel } from './relational-inspection/RelationalInspectionPanel';
+import { RelationalInspectionBranches } from './relational-inspection/RelationalInspectionBranches';
 import { resolveRelationalInspection } from './relational-inspection/inspectionModel';
 import { CanvasTransformInspector } from './CanvasTransformInspector';
 import { CanvasSourceOccurrenceOutputSelection } from './CanvasSourceOccurrenceOutputSelection';
@@ -111,6 +112,13 @@ export function CanvasRelationalTreeSideInspector({
     <RelationalInspectionPanel
       key={inspection?.relationId ?? inspection?.operation}
       inspection={inspection}
+      branches={
+        <RelationalInspectionBranches
+          root={model.projection.root}
+          selected={model.selectedNode}
+          copy={copy}
+        />
+      }
       sqlOutput={
         inspection?.relationId == null || inspection.kind === 'unsupported' ? undefined : (
           <CanvasModelSqlOutput {...sqlProjection} relationId={inspection.relationId} />

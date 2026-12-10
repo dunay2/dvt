@@ -77,21 +77,85 @@ function DataCell({
   );
 }
 
+function OperationalDrawerDataRows({
+  model,
+  copy,
+}: Readonly<{ model: DataTable; copy: OperationalDrawerDataTableCopy }>): JSX.Element {
+  const { selection } = model;
+  const allColumnsHidden = model.columnVisibility.length > 0 && model.headers.length === 0;
+  return (
+    <div data-slot="bottom-operational-data-table-frame" className={styles.frame}>
+      <table
+        data-slot="bottom-operational-data-table"
+        className={styles.table}
+        hidden={allColumnsHidden}
+      >
+        <caption className={styles.srOnly}>{model.caption}</caption>
+        <thead>
+          <tr>
+            <th scope="col" className={styles.rowNumber} aria-label={copy.rowNumber}>
+              #
+            </th>
+            {model.headers.map((header) => (
+              <OperationalDrawerDataColumnHeader key={header.id} header={header} copy={copy} />
+            ))}
+          </tr>
+        </thead>
+        <tbody onKeyDown={(event) => handleCellKey(event, selection)}>
+          {model.rows.map((row) => (
+            <tr key={row.id}>
+              <th scope="row" className={styles.rowNumber}>
+                {row.number}
+              </th>
+              {row.cells.map((cell) => (
+                <DataCell
+                  key={cell.id}
+                  cell={cell}
+                  nullLabel={model.nullValueLabel}
+                  emptyLabel={copy.emptyText}
+                />
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {allColumnsHidden && <p className={styles.empty}>{copy.allColumnsHidden}</p>}
+      {!allColumnsHidden && model.rows.length === 0 && model.hasFilters ? (
+        <p className={styles.empty}>{copy.noMatches}</p>
+      ) : null}
+    </div>
+  );
+}
+
 export function OperationalDrawerDataTableTemplate({
   model,
   copy,
   truncated,
   toolbarActions,
+  headingFacts,
   footer,
 }: Readonly<{
   model: DataTable;
   copy: OperationalDrawerDataTableCopy;
   truncated?: boolean;
   toolbarActions?: ReactNode;
+  headingFacts?: ReactNode;
   footer?: ReactNode;
 }>): JSX.Element {
   const { selection } = model;
-  const allColumnsHidden = model.columnVisibility.length > 0 && model.headers.length === 0;
+  const counts = (
+    <span
+      data-slot="data-sample-summary"
+      className={styles.sampleSummary}
+      aria-live="polite"
+      aria-atomic="true"
+    >
+      {formatDataGridCount(model.rows.length, model.total, copy.rowCount)}
+      {' · '}
+      {formatDataGridCount(model.headers.length, model.columnVisibility.length, copy.columnCount)}
+      {truncated ? ` · ${copy.moreRows}` : null}
+    </span>
+  );
   return (
     <section
       className={styles.grid}
@@ -101,67 +165,23 @@ export function OperationalDrawerDataTableTemplate({
       aria-label={model.caption}
       style={{ '--grid-primary': model.backgroundColor } as CSSProperties}
     >
+      {headingFacts == null ? null : (
+        <header className={styles.sampleHeading}>
+          <h2 className={styles.sampleTitle} title={model.caption}>
+            {model.caption}
+          </h2>
+          {counts}
+          {headingFacts}
+        </header>
+      )}
       <OperationalDrawerDataToolbar model={model} copy={copy}>
         {toolbarActions}
       </OperationalDrawerDataToolbar>
-      <div data-slot="bottom-operational-data-table-frame" className={styles.frame}>
-        <table
-          data-slot="bottom-operational-data-table"
-          className={styles.table}
-          hidden={allColumnsHidden}
-        >
-          <caption className={styles.srOnly}>{model.caption}</caption>
-          <thead>
-            <tr>
-              <th scope="col" className={styles.rowNumber} aria-label={copy.rowNumber}>
-                #
-              </th>
-              {model.headers.map((header) => (
-                <OperationalDrawerDataColumnHeader key={header.id} header={header} copy={copy} />
-              ))}
-            </tr>
-          </thead>
-          <tbody onKeyDown={(event) => handleCellKey(event, selection)}>
-            {model.rows.map((row) => (
-              <tr key={row.id}>
-                <th scope="row" className={styles.rowNumber}>
-                  {row.number}
-                </th>
-                {row.cells.map((cell) => (
-                  <DataCell
-                    key={cell.id}
-                    cell={cell}
-                    nullLabel={model.nullValueLabel}
-                    emptyLabel={copy.emptyText}
-                  />
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {allColumnsHidden && <p className={styles.empty}>{copy.allColumnsHidden}</p>}
-        {!allColumnsHidden && model.rows.length === 0 && model.hasFilters ? (
-          <p className={styles.empty}>{copy.noMatches}</p>
-        ) : null}
-      </div>
+      <OperationalDrawerDataRows model={model} copy={copy} />
       <footer className={styles.footer}>
         <span role="status">{selection.feedback == null ? '' : copy[selection.feedback]}</span>
         <div className={styles.footerFacts}>
-          <span
-            data-slot="data-sample-summary"
-            className={styles.sampleSummary}
-            aria-live="polite"
-            aria-atomic="true"
-          >
-            {formatDataGridCount(model.rows.length, model.total, copy.rowCount)}
-            {' · '}
-            {formatDataGridCount(
-              model.headers.length,
-              model.columnVisibility.length,
-              copy.columnCount
-            )}
-            {truncated ? ` · ${copy.moreRows}` : null}
-          </span>
+          {headingFacts == null ? counts : null}
           {footer}
           <span className={styles.help} tabIndex={0} aria-label={copy.scope} title={copy.scope}>
             <Info aria-hidden="true" />

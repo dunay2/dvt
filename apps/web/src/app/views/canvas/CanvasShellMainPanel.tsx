@@ -20,6 +20,7 @@ import { useCanvasNativeNodeEntry } from './useCanvasNativeNodeEntry';
 import CanvasViewport from './CanvasViewport';
 import { CanvasWorkspaceMenuContributionRegistrar } from './CanvasWorkspaceMenuContributionRegistrar';
 import type { CanvasWorkspaceMenuContribution } from './canvasWorkspaceMenuContributionStore';
+import type { PlanRunReadinessReadModel } from './canvasPlanReadiness';
 import type { CanvasContextMenuPresenter } from './useCanvasContextMenuPresenter';
 import type {
   CanvasShellChromeCommands,
@@ -123,6 +124,7 @@ function CanvasShellViewport({
   wrapInspector,
   activityRail,
   externalNodeSurfaceActive,
+  previewDiagnostic,
 }: Pick<
   CanvasShellMainPanelProps,
   | 'layout'
@@ -138,6 +140,7 @@ function CanvasShellViewport({
   wrapInspector?: (surface: ReactNode) => ReactNode;
   activityRail: CanvasExplorerActivityRail;
   externalNodeSurfaceActive: boolean;
+  previewDiagnostic?: PlanRunReadinessReadModel['diagnostic'];
 }): JSX.Element {
   const scope = panels.inspectorAuthoring.workspaceScope;
   const catalogueScopeKey = JSON.stringify([
@@ -161,6 +164,7 @@ function CanvasShellViewport({
       sourceCatalogue={panels.inspectorGraphNodes}
       sourceCatalogueCanvasId={panels.activeCanvasId ?? undefined}
       onInspectNode={graphCommands.onInspectNode}
+      previewDiagnostic={panels.userPermissions.canPlan ? previewDiagnostic : undefined}
       onRemoveEmptyModel={graphCommands.onRemoveEmptyModel}
       inspectorTarget={panels.inspectorTarget}
       catalogueScopeKey={catalogueScopeKey}
@@ -222,6 +226,7 @@ function CanvasShellMainSurface({
   workspaceTask,
   projectFiles,
   modelEntryPending,
+  previewDiagnostic,
 }: Pick<
   CanvasShellMainPanelProps,
   | 'layout'
@@ -236,6 +241,7 @@ function CanvasShellMainSurface({
 > & {
   wrapInspector: (surface: ReactNode, hidden: boolean) => ReactNode;
   modelEntryPending: boolean;
+  previewDiagnostic?: PlanRunReadinessReadModel['diagnostic'];
 }): JSX.Element {
   const codeVisible = workspaceTask == null && projectFiles?.active === true;
   const { inspectorInViewport, contextualWorkbench, externalNodeSurfaceActive, hideNodeInspector } =
@@ -253,6 +259,7 @@ function CanvasShellMainSurface({
       projectFiles={projectFiles}
       activityRail={{ codeVisible }}
       externalNodeSurfaceActive={externalNodeSurfaceActive}
+      previewDiagnostic={previewDiagnostic}
       wrapInspector={(surface) => wrapInspector(surface, hideNodeInspector || !inspectorInViewport)}
       layout={layout}
       panels={panels}
@@ -327,6 +334,7 @@ export function CanvasShellMainPanel({
       ) : null}
       <CanvasShellMainSurface
         modelEntryPending={modelEntryPending}
+        previewDiagnostic={chromeState.planRunReadiness.diagnostic}
         workspaceTask={workspaceTask}
         projectFiles={projectFiles}
         layout={layout}

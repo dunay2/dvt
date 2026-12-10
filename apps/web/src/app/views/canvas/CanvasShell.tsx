@@ -219,6 +219,13 @@ export default function CanvasShell({
             panels={panels}
             chromeState={chromeState}
             onPreviewExecutionPlan={chromeCommands.onPreviewExecutionPlan}
+            onReviewPreviewOutput={() => {
+              model.setActive(false);
+              code.showCanvas();
+              focus.enter(
+                '[data-slot="canvas-preview-output-choices"] button, [data-slot="canvas-preview-output-choices"][tabindex]'
+              );
+            }}
             onStartRun={chromeCommands.onRun}
             selectionRecoveryCommands={chromeCommands.executionSelectionRecovery}
             dataSampleTabs={graphPresentation.dataSampleTabs}

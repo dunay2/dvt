@@ -18,7 +18,11 @@ import { OperationalDrawerSelectionRecoveryView } from './OperationalDrawerSelec
 
 export function BottomOperationalProblemsPanel({
   contribution,
-}: Readonly<{ contribution: OperationalDrawerContribution }>): JSX.Element {
+  onReturnToWorkspace,
+}: Readonly<{
+  contribution: OperationalDrawerContribution;
+  onReturnToWorkspace?: () => void;
+}>): JSX.Element {
   const problems = contribution.problems.items;
 
   return (
@@ -38,7 +42,17 @@ export function BottomOperationalProblemsPanel({
               detail={problem.detail}
               message={problem.message}
               severityLabel={contribution.copy.severity[problem.severity]}
-              action={problem.action}
+              action={
+                problem.action?.returnToWorkspace !== true
+                  ? problem.action
+                  : {
+                      ...problem.action,
+                      onAction: () => {
+                        onReturnToWorkspace?.();
+                        problem.action?.onAction();
+                      },
+                    }
+              }
             />
           ))}
         </OperationalDrawerProblemList>

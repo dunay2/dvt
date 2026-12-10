@@ -3,7 +3,6 @@
 import type {
   OperationalDrawerContribution,
   OperationalDrawerDataSampleTab,
-  OperationalDrawerProblem,
   OperationalDrawerTab,
 } from '../../components/shell/operationalDrawerContributionStore';
 import type {
@@ -12,10 +11,8 @@ import type {
 } from '../../types/canvasExecutionSelectionRecovery';
 import type { OperationalDrawerSelectionRecoveryMessages } from '../../components/shell/operationalDrawerSelectionRecoveryMessages';
 import type { PlanRunReadinessBlocker, PlanRunReadinessReadModel } from './canvasPlanReadiness';
-import {
-  resolvePlanRunReadinessBlockerMessage,
-  resolvePlanRunReadinessBlockerLabel,
-} from './canvasReadinessPresentation';
+import { resolvePlanRunReadinessBlockerLabel } from './canvasReadinessPresentation';
+import { buildReadinessProblems } from './canvasOperationalDrawerProblems';
 import { canvasViewCopy, type CanvasViewCopy } from './copy';
 
 type BuildCanvasOperationalDrawerContributionArgs = Readonly<{
@@ -30,52 +27,12 @@ type BuildCanvasOperationalDrawerContributionArgs = Readonly<{
   selectionRecoveryMessages?: OperationalDrawerSelectionRecoveryMessages;
   copy?: CanvasViewCopy;
   onPreviewExecutionPlan: () => void;
+  onReviewPreviewOutput?: () => void;
   onStartRun: () => void;
   dataSampleTabs?: readonly OperationalDrawerDataSampleTab[];
   operationDataTab?: OperationalDrawerTab;
   sqlTabs?: readonly OperationalDrawerTab[];
 }>;
-
-function buildReadinessProblems({
-  blockers,
-  canPreviewExecutionPlan,
-  planRunReadiness,
-  previewActionLabel,
-  labelBlocker,
-  copy,
-  onPreviewExecutionPlan,
-}: Readonly<{
-  blockers: readonly PlanRunReadinessBlocker[];
-  canPreviewExecutionPlan: boolean;
-  planRunReadiness: PlanRunReadinessReadModel;
-  previewActionLabel: string;
-  labelBlocker: (blocker: PlanRunReadinessBlocker) => string;
-  copy: CanvasViewCopy;
-  onPreviewExecutionPlan: () => void;
-}>): readonly OperationalDrawerProblem[] {
-  if (planRunReadiness.status === 'ready') {
-    return [];
-  }
-
-  return blockers.map((blocker) => ({
-    id: blocker,
-    severity:
-      blocker === 'authorization_denied'
-        ? 'error'
-        : blocker === 'draft_saving'
-          ? 'info'
-          : 'warning',
-    message: resolvePlanRunReadinessBlockerMessage(planRunReadiness, blocker, copy),
-    detail: labelBlocker(blocker),
-    action:
-      canPreviewExecutionPlan && blocker === 'plan_integrity'
-        ? {
-            label: previewActionLabel,
-            onAction: onPreviewExecutionPlan,
-          }
-        : null,
-  }));
-}
 
 export function buildCanvasOperationalDrawerContribution(
   args: BuildCanvasOperationalDrawerContributionArgs
@@ -144,6 +101,7 @@ function buildCanvasDrawerReadiness({
   selectionRecovery = null,
   selectionRecoveryMessages = canvasViewCopy,
   onPreviewExecutionPlan,
+  onReviewPreviewOutput,
   labelBlocker,
 }: BuildCanvasOperationalDrawerContributionArgs &
   Readonly<{ labelBlocker: (blocker: PlanRunReadinessBlocker) => string }>) {
@@ -154,10 +112,11 @@ function buildCanvasDrawerReadiness({
     blockers: readinessBlockers,
     canPreviewExecutionPlan,
     planRunReadiness,
-    previewActionLabel: copy.operationalDrawerPreviewAction,
     labelBlocker,
     copy,
     onPreviewExecutionPlan,
+    onReviewPreviewOutput,
+    canPlan,
   });
   const problems = [...readinessProblems];
   if (selectionRecoveryBlocked)

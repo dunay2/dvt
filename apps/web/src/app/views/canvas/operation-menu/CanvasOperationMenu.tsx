@@ -28,7 +28,7 @@ import {
   CanvasRelationalJoinIcon,
   type CanvasRelationalSetRegion,
 } from '../CanvasRelationalJoinIcon';
-import type { CanvasOperationMenuCopy } from './canvasOperationMenuCopy';
+import { operationDescription, type CanvasOperationMenuCopy } from './canvasOperationMenuCopy';
 import type { CanvasMenuOperation, CanvasOperationMenuItem } from './canvasOperationMenuModel';
 import styles from '../CanvasRelationalTreeWorkbench.module.css';
 
@@ -158,7 +158,8 @@ function OperationChoices({ items, copy, onStage, close }: MenuProps & { close: 
               heading={
                 <>
                   <Icon aria-hidden="true" />
-                  {copy[id]}
+                  <span>{copy[id]}</span>
+                  {id === 'combine' ? <small>{copy.combineInputs}</small> : null}
                 </>
               }
             >
@@ -167,6 +168,7 @@ function OperationChoices({ items, copy, onStage, close }: MenuProps & { close: 
                   key={item.id}
                   item={item}
                   groupLabel={copy[id]}
+                  description={operationDescription(copy, item.id)}
                   close={close}
                   onStage={onStage}
                 />
@@ -185,11 +187,13 @@ function OperationChoices({ items, copy, onStage, close }: MenuProps & { close: 
 function OperationTile({
   item,
   groupLabel,
+  description,
   close,
   onStage,
 }: Readonly<{
   item: CanvasOperationMenuItem;
   groupLabel: string;
+  description?: string;
   close: () => void;
   onStage: MenuProps['onStage'];
 }>) {
@@ -198,9 +202,10 @@ function OperationTile({
   return (
     <CommandItem
       value={id}
-      keywords={[label, groupLabel]}
+      keywords={[label, groupLabel, description ?? '']}
       disabled={!draggable}
       aria-label={label}
+      aria-description={description}
       aria-describedby={reason == null ? undefined : reasonId}
       title={reason ?? undefined}
       data-operation={id}
@@ -221,6 +226,9 @@ function OperationTile({
     >
       <OperationGlyph id={id} />
       <span>{label}</span>
+      {description == null ? null : (
+        <small className={styles.operationDescription}>{description}</small>
+      )}
       {reason == null ? null : (
         <span id={reasonId} hidden>
           {reason}

@@ -93,6 +93,12 @@ describe('Canvas operation menu', () => {
     for (const label of ['Joins and sets', 'Transform', 'Order and limit']) {
       expect(document.querySelector('[role="listbox"]')?.textContent).toContain(label);
     }
+    expect(document.querySelector('[cmdk-group-heading]')?.textContent).toContain(
+      'Connect the inputs after adding the operation.'
+    );
+    expect(document.querySelector('[data-operation="left_join"]')?.textContent).toContain(
+      'All left rows and their matches'
+    );
     expect(onStage).not.toHaveBeenCalled();
   });
   it('shows unavailable reasons and refuses their selection', () => {

@@ -72,6 +72,11 @@
   background: var(--surface-panel);
   overflow-wrap: anywhere;
 }
+.facts[data-placement='heading'] .sources {
+  inset-block: 100% auto;
+  inset-inline: 0 auto;
+  margin: var(--spacing) 0 0;
+}
 .connection {
   opacity: 0.75;
 }

@@ -74,11 +74,11 @@ function OperationalDrawerSampleContent({
         truncated={sample.truncated}
         nullValueLabel={copy.dataNullValue}
         toolbarActions={refresh}
-        footer={
+        headingFacts={
           <OperationalDrawerLivePreviewFacts
             provenance={sample.provenance}
             copy={copy}
-            nodeName={nodeName}
+            placement="heading"
           />
         }
       />
