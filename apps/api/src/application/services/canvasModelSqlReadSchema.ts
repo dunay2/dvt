@@ -1,6 +1,9 @@
 /** Resolve the authoritative schema for a stored Read before exposing columns to SQL. */
 import { jcsCanonicalize } from '@dvt/crypto';
-import { resolveRetainedPostgresSourceTypes } from '@dvt/postgres-projection';
+import {
+  resolveRetainedPostgresSourceTypes,
+  type ModelSqlSourceInput,
+} from '@dvt/postgres-projection';
 import { resolveProducerInput, type IndexedRelation } from '@dvt/substrait-analysis';
 
 import {
@@ -34,19 +37,28 @@ function physicalReadTypes(
 }
 
 export function admittedReadSchema(
-  publication: ModelSqlPublishedInput,
+  input: ModelSqlSourceInput,
   entry: IndexedRelation
 ): AdmittedRead {
   const relation = entry.relation.relType;
   if (relation.case !== 'read') throw new CanvasModelSqlUnavailableError('input_unavailable');
   const read = relation.value;
-  const { source, columns } = publication.input;
+  const { source, columns } = input;
   if ('sourceRef' in source)
     return physicalReadTypes(read, source.names, source.columns ?? columns);
   return {
     names: read.baseSchema?.names ?? [],
     types: resolveProducerInput(entry, source.producer.document).types,
   };
+}
+
+/** A newly resolved type is a semantic change even when the editable SQL is unchanged. */
+export function hasUnchangedSqlReadType(input: ModelSqlSourceInput): boolean {
+  const entry = input.retainedRead;
+  if (entry == null) return true;
+  if (entry.relation.relType.case !== 'read') return false;
+  const stored = entry.relation.relType.value.baseSchema?.struct?.types;
+  return jcsCanonicalize(stored ?? []) === jcsCanonicalize(admittedReadSchema(input, entry).types);
 }
 
 export function assertReadColumn(

@@ -9,7 +9,11 @@ import {
   inspectReadOnlyModelCode,
   inspectModelProperties,
 } from '../../support/dbtFileProjection/inspection';
-import { inspectMixedModel, seedMixedModel } from '../../support/dbtFileProjection/mixedModelSql';
+import {
+  inspectMixedModel,
+  regenerateMixedModel,
+  seedMixedModel,
+} from '../../support/dbtFileProjection/mixedModelSql';
 import {
   assertFileAuthority,
   CANVAS_ID,
@@ -177,6 +181,10 @@ describe('dbt project file projection live vertical', () => {
     });
     readInitialProjectRevision();
     visitProjectCanvas();
+    cy.get(`${modelSelector} [data-slot="graph-node-compact-sources"]`, { timeout: 60_000 })
+      .should('have.attr', 'aria-pressed', 'true')
+      .click()
+      .should('have.attr', 'aria-pressed', 'false');
     assertProjectedResourceCards();
     expectProjectedCardsNotToOverlap();
     assertFileAuthority(observedRequests);
@@ -250,6 +258,9 @@ describe('dbt project file projection live vertical', () => {
 
   it('shows authorized SQL for a native JOIN of a real file model and physical source without executing rows', () => {
     seedMixedModel().then(inspectMixedModel);
+  });
+  it('regenerates the saved JOIN in place and persists an edited SQL limit', () => {
+    seedMixedModel().then(regenerateMixedModel);
   });
   it('keeps invalid projects file-authoritative and reports the analyzer diagnostic', () => {
     seedLiveWorkspaceFiles({

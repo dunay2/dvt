@@ -1,8 +1,11 @@
 import {
   ConnectedSourceRefSchema,
   DvtTransformAuthoringAuthorityV1Schema,
+  ModelSqlCompilationResponseSchema,
+  ModelSqlContextResponseSchema,
   TransformSqlProjectionResponseSchema,
   type DbtProjectGraphProjection,
+  type ModelSqlCompilationResponse,
   type WorkspaceGraphDraftReadSuccess,
 } from '@dvt/contracts';
 
@@ -13,7 +16,9 @@ import {
   buildDraftReadUrl,
 } from '../liveProtectedRequest';
 import { readLiveWorkspaceFile, resolveLiveWorkspaceSession } from '../liveProtectedRuntime';
-import { openWorkbenchProperties } from '../relationalWorkbench/navigation';
+import { assertModelDraftIsDurable } from '../modelPersistence';
+import { replaceNativeEditorText } from '../nativeKeyboard';
+import { openWorkbenchModel, openWorkbenchProperties } from '../relationalWorkbench/navigation';
 
 import { MIXED_MODEL_ID, prepareMixedFileModelDraft } from './mixedModelDraft';
 import { CANVAS_ID, PROJECT_ROOT, PROJECT_FILES, visitProjectCanvas } from './project';
@@ -172,4 +177,62 @@ export function inspectMixedModel(evidence: MixedModelEvidence): void {
       PROJECT_FILES[`${PROJECT_ROOT}/models/orders.sql`]
     );
   });
+}
+
+const sqlPanel = '[data-slot="canvas-model-sql"]';
+
+function generateMixedModel(): Cypress.Chainable<
+  Extract<ModelSqlCompilationResponse, { status: 'valid' }>
+> {
+  cy.contains(`${sqlPanel} button`, 'Generate Model').should('be.enabled').click();
+  return cy.wait('@compileMixedModel', { timeout: 60_000 }).then(({ response }) => {
+    expect(response?.statusCode).to.equal(200);
+    const result = ModelSqlCompilationResponseSchema.parse(response?.body);
+    if (result.status !== 'valid') throw new Error(JSON.stringify(result.diagnostics));
+    cy.get(sqlPanel).find('[role="alert"]').should('not.exist');
+    return cy.wrap(result, { log: false });
+  });
+}
+
+export function regenerateMixedModel(evidence: MixedModelEvidence): void {
+  const target = `**/workspace/graph/canvases/main-canvas/transforms/${MIXED_MODEL_ID}`;
+  cy.intercept('GET', `${target}/sql-context?*`).as('mixedSqlContext');
+  cy.intercept({ method: 'POST', pathname: `${target}/sql-compilation` }).as('compileMixedModel');
+  visitProjectCanvas('/canvas');
+  openWorkbenchModel(MIXED_MODEL_ID);
+  cy.get('[data-slot="canvas-model-toolbar"] button[aria-label="Open Model SQL"]').click();
+  cy.wait('@mixedSqlContext', { timeout: 60_000 }).then(({ response }) => {
+    const context = ModelSqlContextResponseSchema.parse(response?.body);
+    const seed = context.sql;
+    if (seed == null) throw new Error(JSON.stringify(context.diagnostics));
+    expect(seed).to.match(/\bJOIN\b/i);
+    regenerateMixedModelSql(evidence, seed);
+  });
+}
+
+function regenerateMixedModelSql(evidence: MixedModelEvidence, seed: string): void {
+  generateMixedModel().then((result) => {
+    const saved = evidence.persistedDraftRecord.draft.nodes.find(
+      (node) => node.id === MIXED_MODEL_ID
+    );
+    const authority = DvtTransformAuthoringAuthorityV1Schema.parse(
+      saved?.metadata?.transformAuthoring
+    );
+    expect(result.semanticDocument).to.deep.equal(authority.semanticDocument);
+    expect(result.inputAdditions).to.deep.equal([]);
+  });
+  cy.contains(`${sqlPanel} button`, 'Generate Model').should('be.enabled');
+  assertModelDraftIsDurable();
+  readMixedDraft().its('body.record').should('deep.equal', evidence.persistedDraftRecord);
+
+  replaceNativeEditorText(
+    `${sqlPanel} .monaco-editor`,
+    `${seed.trimEnd().replace(/;$/, '')}\nLIMIT 1`
+  );
+  generateMixedModel()
+    .its('semanticDocument.semanticPlan.sha256')
+    .should('not.equal', evidence.semanticPlanSha256);
+  cy.contains(`${sqlPanel} button`, 'Generate Model').should('be.enabled');
+  assertModelDraftIsDurable();
+  readMixedDraft().its('body.record.revision').should('not.equal', evidence.draftRevision);
 }

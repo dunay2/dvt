@@ -2,6 +2,7 @@
 import {
   decodeDvtSubstraitPlanV1,
   ModelSqlCompilationRequestSchema,
+  type DvtInputBindingsV1,
   type ModelSqlCompilationRequest,
 } from '@dvt/contracts';
 import { projectSubstraitToPostgresSql } from '@dvt/postgres-projection';
@@ -13,13 +14,17 @@ import { PreviewCanvasTransformRowsUseCase } from '../../../src/application/serv
 
 import { modelSqlHarness, sqlAuth, sqlTarget } from './canvasModelSql.fixtures.js';
 
-async function fixture(): Promise<
+async function fixture(inputBindings?: DvtInputBindingsV1): Promise<
   Omit<ReturnType<typeof modelSqlHarness>, 'query'> & {
     query: CompileCanvasModelSqlQuery;
     input: ModelSqlCompilationRequest;
   }
 > {
   const h = modelSqlHarness();
+  if (inputBindings != null) {
+    const edge = h.draft.edges.find((candidate) => candidate.sourceId === 'source-client')!;
+    edge.metadata = { inputBindings };
+  }
   const context = await h.query.execute(sqlTarget, sqlAuth);
   const query = new CompileCanvasModelSqlQuery(h.query);
   const input = {
@@ -32,13 +37,13 @@ async function fixture(): Promise<
 }
 
 describe('CompileCanvasModelSql', () => {
-  it('returns a complete pinned canonical proposal and actual input additions', async () => {
+  it('returns a complete pinned canonical proposal without rebinding implicit inputs', async () => {
     const h = await fixture();
     const result = await h.query.execute(h.input, sqlAuth);
     expect(result.status).toBe('valid');
     if (result.status !== 'valid') throw new Error('Expected an admitted proposal.');
     expect(result.columns.map((column) => column.name)).toEqual(['country']);
-    expect(result.inputAdditions).toEqual([{ nodeId: 'source-client', columnId: 'country' }]);
+    expect(result.inputAdditions).toEqual([]);
     expect(result.semanticDocument.semanticPlan.sha256).toHaveLength(64);
     expect(h.projection.execute).not.toHaveBeenCalled();
   });
@@ -47,14 +52,14 @@ describe('CompileCanvasModelSql', () => {
     'SELECT raw.client.client_id, raw.client.country FROM "raw"."client"',
     'SELECT raw.client.* FROM raw.client',
   ])('compiles a prepared physical reference with its original provenance: %s', async (sql) => {
-    const h = await fixture();
+    const h = await fixture({
+      version: 'v1',
+      fields: [{ inputId: 'client-key', producerFieldId: 'client_id' }],
+    });
     const result = await h.query.execute({ ...h.input, sql }, sqlAuth);
     if (result.status !== 'valid') throw new Error(JSON.stringify(result.diagnostics));
     expect(result.columns.map(({ name }) => name)).toEqual(['client_id', 'country']);
-    expect(result.inputAdditions).toEqual([
-      { nodeId: 'source-client', columnId: 'client_id' },
-      { nodeId: 'source-client', columnId: 'country' },
-    ]);
+    expect(result.inputAdditions).toEqual([{ nodeId: 'source-client', columnId: 'country' }]);
     expect(result.semanticDocument.sidecar.relations).toContainEqual(
       expect.objectContaining({
         sourceRef: h.draft.nodes.find((node) => node.id === 'source-client')?.metadata
@@ -88,10 +93,10 @@ describe('CompileCanvasModelSql', () => {
       'workspace_sql_required',
     ],
     [
-      'WITH client AS (SELECT * FROM raw.orders), t AS (SELECT * FROM client) SELECT * FROM t',
+      'WITH client AS (SELECT * FROM raw.orders), t AS (SELECT * FROM client) SELECT count(*) FROM t',
       'workspace_sql_required',
     ],
-    ['WITH client AS (SELECT * FROM client) SELECT * FROM client', 'invalid_model'],
+    ['WITH client AS (SELECT * FROM client) SELECT count(*) FROM client', 'invalid_model'],
     [
       'WITH t AS (SELECT * FROM client), client AS (SELECT * FROM raw.orders) SELECT * FROM t',
       'invalid_model',
@@ -101,7 +106,7 @@ describe('CompileCanvasModelSql', () => {
       'workspace_sql_required',
     ],
     [
-      'SELECT * FROM (WITH client AS (SELECT * FROM raw.orders) SELECT * FROM client) AS t',
+      'SELECT count(*) FROM (WITH client AS (SELECT * FROM raw.orders) SELECT * FROM client) AS t',
       'workspace_sql_required',
     ],
     [

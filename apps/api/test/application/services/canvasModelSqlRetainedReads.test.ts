@@ -121,6 +121,59 @@ function withOpaqueCountry(
 }
 
 describe('saved physical Read in the Model SQL context', () => {
+  it('reapplies the emitted JOIN with its exact saved document and no new bindings', async () => {
+    const h = modelSqlHarness();
+    const sql =
+      'SELECT c.country, o.order_id FROM client c JOIN orders o ON c.client_id = o.client_id';
+    const document = await proposeSql(h, sql);
+    const transform = h.draft.nodes.find((node) => node.id === sqlTarget.transformNodeId)!;
+    retainModel(transform, document);
+
+    const context = await h.query.execute(sqlTarget, sqlAuth);
+    expect(context.sql).toContain('JOIN');
+    const result = await new CompileCanvasModelSqlQuery(h.query).execute(
+      {
+        ...sqlTarget,
+        sql: context.sql!,
+        draftRevision: context.draftRevision,
+        contextSha256: context.contextSha256,
+      },
+      sqlAuth
+    );
+    expect(result).toMatchObject({
+      status: 'valid',
+      semanticDocument: document,
+      inputAdditions: [],
+    });
+
+    const edited = await proposeSql(h, `${sql} WHERE c.country IS NOT NULL`);
+    expect(edited.semanticPlan.sha256).not.toBe(document.semanticPlan.sha256);
+    expect(edited.sidecar.fields.map(({ fieldId }) => fieldId)).toEqual(
+      expect.arrayContaining(document.sidecar.fields.slice(-2).map(({ fieldId }) => fieldId))
+    );
+  });
+
+  it('proposes repairing a missing explicit binding when the saved SQL is unchanged', async () => {
+    const h = modelSqlHarness();
+    const document = await proposeSql(h, 'SELECT country FROM client');
+    const transform = h.draft.nodes.find((node) => node.id === sqlTarget.transformNodeId)!;
+    retainModel(transform, document);
+    h.draft.edges.find((edge) => edge.sourceId === 'source-client')!.metadata = {
+      inputBindings: { version: 'v1', fields: [] },
+    };
+
+    const { sql, draftRevision, contextSha256 } = await h.query.execute(sqlTarget, sqlAuth);
+    expect(
+      await new CompileCanvasModelSqlQuery(h.query).execute(
+        { ...sqlTarget, sql: sql!, draftRevision, contextSha256 },
+        sqlAuth
+      )
+    ).toMatchObject({
+      status: 'valid',
+      inputAdditions: [{ nodeId: 'source-client', columnId: 'country' }],
+    });
+  });
+
   it('validates an edited output that keeps a saved opaque physical field', async () => {
     const h = modelSqlHarness();
     const candidate = await proposeSql(h, 'SELECT client_id, country FROM client');
