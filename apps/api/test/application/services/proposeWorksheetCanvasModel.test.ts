@@ -67,12 +67,28 @@ describe('ProposeWorksheetCanvasModel', () => {
     ]);
   });
   it.each([
-    'SELECT missing FROM raw.orders',
-    'SELECT upper(order_id) FROM raw.orders',
-    'DELETE FROM raw.orders',
-  ])('refuses unrepresentable SQL atomically: %s', async (sql) => {
+    ['SELECT missing FROM raw.orders', 'unknown_column'],
+    ['SELECT LAG(order_id) OVER (ORDER BY order_id) FROM raw.orders', 'unsupported_sql'],
+    ['SELECT SUM(order_id) FROM raw.orders', 'unsupported_sql'],
+  ])('returns the native diagnostic without publishing a draft: %s', async (sql, code) => {
     const h = worksheetCanvasHarness();
-    await expect(h.query.execute({ ...h.input, sql }, h.context)).rejects.toBeInstanceOf(Error);
+    const page = h.physical.page;
+    if (page.kind !== 'object-page') throw new Error('Expected physical relation metadata');
+    page.objects[0]!.columns = [{ name: 'order_id', type: 'bigint', nullable: false }];
+    const outcome = await h.query.execute({ ...h.input, sql }, h.context);
+    expect(outcome).toMatchObject({
+      status: 'invalid',
+      sqlSha256: sha256HexUtf8(sql),
+      diagnostics: [{ code, message: expect.any(String) }],
+    });
+    expect(outcome).not.toHaveProperty('draft');
+    expect(h.save).not.toHaveBeenCalled();
+  });
+  it('rejects statements outside the read-only proposal rail', async () => {
+    const h = worksheetCanvasHarness();
+    await expect(
+      h.query.execute({ ...h.input, sql: 'DELETE FROM raw.orders' }, h.context)
+    ).rejects.toBeInstanceOf(Error);
     expect(h.draft.nodes).toEqual([]);
     expect(h.save).not.toHaveBeenCalled();
   });

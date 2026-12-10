@@ -1,5 +1,6 @@
 /** Keep proposal freshness and publication acknowledgement as separate state transitions. */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { ModelSqlDiagnostic } from '@dvt/contracts';
 import { jcsCanonicalize, randomUuidV4 } from '@dvt/crypto';
 import { useSessionContext, useWorksheetCanvasModelQuery } from '../../services/AppServicesContext';
 import {
@@ -48,7 +49,7 @@ function useProposalStep(
   const query = useWorksheetCanvasModelQuery();
   const [prepared, setPrepared] = useState<Prepared | null>(null);
   const [error, setError] = useState<Failure | null>(null);
-  const [diagnostics, setDiagnostics] = useState<readonly string[]>([]);
+  const [diagnostics, setDiagnostics] = useState<readonly ModelSqlDiagnostic[]>([]);
   const prepare = (snapshot: Snapshot) =>
     operation.run('proposing', async () => {
       setError(null);
@@ -67,7 +68,7 @@ function useProposalStep(
         }
         if (result.status === 'invalid') {
           setError('invalid');
-          setDiagnostics(result.diagnostics.map((diagnostic) => diagnostic.message));
+          setDiagnostics(result.diagnostics);
           return;
         }
         setPrepared({ identity: snapshot.identity, snapshot, proposal: result });
@@ -90,10 +91,10 @@ function canRecoverPublication(
 
 export function useWorksheetCanvasModel(
   props: SqlWorksheetConversionProps,
+  name: string,
   onBusyChange?: (busy: boolean) => void
 ) {
-  const session = useSessionContext(),
-    [name, setName] = useState('');
+  const session = useSessionContext();
   const [modelId] = useState(() => 'model_' + randomUuidV4());
   const snapshot = proposalSnapshot(props, name, modelId),
     latest = useRef({ snapshot, scope: props.scope });
@@ -141,8 +142,6 @@ export function useWorksheetCanvasModel(
     await publication.confirm(proposal.prepared);
   }
   return {
-    name,
-    setName,
     prepare,
     confirm,
     prepared: proposal.prepared?.proposal,

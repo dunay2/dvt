@@ -15,6 +15,7 @@ export const worksheetCanvasModelMessages = {
       'The SQL or its inputs could not be represented as a Canvas Model. Check its relations, columns and supported SQL operations.',
     contract: 'The proposal could not be verified. Nothing was saved.',
     invalid: 'This SQL cannot produce a complete Canvas Model.',
+    useDbt: 'Use dbt for this SQL',
     created: 'Created Canvas Model',
     conflict: 'The Canvas changed before this save. Refresh it and prepare a new proposal.',
     unknown:
@@ -38,6 +39,7 @@ export const worksheetCanvasModelMessages = {
       'No se pudo representar el SQL o sus entradas como modelo de Canvas. Revisa las relaciones, columnas y operaciones SQL admitidas.',
     contract: 'No se pudo verificar la propuesta. No se guardó ningún cambio.',
     invalid: 'Este SQL no puede producir un modelo de Canvas completo.',
+    useDbt: 'Usar dbt con este SQL',
     created: 'Modelo de Canvas creado',
     conflict: 'El Canvas cambió antes de guardar. Actualízalo y prepara otra propuesta.',
     unknown:
