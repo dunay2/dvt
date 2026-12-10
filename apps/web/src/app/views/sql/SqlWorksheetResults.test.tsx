@@ -2,9 +2,10 @@
 /** Show captured execution facts and distinguish current rows from history-only metadata. */
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { within } from '@testing-library/dom';
+import { fireEvent, within } from '@testing-library/dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { SqlWorksheetResults } from './SqlWorksheetResults';
+import { SqlWorksheetExecutionDetails } from './SqlWorksheetExecutionDetails';
 import { buildSqlWorksheetTestResponse } from './sqlWorksheet.test-fixtures';
 import { resolveSqlWorksheetCopy } from './sqlWorksheetCopy';
 
@@ -13,56 +14,76 @@ let container: HTMLDivElement;
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   container = document.createElement('div');
+  document.body.appendChild(container);
   root = createRoot(container);
 });
 afterEach(() => {
   act(() => root.unmount());
+  container.remove();
   vi.unstubAllGlobals();
 });
 
 function render(overrides: Partial<Parameters<typeof SqlWorksheetResults>[0]> = {}): void {
   const response = buildSqlWorksheetTestResponse();
+  const props: Parameters<typeof SqlWorksheetResults>[0] = {
+    execution: response.execution,
+    result: response.result ?? null,
+    busy: false,
+    stale: false,
+    failure: null,
+    copy: resolveSqlWorksheetCopy('en'),
+    ...overrides,
+  };
   act(() =>
     root.render(
-      <SqlWorksheetResults
-        execution={response.execution}
-        result={response.result ?? null}
-        busy={false}
-        stale={false}
-        failure={null}
-        copy={resolveSqlWorksheetCopy('en')}
-        locale="en"
-        {...overrides}
-      />
+      <>
+        {props.execution == null ? null : (
+          <SqlWorksheetExecutionDetails
+            execution={props.execution}
+            hasResult={props.result != null}
+            copy={props.copy}
+            locale="en"
+          />
+        )}
+        <SqlWorksheetResults {...props} />
+      </>
     )
   );
 }
 
-it('shows actual result cells and complete captured execution metadata', () => {
+function openDetails(name: string) {
+  const trigger = within(container).getByRole('button', { name });
+  act(() => fireEvent.click(trigger));
+  return within(document.body).getByRole('dialog', { name: 'Execution details' });
+}
+
+it('shows result cells and exposes captured execution metadata on demand', () => {
   render({ stale: true });
   const view = within(container);
   expect(view.getByRole('table', { name: 'Results' })).toBeDefined();
   expect(view.getByRole('cell', { name: '1' })).toBeDefined();
-  expect(view.getByText('125 ms')).toBeDefined();
-  expect(view.queryByText('Rows')).toBeNull();
-  expect(view.getByText('principal')).toBeDefined();
+  expect(view.queryByText('125 ms')).toBeNull();
+  expect(view.queryByText('principal')).toBeNull();
   expect(
     view.getByText('The buffer or connection has changed since this execution.')
   ).toBeDefined();
-  expect(view.getByText('Execution metadata')).toBeDefined();
+  const details = within(openDetails('Execution details'));
+  expect(details.getByText('125 ms')).toBeDefined();
+  expect(details.getByText('principal')).toBeDefined();
+  expect(details.queryByText('Rows')).toBeNull();
 });
 
-it('shows a history receipt without claiming historic row values are persisted', () => {
-  render({ result: null });
+it('hides the historical row notice until details are opened', () => {
+  const execution = buildSqlWorksheetTestResponse().execution;
+  render({ result: null, execution: { ...execution, truncated: true } });
   const view = within(container);
   expect(view.queryByRole('table')).toBeNull();
-  expect(
-    view.getByText(
-      'Only execution metadata is kept in history. Run this SQL again for current rows.'
-    )
-  ).toBeDefined();
-  expect(view.getByText('Succeeded')).toBeDefined();
-  expect(view.getByText('Rows')).toBeDefined();
+  expect(view.queryByText('Run this SQL again to see rows.')).toBeNull();
+  const details = within(openDetails('Restored query. Execution details'));
+  expect(details.getByText('Run this SQL again to see rows.')).toBeDefined();
+  expect(details.getByText('The result was limited; additional rows may exist.')).toBeDefined();
+  expect(details.getByText('Succeeded')).toBeDefined();
+  expect(details.getByText('Rows')).toBeDefined();
 });
 
 it('presents failure and truncation facts independently of transport availability', () => {
@@ -79,7 +100,6 @@ it('presents failure and truncation facts independently of transport availabilit
     result: null,
   });
   expect(within(container).getByRole('alert').textContent).toBe('relation missing');
-  expect(within(container).getByText('Failed')).toBeDefined();
   render({ execution: { ...execution, status: 'succeeded', truncated: true }, failure: 'denied' });
   const summary = container.querySelector('[data-slot="data-sample-summary"]');
   expect(summary?.textContent).toContain('More rows available');
