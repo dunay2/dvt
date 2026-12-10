@@ -149,7 +149,11 @@ function projectEvent(entry: unknown, names: ReadonlyMap<number, string>): Netwo
   return { ...eventDetails(event, kind), kind, sourceId };
 }
 
-function readLogShape(value: unknown) {
+function readLogShape(value: unknown): Readonly<{
+  entries: readonly unknown[];
+  kinds: Record<string, unknown>;
+  offset: unknown;
+}> {
   const input = record(value);
   const constants = record(input?.constants);
   const kinds = record(constants?.logEventTypes);
