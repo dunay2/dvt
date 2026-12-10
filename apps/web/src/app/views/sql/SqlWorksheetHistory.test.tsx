@@ -49,7 +49,19 @@ it('recovers the exact execution identity and exposes SQL with connection and du
   const view = within(container);
   expect(view.getByText('SELECT 1 AS total')).toBeDefined();
   expect(view.getByText(/Succeeded · 125 ms/u)).toBeDefined();
-  fireEvent.click(view.getByRole('button', { name: `Restore SQL: ${SQL_TEST_EXECUTION_ID}` }));
+  const button = view.getByRole('button', { name: `Restore SQL: ${SQL_TEST_EXECUTION_ID}` });
+  fireEvent.click(button);
+  fireEvent.doubleClick(button);
+  expect(restore).toHaveBeenCalledExactlyOnceWith(SQL_TEST_EXECUTION_ID);
+});
+
+it('restores a history entry by double-clicking its SQL preview', () => {
+  const restore = vi.fn();
+  render({ onRestore: restore });
+  const sql = within(container).getByText('SELECT 1 AS total');
+  fireEvent.click(sql);
+  expect(restore).not.toHaveBeenCalled();
+  fireEvent.doubleClick(sql);
   expect(restore).toHaveBeenCalledExactlyOnceWith(SQL_TEST_EXECUTION_ID);
 });
 
@@ -82,6 +94,7 @@ it('keeps pagination explicit while a pending request prevents restoration', () 
   expect(view.getByRole('alert').textContent).toBe('Execution history could not be loaded.');
   fireEvent.click(view.getByRole('button', { name: 'Load more' }));
   fireEvent.click(view.getByRole('button', { name: `Restore SQL: ${SQL_TEST_EXECUTION_ID}` }));
+  fireEvent.doubleClick(view.getByText('SELECT 1 AS total'));
   expect(more).toHaveBeenCalledOnce();
   expect(restore).not.toHaveBeenCalled();
 });

@@ -5,6 +5,52 @@ import type { SqlWorksheetCopy } from './sqlWorksheetCopy';
 import { formatSqlWorksheetDuration } from './sqlWorksheetCopy';
 import styles from './SqlWorksheetOutput.module.css';
 
+function SqlWorksheetHistoryEntry({
+  execution,
+  busy,
+  onRestore,
+  copy,
+  locale,
+}: Readonly<{
+  execution: WorkspaceSqlExecution;
+  busy: boolean;
+  onRestore: (executionId: string) => void;
+  copy: SqlWorksheetCopy;
+  locale: string;
+}>): JSX.Element {
+  const restore = (): void => onRestore(execution.executionId);
+  return (
+    <li
+      className={styles.historyEntry}
+      data-restorable={!busy}
+      onDoubleClick={busy ? undefined : restore}
+    >
+      <div className={styles.historyHeading}>
+        <strong>{execution.connectionName}</strong>
+        <span>
+          {execution.status === 'succeeded' ? copy.succeeded : copy.failed} ·{' '}
+          {formatSqlWorksheetDuration(execution.durationMs, locale)}
+        </span>
+        <time dateTime={execution.startedAt}>
+          {new Date(execution.startedAt).toLocaleString(locale)}
+        </time>
+        <Button
+          className={styles.control}
+          size="sm"
+          variant="outline"
+          disabled={busy}
+          onClick={restore}
+          onDoubleClick={(event) => event.stopPropagation()}
+          aria-label={`${copy.restore}: ${execution.executionId}`}
+        >
+          {copy.restore}
+        </Button>
+      </div>
+      <pre className={styles.historySql}>{execution.sql}</pre>
+    </li>
+  );
+}
+
 export function SqlWorksheetHistory({
   executions,
   loading,
@@ -46,29 +92,14 @@ export function SqlWorksheetHistory({
       ) : null}
       <ol className={styles.historyList}>
         {executions.map((execution) => (
-          <li key={execution.executionId} className={styles.historyEntry}>
-            <div className={styles.historyHeading}>
-              <strong>{execution.connectionName}</strong>
-              <span>
-                {execution.status === 'succeeded' ? copy.succeeded : copy.failed} ·{' '}
-                {formatSqlWorksheetDuration(execution.durationMs, locale)}
-              </span>
-              <time dateTime={execution.startedAt}>
-                {new Date(execution.startedAt).toLocaleString(locale)}
-              </time>
-              <Button
-                className={styles.control}
-                size="sm"
-                variant="outline"
-                disabled={busy}
-                onClick={() => onRestore(execution.executionId)}
-                aria-label={`${copy.restore}: ${execution.executionId}`}
-              >
-                {copy.restore}
-              </Button>
-            </div>
-            <pre className={styles.historySql}>{execution.sql}</pre>
-          </li>
+          <SqlWorksheetHistoryEntry
+            key={execution.executionId}
+            execution={execution}
+            busy={busy}
+            onRestore={onRestore}
+            copy={copy}
+            locale={locale}
+          />
         ))}
       </ol>
       {hasMore ? (

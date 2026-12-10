@@ -121,6 +121,12 @@
   padding: var(--spacing) calc(var(--spacing) * 3);
   border-bottom: 1px solid var(--border-subtle);
 }
+.historyEntry[data-restorable='true'] {
+  cursor: pointer;
+}
+.historyEntry[data-restorable='true']:hover {
+  background: var(--surface-elevated);
+}
 .historyHeading {
   display: flex;
   flex-wrap: wrap;
