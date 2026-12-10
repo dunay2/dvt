@@ -22,6 +22,12 @@ completed execution facts independently of project files, Canvas and Git.
 Conversion to a model is a separate explicit authoring action; execution never
 creates a model or saves a project file.
 
+After an acknowledged Canvas save, the worksheet shows the model name, Canvas
+and environment from the confirmed proposal. Open model uses the existing
+Canvas entry and checks that the current workspace and graph still contain
+the requested model. Stay in SQL dismisses the confirmation and keeps the
+editor buffer. A rejected or unacknowledged save keeps the confirmation flow.
+
 The Canvas operational drawer presents SQL, History and Metrics alongside the
 route's existing data tabs. Executing a query keeps SQL selected and shows the
 rows or error below its editor, using the shared workspace SQL port and data

@@ -26,6 +26,20 @@ export function readRunModelDestinationIdentity(params: URLSearchParams) {
   return { runId, modelId };
 }
 
+export function readCanvasModelDestination(params: URLSearchParams) {
+  const run = readRunModelDestinationIdentity(params);
+  if (run != null) {
+    return {
+      modelId: run.modelId,
+      file: params.get('authority') === 'dbt-project-files',
+      fallback: '/runs/' + encodeURIComponent(run.runId) + '?tab=models&unavailable=1',
+    };
+  }
+  const modelId = params.get('model');
+  if (!modelId || params.get('fromWorksheet') !== '1') return null;
+  return { modelId, file: false, fallback: '/canvas' };
+}
+
 export function canAdmitRunModelTarget({
   params,
   canvasId,
