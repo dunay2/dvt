@@ -161,7 +161,7 @@ export function formatBootstrapBuildDate(isoString: string): string {
   }
 
   const canonicalIso = parsedDate.toISOString();
-  return `${canonicalIso.slice(0, 10)} ${canonicalIso.slice(11, 16)} UTC`;
+  return canonicalIso.replace('T', ' ').replace(/Z$/u, ' UTC');
 }
 
 function resolveBootstrapScreenState(stepState: BootstrapStepStateById): BootstrapScreenState {

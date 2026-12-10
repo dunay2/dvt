@@ -70,6 +70,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) 4ch;
   align-items: center;
+  margin-top: 12px;
   gap: 12px;
   color: #cbd5e1;
   font-size: 0.75rem;
@@ -131,8 +132,9 @@
   justify-content: space-between;
   gap: 4px 12px;
   margin-top: 12px;
-  color: #98a7bb;
+  color: #a9b5c5;
   font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
 }
 @media (max-width: 700px) {
   #app-loading-screen,

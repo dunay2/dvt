@@ -1244,10 +1244,11 @@ single visible startup surface alive while the browser shell mounts, services
 compose, runtime capabilities settle, platform health resolves, and the active
 route publishes operability.
 
-The HTML shell shows one progress meter. Its percentage comes from the checks
-that already allow startup to proceed. Compact check messages appear below the
-meter, including any degraded or failed check that settles without blocking
-startup. The screen keeps the blocking or error detail visible when needed.
+The HTML shell shows compact check messages, bundle metadata and a single
+progress meter at the bottom. Its percentage comes from the checks that
+already allow startup to proceed. The timestamp uses the same compiled metadata
+as About, with a separate label for the Vite startup timestamp in development.
+The screen keeps blocking and error details visible when needed.
 
 The component is split into a pure Presentation Model and a DOM adapter:
 

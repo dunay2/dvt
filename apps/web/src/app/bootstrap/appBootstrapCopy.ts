@@ -17,6 +17,7 @@ export type AppBootstrapCopy = Readonly<{
   progressLabel: string;
   versionPrefix: string;
   buildPrefix: string;
+  devStartedPrefix: string;
   hydrateLabel: string;
   hydratePendingDetail: string;
   hydrateCompleteDetail: string;
@@ -69,7 +70,8 @@ const COPY_BY_KEY: Record<AppBootstrapCopyKey, LocalizableString> = {
   completeMessage: { key: 'app.bootstrap.completeMessage', fallback: 'Opening the workspace.' },
   progressLabel: { key: 'app.bootstrap.progressLabel', fallback: 'Startup progress' },
   versionPrefix: { key: 'app.bootstrap.versionPrefix', fallback: 'Version' },
-  buildPrefix: { key: 'app.bootstrap.buildPrefix', fallback: 'Build' },
+  buildPrefix: { key: 'app.bootstrap.buildPrefix', fallback: 'Built' },
+  devStartedPrefix: { key: 'app.bootstrap.devStartedPrefix', fallback: 'Vite started' },
   hydrateLabel: { key: 'app.bootstrap.hydrateLabel', fallback: 'Hydrating application' },
   hydratePendingDetail: {
     key: 'app.bootstrap.hydratePendingDetail',
@@ -159,8 +161,9 @@ const SPANISH_COPY: AppBootstrapCopy = {
   completeTitle: 'Raven esta listo',
   completeMessage: 'Abriendo el workspace.',
   progressLabel: 'Progreso de arranque',
-  versionPrefix: 'Version',
-  buildPrefix: 'Build',
+  versionPrefix: 'Versión',
+  buildPrefix: 'Compilado',
+  devStartedPrefix: 'Inicio de Vite',
   hydrateLabel: 'Hidratando la aplicacion',
   hydratePendingDetail: 'Cargando la interfaz',
   hydrateCompleteDetail: 'Interfaz cargada',
