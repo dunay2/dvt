@@ -172,8 +172,11 @@
   width: 100%;
   height: 100%;
 }
+.drawer {
+  overflow: auto;
+}
 .drawer .editor {
-  min-height: 0;
+  min-height: calc(var(--spacing) * 15);
 }
 .objectList {
   margin: 0;

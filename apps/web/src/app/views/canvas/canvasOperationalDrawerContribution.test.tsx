@@ -11,7 +11,7 @@ import { buildCanvasOperationalDrawerContribution } from './canvasOperationalDra
 import { resolveCanvasViewCopy } from './canvasCopyCatalog';
 
 describe('buildCanvasOperationalDrawerContribution', () => {
-  it('keeps SQL console and output tabs alongside the current Data tab', () => {
+  it('keeps SQL, History and Metrics alongside the current Data tab', () => {
     const props = buildCanvasShellProps();
     const operationDataTab: OperationalDrawerTab = {
       id: 'data:operation',
@@ -20,7 +20,6 @@ describe('buildCanvasOperationalDrawerContribution', () => {
     };
     const sqlTabs: readonly OperationalDrawerTab[] = [
       { id: 'sql', label: 'SQL', count: null },
-      { id: 'sql:results', label: 'Results', count: null },
       { id: 'sql:history', label: 'History', count: null },
       { id: 'sql:metrics', label: 'Metrics', count: null },
     ];

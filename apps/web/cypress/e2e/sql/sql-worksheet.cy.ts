@@ -229,7 +229,7 @@ function verifyExplorerFocus(): void {
 }
 
 function canvasSqlDrawerTab(
-  id: 'sql' | 'sql:results' | 'sql:history' | 'sql:metrics'
+  id: 'sql' | 'sql:history' | 'sql:metrics'
 ): Cypress.Chainable<JQuery<HTMLElement>> {
   return cy.get(`[data-slot="bottom-operational-drawer-tab"][data-tab="${id}"]`);
 }
@@ -239,12 +239,18 @@ function assertReturnedRows(): void {
 }
 
 function inspectCanvasSqlExecution(sql: string): void {
-  canvasSqlDrawerTab('sql:results').should('have.attr', 'aria-selected', 'true');
+  canvasSqlDrawerTab('sql').should('have.attr', 'aria-selected', 'true');
+  cy.get('[data-slot="bottom-operational-drawer-tab"][data-tab="sql:results"]').should('not.exist');
+  cy.get('[data-slot="sql-worksheet-editor"]')
+    .should('be.visible')
+    .next('[data-panel="results"]')
+    .find('[data-slot="bottom-operational-data-grid"]')
+    .should('be.visible');
   assertReturnedRows();
+  cy.screenshot('canvas-sql-results', { capture: 'viewport' });
   cy.get('[data-slot="sql-worksheet-results"] button[aria-label="Execution details"]').click();
   cy.get('[role="dialog"][aria-label="Execution details"]').should('contain.text', '125 ms');
   cy.press(Cypress.Keyboard.Keys.ESC);
-  cy.screenshot('canvas-sql-results', { capture: 'viewport' });
   canvasSqlDrawerTab('sql:history').focus();
   cy.press(Cypress.Keyboard.Keys.RIGHT);
   canvasSqlDrawerTab('sql:metrics').should('be.focused').and('have.attr', 'aria-selected', 'true');
@@ -320,7 +326,7 @@ describe('independent SQL worksheet', () => {
     cy.get(`${editor} .view-lines`).should('have.text', bareRelation);
   });
 
-  it('runs and restores SQL in sibling Canvas tabs and preserves an independent laboratory', () => {
+  it('shows Canvas SQL rows below the editor and preserves an independent laboratory', () => {
     const sql = 'SELECT 7 AS order_id';
     visitWorksheet('/canvas');
     waitForE2eApiCall(draftPath, 'GET');
@@ -338,6 +344,12 @@ describe('independent SQL worksheet', () => {
     cy.get('[data-slot="bottom-operational-drawer-close"]').click();
     revealOperationalDrawer();
     assertEditorContains(sql);
+    replaceNativeEditorText(editor, bareRelation);
+    cy.get(runQueryButton).click();
+    canvasSqlDrawerTab('sql').should('have.attr', 'aria-selected', 'true');
+    cy.get('[data-slot="sql-worksheet-results"] [role="alert"]')
+      .should('be.visible')
+      .and('contain.text', 'The editor accepts one read-only SELECT.');
     cy.get('[data-slot="shell-model-sql-command"]').click();
     cy.location('pathname').should('eq', '/sql');
     cy.get(`${editor} .view-lines`).should('not.contain.text', sql);
@@ -364,9 +376,8 @@ describe('independent SQL worksheet', () => {
       .find('[aria-current="location"]')
       .should('have.text', 'qa');
     revealOperationalDrawer();
-    canvasSqlDrawerTab('sql:results').click();
-    cy.get('[data-slot="sql-worksheet-results"] table').should('not.exist');
     canvasSqlDrawerTab('sql').click();
+    cy.get('[data-slot="sql-worksheet-results"] table').should('not.exist');
     cy.get(`${editor} .view-lines`).should('not.contain.text', sql);
     cy.get(connectionSelect).should('have.value', '');
   });

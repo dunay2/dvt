@@ -22,14 +22,14 @@ completed execution facts independently of project files, Canvas and Git.
 Conversion to a model is a separate explicit authoring action; execution never
 creates a model or saves a project file.
 
-The Canvas operational drawer presents SQL, Results, History and Metrics as
-siblings of the route's existing data tabs. Canvas uses the same workspace SQL
-port, grid and output views as the independent `/sql` worksheet. A Canvas
-console owns its draft and transient results for the active workspace scope
-while the Canvas is mounted. Changing drawer tabs keeps the opened editor
-mounted. Executing selects Results and restoring from
-History or Metrics returns to the console. The laboratory owns its own draft
-and provides the explorer, files and explicit Model conversion actions.
+The Canvas operational drawer presents SQL, History and Metrics alongside the
+route's existing data tabs. Executing a query keeps SQL selected and shows the
+rows or error below its editor, using the shared workspace SQL port and data
+grid. The console owns its draft and transient results for the active workspace
+scope while the Canvas is mounted. Changing drawer tabs keeps the opened editor
+mounted. Restoring SQL from History or Metrics returns to the console. The
+independent `/sql` laboratory owns its own draft and provides the explorer,
+files and explicit Model conversion actions.
 
 Dragging a published Canvas or dbt model from the Canvas Explorer into the
 lower SQL editor transfers its identity and workspace scope. The existing
