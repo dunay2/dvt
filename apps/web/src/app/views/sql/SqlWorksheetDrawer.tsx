@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { WorkspaceScope } from '../../ports/sessionContext';
 import type { CanonicalNode } from '../../types/canonical';
 import { useWorkspaceDbtProjectContext } from '../code/useWorkspaceDbtProjectContext';
@@ -23,7 +24,7 @@ type ConsoleProps = ReturnType<typeof useWorkspaceSqlWorksheet> &
       nodes: readonly CanonicalNode[];
       projectRoot?: string;
     }>;
-    onRun: () => void;
+    children: ReactNode;
   }>;
 
 export function SqlWorksheetDrawerConsole({
@@ -35,10 +36,11 @@ export function SqlWorksheetDrawerConsole({
   scope,
   scopeKey,
   catalogue,
-  onRun,
+  children,
 }: ConsoleProps): JSX.Element {
   const { state } = worksheet;
   const busy = state.pending != null;
+  const showOutput = [state.pending, state.execution, state.failure].some((value) => value != null);
   const { projection: fileProject } = useWorkspaceDbtProjectContext({
     enabled: worksheet.canExecute,
     projectRoot: catalogue.projectRoot,
@@ -49,7 +51,7 @@ export function SqlWorksheetDrawerConsole({
     { ...catalogue, fileProject }
   );
   const run = (): void => {
-    if (!pending) onRun();
+    if (!pending) void worksheet.execute();
   };
   return (
     <div className={`${styles.root} ${styles.drawer}`} data-slot="sql-worksheet-drawer-console">
@@ -76,11 +78,6 @@ export function SqlWorksheetDrawerConsole({
         insertionFailed={failed}
         copy={copy}
       />
-      {state.failure != null ? (
-        <p role="alert" className={styles.error}>
-          {copy.queryError}
-        </p>
-      ) : null}
       <SqlWorksheetMonaco
         ref={editor}
         scopeKey={`canvas:${scopeKey}`}
@@ -91,6 +88,7 @@ export function SqlWorksheetDrawerConsole({
         onReference={(reference) => void insert(reference)}
         copy={copy}
       />
+      {showOutput ? children : null}
     </div>
   );
 }
@@ -99,7 +97,11 @@ export function SqlWorksheetDrawerOutput(props: SqlWorksheetOutputProps): JSX.El
   const actions = <SqlWorksheetOutputActions {...props} />;
   const showingResults = props.panel === 'results';
   return (
-    <div className={outputStyles.drawerOutput} data-slot="sql-worksheet-drawer-output">
+    <div
+      className={outputStyles.drawerOutput}
+      data-slot="sql-worksheet-drawer-output"
+      data-panel={props.panel}
+    >
       {showingResults ? null : <div className={outputStyles.resultActions}>{actions}</div>}
       <SqlWorksheetOutputContent {...props} executionDetails={showingResults ? actions : null} />
     </div>

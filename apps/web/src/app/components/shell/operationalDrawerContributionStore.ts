@@ -10,7 +10,7 @@ import type { ReactNode } from 'react';
 
 export type OperationalDrawerDataTabId = `data:${string}`;
 export type OperationalDrawerTabId =
-  'data' | OperationalDrawerDataTabId | 'sql' | `sql:${'results' | 'history' | 'metrics'}`;
+  'data' | OperationalDrawerDataTabId | 'sql' | `sql:${'history' | 'metrics'}`;
 
 export type OperationalDrawerDataSample =
   | Readonly<{ status: 'idle' }>

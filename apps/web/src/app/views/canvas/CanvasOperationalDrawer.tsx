@@ -31,11 +31,6 @@ function useCanvasSqlDrawerTabs(
     readsConnections: drawerOpen && activeTab === 'sql',
   });
   const { worksheet, copy, locale } = session;
-  const run = (): void => {
-    if (!worksheet.canRun || worksheet.state.pending != null) return;
-    selectTab('sql:results');
-    void worksheet.execute();
-  };
   const restore = (id: string): void => {
     selectTab('sql');
     void worksheet.restore(id);
@@ -65,11 +60,12 @@ function useCanvasSqlDrawerTabs(
             nodes: props.panels.inspectorGraphNodes,
             projectRoot: props.projectRoot,
           }}
-          onRun={run}
-        />
+        >
+          <SqlWorksheetDrawerOutput {...output} panel="results" />
+        </SqlWorksheetDrawerConsole>
       ),
     },
-    ...(['results', 'history', 'metrics'] as const).map((panel): OperationalDrawerTab => ({
+    ...(['history', 'metrics'] as const).map((panel): OperationalDrawerTab => ({
       id: `sql:${panel}`,
       label: panel === 'history' ? copy.historyTab : copy[panel],
       count: null,

@@ -64,6 +64,15 @@
   min-height: 0;
   overflow: hidden;
 }
+.drawerOutput[data-panel='results'] {
+  flex: 0 0 auto;
+  height: auto;
+  border-block-start: 1px solid var(--border-subtle);
+}
+.drawerOutput[data-panel='results']:has([data-slot='bottom-operational-data-grid']) {
+  flex: 2 0 0;
+  min-height: calc(var(--spacing) * 34);
+}
 .drawerOutput .history {
   min-height: 0;
   overflow: auto;
