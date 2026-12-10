@@ -22,7 +22,11 @@ import type {
 } from './CanvasExplorer.types';
 import styles from './CanvasExplorer.module.css';
 import { CanvasExplorerList } from './CanvasExplorerList';
-import { projectCanvasExplorerModels } from './canvasExplorerItems';
+import {
+  hasPublishedCanvasExplorerDefinition,
+  projectCanvasExplorerModels,
+} from './canvasExplorerItems';
+import { writeSqlWorksheetReference } from '../../sql/sqlWorksheet.types';
 import { CanvasWarehouseConnections } from './CanvasWarehouseConnections';
 import { resolveCanvasExplorerCopy } from './canvasExplorerCopy';
 import { useCanvasModelBrowserPresentation } from '../CanvasModelBrowser';
@@ -35,6 +39,7 @@ type CanvasGraphExplorerProps = Readonly<{
   onInspectNode: CanvasInspectorCommand;
   inspectorTarget?: CanvasInspectorResource | null;
   catalogueScopeKey?: string;
+  sqlReferenceScopeKey?: string;
   onImport?: () => void;
   onManageConnections?: () => void;
   onAddModel?: (opener: HTMLButtonElement) => void;
@@ -55,6 +60,7 @@ export function CanvasGraphExplorer({
   onInspectNode,
   inspectorTarget,
   catalogueScopeKey,
+  sqlReferenceScopeKey,
   onImport,
   onManageConnections,
   onAddModel,
@@ -88,20 +94,26 @@ export function CanvasGraphExplorer({
     [catalogue, canPlaceSource, referencePlacementScope]
   );
   const inspectedDefinitionId = resolveInspectedDefinitionId(inspectorTarget, catalogue);
+  const sqlIds = useMemo(
+    () => projectSqlReferenceIds(catalogue, sqlReferenceScopeKey),
+    [catalogue, sqlReferenceScopeKey]
+  );
+  const draggableIds = new Set([...placeableIds, ...sqlIds]);
   const items = projectGraphExplorerItems(definitions, {
-    placeableIds,
+    placeableIds: draggableIds,
     onInspectNode,
     inspectorTarget,
     inspectedDefinitionId,
   });
   const connections = <CanvasWarehouseConnections onManage={onManageConnections} />;
-  const draggableIds = new Set(items.filter((item) => item.draggable).map((item) => item.id));
   const modelCompositionScope = browser?.scopeKey ?? undefined;
-  const dragResource = createGraphExplorerDragHandler(
+  const dragResource = createGraphExplorerDragHandler({
     draggableIds,
+    placeableIds,
     referencePlacementScope,
-    modelCompositionScope
-  );
+    modelCompositionScope,
+    sqlReferenceScopeKey,
+  });
   useEffect(
     function revealImportedSource() {
       if (importedSourceIds.length === 0) return;
@@ -129,6 +141,7 @@ export function CanvasGraphExplorer({
         onInspectNode: inspect,
         onDragStart: dragResource,
         modelCompositionScope,
+        sqlReferenceScopeKey,
         canCreateInstances: canPlaceSource && referencePlacementScope == null,
         inspectorTarget,
         catalogueScopeKey,
@@ -137,6 +150,14 @@ export function CanvasGraphExplorer({
       {children}
     </CanvasExplorer>
   );
+}
+
+function projectSqlReferenceIds(
+  catalogue: readonly CanonicalNode[] | undefined,
+  scopeKey: string | undefined
+): ReadonlySet<string> {
+  if (scopeKey == null) return new Set();
+  return new Set(catalogue?.filter(hasPublishedCanvasExplorerDefinition).map((node) => node.id));
 }
 
 function projectCanvasExplorerPlaceableIds(
@@ -202,22 +223,38 @@ function projectGraphExplorerItems(
   return items;
 }
 
-function createGraphExplorerDragHandler(
-  draggableIds: ReadonlySet<string>,
-  referencePlacementScope: string | undefined,
-  modelCompositionScope: string | undefined
-) {
+function createGraphExplorerDragHandler({
+  draggableIds,
+  placeableIds,
+  referencePlacementScope,
+  modelCompositionScope,
+  sqlReferenceScopeKey,
+}: Readonly<{
+  draggableIds: ReadonlySet<string>;
+  placeableIds: ReadonlySet<string>;
+  referencePlacementScope?: string;
+  modelCompositionScope?: string;
+  sqlReferenceScopeKey?: string;
+}>) {
   return draggableIds.size > 0
     ? (id: string, event: DragEvent<HTMLButtonElement>) => {
         if (!draggableIds.has(id)) {
           event.preventDefault();
           return;
         }
-        event.dataTransfer.setData(
-          CANVAS_CATALOG_NODE_DRAG_MIME_TYPE,
-          JSON.stringify({ id, scopeKey: referencePlacementScope })
-        );
-        writeCanvasModelCompositionDrag(event.dataTransfer, id, modelCompositionScope);
+        if (placeableIds.has(id)) {
+          event.dataTransfer.setData(
+            CANVAS_CATALOG_NODE_DRAG_MIME_TYPE,
+            JSON.stringify({ id, scopeKey: referencePlacementScope })
+          );
+          writeCanvasModelCompositionDrag(event.dataTransfer, id, modelCompositionScope);
+        }
+        if (sqlReferenceScopeKey != null)
+          writeSqlWorksheetReference(event.dataTransfer, {
+            id,
+            scopeKey: sqlReferenceScopeKey,
+            kind: 'node',
+          });
         event.dataTransfer.effectAllowed = 'copy';
       }
     : undefined;

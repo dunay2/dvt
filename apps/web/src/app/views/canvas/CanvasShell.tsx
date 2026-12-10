@@ -215,6 +215,7 @@ export default function CanvasShell({
         />
         {layout.surfaceStrategy?.operationalDrawer == null ? null : (
           <CanvasOperationalDrawer
+            projectRoot={projectRoot}
             policy={layout.surfaceStrategy.operationalDrawer}
             panels={panels}
             chromeState={chromeState}

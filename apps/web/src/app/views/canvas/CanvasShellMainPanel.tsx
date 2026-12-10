@@ -1,6 +1,8 @@
 /** Owned concern: compose Canvas chrome state, viewport, and center-surface overlay inside the main shell panel. */
 import { CanvasGraphStatusOverlay } from './CanvasGraphStatusOverlay';
 import type { ReactNode } from 'react';
+import { useAuthorizationStore } from '../../stores/authorizationStore';
+import { getSqlWorksheetScopeKey } from '../sql/sqlWorksheet.types';
 import type {
   CanvasExplorerActivityRail,
   CanvasExplorerProjectWorkspace,
@@ -111,6 +113,14 @@ function CanvasShellMenuContributionRegistrars({
   );
 }
 
+function resolveSqlReferenceScope(
+  panels: CanvasShellPanels,
+  canExecuteSql?: boolean
+): string | undefined {
+  const scope = panels.inspectorAuthoring.workspaceScope;
+  return scope != null && canExecuteSql ? getSqlWorksheetScopeKey(scope) : undefined;
+}
+
 function CanvasShellViewport({
   layout,
   panels,
@@ -143,6 +153,7 @@ function CanvasShellViewport({
   previewDiagnostic?: PlanRunReadinessReadModel['diagnostic'];
 }): JSX.Element {
   const scope = panels.inspectorAuthoring.workspaceScope;
+  const canExecuteSql = useAuthorizationStore((state) => state.userPermissions.canExecuteSql);
   const catalogueScopeKey = JSON.stringify([
     scope?.tenantId,
     scope?.projectId,
@@ -168,6 +179,7 @@ function CanvasShellViewport({
       onRemoveEmptyModel={graphCommands.onRemoveEmptyModel}
       inspectorTarget={panels.inspectorTarget}
       catalogueScopeKey={catalogueScopeKey}
+      sqlReferenceScopeKey={resolveSqlReferenceScope(panels, canExecuteSql)}
       edges={graph.edges}
       nodeTypes={graph.nodeTypes}
       gridSize={graph.gridSize}

@@ -30,6 +30,13 @@ export type SqlWorksheetDragReference = Readonly<{
   id: string;
 }>;
 
+export function writeSqlWorksheetReference(
+  transfer: Pick<DataTransfer, 'setData'>,
+  reference: SqlWorksheetDragReference
+): void {
+  transfer.setData(SQL_WORKSHEET_REFERENCE_MIME, JSON.stringify(reference));
+}
+
 /** Provenance is a UI observation; conversion must revalidate current authority. */
 export type SqlWorksheetInsertion =
   | Readonly<{

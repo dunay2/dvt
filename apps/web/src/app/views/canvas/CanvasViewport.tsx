@@ -73,6 +73,7 @@ type CanvasViewportProps = {
   readonly onRemoveEmptyModel?: (nodeId: string) => void;
   readonly inspectorTarget?: CanvasInspectorResource | null;
   readonly catalogueScopeKey?: string;
+  readonly sqlReferenceScopeKey?: string;
   readonly edges: Edge[];
   readonly nodeTypes: NodeTypes;
   readonly gridSize: number;
@@ -579,6 +580,7 @@ function CanvasViewportWithPresenter({
       onInspectNode={props.onInspectNode}
       inspectorTarget={props.inspectorTarget}
       catalogueScopeKey={props.catalogueScopeKey}
+      sqlReferenceScopeKey={props.sqlReferenceScopeKey}
       onImport={props.canOpenSourceImport ? props.onOpenSourceImport : undefined}
       onManageConnections={props.canOpenSourceImport ? props.onManageConnections : undefined}
       onAddModel={

@@ -137,11 +137,13 @@ export function useSqlWorksheet(args: WorksheetArgs) {
     },
   });
   const connection = args.connections.find((item) => item.id === state.connectionId) ?? null;
-  const canRun =
-    args.canExecute &&
-    connection?.type === 'postgres' &&
-    state.sql.trim().length > 0 &&
-    state.sql.length <= WORKSPACE_SQL_MAX_LENGTH;
+  const referenceConnectionMismatch = state.insertions.some(
+    (item) => item.connectionRef.connectionId !== state.connectionId
+  );
+  const tooLong = state.sql.length > WORKSPACE_SQL_MAX_LENGTH;
+  const connectionReady = connection?.type === 'postgres' && !referenceConnectionMismatch;
+  const sqlReady = state.sql.trim().length > 0 && !tooLong;
+  const canRun = args.canExecute && connectionReady && sqlReady;
   const execute = async (): Promise<void> => {
     if (!canRun) return;
     if (state.pending != null) return;
@@ -170,7 +172,8 @@ export function useSqlWorksheet(args: WorksheetArgs) {
     restore,
     canExecute: args.canExecute,
     canViewHistory: args.canViewHistory,
-    tooLong: state.sql.length > WORKSPACE_SQL_MAX_LENGTH,
+    tooLong,
+    referenceConnectionMismatch,
     setSql(sql: string): void {
       if (state.pending?.kind === 'restore') requests.stop();
       dispatch({ type: 'text', sql });

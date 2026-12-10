@@ -1,5 +1,6 @@
 import { useOperationalDrawerContributionStore } from '../../components/shell/operationalDrawerContributionStore';
 import type { OperationalDrawerTab } from '../../components/shell/operationalDrawerContributionStore';
+import type { WorkspaceScope } from '../../ports/sessionContext';
 import { useOptionalSqlWorksheetPort } from '../../services/AppServicesContext';
 import { useAuthorizationStore } from '../../stores/authorizationStore';
 import { useUiLayoutStore } from '../../stores/uiLayoutStore';
@@ -11,9 +12,14 @@ import {
   type CanvasOperationalDrawerContributionRegistrarProps,
 } from './CanvasOperationalDrawerContributionRegistrar';
 
-type Props = Omit<CanvasOperationalDrawerContributionRegistrarProps, 'sqlTabs'>;
+type Props = Omit<CanvasOperationalDrawerContributionRegistrarProps, 'sqlTabs'> &
+  Readonly<{ projectRoot?: string }>;
 
-function useCanvasSqlDrawerTabs(scopeKey: string): readonly OperationalDrawerTab[] {
+function useCanvasSqlDrawerTabs(
+  scope: WorkspaceScope,
+  scopeKey: string,
+  props: Props
+): readonly OperationalDrawerTab[] {
   const drawerOpen = useUiLayoutStore((state) => state.bottomDrawerVisible && !state.focusMode);
   const activeTab = useOperationalDrawerContributionStore((state) => state.activeTab);
   const selectTab = useOperationalDrawerContributionStore(
@@ -49,7 +55,18 @@ function useCanvasSqlDrawerTabs(scopeKey: string): readonly OperationalDrawerTab
       count: null,
       retainOnHide: true,
       content: (
-        <SqlWorksheetDrawerConsole key={scopeKey} {...session} scopeKey={scopeKey} onRun={run} />
+        <SqlWorksheetDrawerConsole
+          key={scopeKey}
+          {...session}
+          scope={scope}
+          scopeKey={scopeKey}
+          catalogue={{
+            canvasId: props.panels.activeCanvasId,
+            nodes: props.panels.inspectorGraphNodes,
+            projectRoot: props.projectRoot,
+          }}
+          onRun={run}
+        />
       ),
     },
     ...(['results', 'history', 'metrics'] as const).map((panel): OperationalDrawerTab => ({
@@ -62,10 +79,11 @@ function useCanvasSqlDrawerTabs(scopeKey: string): readonly OperationalDrawerTab
 }
 
 function CanvasOperationalDrawerWithSql({
+  scope,
   scopeKey,
   ...props
-}: Props & Readonly<{ scopeKey: string }>): JSX.Element {
-  const sqlTabs = useCanvasSqlDrawerTabs(scopeKey);
+}: Props & Readonly<{ scope: WorkspaceScope; scopeKey: string }>): JSX.Element {
+  const sqlTabs = useCanvasSqlDrawerTabs(scope, scopeKey, props);
   return <CanvasOperationalDrawerContributionRegistrar {...props} sqlTabs={sqlTabs} />;
 }
 
@@ -78,5 +96,7 @@ export function CanvasOperationalDrawer(props: Props): JSX.Element {
     canUseSql && port != null ? props.panels.inspectorAuthoring.workspaceScope : undefined;
   if (scope == null) return <CanvasOperationalDrawerContributionRegistrar {...props} />;
   const scopeKey = getSqlWorksheetScopeKey(scope);
-  return <CanvasOperationalDrawerWithSql key={scopeKey} scopeKey={scopeKey} {...props} />;
+  return (
+    <CanvasOperationalDrawerWithSql key={scopeKey} scope={scope} scopeKey={scopeKey} {...props} />
+  );
 }

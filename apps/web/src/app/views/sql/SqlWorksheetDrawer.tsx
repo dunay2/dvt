@@ -1,3 +1,6 @@
+import type { WorkspaceScope } from '../../ports/sessionContext';
+import type { CanonicalNode } from '../../types/canonical';
+import { useWorkspaceDbtProjectContext } from '../code/useWorkspaceDbtProjectContext';
 import { SqlWorksheetHeader } from './SqlWorksheetHeader';
 import { SqlWorksheetMonaco } from './SqlWorksheetMonaco';
 import { SqlWorksheetNotices } from './SqlWorksheetNotices';
@@ -7,11 +10,21 @@ import {
   type SqlWorksheetOutputProps,
 } from './SqlWorksheetOutputContent';
 import type { useWorkspaceSqlWorksheet } from './useWorkspaceSqlWorksheet';
+import { useSqlWorksheetReferences } from './useSqlWorksheetReferences';
 import styles from './SqlWorksheet.module.css';
 import outputStyles from './SqlWorksheetOutput.module.css';
 
 type ConsoleProps = ReturnType<typeof useWorkspaceSqlWorksheet> &
-  Readonly<{ scopeKey: string; onRun: () => void }>;
+  Readonly<{
+    scope: WorkspaceScope;
+    scopeKey: string;
+    catalogue: Readonly<{
+      canvasId: string | null;
+      nodes: readonly CanonicalNode[];
+      projectRoot?: string;
+    }>;
+    onRun: () => void;
+  }>;
 
 export function SqlWorksheetDrawerConsole({
   worksheet,
@@ -19,11 +32,25 @@ export function SqlWorksheetDrawerConsole({
   connectionError,
   retryConnections,
   copy,
+  scope,
   scopeKey,
+  catalogue,
   onRun,
 }: ConsoleProps): JSX.Element {
   const { state } = worksheet;
   const busy = state.pending != null;
+  const { projection: fileProject } = useWorkspaceDbtProjectContext({
+    enabled: worksheet.canExecute,
+    projectRoot: catalogue.projectRoot,
+  });
+  const { editor, insert, pending, failed } = useSqlWorksheetReferences(
+    { scope, scopeKey, prepareSelectOnEmpty: true },
+    worksheet,
+    { ...catalogue, fileProject }
+  );
+  const run = (): void => {
+    if (!pending) onRun();
+  };
   return (
     <div className={`${styles.root} ${styles.drawer}`} data-slot="sql-worksheet-drawer-console">
       <SqlWorksheetHeader
@@ -33,10 +60,10 @@ export function SqlWorksheetDrawerConsole({
           connectionId: state.connectionId,
           onConnectionChange: worksheet.setConnection,
           busy,
-          canRun: worksheet.canRun,
+          canRun: worksheet.canRun && !pending,
           limit: state.limit,
           onLimitChange: worksheet.setLimit,
-          onRun,
+          onRun: run,
         }}
         connectionError={connectionError}
         onRetryConnections={retryConnections}
@@ -45,6 +72,8 @@ export function SqlWorksheetDrawerConsole({
         denied={!worksheet.canExecute}
         tooLong={worksheet.tooLong}
         connectionMissing={state.connectionId != null && worksheet.connection == null}
+        insertionPending={pending}
+        insertionFailed={failed}
         copy={copy}
       />
       {state.failure != null ? (
@@ -53,11 +82,13 @@ export function SqlWorksheetDrawerConsole({
         </p>
       ) : null}
       <SqlWorksheetMonaco
+        ref={editor}
         scopeKey={`canvas:${scopeKey}`}
         dragScopeKey={scopeKey}
         sql={state.sql}
         onChange={worksheet.setSql}
-        onRun={onRun}
+        onRun={run}
+        onReference={insert}
         copy={copy}
       />
     </div>

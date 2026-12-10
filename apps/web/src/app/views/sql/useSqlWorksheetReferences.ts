@@ -7,9 +7,18 @@ import {
   useSessionContext,
   useDbtSelectedModelAnalysisQueryPort,
 } from '../../services/AppServicesContext';
-import { readWorkspaceDbtModelReference } from '@dvt/contracts';
+import {
+  readWorkspaceDbtModelReference,
+  type DbtProjectGraphProjection,
+  type SourceObject,
+} from '@dvt/contracts';
 import type { IDbtSelectedModelAnalysisQueryPort } from '../../ports/dbtSelectedModelAnalysis';
+import type { CanonicalNode } from '../../types/canonical';
 import { materializeSqlWorksheetDbtModel } from './sqlWorksheetDbtModels';
+import {
+  canvasDbtModelDefinitionId,
+  createCanvasDbtModelDefinition,
+} from '../canvas/canvasDbtModelReference';
 import { sameWorkspaceScopeIdentity } from '../../services/session/workspaceScopeSelectionPort';
 import type {
   SqlWorksheetDragReference,
@@ -19,10 +28,14 @@ import type {
 import type { SqlWorksheetMonacoHandle } from './SqlWorksheetMonaco';
 import { resolveSqlWorksheetObject, materializeSqlWorksheetNode } from './sqlWorksheetInsertions';
 import type { useSqlWorksheet } from './useSqlWorksheet';
-import type { useSqlWorksheetCatalogue } from './useSqlWorksheetCatalogue';
-type Props = Readonly<{ scope: WorkspaceScope; scopeKey: string }>;
+type Props = Readonly<{ scope: WorkspaceScope; scopeKey: string; prepareSelectOnEmpty?: boolean }>;
 type Worksheet = ReturnType<typeof useSqlWorksheet>;
-type Catalogue = ReturnType<typeof useSqlWorksheetCatalogue>;
+type Catalogue = Readonly<{
+  nodes: readonly CanonicalNode[];
+  canvasId: string | null;
+  fileProject?: DbtProjectGraphProjection;
+  objectItems?: readonly SourceObject[];
+}>;
 
 type ModelReferenceTarget = Readonly<{
   node: Catalogue['nodes'][number] | undefined;
@@ -51,9 +64,9 @@ async function materializeReference(
   }>
 ): Promise<SqlWorksheetInsertion> {
   if (reference.kind === 'table') {
-    return resolveSqlWorksheetObject(catalogue.objectItems, reference.id, connection);
+    return resolveSqlWorksheetObject(catalogue.objectItems ?? [], reference.id, connection);
   }
-  const node = catalogue.nodes.find((item) => item.id === reference.id);
+  const node = readModelReferenceNode(reference.id, catalogue);
   if (node == null) throw new Error('The Model definition is unavailable.');
   const fileReference = readWorkspaceDbtModelReference(node);
   if (fileReference != null) {
@@ -65,6 +78,17 @@ async function materializeReference(
     return materializeSqlWorksheetDbtModel(node, connection, queries.dbt, revision);
   }
   return materializeNativeModel(node, catalogue, connection, queries.native);
+}
+
+function readModelReferenceNode(id: string, catalogue: Catalogue) {
+  const current = catalogue.nodes.find((item) => item.id === id);
+  const project = catalogue.fileProject;
+  if (current != null || project == null) return current;
+  const { canvasId } = project.authorityBinding;
+  const model = project.nodes.find(
+    ({ uniqueId }) => canvasDbtModelDefinitionId(canvasId, uniqueId) === id
+  );
+  return model == null ? undefined : createCanvasDbtModelDefinition(project, model.uniqueId);
 }
 
 function materializeNativeModel(
@@ -102,6 +126,8 @@ async function completeSqlReferenceInsertion(
     read: () => Promise<SqlWorksheetInsertion>;
     current: () => boolean;
     editor: RefObject<SqlWorksheetMonacoHandle>;
+    originalSql: string;
+    blankQueryPrefix: string;
     accept: (sql: string, insertion: SqlWorksheetInsertion) => void;
     failed: () => void;
     settled: () => void;
@@ -110,7 +136,8 @@ async function completeSqlReferenceInsertion(
   try {
     const insertion = await operation.read();
     if (!operation.current()) return;
-    const sql = operation.editor.current?.insert(insertion.fragment);
+    const prefix = operation.originalSql.trim() === '' ? operation.blankQueryPrefix : '';
+    const sql = operation.editor.current?.insert(prefix + insertion.fragment);
     if (sql != null) operation.accept(sql, insertion);
   } catch {
     if (operation.current()) operation.failed();
@@ -133,10 +160,15 @@ export function useSqlWorksheetReferences(
   const attempt = useRef(0);
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
+  const permittedScope = worksheet.canExecute ? props.scopeKey : null;
+  const blankQueryPrefix = props.prepareSelectOnEmpty ? 'SELECT * FROM ' : '';
   async function insert(reference: SqlWorksheetDragReference): Promise<void> {
     const { connection } = worksheet;
-    if (reference.scopeKey !== props.scopeKey) return;
-    if (connection == null || connection.type !== 'postgres') return;
+    if (reference.scopeKey !== permittedScope) return;
+    if (connection?.type !== 'postgres') {
+      setFailed(true);
+      return;
+    }
     const sequence = ++attempt.current;
     const buffer = editor.current?.value();
     if (buffer == null) return;
@@ -160,6 +192,8 @@ export function useSqlWorksheetReferences(
         materializeReference(reference, catalogue, connection, { native: projection, dbt }),
       current,
       editor,
+      originalSql: buffer,
+      blankQueryPrefix,
       accept: (sql, insertion) => latest.current.worksheet.acceptInsertion(sql, insertion),
       failed: () => setFailed(true),
       settled: () => {
@@ -167,5 +201,5 @@ export function useSqlWorksheetReferences(
       },
     });
   }
-  return { editor, pending, failed, insert };
+  return { editor, pending, failed: failed || worksheet.referenceConnectionMismatch, insert };
 }
