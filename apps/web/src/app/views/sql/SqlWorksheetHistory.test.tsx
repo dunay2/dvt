@@ -66,6 +66,33 @@ it('restores a history entry by double-clicking its SQL preview', () => {
   expect(restore).toHaveBeenCalledExactlyOnceWith(SQL_TEST_EXECUTION_ID);
 });
 
+it.each([
+  {
+    sql: '/* Summary */\r\nSELECT \'-- literal\', "a/* name */" -- Note\nFROM example',
+    comments: ['/* Summary */', '-- Note'],
+  },
+  {
+    sql: "SELECT E'it\\'s -- literal', $body$/* literal */$body$, $$-- literal$$ /* Note */",
+    comments: ['/* Note */'],
+  },
+  {
+    sql: 'SELECT 1 /* Outer /* nested */ end */ -- Last',
+    comments: ['/* Outer /* nested */ end */', '-- Last'],
+  },
+  {
+    sql: 'SELECT 1 /* Unfinished',
+    comments: ['/* Unfinished'],
+  },
+])('marks only SQL comments and preserves the original text for $sql', ({ sql, comments }) => {
+  const execution = { ...buildSqlWorksheetTestExecution(), sql };
+  render({ executions: [execution] });
+  const preview = container.querySelector('pre');
+  expect(preview?.textContent).toBe(sql);
+  expect(Array.from(preview?.querySelectorAll('span') ?? [], (span) => span.textContent)).toEqual(
+    comments
+  );
+});
+
 it('does not disclose cached SQL or permit restore when history authorization is denied', () => {
   render({ canView: false });
   expect(within(container).queryByText('SELECT 1 AS total')).toBeNull();

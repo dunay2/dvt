@@ -184,6 +184,9 @@
   font-size: var(--text-ui-micro);
   line-height: var(--text-ui-micro-line-height);
 }
+.historySqlComment {
+  color: var(--status-success);
+}
 .historyPagination {
   padding: var(--spacing) calc(var(--spacing) * 3);
 }

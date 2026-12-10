@@ -1,9 +1,31 @@
 /** Recover immutable execution SQL and metadata without replaying the query. */
 import type { WorkspaceSqlExecution } from '@dvt/contracts';
+import { Fragment } from 'react';
 import { Button } from '../../components/ui/button';
+import { sqlHistoryCommentRanges } from './sqlHistoryCommentRanges';
 import type { SqlWorksheetCopy } from './sqlWorksheetCopy';
 import { formatSqlWorksheetDuration } from './sqlWorksheetCopy';
 import styles from './SqlWorksheetOutput.module.css';
+
+function SqlHistoryPreview({ sql }: Readonly<{ sql: string }>): JSX.Element {
+  let offset = 0;
+  const comments = sqlHistoryCommentRanges(sql).map(({ start, end }) => {
+    const preceding = sql.slice(offset, start);
+    offset = end;
+    return (
+      <Fragment key={start}>
+        {preceding}
+        <span className={styles.historySqlComment}>{sql.slice(start, end)}</span>
+      </Fragment>
+    );
+  });
+  return (
+    <pre className={styles.historySql}>
+      {comments}
+      {sql.slice(offset)}
+    </pre>
+  );
+}
 
 function SqlWorksheetHistoryEntry({
   execution,
@@ -50,7 +72,7 @@ function SqlWorksheetHistoryEntry({
           {copy.restore}
         </Button>
       </div>
-      <pre className={styles.historySql}>{execution.sql}</pre>
+      <SqlHistoryPreview sql={execution.sql} />
     </li>
   );
 }
