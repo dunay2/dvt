@@ -64,6 +64,7 @@ export const SUPPORT_CAPABILITIES: Readonly<Record<string, BrowserCoverage>> = {
     controlledSpecs: ['apps/web/cypress/e2e/canvas/canvas-model-composition.cy.ts'],
   },
   'apps/web/cypress/support/literalModelConversion.ts': WORKSHEET_CONSUMER,
+  'apps/web/cypress/support/sqlWorksheetScenario.ts': WORKSHEET_CONSUMER,
   'apps/web/src/app/views/sql/worksheetCanvasModel.test-fixtures.ts': WORKSHEET_CONSUMER,
   'apps/web/src/app/views/canvas/canvasModelLayoutSignatures.ts': {
     controlledSpecs: ['apps/web/cypress/e2e/canvas/canvas-model-sql-authoring.cy.ts'],
