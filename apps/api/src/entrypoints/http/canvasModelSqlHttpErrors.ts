@@ -25,6 +25,8 @@ const failureTypes = {
   500: 'internal_server_error',
 } as const;
 
+const sampleQueryFailures = new Set(['query_failed', 'full_join_predicate_unsupported']);
+
 type SqlFailureDetails = Readonly<{
   diagnostics?: readonly ModelSqlDiagnostic[];
   sqlState?: string;
@@ -100,7 +102,7 @@ export function sendModelSqlHttpResponse(reply: FastifyReply, response: HttpResp
 export function respondModelSqlError(reply: FastifyReply, error: unknown) {
   if (
     error instanceof CanvasTransformDataSampleUnavailableError &&
-    error.reason === 'query_failed'
+    sampleQueryFailures.has(error.reason)
   ) {
     const { reason, sqlState } = error;
     reply.log.warn(

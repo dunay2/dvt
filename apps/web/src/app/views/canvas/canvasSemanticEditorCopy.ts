@@ -83,7 +83,7 @@ const en = {
   refresh: 'Refresh preview',
   dataQueriedAtLabel: 'Queried at',
   dataBoundedLiveTemplate:
-    'Up to {limit} rows · First page only · No guaranteed row order. The source may have changed since this query.',
+    'Up to {limit} rows · First page only. The source may have changed since this query.',
   previewHint: 'Explore the applied model without publishing a result.',
   previewEmpty: 'Run a preview to explore this model’s rows.',
   operationPreviewEmpty: 'Preview the output of this operation.',
@@ -92,6 +92,8 @@ const en = {
     'This operation is not part of the model’s output plan. Only operations included in that plan can currently be previewed.',
   operationPreviewFailed:
     'Preview unavailable for this operation. Check its inputs and the supported PostgreSQL profile.',
+  operationPreviewFullJoin:
+    'PostgreSQL could not plan this FULL OUTER JOIN (0A000). A comparison such as < alone cannot match both sides. Edit the join condition and add a compatible equality between the inputs.',
   empty: 'The query returned no rows.',
   loading: 'Loading preview…',
   unavailable: 'Data preview is not available in this workspace.',
@@ -302,7 +304,7 @@ const es: typeof en = {
   refresh: 'Actualizar vista previa',
   dataQueriedAtLabel: 'Consultado a las',
   dataBoundedLiveTemplate:
-    'Hasta {limit} filas · Solo primera página · Sin orden garantizado. El origen puede haber cambiado desde esta consulta.',
+    'Hasta {limit} filas · Solo primera página. El origen puede haber cambiado desde esta consulta.',
   previewHint: 'Explora el modelo aplicado sin publicar un resultado.',
   previewEmpty: 'Ejecuta una vista previa para explorar las filas del modelo.',
   operationPreviewEmpty: 'Previsualiza la salida de esta operación.',
@@ -311,6 +313,8 @@ const es: typeof en = {
     'Esta operación no forma parte del plan de salida del modelo. Actualmente solo pueden previsualizarse las operaciones incluidas en ese plan.',
   operationPreviewFailed:
     'Vista previa no disponible para esta operación. Comprueba sus entradas y el perfil PostgreSQL admitido.',
+  operationPreviewFullJoin:
+    'PostgreSQL no puede ejecutar este FULL OUTER JOIN (0A000). Una desigualdad como < por sí sola no basta. Edita la condición del JOIN y añade una igualdad compatible entre las dos entradas.',
   empty: 'La consulta no ha devuelto filas.',
   loading: 'Cargando vista previa…',
   unavailable: 'La vista previa de datos no está disponible en este espacio.',

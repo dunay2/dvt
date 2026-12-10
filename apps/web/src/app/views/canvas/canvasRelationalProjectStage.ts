@@ -16,9 +16,16 @@ import type { CanvasRelationalTreeNode } from './canvasRelationalTreeProjection'
 import { readCanvasTransformDependencyModel } from './canvasTransformDependencyModel';
 
 export type CanvasRelationalProjectStage = Readonly<{
-  operation: Extract<CanvasPresentationOperation, 'field_transform'>;
+  operation: Extract<CanvasPresentationOperation, 'field_transform' | 'window'>;
   summary: NonNullable<CanvasRelationalTreeNode['projectionSummary']>;
 }>;
+
+function projectOperation({
+  scalarFieldCount,
+  windowFieldCount,
+}: CanvasRelationalProjectStage['summary']) {
+  return scalarFieldCount === 0 && windowFieldCount > 0 ? 'window' : 'field_transform';
+}
 
 export function projectCanvasRelationalProjectStage(
   entry: IndexedRelation,
@@ -44,12 +51,13 @@ export function projectCanvasRelationalProjectStage(
     (expression) => expression.rexType.case !== 'windowFunction'
   ).length;
   const windowFieldCount = expressions.length - scalarFieldCount;
+  const summary = {
+    passthroughFieldCount: published.length - expressions.length,
+    scalarFieldCount,
+    windowFieldCount,
+  };
   return {
-    operation: 'field_transform',
-    summary: {
-      passthroughFieldCount: published.length - expressions.length,
-      scalarFieldCount,
-      windowFieldCount,
-    },
+    operation: projectOperation(summary),
+    summary,
   };
 }

@@ -8,7 +8,6 @@ import type {
 } from './canvasRelationalTreeAuthoringView';
 import { RelationalViewportSurface } from './relational-layout/RelationalViewportSurface';
 import type { useCanvasRelationalDraftProjection } from './useCanvasRelationalDraftProjection';
-
 import {
   readCanvasRelationalOperationDrag,
   readCanvasRelationalSourceDrag,
@@ -39,7 +38,6 @@ function DraftViewport({
   const { projection: draftProjection, selectedLocator, relationIdFor } = projection;
   const viewport = useCanvasRelationalTreeViewport();
   usePlaceNewOperationInViewport(viewport, data.selectedStagedOperationId);
-
   const { setPosition } = useRelationalLayout();
 
   return (
@@ -53,25 +51,16 @@ function DraftViewport({
         }}
         onDrop={(event) => {
           event.preventDefault();
-          const droppedOperation = readCanvasRelationalOperationDrag(event.dataTransfer);
-          if (droppedOperation != null) {
-            const position = viewport.projectPointer(event);
-            const id = actions.stageOperation(droppedOperation);
-            if (id != null && position != null) {
-              viewport.stopAutoFit();
-              setPosition(id, position);
-            }
-            return;
-          }
-          const nodeId = readCanvasRelationalSourceDrag(event.dataTransfer);
-          if (nodeId != null) {
-            const position = viewport.projectPointer(event);
-            const id = actions.dropSource(nodeId);
-            if (id != null && position != null) {
-              viewport.stopAutoFit();
-              setPosition(id, position);
-            }
-          }
+          const operation = readCanvasRelationalOperationDrag(event.dataTransfer);
+          const source =
+            operation == null ? readCanvasRelationalSourceDrag(event.dataTransfer) : null;
+          if (operation == null && source == null) return;
+          const position = viewport.projectPointer(event);
+          const id =
+            operation != null ? actions.stageOperation(operation) : actions.dropSource(source!);
+          if (id == null || position == null) return;
+          viewport.stopAutoFit();
+          setPosition(id, position);
         }}
       >
         <div
