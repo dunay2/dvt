@@ -39,6 +39,11 @@ const rankingWindowIds = new Set(
     })
   )
 );
+const lagWindowId = buildDvtSubstraitStandardCapabilityId('window-function', {
+  sourceKind: 'simple-extension',
+  urn: 'extension:io.substrait:functions_arithmetic',
+  name: 'lag',
+});
 
 function lowerCapability(): DvtSubstraitStandardCapabilityV1 {
   const entry = DVT_SUBSTRAIT_CAPABILITY_CATALOG_V1.entries.find(
@@ -86,7 +91,7 @@ describe('DVT Substrait standard-first capability admission', () => {
   const beforeFieldTypes = {
     ...DVT_SUBSTRAIT_CAPABILITY_CATALOG_V1,
     entries: DVT_SUBSTRAIT_CAPABILITY_CATALOG_V1.entries.flatMap((entry) => {
-      if (rankingWindowIds.has(entry.entryId)) return [];
+      if (rankingWindowIds.has(entry.entryId) || entry.entryId === lagWindowId) return [];
       if (entry.kind !== 'standard' || entry.admission?.productUseCaseRef !== 'dvt:#4039')
         return [entry];
       if (newCoreTypes.has(entry.entryId.split('.').at(-1)!)) return [];
@@ -109,6 +114,18 @@ describe('DVT Substrait standard-first capability admission', () => {
         },
       });
     }
+  });
+
+  it('admits the pinned LAG function for Model SQL with a PostgreSQL target binding', () => {
+    expect(
+      DVT_SUBSTRAIT_CAPABILITY_CATALOG_V1.entries.find((entry) => entry.entryId === lagWindowId)
+    ).toMatchObject({
+      profileStatus: 'supported-profile',
+      admission: {
+        productUseCaseRef: 'dvt:#4155',
+        targetConformance: [expect.objectContaining({ targetId: 'postgres', status: 'mapped' })],
+      },
+    });
   });
 
   it('admits the verified PostgreSQL field types through the pinned core profile', () => {

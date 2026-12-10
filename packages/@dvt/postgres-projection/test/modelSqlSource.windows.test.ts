@@ -1,3 +1,4 @@
+import { Type_Nullability } from '@buf/substrait_substrait.bufbuild_es/substrait/type_pb.js';
 import { deriveSubstraitSchemas } from '@dvt/substrait-analysis';
 import { describe, expect, it } from 'vitest';
 
@@ -26,6 +27,37 @@ const ranking = {
 };
 
 describe('Model SQL window source', () => {
+  it('keeps LAG as a nullable window over the typed source field', () => {
+    const target = {
+      FuncCall: { ...ranking.FuncCall, funcname: [pgString('lag')], args: [sqlField('order_id')] },
+    };
+    const { document } = compileModelSqlSource(
+      sqlSelect([sqlTarget(target, 'previous_id')], orders),
+      modelSqlContext()
+    );
+    const { index } = deriveSubstraitSchemas(document);
+    const computed = [...index.relations.values()].flatMap(({ relation }) =>
+      relation.relType.case === 'project' ? relation.relType.value.expressions : []
+    );
+    expect(document.plan.extensions[0]?.mappingType).toMatchObject({
+      case: 'extensionFunction',
+      value: { name: 'lag' },
+    });
+    expect(computed).toMatchObject([
+      {
+        rexType: {
+          case: 'windowFunction',
+          value: {
+            arguments: [{ argType: { case: 'value' } }],
+            outputType: {
+              kind: { case: 'i64', value: { nullability: Type_Nullability.NULLABLE } },
+            },
+          },
+        },
+      },
+    ]);
+  });
+
   it.each(['rank', 'dense_rank'])('retains the declared %s function identity', (name) => {
     const target = { FuncCall: { ...ranking.FuncCall, funcname: [pgString(name)] } };
     const ast = sqlSelect([sqlTarget(target, 'position')], orders);

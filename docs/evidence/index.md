@@ -56,6 +56,7 @@ Evidence documents that justify or validate relevant changes.
 - [Ordered UNION inputs and bounded composition concerns](ED-20261004-union-inputs-composition-concerns.md)
 - [Pending integration and quality reconciliation](ED-20261123-pending-dependency-cohort.md)
 - [Pending Source Output And Shared Edit](ED-20261026-pending-source-output-selection.md)
+- [PostgreSQL Model SQL LAG](ED-20261210-model-sql-lag.md)
 - [PostgreSQL Model SQL ranking windows](ED-20261210-model-sql-ranking-windows.md)
 - [PostgreSQL type fidelity for current Canvas Models](ED-20261207-postgres-model-type-fidelity.md)
 - [Preserve import classification with TypeScript import phases](ED-20261127-typescript-import-phase.md)

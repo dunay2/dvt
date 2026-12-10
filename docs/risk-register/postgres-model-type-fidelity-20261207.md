@@ -34,3 +34,7 @@ Ranking windows must preserve the distinction between peer gaps and dense
 ranking. Keep the two standard Substrait function identities and compare
 their PostgreSQL output types and ordered peer results in the
 [ranking proof](../evidence/ED-20261210-model-sql-ranking-windows.md).
+
+For `LAG`, a first row in a partition or a previous row with a NULL value must
+produce NULL. Preserve the operand's type and verify row ordering and nullable
+output in the [native LAG proof](../evidence/ED-20261210-model-sql-lag.md).

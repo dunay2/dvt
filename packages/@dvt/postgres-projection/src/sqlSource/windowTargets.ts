@@ -5,12 +5,15 @@ import {
   type Expression,
 } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
 import type { Plan } from '@buf/substrait_substrait.bufbuild_es/substrait/plan_pb.js';
+import type { Type } from '@buf/substrait_substrait.bufbuild_es/substrait/type_pb.js';
 import { create } from '@bufbuild/protobuf';
 
 import type { PostgresAstNode } from '../postgresAst.js';
 import { sourceFieldType } from '../postgresInputType.js';
+import { lagResultType } from '../postgresWindowTypes.js';
 import { postgresComparableType } from '../relationalSql/scalarArguments.js';
 import type { FunctionIdentity } from '../substrait-profile/functionReference.js';
+import { lagProfile } from '../substrait-profile/lag.js';
 import { rankingWindowProfiles, rowNumberProfile } from '../substrait-profile/rowNumber.js';
 
 import {
@@ -100,6 +103,7 @@ function resolveWindow(
 }
 
 const callFields = new Set(['funcname', 'over', 'funcformat', 'location']);
+const lagCallFields = new Set([...callFields, 'args']);
 const { identity } = rowNumberProfile;
 
 function builtinWindowName(call: PostgresAstNode): string | undefined {
@@ -112,6 +116,25 @@ function isRowNumber(name: string | undefined): boolean {
   return name === identity.name;
 }
 
+function bindLag(
+  { state, names }: WindowScope,
+  call: PostgresAstNode,
+  window: WindowBinding
+): Expression {
+  const args = sqlList(call['args']);
+  if (Object.keys(call).some((key) => !lagCallFields.has(key)) || args.length !== 1)
+    return sourceError('unsupported_sql', 'LAG requires one field and no modifiers.', call);
+  const field = sqlObject(args[0]);
+  const ordinal = resolveSourceOrdinal(state, names, field);
+  const outputType = lagResultType(names.schema[ordinal]!.type);
+  if (outputType == null) return sourceError('unknown_type', 'LAG requires a typed field.', field);
+  return sourceWindow(state.plan, window, {
+    fn: lagProfile.identity,
+    outputType,
+    argument: sourceFieldExpression(ordinal),
+  });
+}
+
 export function bindWindowTarget(
   scope: WindowScope,
   target: PostgresAstNode,
@@ -121,6 +144,10 @@ export function bindWindowTarget(
   const call = sqlObject(target['FuncCall']);
   if (call['over'] == null) return null;
   const name = builtinWindowName(call);
+  if (name === lagProfile.identity.name) {
+    const window = resolveWindow(scope, sqlObject(call['over']), windows);
+    return { name, expression: bindLag(scope, call, window) };
+  }
   const profile = isRowNumber(name)
     ? rowNumberProfile
     : rankingWindowProfiles.find((entry) => entry.identity.name === name);
@@ -148,12 +175,31 @@ export function sourceRowNumber(plan: Plan, window: WindowBinding): Expression {
 }
 
 function sourceRanking(plan: Plan, window: WindowBinding, fn: FunctionIdentity): Expression {
+  return sourceWindow(plan, window, { fn, outputType: sourceFieldType('i64', true) });
+}
+
+function sourceWindow(
+  plan: Plan,
+  window: WindowBinding,
+  {
+    fn,
+    outputType,
+    argument,
+  }: Readonly<{
+    fn: FunctionIdentity;
+    outputType: Type;
+    argument?: Expression;
+  }>
+): Expression {
   return create(ExpressionSchema, {
     rexType: {
       case: 'windowFunction',
       value: {
         functionReference: ensureSourceFunction(plan, fn),
-        outputType: sourceFieldType('i64', true),
+        outputType,
+        ...(argument == null
+          ? {}
+          : { arguments: [{ argType: { case: 'value', value: argument } }] }),
         phase: AggregationPhase.INITIAL_TO_RESULT,
         invocation: AggregateFunction_AggregationInvocation.ALL,
         partitions: [...window.partitions],

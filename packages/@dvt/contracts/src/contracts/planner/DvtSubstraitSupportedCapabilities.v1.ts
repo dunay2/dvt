@@ -376,6 +376,13 @@ const SUPPORTED_CAPABILITY_GROUPS: readonly SupportedCapabilityGroup[] = [
     visualExposure: { status: 'not-exposed', rationale: 'Authored as Model SQL targets.' },
   },
   {
+    entryIds: [functionId('window-function', 'functions_arithmetic', 'lag')],
+    useCaseRefs: ['dvt:#4155'],
+    proofRef: 'docs/evidence/ED-20261210-model-sql-lag.md',
+    targetConformance: [{ targetId: 'postgres', status: 'mapped' }],
+    visualExposure: { status: 'not-exposed', rationale: 'Authored as Model SQL targets.' },
+  },
+  {
     entryIds: [
       standardId('expression-form', 'substrait.Expression', 'rex_type.literal'),
       standardId('type', 'substrait.Type', 'kind.precision_timestamp_tz'),
