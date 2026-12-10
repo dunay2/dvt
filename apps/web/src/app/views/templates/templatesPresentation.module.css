@@ -175,6 +175,8 @@
 
 .control {
   height: var(--shell-control-height);
+  inline-size: 100%;
+  min-inline-size: 0;
   border-color: var(--border-default);
   background: var(--surface-app);
   padding-inline: calc(var(--spacing) * 2);
@@ -234,6 +236,14 @@
   gap: calc(var(--spacing) * 2);
 }
 
+.librarySection,
+.scrollList {
+  grid-template-columns: minmax(0, 1fr);
+}
+.librarySection {
+  padding-inline: var(--spacing);
+}
+
 .scrollList {
   max-block-size: clamp(10rem, 28vh, 22rem);
   overflow: auto;
@@ -272,6 +282,7 @@
   justify-content: flex-start;
 }
 .modelItem span {
+  min-inline-size: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }

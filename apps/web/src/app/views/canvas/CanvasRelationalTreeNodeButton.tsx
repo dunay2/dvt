@@ -15,6 +15,7 @@ import { resolveCanvasSemanticEditorCopy } from './canvasSemanticEditorCopy';
 import type { CanvasRelationalTreePlacedNode } from './canvasRelationalTreeGeometry';
 import type { CanvasRelationalTreeWorkbenchCopy } from './canvasRelationalTreeWorkbench.types';
 import styles from './CanvasRelationalTreeCard.module.css';
+import { RelationalNodeContent } from './CanvasRelationalTreeNodeContent';
 
 type RelationalNodeButtonProps = Readonly<{
   placed: CanvasRelationalTreePlacedNode;
@@ -91,47 +92,17 @@ function visibleRelationalDetail(
   return pending || hideDetail || view.detail.length === 0 ? undefined : view.detail;
 }
 
-function RelationalNodeContent({
-  view,
-  editableJoin,
-  pending,
-  pendingLabel,
-  detail,
-  detailId,
-  roleLabel,
-}: Readonly<{
-  view: RelationalNodeView;
-  editableJoin: boolean;
-  pending: boolean;
-  pendingLabel: string;
-  detail: string | undefined;
-  detailId: string;
-  roleLabel: string | null;
-}>): JSX.Element {
-  const Icon = view.presentation.icon;
-  return (
-    <>
-      <span className={styles.identity}>
-        {editableJoin ? null : <Icon aria-hidden="true" className={styles.icon} />}
-        <span data-slot="canvas-relational-node-title" title={view.title} className={styles.title}>
-          {view.title}
-        </span>
-      </span>
-      {pending ? (
-        <span className={styles.pending}>{pendingLabel}</span>
-      ) : detail == null ? null : (
-        <span
-          id={detailId}
-          title={detail}
-          data-slot={view.operation === 'read' ? 'canvas-relational-source-detail' : undefined}
-          className={styles.detail}
-        >
-          {detail}
-        </span>
-      )}
-      {roleLabel == null ? null : <span className="sr-only">{roleLabel}</span>}
-    </>
-  );
+function relationalCardAccessibility(
+  node: CanvasRelationalTreePlacedNode['node'],
+  title: string,
+  roleLabel: string | null,
+  description: string | undefined
+) {
+  return {
+    'aria-expanded': node.children.length > 0 || undefined,
+    'aria-label': roleLabel == null ? title : `${roleLabel}: ${title}`,
+    'aria-describedby': description,
+  };
 }
 
 export function CanvasRelationalTreeNodeButton({
@@ -170,9 +141,7 @@ export function CanvasRelationalTreeNodeButton({
       aria-setsize={placed.siblingCount}
       aria-selected={selected}
       aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight"
-      aria-expanded={node.children.length === 0 ? undefined : true}
-      aria-label={roleLabel == null ? title : `${roleLabel}: ${title}`}
-      aria-describedby={detail == null ? undefined : detailId}
+      {...relationalCardAccessibility(node, title, roleLabel, detail && detailId)}
       data-slot="canvas-relational-tree-node"
       data-locator={node.locator}
       data-relational-card-id={node.relationId ?? node.locator}
@@ -198,6 +167,8 @@ export function CanvasRelationalTreeNodeButton({
         detail={detail}
         detailId={detailId}
         roleLabel={roleLabel}
+        inputRole={placed.role}
+        sourceName={node.physicalSource?.name}
       />
     </button>
   );

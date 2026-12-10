@@ -1,0 +1,23 @@
+.branches {
+  display: grid;
+  gap: calc(var(--spacing) * 2);
+  margin: 0;
+  font-size: var(--text-ui-caption);
+  line-height: var(--text-ui-caption-line-height);
+  overflow-wrap: anywhere;
+}
+.branches div {
+  padding: calc(var(--spacing) * 2);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+}
+.branches dt,
+.physical {
+  color: var(--text-muted);
+}
+.branches dd {
+  margin: 0;
+}
+.physical {
+  font-family: var(--font-mono);
+}

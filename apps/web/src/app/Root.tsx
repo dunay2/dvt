@@ -316,7 +316,11 @@ export function RootShell({ platformHealthCapability }: RootShellProps = {}) {
       }
       operationalWorkspace={
         operationalView == null ? null : (
-          <ShellOperationalWorkspace view={operationalView} copy={shellCopy} />
+          <ShellOperationalWorkspace
+            view={operationalView}
+            copy={shellCopy}
+            onReturnToWorkspace={() => setOperationalView(null)}
+          />
         )
       }
       showBottomDrawer={hasDrawerTabs && bottomDrawerVisible && bottomDrawerHeight > 0}

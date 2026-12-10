@@ -56,8 +56,12 @@ import { useCanvasViewportLifecycle } from './useCanvasViewportLifecycle';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
 import type { CanvasEdgeCommandRunner } from './useCanvasEdgeCommandRunner';
 import type { CanonicalNode } from '../../types/canonical';
+import type { PlanRunReadinessReadModel } from './canvasPlanReadiness';
+import { CanvasPreviewOutputChoices } from './CanvasPreviewOutputChoices';
+import { focusAfterCanvasNavigation } from './useCanvasWorkbenchFocus';
 
 type CanvasViewportProps = {
+  readonly previewDiagnostic?: PlanRunReadinessReadModel['diagnostic'];
   readonly canEditEdges: boolean;
   readonly canMoveNodes?: boolean;
   readonly referencePlacementScope?: string;
@@ -428,7 +432,7 @@ function CanvasViewportWithPresenter({
   );
   // XYFlow retains the first callback; read the latest committed focus inputs.
   const focusRenderedNode = useCallback(function focusRenderedNodeCallback(nodeId: string) {
-    focusCanvasViewportNode({ nodeId, ...viewportFocusRef.current });
+    return focusCanvasViewportNode({ nodeId, ...viewportFocusRef.current });
   }, []);
   const handleMiniMapNodeClick = useCallback<NonNullable<MiniMapProps<Node>['onNodeClick']>>(
     function handleMiniMapNodeClickCallback(_event, node) {
@@ -519,6 +523,26 @@ function CanvasViewportWithPresenter({
       nodeTypes={props.nodeTypes}
       gridSize={props.gridSize}
       canvasSnapToGrid={props.canvasSnapToGrid}
+      inspectOutput={selectedOutputInspection(props)}
+      previewChoices={
+        props.previewDiagnostic?.outputCandidates == null ? undefined : (
+          <CanvasPreviewOutputChoices
+            diagnostic={props.previewDiagnostic}
+            canSelect={canSelectNodes}
+            onSelect={(id) => {
+              if (focusRenderedNode(id))
+                focusAfterCanvasNavigation('[data-slot="shell-preview-command"]');
+              else {
+                graphFilterController.clear();
+                requestAnimationFrame(() => {
+                  if (focusRenderedNode(id))
+                    focusAfterCanvasNavigation('[data-slot="shell-preview-command"]');
+                });
+              }
+            }}
+          />
+        )
+      }
       viewport={props.viewport}
       onNodesChange={props.onNodesChange}
       onEdgesChange={props.onEdgesChange}
@@ -581,6 +605,17 @@ function CanvasViewportWithPresenter({
       </InspectorRelationshipFocusContext.Provider>
     </CanvasGraphExplorer>
   );
+}
+
+function selectedOutputInspection({
+  inspectorTarget,
+  sourceCatalogue,
+  onInspectNode,
+}: CanvasViewportProps): (() => void) | undefined {
+  if (inspectorTarget?.kind !== 'canonical-node') return undefined;
+  const node = sourceCatalogue?.find(({ id }) => id === inspectorTarget.nodeId);
+  if (node?.role !== 'transform') return undefined;
+  return () => void onInspectNode(inspectorTarget, 'columns');
 }
 
 function CanvasViewportLocalPresenter(props: CanvasViewportProps): JSX.Element {

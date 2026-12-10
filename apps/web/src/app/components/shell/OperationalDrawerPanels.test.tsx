@@ -356,7 +356,7 @@ function buildReadySourceSampleContribution(
 function expectSourceSampleTable(container: HTMLElement, longPayload: string): HTMLElement {
   const summary = container.querySelector('[data-slot="data-sample-summary"]');
   if (!summary) throw new Error('Expected the sample summary');
-  expect(summary.closest('footer')).not.toBeNull();
+  expect(summary.closest('header')?.querySelector('h2')?.textContent).toBe('Sample from orders');
   expect(
     container
       .querySelector('[data-slot="data-sample-refresh"]')
@@ -389,8 +389,7 @@ function expectSourceSampleTable(container: HTMLElement, longPayload: string): H
 function expectSourceSampleProvenance(container: HTMLElement): void {
   const facts = container.querySelector('[data-slot="live-preview-facts"]');
   if (!facts) throw new Error('Expected the live source sample provenance');
-  expect(facts.closest('footer')).not.toBeNull();
-  expect(facts.textContent).toContain('orders');
+  expect(facts.closest('header')?.querySelector('h2')?.textContent).toBe('Sample from orders');
   expect(facts.textContent).toContain('LIVE');
   expect(facts.textContent).toContain('PostgreSQL');
   expect(facts.querySelector('details')?.open).toBe(false);

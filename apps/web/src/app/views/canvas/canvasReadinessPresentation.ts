@@ -153,6 +153,9 @@ function presentPlanReadinessDiagnostic(
     return {
       blocker: source.blocker,
       message: resolveCanvasExecutionGraphFailureMessage(source.failure, copy),
+      ...(source.failure.cause === 'protected_path_required'
+        ? { outputCandidates: source.failure.outputCandidates ?? [] }
+        : {}),
     };
   }
   if (source?.kind === 'preview') return presentPreviewReadinessDiagnostic(source, copy, locale);

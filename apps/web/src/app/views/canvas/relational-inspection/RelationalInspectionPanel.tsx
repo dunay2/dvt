@@ -49,6 +49,7 @@ export function RelationalInspectionPanel({
   onClose,
   onEdit,
   sourceOutput,
+  branches,
   sqlOutput,
   ...content
 }: Readonly<{
@@ -58,6 +59,7 @@ export function RelationalInspectionPanel({
   onClose: () => void;
   onEdit?: () => void;
   sourceOutput?: ReactNode;
+  branches?: ReactNode;
   sqlOutput?: ReactNode;
 }>): JSX.Element | null {
   if (inspection == null) return null;
@@ -82,6 +84,7 @@ export function RelationalInspectionPanel({
       initialTab={inspection.kind === 'source' ? 'output' : 'properties'}
     >
       <InspectionContent inspection={inspection} {...content} />
+      {branches}
     </CanvasRelationalTreeEditorFrame>
   );
 }

@@ -95,10 +95,40 @@
 }
 
 .title {
+  display: flex;
+  min-inline-size: 0;
   color: var(--text-strong);
   font-size: var(--text-body);
   font-weight: 500;
   line-height: var(--text-body-line-height);
+}
+.titleLead {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.titleEnd,
+.branchMarker {
+  flex: none;
+}
+.titleEnd {
+  white-space: pre;
+}
+.branchMarker {
+  display: none;
+  padding-inline: var(--spacing);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  color: var(--text-strong);
+  font-size: var(--text-ui-caption);
+}
+.branchMarker:is([data-role='left'], [data-role='right']) {
+  display: inline-block;
+}
+.branchMarker[data-role='left']::before {
+  content: 'L';
+}
+.branchMarker[data-role='right']::before {
+  content: 'R';
 }
 
 .pending,

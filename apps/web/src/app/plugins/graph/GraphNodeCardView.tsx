@@ -110,7 +110,11 @@ export function GraphNodeCardView(props: GraphNodeCardViewProps): ReactElement {
           />
         )}
 
-        {showColumns && columnSection && <GraphNodeColumnViews {...columnSection} />}
+        {showColumns && columnSection && (
+          <div data-slot="graph-node-card-columns">
+            <GraphNodeColumnViews {...columnSection} />
+          </div>
+        )}
       </div>
 
       {cardOperationalRail(metrics.operational, props)}

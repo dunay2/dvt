@@ -66,7 +66,7 @@ describe('RunListStateView', () => {
     expect(container.querySelector('[data-slot="card"]')).toBeNull();
   });
 
-  it('links to the exact run, its model and its completed result, with Status last', async () => {
+  it('links to the exact run, its model and its completed result, with status beside duration', async () => {
     await act(async () => {
       root.render(
         <MemoryRouter initialEntries={['/runs']}>
@@ -97,13 +97,13 @@ describe('RunListStateView', () => {
     expect(pending.queryByRole('link', { name: /results/i })).toBeNull();
     expect(ui.queryByRole('button', { name: 'View Details' })).toBeNull();
     expect(ui.getAllByRole('columnheader').map((header) => header.textContent)).toEqual([
+      'Started',
+      'Status',
+      'Duration',
       'Run ID',
       'Explore',
-      'Started',
-      'Duration',
       'Environment',
       'Git SHA',
-      'Status',
     ]);
   });
 

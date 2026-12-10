@@ -29,8 +29,19 @@ import {
   type RunOperationalTableSort,
 } from './runOperationalTableModel';
 import { useRunStatesCopy } from './runStatesCopy';
+import { RunTableIdentity } from './RunTableIdentity';
 import type { RunControlCommandController } from './useRunControlCommands';
 import styles from './RunOperationalTable.module.css';
+
+const columnOrder = [
+  'startedAt',
+  'status',
+  'duration',
+  'runId',
+  'explore',
+  'environment',
+  'gitSha',
+];
 
 type RunOperationalTableProps = {
   rows: RunOperationalRow[];
@@ -70,9 +81,7 @@ export function RunOperationalTable({
         header: copy.runTableHeaders.runId,
         cell: ({ row }) => (
           <div className={styles.identity}>
-            <Link className={styles.runLink} to={`/runs/${encodeURIComponent(row.original.runId)}`}>
-              {row.original.runId}
-            </Link>
+            <RunTableIdentity runId={row.original.runId} copy={copy} />
             {runControls ? (
               <RunControlActions
                 runId={row.original.runId}
@@ -145,6 +154,7 @@ export function RunOperationalTable({
   const table = useReactTable({
     data: rows,
     columns,
+    state: { columnOrder },
     getCoreRowModel: getCoreRowModel(),
     getRowId: (row) => row.runId,
   });

@@ -79,10 +79,15 @@
 
 .operationGroup [cmdk-group-heading] {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--spacing);
   color: var(--text-muted);
   font-size: var(--text-ui-caption);
+}
+.operationGroup [cmdk-group-heading] small {
+  flex-basis: 100%;
+  font-size: inherit;
 }
 
 .operationGroup [cmdk-group-heading] svg {
@@ -115,6 +120,16 @@
   border-color: var(--focus-ring);
   background: var(--surface-selected);
   color: var(--text-strong);
+}
+
+.operationDescription {
+  color: var(--text-secondary);
+  font-size: var(--text-ui-caption);
+  line-height: var(--text-ui-caption-line-height);
+}
+
+.operationGroup[data-value='combine'] [cmdk-group-items] {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
 }
 
 .operationTile[aria-disabled='true'] {

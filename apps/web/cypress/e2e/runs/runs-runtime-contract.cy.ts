@@ -96,11 +96,12 @@ describe('Runs runtime contract', () => {
       const copy = resolveRunStatesCopy(resolveCopyLanguage(window.document.documentElement.lang));
       cy.get('[data-slot="shell-top-bar"] h1').should('have.text', copy.runsTitle);
       cy.get('[data-slot="runs-state-header"]').should('not.exist');
-      cy.get('[data-slot="run-operational-table"] thead th')
-        .last()
-        .should('have.text', copy.runTableHeaders.status);
-      cy.get('[data-column="status"]').each((element) => {
-        expect(['right', 'end']).to.include(window.getComputedStyle(element[0]!).textAlign);
+      cy.get('[data-slot="run-operational-table"] thead th').then(($headings) => {
+        expect([...$headings].slice(0, 3).map((element) => element.textContent)).to.deep.equal([
+          copy.runTableHeaders.started,
+          copy.runTableHeaders.status,
+          copy.runTableHeaders.duration,
+        ]);
       });
       cy.get('[data-slot="run-operational-table"] a')
         .first()
@@ -170,6 +171,16 @@ describe('Runs runtime contract', () => {
 
     visitWithE2eWorkspaceSession('/runs?status=completed');
     cy.get('#app-loading-screen', { timeout: 30_000 }).should('not.exist');
+    cy.window().then((window) => {
+      const copy = resolveRunStatesCopy(resolveCopyLanguage(window.document.documentElement.lang));
+      const copyId = cy.stub(window.navigator.clipboard, 'writeText');
+      copyId.resolves();
+      cy.get('[data-slot="run-operational-table"]').within(() => {
+        cy.get('[data-slot="run-cancel-action"]:visible').should('not.exist');
+        cy.get(`button[aria-label="${copy.copyRunId}"]`).click();
+      });
+      cy.wrap(copyId).should('have.been.calledOnceWithExactly', 'run_completed');
+    });
     cy.get('a[href="/runs/run_completed?tab=result"]').focus();
     pressNativeKey('Enter');
     expectScopedRunRequest('/runs/run_completed');
