@@ -3,6 +3,7 @@ import {
   useCallback,
   useLayoutEffect,
   useRef,
+  type FocusEvent,
   type FocusEventHandler,
   type MutableRefObject,
   type RefObject,
@@ -52,17 +53,16 @@ function useSelectedRelationalCardReveal(
 }
 
 function focusRelationalCard(
+  { target, currentTarget: viewport }: FocusEvent<HTMLDivElement>,
   viewportRef: RefObject<HTMLDivElement>,
   latestPan: MutableRefObject<(x: number, y: number) => void>
-): FocusEventHandler<HTMLDivElement> {
-  return ({ target, currentTarget: viewport }) => {
-    if (!isCanvasElement(target) || !target.matches(':focus-visible')) return;
-    target.ownerDocument.defaultView?.requestAnimationFrame(() => {
-      if (viewportRef.current !== viewport || !viewport.contains(target)) return;
-      if (target.ownerDocument.activeElement !== target) return;
-      revealRelationalAnchor(viewport, relationalFocusAnchor(viewport, target), latestPan.current);
-    });
-  };
+): void {
+  if (!isCanvasElement(target) || !target.matches(':focus-visible')) return;
+  target.ownerDocument.defaultView?.requestAnimationFrame(() => {
+    if (viewportRef.current !== viewport || !viewport.contains(target)) return;
+    if (target.ownerDocument.activeElement !== target) return;
+    revealRelationalAnchor(viewport, relationalFocusAnchor(viewport, target), latestPan.current);
+  });
 }
 
 function relationalFocusAnchor(viewport: HTMLDivElement, target: Element): Element {
@@ -138,7 +138,9 @@ export function useRelationalViewportCamera(
     latestPan.current = panBy;
   }, [panBy]);
   useSelectedRelationalCardReveal(viewportRef, latestPan);
-  const onFocusCapture = focusRelationalCard(viewportRef, latestPan);
+  const onFocusCapture: FocusEventHandler<HTMLDivElement> = (event) => {
+    focusRelationalCard(event, viewportRef, latestPan);
+  };
   return {
     panBy,
     onFocusCapture,
