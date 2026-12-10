@@ -149,6 +149,14 @@ export const modelSqlSourceCases = [
     ordered: true,
   },
   {
+    sql: `SELECT country, client_id, RANK() OVER w AS position,
+      DENSE_RANK() OVER w AS dense_position,
+      ROW_NUMBER() OVER (ORDER BY country NULLS FIRST, client_id) AS row_position
+      FROM client WINDOW w AS (ORDER BY country NULLS FIRST)
+      ORDER BY country NULLS FIRST, client_id`,
+    ordered: true,
+  },
+  {
     sql: `WITH base AS (SELECT client_id, order_id FROM orders),
       ranked AS (
         SELECT client_id, order_id, ROW_NUMBER() OVER (PARTITION BY client_id ORDER BY order_id) AS position

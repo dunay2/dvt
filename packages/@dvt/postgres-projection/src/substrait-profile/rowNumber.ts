@@ -17,13 +17,16 @@ export const rowNumberProfile = {
       return unsupportedProfile('unsupported-function-kind');
     const invocation = inspectUnparameterizedInvocation(fn);
     if (!invocation.ok) return invocation;
-    if (
-      fn.boundsType !== Expression_WindowFunction_BoundsType.UNSPECIFIED ||
-      fn.lowerBound != null ||
-      fn.upperBound != null
-    ) {
+    if (fn.boundsType !== Expression_WindowFunction_BoundsType.UNSPECIFIED) {
+      return unsupportedProfile('unsupported-window-frame');
+    }
+    if ([fn.lowerBound, fn.upperBound].some((bound) => bound != null)) {
       return unsupportedProfile('unsupported-window-frame');
     }
     return inspectI64Result(fn, Type_Nullability.NULLABLE);
   },
 } satisfies FunctionProfile;
+
+export const rankingWindowProfiles: readonly FunctionProfile[] = ['rank', 'dense_rank'].map(
+  (name) => ({ ...rowNumberProfile, identity: { ...rowNumberProfile.identity, name } })
+);

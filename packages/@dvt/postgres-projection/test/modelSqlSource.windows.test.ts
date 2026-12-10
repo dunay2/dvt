@@ -26,6 +26,16 @@ const ranking = {
 };
 
 describe('Model SQL window source', () => {
+  it.each(['rank', 'dense_rank'])('retains the declared %s function identity', (name) => {
+    const target = { FuncCall: { ...ranking.FuncCall, funcname: [pgString(name)] } };
+    const ast = sqlSelect([sqlTarget(target, 'position')], orders);
+    const { document } = compileModelSqlSource(ast, modelSqlContext());
+    expect(document.plan.extensions[0]?.mappingType).toMatchObject({
+      case: 'extensionFunction',
+      value: { name },
+    });
+  });
+
   it('retains the declared ROW_NUMBER partition and hidden sort field in a canonical projection', () => {
     const ast = sqlSelect(
       [sqlTarget(sqlField('client_id')), sqlTarget(ranking, 'position')],

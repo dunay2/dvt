@@ -228,8 +228,8 @@ operand's names and keeps provenance for both operands. Set-level ORDER BY
 uses an output name or position, with Fetch applied after the set. Operand
 parentheses, ordering and Fetch are preserved. See [#4154](https://github.com/dunay2/dvt/issues/4154).
 
-An admitted `ROW_NUMBER` target uses the existing Substrait window function
-profile. Its `OVER` clause binds direct input fields for partitioning and ordering
+Admitted `ROW_NUMBER`, `RANK` and `DENSE_RANK` targets use standard Substrait
+window function identities. Their `OVER` clauses bind direct input fields for partitioning and ordering
 before the query's final sort or fetch. A simple named window and an inline
 window have the same canonical representation. The initial scope covers the
 PostgreSQL default window frame. See [#4155](https://github.com/dunay2/dvt/issues/4155).

@@ -29,3 +29,8 @@ SQL depend on the authorized descriptor path.
 If publication disagrees with the physical schema or a preview changes a
 native value, retain the input, expected descriptor and actual output as a
 regression in the [native proofs](../evidence/ED-20261207-postgres-model-type-fidelity.md).
+
+Ranking windows must preserve the distinction between peer gaps and dense
+ranking. Keep the two standard Substrait function identities and compare
+their PostgreSQL output types and ordered peer results in the
+[ranking proof](../evidence/ED-20261210-model-sql-ranking-windows.md).
