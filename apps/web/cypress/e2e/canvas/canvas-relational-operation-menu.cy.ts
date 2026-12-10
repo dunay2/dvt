@@ -102,7 +102,11 @@ describe('Compact semantic operation menu', () => {
     openWorkbenchModel();
   });
   it('keeps one entry at rest, searches all groups and restores focus without writes', () => {
-    cy.get('[data-slot="canvas-relational-tree-operation-shelf"] button').should('have.length', 1);
+    cy.get('[data-slot="canvas-relational-tree-operation-shelf"]').should(($shelf) => {
+      expect($shelf[0]!.getBoundingClientRect().height, 'no strip above the canvas').to.equal(0);
+      expect($shelf.find('button')).to.have.length(1);
+    });
+    cy.get(trigger).should('have.attr', 'aria-label', 'Add operation').and('have.text', '');
     cy.get('[role="listbox"]').should('not.exist');
     cy.get(trigger)
       .focus()
@@ -143,8 +147,16 @@ describe('Compact semantic operation menu', () => {
     cy.contains('[data-slot="canvas-relational-tree-source"]', 'orders').click();
     setWorkbenchInputsOpen(false);
     cy.get(trigger).click();
-    for (const heading of ['Combine', 'Transform', 'Order and limit']) {
-      cy.contains('[cmdk-group-heading]', heading).should('exist');
+    for (const heading of ['Joins and sets', 'Transform', 'Order and limit']) {
+      cy.contains('[cmdk-group-heading]', heading).find('svg').should('exist');
+    }
+    for (const [join, region] of Object.entries({
+      inner_join: 'intersection',
+      left_join: 'left',
+      right_join: 'right',
+      full_outer_join: 'union',
+    })) {
+      cy.get(`[data-operation="${join}"] [data-region]`).should('have.attr', 'data-region', region);
     }
     cy.screenshot('operation-menu-groups');
     workbenchOperationSearch().type('LEFT JOIN');
@@ -167,6 +179,9 @@ describe('Compact semantic operation menu', () => {
       expect(bounds.left).to.be.at.least(0);
       expect(bounds.right).to.be.at.most(820);
     });
+    cy.get('[data-canvas-operation-palette] [role="status"]')
+      .should('be.visible')
+      .and('contain.text', 'Add a second Source');
     cy.screenshot('compact-operation-menu');
     setWorkbenchInputsOpen(true);
     cy.get('[data-slot="canvas-relational-tree-source"]').first().click();

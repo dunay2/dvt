@@ -105,8 +105,8 @@ flowchart LR
   Presenter --> Catalog[Existing searchable node catalog]
   Catalog -->|choose| Create[CreateCanvasAuthoringNode]
   Boundary -->|Model applied or pending| Request[Scoped screen point and projected local point]
-  Toolbar[Existing Add operation toolbar] --> Request
-  Request --> Menu[One existing searchable operation menu]
+  Toolbar[Compact Add operation button] --> Request
+  Request --> Menu[One searchable operation palette]
   Menu -->|choose| Stage[Existing stage operation and layout placement]
   Stage -->|explicit Apply later| Apply[ConfigureCanvasDvtNode]
 ```
@@ -133,6 +133,13 @@ unrelated FULL OUTER JOIN selected merely because its characters form a fuzzy
 subsequence. An unmatched search admits no choice; disabled items retain their
 existing admission and reason. This changes discovery, not domain operation
 semantics or the global Command primitive.
+
+The Model's Add operation button floats at the start of the graph and leaves the
+graph's layout height available to the viewport. The anchored palette groups the
+same choices under Joins and sets, Transform, and Order and limit. Each tile retains a
+text label. Joins and sets uses Venn regions to distinguish operations,
+with a grid for the Cartesian join. The existing labels distinguish output sides
+and multiplicity where operations share a region.
 
 ```mermaid
 flowchart LR
