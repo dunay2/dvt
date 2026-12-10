@@ -45,6 +45,9 @@
   gap: 4px;
   padding: 8px;
 }
+.samplePanel:has(> .grid) {
+  padding: 0;
+}
 .samplePanel > :not(.grid) {
   flex-shrink: 0;
 }

@@ -25,6 +25,10 @@
     padding: 0.5rem;
   }
 
+  .panel[data-compact='true']:has(> [data-slot='bottom-operational-data-grid']) {
+    padding: 0;
+  }
+
   .previewAction:where([data-compact='true']) {
     width: 2rem;
     height: 2rem;
