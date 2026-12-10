@@ -29,6 +29,7 @@ import {
   type SqlCompilationState,
   type SqlScope,
 } from './context.js';
+import { normalizePostgresModelCtes } from './cteScope.js';
 import { preserveSqlOutputIdentity } from './identity.js';
 import { compileLiteralRow } from './literalRow.js';
 import { fetchSqlSource, orderSqlSource } from './ordering.js';
@@ -169,7 +170,7 @@ export function compileModelSqlSource(
 }> {
   const state = createSqlCompilationState(context);
   prepareRetainedSourceAuthority(state);
-  const root = compileSelect(state, ast, 0);
+  const root = compileSelect(state, normalizePostgresModelCtes(ast), 0);
   state.plan.relations = [
     create(PlanRelSchema, {
       relType: {

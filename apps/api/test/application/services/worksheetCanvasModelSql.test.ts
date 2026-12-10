@@ -4,6 +4,21 @@ import { inspectWorksheetModelSql } from '../../../src/application/services/work
 import { bindWorksheetModelSql } from '../../../src/application/services/worksheetCanvasModelSqlBindings.js';
 
 describe('worksheet physical syntax binding', () => {
+  it('resolves CTE names inside their lexical scope and binds only the physical relation', async () => {
+    const parsed = await inspectWorksheetModelSql(
+      'WITH orders AS (SELECT order_id FROM raw.orders) SELECT order_id FROM orders',
+      []
+    );
+    expect(parsed.relations.map((relation) => [relation.schema, relation.name])).toEqual([
+      ['raw', 'orders'],
+    ]);
+    const sql = await bindWorksheetModelSql(
+      parsed,
+      new Map([[parsed.relations[0]!.key, 'orders_input']])
+    );
+    expect(sql).toContain('orders_input');
+  });
+
   it('binds an exact physical relation while preserving its SQL qualifier', async () => {
     const parsed = await inspectWorksheetModelSql('SELECT raw.orders.order_id FROM raw.orders', []);
     expect(parsed.relations.map((r) => [r.schema, r.name])).toEqual([['raw', 'orders']]);

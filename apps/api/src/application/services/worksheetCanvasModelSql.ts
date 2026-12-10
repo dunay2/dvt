@@ -1,5 +1,9 @@
 /** Translate verified physical and Model SQL syntax into the existing logical input namespace. */
-import type { PostgresAstNode } from '@dvt/postgres-projection';
+import {
+  ModelSqlSourceError,
+  normalizePostgresModelCtes,
+  type PostgresAstNode,
+} from '@dvt/postgres-projection';
 
 import { CanvasModelSqlUnavailableError } from '../ports/canvasModelSql.js';
 
@@ -28,7 +32,12 @@ export type InspectedWorksheetSql = Readonly<{
 async function selectAst(sql: string): Promise<PostgresAstNode> {
   const parsed = await parsePostgresTransformSqlStructure(sql);
   if (parsed.status !== 'valid') throw new CanvasModelSqlUnavailableError('unsupported_sql');
-  return parsed.ast;
+  try {
+    return normalizePostgresModelCtes(parsed.ast);
+  } catch (error) {
+    if (error instanceof ModelSqlSourceError) throw new CanvasModelSqlUnavailableError(error.code);
+    throw error;
+  }
 }
 
 type ModelSyntaxState = Readonly<{
@@ -74,7 +83,6 @@ function collectWorksheetRelations(ast: PostgresAstNode, modelRanges: ReadonlySe
   const relations = new Map<string, WorksheetSqlRelation>();
   mapAst(ast, (node) => {
     if (modelRanges.has(node)) return node;
-    if (node.WithClause != null) throw new CanvasModelSqlUnavailableError('unsupported_sql');
     const range = object(node.RangeVar);
     if (range == null) return;
     const relation = readRelation(range);
