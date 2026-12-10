@@ -5,6 +5,7 @@ import { useUiLayoutStore } from '../../stores/uiLayoutStore';
 import { SqlWorksheetHeader } from './SqlWorksheetHeader';
 import { SqlWorksheetActions } from './SqlWorksheetActions';
 import { SqlWorksheetWorkbench } from './SqlWorksheetWorkbench';
+import { SqlWorksheetMonaco } from './SqlWorksheetMonaco';
 import { SqlWorksheetOutputPanel } from './SqlWorksheetOutputPanel';
 import { SqlWorksheetNotices } from './SqlWorksheetNotices';
 import {
@@ -38,56 +39,7 @@ export function SqlWorksheet(props: Props): JSX.Element {
   };
   return (
     <div className={styles.root} data-slot="sql-worksheet">
-      <SqlWorksheetHeader
-        controls={{
-          copy,
-          connections,
-          connectionId: state.connectionId,
-          onConnectionChange: worksheet.setConnection,
-          busy: state.pending != null,
-          canRun: worksheet.canRun,
-          limit: state.limit,
-          onLimitChange: worksheet.setLimit,
-          onRun: run,
-          onToggleExplorer: () => dispatchExplorer({ type: 'toggle' }),
-        }}
-        actions={
-          <SqlWorksheetActions
-            conversion={{
-              scope: props.scope,
-              sql: state.sql,
-              connection: worksheet.connection,
-              record: catalogue.record,
-              insertions: state.insertions,
-            }}
-            onSqlChange={worksheet.setSql}
-            historyOpen={panel === 'history'}
-            onToggleHistory={() => setPanel(panel === 'history' ? null : 'history')}
-            copy={copy}
-          />
-        }
-        connectionError={connectionError}
-        onRetryConnections={retryConnections}
-      />
-      <SqlWorksheetNotices
-        denied={!worksheet.canExecute}
-        tooLong={worksheet.tooLong}
-        connectionMissing={state.connectionId != null && worksheet.connection == null}
-        insertionPending={references.pending}
-        insertionFailed={references.failed}
-        copy={copy}
-      />
       <SqlWorksheetWorkbench
-        editor={{
-          ref: references.editor,
-          scopeKey: props.scopeKey,
-          dragScopeKey: props.scopeKey,
-          sql: state.sql,
-          onChange: worksheet.setSql,
-          onRun: run,
-          onReference: insertReference,
-          copy,
-        }}
         explorer={{
           catalogue,
           scopeKey: props.scopeKey,
@@ -97,6 +49,56 @@ export function SqlWorksheet(props: Props): JSX.Element {
           copy,
         }}
       >
+        <SqlWorksheetHeader
+          controls={{
+            copy,
+            connections,
+            connectionId: state.connectionId,
+            onConnectionChange: worksheet.setConnection,
+            busy: state.pending != null,
+            canRun: worksheet.canRun,
+            limit: state.limit,
+            onLimitChange: worksheet.setLimit,
+            onRun: run,
+            explorerOpen,
+            onToggleExplorer: () => dispatchExplorer({ type: 'toggle' }),
+          }}
+          actions={
+            <SqlWorksheetActions
+              conversion={{
+                scope: props.scope,
+                sql: state.sql,
+                connection: worksheet.connection,
+                record: catalogue.record,
+                insertions: state.insertions,
+              }}
+              onSqlChange={worksheet.setSql}
+              historyOpen={panel === 'history'}
+              onToggleHistory={() => setPanel(panel === 'history' ? null : 'history')}
+              copy={copy}
+            />
+          }
+          connectionError={connectionError}
+          onRetryConnections={retryConnections}
+        />
+        <SqlWorksheetNotices
+          denied={!worksheet.canExecute}
+          tooLong={worksheet.tooLong}
+          connectionMissing={state.connectionId != null && worksheet.connection == null}
+          insertionPending={references.pending}
+          insertionFailed={references.failed}
+          copy={copy}
+        />
+        <SqlWorksheetMonaco
+          ref={references.editor}
+          scopeKey={props.scopeKey}
+          dragScopeKey={props.scopeKey}
+          sql={state.sql}
+          onChange={worksheet.setSql}
+          onRun={run}
+          onReference={insertReference}
+          copy={copy}
+        />
         <SqlWorksheetOutputPanel
           state={state}
           history={worksheet.history}

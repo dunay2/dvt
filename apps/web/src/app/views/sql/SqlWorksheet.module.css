@@ -9,6 +9,18 @@
   border-bottom: 1px solid var(--border-subtle);
   background: var(--surface-panel);
 }
+.executionControls,
+.secondaryActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+  gap: var(--spacing) calc(var(--spacing) * 2);
+}
+.secondaryActions {
+  gap: var(--spacing);
+  margin-inline-start: auto;
+}
 .field,
 .toolbarField {
   display: flex;
@@ -69,8 +81,8 @@
 }
 .select:focus-visible,
 .limit:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
 }
 .icon,
 .pendingIcon {
@@ -80,14 +92,8 @@
 .pendingIcon {
   animation: sql-query-pending 1s linear infinite;
 }
-.fileActions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--spacing);
-  margin-inline-start: auto;
-}
-.toolbar > button,
-.fileActions > button,
+.executionControls > button,
+.secondaryActions > button,
 .objects button[data-slot='button'],
 .retry {
   height: var(--shell-control-height);
@@ -95,9 +101,17 @@
   font-size: var(--text-ui-caption);
   line-height: var(--text-ui-caption-line-height);
 }
-.toolbar > .iconControl {
+.executionControls > .iconControl {
   width: var(--shell-control-height);
   padding: 0;
+}
+.run {
+  color: var(--text-inverse);
+}
+.run:disabled {
+  background: var(--surface-subtle);
+  color: var(--text-muted);
+  opacity: 1;
 }
 @keyframes sql-query-pending {
   to {
