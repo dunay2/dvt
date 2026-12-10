@@ -6,8 +6,8 @@ type Props = Readonly<{
   denied: boolean;
   tooLong: boolean;
   connectionMissing: boolean;
-  insertionPending: boolean;
-  insertionFailed: boolean;
+  insertionPending?: boolean;
+  insertionFailed?: boolean;
   copy: Pick<
     SqlWorksheetCopy,
     'denied' | 'tooLong' | 'noConnection' | 'projectionPending' | 'insertionFailed'

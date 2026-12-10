@@ -20,7 +20,7 @@ type Props = Readonly<{
   sql: string;
   onChange: (sql: string) => void;
   onRun: () => void;
-  onReference: (reference: SqlWorksheetDragReference) => void;
+  onReference?: (reference: SqlWorksheetDragReference) => void;
   diagnostics?: readonly MonacoCodeDiagnostic[];
   copy: SqlWorksheetCopy;
 }>;
@@ -66,6 +66,7 @@ function receiveSqlWorksheetDrop(
   current: editor.IStandaloneCodeEditor | null,
   props: Props
 ): void {
+  if (props.onReference == null) return;
   if (!event.dataTransfer.types.includes(SQL_WORKSHEET_REFERENCE_MIME)) return;
   event.preventDefault();
   event.stopPropagation();
@@ -105,6 +106,7 @@ export const SqlWorksheetMonaco = forwardRef<SqlWorksheetMonacoHandle, Props>(
         className={styles.editor}
         data-slot="sql-worksheet-editor"
         onDragOver={(event) => {
+          if (props.onReference == null) return;
           if (!event.dataTransfer.types.includes(SQL_WORKSHEET_REFERENCE_MIME)) return;
           event.preventDefault();
           event.dataTransfer.dropEffect = 'copy';

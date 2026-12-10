@@ -10,27 +10,34 @@ function SqlWorksheetResultBody({
   execution,
   result,
   copy,
+  executionDetails,
 }: Readonly<{
-  execution: WorkspaceSqlExecution;
+  execution: WorkspaceSqlExecution | null;
   result: WorkspaceSqlResult | null;
   copy: SqlWorksheetCopy;
+  executionDetails?: ReactNode;
 }>): JSX.Element | null {
-  if (execution.status === 'failed') {
+  if (execution?.status === 'succeeded' && result != null) {
     return (
-      <p role="alert" className={styles.error}>
-        {execution.error.message}
-      </p>
+      <OperationalDrawerDataTable
+        caption={copy.results}
+        nullValueLabel={copy.nullValue}
+        columns={result.columns}
+        rows={result.rows}
+        truncated={execution.truncated}
+        toolbarActions={executionDetails}
+      />
     );
   }
-  if (result == null) return null;
   return (
-    <OperationalDrawerDataTable
-      caption={copy.results}
-      nullValueLabel={copy.nullValue}
-      columns={result.columns}
-      rows={result.rows}
-      truncated={execution.truncated}
-    />
+    <>
+      {executionDetails ? <div className={styles.resultActions}>{executionDetails}</div> : null}
+      {execution?.status === 'failed' ? (
+        <p role="alert" className={styles.error}>
+          {execution.error.message}
+        </p>
+      ) : null}
+    </>
   );
 }
 
@@ -58,7 +65,6 @@ export function SqlWorksheetResults({
       aria-busy={busy}
       data-slot="sql-worksheet-results"
     >
-      {executionDetails && <div className={styles.resultActions}>{executionDetails}</div>}
       {failure == null ? null : (
         <p role="alert" className={styles.error}>
           {failure === 'denied' ? copy.denied : copy.queryError}
@@ -74,9 +80,12 @@ export function SqlWorksheetResults({
           {copy.staleResults}
         </p>
       ) : null}
-      {execution == null ? null : (
-        <SqlWorksheetResultBody execution={execution} result={result} copy={copy} />
-      )}
+      <SqlWorksheetResultBody
+        execution={execution}
+        result={result}
+        copy={copy}
+        executionDetails={executionDetails}
+      />
     </section>
   );
 }

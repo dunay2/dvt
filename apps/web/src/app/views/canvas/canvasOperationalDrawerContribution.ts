@@ -33,6 +33,7 @@ type BuildCanvasOperationalDrawerContributionArgs = Readonly<{
   onStartRun: () => void;
   dataSampleTabs?: readonly OperationalDrawerDataSampleTab[];
   operationDataTab?: OperationalDrawerTab;
+  sqlTabs?: readonly OperationalDrawerTab[];
 }>;
 
 function buildReadinessProblems({
@@ -91,6 +92,7 @@ export function buildCanvasOperationalDrawerContribution(
     selectionRecoveryMessages = canvasViewCopy,
     dataSampleTabs = [],
     operationDataTab,
+    sqlTabs,
   } = args;
   const labelBlocker = (blocker: PlanRunReadinessBlocker): string =>
     resolvePlanRunReadinessBlockerLabel(blocker, copy);
@@ -101,7 +103,12 @@ export function buildCanvasOperationalDrawerContribution(
     source: 'canvas',
     title: copy.operationalDrawerTitle,
     copy: buildCanvasOperationalDrawerCopy(copy),
-    tabs: buildCanvasOperationalDrawerTabs({ allowData, dataSampleTabs, operationDataTab }),
+    tabs: buildCanvasOperationalDrawerTabs({
+      allowData,
+      dataSampleTabs,
+      operationDataTab,
+      sqlTabs,
+    }),
     problems: {
       items: problems,
     },
@@ -201,9 +208,10 @@ function buildCanvasOperationalDrawerTabs({
   allowData,
   dataSampleTabs = [],
   operationDataTab,
+  sqlTabs = [],
 }: Pick<
   BuildCanvasOperationalDrawerContributionArgs,
-  'allowData' | 'dataSampleTabs' | 'operationDataTab'
+  'allowData' | 'dataSampleTabs' | 'operationDataTab' | 'sqlTabs'
 >): readonly OperationalDrawerTab[] {
   if (!allowData) return [];
   const samples = dataSampleTabs.map((tab) => ({
@@ -213,7 +221,8 @@ function buildCanvasOperationalDrawerTabs({
     dataSample: tab.dataSample,
     onRefresh: tab.onRefresh,
   }));
-  return operationDataTab == null ? samples : [operationDataTab, ...samples];
+  const data = operationDataTab == null ? samples : [operationDataTab, ...samples];
+  return [...data, ...sqlTabs];
 }
 
 function resolveDrawerReadinessBlockers(

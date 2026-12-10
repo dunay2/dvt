@@ -1,50 +1,28 @@
 /** Own the scoped worksheet lifetime and compose independently bounded UI concerns. */
 import { useState } from 'react';
 import type { WorkspaceScope } from '../../ports/sessionContext';
-import { useWarehouseConnectionsQuery } from '../../queries/warehouseConnectionQueries';
-import {
-  useSqlWorksheetPort,
-  useWarehouseSourceImportPort,
-} from '../../services/AppServicesContext';
-import { useAuthorizationStore } from '../../stores/authorizationStore';
-import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
 import { useUiLayoutStore } from '../../stores/uiLayoutStore';
 import { SqlWorksheetHeader } from './SqlWorksheetHeader';
 import { SqlWorksheetActions } from './SqlWorksheetActions';
 import { SqlWorksheetWorkbench } from './SqlWorksheetWorkbench';
 import { SqlWorksheetOutputPanel } from './SqlWorksheetOutputPanel';
 import { SqlWorksheetNotices } from './SqlWorksheetNotices';
-import { resolveSqlWorksheetCopy } from './sqlWorksheetCopy';
 import {
   readsSqlWorksheetHistory,
-  type SqlWorksheetConnection,
   type SqlWorksheetDragReference,
   type SqlWorksheetPanel,
 } from './sqlWorksheet.types';
-import { useSqlWorksheet } from './useSqlWorksheet';
+import { useWorkspaceSqlWorksheet } from './useWorkspaceSqlWorksheet';
 import { useSqlWorksheetCatalogue } from './useSqlWorksheetCatalogue';
 import { useSqlWorksheetReferences } from './useSqlWorksheetReferences';
 import styles from './SqlWorksheet.module.css';
 
-const NO_CONNECTIONS: readonly SqlWorksheetConnection[] = [];
 type Props = Readonly<{ scope: WorkspaceScope; scopeKey: string }>;
 
 export function SqlWorksheet(props: Props): JSX.Element {
-  const language = useApplicationLanguageStore((state) => state.language);
-  const copy = resolveSqlWorksheetCopy(language);
-  const authorization = useAuthorizationStore((state) => state.userPermissions);
   const [panel, setPanel] = useState<SqlWorksheetPanel>(null);
-  const warehouse = useWarehouseSourceImportPort();
-  const connections = useWarehouseConnectionsQuery(warehouse);
-  const port = useSqlWorksheetPort();
-  const worksheet = useSqlWorksheet({
-    scopeKey: props.scopeKey,
-    port,
-    canExecute: authorization.canExecuteSql === true,
-    canViewHistory: authorization.canViewSqlHistory === true,
-    readsHistory: readsSqlWorksheetHistory(panel),
-    connections: connections.data ?? NO_CONNECTIONS,
-  });
+  const { worksheet, connections, connectionError, retryConnections, copy, locale } =
+    useWorkspaceSqlWorksheet(props.scopeKey, { readsHistory: readsSqlWorksheetHistory(panel) });
   const explorerOpen = useUiLayoutStore((state) => state.canvasExplorer.mode === 'expanded');
   const dispatchExplorer = useUiLayoutStore((state) => state.dispatchCanvasExplorer);
   const catalogue = useSqlWorksheetCatalogue(props.scope, worksheet.connection, explorerOpen);
@@ -63,7 +41,7 @@ export function SqlWorksheet(props: Props): JSX.Element {
       <SqlWorksheetHeader
         controls={{
           copy,
-          connections: connections.data ?? NO_CONNECTIONS,
+          connections,
           connectionId: state.connectionId,
           onConnectionChange: worksheet.setConnection,
           busy: state.pending != null,
@@ -88,10 +66,8 @@ export function SqlWorksheet(props: Props): JSX.Element {
             copy={copy}
           />
         }
-        connectionError={connections.isError}
-        onRetryConnections={() => {
-          void connections.refetch();
-        }}
+        connectionError={connectionError}
+        onRetryConnections={retryConnections}
       />
       <SqlWorksheetNotices
         denied={!worksheet.canExecute}
@@ -129,7 +105,7 @@ export function SqlWorksheet(props: Props): JSX.Element {
           panel={panel}
           onPanelChange={setPanel}
           copy={copy}
-          locale={language}
+          locale={locale}
         />
       </SqlWorksheetWorkbench>
     </div>

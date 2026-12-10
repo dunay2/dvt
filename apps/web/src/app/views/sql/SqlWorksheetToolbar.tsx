@@ -17,7 +17,7 @@ export type SqlWorksheetToolbarProps = Readonly<{
   limit: number;
   onLimitChange: (limit: number) => void;
   onRun: () => void;
-  onToggleExplorer: () => void;
+  onToggleExplorer?: () => void;
   actions?: ReactNode;
 }>;
 
@@ -81,21 +81,23 @@ export function SqlWorksheetToolbar(props: SqlWorksheetToolbarProps): JSX.Elemen
       role="toolbar"
       aria-label={copy.toolbar}
     >
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            id="sql-worksheet-explorer-toggle"
-            className={styles.iconControl}
-            variant="ghost"
-            size="sm"
-            onClick={onToggleExplorer}
-            aria-label={copy.explorer}
-          >
-            <PanelLeft aria-hidden="true" className={styles.icon} />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>{copy.explorer}</TooltipContent>
-      </Tooltip>
+      {onToggleExplorer == null ? null : (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              id="sql-worksheet-explorer-toggle"
+              className={styles.iconControl}
+              variant="ghost"
+              size="sm"
+              onClick={onToggleExplorer}
+              aria-label={copy.explorer}
+            >
+              <PanelLeft aria-hidden="true" className={styles.icon} />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>{copy.explorer}</TooltipContent>
+        </Tooltip>
+      )}
       <SqlWorksheetConnectionPicker {...props} needsConnection={needsConnection} />
       <label className={styles.toolbarField}>
         <span>{copy.rows}</span>
@@ -130,7 +132,7 @@ export function SqlWorksheetToolbar(props: SqlWorksheetToolbarProps): JSX.Elemen
         </TooltipTrigger>
         <TooltipContent>{copy.runHint}</TooltipContent>
       </Tooltip>
-      <div className={styles.fileActions}>{actions}</div>
+      {actions == null ? null : <div className={styles.fileActions}>{actions}</div>}
     </div>
   );
 }

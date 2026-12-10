@@ -10,7 +10,7 @@ import { ResizablePanelGroup } from '../../components/ui/resizable';
 import { DbtProjectImportDialog } from '../../components/dbtProjectImport/DbtProjectImportDialog';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
 import { CanvasShellMainPanel } from './CanvasShellMainPanel';
-import { CanvasOperationalDrawerContributionRegistrar } from './CanvasOperationalDrawerContributionRegistrar';
+import { CanvasOperationalDrawer } from './CanvasOperationalDrawer';
 import { CanvasSettingsDialog } from './CanvasSettingsDialog';
 import { useCanvasContextMenuPresenter } from './useCanvasContextMenuPresenter';
 import type { CanvasShellProps } from './canvasShell.types';
@@ -213,7 +213,7 @@ export default function CanvasShell({
           inspect={graphCommands.onInspectNode}
         />
         {layout.surfaceStrategy?.operationalDrawer == null ? null : (
-          <CanvasOperationalDrawerContributionRegistrar
+          <CanvasOperationalDrawer
             policy={layout.surfaceStrategy.operationalDrawer}
             panels={panels}
             chromeState={chromeState}
