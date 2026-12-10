@@ -138,9 +138,10 @@ export function useRelationalViewportCamera(
     latestPan.current = panBy;
   }, [panBy]);
   useSelectedRelationalCardReveal(viewportRef, latestPan);
+  const onFocusCapture = focusRelationalCard(viewportRef, latestPan);
   return {
     panBy,
-    onFocusCapture: focusRelationalCard(viewportRef, latestPan),
+    onFocusCapture,
     projectPointer,
     center,
   };

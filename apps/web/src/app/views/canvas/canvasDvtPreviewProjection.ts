@@ -11,9 +11,11 @@ import type { CanonicalEdge, CanonicalNode } from '../../types/canonical';
 import type { CanvasExecutionSelectionIntent } from '../../types/canvasExecutionSelection';
 import { toCanvasAuthoringSerializableValue } from './canvasAuthoringMetadata';
 import {
-  resolveTerminalProjectionClosure,
+  resolveTerminalTransform,
+  resolveTerminalSources,
   type TerminalProjectionClosure,
 } from './canvasDvtPreviewTerminal';
+import { hasValidProjectionSources } from './canvasDvtPreviewSourceAdmission';
 
 export type ProtectedDvtPreviewProjection =
   | {
@@ -133,6 +135,28 @@ function projectProtectedPreviewGraph(
       isWorkspaceGraphAuthoringEdgeEffectivelyExecutable(edge)
   );
   return { nodes, nodesById, edges };
+}
+
+function resolveTerminalProjectionClosure(
+  root: CanonicalNode,
+  nodesById: ReadonlyMap<string, CanonicalNode>,
+  edges: readonly CanonicalEdge[]
+): TerminalProjectionClosure | null {
+  const terminal = resolveTerminalTransform(root, nodesById, edges);
+  if (terminal == null) return null;
+  const { transform, sinkEdges } = terminal;
+  const incoming = edges
+    .filter((edge) => edge.targetId === transform.id)
+    .sort((a, b) => a.id.localeCompare(b.id));
+  const sources = resolveTerminalSources(transform, incoming, nodesById);
+  if (sources == null) return null;
+  if (!hasValidProjectionSources(transform, sources)) return null;
+  return {
+    sources,
+    transform,
+    root,
+    edges: [...incoming, ...sinkEdges].sort((a, b) => a.id.localeCompare(b.id)),
+  };
 }
 
 function admitTerminalClosures(

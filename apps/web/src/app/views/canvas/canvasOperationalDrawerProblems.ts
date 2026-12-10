@@ -21,34 +21,22 @@ function resolveReadinessProblemAction({
   return preview == null ? null : { label: copy.operationalDrawerPreviewAction, onAction: preview };
 }
 
-export function buildReadinessProblems({
-  blockers,
-  canPreviewExecutionPlan,
+export function resolveReadinessProblem({
+  blocker,
   planRunReadiness,
   labelBlocker,
   copy,
-  onPreviewExecutionPlan,
-  onReviewPreviewOutput,
-  canPlan,
+  recover,
+  preview,
 }: Readonly<{
-  blockers: readonly PlanRunReadinessBlocker[];
-  canPreviewExecutionPlan: boolean;
+  blocker: PlanRunReadinessBlocker;
   planRunReadiness: PlanRunReadinessReadModel;
   labelBlocker: (blocker: PlanRunReadinessBlocker) => string;
   copy: CanvasViewCopy;
-  onPreviewExecutionPlan: () => void;
-  onReviewPreviewOutput?: () => void;
-  canPlan: boolean;
-}>): readonly OperationalDrawerProblem[] {
-  if (planRunReadiness.status === 'ready') {
-    return [];
-  }
-
-  const candidateRecovery =
-    canPlan && planRunReadiness.diagnostic?.outputCandidates != null
-      ? onReviewPreviewOutput
-      : undefined;
-  return blockers.map((blocker) => ({
+  recover?: () => void;
+  preview?: () => void;
+}>): OperationalDrawerProblem {
+  return {
     id: blocker,
     severity:
       blocker === 'authorization_denied'
@@ -58,11 +46,6 @@ export function buildReadinessProblems({
           : 'warning',
     message: resolvePlanRunReadinessBlockerMessage(planRunReadiness, blocker, copy),
     detail: labelBlocker(blocker),
-    action: resolveReadinessProblemAction({
-      blocker,
-      recover: candidateRecovery,
-      preview: canPreviewExecutionPlan ? onPreviewExecutionPlan : undefined,
-      copy,
-    }),
-  }));
+    action: resolveReadinessProblemAction({ blocker, recover, preview, copy }),
+  };
 }

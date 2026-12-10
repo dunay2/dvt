@@ -3,6 +3,7 @@
 import type {
   OperationalDrawerContribution,
   OperationalDrawerDataSampleTab,
+  OperationalDrawerProblem,
   OperationalDrawerTab,
 } from '../../components/shell/operationalDrawerContributionStore';
 import type {
@@ -12,7 +13,7 @@ import type {
 import type { OperationalDrawerSelectionRecoveryMessages } from '../../components/shell/operationalDrawerSelectionRecoveryMessages';
 import type { PlanRunReadinessBlocker, PlanRunReadinessReadModel } from './canvasPlanReadiness';
 import { resolvePlanRunReadinessBlockerLabel } from './canvasReadinessPresentation';
-import { buildReadinessProblems } from './canvasOperationalDrawerProblems';
+import { resolveReadinessProblem } from './canvasOperationalDrawerProblems';
 import { canvasViewCopy, type CanvasViewCopy } from './copy';
 
 type BuildCanvasOperationalDrawerContributionArgs = Readonly<{
@@ -132,6 +133,45 @@ function buildCanvasDrawerReadiness({
   const runsStatus = resolveDrawerRunStatus(activeRunId, canStartRun);
 
   return { canPreviewExecutionPlan, problems, previewStatus, runsStatus };
+}
+
+function buildReadinessProblems({
+  blockers,
+  canPreviewExecutionPlan,
+  planRunReadiness,
+  labelBlocker,
+  copy,
+  onPreviewExecutionPlan,
+  onReviewPreviewOutput,
+  canPlan,
+}: Readonly<{
+  blockers: readonly PlanRunReadinessBlocker[];
+  canPreviewExecutionPlan: boolean;
+  planRunReadiness: PlanRunReadinessReadModel;
+  labelBlocker: (blocker: PlanRunReadinessBlocker) => string;
+  copy: CanvasViewCopy;
+  onPreviewExecutionPlan: () => void;
+  onReviewPreviewOutput?: () => void;
+  canPlan: boolean;
+}>): readonly OperationalDrawerProblem[] {
+  if (planRunReadiness.status === 'ready') {
+    return [];
+  }
+
+  const candidateRecovery =
+    canPlan && planRunReadiness.diagnostic?.outputCandidates != null
+      ? onReviewPreviewOutput
+      : undefined;
+  return blockers.map((blocker) =>
+    resolveReadinessProblem({
+      blocker,
+      planRunReadiness,
+      labelBlocker,
+      copy,
+      recover: candidateRecovery,
+      preview: canPreviewExecutionPlan ? onPreviewExecutionPlan : undefined,
+    })
+  );
 }
 
 function buildCanvasOperationalDrawerCopy(

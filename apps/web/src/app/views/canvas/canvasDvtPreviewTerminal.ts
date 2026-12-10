@@ -1,7 +1,6 @@
 /** Admit a terminal Model, its optional output and its connected provider inputs. */
 import { readWorkspaceDbtModelReference } from '@dvt/contracts';
 import type { CanonicalEdge, CanonicalNode } from '../../types/canonical';
-import { hasValidProjectionSources } from './canvasDvtPreviewSourceAdmission';
 
 export type TerminalProjectionClosure = {
   readonly root: CanonicalNode;
@@ -10,29 +9,7 @@ export type TerminalProjectionClosure = {
   readonly edges: readonly CanonicalEdge[];
 };
 
-export function resolveTerminalProjectionClosure(
-  root: CanonicalNode,
-  nodesById: ReadonlyMap<string, CanonicalNode>,
-  edges: readonly CanonicalEdge[]
-): TerminalProjectionClosure | null {
-  const terminal = resolveTerminalTransform(root, nodesById, edges);
-  if (terminal == null) return null;
-  const { transform, sinkEdges } = terminal;
-  const incoming = edges
-    .filter((edge) => edge.targetId === transform.id)
-    .sort((a, b) => a.id.localeCompare(b.id));
-  const sources = resolveTerminalSources(transform, incoming, nodesById);
-  if (sources == null) return null;
-  if (!hasValidProjectionSources(transform, sources)) return null;
-  return {
-    sources,
-    transform,
-    root,
-    edges: [...incoming, ...sinkEdges].sort((a, b) => a.id.localeCompare(b.id)),
-  };
-}
-
-function resolveTerminalTransform(
+export function resolveTerminalTransform(
   root: CanonicalNode,
   nodesById: ReadonlyMap<string, CanonicalNode>,
   edges: readonly CanonicalEdge[]
@@ -63,7 +40,7 @@ function isTerminalTransform(
   return !edges.some((edge) => edge.sourceId === transform.id && edge.id !== sinkEdgeId);
 }
 
-function resolveTerminalSources(
+export function resolveTerminalSources(
   transform: CanonicalNode,
   incoming: readonly CanonicalEdge[],
   nodesById: ReadonlyMap<string, CanonicalNode>
