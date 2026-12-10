@@ -133,7 +133,8 @@ describe('retained producer decimal compilation', () => {
     const recovered = compileModelSqlSource(query, { currentDocument, inputs: [current] }).document;
     const retainedRead = firstRead(recovered);
     const schema = deriveSubstraitSchemas(recovered).schemas.get(retainedRead.binding.relationId)!;
-    expect(schema[1]!.type).toEqual(decimal());
+    const amount = retainedRead.fields.find((field) => field.displayName === 'amount')!;
+    expect(schema[amount.outputOrdinal]!.type).toEqual(decimal());
     const changed = {
       ...current,
       retainedRead,
