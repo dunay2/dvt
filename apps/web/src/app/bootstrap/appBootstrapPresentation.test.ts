@@ -54,14 +54,12 @@ describe('appBootstrapPresentation', () => {
     expect(presentation.title).toBe('Preparing Raven');
     expect(presentation.announcement).toEqual({
       label: 'Raven startup status',
-      text: 'Preparing Raven. Loading startup modules in order. The workspace opens once bootstrap settles.',
+      text: 'Preparing Raven',
       busy: true,
     });
     expect(presentation.progress).toMatchObject({
-      tone: 'loading',
-      label: '0/5 startup checks settled',
-      settledCount: 0,
-      totalCount: 5,
+      percentage: 0,
+      label: 'Startup progress',
     });
   });
 
@@ -74,8 +72,8 @@ describe('appBootstrapPresentation', () => {
 
     expect(canCompleteBootstrapSteps(state)).toBe(true);
     expect(presentation.state).toBe('complete');
-    expect(presentation.progress.label).toBe('5/5 startup checks settled');
-    expect(presentation.progress.segments.map((segment) => segment.status)).toEqual([
+    expect(presentation.progress.percentage).toBe(100);
+    expect(presentation.steps.map((step) => step.status)).toEqual([
       'complete',
       'complete',
       'complete',
@@ -124,7 +122,6 @@ describe('appBootstrapPresentation', () => {
         state: 'blocked',
         title: 'Raven is waiting for startup prerequisites',
         message: 'Route backend is not ready.',
-        progressLabel: '3/5 startup checks settled. Required startup blockers remain.',
       },
     },
     {
@@ -137,7 +134,6 @@ describe('appBootstrapPresentation', () => {
         state: 'error',
         title: 'Raven could not finish startup',
         message: 'Route failed while loading.',
-        progressLabel: '3/5 startup checks settled. Startup error needs attention.',
       },
     },
   ])('$name', ({ overrides, expected }) => {
@@ -149,7 +145,7 @@ describe('appBootstrapPresentation', () => {
     expect(presentation.state).toBe(expected.state);
     expect(presentation.title).toBe(expected.title);
     expect(presentation.message).toBe(expected.message);
-    expect(presentation.progress.label).toBe(expected.progressLabel);
+    expect(presentation.progress.percentage).toBe(60);
   });
 
   it('keeps default details and build metadata formatting in the presentation model', () => {
@@ -167,10 +163,8 @@ describe('appBootstrapPresentation', () => {
 
     expect(presentation.title).toBe('Preparando Raven');
     expect(presentation.announcement.label).toBe('Estado de arranque de Raven');
-    expect(presentation.steps[0]?.label).toBe('Hidratando la aplicacion');
-    expect(presentation.progress.kicker).toBe('Preparacion de arranque');
-    expect(presentation.progress.listLabel).toBe('Comprobaciones de preparacion de arranque');
-    expect(presentation.progress.label).toBe('0/5 comprobaciones de arranque resueltas');
+    expect(presentation.steps[0]?.detail).toBe('Cargando la interfaz');
+    expect(presentation.progress.label).toBe('Progreso de arranque');
     expect(resolveBootstrapStepDetail('route', 'error', spanishCopy)).toBe(
       'Preparando ruta inicial fallo durante el arranque.'
     );

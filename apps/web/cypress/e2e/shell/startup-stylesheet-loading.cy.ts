@@ -5,7 +5,7 @@ import { stubShellBootstrapApis } from '../../support/workspaceSession';
 
 describe('Startup stylesheet loading', () => {
   beforeEach(() => {
-    cy.viewport(1400, 900);
+    cy.viewport(360, 480);
     stubShellBootstrapApis();
   });
 
@@ -39,6 +39,13 @@ describe('Startup stylesheet loading', () => {
       });
     cy.get('#app-loading-status').should('be.visible');
     cy.get('#app-loading-title').should('be.visible');
+    cy.get('#app-loading-status-flow').should(($flow) => {
+      const progress = $flow.find('progress')[0]!.getBoundingClientRect();
+      const messages = $flow.find('#app-loading-steps')[0]!.getBoundingClientRect();
+      expect(messages.top).to.be.greaterThan(progress.bottom);
+      expect(messages.right).to.be.at.most(360);
+    });
+    cy.get('#app-loading-status').screenshot('raven-startup-narrow');
     cy.then(() => releaseCapabilities());
     waitForE2eApiCall('/workspace/graph/draft', 'GET');
     cy.get('#app-loading-screen').should('not.exist');

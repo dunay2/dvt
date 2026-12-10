@@ -23,7 +23,6 @@ import {
   getBootstrapStepSelector,
 } from './appBootstrapDomContract';
 import { BOOTSTRAP_STEP_ORDER } from './appBootstrapPresentation';
-import { renderBootstrapProgress } from './bootstrapProgressBar';
 
 const WEB_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const INDEX_HTML_PATH = resolve(WEB_ROOT, 'index.html');
@@ -31,35 +30,6 @@ const BOOTSTRAP_SCREEN_SOURCE_PATH = resolve(
   dirname(fileURLToPath(import.meta.url)),
   'appBootstrapScreen.ts'
 );
-function mountBootstrapDom(): void {
-  document.body.innerHTML = `
-    <div id="app-loading-screen" data-state="loading">
-      <output
-        id="app-loading-announcement"
-        aria-label="Raven startup status"
-        aria-live="polite"
-        aria-atomic="true"
-        aria-busy="true"
-        aria-describedby="app-loading-message app-loading-progress"
-      ></output>
-      <h1 id="app-loading-title"></h1>
-      <p id="app-loading-message"></p>
-      <ul id="app-loading-steps">
-        <li data-bootstrap-step="hydrate" data-status="pending"><span data-bootstrap-detail></span></li>
-        <li data-bootstrap-step="services" data-status="pending"><span data-bootstrap-detail></span></li>
-        <li data-bootstrap-step="capabilities" data-status="pending"><span data-bootstrap-detail></span></li>
-        <li data-bootstrap-step="health" data-status="pending"><span data-bootstrap-detail></span></li>
-        <li data-bootstrap-step="route" data-status="pending"><span data-bootstrap-detail></span></li>
-      </ul>
-      <div id="app-loading-progress"></div>
-      <footer id="app-loading-meta">
-        <span id="app-loading-version"></span>
-        <span id="app-loading-build-date">Build --</span>
-      </footer>
-    </div>
-  `;
-}
-
 function mountProductionBootstrapDom(): HTMLElement {
   const indexHtml = readFileSync(INDEX_HTML_PATH, 'utf8');
   const parsedDocument = new DOMParser().parseFromString(indexHtml, 'text/html');
@@ -79,14 +49,14 @@ function mountProductionBootstrapDom(): HTMLElement {
   return mountedScreen;
 }
 
-function getProgressLabel(): string | undefined {
-  return document.querySelector('[data-app-loading-progress-label]')?.textContent ?? undefined;
-}
-
-function getProgressSegmentStatuses(): string[] {
-  return Array.from(
-    document.querySelectorAll<HTMLElement>('[data-app-loading-progress-segment]')
-  ).map((segment) => segment.dataset.status ?? '');
+function expectProgress(percentage: number): void {
+  const progress = getRequiredElement('app-loading-progress');
+  const meters = progress.querySelectorAll('progress');
+  expect(meters).toHaveLength(1);
+  expect(meters[0]?.value).toBe(percentage);
+  expect(meters[0]?.max).toBe(100);
+  expect(meters[0]?.getAttribute('aria-label')).toBe('Startup progress');
+  expect(progress.textContent?.trim()).toBe(`${percentage}%`);
 }
 
 function getRequiredElement(id: string): HTMLElement {
@@ -108,13 +78,6 @@ function expectAnnouncementDomContract(announcement: HTMLElement): void {
   );
 }
 
-function expectProductionBootstrapCopy(): void {
-  expect(getRequiredElement('app-loading-title').textContent?.trim()).toBe('Preparing Raven');
-  expect(getRequiredElement('app-loading-message').textContent).toContain(
-    'Loading startup modules in order.'
-  );
-}
-
 function expectProductionBootstrapMeta(): void {
   expect(getRequiredElement('app-loading-version').textContent?.trim()).toBe('Version --');
   expect(getRequiredElement('app-loading-build-date').textContent?.trim()).toBe('Build --');
@@ -128,16 +91,6 @@ function expectProductionBootstrapSteps(): void {
     expect(stepNode.dataset.status).toBe('pending');
     expect(stepNode.querySelector('[data-bootstrap-detail]')).not.toBeNull();
   });
-}
-
-function expectInitialProgressSurface(): void {
-  expect(getRequiredElement('app-loading-progress').textContent).toContain(
-    '0/5 startup checks settled'
-  );
-  expect(document.querySelectorAll('[data-app-loading-progress-segment]').length).toBe(
-    BOOTSTRAP_STEP_ORDER.length
-  );
-  expect(document.querySelector('[data-app-loading-progress-value]')).toBeNull();
 }
 
 function publishBootstrapStepStatuses(commands: readonly BootstrapStepStatusCommand[]): void {
@@ -157,7 +110,7 @@ function completeAllStartupSteps(): void {
 describe('appBootstrapScreen', () => {
   beforeEach(() => {
     vi.useFakeTimers();
-    mountBootstrapDom();
+    mountProductionBootstrapDom();
   });
 
   afterEach(() => {
@@ -172,13 +125,14 @@ describe('appBootstrapScreen', () => {
     expect(screen.dataset.state).toBe('loading');
     expect(screen.getAttribute('role')).toBeNull();
     expectAnnouncementDomContract(getRequiredElement('app-loading-announcement'));
-    expectProductionBootstrapCopy();
-    expect(document.getElementById('app-loading-progress')).not.toBeNull();
+    expect(getRequiredElement('app-loading-title').textContent?.trim()).toBe('Preparing Raven');
+    expect(getRequiredElement('app-loading-message').textContent).toBe('');
+    expectProgress(0);
     expectProductionBootstrapMeta();
     expectProductionBootstrapSteps();
 
     startBootstrapScreen();
-    expectInitialProgressSurface();
+    expectProgress(0);
   });
 
   it('keeps raw bootstrap DOM identifiers out of the screen adapter', () => {
@@ -212,21 +166,13 @@ describe('appBootstrapScreen', () => {
     expect(document.getElementById('app-loading-title')?.textContent).toBe(
       'Raven is waiting for startup prerequisites'
     );
-    expect(document.getElementById('app-loading-progress')?.textContent).toContain(
-      '4/5 startup checks settled. Required startup blockers remain.'
+    expectProgress(80);
+    expect(getRequiredElement('app-loading-message').textContent).toBe(
+      'Backend readiness is still blocked.'
     );
-    expect(document.querySelector('[data-app-loading-progress-value]')).toBeNull();
     expect(
-      document.querySelector<HTMLElement>('[data-app-loading-progress-segment="route"]')?.dataset
-        .status
+      document.querySelector('[data-bootstrap-step="route"]')?.getAttribute('data-status')
     ).toBe('blocked');
-    expect(getProgressSegmentStatuses()).toEqual([
-      'complete',
-      'complete',
-      'degraded',
-      'complete',
-      'blocked',
-    ]);
 
     setBootstrapStepStatus({ step: 'route', status: 'complete' });
     completeBootstrapScreen();
@@ -252,12 +198,10 @@ describe('appBootstrapScreen', () => {
       document.querySelector<HTMLElement>('[data-bootstrap-step="health"]')?.dataset.status
     ).toBe('failed');
     expect(document.getElementById('app-loading-screen')?.dataset.state).toBe('complete');
-    expect(document.getElementById('app-loading-progress')?.textContent).toContain(
-      '5/5 startup checks settled'
-    );
+    expectProgress(100);
   });
 
-  it('keeps error step colors aligned with the semantic readiness label', () => {
+  it('keeps failed checks out of the percentage when they block startup', () => {
     startBootstrapScreen();
 
     publishBootstrapStepStatuses([
@@ -269,43 +213,11 @@ describe('appBootstrapScreen', () => {
     ]);
 
     expect(document.getElementById('app-loading-screen')?.dataset.state).toBe('error');
-    expect(document.querySelector('[data-app-loading-progress-value]')).toBeNull();
-    expect(getProgressLabel()).toBe('3/5 startup checks settled. Startup error needs attention.');
-    expect(getProgressSegmentStatuses()).toEqual([
-      'complete',
-      'complete',
-      'complete',
-      'error',
-      'error',
-    ]);
-  });
-
-  it('renders progress segment data as DOM attributes instead of parsing markup', () => {
-    renderBootstrapProgress({
-      tone: 'loading',
-      label: 'Startup checks pending',
-      kicker: 'Startup readiness',
-      listLabel: 'Startup readiness checks',
-      countLabel: '0/1 checks',
-      settledCount: 0,
-      totalCount: 1,
-      segments: [
-        {
-          id: 'route" data-injected="true',
-          label: 'Route <strong>startup</strong>',
-          status: 'pending',
-        },
-      ],
-    });
-
-    expect(document.querySelector('[data-injected="true"]')).toBeNull();
-    expect(
-      document.querySelector<HTMLElement>('[data-app-loading-progress-segment]')?.dataset
-        .appLoadingProgressSegment
-    ).toBe('route" data-injected="true');
-    expect(
-      document.querySelector('[data-app-loading-progress-segment]')?.getAttribute('aria-label')
-    ).toBe('Route <strong>startup</strong>: pending');
+    expectProgress(60);
+    expect(getRequiredElement('app-loading-announcement').getAttribute('aria-busy')).toBe('false');
+    expect(getRequiredElement('app-loading-steps').textContent).toContain(
+      'Unable to reach /healthz.'
+    );
   });
 
   it('publishes the startup gate through a semantic output until bootstrap completes', () => {

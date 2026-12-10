@@ -35,51 +35,31 @@
           >
             Preparing Raven
           </output>
-          <header id="app-loading-header">
-            <div id="app-loading-brand">
-              <span id="app-loading-logo" class="raven-brand-mark" aria-hidden="true"></span>
-              <span>Raven</span>
-            </div>
-            <span id="app-loading-kicker">Startup gate</span>
-          </header>
+          <span id="app-loading-logo" class="raven-brand-mark" aria-hidden="true"></span>
           <h1 id="app-loading-title">Preparing Raven</h1>
-          <p id="app-loading-message">
-            Loading startup modules in order. The workspace opens once bootstrap settles.
-          </p>
           <div id="app-loading-status-flow">
+            <div id="app-loading-progress">
+              <progress max="100" value="0" aria-label="Startup progress"></progress>
+              <span data-app-loading-progress-percent aria-hidden="true">0%</span>
+            </div>
+            <p id="app-loading-message"></p>
             <ul id="app-loading-steps">
               <li data-bootstrap-step="hydrate" data-status="pending">
-                <span class="app-loading-step-label">Hydrating application</span>
-                <span class="app-loading-step-detail" data-bootstrap-detail>
-                  Mounting the Raven shell
-                </span>
+                <span data-bootstrap-detail>Mounting the Raven shell</span>
               </li>
               <li data-bootstrap-step="services" data-status="pending">
-                <span class="app-loading-step-label">Preparing app services</span>
-                <span class="app-loading-step-detail" data-bootstrap-detail>
-                  Building app services and query client
-                </span>
+                <span data-bootstrap-detail>Preparing application services</span>
               </li>
               <li data-bootstrap-step="capabilities" data-status="pending">
-                <span class="app-loading-step-label">Loading runtime capabilities</span>
-                <span class="app-loading-step-detail" data-bootstrap-detail>
-                  Resolving enabled plugins and workspace surfaces
-                </span>
+                <span data-bootstrap-detail>Loading available capabilities</span>
               </li>
               <li data-bootstrap-step="health" data-status="pending">
-                <span class="app-loading-step-label">Checking platform health</span>
-                <span class="app-loading-step-detail" data-bootstrap-detail>
-                  Polling health and readiness endpoints
-                </span>
+                <span data-bootstrap-detail>Checking platform health</span>
               </li>
               <li data-bootstrap-step="route" data-status="pending">
-                <span class="app-loading-step-label">Preparing initial route</span>
-                <span class="app-loading-step-detail" data-bootstrap-detail>
-                  Preparing the active workspace surface
-                </span>
+                <span data-bootstrap-detail>Preparing the workspace</span>
               </li>
             </ul>
-            <div id="app-loading-progress" aria-label="Startup progress"></div>
           </div>
           <footer id="app-loading-meta">
             <span id="app-loading-version" class="app-loading-meta-item">Version --</span>

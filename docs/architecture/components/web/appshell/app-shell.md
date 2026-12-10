@@ -1244,6 +1244,11 @@ single visible startup surface alive while the browser shell mounts, services
 compose, runtime capabilities settle, platform health resolves, and the active
 route publishes operability.
 
+The HTML shell shows one progress meter. Its percentage comes from the checks
+that already allow startup to proceed. Compact check messages appear below the
+meter, including any degraded or failed check that settles without blocking
+startup. The screen keeps the blocking or error detail visible when needed.
+
 The component is split into a pure Presentation Model and a DOM adapter:
 
 - `appBootstrapPresentation.ts` owns startup copy, step ordering, aggregate

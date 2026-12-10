@@ -36,6 +36,7 @@ function measureRavenContrastArea(
   const size = width * (Number.parseFloat(style.backgroundSize) / 100);
   const top = (height - size) * (Number.parseFloat(style.backgroundPositionY) / 100);
   context.globalCompositeOperation = 'screen';
+  context.globalAlpha = Number(style.opacity);
   context.drawImage(artwork, (width - size) / 2, top, size, size);
   const pixels = context.getImageData(0, 0, width, height).data;
   let contrasting = 0;
@@ -165,17 +166,16 @@ describe('Startup route readiness', () => {
     cy.get('#app-loading-screen').should('be.visible');
     cy.get('#app-loading-logo').then(($mark) => {
       const mark = $mark[0]!;
+      expect(mark.getBoundingClientRect().width).to.be.at.least(72);
+      expect(Number($mark.css('opacity'))).to.be.within(0.5, 0.8);
       return assertOriginalRavenMark(mark, mark.closest<HTMLElement>('#app-loading-status')!);
     });
     cy.get('#app-loading-status').screenshot('raven-original-startup');
     cy.get('#app-loading-screen').should('not.have.attr', 'data-state', 'complete');
-    cy.contains('Preparing initial route').should('be.visible');
-    cy.contains(/2\/5 startup checks settled|2\/5 comprobaciones de arranque resueltas/).should(
-      'be.visible'
-    );
-    cy.contains(/5\/5 startup checks settled|5\/5 comprobaciones de arranque resueltas/).should(
-      'not.exist'
-    );
+    cy.get('#app-loading-progress progress').should('have.length', 1).and('have.prop', 'value', 40);
+    cy.get('[data-app-loading-progress-percent]').should('have.text', '40%');
+    cy.get('[data-bootstrap-step="capabilities"]').should('be.visible');
+    cy.get('[data-bootstrap-step="route"]').should('have.attr', 'data-status', 'pending');
 
     waitForE2eApiCall('/capabilities', 'GET');
     cy.then(() => {
