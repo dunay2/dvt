@@ -1,5 +1,5 @@
 /** Owned concern: render and accept drops on one scalable canonical relational draft graph. */
-import { useLayoutEffect, type ComponentProps } from 'react';
+import { useLayoutEffect } from 'react';
 import { useRelationalLayout } from './relational-layout/RelationalLayoutSession';
 import { placeCanvasCardInViewport } from './canvasRelationalUnplacedCards';
 import type {
@@ -18,7 +18,7 @@ import { CanvasRelationalTreeZoomControls } from './CanvasRelationalTreeZoomCont
 import { useCanvasRelationalTreeViewport } from './useCanvasRelationalTreeViewport';
 import type { CanvasRelationalTreeWorkbenchCopy } from './canvasRelationalTreeWorkbench.types';
 
-function DraftViewport({
+export function CanvasRelationalTreeDraftViewport({
   copy,
   data,
   actions,
@@ -121,12 +121,6 @@ function DraftViewport({
       </div>
     </div>
   );
-}
-
-export function CanvasRelationalTreeDraftViewport(
-  props: ComponentProps<typeof DraftViewport>
-): JSX.Element {
-  return <DraftViewport {...props} />;
 }
 
 type PlacementViewport = Pick<
