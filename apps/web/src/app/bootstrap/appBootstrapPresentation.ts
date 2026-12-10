@@ -1,5 +1,6 @@
 /** Owned concern: derive bootstrap startup presentation copy, transitions, and progress snapshots without touching the DOM. */
 import { resolveAppBootstrapCopy, type AppBootstrapCopy } from './appBootstrapCopy';
+import type { BootstrapProgressSnapshot } from './bootstrapProgressBar';
 
 export const BOOTSTRAP_STEP_ORDER = [
   'hydrate',
@@ -25,10 +26,6 @@ export type BootstrapStepPresentation = Readonly<{
   id: BootstrapStep;
   status: BootstrapStepStatus;
   detail: string;
-}>;
-export type BootstrapProgressSnapshot = Readonly<{
-  percentage: number;
-  label: string;
 }>;
 
 export type BootstrapScreenPresentation = Readonly<{
