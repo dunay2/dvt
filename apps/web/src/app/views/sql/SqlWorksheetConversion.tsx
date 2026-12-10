@@ -204,7 +204,7 @@ export function SqlWorksheetConversion(props: SqlWorksheetConversionProps) {
             <Button
               type="button"
               size="sm"
-              variant="outline"
+              variant="ghost"
               aria-label={copy.title}
               disabled={!props.sql.trim()}
             >

@@ -334,15 +334,35 @@ function recoverFile(original: HTMLElement): void {
 function expectDisconnectedToolbar(): void {
   const picker = '[data-slot="sql-worksheet-connection"]';
   cy.get(picker).should('have.attr', 'data-missing', 'true').find('svg').should('be.visible');
-  cy.get(picker).find('select').focus();
-  cy.contains('[role="tooltip"]', 'Select the PostgreSQL connection for this worksheet.').should(
-    'exist'
+  cy.get(picker).find('select').focus().should('be.focused');
+  cy.get('[role="tooltip"]').should('not.exist');
+  cy.get(picker).find('select').blur();
+  cy.get('[data-slot="sql-worksheet-toolbar"]').should(($toolbar) =>
+    expect($toolbar[0]!.getBoundingClientRect().height).to.be.lessThan(46)
   );
-  cy.press(Cypress.Keyboard.Keys.ESC);
-  cy.get('[data-slot="sql-worksheet-toolbar"]')
-    .should(($toolbar) => expect($toolbar[0]!.getBoundingClientRect().height).to.be.lessThan(46))
-    .screenshot('sql-worksheet-disconnected');
   cy.contains('Database objects').should('not.exist');
+  cy.get('[data-slot="canvas-explorer-panel"]').should('not.contain.text', 'Choose a connection');
+  cy.screenshot('sql-worksheet-disconnected', { capture: 'fullPage' });
+}
+
+function verifyNarrowWorksheet(): void {
+  cy.viewport(820, 720);
+  cy.get('[data-slot="sql-worksheet-toolbar"]').should(($toolbar) => {
+    const toolbar = $toolbar[0]!;
+    expect(toolbar.scrollWidth).to.be.at.most(toolbar.clientWidth);
+  });
+  cy.get('button[aria-label="Execution history"]').should('be.visible');
+  cy.screenshot('sql-worksheet-narrow', { capture: 'viewport' });
+  cy.viewport(1280, 800);
+}
+
+function verifyExplorerFocus(): void {
+  const toggle = '#sql-worksheet-explorer-toggle';
+  cy.get('[data-slot="canvas-explorer-panel"] button[aria-label="Close explorer"]').focus();
+  cy.press(Cypress.Keyboard.Keys.SPACE);
+  cy.get(toggle).should('be.focused').and('have.attr', 'aria-expanded', 'false');
+  cy.press(Cypress.Keyboard.Keys.SPACE);
+  cy.get(toggle).should('be.focused').and('have.attr', 'aria-expanded', 'true');
 }
 
 function canvasSqlDrawerTab(
@@ -440,8 +460,11 @@ describe('independent SQL worksheet', () => {
       expect($editor[0]!.getBoundingClientRect().height).to.be.greaterThan(400);
     });
     expectDisconnectedToolbar();
+    verifyNarrowWorksheet();
+    verifyExplorerFocus();
     cy.get('button[aria-label="Run query"]').should('be.disabled');
-    cy.contains('label', 'Connection').find('select').select(connection.id);
+    cy.contains('label', 'Connection').find('select').focus().select(connection.id);
+    cy.contains('label', 'Connection').find('select').should('be.focused');
     cy.get('[data-slot="sql-worksheet-connection"]').should('have.attr', 'data-missing', 'false');
     typeSql('SELECT * FROM ');
     cy.contains('label', 'Schema')
@@ -452,6 +475,7 @@ describe('independent SQL worksheet', () => {
     cy.get('button[aria-label="Run query"]').click();
     waitForE2eApiCall(executionPath, 'POST');
     cy.get('[data-slot="sql-worksheet-results"]').should('contain.text', '7');
+    cy.screenshot('sql-worksheet-results', { capture: 'fullPage' });
     cy.contains('125 ms').should('not.exist');
     cy.get('button[aria-label="Execution details"]').click();
     cy.get('[role="dialog"][aria-label="Execution details"]').should('contain.text', '125 ms');
