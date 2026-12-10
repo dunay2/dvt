@@ -35,6 +35,7 @@ import { sourcePredicate } from './predicates.js';
 import { combineSqlSources, sourceFromSyntax } from './relations.js';
 import { prepareRetainedSourceAuthority } from './retainedReadAuthority.js';
 import { projectSourceTargets, selectSourceTargets } from './selection.js';
+import { compileSourceSet } from './setOperations.js';
 
 const selectFields = new Set([
   'distinctClause',
@@ -77,8 +78,6 @@ function admitSelectClauses(select: PostgresAstNode): void {
 function admitSelectModifiers(select: PostgresAstNode): void {
   const rejected = [
     select['groupDistinct'] === true,
-    select['all'] === true,
-    select['op'] != null && select['op'] !== 'SETOP_NONE',
     ![undefined, 'LIMIT_OPTION_DEFAULT', 'LIMIT_OPTION_COUNT'].includes(
       select['limitOption'] as string | undefined
     ),
@@ -95,7 +94,6 @@ function admitSelect(node: PostgresAstNode): PostgresAstNode {
   if (Object.keys(node).length !== 1 || node['SelectStmt'] == null)
     return sourceError('unsupported_sql', 'Exactly one SELECT source is required.', node);
   const select = sqlObject(node['SelectStmt']);
-  admitSelectClauses(select);
   admitSelectModifiers(select);
   return select;
 }
@@ -104,6 +102,12 @@ function compileSelect(state: SqlCompilationState, node: PostgresAstNode, depth:
   if (depth > 64)
     return sourceError('unsupported_sql', 'SELECT nesting exceeds the source profile.', node);
   const select = admitSelect(node);
+  if (select['op'] != null && select['op'] !== 'SETOP_NONE') {
+    return compileSourceSet(state, select, (operand) => compileSelect(state, operand, depth + 1));
+  }
+  admitSelectClauses(select);
+  if (select['all'] === true)
+    return sourceError('unsupported_sql', 'Unexpected ALL on SELECT.', select);
   const sources = sqlList(select['fromClause']);
   if (sources.length === 0) return compileLiteralRow(state, select, depth);
   const from = (value: unknown): SqlScope =>

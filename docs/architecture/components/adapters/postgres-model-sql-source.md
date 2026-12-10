@@ -219,7 +219,16 @@ predicates, uncorrelated subqueries, sorting and bounded nonnegative Fetch.
 Qualification, duplicate names, self joins, outer-join nullability, output sort
 aliases/ordinals and PostgreSQL default NULL ordering require explicit proof.
 
-Reject unsupported syntax as a whole: CTE, grouping, sets, windows, DISTINCT,
+Set expressions compile from the PostgreSQL binary tree to the existing
+Substrait `SetRel`. The admitted operators are UNION, INTERSECT and EXCEPT,
+with their ALL and DISTINCT semantics. Both operands must have the same
+number of columns and aligned canonical types. PostgreSQL implicit coercion
+between operands is outside this profile. The output takes the first
+operand's names and keeps provenance for both operands. Set-level ORDER BY
+uses an output name or position, with Fetch applied after the set. Operand
+parentheses, ordering and Fetch are preserved. See [#4154](https://github.com/dunay2/dvt/issues/4154).
+
+Reject unsupported syntax as a whole: CTE, grouping, windows, DISTINCT,
 function calls, casts/coercions, correlated/lateral/USING/NATURAL/aliased joins,
 parameters, writes and locking. Unsupported literal/native type meanings must
 be diagnosed, not widened. Syntax validity does not imply representability.
