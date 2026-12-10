@@ -89,7 +89,7 @@ function admitLiteralStatement(select: PostgresAstNode, depth: number): void {
   if (['whereClause', 'limitOffset', 'limitCount'].some((key) => select[key] != null))
     sourceError('unsupported_sql', 'A literal row cannot filter or limit its one row.', select);
   if (
-    ['distinctClause', 'sortClause', 'windowClause'].some(
+    ['distinctClause', 'groupClause', 'sortClause', 'windowClause'].some(
       (key) => sqlList(select[key]).length > 0
     ) ||
     ![undefined, 'LIMIT_OPTION_DEFAULT'].includes(select['limitOption'] as string | undefined)

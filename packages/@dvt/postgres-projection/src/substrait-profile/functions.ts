@@ -2,6 +2,7 @@ import type { Plan } from '@buf/substrait_substrait.bufbuild_es/substrait/plan_p
 import { DVT_SUBSTRAIT_CAPABILITY_CATALOG_V1 } from '@dvt/contracts';
 
 import { countProfile } from './count.js';
+import { decimalSumProfile } from './decimalSum.js';
 import { resolveFunctionReference, type FunctionIdentity } from './functionReference.js';
 import { unsupportedProfile, type ProfileInspection } from './inspection.js';
 import type { FunctionProfile, ProfileFunction } from './invocation.js';
@@ -16,6 +17,7 @@ export const functionProfiles = [
   ...rankingWindowProfiles,
   lagProfile,
   ...sumProfiles,
+  decimalSumProfile,
 ] as const satisfies readonly FunctionProfile[];
 
 function profileKey(kind: ProfileFunction['$typeName'], identity: FunctionIdentity): string {
@@ -31,6 +33,7 @@ type StandardCatalogFunction = Extract<CatalogFunction, { kind: 'standard' }>;
 
 function matchesFunctionOverload(entry: StandardCatalogFunction, name: string): boolean {
   if (!name.includes(':')) return true;
+  if (entry.invocation?.signature === name) return true;
   return entry.overloads?.some((overload) => overload.signature === name) === true;
 }
 

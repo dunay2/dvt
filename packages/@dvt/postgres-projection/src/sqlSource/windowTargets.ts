@@ -23,9 +23,9 @@ import {
   type SqlCompilationState,
   type SqlNameScope,
 } from './context.js';
-import { ensureSourceFunction } from './functionBindings.js';
+import { builtinSqlCallName, ensureSourceFunction } from './functionBindings.js';
 import { sourceSortField } from './ordering.js';
-import { resolveSourceOrdinal, sourceFieldExpression, sqlIdentifier } from './references.js';
+import { resolveSourceOrdinal, sourceFieldExpression } from './references.js';
 
 type WindowBinding = Readonly<{
   partitions: readonly Expression[];
@@ -106,12 +106,6 @@ const callFields = new Set(['funcname', 'over', 'funcformat', 'location']);
 const lagCallFields = new Set([...callFields, 'args']);
 const { identity } = rowNumberProfile;
 
-function builtinWindowName(call: PostgresAstNode): string | undefined {
-  const names = sqlList(call['funcname']).map(sqlIdentifier);
-  if (names.length === 2 && names[0] === 'pg_catalog') return names[1];
-  return names.length === 1 ? names[0] : undefined;
-}
-
 function isRowNumber(name: string | undefined): boolean {
   return name === identity.name;
 }
@@ -143,7 +137,7 @@ export function bindWindowTarget(
   if (target['FuncCall'] == null) return null;
   const call = sqlObject(target['FuncCall']);
   if (call['over'] == null) return null;
-  const name = builtinWindowName(call);
+  const name = builtinSqlCallName(call);
   if (name === lagProfile.identity.name) {
     const window = resolveWindow(scope, sqlObject(call['over']), windows);
     return { name, expression: bindLag(scope, call, window) };

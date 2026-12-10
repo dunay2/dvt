@@ -47,6 +47,15 @@ export function resolvePostgresScalarCast(
 ): Readonly<{ type: Type; sqlType: string; mayRejectValue: boolean }> | null {
   const sourceType = resolvePostgresFieldType(source, true);
   if (sourceType.kind.case === 'decimal') return decimalCast(sourceType.kind.value, target);
+  if (sourceType.kind.case === 'i64')
+    return widenBigintToDecimal(target) ?? primitiveCast(source, target);
+  return primitiveCast(source, target);
+}
+
+function primitiveCast(
+  source: string,
+  target: string
+): ReturnType<typeof resolvePostgresScalarCast> {
   const from = typeAliases.get(source.trim().toLowerCase());
   const to = typeAliases.get(target.trim().toLowerCase());
   if (from == null || to == null) return null;
@@ -56,6 +65,14 @@ export function resolvePostgresScalarCast(
     sqlType: names[to],
     mayRejectValue: to !== 'string' && from !== 'i32',
   };
+}
+
+function widenBigintToDecimal(target: string): ReturnType<typeof resolvePostgresScalarCast> {
+  const type = resolvePostgresFieldType(target, true);
+  if (type.kind.case !== 'decimal') return null;
+  const { precision, scale } = type.kind.value;
+  if (precision - scale < 19) return null;
+  return { type, sqlType: postgresOutputType(type)!, mayRejectValue: false };
 }
 
 function decimalCast(

@@ -1,5 +1,8 @@
 /** Executable target bindings, independent of the surrounding relation shape. */
-import type { Expression_ScalarFunction } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
+import type {
+  Expression,
+  Expression_ScalarFunction,
+} from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
 import {
   TypeSchema,
   Type_Nullability,
@@ -8,6 +11,7 @@ import {
 import { clone, create } from '@bufbuild/protobuf';
 
 import { pgString, pgStringLiteral, type PostgresAstNode } from '../postgresAst.js';
+import { isWholeDecimal38 } from '../postgresDecimal.js';
 import { pgAnd, pgOr, pgComparison, pgNullTest } from '../postgresPredicateAst.js';
 
 import {
@@ -69,7 +73,41 @@ const nullTest = (signature: string, negated: boolean): Binding => ({
   required: true,
   sql: (args) => pgNullTest(args[0]!, negated),
 });
+
+function admitsLeftLength(fn: Expression_ScalarFunction): boolean {
+  const length = fn.arguments[1]?.argType;
+  if (length?.case !== 'value') return false;
+  return isNonnegativeInteger(length.value);
+}
+
+function isNonnegativeInteger({ rexType }: Expression): boolean {
+  if (rexType.case !== 'literal') return false;
+  const literal = rexType.value.literalType;
+  return literal.case === 'i32' && literal.value >= 0;
+}
+
 export const scalarBindings: Readonly<Record<string, Binding>> = {
+  left: {
+    family: 'functions_string',
+    signature: 'left:str_i32',
+    minimum: 2,
+    maximum: 2,
+    accepts: (types) => types[0]?.kind.case === 'string' && types[1]?.kind.case === 'i32',
+    arguments: admitsLeftLength,
+    output: 'string',
+    sql: (args) => call('left', args),
+  },
+  'subtract:dec_dec': {
+    family: 'functions_arithmetic_decimal',
+    signature: 'subtract:dec_dec',
+    minimum: 2,
+    maximum: 2,
+    accepts: (types) => types.every(isWholeDecimal38),
+    output: 'operand',
+    sql: (args) => ({
+      A_Expr: { kind: 'AEXPR_OP', name: [pgString('-')], lexpr: args[0], rexpr: args[1] },
+    }),
+  },
   ...Object.fromEntries(
     ['add', 'subtract', 'multiply'].flatMap((name) =>
       ['i64', 'fp64'].map((type) => [
