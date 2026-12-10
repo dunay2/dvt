@@ -258,8 +258,7 @@ function recoverHistory(original: HTMLElement): void {
     })
     .screenshot('restored-query-toolbar');
   cy.contains('Run this SQL again to see rows.').should('not.exist');
-  cy.get(receipt).focus();
-  cy.press(Cypress.Keyboard.Keys.ENTER);
+  cy.get(receipt).click();
   cy.get('[role="dialog"][aria-label="Execution details"]')
     .should('contain.text', 'Run this SQL again to see rows.')
     .and('contain.text', '125 ms');
@@ -279,7 +278,7 @@ function recoverFile(original: HTMLElement): void {
     cy.get('[data-slot="code-file-version-history"]').should('be.visible');
   });
   waitForE2eApiCall('/workspace/file-history/operations%2Frecovered.sql', 'GET');
-  cy.get('body').type('{esc}');
+  cy.press(Cypress.Keyboard.Keys.ESC);
   cy.get(editor).should(($current) => {
     expect($current[0]).to.equal(original);
   });

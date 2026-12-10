@@ -3,9 +3,9 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { fireEvent, within } from '@testing-library/dom';
+import { WorkspaceSqlExecutionSchema } from '@dvt/contracts';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { SqlWorksheetResults } from './SqlWorksheetResults';
-import { SqlWorksheetExecutionDetails } from './SqlWorksheetExecutionDetails';
 import { buildSqlWorksheetTestResponse } from './sqlWorksheet.test-fixtures';
 import { resolveSqlWorksheetCopy } from './sqlWorksheetCopy';
 
@@ -32,23 +32,10 @@ function render(overrides: Partial<Parameters<typeof SqlWorksheetResults>[0]> = 
     stale: false,
     failure: null,
     copy: resolveSqlWorksheetCopy('en'),
+    detailsLocale: 'en',
     ...overrides,
   };
-  act(() =>
-    root.render(
-      <>
-        {props.execution == null ? null : (
-          <SqlWorksheetExecutionDetails
-            execution={props.execution}
-            hasResult={props.result != null}
-            copy={props.copy}
-            locale="en"
-          />
-        )}
-        <SqlWorksheetResults {...props} />
-      </>
-    )
-  );
+  act(() => root.render(<SqlWorksheetResults {...props} />));
 }
 
 function openDetails(name: string) {
@@ -74,8 +61,11 @@ it('shows result cells and exposes captured execution metadata on demand', () =>
 });
 
 it('hides the historical row notice until details are opened', () => {
-  const execution = buildSqlWorksheetTestResponse().execution;
-  render({ result: null, execution: { ...execution, truncated: true } });
+  const { execution } = buildSqlWorksheetTestResponse();
+  render({
+    result: null,
+    execution: WorkspaceSqlExecutionSchema.parse({ ...execution, truncated: true }),
+  });
   const view = within(container);
   expect(view.queryByRole('table')).toBeNull();
   expect(view.queryByText('Run this SQL again to see rows.')).toBeNull();

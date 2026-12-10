@@ -51,6 +51,11 @@
   gap: var(--spacing);
   margin-inline-start: auto;
 }
+.resultActions {
+  display: flex;
+  justify-content: flex-end;
+  padding-inline: calc(var(--spacing) * 2);
+}
 .iconControl {
   width: calc(var(--spacing) * 7);
   padding: 0;

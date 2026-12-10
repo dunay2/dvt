@@ -38,7 +38,7 @@ export function CanvasModelSqlData({
         stale={stale}
         failure={null}
         copy={resolveSqlWorksheetCopy(language)}
-        locale={language}
+        detailsLocale={language}
       />,
       host
     );
