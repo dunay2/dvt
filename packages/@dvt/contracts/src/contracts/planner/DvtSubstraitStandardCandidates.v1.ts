@@ -131,6 +131,7 @@ export const DVT_SUBSTRAIT_STANDARD_CANDIDATES_V1: readonly DvtSubstraitStandard
   extensionCandidate('window-function', 'functions_arithmetic', 'row_number'),
   extensionCandidate('window-function', 'functions_arithmetic', 'rank'),
   extensionCandidate('window-function', 'functions_arithmetic', 'dense_rank'),
+  extensionCandidate('window-function', 'functions_arithmetic', 'lag'),
   ...CORE_TYPES.map((selector) =>
     coreCandidate('type', 'substrait.Type', `kind.${selector}`, TYPES)
   ),

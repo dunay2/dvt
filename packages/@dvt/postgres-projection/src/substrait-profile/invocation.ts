@@ -1,6 +1,7 @@
 import {
   AggregateFunction_AggregationInvocation,
   AggregationPhase,
+  Expression_WindowFunction_BoundsType,
   type AggregateFunction,
   type Expression_WindowFunction,
 } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
@@ -19,12 +20,28 @@ export type FunctionProfile = Readonly<{
 
 /** Common invocation constraints; each capability owns its result and frame constraints. */
 export function inspectUnparameterizedInvocation(fn: ProfileFunction): ProfileCheck {
-  if (fn.arguments.length !== 0) return unsupportedProfile('unsupported-function-arguments');
+  return inspectValueInvocation(fn, 0);
+}
+
+export function inspectValueInvocation(fn: ProfileFunction, argumentCount: number): ProfileCheck {
+  if (
+    fn.arguments.length !== argumentCount ||
+    fn.arguments.some(({ argType }) => argType.case !== 'value')
+  )
+    return unsupportedProfile('unsupported-function-arguments');
   if (fn.options.length !== 0) return unsupportedProfile('unsupported-function-options');
   if (fn.phase !== AggregationPhase.INITIAL_TO_RESULT)
     return unsupportedProfile('unsupported-aggregation-phase');
   if (fn.invocation !== AggregateFunction_AggregationInvocation.ALL)
     return unsupportedProfile('unsupported-aggregation-invocation');
+  return { ok: true };
+}
+
+export function inspectDefaultWindowFrame(fn: Expression_WindowFunction): ProfileCheck {
+  if (fn.boundsType !== Expression_WindowFunction_BoundsType.UNSPECIFIED)
+    return unsupportedProfile('unsupported-window-frame');
+  if (fn.lowerBound != null || fn.upperBound != null)
+    return unsupportedProfile('unsupported-window-frame');
   return { ok: true };
 }
 

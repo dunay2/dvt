@@ -167,4 +167,25 @@ describe.skipIf(adminUrl === undefined)('Model SQL source native PostgreSQL equi
       expect(() => compileModelSqlSource(parsed.ast, context)).toThrow();
     else expect(parsed.diagnostics.length).toBeGreaterThan(0);
   });
+
+  it('compiles, projects and reopens LAG with ordered bigint values in each partition', async () => {
+    await client!.query(`
+      TRUNCATE physical.orders;
+      INSERT INTO physical.orders VALUES
+        ('east', 2250, 5), ('east', 7300, NULL), ('east', 9000, 7), ('west', 22, 8);
+    `);
+    const sql = `SELECT order_id, LAG(order_id) OVER w AS prior_id, LAG(amount) OVER w AS prior_amount
+      FROM orders WINDOW w AS (PARTITION BY client_id ORDER BY order_id)
+      ORDER BY client_id, order_id`;
+    for (const projected of await physicalRoundTrip(context, { sql })) {
+      const { fields, rows } = await client!.query(projected.sql);
+      expect(fields.map(({ dataTypeID }) => dataTypeID)).toEqual([20, 20, 701]);
+      expect(rows).toEqual([
+        { order_id: '2250', prior_id: null, prior_amount: null },
+        { order_id: '7300', prior_id: '2250', prior_amount: 5 },
+        { order_id: '9000', prior_id: '7300', prior_amount: null },
+        { order_id: '22', prior_id: null, prior_amount: null },
+      ]);
+    }
+  });
 });

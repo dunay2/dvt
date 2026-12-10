@@ -5,6 +5,7 @@ import { countProfile } from './count.js';
 import { resolveFunctionReference, type FunctionIdentity } from './functionReference.js';
 import { unsupportedProfile, type ProfileInspection } from './inspection.js';
 import type { FunctionProfile, ProfileFunction } from './invocation.js';
+import { lagProfile } from './lag.js';
 import { rankingWindowProfiles, rowNumberProfile } from './rowNumber.js';
 import { sumProfiles } from './sum.js';
 
@@ -13,6 +14,7 @@ export const functionProfiles = [
   countProfile,
   rowNumberProfile,
   ...rankingWindowProfiles,
+  lagProfile,
   ...sumProfiles,
 ] as const satisfies readonly FunctionProfile[];
 
