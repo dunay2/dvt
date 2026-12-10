@@ -248,10 +248,7 @@ describe('deferred route bootstrap composition', () => {
     );
   }
 
-  beforeEach(() => {
-    localStorage.clear();
-    resetRootShellStores();
-    useApplicationLanguageStore.setState({ language: 'en' });
+  function mountProductionBootstrapScreen(): HTMLElement {
     const indexHtml = readFileSync(
       resolve(dirname(fileURLToPath(import.meta.url)), '../../../index.html'),
       'utf8'
@@ -260,11 +257,14 @@ describe('deferred route bootstrap composition', () => {
       .parseFromString(indexHtml, 'text/html')
       .getElementById('app-loading-screen');
     if (!sourceScreen) throw new Error('Production startup DOM is missing');
-    screen = document.importNode(sourceScreen, true);
-    document.body.appendChild(screen);
+    const element = document.importNode(sourceScreen, true);
+    document.body.appendChild(element);
     startBootstrapScreen();
     setBootstrapStepStatus({ step: 'hydrate', status: 'complete' });
-    unexpectedRequests = [];
+    return element;
+  }
+
+  function stubBootstrapRequests(): void {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (input: RequestInfo | URL) => {
@@ -293,6 +293,40 @@ describe('deferred route bootstrap composition', () => {
         throw new Error(`Unexpected request in route composition proof: ${pathname}`);
       })
     );
+  }
+
+  function waitForModuleLoading(): Promise<void> {
+    return waitFor(() => {
+      expect(
+        mounted?.container.querySelector('[data-slot="plugin-route-module-loading"]')
+      ).not.toBeNull();
+    });
+  }
+
+  async function rejectModuleStylesheet(
+    pending: ReturnType<typeof createPendingModule>
+  ): Promise<void> {
+    await act(async () => {
+      pending.reject(new Error(cssFailureMessage));
+      await pending.promise.catch(() => undefined);
+    });
+  }
+
+  function expectBootstrapStylesheetError(): void {
+    expect(screen.dataset.state).toBe('error');
+    expect(screen.querySelector('#app-loading-message')?.textContent).toBe(cssFailureMessage);
+    expect(screen.querySelector('[data-bootstrap-step="route"]')?.getAttribute('data-status')).toBe(
+      'error'
+    );
+  }
+
+  beforeEach(() => {
+    localStorage.clear();
+    resetRootShellStores();
+    useApplicationLanguageStore.setState({ language: 'en' });
+    screen = mountProductionBootstrapScreen();
+    unexpectedRequests = [];
+    stubBootstrapRequests();
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
   });
 
@@ -318,7 +352,7 @@ describe('deferred route bootstrap composition', () => {
       expect(
         screen.querySelector('[data-bootstrap-step="health"]')?.getAttribute('data-status')
       ).toBe('complete');
-      expect(screen.textContent).toContain('4/5 startup checks settled');
+      expect(screen.querySelector('progress')?.value).toBe(80);
     });
     expect(screen.dataset.state).toBe('loading');
     expect(screen.querySelector('[data-bootstrap-step="route"]')?.getAttribute('data-status')).toBe(
@@ -332,6 +366,7 @@ describe('deferred route bootstrap composition', () => {
 
     await waitFor(() => {
       expect(screen.dataset.state).toBe('complete');
+      expect(screen.querySelector('progress')?.value).toBe(100);
       expect(mounted?.container.querySelector('[data-testid="deferred-run-ready"]')).not.toBeNull();
     });
     expect(screen.querySelector('[data-bootstrap-step="route"]')?.textContent).toContain(
@@ -348,26 +383,15 @@ describe('deferred route bootstrap composition', () => {
       .find((view) => view.id === 'monitoring.run-detail');
     const registration = getRouteBootstrapRegistration(routeView?.id, routeView?.handle);
     if (!registration) throw new Error('Production run route registration is missing');
-    await waitFor(() => {
-      expect(
-        mounted?.container.querySelector('[data-slot="plugin-route-module-loading"]')
-      ).not.toBeNull();
-    });
-
-    await act(async () => {
-      pendingModule.reject(new Error(cssFailureMessage));
-      await pendingModule.promise.catch(() => undefined);
-    });
+    await waitForModuleLoading();
+    await rejectModuleStylesheet(pendingModule);
 
     await waitFor(() => expect(screen.dataset.state).toBe('error'));
     expect(getPublishedRouteBootstrapPresentation(registration)).toEqual({
       status: 'error',
       detail: cssFailureMessage,
     });
-    expect(screen.querySelector('#app-loading-message')?.textContent).toBe(cssFailureMessage);
-    expect(screen.querySelector('[data-bootstrap-step="route"]')?.getAttribute('data-status')).toBe(
-      'error'
-    );
+    expectBootstrapStylesheetError();
 
     await act(async () => {
       mounted?.queryClient.setQueryData(queryKeys.shell.capabilities(), {
@@ -377,8 +401,7 @@ describe('deferred route bootstrap composition', () => {
       });
     });
 
-    expect(screen.dataset.state).toBe('error');
-    expect(screen.querySelector('#app-loading-message')?.textContent).toBe(cssFailureMessage);
+    expectBootstrapStylesheetError();
     expect(
       mounted?.container.querySelector('[data-slot="plugin-route-module-loading"]')
     ).toBeNull();
@@ -392,15 +415,8 @@ describe('deferred route bootstrap composition', () => {
     await act(async () => {
       await router?.navigate('/runs/bootstrap-proof');
     });
-    await waitFor(() => {
-      expect(
-        mounted?.container.querySelector('[data-slot="plugin-route-module-loading"]')
-      ).not.toBeNull();
-    });
-    await act(async () => {
-      pendingModule.reject(new Error(cssFailureMessage));
-      await pendingModule.promise.catch(() => undefined);
-    });
+    await waitForModuleLoading();
+    await rejectModuleStylesheet(pendingModule);
 
     await waitFor(() => {
       expect(
