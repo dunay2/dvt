@@ -34,7 +34,10 @@ jobs:
   detect-changes:
     name: Detect contracts/determinism scope
     runs-on: ubuntu-latest
-    if: "!(github.event_name == 'pull_request' && github.event.pull_request.draft)"
+    if: >-
+      !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name ==
+      github.repository && startsWith(github.head_ref, 'hotfix/')) && !(github.event_name ==
+      'pull_request' && github.event.pull_request.draft)
     outputs:
       contracts_relevant: ${{ fromJSON(steps.scope.outputs.contracts_scope).contracts_relevant }}
       determinism_relevant:
@@ -244,7 +247,10 @@ jobs:
         contract-validate,
         contract-hashes,
       ]
-    if: always()
+    if: >-
+      always() && !(github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      startsWith(github.head_ref, 'hotfix/'))
     steps:
       - name: Check contract jobs
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0

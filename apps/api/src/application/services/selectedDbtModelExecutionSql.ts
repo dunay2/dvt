@@ -32,7 +32,10 @@ export type SelectedDbtModelSqlDependencies = Readonly<{
 type Input = ResolveSelectedDbtModelAnalysisInput &
   Readonly<{ executionSql: DbtSelectedModelExecutionSqlSelection }>;
 
-function assertSelectedSqlScope(input: Input, context: AuthorizedExecutionContext): void {
+export function assertSelectedSqlScope(
+  input: ResolveSelectedDbtModelAnalysisInput,
+  context: AuthorizedExecutionContext
+): void {
   const actual = {
     tenantId: context.scope.tenantId.value,
     projectId: context.scope.projectId?.value,
@@ -74,7 +77,7 @@ export async function projectSelectedDbtModelExecutionSql(
   return createSelectedSqlReceipt({ node, producer, sql });
 }
 
-function assertProjectRevision(actual: string, expected: string): void {
+export function assertProjectRevision(actual: string, expected: string): void {
   if (actual !== expected) throw new CanvasModelSqlUnavailableError('stale_context');
 }
 

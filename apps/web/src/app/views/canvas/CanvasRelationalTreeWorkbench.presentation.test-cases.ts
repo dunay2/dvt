@@ -117,7 +117,8 @@ describe('Canvas relational Workbench presentation boundaries', () => {
     expect(ModelDataPanelSource).toContain('data-slot="canvas-model-preview"');
     expect(ModelDataPanelSource).toContain('data-slot="canvas-model-data-stale"');
     expect(ModelDataPanelSource).toContain('gridStyles.actions');
-    expect(ModelDataPanelSource).toContain('gridStyles.sampleSummary');
+    expect(ModelDataPanelSource).toContain('<OperationalDrawerDataTable');
+    expect(ModelDataPanelSource).toContain('footer={');
     expect(ModelDataPanelStyles).toContain('@layer utilities');
     expect(ModelDataPanelStyles).toContain(".panel[data-compact='true']");
     expect(ModelDataPanelStyles).toContain(".previewAction:where([data-compact='true'])");

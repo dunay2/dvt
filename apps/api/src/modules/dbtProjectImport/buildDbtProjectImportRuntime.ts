@@ -3,6 +3,7 @@
  * @decision Compose file analysis and Preview compilation with one injected analyzer.
  * @consequence The new consumer does not create another native runner or cache.
  */
+import type { ICanvasTransformDataSampleProbe } from '../../application/ports/canvasTransformDataSample.js';
 import type {
   IDbtExecutionConnectionBindingVerifier,
   IDbtExecutionTargetResolver,
@@ -23,6 +24,7 @@ import type { CanvasAuthoringAuthorityPolicy } from '../../application/services/
 import { CompileGraphDbtModelsQuery } from '../../application/services/compileGraphDbtModelsQuery.js';
 import { DbtPreviewCompilationGate } from '../../application/services/dbt/DbtPreviewCompilationGate.js';
 import { ImportDbtProjectUseCase } from '../../application/services/importDbtProjectUseCase.js';
+import { PreviewSelectedDbtRows } from '../../application/services/previewSelectedDbtRows.js';
 import { ProjectDbtGraphFromFilesUseCase } from '../../application/services/projectDbtGraphFromFilesUseCase.js';
 import { ResolveDbtModelProducers } from '../../application/services/resolveDbtModelProducers.js';
 import { SelectedDbtModelAnalysisResolver } from '../../application/services/selectedDbtModelAnalysisResolver.js';
@@ -32,6 +34,7 @@ export type BuildDbtProjectImportRuntimeDeps = {
   readonly authorizer: Pick<AuthorizeCommandScopeService, 'authorize'>;
   readonly analyzer: IDbtProjectAnalyzerPort;
   readonly modelOutputTypes: IDbtModelOutputTypes;
+  readonly dataSampleProbe: ICanvasTransformDataSampleProbe;
   readonly sourceRevisionReader: IDbtProjectSourceRevisionReader;
   readonly executionConnectionBindingVerifier: IDbtExecutionConnectionBindingVerifier;
   readonly executionTargetResolver: IDbtExecutionTargetResolver;
@@ -57,16 +60,20 @@ export function buildDbtProjectImportRuntime(deps: BuildDbtProjectImportRuntimeD
     analyzer: deps.analyzer,
     authorityPolicy: deps.authorityPolicy,
   });
-  const modelProducerResolver = new ResolveDbtModelProducers({
+  const fileCompilation = {
     analyzer: deps.analyzer,
     authorityPolicy: deps.authorityPolicy,
     projectGraph: projectGraphUseCase,
+  };
+  const modelProducerResolver = new ResolveDbtModelProducers({
+    ...fileCompilation,
     outputTypes: deps.modelOutputTypes,
     authorizer: deps.authorizer,
   });
   const selectedModelAnalysisQuery = new AnalyzeSelectedDbtModelQuery(
     selectedModelAnalysisResolver,
-    { projectGraph: projectGraphUseCase, producers: modelProducerResolver }
+    { projectGraph: projectGraphUseCase, producers: modelProducerResolver },
+    new PreviewSelectedDbtRows(fileCompilation, deps.dataSampleProbe)
   );
   const graphModelCompilationQuery = new CompileGraphDbtModelsQuery({
     analyzer: deps.analyzer,

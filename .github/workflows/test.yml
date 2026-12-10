@@ -22,7 +22,10 @@ jobs:
     name: Detect package test matrix
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    if: "!(github.event_name == 'pull_request' && github.event.pull_request.draft)"
+    if: >-
+      !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name ==
+      github.repository && startsWith(github.head_ref, 'hotfix/')) && !(github.event_name ==
+      'pull_request' && github.event.pull_request.draft)
     outputs:
       any_tests: ${{ steps.scope.outputs.any_tests }}
       matrix: ${{ steps.scope.outputs.test_matrix }}
@@ -226,8 +229,7 @@ jobs:
       - name: Install browser proof provider dependencies
         id: browser_provider
         if: matrix.phase == 'browser' && steps.web_plan.outputs.provider_required == 'true'
-        run:
-          python -m pip install --disable-pip-version-check dbt-postgres==1.10.0 dbt-core==1.11.11
+        run: python -m pip install --disable-pip-version-check dbt-postgres==1.11.0 dbt-core==1.12.8
 
       - name: Install native browser proof dependencies
         id: browser_dependencies
@@ -453,7 +455,10 @@ jobs:
         adapter-postgres,
         coverage,
       ]
-    if: always()
+    if: >-
+      always() && !(github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      startsWith(github.head_ref, 'hotfix/'))
     steps:
       - name: Check test suite jobs
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0

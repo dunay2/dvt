@@ -294,16 +294,16 @@ function assertCaptureSyntax(
   if (errors.length === 0) return;
   const tail = events.children?.at(-1);
   if (tail === undefined) throw new ChromiumProjectionError('captureSyntax', 'lastEventMissing');
-  if (
-    !/^\s*,?\s*$/u.test(text.slice(tail.offset + tail.length)) &&
-    !(
-      errors.length === 1 &&
-      errors.every((error) => printParseErrorCode(error.error) === 'CloseBraceExpected') &&
-      /^\s*\]\s*$/u.test(text.slice(tail.offset + tail.length))
-    )
-  ) {
+  const suffix = text.slice(tail.offset + tail.length);
+  if (!/^\s*(?:,\s*|\]\s*)?$/u.test(suffix) && !hasChromiumTrailer(text, events, suffix)) {
     throw new ChromiumProjectionError('captureSyntax', 'suffixNotAdmitted');
   }
+}
+
+function hasChromiumTrailer(text: string, events: JsonNode, suffix: string): boolean {
+  // Chromium writes optional polledData after closing the events array.
+  const eventsEnd = events.offset + events.length;
+  return text[eventsEnd - 1] === ']' && /^\s*\]\s*,\s*"polledData"\s*:/u.test(suffix);
 }
 
 export function projectChromiumNetworkCapture(
@@ -314,7 +314,10 @@ export function projectChromiumNetworkCapture(
   const root = parseTree(text, errors, { allowTrailingComma: true, disallowComments: true });
   assertCaptureSyntax(text, root, errors);
   return {
-    ...projectChromiumNetworkLog(getNodeValue(root)),
+    ...projectChromiumNetworkLog({
+      constants: getNodeValue(findNodeAtLocation(root, ['constants'])!),
+      events: getNodeValue(findNodeAtLocation(root, ['events'])!),
+    }),
     captureState: errors.length === 0 ? ('complete' as const) : ('terminated' as const),
   };
 }

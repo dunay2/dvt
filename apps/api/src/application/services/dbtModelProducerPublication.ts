@@ -15,10 +15,9 @@ import type { DbtModelOutputTarget, IDbtModelOutputTypes } from '../ports/dbtMod
 import type { DbtModelProducer } from '../ports/dbtModelProducer.js';
 import type { DbtProjectAnalysis } from '../ports/dbtProjectAnalysis.js';
 
+import { readCompiledDbtModel } from './dbtFileModelCompilation.js';
 import { dbtModelPublicationField } from './dbtModelPublicationFields.js';
 import { sameConnection } from './dvtSourceCoverage.js';
-import { hasPostgresSqlParameters } from './postgresSqlParameters.js';
-import { parsePostgresTransformSqlStructure } from './postgresTransformSqlPolicy.js';
 
 export type DbtModelOccurrence = Readonly<{
   nodeId: string;
@@ -57,15 +56,7 @@ export async function publishDbtModelOccurrences(
   if (model == null)
     throw new Error('The referenced model fields or execution connection changed.');
   for (const { reference } of occurrences) assertPublishedFields(reference, model, connection);
-  const sql = analysis.resources.find(
-    (resource) => resource.uniqueId === uniqueId && resource.resourceType === 'model'
-  )?.compiledSql;
-  if (!sql?.trim()) throw new Error('Native dbt compilation did not return the selected model.');
-  const parsed = await parsePostgresTransformSqlStructure(sql);
-  if (parsed.status !== 'valid')
-    throw new Error('A model producer must compile to one read-only SELECT.');
-  if (hasPostgresSqlParameters(parsed.ast))
-    throw new Error('A published dbt model cannot contain unbound SQL parameters.');
+  const parsed = await readCompiledDbtModel(analysis, uniqueId);
   const outputDeclarations =
     verifiedTarget === undefined
       ? undefined

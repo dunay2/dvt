@@ -45,7 +45,7 @@ export function normalizeProjectionDataType(dataType: unknown): string {
 }
 
 function decimalDeclaration(sql: string): PostgresTypeDeclaration | null {
-  const match = /^(?:numeric|decimal)\s*\(\s*(\d+)\s*(?:,\s*(\d+)\s*)?\)$/.exec(sql);
+  const match = /^(?:numeric|decimal) ?\( ?(\d+) ?(?:, ?(\d+) ?)?\)$/.exec(sql);
   if (match == null) return null;
   const precision = Number(match[1]);
   const scale = Number(match[2] ?? 0);
@@ -53,20 +53,18 @@ function decimalDeclaration(sql: string): PostgresTypeDeclaration | null {
 }
 
 function timestampDeclaration(sql: string): PostgresTypeDeclaration | null {
-  const match = /^timestamp\s*(?:\(\s*([0-6])\s*\))?(?:\s*(with|without) time zone)?$/.exec(sql);
+  const match = /^timestamp(?: ?\( ?([0-6]) ?\))?(?: ?(with|without) time zone)?$/.exec(sql);
   if (match != null) {
     const kind = match[2] === 'with' ? 'precisionTimestampTz' : 'precisionTimestamp';
     return { kind, precision: Number(match[1] ?? 6) };
   }
-  const tz = /^(?:timestamptz|timestamp_tz)\s*(?:\(\s*([0-6])\s*\))?$/.exec(sql);
+  const tz = /^(?:timestamptz|timestamp_tz)(?: ?\( ?([0-6]) ?\))?$/.exec(sql);
   return tz == null ? null : { kind: 'precisionTimestampTz', precision: Number(tz[1] ?? 6) };
 }
 
 function characterDeclaration(sql: string): PostgresTypeDeclaration | null {
   if (sql === 'bpchar') return null;
-  const match = /^(bpchar|char|character|character varying|varchar)\s*(?:\(\s*(\d+)\s*\))?$/.exec(
-    sql
-  );
+  const match = /^(bpchar|char|character|character varying|varchar)(?: ?\( ?(\d+) ?\))?$/.exec(sql);
   if (match == null) return null;
   const length = Number(match[2] ?? 1);
   if (!isAdmittedPostgresCharLength(length)) return null;

@@ -31,6 +31,7 @@ type SelectedModelAnalysisQuery = DbtProjectFileScopeQuery & {
   readonly selectedUniqueId?: string;
   readonly includeExecutableSql?: string;
   readonly expectedProjectRevision?: string;
+  readonly previewLimit?: string;
 };
 
 type SelectedModelAnalysisRouteDeps = Readonly<{
@@ -143,15 +144,18 @@ function parseSelectedModelAnalysisQuery(input: SelectedModelAnalysisQuery): Rou
 function parseExecutionSqlSelection(
   input: SelectedModelAnalysisQuery
 ): RouteParseResult<DbtSelectedModelExecutionSqlSelection | undefined> {
-  if (input.includeExecutableSql == null && input.expectedProjectRevision == null)
+  const { includeExecutableSql, expectedProjectRevision, previewLimit } = input;
+  if ([includeExecutableSql, expectedProjectRevision, previewLimit].every((value) => value == null))
     return { ok: true, value: undefined };
-  const selection = DbtSelectedModelExecutionSqlSelectionSchema.safeParse(
-    input.expectedProjectRevision === undefined
-      ? {}
-      : { expectedProjectRevision: input.expectedProjectRevision }
-  );
-  if (input.includeExecutableSql === '1' && selection.success)
-    return { ok: true, value: selection.data };
+  const selection = DbtSelectedModelExecutionSqlSelectionSchema.safeParse({
+    expectedProjectRevision,
+    previewLimit: previewLimit === undefined ? undefined : Number(previewLimit),
+  });
+  if (selection.success) {
+    const previewsRows = selection.data.previewLimit != null;
+    if (previewsRows && includeExecutableSql == null) return { ok: true, value: selection.data };
+    if (!previewsRows && includeExecutableSql === '1') return { ok: true, value: selection.data };
+  }
   return {
     ok: false,
     issue: badRequestIssue(HTTP_ERROR_REASON.invalidSelectedDbtModelAnalysisRequest, {

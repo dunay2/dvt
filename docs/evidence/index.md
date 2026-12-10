@@ -47,6 +47,7 @@ Evidence documents that justify or validate relevant changes.
 - [INTERSECT and EXCEPT DISTINCT end to end](ED-20260920-intersect-except-distinct-end-to-end.md)
 - [JOIN unary null predicate admission](ED-20260913-join-null-predicates.md)
 - [LEFT JOIN end to end](ED-20260919-left-join-end-to-end.md)
+- [Live preview for Canvas dbt model cards](ED-20261210-dbt-canvas-row-preview.md)
 - [LOCAL generation metadata contract evidence](ED-20261016-local-data-contracts.md)
 - [LOCAL generation persistence candidate evidence](ED-20261017-local-generation-persistence.md)
 - [LOCAL storage boundary candidate evidence](ED-20261017-local-data-storage-boundary.md)

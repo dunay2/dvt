@@ -39,7 +39,8 @@ function appendSelectedSqlQuery(
 ): void {
   if (executionSql == null) return;
   const selection = DbtSelectedModelExecutionSqlSelectionSchema.parse(executionSql);
-  query.set('includeExecutableSql', '1');
+  if (selection.previewLimit == null) query.set('includeExecutableSql', '1');
+  else query.set('previewLimit', String(selection.previewLimit));
   if (selection.expectedProjectRevision != null)
     query.set('expectedProjectRevision', selection.expectedProjectRevision);
 }
@@ -87,6 +88,10 @@ function assertSelectedSqlReceipt(
   selection: DbtSelectedModelExecutionSqlSelection | undefined
 ): void {
   if (selection == null) return;
+  if (selection.previewLimit != null) {
+    assertSelectedRows(analysis, selection);
+    return;
+  }
   const sql = analysis.executionSql;
   if (sql == null)
     throw new Error('AnalyzeSelectedDbtModel did not return requested executable SQL.');
@@ -95,6 +100,17 @@ function assertSelectedSqlReceipt(
     facts.push([sql.projectRevisionSha256, selection.expectedProjectRevision]);
   if (facts.some(([actual, expected]) => actual !== expected))
     throw new Error('AnalyzeSelectedDbtModel returned a changed executable SQL observation.');
+}
+
+function assertSelectedRows(
+  analysis: DbtSelectedModelAnalysis,
+  selection: DbtSelectedModelExecutionSqlSelection
+): void {
+  if (selection.previewLimit !== analysis.preview?.limit)
+    throw new Error('AnalyzeSelectedDbtModel returned a different row preview limit.');
+  const revision = selection.expectedProjectRevision;
+  if (revision != null && revision !== analysis.projectRevision.contentSetSha256)
+    throw new Error('AnalyzeSelectedDbtModel returned a changed row preview revision.');
 }
 
 export function createApiDbtSelectedModelAnalysisQueryPort(

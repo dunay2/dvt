@@ -1,8 +1,8 @@
 /** Bind selected file-model references through the existing native analyzer and authority policy. */
-import { readWorkspaceDbtModelReference, CompileGraphDbtModelsRequestSchema } from '@dvt/contracts';
+import { readWorkspaceDbtModelReference } from '@dvt/contracts';
 
 import { AUTHORIZATION_ACTION } from '../ports/accessDecision.js';
-import type { DbtModelOutputTarget, IDbtModelOutputTypes } from '../ports/dbtModelOutputTypes.js';
+import type { IDbtModelOutputTypes } from '../ports/dbtModelOutputTypes.js';
 import {
   DbtModelProducerAccessDeniedError,
   type IDbtModelProducerResolver,
@@ -13,6 +13,7 @@ import type { WorkspaceStorageScope } from '../ports/workspaceFiles.js';
 
 import type { AuthorizeCommandScopeService } from './authorizeCommandScopeService.js';
 import type { CanvasAuthoringAuthorityPolicy } from './canvasAuthoringAuthorityPolicy.js';
+import { compileDbtFileModels } from './dbtFileModelCompilation.js';
 import {
   publishDbtModelOccurrences,
   type DbtModelOccurrence,
@@ -93,45 +94,15 @@ export class ResolveDbtModelProducers implements IDbtModelProducerResolver {
     }>
   ): Promise<void> {
     const { scope, canvasId, group, results } = args;
-    const binding = await this.deps.authorityPolicy.resolve({ ...scope, canvasId });
-    if (binding.authority.kind !== 'dbt-project-files')
-      throw new Error('File-model authority is unavailable.');
     const selectors = [...new Set(group.map(({ reference }) => reference.uniqueId))].sort();
-    CompileGraphDbtModelsRequestSchema.parse({ canvasId, selectors });
-    const analysis = await this.deps.analyzer.analyze({
-      scope,
-      projectRoot: binding.authority.projectRoot,
-      operation: {
-        kind: 'compile',
-        selectors: selectors.map((uniqueId) => uniqueId.slice('model.'.length)),
-      },
-    });
-    let verifiedTarget: DbtModelOutputTarget | undefined;
-    const projection = await this.deps.projectGraph.projectValidatedAnalysis(
-      {
-        scope,
-        canvasId,
-        onVerifiedTarget: (target) => {
-          verifiedTarget = target;
-        },
-      },
-      { scope, analysis }
-    );
-    const target = projection.executionTarget;
-    const currentPublication = analysis.status === 'valid' && projection.freshness === 'fresh';
-    const previewable = currentPublication && projection.capabilities.canPreview;
-    if (!previewable || target?.connectionRef.provider !== 'postgres')
-      throw new Error('A current PostgreSQL model publication is required.');
+    const compiled = await compileDbtFileModels(this.deps, scope, canvasId, selectors);
     for (const uniqueId of selectors) {
       await publishDbtModelOccurrences({
         uniqueId,
         occurrences: group.filter(({ reference }) => reference.uniqueId === uniqueId),
-        analysis,
-        projection,
-        verifiedTarget,
+        ...compiled,
         outputTypes: this.deps.outputTypes,
         results,
-        connection: target.connectionRef,
       });
     }
   }

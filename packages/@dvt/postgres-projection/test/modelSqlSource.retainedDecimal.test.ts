@@ -113,7 +113,7 @@ describe('retained producer decimal compilation', () => {
     }
   );
 
-  it('keeps physical Read type admission exact', () => {
+  it('recovers missing physical Read types and rejects changes to known types', () => {
     const physical = modelSqlContext().inputs[1]!;
     const input = {
       ...physical,
@@ -130,6 +130,19 @@ describe('retained producer decimal compilation', () => {
         column.name === 'amount' ? { ...column, type: decimal() } : column
       ),
     };
-    expect(() => compileModelSqlSource(query, { currentDocument, inputs: [current] })).toThrow();
+    const recovered = compileModelSqlSource(query, { currentDocument, inputs: [current] }).document;
+    const retainedRead = firstRead(recovered);
+    const schema = deriveSubstraitSchemas(recovered).schemas.get(retainedRead.binding.relationId)!;
+    expect(schema[1]!.type).toEqual(decimal());
+    const changed = {
+      ...current,
+      retainedRead,
+      columns: current.columns.map((column) =>
+        column.name === 'amount' ? { ...column, type: decimal(14) } : column
+      ),
+    };
+    expect(() =>
+      compileModelSqlSource(query, { currentDocument: recovered, inputs: [changed] })
+    ).toThrow();
   });
 });
