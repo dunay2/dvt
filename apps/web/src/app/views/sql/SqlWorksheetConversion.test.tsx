@@ -146,11 +146,11 @@ it.each([baseFile, { ...document, contentSha256: '0'.repeat(64) }])(
 it('retains the selected model name when comparing destinations without submitting either form', async () => {
   const { read, create } = await setup();
   act(() => screen.getByRole('radio', { name: 'Active Canvas' }).click());
-  act(() =>
+  act(() => {
     fireEvent.change(screen.getByRole('textbox', { name: 'Model name' }), {
       target: { value: 'quarter' },
-    })
-  );
+    });
+  });
   act(() => screen.getByRole('radio', { name: 'dbt project file' }).click());
   await waitForReactQuery(() => read.mock.calls.length > 0);
   expect((screen.getByRole('textbox', { name: 'Model name' }) as HTMLInputElement).value).toBe(
