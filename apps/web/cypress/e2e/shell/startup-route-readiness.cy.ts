@@ -10,31 +10,57 @@ import {
 
 const tabSizes = ['16x16', '32x32', '48x48'];
 
-function relativeLuminance(context: CanvasRenderingContext2D, color: string): number {
-  context.fillStyle = color;
-  context.fillRect(0, 0, 1, 1);
-  const rgba = context.getImageData(0, 0, 1, 1).data;
-  const [red, green, blue] = Array.from(rgba.slice(0, 3), (channel) => {
+function relativeLuminance(red: number, green: number, blue: number): number {
+  const [linearRed, linearGreen, linearBlue] = [red, green, blue].map((channel) => {
     const srgb = channel / 255;
     return srgb <= 0.04045 ? srgb / 12.92 : ((srgb + 0.055) / 1.055) ** 2.4;
   });
-  return red! * 0.2126 + green! * 0.7152 + blue! * 0.0722;
+  return linearRed! * 0.2126 + linearGreen! * 0.7152 + linearBlue! * 0.0722;
 }
 
-function assertRavenMarkContrast(mark: HTMLElement, surface: HTMLElement): void {
+function measureRavenContrastArea(
+  mark: HTMLElement,
+  surface: HTMLElement,
+  style: CSSStyleDeclaration,
+  artwork: HTMLImageElement
+): number {
+  const canvas = mark.ownerDocument.createElement('canvas');
+  const { width, height } = mark.getBoundingClientRect();
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext('2d')!;
+  context.fillStyle = surface.ownerDocument.defaultView!.getComputedStyle(surface).backgroundColor;
+  context.fillRect(0, 0, width, height);
+  const background = context.getImageData(0, 0, 1, 1).data;
+  const base = relativeLuminance(background[0]!, background[1]!, background[2]!);
+  const size = width * (Number.parseFloat(style.backgroundSize) / 100);
+  const top = (height - size) * (Number.parseFloat(style.backgroundPositionY) / 100);
+  context.globalCompositeOperation = 'screen';
+  context.drawImage(artwork, (width - size) / 2, top, size, size);
+  const pixels = context.getImageData(0, 0, width, height).data;
+  let contrasting = 0;
+  for (let i = 0; i < pixels.length; i += 4) {
+    const luminance = relativeLuminance(pixels[i]!, pixels[i + 1]!, pixels[i + 2]!);
+    if ((luminance + 0.05) / (base + 0.05) >= 4.5) contrasting += 1;
+  }
+  return contrasting / (pixels.length / 4);
+}
+
+async function assertOriginalRavenMark(mark: HTMLElement, surface: HTMLElement): Promise<void> {
   const { ownerDocument } = mark;
   const window = ownerDocument.defaultView!;
   const markStyle = window.getComputedStyle(mark);
-  expect(markStyle.maskImage).to.include('/favicon/raven-mark.png');
-  expect(markStyle.maskImage).to.include('radial-gradient');
-  expect(markStyle.maskComposite).to.include('intersect');
+  expect(markStyle.backgroundImage).to.include('/favicon/raven-mark.png');
+  expect(markStyle.mixBlendMode).to.equal('screen');
+  expect(markStyle.maskImage).to.equal('none');
   expect(markStyle.transform, 'Raven faces left').to.equal('matrix(-1, 0, 0, 1, 0, 0)');
-  const context = ownerDocument.createElement('canvas').getContext('2d')!;
-  const foreground = relativeLuminance(context, markStyle.backgroundColor);
-  const background = relativeLuminance(context, window.getComputedStyle(surface).backgroundColor);
-  const contrast =
-    (Math.max(foreground, background) + 0.05) / (Math.min(foreground, background) + 0.05);
-  expect(contrast, 'Raven mark contrast against its rendered surface').to.be.at.least(4.5);
+  const artwork = new window.Image();
+  artwork.src = '/favicon/raven-mark.png';
+  await artwork.decode();
+  expect(
+    measureRavenContrastArea(mark, surface, markStyle, artwork),
+    'area with 4.5:1 contrast'
+  ).to.be.greaterThan(0.25);
 }
 
 function assertRavenIco(url: string): void {
@@ -102,7 +128,7 @@ describe('Startup route readiness', () => {
 
     assertRavenIco('/favicon/favicon.ico');
     assertRavenIco('/favicon/favicon-dark.ico');
-    assertRavenPng('raven-mark.png', 64);
+    assertRavenPng('raven-mark.png', 256);
   });
 
   it('serves the declared Raven install sizes as PNG images', () => {
@@ -137,10 +163,11 @@ describe('Startup route readiness', () => {
     const releaseCapabilities = visitCanvasWithPendingCapabilities();
 
     cy.get('#app-loading-screen').should('be.visible');
-    cy.get('#app-loading-logo').should(($mark) => {
+    cy.get('#app-loading-logo').then(($mark) => {
       const mark = $mark[0]!;
-      assertRavenMarkContrast(mark, mark.closest<HTMLElement>('#app-loading-status')!);
+      return assertOriginalRavenMark(mark, mark.closest<HTMLElement>('#app-loading-status')!);
     });
+    cy.get('#app-loading-status').screenshot('raven-original-startup');
     cy.get('#app-loading-screen').should('not.have.attr', 'data-state', 'complete');
     cy.contains('Preparing initial route').should('be.visible');
     cy.contains(/2\/5 startup checks settled|2\/5 comprobaciones de arranque resueltas/).should(
@@ -157,11 +184,12 @@ describe('Startup route readiness', () => {
 
     waitForE2eApiCall('/workspace/graph/draft', 'GET');
     cy.contains('Sales canvas').should('be.visible');
-    cy.get('[data-slot="shell-brand-identity"] .raven-brand-mark').should(($mark) => {
+    cy.get('[data-slot="shell-brand-identity"] .raven-brand-mark').then(($mark) => {
       const mark = $mark[0]!;
       const bar = mark.closest<HTMLElement>('[data-slot="shell-top-bar"]')!;
-      assertRavenMarkContrast(mark, bar);
+      return assertOriginalRavenMark(mark, bar);
     });
+    cy.get('[data-slot="shell-top-bar"]').screenshot('raven-original-header');
     cy.get('#app-loading-screen').should('have.attr', 'data-state', 'complete');
     cy.get('#app-loading-screen').should('not.be.visible');
   });
