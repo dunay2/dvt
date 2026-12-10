@@ -101,29 +101,54 @@ function assertContextSelectorAndDirectNavigation(): void {
 
 function assertAboutDialogKeyboardReturn(): void {
   // About owns a real dialog and returns keyboard focus to its visible trigger.
+  const about = '[data-slot="shell-about-dialog"]';
   cy.get('[data-slot="shell-about-command"]')
     .should('be.visible')
     .and('have.attr', 'aria-label', 'Acerca de Raven')
     .focus();
   pressNativeKey('Enter');
-  cy.get('[data-slot="shell-about-dialog"]')
+  cy.get(about)
     .should('be.visible')
     .and('contain.text', 'Acerca de Raven')
     .and('contain.text', 'Versión');
-  cy.get('[data-slot="shell-about-dialog"] time').should(($timestamp) => {
-    expect($timestamp.attr('datetime')).to.match(/T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u);
-    expect($timestamp.text()).to.match(/\d{2}:\d{2}:\d{2}\.\d{3} UTC$/u);
-  });
-  assertNoSeriousAccessibilityViolations('[data-slot="shell-about-dialog"]');
+  cy.get(about)
+    .find('time')
+    .should(($timestamp) => {
+      expect($timestamp.attr('datetime')).to.match(/T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u);
+      expect($timestamp.text()).to.match(/\d{2}:\d{2}:\d{2}\.\d{3} UTC$/u);
+    });
+  assertAboutDialogAppearance(about);
+  assertNoSeriousAccessibilityViolations(about);
   pressNativeKey('Escape');
-  cy.get('[data-slot="shell-about-dialog"]').should('not.exist');
+  cy.get(about).should('not.exist');
   cy.get('[data-slot="shell-about-command"]').should('be.focused');
   cy.press(Cypress.Keyboard.Keys.SPACE);
-  cy.get('[data-slot="shell-about-dialog"]').should('be.visible').find('button').last().click();
-  cy.get('[data-slot="shell-about-dialog"]').should('not.exist');
+  cy.get(about).should('be.visible').find('button').last().click();
+  cy.get(about).should('not.exist');
   cy.get('[data-slot="shell-about-command"]').should('be.focused');
   cy.get('[data-slot="shell-menu-workspace-context"]').should('not.exist');
   cy.contains('Contexto Git').should('not.exist');
+}
+
+function assertAboutDialogAppearance(about: string): void {
+  cy.get(about).invoke('css', 'background-image').should('include', 'linear-gradient');
+  cy.get(about)
+    .find('.raven-brand-mark')
+    .should('be.visible')
+    .invoke('css', 'background-image')
+    .should('include', '/favicon/raven-mark.png');
+  cy.get(about)
+    .find('dl > div')
+    .each(($row) => {
+      expect($row.css('border-block-start-width')).to.equal('0px');
+    });
+  cy.get(about).screenshot('raven-about');
+  cy.viewport(328, 620);
+  cy.get(about).should(([$dialog]) => {
+    expect($dialog!.scrollWidth).to.be.at.most($dialog!.clientWidth);
+  });
+  cy.get(about).screenshot('raven-about-narrow');
+  cy.viewport(Cypress.config('viewportWidth'), Cypress.config('viewportHeight'));
 }
 
 function assertEmptyProjectCodeAndImportEntry(): void {
