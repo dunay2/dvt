@@ -114,6 +114,8 @@ describe('Canvas dbt Model card', () => {
 
     cy.get(model).should('be.visible');
     cy.get('.react-flow__controls-fitview').click();
+    cy.get('.react-flow__controls-zoomin').click().click();
+    cy.get('[data-testid="canvas-viewport"]:visible').should('not.have.attr', 'data-overview');
     cy.get(model)
       .find('[data-slot="graph-node-input-resources"]')
       .should('contain.text', 'card_dbt.orders');
