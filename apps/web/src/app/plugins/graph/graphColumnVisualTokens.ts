@@ -11,8 +11,8 @@ export const graphNodeColumnClasses = {
   shell: 'mt-2 border-t border-(--border-default) pt-2',
   toggle:
     'flex w-full items-center justify-between text-[length:var(--text-meta)] leading-(--text-meta-line-height) text-(--text-muted) transition-colors hover:text-(--text-strong)',
-  toggleLabel: 'flex items-center gap-1',
-  toggleIcon: 'size-3',
+  toggleLabel: 'flex min-w-0 items-center gap-1',
+  toggleIcon: 'size-3 shrink-0',
   disclosure: 'mt-2',
   list: 'space-y-1.5',
   row: 'relative px-1 before:pointer-events-none before:absolute before:inset-x-2 before:z-10 before:h-0.5 before:rounded before:bg-(--primary) before:opacity-0 after:pointer-events-none after:absolute after:inset-1 after:z-10 after:rounded-md after:border-2 after:border-(--primary) after:bg-(--surface-selected) after:opacity-0 data-[drop-placement=before]:before:top-[-0.25rem] data-[drop-placement=after]:before:bottom-[-0.25rem] data-[drop-placement=before]:before:opacity-100 data-[drop-placement=after]:before:opacity-100 data-[drop-placement=compose]:cursor-copy data-[drop-placement=compose]:after:animate-pulse data-[drop-placement=compose]:after:opacity-100',

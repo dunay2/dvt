@@ -3,6 +3,7 @@ import type { DvtSubstraitProjectionAuthoringRejection } from '../../views/canva
 import type { GraphNodeColumnInspect } from './graphColumnInspection';
 import type { ActiveColumnPlacement } from './useGraphNodeColumnOrder';
 import type { CanvasNodeColumnTruth } from '../../components/canvas/canvasNodePresentationTruth.contract';
+import type { PluginNodeKind } from '../../types/canonical';
 
 export type GraphNodeColumnFunction = Readonly<{
   capabilityId: string;
@@ -39,6 +40,18 @@ export type GraphNodeColumn = Readonly<{
 }>;
 
 export type GraphNodeColumnPortDirection = 'source' | 'target';
+export type GraphNodeInputResource = Readonly<{
+  id: string;
+  label: string;
+  kind: PluginNodeKind;
+  columns: readonly GraphNodeColumn[];
+}>;
+
+export type GraphNodeInputResourceView = Readonly<{
+  resources: readonly GraphNodeInputResource[];
+  compaction?: Readonly<{ active: boolean; toggle: () => void }>;
+}>;
+
 export type GraphNodeInputMapping = Readonly<{
   source: Readonly<{ nodeId: string; columnId: string }>;
   target: Readonly<{ nodeId: string; inputId?: string }>;
@@ -94,6 +107,8 @@ export type GraphNodeColumnSectionProps = Readonly<{
   onColumnInspect?: GraphNodeColumnInspect;
   columns: readonly GraphNodeColumn[];
   inputColumns?: readonly GraphNodeColumn[];
+  inputResources?: GraphNodeInputResourceView;
+  resource?: Pick<GraphNodeInputResource, 'label' | 'kind'>;
   outputState?: CanvasNodeColumnTruth['state'];
   view?: 'input' | 'output';
   onViewChange?: (view: 'input' | 'output') => void;

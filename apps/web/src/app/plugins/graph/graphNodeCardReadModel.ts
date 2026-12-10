@@ -4,7 +4,7 @@ import type { CanonicalNode } from '../../types/canonical';
 import type { NodeRendererProps } from '../contracts/NodeRendering';
 import { resolveNodeKindRegistration } from '../nodeTypeRegistry';
 import { defaultGraphNodeCardStrategy } from './defaultGraphNodeCardStrategy';
-import type { GraphNodeColumn } from './graphNodeColumnContracts';
+import type { GraphNodeColumn, GraphNodeInputResourceView } from './graphNodeColumnContracts';
 import { resolveGraphNodeColumnInteractionProps } from './graphNodeColumnInteractionProps';
 import type {
   GraphNodeCardReadModel,
@@ -43,43 +43,27 @@ export function buildGraphNodeCardReadModel(
   ).build(node, data);
 }
 
-export function projectGraphNodeCardViewProps(
-  props: Readonly<NodeRendererProps>
-): GraphNodeCardViewProps {
-  const { node, selected, hovered, overlayDecoration, graphNodeCardStrategies, data } = props;
-  const kindMeta = resolveNodeKindRegistration(node.kind);
-  const overlayStyle: NonNullable<GraphNodeCardViewProps['overlayStyle']> = {};
-  if (overlayDecoration?.borderColor) {
-    overlayStyle.borderColor = overlayDecoration.borderColor;
-  }
-  if (overlayDecoration?.backgroundColor) {
-    overlayStyle.backgroundColor = overlayDecoration.backgroundColor;
-  }
+function cardColumns({ node, data }: Readonly<NodeRendererProps>): readonly GraphNodeColumn[] {
+  if (Array.isArray(data.columns)) return data.columns as readonly GraphNodeColumn[];
+  const columns = node.metadata?.columns;
+  return Array.isArray(columns) ? (columns as readonly GraphNodeColumn[]) : [];
+}
 
-  const columns = (
-    Array.isArray(data.columns)
-      ? data.columns
-      : Array.isArray(node.metadata?.columns)
-        ? node.metadata.columns
-        : []
-  ) as readonly GraphNodeColumn[];
+function projectCardColumnSection(
+  props: Readonly<NodeRendererProps>,
+  supportsColumns: boolean
+): GraphNodeCardViewProps['columnSection'] {
+  const { node, data } = props;
+  if (data.showColumns !== true) return null;
+  const roleSupportsColumns = node.role === 'input' || node.role === 'transform';
+  if (!supportsColumns && !roleSupportsColumns) return null;
+  const columns = cardColumns(props);
+  const inputResources = data.inputResources as GraphNodeInputResourceView | undefined;
   const columnInteractionProps = resolveGraphNodeColumnInteractionProps({
     nodeId: node.id,
     nodeRole: node.role,
     data,
   });
-  const tags = Array.isArray(data.displayTags)
-    ? data.displayTags.filter(
-        (tag): tag is Readonly<{ value: string; label: string }> =>
-          typeof tag === 'object' &&
-          tag != null &&
-          typeof (tag as { value?: unknown }).value === 'string' &&
-          typeof (tag as { label?: unknown }).label === 'string'
-      )
-    : node.tags.map((tag) => ({ value: tag, label: tag }));
-  const inspectNode = data.onInspectNode;
-  const changeIcon = data.onChangeModelIcon;
-  const openOperationalDetails = data.onOpenOperationalDetails;
   const {
     columnPortDirections,
     columnDisclosureExpanded,
@@ -87,13 +71,70 @@ export function projectGraphNodeCardViewProps(
     onAutomapColumns,
     ...columnProps
   } = columnInteractionProps;
-  const showColumns =
-    data.showColumns === true &&
-    (columns.length > 0 ||
-      columnProps.expressionInputs.length > 0 ||
-      columnProps.inputColumns != null) &&
-    (kindMeta.supportsColumns || node.role === 'input' || node.role === 'transform');
+  if (columns.length === 0 && columnProps.expressionInputs.length === 0) {
+    if (inputResources == null && columnProps.inputColumns == null) return null;
+  }
+  return {
+    ...columnProps,
+    inputResources,
+    columns,
+    outputState: isCanvasNodePresentationTruth(data.presentationTruth)
+      ? data.presentationTruth.columns.state
+      : undefined,
+    portDirections: columnPortDirections,
+    expanded: columnDisclosureExpanded,
+    onDisclosureChange:
+      onColumnDisclosureChange == null
+        ? undefined
+        : (expanded) => onColumnDisclosureChange(node.id, expanded),
+    onAutomap: onAutomapColumns == null ? undefined : () => onAutomapColumns(node.id, columns),
+  };
+}
 
+function isDisplayTag(tag: unknown): tag is Readonly<{ value: string; label: string }> {
+  if (tag == null || typeof tag !== 'object') return false;
+  return (
+    typeof Reflect.get(tag, 'value') === 'string' && typeof Reflect.get(tag, 'label') === 'string'
+  );
+}
+
+function projectCardActions({
+  node,
+  data,
+}: Readonly<NodeRendererProps>): Pick<
+  GraphNodeCardViewProps,
+  | 'onOpenCode'
+  | 'onChangeModelIcon'
+  | 'onSelectTag'
+  | 'getSelectTagLabel'
+  | 'onOpenOperationalDetails'
+> {
+  const { onInspectNode, onChangeModelIcon, onOpenOperationalDetails } = data;
+  return {
+    onChangeModelIcon:
+      typeof onChangeModelIcon === 'function'
+        ? (value) => onChangeModelIcon(node.id, value)
+        : undefined,
+    ...resolveGraphNodeTagActionProps(data),
+    onOpenCode:
+      data.canOpenNodeCode !== false && typeof onInspectNode === 'function'
+        ? () => onInspectNode(node.id, 'code')
+        : undefined,
+    onOpenOperationalDetails:
+      typeof onOpenOperationalDetails === 'function'
+        ? (detail, anchorElement) => onOpenOperationalDetails(detail, anchorElement)
+        : undefined,
+  };
+}
+
+export function projectGraphNodeCardViewProps(
+  props: Readonly<NodeRendererProps>
+): GraphNodeCardViewProps {
+  const { node, selected, hovered, overlayDecoration, graphNodeCardStrategies, data } = props;
+  const kindMeta = resolveNodeKindRegistration(node.kind);
+  const tags = Array.isArray(data.displayTags)
+    ? data.displayTags.filter(isDisplayTag)
+    : node.tags.map((tag) => ({ value: tag, label: tag }));
   return {
     cardModel: buildGraphNodeCardReadModel(node, data, graphNodeCardStrategies),
     showOperationalMetrics: data.showOperationalMetrics === true,
@@ -105,40 +146,25 @@ export function projectGraphNodeCardViewProps(
         : undefined,
     materializationControl: readGraphNodeMaterializationControl(data.materializationControl),
     tags,
-    columnSection: showColumns
-      ? {
-          ...columnProps,
-          columns,
-          outputState: isCanvasNodePresentationTruth(data.presentationTruth)
-            ? data.presentationTruth.columns.state
-            : undefined,
-          portDirections: columnPortDirections,
-          expanded: columnDisclosureExpanded,
-          onDisclosureChange:
-            onColumnDisclosureChange == null
-              ? undefined
-              : (expanded) => onColumnDisclosureChange(node.id, expanded),
-          onAutomap:
-            onAutomapColumns == null ? undefined : () => onAutomapColumns(node.id, columns),
-        }
-      : null,
+    columnSection: projectCardColumnSection(props, kindMeta.supportsColumns),
     icon: kindMeta.icon,
     modelIdentity: resolveCanvasModelIdentity(node) ?? undefined,
-    onChangeModelIcon:
-      typeof changeIcon === 'function' ? (value) => changeIcon(node.id, value) : undefined,
     borderClass: kindMeta.borderClass,
     selected,
     hovered,
-    dimmed: overlayDecoration?.dimmed ?? false,
+    ...projectCardOverlay(overlayDecoration),
+    ...projectCardActions(props),
+  };
+}
+
+function projectCardOverlay(
+  overlay: NodeRendererProps['overlayDecoration']
+): Pick<GraphNodeCardViewProps, 'dimmed' | 'overlayStyle'> {
+  const overlayStyle: NonNullable<GraphNodeCardViewProps['overlayStyle']> = {};
+  if (overlay?.borderColor) overlayStyle.borderColor = overlay.borderColor;
+  if (overlay?.backgroundColor) overlayStyle.backgroundColor = overlay.backgroundColor;
+  return {
+    dimmed: overlay?.dimmed ?? false,
     ...(Object.keys(overlayStyle).length > 0 ? { overlayStyle } : {}),
-    ...resolveGraphNodeTagActionProps(data),
-    onOpenCode:
-      data.canOpenNodeCode !== false && typeof inspectNode === 'function'
-        ? () => inspectNode(node.id, 'code')
-        : undefined,
-    onOpenOperationalDetails:
-      typeof openOperationalDetails === 'function'
-        ? (detail, anchorElement) => openOperationalDetails(detail, anchorElement)
-        : undefined,
   };
 }

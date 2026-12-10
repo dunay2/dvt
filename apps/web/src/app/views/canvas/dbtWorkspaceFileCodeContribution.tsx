@@ -1,5 +1,5 @@
 /** Owned concern: adapt a file-backed dbt node to the shared Properties Code contribution port. */
-import type { RefObject } from 'react';
+import type { ReactElement, RefObject } from 'react';
 import {
   readWorkspaceDbtModelReference,
   type DbtProjectGraphProjection,
@@ -15,6 +15,7 @@ import {
 } from '../code/WorkspaceFileCodeEditor';
 import type { CanvasNodeWorkbenchContribution } from './canvasNodeWorkbenchContribution';
 import { hasDbtCompatibilityMetadata } from './canvasDbtAuthoringModel';
+import { isExternalDbtResource } from './canvasWorkspaceFilePath';
 import { resolveDbtProjectWorkspaceFilePath } from '../code/codeViewFileSelection';
 import { useWorkspaceDbtProjectContext } from '../code/useWorkspaceDbtProjectContext';
 import { resolveCodeViewCopy } from '../code/codeViewCopy';
@@ -67,6 +68,21 @@ type BuildDbtWorkspaceFileCodeContributionsOptions = Readonly<{
   ) => Promise<CodeWorkingTreeReconciliationOutcome>;
 }>;
 
+function fileCodeContribution(
+  nodeId: string,
+  content: ReactElement
+): readonly CanvasNodeWorkbenchContribution[] {
+  return [
+    {
+      id: 'dbt-workspace-file-code-editor',
+      nodeId,
+      sectionId: 'code',
+      placement: 'before-body',
+      content,
+    },
+  ];
+}
+
 export function buildDbtWorkspaceFileCodeContributions({
   node,
   projectRoot,
@@ -75,63 +91,33 @@ export function buildDbtWorkspaceFileCodeContributions({
   dbtProject,
   graphOwnedPaths,
 }: BuildDbtWorkspaceFileCodeContributionsOptions): readonly CanvasNodeWorkbenchContribution[] {
-  if (node == null) return [];
-  const visualEditability = node?.metadata?.visualEditability;
-  const isExternalPackage =
-    typeof visualEditability === 'object' &&
-    visualEditability !== null &&
-    'reasons' in visualEditability &&
-    Array.isArray(visualEditability.reasons) &&
-    visualEditability.reasons.includes('external_package');
+  if (node == null || isExternalDbtResource(node.metadata)) return [];
   const fileReference = readWorkspaceDbtModelReference(node);
-  if (
-    (!hasDbtCompatibilityMetadata(node) && fileReference == null) ||
-    (fileReference == null && node.path == null) ||
-    isExternalPackage
-  ) {
-    return [];
-  }
   if (fileReference != null)
-    return [
-      {
-        id: 'dbt-workspace-file-code-editor',
-        nodeId: node.id,
-        sectionId: 'code',
-        placement: 'before-body',
-        content: (
-          <ReferencedModelCode
-            key={`${node.id}:${fileReference.canvasId}:${fileReference.uniqueId}`}
-            reference={fileReference}
-            graphOwnedPaths={graphOwnedPaths}
-          />
-        ),
-      },
-    ];
-  const workspaceFilePath =
-    projectRoot == null || node.path == null
-      ? undefined
-      : resolveDbtProjectWorkspaceFilePath(projectRoot, node.path);
-  if (workspaceFilePath == null) return [];
+    return fileCodeContribution(
+      node.id,
+      <ReferencedModelCode
+        key={`${node.id}:${fileReference.canvasId}:${fileReference.uniqueId}`}
+        reference={fileReference}
+        graphOwnedPaths={graphOwnedPaths}
+      />
+    );
+  if (!hasDbtCompatibilityMetadata(node)) return [];
+  if (projectRoot == null || node.path == null) return [];
+  const workspaceFilePath = resolveDbtProjectWorkspaceFilePath(projectRoot, node.path);
 
-  return [
-    {
-      id: 'dbt-workspace-file-code-editor',
-      nodeId: node.id,
-      sectionId: 'code',
-      placement: 'before-body',
-      content: (
-        <WorkspaceFileCodeEditor
-          access="read-only"
-          key={`${node.id}:${workspaceFilePath}`}
-          ref={editorRef}
-          authority="dbt-project-files"
-          className="min-h-[30rem]"
-          path={workspaceFilePath}
-          reconcilePersistedFile={reconcilePersistedFile}
-          dbtProject={dbtProject}
-          graphOwnedPaths={graphOwnedPaths}
-        />
-      ),
-    },
-  ];
+  return fileCodeContribution(
+    node.id,
+    <WorkspaceFileCodeEditor
+      access="read-only"
+      key={`${node.id}:${workspaceFilePath}`}
+      ref={editorRef}
+      authority="dbt-project-files"
+      className="min-h-[30rem]"
+      path={workspaceFilePath}
+      reconcilePersistedFile={reconcilePersistedFile}
+      dbtProject={dbtProject}
+      graphOwnedPaths={graphOwnedPaths}
+    />
+  );
 }
