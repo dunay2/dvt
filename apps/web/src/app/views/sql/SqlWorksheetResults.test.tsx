@@ -6,6 +6,7 @@ import { fireEvent, within } from '@testing-library/dom';
 import { WorkspaceSqlExecutionSchema } from '@dvt/contracts';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { SqlWorksheetResults } from './SqlWorksheetResults';
+import { SqlWorksheetExecutionDetails } from './SqlWorksheetExecutionDetails';
 import { buildSqlWorksheetTestResponse } from './sqlWorksheet.test-fixtures';
 import { resolveSqlWorksheetCopy } from './sqlWorksheetCopy';
 
@@ -32,19 +33,28 @@ function render(overrides: Partial<Parameters<typeof SqlWorksheetResults>[0]> = 
     stale: false,
     failure: null,
     copy: resolveSqlWorksheetCopy('en'),
-    detailsLocale: 'en',
     ...overrides,
   };
-  act(() => root.render(<SqlWorksheetResults {...props} />));
+  const { execution } = props;
+  const executionDetails =
+    execution == null ? null : (
+      <SqlWorksheetExecutionDetails
+        execution={execution}
+        hasResult={props.result != null}
+        copy={props.copy}
+        locale="en"
+      />
+    );
+  act(() => root.render(<SqlWorksheetResults {...props} executionDetails={executionDetails} />));
 }
 
-function openDetails(name: string) {
+async function openDetails(name: string): Promise<HTMLElement> {
   const trigger = within(container).getByRole('button', { name });
-  act(() => fireEvent.click(trigger));
+  await act(() => fireEvent.click(trigger));
   return within(document.body).getByRole('dialog', { name: 'Execution details' });
 }
 
-it('shows result cells and exposes captured execution metadata on demand', () => {
+it('shows result cells and exposes captured execution metadata on demand', async () => {
   render({ stale: true });
   const view = within(container);
   expect(view.getByRole('table', { name: 'Results' })).toBeDefined();
@@ -54,13 +64,13 @@ it('shows result cells and exposes captured execution metadata on demand', () =>
   expect(
     view.getByText('The buffer or connection has changed since this execution.')
   ).toBeDefined();
-  const details = within(openDetails('Execution details'));
+  const details = within(await openDetails('Execution details'));
   expect(details.getByText('125 ms')).toBeDefined();
   expect(details.getByText('principal')).toBeDefined();
   expect(details.queryByText('Rows')).toBeNull();
 });
 
-it('hides the historical row notice until details are opened', () => {
+it('hides the historical row notice until details are opened', async () => {
   const { execution } = buildSqlWorksheetTestResponse();
   render({
     result: null,
@@ -69,7 +79,7 @@ it('hides the historical row notice until details are opened', () => {
   const view = within(container);
   expect(view.queryByRole('table')).toBeNull();
   expect(view.queryByText('Run this SQL again to see rows.')).toBeNull();
-  const details = within(openDetails('Restored query. Execution details'));
+  const details = within(await openDetails('Restored query. Execution details'));
   expect(details.getByText('Run this SQL again to see rows.')).toBeDefined();
   expect(details.getByText('The result was limited; additional rows may exist.')).toBeDefined();
   expect(details.getByText('Succeeded')).toBeDefined();

@@ -1,8 +1,8 @@
 /** Present SQL results and visible status through the existing grid. */
 import type { WorkspaceSqlExecution, WorkspaceSqlResult } from '@dvt/contracts';
+import type { ReactNode } from 'react';
 import { OperationalDrawerDataTable } from '../../components/shell/OperationalDrawerDataTable';
 import type { SqlWorksheetFailure } from '../../ports/sqlWorksheet';
-import { SqlWorksheetExecutionDetails } from './SqlWorksheetExecutionDetails';
 import type { SqlWorksheetCopy } from './sqlWorksheetCopy';
 import styles from './SqlWorksheetOutput.module.css';
 
@@ -41,7 +41,7 @@ export function SqlWorksheetResults({
   stale,
   failure,
   copy,
-  detailsLocale,
+  executionDetails,
 }: Readonly<{
   execution: WorkspaceSqlExecution | null;
   result: WorkspaceSqlResult | null;
@@ -49,7 +49,7 @@ export function SqlWorksheetResults({
   stale: boolean;
   failure: SqlWorksheetFailure | null;
   copy: SqlWorksheetCopy;
-  detailsLocale?: string;
+  executionDetails?: ReactNode;
 }>): JSX.Element {
   return (
     <section
@@ -58,17 +58,7 @@ export function SqlWorksheetResults({
       aria-busy={busy}
       data-slot="sql-worksheet-results"
     >
-      {execution != null && detailsLocale != null ? (
-        <div className={styles.resultActions}>
-          <SqlWorksheetExecutionDetails
-            key={execution.executionId}
-            execution={execution}
-            hasResult={result != null}
-            copy={copy}
-            locale={detailsLocale}
-          />
-        </div>
-      ) : null}
+      {executionDetails && <div className={styles.resultActions}>{executionDetails}</div>}
       {failure == null ? null : (
         <p role="alert" className={styles.error}>
           {failure === 'denied' ? copy.denied : copy.queryError}
