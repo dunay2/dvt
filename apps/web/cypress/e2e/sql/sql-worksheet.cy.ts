@@ -111,7 +111,20 @@ function prepareExecutions(): void {
   stubE2eApi('GET', executionPath, () => ({
     body: {
       schemaVersion: 'workspace-sql-execution-history.v1',
-      executions: execution == null ? [] : [execution],
+      executions:
+        execution == null
+          ? []
+          : [
+              execution,
+              {
+                ...execution,
+                executionId: `1795392000000-${'a'.repeat(32)}-00000000-0000-4000-8000-000000000002`,
+                sql: 'SELECT 7 AS order_id',
+                principalId: 'earlier-principal',
+                startedAt: '2026-11-24T00:00:00.000Z',
+                finishedAt: '2026-11-24T00:00:00.125Z',
+              },
+            ],
       nextCursor: null,
     },
   }));
@@ -252,6 +265,8 @@ function recoverHistory(original: HTMLElement): void {
   const panel = '[data-slot="sql-worksheet-output"][data-panel="history"]';
   expectHighlightedOutputTab(panel, 'History');
   cy.get(panel).find('ol').should('contain.text', '"raw"."orders"');
+  cy.get(panel).find('li').first().should('contain.text', 'Run by e2e-principal');
+  cy.get(panel).find('li').last().should('contain.text', 'Run by earlier-principal');
   cy.then(() => {
     expect(getE2eApiCalls(executionPath, 'GET')).to.have.length(1);
   });
@@ -259,9 +274,13 @@ function recoverHistory(original: HTMLElement): void {
     const output = $panel[0]!;
     const tab = output.querySelector('button[aria-pressed="true"]')!;
     const view = output.ownerDocument.defaultView!;
+    const [first, second] = output.querySelectorAll('li');
     expect(view.getComputedStyle(tab).fontSize).to.equal('11px');
-    expect(output.getBoundingClientRect().height).to.be.lessThan(120);
-    expect(output.querySelector('li')!.getBoundingClientRect().height).to.be.lessThan(60);
+    expect(view.getComputedStyle(first!.querySelector('pre')!).fontSize).to.equal('10px');
+    expect(view.getComputedStyle(first!).backgroundImage).to.equal('none');
+    expect(view.getComputedStyle(second!).backgroundImage).to.include('linear-gradient');
+    expect(output.getBoundingClientRect().height).to.be.lessThan(160);
+    expect(first!.getBoundingClientRect().height).to.be.lessThan(60);
   });
   cy.get(panel).screenshot('compact-sql-history');
   cy.then(() => {
