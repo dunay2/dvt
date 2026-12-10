@@ -1,69 +1,10 @@
-/** Present actual completed SQL facts and bounded rows through the existing grid. */
+/** Present SQL results and visible status through the existing grid. */
 import type { WorkspaceSqlExecution, WorkspaceSqlResult } from '@dvt/contracts';
+import type { ReactNode } from 'react';
 import { OperationalDrawerDataTable } from '../../components/shell/OperationalDrawerDataTable';
 import type { SqlWorksheetFailure } from '../../ports/sqlWorksheet';
 import type { SqlWorksheetCopy } from './sqlWorksheetCopy';
-import { formatSqlWorksheetDuration } from './sqlWorksheetCopy';
 import styles from './SqlWorksheetOutput.module.css';
-
-function SqlWorksheetExecutionFacts({
-  execution,
-  copy,
-  locale,
-  hasResult,
-}: Readonly<{
-  execution: WorkspaceSqlExecution;
-  copy: SqlWorksheetCopy;
-  locale: string;
-  hasResult: boolean;
-}>): JSX.Element {
-  const fields = [
-    [copy.status, execution.status === 'succeeded' ? copy.succeeded : copy.failed],
-    [copy.connection, execution.connectionName],
-    [copy.duration, formatSqlWorksheetDuration(execution.durationMs, locale)],
-    ...(hasResult ? [] : [[copy.rows, String(execution.rowCount)]]),
-    [copy.startedAt, new Date(execution.startedAt).toLocaleString(locale)],
-  ];
-  return (
-    <div className={styles.executionFacts}>
-      <dl className={styles.facts}>
-        {fields.map(([label, value]) => (
-          <div key={label}>
-            <dt>{label}</dt>
-            <dd>{value}</dd>
-          </div>
-        ))}
-      </dl>
-      <details className={styles.metadata}>
-        <summary>{copy.metadata}</summary>
-        <dl className={styles.facts}>
-          <div>
-            <dt>{copy.executionId}</dt>
-            <dd>{execution.executionId}</dd>
-          </div>
-          <div>
-            <dt>{copy.principal}</dt>
-            <dd>{execution.principalId}</dd>
-          </div>
-          <div>
-            <dt>{copy.connection}</dt>
-            <dd>
-              {execution.connectionRef.connectionId} ({execution.connectionRef.provider})
-            </dd>
-          </div>
-          <div>
-            <dt>{copy.rowLimit}</dt>
-            <dd>{execution.limit}</dd>
-          </div>
-          <div>
-            <dt>{copy.finishedAt}</dt>
-            <dd>{new Date(execution.finishedAt).toLocaleString(locale)}</dd>
-          </div>
-        </dl>
-      </details>
-    </div>
-  );
-}
 
 function SqlWorksheetResultBody({
   execution,
@@ -73,7 +14,7 @@ function SqlWorksheetResultBody({
   execution: WorkspaceSqlExecution;
   result: WorkspaceSqlResult | null;
   copy: SqlWorksheetCopy;
-}>): JSX.Element {
+}>): JSX.Element | null {
   if (execution.status === 'failed') {
     return (
       <p role="alert" className={styles.error}>
@@ -81,14 +22,7 @@ function SqlWorksheetResultBody({
       </p>
     );
   }
-  if (result == null) {
-    return (
-      <>
-        <p className={styles.message}>{copy.historyRows}</p>
-        {execution.truncated ? <p className={styles.message}>{copy.truncated}</p> : null}
-      </>
-    );
-  }
+  if (result == null) return null;
   return (
     <OperationalDrawerDataTable
       caption={copy.results}
@@ -107,7 +41,7 @@ export function SqlWorksheetResults({
   stale,
   failure,
   copy,
-  locale,
+  executionDetails,
 }: Readonly<{
   execution: WorkspaceSqlExecution | null;
   result: WorkspaceSqlResult | null;
@@ -115,7 +49,7 @@ export function SqlWorksheetResults({
   stale: boolean;
   failure: SqlWorksheetFailure | null;
   copy: SqlWorksheetCopy;
-  locale: string;
+  executionDetails?: ReactNode;
 }>): JSX.Element {
   return (
     <section
@@ -124,30 +58,24 @@ export function SqlWorksheetResults({
       aria-busy={busy}
       data-slot="sql-worksheet-results"
     >
+      {executionDetails && <div className={styles.resultActions}>{executionDetails}</div>}
       {failure == null ? null : (
         <p role="alert" className={styles.error}>
           {failure === 'denied' ? copy.denied : copy.queryError}
         </p>
       )}
-      {execution == null ? (
+      {execution == null && failure == null ? (
         <p role="status" className={styles.message}>
           {busy ? copy.running : copy.emptyResults}
         </p>
-      ) : (
-        <>
-          <SqlWorksheetExecutionFacts
-            execution={execution}
-            copy={copy}
-            locale={locale}
-            hasResult={result != null}
-          />
-          {stale ? (
-            <p role="status" className={styles.message}>
-              {copy.staleResults}
-            </p>
-          ) : null}
-          <SqlWorksheetResultBody execution={execution} result={result} copy={copy} />
-        </>
+      ) : null}
+      {stale ? (
+        <p role="status" className={styles.message}>
+          {copy.staleResults}
+        </p>
+      ) : null}
+      {execution == null ? null : (
+        <SqlWorksheetResultBody execution={execution} result={result} copy={copy} />
       )}
     </section>
   );

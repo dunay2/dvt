@@ -9,7 +9,7 @@
   overflow: hidden;
   border-top: 1px solid var(--border-subtle);
 }
-.panel[data-panel='history'] {
+.panel[data-fit='true'] {
   flex-basis: auto;
   min-height: 0;
   max-height: 38%;
@@ -23,7 +23,8 @@
   border-bottom: 1px solid var(--border-subtle);
 }
 .tab,
-.control {
+.control,
+.iconControl {
   font-size: var(--text-ui-caption);
   line-height: var(--text-ui-caption-line-height);
 }
@@ -40,7 +41,8 @@
   border-bottom-color: var(--focus-ring);
   color: var(--text-strong);
 }
-.control {
+.control,
+.iconControl {
   height: calc(var(--spacing) * 7);
   padding-inline: calc(var(--spacing) * 2);
 }
@@ -49,12 +51,17 @@
   gap: var(--spacing);
   margin-inline-start: auto;
 }
-.panelActions .control {
+.resultActions {
+  display: flex;
+  justify-content: flex-end;
+  padding-inline: calc(var(--spacing) * 2);
+}
+.iconControl {
   width: calc(var(--spacing) * 7);
   padding: 0;
 }
 .results,
-.history {
+.panel[data-fit='true'] :is(.results, .history) {
   flex: 1;
   min-width: 0;
   min-height: 0;
@@ -66,9 +73,9 @@
 .message,
 .error {
   margin: 0;
-  padding: calc(var(--spacing) * 2) calc(var(--spacing) * 3);
-  font-size: var(--text-ui);
-  line-height: var(--text-ui-line-height);
+  padding: var(--spacing) calc(var(--spacing) * 3);
+  font-size: var(--text-ui-caption);
+  line-height: var(--text-ui-caption-line-height);
 }
 .message {
   color: var(--text-secondary);
@@ -76,19 +83,27 @@
 .error {
   color: var(--status-danger-text, #fda4af);
 }
-.executionFacts {
-  padding: calc(var(--spacing) * 2) calc(var(--spacing) * 3);
-  border-bottom: 1px solid var(--border-subtle);
+.metadata {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--spacing) * 2);
+  width: min(24rem, var(--radix-popover-content-available-width, 100vw));
+  max-height: var(--radix-popover-content-available-height);
+  overflow: auto;
+  padding: calc(var(--spacing) * 3);
+  font-size: var(--text-ui-caption);
+  line-height: var(--text-ui-caption-line-height);
+}
+.metadata p {
+  margin: 0;
+  color: var(--text-secondary);
 }
 .facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: calc(var(--spacing) * 2) calc(var(--spacing) * 5);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: var(--spacing) calc(var(--spacing) * 2);
   margin: 0;
-  font-size: var(--text-ui);
-}
-.facts > div {
-  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .facts dt {
   color: var(--text-secondary);
@@ -96,17 +111,6 @@
 .facts dd {
   margin: 0;
   overflow-wrap: anywhere;
-}
-.metadata {
-  margin-top: calc(var(--spacing) * 2);
-  font-size: var(--text-ui);
-}
-.metadata summary {
-  cursor: pointer;
-  color: var(--text-secondary);
-}
-.metadata[open] .facts {
-  margin-top: calc(var(--spacing) * 2);
 }
 .historyList {
   margin: 0;

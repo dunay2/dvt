@@ -1,6 +1,7 @@
 /** Results/history disclosure over existing receipts; restoration never runs the query. */
 import { PanelBottomClose, RefreshCw } from 'lucide-react';
 import { Button } from '../../components/ui/button';
+import { SqlWorksheetExecutionDetails } from './SqlWorksheetExecutionDetails';
 import { SqlWorksheetResults } from './SqlWorksheetResults';
 import { SqlWorksheetHistory } from './SqlWorksheetHistory';
 import type { SqlWorksheetCopy } from './sqlWorksheetCopy';
@@ -24,6 +25,15 @@ type Props = Readonly<{
   locale: string;
 }>;
 
+function hasStaleExecution({ execution, sql, connectionId, limit }: Props['state']): boolean {
+  if (execution == null) return false;
+  return [
+    execution.sql !== sql,
+    execution.connectionRef.connectionId !== connectionId,
+    execution.limit !== limit,
+  ].some(Boolean);
+}
+
 export function SqlWorksheetOutputPanel({
   state,
   history,
@@ -37,15 +47,13 @@ export function SqlWorksheetOutputPanel({
   if (panel == null) return null;
   const showingHistory = panel === 'history';
   const busy = state.pending != null;
-  const stale =
-    state.execution != null &&
-    [
-      state.execution.sql !== state.sql,
-      state.execution.connectionRef.connectionId !== state.connectionId,
-      state.execution.limit !== state.limit,
-    ].some(Boolean);
   return (
-    <div data-slot="sql-worksheet-output" data-panel={panel} className={styles.panel}>
+    <div
+      data-slot="sql-worksheet-output"
+      data-panel={panel}
+      data-fit={showingHistory || state.result == null}
+      className={styles.panel}
+    >
       <div className={styles.panelHeader}>
         <Button
           className={styles.tab}
@@ -63,12 +71,12 @@ export function SqlWorksheetOutputPanel({
           aria-pressed={panel === 'history'}
           onClick={() => onPanelChange('history')}
         >
-          {copy.history}
+          {copy.historyTab}
         </Button>
         <div className={styles.panelActions}>
           {showingHistory && canViewHistory ? (
             <Button
-              className={styles.control}
+              className={styles.iconControl}
               variant="ghost"
               size="sm"
               aria-label={copy.refreshHistory}
@@ -79,8 +87,17 @@ export function SqlWorksheetOutputPanel({
               <RefreshCw aria-hidden="true" />
             </Button>
           ) : null}
+          {!showingHistory && state.execution != null ? (
+            <SqlWorksheetExecutionDetails
+              key={state.execution.executionId}
+              execution={state.execution}
+              hasResult={state.result != null}
+              copy={copy}
+              locale={locale}
+            />
+          ) : null}
           <Button
-            className={styles.control}
+            className={styles.iconControl}
             variant="ghost"
             size="sm"
             aria-label={copy.closePanel}
@@ -96,10 +113,9 @@ export function SqlWorksheetOutputPanel({
           execution={state.execution}
           result={state.result}
           busy={busy}
-          stale={stale}
+          stale={hasStaleExecution(state)}
           failure={state.failure}
           copy={copy}
-          locale={locale}
         />
       ) : (
         <SqlWorksheetHistory

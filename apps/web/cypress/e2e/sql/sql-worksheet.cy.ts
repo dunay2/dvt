@@ -226,7 +226,7 @@ function dragReference(source: string): void {
 }
 
 function recoverHistory(original: HTMLElement): void {
-  cy.contains('button', 'Execution history').first().click();
+  cy.contains('button', /^History$/).click();
   const panel = '[data-slot="sql-worksheet-output"][data-panel="history"]';
   cy.get(panel).find('ol').should('contain.text', '"raw"."orders"');
   cy.get(panel).should(($panel) => {
@@ -251,9 +251,22 @@ function recoverHistory(original: HTMLElement): void {
     expect($current[0]).to.equal(original);
   });
   cy.get(`${editor} .view-lines`).should('contain.text', '"raw"."orders"');
-  cy.contains('Only execution metadata is kept in history.').should('be.visible');
+  const receipt = 'button[aria-label="Restored query. Execution details"]';
+  cy.get('[data-slot="sql-worksheet-output"][data-fit="true"]')
+    .should(($panel) => {
+      expect($panel[0]!.getBoundingClientRect().height).to.be.lessThan(50);
+    })
+    .screenshot('restored-query-toolbar');
+  cy.contains('Run this SQL again to see rows.').should('not.exist');
+  cy.get(receipt).click();
+  cy.get('[role="dialog"][aria-label="Execution details"]')
+    .should('contain.text', 'Run this SQL again to see rows.')
+    .and('contain.text', '125 ms');
+  cy.press(Cypress.Keyboard.Keys.ESC);
+  cy.focused().should('match', receipt);
   cy.then(() => {
     expect(getE2eApiCalls(executionPath, 'POST')).to.have.length(1);
+    expect(getE2eApiCalls(`${executionPath}/${executionId}`, 'GET')).to.have.length(1);
   });
 }
 
@@ -265,7 +278,7 @@ function recoverFile(original: HTMLElement): void {
     cy.get('[data-slot="code-file-version-history"]').should('be.visible');
   });
   waitForE2eApiCall('/workspace/file-history/operations%2Frecovered.sql', 'GET');
-  cy.get('body').type('{esc}');
+  cy.press(Cypress.Keyboard.Keys.ESC);
   cy.get(editor).should(($current) => {
     expect($current[0]).to.equal(original);
   });
@@ -296,9 +309,11 @@ describe('independent SQL worksheet', () => {
     cy.get(`${editor} .view-lines`).should('contain.text', '"raw"."orders"');
     cy.contains('button', 'Run query').click();
     waitForE2eApiCall(executionPath, 'POST');
-    cy.get('[data-slot="sql-worksheet-results"]')
-      .should('contain.text', '125 ms')
-      .and('contain.text', '7');
+    cy.get('[data-slot="sql-worksheet-results"]').should('contain.text', '7');
+    cy.contains('125 ms').should('not.exist');
+    cy.get('button[aria-label="Execution details"]').click();
+    cy.get('[role="dialog"][aria-label="Execution details"]').should('contain.text', '125 ms');
+    cy.press(Cypress.Keyboard.Keys.ESC);
     cy.get(editor).then(($editor) => {
       recoverHistory($editor[0]!);
       recoverFile($editor[0]!);
