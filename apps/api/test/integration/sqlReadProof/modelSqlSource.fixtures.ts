@@ -15,12 +15,14 @@ export async function createModelSqlSourceFixtures(client: Client): Promise<Mode
     VALUES (5, DATE '2025-04-28'), (6, DATE '2025-04-28'), (5, NULL),
            (0, DATE '1970-01-01'), (-1, DATE '1969-12-31'), (7, DATE '2000-02-29');
     CREATE TABLE physical.customers (customer_id int4);
+    CREATE TABLE physical.revenue (customer_id int4, day_key text, net_cents bigint);
     CREATE VIEW logical.client AS SELECT * FROM physical.client;
     CREATE VIEW logical."ClientModels" AS SELECT * FROM physical.client;
     CREATE VIEW logical.orders AS SELECT * FROM physical.orders;
     CREATE VIEW logical.prices AS SELECT * FROM physical.prices;
     CREATE VIEW logical.sales_lines AS SELECT * FROM physical.sales_lines;
     CREATE VIEW logical.customers AS SELECT * FROM physical.customers;
+    CREATE VIEW logical.revenue AS SELECT * FROM physical.revenue;
     SET search_path = logical, pg_catalog;
   `);
   const catalog = await client.query<{
@@ -38,10 +40,10 @@ export async function createModelSqlSourceFixtures(client: Client): Promise<Mode
     WHERE n.nspname = 'physical' AND a.attnum > 0 AND NOT a.attisdropped
     ORDER BY c.relname, a.attnum
   `);
-  if (catalog.rows.length !== 12)
+  if (catalog.rows.length !== 15)
     throw new Error('Native SQL source fixture metadata is incomplete.');
   return {
-    inputs: ['client', 'orders', 'prices', 'sales_lines', 'customers'].map((table) => ({
+    inputs: ['client', 'orders', 'prices', 'sales_lines', 'customers', 'revenue'].map((table) => ({
       nodeId: table + '-model',
       sqlName: table,
       columns: catalog.rows

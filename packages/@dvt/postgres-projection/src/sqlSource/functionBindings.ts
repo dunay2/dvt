@@ -1,11 +1,58 @@
 import {
+  ExpressionSchema,
+  type Expression,
+} from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
+import {
   SimpleExtensionDeclarationSchema,
   SimpleExtensionURNSchema,
 } from '@buf/substrait_substrait.bufbuild_es/substrait/extensions/extensions_pb.js';
 import type { Plan } from '@buf/substrait_substrait.bufbuild_es/substrait/plan_pb.js';
+import type { Type } from '@buf/substrait_substrait.bufbuild_es/substrait/type_pb.js';
 import { create } from '@bufbuild/protobuf';
+import { findAdmittedDvtSubstraitScalarFunction } from '@dvt/contracts';
 
+import type { PostgresAstNode } from '../postgresAst.js';
 import type { FunctionIdentity } from '../substrait-profile/functionReference.js';
+
+import { sourceError, sqlList } from './context.js';
+import { sqlIdentifier } from './references.js';
+
+const ordinaryCallFields = new Set(['funcname', 'args', 'funcformat', 'location']);
+
+export function builtinSqlCallName(call: PostgresAstNode): string | undefined {
+  const names = sqlList(call['funcname']).map(sqlIdentifier);
+  if (names.length === 2 && names[0] === 'pg_catalog') return names[1];
+  return names.length === 1 ? names[0] : undefined;
+}
+
+export function assertOrdinarySqlCall(call: PostgresAstNode): void {
+  if (Object.keys(call).some((key) => !ordinaryCallFields.has(key)))
+    sourceError('unsupported_sql', 'Function modifiers are outside this source profile.', call);
+}
+
+export function sourceScalar(
+  plan: Plan,
+  identity: FunctionIdentity,
+  args: readonly Expression[],
+  outputType: Type
+): Expression {
+  const invocation = findAdmittedDvtSubstraitScalarFunction(identity)?.invocation;
+  if (invocation == null) return sourceError('unsupported_sql', 'Scalar function is not admitted.');
+  return create(ExpressionSchema, {
+    rexType: {
+      case: 'scalarFunction',
+      value: {
+        functionReference: ensureSourceFunction(plan, identity),
+        arguments: args.map((value) => ({ argType: { case: 'value' as const, value } })),
+        outputType,
+        options: invocation.options.map(({ name, preference }) => ({
+          name,
+          preference: [...preference],
+        })),
+      },
+    },
+  });
+}
 
 function registerFamily(plan: Plan, urn: string): number {
   const existing = plan.extensionUrns.find((entry) => entry.urn === urn);

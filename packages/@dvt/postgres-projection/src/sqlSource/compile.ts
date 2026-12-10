@@ -26,6 +26,7 @@ import {
 } from './context.js';
 import { normalizePostgresModelCtes } from './cteScope.js';
 import { filterDistinctOn } from './distinctOn.js';
+import { bindGroupedTargets } from './groupedTargets.js';
 import { preserveSqlOutputIdentity } from './identity.js';
 import { compileLiteralRow } from './literalRow.js';
 import { fetchSqlSource, orderSqlSource } from './ordering.js';
@@ -60,7 +61,7 @@ const selectFields = new Set([
 function admitSelectClauses(select: PostgresAstNode): void {
   const rejected = [
     Object.keys(select).some((key) => !selectFields.has(key)),
-    ['groupClause', 'valuesLists', 'lockingClause'].some((key) => sqlList(select[key]).length > 0),
+    ['valuesLists', 'lockingClause'].some((key) => sqlList(select[key]).length > 0),
     ['intoClause', 'havingClause', 'withClause', 'larg', 'rarg'].some((key) => select[key] != null),
   ];
   if (rejected.some(Boolean))
@@ -117,7 +118,8 @@ function compileSelect(state: SqlCompilationState, node: PostgresAstNode, depth:
   if (select['whereClause'] != null) {
     scope = applySourceWhere(state, scope, sqlObject(select['whereClause']), from);
   }
-  const prepared = computeSourceTargets(state, scope, select);
+  const prepared =
+    bindGroupedTargets(state, scope, select) ?? computeSourceTargets(state, scope, select);
   const selected = selectSourceTargets(
     state,
     prepared.scope,

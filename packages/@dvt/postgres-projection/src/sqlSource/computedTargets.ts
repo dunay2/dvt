@@ -6,6 +6,7 @@ import { create } from '@bufbuild/protobuf';
 
 import type { PostgresAstNode } from '../postgresAst.js';
 
+import { bindCalculatedTarget } from './calculatedTargets.js';
 import {
   appendSourceRelation,
   nextSourceRelation,
@@ -64,9 +65,12 @@ export function computeSourceTargets(
   const computed = new Map<number, ComputedSelection>();
   for (const [index, target] of sqlList(select['targetList']).entries()) {
     const item = sqlObject(sqlObject(target)['ResTarget']);
-    const window = bindWindowTarget(windowScope, sqlObject(item['val']), windows);
-    if (window == null) continue;
-    computed.set(index, { ...window, ordinal: scope.entry.fields.length + computed.size });
+    const node = sqlObject(item['val']);
+    const expression =
+      bindWindowTarget(windowScope, node, windows) ??
+      bindCalculatedTarget({ state, scope: names }, node);
+    if (expression == null) continue;
+    computed.set(index, { ...expression, ordinal: scope.entry.fields.length + computed.size });
   }
   return { scope: projectComputedTargets(state, scope, [...computed.values()]), computed };
 }

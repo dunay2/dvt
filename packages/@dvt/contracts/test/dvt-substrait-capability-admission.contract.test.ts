@@ -44,6 +44,23 @@ const lagWindowId = buildDvtSubstraitStandardCapabilityId('window-function', {
   urn: 'extension:io.substrait:functions_arithmetic',
   name: 'lag',
 });
+const newMonthlyScalarIds = new Set([
+  buildDvtSubstraitStandardCapabilityId('scalar-function', {
+    sourceKind: 'simple-extension',
+    urn: 'extension:io.substrait:functions_string',
+    name: 'left',
+  }),
+  buildDvtSubstraitStandardCapabilityId('scalar-function', {
+    sourceKind: 'simple-extension',
+    urn: 'extension:io.substrait:functions_arithmetic_decimal',
+    name: 'subtract',
+  }),
+]);
+const decimalSumId = buildDvtSubstraitStandardCapabilityId('aggregate-function', {
+  sourceKind: 'simple-extension',
+  urn: 'extension:io.substrait:functions_arithmetic_decimal',
+  name: 'sum',
+});
 
 function lowerCapability(): DvtSubstraitStandardCapabilityV1 {
   const entry = DVT_SUBSTRAIT_CAPABILITY_CATALOG_V1.entries.find(
@@ -91,7 +108,16 @@ describe('DVT Substrait standard-first capability admission', () => {
   const beforeFieldTypes = {
     ...DVT_SUBSTRAIT_CAPABILITY_CATALOG_V1,
     entries: DVT_SUBSTRAIT_CAPABILITY_CATALOG_V1.entries.flatMap((entry) => {
-      if (rankingWindowIds.has(entry.entryId) || entry.entryId === lagWindowId) return [];
+      const historicalOmissions = [
+        rankingWindowIds.has(entry.entryId),
+        entry.entryId === lagWindowId,
+        newMonthlyScalarIds.has(entry.entryId),
+      ];
+      if (historicalOmissions.some(Boolean)) return [];
+      if (entry.entryId === decimalSumId)
+        return DVT_SUBSTRAIT_STANDARD_CANDIDATES_V1.filter(
+          (candidate) => candidate.entryId === entry.entryId
+        );
       if (entry.kind !== 'standard' || entry.admission?.productUseCaseRef !== 'dvt:#4039')
         return [entry];
       if (newCoreTypes.has(entry.entryId.split('.').at(-1)!)) return [];

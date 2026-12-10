@@ -38,3 +38,8 @@ their PostgreSQL output types and ordered peer results in the
 For `LAG`, a first row in a partition or a previous row with a NULL value must
 produce NULL. Preserve the operand's type and verify row ordering and nullable
 output in the [native LAG proof](../evidence/ED-20261210-model-sql-lag.md).
+
+PostgreSQL `SUM(bigint)` returns a nullable numeric value. Preserve a decimal
+aggregate path for SQL authoring and keep previously saved integer SUM semantics.
+The [grouped sum proof](../evidence/ED-20261210-model-sql-monthly-sum.md) covers an
+all-NULL group, an exact sum beyond signed int64, and the monthly result.

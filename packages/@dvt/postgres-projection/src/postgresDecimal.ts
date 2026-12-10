@@ -16,3 +16,15 @@ export function postgresDecimalType(precision: number, scale: number, nullable: 
     kind: { case: 'decimal', value: { precision, scale, nullability } },
   });
 }
+
+export function isWholeDecimal38(type: Type): boolean {
+  if (type.kind.case !== 'decimal') return false;
+  const { precision, scale, typeVariationReference } = type.kind.value;
+  return [precision === 38, scale === 0, typeVariationReference === 0].every(Boolean);
+}
+
+export function isDecimalSumOperand(type: Type): boolean {
+  if (type.kind.case !== 'decimal') return false;
+  const { precision, scale, typeVariationReference } = type.kind.value;
+  return [precision > 0, precision <= 19, scale === 0, typeVariationReference === 0].every(Boolean);
+}

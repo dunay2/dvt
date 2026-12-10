@@ -63,7 +63,47 @@ const COALESCE_ID = functionId('scalar-function', 'functions_comparison', 'coale
 const EXTRACT_ID = functionId('scalar-function', 'functions_datetime', 'extract');
 const DIVIDE_ID = functionId('scalar-function', 'functions_arithmetic', 'divide');
 const SUM_ID = functionId('aggregate-function', 'functions_arithmetic', 'sum');
+const DECIMAL_SUM_ID = functionId('aggregate-function', 'functions_arithmetic_decimal', 'sum');
+const DECIMAL_SUBTRACT_ID = functionId(
+  'scalar-function',
+  'functions_arithmetic_decimal',
+  'subtract'
+);
+const LEFT_ID = functionId('scalar-function', 'functions_string', 'left');
 const SUPPORTED_CAPABILITY_GROUPS: readonly SupportedCapabilityGroup[] = [
+  {
+    entryIds: [DECIMAL_SUM_ID, DECIMAL_SUBTRACT_ID, LEFT_ID],
+    useCaseRefs: ['dvt:#4156'],
+    proofRef: 'docs/evidence/ED-20261210-model-sql-monthly-sum.md',
+    targetConformance: [{ targetId: 'postgres', status: 'mapped' }],
+    visualExposure: { status: 'not-exposed', rationale: 'Authored as Model SQL targets.' },
+    invocationByEntryId: {
+      [DECIMAL_SUM_ID]: {
+        signature: 'sum:dec',
+        argumentTypes: ['dec'],
+        minimumArgumentCount: 1,
+        maximumArgumentCount: 1,
+        outputType: 'dec',
+        options: [{ name: 'overflow', preference: ['ERROR'] }],
+      },
+      [DECIMAL_SUBTRACT_ID]: {
+        signature: 'subtract:dec_dec',
+        argumentTypes: ['dec', 'dec'],
+        minimumArgumentCount: 2,
+        maximumArgumentCount: 2,
+        outputType: 'dec',
+        options: [{ name: 'overflow', preference: ['ERROR'] }],
+      },
+      [LEFT_ID]: {
+        signature: 'left:str_i32',
+        argumentTypes: ['str', 'i32'],
+        minimumArgumentCount: 2,
+        maximumArgumentCount: 2,
+        outputType: 'str',
+        options: [],
+      },
+    },
+  },
   {
     entryIds: [
       'i16',
