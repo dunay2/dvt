@@ -6,6 +6,7 @@ import {
   type WorksheetCanvasModelProposal,
 } from '@dvt/contracts';
 
+import { canvasModelWorkspaceTabIds } from '../../src/app/views/canvas/canvasWorkspaceTabs';
 import { buildWorksheetCanvasLiteralProposal } from '../../src/app/views/sql/worksheetCanvasModel.test-fixtures';
 
 import { stubStatefulCanvasDraftAuthoring } from './canvasDraftAuthoring';
@@ -201,9 +202,11 @@ function reopenLiteralModel(state: { proposal?: WorksheetCanvasModelProposal }):
     'have.length',
     1
   );
-  cy.location('search').should((search) => {
+  cy.then(() => {
     if (state.proposal?.status !== 'valid') throw new Error('Expected the saved literal proposal.');
-    expect(new URLSearchParams(search).get('model')).to.equal(state.proposal.modelId);
+    const { tabId } = canvasModelWorkspaceTabIds(state.proposal.modelId);
+    cy.get('#' + tabId).should('have.attr', 'aria-selected', 'true');
   });
+  cy.get('[data-slot="canvas-relational-tree-output-open"]').should('be.visible');
   cy.then(() => expect(getE2eApiCalls('/workspace/graph/draft', 'PUT')).to.have.length(1));
 }
