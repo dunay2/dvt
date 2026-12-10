@@ -493,7 +493,9 @@ Boundary rules for these two surfaces:
 
 The existing Shell feedback port publishes workspace notices to the shared
 notification surface and retains their time, severity and message for the
-current browser session. Register the notice when it is published. The
+current browser session. Canvas creation, selection and explicit tab closure
+include the Canvas title and the authenticated principal from `/session`.
+Attributed Canvas events survive reload in browser session storage. The
 operational workspace reads those notices when the user opens Log, alongside
 the existing runtime feed when a Run is active.
 
@@ -502,9 +504,9 @@ accepts it. The project Explorer keeps its search and disclosures across
 Canvas tabs in that workspace. Model navigation and the graph viewport retain
 their Canvas-specific identity.
 
-| Rail                       | Kind  | Owner and read model                                  | Port and adapter                                                                               | Scope and negative proof                                                                                                                                                                                                                     |
-| -------------------------- | ----- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ListShellFeedbackHistory` | Query | Web App Shell, ordered `ShellFeedbackEntry` snapshots | `ShellFeedbackHistory`, read by `ShellOperationalWorkspace` from the existing feedback channel | Current authorized workspace, browser memory, bounded to 100 entries per workspace. A different workspace cannot read the previous workspace's notices. Login clears retained notices. Reading Log never publishes a notice or starts a Run. |
+| Rail                       | Kind  | Owner and read model                                  | Port and adapter                                                                               | Scope and negative proof                                                                                                                                                                                                                                                                               |
+| -------------------------- | ----- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `ListShellFeedbackHistory` | Query | Web App Shell, ordered `ShellFeedbackEntry` snapshots | `ShellFeedbackHistory`, read by `ShellOperationalWorkspace` from the existing feedback channel | Current authenticated principal and authorized workspace, bounded to 100 entries per workspace. Only attributed Canvas operations survive reload. A different principal or workspace cannot read those events. Login clears the session history. Reading Log never publishes a notice or starts a Run. |
 
 ```mermaid
 flowchart LR

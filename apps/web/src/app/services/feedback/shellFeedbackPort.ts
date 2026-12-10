@@ -2,17 +2,27 @@ import { toast } from 'sonner';
 
 import type { SessionContextPort } from '../../ports/sessionContext';
 import type {
+  ShellCanvasOperation,
   ShellFeedbackEntry,
   ShellFeedbackHistory,
   ShellFeedbackPort,
 } from '../../ports/shellFeedback';
+import {
+  readShellCanvasOperations,
+  SHELL_FEEDBACK_HISTORY_LIMIT,
+  storeShellCanvasOperations,
+} from './shellCanvasOperationStorage';
 
 type WorkspaceContext = Pick<
   SessionContextPort,
   'getWorkspaceScopeSnapshot' | 'subscribeWorkspaceScope'
 >;
 const EMPTY_HISTORY: readonly ShellFeedbackEntry[] = [];
-const HISTORY_LIMIT = 100;
+
+type FeedbackPrincipal = Readonly<{
+  current(): string | null;
+  subscribe(listener: () => void): () => void;
+}>;
 
 export function createToastShellFeedbackPort(): ShellFeedbackPort {
   return {
@@ -25,10 +35,10 @@ export function createToastShellFeedbackPort(): ShellFeedbackPort {
   };
 }
 
-function feedbackScopeKey(context: WorkspaceContext): string | null {
+function feedbackScopeKey(context: WorkspaceContext, principalId: string | null): string | null {
   try {
     const { tenantId, projectId, environmentId } = context.getWorkspaceScopeSnapshot();
-    return JSON.stringify([tenantId, projectId, environmentId]);
+    return JSON.stringify([tenantId, projectId, environmentId, principalId]);
   } catch {
     return null;
   }
@@ -36,33 +46,58 @@ function feedbackScopeKey(context: WorkspaceContext): string | null {
 
 export function createShellFeedbackChannel(
   context: WorkspaceContext,
-  output: ShellFeedbackPort = createToastShellFeedbackPort()
+  output: ShellFeedbackPort = createToastShellFeedbackPort(),
+  principal?: FeedbackPrincipal
 ): { feedback: ShellFeedbackPort; history: ShellFeedbackHistory } {
-  const entries = new Map<string, readonly ShellFeedbackEntry[]>();
+  const entries = readShellCanvasOperations();
   const listeners = new Set<() => void>();
-  let sequence = 0;
+  let sequence = Math.max(
+    0,
+    ...[...entries.values()].flatMap((history) => history.map(({ id }) => id))
+  );
   const notify = (): void => listeners.forEach((listener) => listener());
   const history: ShellFeedbackHistory = {
-    getSnapshot: () => entries.get(feedbackScopeKey(context) ?? '') ?? EMPTY_HISTORY,
+    getSnapshot: () =>
+      entries.get(feedbackScopeKey(context, principal?.current() ?? null) ?? '') ?? EMPTY_HISTORY,
     subscribe: (listener) => {
       listeners.add(listener);
       const unsubscribeScope = context.subscribeWorkspaceScope(listener);
+      const unsubscribePrincipal = principal?.subscribe(listener);
       return () => {
         listeners.delete(listener);
         unsubscribeScope();
+        unsubscribePrincipal?.();
       };
     },
     clear: () => {
       entries.clear();
+      storeShellCanvasOperations(entries);
       notify();
     },
   };
 
-  function publish(severity: ShellFeedbackEntry['severity'], message: string): void {
-    const scope = feedbackScopeKey(context);
+  function publish(
+    severity: ShellFeedbackEntry['severity'],
+    message: string,
+    operation?: ShellCanvasOperation
+  ): void {
+    const principalId = principal?.current() ?? null;
+    const scope = feedbackScopeKey(context, principalId);
     if (scope != null && message.trim() !== '') {
-      const entry = { id: ++sequence, severity, message, recordedAt: new Date().toISOString() };
-      entries.set(scope, [entry, ...(entries.get(scope) ?? EMPTY_HISTORY)].slice(0, HISTORY_LIMIT));
+      const attributed =
+        operation == null || principalId == null ? undefined : { ...operation, principalId };
+      const entry = {
+        id: ++sequence,
+        severity,
+        message,
+        recordedAt: new Date().toISOString(),
+        operation: attributed,
+      };
+      entries.set(
+        scope,
+        [entry, ...(entries.get(scope) ?? EMPTY_HISTORY)].slice(0, SHELL_FEEDBACK_HISTORY_LIMIT)
+      );
+      if (attributed != null) storeShellCanvasOperations(entries);
       notify();
     }
     output[severity](message);
@@ -70,8 +105,8 @@ export function createShellFeedbackChannel(
 
   return {
     feedback: {
-      success: (message) => publish('success', message),
-      error: (message) => publish('error', message),
+      success: (message, operation) => publish('success', message, operation),
+      error: (message, operation) => publish('error', message, operation),
     },
     history,
   };

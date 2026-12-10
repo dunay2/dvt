@@ -93,9 +93,16 @@ vi.mock('../../plugins/graphStrategyRegistry', () => ({
   findCanvasRuntimeRegistration: mocks.findCanvasRuntimeRegistration,
   resolveCanvasGraphStrategy: mocks.resolveCanvasGraphStrategy,
 }));
-vi.mock('../../stores/authorizationStore', () => ({
-  useAuthorizationStore: mocks.useAuthorizationStore,
-}));
+vi.mock('../../stores/authorizationStore', async (importOriginal) => {
+  const { useAuthorizationStore } =
+    await importOriginal<typeof import('../../stores/authorizationStore')>();
+  return {
+    useAuthorizationStore: Object.assign(mocks.useAuthorizationStore, {
+      getState: useAuthorizationStore.getState,
+      subscribe: useAuthorizationStore.subscribe,
+    }),
+  };
+});
 vi.mock('../../stores/canvasInteractionStore', () => ({
   useCanvasInteractionStore: mocks.useCanvasInteractionStore,
 }));

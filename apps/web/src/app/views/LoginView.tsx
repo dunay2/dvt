@@ -7,6 +7,7 @@ import {
   recoverLocalApiBearerSession,
 } from '../services/api/apiAuthConfig';
 import { useShellFeedbackHistory } from '../services/AppServicesContext';
+import { DEFAULT_USER_PERMISSIONS, useAuthorizationStore } from '../stores/authorizationStore';
 
 function loginFailureMessage(state: unknown): string | null {
   if (state == null || typeof state !== 'object') return null;
@@ -24,7 +25,10 @@ function loginFailureMessage(state: unknown): string | null {
 
 export default function LoginView(): JSX.Element {
   const feedbackHistory = useShellFeedbackHistory();
-  useEffect(() => feedbackHistory?.clear(), [feedbackHistory]);
+  useEffect(() => {
+    useAuthorizationStore.getState().setUserPermissions(DEFAULT_USER_PERMISSIONS, null);
+    feedbackHistory?.clear();
+  }, [feedbackHistory]);
   const location = useLocation();
   const navigate = useNavigate();
   const returnTo = new URLSearchParams(location.search).get('returnTo') ?? '/';

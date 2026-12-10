@@ -43,7 +43,7 @@ describe('CanvasWorkspaceTopBarIdentity', () => {
     expect(ui.container.textContent).not.toContain('Import');
   });
 
-  it('retains visited documents, closes only after accepted navigation and resets on scope change', async () => {
+  it('shows saved documents on entry, closes only after accepted navigation and resets on scope change', async () => {
     const select = vi.fn<(id: string, onSelected?: () => void) => void>();
     const documents = ['Orders', 'Customers', 'Sales'].map((title) => ({
       id: title.toLowerCase(),
@@ -71,10 +71,10 @@ describe('CanvasWorkspaceTopBarIdentity', () => {
         .getAllByRole('tab')
         .map((tab) => tab.textContent);
     await render(0);
-    expect(tabs()).toEqual(['Orders']);
+    expect(tabs()).toEqual(['Orders', 'Customers', 'Sales']);
     await render(1);
     await render(0);
-    expect(tabs()).toEqual(['Orders', 'Customers']);
+    expect(tabs()).toEqual(['Orders', 'Customers', 'Sales']);
     await render(0, 'first', true);
     await act(async () =>
       fireEvent.keyDown(within(ui.container).getByRole('tab', { name: 'Customers' }), {
@@ -82,7 +82,7 @@ describe('CanvasWorkspaceTopBarIdentity', () => {
       })
     );
     expect(select).not.toHaveBeenCalled();
-    expect(tabs()).toEqual(['Orders', 'Customers']);
+    expect(tabs()).toEqual(['Orders', 'Customers', 'Sales']);
     await render(0);
     await act(async () =>
       fireEvent.keyDown(within(ui.container).getByRole('tab', { name: 'Orders' }), {
@@ -90,14 +90,14 @@ describe('CanvasWorkspaceTopBarIdentity', () => {
       })
     );
     expect(select.mock.lastCall?.[0]).toBe('customers');
-    expect(tabs()).toEqual(['Orders', 'Customers']);
+    expect(tabs()).toEqual(['Orders', 'Customers', 'Sales']);
     await act(async () => select.mock.lastCall?.[1]?.());
     await render(1);
-    expect(tabs()).toEqual(['Customers']);
+    expect(tabs()).toEqual(['Customers', 'Sales']);
     await render(0);
-    expect(tabs()).toEqual(['Customers', 'Orders']);
+    expect(tabs()).toEqual(['Orders', 'Customers', 'Sales']);
     await render(0, 'second');
-    expect(tabs()).toEqual(['Orders']);
+    expect(tabs()).toEqual(['Orders', 'Customers', 'Sales']);
   });
 
   it('observes the workspace tab strip once when it is mounted inside the shell identity', async () => {

@@ -11,8 +11,11 @@ const workspace: WorkspaceScope = {
   targetAdapter: 'temporal',
 };
 
-function feedbackFixture(): ReturnType<typeof createShellFeedbackChannel> & {
+function feedbackFixture(principalId: string | null = null): ReturnType<
+  typeof createShellFeedbackChannel
+> & {
   output: ShellFeedbackPort;
+  actAs(next: string | null): void;
   select(next: WorkspaceScope | null): void;
 } {
   let scope: WorkspaceScope | null = workspace;
@@ -29,11 +32,15 @@ function feedbackFixture(): ReturnType<typeof createShellFeedbackChannel> & {
         return () => notifyScope.delete(listener);
       },
     },
-    output
+    output,
+    { current: () => principalId, subscribe: () => () => undefined }
   );
   return {
     ...channel,
     output,
+    actAs(next): void {
+      principalId = next;
+    },
     select(next: WorkspaceScope | null): void {
       scope = next;
       notifyScope.forEach((listener) => listener());
@@ -70,5 +77,20 @@ describe('Shell feedback history', () => {
     expect(channel.history.getSnapshot()).toHaveLength(1);
     channel.history.clear();
     expect(channel.history.getSnapshot()).toEqual([]);
+  });
+
+  it('attributes a Canvas operation only to the admitted principal and isolates another principal', () => {
+    const channel = feedbackFixture('operator-a');
+    channel.feedback.success('Canvas tab closed', { action: 'close', title: 'Orders' });
+    expect(channel.history.getSnapshot()[0]?.operation).toEqual({
+      action: 'close',
+      title: 'Orders',
+      principalId: 'operator-a',
+    });
+    channel.actAs('operator-b');
+    expect(channel.history.getSnapshot()).toEqual([]);
+    channel.actAs(null);
+    channel.feedback.success('Canvas created', { action: 'create', title: 'Sales' });
+    expect(channel.history.getSnapshot()[0]?.operation).toBeUndefined();
   });
 });

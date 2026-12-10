@@ -22,7 +22,8 @@ export type UserPermissions = {
 
 type AuthorizationState = {
   userPermissions: UserPermissions;
-  setUserPermissions: (userPermissions: UserPermissions) => void;
+  principalId: string | null;
+  setUserPermissions: (userPermissions: UserPermissions, principalId?: string | null) => void;
 };
 
 export const DEFAULT_USER_PERMISSIONS: UserPermissions = {
@@ -38,5 +39,10 @@ export const DEFAULT_USER_PERMISSIONS: UserPermissions = {
 
 export const useAuthorizationStore = create<AuthorizationState>()((set) => ({
   userPermissions: DEFAULT_USER_PERMISSIONS,
-  setUserPermissions: (userPermissions) => set({ userPermissions }),
+  principalId: null,
+  setUserPermissions: (userPermissions, principalId) =>
+    set((state) => ({
+      userPermissions,
+      principalId: principalId === undefined ? state.principalId : principalId,
+    })),
 }));

@@ -198,6 +198,9 @@ export type CanvasViewCopy = {
   readonly savingDraftLabel: string;
   readonly canvasSelectionSaved: string;
   readonly canvasSelectionFailed: string;
+  readonly canvasCreated: string;
+  readonly canvasCreationFailed: string;
+  readonly canvasTabClosed: string;
   readonly draftSavedLabel: string;
   readonly draftSaveFailedLabel: string;
   readonly staleVersionLabel: string;
