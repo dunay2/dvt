@@ -59,6 +59,20 @@ function testMetadata(node: DbtProjectedNode) {
   };
 }
 
+function dbtModelMetadata(node: DbtProjectedNode) {
+  return {
+    ...(node.sourceName === undefined ? {} : { sourceName: node.sourceName }),
+    ...(node.resourceType === 'source' ? { tableIdentifier: node.identifier ?? node.name } : {}),
+    ...(node.sourceIdentity === undefined ? {} : node.sourceIdentity),
+    ...(node.materialized === undefined ? {} : { materialized: node.materialized }),
+    columns: node.columns.map((column) => ({
+      name: column.name,
+      type: column.dataType ?? 'unknown',
+      ...(column.description === undefined ? {} : { description: column.description }),
+    })),
+  };
+}
+
 export type DbtProjectFileCanvasProjection = Readonly<{
   nodes: CanonicalNode[];
   edges: CanonicalEdge[];
@@ -93,15 +107,7 @@ function projectNode(node: DbtProjectedNode, source: DbtProjectGraphProjection):
       ...(node.descriptionFilePath === undefined
         ? {}
         : { descriptionFilePath: normalizeWorkspacePath(node.descriptionFilePath) }),
-      ...(node.sourceName === undefined ? {} : { sourceName: node.sourceName }),
-      ...(node.resourceType === 'source' ? { tableIdentifier: node.identifier ?? node.name } : {}),
-      ...(node.sourceIdentity === undefined ? {} : { ...node.sourceIdentity }),
-      ...(node.materialized === undefined ? {} : { materialized: node.materialized }),
-      columns: node.columns.map((column) => ({
-        name: column.name,
-        type: column.dataType ?? 'unknown',
-        ...(column.description === undefined ? {} : { description: column.description }),
-      })),
+      ...dbtModelMetadata(node),
       visualEditability: node.visualEditability,
       ...testMetadata(node),
       authority: 'dbt-project-files',
