@@ -149,6 +149,14 @@ export const modelSqlSourceCases = [
     ordered: true,
   },
   {
+    sql: `SELECT country, client_id, RANK() OVER w AS position,
+      DENSE_RANK() OVER w AS dense_position,
+      ROW_NUMBER() OVER (ORDER BY country NULLS FIRST, client_id) AS row_position
+      FROM client WINDOW w AS (ORDER BY country NULLS FIRST)
+      ORDER BY country NULLS FIRST, client_id`,
+    ordered: true,
+  },
+  {
     sql: `WITH base AS (SELECT client_id, order_id FROM orders),
       ranked AS (
         SELECT client_id, order_id, ROW_NUMBER() OVER (PARTITION BY client_id ORDER BY order_id) AS position
@@ -161,6 +169,22 @@ export const modelSqlSourceCases = [
     sql: `SELECT c.client_id, o.order_id FROM client c
       LEFT JOIN orders o ON o.client_id = c.client_id AND o.order_id = 5
       ORDER BY c.client_id, o.order_id`,
+    ordered: true,
+  },
+  {
+    sql: 'SELECT DISTINCT ON (country) country, client_id FROM client ORDER BY country NULLS FIRST, client_id DESC',
+    ordered: true,
+  },
+  {
+    sql: 'SELECT DISTINCT ON (client_id) client_id, order_id FROM orders ORDER BY client_id, order_id DESC LIMIT 2',
+    ordered: true,
+  },
+  {
+    sql: `SELECT s.client_id, s.order_id FROM orders s
+      WHERE s.order_id > 0 AND NOT EXISTS (
+        SELECT 1 FROM orders earlier
+        WHERE earlier.client_id = s.client_id AND earlier.order_id < s.order_id
+      ) ORDER BY s.client_id, s.order_id`,
     ordered: true,
   },
   {

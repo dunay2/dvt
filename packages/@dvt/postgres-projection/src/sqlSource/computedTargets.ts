@@ -21,7 +21,7 @@ import { bindNamedWindows, bindWindowTarget } from './windowTargets.js';
 type ComputedTarget = Readonly<{ name: string; expression: Expression }>;
 type ComputedSelection = ComputedTarget & Readonly<{ ordinal: number }>;
 
-function projectComputedTargets(
+export function projectComputedTargets(
   state: SqlCompilationState,
   scope: SqlScope,
   computed: readonly ComputedTarget[]

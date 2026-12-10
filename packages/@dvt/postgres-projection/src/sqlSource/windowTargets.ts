@@ -4,12 +4,14 @@ import {
   ExpressionSchema,
   type Expression,
 } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
+import type { Plan } from '@buf/substrait_substrait.bufbuild_es/substrait/plan_pb.js';
 import { create } from '@bufbuild/protobuf';
 
 import type { PostgresAstNode } from '../postgresAst.js';
 import { sourceFieldType } from '../postgresInputType.js';
 import { postgresComparableType } from '../relationalSql/scalarArguments.js';
-import { rowNumberProfile } from '../substrait-profile/rowNumber.js';
+import type { FunctionIdentity } from '../substrait-profile/functionReference.js';
+import { rankingWindowProfiles, rowNumberProfile } from '../substrait-profile/rowNumber.js';
 
 import {
   sourceError,
@@ -100,10 +102,14 @@ function resolveWindow(
 const callFields = new Set(['funcname', 'over', 'funcformat', 'location']);
 const { identity } = rowNumberProfile;
 
-function isRowNumber(call: PostgresAstNode): boolean {
+function builtinWindowName(call: PostgresAstNode): string | undefined {
   const names = sqlList(call['funcname']).map(sqlIdentifier);
-  if (names.length === 2 && names[0] === 'pg_catalog') return names[1] === identity.name;
-  return names.length === 1 && names[0] === identity.name;
+  if (names.length === 2 && names[0] === 'pg_catalog') return names[1];
+  return names.length === 1 ? names[0] : undefined;
+}
+
+function isRowNumber(name: string | undefined): boolean {
+  return name === identity.name;
 }
 
 export function bindWindowTarget(
@@ -114,7 +120,11 @@ export function bindWindowTarget(
   if (target['FuncCall'] == null) return null;
   const call = sqlObject(target['FuncCall']);
   if (call['over'] == null) return null;
-  if (!isRowNumber(call))
+  const name = builtinWindowName(call);
+  const profile = isRowNumber(name)
+    ? rowNumberProfile
+    : rankingWindowProfiles.find((entry) => entry.identity.name === name);
+  if (profile == null)
     return sourceError(
       'unsupported_sql',
       'Window function is outside the admitted source profile.',
@@ -127,11 +137,22 @@ export function bindWindowTarget(
       call
     );
   const window = resolveWindow(scope, sqlObject(call['over']), windows);
-  const expression = create(ExpressionSchema, {
+  return {
+    name: profile.identity.name,
+    expression: sourceRanking(scope.state.plan, window, profile.identity),
+  };
+}
+
+export function sourceRowNumber(plan: Plan, window: WindowBinding): Expression {
+  return sourceRanking(plan, window, identity);
+}
+
+function sourceRanking(plan: Plan, window: WindowBinding, fn: FunctionIdentity): Expression {
+  return create(ExpressionSchema, {
     rexType: {
       case: 'windowFunction',
       value: {
-        functionReference: ensureSourceFunction(scope.state.plan, identity),
+        functionReference: ensureSourceFunction(plan, fn),
         outputType: sourceFieldType('i64', true),
         phase: AggregationPhase.INITIAL_TO_RESULT,
         invocation: AggregateFunction_AggregationInvocation.ALL,
@@ -140,5 +161,4 @@ export function bindWindowTarget(
       },
     },
   });
-  return { name: identity.name, expression };
 }

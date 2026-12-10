@@ -69,7 +69,7 @@ function sortDirection(sort: PostgresAstNode): SortField_SortDirection {
   return direction;
 }
 
-function sortOrdinal(
+export function sortOrdinal(
   state: SqlCompilationState,
   names: SqlNameScope,
   selected: readonly SqlTargetSelection[],

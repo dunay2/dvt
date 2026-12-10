@@ -9,7 +9,7 @@ import { deriveExpressionSchema, evaluateSubstraitExpression } from '@dvt/substr
 import { pgString, type PostgresAstNode } from '../postgresAst.js';
 import { lowerPostgresScalarCast } from '../postgresScalarCast.js';
 import { inspectFunctionProfile } from '../substrait-profile/functions.js';
-import { rowNumberProfile } from '../substrait-profile/rowNumber.js';
+import { rankingWindowProfiles, rowNumberProfile } from '../substrait-profile/rowNumber.js';
 import { dvtSubstraitExpressionReader } from '../substraitExpressionReader.js';
 
 import { lowerLiteral } from './literals.js';
@@ -34,7 +34,8 @@ function lowerWindow(
   inputs: readonly SqlValue[]
 ): SqlValue {
   const profile = inspectFunctionProfile(scope.plan, fn);
-  if (!profile.ok || profile.value !== rowNumberProfile)
+  if (!profile.ok) return unsupported('Window invocation is outside the admitted profile.');
+  if (profile.value !== rowNumberProfile && !rankingWindowProfiles.includes(profile.value))
     return unsupported('Window invocation is outside the admitted profile.');
   const partitions = inputs.slice(0, fn.partitions.length).map(({ ast }) => ast);
   const sorts = fn.sorts.map((sort, index) =>
@@ -44,7 +45,7 @@ function lowerWindow(
     type: fn.outputType!,
     ast: {
       FuncCall: {
-        funcname: [pgString('row_number')],
+        funcname: [pgString(profile.value.identity.name)],
         over: {
           ...(partitions.length === 0 ? {} : { partitionClause: partitions }),
           ...(sorts.length === 0 ? {} : { orderClause: sorts }),

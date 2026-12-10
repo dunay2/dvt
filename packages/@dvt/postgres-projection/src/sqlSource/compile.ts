@@ -1,5 +1,4 @@
 /** Compile a bounded source SELECT into one pinned canonical document; perform no I/O. */
-import { RelSchema } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
 import {
   PlanRelSchema,
   PlanSchema,
@@ -16,13 +15,9 @@ import type { PostgresAstNode } from '../postgresAst.js';
 
 import { computeSourceTargets } from './computedTargets.js';
 import {
-  appendSourceRelation,
   createSqlCompilationState,
-  nextSourceRelation,
   sourceBudget,
   sourceError,
-  sourceNameScope,
-  sourceOutputFields,
   sqlList,
   sqlObject,
   type ModelSqlSourceContext,
@@ -30,14 +25,15 @@ import {
   type SqlScope,
 } from './context.js';
 import { normalizePostgresModelCtes } from './cteScope.js';
+import { filterDistinctOn } from './distinctOn.js';
 import { preserveSqlOutputIdentity } from './identity.js';
 import { compileLiteralRow } from './literalRow.js';
 import { fetchSqlSource, orderSqlSource } from './ordering.js';
-import { sourcePredicate } from './predicates.js';
 import { combineSqlSources, sourceFromSyntax } from './relations.js';
 import { prepareRetainedSourceAuthority } from './retainedReadAuthority.js';
 import { projectSourceTargets, selectSourceTargets } from './selection.js';
 import { compileSourceSet } from './setOperations.js';
+import { applySourceWhere } from './sourceWhere.js';
 
 const selectFields = new Set([
   'distinctClause',
@@ -64,9 +60,7 @@ const selectFields = new Set([
 function admitSelectClauses(select: PostgresAstNode): void {
   const rejected = [
     Object.keys(select).some((key) => !selectFields.has(key)),
-    ['distinctClause', 'groupClause', 'valuesLists', 'lockingClause'].some(
-      (key) => sqlList(select[key]).length > 0
-    ),
+    ['groupClause', 'valuesLists', 'lockingClause'].some((key) => sqlList(select[key]).length > 0),
     ['intoClause', 'havingClause', 'withClause', 'larg', 'rarg'].some((key) => select[key] != null),
   ];
   if (rejected.some(Boolean))
@@ -121,34 +115,7 @@ function compileSelect(state: SqlCompilationState, node: PostgresAstNode, depth:
     );
   let scope = sources.map(from).reduce((left, right) => combineSqlSources(state, left, right));
   if (select['whereClause'] != null) {
-    const condition = sourcePredicate(
-      state,
-      sourceNameScope(state, scope),
-      sqlObject(select['whereClause'])
-    );
-    const binding = nextSourceRelation(state);
-    scope = {
-      bindings: scope.bindings,
-      entry: appendSourceRelation(state, {
-        relation: create(RelSchema, {
-          relType: {
-            case: 'filter',
-            value: {
-              common: { relAnchor: binding.relAnchor },
-              input: scope.entry.relation,
-              condition,
-            },
-          },
-        }),
-        binding,
-        inputs: [scope.entry.binding.relationId],
-        fields: sourceOutputFields(
-          binding.relationId,
-          scope.entry.fields.map((field) => field.displayName!),
-          scope.entry.fields.map((field) => field.fieldId)
-        ),
-      }),
-    };
+    scope = applySourceWhere(state, scope, sqlObject(select['whereClause']), from);
   }
   const prepared = computeSourceTargets(state, scope, select);
   const selected = selectSourceTargets(
@@ -157,7 +124,8 @@ function compileSelect(state: SqlCompilationState, node: PostgresAstNode, depth:
     select['targetList'],
     prepared.computed
   );
-  scope = orderSqlSource(state, prepared.scope, selected, select['sortClause']);
+  scope = filterDistinctOn(state, prepared.scope, selected, select);
+  scope = orderSqlSource(state, scope, selected, select['sortClause']);
   scope = projectSourceTargets(state, scope, selected);
   return fetchSqlSource(state, scope, select['limitOffset'], select['limitCount']);
 }

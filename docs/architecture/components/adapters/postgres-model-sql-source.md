@@ -228,8 +228,8 @@ operand's names and keeps provenance for both operands. Set-level ORDER BY
 uses an output name or position, with Fetch applied after the set. Operand
 parentheses, ordering and Fetch are preserved. See [#4154](https://github.com/dunay2/dvt/issues/4154).
 
-An admitted `ROW_NUMBER` target uses the existing Substrait window function
-profile. Its `OVER` clause binds direct input fields for partitioning and ordering
+Admitted `ROW_NUMBER`, `RANK` and `DENSE_RANK` targets use standard Substrait
+window function identities. Their `OVER` clauses bind direct input fields for partitioning and ordering
 before the query's final sort or fetch. A simple named window and an inline
 window have the same canonical representation. The initial scope covers the
 PostgreSQL default window frame. See [#4155](https://github.com/dunay2/dvt/issues/4155).
@@ -243,7 +243,16 @@ separate semantic coverage. An integer compared with a bigint is widened in the
 canonical predicate. This preserves PostgreSQL comparisons, including a literal
 bound on a ranking result. See [#4156](https://github.com/dunay2/dvt/issues/4156).
 
-Reject unsupported syntax as a whole: grouping, other windows, DISTINCT,
+`DISTINCT ON` with its keys at the start of `ORDER BY` selects the first
+row per partition using the existing canonical row number and filter. The
+temporary field never appears in the output. See [#4157](https://github.com/dunay2/dvt/issues/4157).
+
+An admitted `NOT EXISTS` in a `WHERE` conjunction uses a canonical left
+anti join. The inner `SELECT 1` binds through one source and an explicit
+predicate. The output retains the outer scope and its field identities.
+Nested set, grouping, limit and correlation within an OR are outside this profile.
+
+Reject unsupported syntax as a whole: grouping, other windows, ordinary DISTINCT,
 function calls, casts/coercions, correlated/lateral/USING/NATURAL/aliased joins,
 parameters, writes and locking. Unsupported literal/native type meanings must
 be diagnosed, not widened. Syntax validity does not imply representability.
