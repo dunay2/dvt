@@ -12,10 +12,15 @@ import { useUiLayoutStore } from '../../stores/uiLayoutStore';
 import { SqlWorksheetHeader } from './SqlWorksheetHeader';
 import { SqlWorksheetActions } from './SqlWorksheetActions';
 import { SqlWorksheetWorkbench } from './SqlWorksheetWorkbench';
-import { SqlWorksheetOutputPanel, type SqlWorksheetPanel } from './SqlWorksheetOutputPanel';
+import { SqlWorksheetOutputPanel } from './SqlWorksheetOutputPanel';
 import { SqlWorksheetNotices } from './SqlWorksheetNotices';
 import { resolveSqlWorksheetCopy } from './sqlWorksheetCopy';
-import type { SqlWorksheetConnection, SqlWorksheetDragReference } from './sqlWorksheet.types';
+import {
+  readsSqlWorksheetHistory,
+  type SqlWorksheetConnection,
+  type SqlWorksheetDragReference,
+  type SqlWorksheetPanel,
+} from './sqlWorksheet.types';
 import { useSqlWorksheet } from './useSqlWorksheet';
 import { useSqlWorksheetCatalogue } from './useSqlWorksheetCatalogue';
 import { useSqlWorksheetReferences } from './useSqlWorksheetReferences';
@@ -37,7 +42,7 @@ export function SqlWorksheet(props: Props): JSX.Element {
     port,
     canExecute: authorization.canExecuteSql === true,
     canViewHistory: authorization.canViewSqlHistory === true,
-    historyOpen: panel === 'history',
+    readsHistory: readsSqlWorksheetHistory(panel),
     connections: connections.data ?? NO_CONNECTIONS,
   });
   const explorerOpen = useUiLayoutStore((state) => state.canvasExplorer.mode === 'expanded');

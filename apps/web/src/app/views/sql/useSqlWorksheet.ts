@@ -4,7 +4,11 @@ import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { WORKSPACE_SQL_MAX_LENGTH } from '@dvt/contracts';
 import type { ISqlWorksheetPort } from '../../ports/sqlWorksheet';
 import { SqlWorksheetQueryError } from '../../ports/sqlWorksheet';
-import type { SqlWorksheetConnection, SqlWorksheetInsertion } from './sqlWorksheet.types';
+import {
+  SQL_WORKSHEET_HISTORY_PAGE_SIZE,
+  type SqlWorksheetConnection,
+  type SqlWorksheetInsertion,
+} from './sqlWorksheet.types';
 import {
   createSqlWorksheetState,
   reduceSqlWorksheetState,
@@ -17,7 +21,7 @@ type WorksheetArgs = Readonly<{
   port: ISqlWorksheetPort;
   canExecute: boolean;
   canViewHistory: boolean;
-  historyOpen: boolean;
+  readsHistory: boolean;
   connections: readonly SqlWorksheetConnection[];
 }>;
 
@@ -114,11 +118,14 @@ export function useSqlWorksheet(args: WorksheetArgs) {
     initialPageParam: undefined as string | undefined,
     queryFn: ({ pageParam, signal }) =>
       args.port.listHistory(
-        { limit: 20, ...(pageParam == null ? {} : { cursor: pageParam }) },
+        {
+          limit: SQL_WORKSHEET_HISTORY_PAGE_SIZE,
+          ...(pageParam == null ? {} : { cursor: pageParam }),
+        },
         signal
       ),
     getNextPageParam: (page) => page.nextCursor ?? undefined,
-    enabled: args.canViewHistory && args.historyOpen,
+    enabled: args.canViewHistory && args.readsHistory,
     retry: false,
   });
   const requests = useSqlWorksheetRequests({

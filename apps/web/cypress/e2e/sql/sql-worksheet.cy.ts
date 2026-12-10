@@ -232,13 +232,28 @@ function expectHighlightedOutputTab(panel: string, label: string): void {
     .should('not.equal', 'rgba(0, 0, 0, 0)');
 }
 
+function viewExecutionMetrics(): void {
+  cy.get('[data-slot="sql-worksheet-output"]')
+    .contains('button', /^Metrics$/)
+    .click();
+  const panel = '[data-slot="sql-worksheet-output"][data-panel="metrics"]';
+  expectHighlightedOutputTab(panel, 'Metrics');
+  cy.get(panel).find('dl').should('contain.text', 'Median duration (completed)125 ms');
+  cy.get(panel).find('ol').should('contain.text', '"raw"."orders"');
+  cy.get(panel).screenshot('sql-worksheet-metrics');
+}
+
 function recoverHistory(original: HTMLElement): void {
+  viewExecutionMetrics();
   cy.get('[data-slot="sql-worksheet-output"]')
     .contains('button', /^History$/)
     .click();
   const panel = '[data-slot="sql-worksheet-output"][data-panel="history"]';
   expectHighlightedOutputTab(panel, 'History');
   cy.get(panel).find('ol').should('contain.text', '"raw"."orders"');
+  cy.then(() => {
+    expect(getE2eApiCalls(executionPath, 'GET')).to.have.length(1);
+  });
   cy.get(panel).should(($panel) => {
     const output = $panel[0]!;
     const tab = output.querySelector('button[aria-pressed="true"]')!;
