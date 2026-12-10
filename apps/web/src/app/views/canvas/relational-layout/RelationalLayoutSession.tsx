@@ -13,6 +13,7 @@ function useLayout(
   const [zoom, setZoom] = useState(1);
   const [minimumZoom, setMinimumZoom] = useState(CANVAS_RELATIONAL_TREE_MIN_ZOOM);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
+  const [compactJoins, setCompactJoins] = useState<ReadonlySet<string>>(() => new Set());
   const toggleDetail = useCallback((id: string) => {
     setExpanded((current) => {
       const next = new Set(current);
@@ -25,6 +26,8 @@ function useLayout(
     ...placement,
     expanded,
     toggleDetail,
+    compactJoins,
+    setCompactJoins,
     camera,
     zoom,
     setZoom,

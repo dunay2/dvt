@@ -911,6 +911,18 @@ Input in L-to-R order through the same admission. An accepted drop restores
 the producer's pre-drag position. Rejected drops follow ordinary card movement.
 This gesture preserves existing JOIN inputs and never adds another consumer.
 
+A drop on a complete terminal JOIN stages another binary JOIN with the previous
+result on the left and the new occurrence on the right. When the old terminal
+feeds the Model Output, the draft moves that binding in the same graph update.
+An intermediate consumer keeps its existing inputs. Conditions, output fields and
+lineage flow through the existing configuration and Apply commands.
+
+An accepted body drop folds the connected JOINs and their exclusive inputs into
+a card in the current layout session. The compact view retains operand order and
+occurrence identities. Stage controls select the existing condition editor and the
+disclosure restores the original cards and edges. A producer with an external
+dependency or another consumer remains visible in the graph.
+
 UNION ALL and UNION DISTINCT use one SetRel with at least two ordered inputs,
 not a chain of synthetic binary cards. The existing composition signature owns
 repeated-input admission; JOIN retains exactly two inputs. Numbered input ports

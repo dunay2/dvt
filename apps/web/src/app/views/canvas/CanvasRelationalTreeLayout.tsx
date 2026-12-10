@@ -11,6 +11,7 @@ import type { CanvasStagedOperation } from './canvasStagedOperation';
 import type { CanvasStagedOperationActions } from './canvasStagedOperationActions';
 import { CanvasRelationalTreeOutput } from './CanvasRelationalTreeOutput';
 import { CanvasRelationalTreeNodes } from './CanvasRelationalTreeNodes';
+import { useRelationalLayout } from './relational-layout/RelationalLayoutSession';
 
 const EMPTY_STAGED_OPERATIONS: readonly CanvasStagedOperation[] = [];
 
@@ -64,8 +65,10 @@ export function CanvasRelationalTreeLayout({
   onInspectOutputConnection?: () => void;
 }>): JSX.Element {
   const [selectedConnectionSource, setSelectedConnectionSource] = useState<string | null>(null);
+  const { setCompactJoins } = useRelationalLayout();
   const {
     layout,
+    groups,
     movement,
     graphs,
     expanded,
@@ -85,7 +88,10 @@ export function CanvasRelationalTreeLayout({
         ? undefined
         : (producerId, targetId) => {
             const accepted = onConnectStagedOperation(targetId, 'join-body', producerId) === true;
-            if (accepted) setSelectedConnectionSource(null);
+            if (accepted) {
+              setSelectedConnectionSource(null);
+              setCompactJoins((current) => new Set([...current, targetId]));
+            }
             return accepted;
           },
   });
@@ -134,6 +140,15 @@ export function CanvasRelationalTreeLayout({
       )}
       <CanvasRelationalTreeNodes
         layout={layout}
+        compactGroups={groups}
+        toggleCompactJoin={(id) =>
+          setCompactJoins((current) => {
+            const group = groups.get(id);
+            if (group == null) return new Set([...current, id]);
+            const members = new Set(group.stages.map((node) => node.relationId));
+            return new Set([...current].filter((member) => !members.has(member)));
+          })
+        }
         graphs={graphs}
         expanded={expanded}
         zoomRevealsDetail={zoomRevealsDetail}

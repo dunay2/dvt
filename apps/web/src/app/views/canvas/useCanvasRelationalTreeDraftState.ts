@@ -1,14 +1,13 @@
 /** Owned concern: own the discardable relation draft and reset/hydrate it atomically. */
-import { useCallback, useState, type SetStateAction } from 'react';
+import { useCallback, useState } from 'react';
 import type { CanvasRelationalOperation } from './canvasRelationalOperationChoices';
-import type { SubstraitDocument } from '@dvt/substrait-analysis';
 import type { RelationalApplyRejection } from './canvasRelationalTreeWorkbench.types';
 import type { CanvasRelationalTreeSeedHydration } from './useCanvasRelationalTreeExistingSeed';
 import { useCanvasRelationalOperandSlots } from './useCanvasRelationalOperandSlots';
 import type { PendingSourceOccurrence } from './relational-source-occurrence/pendingSourceOccurrence';
 import type { CanvasStagedOperation } from './canvasStagedOperation';
 import type { CardPosition } from './canvasRelationalTreeGeometry';
-import { encodeDvtSubstraitSemanticDocument } from './canvasDvtSubstraitSemanticDocument';
+import { useCanvasRelationalDraftGraph } from './useCanvasRelationalDraftGraph';
 import type { CanvasModelCompositionCopy } from './canvasModelCompositionCandidate';
 import {
   emptyGraph,
@@ -20,40 +19,9 @@ import {
 export function useCanvasRelationalTreeDraftState() {
   const [operation, setOperation] = useState<CanvasRelationalOperation | null>(null);
   const [active, setActive] = useState(false);
-  const [graph, setGraph] = useState(emptyGraph);
+  const graphState = useCanvasRelationalDraftGraph();
+  const { graph, setGraph, updateGraph } = graphState;
   const { joinDraft, pendingSources, stagedOperations, outputRelationId } = graph;
-  const updateGraph = useCallback(
-    <K extends keyof GraphSnapshot>(key: K, update: SetStateAction<GraphSnapshot[K]>) => {
-      setGraph((current) => {
-        const value =
-          typeof update === 'function'
-            ? (update as (previous: GraphSnapshot[K]) => GraphSnapshot[K])(current[key])
-            : update;
-        return value === current[key]
-          ? current
-          : retainReferencedModelCopies({ ...current, [key]: value });
-      });
-    },
-    []
-  );
-  const setJoinDraft = useCallback(
-    (update: SetStateAction<SubstraitDocument | null>) => updateGraph('joinDraft', update),
-    [updateGraph]
-  );
-  const setPendingSources = useCallback(
-    (update: SetStateAction<readonly PendingSourceOccurrence[]>) =>
-      updateGraph('pendingSources', update),
-    [updateGraph]
-  );
-  const setStagedOperations = useCallback(
-    (update: SetStateAction<readonly CanvasStagedOperation[]>) =>
-      updateGraph('stagedOperations', update),
-    [updateGraph]
-  );
-  const setOutputRelationId = useCallback(
-    (update: SetStateAction<string | null>) => updateGraph('outputRelationId', update),
-    [updateGraph]
-  );
   const [pendingSourceId, setPendingSourceId] = useState<string | null>(null);
   const [selectedStagedOperationId, setSelectedStagedOperationId] = useState<string | null>(null);
   const [positions, setPositions] = useState<ReadonlyMap<string, CardPosition>>(() => new Map());
@@ -92,64 +60,34 @@ export function useCanvasRelationalTreeDraftState() {
     },
     clearModelCopies: () => updateGraph('modelCopies', []),
     graphSnapshot: graph,
-    commitInputRecovery: useCallback(
-      (expected: GraphSnapshot, recovery: NonNullable<GraphSnapshot['inputRecovery']>) => {
-        setGraph((current) =>
-          current !== expected
-            ? current
-            : { ...current, joinDraft: recovery.document, inputRecovery: recovery }
-        );
-      },
-      []
-    ),
-    commitOutputInitialization: useCallback(
-      (expected: GraphSnapshot, document: SubstraitDocument, consumedIds: readonly string[]) => {
-        setGraph((current) => {
-          if (current !== expected || current.outputRelationId == null) return current;
-          const stagedRoot = current.stagedOperations.find(
-            (operation) => operation.id === current.outputRelationId
-          );
-          return {
-            ...current,
-            joinDraft: stagedRoot == null ? document : current.joinDraft,
-            stagedOperations:
-              stagedRoot == null
-                ? current.stagedOperations
-                : current.stagedOperations.map((operation) =>
-                    operation === stagedRoot
-                      ? {
-                          ...operation,
-                          semanticDocument: encodeDvtSubstraitSemanticDocument(document),
-                        }
-                      : operation
-                  ),
-            pendingSources: current.pendingSources.map((source) => {
-              if (!consumedIds.includes(source.read.binding.relationId)) return source;
-              const { initialOutputFieldIds: _initialOutputFieldIds, ...retained } = source;
-              return retained;
-            }),
-          };
-        });
-      },
-      []
-    ),
+    commitJoinExtension: (
+      expected: GraphSnapshot,
+      stage: CanvasStagedOperation,
+      movesOutput: boolean
+    ) => {
+      graphState.commitJoinExtension(expected, stage, movesOutput);
+      setPendingSourceId(null);
+      setSelectedStagedOperationId(stage.id);
+    },
+    commitInputRecovery: graphState.commitInputRecovery,
+    commitOutputInitialization: graphState.commitOutputInitialization,
     slots,
     operation,
     setOperation,
     active,
     setActive,
     joinDraft,
-    setJoinDraft,
+    setJoinDraft: graphState.setJoinDraft,
     pendingSources,
-    setPendingSources,
+    setPendingSources: graphState.setPendingSources,
     pendingSourceId,
     setPendingSourceId,
     stagedOperations,
-    setStagedOperations,
+    setStagedOperations: graphState.setStagedOperations,
     selectedStagedOperationId,
     setSelectedStagedOperationId,
     outputRelationId,
-    setOutputRelationId,
+    setOutputRelationId: graphState.setOutputRelationId,
     positions,
     setPositions,
     restoreIncomplete: useCallback(

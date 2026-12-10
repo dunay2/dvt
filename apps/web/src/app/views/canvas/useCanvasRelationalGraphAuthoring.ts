@@ -7,6 +7,7 @@ import { useCanvasStagedOperationConfiguration } from './useCanvasStagedOperatio
 import { createCanvasCanonicalGraphEditingCommands } from './canvasCanonicalGraphEditingCommand';
 import { createCanvasRelationalOutputActions } from './canvasRelationalOutputActions';
 import type { CanvasStagedInputTarget } from './canvasStagedOperationActions';
+import { currentCanonicalJoinRoot, planCanvasJoinExtension } from './canvasJoinExtension';
 
 type DraftState = ReturnType<typeof useCanvasRelationalTreeDraftState>;
 
@@ -31,13 +32,14 @@ export function useCanvasRelationalGraphAuthoring(
     ...state.pendingSources.map((source) => source.read.binding.relationId),
     ...state.stagedOperations.map((operation) => operation.id),
   ];
+  const consumedProducerIds =
+    outputRelationId == null ? canonicalConsumers : [...canonicalConsumers, outputRelationId];
   const staged = useCanvasStagedOperationSession({
     analysis,
     editable,
     start,
     producerIds,
-    consumedProducerIds:
-      outputRelationId == null ? canonicalConsumers : [...canonicalConsumers, outputRelationId],
+    consumedProducerIds,
     state,
     configure,
   });
@@ -52,6 +54,23 @@ export function useCanvasRelationalGraphAuthoring(
     selectedId: state.pendingSourceId,
     setSelectedId: state.setPendingSourceId,
   });
+  const appendJoin = (id: string, relationId: string): boolean => {
+    const extension = planCanvasJoinExtension(
+      {
+        editable,
+        producerIds,
+        consumedProducerIds,
+        outputId: outputRelationId,
+        operations: state.stagedOperations,
+        canonicalJoinRoot: currentCanonicalJoinRoot(analysis),
+      },
+      id,
+      relationId
+    );
+    if (extension == null || !start()) return false;
+    state.commitJoinExtension(state.graphSnapshot, configure(extension), outputRelationId === id);
+    return true;
+  };
   return {
     disconnectRelation: canonical.disconnect,
     occurrences: {
@@ -81,7 +100,8 @@ export function useCanvasRelationalGraphAuthoring(
       },
       connect: (id: string, port: CanvasStagedInputTarget, relationId: string) => {
         if (port === 'join-body') {
-          const accepted = staged.connect(id, port, relationId);
+          const accepted =
+            staged.connect(id, port, relationId) === true || appendJoin(id, relationId);
           if (accepted) occurrences.clearSelection();
           return accepted;
         }

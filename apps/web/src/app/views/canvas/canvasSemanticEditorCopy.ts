@@ -7,6 +7,8 @@ import {
 
 const en = {
   joinRecovery: {
+    compactInputs: 'Compact JOIN inputs',
+    expandInputs: 'Show JOIN inputs on the Canvas',
     showProblem: 'Show JOIN problem',
     reviewUnconditional: 'Review always-true JOIN condition',
     unconditional:
@@ -226,6 +228,8 @@ const en = {
 };
 const es: typeof en = {
   joinRecovery: {
+    compactInputs: 'Compactar entradas del JOIN',
+    expandInputs: 'Mostrar entradas del JOIN en el Canvas',
     showProblem: 'Ver problema del JOIN',
     reviewUnconditional: 'Revisar condición del JOIN siempre verdadera',
     unconditional:
