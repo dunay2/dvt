@@ -43,12 +43,13 @@ function render(overrides: Partial<Parameters<typeof SqlWorksheetHistory>[0]> = 
   );
 }
 
-it('recovers the exact execution identity and exposes SQL with connection and duration', () => {
+it('recovers the exact execution identity and exposes SQL with connection, duration and actor', () => {
   const restore = vi.fn();
   render({ onRestore: restore });
   const view = within(container);
   expect(view.getByText('SELECT 1 AS total')).toBeDefined();
   expect(view.getByText(/Succeeded · 125 ms/u)).toBeDefined();
+  expect(view.getByText('Run by principal').getAttribute('title')).toBe('Run by principal');
   const button = view.getByRole('button', { name: `Restore SQL: ${SQL_TEST_EXECUTION_ID}` });
   fireEvent.click(button);
   fireEvent.doubleClick(button);
@@ -68,6 +69,7 @@ it('restores a history entry by double-clicking its SQL preview', () => {
 it('does not disclose cached SQL or permit restore when history authorization is denied', () => {
   render({ canView: false });
   expect(within(container).queryByText('SELECT 1 AS total')).toBeNull();
+  expect(within(container).queryByText('Run by principal')).toBeNull();
   expect(within(container).queryByRole('button')).toBeNull();
   expect(
     within(container).getByText('You do not have permission to view SQL execution history.')
@@ -78,6 +80,7 @@ it('formats fractional duration with the same localized precision as current res
   const execution = { ...buildSqlWorksheetTestExecution(), durationMs: 60.11840000000666 };
   render({ executions: [execution], copy: resolveSqlWorksheetCopy('es'), locale: 'es' });
   expect(within(container).getByText('Completada · 60,12 ms')).toBeDefined();
+  expect(within(container).getByText('Ejecutado por principal')).toBeDefined();
 });
 
 it('keeps pagination explicit while a pending request prevents restoration', () => {

@@ -132,11 +132,16 @@
 .historyEntry {
   padding: var(--spacing) calc(var(--spacing) * 3);
   border-bottom: 1px solid var(--border-subtle);
+  background-color: var(--surface-panel);
+}
+.historyEntry:nth-child(even) {
+  background-image: linear-gradient(90deg, var(--surface-elevated), var(--surface-panel));
 }
 .historyEntry[data-restorable='true'] {
   cursor: pointer;
 }
-.historyEntry[data-restorable='true']:hover {
+.historyEntry[data-restorable='true']:hover,
+.historyEntry:focus-within {
   background: var(--surface-elevated);
 }
 .historyHeading {
@@ -144,9 +149,17 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--spacing) calc(var(--spacing) * 2);
-  font-size: var(--text-ui-caption);
-  line-height: var(--text-ui-caption-line-height);
+  font-size: var(--text-ui-micro);
+  line-height: var(--text-ui-micro-line-height);
   overflow-wrap: anywhere;
+}
+.historyExecutor {
+  min-inline-size: 0;
+  max-inline-size: min(100%, 22rem);
+  overflow: hidden;
+  color: var(--text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .historyHeading time {
   margin-inline-start: auto;
@@ -154,13 +167,13 @@
 }
 .historySql {
   margin: 0;
-  max-height: calc(var(--text-ui-caption-line-height) * 2);
+  max-height: calc(var(--text-ui-micro-line-height) * 2);
   overflow: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   font-family: var(--font-mono);
-  font-size: var(--text-ui-caption);
-  line-height: var(--text-ui-caption-line-height);
+  font-size: var(--text-ui-micro);
+  line-height: var(--text-ui-micro-line-height);
 }
 .historyPagination {
   padding: var(--spacing) calc(var(--spacing) * 3);

@@ -19,6 +19,7 @@ function SqlWorksheetHistoryEntry({
   locale: string;
 }>): JSX.Element {
   const restore = (): void => onRestore(execution.executionId);
+  const executor = copy.executedBy.replace('{principal}', () => execution.principalId);
   return (
     <li
       className={styles.historyEntry}
@@ -30,6 +31,9 @@ function SqlWorksheetHistoryEntry({
         <span>
           {execution.status === 'succeeded' ? copy.succeeded : copy.failed} ·{' '}
           {formatSqlWorksheetDuration(execution.durationMs, locale)}
+        </span>
+        <span className={styles.historyExecutor} title={executor}>
+          {executor}
         </span>
         <time dateTime={execution.startedAt}>
           {new Date(execution.startedAt).toLocaleString(locale)}
