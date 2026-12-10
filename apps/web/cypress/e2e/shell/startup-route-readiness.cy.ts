@@ -190,8 +190,7 @@ describe('Startup route readiness', () => {
       return assertOriginalRavenMark(mark, bar);
     });
     cy.get('[data-slot="shell-top-bar"]').screenshot('raven-original-header');
-    cy.get('#app-loading-screen').should('have.attr', 'data-state', 'complete');
-    cy.get('#app-loading-screen').should('not.be.visible');
+    cy.get('#app-loading-screen').should('not.exist');
   });
 
   it('keeps startup usable while recording a privacy-safe capabilities failure', () => {
