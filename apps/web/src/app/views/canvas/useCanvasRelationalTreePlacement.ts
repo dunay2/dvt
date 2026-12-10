@@ -23,6 +23,7 @@ export function useCanvasRelationalTreePlacement({
   pendingSources,
   zoom,
   onManualLayout,
+  onDrop,
 }: Readonly<{
   root: CanvasRelationalTreeNode | null;
   semanticContext?: CanvasRelationalSemanticContext;
@@ -31,6 +32,7 @@ export function useCanvasRelationalTreePlacement({
   pendingSources?: SourceOccurrenceActions['pending'];
   zoom: number;
   onManualLayout?: () => void;
+  onDrop?: (producerId: string, targetId: string) => boolean;
 }>) {
   const detail = useCanvasRelationalTreeDetails(
     root,
@@ -74,7 +76,10 @@ export function useCanvasRelationalTreePlacement({
   useLayoutEffect(() => {
     displayedCards.current = movableCards;
   }, [displayedCards, movableCards]);
-  const movement = useRelationalCardMovement(movableCards, zoom, session, onManualLayout);
+  const movement = useRelationalCardMovement(movableCards, zoom, session, {
+    onManualLayout,
+    onDrop,
+  });
   return {
     layout,
     movement,

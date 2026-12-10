@@ -906,6 +906,11 @@ typed producer-to-Input connection supplies the exact relation target.
 Configuration is completed in the selected-node editor within the Model Workbench before the existing
 `ConfigureCanvasDvtNode` command admits the change.
 
+Dropping a placed producer on the body of a staged JOIN uses the first free
+Input in L-to-R order through the same admission. An accepted drop restores
+the producer's pre-drag position. Rejected drops follow ordinary card movement.
+This gesture preserves existing JOIN inputs and never adds another consumer.
+
 UNION ALL and UNION DISTINCT use one SetRel with at least two ordered inputs,
 not a chain of synthetic binary cards. The existing composition signature owns
 repeated-input admission; JOIN retains exactly two inputs. Numbered input ports
