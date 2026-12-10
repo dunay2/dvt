@@ -2,6 +2,7 @@
 import { useSyncExternalStore } from 'react';
 import { useSessionContext } from '../services/AppServicesContext';
 import { SqlWorksheet } from './sql/SqlWorksheet';
+import { getSqlWorksheetScopeKey } from './sql/sqlWorksheet.types';
 
 export default function SqlView(): JSX.Element {
   const session = useSessionContext();
@@ -10,11 +11,6 @@ export default function SqlView(): JSX.Element {
     session.getWorkspaceScopeSnapshot,
     session.getWorkspaceScopeSnapshot
   );
-  const key = JSON.stringify([
-    scope.tenantId,
-    scope.projectId,
-    scope.environmentId,
-    scope.targetAdapter,
-  ]);
+  const key = getSqlWorksheetScopeKey(scope);
   return <SqlWorksheet key={key} scope={scope} scopeKey={key} />;
 }

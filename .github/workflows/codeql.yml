@@ -2,7 +2,8 @@ name: CodeQL
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft, edited]
   push:
     branches: [main]
   schedule:
@@ -24,8 +25,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     if: >-
-      !(github.event_name == 'pull_request' && github.event.pull_request.draft) &&
-      (github.event.repository.visibility == 'public' ||
+      !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name ==
+      github.repository && startsWith(github.head_ref, 'hotfix/')) && !(github.event_name ==
+      'pull_request' && github.event.pull_request.draft) && (github.event.repository.visibility ==
+      'public' ||
         vars.GH_ADVANCED_SECURITY_ENABLED == 'true')
     outputs:
       security_analysis_relevant:

@@ -8,7 +8,7 @@ import {
 import { create } from '@bufbuild/protobuf';
 
 import type { PostgresAstNode } from '../postgresAst.js';
-import { isNullTestable } from '../relationalSql/scalarArguments.js';
+import { postgresComparableType } from '../relationalSql/scalarArguments.js';
 
 import {
   appendSourceRelation,
@@ -52,15 +52,15 @@ const descending = {
   SORTBY_NULLS_FIRST: SortField_SortDirection.DESC_NULLS_FIRST,
   SORTBY_NULLS_LAST: SortField_SortDirection.DESC_NULLS_LAST,
 };
-const directions: ReadonlyMap<string, ReadonlyMap<string, SortField_SortDirection>> = new Map([
+const directions: ReadonlyMap<unknown, ReadonlyMap<unknown, SortField_SortDirection>> = new Map([
   ['SORTBY_DEFAULT', new Map(Object.entries(ascending))],
   ['SORTBY_ASC', new Map(Object.entries(ascending))],
   ['SORTBY_DESC', new Map(Object.entries(descending))],
 ]);
 
 function sortDirection(sort: PostgresAstNode): SortField_SortDirection {
-  const order = String(sort['sortby_dir'] ?? 'SORTBY_DEFAULT');
-  const nulls = String(sort['sortby_nulls'] ?? 'SORTBY_NULLS_DEFAULT');
+  const order = sort['sortby_dir'] ?? 'SORTBY_DEFAULT';
+  const nulls = sort['sortby_nulls'] ?? 'SORTBY_NULLS_DEFAULT';
   const direction = directions.get(order)?.get(nulls);
   if (direction === undefined || sqlList(sort['useOp']).length > 0) {
     return sourceError('unsupported_sql', 'Custom sorting is outside the source profile.', sort);
@@ -105,7 +105,7 @@ export function orderSqlSource(
     const direction = sortDirection(sort);
     const node = sqlObject(sort['node']);
     const ordinal = sortOrdinal(state, names, selected, node);
-    if (!isNullTestable(names.schema[ordinal]!.type))
+    if (postgresComparableType(names.schema[ordinal]!.type) == null)
       sourceError('unknown_type', 'ORDER BY requires an admitted canonical type.', node);
     return {
       expr: sourceFieldExpression(ordinal),

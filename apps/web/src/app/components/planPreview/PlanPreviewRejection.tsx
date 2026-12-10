@@ -4,6 +4,7 @@
  */
 import { EXECUTABILITY_REJECTION_CODES } from '@dvt/contracts';
 import { AlertTriangle } from 'lucide-react';
+import { useRef } from 'react';
 import type { PlanPreviewOutcome, PreviewAffectedModel } from '../../ports/plans';
 import { resolveDvtOperationalRejectionCopy } from '../../services/api/dvtOperationalRejectionCopy';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
@@ -23,6 +24,7 @@ import type { PlanPreviewModalMessages } from './PlanPreviewMessages';
 import styles from './PlanPreview.module.css';
 export type PlanPreviewValidation =
   Extract<PlanPreviewOutcome, { kind: 'plan-invalid' }>['validation'] | null;
+export type PlanPreviewRepair = Readonly<{ label: string; open: () => void }>;
 export type PlanPreviewRejectionDetails = Readonly<{
   code: string;
   cause?: string;
@@ -96,12 +98,15 @@ export function SelectionRejectedPlanPreviewModal({
   onClose,
   outcome,
   messages,
+  repair,
 }: Readonly<{
   open: boolean;
   onClose: () => void;
   outcome: Extract<PlanPreviewOutcome, { kind: 'selection-rejected' }>;
   messages: PlanPreviewModalMessages;
+  repair?: PlanPreviewRepair;
 }>) {
+  const afterClose = useRef<PlanPreviewRepair['open'] | null>(null);
   return (
     <Dialog
       open={open}
@@ -113,6 +118,13 @@ export function SelectionRejectedPlanPreviewModal({
         data-testid="plan-preview-modal"
         closeLabel={messages.planPreviewCloseLabel}
         className={styles.dialogNarrow}
+        onCloseAutoFocus={(event) => {
+          const openRepair = afterClose.current;
+          afterClose.current = null;
+          if (openRepair == null) return;
+          event.preventDefault();
+          openRepair();
+        }}
       >
         <DialogHeader className={styles.header}>
           <DialogTitle className={styles.rejectionTitle}>
@@ -134,7 +146,19 @@ export function SelectionRejectedPlanPreviewModal({
           />
         </div>
         <DialogFooter className={styles.footer}>
-          <Button onClick={onClose}>{messages.planPreviewCloseLabel}</Button>
+          <Button variant={repair == null ? 'default' : 'outline'} onClick={onClose}>
+            {messages.planPreviewCloseLabel}
+          </Button>
+          {repair == null ? null : (
+            <Button
+              onClick={() => {
+                afterClose.current = repair.open;
+                onClose();
+              }}
+            >
+              {repair.label}
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

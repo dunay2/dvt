@@ -5,12 +5,7 @@ import {
   type DvtSubstraitFunctionInvocationV1,
 } from '@dvt/contracts';
 
-import {
-  resolvePostgresSourceDataType,
-  sourceFieldType,
-  TIMESTAMPTZ_DATA_TYPES,
-  normalizeProjectionDataType,
-} from './postgresInputType.js';
+import { resolvePostgresFieldType } from './postgresInputType.js';
 import { scalarBindings, scalarResultType } from './relationalSql/scalarBindings.js';
 import {
   admitsProposedArgumentCount,
@@ -51,6 +46,8 @@ const categoryByType = new Map<string, DvtSubstraitColumnFunction['category']>([
   ['bool', 'boolean'],
   ['string', 'text'],
   ['precisionTimestampTz', 'date-time'],
+  ['precisionTimestamp', 'date-time'],
+  ['date', 'date-time'],
 ]);
 
 function supportedScalar(entry: CatalogEntry): entry is ScalarEntry {
@@ -88,6 +85,7 @@ function postgresUtcYearColumn(
   entry: ScalarEntry,
   operands: readonly Type[]
 ): DvtSubstraitColumnFunction | null {
+  if (operands.length !== 1 || operands[0]!.kind.case !== 'precisionTimestampTz') return null;
   const invocation = utcYearColumn(entry);
   if (invocation == null) return null;
   return {
@@ -110,18 +108,11 @@ export function resolveDvtSubstraitColumnFunctions(args: {
 }): readonly DvtSubstraitColumnFunction[] {
   if (args.provider !== 'postgres') return [];
   const labels = args.dataTypes ?? (args.dataType == null ? [] : [args.dataType]);
-  const kinds = labels.map(resolvePostgresSourceDataType);
-  if (kinds.length === 0 || !kinds.every((kind) => kind != null)) return [];
-  const operands = kinds.map((kind) => sourceFieldType(kind, true));
-  const allowUtcYear =
-    labels.length === 1 && TIMESTAMPTZ_DATA_TYPES.has(normalizeProjectionDataType(labels[0]));
+  const operands = labels.map((label) => resolvePostgresFieldType(label, true));
+  if (operands.length === 0 || operands.some((type) => type.kind.case === 'unbound')) return [];
   const mode = args.resolution ?? 'complete';
   return DVT_SUBSTRAIT_CAPABILITY_CATALOG_V1.entries
     .filter(supportedScalar)
-    .map(
-      (entry) =>
-        (allowUtcYear ? postgresUtcYearColumn(entry, operands) : null) ??
-        scalarColumn(entry, operands, mode)
-    )
+    .map((entry) => postgresUtcYearColumn(entry, operands) ?? scalarColumn(entry, operands, mode))
     .filter((entry) => entry != null);
 }

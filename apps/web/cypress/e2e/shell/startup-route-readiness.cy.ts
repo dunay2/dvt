@@ -8,6 +8,84 @@ import {
   visitWithE2eWorkspaceSession,
 } from '../../support/workspaceSession';
 
+const tabSizes = ['16x16', '32x32', '48x48'];
+
+function relativeLuminance(red: number, green: number, blue: number): number {
+  const [linearRed, linearGreen, linearBlue] = [red, green, blue].map((channel) => {
+    const srgb = channel / 255;
+    return srgb <= 0.04045 ? srgb / 12.92 : ((srgb + 0.055) / 1.055) ** 2.4;
+  });
+  return linearRed! * 0.2126 + linearGreen! * 0.7152 + linearBlue! * 0.0722;
+}
+
+function measureRavenContrastArea(
+  mark: HTMLElement,
+  surface: HTMLElement,
+  style: CSSStyleDeclaration,
+  artwork: HTMLImageElement
+): number {
+  const canvas = mark.ownerDocument.createElement('canvas');
+  const { width, height } = mark.getBoundingClientRect();
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext('2d')!;
+  context.fillStyle = surface.ownerDocument.defaultView!.getComputedStyle(surface).backgroundColor;
+  context.fillRect(0, 0, width, height);
+  const background = context.getImageData(0, 0, 1, 1).data;
+  const base = relativeLuminance(background[0]!, background[1]!, background[2]!);
+  const size = width * (Number.parseFloat(style.backgroundSize) / 100);
+  const top = (height - size) * (Number.parseFloat(style.backgroundPositionY) / 100);
+  context.globalCompositeOperation = 'screen';
+  context.drawImage(artwork, (width - size) / 2, top, size, size);
+  const pixels = context.getImageData(0, 0, width, height).data;
+  let contrasting = 0;
+  for (let i = 0; i < pixels.length; i += 4) {
+    const luminance = relativeLuminance(pixels[i]!, pixels[i + 1]!, pixels[i + 2]!);
+    if ((luminance + 0.05) / (base + 0.05) >= 4.5) contrasting += 1;
+  }
+  return contrasting / (pixels.length / 4);
+}
+
+async function assertOriginalRavenMark(mark: HTMLElement, surface: HTMLElement): Promise<void> {
+  const { ownerDocument } = mark;
+  const window = ownerDocument.defaultView!;
+  const markStyle = window.getComputedStyle(mark);
+  expect(markStyle.backgroundImage).to.include('/favicon/raven-mark.png');
+  expect(markStyle.mixBlendMode).to.equal('screen');
+  expect(markStyle.maskImage).to.equal('none');
+  expect(markStyle.transform, 'Raven faces left').to.equal('matrix(-1, 0, 0, 1, 0, 0)');
+  const artwork = new window.Image();
+  artwork.src = '/favicon/raven-mark.png';
+  await artwork.decode();
+  expect(
+    measureRavenContrastArea(mark, surface, markStyle, artwork),
+    'area with 4.5:1 contrast'
+  ).to.be.greaterThan(0.25);
+}
+
+function assertRavenIco(url: string): void {
+  cy.request<string>({ url, encoding: 'binary' }).then(({ body, headers }) => {
+    expect(headers['content-type']).to.include('image/x-icon');
+    const bytes = Cypress.Buffer.from(body, 'binary');
+    expect(bytes.readUInt32LE(0)).to.equal(0x00010000);
+    const sizes = Array.from({ length: bytes.readUInt16LE(4) }, (_, index) => {
+      const start = 6 + index * 16;
+      return `${bytes[start]}x${bytes[start + 1]}`;
+    });
+    expect(sizes).to.deep.equal(tabSizes);
+  });
+}
+
+function assertRavenPng(name: string, size: number): void {
+  cy.request<string>({ url: `/favicon/${name}`, encoding: 'binary' }).then(({ body, headers }) => {
+    expect(headers['content-type']).to.include('image/png');
+    const bytes = Cypress.Buffer.from(body, 'binary');
+    expect(bytes.readUInt32BE(0)).to.equal(0x89504e47);
+    expect(bytes.readUInt32BE(16)).to.equal(size);
+    expect(bytes.readUInt32BE(20)).to.equal(size);
+  });
+}
+
 describe('Startup route readiness', () => {
   beforeEach(() => {
     cy.viewport(1400, 900);
@@ -27,46 +105,33 @@ describe('Startup route readiness', () => {
     cy.get('#app-loading-screen').should('not.be.visible');
   });
 
-  it('serves the Raven browser icons with their declared formats', () => {
+  it('declares a fallback Raven favicon and a variant for dark browser chrome', () => {
     cy.visit('/login?returnTo=%2F');
 
     cy.document().then((document) => {
-      expect(
-        Array.from(document.querySelectorAll<HTMLLinkElement>('link[rel="icon"]')).map(
-          ({ type, href }) => ({ type, path: new URL(href).pathname })
-        )
-      ).to.deep.equal([
-        { type: 'image/x-icon', path: '/favicon/favicon.ico' },
-        { type: 'image/svg+xml', path: '/favicon/raven-icon.svg' },
-        { type: 'image/png', path: '/favicon/raven-icon.png' },
+      const icons = Array.from(document.querySelectorAll<HTMLLinkElement>('link[rel="icon"]'));
+      expect(icons.map(({ href, media }) => [new URL(href).pathname, media])).to.deep.equal([
+        ['/favicon/favicon.ico', ''],
+        ['/favicon/favicon-dark.ico', '(prefers-color-scheme: dark)'],
       ]);
+      icons.forEach((icon) => {
+        expect(icon.type).to.equal('image/x-icon');
+        expect(Array.from(icon.sizes)).to.deep.equal(tabSizes);
+      });
       expect(
         document.querySelector<HTMLLinkElement>('link[rel="apple-touch-icon"]')?.href
       ).to.include('/favicon/raven-maskable-192.png');
-      expect(document.querySelector<HTMLImageElement>('#app-loading-logo')?.src).to.include(
-        '/favicon/raven-icon.svg'
-      );
       expect(document.querySelector<HTMLLinkElement>('link[rel="manifest"]')?.href).to.include(
         '/favicon/site.webmanifest'
       );
     });
 
-    cy.request<string>({ url: '/favicon/favicon.ico', encoding: 'binary' }).then((response) => {
-      expect(response.headers['content-type']).to.include('image/x-icon');
-      expect(Array.from(response.body.slice(0, 4), (value) => value.charCodeAt(0))).to.deep.equal([
-        0, 0, 1, 0,
-      ]);
-    });
-    cy.request<string>({ url: '/favicon/raven-icon.png', encoding: 'binary' }).then((response) => {
-      expect(response.headers['content-type']).to.include('image/png');
-      expect(Array.from(response.body.slice(0, 4), (value) => value.charCodeAt(0))).to.deep.equal([
-        0x89, 0x50, 0x4e, 0x47,
-      ]);
-    });
-    cy.request<string>({ url: '/favicon/raven-icon.svg', encoding: 'binary' }).then((response) => {
-      expect(response.headers['content-type']).to.include('image/svg+xml');
-      expect(response.body.length).to.be.lessThan(10_000);
-    });
+    assertRavenIco('/favicon/favicon.ico');
+    assertRavenIco('/favicon/favicon-dark.ico');
+    assertRavenPng('raven-mark.png', 256);
+  });
+
+  it('serves the declared Raven install sizes as PNG images', () => {
     cy.request('/favicon/site.webmanifest')
       .its('body.icons')
       .should('deep.equal', [
@@ -89,12 +154,20 @@ describe('Startup route readiness', () => {
           purpose: 'maskable',
         },
       ]);
+    assertRavenPng('raven-icon.png', 1254);
+    assertRavenPng('raven-maskable-192.png', 192);
+    assertRavenPng('raven-maskable-512.png', 512);
   });
 
   it('keeps the fifth startup check pending until capabilities settle', () => {
     const releaseCapabilities = visitCanvasWithPendingCapabilities();
 
     cy.get('#app-loading-screen').should('be.visible');
+    cy.get('#app-loading-logo').then(($mark) => {
+      const mark = $mark[0]!;
+      return assertOriginalRavenMark(mark, mark.closest<HTMLElement>('#app-loading-status')!);
+    });
+    cy.get('#app-loading-status').screenshot('raven-original-startup');
     cy.get('#app-loading-screen').should('not.have.attr', 'data-state', 'complete');
     cy.contains('Preparing initial route').should('be.visible');
     cy.contains(/2\/5 startup checks settled|2\/5 comprobaciones de arranque resueltas/).should(
@@ -111,8 +184,13 @@ describe('Startup route readiness', () => {
 
     waitForE2eApiCall('/workspace/graph/draft', 'GET');
     cy.contains('Sales canvas').should('be.visible');
-    cy.get('#app-loading-screen').should('have.attr', 'data-state', 'complete');
-    cy.get('#app-loading-screen').should('not.be.visible');
+    cy.get('[data-slot="shell-brand-identity"] .raven-brand-mark').then(($mark) => {
+      const mark = $mark[0]!;
+      const bar = mark.closest<HTMLElement>('[data-slot="shell-top-bar"]')!;
+      return assertOriginalRavenMark(mark, bar);
+    });
+    cy.get('[data-slot="shell-top-bar"]').screenshot('raven-original-header');
+    cy.get('#app-loading-screen').should('not.exist');
   });
 
   it('keeps startup usable while recording a privacy-safe capabilities failure', () => {

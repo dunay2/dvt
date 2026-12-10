@@ -5,6 +5,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
+import yaml from 'js-yaml';
+
 import {
   computeTestPackageMatrix,
   TEST_PACKAGE_ENTRIES,
@@ -126,11 +128,83 @@ test('test matrix routes API through its complete unit and integration command',
   assert.deepEqual(matrix.include, [
     {
       name: 'api',
+      postgresImage: JSON.parse(readFileSync('tools/ci/container-images.json', 'utf8'))[
+        'postgres-16'
+      ].reference,
       packages: ['dvt-api'],
       buildFilters: '--filter=dvt-api',
       command: 'pnpm --filter dvt-api test:ci',
     },
   ]);
+});
+
+test('the SQL proof follows production dependencies without duplicating complete API integration', () => {
+  const paths = [
+    'packages/@dvt/postgres-projection/src/postgresInputType.ts',
+    'packages/@dvt/postgres-projection/src/sqlSource/ordering.ts',
+    'packages/@dvt/contracts/src/contracts/planner/DvtPostgresOutputSchema.v1.ts',
+    'packages/@dvt/contracts/src/contracts/planner/DvtSubstraitStandardCandidates.v1.ts',
+    'packages/@dvt/contracts/src/contracts/planner/DvtSubstraitSupportedCapabilities.v1.ts',
+    'packages/@dvt/contracts/src/contracts/planner/DvtSubstraitCapabilityAdmission.v1.ts',
+    'packages/@dvt/substrait-analysis/src/schemaLiteral.ts',
+  ];
+  const pgImage = JSON.parse(readFileSync('tools/ci/container-images.json', 'utf8'))['postgres-16']
+    .reference;
+  for (const files of [...paths.map((path) => [path]), paths]) {
+    const matrix = buildTestMatrixOutputs(files);
+    assert.equal(matrix.anyTests, true);
+    assert.deepEqual(
+      matrix.include.filter((row) => row.postgresImage),
+      [
+        {
+          name: 'sql-read-proof',
+          postgresImage: pgImage,
+          packages: ['dvt-api'],
+          buildFilters: '--filter=dvt-api',
+          command: 'pnpm --filter dvt-api test:integration:ci test/integration/sqlReadProof',
+        },
+      ]
+    );
+  }
+  const full = buildTestMatrixOutputs([...paths, 'apps/api/src/server.ts']);
+  assert.deepEqual(
+    full.include.filter((row) => row.postgresImage).map((row) => row.name),
+    ['api']
+  );
+  for (const path of [
+    'docs/guide.md',
+    'apps/web/src/app/Shell.tsx',
+    'packages/@dvt/crypto/src/digest.ts',
+    'packages/@dvt/postgres-projection/src/README.md',
+    'packages/@dvt/substrait-analysis/src/schemaLiteral.test.ts',
+    'packages/@dvt/postgres-projection/test/modelSqlSource.test.ts',
+    'packages/@dvt/contracts/src/index.ts',
+  ]) {
+    assert.equal(
+      buildTestMatrixOutputs([path]).include.some((row) => row.postgresImage),
+      false,
+      path
+    );
+  }
+});
+
+test('only the selected PostgreSQL runners receive the healthy native service and its endpoint', () => {
+  const workflow = yaml.load(readFileSync('.github/workflows/test.yml', 'utf8'));
+  const api = workflow.jobs['package-tests'];
+  assert.equal(api.services.postgres.image, "${{ matrix.postgresImage || '' }}");
+  assert.match(api.services.postgres.options, /--health-cmd pg_isready/u);
+  const provide = api.steps.find((step) => step.name === 'Set API integration database');
+  assert.equal(provide.if, "matrix.postgresImage != ''");
+  assert.match(provide.env.POSTGRES_PORT, /job\.services\.postgres\.ports\[5432\]/u);
+  assert.match(provide.run, /DVT_PG_URL=postgresql:.*127\.0\.0\.1.*POSTGRES_PORT/u);
+  for (const row of buildNonPullRequestTestMatrixOutputs().include) {
+    assert.equal(Boolean(row.postgresImage), row.name === 'api');
+  }
+  assert.equal(
+    buildTestMatrixOutputs(['apps/api/test/integration/sqlReadProof/modelSqlSource.test.ts'])
+      .include[0]?.name,
+    'api'
+  );
 });
 
 test('test matrix keeps pull-request workflow policy changes out of package tests', () => {
@@ -232,8 +306,9 @@ test('package buckets retain catalog ownership across narrow and reordered diffs
       .include.map(({ pkg }) => pkg)
       .sort();
     assert.ok(expected.length > 0, paths.join(','));
-    assert.deepEqual(selectedPackages(matrix), expected);
-    for (const { name, packages } of matrix.include) {
+    const packageSuites = matrix.include.filter((row) => row.name !== 'sql-read-proof');
+    assert.deepEqual(selectedPackages({ include: packageSuites }), expected);
+    for (const { name, packages } of packageSuites) {
       for (const pkg of packages) {
         assert.equal(name, ownership.get(pkg), `${pkg} changed bucket for ${paths.join(',')}`);
       }

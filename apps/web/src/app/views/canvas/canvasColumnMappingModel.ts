@@ -8,6 +8,7 @@ export type CanvasColumnMappingRejection =
   | 'read_only'
   | 'input_in_use'
   | 'invalid_input_bindings'
+  | 'dbt_output_unavailable'
   | 'source_node_not_found'
   | 'target_node_not_found'
   | 'target_not_canonical_transform'

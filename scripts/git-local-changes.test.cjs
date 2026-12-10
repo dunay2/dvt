@@ -234,7 +234,7 @@ test('listCommittedChangedFiles uses the exact configured base and head refs', (
     'docs/guides/testing-and-ci-capabilities.md',
     'scripts/planning-db-query.cjs',
   ]);
-  assert.deepEqual(calls, ['diff --name-only --diff-filter=ACMR base-sha...merge-sha']);
+  assert.deepEqual(calls, ['diff --name-only -z --diff-filter=ACMR base-sha...merge-sha']);
 });
 
 test('listCommittedChangedFiles fails closed when an exact diff cannot be read', () => {

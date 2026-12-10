@@ -4,10 +4,8 @@ import {
   DbtSelectedModelAnalysisSchema,
   DbtSelectedModelExecutionSqlSelectionSchema,
   ModelSqlIdentitySchema,
-  type DbtSelectedModelAnalysis,
   type DbtSelectedModelExecutionSqlSelection,
 } from '@dvt/contracts';
-import { sha256HexUtf8 } from '@dvt/crypto';
 
 import type {
   IDbtSelectedModelAnalysisQueryPort,
@@ -18,6 +16,7 @@ import {
   readGrantedWorkspaceScope,
   sameWorkspaceScopeIdentity,
 } from '../session/workspaceScopeSelectionPort';
+import { assertSelectedAnalysis, assertSelectedSqlReceipt } from './dbtSelectedModelReceipt';
 
 function assertSelectedAnalysisTarget(
   binding: DbtSelectedModelAnalysisTarget,
@@ -39,7 +38,8 @@ function appendSelectedSqlQuery(
 ): void {
   if (executionSql == null) return;
   const selection = DbtSelectedModelExecutionSqlSelectionSchema.parse(executionSql);
-  query.set('includeExecutableSql', '1');
+  if (selection.previewLimit == null) query.set('includeExecutableSql', '1');
+  else query.set('previewLimit', String(selection.previewLimit));
   if (selection.expectedProjectRevision != null)
     query.set('expectedProjectRevision', selection.expectedProjectRevision);
 }
@@ -61,40 +61,6 @@ function selectedAnalysisRequest(
   if (binding.authority != null) query.set('projectRoot', binding.authority.projectRoot);
   appendSelectedSqlQuery(query, executionSql);
   return { scope, endpoint: `/workspace/dbt/analysis/selected-model?${query}` };
-}
-
-function assertSelectedAnalysis(
-  analysis: DbtSelectedModelAnalysis,
-  binding: DbtSelectedModelAnalysisTarget,
-  selectedUniqueId: string
-): void {
-  const authority = analysis.authorityBinding.authority;
-  if (authority.kind !== 'dbt-project-files')
-    throw new Error('AnalyzeSelectedDbtModel returned different authority or model.');
-  const facts = [
-    [analysis.authorityBinding.canvasId, binding.canvasId],
-    [analysis.selectedUniqueId, selectedUniqueId],
-  ];
-  if (binding.authority != null) facts.push([authority.projectRoot, binding.authority.projectRoot]);
-  if (facts.some(([actual, expected]) => actual !== expected))
-    throw new Error(
-      'AnalyzeSelectedDbtModel returned analysis for a different authority or model.'
-    );
-}
-
-function assertSelectedSqlReceipt(
-  analysis: DbtSelectedModelAnalysis,
-  selection: DbtSelectedModelExecutionSqlSelection | undefined
-): void {
-  if (selection == null) return;
-  const sql = analysis.executionSql;
-  if (sql == null)
-    throw new Error('AnalyzeSelectedDbtModel did not return requested executable SQL.');
-  const facts = [[sql.sqlSha256, sha256HexUtf8(sql.sql)]];
-  if (selection.expectedProjectRevision != null)
-    facts.push([sql.projectRevisionSha256, selection.expectedProjectRevision]);
-  if (facts.some(([actual, expected]) => actual !== expected))
-    throw new Error('AnalyzeSelectedDbtModel returned a changed executable SQL observation.');
 }
 
 export function createApiDbtSelectedModelAnalysisQueryPort(

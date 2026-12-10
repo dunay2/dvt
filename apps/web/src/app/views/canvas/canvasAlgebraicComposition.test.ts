@@ -13,10 +13,11 @@ import { readDvtTransformAuthoringAuthority } from './canvasDvtTransformAuthorin
 import { deriveSubstraitSchemas } from '@dvt/substrait-analysis';
 import { SetRel_SetOp } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
 import { decodeDvtSubstraitSemanticDocument } from './canvasDvtSubstraitSemanticDocument';
+import { resolveConnectedSetEntry } from './canvasConnectedRelationInputs';
 
 const FIELDS = ['customer_id', 'name', 'country'] as const;
 
-function source(id: string): CanonicalNode {
+function source(id: string, type = 'string'): CanonicalNode {
   return {
     id,
     name: id,
@@ -28,7 +29,7 @@ function source(id: string): CanonicalNode {
     metadata: {
       schema: 'raw',
       tableName: id,
-      columns: FIELDS.map((name) => ({ name, type: 'string' })),
+      columns: FIELDS.map((name) => ({ name, type, nullable: true })),
       connectedSourceRef: {
         schemaVersion: 'connected-source-ref.v1',
         connectionRef: {
@@ -54,7 +55,43 @@ function transform(): CanonicalNode {
   };
 }
 
+function composedIndex(
+  session: CanvasDraftSession,
+  targetId: string
+): ReturnType<typeof deriveSubstraitSchemas>['index'] {
+  const composedNode = session.localNodeCatalog?.[targetId];
+  if (composedNode == null) throw new Error('Expected composed Transform.');
+  const authority = readDvtTransformAuthoringAuthority(composedNode)!;
+  if (authority.mode !== DVT_TRANSFORM_AUTHORING_MODE.substrait) {
+    throw new Error('Expected Substrait authority.');
+  }
+  const { index } = deriveSubstraitSchemas(
+    decodeDvtSubstraitSemanticDocument(authority.semanticDocument)
+  );
+  return index;
+}
+
 describe('Canvas algebraic composition', () => {
+  it.each([
+    ['numeric(10,2)', 'numeric(12,2)', false],
+    ['character(8)', 'character(9)', false],
+    ['timestamp(1) without time zone', 'timestamp(2) without time zone', false],
+    ['numeric(10,2)', 'decimal(10,2)', true],
+  ] as const)('checks both SET declarations %s and %s', (leftType, rightType, allowed) => {
+    const sources = [source('first', leftType), source('second', rightType)];
+    const targetNode = transform();
+    const entry = resolveConnectedSetEntry({
+      targetNode,
+      nodes: [...sources, targetNode],
+      edges: sources.map((node) => ({
+        id: node.id,
+        relation: 'lineage',
+        sourceId: node.id,
+        targetId: targetNode.id,
+      })),
+    });
+    expect(entry !== null).toBe(allowed);
+  });
   it('adds the second dependency and persists one canonical UNION ALL', async () => {
     const north = source('customers-north');
     const south = source('customers-south');
@@ -84,7 +121,9 @@ describe('Canvas algebraic composition', () => {
       targetNodeId: target.id,
     };
 
-    expect(resolveCanvasAlgebraicCompositionOperations(state)).toEqual(
+    const operations = resolveCanvasAlgebraicCompositionOperations(state);
+    expect(operations).not.toContain('inner_join');
+    expect(operations).toEqual(
       expect.arrayContaining([
         'union_all',
         'union_distinct',
@@ -99,15 +138,7 @@ describe('Canvas algebraic composition', () => {
       operation: 'union_all',
     });
     if (transaction.outcome !== 'created') throw new Error('Expected created composition.');
-    const composedNode = transaction.draftSession.localNodeCatalog?.[target.id];
-    if (composedNode == null) throw new Error('Expected composed Transform.');
-    const authority = readDvtTransformAuthoringAuthority(composedNode)!;
-    if (authority.mode !== DVT_TRANSFORM_AUTHORING_MODE.substrait) {
-      throw new Error('Expected Substrait authority.');
-    }
-    const { index } = deriveSubstraitSchemas(
-      decodeDvtSubstraitSemanticDocument(authority.semanticDocument)
-    );
+    const index = composedIndex(transaction.draftSession, target.id);
     const root = index.relations.get(index.rootId)!;
     expect(root.inputs.map((id) => index.relations.get(id)!.binding.displayName)).toEqual([
       north.id,

@@ -10,7 +10,7 @@ import {
   type ConnectedSourceRef,
   type DvtInputBindingsV1,
 } from '@dvt/contracts';
-import { resolvePostgresSourceDataType, sourceFieldType } from '@dvt/postgres-projection';
+import { resolvePostgresFieldType, resolvePostgresInputDataType } from '@dvt/postgres-projection';
 export { sourceFieldType } from '@dvt/postgres-projection';
 import type {
   CanvasDvtCompositionField,
@@ -36,23 +36,32 @@ export type SourceRelationInput<
   source: Source;
   fields: readonly string[];
   fieldIds?: readonly string[];
-  fieldTypes?: readonly Parameters<typeof sourceFieldType>[0][];
+  fieldTypes?: readonly (string | null)[];
   fieldNullabilities?: readonly boolean[];
   inputBindings?: DvtInputBindingsV1;
 }>;
 
 export function canvasInputSourceType(field: CanvasDvtCompositionField) {
-  return field.joinDataType ?? resolvePostgresSourceDataType(field.dataType);
+  return resolvePostgresFieldType(
+    field.joinDataType == null ? '' : field.dataType,
+    field.nullable ?? true
+  );
 }
 
 export function toSourceRelationInput(
   input: CanvasDvtCompositionInput
 ): SourceRelationInput<CanvasRelationInputSource> {
+  const fieldTypes = input.fields.map((field) => {
+    if (field.joinDataType == null) return null;
+    if (resolvePostgresInputDataType(field.dataType) !== field.joinDataType)
+      throw new Error('The field declaration differs from its published JOIN type.');
+    return field.dataType;
+  });
   return {
     source: input,
     fields: input.fields.map((field) => field.name),
     fieldIds: input.fields.map((field) => field.id ?? field.name),
-    fieldTypes: input.fields.map(canvasInputSourceType),
+    fieldTypes,
     fieldNullabilities: input.fields.map((field) => field.nullable ?? true),
     ...(input.inputBindings == null ? {} : { inputBindings: input.inputBindings }),
   };
@@ -121,8 +130,8 @@ export function createSourceRelation(
           struct: {
             nullability: Type_Nullability.REQUIRED,
             types: names.map((_, ordinal) =>
-              sourceFieldType(
-                input.fieldTypes === undefined ? 'string' : input.fieldTypes[ordinal]!,
+              resolvePostgresFieldType(
+                input.fieldTypes === undefined ? 'string' : (input.fieldTypes[ordinal] ?? ''),
                 input.fieldNullabilities?.[ordinal] ?? true
               )
             ),

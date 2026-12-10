@@ -124,10 +124,9 @@ describe('Canvas source replacement', () => {
         edges: intent === 'reconnect' ? [edge] : [],
         pluginPortMap: getPluginPortMap(),
       };
-      const result =
-        intent === 'reconnect'
-          ? resolveCanvasEdgeReconnectTransaction({ ...args, edge })
-          : await resolveCanvasEdgeCreationTransaction(args);
+      const result = await (intent === 'reconnect'
+        ? resolveCanvasEdgeReconnectTransaction({ ...args, edge })
+        : resolveCanvasEdgeCreationTransaction(args));
       if (result.outcome === 'noop') throw new Error('Expected admitted dependency');
       expect(result.draftSession.localNodeCatalog?.[authored.id]).toBe(authored);
       expect(authored).toEqual(snapshot);

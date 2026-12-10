@@ -22,7 +22,10 @@ import {
 } from './canvasModelSqlRetainedDbt.fixtures.js';
 
 const siblingSql = 'SELECT p.order_id AS pedido FROM pedidos AS p';
-const descriptor = new Map([['amount', { precision: 12, scale: 2 }]]);
+const descriptor = new Map([
+  ['order_id', 'text'],
+  ['amount', 'numeric(12,2)'],
+]);
 
 describe('saved dbt producer Read in the Model SQL context', () => {
   it('reopens the stored sibling selection with current decimal evidence and keeps the original Read', async () => {
@@ -37,8 +40,8 @@ describe('saved dbt producer Read in the Model SQL context', () => {
         nodeId: 'instance',
         sqlName: 'pedidos',
         columns: [
-          { id: 'pedido-id', name: 'order_id', dataType: 'string' },
-          { id: 'pedido-amount', name: 'amount', dataType: 'decimal', nullable: true },
+          { id: 'pedido-id', name: 'order_id', dataType: 'text' },
+          { id: 'pedido-amount', name: 'amount', dataType: 'numeric(12,2)', nullable: true },
         ],
       },
     ]);
@@ -68,7 +71,12 @@ describe('saved dbt producer Read in the Model SQL context', () => {
     h.file.describeOutput.mockResolvedValue(descriptor);
     const known = await proposeSql(h, siblingSql);
     retainModel(h.target, known);
-    h.file.describeOutput.mockResolvedValue(new Map([['amount', { precision: 13, scale: 2 }]]));
+    h.file.describeOutput.mockResolvedValue(
+      new Map([
+        ['order_id', 'text'],
+        ['amount', 'numeric(13,2)'],
+      ])
+    );
     await expect(h.query.execute(sqlTarget, sqlAuth)).rejects.toThrow(/type changed/);
   });
 
@@ -125,7 +133,7 @@ describe('saved physical Read in the Model SQL context', () => {
       ...source.metadata,
       columns: [
         { name: 'client_id', type: 'text', nullable: true },
-        { name: 'country', type: 'date', nullable: true },
+        { name: 'country', type: 'unknown', nullable: true },
       ],
     };
     const context = await h.query.execute(sqlTarget, sqlAuth);
@@ -155,44 +163,49 @@ describe('saved physical Read in the Model SQL context', () => {
   });
 
   it.each([
-    ['integer', false],
-    ['int4', true],
-  ] as const)('compiles inspector SQL with a retained %s field', async (type, nullable) => {
-    const h = modelSqlHarness();
-    const node = h.draft.nodes.find((candidate) => candidate.id === 'source-client')!;
-    const target = h.draft.nodes.find((candidate) => candidate.id === sqlTarget.transformNodeId)!;
-    node.metadata = {
-      ...node.metadata,
-      columns: [
+    ['integer', false, 'integer', 'i32'],
+    ['int4', true, 'integer', 'i32'],
+    ['date', false, 'date', 'date'],
+    ['numeric(10,2)', false, 'numeric(10,2)', 'decimal'],
+  ] as const)(
+    'compiles inspector SQL with a retained %s field',
+    async (type, nullable, dataType, kind) => {
+      const h = modelSqlHarness();
+      const node = h.draft.nodes.find((candidate) => candidate.id === 'source-client')!;
+      const target = h.draft.nodes.find((candidate) => candidate.id === sqlTarget.transformNodeId)!;
+      node.metadata = {
+        ...node.metadata,
+        columns: [
+          { name: 'client_id', type: 'text', nullable: false },
+          { name: 'customer_id', type: 'unknown', nullable },
+        ],
+      };
+      const legacy = await proposeSql(h, 'SELECT client_id FROM client');
+      retainModel(target, legacy);
+      node.metadata.columns = [
         { name: 'client_id', type: 'text', nullable: false },
-        { name: 'customer_id', type: 'unknown', nullable },
-      ],
-    };
-    const legacy = await proposeSql(h, 'SELECT client_id FROM client');
-    retainModel(target, legacy);
-    node.metadata.columns = [
-      { name: 'client_id', type: 'text', nullable: false },
-      { name: 'customer_id', type, nullable },
-    ];
-    const snapshot = JSON.stringify(h.record.draftPayload);
-    const context = await h.query.execute(sqlTarget, sqlAuth);
-    expect(context.inputs.find((input) => input.name === 'client')?.columns).toContainEqual({
-      id: 'customer_id',
-      name: 'customer_id',
-      dataType: 'i32',
-      nullable,
-    });
-    expect(context.sql).toEqual(expect.any(String));
-    const proposed = await proposeSql(h, context.sql!);
-    const analysis = deriveSubstraitSchemas({
-      plan: decodeDvtSubstraitPlanV1(proposed),
-      sidecar: proposed.sidecar,
-    });
-    const retainedRead = legacy.sidecar.relations.find((relation) => relation.sourceRef != null)!;
-    const typed = analysis.schemas.get(retainedRead.relationId)?.[1]?.type;
-    expect(typed?.kind.case).toBe('i32');
-    expect(JSON.stringify(h.record.draftPayload)).toBe(snapshot);
-  });
+        { name: 'customer_id', type, nullable },
+      ];
+      const snapshot = JSON.stringify(h.record.draftPayload);
+      const context = await h.query.execute(sqlTarget, sqlAuth);
+      expect(context.inputs.find((input) => input.name === 'client')?.columns).toContainEqual({
+        id: 'customer_id',
+        name: 'customer_id',
+        dataType,
+        nullable,
+      });
+      expect(context.sql).toEqual(expect.any(String));
+      const proposed = await proposeSql(h, context.sql!);
+      const analysis = deriveSubstraitSchemas({
+        plan: decodeDvtSubstraitPlanV1(proposed),
+        sidecar: proposed.sidecar,
+      });
+      const retainedRead = legacy.sidecar.relations.find((relation) => relation.sourceRef != null)!;
+      const typed = analysis.schemas.get(retainedRead.relationId)?.[1]?.type;
+      expect(typed?.kind.case).toBe(kind);
+      expect(JSON.stringify(h.record.draftPayload)).toBe(snapshot);
+    }
+  );
 
   it('rejects a promised type that conflicts with the catalog even if the stored physical type still matches', async () => {
     const h = modelSqlHarness();

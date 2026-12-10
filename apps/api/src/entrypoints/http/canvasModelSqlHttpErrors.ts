@@ -25,10 +25,16 @@ const failureTypes = {
   500: 'internal_server_error',
 } as const;
 
+type SqlFailureDetails = Readonly<{
+  diagnostics?: readonly ModelSqlDiagnostic[];
+  sqlState?: string;
+  input?: CanvasModelSqlUnavailableError['input'];
+}>;
+
 function failure(
   status: keyof typeof failureTypes,
   reason: string,
-  details?: Readonly<{ diagnostics?: readonly ModelSqlDiagnostic[]; sqlState?: string }>
+  details?: SqlFailureDetails
 ): HttpResponseModel {
   return {
     status,
@@ -36,10 +42,10 @@ function failure(
   };
 }
 
-function unavailable(reason: string, diagnostics?: readonly ModelSqlDiagnostic[]) {
+function unavailable(reason: string, details?: SqlFailureDetails) {
   if (reason === 'file_access_denied') return failure(403, HTTP_ERROR_REASON.modelSqlAccessDenied);
   const changed = reason === 'canvas_changed' || reason === 'stale_context';
-  return failure(changed ? 409 : 422, reason, diagnostics?.length ? { diagnostics } : undefined);
+  return failure(changed ? 409 : 422, reason, details);
 }
 
 function inaccessibleResource(error: unknown): HttpResponseModel | undefined {
@@ -56,7 +62,11 @@ function inaccessibleResource(error: unknown): HttpResponseModel | undefined {
 
 function classifyModelSqlError(error: unknown): HttpResponseModel {
   if (error instanceof CanvasModelSqlUnavailableError) {
-    return unavailable(error.code, error.diagnostics);
+    const { diagnostics, input } = error;
+    return unavailable(
+      error.code,
+      input == null && diagnostics.length === 0 ? undefined : { diagnostics, input }
+    );
   }
   if (
     error instanceof CanvasTransformProjectionUnavailableError ||

@@ -6,8 +6,8 @@
  * @consequence Cancel owns all staged copies and admitted gestures allocate distinct identities.
  * @version 1.0.0
  */
-import { useMemo } from 'react';
-import { readWorkspaceDbtModelReference } from '@dvt/contracts';
+import { useLayoutEffect, useMemo, useRef } from 'react';
+import { readWorkspaceDbtModelReference, type WorkspaceDbtModelReference } from '@dvt/contracts';
 import type { CanonicalEdge, CanonicalNode } from '../../types/canonical';
 import type { PluginPortMap } from '../../plugins/contracts/ConnectionRules';
 import {
@@ -29,7 +29,11 @@ import {
   canvasDbtModelCompositionSourceSignature,
   prepareCanvasDbtModelCompositionReference,
 } from './canvasDbtModelCompositionDiscovery';
-import type { CanvasDbtModelDiscovery } from './canvasDbtModelCompositionDiscovery';
+import type {
+  CanvasDbtModelDiscovery,
+  CanvasDbtModelPublication,
+} from './canvasDbtModelCompositionDiscovery';
+import type { CompositionProducer } from './canvasModelCompositionAdmission';
 
 export function useCanvasModelCompositionDrop(
   args: Readonly<{
@@ -42,11 +46,18 @@ export function useCanvasModelCompositionDrop(
     start: () => boolean;
     analysis: Readonly<{ session: CanvasRelationAnalysisSession; revision: number }> | null;
     discoveries: ReadonlyMap<string, CanvasDbtModelDiscovery>;
+    observeOutput: CanvasDbtModelPublication['observeOutput'];
     inputs: readonly CanvasDvtCompositionInput[];
     occurrences: Pick<SourceOccurrenceActions, 'drop'>;
   }>
 ) {
-  const { edges, enabled, targetId } = args;
+  const { edges, enabled, targetId, observeOutput, state } = args;
+  const observation = useRef<AbortController | null>(null);
+  const { active, graphSnapshot } = state;
+  useLayoutEffect(
+    () => () => observation.current?.abort(),
+    [targetId, enabled, observeOutput, active, graphSnapshot, args.nodes, edges, args.discoveries]
+  );
   const nodes = useMemo(
     () => [
       ...new Map(
@@ -88,43 +99,60 @@ export function useCanvasModelCompositionDrop(
       ),
     [nodes, edges, enabled, targetId, physicalInputs]
   );
-  return {
-    nodeIds,
-    copy: (sourceId: string): boolean => {
-      if (!args.enabled || !nodeIds.has(sourceId)) return false;
-      try {
-        const input = physicalInputs.get(sourceId);
-        if (input != null) return args.occurrences.drop(input.nodeId) != null;
-        const source = nodes.find((node) => node.id === sourceId)!;
-        const copy =
-          readWorkspaceDbtModelReference(source) == null
-            ? prepareCanvasModelWorkingCopy({ ...args, sourceId })
-            : prepareCanvasDbtModelCompositionReference({
-                nodes,
-                sourceId,
-                ...(args.discoveries.get(sourceId) == null
-                  ? {}
-                  : { discovery: args.discoveries.get(sourceId)! }),
-              });
-        const candidate = prepareCanvasModelCompositionCandidate({ ...args, nodes, copy });
-        const occurrence = createPendingSourceOccurrence(candidate.input);
-        const occupied = new Set([
-          ...(args.analysis?.session.sourceAliases(args.analysis.revision) ?? []),
-          ...args.state.pendingSources.map((source) => source.read.binding.displayName),
-        ]);
-        const displayName = nextSourceOccurrenceAlias(
-          occurrence.read.binding.displayName,
-          occupied
-        );
-        if (!args.start()) return false;
-        args.state.appendModelCopy(candidate.addition, {
-          ...occurrence,
-          read: { ...occurrence.read, binding: { ...occurrence.read.binding, displayName } },
-        });
-        return true;
-      } catch {
-        return false;
-      }
-    },
-  };
+  function stage(copy: CompositionProducer): boolean {
+    const candidate = prepareCanvasModelCompositionCandidate({ ...args, nodes, copy });
+    const occurrence = createPendingSourceOccurrence(candidate.input);
+    const occupied = new Set([
+      ...(args.analysis?.session.sourceAliases(args.analysis.revision) ?? []),
+      ...state.pendingSources.map((source) => source.read.binding.displayName),
+    ]);
+    const displayName = nextSourceOccurrenceAlias(occurrence.read.binding.displayName, occupied);
+    if (!args.start()) return false;
+    state.appendModelCopy(candidate.addition, {
+      ...occurrence,
+      read: { ...occurrence.read, binding: { ...occurrence.read.binding, displayName } },
+    });
+    return true;
+  }
+
+  async function link(sourceId: string, reference: WorkspaceDbtModelReference): Promise<boolean> {
+    if (observeOutput == null) return false;
+    const controller = new AbortController();
+    observation.current = controller;
+    try {
+      const discovery = args.discoveries.get(sourceId);
+      const revision =
+        discovery?.projectRevisionSha256 ?? reference.observedOutput?.projectRevisionSha256;
+      const receipt = await observeOutput(reference, revision);
+      if (controller.signal.aborted || receipt == null) return false;
+      return stage(
+        prepareCanvasDbtModelCompositionReference({
+          nodes,
+          sourceId,
+          receipt,
+          ...(discovery == null ? {} : { discovery }),
+        })
+      );
+    } catch {
+      return false;
+    }
+  }
+
+  function copy(sourceId: string): boolean | Promise<boolean> {
+    if (!enabled || !nodeIds.has(sourceId)) return false;
+    observation.current?.abort();
+    try {
+      const input = physicalInputs.get(sourceId);
+      if (input != null) return args.occurrences.drop(input.nodeId) != null;
+      const source = nodes.find((node) => node.id === sourceId)!;
+      const reference = readWorkspaceDbtModelReference(source);
+      return reference == null
+        ? stage(prepareCanvasModelWorkingCopy({ ...args, sourceId }))
+        : link(sourceId, reference);
+    } catch {
+      return false;
+    }
+  }
+
+  return { nodeIds, copy };
 }

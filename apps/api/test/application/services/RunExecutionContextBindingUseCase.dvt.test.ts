@@ -382,8 +382,41 @@ function admission(
   };
 }
 
-function buildRunWorkload(): DvtOperationalRunWorkloadV1 {
+function runTargetProjection(): DvtOperationalRunWorkloadV1['targetProjection'] {
   const semanticPlanSha256 = '1'.repeat(64);
+  return {
+    profileId: DVT_POSTGRES_PROJECT_REL_PROFILE_ID,
+    toolIdentity: DVT_POSTGRES_PROJECT_REL_TOOL_IDENTITY,
+    semanticPlanSha256,
+    schemaDigestSha256: createDvtPostgresOutputSchemaDigestV1({
+      schemaVersion: 'dvt-postgres-output-schema.v1',
+      columns: [
+        {
+          ordinal: 0,
+          name: 'order_id',
+          postgresType: 'bigint',
+          nullable: true,
+          defaultExpression: null,
+          generatedExpression: null,
+          collation: null,
+        },
+      ],
+      constraints: [],
+      indexes: [],
+    }),
+    sourceSchemas: [],
+    artifact: {
+      artifactKind: 'compiled-sql',
+      sha256: '2'.repeat(64),
+      storageUri: `s3://dvt-artifacts/tenants/tenant-a/${'2'.repeat(64)}`,
+      sizeBytes: 64,
+      encoding: 'utf-8',
+    },
+  };
+}
+
+function buildRunWorkload(): DvtOperationalRunWorkloadV1 {
+  const targetProjection = runTargetProjection();
   return {
     schemaVersion: 'dvt-operational-workload.v1',
     executionIntent: 'run',
@@ -397,38 +430,11 @@ function buildRunWorkload(): DvtOperationalRunWorkloadV1 {
     semantics: [
       {
         transformNodeId: 'transform-a',
-        semanticPlanSha256,
+        semanticPlanSha256: targetProjection.semanticPlanSha256,
         profile: DVT_SUBSTRAIT_PROFILE_REF_V1,
       },
     ],
-    targetProjection: {
-      profileId: DVT_POSTGRES_PROJECT_REL_PROFILE_ID,
-      toolIdentity: DVT_POSTGRES_PROJECT_REL_TOOL_IDENTITY,
-      semanticPlanSha256,
-      schemaDigestSha256: createDvtPostgresOutputSchemaDigestV1({
-        schemaVersion: 'dvt-postgres-output-schema.v1',
-        columns: [
-          {
-            ordinal: 0,
-            name: 'order_id',
-            postgresType: 'bigint',
-            nullable: true,
-            defaultExpression: null,
-            generatedExpression: null,
-            collation: null,
-          },
-        ],
-        constraints: [],
-        indexes: [],
-      }),
-      artifact: {
-        artifactKind: 'compiled-sql',
-        sha256: '2'.repeat(64),
-        storageUri: `s3://dvt-artifacts/tenants/tenant-a/${'2'.repeat(64)}`,
-        sizeBytes: 64,
-        encoding: 'utf-8',
-      },
-    },
+    targetProjection,
     connectionRef: {
       schemaVersion: 'connection-ref.v1',
       connectionId: 'warehouse-a',
@@ -456,7 +462,11 @@ function buildRunWorkload(): DvtOperationalRunWorkloadV1 {
 
 function buildPreviewWorkload(): unknown {
   const run = buildRunWorkload();
-  const { schemaDigestSha256: _schemaDigestSha256, ...targetProjection } = run.targetProjection;
+  const {
+    schemaDigestSha256: _schemaDigestSha256,
+    sourceSchemas: _sourceSchemas,
+    ...targetProjection
+  } = run.targetProjection;
   return {
     schemaVersion: 'dvt-operational-workload.v1',
     executionIntent: 'preview',

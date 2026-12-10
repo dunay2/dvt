@@ -3,8 +3,11 @@
  * @baseline ADR-0066: Stable PostgreSQL table publication
  */
 export class DvtPostgresExecutionRejectedError extends Error {
-  public constructor(readonly code: string) {
-    super(code);
+  public constructor(
+    readonly code: string,
+    message: string = code
+  ) {
+    super(message);
     this.name = 'DvtPostgresExecutionRejectedError';
   }
 }

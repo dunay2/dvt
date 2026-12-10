@@ -1,49 +1,47 @@
 /** Reconcile a saved physical Read with its currently published schema. */
-import { clone, equals } from '@bufbuild/protobuf';
+import { clone } from '@bufbuild/protobuf';
 import {
   ReadRelSchema,
   type ReadRel,
 } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
-import { TypeSchema, type Type } from '@buf/substrait_substrait.bufbuild_es/substrait/type_pb.js';
+import type { Type } from '@buf/substrait_substrait.bufbuild_es/substrait/type_pb.js';
 import { jcsCanonicalize } from '@dvt/crypto';
-import type { CanvasDvtCompositionInput } from '../canvasDvtCompositionInputCatalog';
-import { canvasInputSourceType, sourceFieldType } from '../canvasSourceRelation';
+import { joinDataType, resolveRetainedPostgresSourceTypes } from '@dvt/postgres-projection';
+import type {
+  CanvasDvtCompositionField,
+  CanvasDvtCompositionInput,
+} from '../canvasDvtCompositionInputCatalog';
+import { canvasInputSourceType } from '../canvasSourceRelation';
 
-function matchedSourceType(
-  saved: Type,
-  field: CanvasDvtCompositionInput['fields'][number]
-): Type | null {
-  const kind = canvasInputSourceType(field);
-  const type = sourceFieldType(kind, field.nullable ?? true);
-  if (equals(TypeSchema, saved, type)) return saved;
-  return saved.kind.case === 'unbound' && kind === 'i32' ? type : null;
+function resolvePublishedTypes(
+  schema: ReadRel['baseSchema'],
+  fields: readonly CanvasDvtCompositionField[]
+): readonly Type[] | null {
+  if (schema?.struct == null) return null;
+  const { names, struct } = schema;
+  if (names.length !== fields.length) return null;
+  const columns = fields.map((field) => ({
+    id: field.name,
+    name: field.name,
+    type: canvasInputSourceType(field),
+  }));
+  if (columns.some(({ type }, ordinal) => joinDataType(type) !== fields[ordinal]!.joinDataType))
+    return null;
+  return resolveRetainedPostgresSourceTypes({ names, types: struct.types }, columns);
 }
 
-export function restorePhysicalRead(saved: ReadRel, input: CanvasDvtCompositionInput) {
+export function restorePhysicalRead(
+  saved: ReadRel,
+  input: CanvasDvtCompositionInput
+): ReadRel | null {
   if (saved.readType.case !== 'namedTable') return null;
   if (jcsCanonicalize(saved.readType.value.names) !== jcsCanonicalize([input.schema, input.table]))
     return null;
-  const schema = saved.baseSchema;
-  if (schema?.struct == null) return null;
-  const matched = matchTypes(schema.names, schema.struct.types, input.fields);
+  const matched = resolvePublishedTypes(saved.baseSchema, input.fields);
   if (matched == null) return null;
-  if (matched.every((type, ordinal) => type === schema.struct!.types[ordinal])) return saved;
+  const current = saved.baseSchema!.struct!.types;
+  if (matched.every((type, ordinal) => type === current[ordinal])) return saved;
   const read = clone(ReadRelSchema, saved);
-  read.baseSchema!.struct!.types = matched;
+  read.baseSchema!.struct!.types = [...matched];
   return read;
-}
-
-function matchTypes(
-  names: readonly string[],
-  types: readonly Type[],
-  columns: CanvasDvtCompositionInput['fields']
-): Type[] | null {
-  if (names.length !== columns.length || types.length !== names.length) return null;
-  const fields = new Map(columns.map((field) => [field.name, field]));
-  const matched = names.map((name, ordinal) => {
-    const field = fields.get(name);
-    const type = types[ordinal];
-    return type == null || field == null ? null : matchedSourceType(type, field);
-  });
-  return matched.every((type) => type != null) ? matched : null;
 }

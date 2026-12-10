@@ -13,7 +13,15 @@ describe('compose source occurrence with a transformed result', () => {
     const input = {
       ...source('orders'),
       fields: [
-        { name: 'id', dataType: 'integer', joinDataType: null },
+        { name: 'id', dataType: 'integer', joinDataType: 'i32' as const },
+        { name: 'order_date', dataType: 'date', joinDataType: 'date' as const },
+        { name: 'unit_price', dataType: 'numeric(10,2)', joinDataType: 'decimal' as const },
+        { name: 'codes', dataType: 'character(8)', joinDataType: 'fixedChar' as const },
+        {
+          name: 'created_at',
+          dataType: 'timestamp(4)',
+          joinDataType: 'precisionTimestamp' as const,
+        },
         { name: 'amount', dataType: 'numeric', joinDataType: null },
         { name: 'label', dataType: 'text', joinDataType: 'string' as const },
       ],
@@ -22,7 +30,11 @@ describe('compose source occurrence with a transformed result', () => {
     const schemas = deriveSubstraitSchemas(createSourceDocument([read], read));
     expect(
       schemas.schemas.get(read.binding.relationId)?.map((field) => field.type.kind.case)
-    ).toEqual(['i32', 'unbound', 'string']);
+    ).toEqual(['i32', 'date', 'decimal', 'fixedChar', 'precisionTimestamp', 'unbound', 'string']);
+    const fields = schemas.schemas.get(read.binding.relationId)!;
+    expect(fields[2]!.type.kind.value).toMatchObject({ precision: 10, scale: 2 });
+    expect(fields[3]!.type.kind.value).toMatchObject({ length: 8 });
+    expect(fields[4]!.type.kind.value).toMatchObject({ precision: 4 });
     expect(read.binding.sourceRef).toEqual(input.sourceRef);
     expect(read.fields.map((field) => field.displayName)).toEqual(
       input.fields.map((field) => field.name)

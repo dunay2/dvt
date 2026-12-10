@@ -15,6 +15,7 @@ import { applySelectedRelationAggregate } from './canvasSelectedRelationAggregat
 import type { CanonicalNode } from '../../types/canonical';
 import { indexSubstraitRelations } from '@dvt/substrait-analysis';
 import { buildCanvasRelationalTreeRelation } from './canvasRelationalTreeRelationProjection';
+import { replaceSelectedJoinConditions } from './canvasSelectedJoinPredicate';
 import {
   withPublicExpressionStage,
   withScalarOutput,
@@ -41,6 +42,32 @@ function flatten(root: CanvasRelationalTreeNode): readonly CanvasRelationalTreeN
 }
 
 describe('canonical relation tree projection', () => {
+  it.each([
+    ['TRUE', true],
+    ['EQUAL(1, 1)', true],
+    ['FALSE', undefined],
+    ['EQUAL(1, 2)', undefined],
+  ] as const)('reports a proven unconditional JOIN for %s', async (formula, expected) => {
+    const { document, session, sources } = graphJoin();
+    expect(project(graphModel(document), sources)).toMatchObject({
+      ok: true,
+      projection: { root: { operator: 'join' } },
+    });
+    const original = project(graphModel(document), sources);
+    if (!original.ok) throw new Error('Expected canonical tree');
+    expect(original.projection.root.unconditionalJoin).toBeUndefined();
+    const revised = await replaceSelectedJoinConditions(session, {
+      relationId: session.rootId,
+      expectedRevision: session.revision,
+      formula,
+    });
+    const before = structuredClone(revised);
+    const result = project(graphModel(revised), sources);
+    if (!result.ok) throw new Error('Expected canonical tree');
+    expect(result.projection.root.unconditionalJoin).toBe(expected);
+    expect(revised).toEqual(before);
+    session.dispose();
+  });
   it.each([withScalarOutput, withWindowOutput])(
     'projects an explicit authoring group as one card without flattening canonical semantics',
     async (build) => {

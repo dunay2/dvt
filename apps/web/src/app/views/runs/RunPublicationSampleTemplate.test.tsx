@@ -144,9 +144,8 @@ describe('Run publication sample presentation', () => {
 
   it('identifies truncation without promising the whole result', async () => {
     await render({ kind: 'ready', sample: { ...sample, truncated: true } });
-    expect(harness.container.textContent).toContain(
-      'More rows exist; only the first page is shown'
-    );
+    const summary = harness.container.querySelector('[data-slot="data-sample-summary"]');
+    expect(summary?.textContent).toContain('More rows available');
   });
 
   it('localizes actions and publication-conflict recovery in Spanish', async () => {

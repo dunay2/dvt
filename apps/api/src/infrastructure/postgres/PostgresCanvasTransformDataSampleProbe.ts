@@ -12,9 +12,10 @@ import { CanvasTransformDataSampleUnavailableError } from '../../application/por
 
 import { quotePostgresIdentifier } from './postgresAuthorizedSourceObject.js';
 import {
-  postgresTypeNameFromDataTypeId,
+  postgresSampleTypes,
   serializePostgresSampleCell,
 } from './postgresDataSampleSerialization.js';
+import { postgresFieldTypeNames } from './postgresFieldTypeNames.js';
 
 type PostgresSampleClient = Pick<Client, 'connect' | 'query' | 'end'>;
 
@@ -54,7 +55,8 @@ export class PostgresCanvasTransformDataSampleProbe implements ICanvasTransformD
     if (!connectionString?.trim())
       throw new CanvasTransformDataSampleUnavailableError('connection_mismatch');
     const createClient =
-      this.options.createClient ?? ((value: string) => new Client({ connectionString: value }));
+      this.options.createClient ??
+      ((value: string) => new Client({ connectionString: value, types: postgresSampleTypes }));
     return createClient(connectionString);
   }
 }
@@ -92,7 +94,8 @@ async function runSampleTransaction(
       sampleSql(input.sql, input.orderBy),
       [input.limit + 1]
     );
-    const page = sampleResult(result, input.limit);
+    const typeNames = await postgresFieldTypeNames(client, result.fields ?? []);
+    const page = sampleResult(result, input.limit, typeNames);
     await client.query('commit');
     return page;
   } catch (error) {
@@ -124,11 +127,11 @@ ${withoutTrailingSemicolon(projectedSql)}
 ) as dvt_transform_preview${order} limit $1`;
 }
 
-function sampleResult(result: SampleRows, limit: number): SamplePage {
+function sampleResult(result: SampleRows, limit: number, typeNames: readonly string[]): SamplePage {
   const fields = result.fields ?? [];
-  const columns = fields.map((field) => ({
+  const columns = fields.map((field, index) => ({
     name: field.name,
-    type: postgresTypeNameFromDataTypeId(field.dataTypeID),
+    type: typeNames[index]!,
     nullable: true,
   }));
   const rows = result.rows.slice(0, limit).map((row) => ({

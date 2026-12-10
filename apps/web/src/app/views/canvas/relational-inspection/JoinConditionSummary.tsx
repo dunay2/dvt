@@ -6,6 +6,7 @@ import { joinConditionRows } from '../join-condition/conditionRows';
 import { useJoinConditionCopy } from '../join-condition/copy';
 import { JoinConditionList } from '../join-condition/JoinConditionList';
 import { CanvasRelationalExpressionTree } from '../CanvasRelationalExpressionTree';
+import { CanvasUnconditionalJoinMessage } from '../CanvasPendingJoinDiagnostics';
 
 export function JoinConditionSummary({
   relationId,
@@ -24,6 +25,7 @@ export function JoinConditionSummary({
   return (
     <section className="mb-4">
       <h3 className="text-xs font-semibold text-(--text-muted)">{copy.heading}</h3>
+      <CanvasUnconditionalJoinMessage target={selected?.target} />
       {rows == null ? null : <JoinConditionList copy={copy} rows={rows} />}
       <CanvasRelationalExpressionTree
         transformNode={transformNode}

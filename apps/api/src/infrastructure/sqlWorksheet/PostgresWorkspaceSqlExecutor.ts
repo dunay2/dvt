@@ -7,9 +7,10 @@ import {
   type IWorkspaceSqlExecutor,
 } from '../../application/ports/sqlWorksheet.js';
 import {
-  postgresTypeNameFromDataTypeId,
+  postgresSampleTypes,
   serializePostgresSampleCell,
 } from '../postgres/postgresDataSampleSerialization.js';
+import { postgresFieldTypeNames } from '../postgres/postgresFieldTypeNames.js';
 
 import { admitSql } from './sqlWorksheetStatementPolicy.js';
 
@@ -41,6 +42,7 @@ export class PostgresWorkspaceSqlExecutor implements IWorkspaceSqlExecutor {
       this.options.createClient?.(connectionString) ??
       new Client({
         connectionString,
+        types: postgresSampleTypes,
         connectionTimeoutMillis: 3000,
         query_timeout: 3000,
       });
@@ -74,13 +76,14 @@ async function executeReadOnly(client: SqlClient, sql: string, limit: number) {
       rowMode: 'array',
       queryMode: 'extended',
     });
+    const typeNames = await postgresFieldTypeNames(client, result.fields);
     await client.query('commit');
     transaction = false;
     return {
       result: {
-        columns: result.fields.map((field) => ({
+        columns: result.fields.map((field, index) => ({
           name: field.name,
-          type: postgresTypeNameFromDataTypeId(field.dataTypeID),
+          type: typeNames[index]!,
           nullable: true,
         })),
         rows: result.rows

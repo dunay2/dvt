@@ -2,7 +2,8 @@ name: Dependency Review
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft, edited]
 
 permissions:
   contents: read
@@ -18,8 +19,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     if: >-
-      !(github.event_name == 'pull_request' && github.event.pull_request.draft) &&
-      (github.event.repository.visibility == 'public' ||
+      !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name ==
+      github.repository && startsWith(github.head_ref, 'hotfix/')) && !(github.event_name ==
+      'pull_request' && github.event.pull_request.draft) && (github.event.repository.visibility ==
+      'public' ||
         vars.GH_ADVANCED_SECURITY_ENABLED == 'true')
     steps:
       - name: Checkout

@@ -14,7 +14,10 @@ import {
   buildEnvironmentAccessScope,
 } from '../../../src/application/ports/accessDecision.js';
 import type { AuthorizedCommandExecutionContext } from '../../../src/application/ports/authContract.js';
-import type { DvtOperationalWorkloadProjectionResult } from '../../../src/application/services/dvtOperationalWorkloadProjector.js';
+import type {
+  DvtOperationalWorkloadProjectionResult,
+  DvtTerminalTransformProjectionBinding,
+} from '../../../src/application/services/dvtOperationalWorkloadProjector.js';
 import { ResolveAuthorizedDvtPreviewSelectionService } from '../../../src/application/services/resolveAuthorizedDvtPreviewSelection.js';
 import { EnvironmentId, ProjectId, TenantId } from '../../../src/domain/auth/types.js';
 import { buildDvtJoinPreviewDraft } from '../../fixtures/dvtJoinPreviewFixture.js';
@@ -51,7 +54,8 @@ const graphSource: GenericGraphSourceV1 = {
   ],
 };
 
-const targetProjection = {
+const targetProjection: DvtTerminalTransformProjectionBinding = {
+  sourceSchemas: [],
   outputNodeId: 'transform-a',
   semanticPlanSha256: 'a'.repeat(64),
   profileId: 'dvt.vtx2.postgres.project-rel.v1',
@@ -61,13 +65,13 @@ const targetProjection = {
     provider: 'postgres',
   },
   artifact: {
-    artifactKind: 'compiled-sql' as const,
+    artifactKind: 'compiled-sql',
     sha256: 'b'.repeat(64),
     storageUri: `file:///artifacts/${'b'.repeat(64)}`,
     sizeBytes: 24,
-    encoding: 'utf-8' as const,
+    encoding: 'utf-8',
   },
-} as const;
+};
 
 function context(): AuthorizedCommandExecutionContext {
   return {

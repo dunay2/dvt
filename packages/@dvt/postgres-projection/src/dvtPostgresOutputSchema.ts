@@ -5,36 +5,22 @@ import {
   type DvtPostgresOutputTypeV1,
 } from '@dvt/contracts';
 
-import { normalizeProjectionDataType } from './substraitColumnFunctionCatalog.js';
+import { resolvePostgresFieldType } from './postgresInputType.js';
+import { postgresOutputType } from './postgresOutputType.js';
 
 type ProjectedOutput = Readonly<{
   name: string;
   dataType: string;
   outputOrdinal: number;
   nullable?: boolean;
+  postgresType?: DvtPostgresOutputTypeV1 | null;
 }>;
 
-const POSTGRES_TYPE_BY_SEMANTIC_TYPE: Readonly<Record<string, DvtPostgresOutputTypeV1>> = {
-  string: 'text',
-  text: 'text',
-  varchar: 'text',
-  'character varying': 'text',
-  char: 'text',
-  character: 'text',
-  bpchar: 'text',
-  bool: 'boolean',
-  boolean: 'boolean',
-  i64: 'bigint',
-  bigint: 'bigint',
-  fp64: 'double precision',
-  'double precision': 'double precision',
-  double: 'double precision',
-  float8: 'double precision',
-  precisiontimestamptz: 'timestamp with time zone',
-  'timestamp with time zone': 'timestamp with time zone',
-  timestamptz: 'timestamp with time zone',
-  timestamp_tz: 'timestamp with time zone',
-};
+function physicalOutputType(output: ProjectedOutput): DvtPostgresOutputTypeV1 | null {
+  if (output.postgresType !== undefined) return output.postgresType;
+  const declaration = output.dataType === 'precisionTimestampTz' ? 'timestamptz' : output.dataType;
+  return postgresOutputType(resolvePostgresFieldType(declaration, true));
+}
 
 export function projectDvtPostgresOutputSchemaV1(
   outputs: readonly ProjectedOutput[]
@@ -42,15 +28,13 @@ export function projectDvtPostgresOutputSchemaV1(
   const columns = outputs.map((output) => ({
     ordinal: output.outputOrdinal,
     name: output.name,
-    postgresType: POSTGRES_TYPE_BY_SEMANTIC_TYPE[normalizeProjectionDataType(output.dataType)],
+    postgresType: physicalOutputType(output),
     // CREATE TABLE AS preserves values and types, not logical NOT NULL guarantees.
     nullable: true,
     defaultExpression: null,
     generatedExpression: null,
     collation: null,
   }));
-  if (columns.some((column) => column.postgresType === undefined)) return null;
-
   const parsed = DvtPostgresOutputSchemaV1Schema.safeParse({
     schemaVersion: 'dvt-postgres-output-schema.v1',
     columns,

@@ -9,6 +9,7 @@ import { z } from 'zod';
 
 import { StepArtifactRefSchema } from '../../../step-registry/StepArtifactRef.js';
 import { ConnectionRefSchema } from '../../source-import/ConnectedSourceRef.v1.js';
+import { PostgresIdentifierV1Schema } from '../CanvasAuthoringFieldPolicy.v1.js';
 import {
   DvtOperationalWorkloadSha256Schema,
   DvtOperationalWorkloadGraphRefSchema,
@@ -38,6 +39,22 @@ export const DvtOperationalTargetProjectionRefSchema = z
 export const DvtOperationalRunTargetProjectionRefSchema =
   DvtOperationalTargetProjectionRefSchema.extend({
     schemaDigestSha256: DvtOperationalWorkloadSha256Schema,
+    sourceSchemas: z.array(
+      z
+        .object({
+          schema: PostgresIdentifierV1Schema,
+          table: PostgresIdentifierV1Schema,
+          columns: z.array(
+            z
+              .object({
+                name: PostgresIdentifierV1Schema,
+                postgresType: z.string().min(1),
+              })
+              .strict()
+          ),
+        })
+        .strict()
+    ),
   }).strict();
 export const DvtOperationalPostgresConnectionRefSchema = ConnectionRefSchema.extend({
   provider: z.literal('postgres'),

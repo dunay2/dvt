@@ -6,6 +6,7 @@ export type CanvasViewCopy = {
   readonly relationalModelCopyDropLabel: string;
   readonly relationalModelCopyUnavailableMessage: string;
   readonly relationalModelReferenceDropLabel: string;
+  readonly relationalModelOutputObservingMessage: string;
   readonly sourceOccurrenceFieldsUnavailable: string;
   readonly sourceOccurrenceAdd: string;
   readonly sourceOccurrenceAlias: string;
@@ -77,6 +78,7 @@ export type CanvasViewCopy = {
   readonly reloadLatestDraftLabel: string;
   readonly dependencyAddedMessage: string;
   readonly dependencyCreationFailedMessage: string;
+  readonly dependencyDbtOutputUnavailableMessage: string;
   readonly columnMappingAddedMessage: string;
   readonly columnMappingRemovedMessage: string;
   readonly columnMappingSourceSelectedTemplate: string;
@@ -290,6 +292,7 @@ export type CanvasViewCopy = {
   readonly planPreviewStartRunAction: string;
   readonly planPreviewSelectionRejectedTitle: string;
   readonly planPreviewAffectedModelLabel: string;
+  readonly planPreviewReviewMaterialization: string;
   readonly planPreviewAffectedModelMessageTemplate: string;
   readonly planPreviewTechnicalDetailsLabel: string;
   readonly planPreviewPlanInvalidTitle: string;
@@ -335,10 +338,7 @@ export type CanvasViewCopy = {
   readonly operationalDrawerDataSourceObjectNotFoundTemplate: string;
   readonly operationalDrawerDataUnavailableTemplate: string;
   readonly operationalDrawerDataUnknownErrorTemplate: string;
-  readonly operationalDrawerDataTruncatedTemplate: string;
   readonly operationalDrawerDataCaptionTemplate: string;
-  readonly operationalDrawerDataRowsLabel: string;
-  readonly operationalDrawerDataColumnsLabel: string;
   readonly operationalDrawerDataNullValue: string;
   readonly operationalDrawerDataRefreshAction: string;
   readonly operationalDrawerDataQueriedAtLabel: string;

@@ -2,7 +2,6 @@ import {
   decodeDvtSubstraitPlanV1,
   DvtTransformAuthoringAuthorityV1Schema,
   resolveWorkspaceNodeInstances,
-  WorksheetCanvasModelRequestSchema,
   WorkspaceGraphAuthoringDraftSchema,
 } from '@dvt/contracts';
 import { jcsCanonicalize, sha256HexUtf8 } from '@dvt/crypto';
@@ -11,10 +10,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { CompileCanvasModelSqlQuery } from '../../../src/application/services/compileCanvasModelSqlQuery.js';
 import { PrepareCanvasSqlDraftProjection } from '../../../src/application/services/prepareCanvasSqlDraftProjection.js';
-import { appendWorksheetFileModel } from '../../../src/application/services/worksheetCanvasModelDraft.js';
 
 import {
-  fileWorksheetModelHarness,
   nativeWorksheetModelHarness,
   worksheetCanvasHarness,
 } from './worksheetCanvasModel.fixtures.js';
@@ -36,9 +33,7 @@ describe('ProposeWorksheetCanvasModel', () => {
       sidecar: semantic.sidecar,
     });
     expect(schemas.get(index.rootId)).toHaveLength(1);
-    expect(result.columns).toMatchObject([
-      { name: 'order_id', dataType: 'string', nullable: false },
-    ]);
+    expect(result.columns).toMatchObject([{ name: 'order_id', dataType: 'text', nullable: false }]);
     expect(result.draft.edges.some((edge) => edge.targetId === h.input.modelId)).toBe(true);
     const source = resolveWorkspaceNodeInstances(result.draft.nodes).find(
       (node) => node.role === 'input'
@@ -50,6 +45,26 @@ describe('ProposeWorksheetCanvasModel', () => {
     expect(proposalSha256).toBe(sha256HexUtf8(jcsCanonicalize(body)));
     expect(h.record).toEqual(before);
     expect(h.save).not.toHaveBeenCalled();
+  });
+  it('carries numeric precision, character length and temporal resolution to the confirmation', async () => {
+    const h = worksheetCanvasHarness();
+    const page = h.physical.page;
+    if (page.kind !== 'object-page') throw new Error('Expected physical relation metadata');
+    page.objects[0]!.columns = [
+      { name: 'price', type: 'numeric(10,2)', nullable: false },
+      { name: 'code', type: 'character(2)', nullable: true },
+      { name: 'changed_at', type: 'timestamp(3) with time zone', nullable: true },
+    ];
+    const result = await h.query.execute(
+      { ...h.input, sql: 'SELECT price, code, changed_at FROM raw.orders' },
+      h.context
+    );
+    if (result.status !== 'valid') throw new Error('Expected a typed proposal');
+    expect(result.columns.map(({ dataType }) => dataType)).toEqual([
+      'numeric(10,2)',
+      'character(2)',
+      'timestamp(3) with time zone',
+    ]);
   });
   it.each([
     'SELECT missing FROM raw.orders',
@@ -115,30 +130,6 @@ describe('ProposeWorksheetCanvasModel', () => {
     ).toBe(true);
     expect(h.save).not.toHaveBeenCalled();
   });
-  it('retains a real file-owned producer and revalidates its project/analysis without inventing native semantics', async () => {
-    const h = await fileWorksheetModelHarness();
-    const result = await h.query.execute(h.input, h.context);
-    if (result.status !== 'valid') throw new Error('Expected complete file producer proposal');
-    const file = result.draft.nodes.find((node) => node.metadata?.['dbtModelReference'] != null)!;
-    expect(file.metadata).not.toHaveProperty('transformAuthoring');
-    expect(
-      result.draft.edges.some(
-        (edge) => edge.sourceId === file.id && edge.targetId === h.input.modelId
-      )
-    ).toBe(true);
-    expect(h.modelProducers.resolve).toHaveBeenCalledTimes(2);
-    expect(h.save).not.toHaveBeenCalled();
-  });
-  it('refuses a stale file-model project digest before proposing any graph', async () => {
-    const h = await fileWorksheetModelHarness();
-    const models = h.input.models.map((model) =>
-      model.kind === 'dbt-model' ? { ...model, projectRevisionSha256: 'd'.repeat(64) } : model
-    );
-    await expect(
-      h.query.execute(WorksheetCanvasModelRequestSchema.parse({ ...h.input, models }), h.context)
-    ).rejects.toMatchObject({ code: 'stale_context' });
-    expect(h.draft.nodes).toEqual([]);
-  });
   it('pins source context independently of freshly allocated proposal identities', async () => {
     const h = worksheetCanvasHarness();
     const first = await h.query.execute(h.input, h.context),
@@ -147,24 +138,6 @@ describe('ProposeWorksheetCanvasModel', () => {
     if (first.status !== 'valid' || second.status !== 'valid')
       throw new Error('Expected complete proposals');
     expect(first.proposalSha256).not.toBe(second.proposalSha256);
-  });
-  it('reuses an existing file publication while preserving its assigned canonical IDs', async () => {
-    const h = await fileWorksheetModelHarness(),
-      observed = h.input.models[0]!;
-    if (observed.kind !== 'dbt-model') throw new Error('Expected file observation');
-    const canonical = {
-      ...observed.reference,
-      relationId: 'already-published',
-      fields: observed.reference.fields.map((field) => ({
-        ...field,
-        fieldId: 'already-' + field.fieldId,
-      })),
-    };
-    const first = appendWorksheetFileModel(h.draft, canonical);
-    const reused = appendWorksheetFileModel(first.draft, observed.reference);
-    expect(reused.draft).toBe(first.draft);
-    expect(reused.node.id).toBe(first.node.id);
-    expect(reused.node.metadata?.['dbtModelReference']).toEqual(canonical);
   });
   it('verifies current authority without another target compilation or projection', async () => {
     const h = worksheetCanvasHarness(),

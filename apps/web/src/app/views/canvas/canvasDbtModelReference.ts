@@ -6,16 +6,16 @@ import {
   WorkspaceDbtModelReferenceSchema,
   type DbtProjectGraphProjection,
   type ConnectionRef,
+  type WorkspaceDbtModelReference,
 } from '@dvt/contracts';
 import { createExternalProducerSignature, indexSubstraitRelations } from '@dvt/substrait-analysis';
-import { resolvePostgresInputDataType, sourceFieldType } from '@dvt/postgres-projection';
+import { resolvePostgresFieldType, sourceFieldType } from '@dvt/postgres-projection';
 import type { CanonicalNode } from '../../types/canonical';
 import { resolveDbtProjectWorkspaceFilePath } from '../code/codeViewFileSelection';
 
 export function canvasDbtModelDefinitionId(canvasId: string, uniqueId: string): string {
   return `dbt-model-reference:${canvasId}:${uniqueId}`;
 }
-
 function currentFileAuthority(
   projection: DbtProjectGraphProjection
 ): Extract<
@@ -104,12 +104,23 @@ export function resolveCanvasDbtModelSignature(node: CanonicalNode) {
   const document = createExternalProducerSignature({
     relationId: reference.relationId,
     names: [reference.canvasId, reference.uniqueId],
-    fields: reference.fields.map((field) => ({
+    fields: reference.fields.map((field, ordinal) => ({
       ...field,
-      type: sourceFieldType(resolvePostgresInputDataType(field.dataType), field.nullable),
+      type: observedDbtFieldType(reference, ordinal),
     })),
   });
   const indexed = indexSubstraitRelations(document);
   if (!indexed.ok) throw indexed.error;
   return { reference, document, index: indexed.index, connection: reference.connectionRef };
+}
+
+function observedDbtFieldType(
+  reference: WorkspaceDbtModelReference,
+  ordinal: number
+): ReturnType<typeof sourceFieldType> {
+  const field = reference.fields[ordinal]!;
+  const postgresType = reference.observedOutput?.fields[ordinal]?.postgresType;
+  return postgresType == null
+    ? sourceFieldType(null, field.nullable)
+    : resolvePostgresFieldType(postgresType, field.nullable);
 }

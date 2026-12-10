@@ -33,7 +33,6 @@ function render(overrides: Partial<Parameters<typeof SqlWorksheetHistory>[0]> = 
         busy={false}
         canView
         hasMore={false}
-        onRetry={vi.fn()}
         onMore={vi.fn()}
         onRestore={vi.fn()}
         copy={resolveSqlWorksheetCopy('en')}
@@ -50,7 +49,19 @@ it('recovers the exact execution identity and exposes SQL with connection and du
   const view = within(container);
   expect(view.getByText('SELECT 1 AS total')).toBeDefined();
   expect(view.getByText(/Succeeded · 125 ms/u)).toBeDefined();
-  fireEvent.click(view.getByRole('button', { name: `Restore SQL: ${SQL_TEST_EXECUTION_ID}` }));
+  const button = view.getByRole('button', { name: `Restore SQL: ${SQL_TEST_EXECUTION_ID}` });
+  fireEvent.click(button);
+  fireEvent.doubleClick(button);
+  expect(restore).toHaveBeenCalledExactlyOnceWith(SQL_TEST_EXECUTION_ID);
+});
+
+it('restores a history entry by double-clicking its SQL preview', () => {
+  const restore = vi.fn();
+  render({ onRestore: restore });
+  const sql = within(container).getByText('SELECT 1 AS total');
+  fireEvent.click(sql);
+  expect(restore).not.toHaveBeenCalled();
+  fireEvent.doubleClick(sql);
   expect(restore).toHaveBeenCalledExactlyOnceWith(SQL_TEST_EXECUTION_ID);
 });
 
@@ -69,8 +80,7 @@ it('formats fractional duration with the same localized precision as current res
   expect(within(container).getByText('Completada · 60,12 ms')).toBeDefined();
 });
 
-it('keeps pagination and retry explicit while a pending request prevents restoration', () => {
-  const retry = vi.fn();
+it('keeps pagination explicit while a pending request prevents restoration', () => {
   const more = vi.fn();
   const restore = vi.fn();
   render({
@@ -78,15 +88,13 @@ it('keeps pagination and retry explicit while a pending request prevents restora
     hasMore: true,
     busy: true,
     onMore: more,
-    onRetry: retry,
     onRestore: restore,
   });
   const view = within(container);
   expect(view.getByRole('alert').textContent).toBe('Execution history could not be loaded.');
-  fireEvent.click(view.getByRole('button', { name: 'Refresh history' }));
   fireEvent.click(view.getByRole('button', { name: 'Load more' }));
   fireEvent.click(view.getByRole('button', { name: `Restore SQL: ${SQL_TEST_EXECUTION_ID}` }));
-  expect(retry).toHaveBeenCalledOnce();
+  fireEvent.doubleClick(view.getByText('SELECT 1 AS total'));
   expect(more).toHaveBeenCalledOnce();
   expect(restore).not.toHaveBeenCalled();
 });

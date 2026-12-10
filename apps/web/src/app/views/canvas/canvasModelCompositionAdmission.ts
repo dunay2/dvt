@@ -27,6 +27,7 @@ import {
 } from './canvasModelCompositionInput';
 import { resolveCanvasPhysicalCompositionInput } from './canvasPhysicalCompositionInput';
 import { assertCanvasModelCompositionPhysicalInputAvailable } from './canvasModelCompositionPhysicalAdmission';
+import { assertLinkedDbtOutput } from './canvasDbtModelOutputBinding';
 
 export type CompositionProducer = CanvasModelWorkingCopy | CanvasDbtModelCompositionReference;
 
@@ -35,15 +36,15 @@ function currentSourceSignature(
   nodes: readonly CanonicalNode[],
   edges: readonly CanonicalEdge[]
 ): string {
-  if (!('linkedReference' in copy))
+  if (!('definition' in copy))
     return canvasModelCopySourceSignature({ nodes, edges, sourceId: copy.sourceId });
   const definition = nodes.find((node) => node.id === copy.sourceId);
   if (definition == null) throw new Error('Linked dbt Model is unavailable.');
-  if (
-    copy.node.definitionId !== definition.id ||
-    jcsCanonicalize(copy.linkedReference) !== jcsCanonicalize(copy.node.metadata?.dbtModelReference)
-  )
+  if (copy.node.definitionId !== definition.id)
     throw new Error('Linked Model authority has changed.');
+  if (canvasDbtModelCompositionSourceSignature(copy.definition) !== copy.sourceSignature)
+    throw new Error('Linked Model definition has changed.');
+  assertLinkedDbtOutput(definition, copy.definition);
   return canvasDbtModelCompositionSourceSignature(definition);
 }
 
@@ -69,7 +70,12 @@ export function compositionNodes(args: CandidateArgs): CanonicalNode[] {
     currentSourceSignature(copy, args.nodes, args.edges) !== copy.sourceSignature
   )
     throw new Error('Working-copy source context has changed.');
-  const nodes = [...args.nodes, copy.node];
+  const nodes = [
+    ...args.nodes.map((node) =>
+      'definition' in copy && node.id === copy.sourceId ? copy.definition : node
+    ),
+    copy.node,
+  ];
   const target = nodes.find((node) => node.id === targetId);
   assertNativeReceiver(target);
   assertCanvasModelCompositionPhysicalInputAvailable({

@@ -20,6 +20,7 @@ import {
   SelectionRejectedPlanPreviewModal,
   resolvePreviewOutcomeDetails,
   type PlanPreviewValidation,
+  type PlanPreviewRepair,
 } from './planPreview/PlanPreviewRejection';
 import { PlanPreviewExecutionSteps } from './planPreview/PlanPreviewSteps';
 import styles from './planPreview/PlanPreview.module.css';
@@ -33,6 +34,7 @@ interface PlanPreviewModalProps {
   startRunDisabled?: boolean;
   startRunMessage?: string;
   onStartRun: () => void;
+  repair?: PlanPreviewRepair;
 }
 
 export function PlanPreviewModal({
@@ -44,6 +46,7 @@ export function PlanPreviewModal({
   startRunDisabled = false,
   startRunMessage,
   onStartRun,
+  repair,
 }: PlanPreviewModalProps) {
   if (outcome?.kind === 'selection-rejected') {
     return (
@@ -52,6 +55,7 @@ export function PlanPreviewModal({
         onClose={onClose}
         outcome={outcome}
         messages={messages}
+        repair={repair}
       />
     );
   }

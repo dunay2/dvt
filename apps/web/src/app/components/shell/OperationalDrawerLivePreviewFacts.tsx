@@ -40,17 +40,19 @@ export function OperationalDrawerLivePreviewFacts({
           </span>
         )}
         <span className={styles.live}>LIVE</span>
-        <details>
-          <summary>{providers.join(' · ')}</summary>
-          <ul className={styles.sources}>
-            {provenance.sourceRefs.map((ref) => (
-              <li key={JSON.stringify(ref)}>
-                {ref.sourceObjectId}{' '}
-                <span className={styles.connection}>({ref.connectionRef.connectionId})</span>
-              </li>
-            ))}
-          </ul>
-        </details>
+        {providers.length === 0 ? null : (
+          <details>
+            <summary>{providers.join(' · ')}</summary>
+            <ul className={styles.sources}>
+              {provenance.sourceRefs.map((ref) => (
+                <li key={JSON.stringify(ref)}>
+                  {ref.sourceObjectId}{' '}
+                  <span className={styles.connection}>({ref.connectionRef.connectionId})</span>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
         <span
           className={styles.time}
           tabIndex={0}

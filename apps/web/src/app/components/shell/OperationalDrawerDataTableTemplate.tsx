@@ -10,7 +10,10 @@ import type { CSSProperties, KeyboardEvent, ReactNode } from 'react';
 import { OperationalDrawerDataToolbar } from './OperationalDrawerDataToolbar';
 import { OperationalDrawerDataColumnHeader } from './OperationalDrawerDataColumnHeader';
 import type { useOperationalDrawerDataTable } from './useOperationalDrawerDataTable';
-import type { OperationalDrawerDataTableCopy } from './operationalDrawerDataTableCopy';
+import {
+  formatDataGridCount,
+  type OperationalDrawerDataTableCopy,
+} from './operationalDrawerDataTableCopy';
 import styles from './OperationalDrawerDataTable.module.css';
 
 type DataTable = ReturnType<typeof useOperationalDrawerDataTable>;
@@ -77,11 +80,13 @@ function DataCell({
 export function OperationalDrawerDataTableTemplate({
   model,
   copy,
+  truncated,
   toolbarActions,
   footer,
 }: Readonly<{
   model: DataTable;
   copy: OperationalDrawerDataTableCopy;
+  truncated?: boolean;
   toolbarActions?: ReactNode;
   footer?: ReactNode;
 }>): JSX.Element {
@@ -142,6 +147,21 @@ export function OperationalDrawerDataTableTemplate({
       <footer className={styles.footer}>
         <span role="status">{selection.feedback == null ? '' : copy[selection.feedback]}</span>
         <div className={styles.footerFacts}>
+          <span
+            data-slot="data-sample-summary"
+            className={styles.sampleSummary}
+            aria-live="polite"
+            aria-atomic="true"
+          >
+            {formatDataGridCount(model.rows.length, model.total, copy.rowCount)}
+            {' · '}
+            {formatDataGridCount(
+              model.headers.length,
+              model.columnVisibility.length,
+              copy.columnCount
+            )}
+            {truncated ? ` · ${copy.moreRows}` : null}
+          </span>
           {footer}
           <span className={styles.help} tabIndex={0} aria-label={copy.scope} title={copy.scope}>
             <Info aria-hidden="true" />

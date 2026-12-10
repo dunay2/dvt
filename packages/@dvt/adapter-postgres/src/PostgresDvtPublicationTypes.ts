@@ -5,12 +5,13 @@
  * @consequence Runtime plugins depend on one bounded PostgreSQL capability.
  * @version 1.0.0
  */
-import type { DvtPostgresRelationTargetV1 } from '@dvt/contracts';
+import type { DvtOperationalRunWorkloadV1, DvtPostgresRelationTargetV1 } from '@dvt/contracts';
 
 export const POSTGRES_DVT_PUBLICATION_ERROR_CODE = {
   stale: 'STALE_PUBLICATION',
   unmanaged: 'UNMANAGED_PUBLICATION_TARGET',
   schemaMismatch: 'PUBLICATION_SCHEMA_MISMATCH',
+  sourceSchemaMismatch: 'PUBLICATION_SOURCE_SCHEMA_MISMATCH',
   permissionDenied: 'PUBLICATION_PERMISSION_DENIED',
 } as const;
 
@@ -18,8 +19,11 @@ export type PostgresDvtPublicationErrorCode =
   (typeof POSTGRES_DVT_PUBLICATION_ERROR_CODE)[keyof typeof POSTGRES_DVT_PUBLICATION_ERROR_CODE];
 
 export class PostgresDvtPublicationRejectedError extends Error {
-  public constructor(readonly code: PostgresDvtPublicationErrorCode) {
-    super(code);
+  public constructor(
+    readonly code: PostgresDvtPublicationErrorCode,
+    message: string = code
+  ) {
+    super(message);
     this.name = 'PostgresDvtPublicationRejectedError';
   }
 }
@@ -28,6 +32,7 @@ export interface PostgresDvtStableTablePublishInput {
   readonly sql: string;
   readonly target: DvtPostgresRelationTargetV1;
   readonly expectedSchemaDigestSha256: string;
+  readonly sourceSchemas: DvtOperationalRunWorkloadV1['targetProjection']['sourceSchemas'];
   readonly publicationToken: string;
   readonly expectedPredecessorToken: string | null;
   readonly signal?: globalThis.AbortSignal;

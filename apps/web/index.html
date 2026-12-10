@@ -7,9 +7,14 @@
     <link rel="stylesheet" href="/cascade-layers.css" />
     <title>Raven</title>
     <!-- Favicons -->
-    <link rel="icon" type="image/x-icon" sizes="256x256" href="/favicon/favicon.ico" />
-    <link rel="icon" type="image/svg+xml" href="/favicon/raven-icon.svg" />
-    <link rel="icon" type="image/png" sizes="1254x1254" href="/favicon/raven-icon.png" />
+    <link rel="icon" type="image/x-icon" sizes="16x16 32x32 48x48" href="/favicon/favicon.ico" />
+    <link
+      rel="icon"
+      type="image/x-icon"
+      sizes="16x16 32x32 48x48"
+      href="/favicon/favicon-dark.ico"
+      media="(prefers-color-scheme: dark)"
+    />
     <link rel="apple-touch-icon" sizes="192x192" href="/favicon/raven-maskable-192.png" />
     <link rel="manifest" href="/favicon/site.webmanifest" />
     <link rel="stylesheet" href="/app-bootstrap-screen.css" />
@@ -32,7 +37,7 @@
           </output>
           <header id="app-loading-header">
             <div id="app-loading-brand">
-              <img id="app-loading-logo" src="/favicon/raven-icon.svg" alt="" aria-hidden="true" />
+              <span id="app-loading-logo" class="raven-brand-mark" aria-hidden="true"></span>
               <span>Raven</span>
             </div>
             <span id="app-loading-kicker">Startup gate</span>

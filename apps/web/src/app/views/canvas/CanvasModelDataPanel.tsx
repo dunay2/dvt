@@ -116,13 +116,6 @@ export function CanvasModelDataPanel({
           )}
           {compact ? null : (
             <div className={styles.summary}>
-              <span>
-                {sample.rows.length}
-                {sample.truncated ? '+' : ''} {copy.rows}
-              </span>
-              <span>
-                {sample.columns.length} {copy.columns}
-              </span>
               <span title={sample.semanticPlanSha256}>
                 {copy.revision}: <code>{sample.draftRevision}</code>
               </span>
@@ -134,33 +127,17 @@ export function CanvasModelDataPanel({
             caption={nodeName}
             columns={sample.columns}
             rows={sample.rows}
+            truncated={sample.truncated}
             nullValueLabel="NULL"
             toolbarActions={compact ? previewAction : undefined}
             footer={
               compact ? (
-                <>
-                  <span
-                    data-slot="data-sample-summary"
-                    className={gridStyles.sampleSummary}
-                    title={copy.operationPreviewRecords
-                      .replace('{count}', String(sample.rows.length))
-                      .replace('{limit}', String(sample.limit))}
-                  >
-                    <span>
-                      {sample.rows.length}
-                      {sample.truncated ? '+' : ''} {copy.rows}
-                    </span>
-                    <span>
-                      {sample.columns.length} {copy.columns}
-                    </span>
-                  </span>
-                  <OperationalDrawerLivePreviewFacts
-                    provenance={sample.provenance}
-                    copy={copy}
-                    nodeName={nodeName}
-                    notice={`${copy.previewHint}\n${copy.revision}: ${sample.draftRevision}\n${sample.semanticPlanSha256}`}
-                  />
-                </>
+                <OperationalDrawerLivePreviewFacts
+                  provenance={sample.provenance}
+                  copy={copy}
+                  nodeName={nodeName}
+                  notice={`${copy.previewHint}\n${copy.revision}: ${sample.draftRevision}\n${sample.semanticPlanSha256}`}
+                />
               ) : undefined
             }
           />

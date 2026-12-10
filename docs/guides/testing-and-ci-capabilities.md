@@ -10,6 +10,10 @@ last_reviewed: 2026-11-24
 This guide lists the test and CI capabilities currently implemented in the repository, with the
 canonical command and source file for each one.
 
+The [PR target guide](./pr-preflight-and-ci-triage.md#pull-request-targets)
+distinguishes the DB-free checks for daily integration into `develop` from
+the release controls for `main` described below.
+
 ## Purpose
 
 - Provide a single entry point for engineers who need to know what can be executed locally.
@@ -142,6 +146,35 @@ from [#3951](https://github.com/dunay2/dvt/issues/3951#issuecomment-7139041702)
 and [its conservative runtime clarification](https://github.com/dunay2/dvt/issues/3951#issuecomment-7139157104).
 
 ## CI Tool Timing Evidence
+
+The changed Web plan runs architecture checks before its behavioral Vitest
+suites. It still selects the same exact files and complete suites. The
+architecture check for Workbench size takes about one minute as part of the full
+architecture suite and can reject a candidate before presentation collection.
+
+Complete local controlled browser evidence retains its three disjoint Cypress
+batches. The native runner validates all admitted batches before build, builds
+the candidate once, and runs each batch against its owned preview. Each batch
+must produce complete result evidence. Preview cleanup is part of acceptance.
+The preview and build are shared within the invocation and expire with it.
+Hosted shard admission and the separate LIVE runtimes keep their existing proofs.
+The existing `RouteChangedWebVitestSuites` and `RunWebCypressNative` rails
+govern the two steps. The Planning DB designs for execution partitions, local
+controlled browser batches, and preview lifecycle are
+`GH-3840-CHANGED-WEB-EXECUTION-PARTITIONS`,
+`GH-3747-LOCAL-CONTROLLED-BROWSER-PARTITIONS`, and
+`GH-3696-NATIVE-PREVIEW-LIFECYCLE`. The combined local execution scope is
+`GH-3747-LOCAL-CONTROLLED-PREVIEW-REUSE`.
+
+```mermaid
+flowchart LR
+  Admit[Admit changed test obligations] --> Architecture[Run architecture]
+  Architecture --> Behavior[Run behavioral suites]
+  Behavior --> Validate[Validate all controlled browser batches]
+  Validate --> Build[Build and start one preview]
+  Build --> Batches[Run every batch in sequence]
+  Batches --> Cleanup[Close preview and accept evidence]
+```
 
 `pnpm test:ci-tools` retains one native Node test process, the same selected
 files, isolation and concurrency. Its usual TAP/spec output remains available.
@@ -425,6 +458,12 @@ with the selection. Narrow or reordered diffs therefore keep the same group
 ownership. Each group shares one Turbo build of its dependency graphs, followed
 by its existing `test` scripts in separate processes. Web, engine coverage,
 PostgreSQL and Temporal retain dedicated lanes.
+
+The API row provisions the digest-pinned PostgreSQL 16 image from the existing
+container catalog as a GitHub service. Actions waits for database readiness and
+passes the allocated loopback port to the API unit and integration command via
+`DVT_PG_URL`. Native integration suites share the provider with at most two
+test workers. The other package groups receive no database service or endpoint.
 
 Each shared package row uses pnpm's recursive execution with one package at a
 time, topological ordering and `--no-bail`. It executes `pnpm run test` in
@@ -797,7 +836,7 @@ Command semantics:
   consumers, and user stories are documented in
   [Local Changed Files Gate Component](../architecture/components/ci-governance/local-changed-files-gate-component.md).
 - `pnpm verify:prepush` routes validation through the current changed-file gates; GitHub Issues owns task status.
-- `pnpm verify:prepush` proves local push readiness. It runs changed-file docs,
+- For release promotion, `pnpm verify:prepush` runs changed-file docs,
   markdown, formatting, ARC/QA evidence, fresh feature implementation validation,
   affected tests and applicable ADR-0000 traceability. It admits the complete Web
   browser plan; positively admitted product changes run Vitest plus declared
@@ -805,9 +844,9 @@ Command semantics:
   acceptance. Native/toolchain/unknown inputs keep full local proof. Explicit
   `test:web:changed` still runs both phases. Root type-check, dependency checks,
   global governance maps and verifier self-tests remain full-mode groups.
-- `.husky/pre-push` routes through `pnpm verify:prepush -- --hook` by default
-  and `pnpm verify:prepush -- --full --hook` when `DVT_PREPUSH_STRICT=1`.
-  Only successful outer `pnpm verify:prepush` writes a v2 local `.git` validation
+- The pre-push hook uses the PR destination. On the release route,
+  `DVT_PREPUSH_STRICT=1` requests full verification.
+  Only successful outer release pre-push writes a v2 local `.git` validation
   stamp with `purpose: local-push-readiness` for the current `HEAD`, changed-file
   set, and local diff fingerprint; inner `verify:changed` never writes it.
   the hook skips only when that exact state already passed an equivalent or
@@ -1159,7 +1198,12 @@ Current workflow consumers:
   same wrapper with the existing package filters; the test, coverage, and
   integration commands remain explicit package commands. The API package matrix command uses
   `pnpm --filter dvt-api test:ci` after this Turbo build step, so CI avoids
-  re-entering the local `pretest` dependency build while direct
+  re-entering the local `pretest` dependency build. A PR that changes the PostgreSQL
+  projection or Substrait analysis source, the PostgreSQL output schema contract,
+  or the Substrait capability catalog, profile or admission rules,
+  also exercises the API SQL read-proof suite on PostgreSQL 16. The matrix selects
+  the focused `sql-read-proof` row when the full API row is absent. Either row
+  participates in the required package-test result. Direct
   `pnpm --filter dvt-api test` keeps its cold-worktree safety net. The shared
   `root_build_sensitive` scope includes root build graph inputs and runtime
   orchestration helpers, so PRs that change the Turbo graph or its
@@ -1239,8 +1283,8 @@ Frontend Tests` lane and the manual `Full CI` baseline both set the same web
   when missing. Temporal integration jobs keep shallow checkout because they do
   not compute changed-file diffs.
 
-DB-authoritative implementation mechanization runs locally before merge, not
-against the imported CI database. The exact base/head SHAs, command and result
+DB-authoritative implementation mechanization runs locally before a merge to
+`main`. The exact base/head SHAs, command and result
 are recorded on the PR under the approved
 [single-team validation boundary](../planning/proposals/mandatory/governance-and-docs/feature-mechanization-db-first-read-model-plan-20260605.md#single-team-validation-boundary).
 GitHub does not independently enforce this local control. Repository manifest

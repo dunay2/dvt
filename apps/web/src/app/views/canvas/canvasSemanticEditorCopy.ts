@@ -8,6 +8,9 @@ import {
 const en = {
   joinRecovery: {
     showProblem: 'Show JOIN problem',
+    reviewUnconditional: 'Review always-true JOIN condition',
+    unconditional:
+      'This INNER JOIN matches every left row with every right row. Edit the condition to specify how the inputs should match.',
     disconnect: 'Disconnect',
     disconnectLeft: 'Disconnect left input',
     disconnectRight: 'Disconnect right input',
@@ -24,6 +27,7 @@ const en = {
       'The JOIN could not be reconfigured. Check that both inputs are available, use the same connection and have compatible fields.',
   },
   stagedAnalysis: {
+    'choose-join-fields': 'Select the left and right columns to use in the JOIN condition.',
     'incompatible-fields':
       'The editor found no comparable columns in these inputs. Use the same key with a supported type on both sides or connect a different input with a compatible key. You can save the draft with this JOIN still pending.',
     'invalid-inputs':
@@ -36,7 +40,7 @@ const en = {
       'The execution connection is unavailable for this operation. Check its inputs.',
   },
   joinFormula: {
-    edit: 'Edit condition as formula',
+    edit: 'Edit formula',
     previewSql: 'PostgreSQL condition',
     projectingSql: 'Projecting the condition…',
     sqlUnavailable: 'This condition has no PostgreSQL projection.',
@@ -45,7 +49,6 @@ const en = {
     save: 'Save condition',
     cancel: 'Cancel',
     hint: 'Use L and R input fields. The complete condition must return a boolean.',
-    advanced: 'This condition uses an expression. Use the formula editor to edit it.',
     invalid: 'Invalid condition. Check field names, argument types and supported scalar functions.',
     booleanRequired: 'The JOIN condition must return true, false or NULL, not a value to output.',
     failed: 'The condition could not be saved. Check input availability and model changes.',
@@ -83,7 +86,6 @@ const en = {
     'Up to {limit} rows · First page only · No guaranteed row order. The source may have changed since this query.',
   previewHint: 'Explore the applied model without publishing a result.',
   previewEmpty: 'Run a preview to explore this model’s rows.',
-  operationPreviewRecords: '{count}/{limit} records',
   operationPreviewEmpty: 'Preview the output of this operation.',
   operationPreviewUnapplied: 'Preview requires a configured and saved operation.',
   operationPreviewOutsideOutputPlan:
@@ -100,7 +102,6 @@ const en = {
   stale: 'Out of date',
   staleHint: 'The model has changed. Refresh to see the applied version.',
   revision: 'Revision',
-  rows: 'rows',
   sqlHint: 'Read-only SQL generated from the applied model.',
   sqlError: 'SQL is not available for this composition. Check its inputs and supported operations.',
   noModel: 'Connect a source and compose an operation to start.',
@@ -122,7 +123,6 @@ const en = {
   focus: 'Focus',
   exitFocus: 'Back to tree',
   conditions: 'conditions',
-  columns: 'columns',
   pending: 'Sources available to add',
   queryInProgress: 'Preparing a preview of the applied version…',
   pendingPreview: 'Connected sources are still outside this model’s relational tree:',
@@ -226,6 +226,9 @@ const en = {
 const es: typeof en = {
   joinRecovery: {
     showProblem: 'Ver problema del JOIN',
+    reviewUnconditional: 'Revisar condición del JOIN siempre verdadera',
+    unconditional:
+      'Este INNER JOIN combina cada fila izquierda con todas las filas derechas. Edita la condición para indicar qué filas deben coincidir.',
     disconnect: 'Desconectar',
     disconnectLeft: 'Desconectar la entrada izquierda',
     disconnectRight: 'Desconectar la entrada derecha',
@@ -242,6 +245,7 @@ const es: typeof en = {
       'No se pudo reconfigurar el JOIN. Comprueba que ambas entradas estén disponibles, usen la misma conexión y tengan campos compatibles.',
   },
   stagedAnalysis: {
+    'choose-join-fields': 'Elige las columnas izquierda y derecha para la condición del JOIN.',
     'incompatible-fields':
       'El editor no encuentra columnas que pueda comparar entre estas entradas. Usa la misma clave con un tipo admitido en ambos lados o conecta otra fuente con una clave compatible. Puedes guardar el borrador con el JOIN pendiente.',
     'invalid-inputs':
@@ -254,7 +258,7 @@ const es: typeof en = {
       'La conexión de ejecución no está disponible para esta operación. Revisa sus entradas.',
   },
   joinFormula: {
-    edit: 'Editar condición como fórmula',
+    edit: 'Editar fórmula',
     previewSql: 'Condición en PostgreSQL',
     projectingSql: 'Proyectando la condición…',
     sqlUnavailable: 'La condición no tiene una proyección para PostgreSQL.',
@@ -262,7 +266,6 @@ const es: typeof en = {
     save: 'Guardar condición',
     cancel: 'Cancelar',
     hint: 'Usa campos de las entradas L y R. La condición completa debe devolver un booleano.',
-    advanced: 'Esta condición usa una expresión. Usa el editor de fórmulas para modificarla.',
     invalid:
       'Condición no válida. Revisa los campos, los tipos de argumentos y las funciones escalares admitidas.',
     booleanRequired:
@@ -303,7 +306,6 @@ const es: typeof en = {
     'Hasta {limit} filas · Solo primera página · Sin orden garantizado. El origen puede haber cambiado desde esta consulta.',
   previewHint: 'Explora el modelo aplicado sin publicar un resultado.',
   previewEmpty: 'Ejecuta una vista previa para explorar las filas del modelo.',
-  operationPreviewRecords: '{count}/{limit} registros',
   operationPreviewEmpty: 'Previsualiza la salida de esta operación.',
   operationPreviewUnapplied: 'Para ver los datos, la operación debe estar configurada y guardada.',
   operationPreviewOutsideOutputPlan:
@@ -322,7 +324,6 @@ const es: typeof en = {
   stale: 'Obsoleto',
   staleHint: 'El modelo ha cambiado. Actualiza para ver la versión aplicada.',
   revision: 'Revisión',
-  rows: 'filas',
   sqlHint: 'SQL de solo lectura generado a partir del modelo aplicado.',
   sqlError:
     'El SQL no está disponible para esta composición. Comprueba sus entradas y operaciones admitidas.',
@@ -345,7 +346,6 @@ const es: typeof en = {
   focus: 'Focus',
   exitFocus: 'Volver al árbol',
   conditions: 'condiciones',
-  columns: 'columnas',
   pending: 'Fuentes disponibles para añadir',
   queryInProgress: 'Preparando la vista previa de la versión aplicada…',
   pendingPreview: 'Hay fuentes conectadas que aún no forman parte del árbol relacional:',

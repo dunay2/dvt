@@ -4,6 +4,7 @@ import { resolveDvtSubstraitJoinEntry } from './canvasDvtSubstraitJoinSourceReso
 import { createCanvasDvtInitialJoinDraft } from './canvasDvtInitialJoinModel';
 import { applyDvtSubstraitSemanticDocument } from './canvasDvtTransformAuthoringAuthority';
 import { encodeDvtSubstraitSemanticDocument } from './canvasDvtSubstraitSemanticDocument';
+import { hasConnectedRelationInputs } from './canvasConnectedRelationInputs';
 
 function graph(): {
   targetNode: ReturnType<typeof transformNode>;
@@ -11,7 +12,11 @@ function graph(): {
   edges: ReturnType<typeof edge>[];
 } {
   const targetNode = transformNode();
-  const nodes = [sourceNode('a', 'one'), sourceNode('b', 'two'), targetNode];
+  const nodes = [
+    sourceNode('a', 'one', 'customer_id', 'integer'),
+    sourceNode('b', 'two', 'customer_id', 'int4'),
+    targetNode,
+  ];
   const edges = [edge('a'), edge('b')];
   return { targetNode, nodes, edges };
 }
@@ -23,7 +28,7 @@ describe('initial JOIN graph resolution', () => {
     const entry = resolveDvtSubstraitJoinEntry(args)!;
     expect(entry.inputs.map((input) => input.nodeId)).toEqual(['a', 'b']);
     expect(
-      entry.inputs.every((input) => input.fields.every((field) => field.joinDataType === 'string'))
+      entry.inputs.every((input) => input.fields.every((field) => field.joinDataType === 'i32'))
     ).toBe(true);
     expect(
       resolveDvtSubstraitJoinEntry({
@@ -46,8 +51,18 @@ describe('initial JOIN graph resolution', () => {
     expect(
       resolveDvtSubstraitJoinEntry({ ...args, requirePersistedAuthority: true })
     ).not.toBeNull();
-    args.nodes[0] = sourceNode('a', 'changed-table');
+    args.nodes[0] = sourceNode('a', 'changed-table', 'customer_id', 'integer');
     expect(resolveDvtSubstraitJoinEntry({ ...args, requirePersistedAuthority: true })).toBeNull();
+  });
+
+  it('preserves both saved integer Reads when two candidates claim the same physical source', () => {
+    const entry = resolveDvtSubstraitJoinEntry(graph())!;
+    const draft = createCanvasDvtInitialJoinDraft(entry.inputs, entry.pair, entry.targetNodeId)!;
+    const saved = structuredClone(draft);
+    const competingSource = { ...entry.left, nodeId: 'another-node-with-the-same-source' };
+    expect(hasConnectedRelationInputs(draft, entry.inputs)).toBe(true);
+    expect(hasConnectedRelationInputs(draft, [...entry.inputs, competingSource])).toBe(false);
+    expect(draft).toEqual(saved);
   });
 
   it.each([
@@ -56,6 +71,7 @@ describe('initial JOIN graph resolution', () => {
     'connection',
     'unsupported-type',
     'wrong-target',
+    'unrelated-fields',
   ] as const)('rejects invalid initial graph: %s', (fault) => {
     const args = graph();
     if (fault === 'missing-edge') args.edges.pop();
@@ -82,9 +98,13 @@ describe('initial JOIN graph resolution', () => {
     if (fault === 'unsupported-type')
       args.nodes[1] = {
         ...args.nodes[1]!,
-        metadata: { ...args.nodes[1]!.metadata, columns: [{ name: 'id', type: 'unknown' }] },
+        metadata: {
+          ...args.nodes[1]!.metadata,
+          columns: [{ name: 'id', type: 'unknown', nullable: true }],
+        },
       };
     if (fault === 'wrong-target') args.targetNode = sourceNode('transform', 'source');
+    if (fault === 'unrelated-fields') args.nodes[0] = sourceNode('a', 'one', 'order_id', 'integer');
     expect(resolveDvtSubstraitJoinEntry(args)).toBeNull();
   });
 });

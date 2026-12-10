@@ -21,6 +21,7 @@ import {
   type JoinPredicateFormulaDraft,
 } from './CanvasJoinPredicateFormulaController';
 import { useJoinDraftPending } from './join-condition/useJoinDraftPending';
+import { CanvasUnconditionalJoinMessage } from './CanvasPendingJoinDiagnostics';
 
 type ComparisonDraft = Readonly<{ revision: number; condition: ConditionDraft }>;
 type Drafts = Readonly<Record<string, ComparisonDraft | null>>;
@@ -85,6 +86,7 @@ export function CanvasRelationalTreeJoinEditor({
   return (
     <div className={styles.editor}>
       {stale ? <p role="alert">{semanticCopy.derivedOutput.stale}</p> : null}
+      <CanvasUnconditionalJoinMessage target={selected.target} />
       <CanvasJoinTypeProperties
         selected={selected}
         copy={copy}

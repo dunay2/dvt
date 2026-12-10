@@ -41,7 +41,11 @@ function stubCanvas(): ReturnType<typeof stubStatefulCanvasDraftAuthoring> {
     minFrontendVersion: '0.0.1',
     plugins: { dvt: { available: true } },
   });
-  return stubStatefulCanvasDraftAuthoring({ canvasKind: 'transformation', columnMapping: true });
+  return stubStatefulCanvasDraftAuthoring({
+    canvasKind: 'transformation',
+    columnMapping: true,
+    columnMappingNotNullCustomer: true,
+  });
 }
 
 function visitCanvas(): void {
@@ -81,7 +85,7 @@ function openFilterModel(): void {
 describe('Canvas Source filter boundary', () => {
   it('keeps Source stable while a connected Transform authors and reloads the filter', () => {
     const sourceMetadata = stubCanvas().nodes.find((node) => node.id === 'source-orders')!.metadata;
-    expect(sourceMetadata?.transformAuthoring).to.equal(undefined);
+    expect(sourceMetadata?.transformAuthoring).to.be.undefined;
     cy.viewport(1920, 1080);
     visitCanvas();
 

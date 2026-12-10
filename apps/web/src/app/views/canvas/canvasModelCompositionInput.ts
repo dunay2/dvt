@@ -8,16 +8,16 @@
 import {
   deriveSubstraitPublication,
   deriveSubstraitSchemas,
+  isSchemaTypeNullable,
   type SubstraitDocument,
   type SubstraitRelationIndex,
   type RelationPublication,
 } from '@dvt/substrait-analysis';
 import { projectWorkspaceNodeInstanceEdges, type ConnectionRef } from '@dvt/contracts';
-import { Type_Nullability } from '@buf/substrait_substrait.bufbuild_es/substrait/type_pb.js';
 import type { CanonicalNode } from '../../types/canonical';
 import type { CanvasDvtCompositionInput } from './canvasDvtCompositionInputCatalog';
 import { resolveCanvasSubstraitGraphBindings } from './canvasSubstraitGraphBindings';
-import { resolveCanvasDvtJoinDataType } from './canvasDvtJoinTypeAdmission';
+import { joinDataType, postgresOutputType } from '@dvt/postgres-projection';
 import { readCanvasInputBindings, type CanvasInputBindingEdge } from './canvasInputBindings';
 import { resolveUnmappedCanvasReadFields } from './canvasInputFieldEligibility';
 import { resolveCanvasDbtModelSignature } from './canvasDbtModelReference';
@@ -60,16 +60,13 @@ export function readCanvasModelCompositionPublication(
       .filter((field) => field.parentFieldId == null)
       .sort((left, right) => left.outputOrdinal - right.outputOrdinal)
       .map((field) => {
-        const type = schema[field.outputOrdinal]!.type.kind;
+        const type = schema[field.outputOrdinal]!.type;
         return {
           id: field.fieldId,
           name: field.displayName ?? field.fieldId,
-          dataType: type.case ?? 'unknown',
-          joinDataType: resolveCanvasDvtJoinDataType(type.case ?? ''),
-          nullable:
-            type.value == null ||
-            !('nullability' in type.value) ||
-            type.value.nullability !== Type_Nullability.REQUIRED,
+          dataType: postgresOutputType(type) ?? 'unknown',
+          joinDataType: joinDataType(type),
+          nullable: isSchemaTypeNullable(type),
         };
       });
     const denied =

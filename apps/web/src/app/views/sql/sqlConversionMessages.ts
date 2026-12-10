@@ -2,6 +2,7 @@
 export const sqlConversionMessages = {
   en: {
     title: 'Convert to model',
+    action: 'Convert',
     destination: 'Destination',
     canvas: 'Active Canvas',
     dbt: 'dbt project file',
@@ -20,6 +21,7 @@ export const sqlConversionMessages = {
   },
   es: {
     title: 'Convertir en modelo',
+    action: 'Convertir',
     destination: 'Destino',
     canvas: 'Canvas activo',
     dbt: 'Archivo de proyecto dbt',

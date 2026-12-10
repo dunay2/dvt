@@ -13,7 +13,21 @@ import {
 } from './assertions.mjs';
 
 const DRAFT_AWARE_PR_TYPES =
-  'types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]';
+  'types: [opened, synchronize, reopened, ready_for_review, converted_to_draft, edited]';
+
+test('shared setup activates the repository pnpm pin before restoring its store', () => {
+  const action = yaml.load(readFileSync('.github/actions/setup-node-pnpm/action.yml', 'utf8'));
+  const manifest = JSON.parse(readFileSync('package.json', 'utf8'));
+  const steps = action.runs.steps;
+  const enable = steps.findIndex((step) => step.run?.includes('corepack enable'));
+  const locateStore = steps.findIndex((step) => step.id === 'pnpm-store-path');
+  assert.match(manifest.packageManager, /^pnpm@\d+\.\d+\.\d+(?:\+.+)?$/u);
+  assert.equal(steps[enable - 1]?.id, 'setup_node');
+  assert.ok(enable < locateStore);
+  assert.match(steps[enable].run, /corepack enable --install-directory "\$[^"]+" pnpm/u);
+  assert.match(steps[enable].run, />> "\$GITHUB_PATH"/u);
+  assert.equal(action.inputs['install-args'].default, '--frozen-lockfile --prefer-offline');
+});
 
 test('Turbo cache uses a fresh writer key and a stable per-producer restore prefix', () => {
   const action = yaml.load(readFileSync('.github/actions/setup-node-pnpm/action.yml', 'utf8'));
@@ -22,7 +36,8 @@ test('Turbo cache uses a fresh writer key and a stable per-producer restore pref
   assert.ok(cache);
   assert.ok(pnpmCache);
   assert.equal(cache.with.path, '.turbo');
-  assert.equal(cache.if, undefined);
+  assert.equal(action.inputs['cache-turbo'].default, 'true');
+  assert.equal(cache.if, "inputs.cache-turbo == 'true'");
   assert.equal(pnpmCache.with.path, '${{ env.STORE_PATH }}');
 
   const setupNode = action.runs.steps.find((step) => step.name === 'Setup Node.js');
@@ -142,7 +157,7 @@ test('test and contract workflows expose stable merge-blocking outcomes', () => 
   ]);
 
   for (const aggregator of [testAggregator, contractsAggregator]) {
-    assert.equal(aggregator.if, 'always()');
+    assert.match(aggregator.if, /^always\(\) && .*startsWith\(github.head_ref, 'hotfix\/'\)/u);
   }
   assert.match(contractsAggregator.steps[0].with.script, /\['failure', 'cancelled'\]/u);
 });

@@ -2,7 +2,8 @@ name: Release Candidate Integrity
 
 on:
   pull_request_target:
-    types: [opened, synchronize, reopened, ready_for_review]
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review, edited]
 
 concurrency:
   group: release-candidate-integrity-${{ github.event.pull_request.number }}
@@ -20,7 +21,23 @@ jobs:
       contents: read
     outputs:
       classification-json: ${{ steps.classify.outputs.json }}
+      admitted: ${{ steps.route.outputs.admitted }}
     steps:
+      - name: Identify the authorized main route
+        id: route
+        env:
+          SOURCE_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
+          SOURCE_BRANCH: ${{ github.head_ref }}
+        shell: bash
+        run: |
+          admitted=false
+          if [[ "$SOURCE_REPOSITORY" == "$GITHUB_REPOSITORY" ]]; then
+            case "$SOURCE_BRANCH" in
+              develop|hotfix/*) admitted=true ;;
+            esac
+          fi
+          echo "admitted=$admitted" >> "$GITHUB_OUTPUT"
+
       - name: Checkout trusted base
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -80,10 +97,7 @@ jobs:
         id: publish
         env:
           GH_TOKEN: ${{ github.token }}
-          PUBLICATION_SHA:
-            ${{
-            fromJSON(needs.classify_release_candidate_authority.outputs.classification-json).publicationSha
-            }}
+          PUBLICATION_SHA: ${{ github.event.pull_request.merge_commit_sha }}
           DETAILS_URL:
             ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           EXTERNAL_ID: ${{ github.run_id }}:${{ github.run_attempt }}
@@ -219,13 +233,10 @@ jobs:
           needs.begin_release_candidate_integrity.result == 'success' }}
         env:
           GH_TOKEN: ${{ github.token }}
-          PUBLICATION_SHA:
-            ${{
-            fromJSON(needs.classify_release_candidate_authority.outputs.classification-json).publicationSha
-            }}
+          PUBLICATION_SHA: ${{ github.event.pull_request.merge_commit_sha }}
           CHECK_RUN_ID: ${{ needs.begin_release_candidate_integrity.outputs.check-run-id }}
           CHECK_CONCLUSION:
-            ${{
+            ${{ needs.classify_release_candidate_authority.outputs.admitted == 'true' &&
             (fromJSON(needs.classify_release_candidate_authority.outputs.classification-json).assessmentDisposition
             == 'not_applicable' || needs.assess_release_candidate_integrity.result == 'success') &&
             'success' || 'failure' }}
@@ -247,3 +258,9 @@ jobs:
           fromJSON(needs.classify_release_candidate_authority.outputs.classification-json).assessmentDisposition
           != 'not_applicable' && needs.assess_release_candidate_integrity.result != 'success' }}
         run: exit 1
+
+      - name: Enforce main pull request origin
+        if: needs.classify_release_candidate_authority.outputs.admitted != 'true'
+        run: |
+          echo "::error::main only accepts pull requests from develop or hotfix/* in this repository."
+          exit 1

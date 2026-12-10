@@ -86,7 +86,7 @@ describe('selected Web execution prerequisites', () => {
       .join('');
     expect(
       JSON.parse(output).browserCommands.map((entry: { capability: string }) => entry.capability)
-    ).toEqual(['controlled', 'controlled', 'controlled', 'available', 'unavailable']);
+    ).toEqual(['controlled', 'available', 'unavailable']);
   });
 
   it('does not acquire execution requirements when no evidence is selected', () => {

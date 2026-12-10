@@ -7,7 +7,13 @@ import {
   pgTimestampTzLiteral,
   type PostgresAstNode,
 } from '../postgresAst.js';
-import { pgBooleanLiteral, pgI64Literal, pgFp64Literal } from '../postgresPredicateAst.js';
+import { isoDateForEpochDay } from '../postgresDateLiteral.js';
+import {
+  pgBooleanLiteral,
+  pgI32Literal,
+  pgI64Literal,
+  pgFp64Literal,
+} from '../postgresPredicateAst.js';
 import { dvtSubstraitExpressionReader } from '../substraitExpressionReader.js';
 
 import { unsupported } from './scope.js';
@@ -38,16 +44,38 @@ function lowerNull(expression: Expression): PostgresAstNode {
   };
 }
 
-export function lowerLiteral(expression: Expression): PostgresAstNode {
-  const rex = expression.rexType;
-  if (rex.case !== 'literal') return unsupported('Expected a literal.');
-  if (rex.value.typeVariationReference !== 0)
-    return unsupported('Literal type variation is outside the admitted PostgreSQL profile.');
-  if (rex.value.literalType.case === 'null') return lowerNull(expression);
+function lowerDate(day: number): PostgresAstNode {
+  const iso = isoDateForEpochDay(day);
+  if (iso === undefined)
+    return unsupported('Date literal is outside the Substrait calendar range.');
+  return {
+    TypeCast: { arg: pgStringLiteral(iso), typeName: { names: [pgString('date')], typemod: -1 } },
+  };
+}
+
+function renderScalar(expression: Expression): PostgresAstNode {
   const value = dvtSubstraitExpressionReader.literalValue(expression);
   if (value == null) return unsupported('Literal is outside the admitted PostgreSQL profile.');
   const renderer = literalRenderers[value.dataType] as (
     argument: NonNullable<ReturnType<typeof dvtSubstraitExpressionReader.literalValue>>['value']
   ) => PostgresAstNode;
   return renderer(value.value);
+}
+
+export function lowerLiteral(expression: Expression): PostgresAstNode {
+  const rex = expression.rexType;
+  if (rex.case !== 'literal') return unsupported('Expected a literal.');
+  if (rex.value.typeVariationReference !== 0)
+    return unsupported('Literal type variation is outside the admitted PostgreSQL profile.');
+  const literal = rex.value.literalType;
+  switch (literal.case) {
+    case 'null':
+      return lowerNull(expression);
+    case 'i32':
+      return pgI32Literal(literal.value);
+    case 'date':
+      return lowerDate(literal.value);
+    default:
+      return renderScalar(expression);
+  }
 }

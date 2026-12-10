@@ -4,13 +4,17 @@ import type {
 } from '@dvt/contracts';
 
 import type { AuthorizedExecutionContext } from '../ports/authContract.js';
+import { CanvasModelSqlUnavailableError } from '../ports/canvasModelSql.js';
 import { DbtModelProducerAccessDeniedError } from '../ports/dbtModelProducer.js';
 
+import type { PreviewSelectedDbtRows } from './previewSelectedDbtRows.js';
 import type {
   ResolveSelectedDbtModelAnalysisInput,
   SelectedDbtModelAnalysisResolver,
 } from './selectedDbtModelAnalysisResolver.js';
 import {
+  assertProjectRevision,
+  assertSelectedSqlScope,
   projectSelectedDbtModelExecutionSql,
   type SelectedDbtModelSqlDependencies,
 } from './selectedDbtModelExecutionSql.js';
@@ -28,7 +32,8 @@ export interface IAnalyzeSelectedDbtModelQuery {
 export class AnalyzeSelectedDbtModelQuery implements IAnalyzeSelectedDbtModelQuery {
   public constructor(
     private readonly resolver: Pick<SelectedDbtModelAnalysisResolver, 'resolve'>,
-    private readonly sql: SelectedDbtModelSqlDependencies
+    private readonly sql: SelectedDbtModelSqlDependencies,
+    private readonly previewRows?: Pick<PreviewSelectedDbtRows, 'execute'>
   ) {}
 
   public async execute(
@@ -37,9 +42,11 @@ export class AnalyzeSelectedDbtModelQuery implements IAnalyzeSelectedDbtModelQue
   ): Promise<DbtSelectedModelAnalysis> {
     if (input.executionSql != null && context == null)
       throw new DbtModelProducerAccessDeniedError();
+    if (context != null) assertSelectedSqlScope(input, context);
     const resolved = await this.resolver.resolve(input);
-    if (input.executionSql == null) return resolved.selectedAnalysis;
-    if (context == null) throw new DbtModelProducerAccessDeniedError();
+    if (input.executionSql == null || context == null) return resolved.selectedAnalysis;
+    const limit = input.executionSql.previewLimit;
+    if (limit !== undefined) return this.preview(input, resolved.selectedAnalysis, limit);
     const executionSql = await projectSelectedDbtModelExecutionSql(
       this.sql,
       { ...input, executionSql: input.executionSql },
@@ -47,5 +54,21 @@ export class AnalyzeSelectedDbtModelQuery implements IAnalyzeSelectedDbtModelQue
       context
     );
     return { ...resolved.selectedAnalysis, executionSql };
+  }
+
+  private async preview(
+    input: AnalyzeSelectedDbtModelInput,
+    analysis: DbtSelectedModelAnalysis,
+    limit: number
+  ): Promise<DbtSelectedModelAnalysis> {
+    if (analysis.status !== 'ready' || this.previewRows == null)
+      throw new CanvasModelSqlUnavailableError('model_unavailable');
+    const currentRevision = analysis.projectRevision.contentSetSha256;
+    assertProjectRevision(
+      currentRevision,
+      input.executionSql?.expectedProjectRevision ?? currentRevision
+    );
+    const preview = await this.previewRows.execute(input, currentRevision, limit);
+    return { ...analysis, preview };
   }
 }

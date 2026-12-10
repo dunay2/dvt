@@ -4,14 +4,79 @@ import type { Plan } from '@buf/substrait_substrait.bufbuild_es/substrait/plan_p
 import type { Type } from '@buf/substrait_substrait.bufbuild_es/substrait/type_pb.js';
 import { TypeSchema } from '@buf/substrait_substrait.bufbuild_es/substrait/type_pb.js';
 import { equals } from '@bufbuild/protobuf';
-import { DVT_SUBSTRAIT_CAPABILITY_CATALOG_V1 } from '@dvt/contracts';
+import {
+  findAdmittedDvtSubstraitScalarFunction,
+  type DvtSubstraitStandardCapabilityV1,
+} from '@dvt/contracts';
 
 import type { PostgresAstNode } from '../postgresAst.js';
-import { resolveFunctionReference } from '../substrait-profile/functionReference.js';
+import {
+  resolveFunctionReference,
+  type FunctionIdentity,
+} from '../substrait-profile/functionReference.js';
 
 import { valuesOnly } from './scalarArguments.js';
 import { scalarBindings, scalarResultType } from './scalarBindings.js';
 import { unsupported } from './scope.js';
+
+type ScalarBinding = (typeof scalarBindings)[string];
+
+function findScalarBinding(name: string): ScalarBinding | undefined {
+  const base = name.split(':')[0]!;
+  if (Object.hasOwn(scalarBindings, name)) return scalarBindings[name];
+  return Object.hasOwn(scalarBindings, base) ? scalarBindings[base] : undefined;
+}
+
+function matchesScalarArguments(
+  binding: ScalarBinding,
+  fn: Expression_ScalarFunction,
+  count: number,
+  types: readonly Type[]
+): boolean {
+  if (count < binding.minimum || count > (binding.maximum ?? Infinity)) return false;
+  return binding.accepts(types) && (binding.arguments ?? valuesOnly)(fn);
+}
+
+function matchesScalarOptions(
+  actual: Expression_ScalarFunction['options'],
+  expected: readonly Readonly<{ name: string; preference: readonly string[] }>[]
+): boolean {
+  if (actual.length !== expected.length) return false;
+  return actual.every(({ name, preference }, i) => {
+    const option = expected[i]!;
+    return name === option.name && preference.join() === option.preference.join();
+  });
+}
+
+function selectScalarInvocation(
+  capability: DvtSubstraitStandardCapabilityV1,
+  name: string
+): DvtSubstraitStandardCapabilityV1['invocation'] {
+  const invocation =
+    capability.overloads?.find((item) => item.signature === name) ?? capability.invocation;
+  if (capability.overloads != null && invocation == null)
+    return unsupported('Arithmetic overload is not admitted.');
+  return invocation;
+}
+
+function admittedScalarInvocation(identity: FunctionIdentity): Readonly<{
+  binding: ScalarBinding;
+  signature: string;
+  options: readonly Readonly<{ name: string; preference: readonly string[] }>[];
+}> {
+  const binding = findScalarBinding(identity.name);
+  const capability = findAdmittedDvtSubstraitScalarFunction(identity);
+  if (binding == null || capability?.kind !== 'standard')
+    return unsupported('Scalar function has no admitted PostgreSQL binding.');
+  if (identity.urn !== `extension:io.substrait:${binding.family}`)
+    return unsupported('Scalar function has no admitted PostgreSQL binding.');
+  const invocation = selectScalarInvocation(capability, identity.name);
+  return {
+    binding,
+    signature: invocation?.signature ?? binding.signature,
+    options: invocation?.options ?? [],
+  };
+}
 
 export function scalarSql(
   plan: Plan,
@@ -21,48 +86,15 @@ export function scalarSql(
 ): PostgresAstNode {
   const reference = resolveFunctionReference(plan, fn.functionReference);
   if (!reference.ok) return unsupported(reference.reason);
-  const identity = reference.value;
-  const name = identity.name.split(':')[0]!;
-  const binding = Object.hasOwn(scalarBindings, identity.name)
-    ? scalarBindings[identity.name]!
-    : Object.hasOwn(scalarBindings, name)
-      ? scalarBindings[name]!
-      : undefined;
-  const capability = DVT_SUBSTRAIT_CAPABILITY_CATALOG_V1.entries.find(
-    (entry) =>
-      entry.kind === 'standard' &&
-      entry.category === 'scalar-function' &&
-      entry.profileStatus === 'supported-profile' &&
-      entry.identity.sourceKind === 'simple-extension' &&
-      entry.identity.urn === identity.urn &&
-      entry.identity.name === name
-  );
-  if (
-    binding == null ||
-    capability?.kind !== 'standard' ||
-    identity.urn !== `extension:io.substrait:${binding.family}`
-  )
-    return unsupported('Scalar function has no admitted PostgreSQL binding.');
-  const invocation =
-    capability.overloads?.find((item) => item.signature === identity.name) ?? capability.invocation;
-  if (capability.overloads != null && invocation == null)
-    return unsupported('Arithmetic overload is not admitted.');
-  const options = invocation?.options ?? [];
-  if (
-    identity.name !== (invocation?.signature ?? binding.signature) ||
-    args.length < binding.minimum ||
-    (binding.maximum != null && args.length > binding.maximum) ||
-    !binding.accepts(types) ||
-    !(binding.arguments ?? valuesOnly)(fn) ||
-    fn.options.length !== options.length ||
-    fn.options.some(
-      (option, ordinal) =>
-        option.name !== options[ordinal]?.name ||
-        option.preference.join() !== options[ordinal]?.preference.join()
-    ) ||
-    fn.outputType == null ||
-    !equals(TypeSchema, fn.outputType, scalarResultType(binding, types))
-  )
+  const { binding, signature, options } = admittedScalarInvocation(reference.value);
+  const checks = [
+    reference.value.name === signature,
+    matchesScalarArguments(binding, fn, args.length, types),
+    matchesScalarOptions(fn.options, options),
+  ];
+  if (!checks.every(Boolean))
+    return unsupported('Scalar invocation differs from the admitted signature.');
+  if (fn.outputType == null || !equals(TypeSchema, fn.outputType, scalarResultType(binding, types)))
     return unsupported('Scalar invocation differs from the admitted signature.');
   return binding.sql(args);
 }

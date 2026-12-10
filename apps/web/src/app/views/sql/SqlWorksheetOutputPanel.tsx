@@ -1,28 +1,20 @@
-/** Results/history disclosure over existing receipts; restoration never runs the query. */
+/** Output tabs share the scoped execution receipts. */
 import { PanelBottomClose } from 'lucide-react';
 import { Button } from '../../components/ui/button';
-import { SqlWorksheetResults } from './SqlWorksheetResults';
-import { SqlWorksheetHistory } from './SqlWorksheetHistory';
-import type { SqlWorksheetCopy } from './sqlWorksheetCopy';
-import type { SqlWorksheetState } from './sqlWorksheetState';
-import type { useSqlWorksheet } from './useSqlWorksheet';
-import styles from './SqlWorksheet.module.css';
+import {
+  SqlWorksheetOutputActions,
+  SqlWorksheetOutputContent,
+  type SqlWorksheetOutputProps,
+} from './SqlWorksheetOutputContent';
+import type { SqlWorksheetPanel } from './sqlWorksheet.types';
+import styles from './SqlWorksheetOutput.module.css';
 
-export type SqlWorksheetPanel = 'results' | 'history' | null;
-type HistoryReadModel = Pick<
-  ReturnType<typeof useSqlWorksheet>['history'],
-  'data' | 'isFetching' | 'isError' | 'hasNextPage' | 'refetch' | 'fetchNextPage'
->;
-type Props = Readonly<{
-  state: Omit<SqlWorksheetState, 'insertions'>;
-  history: HistoryReadModel;
-  canViewHistory: boolean;
-  onRestore: (executionId: string) => Promise<void>;
-  panel: SqlWorksheetPanel;
-  onPanelChange: (panel: SqlWorksheetPanel) => void;
-  copy: SqlWorksheetCopy;
-  locale: string;
-}>;
+type Props = Omit<SqlWorksheetOutputProps, 'panel' | 'onRestore'> &
+  Readonly<{
+    onRestore: (executionId: string) => Promise<void>;
+    panel: SqlWorksheetPanel;
+    onPanelChange: (panel: SqlWorksheetPanel) => void;
+  }>;
 
 export function SqlWorksheetOutputPanel({
   state,
@@ -35,75 +27,54 @@ export function SqlWorksheetOutputPanel({
   locale,
 }: Props): JSX.Element | null {
   if (panel == null) return null;
-  const busy = state.pending != null;
-  const stale =
-    state.execution != null &&
-    [
-      state.execution.sql !== state.sql,
-      state.execution.connectionRef.connectionId !== state.connectionId,
-      state.execution.limit !== state.limit,
-    ].some(Boolean);
+  const showingResults = panel === 'results';
+  const output = { state, history, canViewHistory, panel, copy, locale };
+  const tabs = [
+    ['results', copy.results],
+    ['history', copy.historyTab],
+    ['metrics', copy.metrics],
+  ] as const;
   return (
-    <div className={styles.panel}>
+    <div
+      data-slot="sql-worksheet-output"
+      data-panel={panel}
+      data-fit={!showingResults || state.result == null}
+      className={styles.panel}
+    >
       <div className={styles.panelHeader}>
-        <Button
-          variant="ghost"
-          size="sm"
-          aria-pressed={panel === 'results'}
-          onClick={() => onPanelChange('results')}
-        >
-          {copy.results}
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          aria-pressed={panel === 'history'}
-          onClick={() => onPanelChange('history')}
-        >
-          {copy.history}
-        </Button>
-        <Button
-          className={styles.collapse}
-          variant="ghost"
-          size="sm"
-          aria-label={copy.closePanel}
-          onClick={() => onPanelChange(null)}
-        >
-          <PanelBottomClose className={styles.icon} aria-hidden="true" />
-        </Button>
+        {tabs.map(([id, label]) => (
+          <Button
+            key={id}
+            className={styles.tab}
+            variant="ghost"
+            size="sm"
+            aria-pressed={panel === id}
+            onClick={() => onPanelChange(id)}
+          >
+            {label}
+          </Button>
+        ))}
+        <div className={styles.panelActions}>
+          <SqlWorksheetOutputActions {...output} />
+          <Button
+            className={styles.iconControl}
+            variant="ghost"
+            size="sm"
+            aria-label={copy.closePanel}
+            title={copy.closePanel}
+            onClick={() => onPanelChange(null)}
+          >
+            <PanelBottomClose aria-hidden="true" />
+          </Button>
+        </div>
       </div>
-      {panel === 'results' ? (
-        <SqlWorksheetResults
-          execution={state.execution}
-          result={state.result}
-          busy={busy}
-          stale={stale}
-          failure={state.failure}
-          copy={copy}
-          locale={locale}
-        />
-      ) : (
-        <SqlWorksheetHistory
-          executions={history.data?.pages.flatMap((page) => page.executions) ?? []}
-          loading={history.isFetching}
-          error={history.isError}
-          busy={busy}
-          canView={canViewHistory}
-          hasMore={history.hasNextPage}
-          onRetry={() => {
-            void history.refetch();
-          }}
-          onMore={() => {
-            void history.fetchNextPage();
-          }}
-          onRestore={(id) => {
-            onPanelChange('results');
-            void onRestore(id);
-          }}
-          copy={copy}
-          locale={locale}
-        />
-      )}
+      <SqlWorksheetOutputContent
+        {...output}
+        onRestore={(id) => {
+          onPanelChange('results');
+          void onRestore(id);
+        }}
+      />
     </div>
   );
 }

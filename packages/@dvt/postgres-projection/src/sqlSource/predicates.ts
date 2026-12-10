@@ -26,6 +26,10 @@ const comparisons: Readonly<Record<string, readonly [string, string]>> = {
   '<': ['lt', 'gte'],
   '<=': ['lte', 'gt'],
 };
+
+const nullTestKinds: ReadonlySet<unknown> = new Set(['IS_NULL', 'IS_NOT_NULL']);
+const booleanGroupKinds: ReadonlySet<unknown> = new Set(['AND_EXPR', 'OR_EXPR']);
+
 function comparison(ctx: PredicateContext, value: PostgresAstNode, negated: boolean): Expression {
   const names = sqlList(value['name']);
   const operator = names.length === 1 ? comparisons[sqlIdentifier(names[0])] : undefined;
@@ -47,7 +51,7 @@ function comparison(ctx: PredicateContext, value: PostgresAstNode, negated: bool
 
 function nullTest(ctx: PredicateContext, value: PostgresAstNode, negated: boolean): Expression {
   const kind = value['nulltesttype'];
-  if (value['argisrow'] === true || !['IS_NULL', 'IS_NOT_NULL'].includes(String(kind)))
+  if (value['argisrow'] === true || !nullTestKinds.has(kind))
     return sourceError('unsupported_sql', 'Only scalar NULL predicates are admitted.', value);
   const arg = operand(ctx, sqlObject(value['arg']));
   if (!isNullTestable(deriveExpressionSchema(arg, ctx.scope.schema).type))
@@ -69,12 +73,15 @@ function booleanGroup(
   const args = sqlList(value['args']);
   if (op === 'NOT_EXPR' && args.length === 1)
     return bindPredicate(ctx, sqlObject(args[0]), !negated, depth + 1);
-  if (!['AND_EXPR', 'OR_EXPR'].includes(String(op)) || args.length < 2)
+  if (!booleanGroupKinds.has(op) || args.length < 2)
     return sourceError('unsupported_sql', 'Unsupported Boolean predicate.', value);
   const name = (op === 'AND_EXPR') !== negated ? 'and' : 'or';
-  return args
-    .map((arg) => bindPredicate(ctx, sqlObject(arg), negated, depth + 1))
-    .reduce((left, right) => predicateCall(ctx.state.plan, name, [left, right]));
+  const [first, ...rest] = args;
+  const bind = (arg: unknown): Expression => bindPredicate(ctx, sqlObject(arg), negated, depth + 1);
+  return rest.reduce<Expression>(
+    (left, arg) => predicateCall(ctx.state.plan, name, [left, bind(arg)]),
+    bind(first)
+  );
 }
 
 function bindPredicate(

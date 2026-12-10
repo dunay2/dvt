@@ -1,5 +1,9 @@
 /** Render one authorized Substrait relation without selecting a reader by tree shape. */
-import { readDvtInputBindings, type ConnectedSourceRef } from '@dvt/contracts';
+import {
+  readDvtInputBindings,
+  type ConnectedSourceRef,
+  type DvtOperationalRunWorkloadV1,
+} from '@dvt/contracts';
 import {
   projectSubstraitProducerGraph,
   type DvtPostgresOrderKey,
@@ -8,6 +12,7 @@ import {
 
 import { requireDvtProjectedSourceCoverage, sameConnectedSource } from './dvtSourceCoverage.js';
 import { dvtSourcePublication } from './dvtSourcePublication.js';
+import { resolveDvtWorkloadPublication } from './dvtWorkloadPublication.js';
 import type { DvtTerminalTransformClosure } from './resolveDvtTerminalTransformClosure.js';
 
 export type DvtPostgresTransformProjection = Readonly<{
@@ -15,9 +20,11 @@ export type DvtPostgresTransformProjection = Readonly<{
   ast: PostgresAstNode;
   orderBy: readonly DvtPostgresOrderKey[] | null;
   sourceRefs: readonly ConnectedSourceRef[];
+  sourceSchemas: DvtOperationalRunWorkloadV1['targetProjection']['sourceSchemas'];
   outputs: readonly Readonly<{
     name: string;
     dataType: string;
+    postgresType?: string | null;
     outputOrdinal: number;
     nullable?: boolean;
   }>[];
@@ -25,10 +32,12 @@ export type DvtPostgresTransformProjection = Readonly<{
 
 export async function projectDvtPostgresTransform(
   closure: DvtTerminalTransformClosure,
-  relationId?: string
+  relationId?: string,
+  publication = resolveDvtWorkloadPublication(closure)
 ): Promise<DvtPostgresTransformProjection> {
   const result = await projectSubstraitProducerGraph({
     targetId: closure.transform.id,
+    materializeOutput: relationId === undefined && publication.ok && publication.intent !== null,
     documents: closure.documents,
     literalConnections: closure.literalConnections ?? new Map(),
     externalProducers: closure.externalProducers,
@@ -61,6 +70,11 @@ export async function projectDvtPostgresTransform(
       .filter(
         (ref, index, refs) => refs.findIndex((other) => sameConnectedSource(ref, other)) === index
       ),
+    sourceSchemas: result.projection.inputs.map(({ schema, table, columns }) => ({
+      schema,
+      table,
+      columns: [...columns],
+    })),
     outputs: result.projection.outputs,
   };
 }

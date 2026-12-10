@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, getByText, within } from '@testing-library/dom';
+import { within } from '@testing-library/dom';
 import type { SubstraitDocument } from '@dvt/substrait-analysis';
 import { CanvasRelationalTreeJoinEditor } from './CanvasRelationalTreeJoinEditor';
 import { RelationAnalysisTestHost } from './SelectedUnaryForm.test-support';
@@ -56,7 +56,7 @@ describe('configured JOIN conversion', () => {
         </RelationAnalysisTestHost>
       )
     );
-    await act(async () => fireEvent.click(getByText(container, 'Pair input fields')));
+    expect(within(container).getByRole('region', { name: 'Pair input fields' })).toBeDefined();
     const side = (name: string): ReturnType<typeof within> =>
       within(container.querySelector<HTMLElement>(`[data-slot="join-pair-${name}"]`)!);
     expect(side('left').getByRole('button', { name: /unknown_column/ })).toBeDefined();

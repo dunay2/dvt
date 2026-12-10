@@ -2,16 +2,17 @@
 import {
   deriveSubstraitSchemas,
   isSchemaTypeNullable,
+  type IndexedRelation,
   type SubstraitDocument,
 } from '@dvt/substrait-analysis';
 
-import { pgQualifiedColumnRef } from '../postgresAst.js';
-import { pgRangeSubselect } from '../postgresAst.js';
-import type { PostgresAstNode } from '../postgresAst.js';
+import { pgQualifiedColumnRef, pgRangeSubselect, type PostgresAstNode } from '../postgresAst.js';
+import { postgresOutputType } from '../postgresOutputType.js';
 import { renderPostgresAst } from '../renderPostgresAst.js';
 import type { DvtPostgresOrderKey } from '../sortFetchPostgresProjection.js';
 
-import { admitSqlSources, type SqlSource } from './admission.js';
+import { admitSqlSources } from './admission.js';
+import type { SqlSource } from './physicalSource.js';
 import { producerReadSql, type ProducerSqlBinding } from './producerRead.js';
 import { relationSql } from './relations.js';
 import { projectSqlResult } from './resultProjection.js';
@@ -27,6 +28,7 @@ export type SubstraitPostgresAstProjection = Readonly<{
       name: string;
       outputOrdinal: number;
       dataType: string;
+      postgresType?: string | null;
       nullable: boolean;
     }>[];
   }>;
@@ -34,6 +36,11 @@ export type SubstraitPostgresAstProjection = Readonly<{
 
 export type SubstraitPostgresProjection = SubstraitPostgresAstProjection &
   Readonly<{ sql: string }>;
+
+function isExternalRead(root: IndexedRelation): boolean {
+  if (root.relation.relType.case !== 'read') return false;
+  return root.binding.sourceRef == null && root.binding.producerRef == null;
+}
 
 /** Bind a server-validated external SELECT to exactly its declared publication fields. */
 export function projectExternalProducerAst(
@@ -43,13 +50,8 @@ export function projectExternalProducerAst(
   const { index, schemas } = deriveSubstraitSchemas(document);
   const root = index.relations.get(index.rootId)!;
   const fields = schemas.get(index.rootId)!;
-  if (
-    !Object.hasOwn(ast, 'SelectStmt') ||
-    index.relations.size !== 1 ||
-    root.relation.relType.case !== 'read' ||
-    root.binding.sourceRef != null ||
-    root.binding.producerRef != null
-  )
+  const isLeaf = index.relations.size === 1 && isExternalRead(root);
+  if (!Object.hasOwn(ast, 'SelectStmt') || !isLeaf)
     return unsupported(
       'An external publication requires a leaf Read signature and a validated SELECT.'
     );
@@ -71,6 +73,7 @@ export function projectExternalProducerAst(
         name: names[outputOrdinal]!,
         outputOrdinal,
         dataType: field.type.kind.case!,
+        postgresType: postgresOutputType(field.type),
         nullable: isSchemaTypeNullable(field.type),
       })),
     },
@@ -88,7 +91,7 @@ export async function projectSubstraitToPostgresSql(
 export function projectSubstraitToPostgresAst(
   document: SubstraitDocument,
   producers: ReadonlyMap<string, ProducerSqlBinding> = new Map(),
-  resultMode: 'publication' | 'selected-relation' = 'publication'
+  resultMode: 'publication' | 'selected-relation' | 'materialization' = 'publication'
 ): SubstraitPostgresAstProjection {
   const analysis = deriveSubstraitSchemas(document);
   const sources = admitSqlSources(document, analysis, producers);

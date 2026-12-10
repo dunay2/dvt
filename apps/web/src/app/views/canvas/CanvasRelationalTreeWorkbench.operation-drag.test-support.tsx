@@ -5,7 +5,10 @@ import {
   encodeDvtSubstraitProjectionDocument,
 } from './canvasDvtSubstraitProjection';
 import { applyDvtSubstraitSemanticDocument } from './canvasDvtTransformAuthoringAuthority';
-import { CanvasRelationalTreeWorkbench } from './CanvasRelationalTreeWorkbench';
+import {
+  CanvasRelationalTreeWorkbench,
+  type CanvasRelationalTreeWorkbenchHandle,
+} from './CanvasRelationalTreeWorkbench';
 import {
   COPY,
   container,
@@ -46,11 +49,13 @@ export function projectionTarget(source: CanonicalNode): CanonicalNode {
 export async function renderOperationWorkbench(
   target: CanonicalNode,
   sources: readonly CanonicalNode[],
-  onApplyNodeDraft: CanvasRelationalTreeAuthoringContract['onApplyNodeDraft']
+  onApplyNodeDraft: CanvasRelationalTreeAuthoringContract['onApplyNodeDraft'],
+  ref?: React.Ref<CanvasRelationalTreeWorkbenchHandle>
 ): Promise<void> {
   await act(async () =>
     root.render(
       <CanvasRelationalTreeWorkbench
+        ref={ref}
         transformNode={target}
         nodes={[...sources, target]}
         edges={sources.map((source) => edge(source.id))}

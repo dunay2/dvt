@@ -1,11 +1,13 @@
 /** Owned concern: define card-owned Canvas data samples and the Transform sample query port. */
 import type {
+  DbtSelectedModelDataSample,
   SourceDataSampleResponse,
   TransformDataSampleRequest,
   TransformDataSampleResponse,
 } from '@dvt/contracts';
 
-export type CanvasDataSample = SourceDataSampleResponse | TransformDataSampleResponse;
+export type CanvasDataSample =
+  SourceDataSampleResponse | TransformDataSampleResponse | DbtSelectedModelDataSample;
 
 export class CanvasTransformDataSampleQueryError extends Error {
   public constructor() {

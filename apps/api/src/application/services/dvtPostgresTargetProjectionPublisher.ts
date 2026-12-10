@@ -55,7 +55,7 @@ export class DvtPostgresTargetProjectionPublisher {
     const publication = resolveDvtWorkloadPublication(closure);
     if (!publication.ok) return publication;
     const semanticDocument = closure.semanticDocument;
-    const projected = await projectDvtPostgresTransform(closure);
+    const projected = await projectDvtPostgresTransform(closure, undefined, publication);
     const sql = projected.sql;
     const outputSchema = projectDvtPostgresOutputSchemaV1(projected.outputs);
     if (publication.intent !== null && outputSchema === null)
@@ -66,20 +66,14 @@ export class DvtPostgresTargetProjectionPublisher {
       tenantId: input.scope.tenantId,
       sha256,
     });
+    const expected = { storageUri, sha256, sizeBytes: bytes.byteLength, mediaType: SQL_MEDIA_TYPE };
     const published = await this.deps.artifactStore.publish({
       tenantId: input.scope.tenantId,
-      storageUri,
-      sha256,
-      sizeBytes: bytes.byteLength,
-      mediaType: SQL_MEDIA_TYPE,
+      ...expected,
       bytes,
     });
-    if (
-      published.storageUri !== storageUri ||
-      published.sha256 !== sha256 ||
-      published.sizeBytes !== bytes.byteLength ||
-      published.mediaType !== SQL_MEDIA_TYPE
-    ) {
+    const fields = ['storageUri', 'sha256', 'sizeBytes', 'mediaType'] as const;
+    if (!fields.every((key) => published[key] === expected[key])) {
       throw new Error('Content-addressed artifact receipt does not match published SQL.');
     }
 
@@ -88,6 +82,7 @@ export class DvtPostgresTargetProjectionPublisher {
       value: {
         outputNodeId: closure.transform.id,
         semanticPlanSha256: semanticDocument.semanticPlan.sha256,
+        sourceSchemas: projected.sourceSchemas,
         ...(outputSchema == null
           ? {}
           : { schemaDigestSha256: createDvtPostgresOutputSchemaDigestV1(outputSchema) }),

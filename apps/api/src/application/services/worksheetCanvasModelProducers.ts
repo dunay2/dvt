@@ -12,7 +12,11 @@ import { CanvasModelSqlUnavailableError } from '../ports/canvasModelSql.js';
 import type { DbtModelProducer } from '../ports/dbtModelProducer.js';
 
 import { parsePostgresTransformSqlStructure } from './postgresTransformSqlPolicy.js';
-import { appendWorksheetFileModel } from './worksheetCanvasModelDraft.js';
+import {
+  appendWorksheetFileModel,
+  bindWorksheetFileModelOutput,
+  worksheetFileModelForSelection,
+} from './worksheetCanvasFileModel.js';
 import {
   assertWorksheetConnection,
   worksheetScope,
@@ -80,10 +84,10 @@ async function verifyFileModel(
   observed: FileObservation,
   addition: ReturnType<typeof appendWorksheetFileModel>,
   { deps, input, context }: ModelResolution
-): Promise<VerifiedWorksheetModel> {
-  const producer = (await deps.modelProducers.resolve([addition.node], context)).get(
-    addition.node.id
-  );
+): Promise<{ model: VerifiedWorksheetModel; draft: WorkspaceGraphAuthoringDraft }> {
+  const producer = (
+    await deps.modelProducers.resolve([worksheetFileModelForSelection(addition.node)], context)
+  ).get(addition.node.id);
   if (!producer) throw new CanvasModelSqlUnavailableError('input_unavailable');
   const fileRevision = {
     contentSetSha256: observed.projectRevisionSha256,
@@ -98,11 +102,14 @@ async function verifyFileModel(
   assertWorksheetConnection(producer.connection, input.connectionRef);
   const sql = await canonicalFileModelSql(producer, observed.binding.sqlSha256);
   return {
-    nodeId: addition.node.id,
-    alias: observed.alias,
-    sql,
-    sqlName: addition.node.name,
-    fileRevision,
+    draft: bindWorksheetFileModelOutput(addition, observed.reference, producer.observedOutput),
+    model: {
+      nodeId: addition.node.id,
+      alias: observed.alias,
+      sql,
+      sqlName: addition.node.name,
+      fileRevision,
+    },
   };
 }
 
@@ -112,17 +119,24 @@ export async function verifyWorksheetModels(
   draft: WorkspaceGraphAuthoringDraft,
   context: AuthorizedExecutionContext
 ) {
-  const models: VerifiedWorksheetModel[] = [],
-    resolution = { deps, input, context };
-  let candidate = draft;
-  for (const observed of input.models) {
+  const models: VerifiedWorksheetModel[] = [];
+  const resolution = { deps, input, context };
+  async function verifyNext(
+    candidate: WorkspaceGraphAuthoringDraft,
+    observed: WorksheetCanvasModelObservation
+  ) {
     if (observed.kind === 'native-model') {
       models.push(await verifyNativeModel(observed, candidate, resolution));
-      continue;
+      return candidate;
     }
     const addition = appendWorksheetFileModel(candidate, observed.reference);
-    candidate = addition.draft;
-    models.push(await verifyFileModel(observed, addition, resolution));
+    const verified = await verifyFileModel(observed, addition, resolution);
+    models.push(verified.model);
+    return verified.draft;
   }
-  return { models, draft: candidate };
+  const verifiedDraft = await input.models.reduce(
+    (previous, observed) => previous.then((candidate) => verifyNext(candidate, observed)),
+    Promise.resolve(draft)
+  );
+  return { models, draft: verifiedDraft };
 }

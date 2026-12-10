@@ -1,6 +1,6 @@
 /** Native source fixtures supply logical views independently of canonical SQL rendering. */
 import type { ModelSqlSourceContext } from '@dvt/postgres-projection';
-import { resolvePostgresInputDataType, sourceFieldType } from '@dvt/postgres-projection';
+import { resolvePostgresFieldType } from '@dvt/postgres-projection';
 import type { Client } from 'pg';
 
 export async function createModelSqlSourceFixtures(client: Client): Promise<ModelSqlSourceContext> {
@@ -9,9 +9,18 @@ export async function createModelSqlSourceFixtures(client: Client): Promise<Mode
     CREATE SCHEMA logical;
     CREATE TABLE physical.client (client_id text NOT NULL, country text, "Display Name" text);
     CREATE TABLE physical.orders (client_id text NOT NULL, order_id bigint NOT NULL, amount double precision);
+    CREATE TABLE physical.prices (amount numeric(10,2), total numeric(12,2));
+    CREATE TABLE physical.sales_lines (customer_id integer, order_id integer, order_date date);
+    INSERT INTO physical.sales_lines (order_id, order_date)
+    VALUES (5, DATE '2025-04-28'), (6, DATE '2025-04-28'), (5, NULL),
+           (0, DATE '1970-01-01'), (-1, DATE '1969-12-31'), (7, DATE '2000-02-29');
+    CREATE TABLE physical.customers (customer_id int4);
     CREATE VIEW logical.client AS SELECT * FROM physical.client;
     CREATE VIEW logical."ClientModels" AS SELECT * FROM physical.client;
     CREATE VIEW logical.orders AS SELECT * FROM physical.orders;
+    CREATE VIEW logical.prices AS SELECT * FROM physical.prices;
+    CREATE VIEW logical.sales_lines AS SELECT * FROM physical.sales_lines;
+    CREATE VIEW logical.customers AS SELECT * FROM physical.customers;
     SET search_path = logical, pg_catalog;
   `);
   const catalog = await client.query<{
@@ -29,10 +38,10 @@ export async function createModelSqlSourceFixtures(client: Client): Promise<Mode
     WHERE n.nspname = 'physical' AND a.attnum > 0 AND NOT a.attisdropped
     ORDER BY c.relname, a.attnum
   `);
-  if (catalog.rows.length !== 6)
+  if (catalog.rows.length !== 12)
     throw new Error('Native SQL source fixture metadata is incomplete.');
   return {
-    inputs: ['client', 'orders'].map((table) => ({
+    inputs: ['client', 'orders', 'prices', 'sales_lines', 'customers'].map((table) => ({
       nodeId: table + '-model',
       sqlName: table,
       columns: catalog.rows
@@ -40,7 +49,7 @@ export async function createModelSqlSourceFixtures(client: Client): Promise<Mode
         .map((column) => ({
           id: column.column_name,
           name: column.column_name,
-          type: sourceFieldType(resolvePostgresInputDataType(column.data_type), column.nullable),
+          type: resolvePostgresFieldType(column.data_type, column.nullable),
         })),
       source: {
         names: ['physical', table],
@@ -63,6 +72,7 @@ export const modelSqlSourceDatasets = [
     name: 'empty',
     client: [] as readonly (readonly unknown[])[],
     orders: [] as readonly (readonly unknown[])[],
+    prices: [] as readonly (readonly unknown[])[],
   },
   {
     name: 'duplicates NULL and native values',
@@ -80,6 +90,13 @@ export const modelSqlSourceDatasets = [
       ['b', '3', -0],
       ['x', '9007199254740993', 42.25],
     ],
+    prices: [
+      ['99999999.99', '99999999.99'],
+      ['-99999999.99', '-99999999.99'],
+      ['0.01', '1000000000.00'],
+      ['0.01', null],
+      [null, '0.01'],
+    ],
   },
 ] as const;
 
@@ -87,14 +104,20 @@ export async function seedModelSqlSourceFixtures(
   client: Client,
   dataset: (typeof modelSqlSourceDatasets)[number]
 ): Promise<void> {
-  await client.query('TRUNCATE physical.client, physical.orders');
+  await client.query('TRUNCATE physical.client, physical.orders, physical.prices');
   for (const row of dataset.client)
     await client.query('INSERT INTO physical.client VALUES ($1,$2,$3)', [...row]);
   for (const row of dataset.orders)
     await client.query('INSERT INTO physical.orders VALUES ($1,$2,$3)', [...row]);
+  for (const row of dataset.prices)
+    await client.query('INSERT INTO physical.prices VALUES ($1,$2)', [...row]);
 }
 
 export const modelSqlSourceCases = [
+  {
+    sql: 'SELECT amount FROM prices WHERE CAST(amount AS numeric(12,2)) = total ORDER BY amount',
+    ordered: true,
+  },
   { sql: 'SELECT * FROM client' },
   { sql: 'SELECT country FROM client WHERE country IS NOT NULL', publicationSubset: true },
   { sql: 'SELECT c.* FROM client AS c' },

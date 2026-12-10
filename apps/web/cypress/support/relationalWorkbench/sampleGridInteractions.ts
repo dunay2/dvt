@@ -7,6 +7,8 @@ export const searchSelector = '[data-slot="data-grid-toolbar"] input[type="searc
 
 export function inspectColumnType(): void {
   cy.get(tableSelector).find('tbody tr').should('have.length', 20);
+  cy.get('[data-slot="data-grid-toolbar"]').should('not.contain.text', 'loaded rows');
+  cy.get('[data-slot="data-sample-summary"]').should('contain.text', '20 rows · 3 columns');
   const nameHeader = `${tableSelector} [data-column-id="name"]`;
   cy.get(nameHeader).closest('th').should('have.text', 'name');
   cy.get(nameHeader).trigger('pointermove', {
@@ -111,6 +113,7 @@ export function filterAndOrderSample(): void {
   cy.get(tableSelector).find('button[aria-label="Filter email"]').click();
   cy.get('input[aria-label="Filter email"]').type('customer-1@');
   cy.get(tableSelector).find('tbody tr').should('have.length', 1);
+  cy.get('[data-slot="data-sample-summary"]').should('contain.text', '1 of 20 loaded rows');
   cy.get(tableSelector)
     .find('button[aria-label="Filter email"]')
     .should('have.attr', 'data-filter-priority', '1');

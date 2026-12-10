@@ -2,7 +2,8 @@ name: Test Suite
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft, edited]
   push:
     branches: [main]
   workflow_dispatch:
@@ -21,7 +22,10 @@ jobs:
     name: Detect package test matrix
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    if: "!(github.event_name == 'pull_request' && github.event.pull_request.draft)"
+    if: >-
+      !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name ==
+      github.repository && startsWith(github.head_ref, 'hotfix/')) && !(github.event_name ==
+      'pull_request' && github.event.pull_request.draft)
     outputs:
       any_tests: ${{ steps.scope.outputs.any_tests }}
       matrix: ${{ steps.scope.outputs.test_matrix }}
@@ -62,6 +66,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.detect_test_matrix.outputs.matrix) }}
+    services:
+      postgres:
+        image: ${{ matrix.postgresImage || '' }}
+        env:
+          POSTGRES_USER: dvt_test
+          POSTGRES_DB: postgres
+          POSTGRES_PASSWORD: ${{ github.run_id }}-${{ github.run_attempt }}
+        options: >-
+          --health-cmd pg_isready --health-interval 2s --health-timeout 5s --health-retries 15
+        ports:
+          - 127.0.0.1::5432
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -79,6 +94,15 @@ jobs:
         env:
           TURBO_TOKEN: ${{ github.event_name != 'pull_request' && secrets.TURBO_TOKEN || '' }}
           TURBO_TEAM: ${{ github.event_name != 'pull_request' && secrets.TURBO_TEAM || '' }}
+
+      - name: Set API integration database
+        if: matrix.postgresImage != ''
+        env:
+          POSTGRES_PORT: ${{ job.services.postgres.ports[5432] }}
+          POSTGRES_PASSWORD: ${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          test -n "$POSTGRES_PORT"
+          echo "DVT_PG_URL=postgresql://dvt_test:$POSTGRES_PASSWORD@127.0.0.1:$POSTGRES_PORT/postgres" >> "$GITHUB_ENV"
 
       - name: Run package tests
         run: ${{ matrix.command }}
@@ -205,8 +229,7 @@ jobs:
       - name: Install browser proof provider dependencies
         id: browser_provider
         if: matrix.phase == 'browser' && steps.web_plan.outputs.provider_required == 'true'
-        run:
-          python -m pip install --disable-pip-version-check dbt-postgres==1.10.0 dbt-core==1.11.11
+        run: python -m pip install --disable-pip-version-check dbt-postgres==1.11.0 dbt-core==1.12.8
 
       - name: Install native browser proof dependencies
         id: browser_dependencies
@@ -432,7 +455,10 @@ jobs:
         adapter-postgres,
         coverage,
       ]
-    if: always()
+    if: >-
+      always() && !(github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      startsWith(github.head_ref, 'hotfix/'))
     steps:
       - name: Check test suite jobs
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0

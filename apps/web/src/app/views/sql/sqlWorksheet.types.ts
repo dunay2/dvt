@@ -8,6 +8,22 @@ export type SqlWorksheetConnection = WarehouseConnection;
 export type SqlWorksheetDraftRecord = CanvasAuthoringDraftRecord;
 
 export const SQL_WORKSHEET_REFERENCE_MIME = 'application/x-dvt-sql-reference';
+export const SQL_WORKSHEET_HISTORY_PAGE_SIZE = 20;
+export type SqlWorksheetPanel = 'results' | 'history' | 'metrics' | null;
+
+export function getSqlWorksheetScopeKey(scope: WorkspaceScope): string {
+  return JSON.stringify([
+    scope.tenantId,
+    scope.projectId,
+    scope.environmentId,
+    scope.targetAdapter,
+  ]);
+}
+
+export function readsSqlWorksheetHistory(panel: SqlWorksheetPanel): boolean {
+  return panel === 'history' || panel === 'metrics';
+}
+
 export type SqlWorksheetDragReference = Readonly<{
   scopeKey: string;
   kind: 'table' | 'node';

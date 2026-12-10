@@ -1,9 +1,15 @@
 /** Query replacement admission from cached operand schemas, using the canonical schema rules. */
 import { create } from '@bufbuild/protobuf';
 import { RelSchema } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
-import { deriveOperatorSchema, SubstraitAnalysisError } from '@dvt/substrait-analysis';
+import {
+  deriveOperatorSchema,
+  SubstraitAnalysisError,
+  type IndexedRelation,
+  type RelationAnalysisResult,
+} from '@dvt/substrait-analysis';
 import type { CanvasRelationAnalysisSession } from './canvasRelationAnalysisSession';
-import { conditionDataType } from './canvasSelectedJoin';
+import { postgresOutputType } from '@dvt/postgres-projection';
+import { haveComparableTypes } from './canvasComparableTypes';
 import { sourceSetOperations } from './canvasSourceSet';
 import {
   isCanvasSetOperation,
@@ -11,19 +17,11 @@ import {
   type CanvasOperationFacts,
 } from './canvasRelationalOperationChoices';
 
-export async function queryCompositionChoices(
-  session: CanvasRelationAnalysisSession,
-  relationId: string,
-  revision: number,
-  readOnly: boolean,
-  signal?: AbortSignal
-) {
-  const target = session.locate(relationId, revision);
-  const variant = target.relation.relType;
-  if (variant.case !== 'join' && variant.case !== 'cross' && variant.case !== 'set') return [];
-  const inputs = await Promise.all(target.inputs.map((id) => session.query(id, signal)));
-  const schemas = inputs.map((input) => input.fields);
-  const sets: CanvasOperationFacts['sets'] = Object.fromEntries(
+function availableSetOperations(
+  target: IndexedRelation,
+  schemas: readonly RelationAnalysisResult['fields'][]
+): CanvasOperationFacts['sets'] {
+  return Object.fromEntries(
     Object.entries(sourceSetOperations).map(([operation, op]) => {
       try {
         deriveOperatorSchema(
@@ -37,19 +35,40 @@ export async function queryCompositionChoices(
       }
     })
   );
+}
+
+export async function queryCompositionChoices(
+  session: CanvasRelationAnalysisSession,
+  {
+    relationId,
+    revision,
+    readOnly,
+    signal,
+  }: Readonly<{
+    relationId: string;
+    revision: number;
+    readOnly: boolean;
+    signal?: AbortSignal;
+  }>
+) {
+  const target = session.locate(relationId, revision);
+  const variant = target.relation.relType;
+  if (!['join', 'cross', 'set'].some((kind) => kind === variant.case)) return [];
+  const inputs = await Promise.all(target.inputs.map((id) => session.query(id, signal)));
+  const schemas = inputs.map((input) => input.fields);
   signal?.throwIfAborted();
   session.locate(relationId, revision);
-  const types = schemas.map((fields) =>
-    fields.map((field) => conditionDataType(field.type.kind.case))
+  const [left = [], right = []] = schemas.map((fields) =>
+    fields.map((field) => postgresOutputType(field.type))
   );
   return resolveCanvasRelationalOperationChoices({
     readOnly,
     inputCount: inputs.length,
     sameConnection: true,
     completeSchema: schemas.every((fields) => fields.length > 0),
-    comparableFields: types[0]!.some((type) => type != null && types[1]!.includes(type)),
+    comparableFields: haveComparableTypes(left, right),
     predicateAvailable: variant.case === 'join' && variant.value.expression != null,
-    sets,
+    sets: availableSetOperations(target, schemas),
   }).map((choice) =>
     inputs.length === 2 || isCanvasSetOperation(choice.operation)
       ? choice

@@ -4,6 +4,7 @@ import type { SourceObject } from '@dvt/contracts';
 import { Button } from '../../components/ui/button';
 import { CanvasExplorerList } from '../canvas/explorer/CanvasExplorerList';
 import { CanvasWarehouseConnections } from '../canvas/explorer/CanvasWarehouseConnections';
+import explorerStyles from '../canvas/explorer/CanvasExplorer.module.css';
 import { SQL_WORKSHEET_REFERENCE_MIME, type SqlWorksheetDragReference } from './sqlWorksheet.types';
 import type { SqlWorksheetCopy } from './sqlWorksheetCopy';
 import type { useSqlWorksheetCatalogue } from './useSqlWorksheetCatalogue';
@@ -223,8 +224,7 @@ export function SqlWorksheetExplorer(props: Props): JSX.Element {
     );
   }, [catalogue.items, catalogue.nodes, copy.unpublished, copy.unavailableFileModel]);
   return (
-    <div className={styles.catalogue}>
-      {!enabled ? <p className={styles.message}>{copy.selectConnection}</p> : null}
+    <div className={explorerStyles.listPanel}>
       <CanvasExplorerList
         items={items}
         disabled={!enabled || busy}
@@ -233,7 +233,7 @@ export function SqlWorksheetExplorer(props: Props): JSX.Element {
         onDragStart={(id, event) => writeReference(event, { scopeKey, kind: 'node', id })}
         connections={<CanvasWarehouseConnections />}
       />
-      <SqlWorksheetObjects {...props} />
+      {enabled ? <SqlWorksheetObjects {...props} /> : null}
     </div>
   );
 }

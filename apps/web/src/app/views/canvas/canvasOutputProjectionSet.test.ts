@@ -20,7 +20,7 @@ describe('Canonical output projection', () => {
       metadata: {
         ...SOURCE.metadata,
         tableName: id,
-        columns: [{ name: 'customer_id', type: 'string' }],
+        columns: [{ name: 'customer_id', type: 'string', nullable: true }],
         connectedSourceRef: {
           schemaVersion: 'connected-source-ref.v1',
           connectionRef: {

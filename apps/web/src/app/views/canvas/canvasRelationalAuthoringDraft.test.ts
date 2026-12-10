@@ -40,6 +40,38 @@ import {
 import { createModelOutputDependencyFixture } from './canvasModelOutputDependency.test-support';
 import { projectCanvasCanonicalGraphEditing } from './canvasCanonicalGraphEditing';
 
+const orderOutput = { fieldId: 'output:order_id', name: 'order_id', sourceFieldName: 'order_id' };
+const customerOutput = {
+  fieldId: 'output:customer',
+  name: 'customer_name',
+  sourceFieldName: 'customer',
+};
+const producerOutputChanges = {
+  reorder: [customerOutput, orderOutput],
+  alias: [{ ...orderOutput, name: 'renamed_order' }, customerOutput],
+  add: [
+    orderOutput,
+    customerOutput,
+    { fieldId: 'output:extra', name: 'extra', sourceFieldName: 'customer' },
+  ],
+  remove: [orderOutput],
+  type: [orderOutput, customerOutput],
+};
+
+function currentPhysicalProducerSource(retype: boolean): typeof SOURCE {
+  if (!retype) return SOURCE;
+  return {
+    ...SOURCE,
+    metadata: {
+      ...SOURCE.metadata,
+      columns: [
+        { name: 'order_id', type: 'text', nullable: true },
+        { name: 'customer', type: 'text', nullable: true },
+      ],
+    },
+  };
+}
+
 describe('relational authoring draft restoration', () => {
   it('reopens the same mixed Read graph when all incoming edges are absent', async () => {
     const graph = await createModelOutputDependencyFixture();
@@ -394,11 +426,16 @@ describe('relational authoring draft restoration', () => {
     }
   });
 
-  it.each(['reorder', 'alias', 'add', 'remove', 'type'] as const)(
-    'validates published producer identities without rebuilding the local Read (%s)',
-    (change) => {
+  it.each([
+    { change: 'reorder', compatible: true, retype: false },
+    { change: 'alias', compatible: true, retype: false },
+    { change: 'add', compatible: true, retype: false },
+    { change: 'remove', compatible: false, retype: false },
+    { change: 'type', compatible: false, retype: true },
+  ] as const)(
+    'validates published producer identities without rebuilding the local Read ($change)',
+    ({ change, compatible, retype }) => {
       const producer = buildCanonicalTransform();
-      let upstream = SOURCE;
       const consumer = { ...TRANSFORM, id: 'consumer' };
       const dependency = {
         ...EDGE,
@@ -406,64 +443,40 @@ describe('relational authoring draft restoration', () => {
         sourceId: producer.id,
         targetId: consumer.id,
       };
-      const resolve = (node: typeof producer): CanvasDvtCompositionInput =>
+      const resolve = (node: typeof producer, upstream = SOURCE): CanvasDvtCompositionInput =>
         resolveCanvasDvtCompositionInputs({
           nodes: [upstream, node, consumer],
           edges: [EDGE, dependency],
           targetNodeId: consumer.id,
         })[0]!;
-      const occurrence = createPendingSourceOccurrence(resolve(producer));
-      const otherOccurrence = createPendingSourceOccurrence(resolve(producer));
+      const input = resolve(producer);
+      const occurrence = createPendingSourceOccurrence(input);
+      const otherOccurrence = createPendingSourceOccurrence(input);
       const draft = createCanvasRelationalAuthoringDraft({
         sources: [occurrence, otherOccurrence],
         operations: [],
         outputRelationId: null,
         positions: new Map(),
       });
-      const outputs = [
-        { fieldId: 'output:order_id', name: 'order_id', sourceFieldName: 'order_id' },
-        { fieldId: 'output:customer', name: 'customer_name', sourceFieldName: 'customer' },
-      ];
-      if (change === 'reorder') outputs.reverse();
-      if (change === 'alias') outputs[0]!.name = 'renamed_order';
-      if (change === 'remove') outputs.pop();
-      if (change === 'add')
-        outputs.push({ fieldId: 'output:extra', name: 'extra', sourceFieldName: 'customer' });
-      const physicalSource = resolveDvtSubstraitProjectionSource(SOURCE)!;
+      const upstream = currentPhysicalProducerSource(retype);
       const document = createDvtSubstraitProjectionDraft({
-        source:
-          change === 'type'
-            ? {
-                ...physicalSource,
-                fields: physicalSource.fields.map((f) => ({ ...f, dataType: 'text' })),
-              }
-            : physicalSource,
+        source: resolveDvtSubstraitProjectionSource(upstream)!,
         targetNodeId: producer.id,
-        outputs,
+        outputs: producerOutputChanges[change],
       });
       const current = applyDvtSubstraitSemanticDocument(
         producer,
         encodeDvtSubstraitSemanticDocument(document)
       );
-      if (change === 'type')
-        upstream = {
-          ...SOURCE,
-          metadata: {
-            ...SOURCE.metadata,
-            columns: [
-              { name: 'order_id', type: 'text' },
-              { name: 'customer', type: 'text' },
-            ],
-          },
-        };
-      const restored = restoreCanvasRelationalAuthoringDraft(draft, [resolve(current)]);
-      if (change === 'remove' || change === 'type') expect(restored).toBeNull();
-      else {
-        expect(restored?.sources[0]?.read).toEqual(occurrence.read);
-        expect(restored?.sources[1]?.read).toEqual(otherOccurrence.read);
-        const leftIds = new Set(restored!.sources[0]!.read.fields.map((f) => f.fieldId));
-        expect(restored!.sources[1]!.read.fields.every((f) => !leftIds.has(f.fieldId))).toBe(true);
+      const restored = restoreCanvasRelationalAuthoringDraft(draft, [resolve(current, upstream)]);
+      if (!compatible) {
+        expect(restored).toBeNull();
+        return;
       }
+      expect(restored?.sources[0]?.read).toEqual(occurrence.read);
+      expect(restored?.sources[1]?.read).toEqual(otherOccurrence.read);
+      const leftIds = new Set(restored!.sources[0]!.read.fields.map((f) => f.fieldId));
+      expect(restored!.sources[1]!.read.fields.every((f) => !leftIds.has(f.fieldId))).toBe(true);
     }
   );
 

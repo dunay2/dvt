@@ -31,7 +31,15 @@ describe.skipIf(adminUrl === undefined)('dbt Model output type evidence from Pos
           'FROM orders',
         ].join(' ')
       );
-      expect([...result]).toEqual([['renamed', { precision: 12, scale: 2 }]]);
+      expect(Object.fromEntries(result)).toEqual({
+        renamed: 'numeric(12,2)',
+        total: 'numeric',
+        calculated: 'numeric',
+        n: 'integer',
+        must_not_execute: 'integer',
+        wide: 'numeric(39,2)',
+        rounded: 'numeric(4,-2)',
+      });
     } finally {
       await setup.end();
       await lease.dispose();

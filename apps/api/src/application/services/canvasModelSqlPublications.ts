@@ -1,6 +1,6 @@
 /** Adapt authorized physical/native publications to the SQL input namespace. */
 import { ConnectedSourceRefSchema, type WorkspaceGraphAuthoringNode } from '@dvt/contracts';
-import { resolvePostgresSourceDataType, sourceFieldType } from '@dvt/postgres-projection';
+import { postgresOutputType, resolvePostgresFieldType } from '@dvt/postgres-projection';
 import {
   deriveSubstraitSchemas,
   isSchemaTypeNullable,
@@ -27,27 +27,48 @@ const physicalSourceSchema = z.object({
   columns: z.array(physicalColumnSchema),
 });
 
-function physicalSqlColumn({ name, type, nullable }: z.infer<typeof physicalColumnSchema>) {
+function physicalSqlColumn({
+  name,
+  type: declaration,
+  nullable,
+}: z.infer<typeof physicalColumnSchema>) {
   // Absent catalog nullability cannot authorize a typed operation.
-  const dataType = nullable == null || type == null ? null : resolvePostgresSourceDataType(type);
-  return { id: name, name, nullable, dataType, type: sourceFieldType(dataType, nullable ?? false) };
+  const type = resolvePostgresFieldType(
+    nullable == null ? '' : (declaration ?? ''),
+    nullable ?? false
+  );
+  return { id: name, name, nullable, dataType: postgresOutputType(type), type };
 }
 
-export function physicalModelSqlPublication(
-  node: WorkspaceGraphAuthoringNode
-): ModelSqlPublishedInput {
-  const ref = ConnectedSourceRefSchema.parse(node.metadata?.connectedSourceRef);
-  const metadata = physicalSourceSchema.safeParse(node.metadata);
-  if (ref.connectionRef.provider !== 'postgres' || !metadata.success)
-    throw new CanvasModelSqlUnavailableError('input_unavailable');
-  const { schema, tableName, columns: raw } = metadata.data;
+export function physicalModelSqlSourceRef(node: WorkspaceGraphAuthoringNode) {
+  const ref = ConnectedSourceRefSchema.safeParse(node.metadata?.connectedSourceRef);
+  if (!ref.success || ref.data.connectionRef.provider !== 'postgres')
+    throw CanvasModelSqlUnavailableError.forInput(node, 'source_connection');
+  return ref.data;
+}
+
+function physicalSqlColumns(
+  node: WorkspaceGraphAuthoringNode,
+  raw: readonly z.infer<typeof physicalColumnSchema>[]
+) {
   const publication = dvtSourcePublication(node);
   const catalogColumns = raw.map(physicalSqlColumn);
   const columns = catalogColumns.filter(
     (column) => publication == null || publication.has(column.name)
   );
   if (new Set(columns.map((column) => column.id)).size !== columns.length)
-    throw new CanvasModelSqlUnavailableError('input_unavailable');
+    throw CanvasModelSqlUnavailableError.forInput(node, 'source_columns');
+  return { columns, catalogColumns };
+}
+
+export function physicalModelSqlPublication(
+  node: WorkspaceGraphAuthoringNode
+): ModelSqlPublishedInput {
+  const ref = physicalModelSqlSourceRef(node);
+  const metadata = physicalSourceSchema.safeParse(node.metadata);
+  if (!metadata.success) throw CanvasModelSqlUnavailableError.forInput(node, 'source_columns');
+  const { schema, tableName, columns: raw } = metadata.data;
+  const { columns, catalogColumns } = physicalSqlColumns(node, raw);
   return {
     name: node.name,
     connection: ref.connectionRef,
@@ -73,7 +94,7 @@ export function producerModelSqlPublication(
     .filter((field) => field.parentFieldId == null)
     .sort((a, b) => a.outputOrdinal - b.outputOrdinal);
   if (fields.length !== root.fields.length || fields.length !== schema.length)
-    throw new CanvasModelSqlUnavailableError('input_unavailable');
+    throw CanvasModelSqlUnavailableError.forInput(node, 'model_publication');
   const columns = fields.map((field, ordinal) => ({
     id: field.fieldId,
     name: field.displayName ?? '',
@@ -91,7 +112,7 @@ export function producerModelSqlPublication(
     columns: columns.map((column) => ({
       id: column.id,
       name: column.name,
-      dataType: column.type.kind.case === 'unbound' ? null : (column.type.kind.case ?? null),
+      dataType: postgresOutputType(column.type),
       nullable: column.type.kind.case === 'unbound' ? null : isSchemaTypeNullable(column.type),
     })),
   };

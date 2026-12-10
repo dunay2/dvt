@@ -54,10 +54,8 @@ export function JoinPairFields<Field extends JoinPairField>(props: Props<Field>)
     }
     pair(selected, field);
   };
-  return (
-    <details className={styles.pairPicker} data-slot="join-pair-fields">
-      <summary data-slot={props.toggleSlot}>{props.copy.open}</summary>
-      <p className={styles.pairHint}>{props.copy.hint}</p>
+  const contents = (
+    <>
       <div className={styles.pairInputs}>
         {([0, 1] as const).map((side) => (
           <JoinPairInput
@@ -80,6 +78,18 @@ export function JoinPairFields<Field extends JoinPairField>(props: Props<Field>)
         copy={props.copy}
         onChoose={props.disabled ? undefined : props.onChoose}
       />
+    </>
+  );
+  if (props.toggleSlot == null)
+    return (
+      <section data-slot="join-pair-fields" aria-label={props.copy.open}>
+        {contents}
+      </section>
+    );
+  return (
+    <details className={styles.pairPicker} data-slot="join-pair-fields">
+      <summary data-slot={props.toggleSlot}>{props.copy.open}</summary>
+      {contents}
     </details>
   );
 }

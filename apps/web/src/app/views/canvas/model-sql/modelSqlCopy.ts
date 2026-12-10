@@ -18,6 +18,7 @@ const en = {
   generateHint: 'Apply this SQL to the semantic Model through the existing draft command',
   loading: 'Preparing SQL editor…',
   working: 'Working…',
+  inputsUnavailable: 'Inputs unavailable',
   ready: 'Ready',
   modified: 'SQL draft',
   valid: 'Valid',
@@ -50,6 +51,14 @@ const en = {
     stale_context: 'The Model or its inputs changed. Refresh inputs and retry.',
     canvas_changed: 'The Canvas changed after this query was prepared. Refresh inputs and retry.',
   },
+  unavailableInput: {
+    source_connection:
+      'The connection for Source “{name}” is unavailable. Check its connection and refresh inputs.',
+    source_columns:
+      'The columns for Source “{name}” could not be prepared. Check its schema and refresh inputs.',
+    model_publication:
+      'Model “{name}” is unavailable. Check that it is published, then refresh inputs.',
+  },
   contextRequired: 'Refresh inputs before continuing.',
   data: 'SQL results',
   failure: {
@@ -81,6 +90,7 @@ const es: ModelSqlCopy = {
   generateHint: 'Aplicar este SQL al modelo semántico mediante el comando de borrador existente',
   loading: 'Preparando editor SQL…',
   working: 'Procesando…',
+  inputsUnavailable: 'Entradas no disponibles',
   ready: 'Preparado',
   modified: 'Borrador SQL',
   valid: 'Válido',
@@ -115,6 +125,14 @@ const es: ModelSqlCopy = {
       'Han cambiado el modelo o sus entradas. Actualiza las entradas y vuelve a intentarlo.',
     canvas_changed:
       'El Canvas cambió después de preparar la consulta. Actualiza las entradas y vuelve a intentarlo.',
+  },
+  unavailableInput: {
+    source_connection:
+      'La conexión de la fuente «{name}» no está disponible. Comprueba la conexión y actualiza las entradas.',
+    source_columns:
+      'No se pudieron preparar las columnas de la fuente «{name}». Comprueba su esquema y actualiza las entradas.',
+    model_publication:
+      'El modelo «{name}» no está disponible. Comprueba que esté publicado y actualiza las entradas.',
   },
   contextRequired: 'Actualiza las entradas antes de continuar.',
   data: 'Resultados SQL',

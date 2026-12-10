@@ -2,6 +2,7 @@
 import { createPortal } from 'react-dom';
 import type { ApplicationLanguage } from '../../../stores/applicationLanguageStore';
 import { resolveSqlWorksheetCopy } from '../../sql/sqlWorksheetCopy';
+import { SqlWorksheetExecutionDetails } from '../../sql/SqlWorksheetExecutionDetails';
 import { SqlWorksheetResults } from '../../sql/SqlWorksheetResults';
 import { CanvasModelDataPanel } from '../CanvasModelDataPanel';
 import { resolveCanvasSemanticEditorCopy } from '../canvasSemanticEditorCopy';
@@ -29,7 +30,8 @@ export function CanvasModelSqlData({
   const result = model.state.data?.result;
   const loading = model.pending === 'execute';
   const stale = model.staleData || model.state.failure != null;
-  if (result?.schemaVersion === 'workspace-sql-execution-response.v1')
+  if (result?.schemaVersion === 'workspace-sql-execution-response.v1') {
+    const copy = resolveSqlWorksheetCopy(language);
     return createPortal(
       <SqlWorksheetResults
         execution={result.execution}
@@ -37,11 +39,20 @@ export function CanvasModelSqlData({
         busy={loading}
         stale={stale}
         failure={null}
-        copy={resolveSqlWorksheetCopy(language)}
-        locale={language}
+        copy={copy}
+        executionDetails={
+          <SqlWorksheetExecutionDetails
+            key={result.execution.executionId}
+            execution={result.execution}
+            hasResult={result.result != null}
+            copy={copy}
+            locale={language}
+          />
+        }
       />,
       host
     );
+  }
 
   const copy = resolveModelSqlCopy(language);
   return createPortal(

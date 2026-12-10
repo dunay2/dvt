@@ -63,12 +63,12 @@ export function RunPublicationSampleTemplate({
             </time>
           </p>
           {state.sample.rows.length === 0 ? <p>{copy.empty}</p> : null}
-          {state.sample.truncated ? <p className={styles.note}>{copy.truncated}</p> : null}
           <div className={styles.table}>
             <OperationalDrawerDataTable
               caption={copy.caption}
               columns={state.sample.columns}
               rows={state.sample.rows}
+              truncated={state.sample.truncated}
               nullValueLabel={copy.nullValue}
             />
           </div>

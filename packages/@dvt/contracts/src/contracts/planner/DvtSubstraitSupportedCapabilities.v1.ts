@@ -65,6 +65,23 @@ const DIVIDE_ID = functionId('scalar-function', 'functions_arithmetic', 'divide'
 const SUM_ID = functionId('aggregate-function', 'functions_arithmetic', 'sum');
 const SUPPORTED_CAPABILITY_GROUPS: readonly SupportedCapabilityGroup[] = [
   {
+    entryIds: [
+      'i16',
+      'i32',
+      'fp32',
+      'date',
+      'fixed_char',
+      'varchar',
+      'binary',
+      'uuid',
+      'precision_timestamp',
+    ].map((kind) => standardId('type', 'substrait.Type', `kind.${kind}`)),
+    useCaseRefs: ['dvt:#4039'],
+    proofRef: 'apps/api/test/integration/sqlReadProof/modelSqlPublicationTypes.test.ts',
+    targetConformance: [{ targetId: 'postgres', status: 'mapped' }],
+    visualExposure: { status: 'exposed' },
+  },
+  {
     entryIds: [standardId('type', 'substrait.Type', 'kind.decimal')],
     useCaseRefs: ['dvt:#4032'],
     proofRef: 'packages/@dvt/postgres-projection/test/modelSqlSource.decimal.test.ts',

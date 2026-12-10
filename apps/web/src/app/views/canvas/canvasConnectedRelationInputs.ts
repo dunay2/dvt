@@ -1,5 +1,6 @@
+import type { Type } from '@buf/substrait_substrait.bufbuild_es/substrait/type_pb.js';
 /** Match connected physical provenance independently of the operations between Read and output. */
-import { hasSameConnectionRef } from '@dvt/postgres-projection';
+import { hasSameConnectionRef, joinDataType, postgresOutputType } from '@dvt/postgres-projection';
 import {
   deriveSubstraitSchemas,
   resolveProducerInput,
@@ -17,7 +18,7 @@ import type { SourceSetInput } from './canvasSourceSet';
 import { equals } from '@bufbuild/protobuf';
 import { TypeSchema } from '@buf/substrait_substrait.bufbuild_es/substrait/type_pb.js';
 import {
-  sourceFieldType,
+  canvasInputSourceType,
   canvasInputConnection,
   type CanvasRelationInputSource,
 } from './canvasSourceRelation';
@@ -36,24 +37,52 @@ function matchesProducerRead(
   }
 }
 
-/** Execution closure checks provenance; physical schema admission belongs to authoring. */
-export function hasConnectedRelationSources(
+type ConnectedSource = Pick<CanvasDvtCompositionInput, 'sourceRef'> & {
+  producer?: CanvasDvtCompositionInput['producer'];
+};
+
+function matchesPhysicalSource(read: IndexedRelation, source: ConnectedSource): boolean {
+  const actual = read.binding.sourceRef;
+  const expected = source.sourceRef;
+  if (!actual || !expected) return false;
+  return (
+    actual.sourceObjectId === expected.sourceObjectId &&
+    hasSameConnectionRef(actual.connectionRef, expected.connectionRef)
+  );
+}
+
+function matchesPhysicalSchema(read: IndexedRelation, source: CanvasDvtCompositionInput): boolean {
+  const variant = read.relation.relType;
+  if (variant.case !== 'read') return false;
+  const schema = variant.value.baseSchema;
+  const types = schema?.struct?.types;
+  if (!schema || types?.length !== source.fields.length) return false;
+  return source.fields.every((field, ordinal) =>
+    matchesField(field, schema.names[ordinal], types[ordinal]!)
+  );
+}
+
+function matchesField(
+  field: CanvasDvtCompositionInput['fields'][number],
+  name: string | undefined,
+  type: Type
+) {
+  if (field.joinDataType == null || field.name !== name) return false;
+  if (joinDataType(type) !== field.joinDataType) return false;
+  return equals(TypeSchema, type, canvasInputSourceType(field));
+}
+
+function matchesRelations<T extends ConnectedSource>(
   document: SubstraitDocument,
-  sources: readonly (Pick<CanvasDvtCompositionInput, 'sourceRef'> & {
-    producer?: CanvasDvtCompositionInput['producer'];
-  })[]
+  sources: readonly T[],
+  physical: (read: IndexedRelation, source: T) => boolean
 ): boolean {
   const { index } = deriveSubstraitSchemas(document);
   const reads = [...index.relations.values()].filter(
     (entry) => entry.relation.relType.case === 'read'
   );
-  const matches = (read: (typeof reads)[number], source: (typeof sources)[number]) =>
-    source.producer != null
-      ? matchesProducerRead(read, source.producer)
-      : source.sourceRef != null &&
-        read.binding.sourceRef != null &&
-        read.binding.sourceRef.sourceObjectId === source.sourceRef.sourceObjectId &&
-        hasSameConnectionRef(read.binding.sourceRef.connectionRef, source.sourceRef.connectionRef);
+  const matches = (read: IndexedRelation, source: T) =>
+    source.producer ? matchesProducerRead(read, source.producer) : physical(read, source);
   return (
     reads.length > 0 &&
     reads.every((read) => sources.filter((source) => matches(read, source)).length === 1) &&
@@ -61,44 +90,22 @@ export function hasConnectedRelationSources(
   );
 }
 
+/** Execution closure checks provenance; physical schema admission belongs to authoring. */
+export function hasConnectedRelationSources(
+  document: SubstraitDocument,
+  sources: readonly ConnectedSource[]
+): boolean {
+  return matchesRelations(document, sources, matchesPhysicalSource);
+}
+
 export function hasConnectedRelationInputs(
   document: SubstraitDocument,
   sources: readonly CanvasDvtCompositionInput[]
 ): boolean {
-  const { index } = deriveSubstraitSchemas(document);
-  const reads = [...index.relations.values()].filter(
-    (entry) => entry.relation.relType.case === 'read'
-  );
-  const matches = (read: (typeof reads)[number], source: CanvasDvtCompositionInput): boolean => {
-    if (source.producer != null) {
-      return matchesProducerRead(read, source.producer);
-    }
-    return (
-      source.sourceRef != null &&
-      read.binding.sourceRef != null &&
-      read.binding.sourceRef.sourceObjectId === source.sourceRef.sourceObjectId &&
-      hasSameConnectionRef(read.binding.sourceRef.connectionRef, source.sourceRef.connectionRef) &&
-      read.relation.relType.case === 'read' &&
-      read.relation.relType.value.baseSchema?.struct?.types.length === source.fields.length &&
-      source.fields.every((field, ordinal) => {
-        const variant = read.relation.relType;
-        if (variant.case !== 'read' || field.joinDataType == null) return false;
-        const schema = variant.value.baseSchema!;
-        return (
-          schema.names[ordinal] === field.name &&
-          equals(
-            TypeSchema,
-            schema.struct!.types[ordinal]!,
-            sourceFieldType(field.joinDataType, field.nullable ?? true)
-          )
-        );
-      })
-    );
-  };
-  return (
-    reads.length > 0 &&
-    reads.every((read) => sources.filter((source) => matches(read, source)).length === 1) &&
-    sources.every((source) => reads.some((read) => matches(read, source)))
+  return matchesRelations(
+    document,
+    sources,
+    (read, source) => matchesPhysicalSource(read, source) && matchesPhysicalSchema(read, source)
   );
 }
 
@@ -121,17 +128,14 @@ export function resolveConnectedSetEntry(
   );
   if (connected.size !== sources.length) return null;
   const first = sources[0];
+  if (!first || sources.length < 2) return null;
+  const expected = first.fields.map((field) => postgresOutputType(canvasInputSourceType(field)));
+  if (expected.includes(null)) return null;
   if (
-    first == null ||
-    sources.length < 2 ||
-    sources.some(
+    !sources.every(
       (source) =>
-        !hasSameConnectionRef(canvasInputConnection(first), canvasInputConnection(source)) ||
-        source.fields.length !== first.fields.length ||
-        source.fields.some(
-          (field, ordinal) =>
-            field.joinDataType == null || field.joinDataType !== first.fields[ordinal]!.joinDataType
-        )
+        hasSameConnectionRef(canvasInputConnection(first), canvasInputConnection(source)) &&
+        matchesSetColumns(source.fields, expected)
     )
   )
     return null;
@@ -157,9 +161,19 @@ export function resolveConnectedSetEntry(
       fields: source.fields.map((field) => ({
         id: field.id,
         name: field.name,
-        type: field.joinDataType!,
+        type: field.dataType,
         nullable: field.nullable,
       })),
     })),
   };
+}
+
+function matchesSetColumns(
+  fields: CanvasDvtCompositionInput['fields'],
+  expected: readonly (string | null)[]
+): boolean {
+  if (fields.length !== expected.length) return false;
+  return fields.every(
+    (field, ordinal) => postgresOutputType(canvasInputSourceType(field)) === expected[ordinal]
+  );
 }

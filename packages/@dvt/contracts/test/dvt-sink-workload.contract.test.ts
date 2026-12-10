@@ -43,6 +43,7 @@ function sinkWorkload(): DvtOperationalRunWorkloadV1 {
       toolIdentity: DVT_POSTGRES_PROJECT_REL_TOOL_IDENTITY,
       semanticPlanSha256: 'a'.repeat(64),
       schemaDigestSha256: 'c'.repeat(64),
+      sourceSchemas: [],
       artifact: {
         artifactKind: 'compiled-sql',
         sha256: 'b'.repeat(64),

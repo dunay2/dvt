@@ -1,16 +1,58 @@
 /** Prove row constraints keep native type meaning, output sorting and exact bounds. */
-import { SortField_SortDirection } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
+import {
+  SortField_SortDirection,
+  type Rel,
+} from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
 import { deriveSubstraitSchemas } from '@dvt/substrait-analysis';
 import { describe, expect, it } from 'vitest';
 
-import { pgQualifiedColumnRef, pgRangeVar, pgStringLiteral } from '../src/postgresAst.js';
-import { pgAnd, pgComparison, pgNullTest } from '../src/postgresPredicateAst.js';
+import {
+  pgQualifiedColumnRef,
+  pgRangeVar,
+  pgString,
+  pgStringLiteral,
+  type PostgresAstNode,
+} from '../src/postgresAst.js';
+import { pgAnd, pgComparison, pgI32Literal, pgNullTest } from '../src/postgresPredicateAst.js';
 import { projectSubstraitToPostgresSql } from '../src/relationalSql/project.js';
 import { compileModelSqlSource } from '../src/sqlSource/compile.js';
 
 import { modelSqlContext, sqlField, sqlSelect, sqlTarget } from './modelSqlSource.fixture.js';
 
+function dateLiteral(iso: string): PostgresAstNode {
+  return { TypeCast: { arg: pgStringLiteral(iso), typeName: { names: [pgString('date')] } } };
+}
+
+function literalFilter(literal: PostgresAstNode): Rel['relType'] | undefined {
+  const whereClause = pgComparison('=', literal, literal);
+  const ast = sqlSelect([sqlTarget(sqlField('client_id'))], undefined, { whereClause });
+  const { document } = compileModelSqlSource(ast, modelSqlContext());
+  return [...deriveSubstraitSchemas(document).index.relations.values()].find(
+    (entry) => entry.relation.relType.case === 'filter'
+  )?.relation.relType;
+}
+
 describe('Model SQL source predicates and row constraints', () => {
+  it.each([
+    [pgI32Literal(5), { case: 'i32', value: 5 }],
+    [dateLiteral('1969-12-31'), { case: 'date', value: -1 }],
+    [dateLiteral('1970-01-01'), { case: 'date', value: 0 }],
+    [dateLiteral('2025-04-28'), { case: 'date', value: 20206 }],
+  ])('stores the typed literal directly in the Substrait filter', (literal, literalType) => {
+    const operand = {
+      argType: { case: 'value', value: { rexType: { case: 'literal', value: { literalType } } } },
+    };
+    expect(literalFilter(literal)).toMatchObject({
+      value: { condition: { rexType: { value: { arguments: [operand, operand] } } } },
+    });
+  });
+
+  it.each(['2025-02-29', '2025-13-01', '0999-12-31', '01/02/2025', 'today'])(
+    'rejects invalid or session-dependent DATE literal %s',
+    (iso) => {
+      expect(() => literalFilter(dateLiteral(iso))).toThrow(/calendar date/u);
+    }
+  );
   it('compiles nullable comparisons and negation without inventing scalar functions', async () => {
     const predicate = {
       BoolExpr: {

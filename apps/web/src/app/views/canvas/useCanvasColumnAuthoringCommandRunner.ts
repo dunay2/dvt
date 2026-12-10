@@ -20,6 +20,7 @@ import { useCanvasColumnDraftCommand } from './useCanvasColumnDraftCommand';
 import { bindCanvasInputField, removeCanvasInputField } from './canvasInputBindingAuthoring';
 import { applyCanvasStructuredField } from './canvasStructuredFieldAuthoring';
 import type { PluginPortMap } from '../../plugins/contracts/ConnectionRules';
+import type { ObserveCanvasDbtOutput } from '../../ports/dbtSelectedModelAnalysis';
 
 type CanvasColumnAuthoringCommandRunnerState = {
   canonicalNodesById: ReadonlyMap<string, CanonicalNode>;
@@ -33,6 +34,8 @@ type CanvasColumnAuthoringCommandRunnerEffects = {
 type UseCanvasColumnAuthoringCommandRunnerArgs = {
   state: CanvasColumnAuthoringCommandRunnerState;
   effects: CanvasColumnAuthoringCommandRunnerEffects;
+  editable?: boolean;
+  observeOutput?: ObserveCanvasDbtOutput;
 };
 
 export type CanvasColumnAuthoringCommandRunner = {
@@ -56,35 +59,22 @@ export type CanvasColumnAuthoringCommandRunner = {
 export function useCanvasColumnAuthoringCommandRunner({
   state,
   effects,
+  editable = true,
+  observeOutput,
 }: UseCanvasColumnAuthoringCommandRunnerArgs): CanvasColumnAuthoringCommandRunner {
   const { canonicalNodesById } = state;
   const { runDraftSessionCommand } = effects;
-  const submit = useCanvasColumnDraftCommand(runDraftSessionCommand);
+  const authority = useMemo(
+    () => ({ editable, canonicalNodesById, observeOutput }),
+    [editable, canonicalNodesById, observeOutput]
+  );
+  const submit = useCanvasColumnDraftCommand(runDraftSessionCommand, authority);
   const runOutput = useCanvasRelationOutputCommand(canonicalNodesById, submit);
-  const mapInput = useCallback(
-    (identity: GraphNodeInputMapping, pluginPortMap?: PluginPortMap) =>
-      submit(
-        (draftSession, signal) =>
-          bindCanvasInputField({
-            draftSession,
-            canonicalNodesById,
-            ...identity,
-            signal,
-            pluginPortMap,
-          }),
-        () => ({ outcome: 'rejected' as const, reason: 'invalid_transform_authority' as const })
-      ),
-    [canonicalNodesById, submit]
-  );
-  const removeInput = useCallback(
-    (identity: GraphNodeInputMapping) =>
-      submit(
-        (draftSession, signal) =>
-          removeCanvasInputField({ draftSession, canonicalNodesById, ...identity, signal }),
-        () => ({ outcome: 'rejected' as const, reason: 'invalid_transform_authority' as const })
-      ),
-    [canonicalNodesById, submit]
-  );
+  const { mapInput, removeInput } = useCanvasInputCommands({
+    canonicalNodesById,
+    submit,
+    observeOutput,
+  });
   const toggleOutput = useCallback(
     (identity: GraphNodeColumnOutputToggleIdentity) =>
       runOutput(identity, (currentDraftSession) =>
@@ -101,6 +91,71 @@ export function useCanvasColumnAuthoringCommandRunner({
     [canonicalNodesById, runOutput]
   );
 
+  const { addCalculated, applyStructured } = useCanvasComputedColumnCommands({
+    canonicalNodesById,
+    submit,
+    runDraftSessionCommand,
+  });
+
+  return useMemo(
+    () => ({
+      mapInput,
+      removeInput,
+      toggleOutput,
+      reorderOutput,
+      addCalculated,
+      applyStructured,
+    }),
+    [addCalculated, applyStructured, reorderOutput, toggleOutput, mapInput, removeInput]
+  );
+}
+
+function useCanvasInputCommands({
+  canonicalNodesById,
+  submit,
+  observeOutput,
+}: {
+  canonicalNodesById: ReadonlyMap<string, CanonicalNode>;
+  submit: ReturnType<typeof useCanvasColumnDraftCommand>;
+  observeOutput?: ObserveCanvasDbtOutput;
+}): Pick<CanvasColumnAuthoringCommandRunner, 'mapInput' | 'removeInput'> {
+  const mapInput = useCallback(
+    (identity: GraphNodeInputMapping, pluginPortMap?: PluginPortMap) =>
+      submit(
+        (draftSession, signal) =>
+          bindCanvasInputField({
+            draftSession,
+            canonicalNodesById,
+            ...identity,
+            signal,
+            pluginPortMap,
+            observeOutput,
+          }),
+        () => ({ outcome: 'rejected' as const, reason: 'invalid_transform_authority' as const })
+      ),
+    [canonicalNodesById, observeOutput, submit]
+  );
+  const removeInput = useCallback(
+    (identity: GraphNodeInputMapping) =>
+      submit(
+        (draftSession, signal) =>
+          removeCanvasInputField({ draftSession, canonicalNodesById, ...identity, signal }),
+        () => ({ outcome: 'rejected' as const, reason: 'invalid_transform_authority' as const })
+      ),
+    [canonicalNodesById, submit]
+  );
+  return { mapInput, removeInput };
+}
+
+function useCanvasComputedColumnCommands({
+  canonicalNodesById,
+  submit,
+  runDraftSessionCommand,
+}: {
+  canonicalNodesById: ReadonlyMap<string, CanonicalNode>;
+  submit: ReturnType<typeof useCanvasColumnDraftCommand>;
+  runDraftSessionCommand: CanvasDraftSessionCommandRunner;
+}): Pick<CanvasColumnAuthoringCommandRunner, 'addCalculated' | 'applyStructured'> {
   const addCalculated = useCallback(
     async (
       identity: GraphNodeCalculatedColumnIdentity
@@ -136,16 +191,5 @@ export function useCanvasColumnAuthoringCommandRunner({
     },
     [canonicalNodesById, runDraftSessionCommand]
   );
-
-  return useMemo(
-    () => ({
-      mapInput,
-      removeInput,
-      toggleOutput,
-      reorderOutput,
-      addCalculated,
-      applyStructured,
-    }),
-    [addCalculated, applyStructured, reorderOutput, toggleOutput, mapInput, removeInput]
-  );
+  return { addCalculated, applyStructured };
 }

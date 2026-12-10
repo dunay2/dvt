@@ -41,6 +41,7 @@ export function useCanvasShellGraphPresentation({
   }>) {
   const { dataSampleTabs, projectNode, openSource } = useCanvasNodeDataSample({
     activeCanvasId: panels.activeCanvasId,
+    workspaceScope: panels.inspectorAuthoring.workspaceScope,
     nodes: graph.nodesWithImpact,
     canonicalNodes: panels.inspectorGraphNodes,
     canonicalEdges: panels.inspectorGraphEdges,

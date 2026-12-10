@@ -2,6 +2,7 @@
 import {
   resolveProducerGraph,
   selectDvtSubstraitRelation,
+  type IndexedRelation,
   type ProducerGraph,
 } from '@dvt/substrait-analysis';
 
@@ -14,12 +15,38 @@ import {
   type SubstraitPostgresProjection,
 } from './project.js';
 
+type ProjectionGraph = ProducerGraph &
+  Readonly<{
+    relationId?: string;
+    materializeOutput?: boolean;
+    externalProjections?: ReadonlyMap<string, SubstraitPostgresAstProjection>;
+  }>;
+
+function externalResult(
+  external: SubstraitPostgresAstProjection | undefined,
+  root: IndexedRelation
+): SubstraitPostgresAstProjection {
+  if (external != null) {
+    const outputs = external.projection.outputs;
+    const sameFields =
+      outputs.length === root.fields.length &&
+      root.fields.every((field) => outputs[field.outputOrdinal]?.name === field.displayName);
+    if (sameFields) return external;
+  }
+  throw new Error(
+    'An external publication requires its authorized SQL result and exact output contract.'
+  );
+}
+
+function rootProjectionMode(
+  args: ProjectionGraph
+): 'materialization' | 'publication' | 'selected-relation' {
+  if (args.materializeOutput) return 'materialization';
+  return args.relationId == null ? 'publication' : 'selected-relation';
+}
+
 export async function projectSubstraitProducerGraph(
-  args: ProducerGraph &
-    Readonly<{
-      relationId?: string;
-      externalProjections?: ReadonlyMap<string, SubstraitPostgresAstProjection>;
-    }>
+  args: ProjectionGraph
 ): Promise<SubstraitPostgresProjection> {
   const documents = new Map(args.documents);
   if (args.relationId != null) {
@@ -34,18 +61,8 @@ export async function projectSubstraitProducerGraph(
     if (previous != null) return previous;
     const { document, index } = graph.get(nodeId)!;
     if (args.externalProducers?.has(nodeId)) {
-      const external = args.externalProjections?.get(nodeId);
       const root = index.relations.get(index.rootId)!;
-      if (
-        external == null ||
-        external.projection.outputs.length !== root.fields.length ||
-        root.fields.some(
-          (field) => external.projection.outputs[field.outputOrdinal]?.name !== field.displayName
-        )
-      )
-        throw new Error(
-          'An external publication requires its authorized SQL result and exact output contract.'
-        );
+      const external = externalResult(args.externalProjections?.get(nodeId), root);
       results.set(nodeId, external);
       return external;
     }
@@ -59,11 +76,8 @@ export async function projectSubstraitProducerGraph(
         projection,
       });
     }
-    const result = projectSubstraitToPostgresAst(
-      document,
-      producers,
-      nodeId === args.targetId && args.relationId != null ? 'selected-relation' : 'publication'
-    );
+    const mode = nodeId === args.targetId ? rootProjectionMode(args) : 'publication';
+    const result = projectSubstraitToPostgresAst(document, producers, mode);
     results.set(nodeId, result);
     return result;
   };

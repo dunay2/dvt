@@ -13,7 +13,7 @@
     }
   },
   "bin": {
-    "dvt-trace": "dist/cli.js"
+    "dvt-trace": "bin/dvt-trace.mjs"
   },
   "scripts": {
     "prebuild": "node ../../../scripts/skip-prebuild-if-orchestrated.cjs || pnpm -C ../../.. --filter \"@dvt/traceability-service^...\" build",
@@ -23,7 +23,7 @@
     "test": "vitest run --config vitest.config.ts",
     "test:lineage:golden": "vitest run --config vitest.config.ts test/lineage/StepStartedLineageMapper.golden.test.ts",
     "test:lineage:schema": "vitest run --config vitest.config.ts test/lineage/facetSchema.validation.test.ts",
-    "trace": "node dist/cli.js"
+    "trace": "node bin/dvt-trace.mjs"
   },
   "dependencies": {
     "@dvt/artifacts": "workspace:*",

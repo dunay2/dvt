@@ -33,7 +33,8 @@ export function assertProjectedResourceCards(): void {
     timeout: 60_000,
   })
     .should('be.visible')
-    .and('contain.text', 'orders');
+    .contains(/^source_1$/)
+    .should('be.visible');
   cy.get('.react-flow__node[data-id="model.analytics.orders"]')
     .should('be.visible')
     .find('[data-slot="graph-node-column-toggle"]')
@@ -76,11 +77,14 @@ export function inspectSourceColumns(): void {
     .should('be.enabled')
     .and('have.prop', 'draggable', true);
   openWorkbenchProperties('source.analytics.raw.orders');
-  cy.get('[data-slot="canvas-node-workbench-overlay"]').should('contain.text', 'orders');
+  cy.get('[data-slot="canvas-source-workbench-header-identity"] h2')
+    .should('have.text', 'orders')
+    .and('have.attr', 'title', 'source_1');
   cy.get('[data-slot="canvas-node-workbench-tab-columns"]').click();
   cy.get('[data-slot="canvas-node-workbench-overlay"]')
     .should('contain.text', 'order_id')
-    .and('contain.text', 'customer_id');
+    .and('contain.text', 'customer')
+    .and('not.contain.text', 'customer_id');
   cy.get('[data-slot="canvas-node-workbench-close"]').click();
   cy.get('[data-slot="canvas-node-workbench-overlay"]').should('not.exist');
   cy.get('[data-slot="canvas-viewport-context-surface"] .react-flow__node').should(

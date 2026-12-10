@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { indexSubstraitRelations } from '@dvt/substrait-analysis';
+import type { Expression } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
+import {
+  indexSubstraitRelations,
+  type SubstraitDocument,
+  type SubstraitRelationIndex,
+} from '@dvt/substrait-analysis';
 import type { CanonicalEdge, CanonicalNode } from '../../types/canonical';
 import { createSourceJoin } from './canvasSourceJoin';
 import { source } from './canvasRelationalOperator.test-support';
@@ -41,7 +46,7 @@ async function fixture(): Promise<
       schema: 'public',
       tableName: name,
       connectedSourceRef: source(name).sourceRef,
-      columns: columns[index],
+      columns: columns[index]!.map((column) => ({ ...column, nullable: true })),
     },
   }));
   const initial = createSourceJoin({
@@ -131,17 +136,7 @@ describe('explicit legacy Source Input recovery candidate', () => {
       'amount',
       'country',
     ]);
-    const before = indexSubstraitRelations(args.document);
-    const after = indexSubstraitRelations(candidate.document);
-    if (!before.ok || !after.ok) throw new Error('Expected canonical JOIN documents.');
-    for (const [id, entry] of before.index.relations) {
-      const actual = after.index.relations.get(id)!;
-      if (id !== before.index.rootId) expect(actual).toEqual(entry);
-      else if (actual.relation.relType.case === 'join' && entry.relation.relType.case === 'join')
-        expect(actual.relation.relType.value.expression).toEqual(
-          entry.relation.relType.value.expression
-        );
-    }
+    expectUnchangedJoinInputs(args.document, candidate.document);
     expect(args).toEqual(original);
     oracle.dispose();
   });
@@ -172,3 +167,27 @@ describe('explicit legacy Source Input recovery candidate', () => {
     }
   );
 });
+
+function expectUnchangedJoinInputs(
+  original: SubstraitDocument,
+  recovered: SubstraitDocument
+): void {
+  const before = joinIndex(original);
+  const after = joinIndex(recovered);
+  for (const [id, entry] of before.relations) {
+    if (id !== before.rootId) expect(after.relations.get(id)).toEqual(entry);
+  }
+  expect(rootJoinExpression(after)).toEqual(rootJoinExpression(before));
+}
+
+function joinIndex(document: SubstraitDocument): SubstraitRelationIndex {
+  const indexed = indexSubstraitRelations(document);
+  if (!indexed.ok) throw indexed.error;
+  return indexed.index;
+}
+
+function rootJoinExpression(index: SubstraitRelationIndex): Expression | undefined {
+  const root = index.relations.get(index.rootId)?.relation.relType;
+  if (root?.case !== 'join') throw new Error('Expected an unchanged root JOIN.');
+  return root.value.expression;
+}

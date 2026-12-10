@@ -1,15 +1,19 @@
 // @vitest-environment jsdom
 /** Owned concern: relational workbench reopen behavior. */
-import React, { act } from 'react';
+import { act } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { createCanvasRelationalAuthoringDraft } from './canvasRelationalAuthoringDraft';
 import { createPendingSourceOccurrence } from './relational-source-occurrence/pendingSourceOccurrence';
 import { resolveCanvasDvtCompositionInputs } from './canvasDvtCompositionInputCatalog';
-import { renderOperationWorkbench } from './CanvasRelationalTreeWorkbench.operation-drag.test-support';
+import {
+  canonicalOutputPort,
+  pendingSourceOutputPorts,
+  renderOperationWorkbench,
+  stagedOperation,
+} from './CanvasRelationalTreeWorkbench.operation-drag.test-support';
 import { createCustomerOrdersJoin } from './canvasJoin.test-support';
 import { encodeDvtSubstraitSemanticDocument } from './canvasDvtSubstraitSemanticDocument';
 import { applyDvtSubstraitSemanticDocument } from './canvasDvtTransformAuthoringAuthority';
-import { CanvasRelationalTreeWorkbench } from './CanvasRelationalTreeWorkbench';
 import type { CanvasInspectorNodeDraft } from './canvasInspectorAuthoring.types';
 import {
   connectWorkbenchOutput,
@@ -24,21 +28,41 @@ import {
   sourceNode,
   transformNode,
   edge,
-  root,
   container,
   dragSourceTo,
 } from './CanvasRelationalTreeWorkbench.test-support';
+
+function textColumns(names: string[]): { name: string; type: string; nullable: boolean }[] {
+  return names.map((name) => ({ name, type: 'text', nullable: true }));
+}
+
+function connectedSource(table: string, names: string[]): ReturnType<typeof sourceNode> {
+  const node = sourceNode(table, table);
+  return { ...node, metadata: { ...node.metadata, columns: textColumns(names) } };
+}
+
+async function connectStagedJoinToExistingOutput(): Promise<void> {
+  const staged = stagedOperation('join');
+  const [left, right] = Array.from(
+    staged.querySelectorAll<HTMLElement>('[data-slot="canvas-relational-input-port"]')
+  );
+  const existingRoot = canonicalOutputPort();
+  const [pendingCountry] = pendingSourceOutputPorts();
+  await disconnectWorkbenchOutput(container);
+  await act(async () => dragSourceTo(existingRoot, left!));
+  await act(async () => dragSourceTo(pendingCountry!, right!));
+  await connectWorkbenchOutput(
+    container,
+    staged.querySelector<HTMLElement>('[data-slot="canvas-relational-output-port"]')!
+  );
+}
 
 describe('Canvas relational-tree Workbench reopen', () => {
   setupWorkbenchTest();
   it.each(['reorder', 'rename'] as const)(
     'reopens a pending occurrence without silently reconstructing its identity (%s)',
     async (change) => {
-      const source = sourceNode('customers', 'customers');
-      source.metadata!.columns = [
-        { name: 'customer_id', type: 'text' },
-        { name: 'name', type: 'text' },
-      ];
+      const source = connectedSource('customers', ['customer_id', 'name']);
       const target = transformNode();
       const input = resolveCanvasDvtCompositionInputs({
         nodes: [source, target],
@@ -56,16 +80,9 @@ describe('Canvas relational-tree Workbench reopen', () => {
         }),
       };
       const before = JSON.stringify(target);
-      source.metadata!.columns =
-        change === 'reorder'
-          ? [
-              { name: 'name', type: 'text' },
-              { name: 'customer_id', type: 'text' },
-            ]
-          : [
-              { name: 'other_id', type: 'text' },
-              { name: 'name', type: 'text' },
-            ];
+      source.metadata!.columns = textColumns(
+        change === 'reorder' ? ['name', 'customer_id'] : ['other_id', 'name']
+      );
       const apply = vi.fn();
       await renderOperationWorkbench(target, [source], apply);
       if (change === 'reorder') {
@@ -86,36 +103,9 @@ describe('Canvas relational-tree Workbench reopen', () => {
     }
   );
   it('reopens an existing JOIN as a producer for a staged JOIN and a pending Source', async () => {
-    const customers = {
-      ...sourceNode('customers', 'customers'),
-      metadata: {
-        ...sourceNode('customers', 'customers').metadata,
-        columns: [
-          { name: 'customer_id', type: 'text' },
-          { name: 'name', type: 'text' },
-        ],
-      },
-    };
-    const orders = {
-      ...sourceNode('orders', 'orders'),
-      metadata: {
-        ...sourceNode('orders', 'orders').metadata,
-        columns: [
-          { name: 'order_id', type: 'text' },
-          { name: 'customer_id', type: 'text' },
-        ],
-      },
-    };
-    const countries = {
-      ...sourceNode('countries', 'countries'),
-      metadata: {
-        ...sourceNode('countries', 'countries').metadata,
-        columns: [
-          { name: 'country_id', type: 'text' },
-          { name: 'customer_id', type: 'text' },
-        ],
-      },
-    };
+    const customers = connectedSource('customers', ['customer_id', 'name']);
+    const orders = connectedSource('orders', ['order_id', 'customer_id']);
+    const countries = connectedSource('countries', ['country_id', 'customer_id']);
     const baseDraft = createCustomerOrdersJoin({
       left: {
         nodeId: customers.id,
@@ -137,22 +127,9 @@ describe('Canvas relational-tree Workbench reopen', () => {
     );
     const applied: CanvasInspectorNodeDraft[] = [];
 
-    await act(async () => {
-      root.render(
-        <CanvasRelationalTreeWorkbench
-          transformNode={transform}
-          nodes={[customers, orders, countries, transform]}
-          edges={[edge(customers.id), edge(orders.id), edge(countries.id)]}
-          copy={COPY}
-          authoring={{
-            canEditNode: true,
-            onApplyNodeDraft: (_nodeId, draft) => {
-              applied.push(draft);
-              return { outcome: 'no_changes' };
-            },
-          }}
-        />
-      );
+    await renderOperationWorkbench(transform, [customers, orders, countries], (_nodeId, draft) => {
+      applied.push(draft);
+      return { outcome: 'no_changes' };
     });
 
     const start = container.querySelector<HTMLButtonElement>(
@@ -184,31 +161,7 @@ describe('Canvas relational-tree Workbench reopen', () => {
     expect(countriesButton?.disabled).toBe(false);
     await instantiateWorkbenchSource(countriesButton!);
     await stageWorkbenchOperation('inner-join');
-    const staged = Array.from(
-      container.querySelectorAll<HTMLElement>('[data-pending-operation="true"]')
-    ).find((card) => card.querySelector('[data-operator="join"]') != null)!;
-    const [left, right] = Array.from(
-      staged.querySelectorAll<HTMLElement>('[data-slot="canvas-relational-input-port"]')
-    );
-    const producers = Array.from(
-      container.querySelectorAll<HTMLElement>('[data-slot="canvas-relational-output-port"]')
-    );
-    const existingRoot = producers.find(
-      (port) =>
-        port.parentElement !== staged &&
-        port.parentElement?.querySelector('[data-operator="join"]') != null
-    )!;
-    const pendingCountry = producers.find(
-      (port) =>
-        port.parentElement?.querySelector('[data-pending="true"][data-operator="read"]') != null
-    )!;
-    await disconnectWorkbenchOutput(container);
-    await act(async () => dragSourceTo(existingRoot, left!));
-    await act(async () => dragSourceTo(pendingCountry, right!));
-    await connectWorkbenchOutput(
-      container,
-      staged.querySelector<HTMLElement>('[data-slot="canvas-relational-output-port"]')!
-    );
+    await connectStagedJoinToExistingOutput();
 
     expect(container.querySelectorAll('[data-operator="join"]')).toHaveLength(2);
     expect(container.querySelectorAll('[data-operator="read"]')).toHaveLength(3);

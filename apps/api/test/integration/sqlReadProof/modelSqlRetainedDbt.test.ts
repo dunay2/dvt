@@ -2,8 +2,10 @@ import { createRequire } from 'node:module';
 import { URL } from 'node:url';
 
 import {
-  WorkspaceGraphAuthoringDraftSchema,
+  readWorkspaceDbtModelReference,
+  resolveWorkspaceNodeInstances,
   WORKSPACE_GRAPH_DRAFT_INITIAL_REVISION,
+  WorkspaceGraphAuthoringDraftSchema,
 } from '@dvt/contracts';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -21,11 +23,9 @@ import {
   retainedDbtHarness,
   retainModel,
 } from '../../application/services/canvasModelSqlRetainedDbt.fixtures.js';
-import { buildWorkspaceGraphDraftSaveRequest } from '../../fixtures/workspaceGraphDraftFixture.js';
-import {
-  buildSemanticSaveUseCase,
-  writableSemanticDecision,
-} from '../workspaceGraphDraftSemanticPersistence.support.js';
+import { worksheetRenewalHarness } from '../../application/services/worksheetCanvasModelRenewal.fixtures.js';
+
+import { readModelSqlDraft, saveModelSqlDraft } from './modelSqlPersistence.fixtures.js';
 
 type Lease = Readonly<{ url: string; dispose(): Promise<void> }>;
 const { allocateDisposablePostgresDatabase } = createRequire(import.meta.url)(
@@ -34,46 +34,9 @@ const { allocateDisposablePostgresDatabase } = createRequire(import.meta.url)(
 const adminUrl = process.env['DVT_PG_URL'];
 type Harness = ReturnType<typeof retainedDbtHarness>;
 
-async function saveDraft(
-  store: PostgresWorkspaceGraphDraftStore,
-  h: Harness,
-  revision: string
-): Promise<string> {
-  const { scope } = h.record;
-  const decision = writableSemanticDecision();
-  const { response } = await buildSemanticSaveUseCase(store).execute({
-    decision: {
-      ...decision,
-      scope,
-      requestedScope: {
-        tenantId: sqlAuth.scope.tenantId,
-        projectId: sqlAuth.scope.projectId!,
-        environmentId: sqlAuth.scope.environmentId!,
-      },
-      principal: sqlAuth.principal,
-      capability: { ...decision.capability, scope },
-    },
-    request: buildWorkspaceGraphDraftSaveRequest({
-      draft: h.draft,
-      scope,
-      expectedRevision: revision,
-      idempotencyKey: `save-${revision}`,
-    }),
-  });
-  if (response.kind !== 'saved') throw new Error(JSON.stringify(response));
-  return response.revision;
-}
-
 function reopenFile(store: PostgresWorkspaceGraphDraftStore, lease: Lease): Harness {
   const h = retainedDbtHarness();
-  h.store.read.mockImplementation(async () => {
-    const record = await store.read(h.record.scope);
-    if (!record) throw new Error('Expected the persisted dbt consumer.');
-    return {
-      ...record,
-      draftPayload: WorkspaceGraphAuthoringDraftSchema.parse(record.draftPayload),
-    };
-  });
+  readModelSqlDraft(store, h);
   const database = new URL(lease.url).pathname.slice(1);
   const descriptor = new PostgresDbtModelOutputTypes({ resolveCredential: async () => lease.url });
   h.file.describeOutput.mockImplementation((target, sql) =>
@@ -148,7 +111,7 @@ describe.skipIf(adminUrl === undefined)('legacy dbt consumer on native PostgreSQ
     const old = retainedDbtHarness();
     const legacy = await proposeSql(old, 'SELECT p.order_id AS pedido FROM pedidos p');
     retainModel(old.target, legacy);
-    const revision = await saveDraft(store, old, WORKSPACE_GRAPH_DRAFT_INITIAL_REVISION);
+    const revision = await saveModelSqlDraft(store, old, WORKSPACE_GRAPH_DRAFT_INITIAL_REVISION);
     const before = await store.read(old.record.scope);
     const h = reopenFile(store, lease);
     const current = await h.query.execute(sqlTarget, sqlAuth);
@@ -166,7 +129,7 @@ describe.skipIf(adminUrl === undefined)('legacy dbt consumer on native PostgreSQ
       legacy.sidecar.relations.find((entry) => entry.producerRef)
     );
     retainModel(h.target, proposal);
-    const saved = await saveDraft(store, h, revision);
+    const saved = await saveModelSqlDraft(store, h, revision);
     const reopened = reopenFile(store, lease);
     const context = await reopened.query.execute(sqlTarget, sqlAuth);
     expect(context).toMatchObject({
@@ -176,5 +139,60 @@ describe.skipIf(adminUrl === undefined)('legacy dbt consumer on native PostgreSQ
     });
     expect(context.sql).toContain('total');
     await preview(reopened, lease, context.sql!);
+  });
+
+  it('renews a saved worksheet dependency and reopens both placements against the verified producer', async () => {
+    const config = { pool, schema: 'worksheet_renewal' };
+    const worksheetStore = new PostgresWorkspaceGraphDraftStore(config);
+    await worksheetStore.migrate();
+    await new PostgresCanvasAuthoringAuthorityStore(config).migrate();
+    await pool.query('CREATE TABLE raw.client (client_id text, country text)');
+    const { h, retained, instances, input, current, file } = await worksheetRenewalHarness();
+    const database = new URL(lease.url).pathname.slice(1);
+    const descriptor = new PostgresDbtModelOutputTypes({
+      resolveCredential: () => Promise.resolve(lease.url),
+    });
+    file.describeOutput.mockImplementation((target, sql) =>
+      descriptor.describe({ ...target, database }, sql)
+    );
+    const revision = await saveModelSqlDraft(
+      worksheetStore,
+      { draft: h.record.draftPayload, record: h.record },
+      WORKSPACE_GRAPH_DRAFT_INITIAL_REVISION
+    );
+    h.read.mockImplementation(async () => {
+      const record = await worksheetStore.read(h.record.scope);
+      if (!record) throw new Error('Expected the saved worksheet draft.');
+      return {
+        ...record,
+        draftPayload: WorkspaceGraphAuthoringDraftSchema.parse(record.draftPayload),
+      };
+    });
+    const request = { ...input, expectedRevision: revision };
+    const proposal = await h.query.execute(request, h.context);
+    if (proposal.status !== 'valid') throw new Error('Expected the renewed worksheet proposal.');
+    const confirmation = await h.query.execute(
+      { ...request, verifyContextSha256: proposal.contextSha256 },
+      h.context
+    );
+    expect(confirmation.status).toBe('current');
+    const saved = await saveModelSqlDraft(
+      worksheetStore,
+      { draft: proposal.draft, record: h.record },
+      revision
+    );
+    const reopened = await h.read();
+    expect(reopened.revision).toBe(saved);
+    const owner = reopened.draftPayload.nodes.find(({ id }) => id === retained.node.id)!;
+    expect(readWorkspaceDbtModelReference(owner)).toEqual(current);
+    expect(
+      reopened.draftPayload.nodes.filter(({ definitionId }) => definitionId === owner.id)
+    ).toEqual(instances);
+    const placed = resolveWorkspaceNodeInstances(reopened.draftPayload.nodes).filter(
+      ({ definitionId }) => definitionId === owner.id
+    );
+    const verified = await file.resolver.resolve(placed, h.context);
+    for (const { id } of instances)
+      expect(verified.get(id)?.observedOutput).toEqual(current.observedOutput);
   });
 });

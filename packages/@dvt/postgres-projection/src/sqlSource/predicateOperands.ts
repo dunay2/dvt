@@ -6,6 +6,7 @@ import type {
 import { deriveExpressionSchema } from '@dvt/substrait-analysis';
 
 import type { PostgresAstNode } from '../postgresAst.js';
+import { isoDateEpochDay } from '../postgresDateLiteral.js';
 import {
   buildPostgresScalarCast,
   postgresCastTypeName,
@@ -23,25 +24,34 @@ import {
 } from './context.js';
 import { predicateLiteral } from './predicateExpressions.js';
 import { resolveSourceOrdinal, sourceFieldExpression, sqlIdentifier } from './references.js';
+import { readLiteral } from './scalarLiteral.js';
 
 export type PredicateContext = Readonly<{ state: SqlCompilationState; scope: SqlNameScope }>;
 
-function literalValue(node: PostgresAstNode): Expression_Literal['literalType'] | undefined {
-  // A present protobuf scalar without its property represents the PostgreSQL default.
-  const text = node['sval'];
-  const flag = node['boolval'];
-  const value = text == null ? undefined : (sqlObject(text)['sval'] ?? '');
-  if (typeof value === 'string') return { case: 'string', value };
-  const boolean = flag == null ? undefined : (sqlObject(flag)['boolval'] ?? false);
-  if (typeof boolean === 'boolean') return { case: 'boolean', value: boolean };
-}
-
 function builtinTypeName(type: PostgresAstNode): string | undefined {
-  if (sqlList(type['typmods']).length > 0 || sqlList(type['arrayBounds']).length > 0) return;
+  if (sqlList(type['arrayBounds']).length > 0) return;
   if (type['setof'] === true || type['pct_type'] === true) return;
   const names = sqlList(type['names']).map(sqlIdentifier);
+  const name = builtinIdentifier(names);
+  if (!name) return;
+  const modifiers = sqlList(type['typmods']);
+  if (!modifiers.length) return name;
+  return decimalTypeName(name, modifiers);
+}
+
+function builtinIdentifier(names: readonly string[]): string | undefined {
   if (names.length === 1) return names[0];
   if (names.length === 2 && names[0] === 'pg_catalog') return names[1];
+}
+
+function decimalTypeName(name: string, modifiers: readonly unknown[]): string | undefined {
+  if (name !== 'numeric' && name !== 'decimal') return;
+  if (modifiers.length > 2) return;
+  const values = modifiers.map((modifier) =>
+    integerText(sqlObject(sqlObject(modifier)['A_Const']))
+  );
+  if (values.every((value) => typeof value === 'string' && /^\d+$/.test(value)))
+    return `${name}(${values.join(',')})`;
 }
 
 function bigintLiteral(node: PostgresAstNode): bigint | undefined {
@@ -54,17 +64,36 @@ function bigintLiteral(node: PostgresAstNode): bigint | undefined {
   if (BigInt.asIntN(64, value) === value) return value;
 }
 
+function typedConstant(
+  name: string,
+  arg: PostgresAstNode
+): Expression_Literal['literalType'] | undefined {
+  if (name === 'bigint' || name === 'int8') {
+    const value = bigintLiteral(arg);
+    if (value !== undefined) return { case: 'i64', value };
+  }
+  if (name !== 'date' || arg['A_Const'] == null) return;
+  const literal = readLiteral(arg);
+  const day = literal.case === 'string' ? isoDateEpochDay(literal.value) : undefined;
+  if (day === undefined)
+    return sourceError(
+      'unsupported_sql',
+      'Expected a calendar date in ISO YYYY-MM-DD format (years 1000 to 9999).',
+      arg
+    );
+  return { case: 'date', value: day };
+}
+
 function castOperand(ctx: PredicateContext, node: PostgresAstNode, depth: number): Expression {
   const cast = sqlObject(node['TypeCast']);
   const name = builtinTypeName(sqlObject(cast['typeName']));
   if (name == null)
     return sourceError('unsupported_sql', 'Expected a builtin scalar cast type.', node);
   const arg = sqlObject(cast['arg']);
-  const explicitBigint = name === 'bigint' || name === 'int8';
-  const bigint = explicitBigint && depth < 64 ? bigintLiteral(arg) : undefined;
-  if (bigint !== undefined) {
+  const constant = depth < 64 ? typedConstant(name, arg) : undefined;
+  if (constant !== undefined) {
     sourceBudget(ctx.state);
-    return predicateLiteral({ case: 'i64', value: bigint });
+    return predicateLiteral(constant);
   }
   const input = operand(ctx, arg, depth + 1);
   const from = postgresCastTypeName(deriveExpressionSchema(input, ctx.scope.schema).type);
@@ -86,10 +115,7 @@ export function operand(ctx: PredicateContext, node: PostgresAstNode, depth = 0)
   if (Object.hasOwn(node, 'TypeCast')) return castOperand(ctx, node, depth);
   if (Object.hasOwn(node, 'ColumnRef'))
     return sourceFieldExpression(resolveSourceOrdinal(state, scope, node));
-  if (Object.hasOwn(node, 'A_Const')) {
-    const value = literalValue(sqlObject(node['A_Const']));
-    if (value !== undefined) return predicateLiteral(value);
-  }
+  if (Object.hasOwn(node, 'A_Const')) return predicateLiteral(readLiteral(node));
   return sourceError(
     'unsupported_sql',
     'Predicate operands require direct fields, admitted literals or explicit scalar casts.',

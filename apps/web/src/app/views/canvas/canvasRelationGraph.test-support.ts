@@ -22,7 +22,11 @@ export function graphSource(name: string): CanonicalNode {
       schema: input.schema,
       tableName: name,
       connectedSourceRef: input.sourceRef,
-      columns: input.fields.map((field) => ({ name: field.name, type: field.type })),
+      columns: input.fields.map((field) => ({
+        name: field.name,
+        type: field.type,
+        nullable: true,
+      })),
     },
   };
 }

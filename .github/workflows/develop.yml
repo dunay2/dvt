@@ -1,0 +1,42 @@
+name: Develop CI
+
+on:
+  pull_request:
+    branches: [develop]
+    types: [opened, synchronize, reopened, ready_for_review, edited]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: develop-readiness-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  readiness:
+    name: Develop readiness
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      GIT_BASE: ${{ github.event.pull_request.base.sha }}
+      GIT_HEAD: ${{ github.sha }}
+    steps:
+      - name: Checkout candidate merge commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Check candidate diff
+        run: git diff --check "$GIT_BASE" "$GIT_HEAD" --
+
+      - name: Set up Node and pnpm
+        uses: ./.github/actions/setup-node-pnpm
+        with:
+          cache-turbo: 'false'
+          install-args: >-
+            --frozen-lockfile --prefer-offline --config.ignore-dep-scripts=true --filter=dvt
+            --filter="[$GIT_BASE]..."
+
+      - name: Validate changed files
+        run: node scripts/verify-develop.cjs "$GIT_BASE" "$GIT_HEAD"

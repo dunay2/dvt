@@ -1,3 +1,22 @@
+.join-formula-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--spacing);
+  padding-inline-start: calc(var(--spacing) * 2);
+  border-inline-start: 2px solid var(--status-info);
+  border-radius: var(--radius);
+  background-color: var(--surface-subtle);
+}
+
+.join-formula-summary > code {
+  overflow: hidden;
+  color: var(--status-info);
+  font-size: var(--text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .formula-form {
   display: grid;
   gap: 0.75rem;

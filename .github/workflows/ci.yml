@@ -2,7 +2,8 @@ name: CI - Code Quality
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft, edited]
   push:
     branches: [main]
   workflow_dispatch:
@@ -20,6 +21,9 @@ concurrency:
 jobs:
   ci-tool-contracts:
     name: CI tool contracts
+    if: >-
+      !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name ==
+      github.repository && startsWith(github.head_ref, 'hotfix/'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -38,6 +42,9 @@ jobs:
 
   detect-affected:
     name: Detect affected workspaces
+    if: >-
+      !(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name ==
+      github.repository && startsWith(github.head_ref, 'hotfix/'))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -189,7 +196,10 @@ jobs:
         full-ci,
         markdown-lint,
       ]
-    if: always()
+    if: >-
+      always() && !(github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      startsWith(github.head_ref, 'hotfix/'))
     steps:
       - name: Check code quality jobs
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0

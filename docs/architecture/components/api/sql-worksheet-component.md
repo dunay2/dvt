@@ -22,6 +22,15 @@ completed execution facts independently of project files, Canvas and Git.
 Conversion to a model is a separate explicit authoring action; execution never
 creates a model or saves a project file.
 
+The Canvas operational drawer presents SQL, Results, History and Metrics as
+siblings of the route's existing data tabs. Canvas uses the same workspace SQL
+port, grid and output views as the independent `/sql` worksheet. A Canvas
+console owns its draft and transient results for the active workspace scope
+while the Canvas is mounted. Changing drawer tabs keeps the opened editor
+mounted. Executing selects Results and restoring from
+History or Metrics returns to the console. The laboratory owns its own draft
+and provides the explorer, files and explicit Model conversion actions.
+
 ```mermaid
 sequenceDiagram
   participant UI as SQL worksheet

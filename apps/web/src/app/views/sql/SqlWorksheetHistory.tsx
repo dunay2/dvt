@@ -3,7 +3,53 @@ import type { WorkspaceSqlExecution } from '@dvt/contracts';
 import { Button } from '../../components/ui/button';
 import type { SqlWorksheetCopy } from './sqlWorksheetCopy';
 import { formatSqlWorksheetDuration } from './sqlWorksheetCopy';
-import styles from './SqlWorksheet.module.css';
+import styles from './SqlWorksheetOutput.module.css';
+
+function SqlWorksheetHistoryEntry({
+  execution,
+  busy,
+  onRestore,
+  copy,
+  locale,
+}: Readonly<{
+  execution: WorkspaceSqlExecution;
+  busy: boolean;
+  onRestore: (executionId: string) => void;
+  copy: SqlWorksheetCopy;
+  locale: string;
+}>): JSX.Element {
+  const restore = (): void => onRestore(execution.executionId);
+  return (
+    <li
+      className={styles.historyEntry}
+      data-restorable={!busy}
+      onDoubleClick={busy ? undefined : restore}
+    >
+      <div className={styles.historyHeading}>
+        <strong>{execution.connectionName}</strong>
+        <span>
+          {execution.status === 'succeeded' ? copy.succeeded : copy.failed} ·{' '}
+          {formatSqlWorksheetDuration(execution.durationMs, locale)}
+        </span>
+        <time dateTime={execution.startedAt}>
+          {new Date(execution.startedAt).toLocaleString(locale)}
+        </time>
+        <Button
+          className={styles.control}
+          size="sm"
+          variant="outline"
+          disabled={busy}
+          onClick={restore}
+          onDoubleClick={(event) => event.stopPropagation()}
+          aria-label={`${copy.restore}: ${execution.executionId}`}
+        >
+          {copy.restore}
+        </Button>
+      </div>
+      <pre className={styles.historySql}>{execution.sql}</pre>
+    </li>
+  );
+}
 
 export function SqlWorksheetHistory({
   executions,
@@ -12,7 +58,6 @@ export function SqlWorksheetHistory({
   busy,
   canView,
   hasMore,
-  onRetry,
   onMore,
   onRestore,
   copy,
@@ -24,7 +69,6 @@ export function SqlWorksheetHistory({
   busy: boolean;
   canView: boolean;
   hasMore: boolean;
-  onRetry: () => void;
   onMore: () => void;
   onRestore: (executionId: string) => void;
   copy: SqlWorksheetCopy;
@@ -33,11 +77,6 @@ export function SqlWorksheetHistory({
   if (!canView) return <p className={styles.message}>{copy.historyDenied}</p>;
   return (
     <section className={styles.history} aria-label={copy.history} aria-busy={loading}>
-      <div className={styles.panelActions}>
-        <Button size="sm" variant="ghost" onClick={onRetry} disabled={loading}>
-          {copy.refreshHistory}
-        </Button>
-      </div>
       {error ? (
         <p role="alert" className={styles.error}>
           {copy.historyError}
@@ -53,34 +92,28 @@ export function SqlWorksheetHistory({
       ) : null}
       <ol className={styles.historyList}>
         {executions.map((execution) => (
-          <li key={execution.executionId} className={styles.historyEntry}>
-            <div className={styles.historyHeading}>
-              <strong>{execution.connectionName}</strong>
-              <span>
-                {execution.status === 'succeeded' ? copy.succeeded : copy.failed} ·{' '}
-                {formatSqlWorksheetDuration(execution.durationMs, locale)}
-              </span>
-              <time dateTime={execution.startedAt}>
-                {new Date(execution.startedAt).toLocaleString(locale)}
-              </time>
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={busy}
-                onClick={() => onRestore(execution.executionId)}
-                aria-label={`${copy.restore}: ${execution.executionId}`}
-              >
-                {copy.restore}
-              </Button>
-            </div>
-            <pre className={styles.historySql}>{execution.sql}</pre>
-          </li>
+          <SqlWorksheetHistoryEntry
+            key={execution.executionId}
+            execution={execution}
+            busy={busy}
+            onRestore={onRestore}
+            copy={copy}
+            locale={locale}
+          />
         ))}
       </ol>
       {hasMore ? (
-        <Button size="sm" variant="outline" onClick={onMore} disabled={loading}>
-          {copy.loadMore}
-        </Button>
+        <div className={styles.historyPagination}>
+          <Button
+            className={styles.control}
+            size="sm"
+            variant="outline"
+            onClick={onMore}
+            disabled={loading}
+          >
+            {copy.loadMore}
+          </Button>
+        </div>
       ) : null}
     </section>
   );

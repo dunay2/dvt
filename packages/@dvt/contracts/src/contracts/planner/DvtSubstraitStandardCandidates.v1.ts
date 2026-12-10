@@ -90,9 +90,14 @@ const EXPRESSION_SELECTORS = [
 ] as const;
 const CORE_TYPES = [
   'bool',
+  'i16',
   'i32',
   'i64',
+  'fp32',
   'fp64',
+  'binary',
+  'fixed_char',
+  'varchar',
   'string',
   'date',
   'decimal',

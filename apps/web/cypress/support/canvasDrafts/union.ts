@@ -29,7 +29,7 @@ export function buildUnionDraft(canvas: CanvasAuthoringDraft['canvas']): CanvasA
       sourceName: table,
       schema: 'public',
       tableName: table,
-      columns: fields.map((name) => ({ name, type: 'string' })),
+      columns: fields.map((name) => ({ name, type: 'string', nullable: true })),
       connectedSourceRef: {
         schemaVersion: 'connected-source-ref.v1' as const,
         connectionRef,

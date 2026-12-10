@@ -44,6 +44,10 @@ export function pgBooleanLiteral(value: boolean): PostgresAstNode {
   return { A_Const: { boolval: { boolval: value } } };
 }
 
+export function pgI32Literal(value: number): PostgresAstNode {
+  return { A_Const: { ival: { ival: value } } };
+}
+
 export function pgI64Literal(value: bigint): PostgresAstNode {
   return {
     TypeCast: {

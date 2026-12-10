@@ -6,6 +6,7 @@ import {
   WORKSPACE_GRAPH_DRAFT_ACTIVE_SCHEMA_VERSION,
   WorksheetCanvasModelRequestSchema,
   WorkspaceDbtModelReferenceSchema,
+  WorkspaceDbtModelOutputObservationSchema,
   type WorksheetCanvasModelRequest,
   type WorkspaceGraphAuthoringDraft,
 } from '@dvt/contracts';
@@ -88,10 +89,9 @@ function worksheetFixtureRecord(): { draft: WorkspaceGraphAuthoringDraft; record
 }
 
 function worksheetFixtureAuthorization(): FixtureAuthority {
-  const decide = vi.fn<IAccessDecisionService['decide']>(async (_principal, requested) => ({
-    ok: true as const,
-    approvedScope: requested,
-  }));
+  const decide = vi.fn<IAccessDecisionService['decide']>((_principal, requested) =>
+    Promise.resolve({ ok: true as const, approvedScope: requested })
+  );
   const authorizer = new AuthorizeCommandScopeService(
     { decide, decideMany: vi.fn() },
     { record: vi.fn() },
@@ -110,10 +110,10 @@ export function worksheetCanvasHarness(): WorksheetCanvasHarness {
   const connected = ConnectedSourceRefSchema.parse(physical.node.metadata?.connectedSourceRef);
   const { draft, record } = worksheetFixtureRecord();
   const { decide, authorizer, authorityPolicy, projection } = worksheetFixtureAuthorization();
-  const read = vi.fn(async () => record);
-  const save = vi.fn<IWorkspaceGraphDraftStore['save']>(async () => {
-    throw new Error('A proposal must never write the store');
-  });
+  const read = vi.fn<() => Promise<FixtureRecord>>().mockResolvedValue(record);
+  const save = vi
+    .fn<IWorkspaceGraphDraftStore['save']>()
+    .mockRejectedValue(new Error('A proposal must never write the store'));
   const connection = {
     id: connected.connectionRef.connectionId,
     name: 'Warehouse',
@@ -121,10 +121,12 @@ export function worksheetCanvasHarness(): WorksheetCanvasHarness {
     type: 'postgres' as const,
     sourceObjects: [],
   };
-  const getConnection = vi.fn(async () => connection);
+  const getConnection = vi
+    .fn<() => Promise<WarehouseConnectionCatalogEntry>>()
+    .mockResolvedValue(connection);
   const catalog = { execute: physical.execute };
   const modelProducers = {
-    resolve: vi.fn<IDbtModelProducerResolver['resolve']>(async () => new Map()),
+    resolve: vi.fn<IDbtModelProducerResolver['resolve']>().mockResolvedValue(new Map()),
   };
   const inputs = new ResolveCanvasModelSqlInputs({
     physical: new ResolveCanvasModelSqlPhysicalInput({ catalog, authorizer }),
@@ -244,6 +246,11 @@ export async function fileWorksheetModelHarness(): Promise<
     document,
     connection: reference.connectionRef,
     projection,
+    observedOutput: WorkspaceDbtModelOutputObservationSchema.parse({
+      projectRevisionSha256: 'b'.repeat(64),
+      analysisSha256: 'c'.repeat(64),
+      fields: [{ name: 'order_id', postgresType: 'text' }],
+    }),
     provenance: {
       canvasId: reference.canvasId,
       uniqueId: reference.uniqueId,
@@ -251,8 +258,8 @@ export async function fileWorksheetModelHarness(): Promise<
       analysisSha256: 'c'.repeat(64),
     },
   };
-  h.modelProducers.resolve.mockImplementation(
-    async (nodes) => new Map(nodes.map((node) => [node.id, producer]))
+  h.modelProducers.resolve.mockImplementation((nodes) =>
+    Promise.resolve(new Map(nodes.map((node) => [node.id, producer])))
   );
   const input = WorksheetCanvasModelRequestSchema.parse({
     ...h.input,

@@ -1,5 +1,6 @@
 /** Resolve one physical catalogue entry with the shared Input publication policy. */
 import { ConnectedSourceRefSchema } from '@dvt/contracts';
+import { z } from 'zod';
 import type { CanonicalNode } from '../../types/canonical';
 import type {
   CanvasDvtCompositionField,
@@ -9,26 +10,36 @@ import { resolveCanvasDvtJoinDataType } from './canvasDvtJoinTypeAdmission';
 import type { CanvasInputBindingEdge } from './canvasInputBindings';
 import { resolveCanvasPhysicalInputBindings } from './canvasInputComposition';
 
-function readText(value: unknown): string | null {
-  return typeof value === 'string' && value.trim().length > 0 ? value.trim() : null;
+const catalogueText = z.string().trim().min(1);
+const physicalMetadata = z.object({
+  connectedSourceRef: ConnectedSourceRefSchema,
+  schema: catalogueText,
+  tableName: catalogueText,
+});
+const physicalField = z.object({
+  name: catalogueText,
+  type: z.unknown(),
+  dataType: z.unknown(),
+  nullable: z.boolean().optional().catch(undefined),
+});
+
+function readField(candidate: unknown): CanvasDvtCompositionField | null {
+  const parsed = physicalField.safeParse(candidate);
+  if (!parsed.success) return null;
+  const { name, type, dataType, nullable } = parsed.data;
+  const declaration = catalogueText.safeParse(type ?? dataType);
+  if (!declaration.success) return null;
+  return {
+    name,
+    dataType: declaration.data,
+    joinDataType: nullable === undefined ? null : resolveCanvasDvtJoinDataType(declaration.data),
+    ...(nullable === undefined ? {} : { nullable }),
+  };
 }
 
 function readFields(node: CanonicalNode): readonly CanvasDvtCompositionField[] | null {
   if (!Array.isArray(node.metadata?.columns)) return null;
-  const fields = node.metadata.columns.map((candidate) => {
-    if (candidate == null || typeof candidate !== 'object' || Array.isArray(candidate)) return null;
-    const record = candidate as Record<string, unknown>;
-    const name = readText(record.name);
-    const dataType = readText(record.type ?? record.dataType);
-    return name == null || dataType == null
-      ? null
-      : {
-          name,
-          dataType,
-          joinDataType: resolveCanvasDvtJoinDataType(dataType),
-          nullable: typeof record.nullable === 'boolean' ? record.nullable : true,
-        };
-  });
+  const fields = node.metadata.columns.map(readField);
   if (fields.some((field) => field == null)) return null;
   const resolved = fields.filter((field) => field != null);
   return resolved.length > 0 &&
@@ -42,18 +53,16 @@ export function resolveCanvasPhysicalCompositionInput(
   edge: CanvasInputBindingEdge
 ): CanvasDvtCompositionInput | null {
   if (node.kind !== 'dvt:source' || node.role !== 'input') return null;
-  const sourceRef = ConnectedSourceRefSchema.safeParse(node.metadata?.connectedSourceRef);
-  const schema = readText(node.metadata?.schema);
-  const table = readText(node.metadata?.tableName);
+  const metadata = physicalMetadata.safeParse(node.metadata);
   const fields = readFields(node);
-  if (!sourceRef.success || schema == null || table == null || fields == null) return null;
+  if (!metadata.success || fields == null) return null;
   try {
     const inputBindings = resolveCanvasPhysicalInputBindings(node, edge);
     return {
       nodeId: node.id,
-      schema,
-      table,
-      sourceRef: sourceRef.data,
+      schema: metadata.data.schema,
+      table: metadata.data.tableName,
+      sourceRef: metadata.data.connectedSourceRef,
       fields,
       ...(inputBindings == null ? {} : { inputBindings }),
     };

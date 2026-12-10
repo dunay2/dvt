@@ -1,6 +1,6 @@
 /** Query one JoinRel from the existing analysis session, never a shape-specific plan reader. */
 import { SubstraitAnalysisError, type RelationAnalysisResult } from '@dvt/substrait-analysis';
-import type { DvtSubstraitJoinDataType } from '@dvt/postgres-projection';
+import { joinDataType, type DvtSubstraitJoinDataType } from '@dvt/postgres-projection';
 import { inspectJoinConditionChain } from './canvasDvtSubstraitJoinConditionInspection';
 import { mapDvtSubstraitJoinConditionOperands } from './canvasDvtSubstraitJoinCondition';
 import type { CanvasRelationAnalysisSession } from './canvasRelationAnalysisSession';
@@ -18,16 +18,6 @@ export type JoinInputField = Readonly<{
 }>;
 
 export type JoinConditionField = JoinInputField & Readonly<{ dataType: DvtSubstraitJoinDataType }>;
-
-export function conditionDataType(kind: string | undefined): DvtSubstraitJoinDataType | null {
-  return kind === 'string' ||
-    kind === 'bool' ||
-    kind === 'i64' ||
-    kind === 'fp64' ||
-    kind === 'precisionTimestampTz'
-    ? kind
-    : null;
-}
 
 export function joinInputFields(
   inputs: readonly Pick<RelationAnalysisResult, 'bindings' | 'fields'>[],
@@ -57,7 +47,7 @@ export function joinInputFields(
 
 function comparisonFields(fields: readonly JoinInputField[]): readonly JoinConditionField[] {
   return fields.flatMap((field) => {
-    const dataType = conditionDataType(field.type.kind.case);
+    const dataType = joinDataType(field.type);
     return dataType == null ? [] : [{ ...field, dataType }];
   });
 }
@@ -76,7 +66,12 @@ export function suggestCanvasJoinPredicate(
   const options = (port: number) =>
     fields
       .filter((field) => field.inputIndex === port)
-      .map(({ label, dataType, fieldId }) => ({ name: label, joinDataType: dataType, fieldId }));
+      .map(({ label, dataType, fieldId, type }) => ({
+        name: label,
+        joinDataType: dataType,
+        type,
+        fieldId,
+      }));
   const pair = resolveCanvasDvtJoinFieldPair(options(0), options(1));
   if (pair != null) return { leftFieldId: pair.left.fieldId, rightFieldId: pair.right.fieldId };
 }

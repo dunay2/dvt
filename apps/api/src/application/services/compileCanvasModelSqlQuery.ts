@@ -13,6 +13,7 @@ import { sha256HexUtf8 } from '@dvt/crypto';
 import {
   compileModelSqlSource,
   ModelSqlSourceError,
+  postgresOutputType,
   type PostgresAstNode,
 } from '@dvt/postgres-projection';
 import { deriveSubstraitSchemas, isSchemaTypeNullable } from '@dvt/substrait-analysis';
@@ -71,7 +72,7 @@ function modelProposal(proposal: ReturnType<typeof compileModelSqlSource>, norma
     columns: schema.map((field, ordinal) => ({
       id: fields[ordinal]!.fieldId,
       name: fields[ordinal]!.displayName,
-      dataType: field.type.kind.case ?? null,
+      dataType: postgresOutputType(field.type) ?? field.type.kind.case ?? null,
       nullable: isSchemaTypeNullable(field.type),
     })),
     inputAdditions,

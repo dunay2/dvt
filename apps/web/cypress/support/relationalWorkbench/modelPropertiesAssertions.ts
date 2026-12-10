@@ -14,15 +14,14 @@ function readInspectorText(root: Element): string {
   return [root.textContent, ...attributes].join(' ');
 }
 
-function assertInsideInspector(element: Element): DOMRect {
+function assertInsideInspector(element: HTMLElement): DOMRect {
   const panel = element
     .closest('[data-slot="canvas-node-workbench-panel"]')!
     .getBoundingClientRect();
   const bounds = element.getBoundingClientRect();
-  expect(bounds.left, element.getAttribute('data-slot') ?? element.tagName).to.be.at.least(
-    Math.max(0, panel.left)
-  );
-  expect(bounds.right, element.getAttribute('data-slot') ?? element.tagName).to.be.at.most(
+  const label = element.dataset.slot ?? element.tagName;
+  expect(bounds.left, label).to.be.at.least(Math.max(0, panel.left));
+  expect(bounds.right, label).to.be.at.most(
     Math.min(element.ownerDocument.defaultView!.innerWidth, panel.right)
   );
   return bounds;
@@ -193,7 +192,7 @@ export function assertModelColumnDisclosures(technicalFieldIds: readonly string[
       expect(
         [...$values].map((value) => value.textContent),
         'complete expanded timestamp type'
-      ).to.include('timestamp');
+      ).to.include('timestamp without time zone');
     });
   cy.get(`${disclosures}[open]`).should('have.length', 1);
   cy.get('[data-slot="canvas-node-workbench-panel"]').screenshot('model-columns-compact-expanded');

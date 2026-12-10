@@ -20,8 +20,8 @@ describe('Canvas relational-tree operation chain', () => {
   setupWorkbenchTest();
 
   it('connects producers without prior selection and chains the JOIN output', async () => {
-    const customers = sourceNode('customers', 'customers');
-    const orders = sourceNode('orders', 'orders');
+    const customers = sourceNode('customers', 'customers', 'customer_id');
+    const orders = sourceNode('orders', 'orders', 'customer_id');
     await renderOperationWorkbench(transformNode(), [customers, orders], vi.fn());
 
     await dragWorkbenchOperation('inner-join');

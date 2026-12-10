@@ -8,11 +8,7 @@ import {
 } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
 import { allocateDvtFieldId, allocateDvtRelationId, type DvtInputBindingsV1 } from '@dvt/contracts';
 import { type SubstraitDocument } from '@dvt/substrait-analysis';
-import {
-  hasSameConnectionRef,
-  type DvtSubstraitJoinDataType,
-  type DvtSubstraitSetOperation,
-} from '@dvt/postgres-projection';
+import { hasSameConnectionRef, type DvtSubstraitSetOperation } from '@dvt/postgres-projection';
 import {
   createSourceRelation,
   canvasInputConnection,
@@ -28,7 +24,7 @@ export type SourceSetInput<Source extends CanvasRelationInputSource = ConnectedR
       fields: readonly Readonly<{
         id?: string;
         name: string;
-        type: DvtSubstraitJoinDataType;
+        type: string;
         nullable?: boolean;
       }>[];
     }>;

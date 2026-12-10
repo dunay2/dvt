@@ -15,6 +15,7 @@ export type JoinPairField = Readonly<{
   label: string;
   dataType: string;
   inputIndex: number;
+  inCondition?: boolean;
 }>;
 export type JoinPairInputProps<Field extends JoinPairField = JoinPairField> = Readonly<{
   copy: JoinConditionCopy['pairing'];
@@ -41,6 +42,7 @@ function PairFieldButton({
   field,
   reference,
   selected,
+  conditionLabel,
   disabled,
   onSelect,
   onDropField,
@@ -48,6 +50,7 @@ function PairFieldButton({
   field: JoinPairField;
   reference: CanvasRelationalFieldReference;
   selected: boolean;
+  conditionLabel: string;
   disabled?: boolean;
   onSelect: Column['onSelect'];
   onDropField: Column['onDropField'];
@@ -70,6 +73,9 @@ function PairFieldButton({
     <button
       type="button"
       className={styles.pairField}
+      title={field.label}
+      data-condition-field={field.inCondition}
+      aria-description={field.inCondition ? conditionLabel : undefined}
       aria-pressed={selected}
       disabled={disabled}
       draggable={!disabled}
@@ -121,6 +127,7 @@ export function JoinPairInput({
               field={field}
               reference={{ fieldId: field.fieldId, relationId, revision, rootId }}
               selected={selected?.relationId === relationId && selected.fieldId === field.fieldId}
+              conditionLabel={copy.used}
               disabled={disabled}
               onSelect={onSelect}
               onDropField={onDropField}

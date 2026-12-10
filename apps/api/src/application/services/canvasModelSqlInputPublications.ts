@@ -82,7 +82,7 @@ async function collectPhysicalInput(
 ): Promise<void> {
   const publication = await deps.physical.execute(node, context);
   if (!('sourceRef' in publication.input.source))
-    throw new CanvasModelSqlUnavailableError('input_unavailable');
+    throw CanvasModelSqlUnavailableError.forInput(node, 'source_connection');
   state.sources.set(node.id, publication.input.source.sourceRef);
   state.sourcePublications.set(node.id, new Set(publication.columns.map((column) => column.id)));
   state.publications.push(publication);
@@ -104,7 +104,7 @@ async function collectNativeInput(
     throw new CanvasModelSqlUnavailableError('stale_context');
   mergePreparedInputClosure(state, prepared.closure);
   const document = state.documents.get(node.id);
-  if (document == null) throw new CanvasModelSqlUnavailableError('input_unavailable');
+  if (document == null) throw CanvasModelSqlUnavailableError.forInput(node, 'model_publication');
   state.publications.push(
     producerModelSqlPublication(node, document, prepared.closure.connectionRef)
   );
@@ -137,7 +137,7 @@ async function collectFileInputs(
       state.external.set(id, producer);
   for (const node of fileNodes) {
     const producer = state.external.get(node.id);
-    if (producer == null) throw new CanvasModelSqlUnavailableError('input_unavailable');
+    if (producer == null) throw CanvasModelSqlUnavailableError.forInput(node, 'model_publication');
     state.publications.push(
       producerModelSqlPublication(node, producer.document, producer.connection)
     );

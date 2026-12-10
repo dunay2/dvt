@@ -19,6 +19,7 @@ export function OperationalDrawerDataTable(
     Readonly<{
       toolbarActions?: ReactNode;
       footer?: ReactNode;
+      truncated?: boolean;
     }>
 ): JSX.Element {
   const language = useApplicationLanguageStore((state) => state.language);
@@ -27,6 +28,7 @@ export function OperationalDrawerDataTable(
     <OperationalDrawerDataTableTemplate
       model={model}
       copy={operationalDrawerDataTableCopy[language]}
+      truncated={props.truncated}
       toolbarActions={props.toolbarActions}
       footer={props.footer}
     />

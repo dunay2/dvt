@@ -1,4 +1,4 @@
-/** Owned concern: compute pure Canvas edge-admission transactions for graph handlers. */
+/** Owned concern: admit graph connections and prepare their source output atomically. */
 import type { Connection, Edge } from '@xyflow/react';
 
 import type { PluginPortMap } from '../../plugins/contracts/ConnectionRules';
@@ -12,12 +12,16 @@ import {
 import { canvasGraphLifecycle } from './canvasGraphLifecycle';
 import { canvasDraftSession, type CanvasDraftSession } from './canvasDraftSession';
 import { reconcileDbtModelConnectedOrigin } from './canvasDbtAuthoringModel';
+import { prepareCanvasDbtEdgeOutput } from './canvasDbtEdgeOutput';
+import type { ObserveCanvasDbtOutput } from '../../ports/dbtSelectedModelAnalysis';
 
 type CanvasEdgeAdmissionTransactionState = {
   canonicalNodesById: Map<string, CanonicalNode>;
   draftSession: CanvasDraftSession;
   edges: Edge[];
   pluginPortMap: PluginPortMap;
+  observeOutput?: ObserveCanvasDbtOutput;
+  signal?: AbortSignal;
 };
 
 type ResolveCanvasEdgeCreationTransactionArgs = CanvasEdgeAdmissionTransactionState & {
@@ -29,10 +33,13 @@ type ResolveCanvasEdgeReconnectTransactionArgs = CanvasEdgeAdmissionTransactionS
   connection: Connection;
 };
 
+export type CanvasEdgeAdmissionRejection =
+  CanvasConnectionRejection | { code: 'dbt_output_unavailable' };
+
 export type CanvasEdgeAdmissionTransaction =
   | {
       outcome: 'noop';
-      rejection: CanvasConnectionRejection;
+      rejection: CanvasEdgeAdmissionRejection;
     }
   | {
       outcome: 'created' | 'reconnected';
@@ -49,12 +56,34 @@ function buildAcceptedEdgeTransaction(args: {
   outcome: 'created' | 'reconnected';
   draftSession: CanvasDraftSession;
   nextEdges: Edge[];
-}): CanvasEdgeAdmissionTransaction {
+}): AcceptedCanvasEdgeAdmissionTransaction {
   return {
     outcome: args.outcome,
     edges: args.nextEdges,
     draftSession: canvasGraphLifecycle.edge.replaceVisible(args.draftSession, args.nextEdges),
   };
+}
+
+async function admitConnectedEdge(
+  args: ResolveCanvasEdgeCreationTransactionArgs & {
+    outcome: 'created' | 'reconnected';
+    nextEdges: Edge[];
+  }
+): Promise<CanvasEdgeAdmissionTransaction> {
+  const { source, target } = args.connection;
+  const draftSession =
+    source == null
+      ? args.draftSession
+      : await prepareCanvasDbtEdgeOutput({ ...args, sourceId: source });
+  if (draftSession == null)
+    return { outcome: 'noop', rejection: { code: 'dbt_output_unavailable' } };
+  const transaction = buildAcceptedEdgeTransaction({ ...args, draftSession });
+  if (target == null) return transaction;
+  return applyConnectedDbtModelOrigin({
+    transaction,
+    canonicalNodesById: args.canonicalNodesById,
+    targetNodeId: target,
+  });
 }
 
 function applyConnectedDbtModelOrigin(args: {
@@ -82,19 +111,10 @@ function applyConnectedDbtModelOrigin(args: {
   };
 }
 
-export async function resolveCanvasEdgeCreationTransaction({
-  canonicalNodesById,
-  connection,
-  draftSession,
-  edges,
-  pluginPortMap,
-}: ResolveCanvasEdgeCreationTransactionArgs): Promise<CanvasEdgeAdmissionTransaction> {
-  const result = createConnection({
-    connection,
-    canonicalNodesById,
-    edges,
-    pluginPortMap,
-  });
+export async function resolveCanvasEdgeCreationTransaction(
+  args: ResolveCanvasEdgeCreationTransactionArgs
+): Promise<CanvasEdgeAdmissionTransaction> {
+  const result = createConnection(args);
 
   if (result.outcome === 'rejected') {
     return {
@@ -103,36 +123,13 @@ export async function resolveCanvasEdgeCreationTransaction({
     };
   }
 
-  const transaction = buildAcceptedEdgeTransaction({
-    outcome: 'created',
-    draftSession,
-    nextEdges: result.nextEdges,
-  });
-  if (transaction.outcome !== 'created' || connection.target == null) {
-    return transaction;
-  }
-  return applyConnectedDbtModelOrigin({
-    transaction,
-    canonicalNodesById,
-    targetNodeId: connection.target,
-  });
+  return admitConnectedEdge({ ...args, outcome: 'created', nextEdges: result.nextEdges });
 }
 
-export function resolveCanvasEdgeReconnectTransaction({
-  canonicalNodesById,
-  connection,
-  draftSession,
-  edge,
-  edges,
-  pluginPortMap,
-}: ResolveCanvasEdgeReconnectTransactionArgs): CanvasEdgeAdmissionTransaction {
-  const result = reconnectConnection({
-    edge,
-    connection,
-    canonicalNodesById,
-    edges,
-    pluginPortMap,
-  });
+export async function resolveCanvasEdgeReconnectTransaction(
+  args: ResolveCanvasEdgeReconnectTransactionArgs
+): Promise<CanvasEdgeAdmissionTransaction> {
+  const result = reconnectConnection(args);
 
   if (result.outcome === 'rejected') {
     return {
@@ -141,15 +138,5 @@ export function resolveCanvasEdgeReconnectTransaction({
     };
   }
 
-  const transaction = buildAcceptedEdgeTransaction({
-    outcome: 'reconnected',
-    draftSession,
-    nextEdges: result.nextEdges,
-  });
-  if (transaction.outcome !== 'reconnected' || connection.target == null) return transaction;
-  return applyConnectedDbtModelOrigin({
-    transaction,
-    canonicalNodesById,
-    targetNodeId: connection.target,
-  });
+  return admitConnectedEdge({ ...args, outcome: 'reconnected', nextEdges: result.nextEdges });
 }
