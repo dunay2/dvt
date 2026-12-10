@@ -1,5 +1,5 @@
 /** Own atomic updates of the Model's discardable relation graph. */
-import { useCallback, useState, type SetStateAction } from 'react';
+import { useCallback, useMemo, useState, type SetStateAction } from 'react';
 import type { SubstraitDocument } from '@dvt/substrait-analysis';
 import type { PendingSourceOccurrence } from './relational-source-occurrence/pendingSourceOccurrence';
 import type { CanvasStagedOperation } from './canvasStagedOperation';
@@ -9,6 +9,27 @@ import {
   retainReferencedModelCopies,
   type GraphSnapshot,
 } from './canvasRelationalTreeDraftGraph';
+
+type UpdateGraph = <K extends keyof GraphSnapshot>(
+  key: K,
+  update: SetStateAction<GraphSnapshot[K]>
+) => void;
+
+function useGraphSetters(updateGraph: UpdateGraph) {
+  return useMemo(
+    () => ({
+      setJoinDraft: (update: SetStateAction<SubstraitDocument | null>) =>
+        updateGraph('joinDraft', update),
+      setPendingSources: (update: SetStateAction<readonly PendingSourceOccurrence[]>) =>
+        updateGraph('pendingSources', update),
+      setStagedOperations: (update: SetStateAction<readonly CanvasStagedOperation[]>) =>
+        updateGraph('stagedOperations', update),
+      setOutputRelationId: (update: SetStateAction<string | null>) =>
+        updateGraph('outputRelationId', update),
+    }),
+    [updateGraph]
+  );
+}
 
 export function useCanvasRelationalDraftGraph() {
   const [graph, setGraph] = useState(emptyGraph);
@@ -26,32 +47,12 @@ export function useCanvasRelationalDraftGraph() {
     },
     []
   );
-  const setJoinDraft = useCallback(
-    (update: SetStateAction<SubstraitDocument | null>) => updateGraph('joinDraft', update),
-    [updateGraph]
-  );
-  const setPendingSources = useCallback(
-    (update: SetStateAction<readonly PendingSourceOccurrence[]>) =>
-      updateGraph('pendingSources', update),
-    [updateGraph]
-  );
-  const setStagedOperations = useCallback(
-    (update: SetStateAction<readonly CanvasStagedOperation[]>) =>
-      updateGraph('stagedOperations', update),
-    [updateGraph]
-  );
-  const setOutputRelationId = useCallback(
-    (update: SetStateAction<string | null>) => updateGraph('outputRelationId', update),
-    [updateGraph]
-  );
+  const setters = useGraphSetters(updateGraph);
   return {
     graph,
     setGraph,
     updateGraph,
-    setJoinDraft,
-    setPendingSources,
-    setStagedOperations,
-    setOutputRelationId,
+    ...setters,
     commitJoinExtension: useCallback(
       (expected: GraphSnapshot, stage: CanvasStagedOperation, movesOutput: boolean) => {
         setGraph((current) =>
