@@ -45,7 +45,8 @@ flowchart LR
 `ProjectCanvasModelSqlContext` resolves a protected saved draft and its connected
 Source and Model publications. The context query renders the editable SQL seed.
 Compilation and row preview reuse the same protected input preparation and
-revision check. They consume the user buffer and skip the editor seed projection.
+revision check. For a saved Model, compilation can reproduce its editable seed
+using the same current input publications.
 
 An explicit scalar CAST in a predicate compiles to the canonical Substrait Cast
 expression for admitted PostgreSQL conversions between text, integer and bigint,
@@ -61,9 +62,13 @@ to the canonical i64 literal when their integer values fit its signed range.
 `CompileCanvasModelSql` reauthorizes and resolves the expected context, parses one
 SELECT with the existing PostgreSQL parser, and proposes a complete canonical
 document or diagnostics. It neither saves a graph nor executes rows.
-If source compilation rejects the exact prepared SQL for the current authorized
-revision, the query can return that saved semantic document with its existing
-identities. An edited buffer still requires source compilation.
+If the parsed buffer is exactly the editable projection of the current authorized
+saved Model, compilation returns the full saved document before proposing new
+operations or bindings. Reapplying that projection preserves the relation and
+field identities and the existing draft revision. A different buffer or newly
+resolved input type goes through source compilation. This check proves the
+origin of the editable SQL for this revision and does not compare the meaning of
+arbitrary SQL statements.
 
 `PreviewCanvasTransformRows` retains its strict saved-Model GET contract. Its
 explicit SQL-draft POST variant recompiles the proposal against the protected

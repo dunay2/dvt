@@ -25,6 +25,7 @@ import {
 } from '../ports/canvasModelSql.js';
 import type { PostgresTransformSqlValidationResult } from '../ports/postgresTransformSqlValidation.js';
 
+import { hasUnchangedSqlReadType } from './canvasModelSqlReadSchema.js';
 import { parsePostgresTransformSqlStructure } from './postgresTransformSqlPolicy.js';
 import { savedSqlBuffer } from './projectCanvasModelSqlContextQuery.js';
 
@@ -88,6 +89,31 @@ function requireCurrentSqlContext(
     throw new CanvasModelSqlUnavailableError('stale_context');
 }
 
+async function retainedSqlProjection(
+  source: Parameters<typeof compileModelSqlSource>[1],
+  sql: string
+): Promise<ReturnType<typeof compileModelSqlSource> | null> {
+  const document = source.currentDocument;
+  if (document == null) return null;
+  const projection = await savedSqlBuffer(source);
+  return projection.sql === sql ? { document, inputAdditions: [] } : null;
+}
+
+async function proposePreparedSql(
+  ast: PostgresAstNode,
+  source: Parameters<typeof compileModelSqlSource>[1],
+  sql: string
+): Promise<ReturnType<typeof compileModelSqlSource>> {
+  const retained = await retainedSqlProjection(source, sql);
+  if (retained != null && source.inputs.every(hasUnchangedSqlReadType)) return retained;
+  try {
+    return compileModelSqlSource(ast, source);
+  } catch (error) {
+    if (error instanceof ModelSqlSourceError && retained != null) return retained;
+    throw error;
+  }
+}
+
 export class CompileCanvasModelSqlQuery {
   public constructor(private readonly contextQuery: ICanvasModelSqlContextQuery) {}
 
@@ -134,13 +160,9 @@ export class CompileCanvasModelSqlQuery {
       }),
     });
     try {
-      return valid(compileModelSqlSource(parsed.ast, prepared.source));
+      return valid(await proposePreparedSql(parsed.ast, prepared.source, input.sql));
     } catch (error) {
       if (!(error instanceof ModelSqlSourceError)) throw error;
-      const document = prepared.source.currentDocument;
-      if (document && (await savedSqlBuffer(prepared.source)).sql === input.sql) {
-        return valid({ document, inputAdditions: [] });
-      }
       return invalid([sourceDiagnostic(error, input.sql)], parsed.ast);
     }
   }

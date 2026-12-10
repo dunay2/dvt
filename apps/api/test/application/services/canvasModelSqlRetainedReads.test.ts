@@ -121,6 +121,38 @@ function withOpaqueCountry(
 }
 
 describe('saved physical Read in the Model SQL context', () => {
+  it('reapplies the emitted JOIN with its exact saved document and no new bindings', async () => {
+    const h = modelSqlHarness();
+    const sql =
+      'SELECT c.country, o.order_id FROM client c JOIN orders o ON c.client_id = o.client_id';
+    const document = await proposeSql(h, sql);
+    const transform = h.draft.nodes.find((node) => node.id === sqlTarget.transformNodeId)!;
+    retainModel(transform, document);
+
+    const context = await h.query.execute(sqlTarget, sqlAuth);
+    expect(context.sql).toContain('JOIN');
+    const result = await new CompileCanvasModelSqlQuery(h.query).execute(
+      {
+        ...sqlTarget,
+        sql: context.sql!,
+        draftRevision: context.draftRevision,
+        contextSha256: context.contextSha256,
+      },
+      sqlAuth
+    );
+    expect(result).toMatchObject({
+      status: 'valid',
+      semanticDocument: document,
+      inputAdditions: [],
+    });
+
+    const edited = await proposeSql(h, `${sql} WHERE c.country IS NOT NULL`);
+    expect(edited.semanticPlan.sha256).not.toBe(document.semanticPlan.sha256);
+    expect(edited.sidecar.fields.map(({ fieldId }) => fieldId)).toEqual(
+      expect.arrayContaining(document.sidecar.fields.slice(-2).map(({ fieldId }) => fieldId))
+    );
+  });
+
   it('validates an edited output that keeps a saved opaque physical field', async () => {
     const h = modelSqlHarness();
     const candidate = await proposeSql(h, 'SELECT client_id, country FROM client');

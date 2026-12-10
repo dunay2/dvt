@@ -88,10 +88,10 @@ describe('CompileCanvasModelSql', () => {
       'workspace_sql_required',
     ],
     [
-      'WITH client AS (SELECT * FROM raw.orders), t AS (SELECT * FROM client) SELECT * FROM t',
+      'WITH client AS (SELECT * FROM raw.orders), t AS (SELECT * FROM client) SELECT count(*) FROM t',
       'workspace_sql_required',
     ],
-    ['WITH client AS (SELECT * FROM client) SELECT * FROM client', 'invalid_model'],
+    ['WITH client AS (SELECT * FROM client) SELECT count(*) FROM client', 'invalid_model'],
     [
       'WITH t AS (SELECT * FROM client), client AS (SELECT * FROM raw.orders) SELECT * FROM t',
       'invalid_model',
@@ -101,7 +101,7 @@ describe('CompileCanvasModelSql', () => {
       'workspace_sql_required',
     ],
     [
-      'SELECT * FROM (WITH client AS (SELECT * FROM raw.orders) SELECT * FROM client) AS t',
+      'SELECT count(*) FROM (WITH client AS (SELECT * FROM raw.orders) SELECT * FROM client) AS t',
       'workspace_sql_required',
     ],
     [
