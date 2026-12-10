@@ -92,8 +92,10 @@ Syntax, stale context, authorization, ambiguity and provider failures are
 terminal for that attempt. Validate and Generate use only the Model compiler.
 
 Generate uses the existing `onApplyNodeDraft` command, dependency rejection,
-autosave and revision CAS. No second persistence controller, raw-SQL execution
-service, connection configuration or warehouse migration is introduced.
+autosave and revision CAS. The compiler identifies which consumed fields need a
+new binding on an explicitly selected input. An input without explicit selection
+already admits its published fields. For new dbt bindings, Apply uses the same
+authorized output observation as a Canvas field-binding gesture.
 
 ## Source and identity admission
 

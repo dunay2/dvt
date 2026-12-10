@@ -24,6 +24,8 @@ import { resolveCanvasDraftNodes } from './canvasDraftNodeCatalog';
 import type { CanvasDraftSessionCommandRunner } from './useCanvasWorkspaceDraftSession';
 import { useCanvasColumnDraftCommand } from './useCanvasColumnDraftCommand';
 import { getPluginPortMap } from '../../plugins/registry';
+import { useCanvasDbtOutputObserver } from './useCanvasDbtOutputObserver';
+import type { CanvasDraftSession } from './canvasDraftSession';
 
 type UseCanvasInspectorCommandsArgs = {
   canonicalNodesById: ReadonlyMap<string, CanonicalNode>;
@@ -32,6 +34,17 @@ type UseCanvasInspectorCommandsArgs = {
   workspaceScope: WorkspaceScope;
   canEditNode?: boolean;
 };
+
+function ownsInspectorCommand(
+  authority: Readonly<{ canEditNode: boolean; workspaceScope: WorkspaceScope }>,
+  requestedScope: string
+): boolean {
+  return authority.canEditNode && jcsCanonicalize(authority.workspaceScope) === requestedScope;
+}
+
+function canInspectDraftNode(node: CanonicalNode, session: CanvasDraftSession): boolean {
+  return node.role === 'input' || session.workingSet.visibleNodeIds.includes(node.id);
+}
 
 export function useCanvasInspectorCommands({
   canonicalNodesById,
@@ -44,10 +57,7 @@ export function useCanvasInspectorCommands({
     (nodeId: string, draft: CanvasInspectorNodeDraft): CanvasInspectorNodeDraftApplyResult =>
       runDraftSessionCommand((currentSession) => {
         const node = currentSession.localNodeCatalog?.[nodeId] ?? canonicalNodesById.get(nodeId);
-        if (
-          node == null ||
-          (node.role !== 'input' && !currentSession.workingSet.visibleNodeIds.includes(nodeId))
-        )
+        if (node == null || !canInspectDraftNode(node, currentSession))
           return { outcome: 'rejected', reason: 'node_unavailable' } as const;
         return applyCanvasInspectorNodeDraftToSession({
           canonicalNodesById,
@@ -60,8 +70,9 @@ export function useCanvasInspectorCommands({
     [canonicalNodesById, runDraftSessionCommand, workspaceScope]
   );
   const submit = useCanvasColumnDraftCommand(runDraftSessionCommand);
-  const authority = useRef({ canonicalNodesById, workspaceScope, canEditNode });
-  authority.current = { canonicalNodesById, workspaceScope, canEditNode };
+  const observeOutput = useCanvasDbtOutputObserver();
+  const authority = useRef({ canonicalNodesById, workspaceScope, canEditNode, observeOutput });
+  authority.current = { canonicalNodesById, workspaceScope, canEditNode, observeOutput };
   const applyNodeDraft = useMemo<CanvasApplyNodeDraft>(() => {
     const apply = (
       nodeId: string,
@@ -74,8 +85,7 @@ export function useCanvasInspectorCommands({
         async (draftSession, queueSignal) => {
           const current = authority.current;
           const rejected = { outcome: 'rejected', reason: 'node_unavailable' } as const;
-          if (!current.canEditNode || jcsCanonicalize(current.workspaceScope) !== requestedScope)
-            return rejected;
+          if (!ownsInspectorCommand(current, requestedScope)) return rejected;
           const nodes = resolveCanvasDraftNodes(draftSession, current.canonicalNodesById);
           const node = nodes.find((candidate) => candidate.id === nodeId);
           if (node == null) return rejected;
@@ -89,17 +99,15 @@ export function useCanvasInspectorCommands({
             draft,
             workspaceScope: current.workspaceScope,
             editable: current.canEditNode,
+            observeOutput: current.observeOutput,
             pluginPorts: getPluginPortMap(),
             changes: { ...changes, signal },
           });
           signal.throwIfAborted();
           const latest = authority.current;
-          return latest.canEditNode &&
-            jcsCanonicalize(latest.workspaceScope) === requestedScope &&
-            jcsCanonicalize(resolveCanvasDraftNodes(draftSession, latest.canonicalNodesById)) ===
-              identity
-            ? result
-            : rejected;
+          if (!ownsInspectorCommand(latest, requestedScope)) return rejected;
+          const currentNodes = resolveCanvasDraftNodes(draftSession, latest.canonicalNodesById);
+          return jcsCanonicalize(currentNodes) === identity ? result : rejected;
         },
         () => ({ outcome: 'rejected', reason: 'node_unavailable' }) as const
       );

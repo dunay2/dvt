@@ -153,6 +153,27 @@ describe('saved physical Read in the Model SQL context', () => {
     );
   });
 
+  it('proposes repairing a missing explicit binding when the saved SQL is unchanged', async () => {
+    const h = modelSqlHarness();
+    const document = await proposeSql(h, 'SELECT country FROM client');
+    const transform = h.draft.nodes.find((node) => node.id === sqlTarget.transformNodeId)!;
+    retainModel(transform, document);
+    h.draft.edges.find((edge) => edge.sourceId === 'source-client')!.metadata = {
+      inputBindings: { version: 'v1', fields: [] },
+    };
+
+    const { sql, draftRevision, contextSha256 } = await h.query.execute(sqlTarget, sqlAuth);
+    expect(
+      await new CompileCanvasModelSqlQuery(h.query).execute(
+        { ...sqlTarget, sql: sql!, draftRevision, contextSha256 },
+        sqlAuth
+      )
+    ).toMatchObject({
+      status: 'valid',
+      inputAdditions: [{ nodeId: 'source-client', columnId: 'country' }],
+    });
+  });
+
   it('validates an edited output that keeps a saved opaque physical field', async () => {
     const h = modelSqlHarness();
     const candidate = await proposeSql(h, 'SELECT client_id, country FROM client');
