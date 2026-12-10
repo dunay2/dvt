@@ -247,7 +247,7 @@ function recoverHistory(original: HTMLElement): void {
       expect(getE2eApiCalls(executionPath, 'GET')).to.have.length(historyReads + 1);
     });
   });
-  cy.get(panel).contains('button', 'Restore SQL').click();
+  cy.get(panel).contains('pre', '"raw"."orders"').dblclick();
   waitForE2eApiCall(`${executionPath}/${executionId}`, 'GET');
   cy.get(editor).should(($current) => {
     expect($current[0]).to.equal(original);
