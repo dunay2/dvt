@@ -79,6 +79,7 @@ export function SqlWorksheetHistory({
   locale: string;
 }>): JSX.Element {
   if (!canView) return <p className={styles.message}>{copy.historyDenied}</p>;
+  const empty = executions.length === 0;
   return (
     <section className={styles.history} aria-label={copy.history} aria-busy={loading}>
       {error ? (
@@ -86,14 +87,12 @@ export function SqlWorksheetHistory({
           {copy.historyError}
         </p>
       ) : null}
-      {loading ? (
+      {empty && loading ? (
         <p role="status" className={styles.message}>
           {copy.loading}
         </p>
       ) : null}
-      {!loading && !error && executions.length === 0 ? (
-        <p className={styles.message}>{copy.emptyHistory}</p>
-      ) : null}
+      {empty && !loading && !error ? <p className={styles.message}>{copy.emptyHistory}</p> : null}
       <ol className={styles.historyList}>
         {executions.map((execution) => (
           <SqlWorksheetHistoryEntry
