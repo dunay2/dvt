@@ -205,6 +205,11 @@ describe('Workbench chain-persistence', () => {
       outputColumns,
     }: Readonly<{ input: string; output: string; outputColumns: string }>): void => {
       const card = '.react-flow__node[data-id="join-transform"]';
+      cy.get('[data-testid="canvas-viewport"]:visible').then(($viewport) => {
+        if ($viewport.is('[data-overview]')) {
+          cy.wrap($viewport).find('.react-flow__controls-zoomin').click().click();
+        }
+      });
       cy.then(() => {
         const { outputs } = savedOutputs();
         expect(outputs, 'the four-source chain publishes eight fields').to.have.length(8);
