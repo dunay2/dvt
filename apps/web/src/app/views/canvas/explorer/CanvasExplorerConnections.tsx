@@ -134,7 +134,7 @@ function ConnectionError({
     <div className={styles.empty}>
       <p role="alert">{message}</p>
       {onRetry && (
-        <button type="button" className={styles.retry} onClick={onRetry}>
+        <button type="button" className={styles.retry} onClick={() => onRetry()}>
           {retryLabel}
         </button>
       )}
