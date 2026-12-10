@@ -34,12 +34,15 @@ export function useCanvasRelationalGraphAuthoring(
   ];
   const consumedProducerIds =
     outputRelationId == null ? canonicalConsumers : [...canonicalConsumers, outputRelationId];
+  const connectionScope = { editable, producerIds, consumedProducerIds };
+  const canonicalConnectionScope = {
+    ...connectionScope,
+    consumedProducerIds: outputRelationId == null ? [] : [outputRelationId],
+  };
   const staged = useCanvasStagedOperationSession({
     analysis,
-    editable,
+    ...connectionScope,
     start,
-    producerIds,
-    consumedProducerIds,
     state,
     configure,
   });
@@ -57,9 +60,7 @@ export function useCanvasRelationalGraphAuthoring(
   const appendJoin = (id: string, relationId: string): boolean => {
     const extension = planCanvasJoinExtension(
       {
-        editable,
-        producerIds,
-        consumedProducerIds,
+        ...connectionScope,
         outputId: outputRelationId,
         operations: state.stagedOperations,
         canonicalJoinRoot: currentCanonicalJoinRoot(analysis),
@@ -106,20 +107,10 @@ export function useCanvasRelationalGraphAuthoring(
           return accepted;
         }
         occurrences.clearSelection();
-        if (state.stagedOperations.some((operation) => operation.id === id))
-          staged.connect(id, port, relationId);
-        else
-          canonical.connect(
-            id,
-            port,
-            relationId,
-            {
-              editable,
-              producerIds,
-              consumedProducerIds: outputRelationId == null ? [] : [outputRelationId],
-            },
-            state.stagedOperations
-          );
+        const operations = state.stagedOperations;
+        if (operations.some((operation) => operation.id === id))
+          return void staged.connect(id, port, relationId);
+        canonical.connect(id, port, relationId, canonicalConnectionScope, operations);
       },
     },
     output: createCanvasRelationalOutputActions({ ...args, producerIds, canonicalConsumers }),
