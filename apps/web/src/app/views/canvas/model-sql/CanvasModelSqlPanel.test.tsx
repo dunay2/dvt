@@ -63,7 +63,6 @@ describe('Model SQL panel', () => {
     expect(refresh.closest('[data-slot="data-grid-toolbar"]')).toBe(toolbar);
     const footer = dataHost.querySelector('footer')!;
     expect(footer.textContent).toContain('1 row · 1 column');
-    expect(footer.textContent).toContain('1 columns');
     expect(footer.textContent).toContain('SQL results');
     expect(footer.textContent).toContain('LIVE');
     const details = Array.from(footer.querySelectorAll('details')).find((item) =>
