@@ -243,7 +243,11 @@ separate semantic coverage. An integer compared with a bigint is widened in the
 canonical predicate. This preserves PostgreSQL comparisons, including a literal
 bound on a ranking result. See [#4156](https://github.com/dunay2/dvt/issues/4156).
 
-Reject unsupported syntax as a whole: grouping, other windows, DISTINCT,
+`DISTINCT ON` with its keys at the start of `ORDER BY` selects the first
+row per partition using the existing canonical row number and filter. The
+temporary field never appears in the output. See [#4157](https://github.com/dunay2/dvt/issues/4157).
+
+Reject unsupported syntax as a whole: grouping, other windows, ordinary DISTINCT,
 function calls, casts/coercions, correlated/lateral/USING/NATURAL/aliased joins,
 parameters, writes and locking. Unsupported literal/native type meanings must
 be diagnosed, not widened. Syntax validity does not imply representability.

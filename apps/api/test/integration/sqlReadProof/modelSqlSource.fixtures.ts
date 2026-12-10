@@ -164,6 +164,14 @@ export const modelSqlSourceCases = [
     ordered: true,
   },
   {
+    sql: 'SELECT DISTINCT ON (country) country, client_id FROM client ORDER BY country NULLS FIRST, client_id DESC',
+    ordered: true,
+  },
+  {
+    sql: 'SELECT DISTINCT ON (client_id) client_id, order_id FROM orders ORDER BY client_id, order_id DESC LIMIT 2',
+    ordered: true,
+  },
+  {
     sql: 'SELECT amount FROM prices WHERE CAST(amount AS numeric(12,2)) = total ORDER BY amount',
     ordered: true,
   },

@@ -4,6 +4,7 @@ import {
   ExpressionSchema,
   type Expression,
 } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
+import type { Plan } from '@buf/substrait_substrait.bufbuild_es/substrait/plan_pb.js';
 import { create } from '@bufbuild/protobuf';
 
 import type { PostgresAstNode } from '../postgresAst.js';
@@ -127,11 +128,15 @@ export function bindWindowTarget(
       call
     );
   const window = resolveWindow(scope, sqlObject(call['over']), windows);
-  const expression = create(ExpressionSchema, {
+  return { name: identity.name, expression: sourceRowNumber(scope.state.plan, window) };
+}
+
+export function sourceRowNumber(plan: Plan, window: WindowBinding): Expression {
+  return create(ExpressionSchema, {
     rexType: {
       case: 'windowFunction',
       value: {
-        functionReference: ensureSourceFunction(scope.state.plan, identity),
+        functionReference: ensureSourceFunction(plan, identity),
         outputType: sourceFieldType('i64', true),
         phase: AggregationPhase.INITIAL_TO_RESULT,
         invocation: AggregateFunction_AggregationInvocation.ALL,
@@ -140,5 +145,4 @@ export function bindWindowTarget(
       },
     },
   });
-  return { name: identity.name, expression };
 }
