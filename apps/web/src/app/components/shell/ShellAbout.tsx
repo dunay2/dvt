@@ -47,7 +47,9 @@ export function ShellAbout({ copy }: Readonly<{ copy: ShellTopBarCopy }>) {
         >
           <DialogHeader className={styles.aboutHeader}>
             <DialogTitle className={styles.aboutTitle}>{copy.aboutTitle}</DialogTitle>
-            <DialogDescription className="sr-only">{copy.aboutDescription}</DialogDescription>
+            <DialogDescription className={styles.aboutDescription}>
+              {copy.aboutDescription}
+            </DialogDescription>
           </DialogHeader>
           <dl className={styles.aboutMetadata}>
             <div className={styles.aboutMetadataRow}>
