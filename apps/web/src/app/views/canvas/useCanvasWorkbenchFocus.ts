@@ -52,8 +52,11 @@ export function useCanvasWorkbenchFocusRecovery() {
     if (document.activeElement !== document.body) return;
     const scope = ref.current;
     if (scope == null || scope.closest('[inert]') != null) return;
+    const selectedCard = '[role="treeitem"][aria-selected="true"]';
     const target =
-      scope.querySelector<HTMLElement>('[role="treeitem"][aria-selected="true"]') ?? scope;
+      scope.querySelector<HTMLElement>(`[data-pending-operation="true"] ${selectedCard}`) ??
+      scope.querySelector<HTMLElement>(selectedCard) ??
+      scope;
     target.focus({ preventScroll: true });
   });
   return {

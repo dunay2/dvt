@@ -30,6 +30,7 @@ export function useRelationalCardPlacement(
   const contentSize = useRef<ContentSize>(null);
   const [extent, setExtent] = useState<Extent>(null);
   const autoFit = useRef(true);
+  const pendingViewportPlacement = useRef<string | null>(null);
   const provisional = useRef<Provisional>(null);
   const context = useMemo<RelationalCardPlacementContext>(
     () => ({
@@ -80,5 +81,6 @@ export function useRelationalCardPlacement(
     setExtent,
     previewPosition,
     autoFit,
+    pendingViewportPlacement,
   };
 }

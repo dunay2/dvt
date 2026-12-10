@@ -54,10 +54,11 @@ export function CanvasRelationalTreeOperationShelf({
           onStage={(next) => {
             if (!canStage) return;
             const id = onStageOperation?.(next);
-            if (id != null && menu?.request != null) {
-              layout.autoFit.current = false;
-              layout.setPosition(id, menu.request.canvasPosition);
-            }
+            if (id == null) return;
+            layout.autoFit.current = false;
+            const point = menu?.request?.canvasPosition;
+            if (point == null) layout.pendingViewportPlacement.current = id;
+            else layout.setPosition(id, point);
           }}
         />
       </section>
