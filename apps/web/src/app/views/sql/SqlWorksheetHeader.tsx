@@ -21,14 +21,11 @@ export function SqlWorksheetHeader({
   return (
     <>
       <SqlWorksheetToolbar {...controls} actions={actions} />
-      <div className={styles.statusBar}>
-        <h1 className={styles.title}>{copy.title}</h1>
-        <span>{copy.readOnly}</span>
-      </div>
+      <h1 className="sr-only">{copy.title}</h1>
       {connectionError ? (
         <p className={styles.error} role="alert">
           {copy.connectionsError}
-          <Button variant="ghost" size="sm" onClick={onRetryConnections}>
+          <Button className={styles.retry} variant="ghost" size="sm" onClick={onRetryConnections}>
             {copy.retry}
           </Button>
         </p>

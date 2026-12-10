@@ -52,6 +52,9 @@ it('keeps execution unavailable without a selected supported connection', () => 
   renderToolbar({ onRun: run });
   const button = within(container).getByRole('button', { name: 'Run query' }) as HTMLButtonElement;
   expect(button.disabled).toBe(true);
+  const picker = container.querySelector('[data-slot="sql-worksheet-connection"]');
+  expect(picker?.getAttribute('data-missing')).toBe('true');
+  expect(picker?.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
   fireEvent.click(button);
   expect(run).not.toHaveBeenCalled();
   expect(within(container).getByText('File actions')).toBeDefined();
@@ -75,6 +78,9 @@ it('exposes Spanish connection, limit and execution controls without a Model sel
   const run = vi.fn();
   renderToolbar({ connectionId: 'pg', onRun: run }, 'es');
   expect(within(container).getByRole('combobox', { name: 'Conexión' })).toBeDefined();
+  const picker = container.querySelector('[data-slot="sql-worksheet-connection"]');
+  expect(picker?.getAttribute('data-missing')).toBe('false');
+  expect(picker?.querySelector('svg')).toBeNull();
   expect(within(container).getByRole('spinbutton', { name: 'Límite de filas' })).toBeDefined();
   const button = within(container).getByRole('button', { name: 'Ejecutar consulta' });
   fireEvent.click(button);

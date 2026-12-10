@@ -11,6 +11,7 @@ import {
   DialogTrigger,
 } from '../../components/ui/dialog';
 import { Input } from '../../components/ui/input';
+import { Tooltip, TooltipContent, TooltipTrigger } from '../../components/ui/tooltip';
 import type { WorkspaceScope } from '../../ports/sessionContext';
 import { queryKeys } from '../../queries/queryKeys';
 import { useWorkspaceFileTreeQuery } from '../../queries/workspaceQueries';
@@ -240,11 +241,16 @@ export function SqlWorksheetFiles(props: Props) {
         if (!session.busy) setOpened(next);
       }}
     >
-      <DialogTrigger asChild>
-        <Button type="button" variant="outline" size="sm">
-          {copy.title}
-        </Button>
-      </DialogTrigger>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <DialogTrigger asChild>
+            <Button type="button" variant="outline" size="sm" aria-label={copy.title}>
+              {copy.action}
+            </Button>
+          </DialogTrigger>
+        </TooltipTrigger>
+        <TooltipContent>{copy.title}</TooltipContent>
+      </Tooltip>
       <DialogContent className={styles.dialog} closeLabel={copy.close}>
         <WorksheetFileActions session={session} sql={props.sql} onSqlChange={props.onSqlChange} />
       </DialogContent>
