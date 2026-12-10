@@ -510,7 +510,11 @@ function CanvasViewportWithPresenter({
 
   const surface = (
     <CanvasViewportSurfaceView
-      key={JSON.stringify([props.catalogueScopeKey, props.canMoveNodes ?? props.canEditEdges])}
+      key={JSON.stringify([
+        props.catalogueScopeKey,
+        props.sourceCatalogueCanvasId,
+        props.canMoveNodes ?? props.canEditEdges,
+      ])}
       viewportRef={viewportRef}
       resolvedCanvasPalette={resolvedCanvasPalette}
       canEditEdges={props.canEditEdges}

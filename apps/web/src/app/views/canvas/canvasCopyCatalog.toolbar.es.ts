@@ -118,6 +118,8 @@ export const canvasViewToolbarCopyEs = {
   draftSyncedLabel: 'Sincronizado',
   modelNoChangesLabel: 'Sin cambios',
   savingDraftLabel: 'Guardando',
+  canvasSelectionSaved: 'Canvas abierto',
+  canvasSelectionFailed: 'No se pudo abrir el Canvas. La pestaña actual sigue activa.',
   draftSavedLabel: 'Guardado',
   draftSaveFailedLabel: 'Error al guardar',
   staleVersionLabel: 'Version obsoleta',

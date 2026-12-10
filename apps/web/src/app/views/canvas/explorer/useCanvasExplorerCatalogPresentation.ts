@@ -6,6 +6,7 @@
  * @version 1.0.0
  */
 import { useCallback, useMemo, useRef, useState } from 'react';
+import type { WorkspaceScope } from '../../../ports/sessionContext';
 import type {
   CanvasExplorerCatalogPresentation,
   CanvasExplorerConnectionsView,
@@ -16,6 +17,13 @@ export const initialCanvasExplorerConnections: CanvasExplorerConnectionsView = {
   selectedId: null,
   expandedIds: new Set<string>(),
 };
+
+export function canvasExplorerCatalogueScopeKey(
+  scope: WorkspaceScope | undefined,
+  projectRoot?: string
+): string {
+  return JSON.stringify([scope?.tenantId, scope?.projectId, scope?.environmentId, projectRoot]);
+}
 
 type Values = Pick<
   CanvasExplorerCatalogPresentation,

@@ -41,7 +41,7 @@ import type { IDbtYamlDescriptionEditPort } from '../../ports/dbtYamlDescription
 import { createApiClient, type ApiClient } from '../api/createApiClient';
 import { createCapabilitiesPort } from '../capabilities/capabilitiesPort';
 import { createApiCostAttributionSummaryPort } from '../cost/costService.api';
-import { createToastShellFeedbackPort } from '../feedback/shellFeedbackPort';
+import { createShellFeedbackChannel } from '../feedback/shellFeedbackPort';
 import { createConsoleFrontendOperabilitySink } from '../operability/consoleFrontendOperabilitySink';
 import {
   createFrontendOperabilityTransitionRecorder,
@@ -94,6 +94,7 @@ export interface AppServices {
   readonly sessionContext: SessionContextPort;
   readonly workspaceScopeSelection: WorkspaceScopeSelectionPort;
   readonly shellFeedback: ShellFeedbackPort;
+  readonly shellFeedbackHistory: ReturnType<typeof createShellFeedbackChannel>['history'];
   readonly frontendOperabilityTransitionRecorder: FrontendOperabilityTransitionRecorder;
 }
 
@@ -161,6 +162,7 @@ export function buildAppServices(overrides: AppServicesOverrides = {}): AppServi
   const frontendOperabilityTransitionRecorder =
     createFrontendOperabilityTransitionRecorder(frontendOperabilitySink);
   const sessionContext = overrides.sessionContext ?? createSessionContextPort();
+  const feedbackChannel = createShellFeedbackChannel(sessionContext, overrides.shellFeedback);
   const workspaceScopeSelection =
     overrides.workspaceScopeSelection ?? createWorkspaceScopeSelectionPort();
   const workspacePorts = createWorkspacePorts(apiClient, frontendOperabilitySink);
@@ -213,7 +215,8 @@ export function buildAppServices(overrides: AppServicesOverrides = {}): AppServi
     capabilitiesPort: overrides.capabilitiesPort ?? createCapabilitiesPort(apiClient),
     sessionContext,
     workspaceScopeSelection,
-    shellFeedback: overrides.shellFeedback ?? createToastShellFeedbackPort(),
+    shellFeedback: feedbackChannel.feedback,
+    shellFeedbackHistory: feedbackChannel.history,
     frontendOperabilityTransitionRecorder,
   };
 }
