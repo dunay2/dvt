@@ -1,227 +1,27 @@
 /** Real Chrome/Monaco interactions; controlled HTTP facts isolate the independent worksheet contract. */
-import {
-  ConnectedSourceRefSchema,
-  DvtTransformAuthoringAuthorityV1Schema,
-  ExecuteWorkspaceSqlRequestSchema,
-  SourceObjectSchema,
-  TransformSqlProjectionResponseSchema,
-  WorkspaceSqlExecutionSchema,
-  buildRelationalSourceObjectId,
-  type ExecuteWorkspaceSqlRequest,
-  type WorkspaceGraphAuthoringDraft,
-  type WorkspaceSqlExecution,
-} from '@dvt/contracts';
-import { sha256HexUtf8 } from '@dvt/crypto';
+import { ExecuteWorkspaceSqlRequestSchema, buildRelationalSourceObjectId } from '@dvt/contracts';
 
-import { stubStatefulCanvasDraftAuthoring } from '../../support/canvasDraftAuthoring';
 import { revealOperationalDrawer } from '../../support/canvasExecutionSelection';
-import {
-  getE2eApiCalls,
-  stubE2eApi,
-  stubE2eJsonApi,
-  waitForE2eApiCall,
-} from '../../support/e2eApiStub';
+import { stubDbtModelPublication } from '../../support/dbtModelComposition';
+import { getE2eApiCalls, waitForE2eApiCall } from '../../support/e2eApiStub';
 import { registerLiteralModelConversionJourney } from '../../support/literalModelConversion';
-import { pressNativeKey } from '../../support/nativeKeyboard';
+import { pressNativeKey, replaceNativeEditorText } from '../../support/nativeKeyboard';
 import {
-  E2E_PROJECT_WORKSPACE,
-  stubShellBootstrapApis,
-  visitWithE2eWorkspaceSession,
-} from '../../support/workspaceSession';
+  bareRelation,
+  connection,
+  executionId,
+  executionPath,
+  locator,
+  objectPath,
+  prepareWorksheet,
+} from '../../support/sqlWorksheetScenario';
+import { visitWithE2eWorkspaceSession } from '../../support/workspaceSession';
 
 const editor = '[data-slot="sql-worksheet-editor"] .monaco-editor';
-const executionPath = '/workspace/sql/executions';
-const bareRelation = '"raw"."orders"';
-const objectPath = '/workspace/warehouse/connections/warehouse-a/objects';
-const executionId = `1795478400000-${'a'.repeat(32)}-00000000-0000-4000-8000-000000000001`;
-const locator = {
-  kind: 'relation',
-  catalog: 'dvt',
-  schema: 'raw',
-  name: 'orders',
-  relationType: 'table',
-} as const;
-const connection = {
-  id: 'warehouse-a',
-  name: 'SQL proof warehouse',
-  type: 'postgres',
-  database: 'dvt',
-} as const;
-
-function prepareWarehouse(): void {
-  const object = SourceObjectSchema.parse({
-    objectId: buildRelationalSourceObjectId(locator),
-    displayName: 'Orders',
-    locator,
-    columns: [
-      { name: 'order_id', type: 'integer', nullable: false },
-      { name: 'total', type: 'numeric', nullable: false },
-    ],
-    metricEvidence: {
-      observedAt: '2026-11-25T00:00:00.000Z',
-      observationScope: { kind: 'snapshot' },
-      rowCount: { value: 1, provenance: 'measured', method: 'data-scan', confidence: 'exact' },
-      byteSize: {
-        value: 16,
-        provenance: 'estimated',
-        method: 'schema-width',
-        confidence: 'low',
-        basis: 'logical-payload',
-      },
-    },
-  });
-  stubE2eJsonApi('GET', '/workspace/warehouse/connections', [connection]);
-  stubE2eApi('GET', objectPath, ({ url }) => ({
-    body:
-      url.searchParams.get('kind') === 'schema-list'
-        ? {
-            kind: 'schema-list',
-            schemas: [{ catalog: 'dvt', schema: 'raw', objectCount: 1 }],
-            truncated: false,
-          }
-        : { kind: 'object-page', objects: [object], truncated: false },
-  }));
-}
-
-function buildProofExecution(request: ExecuteWorkspaceSqlRequest): WorkspaceSqlExecution {
-  const facts = {
-    schemaVersion: 'workspace-sql-execution.v1',
-    executionId,
-    sql: request.sql,
-    connectionRef: {
-      schemaVersion: 'connection-ref.v1',
-      connectionId: connection.id,
-      provider: 'postgres',
-    },
-    connectionName: connection.name,
-    principalId: 'e2e-principal',
-    startedAt: '2026-11-25T00:00:00.000Z',
-    finishedAt: '2026-11-25T00:00:00.125Z',
-    durationMs: 125,
-    limit: request.limit,
-  };
-  const outcome =
-    request.sql === bareRelation
-      ? {
-          status: 'failed',
-          rowCount: 0,
-          truncated: false,
-          columns: [],
-          error: { code: 'sql_invalid', message: 'The SQL statement is not an admitted SELECT.' },
-        }
-      : {
-          status: 'succeeded',
-          rowCount: 1,
-          truncated: false,
-          columns: [{ name: 'order_id', type: 'integer', nullable: false }],
-        };
-  return WorkspaceSqlExecutionSchema.parse({ ...facts, ...outcome });
-}
-
-function prepareExecutions(): void {
-  let execution: WorkspaceSqlExecution | undefined;
-  stubE2eApi('POST', executionPath, ({ body }) => {
-    const request = ExecuteWorkspaceSqlRequestSchema.parse(body);
-    expect(request.connectionId).to.equal(connection.id);
-    execution = buildProofExecution(request);
-    const receipt = { schemaVersion: 'workspace-sql-execution-response.v1', execution };
-    if (execution.status === 'failed') return { body: receipt };
-    return {
-      body: { ...receipt, result: { columns: execution.columns, rows: [{ values: ['7'] }] } },
-    };
-  });
-  stubE2eApi('GET', executionPath, () => ({
-    body: {
-      schemaVersion: 'workspace-sql-execution-history.v1',
-      executions:
-        execution == null
-          ? []
-          : [
-              execution,
-              {
-                ...execution,
-                executionId: `1795392000000-${'a'.repeat(32)}-00000000-0000-4000-8000-000000000002`,
-                sql: 'SELECT 7 AS order_id',
-                principalId: 'earlier-principal',
-                startedAt: '2026-11-24T00:00:00.000Z',
-                finishedAt: '2026-11-24T00:00:00.125Z',
-              },
-            ],
-      nextCursor: null,
-    },
-  }));
-  stubE2eApi('GET', `${executionPath}/${executionId}`, () => ({
-    body: { schemaVersion: 'workspace-sql-execution-detail.v1', execution },
-  }));
-}
-
-function prepareModelSql(draft: WorkspaceGraphAuthoringDraft): void {
-  const model = draft.nodes.find((node) => node.id === 'dvt-transform-1')!;
-  const source = draft.nodes.find((node) => node.id === 'source-1')!;
-  const authority = DvtTransformAuthoringAuthorityV1Schema.parse(
-    model.metadata?.transformAuthoring
-  );
-  const sourceRef = ConnectedSourceRefSchema.parse(source.metadata?.connectedSourceRef);
-  const sql = 'SELECT order_id, total FROM raw.orders';
-  stubE2eJsonApi(
-    'GET',
-    `/workspace/graph/canvases/${draft.canvas.id}/transforms/${model.id}/sql`,
-    TransformSqlProjectionResponseSchema.parse({
-      schemaVersion: 'canvas-transform-sql-projection.v1',
-      canvasId: draft.canvas.id,
-      transformNodeId: model.id,
-      draftRevision: 'rev-e2e-graph-ready',
-      semanticPlanSha256: authority.semanticDocument.semanticPlan.sha256,
-      sql,
-      presentation: { status: 'unchanged', sql, steps: [] },
-      provenance: { sourceRefs: [sourceRef] },
-    })
-  );
-}
-
-function prepareFiles(): void {
-  const content = 'SELECT 99 AS recovered';
-  const path = 'operations/recovered.sql';
-  stubE2eJsonApi('GET', '/workspace/files', [{ path, name: 'recovered.sql', kind: 'file' }]);
-  stubE2eJsonApi('GET', `/workspace/files/${encodeURIComponent(path)}`, {
-    path,
-    name: 'recovered.sql',
-    language: 'sql',
-    content,
-    contentSha256: sha256HexUtf8(content),
-    lastModified: '2026-11-25T00:00:00.000Z',
-  });
-  stubE2eJsonApi('GET', `/workspace/file-history/${encodeURIComponent(path)}`, []);
-}
-
-function prepareWorksheet(): void {
-  stubShellBootstrapApis({
-    scopes: [
-      'workspace:graph-draft:view',
-      'workspace:graph-draft:save',
-      'workspace:files:view',
-      'workspace:files:save',
-      'workspace:source-import:view',
-      'workspace:sql:execute',
-      'workspace:sql-history:view',
-    ],
-  });
-  stubE2eJsonApi('GET', '/workspace/context', {
-    defaultWorkspace: E2E_PROJECT_WORKSPACE,
-    availableWorkspaces: [E2E_PROJECT_WORKSPACE, { ...E2E_PROJECT_WORKSPACE, environmentId: 'qa' }],
-  });
-  stubE2eJsonApi('GET', '/capabilities', {
-    apiVersion: '1.0.0',
-    minFrontendVersion: '0.0.1',
-    plugins: { dvt: { available: true } },
-  });
-  const draft = stubStatefulCanvasDraftAuthoring({ authoringGenerated: true });
-  prepareWarehouse();
-  prepareExecutions();
-  prepareModelSql(draft);
-  prepareFiles();
-}
-
+const runQueryButton = 'button[aria-label="Run query"]';
+const nativeModelRow = '[data-element-id="dvt-transform-1"]';
+const draftPath = '/workspace/graph/draft';
+const connectionSelect = '[data-slot="sql-worksheet-connection"] select';
 function visitWorksheet(path = '/sql', language: 'en' | 'es' = 'en'): void {
   cy.viewport(1280, 800);
   visitWithE2eWorkspaceSession(path, {
@@ -434,9 +234,13 @@ function canvasSqlDrawerTab(
   return cy.get(`[data-slot="bottom-operational-drawer-tab"][data-tab="${id}"]`);
 }
 
+function assertReturnedRows(): void {
+  cy.get('[data-slot="sql-worksheet-results"] tbody').should('contain.text', '7');
+}
+
 function inspectCanvasSqlExecution(sql: string): void {
   canvasSqlDrawerTab('sql:results').should('have.attr', 'aria-selected', 'true');
-  cy.get('[data-slot="sql-worksheet-results"] tbody').should('contain.text', '7');
+  assertReturnedRows();
   cy.get('[data-slot="sql-worksheet-results"] button[aria-label="Execution details"]').click();
   cy.get('[role="dialog"][aria-label="Execution details"]').should('contain.text', '125 ms');
   cy.press(Cypress.Keyboard.Keys.ESC);
@@ -453,17 +257,17 @@ function inspectCanvasSqlExecution(sql: string): void {
   cy.then(() => {
     expect(getE2eApiCalls(executionPath, 'GET')).to.have.length(1);
     expect(getE2eApiCalls(executionPath, 'POST')).to.have.length(1);
-    expect(getE2eApiCalls('/workspace/graph/draft', 'PUT')).to.have.length(0);
+    expect(getE2eApiCalls(draftPath, 'PUT')).to.have.length(0);
   });
 }
 
 describe('independent SQL worksheet', () => {
-  beforeEach(prepareWorksheet);
+  beforeEach(() => prepareWorksheet());
   registerLiteralModelConversionJourney();
 
   it('filters contextual SELECT alternatives and executes only the explicitly submitted query', () => {
     visitWorksheet('/sql', 'es');
-    cy.get('[data-slot="sql-worksheet-connection"] select').select(connection.id);
+    cy.get(connectionSelect).select(connection.id);
     typeSql(bareRelation);
     cy.get('button[aria-label="Ejecutar consulta"]').click();
     const help = '[data-slot="sql-worksheet-select-help"]';
@@ -504,7 +308,7 @@ describe('independent SQL worksheet', () => {
       expect(searches).to.have.length(1);
     });
     cy.get('button[aria-label="Ejecutar consulta"]').click();
-    cy.get('[data-slot="sql-worksheet-results"] tbody').should('contain.text', '7');
+    assertReturnedRows();
     cy.then(() => {
       const requests = getE2eApiCalls(executionPath, 'POST');
       expect(
@@ -519,14 +323,14 @@ describe('independent SQL worksheet', () => {
   it('runs and restores SQL in sibling Canvas tabs and preserves an independent laboratory', () => {
     const sql = 'SELECT 7 AS order_id';
     visitWorksheet('/canvas');
-    waitForE2eApiCall('/workspace/graph/draft', 'GET');
+    waitForE2eApiCall(draftPath, 'GET');
     revealOperationalDrawer();
     canvasSqlDrawerTab('sql').click();
-    cy.contains('label', 'Connection').find('select').select(connection.id);
+    cy.get(connectionSelect).select(connection.id);
     typeSql(sql);
     cy.get(editor).as('drawerSqlEditor', { type: 'static' });
     cy.screenshot('canvas-sql-console', { capture: 'viewport' });
-    cy.get('button[aria-label="Run query"]').click();
+    cy.get(runQueryButton).click();
     waitForE2eApiCall(executionPath, 'POST');
     cy.location('pathname').should('eq', '/canvas');
     inspectCanvasSqlExecution(sql);
@@ -543,13 +347,13 @@ describe('independent SQL worksheet', () => {
   it('clears the Canvas SQL buffer and rows when the active environment changes', () => {
     const sql = 'SELECT 7 AS order_id';
     visitWorksheet('/canvas');
-    waitForE2eApiCall('/workspace/graph/draft', 'GET');
+    waitForE2eApiCall(draftPath, 'GET');
     revealOperationalDrawer();
     canvasSqlDrawerTab('sql').click();
-    cy.contains('label', 'Connection').find('select').select(connection.id);
+    cy.get(connectionSelect).select(connection.id);
     typeSql(sql);
-    cy.get('button[aria-label="Run query"]').click();
-    cy.get('[data-slot="sql-worksheet-results"] tbody').should('contain.text', '7');
+    cy.get(runQueryButton).click();
+    assertReturnedRows();
 
     cy.get('[data-slot="shell-workspace-scope-trigger"]').click();
     cy.get('[data-slot="shell-workspace-scope-selector"]').within(() => {
@@ -564,12 +368,12 @@ describe('independent SQL worksheet', () => {
     cy.get('[data-slot="sql-worksheet-results"] table').should('not.exist');
     canvasSqlDrawerTab('sql').click();
     cy.get(`${editor} .view-lines`).should('not.contain.text', sql);
-    cy.contains('label', 'Connection').find('select').should('have.value', '');
+    cy.get(connectionSelect).should('have.value', '');
   });
 
   it('opens the original SQL activity without a selected Model and runs a dragged object in the same editor', () => {
     visitWorksheet('/canvas');
-    waitForE2eApiCall('/workspace/graph/draft', 'GET');
+    waitForE2eApiCall(draftPath, 'GET');
     cy.get('[data-slot="shell-model-sql-command"]').click();
     cy.location('pathname').should('eq', '/sql');
     cy.get('[data-slot="canvas-model-main-tab"]').should('not.exist');
@@ -580,9 +384,9 @@ describe('independent SQL worksheet', () => {
     expectDisconnectedToolbar();
     verifyNarrowWorksheet();
     verifyExplorerFocus();
-    cy.get('button[aria-label="Run query"]').should('be.disabled');
-    cy.contains('label', 'Connection').find('select').focus().select(connection.id);
-    cy.contains('label', 'Connection').find('select').should('be.focused');
+    cy.get(runQueryButton).should('be.disabled');
+    cy.get(connectionSelect).focus().select(connection.id);
+    cy.get(connectionSelect).should('be.focused');
     cy.get('[data-slot="sql-worksheet-connection"]').should('have.attr', 'data-missing', 'false');
     typeSql('SELECT * FROM ');
     cy.contains('label', 'Schema')
@@ -590,7 +394,7 @@ describe('independent SQL worksheet', () => {
       .select(JSON.stringify(['dvt', 'raw']));
     dragReference(`[data-object-id="${buildRelationalSourceObjectId(locator)}"]`);
     cy.get(`${editor} .view-lines`).should('contain.text', '"raw"."orders"');
-    cy.get('button[aria-label="Run query"]').click();
+    cy.get(runQueryButton).click();
     waitForE2eApiCall(executionPath, 'POST');
     cy.get('[data-slot="sql-worksheet-results"]').should('contain.text', '7');
     cy.screenshot('sql-worksheet-results', { capture: 'fullPage' });
@@ -603,15 +407,15 @@ describe('independent SQL worksheet', () => {
       recoverFile($editor[0]!);
     });
     cy.then(() => {
-      expect(getE2eApiCalls('/workspace/graph/draft', 'PUT')).to.have.length(0);
+      expect(getE2eApiCalls(draftPath, 'PUT')).to.have.length(0);
     });
   });
 
   it('drags an authorized Model SQL projection and requires a neutral explicit conversion destination', () => {
     visitWorksheet();
-    cy.contains('label', 'Connection').find('select').select(connection.id);
+    cy.get(connectionSelect).select(connection.id);
     typeSql('SELECT * FROM ');
-    dragReference('[data-element-id="dvt-transform-1"]');
+    dragReference(nativeModelRow);
     waitForE2eApiCall(
       '/workspace/graph/canvases/main-canvas/transforms/dvt-transform-1/sql',
       'GET'
@@ -627,8 +431,58 @@ describe('independent SQL worksheet', () => {
       cy.contains('Select a project with current dbt file authority.').should('be.visible');
     });
     cy.then(() => {
-      expect(getE2eApiCalls('/workspace/graph/draft', 'PUT')).to.have.length(0);
+      expect(getE2eApiCalls(draftPath, 'PUT')).to.have.length(0);
       expect(getE2eApiCalls(executionPath, 'POST')).to.have.length(0);
+    });
+  });
+});
+
+describe('Canvas SQL model references', () => {
+  it('uses the selected connection when dropping Canvas and dbt Models into the lower editor', () => {
+    const otherConnection = { ...connection, id: 'warehouse-b', name: 'Other warehouse' };
+    prepareWorksheet([connection, otherConnection], true);
+    const { definition } = stubDbtModelPublication({
+      schemaVersion: 'connection-ref.v1',
+      provider: connection.type,
+      connectionId: connection.id,
+    });
+    visitWorksheet('/canvas');
+    waitForE2eApiCall(draftPath, 'GET');
+    revealOperationalDrawer();
+    canvasSqlDrawerTab('sql').click();
+    cy.get(connectionSelect).select(otherConnection.id);
+    dragReference(nativeModelRow);
+    cy.get('[data-slot="sql-worksheet-drawer-console"] [role="alert"]').should(
+      'contain.text',
+      'unavailable for the selected connection'
+    );
+    cy.get(runQueryButton).should('be.disabled');
+
+    cy.get(connectionSelect).select(connection.id);
+    dragReference(nativeModelRow);
+    assertEditorContains('SELECT * FROM (');
+    assertEditorContains('SELECT order_id, total FROM raw.orders');
+    cy.get(connectionSelect).select(otherConnection.id);
+    cy.get(runQueryButton).should('be.disabled');
+    cy.get(connectionSelect).select(connection.id);
+    cy.get(runQueryButton).click();
+    assertReturnedRows();
+
+    canvasSqlDrawerTab('sql').click();
+    replaceNativeEditorText(editor, 'SELECT * FROM ');
+    waitForE2eApiCall('/workspace/dbt/graph', 'GET');
+    dragReference(`[data-element-id="${definition.id}"]`);
+    waitForE2eApiCall('/workspace/dbt/analysis/selected-model', 'GET');
+    assertEditorContains('SELECT client_id FROM raw.client');
+    cy.get(runQueryButton).click();
+    assertReturnedRows();
+    cy.then(() => {
+      expect(getE2eApiCalls(draftPath, 'PUT')).to.have.length(0);
+      const executions = getE2eApiCalls(executionPath, 'POST');
+      expect(executions).to.have.length(2);
+      expect(ExecuteWorkspaceSqlRequestSchema.parse(executions[1]!.body).sql).to.contain(
+        'SELECT client_id FROM raw.client'
+      );
     });
   });
 });

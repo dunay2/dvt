@@ -47,6 +47,7 @@ export type CanvasProjectElementsInput = Readonly<{
   presentation?: CanvasExplorerCatalogPresentation;
   onDragStart?: (id: string, event: DragEvent<HTMLButtonElement>) => void;
   modelCompositionScope?: string;
+  sqlReferenceScopeKey?: string;
   onAddModel?: (opener: HTMLButtonElement) => void;
   onRemoveEmptyModel?: (id: string) => void;
   onImport?: () => void;

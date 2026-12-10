@@ -31,6 +31,16 @@ mounted. Executing selects Results and restoring from
 History or Metrics returns to the console. The laboratory owns its own draft
 and provides the explorer, files and explicit Model conversion actions.
 
+Dragging a published Canvas or dbt model from the Canvas Explorer into the
+lower SQL editor transfers its identity and workspace scope. The existing
+worksheet materializer resolves the model through `ProjectCanvasTransformSql`
+or `AnalyzeSelectedDbtModel` and checks publication provenance against the
+selected PostgreSQL connection. An empty buffer receives a `SELECT` over the
+projection. A populated buffer receives the relation at the cursor. An expired
+scope, unavailable publication or incompatible connection cannot insert SQL.
+Retained references keep their connection binding until their SQL is removed.
+Only the separate Run action invokes `ExecuteWorkspaceSql`.
+
 The laboratory can offer SELECT projections for a standalone relation reference.
 It filters local suggestions and reads named columns through the existing scoped
 `ListWarehouseConnectionSourceObjects` query after the operator opens the picker.

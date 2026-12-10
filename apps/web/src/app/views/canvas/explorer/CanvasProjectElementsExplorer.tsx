@@ -10,6 +10,7 @@ import { CANONICAL_NODE_DRAG_MIME_TYPE } from '../../../types/canonical';
 import { createCanvasDbtModelDefinition } from '../canvasDbtModelReference';
 import { projectCanvasExplorerFileModels, mergeCanvasExplorerModels } from './canvasExplorerItems';
 import { writeCanvasModelCompositionDrag } from '../canvasNodeDropPayload';
+import { writeSqlWorksheetReference } from '../../sql/sqlWorksheet.types';
 
 export function CanvasProjectElementsExplorer({
   ...props
@@ -30,6 +31,7 @@ export function CanvasProjectElementsExplorerView({
   presentation,
   onDragStart,
   modelCompositionScope,
+  sqlReferenceScopeKey,
   onAddModel,
   onRemoveEmptyModel,
   onImport,
@@ -46,12 +48,15 @@ export function CanvasProjectElementsExplorerView({
   const [creationError, setCreationError] = useState(false);
   const { binding, projection, displayProjection, unavailable, loading } = projectContext;
   const currentIds = new Set(items.map((item) => item.id));
+  const fileSqlScope =
+    projection?.executionTarget?.connectionRef == null ? undefined : sqlReferenceScopeKey;
   const models = projectFileExplorerModels({
     enabled,
     projection,
     displayProjection,
     binding,
     canCreateInstances,
+    sqlReferenceScopeKey,
     inspectorTarget,
   });
   function dragModel(id: string, event: DragEvent<HTMLButtonElement>): void {
@@ -65,14 +70,18 @@ export function CanvasProjectElementsExplorerView({
       return;
     }
     try {
-      startFileModelPlacement(
-        projection,
-        model.definitionIdentity.uniqueId,
-        canCreateInstances,
-        event
-      );
-      if (writeCanvasModelCompositionDrag(event.dataTransfer, id, modelCompositionScope))
-        event.dataTransfer.effectAllowed = 'copyLink';
+      event.dataTransfer.effectAllowed = 'copy';
+      if (fileSqlScope != null)
+        writeSqlWorksheetReference(event.dataTransfer, {
+          id,
+          scopeKey: fileSqlScope,
+          kind: 'node',
+        });
+      if (canCreateInstances) {
+        startFileModelPlacement(projection, model.definitionIdentity.uniqueId, event);
+        if (writeCanvasModelCompositionDrag(event.dataTransfer, id, modelCompositionScope))
+          event.dataTransfer.effectAllowed = 'copyLink';
+      }
       setCreationError(false);
     } catch {
       event.preventDefault();
@@ -125,20 +134,18 @@ export function CanvasProjectElementsExplorerView({
 function startFileModelPlacement(
   projection: ReturnType<typeof useWorkspaceDbtProjectContext>['projection'],
   uniqueId: string,
-  enabled: boolean,
   event: DragEvent<HTMLButtonElement>
 ): void {
-  if (!enabled || projection == null) throw new Error('Unavailable model.');
+  if (projection == null) throw new Error('Unavailable model.');
   event.dataTransfer.setData(
     CANONICAL_NODE_DRAG_MIME_TYPE,
     JSON.stringify(createCanvasDbtModelDefinition(projection, uniqueId))
   );
-  event.dataTransfer.effectAllowed = 'copy';
 }
 
 type FileExplorerProjectionContext = Pick<
   CanvasProjectElementsInput,
-  'enabled' | 'canCreateInstances' | 'inspectorTarget'
+  'enabled' | 'canCreateInstances' | 'inspectorTarget' | 'sqlReferenceScopeKey'
 > &
   Pick<
     ReturnType<typeof useWorkspaceDbtProjectContext>,
@@ -156,13 +163,19 @@ function projectFileExplorerModels(context: FileExplorerProjectionContext) {
 
 function projectFileExplorerModel(
   item: ReturnType<typeof projectCanvasExplorerFileModels>[number],
-  { projection, binding, canCreateInstances, inspectorTarget }: FileExplorerProjectionContext
+  {
+    projection,
+    binding,
+    canCreateInstances,
+    inspectorTarget,
+    sqlReferenceScopeKey,
+  }: FileExplorerProjectionContext
 ) {
   // A retained row is presentation only; the current publication still owns placement admission.
-  const canPlace =
-    canCreateInstances === true && projection?.executionTarget?.connectionRef != null;
+  const canDrag = canCreateInstances === true || sqlReferenceScopeKey != null;
+  const draggable = canDrag && projection?.executionTarget?.connectionRef != null;
   const selected = binding != null && isSelectedFileExplorerModel(item, binding, inspectorTarget);
-  return { ...item, selected, draggable: canPlace, disabled: false };
+  return { ...item, selected, draggable, disabled: false };
 }
 
 function ProjectElementsStatus({
