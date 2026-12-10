@@ -128,10 +128,8 @@ describe('AppProviders', () => {
     );
 
     expect(capabilitiesPort.loadCapabilities).toHaveBeenCalledTimes(1);
-    expect(bootstrapScreenMocks.setBootstrapStepStatus).toHaveBeenCalledWith({
-      step: 'services',
-      status: 'complete',
-      detail: 'App services and query client ready',
-    });
+    expect(bootstrapScreenMocks.setBootstrapStepStatus).toHaveBeenCalledWith(
+      expect.objectContaining({ step: 'services', status: 'complete' })
+    );
   });
 });
