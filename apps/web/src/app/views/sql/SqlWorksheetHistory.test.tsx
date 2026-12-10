@@ -83,6 +83,29 @@ it('formats fractional duration with the same localized precision as current res
   expect(within(container).getByText('Ejecutado por principal')).toBeDefined();
 });
 
+it('keeps the existing rows in place while history refreshes', () => {
+  render();
+  const view = within(container);
+  const sql = view.getByText('SELECT 1 AS total');
+
+  render({ loading: true });
+
+  const history = view.getByRole('region', { name: 'Execution history' });
+  expect(history.getAttribute('aria-busy')).toBe('true');
+  expect(view.queryByRole('status')).toBeNull();
+  expect(view.getByText('SELECT 1 AS total')).toBe(sql);
+});
+
+it('shows loading and empty feedback when history has no rows', () => {
+  const view = within(container);
+  render({ executions: [], loading: true });
+  expect(view.getByRole('status').textContent).toBe('Loading…');
+
+  render({ executions: [] });
+  expect(view.queryByRole('status')).toBeNull();
+  expect(view.getByText('No SQL executions have been recorded.')).toBeDefined();
+});
+
 it('keeps pagination explicit while a pending request prevents restoration', () => {
   const more = vi.fn();
   const restore = vi.fn();
