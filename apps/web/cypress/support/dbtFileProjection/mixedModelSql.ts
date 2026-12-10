@@ -221,7 +221,7 @@ function regenerateMixedModelSql(evidence: MixedModelEvidence, seed: string): vo
     expect(result.semanticDocument).to.deep.equal(authority.semanticDocument);
     expect(result.inputAdditions).to.deep.equal([]);
   });
-  cy.get(sqlPanel).find('button').contains('Generate Model').should('be.enabled');
+  cy.contains(`${sqlPanel} button`, 'Generate Model').should('be.enabled');
   assertModelDraftIsDurable();
   readMixedDraft().its('body.record').should('deep.equal', evidence.persistedDraftRecord);
 

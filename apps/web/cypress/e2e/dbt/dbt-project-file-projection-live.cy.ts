@@ -181,6 +181,10 @@ describe('dbt project file projection live vertical', () => {
     });
     readInitialProjectRevision();
     visitProjectCanvas();
+    cy.get(`${modelSelector} [data-slot="graph-node-compact-sources"]`, { timeout: 60_000 })
+      .should('have.attr', 'aria-pressed', 'true')
+      .click()
+      .should('have.attr', 'aria-pressed', 'false');
     assertProjectedResourceCards();
     expectProjectedCardsNotToOverlap();
     assertFileAuthority(observedRequests);
