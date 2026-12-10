@@ -292,8 +292,32 @@ function viewExecutionMetrics(): void {
   const panel = '[data-slot="sql-worksheet-output"][data-panel="metrics"]';
   expectHighlightedOutputTab(panel, 'Metrics');
   cy.get(panel).find('dl').should('contain.text', 'Median duration (completed)125 ms');
-  cy.get(panel).find('ol').should('contain.text', '"raw"."orders"');
+  cy.get(panel)
+    .find('ol')
+    .should('contain.text', '"raw"."orders"')
+    .find('li')
+    .first()
+    .should(($row) => {
+      const row = $row[0]!;
+      const view = row.ownerDocument.defaultView!;
+      const button = row.querySelector('button')!;
+      expect(view.getComputedStyle(row.querySelector('code')!).fontSize).to.equal('10px');
+      expect(row.getBoundingClientRect().height).to.be.at.most(30);
+      expect(button.getBoundingClientRect().height).to.be.at.least(24);
+      expect(view.getComputedStyle(button).borderTopWidth).to.equal('0px');
+    });
   cy.get(panel).screenshot('sql-worksheet-metrics');
+  cy.viewport(760, 720);
+  cy.get(panel)
+    .find('ol')
+    .should(($list) => {
+      const list = $list[0]!;
+      expect(list.scrollWidth).to.be.at.most(list.clientWidth);
+    })
+    .find('button')
+    .first()
+    .should('be.visible');
+  cy.viewport(1280, 800);
 }
 
 function recoverHistory(original: HTMLElement): void {
@@ -421,8 +445,8 @@ function inspectCanvasSqlExecution(sql: string): void {
   cy.press(Cypress.Keyboard.Keys.RIGHT);
   canvasSqlDrawerTab('sql:metrics').should('be.focused').and('have.attr', 'aria-selected', 'true');
   cy.get('[data-slot="sql-worksheet-metrics"] dl').should('contain.text', '125 ms');
-  canvasSqlDrawerTab('sql:history').click();
-  cy.get('[data-slot="sql-worksheet-drawer-output"]').contains('pre', sql).dblclick();
+  cy.get('[data-slot="sql-worksheet-metrics"] li button').first().focus().should('be.focused');
+  pressNativeKey('Enter');
   waitForE2eApiCall(`${executionPath}/${executionId}`, 'GET');
   canvasSqlDrawerTab('sql').should('have.attr', 'aria-selected', 'true');
   assertEditorContains(sql);
