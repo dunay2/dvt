@@ -88,7 +88,7 @@ export function SqlWorksheetDrawerConsole({
         sql={state.sql}
         onChange={worksheet.setSql}
         onRun={run}
-        onReference={insert}
+        onReference={(reference) => void insert(reference)}
         copy={copy}
       />
     </div>
