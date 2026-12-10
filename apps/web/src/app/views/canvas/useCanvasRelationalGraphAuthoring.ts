@@ -6,6 +6,7 @@ import { useCanvasStagedOperationSession } from './useCanvasStagedOperationSessi
 import { useCanvasStagedOperationConfiguration } from './useCanvasStagedOperationConfiguration';
 import { createCanvasCanonicalGraphEditingCommands } from './canvasCanonicalGraphEditingCommand';
 import { createCanvasRelationalOutputActions } from './canvasRelationalOutputActions';
+import type { CanvasStagedInputTarget } from './canvasStagedOperationActions';
 
 type DraftState = ReturnType<typeof useCanvasRelationalTreeDraftState>;
 
@@ -78,7 +79,12 @@ export function useCanvasRelationalGraphAuthoring(
         occurrences.clearSelection();
         staged.select(id);
       },
-      connect: (id: string, port: number, relationId: string) => {
+      connect: (id: string, port: CanvasStagedInputTarget, relationId: string) => {
+        if (port === 'join-body') {
+          const accepted = staged.connect(id, port, relationId);
+          if (accepted) occurrences.clearSelection();
+          return accepted;
+        }
         occurrences.clearSelection();
         if (state.stagedOperations.some((operation) => operation.id === id))
           staged.connect(id, port, relationId);

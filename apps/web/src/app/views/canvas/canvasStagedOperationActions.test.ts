@@ -61,6 +61,35 @@ describe('staged operation commands', () => {
     expect(state.operations[0]?.inputs).toEqual(['left', 'right']);
   });
 
+  it('fills only the first free JOIN input on a card drop', () => {
+    const state = {
+      operations: [
+        { id: 'join', operation: 'left_join', inputs: [null, null] },
+      ] satisfies readonly CanvasStagedOperation[],
+    };
+    expect(actionsFor(state).connect('join', 'join-body', 'left')).toBe(true);
+    expect(state.operations[0]?.inputs).toEqual(['left', null]);
+    expect(actionsFor(state).connect('join', 'join-body', 'right')).toBe(true);
+    expect(actionsFor(state).connect('join', 'join-body', 'first')).toBe(false);
+    expect(state.operations[0]?.inputs).toEqual(['left', 'right']);
+  });
+
+  it('refuses body drops when the producer already has a consumer', () => {
+    const state = {
+      operations: [
+        { id: 'join', operation: 'inner_join', inputs: [null, 'right'] },
+      ] satisfies readonly CanvasStagedOperation[],
+      consumedProducerIds: ['left'],
+    };
+    const initial = state.operations;
+    expect(actionsFor(state).connect('join', 'join-body', 'left')).toBe(false);
+    expect(actionsFor(state).connect('join', 'join-body', 'right')).toBe(false);
+    expect(state.operations).toBe(initial);
+    state.consumedProducerIds = [];
+    expect(actionsFor(state).connect('join', 'join-body', 'left')).toBe(true);
+    expect(state.operations[0]?.inputs).toEqual(['left', 'right']);
+  });
+
   it('requires separate instances for the two JOIN ports', () => {
     const state = {
       operations: [

@@ -15,8 +15,33 @@ import {
 } from './canvasStagedOperationDocument';
 import { encodeDvtSubstraitSemanticDocument } from './canvasDvtSubstraitSemanticDocument';
 import { indexSubstraitRelations } from '@dvt/substrait-analysis';
-import { admitCanvasStagedConnection } from './canvasStagedConnectionAdmission';
+import {
+  admitCanvasStagedConnection,
+  type CanvasStagedConnectionScope,
+} from './canvasStagedConnectionAdmission';
 import { invalidateCanvasOperationConsumers } from './canvasRetainedOperationConfiguration';
+
+export type CanvasStagedInputTarget = number | 'join-body';
+
+type StagedConnectionSnapshot = CanvasStagedConnectionScope &
+  Readonly<{ operations: readonly CanvasStagedOperation[] }>;
+
+type ConnectionEnds = Readonly<{ id: string; relationId: string }>;
+
+function resolveJoinBodyPort(
+  snapshot: StagedConnectionSnapshot,
+  { id, relationId }: ConnectionEnds
+): number | null {
+  const { operations } = snapshot;
+  const target = operations.find((operation) => operation.id === id);
+  if (target == null) return null;
+  const { operator } = readCanvasStagedCompositionSignature(target.operation);
+  if (operator !== 'join' && operator !== 'cross') return null;
+  const port = target.inputs.indexOf(null);
+  return admitCanvasStagedConnection(snapshot, operations, id, port, relationId) == null
+    ? null
+    : port;
+}
 
 export function createCanvasStagedOperationActions(
   args: Readonly<{
@@ -33,6 +58,21 @@ export function createCanvasStagedOperationActions(
     configure?: (operation: CanvasStagedOperation) => CanvasStagedOperation;
   }>
 ) {
+  const connectPort = ({ id, relationId }: ConnectionEnds, port: number) => {
+    if (!args.editable) return;
+    args.setOperations((current) => {
+      const target = admitCanvasStagedConnection(args, current, id, port, relationId);
+      if (target == null) return current;
+      const connected = connectCanvasStagedOperation(target, port, relationId);
+      if (connected === target) return current;
+      const configured = current.map((operation) => {
+        if (operation !== target) return operation;
+        return args.configure?.(connected) ?? connected;
+      });
+      return invalidateCanvasOperationConsumers(configured, new Set([id]));
+    });
+    args.setSelectedId(id);
+  };
   return {
     operations: args.operations,
     selectedId: args.selectedId,
@@ -48,20 +88,13 @@ export function createCanvasStagedOperationActions(
       args.setSelectedId(id);
     },
     clearSelection: () => args.setSelectedId(null),
-    connect: (id: string, port: number, relationId: string) => {
-      if (!args.editable) return;
-      args.setOperations((current) => {
-        const target = admitCanvasStagedConnection(args, current, id, port, relationId);
-        if (target == null) return current;
-        const connected = connectCanvasStagedOperation(target, port, relationId);
-        if (connected === target) return current;
-        const configured = current.map((operation) => {
-          if (operation !== target) return operation;
-          return args.configure?.(connected) ?? connected;
-        });
-        return invalidateCanvasOperationConsumers(configured, new Set([id]));
-      });
-      args.setSelectedId(id);
+    connect: (id: string, input: CanvasStagedInputTarget, relationId: string): boolean | void => {
+      const ends = { id, relationId };
+      if (input !== 'join-body') return connectPort(ends, input);
+      const port = resolveJoinBodyPort(args, ends);
+      if (port == null) return false;
+      connectPort(ends, port);
+      return true;
     },
     disconnect: (id: string, port: number) => {
       if (!args.editable) return;

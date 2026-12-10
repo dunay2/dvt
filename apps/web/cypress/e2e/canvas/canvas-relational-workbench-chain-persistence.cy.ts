@@ -15,12 +15,15 @@ import {
   openWorkbenchModel,
   previewWorkbenchModel,
   dragWorkbenchSource,
+  revealWorkbenchCard,
 } from '../../support/relationalWorkbench/navigation';
+import { workbenchOperation } from '../../support/relationalWorkbench/operationMenu';
 import {
   semanticWrites,
   semanticDocumentFromWrite,
 } from '../../support/relationalWorkbench/persistence';
 import { stubSavedWorkbenchSample } from '../../support/relationalWorkbench/persistence';
+import { moveWorkbenchCard } from '../../support/relationalWorkbench/pointer';
 import { savedOutputs } from '../../support/relationalWorkbench/savedOutputs';
 import { stubWorkbenchScenario } from '../../support/relationalWorkbench/scenario';
 
@@ -29,6 +32,44 @@ describe('Workbench chain-persistence', () => {
     stubWorkbenchScenario('pending-chain');
     stubSavedWorkbenchSample();
   });
+
+  it('connects detached cards by dropping onto the JOIN body', () => {
+    cy.viewport(1280, 800);
+    visitWorkbenchCanvas('es');
+    openWorkbenchModel('join-transform');
+    for (const [index, source] of ['customers', 'orders'].entries()) {
+      dragWorkbenchSource(source, { x: 85, y: 80 + index * 110 });
+    }
+    workbenchOperation('inner_join').click();
+    const join = '[data-slot="canvas-relational-tree-node"][data-presentation="inner_join"]';
+    const edges = '[data-slot="canvas-relational-pending-edge"]';
+    for (const [port, name] of ['customers', 'orders'].entries()) {
+      const read = '[data-slot="canvas-relational-tree-node"][data-operator="read"]';
+      cy.contains(read, name).should('be.visible').as('detached', { type: 'static' });
+      revealWorkbenchCard('@detached');
+      cy.get(join)
+        .should('be.visible')
+        .then(([$join]) => {
+          cy.get('@detached').then(([$source]) => {
+            const from = $source.getBoundingClientRect();
+            const to = $join!.getBoundingClientRect();
+            moveWorkbenchCard(
+              '@detached',
+              to.left + to.width / 2 - (from.left + from.width / 2),
+              to.top + to.height / 2 - (from.top + from.height / 2),
+              (card) => expect(card.dataset.dragging).to.equal('true')
+            );
+          });
+        });
+      cy.get(`${edges}[data-port="${port}"]`).should('exist');
+    }
+    cy.get(edges).should('have.length', 2);
+    cy.get('[data-slot="canvas-staged-operation-inspector"]').should('contain.text', 'customer_id');
+    cy.get('[data-slot="canvas-relational-tree-cancel"]').click();
+    cy.get(edges).should('not.exist');
+    cy.wrap(null).should(() => expect(semanticWrites('join-transform')).to.have.length(0));
+  });
+
   for (const change of ['reorder', 'rename'] as const) {
     it(`preserves a saved pending Read or explicitly rejects incompatible provenance (${change})`, () => {
       cy.viewport(1440, 900);
