@@ -65,6 +65,8 @@ describe('Workbench chain-persistence', () => {
     }
     cy.get(edges).should('have.length', 2);
     cy.get('[data-slot="canvas-staged-operation-inspector"]').should('contain.text', 'customer_id');
+    cy.get('[data-slot="canvas-relational-tree-cancel"]').click();
+    cy.get(edges).should('not.exist');
     cy.wrap(null).should(() => expect(semanticWrites('join-transform')).to.have.length(0));
   });
 
