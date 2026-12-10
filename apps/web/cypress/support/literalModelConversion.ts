@@ -183,7 +183,8 @@ function assertLiteralModelSaved(state: { proposal?: WorksheetCanvasModelProposa
 }
 
 function reopenLiteralModel(state: { proposal?: WorksheetCanvasModelProposal }): void {
-  cy.get('body').type('{esc}');
+  cy.press(Cypress.Keyboard.Keys.ESC);
+  cy.get('[role="dialog"]').should('not.exist');
   cy.get('#shell-canvas-navigation').click();
   cy.location('pathname').should('eq', '/canvas');
   cy.on('window:before:load', installE2eApiFetchStub);

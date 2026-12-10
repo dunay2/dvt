@@ -227,8 +227,25 @@ function dragReference(source: string): void {
 
 function recoverHistory(original: HTMLElement): void {
   cy.contains('button', 'Execution history').first().click();
-  cy.get('ol').should('contain.text', '"raw"."orders"');
-  cy.contains('button', 'Restore SQL').click();
+  const panel = '[data-slot="sql-worksheet-output"][data-panel="history"]';
+  cy.get(panel).find('ol').should('contain.text', '"raw"."orders"');
+  cy.get(panel).should(($panel) => {
+    const output = $panel[0]!;
+    const tab = output.querySelector('button[aria-pressed="true"]')!;
+    const view = output.ownerDocument.defaultView!;
+    expect(view.getComputedStyle(tab).fontSize).to.equal('11px');
+    expect(output.getBoundingClientRect().height).to.be.lessThan(120);
+    expect(output.querySelector('li')!.getBoundingClientRect().height).to.be.lessThan(60);
+  });
+  cy.get(panel).screenshot('compact-sql-history');
+  cy.then(() => {
+    const historyReads = getE2eApiCalls(executionPath, 'GET').length;
+    cy.get(panel).find('button[aria-label="Refresh history"]').click();
+    cy.wrap(null).should(() => {
+      expect(getE2eApiCalls(executionPath, 'GET')).to.have.length(historyReads + 1);
+    });
+  });
+  cy.get(panel).contains('button', 'Restore SQL').click();
   waitForE2eApiCall(`${executionPath}/${executionId}`, 'GET');
   cy.get(editor).should(($current) => {
     expect($current[0]).to.equal(original);

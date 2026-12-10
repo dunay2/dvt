@@ -3,7 +3,7 @@ import type { WorkspaceSqlExecution } from '@dvt/contracts';
 import { Button } from '../../components/ui/button';
 import type { SqlWorksheetCopy } from './sqlWorksheetCopy';
 import { formatSqlWorksheetDuration } from './sqlWorksheetCopy';
-import styles from './SqlWorksheet.module.css';
+import styles from './SqlWorksheetOutput.module.css';
 
 export function SqlWorksheetHistory({
   executions,
@@ -12,7 +12,6 @@ export function SqlWorksheetHistory({
   busy,
   canView,
   hasMore,
-  onRetry,
   onMore,
   onRestore,
   copy,
@@ -24,7 +23,6 @@ export function SqlWorksheetHistory({
   busy: boolean;
   canView: boolean;
   hasMore: boolean;
-  onRetry: () => void;
   onMore: () => void;
   onRestore: (executionId: string) => void;
   copy: SqlWorksheetCopy;
@@ -33,11 +31,6 @@ export function SqlWorksheetHistory({
   if (!canView) return <p className={styles.message}>{copy.historyDenied}</p>;
   return (
     <section className={styles.history} aria-label={copy.history} aria-busy={loading}>
-      <div className={styles.panelActions}>
-        <Button size="sm" variant="ghost" onClick={onRetry} disabled={loading}>
-          {copy.refreshHistory}
-        </Button>
-      </div>
       {error ? (
         <p role="alert" className={styles.error}>
           {copy.historyError}
@@ -64,6 +57,7 @@ export function SqlWorksheetHistory({
                 {new Date(execution.startedAt).toLocaleString(locale)}
               </time>
               <Button
+                className={styles.control}
                 size="sm"
                 variant="outline"
                 disabled={busy}
@@ -78,9 +72,17 @@ export function SqlWorksheetHistory({
         ))}
       </ol>
       {hasMore ? (
-        <Button size="sm" variant="outline" onClick={onMore} disabled={loading}>
-          {copy.loadMore}
-        </Button>
+        <div className={styles.historyPagination}>
+          <Button
+            className={styles.control}
+            size="sm"
+            variant="outline"
+            onClick={onMore}
+            disabled={loading}
+          >
+            {copy.loadMore}
+          </Button>
+        </div>
       ) : null}
     </section>
   );

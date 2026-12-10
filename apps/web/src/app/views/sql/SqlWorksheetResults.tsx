@@ -4,7 +4,7 @@ import { OperationalDrawerDataTable } from '../../components/shell/OperationalDr
 import type { SqlWorksheetFailure } from '../../ports/sqlWorksheet';
 import type { SqlWorksheetCopy } from './sqlWorksheetCopy';
 import { formatSqlWorksheetDuration } from './sqlWorksheetCopy';
-import styles from './SqlWorksheet.module.css';
+import styles from './SqlWorksheetOutput.module.css';
 
 function SqlWorksheetExecutionFacts({
   execution,
