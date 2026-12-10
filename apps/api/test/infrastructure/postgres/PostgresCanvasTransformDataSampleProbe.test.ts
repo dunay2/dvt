@@ -117,6 +117,24 @@ describe('PostgresCanvasTransformDataSampleProbe', () => {
     expect(query.mock.calls.filter(([sql]) => sql.startsWith('select * from ('))).toHaveLength(0);
   });
 
+  it.each([
+    ['populate_joinrel_with_paths', 'full_join_predicate_unsupported'],
+    ['another_feature', 'query_failed'],
+  ])('classifies the PostgreSQL 0A000 from %s as %s', async (routine, reason) => {
+    const { probe, query } = harness();
+    const cause = new DatabaseError('provider detail', 0, 'error');
+    Object.assign(cause, { code: '0A000', file: 'joinrels.c', routine });
+    query.mockRejectedValueOnce(cause);
+    await expect(
+      probe.previewTransformRows({
+        type: 'postgres',
+        credentialRef: 'postgres:local',
+        sql: 'select 1',
+        limit: 1,
+      })
+    ).rejects.toMatchObject({ reason, sqlState: '0A000' });
+  });
+
   it.each([0, 0.1, '3 rows', Number.MAX_SAFE_INTEGER])(
     'rejects invalid limits before connecting: %j',
     async (limit) => {

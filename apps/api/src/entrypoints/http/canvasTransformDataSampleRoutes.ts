@@ -91,6 +91,16 @@ export function registerCanvasTransformDataSampleRoutes(
           return;
         }
         if (error instanceof CanvasTransformDataSampleUnavailableError) {
+          if (error.reason === 'full_join_predicate_unsupported') {
+            reply.code(422).send({
+              error: {
+                type: 'unprocessable_entity',
+                reason: HTTP_ERROR_REASON.transformDataSampleFullJoinPredicateUnsupported,
+                details: { sqlState: error.sqlState },
+              },
+            });
+            return;
+          }
           if (error.reason === 'canvas_changed') {
             reply.code(409).send({
               error: { type: 'conflict', reason: HTTP_ERROR_REASON.transformDataSampleStale },

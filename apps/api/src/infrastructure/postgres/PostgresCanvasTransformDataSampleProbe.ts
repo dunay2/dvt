@@ -63,11 +63,19 @@ export class PostgresCanvasTransformDataSampleProbe implements ICanvasTransformD
 
 function sampleError(cause: unknown): CanvasTransformDataSampleUnavailableError {
   if (cause instanceof CanvasTransformDataSampleUnavailableError) return cause;
-  const sqlState = cause instanceof DatabaseError ? cause.code : undefined;
+  if (!(cause instanceof DatabaseError))
+    return new CanvasTransformDataSampleUnavailableError('query_failed', { cause });
+  const reason = isUnsupportedFullJoin(cause) ? 'full_join_predicate_unsupported' : 'query_failed';
+  const sqlState = cause.code;
   return new CanvasTransformDataSampleUnavailableError(
-    'query_failed',
-    sqlState === undefined ? { cause } : { cause, sqlState }
+    reason,
+    sqlState == null ? { cause } : { cause, sqlState }
   );
+}
+
+function isUnsupportedFullJoin(cause: DatabaseError): boolean {
+  if (cause.code !== '0A000') return false;
+  return cause.file === 'joinrels.c' && cause.routine === 'populate_joinrel_with_paths';
 }
 
 function requirePostgresSample(input: CanvasTransformDataSampleProbeInput): void {

@@ -95,6 +95,7 @@ describe('canonical relation tree projection', () => {
         scalarFieldCount: build === withScalarOutput ? 1 : 0,
         windowFieldCount: build === withWindowOutput ? 1 : 0,
       });
+      expect(root.operation).toBe(build === withWindowOutput ? 'window' : 'field_transform');
       expect(indexed.index.relations.size).toBe(3);
       expect(document).toEqual(before);
     }

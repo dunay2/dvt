@@ -77,6 +77,32 @@ function buildApp(): Readonly<{
 }
 
 describe('canvasTransformDataSampleRoutes', () => {
+  it('returns a public FULL JOIN reason and SQLSTATE without the database error text', async () => {
+    const { app, execute } = buildApp();
+    execute.mockRejectedValue(
+      new CanvasTransformDataSampleUnavailableError('full_join_predicate_unsupported', {
+        sqlState: '0A000',
+        cause: new Error('private database error'),
+      })
+    );
+    try {
+      const response = await app.inject({
+        method: 'GET',
+        url: `/workspace/graph/canvases/canvas-orders/transforms/transform-orders/data-sample?${SCOPE_QUERY}`,
+      });
+      expect(response.statusCode).toBe(422);
+      expect(response.json()).toEqual({
+        error: {
+          type: 'unprocessable_entity',
+          reason: 'transform_data_sample_full_join_predicate_unsupported',
+          details: { sqlState: '0A000' },
+        },
+      });
+    } finally {
+      await app.close();
+    }
+  });
+
   it('preserves the outside-plan reason without exposing diagnostic prose', async () => {
     const { app, execute } = buildApp();
     execute.mockRejectedValue(

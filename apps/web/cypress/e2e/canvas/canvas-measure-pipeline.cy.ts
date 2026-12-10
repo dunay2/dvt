@@ -33,8 +33,10 @@ import {
 import { stubWorkbenchScenario } from '../../support/relationalWorkbench/scenario';
 
 function inspectSavedWindow(relationId: string, language: 'en' | 'es'): void {
-  revealWorkbenchCard(`[data-operator="project"][data-relation-id="${relationId}"]`);
-  cy.get(`[data-operator="project"][data-relation-id="${relationId}"]`).rightclick();
+  const card = `[data-operator="project"][data-presentation="window"][data-relation-id="${relationId}"]`;
+  revealWorkbenchCard(card);
+  cy.get(card).should('contain.text', resolveCanvasViewCopy(language).operationWindowLabel);
+  cy.get(card).rightclick();
   activateMenu('canvas-relational-edit-operation');
   cy.get('[data-canvas-inspector="true"]')
     .filter(':visible')
