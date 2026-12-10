@@ -69,13 +69,17 @@ function assertOutputNames(selected: readonly SqlTargetSelection[]): void {
 export function selectSourceTargets(
   state: SqlCompilationState,
   scope: SqlScope,
-  targets: unknown
+  targets: unknown,
+  computed?: ReadonlyMap<number, SqlTargetSelection>
 ): readonly SqlTargetSelection[] {
   const names = sourceNameScope(state, scope);
-  const selected = sqlList(targets).flatMap((target) => {
+  const selected = sqlList(targets).flatMap((target, index) => {
     const item = sqlObject(sqlObject(target)['ResTarget']);
     if (sqlList(item['indirection']).length > 0)
       sourceError('unsupported_sql', 'Target indirection is outside the source profile.', item);
+    const derived = computed?.get(index);
+    if (derived != null)
+      return [{ ordinal: derived.ordinal, name: readOutputAlias(item) ?? derived.name }];
     const node = sqlObject(item['val']);
     const star = readStarTarget(node);
     if (star != null) return selectStarTarget(state, names, item, star);

@@ -14,6 +14,7 @@ import { deriveSubstraitSchemas, type SubstraitDocument } from '@dvt/substrait-a
 
 import type { PostgresAstNode } from '../postgresAst.js';
 
+import { computeSourceTargets } from './computedTargets.js';
 import {
   appendSourceRelation,
   createSqlCompilationState,
@@ -62,7 +63,7 @@ const selectFields = new Set([
 function admitSelectClauses(select: PostgresAstNode): void {
   const rejected = [
     Object.keys(select).some((key) => !selectFields.has(key)),
-    ['distinctClause', 'groupClause', 'windowClause', 'valuesLists', 'lockingClause'].some(
+    ['distinctClause', 'groupClause', 'valuesLists', 'lockingClause'].some(
       (key) => sqlList(select[key]).length > 0
     ),
     ['intoClause', 'havingClause', 'withClause', 'larg', 'rarg'].some((key) => select[key] != null),
@@ -148,8 +149,14 @@ function compileSelect(state: SqlCompilationState, node: PostgresAstNode, depth:
       }),
     };
   }
-  const selected = selectSourceTargets(state, scope, select['targetList']);
-  scope = orderSqlSource(state, scope, selected, select['sortClause']);
+  const prepared = computeSourceTargets(state, scope, select);
+  const selected = selectSourceTargets(
+    state,
+    prepared.scope,
+    select['targetList'],
+    prepared.computed
+  );
+  scope = orderSqlSource(state, prepared.scope, selected, select['sortClause']);
   scope = projectSourceTargets(state, scope, selected);
   return fetchSqlSource(state, scope, select['limitOffset'], select['limitCount']);
 }
