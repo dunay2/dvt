@@ -82,6 +82,7 @@ function buildCanvasExecutionViewModel(args: CanvasControllerViewModelArgs) {
     canPlanGraph: executionActions.canPlanGraph,
     canStartRun: executionActions.canStartRun,
     planRunReadiness: executionActions.planRunReadiness,
+    runSubmission: executionActions.runSubmission,
     latestPreviewOutcome: executionActions.latestPreviewOutcome,
     isCurrentPlanStale: executionActions.isCurrentPlanStale,
     planModalOpen: executionActions.planModalOpen,

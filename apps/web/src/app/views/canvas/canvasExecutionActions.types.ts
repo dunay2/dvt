@@ -57,10 +57,16 @@ export type UseCanvasExecutionActionsResult = {
   canStartRun: boolean;
   isCurrentPlanStale: boolean;
   planRunReadiness: PlanRunReadinessReadModel;
+  runSubmission: CanvasRunSubmission | null;
   latestPreviewOutcome: PlanPreviewOutcome | null;
   handlePreviewExecutionPlan: () => Promise<void>;
   handleStartRun: () => Promise<void>;
 };
+
+export type CanvasRunSubmission = Readonly<{
+  status: 'pending' | 'rejected';
+  message: string;
+}>;
 
 export type CanvasPreviewAttempt = Readonly<{
   draftSignature: string;

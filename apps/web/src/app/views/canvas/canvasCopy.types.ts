@@ -319,6 +319,7 @@ export type CanvasViewCopy = {
   readonly planPreviewDecisionOutsideClosureReason: string;
   readonly planPreviewDecisionBoundedSelectionReason: string;
   readonly runStartedMessage: string;
+  readonly runStartingMessage: string;
   readonly planStatusRunAuthorizationDeniedMessage: string;
   readonly planStatusDraftSavingMessage: string;
   readonly planStatusDraftUnavailableMessage: string;

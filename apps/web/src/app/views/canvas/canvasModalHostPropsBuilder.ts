@@ -18,6 +18,7 @@ type CanvasModalHostBuilderSource = Readonly<
     | 'latestPreviewOutcome'
     | 'canStartRun'
     | 'planRunReadiness'
+    | 'runSubmission'
     | 'handleStartRun'
     | 'handleInspectNode'
     | 'inspectorGraphNodes'
@@ -51,6 +52,7 @@ export function buildCanvasModalHostProps(
       outcome: controller.latestPreviewOutcome,
       canStartRun: controller.canStartRun,
       startRunMessage: controller.planRunReadiness.summary,
+      runSubmission: controller.runSubmission,
       repair: materializationRepair(controller),
       onClose: () => controller.setPlanModalOpen(false),
       onStartRun: () => {
