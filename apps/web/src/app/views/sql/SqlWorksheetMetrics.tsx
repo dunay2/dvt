@@ -55,13 +55,15 @@ function SqlWorksheetMetricSummary({
         {slowest.map((execution) => (
           <li key={execution.executionId}>
             <code title={execution.sql}>{execution.sql}</code>
-            <span className={styles.connection}>{execution.connectionName}</span>
+            <span className={styles.connection} title={execution.connectionName}>
+              {execution.connectionName}
+            </span>
             <meter aria-hidden="true" min={0} max={maximumMs || 1} value={execution.durationMs} />
             <span className={styles.duration}>{formatDuration(execution.durationMs)}</span>
             <Button
-              className={outputStyles.control}
+              className={styles.restore}
               size="sm"
-              variant="outline"
+              variant="ghost"
               disabled={busy}
               onClick={() => onRestore(execution.executionId)}
               aria-label={`${copy.restore}: ${execution.executionId}`}
