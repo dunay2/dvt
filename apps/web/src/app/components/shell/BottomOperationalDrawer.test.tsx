@@ -6,7 +6,7 @@ import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { AppServicesProvider } from '../../services/AppServicesContext';
+import { AppServicesProvider, useShellFeedback } from '../../services/AppServicesContext';
 import type { RunEventFeedHealthModel } from '../../services/runs/runEventFeedHealthModel';
 import {
   APPLICATION_LANGUAGE_STORAGE_KEY,
@@ -45,6 +45,15 @@ vi.mock('../console/XtermConsole', () => ({
 function LogWorkspace(): React.JSX.Element {
   const language = useApplicationLanguageStore((state) => state.language);
   return <ShellOperationalWorkspace view="log" copy={resolveShellTopBarCopy(language)} />;
+}
+
+function ReportWorkspaceNotice(): React.JSX.Element {
+  const feedback = useShellFeedback();
+  return (
+    <button type="button" onClick={() => feedback.success('Canvas opened')}>
+      Publish Canvas notice
+    </button>
+  );
 }
 
 describe('Operational surfaces', () => {
@@ -167,7 +176,7 @@ describe('Operational surfaces', () => {
     ).toBe('Reintentar eventos');
   });
 
-  it('renders the terminal when the stream is ready', async () => {
+  it('keeps shell feedback visible alongside live run events', async () => {
     liveLogStreamState.lines = ['step: started', 'step: finished'];
     liveLogStreamState.runId = 'run-42';
     liveLogStreamState.health = { state: 'live', events: [], canRetry: false };
@@ -175,11 +184,18 @@ describe('Operational surfaces', () => {
     await act(async () => {
       root.render(
         <AppServicesProvider overrides={createAppServicesTestOverrides()}>
+          <ReportWorkspaceNotice />
           <LogWorkspace />
         </AppServicesProvider>
       );
     });
 
+    act(() => {
+      fireEvent.click(container.querySelector('button')!);
+    });
+    expect(container.querySelector('[data-slot="shell-feedback-history"]')?.textContent).toContain(
+      'Canvas opened'
+    );
     expect(document.body.querySelector('[data-slot="shell-operational-log-stream"]')).toBeTruthy();
     expect(
       document.body.querySelector('[data-slot="shell-operational-log-stream"]')?.className

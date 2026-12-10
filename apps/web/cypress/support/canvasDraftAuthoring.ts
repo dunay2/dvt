@@ -132,7 +132,7 @@ export function stubFailingCanvasDraftSave(
 }
 
 export function stubStatefulCanvasDraftAuthoring(
-  options: StubCanvasDraftReadOptions = {},
+  options: StubCanvasDraftReadOptions & { rejectSave?: () => boolean } = {},
   scope: E2eWorkspaceSession = E2E_WORKSPACE_SESSION
 ): CanvasAuthoringDraft {
   let revision = 'rev-e2e-graph-ready';
@@ -165,6 +165,7 @@ export function stubStatefulCanvasDraftAuthoring(
       expectedRevision: revision,
     });
     expect(saveRequest.scope).to.deep.equal(scope);
+    if (options.rejectSave?.()) return { statusCode: 500, body: { error: 'Draft save failed' } };
 
     draft = saveRequest.draft;
     revision = `rev-e2e-graph-ready-${++savedRevision}`;
