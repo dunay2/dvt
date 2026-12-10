@@ -260,6 +260,9 @@ function inspectCanvasSqlExecution(sql: string): void {
   waitForE2eApiCall(`${executionPath}/${executionId}`, 'GET');
   canvasSqlDrawerTab('sql').should('have.attr', 'aria-selected', 'true');
   assertEditorContains(sql);
+  cy.then(() => {
+    expect(getE2eApiCalls(executionPath, 'GET')).to.have.length(1);
+  });
 
   replaceNativeEditorText(editor, 'SELECT 42 AS draft');
   assertEditorContains('SELECT 42 AS draft');
@@ -268,7 +271,6 @@ function inspectCanvasSqlExecution(sql: string): void {
   canvasSqlDrawerTab('sql').should('have.attr', 'aria-selected', 'true');
   assertEditorContains(sql);
   cy.then(() => {
-    expect(getE2eApiCalls(executionPath, 'GET')).to.have.length(1);
     expect(getE2eApiCalls(`${executionPath}/${executionId}`, 'GET')).to.have.length(2);
     expect(getE2eApiCalls(executionPath, 'POST')).to.have.length(1);
     expect(getE2eApiCalls(draftPath, 'PUT')).to.have.length(0);
