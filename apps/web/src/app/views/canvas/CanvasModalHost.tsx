@@ -14,7 +14,8 @@ export default function CanvasModalHost({ planPreview }: CanvasModalHostProps) {
       outcome={planPreview.outcome}
       messages={canvasViewCopy}
       startRunDisabled={!planPreview.canStartRun}
-      startRunMessage={planPreview.startRunMessage}
+      startRunMessage={planPreview.runSubmission?.message ?? planPreview.startRunMessage}
+      startRunStatus={planPreview.runSubmission?.status}
       onStartRun={planPreview.onStartRun}
       repair={planPreview.repair}
     />

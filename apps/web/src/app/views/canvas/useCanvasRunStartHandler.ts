@@ -1,8 +1,10 @@
 /** Start an admitted Run and delegate its operational reveal to the existing layout owner. */
-import { useCallback } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 
 import { canvasViewCopy } from './copy';
 import type {
+  CanvasRunStartFailure,
+  CanvasRunSubmission,
   SetPlanModalOpen,
   UseCanvasExecutionActionsParams,
 } from './canvasExecutionActions.types';
@@ -16,6 +18,7 @@ type UseCanvasRunStartHandlerArgs = Pick<
 > & {
   observeReadiness: () => PlanRunReadinessEvaluation;
   setPlanModalOpen: SetPlanModalOpen;
+  scopeKey: string;
 };
 
 export function useCanvasRunStartHandler({
@@ -26,33 +29,64 @@ export function useCanvasRunStartHandler({
   showBottomDrawer,
   setPlanModalOpen,
   shellFeedback,
-}: UseCanvasRunStartHandlerArgs): () => Promise<void> {
-  return useCallback(async () => {
+  scopeKey,
+}: UseCanvasRunStartHandlerArgs) {
+  const lifecycle = useRef<symbol | null>(null);
+  const inFlight = useRef<symbol | null>(null);
+  const [submission, setSubmission] = useState<(CanvasRunSubmission & { scopeKey: string }) | null>(
+    null
+  );
+  useLayoutEffect(() => {
+    lifecycle.current = Symbol();
+    return () => {
+      lifecycle.current = null;
+    };
+  }, [scopeKey]);
+
+  function showFailure(failure: CanvasRunStartFailure) {
+    const rejection = presentCanvasRunStartFailure(failure);
+    shellFeedback.error(rejection.message);
+    if (failure.kind === 'submission') {
+      setSubmission({ scopeKey, status: 'rejected', message: rejection.message });
+      return;
+    }
+    setSubmission(null);
+    setPlanModalOpen(rejection.shouldOpenPlanModal);
+  }
+
+  async function handleStartRun() {
+    const origin = lifecycle.current;
+    if (origin == null || inFlight.current != null) return;
+    inFlight.current = origin;
+    setSubmission({ scopeKey, status: 'pending', message: canvasViewCopy.runStartingMessage });
     const result = await executeCanvasRunStartAction({
       observeReadiness,
       runsService,
       sessionContext,
     });
 
-    if (!result.ok) {
-      const rejection = presentCanvasRunStartFailure(result.failure);
-      shellFeedback.error(rejection.message);
-      setPlanModalOpen(rejection.shouldOpenPlanModal);
+    inFlight.current = null;
+    if (lifecycle.current !== origin) {
+      if (lifecycle.current != null) setSubmission(null);
       return;
     }
 
+    if (!result.ok) {
+      showFailure(result.failure);
+      return;
+    }
+
+    setSubmission(null);
     setPlanModalOpen(false);
     showBottomDrawer();
 
     shellFeedback.success(canvasViewCopy.runStartedMessage);
     onRunStarted(result.runId);
-  }, [
-    observeReadiness,
-    onRunStarted,
-    runsService,
-    sessionContext,
-    showBottomDrawer,
-    setPlanModalOpen,
-    shellFeedback,
-  ]);
+  }
+
+  return {
+    handleStartRun,
+    isRunPending: submission?.status === 'pending',
+    runSubmission: submission?.scopeKey === scopeKey ? submission : null,
+  };
 }

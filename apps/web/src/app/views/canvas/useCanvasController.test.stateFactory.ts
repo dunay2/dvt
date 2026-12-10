@@ -136,6 +136,7 @@ function buildDefaultCanvasHarnessExecutionActionsResult(): CanvasHarnessState['
     planModalOpen: false,
     setPlanModalOpen: vi.fn(),
     canStartRun: false,
+    runSubmission: null,
     planRunReadiness: {
       blockers: ['plan_integrity'],
       rail: 'ObservePlanRunReadiness',

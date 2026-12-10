@@ -62,7 +62,7 @@ describe('DVT runtime-unavailable Canvas boundary live', () => {
       expect(interception.response?.headers['retry-after']).to.equal('30');
     });
 
-    cy.get('[data-sonner-toast]')
+    cy.get('[data-testid="plan-preview-modal"] [role="alert"]')
       .should('be.visible')
       .and(
         'contain.text',
@@ -72,7 +72,9 @@ describe('DVT runtime-unavailable Canvas boundary live', () => {
       expect(runIdsAfter).to.deep.equal(runIdsBefore);
     });
 
-    cy.get('[data-testid="plan-preview-modal"]').should('not.exist');
+    cy.get('[data-testid="plan-preview-modal"]')
+      .contains('button', /^(Close|Cerrar)$/)
+      .click();
     openCanvasNodeOperations('dvt-transform-1');
     cy.contains('[data-slot="canvas-node-context-menu-item"]', /^(Properties|Propiedades)$/)
       .should('be.visible')

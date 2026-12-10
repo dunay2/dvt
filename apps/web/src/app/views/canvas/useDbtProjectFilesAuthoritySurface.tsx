@@ -293,6 +293,7 @@ export function useDbtProjectFilesAuthoritySurface({
       outcome: controller.execution.latestPreviewOutcome,
       canStartRun: controller.execution.canStartRun,
       startRunMessage: controller.execution.planRunReadiness.summary,
+      runSubmission: controller.execution.runSubmission,
       onClose: () => controller.execution.setPlanModalOpen(false),
       onStartRun: () => {
         void controller.execution.handleStartRun();
