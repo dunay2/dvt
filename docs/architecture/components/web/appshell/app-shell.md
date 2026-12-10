@@ -144,14 +144,16 @@ Current command/query rail:
 | -------------------------------- | ----- | ------------- | ------------------- |
 | `GetCompiledApplicationMetadata` | query | Web App Shell | `ShellAbout` dialog |
 
-`GetCompiledApplicationMetadata` reads compile-time bundle metadata from
-`import.meta.env.VITE_APP_VERSION` and `VITE_APP_BUILD_DATE`. It does not call
-the backend `/version` endpoint because the About dialog answers which Raven
-bundle is running in the browser, not which API build is reachable.
+`GetCompiledApplicationMetadata` reads the browser version and timestamps
+injected by Vite. Each build captures an ISO UTC timestamp with milliseconds
+in `VITE_APP_BUILD_DATE` unless the build supplies an explicit value. Cached
+bundles retain the original timestamp. The development server captures its
+configuration start in `VITE_APP_DEV_STARTED_AT` so the shell can show the
+running session time under a distinct label. The query requires no API call.
 
 ```mermaid
 flowchart LR
-  Vite["vite.config.ts"] --> Env["VITE_APP_VERSION / VITE_APP_BUILD_DATE"]
+  Vite["vite.config.ts"] --> Env["Bundle version and build or server start timestamp"]
   Env --> Query["resolveCompiledApplicationMetadata"]
   Query --> About["ShellAbout direct Info button"]
   About --> Dialog["About Raven dialog"]
@@ -875,9 +877,10 @@ flowchart LR
 `GetCompiledApplicationMetadata` query. The logo has no activation lifecycle.
 Global links belong to `LeftNavigation`, not this dialog or TopBar.
 
-The About dialog shows the compiled browser bundle version from
-`VITE_APP_VERSION` and the optional build date from `VITE_APP_BUILD_DATE`. It
-must not call backend `/version`, mutate workspace scope, or become a route.
+The About dialog shows the version and the UTC timestamp with milliseconds in
+compact rows using the shell typography and theme tokens. It uses the build
+date when available and labels the server start time separately in development.
+It must not call backend `/version`, mutate workspace scope, or become a route.
 
 ### Shared Overlay Interaction Authority
 

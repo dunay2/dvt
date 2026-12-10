@@ -15,16 +15,15 @@ function resolveProductVersion(): string {
   return rootPackageJson.version?.trim() || process.env.npm_package_version?.trim() || '0.0.0';
 }
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ command, isPreview, mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
   const proxyTarget = env.VITE_API_BASE_URL?.trim() || 'http://127.0.0.1:3000';
   const appVersion =
     env.VITE_APP_VERSION?.trim() || process.env.VITE_APP_VERSION?.trim() || resolveProductVersion();
-  // Keep the bundle deterministic under Turbo cache; callers may inject an
-  // explicit build date when they need one, whether it comes from package-local
-  // .env files or the invoking shell environment.
+  // Cached bundles retain the date of the build that produced them.
   const appBuildDate =
-    env.VITE_APP_BUILD_DATE?.trim() || process.env.VITE_APP_BUILD_DATE?.trim() || '';
+    command === 'build' ? env.VITE_APP_BUILD_DATE?.trim() || new Date().toISOString() : '';
+  const devStartedAt = command === 'serve' && !isPreview ? new Date().toISOString() : '';
   const allowedHosts = env.VITE_ALLOWED_HOSTS?.split(',')
     .map((host) => host.trim())
     .filter((host) => host.length > 0) ?? ['host.docker.internal'];
@@ -71,6 +70,7 @@ export default defineConfig(({ mode }) => {
     define: {
       'import.meta.env.VITE_APP_VERSION': JSON.stringify(appVersion),
       'import.meta.env.VITE_APP_BUILD_DATE': JSON.stringify(appBuildDate),
+      'import.meta.env.VITE_APP_DEV_STARTED_AT': JSON.stringify(devStartedAt),
     },
   };
 });

@@ -1,30 +1,64 @@
 /**
  * Owned concern: present compiled application metadata in About.
- * Why: application metadata stays separate from shell command geometry.
- * Corner: long version values retain the shared typography.
  */
 .aboutDialog {
+  max-width: min(calc(100% - 2rem), 25rem);
+  gap: 0.75rem;
+  padding: 1rem;
+  background-color: var(--surface-panel);
   border-color: var(--border-default);
 }
 
-.aboutMetadata {
-  display: grid;
-  gap: 0.75rem;
+.aboutHeader {
+  padding-inline-end: 2rem;
+  text-align: start;
+}
+
+.aboutTitle {
+  color: var(--text-strong);
   font-size: var(--text-body);
   line-height: var(--text-body-line-height);
 }
 
+.aboutMetadata {
+  font-size: var(--text-ui);
+  line-height: var(--text-ui-line-height);
+}
+
 .aboutMetadataRow {
   display: grid;
-  grid-template-columns: 9rem 1fr;
-  gap: 0.75rem;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+  padding-block: 0.5rem;
+  border-block-start: 1px solid var(--border-subtle);
+}
+
+.aboutMetadataRow:last-child {
+  padding-block-end: 0;
 }
 
 .aboutLabel {
-  color: var(--text-subtle);
+  color: var(--text-muted);
 }
 
 .aboutValue {
   font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
   color: var(--text-strong);
+  overflow-wrap: anywhere;
+}
+
+.aboutVersion {
+  display: inline-block;
+  border-radius: var(--radius-sm);
+  padding-inline: 0.375rem;
+  background-color: var(--surface-selected);
+  color: var(--status-info);
+}
+
+@media (max-width: 24rem) {
+  .aboutMetadataRow {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
