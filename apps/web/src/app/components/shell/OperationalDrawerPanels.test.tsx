@@ -94,6 +94,7 @@ describe('OperationalDrawerPanels', () => {
         <BottomOperationalDrawerBody activeTab="data:orders" contribution={contribution} />
       );
     });
+    expectSourceSampleSummary(container);
     const table = expectSourceSampleTable(container, longPayload);
     expectSourceSampleProvenance(container);
     expect(onRefresh).not.toHaveBeenCalled();
@@ -353,7 +354,7 @@ function buildReadySourceSampleContribution(
   });
 }
 
-function expectSourceSampleTable(container: HTMLElement, longPayload: string): HTMLElement {
+function expectSourceSampleSummary(container: HTMLElement): void {
   const summary = container.querySelector('[data-slot="data-sample-summary"]');
   if (!summary) throw new Error('Expected the sample summary');
   expect(summary.closest('header')?.querySelector('h2')?.textContent).toBe('Sample from orders');
@@ -367,16 +368,18 @@ function expectSourceSampleTable(container: HTMLElement, longPayload: string): H
   expect(container.querySelector('[data-slot="data-grid-toolbar"]')?.textContent).not.toContain(
     'loaded rows'
   );
-  expect(container.querySelector('thead')?.textContent).not.toContain('integer');
+}
 
+function expectSourceSampleTable(container: HTMLElement, longPayload: string): HTMLElement {
   const table = getByRole(container, 'table', { name: 'Sample from orders' });
+  expect(table.querySelector('thead')?.textContent).not.toContain('integer');
   expect(table.querySelector('caption')?.textContent).toBe('Sample from orders');
   const headers = getAllByRole(table, 'columnheader');
   expect(headers).toHaveLength(3);
   expect(getByRole(headers[1]!, 'button', { name: 'order_id' })).toBeTruthy();
   expect(getByRole(headers[2]!, 'button', { name: 'customer' })).toBeTruthy();
   const longValue = Array.from(
-    table.querySelectorAll<HTMLElement>('[data-slot="bottom-operational-data-value"][title]') ?? []
+    table.querySelectorAll<HTMLElement>('[data-slot="bottom-operational-data-value"][title]')
   ).find((value) => value.getAttribute('title') === longPayload);
   if (!longValue) throw new Error('Expected the complete long sample value');
   expect(longValue.textContent).toBe(longPayload);
