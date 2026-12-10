@@ -6,7 +6,7 @@ import styles from './SqlWorksheet.module.css';
 
 type Props = Readonly<{
   controls: Omit<SqlWorksheetToolbarProps, 'actions'>;
-  actions: ReactNode;
+  actions?: ReactNode;
   connectionError: boolean;
   onRetryConnections: () => void;
 }>;

@@ -9,7 +9,8 @@ import type { CanvasDataSample } from '../../ports/canvasDataSample';
 import type { ReactNode } from 'react';
 
 export type OperationalDrawerDataTabId = `data:${string}`;
-export type OperationalDrawerTabId = 'data' | OperationalDrawerDataTabId;
+export type OperationalDrawerTabId =
+  'data' | OperationalDrawerDataTabId | 'sql' | `sql:${'results' | 'history' | 'metrics'}`;
 
 export type OperationalDrawerDataSample =
   | Readonly<{ status: 'idle' }>
@@ -32,6 +33,7 @@ export type OperationalDrawerTab = Readonly<{
   label: string;
   count: number | null;
   content?: ReactNode;
+  retainOnHide?: true;
   dataSample?: OperationalDrawerDataSample;
   onRefresh?: () => void;
 }>;

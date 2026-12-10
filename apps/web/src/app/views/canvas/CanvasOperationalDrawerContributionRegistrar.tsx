@@ -12,7 +12,7 @@ import { buildCanvasOperationalDrawerContribution } from './canvasOperationalDra
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
 import { resolveCanvasViewCopy } from './canvasCopyCatalog';
 
-type CanvasOperationalDrawerContributionRegistrarProps = Readonly<{
+export type CanvasOperationalDrawerContributionRegistrarProps = Readonly<{
   policy: CanvasOperationalDrawerSurfacePolicy;
   panels: CanvasShellPanels;
   chromeState: CanvasShellChromeState;
@@ -21,6 +21,7 @@ type CanvasOperationalDrawerContributionRegistrarProps = Readonly<{
   selectionRecoveryCommands: CanvasExecutionSelectionRecoveryCommands | null;
   dataSampleTabs: readonly OperationalDrawerDataSampleTab[];
   operationDataTab?: OperationalDrawerTab;
+  sqlTabs?: readonly OperationalDrawerTab[];
 }>;
 
 export function CanvasOperationalDrawerContributionRegistrar({
@@ -32,6 +33,7 @@ export function CanvasOperationalDrawerContributionRegistrar({
   selectionRecoveryCommands,
   dataSampleTabs,
   operationDataTab,
+  sqlTabs,
 }: CanvasOperationalDrawerContributionRegistrarProps): null {
   const applicationLanguage = useApplicationLanguageStore((state) => state.language);
   const copy = useMemo(() => resolveCanvasViewCopy(applicationLanguage), [applicationLanguage]);
@@ -64,6 +66,7 @@ export function CanvasOperationalDrawerContributionRegistrar({
         selectionRecoveryMessages: copy,
         dataSampleTabs,
         operationDataTab,
+        sqlTabs,
         copy,
         onPreviewExecutionPlan: () => latestCommandsRef.current.onPreviewExecutionPlan(),
         onStartRun: () => latestCommandsRef.current.onStartRun(),
@@ -79,6 +82,7 @@ export function CanvasOperationalDrawerContributionRegistrar({
       panels.userPermissions.canPlan,
       allowData,
       operationDataTab,
+      sqlTabs,
       selectionRecoveryCommands,
     ]
   );

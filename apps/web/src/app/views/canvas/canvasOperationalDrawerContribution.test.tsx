@@ -2,12 +2,43 @@
 import { asIsoUtcString } from '@dvt/contracts';
 import { describe, expect, it, vi } from 'vitest';
 
-import type { OperationalDrawerDataSampleTab } from '../../components/shell/operationalDrawerContributionStore';
+import type {
+  OperationalDrawerDataSampleTab,
+  OperationalDrawerTab,
+} from '../../components/shell/operationalDrawerContributionStore';
 import { buildCanvasShellProps, buildPlanRunReadiness } from './CanvasShell.testHarness';
 import { buildCanvasOperationalDrawerContribution } from './canvasOperationalDrawerContribution';
 import { resolveCanvasViewCopy } from './canvasCopyCatalog';
 
 describe('buildCanvasOperationalDrawerContribution', () => {
+  it('keeps SQL console and output tabs alongside the current Data tab', () => {
+    const props = buildCanvasShellProps();
+    const operationDataTab: OperationalDrawerTab = {
+      id: 'data:operation',
+      label: 'Data',
+      count: null,
+    };
+    const sqlTabs: readonly OperationalDrawerTab[] = [
+      { id: 'sql', label: 'SQL', count: null },
+      { id: 'sql:results', label: 'Results', count: null },
+      { id: 'sql:history', label: 'History', count: null },
+      { id: 'sql:metrics', label: 'Metrics', count: null },
+    ];
+    const contribution = buildCanvasOperationalDrawerContribution({
+      allowData: true,
+      canPlan: false,
+      activeRunId: null,
+      canPlanGraph: false,
+      canStartRun: false,
+      planRunReadiness: props.chromeState.planRunReadiness,
+      onPreviewExecutionPlan: vi.fn(),
+      onStartRun: vi.fn(),
+      operationDataTab,
+      sqlTabs,
+    });
+    expect(contribution.tabs).toEqual([operationDataTab, ...sqlTabs]);
+  });
+
   it.each([true, false])(
     'admits the operation data dock only when the surface permits data: %s',
     (allowData) => {

@@ -57,6 +57,17 @@
   justify-content: flex-end;
   padding-inline: calc(var(--spacing) * 2);
 }
+.drawerOutput {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+.drawerOutput .history {
+  min-height: 0;
+  overflow: auto;
+}
 .iconControl {
   width: calc(var(--spacing) * 7);
   padding: 0;

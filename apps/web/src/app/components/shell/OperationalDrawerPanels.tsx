@@ -75,7 +75,12 @@ export function BottomOperationalDrawerBody({
   return (
     <>
       {contribution.tabs.map((tab) => (
-        <OperationalDrawerTabPanel key={tab.id} active={activeTab === tab.id} tabId={tab.id}>
+        <OperationalDrawerTabPanel
+          key={tab.id}
+          active={activeTab === tab.id}
+          tabId={tab.id}
+          retainOnHide={tab.retainOnHide}
+        >
           {renderTabBody(tab)}
         </OperationalDrawerTabPanel>
       ))}

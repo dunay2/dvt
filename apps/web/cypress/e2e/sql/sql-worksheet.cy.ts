@@ -13,6 +13,7 @@ import {
 import { sha256HexUtf8 } from '@dvt/crypto';
 
 import { stubStatefulCanvasDraftAuthoring } from '../../support/canvasDraftAuthoring';
+import { revealOperationalDrawer } from '../../support/canvasExecutionSelection';
 import {
   getE2eApiCalls,
   stubE2eApi,
@@ -172,7 +173,7 @@ function prepareWorksheet(): void {
   });
   stubE2eJsonApi('GET', '/workspace/context', {
     defaultWorkspace: E2E_PROJECT_WORKSPACE,
-    availableWorkspaces: [E2E_PROJECT_WORKSPACE],
+    availableWorkspaces: [E2E_PROJECT_WORKSPACE, { ...E2E_PROJECT_WORKSPACE, environmentId: 'qa' }],
   });
   stubE2eJsonApi('GET', '/capabilities', {
     apiVersion: '1.0.0',
@@ -325,9 +326,89 @@ function expectDisconnectedToolbar(): void {
   cy.contains('Database objects').should('not.exist');
 }
 
+function canvasSqlDrawerTab(
+  id: 'sql' | 'sql:results' | 'sql:history' | 'sql:metrics'
+): Cypress.Chainable<JQuery<HTMLElement>> {
+  return cy.get(`[data-slot="bottom-operational-drawer-tab"][data-tab="${id}"]`);
+}
+
+function inspectCanvasSqlExecution(sql: string): void {
+  canvasSqlDrawerTab('sql:results').should('have.attr', 'aria-selected', 'true');
+  cy.get('[data-slot="sql-worksheet-results"] tbody').should('contain.text', '7');
+  cy.get('[data-slot="sql-worksheet-results"] button[aria-label="Execution details"]').click();
+  cy.get('[role="dialog"][aria-label="Execution details"]').should('contain.text', '125 ms');
+  cy.press(Cypress.Keyboard.Keys.ESC);
+  cy.screenshot('canvas-sql-results', { capture: 'viewport' });
+  canvasSqlDrawerTab('sql:history').focus();
+  cy.press(Cypress.Keyboard.Keys.RIGHT);
+  canvasSqlDrawerTab('sql:metrics').should('be.focused').and('have.attr', 'aria-selected', 'true');
+  cy.get('[data-slot="sql-worksheet-metrics"] dl').should('contain.text', '125 ms');
+  canvasSqlDrawerTab('sql:history').click();
+  cy.get('[data-slot="sql-worksheet-drawer-output"]').contains('pre', sql).dblclick();
+  waitForE2eApiCall(`${executionPath}/${executionId}`, 'GET');
+  canvasSqlDrawerTab('sql').should('have.attr', 'aria-selected', 'true');
+  assertEditorContains(sql);
+  cy.then(() => {
+    expect(getE2eApiCalls(executionPath, 'GET')).to.have.length(1);
+    expect(getE2eApiCalls(executionPath, 'POST')).to.have.length(1);
+    expect(getE2eApiCalls('/workspace/graph/draft', 'PUT')).to.have.length(0);
+  });
+}
+
 describe('independent SQL worksheet', () => {
   beforeEach(prepareWorksheet);
   registerLiteralModelConversionJourney();
+
+  it('runs and restores SQL in sibling Canvas tabs and preserves an independent laboratory', () => {
+    const sql = 'SELECT 7 AS order_id';
+    visitWorksheet('/canvas');
+    waitForE2eApiCall('/workspace/graph/draft', 'GET');
+    revealOperationalDrawer();
+    canvasSqlDrawerTab('sql').click();
+    cy.contains('label', 'Connection').find('select').select(connection.id);
+    typeSql(sql);
+    cy.get(editor).as('drawerSqlEditor', { type: 'static' });
+    cy.screenshot('canvas-sql-console', { capture: 'viewport' });
+    cy.get('button[aria-label="Run query"]').click();
+    waitForE2eApiCall(executionPath, 'POST');
+    cy.location('pathname').should('eq', '/canvas');
+    inspectCanvasSqlExecution(sql);
+    cy.get('@drawerSqlEditor').should('be.visible');
+    cy.get('[data-slot="bottom-operational-drawer-close"]').click();
+    revealOperationalDrawer();
+    assertEditorContains(sql);
+    cy.get('[data-slot="shell-model-sql-command"]').click();
+    cy.location('pathname').should('eq', '/sql');
+    cy.get(`${editor} .view-lines`).should('not.contain.text', sql);
+    cy.get('[data-slot="bottom-operational-drawer"]').should('not.exist');
+  });
+
+  it('clears the Canvas SQL buffer and rows when the active environment changes', () => {
+    const sql = 'SELECT 7 AS order_id';
+    visitWorksheet('/canvas');
+    waitForE2eApiCall('/workspace/graph/draft', 'GET');
+    revealOperationalDrawer();
+    canvasSqlDrawerTab('sql').click();
+    cy.contains('label', 'Connection').find('select').select(connection.id);
+    typeSql(sql);
+    cy.get('button[aria-label="Run query"]').click();
+    cy.get('[data-slot="sql-worksheet-results"] tbody').should('contain.text', '7');
+
+    cy.get('[data-slot="shell-workspace-scope-trigger"]').click();
+    cy.get('[data-slot="shell-workspace-scope-selector"]').within(() => {
+      cy.get('select[name="environmentId"]').select('qa');
+      cy.get('button[type="submit"]').click();
+    });
+    cy.get('[data-slot="shell-workspace-breadcrumb"]')
+      .find('[aria-current="location"]')
+      .should('have.text', 'qa');
+    revealOperationalDrawer();
+    canvasSqlDrawerTab('sql:results').click();
+    cy.get('[data-slot="sql-worksheet-results"] table').should('not.exist');
+    canvasSqlDrawerTab('sql').click();
+    cy.get(`${editor} .view-lines`).should('not.contain.text', sql);
+    cy.contains('label', 'Connection').find('select').should('have.value', '');
+  });
 
   it('opens the original SQL activity without a selected Model and runs a dragged object in the same editor', () => {
     visitWorksheet('/canvas');
