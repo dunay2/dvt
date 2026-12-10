@@ -1,28 +1,11 @@
 import type { PostgresAstNode } from '../postgresAst.js';
 
-import { sourceError, sqlList, sqlObject } from './context.js';
+import { sourceError, sqlObject } from './context.js';
+import { readCteDeclarations } from './cteDeclarations.js';
 import { sourceAlias } from './references.js';
 
 type Cte = { query: PostgresAstNode; references: number };
 type CteScope = ReadonlyMap<string, Cte>;
-const declarationKeys = new Set(['ctename', 'ctematerialized', 'ctequery', 'location']);
-
-function assertDeclaration(cte: PostgresAstNode): void {
-  if (Object.keys(cte).some((key) => !declarationKeys.has(key)))
-    sourceError(
-      'unsupported_sql',
-      'CTE column lists and extended clauses are outside the source profile.',
-      cte
-    );
-  if (cte['ctematerialized'] !== 'CTEMaterializeDefault')
-    sourceError(
-      'unsupported_sql',
-      'Explicit CTE materialization is outside the source profile.',
-      cte
-    );
-  if (sqlObject(cte['ctequery'])['SelectStmt'] == null)
-    sourceError('unsupported_sql', 'Model CTEs require a read-only SELECT.', cte);
-}
 
 function visibleCte(range: PostgresAstNode, scope: CteScope): Cte | undefined {
   if (range['catalogname'] != null || range['schemaname'] != null) return;
@@ -74,29 +57,14 @@ class CteExpansion {
   private expandWith(node: PostgresAstNode, enclosing: CteScope, depth: number): PostgresAstNode {
     const { withClause, ...select } = node;
     const clause = sqlObject(withClause);
-    if (clause['recursive'] === true)
-      return sourceError(
-        'unsupported_sql',
-        'Recursive CTEs require a different semantic relation.',
-        clause
-      );
-    const definitions = sqlList(clause['ctes']);
-    if (definitions.length === 0)
-      return sourceError('unsupported_sql', 'WITH requires at least one CTE.', clause);
+    const definitions = readCteDeclarations(clause);
     const scope = new Map(enclosing);
-    const names = new Set<string>();
-    for (const item of definitions) {
-      const cte = sqlObject(sqlObject(item)['CommonTableExpr']);
-      assertDeclaration(cte);
-      const name = cte['ctename'];
-      if (typeof name !== 'string' || names.has(name))
-        return sourceError('ambiguous_reference', 'CTE names must be unique in the SELECT.', cte);
-      const query = sqlObject(this.normalize(cte['ctequery'], scope, depth + 1));
+    for (const { name, query: declaration } of definitions) {
+      const query = sqlObject(this.normalize(declaration, scope, depth + 1));
       scope.set(name, { query, references: 0 });
-      names.add(name);
     }
     const normalized = this.normalizeNode(select, scope, depth);
-    if ([...names].some((name) => scope.get(name)!.references !== 1))
+    if (definitions.some(({ name }) => scope.get(name)!.references !== 1))
       return sourceError(
         'unsupported_sql',
         'Each declared CTE must be used by the compiled query.',
