@@ -84,7 +84,7 @@ test('candidate assessment and completion share the trusted classification', () 
   ]);
 });
 
-test('candidate check publications identify the classified revision', () => {
+test('candidate check publications identify the pull request merge revision', () => {
   const beginPublication = integrity.jobs.begin_release_candidate_integrity.steps.find(
     (step) => step.id === 'publish'
   );
@@ -94,10 +94,10 @@ test('candidate check publications identify the classified revision', () => {
   const assessmentEnforcement = integrity.jobs.complete_release_candidate_integrity.steps.find(
     (step) => step.name === 'Enforce required trusted assessment outcome'
   );
-  const classifiedPublicationSha =
-    '${{ fromJSON(needs.classify_release_candidate_authority.outputs.classification-json).publicationSha }}';
-  assert.equal(beginPublication.env.PUBLICATION_SHA, classifiedPublicationSha);
-  assert.equal(completionPublication.env.PUBLICATION_SHA, classifiedPublicationSha);
+  const mergeRevision = '${{ github.event.pull_request.merge_commit_sha }}';
+  assert.equal(beginPublication.env.PUBLICATION_SHA, mergeRevision);
+  assert.equal(completionPublication.env.PUBLICATION_SHA, mergeRevision);
+  assert.match(String(completionPublication.env.CHECK_CONCLUSION), /outputs\.admitted == 'true'/u);
   assert.match(
     String(completionPublication.env.CHECK_CONCLUSION),
     /assessmentDisposition == 'not_applicable'/u
@@ -162,10 +162,6 @@ test('candidate evaluation consumes trusted code and exact GitHub revisions', ()
   assertWorkflowContains(integrityWorkflow, 'releaseCandidateCheckGithubAdapter.mjs begin');
   assertWorkflowContains(integrityWorkflow, 'releaseCandidateCheckGithubAdapter.mjs complete');
   assertWorkflowContains(integrityWorkflow, 'needs.assess_release_candidate_integrity.result');
-  assertWorkflowContains(
-    integrityWorkflow,
-    'fromJSON(needs.classify_release_candidate_authority.outputs.classification-json).publicationSha'
-  );
   assert.doesNotMatch(integrityWorkflow, /name:\s*Classify pull request authority/u);
   assert.doesNotMatch(integrityWorkflow, /if \[\[ "\$HEAD_REF"/u);
   assert.doesNotMatch(integrityWorkflow, /pnpm\s+--dir\s+candidate/u);
