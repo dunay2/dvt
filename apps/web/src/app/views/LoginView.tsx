@@ -1,22 +1,36 @@
 /** Owned concern: render the unauthenticated login posture for protected route gating. */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 
 import {
   canRecoverLocalApiBearerSession,
   recoverLocalApiBearerSession,
 } from '../services/api/apiAuthConfig';
+import { useShellFeedbackHistory } from '../services/AppServicesContext';
+
+function loginFailureMessage(state: unknown): string | null {
+  if (state == null || typeof state !== 'object') return null;
+  if (!('reason' in state)) return null;
+  switch (state.reason) {
+    case 'session_check_failed':
+    case 'transport_error':
+      return 'Session check failed. Retry the protected route.';
+    case 'runtime_unavailable':
+      return 'Protected runtime session route is unavailable. Verify OIDC/API runtime posture.';
+    default:
+      return null;
+  }
+}
 
 export default function LoginView(): JSX.Element {
+  const feedbackHistory = useShellFeedbackHistory();
+  useEffect(() => feedbackHistory?.clear(), [feedbackHistory]);
   const location = useLocation();
   const navigate = useNavigate();
   const returnTo = new URLSearchParams(location.search).get('returnTo') ?? '/';
   const canStartLocalSession = canRecoverLocalApiBearerSession();
   const [localSessionState, setLocalSessionState] = useState<'idle' | 'pending' | 'failed'>('idle');
-  const reason =
-    typeof location.state === 'object' && location.state != null && 'reason' in location.state
-      ? String((location.state as { reason?: string }).reason)
-      : null;
+  const failureMessage = loginFailureMessage(location.state);
 
   async function handleStartLocalSession(): Promise<void> {
     setLocalSessionState('pending');
@@ -37,15 +51,8 @@ export default function LoginView(): JSX.Element {
         <p className="mt-2 text-sm text-slate-300">
           This route requires an authenticated API bearer session.
         </p>
-        {reason === 'session_check_failed' || reason === 'transport_error' ? (
-          <p className="mt-3 text-xs text-amber-300">
-            Session check failed. Retry the protected route.
-          </p>
-        ) : null}
-        {reason === 'runtime_unavailable' ? (
-          <p className="mt-3 text-xs text-amber-300">
-            Protected runtime session route is unavailable. Verify OIDC/API runtime posture.
-          </p>
+        {failureMessage !== null ? (
+          <p className="mt-3 text-xs text-amber-300">{failureMessage}</p>
         ) : null}
         {canStartLocalSession ? (
           <div className="mt-4">

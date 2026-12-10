@@ -1,5 +1,6 @@
 /** Owned concern: compose Canvas chrome state, viewport, and center-surface overlay inside the main shell panel. */
 import { CanvasGraphStatusOverlay } from './CanvasGraphStatusOverlay';
+import { canvasExplorerCatalogueScopeKey } from './explorer/useCanvasExplorerCatalogPresentation';
 import type { ReactNode } from 'react';
 import { useAuthorizationStore } from '../../stores/authorizationStore';
 import { getSqlWorksheetScopeKey } from '../sql/sqlWorksheet.types';
@@ -154,13 +155,7 @@ function CanvasShellViewport({
 }): JSX.Element {
   const scope = panels.inspectorAuthoring.workspaceScope;
   const canExecuteSql = useAuthorizationStore((state) => state.userPermissions.canExecuteSql);
-  const catalogueScopeKey = JSON.stringify([
-    scope?.tenantId,
-    scope?.projectId,
-    scope?.environmentId,
-    panels.activeCanvasId,
-    projectFiles?.projectRoot,
-  ]);
+  const catalogueScopeKey = canvasExplorerCatalogueScopeKey(scope, projectFiles?.projectRoot);
   return (
     <CanvasViewport
       workspaceTask={workspaceTask}

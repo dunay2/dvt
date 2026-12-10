@@ -86,6 +86,7 @@ export default function CanvasShell({
     );
   const modelBrowser = useCanvasModelBrowser({
     canvasId: panels.activeCanvasId,
+    workspaceScope: panels.inspectorAuthoring.workspaceScope,
     nodes: panels.inspectorGraphNodes,
     model,
     projectRoot,

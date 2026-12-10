@@ -116,6 +116,8 @@ export const canvasViewToolbarCopyByKey = {
   draftSyncedLabel: 'Synced',
   modelNoChangesLabel: 'No changes',
   savingDraftLabel: 'Saving',
+  canvasSelectionSaved: 'Canvas opened',
+  canvasSelectionFailed: 'Could not open the Canvas. The current tab is still active.',
   draftSavedLabel: 'Saved',
   draftSaveFailedLabel: 'Save failed',
   staleVersionLabel: 'Stale version',

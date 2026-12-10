@@ -661,6 +661,40 @@ describe('Shell layout contract', () => {
     );
   });
 
+  it('retains the Explorer and records Canvas selection in the shell Log', () => {
+    const draft = stubStatefulCanvasDraftAuthoring({
+      canvasKind: 'transformation',
+      substraitInnerJoin: true,
+    });
+    visitShellRouteWithUiLayout('/canvas');
+    const search =
+      '[data-slot="canvas-workspace-surface"] [data-slot="canvas-explorer-catalogue-search"]';
+    const form = '[data-slot="canvas-document-name-form"]';
+    cy.get('[data-slot="canvas-create-document"]').click();
+    cy.get(form).find('input').type('Review Canvas');
+    cy.get(form).find('button[type="submit"]').click();
+    cy.contains('[role="tab"]', /^Review Canvas$/).should('have.attr', 'aria-selected', 'true');
+    cy.get(search).click().type('orders');
+    cy.get(search).then(($search) => {
+      const input = $search[0]!;
+      const { x, y, width } = input.getBoundingClientRect();
+      cy.contains('[role="tab"]', draft.canvas.title).click();
+      cy.contains('[role="tab"]', draft.canvas.title).should('have.attr', 'aria-selected', 'true');
+      cy.get(search).should(($current) => {
+        expect($current[0]).to.equal(input);
+        const bounds = $current[0]!.getBoundingClientRect();
+        expect(bounds.x).to.be.closeTo(x, 1);
+        expect(bounds.y).to.be.closeTo(y, 1);
+        expect(bounds.width).to.be.closeTo(width, 1);
+      });
+    });
+    cy.get(search).should('have.value', 'orders');
+    cy.get('[data-slot="canvas-draft-save-status"]').should('not.exist');
+    cy.get('#shell-operational-log').click();
+    cy.get('[data-slot="shell-feedback-history"] time').should('have.attr', 'datetime');
+    cy.get('[data-slot="shell-feedback-history"]').should('contain.text', 'Canvas opened');
+  });
+
   it('enters Semantic directly from SQL and project Git Code', () => {
     stubStatefulCanvasDraftAuthoring({ canvasKind: 'transformation', substraitInnerJoin: true });
     stubShellRetainedFile();

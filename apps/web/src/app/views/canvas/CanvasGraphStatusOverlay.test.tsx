@@ -54,7 +54,7 @@ describe('CanvasGraphStatusOverlay', () => {
     expect(container.querySelector('[data-slot="canvas-draft-save-status"]')).toBeNull();
   });
 
-  it('renders pending autosave status as a compact graph overlay', () => {
+  it('keeps pending autosave out of the Explorer and graph overlay', () => {
     act(() => {
       root.render(
         <CanvasGraphStatusOverlay
@@ -70,10 +70,7 @@ describe('CanvasGraphStatusOverlay', () => {
       );
     });
 
-    const draftStatus = container.querySelector('[data-slot="canvas-draft-save-status"]');
-
-    expect(draftStatus).not.toBeNull();
-    expect(draftStatus?.textContent).toContain(canvasViewCopy.savingDraftLabel);
+    expect(container.querySelector('[data-slot="canvas-draft-save-status"]')).toBeNull();
   });
 
   it('renders actionable recovery status with the reload command', () => {
