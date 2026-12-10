@@ -42,6 +42,7 @@ import { createApiClient, type ApiClient } from '../api/createApiClient';
 import { createCapabilitiesPort } from '../capabilities/capabilitiesPort';
 import { createApiCostAttributionSummaryPort } from '../cost/costService.api';
 import { createShellFeedbackChannel } from '../feedback/shellFeedbackPort';
+import { useAuthorizationStore } from '../../stores/authorizationStore';
 import { createConsoleFrontendOperabilitySink } from '../operability/consoleFrontendOperabilitySink';
 import {
   createFrontendOperabilityTransitionRecorder,
@@ -162,7 +163,10 @@ export function buildAppServices(overrides: AppServicesOverrides = {}): AppServi
   const frontendOperabilityTransitionRecorder =
     createFrontendOperabilityTransitionRecorder(frontendOperabilitySink);
   const sessionContext = overrides.sessionContext ?? createSessionContextPort();
-  const feedbackChannel = createShellFeedbackChannel(sessionContext, overrides.shellFeedback);
+  const feedbackChannel = createShellFeedbackChannel(sessionContext, overrides.shellFeedback, {
+    current: () => useAuthorizationStore.getState().principalId,
+    subscribe: useAuthorizationStore.subscribe,
+  });
   const workspaceScopeSelection =
     overrides.workspaceScopeSelection ?? createWorkspaceScopeSelectionPort();
   const workspacePorts = createWorkspacePorts(apiClient, frontendOperabilitySink);

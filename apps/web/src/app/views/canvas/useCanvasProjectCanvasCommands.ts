@@ -2,13 +2,16 @@
 import { useCallback, useMemo } from 'react';
 import { useSessionContext, useShellFeedback } from '../../services/AppServicesContext';
 import type { SessionContextPort, WorkspaceScope } from '../../ports/sessionContext';
+import type { ShellCanvasOperation } from '../../ports/shellFeedback';
 import { sameWorkspaceScopeIdentity } from '../../services/session/workspaceScopeSelectionPort';
+import { useAuthorizationStore } from '../../stores/authorizationStore';
 import type {
   CanvasDraftLifecycle,
   CanvasProjectCanvasLifecycleCommandDto,
 } from './canvasDraftLifecycle.types';
 import { executeCreateCanvasDocumentCommand } from './canvasCreateCanvasDocumentCommand';
 import { executeSelectCanvasDocumentCommand } from './canvasProjectCanvasLifecycleCommand';
+import { listProjectCanvasDocuments } from './canvasProjectCanvasLifecycle';
 import { canvasViewCopy } from './copy';
 
 function currentWorkspace(context: SessionContextPort): WorkspaceScope | null {
@@ -19,27 +22,68 @@ function currentWorkspace(context: SessionContextPort): WorkspaceScope | null {
   }
 }
 
-function useSelectCanvasDocument(
-  commandDto: CanvasProjectCanvasLifecycleCommandDto
-): CanvasDraftLifecycle['handleSelectCanvasDocument'] {
+function useReportCanvasOperation(): (
+  operation: ShellCanvasOperation,
+  copy: Readonly<{ success: string; error: string }>,
+  execute: () => Promise<boolean>
+) => Promise<boolean> {
   const feedback = useShellFeedback();
   const sessionContext = useSessionContext();
   return useCallback(
-    async (canvasId, onSelected) => {
+    async (operation, copy, execute) => {
       const workspace = currentWorkspace(sessionContext);
-      if (workspace == null) return;
-      const selected = await executeSelectCanvasDocumentCommand({ ...commandDto, canvasId });
+      if (workspace == null) return false;
+      const { principalId } = useAuthorizationStore.getState();
+      const saved = await execute();
       const activeWorkspace = currentWorkspace(sessionContext);
       if (activeWorkspace == null || !sameWorkspaceScopeIdentity(workspace, activeWorkspace))
-        return;
-      if (!selected) {
-        feedback.error(canvasViewCopy.canvasSelectionFailed);
-        return;
-      }
-      feedback.success(canvasViewCopy.canvasSelectionSaved);
-      onSelected?.();
+        return false;
+      if (principalId !== useAuthorizationStore.getState().principalId) return false;
+      if (saved) feedback.success(copy.success, operation);
+      else feedback.error(copy.error, operation);
+      return saved;
     },
-    [commandDto, feedback, sessionContext]
+    [feedback, sessionContext]
+  );
+}
+
+function useSelectCanvasDocument(
+  commandDto: CanvasProjectCanvasLifecycleCommandDto,
+  report: ReturnType<typeof useReportCanvasOperation>
+): CanvasDraftLifecycle['handleSelectCanvasDocument'] {
+  return useCallback(
+    async (canvasId, onSelected) => {
+      const title =
+        listProjectCanvasDocuments(commandDto.currentDraftPayload).find(
+          (canvas) => canvas.id === canvasId
+        )?.title ?? canvasId;
+      const saved = await report(
+        { action: 'open', title },
+        {
+          success: canvasViewCopy.canvasSelectionSaved,
+          error: canvasViewCopy.canvasSelectionFailed,
+        },
+        () => executeSelectCanvasDocumentCommand({ ...commandDto, canvasId })
+      );
+      if (saved) onSelected?.();
+    },
+    [commandDto, report]
+  );
+}
+
+function useCreateCanvasDocument(
+  commandDto: CanvasProjectCanvasLifecycleCommandDto,
+  report: ReturnType<typeof useReportCanvasOperation>
+): CanvasDraftLifecycle['handleCreateCanvasDocument'] {
+  return useCallback(
+    async (command) => {
+      await report(
+        { action: 'create', title: command.title },
+        { success: canvasViewCopy.canvasCreated, error: canvasViewCopy.canvasCreationFailed },
+        () => executeCreateCanvasDocumentCommand({ ...commandDto, command })
+      );
+    },
+    [commandDto, report]
   );
 }
 
@@ -87,14 +131,8 @@ export function useCanvasProjectCanvasCommands({
       invalidateInFlightSaveAttempt,
     ]
   );
-  const handleCreateCanvasDocument = useCallback<
-    CanvasDraftLifecycle['handleCreateCanvasDocument']
-  >(
-    async (command) => {
-      await executeCreateCanvasDocumentCommand({ ...commandDto, command });
-    },
-    [commandDto]
-  );
-  const handleSelectCanvasDocument = useSelectCanvasDocument(commandDto);
+  const report = useReportCanvasOperation();
+  const handleCreateCanvasDocument = useCreateCanvasDocument(commandDto, report);
+  const handleSelectCanvasDocument = useSelectCanvasDocument(commandDto, report);
   return { handleCreateCanvasDocument, handleSelectCanvasDocument };
 }

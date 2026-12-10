@@ -243,6 +243,10 @@ export function useShellFeedback(): ShellFeedbackPort {
   return useRequiredAppServicesContext().shellFeedback;
 }
 
+export function useOptionalShellFeedback(): ShellFeedbackPort | undefined {
+  return useContext(AppServicesContext)?.shellFeedback;
+}
+
 export function useShellFeedbackHistory(): AppServices['shellFeedbackHistory'] | undefined {
   return useContext(AppServicesContext)?.shellFeedbackHistory;
 }

@@ -202,11 +202,20 @@ current scoped state, without a growing map of past projects. Opening a Model
 or receiving its file projection must not clear the current filter.
 
 Canvas documents open in the top workspace tab strip. The strip identifies them by
-project scope and document ID. The Project menu lists the saved documents, including
-those whose tabs have been closed. Opening a document reuses its tab. Creating a
-Canvas uses `CreateProjectCanvas`. Switching documents uses `SelectProjectCanvas`
-and preserves the current graph and the Model departure decision. Closing a tab
-only changes the open set. Renaming a document updates its displayed title.
+project scope and document ID. It projects all saved documents on entry, including
+after a reload. Only an explicit `CloseProjectCanvasTab` hides a tab while the
+strip is mounted. The Project menu lists saved documents and can reopen their
+tabs. `CreateProjectCanvas` and `SelectProjectCanvas` retain the existing graph
+and Model departure decision. Renaming a document updates its displayed title.
+
+```mermaid
+flowchart LR
+  Draft[Saved project Canvas catalogue] --> Tabs[Workspace tabs]
+  Close[Explicit tab close] --> Selection[Guarded selection when active]
+  Selection --> Tabs
+  Selection --> Log[Attributed session operations in Log]
+  Create[Create or select Canvas] --> Log
+```
 
 The execution control opens the plan preview on request. When a preview is unavailable,
 the existing Problems notice explains the reason and recovery. The lower drawer is for

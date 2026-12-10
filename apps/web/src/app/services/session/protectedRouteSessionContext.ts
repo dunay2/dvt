@@ -4,11 +4,7 @@ import type { ProjectWorkspaceDescriptor, WorkspaceContextResponse } from '@dvt/
 
 import type { ApiClient } from '../api/createApiClient';
 import type { WorkspaceScopeIdentity } from '../../ports/workspaceScopeSelection';
-import {
-  DEFAULT_USER_PERMISSIONS,
-  useAuthorizationStore,
-  type UserPermissions,
-} from '../../stores/authorizationStore';
+import { useAuthorizationStore, type UserPermissions } from '../../stores/authorizationStore';
 import { useSessionStore } from '../../stores/sessionStore';
 import {
   beginSessionContextPublication,
@@ -20,6 +16,7 @@ import {
 } from './workspaceScopeSelectionPort';
 
 type SessionResponse = {
+  readonly principal?: { readonly principalId?: string };
   readonly permissions?: Partial<UserPermissions>;
   readonly grants?: {
     readonly scopes?: readonly string[];
@@ -103,10 +100,14 @@ export async function resolveProtectedRouteSessionContext(
     // the two projections; a synchronous subscriber may start the next query,
     // but must not leave this already-admitted publication half written.
     publication.assertCurrent();
-    useAuthorizationStore.getState().setUserPermissions({
-      ...DEFAULT_USER_PERMISSIONS,
-      ...projectPermissionsFromSession(session),
-    });
+    useAuthorizationStore
+      .getState()
+      .setUserPermissions(
+        projectPermissionsFromSession(session),
+        typeof session.principal?.principalId === 'string'
+          ? session.principal.principalId.trim() || null
+          : null
+      );
     useSessionStore.getState().setWorkspaceScopeSelectionContext({
       selectedScope: {
         tenantId: asNonBlankString(resolvedWorkspaceContext.selectedScope.tenantId),

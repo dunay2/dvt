@@ -20,14 +20,14 @@ export async function executeCreateCanvasDocumentCommand({
   lastSavedSignatureRef,
   currentDraftPayload,
   invalidateInFlightSaveAttempt,
-}: CanvasCreateCanvasDocumentCommandDto): Promise<void> {
+}: CanvasCreateCanvasDocumentCommandDto): Promise<boolean> {
   const eligibility = resolveCreateCanvasDocumentCommandEligibility({
     command,
     graphDraftQuery,
     canPersistGraphDraft,
   });
   if (eligibility.kind === 'blocked') {
-    return;
+    return false;
   }
 
   invalidateInFlightSaveAttempt();
@@ -50,7 +50,7 @@ export async function executeCreateCanvasDocumentCommand({
         setDraftSaveStatus,
         lastSavedSignatureRef,
       });
-      return;
+      return true;
     }
 
     applyCanvasDocumentSaveConflict({
@@ -62,4 +62,5 @@ export async function executeCreateCanvasDocumentCommand({
   } catch {
     setDraftSaveStatus('failed');
   }
+  return false;
 }

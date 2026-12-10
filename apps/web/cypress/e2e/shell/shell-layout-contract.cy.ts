@@ -699,14 +699,28 @@ describe('Shell layout contract', () => {
     cy.contains('[role="tab"]', draft.canvas.title).should('have.attr', 'aria-selected', 'true');
     cy.get(search).should('have.value', 'orders');
     cy.get('[data-slot="canvas-draft-save-status"]').should('not.exist');
+    cy.get('[data-slot="canvas-canvas-tab-close"][aria-label$=": Review Canvas"]').click();
+    cy.contains('[role="tab"]', /^Review Canvas$/).should('not.exist');
     cy.get('#shell-operational-log').click();
     const history = '[data-slot="shell-feedback-history"]';
-    cy.get(`${history} li[data-severity="success"]`).should('contain.text', 'Canvas opened');
+    cy.get(`${history} li[data-operation="open"][data-severity="success"]`).should(
+      'contain.text',
+      'Canvas opened'
+    );
     cy.get(`${history} li[data-severity="error"]`).should(
       'contain.text',
       'Could not open the Canvas.'
     );
-    cy.get(`${history} time`).should('have.length', 2).first().should('have.attr', 'datetime');
+    cy.get(`${history} li[data-operation="close"]`)
+      .should('contain.text', 'Review Canvas')
+      .and('contain.text', 'e2e-principal');
+    cy.get(`${history} time`).should('have.length', 4).first().should('have.attr', 'datetime');
+
+    visitShellRouteWithUiLayout('/canvas');
+    cy.contains('[role="tab"]', /^Review Canvas$/).should('be.visible');
+    cy.contains('[role="tab"]', draft.canvas.title).should('have.attr', 'aria-selected', 'true');
+    cy.get('#shell-operational-log').click();
+    cy.get(`${history} li[data-operation="close"]`).should('contain.text', 'e2e-principal');
   });
 
   it('enters Semantic directly from SQL and project Git Code', () => {

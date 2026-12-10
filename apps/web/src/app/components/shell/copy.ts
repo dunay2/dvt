@@ -45,6 +45,7 @@ const COPY_BY_KEY = {
   operationalDrawer: { key: 'shell.operationalDrawer', fallback: 'Operations' },
   operationalDrawerLog: { key: 'shell.operationalDrawer.log', fallback: 'Log' },
   feedbackHistoryTitle: { key: 'shell.feedbackHistory.title', fallback: 'Session notices' },
+  feedbackHistoryPrincipal: { key: 'shell.feedbackHistory.principal', fallback: 'By {principal}' },
   feedbackHistoryEmpty: {
     key: 'shell.feedbackHistory.empty',
     fallback: 'No notices in this session.',
@@ -138,6 +139,7 @@ const COPY_ES: ShellTopBarCopy = {
   operationalDrawer: 'Operaciones',
   operationalDrawerLog: 'Registro',
   feedbackHistoryTitle: 'Avisos de la sesión',
+  feedbackHistoryPrincipal: 'Por {principal}',
   feedbackHistoryEmpty: 'Aún no hay avisos en esta sesión.',
   feedbackHistorySuccess: 'Completado',
   feedbackHistoryError: 'Error',

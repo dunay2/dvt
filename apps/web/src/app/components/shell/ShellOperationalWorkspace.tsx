@@ -2,7 +2,7 @@
 import { Suspense, lazy, useSyncExternalStore } from 'react';
 
 import type { ApplicationLanguage } from '../../stores/applicationLanguageStore';
-import type { ShellFeedbackHistory } from '../../ports/shellFeedback';
+import type { ShellFeedbackEntry, ShellFeedbackHistory } from '../../ports/shellFeedback';
 import { useShellFeedbackHistory } from '../../services/AppServicesContext';
 import { resolveRunEventFeedHealthCopy } from '../../services/runs/runEventFeedHealthCopy';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
@@ -191,7 +191,12 @@ function OperationalFeedbackHistory({
         ) : (
           <ol className={styles.historyList}>
             {entries.map((entry) => (
-              <li key={entry.id} className={styles.historyRow} data-severity={entry.severity}>
+              <li
+                key={entry.id}
+                className={styles.historyRow}
+                data-severity={entry.severity}
+                data-operation={entry.operation?.action}
+              >
                 <time dateTime={entry.recordedAt}>
                   {formatter.format(new Date(entry.recordedAt))}
                 </time>
@@ -200,7 +205,13 @@ function OperationalFeedbackHistory({
                     ? copy.feedbackHistoryError
                     : copy.feedbackHistorySuccess}
                 </span>
-                <span className={styles.historyMessage}>{entry.message}</span>
+                <div className={styles.historyMessage}>
+                  <span>{entry.message}</span>
+                  <CanvasOperationDetails
+                    operation={entry.operation}
+                    principalLabel={copy.feedbackHistoryPrincipal}
+                  />
+                </div>
               </li>
             ))}
           </ol>
@@ -208,5 +219,21 @@ function OperationalFeedbackHistory({
       </section>
       {hasRun || entries.length === 0 ? <div className={styles.stream}>{children}</div> : null}
     </div>
+  );
+}
+
+function CanvasOperationDetails({
+  operation,
+  principalLabel,
+}: Readonly<{
+  operation: ShellFeedbackEntry['operation'];
+  principalLabel: string;
+}>): JSX.Element | null {
+  if (operation == null) return null;
+  return (
+    <span className={styles.historyOperation}>
+      <strong>{operation.title}</strong>
+      <span>{principalLabel.replace('{principal}', () => operation.principalId)}</span>
+    </span>
   );
 }
