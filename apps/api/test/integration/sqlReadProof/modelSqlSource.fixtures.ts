@@ -149,6 +149,21 @@ export const modelSqlSourceCases = [
     ordered: true,
   },
   {
+    sql: `WITH base AS (SELECT client_id, order_id FROM orders),
+      ranked AS (
+        SELECT client_id, order_id, ROW_NUMBER() OVER (PARTITION BY client_id ORDER BY order_id) AS position
+        FROM base
+      )
+      SELECT client_id, order_id FROM ranked WHERE position <= 2 ORDER BY client_id, order_id`,
+    ordered: true,
+  },
+  {
+    sql: `SELECT c.client_id, o.order_id FROM client c
+      LEFT JOIN orders o ON o.client_id = c.client_id AND o.order_id = 5
+      ORDER BY c.client_id, o.order_id`,
+    ordered: true,
+  },
+  {
     sql: 'SELECT amount FROM prices WHERE CAST(amount AS numeric(12,2)) = total ORDER BY amount',
     ordered: true,
   },

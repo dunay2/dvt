@@ -234,7 +234,16 @@ before the query's final sort or fetch. A simple named window and an inline
 window have the same canonical representation. The initial scope covers the
 PostgreSQL default window frame. See [#4155](https://github.com/dunay2/dvt/issues/4155).
 
-Reject unsupported syntax as a whole: CTE, grouping, other windows, DISTINCT,
+A nonrecursive CTE with one use and default materialization compiles in the
+lexical scope of its declaration. The worksheet resolves the physical inputs
+inside that same scope before proposing the Model. Later definitions can use
+earlier ones. Schema-qualified relations still refer to published inputs.
+Explicit materialization, repeated references and column-list aliases require
+separate semantic coverage. An integer compared with a bigint is widened in the
+canonical predicate. This preserves PostgreSQL comparisons, including a literal
+bound on a ranking result. See [#4156](https://github.com/dunay2/dvt/issues/4156).
+
+Reject unsupported syntax as a whole: grouping, other windows, DISTINCT,
 function calls, casts/coercions, correlated/lateral/USING/NATURAL/aliased joins,
 parameters, writes and locking. Unsupported literal/native type meanings must
 be diagnosed, not widened. Syntax validity does not imply representability.

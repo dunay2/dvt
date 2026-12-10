@@ -154,7 +154,9 @@ describe.skipIf(adminUrl === undefined)('Model SQL source native PostgreSQL equi
 
   it.each([
     'SELECT country FROM public.client',
-    'WITH c AS (SELECT * FROM client) SELECT * FROM c',
+    'WITH RECURSIVE c AS (SELECT * FROM client) SELECT * FROM c',
+    'WITH c AS MATERIALIZED (SELECT * FROM client) SELECT * FROM c',
+    'WITH c AS (SELECT * FROM client) SELECT a.country FROM c a CROSS JOIN c b',
     'SELECT DISTINCT country FROM client',
     'SELECT c.country FROM client c CROSS JOIN (SELECT upper(country) AS hidden FROM client) s',
     'SELECT c.country FROM client c JOIN orders o USING (client_id)',

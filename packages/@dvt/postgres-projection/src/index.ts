@@ -3,6 +3,7 @@ export {
   dvtSubstraitExpressionReader,
 } from './substraitExpressionReader.js';
 export { compileModelSqlSource } from './sqlSource/compile.js';
+export { normalizePostgresModelCtes } from './sqlSource/cteScope.js';
 export {
   ModelSqlSourceError,
   type ModelSqlSourceContext,
