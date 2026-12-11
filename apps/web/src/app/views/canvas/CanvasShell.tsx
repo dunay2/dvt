@@ -27,6 +27,8 @@ import { CanvasRunModelRouteEntry } from './CanvasRunModelRouteEntry';
 import { useCanvasOperationDataTab } from './useCanvasOperationDataTab';
 import { useCanvasShellSourceImport } from './useCanvasShellSourceImport';
 import { useCanvasShellGraphPresentation } from './useCanvasShellGraphPresentation';
+import { useCanvasFirstModelDraft } from './firstModelDraft/useCanvasFirstModelDraft';
+import { withCanvasFirstModelDraft } from './firstModelDraft/CanvasFirstModelDraft';
 import {
   buildCanvasModelWorkbenchLayout,
   buildCanvasProjectFilesSurface,
@@ -79,6 +81,14 @@ export default function CanvasShell({
         : undefined,
   });
   const operationData = useCanvasOperationDataTab(semanticCopy);
+  const firstModel = useCanvasFirstModelDraft({
+    model,
+    panels,
+    routeState: chromeState.routeState,
+    projectRoot,
+    fileCatalogueEnabled: code.available,
+    createNode: graphCommands.onCreateAuthoringNode,
+  });
   const catalogueUnavailable =
     panels.inspectorGraphNodes.length === 0 &&
     ['loading_graph', 'loading_backend', 'blocked_backend', 'error_graph'].includes(
@@ -94,6 +104,7 @@ export default function CanvasShell({
     inspectorTarget: panels.inspectorTarget,
     showCanvas: code.showCanvas,
     onInspect: graphCommands.onInspectNode,
+    openFirstModelDraft: firstModel.openDraft,
   });
   const outputInspection = useCanvasOutputExpressionInspection(
     panels.activeCanvasId,
@@ -192,6 +203,13 @@ export default function CanvasShell({
     openProjectCode,
     openDbtProjectImport: onDbtProjectImported == null ? undefined : openDbtProjectImport,
   });
+  const firstModelVisible = modelBrowser.firstModelDraftVisible && !model.active && !code.active;
+  const activeLayout = withCanvasFirstModelDraft(
+    workbenchLayout,
+    firstModel,
+    firstModelVisible,
+    sourceImport.open
+  );
   return (
     <CanvasModelBrowserProvider
       navigation={modelBrowser}
@@ -243,7 +261,7 @@ export default function CanvasShell({
         >
           <CanvasShellMainPanel
             projectFiles={projectFiles}
-            layout={workbenchLayout}
+            layout={activeLayout}
             panels={graphPresentation.panels}
             graph={graphPresentation.graph}
             chromeState={chromeState}
@@ -263,7 +281,9 @@ export default function CanvasShell({
             onOpenModelEditor={openModel}
             contextMenuPresenter={contextMenuPresenter}
             workspaceTask={sourceImport.renderTask(
-              contextMenuPresenter.restoreContextMenuOpenerFocus
+              firstModelVisible
+                ? () => focus.enter('[data-slot="canvas-first-model-add-source"]')
+                : contextMenuPresenter.restoreContextMenuOpenerFocus
             )}
           />
         </CanvasCodeRouteEntry>

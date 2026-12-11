@@ -168,7 +168,7 @@ export type CreateCanvasAuthoringNode = (
   registration: NodeKindRegistration,
   position?: { x: number; y: number },
   seed?: CanvasAuthoringNodeSeed
-) => void;
+) => string | undefined;
 
 export type CanvasNodeRemovalState = {
   draftSession: CanvasDraftSession;

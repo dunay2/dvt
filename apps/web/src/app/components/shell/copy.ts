@@ -31,7 +31,7 @@ const COPY_BY_KEY = {
     fallback: 'That project is not available in this session.',
   },
   projectCode: { key: 'shell.projectCode', fallback: 'Git' },
-  semanticView: { key: 'shell.semanticView', fallback: 'Semantic view' },
+  modelAction: { key: 'shell.modelAction', fallback: 'Model' },
   modelSqlView: { key: 'shell.modelSqlView', fallback: 'SQL' },
   modelViewUnavailable: {
     key: 'shell.modelViewUnavailable',
@@ -128,7 +128,7 @@ const COPY_ES: ShellTopBarCopy = {
   openWorkspace: 'Abrir {project} en {environment}',
   projectUnavailable: 'Ese proyecto no está disponible en esta sesión.',
   projectCode: 'Git',
-  semanticView: 'Vista semántica',
+  modelAction: 'Modelar',
   modelSqlView: 'SQL',
   modelViewUnavailable: 'Abre primero un espacio Canvas',
   modelViewBusy: 'Se está aplicando la propuesta SQL',

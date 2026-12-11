@@ -1,0 +1,45 @@
+.surface {
+  display: grid;
+  flex: 1;
+  min-height: 0;
+  padding: 1rem;
+  overflow: auto;
+  place-items: center;
+  background: var(--surface-panel);
+}
+
+.content {
+  display: grid;
+  gap: 0.5rem;
+  width: min(100%, 24rem);
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.5rem;
+  color: var(--text-strong);
+  font-size: 1rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.title svg {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  color: var(--text-muted);
+}
+
+.label {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}

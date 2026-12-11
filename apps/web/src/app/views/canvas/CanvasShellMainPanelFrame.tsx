@@ -38,11 +38,10 @@ function CanvasRetainedSurface({
     kind === 'model' && modelId != null
       ? canvasModelWorkspaceTabIds(modelId)
       : canvasWorkspaceTabs[kind];
+  const hasTab = hasWorkspaceTabs && (kind !== 'model' || modelId != null);
   return (
     <div
-      {...(hasWorkspaceTabs
-        ? { id: panelId, role: 'tabpanel', 'aria-labelledby': tabId, tabIndex: 0 }
-        : {})}
+      {...(hasTab ? { id: panelId, role: 'tabpanel', 'aria-labelledby': tabId, tabIndex: 0 } : {})}
       aria-hidden={!visible}
       {...(visible ? {} : { inert: '' })}
       data-slot={canvasWorkspaceTabs[kind].panelId}

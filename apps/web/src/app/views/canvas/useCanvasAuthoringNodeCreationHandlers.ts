@@ -48,13 +48,13 @@ export function useCanvasAuthoringNodeCreationHandlers({
         return;
       }
 
-      const { canonicalNode, position } = buildAuthoringNodeCommand(
+      const { canonicalNode, position } = buildAuthoringNodeCommand({
         registration,
-        latestNodesRef.current,
-        canonicalNodesById.keys(),
-        positionOverride,
-        seed
-      );
+        existingNodes: latestNodesRef.current,
+        canonicalNodeIds: canonicalNodesById.keys(),
+        requestedPosition: positionOverride,
+        seed,
+      });
       const transaction = runAdmissionCommand({
         canonicalNode,
         position,
@@ -67,9 +67,9 @@ export function useCanvasAuthoringNodeCreationHandlers({
           toast.success(formatCanvasNodeAddedMessage(addedNode.name));
         },
       });
-      if (transaction.outcome === 'added') {
-        latestNodesRef.current = transaction.nodes;
-      }
+      if (transaction.outcome !== 'added') return;
+      latestNodesRef.current = transaction.nodes;
+      return transaction.canonicalNode.id;
     },
     [canEditEdges, canonicalNodesById, runAdmissionCommand, setInspectorNode, setSelectedNodes]
   );
