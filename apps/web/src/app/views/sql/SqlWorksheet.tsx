@@ -25,18 +25,10 @@ type Props = Readonly<{ scope: WorkspaceScope; scopeKey: string }>;
 
 export function SqlWorksheet(props: Props): JSX.Element {
   const [panel, setPanel] = useState<SqlWorksheetPanel>(null);
-  const {
-    worksheet,
-    connections,
-    connectionError,
-    hasConnectionSnapshot,
-    retryConnections,
-    copy,
-    locale,
-    savedAt,
-  } = useWorkspaceSqlWorksheet(props.scopeKey, {
+  const workspace = useWorkspaceSqlWorksheet(props.scopeKey, {
     readsHistory: readsSqlWorksheetHistory(panel),
   });
+  const { worksheet, connections, copy, locale } = workspace;
   const explorerOpen = useUiLayoutStore((state) => state.canvasExplorer.mode === 'expanded');
   const dispatchExplorer = useUiLayoutStore((state) => state.dispatchCanvasExplorer);
   const catalogue = useSqlWorksheetCatalogue(props.scope, worksheet.connection, explorerOpen);
@@ -72,7 +64,7 @@ export function SqlWorksheet(props: Props): JSX.Element {
             connectionAction: (
               <SqlWorksheetConnectionAction
                 {...props}
-                ready={hasConnectionSnapshot}
+                ready={workspace.hasConnectionSnapshot}
                 connections={connections}
                 label={copy.addConnection}
               />
@@ -87,7 +79,7 @@ export function SqlWorksheet(props: Props): JSX.Element {
           }}
           actions={
             <SqlWorksheetActions
-              draftSavedAt={savedAt}
+              draftSavedAt={workspace.savedAt}
               locale={locale}
               conversion={{
                 scope: props.scope,
@@ -102,8 +94,8 @@ export function SqlWorksheet(props: Props): JSX.Element {
               copy={copy}
             />
           }
-          connectionError={connectionError}
-          onRetryConnections={retryConnections}
+          connectionError={workspace.connectionError}
+          onRetryConnections={workspace.retryConnections}
         />
         <SqlWorksheetNotices
           denied={!worksheet.canExecute}
