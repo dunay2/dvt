@@ -1,142 +1,74 @@
-/** Own the scoped worksheet lifetime and compose independently bounded UI concerns. */
-import { useState } from 'react';
+/** Compose the scoped worksheet, retaining its editor while activity uses the center surface. */
+import { Tabs, TabsContent } from '../../components/ui/tabs';
 import type { WorkspaceScope } from '../../ports/sessionContext';
-import { useUiLayoutStore } from '../../stores/uiLayoutStore';
-import { SqlWorksheetHeader } from './SqlWorksheetHeader';
-import { SqlWorksheetActions } from './SqlWorksheetActions';
-import { SqlWorksheetWorkbench } from './SqlWorksheetWorkbench';
-import { SqlWorksheetMonaco } from './SqlWorksheetMonaco';
-import { SqlWorksheetOutputPanel } from './SqlWorksheetOutputPanel';
-import { SqlWorksheetNotices } from './SqlWorksheetNotices';
-import { SqlWorksheetSelectHelp } from './SqlWorksheetSelectHelp';
-import { projectSqlWorksheetSelectHelp } from './sqlWorksheetSelect';
-import {
-  readsSqlWorksheetHistory,
-  type SqlWorksheetDragReference,
-  type SqlWorksheetPanel,
-} from './sqlWorksheet.types';
+import { SqlWorksheetEditorPane } from './SqlWorksheetEditorPane';
+import { SqlWorksheetActivityPanel } from './SqlWorksheetOutputPanel';
+import { SqlWorksheetRecoveredEditor } from './SqlWorksheetRecoveredEditor';
+import { SqlWorksheetTabs, useSqlWorksheetTabs } from './SqlWorksheetTabs';
 import { useWorkspaceSqlWorksheet } from './useWorkspaceSqlWorksheet';
-import { useSqlWorksheetCatalogue } from './useSqlWorksheetCatalogue';
-import { useSqlWorksheetReferences } from './useSqlWorksheetReferences';
-import { SqlWorksheetConnectionAction } from './SqlWorksheetConnectionAction';
+import { useAuthorizationStore } from '../../stores/authorizationStore';
 import styles from './SqlWorksheet.module.css';
 
 type Props = Readonly<{ scope: WorkspaceScope; scopeKey: string }>;
+const activityTabs = ['history', 'metrics'] as const;
 
 export function SqlWorksheet(props: Props): JSX.Element {
-  const [panel, setPanel] = useState<SqlWorksheetPanel>(null);
+  const principalId = useAuthorizationStore((state) => state.principalId);
+  const canView = useAuthorizationStore((state) => state.userPermissions.canViewSqlHistory);
+  const tabs = useSqlWorksheetTabs(principalId != null && canView === true);
+  const { active } = tabs;
   const workspace = useWorkspaceSqlWorksheet(props.scopeKey, {
-    readsHistory: readsSqlWorksheetHistory(panel),
+    readsHistory: active === 'history' || active === 'metrics',
   });
-  const { worksheet, connections, copy, locale } = workspace;
-  const explorerOpen = useUiLayoutStore((state) => state.canvasExplorer.mode === 'expanded');
-  const dispatchExplorer = useUiLayoutStore((state) => state.dispatchCanvasExplorer);
-  const catalogue = useSqlWorksheetCatalogue(props.scope, worksheet.connection, explorerOpen);
-  const references = useSqlWorksheetReferences(props, worksheet, catalogue);
-  const { state, connection } = worksheet;
-  const selectHelp = worksheet.canRun ? projectSqlWorksheetSelectHelp(state, connection) : null;
-  const run = (): void => {
-    if (!worksheet.canRun) return;
-    setPanel('results');
-    void worksheet.execute();
-  };
-  const insertReference = (value: SqlWorksheetDragReference): void => {
-    void references.insert(value);
-  };
+  const { worksheet, copy, locale } = workspace;
   return (
-    <div className={styles.root} data-slot="sql-worksheet">
-      <SqlWorksheetWorkbench
-        explorer={{
-          catalogue,
-          scopeKey: props.scopeKey,
-          enabled: worksheet.connection?.type === 'postgres',
-          busy: references.pending,
-          onReference: insertReference,
-          copy,
-        }}
+    <Tabs
+      value={active}
+      onValueChange={tabs.select}
+      className={styles.root}
+      data-slot="sql-worksheet"
+    >
+      <SqlWorksheetTabs tabs={tabs} copy={copy} />
+      <TabsContent
+        value="editor"
+        forceMount
+        hidden={active !== 'editor'}
+        className={styles.tabPanel}
       >
-        <SqlWorksheetHeader
-          controls={{
-            copy,
-            connections,
-            connectionId: state.connectionId,
-            onConnectionChange: worksheet.setConnection,
-            connectionAction: (
-              <SqlWorksheetConnectionAction
-                {...props}
-                ready={workspace.hasConnectionSnapshot}
-                connections={connections}
-                label={copy.addConnection}
-              />
-            ),
-            busy: state.pending != null,
-            canRun: worksheet.canRun,
-            limit: state.limit,
-            onLimitChange: worksheet.setLimit,
-            onRun: run,
-            explorerOpen,
-            onToggleExplorer: () => dispatchExplorer({ type: 'toggle' }),
-          }}
-          actions={
-            <SqlWorksheetActions
-              draftSavedAt={workspace.savedAt}
-              locale={locale}
-              conversion={{
-                scope: props.scope,
-                sql: state.sql,
-                connection: worksheet.connection,
-                record: catalogue.record,
-                insertions: state.insertions,
-              }}
-              onSqlChange={worksheet.setSql}
-              historyOpen={panel === 'history'}
-              onToggleHistory={() => setPanel(panel === 'history' ? null : 'history')}
-              copy={copy}
-            />
-          }
-          connectionError={workspace.connectionError}
-          onRetryConnections={workspace.retryConnections}
-        />
-        <SqlWorksheetNotices
-          denied={!worksheet.canExecute}
-          tooLong={worksheet.tooLong}
-          connectionMissing={state.connectionId != null && worksheet.connection == null}
-          insertionPending={references.pending}
-          insertionFailed={references.failed}
-          copy={copy}
-        />
-        <SqlWorksheetMonaco
-          ref={references.editor}
-          scopeKey={props.scopeKey}
-          dragScopeKey={props.scopeKey}
-          sql={state.sql}
-          onChange={worksheet.setSql}
-          onRun={run}
-          onReference={insertReference}
-          copy={copy}
-        />
-        {selectHelp !== null ? (
-          <SqlWorksheetSelectHelp
-            key={JSON.stringify([selectHelp.connection.id, selectHelp.relation.sql])}
-            {...selectHelp}
-            scope={props.scope}
-            scopeKey={props.scopeKey}
+        <SqlWorksheetEditorPane {...props} workspace={workspace} visible={active === 'editor'} />
+      </TabsContent>
+      {activityTabs.map((panel) => (
+        <TabsContent key={panel} value={panel} className={styles.tabPanel}>
+          <SqlWorksheetActivityPanel
+            panel={panel}
+            state={worksheet.state}
+            history={worksheet.history}
+            canViewHistory={worksheet.canViewHistory}
+            onRestore={tabs.openExecution}
             copy={copy}
-            onChoose={(sql) => references.editor.current?.replace({ previous: state.sql, sql })}
+            locale={locale}
           />
-        ) : null}
-        <SqlWorksheetOutputPanel
-          state={state}
-          history={worksheet.history}
-          canViewHistory={worksheet.canViewHistory}
-          onRestore={worksheet.restore}
-          panel={panel}
-          onPanelChange={setPanel}
-          inlineExecutionError={selectHelp?.rejected}
-          copy={copy}
-          locale={locale}
-        />
-      </SqlWorksheetWorkbench>
-    </div>
+        </TabsContent>
+      ))}
+      {principalId == null
+        ? null
+        : tabs.visibleTabs.map(({ id, executionId }) => (
+            <TabsContent
+              key={id}
+              value={id}
+              forceMount
+              hidden={active !== id}
+              className={styles.tabPanel}
+            >
+              <SqlWorksheetRecoveredEditor
+                {...props}
+                executionId={executionId}
+                principalId={principalId}
+                visible={active === id}
+                copy={copy}
+              />
+            </TabsContent>
+          ))}
+    </Tabs>
   );
 }

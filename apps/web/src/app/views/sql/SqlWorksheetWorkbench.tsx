@@ -5,15 +5,20 @@ import { SqlWorksheetExplorer } from './SqlWorksheetExplorer';
 import styles from './SqlWorksheet.module.css';
 
 type Props = Readonly<{
+  explorerToggleId?: string;
   explorer: ComponentProps<typeof SqlWorksheetExplorer>;
   children: ReactNode;
 }>;
 
-export function SqlWorksheetWorkbench({ explorer, children }: Props): JSX.Element {
+export function SqlWorksheetWorkbench({
+  explorerToggleId,
+  explorer,
+  children,
+}: Props): JSX.Element {
   return (
     <div className={styles.workbench}>
       <CanvasExplorer
-        openerId="sql-worksheet-explorer-toggle"
+        openerId={explorerToggleId ?? 'sql-worksheet-explorer-toggle'}
         elements={<SqlWorksheetExplorer {...explorer} />}
       >
         <main className={styles.main}>{children}</main>

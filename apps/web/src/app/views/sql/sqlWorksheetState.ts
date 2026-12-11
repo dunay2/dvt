@@ -53,6 +53,23 @@ export function createSqlWorksheetState(draft?: SqlWorksheetDraftFields): SqlWor
   };
 }
 
+export function projectRestoredSqlWorksheet(
+  state: SqlWorksheetState,
+  execution: WorkspaceSqlExecution
+): SqlWorksheetState {
+  return {
+    ...state,
+    pending: null,
+    sql: execution.sql,
+    connectionId: execution.connectionRef.connectionId,
+    limit: execution.limit,
+    execution,
+    result: null,
+    insertions: [],
+    failure: null,
+  };
+}
+
 function completeSqlWorksheetRequest(
   state: SqlWorksheetState,
   event: RequestFinished
@@ -68,17 +85,7 @@ function completeSqlWorksheetRequest(
       result: outcome.response.result ?? null,
       failure: null,
     };
-  return {
-    ...state,
-    pending: null,
-    sql: outcome.execution.sql,
-    connectionId: outcome.execution.connectionRef.connectionId,
-    limit: outcome.execution.limit,
-    execution: outcome.execution,
-    result: null,
-    insertions: [],
-    failure: null,
-  };
+  return projectRestoredSqlWorksheet(state, outcome.execution);
 }
 
 function changeSqlWorksheetLimit(state: SqlWorksheetState, value: number): SqlWorksheetState {

@@ -9,17 +9,18 @@ import {
 
 export function useSqlWorksheetDraft(
   scopeKey: string,
-  surface: SqlDraftSurface,
+  surface: SqlDraftSurface | undefined,
   principalId: string | null,
   { sql, connectionId, limit, insertions }: SqlWorksheetDraftFields
 ): number | undefined {
   const [savedAt, setSavedAt] = useState<number>();
   useLayoutEffect(() => {
+    if (surface == null) return;
     const address = { scopeKey, surface };
     const fields = { sql, connectionId, limit, insertions };
     setSavedAt(retainSqlWorksheetDraft(address, principalId, fields));
   }, [scopeKey, surface, principalId, sql, connectionId, limit, insertions]);
-  return sql.trim() ? savedAt : undefined;
+  return surface != null && sql.trim() ? savedAt : undefined;
 }
 
 export function transferSqlWorksheetDraft(

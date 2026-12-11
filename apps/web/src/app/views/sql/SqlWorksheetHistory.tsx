@@ -4,6 +4,7 @@ import { Check, X } from 'lucide-react';
 import { Fragment } from 'react';
 import { Button } from '../../components/ui/button';
 import { sqlHistoryCommentRanges } from './sqlHistoryCommentRanges';
+import { SqlWorksheetExecutionDetails } from './SqlWorksheetExecutionDetails';
 import type { SqlWorksheetCopy } from './sqlWorksheetCopy';
 import { formatSqlWorksheetDuration, formatSqlWorksheetRowCount } from './sqlWorksheetCopy';
 import styles from './SqlWorksheetOutput.module.css';
@@ -66,12 +67,14 @@ function SqlWorksheetHistoryEntry({
   onRestore,
   copy,
   locale,
+  showDetails,
 }: Readonly<{
   execution: WorkspaceSqlExecution;
   busy: boolean;
   onRestore: (executionId: string) => void;
   copy: SqlWorksheetCopy;
   locale: string;
+  showDetails?: boolean;
 }>): JSX.Element {
   const restore = (): void => onRestore(execution.executionId);
   const executor = copy.executedBy.replace('{principal}', () => execution.principalId);
@@ -90,6 +93,15 @@ function SqlWorksheetHistoryEntry({
         <time dateTime={execution.startedAt}>
           {new Date(execution.startedAt).toLocaleString(locale)}
         </time>
+        {showDetails ? (
+          <SqlWorksheetExecutionDetails
+            execution={execution}
+            hasResult={false}
+            copy={copy}
+            locale={locale}
+            fromHistory
+          />
+        ) : null}
         <Button
           className={styles.control}
           size="sm"
@@ -118,6 +130,7 @@ export function SqlWorksheetHistory({
   onRestore,
   copy,
   locale,
+  showDetails,
 }: Readonly<{
   executions: readonly WorkspaceSqlExecution[];
   loading: boolean;
@@ -129,6 +142,7 @@ export function SqlWorksheetHistory({
   onRestore: (executionId: string) => void;
   copy: SqlWorksheetCopy;
   locale: string;
+  showDetails?: boolean;
 }>): JSX.Element {
   if (!canView) return <p className={styles.message}>{copy.historyDenied}</p>;
   const empty = executions.length === 0;
@@ -154,6 +168,7 @@ export function SqlWorksheetHistory({
             onRestore={onRestore}
             copy={copy}
             locale={locale}
+            showDetails={showDetails}
           />
         ))}
       </ol>

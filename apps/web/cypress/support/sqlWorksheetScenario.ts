@@ -23,6 +23,7 @@ export const executionPath = '/workspace/sql/executions';
 export const bareRelation = '"raw"."orders"';
 export const objectPath = '/workspace/warehouse/connections/warehouse-a/objects';
 export const executionId = `1795478400000-${'a'.repeat(32)}-00000000-0000-4000-8000-000000000001`;
+export const earlierExecutionId = `1795392000000-${'a'.repeat(32)}-00000000-0000-4000-8000-000000000002`;
 export const locator = {
   kind: 'relation',
   catalog: 'dvt',
@@ -137,7 +138,7 @@ function prepareExecutions(): void {
               execution,
               {
                 ...execution,
-                executionId: `1795392000000-${'a'.repeat(32)}-00000000-0000-4000-8000-000000000002`,
+                executionId: earlierExecutionId,
                 sql: 'SELECT 7 AS order_id',
                 principalId: 'earlier-principal',
                 startedAt: '2026-11-24T00:00:00.000Z',

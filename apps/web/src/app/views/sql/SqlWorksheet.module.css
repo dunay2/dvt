@@ -125,6 +125,7 @@
 }
 .root {
   display: flex;
+  gap: 0;
   flex: 1;
   flex-direction: column;
   width: 100%;
@@ -134,6 +135,44 @@
   overflow: hidden;
   background: var(--surface-panel);
   color: var(--text-primary);
+}
+
+.tabBar {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: var(--spacing);
+  min-width: 0;
+  padding-inline: calc(var(--spacing) * 2);
+  border-block-end: 1px solid var(--border-subtle);
+}
+
+.tabList {
+  justify-content: flex-start;
+  width: auto;
+  height: auto;
+  min-width: 0;
+  padding: 0;
+  overflow: auto;
+  border-radius: 0;
+  background: transparent;
+}
+
+.tabList > button {
+  flex: 0 0 auto;
+}
+
+.tabPanel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.tabPanel[hidden] {
+  display: none;
 }
 .message,
 .error {
