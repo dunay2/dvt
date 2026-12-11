@@ -51,7 +51,9 @@ function CanvasRelationalExplorerModels({
         copy={copy}
         expandedIds={presentation.expandedIds}
         onToggleDetails={presentation.onToggleDetails}
-        onSelect={(nodeId) => onSelect({ kind: 'canonical-node', nodeId })}
+        onSelect={(nodeId) => {
+          void onSelect({ kind: 'canonical-node', nodeId });
+        }}
       />
       {matching.length === 0 && <p className={styles.empty}>{copy.noMatches}</p>}
     </CanvasExplorerSection>
