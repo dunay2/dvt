@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_USER_PERMISSIONS, useAuthorizationStore } from '../../stores/authorizationStore';
 import { getSqlWorksheetDraft, retainSqlWorksheetDraft } from './sqlWorksheetDraftStore';
 import { createSqlWorksheetState } from './sqlWorksheetState';
@@ -11,7 +11,10 @@ function publishPrincipal(principalId: string | null): void {
 }
 
 describe('SQL draft retention', () => {
-  afterEach(() => publishPrincipal(null));
+  afterEach(() => {
+    publishPrincipal(null);
+    vi.useRealTimers();
+  });
 
   it('keeps only editable fields for the current editor and workspace', () => {
     publishPrincipal('author');
@@ -32,5 +35,18 @@ describe('SQL draft retention', () => {
     publishPrincipal('other');
     expect(retainSqlWorksheetDraft(address, 'author', draft)).toBeUndefined();
     expect(getSqlWorksheetDraft(address)).toBeUndefined();
+  });
+
+  it('updates the saved time only when a draft field changes', () => {
+    publishPrincipal('author');
+    vi.useFakeTimers();
+    vi.setSystemTime(1000);
+    retainSqlWorksheetDraft(address, 'author', draft);
+
+    vi.setSystemTime(2000);
+    expect(retainSqlWorksheetDraft(address, 'author', { ...draft })).toBe(1000);
+    expect(
+      retainSqlWorksheetDraft(address, 'author', { ...draft, connectionId: 'warehouse' })
+    ).toBe(2000);
   });
 });

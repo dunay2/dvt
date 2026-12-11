@@ -1,5 +1,4 @@
 /** Retain authored SQL in the authenticated browser tab, outside route lifetimes. */
-import { shallow } from 'zustand/shallow';
 import { useAuthorizationStore } from '../../stores/authorizationStore';
 import type { SqlWorksheetState } from './sqlWorksheetState';
 
@@ -12,6 +11,7 @@ type DraftAddress = Readonly<{ scopeKey: string; surface: SqlDraftSurface }>;
 type DraftReceipt = Readonly<{ fields: SqlWorksheetDraftFields; savedAt: number }>;
 
 const drafts = new Map<string, DraftReceipt>();
+const draftFields = ['sql', 'connectionId', 'limit', 'insertions'] as const;
 useAuthorizationStore.subscribe((current, previous) => {
   if (current.principalId !== previous.principalId) drafts.clear();
 });
@@ -34,7 +34,8 @@ export function retainSqlWorksheetDraft(
   const key = draftKey(address);
   const fields = { sql, connectionId, limit, insertions };
   const previous = drafts.get(key);
-  if (previous && shallow(previous.fields, fields)) return previous.savedAt;
+  if (previous && draftFields.every((field) => previous.fields[field] === fields[field]))
+    return previous.savedAt;
   const savedAt = Date.now();
   drafts.set(key, { fields, savedAt });
   return savedAt;
