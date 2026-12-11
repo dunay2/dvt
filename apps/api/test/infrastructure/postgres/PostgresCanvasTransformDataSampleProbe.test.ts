@@ -153,6 +153,21 @@ describe('PostgresCanvasTransformDataSampleProbe', () => {
     ).rejects.toMatchObject({ reason, sqlState: '0A000' });
   });
 
+  it('classifies a value that PostgreSQL cannot interpret as the requested type', async () => {
+    const { probe, query } = harness();
+    const cause = new DatabaseError('private input value', 0, 'error');
+    cause.code = '22P02';
+    query.mockRejectedValueOnce(cause);
+    await expect(
+      probe.previewTransformRows({
+        type: 'postgres',
+        credentialRef: 'postgres:local',
+        sql: 'select client_id::integer from raw.client',
+        limit: 1,
+      })
+    ).rejects.toMatchObject({ reason: 'invalid_text_representation', sqlState: '22P02' });
+  });
+
   it.each([0, 0.1, '3 rows', Number.MAX_SAFE_INTEGER])(
     'rejects invalid limits before connecting: %j',
     async (limit) => {

@@ -35,6 +35,7 @@ export type CanvasTransformDataSampleFailureReason =
   | 'connection_mismatch'
   | 'projection_unsupported'
   | 'full_join_predicate_unsupported'
+  | 'invalid_text_representation'
   | 'query_failed';
 
 export class CanvasTransformDataSampleUnavailableError extends Error {

@@ -25,7 +25,11 @@ const failureTypes = {
   500: 'internal_server_error',
 } as const;
 
-const sampleQueryFailures = new Set(['query_failed', 'full_join_predicate_unsupported']);
+const sampleQueryFailures = new Set([
+  'query_failed',
+  'full_join_predicate_unsupported',
+  'invalid_text_representation',
+]);
 
 type SqlFailureDetails = Readonly<{
   diagnostics?: readonly ModelSqlDiagnostic[];

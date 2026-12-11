@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { TransformDataSampleResponse } from '@dvt/contracts';
 import {
   CanvasTransformDataSampleFullJoinError,
+  CanvasTransformDataSampleInvalidTextError,
   CanvasTransformDataSampleOutsideOutputPlanError,
   type ICanvasTransformDataSampleQueryPort,
 } from '../../ports/canvasDataSample';
@@ -35,6 +36,8 @@ function previewFailureCopyKey(failure: unknown) {
   if (failure instanceof CanvasTransformDataSampleOutsideOutputPlanError)
     return 'operationPreviewOutsideOutputPlan';
   if (failure instanceof CanvasTransformDataSampleFullJoinError) return 'operationPreviewFullJoin';
+  if (failure instanceof CanvasTransformDataSampleInvalidTextError)
+    return 'operationPreviewInvalidText';
   return 'failed';
 }
 

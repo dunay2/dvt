@@ -98,6 +98,8 @@ const en = {
     'Preview unavailable for this operation. Check its inputs and the supported PostgreSQL profile.',
   operationPreviewFullJoin:
     'PostgreSQL could not plan this FULL OUTER JOIN (0A000). A comparison such as < alone cannot match both sides. Edit the join condition and add a compatible equality between the inputs.',
+  operationPreviewInvalidText:
+    'PostgreSQL could not interpret a value as the requested type. Check the conversions in this operation.',
   empty: 'The query returned no rows.',
   loading: 'Loading preview…',
   unavailable: 'Data preview is not available in this workspace.',
@@ -323,6 +325,8 @@ const es: typeof en = {
     'Vista previa no disponible para esta operación. Comprueba sus entradas y el perfil PostgreSQL admitido.',
   operationPreviewFullJoin:
     'PostgreSQL no puede ejecutar este FULL OUTER JOIN (0A000). Una desigualdad como < por sí sola no basta. Edita la condición del JOIN y añade una igualdad compatible entre las dos entradas.',
+  operationPreviewInvalidText:
+    'PostgreSQL no puede convertir un valor al tipo solicitado. Revisa las conversiones de esta operación.',
   empty: 'La consulta no ha devuelto filas.',
   loading: 'Cargando vista previa…',
   unavailable: 'La vista previa de datos no está disponible en este espacio.',
