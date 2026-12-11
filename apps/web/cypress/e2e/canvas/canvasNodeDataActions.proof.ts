@@ -314,7 +314,7 @@ export function registerCanvasNodeDataActionsProof(): void {
       const host = '[data-pending-operation="true"]';
       const action = `${host} [data-slot="canvas-node-execute"]`;
       const outside = '[data-slot="canvas-workspace-tab"]';
-      cy.get(outside).first().focus().should('have.focus');
+      cy.get(`${host} [data-slot="canvas-relational-tree-node"]`).should('have.focus').blur();
       hoverWorkbenchCard(outside);
       cy.get(action).should('be.disabled').and('have.css', 'opacity', '0');
       hoverWorkbenchCard(host);

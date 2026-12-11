@@ -50,15 +50,19 @@ function modelConfig(draft: WorkspaceGraphAuthoringDraft): { materialized?: unkn
     { materialized?: unknown } | undefined;
 }
 
-function assertSavedMaterialization(materialized: string): void {
-  cy.wait(`@materialization-${materialized}`, { timeout: API_ACKNOWLEDGEMENT_TIMEOUT_MS })
-    .its('response.statusCode')
-    .should('eq', 200);
-  readLiveGraphDraft().then((response) => {
+function assertSavedMaterialization(materialized: string, attempt = 0): Cypress.Chainable<unknown> {
+  return readLiveGraphDraft().then<unknown>((response) => {
     expect(response.status).to.equal(200);
     const draft = (response.body as { record: { draft: WorkspaceGraphAuthoringDraft } }).record
       .draft;
-    expect(modelConfig(draft)).to.include({ materialized });
+    const config = modelConfig(draft);
+    if (config?.materialized === materialized) return config;
+    if (attempt * 250 >= API_ACKNOWLEDGEMENT_TIMEOUT_MS) {
+      throw new Error(`The protected draft never acknowledged materialization ${materialized}.`);
+    }
+    return cy
+      .wait(250, { log: false })
+      .then(() => assertSavedMaterialization(materialized, attempt + 1));
   });
 }
 
@@ -234,14 +238,6 @@ function cycleMaterializationsWithLoadedDrawer(assertContinuity: () => void): vo
 }
 
 describe('Protected model save and readiness', () => {
-  beforeEach(() => {
-    cy.intercept('PUT', '**/workspace/graph/draft', (request) => {
-      const { draft } = request.body as { draft: WorkspaceGraphAuthoringDraft };
-      const materialized = modelConfig(draft)?.materialized;
-      if (typeof materialized === 'string') request.alias = `materialization-${materialized}`;
-    });
-  });
-
   it('keeps real loaded Source and Model rows while card and General changes save', () => {
     if (!hasLiveProtectedRuntimeEnv())
       throw new Error('Materialization proof requires protected runtime credentials.');
