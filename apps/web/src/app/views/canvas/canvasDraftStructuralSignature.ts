@@ -35,25 +35,20 @@ export function toWorkspaceGraphAuthoringNodeKind(
   return node.kind.startsWith(pluginPrefix) ? node.kind.slice(pluginPrefix.length) : node.kind;
 }
 
-function structuralNode({
-  metadata,
-  ...node
-}: WorkspaceGraphAuthoringDraft['nodes'][number]): WorkspaceGraphAuthoringDraft['nodes'][number] {
-  const authoringMetadata = toCanvasAuthoringMetadata(metadata);
-  return {
-    ...node,
-    kind: toWorkspaceGraphAuthoringNodeKind(node),
-    ...(authoringMetadata === undefined ? {} : { metadata: authoringMetadata }),
-  };
-}
-
 function structuralWorkspace(
   workspace: Pick<WorkspaceGraphAuthoringDraft, 'canvas' | 'nodeIds' | 'nodes' | 'edges'>
 ) {
   return {
     canvas: workspace.canvas,
     nodeIds: workspace.nodeIds,
-    nodes: [...workspace.nodes].sort(compareAuthoringNodes).map(structuralNode),
+    nodes: [...workspace.nodes].sort(compareAuthoringNodes).map(({ metadata, ...node }) => {
+      const authoringMetadata = toCanvasAuthoringMetadata(metadata);
+      return {
+        ...node,
+        kind: toWorkspaceGraphAuthoringNodeKind(node),
+        ...(authoringMetadata === undefined ? {} : { metadata: authoringMetadata }),
+      };
+    }),
     edges: [...workspace.edges].sort(compareAuthoringEdges),
   };
 }
