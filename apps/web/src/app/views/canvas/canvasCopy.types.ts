@@ -2,6 +2,11 @@
 export type CanvasDisabledCapability = 'plan_preview' | 'run_start' | 'graph_edits';
 
 export type CanvasViewCopy = {
+  readonly firstModelDraftTitle: string;
+  readonly firstModelDraftNameLabel: string;
+  readonly firstModelDraftAddSourceLabel: string;
+  readonly firstModelDraftInputsLabel: string;
+  readonly firstModelDraftIncorporateLabel: string;
   readonly showCardMetricsLabel: string;
   readonly relationalModelCopyDropLabel: string;
   readonly relationalModelCopyUnavailableMessage: string;
