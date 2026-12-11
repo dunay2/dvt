@@ -3,6 +3,7 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { fireEvent, within } from '@testing-library/dom';
+import type { WorkspaceSqlExecution } from '@dvt/contracts';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { SqlWorksheetHistory } from './SqlWorksheetHistory';
 import {
@@ -48,7 +49,8 @@ it('recovers the exact execution identity and exposes SQL with connection, durat
   render({ onRestore: restore });
   const view = within(container);
   expect(view.getByText('SELECT 1 AS total')).toBeDefined();
-  expect(view.getByText(/Succeeded · 125 ms/u)).toBeDefined();
+  expect(view.getByText('Succeeded').dataset['outcome']).toBe('succeeded');
+  expect(view.getByText('125 ms')).toBeDefined();
   expect(view.getByText('Run by principal').getAttribute('title')).toBe('Run by principal');
   const button = view.getByRole('button', { name: `Restore SQL: ${SQL_TEST_EXECUTION_ID}` });
   fireEvent.click(button);
@@ -106,8 +108,36 @@ it('does not disclose cached SQL or permit restore when history authorization is
 it('formats fractional duration with the same localized precision as current results', () => {
   const execution = { ...buildSqlWorksheetTestExecution(), durationMs: 60.11840000000666 };
   render({ executions: [execution], copy: resolveSqlWorksheetCopy('es'), locale: 'es' });
-  expect(within(container).getByText('Completada · 60,12 ms')).toBeDefined();
+  expect(within(container).getByText('Completada')).toBeDefined();
+  expect(within(container).getByText('60,12 ms')).toBeDefined();
   expect(within(container).getByText('Ejecutado por principal')).toBeDefined();
+});
+
+it.each([
+  { rowCount: 0, truncated: false, label: '0 filas' },
+  { rowCount: 1, truncated: false, label: '1 fila' },
+  { rowCount: 100, truncated: true, label: '100 filas · límite alcanzado' },
+])('shows $label for a successful SQL execution', ({ rowCount, truncated, label }) => {
+  const execution = { ...buildSqlWorksheetTestExecution(), rowCount, truncated };
+  render({ executions: [execution], copy: resolveSqlWorksheetCopy('es'), locale: 'es' });
+  expect(within(container).getByText(label)).toBeDefined();
+});
+
+it('shows who ran a failed query without presenting an empty result', () => {
+  const execution: WorkspaceSqlExecution = {
+    ...buildSqlWorksheetTestExecution(),
+    principalId: 'ana',
+    status: 'failed',
+    rowCount: 0,
+    truncated: false,
+    columns: [],
+    error: { code: 'sql_invalid', message: 'Invalid query' },
+  };
+  render({ executions: [execution], copy: resolveSqlWorksheetCopy('es'), locale: 'es' });
+  const view = within(container);
+  expect(view.getByText('Fallida').dataset['outcome']).toBe('failed');
+  expect(view.getByText('Ejecutado por ana')).toBeDefined();
+  expect(view.queryByText('0 filas')).toBeNull();
 });
 
 it('keeps the existing rows in place while history refreshes', () => {

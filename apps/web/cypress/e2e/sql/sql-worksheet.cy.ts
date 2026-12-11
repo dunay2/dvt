@@ -120,6 +120,17 @@ function viewExecutionMetrics(): void {
   cy.viewport(1280, 800);
 }
 
+function expectVisibleHistoryFacts(panel: string): void {
+  cy.get(panel)
+    .find('li')
+    .first()
+    .within(() => {
+      cy.contains('[data-outcome="succeeded"]', 'Succeeded').should('be.visible');
+      cy.contains('span', /^1 row$/).should('be.visible');
+      cy.contains('span', 'Run by e2e-principal').should('be.visible');
+    });
+}
+
 function recoverHistory(original: HTMLElement): void {
   viewExecutionMetrics();
   cy.get('[data-slot="sql-worksheet-output"]')
@@ -128,7 +139,7 @@ function recoverHistory(original: HTMLElement): void {
   const panel = '[data-slot="sql-worksheet-output"][data-panel="history"]';
   expectHighlightedOutputTab(panel, 'History');
   cy.get(panel).find('ol').should('contain.text', '"raw"."orders"');
-  cy.get(panel).find('li').first().should('contain.text', 'Run by e2e-principal');
+  expectVisibleHistoryFacts(panel);
   cy.get(panel).find('li').last().should('contain.text', 'Run by earlier-principal');
   cy.get(panel)
     .contains('pre span', '/* History note */')
@@ -254,6 +265,8 @@ function inspectCanvasSqlExecution(sql: string): void {
   cy.get('[data-slot="sql-worksheet-results"] button[aria-label="Execution details"]').click();
   cy.get('[role="dialog"][aria-label="Execution details"]').should('contain.text', '125 ms');
   cy.press(Cypress.Keyboard.Keys.ESC);
+  canvasSqlDrawerTab('sql:history').click();
+  expectVisibleHistoryFacts('section[aria-label="Execution history"]');
   canvasSqlDrawerTab('sql:history').focus();
   cy.press(Cypress.Keyboard.Keys.RIGHT);
   canvasSqlDrawerTab('sql:metrics').should('be.focused').and('have.attr', 'aria-selected', 'true');
