@@ -1,7 +1,7 @@
 /** Bind the local worksheet to explicit scoped requests and the existing query cache. */
 import { useCallback, useEffect, useMemo, useReducer, useRef, type Dispatch } from 'react';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
-import { WORKSPACE_SQL_MAX_LENGTH } from '@dvt/contracts';
+import { WORKSPACE_SQL_MAX_LENGTH, type WorkspaceSqlExecution } from '@dvt/contracts';
 import type { ISqlWorksheetPort } from '../../ports/sqlWorksheet';
 import { SqlWorksheetQueryError } from '../../ports/sqlWorksheet';
 import type { SqlWorksheetDraftFields } from './sqlWorksheetDraftStore';
@@ -12,6 +12,7 @@ import {
 } from './sqlWorksheet.types';
 import {
   createSqlWorksheetState,
+  projectRestoredSqlWorksheet,
   reduceSqlWorksheetState,
   type SqlWorksheetEvent,
   type SqlWorksheetState,
@@ -25,6 +26,7 @@ type WorksheetArgs = Readonly<{
   readsHistory: boolean;
   connections: readonly SqlWorksheetConnection[];
   initialDraft?: SqlWorksheetDraftFields;
+  initialExecution?: WorkspaceSqlExecution;
 }>;
 
 type RequestArgs = WorksheetArgs &
@@ -108,12 +110,13 @@ function useSqlWorksheetRequests(args: RequestArgs) {
   return { perform, stop: ownership.stop };
 }
 
+function initializeWorksheet({ initialDraft, initialExecution }: WorksheetArgs): SqlWorksheetState {
+  const state = createSqlWorksheetState(initialDraft);
+  return initialExecution == null ? state : projectRestoredSqlWorksheet(state, initialExecution);
+}
+
 export function useSqlWorksheet(args: WorksheetArgs) {
-  const [state, dispatch] = useReducer(
-    reduceSqlWorksheetState,
-    args.initialDraft,
-    createSqlWorksheetState
-  );
+  const [state, dispatch] = useReducer(reduceSqlWorksheetState, args, initializeWorksheet);
   const client = useQueryClient();
   const historyKey = useMemo(
     () => ['workspace-sql-history', args.scopeKey] as const,

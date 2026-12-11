@@ -1,3 +1,4 @@
+import type { WorkspaceSqlExecution } from '@dvt/contracts';
 import { useWarehouseConnectionsQuery } from '../../queries/warehouseConnectionQueries';
 import {
   useSqlWorksheetPort,
@@ -19,10 +20,12 @@ export function useWorkspaceSqlWorksheet(
     readsHistory,
     readsConnections = true,
     surface = 'worksheet',
+    initialExecution,
   }: Readonly<{
     readsHistory: boolean;
     readsConnections?: boolean;
     surface?: SqlDraftSurface;
+    initialExecution?: WorkspaceSqlExecution;
   }>
 ) {
   const locale = useApplicationLanguageStore((state) => state.language);
@@ -33,7 +36,11 @@ export function useWorkspaceSqlWorksheet(
   const port = useSqlWorksheetPort();
   const warehouse = useWarehouseSourceImportPort();
   const connections = useWarehouseConnectionsQuery(warehouse, { enabled: readsConnections });
-  const initialDraft = getSqlWorksheetDraft({ scopeKey, surface })?.fields;
+  const draftSurface = initialExecution == null ? surface : undefined;
+  const initialDraft =
+    draftSurface == null
+      ? undefined
+      : getSqlWorksheetDraft({ scopeKey, surface: draftSurface })?.fields;
   const worksheet = useSqlWorksheet({
     scopeKey,
     port,
@@ -41,9 +48,10 @@ export function useWorkspaceSqlWorksheet(
     canViewHistory: canViewSqlHistory === true,
     readsHistory,
     connections: connections.data ?? NO_CONNECTIONS,
+    initialExecution,
     ...(initialDraft ? { initialDraft } : {}),
   });
-  const savedAt = useSqlWorksheetDraft(scopeKey, surface, principalId, worksheet.state);
+  const savedAt = useSqlWorksheetDraft(scopeKey, draftSurface, principalId, worksheet.state);
   return {
     worksheet,
     connections: connections.data ?? NO_CONNECTIONS,

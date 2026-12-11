@@ -40,6 +40,15 @@ or Metrics returns to the console. The laboratory provides the explorer,
 files and explicit Model conversion actions. A confirmed connection created
 from the laboratory returns to the same draft with that connection selected.
 
+The laboratory shares its central area between Editor SQL, History and Metrics.
+Rows stay beneath the editor that produced them. History and Metrics can open an
+authorized recorded execution as an independent editor tab through
+`GetWorkspaceSqlExecution`. Reopening its tab retains its edits. The original
+editor remains mounted, retaining text, selection, connection, and results.
+The recovered editor and its transient results belong to the current worksheet
+visit and use the same explicit execution action. An unavailable receipt can
+be retried in its own tab.
+
 Dragging a published Canvas or dbt model from the Canvas Explorer into the
 lower SQL editor transfers its identity and workspace scope. The existing
 worksheet materializer resolves the model through `ProjectCanvasTransformSql`
