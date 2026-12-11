@@ -1,7 +1,8 @@
 /** Owned concern: prove externally loaded startup styles keep the pending gate operable. */
-import { waitForE2eApiCall } from '../../support/e2eApiStub';
+import { buildCanvasDraftReadResponse } from '../../support/canvasDraftAuthoring';
+import { stubE2eApi, waitForE2eApiCall } from '../../support/e2eApiStub';
 import { visitCanvasWithPendingCapabilities } from '../../support/startupReadiness';
-import { stubShellBootstrapApis } from '../../support/workspaceSession';
+import { E2E_WORKSPACE_SESSION, stubShellBootstrapApis } from '../../support/workspaceSession';
 
 describe('Startup stylesheet loading', () => {
   beforeEach(() => {
@@ -9,8 +10,18 @@ describe('Startup stylesheet loading', () => {
     stubShellBootstrapApis();
   });
 
-  it('loads external startup appearance while readiness is pending', () => {
+  it('loads external startup styles and replaces each pending message in place', () => {
+    let releaseDraft!: () => void;
+    const pendingDraft = new Promise<void>((resolve) => {
+      releaseDraft = resolve;
+    });
+    stubE2eApi('GET', '/workspace/graph/draft', async () => {
+      await pendingDraft;
+      return { body: buildCanvasDraftReadResponse(E2E_WORKSPACE_SESSION) };
+    });
     const releaseCapabilities = visitCanvasWithPendingCapabilities();
+    const message = '#app-loading-steps li:visible';
+    const initial = { messageTop: 0, progressTop: 0 };
     waitForE2eApiCall('/capabilities', 'GET');
     cy.document().should((document) => {
       const stylesheets = Array.from(
@@ -39,18 +50,31 @@ describe('Startup stylesheet loading', () => {
       });
     cy.get('#app-loading-status').should('be.visible');
     cy.get('#app-loading-title').should('be.visible');
-    cy.get('#app-loading-status').should(($status) => {
+    cy.get(message)
+      .should('have.length', 1)
+      .and('have.attr', 'data-bootstrap-step', 'capabilities');
+    cy.get('#app-loading-status').then(($status) => {
       const progress = $status.find('progress')[0]!.getBoundingClientRect();
-      const messages = $status.find('#app-loading-steps')[0]!.getBoundingClientRect();
+      const current = $status.find(message)[0]!.getBoundingClientRect();
       const timestamp = $status.find('#app-loading-build-date')[0]!.getBoundingClientRect();
-      expect(progress.top).to.be.greaterThan(messages.bottom);
+      expect(progress.top).to.be.greaterThan(current.bottom);
       expect(progress.top).to.be.greaterThan(timestamp.bottom);
       expect(timestamp.width).to.be.greaterThan(0);
       expect(timestamp.right).to.be.at.most(360);
+      initial.messageTop = current.top;
+      initial.progressTop = progress.top;
     });
     cy.get('#app-loading-status').screenshot('raven-startup-narrow');
-    cy.then(() => releaseCapabilities());
+    cy.then(releaseCapabilities);
     waitForE2eApiCall('/workspace/graph/draft', 'GET');
+    cy.get(message).should('have.length', 1).and('have.attr', 'data-bootstrap-step', 'route');
+    cy.get('#app-loading-status').should(($status) => {
+      expect($status.find(message)[0]!.getBoundingClientRect().top).to.equal(initial.messageTop);
+      expect($status.find('progress')[0]!.getBoundingClientRect().top).to.equal(
+        initial.progressTop
+      );
+    });
+    cy.then(releaseDraft);
     cy.get('#app-loading-screen').should('not.exist');
   });
 });
