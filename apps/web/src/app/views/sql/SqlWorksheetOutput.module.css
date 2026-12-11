@@ -101,7 +101,8 @@
 .message {
   color: var(--text-secondary);
 }
-.error {
+.error,
+.historyStatus[data-outcome='failed'] {
   color: var(--status-danger-text, #fda4af);
 }
 .metadata {
@@ -162,11 +163,29 @@
   line-height: var(--text-ui-micro-line-height);
   overflow-wrap: anywhere;
 }
+.historyStatus {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing);
+  white-space: nowrap;
+}
+.historyStatus[data-outcome='succeeded'] {
+  color: var(--status-success);
+}
+.historyStatus svg {
+  width: calc(var(--spacing) * 3);
+  height: calc(var(--spacing) * 3);
+}
+.historyFact {
+  color: var(--text-secondary);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
 .historyExecutor {
   min-inline-size: 0;
-  max-inline-size: min(100%, 22rem);
+  max-inline-size: min(100%, 28rem);
   overflow: hidden;
-  color: var(--text-muted);
+  color: var(--text-default);
   text-overflow: ellipsis;
   white-space: nowrap;
 }

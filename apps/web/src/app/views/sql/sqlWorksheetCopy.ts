@@ -1,4 +1,5 @@
 /** Localized copy for the independent SQL worksheet, without Model editing semantics. */
+import type { WorkspaceSqlExecution } from '@dvt/contracts';
 import type { ApplicationLanguage } from '../../stores/applicationLanguageStore';
 
 const en = {
@@ -34,6 +35,9 @@ const en = {
   history: 'Execution history',
   historyTab: 'History',
   executedBy: 'Run by {principal}',
+  historySingleRow: '1 row',
+  historyRowCount: '{count} rows',
+  historyLimited: 'limit reached',
   metrics: 'Metrics',
   refreshMetrics: 'Refresh metrics',
   metricsWindow: 'Up to {limit} recent executions in this environment',
@@ -115,6 +119,9 @@ const es: SqlWorksheetCopy = {
   history: 'Historial de ejecución',
   historyTab: 'Historial',
   executedBy: 'Ejecutado por {principal}',
+  historySingleRow: '1 fila',
+  historyRowCount: '{count} filas',
+  historyLimited: 'límite alcanzado',
   metrics: 'Métricas',
   refreshMetrics: 'Actualizar métricas',
   metricsWindow: 'Hasta {limit} ejecuciones recientes del entorno',
@@ -166,4 +173,15 @@ export const resolveSqlWorksheetCopy = (language: ApplicationLanguage): SqlWorks
 
 export function formatSqlWorksheetDuration(durationMs: number, locale: string): string {
   return `${new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(durationMs)} ms`;
+}
+
+export function formatSqlWorksheetRowCount(
+  { rowCount, truncated }: Pick<WorkspaceSqlExecution, 'rowCount' | 'truncated'>,
+  copy: SqlWorksheetCopy,
+  locale: string
+): string {
+  const count = new Intl.NumberFormat(locale).format(rowCount);
+  const label =
+    rowCount === 1 ? copy.historySingleRow : copy.historyRowCount.replace('{count}', count);
+  return truncated ? `${label} · ${copy.historyLimited}` : label;
 }

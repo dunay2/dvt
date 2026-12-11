@@ -1,10 +1,11 @@
 /** Recover immutable execution SQL and metadata without replaying the query. */
 import type { WorkspaceSqlExecution } from '@dvt/contracts';
+import { Check, X } from 'lucide-react';
 import { Fragment } from 'react';
 import { Button } from '../../components/ui/button';
 import { sqlHistoryCommentRanges } from './sqlHistoryCommentRanges';
 import type { SqlWorksheetCopy } from './sqlWorksheetCopy';
-import { formatSqlWorksheetDuration } from './sqlWorksheetCopy';
+import { formatSqlWorksheetDuration, formatSqlWorksheetRowCount } from './sqlWorksheetCopy';
 import styles from './SqlWorksheetOutput.module.css';
 
 function SqlHistoryPreview({ sql }: Readonly<{ sql: string }>): JSX.Element {
@@ -24,6 +25,38 @@ function SqlHistoryPreview({ sql }: Readonly<{ sql: string }>): JSX.Element {
       {comments}
       {sql.slice(offset)}
     </pre>
+  );
+}
+
+function SqlHistoryOutcome({
+  execution,
+  copy,
+  locale,
+}: Readonly<{
+  execution: WorkspaceSqlExecution;
+  copy: SqlWorksheetCopy;
+  locale: string;
+}>): JSX.Element {
+  const succeeded = execution.status === 'succeeded';
+  const Icon = succeeded ? Check : X;
+  return (
+    <>
+      <span className={styles.historyStatus} data-outcome={execution.status}>
+        <Icon aria-hidden="true" />
+        {succeeded ? copy.succeeded : copy.failed}
+      </span>
+      <span className={styles.historyFact}>
+        {formatSqlWorksheetDuration(execution.durationMs, locale)}
+      </span>
+      {succeeded ? (
+        <span
+          className={styles.historyFact}
+          title={execution.truncated ? copy.truncated : undefined}
+        >
+          {formatSqlWorksheetRowCount(execution, copy, locale)}
+        </span>
+      ) : null}
+    </>
   );
 }
 
@@ -50,10 +83,7 @@ function SqlWorksheetHistoryEntry({
     >
       <div className={styles.historyHeading}>
         <strong>{execution.connectionName}</strong>
-        <span>
-          {execution.status === 'succeeded' ? copy.succeeded : copy.failed} ·{' '}
-          {formatSqlWorksheetDuration(execution.durationMs, locale)}
-        </span>
+        <SqlHistoryOutcome execution={execution} copy={copy} locale={locale} />
         <span className={styles.historyExecutor} title={executor}>
           {executor}
         </span>
