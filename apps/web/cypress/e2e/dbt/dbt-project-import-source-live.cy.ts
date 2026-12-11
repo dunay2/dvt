@@ -171,20 +171,23 @@ describe('dbt project import and file-backed Source Import live vertical', () =>
       .should('contain', 'authority=dbt-project-files')
       .and('contain', `canvasId=${CANVAS_ID}`)
       .and('contain', `projectRoot=${PROJECT_ROOT}`);
-    cy.get(`.react-flow__node[data-id="${expectedSourceUniqueId}"]`, {
-      timeout: 60_000,
-    }).should('be.visible');
-    cy.get('.react-flow__node[data-id="model.analytics.orders"]').should('be.visible');
 
     importLivePostgresSource({ kind: 'dbt-project-files', expectedYamlPath });
 
-    cy.get(`.react-flow__node[data-id="${expectedSourceUniqueId}"]`, {
-      timeout: 60_000,
-    })
-      .should('be.visible')
-      .and('contain.text', 'source_1')
-      .and('contain.text', 'Columns')
-      .and('contain.text', '3');
+    const model = '.react-flow__node[data-id="model.analytics.orders"]';
+    cy.get(model, { timeout: 60_000 }).should('be.visible');
+    cy.get('.react-flow__controls-fitview').click();
+    cy.get('.react-flow__controls-zoomin').click().click();
+    cy.get(`.react-flow__node[data-id="${expectedSourceUniqueId}"]`).should('not.exist');
+    cy.get(model)
+      .find('[data-slot="graph-node-compact-sources"]')
+      .should('have.attr', 'aria-pressed', 'true');
+    cy.get(model).contains('button', 'raw.source_1').should('be.visible').click();
+    cy.get(model)
+      .find('[data-slot="graph-node-column-list"]')
+      .should('contain.text', 'order_id')
+      .and('contain.text', 'customer')
+      .and('contain.text', 'amount');
 
     readLiveWorkspaceFile(expectedYamlPath, session).then((response) => {
       expect(response.status).to.equal(200);
