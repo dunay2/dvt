@@ -159,12 +159,12 @@ export function buildDvtTerminalTransformPreviewDraft(): WorkspaceGraphAuthoring
     semanticPlan: {
       encoding: DVT_SUBSTRAIT_PLAN_ENCODING,
       bytesBase64:
-        'GkUSQwo3OjUKBxIDCgEAKAISKgooCgIoARITCghvcmRlcl9pZBIHCgO6AgAYAjoNCgNyYXcKBm9yZGVycxIIb3JkZXJfaWQyJxBlKiNkdnQtdnR4Mi1jb25uZWN0ZWQtZmllbGQtcHJvamVjdGlvbg==',
-      sha256: '08a7b347a2d2f5cc35301db36e65d8cbe01601f6b4bebe3053110abfffd89b5e',
+        'GkUSQwo3OjUKBxIDCgEAKAISKgooCgIoARITCghvcmRlcl9pZBIHCgO6AgAYAjoNCgNyYXcKBm9yZGVycxIIb3JkZXJfaWQyJxBuKiNkdnQtdnR4Mi1jb25uZWN0ZWQtZmllbGQtcHJvamVjdGlvbg==',
+      sha256: '9de75ff3670f26b07d54d18ff38ca2d06f3ec21d70e79d682adf340c3db1add5',
     },
     sidecar: {
       schemaVersion: DVT_SUBSTRAIT_AUTHORING_SIDECAR_SCHEMA_VERSION,
-      semanticPlanSha256: '08a7b347a2d2f5cc35301db36e65d8cbe01601f6b4bebe3053110abfffd89b5e',
+      semanticPlanSha256: '9de75ff3670f26b07d54d18ff38ca2d06f3ec21d70e79d682adf340c3db1add5',
       relations: [
         {
           relationId: 'dvt_rel_01a08eae-fa06-7c41-97fc-a19ddd0226c1',
