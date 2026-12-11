@@ -1035,8 +1035,10 @@ function singlePlanRelation(plan: Plan): Plan['relations'][number]['relType'] | 
 function projectionTableLocation(
   names: readonly string[]
 ): { schema: string; table: string } | null {
+  if (names.length !== 2) return null;
   const [schema, table] = names;
-  if (names.length !== 2 || !schema || !table) return null;
+  if (!schema) return null;
+  if (!table) return null;
   return { schema, table };
 }
 
