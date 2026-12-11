@@ -176,6 +176,7 @@ function SaveWorksheetQuery({ copy, session }: Readonly<{ copy: Copy; session: S
       </label>
       <Button
         type="button"
+        variant="outline"
         disabled={!target || session.busy}
         onClick={() => {
           if (target) void session.save(target);
@@ -213,22 +214,22 @@ function WorksheetFileActions({
       {session.message && (
         <p role={session.message === 'committed' ? 'status' : 'alert'}>{copy[session.message]}</p>
       )}
-      <section className={styles.git} aria-label="Git">
-        <h3>Git</h3>
-        {session.file ? (
-          <CodeFileVersionHistory
-            key={`history:${session.file.path}`}
-            copy={resolveCodeViewCopy(locale)}
-            path={session.file.path}
-            language="sql"
-            value={sql}
-            synchronized={synchronized && !session.busy}
-            onRestore={onSqlChange}
-          />
-        ) : (
+      {session.file ? (
+        <CodeFileVersionHistory
+          key={`history:${session.file.path}`}
+          copy={resolveCodeViewCopy(locale)}
+          path={session.file.path}
+          language="sql"
+          value={sql}
+          synchronized={synchronized && !session.busy}
+          onRestore={onSqlChange}
+        />
+      ) : (
+        <section className={styles.git} aria-label="Git">
+          <h3>Git</h3>
           <p>{copy.chooseGitFile}</p>
-        )}
-      </section>
+        </section>
+      )}
     </>
   );
 }

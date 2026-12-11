@@ -167,7 +167,7 @@ describe('workspaceFileHistoryRoutes', () => {
     expect(repository.listFileHistory).not.toHaveBeenCalled();
   });
 
-  it('requires the workspace write grant and uses the authenticated Git author', async () => {
+  it('requires the workspace write grant and commits the supplied message as the authenticated author', async () => {
     const commitFileVersion = vi
       .fn()
       .mockResolvedValue({ kind: 'committed', commitSha: 'a'.repeat(40) });
@@ -176,7 +176,7 @@ describe('workspaceFileHistoryRoutes', () => {
     const response = await app.inject({
       method: 'POST',
       url: `/workspace/file-history/operations%2Ftarea.task.sql?${SCOPE_QUERY}`,
-      payload: { expectedContentSha256, author: 'spoofed' },
+      payload: { expectedContentSha256, author: 'spoofed', message: '  Ajustar ventas  ' },
     });
     expect(response.statusCode).toBe(200);
     expect(authorize).toHaveBeenCalledWith(
@@ -186,8 +186,31 @@ describe('workspaceFileHistoryRoutes', () => {
     );
     expect(commitFileVersion).toHaveBeenCalledWith(
       { tenantId: 'tenant-a', projectId: 'project-a', environmentId: 'env-a' },
-      { path: 'operations/tarea.task.sql', expectedContentSha256, author: 'user-1' }
+      {
+        path: 'operations/tarea.task.sql',
+        expectedContentSha256,
+        author: 'user-1',
+        message: 'Ajustar ventas',
+      }
     );
     await app.close();
   });
+
+  it.each([23, 'dos\nlíneas', 'x'.repeat(201)])(
+    'rejects an invalid commit message before dispatch',
+    async (message) => {
+      const commitFileVersion = vi.fn();
+      const { app } = buildApp({ commitFileVersion });
+      const response = await app.inject({
+        method: 'POST',
+        url: `/workspace/file-history/operations%2Ftarea.task.sql?${SCOPE_QUERY}`,
+        payload: { expectedContentSha256: 'b'.repeat(64), message },
+      });
+
+      expect(response.statusCode).toBe(400);
+      expect(response.json()).toMatchObject({ error: { target: 'message' } });
+      expect(commitFileVersion).not.toHaveBeenCalled();
+      await app.close();
+    }
+  );
 });

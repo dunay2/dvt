@@ -235,10 +235,15 @@ Query execution records belong to the warehouse execution history.
 Project Code lists the selected operation file's Git versions directly in
 the file properties panel, newest first. Each commit displays its own date.
 Selecting a commit opens a comparison with the current editor content.
-**Save version** is available once the working tree is synchronized.
-The command verifies the exact synchronized digest and records the bytes in the
-managed Git repository for that workspace scope. Repeating a save of the same
-current content returns the existing tip. The first version starts from bytes
+**Commit** is available once the working tree is synchronized. Code and SQL use
+the same form and offer an optional single-line message of up to 200 characters.
+The protected POST accepts `message` with `expectedContentSha256`. When the
+message is blank or omitted, the Git subject defaults to `Save <filename>`.
+The command verifies the exact synchronized digest and records the bytes and
+subject in the managed Git repository for that workspace scope. The server
+still derives the author from the authenticated principal. Committing unchanged
+content returns the existing tip with `deduplicated: true`, so the UI can report
+that Git already contains those bytes. The first version starts from bytes
 the operator explicitly versions. Git history is independent of Canvas and is
 never read from the DVT application's source checkout. A repository outside the
 managed workspace is outside this command's authority.
@@ -254,7 +259,7 @@ saved as a new version.
 
 ```mermaid
 flowchart LR
-  Sync[Flush the accepted operation source] --> Commit[CommitWorkspaceFileVersion with digest]
+  Sync[Flush the accepted operation source] --> Commit[CommitWorkspaceFileVersion with digest and optional message]
   Commit --> Ref[Scoped Git file reference]
   Ref --> History[GetWorkspaceFileHistory pages]
   History --> Revision[GetWorkspaceFileVersionContent]

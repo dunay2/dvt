@@ -33,10 +33,21 @@ it('records real Git snapshots, pages older commits and replays an unchanged ver
     expectedRevision: { kind: 'absent' },
   });
   const original = await files.getFileContent(scope, file);
-  const commit = (expectedContentSha256: string): Promise<WorkspaceFileVersionCommitResult> =>
-    history.commitFileVersion(scope, { path: file, expectedContentSha256, author: 'editor' });
-  const first = await commit(original.contentSha256);
-  expect(await commit(original.contentSha256)).toEqual(first);
+  const commit = (
+    expectedContentSha256: string,
+    message?: string
+  ): Promise<WorkspaceFileVersionCommitResult> =>
+    history.commitFileVersion(scope, {
+      path: file,
+      expectedContentSha256,
+      author: 'editor',
+      ...(message === undefined ? {} : { message }),
+    });
+  const first = await commit(original.contentSha256, 'Ajustar ventas – región');
+  expect(await commit(original.contentSha256, 'Mensaje posterior')).toEqual({
+    ...first,
+    deduplicated: true,
+  });
 
   await files.saveFileContent(scope, {
     path: file,
@@ -50,10 +61,10 @@ it('records real Git snapshots, pages older commits and replays an unchanged ver
     throw new Error('Missing Git commit');
 
   expect(await history.listFileHistory(scope, file)).toMatchObject([
-    { commitSha: second.commitSha },
+    { commitSha: second.commitSha, subject: 'Save tarea.task.sql' },
   ]);
   expect(await history.listFileHistory(scope, file, second.commitSha)).toMatchObject([
-    { commitSha: first.commitSha },
+    { commitSha: first.commitSha, subject: 'Ajustar ventas – región', authorName: 'editor' },
   ]);
   expect(await history.getFileVersionContent(scope, file, first.commitSha)).toBe('select 1;');
   expect(

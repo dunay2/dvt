@@ -155,10 +155,11 @@ export function createApiWorkspaceFileVersionCommandPort(
   apiClient: ApiClient
 ): IWorkspaceFileVersionCommandPort {
   return {
-    commitFileVersion: async (path, expectedContentSha256, scope) =>
-      apiClient.postJson(buildWorkspaceFileHistoryEndpoint(path, requireFileHistoryScope(scope)), {
-        expectedContentSha256,
-      }),
+    commitFileVersion: async ({ path, scope, ...request }) =>
+      apiClient.postJson(
+        buildWorkspaceFileHistoryEndpoint(path, requireFileHistoryScope(scope)),
+        request
+      ),
   };
 }
 

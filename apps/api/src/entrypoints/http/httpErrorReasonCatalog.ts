@@ -34,6 +34,7 @@ export const HTTP_ERROR_REASON = Object.freeze({
   invalidWorkspaceSourceYaml: 'invalid_workspace_source_yaml',
   invalidWorkspaceDiffChanges: 'invalid_workspace_diff_changes',
   invalidWorkspaceFileRevision: 'invalid_workspace_file_revision',
+  invalidWorkspaceFileCommitMessage: 'invalid_workspace_file_commit_message',
   invalidWorkspacePath: 'invalid_workspace_path',
   invalidRunExecutionContextRef: 'invalid_run_execution_context_ref',
   invalidRunId: 'invalid_run_id',

@@ -24,7 +24,7 @@ it('admits repository reads only for the active environment and versions eligibl
     contentSha256: '',
   }));
   const history = vi.fn().mockResolvedValue([]);
-  const commit = vi.fn().mockResolvedValue({});
+  const commit = vi.fn().mockResolvedValue({ kind: 'committed', commitSha: 'b'.repeat(40) });
   const services = {
     ...createAppServicesTestOverrides(),
     workspaceFilesQuery: { listFiles: files, getFileContent: content },
@@ -48,14 +48,21 @@ it('admits repository reads only for the active environment and versions eligibl
     await waitForReactQuery(() => history.mock.calls.length === 1);
     expect(history.mock.calls[0]?.[0]).toBe(paths[0]);
     expect(screen.getByRole('heading', { name: copy.repositoryIdentity })).toBeDefined();
-    expect(screen.queryByRole('button', { name: 'Save version' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Commit' })).toBeNull();
     await act(() =>
       fireEvent.change(screen.getByLabelText(copy.repositoryFile), { target: { value: paths[1] } })
     );
     await waitForReactQuery(() => history.mock.calls.length === 2);
     expect(history.mock.calls[1]?.[0]).toBe(paths[1]);
-    await act(async () => screen.getByRole('button', { name: 'Save version' }).click());
-    expect(commit.mock.calls[0]?.[0]).toBe(paths[1]);
+    act(() => {
+      fireEvent.change(screen.getByLabelText('Commit message (optional)'), {
+        target: { value: 'Describe the change' },
+      });
+    });
+    await act(async () => screen.getByRole('button', { name: 'Commit' }).click());
+    expect(commit).toHaveBeenCalledWith(
+      expect.objectContaining({ path: paths[1], message: 'Describe the change' })
+    );
     expect(screen.queryByRole('link')).toBeNull();
   } finally {
     await mounted.cleanup();

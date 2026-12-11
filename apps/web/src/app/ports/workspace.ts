@@ -208,10 +208,13 @@ export type WorkspaceFileVersionContent = Readonly<{
 
 export interface IWorkspaceFileVersionCommandPort {
   commitFileVersion: (
-    path: string,
-    expectedContentSha256: string,
-    scope: WorkspaceFileVersionScope
-  ) => Promise<Readonly<{ kind: 'committed'; commitSha: string }>>;
+    input: Readonly<{
+      path: string;
+      expectedContentSha256: string;
+      scope: WorkspaceFileVersionScope;
+      message?: string;
+    }>
+  ) => Promise<Readonly<{ kind: 'committed'; commitSha: string; deduplicated?: true }>>;
 }
 
 /** Owns workspace diff read-model access for diff presentation consumers. */

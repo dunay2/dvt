@@ -1,8 +1,8 @@
 /** Owned concern: list version commits and compare or recover the selected file revision. */
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { sha256HexUtf8 } from '@dvt/crypto';
 import { GitCommitHorizontal } from 'lucide-react';
-import { useRef, useState, type RefObject } from 'react';
+import { useRef, useState, type FormEvent, type RefObject } from 'react';
 import { MonacoDiffViewer } from '../../components/monaco/MonacoDiffViewer';
 import { Button } from '../../components/ui/button';
 import {
@@ -13,11 +13,38 @@ import {
   DialogHeader,
   DialogTitle,
 } from '../../components/ui/dialog';
+import { Input } from '../../components/ui/input';
+import type { WorkspaceFileVersionScope } from '../../ports/workspace';
 import { useWorkspaceFileVersionQueries } from '../../queries/workspaceQueries';
 import { useWorkspaceFileVersionCommandPort } from '../../services/AppServicesContext';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
 import type { CodeViewCopy } from './codeViewCopy';
 import styles from './CodeFileVersionHistory.module.css';
+
+function useFileVersionCommit({
+  path,
+  value,
+  scope,
+  historyKey,
+}: Readonly<{
+  path: string;
+  value: string;
+  scope: WorkspaceFileVersionScope;
+  historyKey: QueryKey;
+}>) {
+  const command = useWorkspaceFileVersionCommandPort();
+  const cache = useQueryClient();
+  return useMutation({
+    mutationFn: (message: string) =>
+      command.commitFileVersion({
+        path,
+        scope,
+        expectedContentSha256: sha256HexUtf8(value),
+        ...(message ? { message } : {}),
+      }),
+    onSuccess: () => cache.invalidateQueries({ queryKey: historyKey }),
+  });
+}
 
 export function CodeFileVersionHistory({
   copy,
@@ -38,12 +65,7 @@ export function CodeFileVersionHistory({
   const opener = useRef<HTMLButtonElement | null>(null);
   const locale = useApplicationLanguageStore((state) => state.language);
   const { pages, version, historyKey, scope } = useWorkspaceFileVersionQueries(path, selected);
-  const command = useWorkspaceFileVersionCommandPort();
-  const cache = useQueryClient();
-  const commit = useMutation({
-    mutationFn: (digest: string) => command.commitFileVersion(path, digest, scope),
-    onSuccess: () => cache.invalidateQueries({ queryKey: historyKey }),
-  });
+  const commit = useFileVersionCommit({ path, value, scope, historyKey });
   const comparison = version.data;
   const canSaveVersion = synchronized === true && !commit.isPending;
   const canRestore = canSaveVersion && comparison != null && value !== comparison.content;
@@ -61,6 +83,9 @@ export function CodeFileVersionHistory({
       data-slot="code-file-version-history"
     >
       <h3 className={styles.heading}>{copy.versionDialogTitle}</h3>
+      {synchronized != null && (
+        <FileVersionSave copy={copy} synchronized={synchronized} commit={commit} />
+      )}
       <CodeFileVersionTimeline
         copy={copy}
         locale={locale}
@@ -70,15 +95,6 @@ export function CodeFileVersionHistory({
           setSelected(commitSha);
         }}
       />
-      {synchronized != null && (
-        <FileVersionSave
-          copy={copy}
-          enabled={canSaveVersion}
-          status={commit.status}
-          save={() => commit.mutate(sha256HexUtf8(value))}
-        />
-      )}
-
       <CodeFileVersionComparison
         copy={copy}
         path={path}
@@ -97,22 +113,55 @@ export function CodeFileVersionHistory({
 
 function FileVersionSave({
   copy,
-  enabled,
-  status,
-  save,
+  synchronized,
+  commit,
 }: Readonly<{
   copy: CodeViewCopy;
-  enabled: boolean;
-  status: ReturnType<typeof useMutation>['status'];
-  save: () => void;
+  synchronized: boolean;
+  commit: ReturnType<typeof useFileVersionCommit>;
 }>): JSX.Element {
+  const [message, setMessage] = useState('');
+  const canSubmit = synchronized && !commit.isPending;
+  const success = commit.data?.deduplicated ? copy.versionAlreadyCurrent : copy.versionSaved;
+
+  function submit(event: FormEvent<HTMLFormElement>): void {
+    event.preventDefault();
+    if (!canSubmit) return;
+    commit.mutate(message.trim(), {
+      onSuccess: (result) => {
+        if (!result.deduplicated) setMessage('');
+      },
+    });
+  }
+
   return (
     <>
-      <Button type="button" variant="outline" size="sm" disabled={!enabled} onClick={save}>
-        {copy.versionSave}
-      </Button>
-      {status === 'error' && <p role="alert">{copy.versionSaveError}</p>}
-      {status === 'success' && <p role="status">{copy.versionSaved}</p>}
+      <form className={styles.commitForm} onSubmit={submit}>
+        <label className={styles.messageField}>
+          {copy.versionMessage}
+          <Input
+            value={message}
+            maxLength={200}
+            disabled={!canSubmit}
+            onChange={(event) => setMessage(event.target.value)}
+          />
+        </label>
+        <Button type="submit" size="sm" disabled={!canSubmit}>
+          <GitCommitHorizontal aria-hidden="true" />
+          {commit.isPending ? copy.versionSaving : copy.versionSave}
+        </Button>
+      </form>
+      {!synchronized && <p className={styles.status}>{copy.versionNeedsSave}</p>}
+      {commit.isError && (
+        <p role="alert" className={styles.status}>
+          {copy.versionSaveError}
+        </p>
+      )}
+      {commit.isSuccess && (
+        <p role="status" className={styles.status}>
+          {success}
+        </p>
+      )}
     </>
   );
 }
@@ -137,10 +186,8 @@ function CodeFileVersionTimeline({
       <ol className={styles.timeline}>
         {entries.map((entry) => (
           <li key={entry.commitSha}>
-            <Button
+            <button
               type="button"
-              variant="ghost"
-              size="sm"
               className={styles.version}
               aria-haspopup="dialog"
               onClick={(event) => onSelect(entry.commitSha, event.currentTarget)}
@@ -148,12 +195,16 @@ function CodeFileVersionTimeline({
               <GitCommitHorizontal aria-hidden="true" className={styles.glyph} />
               <span className={styles.details}>
                 <span className={styles.subject}>{entry.subject}</span>
-                <code>{entry.shortSha}</code> · {entry.authorName}
-                <time dateTime={entry.authoredAt}>
-                  {new Date(entry.authoredAt).toLocaleString(locale)}
-                </time>
+                <span className={styles.metadata}>
+                  <span>
+                    <code>{entry.shortSha}</code> · {entry.authorName}
+                  </span>
+                  <time dateTime={entry.authoredAt}>
+                    {new Date(entry.authoredAt).toLocaleString(locale)}
+                  </time>
+                </span>
               </span>
-            </Button>
+            </button>
           </li>
         ))}
       </ol>
