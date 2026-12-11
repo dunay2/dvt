@@ -138,23 +138,21 @@ describe('Completed relational layout persistence', () => {
             operations: [],
             positions: (retained as { positions: unknown }).positions,
           });
-          const position = (retained as { positions: Record<string, { x: number; y: number }> })
-            .positions[relationId]!;
+          const positions = (retained as { positions: Record<string, { x: number; y: number }> })
+            .positions;
+          const position = positions[relationId]!;
           expect(position.x).to.be.closeTo(moved.x, 0.001);
           expect(position.y).to.be.closeTo(moved.y, 0.001);
           if (iteration === 1) persistedPosition = position;
           else expect(position).to.deep.equal(persistedPosition);
-          expect(
-            Object.keys((retained as { positions: Record<string, unknown> }).positions)
-          ).to.deep.equal([relationId]);
           const { index } = deriveSubstraitSchemas(
             decodeDvtSubstraitSemanticDocument(semanticDocumentFromWrite(writes.at(-1)!))
           );
-          expect(
-            [...index.relations.values()].filter(
-              (entry) => entry.relation.relType.case === 'filter'
-            )
-          ).to.have.length(iteration);
+          const filterIds = [...index.relations]
+            .filter(([, entry]) => entry.relation.relType.case === 'filter')
+            .map(([id]) => id);
+          expect(filterIds).to.have.length(iteration);
+          expect(Object.keys(positions)).to.have.members([relationId, ...filterIds]);
           rootId = index.rootId;
         });
         cy.get('[data-slot="canvas-model-tab-close"]').click();
