@@ -1,7 +1,11 @@
 /** Compare real parser → canonical source compilation → SQL with an independent PostgreSQL oracle. */
 import { createRequire } from 'node:module';
 
-import { compileModelSqlSource, type ModelSqlSourceContext } from '@dvt/postgres-projection';
+import {
+  compileModelSqlSource,
+  projectSubstraitToPostgresSql,
+  type ModelSqlSourceContext,
+} from '@dvt/postgres-projection';
 import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -68,6 +72,21 @@ describe.skipIf(adminUrl === undefined)('Model SQL source native PostgreSQL equi
           differences: 0,
         });
       }
+    });
+  });
+
+  it('runs a one-row literal Model directly with the same PostgreSQL fields and values', async () => {
+    const sql = `SELECT 2 AS borrador_hoja, 'texto' AS "Etiqueta visible", false AS activo`;
+    const parsed = await parsePostgresTransformSqlStructure(sql);
+    if (parsed.status !== 'valid') throw new Error('Expected valid literal Model SQL.');
+    const { document } = compileModelSqlSource(parsed.ast, { inputs: [] });
+    const projection = await projectSubstraitToPostgresSql(document);
+    expect(projection.sql).toMatch(/^SELECT\s+2 AS borrador_hoja,/);
+    expect(projection.sql).not.toContain('FROM');
+    expect(await comparePostgresSql(client!, sql, projection.sql, false)).toEqual({
+      equivalent: true,
+      reason: 'equal',
+      differences: 0,
     });
   });
 

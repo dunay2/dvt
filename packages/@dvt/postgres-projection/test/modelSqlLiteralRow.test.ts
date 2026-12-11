@@ -6,11 +6,31 @@ import { deriveSubstraitSchemas } from '@dvt/substrait-analysis';
 import { describe, expect, it } from 'vitest';
 
 import { pgColumnRef, pgRangeSubselect, pgRangeVar, pgStringLiteral } from '../src/postgresAst.js';
+import { projectSubstraitToPostgresSql } from '../src/relationalSql/project.js';
 import { compileModelSqlSource } from '../src/sqlSource/compile.js';
 
 import { firstRead, sqlSelect, sqlTarget } from './modelSqlSource.fixture.js';
 
 describe('Model SQL source-free literal row', () => {
+  it('projects literal values directly with the published aliases', async () => {
+    const { document } = compileModelSqlSource(
+      sqlSelect([sqlTarget({ A_Const: { ival: { ival: 2 } } }, 'borrador_hoja')], []),
+      { inputs: [] }
+    );
+    const { sql, projection } = await projectSubstraitToPostgresSql(document);
+    expect(sql).toBe('SELECT 2 AS borrador_hoja');
+    expect(projection.inputs).toEqual([]);
+    expect(projection.outputs).toEqual([
+      {
+        name: 'borrador_hoja',
+        outputOrdinal: 0,
+        dataType: 'i32',
+        postgresType: 'integer',
+        nullable: false,
+      },
+    ]);
+  });
+
   it('compiles SELECT 1 AS comprobacion_editor_sql to one typed virtual Read', () => {
     const { document, inputAdditions } = compileModelSqlSource(
       sqlSelect([sqlTarget({ A_Const: { ival: { ival: 1 } } }, 'comprobacion_editor_sql')], []),

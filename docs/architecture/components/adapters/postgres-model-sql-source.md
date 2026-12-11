@@ -374,7 +374,12 @@ simplification profile retains its original projection. Manually entered SQL
 and the physical presentation retain their own admission rules. Selecting
 the database execution view requests the physical projection and exposes its
 original SQL, readable SQL and simplification details. The two views reuse
-the current draft revision. A read-only host offers the physical projection.
+the current draft revision. Switching views preserves the editor's open or
+closed state. A read-only host offers the physical projection.
+
+An admitted single literal row produces a direct SELECT with its canonical
+output names for PostgreSQL inspection and preview. It needs no relation
+catalog evidence. Physical materialization still applies its output casts.
 
 The visual session's presentation model projects its save controls and SQL
 inspection from the same transaction snapshot. While Apply is in flight, it
