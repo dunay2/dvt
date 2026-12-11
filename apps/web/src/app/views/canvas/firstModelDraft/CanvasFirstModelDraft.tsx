@@ -4,26 +4,10 @@ import { Database, Workflow } from 'lucide-react';
 import { Button } from '../../../components/ui/button';
 import { Input } from '../../../components/ui/input';
 import { useApplicationLanguageStore } from '../../../stores/applicationLanguageStore';
+import { resolveCanvasViewCopy } from '../canvasCopyCatalog';
 import type { CanvasShellLayout, CanvasShellOpenDataRegistryCommand } from '../canvasShell.types';
 import type { useCanvasFirstModelDraft } from './useCanvasFirstModelDraft';
 import styles from './CanvasFirstModelDraft.module.css';
-
-const copyByLanguage = {
-  en: {
-    title: 'Untitled model',
-    name: 'Model name',
-    addSource: 'Add source',
-    inputs: 'Model inputs',
-    incorporate: 'Add to project',
-  },
-  es: {
-    title: 'Modelo sin título',
-    name: 'Nombre del modelo',
-    addSource: 'Añadir fuente',
-    inputs: 'Entradas del modelo',
-    incorporate: 'Incorporar al proyecto',
-  },
-};
 
 function CanvasFirstModelDraft({
   session,
@@ -33,12 +17,12 @@ function CanvasFirstModelDraft({
   openSourceImport?: CanvasShellOpenDataRegistryCommand;
 }>): JSX.Element | null {
   const language = useApplicationLanguageStore((state) => state.language);
-  const copy = language.startsWith('es') ? copyByLanguage.es : copyByLanguage.en;
+  const copy = resolveCanvasViewCopy(language);
   const headingId = useId();
   const nameId = useId();
   const { draft, rename, incorporate, sources, retainImportedSources } = session;
   if (draft == null) return null;
-  const name = draft.name.trim() || copy.title;
+  const name = draft.name.trim() || copy.firstModelDraftTitle;
   return (
     <section
       aria-labelledby={headingId}
@@ -51,18 +35,18 @@ function CanvasFirstModelDraft({
           {name}
         </h2>
         <label htmlFor={nameId} className={styles.label}>
-          {copy.name}
+          {copy.firstModelDraftNameLabel}
         </label>
         <Input
           id={nameId}
           data-slot="canvas-first-model-name"
           value={draft.name}
           disabled={draft.admittedId != null}
-          placeholder={copy.title}
+          placeholder={copy.firstModelDraftTitle}
           onChange={(event) => rename(event.currentTarget.value)}
         />
         {sources.length > 0 && (
-          <ul aria-label={copy.inputs} className={styles.inputs}>
+          <ul aria-label={copy.firstModelDraftInputsLabel} className={styles.inputs}>
             {sources.map((source) => (
               <li key={source.id}>{source.name}</li>
             ))}
@@ -83,7 +67,7 @@ function CanvasFirstModelDraft({
             }
           >
             <Database aria-hidden="true" />
-            {copy.addSource}
+            {copy.firstModelDraftAddSourceLabel}
           </Button>
           <Button
             type="button"
@@ -92,7 +76,7 @@ function CanvasFirstModelDraft({
             disabled={incorporate == null}
             onClick={() => incorporate?.(name)}
           >
-            {copy.incorporate}
+            {copy.firstModelDraftIncorporateLabel}
           </Button>
         </div>
       </div>
