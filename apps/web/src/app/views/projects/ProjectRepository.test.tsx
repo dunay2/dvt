@@ -33,7 +33,12 @@ it('admits repository reads only for the active environment and versions eligibl
   };
   const view = (active: boolean): JSX.Element => (
     <AppServicesProvider overrides={services}>
-      <ProjectEnvironmentResources section="repository" copy={copy} active={active} />
+      <ProjectEnvironmentResources
+        section="repository"
+        copy={copy}
+        active={active}
+        scope={services.sessionContext!.getWorkspaceScope()}
+      />
     </AppServicesProvider>
   );
   const mounted = await withTestQueryClient(view(false));
