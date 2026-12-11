@@ -10,6 +10,7 @@ import {
   bareRelation,
   connection,
   earlierExecutionId,
+  editWarehouseConnection,
   executionId,
   executionPath,
   locator,
@@ -492,27 +493,37 @@ describe('independent SQL worksheet', () => {
     assertEditorContains(bareRelation);
   });
 
-  it('comes back to the same draft with a connection created from SQL', () => {
-    prepareWorksheet([]);
-    stubSqlProjectCatalog();
-    visitWorksheet();
-    const sql = 'SELECT 7 AS order_id';
-    typeSql(sql);
-    cy.get('[data-slot="sql-draft-saved"]').should('be.visible');
-    cy.contains('a', 'Add connection to e2e-env').click();
-    cy.location('pathname').should('eq', '/projects');
-    cy.get('[data-slot="source-import-create-connection-name"]').type(connection.name);
-    cy.get('[data-slot="source-import-create-connection-database"]').type(connection.database);
-    cy.get('[data-slot="source-import-create-connection-credential-ref"]').type(
-      'postgres:local-warehouse'
-    );
-    cy.contains('button', 'Create connection').click();
-    cy.location('pathname').should('eq', '/sql');
-    assertEditorContains(sql);
-    cy.get(connectionSelect).should('have.value', connection.id);
-    cy.get(runQueryButton).click();
-    assertReturnedRows();
-  });
+  for (const path of ['/sql', '/canvas']) {
+    it(`keeps the active draft while creating a connection in ${path}`, () => {
+      prepareWorksheet([]);
+      visitWorksheet(path);
+      if (path === '/canvas') {
+        waitForE2eApiCall(draftPath, 'GET');
+        revealOperationalDrawer();
+        canvasSqlDrawerTab('sql').click();
+      }
+      const sql = 'SELECT 7 AS order_id';
+      typeSql(sql);
+      cy.get('[data-slot="sql-draft-saved"]').should('be.visible');
+      cy.contains('button', 'Add connection to e2e-env').click();
+      cy.location('pathname').should('eq', path);
+      cy.get('[data-slot="source-import-create-connection-name"]').type(connection.name);
+      cy.get('[data-slot="source-import-create-connection-database"]').type(connection.database);
+      cy.get('[data-slot="source-import-create-connection-credential-ref"]').type(
+        'postgres:local-warehouse'
+      );
+      cy.contains('button', 'Create connection').click();
+      cy.get(connectionSelect).should('have.value', connection.id);
+      cy.get('[role="dialog"]').should('not.exist');
+      const name = editWarehouseConnection();
+      cy.location('pathname').should('eq', path);
+      cy.get(connectionSelect).should('have.value', connection.id);
+      cy.get(`${connectionSelect} option:selected`).should('contain.text', name);
+      assertEditorContains(sql);
+      cy.get(runQueryButton).click();
+      assertReturnedRows();
+    });
+  }
 
   it('clears the Canvas SQL buffer and rows when the active environment changes', () => {
     const sql = 'SELECT 7 AS order_id';

@@ -37,8 +37,9 @@ preserves the drafts, and changing the signed-in principal clears them.
 Execution results remain transient. Opening a console draft in the laboratory
 asks before replacing a different worksheet query. Restoring SQL from History
 or Metrics returns to the console. The laboratory provides the explorer,
-files and explicit Model conversion actions. A confirmed connection created
-from the laboratory returns to the same draft with that connection selected.
+files and explicit Model conversion actions. Both SQL editors open the shared
+connection controls in place. A confirmed PostgreSQL connection is selected in
+the originating editor while the document and its draft remain open.
 
 The laboratory shares its central area between Editor SQL, History and Metrics.
 Rows stay beneath the editor that produced them. History and Metrics can open an

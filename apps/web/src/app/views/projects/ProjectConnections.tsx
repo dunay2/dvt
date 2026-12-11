@@ -1,18 +1,12 @@
 /** Present the active project environment’s connection catalog and its authorized commands. */
 import { Button } from '../../components/ui/button';
-import { Link, useLocation, useNavigate } from 'react-router';
+import { Link } from 'react-router';
 import { WarehouseConnectionControls } from '../../components/sourceImportWizard/WarehouseConnectionControls';
 import { useWarehouseConnectionEditor } from '../../components/sourceImportWizard/useWarehouseConnectionEditor';
 import { useWarehouseConnectionsQuery } from '../../queries/warehouseConnectionQueries';
-import { useSessionContext, useWarehouseSourceImportPort } from '../../services/AppServicesContext';
+import { useWarehouseSourceImportPort } from '../../services/AppServicesContext';
 import { classifyHttpError } from '../../services/api/classifyHttpError';
 import type { WorkspaceScopeIdentity } from '../../ports/workspaceScopeSelection';
-import { useAuthorizationStore } from '../../stores/authorizationStore';
-import { getSqlWorksheetScopeKey } from '../sql/sqlWorksheet.types';
-import {
-  isSqlConnectionRequest,
-  selectConnectionForSqlDraft,
-} from '../sql/sqlWorksheetConnectionJourney';
 import { projectManagementLocation } from './projectManagementNavigation';
 import type { ProjectManagementCopy } from './projectManagementCopy';
 import styles from './ProjectsView.module.css';
@@ -22,7 +16,6 @@ const manageConnections = {
   sourceImportOptions: [],
   open: true,
 } as const;
-const addConnection = { intent: 'manage-connections', createOnOpen: true } as const;
 
 type CopyProps = Readonly<{ copy: ProjectManagementCopy }>;
 type ConnectionsQuery = ReturnType<typeof useWarehouseConnectionsQuery>;
@@ -63,20 +56,8 @@ function ConnectionSummary({ copy, scope }: CopyProps & { scope: WorkspaceScopeI
 }
 
 function ConnectionEditor({ copy }: CopyProps) {
-  const { state } = useLocation();
-  const navigate = useNavigate();
-  const principalId = useAuthorizationStore((authorization) => authorization.principalId);
-  const scopeKey = getSqlWorksheetScopeKey(useSessionContext().getWorkspaceScopeSnapshot());
-  const fromSql = isSqlConnectionRequest(state, scopeKey);
   const { controller } = useWarehouseConnectionEditor({
     ...manageConnections,
-    ...(fromSql && {
-      entry: addConnection,
-      onConnectionCreated: (connection) => {
-        selectConnectionForSqlDraft(scopeKey, principalId, connection.id);
-        void navigate('/sql', { replace: true });
-      },
-    }),
     warehouseSourceImport: useWarehouseSourceImportPort(),
   });
   if (controller.connectionsQuery.isError)

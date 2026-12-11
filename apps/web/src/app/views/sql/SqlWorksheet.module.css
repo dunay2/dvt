@@ -363,3 +363,7 @@
   font-size: var(--text-ui);
   white-space: nowrap;
 }
+.connectionDialog {
+  max-block-size: calc(100dvh - 2rem);
+  overflow: auto;
+}

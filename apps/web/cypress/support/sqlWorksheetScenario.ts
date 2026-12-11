@@ -38,7 +38,47 @@ export const connection = {
   database: 'dvt',
 } as const;
 
+export function editWarehouseConnection(): string {
+  const name = 'Renamed SQL proof warehouse';
+  cy.get('[data-slot="sql-worksheet-toolbar"] button[aria-label="Connections"]').click();
+  cy.get('[role="dialog"]').within(() => {
+    cy.contains('button', connection.name).click();
+    cy.contains('button', 'Test connection').click();
+    cy.contains('Connection passed').should('be.visible');
+    cy.contains('button', 'Rename connection').click();
+    cy.get('[data-slot="source-import-rename-connection-name"]').clear().type(name);
+    cy.contains('button', 'Save name').click();
+    cy.contains('Connection name updated').should('be.visible');
+    cy.contains('button', /^Done$/).click();
+  });
+  return name;
+}
+
+function prepareConnectionCatalog(connections: readonly WarehouseConnection[]): void {
+  const catalogPath = '/workspace/warehouse/connections';
+  const connectionPath = `${catalogPath}/${connection.id}`;
+  let catalog = connections;
+  stubE2eApi('GET', catalogPath, () => ({ body: catalog }));
+  stubE2eApi('POST', catalogPath, ({ body }) => {
+    expect(body).to.deep.include({ name: connection.name, database: connection.database });
+    catalog = [connection, ...catalog];
+    return { statusCode: 201, body: connection };
+  });
+  stubE2eApi('PATCH', connectionPath, ({ body }) => {
+    const updated = { ...connection, name: (body as { name: string }).name };
+    catalog = catalog.map((item) => (item.id === connection.id ? updated : item));
+    return { body: updated };
+  });
+  stubE2eJsonApi('POST', `${connectionPath}/test`, {
+    connectionId: connection.id,
+    status: 'passed',
+    checkedAt: '2026-11-25T00:00:00.000Z',
+    objectCount: 1,
+  });
+}
+
 function prepareWarehouse(connections: readonly WarehouseConnection[] = [connection]): void {
+  prepareConnectionCatalog(connections);
   const object = SourceObjectSchema.parse({
     objectId: buildRelationalSourceObjectId(locator),
     displayName: 'Orders',
@@ -59,15 +99,6 @@ function prepareWarehouse(connections: readonly WarehouseConnection[] = [connect
         basis: 'logical-payload',
       },
     },
-  });
-  let created = false;
-  stubE2eApi('GET', '/workspace/warehouse/connections', () => ({
-    body: created ? [connection, ...connections] : connections,
-  }));
-  stubE2eApi('POST', '/workspace/warehouse/connections', ({ body }) => {
-    expect(body).to.deep.include({ name: connection.name, database: connection.database });
-    created = true;
-    return { statusCode: 201, body: connection };
   });
   stubE2eApi('GET', objectPath, ({ url }) => ({
     body:

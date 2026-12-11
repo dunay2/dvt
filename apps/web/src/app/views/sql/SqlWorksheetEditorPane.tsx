@@ -118,13 +118,12 @@ export function SqlWorksheetEditorPane({
           connections,
           connectionId: state.connectionId,
           onConnectionChange: worksheet.setConnection,
-          connectionAction: (
+          connectionAction: workspace.hasConnectionSnapshot && (
             <SqlWorksheetConnectionAction
-              scope={scope}
-              scopeKey={scopeKey}
-              ready={workspace.hasConnectionSnapshot}
-              connections={connections}
-              label={copy.addConnection}
+              key={instanceKey}
+              addLabel={copy.addConnection.replace('{environment}', () => scope.environmentId)}
+              hasPostgres={connections.some((item) => item.type === 'postgres')}
+              onConnectionCreated={worksheet.setConnection}
             />
           ),
           busy: state.pending != null,
