@@ -30,7 +30,7 @@
   },
   "devDependencies": {
     "typescript": "5.9.3",
-    "vitest": "5.1.1"
+    "vitest": "5.1.2"
   },
   "dependencies": {
     "@buf/substrait_substrait.bufbuild_es": "2.14.0-20261206094638-42414c8b5ad3.1",
