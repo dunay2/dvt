@@ -129,6 +129,11 @@ gestures request the internal `general` section; specific requests such as `code
 store's existing request epoch distinguishes a new inspection request from a
 background selection synchronization or an unrelated render.
 
+After a Preview rejects a model's materialization, the repair action uses
+`InspectCanvasNode` for the affected model and `SelectCanvasWorkbenchTab` to
+bring its Canvas to the foreground. Once the notice closes, the Materialization
+selector receives keyboard focus in Properties.
+
 The card adapter follows this rule for every canonical role, including input
 models with the Source property. A normal card click or keyboard activation must
 not infer Columns from that role. Only an explicitly requested section overrides
