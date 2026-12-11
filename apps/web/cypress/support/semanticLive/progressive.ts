@@ -50,8 +50,8 @@ export function addLiveFormula(alias: string, formula: string): void {
     cy.get('button[type="submit"]').should('be.enabled').click();
   });
   cy.get('[data-slot="canvas-derived-output-form"]').should('not.exist');
-  assertModelDraftIsDurable();
   cy.then(() => readPersistedDocument(previousHash));
+  assertModelDraftIsDurable();
 }
 
 export const progressiveScenarios = [
