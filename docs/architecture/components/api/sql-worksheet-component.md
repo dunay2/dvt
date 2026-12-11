@@ -117,6 +117,12 @@ safe failure details. It contains no result row values or credentials. Every
 successful response follows persistence of its terminal facts. Storage failure
 returns service unavailable rather than an unrecorded success.
 
+The PostgreSQL adapter records SQLSTATE `22P02` as
+`invalid_text_representation` with a safe message. The worksheet and Canvas
+console localize execution errors by their contract code. The original SQL and
+terminal outcome remain available in history. Existing generic failures retain
+their stored code.
+
 The local adapter stores immutable records under
 `<workspaceFilesRoot>/.dvt/sql-worksheet-history/scopes/<scope-hash>/`. It reuses
 the existing workspace file adapter's create-only compare-and-swap and atomic

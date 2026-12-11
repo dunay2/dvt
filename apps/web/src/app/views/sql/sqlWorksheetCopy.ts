@@ -1,5 +1,5 @@
 /** Localized copy for the independent SQL worksheet, without Model editing semantics. */
-import type { WorkspaceSqlExecution } from '@dvt/contracts';
+import type { WorkspaceSqlExecution, WorkspaceSqlFailure } from '@dvt/contracts';
 import type { ApplicationLanguage } from '../../stores/applicationLanguageStore';
 
 const en = {
@@ -73,7 +73,15 @@ const en = {
   chooseSchema: 'Choose a schema',
   truncated: 'The result was limited; additional rows may exist.',
   queryError: 'The query could not be completed. Your SQL was kept.',
-  invalidSelect: 'Review the query. The editor accepts one read-only SELECT.',
+  executionErrors: {
+    sql_invalid: 'Review the query. The editor accepts one read-only SELECT.',
+    provider_unsupported: 'This connection does not support SQL worksheet execution.',
+    connection_unavailable: 'The selected connection is unavailable.',
+    invalid_text_representation:
+      'PostgreSQL could not convert a value to the requested type. Check the conversions in the query.',
+    query_timeout: 'The SQL query timed out.',
+    query_failed: 'PostgreSQL could not execute the query.',
+  } satisfies Record<WorkspaceSqlFailure['code'], string>,
   relationNeedsSelect: 'Add a SELECT to query this relation.',
   completeSelect: 'Complete SELECT',
   filterSelect: 'Filter columns or SQL',
@@ -157,7 +165,15 @@ const es: SqlWorksheetCopy = {
   chooseSchema: 'Elige un esquema',
   truncated: 'El resultado está limitado; puede haber más filas.',
   queryError: 'No se ha podido completar la consulta. Se conserva tu SQL.',
-  invalidSelect: 'Revisa la consulta. El editor admite un SELECT de solo lectura.',
+  executionErrors: {
+    sql_invalid: 'Revisa la consulta. El editor admite un SELECT de solo lectura.',
+    provider_unsupported: 'Esta conexión no admite la ejecución del editor SQL.',
+    connection_unavailable: 'La conexión seleccionada no está disponible.',
+    invalid_text_representation:
+      'PostgreSQL no puede convertir un valor al tipo solicitado. Revisa las conversiones de la consulta.',
+    query_timeout: 'La consulta ha superado el tiempo máximo de ejecución.',
+    query_failed: 'PostgreSQL no ha podido ejecutar la consulta.',
+  },
   relationNeedsSelect: 'Añade un SELECT para consultar esta relación.',
   completeSelect: 'Completar SELECT',
   filterSelect: 'Filtrar columnas o SQL',
