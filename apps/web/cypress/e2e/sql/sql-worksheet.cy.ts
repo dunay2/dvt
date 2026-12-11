@@ -96,6 +96,7 @@ function dragReference(source: string): void {
 }
 
 function openWorksheetTab(label: string): void {
+  if (label === 'History' || label === 'Metrics') cy.get(`button[aria-label="${label}"]`).click();
   cy.contains('[role="tab"]', new RegExp(`^${label}$`))
     .click()
     .should('have.attr', 'aria-selected', 'true')
@@ -233,7 +234,7 @@ function rejectUnavailableExecution(): void {
   cy.wrap(null).should(() => {
     expect(getE2eApiCalls(missing, 'GET')).to.have.length(2);
   });
-  cy.get('button[aria-label="Close SQL tab"]').click();
+  cy.get('button[aria-label="Close SQL tab · Recovered SQL 2"]').click();
   cy.contains('[role="tab"][aria-selected="true"]', 'SQL editor').should('be.focused');
 }
 
@@ -260,7 +261,7 @@ function recoverHistory(original: HTMLElement): void {
 function recoverFile(original: HTMLElement): void {
   cy.get('button[aria-label="SQL files and Git"]:visible').click();
   cy.get('[role="dialog"]').within(() => {
-    cy.contains('label', 'Saved queries').find('select').select('operations/recovered.sql');
+    cy.contains('label', 'Server files').find('select').select('operations/recovered.sql');
     cy.contains('button', 'Replace editor text').click();
     cy.get('[data-slot="code-file-version-history"]').should('be.visible');
   });
@@ -292,7 +293,7 @@ function verifyNarrowWorksheet(): void {
     const toolbar = $toolbar[0]!;
     expect(toolbar.scrollWidth).to.be.at.most(toolbar.clientWidth);
   });
-  cy.contains('[role="tab"]', /^History$/).should('be.visible');
+  cy.get('button[aria-label="History"]').should('be.visible');
   cy.screenshot('sql-worksheet-narrow', { capture: 'viewport' });
   cy.viewport(1280, 800);
 }
@@ -360,6 +361,34 @@ function inspectCanvasSqlExecution(sql: string): void {
 describe('independent SQL worksheet', () => {
   beforeEach(() => prepareWorksheet());
   registerLiteralModelConversionJourney();
+
+  it('resizes independent SQL documents and reopens the original draft after closing it', () => {
+    visitWorksheet();
+    typeSql('SELECT 42 AS primary_draft');
+    cy.get('button[aria-label="Split SQL editor"]').click();
+    const columns = '[data-slot="sql-worksheet-column"]';
+    const text = '.monaco-editor .view-lines';
+    cy.get(columns).should('have.length', 2);
+    cy.get(columns).last().find(text).click(30, 8);
+    insertNativeSql('SELECT 7 AS split_draft');
+    cy.get(columns).first().find(text).should('contain.text', 'primary_draft');
+    cy.get(columns).last().find(text).should('contain.text', 'split_draft');
+    cy.get(columns)
+      .first()
+      .invoke('width')
+      .then((before) => {
+        cy.get('[data-slot="sql-worksheet-columns"] > [role="separator"]').focus();
+        cy.press(Cypress.Keyboard.Keys.RIGHT);
+        cy.get(columns).first().invoke('width').should('be.greaterThan', before);
+      });
+    cy.get('button[aria-label="Close SQL tab · SQL editor"]').click();
+    cy.contains('[role="tab"][aria-selected="true"]', 'Query 1').should('be.focused');
+    assertEditorContains('split_draft');
+    cy.get('button[aria-label="Close SQL tab · Query 1"]').click();
+    cy.get(editor).should('not.exist');
+    cy.get('button[aria-label="Open SQL editor"]').click();
+    assertEditorContains('primary_draft');
+  });
 
   it('filters contextual SELECT alternatives and executes only the explicitly submitted query', () => {
     visitWorksheet('/sql', 'es');
@@ -529,10 +558,18 @@ describe('independent SQL worksheet', () => {
     cy.get(connectionSelect).should('be.focused');
     cy.get('[data-slot="sql-worksheet-connection"]').should('have.attr', 'data-missing', 'false');
     typeSql('/* History note */ SELECT * FROM ');
-    cy.contains('label', 'Schema')
-      .find('select')
-      .select(JSON.stringify(['dvt', 'raw']));
-    dragReference(`[data-object-id="${buildRelationalSourceObjectId(locator)}"]`);
+    const object = `[data-object-id="${buildRelationalSourceObjectId(locator)}"]`;
+    const raw = 'button[aria-expanded]';
+    cy.contains(raw, /^raw\s*\d+$/)
+      .click()
+      .should('have.attr', 'aria-expanded', 'true');
+    cy.get(object).should('be.visible');
+    cy.contains(raw, /^raw\s*\d+$/)
+      .click()
+      .should('have.attr', 'aria-expanded', 'false');
+    cy.get(object).should('not.exist');
+    cy.contains(raw, /^raw\s*\d+$/).click();
+    dragReference(object);
     cy.get(`${editor} .view-lines`).should('contain.text', '"raw"."orders"');
     cy.get(runQueryButton).click();
     waitForE2eApiCall(executionPath, 'POST');

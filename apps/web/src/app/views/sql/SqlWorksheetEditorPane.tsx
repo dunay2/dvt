@@ -2,6 +2,7 @@
 import { useId, useState } from 'react';
 import type { WorkspaceScope } from '../../ports/sessionContext';
 import { useUiLayoutStore } from '../../stores/uiLayoutStore';
+import { SqlWorksheetFiles } from '../code/SqlWorksheetFiles';
 import { SqlWorksheetHeader } from './SqlWorksheetHeader';
 import { SqlWorksheetActions } from './SqlWorksheetActions';
 import { SqlWorksheetWorkbench } from './SqlWorksheetWorkbench';
@@ -14,19 +15,20 @@ import type { useWorkspaceSqlWorksheet } from './useWorkspaceSqlWorksheet';
 import { useSqlWorksheetCatalogue } from './useSqlWorksheetCatalogue';
 import { useSqlWorksheetReferences } from './useSqlWorksheetReferences';
 import { SqlWorksheetConnectionAction } from './SqlWorksheetConnectionAction';
+import styles from './SqlWorksheet.module.css';
 
 type Props = Readonly<{
   scope: WorkspaceScope;
   scopeKey: string;
   workspace: ReturnType<typeof useWorkspaceSqlWorksheet>;
   visible: boolean;
-  executionId?: string;
+  documentId?: string;
 }>;
 
-function worksheetEditorIdentity(scopeKey: string, id: string, executionId?: string) {
-  if (executionId == null) return { instanceKey: scopeKey, explorerToggleId: undefined };
+function worksheetEditorIdentity(scopeKey: string, id: string, documentId?: string) {
+  if (documentId == null) return { instanceKey: scopeKey, explorerToggleId: undefined };
   return {
-    instanceKey: JSON.stringify([scopeKey, executionId]),
+    instanceKey: JSON.stringify([scopeKey, documentId]),
     explorerToggleId: `sql-worksheet-explorer-${id}`,
   };
 }
@@ -80,11 +82,11 @@ export function SqlWorksheetEditorPane({
   scopeKey,
   workspace,
   visible,
-  executionId,
+  documentId,
 }: Props): JSX.Element {
   const [resultsOpen, setResultsOpen] = useState(true);
   const id = useId();
-  const { instanceKey, explorerToggleId } = worksheetEditorIdentity(scopeKey, id, executionId);
+  const { instanceKey, explorerToggleId } = worksheetEditorIdentity(scopeKey, id, documentId);
   const { worksheet, connections, copy, locale } = workspace;
   const { state, connection } = worksheet;
   const explorerOpen = useUiLayoutStore((store) => store.canvasExplorer.mode === 'expanded');
@@ -145,7 +147,6 @@ export function SqlWorksheetEditorPane({
               record: catalogue.record,
               insertions: state.insertions,
             }}
-            onSqlChange={worksheet.setSql}
             copy={copy}
           />
         }
@@ -178,6 +179,9 @@ export function SqlWorksheetEditorPane({
         references={references}
         results={{ open: resultsOpen, close: () => setResultsOpen(false) }}
       />
+      <div className={styles.fileDock} data-slot="sql-worksheet-file-dock">
+        <SqlWorksheetFiles scope={scope} sql={state.sql} onSqlChange={worksheet.setSql} />
+      </div>
     </SqlWorksheetWorkbench>
   );
 }

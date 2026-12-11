@@ -20,7 +20,11 @@ function ExecutionEditor({
     initialExecution: execution,
   });
   return (
-    <SqlWorksheetEditorPane {...props} workspace={workspace} executionId={execution.executionId} />
+    <SqlWorksheetEditorPane
+      {...props}
+      workspace={workspace}
+      documentId={`execution:${execution.executionId}`}
+    />
   );
 }
 
