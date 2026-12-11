@@ -17,6 +17,8 @@ import styles from './SourceImportWorkspace.module.css';
 import type { SourceImportWizardEntry } from './types';
 
 type SourceImportWizardFooterProps = Readonly<{
+  managing?: boolean;
+  editingConnection?: boolean;
   isResultStep: boolean;
   isProcessing: boolean;
   canImport: boolean;
@@ -27,6 +29,8 @@ type SourceImportWizardFooterProps = Readonly<{
 }>;
 
 export function SourceImportWizardFooter({
+  managing = false,
+  editingConnection = false,
   isResultStep,
   isProcessing,
   canImport,
@@ -34,8 +38,10 @@ export function SourceImportWizardFooter({
   onClose,
   onDone,
   onImport,
-}: SourceImportWizardFooterProps): JSX.Element {
+}: SourceImportWizardFooterProps): JSX.Element | null {
   const { copy } = useSourceImportLocalization();
+  if (editingConnection) return null;
+  if (managing) return <Button onClick={onClose}>{copy.footer.doneAction}</Button>;
 
   if (isResultStep) {
     return (
@@ -76,6 +82,7 @@ type SourceImportWizardFrameProps = Readonly<{
   canImport: boolean;
   selectedCount?: number;
   preventCloseOnEscape?: boolean;
+  editingConnection?: boolean;
   sections: ReactNode;
   children: ReactNode;
   onClose: () => void;
@@ -83,6 +90,25 @@ type SourceImportWizardFrameProps = Readonly<{
   onDone: () => void;
   onImport: () => void;
 }>;
+
+function useSourceImportFrameFocus(onRestoreFocus: (() => void) | undefined) {
+  const opener = useRef<HTMLElement | null>(null);
+  return {
+    capture() {
+      const active = document.activeElement;
+      opener.current = active instanceof HTMLElement && active !== document.body ? active : null;
+    },
+    restore(event: Event) {
+      if (onRestoreFocus) {
+        event.preventDefault();
+        onRestoreFocus();
+      } else if (opener.current?.isConnected) {
+        event.preventDefault();
+        opener.current.focus({ preventScroll: true });
+      }
+    },
+  };
+}
 
 export function SourceImportWizardFrame({
   open,
@@ -93,6 +119,7 @@ export function SourceImportWizardFrame({
   canImport,
   selectedCount,
   preventCloseOnEscape = false,
+  editingConnection = false,
   sections,
   children,
   onClose,
@@ -102,7 +129,9 @@ export function SourceImportWizardFrame({
 }: SourceImportWizardFrameProps): JSX.Element {
   const { copy } = useSourceImportLocalization();
   const managing = entryIntent === 'manage-connections';
-  const opener = useRef<HTMLElement | null>(null);
+  const hideFooter = managing && editingConnection;
+  const focus = useSourceImportFrameFocus(onRestoreFocus);
+  const labels = managing ? copy.management : copy;
 
   return (
     <Dialog
@@ -117,38 +146,23 @@ export function SourceImportWizardFrame({
       <DialogContent
         data-slot="source-import-workspace"
         className={styles.workspace}
-        onOpenAutoFocus={() => {
-          const element = document.activeElement;
-          opener.current =
-            element instanceof HTMLElement && element !== document.body ? element : null;
-        }}
+        onOpenAutoFocus={focus.capture}
         onInteractOutside={(event) => event.preventDefault()}
         onEscapeKeyDown={(event) => {
           if (preventCloseOnEscape) {
             event.preventDefault();
           }
         }}
-        onCloseAutoFocus={(event) => {
-          if (onRestoreFocus) {
-            event.preventDefault();
-            onRestoreFocus();
-          } else if (opener.current?.isConnected) {
-            // This inline dialog has no Radix Trigger; use the actual opening focus when no owner callback exists.
-            event.preventDefault();
-            opener.current.focus({ preventScroll: true });
-          }
-        }}
+        onCloseAutoFocus={focus.restore}
       >
         <DialogHeader className={styles.header}>
-          <DialogTitle>{managing ? copy.management.title : copy.title}</DialogTitle>
-          <DialogDescription>
-            {managing ? copy.management.description : copy.description}
-          </DialogDescription>
+          <DialogTitle>{labels.title}</DialogTitle>
+          <DialogDescription>{labels.description}</DialogDescription>
         </DialogHeader>
         <DialogClose
           className={styles.close}
-          aria-label={managing ? copy.management.closeAction : copy.closeAction}
-          title={managing ? copy.management.closeAction : copy.closeAction}
+          aria-label={labels.closeAction}
+          title={labels.closeAction}
         >
           <X aria-hidden="true" />
         </DialogClose>
@@ -165,20 +179,18 @@ export function SourceImportWizardFrame({
           <div className={styles.content}>{children}</div>
         </ScrollArea>
 
-        <DialogFooter className={styles.footer}>
-          {managing ? (
-            <Button onClick={onClose}>{copy.footer.doneAction}</Button>
-          ) : (
-            <SourceImportWizardFooter
-              isResultStep={isResultStep}
-              isProcessing={isProcessing}
-              canImport={canImport}
-              selectedCount={selectedCount}
-              onClose={onClose}
-              onDone={onDone}
-              onImport={onImport}
-            />
-          )}
+        <DialogFooter className={styles.footer} hidden={hideFooter}>
+          <SourceImportWizardFooter
+            managing={managing}
+            editingConnection={hideFooter}
+            isResultStep={isResultStep}
+            isProcessing={isProcessing}
+            canImport={canImport}
+            selectedCount={selectedCount}
+            onClose={onClose}
+            onDone={onDone}
+            onImport={onImport}
+          />
         </DialogFooter>
       </DialogContent>
     </Dialog>

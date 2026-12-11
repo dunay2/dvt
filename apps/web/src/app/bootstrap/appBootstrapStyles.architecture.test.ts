@@ -119,9 +119,11 @@ describe('App bootstrap style architecture', () => {
     expect(layerSource.replace(/\/\*[\s\S]*?\*\//g, '').trim()).toBe(
       '@layer properties, theme, base, components, utilities;'
     );
-    const appImportPosition = entrySource.indexOf("import App from './app/App.tsx';");
+    const mountSource = readFileSync(resolve(WEB_ROOT, 'src/mountRaven.tsx'), 'utf8');
+    expect(entrySource).toContain("import('./mountRaven.tsx')");
+    const appImportPosition = mountSource.indexOf("import App from './app/App.tsx';");
     expect(appImportPosition).toBeGreaterThanOrEqual(0);
-    expect(entrySource.indexOf("import './styles/index.css';")).toBeGreaterThan(appImportPosition);
+    expect(mountSource.indexOf("import './styles/index.css';")).toBeGreaterThan(appImportPosition);
   });
 
   it('uses the governed mature typography and neutral startup palette before React executes', () => {

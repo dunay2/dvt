@@ -42,6 +42,20 @@ commands or queries are still needed for a mature end-to-end workflow.
 
 ## Runtime And Session Rails
 
+### `RetainSqlWorksheetDraft` and `GetSqlWorksheetDraft`
+
+- Type: command and query, respectively.
+- Owner: Web SQL authoring, `SqlWorksheetDraft` and its editor read model.
+- Application port: retain or recover the editor buffer for the active session.
+- Frontend surfaces: the standalone SQL worksheet and the Canvas SQL console.
+- Scope and authorization: partition by authenticated principal, tenant,
+  project, environment and editor. Discard the cache when the principal changes.
+- Persistence: memory for the lifetime of the browser tab. File saves, SQL
+  execution and execution history keep their existing ports.
+- Negative tests: switching workspace or principal cannot recover another draft.
+  A transfer requires confirmation before replacing different SQL. Executions
+  and result rows do not become part of a draft.
+
 ### `ConfigureApplicationLanguage`
 
 - Type: command.

@@ -1275,8 +1275,11 @@ The next pending check replaces it in place. Bundle metadata and the progress
 meter stay below that line. The percentage comes from the checks that already
 allow startup to proceed. The timestamp uses the same compiled metadata as
 About, with a separate label for the Vite startup timestamp in development.
-When startup is blocked or encounters an error, the diagnostic uses the same
-message area and can wrap.
+The startup gate mounts before loading the application module. A fatal
+initialization error, including a failure to load that module, uses the same
+gate with a localized message, a retry button, and a disclosure for the
+technical failure detail. Recoverable readiness failures retain their
+existing degraded behavior.
 
 The component is split into a pure Presentation Model and a DOM adapter:
 

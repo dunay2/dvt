@@ -86,6 +86,16 @@ function useCurrentRequest(
   return isCurrentRequest;
 }
 
+function initializeSourceImportSession(
+  options: SourceImportSessionOptions['sourceImportOptions'],
+  entry: SourceImportWizardEntry
+): SourceImportWizardState {
+  const defaults = applySourceImportOptionDefaults(initialState, options);
+  if (entry.intent === 'manage-connections' && entry.createOnOpen)
+    return { ...defaults, createConnectionFormOpen: true };
+  return initializeSourceImportEntry(defaults, entry);
+}
+
 function useScopedEntry(
   entry: SourceImportWizardEntry,
   contextKey: string
@@ -121,11 +131,7 @@ export function useSourceImportSession({
   ]);
   const currentEntry = useScopedEntry(entry, contextKey);
   const initialWizardState = useMemo(
-    () =>
-      initializeSourceImportEntry(
-        applySourceImportOptionDefaults(initialState, sourceImportOptions),
-        currentEntry
-      ),
+    () => initializeSourceImportSession(sourceImportOptions, currentEntry),
     [sourceImportOptions, currentEntry]
   );
   const owner = useMemo(() => ({ entry, contextKey, open }), [entry, contextKey, open]);

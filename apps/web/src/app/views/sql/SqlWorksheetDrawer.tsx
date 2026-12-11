@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react';
+import { useNavigate } from 'react-router';
+import { Button } from '../../components/ui/button';
 import type { WorkspaceScope } from '../../ports/sessionContext';
 import type { CanonicalNode } from '../../types/canonical';
 import { useWorkspaceDbtProjectContext } from '../code/useWorkspaceDbtProjectContext';
@@ -12,6 +14,8 @@ import {
 } from './SqlWorksheetOutputContent';
 import type { useWorkspaceSqlWorksheet } from './useWorkspaceSqlWorksheet';
 import { useSqlWorksheetReferences } from './useSqlWorksheetReferences';
+import { transferSqlWorksheetDraft } from './useSqlWorksheetDraft';
+import { SqlDraftSavedTime } from './SqlDraftSavedTime';
 import styles from './SqlWorksheet.module.css';
 import outputStyles from './SqlWorksheetOutput.module.css';
 
@@ -33,12 +37,23 @@ export function SqlWorksheetDrawerConsole({
   connectionError,
   retryConnections,
   copy,
+  locale,
+  savedAt,
+  principalId,
   scope,
   scopeKey,
   catalogue,
   children,
 }: ConsoleProps): JSX.Element {
   const { state } = worksheet;
+  const navigate = useNavigate();
+  const hasDraft = state.sql.trim().length > 0;
+  function openWorksheet(): void {
+    const transferred = transferSqlWorksheetDraft(scopeKey, principalId, state, () =>
+      globalThis.confirm(copy.replaceWorksheetDraft)
+    );
+    if (transferred) void navigate('/sql');
+  }
   const busy = state.pending != null;
   const showOutput = [state.pending, state.execution, state.failure].some((value) => value != null);
   const { projection: fileProject } = useWorkspaceDbtProjectContext({
@@ -69,6 +84,23 @@ export function SqlWorksheetDrawerConsole({
         }}
         connectionError={connectionError}
         onRetryConnections={retryConnections}
+        actions={
+          hasDraft && (
+            <>
+              {savedAt != null && (
+                <SqlDraftSavedTime savedAt={savedAt} label={copy.draftSaved} locale={locale} />
+              )}
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={principalId == null}
+                onClick={openWorksheet}
+              >
+                {copy.openWorksheet}
+              </Button>
+            </>
+          )
+        }
       />
       <SqlWorksheetNotices
         denied={!worksheet.canExecute}

@@ -8,6 +8,7 @@ import type {
 import type { SqlWorksheetFailure } from '../../ports/sqlWorksheet';
 import type { SqlWorksheetInsertion } from './sqlWorksheet.types';
 import { retainSqlWorksheetInsertions } from './sqlWorksheetInsertions';
+import type { SqlWorksheetDraftFields } from './sqlWorksheetDraftStore';
 
 export type SqlWorksheetState = Readonly<{
   sql: string;
@@ -38,7 +39,7 @@ export type SqlWorksheetEvent =
   | Readonly<{ type: 'request-stop' }>
   | RequestFinished;
 
-export function createSqlWorksheetState(): SqlWorksheetState {
+export function createSqlWorksheetState(draft?: SqlWorksheetDraftFields): SqlWorksheetState {
   return {
     sql: '',
     connectionId: null,
@@ -48,6 +49,7 @@ export function createSqlWorksheetState(): SqlWorksheetState {
     execution: null,
     result: null,
     failure: null,
+    ...draft,
   };
 }
 

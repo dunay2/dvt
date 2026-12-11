@@ -4,6 +4,7 @@ import { Button } from '../../components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../components/ui/tooltip';
 import { SqlWorksheetFiles } from '../code/SqlWorksheetFiles';
 import { SqlWorksheetConversion } from './SqlWorksheetConversion';
+import { SqlDraftSavedTime } from './SqlDraftSavedTime';
 import type { SqlWorksheetConversionProps } from './sqlWorksheet.types';
 import type { SqlWorksheetCopy } from './sqlWorksheetCopy';
 import styles from './SqlWorksheet.module.css';
@@ -13,7 +14,9 @@ type Props = Readonly<{
   onSqlChange: (sql: string) => void;
   historyOpen: boolean;
   onToggleHistory: () => void;
-  copy: Pick<SqlWorksheetCopy, 'history' | 'historyTab'>;
+  copy: Pick<SqlWorksheetCopy, 'history' | 'historyTab' | 'draftSaved'>;
+  draftSavedAt: number | undefined;
+  locale: string;
 }>;
 
 export function SqlWorksheetActions({
@@ -22,9 +25,14 @@ export function SqlWorksheetActions({
   historyOpen,
   onToggleHistory,
   copy,
+  draftSavedAt,
+  locale,
 }: Props): JSX.Element {
   return (
     <>
+      {draftSavedAt != null && (
+        <SqlDraftSavedTime savedAt={draftSavedAt} label={copy.draftSaved} locale={locale} />
+      )}
       <SqlWorksheetFiles scope={conversion.scope} sql={conversion.sql} onSqlChange={onSqlChange} />
       <SqlWorksheetConversion {...conversion} />
       <Tooltip>

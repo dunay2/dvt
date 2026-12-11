@@ -231,3 +231,8 @@
 .objectButton small {
   color: var(--text-secondary);
 }
+.draftTime {
+  color: var(--text-subtle);
+  font-size: var(--text-ui);
+  white-space: nowrap;
+}

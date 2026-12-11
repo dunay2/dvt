@@ -32,6 +32,7 @@ export type BootstrapScreenPresentation = Readonly<{
   state: BootstrapScreenState;
   title: string;
   message: string;
+  technicalDetail: string | null;
   announcement: Readonly<{
     label: string;
     text: string;
@@ -138,12 +139,20 @@ export function resolveBootstrapScreenPresentation(
     state,
     title,
     message,
+    technicalDetail: state === 'error' ? findLatestStepDetail(stepState, 'error') : null,
     announcement: {
       label: copy.startupStatusLabel,
       text: message ? `${title}. ${message}` : title,
       busy: state === 'loading',
     },
-    steps: BOOTSTRAP_STEP_ORDER.map((id) => ({ id, ...stepState[id] })),
+    steps: BOOTSTRAP_STEP_ORDER.map((id) => {
+      const { status, detail } = stepState[id];
+      return {
+        id,
+        status,
+        detail: status === 'error' ? resolveBootstrapStepDetail(id, status, copy) : detail,
+      };
+    }),
     progress: resolveBootstrapProgressSnapshot(stepState, copy),
   };
 }
@@ -185,7 +194,7 @@ function resolveBootstrapScreenCopy(
     case 'error':
       return {
         title: copy.errorTitle,
-        message: findLatestStepDetail(stepState, 'error') ?? copy.errorMessageFallback,
+        message: copy.errorMessageFallback,
       };
     case 'blocked':
       return {

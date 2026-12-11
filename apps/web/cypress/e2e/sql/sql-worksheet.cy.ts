@@ -3,7 +3,7 @@ import { ExecuteWorkspaceSqlRequestSchema, buildRelationalSourceObjectId } from 
 
 import { revealOperationalDrawer } from '../../support/canvasExecutionSelection';
 import { stubDbtModelPublication } from '../../support/dbtModelComposition';
-import { getE2eApiCalls, waitForE2eApiCall } from '../../support/e2eApiStub';
+import { getE2eApiCalls, stubE2eJsonApi, waitForE2eApiCall } from '../../support/e2eApiStub';
 import { registerLiteralModelConversionJourney } from '../../support/literalModelConversion';
 import { pressNativeKey, replaceNativeEditorText } from '../../support/nativeKeyboard';
 import {
@@ -15,13 +15,25 @@ import {
   objectPath,
   prepareWorksheet,
 } from '../../support/sqlWorksheetScenario';
-import { visitWithE2eWorkspaceSession } from '../../support/workspaceSession';
+import {
+  E2E_PROJECT_WORKSPACE,
+  visitWithE2eWorkspaceSession,
+} from '../../support/workspaceSession';
 
 const editor = '[data-slot="sql-worksheet-editor"] .monaco-editor';
 const runQueryButton = 'button[aria-label="Run query"]';
 const nativeModelRow = '[data-element-id="dvt-transform-1"]';
 const draftPath = '/workspace/graph/draft';
 const connectionSelect = '[data-slot="sql-worksheet-connection"] select';
+
+function stubSqlProjectCatalog(): void {
+  const { tenantId, projectId, environmentId, projectName } = E2E_PROJECT_WORKSPACE;
+  stubE2eJsonApi('GET', '/projects', {
+    tenants: [{ tenantId, canCreateProject: true }],
+    projects: [{ tenantId, projectId, name: projectName, environmentIds: [environmentId] }],
+    integrityFindings: [],
+  });
+}
 function visitWorksheet(path = '/sql', language: 'en' | 'es' = 'en'): void {
   cy.viewport(1280, 800);
   visitWithE2eWorkspaceSession(path, {
@@ -354,6 +366,7 @@ describe('independent SQL worksheet', () => {
 
   it('shows Canvas SQL rows below the editor and preserves an independent laboratory', () => {
     const sql = 'SELECT 7 AS order_id';
+    stubSqlProjectCatalog();
     visitWorksheet('/canvas');
     waitForE2eApiCall(draftPath, 'GET');
     revealOperationalDrawer();
@@ -378,8 +391,46 @@ describe('independent SQL worksheet', () => {
       .and('contain.text', 'The editor accepts one read-only SELECT.');
     cy.get('[data-slot="shell-model-sql-command"]').click();
     cy.location('pathname').should('eq', '/sql');
-    cy.get(`${editor} .view-lines`).should('not.contain.text', sql);
+    cy.get(`${editor} .view-lines`).should('not.contain.text', bareRelation);
     cy.get('[data-slot="bottom-operational-drawer"]').should('not.exist');
+    typeSql('SELECT 9');
+    cy.get('[data-slot="left-navigation-rail"] a[href="/projects"]').click();
+    cy.location('pathname').should('eq', '/projects');
+    cy.go('back');
+    assertEditorContains('SELECT 9');
+    cy.go('back');
+    revealOperationalDrawer();
+    canvasSqlDrawerTab('sql').click();
+    assertEditorContains(bareRelation);
+    cy.get('[data-slot="sql-draft-saved"]').should('be.visible');
+    cy.once('window:confirm', () => false);
+    cy.contains('button', 'Open in SQL worksheet').click();
+    cy.location('pathname').should('eq', '/canvas');
+    cy.contains('button', 'Open in SQL worksheet').click();
+    cy.location('pathname').should('eq', '/sql');
+    assertEditorContains(bareRelation);
+  });
+
+  it('comes back to the same draft with a connection created from SQL', () => {
+    prepareWorksheet([]);
+    stubSqlProjectCatalog();
+    visitWorksheet();
+    const sql = 'SELECT 7 AS order_id';
+    typeSql(sql);
+    cy.get('[data-slot="sql-draft-saved"]').should('be.visible');
+    cy.contains('a', 'Add connection to e2e-env').click();
+    cy.location('pathname').should('eq', '/projects');
+    cy.get('[data-slot="source-import-create-connection-name"]').type(connection.name);
+    cy.get('[data-slot="source-import-create-connection-database"]').type(connection.database);
+    cy.get('[data-slot="source-import-create-connection-credential-ref"]').type(
+      'postgres:local-warehouse'
+    );
+    cy.contains('button', 'Create connection').click();
+    cy.location('pathname').should('eq', '/sql');
+    assertEditorContains(sql);
+    cy.get(connectionSelect).should('have.value', connection.id);
+    cy.get(runQueryButton).click();
+    assertReturnedRows();
   });
 
   it('clears the Canvas SQL buffer and rows when the active environment changes', () => {

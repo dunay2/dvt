@@ -11,7 +11,7 @@ import {
   type BootstrapStepPresentation,
   type BootstrapStepStateById,
 } from './appBootstrapPresentation';
-import { resolveAppBootstrapCopy } from './appBootstrapCopy';
+import { resolveAppBootstrapCopy, type AppBootstrapCopy } from './appBootstrapCopy';
 import type { BootstrapFailureCommand, BootstrapStepStatusCommand } from './appBootstrapCommands';
 import {
   BOOTSTRAP_DOM,
@@ -21,6 +21,7 @@ import {
   type BootstrapTextTarget,
 } from './appBootstrapDomContract';
 import { renderBootstrapProgress } from './bootstrapProgressBar';
+import { renderBootstrapRecovery } from './bootstrapRecoveryActions';
 
 type BootstrapMetaPresentation = Readonly<{
   text: string;
@@ -103,7 +104,10 @@ function clearScreenAriaFallbackAttributes(screen: HTMLElement): void {
   });
 }
 
-function renderBootstrapScreenPresentation(presentation: BootstrapScreenPresentation): void {
+function renderBootstrapScreenPresentation(
+  presentation: BootstrapScreenPresentation,
+  copy: AppBootstrapCopy
+): void {
   const screen = getLoadingScreen();
   if (!screen) {
     return;
@@ -115,12 +119,15 @@ function renderBootstrapScreenPresentation(presentation: BootstrapScreenPresenta
   updateBootstrapText({ target: 'message', text: presentation.message });
   updateBootstrapAnnouncement(presentation);
   presentation.steps.forEach(writeStepPresentationToDom);
+  renderBootstrapRecovery(presentation.technicalDetail, copy);
   renderBootstrapProgress(presentation.progress);
 }
 
 function syncBootstrapScreenState(): void {
+  const copy = resolveAppBootstrapCopy();
   renderBootstrapScreenPresentation(
-    resolveBootstrapScreenPresentation(bootstrapStepState, resolveAppBootstrapCopy())
+    resolveBootstrapScreenPresentation(bootstrapStepState, copy),
+    copy
   );
 }
 
