@@ -4,6 +4,7 @@ import { TransformDataSampleResponseSchema } from '@dvt/contracts';
 import type { FrontendOperabilitySink } from '../../ports/frontendOperability';
 import {
   CanvasTransformDataSampleFullJoinError,
+  CanvasTransformDataSampleInvalidTextError,
   CanvasTransformDataSampleOutsideOutputPlanError,
   CanvasTransformDataSampleQueryError,
   type ICanvasTransformDataSampleQueryPort,
@@ -24,6 +25,7 @@ const admissionErrors = new Map<string, new () => CanvasTransformDataSampleQuery
     CanvasTransformDataSampleOutsideOutputPlanError,
   ],
   [CanvasTransformDataSampleFullJoinError.reason, CanvasTransformDataSampleFullJoinError],
+  [CanvasTransformDataSampleInvalidTextError.reason, CanvasTransformDataSampleInvalidTextError],
 ]);
 
 function previewQueryError(error: unknown): CanvasTransformDataSampleQueryError {

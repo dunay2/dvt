@@ -33,6 +33,14 @@ export class CanvasTransformDataSampleFullJoinError extends CanvasTransformDataS
   }
 }
 
+export class CanvasTransformDataSampleInvalidTextError extends CanvasTransformDataSampleQueryError {
+  static readonly reason = 'transform_data_sample_invalid_text_representation';
+  constructor() {
+    super();
+    this.name = 'CanvasTransformDataSampleInvalidTextError';
+  }
+}
+
 export interface ICanvasTransformDataSampleQueryPort {
   previewTransformRows(input: TransformDataSampleRequest): Promise<TransformDataSampleResponse>;
 }

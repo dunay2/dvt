@@ -14,6 +14,7 @@ import {
 import { createApiCanvasTransformDataSampleQueryPort } from './canvasTransformDataSample.api';
 import {
   CanvasTransformDataSampleFullJoinError,
+  CanvasTransformDataSampleInvalidTextError,
   CanvasTransformDataSampleOutsideOutputPlanError,
   CanvasTransformDataSampleQueryError,
 } from '../../ports/canvasDataSample';
@@ -29,6 +30,11 @@ describe('canvasTransformDataSample.api', () => {
       CanvasTransformDataSampleOutsideOutputPlanError,
     ],
     [422, CanvasTransformDataSampleFullJoinError.reason, CanvasTransformDataSampleFullJoinError],
+    [
+      422,
+      'transform_data_sample_invalid_text_representation',
+      CanvasTransformDataSampleInvalidTextError,
+    ],
     [422, 'transform_data_sample_failed', CanvasTransformDataSampleQueryError],
     [403, CanvasTransformDataSampleFullJoinError.reason, CanvasTransformDataSampleQueryError],
   ])(

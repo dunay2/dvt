@@ -4,6 +4,7 @@ import { PostgresIdentifierV1Schema, TRANSFORM_DATA_SAMPLE_MAX_LIMIT } from '@dv
 import { Client, DatabaseError, type QueryResult } from 'pg';
 
 import type {
+  CanvasTransformDataSampleFailureReason,
   CanvasTransformDataSampleProbeInput,
   CanvasTransformDataSampleProbeResult,
   ICanvasTransformDataSampleProbe,
@@ -65,12 +66,16 @@ function sampleError(cause: unknown): CanvasTransformDataSampleUnavailableError 
   if (cause instanceof CanvasTransformDataSampleUnavailableError) return cause;
   if (!(cause instanceof DatabaseError))
     return new CanvasTransformDataSampleUnavailableError('query_failed', { cause });
-  const reason = isUnsupportedFullJoin(cause) ? 'full_join_predicate_unsupported' : 'query_failed';
   const sqlState = cause.code;
   return new CanvasTransformDataSampleUnavailableError(
-    reason,
+    postgresSampleFailureReason(cause),
     sqlState == null ? { cause } : { cause, sqlState }
   );
+}
+
+function postgresSampleFailureReason(cause: DatabaseError): CanvasTransformDataSampleFailureReason {
+  if (cause.code === '22P02') return 'invalid_text_representation';
+  return isUnsupportedFullJoin(cause) ? 'full_join_predicate_unsupported' : 'query_failed';
 }
 
 function isUnsupportedFullJoin(cause: DatabaseError): boolean {
