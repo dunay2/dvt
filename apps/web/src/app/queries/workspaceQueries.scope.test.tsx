@@ -8,10 +8,15 @@ import { describe, expect, it, vi } from 'vitest';
 import { createAppServicesTestOverrides } from '../../testing/appServicesTestDoubles';
 import { waitForReactQuery, withTestQueryClient } from '../../testing/reactQueryHarness';
 import type { SessionContextPort, WorkspaceScope } from '../ports/sessionContext';
-import type { IWorkspaceFilesQueryPort } from '../ports/workspace';
+import type { IWorkspaceFileHistoryQueryPort, IWorkspaceFilesQueryPort } from '../ports/workspace';
 import { AppServicesProvider } from '../services/AppServicesContext';
 import { queryKeys } from './queryKeys';
-import { useWorkspaceFileContentQuery, useWorkspaceFileTreeQuery } from './workspaceQueries';
+import {
+  useWorkspaceFileContentQuery,
+  useWorkspaceFileHistoryQuery,
+  useWorkspaceFileTreeQuery,
+  useWorkspaceFileVersionQueries,
+} from './workspaceQueries';
 
 const COLLIDING_PATH = 'models/orders.sql';
 
@@ -141,6 +146,112 @@ describe('workspace query scope isolation', () => {
       await mounted.cleanup();
     }
   });
+});
+
+const historyPage = Array.from({ length: 20 }, (_, ordinal) => ({
+  path: COLLIDING_PATH,
+  commitSha: ordinal.toString(16).padStart(40, '0'),
+  shortSha: ordinal.toString(16),
+  authorName: 'Test author',
+  authoredAt: '2026-12-11T00:00:00.000Z',
+  subject: `Commit ${ordinal}`,
+}));
+
+function FileHistorySummary(): JSX.Element {
+  const { data } = useWorkspaceFileHistoryQuery(COLLIDING_PATH);
+  return <output data-slot="history-summary">{data?.length}</output>;
+}
+
+function FileHistoryTimeline(): JSX.Element {
+  const { pages } = useWorkspaceFileVersionQueries(COLLIDING_PATH, undefined);
+  return (
+    <>
+      <output data-slot="history-timeline">{pages.data?.pages.flat().length}</output>
+      <button type="button" onClick={() => void pages.fetchNextPage()}>
+        More
+      </button>
+    </>
+  );
+}
+
+it('reuses fresh history across surfaces while allowing invalidation and cursor paging', async () => {
+  const overrides = createAppServicesTestOverrides();
+  const older = { ...historyPage[0]!, commitSha: 'f'.repeat(40) };
+  const getFileHistory = vi.fn(async (_path: string, before?: string) =>
+    before === undefined ? historyPage : [older]
+  );
+  const workspaceFileHistoryQuery = { ...overrides.workspaceFileHistoryQuery!, getFileHistory };
+  function surface(timeline: boolean): JSX.Element {
+    return (
+      <AppServicesProvider overrides={{ ...overrides, workspaceFileHistoryQuery }}>
+        {timeline ? <FileHistoryTimeline /> : <FileHistorySummary />}
+      </AppServicesProvider>
+    );
+  }
+  const mounted = await withTestQueryClient(surface(false), new QueryClient());
+  const readCount = (slot: string): string | null | undefined =>
+    mounted.container.querySelector(`[data-slot="${slot}"]`)?.textContent;
+  const scope = overrides.sessionContext!.getWorkspaceScopeSnapshot();
+  const keys = queryKeys.workspace.forLayout(
+    `${scope.tenantId}::${scope.projectId}::${scope.environmentId}`
+  );
+  try {
+    await waitForReactQuery(() => readCount('history-summary') === '20');
+    await mounted.render(surface(true));
+    await waitForReactQuery(() => readCount('history-timeline') === '20');
+    expect(getFileHistory).toHaveBeenCalledTimes(1);
+    expect(getFileHistory).toHaveBeenCalledWith(COLLIDING_PATH, undefined, scope);
+    await act(async () => {
+      await mounted.queryClient.invalidateQueries({
+        queryKey: keys.fileHistory(COLLIDING_PATH, ['pages']),
+        exact: true,
+      });
+    });
+    await act(async () => mounted.container.querySelector('button')?.click());
+    await waitForReactQuery(() => readCount('history-timeline') === '21');
+    expect(getFileHistory.mock.calls.map(([, before]) => before)).toEqual([
+      undefined,
+      undefined,
+      historyPage.at(-1)?.commitSha,
+    ]);
+    await mounted.render(surface(false));
+    await waitForReactQuery(() => readCount('history-summary') === '20');
+    expect(getFileHistory).toHaveBeenCalledTimes(3);
+  } finally {
+    await mounted.cleanup();
+  }
+});
+
+it('keeps fresh pages for the same file path separate across workspace scopes', async () => {
+  const overrides = createAppServicesTestOverrides();
+  const getFileHistory = vi.fn<IWorkspaceFileHistoryQueryPort['getFileHistory']>(
+    async (_path, _before, scope) =>
+      scope?.projectId === PROJECT_A.projectId ? historyPage : historyPage.slice(0, 1)
+  );
+  const workspaceFileHistoryQuery = { ...overrides.workspaceFileHistoryQuery!, getFileHistory };
+  function summary(scope: WorkspaceScope): JSX.Element {
+    const sessionContext = {
+      ...overrides.sessionContext!,
+      getWorkspaceScope: () => scope,
+      getWorkspaceScopeSnapshot: () => scope,
+    };
+    return (
+      <AppServicesProvider overrides={{ ...overrides, sessionContext, workspaceFileHistoryQuery }}>
+        <FileHistorySummary />
+      </AppServicesProvider>
+    );
+  }
+  const mounted = await withTestQueryClient(summary(PROJECT_A), new QueryClient());
+  try {
+    await waitForReactQuery(() => mounted.container.textContent === '20');
+    await mounted.render(summary(PROJECT_B));
+    await waitForReactQuery(() => mounted.container.textContent === '1');
+    await mounted.render(summary(PROJECT_A));
+    await waitForReactQuery(() => mounted.container.textContent === '20');
+    expect(getFileHistory.mock.calls.map(([, , scope]) => scope)).toEqual([PROJECT_A, PROJECT_B]);
+  } finally {
+    await mounted.cleanup();
+  }
 });
 
 type WorkspaceScopeQueryReads = {
