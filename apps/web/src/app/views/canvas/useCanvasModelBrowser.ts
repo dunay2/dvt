@@ -62,6 +62,7 @@ export function useCanvasModelBrowser({
   inspectorTarget,
   showCanvas,
   onInspect,
+  openFirstModelDraft,
 }: Readonly<{
   canvasId: string | null;
   workspaceScope?: WorkspaceScope;
@@ -72,10 +73,13 @@ export function useCanvasModelBrowser({
   inspectorTarget?: CanvasInspectorResource | null;
   showCanvas: () => void;
   onInspect: CanvasInspectorCommand;
+  openFirstModelDraft?: () => boolean;
 }>) {
-  const [choice, setChoice] = useState<Readonly<{ owner: object; mode: CanvasModelView }> | null>(
-    null
-  );
+  const [choice, setChoice] = useState<Readonly<{
+    owner: object;
+    mode: CanvasModelView;
+    firstDraft?: true;
+  }> | null>(null);
   const navigationKey = model.scopeKey ?? JSON.stringify([canvasId, projectRoot]);
   const catalogue = useMemo(
     () => projectCanvasExplorerModels(nodes, canvasId ?? undefined),
@@ -163,6 +167,16 @@ export function useCanvasModelBrowser({
       onInspect,
     ]
   );
+  const revealFallback = useCallback(
+    (view: CanvasModelView) => {
+      if (view === 'semantic' && openFirstModelDraft?.())
+        setChoice({ owner, mode: view, firstDraft: true });
+      else if (view === 'semantic' && !catalogue.some((item) => item.resourceKind !== 'source'))
+        setChoice(null);
+      revealCanvas();
+    },
+    [catalogue, openFirstModelDraft, owner, revealCanvas]
+  );
   const onBrowse = useCallback(
     function browseModelView(view: CanvasModelView) {
       if (currentOwner.current !== owner) return;
@@ -188,7 +202,7 @@ export function useCanvasModelBrowser({
       if (request != null) {
         Promise.resolve(onSelect(request, null, view)).catch(reportInspectionFailure);
       } else {
-        revealCanvas();
+        revealFallback(view);
       }
     },
     [
@@ -204,7 +218,7 @@ export function useCanvasModelBrowser({
       resourceLabels,
       reportInspectionFailure,
       onSelect,
-      revealCanvas,
+      revealFallback,
     ]
   );
   useEffect(
@@ -230,6 +244,7 @@ export function useCanvasModelBrowser({
     onBrowse,
     cataloguePresentation,
     mode,
+    firstModelDraftVisible: choice?.owner === owner && choice.firstDraft === true,
     onSelect,
     contexts,
     selectContext,

@@ -36,7 +36,7 @@ export function CanvasModelBrowserProvider({
   onManageConnections,
   children,
 }: Readonly<{
-  navigation: ReturnType<typeof useCanvasModelBrowser>;
+  navigation: Omit<ReturnType<typeof useCanvasModelBrowser>, 'firstModelDraftVisible'>;
   selectedId?: string;
   active: boolean;
   projectRoot?: string;

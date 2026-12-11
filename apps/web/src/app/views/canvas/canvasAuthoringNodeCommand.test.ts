@@ -6,11 +6,11 @@ import { buildAuthoringNodeCommand } from './canvasAuthoringNodeCommand';
 
 describe('buildAuthoringNodeCommand', () => {
   it('starts empty canvases from the first visible authoring slot', () => {
-    const command = buildAuthoringNodeCommand(
-      buildTestNodeKind('dvt:transform', 'Transform'),
-      [],
-      []
-    );
+    const command = buildAuthoringNodeCommand({
+      registration: buildTestNodeKind('dvt:transform', 'Transform'),
+      existingNodes: [],
+      canonicalNodeIds: [],
+    });
 
     expect(command.position).toEqual({ x: 160, y: 120 });
   });
@@ -34,35 +34,36 @@ describe('buildAuthoringNodeCommand', () => {
       },
     ];
 
-    const command = buildAuthoringNodeCommand(
-      buildTestNodeKind('dvt:transform', 'Transform'),
+    const command = buildAuthoringNodeCommand({
+      registration: buildTestNodeKind('dvt:transform', 'Transform'),
       existingNodes,
-      []
-    );
+      canonicalNodeIds: [],
+    });
 
     expect(command.position).toEqual({ x: 320, y: 360 });
   });
 
   it('uses a caller-owned viewport position for context-menu node creation', () => {
-    const command = buildAuthoringNodeCommand(buildTestNodeKind('dvt:source', 'Source'), [], [], {
-      x: 960,
-      y: 420,
+    const command = buildAuthoringNodeCommand({
+      registration: buildTestNodeKind('dvt:source', 'Source'),
+      existingNodes: [],
+      canonicalNodeIds: [],
+      requestedPosition: { x: 960, y: 420 },
     });
 
     expect(command.position).toEqual({ x: 960, y: 420 });
   });
 
   it('applies governed template seed metadata while preserving the node kind identity', () => {
-    const command = buildAuthoringNodeCommand(
-      {
+    const command = buildAuthoringNodeCommand({
+      registration: {
         ...buildTestNodeKind('dvt:transform', 'Transform'),
         role: 'transform',
         allowsIncoming: true,
       },
-      [],
-      [],
-      undefined,
-      {
+      existingNodes: [],
+      canonicalNodeIds: [],
+      seed: {
         namePrefix: 'Filter rows',
         tags: ['template:filter-rows'],
         metadata: {
@@ -72,8 +73,8 @@ describe('buildAuthoringNodeCommand', () => {
             sql: 'select * from {{ source }} where {{ condition }}',
           },
         },
-      }
-    );
+      },
+    });
 
     expect(command.canonicalNode).toMatchObject({
       id: 'dvt-transform-1',
@@ -94,17 +95,16 @@ describe('buildAuthoringNodeCommand', () => {
   });
 
   it('applies explicit output target seed metadata while preserving sink identity', () => {
-    const command = buildAuthoringNodeCommand(
-      {
+    const command = buildAuthoringNodeCommand({
+      registration: {
         ...buildTestNodeKind('dvt:sink', 'Sink'),
         role: 'output',
         allowsIncoming: true,
         allowsOutgoing: false,
       },
-      [],
-      [],
-      undefined,
-      {
+      existingNodes: [],
+      canonicalNodeIds: [],
+      seed: {
         namePrefix: 'Reporting view',
         tags: ['target:reporting-view-replace'],
         metadata: {
@@ -116,8 +116,8 @@ describe('buildAuthoringNodeCommand', () => {
             writeMode: 'replace',
           },
         },
-      }
-    );
+      },
+    });
 
     expect(command.canonicalNode).toMatchObject({
       id: 'dvt-sink-1',

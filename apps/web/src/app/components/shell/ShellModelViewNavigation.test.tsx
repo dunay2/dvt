@@ -64,7 +64,7 @@ function render(language = 'en'): void {
 
 it('keeps localized semantic admission and independent SQL navigation without inventing a Model', async () => {
   render('es');
-  const action = within(container).getByRole('button', { name: 'Vista semántica' });
+  const action = within(container).getByRole('button', { name: 'Modelar' });
   expect(action.getAttribute('aria-disabled')).toBe('true');
   expect(action.getAttribute('data-active')).toBe('false');
   await act(() => fireEvent.click(action));
@@ -107,7 +107,7 @@ it('delegates semantic browsing to the current owner and denies busy or obsolete
     canImportProjectSnapshot: false,
   });
   render();
-  const semanticAction = within(container).getByRole('button', { name: 'Semantic view' });
+  const semanticAction = within(container).getByRole('button', { name: 'Model' });
   const sqlAction = within(container).getByRole('link', { name: 'SQL' });
   expect(container.querySelectorAll('[data-active="true"]')).toHaveLength(1);
   expect(semanticAction.getAttribute('data-active')).toBe('true');

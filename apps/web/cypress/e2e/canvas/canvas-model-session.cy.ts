@@ -1,5 +1,6 @@
 import { canvasModelWorkspaceTabIds } from '../../../src/app/views/canvas/canvasWorkspaceTabs';
-import { getE2eApiCalls, installE2eApiFetchStub } from '../../support/e2eApiStub';
+import { stubStatefulCanvasDraftAuthoring } from '../../support/canvasDraftAuthoring';
+import { getE2eApiCalls, installE2eApiFetchStub, stubE2eJsonApi } from '../../support/e2eApiStub';
 import { registerEmptyModelDeletionJourney } from '../../support/emptyModelDeletion';
 import {
   connectWorkbenchProducer,
@@ -13,6 +14,7 @@ import {
 } from '../../support/relationalWorkbench/operationMenu';
 import { form, openEditor } from '../../support/relationalWorkbench/operatorEditor';
 import { stubWorkbenchScenario } from '../../support/relationalWorkbench/scenario';
+import { E2E_PROJECT_WORKSPACE, stubShellBootstrapApis } from '../../support/workspaceSession';
 
 const canvasNavigation = '#shell-canvas-navigation';
 const projectRow = (id: string): string =>
@@ -55,6 +57,57 @@ describe('model-session', () => {
       }
     });
   });
+  it('retains the first Model privately until explicitly adding it to the project', () => {
+    stubShellBootstrapApis({
+      scopes: [
+        'workspace:graph-draft:view',
+        'workspace:graph-draft:save',
+        'workspace:files:view',
+        'workspace:source-import:view',
+        'workspace:warehouse-connections:view',
+      ],
+    });
+    stubE2eJsonApi('GET', '/capabilities', {
+      apiVersion: '1.0.0',
+      minFrontendVersion: '0.0.1',
+      plugins: { dvt: { available: true } },
+    });
+    stubE2eJsonApi('GET', '/workspace/context', {
+      defaultWorkspace: E2E_PROJECT_WORKSPACE,
+      availableWorkspaces: [E2E_PROJECT_WORKSPACE],
+    });
+    stubStatefulCanvasDraftAuthoring({ emptyCanvas: true });
+    stubE2eJsonApi('GET', '/workspace/files', []);
+    stubE2eJsonApi('GET', '/workspace/warehouse/connections', []);
+    visitWorkbenchCanvas('es');
+
+    const count = '[data-slot="canvas-explorer-model-count"]:visible';
+    const draft = '[data-slot="canvas-first-model-draft"]';
+    const title = '[data-slot="canvas-first-model-name"]';
+    cy.get(count).should('have.text', '0');
+    enterSemantic();
+    cy.get(draft).should('be.visible');
+    cy.get(title)
+      .should('have.attr', 'placeholder', 'Modelo sin título')
+      .type('Ventas provisionales');
+    cy.get(canvasNavigation).click();
+    cy.get(count).should('have.text', '0');
+    cy.get(draft).should('not.exist');
+    enterSemantic();
+    cy.get(title).should('have.value', 'Ventas provisionales');
+    cy.contains(draft + ' button', 'Añadir fuente').click();
+    cy.get('[role="dialog"]').should('be.visible');
+    cy.get('button[aria-label="Cerrar importación de orígenes"]').click();
+    cy.get(title).should('have.value', 'Ventas provisionales');
+    cy.then(() => expect(getE2eApiCalls('/workspace/graph/draft', 'PUT')).to.have.length(0));
+    cy.contains(draft + ' button', 'Incorporar al proyecto').click();
+    cy.get('[data-slot="canvas-model-editor"]:visible')
+      .should('have.attr', 'aria-label')
+      .and('include', 'Ventas provisionales');
+    cy.get(canvasNavigation).click();
+    cy.get(count).should('have.text', '1');
+  });
+
   it('opens the first Model and restores the last chosen Model after route exit and reload', () => {
     stubWorkbenchScenario('generated', { includeLooseNode: true });
     const inspector = '[data-slot="canvas-node-workbench-overlay"]:visible';
