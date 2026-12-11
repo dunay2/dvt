@@ -361,6 +361,13 @@ the product starts honestly instead of showing sample graph data.
 Acceptance:
 
 - [Task: F-31] `ListProjects` can return an empty list.
+- On a successful empty catalog response, Raven welcomes the user and offers
+  first-project creation when the catalog grants it. A read-only account gets
+  instructions for requesting access. Loading and failed reads have separate
+  states.
+- The first-project form focuses the project name and shows the organization
+  and default development environment. The description can be added later
+  through project management.
 - Empty state does not call `GetWorkspaceGraphDraft`.
 - `src_orders`, `model_orders`, and `orders_dashboard` are absent unless an
   explicit demo seed or fixture rail created them.
@@ -373,6 +380,9 @@ canvas so that my graph starts from my own resources.
 Acceptance:
 
 - [Task: F-31] `CreateProject` is tenant scoped.
+- Once the returned environment is active, first-project onboarding opens
+  its project summary. The scoped connection catalog determines whether
+  the primary next action opens connection management or the SQL worksheet.
 - `GetWorkspaceManifest` returns an honest empty project manifest.
 - [Task: F-31] `CreateCanvas` creates the first canvas without hidden sample nodes.
 

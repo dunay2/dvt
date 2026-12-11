@@ -1,10 +1,13 @@
 /** Present the active project environment’s connection catalog and its authorized commands. */
 import { Button } from '../../components/ui/button';
+import { Link } from 'react-router';
 import { WarehouseConnectionControls } from '../../components/sourceImportWizard/WarehouseConnectionControls';
 import { useWarehouseConnectionEditor } from '../../components/sourceImportWizard/useWarehouseConnectionEditor';
 import { useWarehouseConnectionsQuery } from '../../queries/warehouseConnectionQueries';
 import { useWarehouseSourceImportPort } from '../../services/AppServicesContext';
 import { classifyHttpError } from '../../services/api/classifyHttpError';
+import type { WorkspaceScopeIdentity } from '../../ports/workspaceScopeSelection';
+import { projectManagementLocation } from './projectManagementNavigation';
 import type { ProjectManagementCopy } from './projectManagementCopy';
 import styles from './ProjectsView.module.css';
 
@@ -30,16 +33,25 @@ function ConnectionCatalogError({ copy, query }: CopyProps & { query: Connection
   );
 }
 
-function ConnectionSummary({ copy }: CopyProps) {
+function ConnectionSummary({ copy, scope }: CopyProps & { scope: WorkspaceScopeIdentity }) {
   const query = useWarehouseConnectionsQuery(useWarehouseSourceImportPort());
   if (query.isError) return <ConnectionCatalogError copy={copy} query={query} />;
   if (query.isPending) return <p role="status">{copy.loadingConnections}</p>;
-  return query.data.length === 0 ? (
-    <p data-slot="projects-empty-connections">{copy.missingConnections}</p>
-  ) : (
-    <p>
-      {copy.availableConnections} ({query.data.length})
-    </p>
+  const hasConnections = query.data.length > 0;
+  return (
+    <div
+      className={styles.resource}
+      data-slot={hasConnections ? undefined : 'projects-empty-connections'}
+    >
+      {!hasConnections && <p>{copy.missingConnections}</p>}
+      <Button size="sm" className={styles.primaryAction} asChild>
+        {hasConnections ? (
+          <Link to="/sql">{copy.openSql}</Link>
+        ) : (
+          <Link to={projectManagementLocation(scope, 'connections')}>{copy.connectData}</Link>
+        )}
+      </Button>
+    </div>
   );
 }
 
@@ -55,6 +67,14 @@ function ConnectionEditor({ copy }: CopyProps) {
   );
 }
 
-export function ProjectConnections({ copy, expand }: CopyProps & { expand: boolean }): JSX.Element {
-  return expand ? <ConnectionEditor copy={copy} /> : <ConnectionSummary copy={copy} />;
+export function ProjectConnections({
+  copy,
+  expand,
+  scope,
+}: CopyProps & { expand: boolean; scope: WorkspaceScopeIdentity }): JSX.Element {
+  return expand ? (
+    <ConnectionEditor copy={copy} />
+  ) : (
+    <ConnectionSummary copy={copy} scope={scope} />
+  );
 }

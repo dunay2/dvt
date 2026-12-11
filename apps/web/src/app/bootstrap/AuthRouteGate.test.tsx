@@ -143,7 +143,7 @@ describe('AuthRouteGate project onboarding recovery', () => {
         description: 'protected product shell after project onboarding',
       }
     );
-    expect(resolveProtectedRouteSessionContext).toHaveBeenCalledTimes(1);
+    expect(resolveProtectedRouteSessionContext).toHaveBeenCalledTimes(2);
     expect(activateProjectWorkspace).toHaveBeenCalledWith(
       {
         tenantId: 'tenant-1',

@@ -159,6 +159,18 @@
   color: var(--text-inverse);
 }
 
+.brand {
+  object-fit: contain;
+  transform: scaleX(-1);
+}
+
+.workspaceLinks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(var(--spacing) * 2);
+}
+
 .environmentForm {
   display: grid;
   gap: calc(var(--spacing) * 2);

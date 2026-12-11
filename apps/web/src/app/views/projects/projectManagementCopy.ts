@@ -8,7 +8,6 @@ const english = {
   recent: 'Recent',
   newProject: 'New project',
   active: 'Active',
-  activeWorkspace: 'Active workspace',
   emptyFilter: 'No projects match this filter.',
   choose: 'Select a project to see its details.',
   loading: 'Loading projects…',
@@ -79,9 +78,14 @@ const english = {
   loadingConnections: 'Loading connections…',
   unavailableConnections: 'Connections could not be loaded.',
   missingConnections: 'This environment has no configured connections.',
-  availableConnections: 'Available connections',
   environmentConnections: 'Environment connections',
   connectionAccessDenied: 'You do not have permission to view connections in this environment.',
+  connectData: 'Connect data',
+  openSql: 'Open SQL',
+  runs: 'Runs',
+  workspaceLinks: 'Workspace shortcuts',
+  resume: 'Continue in {project} · {environment}',
+  development: 'Development',
 } as const;
 
 export type ProjectManagementCopy = { readonly [K in keyof typeof english]: string };
@@ -93,7 +97,6 @@ const spanish: ProjectManagementCopy = {
   recent: 'Recientes',
   newProject: 'Nuevo proyecto',
   active: 'Activo',
-  activeWorkspace: 'Espacio activo',
   emptyFilter: 'Ningún proyecto coincide con el filtro.',
   choose: 'Selecciona un proyecto para ver su ficha.',
   loading: 'Cargando proyectos…',
@@ -164,9 +167,14 @@ const spanish: ProjectManagementCopy = {
   loadingConnections: 'Cargando conexiones…',
   unavailableConnections: 'No se pudieron cargar las conexiones.',
   missingConnections: 'Falta configurar una conexión para este entorno.',
-  availableConnections: 'Conexiones disponibles',
   environmentConnections: 'Conexiones del entorno',
   connectionAccessDenied: 'No tienes permiso para ver las conexiones de este entorno.',
+  connectData: 'Conectar datos',
+  openSql: 'Abrir SQL',
+  runs: 'Ejecuciones',
+  workspaceLinks: 'Accesos del espacio de trabajo',
+  resume: 'Continuar en {project} · {environment}',
+  development: 'Desarrollo',
 };
 
 export function resolveProjectManagementCopy(language: ApplicationLanguage): ProjectManagementCopy {

@@ -1,6 +1,6 @@
 /** Owned concern: gate protected product routes behind authenticated session profile resolution. */
 import { createContext, useContext, useEffect, useState } from 'react';
-import { Navigate, useLocation } from 'react-router';
+import { Navigate, useLocation, useNavigate } from 'react-router';
 
 import { completeBootstrapScreen, setBootstrapStepStatus } from './appBootstrapScreen';
 import { createApiClient } from '../services/api/createApiClient';
@@ -17,6 +17,7 @@ import { activateProjectWorkspace } from '../services/projectOnboarding/activate
 import { resolveProtectedRouteSessionContext } from '../services/session/protectedRouteSessionContext';
 import { SessionContextDiscardedError } from '../services/session/sessionContextPublication';
 import ProjectOnboardingView from '../views/ProjectOnboardingView';
+import { projectManagementLocation } from '../views/projects/projectManagementNavigation';
 import styles from './AuthRouteGate.module.css';
 
 type AuthGateState =
@@ -110,15 +111,17 @@ export default function AuthRouteGate({
   children,
 }: Readonly<{ children: React.ReactNode }>): JSX.Element {
   const location = useLocation();
+  const navigate = useNavigate();
   const routeKey = protectedRouteKey(location);
   const { state, setState } = useRouteAdmission(routeKey);
   useOnboardingBootstrapStatus(state);
 
-  function handleProjectCreated(
+  async function handleProjectCreated(
     response: CreateProjectResponse,
     signal: AbortSignal
   ): Promise<void> {
-    return handleProjectSelected(response.defaultWorkspace, signal);
+    await handleProjectSelected(response.defaultWorkspace, signal);
+    void navigate(projectManagementLocation(response.defaultWorkspace), { replace: true });
   }
 
   async function handleProjectSelected(
