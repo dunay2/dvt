@@ -1,5 +1,7 @@
 /** Inspect a catalog row and request an explicit environment activation. */
 import { useState } from 'react';
+import { Link } from 'react-router';
+import { Button } from '../../components/ui/button';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../../components/ui/tabs';
 import type { WorkspaceScopeIdentity } from '../../ports/workspaceScopeSelection';
 import type {
@@ -13,7 +15,11 @@ import { ProjectGitHubBinding } from './ProjectGitHubBinding';
 import type { ProjectManagementCopy } from './projectManagementCopy';
 import styles from './ProjectsView.module.css';
 
-import { projectSections, type ProjectSection } from './projectManagementNavigation';
+import {
+  projectManagementLocation,
+  projectSections,
+  type ProjectSection,
+} from './projectManagementNavigation';
 import { ProjectTenantAccess } from './ProjectTenantAccess';
 import { ProjectDescription } from './ProjectDescription';
 import { ProjectEnvironmentCreation } from './ProjectEnvironmentCreation';
@@ -94,17 +100,45 @@ function ProjectSectionContent({
     );
   return (
     <>
-      {section === 'general' && (
-        <ProjectGeneral project={project} copy={copy} onSaved={detail.onProfileSaved} />
-      )}
-      {section === 'repository' && <ProjectGitHubBinding project={project} copy={copy} />}
       <ProjectEnvironmentResources
         key={inspection.environment?.environmentId}
         section={section}
         copy={copy}
         active={inspection.isActive}
+        scope={detail.active}
       />
+      {section === 'general' && (
+        <>
+          <ProjectWorkspaceLinks project={project} copy={copy} active={inspection.isActive} />
+          <ProjectGeneral project={project} copy={copy} onSaved={detail.onProfileSaved} />
+        </>
+      )}
+      {section === 'repository' && <ProjectGitHubBinding project={project} copy={copy} />}
     </>
+  );
+}
+
+function ProjectWorkspaceLinks({
+  project,
+  copy,
+  active,
+}: Readonly<{ project: ProjectDescriptor; copy: ProjectManagementCopy; active: boolean }>) {
+  if (!active) return null;
+  return (
+    <nav className={styles.workspaceLinks} aria-label={copy.workspaceLinks}>
+      <Button size="sm" variant="outline" asChild>
+        <Link to="/canvas">Canvas</Link>
+      </Button>
+      <Button size="sm" variant="outline" asChild>
+        <Link to="/sql">SQL</Link>
+      </Button>
+      <Button size="sm" variant="outline" asChild>
+        <Link to={projectManagementLocation(project, 'connections')}>{copy.connections}</Link>
+      </Button>
+      <Button size="sm" variant="outline" asChild>
+        <Link to="/runs">{copy.runs}</Link>
+      </Button>
+    </nav>
   );
 }
 

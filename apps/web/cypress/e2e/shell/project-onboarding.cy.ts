@@ -19,6 +19,8 @@ import {
   stubShellBootstrapApis,
 } from '../../support/workspaceSession';
 
+const FIRST_PROJECT_WORKSPACE = { ...E2E_PROJECT_WORKSPACE, environmentId: 'dev' };
+
 function stubRuntimeCapabilities(): void {
   stubE2eJsonApi('GET', '/capabilities', {
     apiVersion: '1.0.0',
@@ -29,8 +31,14 @@ function stubRuntimeCapabilities(): void {
   });
 }
 
-function stubFirstUseProjectOnboardingApis(): void {
+function stubFirstUseProjectOnboardingApis(canCreateProject: boolean): void {
   let projectCreated = false;
+  const project = {
+    tenantId: E2E_WORKSPACE_SESSION.tenantId,
+    projectId: E2E_WORKSPACE_SESSION.projectId,
+    name: FIRST_PROJECT_WORKSPACE.projectName,
+    environmentIds: [FIRST_PROJECT_WORKSPACE.environmentId],
+  };
 
   stubE2eApi('GET', '/workspace/context', () => {
     if (!projectCreated) {
@@ -47,8 +55,8 @@ function stubFirstUseProjectOnboardingApis(): void {
 
     return {
       body: {
-        defaultWorkspace: E2E_PROJECT_WORKSPACE,
-        availableWorkspaces: [E2E_PROJECT_WORKSPACE],
+        defaultWorkspace: FIRST_PROJECT_WORKSPACE,
+        availableWorkspaces: [FIRST_PROJECT_WORKSPACE],
         deploymentScope: {
           targetAdapter: 'temporal',
           availableTargetAdapters: ['temporal'],
@@ -57,35 +65,28 @@ function stubFirstUseProjectOnboardingApis(): void {
     };
   });
 
-  stubE2eJsonApi('GET', '/projects', {
-    tenants: [
-      {
-        tenantId: E2E_WORKSPACE_SESSION.tenantId,
-        canCreateProject: true,
-      },
-    ],
-    projects: [],
-    integrityFindings: [],
-  });
+  stubE2eApi('GET', '/projects', () => ({
+    body: {
+      tenants: [{ tenantId: E2E_WORKSPACE_SESSION.tenantId, canCreateProject }],
+      projects: projectCreated ? [project] : [],
+      integrityFindings: [],
+    },
+  }));
+  stubE2eJsonApi('GET', '/workspace/warehouse/connections', []);
 
   stubE2eApi('POST', '/projects', ({ body, headers }) => {
     expect(headers).to.have.property('idempotency-key').and.to.not.equal('');
     expect(body).to.deep.equal({
       tenantId: E2E_WORKSPACE_SESSION.tenantId,
-      name: 'Orders workspace',
+      name: project.name,
     });
     projectCreated = true;
 
     return {
       statusCode: 201,
       body: {
-        project: {
-          tenantId: E2E_WORKSPACE_SESSION.tenantId,
-          projectId: E2E_WORKSPACE_SESSION.projectId,
-          name: 'Orders workspace',
-          environmentIds: [E2E_WORKSPACE_SESSION.environmentId],
-        },
-        defaultWorkspace: E2E_PROJECT_WORKSPACE,
+        project,
+        defaultWorkspace: FIRST_PROJECT_WORKSPACE,
       },
     };
   });
@@ -112,26 +113,43 @@ describe('Project onboarding first-use flow', () => {
       ],
     });
     stubRuntimeCapabilities();
-    stubFirstUseProjectOnboardingApis();
-    stubStatefulCanvasDraftAuthoring({ emptyCanvas: true, canvasKind: 'transformation' });
+    stubStatefulCanvasDraftAuthoring(
+      { emptyCanvas: true, canvasKind: 'transformation' },
+      FIRST_PROJECT_WORKSPACE
+    );
   });
 
   it('creates a project and opens an empty typed canvas without fixture nodes', () => {
+    stubFirstUseProjectOnboardingApis(true);
     visitCanvasWithoutPersistedWorkspace();
 
-    cy.contains(/Create a project|Crear un proyecto/, { timeout: 20_000 }).should('be.visible');
+    cy.contains('h1', /Welcome to Raven|Bienvenido a Raven/, { timeout: 20_000 }).should(
+      'be.visible'
+    );
+    cy.get('[data-slot="project-onboarding-root"] img').should('be.visible');
+    cy.contains('button', /Create my first project|Crear mi primer proyecto/).click();
+    cy.focused().should('have.attr', 'name', 'projectName');
     cy.get('[data-slot="project-onboarding-form"]').within(() => {
       cy.get('select[name="tenantId"]').should('not.exist');
       cy.contains(E2E_WORKSPACE_SESSION.tenantId).should('be.visible');
-      cy.get('input[name="initialEnvironmentId"]').should('have.value', 'dev');
-      cy.get('input[name="projectName"]').type('Orders workspace');
+      cy.contains(/Development \(dev\)|Desarrollo \(dev\)/).should('be.visible');
+      cy.get('textarea').should('not.exist');
+      cy.get('input[name="projectName"]').type(E2E_PROJECT_WORKSPACE.projectName);
       cy.contains('button', /Create project|Crear proyecto/).click();
     });
 
     waitForE2eApiCall('/projects', 'POST');
     waitForE2eApiCall('/workspace/context', 'GET');
-    waitForE2eApiCall('/workspace/graph/draft', 'GET');
+    cy.location('pathname').should('eq', '/projects');
+    cy.contains('a', /Connect data|Conectar datos/)
+      .should('be.visible')
+      .click();
+    cy.get('[role="tabpanel"]')
+      .contains('button', /New connection|Nueva conexión/)
+      .should('be.visible');
+    cy.contains('a', /Continue in|Continuar en/).click();
 
+    waitForE2eApiCall('/workspace/graph/draft', 'GET');
     cy.location('pathname').should('eq', '/canvas');
     cy.get('[data-testid="canvas-viewport"]', { timeout: 20_000 }).should('be.visible');
     cy.get('.react-flow__node').should('not.exist');
@@ -139,6 +157,16 @@ describe('Project onboarding first-use flow', () => {
     cy.contains('src_orders').should('not.exist');
     cy.contains('model_orders').should('not.exist');
     cy.contains('orders_dashboard').should('not.exist');
+  });
+
+  it('explains how to request access when no project can be created', () => {
+    cy.viewport(420, 800);
+    stubFirstUseProjectOnboardingApis(false);
+    visitCanvasWithoutPersistedWorkspace();
+    cy.contains(
+      /Ask your organization administrator|Pide a quien administra tu organización/
+    ).should('be.visible');
+    cy.contains('button', /Create my first project|Crear mi primer proyecto/).should('not.exist');
   });
 });
 
@@ -181,7 +209,12 @@ function stubProjectManagement(): void {
     ],
     integrityFindings: [],
   });
-  stubE2eJsonApi('GET', '/workspace/warehouse/connections', []);
+  stubE2eApi('GET', '/workspace/warehouse/connections', ({ url }) => ({
+    body:
+      url.searchParams.get('projectId') === ALTERNATE_PROJECT.projectId
+        ? [{ id: 'warehouse-a', name: 'Warehouse A', type: 'postgres', database: 'analytics' }]
+        : [],
+  }));
   stubE2eJsonApi('GET', '/workspace/files', []);
   stubStatefulCanvasDraftAuthoring({ emptyCanvas: true, canvasKind: 'transformation' });
 }
@@ -213,6 +246,9 @@ describe('Projects management', () => {
       .contains('button', /(?:Open|Abrir) Inventory workspace (?:in|en) test/)
       .click();
     cy.location('pathname').should('eq', '/projects');
+    cy.get(screen)
+      .contains('a', /Open SQL|Abrir SQL/)
+      .should('have.attr', 'href', '/sql');
     cy.contains('[role="tab"]', /Connections|Conexiones/).click();
     cy.contains('[role="tabpanel"] button', /New connection|Nueva conexión/)
       .should('be.visible')
