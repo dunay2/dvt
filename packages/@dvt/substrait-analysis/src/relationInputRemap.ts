@@ -143,6 +143,6 @@ export function rebaseRelationInput(
     case: 'emit',
     value: { $typeName: 'substrait.RelCommon.Emit', outputMapping: mapping },
   };
-  if (variant.value != null && 'common' in variant.value) variant.value.common = common;
+  if (typeof variant.value === 'object' && 'common' in variant.value) variant.value.common = common;
   return copy;
 }

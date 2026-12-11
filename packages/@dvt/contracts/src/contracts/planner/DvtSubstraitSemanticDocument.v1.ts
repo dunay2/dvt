@@ -35,6 +35,7 @@ import {
   DVT_SUBSTRAIT_SEMANTIC_DOCUMENT_SCHEMA_VERSION,
   DvtSubstraitProfileRefV1Schema,
 } from './DvtSubstraitProfile.v1.js';
+import { readDvtSubstraitRelationCommon } from './DvtSubstraitRelationCommon.v1.js';
 
 const NonBlankStringSchema = z
   .string()
@@ -154,11 +155,7 @@ export const DvtSubstraitSemanticDocumentV1Schema = z
         decodeDvtSubstraitPlanV1(document),
         context,
         (relation) => {
-          const variant = relation.relType;
-          const anchor =
-            variant.case != null && 'common' in variant.value
-              ? variant.value.common?.relAnchor
-              : undefined;
+          const anchor = readDvtSubstraitRelationCommon(relation)?.relAnchor;
           if (anchor != null) relations.set(anchor, relations.has(anchor) ? undefined : relation);
         }
       );

@@ -43,3 +43,9 @@ PostgreSQL `SUM(bigint)` returns a nullable numeric value. Preserve a decimal
 aggregate path for SQL authoring and keep previously saved integer SUM semantics.
 The [grouped sum proof](../evidence/ED-20261210-model-sql-monthly-sum.md) covers an
 all-NULL group, an exact sum beyond signed int64, and the monthly result.
+
+Substrait profile updates can make persisted plans incompatible even when SQL
+behavior is unchanged. Check the exact spec and generated binding, retain the
+profile mismatch diagnostic and reverify the admitted SQL with PostgreSQL.
+The [0.110.0 evidence](../evidence/ED-20261211-substrait-0-110-profile.md) records
+the producer, consumer and fixture checks.

@@ -72,6 +72,17 @@ describe('canonical relation index', () => {
     }
   );
 
+  it('rejects a detached relation ordinal outside the admitted logical profile', () => {
+    const fixture = relationsFixture();
+    const root = fixture.read();
+    const document = fixture.document(root);
+    root.relType = { case: 'detachedRelOrdinal', value: 0 };
+    expect(inspect(document)).toMatchObject({
+      ok: false,
+      error: { code: 'unsupported_relation' },
+    });
+  });
+
   it.each([
     'missing binding',
     'duplicate anchor',

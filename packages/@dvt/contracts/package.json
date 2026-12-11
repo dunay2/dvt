@@ -33,7 +33,7 @@
     "vitest": "5.1.1"
   },
   "dependencies": {
-    "@buf/substrait_substrait.bufbuild_es": "2.14.0-20260816025439-ce0808dab3ac.1",
+    "@buf/substrait_substrait.bufbuild_es": "2.14.0-20261206094638-42414c8b5ad3.1",
     "@bufbuild/protobuf": "2.14.0",
     "@dvt/crypto": "workspace:*",
     "zod": "^4.3.6"

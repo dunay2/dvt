@@ -7,6 +7,7 @@ import { resolveFunctionReference, type FunctionIdentity } from './functionRefer
 import { unsupportedProfile, type ProfileInspection } from './inspection.js';
 import type { FunctionProfile, ProfileFunction } from './invocation.js';
 import { lagProfile } from './lag.js';
+import { movingCountProfile, movingDecimalSumProfile } from './movingAggregates.js';
 import { rankingWindowProfiles, rowNumberProfile } from './rowNumber.js';
 import { sumProfiles } from './sum.js';
 
@@ -18,6 +19,8 @@ export const functionProfiles = [
   lagProfile,
   ...sumProfiles,
   decimalSumProfile,
+  movingCountProfile,
+  movingDecimalSumProfile,
 ] as const satisfies readonly FunctionProfile[];
 
 function profileKey(kind: ProfileFunction['$typeName'], identity: FunctionIdentity): string {

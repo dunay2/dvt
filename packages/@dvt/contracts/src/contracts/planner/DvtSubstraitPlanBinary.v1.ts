@@ -19,18 +19,10 @@ import type {
   DvtSubstraitSemanticPlanV1,
 } from './DvtSubstraitSemanticDocument.v1.js';
 
-const [PINNED_MAJOR, PINNED_MINOR, PINNED_PATCH] =
-  DVT_SUBSTRAIT_SPEC_VERSION.split('.').map(Number);
-
 function assertPinnedDvtSubstraitPlanV1(plan: Plan): void {
   const version = plan.version;
-  if (
-    version === undefined ||
-    version.majorNumber !== PINNED_MAJOR ||
-    version.minorNumber !== PINNED_MINOR ||
-    version.patchNumber !== PINNED_PATCH ||
-    plan.relations.length === 0
-  ) {
+  const coordinates = [version?.majorNumber, version?.minorNumber, version?.patchNumber];
+  if (coordinates.join('.') !== DVT_SUBSTRAIT_SPEC_VERSION || plan.relations.length === 0) {
     throw new Error('Substrait Plan does not match the pinned DVT profile.');
   }
 }

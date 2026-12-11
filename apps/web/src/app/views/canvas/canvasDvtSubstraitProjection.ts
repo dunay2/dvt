@@ -1,5 +1,6 @@
 import {
   TIMESTAMPTZ_DATA_TYPES,
+  hasPinnedPlanVersion,
   invocationArgumentRange,
   admitsCompleteArgumentCount,
   resolveDvtSubstraitColumnFunctions,
@@ -41,6 +42,7 @@ import {
   ConnectedSourceRefSchema,
   DVT_SUBSTRAIT_AUTHORING_SIDECAR_SCHEMA_VERSION,
   DVT_SUBSTRAIT_CAPABILITY_CATALOG_V1,
+  DVT_SUBSTRAIT_PLAN_VERSION,
   DvtSemanticFieldNameV1Schema,
   allocateDvtFieldId,
   allocateDvtRelationId,
@@ -229,14 +231,6 @@ function sameConnectedSourceRef(first: ConnectedSourceRef, second: ConnectedSour
   );
 }
 
-function hasPinnedPlanVersion(plan: Plan): boolean {
-  return (
-    plan.version?.majorNumber === 0 &&
-    plan.version.minorNumber === 101 &&
-    plan.version.patchNumber === 0
-  );
-}
-
 export function createDvtSubstraitProjectionDraft(args: {
   source: DvtSubstraitProjectionSource;
   targetNodeId: string;
@@ -304,9 +298,7 @@ export function createDvtSubstraitProjectionDraft(args: {
   });
   const plan = create(PlanSchema, {
     version: {
-      majorNumber: 0,
-      minorNumber: 101,
-      patchNumber: 0,
+      ...DVT_SUBSTRAIT_PLAN_VERSION,
       producer: 'dvt-vtx2-connected-field-projection',
     },
     relations: [
@@ -521,10 +513,7 @@ export function reorderDvtSubstraitProjectionOutputs(
 export function inspectDvtSubstraitProjectionDraft(
   draft: DvtSubstraitProjectionDraft
 ): DvtSubstraitProjectionInspection {
-  if (!hasPinnedPlanVersion(draft.plan) || draft.plan.relations.length !== 1) {
-    return { ok: false };
-  }
-  const rootRelation = draft.plan.relations[0]?.relType;
+  const rootRelation = singlePlanRelation(draft.plan);
   if (rootRelation?.case !== 'root') return { ok: false };
   const projectRelation = rootRelation.value.input?.relType;
   if (projectRelation?.case !== 'project') return { ok: false };
@@ -543,13 +532,10 @@ export function inspectDvtSubstraitProjectionDraft(
     return { ok: false };
   }
   const namedTable = readRelation.value.readType;
-  if (namedTable.case !== 'namedTable' || namedTable.value.names.length !== 2) {
-    return { ok: false };
-  }
-  const [schema, table] = namedTable.value.names;
-  if (schema == null || table == null || schema.length === 0 || table.length === 0) {
-    return { ok: false };
-  }
+  if (namedTable.case !== 'namedTable') return { ok: false };
+  const location = projectionTableLocation(namedTable.value.names);
+  if (location == null) return { ok: false };
+  const { schema, table } = location;
   const readAnchor = readRelation.value.common?.relAnchor;
   const projectAnchor = project.common?.relAnchor;
   if (readAnchor == null || projectAnchor == null || readAnchor === projectAnchor) {
@@ -1039,6 +1025,19 @@ export function inspectDvtSubstraitProjectionDraft(
       outputs: outputs.filter((output) => output != null),
     },
   };
+}
+
+function singlePlanRelation(plan: Plan): Plan['relations'][number]['relType'] | undefined {
+  if (!hasPinnedPlanVersion(plan) || plan.relations.length !== 1) return undefined;
+  return plan.relations[0]?.relType;
+}
+
+function projectionTableLocation(
+  names: readonly string[]
+): { schema: string; table: string } | null {
+  const [schema, table] = names;
+  if (names.length !== 2 || !schema || !table) return null;
+  return { schema, table };
 }
 
 export function applyDvtSubstraitProjectionFunction(

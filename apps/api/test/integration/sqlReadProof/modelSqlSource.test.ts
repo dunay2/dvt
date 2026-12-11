@@ -209,6 +209,64 @@ describe.skipIf(adminUrl === undefined)('Model SQL source native PostgreSQL equi
     }
   });
 
+  it('keeps distinct moving frames in two UNION branches and through a CTE', async () => {
+    await client!.query(`
+      TRUNCATE physical.revenue;
+      INSERT INTO physical.revenue VALUES
+        (1, '01', NULL), (1, '02', 9223372036854775807), (1, '03', 1), (1, '04', 2),
+        (2, '01', NULL), (2, '02', 3);
+    `);
+    const sql = `WITH rolling AS (
+      (SELECT customer_id, day_key,
+        SUM(net_cents) OVER w AS moving_sum, COUNT(*) OVER w AS frame_rows
+       FROM revenue WINDOW w AS (PARTITION BY customer_id ORDER BY day_key
+         ROWS BETWEEN 2 PRECEDING AND CURRENT ROW))
+      UNION ALL
+      (SELECT customer_id, day_key,
+        SUM(net_cents) OVER w, COUNT(*) OVER w
+       FROM revenue WINDOW w AS (PARTITION BY customer_id ORDER BY day_key
+         ROWS BETWEEN 0 PRECEDING AND CURRENT ROW))
+    ) SELECT * FROM rolling ORDER BY customer_id, day_key, frame_rows, moving_sum`;
+    for (const { sql: projected } of await physicalRoundTrip(context, { sql })) {
+      expect(await comparePostgresSql(client!, sql, projected, true)).toEqual({
+        equivalent: true,
+        reason: 'equal',
+        differences: 0,
+      });
+      const { fields, rows } = await client!.query(projected);
+      expect(fields.map(({ dataTypeID }) => dataTypeID)).toEqual([23, 25, 1700, 20]);
+      expect(rows.map(({ moving_sum, frame_rows }) => [moving_sum, frame_rows])).toEqual([
+        [null, '1'],
+        [null, '1'],
+        ['9223372036854775807', '1'],
+        ['9223372036854775807', '2'],
+        ['1', '1'],
+        ['9223372036854775808', '3'],
+        ['2', '1'],
+        ['9223372036854775810', '3'],
+        [null, '1'],
+        [null, '1'],
+        ['3', '1'],
+        ['3', '2'],
+      ]);
+    }
+  });
+
+  it.each([
+    'ROWS BETWEEN 2 PRECEDING AND CURRENT ROW EXCLUDE CURRENT ROW',
+    'ROWS BETWEEN 2 PRECEDING AND 1 FOLLOWING',
+    'ROWS BETWEEN customer_id PRECEDING AND CURRENT ROW',
+    'RANGE BETWEEN 2 PRECEDING AND CURRENT ROW',
+    'GROUPS BETWEEN 2 PRECEDING AND CURRENT ROW',
+  ])('rejects a frame outside the fixed ordered ROWS profile: %s', async (frame) => {
+    const parsed = await parsePostgresTransformSqlStructure(
+      `SELECT COUNT(*) OVER (ORDER BY customer_id ${frame}) FROM revenue`
+    );
+    expect(parsed.status).toBe('valid');
+    if (parsed.status !== 'valid') throw new Error('Expected PostgreSQL syntax.');
+    expect(() => compileModelSqlSource(parsed.ast, context)).toThrow();
+  });
+
   it('compiles and reopens the monthly CTE, decimal sum, LAG and difference', async () => {
     await client!.query(`
       TRUNCATE physical.revenue;

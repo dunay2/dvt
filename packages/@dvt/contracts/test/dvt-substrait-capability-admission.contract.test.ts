@@ -11,7 +11,8 @@ import {
   DvtSubstraitStandardCapabilityV1Schema,
   assertDvtSubstraitExtensionProposalV1,
   buildDvtSubstraitStandardCapabilityId,
-  serializeDvtSubstraitCapabilityCatalogV1,
+  canonicalizeDvtSubstraitCapabilityCatalogV1,
+  type DvtSubstraitCapabilityCatalogV1,
   type DvtSubstraitStandardCapabilityV1,
 } from '../src/substrait.js';
 
@@ -68,6 +69,19 @@ function lowerCapability(): DvtSubstraitStandardCapabilityV1 {
   );
   if (entry?.kind !== 'standard') throw new Error('Expected the standard lower capability.');
   return entry;
+}
+
+function historicalCatalogFingerprint(catalog: DvtSubstraitCapabilityCatalogV1): string {
+  const canonical = canonicalizeDvtSubstraitCapabilityCatalogV1(catalog);
+  const prior = {
+    ...canonical,
+    profile: {
+      ...canonical.profile,
+      specVersion: '0.101.0',
+      specCommitSha: '2653e55516c8c07529cde9bc81c64e4ae3537515',
+    },
+  };
+  return sha256HexUtf8(JSON.stringify(prior));
 }
 
 function extensionProposal(overrides: Record<string, unknown> = {}): Record<string, unknown> {
@@ -168,7 +182,7 @@ describe('DVT Substrait standard-first capability admission', () => {
         admission: { productUseCaseRef: 'dvt:#4039' },
       });
     }
-    expect(sha256HexUtf8(serializeDvtSubstraitCapabilityCatalogV1(beforeFieldTypes))).toBe(
+    expect(historicalCatalogFingerprint(beforeFieldTypes)).toBe(
       'cd68da2f6dcf9cf43ebae0d704b2fd2e479f33964fa45a67c5123616d7cc8682'
     );
   });
@@ -204,7 +218,7 @@ describe('DVT Substrait standard-first capability admission', () => {
       entries: beforeFieldTypes.entries.map((entry) => previousEntries.get(entry.entryId) ?? entry),
     };
     // Reconstruct the catalog before these two admissions without replacing its fingerprint.
-    expect(sha256HexUtf8(serializeDvtSubstraitCapabilityCatalogV1(previous))).toBe(
+    expect(historicalCatalogFingerprint(previous)).toBe(
       'f36095bf7065f4bf342e57895b9c0d58de8d76161b0c46943abcc3993a0fed88'
     );
   });

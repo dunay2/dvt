@@ -1,8 +1,10 @@
+import { Expression_WindowFunction_BoundsType } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
 import { Type_Nullability } from '@buf/substrait_substrait.bufbuild_es/substrait/type_pb.js';
 import { deriveSubstraitSchemas } from '@dvt/substrait-analysis';
 import { describe, expect, it } from 'vitest';
 
 import { pgRangeVar, pgString } from '../src/postgresAst.js';
+import { precedingRowsToCurrent } from '../src/postgresWindowFrame.js';
 import { compileModelSqlSource } from '../src/sqlSource/compile.js';
 
 import {
@@ -67,6 +69,55 @@ describe('Model SQL window source', () => {
       value: { name },
     });
   });
+
+  it.each([
+    [0, { case: 'currentRow' }],
+    [
+      2,
+      {
+        case: 'preceding',
+        value: {
+          offset: 2n,
+          offsetExpr: {
+            rexType: { case: 'literal', value: { literalType: { case: 'i64', value: 2n } } },
+          },
+        },
+      },
+    ],
+  ] as const)(
+    'uses the pinned ROWS bound representation for %s preceding rows',
+    (offset, bound) => {
+      const target = {
+        FuncCall: {
+          funcname: [pgString('count')],
+          agg_star: true,
+          over: {
+            ...ranking.FuncCall.over,
+            frameOptions: precedingRowsToCurrent,
+            startOffset: { A_Const: { ival: { ival: offset } } },
+          },
+        },
+      };
+      const ast = sqlSelect([sqlTarget(target, 'frame_rows')], orders);
+      const { document } = compileModelSqlSource(ast, modelSqlContext());
+      const { index } = deriveSubstraitSchemas(document);
+      const computed = [...index.relations.values()].flatMap(({ relation }) =>
+        relation.relType.case === 'project' ? relation.relType.value.expressions : []
+      );
+      expect(computed).toMatchObject([
+        {
+          rexType: {
+            case: 'windowFunction',
+            value: {
+              boundsType: Expression_WindowFunction_BoundsType.ROWS,
+              lowerBound: { kind: bound },
+              upperBound: { kind: { case: 'currentRow' } },
+            },
+          },
+        },
+      ]);
+    }
+  );
 
   it('retains the declared ROW_NUMBER partition and hidden sort field in a canonical projection', () => {
     const ast = sqlSelect(

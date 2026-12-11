@@ -1,9 +1,11 @@
+import { DVT_SUBSTRAIT_PLAN_VERSION } from '@dvt/contracts';
+
 import type { DvtSubstraitProjectionDraft } from '../../src/index.js';
 
 export function canonicalDraft(provider = 'postgres'): DvtSubstraitProjectionDraft {
   return {
     plan: {
-      version: { majorNumber: 0, minorNumber: 101, patchNumber: 0 },
+      version: DVT_SUBSTRAIT_PLAN_VERSION,
       relations: [
         {
           relType: {

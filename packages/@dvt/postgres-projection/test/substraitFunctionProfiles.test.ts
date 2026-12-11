@@ -103,7 +103,7 @@ describe.each(['count', 'row_number'] as const)('%s bounded invocation', (name) 
     const { plan, count, rowNumber } = functionFixture(name);
     expect(inspectFunctionProfile(plan, name === 'count' ? rowNumber : count)).toEqual({
       ok: false,
-      reason: 'unsupported-function-identity',
+      reason: name === 'count' ? 'unsupported-window-frame' : 'unsupported-function-identity',
     });
     const declaration = plan.extensions[0]!.mappingType;
     if (declaration.case !== 'extensionFunction') throw new Error('Expected function');

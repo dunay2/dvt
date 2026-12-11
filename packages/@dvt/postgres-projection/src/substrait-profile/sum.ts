@@ -2,7 +2,6 @@
 import {
   AggregationPhase,
   AggregateFunction_AggregationInvocation,
-  type AggregateFunction,
 } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
 import {
   Type_Nullability,
@@ -14,7 +13,7 @@ import type { FunctionProfile, ProfileFunction } from './invocation.js';
 import { arithmeticSumUrn, numericSumType } from './sumCapabilities.js';
 export { sumOverload } from './sumCapabilities.js';
 
-function hasOverflowError(fn: AggregateFunction): boolean {
+function hasOverflowError(fn: ProfileFunction): boolean {
   const option = fn.options[0];
   return [
     fn.options.length === 1,
@@ -24,14 +23,18 @@ function hasOverflowError(fn: AggregateFunction): boolean {
   ].every(Boolean);
 }
 
-export function isSumInvocation(fn: ProfileFunction): fn is AggregateFunction {
-  if (fn.$typeName !== 'substrait.AggregateFunction') return false;
+export function isAggregateSumInvocation(fn: ProfileFunction): boolean {
+  return (
+    fn.$typeName === 'substrait.AggregateFunction' && fn.sorts.length === 0 && isSumInvocation(fn)
+  );
+}
+
+export function isSumInvocation(fn: ProfileFunction): boolean {
   return [
     fn.arguments.length === 1,
     fn.arguments[0]?.argType.case === 'value',
     fn.phase === AggregationPhase.INITIAL_TO_RESULT,
     fn.invocation === AggregateFunction_AggregationInvocation.ALL,
-    fn.sorts.length === 0,
     hasOverflowError(fn),
   ].every(Boolean);
 }
@@ -51,7 +54,7 @@ export const sumProfiles: readonly FunctionProfile[] = ['i64', 'fp64'].map((kind
   category: 'aggregate-function',
   identity: { urn: arithmeticSumUrn, name: `sum:${kind}` },
   inspect(fn) {
-    if (!isSumInvocation(fn) || !isNumericSumResult(fn.outputType, kind))
+    if (!isAggregateSumInvocation(fn) || !isNumericSumResult(fn.outputType, kind))
       return unsupportedProfile('unsupported-sum-invocation');
     return { ok: true };
   },
