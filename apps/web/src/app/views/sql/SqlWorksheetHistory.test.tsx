@@ -118,7 +118,12 @@ it.each([
   { rowCount: 1, truncated: false, label: '1 fila' },
   { rowCount: 100, truncated: true, label: '100 filas · límite alcanzado' },
 ])('shows $label for a successful SQL execution', ({ rowCount, truncated, label }) => {
-  const execution = { ...buildSqlWorksheetTestExecution(), rowCount, truncated };
+  const execution: WorkspaceSqlExecution = {
+    ...buildSqlWorksheetTestExecution(),
+    status: 'succeeded',
+    rowCount,
+    truncated,
+  };
   render({ executions: [execution], copy: resolveSqlWorksheetCopy('es'), locale: 'es' });
   expect(within(container).getByText(label)).toBeDefined();
 });
