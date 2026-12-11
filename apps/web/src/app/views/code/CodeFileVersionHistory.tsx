@@ -42,7 +42,7 @@ function useFileVersionCommit({
         expectedContentSha256: sha256HexUtf8(value),
         ...(message ? { message } : {}),
       }),
-    onSuccess: () => cache.invalidateQueries({ queryKey: historyKey }),
+    onSuccess: () => cache.invalidateQueries({ queryKey: historyKey, exact: true }),
   });
 }
 

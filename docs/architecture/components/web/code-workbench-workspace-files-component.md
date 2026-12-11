@@ -250,7 +250,10 @@ managed workspace is outside this command's authority.
 
 Each versioned file owns a linear Git reference within the scoped repository.
 Commits on it retain the baseline and subsequent versions. History is
-cursor-paginated and includes commit identity, date, author and subject. Preview
+cursor-paginated and includes commit identity, date, author and subject. The
+summary reads the first page of the shared history cache for the workspace and
+file path. Both editors reuse recent pages for 30 seconds. A successful commit
+invalidates that history immediately. Preview
 accepts an immutable commit only if it belongs to that file's reference. It
 compares historical bytes against the open working copy. Recovery explicitly
 applies the selected bytes through the existing editor and `SaveWorkspaceFileContent`
