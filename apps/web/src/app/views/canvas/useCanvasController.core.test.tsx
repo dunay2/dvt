@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, assert, beforeEach, describe, expect, it } from 'vitest';
 import { act } from 'react';
 
 import {
@@ -85,14 +85,13 @@ describe('useCanvasController core', () => {
       await harness.renderProbe();
 
       const result = harness.getLatestResult();
-      expect(result?.inspectorNode?.id ?? null).toBe(
-        inspectedId === 'missing' ? null : inspectedId
-      );
-      expect(result?.canEditInspectorNode).toBe(editable);
-      expect(result?.nodesWithImpact.map((node) => node.id)).toEqual(visibleIds);
+      assert(result);
+      expect(result.inspectorNode?.id ?? null).toBe(inspectedId === 'missing' ? null : inspectedId);
+      expect(result.canEditInspectorNode).toBe(editable);
+      expect(result.nodesWithImpact.map((node) => node.id)).toEqual(visibleIds);
       if (inspectedId === 'node_2' && !editable) {
         expect(
-          result?.applyInspectorNodeDraft({ name: 'Unsupported edit', description: '', tags: [] })
+          result.applyInspectorNodeDraft({ name: 'Unsupported edit', description: '', tags: [] })
         ).toEqual({
           outcome: 'rejected',
           reason: 'node_unavailable',
@@ -103,7 +102,8 @@ describe('useCanvasController core', () => {
 
   it('maps protected draft semantics into graph state and injects overlay decorations', () => {
     const result = harness.getLatestResult();
-    expect(result?.nodesWithImpact).toEqual(
+    assert(result);
+    expect(result.nodesWithImpact).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
           id: 'node_1',
@@ -122,7 +122,7 @@ describe('useCanvasController core', () => {
         }),
       ])
     );
-    expect(result?.inspectorGraphNodes).toEqual([
+    expect(result.inspectorGraphNodes).toEqual([
       expect.objectContaining({
         id: 'node_1',
         name: 'node_1',
@@ -151,7 +151,7 @@ describe('useCanvasController core', () => {
         },
       }),
     ]);
-    expect(result?.edges).toEqual([
+    expect(result.edges).toEqual([
       expect.objectContaining({
         id: 'draft_edge_node_1_node_2',
         source: 'node_1',
@@ -159,7 +159,7 @@ describe('useCanvasController core', () => {
         ariaLabel: 'Edge from node_1 to node_2',
       }),
     ]);
-    expect(result?.impactOverlayEnabled).toBe(true);
+    expect(result.impactOverlayEnabled).toBe(true);
 
     type DecoratedNode = Readonly<{ id?: string; kind?: string }>;
     const protectedDraftDecorationCall = harness.mocks.buildNodeDecorations.mock.calls.find(
@@ -171,12 +171,12 @@ describe('useCanvasController core', () => {
         );
       }
     );
-    expect(protectedDraftDecorationCall).toBeDefined();
-    expect(protectedDraftDecorationCall?.[1]).toEqual(
+    assert(protectedDraftDecorationCall);
+    expect(protectedDraftDecorationCall[1]).toEqual(
       expect.arrayContaining([expect.objectContaining({ id: 'impact' })])
     );
-    expect(protectedDraftDecorationCall?.[2]).toBeNull();
-    expect(protectedDraftDecorationCall?.[3]).toEqual({ overlay: 'ctx' });
+    expect(protectedDraftDecorationCall[2]).toBeNull();
+    expect(protectedDraftDecorationCall[3]).toEqual({ overlay: 'ctx' });
   });
 
   it('projects Impact Highlight from explicit node focus without consuming execution selection', async () => {
@@ -233,7 +233,8 @@ describe('useCanvasController core', () => {
 
   it('derives inspector node from protected draft semantics and forwards graph and execution hook results', () => {
     const result = harness.getLatestResult();
-    expect(result?.inspectorNode).toEqual(
+    assert(result);
+    expect(result.inspectorNode).toEqual(
       expect.objectContaining({
         id: 'node_1',
         name: 'node_1',
@@ -242,26 +243,28 @@ describe('useCanvasController core', () => {
         role: 'input',
       })
     );
-    expect(result?.currentPlan).toEqual(harness.state.currentPlan);
-    expect(result?.planRunReadiness).toBe(harness.state.executionActionsResult.planRunReadiness);
-    expect(result?.registeredPlugins?.has('dbt')).toBe(true);
-    expect(result?.registeredPlugins?.has('monitoring')).toBe(true);
-    expect(result?.handlePreviewExecutionPlan).toBe(
+    expect(result.currentPlan).toEqual(harness.state.currentPlan);
+    expect(result.planRunReadiness).toBe(harness.state.executionActionsResult.planRunReadiness);
+    expect(result.registeredPlugins?.has('dbt')).toBe(true);
+    expect(result.registeredPlugins?.has('monitoring')).toBe(true);
+    expect(result.handlePreviewExecutionPlan).toBe(
       harness.state.executionActionsResult.handlePreviewExecutionPlan
     );
-    expect(result?.handleStartRun).toBe(harness.state.executionActionsResult.handleStartRun);
-    expect(result?.canStartRun).toBe(false);
-    expect(result?.canEditInspectorNode).toBe(true);
-    expect(typeof result?.applyInspectorNodeDraft).toBe('function');
-    expect(result?.planRunReadiness.summary).toBe('Preview required before running.');
-    expect(result?.handleDrop).toBe(harness.state.graphHandlersResult.handleDrop);
-    expect(result?.importedNodeFocusIds).toEqual([]);
+    expect(result.handleStartRun).toBe(harness.state.executionActionsResult.handleStartRun);
+    expect(result.canStartRun).toBe(false);
+    expect(result.canEditInspectorNode).toBe(true);
+    expect(typeof result.applyInspectorNodeDraft).toBe('function');
+    expect(result.planRunReadiness.summary).toBe('Preview required before running.');
+    expect(result.handleDrop).toBe(harness.state.graphHandlersResult.handleDrop);
+    expect(result.importedNodeFocusIds).toEqual([]);
+    const feedback = harness.getLatestFeedback();
+    expect(feedback).toBeDefined();
     expect(harness.mocks.useCanvasExecutionActions).toHaveBeenCalledWith(
       expect.objectContaining({
         plansService: harness.state.services.plansService,
         runsService: harness.state.services.runsService,
         sessionContext: harness.state.services.sessionContext,
-        shellFeedback: harness.state.services.shellFeedback,
+        shellFeedback: feedback,
         onRunStarted: harness.state.navigationActionsResult.handleRunStarted,
       })
     );

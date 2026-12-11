@@ -2,7 +2,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router';
 import { vi } from 'vitest';
-import { AppServicesProvider } from '../../services/AppServicesContext';
+import { AppServicesProvider, useShellFeedback } from '../../services/AppServicesContext';
 import { useCanvasController } from './useCanvasController';
 import {
   refreshCanvasHarnessGraphSnapshotWithoutNodeCosts,
@@ -147,6 +147,7 @@ vi.mock('./useCanvasNavigationActions', () => ({
 
 export function setupCanvasControllerHarness() {
   let latestResult: ReturnType<typeof useCanvasController> | null = null;
+  let latestFeedback: ReturnType<typeof useShellFeedback>;
   let container: HTMLDivElement | null = document.createElement('div'),
     root: Root | null = createRoot(container);
   document.body.appendChild(container);
@@ -157,6 +158,7 @@ export function setupCanvasControllerHarness() {
   configureDefaultCanvasHarnessMocks(state, mocks);
 
   function Probe(): null {
+    latestFeedback = useShellFeedback();
     latestResult = useCanvasController();
     return null;
   }
@@ -165,6 +167,7 @@ export function setupCanvasControllerHarness() {
     state,
     mocks,
     getLatestResult: () => latestResult,
+    getLatestFeedback: () => latestFeedback,
     setGraphQueryError: () => setCanvasHarnessGraphQueryError(state, mocks),
     removeNodeCostsAndRefreshGraphSnapshot: () =>
       refreshCanvasHarnessGraphSnapshotWithoutNodeCosts(state, mocks),
