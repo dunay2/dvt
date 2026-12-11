@@ -115,7 +115,7 @@ describe('Project onboarding first-use flow', () => {
     stubRuntimeCapabilities();
     stubStatefulCanvasDraftAuthoring(
       { emptyCanvas: true, canvasKind: 'transformation' },
-      FIRST_PROJECT_WORKSPACE
+      { ...E2E_WORKSPACE_SESSION, environmentId: FIRST_PROJECT_WORKSPACE.environmentId }
     );
   });
 
@@ -126,7 +126,9 @@ describe('Project onboarding first-use flow', () => {
     cy.contains('h1', /Welcome to Raven|Bienvenido a Raven/, { timeout: 20_000 }).should(
       'be.visible'
     );
-    cy.get('[data-slot="project-onboarding-root"] img').should('be.visible');
+    cy.get('[data-slot="project-onboarding-root"] img')
+      .should('be.visible')
+      .and('have.prop', 'naturalWidth', 640);
     cy.contains('button', /Create my first project|Crear mi primer proyecto/).click();
     cy.focused().should('have.attr', 'name', 'projectName');
     cy.get('[data-slot="project-onboarding-form"]').within(() => {
