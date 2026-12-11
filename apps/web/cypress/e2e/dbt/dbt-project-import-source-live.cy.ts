@@ -104,6 +104,36 @@ function visitCanvas(session: E2eWorkspaceSession): void {
   cy.get('#app-loading-screen', { timeout: 30_000 }).should('not.exist');
 }
 
+function assertCompactedSource(sourceId: string): void {
+  const model = '.react-flow__node[data-id="model.analytics.orders"]';
+  cy.get(model, { timeout: 60_000 }).should('be.visible');
+  cy.get('.react-flow__controls-fitview').click();
+  cy.get('.react-flow__controls-zoomin').click().click();
+  cy.get(`.react-flow__node[data-id="${sourceId}"]`).should('not.exist');
+  cy.get(model)
+    .find('[data-slot="graph-node-compact-sources"]')
+    .should('have.attr', 'aria-pressed', 'true');
+  cy.get(model).contains('button', 'raw.source_1').should('be.visible').click();
+  cy.get(model)
+    .find('[data-slot="graph-node-column-list"]')
+    .should('contain.text', 'order_id')
+    .and('contain.text', 'customer')
+    .and('contain.text', 'amount');
+}
+
+function assertImportedSourceFile(path: string, session: E2eWorkspaceSession): void {
+  readLiveWorkspaceFile(path, session).then((response) => {
+    expect(response.status).to.equal(200);
+    const content = (response.body as { content: string }).content;
+    expect(content).to.contain('name: raw');
+    expect(content).to.contain('name: source_1');
+    expect(content).to.contain('dvt_source_identity');
+    expect(content).to.contain('order_id');
+    expect(content).to.contain('customer');
+    expect(content).to.contain('amount');
+  });
+}
+
 describe('dbt project import and file-backed Source Import live vertical', () => {
   beforeEach(function () {
     if (skipWhenFirstAuthoringLiveEnvIsMissing(this)) {
@@ -171,31 +201,11 @@ describe('dbt project import and file-backed Source Import live vertical', () =>
       .should('contain', 'authority=dbt-project-files')
       .and('contain', `canvasId=${CANVAS_ID}`)
       .and('contain', `projectRoot=${PROJECT_ROOT}`);
-    cy.get(`.react-flow__node[data-id="${expectedSourceUniqueId}"]`, {
-      timeout: 60_000,
-    }).should('be.visible');
-    cy.get('.react-flow__node[data-id="model.analytics.orders"]').should('be.visible');
 
     importLivePostgresSource({ kind: 'dbt-project-files', expectedYamlPath });
 
-    cy.get(`.react-flow__node[data-id="${expectedSourceUniqueId}"]`, {
-      timeout: 60_000,
-    })
-      .should('be.visible')
-      .and('contain.text', 'source_1')
-      .and('contain.text', 'Columns')
-      .and('contain.text', '3');
-
-    readLiveWorkspaceFile(expectedYamlPath, session).then((response) => {
-      expect(response.status).to.equal(200);
-      const content = (response.body as { content: string }).content;
-      expect(content).to.contain('name: raw');
-      expect(content).to.contain('name: source_1');
-      expect(content).to.contain('dvt_source_identity');
-      expect(content).to.contain('order_id');
-      expect(content).to.contain('customer');
-      expect(content).to.contain('amount');
-    });
+    assertCompactedSource(expectedSourceUniqueId);
+    assertImportedSourceFile(expectedYamlPath, session);
     cy.get<Cypress.Response<{ record?: unknown }>>('@draftBeforeImport').then((before) => {
       readLiveGraphDraft(session, { failOnStatusCode: false }).then((after) => {
         expect(after.status, 'file-backed import preserves draft presence').to.equal(before.status);
