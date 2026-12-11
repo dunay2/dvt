@@ -110,20 +110,22 @@
 #app-loading-steps {
   padding: 0;
   list-style: none;
-  color: #a9b5c5;
-}
-#app-loading-steps li[data-status='pending'] {
   color: #d3dce8;
 }
-#app-loading-steps li[data-status='pending'] ~ li[data-status='pending'] {
+#app-loading-steps li {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#app-loading-screen:not([data-state='loading']) #app-loading-steps,
+#app-loading-steps li:not([data-status='pending']),
+#app-loading-steps li[data-status='pending'] ~ li {
   display: none;
 }
-#app-loading-screen[data-state='blocked'] #app-loading-message,
-#app-loading-steps li:is([data-status='degraded'], [data-status='blocked']) {
+#app-loading-screen[data-state='blocked'] #app-loading-message {
   color: #e1bd89;
 }
-#app-loading-screen[data-state='error'] #app-loading-message,
-#app-loading-steps li:is([data-status='error'], [data-status='failed']) {
+#app-loading-screen[data-state='error'] #app-loading-message {
   color: #e9a6ac;
 }
 #app-loading-meta {
