@@ -62,19 +62,22 @@ describe('Producer fields enter Input; Output is passive', () => {
     const field = '[data-slot="source-column-row"][data-column-name="customer"]';
     cy.get(field).should('be.visible').and('have.attr', 'draggable', 'true');
     dropInspectorField(field);
-    node('model-orders').contains('[role="tab"]', 'Input (1)').should('be.visible');
+    node('model-orders').contains('[role="tab"]', 'Input (1)').should('exist');
     dropInspectorField(field);
+    cy.get('[data-slot="canvas-node-workbench-tab-columns"]').should(
+      'have.attr',
+      'aria-selected',
+      'true'
+    );
+    cy.get('[data-slot="canvas-node-workbench-close"]').click();
+    cy.viewport(1920, 1080);
+    cy.get('.react-flow__controls-fitview').click();
     node('model-orders').contains('[role="tab"]', 'Input (1)').should('be.visible');
     expand('model-orders');
     node('model-orders')
       .find('[data-slot="graph-node-column-piece"]')
       .should('have.length', 1)
       .and('contain.text', 'customer');
-    cy.get('[data-slot="canvas-node-workbench-tab-columns"]').should(
-      'have.attr',
-      'aria-selected',
-      'true'
-    );
     cy.wrap(null).should(() => {
       expect(savedLineageBindings('source-orders')).to.deep.equal([
         { inputId: 'input:source-orders:customer', producerFieldId: 'customer' },
@@ -109,6 +112,12 @@ describe('Producer fields enter Input; Output is passive', () => {
     cy.get('.react-flow__edge-columnLineage').should('have.length', 6);
     assertOrderIdEndpoints();
     cy.get('.react-flow__controls-zoomout').click();
+    cy.get('[data-testid="canvas-viewport"]').should('have.attr', 'data-overview');
+    cy.get('.react-flow__edge-columnLineage').should('have.css', 'display', 'none');
+    cy.get('.react-flow__edge-dependency').should('be.visible');
+    cy.get('.react-flow__controls-zoomin').click();
+    cy.get('[data-testid="canvas-viewport"]').should('not.have.attr', 'data-overview');
+    cy.get('.react-flow__edge-columnLineage').should('be.visible');
     dragCanvasNodeByViewportDelta('Orders Model', { x: -110, y: 84 }, { nodeId: 'model-orders' });
     assertOrderIdEndpoints();
     expand('source-orders');
