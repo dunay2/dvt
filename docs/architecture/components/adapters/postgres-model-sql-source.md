@@ -255,6 +255,17 @@ separate semantic coverage. An integer compared with a bigint is widened in the
 canonical predicate. This preserves PostgreSQL comparisons, including a literal
 bound on a ranking result. See [#4156](https://github.com/dunay2/dvt/issues/4156).
 
+Grouped and global `COUNT(*)` and `COUNT(field)` use the canonical `count`
+aggregate with zero or one argument respectively and a required `i64` result.
+`FILTER (WHERE predicate)` binds in the aggregate input scope and is carried
+by the individual Substrait measure. PostgreSQL projection keeps the filter on
+that measure, preserving the groups and the null behavior of `COUNT` and `SUM`.
+The measure's column lineage includes fields read by its filter.
+`SUM(CASE WHEN ... THEN ... [ELSE ...] END)` uses canonical `IfThen` with
+Boolean conditions and type-aligned bigint or scale-zero decimal branches.
+An absent ELSE yields NULL and an explicit integer zero remains a value.
+PostgreSQL bigint and admitted decimal sums return `numeric`.
+
 `DISTINCT ON` with its keys at the start of `ORDER BY` selects the first
 row per partition using the existing canonical row number and filter. The
 temporary field never appears in the output. See [#4157](https://github.com/dunay2/dvt/issues/4157).
@@ -264,7 +275,7 @@ anti join. The inner `SELECT 1` binds through one source and an explicit
 predicate. The output retains the outer scope and its field identities.
 Nested set, grouping, limit and correlation within an OR are outside this profile.
 
-Reject unsupported syntax as a whole: grouping, other windows, ordinary DISTINCT,
+Reject unsupported syntax as a whole: multiple grouping sets, other windows, ordinary DISTINCT,
 function calls, casts/coercions, correlated/lateral/USING/NATURAL/aliased joins,
 parameters, writes and locking. Unsupported literal/native type meanings must
 be diagnosed, not widened. Syntax validity does not imply representability.

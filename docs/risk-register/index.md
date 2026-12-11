@@ -35,6 +35,7 @@ Open technical and delivery risks that still need mitigation or explicit accepta
 - [Readable SQL inspection](readable-model-sql-20261116.md)
 - [Retained Model configuration can appear operational](incomplete-model-draft-execution-20261127.md)
 - [Scoped directory discovery](workspace-directory-pages-20261118.md)
+- [SQL worksheet conversion diagnostics rollout](sql-worksheet-conversions-20261211.md)
 - [Temporal layer outcome ordering requires a drained rollout](temporal-layer-result-evidence-20261015.md)
 - [Test runner and runtime adapter dependency drift](pending-dependency-cohort-20261123.md)
 

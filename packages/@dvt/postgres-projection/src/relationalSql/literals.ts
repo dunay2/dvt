@@ -1,5 +1,6 @@
 /** Lower scalar literals for the PostgreSQL expression projection. */
 import type { Expression } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
+import type { Type } from '@buf/substrait_substrait.bufbuild_es/substrait/type_pb.js';
 
 import {
   pgString,
@@ -8,6 +9,7 @@ import {
   type PostgresAstNode,
 } from '../postgresAst.js';
 import { isoDateForEpochDay } from '../postgresDateLiteral.js';
+import { materializePostgresOutput } from '../postgresOutputType.js';
 import {
   pgBooleanLiteral,
   pgI32Literal,
@@ -32,13 +34,15 @@ const literalRenderers = {
   precisionTimestampTz: pgTimestampTzLiteral,
 };
 
-function lowerNull(expression: Expression): PostgresAstNode {
+function lowerNull(expression: Expression, declaredType: Type): PostgresAstNode {
+  const value = { A_Const: { isnull: true } };
+  if (declaredType.kind.case === 'decimal') return materializePostgresOutput(value, declaredType);
   const type = dvtSubstraitExpressionReader.nullType(expression);
   const name = nullNames.get(type?.kind.case ?? '');
   if (name == null) return unsupported('NULL type is outside the admitted PostgreSQL profile.');
   return {
     TypeCast: {
-      arg: { A_Const: { isnull: true } },
+      arg: value,
       typeName: { names: [pgString(name)], typemod: -1 },
     },
   };
@@ -70,7 +74,7 @@ export function lowerLiteral(expression: Expression): PostgresAstNode {
   const literal = rex.value.literalType;
   switch (literal.case) {
     case 'null':
-      return lowerNull(expression);
+      return lowerNull(expression, literal.value);
     case 'i32':
       return pgI32Literal(literal.value);
     case 'date':
