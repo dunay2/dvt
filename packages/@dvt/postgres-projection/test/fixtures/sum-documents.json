@@ -4,17 +4,17 @@
     "profile": {
       "schemaVersion": "dvt-substrait-profile.v1",
       "profileId": "dvt.vtx2.substrait.v1",
-      "specVersion": "0.101.0",
-      "specCommitSha": "2653e55516c8c07529cde9bc81c64e4ae3537515"
+      "specVersion": "0.110.0",
+      "specCommitSha": "b1fb698a3e4e7fd612918c75587e496ea1164e4c"
     },
     "semanticPlan": {
       "encoding": "substrait-plan-protobuf-base64",
-      "bytesBase64": "EhIaEBABGgpjb25jYXQ6c3RyIAESERoPEAIaCXVwcGVyOnN0ciABEhAaDhADGgh0cmltOnN0ciABEhUaExAEGg1jb2FsZXNjZTphbnkxIAISHRobEAUaFWV4dHJhY3Q6cmVxX3B0c3R6X3N0ciADEg8aDRAKGgdzdW06aTY0IAoacRJvCmYiZAoCKAISLQorCgIoARIPCgV2YWx1ZRIGCgQ6AhABOhQKB3BnX3RlbXAKCXN1bV9pdGVtcxoAIi0KKwgKIAMqBDoCEAEwAToKGggSBgoCEgAiAEIRCghvdmVyZmxvdxIFRVJST1ISBXZhbHVlMgIQZUIrCAESJ2V4dGVuc2lvbjppby5zdWJzdHJhaXQ6ZnVuY3Rpb25zX3N0cmluZ0IvCAISK2V4dGVuc2lvbjppby5zdWJzdHJhaXQ6ZnVuY3Rpb25zX2NvbXBhcmlzb25CLQgDEilleHRlbnNpb246aW8uc3Vic3RyYWl0OmZ1bmN0aW9uc19kYXRldGltZUIvCAoSK2V4dGVuc2lvbjppby5zdWJzdHJhaXQ6ZnVuY3Rpb25zX2FyaXRobWV0aWM=",
-      "sha256": "d86154a75dcc3a29751683abf10d370caa0c31b13b396d52bd6cb8b087b8b964"
+      "bytesBase64": "EhIaEBABGgpjb25jYXQ6c3RyIAESERoPEAIaCXVwcGVyOnN0ciABEhAaDhADGgh0cmltOnN0ciABEhUaExAEGg1jb2FsZXNjZTphbnkxIAISHRobEAUaFWV4dHJhY3Q6cmVxX3B0c3R6X3N0ciADEg8aDRAKGgdzdW06aTY0IAoacRJvCmYiZAoCKAISLQorCgIoARIPCgV2YWx1ZRIGCgQ6AhABOhQKB3BnX3RlbXAKCXN1bV9pdGVtcxoAIi0KKwgKIAMqBDoCEAEwAToKGggSBgoCEgAiAEIRCghvdmVyZmxvdxIFRVJST1ISBXZhbHVlMgIQbkIrCAESJ2V4dGVuc2lvbjppby5zdWJzdHJhaXQ6ZnVuY3Rpb25zX3N0cmluZ0IvCAISK2V4dGVuc2lvbjppby5zdWJzdHJhaXQ6ZnVuY3Rpb25zX2NvbXBhcmlzb25CLQgDEilleHRlbnNpb246aW8uc3Vic3RyYWl0OmZ1bmN0aW9uc19kYXRldGltZUIvCAoSK2V4dGVuc2lvbjppby5zdWJzdHJhaXQ6ZnVuY3Rpb25zX2FyaXRobWV0aWM=",
+      "sha256": "11708b01a2ba3ba777d91c0e3f05122b060588024333641a5b8d60e6f395728f"
     },
     "sidecar": {
       "schemaVersion": "dvt-substrait-authoring-sidecar.v1",
-      "semanticPlanSha256": "d86154a75dcc3a29751683abf10d370caa0c31b13b396d52bd6cb8b087b8b964",
+      "semanticPlanSha256": "11708b01a2ba3ba777d91c0e3f05122b060588024333641a5b8d60e6f395728f",
       "relations": [
         {
           "relationId": "r1",
@@ -57,17 +57,17 @@
     "profile": {
       "schemaVersion": "dvt-substrait-profile.v1",
       "profileId": "dvt.vtx2.substrait.v1",
-      "specVersion": "0.101.0",
-      "specCommitSha": "2653e55516c8c07529cde9bc81c64e4ae3537515"
+      "specVersion": "0.110.0",
+      "specCommitSha": "b1fb698a3e4e7fd612918c75587e496ea1164e4c"
     },
     "semanticPlan": {
       "encoding": "substrait-plan-protobuf-base64",
-      "bytesBase64": "EhIaEBABGgpjb25jYXQ6c3RyIAESERoPEAIaCXVwcGVyOnN0ciABEhAaDhADGgh0cmltOnN0ciABEhUaExAEGg1jb2FsZXNjZTphbnkxIAISHRobEAUaFWV4dHJhY3Q6cmVxX3B0c3R6X3N0ciADEhAaDhAKGghzdW06ZnA2NCAKGnESbwpmImQKAigCEi0KKwoCKAESDwoFdmFsdWUSBgoEWgIQAToUCgdwZ190ZW1wCglzdW1faXRlbXMaACItCisICiADKgRaAhABMAE6ChoIEgYKAhIAIgBCEQoIb3ZlcmZsb3cSBUVSUk9SEgV2YWx1ZTICEGVCKwgBEidleHRlbnNpb246aW8uc3Vic3RyYWl0OmZ1bmN0aW9uc19zdHJpbmdCLwgCEitleHRlbnNpb246aW8uc3Vic3RyYWl0OmZ1bmN0aW9uc19jb21wYXJpc29uQi0IAxIpZXh0ZW5zaW9uOmlvLnN1YnN0cmFpdDpmdW5jdGlvbnNfZGF0ZXRpbWVCLwgKEitleHRlbnNpb246aW8uc3Vic3RyYWl0OmZ1bmN0aW9uc19hcml0aG1ldGlj",
-      "sha256": "4cae3f893c23fae186636aefc70143ae6dc523ec823d9ae9de20c6fd6dc752da"
+      "bytesBase64": "EhIaEBABGgpjb25jYXQ6c3RyIAESERoPEAIaCXVwcGVyOnN0ciABEhAaDhADGgh0cmltOnN0ciABEhUaExAEGg1jb2FsZXNjZTphbnkxIAISHRobEAUaFWV4dHJhY3Q6cmVxX3B0c3R6X3N0ciADEhAaDhAKGghzdW06ZnA2NCAKGnESbwpmImQKAigCEi0KKwoCKAESDwoFdmFsdWUSBgoEWgIQAToUCgdwZ190ZW1wCglzdW1faXRlbXMaACItCisICiADKgRaAhABMAE6ChoIEgYKAhIAIgBCEQoIb3ZlcmZsb3cSBUVSUk9SEgV2YWx1ZTICEG5CKwgBEidleHRlbnNpb246aW8uc3Vic3RyYWl0OmZ1bmN0aW9uc19zdHJpbmdCLwgCEitleHRlbnNpb246aW8uc3Vic3RyYWl0OmZ1bmN0aW9uc19jb21wYXJpc29uQi0IAxIpZXh0ZW5zaW9uOmlvLnN1YnN0cmFpdDpmdW5jdGlvbnNfZGF0ZXRpbWVCLwgKEitleHRlbnNpb246aW8uc3Vic3RyYWl0OmZ1bmN0aW9uc19hcml0aG1ldGlj",
+      "sha256": "6f37c665a1c24eeefaa1504a445dee639138e608083ccf5b507297ab185e5a02"
     },
     "sidecar": {
       "schemaVersion": "dvt-substrait-authoring-sidecar.v1",
-      "semanticPlanSha256": "4cae3f893c23fae186636aefc70143ae6dc523ec823d9ae9de20c6fd6dc752da",
+      "semanticPlanSha256": "6f37c665a1c24eeefaa1504a445dee639138e608083ccf5b507297ab185e5a02",
       "relations": [
         {
           "relationId": "r1",

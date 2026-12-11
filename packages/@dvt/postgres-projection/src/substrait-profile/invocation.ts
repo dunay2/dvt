@@ -38,9 +38,9 @@ export function inspectValueInvocation(fn: ProfileFunction, argumentCount: numbe
 }
 
 export function inspectDefaultWindowFrame(fn: Expression_WindowFunction): ProfileCheck {
-  if (fn.boundsType !== Expression_WindowFunction_BoundsType.UNSPECIFIED)
+  if (fn.boundsType !== Expression_WindowFunction_BoundsType.RANGE)
     return unsupportedProfile('unsupported-window-frame');
-  if (fn.lowerBound != null || fn.upperBound != null)
+  if (fn.lowerBound != null || fn.upperBound?.kind.case !== 'currentRow')
     return unsupportedProfile('unsupported-window-frame');
   return { ok: true };
 }

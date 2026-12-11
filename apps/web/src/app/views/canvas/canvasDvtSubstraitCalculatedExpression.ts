@@ -6,7 +6,6 @@ import {
   AggregationPhase,
   ExpressionSchema,
   Expression_WindowFunctionSchema,
-  Expression_WindowFunction_BoundsType,
   SortFieldSchema,
   SortField_SortDirection,
   type Expression,
@@ -16,6 +15,7 @@ import {
   DVT_SUBSTRAIT_CAPABILITY_CATALOG_V1,
   buildDvtSubstraitStandardCapabilityId,
 } from '@dvt/contracts';
+import { postgresDefaultWindowBounds } from '@dvt/postgres-projection';
 
 import { dvtSubstraitExpression } from './canvasDvtSubstraitExpression';
 
@@ -83,7 +83,7 @@ export function buildDvtSubstraitCalculatedExpression(
             sortKind: { case: 'direction', value: SortField_SortDirection.ASC_NULLS_LAST },
           }),
         ],
-        boundsType: Expression_WindowFunction_BoundsType.UNSPECIFIED,
+        ...postgresDefaultWindowBounds,
       }),
     },
   });

@@ -9,6 +9,7 @@ import { Type_Nullability } from '@buf/substrait_substrait.bufbuild_es/substrait
 import { create } from '@bufbuild/protobuf';
 import {
   DVT_SUBSTRAIT_AUTHORING_SIDECAR_SCHEMA_VERSION,
+  DVT_SUBSTRAIT_PLAN_VERSION,
   encodeDvtSubstraitPlanV1,
   type DvtSubstraitAuthoringSidecarV1,
 } from '@dvt/contracts';
@@ -122,7 +123,7 @@ export function relationsFixture(): RelationsFixture {
   }
   function document(root: Rel, signed = false): SubstraitDocument {
     const plan = create(PlanSchema, {
-      version: { majorNumber: 0, minorNumber: 101, patchNumber: 0 },
+      version: DVT_SUBSTRAIT_PLAN_VERSION,
       relations: [
         {
           relType: {

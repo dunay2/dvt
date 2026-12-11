@@ -235,11 +235,16 @@ operand's names and keeps provenance for both operands. Set-level ORDER BY
 uses an output name or position, with Fetch applied after the set. Operand
 parentheses, ordering and Fetch are preserved. See [#4154](https://github.com/dunay2/dvt/issues/4154).
 
-Admitted `ROW_NUMBER`, `RANK` and `DENSE_RANK` targets use standard Substrait
-window function identities. Their `OVER` clauses bind direct input fields for partitioning and ordering
-before the query's final sort or fetch. A simple named window and an inline
-window have the same canonical representation. The initial scope covers the
-PostgreSQL default window frame. See [#4155](https://github.com/dunay2/dvt/issues/4155).
+Admitted `ROW_NUMBER`, `RANK`, `DENSE_RANK` and `LAG(field)` targets use standard
+Substrait window identities with the PostgreSQL default frame. Their `OVER`
+clauses bind direct input fields for partitioning and ordering before the
+query's final sort or fetch. An ordered `COUNT(*)` or decimal `SUM` can use
+`ROWS BETWEEN n PRECEDING AND CURRENT ROW` with a nonnegative `int4` constant.
+The lower bound carries a typed Substrait offset expression. `SUM(bigint)` uses
+the canonical decimal argument and result of grouped `SUM(bigint)`. Inline and
+named windows have the same canonical representation. Each SELECT owns its
+window bindings, including inside a CTE and on each side of a set operation.
+See [#4155](https://github.com/dunay2/dvt/issues/4155).
 
 A nonrecursive CTE with one use and default materialization compiles in the
 lexical scope of its declaration. The worksheet resolves the physical inputs

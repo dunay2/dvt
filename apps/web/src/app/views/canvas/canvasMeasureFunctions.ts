@@ -19,6 +19,7 @@ import {
   createSumFunction,
   sumOverload,
   inspectFunctionProfile,
+  postgresDefaultWindowBounds,
 } from '@dvt/postgres-projection';
 import type { Type } from '@buf/substrait_substrait.bufbuild_es/substrait/type_pb.js';
 import { dvtSubstraitExpression } from './canvasDvtSubstraitExpression';
@@ -120,6 +121,7 @@ export const rowNumberFunction = {
           outputType: this.resultType(),
           partitions: fn.partitions,
           sorts: fn.sorts,
+          ...postgresDefaultWindowBounds,
         })
       )
     );

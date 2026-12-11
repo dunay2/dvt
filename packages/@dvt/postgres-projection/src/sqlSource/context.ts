@@ -5,7 +5,7 @@ import { create } from '@bufbuild/protobuf';
 import {
   allocateDvtFieldId,
   allocateDvtRelationId,
-  DVT_SUBSTRAIT_SPEC_VERSION,
+  DVT_SUBSTRAIT_PLAN_VERSION,
   type ConnectedSourceRef,
   type ModelSqlDiagnostic,
   type ModelSqlInputAddition,
@@ -122,14 +122,11 @@ export function sourceBudget(state: SqlCompilationState): void {
 export function createSqlCompilationState(context: ModelSqlSourceContext): SqlCompilationState {
   if (new Set(context.inputs.map((input) => input.sqlName)).size !== context.inputs.length)
     sourceError('ambiguous_reference', 'The logical input namespace is ambiguous.');
-  const [majorNumber, minorNumber, patchNumber] = DVT_SUBSTRAIT_SPEC_VERSION.split('.').map(Number);
   return {
     context,
     plan: create(PlanSchema, {
       version: {
-        majorNumber: majorNumber!,
-        minorNumber: minorNumber!,
-        patchNumber: patchNumber!,
+        ...DVT_SUBSTRAIT_PLAN_VERSION,
         producer: 'dvt-model-sql',
       },
     }),

@@ -4,17 +4,17 @@
     "profile": {
       "schemaVersion": "dvt-substrait-profile.v1",
       "profileId": "dvt.vtx2.substrait.v1",
-      "specVersion": "0.101.0",
-      "specCommitSha": "2653e55516c8c07529cde9bc81c64e4ae3537515"
+      "specVersion": "0.110.0",
+      "specCommitSha": "b1fb698a3e4e7fd612918c75587e496ea1164e4c"
     },
     "semanticPlan": {
       "encoding": "substrait-plan-protobuf-base64",
-      "bytesBase64": "GoICEv8BCuYBQuMBCggSBAoCAAEoBBJGCkQKAigBEiYKC2N1c3RvbWVyX2lkCgdjb3VudHJ5Eg4KBGICEAEKBGICEAEYAjoWCgNyYXcKD2N1c3RvbWVyc19ub3J0aBJGCkQKAigCEiYKC2N1c3RvbWVyX2lkCgdjb3VudHJ5Eg4KBGICEAEKBGICEAEYAjoWCgNyYXcKD2N1c3RvbWVyc19zb3V0aBJFCkMKAigDEiYKC2N1c3RvbWVyX2lkCgdjb3VudHJ5Eg4KBGICEAEKBGICEAEYAjoVCgNyYXcKDmN1c3RvbWVyc193ZXN0GAUSC2N1c3RvbWVyX2lkEgdjb3VudHJ5MiAQZSocZHZ0LXZ0eDItdW5pb24tZGlzdGluY3QtY2FyZA==",
-      "sha256": "23c0a43b7239f04ef5bee7be9feb0744eb91739b0c9fa131dd4ae678c9cded0c"
+      "bytesBase64": "GoICEv8BCuYBQuMBCggSBAoCAAEoBBJGCkQKAigBEiYKC2N1c3RvbWVyX2lkCgdjb3VudHJ5Eg4KBGICEAEKBGICEAEYAjoWCgNyYXcKD2N1c3RvbWVyc19ub3J0aBJGCkQKAigCEiYKC2N1c3RvbWVyX2lkCgdjb3VudHJ5Eg4KBGICEAEKBGICEAEYAjoWCgNyYXcKD2N1c3RvbWVyc19zb3V0aBJFCkMKAigDEiYKC2N1c3RvbWVyX2lkCgdjb3VudHJ5Eg4KBGICEAEKBGICEAEYAjoVCgNyYXcKDmN1c3RvbWVyc193ZXN0GAUSC2N1c3RvbWVyX2lkEgdjb3VudHJ5MiAQbiocZHZ0LXZ0eDItdW5pb24tZGlzdGluY3QtY2FyZA==",
+      "sha256": "a9b8beea2bdc0425565bee21ba135224618a991e2da77918e28e0e27d52fface"
     },
     "sidecar": {
       "schemaVersion": "dvt-substrait-authoring-sidecar.v1",
-      "semanticPlanSha256": "23c0a43b7239f04ef5bee7be9feb0744eb91739b0c9fa131dd4ae678c9cded0c",
+      "semanticPlanSha256": "a9b8beea2bdc0425565bee21ba135224618a991e2da77918e28e0e27d52fface",
       "relations": [
         {
           "relationId": "dvt_rel_01a0ba77-367f-7126-8567-d7a049f9544b",
@@ -121,17 +121,17 @@
     "profile": {
       "schemaVersion": "dvt-substrait-profile.v1",
       "profileId": "dvt.vtx2.substrait.v1",
-      "specVersion": "0.101.0",
-      "specCommitSha": "2653e55516c8c07529cde9bc81c64e4ae3537515"
+      "specVersion": "0.110.0",
+      "specCommitSha": "b1fb698a3e4e7fd612918c75587e496ea1164e4c"
     },
     "semanticPlan": {
       "encoding": "substrait-plan-protobuf-base64",
-      "bytesBase64": "Eg0aCxABGgVjb3VudCABGrICEq8CCo8CIowCCgIoBRLmAULjAQoIEgQKAgABKAQSRgpECgIoARImCgtjdXN0b21lcl9pZAoHY291bnRyeRIOCgRiAhABCgRiAhABGAI6FgoDcmF3Cg9jdXN0b21lcnNfbm9ydGgSRgpECgIoAhImCgtjdXN0b21lcl9pZAoHY291bnRyeRIOCgRiAhABCgRiAhABGAI6FgoDcmF3Cg9jdXN0b21lcnNfc291dGgSRQpDCgIoAxImCgtjdXN0b21lcl9pZAoHY291bnRyeRIOCgRiAhABCgRiAhABGAI6FQoDcmF3Cg5jdXN0b21lcnNfd2VzdBgFGgMSAQAiDgoMCAEgAyoEOgIQAjABKggSBgoCEgAiABILY3VzdG9tZXJfaWQSDmN1c3RvbWVyX2NvdW50MiAQZSocZHZ0LXZ0eDItdW5pb24tZGlzdGluY3QtY2FyZEI2CAESMmV4dGVuc2lvbjppby5zdWJzdHJhaXQ6ZnVuY3Rpb25zX2FnZ3JlZ2F0ZV9nZW5lcmlj",
-      "sha256": "738cfd4c3724a1118adf03d68cf49f2c9f941b7f57feb8d007c2189aaa4a8930"
+      "bytesBase64": "Eg0aCxABGgVjb3VudCABGrICEq8CCo8CIowCCgIoBRLmAULjAQoIEgQKAgABKAQSRgpECgIoARImCgtjdXN0b21lcl9pZAoHY291bnRyeRIOCgRiAhABCgRiAhABGAI6FgoDcmF3Cg9jdXN0b21lcnNfbm9ydGgSRgpECgIoAhImCgtjdXN0b21lcl9pZAoHY291bnRyeRIOCgRiAhABCgRiAhABGAI6FgoDcmF3Cg9jdXN0b21lcnNfc291dGgSRQpDCgIoAxImCgtjdXN0b21lcl9pZAoHY291bnRyeRIOCgRiAhABCgRiAhABGAI6FQoDcmF3Cg5jdXN0b21lcnNfd2VzdBgFGgMSAQAiDgoMCAEgAyoEOgIQAjABKggSBgoCEgAiABILY3VzdG9tZXJfaWQSDmN1c3RvbWVyX2NvdW50MiAQbiocZHZ0LXZ0eDItdW5pb24tZGlzdGluY3QtY2FyZEI2CAESMmV4dGVuc2lvbjppby5zdWJzdHJhaXQ6ZnVuY3Rpb25zX2FnZ3JlZ2F0ZV9nZW5lcmlj",
+      "sha256": "181ae68c70496674894783b57bb75e0ff4f0a1dfef71def122b62928f4c133ff"
     },
     "sidecar": {
       "schemaVersion": "dvt-substrait-authoring-sidecar.v1",
-      "semanticPlanSha256": "738cfd4c3724a1118adf03d68cf49f2c9f941b7f57feb8d007c2189aaa4a8930",
+      "semanticPlanSha256": "181ae68c70496674894783b57bb75e0ff4f0a1dfef71def122b62928f4c133ff",
       "relations": [
         {
           "relationId": "dvt_rel_01a0ba77-367f-7126-8567-d7a049f9544b",
@@ -249,17 +249,17 @@
     "profile": {
       "schemaVersion": "dvt-substrait-profile.v1",
       "profileId": "dvt.vtx2.substrait.v1",
-      "specVersion": "0.101.0",
-      "specCommitSha": "2653e55516c8c07529cde9bc81c64e4ae3537515"
+      "specVersion": "0.110.0",
+      "specCommitSha": "b1fb698a3e4e7fd612918c75587e496ea1164e4c"
     },
     "semanticPlan": {
       "encoding": "substrait-plan-protobuf-base64",
-      "bytesBase64": "Eg0aCxABGgVjb3VudCABEhIaEBACGgpyb3dfbnVtYmVyIAIagAMS/QIKzgI6ywIKCRIFCgMAAQIoBhKPAiKMAgoCKAUS5gFC4wEKCBIECgIAASgEEkYKRAoCKAESJgoLY3VzdG9tZXJfaWQKB2NvdW50cnkSDgoEYgIQAQoEYgIQARgCOhYKA3JhdwoPY3VzdG9tZXJzX25vcnRoEkYKRAoCKAISJgoLY3VzdG9tZXJfaWQKB2NvdW50cnkSDgoEYgIQAQoEYgIQARgCOhYKA3JhdwoPY3VzdG9tZXJzX3NvdXRoEkUKQwoCKAMSJgoLY3VzdG9tZXJfaWQKB2NvdW50cnkSDgoEYgIQAQoEYgIQARgCOhUKA3JhdwoOY3VzdG9tZXJzX3dlc3QYBRoDEgEAIg4KDAgBIAMqBDoCEAIwASoIEgYKAhIAIgAaLCoqCAIaDgoKEggKBBICCAEiABAEGgwKCBIGCgISACIAEAIwAzoEOgIQAVABEgtjdXN0b21lcl9pZBIOY3VzdG9tZXJfY291bnQSDWN1c3RvbWVyX3JhbmsyIBBlKhxkdnQtdnR4Mi11bmlvbi1kaXN0aW5jdC1jYXJkQjYIARIyZXh0ZW5zaW9uOmlvLnN1YnN0cmFpdDpmdW5jdGlvbnNfYWdncmVnYXRlX2dlbmVyaWNCLwgCEitleHRlbnNpb246aW8uc3Vic3RyYWl0OmZ1bmN0aW9uc19hcml0aG1ldGlj",
-      "sha256": "b48881c7b3ba9b6c19288d80bee3d44b9a14a84f5edb014f5dce909455d72923"
+      "bytesBase64": "Eg0aCxABGgVjb3VudCABEhIaEBACGgpyb3dfbnVtYmVyIAIahgMSgwMK1AI60QIKCRIFCgMAAQIoBhKPAiKMAgoCKAUS5gFC4wEKCBIECgIAASgEEkYKRAoCKAESJgoLY3VzdG9tZXJfaWQKB2NvdW50cnkSDgoEYgIQAQoEYgIQARgCOhYKA3JhdwoPY3VzdG9tZXJzX25vcnRoEkYKRAoCKAISJgoLY3VzdG9tZXJfaWQKB2NvdW50cnkSDgoEYgIQAQoEYgIQARgCOhYKA3JhdwoPY3VzdG9tZXJzX3NvdXRoEkUKQwoCKAMSJgoLY3VzdG9tZXJfaWQKB2NvdW50cnkSDgoEYgIQAQoEYgIQARgCOhUKA3JhdwoOY3VzdG9tZXJzX3dlc3QYBRoDEgEAIg4KDAgBIAMqBDoCEAIwASoIEgYKAhIAIgAaMiowCAIaDgoKEggKBBICCAEiABAEGgwKCBIGCgISACIAEAIiAhoAMAM6BDoCEAFQAWACEgtjdXN0b21lcl9pZBIOY3VzdG9tZXJfY291bnQSDWN1c3RvbWVyX3JhbmsyIBBuKhxkdnQtdnR4Mi11bmlvbi1kaXN0aW5jdC1jYXJkQjYIARIyZXh0ZW5zaW9uOmlvLnN1YnN0cmFpdDpmdW5jdGlvbnNfYWdncmVnYXRlX2dlbmVyaWNCLwgCEitleHRlbnNpb246aW8uc3Vic3RyYWl0OmZ1bmN0aW9uc19hcml0aG1ldGlj",
+      "sha256": "776d9f3e7d6f1eb6a8dc4f1de079f545046c7e83aae6b81b2242c5ca743cfef5"
     },
     "sidecar": {
       "schemaVersion": "dvt-substrait-authoring-sidecar.v1",
-      "semanticPlanSha256": "b48881c7b3ba9b6c19288d80bee3d44b9a14a84f5edb014f5dce909455d72923",
+      "semanticPlanSha256": "776d9f3e7d6f1eb6a8dc4f1de079f545046c7e83aae6b81b2242c5ca743cfef5",
       "relations": [
         {
           "relationId": "dvt_rel_01a0ba77-367f-7126-8567-d7a049f9544b",

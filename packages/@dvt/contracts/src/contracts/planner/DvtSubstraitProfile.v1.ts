@@ -25,10 +25,16 @@ export const DVT_SUBSTRAIT_SEMANTIC_DOCUMENT_SCHEMA_VERSION =
 export const DVT_SUBSTRAIT_AUTHORING_SIDECAR_SCHEMA_VERSION =
   'dvt-substrait-authoring-sidecar.v1' as const;
 export const DVT_SUBSTRAIT_PROFILE_ID = 'dvt.vtx2.substrait.v1' as const;
-export const DVT_SUBSTRAIT_SPEC_VERSION = '0.101.0' as const;
-export const DVT_SUBSTRAIT_SPEC_TAG = 'v0.101.0' as const;
-export const DVT_SUBSTRAIT_SPEC_COMMIT_SHA = '2653e55516c8c07529cde9bc81c64e4ae3537515' as const;
+export const DVT_SUBSTRAIT_SPEC_VERSION = '0.110.0' as const;
+export const DVT_SUBSTRAIT_SPEC_TAG = `v${DVT_SUBSTRAIT_SPEC_VERSION}` as const;
+export const DVT_SUBSTRAIT_SPEC_COMMIT_SHA = 'b1fb698a3e4e7fd612918c75587e496ea1164e4c' as const;
 export const DVT_SUBSTRAIT_PLAN_ENCODING = 'substrait-plan-protobuf-base64' as const;
+const [major, minor, patch] = DVT_SUBSTRAIT_SPEC_VERSION.split('.').map(Number);
+export const DVT_SUBSTRAIT_PLAN_VERSION = {
+  majorNumber: major!,
+  minorNumber: minor!,
+  patchNumber: patch!,
+} as const;
 
 /**
  * Tool versions proven viable by the VTX2 Substrait spike. They are profile

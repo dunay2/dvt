@@ -7,7 +7,7 @@ import type { DvtSubstraitFunctionInvocationV1 } from '@dvt/contracts';
 
 import { unsupportedProfile } from './inspection.js';
 import type { FunctionProfile } from './invocation.js';
-import { isSumInvocation } from './sum.js';
+import { isAggregateSumInvocation } from './sum.js';
 import { sumCapability } from './sumCapabilities.js';
 
 const urn = 'extension:io.substrait:functions_arithmetic_decimal';
@@ -16,7 +16,7 @@ export function decimalSumInvocation(): DvtSubstraitFunctionInvocationV1 | undef
   return sumCapability(urn)?.invocation;
 }
 
-function isDecimalSumResult(type: Type | undefined): boolean {
+export function isDecimalSumResult(type: Type | undefined): boolean {
   const kind = type?.kind;
   if (kind?.case !== 'decimal') return false;
   const { precision, scale, nullability, typeVariationReference } = kind.value;
@@ -33,7 +33,7 @@ export const decimalSumProfile = {
   category: 'aggregate-function',
   identity: { urn, name: 'sum:dec' },
   inspect(fn) {
-    if (!isSumInvocation(fn) || !isDecimalSumResult(fn.outputType))
+    if (!isAggregateSumInvocation(fn) || !isDecimalSumResult(fn.outputType))
       return unsupportedProfile('unsupported-sum-invocation');
     return { ok: true };
   },

@@ -4,6 +4,7 @@ import { base64Bytes, sha256Hex } from '@dvt/crypto';
 import { describe, expect, it } from 'vitest';
 
 import {
+  DVT_SUBSTRAIT_PLAN_VERSION,
   DvtSubstraitAuthoringSidecarV1Schema,
   DvtSubstraitSemanticDocumentV1Schema,
   canonicalizeDvtSubstraitSemanticDocumentV1,
@@ -74,7 +75,7 @@ describe('DVT Substrait semantic document decoding', () => {
   it('decodes the pinned typed Plan carried by the canonical document', () => {
     const plan = decodeDvtSubstraitPlanV1(buildDvtSubstraitSemanticDocumentFixture());
 
-    expect(plan.version).toMatchObject({ majorNumber: 0, minorNumber: 101, patchNumber: 0 });
+    expect(plan.version).toMatchObject(DVT_SUBSTRAIT_PLAN_VERSION);
     expect(plan.relations).toHaveLength(1);
   });
 

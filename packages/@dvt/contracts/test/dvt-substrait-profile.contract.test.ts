@@ -15,7 +15,7 @@ describe('DVT Substrait VTX2 profile', () => {
     for (const [coordinate, value, reason] of [
       ['schemaVersion', 'dvt-substrait-profile.v2', 'schema-version-mismatch'],
       ['profileId', 'dvt.vtx2.substrait.v2', 'profile-id-mismatch'],
-      ['specVersion', '0.102.0', 'spec-version-mismatch'],
+      ['specVersion', '0.101.0', 'spec-version-mismatch'],
       ['specCommitSha', 'a'.repeat(40), 'spec-commit-mismatch'],
     ] as const) {
       expect(

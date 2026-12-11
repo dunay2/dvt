@@ -72,6 +72,7 @@ Evidence documents that justify or validate relevant changes.
 - [Shared source configuration and independent Canvas placements](ED-20261011-source-instance-identity.md)
 - [Single operational workload V1 hard cut](ED-20261004-single-operational-workload-v1.md)
 - [SortRel and FetchRel end to end](ED-20260920-sort-fetch-end-to-end.md)
+- [Substrait 0.110.0 exact profile upgrade](ED-20261211-substrait-0-110-profile.md)
 - [Substrait variadic invocation and COALESCE admission](ED-20260911-substrait-coalesce-variadic-admission.md)
 - [Summary](ED-20260417-mw-d1-external-compile-boundary-arc2.md)
 - [Summary](ED-20260419-plan-compile-language-alignment-arc2.md)
