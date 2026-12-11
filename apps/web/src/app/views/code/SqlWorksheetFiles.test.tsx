@@ -114,7 +114,7 @@ it('saves once under a new name and uses the original digest on subsequent edits
     })
   );
   await act(async () => {
-    const save = screen.getByRole('button', { name: 'Save query' });
+    const save = screen.getByRole('button', { name: 'Create file' });
     save.click();
     save.click();
   });

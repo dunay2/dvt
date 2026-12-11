@@ -1,111 +1,132 @@
-/** Own navigation between worksheet activity and independent recovered documents. */
-import { useLayoutEffect, useRef, useState } from 'react';
-import { X } from 'lucide-react';
+/** Render the worksheet document strip and its activity and layout actions. */
+import { useLayoutEffect, useReducer, useRef } from 'react';
+import { ChartNoAxesColumn, CodeXml, Columns2, History, PanelTop, X } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { TabsList, TabsTrigger } from '../../components/ui/tabs';
 import type { SqlWorksheetCopy } from './sqlWorksheetCopy';
+import {
+  canSplitSqlWorksheet,
+  configureSqlWorksheetLayout,
+  initialSqlWorksheetLayout,
+  type SqlWorksheetTab,
+} from './sqlWorksheetLayout';
 import styles from './SqlWorksheet.module.css';
 import outputStyles from './SqlWorksheetOutput.module.css';
 
-type ExecutionTab = Readonly<{ id: string; executionId: string; ordinal: number }>;
+const revokeHistory = { type: 'revokeHistory' } as const;
 
 export function useSqlWorksheetTabs(canViewHistory: boolean) {
-  const [selected, select] = useState('editor');
-  const [opened, setOpened] = useState<readonly ExecutionTab[]>([]);
-  const visibleTabs = canViewHistory ? opened : [];
-  const activeExecution = visibleTabs.find((tab) => tab.id === selected);
-  const active = selected.startsWith('execution:') ? (activeExecution?.id ?? 'editor') : selected;
+  const [retained, dispatch] = useReducer(configureSqlWorksheetLayout, initialSqlWorksheetLayout);
+  const layout = canViewHistory ? retained : configureSqlWorksheetLayout(retained, revokeHistory);
 
   useLayoutEffect(() => {
-    if (!canViewHistory) setOpened((tabs) => (tabs.length === 0 ? tabs : []));
+    if (!canViewHistory) dispatch(revokeHistory);
   }, [canViewHistory]);
 
   function openExecution(executionId: string): void {
-    if (!canViewHistory) return;
-    const id = `execution:${executionId}`;
-    setOpened((tabs) => {
-      if (tabs.some((tab) => tab.id === id)) return tabs;
-      const ordinal = (tabs.at(-1)?.ordinal ?? 0) + 1;
-      return [...tabs, { id, executionId, ordinal }];
-    });
-    select(id);
+    if (canViewHistory) dispatch({ type: 'recover', executionId });
   }
 
-  function closeExecution(id: string): void {
-    setOpened((tabs) => tabs.filter((tab) => tab.id !== id));
-    select('editor');
-  }
-
-  return { active, activeExecution, visibleTabs, select, openExecution, closeExecution };
+  return { layout, dispatch, openExecution };
 }
 
-export function SqlWorksheetTabs({
-  tabs,
-  copy,
-}: Readonly<{
-  tabs: ReturnType<typeof useSqlWorksheetTabs>;
-  copy: SqlWorksheetCopy;
-}>): JSX.Element {
-  const primary = useRef<HTMLButtonElement>(null);
-  const recovered = useRef<HTMLButtonElement>(null);
-  const returnFocus = useRef(false);
-  const { activeExecution, visibleTabs, closeExecution } = tabs;
-  const activeId = activeExecution?.id;
-  useLayoutEffect(() => {
-    if (returnFocus.current) {
-      returnFocus.current = false;
-      primary.current?.focus();
-      return;
-    }
-    if (activeId != null && document.activeElement === document.body) recovered.current?.focus();
-  }, [activeId]);
+function tabLabel(tab: SqlWorksheetTab, copy: SqlWorksheetCopy): string {
+  switch (tab.kind) {
+    case 'primary':
+      return copy.editorTab;
+    case 'activity':
+      return tab.id === 'history' ? copy.historyTab : copy.metrics;
+    case 'scratch':
+      return copy.scratchTab.replace('{number}', String(tab.ordinal));
+    case 'recovered':
+      return copy.recoveredTab.replace('{number}', String(tab.ordinal));
+  }
+}
+
+type WorksheetTabs = ReturnType<typeof useSqlWorksheetTabs>;
+type ToolsProps = Readonly<{ tabs: WorksheetTabs; copy: SqlWorksheetCopy }>;
+
+function WorksheetTabActions({ tabs, copy }: ToolsProps): JSX.Element {
+  const { dispatch, layout } = tabs;
+  const canJoin = layout.editors.length > 1 && layout.editors.includes(layout.active ?? '');
+  const actions = [
+    { icon: CodeXml, label: copy.openEditor, action: { type: 'open', id: 'editor' } },
+    {
+      icon: Columns2,
+      label: copy.splitEditor,
+      action: { type: 'split' },
+      disabled: !canSplitSqlWorksheet(layout),
+    },
+    { icon: PanelTop, label: copy.singleEditor, action: { type: 'join' }, disabled: !canJoin },
+    { icon: History, label: copy.historyTab, action: { type: 'open', id: 'history' } },
+    { icon: ChartNoAxesColumn, label: copy.metrics, action: { type: 'open', id: 'metrics' } },
+  ] as const;
   return (
-    <div className={styles.tabBar}>
-      <TabsList aria-label={copy.activityTabs} className={styles.tabList}>
-        <TabsTrigger value="editor" asChild>
-          <Button ref={primary} type="button" className={outputStyles.tab} variant="ghost">
-            {copy.editorTab}
-          </Button>
-        </TabsTrigger>
-        <TabsTrigger value="history" asChild>
-          <Button type="button" className={outputStyles.tab} variant="ghost">
-            {copy.historyTab}
-          </Button>
-        </TabsTrigger>
-        <TabsTrigger value="metrics" asChild>
-          <Button type="button" className={outputStyles.tab} variant="ghost">
-            {copy.metrics}
-          </Button>
-        </TabsTrigger>
-        {visibleTabs.map((tab) => (
-          <TabsTrigger key={tab.id} value={tab.id} asChild>
-            <Button
-              ref={tab.id === activeId ? recovered : undefined}
-              type="button"
-              className={outputStyles.tab}
-              variant="ghost"
-            >
-              {copy.recoveredTab.replace('{number}', String(tab.ordinal))}
-            </Button>
-          </TabsTrigger>
-        ))}
-      </TabsList>
-      {activeExecution == null ? null : (
+    <div className={styles.tabActions}>
+      {actions.map(({ icon: Icon, label, action, ...options }) => (
         <Button
+          key={label}
           type="button"
           size="icon"
           variant="ghost"
           className={outputStyles.iconControl}
-          aria-label={copy.closeExecutionTab}
-          title={copy.closeExecutionTab}
-          onClick={() => {
-            returnFocus.current = true;
-            closeExecution(activeExecution.id);
-          }}
+          aria-label={label}
+          title={label}
+          onClick={() => dispatch(action)}
+          {...options}
         >
-          <X aria-hidden="true" />
+          <Icon aria-hidden="true" />
         </Button>
-      )}
+      ))}
+    </div>
+  );
+}
+
+export function SqlWorksheetTabs({ tabs, copy }: ToolsProps): JSX.Element {
+  const bar = useRef<HTMLDivElement>(null);
+  const focusAfterClose = useRef(false);
+  const { dispatch, layout } = tabs;
+
+  useLayoutEffect(() => {
+    if (!focusAfterClose.current) return;
+    focusAfterClose.current = false;
+    const target =
+      bar.current?.querySelector<HTMLButtonElement>('[role="tab"][aria-selected="true"]') ??
+      bar.current?.querySelector<HTMLButtonElement>('button:not([disabled])');
+    target?.focus();
+  }, [layout]);
+
+  return (
+    <div ref={bar} className={styles.tabBar}>
+      <TabsList aria-label={copy.activityTabs} className={styles.tabList}>
+        {layout.tabs.map((tab) => {
+          const label = tabLabel(tab, copy);
+          return (
+            <div key={tab.id} className={styles.tabItem} data-active={layout.active === tab.id}>
+              <TabsTrigger value={tab.id} asChild>
+                <Button type="button" className={outputStyles.tab} variant="ghost">
+                  {label}
+                </Button>
+              </TabsTrigger>
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                className={styles.closeTab}
+                aria-label={`${copy.closeExecutionTab} · ${label}`}
+                title={copy.closeExecutionTab}
+                onClick={() => {
+                  focusAfterClose.current = true;
+                  dispatch({ type: 'close', id: tab.id });
+                }}
+              >
+                <X aria-hidden="true" />
+              </Button>
+            </div>
+          );
+        })}
+      </TabsList>
+      <WorksheetTabActions tabs={tabs} copy={copy} />
     </div>
   );
 }

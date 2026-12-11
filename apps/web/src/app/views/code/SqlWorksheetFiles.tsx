@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { sha256HexUtf8 } from '@dvt/crypto';
+import { FolderOpen } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import {
   Dialog,
@@ -159,13 +160,10 @@ function SavedQueryPicker({
   );
 }
 
-function SaveWorksheetQuery({
-  copy,
-  session,
-  sql,
-}: Readonly<{ copy: Copy; session: Session; sql: string }>) {
+function SaveWorksheetQuery({ copy, session }: Readonly<{ copy: Copy; session: Session }>) {
   const [name, setName] = useState('');
   const target = worksheetFilePath(name || session.file?.path || '');
+  const creating = session.file?.path !== target;
   return (
     <div className={styles.group}>
       <label className={styles.field}>
@@ -178,12 +176,12 @@ function SaveWorksheetQuery({
       </label>
       <Button
         type="button"
-        disabled={!target || !sql.trim() || session.busy}
+        disabled={!target || session.busy}
         onClick={() => {
           if (target) void session.save(target);
         }}
       >
-        {copy.save}
+        {creating ? copy.create : copy.save}
       </Button>
     </div>
   );
@@ -211,21 +209,26 @@ function WorksheetFileActions({
         replacing={sql.length > 0 && !synchronized}
         onOpen={session.open}
       />
-      <SaveWorksheetQuery key={session.file?.path} copy={copy} session={session} sql={sql} />
+      <SaveWorksheetQuery key={session.file?.path} copy={copy} session={session} />
       {session.message && (
         <p role={session.message === 'committed' ? 'status' : 'alert'}>{copy[session.message]}</p>
       )}
-      {session.file && (
-        <CodeFileVersionHistory
-          key={`history:${session.file.path}`}
-          copy={resolveCodeViewCopy(locale)}
-          path={session.file.path}
-          language="sql"
-          value={sql}
-          synchronized={synchronized && !session.busy}
-          onRestore={onSqlChange}
-        />
-      )}
+      <section className={styles.git} aria-label="Git">
+        <h3>Git</h3>
+        {session.file ? (
+          <CodeFileVersionHistory
+            key={`history:${session.file.path}`}
+            copy={resolveCodeViewCopy(locale)}
+            path={session.file.path}
+            language="sql"
+            value={sql}
+            synchronized={synchronized && !session.busy}
+            onRestore={onSqlChange}
+          />
+        ) : (
+          <p>{copy.chooseGitFile}</p>
+        )}
+      </section>
     </>
   );
 }
@@ -236,6 +239,7 @@ export function SqlWorksheetFiles(props: Props) {
   const [opened, setOpened] = useState(false);
   return (
     <Dialog
+      modal={false}
       open={opened}
       onOpenChange={(next) => {
         if (!session.busy) setOpened(next);
@@ -245,6 +249,7 @@ export function SqlWorksheetFiles(props: Props) {
         <TooltipTrigger asChild>
           <DialogTrigger asChild>
             <Button type="button" variant="ghost" size="sm" aria-label={copy.title}>
+              <FolderOpen aria-hidden="true" />
               {copy.action}
             </Button>
           </DialogTrigger>

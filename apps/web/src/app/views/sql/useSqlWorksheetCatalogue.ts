@@ -46,7 +46,7 @@ export function useSqlWorksheetCatalogue(
     query,
     schemaItems: projectSqlWorksheetCataloguePages(schemas.data).schemas,
     objectItems: projectSqlWorksheetCataloguePages(objects.data).objects,
-    chooseSchema(value: SourceObjectCatalogSchemaSummary): void {
+    chooseSchema(value: SourceObjectCatalogSchemaSummary | null): void {
       if (connection == null) return;
       setSelection({ connectionId: connection.id, schema: value, query: '' });
     },

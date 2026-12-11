@@ -1,6 +1,7 @@
 /** Browse actual project definitions and protected database catalogues for SQL insertion. */
 import { useMemo, useState, type DragEvent } from 'react';
-import type { SourceObject } from '@dvt/contracts';
+import type { SourceObject, SourceObjectCatalogSchemaSummary } from '@dvt/contracts';
+import { ChevronRight } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { CanvasExplorerList } from '../canvas/explorer/CanvasExplorerList';
 import { CanvasWarehouseConnections } from '../canvas/explorer/CanvasWarehouseConnections';
@@ -29,42 +30,39 @@ function writeReference(
   event.dataTransfer.effectAllowed = 'copy';
 }
 
-function SqlWorksheetSchemaPicker({
-  catalogue,
-  enabled,
-  copy,
-}: Pick<Props, 'catalogue' | 'enabled' | 'copy'>): JSX.Element {
+function schemaKey(item: SourceObjectCatalogSchemaSummary): string {
+  return JSON.stringify([item.catalog, item.schema]);
+}
+
+function SqlWorksheetSchemas(props: Props): JSX.Element {
+  const { catalogue, enabled, copy } = props;
   const { schemas, schemaItems } = catalogue;
+  const selected = catalogue.schema == null ? null : schemaKey(catalogue.schema);
   return (
     <>
-      <label className={styles.field}>
-        <span>{copy.schema}</span>
-        <select
-          className={styles.select}
-          disabled={!enabled || schemas.isPending}
-          value={
-            catalogue.schema == null
-              ? ''
-              : JSON.stringify([catalogue.schema.catalog, catalogue.schema.schema])
-          }
-          onChange={(event) => {
-            const selected = schemaItems.find(
-              (item) => JSON.stringify([item.catalog, item.schema]) === event.target.value
-            );
-            if (selected != null) catalogue.chooseSchema(selected);
-          }}
-        >
-          <option value="">{copy.chooseSchema}</option>
-          {schemaItems.map((item) => (
-            <option
-              key={JSON.stringify([item.catalog, item.schema])}
-              value={JSON.stringify([item.catalog, item.schema])}
-            >
-              {item.schema} ({item.objectCount})
-            </option>
-          ))}
-        </select>
-      </label>
+      <ul className={styles.objectList} aria-label={copy.schema}>
+        {schemaItems.map((item) => {
+          const key = schemaKey(item);
+          const expanded = key === selected && !catalogue.query;
+          return (
+            <li key={key}>
+              <button
+                type="button"
+                className={styles.schemaRow}
+                aria-expanded={expanded}
+                title={item.schema}
+                disabled={!enabled}
+                onClick={() => catalogue.chooseSchema(expanded ? null : item)}
+              >
+                <ChevronRight className={styles.icon} aria-hidden="true" />
+                <span>{item.schema}</span>
+                <small>{item.objectCount}</small>
+              </button>
+              {expanded && <SqlWorksheetRelations {...props} />}
+            </li>
+          );
+        })}
+      </ul>
       {schemas.hasNextPage ? (
         <Button
           variant="ghost"
@@ -161,14 +159,31 @@ function SqlWorksheetObjectRows({
   );
 }
 
+function SqlWorksheetRelations(props: Props): JSX.Element {
+  const { objects } = props.catalogue;
+  return (
+    <>
+      <SqlWorksheetObjectRows {...props} />
+      {objects.hasNextPage && (
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={objects.isFetching}
+          onClick={() => void objects.fetchNextPage()}
+        >
+          {props.copy.loadMore}
+        </Button>
+      )}
+    </>
+  );
+}
+
 function SqlWorksheetObjects(props: Props): JSX.Element {
   const [search, setSearch] = useState('');
   const { catalogue, enabled, copy } = props;
-  const { objects } = catalogue;
   return (
-    <section className={styles.objects} aria-label={copy.objects}>
-      <h2 className={styles.catalogueHeading}>{copy.objects}</h2>
-      <SqlWorksheetSchemaPicker catalogue={catalogue} enabled={enabled} copy={copy} />
+    <details className={styles.objects} open>
+      <summary className={styles.catalogueHeading}>{copy.objects}</summary>
       <form
         className={styles.objectSearch}
         onSubmit={(event) => {
@@ -188,20 +203,9 @@ function SqlWorksheetObjects(props: Props): JSX.Element {
         </Button>
       </form>
       <SqlWorksheetCatalogueStatus catalogue={catalogue} enabled={enabled} copy={copy} />
-      <SqlWorksheetObjectRows {...props} />
-      {objects.hasNextPage ? (
-        <Button
-          size="sm"
-          variant="ghost"
-          disabled={objects.isFetching}
-          onClick={() => {
-            void objects.fetchNextPage();
-          }}
-        >
-          {copy.loadMore}
-        </Button>
-      ) : null}
-    </section>
+      {catalogue.query && <SqlWorksheetRelations {...props} />}
+      <SqlWorksheetSchemas {...props} />
+    </details>
   );
 }
 

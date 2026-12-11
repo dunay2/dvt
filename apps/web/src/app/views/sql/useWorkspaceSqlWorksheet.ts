@@ -24,7 +24,7 @@ export function useWorkspaceSqlWorksheet(
   }: Readonly<{
     readsHistory: boolean;
     readsConnections?: boolean;
-    surface?: SqlDraftSurface;
+    surface?: SqlDraftSurface | null;
     initialExecution?: WorkspaceSqlExecution;
   }>
 ) {
@@ -36,7 +36,7 @@ export function useWorkspaceSqlWorksheet(
   const port = useSqlWorksheetPort();
   const warehouse = useWarehouseSourceImportPort();
   const connections = useWarehouseConnectionsQuery(warehouse, { enabled: readsConnections });
-  const draftSurface = initialExecution == null ? surface : undefined;
+  const draftSurface = initialExecution == null ? (surface ?? undefined) : undefined;
   const initialDraft =
     draftSurface == null
       ? undefined
