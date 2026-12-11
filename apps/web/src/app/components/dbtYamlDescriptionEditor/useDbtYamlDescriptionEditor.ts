@@ -3,7 +3,7 @@ import type {
   DbtYamlDescriptionAppliedReceipt,
   DbtYamlDescriptionEditProposal,
 } from '@dvt/contracts';
-import type { Dispatch, RefObject, SetStateAction } from 'react';
+import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import { useEffect, useRef, useState } from 'react';
 
 import {
@@ -41,7 +41,7 @@ type Editor = Readonly<{
   options: UseDbtYamlDescriptionEditorOptions;
   state: DbtYamlDescriptionEditorState;
   setState: Dispatch<SetStateAction<DbtYamlDescriptionEditorState>>;
-  session: RefObject<Session>;
+  session: MutableRefObject<Session>;
 }>;
 
 type StatePatch = Partial<DbtYamlDescriptionEditorState>;
