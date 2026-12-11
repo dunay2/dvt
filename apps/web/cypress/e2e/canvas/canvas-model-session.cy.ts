@@ -42,13 +42,13 @@ describe('model-session', () => {
   afterEach(() => {
     // A failed assertion must not leave this test's dirty Model blocking the next navigation.
     const discard = '[data-slot="canvas-draft-discard"]';
-    const model = '[data-slot="canvas-model-editor"]';
+    const model = '[data-slot="canvas-model-editor"]:visible';
     cy.get('body').then(($body) => {
       if ($body.find(discard).length > 0) {
         cy.get(discard).should('be.enabled').click();
         cy.get(model).should('not.exist');
       } else if ($body.find(model).length > 0) {
-        cy.get('[data-slot="canvas-model-tab-close"]').click();
+        cy.get(canvasNavigation).click();
         cy.get('body')
           .should(($current) => {
             expect($current.find(model).length === 0 || $current.find(discard).length > 0).to.equal(
@@ -122,7 +122,7 @@ describe('model-session', () => {
       'be.visible'
     );
     cy.get(canvasNavigation).click();
-    cy.contains('.react-flow__node', 'Ventas provisionales').should('contain.text', 'Entrada (18)');
+    cy.contains('.react-flow__node', 'staged_sales_lines').should('contain.text', 'Columnas (18)');
   });
 
   it('opens the first Model and restores the last chosen Model after route exit and reload', () => {
