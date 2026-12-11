@@ -16,6 +16,7 @@ import type { useWorkspaceSqlWorksheet } from './useWorkspaceSqlWorksheet';
 import { useSqlWorksheetReferences } from './useSqlWorksheetReferences';
 import { transferSqlWorksheetDraft } from './useSqlWorksheetDraft';
 import { SqlDraftSavedTime } from './SqlDraftSavedTime';
+import { SqlWorksheetConnectionAction } from './SqlWorksheetConnectionAction';
 import styles from './SqlWorksheet.module.css';
 import outputStyles from './SqlWorksheetOutput.module.css';
 
@@ -35,6 +36,7 @@ export function SqlWorksheetDrawerConsole({
   worksheet,
   connections,
   connectionError,
+  hasConnectionSnapshot,
   retryConnections,
   copy,
   locale,
@@ -76,6 +78,14 @@ export function SqlWorksheetDrawerConsole({
           connections,
           connectionId: state.connectionId,
           onConnectionChange: worksheet.setConnection,
+          connectionAction: hasConnectionSnapshot && (
+            <SqlWorksheetConnectionAction
+              key={scopeKey}
+              addLabel={copy.addConnection.replace('{environment}', () => scope.environmentId)}
+              hasPostgres={connections.some((item) => item.type === 'postgres')}
+              onConnectionCreated={worksheet.setConnection}
+            />
+          ),
           busy,
           canRun: worksheet.canRun && !pending,
           limit: state.limit,

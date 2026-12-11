@@ -2,6 +2,7 @@
 import {
   TransformSqlProjectionRequestSchema,
   TransformSqlProjectionResponseSchema,
+  type TransformSqlPresentation,
   type TransformSqlProjectionRequest,
   type TransformSqlProjectionResponse,
 } from '@dvt/contracts';
@@ -10,6 +11,8 @@ import type { AuthorizedExecutionContext } from '../ports/authContract.js';
 
 import type { ProjectCanvasSqlPresentation } from './projectCanvasSqlPresentation.js';
 import type { ResolveCanvasTransformProjection } from './resolveCanvasTransformProjection.js';
+
+type ResolvedProjection = Awaited<ReturnType<ResolveCanvasTransformProjection['execute']>>;
 
 export class ProjectCanvasTransformSqlQuery {
   public constructor(
@@ -24,11 +27,10 @@ export class ProjectCanvasTransformSqlQuery {
     context: AuthorizedExecutionContext
   ): Promise<TransformSqlProjectionResponse> {
     const request = TransformSqlProjectionRequestSchema.parse(input);
-    const { draftRevision, scope, closure, projection } = await this.deps.projection.execute(
-      request,
-      context
-    );
+    const resolved = await this.deps.projection.execute(request, context);
+    const { draftRevision, closure, projection } = resolved;
     const { presentation, ...identity } = request;
+    const literalModel = closure.literalConnections?.has(closure.transform.id) === true;
     return TransformSqlProjectionResponseSchema.parse({
       schemaVersion: 'canvas-transform-sql-projection.v1',
       ...identity,
@@ -38,20 +40,11 @@ export class ProjectCanvasTransformSqlQuery {
       ...(presentation === undefined
         ? {}
         : {
-            presentation: await this.deps.presentation.execute(
-              {
-                scope,
-                connectionRef: closure.connectionRef,
-                ast: projection.ast,
-                sql: projection.sql,
-                generatedFromSubstrait: closure.externalProducers.size === 0,
-              },
-              context
-            ),
+            presentation: await this.present(resolved, context, literalModel),
           }),
       provenance: {
         sourceRefs: projection.sourceRefs,
-        ...(closure.literalConnections?.has(closure.transform.id)
+        ...(literalModel
           ? {
               literalModel: {
                 connectionRef: closure.connectionRef,
@@ -68,5 +61,23 @@ export class ProjectCanvasTransformSqlQuery {
             }),
       },
     });
+  }
+
+  private async present(
+    { scope, closure, projection }: ResolvedProjection,
+    context: AuthorizedExecutionContext,
+    literalModel: boolean
+  ): Promise<TransformSqlPresentation> {
+    if (literalModel) return { status: 'unchanged', sql: projection.sql, steps: [] };
+    return this.deps.presentation.execute(
+      {
+        scope,
+        connectionRef: closure.connectionRef,
+        ast: projection.ast,
+        sql: projection.sql,
+        generatedFromSubstrait: closure.externalProducers.size === 0,
+      },
+      context
+    );
   }
 }

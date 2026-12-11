@@ -22,13 +22,10 @@ export function CanvasModelSqlInspectionViews({
 }>) {
   const copy = resolveModelSqlCopy(language);
   const [view, setView] = useState<'idle' | 'model' | 'execution'>('idle');
+  const execution = view === 'execution';
   function openEditor(): void {
     setView('model');
     editor.open();
-  }
-  function showExecution(): void {
-    setView('execution');
-    inspect();
   }
   return (
     <>
@@ -37,17 +34,18 @@ export function CanvasModelSqlInspectionViews({
         <select
           className={inspectorVisualClasses.inspectorSelectInput}
           data-slot="canvas-model-sql-view"
-          value={view === 'execution' ? view : 'model'}
+          value={execution ? 'execution' : 'model'}
           onChange={(event) => {
-            if (event.currentTarget.value === 'execution') showExecution();
-            else openEditor();
+            const next = event.currentTarget.value === 'execution' ? 'execution' : 'model';
+            setView(next);
+            if (next === 'execution') inspect();
           }}
         >
           <option value="model">{copy.editor}</option>
           <option value="execution">{copy.executionSql}</option>
         </select>
       </label>
-      {view === 'execution' ? (
+      {execution ? (
         children
       ) : (
         <>
