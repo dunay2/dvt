@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.25.0 (2026-12-11)
+
+## What's Changed
+* fix(web): Keep Explorer model selection in the foreground editor by @dunay2 in https://github.com/dunay2/dvt/pull/3990
+* feat(web): Integrate the SQL worksheet and reconcile local workspace changes by @dunay2 in https://github.com/dunay2/dvt/pull/3998
+* fix(web): Integrate Canvas authoring and inline Model inputs by @dunay2 in https://github.com/dunay2/dvt/pull/4015
+* feat(web): Add protected Projects management by @dunay2 in https://github.com/dunay2/dvt/pull/4018
+* fix(web): Preserve Canvas drafts and share authoring components by @dunay2 in https://github.com/dunay2/dvt/pull/4019
+* fix(web): Integrate project management and preserve Canvas model editing by @dunay2 in https://github.com/dunay2/dvt/pull/4031
+* fix(web): Keep prepared Model SQL inputs and report preview failures by @dunay2 in https://github.com/dunay2/dvt/pull/4033
+* fix(api): Integrate Canvas SQL authoring and preview corrections by @dunay2 in https://github.com/dunay2/dvt/pull/4043
+* fix(web): Restore JOIN configuration and output editing by @dunay2 in https://github.com/dunay2/dvt/pull/4044
+* fix(adapters): Fuse adjacent SQL target projections in Substrait by @dunay2 in https://github.com/dunay2/dvt/pull/4048
+* fix(web): Integrate pending Canvas improvements by @dunay2 in https://github.com/dunay2/dvt/pull/4059
+* fix(web): Localize SQL presentation diagnostics by @dunay2 in https://github.com/dunay2/dvt/pull/4061
+* fix(api): Execute the exact prepared Canvas Model SQL by @dunay2 in https://github.com/dunay2/dvt/pull/4063
+* fix(web): Validate edited SQL with retained output fields by @dunay2 in https://github.com/dunay2/dvt/pull/4065
+* feat(web): Manage project context and environments by @dunay2 in https://github.com/dunay2/dvt/pull/4070
+* fix(web): Remove the persistent Model SQL hint by @dunay2 in https://github.com/dunay2/dvt/pull/4071
+* style(web): Apply the sidebar destination icons by @dunay2 in https://github.com/dunay2/dvt/pull/4073
+* ci(ci): Promote the develop readiness workflow by @dunay2 in https://github.com/dunay2/dvt/pull/4079
+* chore(release): Promote develop to main by @dunay2 in https://github.com/dunay2/dvt/pull/4215
+
+
+**Full Changelog**: https://github.com/dunay2/dvt/compare/v0.24.3...v0.25.0
+
 ## 0.24.3 (2026-11-21)
 
 ## What's Changed
