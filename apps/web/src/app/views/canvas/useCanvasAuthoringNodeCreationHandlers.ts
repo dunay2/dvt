@@ -7,8 +7,10 @@ import type {
   CreateCanvasAuthoringNode,
 } from './canvasGraphHandlerContracts';
 import { buildAuthoringNodeCommand } from './canvasAuthoringNodeCommand';
+import { resolveCanvasAuthoringNodeWithInputs } from './canvasAuthoringInputAdmission';
 import { canvasViewCopy, formatCanvasNodeAddedMessage } from './copy';
 import { useCanvasNodeAdmissionCommandRunner } from './useCanvasNodeAdmissionCommandRunner';
+import type { CanvasDraftSessionCommandRunner } from './useCanvasWorkspaceDraftSession';
 
 type UseCanvasAuthoringNodeCreationHandlersArgs = CanvasAuthoringNodeCreationContracts;
 
@@ -16,34 +18,18 @@ type UseCanvasAuthoringNodeCreationHandlersResult = {
   handleCreateAuthoringNode: CreateCanvasAuthoringNode;
 };
 
-export function useCanvasAuthoringNodeCreationHandlers({
-  state,
-  effects,
-  policy,
-}: UseCanvasAuthoringNodeCreationHandlersArgs): UseCanvasAuthoringNodeCreationHandlersResult {
-  const { canonicalNodesById, draftSession, nodes } = state;
-  const { setDraftSession, setInspectorNode, setNodes, setSelectedNodes } = effects;
-  const { canEditEdges, columnLevelLineageEnabled, allowsCanonicalNode } = policy;
+export function useCanvasAuthoringNodeCreationHandlers(
+  { state, effects, policy }: UseCanvasAuthoringNodeCreationHandlersArgs,
+  runDraftSessionCommand: CanvasDraftSessionCommandRunner
+): UseCanvasAuthoringNodeCreationHandlersResult {
+  const { canonicalNodesById, nodes } = state;
+  const { setInspectorNode, setNodes, setEdges, setSelectedNodes } = effects;
   const latestNodesRef = useRef(nodes);
   latestNodesRef.current = nodes;
-  const runAdmissionCommand = useCanvasNodeAdmissionCommandRunner({
-    state: {
-      draftSession,
-      nodes,
-    },
-    effects: {
-      setNodes,
-      setDraftSession,
-    },
-    policy: {
-      columnLevelLineageEnabled,
-      allowsCanonicalNode,
-    },
-  });
-
+  const runAdmission = useCanvasNodeAdmissionCommandRunner({ state, effects, policy });
   const handleCreateAuthoringNode = useCallback<CreateCanvasAuthoringNode>(
     (registration, positionOverride, seed) => {
-      if (!canEditEdges) {
+      if (!policy.canEditEdges) {
         toast.error(canvasViewCopy.mutationUnavailableMessage);
         return;
       }
@@ -55,23 +41,47 @@ export function useCanvasAuthoringNodeCreationHandlers({
         requestedPosition: positionOverride,
         seed,
       });
-      const transaction = runAdmissionCommand({
-        canonicalNode,
-        position,
-        onNoop: (reason) => {
-          toast.info(reason);
-        },
-        onAdded: (addedNode) => {
-          setSelectedNodes([addedNode.id]);
-          setInspectorNode(addedNode.id);
-          toast.success(formatCanvasNodeAddedMessage(addedNode.name));
-        },
-      });
-      if (transaction.outcome !== 'added') return;
-      latestNodesRef.current = transaction.nodes;
-      return transaction.canonicalNode.id;
+      const sourceDefinitionIds = seed?.sourceDefinitionIds ?? [];
+      const result =
+        sourceDefinitionIds.length === 0
+          ? runAdmission({ canonicalNode, position })
+          : runDraftSessionCommand((draftSession) =>
+              resolveCanvasAuthoringNodeWithInputs({
+                policy,
+                canonicalNodesById,
+                sourceDefinitionIds,
+                admission: {
+                  canonicalNode,
+                  position,
+                  draftSession,
+                  existingNodes: latestNodesRef.current,
+                },
+              })
+            );
+      if (result.outcome === 'rejected' || result.outcome === 'noop') {
+        toast.info(result.reason);
+        return;
+      }
+      latestNodesRef.current = result.nodes;
+      if (result.outcome === 'applied') {
+        setNodes(result.nodes);
+        setEdges((current) => [...current, ...result.edges]);
+      }
+      setSelectedNodes([canonicalNode.id]);
+      setInspectorNode(canonicalNode.id);
+      toast.success(formatCanvasNodeAddedMessage(canonicalNode.name));
+      return canonicalNode.id;
     },
-    [canEditEdges, canonicalNodesById, runAdmissionCommand, setInspectorNode, setSelectedNodes]
+    [
+      canonicalNodesById,
+      policy,
+      runAdmission,
+      runDraftSessionCommand,
+      setEdges,
+      setInspectorNode,
+      setNodes,
+      setSelectedNodes,
+    ]
   );
 
   return { handleCreateAuthoringNode };

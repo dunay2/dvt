@@ -13,12 +13,14 @@ const copyByLanguage = {
     title: 'Untitled model',
     name: 'Model name',
     addSource: 'Add source',
+    inputs: 'Model inputs',
     incorporate: 'Add to project',
   },
   es: {
     title: 'Modelo sin título',
     name: 'Nombre del modelo',
     addSource: 'Añadir fuente',
+    inputs: 'Entradas del modelo',
     incorporate: 'Incorporar al proyecto',
   },
 };
@@ -34,7 +36,7 @@ function CanvasFirstModelDraft({
   const copy = language.startsWith('es') ? copyByLanguage.es : copyByLanguage.en;
   const headingId = useId();
   const nameId = useId();
-  const { draft, rename, incorporate } = session;
+  const { draft, rename, incorporate, sources, retainImportedSources } = session;
   if (draft == null) return null;
   const name = draft.name.trim() || copy.title;
   return (
@@ -55,16 +57,30 @@ function CanvasFirstModelDraft({
           id={nameId}
           data-slot="canvas-first-model-name"
           value={draft.name}
+          disabled={draft.admittedId != null}
           placeholder={copy.title}
           onChange={(event) => rename(event.currentTarget.value)}
         />
+        {sources.length > 0 && (
+          <ul aria-label={copy.inputs} className={styles.inputs}>
+            {sources.map((source) => (
+              <li key={source.id}>{source.name}</li>
+            ))}
+          </ul>
+        )}
         <div className={styles.actions}>
           <Button
             type="button"
             size="sm"
-            disabled={openSourceImport == null}
+            disabled={openSourceImport == null || draft.admittedId != null}
             data-slot="canvas-first-model-add-source"
-            onClick={() => openSourceImport?.()}
+            onClick={() =>
+              openSourceImport?.({
+                intent: 'import-sources',
+                requireColumns: true,
+                onGraphSourcesImported: retainImportedSources,
+              })
+            }
           >
             <Database aria-hidden="true" />
             {copy.addSource}

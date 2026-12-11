@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 
 import {
   WorkspaceGraphAuthoringDraftSchema,
+  type CanvasAuthoringAuthorityBinding,
   type SourceObject,
   type WorkspaceGraphAuthoringDraft,
 } from '@dvt/contracts';
@@ -73,11 +74,7 @@ describe('GraphDraftWarehouseSourceImportStrategy', () => {
     const batchMutation = createBatchMutation();
     const strategy = createStrategy(draftStore, batchMutation);
 
-    const result = await strategy.execute(CONTEXT, {
-      schemaVersion: 'canvas-authoring-authority-binding.v1',
-      canvasId: 'orders-canvas',
-      authority: { kind: 'graph-draft' },
-    });
+    const result = await strategy.execute(CONTEXT, graphDraftBinding(CONTEXT));
 
     expect(batchMutation.apply).toHaveBeenCalledWith(
       SCOPE,
@@ -130,33 +127,12 @@ describe('GraphDraftWarehouseSourceImportStrategy', () => {
       },
     });
     const savedNode = vi.mocked(draftStore.save).mock.calls[0]?.[0].draft.nodes[0];
-    expect(savedNode?.id).toMatch(DVT_SOURCE_NODE_ID_PATTERN);
-    expect(savedNode?.id).not.toContain('warehouse');
-    expect(savedNode?.id).not.toContain('analytics');
-    expect(savedNode?.id).not.toContain('erp');
-    expect(savedNode?.id).not.toContain('orders');
-    if (result.outcome.kind !== 'graph-draft') throw new Error('Expected graph-draft outcome.');
-    expect(result.outcome.importedNodeIds).toEqual([savedNode?.id]);
-    expect(savedNode?.metadata).not.toHaveProperty('sourceObjectId');
-    expect(savedNode?.metadata).not.toHaveProperty('connectionType');
-    expect(savedNode?.metadata).not.toHaveProperty('credentialRef');
+    expectOpaqueSourceIdentity(savedNode);
+    expect(result.outcome).toMatchObject({ importedNodeIds: [savedNode?.id] });
   });
 
   it('rejects a missing Graph Draft before publishing files', async () => {
-    const draftStore = createDraftStore(null);
-    const batchMutation = createBatchMutation();
-    const strategy = createStrategy(draftStore, batchMutation);
-
-    await expect(
-      strategy.execute(CONTEXT, {
-        schemaVersion: 'canvas-authoring-authority-binding.v1',
-        canvasId: 'orders-canvas',
-        authority: { kind: 'graph-draft' },
-      })
-    ).rejects.toBeInstanceOf(WarehouseSourceImportCanvasNotFoundError);
-
-    expect(batchMutation.apply).not.toHaveBeenCalled();
-    expect(draftStore.save).not.toHaveBeenCalled();
+    await expectRejectedBeforeWrites(null, WarehouseSourceImportCanvasNotFoundError);
   });
 
   it.each(['new', 'registered'] as const)(
@@ -182,20 +158,17 @@ describe('GraphDraftWarehouseSourceImportStrategy', () => {
               ],
             };
 
-      const result = await strategy.execute(context, {
-        schemaVersion: 'canvas-authoring-authority-binding.v1',
-        canvasId: context.canvasId,
-        authority: { kind: 'graph-draft' },
-      });
+      const result = await strategy.execute(context, graphDraftBinding(context));
 
       const saved = vi.mocked(draftStore.save).mock.calls[0]![0].draft;
       expect(saved.nodeIds).toEqual(draft.nodeIds);
       expect(saved.nodePositions).toEqual(draft.nodePositions);
       expect(saved.edges).toEqual(draft.edges);
-      expect(saved.nodes.slice(0, draft.nodes.length)).toEqual(draft.nodes);
+      expect(saved.nodes.slice(0, draft.nodes.length)).toMatchObject(draft.nodes);
       expect(saved.canvases?.[0]?.nodeIds).toEqual(draft.nodeIds);
       expect(saved.canvases?.[0]?.nodePositions).toEqual(draft.nodePositions);
       const definition = selection === 'registered' ? saved.nodes[0]! : saved.nodes.at(-1)!;
+      expect(definition.metadata).toHaveProperty('columns', SOURCE_OBJECT.columns);
       expect(saved.nodes).toHaveLength(selection === 'registered' ? 3 : 4);
       expect(definition.sourceDefinitionId).toBeUndefined();
       expect(saved.nodeIds).not.toContain(definition.id);
@@ -205,34 +178,7 @@ describe('GraphDraftWarehouseSourceImportStrategy', () => {
   );
 
   it('recovers the persisted definition ID when replay includes several instances', async () => {
-    const persisted = createDraftWithSourceInstances();
-    const draftStore = createDraftStore(
-      createDraft('orders-canvas'),
-      {
-        kind: 'saved',
-        schemaVersion: 'workspace-graph-draft.v1',
-        revision: 'source-import-original-revision',
-        updatedAt: '2026-07-14T00:00:00.000Z',
-        deduplicated: true,
-      },
-      persisted
-    );
-    const batchMutation = createBatchMutation(true);
-
-    await expect(
-      createStrategy(draftStore, batchMutation).execute(CONTEXT, {
-        schemaVersion: 'canvas-authoring-authority-binding.v1',
-        canvasId: CONTEXT.canvasId,
-        authority: { kind: 'graph-draft' },
-      })
-    ).resolves.toMatchObject({
-      outcome: {
-        draftRevision: 'source-import-original-revision',
-        importedNodeIds: [persisted.nodes[0]!.id],
-      },
-    });
-    expect(draftStore.read).toHaveBeenCalledTimes(2);
-    expect(batchMutation.apply).toHaveBeenCalledTimes(1);
+    await expectRecoveredImport(createDraftWithSourceInstances());
   });
 
   it.each(['missing', 'chained', 'configuration-override', 'cross-canvas'] as const)(
@@ -257,11 +203,7 @@ describe('GraphDraftWarehouseSourceImportStrategy', () => {
       const batchMutation = createBatchMutation();
 
       await expect(
-        createStrategy(draftStore, batchMutation).execute(CONTEXT, {
-          schemaVersion: 'canvas-authoring-authority-binding.v1',
-          canvasId: CONTEXT.canvasId,
-          authority: { kind: 'graph-draft' },
-        })
+        createStrategy(draftStore, batchMutation).execute(CONTEXT, graphDraftBinding(CONTEXT))
       ).rejects.toBeInstanceOf(WarehouseSourceImportDraftConflictError);
 
       expect(batchMutation.apply).not.toHaveBeenCalled();
@@ -271,7 +213,7 @@ describe('GraphDraftWarehouseSourceImportStrategy', () => {
 
   it('keeps the same physical object distinct across two connections without binding-derived IDs', async () => {
     const existingNodeId = 'dvt_src_01991dc0-0000-7000-8000-000000000001';
-    const draftStore = createDraftStore(createDraftWithSourceNode('orders-canvas', existingNodeId));
+    const draftStore = createDraftStore(createDraftWithSourceNode(existingNodeId));
     const batchMutation = createBatchMutation();
     const strategy = createStrategy(draftStore, batchMutation);
     const secondConnectionContext: WarehouseSourceImportCommandContext = {
@@ -288,11 +230,7 @@ describe('GraphDraftWarehouseSourceImportStrategy', () => {
       })),
     };
 
-    await strategy.execute(secondConnectionContext, {
-      schemaVersion: 'canvas-authoring-authority-binding.v1',
-      canvasId: 'orders-canvas',
-      authority: { kind: 'graph-draft' },
-    });
+    await strategy.execute(secondConnectionContext, graphDraftBinding(secondConnectionContext));
 
     const savedNodes = vi.mocked(draftStore.save).mock.calls[0]?.[0].draft.nodes ?? [];
     expect(savedNodes).toHaveLength(2);
@@ -331,11 +269,7 @@ describe('GraphDraftWarehouseSourceImportStrategy', () => {
     const batchMutation = createBatchMutation();
     const strategy = createStrategy(draftStore, batchMutation);
 
-    await strategy.execute(context, {
-      schemaVersion: 'canvas-authoring-authority-binding.v1',
-      canvasId: 'orders-canvas',
-      authority: { kind: 'graph-draft' },
-    });
+    await strategy.execute(context, graphDraftBinding(context));
 
     const appliedMutation = vi.mocked(batchMutation.apply).mock.calls[0]?.[1];
     const yamlPaths = appliedMutation?.writes.map((write) => write.path).sort() ?? [];
@@ -371,11 +305,7 @@ describe('GraphDraftWarehouseSourceImportStrategy', () => {
     const batchMutation = createBatchMutation();
     const strategy = createStrategy(draftStore, batchMutation);
 
-    await strategy.execute(context, {
-      schemaVersion: 'canvas-authoring-authority-binding.v1',
-      canvasId: 'orders-canvas',
-      authority: { kind: 'graph-draft' },
-    });
+    await strategy.execute(context, graphDraftBinding(context));
 
     const graphSourceName = vi.mocked(draftStore.save).mock.calls[0]?.[0].draft.nodes[0]?.metadata
       ?.sourceName;
@@ -403,38 +333,19 @@ describe('GraphDraftWarehouseSourceImportStrategy', () => {
     const batchMutation = createBatchMutation();
     const strategy = createStrategy(draftStore, batchMutation);
 
-    await expect(
-      strategy.execute(CONTEXT, {
-        schemaVersion: 'canvas-authoring-authority-binding.v1',
-        canvasId: 'orders-canvas',
-        authority: { kind: 'graph-draft' },
-      })
-    ).rejects.toBeInstanceOf(WarehouseSourceImportDraftConflictError);
+    await expect(strategy.execute(CONTEXT, graphDraftBinding(CONTEXT))).rejects.toBeInstanceOf(
+      WarehouseSourceImportDraftConflictError
+    );
 
     expect(batchMutation.apply).not.toHaveBeenCalled();
     expect(draftStore.save).not.toHaveBeenCalled();
   });
 
   it('fails closed on legacy source binding metadata before publishing files', async () => {
-    const draftStore = createDraftStore(
-      createDraftWithLegacySourceNode(
-        'orders-canvas',
-        'dvt_src_01991dc0-0000-7000-8000-000000000004'
-      )
+    await expectRejectedBeforeWrites(
+      createDraftWithLegacySourceNode('dvt_src_01991dc0-0000-7000-8000-000000000004'),
+      WarehouseSourceImportDraftConflictError
     );
-    const batchMutation = createBatchMutation();
-    const strategy = createStrategy(draftStore, batchMutation);
-
-    await expect(
-      strategy.execute(CONTEXT, {
-        schemaVersion: 'canvas-authoring-authority-binding.v1',
-        canvasId: 'orders-canvas',
-        authority: { kind: 'graph-draft' },
-      })
-    ).rejects.toBeInstanceOf(WarehouseSourceImportDraftConflictError);
-
-    expect(batchMutation.apply).not.toHaveBeenCalled();
-    expect(draftStore.save).not.toHaveBeenCalled();
   });
 
   it('rolls back every YAML write when the graph draft compare-and-swap fails', async () => {
@@ -447,13 +358,9 @@ describe('GraphDraftWarehouseSourceImportStrategy', () => {
     const batchMutation = createBatchMutation();
     const strategy = createStrategy(draftStore, batchMutation);
 
-    await expect(
-      strategy.execute(CONTEXT, {
-        schemaVersion: 'canvas-authoring-authority-binding.v1',
-        canvasId: 'orders-canvas',
-        authority: { kind: 'graph-draft' },
-      })
-    ).rejects.toThrow('changed before the warehouse sources could be imported');
+    await expect(strategy.execute(CONTEXT, graphDraftBinding(CONTEXT))).rejects.toThrow(
+      'changed before the warehouse sources could be imported'
+    );
 
     expect(batchMutation.apply).toHaveBeenCalledTimes(2);
     expect(batchMutation.apply).toHaveBeenLastCalledWith(
@@ -467,18 +374,10 @@ describe('GraphDraftWarehouseSourceImportStrategy', () => {
   });
 
   it('rejects a missing target Canvas before publishing files', async () => {
-    const draftStore = createDraftStore(createDraft('existing-canvas'));
-    const batchMutation = createBatchMutation();
-    const strategy = createStrategy(draftStore, batchMutation);
-
-    await expect(
-      strategy.execute(CONTEXT, {
-        schemaVersion: 'canvas-authoring-authority-binding.v1',
-        canvasId: 'orders-canvas',
-        authority: { kind: 'graph-draft' },
-      })
-    ).rejects.toBeInstanceOf(WarehouseSourceImportCanvasNotFoundError);
-    expect(batchMutation.apply).not.toHaveBeenCalled();
+    await expectRejectedBeforeWrites(
+      createDraft('existing-canvas'),
+      WarehouseSourceImportCanvasNotFoundError
+    );
   });
 
   it('distinguishes idempotency reuse from a concurrent draft revision conflict', async () => {
@@ -488,13 +387,9 @@ describe('GraphDraftWarehouseSourceImportStrategy', () => {
     const batchMutation = createBatchMutation();
     const strategy = createStrategy(draftStore, batchMutation);
 
-    await expect(
-      strategy.execute(CONTEXT, {
-        schemaVersion: 'canvas-authoring-authority-binding.v1',
-        canvasId: 'orders-canvas',
-        authority: { kind: 'graph-draft' },
-      })
-    ).rejects.toBeInstanceOf(WarehouseSourceImportIdempotencyMismatchError);
+    await expect(strategy.execute(CONTEXT, graphDraftBinding(CONTEXT))).rejects.toBeInstanceOf(
+      WarehouseSourceImportIdempotencyMismatchError
+    );
     expect(batchMutation.apply).toHaveBeenCalledTimes(2);
   });
 
@@ -509,50 +404,18 @@ describe('GraphDraftWarehouseSourceImportStrategy', () => {
     const batchMutation = createBatchMutation(true);
     const strategy = createStrategy(draftStore, batchMutation);
 
-    await expect(
-      strategy.execute(CONTEXT, {
-        schemaVersion: 'canvas-authoring-authority-binding.v1',
-        canvasId: 'orders-canvas',
-        authority: { kind: 'graph-draft' },
-      })
-    ).rejects.toBeInstanceOf(WarehouseSourceImportDraftConflictError);
+    await expect(strategy.execute(CONTEXT, graphDraftBinding(CONTEXT))).rejects.toBeInstanceOf(
+      WarehouseSourceImportDraftConflictError
+    );
 
     expect(draftStore.read).toHaveBeenCalledTimes(2);
     expect(batchMutation.apply).toHaveBeenCalledTimes(1);
   });
 
   it('reports the persisted logical node identity for a deduplicated save', async () => {
-    const persistedNodeId = 'dvt_src_01991dc0-0000-7000-8000-000000000005';
-    const draftStore = createDraftStore(
-      createDraft('orders-canvas'),
-      {
-        kind: 'saved',
-        schemaVersion: 'workspace-graph-draft.v1',
-        revision: 'source-import-original-revision',
-        updatedAt: '2026-07-14T00:00:00.000Z',
-        deduplicated: true,
-      },
-      createDraftWithSourceNode('orders-canvas', persistedNodeId)
+    await expectRecoveredImport(
+      createDraftWithSourceNode('dvt_src_01991dc0-0000-7000-8000-000000000005')
     );
-    const batchMutation = createBatchMutation(true);
-    const strategy = createStrategy(draftStore, batchMutation);
-
-    await expect(
-      strategy.execute(CONTEXT, {
-        schemaVersion: 'canvas-authoring-authority-binding.v1',
-        canvasId: 'orders-canvas',
-        authority: { kind: 'graph-draft' },
-      })
-    ).resolves.toMatchObject({
-      outcome: {
-        kind: 'graph-draft',
-        draftRevision: 'source-import-original-revision',
-        importedNodeIds: [persistedNodeId],
-      },
-    });
-
-    expect(draftStore.read).toHaveBeenCalledTimes(2);
-    expect(batchMutation.apply).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -586,6 +449,65 @@ const CONTEXT: WarehouseSourceImportCommandContext = {
   addTests: false,
   addFreshness: false,
 };
+
+async function expectRejectedBeforeWrites(
+  draft: WorkspaceGraphAuthoringDraft | null,
+  error:
+    typeof WarehouseSourceImportCanvasNotFoundError | typeof WarehouseSourceImportDraftConflictError
+): Promise<void> {
+  const draftStore = createDraftStore(draft);
+  const batchMutation = createBatchMutation();
+  const strategy = createStrategy(draftStore, batchMutation);
+  await expect(strategy.execute(CONTEXT, graphDraftBinding(CONTEXT))).rejects.toBeInstanceOf(error);
+  expect(batchMutation.apply).not.toHaveBeenCalled();
+  expect(draftStore.save).not.toHaveBeenCalled();
+}
+
+async function expectRecoveredImport(persisted: WorkspaceGraphAuthoringDraft): Promise<void> {
+  const revision = 'source-import-original-revision';
+  const draftStore = createDraftStore(
+    createDraft(CONTEXT.canvasId),
+    {
+      kind: 'saved',
+      schemaVersion: 'workspace-graph-draft.v1',
+      revision,
+      updatedAt: '2026-07-14T00:00:00.000Z',
+      deduplicated: true,
+    },
+    persisted
+  );
+  const batchMutation = createBatchMutation(true);
+  const result = await createStrategy(draftStore, batchMutation).execute(
+    CONTEXT,
+    graphDraftBinding(CONTEXT)
+  );
+  expect(result.outcome).toMatchObject({
+    kind: 'graph-draft',
+    draftRevision: revision,
+    importedNodeIds: [persisted.nodes[0]!.id],
+  });
+  expect(draftStore.read).toHaveBeenCalledTimes(2);
+  expect(batchMutation.apply).toHaveBeenCalledTimes(1);
+}
+
+function expectOpaqueSourceIdentity(
+  savedNode: WorkspaceGraphAuthoringDraft['nodes'][number] | undefined
+): void {
+  expect(savedNode?.id).toMatch(DVT_SOURCE_NODE_ID_PATTERN);
+  expect(savedNode?.id).not.toMatch(/warehouse|analytics|erp|orders/u);
+  for (const key of ['sourceObjectId', 'connectionType', 'credentialRef'])
+    expect(savedNode?.metadata).not.toHaveProperty(key);
+}
+
+function graphDraftBinding(
+  context: WarehouseSourceImportCommandContext
+): CanvasAuthoringAuthorityBinding {
+  return {
+    schemaVersion: 'canvas-authoring-authority-binding.v1',
+    canvasId: context.canvasId,
+    authority: { kind: 'graph-draft' },
+  } as const;
+}
 
 function createStrategy(
   draftStore: IWorkspaceGraphDraftStore,
@@ -682,8 +604,8 @@ function createDraft(canvasId: string): WorkspaceGraphAuthoringDraft {
   };
 }
 
-function createDraftWithSourceNode(canvasId: string, nodeId: string): WorkspaceGraphAuthoringDraft {
-  return createDraftWithSourceNodes(canvasId, [
+function createDraftWithSourceNode(nodeId: string): WorkspaceGraphAuthoringDraft {
+  return createDraftWithSourceNodes(CONTEXT.canvasId, [
     {
       nodeId,
       connectionId: 'warehouse-prod',
@@ -693,10 +615,7 @@ function createDraftWithSourceNode(canvasId: string, nodeId: string): WorkspaceG
 }
 
 function createDraftWithSourceInstances(): WorkspaceGraphAuthoringDraft {
-  const draft = createDraftWithSourceNode(
-    'orders-canvas',
-    'dvt_src_01991dc0-0000-7000-8000-000000000006'
-  );
+  const draft = createDraftWithSourceNode('dvt_src_01991dc0-0000-7000-8000-000000000006');
   const definition = draft.nodes[0]!;
   const nodes = [
     definition,
@@ -774,11 +693,8 @@ function createDraftWithSourceNodes(
   };
 }
 
-function createDraftWithLegacySourceNode(
-  canvasId: string,
-  nodeId: string
-): WorkspaceGraphAuthoringDraft {
-  const draft = createDraftWithSourceNode(canvasId, nodeId);
+function createDraftWithLegacySourceNode(nodeId: string): WorkspaceGraphAuthoringDraft {
+  const draft = createDraftWithSourceNode(nodeId);
   const nodes = draft.nodes.map((node) => ({
     ...node,
     metadata: { sourceObjectId: SOURCE_OBJECT.objectId },

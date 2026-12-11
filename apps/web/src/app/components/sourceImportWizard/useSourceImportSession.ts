@@ -93,6 +93,8 @@ function initializeSourceImportSession(
   const defaults = applySourceImportOptionDefaults(initialState, options);
   if (entry.intent === 'manage-connections' && entry.createOnOpen)
     return { ...defaults, createConnectionFormOpen: true };
+  if (entry.intent === 'import-sources' && entry.requireColumns)
+    return initializeSourceImportEntry({ ...defaults, includeColumns: true }, entry);
   return initializeSourceImportEntry(defaults, entry);
 }
 

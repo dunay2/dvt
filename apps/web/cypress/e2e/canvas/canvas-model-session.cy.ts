@@ -1,7 +1,12 @@
 import { canvasModelWorkspaceTabIds } from '../../../src/app/views/canvas/canvasWorkspaceTabs';
-import { stubStatefulCanvasDraftAuthoring } from '../../support/canvasDraftAuthoring';
 import { getE2eApiCalls, installE2eApiFetchStub, stubE2eJsonApi } from '../../support/e2eApiStub';
 import { registerEmptyModelDeletionJourney } from '../../support/emptyModelDeletion';
+import {
+  assertImportedModelSaved,
+  assertPrivateFirstModel,
+  importFirstModelSource,
+  stubFirstModelSourceImport,
+} from '../../support/firstModelSourceImport';
 import {
   connectWorkbenchProducer,
   stageWorkbenchUnary,
@@ -37,13 +42,13 @@ describe('model-session', () => {
   afterEach(() => {
     // A failed assertion must not leave this test's dirty Model blocking the next navigation.
     const discard = '[data-slot="canvas-draft-discard"]';
-    const model = '[data-slot="canvas-model-editor"]';
+    const model = '[data-slot="canvas-model-editor"]:visible';
     cy.get('body').then(($body) => {
       if ($body.find(discard).length > 0) {
         cy.get(discard).should('be.enabled').click();
         cy.get(model).should('not.exist');
       } else if ($body.find(model).length > 0) {
-        cy.get('[data-slot="canvas-model-tab-close"]').click();
+        cy.get(canvasNavigation).click();
         cy.get('body')
           .should(($current) => {
             expect($current.find(model).length === 0 || $current.find(discard).length > 0).to.equal(
@@ -76,9 +81,8 @@ describe('model-session', () => {
       defaultWorkspace: E2E_PROJECT_WORKSPACE,
       availableWorkspaces: [E2E_PROJECT_WORKSPACE],
     });
-    stubStatefulCanvasDraftAuthoring({ emptyCanvas: true });
+    stubFirstModelSourceImport();
     stubE2eJsonApi('GET', '/workspace/files', []);
-    stubE2eJsonApi('GET', '/workspace/warehouse/connections', []);
     visitWorkbenchCanvas('es');
 
     const count = '[data-slot="canvas-explorer-model-count"]:visible';
@@ -96,16 +100,29 @@ describe('model-session', () => {
     enterSemantic();
     cy.get(title).should('have.value', 'Ventas provisionales');
     cy.contains(draft + ' button', 'Añadir fuente').click();
-    cy.get('[role="dialog"]').should('be.visible');
-    cy.get('button[aria-label="Cerrar importación de orígenes"]').click();
+    importFirstModelSource();
+    cy.contains(draft + ' li', 'staged_sales_lines').should('be.visible');
+    cy.get(canvasNavigation).click();
+    cy.get(count).should('have.text', '0');
+    enterSemantic();
+    cy.contains(draft + ' li', 'staged_sales_lines').should('be.visible');
     cy.get(title).should('have.value', 'Ventas provisionales');
-    cy.then(() => expect(getE2eApiCalls('/workspace/graph/draft', 'PUT')).to.have.length(0));
+    assertPrivateFirstModel();
     cy.contains(draft + ' button', 'Incorporar al proyecto').click();
     cy.get('[data-slot="canvas-model-editor"]:visible')
       .should('have.attr', 'aria-label')
       .and('include', 'Ventas provisionales');
+    assertImportedModelSaved();
     cy.get(canvasNavigation).click();
     cy.get(count).should('have.text', '1');
+    cy.on('window:before:load', installE2eApiFetchStub);
+    cy.reload();
+    enterSemantic();
+    cy.contains('[data-slot="canvas-model-inputs"] button', 'staged_sales_lines').should(
+      'be.visible'
+    );
+    cy.get(canvasNavigation).click();
+    cy.contains('.react-flow__node', 'staged_sales_lines').should('contain.text', 'Columnas (18)');
   });
 
   it('opens the first Model and restores the last chosen Model after route exit and reload', () => {
@@ -151,9 +168,19 @@ describe('model-session', () => {
     cy.reload();
     enterSemantic();
     assertModel('orphan-transform-1', 'Orphan transform');
-    cy.get('[data-slot="canvas-model-editor"]:visible [data-slot="canvas-explorer-models"]').should(
-      'not.exist'
-    );
+    const models = '[data-slot="canvas-model-editor"]:visible [data-slot="canvas-explorer-models"]';
+    cy.get(models)
+      .find('[data-element-id="orphan-transform-1"]')
+      .should('have.attr', 'aria-pressed', 'true');
+    const search =
+      '[data-slot="canvas-model-editor"]:visible [data-slot="canvas-explorer-catalogue-search"]';
+    cy.get(search).type('Transform 1');
+    cy.get(models).find('[data-element-id="orphan-transform-1"]').should('not.exist');
+    cy.get(models).find('[data-element-id="dvt-transform-1"]').click();
+    assertModel('dvt-transform-1', 'Transform 1');
+    cy.get(search).clear();
+    cy.get(models).find('[data-element-id="orphan-transform-1"]').click();
+    assertModel('orphan-transform-1', 'Orphan transform');
     cy.get('[data-slot="canvas-workspace-tab"]').click();
     cy.get('[data-slot="shell-model-semantic-command"]').should(
       'have.attr',

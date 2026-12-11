@@ -13,6 +13,7 @@ import { useWorkspaceDbtProjectContext } from '../code/useWorkspaceDbtProjectCon
 import type { CanvasDbtModelPublication } from './canvasDbtModelCompositionDiscovery';
 import { CanvasModelContextPicker } from './CanvasModelContextPicker';
 import type { CanvasExplorerCatalogPresentation } from './explorer/CanvasExplorer.types';
+import type { CanvasExplorerItem } from './explorer/canvasExplorerItems';
 import { useCanvasDbtOutputObserver } from './useCanvasDbtOutputObserver';
 
 export type CanvasModelBrowserPresentation = Readonly<{
@@ -21,6 +22,7 @@ export type CanvasModelBrowserPresentation = Readonly<{
   onSelect: CanvasInspectorCommand;
   onManageConnections?: () => void;
   cataloguePresentation: CanvasExplorerCatalogPresentation;
+  models?: readonly CanvasExplorerItem[];
   fileModels?: CanvasDbtModelPublication;
 }>;
 export const CanvasModelBrowser = createContext<CanvasModelBrowserPresentation | null>(null);
@@ -31,13 +33,18 @@ export function useCanvasModelBrowserPresentation(): CanvasModelBrowserPresentat
 export function CanvasModelBrowserProvider({
   navigation,
   selectedId,
+  modelCatalogue,
   active,
   projectRoot,
   onManageConnections,
   children,
 }: Readonly<{
-  navigation: Omit<ReturnType<typeof useCanvasModelBrowser>, 'firstModelDraftVisible'>;
+  navigation: Omit<
+    ReturnType<typeof useCanvasModelBrowser>,
+    'firstModelDraftVisible' | 'modelCatalogue'
+  >;
   selectedId?: string;
+  modelCatalogue?: readonly CanvasExplorerItem[];
   active: boolean;
   projectRoot?: string;
   onManageConnections?: () => void;
@@ -57,6 +64,7 @@ export function CanvasModelBrowserProvider({
       mode,
       onSelect,
       cataloguePresentation,
+      models: modelCatalogue?.map((item) => ({ ...item, selected: item.id === selectedId })),
       onManageConnections,
       fileModels: { projection, refresh, observeOutput },
     }),
@@ -65,6 +73,8 @@ export function CanvasModelBrowserProvider({
       mode,
       onSelect,
       cataloguePresentation,
+      modelCatalogue,
+      selectedId,
       onManageConnections,
       projection,
       refresh,

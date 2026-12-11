@@ -31,6 +31,7 @@ export type SourceImportWizardEntry =
   | Readonly<{
       intent: 'import-sources';
       initialSelection?: SourceImportInitialSelection | null;
+      requireColumns?: boolean;
     }>;
 
 export type SourceImportInitialSelection =

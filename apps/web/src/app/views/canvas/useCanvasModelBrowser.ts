@@ -241,6 +241,7 @@ export function useCanvasModelBrowser({
   };
   return {
     scopeKey: model.scopeKey,
+    modelCatalogue: catalogue.filter((item) => model.modelIds.has(item.id)),
     onBrowse,
     cataloguePresentation,
     mode,

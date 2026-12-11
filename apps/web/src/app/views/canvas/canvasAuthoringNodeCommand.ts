@@ -14,6 +14,7 @@ export type CanvasAuthoringNodeSeed = Readonly<{
   namePrefix?: string;
   tags?: readonly string[];
   metadata?: Record<string, unknown>;
+  sourceDefinitionIds?: readonly string[];
 }>;
 
 type CanvasAuthoringNodePosition = Readonly<{
