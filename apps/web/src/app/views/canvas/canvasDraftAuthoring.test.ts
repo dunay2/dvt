@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildCanvasAuthoringDraft,
   canPersistWorkspaceGraphAuthoringDraft,
+  projectCanonicalNodeToAuthoringNode,
   serializeCanvasDraftAuthoringBaselineSignature,
   serializeCanvasDraftAuthoringSignature,
 } from './canvasDraftAuthoring';
@@ -193,6 +194,22 @@ describe('canvasDraftAuthoring', () => {
     const hydrated = normalizeProjectCanvasDraft({ ...draft, nodes: toCanonicalNodes(draft) });
     expect(serializeCanvasDraftAuthoringSignature(hydrated)).toBe(
       serializeCanvasDraftAuthoringSignature(draft)
+    );
+  });
+
+  it('keeps the acknowledged signature when authoring omits empty node metadata', () => {
+    const draft = buildAuthoringDraft();
+    const nodes = toCanonicalNodes(draft).map((node) =>
+      node.id === 'transform-node' ? { ...node, metadata: {} } : node
+    );
+    const acknowledged = normalizeProjectCanvasDraft({ ...draft, nodes });
+    const projected = normalizeProjectCanvasDraft({
+      ...acknowledged,
+      nodes: nodes.map(projectCanonicalNodeToAuthoringNode),
+    });
+
+    expect(serializeCanvasDraftAuthoringSignature(projected)).toBe(
+      serializeCanvasDraftAuthoringSignature(acknowledged)
     );
   });
 

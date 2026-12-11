@@ -3,10 +3,12 @@ import { stubStatefulCanvasDraftAuthoring } from '../canvasDraftAuthoring';
 import { stubE2eJsonApi } from '../e2eApiStub';
 import { E2E_PROJECT_WORKSPACE, stubShellBootstrapApis } from '../workspaceSession';
 
-import { setWorkbenchInputsOpen } from './navigation';
+import { revealWorkbenchCard, setWorkbenchInputsOpen } from './navigation';
 
 export function confirmPendingJoinFieldPair(join: string, key: string): void {
-  cy.get(join).find('[data-slot="canvas-relational-join-diagnostic"]').should('be.visible').click();
+  cy.get(join).find('[data-slot="canvas-relational-join-diagnostic"]').as('pendingJoinDiagnostic');
+  revealWorkbenchCard('@pendingJoinDiagnostic');
+  cy.get('@pendingJoinDiagnostic').click();
   cy.get('[data-slot="canvas-staged-operation-reconfigure"]').click();
   cy.get('[data-slot="canvas-pending-join-compare-columns"]').click();
   cy.get('[data-slot="join-pair-left"]').contains('button', key).click();

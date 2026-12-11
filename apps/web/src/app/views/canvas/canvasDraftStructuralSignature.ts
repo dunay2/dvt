@@ -4,7 +4,10 @@
  */
 import type { WorkspaceGraphAuthoringDraft } from '@dvt/contracts';
 
-import { toCanvasAuthoringSerializableValue } from './canvasAuthoringMetadata';
+import {
+  toCanvasAuthoringMetadata,
+  toCanvasAuthoringSerializableValue,
+} from './canvasAuthoringMetadata';
 
 function compareAuthoringEdges(
   left: WorkspaceGraphAuthoringDraft['edges'][number],
@@ -38,10 +41,14 @@ function structuralWorkspace(
   return {
     canvas: workspace.canvas,
     nodeIds: workspace.nodeIds,
-    nodes: [...workspace.nodes].sort(compareAuthoringNodes).map((node) => ({
-      ...node,
-      kind: toWorkspaceGraphAuthoringNodeKind(node),
-    })),
+    nodes: [...workspace.nodes].sort(compareAuthoringNodes).map(({ metadata, ...node }) => {
+      const authoringMetadata = toCanvasAuthoringMetadata(metadata);
+      return {
+        ...node,
+        kind: toWorkspaceGraphAuthoringNodeKind(node),
+        ...(authoringMetadata === undefined ? {} : { metadata: authoringMetadata }),
+      };
+    }),
     edges: [...workspace.edges].sort(compareAuthoringEdges),
   };
 }
