@@ -16,8 +16,10 @@ export function SqlWorksheetOutputPanel({
   copy,
   locale,
   inlineExecutionError,
+  showExecutionDetails,
   onClose,
-}: ResultProps & Readonly<{ locale: string; onClose: () => void }>): JSX.Element {
+}: ResultProps &
+  Readonly<{ locale: string; showExecutionDetails: boolean; onClose: () => void }>): JSX.Element {
   return (
     <div
       data-slot="sql-worksheet-output"
@@ -28,7 +30,7 @@ export function SqlWorksheetOutputPanel({
       <div className={styles.panelHeader}>
         <span className={styles.resultsHeading}>{copy.results}</span>
         <div className={styles.panelActions}>
-          {state.execution == null ? null : (
+          {showExecutionDetails && state.execution != null ? (
             <SqlWorksheetExecutionDetails
               key={state.execution.executionId}
               execution={state.execution}
@@ -36,7 +38,7 @@ export function SqlWorksheetOutputPanel({
               copy={copy}
               locale={locale}
             />
-          )}
+          ) : null}
           <Button
             className={styles.iconControl}
             variant="ghost"

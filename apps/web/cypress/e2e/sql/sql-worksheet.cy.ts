@@ -107,6 +107,7 @@ function viewExecutionMetrics(): void {
   openWorksheetTab('Metrics');
   const panel = '[data-slot="sql-worksheet-output"][data-panel="metrics"]';
   cy.get(editor).should('not.exist');
+  cy.get('[role="dialog"][aria-label="Execution details"]').should('not.exist');
   cy.get(panel).find('dl').should('contain.text', 'Median duration (completed)125 ms');
   cy.get(panel)
     .find('ol')
@@ -241,6 +242,8 @@ function recoverHistory(original: HTMLElement): void {
   pressNativeKey('Home');
   insertNativeSql('/* Draft only */ ');
   assertEditorContains('/* Draft only */ /* History note */');
+  cy.get('button[aria-label="Execution details"]:visible').click();
+  cy.get('[role="dialog"][aria-label="Execution details"]').should('be.visible');
   viewExecutionMetrics();
   inspectHistory();
   openHistoryExecution();

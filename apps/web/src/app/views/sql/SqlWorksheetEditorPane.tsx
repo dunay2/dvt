@@ -35,9 +35,10 @@ function SqlWorksheetEditorFeedback({
   scope,
   scopeKey,
   workspace,
+  visible,
   references,
   results,
-}: Pick<Props, 'scope' | 'scopeKey' | 'workspace'> &
+}: Pick<Props, 'scope' | 'scopeKey' | 'workspace' | 'visible'> &
   Readonly<{
     references: ReturnType<typeof useSqlWorksheetReferences>;
     results: Readonly<{ open: boolean; close: () => void }>;
@@ -66,6 +67,7 @@ function SqlWorksheetEditorFeedback({
           inlineExecutionError={selectHelp?.rejected}
           copy={copy}
           locale={locale}
+          showExecutionDetails={visible}
           onClose={results.close}
         />
       ) : null}
@@ -172,6 +174,7 @@ export function SqlWorksheetEditorPane({
         scope={scope}
         scopeKey={scopeKey}
         workspace={workspace}
+        visible={visible}
         references={references}
         results={{ open: resultsOpen, close: () => setResultsOpen(false) }}
       />
