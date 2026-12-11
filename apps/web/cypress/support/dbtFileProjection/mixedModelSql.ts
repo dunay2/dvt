@@ -8,6 +8,7 @@ import {
   type ModelSqlCompilationResponse,
   type WorkspaceGraphDraftReadSuccess,
 } from '@dvt/contracts';
+import type { Interception } from 'cypress/types/net-stubbing';
 
 import { seedLiveSelectedClosureDraft } from '../liveCanvasDraftAuthoring';
 import {
@@ -194,6 +195,16 @@ function generateMixedModel(): Cypress.Chainable<
   });
 }
 
+function waitForEditedSqlContext(semanticSha: string): void {
+  cy.get<Interception[]>('@mixedSqlContext.all', { timeout: 60_000 }).should((requests) => {
+    const refreshed = requests.some(({ response }) => {
+      const context = ModelSqlContextResponseSchema.safeParse(response?.body);
+      return context.success && context.data.semanticPlanSha256 === semanticSha;
+    });
+    expect(refreshed, 'SQL context for the applied semantic revision').to.equal(true);
+  });
+}
+
 export function regenerateMixedModel(evidence: MixedModelEvidence): void {
   const target = `**/workspace/graph/canvases/main-canvas/transforms/${MIXED_MODEL_ID}`;
   cy.intercept('GET', `${target}/sql-context?*`).as('mixedSqlContext');
@@ -229,9 +240,11 @@ function regenerateMixedModelSql(evidence: MixedModelEvidence, seed: string): vo
     `${sqlPanel} .monaco-editor`,
     `${seed.trimEnd().replace(/;$/, '')}\nLIMIT 1`
   );
-  generateMixedModel()
-    .its('semanticDocument.semanticPlan.sha256')
-    .should('not.equal', evidence.semanticPlanSha256);
+  generateMixedModel().then(({ semanticDocument }) => {
+    const editedSha = semanticDocument.semanticPlan.sha256;
+    expect(editedSha).not.to.equal(evidence.semanticPlanSha256);
+    waitForEditedSqlContext(editedSha);
+  });
   cy.contains(`${sqlPanel} button`, 'Generate Model').should('be.enabled');
   assertModelDraftIsDurable();
   readMixedDraft().its('body.record.revision').should('not.equal', evidence.draftRevision);
