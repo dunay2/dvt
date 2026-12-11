@@ -31,11 +31,14 @@ editor buffer. A rejected or unacknowledged save keeps the confirmation flow.
 The Canvas operational drawer presents SQL, History and Metrics alongside the
 route's existing data tabs. Executing a query keeps SQL selected and shows the
 rows or error below its editor, using the shared workspace SQL port and data
-grid. The console owns its draft and transient results for the active workspace
-scope while the Canvas is mounted. Changing drawer tabs keeps the opened editor
-mounted. Restoring SQL from History or Metrics returns to the console. The
-independent `/sql` laboratory owns its own draft and provides the explorer,
-files and explicit Model conversion actions.
+grid. The browser tab retains separate SQL drafts for the console and the
+independent `/sql` laboratory in the authorized workspace. Changing routes
+preserves the drafts, and changing the signed-in principal clears them.
+Execution results remain transient. Opening a console draft in the laboratory
+asks before replacing a different worksheet query. Restoring SQL from History
+or Metrics returns to the console. The laboratory provides the explorer,
+files and explicit Model conversion actions. A confirmed connection created
+from the laboratory returns to the same draft with that connection selected.
 
 Dragging a published Canvas or dbt model from the Canvas Explorer into the
 lower SQL editor transfers its identity and workspace scope. The existing

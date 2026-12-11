@@ -3,6 +3,8 @@ import { ConnectionStep } from './ConnectionStep';
 import { resolveSourceImportFailureMessage, useSourceImportLocalization } from './copy';
 import { buildSourceImportFailure } from './types';
 import type { WarehouseConnectionEditor } from './useWarehouseConnectionEditor';
+import { ConnectionDiscardPrompt, useConnectionDiscardPrompt } from './ConnectionDiscardPrompt';
+import { connectionEditStatus } from './connectionEditStatus';
 
 export function WarehouseConnectionControls({
   controller,
@@ -10,6 +12,8 @@ export function WarehouseConnectionControls({
 }: Readonly<{ controller: WarehouseConnectionEditor; title?: string }>): JSX.Element {
   const { copy } = useSourceImportLocalization();
   const { state } = controller;
+  const discardPrompt = useConnectionDiscardPrompt();
+  const editor = connectionEditStatus(controller);
   const testState = controller.connectionTest.model;
   const connectionError = resolveSourceImportFailureMessage(
     copy,
@@ -50,10 +54,14 @@ export function WarehouseConnectionControls({
         renameConnectionSucceeded={state.renameConnectionSucceeded}
         onSelectConnection={controller.setSelectedConnection}
         onOpenCreateConnectionForm={controller.openCreateConnectionForm}
-        onCancelCreateConnectionForm={controller.cancelCreateConnectionForm}
+        onCancelCreateConnectionForm={() =>
+          discardPrompt.request(controller.cancelCreateConnectionForm, editor.dirtyCreate)
+        }
         onCreateConnectionFormChange={controller.setCreateConnectionFormField}
         onOpenRenameConnectionForm={controller.openRenameConnectionForm}
-        onCancelRenameConnectionForm={controller.cancelRenameConnectionForm}
+        onCancelRenameConnectionForm={() =>
+          discardPrompt.request(controller.cancelRenameConnectionForm, editor.dirtyRename)
+        }
         onRenameConnectionNameChange={controller.setRenameConnectionName}
         onCreateConnection={() => {
           void controller.handleCreateConnection();
@@ -65,6 +73,9 @@ export function WarehouseConnectionControls({
           void controller.handleRenameConnection();
         }}
       />
+      {discardPrompt.discard && (
+        <ConnectionDiscardPrompt discard={discardPrompt.discard} cancel={discardPrompt.cancel} />
+      )}
     </div>
   );
 }

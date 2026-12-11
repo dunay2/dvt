@@ -74,7 +74,13 @@ export function warehouseConnectionCommands(
   port: IWarehouseSourceImportPort,
   copy: SourceImportWizardCopy,
   selected: WarehouseConnection | undefined,
-  onRenamed?: Command['accepted']
+  {
+    onRenamed,
+    onCreated,
+  }: Readonly<{
+    onRenamed?: Command['accepted'];
+    onCreated?: Command['accepted'];
+  }>
 ) {
   const { patch, state, currentEntry } = session;
   async function handleCreateConnection() {
@@ -91,6 +97,7 @@ export function warehouseConnectionCommands(
     patch({ isCreatingConnection: true, createConnectionError: null, loadError: null });
     await runCommand(session, copy, {
       kind: 'create-connection',
+      accepted: onCreated,
       issue: () => port.createWarehouseConnection(input),
       commit: (connection) =>
         patch({

@@ -4,6 +4,7 @@ import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { WORKSPACE_SQL_MAX_LENGTH } from '@dvt/contracts';
 import type { ISqlWorksheetPort } from '../../ports/sqlWorksheet';
 import { SqlWorksheetQueryError } from '../../ports/sqlWorksheet';
+import type { SqlWorksheetDraftFields } from './sqlWorksheetDraftStore';
 import {
   SQL_WORKSHEET_HISTORY_PAGE_SIZE,
   type SqlWorksheetConnection,
@@ -23,6 +24,7 @@ type WorksheetArgs = Readonly<{
   canViewHistory: boolean;
   readsHistory: boolean;
   connections: readonly SqlWorksheetConnection[];
+  initialDraft?: SqlWorksheetDraftFields;
 }>;
 
 type RequestArgs = WorksheetArgs &
@@ -107,7 +109,11 @@ function useSqlWorksheetRequests(args: RequestArgs) {
 }
 
 export function useSqlWorksheet(args: WorksheetArgs) {
-  const [state, dispatch] = useReducer(reduceSqlWorksheetState, undefined, createSqlWorksheetState);
+  const [state, dispatch] = useReducer(
+    reduceSqlWorksheetState,
+    args.initialDraft,
+    createSqlWorksheetState
+  );
   const client = useQueryClient();
   const historyKey = useMemo(
     () => ['workspace-sql-history', args.scopeKey] as const,

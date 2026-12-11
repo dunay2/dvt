@@ -9,6 +9,11 @@ import { SourceImportSectionTabs } from './sourceImportWizard/SourceImportSectio
 import { WizardStepContent } from './sourceImportWizard/WizardStepContent';
 import { SourceImportWizardFrame } from './sourceImportWizard/SourceImportWizardFrame';
 import { SourceImportCatalogRecovery } from './sourceImportWizard/SourceImportCatalogRecovery';
+import {
+  ConnectionDiscardPrompt,
+  useConnectionDiscardPrompt,
+} from './sourceImportWizard/ConnectionDiscardPrompt';
+import { connectionEditStatus } from './sourceImportWizard/connectionEditStatus';
 
 export default function SourceImportWizard({
   open,
@@ -37,31 +42,42 @@ export default function SourceImportWizard({
   });
   const { state } = controller;
   const isResultStep = state.currentStep === 'result';
+  const discardPrompt = useConnectionDiscardPrompt();
+  const editor = connectionEditStatus(controller);
+  const close = () => {
+    if (!editor.busy) discardPrompt.request(onClose, editor.dirtyCreate || editor.dirtyRename);
+  };
 
   return (
-    <SourceImportWizardFrame
-      open={open}
-      entryIntent={entry?.intent}
-      activeContentId={isResultStep ? 'result' : controller.activeSection}
-      isResultStep={isResultStep}
-      isProcessing={state.isProcessing}
-      canImport={controller.canImport}
-      selectedCount={controller.selectedCount}
-      preventCloseOnEscape={state.renameConnectionFormOpen}
-      onClose={onClose}
-      onRestoreFocus={onRestoreFocus}
-      onDone={controller.handleComplete}
-      onImport={() => void controller.handleImport()}
-      sections={
-        <SourceImportSectionTabs
-          activeSection={controller.activeSection}
-          canEnterSection={controller.canEnterSection}
-          onSectionChange={controller.setCurrentSection}
-        />
-      }
-    >
-      <SourceImportCatalogRecovery binding={controller.catalogueRecovery} />
-      <WizardStepContent controller={controller} />
-    </SourceImportWizardFrame>
+    <>
+      <SourceImportWizardFrame
+        open={open}
+        entryIntent={entry?.intent}
+        activeContentId={isResultStep ? 'result' : controller.activeSection}
+        isResultStep={isResultStep}
+        isProcessing={state.isProcessing}
+        canImport={controller.canImport}
+        selectedCount={controller.selectedCount}
+        editingConnection={editor.editing}
+        preventCloseOnEscape={state.renameConnectionFormOpen}
+        onClose={close}
+        onRestoreFocus={onRestoreFocus}
+        onDone={controller.handleComplete}
+        onImport={() => void controller.handleImport()}
+        sections={
+          <SourceImportSectionTabs
+            activeSection={controller.activeSection}
+            canEnterSection={controller.canEnterSection}
+            onSectionChange={controller.setCurrentSection}
+          />
+        }
+      >
+        <SourceImportCatalogRecovery binding={controller.catalogueRecovery} />
+        <WizardStepContent controller={controller} />
+      </SourceImportWizardFrame>
+      {open && discardPrompt.discard && (
+        <ConnectionDiscardPrompt discard={discardPrompt.discard} cancel={discardPrompt.cancel} />
+      )}
+    </>
   );
 }

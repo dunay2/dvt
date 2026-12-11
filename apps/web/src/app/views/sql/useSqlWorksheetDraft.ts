@@ -1,0 +1,36 @@
+/** Bind the retained buffer to the current editor and publish committed edits before navigation. */
+import { useLayoutEffect, useState } from 'react';
+import {
+  getSqlWorksheetDraft,
+  retainSqlWorksheetDraft,
+  type SqlDraftSurface,
+  type SqlWorksheetDraftFields,
+} from './sqlWorksheetDraftStore';
+
+export function useSqlWorksheetDraft(
+  scopeKey: string,
+  surface: SqlDraftSurface,
+  principalId: string | null,
+  { sql, connectionId, limit, insertions }: SqlWorksheetDraftFields
+): number | undefined {
+  const [savedAt, setSavedAt] = useState<number>();
+  useLayoutEffect(() => {
+    const address = { scopeKey, surface };
+    const fields = { sql, connectionId, limit, insertions };
+    setSavedAt(retainSqlWorksheetDraft(address, principalId, fields));
+  }, [scopeKey, surface, principalId, sql, connectionId, limit, insertions]);
+  return sql.trim() ? savedAt : undefined;
+}
+
+export function transferSqlWorksheetDraft(
+  scopeKey: string,
+  principalId: string | null,
+  fields: SqlWorksheetDraftFields,
+  confirmReplacement: () => boolean
+): boolean {
+  const destination = { scopeKey, surface: 'worksheet' } as const;
+  const previousSql = getSqlWorksheetDraft(destination)?.fields.sql;
+  const needsConfirmation = Boolean(previousSql) && previousSql !== fields.sql;
+  if (needsConfirmation && !confirmReplacement()) return false;
+  return retainSqlWorksheetDraft(destination, principalId, fields) != null;
+}

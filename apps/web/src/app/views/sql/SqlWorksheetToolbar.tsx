@@ -19,6 +19,7 @@ export type SqlWorksheetToolbarProps = Readonly<{
   onRun: () => void;
   explorerOpen?: boolean;
   onToggleExplorer?: () => void;
+  connectionAction?: ReactNode;
   actions?: ReactNode;
 }>;
 
@@ -107,6 +108,7 @@ export function SqlWorksheetToolbar(props: SqlWorksheetToolbarProps): JSX.Elemen
           </Tooltip>
         )}
         <SqlWorksheetConnectionPicker {...props} needsConnection={needsConnection} />
+        {props.connectionAction}
         <label className={styles.toolbarField}>
           <span>{copy.rows}</span>
           <input

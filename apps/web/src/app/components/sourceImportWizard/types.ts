@@ -27,7 +27,7 @@ export interface SourceImportWizardProps {
 }
 
 export type SourceImportWizardEntry =
-  | Readonly<{ intent: 'manage-connections' }>
+  | Readonly<{ intent: 'manage-connections'; createOnOpen?: boolean }>
   | Readonly<{
       intent: 'import-sources';
       initialSelection?: SourceImportInitialSelection | null;

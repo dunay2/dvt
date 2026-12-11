@@ -59,7 +59,15 @@ function prepareWarehouse(connections: readonly WarehouseConnection[] = [connect
       },
     },
   });
-  stubE2eJsonApi('GET', '/workspace/warehouse/connections', connections);
+  let created = false;
+  stubE2eApi('GET', '/workspace/warehouse/connections', () => ({
+    body: created ? [connection, ...connections] : connections,
+  }));
+  stubE2eApi('POST', '/workspace/warehouse/connections', ({ body }) => {
+    expect(body).to.deep.include({ name: connection.name, database: connection.database });
+    created = true;
+    return { statusCode: 201, body: connection };
+  });
   stubE2eApi('GET', objectPath, ({ url }) => ({
     body:
       url.searchParams.get('kind') === 'schema-list'

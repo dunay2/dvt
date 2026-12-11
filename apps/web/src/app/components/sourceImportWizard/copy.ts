@@ -11,6 +11,10 @@ const EN_COPY = {
     title: 'Connections',
     description: 'Create and manage the governed database connections for this workspace.',
     closeAction: 'Close connections',
+    discardTitle: 'Discard connection changes?',
+    discardDescription: 'The connection changes have not been saved.',
+    keepEditing: 'Keep editing',
+    discard: 'Discard',
   },
   description:
     'Explore governed connections, inspect source objects, and register sources in the catalog.',
@@ -246,6 +250,10 @@ const ES_COPY = {
     description:
       'Crea y gestiona las conexiones gobernadas de bases de datos de este espacio de trabajo.',
     closeAction: 'Cerrar conexiones',
+    discardTitle: '¿Descartar cambios de la conexión?',
+    discardDescription: 'Los cambios de la conexión están pendientes de guardar.',
+    keepEditing: 'Seguir editando',
+    discard: 'Descartar',
   },
   description:
     'Explora conexiones gobernadas, inspecciona objetos de origen y registra fuentes en el catálogo.',
