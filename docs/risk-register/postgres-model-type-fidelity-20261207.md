@@ -48,4 +48,5 @@ Substrait profile updates can make persisted plans incompatible even when SQL
 behavior is unchanged. Check the exact spec and generated binding, retain the
 profile mismatch diagnostic and reverify the admitted SQL with PostgreSQL.
 The [0.110.0 evidence](../evidence/ED-20261211-substrait-0-110-profile.md) records
-the producer, consumer and fixture checks.
+the producer, consumer and fixture checks. Verify the shared relation
+reader's ADR-0064 reference with `pnpm traceability:adr0` before promotion.

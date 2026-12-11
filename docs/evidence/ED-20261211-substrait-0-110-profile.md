@@ -11,6 +11,7 @@ arc_level: ARC-2
 breaking: true
 code_refs:
   - packages/@dvt/contracts/src/contracts/planner/DvtSubstraitProfile.v1.ts
+  - packages/@dvt/contracts/src/contracts/planner/DvtSubstraitRelationCommon.v1.ts
   - packages/@dvt/substrait-analysis/src/relationStructure.ts
   - packages/@dvt/postgres-projection/src/sqlSource/context.ts
 evidence:
@@ -19,6 +20,7 @@ evidence:
     - pnpm --filter '@dvt/substrait-analysis' test
     - pnpm --filter '@dvt/postgres-projection' test
     - pnpm --filter dvt-api test:integration:ci modelSqlSource.test.ts
+    - pnpm traceability:adr0
     - pnpm verify:prepush
 ---
 
@@ -40,6 +42,10 @@ references. It also removes a dated timestamp subtraction overload, changes
 decimal AVG nullability and updates calendar rounding arguments. This profile
 change retains the admitted function and type catalog. PostgreSQL renderer
 and Canvas producers use the same Plan version.
+
+The shared relation reader uses the `common` metadata from the concrete
+Substrait relation. Its ADR-0064 header lets `pnpm traceability:adr0` verify
+the link to the profile decision before promotion.
 
 The binary fixture verification decodes and re-encodes with the new generated
 types. Restoring the previous version and the previous default window encoding
