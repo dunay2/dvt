@@ -356,7 +356,12 @@ describe('buildAppServices', () => {
     expect(appServices.capabilitiesPort).toBe(capabilitiesPort);
     expect(appServices.sessionContext).toBe(sessionContext);
     expect(appServices.workspaceScopeSelection).toBe(workspaceScopeSelection);
-    expect(appServices.shellFeedback).toBe(shellFeedback);
+    appServices.shellFeedback.success('Canvas selected');
+    expect(shellFeedback.success).toHaveBeenCalledExactlyOnceWith('Canvas selected');
+    expect(appServices.shellFeedbackHistory.getSnapshot()[0]).toMatchObject({
+      severity: 'success',
+      message: 'Canvas selected',
+    });
   });
 
   it('composes the selected-model analysis query without issuing a request', () => {
