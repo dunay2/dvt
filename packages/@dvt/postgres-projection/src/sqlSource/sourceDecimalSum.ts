@@ -15,25 +15,19 @@ import { buildPostgresScalarCast } from '../postgresScalarCast.js';
 import { decimalSumInvocation, decimalSumProfile } from '../substrait-profile/decimalSum.js';
 
 import { sourceError, sqlList, sqlObject } from './context.js';
-import {
-  assertOrdinarySqlCall,
-  builtinSqlCallName,
-  ensureSourceFunction,
-} from './functionBindings.js';
+import { assertOrdinarySqlCall, ensureSourceFunction } from './functionBindings.js';
 import { operand, type PredicateContext } from './predicateOperands.js';
-
-export function sourceSumCall(node: PostgresAstNode): PostgresAstNode | null {
-  if (node['FuncCall'] == null) return null;
-  const call = sqlObject(node['FuncCall']);
-  if (call['over'] != null) return null;
-  return builtinSqlCallName(call) === 'sum' ? call : null;
-}
+import { bindSumCase } from './sumCaseOperand.js';
 
 function sumArgument(context: PredicateContext, call: PostgresAstNode): Expression {
   assertOrdinarySqlCall(call);
   const args = sqlList(call['args']);
   if (args.length !== 1) return sourceError('unsupported_sql', 'SUM requires one argument.', call);
-  const input = operand(context, sqlObject(args[0]));
+  const arg = sqlObject(args[0]);
+  const input =
+    arg['CaseExpr'] == null
+      ? operand(context, arg)
+      : bindSumCase(context, sqlObject(arg['CaseExpr']));
   const { type } = deriveExpressionSchema(input, context.scope.schema);
   if (type.kind.case === 'i64')
     return buildPostgresScalarCast(input, postgresDecimalType(19, 0, true));

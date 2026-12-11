@@ -18,6 +18,14 @@ function childrenOf({ rexType }: Expression): readonly Expression[] {
       return [rexType.value.input ?? invalidSchema('Cast operand is missing.')];
     case 'scalarFunction':
       return argumentExpressions(rexType.value.arguments);
+    case 'ifThen':
+      return [
+        ...rexType.value.ifs.flatMap((clause) => [
+          clause.if ?? invalidSchema('Conditional predicate is missing.'),
+          clause.then ?? invalidSchema('Conditional branch is missing.'),
+        ]),
+        rexType.value.else ?? invalidSchema('Conditional fallback is missing.'),
+      ];
     case 'windowFunction':
       return [
         ...argumentExpressions(rexType.value.arguments),

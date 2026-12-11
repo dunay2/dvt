@@ -63,6 +63,7 @@ const COALESCE_ID = functionId('scalar-function', 'functions_comparison', 'coale
 const EXTRACT_ID = functionId('scalar-function', 'functions_datetime', 'extract');
 const DIVIDE_ID = functionId('scalar-function', 'functions_arithmetic', 'divide');
 const SUM_ID = functionId('aggregate-function', 'functions_arithmetic', 'sum');
+const COUNT_ID = functionId('aggregate-function', 'functions_aggregate_generic', 'count');
 const DECIMAL_SUM_ID = functionId('aggregate-function', 'functions_arithmetic_decimal', 'sum');
 const DECIMAL_SUBTRACT_ID = functionId(
   'scalar-function',
@@ -71,6 +72,13 @@ const DECIMAL_SUBTRACT_ID = functionId(
 );
 const LEFT_ID = functionId('scalar-function', 'functions_string', 'left');
 const SUPPORTED_CAPABILITY_GROUPS: readonly SupportedCapabilityGroup[] = [
+  {
+    entryIds: [standardId('expression-form', 'substrait.Expression', 'rex_type.if_then')],
+    useCaseRefs: ['dvt:#4156'],
+    proofRef: 'docs/evidence/ED-20261211-model-sql-aggregate-measures.md',
+    targetConformance: [{ targetId: 'postgres', status: 'mapped' }],
+    visualExposure: { status: 'not-exposed', rationale: 'Authored as a Model SQL sum argument.' },
+  },
   {
     entryIds: [DECIMAL_SUM_ID, DECIMAL_SUBTRACT_ID, LEFT_ID],
     useCaseRefs: ['dvt:#4156'],
@@ -380,13 +388,33 @@ const SUPPORTED_CAPABILITY_GROUPS: readonly SupportedCapabilityGroup[] = [
   {
     entryIds: [
       standardId('relation', 'substrait.AggregateRel'),
-      functionId('aggregate-function', 'functions_aggregate_generic', 'count'),
+      COUNT_ID,
       standardId('type', 'substrait.Type', 'kind.i64'),
     ],
     useCaseRefs: ['dvt:#2641', 'dvt:#2642'],
     proofRef: 'docs/evidence/ED-20260831-vtx2-substrait-grouping.md',
     targetConformance: [{ targetId: 'postgres', status: 'mapped' }],
     visualExposure: { status: 'exposed' },
+    overloadsByEntryId: {
+      [COUNT_ID]: [
+        {
+          signature: 'count:',
+          argumentTypes: [],
+          minimumArgumentCount: 0,
+          maximumArgumentCount: 0,
+          outputType: 'i64',
+          options: [],
+        },
+        {
+          signature: 'count:any',
+          argumentTypes: ['any'],
+          minimumArgumentCount: 1,
+          maximumArgumentCount: 1,
+          outputType: 'i64',
+          options: [],
+        },
+      ],
+    },
   },
   {
     entryIds: [standardId('type', 'substrait.Type', 'kind.fp64')],

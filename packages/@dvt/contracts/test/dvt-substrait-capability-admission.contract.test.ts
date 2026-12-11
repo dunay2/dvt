@@ -31,6 +31,16 @@ const NESTED_EXPRESSION_ID = buildDvtSubstraitStandardCapabilityId('expression-f
   message: 'substrait.Expression',
   selector: 'rex_type.nested',
 });
+const CONDITIONAL_ID = buildDvtSubstraitStandardCapabilityId('expression-form', {
+  sourceKind: 'core',
+  message: 'substrait.Expression',
+  selector: 'rex_type.if_then',
+});
+const COUNT_ID = buildDvtSubstraitStandardCapabilityId('aggregate-function', {
+  sourceKind: 'simple-extension',
+  urn: 'extension:io.substrait:functions_aggregate_generic',
+  name: 'count',
+});
 const rankingWindowIds = new Set(
   ['rank', 'dense_rank'].map((name) =>
     buildDvtSubstraitStandardCapabilityId('window-function', {
@@ -128,10 +138,14 @@ describe('DVT Substrait standard-first capability admission', () => {
         newMonthlyScalarIds.has(entry.entryId),
       ];
       if (historicalOmissions.some(Boolean)) return [];
-      if (entry.entryId === decimalSumId)
+      if ([decimalSumId, CONDITIONAL_ID].includes(entry.entryId))
         return DVT_SUBSTRAIT_STANDARD_CANDIDATES_V1.filter(
           (candidate) => candidate.entryId === entry.entryId
         );
+      if (entry.kind === 'standard' && entry.entryId === COUNT_ID) {
+        const { overloads: _overloads, ...historicalCount } = entry;
+        return [historicalCount];
+      }
       if (entry.kind !== 'standard' || entry.admission?.productUseCaseRef !== 'dvt:#4039')
         return [entry];
       if (newCoreTypes.has(entry.entryId.split('.').at(-1)!)) return [];
@@ -140,6 +154,32 @@ describe('DVT Substrait standard-first capability admission', () => {
       );
     }),
   };
+  it('admits both COUNT arities and the canonical conditional expression', () => {
+    expect(
+      DVT_SUBSTRAIT_CAPABILITY_CATALOG_V1.entries.find((entry) => entry.entryId === COUNT_ID)
+    ).toMatchObject({
+      overloads: [
+        {
+          signature: 'count:',
+          argumentTypes: [],
+          minimumArgumentCount: 0,
+          maximumArgumentCount: 0,
+        },
+        {
+          signature: 'count:any',
+          argumentTypes: ['any'],
+          minimumArgumentCount: 1,
+          maximumArgumentCount: 1,
+        },
+      ],
+    });
+    expect(
+      DVT_SUBSTRAIT_CAPABILITY_CATALOG_V1.entries.find((entry) => entry.entryId === CONDITIONAL_ID)
+    ).toMatchObject({
+      profileStatus: 'supported-profile',
+      admission: { productUseCaseRef: 'dvt:#4156' },
+    });
+  });
   it('admits both pinned ranking windows with a PostgreSQL target binding', () => {
     const entries = DVT_SUBSTRAIT_CAPABILITY_CATALOG_V1.entries.filter((entry) =>
       rankingWindowIds.has(entry.entryId)

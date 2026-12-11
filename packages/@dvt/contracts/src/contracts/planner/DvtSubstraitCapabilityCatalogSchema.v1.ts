@@ -51,8 +51,8 @@ export const DvtSubstraitFunctionInvocationV1Schema = z
   .object({
     signature: NonBlankStringSchema,
     argumentTypes: z.array(NonBlankStringSchema),
-    minimumArgumentCount: z.number().int().positive(),
-    maximumArgumentCount: z.number().int().positive().optional(),
+    minimumArgumentCount: z.number().int().nonnegative(),
+    maximumArgumentCount: z.number().int().nonnegative().optional(),
     outputType: NonBlankStringSchema,
     options: z.array(DvtSubstraitFunctionInvocationOptionV1Schema),
   })

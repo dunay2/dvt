@@ -30,6 +30,11 @@ If publication disagrees with the physical schema or a preview changes a
 native value, retain the input, expected descriptor and actual output as a
 regression in the [native proofs](../evidence/ED-20261207-postgres-model-type-fidelity.md).
 
+A measure filter can accidentally change the rows seen by other aggregates if it
+is lowered as a relation filter. A CASE fallback can also change the result of a
+sum for a group with no qualifying values. Keep the predicate on the aggregate
+measure and compare zero and NULL separately in the [aggregate proof](../evidence/ED-20261211-model-sql-aggregate-measures.md).
+
 Ranking windows must preserve the distinction between peer gaps and dense
 ranking. Keep the two standard Substrait function identities and compare
 their PostgreSQL output types and ordered peer results in the
