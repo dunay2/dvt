@@ -18,6 +18,7 @@ import { modelOutputDependencyRejection } from './canvasModelOutputDependencyPol
 import { bindCanvasInputField } from './canvasInputBindingAuthoring';
 import type { PluginPortMap } from '../../plugins/contracts/ConnectionRules';
 import { admitCanvasModelCopiesToSession } from './canvasModelCompositionCandidate';
+import type { ObserveCanvasDbtOutput } from '../../ports/dbtSelectedModelAnalysis';
 
 export function applyCanvasInspectorNodeDraftToSession(args: {
   draftSession: CanvasDraftSession;
@@ -67,39 +68,43 @@ export function applyCanvasInspectorNodeDraftToSession(args: {
   };
 }
 
-/** Build the edge and node changes privately; the route owns the single CAS publication. */
-export async function applyCanvasInspectorNodeDraftWithInputsToSession(
-  args: Parameters<typeof applyCanvasInspectorNodeDraftToSession>[0] &
-    Readonly<{
-      changes: CanvasInspectorNodeDraftInputChanges;
-      editable: boolean;
-      pluginPorts?: PluginPortMap;
-    }>
-): Promise<CanvasInspectorNodeDraftApplyResult> {
-  if (!args.editable) return { outcome: 'rejected', reason: 'node_unavailable' };
+type InspectorDraftWithInputs = Parameters<typeof applyCanvasInspectorNodeDraftToSession>[0] &
+  Readonly<{
+    changes: CanvasInspectorNodeDraftInputChanges;
+    editable: boolean;
+    pluginPorts?: PluginPortMap;
+    observeOutput?: ObserveCanvasDbtOutput;
+  }>;
+
+function prepareInspectorModelCopies(args: InspectorDraftWithInputs): CanvasDraftSession | null {
+  const { modelCopies } = args.changes;
+  if (modelCopies == null || modelCopies.length === 0) return args.draftSession;
+  if (args.pluginPorts == null) return null;
+  try {
+    return admitCanvasModelCopiesToSession({
+      draftSession: args.draftSession,
+      canonicalNodesById: args.canonicalNodesById,
+      copies: modelCopies,
+      targetId: args.node.id,
+      pluginPorts: args.pluginPorts,
+    });
+  } catch {
+    return null;
+  }
+}
+
+async function bindInspectorDraftInputs(
+  args: InspectorDraftWithInputs,
+  initial: CanvasDraftSession
+): Promise<CanvasDraftSession | null> {
   const { signal } = args.changes;
-  signal?.throwIfAborted();
   const additions = new Map(
     args.changes.inputAdditions.map((source) => [
       JSON.stringify([source.nodeId, source.columnId]),
       source,
     ])
   );
-  let candidate = args.draftSession;
-  if ((args.changes.modelCopies?.length ?? 0) > 0) {
-    if (args.pluginPorts == null) return { outcome: 'rejected', reason: 'invalid_draft' };
-    try {
-      candidate = admitCanvasModelCopiesToSession({
-        draftSession: candidate,
-        canonicalNodesById: args.canonicalNodesById,
-        copies: args.changes.modelCopies!,
-        targetId: args.node.id,
-        pluginPorts: args.pluginPorts,
-      });
-    } catch {
-      return { outcome: 'rejected', reason: 'invalid_draft' };
-    }
-  }
+  let candidate = initial;
   for (const source of additions.values()) {
     const result = await bindCanvasInputField({
       draftSession: candidate,
@@ -107,12 +112,34 @@ export async function applyCanvasInspectorNodeDraftWithInputsToSession(
       target: { nodeId: args.node.id },
       source,
       editable: args.editable,
+      observeOutput: args.observeOutput,
       signal,
     });
     signal?.throwIfAborted();
-    if (result.outcome === 'rejected') return { outcome: 'rejected', reason: 'invalid_draft' };
+    if (result.outcome === 'rejected') return null;
     candidate = result.draftSession;
   }
+  return candidate;
+}
+
+/** Build the edge and node changes privately; the route owns the single CAS publication. */
+export async function applyCanvasInspectorNodeDraftWithInputsToSession(
+  args: InspectorDraftWithInputs
+): Promise<CanvasInspectorNodeDraftApplyResult> {
+  if (!args.editable) return { outcome: 'rejected', reason: 'node_unavailable' };
+  args.changes.signal?.throwIfAborted();
+  const withCopies = prepareInspectorModelCopies(args);
+  if (withCopies == null) return { outcome: 'rejected', reason: 'invalid_draft' };
+  const candidate = await bindInspectorDraftInputs(args, withCopies);
+  args.changes.signal?.throwIfAborted();
+  if (candidate == null) return { outcome: 'rejected', reason: 'invalid_draft' };
+  return applyPreparedInspectorDraft(args, candidate);
+}
+
+function applyPreparedInspectorDraft(
+  args: InspectorDraftWithInputs,
+  candidate: CanvasDraftSession
+): CanvasInspectorNodeDraftApplyResult {
   const node =
     candidate.localNodeCatalog?.[args.node.id] ?? args.canonicalNodesById.get(args.node.id);
   if (node == null || !candidate.workingSet.visibleNodeIds.includes(node.id))

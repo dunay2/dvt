@@ -7,7 +7,10 @@ import {
   buildEnvironmentAccessScope,
 } from '../../application/ports/accessDecision.js';
 import type { IAuthenticator } from '../../application/ports/auth.js';
-import { CanvasTransformDataSampleUnavailableError } from '../../application/ports/canvasTransformDataSample.js';
+import {
+  CanvasTransformDataSampleUnavailableError,
+  type CanvasTransformDataSampleFailureReason,
+} from '../../application/ports/canvasTransformDataSample.js';
 import { WarehouseConnectionNotFoundError } from '../../application/ports/warehouseSourceImport.js';
 import type { AuthorizeCommandScopeService } from '../../application/services/authorizeCommandScopeService.js';
 import type { PreviewCanvasTransformRowsUseCase } from '../../application/services/previewCanvasTransformRowsUseCase.js';
@@ -33,6 +36,14 @@ type TransformDataSampleQuery = Readonly<{
   relationId?: string;
   semanticPlanSha256?: string;
 }>;
+
+const postgresDiagnosticReasons = new Map<CanvasTransformDataSampleFailureReason, string>([
+  [
+    'full_join_predicate_unsupported',
+    HTTP_ERROR_REASON.transformDataSampleFullJoinPredicateUnsupported,
+  ],
+  ['invalid_text_representation', HTTP_ERROR_REASON.transformDataSampleInvalidText],
+]);
 
 export function registerCanvasTransformDataSampleRoutes(
   app: FastifyInstance,
@@ -91,6 +102,17 @@ export function registerCanvasTransformDataSampleRoutes(
           return;
         }
         if (error instanceof CanvasTransformDataSampleUnavailableError) {
+          const diagnosticReason = postgresDiagnosticReasons.get(error.reason);
+          if (diagnosticReason !== undefined) {
+            reply.code(422).send({
+              error: {
+                type: 'unprocessable_entity',
+                reason: diagnosticReason,
+                details: { sqlState: error.sqlState },
+              },
+            });
+            return;
+          }
           if (error.reason === 'canvas_changed') {
             reply.code(409).send({
               error: { type: 'conflict', reason: HTTP_ERROR_REASON.transformDataSampleStale },

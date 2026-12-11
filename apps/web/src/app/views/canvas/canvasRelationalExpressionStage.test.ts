@@ -33,7 +33,7 @@ describe('Canvas relational Expression/Derive stage projection', () => {
   it('keeps an emitted Window output distinct from scalar derivation', () => {
     const { projection } = projectExpressionStage(withWindowOutput());
 
-    expect(projection.root.operation).toBe('field_transform');
+    expect(projection.root.operation).toBe('window');
     expect(projection.root.projectionSummary).toEqual({
       passthroughFieldCount: 2,
       scalarFieldCount: 0,

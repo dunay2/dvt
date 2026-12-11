@@ -88,7 +88,7 @@ function findBackgroundX(
   return undefined;
 }
 
-function findBackgroundPoint(surface: HTMLElement): Point {
+export function findBackgroundPoint(surface: HTMLElement): Point {
   const bounds = surface.getBoundingClientRect();
   const background = new Set([
     surface,
@@ -99,7 +99,7 @@ function findBackgroundPoint(surface: HTMLElement): Point {
     const x = findBackgroundX(surface.ownerDocument, bounds, background, y);
     if (x !== undefined) return { x: x / bounds.width, y: y / bounds.height };
   }
-  throw new Error('Expected visible Canvas background for a native pan.');
+  throw new Error('Expected visible Canvas background for a native gesture.');
 }
 
 /** Locate visible background before using the same native drag driver as cards. */

@@ -30,6 +30,7 @@ import type {
 } from '../../stores/canvasInspectorTarget';
 import { projectCanvasGraphFilterPresentation } from './canvasGraphFilterPresentation';
 import { projectCanvasGraphSearchPresentation } from './canvasGraphSearchPresentation';
+import { projectCanvasCompactedSources } from './canvasModelInputCards';
 import {
   createCanvasNodeContextSurfaceState,
   reduceCanvasNodeContextSurface,
@@ -55,8 +56,12 @@ import { useCanvasViewportLifecycle } from './useCanvasViewportLifecycle';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
 import type { CanvasEdgeCommandRunner } from './useCanvasEdgeCommandRunner';
 import type { CanonicalNode } from '../../types/canonical';
+import type { PlanRunReadinessReadModel } from './canvasPlanReadiness';
+import { CanvasPreviewOutputChoices } from './CanvasPreviewOutputChoices';
+import { focusAfterCanvasNavigation } from './useCanvasWorkbenchFocus';
 
 type CanvasViewportProps = {
+  readonly previewDiagnostic?: PlanRunReadinessReadModel['diagnostic'];
   readonly canEditEdges: boolean;
   readonly canMoveNodes?: boolean;
   readonly referencePlacementScope?: string;
@@ -68,6 +73,7 @@ type CanvasViewportProps = {
   readonly onRemoveEmptyModel?: (nodeId: string) => void;
   readonly inspectorTarget?: CanvasInspectorResource | null;
   readonly catalogueScopeKey?: string;
+  readonly sqlReferenceScopeKey?: string;
   readonly edges: Edge[];
   readonly nodeTypes: NodeTypes;
   readonly gridSize: number;
@@ -232,6 +238,7 @@ function useCanvasViewportLiveGeometry(semanticNodes: Node[], liveNodes: Node[])
               ariaLabel: semanticNode.ariaLabel,
               className: semanticNode.className,
               data: semanticNode.data,
+              ...(semanticNode.hidden === true ? { hidden: true } : {}),
             };
       nextNodes.set(semanticNode.id, { liveNode, semanticNode, projectedNode });
       return projectedNode;
@@ -384,18 +391,23 @@ function CanvasViewportWithPresenter({
 
   const graphSearchPresentation = useMemo(
     function graphSearchPresentationCallback() {
-      return projectCanvasGraphSearchPresentation({
+      const presentation = projectCanvasGraphSearchPresentation({
         nodes: graphFilterPresentation.nodes,
         edges: graphFilterPresentation.edges,
         status: graphSearchController.model.status,
         matchingNodeIds: graphSearchController.matchingNodeIds,
         activeNodeId: graphSearchController.model.activeNodeId,
       });
+      return graphSearchController.model.status === 'idle' &&
+        graphFilterController.result.status === 'idle'
+        ? projectCanvasCompactedSources(presentation)
+        : presentation;
     },
     [
       graphSearchController.matchingNodeIds,
       graphSearchController.model.activeNodeId,
       graphSearchController.model.status,
+      graphFilterController.result.status,
       graphFilterPresentation.edges,
       graphFilterPresentation.nodes,
     ]
@@ -421,7 +433,7 @@ function CanvasViewportWithPresenter({
   );
   // XYFlow retains the first callback; read the latest committed focus inputs.
   const focusRenderedNode = useCallback(function focusRenderedNodeCallback(nodeId: string) {
-    focusCanvasViewportNode({ nodeId, ...viewportFocusRef.current });
+    return focusCanvasViewportNode({ nodeId, ...viewportFocusRef.current });
   }, []);
   const handleMiniMapNodeClick = useCallback<NonNullable<MiniMapProps<Node>['onNodeClick']>>(
     function handleMiniMapNodeClickCallback(_event, node) {
@@ -498,7 +510,11 @@ function CanvasViewportWithPresenter({
 
   const surface = (
     <CanvasViewportSurfaceView
-      key={JSON.stringify([props.catalogueScopeKey, props.canMoveNodes ?? props.canEditEdges])}
+      key={JSON.stringify([
+        props.catalogueScopeKey,
+        props.sourceCatalogueCanvasId,
+        props.canMoveNodes ?? props.canEditEdges,
+      ])}
       viewportRef={viewportRef}
       resolvedCanvasPalette={resolvedCanvasPalette}
       canEditEdges={props.canEditEdges}
@@ -512,6 +528,26 @@ function CanvasViewportWithPresenter({
       nodeTypes={props.nodeTypes}
       gridSize={props.gridSize}
       canvasSnapToGrid={props.canvasSnapToGrid}
+      inspectOutput={selectedOutputInspection(props)}
+      previewChoices={
+        props.previewDiagnostic?.outputCandidates == null ? undefined : (
+          <CanvasPreviewOutputChoices
+            diagnostic={props.previewDiagnostic}
+            canSelect={canSelectNodes}
+            onSelect={(id) => {
+              if (focusRenderedNode(id))
+                focusAfterCanvasNavigation('[data-slot="shell-preview-command"]');
+              else {
+                graphFilterController.clear();
+                requestAnimationFrame(() => {
+                  if (focusRenderedNode(id))
+                    focusAfterCanvasNavigation('[data-slot="shell-preview-command"]');
+                });
+              }
+            }}
+          />
+        )
+      }
       viewport={props.viewport}
       onNodesChange={props.onNodesChange}
       onEdgesChange={props.onEdgesChange}
@@ -548,6 +584,7 @@ function CanvasViewportWithPresenter({
       onInspectNode={props.onInspectNode}
       inspectorTarget={props.inspectorTarget}
       catalogueScopeKey={props.catalogueScopeKey}
+      sqlReferenceScopeKey={props.sqlReferenceScopeKey}
       onImport={props.canOpenSourceImport ? props.onOpenSourceImport : undefined}
       onManageConnections={props.canOpenSourceImport ? props.onManageConnections : undefined}
       onAddModel={
@@ -574,6 +611,17 @@ function CanvasViewportWithPresenter({
       </InspectorRelationshipFocusContext.Provider>
     </CanvasGraphExplorer>
   );
+}
+
+function selectedOutputInspection({
+  inspectorTarget,
+  sourceCatalogue,
+  onInspectNode,
+}: CanvasViewportProps): (() => void) | undefined {
+  if (inspectorTarget?.kind !== 'canonical-node') return undefined;
+  const node = sourceCatalogue?.find(({ id }) => id === inspectorTarget.nodeId);
+  if (node?.role !== 'transform') return undefined;
+  return () => void onInspectNode(inspectorTarget, 'columns');
 }
 
 function CanvasViewportLocalPresenter(props: CanvasViewportProps): JSX.Element {

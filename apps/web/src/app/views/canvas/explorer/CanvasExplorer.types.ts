@@ -16,11 +16,21 @@ export type CanvasExplorerCopy = ReturnType<typeof resolveCanvasExplorerCopy>;
 export type CanvasExplorerNavigationAction = 'elements' | 'git';
 export type CanvasExplorerActivityRail = Readonly<{ codeVisible: boolean }>;
 export type CanvasExplorerHeading = Readonly<{ label: string; contextLabel?: string }>;
+export type CanvasExplorerConnectionsView = Readonly<{
+  open: boolean;
+  selectedId: string | null;
+  expandedIds: ReadonlySet<string>;
+}>;
+export type CanvasExplorerConnectionsPresentation = Readonly<{
+  value: CanvasExplorerConnectionsView;
+  update: (change: (value: CanvasExplorerConnectionsView) => CanvasExplorerConnectionsView) => void;
+}>;
 export type CanvasExplorerCatalogPresentation = Readonly<{
   query: string;
   open: boolean;
   sourcesOpen: boolean;
   expandedIds: ReadonlySet<string>;
+  connections: CanvasExplorerConnectionsPresentation;
   onQuery: (query: string) => void;
   onOpenChange: (open: boolean) => void;
   onSourcesOpenChange: (open: boolean) => void;
@@ -37,6 +47,7 @@ export type CanvasProjectElementsInput = Readonly<{
   presentation?: CanvasExplorerCatalogPresentation;
   onDragStart?: (id: string, event: DragEvent<HTMLButtonElement>) => void;
   modelCompositionScope?: string;
+  sqlReferenceScopeKey?: string;
   onAddModel?: (opener: HTMLButtonElement) => void;
   onRemoveEmptyModel?: (id: string) => void;
   onImport?: () => void;

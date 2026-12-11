@@ -1,5 +1,4 @@
 /** Owned concern: passive source catalogue markup; reuse existing source and occurrence controls. */
-import { Search } from 'lucide-react';
 import type { ComponentProps } from 'react';
 import type { CanvasRelationalTreeSourceCatalogue } from './CanvasRelationalTreeSourceCatalogue';
 import type { resolveCanvasSemanticEditorCopy } from './canvasSemanticEditorCopy';
@@ -7,33 +6,19 @@ import { CanvasRelationalTreeSourceCard } from './CanvasRelationalTreeSourceCard
 import { SourceOccurrenceAction } from './relational-source-occurrence/SourceOccurrenceAction';
 import styles from './explorer/CanvasExplorer.module.css';
 
+type Props = Omit<ComponentProps<typeof CanvasRelationalTreeSourceCatalogue>, 'query'> &
+  Readonly<{ editorCopy: ReturnType<typeof resolveCanvasSemanticEditorCopy> }>;
+
 export function CanvasRelationalSourceCatalogueTemplate({
   items,
   copy,
   editorCopy,
-  search,
-  onSearch,
   draggable,
   onSelect,
   occurrences,
-}: ComponentProps<typeof CanvasRelationalTreeSourceCatalogue> &
-  Readonly<{
-    editorCopy: ReturnType<typeof resolveCanvasSemanticEditorCopy>;
-    search: string;
-    onSearch: (value: string) => void;
-  }>): JSX.Element {
+}: Props): JSX.Element {
   return (
     <div data-slot="canvas-relational-tree-sources">
-      <label className={styles.search}>
-        <Search aria-hidden="true" />
-        <input
-          type="search"
-          aria-label={editorCopy.search}
-          placeholder={editorCopy.search}
-          value={search}
-          onChange={(event) => onSearch(event.currentTarget.value)}
-        />
-      </label>
       <ul className={styles.list} data-slot="canvas-relational-tree-source-list">
         {items.map((item) => (
           <li key={item.key} className={styles.actionRow}>

@@ -44,6 +44,21 @@ function fixture(): Parameters<typeof buildProtectedDvtPreviewProjection>[0] {
 }
 
 describe('Protected explicit Sink Preview intent', () => {
+  it('lists admitted final outputs when an explicit choice addresses an input', () => {
+    const input = fixture();
+    const source = input.canonicalNodes[0]!;
+    const sink = input.canonicalNodes.at(-1)!;
+    expect(
+      buildProtectedDvtPreviewProjection({
+        ...input,
+        selectionIntent: { mode: 'explicit', nodeIds: [source.id] },
+      })
+    ).toEqual({
+      ok: false,
+      cause: 'protected_path_required',
+      outputCandidates: [{ id: sink.id, name: sink.name }],
+    });
+  });
   it('selects the Sink with its full semantic closure and invalidates on destination edits', () => {
     const input = fixture();
     const result = buildProtectedDvtPreviewProjection(input);

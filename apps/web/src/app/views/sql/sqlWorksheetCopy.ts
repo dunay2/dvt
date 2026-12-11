@@ -1,4 +1,5 @@
 /** Localized copy for the independent SQL worksheet, without Model editing semantics. */
+import type { WorkspaceSqlExecution, WorkspaceSqlFailure } from '@dvt/contracts';
 import type { ApplicationLanguage } from '../../stores/applicationLanguageStore';
 
 const en = {
@@ -8,7 +9,6 @@ const en = {
   editorLoading: 'Preparing SQL editor…',
   connection: 'Connection',
   chooseConnection: 'Choose a connection',
-  connectionHint: 'Select the PostgreSQL connection for this worksheet.',
   rowLimit: 'Row limit',
   run: 'Run query',
   runAction: 'Run',
@@ -34,6 +34,10 @@ const en = {
   loadMore: 'Load more',
   history: 'Execution history',
   historyTab: 'History',
+  executedBy: 'Run by {principal}',
+  historySingleRow: '1 row',
+  historyRowCount: '{count} rows',
+  historyLimited: 'limit reached',
   metrics: 'Metrics',
   refreshMetrics: 'Refresh metrics',
   metricsWindow: 'Up to {limit} recent executions in this environment',
@@ -69,6 +73,19 @@ const en = {
   chooseSchema: 'Choose a schema',
   truncated: 'The result was limited; additional rows may exist.',
   queryError: 'The query could not be completed. Your SQL was kept.',
+  executionErrors: {
+    sql_invalid: 'Review the query. The editor accepts one read-only SELECT.',
+    provider_unsupported: 'This connection does not support SQL worksheet execution.',
+    connection_unavailable: 'The selected connection is unavailable.',
+    invalid_text_representation:
+      'PostgreSQL could not convert a value to the requested type. Check the conversions in the query.',
+    query_timeout: 'The SQL query timed out.',
+    query_failed: 'PostgreSQL could not execute the query.',
+  } satisfies Record<WorkspaceSqlFailure['code'], string>,
+  relationNeedsSelect: 'Add a SELECT to query this relation.',
+  completeSelect: 'Complete SELECT',
+  filterSelect: 'Filter columns or SQL',
+  noSelectMatches: 'No matching projections.',
   denied: 'You do not have permission to execute SQL in this workspace.',
   historyDenied: 'You do not have permission to view SQL execution history.',
   nullValue: 'NULL',
@@ -83,7 +100,6 @@ const es: SqlWorksheetCopy = {
   editorLoading: 'Preparando editor SQL…',
   connection: 'Conexión',
   chooseConnection: 'Elige una conexión',
-  connectionHint: 'Selecciona la conexión PostgreSQL para este editor.',
   rowLimit: 'Límite de filas',
   run: 'Ejecutar consulta',
   runAction: 'Ejecutar',
@@ -110,6 +126,10 @@ const es: SqlWorksheetCopy = {
   loadMore: 'Cargar más',
   history: 'Historial de ejecución',
   historyTab: 'Historial',
+  executedBy: 'Ejecutado por {principal}',
+  historySingleRow: '1 fila',
+  historyRowCount: '{count} filas',
+  historyLimited: 'límite alcanzado',
   metrics: 'Métricas',
   refreshMetrics: 'Actualizar métricas',
   metricsWindow: 'Hasta {limit} ejecuciones recientes del entorno',
@@ -145,6 +165,19 @@ const es: SqlWorksheetCopy = {
   chooseSchema: 'Elige un esquema',
   truncated: 'El resultado está limitado; puede haber más filas.',
   queryError: 'No se ha podido completar la consulta. Se conserva tu SQL.',
+  executionErrors: {
+    sql_invalid: 'Revisa la consulta. El editor admite un SELECT de solo lectura.',
+    provider_unsupported: 'Esta conexión no admite la ejecución del editor SQL.',
+    connection_unavailable: 'La conexión seleccionada no está disponible.',
+    invalid_text_representation:
+      'PostgreSQL no puede convertir un valor al tipo solicitado. Revisa las conversiones de la consulta.',
+    query_timeout: 'La consulta ha superado el tiempo máximo de ejecución.',
+    query_failed: 'PostgreSQL no ha podido ejecutar la consulta.',
+  },
+  relationNeedsSelect: 'Añade un SELECT para consultar esta relación.',
+  completeSelect: 'Completar SELECT',
+  filterSelect: 'Filtrar columnas o SQL',
+  noSelectMatches: 'No hay proyecciones que coincidan.',
   denied: 'No tienes permiso para ejecutar SQL en este espacio de trabajo.',
   historyDenied: 'No tienes permiso para ver el historial de ejecución SQL.',
   nullValue: 'NULL',
@@ -156,4 +189,15 @@ export const resolveSqlWorksheetCopy = (language: ApplicationLanguage): SqlWorks
 
 export function formatSqlWorksheetDuration(durationMs: number, locale: string): string {
   return `${new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(durationMs)} ms`;
+}
+
+export function formatSqlWorksheetRowCount(
+  { rowCount, truncated }: Pick<WorkspaceSqlExecution, 'rowCount' | 'truncated'>,
+  copy: SqlWorksheetCopy,
+  locale: string
+): string {
+  const count = new Intl.NumberFormat(locale).format(rowCount);
+  const label =
+    rowCount === 1 ? copy.historySingleRow : copy.historyRowCount.replace('{count}', count);
+  return truncated ? `${label} · ${copy.historyLimited}` : label;
 }

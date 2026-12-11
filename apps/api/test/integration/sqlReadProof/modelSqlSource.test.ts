@@ -154,7 +154,9 @@ describe.skipIf(adminUrl === undefined)('Model SQL source native PostgreSQL equi
 
   it.each([
     'SELECT country FROM public.client',
-    'WITH c AS (SELECT * FROM client) SELECT * FROM c',
+    'WITH RECURSIVE c AS (SELECT * FROM client) SELECT * FROM c',
+    'WITH c AS MATERIALIZED (SELECT * FROM client) SELECT * FROM c',
+    'WITH c AS (SELECT * FROM client) SELECT a.country FROM c a CROSS JOIN c b',
     'SELECT DISTINCT country FROM client',
     'SELECT c.country FROM client c CROSS JOIN (SELECT upper(country) AS hidden FROM client) s',
     'SELECT c.country FROM client c JOIN orders o USING (client_id)',
@@ -164,5 +166,132 @@ describe.skipIf(adminUrl === undefined)('Model SQL source native PostgreSQL equi
     if (parsed.status === 'valid')
       expect(() => compileModelSqlSource(parsed.ast, context)).toThrow();
     else expect(parsed.diagnostics.length).toBeGreaterThan(0);
+  });
+
+  it('compiles, projects and reopens LAG with ordered bigint values in each partition', async () => {
+    await client!.query(`
+      TRUNCATE physical.orders;
+      INSERT INTO physical.orders VALUES
+        ('east', 2250, 5), ('east', 7300, NULL), ('east', 9000, 7), ('west', 22, 8);
+    `);
+    const sql = `SELECT order_id, LAG(order_id) OVER w AS prior_id, LAG(amount) OVER w AS prior_amount
+      FROM orders WINDOW w AS (PARTITION BY client_id ORDER BY order_id)
+      ORDER BY client_id, order_id`;
+    for (const projected of await physicalRoundTrip(context, { sql })) {
+      const { fields, rows } = await client!.query(projected.sql);
+      expect(fields.map(({ dataTypeID }) => dataTypeID)).toEqual([20, 20, 701]);
+      expect(rows).toEqual([
+        { order_id: '2250', prior_id: null, prior_amount: null },
+        { order_id: '7300', prior_id: '2250', prior_amount: 5 },
+        { order_id: '9000', prior_id: '7300', prior_amount: null },
+        { order_id: '22', prior_id: null, prior_amount: null },
+      ]);
+    }
+  });
+
+  it('uses numeric for SUM(bigint), including overflow of int64 and all-NULL groups', async () => {
+    await client!.query(`
+      TRUNCATE physical.revenue;
+      INSERT INTO physical.revenue VALUES
+        (1, '2025-01-03', 9223372036854775807),
+        (1, '2025-01-05', 9223372036854775807),
+        (2, '2025-01-03', NULL);
+    `);
+    const sql =
+      'SELECT customer_id, SUM(net_cents) AS neto_cent FROM revenue GROUP BY customer_id ORDER BY customer_id';
+    for (const projected of await physicalRoundTrip(context, { sql })) {
+      const { fields, rows } = await client!.query(projected.sql);
+      expect(fields.map(({ dataTypeID }) => dataTypeID)).toEqual([23, 1700]);
+      expect(rows).toEqual([
+        { customer_id: 1, neto_cent: '18446744073709551614' },
+        { customer_id: 2, neto_cent: null },
+      ]);
+    }
+  });
+
+  it('keeps distinct moving frames in two UNION branches and through a CTE', async () => {
+    await client!.query(`
+      TRUNCATE physical.revenue;
+      INSERT INTO physical.revenue VALUES
+        (1, '01', NULL), (1, '02', 9223372036854775807), (1, '03', 1), (1, '04', 2),
+        (2, '01', NULL), (2, '02', 3);
+    `);
+    const sql = `WITH rolling AS (
+      (SELECT customer_id, day_key,
+        SUM(net_cents) OVER w AS moving_sum, COUNT(*) OVER w AS frame_rows
+       FROM revenue WINDOW w AS (PARTITION BY customer_id ORDER BY day_key
+         ROWS BETWEEN 2 PRECEDING AND CURRENT ROW))
+      UNION ALL
+      (SELECT customer_id, day_key,
+        SUM(net_cents) OVER w, COUNT(*) OVER w
+       FROM revenue WINDOW w AS (PARTITION BY customer_id ORDER BY day_key
+         ROWS BETWEEN 0 PRECEDING AND CURRENT ROW))
+    ) SELECT * FROM rolling ORDER BY customer_id, day_key, frame_rows, moving_sum`;
+    for (const { sql: projected } of await physicalRoundTrip(context, { sql })) {
+      expect(await comparePostgresSql(client!, sql, projected, true)).toEqual({
+        equivalent: true,
+        reason: 'equal',
+        differences: 0,
+      });
+      const { fields, rows } = await client!.query(projected);
+      expect(fields.map(({ dataTypeID }) => dataTypeID)).toEqual([23, 25, 1700, 20]);
+      expect(rows.map(({ moving_sum, frame_rows }) => [moving_sum, frame_rows])).toEqual([
+        [null, '1'],
+        [null, '1'],
+        ['9223372036854775807', '1'],
+        ['9223372036854775807', '2'],
+        ['1', '1'],
+        ['9223372036854775808', '3'],
+        ['2', '1'],
+        ['9223372036854775810', '3'],
+        [null, '1'],
+        [null, '1'],
+        ['3', '1'],
+        ['3', '2'],
+      ]);
+    }
+  });
+
+  it.each([
+    'ROWS BETWEEN 2 PRECEDING AND CURRENT ROW EXCLUDE CURRENT ROW',
+    'ROWS BETWEEN 2 PRECEDING AND 1 FOLLOWING',
+    'ROWS BETWEEN customer_id PRECEDING AND CURRENT ROW',
+    'RANGE BETWEEN 2 PRECEDING AND CURRENT ROW',
+    'GROUPS BETWEEN 2 PRECEDING AND CURRENT ROW',
+  ])('rejects a frame outside the fixed ordered ROWS profile: %s', async (frame) => {
+    const parsed = await parsePostgresTransformSqlStructure(
+      `SELECT COUNT(*) OVER (ORDER BY customer_id ${frame}) FROM revenue`
+    );
+    expect(parsed.status).toBe('valid');
+    if (parsed.status !== 'valid') throw new Error('Expected PostgreSQL syntax.');
+    expect(() => compileModelSqlSource(parsed.ast, context)).toThrow();
+  });
+
+  it('compiles and reopens the monthly CTE, decimal sum, LAG and difference', async () => {
+    await client!.query(`
+      TRUNCATE physical.revenue;
+      INSERT INTO physical.revenue VALUES
+        (1, '2025-01-03', 20000), (1, '2025-01-08', 30000),
+        (2, '2025-02-01', 40000), (2, '2025-03-01', 23450),
+        (2, '2025-04-04', 44400);
+    `);
+    const sql = `WITH meses AS (
+      SELECT substr(day_key, 1, 7) AS mes, SUM(net_cents) AS neto_cent
+      FROM revenue GROUP BY substr(day_key, 1, 7)
+    ), comparacion AS (
+      SELECT mes, neto_cent, LAG(neto_cent) OVER (ORDER BY mes) AS previo_cent FROM meses
+    )
+    SELECT mes, neto_cent, previo_cent, neto_cent - previo_cent AS diferencia_cent
+    FROM comparacion ORDER BY mes`;
+    for (const projected of await physicalRoundTrip(context, { sql })) {
+      const { fields, rows } = await client!.query(projected.sql);
+      expect(fields.map(({ dataTypeID }) => dataTypeID)).toEqual([25, 1700, 1700, 1700]);
+      expect(rows).toEqual([
+        { mes: '2025-01', neto_cent: '50000', previo_cent: null, diferencia_cent: null },
+        { mes: '2025-02', neto_cent: '40000', previo_cent: '50000', diferencia_cent: '-10000' },
+        { mes: '2025-03', neto_cent: '23450', previo_cent: '40000', diferencia_cent: '-16550' },
+        { mes: '2025-04', neto_cent: '44400', previo_cent: '23450', diferencia_cent: '20950' },
+      ]);
+    }
   });
 });

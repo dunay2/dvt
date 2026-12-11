@@ -67,12 +67,38 @@ describe('ProposeWorksheetCanvasModel', () => {
     ]);
   });
   it.each([
-    'SELECT missing FROM raw.orders',
-    'SELECT upper(order_id) FROM raw.orders',
-    'DELETE FROM raw.orders',
-  ])('refuses unrepresentable SQL atomically: %s', async (sql) => {
+    ['SELECT LAG(order_id) OVER (ORDER BY order_id) AS value FROM raw.orders', 'bigint'],
+    ['SELECT SUM(order_id) AS value FROM raw.orders', 'numeric(38,0)'],
+  ])('proposes the typed nullable output without saving: %s', async (sql, dataType) => {
     const h = worksheetCanvasHarness();
-    await expect(h.query.execute({ ...h.input, sql }, h.context)).rejects.toBeInstanceOf(Error);
+    const page = h.physical.page;
+    if (page.kind !== 'object-page') throw new Error('Expected physical relation metadata');
+    page.objects[0]!.columns = [{ name: 'order_id', type: 'bigint', nullable: false }];
+    const outcome = await h.query.execute({ ...h.input, sql }, h.context);
+    expect(outcome).toMatchObject({
+      status: 'valid',
+      sqlSha256: sha256HexUtf8(sql),
+      columns: [{ name: 'value', dataType, nullable: true }],
+    });
+    expect(h.save).not.toHaveBeenCalled();
+  });
+  it('returns the unknown-column diagnostic without publishing a draft', async () => {
+    const h = worksheetCanvasHarness();
+    const sql = 'SELECT missing FROM raw.orders';
+    const outcome = await h.query.execute({ ...h.input, sql }, h.context);
+    expect(outcome).toMatchObject({
+      status: 'invalid',
+      sqlSha256: sha256HexUtf8(sql),
+      diagnostics: [{ code: 'unknown_column', message: expect.any(String) }],
+    });
+    expect(outcome).not.toHaveProperty('draft');
+    expect(h.save).not.toHaveBeenCalled();
+  });
+  it('rejects statements outside the read-only proposal rail', async () => {
+    const h = worksheetCanvasHarness();
+    await expect(
+      h.query.execute({ ...h.input, sql: 'DELETE FROM raw.orders' }, h.context)
+    ).rejects.toBeInstanceOf(Error);
     expect(h.draft.nodes).toEqual([]);
     expect(h.save).not.toHaveBeenCalled();
   });

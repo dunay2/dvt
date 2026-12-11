@@ -13,6 +13,8 @@ import {
 import { bindCanvasInputField } from './canvasInputBindingAuthoring';
 import { createCanvasNodeInstance } from './canvasNodeInstance';
 import type { ObserveCanvasDbtOutput } from '../../ports/dbtSelectedModelAnalysis';
+import { applyCanvasInspectorNodeDraftWithInputsToSession } from './canvasInspectorAuthoringCommand';
+import { createCanvasInspectorNodeDraft } from './canvasInspectorAuthoringModel';
 
 type LinkedModelFixture = {
   args: Parameters<typeof resolveCanvasEdgeCreationTransaction>[0];
@@ -57,6 +59,44 @@ function linkedModel(): LinkedModelFixture {
 }
 
 describe('authorized dbt output on Canvas dependencies', () => {
+  it('observes and binds a genuinely new dbt field in the same model draft command', async () => {
+    const { args, instance, consumer, reference, observeOutput } = linkedModel();
+    const { fieldId } = reference.fields[0]!;
+    const edge = {
+      sourceId: instance.id,
+      targetId: consumer.id,
+      inputBindings: { version: 'v1' as const, fields: [] },
+    };
+    const { draftSession } = args;
+    const result = await applyCanvasInspectorNodeDraftWithInputsToSession({
+      ...args,
+      draftSession: {
+        ...draftSession,
+        workingSet: { ...draftSession.workingSet, visibleEdges: [edge] },
+      },
+      node: consumer,
+      draft: { ...createCanvasInspectorNodeDraft(consumer), name: 'Updated model' },
+      workspaceScope: {
+        tenantId: 'tenant',
+        projectId: 'project',
+        environmentId: 'dev',
+        targetAdapter: 'temporal',
+      },
+      changes: { inputAdditions: [{ nodeId: instance.id, columnId: fieldId }] },
+      editable: true,
+    });
+    expect(observeOutput).toHaveBeenCalledExactlyOnceWith(reference, undefined);
+    expect(result).toMatchObject({
+      outcome: 'applied',
+      draftSession: {
+        localNodeCatalog: { [consumer.id]: { name: 'Updated model' } },
+        workingSet: {
+          visibleEdges: [{ inputBindings: { fields: [{ producerFieldId: fieldId }] } }],
+        },
+      },
+    });
+  });
+
   it.each(['created', 'reconnected'] as const)(
     'binds one observed definition when %s',
     async (outcome) => {

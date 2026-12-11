@@ -22,14 +22,36 @@ completed execution facts independently of project files, Canvas and Git.
 Conversion to a model is a separate explicit authoring action; execution never
 creates a model or saves a project file.
 
-The Canvas operational drawer presents SQL, Results, History and Metrics as
-siblings of the route's existing data tabs. Canvas uses the same workspace SQL
-port, grid and output views as the independent `/sql` worksheet. A Canvas
-console owns its draft and transient results for the active workspace scope
-while the Canvas is mounted. Changing drawer tabs keeps the opened editor
-mounted. Executing selects Results and restoring from
-History or Metrics returns to the console. The laboratory owns its own draft
-and provides the explorer, files and explicit Model conversion actions.
+After an acknowledged Canvas save, the worksheet shows the model name, Canvas
+and environment from the confirmed proposal. Open model uses the existing
+Canvas entry and checks that the current workspace and graph still contain
+the requested model. Stay in SQL dismisses the confirmation and keeps the
+editor buffer. A rejected or unacknowledged save keeps the confirmation flow.
+
+The Canvas operational drawer presents SQL, History and Metrics alongside the
+route's existing data tabs. Executing a query keeps SQL selected and shows the
+rows or error below its editor, using the shared workspace SQL port and data
+grid. The console owns its draft and transient results for the active workspace
+scope while the Canvas is mounted. Changing drawer tabs keeps the opened editor
+mounted. Restoring SQL from History or Metrics returns to the console. The
+independent `/sql` laboratory owns its own draft and provides the explorer,
+files and explicit Model conversion actions.
+
+Dragging a published Canvas or dbt model from the Canvas Explorer into the
+lower SQL editor transfers its identity and workspace scope. The existing
+worksheet materializer resolves the model through `ProjectCanvasTransformSql`
+or `AnalyzeSelectedDbtModel` and checks publication provenance against the
+selected PostgreSQL connection. An empty buffer receives a `SELECT` over the
+projection. A populated buffer receives the relation at the cursor. An expired
+scope, unavailable publication or incompatible connection cannot insert SQL.
+Retained references keep their connection binding until their SQL is removed.
+Only the separate Run action invokes `ExecuteWorkspaceSql`.
+
+The laboratory can offer SELECT projections for a standalone relation reference.
+It filters local suggestions and reads named columns through the existing scoped
+`ListWarehouseConnectionSourceObjects` query after the operator opens the picker.
+Selecting an alternative is an undoable editor action. PostgreSQL admission and
+execution remain behind the explicit `ExecuteWorkspaceSql` command.
 
 ```mermaid
 sequenceDiagram
@@ -94,6 +116,12 @@ timestamps, elapsed duration, limit, row count, truncation, column metadata and
 safe failure details. It contains no result row values or credentials. Every
 successful response follows persistence of its terminal facts. Storage failure
 returns service unavailable rather than an unrecorded success.
+
+The PostgreSQL adapter records SQLSTATE `22P02` as
+`invalid_text_representation` with a safe message. The worksheet and Canvas
+console localize execution errors by their contract code. The original SQL and
+terminal outcome remain available in history. Existing generic failures retain
+their stored code.
 
 The local adapter stores immutable records under
 `<workspaceFilesRoot>/.dvt/sql-worksheet-history/scopes/<scope-hash>/`. It reuses

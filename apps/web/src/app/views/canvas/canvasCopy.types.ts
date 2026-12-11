@@ -31,6 +31,8 @@ export type CanvasViewCopy = {
   readonly backendLoadingTitle: string;
   readonly backendLoadingMessage: string;
   readonly canvasViewportContextSurfaceLabel: string;
+  readonly canvasOverviewInspectOutput: string;
+  readonly canvasPreviewReviewOutputs: string;
   readonly canvasContextMenuLabel: string;
   readonly routeNeedsCanvasTitle: string;
   readonly routeNeedsCanvasMessage: string;
@@ -194,6 +196,11 @@ export type CanvasViewCopy = {
   readonly draftSyncedLabel: string;
   readonly modelNoChangesLabel: string;
   readonly savingDraftLabel: string;
+  readonly canvasSelectionSaved: string;
+  readonly canvasSelectionFailed: string;
+  readonly canvasCreated: string;
+  readonly canvasCreationFailed: string;
+  readonly canvasTabClosed: string;
   readonly draftSavedLabel: string;
   readonly draftSaveFailedLabel: string;
   readonly staleVersionLabel: string;
@@ -317,6 +324,7 @@ export type CanvasViewCopy = {
   readonly planPreviewDecisionOutsideClosureReason: string;
   readonly planPreviewDecisionBoundedSelectionReason: string;
   readonly runStartedMessage: string;
+  readonly runStartingMessage: string;
   readonly planStatusRunAuthorizationDeniedMessage: string;
   readonly planStatusDraftSavingMessage: string;
   readonly planStatusDraftUnavailableMessage: string;

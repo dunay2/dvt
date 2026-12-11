@@ -21,9 +21,11 @@ import {
 
 function configuration(relation: Rel): Readonly<Record<string, unknown>> {
   const value = relation.relType.value;
-  if (value == null || !('input' in value)) throw new Error('Expected a unary consumer');
-  const { input: _input, ...local } = value;
-  return local;
+  if (typeof value === 'object' && 'input' in value) {
+    const { input: _input, ...local } = value;
+    return local;
+  }
+  throw new Error('Expected a unary consumer');
 }
 
 describe('JOIN edits below consumers', () => {

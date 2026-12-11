@@ -33,6 +33,22 @@ function standardEntry(
   };
 }
 
+function expectPostgresExposure(
+  category: DvtSubstraitCapabilityCategory,
+  identity: DvtSubstraitStandardSemanticIdentityV1,
+  productUseCaseRef: string
+): void {
+  const entry = findCapability(buildDvtSubstraitStandardCapabilityId(category, identity));
+  expect(entry).toMatchObject({
+    profileStatus: 'supported-profile',
+    admission: {
+      productUseCaseRef,
+      targetConformance: [{ targetId: 'postgres', status: 'mapped' }],
+      visualExposure: { status: 'exposed' },
+    },
+  });
+}
+
 describe('DVT Substrait capability catalog V1', () => {
   it.each(['is_null', 'is_not_null'])('admits %s with JOIN evidence', (name) => {
     expect(
@@ -94,62 +110,34 @@ describe('DVT Substrait capability catalog V1', () => {
   });
 
   it('admits FilterRel for the governed Source predicate slice', () => {
-    const filter = findCapability(
-      buildDvtSubstraitStandardCapabilityId('relation', {
-        sourceKind: 'core',
-        message: 'substrait.FilterRel',
-      })
+    expectPostgresExposure(
+      'relation',
+      { sourceKind: 'core', message: 'substrait.FilterRel' },
+      'dvt:#2894'
     );
-
-    expect(filter).toMatchObject({
-      profileStatus: 'supported-profile',
-      admission: {
-        productUseCaseRef: 'dvt:#2894',
-        targetConformance: [{ targetId: 'postgres', status: 'mapped' }],
-        visualExposure: { status: 'exposed' },
-      },
-    });
   });
 
   it('admits LEFT JOIN through the canonical capability catalog', () => {
-    const leftJoin = findCapability(
-      buildDvtSubstraitStandardCapabilityId('relation', {
+    expectPostgresExposure(
+      'relation',
+      {
         sourceKind: 'core',
         message: 'substrait.JoinRel',
         selector: 'JoinType.JOIN_TYPE_LEFT',
-      })
-    );
-
-    expect(leftJoin).toMatchObject({
-      profileStatus: 'supported-profile',
-      admission: {
-        productUseCaseRef: 'dvt:#3307',
-        targetConformance: [{ targetId: 'postgres', status: 'mapped' }],
-        visualExposure: { status: 'exposed' },
       },
-    });
+      'dvt:#3307'
+    );
   });
 
   it.each([
     ['JoinType.JOIN_TYPE_RIGHT', 'RIGHT JOIN'],
     ['JoinType.JOIN_TYPE_OUTER', 'FULL OUTER JOIN'],
   ])('admits %s as the exact canonical selector for %s', (selector) => {
-    const join = findCapability(
-      buildDvtSubstraitStandardCapabilityId('relation', {
-        sourceKind: 'core',
-        message: 'substrait.JoinRel',
-        selector,
-      })
+    expectPostgresExposure(
+      'relation',
+      { sourceKind: 'core', message: 'substrait.JoinRel', selector },
+      'dvt:#3308'
     );
-
-    expect(join).toMatchObject({
-      profileStatus: 'supported-profile',
-      admission: {
-        productUseCaseRef: 'dvt:#3308',
-        targetConformance: [{ targetId: 'postgres', status: 'mapped' }],
-        visualExposure: { status: 'exposed' },
-      },
-    });
   });
 
   it.each([
@@ -158,22 +146,11 @@ describe('DVT Substrait capability catalog V1', () => {
     ['JoinType.JOIN_TYPE_RIGHT_SEMI', 'RIGHT SEMI JOIN'],
     ['JoinType.JOIN_TYPE_RIGHT_ANTI', 'RIGHT ANTI JOIN'],
   ])('admits %s as the exact canonical selector for %s', (selector) => {
-    const join = findCapability(
-      buildDvtSubstraitStandardCapabilityId('relation', {
-        sourceKind: 'core',
-        message: 'substrait.JoinRel',
-        selector,
-      })
+    expectPostgresExposure(
+      'relation',
+      { sourceKind: 'core', message: 'substrait.JoinRel', selector },
+      'dvt:#3320'
     );
-
-    expect(join).toMatchObject({
-      profileStatus: 'supported-profile',
-      admission: {
-        productUseCaseRef: 'dvt:#3320',
-        targetConformance: [{ targetId: 'postgres', status: 'mapped' }],
-        visualExposure: { status: 'exposed' },
-      },
-    });
   });
 
   it('admits CROSS JOIN as the exact canonical CrossRel identity without a selector', () => {
@@ -200,66 +177,37 @@ describe('DVT Substrait capability catalog V1', () => {
   });
 
   it('admits UNION DISTINCT as its exact canonical SetRel selector', () => {
-    const unionDistinct = findCapability(
-      buildDvtSubstraitStandardCapabilityId('relation', {
+    expectPostgresExposure(
+      'relation',
+      {
         sourceKind: 'core',
         message: 'substrait.SetRel',
         selector: 'SetOp.SET_OP_UNION_DISTINCT',
-      })
-    );
-
-    expect(unionDistinct).toMatchObject({
-      profileStatus: 'supported-profile',
-      admission: {
-        productUseCaseRef: 'dvt:#3317',
-        targetConformance: [{ targetId: 'postgres', status: 'mapped' }],
-        visualExposure: { status: 'exposed' },
       },
-    });
+      'dvt:#3317'
+    );
   });
 
   it.each([
     ['SetOp.SET_OP_INTERSECTION_MULTISET', 'INTERSECT DISTINCT'],
     ['SetOp.SET_OP_MINUS_PRIMARY', 'EXCEPT DISTINCT'],
   ])('admits %s as the exact canonical selector for %s', (selector) => {
-    const operation = findCapability(
-      buildDvtSubstraitStandardCapabilityId('relation', {
-        sourceKind: 'core',
-        message: 'substrait.SetRel',
-        selector,
-      })
+    expectPostgresExposure(
+      'relation',
+      { sourceKind: 'core', message: 'substrait.SetRel', selector },
+      'dvt:#3318'
     );
-
-    expect(operation).toMatchObject({
-      profileStatus: 'supported-profile',
-      admission: {
-        productUseCaseRef: 'dvt:#3318',
-        targetConformance: [{ targetId: 'postgres', status: 'mapped' }],
-        visualExposure: { status: 'exposed' },
-      },
-    });
   });
 
   it.each([
     ['SetOp.SET_OP_INTERSECTION_MULTISET_ALL', 'INTERSECT ALL'],
     ['SetOp.SET_OP_MINUS_PRIMARY_ALL', 'EXCEPT ALL'],
   ])('admits %s as the exact canonical selector for %s', (selector) => {
-    const operation = findCapability(
-      buildDvtSubstraitStandardCapabilityId('relation', {
-        sourceKind: 'core',
-        message: 'substrait.SetRel',
-        selector,
-      })
+    expectPostgresExposure(
+      'relation',
+      { sourceKind: 'core', message: 'substrait.SetRel', selector },
+      'dvt:#3319'
     );
-
-    expect(operation).toMatchObject({
-      profileStatus: 'supported-profile',
-      admission: {
-        productUseCaseRef: 'dvt:#3319',
-        targetConformance: [{ targetId: 'postgres', status: 'mapped' }],
-        visualExposure: { status: 'exposed' },
-      },
-    });
   });
 
   it.each(['SetOp.SET_OP_INTERSECTION_PRIMARY', 'SetOp.SET_OP_MINUS_MULTISET'])(
@@ -286,22 +234,15 @@ describe('DVT Substrait capability catalog V1', () => {
     ['functions_comparison', 'lt', 'dvt:#3087'],
     ['functions_comparison', 'lte', 'dvt:#3087'],
   ])('admits %s/%s for INNER JOIN predicates', (urnName, functionName, useCaseRef) => {
-    const capability = findCapability(
-      buildDvtSubstraitStandardCapabilityId('scalar-function', {
+    expectPostgresExposure(
+      'scalar-function',
+      {
         sourceKind: 'simple-extension',
         urn: `extension:io.substrait:${urnName}`,
         name: functionName,
-      })
-    );
-
-    expect(capability).toMatchObject({
-      profileStatus: 'supported-profile',
-      admission: {
-        productUseCaseRef: useCaseRef,
-        targetConformance: [{ targetId: 'postgres', status: 'mapped' }],
-        visualExposure: { status: 'exposed' },
       },
-    });
+      useCaseRef
+    );
   });
 
   it('admits only the bounded binary CONCAT invocation for field stacking', () => {
@@ -331,7 +272,7 @@ describe('DVT Substrait capability catalog V1', () => {
       DVT_SUBSTRAIT_CAPABILITY_CATALOG_V1.entries.filter(
         (entry) => entry.kind === 'standard' && entry.invocation !== undefined
       )
-    ).toHaveLength(5);
+    ).toHaveLength(8);
   });
 
   it('admits only the bounded i64 DIVIDE invocation and exact PostgreSQL error posture', () => {
@@ -565,7 +506,10 @@ describe('DVT Substrait capability catalog V1', () => {
         },
       ],
     });
-    expect(findCapability(decimal)).toMatchObject({ profileStatus: 'candidate-standard' });
+    expect(findCapability(decimal)).toMatchObject({
+      profileStatus: 'supported-profile',
+      invocation: { signature: 'sum:dec', outputType: 'dec' },
+    });
   });
 
   it('keeps product gaps structurally separate from standard identities', () => {

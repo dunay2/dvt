@@ -146,7 +146,7 @@ export function useCanvasExecutionActions({
     setPreviewAttempt,
   });
 
-  const handleStartRun = useCanvasRunStartHandler({
+  const { handleStartRun, isRunPending, runSubmission } = useCanvasRunStartHandler({
     observeReadiness: () => observeExecution().planRunReadiness,
     onRunStarted,
     runsService,
@@ -154,15 +154,17 @@ export function useCanvasExecutionActions({
     showBottomDrawer,
     setPlanModalOpen,
     shellFeedback,
+    scopeKey: JSON.stringify([graphDraftCanvasId, scope, currentPlan?.planRef]),
   });
 
   return {
     planModalOpen,
     setPlanModalOpen,
     canPlanGraph: graph.canPlanGraph,
-    canStartRun: executionState.planRunReadiness.status === 'ready',
+    canStartRun: executionState.planRunReadiness.status === 'ready' && !isRunPending,
     isCurrentPlanStale,
     planRunReadiness,
+    runSubmission,
     latestPreviewOutcome: executionState.isPreviewOutcomeStale ? null : latestPreviewOutcome,
     handlePreviewExecutionPlan: planAction.handlePreviewExecutionPlan,
     handleStartRun,

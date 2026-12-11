@@ -1,13 +1,17 @@
 /** Render the card title, identity control and header metrics together. */
 import type { ReactElement } from 'react';
+import { CodeXml } from 'lucide-react';
 import { ModelIdentitySelect } from '../../components/inspector/ModelIdentitySelect';
+import { canvasNodeEmbeddedControlProps } from '../../components/canvas/canvasNodeInteractionBoundary';
 import { cn } from '../../components/ui/utils';
+import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
 import { visibleCardSubtitle } from './graphNodeCardVisibility';
 import { GraphNodeCardTitle } from './GraphNodeCardTitle';
 import { GraphNodeMetricRow } from './GraphNodeMetricRow';
 import { graphNodeCardLayoutClasses } from './graphCardVisualTokens';
 import type { GraphNodeCardViewProps } from './graphNodeCardViewContracts';
 import type { GraphNodeCardMetric } from './graphNodeCardStrategyContracts';
+import { resolveGraphNodeCardCopy } from './graphNodeCardCopyTokens';
 
 type HeaderProps = Pick<
   GraphNodeCardViewProps,
@@ -17,6 +21,7 @@ type HeaderProps = Pick<
   | 'onChangeModelIcon'
   | 'materializationControl'
   | 'sourceCardAppearance'
+  | 'onOpenCode'
 > &
   Readonly<{
     metrics: readonly GraphNodeCardMetric[];
@@ -30,7 +35,10 @@ export function GraphNodeCardHeader({
   materializationControl,
   metrics,
   sourceCardAppearance,
+  onOpenCode,
 }: HeaderProps): ReactElement {
+  const language = useApplicationLanguageStore((state) => state.language);
+  const { codeLabel } = resolveGraphNodeCardCopy(language);
   const subtitle = visibleCardSubtitle(cardModel, sourceCardAppearance);
   return (
     <div
@@ -72,7 +80,7 @@ export function GraphNodeCardHeader({
           )}
         </div>
       </div>
-      {metrics.length === 0 ? null : (
+      {metrics.length === 0 && onOpenCode == null ? null : (
         <div
           data-slot="graph-node-card-header-rail"
           className={graphNodeCardLayoutClasses.headerActions}
@@ -82,6 +90,19 @@ export function GraphNodeCardHeader({
             placement="header"
             materializationControl={materializationControl}
           />
+          {onOpenCode && (
+            <button
+              type="button"
+              data-slot="graph-node-card-code"
+              {...canvasNodeEmbeddedControlProps}
+              aria-label={codeLabel}
+              title={codeLabel}
+              className={graphNodeCardLayoutClasses.codeAction}
+              onClick={onOpenCode}
+            >
+              <CodeXml size={14} aria-hidden="true" />
+            </button>
+          )}
         </div>
       )}
     </div>

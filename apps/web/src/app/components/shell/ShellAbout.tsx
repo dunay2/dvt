@@ -1,6 +1,7 @@
 /** Owned concern: present compiled browser metadata and return focus to the direct About trigger. */
 import { useRef, useState } from 'react';
 import { Info } from 'lucide-react';
+import AppBrandMark from '../AppBrandMark';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../ui/dialog';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip';
 import { cn } from '../ui/utils';
@@ -46,6 +47,7 @@ export function ShellAbout({ copy }: Readonly<{ copy: ShellTopBarCopy }>) {
           }}
         >
           <DialogHeader className={styles.aboutHeader}>
+            <AppBrandMark className={styles.aboutMark} />
             <DialogTitle className={styles.aboutTitle}>{copy.aboutTitle}</DialogTitle>
             <DialogDescription className={styles.aboutDescription}>
               {copy.aboutDescription}
@@ -54,9 +56,7 @@ export function ShellAbout({ copy }: Readonly<{ copy: ShellTopBarCopy }>) {
           <dl className={styles.aboutMetadata}>
             <div className={styles.aboutMetadataRow}>
               <dt className={styles.aboutLabel}>{copy.aboutVersionLabel}</dt>
-              <dd className={styles.aboutValue}>
-                <span className={styles.aboutVersion}>{metadata.version}</span>
-              </dd>
+              <dd className={styles.aboutValue}>{metadata.version}</dd>
             </div>
             <div className={styles.aboutMetadataRow}>
               <dt className={styles.aboutLabel}>{timestampLabel}</dt>

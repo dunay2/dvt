@@ -46,7 +46,7 @@ labels until their executable evidence is merged to `main`.
 flowchart LR
   subgraph Current["AS-IS bounded VTX2 slice"]
     CanvasPilot["Existing DVT transform card\nexact admitted pilot"]
-    Profile["Pinned Substrait v0.101.0 profile"]
+    Profile["Pinned Substrait v0.110.0 profile"]
     TypedPlan["Generated typed Substrait.Plan"]
     Bindings["DVT RelationId / FieldId sidecar"]
     Catalog["Capability catalog\nexplicit supported-profile entries"]
@@ -134,7 +134,7 @@ name -> trim -> upper -> customer_name
 
 The implementation:
 
-- constructs and edits generated Substrait v0.101.0 protobuf types directly;
+- constructs and edits generated Substrait v0.110.0 protobuf types directly;
 - uses a `ReadRel -> ProjectRel` shape with field selection and scalar functions;
 - keeps stable DVT relation/field identity in the existing sidecar;
 - requires exact `supported-profile` capability admission before authoring a pilot function;

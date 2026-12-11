@@ -1,6 +1,6 @@
 /** Owned concern: derive bootstrap startup presentation copy, transitions, and progress snapshots without touching the DOM. */
 import { resolveAppBootstrapCopy, type AppBootstrapCopy } from './appBootstrapCopy';
-import type { BootstrapProgressSegment, BootstrapProgressSnapshot } from './bootstrapProgressBar';
+import type { BootstrapProgressSnapshot } from './bootstrapProgressBar';
 
 export const BOOTSTRAP_STEP_ORDER = [
   'hydrate',
@@ -24,7 +24,6 @@ export type BootstrapStepStateById = Record<BootstrapStep, BootstrapStepState>;
 
 export type BootstrapStepPresentation = Readonly<{
   id: BootstrapStep;
-  label: string;
   status: BootstrapStepStatus;
   detail: string;
 }>;
@@ -141,11 +140,11 @@ export function resolveBootstrapScreenPresentation(
     message,
     announcement: {
       label: copy.startupStatusLabel,
-      text: `${title}. ${message}`,
-      busy: state !== 'complete',
+      text: message ? `${title}. ${message}` : title,
+      busy: state === 'loading',
     },
-    steps: resolveBootstrapStepPresentations(stepState, copy),
-    progress: resolveBootstrapProgressSnapshot(state, stepState, copy),
+    steps: BOOTSTRAP_STEP_ORDER.map((id) => ({ id, ...stepState[id] })),
+    progress: resolveBootstrapProgressSnapshot(stepState, copy),
   };
 }
 
@@ -162,7 +161,7 @@ export function formatBootstrapBuildDate(isoString: string): string {
   }
 
   const canonicalIso = parsedDate.toISOString();
-  return `${canonicalIso.slice(0, 10)} ${canonicalIso.slice(11, 16)} UTC`;
+  return canonicalIso.replace('T', ' ').replace(/Z$/u, ' UTC');
 }
 
 function resolveBootstrapScreenState(stepState: BootstrapStepStateById): BootstrapScreenState {
@@ -202,76 +201,22 @@ function resolveBootstrapScreenCopy(
     default:
       return {
         title: copy.preparingTitle,
-        message: copy.preparingMessage,
+        message: '',
       };
   }
 }
 
-function resolveBootstrapStepPresentations(
-  stepState: BootstrapStepStateById,
-  copy: AppBootstrapCopy
-): readonly BootstrapStepPresentation[] {
-  const stepConfig = resolveBootstrapStepConfig(copy);
-  return BOOTSTRAP_STEP_ORDER.map((step) => ({
-    id: step,
-    label: stepConfig[step].label,
-    status: stepState[step].status,
-    detail: stepState[step].detail,
-  }));
-}
-
 function resolveBootstrapProgressSnapshot(
-  state: BootstrapScreenState,
   stepState: BootstrapStepStateById,
   copy: AppBootstrapCopy
 ): BootstrapProgressSnapshot {
-  const progressValue = BOOTSTRAP_STEP_ORDER.filter((step) =>
+  const settledCount = BOOTSTRAP_STEP_ORDER.filter((step) =>
     isBootstrapStepStartupAllowed(stepState[step].status)
   ).length;
-  const settledCount = state === 'complete' ? BOOTSTRAP_STEP_ORDER.length : progressValue;
-  const label = resolveBootstrapProgressLabel(state, progressValue, copy);
-  const segments = resolveBootstrapProgressSegments(stepState, copy);
-
   return {
-    tone: state,
-    label,
-    kicker: copy.progressKicker,
-    listLabel: copy.progressListLabel,
-    countLabel: `${settledCount}/${BOOTSTRAP_STEP_ORDER.length} ${copy.progressCountSuffix}`,
-    settledCount,
-    totalCount: BOOTSTRAP_STEP_ORDER.length,
-    segments,
+    percentage: Math.round((settledCount / BOOTSTRAP_STEP_ORDER.length) * 100),
+    label: copy.progressLabel,
   };
-}
-
-function resolveBootstrapProgressLabel(
-  state: BootstrapScreenState,
-  settledSteps: number,
-  copy: AppBootstrapCopy
-): string {
-  const label = `${settledSteps}/${BOOTSTRAP_STEP_ORDER.length} ${copy.progressSettledLabel}`;
-
-  if (state === 'blocked') {
-    return `${label}. ${copy.progressBlockedSuffix}`;
-  }
-
-  if (state === 'error') {
-    return `${label}. ${copy.progressErrorSuffix}`;
-  }
-
-  return label;
-}
-
-function resolveBootstrapProgressSegments(
-  stepState: BootstrapStepStateById,
-  copy: AppBootstrapCopy
-): readonly BootstrapProgressSegment[] {
-  const stepConfig = resolveBootstrapStepConfig(copy);
-  return BOOTSTRAP_STEP_ORDER.map((step) => ({
-    id: step,
-    label: stepConfig[step].label,
-    status: stepState[step].status,
-  }));
 }
 
 function hasStepWithStatus(

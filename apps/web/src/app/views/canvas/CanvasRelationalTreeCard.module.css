@@ -95,10 +95,40 @@
 }
 
 .title {
+  display: flex;
+  min-inline-size: 0;
   color: var(--text-strong);
   font-size: var(--text-body);
   font-weight: 500;
   line-height: var(--text-body-line-height);
+}
+.titleLead {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.titleEnd,
+.branchMarker {
+  flex: none;
+}
+.titleEnd {
+  white-space: pre;
+}
+.branchMarker {
+  display: none;
+  padding-inline: var(--spacing);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  color: var(--text-strong);
+  font-size: var(--text-ui-caption);
+}
+.branchMarker:is([data-role='left'], [data-role='right']) {
+  display: inline-block;
+}
+.branchMarker[data-role='left']::before {
+  content: 'L';
+}
+.branchMarker[data-role='right']::before {
+  content: 'R';
 }
 
 .pending,
@@ -195,4 +225,60 @@
 
 .expandIcon[data-expanded='true'] {
   transform: rotate(180deg);
+}
+
+.compactToggle {
+  composes: expand;
+  inset-inline-end: calc(var(--spacing) * 8);
+}
+
+.compactToggle svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.compactToggle[aria-pressed='true'] {
+  color: var(--primary);
+}
+
+.compactMembers {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing);
+  height: calc(100% - 76px);
+  padding-inline: calc(var(--spacing) * 2);
+  overflow: auto hidden;
+  overscroll-behavior-inline: contain;
+  border: 1px solid var(--border-strong);
+  border-block-start: 0;
+  border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+  background: var(--surface-panel);
+}
+
+.compactInput,
+.compactStage {
+  flex: none;
+  max-inline-size: 8rem;
+  padding: var(--spacing) calc(var(--spacing) * 2);
+  overflow: hidden;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-meta);
+  line-height: var(--text-meta-line-height);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.compactInput {
+  color: var(--text-default);
+  background: var(--surface-elevated);
+}
+
+.compactStage {
+  color: var(--primary);
+}
+
+.compactInput:hover,
+.compactStage:hover {
+  background: var(--surface-selected);
 }

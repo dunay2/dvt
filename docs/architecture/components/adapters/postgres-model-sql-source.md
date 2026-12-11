@@ -45,7 +45,8 @@ flowchart LR
 `ProjectCanvasModelSqlContext` resolves a protected saved draft and its connected
 Source and Model publications. The context query renders the editable SQL seed.
 Compilation and row preview reuse the same protected input preparation and
-revision check. They consume the user buffer and skip the editor seed projection.
+revision check. For a saved Model, compilation can reproduce its editable seed
+using the same current input publications.
 
 An explicit scalar CAST in a predicate compiles to the canonical Substrait Cast
 expression for admitted PostgreSQL conversions between text, integer and bigint,
@@ -61,9 +62,13 @@ to the canonical i64 literal when their integer values fit its signed range.
 `CompileCanvasModelSql` reauthorizes and resolves the expected context, parses one
 SELECT with the existing PostgreSQL parser, and proposes a complete canonical
 document or diagnostics. It neither saves a graph nor executes rows.
-If source compilation rejects the exact prepared SQL for the current authorized
-revision, the query can return that saved semantic document with its existing
-identities. An edited buffer still requires source compilation.
+If the parsed buffer is exactly the editable projection of the current authorized
+saved Model, compilation returns the full saved document before proposing new
+operations or bindings. Reapplying that projection preserves the relation and
+field identities and the existing draft revision. A different buffer or newly
+resolved input type goes through source compilation. This check proves the
+origin of the editable SQL for this revision and does not compare the meaning of
+arbitrary SQL statements.
 
 `PreviewCanvasTransformRows` retains its strict saved-Model GET contract. Its
 explicit SQL-draft POST variant recompiles the proposal against the protected
@@ -87,8 +92,10 @@ Syntax, stale context, authorization, ambiguity and provider failures are
 terminal for that attempt. Validate and Generate use only the Model compiler.
 
 Generate uses the existing `onApplyNodeDraft` command, dependency rejection,
-autosave and revision CAS. No second persistence controller, raw-SQL execution
-service, connection configuration or warehouse migration is introduced.
+autosave and revision CAS. The compiler identifies which consumed fields need a
+new binding on an explicitly selected input. An input without explicit selection
+already admits its published fields. For new dbt bindings, Apply uses the same
+authorized output observation as a Canvas field-binding gesture.
 
 ## Source and identity admission
 
@@ -219,7 +226,45 @@ predicates, uncorrelated subqueries, sorting and bounded nonnegative Fetch.
 Qualification, duplicate names, self joins, outer-join nullability, output sort
 aliases/ordinals and PostgreSQL default NULL ordering require explicit proof.
 
-Reject unsupported syntax as a whole: CTE, grouping, sets, windows, DISTINCT,
+Set expressions compile from the PostgreSQL binary tree to the existing
+Substrait `SetRel`. The admitted operators are UNION, INTERSECT and EXCEPT,
+with their ALL and DISTINCT semantics. Both operands must have the same
+number of columns and aligned canonical types. PostgreSQL implicit coercion
+between operands is outside this profile. The output takes the first
+operand's names and keeps provenance for both operands. Set-level ORDER BY
+uses an output name or position, with Fetch applied after the set. Operand
+parentheses, ordering and Fetch are preserved. See [#4154](https://github.com/dunay2/dvt/issues/4154).
+
+Admitted `ROW_NUMBER`, `RANK`, `DENSE_RANK` and `LAG(field)` targets use standard
+Substrait window identities with the PostgreSQL default frame. Their `OVER`
+clauses bind direct input fields for partitioning and ordering before the
+query's final sort or fetch. An ordered `COUNT(*)` or decimal `SUM` can use
+`ROWS BETWEEN n PRECEDING AND CURRENT ROW` with a nonnegative `int4` constant.
+The lower bound carries a typed Substrait offset expression. `SUM(bigint)` uses
+the canonical decimal argument and result of grouped `SUM(bigint)`. Inline and
+named windows have the same canonical representation. Each SELECT owns its
+window bindings, including inside a CTE and on each side of a set operation.
+See [#4155](https://github.com/dunay2/dvt/issues/4155).
+
+A nonrecursive CTE with one use and default materialization compiles in the
+lexical scope of its declaration. The worksheet resolves the physical inputs
+inside that same scope before proposing the Model. Later definitions can use
+earlier ones. Schema-qualified relations still refer to published inputs.
+Explicit materialization, repeated references and column-list aliases require
+separate semantic coverage. An integer compared with a bigint is widened in the
+canonical predicate. This preserves PostgreSQL comparisons, including a literal
+bound on a ranking result. See [#4156](https://github.com/dunay2/dvt/issues/4156).
+
+`DISTINCT ON` with its keys at the start of `ORDER BY` selects the first
+row per partition using the existing canonical row number and filter. The
+temporary field never appears in the output. See [#4157](https://github.com/dunay2/dvt/issues/4157).
+
+An admitted `NOT EXISTS` in a `WHERE` conjunction uses a canonical left
+anti join. The inner `SELECT 1` binds through one source and an explicit
+predicate. The output retains the outer scope and its field identities.
+Nested set, grouping, limit and correlation within an OR are outside this profile.
+
+Reject unsupported syntax as a whole: grouping, other windows, ordinary DISTINCT,
 function calls, casts/coercions, correlated/lateral/USING/NATURAL/aliased joins,
 parameters, writes and locking. Unsupported literal/native type meanings must
 be diagnosed, not widened. Syntax validity does not imply representability.
@@ -255,6 +300,12 @@ bounded read-only execution path. Confirmation still revalidates context,
 revision and SQL digest before the one `SaveWorkspaceGraphDraft` command.
 Repeated conversion must retain existing revision/idempotency behavior and leave
 no empty or orphaned Model. The dbt file destination keeps its existing contract.
+
+An admitted worksheet proposal that cannot compile returns the compiler
+diagnostic without a draft to confirm. Diagnostic positions locate worksheet
+text only when binding left that text unchanged. The worksheet keeps the
+query and model name when the user selects dbt. Publishing to that destination
+still requires its own confirmation.
 
 ```mermaid
 flowchart LR

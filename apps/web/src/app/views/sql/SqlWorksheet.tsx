@@ -5,8 +5,11 @@ import { useUiLayoutStore } from '../../stores/uiLayoutStore';
 import { SqlWorksheetHeader } from './SqlWorksheetHeader';
 import { SqlWorksheetActions } from './SqlWorksheetActions';
 import { SqlWorksheetWorkbench } from './SqlWorksheetWorkbench';
+import { SqlWorksheetMonaco } from './SqlWorksheetMonaco';
 import { SqlWorksheetOutputPanel } from './SqlWorksheetOutputPanel';
 import { SqlWorksheetNotices } from './SqlWorksheetNotices';
+import { SqlWorksheetSelectHelp } from './SqlWorksheetSelectHelp';
+import { projectSqlWorksheetSelectHelp } from './sqlWorksheetSelect';
 import {
   readsSqlWorksheetHistory,
   type SqlWorksheetDragReference,
@@ -27,7 +30,8 @@ export function SqlWorksheet(props: Props): JSX.Element {
   const dispatchExplorer = useUiLayoutStore((state) => state.dispatchCanvasExplorer);
   const catalogue = useSqlWorksheetCatalogue(props.scope, worksheet.connection, explorerOpen);
   const references = useSqlWorksheetReferences(props, worksheet, catalogue);
-  const { state } = worksheet;
+  const { state, connection } = worksheet;
+  const selectHelp = worksheet.canRun ? projectSqlWorksheetSelectHelp(state, connection) : null;
   const run = (): void => {
     if (!worksheet.canRun) return;
     setPanel('results');
@@ -38,56 +42,7 @@ export function SqlWorksheet(props: Props): JSX.Element {
   };
   return (
     <div className={styles.root} data-slot="sql-worksheet">
-      <SqlWorksheetHeader
-        controls={{
-          copy,
-          connections,
-          connectionId: state.connectionId,
-          onConnectionChange: worksheet.setConnection,
-          busy: state.pending != null,
-          canRun: worksheet.canRun,
-          limit: state.limit,
-          onLimitChange: worksheet.setLimit,
-          onRun: run,
-          onToggleExplorer: () => dispatchExplorer({ type: 'toggle' }),
-        }}
-        actions={
-          <SqlWorksheetActions
-            conversion={{
-              scope: props.scope,
-              sql: state.sql,
-              connection: worksheet.connection,
-              record: catalogue.record,
-              insertions: state.insertions,
-            }}
-            onSqlChange={worksheet.setSql}
-            historyOpen={panel === 'history'}
-            onToggleHistory={() => setPanel(panel === 'history' ? null : 'history')}
-            copy={copy}
-          />
-        }
-        connectionError={connectionError}
-        onRetryConnections={retryConnections}
-      />
-      <SqlWorksheetNotices
-        denied={!worksheet.canExecute}
-        tooLong={worksheet.tooLong}
-        connectionMissing={state.connectionId != null && worksheet.connection == null}
-        insertionPending={references.pending}
-        insertionFailed={references.failed}
-        copy={copy}
-      />
       <SqlWorksheetWorkbench
-        editor={{
-          ref: references.editor,
-          scopeKey: props.scopeKey,
-          dragScopeKey: props.scopeKey,
-          sql: state.sql,
-          onChange: worksheet.setSql,
-          onRun: run,
-          onReference: insertReference,
-          copy,
-        }}
         explorer={{
           catalogue,
           scopeKey: props.scopeKey,
@@ -97,6 +52,66 @@ export function SqlWorksheet(props: Props): JSX.Element {
           copy,
         }}
       >
+        <SqlWorksheetHeader
+          controls={{
+            copy,
+            connections,
+            connectionId: state.connectionId,
+            onConnectionChange: worksheet.setConnection,
+            busy: state.pending != null,
+            canRun: worksheet.canRun,
+            limit: state.limit,
+            onLimitChange: worksheet.setLimit,
+            onRun: run,
+            explorerOpen,
+            onToggleExplorer: () => dispatchExplorer({ type: 'toggle' }),
+          }}
+          actions={
+            <SqlWorksheetActions
+              conversion={{
+                scope: props.scope,
+                sql: state.sql,
+                connection: worksheet.connection,
+                record: catalogue.record,
+                insertions: state.insertions,
+              }}
+              onSqlChange={worksheet.setSql}
+              historyOpen={panel === 'history'}
+              onToggleHistory={() => setPanel(panel === 'history' ? null : 'history')}
+              copy={copy}
+            />
+          }
+          connectionError={connectionError}
+          onRetryConnections={retryConnections}
+        />
+        <SqlWorksheetNotices
+          denied={!worksheet.canExecute}
+          tooLong={worksheet.tooLong}
+          connectionMissing={state.connectionId != null && worksheet.connection == null}
+          insertionPending={references.pending}
+          insertionFailed={references.failed}
+          copy={copy}
+        />
+        <SqlWorksheetMonaco
+          ref={references.editor}
+          scopeKey={props.scopeKey}
+          dragScopeKey={props.scopeKey}
+          sql={state.sql}
+          onChange={worksheet.setSql}
+          onRun={run}
+          onReference={insertReference}
+          copy={copy}
+        />
+        {selectHelp !== null ? (
+          <SqlWorksheetSelectHelp
+            key={JSON.stringify([selectHelp.connection.id, selectHelp.relation.sql])}
+            {...selectHelp}
+            scope={props.scope}
+            scopeKey={props.scopeKey}
+            copy={copy}
+            onChoose={(sql) => references.editor.current?.replace({ previous: state.sql, sql })}
+          />
+        ) : null}
         <SqlWorksheetOutputPanel
           state={state}
           history={worksheet.history}
@@ -104,6 +119,7 @@ export function SqlWorksheet(props: Props): JSX.Element {
           onRestore={worksheet.restore}
           panel={panel}
           onPanelChange={setPanel}
+          inlineExecutionError={selectHelp?.rejected}
           copy={copy}
           locale={locale}
         />

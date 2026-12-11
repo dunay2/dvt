@@ -20,9 +20,9 @@ export const TEST_WORKSPACE_SCOPE = {
 } as const;
 
 const SQL_SHA = '2222222222222222222222222222222222222222222222222222222222222222';
-const SUBSTRAIT_PLAN_SHA = '69252aee277c67b76620f3113ed17230f89d41c5a752ead85afce305be765203';
+const SUBSTRAIT_PLAN_SHA = 'e2e8e89e08f28bf4db9cf7d9f27a3ffbff1ae6566e7e892942622913002e8ffb';
 const SUBSTRAIT_PLAN_BASE64 =
-  'GnQScgpaOlgKCRIFCgMDAQIoAhJBCj8KAigBEiwKBG5hbWUKBWVtYWlsCgdjb3VudHJ5EhQKBGICEAEKBGICEAEKBGICEAEYAjoLCgljdXN0b21lcnMaCBIGCgISACIAEgRuYW1lEgVlbWFpbBIHY291bnRyeTIXEGUqE2R2dC12dHgyLWNhcmQtcGlsb3Q=';
+  'GnQScgpaOlgKCRIFCgMDAQIoAhJBCj8KAigBEiwKBG5hbWUKBWVtYWlsCgdjb3VudHJ5EhQKBGICEAEKBGICEAEKBGICEAEYAjoLCgljdXN0b21lcnMaCBIGCgISACIAEgRuYW1lEgVlbWFpbBIHY291bnRyeTIXEG4qE2R2dC12dHgyLWNhcmQtcGlsb3Q=';
 
 export function buildWorkspaceGraphDraft(
   overrides: Partial<WorkspaceGraphAuthoringDraft> = {}
@@ -159,12 +159,12 @@ export function buildDvtTerminalTransformPreviewDraft(): WorkspaceGraphAuthoring
     semanticPlan: {
       encoding: DVT_SUBSTRAIT_PLAN_ENCODING,
       bytesBase64:
-        'GkUSQwo3OjUKBxIDCgEAKAISKgooCgIoARITCghvcmRlcl9pZBIHCgO6AgAYAjoNCgNyYXcKBm9yZGVycxIIb3JkZXJfaWQyJxBlKiNkdnQtdnR4Mi1jb25uZWN0ZWQtZmllbGQtcHJvamVjdGlvbg==',
-      sha256: '08a7b347a2d2f5cc35301db36e65d8cbe01601f6b4bebe3053110abfffd89b5e',
+        'GkUSQwo3OjUKBxIDCgEAKAISKgooCgIoARITCghvcmRlcl9pZBIHCgO6AgAYAjoNCgNyYXcKBm9yZGVycxIIb3JkZXJfaWQyJxBuKiNkdnQtdnR4Mi1jb25uZWN0ZWQtZmllbGQtcHJvamVjdGlvbg==',
+      sha256: '9de75ff3670f26b07d54d18ff38ca2d06f3ec21d70e79d682adf340c3db1add5',
     },
     sidecar: {
       schemaVersion: DVT_SUBSTRAIT_AUTHORING_SIDECAR_SCHEMA_VERSION,
-      semanticPlanSha256: '08a7b347a2d2f5cc35301db36e65d8cbe01601f6b4bebe3053110abfffd89b5e',
+      semanticPlanSha256: '9de75ff3670f26b07d54d18ff38ca2d06f3ec21d70e79d682adf340c3db1add5',
       relations: [
         {
           relationId: 'dvt_rel_01a08eae-fa06-7c41-97fc-a19ddd0226c1',

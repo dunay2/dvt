@@ -3,6 +3,7 @@ import { deriveSubstraitSchemas } from '@dvt/substrait-analysis';
 
 import { decodeDvtSubstraitSemanticDocument } from '../../../src/app/views/canvas/canvasDvtSubstraitSemanticDocument';
 import { getE2eApiCalls } from '../../support/e2eApiStub';
+import { pressNativeKey } from '../../support/nativeKeyboard';
 import {
   visitWorkbenchCanvas,
   revisitWorkbenchCanvas,
@@ -85,6 +86,27 @@ describe('Workbench cross', () => {
       .focus()
       .click();
     cy.get('[data-slot="canvas-operation-data-preview"] table').should('contain.text', 'C-001');
+    cy.get('[data-slot="canvas-operation-data-preview"] header h2').should(
+      'contain.text',
+      'CROSS JOIN'
+    );
+    cy.get(
+      '[data-slot="canvas-operation-data-preview"] header [data-slot="live-preview-facts"]'
+    ).should('contain.text', 'LIVE');
+    const preview = '[data-slot="canvas-operation-data-preview"]';
+    cy.get(preview)
+      .invoke('attr', 'data-relation-id')
+      .then((sampled) => {
+        cy.get('[data-slot="canvas-relational-tree-node"][data-operator="cross"]')
+          .not(`[data-relation-id="${sampled}"]`)
+          .focus();
+        pressNativeKey('Enter');
+        cy.get('[data-slot="canvas-relational-inspection-branches"] dt').should(
+          'have.length.at.least',
+          2
+        );
+        cy.get(preview).should('have.attr', 'data-relation-id', sampled);
+      });
     cy.then(() => {
       const call = getE2eApiCalls(/\/data-sample/, 'GET').at(-1);
       expect(call?.url.searchParams.get('relationId')).to.not.equal(null);

@@ -138,7 +138,8 @@ export function relationSql(
   if (variant.case === undefined || !Object.hasOwn(handlers, variant.case))
     return unsupported('Relation has no PostgreSQL lowering.');
   const message = variant.value;
-  if (!('common' in message)) return unsupported('Relation common is absent.');
+  if (typeof message !== 'object' || !('common' in message))
+    return unsupported('Relation common is absent.');
   const common = message.common;
   if (
     common?.hint != null ||

@@ -244,7 +244,7 @@ export function SqlWorksheetFiles(props: Props) {
       <Tooltip>
         <TooltipTrigger asChild>
           <DialogTrigger asChild>
-            <Button type="button" variant="outline" size="sm" aria-label={copy.title}>
+            <Button type="button" variant="ghost" size="sm" aria-label={copy.title}>
               {copy.action}
             </Button>
           </DialogTrigger>

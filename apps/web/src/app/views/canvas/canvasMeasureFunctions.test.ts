@@ -6,6 +6,7 @@ import {
   Expression_WindowFunctionSchema,
 } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
 import { describe, expect, it } from 'vitest';
+import { postgresDefaultWindowBounds } from '@dvt/postgres-projection';
 import { createSourcePlan } from './canvasSourceDocument';
 import { countFunction, rowNumberFunction } from './canvasMeasureFunctions';
 import { dvtSubstraitExpression } from './canvasDvtSubstraitExpression';
@@ -24,6 +25,7 @@ describe('local measure function grammar', () => {
       phase: AggregationPhase.INITIAL_TO_RESULT,
       invocation: AggregateFunction_AggregationInvocation.ALL,
       partitions: [dvtSubstraitExpression.field(2)],
+      ...postgresDefaultWindowBounds,
     });
     expect(rowNumberFunction.matches(plan, fn)).toBe(true);
     expect(rowNumberFunction.ensure(plan)).toBe(reference);

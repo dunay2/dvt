@@ -8,6 +8,8 @@ export const canvasViewRouteCopyEs = {
   backendLoadingMessage:
     'Canvas espera a que terminen las comprobaciones de disponibilidad del backend antes de cargar la superficie de authoring.',
   canvasViewportContextSurfaceLabel: 'Fondo del grafo del canvas',
+  canvasOverviewInspectOutput: 'Inspeccionar salida',
+  canvasPreviewReviewOutputs: 'Ver salidas del Canvas',
   canvasContextMenuLabel: 'Acciones del canvas',
   routeNeedsCanvasTitle: 'Canvas',
   routeNeedsCanvasMessage: 'Añade fuentes y construye tus transformaciones aquí.',

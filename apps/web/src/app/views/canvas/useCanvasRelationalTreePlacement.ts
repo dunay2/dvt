@@ -14,6 +14,7 @@ import type { CanvasStagedOperation } from './canvasStagedOperation';
 import { projectCanvasStagedOperation } from './canvasStagedOperationProjection';
 import { projectCanvasRelationalMovableCards } from './projectCanvasRelationalMovableCards';
 import { canvasRelationalInputPortHeight } from './canvasRelationalInputPorts';
+import { projectCanvasCompactJoinLayout } from './canvasCompactJoinGroups';
 
 export function useCanvasRelationalTreePlacement({
   root,
@@ -23,6 +24,7 @@ export function useCanvasRelationalTreePlacement({
   pendingSources,
   zoom,
   onManualLayout,
+  onDrop,
 }: Readonly<{
   root: CanvasRelationalTreeNode | null;
   semanticContext?: CanvasRelationalSemanticContext;
@@ -31,6 +33,7 @@ export function useCanvasRelationalTreePlacement({
   pendingSources?: SourceOccurrenceActions['pending'];
   zoom: number;
   onManualLayout?: () => void;
+  onDrop?: (producerId: string, targetId: string) => boolean;
 }>) {
   const detail = useCanvasRelationalTreeDetails(
     root,
@@ -39,8 +42,14 @@ export function useCanvasRelationalTreePlacement({
     stagedOperations
   );
   const session = useRelationalLayout();
-  const { projectLayout, expanded, toggleDetail, displayedCards, retainPositionsAfterRemoval } =
-    session;
+  const {
+    projectLayout,
+    expanded,
+    toggleDetail,
+    displayedCards,
+    retainPositionsAfterRemoval,
+    compactJoins,
+  } = session;
   const zoomRevealsDetail = Math.round(zoom * 100) >= CANVAS_RELATIONAL_DETAIL_ZOOM * 100;
   const detachedSources = useMemo(
     () => pendingSources?.map(projectPendingSourceOccurrence) ?? [],
@@ -66,17 +75,25 @@ export function useCanvasRelationalTreePlacement({
     }
     return visible;
   }, [root, detached, detail, expanded, zoomRevealsDetail, stagedOperations]);
-  const layout = useMemo(
+  const fullLayout = useMemo(
     () => projectLayout(root, sizes, detached),
     [root, sizes, detached, projectLayout]
+  );
+  const { layout, groups } = useMemo(
+    () => projectCanvasCompactJoinLayout(fullLayout, stagedOperations, compactJoins),
+    [fullLayout, stagedOperations, compactJoins]
   );
   const movableCards = useMemo(() => projectCanvasRelationalMovableCards(layout), [layout]);
   useLayoutEffect(() => {
     displayedCards.current = movableCards;
   }, [displayedCards, movableCards]);
-  const movement = useRelationalCardMovement(movableCards, zoom, session, onManualLayout);
+  const movement = useRelationalCardMovement(movableCards, zoom, session, {
+    onManualLayout,
+    onDrop,
+  });
   return {
     layout,
+    groups,
     movement,
     graphs: detail.graphs,
     expanded,

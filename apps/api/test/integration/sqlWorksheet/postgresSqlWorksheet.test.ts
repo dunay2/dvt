@@ -190,6 +190,26 @@ describe.skipIf(adminUrl === undefined)('independent SQL worksheet native Postgr
     });
   });
 
+  it('records a rejected JOIN conversion without exposing the PostgreSQL diagnostic text', async () => {
+    const response = await app.inject({
+      method: 'POST',
+      url: `/workspace/sql/executions?${SQL_SCOPE_QUERY}`,
+      headers: headers(),
+      payload: {
+        connectionId: 'warehouse',
+        sql: "select * from (select 'C-001' as client_id) c join (select 1 as customer_id) d on c.client_id::integer = d.customer_id",
+      },
+    });
+    expect(response.statusCode).toBe(200);
+    const { execution } = ExecuteWorkspaceSqlResponseSchema.parse(response.json());
+    expect(execution).toMatchObject({ status: 'failed', rowCount: 0 });
+    expect(execution).toHaveProperty('error', {
+      code: 'invalid_text_representation',
+      message: 'A text value cannot be converted to the requested type.',
+    });
+    expect(await history.get(SQL_SCOPE, execution.executionId)).toEqual(execution);
+  });
+
   it.each(['select $1::integer as value', 'select (select $2::integer) as value'])(
     'records a typed unsupported-parameter outcome for %s',
     async (sql) => {

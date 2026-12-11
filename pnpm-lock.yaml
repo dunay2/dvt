@@ -221,8 +221,8 @@ importers:
         version: 3.25.76
     devDependencies:
       '@buf/substrait_substrait.bufbuild_es':
-        specifier: 2.14.0-20260816025439-ce0808dab3ac.1
-        version: 2.14.0-20260816025439-ce0808dab3ac.1(@bufbuild/protobuf@2.14.0)
+        specifier: 2.14.0-20261206094638-42414c8b5ad3.1
+        version: 2.14.0-20261206094638-42414c8b5ad3.1(@bufbuild/protobuf@2.14.0)
       '@bufbuild/protobuf':
         specifier: 2.14.0
         version: 2.14.0
@@ -429,8 +429,8 @@ importers:
   apps/web:
     dependencies:
       '@buf/substrait_substrait.bufbuild_es':
-        specifier: 2.14.0-20260816025439-ce0808dab3ac.1
-        version: 2.14.0-20260816025439-ce0808dab3ac.1(@bufbuild/protobuf@2.14.0)
+        specifier: 2.14.0-20261206094638-42414c8b5ad3.1
+        version: 2.14.0-20261206094638-42414c8b5ad3.1(@bufbuild/protobuf@2.14.0)
       '@bufbuild/protobuf':
         specifier: 2.14.0
         version: 2.14.0
@@ -827,8 +827,8 @@ importers:
   packages/@dvt/contracts:
     dependencies:
       '@buf/substrait_substrait.bufbuild_es':
-        specifier: 2.14.0-20260816025439-ce0808dab3ac.1
-        version: 2.14.0-20260816025439-ce0808dab3ac.1(@bufbuild/protobuf@2.14.0)
+        specifier: 2.14.0-20261206094638-42414c8b5ad3.1
+        version: 2.14.0-20261206094638-42414c8b5ad3.1(@bufbuild/protobuf@2.14.0)
       '@bufbuild/protobuf':
         specifier: 2.14.0
         version: 2.14.0
@@ -997,8 +997,8 @@ importers:
   packages/@dvt/postgres-projection:
     dependencies:
       '@buf/substrait_substrait.bufbuild_es':
-        specifier: 2.14.0-20260816025439-ce0808dab3ac.1
-        version: 2.14.0-20260816025439-ce0808dab3ac.1(@bufbuild/protobuf@2.14.0)
+        specifier: 2.14.0-20261206094638-42414c8b5ad3.1
+        version: 2.14.0-20261206094638-42414c8b5ad3.1(@bufbuild/protobuf@2.14.0)
       '@bufbuild/protobuf':
         specifier: 2.14.0
         version: 2.14.0
@@ -1060,8 +1060,8 @@ importers:
   packages/@dvt/substrait-analysis:
     dependencies:
       '@buf/substrait_substrait.bufbuild_es':
-        specifier: 2.14.0-20260816025439-ce0808dab3ac.1
-        version: 2.14.0-20260816025439-ce0808dab3ac.1(@bufbuild/protobuf@2.14.0)
+        specifier: 2.14.0-20261206094638-42414c8b5ad3.1
+        version: 2.14.0-20261206094638-42414c8b5ad3.1(@bufbuild/protobuf@2.14.0)
       '@bufbuild/protobuf':
         specifier: 2.14.0
         version: 2.14.0
@@ -1441,8 +1441,8 @@ packages:
     resolution: {integrity: sha512-ctxtJ/eA+t+6q2++vj5j7FYX3nRu311q1wfYH3xjlLOsczhlhxAg2FWNUXhpGvAw3BWo1xBcvOV6/YLc2r5FJw==}
     hasBin: true
 
-  '@buf/substrait_substrait.bufbuild_es@2.14.0-20260816025439-ce0808dab3ac.1':
-    resolution: {tarball: https://buf.build/gen/npm/v1/@buf/substrait_substrait.bufbuild_es/-/substrait_substrait.bufbuild_es-2.14.0-20260816025439-ce0808dab3ac.1.tgz}
+  '@buf/substrait_substrait.bufbuild_es@2.14.0-20261206094638-42414c8b5ad3.1':
+    resolution: {tarball: https://buf.build/gen/npm/v1/@buf/substrait_substrait.bufbuild_es/-/substrait_substrait.bufbuild_es-2.14.0-20261206094638-42414c8b5ad3.1.tgz}
     peerDependencies:
       '@bufbuild/protobuf': ^2.14.0
 
@@ -9006,7 +9006,7 @@ snapshots:
     dependencies:
       css-tree: 3.2.1
 
-  '@buf/substrait_substrait.bufbuild_es@2.14.0-20260816025439-ce0808dab3ac.1(@bufbuild/protobuf@2.14.0)':
+  '@buf/substrait_substrait.bufbuild_es@2.14.0-20261206094638-42414c8b5ad3.1(@bufbuild/protobuf@2.14.0)':
     dependencies:
       '@bufbuild/protobuf': 2.14.0
 

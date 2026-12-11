@@ -332,7 +332,7 @@ describe('useCanvasExecutionActions run start guards', () => {
     });
   });
 
-  it('closes Preview so a rejected StartRun remains visible to the author', async () => {
+  it('keeps the rejection alongside the selected plan in Preview', async () => {
     const rejectionMessage =
       'Execution runtime readiness is unavailable. Canvas authoring remains available; try again later.';
     const runsService = createRunsServiceMock({
@@ -349,7 +349,8 @@ describe('useCanvasExecutionActions run start guards', () => {
     await harness.clickStartRun();
 
     expect(runsService.startRun).toHaveBeenCalledTimes(1);
-    expect(harness.text('plan-modal-state')).toBe('false');
+    expect(harness.text('plan-modal-state')).toBe('true');
+    expect(harness.text('run-submission-message')).toBe(rejectionMessage);
     expect(harness.shellFeedback.error).toHaveBeenCalledWith(rejectionMessage);
   });
 

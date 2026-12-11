@@ -6,6 +6,7 @@ import {
   WorksheetCanvasModelProposalSchema,
   WorksheetCanvasModelRequestSchema,
   WorkspaceGraphAuthoringDraftSchema,
+  type ModelSqlDiagnostic,
   type WorksheetCanvasModelRequest,
   type WorkspaceGraphAuthoringDraft,
 } from '@dvt/contracts';
@@ -281,6 +282,17 @@ async function verifyProposalContext(
   });
 }
 
+function worksheetCompilationDiagnostics(
+  error: unknown,
+  sourceUnchanged: boolean
+): readonly ModelSqlDiagnostic[] {
+  if (!(error instanceof CanvasModelSqlUnavailableError) || error.diagnostics.length === 0)
+    throw error;
+  if (sourceUnchanged) return error.diagnostics;
+  // The compiler saw the bound SQL, so its positions cannot locate the original worksheet text.
+  return error.diagnostics.map(({ code, source, message }) => ({ code, source, message }));
+}
+
 export class ProposeWorksheetCanvasModel implements IWorksheetCanvasModelQuery {
   public constructor(private readonly deps: Dependencies) {}
 
@@ -308,16 +320,28 @@ export class ProposeWorksheetCanvasModel implements IWorksheetCanvasModelQuery {
       contextSha256: prepared.response.contextSha256,
       sql,
     };
-    const projected = await new PrepareCanvasSqlDraftProjection(compilation).execute(
-      TransformSqlDraftDataSampleRequestSchema.parse({
-        ...compilationInput,
-        schemaVersion: 'canvas-transform-sql-draft-data-sample.v1',
-      }),
-      context
-    );
+    const projection = new PrepareCanvasSqlDraftProjection(compilation);
+    const projected = await projection
+      .execute(
+        TransformSqlDraftDataSampleRequestSchema.parse({
+          ...compilationInput,
+          schemaVersion: 'canvas-transform-sql-draft-data-sample.v1',
+        }),
+        context
+      )
+      .catch((error: unknown) => ({
+        diagnostics: worksheetCompilationDiagnostics(error, sql === input.sql),
+      }));
     await assertProposalRevision(this.deps, input, scope);
+    const identity = worksheetProposalIdentity(input, scope, prepared.response.contextSha256);
+    if ('diagnostics' in projected)
+      return WorksheetCanvasModelProposalSchema.parse({
+        ...identity,
+        status: 'invalid',
+        diagnostics: projected.diagnostics,
+      });
     const body = {
-      ...worksheetProposalIdentity(input, scope, prepared.response.contextSha256),
+      ...identity,
       status: 'valid' as const,
       draft: completeWorksheetDraft(candidate, input, projected.response),
       columns: projected.response.columns,

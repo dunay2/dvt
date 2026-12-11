@@ -121,6 +121,7 @@ export const canvasViewExecutionCopyByKey = {
   planPreviewDecisionBoundedSelectionReason:
     'The selected execution scope includes only part of the graph.',
   runStartedMessage: 'Run started',
+  runStartingMessage: 'Starting run…',
   planStatusRunAuthorizationDeniedMessage:
     'You do not have permission to execute in this workspace.',
   planStatusDraftSavingMessage: 'Waiting for changes to finish saving before execution.',

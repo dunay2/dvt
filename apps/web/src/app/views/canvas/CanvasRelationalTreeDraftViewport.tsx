@@ -1,13 +1,13 @@
 /** Owned concern: render and accept drops on one scalable canonical relational draft graph. */
-import type { ComponentProps } from 'react';
+import { useLayoutEffect, type ComponentProps } from 'react';
 import { useRelationalLayout } from './relational-layout/RelationalLayoutSession';
+import { placeCanvasCardInViewport } from './canvasRelationalUnplacedCards';
 import type {
   CanvasRelationalTreeAuthoringDto,
   CanvasRelationalTreeAuthoringActions,
 } from './canvasRelationalTreeAuthoringView';
 import { RelationalViewportSurface } from './relational-layout/RelationalViewportSurface';
 import type { useCanvasRelationalDraftProjection } from './useCanvasRelationalDraftProjection';
-
 import {
   readCanvasRelationalOperationDrag,
   readCanvasRelationalSourceDrag,
@@ -37,7 +37,7 @@ function DraftViewport({
   const { draft: joinDraft, pendingSources, transformNode } = data;
   const { projection: draftProjection, selectedLocator, relationIdFor } = projection;
   const viewport = useCanvasRelationalTreeViewport();
-
+  usePlaceNewOperationInViewport(viewport, data.selectedStagedOperationId);
   const { setPosition } = useRelationalLayout();
 
   return (
@@ -51,25 +51,16 @@ function DraftViewport({
         }}
         onDrop={(event) => {
           event.preventDefault();
-          const droppedOperation = readCanvasRelationalOperationDrag(event.dataTransfer);
-          if (droppedOperation != null) {
-            const position = viewport.projectPointer(event);
-            const id = actions.stageOperation(droppedOperation);
-            if (id != null && position != null) {
-              viewport.stopAutoFit();
-              setPosition(id, position);
-            }
-            return;
-          }
-          const nodeId = readCanvasRelationalSourceDrag(event.dataTransfer);
-          if (nodeId != null) {
-            const position = viewport.projectPointer(event);
-            const id = actions.dropSource(nodeId);
-            if (id != null && position != null) {
-              viewport.stopAutoFit();
-              setPosition(id, position);
-            }
-          }
+          const operation = readCanvasRelationalOperationDrag(event.dataTransfer);
+          const source =
+            operation == null ? readCanvasRelationalSourceDrag(event.dataTransfer) : null;
+          if (operation == null && source == null) return;
+          const position = viewport.projectPointer(event);
+          const id =
+            operation != null ? actions.stageOperation(operation) : actions.dropSource(source!);
+          if (id == null || position == null) return;
+          viewport.stopAutoFit();
+          setPosition(id, position);
         }}
       >
         <div
@@ -125,4 +116,48 @@ export function CanvasRelationalTreeDraftViewport(
   props: ComponentProps<typeof DraftViewport>
 ): JSX.Element {
   return <DraftViewport {...props} />;
+}
+
+type PlacementViewport = Pick<
+  ReturnType<typeof useCanvasRelationalTreeViewport>,
+  'viewportRef' | 'projectPointer'
+>;
+
+/** Use the committed viewport after the Inspector has taken its space. */
+function usePlaceNewOperationInViewport(
+  { viewportRef, projectPointer }: PlacementViewport,
+  selectedId: string | null
+): void {
+  const { pendingViewportPlacement, setPosition } = useRelationalLayout();
+  useLayoutEffect(() => {
+    if (selectedId == null) return;
+    if (pendingViewportPlacement.current !== selectedId) return;
+    const viewport = viewportRef.current;
+    if (viewport == null) return;
+    const point = measureNewOperationPosition(viewport, selectedId);
+    if (point == null) return;
+    const position = projectPointer({ clientX: point.x, clientY: point.y });
+    if (position == null) return;
+    pendingViewportPlacement.current = null;
+    setPosition(selectedId, position);
+  }, [viewportRef, projectPointer, pendingViewportPlacement, selectedId, setPosition]);
+}
+
+function measureNewOperationPosition(viewport: HTMLElement, id: string) {
+  const node = Array.from(viewport.querySelectorAll<HTMLElement>('[data-relational-card-id]')).find(
+    (element) => element.dataset.relationalCardId === id
+  );
+  const card = node?.closest('[data-slot="canvas-relational-card"]');
+  if (card == null) return undefined;
+  const frame = viewport.getBoundingClientRect();
+  const size = card.getBoundingClientRect();
+  if (frame.width <= 0 || frame.height <= 0) return undefined;
+  const occupied = Array.from(
+    viewport.querySelectorAll(
+      '[data-slot="canvas-relational-card"], [data-slot="canvas-relational-tree-output"]'
+    )
+  )
+    .filter((element) => element !== card)
+    .map((element) => element.getBoundingClientRect());
+  return placeCanvasCardInViewport(frame, size, occupied);
 }

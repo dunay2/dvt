@@ -7,8 +7,8 @@ import {
 } from '../../src/substrait.js';
 
 const PLAN_BYTES_BASE64 =
-  'GnQScgpaOlgKCRIFCgMDAQIoAhJBCj8KAigBEiwKBG5hbWUKBWVtYWlsCgdjb3VudHJ5EhQKBGICEAEKBGICEAEKBGICEAEYAjoLCgljdXN0b21lcnMaCBIGCgISACIAEgRuYW1lEgVlbWFpbBIHY291bnRyeTIXEGUqE2R2dC12dHgyLWNhcmQtcGlsb3Q=';
-const PLAN_SHA256 = '69252aee277c67b76620f3113ed17230f89d41c5a752ead85afce305be765203';
+  'GnQScgpaOlgKCRIFCgMDAQIoAhJBCj8KAigBEiwKBG5hbWUKBWVtYWlsCgdjb3VudHJ5EhQKBGICEAEKBGICEAEKBGICEAEYAjoLCgljdXN0b21lcnMaCBIGCgISACIAEgRuYW1lEgVlbWFpbBIHY291bnRyeTIXEG4qE2R2dC12dHgyLWNhcmQtcGlsb3Q=';
+const PLAN_SHA256 = 'e2e8e89e08f28bf4db9cf7d9f27a3ffbff1ae6566e7e892942622913002e8ffb';
 
 export function buildDvtSubstraitSemanticDocumentFixture(): DvtSubstraitSemanticDocumentV1 {
   return {

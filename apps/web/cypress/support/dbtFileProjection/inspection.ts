@@ -38,7 +38,7 @@ export function assertProjectedResourceCards(): void {
   cy.get('.react-flow__node[data-id="model.analytics.orders"]')
     .should('be.visible')
     .find('[data-slot="graph-node-column-toggle"]')
-    .should('contain.text', 'Columns (2)');
+    .should('contain.text', 'raw.orders (2)');
   openWorkbenchProperties('model.analytics.orders');
   cy.get('[data-slot="canvas-card-metrics-switch"]')
     .should('have.attr', 'aria-checked', 'false')

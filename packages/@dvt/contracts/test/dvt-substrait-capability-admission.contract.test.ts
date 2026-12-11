@@ -11,7 +11,8 @@ import {
   DvtSubstraitStandardCapabilityV1Schema,
   assertDvtSubstraitExtensionProposalV1,
   buildDvtSubstraitStandardCapabilityId,
-  serializeDvtSubstraitCapabilityCatalogV1,
+  canonicalizeDvtSubstraitCapabilityCatalogV1,
+  type DvtSubstraitCapabilityCatalogV1,
   type DvtSubstraitStandardCapabilityV1,
 } from '../src/substrait.js';
 
@@ -30,6 +31,37 @@ const NESTED_EXPRESSION_ID = buildDvtSubstraitStandardCapabilityId('expression-f
   message: 'substrait.Expression',
   selector: 'rex_type.nested',
 });
+const rankingWindowIds = new Set(
+  ['rank', 'dense_rank'].map((name) =>
+    buildDvtSubstraitStandardCapabilityId('window-function', {
+      sourceKind: 'simple-extension',
+      urn: 'extension:io.substrait:functions_arithmetic',
+      name,
+    })
+  )
+);
+const lagWindowId = buildDvtSubstraitStandardCapabilityId('window-function', {
+  sourceKind: 'simple-extension',
+  urn: 'extension:io.substrait:functions_arithmetic',
+  name: 'lag',
+});
+const newMonthlyScalarIds = new Set([
+  buildDvtSubstraitStandardCapabilityId('scalar-function', {
+    sourceKind: 'simple-extension',
+    urn: 'extension:io.substrait:functions_string',
+    name: 'left',
+  }),
+  buildDvtSubstraitStandardCapabilityId('scalar-function', {
+    sourceKind: 'simple-extension',
+    urn: 'extension:io.substrait:functions_arithmetic_decimal',
+    name: 'subtract',
+  }),
+]);
+const decimalSumId = buildDvtSubstraitStandardCapabilityId('aggregate-function', {
+  sourceKind: 'simple-extension',
+  urn: 'extension:io.substrait:functions_arithmetic_decimal',
+  name: 'sum',
+});
 
 function lowerCapability(): DvtSubstraitStandardCapabilityV1 {
   const entry = DVT_SUBSTRAIT_CAPABILITY_CATALOG_V1.entries.find(
@@ -37,6 +69,19 @@ function lowerCapability(): DvtSubstraitStandardCapabilityV1 {
   );
   if (entry?.kind !== 'standard') throw new Error('Expected the standard lower capability.');
   return entry;
+}
+
+function historicalCatalogFingerprint(catalog: DvtSubstraitCapabilityCatalogV1): string {
+  const canonical = canonicalizeDvtSubstraitCapabilityCatalogV1(catalog);
+  const prior = {
+    ...canonical,
+    profile: {
+      ...canonical.profile,
+      specVersion: '0.101.0',
+      specCommitSha: '2653e55516c8c07529cde9bc81c64e4ae3537515',
+    },
+  };
+  return sha256HexUtf8(JSON.stringify(prior));
 }
 
 function extensionProposal(overrides: Record<string, unknown> = {}): Record<string, unknown> {
@@ -77,6 +122,16 @@ describe('DVT Substrait standard-first capability admission', () => {
   const beforeFieldTypes = {
     ...DVT_SUBSTRAIT_CAPABILITY_CATALOG_V1,
     entries: DVT_SUBSTRAIT_CAPABILITY_CATALOG_V1.entries.flatMap((entry) => {
+      const historicalOmissions = [
+        rankingWindowIds.has(entry.entryId),
+        entry.entryId === lagWindowId,
+        newMonthlyScalarIds.has(entry.entryId),
+      ];
+      if (historicalOmissions.some(Boolean)) return [];
+      if (entry.entryId === decimalSumId)
+        return DVT_SUBSTRAIT_STANDARD_CANDIDATES_V1.filter(
+          (candidate) => candidate.entryId === entry.entryId
+        );
       if (entry.kind !== 'standard' || entry.admission?.productUseCaseRef !== 'dvt:#4039')
         return [entry];
       if (newCoreTypes.has(entry.entryId.split('.').at(-1)!)) return [];
@@ -85,6 +140,34 @@ describe('DVT Substrait standard-first capability admission', () => {
       );
     }),
   };
+  it('admits both pinned ranking windows with a PostgreSQL target binding', () => {
+    const entries = DVT_SUBSTRAIT_CAPABILITY_CATALOG_V1.entries.filter((entry) =>
+      rankingWindowIds.has(entry.entryId)
+    );
+    expect(entries).toHaveLength(2);
+    for (const entry of entries) {
+      expect(entry).toMatchObject({
+        profileStatus: 'supported-profile',
+        admission: {
+          productUseCaseRef: 'dvt:#4155',
+          targetConformance: [expect.objectContaining({ targetId: 'postgres', status: 'mapped' })],
+        },
+      });
+    }
+  });
+
+  it('admits the pinned LAG function for Model SQL with a PostgreSQL target binding', () => {
+    expect(
+      DVT_SUBSTRAIT_CAPABILITY_CATALOG_V1.entries.find((entry) => entry.entryId === lagWindowId)
+    ).toMatchObject({
+      profileStatus: 'supported-profile',
+      admission: {
+        productUseCaseRef: 'dvt:#4155',
+        targetConformance: [expect.objectContaining({ targetId: 'postgres', status: 'mapped' })],
+      },
+    });
+  });
+
   it('admits the verified PostgreSQL field types through the pinned core profile', () => {
     for (const name of fieldTypes) {
       const entryId = buildDvtSubstraitStandardCapabilityId('type', {
@@ -99,7 +182,7 @@ describe('DVT Substrait standard-first capability admission', () => {
         admission: { productUseCaseRef: 'dvt:#4039' },
       });
     }
-    expect(sha256HexUtf8(serializeDvtSubstraitCapabilityCatalogV1(beforeFieldTypes))).toBe(
+    expect(historicalCatalogFingerprint(beforeFieldTypes)).toBe(
       'cd68da2f6dcf9cf43ebae0d704b2fd2e479f33964fa45a67c5123616d7cc8682'
     );
   });
@@ -135,7 +218,7 @@ describe('DVT Substrait standard-first capability admission', () => {
       entries: beforeFieldTypes.entries.map((entry) => previousEntries.get(entry.entryId) ?? entry),
     };
     // Reconstruct the catalog before these two admissions without replacing its fingerprint.
-    expect(sha256HexUtf8(serializeDvtSubstraitCapabilityCatalogV1(previous))).toBe(
+    expect(historicalCatalogFingerprint(previous)).toBe(
       'f36095bf7065f4bf342e57895b9c0d58de8d76161b0c46943abcc3993a0fed88'
     );
   });

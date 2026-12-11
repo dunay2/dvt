@@ -147,6 +147,7 @@ function ExecutionActionsHookView({
         {hook.planRunReadiness.blockers.join(',') || 'none'}
       </div>
       <div data-testid="plan-status-summary">{hook.planRunReadiness.summary}</div>
+      <div data-testid="run-submission-message">{hook.runSubmission?.message}</div>
       <div data-testid="latest-preview-outcome">{hook.latestPreviewOutcome?.kind ?? 'none'}</div>
       <div data-testid="current-plan-sha">{currentPlan?.planRef?.sha256 ?? 'none'}</div>
       <button

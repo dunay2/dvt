@@ -33,6 +33,31 @@ function stubOperationCardScenario(): ReturnType<typeof stubWorkbenchScenario> {
 }
 
 describe('Internal operation card execution', () => {
+  it('explains an unsupported PostgreSQL FULL JOIN from the selected card preview', () => {
+    stubOperationCardScenario();
+    stubE2eJsonApi(
+      'GET',
+      /\/data-sample$/,
+      {
+        error: {
+          type: 'unprocessable_entity',
+          reason: 'transform_data_sample_full_join_predicate_unsupported',
+          details: { sqlState: '0A000' },
+        },
+      },
+      { statusCode: 422 }
+    );
+    cy.viewport(1280, 800);
+    visitWorkbenchCanvas('es');
+    openWorkbenchModel();
+    cy.get(card).rightclick();
+    cy.get('[data-slot="canvas-relational-execute-operation"]').click();
+    cy.get(`${data} [role="alert"]`)
+      .should('contain.text', 'FULL OUTER JOIN (0A000)')
+      .and('contain.text', 'igualdad compatible');
+    cy.get(`${data} table`).should('not.exist');
+  });
+
   it('explains why a saved detached operation cannot preview without changing the output', () => {
     stubOperationCardScenario();
     stubE2eJsonApi('GET', /\/data-sample$/, {}, { statusCode: 409 });
@@ -270,7 +295,10 @@ describe('Internal operation card execution', () => {
         .should('be.visible')
         .click();
       cy.get(`${data} table`).should('contain.text', 'C-001');
-      cy.get(data).should('not.have.descendants', 'header, h2');
+      cy.get(`${data} header`)
+        .should('have.length', 1)
+        .find('h2')
+        .should('have.text', 'Data from INNER JOIN');
       cy.get(`${data} [data-slot="data-grid-toolbar"] [data-slot="canvas-model-preview"]`).should(
         'be.visible'
       );

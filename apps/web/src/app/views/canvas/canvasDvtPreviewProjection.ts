@@ -1,11 +1,8 @@
 /** Owned concern: derive the bounded protected DVT Preview intent from Canvas state. */
 import {
-  hasIncompleteDvtRelationalAuthoring,
   isWorkspaceGraphAuthoringEdgeEffectivelyExecutable,
   parseExecutionSelection,
   type ExecutionSelection,
-  readWorkspaceDbtModelReference,
-  ConnectedSourceRefSchema,
   resolveWorkspaceNodeInstances,
   projectWorkspaceNodeInstanceEdges,
 } from '@dvt/contracts';
@@ -13,11 +10,12 @@ import {
 import type { CanonicalEdge, CanonicalNode } from '../../types/canonical';
 import type { CanvasExecutionSelectionIntent } from '../../types/canvasExecutionSelection';
 import { toCanvasAuthoringSerializableValue } from './canvasAuthoringMetadata';
-import { readDvtTransformAuthoringAuthority } from './canvasDvtTransformAuthoringAuthority';
-import { decodeDvtSubstraitSemanticDocument } from './canvasDvtSubstraitSemanticDocument';
-import { hasConnectedRelationSources } from './canvasConnectedRelationInputs';
-import { hasSameConnectionRef } from '@dvt/postgres-projection';
-import { resolveCanvasDbtModelSignature } from './canvasDbtModelReference';
+import {
+  resolveTerminalTransform,
+  resolveTerminalSources,
+  type TerminalProjectionClosure,
+} from './canvasDvtPreviewTerminal';
+import { hasValidProjectionSources } from './canvasDvtPreviewSourceAdmission';
 
 export type ProtectedDvtPreviewProjection =
   | {
@@ -32,132 +30,13 @@ export type ProtectedDvtPreviewProjection =
     }
   | {
       readonly ok: false;
-      readonly cause: 'graph_authority_unavailable' | 'protected_path_required';
-    };
-
-type TerminalProjectionClosure = {
-  readonly root: CanonicalNode;
-  readonly sources: readonly CanonicalNode[];
-  readonly transform: CanonicalNode;
-  readonly edges: readonly CanonicalEdge[];
-};
-
-function resolveTerminalProjectionClosure(
-  root: CanonicalNode,
-  nodesById: ReadonlyMap<string, CanonicalNode>,
-  edges: readonly CanonicalEdge[]
-): TerminalProjectionClosure | null {
-  const terminal = resolveTerminalTransform(root, nodesById, edges);
-  if (terminal == null) return null;
-  const { transform, sinkEdges } = terminal;
-  const incoming = edges
-    .filter((edge) => edge.targetId === transform.id)
-    .sort((a, b) => a.id.localeCompare(b.id));
-  const sources = resolveTerminalSources(transform, incoming, nodesById);
-  if (sources == null) return null;
-  if (!hasValidProjectionSources(transform, sources)) return null;
-  return {
-    sources,
-    transform,
-    root,
-    edges: [...incoming, ...sinkEdges].sort((a, b) => a.id.localeCompare(b.id)),
-  };
-}
-
-function resolveTerminalTransform(
-  root: CanonicalNode,
-  nodesById: ReadonlyMap<string, CanonicalNode>,
-  edges: readonly CanonicalEdge[]
-) {
-  if (edges.some((edge) => edge.sourceId === root.id)) return null;
-  let sinkEdges: readonly CanonicalEdge[] = [];
-  let transform: CanonicalNode | undefined = root;
-  if (isProjectionSink(root)) {
-    sinkEdges = edges.filter((edge) => edge.targetId === root.id);
-    if (sinkEdges.length !== 1) return null;
-    const sinkEdge = sinkEdges[0]!;
-    if (sinkEdge.relation !== 'lineage') return null;
-    transform = nodesById.get(sinkEdge.sourceId);
-  }
-  if (!isTerminalTransform(transform, edges, sinkEdges[0]?.id)) return null;
-  return { transform, sinkEdges };
-}
-
-function isTerminalTransform(
-  transform: CanonicalNode | undefined,
-  edges: readonly CanonicalEdge[],
-  sinkEdgeId: string | undefined
-): transform is CanonicalNode {
-  if (transform == null) return false;
-  // The semantic authority reader validates the DVT plugin identity.
-  if (transform.kind !== 'dvt:transform') return false;
-  if (transform.role !== 'transform') return false;
-  return !edges.some((edge) => edge.sourceId === transform.id && edge.id !== sinkEdgeId);
-}
-
-function resolveTerminalSources(
-  transform: CanonicalNode,
-  incoming: readonly CanonicalEdge[],
-  nodesById: ReadonlyMap<string, CanonicalNode>
-): CanonicalNode[] | null {
-  if (readWorkspaceDbtModelReference(transform) != null) return null;
-  if (incoming.some((edge) => edge.relation !== 'lineage')) return null;
-  const sources = incoming.map((edge) => nodesById.get(edge.sourceId)).filter(isProjectionSource);
-  if (sources.length !== incoming.length) return null;
-  if (new Set(sources.map((source) => source.id)).size !== sources.length) return null;
-  return sources.sort((a, b) => a.id.localeCompare(b.id));
-}
-
-function isProjectionSource(source: CanonicalNode | undefined): source is CanonicalNode {
-  if (source == null) return false;
-  if (source.kind === 'dvt:source' && source.role === 'input') {
-    if (['dvt', 'dvt.warehouse-source'].includes(source.pluginId)) return true;
-  }
-  return readWorkspaceDbtModelReference(source) != null;
-}
-
-function resolveProjectionInputs(sources: readonly CanonicalNode[]) {
-  return sources.map((source) => {
-    const signature = resolveCanvasDbtModelSignature(source);
-    if (signature == null) {
-      const sourceRef = ConnectedSourceRefSchema.parse(source.metadata?.connectedSourceRef);
-      return { input: { sourceRef }, connection: sourceRef.connectionRef };
+      readonly cause: 'graph_authority_unavailable';
     }
-    return {
-      input: {
-        sourceRef: null,
-        producer: {
-          nodeId: source.id,
-          name: source.name,
-          document: signature.document,
-          connection: signature.connection,
-        },
-      },
-      connection: signature.connection,
+  | {
+      readonly ok: false;
+      readonly cause: 'protected_path_required';
+      readonly outputCandidates?: readonly Readonly<Pick<CanonicalNode, 'id' | 'name'>>[];
     };
-  });
-}
-
-function hasValidProjectionSources(
-  transform: CanonicalNode,
-  sources: readonly CanonicalNode[]
-): boolean {
-  if (hasIncompleteDvtRelationalAuthoring(transform.metadata)) return false;
-  try {
-    const authority = readDvtTransformAuthoringAuthority(transform);
-    if (authority == null) return false;
-    const prepared = resolveProjectionInputs(sources);
-    const connections = prepared.map((entry) => entry.connection);
-    if (connections.some((connection) => !hasSameConnectionRef(connections[0]!, connection)))
-      return false;
-    return hasConnectedRelationSources(
-      decodeDvtSubstraitSemanticDocument(authority.semanticDocument),
-      prepared.map((entry) => entry.input)
-    );
-  } catch {
-    return false;
-  }
-}
 
 function buildDraftSignature(
   canvasId: string,
@@ -202,9 +81,23 @@ export function buildProtectedDvtPreviewProjection(args: {
   }
   const { nodes, nodesById, edges } = projection;
   const candidates = selectTerminalProjectionCandidates(args.selectionIntent, nodes, nodesById);
-  const closure = selectUniqueTerminalClosure(candidates, nodesById, edges);
-  if (closure === undefined) return { ok: false, cause: 'protected_path_required' };
-  return buildProtectedPreviewSelection(args.canvasId, closure);
+  const closures = admitTerminalClosures(candidates, nodesById, edges);
+  if (closures.length === 1) return buildProtectedPreviewSelection(args.canvasId, closures[0]!);
+  const choices =
+    args.selectionIntent.mode === 'workspace'
+      ? closures
+      : admitTerminalClosures(
+          selectTerminalProjectionCandidates({ mode: 'workspace', nodeIds: [] }, nodes, nodesById),
+          nodesById,
+          edges
+        );
+  return {
+    ok: false,
+    cause: 'protected_path_required',
+    ...(choices.length === 0
+      ? {}
+      : { outputCandidates: choices.map(({ root: { id, name } }) => ({ id, name })) }),
+  };
 }
 
 function selectTerminalProjectionCandidates(
@@ -222,10 +115,6 @@ function selectTerminalProjectionCandidates(
       (node.kind === 'dvt:transform' && node.role === 'transform') ||
       (node.kind === 'dvt:sink' && node.role === 'output')
   );
-}
-
-function isProjectionSink(node: CanonicalNode): boolean {
-  return node.pluginId === 'dvt' && node.kind === 'dvt:sink' && node.role === 'output';
 }
 
 function projectProtectedPreviewGraph(
@@ -248,12 +137,34 @@ function projectProtectedPreviewGraph(
   return { nodes, nodesById, edges };
 }
 
-function selectUniqueTerminalClosure(
+function resolveTerminalProjectionClosure(
+  root: CanonicalNode,
+  nodesById: ReadonlyMap<string, CanonicalNode>,
+  edges: readonly CanonicalEdge[]
+): TerminalProjectionClosure | null {
+  const terminal = resolveTerminalTransform(root, nodesById, edges);
+  if (terminal == null) return null;
+  const { transform, sinkEdges } = terminal;
+  const incoming = edges
+    .filter((edge) => edge.targetId === transform.id)
+    .sort((a, b) => a.id.localeCompare(b.id));
+  const sources = resolveTerminalSources(transform, incoming, nodesById);
+  if (sources == null) return null;
+  if (!hasValidProjectionSources(transform, sources)) return null;
+  return {
+    sources,
+    transform,
+    root,
+    edges: [...incoming, ...sinkEdges].sort((a, b) => a.id.localeCompare(b.id)),
+  };
+}
+
+function admitTerminalClosures(
   candidates: readonly CanonicalNode[],
   nodesById: ReadonlyMap<string, CanonicalNode>,
   edges: readonly CanonicalEdge[]
-): TerminalProjectionClosure | undefined {
-  const closures = candidates
+): readonly TerminalProjectionClosure[] {
+  return candidates
     .map(function admitCandidate(candidate) {
       try {
         return resolveTerminalProjectionClosure(candidate, nodesById, edges);
@@ -262,7 +173,6 @@ function selectUniqueTerminalClosure(
       }
     })
     .filter((closure): closure is TerminalProjectionClosure => closure !== null);
-  return closures.length === 1 ? closures[0] : undefined;
 }
 
 function buildProtectedPreviewSelection(

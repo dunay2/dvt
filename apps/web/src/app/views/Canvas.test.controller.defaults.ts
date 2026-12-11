@@ -75,6 +75,7 @@ type CanvasExecutionDefaultsDto = {
   canPlanGraph: CanvasController['canPlanGraph'];
   canStartRun: CanvasController['canStartRun'];
   planRunReadiness: CanvasController['planRunReadiness'];
+  runSubmission: CanvasController['runSubmission'];
   latestPreviewOutcome: CanvasController['latestPreviewOutcome'];
   exclusiveOverlayMode: CanvasController['exclusiveOverlayMode'];
   canUseCostOverlay: CanvasController['canUseCostOverlay'];
@@ -213,6 +214,7 @@ function buildDefaultCanvasExecutionState(): CanvasExecutionDefaultsDto {
   return {
     canPlanGraph: false,
     canStartRun: false,
+    runSubmission: null,
     planRunReadiness: {
       blockers: ['plan_integrity'],
       rail: 'ObservePlanRunReadiness',

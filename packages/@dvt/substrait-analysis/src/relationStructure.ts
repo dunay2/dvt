@@ -1,5 +1,6 @@
 /** Structural arity only; recognizing a relation does not admit its semantics or provider. */
 import type { Rel, RelCommon } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
+import { readDvtSubstraitRelationCommon } from '@dvt/contracts';
 
 import { SubstraitAnalysisError } from './document.js';
 
@@ -52,7 +53,7 @@ export function readRelationStructure(
     message: Variant['value']
   ) => readonly Rel[];
   return {
-    common: 'common' in variant.value ? variant.value.common : undefined,
+    common: readDvtSubstraitRelationCommon(rel),
     inputs: reader(variant.value),
   };
 }

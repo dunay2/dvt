@@ -3,8 +3,10 @@ import { TransformDataSampleResponseSchema } from '@dvt/contracts';
 
 import type { FrontendOperabilitySink } from '../../ports/frontendOperability';
 import {
-  CanvasTransformDataSampleQueryError,
+  CanvasTransformDataSampleFullJoinError,
+  CanvasTransformDataSampleInvalidTextError,
   CanvasTransformDataSampleOutsideOutputPlanError,
+  CanvasTransformDataSampleQueryError,
   type ICanvasTransformDataSampleQueryPort,
 } from '../../ports/canvasDataSample';
 import { ApiError, type ApiClient } from '../api/createApiClient';
@@ -16,6 +18,25 @@ import {
   isWorkspaceHttpErrorEnvelope,
   readWorkspaceGraphDraftScope,
 } from '../workspace/workspaceGraphDraftHttp';
+
+const admissionErrors = new Map<string, new () => CanvasTransformDataSampleQueryError>([
+  [
+    CanvasTransformDataSampleOutsideOutputPlanError.reason,
+    CanvasTransformDataSampleOutsideOutputPlanError,
+  ],
+  [CanvasTransformDataSampleFullJoinError.reason, CanvasTransformDataSampleFullJoinError],
+  [CanvasTransformDataSampleInvalidTextError.reason, CanvasTransformDataSampleInvalidTextError],
+]);
+
+function previewQueryError(error: unknown): CanvasTransformDataSampleQueryError {
+  if (error instanceof CanvasTransformDataSampleQueryError) return error;
+  if (!(error instanceof ApiError) || error.statusCode !== 422)
+    return new CanvasTransformDataSampleQueryError();
+  if (!isWorkspaceHttpErrorEnvelope(error.responseBody))
+    return new CanvasTransformDataSampleQueryError();
+  const ErrorType = admissionErrors.get(error.responseBody.error.reason);
+  return ErrorType == null ? new CanvasTransformDataSampleQueryError() : new ErrorType();
+}
 
 export function createApiCanvasTransformDataSampleQueryPort(
   apiClient: ApiClient,
@@ -46,15 +67,7 @@ export function createApiCanvasTransformDataSampleQueryPort(
         }
         return parsed.data;
       } catch (error) {
-        if (error instanceof CanvasTransformDataSampleQueryError) throw error;
-        if (
-          error instanceof ApiError &&
-          error.statusCode === 422 &&
-          isWorkspaceHttpErrorEnvelope(error.responseBody) &&
-          error.responseBody.error.reason === CanvasTransformDataSampleOutsideOutputPlanError.reason
-        )
-          throw new CanvasTransformDataSampleOutsideOutputPlanError();
-        throw new CanvasTransformDataSampleQueryError();
+        throw previewQueryError(error);
       }
     },
   };

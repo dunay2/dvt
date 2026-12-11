@@ -64,6 +64,15 @@
   min-height: 0;
   overflow: hidden;
 }
+.drawerOutput[data-panel='results'] {
+  flex: 0 0 auto;
+  height: auto;
+  border-block-start: 1px solid var(--border-subtle);
+}
+.drawerOutput[data-panel='results']:has([data-slot='bottom-operational-data-grid']) {
+  flex: 2 0 0;
+  min-height: calc(var(--spacing) * 34);
+}
 .drawerOutput .history {
   min-height: 0;
   overflow: auto;
@@ -92,7 +101,8 @@
 .message {
   color: var(--text-secondary);
 }
-.error {
+.error,
+.historyStatus[data-outcome='failed'] {
   color: var(--status-danger-text, #fda4af);
 }
 .metadata {
@@ -132,11 +142,16 @@
 .historyEntry {
   padding: var(--spacing) calc(var(--spacing) * 3);
   border-bottom: 1px solid var(--border-subtle);
+  background-color: var(--surface-panel);
+}
+.historyEntry:nth-child(even) {
+  background-image: linear-gradient(90deg, var(--surface-elevated), var(--surface-panel));
 }
 .historyEntry[data-restorable='true'] {
   cursor: pointer;
 }
-.historyEntry[data-restorable='true']:hover {
+.historyEntry[data-restorable='true']:hover,
+.historyEntry:focus-within {
   background: var(--surface-elevated);
 }
 .historyHeading {
@@ -144,9 +159,35 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--spacing) calc(var(--spacing) * 2);
-  font-size: var(--text-ui-caption);
-  line-height: var(--text-ui-caption-line-height);
+  font-size: var(--text-ui-micro);
+  line-height: var(--text-ui-micro-line-height);
   overflow-wrap: anywhere;
+}
+.historyStatus {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing);
+  white-space: nowrap;
+}
+.historyStatus[data-outcome='succeeded'] {
+  color: var(--status-success);
+}
+.historyStatus svg {
+  width: calc(var(--spacing) * 3);
+  height: calc(var(--spacing) * 3);
+}
+.historyFact {
+  color: var(--text-secondary);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.historyExecutor {
+  min-inline-size: 0;
+  max-inline-size: min(100%, 28rem);
+  overflow: hidden;
+  color: var(--text-default);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .historyHeading time {
   margin-inline-start: auto;
@@ -154,13 +195,16 @@
 }
 .historySql {
   margin: 0;
-  max-height: calc(var(--text-ui-caption-line-height) * 2);
+  max-height: calc(var(--text-ui-micro-line-height) * 2);
   overflow: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   font-family: var(--font-mono);
-  font-size: var(--text-ui-caption);
-  line-height: var(--text-ui-caption-line-height);
+  font-size: var(--text-ui-micro);
+  line-height: var(--text-ui-micro-line-height);
+}
+.historySqlComment {
+  color: var(--status-success);
 }
 .historyPagination {
   padding: var(--spacing) calc(var(--spacing) * 3);

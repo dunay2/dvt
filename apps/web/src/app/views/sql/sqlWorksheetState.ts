@@ -117,7 +117,6 @@ export function reduceSqlWorksheetState(
         execution: null,
         result: null,
         failure: null,
-        insertions: state.insertions.filter((item) => item.connectionRef.connectionId === event.id),
       };
     case 'limit':
       return changeSqlWorksheetLimit(state, event.value);

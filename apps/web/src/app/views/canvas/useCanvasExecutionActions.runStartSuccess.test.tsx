@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act } from 'react';
 
 import { mockExecutionPlan } from '../../../testing/fixtures/mockDbtData';
 import type { PlanViewModel } from '../../types/plans';
@@ -133,6 +134,39 @@ describe('useCanvasExecutionActions successful run start', () => {
       })
     );
   });
+
+  it.each([false, true])(
+    'shows pending progress and fences a changed scope (%s)',
+    async (changeScope) => {
+      let acknowledge: () => void = () => undefined;
+      const receipt = new Promise<{ runId: string; accepted: boolean }>((resolve) => {
+        acknowledge = () => resolve({ runId: 'run-pending', accepted: true });
+      });
+      const startRun = vi.fn(() => receipt);
+      const started = await renderRunStartHarness({
+        runsService: createRunsServiceMock({ startRun }),
+      });
+      harness = started.harness;
+
+      await harness.openPlanModal();
+      await harness.clickStartRun();
+      expect(harness.text('run-submission-message')).toBe(canvasViewCopy.runStartingMessage);
+      expect(harness.text('can-start-run')).toBe('false');
+      await harness.clickStartRun();
+      expect(startRun).toHaveBeenCalledOnce();
+
+      if (changeScope) await harness.rerender({ executionEnvironmentId: 'prod' });
+      await act(async () => acknowledge());
+
+      expect(harness.text('run-submission-message')).toBe('');
+      if (changeScope) {
+        expect(harness.onRunStarted).not.toHaveBeenCalled();
+        expect(harness.shellFeedback.success).not.toHaveBeenCalled();
+      } else {
+        expect(harness.onRunStarted).toHaveBeenCalledWith('run-pending');
+      }
+    }
+  );
 
   it('reveals operations through one command after an admitted Run without owning its geometry', async () => {
     // Starting a Run used to overwrite a user-sized drawer with a hard-coded height.

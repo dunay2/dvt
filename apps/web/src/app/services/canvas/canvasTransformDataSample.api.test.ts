@@ -12,20 +12,34 @@ import {
 } from '../workspace/workspaceScope.test.harness';
 
 import { createApiCanvasTransformDataSampleQueryPort } from './canvasTransformDataSample.api';
-import { CanvasTransformDataSampleQueryError } from '../../ports/canvasDataSample';
-import { CanvasTransformDataSampleOutsideOutputPlanError } from '../../ports/canvasDataSample';
+import {
+  CanvasTransformDataSampleFullJoinError,
+  CanvasTransformDataSampleInvalidTextError,
+  CanvasTransformDataSampleOutsideOutputPlanError,
+  CanvasTransformDataSampleQueryError,
+} from '../../ports/canvasDataSample';
 import { ApiError } from '../api/createApiClient';
 
 installWorkspaceScopeHarness();
 
 describe('canvasTransformDataSample.api', () => {
   it.each([
-    [422, CanvasTransformDataSampleOutsideOutputPlanError.reason, true],
-    [422, 'transform_data_sample_failed', false],
-    [403, CanvasTransformDataSampleOutsideOutputPlanError.reason, false],
+    [
+      422,
+      CanvasTransformDataSampleOutsideOutputPlanError.reason,
+      CanvasTransformDataSampleOutsideOutputPlanError,
+    ],
+    [422, CanvasTransformDataSampleFullJoinError.reason, CanvasTransformDataSampleFullJoinError],
+    [
+      422,
+      'transform_data_sample_invalid_text_representation',
+      CanvasTransformDataSampleInvalidTextError,
+    ],
+    [422, 'transform_data_sample_failed', CanvasTransformDataSampleQueryError],
+    [403, CanvasTransformDataSampleFullJoinError.reason, CanvasTransformDataSampleQueryError],
   ])(
-    'classifies only the explicit outside-plan rejection (%s, %s)',
-    async (statusCode, reason, outside) => {
+    'classifies only explicit preview diagnostics (%s, %s)',
+    async (statusCode, reason, ErrorType) => {
       setWorkspaceScope(buildWorkspaceScope());
       const { apiClient } = createApiClientHarness({
         getJson: async () => {
@@ -42,8 +56,7 @@ describe('canvasTransformDataSample.api', () => {
       const failure = await port
         .previewTransformRows({ canvasId: 'canvas', transformNodeId: 'model', limit: 20 })
         .catch((error) => error);
-      expect(failure).toBeInstanceOf(CanvasTransformDataSampleQueryError);
-      expect(failure instanceof CanvasTransformDataSampleOutsideOutputPlanError).toBe(outside);
+      expect(failure.constructor).toBe(ErrorType);
       expect(failure.message).not.toContain('private provider diagnostic');
     }
   );

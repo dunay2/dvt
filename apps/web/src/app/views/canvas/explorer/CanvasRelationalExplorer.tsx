@@ -11,24 +11,24 @@ import type { CanvasRelationalTreeWorkbenchCopy } from '../canvasRelationalTreeW
 import { CanvasRelationalTreeSourceCatalogue } from '../CanvasRelationalTreeSourceCatalogue';
 import { CanvasExplorer } from './CanvasExplorer';
 import { useCanvasModelBrowserPresentation } from '../CanvasModelBrowser';
-import { CanvasExplorerSection } from './CanvasExplorerCatalog.templates';
+import { CanvasExplorerSearch, CanvasExplorerSection } from './CanvasExplorerCatalog.templates';
 import { CanvasWarehouseConnections } from './CanvasWarehouseConnections';
 import { useApplicationLanguageStore } from '../../../stores/applicationLanguageStore';
 import { resolveCanvasExplorerCopy } from './canvasExplorerCopy';
+import { useCanvasExplorerCatalogPresentation } from './useCanvasExplorerCatalogPresentation';
 import styles from './CanvasExplorer.module.css';
 
-export function CanvasRelationalExplorer({
-  model,
-  copy,
-  pending,
-  children,
-}: Readonly<{
+type Props = Readonly<{
   model: ReturnType<typeof useCanvasRelationalTreeWorkbenchModel>;
   copy: CanvasRelationalTreeWorkbenchCopy;
   pending: boolean;
   children: ReactNode;
-}>): JSX.Element {
+}>;
+
+export function CanvasRelationalExplorer({ model, copy, pending, children }: Props): JSX.Element {
   const browser = useCanvasModelBrowserPresentation();
+  const localPresentation = useCanvasExplorerCatalogPresentation();
+  const presentation = browser?.cataloguePresentation ?? localPresentation;
   const [inputsOpen, setInputsOpen] = useState(true);
   const language = useApplicationLanguageStore((state) => state.language);
   const explorerCopy = resolveCanvasExplorerCopy(language);
@@ -36,6 +36,7 @@ export function CanvasRelationalExplorer({
   const catalogue = (
     <CanvasRelationalTreeSourceCatalogue
       items={model.catalogue}
+      query={presentation.query}
       copy={copy}
       draggable={editable}
       onSelect={(item) => {
@@ -46,12 +47,17 @@ export function CanvasRelationalExplorer({
   );
   return (
     <CanvasExplorer
-      heading={{ label: explorerCopy.explorerTitle }}
+      heading={{ label: explorerCopy.explorerTitle, contextLabel: explorerCopy.project }}
       elements={
         <div className={styles.listPanel}>
           {browser == null ? null : (
             <CanvasWarehouseConnections onManage={browser.onManageConnections} />
           )}
+          <CanvasExplorerSearch
+            label={explorerCopy.search}
+            value={presentation.query}
+            onChange={presentation.onQuery}
+          />
           <CanvasExplorerSection
             title={explorerCopy.modelInputs}
             slot="canvas-model-inputs"

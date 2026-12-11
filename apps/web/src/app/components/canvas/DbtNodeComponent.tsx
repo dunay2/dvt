@@ -24,6 +24,7 @@ import type {
   GraphNodeColumnFunctionApplyResult,
   GraphNodeColumnPortDirection,
   GraphNodeColumnPortIdentity,
+  GraphNodeInputResourceView,
   GraphNodeStructuredFieldIdentity,
 } from '../../plugins/graph/graphNodeColumnContracts';
 import type { CanvasNodeContextMenuCopy } from './canvasNodeContextMenuModel';
@@ -54,6 +55,7 @@ export interface DbtNodeData extends Record<string, unknown> {
   showOperationalMetrics?: boolean;
   sourceCardAppearance?: import('../../types/sourceCardAppearance').SourceCardAppearance;
   columns?: GraphNodeColumn[];
+  inputResources?: GraphNodeInputResourceView;
   tags?: string[];
   displayTags?: Array<{ value: string; label: string }>;
   path?: string;

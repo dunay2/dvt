@@ -1,6 +1,9 @@
 /** Owned concern: show the existing operational reads in the workbench from the left rail. */
-import { Suspense, lazy } from 'react';
+import { Suspense, lazy, useSyncExternalStore } from 'react';
 
+import type { ApplicationLanguage } from '../../stores/applicationLanguageStore';
+import type { ShellFeedbackEntry, ShellFeedbackHistory } from '../../ports/shellFeedback';
+import { useShellFeedbackHistory } from '../../services/AppServicesContext';
 import { resolveRunEventFeedHealthCopy } from '../../services/runs/runEventFeedHealthCopy';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
 import { useConsoleLogStream } from '../console/useConsoleLogStream';
@@ -90,7 +93,12 @@ function OperationalLogBody({
 export function ShellOperationalWorkspace({
   view,
   copy,
-}: Readonly<{ view: ShellOperationalView; copy: ShellTopBarCopy }>): JSX.Element {
+  onReturnToWorkspace,
+}: Readonly<{
+  view: ShellOperationalView;
+  copy: ShellTopBarCopy;
+  onReturnToWorkspace?: () => void;
+}>): JSX.Element {
   const contribution = useOperationalDrawerContributionStore((state) =>
     view === 'problems' ? state.contribution : null
   );
@@ -100,7 +108,10 @@ export function ShellOperationalWorkspace({
     contribution == null ? (
       <p className={styles.bodyMessage}>{copy.modelViewUnavailable}</p>
     ) : (
-      <BottomOperationalProblemsPanel contribution={contribution} />
+      <BottomOperationalProblemsPanel
+        contribution={contribution}
+        onReturnToWorkspace={onReturnToWorkspace}
+      />
     );
   return (
     <section
@@ -116,15 +127,19 @@ export function ShellOperationalWorkspace({
         </h1>
       </header>
       <div className={styles.content}>
-        {isLog ? <OperationalLogView title={title} /> : problems}
+        {isLog ? <OperationalLogView title={title} copy={copy} /> : problems}
       </div>
     </section>
   );
 }
 
-function OperationalLogView({ title }: Readonly<{ title: string }>): JSX.Element {
+function OperationalLogView({
+  title,
+  copy,
+}: Readonly<{ title: string; copy: ShellTopBarCopy }>): JSX.Element {
   const locale = useApplicationLanguageStore((state) => state.language);
   const { lines, runId, health, retry } = useConsoleLogStream();
+  const history = useShellFeedbackHistory();
   const model = buildBottomOperationalDrawerLogModel({
     title,
     runId,
@@ -132,5 +147,93 @@ function OperationalLogView({ title }: Readonly<{ title: string }>): JSX.Element
     copy: resolveRunEventFeedHealthCopy(locale),
     lines,
   });
-  return <OperationalLogBody model={model} onRetry={retry} />;
+  const runLog = <OperationalLogBody model={model} onRetry={retry} />;
+  return history == null ? (
+    runLog
+  ) : (
+    <OperationalFeedbackHistory
+      history={history}
+      copy={copy}
+      locale={locale}
+      hasRun={model.kind === 'active'}
+    >
+      {runLog}
+    </OperationalFeedbackHistory>
+  );
+}
+
+function OperationalFeedbackHistory({
+  history,
+  copy,
+  locale,
+  children,
+  hasRun,
+}: Readonly<{
+  history: ShellFeedbackHistory;
+  copy: ShellTopBarCopy;
+  locale: ApplicationLanguage;
+  hasRun: boolean;
+  children: React.ReactNode;
+}>): JSX.Element {
+  const entries = useSyncExternalStore(history.subscribe, history.getSnapshot);
+  const formatter = new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'medium' });
+  return (
+    <div className={styles.logBody}>
+      <section
+        data-slot="shell-feedback-history"
+        data-has-run={hasRun}
+        className={styles.history}
+        aria-label={copy.feedbackHistoryTitle}
+      >
+        <h2 className={styles.historyTitle}>{copy.feedbackHistoryTitle}</h2>
+        {entries.length === 0 ? (
+          <p className={styles.historyEmpty}>{copy.feedbackHistoryEmpty}</p>
+        ) : (
+          <ol className={styles.historyList}>
+            {entries.map((entry) => (
+              <li
+                key={entry.id}
+                className={styles.historyRow}
+                data-severity={entry.severity}
+                data-operation={entry.operation?.action}
+              >
+                <time dateTime={entry.recordedAt}>
+                  {formatter.format(new Date(entry.recordedAt))}
+                </time>
+                <span className={styles.historySeverity}>
+                  {entry.severity === 'error'
+                    ? copy.feedbackHistoryError
+                    : copy.feedbackHistorySuccess}
+                </span>
+                <div className={styles.historyMessage}>
+                  <span>{entry.message}</span>
+                  <CanvasOperationDetails
+                    operation={entry.operation}
+                    principalLabel={copy.feedbackHistoryPrincipal}
+                  />
+                </div>
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
+      {hasRun || entries.length === 0 ? <div className={styles.stream}>{children}</div> : null}
+    </div>
+  );
+}
+
+function CanvasOperationDetails({
+  operation,
+  principalLabel,
+}: Readonly<{
+  operation: ShellFeedbackEntry['operation'];
+  principalLabel: string;
+}>): JSX.Element | null {
+  if (operation == null) return null;
+  return (
+    <span className={styles.historyOperation}>
+      <strong>{operation.title}</strong>
+      <span>{principalLabel.replace('{principal}', () => operation.principalId)}</span>
+    </span>
+  );
 }

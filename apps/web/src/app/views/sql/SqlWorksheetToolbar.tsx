@@ -17,6 +17,7 @@ export type SqlWorksheetToolbarProps = Readonly<{
   limit: number;
   onLimitChange: (limit: number) => void;
   onRun: () => void;
+  explorerOpen?: boolean;
   onToggleExplorer?: () => void;
   actions?: ReactNode;
 }>;
@@ -31,46 +32,51 @@ function SqlWorksheetConnectionPicker({
   Readonly<{ needsConnection: boolean }>): JSX.Element {
   return (
     <label className={styles.toolbarField}>
-      <span>{copy.connection}</span>
+      <span className="sr-only">{copy.connection}</span>
       <span
         className={styles.connectionPicker}
         data-slot="sql-worksheet-connection"
         data-missing={needsConnection}
       >
         {needsConnection && <Unplug aria-hidden="true" className={styles.connectionIcon} />}
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <select
-              className={styles.select}
-              value={connectionId ?? ''}
-              onChange={(event) => {
-                const id = event.target.value;
-                if (id === '') onConnectionChange(null);
-                else if (connections.some((item) => item.id === id && item.type === 'postgres'))
-                  onConnectionChange(id);
-              }}
+        <select
+          className={styles.select}
+          value={connectionId ?? ''}
+          onChange={(event) => {
+            const id = event.target.value;
+            if (id === '') onConnectionChange(null);
+            else if (connections.some((item) => item.id === id && item.type === 'postgres'))
+              onConnectionChange(id);
+          }}
+        >
+          <option value="">{copy.chooseConnection}</option>
+          {connections.map((connection) => (
+            <option
+              key={connection.id}
+              value={connection.id}
+              disabled={connection.type !== 'postgres'}
             >
-              <option value="">{copy.chooseConnection}</option>
-              {connections.map((connection) => (
-                <option
-                  key={connection.id}
-                  value={connection.id}
-                  disabled={connection.type !== 'postgres'}
-                >
-                  {connection.name} · {connection.database} ({connection.type})
-                </option>
-              ))}
-            </select>
-          </TooltipTrigger>
-          <TooltipContent>{copy.connectionHint}</TooltipContent>
-        </Tooltip>
+              {connection.name} · {connection.database} ({connection.type})
+            </option>
+          ))}
+        </select>
       </span>
     </label>
   );
 }
 
 export function SqlWorksheetToolbar(props: SqlWorksheetToolbarProps): JSX.Element {
-  const { copy, busy, canRun, limit, onLimitChange, onRun, onToggleExplorer, actions } = props;
+  const {
+    copy,
+    busy,
+    canRun,
+    limit,
+    onLimitChange,
+    onRun,
+    explorerOpen,
+    onToggleExplorer,
+    actions,
+  } = props;
   const selected = props.connections.find((connection) => connection.id === props.connectionId);
   const needsConnection = selected?.type !== 'postgres';
   const unavailable = [busy, !canRun, needsConnection].some(Boolean);
@@ -78,61 +84,65 @@ export function SqlWorksheetToolbar(props: SqlWorksheetToolbarProps): JSX.Elemen
     <div
       data-slot="sql-worksheet-toolbar"
       className={styles.toolbar}
-      role="toolbar"
+      role="group"
       aria-label={copy.toolbar}
     >
-      {onToggleExplorer == null ? null : (
+      <div className={styles.executionControls}>
+        {onToggleExplorer == null ? null : (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                id="sql-worksheet-explorer-toggle"
+                className={styles.iconControl}
+                variant="ghost"
+                size="sm"
+                onClick={onToggleExplorer}
+                aria-label={copy.explorer}
+                aria-expanded={explorerOpen}
+              >
+                <PanelLeft aria-hidden="true" className={styles.icon} />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{copy.explorer}</TooltipContent>
+          </Tooltip>
+        )}
+        <SqlWorksheetConnectionPicker {...props} needsConnection={needsConnection} />
+        <label className={styles.toolbarField}>
+          <span>{copy.rows}</span>
+          <input
+            className={styles.limit}
+            type="number"
+            aria-label={copy.rowLimit}
+            title={copy.rowLimit}
+            min={1}
+            max={1000}
+            value={limit}
+            onChange={(event) => {
+              if (event.target.validity.valid) onLimitChange(event.target.valueAsNumber);
+            }}
+          />
+        </label>
         <Tooltip>
           <TooltipTrigger asChild>
             <Button
-              id="sql-worksheet-explorer-toggle"
-              className={styles.iconControl}
-              variant="ghost"
+              className={styles.run}
               size="sm"
-              onClick={onToggleExplorer}
-              aria-label={copy.explorer}
+              disabled={unavailable}
+              onClick={onRun}
+              aria-label={busy ? copy.running : copy.run}
             >
-              <PanelLeft aria-hidden="true" className={styles.icon} />
+              {busy ? (
+                <LoaderCircle aria-hidden="true" className={styles.pendingIcon} />
+              ) : (
+                <Play aria-hidden="true" className={styles.icon} />
+              )}
+              {busy ? copy.running : copy.runAction}
             </Button>
           </TooltipTrigger>
-          <TooltipContent>{copy.explorer}</TooltipContent>
+          <TooltipContent>{copy.runHint}</TooltipContent>
         </Tooltip>
-      )}
-      <SqlWorksheetConnectionPicker {...props} needsConnection={needsConnection} />
-      <label className={styles.toolbarField}>
-        <span>{copy.rows}</span>
-        <input
-          className={styles.limit}
-          type="number"
-          aria-label={copy.rowLimit}
-          title={copy.rowLimit}
-          min={1}
-          max={1000}
-          value={limit}
-          onChange={(event) => {
-            if (event.target.validity.valid) onLimitChange(event.target.valueAsNumber);
-          }}
-        />
-      </label>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            size="sm"
-            disabled={unavailable}
-            onClick={onRun}
-            aria-label={busy ? copy.running : copy.run}
-          >
-            {busy ? (
-              <LoaderCircle aria-hidden="true" className={styles.pendingIcon} />
-            ) : (
-              <Play aria-hidden="true" className={styles.icon} />
-            )}
-            {busy ? copy.running : copy.runAction}
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>{copy.runHint}</TooltipContent>
-      </Tooltip>
-      {actions == null ? null : <div className={styles.fileActions}>{actions}</div>}
+      </div>
+      {actions == null ? null : <div className={styles.secondaryActions}>{actions}</div>}
     </div>
   );
 }

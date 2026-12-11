@@ -18,6 +18,7 @@ import {
   visitWorkbenchCanvas,
   editWorkbenchInspector,
   openWorkbenchModel,
+  revealWorkbenchCard,
   revisitWorkbenchCanvas,
 } from '../../support/relationalWorkbench/navigation';
 import { dragWorkbenchField } from '../../support/relationalWorkbench/pointer';
@@ -65,6 +66,7 @@ function dropTransformOutputField({
     .as('connectionField')
     .then(($field) => {
       onFieldName($field.attr('title')!);
+      revealWorkbenchCard('@connectionField');
       dragWorkbenchField('@connectionField', input);
     });
 }

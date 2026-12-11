@@ -1,3 +1,7 @@
+import type { ReactNode } from 'react';
+import type { WorkspaceScope } from '../../ports/sessionContext';
+import type { CanonicalNode } from '../../types/canonical';
+import { useWorkspaceDbtProjectContext } from '../code/useWorkspaceDbtProjectContext';
 import { SqlWorksheetHeader } from './SqlWorksheetHeader';
 import { SqlWorksheetMonaco } from './SqlWorksheetMonaco';
 import { SqlWorksheetNotices } from './SqlWorksheetNotices';
@@ -7,11 +11,21 @@ import {
   type SqlWorksheetOutputProps,
 } from './SqlWorksheetOutputContent';
 import type { useWorkspaceSqlWorksheet } from './useWorkspaceSqlWorksheet';
+import { useSqlWorksheetReferences } from './useSqlWorksheetReferences';
 import styles from './SqlWorksheet.module.css';
 import outputStyles from './SqlWorksheetOutput.module.css';
 
 type ConsoleProps = ReturnType<typeof useWorkspaceSqlWorksheet> &
-  Readonly<{ scopeKey: string; onRun: () => void }>;
+  Readonly<{
+    scope: WorkspaceScope;
+    scopeKey: string;
+    catalogue: Readonly<{
+      canvasId: string | null;
+      nodes: readonly CanonicalNode[];
+      projectRoot?: string;
+    }>;
+    children: ReactNode;
+  }>;
 
 export function SqlWorksheetDrawerConsole({
   worksheet,
@@ -19,11 +33,26 @@ export function SqlWorksheetDrawerConsole({
   connectionError,
   retryConnections,
   copy,
+  scope,
   scopeKey,
-  onRun,
+  catalogue,
+  children,
 }: ConsoleProps): JSX.Element {
   const { state } = worksheet;
   const busy = state.pending != null;
+  const showOutput = [state.pending, state.execution, state.failure].some((value) => value != null);
+  const { projection: fileProject } = useWorkspaceDbtProjectContext({
+    enabled: worksheet.canExecute,
+    projectRoot: catalogue.projectRoot,
+  });
+  const { editor, insert, pending, failed } = useSqlWorksheetReferences(
+    { scope, scopeKey, prepareSelectOnEmpty: true },
+    worksheet,
+    { ...catalogue, fileProject }
+  );
+  const run = (): void => {
+    if (!pending) void worksheet.execute();
+  };
   return (
     <div className={`${styles.root} ${styles.drawer}`} data-slot="sql-worksheet-drawer-console">
       <SqlWorksheetHeader
@@ -33,10 +62,10 @@ export function SqlWorksheetDrawerConsole({
           connectionId: state.connectionId,
           onConnectionChange: worksheet.setConnection,
           busy,
-          canRun: worksheet.canRun,
+          canRun: worksheet.canRun && !pending,
           limit: state.limit,
           onLimitChange: worksheet.setLimit,
-          onRun,
+          onRun: run,
         }}
         connectionError={connectionError}
         onRetryConnections={retryConnections}
@@ -45,21 +74,21 @@ export function SqlWorksheetDrawerConsole({
         denied={!worksheet.canExecute}
         tooLong={worksheet.tooLong}
         connectionMissing={state.connectionId != null && worksheet.connection == null}
+        insertionPending={pending}
+        insertionFailed={failed}
         copy={copy}
       />
-      {state.failure != null ? (
-        <p role="alert" className={styles.error}>
-          {copy.queryError}
-        </p>
-      ) : null}
       <SqlWorksheetMonaco
+        ref={editor}
         scopeKey={`canvas:${scopeKey}`}
         dragScopeKey={scopeKey}
         sql={state.sql}
         onChange={worksheet.setSql}
-        onRun={onRun}
+        onRun={run}
+        onReference={(reference) => void insert(reference)}
         copy={copy}
       />
+      {showOutput ? children : null}
     </div>
   );
 }
@@ -68,7 +97,11 @@ export function SqlWorksheetDrawerOutput(props: SqlWorksheetOutputProps): JSX.El
   const actions = <SqlWorksheetOutputActions {...props} />;
   const showingResults = props.panel === 'results';
   return (
-    <div className={outputStyles.drawerOutput} data-slot="sql-worksheet-drawer-output">
+    <div
+      className={outputStyles.drawerOutput}
+      data-slot="sql-worksheet-drawer-output"
+      data-panel={props.panel}
+    >
       {showingResults ? null : <div className={outputStyles.resultActions}>{actions}</div>}
       <SqlWorksheetOutputContent {...props} executionDetails={showingResults ? actions : null} />
     </div>

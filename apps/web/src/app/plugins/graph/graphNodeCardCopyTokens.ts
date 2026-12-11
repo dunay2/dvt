@@ -5,6 +5,10 @@ type GraphNodeCardCopy = Readonly<{
   inputLabel: string;
   outputLabel: string;
   inputColumnsLabel: string;
+  codeLabel: string;
+  compactSourcesLabel: string;
+  noInputsLabel: string;
+  noDeclaredFieldsLabel: string;
   outputColumnsLabel: string;
   rowsLabel: string;
   sizeLabel: string;
@@ -118,6 +122,10 @@ const ENGLISH_GRAPH_NODE_CARD_COPY: GraphNodeCardCopy = {
   inputLabel: 'Input',
   outputLabel: 'Output',
   inputColumnsLabel: 'Input columns',
+  codeLabel: 'Code',
+  compactSourcesLabel: 'Compact sources',
+  noInputsLabel: 'No resolved inputs',
+  noDeclaredFieldsLabel: 'No fields declared',
   outputColumnsLabel: 'Output columns',
   rowsLabel: 'Rows',
   sizeLabel: 'Size',
@@ -260,6 +268,10 @@ const SPANISH_GRAPH_NODE_CARD_COPY: GraphNodeCardCopy = {
   inputLabel: 'Entrada',
   outputLabel: 'Salida',
   inputColumnsLabel: 'Columnas de entrada',
+  codeLabel: 'Código',
+  compactSourcesLabel: 'Compactar fuentes',
+  noInputsLabel: 'Sin entradas resueltas',
+  noDeclaredFieldsLabel: 'Sin campos declarados',
   outputColumnsLabel: 'Columnas de salida',
   rowsLabel: 'Filas',
   sizeLabel: 'Tamaño',

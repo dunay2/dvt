@@ -6,6 +6,7 @@ import { projectCanvasShellNodes } from './canvasShellNodeProjection';
 import { buildCanvasInspectorCodeContributions } from './graphDraftWorkspaceFileCodeContribution';
 import { useCanvasCardPresentation } from './useCanvasCardPresentation';
 import { useCanvasNodeDataSample } from './useCanvasNodeDataSample';
+import { useCanvasModelInputCards } from './useCanvasModelInputCards';
 
 export function useCanvasShellGraphPresentation({
   graph,
@@ -21,6 +22,7 @@ export function useCanvasShellGraphPresentation({
   modelIds,
   openModel,
   inspectOutput,
+  showLineage,
 }: Pick<
   CanvasShellProps,
   | 'graph'
@@ -38,6 +40,7 @@ export function useCanvasShellGraphPresentation({
     modelIds: ReadonlySet<string>;
     openModel: (nodeId: string) => void;
     inspectOutput: DbtNodeData['onInspectCanvasColumn'];
+    showLineage: boolean;
   }>) {
   const { dataSampleTabs, projectNode, openSource } = useCanvasNodeDataSample({
     activeCanvasId: panels.activeCanvasId,
@@ -61,9 +64,16 @@ export function useCanvasShellGraphPresentation({
     projectRoot,
     filePlacementLayoutKey
   );
+  const nodesWithInputCards = useCanvasModelInputCards({
+    graph,
+    panels,
+    ownerKey: filePlacementLayoutKey ?? panels.activeCanvasId,
+    showLineage,
+    projectRoot,
+  });
   const nodes = useMemo(
     () =>
-      projectCanvasShellNodes(graph.nodesWithImpact, {
+      projectCanvasShellNodes(nodesWithInputCards, {
         visibleMetricNodeIds,
         sourceAppearanceByNode,
         modelIds,
@@ -74,7 +84,7 @@ export function useCanvasShellGraphPresentation({
         runSnapshot,
       }),
     [
-      graph.nodesWithImpact,
+      nodesWithInputCards,
       visibleMetricNodeIds,
       sourceAppearanceByNode,
       modelIds,

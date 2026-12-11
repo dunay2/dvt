@@ -17,6 +17,7 @@ export type CanvasOperationalDrawerContributionRegistrarProps = Readonly<{
   panels: CanvasShellPanels;
   chromeState: CanvasShellChromeState;
   onPreviewExecutionPlan: () => void;
+  onReviewPreviewOutput?: () => void;
   onStartRun: () => void;
   selectionRecoveryCommands: CanvasExecutionSelectionRecoveryCommands | null;
   dataSampleTabs: readonly OperationalDrawerDataSampleTab[];
@@ -26,6 +27,7 @@ export type CanvasOperationalDrawerContributionRegistrarProps = Readonly<{
 
 export function CanvasOperationalDrawerContributionRegistrar({
   onPreviewExecutionPlan,
+  onReviewPreviewOutput,
   onStartRun,
   panels,
   policy,
@@ -43,8 +45,9 @@ export function CanvasOperationalDrawerContributionRegistrar({
   const clearOperationalDrawerContribution = useOperationalDrawerContributionStore(
     (state) => state.clearOperationalDrawerContribution
   );
-  const latestCommandsRef = useRef({ onPreviewExecutionPlan, onStartRun });
-  latestCommandsRef.current = { onPreviewExecutionPlan, onStartRun };
+  const latestCommandsRef = useRef({ onPreviewExecutionPlan, onStartRun, onReviewPreviewOutput });
+  latestCommandsRef.current = { onPreviewExecutionPlan, onStartRun, onReviewPreviewOutput };
+  const canReview = onReviewPreviewOutput != null;
   // The complete data-only DTO is the semantic key, including optional diagnostics.
   const allowData = policy.tabs.includes('data');
   const readinessKey = JSON.stringify(chromeState.planRunReadiness);
@@ -69,10 +72,14 @@ export function CanvasOperationalDrawerContributionRegistrar({
         sqlTabs,
         copy,
         onPreviewExecutionPlan: () => latestCommandsRef.current.onPreviewExecutionPlan(),
+        onReviewPreviewOutput: canReview
+          ? () => latestCommandsRef.current.onReviewPreviewOutput?.()
+          : undefined,
         onStartRun: () => latestCommandsRef.current.onStartRun(),
       }),
     [
       readiness,
+      canReview,
       chromeState.canPlanGraph,
       chromeState.canStartRun,
       chromeState.executionSelectionRecovery,

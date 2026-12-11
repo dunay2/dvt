@@ -8,6 +8,7 @@ export const BOOTSTRAP_DOM = {
   screenId: 'app-loading-screen',
   announcementId: 'app-loading-announcement',
   progressId: 'app-loading-progress',
+  progressPercentSelector: '[data-app-loading-progress-percent]',
   detailSelector: '[data-bootstrap-detail]',
   textTargetIds: {
     title: 'app-loading-title',

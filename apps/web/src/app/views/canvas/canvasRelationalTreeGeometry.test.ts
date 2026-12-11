@@ -5,6 +5,7 @@ import {
   CANVAS_RELATIONAL_OUTPUT_POSITION_ID,
   layoutCanvasRelationalTree,
 } from './canvasRelationalTreeGeometry';
+import { placeCanvasCardInViewport } from './canvasRelationalUnplacedCards';
 
 function relation(
   locator: string,
@@ -25,6 +26,14 @@ function relation(
 }
 
 describe('canvas relational-tree graph geometry', () => {
+  it('keeps the start of an oversized operation inside the visible frame', () => {
+    const frame = { x: 120, y: 80, width: 90, height: 240 };
+    expect(placeCanvasCardInViewport(frame, { width: 224, height: 76 }, [])).toEqual({
+      x: 120,
+      y: 162,
+    });
+  });
+
   it('retains expanded world coordinates when corresponding operation identities and locators change', () => {
     const oldRoot = relation('old-project', [
       { role: 'input', ordinal: 0, node: relation('orders') },

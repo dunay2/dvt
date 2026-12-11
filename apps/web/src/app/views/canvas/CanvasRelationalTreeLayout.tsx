@@ -8,8 +8,10 @@ import type { CanvasRelationalTreeNode } from './canvasRelationalTreeProjection'
 import type { CanvasRelationalTreeWorkbenchCopy } from './canvasRelationalTreeWorkbench.types';
 import type { SourceOccurrenceActions } from './relational-source-occurrence/sourceOccurrenceActions';
 import type { CanvasStagedOperation } from './canvasStagedOperation';
+import type { CanvasStagedOperationActions } from './canvasStagedOperationActions';
 import { CanvasRelationalTreeOutput } from './CanvasRelationalTreeOutput';
 import { CanvasRelationalTreeNodes } from './CanvasRelationalTreeNodes';
+import { useRelationalLayout } from './relational-layout/RelationalLayoutSession';
 
 const EMPTY_STAGED_OPERATIONS: readonly CanvasStagedOperation[] = [];
 
@@ -44,7 +46,7 @@ export function CanvasRelationalTreeLayout({
   stagedOperations?: readonly CanvasStagedOperation[];
   selectedStagedOperationId?: string | null;
   onSelectStagedOperation?: (id: string) => void;
-  onConnectStagedOperation?: (id: string, port: number, relationId: string) => void;
+  onConnectStagedOperation?: CanvasStagedOperationActions['connect'];
   onDisconnectStagedOperation?: (id: string, port: number) => void;
   onDisconnectRelation?: (id: string, port: number) => void;
   outputRelationId?: string | null;
@@ -62,8 +64,11 @@ export function CanvasRelationalTreeLayout({
   onOpenOutput?: () => void;
   onInspectOutputConnection?: () => void;
 }>): JSX.Element {
+  const [selectedConnectionSource, setSelectedConnectionSource] = useState<string | null>(null);
+  const { setCompactJoins } = useRelationalLayout();
   const {
     layout,
+    groups,
     movement,
     graphs,
     expanded,
@@ -78,8 +83,18 @@ export function CanvasRelationalTreeLayout({
     pendingSources: occurrences?.pending,
     zoom,
     onManualLayout,
+    onDrop:
+      onConnectStagedOperation == null
+        ? undefined
+        : (producerId, targetId) => {
+            const accepted = onConnectStagedOperation(targetId, 'join-body', producerId) === true;
+            if (accepted) {
+              setSelectedConnectionSource(null);
+              setCompactJoins((current) => new Set([...current, targetId]));
+            }
+            return accepted;
+          },
   });
-  const [selectedConnectionSource, setSelectedConnectionSource] = useState<string | null>(null);
   const effectiveOutputRelationId =
     outputRelationId === undefined ? (root?.relationId ?? null) : outputRelationId;
   return (
@@ -125,6 +140,15 @@ export function CanvasRelationalTreeLayout({
       )}
       <CanvasRelationalTreeNodes
         layout={layout}
+        compactGroups={groups}
+        toggleCompactJoin={(id) =>
+          setCompactJoins((current) => {
+            const group = groups.get(id);
+            if (group == null) return new Set([...current, id]);
+            const members = new Set(group.stages.map((node) => node.relationId));
+            return new Set([...current].filter((member) => !members.has(member)));
+          })
+        }
         graphs={graphs}
         expanded={expanded}
         zoomRevealsDetail={zoomRevealsDetail}

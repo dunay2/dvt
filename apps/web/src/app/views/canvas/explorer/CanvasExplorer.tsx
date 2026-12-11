@@ -47,14 +47,17 @@ export function CanvasExplorer({
   const visible = mode !== 'closed';
   const hasProjectFiles = projectFiles != null;
   const id = useId();
-  const collapse = (): void => {
-    projectFiles?.onCanvas();
-    dispatch({ type: 'collapse' });
+  const focusOpener = (): void => {
     document
       .getElementById(
         openerId ?? (shellOwned ? 'shell-canvas-navigation' : `${id}-elements-button`)
       )
       ?.focus();
+  };
+  const collapse = (): void => {
+    projectFiles?.onCanvas();
+    dispatch({ type: 'collapse' });
+    focusOpener();
   };
   const dock = useCanvasExplorerResize({
     groupId: `${id}-panels`,
@@ -105,6 +108,7 @@ export function CanvasExplorer({
       onClose={() => {
         projectFiles?.onCanvas();
         dispatch({ type: 'close' });
+        focusOpener();
       }}
     >
       {children}

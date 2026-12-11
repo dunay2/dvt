@@ -15,12 +15,14 @@ export async function createModelSqlSourceFixtures(client: Client): Promise<Mode
     VALUES (5, DATE '2025-04-28'), (6, DATE '2025-04-28'), (5, NULL),
            (0, DATE '1970-01-01'), (-1, DATE '1969-12-31'), (7, DATE '2000-02-29');
     CREATE TABLE physical.customers (customer_id int4);
+    CREATE TABLE physical.revenue (customer_id int4, day_key text, net_cents bigint);
     CREATE VIEW logical.client AS SELECT * FROM physical.client;
     CREATE VIEW logical."ClientModels" AS SELECT * FROM physical.client;
     CREATE VIEW logical.orders AS SELECT * FROM physical.orders;
     CREATE VIEW logical.prices AS SELECT * FROM physical.prices;
     CREATE VIEW logical.sales_lines AS SELECT * FROM physical.sales_lines;
     CREATE VIEW logical.customers AS SELECT * FROM physical.customers;
+    CREATE VIEW logical.revenue AS SELECT * FROM physical.revenue;
     SET search_path = logical, pg_catalog;
   `);
   const catalog = await client.query<{
@@ -38,10 +40,10 @@ export async function createModelSqlSourceFixtures(client: Client): Promise<Mode
     WHERE n.nspname = 'physical' AND a.attnum > 0 AND NOT a.attisdropped
     ORDER BY c.relname, a.attnum
   `);
-  if (catalog.rows.length !== 12)
+  if (catalog.rows.length !== 15)
     throw new Error('Native SQL source fixture metadata is incomplete.');
   return {
-    inputs: ['client', 'orders', 'prices', 'sales_lines', 'customers'].map((table) => ({
+    inputs: ['client', 'orders', 'prices', 'sales_lines', 'customers', 'revenue'].map((table) => ({
       nodeId: table + '-model',
       sqlName: table,
       columns: catalog.rows
@@ -114,6 +116,79 @@ export async function seedModelSqlSourceFixtures(
 }
 
 export const modelSqlSourceCases = [
+  {
+    sql: 'SELECT client_id FROM client EXCEPT SELECT client_id FROM client ORDER BY client_id',
+    ordered: true,
+  },
+  {
+    sql: `SELECT country AS market FROM client
+      UNION ALL SELECT country AS other_name FROM client
+      ORDER BY market NULLS FIRST OFFSET 1 LIMIT 4`,
+    ordered: true,
+  },
+  {
+    sql: `(SELECT order_id FROM orders ORDER BY order_id DESC LIMIT 4)
+      INTERSECT ALL (SELECT order_id FROM orders ORDER BY order_id LIMIT 3)
+      ORDER BY 1`,
+    ordered: true,
+  },
+  {
+    sql: `SELECT country FROM client EXCEPT ALL
+      (SELECT country FROM client WHERE country = 'ES'
+       UNION SELECT country FROM client WHERE country IS NULL) ORDER BY country NULLS FIRST`,
+    ordered: true,
+  },
+  {
+    sql: `SELECT client_id, order_id,
+      ROW_NUMBER() OVER (PARTITION BY client_id ORDER BY order_id) AS position
+      FROM orders ORDER BY client_id, order_id`,
+    ordered: true,
+  },
+  {
+    sql: `SELECT client_id, ROW_NUMBER() OVER recent AS position
+      FROM orders WINDOW recent AS (PARTITION BY client_id ORDER BY order_id DESC NULLS LAST)
+      ORDER BY client_id, position LIMIT 3`,
+    ordered: true,
+  },
+  {
+    sql: `SELECT country, client_id, RANK() OVER w AS position,
+      DENSE_RANK() OVER w AS dense_position,
+      ROW_NUMBER() OVER (ORDER BY country NULLS FIRST, client_id) AS row_position
+      FROM client WINDOW w AS (ORDER BY country NULLS FIRST)
+      ORDER BY country NULLS FIRST, client_id`,
+    ordered: true,
+  },
+  {
+    sql: `WITH base AS (SELECT client_id, order_id FROM orders),
+      ranked AS (
+        SELECT client_id, order_id, ROW_NUMBER() OVER (PARTITION BY client_id ORDER BY order_id) AS position
+        FROM base
+      )
+      SELECT client_id, order_id FROM ranked WHERE position <= 2 ORDER BY client_id, order_id`,
+    ordered: true,
+  },
+  {
+    sql: `SELECT c.client_id, o.order_id FROM client c
+      LEFT JOIN orders o ON o.client_id = c.client_id AND o.order_id = 5
+      ORDER BY c.client_id, o.order_id`,
+    ordered: true,
+  },
+  {
+    sql: 'SELECT DISTINCT ON (country) country, client_id FROM client ORDER BY country NULLS FIRST, client_id DESC',
+    ordered: true,
+  },
+  {
+    sql: 'SELECT DISTINCT ON (client_id) client_id, order_id FROM orders ORDER BY client_id, order_id DESC LIMIT 2',
+    ordered: true,
+  },
+  {
+    sql: `SELECT s.client_id, s.order_id FROM orders s
+      WHERE s.order_id > 0 AND NOT EXISTS (
+        SELECT 1 FROM orders earlier
+        WHERE earlier.client_id = s.client_id AND earlier.order_id < s.order_id
+      ) ORDER BY s.client_id, s.order_id`,
+    ordered: true,
+  },
   {
     sql: 'SELECT amount FROM prices WHERE CAST(amount AS numeric(12,2)) = total ORDER BY amount',
     ordered: true,

@@ -94,6 +94,10 @@ It does **not** own:
 - `IRunsPort.startRun(...)` returns a presentation receipt
   (`RunStartReceipt`) containing `runId` plus acceptance posture, not an
   engine-owned provider run reference.
+- The Canvas keeps the active StartRun submission visible in its Preview. A
+  second trigger during submission sends no command. A submission failure stays
+  next to its originating plan when Preview remains open. A late response cannot
+  navigate away from another Canvas, plan or workspace scope.
 - `collectPreviewSelection(...)` and `collectPlanSelection(...)` both emit
   canonical `ExecutionSelection` via `parseExecutionSelection(...)`.
 - preview and run actions import the named selection seam instead of redoing

@@ -8,21 +8,16 @@ export type AppBootstrapLanguage = 'en' | 'es';
 export type AppBootstrapCopy = Readonly<{
   startupStatusLabel: string;
   preparingTitle: string;
-  preparingMessage: string;
   blockedTitle: string;
   blockedMessageFallback: string;
   errorTitle: string;
   errorMessageFallback: string;
   completeTitle: string;
   completeMessage: string;
-  progressKicker: string;
-  progressListLabel: string;
-  progressCountSuffix: string;
-  progressSettledLabel: string;
-  progressBlockedSuffix: string;
-  progressErrorSuffix: string;
+  progressLabel: string;
   versionPrefix: string;
   buildPrefix: string;
+  devStartedPrefix: string;
   hydrateLabel: string;
   hydratePendingDetail: string;
   hydrateCompleteDetail: string;
@@ -55,10 +50,6 @@ const COPY_BY_KEY: Record<AppBootstrapCopyKey, LocalizableString> = {
     fallback: 'Raven startup status',
   },
   preparingTitle: { key: 'app.bootstrap.preparingTitle', fallback: 'Preparing Raven' },
-  preparingMessage: {
-    key: 'app.bootstrap.preparingMessage',
-    fallback: 'Loading startup modules in order. The workspace opens once bootstrap settles.',
-  },
   blockedTitle: {
     key: 'app.bootstrap.blockedTitle',
     fallback: 'Raven is waiting for startup prerequisites',
@@ -77,26 +68,10 @@ const COPY_BY_KEY: Record<AppBootstrapCopyKey, LocalizableString> = {
   },
   completeTitle: { key: 'app.bootstrap.completeTitle', fallback: 'Raven is ready' },
   completeMessage: { key: 'app.bootstrap.completeMessage', fallback: 'Opening the workspace.' },
-  progressKicker: { key: 'app.bootstrap.progressKicker', fallback: 'Startup readiness' },
-  progressListLabel: {
-    key: 'app.bootstrap.progressListLabel',
-    fallback: 'Startup readiness checks',
-  },
-  progressCountSuffix: { key: 'app.bootstrap.progressCountSuffix', fallback: 'checks' },
-  progressSettledLabel: {
-    key: 'app.bootstrap.progressSettledLabel',
-    fallback: 'startup checks settled',
-  },
-  progressBlockedSuffix: {
-    key: 'app.bootstrap.progressBlockedSuffix',
-    fallback: 'Required startup blockers remain.',
-  },
-  progressErrorSuffix: {
-    key: 'app.bootstrap.progressErrorSuffix',
-    fallback: 'Startup error needs attention.',
-  },
+  progressLabel: { key: 'app.bootstrap.progressLabel', fallback: 'Startup progress' },
   versionPrefix: { key: 'app.bootstrap.versionPrefix', fallback: 'Version' },
-  buildPrefix: { key: 'app.bootstrap.buildPrefix', fallback: 'Build' },
+  buildPrefix: { key: 'app.bootstrap.buildPrefix', fallback: 'Built' },
+  devStartedPrefix: { key: 'app.bootstrap.devStartedPrefix', fallback: 'Vite started' },
   hydrateLabel: { key: 'app.bootstrap.hydrateLabel', fallback: 'Hydrating application' },
   hydratePendingDetail: {
     key: 'app.bootstrap.hydratePendingDetail',
@@ -109,11 +84,11 @@ const COPY_BY_KEY: Record<AppBootstrapCopyKey, LocalizableString> = {
   servicesLabel: { key: 'app.bootstrap.servicesLabel', fallback: 'Preparing app services' },
   servicesPendingDetail: {
     key: 'app.bootstrap.servicesPendingDetail',
-    fallback: 'Building app services and query client',
+    fallback: 'Preparing application services',
   },
   servicesCompleteDetail: {
     key: 'app.bootstrap.servicesCompleteDetail',
-    fallback: 'App services and query client ready',
+    fallback: 'Application services ready',
   },
   capabilitiesLabel: {
     key: 'app.bootstrap.capabilitiesLabel',
@@ -121,7 +96,7 @@ const COPY_BY_KEY: Record<AppBootstrapCopyKey, LocalizableString> = {
   },
   capabilitiesPendingDetail: {
     key: 'app.bootstrap.capabilitiesPendingDetail',
-    fallback: 'Resolving enabled plugins and workspace surfaces',
+    fallback: 'Loading available capabilities',
   },
   capabilitiesCompleteDetail: {
     key: 'app.bootstrap.capabilitiesCompleteDetail',
@@ -134,7 +109,7 @@ const COPY_BY_KEY: Record<AppBootstrapCopyKey, LocalizableString> = {
   healthLabel: { key: 'app.bootstrap.healthLabel', fallback: 'Checking platform health' },
   healthPendingDetail: {
     key: 'app.bootstrap.healthPendingDetail',
-    fallback: 'Polling health and readiness endpoints',
+    fallback: 'Checking platform health',
   },
   healthCompleteDetail: {
     key: 'app.bootstrap.healthCompleteDetail',
@@ -147,7 +122,7 @@ const COPY_BY_KEY: Record<AppBootstrapCopyKey, LocalizableString> = {
   routeLabel: { key: 'app.bootstrap.routeLabel', fallback: 'Preparing initial route' },
   routePendingDetail: {
     key: 'app.bootstrap.routePendingDetail',
-    fallback: 'Preparing the active workspace surface',
+    fallback: 'Preparing the workspace',
   },
   routeCompleteDetail: {
     key: 'app.bootstrap.routeCompleteDetail',
@@ -178,8 +153,6 @@ const COPY_BY_KEY: Record<AppBootstrapCopyKey, LocalizableString> = {
 const SPANISH_COPY: AppBootstrapCopy = {
   startupStatusLabel: 'Estado de arranque de Raven',
   preparingTitle: 'Preparando Raven',
-  preparingMessage:
-    'Cargando los modulos de arranque en orden. El workspace se abre cuando el bootstrap queda resuelto.',
   blockedTitle: 'Raven esta esperando prerrequisitos de arranque',
   blockedMessageFallback:
     'El arranque esta bloqueado hasta que los prerrequisitos de plataforma esten disponibles.',
@@ -187,32 +160,28 @@ const SPANISH_COPY: AppBootstrapCopy = {
   errorMessageFallback: 'Se produjo un error inesperado durante el arranque.',
   completeTitle: 'Raven esta listo',
   completeMessage: 'Abriendo el workspace.',
-  progressKicker: 'Preparacion de arranque',
-  progressListLabel: 'Comprobaciones de preparacion de arranque',
-  progressCountSuffix: 'checks',
-  progressSettledLabel: 'comprobaciones de arranque resueltas',
-  progressBlockedSuffix: 'Quedan bloqueos de arranque requeridos.',
-  progressErrorSuffix: 'El error de arranque requiere atencion.',
-  versionPrefix: 'Version',
-  buildPrefix: 'Build',
+  progressLabel: 'Progreso de arranque',
+  versionPrefix: 'Versión',
+  buildPrefix: 'Compilado',
+  devStartedPrefix: 'Inicio de Vite',
   hydrateLabel: 'Hidratando la aplicacion',
-  hydratePendingDetail: 'Montando la shell de Raven',
-  hydrateCompleteDetail: 'Shell de aplicacion montada',
+  hydratePendingDetail: 'Cargando la interfaz',
+  hydrateCompleteDetail: 'Interfaz cargada',
   servicesLabel: 'Preparando servicios de aplicacion',
-  servicesPendingDetail: 'Construyendo servicios de aplicacion y query client',
-  servicesCompleteDetail: 'Servicios de aplicacion y query client preparados',
+  servicesPendingDetail: 'Preparando los servicios',
+  servicesCompleteDetail: 'Servicios preparados',
   capabilitiesLabel: 'Cargando capacidades de runtime',
-  capabilitiesPendingDetail: 'Resolviendo plugins y superficies de workspace habilitados',
-  capabilitiesCompleteDetail: 'Capacidades de runtime cargadas',
+  capabilitiesPendingDetail: 'Cargando las capacidades disponibles',
+  capabilitiesCompleteDetail: 'Capacidades cargadas',
   capabilitiesFallbackDetail:
     'No se pudieron cargar las capacidades. Se usa la configuracion fallback de la shell.',
   healthLabel: 'Comprobando salud de plataforma',
-  healthPendingDetail: 'Consultando endpoints de health y readiness',
-  healthCompleteDetail: 'Salud de plataforma resuelta.',
+  healthPendingDetail: 'Comprobando el estado de la plataforma',
+  healthCompleteDetail: 'Comprobación de la plataforma terminada',
   healthFailureFallbackDetail:
     'Las comprobaciones de salud de plataforma fallaron durante el arranque.',
   routeLabel: 'Preparando ruta inicial',
-  routePendingDetail: 'Preparando la superficie activa del workspace',
+  routePendingDetail: 'Preparando el espacio de trabajo',
   routeCompleteDetail: 'Ruta inicial preparada',
   routeWaitingForCapabilitiesDetail:
     'Esperando las capacidades de runtime antes de resolver la ruta.',

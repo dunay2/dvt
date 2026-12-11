@@ -303,11 +303,19 @@ function assertDataRetainedAcrossViews(journey: ModelSqlJourney): void {
     expect(getE2eApiCalls('/workspace/graph/draft', 'PUT')).to.have.length(journey.writesBefore)
   );
   cy.get('[data-slot="canvas-model-data"]').should(($panel) => {
+    const host = $panel[0]!;
+    const bounds = host.getBoundingClientRect();
     const toolbar = $panel.find('[data-slot="data-grid-toolbar"]')[0]!.getBoundingClientRect();
     const frame = $panel
       .find('[data-slot="bottom-operational-data-table-frame"]')[0]!
       .getBoundingClientRect();
-    expect(frame.top - $panel[0]!.getBoundingClientRect().top).to.be.at.most(toolbar.height * 2);
+    expect(frame.top - bounds.top).to.be.at.most(toolbar.height * 2);
+    expect(frame.left, 'grid starts at the panel edge').to.be.closeTo(bounds.left, 1);
+    expect(frame.right, 'grid spans the usable panel width').to.be.closeTo(
+      bounds.left + host.clientWidth,
+      1
+    );
+    expect(toolbar.left, 'toolbar starts at the same edge').to.equal(frame.left);
   });
   cy.screenshot('gh3944-model-sql-data', { capture: 'fullPage' });
 }

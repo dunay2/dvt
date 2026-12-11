@@ -53,17 +53,24 @@ function SqlWorksheetMetricSummary({
       {slowest.length === 0 ? <p className={styles.sample}>{copy.metricsNoSuccess}</p> : null}
       <ol className={styles.slowest}>
         {slowest.map((execution) => (
-          <li key={execution.executionId}>
+          <li
+            key={execution.executionId}
+            data-restorable={!busy}
+            onDoubleClick={busy ? undefined : () => onRestore(execution.executionId)}
+          >
             <code title={execution.sql}>{execution.sql}</code>
-            <span className={styles.connection}>{execution.connectionName}</span>
+            <span className={styles.connection} title={execution.connectionName}>
+              {execution.connectionName}
+            </span>
             <meter aria-hidden="true" min={0} max={maximumMs || 1} value={execution.durationMs} />
             <span className={styles.duration}>{formatDuration(execution.durationMs)}</span>
             <Button
-              className={outputStyles.control}
+              className={styles.restore}
               size="sm"
-              variant="outline"
+              variant="ghost"
               disabled={busy}
               onClick={() => onRestore(execution.executionId)}
+              onDoubleClick={(event) => event.stopPropagation()}
               aria-label={`${copy.restore}: ${execution.executionId}`}
             >
               {copy.restore}

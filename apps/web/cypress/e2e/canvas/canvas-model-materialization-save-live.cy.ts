@@ -3,6 +3,7 @@ import { DVT_REJECTIONS, type WorkspaceGraphAuthoringDraft } from '@dvt/contract
 import type { Interception } from 'cypress/types/net-stubbing';
 
 import { APPLICATION_LANGUAGE_STORAGE_KEY } from '../../../src/app/stores/applicationLanguageStore';
+import { API_ACKNOWLEDGEMENT_TIMEOUT_MS } from '../../support/apiAcknowledgement';
 import {
   clickPreviewExecutionPlan,
   getVisibleCanvasNode,
@@ -41,14 +42,27 @@ function changeAndReadSavedType(materialized: string): void {
   getVisibleCanvasNode('dvt-transform-1')
     .find('[data-slot="graph-node-materialization"]')
     .should('have.text', materialized);
-  cy.get('[data-slot="canvas-draft-save-status"]', { timeout: 20_000 }).should('not.exist');
-  readLiveGraphDraft().then((response) => {
+  assertSavedMaterialization(materialized);
+}
+
+function modelConfig(draft: WorkspaceGraphAuthoringDraft): { materialized?: unknown } | undefined {
+  return draft.nodes.find((node) => node.id === 'dvt-transform-1')?.metadata?.config as
+    { materialized?: unknown } | undefined;
+}
+
+function assertSavedMaterialization(materialized: string, attempt = 0): Cypress.Chainable<unknown> {
+  return readLiveGraphDraft().then<unknown>((response) => {
     expect(response.status).to.equal(200);
     const draft = (response.body as { record: { draft: WorkspaceGraphAuthoringDraft } }).record
       .draft;
-    expect(draft.nodes.find((node) => node.id === 'dvt-transform-1')?.metadata?.config).to.include({
-      materialized,
-    });
+    const config = modelConfig(draft);
+    if (config?.materialized === materialized) return config;
+    if (attempt * 250 >= API_ACKNOWLEDGEMENT_TIMEOUT_MS) {
+      throw new Error(`The protected draft never acknowledged materialization ${materialized}.`);
+    }
+    return cy
+      .wait(250, { log: false })
+      .then(() => assertSavedMaterialization(materialized, attempt + 1));
   });
 }
 
@@ -216,9 +230,7 @@ function cycleMaterializationsWithLoadedDrawer(assertContinuity: () => void): vo
       readLiveGraphDraft().then((response) => {
         const draft = (response.body as { record: { draft: WorkspaceGraphAuthoringDraft } }).record
           .draft;
-        expect(
-          draft.nodes.find((node) => node.id === 'dvt-transform-1')?.metadata?.config
-        ).not.to.have.property('resultTarget');
+        expect(modelConfig(draft)).not.to.have.property('resultTarget');
       });
     }
     assertContinuity();
@@ -265,15 +277,7 @@ describe('Protected model save and readiness', () => {
     cy.get('[data-slot="node-inspector-editable-section"]')
       .contains('button', /^Apply$/)
       .click();
-    cy.get('[data-slot="canvas-draft-save-status"]', { timeout: 20_000 }).should('not.exist');
-    readLiveGraphDraft().then((response) => {
-      expect(response.status).to.equal(200);
-      const draft = (response.body as { record: { draft: WorkspaceGraphAuthoringDraft } }).record
-        .draft;
-      expect(
-        draft.nodes.find((node) => node.id === 'dvt-transform-1')?.metadata?.config
-      ).to.include({ materialized: 'view' });
-    });
+    assertSavedMaterialization('view');
     assertContinuity();
     cy.get('[data-slot="canvas-node-workbench-close"]').click();
     cy.get(searchSelector).focus().should('have.focus');

@@ -137,8 +137,7 @@ describe('App bootstrap style architecture', () => {
     expect(fontSource).toContain('@fontsource/ibm-plex-mono/latin-400.css');
     expect(screenRule).toContain('background-color: #0b0d10');
     expect(screenRule).toMatch(/font-family:\s*'IBM Plex Sans'/);
-    expect(titleRule).toContain('font-size: 1.25rem');
-    expect(bootstrapCss).toContain('@media (max-width: 900px)');
+    expect(titleRule).toContain('font-size: 1rem');
     expect(bootstrapCss).toContain('@media (max-width: 700px)');
     expect(bootstrapCss).toContain('@media (prefers-reduced-motion: reduce)');
     expect(bootstrapCss).toContain('@media (forced-colors: active)');
@@ -147,23 +146,14 @@ describe('App bootstrap style architecture', () => {
     expect(bootstrapCss).not.toContain("'JetBrains Mono'");
   });
 
-  it('keeps pending neutral and failed red in the production bootstrap CSS', () => {
+  it('uses the same progress fill for every startup state', () => {
     const bootstrapCss = readFileSync(BOOTSTRAP_STYLE_SOURCE_PATH, 'utf8');
-    const pendingRule = extractCssRule(
+    const fillRule = extractCssRule(
       bootstrapCss,
-      "#app-loading-steps li[data-status='pending']::before"
-    );
-    const failedRule = extractCssRule(
-      bootstrapCss,
-      "#app-loading-steps li[data-status='failed']::before"
-    );
-    const failedSegmentRule = extractCssRule(
-      bootstrapCss,
-      ".app-loading-progress-segment[data-status='failed']"
+      '#app-loading-progress progress::-webkit-progress-value'
     );
 
-    expect(pendingRule).not.toContain('#f59e0b');
-    expect(failedRule).toContain('#ef4444');
-    expect(failedSegmentRule).toContain('#ef4444');
+    expect(fillRule).toContain('background: var(--startup-fill)');
+    expect(bootstrapCss).not.toMatch(/data-status[^{]+progress/);
   });
 });

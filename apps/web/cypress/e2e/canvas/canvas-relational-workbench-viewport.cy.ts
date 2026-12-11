@@ -423,7 +423,7 @@ describe('Workbench viewport', () => {
     const canvasEntry = 'a[data-slot="left-navigation-link"][href="/canvas"]';
     const modelViewport = '[data-slot="canvas-relational-tree-viewport"]';
     const modelZoom = '[data-slot="canvas-relational-tree-zoom"]';
-    const modelSearch = `${model} [data-slot="canvas-model-inputs"] input[type="search"]`;
+    const modelSearch = `${model} [data-slot="canvas-explorer-catalogue-search"]`;
 
     beforeEach(() => {
       cy.viewport(1280, 720);

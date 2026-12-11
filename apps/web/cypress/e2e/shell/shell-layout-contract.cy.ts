@@ -594,32 +594,133 @@ describe('Shell layout contract', () => {
     });
   });
 
-  it('shows Model inputs inline below Connections and keeps Models on Canvas', () => {
+  it('keeps the Explorer header and filter aligned when switching between Canvas and Model', () => {
     stubStatefulCanvasDraftAuthoring({ canvasKind: 'transformation', substraitInnerJoin: true });
+    stubE2eJsonApi('GET', '/workspace/warehouse/connections', [
+      { id: 'warehouse-a', name: 'Demo warehouse', type: 'postgres', database: 'dvt' },
+    ]);
     visitShellRouteWithUiLayout('/canvas');
-    openWorkbenchModel();
+    const project = '[data-slot="canvas-workspace-surface"] [data-slot="canvas-explorer-panel"]';
     const input = '[data-slot="canvas-model-inputs"]';
     const sources = '[data-slot="canvas-relational-tree-sources"]';
     const models = '[data-slot="canvas-explorer-models"]';
+    const search = '[data-slot="canvas-explorer-catalogue-search"]';
+    const connection = '[data-slot="canvas-explorer-connections"]';
     const explorer =
       '[data-slot="canvas-model-editor"] [data-slot="canvas-explorer-panel"]:visible';
-    cy.get(explorer).should(($panel) => {
-      const connections = $panel.find('[data-slot="canvas-explorer-connections"]')[0]!;
-      const modelInputs = $panel.find(input)[0]!;
-      expect($panel.find(models)).to.have.length(0);
-      const inputsBounds = modelInputs.getBoundingClientRect();
-      expect(inputsBounds.top - connections.getBoundingClientRect().bottom).to.be.within(0, 8);
+    cy.get(`${project} ${connection} button[aria-label="Connections"]`).click();
+    cy.get(`${project} button[aria-label="Demo warehouse"]`).click();
+    cy.get(`${project} button[aria-label="Details: Demo warehouse"]`).click();
+    cy.get(`${project} ${search}`).type('orders');
+    cy.get(`${project} ${search}`)
+      .then(($search) => $search[0]!.getBoundingClientRect())
+      .as('projectSearchBounds', { type: 'static' });
+    cy.get(project).screenshot('explorer-project');
+
+    openWorkbenchModel();
+    cy.get(explorer).find(models).should('not.exist');
+    cy.get(`${explorer} button[aria-label="Demo warehouse"]`).should(
+      'have.attr',
+      'aria-pressed',
+      'true'
+    );
+    cy.get(`${explorer} button[aria-label="Details: Demo warehouse"]`).should(
+      'have.attr',
+      'aria-expanded',
+      'true'
+    );
+    cy.get<DOMRect>('@projectSearchBounds').then((projectBounds) => {
+      cy.get(`${explorer} ${search}`).should(($search) => {
+        const bounds = $search[0]!.getBoundingClientRect();
+        expect(bounds.top, 'search vertical position').to.be.closeTo(projectBounds.top, 1);
+        expect(bounds.left, 'search horizontal position').to.be.closeTo(projectBounds.left, 1);
+        expect(bounds.width, 'search width').to.be.closeTo(projectBounds.width, 1);
+      });
     });
-    cy.get(`${explorer} ${input} ${sources}`).should('be.visible');
+    cy.get(`${explorer} ${search}`).should('have.value', 'orders');
+    cy.get(`${explorer} ${input} ${sources}`)
+      .should('contain.text', 'orders')
+      .and('not.contain.text', 'customers');
+    cy.get(explorer).screenshot('explorer-model');
     const trigger = `${explorer} ${input} button[aria-expanded]`;
     cy.get(trigger).should('have.attr', 'aria-expanded', 'true').focus();
     pressNativeKey('Enter');
     cy.get(trigger).should('have.attr', 'aria-expanded', 'false');
     cy.get(`${explorer} ${input} ${sources}`).should('not.be.visible');
+    cy.get(`${explorer} ${search}`).clear().type('customers').should('be.visible');
+    cy.get(trigger).focus();
     pressNativeKey('Enter');
-    cy.get(`${explorer} ${input} ${sources}`).should('be.visible');
+    cy.get(`${explorer} ${input} ${sources}`).should('be.visible').and('contain.text', 'customers');
     cy.get('[data-slot="canvas-workspace-tab"]').click();
-    cy.get(`[data-slot="canvas-workspace-surface"] ${models}`).should('be.visible');
+    cy.get(`${project} ${models}`).should('be.visible');
+    cy.get(`${project} ${search}`).should('have.value', 'customers');
+    cy.get(`${project} button[aria-label="Details: Demo warehouse"]`).should(
+      'have.attr',
+      'aria-expanded',
+      'true'
+    );
+  });
+
+  it('retains the Explorer and records Canvas selection in the shell Log', () => {
+    let rejectSave = false;
+    const draft = stubStatefulCanvasDraftAuthoring({
+      canvasKind: 'transformation',
+      substraitInnerJoin: true,
+      rejectSave: () => rejectSave,
+    });
+    visitShellRouteWithUiLayout('/canvas');
+    const search =
+      '[data-slot="canvas-workspace-surface"] [data-slot="canvas-explorer-catalogue-search"]';
+    const form = '[data-slot="canvas-document-name-form"]';
+    cy.get('[data-slot="canvas-create-document"]').click();
+    cy.get(form).find('input').type('Review Canvas');
+    cy.get(form).find('button[type="submit"]').click();
+    cy.contains('[role="tab"]', /^Review Canvas$/).should('have.attr', 'aria-selected', 'true');
+    cy.get(search).click().type('orders');
+    cy.get(search).then(($search) => {
+      const input = $search[0]!;
+      const { x, y, width } = input.getBoundingClientRect();
+      cy.contains('[role="tab"]', draft.canvas.title).click();
+      cy.contains('[role="tab"]', draft.canvas.title).should('have.attr', 'aria-selected', 'true');
+      cy.get(search).should(($current) => {
+        expect($current[0]).to.equal(input);
+        const bounds = $current[0]!.getBoundingClientRect();
+        expect(bounds.x).to.be.closeTo(x, 1);
+        expect(bounds.y).to.be.closeTo(y, 1);
+        expect(bounds.width).to.be.closeTo(width, 1);
+      });
+    });
+    cy.get(search).should('have.value', 'orders');
+    cy.then(() => {
+      rejectSave = true;
+    });
+    cy.contains('[role="tab"]', /^Review Canvas$/).click();
+    cy.contains('Could not open the Canvas. The current tab is still active.').should('be.visible');
+    cy.contains('[role="tab"]', draft.canvas.title).should('have.attr', 'aria-selected', 'true');
+    cy.get(search).should('have.value', 'orders');
+    cy.get('[data-slot="canvas-draft-save-status"]').should('not.exist');
+    cy.get('[data-slot="canvas-canvas-tab-close"][aria-label$=": Review Canvas"]').click();
+    cy.contains('[role="tab"]', /^Review Canvas$/).should('not.exist');
+    cy.get('#shell-operational-log').click();
+    const history = '[data-slot="shell-feedback-history"]';
+    cy.get(`${history} li[data-operation="open"][data-severity="success"]`).should(
+      'contain.text',
+      'Canvas opened'
+    );
+    cy.get(`${history} li[data-severity="error"]`).should(
+      'contain.text',
+      'Could not open the Canvas.'
+    );
+    cy.get(`${history} li[data-operation="close"]`)
+      .should('contain.text', 'Review Canvas')
+      .and('contain.text', 'e2e-principal');
+    cy.get(`${history} time`).should('have.length', 4).first().should('have.attr', 'datetime');
+
+    visitShellRouteWithUiLayout('/canvas');
+    cy.contains('[role="tab"]', /^Review Canvas$/).should('be.visible');
+    cy.contains('[role="tab"]', draft.canvas.title).should('have.attr', 'aria-selected', 'true');
+    cy.get('#shell-operational-log').click();
+    cy.get(`${history} li[data-operation="close"]`).should('contain.text', 'e2e-principal');
   });
 
   it('enters Semantic directly from SQL and project Git Code', () => {

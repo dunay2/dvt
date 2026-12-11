@@ -40,10 +40,15 @@ export function OperatorFormFields({
               onChange={(event) => change({ count: event.target.value })}
             />
           </label>
+          <p className="col-span-2 text-xs text-(--text-muted)">{copy.fetchOrderHint}</p>
         </div>
       ) : (
         <label className="block">
-          {tool.id === 'window' ? 'ORDER BY' : tool.id === 'aggregate' ? 'GROUP BY' : copy.field}
+          {tool.id === 'window'
+            ? 'ORDER BY'
+            : tool.id === 'aggregate'
+              ? 'GROUP BY'
+              : copy.textField}
           <select
             value={values.fieldId}
             required

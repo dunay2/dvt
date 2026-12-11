@@ -25,6 +25,7 @@ import { mergeSourceScopes, sourceAlias } from './references.js';
 import { bindSourceRange } from './sourceBinding.js';
 
 type SelectSource = (node: PostgresAstNode, depth: number) => SqlScope;
+type SourceJoin = Readonly<{ type: JoinRel_JoinType; predicate: PostgresAstNode }>;
 const joinTypes: Readonly<Record<string, JoinRel_JoinType>> = {
   JOIN_INNER: JoinRel_JoinType.INNER,
   JOIN_LEFT: JoinRel_JoinType.LEFT,
@@ -55,7 +56,7 @@ function buildSourceJoin(
     bindings: readonly SqlNameBinding[];
     relAnchor: number;
   }>,
-  join?: PostgresAstNode
+  join?: SourceJoin
 ): Rel {
   const { left, right, bindings, relAnchor } = input;
   const operands = {
@@ -63,17 +64,16 @@ function buildSourceJoin(
     left: left.entry.relation,
     right: right.entry.relation,
   };
-  const type = sourceJoinType(join);
-  if (type == null) return create(RelSchema, { relType: { case: 'cross', value: operands } });
+  if (join == null) return create(RelSchema, { relType: { case: 'cross', value: operands } });
 
   // ON sees both input schemas before the outer join applies its NULL extension.
   const schema = [
     ...state.schemas.get(left.entry.binding.relationId)!,
     ...state.schemas.get(right.entry.binding.relationId)!,
   ];
-  const expression = sourcePredicate(state, { bindings, schema }, sqlObject(join?.['quals']));
+  const expression = sourcePredicate(state, { bindings, schema }, join.predicate);
   return create(RelSchema, {
-    relType: { case: 'join', value: { ...operands, type, expression } },
+    relType: { case: 'join', value: { ...operands, type: join.type, expression } },
   });
 }
 
@@ -81,11 +81,12 @@ export function combineSqlSources(
   state: SqlCompilationState,
   left: SqlScope,
   right: SqlScope,
-  join?: PostgresAstNode
+  join?: SourceJoin
 ): SqlScope {
   const bindings = mergeSourceScopes(left, right);
   const identity = nextSourceRelation(state);
-  const fields = [...left.entry.fields, ...right.entry.fields];
+  const leftOnly = join?.type === JoinRel_JoinType.LEFT_ANTI;
+  const fields = leftOnly ? left.entry.fields : [...left.entry.fields, ...right.entry.fields];
   const relation = buildSourceJoin(
     state,
     { left, right, bindings, relAnchor: identity.relAnchor },
@@ -101,7 +102,7 @@ export function combineSqlSources(
       fields.map((field) => field.fieldId)
     ),
   });
-  return { entry, bindings };
+  return { entry, bindings: leftOnly ? left.bindings : bindings };
 }
 
 function sourceRange(state: SqlCompilationState, range: PostgresAstNode): SqlScope {
@@ -153,11 +154,12 @@ export function sourceFromSyntax(
   if (node['JoinExpr'] != null) {
     const join = sqlObject(node['JoinExpr']);
     assertDirectJoin(join);
+    const type = sourceJoinType(join);
     return combineSqlSources(
       state,
       sourceFromSyntax(state, sqlObject(join['larg']), select, depth + 1),
       sourceFromSyntax(state, sqlObject(join['rarg']), select, depth + 1),
-      join
+      type == null ? undefined : { type, predicate: sqlObject(join['quals']) }
     );
   }
   if (node['RangeSubselect'] != null)

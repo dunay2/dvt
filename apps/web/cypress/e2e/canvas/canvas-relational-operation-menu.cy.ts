@@ -10,6 +10,37 @@ import { panWorkbenchViewport } from '../../support/relationalWorkbench/pointer'
 import { stubWorkbenchScenario } from '../../support/relationalWorkbench/scenario';
 
 const trigger = '[data-slot="canvas-operation-menu-trigger"]';
+const draftViewport = '[data-slot="canvas-relational-tree-draft-viewport"]';
+const stagedCards = `${draftViewport} [data-pending-operation="true"]`;
+
+function preparePannedModel(viewport: string): void {
+  cy.get('[data-slot="canvas-relational-tree-zoom"]')
+    .parent()
+    .find('button[aria-label="Zoom in"]')
+    .click();
+  panWorkbenchViewport(viewport, 640, 42);
+  cy.get(viewport).children().first().invoke('css', 'translate').as('camera', { type: 'static' });
+  cy.get('[data-slot="canvas-relational-tree-zoom"]').invoke('text').as('zoom', { type: 'static' });
+}
+
+function expectNewOperationInView(): void {
+  cy.get(stagedCards)
+    .last()
+    .should(($card) => {
+      const card = $card[0]!.getBoundingClientRect();
+      const frame = $card[0]!.closest(draftViewport)!.getBoundingClientRect();
+      expect(card.left).to.be.at.least(frame.left - 1);
+      expect(card.right).to.be.at.most(frame.right + 1);
+      expect(card.top).to.be.at.least(frame.top - 1);
+      expect(card.bottom).to.be.at.most(frame.bottom + 1);
+    });
+  cy.get<string>('@camera').then((camera) => {
+    cy.get(draftViewport).children().first().should('have.css', 'translate', camera);
+  });
+  cy.get<string>('@zoom').then((zoom) => {
+    cy.get('[data-slot="canvas-relational-tree-zoom"]').should('have.text', zoom);
+  });
+}
 
 function resolveModelBackgroundPlacement(surface: HTMLElement): {
   pointerPosition: { x: number; y: number };
@@ -102,7 +133,11 @@ describe('Compact semantic operation menu', () => {
     openWorkbenchModel();
   });
   it('keeps one entry at rest, searches all groups and restores focus without writes', () => {
-    cy.get('[data-slot="canvas-relational-tree-operation-shelf"] button').should('have.length', 1);
+    cy.get('[data-slot="canvas-relational-tree-operation-shelf"]').should(($shelf) => {
+      expect($shelf[0]!.getBoundingClientRect().height, 'no strip above the canvas').to.equal(0);
+      expect($shelf.find('button')).to.have.length(1);
+    });
+    cy.get(trigger).should('have.attr', 'aria-label', 'Add operation').and('have.text', '');
     cy.get('[role="listbox"]').should('not.exist');
     cy.get(trigger)
       .focus()
@@ -125,6 +160,7 @@ describe('Compact semantic operation menu', () => {
   });
   it('places a pending Filter without an Input and cancels without semantic writes', () => {
     cy.get('[data-slot="canvas-relational-tree-node"][data-operator="read"]').should('not.exist');
+    preparePannedModel(draftViewport);
     cy.get(trigger).click();
     cy.get('[data-operation="filter"]').scrollIntoView().click();
     cy.get('[data-pending-operation="true"] [data-operator="filter"]').should('exist');
@@ -132,6 +168,18 @@ describe('Compact semantic operation menu', () => {
       .should('contain.text', 'Pending')
       .find('[data-slot="canvas-staged-operation-input-property"]')
       .should('contain.text', 'Missing');
+    expectNewOperationInView();
+    cy.get(trigger).click();
+    cy.get('[data-operation="filter"]').scrollIntoView().click();
+    expectNewOperationInView();
+    cy.get(stagedCards).should(($cards) => {
+      expect($cards).to.have.length(2);
+      const first = $cards[0]!.getBoundingClientRect();
+      const second = $cards[1]!.getBoundingClientRect();
+      const overlapX = Math.min(first.right, second.right) - Math.max(first.left, second.left);
+      const overlapY = Math.min(first.bottom, second.bottom) - Math.max(first.top, second.top);
+      expect(Math.min(overlapX, overlapY), 'space between the two new cards').to.be.at.most(0);
+    });
     cy.then(() => expect(semanticWrites('join-transform')).to.have.length(0));
     cy.get('[data-slot="canvas-relational-tree-cancel"]').click();
     cy.get('[data-pending-operation="true"]').should('not.exist');
@@ -143,8 +191,16 @@ describe('Compact semantic operation menu', () => {
     cy.contains('[data-slot="canvas-relational-tree-source"]', 'orders').click();
     setWorkbenchInputsOpen(false);
     cy.get(trigger).click();
-    for (const heading of ['Combine', 'Transform', 'Order and limit']) {
-      cy.contains('[cmdk-group-heading]', heading).should('exist');
+    for (const heading of ['Joins and sets', 'Transform', 'Order and limit']) {
+      cy.contains('[cmdk-group-heading]', heading).find('svg').should('exist');
+    }
+    for (const [join, region] of Object.entries({
+      inner_join: 'intersection',
+      left_join: 'left',
+      right_join: 'right',
+      full_outer_join: 'union',
+    })) {
+      cy.get(`[data-operation="${join}"] [data-region]`).should('have.attr', 'data-region', region);
     }
     cy.screenshot('operation-menu-groups');
     workbenchOperationSearch().type('LEFT JOIN');
@@ -167,6 +223,10 @@ describe('Compact semantic operation menu', () => {
       expect(bounds.left).to.be.at.least(0);
       expect(bounds.right).to.be.at.most(820);
     });
+    cy.get('[data-canvas-operation-palette]')
+      .contains('Connect the inputs after adding the operation.')
+      .should('be.visible');
+    cy.get('[data-operation="inner_join"]').should('not.have.attr', 'aria-disabled', 'true');
     cy.screenshot('compact-operation-menu');
     setWorkbenchInputsOpen(true);
     cy.get('[data-slot="canvas-relational-tree-source"]').first().click();
@@ -180,6 +240,21 @@ describe('Compact semantic operation menu', () => {
 });
 
 describe('Applied Model background Add entry', () => {
+  it('places an operation inside the visible graph after the staged inspector opens', () => {
+    stubWorkbenchScenario('saved-join');
+    cy.viewport(1280, 800);
+    visitWorkbenchCanvas();
+    openWorkbenchModel();
+    preparePannedModel('[data-slot="canvas-relational-tree-viewport"]');
+    cy.get(trigger).click();
+    workbenchOperationSearch().type('Filter{enter}');
+    cy.get('[data-slot="canvas-staged-operation-inspector"]').should('be.visible');
+    expectNewOperationInView();
+    cy.get(draftViewport).screenshot('operation-in-active-viewport');
+    cy.get('[data-slot="canvas-relational-tree-cancel"]').click();
+    cy.then(() => expect(semanticWrites('join-transform')).to.have.length(0));
+  });
+
   it('opens the same operation menu and stages at the projected point without applying', () => {
     // Opening from an applied view must retain its command and layout session when staging begins.
     stubWorkbenchScenario('saved-join');

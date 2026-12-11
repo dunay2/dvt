@@ -4,6 +4,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { fireEvent, within } from '@testing-library/dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { WorkspaceDbtModelReferenceSchema } from '@dvt/contracts';
 import type { SessionContextPort } from '../../ports/sessionContext';
@@ -43,6 +44,8 @@ type FormFixture = {
   propose: Mock<IWorksheetCanvasModelQueryPort['propose']>;
   saveGraphDraft: Mock<IWorkspaceGraphDraftAuthoringPort['saveGraphDraft']>;
   onBusyChange: Mock;
+  onUseDbt: Mock;
+  onKeepSql: Mock;
   render(overrides?: Partial<SqlWorksheetConversionProps>): void;
   setScope(scope: SqlWorksheetConversionProps['scope']): void;
 };
@@ -73,6 +76,7 @@ function fixture(): FormFixture {
     insertions: [],
   };
   let currentScope: SqlWorksheetConversionProps['scope'] = scope;
+  let name = '';
   const propose = vi.fn<IWorksheetCanvasModelQueryPort['propose']>(async (input) =>
     buildWorksheetCanvasProposal(input, scope)
   );
@@ -80,6 +84,8 @@ function fixture(): FormFixture {
     buildDraftSaveSavedResponse(scope)
   );
   const onBusyChange = vi.fn(),
+    onUseDbt = vi.fn(),
+    onKeepSql = vi.fn(),
     cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const sessionContext: SessionContextPort = {
     getWorkspaceScopeSnapshot: () => currentScope,
@@ -98,7 +104,20 @@ function fixture(): FormFixture {
               sessionContext,
             }}
           >
-            <WorksheetCanvasModelForm {...props} {...overrides} onBusyChange={onBusyChange} />
+            <MemoryRouter>
+              <WorksheetCanvasModelForm
+                {...props}
+                {...overrides}
+                name={name}
+                onNameChange={(value) => {
+                  name = value;
+                  render(overrides);
+                }}
+                onBusyChange={onBusyChange}
+                onUseDbt={onUseDbt}
+                onKeepSql={onKeepSql}
+              />
+            </MemoryRouter>
           </AppServicesProvider>
         </QueryClientProvider>
       )
@@ -109,6 +128,8 @@ function fixture(): FormFixture {
     propose,
     saveGraphDraft,
     onBusyChange,
+    onUseDbt,
+    onKeepSql,
     render,
     setScope: (next: typeof scope) => {
       currentScope = next;
@@ -128,6 +149,28 @@ async function prepare(): Promise<void> {
 }
 
 describe('WorksheetCanvasModelForm', () => {
+  it('shows the scoped compiler error and offers dbt without saving', async () => {
+    const h = fixture();
+    h.propose.mockImplementationOnce(async (input) => {
+      const proposal = buildWorksheetCanvasProposal(input, h.props.scope);
+      if (proposal.status !== 'valid') throw new Error('Expected the proposal identity');
+      const { columns: _columns, draft: _draft, proposalSha256: _digest, ...identity } = proposal;
+      return {
+        ...identity,
+        status: 'invalid',
+        diagnostics: [
+          { code: 'unsupported_sql', source: 'semantic', message: 'LAG is not supported.' },
+        ],
+      };
+    });
+    await prepare();
+    expect(within(container).getByRole('alert').textContent).toContain('LAG is not supported.');
+    expect(within(container).getByText('Canvas / dev')).toBeDefined();
+    act(() => within(container).getByRole('button', { name: 'Use dbt for this SQL' }).click());
+    expect(h.onUseDbt).toHaveBeenCalledOnce();
+    expect(h.saveGraphDraft).not.toHaveBeenCalled();
+  });
+
   it('prepares a source-free literal and confirms exactly its displayed canonical proposal', async () => {
     const h = fixture();
     h.propose.mockImplementation(async (input) =>
@@ -153,6 +196,13 @@ describe('WorksheetCanvasModelForm', () => {
     expect(saved.expectedRevision).toBe('r1');
     expect(h.propose.mock.calls[1]?.[0].verifyContextSha256).toBe(displayed.contextSha256);
     expect(within(container).getByRole('status').textContent).toContain('Created Canvas Model');
+    expect(within(container).getByRole('status').textContent).toContain('Canvas / dev');
+    const link = within(container).getByRole('link', { name: 'Open model' });
+    const destination = new URL(link.getAttribute('href')!, 'http://localhost');
+    expect(destination.pathname).toBe('/canvas');
+    expect(destination.searchParams.get('model')).toBe(displayed.modelId);
+    act(() => within(container).getByRole('button', { name: 'Stay in SQL' }).click());
+    expect(h.onKeepSql).toHaveBeenCalledOnce();
   });
   it('shows real typed columns before a single complete graph save', async () => {
     const h = fixture();

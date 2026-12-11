@@ -77,7 +77,7 @@ describe('Model SQL source predicates and row constraints', () => {
 
   it('rejects implicit type coercion and unsupported native numeric literal meaning', () => {
     const from = [pgRangeVar({ table: 'orders' })];
-    for (const right of [pgStringLiteral('1'), { A_Const: { ival: { ival: 1 } } }])
+    for (const right of [pgStringLiteral('1'), { A_Const: { fval: { fval: '1.5' } } }])
       expect(() =>
         compileModelSqlSource(
           sqlSelect([sqlTarget(sqlField('order_id'))], from, {

@@ -16,15 +16,22 @@ import {
   postgresOutputType,
   type PostgresAstNode,
 } from '@dvt/postgres-projection';
-import { deriveSubstraitSchemas, isSchemaTypeNullable } from '@dvt/substrait-analysis';
+import {
+  deriveSubstraitSchemas,
+  isSchemaTypeNullable,
+  type ProducerGraph,
+} from '@dvt/substrait-analysis';
 
 import type { AuthorizedExecutionContext } from '../ports/authContract.js';
 import {
   CanvasModelSqlUnavailableError,
   type ICanvasModelSqlContextQuery,
+  type PreparedCanvasModelSqlContext,
 } from '../ports/canvasModelSql.js';
 import type { PostgresTransformSqlValidationResult } from '../ports/postgresTransformSqlValidation.js';
 
+import { admitsSavedSqlBindings, missingSqlInputBindings } from './canvasModelSqlInputSelection.js';
+import { hasUnchangedSqlReadType } from './canvasModelSqlReadSchema.js';
 import { parsePostgresTransformSqlStructure } from './postgresTransformSqlPolicy.js';
 import { savedSqlBuffer } from './projectCanvasModelSqlContextQuery.js';
 
@@ -55,7 +62,11 @@ function sourceDiagnostic(error: ModelSqlSourceError, sql: string): ModelSqlDiag
   };
 }
 
-function modelProposal(proposal: ReturnType<typeof compileModelSqlSource>, normalizedSql: string) {
+function modelProposal(
+  proposal: ReturnType<typeof compileModelSqlSource>,
+  normalizedSql: string,
+  graph: ProducerGraph
+) {
   const { document, inputAdditions } = proposal;
   const { index, schemas } = deriveSubstraitSchemas(document);
   const schema = schemas.get(index.rootId)!;
@@ -75,7 +86,7 @@ function modelProposal(proposal: ReturnType<typeof compileModelSqlSource>, norma
       dataType: postgresOutputType(field.type) ?? field.type.kind.case ?? null,
       nullable: isSchemaTypeNullable(field.type),
     })),
-    inputAdditions,
+    inputAdditions: missingSqlInputBindings(graph, inputAdditions),
     diagnostics: [],
   };
 }
@@ -86,6 +97,33 @@ function requireCurrentSqlContext(
 ) {
   if (saved.draftRevision !== input.draftRevision || saved.contextSha256 !== input.contextSha256)
     throw new CanvasModelSqlUnavailableError('stale_context');
+}
+
+async function retainedSqlProjection(
+  { source, graph }: PreparedCanvasModelSqlContext,
+  sql: string
+): Promise<ReturnType<typeof compileModelSqlSource> | null> {
+  const document = source.currentDocument;
+  if (document == null) return null;
+  const projection = await savedSqlBuffer(source);
+  if (projection.sql !== sql || !admitsSavedSqlBindings(graph, document)) return null;
+  return { document, inputAdditions: [] };
+}
+
+async function proposePreparedSql(
+  ast: PostgresAstNode,
+  prepared: PreparedCanvasModelSqlContext,
+  sql: string
+): Promise<ReturnType<typeof compileModelSqlSource>> {
+  const { source } = prepared;
+  const retained = await retainedSqlProjection(prepared, sql);
+  if (retained != null && source.inputs.every(hasUnchangedSqlReadType)) return retained;
+  try {
+    return compileModelSqlSource(ast, source);
+  } catch (error) {
+    if (error instanceof ModelSqlSourceError && retained != null) return retained;
+    throw error;
+  }
 }
 
 export class CompileCanvasModelSqlQuery {
@@ -130,17 +168,13 @@ export class CompileCanvasModelSqlQuery {
       ast: parsed.ast,
       response: ModelSqlCompilationResponseSchema.parse({
         ...identity,
-        ...modelProposal(proposal, parsed.canonicalSql),
+        ...modelProposal(proposal, parsed.canonicalSql, prepared.graph),
       }),
     });
     try {
-      return valid(compileModelSqlSource(parsed.ast, prepared.source));
+      return valid(await proposePreparedSql(parsed.ast, prepared, input.sql));
     } catch (error) {
       if (!(error instanceof ModelSqlSourceError)) throw error;
-      const document = prepared.source.currentDocument;
-      if (document && (await savedSqlBuffer(prepared.source)).sql === input.sql) {
-        return valid({ document, inputAdditions: [] });
-      }
       return invalid([sourceDiagnostic(error, input.sql)], parsed.ast);
     }
   }

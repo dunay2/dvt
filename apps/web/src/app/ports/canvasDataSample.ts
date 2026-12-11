@@ -25,6 +25,22 @@ export class CanvasTransformDataSampleOutsideOutputPlanError extends CanvasTrans
   }
 }
 
+export class CanvasTransformDataSampleFullJoinError extends CanvasTransformDataSampleQueryError {
+  static readonly reason = 'transform_data_sample_full_join_predicate_unsupported';
+  constructor() {
+    super();
+    this.name = 'CanvasTransformDataSampleFullJoinError';
+  }
+}
+
+export class CanvasTransformDataSampleInvalidTextError extends CanvasTransformDataSampleQueryError {
+  static readonly reason = 'transform_data_sample_invalid_text_representation';
+  constructor() {
+    super();
+    this.name = 'CanvasTransformDataSampleInvalidTextError';
+  }
+}
+
 export interface ICanvasTransformDataSampleQueryPort {
   previewTransformRows(input: TransformDataSampleRequest): Promise<TransformDataSampleResponse>;
 }

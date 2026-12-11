@@ -6,6 +6,8 @@ import { useCanvasStagedOperationSession } from './useCanvasStagedOperationSessi
 import { useCanvasStagedOperationConfiguration } from './useCanvasStagedOperationConfiguration';
 import { createCanvasCanonicalGraphEditingCommands } from './canvasCanonicalGraphEditingCommand';
 import { createCanvasRelationalOutputActions } from './canvasRelationalOutputActions';
+import type { CanvasStagedInputTarget } from './canvasStagedOperationActions';
+import { currentCanonicalJoinRoot, planCanvasJoinExtension } from './canvasJoinExtension';
 
 type DraftState = ReturnType<typeof useCanvasRelationalTreeDraftState>;
 
@@ -30,13 +32,17 @@ export function useCanvasRelationalGraphAuthoring(
     ...state.pendingSources.map((source) => source.read.binding.relationId),
     ...state.stagedOperations.map((operation) => operation.id),
   ];
+  const consumedProducerIds =
+    outputRelationId == null ? canonicalConsumers : [...canonicalConsumers, outputRelationId];
+  const connectionScope = { editable, producerIds, consumedProducerIds };
+  const canonicalConnectionScope = {
+    ...connectionScope,
+    consumedProducerIds: outputRelationId == null ? [] : [outputRelationId],
+  };
   const staged = useCanvasStagedOperationSession({
     analysis,
-    editable,
+    ...connectionScope,
     start,
-    producerIds,
-    consumedProducerIds:
-      outputRelationId == null ? canonicalConsumers : [...canonicalConsumers, outputRelationId],
     state,
     configure,
   });
@@ -51,6 +57,21 @@ export function useCanvasRelationalGraphAuthoring(
     selectedId: state.pendingSourceId,
     setSelectedId: state.setPendingSourceId,
   });
+  const appendJoin = (id: string, relationId: string): boolean => {
+    const extension = planCanvasJoinExtension(
+      {
+        ...connectionScope,
+        outputId: outputRelationId,
+        operations: state.stagedOperations,
+        canonicalJoinRoot: currentCanonicalJoinRoot(analysis),
+      },
+      id,
+      relationId
+    );
+    if (extension == null || !start()) return false;
+    state.commitJoinExtension(state.graphSnapshot, configure(extension), outputRelationId === id);
+    return true;
+  };
   return {
     disconnectRelation: canonical.disconnect,
     occurrences: {
@@ -78,22 +99,18 @@ export function useCanvasRelationalGraphAuthoring(
         occurrences.clearSelection();
         staged.select(id);
       },
-      connect: (id: string, port: number, relationId: string) => {
+      connect: (id: string, port: CanvasStagedInputTarget, relationId: string) => {
+        if (port === 'join-body') {
+          const accepted =
+            staged.connect(id, port, relationId) === true || appendJoin(id, relationId);
+          if (accepted) occurrences.clearSelection();
+          return accepted;
+        }
         occurrences.clearSelection();
-        if (state.stagedOperations.some((operation) => operation.id === id))
-          staged.connect(id, port, relationId);
-        else
-          canonical.connect(
-            id,
-            port,
-            relationId,
-            {
-              editable,
-              producerIds,
-              consumedProducerIds: outputRelationId == null ? [] : [outputRelationId],
-            },
-            state.stagedOperations
-          );
+        const operations = state.stagedOperations;
+        if (operations.some((operation) => operation.id === id))
+          return void staged.connect(id, port, relationId);
+        canonical.connect(id, port, relationId, canonicalConnectionScope, operations);
       },
     },
     output: createCanvasRelationalOutputActions({ ...args, producerIds, canonicalConsumers }),

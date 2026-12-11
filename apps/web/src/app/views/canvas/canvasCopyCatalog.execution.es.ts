@@ -128,6 +128,7 @@ export const canvasViewExecutionCopyEs = {
   planPreviewDecisionBoundedSelectionReason:
     'El alcance de ejecución seleccionado incluye solo una parte del grafo.',
   runStartedMessage: 'Run arrancado',
+  runStartingMessage: 'Iniciando ejecución…',
   planStatusPreviewRequiredMessage: 'Se requiere un preview antes de arrancar.',
   planStatusPreviewNotAlignedMessage:
     'Execution Preview no esta alineado con la referencia de Execution Preview activa. Previsualiza la ejecucion otra vez antes de arrancar.',

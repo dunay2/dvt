@@ -56,6 +56,9 @@ export const HTTP_ERROR_REASON = Object.freeze({
   sourceRunNotTerminal: 'source_run_not_terminal',
   tenantAccessDenied: 'tenant_access_denied',
   transformDataSampleFailed: 'transform_data_sample_failed',
+  transformDataSampleFullJoinPredicateUnsupported:
+    'transform_data_sample_full_join_predicate_unsupported',
+  transformDataSampleInvalidText: 'transform_data_sample_invalid_text_representation',
   transformDataSampleOutsideOutputPlan: 'transform_data_sample_relation_outside_output_plan',
   transformDataSampleStale: 'transform_data_sample_stale',
   transformSqlProjectionStale: 'transform_sql_projection_stale',

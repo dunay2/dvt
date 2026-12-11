@@ -1,9 +1,64 @@
 /** Recover immutable execution SQL and metadata without replaying the query. */
 import type { WorkspaceSqlExecution } from '@dvt/contracts';
+import { Check, X } from 'lucide-react';
+import { Fragment } from 'react';
 import { Button } from '../../components/ui/button';
+import { sqlHistoryCommentRanges } from './sqlHistoryCommentRanges';
 import type { SqlWorksheetCopy } from './sqlWorksheetCopy';
-import { formatSqlWorksheetDuration } from './sqlWorksheetCopy';
+import { formatSqlWorksheetDuration, formatSqlWorksheetRowCount } from './sqlWorksheetCopy';
 import styles from './SqlWorksheetOutput.module.css';
+
+function SqlHistoryPreview({ sql }: Readonly<{ sql: string }>): JSX.Element {
+  let offset = 0;
+  const comments = sqlHistoryCommentRanges(sql).map(({ start, end }) => {
+    const preceding = sql.slice(offset, start);
+    offset = end;
+    return (
+      <Fragment key={start}>
+        {preceding}
+        <span className={styles.historySqlComment}>{sql.slice(start, end)}</span>
+      </Fragment>
+    );
+  });
+  return (
+    <pre className={styles.historySql}>
+      {comments}
+      {sql.slice(offset)}
+    </pre>
+  );
+}
+
+function SqlHistoryOutcome({
+  execution,
+  copy,
+  locale,
+}: Readonly<{
+  execution: WorkspaceSqlExecution;
+  copy: SqlWorksheetCopy;
+  locale: string;
+}>): JSX.Element {
+  const succeeded = execution.status === 'succeeded';
+  const Icon = succeeded ? Check : X;
+  return (
+    <>
+      <span className={styles.historyStatus} data-outcome={execution.status}>
+        <Icon aria-hidden="true" />
+        {succeeded ? copy.succeeded : copy.failed}
+      </span>
+      <span className={styles.historyFact}>
+        {formatSqlWorksheetDuration(execution.durationMs, locale)}
+      </span>
+      {succeeded ? (
+        <span
+          className={styles.historyFact}
+          title={execution.truncated ? copy.truncated : undefined}
+        >
+          {formatSqlWorksheetRowCount(execution, copy, locale)}
+        </span>
+      ) : null}
+    </>
+  );
+}
 
 function SqlWorksheetHistoryEntry({
   execution,
@@ -19,6 +74,7 @@ function SqlWorksheetHistoryEntry({
   locale: string;
 }>): JSX.Element {
   const restore = (): void => onRestore(execution.executionId);
+  const executor = copy.executedBy.replace('{principal}', () => execution.principalId);
   return (
     <li
       className={styles.historyEntry}
@@ -27,9 +83,9 @@ function SqlWorksheetHistoryEntry({
     >
       <div className={styles.historyHeading}>
         <strong>{execution.connectionName}</strong>
-        <span>
-          {execution.status === 'succeeded' ? copy.succeeded : copy.failed} ·{' '}
-          {formatSqlWorksheetDuration(execution.durationMs, locale)}
+        <SqlHistoryOutcome execution={execution} copy={copy} locale={locale} />
+        <span className={styles.historyExecutor} title={executor}>
+          {executor}
         </span>
         <time dateTime={execution.startedAt}>
           {new Date(execution.startedAt).toLocaleString(locale)}
@@ -46,7 +102,7 @@ function SqlWorksheetHistoryEntry({
           {copy.restore}
         </Button>
       </div>
-      <pre className={styles.historySql}>{execution.sql}</pre>
+      <SqlHistoryPreview sql={execution.sql} />
     </li>
   );
 }
@@ -75,6 +131,7 @@ export function SqlWorksheetHistory({
   locale: string;
 }>): JSX.Element {
   if (!canView) return <p className={styles.message}>{copy.historyDenied}</p>;
+  const empty = executions.length === 0;
   return (
     <section className={styles.history} aria-label={copy.history} aria-busy={loading}>
       {error ? (
@@ -82,14 +139,12 @@ export function SqlWorksheetHistory({
           {copy.historyError}
         </p>
       ) : null}
-      {loading ? (
+      {empty && loading ? (
         <p role="status" className={styles.message}>
           {copy.loading}
         </p>
       ) : null}
-      {!loading && !error && executions.length === 0 ? (
-        <p className={styles.message}>{copy.emptyHistory}</p>
-      ) : null}
+      {empty && !loading && !error ? <p className={styles.message}>{copy.emptyHistory}</p> : null}
       <ol className={styles.historyList}>
         {executions.map((execution) => (
           <SqlWorksheetHistoryEntry

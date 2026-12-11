@@ -117,6 +117,7 @@ export const DVT_SUBSTRAIT_STANDARD_CANDIDATES_V1: readonly DvtSubstraitStandard
   ...['trim', 'upper', 'lower', 'concat', 'concat_ws'].map((name) =>
     extensionCandidate('scalar-function', 'functions_string', name)
   ),
+  extensionCandidate('scalar-function', 'functions_string', 'left'),
   extensionCandidate('scalar-function', 'functions_datetime', 'extract'),
   ...['add', 'subtract', 'multiply', 'divide'].map((name) =>
     extensionCandidate('scalar-function', 'functions_arithmetic', name)
@@ -128,7 +129,11 @@ export const DVT_SUBSTRAIT_STANDARD_CANDIDATES_V1: readonly DvtSubstraitStandard
   extensionCandidate('aggregate-function', 'functions_aggregate_generic', 'count'),
   extensionCandidate('aggregate-function', 'functions_arithmetic', 'sum'),
   extensionCandidate('aggregate-function', 'functions_arithmetic_decimal', 'sum'),
+  extensionCandidate('scalar-function', 'functions_arithmetic_decimal', 'subtract'),
   extensionCandidate('window-function', 'functions_arithmetic', 'row_number'),
+  extensionCandidate('window-function', 'functions_arithmetic', 'rank'),
+  extensionCandidate('window-function', 'functions_arithmetic', 'dense_rank'),
+  extensionCandidate('window-function', 'functions_arithmetic', 'lag'),
   ...CORE_TYPES.map((selector) =>
     coreCandidate('type', 'substrait.Type', `kind.${selector}`, TYPES)
   ),

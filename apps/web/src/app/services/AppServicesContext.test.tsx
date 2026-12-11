@@ -1,13 +1,10 @@
 // @vitest-environment jsdom
 
 import { createAppServicesTestOverrides } from '../../testing/appServicesTestDoubles';
-import { createMockRunsService } from '../../testing/runsPortDoubles';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { buildGraphDraftSourceImportResult } from '../../testing/sourceImportTestFixtures';
-import { mockGraphDraftAuthoringAuthority } from '../../testing/workspacePortDoubles';
 import type { IRunsPort } from '../ports/runs';
 import type { CapabilitiesPort } from '../ports/capabilities';
 import type { IPlansPort } from '../ports/plans';
@@ -23,8 +20,6 @@ import type {
 import type { IWorkspaceGraphDraftAuthoringPort } from '../ports/workspaceGraphDraftAuthoring';
 import type { IDbtProjectGraphQueryPort } from '../ports/dbtProjectGraph';
 import type { IDbtProjectImportPort } from '../ports/dbtProjectImport';
-import { makePlanRef, makeRunContext } from '../testing/contractTestUtils';
-import { buildDraftReadNotFoundResponse } from './workspace/workspaceGraphDraftProtocol.test.fixtures';
 import {
   AppServicesProvider,
   useCapabilitiesPort,
@@ -179,216 +174,40 @@ describe('AppServicesProvider', () => {
   });
 
   it('uses explicit overrides when provided', async () => {
-    const workspaceGraphSnapshotQuery: IWorkspaceGraphSnapshotQueryPort = {
-      getGraphSnapshot: async () => ({
-        nodes: [],
-        edges: [],
-        authoringAuthority: mockGraphDraftAuthoringAuthority,
-      }),
-    };
-    const workspaceDiffQuery: IWorkspaceDiffQueryPort = {
-      getDiffChanges: async () => [],
-    };
-    const workspacePluginCatalogQuery: IWorkspacePluginCatalogQueryPort = {
-      getPlugins: async () => [],
-    };
-    const workspaceAdminRead: IWorkspaceAdminReadPort = {
-      getRoles: async () => [],
-      getAuditLog: async () => [],
-    };
-    const warehouseSourceImport: IWarehouseSourceImportPort = {
-      listWarehouseConnections: async () => [],
-      listSourceObjectCatalog: async () => ({ kind: 'schema-list', schemas: [], truncated: false }),
-      createWarehouseConnection: async (input) => ({
-        id: 'conn-created',
-        name: input.name,
-        type: input.type,
-        database: input.database,
-      }),
-      renameWarehouseConnection: async (connectionId, input) => ({
-        id: connectionId,
-        name: input.name,
-        type: 'postgres',
-        database: 'analytics',
-      }),
-      testWarehouseConnection: async (connectionId) => ({
-        connectionId,
-        status: 'passed',
-        checkedAt: '2026-06-08T00:00:00.000Z',
-        objectCount: 0,
-      }),
-      validatePostgresTransformSql: async () => ({ status: 'valid' }),
-      importSources: async (input) =>
-        buildGraphDraftSourceImportResult({
-          canvasId: input.canvasId,
-          idempotencyKey: input.idempotencyKey,
-        }),
-    };
-    const workspaceFilesQuery: IWorkspaceFilesQueryPort = {
-      listFiles: async () => [],
-      getFileContent: async (path: string) => ({
-        path,
-        name: path.split('/').at(-1) ?? path,
-        language: 'plaintext',
-        content: '',
-        contentSha256: 'a'.repeat(64),
-        lastModified: '2026-04-06T00:00:00Z',
-      }),
-    };
-    const workspaceFileContentCommand: IWorkspaceFileContentCommandPort = {
-      saveFileContent: async (input) => ({
-        kind: 'saved',
-        disposition: 'updated',
-        path: input.path,
-        contentSha256: 'b'.repeat(64),
-        lastModified: '2026-04-06T00:00:00Z',
-      }),
-    };
-    const workspaceGraphDraftAuthoringPort: IWorkspaceGraphDraftAuthoringPort = {
-      readGraphDraft: async () =>
-        buildDraftReadNotFoundResponse({
-          tenantId: 'tenant-a',
-          projectId: 'project-a',
-          environmentId: 'dev',
-        }),
-      saveGraphDraft: async () => ({
-        kind: 'saved',
-        capability: {
-          scope: {
-            tenantId: 'tenant-a',
-            projectId: 'project-a',
-            environmentId: 'dev',
-          },
-          mode: 'writable',
-          canRead: true,
-          canWrite: true,
-          reason: 'authorized',
-        },
-        auditRef: {
-          correlationId: 'corr-1',
-          decisionId: 'dec-1',
-          action: 'draft_write',
-          outcome: 'allowed',
-          recordedAt: '2026-04-06T00:00:00Z',
-        },
-        formatMeta: {
-          schemaVersion: 'workspace-graph-draft.v1',
-          storedSchemaVersion: 'workspace-graph-draft.v1',
-        },
-        revision: 'rev-1',
-      }),
-    };
-    const dbtProjectImportPort: IDbtProjectImportPort = {
-      validateProject: vi.fn(),
-      importProject: vi.fn(),
-    };
-    const plansService = {
-      previewPlan: async () => ({
-        kind: 'accepted' as const,
-        plan: {
-          planId: 'plan_1',
-          planVersion: '1',
-          planRef: makePlanRef({ planId: 'plan_1' }),
-          generatedAt: '2026-04-06T00:00:00Z',
-          adapter: 'dbt',
-          target: 'dev',
-          steps: [],
-          capabilities: [],
-        },
-      }),
-      importPlan: async () => ({
-        planId: 'plan_1',
-        planVersion: '1',
-        generatedAt: '2026-04-06T00:00:00Z',
-        adapter: 'dbt',
-        target: 'dev',
-        steps: [],
-        capabilities: [],
-      }),
-    };
-    const runsService = {
-      ...createMockRunsService(),
-      listRunSummaries: async () => [],
-      getRunSnapshot: async () => null,
-      startRun: async () => ({
-        runId: 'run_1',
-        accepted: true,
-      }),
-      listRunEvents: async () => ({ events: [] }),
-    };
-    const sessionContext = {
-      getWorkspaceScope: () => ({
-        tenantId: 'tenant-a',
-        projectId: 'project-a',
-        environmentId: 'dev',
-        targetAdapter: 'temporal' as const,
-      }),
-      getWorkspaceScopeSnapshot: () => ({
-        tenantId: 'tenant-a',
-        projectId: 'project-a',
-        environmentId: 'dev',
-        targetAdapter: 'temporal' as const,
-      }),
-      subscribeWorkspaceScope: () => () => undefined,
-      buildRunContext: (runId: string) =>
-        makeRunContext(runId, {
-          tenantId: 'tenant-a',
-          projectId: 'project-a',
-          environmentId: 'dev',
-          targetAdapter: 'temporal',
-        }),
-    };
-    const shellFeedback = {
-      success: () => undefined,
-      error: () => undefined,
-    };
-    const capabilitiesPort: CapabilitiesPort = {
-      loadCapabilities: async () => ({
-        apiVersion: '1.0.0',
-        minFrontendVersion: '1.0.0',
-        plugins: {},
-      }),
+    const shellFeedback = { success: vi.fn(), error: vi.fn() };
+    const overrides = {
+      ...createAppServicesTestOverrides(),
+      dbtProjectImportPort: { validateProject: vi.fn(), importProject: vi.fn() },
+      capabilitiesPort: { loadCapabilities: vi.fn() },
+      shellFeedback,
     };
 
     await act(async () => {
       root.render(
-        <AppServicesProvider
-          overrides={{
-            workspaceGraphSnapshotQuery,
-            workspaceFilesQuery,
-            workspaceDiffQuery,
-            workspacePluginCatalogQuery,
-            workspaceAdminRead,
-            warehouseSourceImport,
-            workspaceFileContentCommand,
-            workspaceGraphDraftAuthoringPort,
-            dbtProjectImportPort,
-            plansService,
-            runsService,
-            capabilitiesPort,
-            sessionContext,
-            shellFeedback,
-          }}
-        >
+        <AppServicesProvider overrides={overrides}>
           <Probe />
         </AppServicesProvider>
       );
     });
 
-    expect(captured.workspaceGraphSnapshotQuery).toBe(workspaceGraphSnapshotQuery);
-    expect(captured.workspaceFilesQuery).toBe(workspaceFilesQuery);
-    expect(captured.workspaceDiffQuery).toBe(workspaceDiffQuery);
-    expect(captured.workspacePluginCatalogQuery).toBe(workspacePluginCatalogQuery);
-    expect(captured.workspaceAdminRead).toBe(workspaceAdminRead);
-    expect(captured.warehouseSourceImport).toBe(warehouseSourceImport);
-    expect(captured.workspaceFileContentCommand).toBe(workspaceFileContentCommand);
-    expect(captured.workspaceGraphDraftAuthoringPort).toBe(workspaceGraphDraftAuthoringPort);
-    expect(captured.dbtProjectImportPort).toBe(dbtProjectImportPort);
-    expect(captured.plansService).toBe(plansService);
-    expect(captured.runsService).toBe(runsService);
-    expect(captured.capabilitiesPort).toBe(capabilitiesPort);
-    expect(captured.sessionContext).toBe(sessionContext);
-    expect(captured.shellFeedback).toBe(shellFeedback);
+    expect(captured.workspaceGraphSnapshotQuery).toBe(overrides.workspaceGraphSnapshotQuery);
+    expect(captured.workspaceFilesQuery).toBe(overrides.workspaceFilesQuery);
+    expect(captured.workspaceDiffQuery).toBe(overrides.workspaceDiffQuery);
+    expect(captured.workspacePluginCatalogQuery).toBe(overrides.workspacePluginCatalogQuery);
+    expect(captured.workspaceAdminRead).toBe(overrides.workspaceAdminRead);
+    expect(captured.warehouseSourceImport).toBe(overrides.warehouseSourceImport);
+    expect(captured.workspaceFileContentCommand).toBe(overrides.workspaceFileContentCommand);
+    expect(captured.workspaceGraphDraftAuthoringPort).toBe(
+      overrides.workspaceGraphDraftAuthoringPort
+    );
+    expect(captured.dbtProjectImportPort).toBe(overrides.dbtProjectImportPort);
+    expect(captured.plansService).toBe(overrides.plansService);
+    expect(captured.runsService).toBe(overrides.runsService);
+    expect(captured.capabilitiesPort).toBe(overrides.capabilitiesPort);
+    expect(captured.sessionContext).toBe(overrides.sessionContext);
+    assert(captured.shellFeedback);
+    captured.shellFeedback.success('Canvas selected');
+    expect(shellFeedback.success).toHaveBeenCalledExactlyOnceWith('Canvas selected');
   });
 
   it('reuses the same context across module reevaluation in dev', async () => {

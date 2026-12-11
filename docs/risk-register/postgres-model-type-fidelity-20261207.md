@@ -29,3 +29,24 @@ SQL depend on the authorized descriptor path.
 If publication disagrees with the physical schema or a preview changes a
 native value, retain the input, expected descriptor and actual output as a
 regression in the [native proofs](../evidence/ED-20261207-postgres-model-type-fidelity.md).
+
+Ranking windows must preserve the distinction between peer gaps and dense
+ranking. Keep the two standard Substrait function identities and compare
+their PostgreSQL output types and ordered peer results in the
+[ranking proof](../evidence/ED-20261210-model-sql-ranking-windows.md).
+
+For `LAG`, a first row in a partition or a previous row with a NULL value must
+produce NULL. Preserve the operand's type and verify row ordering and nullable
+output in the [native LAG proof](../evidence/ED-20261210-model-sql-lag.md).
+
+PostgreSQL `SUM(bigint)` returns a nullable numeric value. Preserve a decimal
+aggregate path for SQL authoring and keep previously saved integer SUM semantics.
+The [grouped sum proof](../evidence/ED-20261210-model-sql-monthly-sum.md) covers an
+all-NULL group, an exact sum beyond signed int64, and the monthly result.
+
+Substrait profile updates can make persisted plans incompatible even when SQL
+behavior is unchanged. Check the exact spec and generated binding, retain the
+profile mismatch diagnostic and reverify the admitted SQL with PostgreSQL.
+The [0.110.0 evidence](../evidence/ED-20261211-substrait-0-110-profile.md) records
+the producer, consumer and fixture checks. Verify the shared relation
+reader's ADR-0064 reference with `pnpm traceability:adr0` before promotion.

@@ -112,6 +112,18 @@ function assertCompactTemplatesPresentation(): void {
   });
 }
 
+function assertModelSearchContained(): void {
+  cy.get('section[aria-label="Project models"] input')
+    .focus()
+    .should(($input) => {
+      const input = $input[0]!;
+      const region = input.closest('section')!.getBoundingClientRect();
+      const field = input.getBoundingClientRect();
+      expect(field.left - region.left).to.be.at.least(3);
+      expect(region.right - field.right).to.be.at.least(3);
+    });
+}
+
 function stubWritableTemplateProject(): { root: string; files: Map<string, FileContent> } {
   stubTemplatesRouteBootstrapApis();
   const { project, file } = contextFixture();
@@ -276,6 +288,10 @@ describe('Templates workbench', () => {
     const longName = 'load_orders_with_a_long_governed_identifier_'.repeat(3);
     cy.get('input[name="taskName"]').clear().type(longName);
     cy.contains(`${longName}.task.sql`).should('be.visible');
+    cy.viewport(1223, 637);
+    assertModelSearchContained();
+    cy.viewport(612, 319);
+    assertModelSearchContained();
     cy.viewport(768, 900);
     cy.get('[data-slot="templates-workbench"]').should(($workbench) => {
       const workbench = $workbench[0]!;

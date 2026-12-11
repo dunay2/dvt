@@ -1,6 +1,9 @@
 /** Owned concern: compose Canvas chrome state, viewport, and center-surface overlay inside the main shell panel. */
 import { CanvasGraphStatusOverlay } from './CanvasGraphStatusOverlay';
+import { canvasExplorerCatalogueScopeKey } from './explorer/useCanvasExplorerCatalogPresentation';
 import type { ReactNode } from 'react';
+import { useAuthorizationStore } from '../../stores/authorizationStore';
+import { getSqlWorksheetScopeKey } from '../sql/sqlWorksheet.types';
 import type {
   CanvasExplorerActivityRail,
   CanvasExplorerProjectWorkspace,
@@ -20,6 +23,7 @@ import { useCanvasNativeNodeEntry } from './useCanvasNativeNodeEntry';
 import CanvasViewport from './CanvasViewport';
 import { CanvasWorkspaceMenuContributionRegistrar } from './CanvasWorkspaceMenuContributionRegistrar';
 import type { CanvasWorkspaceMenuContribution } from './canvasWorkspaceMenuContributionStore';
+import type { PlanRunReadinessReadModel } from './canvasPlanReadiness';
 import type { CanvasContextMenuPresenter } from './useCanvasContextMenuPresenter';
 import type {
   CanvasShellChromeCommands,
@@ -110,6 +114,14 @@ function CanvasShellMenuContributionRegistrars({
   );
 }
 
+function resolveSqlReferenceScope(
+  panels: CanvasShellPanels,
+  canExecuteSql?: boolean
+): string | undefined {
+  const scope = panels.inspectorAuthoring.workspaceScope;
+  return scope != null && canExecuteSql ? getSqlWorksheetScopeKey(scope) : undefined;
+}
+
 function CanvasShellViewport({
   layout,
   panels,
@@ -123,6 +135,7 @@ function CanvasShellViewport({
   wrapInspector,
   activityRail,
   externalNodeSurfaceActive,
+  previewDiagnostic,
 }: Pick<
   CanvasShellMainPanelProps,
   | 'layout'
@@ -138,15 +151,11 @@ function CanvasShellViewport({
   wrapInspector?: (surface: ReactNode) => ReactNode;
   activityRail: CanvasExplorerActivityRail;
   externalNodeSurfaceActive: boolean;
+  previewDiagnostic?: PlanRunReadinessReadModel['diagnostic'];
 }): JSX.Element {
   const scope = panels.inspectorAuthoring.workspaceScope;
-  const catalogueScopeKey = JSON.stringify([
-    scope?.tenantId,
-    scope?.projectId,
-    scope?.environmentId,
-    panels.activeCanvasId,
-    projectFiles?.projectRoot,
-  ]);
+  const canExecuteSql = useAuthorizationStore((state) => state.userPermissions.canExecuteSql);
+  const catalogueScopeKey = canvasExplorerCatalogueScopeKey(scope, projectFiles?.projectRoot);
   return (
     <CanvasViewport
       workspaceTask={workspaceTask}
@@ -161,9 +170,11 @@ function CanvasShellViewport({
       sourceCatalogue={panels.inspectorGraphNodes}
       sourceCatalogueCanvasId={panels.activeCanvasId ?? undefined}
       onInspectNode={graphCommands.onInspectNode}
+      previewDiagnostic={panels.userPermissions.canPlan ? previewDiagnostic : undefined}
       onRemoveEmptyModel={graphCommands.onRemoveEmptyModel}
       inspectorTarget={panels.inspectorTarget}
       catalogueScopeKey={catalogueScopeKey}
+      sqlReferenceScopeKey={resolveSqlReferenceScope(panels, canExecuteSql)}
       edges={graph.edges}
       nodeTypes={graph.nodeTypes}
       gridSize={graph.gridSize}
@@ -222,6 +233,7 @@ function CanvasShellMainSurface({
   workspaceTask,
   projectFiles,
   modelEntryPending,
+  previewDiagnostic,
 }: Pick<
   CanvasShellMainPanelProps,
   | 'layout'
@@ -236,6 +248,7 @@ function CanvasShellMainSurface({
 > & {
   wrapInspector: (surface: ReactNode, hidden: boolean) => ReactNode;
   modelEntryPending: boolean;
+  previewDiagnostic?: PlanRunReadinessReadModel['diagnostic'];
 }): JSX.Element {
   const codeVisible = workspaceTask == null && projectFiles?.active === true;
   const { inspectorInViewport, contextualWorkbench, externalNodeSurfaceActive, hideNodeInspector } =
@@ -253,6 +266,7 @@ function CanvasShellMainSurface({
       projectFiles={projectFiles}
       activityRail={{ codeVisible }}
       externalNodeSurfaceActive={externalNodeSurfaceActive}
+      previewDiagnostic={previewDiagnostic}
       wrapInspector={(surface) => wrapInspector(surface, hideNodeInspector || !inspectorInViewport)}
       layout={layout}
       panels={panels}
@@ -327,6 +341,7 @@ export function CanvasShellMainPanel({
       ) : null}
       <CanvasShellMainSurface
         modelEntryPending={modelEntryPending}
+        previewDiagnostic={chromeState.planRunReadiness.diagnostic}
         workspaceTask={workspaceTask}
         projectFiles={projectFiles}
         layout={layout}

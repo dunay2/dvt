@@ -5,7 +5,7 @@ import { Button } from '../../components/ui/button';
 import { CanvasExplorerList } from '../canvas/explorer/CanvasExplorerList';
 import { CanvasWarehouseConnections } from '../canvas/explorer/CanvasWarehouseConnections';
 import explorerStyles from '../canvas/explorer/CanvasExplorer.module.css';
-import { SQL_WORKSHEET_REFERENCE_MIME, type SqlWorksheetDragReference } from './sqlWorksheet.types';
+import { writeSqlWorksheetReference, type SqlWorksheetDragReference } from './sqlWorksheet.types';
 import type { SqlWorksheetCopy } from './sqlWorksheetCopy';
 import type { useSqlWorksheetCatalogue } from './useSqlWorksheetCatalogue';
 import styles from './SqlWorksheet.module.css';
@@ -25,7 +25,7 @@ function writeReference(
   event: DragEvent<HTMLButtonElement>,
   reference: SqlWorksheetDragReference
 ): void {
-  event.dataTransfer.setData(SQL_WORKSHEET_REFERENCE_MIME, JSON.stringify(reference));
+  writeSqlWorksheetReference(event.dataTransfer, reference);
   event.dataTransfer.effectAllowed = 'copy';
 }
 

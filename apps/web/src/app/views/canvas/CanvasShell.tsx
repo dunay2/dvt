@@ -86,6 +86,7 @@ export default function CanvasShell({
     );
   const modelBrowser = useCanvasModelBrowser({
     canvasId: panels.activeCanvasId,
+    workspaceScope: panels.inspectorAuthoring.workspaceScope,
     nodes: panels.inspectorGraphNodes,
     model,
     projectRoot,
@@ -119,6 +120,7 @@ export default function CanvasShell({
     modelIds: model.modelIds,
     openModel,
     inspectOutput: outputInspection.open,
+    showLineage: chromeState.columnLevelLineageEnabled || chromeState.impactOverlayEnabled,
   });
 
   const [canvasSettingsOpen, setCanvasSettingsOpen] = useState(false);
@@ -214,10 +216,18 @@ export default function CanvasShell({
         />
         {layout.surfaceStrategy?.operationalDrawer == null ? null : (
           <CanvasOperationalDrawer
+            projectRoot={projectRoot}
             policy={layout.surfaceStrategy.operationalDrawer}
             panels={panels}
             chromeState={chromeState}
             onPreviewExecutionPlan={chromeCommands.onPreviewExecutionPlan}
+            onReviewPreviewOutput={() => {
+              model.setActive(false);
+              code.showCanvas();
+              focus.enter(
+                '[data-slot="canvas-preview-output-choices"] button, [data-slot="canvas-preview-output-choices"][tabindex]'
+              );
+            }}
             onStartRun={chromeCommands.onRun}
             selectionRecoveryCommands={chromeCommands.executionSelectionRecovery}
             dataSampleTabs={graphPresentation.dataSampleTabs}

@@ -74,7 +74,7 @@ function bindReadOccurrence(
   entry: IndexedRelation
 ): ModelSqlPublishedInput {
   const publication = matchingReadPublication(publications, entry);
-  const read = admittedReadSchema(publication, entry);
+  const read = admittedReadSchema(publication.input, entry);
   const columns = readPublicationColumns(publication, entry, read);
   return {
     ...publication,

@@ -3,6 +3,7 @@ export {
   dvtSubstraitExpressionReader,
 } from './substraitExpressionReader.js';
 export { compileModelSqlSource } from './sqlSource/compile.js';
+export { normalizePostgresModelCtes } from './sqlSource/cteScope.js';
 export {
   ModelSqlSourceError,
   type ModelSqlSourceContext,
@@ -17,6 +18,7 @@ export {
 export { sumOverload } from './substrait-profile/sum.js';
 export { createSumFunction } from './substraitSumFunction.js';
 export { inspectFunctionProfile } from './substrait-profile/functions.js';
+export { postgresDefaultWindowBounds } from './substrait-profile/windowFrame.js';
 export {
   createDvtSubstraitFetchDraft,
   createDvtSubstraitSortDraft,

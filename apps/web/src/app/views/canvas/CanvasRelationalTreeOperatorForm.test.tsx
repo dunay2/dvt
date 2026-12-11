@@ -55,6 +55,7 @@ describe('CanvasRelationalTreeOperatorForm Sort/Fetch editing', () => {
         />
       );
     });
+    expect(container.textContent).toContain('sort the input with keys that break ties');
     const inputs = container.querySelectorAll<HTMLInputElement>('input');
     await act(async () => {
       fireEvent.change(inputs[0]!, { target: { value: '9007199254740993' } });

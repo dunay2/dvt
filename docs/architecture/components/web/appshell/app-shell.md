@@ -491,6 +491,32 @@ Boundary rules for these two surfaces:
 - `Runs` owns durable run monitoring through snapshot plus timeline composition;
 - `Runs` is the place where degraded timeline state, runtime snapshot truth, result evidence, and failure diagnostics are explained.
 
+The existing Shell feedback port publishes workspace notices to the shared
+notification surface and retains their time, severity and message for the
+current browser session. Canvas creation, selection and explicit tab closure
+include the Canvas title and the authenticated principal from `/session`.
+Attributed Canvas events survive reload in browser session storage. The
+operational workspace reads those notices when the user opens Log, alongside
+the existing runtime feed when a Run is active.
+
+The Canvas selection command reports its outcome after the current workspace
+accepts it. The project Explorer keeps its search and disclosures across
+Canvas tabs in that workspace. Model navigation and the graph viewport retain
+their Canvas-specific identity.
+
+| Rail                       | Kind  | Owner and read model                                  | Port and adapter                                                                               | Scope and negative proof                                                                                                                                                                                                                                                                               |
+| -------------------------- | ----- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `ListShellFeedbackHistory` | Query | Web App Shell, ordered `ShellFeedbackEntry` snapshots | `ShellFeedbackHistory`, read by `ShellOperationalWorkspace` from the existing feedback channel | Current authenticated principal and authorized workspace, bounded to 100 entries per workspace. Only attributed Canvas operations survive reload. A different principal or workspace cannot read those events. Login clears the session history. Reading Log never publishes a notice or starts a Run. |
+
+```mermaid
+flowchart LR
+  Command[Workspace command outcome] --> Feedback[Shell feedback port]
+  Feedback --> Notification[Shared notification surface]
+  Feedback --> History[Workspace session notices]
+  History --> Log[Existing Log view]
+  Runtime[Existing live run feed] --> Log
+```
+
 Shared event presentation seam:
 
 ```mermaid
@@ -1243,6 +1269,12 @@ The app bootstrap screen owns the pre-React Raven startup gate. It keeps a
 single visible startup surface alive while the browser shell mounts, services
 compose, runtime capabilities settle, platform health resolves, and the active
 route publishes operability.
+
+The HTML shell shows compact check messages, bundle metadata and a single
+progress meter at the bottom. Its percentage comes from the checks that
+already allow startup to proceed. The timestamp uses the same compiled metadata
+as About, with a separate label for the Vite startup timestamp in development.
+The screen keeps blocking and error details visible when needed.
 
 The component is split into a pure Presentation Model and a DOM adapter:
 

@@ -1,6 +1,6 @@
 /** Exercise producer mapping, cancelled field drags and explicit definition removal. */
-import { editWorkbenchInspector } from './navigation';
-import { dragWorkbenchField } from './pointer';
+import { editWorkbenchInspector, revealWorkbenchCard } from './navigation';
+import { dragWorkbenchField, findBackgroundPoint } from './pointer';
 import {
   applyRemoval,
   projectCard as card,
@@ -51,19 +51,21 @@ function restoreProducerOutput(): void {
 
 function assertRejectedDropsKeepSelection(): void {
   // Cancelled and incompatible drops retain the selected expression.
+  const join = '[data-slot="canvas-relational-tree-node"][data-operator="join"]';
+  cy.get(card)
+    .closest('li')
+    .find('[data-field-selection="output"]')
+    .contains('total')
+    .closest('[data-slot="canvas-relational-expression-node"]')
+    .should('have.attr', 'role', 'button')
+    .as('totalToken');
   cy.window().then((window) => {
     const dataTransfer = new window.DataTransfer();
-    cy.get(card)
-      .closest('li')
-      .find('[data-field-selection="output"]')
-      .contains('total')
-      .closest('[data-slot="canvas-relational-expression-node"]')
-      .should('have.attr', 'role', 'button')
-      .as('totalToken')
-      .trigger('dragstart', { dataTransfer });
-    cy.get('[data-slot="canvas-relational-tree-node"][data-operator="join"]').trigger('drop', {
-      dataTransfer,
-    });
+    revealWorkbenchCard('@totalToken');
+    cy.get('@totalToken').trigger('dragstart', { dataTransfer });
+    revealWorkbenchCard(join);
+    cy.get(join).trigger('drop', { dataTransfer });
+    revealWorkbenchCard('@totalToken');
     cy.get('@totalToken').trigger('dragend', { dataTransfer }).should('exist');
   });
   cy.window().then((window) => {
@@ -78,13 +80,18 @@ function assertRejectedDropsKeepSelection(): void {
 
 function removeTotalOnBackground(): void {
   // Explicit background drop removes exactly this expression; Apply/reopen proves persistence.
-  cy.get('@totalToken').scrollIntoView();
-  // The viewport center is occupied by a card: target its empty padding explicitly.
-  dragWorkbenchField(
-    '@totalToken',
-    '[data-slot="canvas-relational-tree-viewport"], [data-slot="canvas-relational-tree-draft-viewport"]',
-    { x: 5, y: 5 }
-  );
+  const viewport =
+    '[data-slot="canvas-relational-tree-viewport"], [data-slot="canvas-relational-tree-draft-viewport"]';
+  revealWorkbenchCard('@totalToken');
+  cy.get(viewport).then(($viewport) => {
+    const surface = $viewport[0]!;
+    const background = findBackgroundPoint(surface);
+    const { width, height } = surface.getBoundingClientRect();
+    dragWorkbenchField('@totalToken', viewport, {
+      x: background.x * width,
+      y: background.y * height,
+    });
+  });
   cy.get(card)
     .closest('li')
     .find('[data-field-selection="output"]')

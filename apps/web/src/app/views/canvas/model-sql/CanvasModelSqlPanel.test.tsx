@@ -54,18 +54,20 @@ describe('Model SQL panel', () => {
     expect(h.onOpenData).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(dataHost.textContent).toContain('SQL_ROW_3944'));
     expect(queryByRole(container, 'alert')).toBeNull();
-    expect(dataHost.querySelector('header')).toBeNull();
     const toolbar = dataHost.querySelector('[data-slot="data-grid-toolbar"]')!;
     const refresh = getByRole(dataHost, 'button', { name: 'Refresh preview' });
     expect(getByRole(dataHost, 'searchbox').closest('[data-slot="data-grid-toolbar"]')).toBe(
       toolbar
     );
     expect(refresh.closest('[data-slot="data-grid-toolbar"]')).toBe(toolbar);
-    const footer = dataHost.querySelector('footer')!;
-    expect(footer.textContent).toContain('1 row · 1 column');
-    expect(footer.textContent).toContain('SQL results');
-    expect(footer.textContent).toContain('LIVE');
-    const details = Array.from(footer.querySelectorAll('details')).find((item) =>
+    const header = dataHost.querySelector('header')!;
+    expect(header.querySelector('[data-slot="data-sample-summary"]')?.textContent).toBe(
+      '1 row · 1 column'
+    );
+    expect(header.textContent).toContain('SQL results');
+    expect(header.textContent).toContain('LIVE');
+    expect(dataHost.querySelectorAll('[data-slot="data-sample-summary"]')).toHaveLength(1);
+    const details = Array.from(header.querySelectorAll('details')).find((item) =>
       item.textContent?.includes('Revision: r1')
     );
     expect(details).toBeTruthy();

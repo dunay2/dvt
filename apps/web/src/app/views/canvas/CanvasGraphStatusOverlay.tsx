@@ -2,7 +2,6 @@
 import { CanvasDraftSaveStatus } from './CanvasDraftSaveStatus';
 import type { CanvasDraftStatusState } from './canvasDraftStatusState';
 import type { ProjectCanvasDocument } from './canvasProjectCanvasLifecycle';
-import { canvasViewCopy } from './copy';
 
 type CanvasGraphStatusOverlayProps = {
   activeCanvas: ProjectCanvasDocument | null;
@@ -13,7 +12,6 @@ type CanvasGraphStatusOverlayProps = {
 function shouldRenderDraftStatusOverlay(draftStatusState: CanvasDraftStatusState): boolean {
   return (
     draftStatusState.showReloadAction ||
-    draftStatusState.label === canvasViewCopy.savingDraftLabel ||
     draftStatusState.tone === 'danger' ||
     draftStatusState.tone === 'warning'
   );

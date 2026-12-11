@@ -43,6 +43,10 @@ const en = {
     connection_mismatch: 'The prepared inputs do not share the selected connection.',
     query_failed:
       'PostgreSQL could not execute the query. Use the request ID to inspect the server log.',
+    full_join_predicate_unsupported:
+      'PostgreSQL could not plan this FULL OUTER JOIN. Add a compatible equality between the inputs.',
+    invalid_text_representation:
+      'PostgreSQL could not interpret a value as the requested type. Check the conversions in the query.',
     input_unavailable: 'A required input is unavailable. Check its publication and connection.',
     invalid_model: 'The SQL cannot be represented by this Model. Review its diagnostics.',
     selection_unavailable: 'The selected operation is unavailable in this Model.',
@@ -115,6 +119,10 @@ const es: ModelSqlCopy = {
     connection_mismatch: 'Las entradas preparadas no comparten la conexión seleccionada.',
     query_failed:
       'PostgreSQL no ha podido ejecutar la consulta. Usa el identificador de solicitud para consultar el registro del servidor.',
+    full_join_predicate_unsupported:
+      'PostgreSQL no puede ejecutar este FULL OUTER JOIN. Añade una igualdad compatible entre las dos entradas.',
+    invalid_text_representation:
+      'PostgreSQL no puede convertir un valor al tipo solicitado. Revisa las conversiones de la consulta.',
     input_unavailable:
       'Una entrada necesaria no está disponible. Comprueba su publicación y conexión.',
     invalid_model: 'El SQL no se puede representar con este modelo. Revisa sus diagnósticos.',

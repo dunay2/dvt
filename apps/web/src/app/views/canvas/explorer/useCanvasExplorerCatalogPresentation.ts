@@ -6,18 +6,42 @@
  * @version 1.0.0
  */
 import { useCallback, useMemo, useRef, useState } from 'react';
-import type { CanvasExplorerCatalogPresentation } from './CanvasExplorer.types';
+import type { WorkspaceScope } from '../../../ports/sessionContext';
+import type {
+  CanvasExplorerCatalogPresentation,
+  CanvasExplorerConnectionsView,
+} from './CanvasExplorer.types';
+
+export const initialCanvasExplorerConnections: CanvasExplorerConnectionsView = {
+  open: false,
+  selectedId: null,
+  expandedIds: new Set<string>(),
+};
+
+export function canvasExplorerCatalogueScopeKey(
+  scope: WorkspaceScope | undefined,
+  projectRoot?: string
+): string {
+  return JSON.stringify([scope?.tenantId, scope?.projectId, scope?.environmentId, projectRoot]);
+}
 
 type Values = Pick<
   CanvasExplorerCatalogPresentation,
   'query' | 'open' | 'sourcesOpen' | 'expandedIds'
->;
+> &
+  Readonly<{ connections: CanvasExplorerConnectionsView }>;
 
 export function useCanvasExplorerCatalogPresentation(
   scopeKey?: string
 ): CanvasExplorerCatalogPresentation {
   const initial = useMemo<Values>(
-    () => ({ query: '', open: true, sourcesOpen: true, expandedIds: new Set<string>() }),
+    () => ({
+      query: '',
+      open: true,
+      sourcesOpen: true,
+      expandedIds: new Set<string>(),
+      connections: initialCanvasExplorerConnections,
+    }),
     [scopeKey]
   );
   const currentOwner = useRef(initial);
@@ -37,6 +61,11 @@ export function useCanvasExplorerCatalogPresentation(
   return useMemo<CanvasExplorerCatalogPresentation>(
     () => ({
       ...values,
+      connections: {
+        value: values.connections,
+        update: (change) =>
+          update((value) => ({ ...value, connections: change(value.connections) })),
+      },
       onQuery: (query) => update((value) => ({ ...value, query })),
       onOpenChange: (open) => update((value) => ({ ...value, open })),
       onSourcesOpenChange: (sourcesOpen) => update((value) => ({ ...value, sourcesOpen })),

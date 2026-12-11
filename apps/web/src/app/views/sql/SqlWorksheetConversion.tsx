@@ -116,12 +116,15 @@ function useDbtDestination() {
 function DbtModelDestination({
   publication,
   copy,
+  name,
+  onNameChange,
 }: Readonly<{
   publication: ReturnType<typeof usePublishDbtWorksheet>;
   copy: typeof sqlConversionMessages.en;
+  name: string;
+  onNameChange: (name: string) => void;
 }>) {
   const { configs, configPath, select, target, loading } = useDbtDestination();
-  const [name, setName] = useState('');
   const { publish, busy, result } = publication;
   const validName = /^[A-Za-z_][A-Za-z0-9_]{0,126}$/.test(name);
   return (
@@ -154,7 +157,7 @@ function DbtModelDestination({
           required
           value={name}
           disabled={busy}
-          onChange={(e) => setName(e.currentTarget.value)}
+          onChange={(e) => onNameChange(e.currentTarget.value)}
         />
       </label>
       {!loading && !target && <p role="status">{copy.project_unavailable}</p>}
@@ -183,6 +186,7 @@ export function SqlWorksheetConversion(props: SqlWorksheetConversionProps) {
   const locale = useApplicationLanguageStore((s) => s.language);
   const copy = sqlConversionMessages[locale];
   const [open, setOpen] = useState(false);
+  const [name, setName] = useState('');
   const [destinations, setDestinations] = useState<readonly ('canvas' | 'dbt')[]>([]);
   const destination = destinations.at(-1);
   function choose(next: 'canvas' | 'dbt') {
@@ -193,7 +197,10 @@ export function SqlWorksheetConversion(props: SqlWorksheetConversionProps) {
   const busy = canvasBusy || publication.busy;
   function toggle(next: boolean) {
     if (busy) return;
-    if (next) setDestinations([]);
+    if (next) {
+      setDestinations([]);
+      setName('');
+    }
     setOpen(next);
   }
   return (
@@ -204,7 +211,7 @@ export function SqlWorksheetConversion(props: SqlWorksheetConversionProps) {
             <Button
               type="button"
               size="sm"
-              variant="outline"
+              variant="ghost"
               aria-label={copy.title}
               disabled={!props.sql.trim()}
             >
@@ -239,12 +246,24 @@ export function SqlWorksheetConversion(props: SqlWorksheetConversionProps) {
         </fieldset>
         {destinations.includes('dbt') && (
           <div hidden={destination !== 'dbt'}>
-            <DbtModelDestination publication={publication} copy={copy} />
+            <DbtModelDestination
+              publication={publication}
+              copy={copy}
+              name={name}
+              onNameChange={setName}
+            />
           </div>
         )}
         {destinations.includes('canvas') && (
           <div hidden={destination !== 'canvas'}>
-            <WorksheetCanvasModelForm {...props} onBusyChange={setCanvasBusy} />
+            <WorksheetCanvasModelForm
+              {...props}
+              name={name}
+              onNameChange={setName}
+              onBusyChange={setCanvasBusy}
+              onUseDbt={() => choose('dbt')}
+              onKeepSql={() => toggle(false)}
+            />
           </div>
         )}
       </DialogContent>

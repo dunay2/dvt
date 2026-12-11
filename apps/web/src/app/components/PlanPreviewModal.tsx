@@ -33,6 +33,7 @@ interface PlanPreviewModalProps {
   messages: PlanPreviewModalMessages;
   startRunDisabled?: boolean;
   startRunMessage?: string;
+  startRunStatus?: 'pending' | 'rejected';
   onStartRun: () => void;
   repair?: PlanPreviewRepair;
 }
@@ -45,6 +46,7 @@ export function PlanPreviewModal({
   messages,
   startRunDisabled = false,
   startRunMessage,
+  startRunStatus,
   onStartRun,
   repair,
 }: PlanPreviewModalProps) {
@@ -97,6 +99,7 @@ export function PlanPreviewModal({
             messages={messages}
             validation={validation}
             startRunMessage={startRunMessage}
+            startRunStatus={startRunStatus}
           />
         </div>
 
@@ -125,15 +128,24 @@ function PlanPreviewBody({
   messages,
   validation,
   startRunMessage,
+  startRunStatus,
 }: Readonly<{
   plan: PlanViewModel;
   messages: PlanPreviewModalMessages;
   validation: PlanPreviewValidation;
   startRunMessage?: string;
+  startRunStatus?: PlanPreviewModalProps['startRunStatus'];
 }>): JSX.Element {
   return (
     <div className={styles.body}>
-      {startRunMessage ? <div className={styles.startRunMessage}>{startRunMessage}</div> : null}
+      {startRunMessage ? (
+        <div
+          className={styles.startRunMessage}
+          role={startRunStatus === 'rejected' ? 'alert' : 'status'}
+        >
+          {startRunMessage}
+        </div>
+      ) : null}
       <PlanPreviewValidationNotice validation={validation} messages={messages} />
       <PlanPreviewOverview plan={plan} messages={messages} />
       <PlanPreviewEvidence plan={plan} messages={messages} />

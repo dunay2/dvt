@@ -15,6 +15,7 @@ import type {
   GraphNodeColumn,
 } from './graphNodeColumnContracts';
 import { GraphNodeColumnSection } from './GraphNodeColumnSection';
+import { GraphNodeInputResources } from './GraphNodeInputResources';
 import { graphNodeColumnClasses } from './graphColumnVisualTokens';
 import { graphColumnTransferTarget } from './graphColumnTransfer';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
@@ -37,19 +38,33 @@ function outputStateLabel(
   return state != null && state !== 'ready' ? copy.outputStateLabels[state] : null;
 }
 
+function isColumnView(value: string): value is ColumnView {
+  return value === 'input' || value === 'output';
+}
+
 export function GraphNodeColumnViews(props: GraphNodeColumnSectionProps) {
+  if (props.inputColumns == null && props.inputResources == null) {
+    return <GraphNodeColumnSection {...props} />;
+  }
+  return <GraphNodeTabbedColumnViews {...props} />;
+}
+
+function GraphNodeTabbedColumnViews(props: GraphNodeColumnSectionProps) {
   const [localView, setView] = useState<'input' | 'output'>('input');
   const language = useApplicationLanguageStore((state) => state.language);
   const copy = resolveGraphNodeCardCopy(language);
   const view = props.view ?? localView;
-  if (props.inputColumns == null) return <GraphNodeColumnSection {...props} />;
+  const { inputResources, inputColumns } = props;
+  const inputCount = inputResources?.resources.length ?? inputColumns?.length ?? 0;
+  const inputLabel = inputResources == null ? copy.inputColumnsLabel : copy.inputLabel;
   const output = props.columns.filter((column) => column.output !== false);
   const status = outputStateLabel(props.outputState, copy);
+  const visibleResources = view === 'input' ? inputResources : undefined;
   return (
     <Tabs
       value={view}
       onValueChange={(next) => {
-        if (next !== 'input' && next !== 'output') return;
+        if (!isColumnView(next)) return;
         setView(next);
         props.onViewChange?.(next);
       }}
@@ -72,10 +87,10 @@ export function GraphNodeColumnViews(props: GraphNodeColumnSectionProps) {
         >
           <TabsTrigger
             value="input"
-            aria-label={`${copy.inputColumnsLabel} (${props.inputColumns.length})`}
+            aria-label={`${inputLabel} (${inputCount})`}
             className={graphNodeColumnClasses.viewTrigger}
           >
-            {copy.inputLabel} ({props.inputColumns.length})
+            {copy.inputLabel} ({inputCount})
           </TabsTrigger>
           <TabsTrigger
             value="output"
@@ -87,13 +102,21 @@ export function GraphNodeColumnViews(props: GraphNodeColumnSectionProps) {
         </TabsList>
       </div>
       <TabsContent value={view} className={styles.panel}>
-        <GraphNodeColumnViewContent
-          {...props}
-          inputColumns={props.inputColumns}
-          view={view}
-          output={output}
-          status={status}
-        />
+        {visibleResources != null ? (
+          <GraphNodeInputResources
+            {...visibleResources}
+            copy={copy}
+            onColumnLayoutChange={props.onColumnLayoutChange}
+          />
+        ) : (
+          <GraphNodeColumnViewContent
+            {...props}
+            inputColumns={inputColumns ?? []}
+            view={view}
+            output={output}
+            status={status}
+          />
+        )}
       </TabsContent>
     </Tabs>
   );

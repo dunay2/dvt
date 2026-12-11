@@ -1,19 +1,21 @@
 /** Own bounded, revision-checked row queries independently of their visual entry point. */
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { TransformDataSampleResponse } from '@dvt/contracts';
 import {
-  TRANSFORM_DATA_SAMPLE_DEFAULT_LIMIT,
-  TransformDataSampleRequestSchema,
-  type TransformDataSampleResponse,
-} from '@dvt/contracts';
-import {
-  CanvasTransformDataSampleQueryError,
+  CanvasTransformDataSampleFullJoinError,
+  CanvasTransformDataSampleInvalidTextError,
   CanvasTransformDataSampleOutsideOutputPlanError,
   type ICanvasTransformDataSampleQueryPort,
 } from '../../ports/canvasDataSample';
 import type { CanvasDraftLifecycle } from './canvasDraftLifecycle.types';
 import type { CanvasSemanticEditorCopy } from './canvasSemanticEditorCopy';
-import { readDvtTransformAuthoringAuthority } from './canvasDvtTransformAuthoringAuthority';
-import { resolveCanvasDbtModelSignature } from './canvasDbtModelReference';
+import {
+  CanvasModelDataQueryError,
+  queryCanvasModelDataSample,
+  type ModelSampleExecution,
+} from './canvasModelSampleRequest';
+
+export { queryCanvasModelDataSample } from './canvasModelSampleRequest';
 
 export type CanvasModelDataQueryOptions = Readonly<{
   canvasId: string;
@@ -28,56 +30,53 @@ export type CanvasModelDataQueryOptions = Readonly<{
   blocked: boolean;
 }>;
 
-export class CanvasModelDataQueryError extends CanvasTransformDataSampleQueryError {
-  constructor(readonly reason: 'save-failed' | 'stale') {
-    super();
+function previewFailureCopyKey(failure: unknown) {
+  if (failure instanceof CanvasModelDataQueryError)
+    return failure.reason === 'stale' ? 'staleHint' : 'saveFailed';
+  if (failure instanceof CanvasTransformDataSampleOutsideOutputPlanError)
+    return 'operationPreviewOutsideOutputPlan';
+  if (failure instanceof CanvasTransformDataSampleFullJoinError) return 'operationPreviewFullJoin';
+  if (failure instanceof CanvasTransformDataSampleInvalidTextError)
+    return 'operationPreviewInvalidText';
+  return 'failed';
+}
+
+type PreviewState = Readonly<{
+  sample: TransformDataSampleResponse | null;
+  loading: boolean;
+  errorKey: ReturnType<typeof previewFailureCopyKey> | null;
+}>;
+
+const idlePreview: PreviewState = { sample: null, loading: false, errorKey: null };
+
+function previewWhileLoading(previous: PreviewState, relationId?: string): PreviewState {
+  return {
+    sample: previous.sample?.relationId === relationId ? previous.sample : null,
+    loading: true,
+    errorKey: null,
+  };
+}
+
+type PreviewRequest = Readonly<{ relationId?: string }>;
+
+async function runPreviewRequest(
+  options: ModelSampleExecution,
+  isCurrent: () => boolean
+): Promise<PreviewState> {
+  try {
+    const sample = await queryCanvasModelDataSample(options, isCurrent);
+    return { ...idlePreview, sample };
+  } catch (failure) {
+    return { ...idlePreview, errorKey: previewFailureCopyKey(failure) };
   }
 }
 
-/** Shared lifecycle for whole-Model and selected-relation samples, independent of presentation. */
-export async function queryCanvasModelDataSample(
-  options: Pick<
-    CanvasModelDataQueryOptions,
-    'canvasId' | 'nodeId' | 'relationId' | 'canEditModel' | 'preparePreview'
-  > &
-    Readonly<{ semanticDigest: string; query: ICanvasTransformDataSampleQueryPort }>,
-  isCurrent: () => boolean
-): Promise<TransformDataSampleResponse> {
-  const { canvasId, nodeId, relationId, semanticDigest, canEditModel, preparePreview, query } =
-    options;
-  const request = TransformDataSampleRequestSchema.parse({
-    canvasId,
-    transformNodeId: nodeId,
-    limit: TRANSFORM_DATA_SAMPLE_DEFAULT_LIMIT,
-    semanticPlanSha256: semanticDigest,
-    ...(relationId == null ? {} : { relationId }),
-  });
-  if (!isCurrent()) throw new CanvasModelDataQueryError('stale');
-  if (canEditModel) {
-    const saved = await preparePreview?.();
-    if (saved?.ok !== true) throw new CanvasModelDataQueryError('save-failed');
-    const savedNode = saved.canonicalNodes.find((node) => node.id === nodeId);
-    if (
-      savedNode == null ||
-      (resolveCanvasDbtModelSignature(savedNode)?.document.sidecar.semanticPlanSha256 ??
-        readDvtTransformAuthoringAuthority(savedNode)?.semanticDocument.semanticPlan.sha256) !==
-        semanticDigest
-    ) {
-      throw new CanvasModelDataQueryError('stale');
-    }
-  }
-  if (!isCurrent()) throw new CanvasModelDataQueryError('stale');
-  const sample = await query.previewTransformRows(request);
-  if (
-    !isCurrent() ||
-    sample.canvasId !== canvasId ||
-    sample.transformNodeId !== nodeId ||
-    sample.relationId !== relationId ||
-    sample.semanticPlanSha256 !== semanticDigest
-  ) {
-    throw new CanvasModelDataQueryError('stale');
-  }
-  return sample;
+function canPreparePreview(
+  blocked: boolean,
+  canEdit: boolean,
+  prepare?: CanvasDraftLifecycle['flushDraftForExecution']
+): boolean {
+  return !blocked && (!canEdit || prepare != null);
 }
 
 export function useCanvasModelDataQuery({
@@ -92,90 +91,55 @@ export function useCanvasModelDataQuery({
   blocked,
   inputRevision,
 }: CanvasModelDataQueryOptions) {
-  const [sample, setSample] = useState<TransformDataSampleResponse | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const requestId = useRef(0);
-  const busy = useRef(false);
-  const activeRelation = useRef<string>();
+  const [{ sample, loading, errorKey }, setPreview] = useState(idlePreview);
+  const active = useRef<PreviewRequest | null>(null);
   const reset = useCallback(() => {
-    requestId.current += 1;
-    busy.current = false;
-    setSample(null);
-    setLoading(false);
-    setError(null);
+    active.current = null;
+    setPreview(idlePreview);
   }, []);
   useEffect(() => reset(), [canvasId, nodeId, semanticDigest, inputRevision, blocked, reset]);
   useEffect(
     () => () => {
-      requestId.current += 1;
+      active.current = null;
     },
     []
   );
   const available =
     query != null &&
-    !blocked &&
-    (!canEditModel || preparePreview != null) &&
-    semanticDigest != null;
+    semanticDigest != null &&
+    canPreparePreview(blocked, canEditModel, preparePreview);
   const load = useCallback(
     async (selectedRelationId = relationId) => {
-      if (
-        !available ||
-        semanticDigest == null ||
-        (busy.current && activeRelation.current === selectedRelationId)
-      )
-        return;
-      const id = ++requestId.current;
-      busy.current = true;
-      activeRelation.current = selectedRelationId;
-      setLoading(true);
-      setError(null);
-      setSample((previous) => (previous?.relationId === selectedRelationId ? previous : null));
-      try {
-        const next = await queryCanvasModelDataSample(
-          {
-            canvasId,
-            nodeId,
-            semanticDigest,
-            relationId: selectedRelationId,
-            canEditModel,
-            preparePreview,
-            query,
-          },
-          () => requestId.current === id
-        );
-        if (requestId.current !== id) return;
-        setSample(next);
-      } catch (failure) {
-        if (requestId.current === id)
-          setError(
-            failure instanceof CanvasModelDataQueryError
-              ? { 'save-failed': copy.saveFailed, stale: copy.staleHint }[failure.reason]
-              : failure instanceof CanvasTransformDataSampleOutsideOutputPlanError
-                ? copy.operationPreviewOutsideOutputPlan
-                : copy.failed
-          );
-      } finally {
-        if (requestId.current === id) {
-          busy.current = false;
-          setLoading(false);
-        }
-      }
+      if (!available) return;
+      if (active.current != null && active.current.relationId === selectedRelationId) return;
+      const request = { relationId: selectedRelationId };
+      active.current = request;
+      const isCurrent = () => active.current === request;
+      setPreview((previous) => previewWhileLoading(previous, selectedRelationId));
+      const outcome = await runPreviewRequest(
+        {
+          canvasId,
+          nodeId,
+          semanticDigest,
+          relationId: selectedRelationId,
+          canEditModel,
+          preparePreview,
+          query,
+        },
+        isCurrent
+      );
+      if (!isCurrent()) return;
+      active.current = null;
+      setPreview(outcome);
     },
-    [
-      available,
-      canEditModel,
-      preparePreview,
-      query,
-      canvasId,
-      nodeId,
-      semanticDigest,
-      relationId,
-      copy.saveFailed,
-      copy.staleHint,
-      copy.failed,
-      copy.operationPreviewOutsideOutputPlan,
-    ]
+    [available, canEditModel, preparePreview, query, canvasId, nodeId, semanticDigest, relationId]
   );
-  return { sample, loading, error, available, load, reset };
+  return {
+    sample,
+    loading,
+    error: errorKey == null ? null : copy[errorKey],
+    available,
+    load,
+    reset,
+  };
 }

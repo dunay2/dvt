@@ -2,36 +2,16 @@
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
+import { CanvasProposalFeedback } from './CanvasProposalFeedback';
 import type { SqlWorksheetConversionProps } from './sqlWorksheet.types';
 import { useWorksheetCanvasModel } from './useWorksheetCanvasModel';
+import { WorksheetCanvasModelSaved } from './WorksheetCanvasModelSaved';
 import { worksheetCanvasModelMessages } from './worksheetCanvasModelMessages';
 import styles from './SqlWorksheetConversion.module.css';
 
-type Copy = typeof worksheetCanvasModelMessages.en | typeof worksheetCanvasModelMessages.es;
+type Language = keyof typeof worksheetCanvasModelMessages;
+type Copy = (typeof worksheetCanvasModelMessages)[Language];
 type ModelState = ReturnType<typeof useWorksheetCanvasModel>;
-
-function CanvasModelReceipt({
-  receipt,
-  copy,
-}: Readonly<{ receipt: NonNullable<ModelState['receipt']>; copy: Copy }>) {
-  if (receipt.kind === 'saved')
-    return (
-      <p role="status">
-        {copy.created}: <strong>{receipt.name}</strong>
-      </p>
-    );
-  const message =
-    receipt.kind === 'unknown'
-      ? copy.unknown
-      : receipt.kind === 'conflict' || receipt.kind === 'idempotency_mismatch'
-        ? copy.conflict
-        : receipt.kind === 'denied'
-          ? copy.denied
-          : receipt.kind === 'authoring_authority_conflict'
-            ? copy.authority
-            : copy.unsupported;
-  return <p role="alert">{message}</p>;
-}
 
 function CanvasProposalConfirmation({ state, copy }: Readonly<{ state: ModelState; copy: Copy }>) {
   if (!state.prepared) return null;
@@ -65,33 +45,36 @@ function CanvasProposalConfirmation({ state, copy }: Readonly<{ state: ModelStat
   );
 }
 
-function CanvasProposalFeedback({ state, copy }: Readonly<{ state: ModelState; copy: Copy }>) {
-  if (state.receipt) return <CanvasModelReceipt receipt={state.receipt} copy={copy} />;
-  if (!state.error) return null;
-  return (
-    <p role="alert">
-      {copy[state.error]}
-      {state.diagnostics.map((message) => (
-        <span key={message}> {message}</span>
-      ))}
-    </p>
-  );
-}
-
 function CanvasDestinationNotice({
   props,
   copy,
 }: Readonly<{ props: SqlWorksheetConversionProps; copy: Copy }>) {
-  if (props.connection?.type === 'postgres' && props.record != null) return null;
+  if (props.connection?.type === 'postgres' && props.record != null) {
+    return (
+      <p>
+        {props.record.draft.canvas.title} / {props.scope.environmentId}
+      </p>
+    );
+  }
   return <p role="status">{copy.context}</p>;
 }
 
-export function WorksheetCanvasModelForm(
-  props: SqlWorksheetConversionProps & Readonly<{ onBusyChange?: (busy: boolean) => void }>
-) {
-  const language = useApplicationLanguageStore((state) => state.language),
-    copy = worksheetCanvasModelMessages[language];
-  const state = useWorksheetCanvasModel(props, props.onBusyChange);
+type WorksheetCanvasModelFormProps = SqlWorksheetConversionProps &
+  Readonly<{
+    name: string;
+    onNameChange: (name: string) => void;
+    onBusyChange?: (busy: boolean) => void;
+    onUseDbt?: () => void;
+    onKeepSql: () => void;
+  }>;
+
+function CanvasPendingModelForm({
+  props,
+  state,
+  language,
+}: Readonly<{ props: WorksheetCanvasModelFormProps; state: ModelState; language: Language }>) {
+  const copy = worksheetCanvasModelMessages[language];
+  const nameLocked = state.receipt?.kind === 'unknown';
   return (
     <form
       className={styles.form}
@@ -104,9 +87,9 @@ export function WorksheetCanvasModelForm(
         {copy.name}
         <Input
           required
-          value={state.name}
-          disabled={state.busy || ['saved', 'unknown'].includes(state.receipt?.kind ?? '')}
-          onChange={(event) => state.setName(event.currentTarget.value)}
+          value={nameLocked ? state.receipt?.name : props.name}
+          disabled={state.busy || nameLocked}
+          onChange={(event) => props.onNameChange(event.currentTarget.value)}
         />
       </label>
       <CanvasDestinationNotice props={props} copy={copy} />
@@ -114,7 +97,26 @@ export function WorksheetCanvasModelForm(
         {state.phase === 'proposing' ? copy.busy : copy.prepare}
       </Button>
       <CanvasProposalConfirmation state={state} copy={copy} />
-      <CanvasProposalFeedback state={state} copy={copy} />
+      <CanvasProposalFeedback
+        state={state}
+        language={language}
+        sql={props.sql}
+        onUseDbt={props.onUseDbt}
+      />
     </form>
   );
+}
+
+export function WorksheetCanvasModelForm(props: WorksheetCanvasModelFormProps) {
+  const language = useApplicationLanguageStore((state) => state.language);
+  const state = useWorksheetCanvasModel(props, props.name, props.onBusyChange);
+  if (state.receipt?.kind === 'saved' && state.prepared != null)
+    return (
+      <WorksheetCanvasModelSaved
+        proposal={state.prepared}
+        copy={worksheetCanvasModelMessages[language]}
+        onKeepSql={props.onKeepSql}
+      />
+    );
+  return <CanvasPendingModelForm props={props} state={state} language={language} />;
 }

@@ -86,7 +86,13 @@ it('hides the historical row notice until details are opened', async () => {
   expect(details.getByText('Rows')).toBeDefined();
 });
 
-it('presents failure and truncation facts independently of transport availability', () => {
+it.each([
+  ['query_failed', 'PostgreSQL no ha podido ejecutar la consulta.'],
+  [
+    'invalid_text_representation',
+    'PostgreSQL no puede convertir un valor al tipo solicitado. Revisa las conversiones de la consulta.',
+  ],
+] as const)('presents %s in the interface language', (code, message) => {
   const execution = buildSqlWorksheetTestResponse().execution;
   render({
     execution: {
@@ -95,11 +101,16 @@ it('presents failure and truncation facts independently of transport availabilit
       rowCount: 0,
       truncated: false,
       columns: [],
-      error: { code: 'query_failed', message: 'relation missing' },
+      error: { code, message: 'server diagnostic' },
     },
     result: null,
+    copy: resolveSqlWorksheetCopy('es'),
   });
-  expect(within(container).getByRole('alert').textContent).toBe('relation missing');
+  expect(within(container).getByRole('alert').textContent).toBe(message);
+});
+
+it('presents transport denial alongside retained results', () => {
+  const { execution } = buildSqlWorksheetTestResponse();
   render({ execution: { ...execution, status: 'succeeded', truncated: true }, failure: 'denied' });
   const summary = container.querySelector('[data-slot="data-sample-summary"]');
   expect(summary?.textContent).toContain('More rows available');

@@ -16,6 +16,7 @@ import {
   WorkspaceGraphDraftSaveRequestSchema,
   type WorkspaceGraphAuthoringNode,
   type DbtProjectGraphProjection,
+  type ConnectionRef,
 } from '@dvt/contracts';
 import { jcsCanonicalize } from '@dvt/crypto';
 
@@ -45,12 +46,25 @@ export type DiscoveredDbtCompositionSeed = Omit<DbtCompositionSeed, 'definitionF
 export function stubDiscoveredDbtComposition(): DiscoveredDbtCompositionSeed {
   const initial = stubWorkbenchScenario('saved-join');
   const source = initial.nodes.find((node) => node.role === 'input')!;
+  const sourceRef = ConnectedSourceRefSchema.parse(source.metadata?.connectedSourceRef);
+  const { definition, projection } = stubDbtModelPublication(sourceRef.connectionRef);
+  return {
+    definitionId: definition.id,
+    projection,
+    originalIds: new Set(initial.nodes.map((node) => node.id)),
+    receiverName: initial.nodes.find((node) => node.id === 'join-transform')!.name,
+  };
+}
+
+export function stubDbtModelPublication(connectionRef: ConnectionRef): Readonly<{
+  definition: ReturnType<typeof createCanvasDbtModelDefinition>;
+  projection: DbtProjectGraphProjection;
+}> {
   const projection = DbtProjectGraphProjectionSchema.parse({
     ...dbtModelProjection,
     executionTarget: {
       ...dbtModelProjection.executionTarget,
-      connectionRef: ConnectedSourceRefSchema.parse(source.metadata?.connectedSourceRef)
-        .connectionRef,
+      connectionRef,
     },
   });
   stubE2eJsonApi('GET', '/workspace/files', [
@@ -73,15 +87,7 @@ export function stubDiscoveredDbtComposition(): DiscoveredDbtCompositionSeed {
     '/workspace/dbt/analysis/selected-model',
     observedModelAnalysis(readWorkspaceDbtModelReference(definition)!)
   );
-  return {
-    definitionId: canvasDbtModelDefinitionId(
-      projection.authorityBinding.canvasId,
-      'model.demo.clientes'
-    ),
-    projection,
-    originalIds: new Set(initial.nodes.map((node) => node.id)),
-    receiverName: initial.nodes.find((node) => node.id === 'join-transform')!.name,
-  };
+  return { definition, projection };
 }
 
 export function captureDiscoveredDbtComposition(

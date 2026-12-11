@@ -55,17 +55,30 @@
   background: var(--surface-panel);
 }
 
-.heading[data-column='status'],
-.cell[data-column='status'] {
-  text-align: end;
-}
-
 .identity {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: calc(var(--spacing) * 2);
-  min-inline-size: calc(var(--spacing) * 40);
+}
+
+.identity > :empty,
+.identity [data-slot='run-control-actions'] > [data-available='false'],
+.identity [data-slot='run-control-actions']:not(:has(> :not([data-available='false']))) {
+  display: none;
+}
+
+.runReference {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--spacing);
+}
+
+.copyId {
+  inline-size: var(--shell-control-height);
+  block-size: var(--shell-control-height);
+  color: var(--text-muted);
 }
 
 .identifier,
@@ -90,9 +103,10 @@
 }
 
 .runLink {
-  max-inline-size: calc(var(--spacing) * 80);
-  white-space: normal;
-  overflow-wrap: anywhere;
+  max-inline-size: 16ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--text-strong);
   text-decoration: underline;
   text-decoration-color: var(--text-subtle);
@@ -107,7 +121,7 @@
 .status {
   display: flex;
   flex-wrap: wrap;
-  justify-content: flex-end;
+  justify-content: flex-start;
   gap: calc(var(--spacing) * 2);
 }
 

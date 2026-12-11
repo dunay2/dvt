@@ -10,6 +10,8 @@ import { PlanSchema, type Plan } from '@buf/substrait_substrait.bufbuild_es/subs
 import { Type_Nullability } from '@buf/substrait_substrait.bufbuild_es/substrait/type_pb.js';
 import { create } from '@bufbuild/protobuf';
 
+import { postgresDefaultWindowBounds } from '../src/substrait-profile/windowFrame.js';
+
 export function functionFixture(name: 'count' | 'row_number' = 'count'): {
   plan: Plan;
   count: AggregateFunction;
@@ -44,6 +46,7 @@ export function functionFixture(name: 'count' | 'row_number' = 'count'): {
     }),
     rowNumber: create(Expression_WindowFunctionSchema, {
       ...common,
+      ...postgresDefaultWindowBounds,
       outputType: { kind: { case: 'i64', value: { nullability: Type_Nullability.NULLABLE } } },
     }),
   };

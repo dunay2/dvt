@@ -138,12 +138,26 @@ it.each([
   await act(() => fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Orders' } }));
   await act(() => fireEvent.click(screen.getByRole('button', { name: 'Details: Orders' })));
   const obsolete = activePresentation!;
+  act(() => {
+    obsolete.connections.update(() => ({
+      open: true,
+      selectedId: 'old-connection',
+      expandedIds: new Set(['old-connection']),
+    }));
+  });
+  expect(activePresentation?.connections.value.open).toBe(true);
   render(projectId, canvasId);
   act(() => {
     obsolete.onQuery('obsolete');
     obsolete.onOpenChange(false);
     obsolete.onSourcesOpenChange(false);
     obsolete.onToggleDetails('orders');
+    obsolete.connections.update((value) => ({ ...value, open: true }));
+  });
+  expect(activePresentation?.connections.value).toEqual({
+    open: false,
+    selectedId: null,
+    expandedIds: new Set(),
   });
   expect((screen.getByRole('searchbox') as HTMLInputElement).value).toBe('');
   expect(screen.getByRole('button', { name: 'Sources' }).getAttribute('aria-expanded')).toBe(

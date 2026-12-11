@@ -7,6 +7,8 @@ import {
 
 const en = {
   joinRecovery: {
+    compactInputs: 'Compact JOIN inputs',
+    expandInputs: 'Show JOIN inputs on the Canvas',
     showProblem: 'Show JOIN problem',
     reviewUnconditional: 'Review always-true JOIN condition',
     unconditional:
@@ -58,6 +60,8 @@ const en = {
   sql: 'SQL',
   finishEditingForSql: 'Finish editing to generate SQL.',
   data: 'Data',
+  dataForNode: 'Data from {node}',
+  nextOperation: 'Next operation',
   expressionTree: 'Tree',
   properties: 'Properties',
   output: 'Output',
@@ -83,7 +87,7 @@ const en = {
   refresh: 'Refresh preview',
   dataQueriedAtLabel: 'Queried at',
   dataBoundedLiveTemplate:
-    'Up to {limit} rows · First page only · No guaranteed row order. The source may have changed since this query.',
+    'Up to {limit} rows · First page only. The source may have changed since this query.',
   previewHint: 'Explore the applied model without publishing a result.',
   previewEmpty: 'Run a preview to explore this model’s rows.',
   operationPreviewEmpty: 'Preview the output of this operation.',
@@ -92,6 +96,10 @@ const en = {
     'This operation is not part of the model’s output plan. Only operations included in that plan can currently be previewed.',
   operationPreviewFailed:
     'Preview unavailable for this operation. Check its inputs and the supported PostgreSQL profile.',
+  operationPreviewFullJoin:
+    'PostgreSQL could not plan this FULL OUTER JOIN (0A000). A comparison such as < alone cannot match both sides. Edit the join condition and add a compatible equality between the inputs.',
+  operationPreviewInvalidText:
+    'PostgreSQL could not interpret a value as the requested type. Check the conversions in this operation.',
   empty: 'The query returned no rows.',
   loading: 'Loading preview…',
   unavailable: 'Data preview is not available in this workspace.',
@@ -112,7 +120,6 @@ const en = {
   discard: 'Discard changes',
   stay: 'Keep editing',
   resources: 'Resources',
-  search: 'Search sources…',
   noMatches: 'No matching sources.',
   noCompatibleJoinFields: 'No compatible fields for this selection.',
   edit: 'Edit',
@@ -225,6 +232,8 @@ const en = {
 };
 const es: typeof en = {
   joinRecovery: {
+    compactInputs: 'Compactar entradas del JOIN',
+    expandInputs: 'Mostrar entradas del JOIN en el Canvas',
     showProblem: 'Ver problema del JOIN',
     reviewUnconditional: 'Revisar condición del JOIN siempre verdadera',
     unconditional:
@@ -278,6 +287,8 @@ const es: typeof en = {
   sql: 'SQL',
   finishEditingForSql: 'Termina la edición para generar SQL.',
   data: 'Datos',
+  dataForNode: 'Datos de {node}',
+  nextOperation: 'Siguiente operación',
   expressionTree: 'Árbol',
   properties: 'Propiedades',
   output: 'Output',
@@ -303,7 +314,7 @@ const es: typeof en = {
   refresh: 'Actualizar vista previa',
   dataQueriedAtLabel: 'Consultado a las',
   dataBoundedLiveTemplate:
-    'Hasta {limit} filas · Solo primera página · Sin orden garantizado. El origen puede haber cambiado desde esta consulta.',
+    'Hasta {limit} filas · Solo primera página. El origen puede haber cambiado desde esta consulta.',
   previewHint: 'Explora el modelo aplicado sin publicar un resultado.',
   previewEmpty: 'Ejecuta una vista previa para explorar las filas del modelo.',
   operationPreviewEmpty: 'Previsualiza la salida de esta operación.',
@@ -312,6 +323,10 @@ const es: typeof en = {
     'Esta operación no forma parte del plan de salida del modelo. Actualmente solo pueden previsualizarse las operaciones incluidas en ese plan.',
   operationPreviewFailed:
     'Vista previa no disponible para esta operación. Comprueba sus entradas y el perfil PostgreSQL admitido.',
+  operationPreviewFullJoin:
+    'PostgreSQL no puede ejecutar este FULL OUTER JOIN (0A000). Una desigualdad como < por sí sola no basta. Edita la condición del JOIN y añade una igualdad compatible entre las dos entradas.',
+  operationPreviewInvalidText:
+    'PostgreSQL no puede convertir un valor al tipo solicitado. Revisa las conversiones de esta operación.',
   empty: 'La consulta no ha devuelto filas.',
   loading: 'Cargando vista previa…',
   unavailable: 'La vista previa de datos no está disponible en este espacio.',
@@ -335,7 +350,6 @@ const es: typeof en = {
   discard: 'Descartar cambios',
   stay: 'Seguir editando',
   resources: 'Recursos',
-  search: 'Buscar fuentes…',
   noMatches: 'No hay fuentes que coincidan.',
   noCompatibleJoinFields: 'No hay campos compatibles con esta selección.',
   edit: 'Editar',

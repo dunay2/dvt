@@ -6,6 +6,7 @@ import { readArchitectureSiblingSource } from '../architecture.test.support';
 import DetailSource from './CanvasRelationalExpressionTree.tsx?raw';
 import GeometrySource from './canvasRelationalTreeGeometry.ts?raw';
 import GraphNodeSource from './CanvasRelationalTreeGraphNode.tsx?raw';
+import CardActionsSource from './CanvasRelationalTreeCardActions.tsx?raw';
 import GraphCardDetailSource from './CanvasRelationalTreeCardDetail.tsx?raw';
 import NodeButtonSource from './CanvasRelationalTreeNodeButton.tsx?raw';
 import CardMenuSource from './CanvasRelationalTreeCardMenu.tsx?raw';
@@ -93,6 +94,7 @@ const presentationLimits = [
   [ContentSource, 100],
   [MovementSource, 200],
   [GraphNodeSource, 140],
+  [CardActionsSource, 80],
   [GeometrySource, 150],
   [CardDetailSource, 100],
   [ScalarTreeSource, 110],
@@ -118,7 +120,9 @@ describe('Canvas relational Workbench presentation boundaries', () => {
     expect(ModelDataPanelSource).toContain('data-slot="canvas-model-data-stale"');
     expect(ModelDataPanelSource).toContain('gridStyles.actions');
     expect(ModelDataPanelSource).toContain('<OperationalDrawerDataTable');
-    expect(ModelDataPanelSource).toContain('footer={');
+    expect(ModelDataPanelSource).toContain('headingFacts={');
+    expect(ModelDataPanelSource).toContain('placement="heading"');
+    expect(ModelDataPanelSource).toContain('<OperationalDrawerLivePreviewFacts');
     expect(ModelDataPanelStyles).toContain('@layer utilities');
     expect(ModelDataPanelStyles).toContain(".panel[data-compact='true']");
     expect(ModelDataPanelStyles).toContain(".previewAction:where([data-compact='true'])");

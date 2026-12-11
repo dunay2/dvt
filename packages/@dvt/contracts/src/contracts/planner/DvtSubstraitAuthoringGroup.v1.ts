@@ -7,6 +7,7 @@
  */
 import type { Rel } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
 
+import { readDvtSubstraitRelationCommon } from './DvtSubstraitRelationCommon.v1.js';
 import type { DvtSubstraitRelationBindingV1 } from './DvtSubstraitSemanticDocument.v1.js';
 
 export type DvtSubstraitAuthoringGroupIssueV1 = Readonly<{
@@ -27,9 +28,7 @@ function groupChainMatches(
   while (true) {
     const relation = read(current.relAnchor)?.relType;
     if (relation?.case !== 'project') return false;
-    const input = relation.value.input?.relType;
-    if (input?.case == null || !('common' in input.value)) return false;
-    const anchor = input.value.common?.relAnchor;
+    const anchor = readDvtSubstraitRelationCommon(relation.value.input)?.relAnchor;
     const binding = anchor == null ? undefined : byAnchor.get(anchor);
     if (binding == null || read(binding.relAnchor) == null) return false;
     if (binding.authoringOwnerRelationId == null) return seen.size === memberCount;

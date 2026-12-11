@@ -9,6 +9,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { toast } from 'sonner';
 import { useUiLayoutStore } from '../../stores/uiLayoutStore';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
+import type { WorkspaceScope } from '../../ports/sessionContext';
 import type {
   CanvasInspectorCommand,
   CanvasInspectorRequest,
@@ -27,7 +28,10 @@ import {
 } from './canvasModelNavigationTarget';
 import { resolveCanvasExplorerCopy } from './explorer/canvasExplorerCopy';
 import { projectCanvasExplorerModels } from './explorer/canvasExplorerItems';
-import { useCanvasExplorerCatalogPresentation } from './explorer/useCanvasExplorerCatalogPresentation';
+import {
+  canvasExplorerCatalogueScopeKey,
+  useCanvasExplorerCatalogPresentation,
+} from './explorer/useCanvasExplorerCatalogPresentation';
 import { readCanvasModelNavigationPreference } from './canvasModelNavigationPreference';
 import { resolveCanvasSemanticEditorCopy } from './canvasSemanticEditorCopy';
 import { resolveCanvasViewCopy } from './canvasCopyCatalog';
@@ -50,6 +54,7 @@ function requestedModelId(request: CanvasInspectorRequest, modelIds: ReadonlySet
 
 export function useCanvasModelBrowser({
   canvasId,
+  workspaceScope,
   nodes,
   model,
   projectRoot,
@@ -59,6 +64,7 @@ export function useCanvasModelBrowser({
   onInspect,
 }: Readonly<{
   canvasId: string | null;
+  workspaceScope?: WorkspaceScope;
   nodes: readonly CanonicalNode[];
   model: ReturnType<typeof useCanvasModelSelection>;
   projectRoot?: string;
@@ -70,19 +76,21 @@ export function useCanvasModelBrowser({
   const [choice, setChoice] = useState<Readonly<{ owner: object; mode: CanvasModelView }> | null>(
     null
   );
-  const catalogueKey = model.scopeKey ?? JSON.stringify([canvasId, projectRoot]);
+  const navigationKey = model.scopeKey ?? JSON.stringify([canvasId, projectRoot]);
   const catalogue = useMemo(
     () => projectCanvasExplorerModels(nodes, canvasId ?? undefined),
     [nodes, canvasId]
   );
-  const cataloguePresentation = useCanvasExplorerCatalogPresentation(catalogueKey);
+  const cataloguePresentation = useCanvasExplorerCatalogPresentation(
+    canvasExplorerCatalogueScopeKey(workspaceScope, projectRoot)
+  );
   const language = useApplicationLanguageStore((state) => state.language);
   const resourceLabels = resolveCanvasExplorerCopy(language);
   const owner = useMemo(
     function createBrowserOwner() {
       return {};
     },
-    [catalogueKey, catalogueUnavailable]
+    [navigationKey, catalogueUnavailable]
   );
   const [pendingContext, setPendingContext] = useState<Readonly<{
     owner: object;

@@ -3,8 +3,9 @@ import type { Expression } from '@buf/substrait_substrait.bufbuild_es/substrait/
 import { deriveExpressionSchema } from '@dvt/substrait-analysis';
 
 import type { PostgresAstNode } from '../postgresAst.js';
-import { comparable, isNullTestable } from '../relationalSql/scalarArguments.js';
+import { isNullTestable } from '../relationalSql/scalarArguments.js';
 
+import { alignComparisonOperands } from './comparisonTypes.js';
 import {
   sourceBudget,
   sourceError,
@@ -40,13 +41,11 @@ function comparison(ctx: PredicateContext, value: PostgresAstNode, negated: bool
       value
     );
   const args = [operand(ctx, sqlObject(value['lexpr'])), operand(ctx, sqlObject(value['rexpr']))];
-  if (!comparable(args.map((arg) => deriveExpressionSchema(arg, ctx.scope.schema).type)))
-    return sourceError(
-      'unknown_type',
-      'Comparison operands require the same admitted native type.',
-      value
-    );
-  return predicateCall(ctx.state.plan, operator[negated ? 1 : 0], args);
+  return predicateCall(
+    ctx.state.plan,
+    operator[negated ? 1 : 0],
+    alignComparisonOperands(ctx, args, value)
+  );
 }
 
 function nullTest(ctx: PredicateContext, value: PostgresAstNode, negated: boolean): Expression {

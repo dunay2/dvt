@@ -24,6 +24,7 @@ import {
 import { create } from '@bufbuild/protobuf';
 import {
   DVT_SUBSTRAIT_AUTHORING_SIDECAR_SCHEMA_VERSION,
+  DVT_SUBSTRAIT_PLAN_VERSION,
   DVT_SUBSTRAIT_PROFILE_REF_V1,
   DVT_SUBSTRAIT_SEMANTIC_DOCUMENT_SCHEMA_VERSION,
   DvtSubstraitSemanticDocumentV1Schema,
@@ -188,9 +189,7 @@ export function buildDvtSortFetchRowsDraft(): WorkspaceGraphAuthoringDraft {
   });
   const plan = create(PlanSchema, {
     version: {
-      majorNumber: 0,
-      minorNumber: 101,
-      patchNumber: 0,
+      ...DVT_SUBSTRAIT_PLAN_VERSION,
       producer: 'dvt-sort-fetch-proof',
     },
     relations: [
