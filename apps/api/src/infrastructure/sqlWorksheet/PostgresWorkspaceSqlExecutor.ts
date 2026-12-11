@@ -1,6 +1,6 @@
 /** Execute one structurally admitted SELECT through a private read-only PostgreSQL session. */
 import type { IPostgresCredentialBindingResolver } from '@dvt/adapter-postgres';
-import { Client, type QueryArrayConfig } from 'pg';
+import { Client, DatabaseError, type QueryArrayConfig } from 'pg';
 
 import {
   WorkspaceSqlQueryError,
@@ -104,6 +104,11 @@ function transportFailure(error: unknown, connected: boolean): WorkspaceSqlQuery
   if (!connected)
     return failure('connection_unavailable', 'The warehouse connection is unavailable.');
   if (isTimeout(error)) return failure('query_timeout', 'The SQL query timed out.');
+  if (error instanceof DatabaseError && error.code === '22P02')
+    return failure(
+      'invalid_text_representation',
+      'A text value cannot be converted to the requested type.'
+    );
   return failure('query_failed', 'The SQL query could not be completed.');
 }
 

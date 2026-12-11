@@ -55,6 +55,7 @@ export const WorkspaceSqlFailureSchema = z
       'sql_invalid',
       'provider_unsupported',
       'connection_unavailable',
+      'invalid_text_representation',
       'query_timeout',
       'query_failed',
     ]),

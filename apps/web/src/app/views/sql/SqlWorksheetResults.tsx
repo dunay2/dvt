@@ -36,7 +36,7 @@ function SqlWorksheetResultBody({
       {executionDetails ? <div className={styles.resultActions}>{executionDetails}</div> : null}
       {execution?.status === 'failed' && !hideExecutionError ? (
         <p role="alert" className={styles.error}>
-          {execution.error.code === 'sql_invalid' ? copy.invalidSelect : execution.error.message}
+          {copy.executionErrors[execution.error.code]}
         </p>
       ) : null}
     </>
