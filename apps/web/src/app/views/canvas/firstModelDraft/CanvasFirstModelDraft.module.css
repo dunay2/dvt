@@ -43,3 +43,14 @@
   gap: 0.5rem;
   margin-top: 0.5rem;
 }
+
+.inputs {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  color: var(--text-strong);
+  font-size: 0.75rem;
+  list-style: none;
+  overflow-wrap: anywhere;
+}

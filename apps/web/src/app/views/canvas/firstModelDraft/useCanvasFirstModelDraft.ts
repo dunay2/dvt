@@ -1,15 +1,15 @@
 /** Own initial Model preparation and hand off only an admitted canonical identity. */
-import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from 'react';
+import { useCallback, useEffect } from 'react';
 import { useAuthorizationStore } from '../../../stores/authorizationStore';
 import { useWorkspaceDbtProjectContext } from '../../code/useWorkspaceDbtProjectContext';
 import type { CanvasShellProps } from '../canvasShell.types';
 import { canvasResourceKind } from '../canvasResourceKind';
 import { projectCanvasExplorerFileModels } from '../explorer/canvasExplorerItems';
 import type { useCanvasModelSelection } from '../useCanvasModelSelection';
-import { focusAfterCanvasNavigation } from '../useCanvasWorkbenchFocus';
-import { readFirstModelDraft, retainFirstModelDraft } from './firstModelDraftStorage';
+import { retainFirstModelDraft } from './firstModelDraftStorage';
+import { useRetainedFirstModelDraft } from './useRetainedFirstModelDraft';
 
-type Draft = Readonly<{ address: string; name: string; admittedId?: string }>;
+type Draft = NonNullable<ReturnType<typeof useRetainedFirstModelDraft>['draft']>;
 type DraftOwner = Pick<
   ReturnType<typeof useCanvasModelSelection>,
   'scopeKey' | 'open' | 'modelIds'
@@ -61,20 +61,6 @@ function useOpenAdmittedModel(draft: Draft | null, model: DraftOwner, clear: () 
   }, [clear, draft, modelIds, open]);
 }
 
-function useStartFirstModelDraft(
-  address: string | null,
-  mayStart: boolean,
-  retain: Dispatch<SetStateAction<Draft | null>>
-) {
-  return useCallback((): boolean => {
-    if (address == null || !mayStart) return false;
-    const name = readFirstModelDraft(address) ?? '';
-    retain((current) => (current?.address === address ? current : { address, name }));
-    focusAfterCanvasNavigation('[data-slot="canvas-first-model-name"]');
-    return true;
-  }, [address, mayStart, retain]);
-}
-
 function bindFirstModelIncorporation({
   draft,
   registration,
@@ -89,7 +75,10 @@ function bindFirstModelIncorporation({
   if (draft == null || draft.admittedId != null) return undefined;
   if (registration == null || createNode == null) return undefined;
   return (name: string): void => {
-    const admittedId = createNode(registration, undefined, { name });
+    const admittedId = createNode(registration, undefined, {
+      name,
+      sourceDefinitionIds: draft.sourceIds,
+    });
     if (admittedId != null) retain({ ...draft, admittedId });
   };
 }
@@ -100,20 +89,16 @@ export function useCanvasFirstModelDraft({
 }: Admission & Readonly<{ model: DraftOwner }>) {
   const address = useDraftAddress(model.scopeKey);
   const { registration, mayStart } = useFirstModelAdmission(admission);
-  const [retained, setRetained] = useState<Draft | null>(null);
-  const draft = retained?.address === address ? retained : null;
+  const { draft, setRetained, ...actions } = useRetainedFirstModelDraft(address, mayStart);
   const clearDraft = useCallback(() => setRetained(null), []);
   useOpenAdmittedModel(draft, model, clearDraft);
-  const openDraft = useStartFirstModelDraft(address, mayStart, setRetained);
 
   return {
+    ...actions,
     draft,
-    openDraft,
-    rename(name: string): void {
-      if (draft == null) return;
-      retainFirstModelDraft(draft.address, name);
-      setRetained({ ...draft, name });
-    },
+    sources: admission.panels.inspectorGraphNodes.filter((node) =>
+      draft?.sourceIds.includes(node.id)
+    ),
     incorporate: bindFirstModelIncorporation({
       draft,
       registration,

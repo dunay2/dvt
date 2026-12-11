@@ -213,6 +213,7 @@ export type CanvasShellDataRegistryRequest =
   | (Extract<SourceImportWizardEntry, { intent: 'import-sources' }> &
       Readonly<{
         placement?: CanvasShellSourceImportPlacement;
+        onGraphSourcesImported?: (sourceIds: readonly string[]) => void;
       }>);
 
 export type CanvasShellOpenDataRegistryCommand = (request?: CanvasShellDataRegistryRequest) => void;

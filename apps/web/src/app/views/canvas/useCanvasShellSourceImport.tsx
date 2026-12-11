@@ -63,7 +63,8 @@ export function useCanvasShellSourceImport({
       }
       openRequest({
         ...request,
-        initialSelection: request.initialSelection ?? retainedSelection,
+        initialSelection:
+          request.initialSelection ?? (request.requireColumns ? undefined : retainedSelection),
       });
     };
   }, [openRequest, retainedSelection]);
@@ -88,6 +89,8 @@ export function useCanvasShellSourceImport({
   ): void {
     if (request.intent !== 'import-sources' || !dialog.isCurrent(request)) return;
     onComplete(...args);
+    const [{ outcome }] = args;
+    if (outcome.kind === 'graph-draft') request.onGraphSourcesImported?.(outcome.importedNodeIds);
     if (request.initialSelection?.kind === 'dbt-source-binding') onInitialSelectionConsumed?.();
   }
 

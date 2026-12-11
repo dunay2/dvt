@@ -99,7 +99,10 @@ export function useSourceImportWizard(options: UseSourceImportWizardParams) {
     selectedSourceObjects: catalogue.selectedSourceObjects,
     activeSourceObject,
     activeSection: catalogue.activeSection,
-    sourceImportOptions: options.sourceImportOptions,
+    sourceImportOptions:
+      session.currentEntry.intent === 'import-sources' && session.currentEntry.requireColumns
+        ? options.sourceImportOptions.filter(({ id }) => id !== 'includeColumns')
+        : options.sourceImportOptions,
     sourceImportOptionValues: catalogue.sourceImportOptionValues,
     canProceed: canProceedForStep(state.currentStep, state.selectedConnection, selectedCount),
     canEnterSection,

@@ -104,13 +104,19 @@ behavior for editing and moving focus.
 ## Model view shortcuts
 
 When Modelar opens a confirmed empty, editable catalogue, the initial Model
-draft keeps its provisional name in the current browser tab. Its key includes
+draft keeps its provisional name and imported source identities in the current browser tab. Its key includes
 the authenticated principal, project workspace and Canvas. Navigating away
 keeps that draft available, and it contributes zero entries to the project
-catalogue. The Source import action uses the existing Canvas wizard. Adding the
-Model to the project explicitly reuses canonical node admission, then opens the
-accepted definition in the semantic editor. Loading, unavailable, and
+catalogue. The Source import action uses the existing Canvas wizard and retains
+the current draft's source receipts with column metadata from the canonical
+catalogue. Adding the Model to the project admits the Model, source occurrences,
+and validated dependencies together, then opens the accepted definition in the
+semantic editor. Loading, unavailable, and
 read-only catalogue states cannot start a first Model draft.
+
+The semantic Explorer shares the project search and Model rows. Clicking an
+eligible Model activates its existing tab or opens a new one through the
+protected Model navigation command. The active Model is marked in the list.
 
 Closing or replacing a Model tab and leaving through a shell route use the
 same durable-draft decision. Applying publishes the private edit to the Canvas

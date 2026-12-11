@@ -147,6 +147,7 @@ export type CanvasAuthoringNodeCreationState = {
 
 export type CanvasAuthoringNodeCreationEffects = {
   setNodes: CanvasNodeSetter;
+  setEdges: CanvasEdgeSetter;
   setDraftSession: CanvasDraftSessionSetter;
   setSelectedNodes: (ids: string[]) => void;
   setInspectorNode: (nodeId: string | null, preferredTabId?: string | null) => void;
