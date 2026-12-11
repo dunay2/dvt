@@ -87,6 +87,16 @@ from {{ ref('orders') }}
 };
 
 function expectSourceCannotExecute(): void {
+  const model = `.react-flow__node[data-id="${MODEL_UNIQUE_ID}"]`;
+  cy.get(model, { timeout: 60_000 }).should('be.visible');
+  cy.get('.react-flow__controls-fitview').click();
+  cy.get('.react-flow__controls-zoomin').click().click();
+  cy.get(`.react-flow__node[data-id="${SOURCE_UNIQUE_ID}"]`).should('not.exist');
+  cy.get(model)
+    .find('[data-slot="graph-node-compact-sources"]')
+    .should('have.attr', 'aria-pressed', 'true')
+    .click()
+    .should('have.attr', 'aria-pressed', 'false');
   openCanvasNodeOperations(SOURCE_UNIQUE_ID);
   cy.get('[data-slot="canvas-node-context-menu"]')
     .should('not.contain.text', 'Select for execution')
@@ -135,11 +145,6 @@ function expectFreshProjectRevision(): void {
 }
 
 function inspectProjectExecutionTarget(): void {
-  cy.get(`.react-flow__node[data-id="${SOURCE_UNIQUE_ID}"]`, {
-    timeout: 60_000,
-  })
-    .should('be.visible')
-    .and('contain.text', 'orders');
   cy.get(`.react-flow__node[data-id="${MODEL_UNIQUE_ID}"]`)
     .should('be.visible')
     .and('contain.text', 'Orders');
@@ -240,8 +245,8 @@ describe('dbt project file Preview and Run live vertical', () => {
 
     visitObservedDbtProject(PROJECT_ROOT, CANVAS_ID, observedRequests);
 
-    inspectProjectExecutionTarget();
     expectSourceCannotExecute();
+    inspectProjectExecutionTarget();
     cy.get(`.react-flow__node[data-id="${SUMMARY_MODEL_UNIQUE_ID}"]`)
       .should('be.visible')
       .and('contain.text', 'Order Summary');
@@ -285,10 +290,6 @@ describe('dbt project file Preview and Run live vertical', () => {
   it('does not present a DBT source as an executable selection root', () => {
     const observedRequests: ObservedRequest[] = [];
     visitObservedDbtProject(PROJECT_ROOT, CANVAS_ID, observedRequests);
-
-    cy.get(`.react-flow__node[data-id="${SOURCE_UNIQUE_ID}"]`, { timeout: 60_000 }).should(
-      'be.visible'
-    );
 
     expectSourceCannotExecute();
     openCanvasNodeOperations(MODEL_UNIQUE_ID);
