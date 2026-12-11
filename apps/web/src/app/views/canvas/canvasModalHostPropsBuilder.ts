@@ -2,6 +2,7 @@
  * Owned concern: adapt route-controller state into the semantic CanvasModalHost contract.
  */
 import { DVT_REJECTIONS } from '@dvt/contracts';
+import { flushSync } from 'react-dom';
 import { canvasViewCopy } from './copy';
 import type { useCanvasController } from './useCanvasController';
 import type { CanvasModalHostProps } from './canvasModalHost.types';
@@ -31,9 +32,14 @@ function openMaterializationProperties(
   controller: CanvasModalHostBuilderSource,
   nodeId: string
 ): void {
-  if (!controller.handleInspectNode(nodeId, 'general')) return;
-  const { modelBrowser } = useCanvasWorkspaceMenuContributionStore.getState();
-  if (modelBrowser?.canvasId === controller.activeCanvasId) modelBrowser.onCanvas();
+  // Commit the tab change and Properties together before moving focus out of the notice.
+  const opened = flushSync(() => {
+    if (!controller.handleInspectNode(nodeId, 'general')) return false;
+    const { modelBrowser } = useCanvasWorkspaceMenuContributionStore.getState();
+    if (modelBrowser?.canvasId === controller.activeCanvasId) modelBrowser.onCanvas();
+    return true;
+  });
+  if (!opened) return;
   focusAfterCanvasNavigation(
     `[data-slot="canvas-node-workbench-overlay"] [data-model-id="${CSS.escape(nodeId)}"] [name="dvt-transform-materialization"]`
   );
