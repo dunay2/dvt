@@ -67,19 +67,29 @@ describe('ProposeWorksheetCanvasModel', () => {
     ]);
   });
   it.each([
-    ['SELECT missing FROM raw.orders', 'unknown_column'],
-    ['SELECT LAG(order_id) OVER (ORDER BY order_id) FROM raw.orders', 'unsupported_sql'],
-    ['SELECT SUM(order_id) FROM raw.orders', 'unsupported_sql'],
-  ])('returns the native diagnostic without publishing a draft: %s', async (sql, code) => {
+    ['SELECT LAG(order_id) OVER (ORDER BY order_id) AS value FROM raw.orders', 'bigint'],
+    ['SELECT SUM(order_id) AS value FROM raw.orders', 'numeric(38,0)'],
+  ])('proposes the typed nullable output without saving: %s', async (sql, dataType) => {
     const h = worksheetCanvasHarness();
     const page = h.physical.page;
     if (page.kind !== 'object-page') throw new Error('Expected physical relation metadata');
     page.objects[0]!.columns = [{ name: 'order_id', type: 'bigint', nullable: false }];
     const outcome = await h.query.execute({ ...h.input, sql }, h.context);
     expect(outcome).toMatchObject({
+      status: 'valid',
+      sqlSha256: sha256HexUtf8(sql),
+      columns: [{ name: 'value', dataType, nullable: true }],
+    });
+    expect(h.save).not.toHaveBeenCalled();
+  });
+  it('returns the unknown-column diagnostic without publishing a draft', async () => {
+    const h = worksheetCanvasHarness();
+    const sql = 'SELECT missing FROM raw.orders';
+    const outcome = await h.query.execute({ ...h.input, sql }, h.context);
+    expect(outcome).toMatchObject({
       status: 'invalid',
       sqlSha256: sha256HexUtf8(sql),
-      diagnostics: [{ code, message: expect.any(String) }],
+      diagnostics: [{ code: 'unknown_column', message: expect.any(String) }],
     });
     expect(outcome).not.toHaveProperty('draft');
     expect(h.save).not.toHaveBeenCalled();
