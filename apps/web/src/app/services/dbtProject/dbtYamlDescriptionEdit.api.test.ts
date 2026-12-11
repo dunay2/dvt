@@ -7,7 +7,7 @@ import {
 } from '@dvt/contracts';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import type { ApiClient } from '../api/createApiClient';
+import { ApiError, type ApiClient, type ApiErrorCategory } from '../api/createApiClient';
 import { createApiClientHarness } from '../workspace/workspaceApiClient.test.harness';
 import {
   buildWorkspaceScope,
@@ -130,4 +130,51 @@ describe('dbtYamlDescriptionEdit API port', () => {
       port.propose({ canvasId: 'canvas', resourceUniqueId: 'model.x', nextDescription: null })
     ).rejects.toThrowError();
   });
+
+  it.each([
+    ['client', 'dbt_yaml_description_revision_conflict', 'revision-conflict'],
+    ['client', 'dbt_yaml_description_proposal_mismatch', 'proposal-conflict'],
+    ['client', 'dbt_yaml_description_receipt_invalid', 'proposal-conflict'],
+    ['client', 'dbt_project_file_authority_required', 'proposal-conflict'],
+    ['client', 'dbt_yaml_description_idempotency_conflict', 'idempotency-conflict'],
+    ['client', 'dbt_yaml_description_resource_ambiguous', 'resource-unavailable'],
+    ['client', 'dbt_yaml_description_resource_not_found', 'resource-unavailable'],
+    ['client', 'dbt_yaml_description_resource_unsupported', 'resource-unsupported'],
+    ['client', 'dbt_yaml_description_document_invalid', 'document-invalid'],
+    ['unauthorized', undefined, 'authentication-required'],
+    ['forbidden', undefined, 'permission-denied'],
+    ['network', undefined, 'connection-unavailable'],
+    ['server', 'unexpected', 'unknown'],
+  ] satisfies [ApiErrorCategory, string | undefined, string][])(
+    'translates %s / %s into %s for every YAML operation',
+    async (category, reason, expected) => {
+      const { apiClient } = createApiClientHarness({ postJson: rejectRequest(category, reason) });
+      const port = createApiDbtYamlDescriptionEditPort(apiClient);
+
+      await expect(
+        port.propose({ canvasId: 'canvas', resourceUniqueId: 'model.x', nextDescription: null })
+      ).rejects.toMatchObject({ reason: expected });
+      await expect(
+        port.apply({ proposal: PROPOSAL, idempotencyKey: 'apply-1' })
+      ).rejects.toMatchObject({ reason: expected });
+      await expect(
+        port.revert({ appliedReceiptId: APPLIED.receiptId, idempotencyKey: 'revert-1' })
+      ).rejects.toMatchObject({ reason: expected });
+    }
+  );
 });
+
+function rejectRequest(
+  category: ApiErrorCategory,
+  reason: string | undefined
+): ApiClient['postJson'] {
+  return async (endpoint) => {
+    throw new ApiError({
+      message: 'Request failed',
+      endpoint,
+      category,
+      statusCode: null,
+      responseBody: { error: { reason } },
+    });
+  };
+}

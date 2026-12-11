@@ -1,16 +1,23 @@
 /** Owned concern: orchestrate one propose/apply/revert dbt YAML description transaction. */
-import type { DbtYamlDescriptionAppliedReceipt } from '@dvt/contracts';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import type {
+  DbtYamlDescriptionAppliedReceipt,
+  DbtYamlDescriptionEditProposal,
+} from '@dvt/contracts';
+import type { Dispatch, RefObject, SetStateAction } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
-import type { IDbtYamlDescriptionEditPort } from '../../ports/dbtYamlDescriptionEdit';
-import { ApiError } from '../../services/api/createApiClient';
+import {
+  DbtYamlDescriptionEditError,
+  type DbtYamlDescriptionEditFailure,
+  type IDbtYamlDescriptionEditPort,
+} from '../../ports/dbtYamlDescriptionEdit';
 import { createBrowserIdempotencyKey } from '../../services/idempotency/createBrowserIdempotencyKey';
-import { DBT_YAML_DESCRIPTION_EDIT_HTTP_REASON } from '../../services/dbtProject/dbtYamlDescriptionEdit.api';
 import type { DbtYamlDescriptionEditorCopy } from './dbtYamlDescriptionEditorCopy';
 import {
   createDbtYamlDescriptionEditorState,
   hasDbtYamlDescriptionChanges,
   normalizeDbtYamlDescriptionDraft,
+  type DbtYamlDescriptionEditorState,
 } from './dbtYamlDescriptionEditorModel';
 
 type UseDbtYamlDescriptionEditorOptions = Readonly<{
@@ -23,286 +30,238 @@ type UseDbtYamlDescriptionEditorOptions = Readonly<{
   onReloadLatest: () => Promise<string | null>;
 }>;
 
-function readErrorReason(responseBody: unknown): string | null {
-  if (responseBody == null || typeof responseBody !== 'object') return null;
-  const error = (responseBody as { error?: unknown }).error;
-  if (error == null || typeof error !== 'object') return null;
-  const reason = (error as { reason?: unknown }).reason;
-  return typeof reason === 'string' ? reason : null;
+type Mutation = 'apply' | 'revert';
+type Session = {
+  resourceUniqueId: string;
+  revision: number;
+  keys: Record<Mutation, Map<string, string>>;
+};
+
+type Editor = Readonly<{
+  options: UseDbtYamlDescriptionEditorOptions;
+  state: DbtYamlDescriptionEditorState;
+  setState: Dispatch<SetStateAction<DbtYamlDescriptionEditorState>>;
+  session: RefObject<Session>;
+}>;
+
+type StatePatch = Partial<DbtYamlDescriptionEditorState>;
+type RecoveryPhase = 'editing' | 'reviewing' | 'applied';
+
+const failurePresentation = {
+  'revision-conflict': ['conflict', 'revisionConflictMessage'],
+  'proposal-conflict': ['conflict', 'proposalConflictMessage'],
+  'idempotency-conflict': ['conflict', 'idempotencyConflictMessage'],
+  'resource-unavailable': ['retry', 'resourceUnavailableMessage'],
+  'resource-unsupported': ['retry', 'resourceUnsupportedMessage'],
+  'document-invalid': ['retry', 'documentInvalidMessage'],
+  'authentication-required': ['retry', 'unauthorizedMessage'],
+  'permission-denied': ['retry', 'forbiddenMessage'],
+  'connection-unavailable': ['retry', 'networkMessage'],
+  unknown: ['retry', 'unknownFailureMessage'],
+} as const satisfies Record<
+  DbtYamlDescriptionEditFailure,
+  readonly ['conflict' | 'retry', keyof DbtYamlDescriptionEditorCopy]
+>;
+
+function update(editor: Editor, fields: StatePatch): void {
+  editor.setState((current) => ({ ...current, ...fields }));
 }
 
-function presentFailure(
-  error: unknown,
-  copy: DbtYamlDescriptionEditorCopy
-): Readonly<{ kind: 'conflict' | 'error'; message: string }> {
-  if (error instanceof ApiError) {
-    const reason = readErrorReason(error.responseBody);
-    if (reason === DBT_YAML_DESCRIPTION_EDIT_HTTP_REASON.revisionConflict) {
-      return { kind: 'conflict', message: copy.revisionConflictMessage };
+function startOperation(editor: Editor, fields: StatePatch): () => boolean {
+  const revision = ++editor.session.current.revision;
+  update(editor, fields);
+  return () => editor.session.current.revision === revision;
+}
+
+function recover(editor: Editor, error: unknown, retry: RecoveryPhase): void {
+  const reason = error instanceof DbtYamlDescriptionEditError ? error.reason : 'unknown';
+  const [disposition, message] = failurePresentation[reason];
+  update(editor, {
+    phase: disposition === 'conflict' ? 'conflict' : retry,
+    failureMessage: editor.options.copy[message],
+  });
+}
+
+function syncDescription(
+  state: DbtYamlDescriptionEditorState,
+  description: string | null
+): DbtYamlDescriptionEditorState {
+  if (state.phase !== 'editing') return state;
+  if (state.baselineDescription === description) return state;
+  if (hasDbtYamlDescriptionChanges(state)) return state;
+  return createDbtYamlDescriptionEditorState(description);
+}
+
+function clearKeys(session: Session): void {
+  session.keys.apply.clear();
+  session.keys.revert.clear();
+}
+
+function idempotencyKey(editor: Editor, mutation: Mutation, target: string): string {
+  const session = editor.session.current;
+  const keys = session.keys[mutation];
+  const key =
+    keys.get(target) ??
+    createBrowserIdempotencyKey(`dbt-description-${mutation}:${editor.options.resourceUniqueId}`);
+  keys.set(target, key);
+  return key;
+}
+
+async function reviewDescription(editor: Editor): Promise<void> {
+  const { port, canvasId, resourceUniqueId, copy } = editor.options;
+  const isCurrent = startOperation(editor, {
+    phase: 'proposing',
+    proposal: null,
+    failureMessage: null,
+    refreshFailureMessage: null,
+  });
+  try {
+    const proposal = await port.propose({
+      canvasId,
+      resourceUniqueId,
+      nextDescription: normalizeDbtYamlDescriptionDraft(editor.state.draft),
+    });
+    if (!isCurrent()) return;
+    if (proposal.previousDescription !== editor.state.baselineDescription) {
+      update(editor, { phase: 'conflict', failureMessage: copy.revisionConflictMessage });
+      return;
     }
-    if (
-      reason === DBT_YAML_DESCRIPTION_EDIT_HTTP_REASON.proposalMismatch ||
-      reason === DBT_YAML_DESCRIPTION_EDIT_HTTP_REASON.receiptInvalid ||
-      reason === DBT_YAML_DESCRIPTION_EDIT_HTTP_REASON.authorityRequired
-    ) {
-      return { kind: 'conflict', message: copy.proposalConflictMessage };
-    }
-    if (reason === DBT_YAML_DESCRIPTION_EDIT_HTTP_REASON.idempotencyConflict) {
-      return { kind: 'conflict', message: copy.idempotencyConflictMessage };
-    }
-    if (
-      reason === DBT_YAML_DESCRIPTION_EDIT_HTTP_REASON.resourceNotFound ||
-      reason === DBT_YAML_DESCRIPTION_EDIT_HTTP_REASON.resourceAmbiguous
-    ) {
-      return { kind: 'error', message: copy.resourceUnavailableMessage };
-    }
-    if (reason === DBT_YAML_DESCRIPTION_EDIT_HTTP_REASON.resourceUnsupported) {
-      return { kind: 'error', message: copy.resourceUnsupportedMessage };
-    }
-    if (reason === DBT_YAML_DESCRIPTION_EDIT_HTTP_REASON.documentInvalid) {
-      return { kind: 'error', message: copy.documentInvalidMessage };
-    }
-    if (error.category === 'unauthorized') {
-      return { kind: 'error', message: copy.unauthorizedMessage };
-    }
-    if (error.category === 'forbidden') {
-      return { kind: 'error', message: copy.forbiddenMessage };
-    }
-    if (error.category === 'network') {
-      return { kind: 'error', message: copy.networkMessage };
+    update(editor, { phase: 'reviewing', proposal });
+  } catch (error) {
+    if (isCurrent()) recover(editor, error, 'editing');
+  }
+}
+
+async function refreshProject(editor: Editor, isCurrent: () => boolean): Promise<void> {
+  try {
+    await editor.options.onProjectChanged();
+  } catch {
+    if (isCurrent()) {
+      update(editor, { refreshFailureMessage: editor.options.copy.refreshFailedMessage });
     }
   }
+}
 
-  return { kind: 'error', message: copy.unknownFailureMessage };
+type DescriptionMutation = Readonly<{
+  busyPhase: 'applying' | 'reverting';
+  retryPhase: 'reviewing' | 'applied';
+  execute: () => Promise<StatePatch>;
+}>;
+
+async function executeMutation(editor: Editor, mutation: DescriptionMutation): Promise<void> {
+  const isCurrent = startOperation(editor, { phase: mutation.busyPhase, failureMessage: null });
+  try {
+    const fields = await mutation.execute();
+    if (!isCurrent()) return;
+    update(editor, fields);
+  } catch (error) {
+    if (isCurrent()) recover(editor, error, mutation.retryPhase);
+    return;
+  }
+  await refreshProject(editor, isCurrent);
+}
+
+function descriptionChange(description: string | null): StatePatch {
+  return { baselineDescription: description, draft: description ?? '', proposal: null };
+}
+
+async function applyDescription(
+  editor: Editor,
+  proposal: DbtYamlDescriptionEditProposal
+): Promise<StatePatch> {
+  const appliedReceipt = await editor.options.port.apply({
+    proposal,
+    idempotencyKey: idempotencyKey(editor, 'apply', proposal.proposalDigest),
+  });
+  return { ...descriptionChange(appliedReceipt.nextDescription), phase: 'applied', appliedReceipt };
+}
+
+async function revertDescription(
+  editor: Editor,
+  appliedReceipt: DbtYamlDescriptionAppliedReceipt
+): Promise<StatePatch> {
+  const receipt = await editor.options.port.revert({
+    appliedReceiptId: appliedReceipt.receiptId,
+    idempotencyKey: idempotencyKey(editor, 'revert', appliedReceipt.receiptId),
+  });
+  return {
+    ...descriptionChange(receipt.restoredDescription),
+    phase: 'reverted',
+    appliedReceipt: null,
+  };
+}
+
+async function reloadLatest(editor: Editor): Promise<void> {
+  const isCurrent = startOperation(editor, { phase: 'reloading', failureMessage: null });
+  try {
+    const description = await editor.options.onReloadLatest();
+    if (!isCurrent()) return;
+    clearKeys(editor.session.current);
+    editor.setState(createDbtYamlDescriptionEditorState(description));
+  } catch {
+    if (isCurrent()) {
+      update(editor, {
+        phase: 'conflict',
+        failureMessage: editor.options.copy.refreshFailedMessage,
+      });
+    }
+  }
+}
+
+function resumeEditing(editor: Editor, fields: StatePatch = {}): void {
+  editor.session.current.revision += 1;
+  update(editor, { phase: 'editing', proposal: null, failureMessage: null, ...fields });
+}
+
+function descriptionEditorCommands(editor: Editor) {
+  const { proposal, appliedReceipt } = editor.state;
+  return {
+    setDraft: (draft: string) =>
+      resumeEditing(editor, { draft, appliedReceipt: null, refreshFailureMessage: null }),
+    review: () => reviewDescription(editor),
+    discardReview: () => resumeEditing(editor),
+    async apply() {
+      if (proposal == null) return;
+      return executeMutation(editor, {
+        busyPhase: 'applying',
+        retryPhase: 'reviewing',
+        execute: () => applyDescription(editor, proposal),
+      });
+    },
+    async revert() {
+      if (appliedReceipt == null) return;
+      return executeMutation(editor, {
+        busyPhase: 'reverting',
+        retryPhase: 'applied',
+        execute: () => revertDescription(editor, appliedReceipt),
+      });
+    },
+    reloadLatest: () => reloadLatest(editor),
+    continueEditing: () => resumeEditing(editor, { appliedReceipt: null }),
+  };
 }
 
 export function useDbtYamlDescriptionEditor(options: UseDbtYamlDescriptionEditorOptions) {
-  const {
-    canvasId,
-    resourceUniqueId,
-    currentDescription,
-    port,
-    copy,
-    onProjectChanged,
-    onReloadLatest,
-  } = options;
+  const { currentDescription, resourceUniqueId } = options;
   const [state, setState] = useState(() => createDbtYamlDescriptionEditorState(currentDescription));
-  const operationRevision = useRef(0);
-  const resourceIdentity = useRef(resourceUniqueId);
-  const applyKeyByProposal = useRef(new Map<string, string>());
-  const revertKeyByReceipt = useRef(new Map<string, string>());
+  const session = useRef<Session>({
+    resourceUniqueId,
+    revision: 0,
+    keys: { apply: new Map(), revert: new Map() },
+  });
 
   useEffect(() => {
-    if (resourceIdentity.current !== resourceUniqueId) {
-      resourceIdentity.current = resourceUniqueId;
-      operationRevision.current += 1;
-      applyKeyByProposal.current.clear();
-      revertKeyByReceipt.current.clear();
-      setState(createDbtYamlDescriptionEditorState(currentDescription));
+    const current = session.current;
+    if (current.resourceUniqueId === resourceUniqueId) {
+      setState((previous) => syncDescription(previous, currentDescription));
       return;
     }
 
-    setState((current) => {
-      if (
-        current.phase !== 'editing' ||
-        hasDbtYamlDescriptionChanges(current) ||
-        current.baselineDescription === currentDescription
-      ) {
-        return current;
-      }
-      return createDbtYamlDescriptionEditorState(currentDescription);
-    });
+    current.resourceUniqueId = resourceUniqueId;
+    current.revision += 1;
+    clearKeys(current);
+    setState(createDbtYamlDescriptionEditorState(currentDescription));
   }, [currentDescription, resourceUniqueId]);
 
-  const setDraft = useCallback((draft: string) => {
-    operationRevision.current += 1;
-    setState((current) => ({
-      ...current,
-      phase: 'editing',
-      draft,
-      proposal: null,
-      appliedReceipt: null,
-      failureMessage: null,
-      refreshFailureMessage: null,
-    }));
-  }, []);
-
-  const review = useCallback(async () => {
-    const revision = ++operationRevision.current;
-    const baselineDescription = state.baselineDescription;
-    const nextDescription = normalizeDbtYamlDescriptionDraft(state.draft);
-    setState((current) => ({
-      ...current,
-      phase: 'proposing',
-      proposal: null,
-      failureMessage: null,
-      refreshFailureMessage: null,
-    }));
-    try {
-      const proposal = await port.propose({
-        canvasId,
-        resourceUniqueId,
-        nextDescription,
-      });
-      if (operationRevision.current !== revision) return;
-      if (proposal.previousDescription !== baselineDescription) {
-        setState((current) => ({
-          ...current,
-          phase: 'conflict',
-          failureMessage: copy.revisionConflictMessage,
-        }));
-        return;
-      }
-      setState((current) => ({
-        ...current,
-        phase: 'reviewing',
-        proposal,
-      }));
-    } catch (error) {
-      if (operationRevision.current !== revision) return;
-      const failure = presentFailure(error, copy);
-      setState((current) => ({
-        ...current,
-        phase: failure.kind === 'conflict' ? 'conflict' : 'editing',
-        failureMessage: failure.message,
-      }));
-    }
-  }, [canvasId, copy, port, resourceUniqueId, state.baselineDescription, state.draft]);
-
-  const discardReview = useCallback(() => {
-    operationRevision.current += 1;
-    setState((current) => ({
-      ...current,
-      phase: 'editing',
-      proposal: null,
-      failureMessage: null,
-    }));
-  }, []);
-
-  const apply = useCallback(async () => {
-    const proposal = state.proposal;
-    if (proposal == null) return;
-    const revision = ++operationRevision.current;
-    const idempotencyKey =
-      applyKeyByProposal.current.get(proposal.proposalDigest) ??
-      createBrowserIdempotencyKey(`dbt-description-apply:${resourceUniqueId}`);
-    applyKeyByProposal.current.set(proposal.proposalDigest, idempotencyKey);
-    setState((current) => ({ ...current, phase: 'applying', failureMessage: null }));
-    try {
-      const appliedReceipt = await port.apply({ proposal, idempotencyKey });
-      if (operationRevision.current !== revision) return;
-      setState((current) => ({
-        ...current,
-        phase: 'applied',
-        baselineDescription: appliedReceipt.nextDescription,
-        draft: appliedReceipt.nextDescription ?? '',
-        proposal: null,
-        appliedReceipt,
-      }));
-      try {
-        await onProjectChanged();
-      } catch {
-        if (operationRevision.current !== revision) return;
-        setState((current) => ({
-          ...current,
-          refreshFailureMessage: copy.refreshFailedMessage,
-        }));
-      }
-    } catch (error) {
-      if (operationRevision.current !== revision) return;
-      const failure = presentFailure(error, copy);
-      setState((current) => ({
-        ...current,
-        phase: failure.kind === 'conflict' ? 'conflict' : 'reviewing',
-        failureMessage: failure.message,
-      }));
-    }
-  }, [copy, onProjectChanged, port, resourceUniqueId, state.proposal]);
-
-  const revert = useCallback(async () => {
-    const appliedReceipt: DbtYamlDescriptionAppliedReceipt | null = state.appliedReceipt;
-    if (appliedReceipt == null) return;
-    const revision = ++operationRevision.current;
-    const idempotencyKey =
-      revertKeyByReceipt.current.get(appliedReceipt.receiptId) ??
-      createBrowserIdempotencyKey(`dbt-description-revert:${resourceUniqueId}`);
-    revertKeyByReceipt.current.set(appliedReceipt.receiptId, idempotencyKey);
-    setState((current) => ({ ...current, phase: 'reverting', failureMessage: null }));
-    try {
-      const receipt = await port.revert({
-        appliedReceiptId: appliedReceipt.receiptId,
-        idempotencyKey,
-      });
-      if (operationRevision.current !== revision) return;
-      setState((current) => ({
-        ...current,
-        phase: 'reverted',
-        baselineDescription: receipt.restoredDescription,
-        draft: receipt.restoredDescription ?? '',
-        proposal: null,
-        appliedReceipt: null,
-      }));
-      try {
-        await onProjectChanged();
-      } catch {
-        if (operationRevision.current !== revision) return;
-        setState((current) => ({
-          ...current,
-          refreshFailureMessage: copy.refreshFailedMessage,
-        }));
-      }
-    } catch (error) {
-      if (operationRevision.current !== revision) return;
-      const failure = presentFailure(error, copy);
-      setState((current) => ({
-        ...current,
-        phase: failure.kind === 'conflict' ? 'conflict' : 'applied',
-        failureMessage: failure.message,
-      }));
-    }
-  }, [copy, onProjectChanged, port, resourceUniqueId, state.appliedReceipt]);
-
-  const reloadLatest = useCallback(async () => {
-    const revision = ++operationRevision.current;
-    setState((current) => ({ ...current, phase: 'reloading', failureMessage: null }));
-    try {
-      const description = await onReloadLatest();
-      if (operationRevision.current !== revision) return;
-      applyKeyByProposal.current.clear();
-      revertKeyByReceipt.current.clear();
-      setState(createDbtYamlDescriptionEditorState(description));
-    } catch {
-      if (operationRevision.current !== revision) return;
-      setState((current) => ({
-        ...current,
-        phase: 'conflict',
-        failureMessage: copy.refreshFailedMessage,
-      }));
-    }
-  }, [copy.refreshFailedMessage, onReloadLatest]);
-
-  const continueEditing = useCallback(() => {
-    operationRevision.current += 1;
-    setState((current) => ({
-      ...current,
-      phase: 'editing',
-      proposal: null,
-      appliedReceipt: null,
-      failureMessage: null,
-      refreshFailureMessage: null,
-    }));
-  }, []);
-
-  return {
-    state,
-    commands: {
-      setDraft,
-      review,
-      discardReview,
-      apply,
-      revert,
-      reloadLatest,
-      continueEditing,
-    },
-  } as const;
+  return { state, commands: descriptionEditorCommands({ options, state, setState, session }) };
 }
