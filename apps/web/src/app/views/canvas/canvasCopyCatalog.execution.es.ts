@@ -96,6 +96,7 @@ export const canvasViewExecutionCopyEs = {
   planPreviewWarehouseLabel: 'Almacén',
   planPreviewExportJsonAction: 'Exportar JSON',
   planPreviewStartRunAction: 'Iniciar ejecución',
+  planPreviewRecoverRunAction: 'Recuperar ejecución',
   planPreviewSelectionRejectedTitle: 'No se pudo crear la vista previa de ejecución',
   planPreviewAffectedModelLabel: 'Modelo afectado',
   planPreviewReviewMaterialization: 'Revisar materialización',
@@ -129,6 +130,8 @@ export const canvasViewExecutionCopyEs = {
     'El alcance de ejecución seleccionado incluye solo una parte del grafo.',
   runStartedMessage: 'Run arrancado',
   runStartingMessage: 'Iniciando ejecución…',
+  runReceiptUnavailableMessage:
+    'No llegó el recibo. Recupera esta solicitud para encontrar su ejecución.',
   planStatusPreviewRequiredMessage: 'Se requiere un preview antes de arrancar.',
   planStatusPreviewNotAlignedMessage:
     'Execution Preview no esta alineado con la referencia de Execution Preview activa. Previsualiza la ejecucion otra vez antes de arrancar.',

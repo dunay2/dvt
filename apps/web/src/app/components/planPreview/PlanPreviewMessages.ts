@@ -65,6 +65,7 @@ export type PlanPreviewModalMessages = Readonly<{
   planPreviewWarehouseLabel: string;
   planPreviewExportJsonAction: string;
   planPreviewStartRunAction: string;
+  planPreviewRecoverRunAction: string;
   planPreviewSelectionRejectedTitle: string;
   planPreviewAffectedModelLabel: string;
   planPreviewTechnicalDetailsLabel: string;

@@ -113,6 +113,8 @@ export function presentCanvasRunStartFailure(
   const copy = resolveCanvasViewCopy(locale);
   if (failure.kind === 'submission')
     return { message: failure.message ?? copy.runFailedMessage, shouldOpenPlanModal: false };
+  if (failure.kind === 'receipt-unavailable')
+    return { message: copy.runReceiptUnavailableMessage, shouldOpenPlanModal: true };
   const evaluation = failure.readiness;
   if (evaluation.primaryBlocker !== 'plan_integrity' || evaluation.diagnostic != null) {
     return {

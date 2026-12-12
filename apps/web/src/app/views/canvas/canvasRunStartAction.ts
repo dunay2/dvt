@@ -1,5 +1,5 @@
 /** Owned concern: submit Run only from a freshly admitted readiness target. */
-import type { IRunsPort } from '../../ports/runs';
+import { RunStartReceiptUnavailableError, type IRunsPort } from '../../ports/runs';
 import type { SessionContextPort } from '../../ports/sessionContext';
 import type { PlanRunReadinessEvaluation } from './canvasPlanReadiness';
 import type { CanvasRunStartFailure } from './canvasExecutionActions.types';
@@ -27,6 +27,9 @@ export async function executeCanvasRunStartAction(
     });
     return { ok: true, runId: receipt.runId };
   } catch (error) {
+    if (error instanceof RunStartReceiptUnavailableError) {
+      return { ok: false, failure: { kind: 'receipt-unavailable' } };
+    }
     return {
       ok: false,
       failure: { kind: 'submission', message: error instanceof Error ? error.message : null },

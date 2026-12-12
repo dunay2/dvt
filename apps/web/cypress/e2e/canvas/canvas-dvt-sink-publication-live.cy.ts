@@ -38,28 +38,7 @@ describe('Explicit PostgreSQL Sink live', () => {
     const relation = 'pcv1_explicit_sink';
     createPublicationWorkspace('Explicit Sink').then((workspace) => {
       ({ scope, modelId, connectionId } = workspace);
-      openWorkbenchProperties(modelId);
-      cy.get('select[name="dvt-transform-materialization"]').select('table');
-      cy.get('select[name="dvt-transform-result-connection"]').select(connectionId);
-      cy.get('input[name="dvt-transform-result-schema"]').clear().type(schema);
-      cy.get('input[name="dvt-transform-result-relation"]')
-        .clear()
-        .type(`${relation}_intermediate`);
-      cy.contains('[data-slot="canvas-node-workbench-panel"] button', /^Apply$/).click();
-      waitForPublicationConfig(scope, modelId, {
-        materialized: 'table',
-        resultTarget: { relation: `${relation}_intermediate` },
-      });
-      cy.get('[data-slot="canvas-node-workbench-close"]').click();
-      cy.get('.react-flow__controls-fitview').click();
-      getVisibleCanvasNodeByCardTitle('Model 1')
-        .find('[data-slot="graph-node-materialization"]')
-        .click();
-      cy.contains('[role="menuitemradio"]', /^ephemeral$/).click();
-      waitForPublicationConfig(scope, modelId, { materialized: 'ephemeral' });
-      openWorkbenchProperties(modelId);
-      cy.get('[data-slot="dvt-transform-result-target"]').should('not.exist');
-      cy.get('[data-slot="canvas-node-workbench-close"]').click();
+      makeModelEphemeral(workspace, { schema, relation: `${relation}_intermediate` });
     });
     openCanvasContextMenuAt(1050, 700);
     clickCanvasContextMenuAction('open-add-node-catalog');
@@ -93,35 +72,13 @@ describe('Explicit PostgreSQL Sink live', () => {
       cy.get('[data-slot="canvas-node-workbench-close"]').click();
     });
     cy.get('[data-slot="canvas-draft-save-status"]').should('not.exist');
-    cy.then(() => readLiveGraphDraft(scope)).then(({ status, body }) => {
-      expect(status).to.equal(200);
-      const draft = WorkspaceGraphAuthoringDraftSchema.parse(
-        (body as { record: { draft: unknown } }).record.draft
-      );
-      const transformConfig = draft.nodes.find((node) => node.id === modelId)!.metadata!.config;
-      expect(transformConfig)
-        .to.include({ materialized: 'ephemeral' })
-        .and.not.have.property('resultTarget');
-      expect(draft.nodes.find((node) => node.id === sinkId)!.metadata!.config).to.deep.include({
-        schema,
-        table: relation,
-        materialization: 'table',
-        writeMode: 'replace',
-        connectionRef: { schemaVersion: 'connection-ref.v1', connectionId, provider: 'postgres' },
-      });
-    });
+    cy.then(() => assertSavedSink(scope, { modelId, sinkId, connectionId, schema, relation }));
     cy.reload();
     cy.then(() => {
-      cy.get(`.react-flow__node[data-id="${sinkId}"]`, { timeout: 20_000 }).should('exist');
-      cy.get('.react-flow__controls-fitview').click();
-      openWorkbenchProperties(sinkId);
-      cy.contains('[role="tab"]', /^Sink$/).click();
-      cy.get('select[name="dvt-sink-connection"]').should('have.value', connectionId);
-      cy.get('input[name="dvt-sink-table"]').should('have.value', relation);
-      cy.get('[data-slot="canvas-node-workbench-close"]').click();
+      assertReloadedSink({ sinkId, connectionId, relation });
     });
     cy.intercept('GET', '**/source-data-sample?*').as('publicationSample');
-    cy.then(() => runPublicationModel(sinkId, scope)).then(({ runId, evidence }) => {
+    cy.then(() => runPublicationModel(sinkId, scope, true)).then(({ runId, evidence }) => {
       expect(evidence.target).to.deep.include({ schema, relation });
       expect(evidence.publication.nodeId).to.equal(sinkId);
       expect(evidence.publication.outcome).to.equal('created');
@@ -135,3 +92,90 @@ describe('Explicit PostgreSQL Sink live', () => {
     });
   });
 });
+
+function assertSavedSink(
+  scope: WorkspaceGraphDraftScope,
+  {
+    modelId,
+    sinkId,
+    connectionId,
+    schema,
+    relation,
+  }: {
+    modelId: string;
+    sinkId: string;
+    connectionId: string;
+    schema: string;
+    relation: string;
+  }
+): void {
+  readLiveGraphDraft(scope).then(({ status, body }) => {
+    expect(status).to.equal(200);
+    const draft = WorkspaceGraphAuthoringDraftSchema.parse(
+      (body as { record: { draft: unknown } }).record.draft
+    );
+    const transformConfig = draft.nodes.find((node) => node.id === modelId)!.metadata!.config;
+    expect(transformConfig)
+      .to.include({ materialized: 'ephemeral' })
+      .and.not.have.property('resultTarget');
+    expect(draft.nodes.find((node) => node.id === sinkId)!.metadata!.config).to.deep.include({
+      schema,
+      table: relation,
+      materialization: 'table',
+      writeMode: 'replace',
+      connectionRef: { schemaVersion: 'connection-ref.v1', connectionId, provider: 'postgres' },
+    });
+  });
+}
+
+function makeModelEphemeral(
+  {
+    scope,
+    modelId,
+    connectionId,
+  }: {
+    scope: WorkspaceGraphDraftScope;
+    modelId: string;
+    connectionId: string;
+  },
+  { schema, relation }: { schema: string; relation: string }
+): void {
+  openWorkbenchProperties(modelId);
+  cy.get('select[name="dvt-transform-materialization"]').select('table');
+  cy.get('select[name="dvt-transform-result-connection"]').select(connectionId);
+  cy.get('input[name="dvt-transform-result-schema"]').clear().type(schema);
+  cy.get('input[name="dvt-transform-result-relation"]').clear().type(relation);
+  cy.contains('[data-slot="canvas-node-workbench-panel"] button', /^Apply$/).click();
+  waitForPublicationConfig(scope, modelId, {
+    materialized: 'table',
+    resultTarget: { relation },
+  });
+  cy.get('[data-slot="canvas-node-workbench-close"]').click();
+  cy.get('.react-flow__controls-fitview').click();
+  getVisibleCanvasNodeByCardTitle('Model 1')
+    .find('[data-slot="graph-node-materialization"]')
+    .click();
+  cy.contains('[role="menuitemradio"]', /^ephemeral$/).click();
+  waitForPublicationConfig(scope, modelId, { materialized: 'ephemeral' });
+  openWorkbenchProperties(modelId);
+  cy.get('[data-slot="dvt-transform-result-target"]').should('not.exist');
+  cy.get('[data-slot="canvas-node-workbench-close"]').click();
+}
+
+function assertReloadedSink({
+  sinkId,
+  connectionId,
+  relation,
+}: {
+  sinkId: string;
+  connectionId: string;
+  relation: string;
+}): void {
+  cy.get(`.react-flow__node[data-id="${sinkId}"]`, { timeout: 20_000 }).should('exist');
+  cy.get('.react-flow__controls-fitview').click();
+  openWorkbenchProperties(sinkId);
+  cy.contains('[role="tab"]', /^Sink$/).click();
+  cy.get('select[name="dvt-sink-connection"]').should('have.value', connectionId);
+  cy.get('input[name="dvt-sink-table"]').should('have.value', relation);
+  cy.get('[data-slot="canvas-node-workbench-close"]').click();
+}
