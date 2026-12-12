@@ -40,7 +40,7 @@ function RunDiagnosticsCard({
   const fields = [
     [copy.diagnosticsRunIdLabel, diagnostics.runId, true],
     [copy.diagnosticsPlanIdLabel, diagnostics.planId, true],
-    [copy.diagnosticsPlanShaLabel, diagnostics.planSha, true],
+    [copy.canonicalPlanShaLabel, diagnostics.planSha, true],
     [copy.diagnosticsStepIdLabel, diagnostics.stepId, true],
     [copy.diagnosticsAttemptIdLabel, diagnostics.attemptId, true],
     [copy.diagnosticsAdapterLabel, diagnostics.adapter, false],
@@ -57,7 +57,7 @@ function RunDiagnosticsCard({
           value === undefined ? null : (
             <div
               key={label}
-              className={label === copy.diagnosticsPlanShaLabel ? 'md:col-span-2' : ''}
+              className={label === copy.canonicalPlanShaLabel ? 'md:col-span-2' : ''}
             >
               <span className="text-slate-400">{label}</span>
               <div className={monospace ? 'break-all font-mono text-xs' : undefined}>

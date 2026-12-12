@@ -38,10 +38,21 @@ export function AuthRouteSurface({
   );
 }
 
+const runSections = new Set(['summary', 'result', 'provenance', 'diagnostics']);
+
 function protectedRouteKey(location: Pick<Location, 'pathname' | 'search' | 'hash'>): string {
-  if (location.pathname !== '/projects') return location.pathname + location.search + location.hash;
   const query = new URLSearchParams(location.search);
-  for (const key of ['section', 'tenant', 'project']) query.delete(key);
+  if (location.pathname === '/projects') {
+    for (const key of ['section', 'tenant', 'project']) query.delete(key);
+  } else if (
+    /^\/runs\/[^/]+$/u.test(location.pathname) &&
+    runSections.has(query.get('tab') ?? '')
+  ) {
+    // These sections render the same authorized snapshot. Keep the Run ID and scope in the key.
+    query.delete('tab');
+  } else {
+    return location.pathname + location.search + location.hash;
+  }
   const remainder = query.toString();
   return location.pathname + (remainder ? '?' + remainder : '') + location.hash;
 }

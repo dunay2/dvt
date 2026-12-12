@@ -36,3 +36,19 @@ it('does not substitute a model from another project or a legacy run', () => {
   expect(projectRunModelLinks(snapshot, { ...scope, projectId: 'other' })).toEqual([]);
   expect(projectRunModelLinks({ runId: 'legacy', status: 'completed' }, scope)).toEqual([]);
 });
+
+it('omits a rejected model without discarding the other executed models', () => {
+  const unavailable = new URLSearchParams({ unavailable: '1', model: 'model.demo.orders' });
+  const multiple = {
+    ...snapshot,
+    modelSelection: {
+      ...snapshot.modelSelection!,
+      modelIds: ['model.demo.orders', 'model.demo.users'],
+    },
+  };
+  expect(projectRunModelLinks(multiple, scope, unavailable).map((link) => link.modelId)).toEqual([
+    'model.demo.users',
+  ]);
+  expect(projectRunModelLinks(snapshot, scope, unavailable)).toEqual([]);
+  expect(projectRunModelLinks(snapshot, scope, new URLSearchParams('unavailable=1'))).toEqual([]);
+});

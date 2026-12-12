@@ -31,11 +31,16 @@ function ProtectedWorkspaceProbe({
 }
 
 function RoutesUnderTest({
+  initial = '/canvas',
   target = '/canvas?next',
   onProtectedCommit,
-}: Readonly<{ target?: string; onProtectedCommit?: (route: string) => void }> = {}): JSX.Element {
+}: Readonly<{
+  initial?: string;
+  target?: string;
+  onProtectedCommit?: (route: string) => void;
+}> = {}): JSX.Element {
   return (
-    <MemoryRouter initialEntries={['/canvas']}>
+    <MemoryRouter initialEntries={[initial]}>
       <Link to="/login">Public route</Link>
       <Link to={target}>Next protected route</Link>
       <Routes>
@@ -57,6 +62,10 @@ function RoutesUnderTest({
             element={<ProtectedWorkspaceProbe onCommit={onProtectedCommit} />}
           />
           <Route path="/runs" element={<ProtectedWorkspaceProbe onCommit={onProtectedCommit} />} />
+          <Route
+            path="/runs/:runId"
+            element={<ProtectedWorkspaceProbe onCommit={onProtectedCommit} />}
+          />
         </Route>
       </Routes>
     </MemoryRouter>
@@ -215,6 +224,35 @@ describe('AuthRouteGate publication lifetime', () => {
       }
     );
   }
+
+  it.each([
+    ['/runs/a?tab=provenance', true],
+    ['/runs/a', true],
+    ['/runs/a?tab=diagnostics', true],
+    ['/runs/b?tab=result', false],
+    ['/runs/a?tab=provenance&project=other', false],
+    ['/runs/a?tab=models', false],
+  ] as const)(
+    'preserves the mounted surface only for local run sections (%s)',
+    async (target, local) => {
+      mounted = await withTestQueryClient(
+        <RoutesUnderTest initial="/runs/a?tab=result" target={target} />
+      );
+      await act(async () => {
+        transport.requests[0]!.resolve({});
+      });
+      await act(async () => {
+        transport.requests[1]!.resolve(workspaceResponse('current'));
+      });
+      const surface = mounted.container.querySelector('p')!;
+      expect(surface.textContent).toBe('Protected workspace');
+      await act(async () => {
+        fireEvent.click(mounted!.container.querySelectorAll('a')[1]!);
+      });
+      expect(surface.isConnected).toBe(local);
+      expect(transport.requests).toHaveLength(local ? 2 : 3);
+    }
+  );
 
   it('retains current admission for an identical requested route', async () => {
     mounted = await withTestQueryClient(<RoutesUnderTest target="/canvas" />);
