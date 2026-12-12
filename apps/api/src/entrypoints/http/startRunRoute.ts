@@ -35,7 +35,7 @@ type StartRunRouteDependencies = {
   readonly observability: IObservability;
   readonly telemetry: IStartRunLatencyTelemetry;
   readonly useCase: IStartRunUseCase;
-  readonly binding?: Pick<StartRunRequestBinding, 'resolve' | 'hasRun'>;
+  readonly binding?: Pick<StartRunRequestBinding, 'resolve' | 'observeReceipt'>;
   readonly runIdGenerator?: StartRunRunIdGenerator;
 };
 

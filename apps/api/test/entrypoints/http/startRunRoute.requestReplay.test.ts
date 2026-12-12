@@ -17,7 +17,7 @@ describe('StartRun request replay', () => {
     const resolve = vi.fn();
     const { reply } = await invokeStartRunRoute({
       request,
-      binding: { resolve, hasRun: vi.fn() },
+      binding: { resolve, observeReceipt: vi.fn() },
       authorizer: {
         authorize: vi.fn().mockResolvedValue({ ok: false, reason: 'ACTION_NOT_GRANTED' }),
       },
@@ -30,7 +30,7 @@ describe('StartRun request replay', () => {
     const execute = vi.fn();
     const { reply } = await invokeStartRunRoute({
       request,
-      binding: { resolve: vi.fn().mockResolvedValue(null), hasRun: vi.fn() },
+      binding: { resolve: vi.fn().mockResolvedValue(null), observeReceipt: vi.fn() },
       useCase: { execute },
     });
     expect(reply.statusCode).toBe(409);
@@ -52,10 +52,10 @@ describe('StartRun request replay', () => {
           duplicateOf: 'intent',
         })
       );
-      const hasRun = vi.fn().mockResolvedValue(persisted);
+      const observeReceipt = vi.fn().mockResolvedValue(persisted ? 'found_run' : 'found_intent');
       const { reply } = await invokeStartRunRoute({
         request,
-        binding: { resolve: vi.fn().mockResolvedValue(VALID_GENERATED_RUN_ID), hasRun },
+        binding: { resolve: vi.fn().mockResolvedValue(VALID_GENERATED_RUN_ID), observeReceipt },
         useCase: { execute },
       });
       expect(reply.statusCode).toBe(status);
@@ -63,7 +63,28 @@ describe('StartRun request replay', () => {
         expect.objectContaining({ runId: VALID_GENERATED_RUN_ID }),
         expect.any(Object)
       );
-      expect(hasRun).toHaveBeenCalledWith(expect.any(Object), VALID_GENERATED_RUN_ID);
+      expect(observeReceipt).toHaveBeenCalledWith(expect.any(Object), VALID_GENERATED_RUN_ID);
     }
   );
+
+  it('returns a terminal conflict if the intent expires while resolving the duplicate', async () => {
+    const execute = vi.fn().mockResolvedValue(
+      okResult({
+        kind: 'duplicate',
+        accepted: true,
+        runId: VALID_GENERATED_RUN_ID,
+        duplicateOf: 'intent',
+      })
+    );
+    const { reply } = await invokeStartRunRoute({
+      request,
+      binding: {
+        resolve: vi.fn().mockResolvedValue(VALID_GENERATED_RUN_ID),
+        observeReceipt: vi.fn().mockResolvedValue('expired_intent'),
+      },
+      useCase: { execute },
+    });
+    expect(reply.statusCode).toBe(409);
+    expect(reply.payload).toEqual(httpError('conflict', 'start_run_intent_expired'));
+  });
 });

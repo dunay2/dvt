@@ -35,14 +35,19 @@ The durable binding is immutable and acquired before calling the existing
 StartRun application service. Replays use the same Run ID across processes.
 The existing engine intent and dispatch fence own execution deduplication.
 A duplicate response reports an accepted receipt only when Run metadata
-exists. An intent alone leaves the receipt unavailable and retryable. Every
-replay is subject to current authorization.
+exists. An active intent leaves the receipt unavailable and retryable. A
+persisted `EXPIRED` intent proves that dispatch was never requested. If neither
+a Run nor an active intent takes precedence, a replay of that request returns
+HTTP 409 with reason `start_run_intent_expired`. Every replay is subject to
+current authorization. The receipt probe reads both relations in the authorized
+tenant's PostgreSQL transaction context under the existing row-level policies.
 
 Web retains the pending key for an exact request in tab session storage. An
-accepted receipt clears that key. Ambiguous responses keep the key and permit
-the user to retry the same plan. A later intentional execution after receipt
-uses a fresh key. Clients that omit the optional header keep the current
-uncorrelated command contract.
+accepted receipt or explicit expiration response clears that key. Ambiguous
+responses keep the key and permit the user to retry the same plan. After a
+receipt or expiration, the next intentional execution uses a fresh key.
+Expiration never triggers automatic submission. Clients that omit the optional
+header keep the current uncorrelated command contract.
 
 ```mermaid
 sequenceDiagram
@@ -53,12 +58,21 @@ sequenceDiagram
   Browser->>API: Repeat StartRun + same request key
   API->>Database: Resolve identical binding to A
   API->>Runtime: Reconcile StartRun for A
-  API-->>Browser: Receipt for A
+  alt Run A persisted
+    API-->>Browser: Receipt for A
+  else A has expired before dispatch
+    API-->>Browser: Expiration for A
+    Browser->>Browser: Release key and wait for an explicit new Run
+  else No final outcome
+    API-->>Browser: Receipt pending for A
+  end
 ```
 
 ## Validation
 
 Prove concurrency, rejected key reuse, authorization before binding, stable
 Run ID after a lost response, and two separate executions when the user
-submits twice with different intent keys. Check that replays cannot present
-an active intent as a persisted Run.
+submits twice with different intent keys. Check that replays keep the key for
+an active intent and release it after a terminal expiration. Check that a
+bound expiration never launches another attempt and that a persisted Run takes
+precedence over historical intent rows.

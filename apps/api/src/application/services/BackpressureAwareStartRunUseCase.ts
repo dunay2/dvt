@@ -15,10 +15,15 @@ import {
   type AdmissionTelemetry,
 } from '../ports/AdmissionTelemetry.js';
 import type { AuthorizedCommandExecutionContext } from '../ports/authContract.js';
-import { DUPLICATE_RUN_PROBE_KIND, type DuplicateRunProbe } from '../ports/DuplicateRunProbe.js';
+import {
+  DUPLICATE_RUN_PROBE_KIND,
+  type DuplicateRunMatch,
+  type DuplicateRunProbe,
+} from '../ports/DuplicateRunProbe.js';
 import type { IAdmissionGuard } from '../ports/IAdmissionGuard.js';
 import { ADMISSION_MODE, type AdmissionMode } from '../ports/IAdmissionMode.js';
 import type { IStartRunExecutionCapacityPort } from '../ports/IStartRunExecutionCapacityPort.js';
+import { START_RUN_ENGINE_ERROR_KIND } from '../ports/startRunEngineError.js';
 import type { IStartRunUseCase, StartRunUseCaseResult } from '../ports/startRunUseCasePort.js';
 
 import {
@@ -34,11 +39,6 @@ type DuplicateResult = Extract<
   StartRunResult,
   { readonly kind: typeof START_RUN_RESULT_KIND.duplicate }
 >;
-
-type DuplicateProbeResult = {
-  kind: typeof DUPLICATE_RUN_PROBE_KIND.foundRun | typeof DUPLICATE_RUN_PROBE_KIND.foundIntent;
-  runId: string;
-};
 
 export class BackpressureAwareStartRunUseCase implements IStartRunUseCase {
   public constructor(
@@ -59,6 +59,9 @@ export class BackpressureAwareStartRunUseCase implements IStartRunUseCase {
   ): Promise<StartRunUseCaseResult> {
     const tenantId = context.scope.tenantId.value;
     const duplicate = await this.deps.duplicateProbe.findExisting(tenantId, command.runId);
+    if (duplicate.kind === DUPLICATE_RUN_PROBE_KIND.expiredIntent) {
+      return { ok: false, error: { kind: START_RUN_ENGINE_ERROR_KIND.intentExpired } };
+    }
     if (duplicate.kind !== DUPLICATE_RUN_PROBE_KIND.notFound) {
       return {
         ok: true,
@@ -87,7 +90,7 @@ export class BackpressureAwareStartRunUseCase implements IStartRunUseCase {
   }
 
   private async handleDuplicate(
-    duplicate: DuplicateProbeResult,
+    duplicate: DuplicateRunMatch,
     requestId: string,
     tenantId: string
   ): Promise<DuplicateResult> {

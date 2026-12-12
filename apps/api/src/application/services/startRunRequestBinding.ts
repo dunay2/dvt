@@ -3,7 +3,7 @@ import type { StartRunCommand } from '@dvt/contracts';
 import { jcsCanonicalize, sha256HexUtf8 } from '@dvt/crypto';
 
 import type { AuthorizedCommandExecutionContext } from '../ports/authContract.js';
-import type { DuplicateRunProbe } from '../ports/DuplicateRunProbe.js';
+import type { DuplicateRunProbe, DuplicateRunProbeResult } from '../ports/DuplicateRunProbe.js';
 import type { StartRunRequestIdentityStore } from '../ports/startRunRequestIdentity.js';
 
 export class StartRunRequestBinding {
@@ -31,8 +31,11 @@ export class StartRunRequestBinding {
     });
   }
 
-  async hasRun(context: AuthorizedCommandExecutionContext, runId: string): Promise<boolean> {
+  async observeReceipt(
+    context: AuthorizedCommandExecutionContext,
+    runId: string
+  ): Promise<DuplicateRunProbeResult['kind']> {
     const match = await this.duplicateProbe.findExisting(context.scope.tenantId.value, runId);
-    return match.kind === 'found_run';
+    return match.kind;
   }
 }

@@ -26,6 +26,10 @@ const SELECTED_NODE_MISSING_MESSAGE =
   'Selected nodes are no longer available in the authoritative draft. Refresh the canvas and preview execution plan again.';
 const CYCLE_DETECTED_MESSAGE =
   'Selected closure contains a cycle and cannot be executed. Remove the cycle and preview execution plan again.';
+const START_RUN_EXPIRED_COPY: Record<ApplicationLanguage, string> = {
+  en: 'The attempt expired before it could start. You can run it again.',
+  es: 'El intento caducó antes de arrancar. Puedes volver a ejecutar.',
+};
 
 function asRecord(value: unknown): Record<string, unknown> | null {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -46,6 +50,17 @@ export function isProtectedRuntimeHttpErrorEnvelope(value: unknown): value is Ht
     typeof errorRecord.type === 'string' &&
     typeof errorRecord.reason === 'string'
   );
+}
+
+export function normalizeStartRunExpiration(
+  error: unknown,
+  language: ApplicationLanguage = getApplicationLanguage()
+): Error | null {
+  if (!(error instanceof ApiError) || error.statusCode !== 409) return null;
+  if (!isProtectedRuntimeHttpErrorEnvelope(error.responseBody)) return null;
+  const { type, reason } = error.responseBody.error;
+  if (type !== 'conflict' || reason !== 'start_run_intent_expired') return null;
+  return new Error(START_RUN_EXPIRED_COPY[language], { cause: error });
 }
 
 export function normalizeProtectedRuntimeRejection(

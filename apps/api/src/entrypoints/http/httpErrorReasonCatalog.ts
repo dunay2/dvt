@@ -48,6 +48,7 @@ export const HTTP_ERROR_REASON = Object.freeze({
   invalidStartRunRequestKey: 'invalid_start_run_request_key',
   startRunRequestKeyConflict: 'start_run_request_key_conflict',
   startRunReceiptPending: 'start_run_receipt_pending',
+  startRunIntentExpired: 'start_run_intent_expired',
   missingProjectId: 'missing_project_id',
   missingTenantId: 'missing_tenant_id',
   missingTenantScope: 'missing_tenant_scope',

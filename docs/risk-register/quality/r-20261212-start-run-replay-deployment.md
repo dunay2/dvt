@@ -24,3 +24,10 @@ Pause exposure of the new Web bundle before rolling back the API.
 An uncorrelated client continues to use the previous StartRun contract. A
 keyed request on upgraded instances fails before dispatch when the binding
 store is unavailable.
+
+A server with request binding but an earlier receipt probe can still report an
+expired attempt as pending. The browser keeps the original key on that response.
+Deploy the expiration response with its tenant-scoped PostgreSQL probe before
+expecting the UI to offer a fresh attempt. Check a database role subject to
+row-level security during promotion, since a privileged role can mask a missing
+tenant transaction context.

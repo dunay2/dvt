@@ -79,6 +79,7 @@ export {
 } from './runEventStoreErrors.js';
 export { PostgresRunSnapshotStore } from './PostgresRunSnapshotStore.js';
 export { PostgresStartRunIntentStore } from './PostgresStartRunIntentStore.js';
+export { setTenantContextSql } from './PostgresTenantIsolationPolicy.js';
 export { StartRunIntentSchemaManager } from './StartRunIntentSchemaManager.js';
 export { migratePostgresRuntimeStores } from './migratePostgresRuntimeStores.js';
 export {
