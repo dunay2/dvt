@@ -12,7 +12,8 @@ import {
 } from '../postgres/postgresDataSampleSerialization.js';
 import { postgresFieldTypeNames } from '../postgres/postgresFieldTypeNames.js';
 
-import { admitSql } from './sqlWorksheetStatementPolicy.js';
+import { admitSql, type AdmittedWorksheetSql } from './sqlWorksheetStatementPolicy.js';
+import { unresolvedWorksheetRelation } from './unresolvedWorksheetRelation.js';
 
 type SqlClient = Readonly<{
   connect(): Promise<unknown>;
@@ -61,7 +62,29 @@ export class PostgresWorkspaceSqlExecutor implements IWorkspaceSqlExecutor {
   }
 }
 
-async function executeReadOnly(client: SqlClient, sql: string, limit: number) {
+async function queryWorksheetRows(
+  client: SqlClient,
+  statement: AdmittedWorksheetSql,
+  limit: number
+): ReturnType<SqlClient['query']> {
+  const prefix = 'select * from (\n';
+  const { sql } = statement;
+  try {
+    return await client.query({
+      text: `${prefix}${sql}\n) as dvt_sql_worksheet limit $1`,
+      values: [limit + 1],
+      rowMode: 'array',
+      queryMode: 'extended',
+    });
+  } catch (error) {
+    if (error instanceof DatabaseError && error.code === '42P01') {
+      throw unresolvedWorksheetRelation(statement, Number(error.position) - 1 - prefix.length);
+    }
+    throw error;
+  }
+}
+
+async function executeReadOnly(client: SqlClient, sql: AdmittedWorksheetSql, limit: number) {
   let connected = false;
   let transaction = false;
   try {
@@ -70,12 +93,7 @@ async function executeReadOnly(client: SqlClient, sql: string, limit: number) {
     await client.query('begin transaction read only');
     transaction = true;
     await client.query('set local statement_timeout = 3000');
-    const result = await client.query({
-      text: `select * from (\n${sql.replace(/;\s*$/u, '')}\n) as dvt_sql_worksheet limit $1`,
-      values: [limit + 1],
-      rowMode: 'array',
-      queryMode: 'extended',
-    });
+    const result = await queryWorksheetRows(client, sql, limit);
     const typeNames = await postgresFieldTypeNames(client, result.fields);
     await client.query('commit');
     transaction = false;
@@ -94,6 +112,7 @@ async function executeReadOnly(client: SqlClient, sql: string, limit: number) {
     };
   } catch (error) {
     if (transaction) await client.query('rollback').catch(() => undefined);
+    if (error instanceof WorkspaceSqlQueryError) throw error;
     throw transportFailure(error, connected);
   } finally {
     await client.end().catch(() => undefined);

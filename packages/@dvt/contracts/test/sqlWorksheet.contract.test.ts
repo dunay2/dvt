@@ -107,6 +107,23 @@ describe('independent SQL worksheet contract', () => {
     ).toBe(false);
   });
 
+  it('preserves the unresolved table diagnostic in a failed history entry', () => {
+    const failed = {
+      ...execution(),
+      sql: 'SELECT * FROM orders',
+      status: 'failed',
+      rowCount: 0,
+      truncated: false,
+      columns: [],
+      error: {
+        code: 'undefined_table',
+        message: 'Unresolved relation.',
+        diagnostics: [{ message: 'Check the schema.', startOffset: 14, endOffset: 20 }],
+      },
+    };
+    expect(WorkspaceSqlExecutionSchema.parse(failed)).toEqual(failed);
+  });
+
   it('rejects impossible timing, row counts and mixed result metadata', () => {
     const current = execution();
     expect(WorkspaceSqlExecutionSchema.safeParse({ ...current, durationMs: -1 }).success).toBe(

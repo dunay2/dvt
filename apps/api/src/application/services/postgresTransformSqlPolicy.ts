@@ -8,9 +8,13 @@ import {
   type PostgresTransformSqlValidationResult,
 } from '../ports/postgresTransformSqlValidation.js';
 
+import { somePostgresAstNode } from './postgresSqlParameters.js';
+
 type PostgresParseResult = Readonly<{
   stmts?: readonly Readonly<{
     stmt?: Readonly<Record<string, unknown>>;
+    stmt_location?: number;
+    stmt_len?: number;
   }>[];
 }>;
 
@@ -32,6 +36,28 @@ export async function parsePostgresTransformSqlStructure(
 ): Promise<
   | Extract<PostgresTransformSqlValidationResult, { status: 'invalid' }>
   | Readonly<{ status: 'valid'; canonicalSql: string; ast: PostgresAstNode }>
+> {
+  const result = await parsePostgresSelect(sql);
+  if (result.status === 'invalid') return result;
+  return {
+    status: 'valid',
+    canonicalSql: await deparse(result.parsed as Parameters<typeof deparse>[0]),
+    ast: result.ast,
+  };
+}
+
+export type ParsedPostgresSelect = Readonly<{
+  status: 'valid';
+  parsed: PostgresParseResult;
+  ast: PostgresAstNode;
+  byteOffset: number;
+  byteLength?: number;
+}>;
+
+export async function parsePostgresSelect(
+  sql: string
+): Promise<
+  Extract<PostgresTransformSqlValidationResult, { status: 'invalid' }> | ParsedPostgresSelect
 > {
   if (sql.trim().length === 0) {
     return invalidPolicy(POSTGRES_TRANSFORM_SQL_DIAGNOSTIC_CODE.sqlRequired, 'SQL is required.');
@@ -65,7 +91,8 @@ export async function parsePostgresTransformSqlStructure(
     );
   }
 
-  if (!hasSelectStatement(statements[0]?.stmt)) {
+  const statement = statements[0]!;
+  if (!hasSelectStatement(statement.stmt)) {
     return invalidPolicy(
       POSTGRES_TRANSFORM_SQL_DIAGNOSTIC_CODE.unsupportedStatement,
       'Only SELECT statements are supported.'
@@ -74,30 +101,25 @@ export async function parsePostgresTransformSqlStructure(
 
   return {
     status: 'valid',
-    canonicalSql: await deparse(parsed as Parameters<typeof deparse>[0]),
-    ast: statements[0]!.stmt!,
+    parsed,
+    ast: statement.stmt!,
+    byteOffset: statement.stmt_location ?? 0,
+    ...(statement.stmt_len == null ? {} : { byteLength: statement.stmt_len }),
   };
 }
 
-function hasSelectStatement(statement: Readonly<Record<string, unknown>> | undefined): boolean {
-  if (statement === undefined || !Object.hasOwn(statement, 'SelectStmt')) return false;
-  const pending: unknown[] = [statement];
-  while (pending.length > 0) {
-    const value = pending.pop();
-    if (Array.isArray(value)) pending.push(...value);
-    else if (value != null && typeof value === 'object') {
-      for (const [key, child] of Object.entries(value)) {
-        if (
-          (key.endsWith('Stmt') && key !== 'SelectStmt') ||
-          (key === 'intoClause' && child != null) ||
-          (key === 'lockingClause' && Array.isArray(child) && child.length > 0)
-        )
-          return false;
-        pending.push(child);
-      }
-    }
-  }
-  return true;
+function prohibitedSelectEntry([key, value]: [string, unknown]): boolean {
+  if (key.endsWith('Stmt')) return key !== 'SelectStmt';
+  if (key === 'intoClause') return value != null;
+  if (key !== 'lockingClause') return false;
+  return Array.isArray(value) && value.length > 0;
+}
+
+function hasSelectStatement(statement: PostgresAstNode | undefined): boolean {
+  if (statement == null || !Object.hasOwn(statement, 'SelectStmt')) return false;
+  return !somePostgresAstNode(statement, (node) =>
+    Object.entries(node).some(prohibitedSelectEntry)
+  );
 }
 
 function invalidPolicy(

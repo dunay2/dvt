@@ -19,6 +19,7 @@ const en = {
   editorLoading: 'Preparing SQL editor…',
   connection: 'Connection',
   chooseConnection: 'Choose a connection',
+  useQualifiedSource: 'Use {relation}',
   addConnection: 'Add connection to {environment}',
   draftSaved: 'Draft kept in this tab at {time}',
   openWorksheet: 'Open in SQL worksheet',
@@ -94,6 +95,8 @@ const en = {
     invalid_text_representation:
       'PostgreSQL could not convert a value to the requested type. Check the conversions in the query.',
     query_timeout: 'The SQL query timed out.',
+    undefined_table:
+      'PostgreSQL cannot find a table or alias. Check the schema in FROM or JOIN and the query aliases.',
     query_failed: 'PostgreSQL could not execute the query.',
   } satisfies Record<WorkspaceSqlFailure['code'], string>,
   relationNeedsSelect: 'Add a SELECT to query this relation.',
@@ -124,6 +127,7 @@ const es: SqlWorksheetCopy = {
   editorLoading: 'Preparando editor SQL…',
   connection: 'Conexión',
   chooseConnection: 'Elige una conexión',
+  useQualifiedSource: 'Usar {relation}',
   addConnection: 'Añadir conexión a {environment}',
   draftSaved: 'Borrador guardado en esta pestaña a las {time}',
   openWorksheet: 'Abrir en la hoja SQL',
@@ -200,6 +204,8 @@ const es: SqlWorksheetCopy = {
     invalid_text_representation:
       'PostgreSQL no puede convertir un valor al tipo solicitado. Revisa las conversiones de la consulta.',
     query_timeout: 'La consulta ha superado el tiempo máximo de ejecución.',
+    undefined_table:
+      'PostgreSQL no encuentra una tabla o un alias. Revisa el esquema en FROM o JOIN y los alias de la consulta.',
     query_failed: 'PostgreSQL no ha podido ejecutar la consulta.',
   },
   relationNeedsSelect: 'Añade un SELECT para consultar esta relación.',

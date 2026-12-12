@@ -39,6 +39,20 @@ export type SqlWorksheetEvent =
   | Readonly<{ type: 'request-stop' }>
   | RequestFinished;
 
+export function hasStaleExecution({
+  execution,
+  sql,
+  connectionId,
+  limit,
+}: Omit<SqlWorksheetState, 'insertions'>): boolean {
+  if (execution == null) return false;
+  return [
+    execution.sql !== sql,
+    execution.connectionRef.connectionId !== connectionId,
+    execution.limit !== limit,
+  ].some(Boolean);
+}
+
 export function createSqlWorksheetState(draft?: SqlWorksheetDraftFields): SqlWorksheetState {
   return {
     sql: '',

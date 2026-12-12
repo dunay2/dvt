@@ -19,6 +19,12 @@ function readIdentifier(token: string): string {
   return token.startsWith('"') ? token.slice(1, -1).replaceAll('""', '"') : token.toLowerCase();
 }
 
+const singleIdentifier = new RegExp(`^${identifier}$`, 'u');
+
+export function readSqlWorksheetIdentifier(token: string): string | null {
+  return singleIdentifier.test(token) ? readIdentifier(token) : null;
+}
+
 function fromRelationIdentifiers(
   first: string,
   second: string | undefined

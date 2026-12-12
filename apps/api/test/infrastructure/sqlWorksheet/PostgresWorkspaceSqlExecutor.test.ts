@@ -109,6 +109,7 @@ describe('independent PostgreSQL worksheet transport', () => {
 
   it.each([
     'delete from orders',
+    'select 1\u0000; select 2',
     'select 1; select 2',
     'with changed as (delete from orders returning *) select * from changed',
     'select * into copied_orders from orders',
