@@ -89,14 +89,17 @@ function registerStartRun(
   }: ProtectedRuntimeModule,
   { runtimeAuth, observability }: ProtectedRuntimeRouteDependencies
 ): void {
-  app.post(RUNTIME_ROUTE_PATH.start, { config: { rateLimit } }, async (request, reply) =>
-    startRunRoute(request, reply, {
-      adapterRegistry: startRunTargetAdapterRegistry,
-      ...runtimeAuth,
-      observability,
-      telemetry: startRunTelemetry,
-      useCase: startRunUseCase,
-      ...(startRunRequestBinding === undefined ? {} : { binding: startRunRequestBinding }),
-    })
+  app.post<{ Body: unknown }>(
+    RUNTIME_ROUTE_PATH.start,
+    { config: { rateLimit } },
+    async (request, reply) =>
+      startRunRoute(request, reply, {
+        adapterRegistry: startRunTargetAdapterRegistry,
+        ...runtimeAuth,
+        observability,
+        telemetry: startRunTelemetry,
+        useCase: startRunUseCase,
+        ...(startRunRequestBinding === undefined ? {} : { binding: startRunRequestBinding }),
+      })
   );
 }
