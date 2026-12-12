@@ -13,7 +13,9 @@ function graph(): { nodes: Node[]; edges: Edge[] } {
   };
 }
 
-function measuredCards() {
+type MeasuredCard = Node & { measured: { width: number; height: number } };
+
+function measuredCards(): { nodes: MeasuredCard[]; edges: Edge[] } {
   const links = [
     ['source-a', 'model-a'],
     ['source-b', 'model-a'],
@@ -32,8 +34,6 @@ function measuredCards() {
   const edges = links.map(([source, target]) => ({ id: `${source}-${target}`, source, target }));
   return { nodes, edges };
 }
-
-type MeasuredCard = ReturnType<typeof measuredCards>['nodes'][number];
 
 function intersects(a: MeasuredCard, b: MeasuredCard): boolean {
   return (
