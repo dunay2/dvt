@@ -10,12 +10,18 @@ import type { OperationalDrawerDataSampleTab } from '../../components/shell/oper
 import type { OperationalDrawerTab } from '../../components/shell/operationalDrawerContributionStore';
 import { buildCanvasOperationalDrawerContribution } from './canvasOperationalDrawerContribution';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
+import {
+  isCanvasInspectorScopeCurrent,
+  type CanvasInspectorWorkspaceScope,
+} from '../../stores/canvasInspectorTarget';
 import { resolveCanvasViewCopy } from './canvasCopyCatalog';
+import type { RunSnapshot } from '../../ports/runs';
 
 export type CanvasOperationalDrawerContributionRegistrarProps = Readonly<{
   policy: CanvasOperationalDrawerSurfacePolicy;
   panels: CanvasShellPanels;
   chromeState: CanvasShellChromeState;
+  runSnapshot?: RunSnapshot | null;
   onPreviewExecutionPlan: () => void;
   onReviewPreviewOutput?: () => void;
   onStartRun: () => void;
@@ -32,6 +38,7 @@ export function CanvasOperationalDrawerContributionRegistrar({
   panels,
   policy,
   chromeState,
+  runSnapshot,
   selectionRecoveryCommands,
   dataSampleTabs,
   operationDataTab,
@@ -50,6 +57,9 @@ export function CanvasOperationalDrawerContributionRegistrar({
   const canReview = onReviewPreviewOutput != null;
   // The complete data-only DTO is the semantic key, including optional diagnostics.
   const allowData = policy.tabs.includes('data');
+  const scopedRun = runInCanvasScope(runSnapshot, panels.inspectorAuthoring.workspaceScope);
+  const observedRunId = scopedRun?.runId;
+  const observedRunStatus = scopedRun?.status;
   const readinessKey = JSON.stringify(chromeState.planRunReadiness);
   const readiness = useMemo(
     () => JSON.parse(readinessKey) as PlanRunReadinessReadModel,
@@ -61,6 +71,10 @@ export function CanvasOperationalDrawerContributionRegistrar({
         allowData,
         canPlan: panels.userPermissions.canPlan,
         activeRunId: panels.activeRunId ?? null,
+        observedRun:
+          observedRunId && observedRunStatus
+            ? { runId: observedRunId, status: observedRunStatus }
+            : undefined,
         canPlanGraph: chromeState.canPlanGraph,
         canStartRun: chromeState.canStartRun,
         planRunReadiness: readiness,
@@ -86,6 +100,8 @@ export function CanvasOperationalDrawerContributionRegistrar({
       copy,
       dataSampleTabs,
       panels.activeRunId,
+      observedRunId,
+      observedRunStatus,
       panels.userPermissions.canPlan,
       allowData,
       operationDataTab,
@@ -109,4 +125,17 @@ export function CanvasOperationalDrawerContributionRegistrar({
   );
 
   return null;
+}
+
+function runInCanvasScope(
+  snapshot: RunSnapshot | null | undefined,
+  scope: CanvasInspectorWorkspaceScope | undefined
+): RunSnapshot | undefined {
+  if (snapshot == null || scope == null) return undefined;
+  const { tenantId, projectId, environment } = snapshot;
+  if (!tenantId) return undefined;
+  if (!projectId) return undefined;
+  if (!environment) return undefined;
+  const runScope = { tenantId, projectId, environmentId: environment };
+  return isCanvasInspectorScopeCurrent(runScope, scope) ? snapshot : undefined;
 }
