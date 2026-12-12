@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { parseExecutionSelection } from '@dvt/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { StartRunInput } from '../../ports/runs';
@@ -23,7 +24,7 @@ const request: StartRunInput = {
     environmentId: 'env-1',
     targetAdapter: 'temporal',
   },
-  selection: { mode: 'explicit', nodeIds: ['model_a'] },
+  selection: parseExecutionSelection({ mode: 'explicit', nodeIds: ['model_a'] }),
 };
 
 function failedThenAccepted(
@@ -31,7 +32,13 @@ function failedThenAccepted(
   type: string,
   reason: string
 ): { client: ApiClient; postedKeys: () => (string | null)[] } {
-  const postJson = vi.fn<ApiClient['postJson']>();
+  const client: ApiClient = {
+    baseUrl: 'http://localhost:3000',
+    getJson: vi.fn(),
+    requestRaw: vi.fn(),
+    postJson: vi.fn(),
+  };
+  const postJson = vi.mocked(client.postJson);
   postJson.mockRejectedValueOnce(
     new ApiError({
       statusCode,
@@ -43,7 +50,7 @@ function failedThenAccepted(
   );
   postJson.mockResolvedValue({ runId: 'run_next', accepted: true });
   return {
-    client: { baseUrl: 'http://localhost:3000', getJson: vi.fn(), requestRaw: vi.fn(), postJson },
+    client,
     postedKeys: () =>
       postJson.mock.calls.map(([, , options]) =>
         new Headers(options?.headers).get('Idempotency-Key')
