@@ -53,6 +53,11 @@
     color: var(--text-strong);
   }
 }
+.linkInteractive:global(.pending) {
+  color: var(--text-strong);
+  background: var(--surface-elevated);
+  cursor: progress;
+}
 .linkInteractive:focus-visible {
   outline: var(--focus-ring-width) solid var(--focus-ring);
   outline-offset: var(--focus-ring-offset);

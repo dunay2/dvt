@@ -7,10 +7,11 @@ import {
   type ComponentType,
   type ReactNode,
 } from 'react';
-import { Navigate, createBrowserRouter, type RouteObject } from 'react-router';
+import { Navigate, createBrowserRouter, matchRoutes, type RouteObject } from 'react-router';
 
 import AppRouteErrorBoundary from './AppRouteErrorBoundary';
-import AuthRouteGate from './bootstrap/AuthRouteGate';
+import { protectedNavigation, RoutedAuthGate, SessionChecking } from './bootstrap/AuthRouteGate';
+import { createDeferredView, DeferredViewLoading, prepareView } from './plugins/createDeferredView';
 import { completeBootstrapScreen, setBootstrapStepStatus } from './bootstrap/appBootstrapScreen';
 import StaticRouteBootstrapBoundary from './bootstrap/StaticRouteBootstrapBoundary';
 import {
@@ -32,19 +33,11 @@ import SqlView from './views/SqlView';
 
 const SemanticWorkbenchLab = lazy(() => import('./labs/SemanticWorkbenchLab'));
 const RelationalCompositionLab = lazy(() => import('./labs/RelationalCompositionLab'));
-const ProjectsView = lazy(() => import('./views/projects/ProjectsView'));
-const LocalDataView = lazy(() => import('./views/localData/LocalDataView'));
+const ProjectsView = createDeferredView(() => import('./views/projects/ProjectsView'));
+const LocalDataView = createDeferredView(() => import('./views/localData/LocalDataView'));
 
 function normalizeChildPath(path: string): string {
   return path.startsWith('/') ? path.slice(1) : path;
-}
-
-function PluginRouteFallback() {
-  return createElement(
-    'div',
-    { className: 'flex h-full items-center justify-center bg-slate-950 text-sm text-slate-300' },
-    'Loading view...'
-  );
 }
 
 function PluginAvailabilityGuard({
@@ -57,7 +50,7 @@ function PluginAvailabilityGuard({
 
   if (!enabledPluginIds.has(pluginId)) {
     if (capabilityProbePending) {
-      return createElement(PluginRouteFallback);
+      return createElement(DeferredViewLoading);
     }
 
     return createElement(Navigate, {
@@ -148,7 +141,7 @@ function createPluginRoute(
 ): RouteObject['element'] {
   return createElement(
     Suspense,
-    { fallback: createElement(PluginRouteFallback) },
+    { fallback: createElement(DeferredViewLoading) },
     createElement(PluginAvailabilityGuard, {
       pluginId,
       children: withRouteBootstrapBoundary(routeId, routeHandle, createElement(component)),
@@ -156,7 +149,9 @@ function createPluginRoute(
   );
 }
 
-function createStaticShellRoutes(pluginRoutePaths: ReadonlySet<string | undefined>): RouteObject[] {
+type Destination = RouteObject & { view: ComponentType };
+
+function createStaticShellRoutes(pluginRoutePaths: ReadonlySet<string | undefined>): Destination[] {
   return [
     {
       id: 'shell.projects',
@@ -190,21 +185,21 @@ function createStaticShellRoutes(pluginRoutePaths: ReadonlySet<string | undefine
     },
   ]
     .filter((route) => !pluginRoutePaths.has(route.path))
-    .map<RouteObject>((route) => ({
+    .map<Destination>((route) => ({
       id: route.id,
       path: route.path,
       handle: route.routeHandle,
+      view: route.component,
       element: createElement(
         Suspense,
-        { fallback: createElement(PluginRouteFallback) },
+        { fallback: createElement(DeferredViewLoading) },
         withRouteBootstrapBoundary(route.id, route.routeHandle, createElement(route.component))
       ),
     }));
 }
 
-export function createAppRoutes(): RouteObject[] {
-  const routeViews = getRouteViews();
-  const pluginRoutes = routeViews.map<RouteObject>((view) => {
+function workspaceDestinations(): Destination[] {
+  const pluginRoutes = getRouteViews().map<Destination>((view) => {
     const routeHandle = requireViewRouteHandle(view);
     return {
       id: view.id,
@@ -212,15 +207,25 @@ export function createAppRoutes(): RouteObject[] {
       element: createPluginRoute(view.id, view.pluginId, view.component, routeHandle),
       errorElement: createElement(AppRouteErrorBoundary),
       handle: routeHandle,
+      view: view.component,
     };
   });
   const pluginRoutePaths = new Set(pluginRoutes.map((route) => route.path).filter(Boolean));
-  const shellRoutes = createStaticShellRoutes(pluginRoutePaths);
+  return [...pluginRoutes, ...createStaticShellRoutes(pluginRoutePaths)];
+}
 
+export function createAppRoutes(): RouteObject[] {
+  const destinations = workspaceDestinations();
+  const navigation = protectedNavigation((url) => {
+    const target = matchRoutes(destinations, url.pathname)?.at(-1);
+    return target && prepareView(target.route.view);
+  });
   return [
     {
       path: '/',
-      element: createElement(AuthRouteGate, { children: createElement(Root) }),
+      ...navigation,
+      hydrateFallbackElement: createElement(SessionChecking),
+      element: createElement(RoutedAuthGate, { children: createElement(Root) }),
       errorElement: createElement(AppRouteErrorBoundary),
       children: [
         {
@@ -233,8 +238,7 @@ export function createAppRoutes(): RouteObject[] {
           },
           element: createElement(DefaultCoreRouteRedirect),
         },
-        ...pluginRoutes,
-        ...shellRoutes,
+        ...destinations,
       ],
     },
     {
@@ -249,7 +253,7 @@ export function createAppRoutes(): RouteObject[] {
       element: createElement(PublicRouteBootstrapBoundary, {
         children: createElement(
           Suspense,
-          { fallback: createElement(PluginRouteFallback) },
+          { fallback: createElement(DeferredViewLoading) },
           createElement(SemanticWorkbenchLab)
         ),
       }),
@@ -260,7 +264,7 @@ export function createAppRoutes(): RouteObject[] {
       element: createElement(PublicRouteBootstrapBoundary, {
         children: createElement(
           Suspense,
-          { fallback: createElement(PluginRouteFallback) },
+          { fallback: createElement(DeferredViewLoading) },
           createElement(RelationalCompositionLab)
         ),
       }),

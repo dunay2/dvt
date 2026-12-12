@@ -75,11 +75,11 @@ function projectPermissionsFromSession(session: SessionResponse): UserPermission
 
 export async function resolveProtectedRouteSessionContext(
   apiClient: Pick<ApiClient, 'getJson'>,
-  options: Readonly<{ signal?: AbortSignal }> = {}
+  options: Readonly<{ signal?: AbortSignal; ready?: Promise<void> }> = {}
 ): Promise<SessionContextPublication> {
   const publication = beginSessionContextPublication(options.signal);
   try {
-    const requestInit = { ...options, includeSessionHeaders: false };
+    const requestInit = { signal: options.signal, includeSessionHeaders: false };
     const session = await apiClient.getJson<SessionResponse>('/session', requestInit);
     publication.assertCurrent();
 
@@ -88,6 +88,11 @@ export async function resolveProtectedRouteSessionContext(
     );
     publication.assertCurrent();
 
+    // Keep a pending navigation from projecting the new scope into the outgoing view.
+    if (options.ready) {
+      await options.ready;
+      publication.assertCurrent();
+    }
     const currentScope = useSessionStore.getState();
     const selection = currentScope.workspaceScopePreference ?? currentScope;
     const selectedWorkspaceContext = resolveRouteWorkspaceContext(selection, workspaceContext);

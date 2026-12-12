@@ -314,7 +314,10 @@ describe('deferred route bootstrap composition', () => {
 
   function expectBootstrapStylesheetError(): void {
     expect(screen.dataset.state).toBe('error');
-    expect(screen.querySelector('#app-loading-message')?.textContent).toBe(cssFailureMessage);
+    expect(screen.querySelector('#app-loading-message')?.textContent).toBe(
+      'An unexpected startup error occurred.'
+    );
+    expect(screen.querySelector('#app-loading-detail')?.textContent).toContain(cssFailureMessage);
     expect(screen.querySelector('[data-bootstrap-step="route"]')?.getAttribute('data-status')).toBe(
       'error'
     );
@@ -412,11 +415,19 @@ describe('deferred route bootstrap composition', () => {
     await mountDeferredRoute(pendingModule, '/plugins');
     await waitFor(() => expect(document.getElementById('app-loading-screen')).toBeNull());
 
+    const source = mounted!.container.querySelector(
+      '[data-slot="app-shell-outlet"]'
+    )!.firstElementChild;
+    expect(source).not.toBeNull();
+    let navigation: Promise<void> | undefined;
     await act(async () => {
-      await router?.navigate('/runs/bootstrap-proof');
+      navigation = router!.navigate('/runs/bootstrap-proof');
     });
-    await waitForModuleLoading();
+    expect(router!.state.location.pathname).toBe('/plugins');
+    expect(source!.isConnected).toBe(true);
+    expect(mounted!.container.textContent).not.toContain('Checking session');
     await rejectModuleStylesheet(pendingModule);
+    await act(async () => navigation);
 
     await waitFor(() => {
       expect(
