@@ -229,6 +229,28 @@ describe.skipIf(adminUrl === undefined)('Model SQL source native PostgreSQL equi
     }
   });
 
+  it('counts unique non-NULL aggregate inputs before and after the editable SQL round trip', async () => {
+    await client!.query(`
+      TRUNCATE physical.revenue;
+      INSERT INTO physical.revenue VALUES
+        (1, '01', 10), (1, '02', 10), (1, '03', 20), (1, '04', NULL),
+        (2, '01', NULL), (2, '02', NULL), (3, '01', 5);
+    `);
+    const sql = `SELECT customer_id, COUNT(*) AS lineas, COUNT(DISTINCT net_cents) AS valores,
+      COUNT(DISTINCT net_cents) FILTER (WHERE day_key <> '03') AS filtrados
+      FROM revenue GROUP BY customer_id ORDER BY customer_id`;
+    for (const { sql: projected } of await physicalRoundTrip(context, { sql })) {
+      expect((await comparePostgresSql(client!, sql, projected, true)).equivalent).toBe(true);
+      const { fields, rows } = await client!.query(projected);
+      expect(fields.map(({ dataTypeID }) => dataTypeID)).toEqual([23, 20, 20, 20]);
+      expect(rows).toEqual([
+        { customer_id: 1, lineas: '4', valores: '2', filtrados: '1' },
+        { customer_id: 2, lineas: '2', valores: '0', filtrados: '0' },
+        { customer_id: 3, lineas: '1', valores: '1', filtrados: '1' },
+      ]);
+    }
+  });
+
   it.each([
     ['2 PRECEDING', '3'],
     ['UNBOUNDED PRECEDING', '4'],

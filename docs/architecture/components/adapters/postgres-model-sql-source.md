@@ -262,6 +262,9 @@ bound on a ranking result. See [#4156](https://github.com/dunay2/dvt/issues/4156
 
 Grouped and global `COUNT(*)` and `COUNT(field)` use the canonical `count`
 aggregate with zero or one argument respectively and a required `i64` result.
+`COUNT(DISTINCT field)` uses the same one-argument aggregate with
+`DISTINCT` invocation. PostgreSQL ignores NULL and counts each remaining
+value once. The result remains a required bigint in both projections.
 `FILTER (WHERE predicate)` binds in the aggregate input scope and is carried
 by the individual Substrait measure. PostgreSQL projection keeps the filter on
 that measure, preserving the groups and the null behavior of `COUNT` and `SUM`.
