@@ -7,7 +7,7 @@ import type {
 } from '../../application/ports/localDataPlane.js';
 
 import { readCommittedRelation } from './duckDbCommittedGenerations.js';
-import { validateGenerationBatch } from './duckDbGenerationProfile.js';
+import { validateGenerationStoredRows } from './duckDbGenerationProfile.js';
 
 const PAGE_TIMEOUT_MS = 5000;
 
@@ -44,13 +44,8 @@ async function selectPage(
     [page.limit, page.offset]
   );
   signal.throwIfAborted();
-  const rows = result.getRows();
-  const generation = stored.manifest;
   return {
-    generation,
-    rows:
-      rows.length === 0
-        ? []
-        : validateGenerationBatch(generation.request.schema.columns, rows).rows,
+    generation: stored.manifest,
+    rows: validateGenerationStoredRows(stored.manifest.request.schema.columns, result.getRows()),
   };
 }

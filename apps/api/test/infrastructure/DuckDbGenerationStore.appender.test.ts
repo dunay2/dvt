@@ -197,6 +197,25 @@ if (process.platform === 'win32') {
   });
 } else
   describe('native bounded DataChunk append', () => {
+    it('reads one ordered page spanning two valid capture batches larger than 1 MiB together', async () => {
+      const stage = await begin();
+      const text = 'ñ'.repeat(15000);
+      const data = Array.from({ length: 50 }, (_, index) => [BigInt(index), text, true]);
+
+      await assert.rejects(store.append(stage.captureId, data), /INVALID_BATCH/u);
+      await store.append(stage.captureId, data.slice(25));
+      await store.append(stage.captureId, data.slice(0, 25));
+      const ready = manifest(stage, data.length, data.length * (Buffer.byteLength(text) + 9));
+      await store.promote(ready);
+
+      const page = await store.readPage({
+        localDatasetId: stage.localDatasetId,
+        generationId: stage.generationId,
+        offset: 0,
+        limit: 50,
+      });
+      assert.deepEqual(page, { generation: ready, rows: data });
+    });
     it('writes 1024 PostgreSQL text fixture rows through one actual chunk, without per-row SQL', async () => {
       const stage = await begin();
       const raw = Array.from({ length: 1024 }, (_, i) => [
