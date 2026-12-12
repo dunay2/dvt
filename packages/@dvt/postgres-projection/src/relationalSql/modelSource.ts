@@ -89,7 +89,17 @@ function sourceOperation(
   const ordinals = entry.fields
     .filter((field) => denied.has(field.fieldId))
     .map((field) => field.outputOrdinal);
-  return sourceFetch(entry, relationSql(document.plan, entry, inputs, fields, new Set(ordinals)));
+  return sourceFetch(
+    entry,
+    relationSql({
+      plan: document.plan,
+      entry,
+      inputs,
+      fields,
+      unavailableOutputOrdinals: new Set(ordinals),
+      purpose: 'editable',
+    })
+  );
 }
 
 function logicalModelSelect(

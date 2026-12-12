@@ -15,6 +15,7 @@ export type ExpressionScope = Readonly<{
   plan: Plan;
   fields: readonly SchemaField[];
   columns: readonly PostgresAstNode[];
+  purpose?: 'editable' | undefined;
 }>;
 export const columnName = (ordinal: number): string => `c${ordinal}`;
 export function unsupported(message: string): never {

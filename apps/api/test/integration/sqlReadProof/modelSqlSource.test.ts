@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import {
   compileModelSqlSource,
   projectSubstraitToPostgresSql,
+  resolvePostgresFieldType,
   type ModelSqlSourceContext,
 } from '@dvt/postgres-projection';
 import { Client } from 'pg';
@@ -228,7 +229,10 @@ describe.skipIf(adminUrl === undefined)('Model SQL source native PostgreSQL equi
     }
   });
 
-  it('keeps distinct moving frames in two UNION branches and through a CTE', async () => {
+  it.each([
+    ['2 PRECEDING', '3'],
+    ['UNBOUNDED PRECEDING', '4'],
+  ])('keeps a %s frame through UNION and a CTE', async (lowerBound, lastFrameSize) => {
     await client!.query(`
       TRUNCATE physical.revenue;
       INSERT INTO physical.revenue VALUES
@@ -239,7 +243,7 @@ describe.skipIf(adminUrl === undefined)('Model SQL source native PostgreSQL equi
       (SELECT customer_id, day_key,
         SUM(net_cents) OVER w AS moving_sum, COUNT(*) OVER w AS frame_rows
        FROM revenue WINDOW w AS (PARTITION BY customer_id ORDER BY day_key
-         ROWS BETWEEN 2 PRECEDING AND CURRENT ROW))
+         ROWS BETWEEN ${lowerBound} AND CURRENT ROW))
       UNION ALL
       (SELECT customer_id, day_key,
         SUM(net_cents) OVER w, COUNT(*) OVER w
@@ -262,7 +266,7 @@ describe.skipIf(adminUrl === undefined)('Model SQL source native PostgreSQL equi
         ['1', '1'],
         ['9223372036854775808', '3'],
         ['2', '1'],
-        ['9223372036854775810', '3'],
+        ['9223372036854775810', lastFrameSize],
         [null, '1'],
         [null, '1'],
         ['3', '1'],
@@ -274,6 +278,7 @@ describe.skipIf(adminUrl === undefined)('Model SQL source native PostgreSQL equi
   it.each([
     'ROWS BETWEEN 2 PRECEDING AND CURRENT ROW EXCLUDE CURRENT ROW',
     'ROWS BETWEEN 2 PRECEDING AND 1 FOLLOWING',
+    'ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING',
     'ROWS BETWEEN customer_id PRECEDING AND CURRENT ROW',
     'RANGE BETWEEN 2 PRECEDING AND CURRENT ROW',
     'GROUPS BETWEEN 2 PRECEDING AND CURRENT ROW',
@@ -284,6 +289,41 @@ describe.skipIf(adminUrl === undefined)('Model SQL source native PostgreSQL equi
     expect(parsed.status).toBe('valid');
     if (parsed.status !== 'valid') throw new Error('Expected PostgreSQL syntax.');
     expect(() => compileModelSqlSource(parsed.ast, context)).toThrow();
+  });
+
+  it('checks decimal38 window overflow before returning a PostgreSQL result', async () => {
+    await client!.query(`
+      CREATE TABLE physical.wide_window_input (id integer NOT NULL, amount numeric(38,0));
+      INSERT INTO physical.wide_window_input VALUES
+        (1, 99999999999999999999999999999999999999), (2, 1);
+    `);
+    const sql = `SELECT SUM(amount) OVER (
+      ORDER BY id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+    ) AS total FROM physical.wide_window_input ORDER BY id`;
+    const input = {
+      nodeId: 'wide-window-input',
+      sqlName: 'wide_window_input',
+      columns: [
+        { id: 'id', name: 'id', type: resolvePostgresFieldType('integer', false) },
+        { id: 'amount', name: 'amount', type: resolvePostgresFieldType('numeric(38,0)', true) },
+      ],
+      source: {
+        names: ['physical', 'wide_window_input'],
+        sourceRef: {
+          schemaVersion: 'connected-source-ref.v1' as const,
+          connectionRef: {
+            schemaVersion: 'connection-ref.v1' as const,
+            connectionId: 'source-oracle',
+            provider: 'postgres' as const,
+          },
+          sourceObjectId: 'relation/proof/physical/wide_window_input',
+        },
+      },
+    };
+    const projections = await physicalRoundTrip({ inputs: [input] }, { sql });
+    for (const projection of projections) {
+      await expect(client!.query(projection.sql)).rejects.toMatchObject({ code: '22003' });
+    }
   });
 
   it('compiles and reopens the monthly CTE, decimal sum, LAG and difference', async () => {

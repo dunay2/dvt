@@ -239,9 +239,14 @@ Admitted `ROW_NUMBER`, `RANK`, `DENSE_RANK` and `LAG(field)` targets use standar
 Substrait window identities with the PostgreSQL default frame. Their `OVER`
 clauses bind direct input fields for partitioning and ordering before the
 query's final sort or fetch. An ordered `COUNT(*)` or decimal `SUM` can use
-`ROWS BETWEEN n PRECEDING AND CURRENT ROW` with a nonnegative `int4` constant.
-The lower bound carries a typed Substrait offset expression. `SUM(bigint)` uses
-the canonical decimal argument and result of grouped `SUM(bigint)`. Inline and
+`ROWS BETWEEN n PRECEDING AND CURRENT ROW` with a nonnegative `int4` constant,
+or `ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW` for a cumulative frame.
+The lower bound carries a typed Substrait offset expression or native
+`Unbounded`; the upper bound remains `CurrentRow`. `SUM(bigint)` uses
+the canonical decimal argument and result of grouped `SUM(bigint)`. Window
+`SUM` also accepts an admitted scale-zero `decimal(38)` operand, such as a
+grouped subtotal. Its executable result checks the canonical precision and
+retains PostgreSQL's native `numeric` output descriptor. Inline and
 named windows have the same canonical representation. Each SELECT owns its
 window bindings, including inside a CTE and on each side of a set operation.
 See [#4155](https://github.com/dunay2/dvt/issues/4155).

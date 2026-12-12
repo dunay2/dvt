@@ -102,12 +102,12 @@ export function projectSubstraitToPostgresAst(
       id,
       entry.binding.producerRef != null
         ? producerReadSql(entry, producers.get(id)!, analysis.schemas.get(id)!)
-        : relationSql(
-            document.plan,
+        : relationSql({
+            plan: document.plan,
             entry,
-            entry.inputs.map((input) => rendered.get(input)!),
-            analysis.schemas.get(id)!
-          )
+            inputs: entry.inputs.map((input) => rendered.get(input)!),
+            fields: analysis.schemas.get(id)!,
+          })
     );
   }
   return projectSqlResult(

@@ -55,3 +55,9 @@ profile mismatch diagnostic and reverify the admitted SQL with PostgreSQL.
 The [0.110.0 evidence](../evidence/ED-20261211-substrait-0-110-profile.md) records
 the producer, consumer and fixture checks. Verify the shared relation
 reader's ADR-0064 reference with `pnpm traceability:adr0` before promotion.
+
+An unbounded lower `ROWS` frame must retain the current row as its upper
+bound. PostgreSQL's default `RANGE` frame can include additional peers,
+and an unbounded upper bound can include later rows. The
+[cumulative frame evidence](../evidence/ED-20261212-cumulative-postgres-rows.md)
+checks exact numeric results, partition boundaries, and ordered row parity.
