@@ -239,6 +239,7 @@ export default function CanvasShell({
             policy={layout.surfaceStrategy.operationalDrawer}
             panels={panels}
             chromeState={chromeState}
+            runSnapshot={runSnapshot}
             onPreviewExecutionPlan={chromeCommands.onPreviewExecutionPlan}
             onReviewPreviewOutput={() => {
               model.setActive(false);

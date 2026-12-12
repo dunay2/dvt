@@ -1,5 +1,9 @@
 /** Public authoring -> immutable PlanRef -> one explicit PostgreSQL Sink -> rendered rows. */
-import { WorkspaceGraphAuthoringDraftSchema, type WorkspaceGraphDraftScope } from '@dvt/contracts';
+import {
+  WorkspaceGraphAuthoringDraftSchema,
+  type DvtPostgresPublicationEvidence,
+  type WorkspaceGraphDraftScope,
+} from '@dvt/contracts';
 
 import {
   clickCanvasAddCatalogAction,
@@ -83,15 +87,35 @@ describe('Explicit PostgreSQL Sink live', () => {
       expect(evidence.publication.nodeId).to.equal(sinkId);
       expect(evidence.publication.outcome).to.equal('created');
       loadPublicationRows(evidence.publication.token, publicationRows);
-      cy.contains('[data-slot="run-detail-tabs"] [role="tab"]', /^Summary$/).click();
-      cy.get(`a[href="/canvas?runId=${encodeURIComponent(runId)}"]`).click();
-      cy.get(`.react-flow__node[data-id="${sinkId}"]`, { timeout: 30_000 })
-        .contains('[data-slot="graph-node-operational-metric"]', 'Rows')
-        .find('[data-slot="graph-node-metric-hotspot"]')
-        .should('have.text', String(evidence.rowsWritten));
+      assertPublicationReturn(runId, sinkId, evidence);
     });
   });
 });
+
+function assertPublicationReturn(
+  runId: string,
+  sinkId: string,
+  evidence: DvtPostgresPublicationEvidence
+): void {
+  const target = `${evidence.target.schema}.${evidence.target.relation}`;
+  cy.contains('[data-slot="run-detail-tabs"] [role="tab"]', /^Summary$/).click();
+  cy.get('[data-slot="run-itinerary-card"]')
+    .should('contain.text', 'pcv1.customers')
+    .and('contain.text', 'pcv1.orders')
+    .and('contain.text', target);
+  cy.get(`a[href="/canvas?runId=${encodeURIComponent(runId)}"]`).click();
+  cy.get(`.react-flow__node[data-id="${sinkId}"]`, { timeout: 30_000 })
+    .contains('[data-slot="graph-node-operational-metric"]', 'Rows')
+    .find('[data-slot="graph-node-metric-hotspot"]')
+    .should('have.text', String(evidence.rowsWritten));
+  cy.get('[data-slot="shell-run-status-indicator"]')
+    .should('have.attr', 'aria-label')
+    .and('contain', `Completed ${runId}`);
+  cy.get(`a[href="/runs/${encodeURIComponent(runId)}?tab=result"]`)
+    .should('contain.text', 'Completed')
+    .click();
+  cy.get('[data-slot="run-dvt-publication-target"]').should('have.text', target);
+}
 
 function assertSavedSink(
   scope: WorkspaceGraphDraftScope,
@@ -143,6 +167,10 @@ function makeModelEphemeral(
   openWorkbenchProperties(modelId);
   cy.get('select[name="dvt-transform-materialization"]').select('table');
   cy.get('select[name="dvt-transform-result-connection"]').select(connectionId);
+  cy.get('[data-slot="dvt-transform-result-target"] [role="alert"]')
+    .should('contain.text', 'Schema is required.')
+    .and('contain.text', 'Table is required.');
+  cy.contains('[data-slot="canvas-node-workbench-panel"] button', /^Apply$/).should('be.disabled');
   cy.get('input[name="dvt-transform-result-schema"]').clear().type(schema);
   cy.get('input[name="dvt-transform-result-relation"]').clear().type(relation);
   cy.contains('[data-slot="canvas-node-workbench-panel"] button', /^Apply$/).click();

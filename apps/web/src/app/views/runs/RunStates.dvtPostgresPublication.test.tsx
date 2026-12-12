@@ -24,6 +24,16 @@ describe('RunStates DVT PostgreSQL publication evidence', () => {
     harness.cleanup();
   });
 
+  it('shows the recorded PostgreSQL target in the summary even without a retained plan', async () => {
+    await harness.render(
+      <RunWorkspaceState workspace={buildWorkspace({ snapshot: createRunPublicationSnapshot() })} />
+    );
+
+    expect(
+      harness.container.querySelector('[data-slot="run-itinerary-card"]')?.textContent
+    ).toContain('dvt.orders_result');
+  });
+
   it('shows the immutable publication identity on the completed run result tab', async () => {
     const planSha = 'a'.repeat(64);
     const publicationToken = 'f'.repeat(64);

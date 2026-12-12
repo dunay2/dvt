@@ -11,6 +11,28 @@ import { buildCanvasOperationalDrawerContribution } from './canvasOperationalDra
 import { resolveCanvasViewCopy } from './canvasCopyCatalog';
 
 describe('buildCanvasOperationalDrawerContribution', () => {
+  it.each([
+    ['completed', null, 'ready'],
+    ['failed', null, 'ready'],
+    ['cancelled', null, 'ready'],
+    ['running', 'run-42', 'active'],
+    ['pending', 'run-42', 'active'],
+  ] as const)('uses the observed %s status for Run admission', (status, activeRunId, posture) => {
+    const observedRun = { runId: 'run-42', status };
+    const { runs } = buildCanvasOperationalDrawerContribution({
+      allowData: false,
+      canPlan: true,
+      activeRunId: 'run-42',
+      observedRun,
+      canPlanGraph: true,
+      canStartRun: true,
+      planRunReadiness: buildPlanRunReadiness(),
+      onPreviewExecutionPlan: vi.fn(),
+      onStartRun: vi.fn(),
+    });
+    expect(runs).toMatchObject({ activeRunId, observedRun, status: posture });
+  });
+
   it('keeps SQL, History and Metrics alongside the current Data tab', () => {
     const props = buildCanvasShellProps();
     const operationDataTab: OperationalDrawerTab = {

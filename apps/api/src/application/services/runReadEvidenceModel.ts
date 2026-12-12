@@ -6,12 +6,14 @@ import {
   TransformationExecutorSchema,
   type EventEnvelope,
   type MaterializationEvidence,
+  type PlanPreviewSummary,
   type PlanRecord,
   type WorkflowSnapshot,
 } from '@dvt/contracts';
 
 import type { RunModelSelection } from '../ports/runtime.js';
 
+import { projectDvtPostgresPlanSummary } from './postgres/projectDvtPostgresPlanSummary.js';
 import { deriveDvtPostgresPublicationEvidence } from './runDvtPostgresPublicationEvidence.js';
 import { projectRunModelSelection } from './runModelSelection.js';
 
@@ -27,6 +29,7 @@ interface RunGitArtifactRef {
 
 export interface RunReadEvidenceModel {
   readonly modelSelection?: RunModelSelection;
+  readonly planSummary?: PlanPreviewSummary;
   readonly executor?: TransformationExecutor;
   readonly currentStepId?: string;
   readonly failedStepId?: string;
@@ -141,6 +144,7 @@ export function deriveRunReadEvidenceModel(args: {
 
   return projectDefinedRunEvidence({
     modelSelection,
+    planSummary: plan === undefined ? undefined : projectDvtPostgresPlanSummary(plan),
     executor,
     currentStepId,
     failedStepId,

@@ -199,6 +199,9 @@ describe('Runs domain boundary', () => {
       'views/runs/RunDetailStateViews.tsx',
       'views/runs/RunStates.tsx',
       'views/runs/RunWorkspaceStateView.tsx',
+      'views/runs/RunItineraryCard.tsx',
+      'views/runs/RunDiagnosticsTab.tsx',
+      'views/runs/RunProvenancePanels.tsx',
     ]) {
       const source = readAppSource(modulePath);
       expect(
@@ -235,8 +238,10 @@ describe('Runs domain boundary', () => {
     );
 
     const apiServiceSource = readAppSource('services/runs/runsService.api.ts');
-    expect(apiServiceSource).toContain('apiClient.postJson<');
-    expect(apiServiceSource).toContain("'/runs/start'");
+    const startRunSource = readAppSource('services/runs/startRunRequest.ts');
+    expect(apiServiceSource).toContain('startRun: postStartRun.bind(undefined, apiClient)');
+    expect(startRunSource).toContain('apiClient.postJson<');
+    expect(startRunSource).toContain("'/runs/start'");
     expect(apiServiceSource).toContain('apiClient.getJson<');
     expect(apiServiceSource).toContain('`/runs?');
     expect(apiServiceSource).toContain('`/runs/${runId}?');
@@ -244,10 +249,10 @@ describe('Runs domain boundary', () => {
   });
 
   it('guards platform-owned start-run identity with executable service coverage', () => {
-    const apiServiceSource = readAppSource('services/runs/runsService.api.ts');
-    expect(apiServiceSource).toContain('candidate.runId');
-    expect(apiServiceSource).not.toContain('clientRunId');
-    expect(apiServiceSource).not.toContain('client_run_id');
+    const startRunSource = readAppSource('services/runs/startRunRequest.ts');
+    expect(startRunSource).toContain('readReceiptText(runId,');
+    expect(startRunSource).not.toContain('clientRunId');
+    expect(startRunSource).not.toContain('client_run_id');
 
     const serviceTestSource = readAppSource('services/runs/runsService.test.ts');
     expect(serviceTestSource).toContain('does not send client-authored run identity for startRun');
@@ -340,8 +345,10 @@ describe('Runs domain boundary', () => {
     expect(xtermConsoleSource).toContain('@xterm/xterm');
     expect(xtermConsoleSource).toContain('disableStdin: true');
 
-    expect(workspaceSource).toContain('RunEventTimelineTable');
-    expect(workspaceSource).not.toContain('RunTimelineEventCard');
+    expect(workspaceSource).toContain('RunDiagnosticsTab');
+    const diagnosticsSource = readAppSource('views/runs/RunDiagnosticsTab.tsx');
+    expect(diagnosticsSource).toContain('RunEventTimelineTable');
+    expect(diagnosticsSource).not.toContain('RunTimelineEventCard');
     expect(timelineTableSource).toContain('useReactTable');
     expect(timelineTableSource).toContain('buildRunEventTableRows');
     expect(timelineTableSource).toContain('getRowId: (row) => row.eventId');

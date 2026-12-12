@@ -178,6 +178,24 @@ describe('Transform result destination metadata', () => {
     expect(applyDvtTransformAuthoringMetadata(node, draft)).toBe(node);
   });
 
+  it.each([
+    ['', '  ', { schema: 'dvt_schema_required', table: 'dvt_table_required' }],
+    ['public', '', { table: 'dvt_table_required' }],
+    [
+      'pub\u0000lic',
+      'bad ',
+      { schema: 'dvt_identifier_invalid', table: 'dvt_identifier_whitespace' },
+    ],
+    ['public', 'á'.repeat(32), { table: 'dvt_identifier_too_long' }],
+  ])('explains why the destination fields cannot be applied', (schema, relation, errors) => {
+    const draft = {
+      ...createDvtTransformAuthoringMetadata(node),
+      resultTarget: { ...target, schema, relation },
+    };
+    expect(validateDvtTransformAuthoringMetadata(draft)).toEqual(errors);
+    expect(applyDvtTransformAuthoringMetadata(node, draft)).toBe(node);
+  });
+
   it('does not silently erase malformed persisted target metadata', () => {
     expect(() =>
       createDvtTransformAuthoringMetadata({

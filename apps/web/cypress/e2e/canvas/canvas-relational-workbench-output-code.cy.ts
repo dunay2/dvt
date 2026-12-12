@@ -1,4 +1,4 @@
-/** Verify explicit SQL acquisition and responsive Code inspection. */
+/** Verify on-demand Model Output SQL and readable Code inspection. */
 import {
   ConnectedSourceRefSchema,
   DvtTransformAuthoringAuthorityV1Schema,
@@ -179,25 +179,20 @@ describe('Workbench SQL inspection', () => {
       .should('be.visible')
       .find('[data-slot="canvas-open-semantic-editor"]')
       .should('not.exist');
+    cy.get('[data-slot="dvt-transform-output-view-selector"]').should('have.value', 'postgres-sql');
+    assertCodeSqlText();
+    cy.then(() => expect(getE2eApiCalls(SQL_ENDPOINT, 'GET')).to.have.length(3));
+    cy.get('[data-slot="dvt-transform-output-view-selector"]').select('substrait');
     assertResponsiveCode();
     assertCodeTabKeyboardNavigation();
     // Exercise the maximum declared trace without allowing details to collapse the editor.
     cy.then(() => {
       traceStepCount = 256;
     });
-    cy.get('[data-slot="dvt-transform-output-view-selector"]').select('postgres-sql');
-    cy.get('[data-slot="canvas-node-workbench-code-content"] [data-testid="monaco-code-viewer"]')
-      .should('have.length', 1)
-      .find('.view-lines')
-      .should(($lines) => {
-        expect($lines.text(), 'derived SQL uses the shared viewer').to.match(/\bselect\b/i);
-      });
-    cy.then(() => {
-      expect(
-        getE2eApiCalls(SQL_ENDPOINT, 'GET'),
-        'two visible Model acquisitions and one explicit Code acquisition'
-      ).to.have.length(3);
-    });
+    cy.get('[data-slot="dvt-transform-output-view-selector"]')
+      .select('substrait')
+      .select('postgres-sql');
+    assertCodeSqlText();
     assertSimplificationTrace();
     cy.then(() => {
       expect(
@@ -208,3 +203,12 @@ describe('Workbench SQL inspection', () => {
     cy.get('[data-slot="canvas-node-workbench-close"]').click();
   });
 });
+
+function assertCodeSqlText(): void {
+  cy.get('[data-slot="canvas-node-workbench-code-content"] [data-testid="monaco-code-viewer"]')
+    .should('have.length', 1)
+    .find('.view-lines')
+    .should(($lines) => {
+      expect($lines.text(), 'derived SQL uses the shared viewer').to.match(/\bselect\b/i);
+    });
+}

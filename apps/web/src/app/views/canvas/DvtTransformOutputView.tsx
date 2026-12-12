@@ -1,5 +1,5 @@
-/** Owned concern: present canonical Substrait first and derive outputs only on explicit selection. */
-import { useState, type ChangeEvent } from 'react';
+/** Owned concern: open authorized model SQL and keep the canonical Substrait view available. */
+import { useEffect, useState, type ChangeEvent } from 'react';
 
 import { inspectorVisualClasses } from '../../components/inspector/inspectorVisualTokens';
 import { MonacoCodeViewer } from '../../components/monaco/MonacoCodeViewer';
@@ -26,29 +26,11 @@ export type DvtTransformOutputViewProps = DvtSubstraitTransformOutputProjectionA
   }>;
 
 export function DvtTransformOutputView({
-  transformNode,
-  nodes,
-  edges,
   canonicalContent,
   copy,
-  codeProjection,
+  ...input
 }: DvtTransformOutputViewProps): JSX.Element {
-  const [activeView, setActiveView] = useState<TransformOutputViewId>('substrait');
-  const {
-    state: derivedSql,
-    isCurrent: isCurrentProjection,
-    request,
-  } = useCanvasTransformSqlOutput({ transformNode, nodes, edges, codeProjection });
-  const selectedView = isCurrentProjection ? activeView : 'substrait';
-
-  const selectOutputView = (event: ChangeEvent<HTMLSelectElement>): void => {
-    const nextView = event.currentTarget.value as TransformOutputViewId;
-    setActiveView(nextView);
-    if (nextView === 'substrait') return;
-    if (isCurrentProjection && derivedSql.status === 'loading') return;
-    request();
-  };
-
+  const { derivedSql, selectedView, selectOutputView } = useTransformOutputSelection(input);
   return (
     <div
       data-slot="dvt-transform-output-view"
@@ -62,8 +44,8 @@ export function DvtTransformOutputView({
           value={selectedView}
           onChange={selectOutputView}
         >
-          <option value="substrait">{copy.inspectorTransformOutputSubstraitLabel}</option>
           <option value="postgres-sql">{copy.inspectorTransformOutputPostgresSqlLabel}</option>
+          <option value="substrait">{copy.inspectorTransformOutputSubstraitLabel}</option>
         </select>
       </label>
 
@@ -75,6 +57,30 @@ export function DvtTransformOutputView({
       />
     </div>
   );
+}
+
+function useTransformOutputSelection(input: DvtSubstraitTransformOutputProjectionArgs) {
+  const [activeView, setActiveView] = useState<TransformOutputViewId>(
+    input.codeProjection == null ? 'substrait' : 'postgres-sql'
+  );
+  const { state: derivedSql, isCurrent, request } = useCanvasTransformSqlOutput(input);
+  const idle = derivedSql.status === 'idle';
+  const pending = isCurrent && derivedSql.status === 'loading';
+  useEffect(() => {
+    if (idle && activeView === 'postgres-sql') request();
+  }, [activeView, idle, request]);
+
+  function selectOutputView(event: ChangeEvent<HTMLSelectElement>): void {
+    const nextView = event.currentTarget.value as TransformOutputViewId;
+    setActiveView(nextView);
+    if (nextView === 'postgres-sql' && !pending) request();
+  }
+
+  return {
+    selectedView: isCurrent || idle ? activeView : 'substrait',
+    derivedSql,
+    selectOutputView,
+  };
 }
 
 function DvtTransformOutputContent({

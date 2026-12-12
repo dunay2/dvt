@@ -208,6 +208,7 @@ export class GetRunStatusUseCase implements IGetRunStatusUseCase {
 
   private projectReadEvidence(evidence: RunReadEvidenceModel) {
     return {
+      ...(evidence.planSummary === undefined ? {} : { planSummary: evidence.planSummary }),
       ...(evidence.executor === undefined ? {} : { executor: evidence.executor }),
       ...(evidence.provenance === undefined ? {} : { provenance: evidence.provenance }),
       ...(evidence.modelSelection === undefined ? {} : { modelSelection: evidence.modelSelection }),
