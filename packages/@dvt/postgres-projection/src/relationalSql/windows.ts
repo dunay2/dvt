@@ -5,6 +5,7 @@ import { equals } from '@bufbuild/protobuf';
 
 import { pgString, type PostgresAstNode } from '../postgresAst.js';
 import { isWholeDecimal38, isWindowDecimalSumOperand } from '../postgresDecimal.js';
+import { checkedPostgresDecimal38 } from '../postgresOutputType.js';
 import { pgRowsFrame } from '../postgresWindowFrame.js';
 import { lagResultType } from '../postgresWindowTypes.js';
 import { inspectFunctionProfile } from '../substrait-profile/functions.js';
@@ -90,10 +91,5 @@ function guardWindowSumResult(
 ): PostgresAstNode {
   if (purpose === 'editable') return ast;
   if (profile !== movingDecimalSumProfile || !isWholeDecimal38(args[0]!.type)) return ast;
-  const numeric = { names: [pgString('pg_catalog'), pgString('numeric')], typemod: -1 };
-  const bound = {
-    ...numeric,
-    typmods: [38, 0].map((value) => ({ A_Const: { ival: { ival: value } } })),
-  };
-  return { TypeCast: { arg: { TypeCast: { arg: ast, typeName: bound } }, typeName: numeric } };
+  return checkedPostgresDecimal38(ast);
 }

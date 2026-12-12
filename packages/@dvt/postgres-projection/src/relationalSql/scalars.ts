@@ -1,6 +1,5 @@
 /** Match catalogue identities and validate a target binding before lowering. */
 import type { Expression_ScalarFunction } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
-import type { Plan } from '@buf/substrait_substrait.bufbuild_es/substrait/plan_pb.js';
 import type { Type } from '@buf/substrait_substrait.bufbuild_es/substrait/type_pb.js';
 import { TypeSchema } from '@buf/substrait_substrait.bufbuild_es/substrait/type_pb.js';
 import { equals } from '@bufbuild/protobuf';
@@ -17,7 +16,7 @@ import {
 
 import { valuesOnly } from './scalarArguments.js';
 import { scalarBindings, scalarResultType } from './scalarBindings.js';
-import { unsupported } from './scope.js';
+import { unsupported, type ExpressionScope } from './scope.js';
 
 type ScalarBinding = (typeof scalarBindings)[string];
 
@@ -79,7 +78,7 @@ function admittedScalarInvocation(identity: FunctionIdentity): Readonly<{
 }
 
 export function scalarSql(
-  plan: Plan,
+  { plan, purpose }: Pick<ExpressionScope, 'plan' | 'purpose'>,
   fn: Expression_ScalarFunction,
   args: readonly PostgresAstNode[],
   types: readonly Type[]
@@ -96,5 +95,5 @@ export function scalarSql(
     return unsupported('Scalar invocation differs from the admitted signature.');
   if (fn.outputType == null || !equals(TypeSchema, fn.outputType, scalarResultType(binding, types)))
     return unsupported('Scalar invocation differs from the admitted signature.');
-  return binding.sql(args);
+  return binding.sql(args, purpose);
 }

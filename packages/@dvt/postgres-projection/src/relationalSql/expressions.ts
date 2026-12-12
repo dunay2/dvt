@@ -70,7 +70,7 @@ function lower(
     case 'scalarFunction':
       return {
         ast: scalarSql(
-          scope.plan,
+          scope,
           rex.value,
           operands.map(({ ast }) => ast),
           operands.map(({ type }) => type)
