@@ -6,10 +6,11 @@ import {
   PostgresStartRunIntentStore,
   PostgresStateStoreAdapter,
 } from '@dvt/adapter-postgres';
-import { asIsoUtcString, parseEngineRunRef } from '@dvt/contracts';
+import { asIsoUtcString, asNonBlankString } from '@dvt/contracts';
 import { Pool } from 'pg';
 import { describe, expect, it } from 'vitest';
 
+import type { DuplicateRunProbeResult } from '../../src/application/ports/DuplicateRunProbe.js';
 import { PostgresDuplicateRunProbe } from '../../src/infrastructure/startRun/PostgresDuplicateRunProbe.js';
 
 type Lease = Readonly<{ url: string; dispose(): Promise<void> }>;
@@ -38,13 +39,13 @@ async function persistRun(stateStore: PostgresStateStoreAdapter): Promise<void> 
   await stateStore.bootstrapRunTx({
     metadata: {
       ...identity,
-      providerRef: parseEngineRunRef({
-        tenantId: scope.tenantId,
+      providerRef: {
+        tenantId: asNonBlankString(scope.tenantId),
         provider: 'temporal',
-        namespace: 'default',
-        workflowId: 'workflow-proof',
-        runId: 'provider-proof',
-      }),
+        namespace: asNonBlankString('default'),
+        workflowId: asNonBlankString('workflow-proof'),
+        runId: asNonBlankString('provider-proof'),
+      },
     },
     firstEvents: [
       {
@@ -74,7 +75,8 @@ describe.skipIf(adminUrl === undefined)('Native StartRun receipt probe', () => {
       const startRunIntentStore = new PostgresStartRunIntentStore({ pool });
       await migratePostgresRuntimeStores({ stateStore, startRunIntentStore });
       const probe = new PostgresDuplicateRunProbe({ pool: probePool, schema: 'dvt' });
-      const observe = () => probe.findExisting(scope.tenantId, scope.runId);
+      const observe = (): Promise<DuplicateRunProbeResult> =>
+        probe.findExisting(scope.tenantId, scope.runId);
       expect(await observe()).toEqual({ kind: 'not_found' });
 
       const claim = await startRunIntentStore.claimIntent({ ...scope, intentId: 'first-attempt' });

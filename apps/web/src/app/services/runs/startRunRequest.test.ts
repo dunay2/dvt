@@ -26,7 +26,11 @@ const request: StartRunInput = {
   selection: { mode: 'explicit', nodeIds: ['model_a'] },
 };
 
-function failedThenAccepted(statusCode: number, type: string, reason: string) {
+function failedThenAccepted(
+  statusCode: number,
+  type: string,
+  reason: string
+): { client: ApiClient; postedKeys: () => (string | null)[] } {
   const postJson = vi.fn<ApiClient['postJson']>();
   postJson.mockRejectedValueOnce(
     new ApiError({
