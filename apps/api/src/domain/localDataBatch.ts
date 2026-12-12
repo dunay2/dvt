@@ -18,38 +18,49 @@ export const MAX_BATCH_ROWS = 1024;
 export const MAX_BATCH_BYTES = 1048576;
 export const MAX_BATCH_COLUMNS = 32;
 
+type GenerationCellGuard = (value: unknown) => value is Exclude<GenerationCell, null>;
+const localTypes: ReadonlyMap<string, GenerationCellGuard> = new Map<string, GenerationCellGuard>([
+  ['BIGINT', isSignedBigint],
+  ['BOOLEAN', (value: unknown): value is boolean => typeof value === 'boolean'],
+  ['VARCHAR', isValidGenerationText],
+]);
+
 export function validateLocalDataLimits(limits: GenerationLimits): GenerationLimits {
-  if (
-    !limits ||
-    !Number.isSafeInteger(limits.maxRows) ||
-    limits.maxRows < 1 ||
-    limits.maxRows > 100000 ||
-    !Number.isSafeInteger(limits.maxLogicalBytes) ||
-    limits.maxLogicalBytes < 1 ||
-    limits.maxLogicalBytes > 16777216
-  )
-    throw new LocalDataBatchError('INVALID_INPUT');
-  return Object.freeze({ maxRows: limits.maxRows, maxLogicalBytes: limits.maxLogicalBytes });
+  if (!limits) throw new LocalDataBatchError('INVALID_INPUT');
+  return Object.freeze({
+    maxRows: captureLimit(limits.maxRows, 100000),
+    maxLogicalBytes: captureLimit(limits.maxLogicalBytes, 16777216),
+  });
+}
+
+function captureLimit(value: number, maximum: number): number {
+  if (!isWithinLimit(value, maximum)) throw new LocalDataBatchError('INVALID_INPUT');
+  return value;
+}
+
+function isWithinLimit(value: number, maximum: number): boolean {
+  return Number.isSafeInteger(value) && value >= 1 && value <= maximum;
 }
 
 /** Validate every ordinal, including holes; Array.some would skip sparse descriptors. */
 export function validateLocalDataColumns(columns: readonly GenerationColumn[]): void {
-  if (!Array.isArray(columns) || columns.length < 1 || columns.length > MAX_BATCH_COLUMNS) {
+  if (!Array.isArray(columns) || !isWithinLimit(columns.length, MAX_BATCH_COLUMNS)) {
     throw new LocalDataBatchError('UNSUPPORTED_SCHEMA');
   }
   for (let i = 0; i < columns.length; i++) {
-    const column = columns[i];
-    if (
-      !Object.hasOwn(columns, i) ||
-      !column ||
-      typeof column !== 'object' ||
-      column.ordinal !== i ||
-      typeof column.nullable !== 'boolean' ||
-      !['BIGINT', 'BOOLEAN', 'VARCHAR'].includes(column.localType)
-    ) {
+    if (!Object.hasOwn(columns, i) || !isGenerationColumn(columns[i], i)) {
       throw new LocalDataBatchError('UNSUPPORTED_SCHEMA');
     }
   }
+}
+
+function isGenerationColumn(column: GenerationColumn | undefined, ordinal: number): boolean {
+  if (!column || typeof column !== 'object') return false;
+  return (
+    column.ordinal === ordinal &&
+    typeof column.nullable === 'boolean' &&
+    localTypes.has(column.localType)
+  );
 }
 
 /** Defensive row copies contain only primitives: null=1, bool=1, int64=8, text=UTF-8 bytes. */
@@ -58,44 +69,59 @@ export function validateLocalDataBatch(
   input: readonly (readonly unknown[])[]
 ): Readonly<{ rows: GenerationCell[][]; logicalBytes: number }> {
   validateLocalDataColumns(columns);
-  if (!Array.isArray(input) || input.length < 1 || input.length > MAX_BATCH_ROWS) {
+  if (!Array.isArray(input) || !isWithinLimit(input.length, MAX_BATCH_ROWS)) {
     throw new LocalDataBatchError('INVALID_BATCH');
   }
   let logicalBytes = 0;
-  const rows: GenerationCell[][] = [];
-  for (const row of input) {
-    if (!Array.isArray(row) || row.length !== columns.length)
-      throw new LocalDataBatchError('INVALID_BATCH');
-    const copy: GenerationCell[] = [];
-    for (let i = 0; i < columns.length; i++) {
-      const value: unknown = row[i];
-      const column = columns[i]!;
-      if (value === null && column.nullable) {
-        copy.push(null);
-        logicalBytes++;
-      } else if (
-        column.localType === 'BIGINT' &&
-        typeof value === 'bigint' &&
-        value >= -(1n << 63n) &&
-        value < 1n << 63n
-      ) {
-        copy.push(value);
-        logicalBytes += 8;
-      } else if (column.localType === 'BOOLEAN' && typeof value === 'boolean') {
-        copy.push(value);
-        logicalBytes++;
-      } else if (
-        column.localType === 'VARCHAR' &&
-        typeof value === 'string' &&
-        value.length <= MAX_BATCH_BYTES &&
-        !/[\uD800-\uDFFF]/u.test(value)
-      ) {
-        logicalBytes += Buffer.byteLength(value, 'utf8');
-        copy.push(value);
-      } else throw new LocalDataBatchError('INVALID_BATCH');
+  const rows = Array.from(input, (row) =>
+    copyGenerationRow(columns, row, (column, value) => {
+      const cell = validateGenerationCell(column, value);
+      logicalBytes += logicalCellBytes(cell);
       if (logicalBytes > MAX_BATCH_BYTES) throw new LocalDataBatchError('INVALID_BATCH');
-    }
-    rows.push(copy);
-  }
+      return cell;
+    })
+  );
   return { rows, logicalBytes };
+}
+
+/** A read page can contain rows from several valid capture batches. */
+export function validateLocalDataStoredRows(
+  columns: readonly GenerationColumn[],
+  input: readonly (readonly unknown[])[]
+): GenerationCell[][] {
+  validateLocalDataColumns(columns);
+  if (!Array.isArray(input)) throw new LocalDataBatchError('INVALID_BATCH');
+  return Array.from(input, (row) => copyGenerationRow(columns, row, validateGenerationCell));
+}
+
+function copyGenerationRow(
+  columns: readonly GenerationColumn[],
+  row: readonly unknown[],
+  copyCell: (column: GenerationColumn, value: unknown) => GenerationCell
+): GenerationCell[] {
+  if (!Array.isArray(row) || row.length !== columns.length)
+    throw new LocalDataBatchError('INVALID_BATCH');
+  return columns.map((column, index) => copyCell(column, row[index]));
+}
+
+function validateGenerationCell(column: GenerationColumn, value: unknown): GenerationCell {
+  if (value === null && column.nullable) return null;
+  const accepts = localTypes.get(column.localType);
+  if (accepts?.(value)) return value;
+  throw new LocalDataBatchError('INVALID_BATCH');
+}
+
+function isSignedBigint(value: unknown): value is bigint {
+  return typeof value === 'bigint' && value >= -(1n << 63n) && value < 1n << 63n;
+}
+
+function isValidGenerationText(value: unknown): value is string {
+  return (
+    typeof value === 'string' && value.length <= MAX_BATCH_BYTES && !/[\uD800-\uDFFF]/u.test(value)
+  );
+}
+
+function logicalCellBytes(cell: GenerationCell): number {
+  if (typeof cell === 'string') return Buffer.byteLength(cell, 'utf8');
+  return typeof cell === 'bigint' ? 8 : 1;
 }
