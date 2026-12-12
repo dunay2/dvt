@@ -6,11 +6,19 @@ import type {
 } from '@dvt/contracts';
 
 export type RebindWarehouseSourceInput = RebindWarehouseSourceRequest & {
+  readonly expectedRevision?: string;
   readonly scope: WorkspaceGraphDraftScope;
   readonly nodeId: string;
 };
 
 export type RebindWarehouseSourceOutput = RebindWarehouseSourceResult;
+
+export class WarehouseSourceRebindStaleRevisionError extends Error {
+  constructor() {
+    super('Workspace changed after the source binding was opened.');
+    this.name = 'WarehouseSourceRebindStaleRevisionError';
+  }
+}
 
 export class WarehouseSourceRebindNodeNotFoundError extends Error {
   public constructor(readonly nodeId: string) {

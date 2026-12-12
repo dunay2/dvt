@@ -2,7 +2,12 @@ import Fastify from 'fastify';
 import type { FastifyInstance } from 'fastify';
 import { describe, expect, it, vi } from 'vitest';
 
-import { WarehouseSourceRebindSchemaDriftError } from '../../../src/application/ports/warehouseSourceRebind.js';
+import {
+  WarehouseSourceRebindSchemaDriftError,
+  WarehouseSourceRebindBindingConflictError,
+  WarehouseSourceRebindNodeNotFoundError,
+  WarehouseSourceRebindStaleRevisionError,
+} from '../../../src/application/ports/warehouseSourceRebind.js';
 import { registerWarehouseSourceRebindRoute } from '../../../src/entrypoints/http/warehouseSourceRebindRoute.js';
 
 const QUERY = 'tenantId=tenant-a&projectId=project-a&environmentId=env-a';
@@ -113,6 +118,47 @@ describe('warehouseSourceRebindRoute', () => {
       }),
       expect.any(String)
     );
+  });
+
+  it.each([
+    ['"v1"', true, 200],
+    ['*', true, 400],
+    ['W/"v1"', true, 400],
+    ['"a","b"', true, 400],
+    ['"v1"', false, 403],
+  ] as const)('checks the revision %s with authorization %s', async (tag, authorized, status) => {
+    const { app, execute } = buildApp({ authorized });
+    const response = await app.inject({
+      method: 'PATCH',
+      url: `/workspace/sources/${RESULT.nodeId}/binding?${QUERY}`,
+      payload: REQUEST,
+      headers: { authorization: 'Bearer token', 'if-match': tag },
+    });
+    expect(response.statusCode).toBe(status);
+    if (status === 200)
+      expect(execute).toHaveBeenCalledWith(expect.objectContaining({ expectedRevision: 'v1' }));
+    else expect(execute).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [
+      new WarehouseSourceRebindNodeNotFoundError(RESULT.nodeId),
+      404,
+      'warehouse_source_rebind_node_not_found',
+    ],
+    [new WarehouseSourceRebindBindingConflictError(), 409, 'workspace_source_rebind_conflict'],
+    [new WarehouseSourceRebindStaleRevisionError(), 412, 'workspace_source_rebind_stale_revision'],
+  ] as const)('reports %s without returning a receipt', async (error, status, reason) => {
+    const { app } = buildApp({ execute: vi.fn().mockRejectedValue(error) });
+    const response = await app.inject({
+      method: 'PATCH',
+      url: `/workspace/sources/${RESULT.nodeId}/binding?${QUERY}`,
+      payload: REQUEST,
+      headers: { authorization: 'Bearer token', 'if-match': '"v1"' },
+    });
+    expect(response.statusCode).toBe(status);
+    expect(response.json()).toMatchObject({ error: { reason } });
+    expect(response.json()).not.toHaveProperty('draftRevision');
   });
 
   it('translates incompatible target schema into a fail-closed 422', async () => {
