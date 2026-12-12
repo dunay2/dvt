@@ -2,7 +2,6 @@
 import {
   ExpressionSchema,
   RelSchema,
-  type AggregateRel_Measure,
   type Expression,
 } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
 import { create, equals } from '@bufbuild/protobuf';
@@ -21,6 +20,7 @@ import {
   type SqlCompilationState,
   type SqlScope,
 } from './context.js';
+import { applyGroupedHaving, prepareGroupedHaving, type GroupMeasure } from './groupedHaving.js';
 import { bindGroupedMeasure, readGroupedMeasure } from './groupedMeasure.js';
 import type { PredicateContext } from './predicateOperands.js';
 import { resolveSourceOrdinal, sourceFieldExpression, sqlColumnParts } from './references.js';
@@ -62,7 +62,7 @@ function groupScope(
   state: SqlCompilationState,
   scope: SqlScope,
   keys: readonly GroupKey[],
-  measures: readonly Readonly<{ name: string; value: AggregateRel_Measure }>[]
+  measures: readonly GroupMeasure[]
 ): SqlScope {
   const binding = nextSourceRelation(state);
   const input = scope.entry;
@@ -122,7 +122,12 @@ export function bindGroupedTargets(
     sqlObject(sqlObject(sqlObject(item)['ResTarget'])['val'])
   );
   const calls = targets.map(readGroupedMeasure);
-  if (groupNodes.length === 0 && calls.every((call) => call == null)) return null;
+  if (
+    groupNodes.length === 0 &&
+    calls.every((call) => call == null) &&
+    select['havingClause'] == null
+  )
+    return null;
   if (sqlList(select['windowClause']).length > 0)
     return sourceError(
       'unsupported_sql',
@@ -132,7 +137,7 @@ export function bindGroupedTargets(
   const context = { state, scope: sourceNameScope(state, scope) };
   const keys = groupNodes.map((node) => bindGroupKey(context, sqlObject(node)));
   const computed = new Map<number, SqlTargetSelection>();
-  const measures: { name: string; value: AggregateRel_Measure }[] = [];
+  const measures: GroupMeasure[] = [];
   for (const [index, node] of targets.entries()) {
     const call = calls[index];
     if (call == null) {
@@ -142,5 +147,7 @@ export function bindGroupedTargets(
     computed.set(index, { name: call.name, ordinal: keys.length + measures.length });
     measures.push({ name: call.name, value: bindGroupedMeasure(context, call) });
   }
-  return { scope: groupScope(state, scope, keys, measures), computed };
+  const having = prepareGroupedHaving(context, keys.length, measures, select['havingClause']);
+  const grouped = groupScope(state, scope, keys, measures);
+  return { scope: applyGroupedHaving(state, grouped, having), computed };
 }

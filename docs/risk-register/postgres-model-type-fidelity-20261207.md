@@ -49,6 +49,12 @@ aggregate path for SQL authoring and keep previously saved integer SUM semantics
 The [grouped sum proof](../evidence/ED-20261210-model-sql-monthly-sum.md) covers an
 all-NULL group, an exact sum beyond signed int64, and the monthly result.
 
+PostgreSQL sums of integer and bigint inputs produce distinct output types.
+Preserve the catalogue result for `sum:i32` and compare integer literals to
+decimal sums only through exact widenings. The
+[HAVING proof](../evidence/ED-20261212-postgres-grouped-having.md) checks native
+type IDs, filtering after aggregation and the visibility of hidden measures.
+
 Substrait profile updates can make persisted plans incompatible even when SQL
 behavior is unchanged. Check the exact spec and generated binding, retain the
 profile mismatch diagnostic and reverify the admitted SQL with PostgreSQL.

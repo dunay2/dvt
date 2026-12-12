@@ -143,12 +143,12 @@ const SUPPORTED_CAPABILITY_GROUPS: readonly SupportedCapabilityGroup[] = [
     targetConformance: [{ targetId: 'postgres', status: 'mapped' }],
     visualExposure: { status: 'exposed' },
     overloadsByEntryId: {
-      [SUM_ID]: ['i64', 'fp64'].map((type) => ({
+      [SUM_ID]: ['i32', 'i64', 'fp64'].map((type) => ({
         signature: `sum:${type}`,
         argumentTypes: [type],
         minimumArgumentCount: 1,
         maximumArgumentCount: 1,
-        outputType: type,
+        outputType: type === 'i32' ? 'i64' : type,
         options: [{ name: 'overflow', preference: ['ERROR'] }],
       })),
     },

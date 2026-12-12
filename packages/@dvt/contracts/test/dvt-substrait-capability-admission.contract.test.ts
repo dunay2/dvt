@@ -41,6 +41,11 @@ const COUNT_ID = buildDvtSubstraitStandardCapabilityId('aggregate-function', {
   urn: 'extension:io.substrait:functions_aggregate_generic',
   name: 'count',
 });
+const ARITHMETIC_SUM_ID = buildDvtSubstraitStandardCapabilityId('aggregate-function', {
+  sourceKind: 'simple-extension',
+  urn: 'extension:io.substrait:functions_arithmetic',
+  name: 'sum',
+});
 const rankingWindowIds = new Set(
   ['rank', 'dense_rank'].map((name) =>
     buildDvtSubstraitStandardCapabilityId('window-function', {
@@ -81,8 +86,19 @@ function lowerCapability(): DvtSubstraitStandardCapabilityV1 {
   return entry;
 }
 
+type Capability = DvtSubstraitCapabilityCatalogV1['entries'][number];
+
+function beforeIntegerSum(entry: Capability): Capability {
+  if (entry.entryId !== ARITHMETIC_SUM_ID || entry.kind !== 'standard') return entry;
+  return {
+    ...entry,
+    overloads: entry.overloads?.filter(({ signature }) => signature !== 'sum:i32'),
+  };
+}
+
 function historicalCatalogFingerprint(catalog: DvtSubstraitCapabilityCatalogV1): string {
-  const canonical = canonicalizeDvtSubstraitCapabilityCatalogV1(catalog);
+  const entries = catalog.entries.map(beforeIntegerSum);
+  const canonical = canonicalizeDvtSubstraitCapabilityCatalogV1({ ...catalog, entries });
   const prior = {
     ...canonical,
     profile: {

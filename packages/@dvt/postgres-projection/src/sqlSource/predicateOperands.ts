@@ -112,6 +112,8 @@ export function operand(ctx: PredicateContext, node: PostgresAstNode, depth = 0)
   sourceBudget(state);
   if (depth > 64)
     return sourceError('unsupported_sql', 'Cast nesting exceeds the source profile.', node);
+  const aggregateOrdinal = scope.aggregateOrdinals?.get(node);
+  if (aggregateOrdinal != null) return sourceFieldExpression(aggregateOrdinal);
   if (Object.hasOwn(node, 'TypeCast')) return castOperand(ctx, node, depth);
   if (Object.hasOwn(node, 'ColumnRef'))
     return sourceFieldExpression(resolveSourceOrdinal(state, scope, node));

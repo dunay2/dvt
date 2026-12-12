@@ -54,6 +54,7 @@ export type SqlScope = Readonly<{
 export type SqlNameScope = Readonly<{
   bindings: readonly SqlNameBinding[];
   schema: readonly SchemaField[];
+  aggregateOrdinals?: ReadonlyMap<PostgresAstNode, number>;
 }>;
 export type SqlCompilationState = {
   context: ModelSqlSourceContext;

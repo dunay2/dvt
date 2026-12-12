@@ -269,10 +269,15 @@ value once. The result remains a required bigint in both projections.
 by the individual Substrait measure. PostgreSQL projection keeps the filter on
 that measure, preserving the groups and the null behavior of `COUNT` and `SUM`.
 The measure's column lineage includes fields read by its filter.
+Grouped `HAVING` binds group keys and aggregate calls in the same scope as
+the SELECT. The predicate reads the canonical Aggregate outputs. Measures
+used only by the predicate remain internal to the plan. Typed integer
+operands can widen to an admitted decimal comparison without rounding.
 `SUM(CASE WHEN ... THEN ... [ELSE ...] END)` uses canonical `IfThen` with
 Boolean conditions and type-aligned bigint or scale-zero decimal branches.
 An absent ELSE yields NULL and an explicit integer zero remains a value.
-PostgreSQL bigint and admitted decimal sums return `numeric`.
+PostgreSQL `SUM(integer)` returns nullable `bigint`, through `sum:i32` with
+checked overflow. Bigint and admitted decimal sums return `numeric`.
 
 `DISTINCT ON` with its keys at the start of `ORDER BY` selects the first
 row per partition using the existing canonical row number and filter. The

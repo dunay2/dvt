@@ -62,7 +62,7 @@ function admitSelectClauses(select: PostgresAstNode): void {
   const rejected = [
     Object.keys(select).some((key) => !selectFields.has(key)),
     ['valuesLists', 'lockingClause'].some((key) => sqlList(select[key]).length > 0),
-    ['intoClause', 'havingClause', 'withClause', 'larg', 'rarg'].some((key) => select[key] != null),
+    ['intoClause', 'withClause', 'larg', 'rarg'].some((key) => select[key] != null),
   ];
   if (rejected.some(Boolean))
     sourceError(

@@ -495,6 +495,12 @@ describe('DVT Substrait capability catalog V1', () => {
       profileStatus: 'supported-profile',
       overloads: [
         {
+          signature: 'sum:i32',
+          argumentTypes: ['i32'],
+          outputType: 'i64',
+          options: [{ name: 'overflow', preference: ['ERROR'] }],
+        },
+        {
           signature: 'sum:i64',
           outputType: 'i64',
           options: [{ name: 'overflow', preference: ['ERROR'] }],
