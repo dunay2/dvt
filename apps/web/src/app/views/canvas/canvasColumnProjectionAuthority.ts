@@ -10,7 +10,6 @@ import {
   resolveDvtSubstraitProjectionSource,
   type DvtSubstraitProjection,
   type DvtSubstraitProjectionSemantics,
-  type DvtSubstraitProjectionSource,
 } from './canvasDvtSubstraitProjection';
 
 export type EditableCanvasProjection =
@@ -77,43 +76,6 @@ function hasEditableOutputs(projection: Pick<DvtSubstraitProjectionSemantics, 'o
   );
 }
 
-function sameProjectionSource(
-  left: DvtSubstraitProjectionSemantics['source'],
-  right: DvtSubstraitProjectionSemantics['source']
-): boolean {
-  return (
-    left.table === right.table &&
-    left.sourceRef.schemaVersion === right.sourceRef.schemaVersion &&
-    left.sourceRef.sourceObjectId === right.sourceRef.sourceObjectId &&
-    left.sourceRef.connectionRef.schemaVersion === right.sourceRef.connectionRef.schemaVersion &&
-    left.sourceRef.connectionRef.connectionId === right.sourceRef.connectionRef.connectionId &&
-    left.sourceRef.connectionRef.provider === right.sourceRef.connectionRef.provider &&
-    left.fields.map((field) => field.name).join('\u0000') ===
-      right.fields.map((field) => field.name).join('\u0000')
-  );
-}
-
-function bindProjectionSourceTypes(
-  targetNodeId: string,
-  source: DvtSubstraitProjectionSource,
-  projection: DvtSubstraitProjectionSemantics
-): DvtSubstraitProjection {
-  return {
-    targetNodeId,
-    source,
-    outputs: projection.outputs.map((output) => ({
-      ...output,
-      dataType:
-        output.scalarExpression != null
-          ? output.dataType
-          : output.calculation == null
-            ? (source.fields.find((field) => field.name === output.sourceFieldName)?.dataType ??
-              'unknown')
-            : output.dataType,
-    })),
-  };
-}
-
 export function readEditableCanvasProjection(targetNode: CanonicalNode): EditableCanvasProjection {
   if (targetNode.pluginId !== 'dvt' || targetNode.kind !== 'dvt:transform') {
     return { outcome: 'rejected', reason: 'target_not_canonical_transform' };
@@ -145,10 +107,6 @@ function readCanvasProjectionEntry(args: {
     const authority = readDvtTransformAuthoringAuthority(args.targetNode);
     if (authority == null) return { outcome: 'ready', projection: null };
     const draft = decodeDvtSubstraitProjectionDocument(authority.semanticDocument);
-    const inspection = inspectDvtSubstraitProjectionDraft(draft);
-    if (!inspection.ok) {
-      return { outcome: 'rejected', reason: 'target_not_canonical_transform' };
-    }
     const nodeIds = new Set<string>([args.targetNode.id]);
     args.edges.forEach((edge) => {
       nodeIds.add(edge.sourceId);
@@ -163,27 +121,9 @@ function readCanvasProjectionEntry(args: {
       edges: args.edges,
       draft,
     });
-    if (resolved != null) return { outcome: 'ready', projection: resolved };
-
-    const matchingSources = args.edges
-      .filter((edge) => edge.targetId === args.targetNode.id)
-      .flatMap((edge) => {
-        const node = args.resolveNode(edge.sourceId);
-        const source = node == null ? null : resolveDvtSubstraitProjectionSource(node);
-        return source != null && sameProjectionSource(inspection.projection.source, source)
-          ? [source]
-          : [];
-      });
-    return matchingSources.length === 1
-      ? {
-          outcome: 'ready',
-          projection: bindProjectionSourceTypes(
-            args.targetNode.id,
-            matchingSources[0]!,
-            inspection.projection
-          ),
-        }
-      : { outcome: 'rejected', reason: 'target_not_canonical_transform' };
+    return resolved == null
+      ? { outcome: 'rejected', reason: 'target_not_canonical_transform' }
+      : { outcome: 'ready', projection: resolved };
   } catch {
     return { outcome: 'rejected', reason: 'invalid_transform_authority' };
   }
