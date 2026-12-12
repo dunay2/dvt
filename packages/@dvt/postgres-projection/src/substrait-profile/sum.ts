@@ -10,7 +10,7 @@ import {
 
 import { unsupportedProfile } from './inspection.js';
 import type { FunctionProfile, ProfileFunction } from './invocation.js';
-import { arithmeticSumUrn, numericSumType } from './sumCapabilities.js';
+import { arithmeticSumUrn, numericSumType, sumCapability } from './sumCapabilities.js';
 export { sumOverload } from './sumCapabilities.js';
 
 function hasOverflowError(fn: ProfileFunction): boolean {
@@ -49,13 +49,16 @@ function isNumericSumResult(type: Type | undefined, expected: string): boolean {
   ].every(Boolean);
 }
 
-export const sumProfiles: readonly FunctionProfile[] = ['i64', 'fp64'].map((kind) => ({
-  kind: 'substrait.AggregateFunction',
-  category: 'aggregate-function',
-  identity: { urn: arithmeticSumUrn, name: `sum:${kind}` },
-  inspect(fn) {
-    if (!isAggregateSumInvocation(fn) || !isNumericSumResult(fn.outputType, kind))
-      return unsupportedProfile('unsupported-sum-invocation');
-    return { ok: true };
-  },
-}));
+const arithmeticOverloads = sumCapability(arithmeticSumUrn)?.overloads ?? [];
+export const sumProfiles: readonly FunctionProfile[] = arithmeticOverloads.map(
+  ({ signature, outputType }) => ({
+    kind: 'substrait.AggregateFunction',
+    category: 'aggregate-function',
+    identity: { urn: arithmeticSumUrn, name: signature },
+    inspect(fn) {
+      if (!isAggregateSumInvocation(fn) || !isNumericSumResult(fn.outputType, outputType))
+        return unsupportedProfile('unsupported-sum-invocation');
+      return { ok: true };
+    },
+  })
+);

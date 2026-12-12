@@ -21,7 +21,7 @@ import {
 } from './functionBindings.js';
 import { operand, type PredicateContext } from './predicateOperands.js';
 import { sourcePredicate } from './predicates.js';
-import { sourceDecimalSum } from './sourceDecimalSum.js';
+import { sourceGroupedSum } from './sourceDecimalSum.js';
 
 type GroupedMeasure = Readonly<{ name: 'count' | 'sum'; call: PostgresAstNode }>;
 
@@ -63,7 +63,7 @@ export function bindGroupedMeasure(
   const { agg_filter: filter, ...invocation } = call;
   return create(AggregateRel_MeasureSchema, {
     measure:
-      name === 'count' ? bindCount(context, invocation) : sourceDecimalSum(context, invocation),
+      name === 'count' ? bindCount(context, invocation) : sourceGroupedSum(context, invocation),
     ...(filter == null
       ? {}
       : { filter: sourcePredicate(context.state, context.scope, sqlObject(filter)) }),

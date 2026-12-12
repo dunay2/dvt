@@ -26,6 +26,10 @@ const typeAliases = new Map<string, CastKind>([
   ['int8', 'i64'],
   ['bigint', 'i64'],
 ]);
+const integerDigits = new Map([
+  ['i32', 10],
+  ['i64', 19],
+]);
 
 export function postgresCastTypeName(type: Type | undefined): string | undefined {
   const kind = type?.kind;
@@ -47,9 +51,9 @@ export function resolvePostgresScalarCast(
 ): Readonly<{ type: Type; sqlType: string; mayRejectValue: boolean }> | null {
   const sourceType = resolvePostgresFieldType(source, true);
   if (sourceType.kind.case === 'decimal') return decimalCast(sourceType.kind.value, target);
-  if (sourceType.kind.case === 'i64')
-    return widenBigintToDecimal(target) ?? primitiveCast(source, target);
-  return primitiveCast(source, target);
+  const digits = integerDigits.get(sourceType.kind.case ?? '');
+  const decimal = digits == null ? null : widenIntegerToDecimal(target, digits);
+  return decimal ?? primitiveCast(source, target);
 }
 
 function primitiveCast(
@@ -67,11 +71,14 @@ function primitiveCast(
   };
 }
 
-function widenBigintToDecimal(target: string): ReturnType<typeof resolvePostgresScalarCast> {
+function widenIntegerToDecimal(
+  target: string,
+  digits: number
+): ReturnType<typeof resolvePostgresScalarCast> {
   const type = resolvePostgresFieldType(target, true);
   if (type.kind.case !== 'decimal') return null;
   const { precision, scale } = type.kind.value;
-  if (precision - scale < 19) return null;
+  if (precision - scale < digits) return null;
   return { type, sqlType: postgresOutputType(type)!, mayRejectValue: false };
 }
 

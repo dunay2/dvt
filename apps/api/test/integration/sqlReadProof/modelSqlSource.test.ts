@@ -251,6 +251,28 @@ describe.skipIf(adminUrl === undefined)('Model SQL source native PostgreSQL equi
     }
   });
 
+  it('filters grouped measurements without publishing the HAVING-only sum', async () => {
+    await client!.query(`
+      TRUNCATE physical.revenue;
+      INSERT INTO physical.revenue VALUES
+        (1, '01', 1), (1, '01', 2), (2, '01', NULL),
+        (1, '02', -2), (2, '03', NULL), (2, '04', 1), (4, '04', 1);
+    `);
+    const sql = `SELECT day_key, SUM(customer_id) AS unidades,
+      COUNT(DISTINCT customer_id) AS clientes
+      FROM revenue GROUP BY day_key HAVING SUM(net_cents) > 0
+      ORDER BY unidades DESC, day_key`;
+    for (const { sql: projected } of await physicalRoundTrip(context, { sql })) {
+      expect((await comparePostgresSql(client!, sql, projected, true)).equivalent).toBe(true);
+      const { fields, rows } = await client!.query(projected);
+      expect(fields.map(({ dataTypeID }) => dataTypeID)).toEqual([25, 20, 20]);
+      expect(rows).toEqual([
+        { day_key: '04', unidades: '6', clientes: '2' },
+        { day_key: '01', unidades: '4', clientes: '2' },
+      ]);
+    }
+  });
+
   it.each([
     ['2 PRECEDING', '3'],
     ['UNBOUNDED PRECEDING', '4'],

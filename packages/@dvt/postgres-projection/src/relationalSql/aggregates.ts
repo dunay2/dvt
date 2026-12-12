@@ -4,7 +4,6 @@ import {
   type AggregateFunction,
   type AggregateRel_Measure,
 } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
-import type { Type } from '@buf/substrait_substrait.bufbuild_es/substrait/type_pb.js';
 
 import { pgCountRows, pgFunction, pgString, type PostgresAstNode } from '../postgresAst.js';
 import { isDecimalSumOperand } from '../postgresDecimal.js';
@@ -12,7 +11,7 @@ import { countProfile, countValuesProfile } from '../substrait-profile/count.js'
 import { decimalSumProfile } from '../substrait-profile/decimalSum.js';
 import { inspectFunctionProfile } from '../substrait-profile/functions.js';
 import type { FunctionProfile } from '../substrait-profile/invocation.js';
-import { sumProfiles } from '../substrait-profile/sum.js';
+import { sumOverload, sumProfiles } from '../substrait-profile/sum.js';
 
 import { expressionSql, predicateSql } from './expressions.js';
 import { unsupported, type ExpressionScope } from './scope.js';
@@ -54,12 +53,11 @@ function lowerValueAggregate(
     const distinct = fn.invocation === AggregateFunction_AggregationInvocation.DISTINCT;
     return withAggregateModifiers(pgFunction('count', value.ast), filter, distinct);
   }
-  return lowerSum(value, fn.outputType, profile, filter);
+  return lowerSum(value, profile, filter);
 }
 
 function lowerSum(
   value: ReturnType<typeof expressionSql>,
-  result: AggregateFunction['outputType'],
   profile: FunctionProfile,
   filter: PostgresAstNode | undefined
 ): PostgresAstNode {
@@ -70,17 +68,10 @@ function lowerSum(
     return sum;
   }
   if (!sumProfiles.includes(profile)) return unsupported('Aggregate has no target binding.');
-  assertNumericSumTypes(value.type, result);
+  if (sumOverload(value.type)?.signature !== profile.identity.name)
+    return unsupported('SUM operand and declared signature differ.');
   // PostgreSQL SUM(bigint) returns numeric; Substrait sum:i64 requires checked i64.
   return value.type.kind.case === 'i64'
     ? { TypeCast: { arg: sum, typeName: { names: [pgString('bigint')], typemod: -1 } } }
     : sum;
-}
-
-function assertNumericSumTypes(operand: Type, result: Type | undefined): void {
-  const kind = operand.kind;
-  if (kind.case !== 'i64' && kind.case !== 'fp64')
-    return unsupported('SUM requires a numeric operand.');
-  const checks = [kind.case === result?.kind.case, kind.value.typeVariationReference === 0];
-  if (!checks.every(Boolean)) return unsupported('SUM operand and result types differ.');
 }

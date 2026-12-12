@@ -63,6 +63,7 @@ Evidence documents that justify or validate relevant changes.
 - [PostgreSQL Model SQL LAG](ED-20261210-model-sql-lag.md)
 - [PostgreSQL Model SQL ranking windows](ED-20261210-model-sql-ranking-windows.md)
 - [PostgreSQL type fidelity for current Canvas Models](ED-20261207-postgres-model-type-fidelity.md)
+- [PostgreSQL typed sums and HAVING in editable Canvas models](ED-20261212-postgres-grouped-having.md)
 - [Preserve import classification with TypeScript import phases](ED-20261127-typescript-import-phase.md)
 - [Preserve unfinished Canvas Models across save and reopen](ED-20261127-incomplete-model-draft-recovery.md)
 - [Producer Input and passive Output boundary](ED-20260926-producer-consumer-input-boundary.md)
