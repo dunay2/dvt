@@ -89,7 +89,7 @@ function assertSourceSamples(): void {
   cy.get('[data-slot="canvas-relational-tree-node"][data-operator="read"]')
     .parent()
     .find('[data-slot="canvas-node-execute"]')
-    .should('contain.text', 'Vista previa')
+    .should('contain.text', 'Ver muestra')
     .focus()
     .should('have.focus')
     .and('have.css', 'opacity', '1');

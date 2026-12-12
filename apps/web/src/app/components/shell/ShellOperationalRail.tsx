@@ -1,8 +1,6 @@
 /** Owned concern: expose operational views and their current diagnostic count on the shell rail. */
 import { CircleAlert, List } from 'lucide-react';
-import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip';
-import { cn } from '../ui/utils';
-import styles from '../LeftNavigation.module.css';
+import styles from './ShellOperationalRail.module.css';
 import type { ShellTopBarCopy } from './copy';
 import { useOperationalDrawerContributionStore } from './operationalDrawerContributionStore';
 import type { ShellOperationalView } from './types';
@@ -22,7 +20,7 @@ export function ShellOperationalRail({
     onCanvasRoute ? (state.contribution?.problems.items.length ?? null) : null
   );
   return (
-    <div className={cn(styles.nav, styles.destinations)}>
+    <div data-slot="shell-operational-bar" className={styles.bar}>
       {(
         [
           ['log', copy.operationalDrawerLog, List, null],
@@ -33,28 +31,25 @@ export function ShellOperationalRail({
         const active = operationalView === id;
         const accessibleLabel = hasCount ? `${label} (${count})` : label;
         return (
-          <Tooltip key={id}>
-            <TooltipTrigger asChild>
-              <button
-                id={`shell-operational-${id}`}
-                type="button"
-                className={cn(styles.link, styles.linkInteractive)}
-                aria-label={accessibleLabel}
-                aria-pressed={active}
-                aria-controls={active ? 'shell-operational-workspace' : undefined}
-                data-active={active}
-                onClick={() => onOperationalViewChange(active ? null : id)}
-              >
-                <Icon aria-hidden="true" className={styles.icon} />
-                {hasCount ? (
-                  <span aria-hidden="true" className={styles.count}>
-                    {count}
-                  </span>
-                ) : null}
-              </button>
-            </TooltipTrigger>
-            <TooltipContent side="right">{accessibleLabel}</TooltipContent>
-          </Tooltip>
+          <button
+            key={id}
+            id={`shell-operational-${id}`}
+            type="button"
+            className={styles.action}
+            aria-label={accessibleLabel}
+            aria-pressed={active}
+            aria-controls={active ? 'shell-operational-workspace' : undefined}
+            data-active={active}
+            onClick={() => onOperationalViewChange(active ? null : id)}
+          >
+            <Icon aria-hidden="true" size={15} />
+            {label}
+            {hasCount ? (
+              <span aria-hidden="true" className={styles.count}>
+                {count}
+              </span>
+            ) : null}
+          </button>
         );
       })}
     </div>

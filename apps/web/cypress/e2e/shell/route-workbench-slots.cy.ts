@@ -142,6 +142,7 @@ describe('Route workbench semantic slots', () => {
       .should('have.length', 1)
       .and('have.attr', 'data-plugin-id', 'unbound');
 
+    cy.get('[data-slot="shell-more-navigation"]').click();
     cy.get('[data-slot="left-navigation-link"][href="/admin"]').click();
     cy.location('pathname').should('equal', '/admin');
 
@@ -301,10 +302,15 @@ describe('Admin workbench navigation', () => {
     const directory = '[data-slot="route-workbench-primary-surface"] nav';
     cy.get('[data-slot="app-shell-frame"]').as('frame', { type: 'static' });
     cy.get('[data-slot="left-navigation-rail"]').as('rail', { type: 'static' });
+    cy.get('[data-slot="shell-more-navigation"]').click();
     cy.get(shield).focus();
     pressNativeKey('Enter');
     cy.location('pathname').should('eq', '/admin');
+    cy.get('[data-slot="shell-more-navigation"]')
+      .should('have.attr', 'data-active', 'true')
+      .click();
     cy.get(shield).should('have.attr', 'aria-current', 'page');
+    pressNativeKey('Escape');
     cy.get('[role="menu"], [data-slot="admin-section"]').should('not.exist');
     cy.get(directory).find('a').should('have.length', 4);
     cy.get('[data-slot="shell-top-bar"] h1').should('have.text', 'Administración');
@@ -333,6 +339,7 @@ describe('Admin workbench navigation', () => {
     cy.viewport(640, 768);
     cy.get(directory).contains('a', 'Permisos').click();
     cy.get('[data-slot="admin-section"]').should('have.attr', 'data-section', 'permissions');
+    cy.get('[data-slot="shell-more-navigation"]').click();
     cy.get(shield).click();
     cy.get(directory).should('be.visible');
     cy.document().its('documentElement.scrollWidth').should('be.at.most', 640);

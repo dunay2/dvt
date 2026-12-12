@@ -180,7 +180,7 @@ describe('PlanPreviewModal', () => {
     expect(text).toContain('Procedencia');
     expect(text).toContain('Pasos de ejecución');
     expect(text).toContain('4 nodos');
-    expect(text).toContain('Exportar JSON');
+    expect(text).not.toContain('Exportar JSON');
     expect(text).toContain('Iniciar ejecución');
     expect(document.querySelector('[aria-label="ID de vista previa"]')?.textContent).toBe(
       acceptedPlan.planId

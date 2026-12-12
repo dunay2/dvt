@@ -82,11 +82,6 @@
   composes: footer;
   min-width: 0;
 }
-.exportIcon {
-  width: calc(var(--spacing) * 4);
-  height: calc(var(--spacing) * 4);
-  margin-right: calc(var(--spacing) * 2);
-}
 .rejectionIcon {
   width: calc(var(--spacing) * 5);
   height: calc(var(--spacing) * 5);

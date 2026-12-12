@@ -300,7 +300,6 @@ export type CanvasViewCopy = {
   readonly planPreviewRetriesLabel: string;
   readonly planPreviewConcurrencyLabel: string;
   readonly planPreviewWarehouseLabel: string;
-  readonly planPreviewExportJsonAction: string;
   readonly planPreviewStartRunAction: string;
   readonly planPreviewRecoverRunAction: string;
   readonly planPreviewSelectionRejectedTitle: string;
