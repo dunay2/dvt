@@ -38,7 +38,9 @@ export function RunItineraryCard({
             <h2 className="text-base font-semibold">{copy.runItineraryTitle}</h2>
             <Badge className="bg-blue-600">{copy.statusLabels[snapshot.status]}</Badge>
           </div>
-          <p className="text-sm text-slate-300">{copy.runItineraryNote}</p>
+          <p className="text-sm text-slate-300">
+            {snapshot.planSummary ? copy.runItineraryNote : copy.noPlanScopeEvidence}
+          </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button asChild variant="outline" size="sm">
@@ -68,38 +70,12 @@ export function RunItineraryCard({
         </div>
       </div>
 
-      <RunItineraryScope
-        workspace={workspace}
-        executor={executor}
-        materializationEvidence={materializationEvidence}
-      />
-    </Card>
-  );
-}
-
-function RunItineraryScope({
-  workspace,
-  executor,
-  materializationEvidence,
-}: Readonly<{
-  workspace: RunWorkspaceViewModel;
-  executor: RunExecutor | undefined;
-  materializationEvidence: MaterializationEvidence | undefined;
-}>): JSX.Element {
-  const { copy } = useRunStatesCopy();
-  return (
-    <>
       <div className="mt-4">
         <NodePropertyFacts
           rows={projectRunItineraryFields({ workspace, executor, materializationEvidence, copy })}
         />
       </div>
-      {!workspace.snapshot.planSummary ? (
-        <p className="mt-4 rounded border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-100">
-          {copy.noPlanScopeEvidence}
-        </p>
-      ) : null}
-    </>
+    </Card>
   );
 }
 
@@ -133,25 +109,10 @@ function projectRunItineraryFields({
     {
       label: copy.stepsLabel,
       value: summary
-        ? summary.stepCount +
-          ' ' +
-          copy.stepsUnit +
-          ' / ' +
-          summary.nodeCount +
-          ' ' +
-          copy.nodesUnit
+        ? copy.planCounts(summary.stepCount, summary.nodeCount)
         : copy.scopeUnavailable,
     },
-    {
-      label: copy.sourceTablesLabel,
-      value: <code>{formatRunScopeList(summary?.sourceTables, copy.scopeUnavailable)}</code>,
-    },
-    {
-      label: copy.sinkTablesLabel,
-      value: (
-        <code>{resolveRunSinkScope(snapshot, materializationEvidence, copy.scopeUnavailable)}</code>
-      ),
-    },
+    ...projectTableFacts(snapshot, materializationEvidence, copy),
   ];
 }
 
@@ -179,17 +140,32 @@ function resolveRunItineraryExecutionContext({
   };
 }
 
-function resolveRunSinkScope(
+function projectTableFacts(
   snapshot: RunWorkspaceViewModel['snapshot'],
   materializationEvidence: MaterializationEvidence | undefined,
-  unavailable: string
-): string {
-  const published = snapshot.status === 'completed' ? snapshot.publication?.target : undefined;
-  if (published != null) return `${published.schema}.${published.relation}`;
-  return formatRunScopeList(
-    snapshot.planSummary?.sinkTables,
-    materializationEvidence?.sinkTable ?? unavailable
-  );
+  copy: ReturnType<typeof useRunStatesCopy>['copy']
+) {
+  const rows = [];
+  const summary = snapshot.planSummary;
+  if (summary) {
+    rows.push(
+      {
+        label: copy.sourceTablesLabel,
+        value: <code>{formatRunScopeList(summary.sourceTables, copy.scopeUnavailable)}</code>,
+      },
+      {
+        label: copy.sinkTablesLabel,
+        value: <code>{formatRunScopeList(summary.sinkTables, copy.scopeUnavailable)}</code>,
+      }
+    );
+  }
+  if (snapshot.status !== 'completed') return rows;
+  const target = snapshot.publication?.target;
+  const actual = target
+    ? `${target.schema}.${target.relation}`
+    : materializationEvidence?.sinkTable;
+  if (actual) rows.push({ label: copy.dvtPublicationTargetLabel, value: <code>{actual}</code> });
+  return rows;
 }
 
 function formatRunScopeList(

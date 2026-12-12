@@ -2,6 +2,7 @@
  * Owned concern: resolve Runs detail destinations and tab history from the URL.
  * Corner: a stale Result link for an unfinished run opens its available summary.
  */
+import { useLayoutEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import type { UiRunStatus } from '../../ports/runs';
 
@@ -42,6 +43,15 @@ export function useRunDetailTabPosition(status: UiRunStatus) {
   const search = new URLSearchParams(location.search);
   const canInspectResult = canInspectRunResult(status);
   const selectedTab = resolveTab(search.get('tab'), canInspectResult);
+  const tabBar = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const bar = tabBar.current;
+    if (!bar?.contains(document.activeElement)) return;
+    bar
+      .querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
+      ?.focus({ preventScroll: true });
+  }, [selectedTab]);
 
   function selectTab(value: string): void {
     const nextTab = resolveTab(value, canInspectResult);
@@ -55,5 +65,5 @@ export function useRunDetailTabPosition(status: UiRunStatus) {
     );
   }
 
-  return { selectedTab, selectTab, canInspectResult };
+  return { selectedTab, selectTab, canInspectResult, tabBar };
 }

@@ -29,10 +29,65 @@ describe('RunStates DVT PostgreSQL publication evidence', () => {
       <RunWorkspaceState workspace={buildWorkspace({ snapshot: createRunPublicationSnapshot() })} />
     );
 
-    expect(
-      harness.container.querySelector('[data-slot="run-itinerary-card"]')?.textContent
-    ).toContain('dvt.orders_result');
+    const text = harness.container.querySelector('[data-slot="run-itinerary-card"]')?.textContent;
+    expect(text).toContain('dvt.orders_result');
+    expect(text).toContain('Published target');
+    expect(text).not.toContain('Persisted execution scope');
+    expect(text).not.toContain('Source tables');
   });
+
+  it('distinguishes intended tables from the actual publication', async () => {
+    const snapshot = createRunPublicationSnapshot({
+      planSummary: {
+        executor: 'postgres',
+        nodeCount: 2,
+        stepCount: 1,
+        sourceTables: ['raw.orders'],
+        sinkTables: ['planned.destination'],
+      },
+    });
+    await harness.render(<RunWorkspaceState workspace={buildWorkspace({ snapshot })} />);
+    const text = harness.container.querySelector('[data-slot="run-itinerary-card"]')?.textContent;
+    expect(text).toContain('raw.orders');
+    expect(text).toContain('planned.destination');
+    expect(text).toContain('dvt.orders_result');
+    expect(text).toContain('Published target');
+  });
+
+  it.each([
+    {
+      language: 'es',
+      result: 'Resultado',
+      diagnostics: 'Diagnóstico y eventos',
+      executable: 'SHA-256 del plan ejecutable',
+      canonical: 'SHA-256 del plan canónico',
+    },
+    {
+      language: 'en',
+      result: 'Result',
+      diagnostics: 'Diagnostics and events',
+      executable: 'Executable plan SHA-256',
+      canonical: 'Canonical plan SHA-256',
+    },
+  ] as const)(
+    'labels both plan digests independently in $language',
+    async ({ language, result, diagnostics, executable, canonical }) => {
+      setRunStatesLanguage(language);
+      const snapshot = createRunPublicationSnapshot({
+        diagnostics: {
+          runId: 'run-123',
+          status: 'completed',
+          planSha: 'd'.repeat(64),
+          pointers: [],
+        },
+      });
+      await harness.render(<RunWorkspaceState workspace={buildWorkspace({ snapshot })} />);
+      await selectRunDetailTab(harness.container, result);
+      expect(harness.container.textContent).toContain(executable + 'a'.repeat(64));
+      await selectRunDetailTab(harness.container, diagnostics);
+      expect(harness.container.textContent).toContain(canonical + 'd'.repeat(64));
+    }
+  );
 
   it('shows the immutable publication identity on the completed run result tab', async () => {
     const planSha = 'a'.repeat(64);

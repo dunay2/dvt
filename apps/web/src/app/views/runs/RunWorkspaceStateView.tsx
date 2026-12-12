@@ -52,7 +52,9 @@ export function RunWorkspaceStateView({
 }: RunWorkspaceStateProps) {
   const { copy, language: locale } = useRunStatesCopy();
   const { snapshot } = workspace;
-  const { selectedTab, selectTab, canInspectResult } = useRunDetailTabPosition(snapshot.status);
+  const { selectedTab, selectTab, canInspectResult, tabBar } = useRunDetailTabPosition(
+    snapshot.status
+  );
   if (selectedTab === 'models') return <RunExecutedModels snapshot={snapshot} />;
 
   const executor = deriveExecutor(workspace);
@@ -66,7 +68,7 @@ export function RunWorkspaceStateView({
         className="mx-auto w-full max-w-4xl"
         data-slot="run-detail-tabs"
       >
-        <div className="overflow-x-auto pb-1">
+        <div ref={tabBar} className="overflow-x-auto pb-1">
           <TabsList
             aria-label={copy.runDetailSectionsLabel}
             className={`${routeWorkbenchTabListClassName} min-w-max`}

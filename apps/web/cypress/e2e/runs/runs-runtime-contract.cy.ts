@@ -1,9 +1,11 @@
 import { resolveCopyLanguage } from '../../../src/app/copyLanguage';
 import { resolveRunStatesCopy } from '../../../src/app/views/runs/runStatesCopy';
+import { stubCanvasDraftRead } from '../../support/canvasDraftAuthoring';
 import { getLastE2eApiCall, stubE2eJsonApi } from '../../support/e2eApiStub';
 import { pressNativeKey } from '../../support/nativeKeyboard';
 import {
   E2E_PROJECT_WORKSPACE,
+  E2E_WORKSPACE_SESSION,
   stubShellBootstrapApis,
   visitWithE2eWorkspaceSession,
 } from '../../support/workspaceSession';
@@ -40,6 +42,51 @@ function expectScopedRunRequest(path: string): void {
   });
 }
 
+function visitRunModelLink(...modelIds: string[]): void {
+  const runId = 'run_model';
+  stubRunsRouteBootstrapApis({ items: [{ runId, status: 'COMPLETED', environmentId: 'e2e-env' }] });
+  stubCanvasDraftRead({ projectionModel: true });
+  stubE2eJsonApi('GET', '/runs/run_model', {
+    ...E2E_WORKSPACE_SESSION,
+    runId,
+    status: 'COMPLETED',
+    executor: 'postgres',
+    modelSelection: modelIds.length
+      ? {
+          binding: {
+            schemaVersion: 'canvas-authoring-authority-binding.v1',
+            canvasId: 'main-canvas',
+            authority: { kind: 'graph-draft' },
+          },
+          modelIds,
+        }
+      : undefined,
+  });
+  stubE2eJsonApi('GET', '/runs/run_model/events', { items: [], nextCursor: null });
+  visitWithE2eWorkspaceSession('/runs');
+  cy.get('a[href="/runs/run_model?tab=models"]', { timeout: 30000 }).click();
+}
+
+function checkRunSectionKeyboardAndHistory(): void {
+  cy.get('[data-slot="run-result-tab"]').focus();
+  cy.press(Cypress.Keyboard.Keys.RIGHT);
+  cy.location('search').should('equal', '?tab=provenance');
+  cy.focused().should('have.attr', 'aria-selected', 'true');
+  cy.press(Cypress.Keyboard.Keys.RIGHT);
+  cy.get('[data-slot="run-detail-diagnostics-tab"]').should('be.focused');
+  cy.location('search').should('equal', '?tab=diagnostics');
+  cy.press(Cypress.Keyboard.Keys.LEFT);
+  cy.location('search').should('equal', '?tab=provenance');
+  cy.press(Cypress.Keyboard.Keys.LEFT);
+  cy.get('[data-slot="run-result-tab"]').should('be.focused');
+  cy.location('search').should('equal', '?tab=result');
+  cy.go('back');
+  cy.location('search').should('equal', '?tab=provenance');
+  cy.focused().should('have.attr', 'aria-selected', 'true');
+  cy.go('forward');
+  cy.get('[data-slot="run-result-tab"]').should('be.focused');
+}
+
 describe('Runs runtime contract', () => {
   beforeEach(() => {
     stubShellBootstrapApis({
@@ -47,10 +94,47 @@ describe('Runs runtime contract', () => {
         body: {
           apiVersion: '1.0.0',
           minFrontendVersion: '0.0.1',
-          plugins: { monitoring: { available: true } },
+          plugins: { monitoring: { available: true }, dvt: { available: true } },
         },
       },
     });
+  });
+
+  it('opens the exact model from the list on first Canvas load', () => {
+    visitRunModelLink('transform-customers');
+    cy.get('[data-slot="canvas-model-editor"]')
+      .should('be.visible')
+      .and('have.attr', 'aria-label')
+      .and('include', 'Customer summary');
+    cy.location('search').should('include', 'model=transform-customers');
+  });
+
+  it('returns to the same run without offering a rejected model again', () => {
+    visitRunModelLink('missing');
+    cy.location('search').should('include', 'unavailable=1');
+    cy.get('main a[href*="fromRun"]').should('not.exist');
+    cy.get('main a[href="/runs/run_model"]').click();
+    cy.get('[data-slot="run-itinerary-card"]').should('be.visible');
+  });
+
+  it('keeps the other executed model available after rejecting a missing target', () => {
+    visitRunModelLink('missing', 'transform-customers');
+    cy.get('main a[href*="fromRun"]').should('have.length', 2).contains('missing').click();
+    cy.location('search').should('include', 'unavailable=1');
+    cy.get('main a[href*="fromRun"]')
+      .should('have.length', 1)
+      .and('have.text', 'transform-customers')
+      .click();
+    cy.get('[data-slot="canvas-model-editor"]').should('be.visible');
+    cy.location('search').should('include', 'model=transform-customers');
+  });
+
+  it('keeps legacy run details reachable without guessing a model', () => {
+    visitRunModelLink();
+    cy.get('main a[href="/runs/run_model"]').should('be.visible');
+    cy.get('main a[href*="fromRun"]').should('not.exist');
+    cy.get('main a[href="/runs/run_model"]').click();
+    cy.get('[data-slot="run-itinerary-card"]').should('be.visible');
   });
 
   it('sends tenant scope in list, detail, and events requests', () => {
@@ -200,6 +284,8 @@ describe('Runs runtime contract', () => {
     });
     cy.go('back');
     cy.get('select[name="run-status-filter"]').should('have.value', 'completed');
+    cy.go('forward');
+    checkRunSectionKeyboardAndHistory();
   });
 
   it('renders failed result diagnostics from the snapshot read model', () => {

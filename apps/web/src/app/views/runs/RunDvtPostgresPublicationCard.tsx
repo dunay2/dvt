@@ -38,7 +38,7 @@ export function RunDvtPostgresPublicationCard({
           <div>{new Date(evidence.completedAt).toLocaleString(locale)}</div>
         </div>
         <div className="md:col-span-2">
-          <span className="text-slate-400">{copy.diagnosticsPlanShaLabel}</span>
+          <span className="text-slate-400">{copy.executablePlanShaLabel}</span>
           <div data-slot="run-dvt-publication-plan-sha" className="break-all font-mono text-xs">
             {evidence.plan.sha256}
           </div>

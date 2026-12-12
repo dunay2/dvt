@@ -24,6 +24,7 @@ async function open({
   project = 'project',
   inspect = vi.fn(async () => true),
   query = new URLSearchParams(),
+  draft = false,
 } = {}): Promise<{
   router: ReturnType<typeof createMemoryRouter>;
   inspect: Mock<() => Promise<boolean>>;
@@ -41,19 +42,21 @@ async function open({
     role: 'transform',
     status: 'idle',
     tags: [],
-    metadata: { authority: 'dbt-project-files', resourceType: 'model' },
+    metadata: draft ? {} : { authority: 'dbt-project-files', resourceType: 'model' },
   };
   const openModel = vi.fn();
   const destination = new URLSearchParams({
-    authority: 'dbt-project-files',
     canvasId: 'analytics',
-    projectRoot: 'dbt',
     fromRun: 'run-A',
     model: 'model.orders',
     tenant: 'tenant',
     project,
     environment: 'dev',
   });
+  if (!draft) {
+    destination.set('authority', 'dbt-project-files');
+    destination.set('projectRoot', 'dbt');
+  }
   query.forEach((value, name) => destination.set(name, value));
   const router = createMemoryRouter(
     [
@@ -62,9 +65,9 @@ async function open({
         element: (
           <CanvasRunModelRouteEntry
             canvasId="analytics"
-            state="ready"
+            state={draft ? 'empty' : 'ready'}
             nodes={[node]}
-            modelIds={new Set()}
+            modelIds={new Set(draft ? [node.id] : [])}
             openModel={openModel}
             inspect={inspect}
           />
@@ -86,12 +89,26 @@ async function open({
   return { router, inspect, openModel };
 }
 
+it('opens a retained draft model before its cards have been painted', async () => {
+  const mounted = await open({ draft: true });
+  expect(mounted.openModel).toHaveBeenCalledExactlyOnceWith('model.orders');
+  expect(mounted.inspect).not.toHaveBeenCalled();
+  expect(mounted.router.state.location.pathname).toBe('/canvas');
+});
+
+it('rejects a missing draft model even with an empty viewport', async () => {
+  const mounted = await open({ draft: true, query: new URLSearchParams({ model: 'missing' }) });
+  expect(mounted.openModel).not.toHaveBeenCalled();
+  expect(mounted.inspect).not.toHaveBeenCalled();
+  expect(mounted.router.state.location.search).toBe('?tab=models&unavailable=1&model=missing');
+});
+
 it('returns to the same Run when the existing inspector rejects a StrictMode entry', async () => {
   const mounted = await open({ inspect: vi.fn(async () => false) });
   expect(mounted.inspect).toHaveBeenCalledExactlyOnceWith('model.orders', 'code');
   expect(mounted.router.state.location).toMatchObject({
     pathname: '/runs/run-A',
-    search: '?tab=models&unavailable=1',
+    search: '?tab=models&unavailable=1&model=model.orders',
   });
 });
 
@@ -120,6 +137,6 @@ it.each([
   expect(mounted.openModel).not.toHaveBeenCalled();
   expect(mounted.router.state.location).toMatchObject({
     pathname: '/runs/run-A',
-    search: '?tab=models&unavailable=1',
+    search: '?tab=models&unavailable=1&model=' + (parameter === 'model' ? value : 'model.orders'),
   });
 });
