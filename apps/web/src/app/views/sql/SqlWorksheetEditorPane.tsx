@@ -1,5 +1,5 @@
 /** Render and retain one editable SQL document and its execution results. */
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import type { WorkspaceScope } from '../../ports/sessionContext';
 import { useUiLayoutStore } from '../../stores/uiLayoutStore';
 import { SqlWorksheetFiles } from '../code/SqlWorksheetFiles';
@@ -88,6 +88,7 @@ export function SqlWorksheetEditorPane({
 }: Props): JSX.Element {
   const [resultsOpen, setResultsOpen] = useState(true);
   const id = useId();
+  const openManager = useRef<() => void>(null);
   const { instanceKey, explorerToggleId } = worksheetEditorIdentity(scopeKey, id, documentId);
   const { worksheet, connections, copy, locale } = workspace;
   const { state, connection } = worksheet;
@@ -104,12 +105,16 @@ export function SqlWorksheetEditorPane({
 
   return (
     <SqlWorksheetWorkbench
+      visible={visible}
       explorerToggleId={explorerToggleId}
       explorer={{
         catalogue,
         scopeKey,
         enabled: connection?.type === 'postgres',
         busy: references.pending,
+        onManageConnections: workspace.hasConnectionSnapshot
+          ? () => openManager.current?.()
+          : undefined,
         onReference: (reference) => void references.insert(reference),
         copy,
       }}
@@ -123,6 +128,7 @@ export function SqlWorksheetEditorPane({
           connectionAction: workspace.hasConnectionSnapshot && (
             <SqlWorksheetConnectionAction
               key={instanceKey}
+              openManager={openManager}
               addLabel={copy.addConnection.replace('{environment}', () => scope.environmentId)}
               hasPostgres={connections.some((item) => item.type === 'postgres')}
               onConnectionCreated={worksheet.setConnection}

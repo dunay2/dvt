@@ -11,6 +11,8 @@ import { create } from 'zustand';
 export type UserPermissions = {
   canPlan: boolean;
   canRun: boolean;
+  canListRuns?: boolean;
+  canBrowseFiles?: boolean;
   canEditEdges: boolean;
   canPersistGraphDraft: boolean;
   canManagePlugins: boolean;
@@ -30,6 +32,8 @@ type AuthorizationState = {
 export const DEFAULT_USER_PERMISSIONS: UserPermissions = {
   canPlan: false,
   canRun: false,
+  canListRuns: false,
+  canBrowseFiles: false,
   canEditEdges: false,
   canPersistGraphDraft: false,
   canManagePlugins: false,

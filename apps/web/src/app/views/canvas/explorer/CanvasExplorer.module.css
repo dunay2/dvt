@@ -241,10 +241,16 @@
   font-size: var(--text-ui);
   line-height: var(--text-ui-line-height);
 }
+.listPanel > .heading {
+  flex: none;
+}
 .catalogSection {
   min-width: 0;
 }
-.catalogSection ~ .catalogSection {
+.catalogSection ~ .listPanel > .heading {
+  flex: none;
+}
+.catalogSection {
   border-top: 1px solid var(--border-subtle);
   padding-top: var(--spacing);
 }

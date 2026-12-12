@@ -13,6 +13,7 @@ import {
 import type { CanvasExplorerCatalogPresentation, CanvasExplorerCopy } from './CanvasExplorer.types';
 import type { CanvasExplorerItem } from './canvasExplorerItems';
 import styles from './CanvasExplorer.module.css';
+import { ExplorerResources } from './ExplorerResources';
 import { CanvasExplorerModelStatus } from './CanvasExplorerModelStatus';
 import { CanvasExplorerResourceRows } from './CanvasExplorerResourceRows';
 
@@ -21,6 +22,7 @@ export function CanvasExplorerSection({
   title,
   count,
   countSlot,
+  fixed,
   slot,
   open,
   onOpenChange,
@@ -31,6 +33,7 @@ export function CanvasExplorerSection({
   title: string;
   count?: number;
   countSlot?: string;
+  fixed?: boolean;
   slot: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -44,19 +47,23 @@ export function CanvasExplorerSection({
       <Collapsible open={open} onOpenChange={onOpenChange}>
         <div className={styles.categoryHeader}>
           <h4 className={styles.categoryHeading} aria-label={title}>
-            <CollapsibleTrigger
-              className={styles.sectionToggle}
-              aria-label={title}
-              aria-controls={id}
-            >
-              <ChevronDown aria-hidden="true" />
-              <span>{title}</span>
-              {count == null ? null : (
-                <span className={styles.count} data-slot={countSlot}>
-                  {count}
-                </span>
-              )}
-            </CollapsibleTrigger>
+            {fixed ? (
+              <span className={styles.heading}>{title}</span>
+            ) : (
+              <CollapsibleTrigger
+                className={styles.sectionToggle}
+                aria-label={title}
+                aria-controls={id}
+              >
+                <ChevronDown aria-hidden="true" />
+                <span>{title}</span>
+                {count == null ? null : (
+                  <span className={styles.count} data-slot={countSlot}>
+                    {count}
+                  </span>
+                )}
+              </CollapsibleTrigger>
+            )}
           </h4>
           {action}
         </div>
@@ -124,39 +131,41 @@ export function CanvasExplorerListTemplate({
   return (
     <>
       {connections}
-      <CanvasExplorerSearch label={copy.search} value={query} onChange={onQuery} />
-      {hasSources ? (
+      <ExplorerResources>
+        <CanvasExplorerSearch label={copy.search} value={query} onChange={onQuery} />
+        {hasSources ? (
+          <CanvasExplorerSection
+            title={copy.sources}
+            count={countKnown ? sources.length : undefined}
+            countSlot="canvas-explorer-source-count"
+            slot="canvas-explorer-sources"
+            open={presentation.sourcesOpen}
+            onOpenChange={presentation.onSourcesOpenChange}
+          >
+            <CanvasExplorerResourceRows items={sources} {...rows} />
+          </CanvasExplorerSection>
+        ) : null}
         <CanvasExplorerSection
-          title={copy.sources}
-          count={countKnown ? sources.length : undefined}
-          countSlot="canvas-explorer-source-count"
-          slot="canvas-explorer-sources"
-          open={presentation.sourcesOpen}
-          onOpenChange={presentation.onSourcesOpenChange}
+          title={copy.models}
+          count={modelCount}
+          countSlot="canvas-explorer-model-count"
+          slot="canvas-explorer-models"
+          open={presentation.open}
+          onOpenChange={presentation.onOpenChange}
+          busy={pending}
+          action={
+            <CanvasExplorerModelStatus
+              status={hasItems ? status : undefined}
+              pending={pending}
+              label={copy.details}
+            />
+          }
         >
-          <CanvasExplorerResourceRows items={sources} {...rows} />
+          <CanvasExplorerResourceRows items={models} {...rows} />
         </CanvasExplorerSection>
-      ) : null}
-      <CanvasExplorerSection
-        title={copy.models}
-        count={modelCount}
-        countSlot="canvas-explorer-model-count"
-        slot="canvas-explorer-models"
-        open={presentation.open}
-        onOpenChange={presentation.onOpenChange}
-        busy={pending}
-        action={
-          <CanvasExplorerModelStatus
-            status={hasItems ? status : undefined}
-            pending={pending}
-            label={copy.details}
-          />
-        }
-      >
-        <CanvasExplorerResourceRows items={models} {...rows} />
-      </CanvasExplorerSection>
-      {hasItems ? null : status}
-      {showEmpty ? <p className={styles.empty}>{emptyLabel}</p> : null}
+        {hasItems ? null : status}
+        {showEmpty ? <p className={styles.empty}>{emptyLabel}</p> : null}
+      </ExplorerResources>
     </>
   );
 }

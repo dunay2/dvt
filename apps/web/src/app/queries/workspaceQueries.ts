@@ -31,7 +31,7 @@ export type WorkspaceArtifactRecord = {
 
 export type WorkspaceArtifactMap = Record<string, WorkspaceArtifactRecord>;
 
-function useWorkspaceQueryContext(): Readonly<{ scope: WorkspaceScope; layoutKey: string }> {
+export function useWorkspaceQueryContext(): Readonly<{ scope: WorkspaceScope; layoutKey: string }> {
   const sessionContext = useSessionContext();
   const scope = useSyncExternalStore(
     sessionContext.subscribeWorkspaceScope,

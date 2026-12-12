@@ -9,6 +9,7 @@ import { useState, type ReactNode } from 'react';
 import type { useCanvasRelationalTreeWorkbenchModel } from '../useCanvasRelationalTreeWorkbenchModel';
 import type { CanvasRelationalTreeWorkbenchCopy } from '../canvasRelationalTreeWorkbench.types';
 import { CanvasRelationalTreeSourceCatalogue } from '../CanvasRelationalTreeSourceCatalogue';
+import { ExplorerResources } from './ExplorerResources';
 import { CanvasExplorer } from './CanvasExplorer';
 import { useCanvasModelBrowserPresentation } from '../CanvasModelBrowser';
 import { CanvasExplorerSearch, CanvasExplorerSection } from './CanvasExplorerCatalog.templates';
@@ -82,28 +83,31 @@ export function CanvasRelationalExplorer({ model, copy, pending, children }: Pro
   );
   return (
     <CanvasExplorer
+      explorerScope={browser?.scopeKey}
       heading={{ label: explorerCopy.explorerTitle, contextLabel: explorerCopy.project }}
       elements={
         <div className={styles.listPanel}>
           {browser == null ? null : (
             <CanvasWarehouseConnections onManage={browser.onManageConnections} />
           )}
-          <CanvasExplorerSearch
-            label={explorerCopy.search}
-            value={presentation.query}
-            onChange={presentation.onQuery}
-          />
-          <CanvasExplorerSection
-            title={explorerCopy.modelInputs}
-            slot="canvas-model-inputs"
-            open={inputsOpen}
-            onOpenChange={setInputsOpen}
-          >
-            {catalogue}
-          </CanvasExplorerSection>
-          {browser != null && (
-            <CanvasRelationalExplorerModels browser={browser} copy={explorerCopy} />
-          )}
+          <ExplorerResources>
+            <CanvasExplorerSearch
+              label={explorerCopy.search}
+              value={presentation.query}
+              onChange={presentation.onQuery}
+            />
+            <CanvasExplorerSection
+              title={explorerCopy.modelInputs}
+              slot="canvas-model-inputs"
+              open={inputsOpen}
+              onOpenChange={setInputsOpen}
+            >
+              {catalogue}
+            </CanvasExplorerSection>
+            {browser != null && (
+              <CanvasRelationalExplorerModels browser={browser} copy={explorerCopy} />
+            )}
+          </ExplorerResources>
         </div>
       }
     >

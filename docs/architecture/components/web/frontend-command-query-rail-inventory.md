@@ -40,6 +40,21 @@ commands or queries are still needed for a mature end-to-end workflow.
 - `gap-needed`: a mature workflow needs the rail, but it is not implemented as
   a frontend command/query.
 
+## Workbench Explorer
+
+### `SelectWorkbenchExplorer`
+
+- Owner and command port: Web workbench presentation, select a panel in the
+  local `WorkbenchExplorerSelection` for one retained document (#4277).
+- Adapters: Canvas, Model and SQL docks. Catalogue, connection, file history
+  and run readers retain their own query ports. The dock has no navigation,
+  editor mutation or execution authority.
+- Scope: reset on principal or workspace changes. Keep the document outside
+  the panel lifetime. Request run and file data only when visible.
+- Negative cases: failed reads cannot show stale details. Collapsing the dock
+  or moving between panels cannot reopen a document, execute SQL or reset
+  the catalogue search.
+
 ## Runtime And Session Rails
 
 ### `RetainSqlWorksheetDraft` and `GetSqlWorksheetDraft`

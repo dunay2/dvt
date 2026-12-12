@@ -15,6 +15,8 @@ describe('useAuthorizationStore', () => {
     expect(DEFAULT_USER_PERMISSIONS).toEqual({
       canPlan: false,
       canRun: false,
+      canListRuns: false,
+      canBrowseFiles: false,
       canEditEdges: false,
       canPersistGraphDraft: false,
       canManagePlugins: false,

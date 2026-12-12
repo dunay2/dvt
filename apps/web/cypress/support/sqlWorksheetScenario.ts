@@ -241,6 +241,7 @@ export function prepareWorksheet(
     scopes: [
       'workspace:graph-draft:view',
       'workspace:graph-draft:save',
+      'run:list',
       'workspace:files:view',
       'workspace:files:save',
       'workspace:source-import:view',

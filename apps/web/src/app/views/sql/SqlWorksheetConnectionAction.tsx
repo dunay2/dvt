@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useImperativeHandle, useState, type Ref } from 'react';
 import { Plug, SlidersHorizontal } from 'lucide-react';
 import {
   ConnectionDiscardPrompt,
@@ -92,13 +92,16 @@ export function SqlWorksheetConnectionAction({
   addLabel,
   hasPostgres,
   onConnectionCreated,
+  openManager,
 }: Readonly<{
+  openManager?: Ref<() => void>;
   addLabel: string;
   hasPostgres: boolean;
   onConnectionCreated: (id: string) => void;
 }>): JSX.Element {
   const { copy } = useSourceImportLocalization();
   const manager = useSqlConnectionManager(hasPostgres, onConnectionCreated);
+  useImperativeHandle(openManager, () => () => manager.onOpenChange(true));
   const label = hasPostgres ? copy.management.title : addLabel;
   const Icon = hasPostgres ? SlidersHorizontal : Plug;
   const { discard, cancel } = manager.discardPrompt;
