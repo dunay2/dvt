@@ -625,6 +625,9 @@ describe('CanvasModelEditor navigation', () => {
     await beginProjection(container);
 
     for (const decision of ['Keep editing', 'Discard changes']) {
+      await act(async () =>
+        document.querySelector<HTMLButtonElement>('[data-slot="shell-more-navigation"]')!.click()
+      );
       const destination = await waitFor(() => {
         const link = document.querySelector<HTMLElement>(
           '[data-slot="left-navigation-link"][href="/plugins"]'

@@ -5,6 +5,7 @@ type GraphNodeCardCopy = Readonly<{
   inputLabel: string;
   outputLabel: string;
   inputColumnsLabel: string;
+  actionsLabel: string;
   codeLabel: string;
   compactSourcesLabel: string;
   noInputsLabel: string;
@@ -122,6 +123,7 @@ const ENGLISH_GRAPH_NODE_CARD_COPY: GraphNodeCardCopy = {
   inputLabel: 'Input',
   outputLabel: 'Output',
   inputColumnsLabel: 'Input columns',
+  actionsLabel: 'Card actions',
   codeLabel: 'Code',
   compactSourcesLabel: 'Compact sources',
   noInputsLabel: 'No resolved inputs',
@@ -268,6 +270,7 @@ const SPANISH_GRAPH_NODE_CARD_COPY: GraphNodeCardCopy = {
   inputLabel: 'Entrada',
   outputLabel: 'Salida',
   inputColumnsLabel: 'Columnas de entrada',
+  actionsLabel: 'Acciones de la tarjeta',
   codeLabel: 'Código',
   compactSourcesLabel: 'Compactar fuentes',
   noInputsLabel: 'Sin entradas resueltas',

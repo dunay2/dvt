@@ -5,7 +5,7 @@ import { ShellAbout } from './shell/ShellAbout';
 import { isDirectShellLinkActivation, ShellProjectCodeLink } from './shell/ShellProjectCodeLink';
 import { ShellModelViewNavigation } from './shell/ShellModelViewNavigation';
 import type { ShellTopBarCopy } from './shell/copy';
-import { ShellOperationalRail } from './shell/ShellOperationalRail';
+import { ShellMoreNavigation } from './shell/ShellMoreNavigation';
 import type { ShellOperationalView } from './shell/types';
 import { useShellCanvasNavigation } from './shell/useShellCanvasNavigation';
 import styles from './LeftNavigation.module.css';
@@ -26,7 +26,7 @@ export function LeftNavigationRail({
   const canvas = useShellCanvasNavigation(operationalView);
   const items = [...navigationModel.primaryItems, ...navigationModel.footerItems];
   const canvasItem = items.find((item) => item.to === '/canvas');
-  const adminItem = items.find((item) => item.to === '/admin');
+  const direct = items.filter((item) => ['/sql', '/runs', '/local-data'].includes(item.to));
   const projectsItem = items.find((item) => item.to === '/projects');
   const costItem = items.find((item) => item.to === '/cost');
   const routeActiveOverride = operationalView == null ? undefined : false;
@@ -86,19 +86,16 @@ export function LeftNavigationRail({
               />
             )}
             <div className={cn(styles.nav, styles.destinations)}>
-              {items
-                .filter((item) => ![canvasItem, adminItem, costItem, projectsItem].includes(item))
-                .map(renderDestination)}
-            </div>
-            {onOperationalViewChange == null ? null : (
-              <ShellOperationalRail
-                onCanvasRoute={canvas.onCanvasRoute}
-                operationalView={operationalView ?? null}
-                onOperationalViewChange={onOperationalViewChange}
-                copy={copy}
+              {direct.map(renderDestination)}
+              <ShellMoreNavigation
+                items={items.filter(
+                  (item) => ![canvasItem, costItem, projectsItem, ...direct].includes(item)
+                )}
+                label={copy.moreNavigation}
+                foreground={operationalView == null}
+                onActivate={() => onOperationalViewChange?.(null)}
               />
-            )}
-            {adminItem == null ? null : renderDestination(adminItem)}
+            </div>
           </nav>
         </div>
         <div className={styles.footer}>

@@ -1,0 +1,13 @@
+.menu {
+  width: 14rem;
+  background: var(--surface-panel);
+  color: var(--text-default);
+  border-color: var(--border-default);
+}
+.identity {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-muted);
+  font: var(--text-meta) / var(--text-meta-line-height) var(--font-mono);
+}

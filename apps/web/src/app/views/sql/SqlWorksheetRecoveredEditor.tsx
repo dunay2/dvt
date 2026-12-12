@@ -1,4 +1,5 @@
 /** Read the protected receipt for a tab, then give it an independent editor session. */
+import { queryKeys } from '../../queries/queryKeys';
 import { useQuery } from '@tanstack/react-query';
 import type { WorkspaceSqlExecution } from '@dvt/contracts';
 import { Button } from '../../components/ui/button';
@@ -41,7 +42,11 @@ export function SqlWorksheetRecoveredEditor({
   }>): JSX.Element {
   const port = useSqlWorksheetPort();
   const query = useQuery({
-    queryKey: ['workspace-sql-execution-tab', principalId, props.scopeKey, executionId],
+    queryKey: queryKeys.workspace.executionTab({
+      principalId,
+      scopeKey: props.scopeKey,
+      executionId,
+    }),
     queryFn: async ({ signal }) => {
       const { execution } = await port.getExecution(executionId, signal);
       if (execution.executionId !== executionId) throw new Error('Unexpected SQL execution.');

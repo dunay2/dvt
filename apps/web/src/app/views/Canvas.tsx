@@ -6,6 +6,7 @@ import { useCallback, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import type { DbtProjectImportResult, DbtProjectSourceTableDeclaration } from '@dvt/contracts';
 
+import { SourceBindingProvider } from './canvas/rebind/SourceBindingProvider';
 import CanvasModalHost from './canvas/CanvasModalHost';
 import CanvasShell from './canvas/CanvasShell';
 import { CanvasInvalidAuthorityState } from './canvas/CanvasInvalidAuthorityState';
@@ -86,10 +87,12 @@ function GraphDraftAuthorityContent({
   };
 
   return (
-    <CanvasRouteSurface
-      shellProps={shellProps}
-      modalHostProps={buildCanvasModalHostProps(controller)}
-    />
+    <SourceBindingProvider state={controller}>
+      <CanvasRouteSurface
+        shellProps={shellProps}
+        modalHostProps={buildCanvasModalHostProps(controller)}
+      />
+    </SourceBindingProvider>
   );
 }
 

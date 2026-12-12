@@ -18,6 +18,7 @@ export type UserPermissions = {
   /** An unprojected legacy snapshot grants neither SQL capability. */
   canExecuteSql?: boolean;
   canViewSqlHistory?: boolean;
+  canRebindWarehouseSource?: boolean;
 };
 
 type AuthorizationState = {

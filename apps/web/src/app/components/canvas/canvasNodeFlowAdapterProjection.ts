@@ -9,10 +9,7 @@ import type { CanonicalNode, CoreNodeRole, PluginNodeKind } from '../../types/ca
 import { parsePluginNodeKind } from '../../types/canonicalGuards';
 import { DbtNodeType } from '../../types/dbt';
 import type { CanvasNodePortTone } from './CanvasNodePortHandle';
-import {
-  buildCanvasNodeModelerActionModel,
-  type CanvasNodeContextMenuActionId,
-} from './canvasNodeContextMenuModel';
+import { bindNodeActions, nodeMenu, nodeGestures } from './canvasNodeFlowActions';
 import type { DbtNodeData } from './DbtNodeComponent';
 
 const DBT_NODE_TYPES = new Set<string>([
@@ -69,6 +66,7 @@ function buildCanonicalNode(
 type ProjectCanvasNodeFlowAdapterArgs = Readonly<{
   nodeId: string;
   data: DbtNodeData;
+  rebind?: import('./sourceBindingContext').SourceBindingAction;
   selected: boolean;
   onColumnLayoutChange: () => void;
 }>;
@@ -76,6 +74,7 @@ type ProjectCanvasNodeFlowAdapterArgs = Readonly<{
 export function projectCanvasNodeFlowAdapter({
   nodeId,
   data,
+  rebind,
   selected,
   onColumnLayoutChange,
 }: ProjectCanvasNodeFlowAdapterArgs) {
@@ -111,39 +110,19 @@ export function projectCanvasNodeFlowAdapter({
   };
   const canMutateNodeCommands = data.canMutateGraph === true;
 
-  const runAction = (actionId: CanvasNodeContextMenuActionId): void => {
-    switch (actionId) {
-      case 'open-properties':
-        data.onInspectNode?.(nodeId, 'general');
-        return;
-      case 'duplicate-node':
-        data.onDuplicateNode?.(nodeId);
-        return;
-      case 'select-node-for-execution':
-      case 'deselect-node-from-execution':
-        data.onToggleNodeSelection?.(nodeId, !selectedForExecution);
-        return;
-      case 'remove-node':
-        data.onRemoveNode?.(nodeId);
-    }
-  };
-
+  const runAction = bindNodeActions(
+    { nodeId, data, rebind, selectedForExecution },
+    canMutateNodeCommands
+  );
   return {
     canonicalNode,
     Renderer,
     rendererProps,
     badges,
-    contextMenuModel: buildCanvasNodeModelerActionModel({
-      target: { kind: 'node', nodeId, nodeName: data.name },
-      selectedForExecution,
-      canMutateGraph: canMutateNodeCommands,
-      canRemovePlacement: data.canRemovePlacement === true,
-      canInspectNode: typeof data.onInspectNode === 'function',
-      canDuplicateNode: typeof data.onDuplicateNode === 'function',
-      canToggleNodeSelection: typeof data.onToggleNodeSelection === 'function',
-      canRemoveNode: typeof data.onRemoveNode === 'function',
-      copy: data.contextMenuCopy,
-    }),
+    contextMenuModel: nodeMenu(
+      { nodeId, data, rebind, selectedForExecution },
+      canMutateNodeCommands
+    ),
     shouldShowSourceHandle: kindRegistration.allowsOutgoing,
     shouldShowTargetHandle: kindRegistration.allowsIncoming,
     portTone: NODE_ROLE_PORT_TONES[role],
@@ -154,15 +133,7 @@ export function projectCanvasNodeFlowAdapter({
       canonicalNode.kind === 'dvt:transform'
         ? data.onMapCanvasInput
         : undefined,
-    selectNode:
-      typeof data.onSelectNode === 'function' || typeof data.onInspectNode === 'function'
-        ? (): void => {
-            data.onSelectNode?.(nodeId);
-            data.onInspectNode?.(nodeId, 'general');
-          }
-        : undefined,
-    openNode:
-      typeof data.onOpenNode === 'function' ? (): void => data.onOpenNode?.(nodeId) : undefined,
+    ...nodeGestures(data, nodeId),
     attachSchema: (schemaName: string): void => data.onAttachSchemaToNode?.(nodeId, schemaName),
     runAction,
   };

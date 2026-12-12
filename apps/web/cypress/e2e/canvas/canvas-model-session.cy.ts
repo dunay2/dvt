@@ -155,6 +155,7 @@ describe('model-session', () => {
     assertModel('dvt-transform-1', 'Transform 1');
     cy.contains(modelTabs, 'Orphan transform').click();
     assertModel('orphan-transform-1', 'Orphan transform');
+    cy.get('[data-slot="shell-more-navigation"]').click();
     cy.get('[data-slot="left-navigation-link"][href="/admin"]').click();
     cy.location('pathname').should('eq', '/admin');
     cy.get(canvasNavigation).click();

@@ -1,4 +1,5 @@
 /** Browse a stable LOCAL generation with the standard workbench grid. */
+import { queryKeys } from '../../queries/queryKeys';
 import { MAX_LOCAL_DATA_PREVIEW_ROWS, type LocalDataGenerationManifestV1 } from '@dvt/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -38,13 +39,7 @@ export function LocalDataPreview({
   const [offset, setOffset] = useState(0);
   const limit = MAX_LOCAL_DATA_PREVIEW_ROWS;
   const page = useQuery({
-    queryKey: [
-      'workspace-local-data-page',
-      scopeKey,
-      selection.localDatasetId,
-      selection.generationId,
-      offset,
-    ],
+    queryKey: queryKeys.workspace.localPage(scopeKey, selection, offset),
     queryFn: ({ signal }) => port.preview({ ...selection, limit, offset }, signal),
     retry: false,
     gcTime: 0,

@@ -237,20 +237,23 @@ export interface IWorkspaceAdminReadPort {
 export interface IWarehouseSourceImportPort {
   listWarehouseConnections: () => Promise<WarehouseConnection[]>;
   listSourceObjectCatalog: (
-    connectionId: string,
+    connectionId: WarehouseConnection['id'],
     request: SourceObjectCatalogRequest
   ) => Promise<SourceObjectCatalogResponse>;
   createWarehouseConnection: (
     input: CreateWarehouseConnectionInput
   ) => Promise<WarehouseConnection>;
   renameWarehouseConnection: (
-    connectionId: string,
+    connectionId: WarehouseConnection['id'],
     input: RenameWarehouseConnectionInput
   ) => Promise<WarehouseConnection>;
-  testWarehouseConnection: (connectionId: string) => Promise<TestWarehouseConnectionResult>;
+  testWarehouseConnection: (
+    connectionId: WarehouseConnection['id']
+  ) => Promise<TestWarehouseConnectionResult>;
   validatePostgresTransformSql: (
     input: ValidatePostgresTransformSqlInput
   ) => Promise<PostgresTransformSqlValidationResult>;
+  rebindSource?: import('./warehouseSourceRebind').RebindWarehouseSource;
   importSources: (input: ImportSourcesInput) => Promise<ImportSourcesResult>;
 }
 

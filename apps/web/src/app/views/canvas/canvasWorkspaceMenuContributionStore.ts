@@ -59,7 +59,16 @@ export type CanvasModelTabListContribution = Readonly<{
   }>[];
 }>;
 
+export type CanvasCreationOptions = Readonly<{
+  addModel?: (opener: HTMLButtonElement) => void;
+  importSource?: (opener: HTMLButtonElement) => void;
+  otherComponents?: (opener: HTMLButtonElement) => void;
+}>;
+
 type CanvasWorkspaceMenuContributionState = {
+  creation: CanvasCreationOptions | null;
+  registerCreation: (options: CanvasCreationOptions) => void;
+  clearCreation: (options: CanvasCreationOptions) => void;
   modelBrowser: CanvasModelBrowserContribution | null;
   registerModelBrowser: (browser: CanvasModelBrowserContribution) => void;
   clearModelBrowser: (browser: CanvasModelBrowserContribution) => void;
@@ -77,6 +86,10 @@ type CanvasWorkspaceMenuContributionState = {
 export const useCanvasWorkspaceMenuContributionStore = create<CanvasWorkspaceMenuContributionState>(
   (set) => ({
     contribution: null,
+    creation: null,
+    registerCreation: (creation) => set({ creation }),
+    clearCreation: (creation) =>
+      set((state) => (state.creation === creation ? { creation: null } : state)),
     modelBrowser: null,
     registerModelBrowser: (modelBrowser) => set({ modelBrowser }),
     clearModelBrowser: (browser) =>

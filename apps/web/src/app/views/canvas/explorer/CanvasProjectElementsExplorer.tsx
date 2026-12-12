@@ -32,7 +32,6 @@ export function CanvasProjectElementsExplorerView({
   onDragStart,
   modelCompositionScope,
   sqlReferenceScopeKey,
-  onAddModel,
   onRemoveEmptyModel,
   onImport,
   connections,
@@ -108,7 +107,6 @@ export function CanvasProjectElementsExplorerView({
         key={JSON.stringify([catalogueScopeKey, projectRoot])}
         items={mergeCanvasExplorerModels(items, models)}
         presentation={presentation}
-        onAddModel={onAddModel}
         onRemoveEmptyModel={onRemoveEmptyModel}
         onImport={onImport}
         connections={connections}

@@ -151,6 +151,13 @@ function assertSelectedNavigation(
     const selected = Array.from(rail.querySelectorAll('a, button')).filter(
       (control) => getComputedStyle(control, '::before').content !== 'none'
     );
+    if (activeSurface === 'log') {
+      expect(selected).to.have.length(0);
+      const log = rail.ownerDocument.querySelector(destination)!;
+      expect(log.getAttribute('aria-pressed')).to.equal('true');
+      expect(getComputedStyle(log).borderTopWidth).to.equal('2px');
+      return;
+    }
     expect(selected, 'one destination with a selection mark').to.have.length(1);
     expect(selected[0]).to.equal(rail.querySelector(destination));
     const marker = getComputedStyle(selected[0]!, '::before');
@@ -206,7 +213,11 @@ function assertNavigationTargetGeometry(): void {
       expect(glyph.left + glyph.width / 2).to.be.closeTo(rect.left + rect.width / 2, 0.5);
       expect(glyph.top + glyph.height / 2).to.be.closeTo(rect.top + rect.height / 2, 0.5);
       expect(icon.getAttribute('aria-hidden')).to.equal('true');
-      expect(parseFloat(getComputedStyle(icon).strokeWidth)).to.equal(2);
+      if (control.getAttribute('href') === '/local-data')
+        expect(icon.querySelector('image')?.getAttribute('href'))
+          .to.be.a('string')
+          .and.not.equal('');
+      else expect(parseFloat(getComputedStyle(icon).strokeWidth)).to.equal(2);
       expect(getComputedStyle(icon).color, 'glyph inherits the control foreground').to.equal(
         getComputedStyle(control).color
       );
@@ -222,16 +233,18 @@ function assertShellDestinationLabels(): void {
       const labels = $links.toArray().map((link) => link.getAttribute('aria-label'));
       expect(labels.map((label) => label?.replace(/\s+\(\d+\)$/, ''))).to.deep.equal([
         'Canvas',
-        'Semantic view',
+        'Model',
         'SQL',
-        'Templates',
         'Runs',
-        'Plugins',
-        'Log',
-        'Problems',
-        'Admin',
+        'Local data',
+        'More',
       ]);
     });
+  cy.get('[data-slot="shell-operational-bar"] button').should((controls) =>
+    expect(
+      Array.from(controls, (c) => c.getAttribute('aria-label')?.replace(/\s+\(\d+\)$/, ''))
+    ).to.deep.equal(['Log', 'Problems'])
+  );
   cy.get('[data-slot="left-navigation-nav"] [data-slot="shell-project-code-command"]').should(
     'not.exist'
   );
@@ -462,6 +475,7 @@ function assertPendingModelRouteRejection(modelViewport: string): void {
   cy.get('[data-pending-operation="true"]').should('exist');
   // Staging starts the existing draft presentation; a rejected route change must retain that owner.
   cy.get(modelViewport).as('pendingModel', { type: 'static' });
+  cy.get('[data-slot="shell-more-navigation"]').click();
   cy.get('[data-slot="left-navigation-link"][href="/admin"]').focus();
   pressNativeKey('Enter');
   cy.get('[role="alertdialog"]').should('be.visible');
@@ -492,11 +506,17 @@ describe('Shell layout contract', () => {
     assertRailFillsShell();
     assertNavigationTargetGeometry();
     assertSelectedNavigation('cost');
+    cy.get('[data-slot="shell-operational-bar"] #shell-operational-log svg.lucide-list').should(
+      'be.visible'
+    );
+    cy.get('[data-slot="shell-more-navigation"]').click();
+    cy.get('[href="/templates"] svg.lucide-panels-top-left').should('be.visible');
+    pressNativeKey('Escape');
     const destinationIcons = {
       '[href="/sql"]': 'code-xml',
-      '[href="/templates"]': 'panels-top-left',
+      '[data-slot="shell-more-navigation"]': 'ellipsis',
       '[href="/runs"]': 'run-history',
-      '#shell-operational-log': 'list',
+
       '[href="/projects"]': 'folder-open',
     };
     cy.get('[data-slot="left-navigation-rail"]').within(() => {
@@ -562,6 +582,7 @@ describe('Shell layout contract', () => {
     const { assertRetained, releaseSession, holdSession, sessionRequestCount } =
       captureSessionRevalidation();
     cy.then(holdSession);
+    cy.get('[data-slot="shell-more-navigation"]').click();
     cy.get('[data-slot="left-navigation-link"][href="/plugins"]').click();
     cy.location('pathname').should('equal', '/plugins');
     cy.get('[data-slot="app-shell-outlet"]').should('contain.text', 'Checking session...');
@@ -618,7 +639,7 @@ describe('Shell layout contract', () => {
     cy.get(project).screenshot('explorer-project');
 
     openWorkbenchModel();
-    cy.get(explorer).find(models).should('not.exist');
+    cy.get(explorer).find(models).should('be.visible');
     cy.get(`${explorer} button[aria-label="Demo warehouse"]`).should(
       'have.attr',
       'aria-pressed',
@@ -672,6 +693,7 @@ describe('Shell layout contract', () => {
     const search =
       '[data-slot="canvas-workspace-surface"] [data-slot="canvas-explorer-catalogue-search"]';
     const form = '[data-slot="canvas-document-name-form"]';
+    cy.get('[data-slot="canvas-new"]').click();
     cy.get('[data-slot="canvas-create-document"]').click();
     cy.get(form).find('input').type('Review Canvas');
     cy.get(form).find('button[type="submit"]').click();

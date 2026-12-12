@@ -2,6 +2,7 @@ import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { vi } from 'vitest';
 
+import { CanvasCreateDocumentControl } from './CanvasCreateDocumentControl';
 import CanvasViewport from './CanvasViewport';
 import { DEFAULT_CANVAS_PALETTE_ID, type CanvasHexColor } from './canvasPalette';
 import {
@@ -79,7 +80,12 @@ export function createCanvasViewportHarness(): {
     render: async (props?: Partial<CanvasViewportProps>) => {
       const resolvedProps = buildCanvasViewportProps(props);
       await act(async () => {
-        root.render(<CanvasViewport {...resolvedProps} />);
+        root.render(
+          <>
+            <CanvasCreateDocumentControl />
+            <CanvasViewport {...resolvedProps} />
+          </>
+        );
       });
       return resolvedProps;
     },

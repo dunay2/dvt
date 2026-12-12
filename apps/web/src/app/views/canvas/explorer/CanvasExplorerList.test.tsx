@@ -255,14 +255,12 @@ it('retains search and detail disclosure without coupling them to model selectio
 
 it('keeps connection controls outside Models and preserves the existing creation callbacks', () => {
   // Connection management and model creation retain separate existing command adapters.
-  const onAddModel = vi.fn();
   const onImport = vi.fn();
   act(() =>
     root.render(
       <CanvasExplorerList
         items={[]}
         onSelect={vi.fn()}
-        onAddModel={onAddModel}
         onImport={onImport}
         connections={<section aria-label="Project connections">Connections content</section>}
       />
@@ -273,11 +271,7 @@ it('keeps connection controls outside Models and preserves the existing creation
       'Connections content'
     )
   ).toBeTruthy();
-  const add = screen.getByRole('button', { name: 'Add model' });
-  act(() => {
-    fireEvent.click(add);
-  });
-  expect(onAddModel).toHaveBeenCalledExactlyOnceWith(add);
+  expect(screen.queryByRole('button', { name: 'Add model' })).toBeNull();
   expect(onImport).not.toHaveBeenCalled();
   expect(screen.queryByRole('heading', { name: 'Sources' })).toBeNull();
 });

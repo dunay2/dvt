@@ -1,11 +1,8 @@
 /** Owned concern: adapt the explicit warehouse Source physical rebind command to HTTP. */
 import { RebindWarehouseSourceRequestSchema } from '@dvt/contracts';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyReply } from 'fastify';
 
-import {
-  AUTHORIZATION_ACTION,
-  buildEnvironmentAccessScope,
-} from '../../application/ports/accessDecision.js';
+import { AUTHORIZATION_ACTION } from '../../application/ports/accessDecision.js';
 import type { IAuthenticator } from '../../application/ports/auth.js';
 import {
   SourceObjectNotFoundError,
@@ -17,6 +14,7 @@ import {
   WarehouseSourceRebindBindingConflictError,
   WarehouseSourceRebindIdempotencyMismatchError,
   WarehouseSourceRebindNodeNotFoundError,
+  WarehouseSourceRebindStaleRevisionError,
   WarehouseSourceRebindSchemaDriftError,
   WarehouseSourceRebindUnverifiedError,
 } from '../../application/ports/warehouseSourceRebind.js';
@@ -27,20 +25,17 @@ import {
 } from '../../application/ports/workspaceFiles.js';
 import type { AuthorizeCommandScopeService } from '../../application/services/authorizeCommandScopeService.js';
 import type { RebindWarehouseSourceUseCase } from '../../application/services/rebindWarehouseSourceUseCase.js';
-import { EnvironmentId, ProjectId, TenantId } from '../../domain/auth/types.js';
 
 import { authorizeExecutionScope } from './authorizeExecutionScope.js';
 import { extractBearerToken } from './extractBearerToken.js';
 import { HTTP_ERROR_REASON } from './httpErrorReasonCatalog.js';
 import { httpErrorTranslation } from './httpErrorTranslation.js';
-import { badRequestIssue, type RouteParseResult } from './routeParseIssue.js';
+import { badRequestIssue } from './routeParseIssue.js';
+import {
+  parseRequiredEnvironmentScope,
+  type EnvironmentScopeQuery,
+} from './routeParserPrimitives.js';
 import { RUNTIME_ROUTE_PATH } from './runtimeRoutes.constants.js';
-
-type SourceRebindQuery = {
-  readonly tenantId?: string;
-  readonly projectId?: string;
-  readonly environmentId?: string;
-};
 
 type SourceRebindParams = { readonly nodeId: string };
 
@@ -64,13 +59,13 @@ export function registerWarehouseSourceRebindRoute(
 ): void {
   app.patch<{
     Params: SourceRebindParams;
-    Querystring: SourceRebindQuery;
+    Querystring: EnvironmentScopeQuery;
     Body: SourceRebindBody;
   }>(
     RUNTIME_ROUTE_PATH.warehouseSourceRebind,
     { config: { rateLimit: deps.rateLimit } },
     async (request, reply) => {
-      const scope = parseRequestedScope(request.query);
+      const scope = parseRequiredEnvironmentScope(request.query);
       if (!scope.ok) {
         httpErrorTranslation.respond(reply, httpErrorTranslation.parse.issue(scope.issue));
         return;
@@ -87,6 +82,13 @@ export function registerWarehouseSourceRebindRoute(
       });
       if (!auth.ok) {
         httpErrorTranslation.respond(reply, auth.response);
+        return;
+      }
+      const tag = request.headers['if-match'];
+      if (!validRevisionTag(tag)) {
+        reply
+          .code(400)
+          .send({ error: { type: 'bad_request', reason: 'invalid_source_rebind_revision' } });
         return;
       }
       const parsedBody = RebindWarehouseSourceRequestSchema.safeParse(request.body);
@@ -110,141 +112,85 @@ export function registerWarehouseSourceRebindRoute(
             },
             nodeId: request.params.nodeId,
             ...parsedBody.data,
+            ...(tag === undefined ? {} : { expectedRevision: tag.slice(1, -1) }),
           })
         );
       } catch (error) {
-        if (error instanceof WarehouseSourceRebindNodeNotFoundError) {
-          reply.code(404).send({
-            error: { type: 'not_found', reason: 'warehouse_source_rebind_node_not_found' },
-          });
-          return;
-        }
-        if (error instanceof WarehouseConnectionNotFoundError) {
-          reply.code(404).send({
-            error: { type: 'not_found', reason: 'warehouse_connection_not_found' },
-          });
-          return;
-        }
-        if (error instanceof SourceObjectNotFoundError) {
-          reply.code(404).send({
-            error: { type: 'not_found', reason: 'source_object_not_found' },
-          });
-          return;
-        }
-        if (error instanceof UnsupportedSourceObjectImportError) {
-          reply.code(422).send({
-            error: { type: 'unprocessable_entity', reason: 'unsupported_source_object_import' },
-          });
-          return;
-        }
-        if (error instanceof WarehouseSourceDiscoveryFailedError) {
-          reply.code(422).send({
-            error: { type: 'unprocessable_entity', reason: 'warehouse_source_discovery_failed' },
-          });
-          return;
-        }
-        if (error instanceof WarehouseSourceRebindSchemaDriftError) {
-          reply.code(422).send({
-            error: { type: 'unprocessable_entity', reason: 'warehouse_source_rebind_schema_drift' },
-          });
-          return;
-        }
-        if (error instanceof WarehouseSourceRebindUnverifiedError) {
-          reply.code(422).send({
-            error: { type: 'unprocessable_entity', reason: 'warehouse_source_rebind_unverified' },
-          });
-          return;
-        }
-        if (
-          error instanceof WarehouseSourceRebindBindingConflictError ||
-          error instanceof WorkspaceFileNotFoundError
-        ) {
-          reply.code(409).send({
-            error: { type: 'conflict', reason: 'workspace_source_rebind_conflict' },
-          });
-          return;
-        }
-        if (
-          error instanceof WarehouseSourceRebindIdempotencyMismatchError ||
-          error instanceof WorkspaceFileBatchIdempotencyConflictError
-        ) {
-          reply.code(409).send({
-            error: { type: 'conflict', reason: 'workspace_source_rebind_idempotency_mismatch' },
-          });
-          return;
-        }
-        if (error instanceof WorkspaceFileRevisionConflictError) {
-          httpErrorTranslation.respond(
-            reply,
-            httpErrorTranslation.workspaceFiles.revisionConflict()
-          );
-          return;
-        }
-        throw error;
+        respondToRebindFailure(reply, error);
       }
     }
   );
 }
 
-function parseRequestedScope(
-  input: SourceRebindQuery
-): RouteParseResult<ReturnType<typeof buildEnvironmentAccessScope>> {
-  const tenant = parseTenantId(input.tenantId);
-  if (!tenant.ok) return tenant;
-  const project = parseProjectId(input.projectId);
-  if (!project.ok) return project;
-  const environment = parseEnvironmentId(input.environmentId);
-  if (!environment.ok) return environment;
-  return {
-    ok: true,
-    value: buildEnvironmentAccessScope(tenant.value, project.value, environment.value),
-  };
+function respondToRebindFailure(reply: FastifyReply, error: unknown): void {
+  const failure = sourceFailures.find(([Failure]) => error instanceof Failure);
+  if (failure) {
+    const [, code, type, reason] = failure;
+    reply.code(code).send({ error: { type, reason } });
+    return;
+  }
+  if (error instanceof WorkspaceFileRevisionConflictError) {
+    httpErrorTranslation.respond(reply, httpErrorTranslation.workspaceFiles.revisionConflict());
+    return;
+  }
+  throw error;
 }
 
-function parseTenantId(value: string | undefined): RouteParseResult<TenantId> {
-  if (value == null) {
-    return {
-      ok: false,
-      issue: badRequestIssue(HTTP_ERROR_REASON.missingTenantId, { target: 'tenantId' }),
-    };
-  }
-  const parsed = TenantId.parse(value);
-  return parsed.ok
-    ? { ok: true, value: parsed.value }
-    : {
-        ok: false,
-        issue: badRequestIssue(HTTP_ERROR_REASON.invalidTenantId, { target: 'tenantId' }),
-      };
-}
+const sourceFailures = [
+  [
+    WarehouseSourceRebindStaleRevisionError,
+    412,
+    'conflict',
+    'workspace_source_rebind_stale_revision',
+  ],
+  [
+    WarehouseSourceRebindNodeNotFoundError,
+    404,
+    'not_found',
+    'warehouse_source_rebind_node_not_found',
+  ],
+  [WarehouseConnectionNotFoundError, 404, 'not_found', 'warehouse_connection_not_found'],
+  [SourceObjectNotFoundError, 404, 'not_found', 'source_object_not_found'],
+  [
+    UnsupportedSourceObjectImportError,
+    422,
+    'unprocessable_entity',
+    'unsupported_source_object_import',
+  ],
+  [
+    WarehouseSourceDiscoveryFailedError,
+    422,
+    'unprocessable_entity',
+    'warehouse_source_discovery_failed',
+  ],
+  [
+    WarehouseSourceRebindSchemaDriftError,
+    422,
+    'unprocessable_entity',
+    'warehouse_source_rebind_schema_drift',
+  ],
+  [
+    WarehouseSourceRebindUnverifiedError,
+    422,
+    'unprocessable_entity',
+    'warehouse_source_rebind_unverified',
+  ],
+  [WarehouseSourceRebindBindingConflictError, 409, 'conflict', 'workspace_source_rebind_conflict'],
+  [WorkspaceFileNotFoundError, 409, 'conflict', 'workspace_source_rebind_conflict'],
+  [
+    WarehouseSourceRebindIdempotencyMismatchError,
+    409,
+    'conflict',
+    'workspace_source_rebind_idempotency_mismatch',
+  ],
+  [
+    WorkspaceFileBatchIdempotencyConflictError,
+    409,
+    'conflict',
+    'workspace_source_rebind_idempotency_mismatch',
+  ],
+] as const;
 
-function parseProjectId(value: string | undefined): RouteParseResult<ProjectId> {
-  if (value == null) {
-    return {
-      ok: false,
-      issue: badRequestIssue(HTTP_ERROR_REASON.missingProjectId, { target: 'projectId' }),
-    };
-  }
-  const parsed = ProjectId.parse(value);
-  return parsed.ok
-    ? { ok: true, value: parsed.value }
-    : {
-        ok: false,
-        issue: badRequestIssue(HTTP_ERROR_REASON.invalidProjectId, { target: 'projectId' }),
-      };
-}
-
-function parseEnvironmentId(value: string | undefined): RouteParseResult<EnvironmentId> {
-  if (value == null) {
-    return {
-      ok: false,
-      issue: badRequestIssue(HTTP_ERROR_REASON.missingEnvironmentId, { target: 'environmentId' }),
-    };
-  }
-  const parsed = EnvironmentId.parse(value);
-  return parsed.ok
-    ? { ok: true, value: parsed.value }
-    : {
-        ok: false,
-        issue: badRequestIssue(HTTP_ERROR_REASON.invalidEnvironmentId, { target: 'environmentId' }),
-      };
+function validRevisionTag(tag: string | undefined): boolean {
+  return tag === undefined || /^"[A-Za-z0-9._:-]+"$/u.test(tag);
 }

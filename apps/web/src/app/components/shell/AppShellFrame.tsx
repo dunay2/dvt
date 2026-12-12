@@ -22,6 +22,7 @@ type AppShellFrameProps = {
   readonly healthBanner?: ReactNode;
   readonly leftNavigation: ReactNode;
   readonly operationalWorkspace?: ReactNode;
+  readonly operationalBar?: ReactNode;
   readonly bottomDrawer: ReactNode;
   readonly bottomDrawerHeight: number;
   readonly onBottomDrawerHeightChange: (height: number) => void;
@@ -38,6 +39,7 @@ export function AppShellFrame({
   healthBanner,
   leftNavigation,
   operationalWorkspace,
+  operationalBar,
   bottomDrawer,
   bottomDrawerHeight,
   onBottomDrawerHeightChange,
@@ -147,6 +149,7 @@ export function AppShellFrame({
                 </ResizablePanelGroup>
               </div>
             </div>
+            {!focusMode && operationalBar}
           </div>
         </div>
       </ShellTextSelectionBoundary>

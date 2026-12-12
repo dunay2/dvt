@@ -1,4 +1,5 @@
 /** Owned concern: orchestrate the Canvas viewport presenter, lifecycle, and presentation view. */
+import { useCanvasCreation } from './useCanvasCreation';
 import {
   useReactFlow,
   type Edge,
@@ -264,6 +265,7 @@ function CanvasViewportWithPresenter({
     [props.onNodesChange, reactFlow.fitView]
   );
   const viewportRef = useRef<HTMLDivElement>(null);
+  useCanvasCreation(props, contextMenuPresenter, viewportRef, reactFlow.screenToFlowPosition);
   const externalSurfaceActive = props.externalNodeSurfaceActive ?? false;
   const [nodeContextSurfaceState, dispatchNodeContextSurface] = useReducer(
     reduceCanvasNodeContextSurface,
@@ -587,24 +589,6 @@ function CanvasViewportWithPresenter({
       sqlReferenceScopeKey={props.sqlReferenceScopeKey}
       onImport={props.canOpenSourceImport ? props.onOpenSourceImport : undefined}
       onManageConnections={props.canOpenSourceImport ? props.onManageConnections : undefined}
-      onAddModel={
-        props.canEditEdges &&
-        props.onCreateAuthoringNode != null &&
-        props.authoringNodeKinds.some((registration) => registration.role === 'transform')
-          ? (opener) => {
-              const bounds = viewportRef.current?.getBoundingClientRect();
-              if (bounds == null) return;
-              const anchor = opener.getBoundingClientRect();
-              contextMenuPresenter.openAddNodeCatalog({ x: anchor.right, y: anchor.top }, opener, {
-                roles: ['transform'],
-                flowPosition: reactFlow.screenToFlowPosition({
-                  x: bounds.left + bounds.width / 2,
-                  y: bounds.top + bounds.height / 2,
-                }),
-              });
-            }
-          : undefined
-      }
     >
       <InspectorRelationshipFocusContext.Provider value={focusRenderedNode}>
         {props.wrapInspector?.(surface) ?? surface}

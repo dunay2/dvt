@@ -1,5 +1,4 @@
 /** Owned concern: compose Preview dialog lifecycle and its existing user actions. */
-import { Download } from 'lucide-react';
 import type { PlanPreviewOutcome } from '../ports/plans';
 import type { PlanViewModel } from '../types/plans';
 import { Badge } from './ui/badge';
@@ -104,10 +103,6 @@ export function PlanPreviewModal({
         </div>
 
         <DialogFooter className={styles.footerWide}>
-          <Button variant="outline" onClick={onClose}>
-            <Download className={styles.exportIcon} />
-            {messages.planPreviewExportJsonAction}
-          </Button>
           <Button
             data-slot="plan-preview-start-run"
             disabled={startRunDisabled || validation != null}

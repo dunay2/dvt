@@ -46,6 +46,7 @@ const deniedPermissions = {
   canManageRBAC: false,
   canExecuteSql: false,
   canViewSqlHistory: false,
+  canRebindWarehouseSource: false,
 };
 
 function assertGrantedPermissions(...granted: (keyof typeof deniedPermissions)[]): void {

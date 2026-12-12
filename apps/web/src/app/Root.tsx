@@ -49,6 +49,7 @@ import {
 } from './rootOperabilityModel';
 import { useFrontendOperabilityTransitionRecorder } from './services/AppServicesContext';
 import { useFrontendOperabilityTransition } from './services/operability/useFrontendOperabilityTransition';
+import { ShellOperationalRail } from './components/shell/ShellOperationalRail';
 import { isCanvasRoute } from './shell/shellNavigationDisposition';
 import { buildShellRuntimeState } from './shell/shellRuntimeModel';
 import { resolveShellRouteHeading } from './shell/shellNavigationModel';
@@ -312,6 +313,14 @@ export function RootShell({ platformHealthCapability }: RootShellProps = {}) {
           copy={shellCopy}
           operationalView={operationalView}
           onOperationalViewChange={setOperationalView}
+        />
+      }
+      operationalBar={
+        <ShellOperationalRail
+          onCanvasRoute={isCanvasRoute(location.pathname)}
+          operationalView={operationalView}
+          onOperationalViewChange={setOperationalView}
+          copy={shellCopy}
         />
       }
       operationalWorkspace={

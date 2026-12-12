@@ -4,6 +4,7 @@ import type { DragEventHandler, MouseEvent as ReactMouseEvent, ReactNode } from 
 import { ContextMenu, ContextMenuTrigger } from '../ui/context-menu';
 import { cn } from '../ui/utils';
 import { CanvasNodeContextMenuView } from './CanvasNodeContextMenuView';
+import { CanvasNodeMenuAvailable } from './CanvasNodeMenuTrigger';
 import {
   CanvasNodePortHandle,
   type CanvasNodePortCompatibilityView,
@@ -21,6 +22,7 @@ import styles from './CanvasNodeShell.module.css';
 type CanvasNodeShellProps = Readonly<{
   children: ReactNode;
   dataAction?: ReactNode;
+  selected?: boolean;
   contextMenuModel: CanvasNodeContextMenuModel;
   shouldShowSourceHandle: boolean;
   shouldShowTargetHandle: boolean;
@@ -40,6 +42,7 @@ type CanvasNodeShellProps = Readonly<{
 export function CanvasNodeShell({
   children,
   dataAction,
+  selected,
   contextMenuModel,
   shouldShowSourceHandle,
   shouldShowTargetHandle,
@@ -72,6 +75,7 @@ export function CanvasNodeShell({
       <ContextMenuTrigger asChild>
         <div
           data-slot="canvas-node-shell"
+          data-selected={selected}
           data-canvas-node-activation={activation}
           tabIndex={activation == null ? undefined : 0}
           role="group"
@@ -96,7 +100,9 @@ export function CanvasNodeShell({
               />
             )}
 
-            {children}
+            <CanvasNodeMenuAvailable.Provider value={contextMenuModel.actionGroups.length > 0}>
+              {children}
+            </CanvasNodeMenuAvailable.Provider>
 
             {shouldShowSourceHandle && (
               <CanvasNodePortHandle

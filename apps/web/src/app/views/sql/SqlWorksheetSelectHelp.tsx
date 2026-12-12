@@ -9,10 +9,10 @@ import { useSessionContext, useWarehouseSourceImportPort } from '../../services/
 import type { SqlWorksheetCopy } from './sqlWorksheetCopy';
 import type { SqlWorksheetConnection } from './sqlWorksheet.types';
 import {
-  createSqlWorksheetCatalogueReader,
-  projectSqlWorksheetCataloguePages,
-  sqlWorksheetObjectOptions,
-} from './sqlWorksheetCatalogueQueries';
+  createWarehouseCatalogueReader,
+  projectWarehouseCataloguePages,
+  warehouseObjectOptions,
+} from '../../queries/warehouseCatalogue';
 import {
   filterSqlWorksheetProjections,
   sqlWorksheetRelationColumns,
@@ -34,14 +34,14 @@ function useRelationColumns({ scope, scopeKey, relation, connection }: Props) {
   const session = useSessionContext();
   const port = useWarehouseSourceImportPort();
   const connectionId = connection.id;
-  const read = createSqlWorksheetCatalogueReader({ scope, session, port, connectionId });
+  const read = createWarehouseCatalogueReader({ scope, session, port, connectionId });
   const query = useInfiniteQuery(
-    sqlWorksheetObjectOptions(
+    warehouseObjectOptions(
       { scopeKey, connectionId, open: relation.schema !== null, read },
       { connectionId, schema: null, query: relation.name }
     )
   );
-  const { objects } = projectSqlWorksheetCataloguePages(query.data);
+  const { objects } = projectWarehouseCataloguePages(query.data);
   return sqlWorksheetRelationColumns(relation, connection.database, objects);
 }
 

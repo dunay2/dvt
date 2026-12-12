@@ -22,10 +22,33 @@
   width: 100%;
 }
 
-:global([data-slot='canvas-node-shell']:is(:hover, :has(:focus-visible))) .dataAction,
-:global([data-slot='canvas-relational-card']:is(:hover, :has(:focus-visible))) .dataAction {
+:global(
+    [data-slot='canvas-node-shell']:is(
+      :hover,
+      :focus-visible,
+      :has(:focus-visible),
+      [data-selected='true']
+    )
+  )
+  .dataAction,
+:global(
+    [data-slot='canvas-relational-card']:is(
+      :hover,
+      :focus-visible,
+      :has(:focus-visible),
+      [data-selected='true']
+    )
+  )
+  .dataAction {
   opacity: var(--data-action-opacity, 1);
   pointer-events: auto;
+}
+
+@media (hover: none), (pointer: coarse) {
+  .dataAction {
+    opacity: var(--data-action-opacity, 1);
+    pointer-events: auto;
+  }
 }
 
 .dataAction:hover:not(:disabled) {

@@ -3,6 +3,7 @@ import React, { act } from 'react';
 import { fireEvent } from '@testing-library/dom';
 import { describe, expect, it, vi } from 'vitest';
 import { CanvasNodeShell } from './CanvasNodeShell';
+import { CanvasNodeMenuTrigger } from './CanvasNodeMenuTrigger';
 import {
   CONTEXT_MENU_MODEL,
   setupCanvasNodeShellTestSurface,
@@ -11,6 +12,43 @@ const surface = setupCanvasNodeShellTestSurface();
 import { flushSync } from 'react-dom';
 /** Prove native menu commands and guarded focus restoration. */
 describe('Canvas node contextual operations', () => {
+  it('shares the menu with keyboard users without activating or marking the node', async () => {
+    const select = vi.fn();
+    const action = vi.fn();
+    act(() =>
+      surface.root.render(
+        <CanvasNodeShell
+          selected
+          contextMenuModel={CONTEXT_MENU_MODEL}
+          shouldShowSourceHandle={false}
+          shouldShowTargetHandle={false}
+          onContextMenuAction={action}
+          onSelectNode={select}
+        >
+          Orders
+          <CanvasNodeMenuTrigger label="Actions" />
+        </CanvasNodeShell>
+      )
+    );
+    const trigger = surface.container.querySelector<HTMLButtonElement>(
+      '[data-slot="canvas-node-menu-trigger"]'
+    )!;
+    expect(trigger.closest('[data-selected="true"]')).not.toBeNull();
+    await act(async () => {
+      trigger.focus();
+      fireEvent.click(trigger);
+    });
+    expect(select).not.toHaveBeenCalled();
+    const item = document.querySelector<HTMLElement>(
+      '[data-slot="canvas-node-context-menu-item"]'
+    )!;
+    expect(item.textContent).toBe('Duplicate');
+    await act(async () => {
+      fireEvent.click(item);
+    });
+    expect(action).toHaveBeenCalledExactlyOnceWith('duplicate-node');
+  });
+
   it('opens node operations from a native right-click on the node body', async () => {
     const onContextMenuAction = vi.fn();
 

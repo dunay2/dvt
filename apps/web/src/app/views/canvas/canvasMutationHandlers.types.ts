@@ -18,6 +18,7 @@ export type CanvasGraphChangeHandlers = {
 };
 
 export type CanvasSourceImportHandlers = {
+  adoptSourceRevision: (revision: string) => Promise<void>;
   importedNodeFocusIds: string[];
   handleSourceImportComplete: (
     result: ImportSourcesResult,
