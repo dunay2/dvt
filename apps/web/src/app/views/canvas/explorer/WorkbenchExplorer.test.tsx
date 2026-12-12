@@ -30,10 +30,10 @@ afterEach(async () => {
   useApplicationLanguageStore.setState({ language });
 });
 
-function grantReads(canListRuns: boolean): void {
+function grantReads(canListRuns: boolean, principal = 'owner'): void {
   useAuthorizationStore
     .getState()
-    .setUserPermissions({ ...DEFAULT_USER_PERMISSIONS, canListRuns }, 'owner');
+    .setUserPermissions({ ...DEFAULT_USER_PERMISSIONS, canListRuns }, principal);
 }
 
 async function press(name: string): Promise<void> {
@@ -75,4 +75,38 @@ it('reads on demand, retries locally in Spanish and removes run data on revocati
   expect(screen.queryByRole('button', { name: copy.runsPanel })).toBeNull();
   expect(screen.queryByText('orders')).toBeNull();
   expect(list).toHaveBeenCalledTimes(2);
+});
+
+it('does not show the previous account run while revalidating the same workspace', async () => {
+  const runsService = createMockRunsService(createMockSessionContextPort());
+  let finish: () => void = () => {
+    throw new Error('Second read not started');
+  };
+  vi.spyOn(runsService, 'listRunSummaries')
+    .mockResolvedValueOnce([{ runId: 'previous-account', status: 'failed' }])
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = () => resolve([{ runId: 'new-account', status: 'completed' }]);
+        })
+    );
+  grantReads(true);
+  mounted = await withTestQueryClient(
+    <AppServicesProvider overrides={{ ...createAppServicesTestOverrides(), runsService }}>
+      <WorkbenchExplorer visible copy={copy}>
+        <span>Proyecto</span>
+      </WorkbenchExplorer>
+    </AppServicesProvider>
+  );
+  await press(copy.runsPanel);
+  await waitForReactQuery(() => screen.queryByText('previous-account') != null);
+  act(() => {
+    grantReads(true, 'another-user');
+  });
+  await press(copy.runsPanel);
+  expect(screen.queryByText('previous-account')).toBeNull();
+  act(() => {
+    finish();
+  });
+  await waitForReactQuery(() => screen.queryByText('new-account') != null);
 });

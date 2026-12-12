@@ -5,7 +5,8 @@ import { useMemo, useSyncExternalStore } from 'react';
 import type { SessionContextPort, WorkspaceScope } from '../ports/sessionContext';
 import type { IWarehouseSourceImportPort, WarehouseConnection } from '../ports/workspace';
 import { useSessionContext } from '../services/AppServicesContext';
-import { queryKeys } from './queryKeys';
+import { useAuthorizationStore } from '../stores/authorizationStore';
+import { principalQueryKey, queryKeys } from './queryKeys';
 
 export type WarehouseConnectionCatalogScope = Readonly<
   Pick<WorkspaceScope, 'tenantId' | 'projectId' | 'environmentId'>
@@ -20,17 +21,18 @@ function sameScope(left: WarehouseConnectionCatalogScope, right: WarehouseConnec
   );
 }
 
-function connectionKey(scope: WarehouseConnectionCatalogScope) {
-  return queryKeys.workspace.warehouseConnections(scope);
+function connectionKey(scope: WarehouseConnectionCatalogScope, principalId: string | null) {
+  return principalQueryKey(queryKeys.workspace.warehouseConnections(scope), principalId);
 }
 
 export function createWarehouseConnectionsQueryOptions(
   port: ConnectionListPort | undefined,
   session: SessionContextPort,
-  scope: WarehouseConnectionCatalogScope
+  scope: WarehouseConnectionCatalogScope,
+  principalId: string | null = null
 ) {
   return {
-    queryKey: connectionKey(scope),
+    queryKey: connectionKey(scope, principalId),
     retry: false,
     queryFn: async (): Promise<readonly WarehouseConnection[]> => {
       // The existing port resolves its HTTP scope synchronously at invocation.
@@ -47,13 +49,14 @@ export function useWarehouseConnectionsQuery(
   options: Readonly<{ enabled?: boolean }> = {}
 ) {
   const session = useSessionContext();
+  const principalId = useAuthorizationStore((state) => state.principalId);
   const scope = useSyncExternalStore(
     session.subscribeWorkspaceScope,
     session.getWorkspaceScopeSnapshot,
     session.getWorkspaceScopeSnapshot
   );
   return useQuery({
-    ...createWarehouseConnectionsQueryOptions(port, session, scope),
+    ...createWarehouseConnectionsQueryOptions(port, session, scope, principalId),
     enabled: port != null && (options.enabled ?? true),
   });
 }
@@ -70,6 +73,7 @@ export async function refreshConnectionIdentityProjections(
 /** Apply real command receipts to their captured scope, never the later ambient selection. */
 export function useWarehouseConnectionCatalogCache() {
   const session = useSessionContext();
+  const principalId = useAuthorizationStore((state) => state.principalId);
   const queryClient = useQueryClient();
   return useMemo(
     () => ({
@@ -85,7 +89,7 @@ export function useWarehouseConnectionCatalogCache() {
         scope: WarehouseConnectionCatalogScope,
         connection: WarehouseConnection
       ): Promise<void> {
-        const queryKey = connectionKey(scope);
+        const queryKey = connectionKey(scope, principalId);
         await queryClient.cancelQueries({ queryKey, exact: true });
         queryClient.setQueryData<readonly WarehouseConnection[]>(queryKey, (current) =>
           current == null
@@ -97,6 +101,6 @@ export function useWarehouseConnectionCatalogCache() {
         await queryClient.invalidateQueries({ queryKey, exact: true });
       },
     }),
-    [session, queryClient]
+    [session, queryClient, principalId]
   );
 }

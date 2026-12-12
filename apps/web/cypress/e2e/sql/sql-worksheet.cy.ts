@@ -384,6 +384,9 @@ describe('independent SQL worksheet', () => {
     cy.get(runQueryButton).click();
     assertReturnedRows();
     cy.get(editor).as('originalEditor', { type: 'static' });
+    cy.get(`${editor} textarea.inputarea`).focus();
+    pressNativeKey('Home');
+    pressNativeKey('End', { shift: true });
     cy.then(() => {
       expect(getE2eApiCalls('/runs', 'GET')).to.have.length(0);
     });
@@ -391,7 +394,10 @@ describe('independent SQL worksheet', () => {
     const choose = (name: string): void => {
       cy.get(`${panel} button[aria-label="${name}"]`).click();
     };
-    choose('Runs');
+    const runsControl = `${panel} button[aria-label="Runs"]`;
+    cy.get(runsControl).focus();
+    cy.press(Cypress.Keyboard.Keys.SPACE);
+    cy.get(runsControl).should('be.focused').and('have.attr', 'aria-pressed', 'true');
     cy.contains(`${panel} summary`, 'orders-42').click();
     cy.get(panel).should('contain.text', '125 ms').and('not.contain.text', 'other-environment');
     cy.get(panel).should(($panel) => {
@@ -415,6 +421,11 @@ describe('independent SQL worksheet', () => {
     cy.get('@originalEditor').should('be.visible');
     assertEditorContains(sql);
     assertReturnedRows();
+    cy.get(`${editor} textarea.inputarea`).focus();
+    insertNativeSql('SELECT 8');
+    cy.get(`${editor} .view-lines`).should(($lines) => {
+      expect($lines.text().replaceAll('\u00a0', ' ')).to.equal('SELECT 8');
+    });
     cy.location('pathname').should('equal', '/sql');
     cy.then(() => {
       expect(getE2eApiCalls(executionPath, 'POST')).to.have.length(1);

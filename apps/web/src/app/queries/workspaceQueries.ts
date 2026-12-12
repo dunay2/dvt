@@ -18,7 +18,8 @@ import type {
 } from '../ports/workspace';
 import type { WorkspaceScope } from '../ports/sessionContext';
 import { classifyWorkspaceArtifact, type WorkspaceArtifactKind } from './workspaceArtifactPolicy';
-import { queryKeys } from './queryKeys';
+import { useAuthorizationStore } from '../stores/authorizationStore';
+import { principalQueryKey, queryKeys } from './queryKeys';
 
 export type WorkspaceArtifactRecord = {
   file: FileContent;
@@ -124,11 +125,19 @@ export function useWorkspaceGraphForViewQuery(
   });
 }
 
+export function useFileTreeKey(workspaceLayoutKey: string) {
+  const principalId = useAuthorizationStore((state) => state.principalId);
+  return principalQueryKey(
+    queryKeys.workspace.forLayout(workspaceLayoutKey).fileTree(),
+    principalId
+  );
+}
+
 export function useWorkspaceFileTreeQuery(options: Readonly<{ enabled?: boolean }> = {}) {
   const workspaceFilesQuery = useWorkspaceFilesQueryPort();
   const workspaceLayoutKey = useWorkspaceLayoutKey();
   return useQuery({
-    queryKey: queryKeys.workspace.forLayout(workspaceLayoutKey).fileTree(),
+    queryKey: useFileTreeKey(workspaceLayoutKey),
     queryFn: () => workspaceFilesQuery.listFiles(),
     enabled: options.enabled ?? true,
   });
@@ -144,13 +153,17 @@ export function useWorkspaceFileContentQuery(path: string | undefined) {
   });
 }
 
-function fileHistoryPagesOptions(
+function useFileHistoryPagesOptions(
   query: Pick<IWorkspaceFileHistoryQueryPort, 'getFileHistory'>,
   path: string | undefined,
   { scope, layoutKey }: ReturnType<typeof useWorkspaceQueryContext>
 ) {
+  const principalId = useAuthorizationStore((state) => state.principalId);
   return {
-    queryKey: queryKeys.workspace.forLayout(layoutKey).fileHistory(path ?? '', ['pages']),
+    queryKey: principalQueryKey(
+      queryKeys.workspace.forLayout(layoutKey).fileHistory(path ?? '', ['pages']),
+      principalId
+    ),
     queryFn: ({ pageParam }: { pageParam: string | null }) =>
       query.getFileHistory(path ?? '', pageParam ?? undefined, scope),
     initialPageParam: null as string | null,
@@ -165,7 +178,7 @@ export function useWorkspaceFileHistoryQuery(path: string | undefined) {
   const query = useWorkspaceFileHistoryQueryPort();
   const context = useWorkspaceQueryContext();
   return useInfiniteQuery({
-    ...fileHistoryPagesOptions(query, path, context),
+    ...useFileHistoryPagesOptions(query, path, context),
     select: ({ pages }) => pages[0],
   });
 }
@@ -174,11 +187,15 @@ export function useWorkspaceFileVersionQueries(path: string, revision: string | 
   const query = useWorkspaceFileHistoryQueryPort();
   const context = useWorkspaceQueryContext();
   const { scope, layoutKey } = context;
-  const history = fileHistoryPagesOptions(query, path, context);
+  const history = useFileHistoryPagesOptions(query, path, context);
   const pages = useInfiniteQuery(history);
+  const principalId = useAuthorizationStore((state) => state.principalId);
   const version = useQuery({
     enabled: revision !== undefined,
-    queryKey: queryKeys.workspace.forLayout(layoutKey).fileHistory(path, ['version', revision]),
+    queryKey: principalQueryKey(
+      queryKeys.workspace.forLayout(layoutKey).fileHistory(path, ['version', revision]),
+      principalId
+    ),
     queryFn: async () => {
       const result = await query.getFileVersionContent(path, revision!, scope);
       if (result.path !== path || result.commitSha !== revision)

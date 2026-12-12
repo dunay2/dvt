@@ -53,7 +53,8 @@ commands or queries are still needed for a mature end-to-end workflow.
   the panel lifetime. Request run and file data only when visible.
 - Negative cases: failed reads cannot show stale details. Collapsing the dock
   or moving between panels cannot reopen a document, execute SQL or reset
-  the catalogue search.
+  the catalogue search. A new principal cannot observe the previous account's
+  cached runs, connection list, file tree or Git history while reads are pending.
 
 ## Runtime And Session Rails
 
