@@ -84,19 +84,47 @@ describe('CompileCanvasModelSql', () => {
     expect(result).not.toHaveProperty('semanticDocument');
   });
   it.each([
-    ['SELECT count(*) FROM raw.orders', 'workspace_sql_required'],
+    ['SELECT count(*) FROM raw.orders', 'raw.orders'],
+    ['WITH client AS (SELECT * FROM raw.orders) SELECT count(*) FROM client', 'raw.orders'],
+    [
+      'WITH client AS (SELECT * FROM raw.orders), t AS (SELECT * FROM client) SELECT count(*) FROM t',
+      'raw.orders',
+    ],
+    ['WITH client AS (SELECT * FROM client) SELECT count(*) FROM client', 'raw.client'],
+    [
+      'SELECT count(*) FROM (WITH client AS (SELECT * FROM raw.orders) SELECT * FROM client) AS t',
+      'raw.orders',
+    ],
+    [
+      'SELECT count(*) FROM raw.orders UNION ALL (WITH client AS (SELECT * FROM raw.orders) SELECT count(*) FROM client)',
+      'raw.orders',
+    ],
+  ])('keeps the connected COUNT input in Canvas: %s', async (sql, table) => {
+    const h = await fixture();
+    const projection = new PrepareCanvasSqlDraftProjection(h.query);
+    const result = await projection.execute(
+      { ...h.input, sql, schemaVersion: 'canvas-transform-sql-draft-data-sample.v1', limit: 20 },
+      sqlAuth
+    );
+    expect(result.response.columns).toMatchObject([{ name: 'count', dataType: 'bigint' }]);
+    expect(result.connectionRef.connectionId).toBe('local-postgres-proof');
+    expect(result.projection.sql).toContain('count(*)');
+    expect(result.projection.sql).toContain(`FROM ${table}`);
+  });
+  it.each([
+    ['SELECT json_agg(1) FROM raw.orders', 'workspace_sql_required'],
     ['SELECT country FROM raw.absent', 'workspace_sql_required'],
     ['SELECT upper(country) FROM client', 'invalid_model'],
     ['SELECT * FROM raw.orders CROSS JOIN client', 'invalid_model'],
     [
-      'WITH client AS (SELECT * FROM raw.orders) SELECT count(*) FROM client',
+      'WITH client AS (SELECT * FROM raw.orders) SELECT json_agg(1) FROM client',
       'workspace_sql_required',
     ],
     [
-      'WITH client AS (SELECT * FROM raw.orders), t AS (SELECT * FROM client) SELECT count(*) FROM t',
+      'WITH client AS (SELECT * FROM raw.orders), t AS (SELECT * FROM client) SELECT json_agg(1) FROM t',
       'workspace_sql_required',
     ],
-    ['WITH client AS (SELECT * FROM client) SELECT count(*) FROM client', 'invalid_model'],
+    ['WITH client AS (SELECT * FROM client) SELECT json_agg(1) FROM client', 'invalid_model'],
     [
       'WITH t AS (SELECT * FROM client), client AS (SELECT * FROM raw.orders) SELECT * FROM t',
       'invalid_model',
@@ -106,11 +134,11 @@ describe('CompileCanvasModelSql', () => {
       'workspace_sql_required',
     ],
     [
-      'SELECT count(*) FROM (WITH client AS (SELECT * FROM raw.orders) SELECT * FROM client) AS t',
+      'SELECT json_agg(1) FROM (WITH client AS (SELECT * FROM raw.orders) SELECT * FROM client) AS t',
       'workspace_sql_required',
     ],
     [
-      'SELECT count(*) FROM raw.orders UNION ALL (WITH client AS (SELECT * FROM raw.orders) SELECT count(*) FROM client)',
+      'SELECT json_agg(1) FROM raw.orders UNION ALL (WITH client AS (SELECT * FROM raw.orders) SELECT json_agg(1) FROM client)',
       'workspace_sql_required',
     ],
     [

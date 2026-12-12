@@ -7,7 +7,7 @@ import { SqlWorksheetMetrics } from './SqlWorksheetMetrics';
 import { SqlWorksheetResults } from './SqlWorksheetResults';
 import type { SqlWorksheetPanel } from './sqlWorksheet.types';
 import type { SqlWorksheetCopy } from './sqlWorksheetCopy';
-import type { SqlWorksheetState } from './sqlWorksheetState';
+import { hasStaleExecution, type SqlWorksheetState } from './sqlWorksheetState';
 import type { useSqlWorksheet } from './useSqlWorksheet';
 import styles from './SqlWorksheetOutput.module.css';
 
@@ -30,20 +30,6 @@ export type SqlWorksheetOutputProps = Readonly<{
 
 export type ResultProps = Pick<SqlWorksheetOutputProps, 'state' | 'copy' | 'inlineExecutionError'> &
   Readonly<{ executionDetails?: ReactNode }>;
-
-function hasStaleExecution({
-  execution,
-  sql,
-  connectionId,
-  limit,
-}: SqlWorksheetOutputProps['state']): boolean {
-  if (execution == null) return false;
-  return [
-    execution.sql !== sql,
-    execution.connectionRef.connectionId !== connectionId,
-    execution.limit !== limit,
-  ].some(Boolean);
-}
 
 export function SqlWorksheetResultContent({
   state,

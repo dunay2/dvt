@@ -1,4 +1,8 @@
-import type { SourceObject } from '@dvt/contracts';
+import {
+  WORKSPACE_SQL_IDENTIFIER_PATTERN as identifier,
+  decodeWorkspaceSqlIdentifier,
+  type SourceObject,
+} from '@dvt/contracts';
 import { quoteSqlWorksheetIdentifier } from './sqlWorksheetInsertions';
 import type { SqlWorksheetState } from './sqlWorksheetState';
 import type { SqlWorksheetConnection } from './sqlWorksheet.types';
@@ -9,14 +13,15 @@ export type SqlWorksheetRelation = Readonly<{
   sql: string;
 }>;
 
-const identifier = /(?:"(?:[^"]|"")+"|[a-zA-Z_][\w$]*)/u.source;
 const standaloneRelation = new RegExp(
   `^(${identifier})(?:[ \\t]*\\.[ \\t]*(${identifier}))?[ \\t]*;?$`,
   'u'
 );
 
-function readIdentifier(token: string): string {
-  return token.startsWith('"') ? token.slice(1, -1).replaceAll('""', '"') : token.toLowerCase();
+const singleIdentifier = new RegExp(`^${identifier}$`, 'u');
+
+export function readSqlWorksheetIdentifier(token: string): string | null {
+  return singleIdentifier.test(token) ? decodeWorkspaceSqlIdentifier(token) : null;
 }
 
 function fromRelationIdentifiers(
@@ -24,7 +29,9 @@ function fromRelationIdentifiers(
   second: string | undefined
 ): SqlWorksheetRelation | null {
   if (second === undefined && !first.startsWith('"')) return null;
-  const parts = (second === undefined ? [first] : [first, second]).map(readIdentifier);
+  const parts = (second === undefined ? [first] : [first, second]).map(
+    decodeWorkspaceSqlIdentifier
+  );
   const [name, schema = null] = [...parts].reverse();
   if (name === undefined || parts.some((part) => part.trim().length === 0)) return null;
   return { schema, name, sql: parts.map(quoteSqlWorksheetIdentifier).join('.') };

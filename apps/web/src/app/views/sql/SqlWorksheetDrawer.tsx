@@ -4,6 +4,7 @@ import { Button } from '../../components/ui/button';
 import type { WorkspaceScope } from '../../ports/sessionContext';
 import type { CanonicalNode } from '../../types/canonical';
 import { useWorkspaceDbtProjectContext } from '../code/useWorkspaceDbtProjectContext';
+import { SqlWorksheetRelationRepair } from './SqlWorksheetRelationRepair';
 import { SqlWorksheetHeader } from './SqlWorksheetHeader';
 import { SqlWorksheetMonaco } from './SqlWorksheetMonaco';
 import { SqlWorksheetNotices } from './SqlWorksheetNotices';
@@ -62,7 +63,7 @@ export function SqlWorksheetDrawerConsole({
     enabled: worksheet.canExecute,
     projectRoot: catalogue.projectRoot,
   });
-  const { editor, insert, pending, failed } = useSqlWorksheetReferences(
+  const { editor, insert, pending, failed, recovery } = useSqlWorksheetReferences(
     { scope, scopeKey, prepareSelectOnEmpty: true },
     worksheet,
     { ...catalogue, fileProject }
@@ -130,6 +131,7 @@ export function SqlWorksheetDrawerConsole({
         onReference={(reference) => void insert(reference)}
         copy={copy}
       />
+      <SqlWorksheetRelationRepair {...recovery} copy={copy} />
       {showOutput ? children : null}
     </div>
   );

@@ -2,7 +2,7 @@
 title: Independent SQL worksheet execution and history
 status: Active
 owner: API / SQL Worksheet
-last_reviewed: 2026-11-25
+last_reviewed: 2026-12-12
 ---
 
 # Independent SQL worksheet execution and history
@@ -135,6 +135,45 @@ The PostgreSQL adapter records SQLSTATE `22P02` as
 console localize execution errors by their contract code. The original SQL and
 terminal outcome remain available in history. Existing generic failures retain
 their stored code.
+
+### Unresolved PostgreSQL references
+
+Previously `42P01` became a generic failure. `ExecuteWorkspaceSql` now records
+`undefined_table` for an unresolved relation or missing table alias. The API
+keeps the provider message private. The adapter may include a diagnostic span
+only when the provider position identifies an unqualified range in the SQL
+actually sent and the corresponding original identifier is unambiguous. Spans
+are zero-based UTF-16 offsets into the original draft with an exclusive end.
+
+```mermaid
+flowchart LR
+  Query[Admitted SELECT] --> PG[Read-only execution]
+  PG -->|42P01| Failure[Safe history entry]
+  Failure --> Check{Verified identifier and current draft}
+  Check -->|Yes| Pick[Choose a source on this connection]
+  Pick --> Edit[Undoable editor change]
+  Check -->|No| Explain[Check the schema or alias]
+```
+
+The worksheet uses the parser's byte boundaries to wrap the exact admitted
+statement. Regenerating it changed escaped identifier quotes and detached
+server positions from the user's text. The range excludes statement delimiters.
+The wrapper places its closing parenthesis on a new line so a final line comment
+cannot consume it. The same SELECT-only and parameter policies run before IO.
+Other callers still obtain their canonical serialization through the shared
+parser. The worksheet resolves the server character position against the
+original AST, including any leading empty statement, without parsing twice.
+The shared worksheet identifier codec reads UTF-8 PostgreSQL names in the
+diagnostic span. Quoted names retain case and escaped quotes. Unquoted names
+fold ASCII uppercase only. The PostgreSQL AST still decides whether that
+token denotes a relation.
+
+The editor offers only qualified physical names from the current project's
+connected sources. It neither changes the database search path nor runs a
+second query. Choosing a source changes the draft and keeps the original
+history record. A different connection, modified text or pending operation
+invalidates the edit. Deploy readers of the extended failure enum together
+with the writer. Existing entries keep their original diagnostics.
 
 The local adapter stores immutable records under
 `<workspaceFilesRoot>/.dvt/sql-worksheet-history/scopes/<scope-hash>/`. It reuses

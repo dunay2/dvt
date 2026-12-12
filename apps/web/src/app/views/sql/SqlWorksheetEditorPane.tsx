@@ -9,6 +9,7 @@ import { SqlWorksheetWorkbench } from './SqlWorksheetWorkbench';
 import { SqlWorksheetMonaco } from './SqlWorksheetMonaco';
 import { SqlWorksheetOutputPanel } from './SqlWorksheetOutputPanel';
 import { SqlWorksheetNotices } from './SqlWorksheetNotices';
+import { SqlWorksheetRelationRepair } from './SqlWorksheetRelationRepair';
 import { SqlWorksheetSelectHelp } from './SqlWorksheetSelectHelp';
 import { projectSqlWorksheetSelectHelp } from './sqlWorksheetSelect';
 import type { useWorkspaceSqlWorksheet } from './useWorkspaceSqlWorksheet';
@@ -63,6 +64,7 @@ function SqlWorksheetEditorFeedback({
           onChoose={(sql) => references.editor.current?.replace({ previous: state.sql, sql })}
         />
       )}
+      {results.open ? <SqlWorksheetRelationRepair {...references.recovery} copy={copy} /> : null}
       {results.open && outputVisible ? (
         <SqlWorksheetOutputPanel
           state={state}

@@ -23,7 +23,10 @@ export type SqlWorksheetModelTarget = Readonly<{
   semanticPlanSha256: string;
 }>;
 
-function sameSqlConnection(left: ConnectionRef | null | undefined, right: ConnectionRef): boolean {
+export function sameSqlConnection(
+  left: ConnectionRef | null | undefined,
+  right: ConnectionRef
+): boolean {
   return left?.connectionId === right.connectionId && left.provider === right.provider;
 }
 
@@ -117,8 +120,12 @@ export async function materializeSqlWorksheetNode(
     connectionId: connection.id,
     provider: connection.type,
   };
-  const source = readSqlWorksheetSource(node, connectionRef, connection.database);
-  if (source != null) return source;
+  const source = readSqlWorksheetSource(node, connection.database);
+  if (source != null) {
+    if (!sameSqlConnection(source.connectionRef, connectionRef))
+      throw new Error('Different Source connection.');
+    return source;
+  }
   const authority = readDvtTransformAuthoringAuthority(node);
   if (authority == null) throw new Error('A published Model SQL document is required.');
   const request = TransformSqlProjectionRequestSchema.parse({
@@ -151,19 +158,16 @@ function assertSourceLessModelConnection(
     throw new Error('The Model connection is unavailable.');
 }
 
-function readSqlWorksheetSource(
+export function readSqlWorksheetSource(
   node: CanonicalNode,
-  connectionRef: ConnectionRef,
   catalog: string
-): SqlWorksheetInsertion | null {
+): Extract<SqlWorksheetInsertion, { kind: 'table' }> | null {
   const physical = resolveCanvasPhysicalCompositionInput(node, {
     sourceId: node.id,
     targetId: node.id,
   });
-  if (physical == null) return null;
-  if (!sameSqlConnection(physical.sourceRef?.connectionRef, connectionRef))
-    throw new Error('Different Source connection.');
-  return buildSqlWorksheetTableInsertion(connectionRef, {
+  if (physical?.sourceRef == null) return null;
+  return buildSqlWorksheetTableInsertion(physical.sourceRef.connectionRef, {
     kind: 'relation',
     catalog,
     schema: physical.schema,

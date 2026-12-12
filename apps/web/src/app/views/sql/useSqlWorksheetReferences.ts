@@ -27,6 +27,7 @@ import type {
 } from './sqlWorksheet.types';
 import type { SqlWorksheetMonacoHandle } from './SqlWorksheetMonaco';
 import { resolveSqlWorksheetObject, materializeSqlWorksheetNode } from './sqlWorksheetInsertions';
+import { projectSqlWorksheetRepairs, type SqlRelationRepair } from './sqlWorksheetRelationRecovery';
 import type { useSqlWorksheet } from './useSqlWorksheet';
 type Props = Readonly<{ scope: WorkspaceScope; scopeKey: string; prepareSelectOnEmpty?: boolean }>;
 type Worksheet = ReturnType<typeof useSqlWorksheet>;
@@ -146,6 +147,17 @@ async function completeSqlReferenceInsertion(
   }
 }
 
+function availableRepairs({
+  worksheet,
+  catalogue,
+}: {
+  worksheet: Worksheet;
+  catalogue: Catalogue;
+}) {
+  if (!worksheet.canRun || worksheet.connection == null) return [];
+  return projectSqlWorksheetRepairs(worksheet.state, worksheet.connection, catalogue.nodes);
+}
+
 export function useSqlWorksheetReferences(
   props: Props,
   worksheet: Worksheet,
@@ -201,5 +213,23 @@ export function useSqlWorksheetReferences(
       },
     });
   }
-  return { editor, pending, failed: failed || worksheet.referenceConnectionMismatch, insert };
+  function applyRepair(repair: SqlRelationRepair): void {
+    if (!sameWorkspaceScopeIdentity(props.scope, session.getWorkspaceScopeSnapshot())) return;
+    if (latest.current.worksheet.state !== worksheet.state) return;
+    const target = editor.current;
+    if (target?.value() !== worksheet.state.sql) return;
+    target.replace({ previous: worksheet.state.sql, sql: repair.sql });
+    if (target.value() === repair.sql) worksheet.acceptInsertion(repair.sql, repair.insertion);
+  }
+  const recovery = {
+    options: pending ? [] : availableRepairs({ worksheet, catalogue }),
+    applyRepair,
+  };
+  return {
+    editor,
+    pending,
+    failed: failed || worksheet.referenceConnectionMismatch,
+    insert,
+    recovery,
+  };
 }

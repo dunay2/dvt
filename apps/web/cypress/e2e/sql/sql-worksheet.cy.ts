@@ -8,6 +8,7 @@ import { registerLiteralModelConversionJourney } from '../../support/literalMode
 import { pressNativeKey, replaceNativeEditorText } from '../../support/nativeKeyboard';
 import {
   bareRelation,
+  unqualifiedOrders,
   connection,
   earlierExecutionId,
   editWarehouseConnection,
@@ -389,6 +390,36 @@ describe('independent SQL worksheet', () => {
     cy.get(editor).should('not.exist');
     cy.get('button[aria-label="Open SQL editor"]').click();
     assertEditorContains('primary_draft');
+  });
+
+  it('qualifies only the failed FROM reference on request and keeps the edit undoable', () => {
+    visitWorksheet('/sql', 'es');
+    cy.get(connectionSelect).select(connection.id);
+    typeSql(unqualifiedOrders);
+    const run = 'button[aria-label="Ejecutar consulta"]';
+    cy.get(run).click();
+    cy.contains('[role="alert"]', 'PostgreSQL no encuentra una tabla o un alias.').should(
+      'be.visible'
+    );
+    const correct = 'Usar "raw"."orders"';
+    cy.contains('button', correct).click();
+    const qualified = 'SELECT orders.order_id FROM "raw"."orders" WHERE 1=1';
+    assertEditorContains(qualified);
+    cy.contains('button', correct).should('not.exist');
+    undoSqlEdit();
+    assertEditorContains(unqualifiedOrders);
+    cy.contains('button', correct).click();
+    cy.then(() => {
+      expect(getE2eApiCalls(executionPath, 'POST')).to.have.length(1);
+    });
+    cy.get(run).click();
+    assertReturnedRows();
+    cy.then(() => {
+      const requests = getE2eApiCalls(executionPath, 'POST');
+      expect(
+        requests.map(({ body }) => ExecuteWorkspaceSqlRequestSchema.parse(body).sql)
+      ).to.deep.equal([unqualifiedOrders, qualified]);
+    });
   });
 
   it('filters contextual SELECT alternatives and executes only the explicitly submitted query', () => {

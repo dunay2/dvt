@@ -10,6 +10,7 @@ import {
   type ExecuteWorkspaceSqlRequest,
   type WorkspaceGraphAuthoringDraft,
   type WorkspaceSqlExecution,
+  type WorkspaceSqlFailure,
 } from '@dvt/contracts';
 import { sha256HexUtf8 } from '@dvt/crypto';
 
@@ -112,6 +113,21 @@ function prepareWarehouse(connections: readonly WarehouseConnection[] = [connect
   }));
 }
 
+export const unqualifiedOrders = 'SELECT orders.order_id FROM orders WHERE 1=1';
+
+function proofError(sql: string): WorkspaceSqlFailure | null {
+  if (sql === bareRelation)
+    return { code: 'sql_invalid', message: 'The SQL statement is not an admitted SELECT.' };
+  if (sql !== unqualifiedOrders) return null;
+  const message = 'A table or table alias could not be resolved.';
+  const startOffset = sql.lastIndexOf('orders');
+  return {
+    code: 'undefined_table',
+    message,
+    diagnostics: [{ message, startOffset, endOffset: startOffset + 'orders'.length }],
+  };
+}
+
 function buildProofExecution(request: ExecuteWorkspaceSqlRequest): WorkspaceSqlExecution {
   const facts = {
     schemaVersion: 'workspace-sql-execution.v1',
@@ -129,21 +145,15 @@ function buildProofExecution(request: ExecuteWorkspaceSqlRequest): WorkspaceSqlE
     durationMs: 125,
     limit: request.limit,
   };
-  const outcome =
-    request.sql === bareRelation
-      ? {
-          status: 'failed',
-          rowCount: 0,
-          truncated: false,
-          columns: [],
-          error: { code: 'sql_invalid', message: 'The SQL statement is not an admitted SELECT.' },
-        }
-      : {
-          status: 'succeeded',
-          rowCount: 1,
-          truncated: false,
-          columns: [{ name: 'order_id', type: 'integer', nullable: false }],
-        };
+  const error = proofError(request.sql);
+  const outcome = error
+    ? { status: 'failed', rowCount: 0, truncated: false, columns: [], error }
+    : {
+        status: 'succeeded',
+        rowCount: 1,
+        truncated: false,
+        columns: [{ name: 'order_id', type: 'integer', nullable: false }],
+      };
   return WorkspaceSqlExecutionSchema.parse({ ...facts, ...outcome });
 }
 
