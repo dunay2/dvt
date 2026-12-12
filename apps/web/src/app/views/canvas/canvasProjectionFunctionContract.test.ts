@@ -5,9 +5,15 @@ import {
   type Expression_ScalarFunction,
   type ProjectRel,
 } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
+import { encodeDvtSubstraitPlanV1 } from '@dvt/contracts/substrait';
 import {
   applyDvtSubstraitProjectionFunction,
+  createDvtSubstraitProjectionDraft,
+  createDvtSubstraitProjectionDraftFromTransform,
+  decodeDvtSubstraitProjectionDocument,
+  encodeDvtSubstraitProjectionDocument,
   inspectDvtSubstraitProjectionDraft,
+  reorderDvtSubstraitProjectionOutputs,
   resolveDvtSubstraitColumnFunctions,
   type DvtSubstraitProjectionDraft,
   type DvtSubstraitProjectionInspection,
@@ -70,6 +76,82 @@ function shareCustomerExpression(draft: DvtSubstraitProjectionDraft): DvtSubstra
 }
 
 describe('Canonical scalar authoring contract', () => {
+  it('retains the declared nullability of a calculated output', () => {
+    const projection = readProjection(
+      changeCustomerFunction(connectedOrdersProjectionDraft(), 'upper')
+    );
+    expect(projection.outputs[1]).toMatchObject({ dataType: 'string', nullable: true });
+  });
+
+  it('reopens chained output edits with the same FieldIds, lineage and nullability', () => {
+    const source = connectedOrdersProjectionDraft();
+    const added = createDvtSubstraitProjectionOutput(source, {
+      alias: 'channel',
+      expression: { kind: 'string-literal', value: 'web' },
+    });
+    if (added.outcome !== 'applied') throw new Error('Expected the literal output.');
+    const chained = createDvtSubstraitProjectionDraftFromTransform({
+      source: changeCustomerFunction(added.draft, 'upper'),
+      targetNodeId: 'target',
+      outputs: [
+        { fieldId: 'target:buyer', name: 'buyer', sourceFieldId: 'output:customer' },
+        { fieldId: 'target:channel', name: 'channel', sourceFieldId: added.createdFieldId },
+      ],
+    });
+    const reordered = reorderDvtSubstraitProjectionOutputs(chained, {
+      fieldId: 'target:channel',
+      targetFieldId: 'target:buyer',
+      placement: 'before',
+    });
+    const saved = encodeDvtSubstraitProjectionDocument(reordered);
+    expect(saved.semanticPlan).toEqual(encodeDvtSubstraitPlanV1(reordered.plan));
+    const reopened = readProjection(decodeDvtSubstraitProjectionDocument(saved));
+    expect(reopened.outputs).toMatchObject([
+      { fieldId: 'target:channel', sourceFieldId: added.createdFieldId, nullable: false },
+      { fieldId: 'target:buyer', sourceFieldId: 'output:customer', nullable: true },
+    ]);
+  });
+
+  it('keeps the catalog type when reopening a numeric COALESCE', () => {
+    const source = readProjection(connectedOrdersProjectionDraft()).source;
+    const draft = createDvtSubstraitProjectionDraft({
+      source: {
+        ...source,
+        nodeId: 'source',
+        fields: ['order_id', 'fallback'].map((name) => ({ name, dataType: 'integer' })),
+      },
+      targetNodeId: 'target',
+      outputs: [
+        { fieldId: 'output:unified', name: 'unified', sourceFieldName: 'order_id' },
+        { fieldId: 'output:primary', name: 'order_id', sourceFieldName: 'order_id' },
+        { fieldId: 'output:fallback', name: 'fallback', sourceFieldName: 'fallback' },
+      ],
+    });
+    const capability = resolveDvtSubstraitColumnFunctions({
+      dataTypes: ['integer', 'integer'],
+      provider: 'postgres',
+    }).find((function_) => function_.name === 'coalesce');
+    expect(capability).toBeDefined();
+    const applied = applyDvtSubstraitProjectionFunction(draft, {
+      fieldId: 'output:unified',
+      capabilityId: capability!.capabilityId,
+      alias: 'unified_order',
+      operandFieldIds: ['output:primary', 'output:fallback'],
+      dataTypes: ['integer', 'integer'],
+      provider: 'postgres',
+    });
+    expect(applied).not.toBe(draft);
+    const reopened = readProjection(
+      decodeDvtSubstraitProjectionDocument(encodeDvtSubstraitProjectionDocument(applied))
+    );
+    expect(reopened.outputs[0]).toMatchObject({
+      fieldId: 'output:unified',
+      dataType: 'integer',
+      nullable: true,
+      scalarExpression: { kind: 'scalar-function', functionName: 'coalesce' },
+    });
+  });
+
   it('rejects false caller type claims against canonical Substrait source types', () => {
     const concat = resolveDvtSubstraitColumnFunctions({
       dataTypes: ['text', 'text'],
