@@ -1,6 +1,6 @@
 /** Create a named Canvas through the current workspace's guarded document command. */
 import { CanvasHumanNameV1Schema } from '@dvt/contracts';
-import { Plus } from 'lucide-react';
+import { Plus, PanelsTopLeft, Box, Database, Blocks } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
@@ -13,6 +13,19 @@ import {
 import { resolveCanvasExplorerCopy } from './explorer/canvasExplorerCopy';
 import styles from './CanvasWorkspaceMenuControls.module.css';
 
+const creationItems = [
+  { key: 'addModel', Icon: Box },
+  { key: 'importSource', Icon: Database },
+  { key: 'otherComponents', Icon: Blocks },
+] as const;
+
+function availableActions(creation: CanvasCreationOptions | null) {
+  return creationItems.flatMap(({ key, Icon }) => {
+    const action = creation?.[key];
+    return action ? [{ key, Icon, action }] : [];
+  });
+}
+
 export function CanvasCreateDocumentControl() {
   const copy = resolveCanvasExplorerCopy(useApplicationLanguageStore((state) => state.language));
   const addCanvas = useCanvasWorkspaceMenuContributionStore(
@@ -23,7 +36,7 @@ export function CanvasCreateDocumentControl() {
   const handedOff = useRef(false);
   const [open, setOpen] = useState(false);
   const [naming, setNaming] = useState(false);
-  const actions = Object.entries(creation ?? {}).filter(([, action]) => action);
+  const actions = availableActions(creation);
   const disabled = !addCanvas && actions.length === 0;
   function changeOpen(next: boolean) {
     if (next) handedOff.current = false;
@@ -50,7 +63,7 @@ export function CanvasCreateDocumentControl() {
       <PopoverContent
         align="start"
         aria-label={copy.newItem}
-        className={styles.createDocumentForm}
+        className={naming ? styles.createDocumentForm : styles.creationList}
         onCloseAutoFocus={(event) => {
           if (handedOff.current) event.preventDefault();
         }}
@@ -66,10 +79,11 @@ export function CanvasCreateDocumentControl() {
                 variant="ghost"
                 onClick={() => setNaming(true)}
               >
+                <PanelsTopLeft aria-hidden="true" />
                 {copy.addCanvas}
               </Button>
             )}
-            {actions.map(([key, action]) => (
+            {actions.map(({ key, Icon, action }) => (
               <Button
                 key={key}
                 size="sm"
@@ -81,7 +95,8 @@ export function CanvasCreateDocumentControl() {
                   action(trigger.current);
                 }}
               >
-                {copy[key as keyof CanvasCreationOptions]}
+                <Icon aria-hidden="true" />
+                {copy[key]}
               </Button>
             ))}
           </>
