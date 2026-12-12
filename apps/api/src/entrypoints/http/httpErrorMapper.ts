@@ -69,31 +69,41 @@ export function mapStartRunResult(result: StartRunResult): HttpResponseModel {
           ? {}
           : { headers: { [HTTP_HEADER.retryAfter]: String(result.retryAfterSeconds) } }),
       });
-    case START_RUN_RESULT_KIND.planRejected: {
-      if (result.cause === 'integrity') {
-        return createHttpErrorResponse({
-          type: HTTP_ERROR_TYPE.unprocessable,
-          reason: HTTP_ERROR_REASON.planRejected,
-        });
-      }
-      const planRejectedDetails = compactHttpErrorDetails({
-        message: result.reason,
-        ...(result.cause === undefined ? {} : { cause: result.cause }),
-        ...(result.supportedVersions === undefined
-          ? {}
-          : { supportedVersions: result.supportedVersions }),
-      });
-      return createHttpErrorResponse({
-        type: HTTP_ERROR_TYPE.unprocessable,
-        reason: mapPlanRejectionReason(result.code),
-        ...withOptionalHttpErrorDetails(planRejectedDetails),
-      });
-    }
+    case START_RUN_RESULT_KIND.planRejected:
+      return mapStartRunPlanRejected(result);
   }
+}
+
+function mapStartRunPlanRejected(
+  result: Extract<StartRunResult, { kind: typeof START_RUN_RESULT_KIND.planRejected }>
+): HttpResponseModel {
+  if (result.cause === 'integrity') {
+    return createHttpErrorResponse({
+      type: HTTP_ERROR_TYPE.unprocessable,
+      reason: HTTP_ERROR_REASON.planRejected,
+    });
+  }
+  const details = compactHttpErrorDetails({
+    message: result.reason,
+    ...(result.cause === undefined ? {} : { cause: result.cause }),
+    ...(result.supportedVersions === undefined
+      ? {}
+      : { supportedVersions: result.supportedVersions }),
+  });
+  return createHttpErrorResponse({
+    type: HTTP_ERROR_TYPE.unprocessable,
+    reason: mapPlanRejectionReason(result.code),
+    ...withOptionalHttpErrorDetails(details),
+  });
 }
 
 export function mapStartRunEngineError(error: StartRunEngineError): HttpResponseModel {
   switch (error.kind) {
+    case START_RUN_ENGINE_ERROR_KIND.intentExpired:
+      return createHttpErrorResponse({
+        type: HTTP_ERROR_TYPE.conflict,
+        reason: HTTP_ERROR_REASON.startRunIntentExpired,
+      });
     case START_RUN_ENGINE_ERROR_KIND.adapterNotRegistered:
       return createHttpErrorResponse({
         type: HTTP_ERROR_TYPE.unprocessable,

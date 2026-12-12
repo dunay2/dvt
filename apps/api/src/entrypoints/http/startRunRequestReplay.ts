@@ -2,6 +2,8 @@
 import { START_RUN_RESULT_KIND, type StartRunCommand } from '@dvt/contracts';
 
 import type { AuthorizedCommandExecutionContext } from '../../application/ports/authContract.js';
+import { DUPLICATE_RUN_PROBE_KIND } from '../../application/ports/DuplicateRunProbe.js';
+import { START_RUN_ENGINE_ERROR_KIND } from '../../application/ports/startRunEngineError.js';
 import type { IStartRunUseCase } from '../../application/ports/startRunUseCasePort.js';
 import type { StartRunRequestBinding } from '../../application/services/startRunRequestBinding.js';
 
@@ -32,7 +34,7 @@ export async function executeStartRunReplay(
     binding,
     useCase,
   }: {
-    readonly binding?: Pick<StartRunRequestBinding, 'resolve' | 'hasRun'>;
+    readonly binding?: Pick<StartRunRequestBinding, 'resolve' | 'observeReceipt'>;
     readonly useCase: IStartRunUseCase;
   }
 ) {
@@ -50,7 +52,14 @@ export async function executeStartRunReplay(
   }
   const result = await useCase.execute({ ...command, runId }, context);
   if (result.ok && result.value.kind === START_RUN_RESULT_KIND.duplicate) {
-    if (!(await binding.hasRun(context, runId))) {
+    const receipt = await binding.observeReceipt(context, runId);
+    if (receipt === DUPLICATE_RUN_PROBE_KIND.expiredIntent) {
+      return {
+        kind: 'result',
+        result: { ok: false, error: { kind: START_RUN_ENGINE_ERROR_KIND.intentExpired } },
+      } as const;
+    }
+    if (receipt !== DUPLICATE_RUN_PROBE_KIND.foundRun) {
       return {
         kind: 'response',
         response: createHttpErrorResponse({

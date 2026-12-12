@@ -10,6 +10,7 @@ import { ApiError, type ApiClient } from '../api/createApiClient';
 import {
   isProtectedRuntimeHttpErrorEnvelope,
   normalizeProtectedRuntimeRejection,
+  normalizeStartRunExpiration,
 } from '../api/protectedRuntimeRejection';
 import { createBrowserIdempotencyKey } from '../idempotency/createBrowserIdempotencyKey';
 
@@ -28,10 +29,19 @@ export async function postStartRun(
   const key = storage.getItem(storageKey) ?? createBrowserIdempotencyKey('start-run');
   storage.setItem(storageKey, key);
 
-  const payload = await sendStartRun(apiClient, request, key);
-  const receipt = parseRunStartReceipt(payload);
-  if (storage.getItem(storageKey) === key) storage.removeItem(storageKey);
-  return receipt;
+  const releaseKey = () => {
+    if (storage.getItem(storageKey) === key) storage.removeItem(storageKey);
+  };
+  try {
+    const receipt = parseRunStartReceipt(await sendStartRun(apiClient, request, key));
+    releaseKey();
+    return receipt;
+  } catch (error) {
+    const expiration = normalizeStartRunExpiration(error);
+    if (expiration === null) throw error;
+    releaseKey();
+    throw expiration;
+  }
 }
 
 async function sendStartRun(apiClient: ApiClient, request: StartRunApiRequest, key: string) {

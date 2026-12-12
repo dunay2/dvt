@@ -8,14 +8,24 @@ class RecordingPool {
     readonly values: unknown[] | undefined;
     readonly signal?: unknown;
   }> = [];
+  public readonly transactionCommands: Array<{ text: string; values?: unknown[] }> = [];
 
   public constructor(private readonly rows: unknown[]) {}
 
-  public async query<T>(input: {
-    text: string;
-    values?: unknown[];
-    signal?: unknown;
-  }): Promise<{ rows: T[] }> {
+  public async connect(): Promise<this> {
+    return this;
+  }
+  public release(): void {
+    return undefined;
+  }
+  public async query<T>(
+    input: string | { text: string; values?: unknown[]; signal?: unknown },
+    values?: unknown[]
+  ): Promise<{ rows: T[] }> {
+    if (typeof input === 'string') {
+      this.transactionCommands.push({ text: input, ...(values === undefined ? {} : { values }) });
+      return { rows: [] };
+    }
     this.queries.push({
       text: input.text,
       values: input.values,
@@ -43,6 +53,14 @@ describe('PostgresDuplicateRunProbe', () => {
     expect(pool.queries[0]?.text).toContain('"dvt".start_run_intents');
     expect(pool.queries[0]?.values).toEqual(['tenant-a', 'run-1']);
     expect(pool.queries[0]?.signal).toBeDefined();
+    expect(pool.transactionCommands).toEqual([
+      { text: 'BEGIN' },
+      {
+        text: expect.stringContaining("set_config('dvt.access_mode', 'tenant', true)"),
+        values: ['tenant-a'],
+      },
+      { text: 'COMMIT' },
+    ]);
   });
 
   it('returns active intent match when no persisted run exists', async () => {

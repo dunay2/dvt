@@ -2,10 +2,7 @@
  * Owned concern: verify duplicate-detection ordering and duplicate short
  * circuit behavior in `BackpressureAwareStartRunUseCase`.
  */
-import {
-  START_RUN_DUPLICATE_OF,
-  START_RUN_RESULT_KIND,
-} from '@dvt/contracts';
+import { START_RUN_DUPLICATE_OF, START_RUN_RESULT_KIND } from '@dvt/contracts';
 import { describe, expect, it, vi } from 'vitest';
 
 import { BackpressureAwareStartRunUseCase } from '../../../src/application/services/BackpressureAwareStartRunUseCase.js';
@@ -90,5 +87,21 @@ describe('BackpressureAwareStartRunUseCase duplicate flow', () => {
         duplicateOf: 'intent',
       })
     );
+  });
+
+  it('rejects an expired identity before admission or dispatch', async () => {
+    const admissionGuard = { assertAdmissible: vi.fn() };
+    const { result, telemetry } = await executeWithoutDelegate({
+      duplicateProbe: {
+        async findExisting() {
+          return { kind: 'expired_intent', runId: COMMAND.runId };
+        },
+      },
+      admissionGuard,
+    });
+
+    expect(result).toEqual({ ok: false, error: { kind: 'intent_expired' } });
+    expect(admissionGuard.assertAdmissible).not.toHaveBeenCalled();
+    expect(telemetry.record).not.toHaveBeenCalled();
   });
 });
