@@ -19,7 +19,12 @@ import {
 } from '@dvt/contracts';
 import { jcsCanonicalize } from '@dvt/crypto';
 
-import type { ILocalDataOperationAccess } from '../../application/ports/localDataPlane.js';
+import {
+  isLocalDataPageSelection,
+  type ILocalDataOperationAccess,
+  type LocalDataGenerationPage,
+  type LocalDataPageSelection,
+} from '../../application/ports/localDataPlane.js';
 import type { WorkspaceStorageScope } from '../../application/ports/workspaceFiles.js';
 import {
   MAX_BATCH_ROWS,
@@ -27,14 +32,13 @@ import {
   type GenerationLimits,
 } from '../../domain/localDataBatch.js';
 
+import { listStoredGenerationHeads, readStoredGeneration } from './duckDbCommittedGenerations.js';
 import {
   initializeGenerationMetadata,
   readGenerationStage,
-  readStoredGeneration,
-  validateGenerationRelation,
-  validateGenerationRelationSchema,
   validateGenerationStorageIdentity,
 } from './duckDbGenerationMetadata.js';
+import { readGenerationPage } from './duckDbGenerationPage.js';
 import {
   DuckDbGenerationError,
   generationColumnSql,
@@ -43,6 +47,8 @@ import {
   validateGenerationLimits,
   type GenerationFailure,
 } from './duckDbGenerationProfile.js';
+import { publishGeneration, reserveGenerationSlot } from './duckDbGenerationPublication.js';
+import { validateGenerationRelationSchema } from './duckDbGenerationRelation.js';
 import type { DuckDbLocalDataRuntime } from './DuckDbLocalDataRuntime.js';
 
 type BeginInput = Readonly<{
@@ -94,46 +100,32 @@ export class DuckDbGenerationStore {
     return this.transaction(true, (c) => initializeGenerationMetadata(c, this.scopeJson), false);
   }
   public async begin(input: BeginInput) {
-    const dataset = LocalDatasetIdV1Schema.safeParse(input.localDatasetId);
-    const capture = LocalDataCaptureIdV1Schema.safeParse(input.captureId);
-    const request = LocalDataAcquisitionRequestV1Schema.safeParse(input.request);
-    const expected =
-      input.expectedHeadGenerationId === null
-        ? null
-        : LocalDataGenerationIdV1Schema.safeParse(input.expectedHeadGenerationId);
-    if (
-      !dataset.success ||
-      !capture.success ||
-      !request.success ||
-      (expected !== null && !expected.success)
-    ) {
-      throw new DuckDbGenerationError('INVALID_INPUT');
-    }
-    const columnSql = generationColumnSql(request.data.schema.columns);
-    const fingerprint = createLocalDataRequestFingerprintV1(request.data);
-    const requestJson = jcsCanonicalize(request.data);
-    const expectedId = expected === null ? null : expected.data!;
+    const { dataset, capture, request, expected } = parseBeginInput(input);
+    const columnSql = generationColumnSql(request.schema.columns);
+    const fingerprint = createLocalDataRequestFingerprintV1(request);
+    const requestJson = jcsCanonicalize(request);
     const generation = createLocalDataGenerationIdV1();
     const key = `r_${randomUUID().replaceAll('-', '')}`;
     return this.transaction(true, async (c) => {
       const prior = (
         await c.runAndReadAll(
           'SELECT capture_id FROM dvt_meta.staged_captures WHERE capture_id=$1',
-          [capture.data]
+          [capture]
         )
       ).getRows();
       if (prior.length) throw new DuckDbGenerationError('CAPTURE_EXISTS');
+      await reserveGenerationSlot(c, dataset);
       await c.run(`CREATE TABLE ${internalGenerationRelation(key)} (${columnSql})`);
       await c.run('INSERT INTO dvt_meta.staged_captures VALUES ($1,$2,$3,$4,$5,$6,$7,0,0,false)', [
-        capture.data,
-        dataset.data,
+        capture,
+        dataset,
         generation,
         requestJson,
         fingerprint,
-        expectedId,
+        expected,
         key,
       ]);
-      return { captureId: capture.data, generationId: generation };
+      return { captureId: capture, generationId: generation };
     });
   }
   public async append(captureId: string, input: readonly (readonly unknown[])[]): Promise<void> {
@@ -192,56 +184,7 @@ export class DuckDbGenerationStore {
   public async promote(input: unknown): Promise<Receipt> {
     const parsed = LocalDataGenerationManifestV1Schema.safeParse(input);
     if (!parsed.success) throw new DuckDbGenerationError('INVALID_MANIFEST');
-    const manifest = parsed.data;
-    const json = jcsCanonicalize(manifest);
-    return this.transaction<Receipt>(true, async (c) => {
-      const stage = await readGenerationStage(c, manifest.captureId);
-      if (
-        stage.dataset !== manifest.localDatasetId ||
-        stage.generation !== manifest.generationId ||
-        stage.fingerprint !== manifest.requestFingerprint
-      )
-        throw new DuckDbGenerationError('MANIFEST_MISMATCH');
-      if (stage.sealed) {
-        const prior = await readStoredGeneration(c, stage.dataset, stage.generation);
-        if (!prior || jcsCanonicalize(prior) !== json)
-          throw new DuckDbGenerationError('MANIFEST_MISMATCH');
-        return { disposition: 'already_published', generation: prior };
-      }
-      if (
-        stage.rows !== BigInt(manifest.rowCount) ||
-        (manifest.logicalByteCount !== undefined &&
-          stage.bytes !== BigInt(manifest.logicalByteCount))
-      ) {
-        throw new DuckDbGenerationError('ROW_COUNT_MISMATCH');
-      }
-      await validateGenerationRelation(c, stage);
-      await c.run('INSERT INTO dvt_meta.generation_manifests VALUES ($1,$2,$3,$4,$5,$6)', [
-        manifest.generationId,
-        stage.dataset,
-        stage.capture,
-        stage.fingerprint,
-        stage.key,
-        json,
-      ]);
-      await c.run('UPDATE dvt_meta.staged_captures SET sealed=true WHERE capture_id=$1', [
-        stage.capture,
-      ]);
-      const head =
-        stage.expected === null
-          ? await c.runAndReadAll(
-              `INSERT INTO dvt_meta.dataset_heads SELECT $1,$2
-            WHERE NOT EXISTS (SELECT 1 FROM dvt_meta.dataset_heads WHERE local_dataset_id=$1) RETURNING generation_id`,
-              [stage.dataset, stage.generation]
-            )
-          : await c.runAndReadAll(
-              `UPDATE dvt_meta.dataset_heads SET generation_id=$1
-            WHERE local_dataset_id=$2 AND generation_id=$3 RETURNING generation_id`,
-              [stage.generation, stage.dataset, stage.expected]
-            );
-      if (head.getRows().length !== 1) throw new DuckDbGenerationError('HEAD_CONFLICT');
-      return { disposition: 'published', generation: manifest };
-    });
+    return this.transaction(true, (connection) => publishGeneration(connection, parsed.data));
   }
   public readGeneration(
     datasetId: string,
@@ -253,21 +196,21 @@ export class DuckDbGenerationStore {
       return Promise.reject(new DuckDbGenerationError('INVALID_INPUT'));
     return this.transaction(false, (c) => readStoredGeneration(c, dataset.data, generation.data));
   }
+  public async readPage(input: LocalDataPageSelection): Promise<LocalDataGenerationPage | null> {
+    if (!isLocalDataPageSelection(input)) throw new DuckDbGenerationError('INVALID_INPUT');
+    const page = { ...input };
+    return this.transaction(false, (c) => readGenerationPage(c, page, this.access.signal));
+  }
+  public listHeads(): Promise<readonly LocalDataGenerationManifestV1[]> {
+    return this.transaction(false, listStoredGenerationHeads);
+  }
   public readHead(datasetId: string): Promise<LocalDataGenerationManifestV1 | null> {
     const id = LocalDatasetIdV1Schema.safeParse(datasetId);
     if (!id.success) return Promise.reject(new DuckDbGenerationError('INVALID_INPUT'));
-    return this.transaction(false, async (c) => {
-      const rows = (
-        await c.runAndReadAll(
-          'SELECT generation_id FROM dvt_meta.dataset_heads WHERE local_dataset_id=$1',
-          [id.data]
-        )
-      ).getRows();
-      if (!rows.length) return null;
-      const manifest = await readStoredGeneration(c, id.data, String(rows[0]![0]));
-      if (!manifest || rows.length !== 1) throw new DuckDbGenerationError('CORRUPT_METADATA');
-      return manifest;
-    });
+    return this.readGenerationPointer(
+      'SELECT generation_id FROM dvt_meta.dataset_heads WHERE local_dataset_id=$1',
+      [id.data]
+    );
   }
   public readCapture(
     datasetId: string,
@@ -277,17 +220,21 @@ export class DuckDbGenerationStore {
     const capture = LocalDataCaptureIdV1Schema.safeParse(captureId);
     if (!dataset.success || !capture.success)
       return Promise.reject(new DuckDbGenerationError('INVALID_INPUT'));
+    return this.readGenerationPointer(
+      'SELECT generation_id FROM dvt_meta.generation_manifests WHERE local_dataset_id=$1 AND capture_id=$2',
+      [dataset.data, capture.data]
+    );
+  }
+  private readGenerationPointer(
+    sql: string,
+    args: [dataset: string, ...rest: string[]]
+  ): Promise<LocalDataGenerationManifestV1 | null> {
     return this.transaction(false, async (c) => {
-      const rows = (
-        await c.runAndReadAll(
-          `SELECT generation_id FROM dvt_meta.generation_manifests
-        WHERE local_dataset_id=$1 AND capture_id=$2`,
-          [dataset.data, capture.data]
-        )
-      ).getRows();
+      const rows = (await c.runAndReadAll(sql, args)).getRows();
       if (!rows.length) return null;
-      const manifest = await readStoredGeneration(c, dataset.data, String(rows[0]![0]));
-      if (!manifest || rows.length !== 1) throw new DuckDbGenerationError('CORRUPT_METADATA');
+      if (rows.length !== 1) throw new DuckDbGenerationError('CORRUPT_METADATA');
+      const manifest = await readStoredGeneration(c, args[0], String(rows[0]![0]));
+      if (manifest === null) throw new DuckDbGenerationError('CORRUPT_METADATA');
       return manifest;
     });
   }
@@ -326,5 +273,18 @@ export class DuckDbGenerationStore {
     });
     if (!outcome.ok) throw new DuckDbGenerationError(outcome.code);
     return outcome.value;
+  }
+}
+
+function parseBeginInput(input: BeginInput) {
+  try {
+    return {
+      dataset: LocalDatasetIdV1Schema.parse(input.localDatasetId),
+      capture: LocalDataCaptureIdV1Schema.parse(input.captureId),
+      request: LocalDataAcquisitionRequestV1Schema.parse(input.request),
+      expected: LocalDataGenerationIdV1Schema.nullable().parse(input.expectedHeadGenerationId),
+    };
+  } catch {
+    throw new DuckDbGenerationError('INVALID_INPUT');
   }
 }

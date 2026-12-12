@@ -52,6 +52,45 @@ This contract validates shapes and selection invariants. The acquisition state m
 
 The negative proof for this contract rejects AUTO/HYBRID, a LIVE request with LOCAL identifiers, LOCAL without both identifiers, provisional calculation, a fake full copy without complete coverage, and any attempt to pass SQL, credentials or filesystem paths as mode context.
 
+## Source LOCAL generation reads
+
+[#3395](https://github.com/dunay2/dvt/issues/3395) and
+[#3515](https://github.com/dunay2/dvt/issues/3515) reuse the Source preview query.
+The LOCAL path resolves and reads one exact READY generation in the same DuckDB
+transaction. It checks current workspace authorization before entering storage
+and again before returning rows. The application supplies a typed selection and
+bounded page coordinates. The adapter owns the physical locator, statement and
+native connection lifecycle.
+
+```mermaid
+flowchart LR
+    Selection[Exact dataset and generation] --> Access[Current workspace access]
+    Access --> Store[Workspace DuckDB session]
+    Store --> Ready[READY manifest and immutable relation]
+    Ready --> Page[Bounded positional rows]
+    Page --> Check[Recheck access before disclosure]
+```
+
+Pagination orders the complete captured row tuple ascending with NULLs last.
+Identical rows are interchangeable for ordering and retain their multiplicity.
+The order refers to the captured data. FIRST N still refers to acquisition order
+at the source. The reader keeps bigint, boolean, string and NULL values typed
+until the display boundary. Requests larger than the preview bounds are rejected.
+
+| Rail                               | DDD owner and application port                                                  | Protected adapter                                                                   | Scope and negative proof                                                                                                           |
+| ---------------------------------- | ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `CaptureLocalDataset`              | Capture attempt and immutable READY publication, `ICaptureLocalDataset.execute` | `POST /workspace/local-data/captures`                                               | Current environment capture and source view grants, exact expected head, strict policy, bounded storage, deadline and cancellation |
+| `ListLocalDataDatasetHeads`        | Workspace LOCAL dataset head catalogue, `ILocalDataGenerationReader.listHeads`  | `GET /workspace/local-data/datasets`                                                | Current environment LOCAL view grant, absent store is empty, corrupted metadata fails, no source acquisition                       |
+| `ReadLocalDataGenerationMetadata`  | Committed generation metadata, `ILocalDataGenerationReader.readCapture`         | `GET /workspace/local-data/captures/:captureId`                                     | Current environment LOCAL view grant, exact dataset and capture identifiers, no retries that acquire source rows                   |
+| `PreviewWarehouseSourceObjectRows` | `WarehouseSourceDataSample`, `ILocalDataGenerationPreview.readPage` for LOCAL   | `GET /workspace/local-data/datasets/:localDatasetId/generations/:generationId/rows` | Current environment LOCAL view grant, exact generation selection, bounded pages, no provider read or change of mode                |
+
+Only the protected API may acquire or read these rows. The Datos locales panel
+uses the scoped warehouse catalogue for choosing a source and the shared results
+grid for displaying a local page. Opening the panel or paging does not acquire
+data. The panel reports the last published capture even after a later refresh
+fails. Capture attempt IDs permit an exact metadata lookup when the command
+response is lost.
+
 ## Source LIVE preview
 
 ### Independent SQL worksheet

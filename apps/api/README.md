@@ -71,8 +71,12 @@ The protected runtime composes internal capture and exact-generation metadata
 ports with the current authorization service, catalog and credential resolver.
 Capture is capped at 100000 rows, 16 MiB logical bytes, 1024 rows per pull and
 60000 ms. PostgreSQL bigint, boolean and text/varchar (including nullable values)
-are admitted; other types fail closed. No HTTP trigger, LOCAL analytical execution
-or Preview is exposed. Disabled configuration exposes neither capability.
+are admitted. The **Local data** panel exposes explicit capture, refresh and
+50-row pages over the selected READY generation when the routes are enabled.
+The operator grants `workspace:local-data:view` and, for acquisition,
+`workspace:local-data:capture` plus `workspace:source-import:view` in each
+authorized environment. Disabled configuration leaves LOCAL routes unavailable.
+See the [LIVE and LOCAL contract](../../docs/contracts/data-access-modes.md).
 
 For the built service, pnpm --dir apps/api start:local selects the private-creation
 preload before native modules load and sets process umask 0077. This affects ALL
@@ -235,6 +239,27 @@ Build from the repository root so the image can resolve workspace packages:
 docker build -f apps/api/Dockerfile -t dvt-api .
 docker run --rm -p 3000:3000 --env-file apps/api/.env dvt-api
 ```
+
+For LOCAL on Docker Desktop with Linux containers, provision a dedicated named
+volume with a private service-owned subdirectory. The example uses UID 1000,
+the `node` user from the image. Keep the existing authoring volume separate.
+
+```bash
+docker volume create raven-local-data
+docker run --rm --mount source=raven-local-data,target=/local dvt-api \
+  install -d -o 1000 -g 1000 -m 0700 /local/duckdb
+docker run --rm --user 1000:1000 --memory 1g -p 127.0.0.1:3000:3000 \
+  --env-file apps/api/.env \
+  --mount source=raven-local-data,target=/local \
+  --mount source=raven-authoring,target=/authoring \
+  dvt-api pnpm --dir apps/api start:local
+```
+
+Set `DVT_LOCAL_DATA_ROOT=/local/duckdb` and `DVT_WORKSPACE_FILES_ROOT=/authoring`
+in the env file together with the LOCAL limits from `.env.example`. The
+authoring volume must already be writable by the service user. The database,
+Temporal and OIDC addresses must be reachable from the container. Run one
+writable API process for this volume and provision a disk quota for it.
 
 ## Health checks
 

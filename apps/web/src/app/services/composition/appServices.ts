@@ -6,6 +6,8 @@ import type { ICanvasModelSqlQueryPort } from '../../ports/canvasModelSql';
 import type { IWorksheetCanvasModelQueryPort } from '../../ports/worksheetCanvasModel';
 import { createWorksheetCanvasModelQuery } from '../canvas/worksheetCanvasModel.api';
 import type { ISqlWorksheetPort } from '../../ports/sqlWorksheet';
+import type { ILocalDataPort } from '../../ports/localData';
+import { createApiLocalDataPort } from '../workspace/localData.api';
 import { createApiSqlWorksheetPort } from '../sql/sqlWorksheet.api';
 import { createApiCanvasModelSqlQueryPort } from '../canvas/canvasModelSql.api';
 import { createApiCanvasTransformSqlQueryPort } from '../canvas/canvasTransformSql.api';
@@ -79,6 +81,7 @@ export interface AppServices {
   readonly canvasModelSqlQuery: ICanvasModelSqlQueryPort;
   readonly worksheetCanvasModelQuery: IWorksheetCanvasModelQueryPort;
   readonly sqlWorksheet: ISqlWorksheetPort;
+  readonly localData: ILocalDataPort;
   readonly workspaceFileContentCommand: IWorkspaceFileContentCommandPort;
   readonly graphDbtWorkspaceArtifactPublicationCommand: IGraphDbtWorkspaceArtifactPublicationCommandPort;
   readonly graphDbtModelCompilationQuery: IGraphDbtModelCompilationQueryPort;
@@ -116,6 +119,7 @@ export interface AppServicesOverrides {
   readonly canvasModelSqlQuery?: ICanvasModelSqlQueryPort;
   readonly worksheetCanvasModelQuery?: IWorksheetCanvasModelQueryPort;
   readonly sqlWorksheet?: ISqlWorksheetPort;
+  readonly localData?: ILocalDataPort;
   readonly workspaceFileContentCommand?: IWorkspaceFileContentCommandPort;
   readonly graphDbtWorkspaceArtifactPublicationCommand?: IGraphDbtWorkspaceArtifactPublicationCommandPort;
   readonly graphDbtModelCompilationQuery?: IGraphDbtModelCompilationQueryPort;
@@ -153,6 +157,7 @@ function buildCanvasSqlPorts(
     worksheetCanvasModelQuery:
       overrides.worksheetCanvasModelQuery ?? createWorksheetCanvasModelQuery(apiClient),
     sqlWorksheet: overrides.sqlWorksheet ?? createApiSqlWorksheetPort(apiClient),
+    localData: overrides.localData ?? createApiLocalDataPort(apiClient),
   };
 }
 

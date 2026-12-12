@@ -190,6 +190,38 @@ if (process.platform === 'win32') {
       const m = await stage(undefined, null, []);
       await store.promote(m);
       assert.equal((await store.readHead(m.localDatasetId))?.rowCount, '0');
+      assert.deepEqual(
+        await store.readPage({
+          localDatasetId: m.localDatasetId,
+          generationId: m.generationId,
+          offset: 0,
+          limit: 1,
+        }),
+        {
+          generation: m,
+          rows: [],
+        }
+      );
+    });
+    it('pages only the selected READY generation after a refresh changes its head', async () => {
+      const first = await stage();
+      const page = {
+        localDatasetId: first.localDatasetId,
+        generationId: first.generationId,
+        offset: 0,
+        limit: 2,
+      };
+      assert.equal(await store.readPage(page), null);
+      await store.promote(first);
+      const refresh = await stage(first.localDatasetId, first.generationId, []);
+      await store.promote(refresh);
+
+      assert.deepEqual(await store.readPage(page), { generation: first, rows: [rows[2], rows[1]] });
+      assert.deepEqual(await store.readPage({ ...page, offset: 2 }), {
+        generation: first,
+        rows: [rows[0]],
+      });
+      await assert.rejects(store.readPage({ ...page, limit: 51 }), /INVALID_INPUT/);
     });
     it('keeps prior generations and rejects stale compare-and-swap without partial metadata', async () => {
       const first = await stage();

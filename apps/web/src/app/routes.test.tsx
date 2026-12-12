@@ -511,6 +511,7 @@ describe('app routes', () => {
       'Canvas',
       'Templates',
       'Runs',
+      'Local data',
       'Plugins',
       'Admin',
       'Manage projects',

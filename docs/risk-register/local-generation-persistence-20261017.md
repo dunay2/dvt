@@ -2,7 +2,7 @@
 title: LOCAL generation persistence admission risks
 status: Open
 owner: API / Data Infrastructure
-last_reviewed: 2026-10-21
+last_reviewed: 2026-12-12
 ---
 
 # LOCAL generation persistence admission risks
@@ -11,6 +11,14 @@ Related: #3393, #3392, #3398, #3394. Component:
 [Transactional LOCAL generations](../../apps/api/README.md#transactional-local-generations).
 
 ## Risk and current posture
+
+The LOCAL workbench uses the existing authorization leases and one exact READY
+generation per page. The opt-in pilot reserves a slot before staging, with caps
+of 64 distinct datasets and 128 reserved generations per workspace. A slot
+reservation and stage creation commit together. The per-capture logical budget
+and a host disk quota remain distinct. Failed stages and older generations count
+toward the cap. The operator must provision the quota before enabling LOCAL.
+Reclaiming retained generations and orphan staging remains owned by #3398.
 
 Persistence is internally composed and LOCAL stays off by default. A catalog
 manifest is not proof of provider EOF, temporal consistency or authority over
