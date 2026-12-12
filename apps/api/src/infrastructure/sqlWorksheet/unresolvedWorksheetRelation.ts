@@ -1,4 +1,6 @@
 /** Locate a PostgreSQL relation failure without exposing provider messages or guessing at aliases. */
+import { WORKSPACE_SQL_IDENTIFIER_PATTERN, decodeWorkspaceSqlIdentifier } from '@dvt/contracts';
+
 import { WorkspaceSqlQueryError } from '../../application/ports/sqlWorksheet.js';
 import { somePostgresAstNode } from '../../application/services/postgresSqlParameters.js';
 import { worksheetAstObject } from '../../application/services/worksheetCanvasModelAst.js';
@@ -31,23 +33,16 @@ function identifiesSingleRelation(
 
 type SqlSpan = Readonly<{ startOffset: number; endOffset: number }>;
 
-function readToken(text: string): Readonly<{ name: string; length: number }> | undefined {
-  const token = /^(?:"(?:[^"]|"")*"|[a-zA-Z_][\w$\u0080-\uFFFF]*)/u.exec(text)?.[0];
-  if (!token) return;
-  const decoded = token.startsWith('"')
-    ? token.slice(1, -1).replaceAll('""', '"')
-    : token.toLowerCase();
-  return { name: decoded, length: token.length };
-}
+const firstIdentifier = new RegExp(`^${WORKSPACE_SQL_IDENTIFIER_PATTERN}`, 'u');
 
 function locateRelation(statement: AdmittedWorksheetSql, position: number): SqlSpan | undefined {
   if (!Number.isSafeInteger(position) || position < 0) return;
   // PostgreSQL counts characters, libpg-query uses UTF-8 bytes and Monaco uses UTF-16.
   const prefix = Array.from(statement.sql).slice(0, position).join('');
   const offset = statement.byteOffset + Buffer.byteLength(prefix);
-  const token = readToken(statement.sql.slice(prefix.length));
+  const token = firstIdentifier.exec(statement.sql.slice(prefix.length))?.[0];
   if (token == null) return;
-  if (!identifiesSingleRelation(statement.ast, token.name, offset)) return;
+  if (!identifiesSingleRelation(statement.ast, decodeWorkspaceSqlIdentifier(token), offset)) return;
   const startOffset = statement.startOffset + prefix.length;
   return { startOffset, endOffset: startOffset + token.length };
 }

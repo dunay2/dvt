@@ -163,6 +163,10 @@ cannot consume it. The same SELECT-only and parameter policies run before IO.
 Other callers still obtain their canonical serialization through the shared
 parser. The worksheet resolves the server character position against the
 original AST, including any leading empty statement, without parsing twice.
+The shared worksheet identifier codec reads UTF-8 PostgreSQL names in the
+diagnostic span. Quoted names retain case and escaped quotes. Unquoted names
+fold ASCII uppercase only. The PostgreSQL AST still decides whether that
+token denotes a relation.
 
 The editor offers only qualified physical names from the current project's
 connected sources. It neither changes the database search path nor runs a

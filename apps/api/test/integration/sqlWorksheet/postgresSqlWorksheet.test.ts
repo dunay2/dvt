@@ -231,19 +231,21 @@ describe.skipIf(adminUrl === undefined)('independent SQL worksheet native Postgr
     });
   });
 
-  it('maps a quoted JOIN after non-ASCII text to its exact token in the editor', async () => {
-    const table = '"Orders""2026"';
-    const sql = `; /* 🍀 */ SELECT '🐦' FROM pg_catalog.pg_class c JOIN ${table} AS o ON true`;
-    const startOffset = sql.indexOf(table);
-    const failed = await runWorksheet(sql);
-    expect(failed).toMatchObject({
-      status: 'failed',
-      error: {
-        code: 'undefined_table',
-        diagnostics: [{ startOffset, endOffset: startOffset + table.length }],
-      },
-    });
-  });
+  it.each(['"Orders""2026"', 'ventas_año', 'ÁREA_🦅'])(
+    'maps JOIN %s after non-ASCII text to the exact editor token',
+    async (table) => {
+      const sql = `; /* 🍀 */ SELECT '🐦' FROM pg_catalog.pg_class c JOIN ${table} AS o ON true`;
+      const startOffset = sql.indexOf(table);
+      const failed = await runWorksheet(sql);
+      expect(failed).toMatchObject({
+        status: 'failed',
+        error: {
+          code: 'undefined_table',
+          diagnostics: [{ startOffset, endOffset: startOffset + table.length }],
+        },
+      });
+    }
+  );
 
   it.each([
     'select missing_alias.id from pg_catalog.pg_class',

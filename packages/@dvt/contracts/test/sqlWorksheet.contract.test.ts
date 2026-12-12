@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import example from '../src/contracts/sql-workspace/examples/WorkspaceSqlExecution.example.json' with { type: 'json' };
 import {
+  WORKSPACE_SQL_IDENTIFIER_PATTERN,
+  decodeWorkspaceSqlIdentifier,
   ExecuteWorkspaceSqlRequestSchema,
   ExecuteWorkspaceSqlResponseSchema,
   ListWorkspaceSqlExecutionsRequestSchema,
@@ -14,6 +16,18 @@ function execution(): typeof example {
 }
 
 describe('independent SQL worksheet contract', () => {
+  it.each([
+    ['Ventas_AÑO', 'ventas_aÑo'],
+    ['Éxito_🦅', 'Éxito_🦅'],
+    ['"Año""Venta"', 'Año"Venta'],
+  ])('decodes the identifier at the start of %s without consuming its alias', (spelling, name) => {
+    const token = new RegExp(`^${WORKSPACE_SQL_IDENTIFIER_PATTERN}`, 'u').exec(
+      spelling + ' AS t'
+    )?.[0];
+    expect(token).toBe(spelling);
+    expect(decodeWorkspaceSqlIdentifier(spelling)).toBe(name);
+  });
+
   it('enforces the admitted 64 KiB SQL limit in UTF-8 bytes for multibyte text', () => {
     const boundary = `select '${'é'.repeat(32_763)}a'`;
     expect(new globalThis.TextEncoder().encode(boundary).byteLength).toBe(65_536);

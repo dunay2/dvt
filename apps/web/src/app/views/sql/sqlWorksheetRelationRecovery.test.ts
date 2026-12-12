@@ -42,11 +42,11 @@ function source(schema: string, connectionId: string = connection.id): Canonical
   };
 }
 
-function restored(start = startOffset, end = endOffset): SqlWorksheetState {
+function restored(start = startOffset, end = endOffset, query = sql): SqlWorksheetState {
   const message = 'Unresolved relation.';
   return projectRestoredSqlWorksheet(createSqlWorksheetState(), {
     ...buildSqlWorksheetTestExecution(),
-    sql,
+    sql: query,
     status: 'failed',
     rowCount: 0,
     truncated: false,
@@ -87,6 +87,20 @@ it.each([
   createSqlWorksheetState(),
 ])('withholds corrections on stale or invalid evidence %#', (state) => {
   expect(projectSqlWorksheetRepairs(state, connection, [source('stage')])).toEqual([]);
+});
+
+it.each([
+  ['ventas_año', 'ventas_año'],
+  ['ÁREA_🦅', 'Área_🦅'],
+  ['"Año""Venta"', 'Año"Venta'],
+])('resolves %s against its PostgreSQL name', (identifier, name) => {
+  const prefix = 'SELECT * FROM ';
+  const sqlText = prefix + identifier;
+  const state = restored(prefix.length, sqlText.length, sqlText);
+  const node = source('datos');
+  const table = { ...node, metadata: { ...node.metadata, tableName: name } };
+  const repairs = projectSqlWorksheetRepairs(state, connection, [table]);
+  expect(repairs.map((r) => r.sql)).toEqual([`${prefix}"datos"."${name.replaceAll('"', '""')}"`]);
 });
 
 it('does not trust a matching display name or a replacement connection', () => {
