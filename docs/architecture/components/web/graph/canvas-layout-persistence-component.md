@@ -36,6 +36,12 @@ This distinction matters because Canvas has two truths:
 Owned concern: persist route-local Canvas viewport, coordinate, and Inspector
 list-order projection state without becoming protected draft authority.
 
+Organize reserves the dimensions measured for each rendered card. A card
+without a measurement uses the existing layout box. Fit continues to use the
+current positions. Organize writes its settled positions through
+`PersistCanvasLayout`, including for expanded cards, without writing the
+protected draft.
+
 Canonical local C&Q catalog:
 `docs/architecture/components/web/graph/canvas-workbench-command-query-catalog.md`.
 

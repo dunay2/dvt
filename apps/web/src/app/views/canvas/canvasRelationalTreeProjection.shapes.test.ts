@@ -81,11 +81,17 @@ describe('ProjectCanvasRelationalTree admitted shapes', () => {
     });
     const capability = resolveDvtSubstraitFilterCapabilities({ dataType: 'string' })[0];
     if (capability == null) throw new Error('Expected filter authority.');
-    const filtered = await filterProjectionInputFixture(base, {
+    const byCustomer = await filterProjectionInputFixture(base, {
       fieldId: 'output:customer',
       dataType: 'string',
       capabilityId: capability.capabilityId,
       value: 'Ada',
+    });
+    const filtered = await filterProjectionInputFixture(byCustomer, {
+      fieldId: 'output:order_id',
+      dataType: 'string',
+      capabilityId: capability.capabilityId,
+      value: 'O-001',
     });
     const transform = applyDvtSubstraitSemanticDocument(
       targetNode(),
@@ -102,9 +108,18 @@ describe('ProjectCanvasRelationalTree admitted shapes', () => {
     expect(result.projection.root.operator).toBe('project');
     expect(result.projection.root.children[0]?.node).toMatchObject({
       operator: 'filter',
+      predicateSummary: "order_id = 'O-001'",
       expressionRefs: [{ slot: 'filter-condition', ordinal: 0 }],
+      children: [
+        {
+          node: {
+            operator: 'filter',
+            predicateSummary: "customer = 'Ada'",
+            children: [{ node: { operator: 'read' } }],
+          },
+        },
+      ],
     });
-    expect(result.projection.root.children[0]?.node.children[0]?.node.operator).toBe('read');
   });
 
   it('reports the current window decoration without copying its scalar tree', async () => {
