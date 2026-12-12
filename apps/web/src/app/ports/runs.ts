@@ -31,6 +31,13 @@ export type RunStartReceipt = {
   duplicateOf?: string;
 };
 
+export class RunStartReceiptUnavailableError extends Error {
+  constructor(cause: unknown) {
+    super('Run receipt unavailable. Retry the same plan to recover this request.', { cause });
+    this.name = 'RunStartReceiptUnavailableError';
+  }
+}
+
 export type UiRunStatus = 'unknown' | 'pending' | 'running' | 'completed' | 'failed' | 'cancelled';
 export type RunExecutor = 'postgres' | 'dbt';
 

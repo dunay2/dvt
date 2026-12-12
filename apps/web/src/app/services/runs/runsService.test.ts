@@ -56,6 +56,16 @@ const failedRunControls = {
   recover: { available: true },
 } as const;
 
+const publicationMaterialization = {
+  executor: 'postgres',
+  environmentId: 'env-prod',
+  sinkTable: 'analytics.orders_daily',
+  rowsWritten: 42,
+  startedAt: '2026-04-04T00:00:02.000Z',
+  completedAt: '2026-04-04T00:00:10.000Z',
+  durationMs: 8000,
+} as const;
+
 function createApiError(
   statusCode: number,
   endpoint = '/runs/start',
@@ -73,6 +83,7 @@ function createApiError(
 describe('runsService runtime contract', () => {
   beforeEach(() => {
     localStorage.clear();
+    sessionStorage.clear();
     useSessionStore.setState({
       tenantId: 'tenant-1',
       projectId: 'project-1',
@@ -105,23 +116,27 @@ describe('runsService runtime contract', () => {
       accepted: true,
     });
 
-    expect(apiClient.postJson).toHaveBeenCalledWith('/runs/start', {
-      tenantId: 'tenant-1',
-      projectId: 'project-1',
-      environmentId: 'env-1',
-      targetAdapter: 'temporal',
-      selection: {
-        mode: 'explicit',
-        nodeIds: ['model_a', 'model_b'],
+    expect(apiClient.postJson).toHaveBeenCalledWith(
+      '/runs/start',
+      {
+        tenantId: 'tenant-1',
+        projectId: 'project-1',
+        environmentId: 'env-1',
+        targetAdapter: 'temporal',
+        selection: {
+          mode: 'explicit',
+          nodeIds: ['model_a', 'model_b'],
+        },
+        planRef: {
+          uri: 's3://plans/plan.json',
+          sha256: 'a'.repeat(64),
+          schemaVersion: '1.0.0',
+          planId: 'plan_123',
+          planVersion: '1.0.0',
+        },
       },
-      planRef: {
-        uri: 's3://plans/plan.json',
-        sha256: 'a'.repeat(64),
-        schemaVersion: '1.0.0',
-        planId: 'plan_123',
-        planVersion: '1.0.0',
-      },
-    });
+      { headers: { 'Idempotency-Key': expect.stringMatching(/^start-run:/) } }
+    );
   });
 
   it('does not send client-authored run identity for startRun', async () => {
@@ -138,6 +153,33 @@ describe('runsService runtime contract', () => {
 
     expect(payload).not.toHaveProperty('runId');
     expect(payload).not.toHaveProperty('context');
+  });
+
+  it('replays an ambiguous start with the same key after recreating the service', async () => {
+    const apiClient = createApiClientMock();
+    const posts = vi.mocked(apiClient.postJson);
+    posts.mockRejectedValueOnce(
+      new ApiError({
+        message: 'Response lost',
+        endpoint: '/runs/start',
+        statusCode: null,
+        category: 'network',
+      })
+    );
+    posts.mockResolvedValue({ runId: 'run_platform', accepted: true });
+
+    await expect(createRunsService(apiClient).startRun(createStartRunInput())).rejects.toThrow();
+    await expect(
+      createRunsService(apiClient).startRun(createStartRunInput())
+    ).resolves.toMatchObject({ runId: 'run_platform' });
+    await createRunsService(apiClient).startRun(createStartRunInput());
+
+    const [original, replay, next] = posts.mock.calls.map(([, , options]) =>
+      new Headers(options?.headers).get('Idempotency-Key')
+    );
+    expect(original).toEqual(expect.stringMatching(/^start-run:/));
+    expect(replay).toBe(original);
+    expect(next).not.toBe(original);
   });
 
   it('rejects malformed startRun acceptance payloads', async () => {
@@ -392,15 +434,7 @@ describe('runsService runtime contract', () => {
       completedAt: '2026-04-04T00:00:10.000Z',
       execution: {
         activeStepId: 'step_transform',
-        materialization: {
-          executor: 'postgres',
-          environmentId: 'env-prod',
-          sinkTable: 'analytics.orders_daily',
-          rowsWritten: 42,
-          startedAt: '2026-04-04T00:00:02.000Z',
-          completedAt: '2026-04-04T00:00:10.000Z',
-          durationMs: 8000,
-        },
+        materialization: publicationMaterialization,
       },
     });
 
@@ -524,15 +558,7 @@ describe('runsService runtime contract', () => {
       currentStepId: 'step-transform',
       failedStepId: 'step-load',
       errorReason: 'SINK_WRITE_FAILED',
-      materialization: {
-        executor: 'postgres',
-        environmentId: 'env-prod',
-        sinkTable: 'analytics.orders_daily',
-        rowsWritten: 42,
-        startedAt: '2026-04-04T00:00:02.000Z',
-        completedAt: '2026-04-04T00:00:10.000Z',
-        durationMs: 8000,
-      },
+      materialization: publicationMaterialization,
     });
 
     const service = createRunsService(apiClient);
@@ -615,11 +641,14 @@ describe('runsService runtime contract', () => {
     });
   });
 
-  it('maps listRunEvents from runtime events result items and nextCursor', async () => {
+  it.each([
+    [11, 11],
+    [11.5, undefined],
+  ])('maps a listRunEvents cursor of %s to %s', async (nextCursor, nextAfterSeq) => {
     const apiClient = createApiClientMock();
     vi.mocked(apiClient.getJson).mockResolvedValue({
       items: [],
-      nextCursor: 11,
+      nextCursor,
     });
 
     const service = createRunsService(apiClient);
@@ -627,23 +656,7 @@ describe('runsService runtime contract', () => {
 
     expect(result).toEqual({
       events: [],
-      nextAfterSeq: 11,
-    });
-  });
-
-  it('ignores non-integer nextCursor values in listRunEvents payload', async () => {
-    const apiClient = createApiClientMock();
-    vi.mocked(apiClient.getJson).mockResolvedValue({
-      items: [],
-      nextCursor: 11.5,
-    });
-
-    const service = createRunsService(apiClient);
-    const result = await service.listRunEvents('run_abc');
-
-    expect(result).toEqual({
-      events: [],
-      nextAfterSeq: undefined,
+      nextAfterSeq,
     });
   });
 
@@ -657,40 +670,24 @@ describe('runsService runtime contract', () => {
     await expect(service.listRunSummaries()).rejects.toBe(apiError);
   });
 
-  it('returns an IRunsPort-compatible API service', () => {
-    const apiClient = createApiClientMock();
-    const service = createRunsService(apiClient);
-
-    expect(service).toHaveProperty('listRunSummaries');
-    expect(service).toHaveProperty('getRunSnapshot');
-    expect(service).not.toHaveProperty('getRunMaterializationSample');
-    expect(service).toHaveProperty('startRun');
-    expect(service).toHaveProperty('listRunEvents');
-    expect(service).toHaveProperty('cancelRun');
-    expect(service).toHaveProperty('recoverRun');
-    expect(typeof service.listRunSummaries).toBe('function');
-    expect(typeof service.getRunSnapshot).toBe('function');
-    expect(typeof service.startRun).toBe('function');
-    expect(typeof service.listRunEvents).toBe('function');
-    expect(typeof service.cancelRun).toBe('function');
-    expect(typeof service.recoverRun).toBe('function');
+  it.each([
+    ['API', () => createRunsService(createApiClientMock())],
+    ['test double', createMockRunsService],
+  ])('keeps the %s service compatible with the runs port', (_name, createService) => {
+    expect(createService()).toMatchObject({
+      listRunSummaries: expect.any(Function),
+      getRunSnapshot: expect.any(Function),
+      startRun: expect.any(Function),
+      listRunEvents: expect.any(Function),
+      cancelRun: expect.any(Function),
+      recoverRun: expect.any(Function),
+    });
   });
 
-  it('keeps the explicit runs-port test double contract usable', () => {
-    const service = createMockRunsService();
-
-    expect(service).toHaveProperty('listRunSummaries');
-    expect(service).toHaveProperty('getRunSnapshot');
-    expect(service).toHaveProperty('startRun');
-    expect(service).toHaveProperty('listRunEvents');
-    expect(service).toHaveProperty('cancelRun');
-    expect(service).toHaveProperty('recoverRun');
-    expect(typeof service.listRunSummaries).toBe('function');
-    expect(typeof service.getRunSnapshot).toBe('function');
-    expect(typeof service.startRun).toBe('function');
-    expect(typeof service.listRunEvents).toBe('function');
-    expect(typeof service.cancelRun).toBe('function');
-    expect(typeof service.recoverRun).toBe('function');
+  it('keeps materialization samples on their dedicated port', () => {
+    expect(createRunsService(createApiClientMock())).not.toHaveProperty(
+      'getRunMaterializationSample'
+    );
   });
 
   it.each([401, 403, 404, 409, 422, 500])(

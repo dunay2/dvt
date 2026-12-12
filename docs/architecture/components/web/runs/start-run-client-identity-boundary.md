@@ -41,7 +41,7 @@ It does **not** own:
 - duplicate-run semantics
 - engine lifecycle state
 - provider workflow identity
-- retry idempotency
+- server-side request binding or dispatch idempotency
 - `runId` format interpretation, timestamp parsing, or local ordering rules
 
 ## Public API
@@ -52,7 +52,9 @@ It does **not** own:
   Web port for starting a run from presentation code.
 - `createApiRunsService(...).startRun(input)`
   HTTP adapter that flattens workspace scope into the `/runs/start` request and
-  omits `runId`.
+  omits `runId`. The adapter retains the pending `Idempotency-Key` for the
+  same request in the current tab as specified in
+  [ADR-0072](../../../../adr/ADR-0072-start-run-request-replay.md).
 - `createMockRunsService(...).startRun(input)`
   Local/mock adapter that returns generated mock refs while preserving the
   same caller-owned input shape.
@@ -97,8 +99,8 @@ sequenceDiagram
   Selection-->>Canvas: deduplicated node ids
   Canvas->>Port: startRun(planRef, workspaceScope, selection)
   Port->>Api: adapter call
-  Api->>Route: StartRunInput payload with caller-owned start intent
-  Route-->>Api: EngineRunRef with platform-owned runId
+  Api->>Route: Start intent and attempt key
+  Route-->>Api: Receipt with platform-owned runId
   Api-->>Canvas: EngineRunRef
 ```
 
@@ -162,8 +164,8 @@ That test validates semantics, not barrel thinness:
 
 - Add new caller-owned request fields to `StartRunInput` only when the backend
   route contract already owns and validates them.
-- Do not add `runId`, `workflowId`, provider ids, or retry keys to
-  `StartRunInput` without a new ADR.
+- Keep `runId`, `workflowId`, provider ids, and the transport attempt key
+  outside `StartRunInput`.
 - Preview/import context remains a separate plan-preview contract. It is not
   part of `StartRunInput`.
 - Treat returned `EngineRunRef.runId` as a string key only. Sorting,

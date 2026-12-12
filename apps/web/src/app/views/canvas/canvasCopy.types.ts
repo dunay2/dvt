@@ -302,6 +302,7 @@ export type CanvasViewCopy = {
   readonly planPreviewWarehouseLabel: string;
   readonly planPreviewExportJsonAction: string;
   readonly planPreviewStartRunAction: string;
+  readonly planPreviewRecoverRunAction: string;
   readonly planPreviewSelectionRejectedTitle: string;
   readonly planPreviewAffectedModelLabel: string;
   readonly planPreviewReviewMaterialization: string;
@@ -330,6 +331,7 @@ export type CanvasViewCopy = {
   readonly planPreviewDecisionBoundedSelectionReason: string;
   readonly runStartedMessage: string;
   readonly runStartingMessage: string;
+  readonly runReceiptUnavailableMessage: string;
   readonly planStatusRunAuthorizationDeniedMessage: string;
   readonly planStatusDraftSavingMessage: string;
   readonly planStatusDraftUnavailableMessage: string;

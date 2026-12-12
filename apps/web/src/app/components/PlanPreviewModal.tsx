@@ -33,7 +33,7 @@ interface PlanPreviewModalProps {
   messages: PlanPreviewModalMessages;
   startRunDisabled?: boolean;
   startRunMessage?: string;
-  startRunStatus?: 'pending' | 'rejected';
+  startRunStatus?: 'pending' | 'rejected' | 'receipt-unavailable';
   onStartRun: () => void;
   repair?: PlanPreviewRepair;
 }
@@ -115,7 +115,9 @@ export function PlanPreviewModal({
               onStartRun();
             }}
           >
-            {messages.planPreviewStartRunAction}
+            {startRunStatus === 'receipt-unavailable'
+              ? messages.planPreviewRecoverRunAction
+              : messages.planPreviewStartRunAction}
           </Button>
         </DialogFooter>
       </DialogContent>

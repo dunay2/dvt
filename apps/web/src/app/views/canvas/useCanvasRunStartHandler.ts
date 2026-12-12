@@ -46,6 +46,11 @@ export function useCanvasRunStartHandler({
   function showFailure(failure: CanvasRunStartFailure) {
     const rejection = presentCanvasRunStartFailure(failure);
     shellFeedback.error(rejection.message);
+    if (failure.kind === 'receipt-unavailable') {
+      setSubmission({ scopeKey, status: failure.kind, message: rejection.message });
+      setPlanModalOpen(true);
+      return;
+    }
     if (failure.kind === 'submission') {
       setSubmission({ scopeKey, status: 'rejected', message: rejection.message });
       return;
