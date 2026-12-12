@@ -12,7 +12,8 @@
 .header,
 .form,
 .facts,
-.paging {
+.paging,
+.previewPaging {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -84,4 +85,8 @@
 
 .paging {
   justify-content: flex-end;
+}
+
+.previewPaging {
+  margin-inline-start: auto;
 }

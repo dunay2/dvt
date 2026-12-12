@@ -71,6 +71,27 @@ export function LocalDataPreview({
           <time dateTime={generation.createdAt}>{date.format(new Date(generation.createdAt))}</time>
         </span>
         <span>{copy.unknownFreshness}</span>
+        <div className={styles.previewPaging}>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={offset === 0 || page.isFetching}
+            onClick={() => setOffset(offset - limit)}
+          >
+            {copy.previous}
+          </Button>
+          <span>
+            {copy.page} {offset / limit + 1}
+          </span>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={offset + limit >= Number(generation.rowCount) || page.isFetching}
+            onClick={() => setOffset(offset + limit)}
+          >
+            {copy.next}
+          </Button>
+        </div>
       </div>
       <OperationalDrawerDataTable
         caption={copy.title}
@@ -80,29 +101,6 @@ export function LocalDataPreview({
         }))}
         rows={rows.map((values) => ({ values }))}
         nullValueLabel={copy.nullValue}
-        toolbarActions={
-          <div className={styles.paging}>
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={offset === 0 || page.isFetching}
-              onClick={() => setOffset(offset - limit)}
-            >
-              {copy.previous}
-            </Button>
-            <span>
-              {copy.page} {offset / limit + 1}
-            </span>
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={offset + limit >= Number(generation.rowCount) || page.isFetching}
-              onClick={() => setOffset(offset + limit)}
-            >
-              {copy.next}
-            </Button>
-          </div>
-        }
       />
     </div>
   );

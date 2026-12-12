@@ -54,3 +54,9 @@ first 100 rows, displayed page 2 with exact bigint `9007199254741044` and
 The browser network recorded one capture request and two exact-generation
 reads for the first two pages. This tests the admitted capture profile and
 source preview. Canvas transformation coverage remains in #3395.
+
+After restarting the Linux API and reconnecting the same volumes, the panel
+listed both saved datasets. Reopening the complete 120-row capture returned its
+first page without a new capture request. The browser reported zero errors and
+zero warnings on that run. The sidebar uses the unmodified official dark-mode
+mark from the [DuckDB design manual](https://duckdb.org/design/manual/).
