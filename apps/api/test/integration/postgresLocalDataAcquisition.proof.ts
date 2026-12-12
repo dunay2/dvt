@@ -16,8 +16,12 @@ import {
   createLocalDataCaptureIdV1,
   createLocalDatasetIdV1,
   createLocalDataGenerationIdV1,
+  LocalDataCaptureReceiptV1Schema,
+  LocalDataDatasetHeadsV1Schema,
+  LocalDataPreviewPageV1Schema,
   type LocalDataAcquisitionPolicyV1,
 } from '@dvt/contracts';
+import Fastify from 'fastify';
 import { Client } from 'pg';
 import Cursor from 'pg-cursor';
 import { afterAll, afterEach, beforeAll, it, vi } from 'vitest';
@@ -26,6 +30,7 @@ import { AUTHORIZATION_ACTION_NAME } from '../../src/application/ports/accessDec
 import type { AuthAuditEvent } from '../../src/application/ports/auth.js';
 import type {
   IRemoteDatasetReader,
+  LocalDataCaptureRuntime,
   LocalDataCaptureLimits,
   LocalDataCaptureWriterFactory,
 } from '../../src/application/ports/localDataAcquisition.js';
@@ -33,6 +38,7 @@ import type { PrincipalGrantSnapshot } from '../../src/application/ports/princip
 import { AuthorizeCommandScopeService } from '../../src/application/services/authorizeCommandScopeService.js';
 import { CaptureLocalDatasetUseCase } from '../../src/application/services/captureLocalDatasetUseCase.js';
 import type { LocalDataAuthorizationLease } from '../../src/application/services/localDataAuthorizationLease.js';
+import { registerLocalDataRoutes } from '../../src/entrypoints/http/localDataRoutes.js';
 import { EmbeddedAccessDecisionService } from '../../src/infrastructure/auth/embeddedAccessDecisionService.js';
 import { DuckDbGenerationStore } from '../../src/infrastructure/duckdb/DuckDbGenerationStore.js';
 import { DuckDbLocalDataRuntime } from '../../src/infrastructure/duckdb/DuckDbLocalDataRuntime.js';
@@ -236,10 +242,7 @@ async function governed(
   createModule: (
     captureLimits?: LocalDataCaptureLimits
   ) => NonNullable<ReturnType<typeof buildLocalDataCaptureRuntime>>;
-  module: Readonly<{
-    captureLocalDataset: import('../../src/application/ports/localDataAcquisition.js').ICaptureLocalDataset;
-    readLocalDataGenerationMetadata: import('../../src/application/ports/localDataPlane.js').ILocalDataGenerationReader;
-  }>;
+  module: LocalDataCaptureRuntime;
   useCase: import('../../src/application/ports/localDataAcquisition.js').ICaptureLocalDataset;
 }> {
   const metadata = new LocalWorkspaceMetadataFileRepository({ root: config.workspaceFilesRoot });
@@ -363,6 +366,66 @@ async function governed(
   };
 }
 
+it('serves authorized LOCAL pages without opening a new source cursor', async () => {
+  const name = 'public_workspace_preview';
+  await table(name, 55);
+  const fixture = await governed(name);
+  const app = Fastify();
+  registerLocalDataRoutes(
+    app,
+    {
+      localData: fixture.module,
+      authenticator: {
+        authenticateBearerToken: async () => ({ ok: true, principal: fixture.context.principal }),
+      },
+    },
+    { max: 30, timeWindow: 10000 }
+  );
+  try {
+    await assertLocalDataHttpFlow(app, fixture.command);
+    fixture.state.grants = null;
+    const denied = await app.inject(`${LOCAL_DATA_TEST_PATH}/datasets?${LOCAL_DATA_TEST_SCOPE}`);
+    assert.equal(denied.statusCode, 403);
+  } finally {
+    await app.close();
+  }
+});
+
+const LOCAL_DATA_TEST_PATH = '/workspace/local-data';
+const LOCAL_DATA_TEST_SCOPE = new globalThis.URLSearchParams(scope).toString();
+
+async function assertLocalDataHttpFlow(
+  app: ReturnType<typeof Fastify>,
+  command: Awaited<ReturnType<typeof governed>>['command']
+): Promise<void> {
+  const pulls = vi.spyOn(Cursor.prototype, 'read');
+  const capture = await app.inject({
+    method: 'POST',
+    url: `${LOCAL_DATA_TEST_PATH}/captures?${LOCAL_DATA_TEST_SCOPE}`,
+    payload: command,
+  });
+  assert.equal(capture.statusCode, 200);
+  const { generation } = LocalDataCaptureReceiptV1Schema.parse(capture.json());
+  assert.equal(generation.rowCount, '55');
+  const capturedPulls = pulls.mock.calls.length;
+  assert.ok(capturedPulls > 0);
+
+  const ids = `datasets/${generation.localDatasetId}/generations/${generation.generationId}`;
+  const preview = await app.inject(
+    `${LOCAL_DATA_TEST_PATH}/${ids}/rows?${LOCAL_DATA_TEST_SCOPE}&offset=50`
+  );
+  assert.equal(preview.statusCode, 200);
+  assert.equal(preview.headers['cache-control'], 'no-store');
+  const page = LocalDataPreviewPageV1Schema.parse(preview.json());
+  assert.equal(page.rows.length, 5);
+  assert.deepEqual(page.rows[0], ['9007199254741044', null, 'false']);
+
+  const list = await app.inject(`${LOCAL_DATA_TEST_PATH}/datasets?${LOCAL_DATA_TEST_SCOPE}`);
+  const heads = LocalDataDatasetHeadsV1Schema.parse(list.json());
+  assert.ok(heads.some((head) => head.generationId === generation.generationId));
+  assert.equal(pulls.mock.calls.length, capturedPulls);
+}
+
 it('captures 2053 actual rows through governed application ports, then reopens native DuckDB', async () => {
   const relation = await table('bulk', 2053);
   const f = await governed('bulk');
@@ -414,6 +477,13 @@ it('captures 2053 actual rows through governed application ports, then reopens n
     }),
     manifest
   );
+  await assertExactPersistedRows(relation, captureId);
+  process.stdout.write(
+    'DVT_LOCAL_CAPTURE_PROOF rows=2053 batches=3 bigintExact=true reopened=true sourceClosed=true governed=true'
+  );
+}, 25000);
+
+async function assertExactPersistedRows(relation: string, captureId: string): Promise<void> {
   const actual = await runtime.withSession(scope, async (c) => {
     const key = (
       await c.runAndReadAll(
@@ -432,10 +502,7 @@ it('captures 2053 actual rows through governed application ports, then reopens n
     actual,
     expected.rows.map((row) => [BigInt(row[0]), row[1], row[2]])
   );
-  process.stdout.write(
-    'DVT_LOCAL_CAPTURE_PROOF rows=2053 batches=3 bigintExact=true reopened=true sourceClosed=true governed=true'
-  );
-}, 25000);
+}
 
 it('keeps one source snapshot while another connection commits new rows', async () => {
   const rel = await table('snapshot', 3);
@@ -795,6 +862,7 @@ it('governed committed capture is recoverable after its promotion acknowledgemen
   f.state.grants = grants;
   await runtime.close();
   runtime = new DuckDbLocalDataRuntime(config);
+  store = new DuckDbGenerationStore(runtime, scope, access(), limits);
   assert.deepEqual(
     await f.createModule().readLocalDataGenerationMetadata.readCapture(f.context, selected),
     recovered

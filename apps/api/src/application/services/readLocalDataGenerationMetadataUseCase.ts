@@ -6,11 +6,9 @@
  * @version 1.0.0
  */
 import {
-  DataAccessSelectionSchema,
-  LocalDatasetIdV1Schema,
-  LocalDataGenerationIdV1Schema,
-  LocalDataCaptureIdV1Schema,
-  WorkspaceGraphDraftScopeSchema,
+  LocalDataCaptureSelectionV1Schema,
+  LocalDataGenerationSelectionV1Schema,
+  LocalDataDatasetHeadsV1Schema,
   matchesLocalDataGenerationSelectionV1,
   LocalDataGenerationManifestV1Schema,
   type DataAccessSelection,
@@ -18,8 +16,6 @@ import {
   type WorkspaceGraphDraftScope,
 } from '@dvt/contracts';
 
-import { EnvironmentId, ProjectId, TenantId } from '../../domain/auth/types.js';
-import { buildEnvironmentAccessScope } from '../ports/accessDecision.js';
 import type {
   ILocalDataGenerationReader,
   ILocalDataOperationAccess,
@@ -28,10 +24,10 @@ import type {
 } from '../ports/localDataPlane.js';
 
 import type { AuthorizeCommandScopeService } from './authorizeCommandScopeService.js';
-import {
-  LocalDataAuthorizationError,
-  LocalDataAuthorizationLease,
-} from './localDataAuthorizationLease.js';
+import { LocalDataAuthorizationError } from './localDataAuthorizationLease.js';
+import { LocalDataReadError, openLocalDataViewAccess } from './localDataReadAccess.js';
+
+export { LocalDataReadError } from './localDataReadAccess.js';
 
 type GenerationMetadataReader = {
   readGeneration(
@@ -39,6 +35,7 @@ type GenerationMetadataReader = {
     generationId: string
   ): Promise<LocalDataGenerationManifestV1 | null>;
   readCapture(datasetId: string, captureId: string): Promise<LocalDataGenerationManifestV1 | null>;
+  listHeads(): Promise<readonly LocalDataGenerationManifestV1[]>;
 };
 
 type Dependencies = Readonly<{
@@ -50,29 +47,23 @@ type Dependencies = Readonly<{
   ) => GenerationMetadataReader;
 }>;
 
-export class LocalDataReadError extends Error {
-  public constructor(readonly code: 'INVALID_INPUT' | 'GENERATION_MISMATCH' | 'READ_FAILED') {
-    super(`LOCAL generation read rejected: ${code}`);
-    this.name = 'LocalDataReadError';
-  }
-}
-
 export class ReadLocalDataGenerationMetadataUseCase implements ILocalDataGenerationReader {
   public constructor(private readonly deps: Dependencies) {}
+
+  public listHeads(
+    context: LocalDataOperationContext
+  ): Promise<readonly LocalDataGenerationManifestV1[]> {
+    return this.withAuthorizedReader(context, async (reader) =>
+      LocalDataDatasetHeadsV1Schema.parse(await reader.listHeads())
+    );
+  }
 
   public async readGeneration(
     context: LocalDataOperationContext,
     input: Extract<DataAccessSelection, { mode: 'local' }>
   ): Promise<LocalDataGenerationManifestV1 | null> {
-    const parsedSelection = DataAccessSelectionSchema.safeParse(input);
-    if (
-      !parsedSelection.success ||
-      parsedSelection.data.mode !== 'local' ||
-      !LocalDatasetIdV1Schema.safeParse(parsedSelection.data.localDatasetId).success ||
-      !LocalDataGenerationIdV1Schema.safeParse(parsedSelection.data.generationId).success
-    ) {
-      throw new LocalDataReadError('INVALID_INPUT');
-    }
+    const parsedSelection = LocalDataGenerationSelectionV1Schema.safeParse(input);
+    if (!parsedSelection.success) throw new LocalDataReadError('INVALID_INPUT');
     const selection = Object.freeze(parsedSelection.data);
     return this.read(
       context,
@@ -85,19 +76,9 @@ export class ReadLocalDataGenerationMetadataUseCase implements ILocalDataGenerat
     context: LocalDataOperationContext,
     input: LocalDataCaptureSelection
   ): Promise<LocalDataGenerationManifestV1 | null> {
-    if (
-      typeof input !== 'object' ||
-      input === null ||
-      Array.isArray(input) ||
-      Object.keys(input).some((key) => key !== 'localDatasetId' && key !== 'captureId')
-    ) {
-      throw new LocalDataReadError('INVALID_INPUT');
-    }
-    // Invoke each public parser independently; API and contracts use different Zod majors.
-    const dataset = LocalDatasetIdV1Schema.safeParse(input.localDatasetId);
-    const capture = LocalDataCaptureIdV1Schema.safeParse(input.captureId);
-    if (!dataset.success || !capture.success) throw new LocalDataReadError('INVALID_INPUT');
-    const selection = Object.freeze({ localDatasetId: dataset.data, captureId: capture.data });
+    const parsedSelection = LocalDataCaptureSelectionV1Schema.safeParse(input);
+    if (!parsedSelection.success) throw new LocalDataReadError('INVALID_INPUT');
+    const selection = Object.freeze(parsedSelection.data);
     return this.read(
       context,
       (reader) => reader.readCapture(selection.localDatasetId, selection.captureId),
@@ -107,35 +88,12 @@ export class ReadLocalDataGenerationMetadataUseCase implements ILocalDataGenerat
     );
   }
 
-  private async read(
+  private read(
     context: LocalDataOperationContext,
     lookup: (reader: GenerationMetadataReader) => Promise<LocalDataGenerationManifestV1 | null>,
     matches: (manifest: LocalDataGenerationManifestV1) => boolean
   ): Promise<LocalDataGenerationManifestV1 | null> {
-    const parsedScope = WorkspaceGraphDraftScopeSchema.safeParse(context?.scope);
-    if (
-      !parsedScope.success ||
-      typeof context?.requestId !== 'string' ||
-      !context.requestId.trim()
-    ) {
-      throw new LocalDataReadError('INVALID_INPUT');
-    }
-    const scope = Object.freeze(parsedScope.data);
-    const lease = await LocalDataAuthorizationLease.open(
-      {
-        principal: context.principal,
-        requestId: context.requestId,
-        operation: 'view',
-        scope: buildEnvironmentAccessScope(
-          TenantId.unsafe(scope.tenantId),
-          ProjectId.unsafe(scope.projectId),
-          EnvironmentId.unsafe(scope.environmentId)
-        ),
-      },
-      { authorizer: this.deps.authorizer, clock: this.deps.clock }
-    );
-    try {
-      const reader = this.deps.createReader(scope, lease);
+    return this.withAuthorizedReader(context, async (reader) => {
       const borrowed = await lookup(reader);
       // Own the boundary value before authorization callbacks can mutate a borrowed object.
       const manifest =
@@ -143,8 +101,19 @@ export class ReadLocalDataGenerationMetadataUseCase implements ILocalDataGenerat
       if (manifest !== null && !matches(manifest)) {
         throw new LocalDataReadError('GENERATION_MISMATCH');
       }
-      await lease.checkpoint();
       return manifest;
+    });
+  }
+
+  private async withAuthorizedReader<T>(
+    context: LocalDataOperationContext,
+    read: (reader: GenerationMetadataReader) => Promise<T>
+  ): Promise<T> {
+    const { scope, lease } = await openLocalDataViewAccess(context, this.deps);
+    try {
+      const result = await read(this.deps.createReader(scope, lease));
+      await lease.checkpoint();
+      return result;
     } catch (error) {
       if (error instanceof LocalDataReadError || error instanceof LocalDataAuthorizationError)
         throw error;

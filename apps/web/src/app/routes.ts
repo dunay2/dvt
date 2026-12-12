@@ -33,6 +33,7 @@ import SqlView from './views/SqlView';
 const SemanticWorkbenchLab = lazy(() => import('./labs/SemanticWorkbenchLab'));
 const RelationalCompositionLab = lazy(() => import('./labs/RelationalCompositionLab'));
 const ProjectsView = lazy(() => import('./views/projects/ProjectsView'));
+const LocalDataView = lazy(() => import('./views/localData/LocalDataView'));
 
 function normalizeChildPath(path: string): string {
   return path.startsWith('/') ? path.slice(1) : path;
@@ -168,6 +169,12 @@ function createStaticShellRoutes(pluginRoutePaths: ReadonlySet<string | undefine
       path: 'sql',
       component: SqlView,
       routeHandle: createStaticShellRouteHandle('SQL worksheet'),
+    },
+    {
+      id: 'shell.local-data',
+      path: 'local-data',
+      component: LocalDataView,
+      routeHandle: createStaticShellRouteHandle('Local data'),
     },
     {
       id: 'shell.plugins',

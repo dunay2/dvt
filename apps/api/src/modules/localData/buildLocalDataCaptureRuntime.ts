@@ -14,6 +14,7 @@ import type {
 import type { IWarehouseConnectionCatalog } from '../../application/ports/warehouseSourceImport.js';
 import type { AuthorizeCommandScopeService } from '../../application/services/authorizeCommandScopeService.js';
 import { CaptureLocalDatasetUseCase } from '../../application/services/captureLocalDatasetUseCase.js';
+import { PreviewLocalDataGenerationUseCase } from '../../application/services/previewLocalDataGenerationUseCase.js';
 import { ReadLocalDataGenerationMetadataUseCase } from '../../application/services/readLocalDataGenerationMetadataUseCase.js';
 import { validateLocalDataLimits } from '../../domain/localDataBatch.js';
 import { DuckDbGenerationStore } from '../../infrastructure/duckdb/DuckDbGenerationStore.js';
@@ -56,6 +57,10 @@ export function buildLocalDataCaptureRuntime(
     authorizer: deps.authorizer,
     clock: deps.clock,
     createReader: (scope, access) => ({
+      listHeads: async () => {
+        if (!(await deps.runtime.hasWorkspaceDatabase(scope))) return [];
+        return new DuckDbGenerationStore(deps.runtime, scope, access, limits).listHeads();
+      },
       readGeneration: async (datasetId, generationId) => {
         if (!(await deps.runtime.hasWorkspaceDatabase(scope))) return null;
         return new DuckDbGenerationStore(deps.runtime, scope, access, limits).readGeneration(
@@ -72,5 +77,17 @@ export function buildLocalDataCaptureRuntime(
       },
     }),
   });
-  return Object.freeze({ captureLocalDataset, readLocalDataGenerationMetadata });
+  const previewLocalDataGeneration = new PreviewLocalDataGenerationUseCase({
+    authorizer: deps.authorizer,
+    clock: deps.clock,
+    readPage: async (scope, access, page) => {
+      if (!(await deps.runtime.hasWorkspaceDatabase(scope))) return null;
+      return new DuckDbGenerationStore(deps.runtime, scope, access, limits).readPage(page);
+    },
+  });
+  return Object.freeze({
+    captureLocalDataset,
+    readLocalDataGenerationMetadata,
+    previewLocalDataGeneration,
+  });
 }

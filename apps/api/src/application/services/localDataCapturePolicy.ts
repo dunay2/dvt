@@ -5,13 +5,9 @@
  * @consequence Structural snapshots are not provider type validation, authorization or publication.
  */
 import {
-  ConnectedSourceRefSchema,
-  LocalDataAcquisitionPolicyV1Schema,
+  LocalDataCaptureCommandV1Schema,
   LocalDataAcquisitionRequestV1Schema,
-  LocalDataCaptureIdV1Schema,
-  LocalDataGenerationIdV1Schema,
   LocalDataGenerationManifestV1Schema,
-  LocalDatasetIdV1Schema,
   createLocalDataRequestFingerprintV1,
   createLocalDataSchemaDigestV1,
   type LocalDataAcquisitionRequestV1,
@@ -37,44 +33,14 @@ export class LocalDataCaptureError extends Error {
   }
 }
 
-// Reuse each public parse boundary; do not combine schemas from different Zod majors.
 export function parseCaptureCommand(input: unknown) {
-  if (typeof input !== 'object' || input === null || Array.isArray(input)) {
-    throw new LocalDataCaptureError('INVALID_INPUT');
-  }
-  const value = input as Record<string, unknown>;
-  const fields = [
-    'localDatasetId',
-    'captureId',
-    'sourceRef',
-    'policy',
-    'expectedHeadGenerationId',
-    'expectedPublicationToken',
-  ];
-  if (Object.keys(value).some((key) => !fields.includes(key))) {
-    throw new LocalDataCaptureError('INVALID_INPUT');
-  }
-  const token = value.expectedPublicationToken;
-  if (token !== undefined && (typeof token !== 'string' || !/^[0-9a-f]{64}$/u.test(token))) {
-    throw new LocalDataCaptureError('INVALID_INPUT');
-  }
-  try {
-    const sourceRef = ConnectedSourceRefSchema.parse(value.sourceRef);
-    Object.freeze(sourceRef.connectionRef);
-    Object.freeze(sourceRef);
-    return Object.freeze({
-      localDatasetId: LocalDatasetIdV1Schema.parse(value.localDatasetId),
-      captureId: LocalDataCaptureIdV1Schema.parse(value.captureId),
-      sourceRef,
-      policy: Object.freeze(LocalDataAcquisitionPolicyV1Schema.parse(value.policy)),
-      expectedHeadGenerationId: LocalDataGenerationIdV1Schema.nullable().parse(
-        value.expectedHeadGenerationId
-      ),
-      ...(token === undefined ? {} : { expectedPublicationToken: token }),
-    });
-  } catch {
-    throw new LocalDataCaptureError('INVALID_INPUT');
-  }
+  const parsed = LocalDataCaptureCommandV1Schema.safeParse(input);
+  if (!parsed.success) throw new LocalDataCaptureError('INVALID_INPUT');
+  const command = parsed.data;
+  Object.freeze(command.sourceRef.connectionRef);
+  Object.freeze(command.sourceRef);
+  Object.freeze(command.policy);
+  return Object.freeze(command);
 }
 export type CaptureCommand = ReturnType<typeof parseCaptureCommand>;
 export type CaptureEvidence = Readonly<{
@@ -115,23 +81,35 @@ export function snapshotCaptureBatch(
 ): RemoteDatasetBatch {
   if (!input) throw new LocalDataCaptureError('INVALID_BATCH');
   const { rows, logicalBytes, endOfSource } = input;
-  if (
-    !Array.isArray(rows) ||
-    rows.length > requested ||
-    typeof endOfSource !== 'boolean' ||
-    !Number.isSafeInteger(logicalBytes) ||
-    logicalBytes < 0 ||
-    (rows.length === 0 && (!endOfSource || logicalBytes !== 0))
-  ) {
-    throw new LocalDataCaptureError('INVALID_BATCH');
-  }
-  const ownedRows = Array.from(rows, (row) => {
-    if (!Array.isArray(row) || row.length !== columnCount) {
-      throw new LocalDataCaptureError('INVALID_BATCH');
-    }
-    return Object.freeze(Array.from(row));
-  });
+  validateBatchEnvelope(input, requested);
+  const ownedRows = Array.from(rows, (row) => ownBatchRow(row, columnCount));
   return Object.freeze({ rows: Object.freeze(ownedRows), logicalBytes, endOfSource });
+}
+
+function validateBatchEnvelope(
+  { rows, endOfSource, logicalBytes }: RemoteDatasetBatch,
+  requested: number
+): void {
+  if (!Array.isArray(rows)) throw new LocalDataCaptureError('INVALID_BATCH');
+  if (rows.length > requested) throw new LocalDataCaptureError('INVALID_BATCH');
+  validateBatchEvidence(endOfSource, logicalBytes);
+  if (rows.length === 0) validateEmptyBatch(endOfSource, logicalBytes);
+}
+
+function validateBatchEvidence(endOfSource: boolean, logicalBytes: number): void {
+  if (typeof endOfSource !== 'boolean') throw new LocalDataCaptureError('INVALID_BATCH');
+  if (!Number.isSafeInteger(logicalBytes) || logicalBytes < 0)
+    throw new LocalDataCaptureError('INVALID_BATCH');
+}
+
+function validateEmptyBatch(endOfSource: boolean, logicalBytes: number): void {
+  if (!endOfSource || logicalBytes !== 0) throw new LocalDataCaptureError('INVALID_BATCH');
+}
+
+function ownBatchRow(row: readonly unknown[], columnCount: number): readonly unknown[] {
+  if (!Array.isArray(row) || row.length !== columnCount)
+    throw new LocalDataCaptureError('INVALID_BATCH');
+  return Object.freeze(Array.from(row));
 }
 
 export function createCaptureManifest(

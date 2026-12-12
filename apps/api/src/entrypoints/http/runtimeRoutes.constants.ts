@@ -43,6 +43,11 @@ export const RUNTIME_ROUTE_PATH = {
   sqlWorksheetExecutions: '/workspace/sql/executions',
   sqlWorksheetExecution: '/workspace/sql/executions/:executionId',
   warehouseSourcesImport: '/workspace/sources/import',
+  localDataCaptures: '/workspace/local-data/captures',
+  localDataCapture: '/workspace/local-data/captures/:captureId',
+  localDataDatasets: '/workspace/local-data/datasets',
+  localDataGenerationPage:
+    '/workspace/local-data/datasets/:localDatasetId/generations/:generationId/rows',
   warehouseSourceRebind: '/workspace/sources/:nodeId/binding',
   workspaceFiles: '/workspace/files',
   workspaceFileHistory: '/workspace/file-history/:path',

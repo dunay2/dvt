@@ -34,6 +34,22 @@ export {
   type LocalDataGenerationManifestV1,
 } from './LocalDataGeneration.v1.js';
 export {
+  LocalDataCaptureCommandV1Schema,
+  LocalDataCaptureReceiptV1Schema,
+  LocalDataCaptureSelectionV1Schema,
+  LocalDataDatasetHeadsV1Schema,
+  LocalDataGenerationSelectionV1Schema,
+  LocalDataPreviewPageV1Schema,
+  LocalDataPreviewPageRequestV1Schema,
+  MAX_LOCAL_DATA_DATASETS,
+  MAX_LOCAL_DATA_PREVIEW_OFFSET,
+  MAX_LOCAL_DATA_PREVIEW_ROWS,
+  type LocalDataCaptureCommandV1,
+  type LocalDataCaptureReceiptV1,
+  type LocalDataPreviewPageRequestV1,
+  type LocalDataPreviewPageV1,
+} from './LocalDataWorkbench.v1.js';
+export {
   LocalDataCaptureRecordV1Schema,
   isLocalDataCaptureTransitionAllowedV1,
   matchesLocalDataCaptureCompletionV1,
