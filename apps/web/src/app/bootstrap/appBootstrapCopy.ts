@@ -8,6 +8,8 @@ export type AppBootstrapLanguage = 'en' | 'es';
 export type AppBootstrapCopy = Readonly<{
   startupStatusLabel: string;
   preparingTitle: string;
+  sessionChecking: string;
+  viewLoading: string;
   blockedTitle: string;
   blockedMessageFallback: string;
   errorTitle: string;
@@ -52,6 +54,8 @@ const COPY_BY_KEY: Record<AppBootstrapCopyKey, LocalizableString> = {
     fallback: 'Raven startup status',
   },
   preparingTitle: { key: 'app.bootstrap.preparingTitle', fallback: 'Preparing Raven' },
+  sessionChecking: { key: 'app.bootstrap.sessionChecking', fallback: 'Checking session...' },
+  viewLoading: { key: 'app.bootstrap.viewLoading', fallback: 'Loading view…' },
   blockedTitle: {
     key: 'app.bootstrap.blockedTitle',
     fallback: 'Raven is waiting for startup prerequisites',
@@ -160,6 +164,8 @@ const COPY_BY_KEY: Record<AppBootstrapCopyKey, LocalizableString> = {
 const SPANISH_COPY: AppBootstrapCopy = {
   startupStatusLabel: 'Estado de arranque de Raven',
   preparingTitle: 'Preparando Raven',
+  sessionChecking: 'Comprobando sesión…',
+  viewLoading: 'Cargando vista…',
   blockedTitle: 'Raven esta esperando prerrequisitos de arranque',
   blockedMessageFallback:
     'El arranque esta bloqueado hasta que los prerrequisitos de plataforma esten disponibles.',

@@ -1,6 +1,6 @@
 /** Owned concern: compose the Raven shell frame and publish root bootstrap posture. */
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { Outlet, useLocation } from 'react-router';
+import { Outlet, useLocation, useNavigation } from 'react-router';
 import {
   buildShellHealthPresentationModel,
   type PlatformHealthCapabilityApi,
@@ -60,10 +60,11 @@ import { useApplicationLanguageStore } from './stores/applicationLanguageStore';
 import '@xyflow/react/dist/style.css';
 
 type RootShellProps = {
+  readonly navigationPending?: boolean;
   readonly platformHealthCapability?: PlatformHealthCapabilityApi;
 };
 
-export function RootShell({ platformHealthCapability }: RootShellProps = {}) {
+export function RootShell({ platformHealthCapability, navigationPending }: RootShellProps = {}) {
   const location = useLocation();
   const [operationalView, setOperationalView] = useState<ShellOperationalView | null>(null);
   const previousPathnameRef = useRef(location.pathname);
@@ -291,6 +292,7 @@ export function RootShell({ platformHealthCapability }: RootShellProps = {}) {
 
   return (
     <AppShellFrame
+      navigationPending={navigationPending}
       bottomDrawer={<BottomOperationalDrawer />}
       bottomDrawerHeight={bottomDrawerHeight}
       onBottomDrawerHeightChange={setBottomDrawerHeight}
@@ -355,7 +357,8 @@ export function RootShell({ platformHealthCapability }: RootShellProps = {}) {
 }
 
 export default function Root() {
-  return <RootShell />;
+  const navigation = useNavigation();
+  return <RootShell navigationPending={navigation.state === 'loading'} />;
 }
 
 function readRootRouteBootstrapSnapshot(

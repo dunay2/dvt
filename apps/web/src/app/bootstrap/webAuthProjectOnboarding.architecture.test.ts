@@ -22,8 +22,10 @@ describe('web auth and project onboarding architecture', () => {
     expect(authGateSource).toContain('Owned concern: gate protected product routes');
     expect(routesSource).toContain("path: '/login'");
     expect(routesSource).toContain(
-      'createElement(AuthRouteGate, { children: createElement(Root) })'
+      'createElement(RoutedAuthGate, { children: createElement(Root) })'
     );
+    expect(routesSource).toContain('protectedNavigation(');
+    expect(authGateSource).toContain('<AuthRouteGate decision={decision}>');
     expect(resolverSource).toContain("'/session'");
     expect(resolverSource).toContain("'/workspace/context'");
     expect(resolverSource.indexOf("'/session'")).toBeLessThan(

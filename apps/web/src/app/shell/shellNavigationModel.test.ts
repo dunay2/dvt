@@ -92,7 +92,12 @@ describe('buildShellNavigationModel', () => {
     expect(model.primaryItems.map((item) => item.to)).toEqual(['/code', '/diff']);
     expect(model.primaryItems.map((item) => item.label)).toEqual(['Code', 'Diff']);
     expect(model.primaryItems.every((item) => item.source === 'runtime')).toBe(true);
-    expect(model.footerItems.map((item) => item.to)).toEqual(['/plugins', '/projects', '/admin']);
+    expect(model.footerItems.map((item) => item.to)).toEqual([
+      '/local-data',
+      '/plugins',
+      '/projects',
+      '/admin',
+    ]);
     expect(model.footerItems.every((item) => item.source === 'shell')).toBe(true);
   });
 
@@ -127,6 +132,7 @@ describe('buildShellNavigationModel', () => {
 
     expect(model.primaryItems.map((item) => item.label)).toEqual(['Ejecuciones']);
     expect(model.footerItems.map((item) => item.label)).toEqual([
+      'Datos locales',
       'Plugins',
       'Gestionar proyectos',
       'Administración',

@@ -6,6 +6,7 @@ import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { waitForReactQuery, withTestQueryClient } from '../../testing/reactQueryHarness';
+import { useApplicationLanguageStore } from '../stores/applicationLanguageStore';
 import { setBootstrapStepStatus, startBootstrapScreen } from './appBootstrapScreen';
 import type { CreateProjectResponse } from '../services/projectOnboarding/projectOnboardingService';
 import { activateProjectWorkspace } from '../services/projectOnboarding/activateProjectWorkspace';
@@ -107,6 +108,13 @@ describe('AuthRouteGate project onboarding recovery', () => {
       </AuthRouteSurface>
     );
     expect(mounted.container.textContent).toContain('Checking session');
+    const original = useApplicationLanguageStore.getState().language;
+    try {
+      act(() => useApplicationLanguageStore.setState({ language: 'es' }));
+      expect(mounted.container.textContent).toContain('Comprobando sesión…');
+    } finally {
+      act(() => useApplicationLanguageStore.setState({ language: original }));
+    }
     expect(mounted.container.textContent).not.toContain('Protected route without admission');
     expect(resolveProtectedRouteSessionContext).not.toHaveBeenCalled();
   });

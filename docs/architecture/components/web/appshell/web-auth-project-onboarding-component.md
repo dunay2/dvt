@@ -43,13 +43,13 @@ authenticated users who have tenant scope but no effective project/workspace.
 - No product route may render tenant/project graph data before authentication
   and granted workspace context resolve.
 - The requested pathname, search and hash identify an admission lifetime.
-  Only the Projects catalog parameters described under Projects management are
-  excluded. Changing the admission identity starts a fresh check before
+  Projects catalog filters and local sections of the same authorized Run
+  preserve admission. Changing the admission identity starts a fresh check before
   protected child effects run.
-- Initial checking mounts no shell. After the first valid admission, subsequent
-  checking retains the same Root, frame and navigation DOM while blocking only
-  the protected Outlet. Denial replaces both shell and route with the existing
-  login or onboarding recovery; shell retention never grants route access.
+- Initial checking mounts no shell. During protected navigation the router keeps
+  the last admitted location, Root, navigation, header contributions and Outlet
+  together until the next session and workspace resolve. Denial replaces the
+  shell and route with login or onboarding recovery.
 - The current requested identity must equal the allowed identity during render.
   This closes the Outlet synchronously, before a revalidation effect starts.
   `AuthRouteSurface` fails closed when its private admission context is absent;
@@ -108,28 +108,33 @@ stateDiagram-v2
 
 ### Persistent Shell And Protected Route Lifetime
 
-The keyed admission wrapper formerly replaced the entire shell on every route
-change. Removing only that key would still replace Root during checking. The
-existing `GetProtectedRouteSession` owner therefore retains its admitted-shell
-lifetime while projecting current-route admission to the Outlet boundary:
+Previously the router committed the target URL before checking it. Closing the
+Outlet removed the current page and its header actions during both requests.
+The protected parent route now waits before committing the destination.
 
 ```mermaid
 flowchart LR
-  Request[Changed route identity] --> Gate[Stable AuthRouteGate]
-  Gate --> State[checking / rechecking / allowed / denied]
-  State -->|initial checking| Initial[No protected shell]
-  State -->|allowed or rechecking| Shell[Retained Root and navigation]
-  Shell --> Surface[AuthRouteSurface]
-  State -->|allowed and exact current identity| Surface
-  Surface -->|admitted is true| Outlet[Current protected route]
-  Surface -->|otherwise| Pending[Checking session]
-  State -->|denied| Recovery[Replace shell with existing recovery]
+  Initial[First entry] --> Gate[AuthRouteGate]
+  Request[Navigation] --> Keep[Keep committed workspace]
+  Keep --> Check[GetProtectedRouteSession]
+  Keep --> Import[Prepare target module]
+  Check -->|denied| Recovery[Login or onboarding]
+  Check -->|allowed| Ready[Ready to commit]
+  Import --> Ready
+  Ready --> Gate
+  Gate -->|exact admission| Outlet[Render destination]
+  Check -->|superseded| Drop[Discard attempt]
 ```
 
-This is presentation lifetime inside the existing admission state machine, not
-a cached authorization grant. Tests compose the real gate and resolver with
-controlled transport, proving both retained shell identity and absent route
-layout effects before current admission. The resolver remains the only publisher.
+The loader uses the navigation abort signal and the same session resolver as
+startup. The outgoing editor and header are inert during that wait so edits
+cannot sneak past the leave guard. The rail stays usable to change destination.
+Only code is preloaded. A failed import belongs to the existing route
+error boundary. The first entry retains bootstrap progress. Fragment-only
+changes can bypass loaders, so a changed identity without a fresh decision
+still closes the Outlet synchronously and checks the session. No grant is
+cached across navigation. Local Run sections and Projects filters keep their
+existing identity rules. The resolver remains the only publisher.
 
 ### Projects management
 

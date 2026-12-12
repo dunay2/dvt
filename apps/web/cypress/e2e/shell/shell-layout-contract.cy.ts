@@ -574,7 +574,7 @@ describe('Shell layout contract', () => {
   });
 
   it('retains the same shell through session revalidation and opens Code from another route', () => {
-    // Route admission may withhold right-hand content, but must not recreate the frame or its links.
+    // Hold real requests so the outgoing page must survive both mouse and keyboard navigation.
     stubStatefulCanvasDraftAuthoring({ canvasKind: 'transformation', substraitInnerJoin: true });
     stubE2eJsonApi('GET', '/workspace/files', []);
     visitShellRouteWithUiLayout('/canvas');
@@ -584,8 +584,10 @@ describe('Shell layout contract', () => {
     cy.then(holdSession);
     cy.get('[data-slot="shell-more-navigation"]').click();
     cy.get('[data-slot="left-navigation-link"][href="/plugins"]').click();
-    cy.location('pathname').should('equal', '/plugins');
-    cy.get('[data-slot="app-shell-outlet"]').should('contain.text', 'Checking session...');
+    cy.wrap(null).should(() => expect(sessionRequestCount()).to.equal(1));
+    cy.location('pathname').should('equal', '/canvas');
+    cy.get('[data-testid="canvas-viewport"]').should('be.visible');
+    cy.get('[data-slot="canvas-workspace-tab"]').should('be.visible');
     cy.get('[data-slot="app-shell-outlet"]')
       .contains(/^Plugins$/)
       .should('not.exist');
@@ -598,8 +600,11 @@ describe('Shell layout contract', () => {
     cy.then(holdSession);
     cy.get('[data-slot="shell-project-code-command"]').focus();
     pressNativeKey('Enter');
-    cy.location('pathname').should('equal', '/canvas');
-    cy.get('[data-slot="app-shell-outlet"]').should('contain.text', 'Checking session...');
+    cy.wrap(null).should(() => expect(sessionRequestCount()).to.equal(2));
+    cy.location('pathname').should('equal', '/plugins');
+    cy.get('[data-slot="app-shell-outlet"]')
+      .contains(/^Plugins$/)
+      .should('be.visible');
     cy.get('[data-slot="canvas-code-workspace-surface"]').should('not.exist');
     assertRetained();
     releaseSession();
@@ -613,6 +618,36 @@ describe('Shell layout contract', () => {
         'consuming state does not revalidate and remount Canvas'
       ).to.equal(2);
     });
+  });
+
+  it('keeps Canvas and SQL intact until each destination is admitted', () => {
+    stubStatefulCanvasDraftAuthoring({ canvasKind: 'transformation', substraitInnerJoin: true });
+    visitShellRouteWithUiLayout('/canvas');
+    const viewport = '[data-testid="canvas-viewport"]';
+    const editor = '[data-slot="sql-worksheet-editor"]';
+    const main = '[data-slot="app-shell-main"]';
+    cy.get(viewport).should('be.visible').as('originalCanvas', { type: 'static' });
+    const { holdSession, releaseSession, assertRetained } = captureSessionRevalidation();
+    cy.then(holdSession);
+    cy.get('[data-slot="left-navigation-rail"] [href="/sql"]').click();
+    cy.get(main).should('have.attr', 'aria-busy', 'true');
+    cy.get('@originalCanvas').should('be.visible');
+    cy.get('[data-slot="canvas-workspace-tab"]').should('be.visible');
+    cy.get(editor).should('not.exist');
+    assertRetained();
+    releaseSession();
+    cy.get(editor).should('be.visible').as('originalEditor', { type: 'static' });
+    cy.get(main).should('not.have.attr', 'inert');
+    cy.then(holdSession);
+    cy.get('#shell-canvas-navigation').click();
+    cy.get(main).should('have.attr', 'inert');
+    cy.get('@originalEditor').should('be.visible');
+    cy.get(viewport).should('not.exist');
+    assertRetained();
+    releaseSession();
+    cy.get(viewport).should('be.visible');
+    cy.get(main).should('not.have.attr', 'aria-busy');
+    assertRetained();
   });
 
   it('keeps the Explorer header and filter aligned when switching between Canvas and Model', () => {

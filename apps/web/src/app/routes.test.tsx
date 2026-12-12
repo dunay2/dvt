@@ -509,13 +509,16 @@ describe('app routes', () => {
     expect(container.querySelector('[data-slot="shell-active-surface"]')).toBeNull();
     expect(readLeftNavigationCaptions(container)).toEqual([
       'Canvas',
-      'Templates',
       'Runs',
       'Local data',
-      'Plugins',
-      'Admin',
       'Manage projects',
     ]);
+    const more = container.querySelector<HTMLButtonElement>('[data-slot="shell-more-navigation"]')!;
+    await act(async () => {
+      fireEvent.click(more);
+    });
+    const secondary = document.querySelector('[data-slot="shell-more-destinations"]')!;
+    expect(readLeftNavigationCaptions(secondary)).toEqual(['Templates', 'Plugins', 'Admin']);
     expect(capabilitiesPort.loadCapabilities).toHaveBeenCalledTimes(1);
   });
 
@@ -545,10 +548,15 @@ describe('app routes', () => {
         );
       });
 
-      await waitForReactQuery(() => container.textContent?.includes('Loading view...') === true, {
-        description: 'pending backend plugin capability route guard',
-        timeoutMs: ROUTE_INTEGRATION_TIMEOUT_MS,
-      });
+      await waitForReactQuery(
+        () =>
+          container.querySelector('[data-slot="plugin-route-module-loading"]')?.textContent ===
+          'Loading view…',
+        {
+          description: 'pending backend plugin capability route guard',
+          timeoutMs: ROUTE_INTEGRATION_TIMEOUT_MS,
+        }
+      );
 
       expect(router.state.location.pathname).toBe('/cost');
       expect(capabilitiesPort.loadCapabilities).toHaveBeenCalledTimes(1);

@@ -1,6 +1,16 @@
 /** Owned concern: gate protected product routes behind authenticated session profile resolution. */
 import { createContext, useContext, useEffect, useState } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router';
+import {
+  Navigate,
+  useLoaderData,
+  useLocation,
+  useNavigate,
+  type LoaderFunctionArgs,
+  type ShouldRevalidateFunctionArgs,
+} from 'react-router';
+import { useApplicationLanguageStore } from '../stores/applicationLanguageStore';
+import { protectedRouteKey } from './protectedRouteKey';
+import { resolveAppBootstrapCopy } from './appBootstrapCopy';
 
 import { completeBootstrapScreen, setBootstrapStepStatus } from './appBootstrapScreen';
 import { createApiClient } from '../services/api/createApiClient';
@@ -20,70 +30,91 @@ import ProjectOnboardingView from '../views/ProjectOnboardingView';
 import { projectManagementLocation } from '../views/projects/projectManagementNavigation';
 import styles from './AuthRouteGate.module.css';
 
-type AuthGateState =
-  | { kind: 'checking' | 'rechecking' | 'allowed'; routeKey: string }
-  | { kind: 'denied'; routeKey: string; reason: AuthGateDeniedReason };
+type AuthGateState = { routeKey: string; decision: Decision | null } & (
+  { kind: 'checking' | 'rechecking' } | Decision
+);
 
 const sessionApiClient = createApiClient();
 const routeAdmissionContext = createContext<boolean | undefined>(undefined);
+
+export function SessionChecking(): JSX.Element {
+  const language = useApplicationLanguageStore((state) => state.language);
+  return (
+    <div role="status" className={styles.checking}>
+      {resolveAppBootstrapCopy(language).sessionChecking}
+    </div>
+  );
+}
 
 export function AuthRouteSurface({
   children,
 }: Readonly<{ children: React.ReactNode }>): JSX.Element {
   const admitted = useContext(routeAdmissionContext);
-  return admitted === true ? (
-    <>{children}</>
-  ) : (
-    <div className={styles.checking}>Checking session...</div>
-  );
+  return admitted === true ? <>{children}</> : <SessionChecking />;
 }
 
-const runSections = new Set(['summary', 'result', 'provenance', 'diagnostics']);
+type Decision = { kind: 'allowed' } | { kind: 'denied'; reason: AuthGateDeniedReason };
 
-function protectedRouteKey(location: Pick<Location, 'pathname' | 'search' | 'hash'>): string {
-  const query = new URLSearchParams(location.search);
-  if (location.pathname === '/projects') {
-    for (const key of ['section', 'tenant', 'project']) query.delete(key);
-  } else if (
-    /^\/runs\/[^/]+$/u.test(location.pathname) &&
-    runSections.has(query.get('tab') ?? '')
-  ) {
-    // These sections render the same authorized snapshot. Keep the Run ID and scope in the key.
-    query.delete('tab');
-  } else {
-    return location.pathname + location.search + location.hash;
+async function checkSession(signal: AbortSignal, ready?: Promise<void>): Promise<Decision | null> {
+  try {
+    const publication = await resolveProtectedRouteSessionContext(sessionApiClient, {
+      signal,
+      ready,
+    });
+    publication.assertCurrent();
+    return { kind: 'allowed' };
+  } catch (error) {
+    if (signal.aborted || error instanceof SessionContextDiscardedError) return null;
+    return { kind: 'denied', reason: classifyProtectedRouteSessionError(error) };
   }
-  const remainder = query.toString();
-  return location.pathname + (remainder ? '?' + remainder : '') + location.hash;
 }
 
-function useRouteAdmission(routeKey: string) {
-  const [state, setState] = useState<AuthGateState>({ kind: 'checking', routeKey });
+export function protectedNavigation(prepare: (url: URL) => Promise<void> | undefined) {
+  // The first entry belongs to bootstrap. Later transitions wait inside the router,
+  // before the committed location and the outgoing view's header contributions change.
+  let initial = true;
+  return {
+    loader({ request }: LoaderFunctionArgs) {
+      if (initial) {
+        initial = false;
+        return null;
+      }
+      return checkSession(request.signal, prepare(new URL(request.url)));
+    },
+    shouldRevalidate({ currentUrl, nextUrl }: ShouldRevalidateFunctionArgs) {
+      return protectedRouteKey(currentUrl) !== protectedRouteKey(nextUrl);
+    },
+  };
+}
 
+function admissionForNavigation(
+  state: AuthGateState,
+  routeKey: string,
+  decision: Decision | null
+): AuthGateState {
+  if (decision && decision !== state.decision) return { ...decision, routeKey, decision };
+  const kind = state.kind === 'allowed' ? 'rechecking' : 'checking';
+  return { kind, routeKey, decision };
+}
+
+function useRouteAdmission(routeKey: string, decision: Decision | null) {
+  const [state, setState] = useState<AuthGateState>({ kind: 'checking', routeKey, decision: null });
+
+  // Router requests omit fragments. A new identity without a new loader result
+  // (e.g. a hash-only navigation) must still close synchronously and recheck.
+  if (state.decision !== decision || state.routeKey !== routeKey) {
+    setState(admissionForNavigation(state, routeKey, decision));
+  }
+
+  const pending = state.kind === 'checking' || state.kind === 'rechecking';
   useEffect(() => {
+    if (!pending) return;
     const lifetime = new AbortController();
-    setState((previous) => ({
-      kind:
-        previous.kind === 'allowed' || previous.kind === 'rechecking' ? 'rechecking' : 'checking',
-      routeKey,
-    }));
-    resolveProtectedRouteSessionContext(sessionApiClient, { signal: lifetime.signal })
-      .then((publication) => {
-        publication.assertCurrent();
-        setState({ kind: 'allowed', routeKey });
-      })
-      .catch((error: unknown) => {
-        if (lifetime.signal.aborted || error instanceof SessionContextDiscardedError) {
-          return;
-        }
-
-        setState({ kind: 'denied', routeKey, reason: classifyProtectedRouteSessionError(error) });
-      });
-
-    return () => {
-      lifetime.abort();
-    };
-  }, [routeKey]);
+    void checkSession(lifetime.signal).then((result) => {
+      if (result && !lifetime.signal.aborted) setState({ ...result, routeKey, decision });
+    });
+    return () => lifetime.abort();
+  }, [routeKey, decision, pending]);
 
   return { state, setState };
 }
@@ -118,13 +149,19 @@ function waitingForAdmission(state: AuthGateState, routeKey: string): boolean {
   return state.kind === 'checking';
 }
 
+export function RoutedAuthGate({ children }: Readonly<{ children: React.ReactNode }>): JSX.Element {
+  const decision = useLoaderData<ReturnType<typeof protectedNavigation>['loader']>();
+  return <AuthRouteGate decision={decision}>{children}</AuthRouteGate>;
+}
+
 export default function AuthRouteGate({
   children,
-}: Readonly<{ children: React.ReactNode }>): JSX.Element {
+  decision = null,
+}: Readonly<{ children: React.ReactNode; decision?: Decision | null }>): JSX.Element {
   const location = useLocation();
   const navigate = useNavigate();
   const routeKey = protectedRouteKey(location);
-  const { state, setState } = useRouteAdmission(routeKey);
+  const { state, setState } = useRouteAdmission(routeKey, decision);
   useOnboardingBootstrapStatus(state);
 
   async function handleProjectCreated(
@@ -144,12 +181,14 @@ export default function AuthRouteGate({
       signal,
     });
     publication.assertCurrent();
-    setState({ kind: 'allowed', routeKey });
+    setState({ kind: 'allowed', routeKey, decision });
   }
 
   if (waitingForAdmission(state, routeKey)) {
     return (
-      <div className={`${styles.checking} ${styles.initialChecking}`}>Checking session...</div>
+      <div className={styles.initialChecking}>
+        <SessionChecking />
+      </div>
     );
   }
 
