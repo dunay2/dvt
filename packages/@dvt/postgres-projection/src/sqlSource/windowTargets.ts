@@ -10,14 +10,17 @@ import type { Type } from '@buf/substrait_substrait.bufbuild_es/substrait/type_p
 import { create, type MessageInitShape } from '@bufbuild/protobuf';
 
 import type { PostgresAstNode } from '../postgresAst.js';
+import { isWindowDecimalSumOperand } from '../postgresDecimal.js';
 import { sourceFieldType } from '../postgresInputType.js';
 import {
   currentRows,
   currentRowsToCurrent,
   defaultWindowFrame,
-  fixedRowsFrame,
   precedingRows,
   precedingRowsToCurrent,
+  rowsFrame,
+  unboundedRows,
+  unboundedRowsToCurrent,
 } from '../postgresWindowFrame.js';
 import { lagResultType } from '../postgresWindowTypes.js';
 import { postgresComparableType } from '../relationalSql/scalarArguments.js';
@@ -25,7 +28,10 @@ import { countProfile } from '../substrait-profile/count.js';
 import type { FunctionIdentity } from '../substrait-profile/functionReference.js';
 import { lagProfile } from '../substrait-profile/lag.js';
 import { rankingWindowProfiles, rowNumberProfile } from '../substrait-profile/rowNumber.js';
-import { postgresDefaultWindowBounds } from '../substrait-profile/windowFrame.js';
+import {
+  postgresDefaultWindowBounds,
+  type RowsFrameStart,
+} from '../substrait-profile/windowFrame.js';
 
 import {
   sourceError,
@@ -43,7 +49,7 @@ import { sourceDecimalSum } from './sourceDecimalSum.js';
 type WindowBinding = Readonly<{
   partitions: readonly Expression[];
   sorts: readonly ReturnType<typeof sourceSortField>[];
-  offset?: number;
+  start?: RowsFrameStart;
 }>;
 type WindowScope = Readonly<{
   state: SqlCompilationState;
@@ -58,17 +64,25 @@ const windowFields = new Set([
   'location',
 ]);
 const offsetFrameOptions: readonly unknown[] = [precedingRowsToCurrent, precedingRows];
-const currentFrameOptions: readonly unknown[] = [currentRowsToCurrent, currentRows];
+const frameStartsWithoutOffset = new Map<unknown, RowsFrameStart | undefined>([
+  [defaultWindowFrame, undefined],
+  [currentRowsToCurrent, 0],
+  [currentRows, 0],
+  [unboundedRowsToCurrent, 'unbounded'],
+  [unboundedRows, 'unbounded'],
+]);
 
-function readFrameOffset(node: PostgresAstNode): number | undefined {
+function readFrameStart(node: PostgresAstNode): RowsFrameStart | undefined {
   const attributes = Object.keys(node).filter((key) => !windowFields.has(key));
   const options = node['frameOptions'];
-  if (attributes.length === 0) {
-    if (options === defaultWindowFrame) return undefined;
-    if (currentFrameOptions.includes(options)) return 0;
-  }
+  if (attributes.length === 0 && frameStartsWithoutOffset.has(options))
+    return frameStartsWithoutOffset.get(options);
   if (!offsetFrameOptions.includes(options))
-    return sourceError('unsupported_sql', 'Use ROWS BETWEEN n PRECEDING AND CURRENT ROW.', node);
+    return sourceError(
+      'unsupported_sql',
+      'Use an admitted ROWS frame ending at CURRENT ROW.',
+      node
+    );
   if (attributes.length !== 1 || attributes[0] !== 'startOffset')
     return sourceError(
       'unsupported_sql',
@@ -90,7 +104,7 @@ function readRowsCount(node: PostgresAstNode): number {
 }
 
 function bindFrame({ state, names }: WindowScope, node: PostgresAstNode): WindowBinding {
-  const offset = readFrameOffset(node);
+  const start = readFrameStart(node);
   const resolve = (field: PostgresAstNode): number => resolveSourceOrdinal(state, names, field);
   const partitions = sqlList(node['partitionClause']).map((part) => {
     const field = sqlObject(part);
@@ -102,7 +116,7 @@ function bindFrame({ state, names }: WindowScope, node: PostgresAstNode): Window
   const sorts = sqlList(node['orderClause']).map((sort) =>
     sourceSortField(names, sqlObject(sqlObject(sort)['SortBy']), resolve)
   );
-  return { partitions, sorts, ...(offset === undefined ? {} : { offset }) };
+  return { partitions, sorts, ...(start === undefined ? {} : { start }) };
 }
 
 export function bindNamedWindows(
@@ -127,7 +141,7 @@ function resolveWindow(
 ): WindowBinding {
   const name = node['name'];
   if (typeof name !== 'string') return bindFrame(scope, node);
-  if (readFrameOffset(node) !== undefined)
+  if (readFrameStart(node) !== undefined)
     return sourceError(
       'unsupported_sql',
       'A named window requires its local SELECT definition.',
@@ -188,7 +202,7 @@ function bindAnalyticWindow(
   window: WindowBinding,
   name: string | undefined
 ): Readonly<{ name: string; expression: Expression }> {
-  if (window.offset !== undefined)
+  if (window.start !== undefined)
     return sourceError('unsupported_sql', 'This window function requires the default frame.', call);
   if (name === lagProfile.identity.name) return { name, expression: bindLag(scope, call, window) };
   const profile = isRowNumber(name)
@@ -218,15 +232,15 @@ function bindMovingAggregate(
   window: WindowBinding,
   name: 'count' | 'sum'
 ): Expression {
-  if (window.offset === undefined || window.sorts.length === 0)
+  if (window.start === undefined || window.sorts.length === 0)
     return sourceError(
       'unsupported_sql',
-      'Moving aggregates require ORDER BY and a fixed ROWS frame.',
+      'Window aggregates require ORDER BY and an explicit ROWS frame.',
       call
     );
   return sourceWindowExpression(window, {
     ...(name === 'count' ? bindWindowCount(scope.state.plan, call) : bindWindowSum(scope, call)),
-    ...fixedRowsFrame(window.offset),
+    ...rowsFrame(window.start),
   });
 }
 
@@ -246,7 +260,7 @@ function bindWindowSum({ state, names }: WindowScope, call: PostgresAstNode): Wi
     outputType,
     arguments: args,
     options,
-  } = sourceDecimalSum({ state, scope: names }, aggregateCall);
+  } = sourceDecimalSum({ state, scope: names }, aggregateCall, isWindowDecimalSumOperand);
   return { functionReference, outputType, arguments: args, options };
 }
 

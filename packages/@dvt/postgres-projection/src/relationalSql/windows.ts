@@ -4,8 +4,8 @@ import { TypeSchema, type Type } from '@buf/substrait_substrait.bufbuild_es/subs
 import { equals } from '@bufbuild/protobuf';
 
 import { pgString, type PostgresAstNode } from '../postgresAst.js';
-import { isDecimalSumOperand } from '../postgresDecimal.js';
-import { pgFixedRowsFrame } from '../postgresWindowFrame.js';
+import { isWholeDecimal38, isWindowDecimalSumOperand } from '../postgresDecimal.js';
+import { pgRowsFrame } from '../postgresWindowFrame.js';
 import { lagResultType } from '../postgresWindowTypes.js';
 import { inspectFunctionProfile } from '../substrait-profile/functions.js';
 import type { FunctionProfile } from '../substrait-profile/invocation.js';
@@ -15,7 +15,7 @@ import {
   movingDecimalSumProfile,
 } from '../substrait-profile/movingAggregates.js';
 import { rankingWindowProfiles, rowNumberProfile } from '../substrait-profile/rowNumber.js';
-import { readFixedRowsFrame } from '../substrait-profile/windowFrame.js';
+import { readRowsFrame } from '../substrait-profile/windowFrame.js';
 
 import { sortAst, sortDirection } from './ordering.js';
 import { unsupported, type ExpressionScope } from './scope.js';
@@ -37,7 +37,7 @@ function assertLagOutput(fn: Expression_WindowFunction, operand: Type): void {
 function windowCallAst(profile: FunctionProfile, args: readonly WindowOperand[]): PostgresAstNode {
   if (profile === movingCountProfile) return { funcname: [pgString('count')], agg_star: true };
   if (profile === movingDecimalSumProfile) {
-    if (!isDecimalSumOperand(args[0]!.type))
+    if (!isWindowDecimalSumOperand(args[0]!.type))
       return unsupported('Decimal SUM operand is outside the admitted range.');
     return { funcname: [pgString('sum')], args: [args[0]!.ast] };
   }
@@ -59,23 +59,41 @@ export function lowerWindow(
   if (profile.value === lagProfile) assertLagOutput(fn, inputs[0]!.type);
   const firstPartition = fn.arguments.length;
   const firstSort = firstPartition + fn.partitions.length;
-  const call = windowCallAst(profile.value, inputs.slice(0, firstPartition));
+  const args = inputs.slice(0, firstPartition);
+  const call = windowCallAst(profile.value, args);
   const partitions = inputs.slice(firstPartition, firstSort).map(({ ast }) => ast);
   const sorts = fn.sorts.map((sort, index) =>
     sortAst(inputs[firstSort + index]!.ast, sortDirection(sort))
   );
-  const offset = readFixedRowsFrame(fn);
-  return {
-    type: fn.outputType!,
-    ast: {
-      FuncCall: {
-        ...call,
-        over: {
-          ...(partitions.length === 0 ? {} : { partitionClause: partitions }),
-          ...(sorts.length === 0 ? {} : { orderClause: sorts }),
-          ...(offset === undefined ? {} : pgFixedRowsFrame(offset)),
-        },
+  const start = readRowsFrame(fn);
+  const ast = {
+    FuncCall: {
+      ...call,
+      over: {
+        ...(partitions.length === 0 ? {} : { partitionClause: partitions }),
+        ...(sorts.length === 0 ? {} : { orderClause: sorts }),
+        ...(start === undefined ? {} : pgRowsFrame(start)),
       },
     },
   };
+  return {
+    type: fn.outputType!,
+    ast: guardWindowSumResult(ast, profile.value, args, scope.purpose),
+  };
+}
+
+function guardWindowSumResult(
+  ast: PostgresAstNode,
+  profile: FunctionProfile,
+  args: readonly WindowOperand[],
+  purpose: ExpressionScope['purpose']
+): PostgresAstNode {
+  if (purpose === 'editable') return ast;
+  if (profile !== movingDecimalSumProfile || !isWholeDecimal38(args[0]!.type)) return ast;
+  const numeric = { names: [pgString('pg_catalog'), pgString('numeric')], typemod: -1 };
+  const bound = {
+    ...numeric,
+    typmods: [38, 0].map((value) => ({ A_Const: { ival: { ival: value } } })),
+  };
+  return { TypeCast: { arg: { TypeCast: { arg: ast, typeName: bound } }, typeName: numeric } };
 }

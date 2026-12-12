@@ -1,50 +1,43 @@
 /** SQL lowering dispatch over the pinned protobuf, independent of subtree shape. */
-import type { Expression, Rel } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
+import type {
+  Expression,
+  Rel,
+  RelCommon,
+} from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
 import type { Plan } from '@buf/substrait_substrait.bufbuild_es/substrait/plan_pb.js';
 import type { IndexedRelation, SchemaField } from '@dvt/substrait-analysis';
 
-import {
-  pgColumnRef,
-  pgQualifiedColumnRef,
-  pgRangeVar,
-  type PostgresAstNode,
-} from '../postgresAst.js';
-import type { DvtPostgresOrderKey } from '../sortFetchPostgresProjection.js';
+import { pgColumnRef, pgRangeVar, type PostgresAstNode } from '../postgresAst.js';
 
 import { aggregateSql } from './aggregates.js';
 import { expressionSql, predicateSql } from './expressions.js';
 import { joinSql } from './joins.js';
 import { literalRowColumns } from './literalRow.js';
-import { orderClause, sortDirection } from './ordering.js';
+import { sortDirection } from './ordering.js';
 import {
-  columnName,
+  inheritRelationOrder,
+  renderRelationBody,
+  type RelationBody,
+} from './relationTargetList.js';
+import {
   inputColumns,
   inputRange,
-  selectAst,
   unsupported,
   type ExpressionScope,
   type SqlInput,
 } from './scope.js';
 import { setSql } from './sets.js';
-
-type OrderExpression = Omit<DvtPostgresOrderKey, 'name'> & { expression: PostgresAstNode };
-type Body = Readonly<{
-  columns: readonly PostgresAstNode[];
-  from: readonly PostgresAstNode[];
-  clauses?: PostgresAstNode;
-  order?: readonly OrderExpression[];
-}>;
 type Context = Readonly<{
   inputs: readonly SqlInput[];
   scope: ExpressionScope;
-  order: readonly OrderExpression[];
+  order: NonNullable<RelationBody['order']>;
 }>;
 type Variant = Exclude<Rel['relType'], { case: undefined }>;
 type Handlers = {
   [K in Variant['case']]?: (
     message: Extract<Variant, { case: K }>['value'],
     context: Context
-  ) => Body;
+  ) => RelationBody;
 };
 function isFetchBound(expr: Expression): boolean {
   if (expr.rexType.case !== 'literal') return false;
@@ -127,14 +120,11 @@ const handlers = {
   },
 } satisfies Handlers;
 
-export function relationSql(
-  plan: Plan,
-  entry: IndexedRelation,
-  inputs: readonly SqlInput[],
-  fields: readonly SchemaField[],
-  unavailableOutputOrdinals: ReadonlySet<number> = new Set()
-): SqlInput {
-  const variant = entry.relation.relType;
+function readRelationLowering(variant: Rel['relType']): {
+  common: RelCommon | undefined;
+  message: Variant['value'];
+  handler: (message: Variant['value'], context: Context) => RelationBody;
+} {
   if (variant.case === undefined || !Object.hasOwn(handlers, variant.case))
     return unsupported('Relation has no PostgreSQL lowering.');
   const message = variant.value;
@@ -147,46 +137,36 @@ export function relationSql(
     ('advancedExtension' in message && message.advancedExtension != null)
   )
     return unsupported('Relation extensions are outside the admitted profile.');
-  const columns = inputs.flatMap((input, index) => inputColumns(input, `i${index}`));
-  const scope = { plan, fields: inputs.flatMap((input) => input.fields), columns };
-  const order =
-    inputs.length === 1
-      ? inputs[0]!.orderBy.map((key) => ({
-          ...key,
-          expression: /^c\d+$/.test(key.name)
-            ? columns[Number(key.name.slice(1))]!
-            : pgQualifiedColumnRef('i0', key.name),
-        }))
-      : [];
   const handler = handlers[variant.case as keyof typeof handlers] as (
     message: Variant['value'],
     context: Context
-  ) => Body;
-  const body = handler(message, { inputs, scope, order });
-  const selected =
-    common?.emitKind.case === 'emit'
-      ? common.emitKind.value.outputMapping.map(
-          (ordinal) =>
-            body.columns[ordinal] ?? unsupported('Emit ordinal is outside the SQL input.')
-        )
-      : body.columns;
-  if (selected.length !== fields.length || selected.length === 0)
-    return unsupported('SQL output schema differs from Substrait or has no fields.');
-  const targets = selected.flatMap((val, ordinal) =>
-    unavailableOutputOrdinals.has(ordinal)
-      ? []
-      : [{ ResTarget: { name: columnName(ordinal), val } }]
-  );
-  const orderBy = (body.order ?? []).map(({ expression, direction, nulls }, ordinal) => {
-    const visible = selected.indexOf(expression);
-    const name = visible >= 0 ? columnName(visible) : `o${ordinal}`;
-    if (visible < 0) targets.push({ ResTarget: { name, val: expression } });
-    return { name, direction, nulls };
-  });
-  const ast = selectAst(selected, body.from, {
-    ...body.clauses,
-    targetList: targets,
-    ...(orderBy.length === 0 ? {} : { sortClause: orderClause(orderBy) }),
-  });
-  return { ast, fields, orderBy };
+  ) => RelationBody;
+  return { common, message, handler };
+}
+
+export function relationSql({
+  plan,
+  entry,
+  inputs,
+  fields,
+  unavailableOutputOrdinals,
+  purpose,
+}: {
+  plan: Plan;
+  entry: IndexedRelation;
+  inputs: readonly SqlInput[];
+  fields: readonly SchemaField[];
+  unavailableOutputOrdinals?: ReadonlySet<number>;
+  purpose?: 'editable';
+}): SqlInput {
+  const { common, message, handler } = readRelationLowering(entry.relation.relType);
+  const columns = inputs.flatMap((input, index) => inputColumns(input, `i${index}`));
+  const scope: ExpressionScope = {
+    plan,
+    fields: inputs.flatMap((input) => input.fields),
+    columns,
+    purpose,
+  };
+  const body = handler(message, { inputs, scope, order: inheritRelationOrder(inputs, columns) });
+  return renderRelationBody({ body, common, fields, unavailableOutputOrdinals });
 }

@@ -6,6 +6,7 @@ import {
   type AggregateFunction,
   type Expression,
 } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
+import type { Type } from '@buf/substrait_substrait.bufbuild_es/substrait/type_pb.js';
 import { create } from '@bufbuild/protobuf';
 import { deriveExpressionSchema } from '@dvt/substrait-analysis';
 
@@ -19,7 +20,11 @@ import { assertOrdinarySqlCall, ensureSourceFunction } from './functionBindings.
 import { operand, type PredicateContext } from './predicateOperands.js';
 import { bindSumCase } from './sumCaseOperand.js';
 
-function sumArgument(context: PredicateContext, call: PostgresAstNode): Expression {
+function sumArgument(
+  context: PredicateContext,
+  call: PostgresAstNode,
+  isAdmittedOperand: (type: Type) => boolean
+): Expression {
   assertOrdinarySqlCall(call);
   const args = sqlList(call['args']);
   if (args.length !== 1) return sourceError('unsupported_sql', 'SUM requires one argument.', call);
@@ -31,7 +36,7 @@ function sumArgument(context: PredicateContext, call: PostgresAstNode): Expressi
   const { type } = deriveExpressionSchema(input, context.scope.schema);
   if (type.kind.case === 'i64')
     return buildPostgresScalarCast(input, postgresDecimalType(19, 0, true));
-  if (isDecimalSumOperand(type)) return input;
+  if (isAdmittedOperand(type)) return input;
   return sourceError(
     'unknown_type',
     'SUM requires bigint or an admitted scale-zero decimal operand.',
@@ -41,7 +46,8 @@ function sumArgument(context: PredicateContext, call: PostgresAstNode): Expressi
 
 export function sourceDecimalSum(
   context: PredicateContext,
-  call: PostgresAstNode
+  call: PostgresAstNode,
+  isAdmittedOperand = isDecimalSumOperand
 ): AggregateFunction {
   const identity = decimalSumProfile.identity;
   const invocation = decimalSumInvocation();
@@ -50,7 +56,9 @@ export function sourceDecimalSum(
   return create(AggregateFunctionSchema, {
     functionReference: ensureSourceFunction(context.state.plan, identity),
     outputType: postgresDecimalType(38, 0, true),
-    arguments: [{ argType: { case: 'value', value: sumArgument(context, call) } }],
+    arguments: [
+      { argType: { case: 'value', value: sumArgument(context, call, isAdmittedOperand) } },
+    ],
     options: invocation.options.map(({ name, preference }) => ({
       name,
       preference: [...preference],

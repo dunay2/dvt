@@ -57,6 +57,7 @@ Evidence documents that justify or validate relevant changes.
 - [Ordered UNION inputs and bounded composition concerns](ED-20261004-union-inputs-composition-concerns.md)
 - [Pending integration and quality reconciliation](ED-20261123-pending-dependency-cohort.md)
 - [Pending Source Output And Shared Edit](ED-20261026-pending-source-output-selection.md)
+- [PostgreSQL cumulative ROWS in the Substrait model source profile](ED-20261212-cumulative-postgres-rows.md)
 - [PostgreSQL Model SQL aggregate measures](ED-20261211-model-sql-aggregate-measures.md)
 - [PostgreSQL Model SQL grouped sums and monthly variation](ED-20261210-model-sql-monthly-sum.md)
 - [PostgreSQL Model SQL LAG](ED-20261210-model-sql-lag.md)

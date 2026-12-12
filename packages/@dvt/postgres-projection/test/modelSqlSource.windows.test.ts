@@ -72,6 +72,7 @@ describe('Model SQL window source', () => {
 
   it.each([
     [0, { case: 'currentRow' }],
+    ['unbounded', { case: 'unbounded' }],
     [
       2,
       {
@@ -87,14 +88,20 @@ describe('Model SQL window source', () => {
   ] as const)(
     'uses the pinned ROWS bound representation for %s preceding rows',
     (offset, bound) => {
+      const frame =
+        offset === 'unbounded'
+          ? { frameOptions: 1077 }
+          : {
+              frameOptions: precedingRowsToCurrent,
+              startOffset: { A_Const: { ival: { ival: offset } } },
+            };
       const target = {
         FuncCall: {
           funcname: [pgString('count')],
           agg_star: true,
           over: {
             ...ranking.FuncCall.over,
-            frameOptions: precedingRowsToCurrent,
-            startOffset: { A_Const: { ival: { ival: offset } } },
+            ...frame,
           },
         },
       };
