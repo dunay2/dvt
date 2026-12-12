@@ -15,6 +15,10 @@ type LayoutOptions = Readonly<{
 
 const DEFAULT_NODE_SIZE = Object.freeze({ width: 200, height: 80 });
 
+function layoutDimension(measured: number | undefined, fallback: number): number {
+  return measured != null && Number.isFinite(measured) ? Math.max(fallback, measured) : fallback;
+}
+
 function snapCoordinate(value: number, gridSize: number): number {
   return Math.round(value / gridSize) * gridSize;
 }
@@ -52,7 +56,10 @@ export function getLayoutedElements<TNode extends Node, TEdge extends Edge>(
   });
 
   nodes.forEach((node) => {
-    dagreGraph.setNode(node.id, { width: nodeSize.width, height: nodeSize.height });
+    dagreGraph.setNode(node.id, {
+      width: layoutDimension(node.measured?.width ?? node.width, nodeSize.width),
+      height: layoutDimension(node.measured?.height ?? node.height, nodeSize.height),
+    });
   });
 
   edges.forEach((edge) => {
@@ -62,16 +69,10 @@ export function getLayoutedElements<TNode extends Node, TEdge extends Edge>(
   dagre.layout(dagreGraph);
 
   const layoutedNodes: TNode[] = nodes.map((node) => {
-    const nodeWithPosition = dagreGraph.node(node.id) as { x: number; y: number };
+    const { x, y, width, height } = dagreGraph.node(node.id);
     return {
       ...node,
-      position: resolveLayoutPosition(
-        {
-          x: nodeWithPosition.x - nodeSize.width / 2,
-          y: nodeWithPosition.y - nodeSize.height / 2,
-        },
-        options
-      ),
+      position: resolveLayoutPosition({ x: x - width / 2, y: y - height / 2 }, options),
     };
   });
 

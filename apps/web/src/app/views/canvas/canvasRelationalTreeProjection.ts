@@ -56,6 +56,7 @@ export type CanvasRelationalTreeNode = Readonly<{
   unavailableFields?: readonly CanvasRelationalTreeField[];
   rowUnavailable?: boolean;
   unconditionalJoin?: true;
+  predicateSummary?: string;
   expressionRefs: readonly CanvasRelationalTreeExpressionRef[];
   projectionSummary?: Readonly<{
     passthroughFieldCount: number;
