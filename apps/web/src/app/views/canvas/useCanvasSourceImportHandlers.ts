@@ -9,35 +9,15 @@
 import { useCallback, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 
+import type { CanvasSourceImportHandlers } from './canvasMutationHandlers.types';
 import type { ImportSourcesResult } from '../../ports/workspace';
 import { queryKeys } from '../../queries/queryKeys';
 import { canvasDraftSession } from './canvasDraftSession';
-import type {
-  CanvasSourceImportCompletionContext,
-  CanvasSourceImportContracts,
-} from './canvasMutationHandlerContracts';
+import type { CanvasSourceImportContracts } from './canvasMutationHandlerContracts';
 
 type UseCanvasSourceImportHandlersArgs = CanvasSourceImportContracts;
 
-type UseCanvasSourceImportHandlersResult = {
-  importedNodeFocusIds: string[];
-  handleSourceImportComplete: (
-    result: ImportSourcesResult,
-    context?: CanvasSourceImportCompletionContext
-  ) => void;
-  handleImportedNodeFocusComplete: () => void;
-};
-
-function requestAuthoritativeDraftRefresh(
-  queryClient: { invalidateQueries: (args: { queryKey: readonly unknown[] }) => Promise<unknown> },
-  workspaceLayoutKey: string
-) {
-  queryClient
-    .invalidateQueries({
-      queryKey: queryKeys.workspace.forLayout(workspaceLayoutKey).graphDraft(),
-    })
-    .catch(() => undefined);
-}
+type UseCanvasSourceImportHandlersResult = CanvasSourceImportHandlers;
 
 export function useCanvasSourceImportHandlers({
   effects,
@@ -49,26 +29,21 @@ export function useCanvasSourceImportHandlers({
   const queryClient = useQueryClient();
   const [importedNodeFocusIds, setImportedNodeFocusIds] = useState<string[]>([]);
 
-  const handleSourceImportComplete = useCallback(
-    (result: ImportSourcesResult) => {
-      const outcome = result.outcome;
-      if (!canMutateGraph || outcome.kind !== 'graph-draft') {
-        return;
-      }
-
-      const nextImportedNodeIds = outcome.importedNodeIds;
+  const adoptSourceRevision = useCallback(
+    async (revision: string | undefined) => {
       setCurrentPlan(null);
       invalidateInFlightSaveAttempt();
-
-      setDraftSession((currentSession) =>
-        canvasDraftSession.machine.adoptExternalRevision(currentSession, outcome.draftRevision)
+      setDraftSession((current) =>
+        canvasDraftSession.machine.adoptExternalRevision(current, revision)
       );
-      setImportedNodeFocusIds(nextImportedNodeIds);
-
-      requestAuthoritativeDraftRefresh(queryClient, workspaceLayoutKey);
+      const keys = queryKeys.workspace.forLayout(workspaceLayoutKey);
+      await Promise.all(
+        [keys.graphDraft(), keys.fileTree(), keys.fileContentRoot()].map((queryKey) =>
+          queryClient.invalidateQueries({ queryKey }, { throwOnError: true })
+        )
+      );
     },
     [
-      canMutateGraph,
       invalidateInFlightSaveAttempt,
       queryClient,
       setCurrentPlan,
@@ -77,11 +52,21 @@ export function useCanvasSourceImportHandlers({
     ]
   );
 
+  const handleSourceImportComplete = useCallback(
+    ({ outcome }: ImportSourcesResult) => {
+      if (!canMutateGraph || outcome.kind !== 'graph-draft') return;
+      setImportedNodeFocusIds(outcome.importedNodeIds);
+      void adoptSourceRevision(outcome.draftRevision).catch(() => undefined);
+    },
+    [canMutateGraph, adoptSourceRevision]
+  );
+
   const handleImportedNodeFocusComplete = useCallback(() => {
     setImportedNodeFocusIds([]);
   }, []);
 
   return {
+    adoptSourceRevision,
     importedNodeFocusIds,
     handleSourceImportComplete,
     handleImportedNodeFocusComplete,

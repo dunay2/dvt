@@ -64,6 +64,7 @@ import {
   parseJsonResponse,
   readWorkspaceGraphDraftScope,
 } from './workspaceGraphDraftHttp';
+import { requestSourceRebind } from './warehouseSourceRebindHttp';
 import { projectWorkspaceGraphDraftReadResponseSnapshot } from './workspaceGraphDraftSnapshotProjection';
 
 function isWorkspaceFileNotFoundApiError(error: ApiError): boolean {
@@ -315,6 +316,7 @@ export function createApiWarehouseSourceImportPort(
       parsePostgresTransformSqlValidationResult(
         await apiClient.postJson(buildWarehousePostgresSqlValidationEndpoint(), input)
       ),
+    rebindSource: (input) => requestSourceRebind(apiClient, readWorkspaceGraphDraftScope(), input),
     importSources: async (input) =>
       ImportSourceObjectsResultV2Schema.parse(
         await apiClient.postJson(buildWarehouseSourcesImportEndpoint(), input)

@@ -151,7 +151,8 @@ describe('CanvasWorkspaceMenuControls', () => {
         ?.getAttribute('aria-label')
     ).toBe('Canvas activo: Ventas');
     expect(
-      document.body.querySelector('[data-slot="shell-active-canvas-identity"]')?.textContent
+      document.body.querySelector('[data-slot="shell-active-canvas-identity"] [role="tab"]')
+        ?.textContent
     ).toBe('Ventas');
   });
 });

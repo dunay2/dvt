@@ -1,0 +1,44 @@
+/** Share one contextual menu between a card's header and its secondary click. */
+import { createContext, useContext, type MouseEvent } from 'react';
+import { Ellipsis } from 'lucide-react';
+import { canvasNodeEmbeddedControlProps } from './canvasNodeInteractionBoundary';
+
+export const CanvasNodeMenuAvailable = createContext(false);
+
+function openCardMenu(event: MouseEvent<HTMLButtonElement>): void {
+  event.stopPropagation();
+  const trigger = event.currentTarget;
+  trigger.focus({ preventScroll: true });
+  const { left, bottom } = trigger.getBoundingClientRect();
+  trigger.dispatchEvent(
+    new MouseEvent('contextmenu', {
+      bubbles: true,
+      cancelable: true,
+      button: 2,
+      clientX: left,
+      clientY: bottom,
+    })
+  );
+}
+
+export function CanvasNodeMenuTrigger({
+  label,
+  className,
+}: Readonly<{ label: string; className?: string }>) {
+  if (!useContext(CanvasNodeMenuAvailable)) return null;
+  return (
+    <button
+      type="button"
+      {...canvasNodeEmbeddedControlProps}
+      data-slot="canvas-node-menu-trigger"
+      aria-haspopup="menu"
+      aria-label={label}
+      title={label}
+      className={className}
+      onClick={openCardMenu}
+      onDoubleClick={(event) => event.stopPropagation()}
+    >
+      <Ellipsis size={16} aria-hidden="true" />
+    </button>
+  );
+}

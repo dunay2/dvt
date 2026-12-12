@@ -30,6 +30,7 @@ it('denies SQL execution and history before server projection', () => {
 
 it.each([
   { scopes: [], execute: false, history: false },
+  { scopes: ['workspace:source-import:rebind'], execute: false, history: false },
   { scopes: ['run:start'], execute: false, history: false },
   { scopes: ['workspace:sql:execute'], execute: true, history: false },
   { scopes: ['workspace:sql-history:view'], execute: false, history: true },
@@ -46,6 +47,7 @@ it.each([
   await publication;
   expect(useAuthorizationStore.getState().userPermissions).toMatchObject({
     canRun: true,
+    canRebindWarehouseSource: scopes.includes('workspace:source-import:rebind'),
     canExecuteSql: execute,
     canViewSqlHistory: history,
   });

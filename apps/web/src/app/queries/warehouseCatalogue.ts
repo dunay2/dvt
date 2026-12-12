@@ -5,17 +5,17 @@ import type {
   SourceObjectCatalogResponse,
   SourceObjectCatalogSchemaSummary,
 } from '@dvt/contracts';
-import { queryKeys } from '../../queries/queryKeys';
-import type { SessionContextPort, WorkspaceScope } from '../../ports/sessionContext';
-import type { IWarehouseSourceImportPort } from '../../ports/workspace';
-import { sameWorkspaceScopeIdentity } from '../../services/session/workspaceScopeSelectionPort';
+import { queryKeys } from './queryKeys';
+import type { SessionContextPort, WorkspaceScope } from '../ports/sessionContext';
+import type { IWarehouseSourceImportPort } from '../ports/workspace';
+import { sameWorkspaceScopeIdentity } from '../services/session/workspaceScopeSelectionPort';
 
-export type SqlWorksheetCatalogueFilter = Readonly<{
+export type WarehouseCatalogueFilter = Readonly<{
   connectionId: string | undefined;
   schema: SourceObjectCatalogSchemaSummary | null;
   query: string;
 }>;
-export const EMPTY_SQL_CATALOGUE_FILTER: SqlWorksheetCatalogueFilter = {
+export const EMPTY_WAREHOUSE_FILTER: WarehouseCatalogueFilter = {
   connectionId: undefined,
   schema: null,
   query: '',
@@ -38,21 +38,21 @@ function assertCatalogueScope(
 ): asserts access is CatalogueAccess & { connectionId: string } {
   if (access.connectionId == null) throw new Error('Choose a current connection.');
   if (!sameWorkspaceScopeIdentity(access.scope, access.session.getWorkspaceScopeSnapshot()))
-    throw new Error('SQL catalogue scope changed.');
+    throw new Error('Warehouse catalogue scope changed.');
 }
 
-export function createSqlWorksheetCatalogueReader(access: CatalogueAccess) {
+export function createWarehouseCatalogueReader(access: CatalogueAccess) {
   return async (request: SourceObjectCatalogRequest): Promise<SourceObjectCatalogResponse> => {
     assertCatalogueScope(access);
     const response = await access.port.listSourceObjectCatalog(access.connectionId, request);
     assertCatalogueScope(access);
     if ((request.kind === 'schema-list') !== (response.kind === 'schema-list'))
-      throw new Error('Unexpected SQL catalogue response.');
+      throw new Error('Unexpected Warehouse catalogue response.');
     return response;
   };
 }
 
-export function projectSqlWorksheetCataloguePages(
+export function projectWarehouseCataloguePages(
   data: Readonly<{ pages: readonly SourceObjectCatalogResponse[] }> | undefined
 ) {
   const schemas: SourceObjectCatalogSchemaSummary[] = [];
@@ -66,7 +66,7 @@ export function projectSqlWorksheetCataloguePages(
 }
 
 function catalogueObjectRequest(
-  filter: SqlWorksheetCatalogueFilter,
+  filter: WarehouseCatalogueFilter,
   cursor: string | undefined
 ): SourceObjectCatalogRequest {
   const page = cursor == null ? { limit: 50 } : { limit: 50, cursor };
@@ -80,7 +80,7 @@ function catalogueObjectRequest(
   };
 }
 
-export function sqlWorksheetSchemaOptions(discovery: Discovery) {
+export function warehouseSchemaOptions(discovery: Discovery) {
   return {
     queryKey: queryKeys.workspace.worksheetSchemas(discovery.scopeKey, discovery.connectionId),
     initialPageParam: undefined as string | undefined,
@@ -96,10 +96,7 @@ export function sqlWorksheetSchemaOptions(discovery: Discovery) {
   };
 }
 
-export function sqlWorksheetObjectOptions(
-  discovery: Discovery,
-  filter: SqlWorksheetCatalogueFilter
-) {
+export function warehouseObjectOptions(discovery: Discovery, filter: WarehouseCatalogueFilter) {
   const searchable = filter.schema != null || filter.query.length > 0;
   return {
     queryKey: queryKeys.workspace.worksheetObjects(

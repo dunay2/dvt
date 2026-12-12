@@ -91,7 +91,8 @@ describe('Canvas project snapshot round trip', () => {
     const documentTab = (name: string): Cypress.Chainable<JQuery<HTMLElement>> =>
       cy.contains(top + ' [role="tab"]', name);
     documentTab('Sales canvas').should('have.attr', 'aria-selected', 'true');
-    cy.get(top + ' [data-slot="canvas-create-document"]').click();
+    cy.get('[data-slot="canvas-new"]').click();
+    cy.get('[data-slot="canvas-create-document"]').click();
     cy.get('[data-slot="canvas-document-name-form"] input').type('Forecast');
     cy.get('[data-slot="canvas-document-name-form"] button[type="submit"]').click();
     documentTab('Forecast').should('have.attr', 'aria-selected', 'true');

@@ -36,7 +36,9 @@ describe('CanvasWorkspaceTopBarIdentity', () => {
     );
 
     expect(activeCanvasIdentity).not.toBeNull();
-    expect(activeCanvasIdentity?.textContent).toBe('Warehouse project');
+    expect(activeCanvasIdentity?.querySelector('[role="tab"]')?.textContent).toBe(
+      'Warehouse project'
+    );
     expect(activeCanvasIdentity?.getAttribute('data-canvas-id')).toBe('warehouse-canvas');
     expect(activeCanvasIdentity?.getAttribute('data-kind')).toBe('transformation');
     expect(ui.container.textContent).not.toContain('Export');

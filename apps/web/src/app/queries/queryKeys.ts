@@ -48,6 +48,25 @@ export const queryKeys = {
   // Workspace
   // -------------------------------------------------------------------------
   workspace: {
+    localHeads: (scopeKey: string) => ['workspace-local-data-heads', scopeKey] as const,
+    localPage: (
+      scopeKey: string,
+      selection: { localDatasetId: string; generationId: string },
+      offset: number
+    ) =>
+      [
+        'workspace-local-data-page',
+        scopeKey,
+        selection.localDatasetId,
+        selection.generationId,
+        offset,
+      ] as const,
+    executionTab: ({
+      principalId,
+      scopeKey,
+      executionId,
+    }: Readonly<{ principalId: string; scopeKey: string; executionId: string }>) =>
+      ['workspace-sql-execution-tab', principalId, scopeKey, executionId] as const,
     worksheetSchemas: (scopeKey: string, connectionId: string | undefined) =>
       ['sql-worksheet-schemas', scopeKey, connectionId] as const,
     worksheetObjects: (

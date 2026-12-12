@@ -9,7 +9,11 @@ import { Input } from '../../components/ui/input';
 import type { WorkspaceScope } from '../../ports/sessionContext';
 import { useWarehouseConnectionsQuery } from '../../queries/warehouseConnectionQueries';
 import { useSessionContext, useWarehouseSourceImportPort } from '../../services/AppServicesContext';
-import { createSqlWorksheetCatalogueReader } from '../sql/sqlWorksheetCatalogueQueries';
+import {
+  createWarehouseCatalogueReader,
+  warehouseObjectOptions,
+  projectWarehouseCataloguePages,
+} from '../../queries/warehouseCatalogue';
 
 import type { LocalDataCopy } from './localDataCopy';
 import styles from './LocalDataView.module.css';
@@ -76,25 +80,15 @@ function LocalDataTablePicker({
   const session = useSessionContext();
   const [search, setSearch] = useState('');
   const [submitted, setSubmitted] = useState('');
-  const read = createSqlWorksheetCatalogueReader({ connectionId, port, session, scope });
-  const objects = useInfiniteQuery({
-    queryKey: [
-      'workspace-local-data-source-search',
-      scope.tenantId,
-      scope.projectId,
-      scope.environmentId,
-      connectionId,
-      submitted,
-    ],
-    enabled: submitted.length > 0,
-    retry: false,
-    initialPageParam: undefined as string | undefined,
-    queryFn: ({ pageParam }) =>
-      read({ kind: 'name-search', name: submitted, limit: 50, cursor: pageParam }),
-    getNextPageParam: (page) => page.nextCursor,
-  });
-  const tables =
-    objects.data?.pages.flatMap((page) => (page.kind === 'object-page' ? page.objects : [])) ?? [];
+  const read = createWarehouseCatalogueReader({ connectionId, port, session, scope });
+  const scopeKey = `${scope.tenantId}::${scope.projectId}::${scope.environmentId}`;
+  const objects = useInfiniteQuery(
+    warehouseObjectOptions(
+      { scopeKey, connectionId, open: true, read },
+      { connectionId, schema: null, query: submitted }
+    )
+  );
+  const tables = projectWarehouseCataloguePages(objects.data).objects;
   return (
     <>
       <form

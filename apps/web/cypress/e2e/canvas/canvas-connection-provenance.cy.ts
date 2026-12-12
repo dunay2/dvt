@@ -4,13 +4,116 @@ import { ConnectedSourceRefSchema } from '@dvt/contracts';
 import { buildProtectedDraftRecord } from '../../../src/app/services/workspace/workspaceGraphDraftAuthoring.test.fixtures';
 import { buildDraftReadOkResponse } from '../../../src/app/services/workspace/workspaceGraphDraftProtocol.test.fixtures';
 import { buildCanvasAuthoringDraft } from '../../support/canvasDrafts/buildCanvasAuthoringDraft';
-import { getE2eApiCalls, stubE2eJsonApi, waitForE2eApiCall } from '../../support/e2eApiStub';
+import { buildScenarioDraft } from '../../support/canvasDrafts/scenario';
+import {
+  getE2eApiCalls,
+  stubE2eApi,
+  stubE2eJsonApi,
+  waitForE2eApiCall,
+} from '../../support/e2eApiStub';
+import { stubSourceCatalogue } from '../../support/firstModelSourceImport';
 import {
   E2E_PROJECT_WORKSPACE,
   E2E_WORKSPACE_SESSION,
   stubShellBootstrapApis,
   visitWithE2eWorkspaceSession,
 } from '../../support/workspaceSession';
+
+function openPhysicalSource(allowed: boolean): string {
+  cy.viewport(1440, 900);
+  const scopes = ['workspace:graph-draft:view', 'workspace:graph-draft:save'];
+  if (allowed) scopes.push('workspace:source-import:rebind');
+  stubShellBootstrapApis({ scopes });
+  stubE2eJsonApi('GET', '/workspace/context', {
+    defaultWorkspace: E2E_PROJECT_WORKSPACE,
+    availableWorkspaces: [E2E_PROJECT_WORKSPACE],
+  });
+  stubE2eJsonApi('GET', '/capabilities', {
+    apiVersion: '1.0.0',
+    minFrontendVersion: '0.0.1',
+    plugins: { dvt: { available: true } },
+  });
+  const target = stubSourceCatalogue();
+  const next = ConnectedSourceRefSchema.parse(target.metadata?.connectedSourceRef);
+  const old = { ...next, connectionRef: { ...next.connectionRef, connectionId: 'warehouse-old' } };
+  const endpoint = `/workspace/sources/${target.id}/binding`;
+  const { canvas } = buildCanvasAuthoringDraft({ emptyCanvas: true });
+  let revision = 'rev-1';
+  stubE2eApi('GET', '/workspace/graph/draft', () => {
+    const connectedSourceRef = revision === 'rev-1' ? old : next;
+    const source = {
+      ...target,
+      path: 'models/sources/ventas.yml',
+      metadata: { ...target.metadata, sourceName: 'ventas', connectedSourceRef },
+    };
+    const draft = buildScenarioDraft({
+      canvas,
+      nodes: [source],
+      nodePositions: { [source.id]: { x: 140, y: 150 } },
+      edges: [],
+    });
+    const record = buildProtectedDraftRecord(E2E_WORKSPACE_SESSION, { draft, revision });
+    return { body: buildDraftReadOkResponse(E2E_WORKSPACE_SESSION, { record }) };
+  });
+  stubE2eApi('PATCH', endpoint, () => {
+    const first = revision === 'rev-1';
+    revision = 'rev-2';
+    const receipt = {
+      schemaVersion: 'source-rebind-result.v1',
+      nodeId: target.id,
+      draftRevision: revision,
+      connectedSourceRef: next,
+    };
+    return first ? { statusCode: 503, body: {} } : { body: receipt };
+  });
+  visitWithE2eWorkspaceSession('/canvas', {
+    onBeforeLoad(window) {
+      window.localStorage.setItem(
+        'dvt-web-application-language',
+        JSON.stringify({ state: { language: 'en' }, version: 0 })
+      );
+    },
+  });
+  cy.get(`.react-flow__node[data-id="${target.id}"] [data-slot="canvas-node-menu-trigger"]`)
+    .focus()
+    .click();
+  return endpoint;
+}
+
+describe('Imported source binding', () => {
+  it('does not infer rebind from graph save', () => {
+    const path = openPhysicalSource(false);
+    cy.get('[data-slot="canvas-node-context-menu"]')
+      .should('be.visible')
+      .and('not.contain.text', 'Change physical source');
+    cy.press(Cypress.Keyboard.Keys.ESC);
+    cy.get('[data-slot="canvas-node-menu-trigger"]').should('be.focused');
+    cy.then(() => expect(getE2eApiCalls(path, 'PATCH')).to.have.length(0));
+  });
+  it('cancels without writing and recovers one accepted source change with the original key', () => {
+    const path = openPhysicalSource(true);
+    cy.contains('[role="menuitem"]', 'Change physical source').click();
+    cy.contains('button', 'Confirm change').should('be.disabled');
+    cy.contains('button', 'Cancel').click();
+    cy.then(() => expect(getE2eApiCalls(path, 'PATCH')).to.have.length(0));
+    cy.get('[data-slot="canvas-node-shell"]').rightclick();
+    cy.contains('[role="menuitem"]', 'Change physical source').click();
+    const select = '[data-slot="source-rebind"] select';
+    cy.get(select).eq(0).select('Postgres QA');
+    cy.get(select).eq(1).select('dvt_demo.demo_sales_stage');
+    cy.get(select).eq(2).select('staged_sales_lines');
+    cy.contains('button', 'Confirm change').click();
+    cy.contains('button', 'Recover attempt').click();
+    cy.get('[data-slot="source-rebind"]').should('not.exist');
+    cy.wrap(null).should(() => {
+      const calls = getE2eApiCalls(path, 'PATCH');
+      expect(calls).to.have.length(2);
+      expect(calls[0]!.body).to.deep.equal(calls[1]!.body);
+      expect(calls[0]!.headers['if-match']).to.equal('"rev-1"');
+      expect(getE2eApiCalls('/workspace/graph/draft', 'GET').length).to.be.greaterThan(1);
+    });
+  });
+});
 
 function openProperties(id: string): void {
   cy.get(`.react-flow__node[data-id="${id}"] [data-slot="canvas-node-shell"]`).rightclick();

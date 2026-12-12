@@ -1,4 +1,5 @@
 /** The scoped LOCAL workbench composes capture and saved-generation preview. */
+import { queryKeys } from '../../queries/queryKeys';
 import { useQuery } from '@tanstack/react-query';
 import { useState, useSyncExternalStore } from 'react';
 import type { LocalDataGenerationManifestV1 } from '@dvt/contracts';
@@ -38,7 +39,7 @@ function LocalDataWorkbench({
   const copy = localDataCopy[language];
   const [selection, select] = useState<Selection | null>(null);
   const heads = useQuery({
-    queryKey: ['workspace-local-data-heads', scopeKey],
+    queryKey: queryKeys.workspace.localHeads(scopeKey),
     queryFn: ({ signal }) => port.list(signal),
     retry: false,
   });

@@ -201,17 +201,15 @@ describe('Canvas explorer', () => {
     );
   });
 
-  it('offers one catalogue with category additions even before objects are registered', () => {
+  it('keeps the catalogue focused on browsing even before objects are registered', () => {
     const onImport = vi.fn();
     const onManageConnections = vi.fn();
-    const onAddModel = vi.fn();
     render(
       <CanvasGraphExplorer
         catalogue={[]}
         onInspectNode={vi.fn()}
         onImport={onImport}
         onManageConnections={onManageConnections}
-        onAddModel={onAddModel}
         canPlaceSource
       >
         <input aria-label="Graph" />
@@ -227,11 +225,7 @@ describe('Canvas explorer', () => {
     });
     expect(onManageConnections).toHaveBeenCalledExactlyOnceWith();
     expect(onImport).not.toHaveBeenCalled();
-    const addModel = screen.getByRole('button', { name: 'Add model' });
-    act(() => {
-      fireEvent.click(addModel);
-    });
-    expect(onAddModel).toHaveBeenCalledExactlyOnceWith(addModel);
+    expect(screen.queryByRole('button', { name: 'Add model' })).toBeNull();
     expect(screen.getByRole('heading', { name: 'Connections' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Models' })).toBeTruthy();
   });

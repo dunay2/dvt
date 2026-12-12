@@ -7,6 +7,7 @@ import type { MergedNodeDecoration } from '../../plugins/contracts/NodeRendering
 import { FallbackNodeRenderer } from '../../plugins/FallbackNodeRenderer';
 import { PluginContributionBoundary } from '../../plugins/PluginContributionBoundary';
 import type { RuntimeCapabilities } from '../../plugins/registry';
+import { useSourceBindingAction } from './sourceBindingContext';
 import type { CoreNodeRole, PluginNodeKind } from '../../types/canonical';
 import { DbtNodeType, NodeStatus } from '../../types/dbt';
 import {
@@ -119,7 +120,9 @@ function DbtNodeComponent(props: NodeProps<DbtFlowNode>) {
     () => updateNodeInternals(id),
     [id, updateNodeInternals]
   );
+  const rebind = useSourceBindingAction(id);
   const projection = projectCanvasNodeFlowAdapter({
+    rebind,
     nodeId: id,
     data,
     selected,
@@ -164,6 +167,7 @@ function DbtNodeComponent(props: NodeProps<DbtFlowNode>) {
 
   return (
     <CanvasNodeShell
+      selected={selected}
       contextMenuModel={projection.contextMenuModel}
       shouldShowSourceHandle={projection.shouldShowSourceHandle}
       shouldShowTargetHandle={projection.shouldShowTargetHandle}

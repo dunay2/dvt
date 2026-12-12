@@ -7,6 +7,7 @@ type CanvasNodeContextMenuTarget = Readonly<{
 }>;
 
 export type CanvasNodeContextMenuActionId =
+  | 'rebind-source'
   | 'open-properties'
   | 'duplicate-node'
   | 'select-node-for-execution'
@@ -58,6 +59,7 @@ type BuildCanvasNodeModelerActionModelArgs = Readonly<{
   selectedForExecution: boolean;
   canMutateGraph: boolean;
   canRemovePlacement?: boolean;
+  rebindLabel?: string;
   canInspectNode: boolean;
   canDuplicateNode: boolean;
   canToggleNodeSelection: boolean;
@@ -65,18 +67,17 @@ type BuildCanvasNodeModelerActionModelArgs = Readonly<{
   copy?: CanvasNodeContextMenuCopy;
 }>;
 
-export function buildCanvasNodeModelerActionModel({
-  target,
-  selectedForExecution,
-  canMutateGraph,
-  canRemovePlacement = false,
-  canInspectNode,
-  canDuplicateNode,
-  canToggleNodeSelection,
-  canRemoveNode,
-  copy = DEFAULT_COPY,
-}: BuildCanvasNodeModelerActionModelArgs): CanvasNodeContextMenuModel {
-  const groups: CanvasNodeContextMenuActionGroup[] = [];
+function editOperations(
+  {
+    selectedForExecution,
+    canMutateGraph,
+    rebindLabel,
+    canInspectNode,
+    canDuplicateNode,
+    canToggleNodeSelection,
+  }: BuildCanvasNodeModelerActionModelArgs,
+  copy: CanvasNodeContextMenuCopy
+) {
   const editActions: CanvasNodeContextMenuAction[] = [];
 
   if (canInspectNode) {
@@ -88,6 +89,13 @@ export function buildCanvasNodeModelerActionModel({
     });
   }
 
+  if (rebindLabel && canMutateGraph)
+    editActions.push({
+      id: 'rebind-source',
+      label: rebindLabel,
+      intent: 'command',
+      disabled: false,
+    });
   if (canMutateGraph && canDuplicateNode) {
     editActions.push({
       id: 'duplicate-node',
@@ -97,15 +105,27 @@ export function buildCanvasNodeModelerActionModel({
     });
   }
 
-  if (canToggleNodeSelection) {
-    editActions.push({
-      id: selectedForExecution ? 'deselect-node-from-execution' : 'select-node-for-execution',
-      label: selectedForExecution ? copy.deselectForExecutionLabel : copy.selectForExecutionLabel,
-      intent: 'command',
-      disabled: false,
-    });
-  }
+  if (canToggleNodeSelection) editActions.push(executionAction(selectedForExecution, copy));
+  return editActions;
+}
+function executionAction(
+  selectedForExecution: boolean,
+  copy: CanvasNodeContextMenuCopy
+): CanvasNodeContextMenuAction {
+  return {
+    id: selectedForExecution ? 'deselect-node-from-execution' : 'select-node-for-execution',
+    label: selectedForExecution ? copy.deselectForExecutionLabel : copy.selectForExecutionLabel,
+    intent: 'command',
+    disabled: false,
+  };
+}
 
+export function buildCanvasNodeModelerActionModel(
+  input: BuildCanvasNodeModelerActionModelArgs
+): CanvasNodeContextMenuModel {
+  const { target, canRemoveNode, canMutateGraph, canRemovePlacement, copy = DEFAULT_COPY } = input;
+  const groups: CanvasNodeContextMenuActionGroup[] = [];
+  const editActions = editOperations(input, copy);
   if (editActions.length > 0) {
     groups.push({
       id: 'edit',
@@ -114,7 +134,8 @@ export function buildCanvasNodeModelerActionModel({
     });
   }
 
-  if ((canMutateGraph || canRemovePlacement) && canRemoveNode) {
+  const removalAllowed = canMutateGraph || canRemovePlacement;
+  if (removalAllowed && canRemoveNode) {
     groups.push({
       id: 'danger',
       label: copy.dangerGroupLabel,

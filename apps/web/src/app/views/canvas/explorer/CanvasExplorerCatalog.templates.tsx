@@ -3,7 +3,7 @@
  * Reason: catalogue rows and metadata disclosure evolve independently of retained docking.
  * Corner invariant: disclosure never selects or places a model; click inspection and drag retain their owners.
  */
-import { Search, Plus, ChevronDown } from 'lucide-react';
+import { Search, ChevronDown } from 'lucide-react';
 import { useId, type DragEvent, type JSX, type ReactNode } from 'react';
 import {
   Collapsible,
@@ -92,7 +92,6 @@ export function CanvasExplorerListTemplate({
   models,
   sources,
   presentation,
-  onAddModel,
   connections,
   status,
   countKnown,
@@ -108,7 +107,6 @@ export function CanvasExplorerListTemplate({
   disabled?: boolean;
   onSelect: (id: string) => void;
   onDragStart?: (id: string, event: DragEvent<HTMLButtonElement>) => void;
-  onAddModel?: (opener: HTMLButtonElement) => void;
   onRemoveEmptyModel?: (id: string) => void;
   connections?: ReactNode;
   status?: ReactNode;
@@ -117,7 +115,7 @@ export function CanvasExplorerListTemplate({
   hasItems: boolean;
   hasSources: boolean;
 }>): JSX.Element {
-  const { copy, disabled } = rowControls;
+  const { copy } = rowControls;
   const { query, onQuery, expandedIds, onToggleDetails } = presentation;
   const rows = { ...rowControls, expandedIds, onToggleDetails };
   const modelCount = countKnown ? models.length : undefined;
@@ -148,23 +146,11 @@ export function CanvasExplorerListTemplate({
         onOpenChange={presentation.onOpenChange}
         busy={pending}
         action={
-          <>
-            <CanvasExplorerModelStatus
-              status={hasItems ? status : undefined}
-              pending={pending}
-              label={copy.details}
-            />
-            <button
-              type="button"
-              className={styles.headerAction}
-              aria-label={copy.addModel}
-              title={copy.addModel}
-              disabled={disabled || onAddModel == null}
-              onClick={(event) => onAddModel?.(event.currentTarget)}
-            >
-              <Plus aria-hidden="true" />
-            </button>
-          </>
+          <CanvasExplorerModelStatus
+            status={hasItems ? status : undefined}
+            pending={pending}
+            label={copy.details}
+          />
         }
       >
         <CanvasExplorerResourceRows items={models} {...rows} />

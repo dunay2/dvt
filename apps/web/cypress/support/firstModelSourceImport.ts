@@ -70,7 +70,7 @@ const source: WorkspaceGraphAuthoringNode = {
   },
 };
 
-function stubSourceCatalogue(): void {
+export function stubSourceCatalogue(): WorkspaceGraphAuthoringNode {
   const object: RelationalSourceObject = {
     objectId,
     displayName: locator.name,
@@ -100,6 +100,7 @@ function stubSourceCatalogue(): void {
           }
         : { kind: 'object-page', objects: [object], truncated: false },
   }));
+  return source;
 }
 
 export function stubFirstModelSourceImport(): void {
