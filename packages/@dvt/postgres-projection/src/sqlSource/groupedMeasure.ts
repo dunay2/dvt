@@ -34,9 +34,11 @@ export function readGroupedMeasure(node: PostgresAstNode): GroupedMeasure | null
 }
 
 function bindCount(context: PredicateContext, call: PostgresAstNode): AggregateFunction {
-  const { agg_star: star, ...invocation } = call;
+  const { agg_star: star, agg_distinct: distinct, ...invocation } = call;
   assertOrdinarySqlCall(invocation);
   const args = sqlList(invocation['args']);
+  if (star === true && distinct === true)
+    return sourceError('unsupported_sql', 'COUNT DISTINCT requires one value.', call);
   if (args.length !== (star === true ? 0 : 1))
     return sourceError('unsupported_sql', 'COUNT requires * or one value.', call);
   const { identity } = star === true ? countProfile : countValuesProfile;
@@ -47,7 +49,10 @@ function bindCount(context: PredicateContext, call: PostgresAstNode): AggregateF
       argType: { case: 'value' as const, value: operand(context, sqlObject(arg)) },
     })),
     phase: AggregationPhase.INITIAL_TO_RESULT,
-    invocation: AggregateFunction_AggregationInvocation.ALL,
+    invocation:
+      distinct === true
+        ? AggregateFunction_AggregationInvocation.DISTINCT
+        : AggregateFunction_AggregationInvocation.ALL,
   });
 }
 

@@ -1,7 +1,8 @@
 /** Lower admitted AggregateFunction messages without widening PostgreSQL result types. */
-import type {
-  AggregateFunction,
-  AggregateRel_Measure,
+import {
+  AggregateFunction_AggregationInvocation,
+  type AggregateFunction,
+  type AggregateRel_Measure,
 } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
 import type { Type } from '@buf/substrait_substrait.bufbuild_es/substrait/type_pb.js';
 
@@ -24,13 +25,20 @@ export function aggregateSql(
   const profile = inspectFunctionProfile(scope.plan, fn);
   if (!profile.ok) return unsupported('Aggregate function is outside the admitted profile.');
   const filter = measure.filter == null ? undefined : predicateSql(measure.filter, scope);
-  if (profile.value === countProfile) return withFilter(pgCountRows(), filter);
+  if (profile.value === countProfile) return withAggregateModifiers(pgCountRows(), filter);
   return lowerValueAggregate(fn, profile.value, scope, filter);
 }
 
-function withFilter(call: PostgresAstNode, filter: PostgresAstNode | undefined): PostgresAstNode {
-  if (filter == null) return call;
-  return { FuncCall: { ...(call['FuncCall'] as PostgresAstNode), agg_filter: filter } };
+function withAggregateModifiers(
+  call: PostgresAstNode,
+  filter: PostgresAstNode | undefined,
+  distinct = false
+): PostgresAstNode {
+  const modifiers = {
+    ...(filter == null ? {} : { agg_filter: filter }),
+    ...(distinct ? { agg_distinct: true } : {}),
+  };
+  return { FuncCall: { ...(call['FuncCall'] as PostgresAstNode), ...modifiers } };
 }
 
 function lowerValueAggregate(
@@ -42,7 +50,10 @@ function lowerValueAggregate(
   const argument = fn.arguments[0]?.argType;
   if (argument?.case !== 'value') return unsupported('Aggregate has no target operand.');
   const value = expressionSql(argument.value, scope);
-  if (profile === countValuesProfile) return withFilter(pgFunction('count', value.ast), filter);
+  if (profile === countValuesProfile) {
+    const distinct = fn.invocation === AggregateFunction_AggregationInvocation.DISTINCT;
+    return withAggregateModifiers(pgFunction('count', value.ast), filter, distinct);
+  }
   return lowerSum(value, fn.outputType, profile, filter);
 }
 
@@ -52,7 +63,7 @@ function lowerSum(
   profile: FunctionProfile,
   filter: PostgresAstNode | undefined
 ): PostgresAstNode {
-  const sum = withFilter(pgFunction('sum', value.ast), filter);
+  const sum = withAggregateModifiers(pgFunction('sum', value.ast), filter);
   if (profile === decimalSumProfile) {
     if (!isDecimalSumOperand(value.type))
       return unsupported('Decimal SUM operand is outside the admitted range.');
