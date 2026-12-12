@@ -1,5 +1,9 @@
 /** SQL lowering dispatch over the pinned protobuf, independent of subtree shape. */
-import type { Expression, Rel } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
+import type {
+  Expression,
+  Rel,
+  RelCommon,
+} from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
 import type { Plan } from '@buf/substrait_substrait.bufbuild_es/substrait/plan_pb.js';
 import type { IndexedRelation, SchemaField } from '@dvt/substrait-analysis';
 
@@ -116,7 +120,11 @@ const handlers = {
   },
 } satisfies Handlers;
 
-function readRelationLowering(variant: Rel['relType']) {
+function readRelationLowering(variant: Rel['relType']): {
+  common: RelCommon | undefined;
+  message: Variant['value'];
+  handler: (message: Variant['value'], context: Context) => RelationBody;
+} {
   if (variant.case === undefined || !Object.hasOwn(handlers, variant.case))
     return unsupported('Relation has no PostgreSQL lowering.');
   const message = variant.value;
