@@ -116,7 +116,7 @@ describe('buildCanvasOperationalDrawerContribution', () => {
         id: 'plan_integrity',
         severity: 'warning',
         detail: 'Preview',
-        action: expect.objectContaining({ label: 'Prepare plan' }),
+        action: expect.objectContaining({ label: 'Prepare execution preview' }),
       }),
       expect.objectContaining({
         id: 'draft_saving',
@@ -332,7 +332,7 @@ describe('buildCanvasOperationalDrawerContribution', () => {
       copy: {
         problemsAriaLabel: 'Problemas del Canvas',
         noProblemsMessage: 'No hay problemas actuales en el Canvas.',
-        previewAction: 'Preparar plan',
+        previewAction: 'Preparar vista previa',
         tabsAriaLabel: 'Cajón operativo del Canvas',
         severity: { info: 'Información', warning: 'Advertencia', error: 'Error' },
       },
@@ -342,6 +342,6 @@ describe('buildCanvasOperationalDrawerContribution', () => {
       'Vista previa',
       'Autorización denegada',
     ]);
-    expect(contribution.problems.items[0]?.action?.label).toBe('Preparar plan');
+    expect(contribution.problems.items[0]?.action?.label).toBe('Preparar vista previa');
   });
 });

@@ -143,7 +143,7 @@ export const canvasViewExecutionCopyEs = {
     '{transformName} tiene {connectedInputCount} entradas conectadas que ya no coinciden con su semántica guardada. Define la nueva composición para sustituirla.',
   operationalDrawerProblemsAriaLabel: 'Problemas del Canvas',
   operationalDrawerNoProblemsMessage: 'No hay problemas actuales en el Canvas.',
-  operationalDrawerPreviewAction: 'Preparar plan',
+  operationalDrawerPreviewAction: 'Preparar vista previa',
   operationalDrawerDataAriaLabel: 'Muestra de datos del origen',
   operationalDrawerDataIdleMessage: 'Pulsa «Ver muestra» en una tarjeta para consultar sus datos.',
   operationalDrawerDataLoadingTemplate: 'Cargando una muestra de datos de {nodeName}…',

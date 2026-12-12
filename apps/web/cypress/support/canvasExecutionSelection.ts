@@ -104,8 +104,11 @@ export function clickPreviewExecutionPlan(): void {
 
 export function expectPreviewExecutionPlanUnavailableFromCanvasContextMenu(): void {
   openCanvasContextMenuAt();
-  cy.get('[data-slot="canvas-context-menu"]').should('not.contain.text', 'Prepare plan');
-  cy.get('[data-slot="canvas-context-menu"]').should('not.contain.text', 'Preparar plan');
+  cy.get('[data-slot="canvas-context-menu"]').should(
+    'not.contain.text',
+    'Prepare execution preview'
+  );
+  cy.get('[data-slot="canvas-context-menu"]').should('not.contain.text', 'Preparar vista previa');
   cy.get('[data-slot="canvas-context-menu"]').should('not.contain.text', 'Preview execution plan');
   cy.get('[data-slot="canvas-context-menu"]').should('not.contain.text', 'Previsualizar plan');
   cy.get('body').type('{esc}', { force: true });

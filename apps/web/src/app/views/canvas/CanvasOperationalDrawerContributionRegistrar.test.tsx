@@ -245,7 +245,7 @@ describe('CanvasOperationalDrawerContributionRegistrar', () => {
       title: 'Operaciones del Canvas',
       tabs: [],
       copy: {
-        previewAction: 'Preparar plan',
+        previewAction: 'Preparar vista previa',
         tabsAriaLabel: 'Cajón operativo del Canvas',
       },
     });

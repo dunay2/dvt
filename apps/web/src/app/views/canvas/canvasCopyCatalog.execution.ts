@@ -142,7 +142,7 @@ export const canvasViewExecutionCopyByKey = {
     '{transformName} has {connectedInputCount} connected inputs that no longer match its saved semantics. Define the new composition to replace it.',
   operationalDrawerProblemsAriaLabel: 'Canvas problems',
   operationalDrawerNoProblemsMessage: 'No current Canvas problems.',
-  operationalDrawerPreviewAction: 'Prepare plan',
+  operationalDrawerPreviewAction: 'Prepare execution preview',
   operationalDrawerDataAriaLabel: 'Source data sample',
   operationalDrawerDataIdleMessage: 'Use View sample on a card to inspect its data.',
   operationalDrawerDataLoadingTemplate: 'Loading a data sample from {nodeName}…',
