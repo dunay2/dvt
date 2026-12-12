@@ -35,6 +35,21 @@ function containsSqlNull(value: unknown): boolean {
   return constant != null && sqlObject(constant)['isnull'] === true;
 }
 
+function widenBranch(
+  value: Expression,
+  type: Type,
+  decimal: Type,
+  node: PostgresAstNode
+): Expression {
+  if (type.kind.case !== 'i32') return value;
+  if (!comparable([decimal, widenedBigint]))
+    return sourceError('unknown_type', 'SUM CASE requires matching exact numeric types.', node);
+  return buildPostgresScalarCast(
+    buildPostgresScalarCast(value, sourceFieldType('i64', true)),
+    decimal
+  );
+}
+
 export function bindSumCase(context: PredicateContext, node: PostgresAstNode): Expression {
   const cases = sqlList(node['args']);
   if (node['arg'] != null || cases.length === 0)
@@ -64,20 +79,15 @@ function conditional(
     deriveExpressionSchema(value, context.scope.schema).type;
   const types = [...values, ...(fallback == null ? [] : [fallback])].map(typeOf);
   const decimal = types.find(isDecimalSumOperand);
-  if (decimal == null)
+  if (decimal?.kind.case !== 'decimal')
     return sourceError('unknown_type', 'SUM CASE requires a bigint or decimal branch.', node);
-  const widen = (value: Expression): Expression => {
-    if (typeOf(value).kind.case !== 'i32') return value;
-    if (!comparable([decimal, widenedBigint]))
-      return sourceError('unknown_type', 'SUM CASE requires matching exact numeric types.', node);
-    return buildPostgresScalarCast(
-      buildPostgresScalarCast(value, sourceFieldType('i64', true)),
-      decimal
-    );
-  };
+  const widen = (value: Expression): Expression => widenBranch(value, typeOf(value), decimal, node);
   const branches = values.map(widen);
+  const { precision, scale } = decimal.kind.value;
   const otherwise =
-    fallback == null ? predicateLiteral({ case: 'null', value: decimal }) : widen(fallback);
+    fallback == null
+      ? predicateLiteral({ case: 'null', value: postgresDecimalType(precision, scale, true) })
+      : widen(fallback);
   if (!comparable([...branches, otherwise].map(typeOf)))
     return sourceError('unknown_type', 'SUM CASE requires matching exact numeric types.', node);
   return create(ExpressionSchema, {

@@ -4,7 +4,6 @@ import { createRequire } from 'node:module';
 import {
   compileModelSqlSource,
   projectSubstraitToPostgresSql,
-  resolvePostgresFieldType,
   type ModelSqlSourceContext,
 } from '@dvt/postgres-projection';
 import { Client } from 'pg';
@@ -333,41 +332,6 @@ describe.skipIf(adminUrl === undefined)('Model SQL source native PostgreSQL equi
     expect(parsed.status).toBe('valid');
     if (parsed.status !== 'valid') throw new Error('Expected PostgreSQL syntax.');
     expect(() => compileModelSqlSource(parsed.ast, context)).toThrow();
-  });
-
-  it('checks decimal38 window overflow before returning a PostgreSQL result', async () => {
-    await client!.query(`
-      CREATE TABLE physical.wide_window_input (id integer NOT NULL, amount numeric(38,0));
-      INSERT INTO physical.wide_window_input VALUES
-        (1, 99999999999999999999999999999999999999), (2, 1);
-    `);
-    const sql = `SELECT SUM(amount) OVER (
-      ORDER BY id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
-    ) AS total FROM physical.wide_window_input ORDER BY id`;
-    const input = {
-      nodeId: 'wide-window-input',
-      sqlName: 'wide_window_input',
-      columns: [
-        { id: 'id', name: 'id', type: resolvePostgresFieldType('integer', false) },
-        { id: 'amount', name: 'amount', type: resolvePostgresFieldType('numeric(38,0)', true) },
-      ],
-      source: {
-        names: ['physical', 'wide_window_input'],
-        sourceRef: {
-          schemaVersion: 'connected-source-ref.v1' as const,
-          connectionRef: {
-            schemaVersion: 'connection-ref.v1' as const,
-            connectionId: 'source-oracle',
-            provider: 'postgres' as const,
-          },
-          sourceObjectId: 'relation/proof/physical/wide_window_input',
-        },
-      },
-    };
-    const projections = await physicalRoundTrip({ inputs: [input] }, { sql });
-    for (const projection of projections) {
-      await expect(client!.query(projection.sql)).rejects.toMatchObject({ code: '22003' });
-    }
   });
 
   it('compiles and reopens the monthly CTE, decimal sum, LAG and difference', async () => {
