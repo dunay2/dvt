@@ -6,6 +6,7 @@
 import { useEffect, useReducer, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { WorkspaceScope } from '../../ports/sessionContext';
+import { useFileTreeKey } from '../../queries/workspaceQueries';
 import { queryKeys } from '../../queries/queryKeys';
 import {
   useSessionContext,
@@ -52,9 +53,7 @@ export function useWorkspaceFileCreation(
     };
   }, []);
   const current = () => mounted.current && session.getWorkspaceScopeSnapshot() === scope;
-  const treeKey = queryKeys.workspace
-    .forLayout(`${scope.tenantId}::${scope.projectId}::${scope.environmentId}`)
-    .fileTree();
+  const treeKey = useFileTreeKey(`${scope.tenantId}::${scope.projectId}::${scope.environmentId}`);
 
   function dispatchCurrent(event: () => Parameters<typeof transitionFileCreation>[1]): void {
     if (current()) dispatch(event());

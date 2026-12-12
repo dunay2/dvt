@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import type { RunSnapshot, RunSummaryItem, UiRunStatus } from '../ports/runs';
 import { useRunsService } from '../services/AppServicesContext';
-import { queryKeys } from './queryKeys';
+import { useAuthorizationStore } from '../stores/authorizationStore';
+import { principalQueryKey, queryKeys } from './queryKeys';
 
 export const RUN_DETAIL_STATUS_REFRESH_INTERVAL_MS = 1_000;
 export const RUNS_LIST_STATUS_REFRESH_INTERVAL_MS = 5_000;
@@ -32,20 +33,25 @@ function getRunSnapshotRefreshInterval(
   return getRunStatusRefreshInterval(query.state.data?.status);
 }
 
-export function useScopedRunSummariesQuery(workspaceLayoutKey: string) {
+function useRunSummariesOptions(workspaceLayoutKey: string) {
   const runsService = useRunsService();
-  return useQuery({
-    queryKey: queryKeys.runs.summaries(workspaceLayoutKey),
+  const principalId = useAuthorizationStore((state) => state.principalId);
+  return {
+    queryKey: principalQueryKey(queryKeys.runs.summaries(workspaceLayoutKey), principalId),
     queryFn: () => runsService.listRunSummaries(),
+  };
+}
+
+export function useScopedRunSummariesQuery(workspaceLayoutKey: string) {
+  return useQuery({
+    ...useRunSummariesOptions(workspaceLayoutKey),
     refetchInterval: getRunSummariesRefreshInterval,
   });
 }
 
 export function useScopedRunSummariesQueryForHistory(workspaceLayoutKey: string, enabled: boolean) {
-  const runsService = useRunsService();
   return useQuery({
-    queryKey: queryKeys.runs.summaries(workspaceLayoutKey),
-    queryFn: () => runsService.listRunSummaries(),
+    ...useRunSummariesOptions(workspaceLayoutKey),
     enabled,
     staleTime: 30_000,
   });
@@ -53,8 +59,9 @@ export function useScopedRunSummariesQueryForHistory(workspaceLayoutKey: string,
 
 export function useRunSnapshotQuery(workspaceLayoutKey: string, runId: string | undefined) {
   const runsService = useRunsService();
+  const principalId = useAuthorizationStore((state) => state.principalId);
   return useQuery({
-    queryKey: queryKeys.runs.snapshot(workspaceLayoutKey, runId),
+    queryKey: principalQueryKey(queryKeys.runs.snapshot(workspaceLayoutKey, runId), principalId),
     queryFn: () => runsService.getRunSnapshot(runId!),
     enabled: Boolean(runId),
     refetchInterval: getRunSnapshotRefreshInterval,

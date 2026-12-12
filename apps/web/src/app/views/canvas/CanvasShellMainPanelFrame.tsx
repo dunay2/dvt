@@ -1,6 +1,7 @@
 /** Owned concern: render Canvas main panel frame and layout-only presentation slots. */
 import type { ReactNode } from 'react';
 
+import { WorkbenchDocumentVisibility } from '../../components/workbench/WorkbenchDocumentVisibility';
 import { ResizablePanel } from '../../components/ui/resizable';
 import { CanvasContextualWorkbenchPanel } from './CanvasContextualWorkbenchPanel';
 import { useCanvasNodeWorkbenchPosition } from './useCanvasNodeWorkbenchPosition';
@@ -49,7 +50,9 @@ function CanvasRetainedSurface({
         visible ? '' : canvasShellMainPanelFrameClassNames.workspaceSurfaceInactive
       }`}
     >
-      {content}
+      <WorkbenchDocumentVisibility.Provider value={visible}>
+        {content}
+      </WorkbenchDocumentVisibility.Provider>
     </div>
   );
 }

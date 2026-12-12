@@ -46,6 +46,8 @@ const deniedPermissions = {
   canManageRBAC: false,
   canExecuteSql: false,
   canViewSqlHistory: false,
+  canListRuns: false,
+  canBrowseFiles: false,
   canRebindWarehouseSource: false,
 };
 
@@ -177,6 +179,12 @@ describe('resolveProtectedRouteSessionContext', () => {
       'canPersistGraphDraft',
       'canManagePlugins'
     );
+  });
+
+  it('grants explorer reads independently of execution and file writes', async () => {
+    const getJson = sessionEndpoints(scopedSession(['run:list', 'workspace:files:view']));
+    await resolveProtectedRouteSessionContext({ getJson } as never);
+    assertGrantedPermissions('canListRuns', 'canBrowseFiles');
   });
 
   it('keeps draft persistence authority when explicit graph editing is denied', async () => {

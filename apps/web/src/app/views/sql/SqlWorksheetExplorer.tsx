@@ -18,6 +18,7 @@ type Props = Readonly<{
   scopeKey: string;
   enabled: boolean;
   busy: boolean;
+  onManageConnections?: () => void;
   onReference: (reference: SqlWorksheetDragReference) => void;
   copy: SqlWorksheetCopy;
 }>;
@@ -235,7 +236,7 @@ export function SqlWorksheetExplorer(props: Props): JSX.Element {
         pending={catalogue.schemas.isFetching}
         onSelect={(id) => onReference({ scopeKey, kind: 'node', id })}
         onDragStart={(id, event) => writeReference(event, { scopeKey, kind: 'node', id })}
-        connections={<CanvasWarehouseConnections />}
+        connections={<CanvasWarehouseConnections onManage={props.onManageConnections} />}
       />
       {enabled ? <SqlWorksheetObjects {...props} /> : null}
     </div>
