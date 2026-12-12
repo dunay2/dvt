@@ -1,36 +1,41 @@
 /** Describe canonical expression values without introducing an expression model. */
-import type { Expression } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
+import type {
+  Expression,
+  Expression_Literal,
+} from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
 import type { Plan } from '@buf/substrait_substrait.bufbuild_es/substrait/plan_pb.js';
 import { dvtSubstraitExpression } from './canvasDvtSubstraitExpression';
-import { sortDirectionLabel } from './semanticWorkbenchRelationMetadata';
+import { describeFormulaCast } from './canvasFormulaDescription';
+import {
+  operatorLabel,
+  scalarLabel,
+  windowLabel,
+  type ExpressionLabel,
+} from './semanticExpressionFunctionLabels';
 
 export function literalLabel(expression: Expression): string {
   if (expression.rexType.case !== 'literal') return 'literal';
-  const value = dvtSubstraitExpression.literalValue(expression);
-  if (value?.dataType === 'precisionTimestampTz') return value.value;
-  const literal = expression.rexType.value.literalType;
-  if (literal.case === 'string') return `'${literal.value.replaceAll("'", "''")}'`;
-  if (literal.case === 'null' || literal.case === undefined) return 'NULL';
-  return String(literal.value);
+  const resolved = dvtSubstraitExpression.literalValue(expression);
+  if (resolved?.dataType === 'precisionTimestampTz') return resolved.value;
+  return literalValueLabel(expression.rexType.value.literalType);
 }
 
-const OPERATORS: Readonly<Record<string, string>> = {
-  equal: '=',
-  not_equal: '!=',
-  is_null: 'IS NULL',
-  is_not_null: 'IS NOT NULL',
-  gt: '>',
-  gte: '>=',
-  lt: '<',
-  lte: '<=',
-  add: '+',
-  subtract: '-',
-  multiply: '*',
-  divide: '/',
-  and: 'AND',
-  or: 'OR',
-  not: 'NOT',
-};
+function literalValueLabel(literal: Expression_Literal['literalType']): string {
+  switch (literal.case) {
+    case 'string':
+      return `'${literal.value.replaceAll("'", "''")}'`;
+    case 'null':
+    case undefined:
+      return 'NULL';
+    default:
+      return String(literal.value);
+  }
+}
+
+function selectionLabel(expression: Expression, fields: readonly string[]): string {
+  const ordinal = dvtSubstraitExpression.fieldOrdinal(expression);
+  return ordinal == null ? 'field' : (fields[ordinal] ?? `field[${ordinal}]`);
+}
 
 export function createSemanticExpressionDescription(plan: Plan) {
   const names = new Map(
@@ -46,68 +51,31 @@ export function createSemanticExpressionDescription(plan: Plan) {
     )
   );
   const functionName = (reference: number): string => names.get(reference) ?? `fn#${reference}`;
-  const operatorLabel = (name: string): string => OPERATORS[name] ?? name;
   function describeExpression(
     expression: Expression,
     fields: readonly string[],
     nested = false
   ): string {
-    switch (expression.rexType.case) {
-      case 'selection': {
-        const ordinal = dvtSubstraitExpression.fieldOrdinal(expression);
-        return ordinal == null ? 'field' : (fields[ordinal] ?? `field[${ordinal}]`);
-      }
+    const rex = expression.rexType;
+    const render: ExpressionLabel = (operand) => describeExpression(operand, fields);
+    switch (rex.case) {
+      case 'selection':
+        return selectionLabel(expression, fields);
       case 'literal':
         return literalLabel(expression);
-      case 'windowFunction': {
-        const window = expression.rexType.value;
-        const args = window.arguments.flatMap((argument) =>
-          argument.argType.case === 'value'
-            ? [describeExpression(argument.argType.value, fields)]
-            : argument.argType.case === 'enum'
-              ? [argument.argType.value]
-              : []
+      case 'cast':
+        return describeFormulaCast(expression, render) ?? 'cast';
+      case 'windowFunction':
+        return windowLabel(rex.value, functionName(rex.value.functionReference), render);
+      case 'scalarFunction':
+        return scalarLabel(
+          rex.value,
+          functionName(rex.value.functionReference),
+          (operand) => describeExpression(operand, fields, true),
+          nested
         );
-        const partitions = window.partitions.map((item) => describeExpression(item, fields));
-        const sorts = window.sorts.flatMap((sort) =>
-          sort.expr == null
-            ? []
-            : [
-                `${describeExpression(sort.expr, fields)} ${sort.sortKind.case === 'direction' ? sortDirectionLabel(sort.sortKind.value) : ''}`.trim(),
-              ]
-        );
-        const scope = [
-          partitions.length === 0 ? '' : `PARTITION BY ${partitions.join(', ')}`,
-          sorts.length === 0 ? '' : `ORDER BY ${sorts.join(', ')}`,
-        ]
-          .filter(Boolean)
-          .join(' ');
-        return `${functionName(window.functionReference)}(${args.join(', ')}) OVER (${scope})`;
-      }
-      case 'scalarFunction': {
-        const scalar = expression.rexType.value;
-        const name = functionName(scalar.functionReference);
-        const operator = operatorLabel(name);
-        const args = scalar.arguments.flatMap((argument) => {
-          switch (argument.argType.case) {
-            case 'value':
-              return [describeExpression(argument.argType.value, fields, true)];
-            case 'enum':
-              return [argument.argType.value];
-            default:
-              return [];
-          }
-        });
-        const detail =
-          args.length === 1 && (name === 'is_null' || name === 'is_not_null')
-            ? `${args[0]} ${operator}`
-            : args.length === 2 && operator !== name
-              ? `${args[0]} ${operator} ${args[1]}`
-              : `${operator}(${args.join(', ')})`;
-        return nested && args.length === 2 && operator !== name ? `(${detail})` : detail;
-      }
       default:
-        return expression.rexType.case ?? 'expression';
+        return rex.case ?? 'expression';
     }
   }
   return { describeExpression, functionName, operatorLabel };

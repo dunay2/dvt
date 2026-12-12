@@ -37,7 +37,7 @@ function describeDecimal(value: number): string {
   return /[.eE]/.test(text) ? text : `${text}.0`;
 }
 
-function describeCast(expression: Expression, render: Render): string | null {
+export function describeFormulaCast(expression: Expression, render: Render): string | null {
   const rex = expression.rexType;
   if (rex.case !== 'cast' || rex.value.input == null) return null;
   const type = postgresCastTypeName(rex.value.type);
@@ -60,7 +60,7 @@ export function describeDerivedOutputFormula(
     case 'literal':
       return describeLiteral(expression);
     case 'cast':
-      return describeCast(expression, render);
+      return describeFormulaCast(expression, render);
     case 'scalarFunction':
       return describeScalar(plan, expression.rexType.value, render);
     default:
