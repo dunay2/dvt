@@ -26,29 +26,47 @@ function availableActions(creation: CanvasCreationOptions | null) {
   });
 }
 
+function useCreationMenu() {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const handedOff = useRef(false);
+  const [panel, setPanel] = useState<'closed' | 'choices' | 'name'>('closed');
+  function changeOpen(next: boolean) {
+    if (next) handedOff.current = false;
+    setPanel(next ? 'choices' : 'closed');
+  }
+  function handOff(action: (opener: HTMLButtonElement) => void) {
+    const opener = trigger.current;
+    if (!opener) return;
+    handedOff.current = true;
+    changeOpen(false);
+    action(opener);
+  }
+  return {
+    trigger,
+    handedOff,
+    handOff,
+    changeOpen,
+    open: panel !== 'closed',
+    naming: panel === 'name',
+    requestName: () => setPanel('name'),
+  };
+}
+
 export function CanvasCreateDocumentControl() {
   const copy = resolveCanvasExplorerCopy(useApplicationLanguageStore((state) => state.language));
   const addCanvas = useCanvasWorkspaceMenuContributionStore(
     (state) => state.contribution?.onAddCanvas
   );
   const creation = useCanvasWorkspaceMenuContributionStore((state) => state.creation);
-  const trigger = useRef<HTMLButtonElement>(null);
-  const handedOff = useRef(false);
-  const [open, setOpen] = useState(false);
-  const [naming, setNaming] = useState(false);
+  const menu = useCreationMenu();
   const actions = availableActions(creation);
   const disabled = !addCanvas && actions.length === 0;
-  function changeOpen(next: boolean) {
-    if (next) handedOff.current = false;
-    setOpen(next);
-    setNaming(false);
-  }
   return (
-    <Popover open={open} onOpenChange={changeOpen}>
+    <Popover open={menu.open} onOpenChange={menu.changeOpen}>
       <PopoverTrigger asChild>
         <Button
           data-slot="canvas-new"
-          ref={trigger}
+          ref={menu.trigger}
           type="button"
           size="sm"
           variant="ghost"
@@ -63,13 +81,13 @@ export function CanvasCreateDocumentControl() {
       <PopoverContent
         align="start"
         aria-label={copy.newItem}
-        className={naming ? styles.createDocumentForm : styles.creationList}
+        className={menu.naming ? styles.createDocumentForm : styles.creationList}
         onCloseAutoFocus={(event) => {
-          if (handedOff.current) event.preventDefault();
+          if (menu.handedOff.current) event.preventDefault();
         }}
       >
-        {naming ? (
-          <CanvasNameForm onAdd={addCanvas} onDone={() => changeOpen(false)} copy={copy} />
+        {menu.naming ? (
+          <CanvasNameForm onAdd={addCanvas} onDone={() => menu.changeOpen(false)} copy={copy} />
         ) : (
           <>
             {addCanvas && (
@@ -77,24 +95,14 @@ export function CanvasCreateDocumentControl() {
                 data-slot="canvas-create-document"
                 size="sm"
                 variant="ghost"
-                onClick={() => setNaming(true)}
+                onClick={menu.requestName}
               >
                 <PanelsTopLeft aria-hidden="true" />
                 {copy.addCanvas}
               </Button>
             )}
             {actions.map(({ key, Icon, action }) => (
-              <Button
-                key={key}
-                size="sm"
-                variant="ghost"
-                onClick={() => {
-                  if (!trigger.current) return;
-                  handedOff.current = true;
-                  changeOpen(false);
-                  action(trigger.current);
-                }}
-              >
+              <Button key={key} size="sm" variant="ghost" onClick={() => menu.handOff(action)}>
                 <Icon aria-hidden="true" />
                 {copy[key]}
               </Button>
