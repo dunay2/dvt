@@ -110,10 +110,10 @@ describe('AuthRouteGate project onboarding recovery', () => {
     expect(mounted.container.textContent).toContain('Checking session');
     const original = useApplicationLanguageStore.getState().language;
     try {
-      act(() => useApplicationLanguageStore.setState({ language: 'es' }));
+      await act(() => useApplicationLanguageStore.setState({ language: 'es' }));
       expect(mounted.container.textContent).toContain('Comprobando sesión…');
     } finally {
-      act(() => useApplicationLanguageStore.setState({ language: original }));
+      await act(() => useApplicationLanguageStore.setState({ language: original }));
     }
     expect(mounted.container.textContent).not.toContain('Protected route without admission');
     expect(resolveProtectedRouteSessionContext).not.toHaveBeenCalled();
