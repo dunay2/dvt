@@ -23,17 +23,7 @@ export function CanvasNodeContextMenuView({
   onAction,
 }: CanvasNodeContextMenuViewProps): JSX.Element {
   return (
-    <ContextMenuContent
-      data-slot="canvas-node-context-menu"
-      className={styles.menu}
-      onCloseAutoFocus={(event) => {
-        const menu = event.target;
-        if (!(menu instanceof Element)) return;
-        const activeElement = menu.ownerDocument.activeElement;
-        if (activeElement !== menu.ownerDocument.body && !menu.contains(activeElement))
-          event.preventDefault();
-      }}
-    >
+    <ContextMenuContent data-slot="canvas-node-context-menu" className={styles.menu}>
       <ContextMenuLabel className={styles.identity}>{model.target.nodeName}</ContextMenuLabel>
       {model.actionGroups.map((group, groupIndex) => (
         <Fragment key={group.id}>
