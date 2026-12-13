@@ -272,8 +272,15 @@ clients keep their original transport. Never put database credentials in Vite.
 Use the same database, issuer, audience, public key endpoint and connection
 bindings as the host API. Make the authorized workspace metadata available
 read-only at the same relative path under `/authoring`. Keep the private dataset
-volume separate. When the development stack allocates new OIDC or Temporal
-ports, recreate the container with the current endpoints and reuse the volume.
+volume separate. For coordinated restarts, set `DVT_DEV_LOCAL_DATA_CONTAINER` to the name
+of a dedicated, provisioned container before running `scripts/run-dev-stack.cjs`.
+This option also sets the web flag. Docker must publish only
+`127.0.0.1:3102:3000`. Use `http://host.docker.internal:<port>/.well-known/jwks.json`
+and `host.docker.internal:<other-port>` for local OIDC and Temporal. Choose two
+distinct, available unprivileged ports. The launcher binds those services on
+loopback and restarts that container to discard cached session keys. The volume
+and permissions stay intact. The operator owns container shutdown. Without the
+option, startup uses dynamic ports and does not call Docker for LOCAL.
 Grant `workspace:local-data:view` and, for acquisition, `workspace:local-data:capture`
 at the intended environment only. The web option grants no permissions.
 Verify the catalogue, a sample capture and a read of that exact generation.

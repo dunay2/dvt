@@ -2,6 +2,7 @@
 
 const { spawn } = require('node:child_process');
 const { spawnSync } = require('node:child_process');
+const { localDataRuntime } = require('./run-dev-stack.local-data.cjs');
 const { once } = require('node:events');
 const http = require('node:http');
 const https = require('node:https');
@@ -55,45 +56,20 @@ function parseArgs(argv) {
     testOnly: false,
   };
 
+  const numeric = new Map([
+    ['--api-port', 'apiPort'],
+    ['--web-port', 'webPort'],
+    ['--poll-interval-ms', 'pollIntervalMs'],
+    ['--ready-timeout-ms', 'readyTimeoutMs'],
+  ]);
   for (let index = 0; index < argv.length; index += 1) {
-    const current = argv[index];
-    const next = argv[index + 1];
-
-    switch (current) {
-      case '--api-port':
-        parsed.apiPort = parsePositiveInt(next, '--api-port');
-        index += 1;
-        break;
-      case '--web-port':
-        parsed.webPort = parsePositiveInt(next, '--web-port');
-        index += 1;
-        break;
-      case '--host':
-        if (!next) {
-          throw new Error('Missing value for --host');
-        }
-        parsed.host = next;
-        index += 1;
-        break;
-      case '--ready-timeout-ms':
-        parsed.readyTimeoutMs = parsePositiveInt(next, '--ready-timeout-ms');
-        index += 1;
-        break;
-      case '--poll-interval-ms':
-        parsed.pollIntervalMs = parsePositiveInt(next, '--poll-interval-ms');
-        index += 1;
-        break;
-      case '--skip-postgres':
-        parsed.skipPostgres = true;
-        break;
-      case '--test-only':
-        parsed.testOnly = true;
-        break;
-      default:
-        throw new Error(`Unsupported argument: ${current}`);
-    }
+    const flag = argv[index];
+    if (numeric.has(flag)) parsed[numeric.get(flag)] = parsePositiveInt(argv[++index], flag);
+    else if (flag === '--skip-postgres') parsed.skipPostgres = true;
+    else if (flag === '--test-only') parsed.testOnly = true;
+    else if (flag === '--host') parsed.host = requiredValue(argv[++index], flag);
+    else throw new Error(`Unsupported argument: ${flag}`);
   }
-
   return parsed;
 }
 
@@ -101,12 +77,13 @@ function readNonEmptyEnv(value) {
   return typeof value === 'string' && value.trim().length > 0 ? value.trim() : undefined;
 }
 
-function parsePositiveInt(value, flagName) {
-  if (!value) {
-    throw new Error(`Missing value for ${flagName}`);
-  }
+function requiredValue(value, flagName) {
+  if (!value) throw new Error(`Missing value for ${flagName}`);
+  return value;
+}
 
-  const parsed = Number.parseInt(value, 10);
+function parsePositiveInt(value, flagName) {
+  const parsed = Number.parseInt(requiredValue(value, flagName), 10);
   if (!Number.isInteger(parsed) || parsed <= 0) {
     throw new Error(`Invalid positive integer for ${flagName}: ${value}`);
   }
@@ -123,21 +100,17 @@ function resolveLocalWarehouseUrl(options, env = process.env) {
     readNonEmptyEnv(env.DVT_LOCAL_POSTGRES_WAREHOUSE_URL) ??
     (shouldBootstrapLocalPostgres(options, env) ? defaultWarehousePgUrl : undefined);
   const databaseUrl = resolveDatabaseUrl(options, env);
-  if (warehouseUrl !== undefined && databaseUrl !== undefined) {
-    const app = new URL(databaseUrl);
-    const warehouse = new URL(warehouseUrl);
-    const localHosts = new Set(['localhost', '127.0.0.1', '[::1]']);
-    const appHost = localHosts.has(app.hostname) ? 'localhost' : app.hostname;
-    const warehouseHost = localHosts.has(warehouse.hostname) ? 'localhost' : warehouse.hostname;
-    if (
-      appHost === warehouseHost &&
-      (app.port || '5432') === (warehouse.port || '5432') &&
-      decodeURIComponent(app.pathname) === decodeURIComponent(warehouse.pathname)
-    ) {
-      throw new Error('Local warehouse and application state must use a different database');
-    }
+  if (!warehouseUrl) return undefined;
+  if (databaseUrl && databaseIdentity(warehouseUrl) === databaseIdentity(databaseUrl)) {
+    throw new Error('Local warehouse and application state must use a different database');
   }
   return warehouseUrl;
+}
+
+function databaseIdentity(value) {
+  const { hostname, port, pathname } = new URL(value);
+  const host = ['localhost', '127.0.0.1', '[::1]'].includes(hostname) ? 'localhost' : hostname;
+  return JSON.stringify([host, port || '5432', decodeURIComponent(pathname)]);
 }
 
 function resolvePostgresCredentialBindings(warehouseUrl, env = process.env) {
@@ -334,7 +307,12 @@ function request(url) {
   });
 }
 
-function sendAuthorizedJson(url, bearerToken, method, payload, timeoutMs = 15_000) {
+function sendAuthorizedJson(
+  url,
+  { bearerToken, commandTimeoutMs: timeoutMs = 15_000 },
+  method,
+  payload
+) {
   const body = payload === undefined ? undefined : JSON.stringify(payload);
   const endpoint = new URL(url);
   const transport = endpoint.protocol === 'https:' ? https : http;
@@ -380,37 +358,28 @@ async function ensureLocalWarehouseConnectionViaApi(args) {
   endpoint.searchParams.set('environmentId', args.workspaceScope.environmentId);
 
   const expected = buildLocalWarehouseConnectionRequest(args.databaseUrl);
-  const response = await sendAuthorizedJson(
-    endpoint.href,
-    args.bearerToken,
-    'POST',
-    expected,
-    args.commandTimeoutMs
-  );
-  if (response.statusCode === 201) {
-    return response.statusCode;
-  }
-
-  let responseReason;
-  try {
-    responseReason = JSON.parse(response.body)?.error?.reason;
-  } catch {
-    responseReason = undefined;
-  }
-
-  if (response.statusCode !== 409 || responseReason !== 'warehouse_connection_duplicate') {
+  const response = await sendAuthorizedJson(endpoint.href, args, 'POST', expected);
+  if (response.statusCode === 201) return response.statusCode;
+  if (!isDuplicateConnection(response)) {
     throw new Error(
       `Local warehouse connection command failed with ${response.statusCode}: ${response.body}`
     );
   }
+  const catalogResponse = await sendAuthorizedJson(endpoint.href, args, 'GET');
+  assertWarehouseConnection(catalogResponse, expected);
+  return response.statusCode;
+}
 
-  const catalogResponse = await sendAuthorizedJson(
-    endpoint.href,
-    args.bearerToken,
-    'GET',
-    undefined,
-    args.commandTimeoutMs
-  );
+function isDuplicateConnection(response) {
+  if (response.statusCode !== 409) return false;
+  try {
+    return JSON.parse(response.body)?.error?.reason === 'warehouse_connection_duplicate';
+  } catch {
+    return false;
+  }
+}
+
+function assertWarehouseConnection(catalogResponse, expected) {
   if (catalogResponse.statusCode !== 200) {
     throw new Error(`Local warehouse catalog query failed with ${catalogResponse.statusCode}`);
   }
@@ -418,20 +387,15 @@ async function ensureLocalWarehouseConnectionViaApi(args) {
   const existing = Array.isArray(catalog)
     ? catalog.find((connection) => connection?.id === LOCAL_POSTGRES_CONNECTION_ID)
     : undefined;
-  if (
-    existing?.database !== expected.database ||
-    existing?.name !== expected.name ||
-    existing?.type !== expected.type
-  ) {
+  const matches = ['database', 'name', 'type'].every((key) => existing?.[key] === expected[key]);
+  if (!matches) {
     throw new Error(
       `Local warehouse connection existing database ${existing?.database ?? 'unavailable'} differs from expected ${expected.database}; reconcile the scoped catalog and Source bindings explicitly`
     );
   }
-
-  return response.statusCode;
 }
 
-async function waitForUrl(url, validator, timeoutMs, pollIntervalMs, label) {
+async function waitForUrl(url, validator, { readyTimeoutMs: timeoutMs, pollIntervalMs }, label) {
   const startedAt = Date.now();
   let lastError = null;
 
@@ -482,7 +446,7 @@ async function waitForUrlOrProcessExit(
 
   try {
     await Promise.race([
-      waitForUrl(url, validator, timeoutMs, pollIntervalMs, label).then(() => {
+      waitForUrl(url, validator, { readyTimeoutMs: timeoutMs, pollIntervalMs }, label).then(() => {
         if (settled) {
           return;
         }
@@ -588,11 +552,19 @@ async function main() {
   console.log(`[dev-stack] Starting API on ${apiBaseUrl}`);
   console.log(`[dev-stack] Starting Web on ${webBaseUrl}`);
 
+  const localAuth = Boolean(databaseUrl && shouldBootstrapLocalProtectedRuntimeAuth(process.env));
+  const localData = localDataRuntime({
+    name: process.env.DVT_DEV_LOCAL_DATA_CONTAINER,
+    host: options.host,
+    localAuth,
+    localTemporal: !readNonEmptyEnv(process.env.TEMPORAL_ADDRESS),
+  });
   ensureLocalPostgresReady(options);
 
-  if (databaseUrl && shouldBootstrapLocalProtectedRuntimeAuth(process.env)) {
+  if (localAuth) {
     console.log('[dev-stack] OIDC not set; bootstrapping local protected-runtime auth');
     localProtectedRuntimeAuth = await startLocalProtectedRuntimeAuth({
+      port: localData?.authPort,
       env: process.env,
       host: options.host,
     });
@@ -606,7 +578,7 @@ async function main() {
 
   if (shouldBootstrapLocalTemporal(bootstrapEnv)) {
     console.log('[dev-stack] TEMPORAL_ADDRESS not set; bootstrapping local Temporal dev service');
-    localTemporalService = await startLocalTemporalService();
+    localTemporalService = await startLocalTemporalService({ port: localData?.temporalPort });
   }
 
   const apiEnv = buildApiEnv(options, {
@@ -690,16 +662,14 @@ async function main() {
     await waitForUrl(
       `${apiBaseUrl}/healthz`,
       (response) => response.statusCode === 200,
-      options.readyTimeoutMs,
-      options.pollIntervalMs,
+      options,
       'API healthz'
     );
     if (apiEnv.DATABASE_URL) {
       await waitForUrl(
         `${apiBaseUrl}/db/ready`,
         (response) => response.statusCode === 200,
-        options.readyTimeoutMs,
-        options.pollIntervalMs,
+        options,
         'API db/ready'
       );
     }
@@ -753,6 +723,10 @@ async function main() {
       );
     }
 
+    await localData?.restart((url) =>
+      waitForUrl(url, (response) => response.statusCode === 200, options, 'LOCAL API healthz')
+    );
+
     registerProcess(
       spawnProcess(
         'web',
@@ -769,6 +743,7 @@ async function main() {
         ],
         {
           VITE_API_BASE_URL: apiBaseUrl,
+          ...(localData ? { VITE_DEV_LOCAL_DATA_DOCKER: 'true' } : {}),
           ...(localProtectedRuntimeAuth?.webEnv ?? {}),
         }
       )
@@ -776,8 +751,7 @@ async function main() {
     await waitForUrl(
       `${webBaseUrl}/`,
       (response) => (response.statusCode ?? 500) < 500,
-      options.readyTimeoutMs,
-      options.pollIntervalMs,
+      options,
       'Web dev server'
     );
   } catch (error) {

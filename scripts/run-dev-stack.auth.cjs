@@ -239,7 +239,7 @@ async function startLocalProtectedRuntimeAuth(options = {}) {
 
   await new Promise((resolve, reject) => {
     server.once('error', reject);
-    server.listen(0, host, () => resolve());
+    server.listen(options.port ?? 0, host, () => resolve());
   });
 
   const address = server.address();
