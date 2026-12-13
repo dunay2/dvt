@@ -671,6 +671,41 @@ describe('Shell layout contract', () => {
     assertRetained();
   });
 
+  it('opens a SQL sheet from the shared plus before SQL has ever mounted', () => {
+    stubStatefulCanvasDraftAuthoring({ canvasKind: 'transformation', substraitInnerJoin: true });
+    visitShellRouteWithUiLayout('/canvas');
+    cy.get('[data-testid="canvas-viewport"]').should('be.visible');
+    const plus = '[data-slot="workbench-document-strip"] [data-slot="canvas-new"]';
+    cy.get(plus).should('have.length', 1).click();
+    cy.contains('[data-slot="document-choices"] button', /^SQL$/).click();
+    cy.location('pathname').should('equal', '/sql');
+    cy.contains('[role="tab"][aria-selected="true"]', 'Query 1').should('be.visible');
+    cy.get(plus).should('have.length', 1);
+  });
+
+  it('names a new canvas from a direct SQL session', () => {
+    stubStatefulCanvasDraftAuthoring({ canvasKind: 'transformation', substraitInnerJoin: true });
+    visitShellRouteWithUiLayout('/sql');
+    cy.get('[data-slot="sql-worksheet-editor"]').should('be.visible');
+    cy.get('[data-slot="canvas-new"]').click();
+    cy.get('[data-slot="canvas-create-document"]').click();
+    cy.get('[data-slot="canvas-document-name-form"] input').type('From SQL');
+    cy.get('[data-slot="canvas-document-name-form"] button[type="submit"]')
+      .should('be.enabled')
+      .click();
+    cy.contains('[role="tab"]', /^From SQL$/).should('have.attr', 'aria-selected', 'true');
+  });
+
+  it('opens the model catalogue directly from a fresh SQL session', () => {
+    stubStatefulCanvasDraftAuthoring({ canvasKind: 'transformation', substraitInnerJoin: true });
+    visitShellRouteWithUiLayout('/sql');
+    cy.get('[data-slot="sql-worksheet-editor"]').should('be.visible');
+    cy.get('[data-slot="canvas-new"]').click();
+    cy.contains('[data-slot="document-choices"] button', /^Model$/).click();
+    cy.location('pathname').should('equal', '/canvas');
+    cy.get('[data-slot="canvas-add-node-catalog-results"]').should('be.visible');
+  });
+
   it('activates the retained Canvas before opening its creation catalogue from SQL', () => {
     stubStatefulCanvasDraftAuthoring({ canvasKind: 'transformation', substraitInnerJoin: true });
     visitShellRouteWithUiLayout('/canvas');
@@ -682,7 +717,7 @@ describe('Shell layout contract', () => {
       .as('keptSql', { type: 'static' });
     cy.get(viewport).should('not.be.visible');
     cy.get('[data-slot="canvas-new"]').click();
-    cy.contains('button', /^Add model$/).click();
+    cy.contains('[data-slot="document-choices"] button', /^Model$/).click();
     cy.location('pathname').should('equal', '/canvas');
     cy.get(viewport).should('be.visible');
     cy.get('[data-slot="canvas-add-node-catalog-results"]').should('be.visible');

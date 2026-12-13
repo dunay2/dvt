@@ -8,6 +8,7 @@
   gap: var(--spacing);
 }
 .tabs {
+  flex: 0 1 auto;
   overflow-x: auto;
   scrollbar-width: thin;
 }
@@ -49,6 +50,14 @@
   min-width: 0;
   min-height: 0;
   flex-direction: column;
+}
+.tools {
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.tools:empty {
+  display: none;
 }
 .compare {
   flex: none;

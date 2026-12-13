@@ -121,6 +121,22 @@ function checkComparisonWidths(): void {
   cy.get(left).should('not.be.visible');
 }
 
+function newWorksheet(): void {
+  const bar = '[data-slot="workbench-document-strip"]';
+  cy.get(bar + ' button[aria-label="New worksheet"]').should('not.exist');
+  cy.get(bar + ' button[aria-label="New"]')
+    .should('have.length', 1)
+    .click();
+  cy.get('[data-slot="document-choices"] button').should(($items) => {
+    expect($items.toArray().map((item) => item.textContent)).to.deep.equal([
+      'Canvas',
+      'Model',
+      'SQL',
+    ]);
+  });
+  cy.contains('[data-slot="document-choices"] button', /^SQL$/).click();
+}
+
 function typeSql(sql: string): void {
   cy.get(`${editor} .view-lines`).click(350, 9);
   cy.get(`${editor} textarea.inputarea`).should('be.focused');
@@ -436,6 +452,26 @@ function inspectCanvasSqlExecution(sql: string): void {
 
 describe('independent SQL worksheet', () => {
   beforeEach(() => prepareWorksheet());
+
+  it('keeps one keyboard-accessible creation menu on the document strip', () => {
+    visitWorksheet('/sql', 'es');
+    cy.get('[data-slot="sql-worksheet-editor"]').should('be.visible');
+    const plus = '[data-slot="workbench-document-strip"] button[aria-label="Nuevo"]';
+    cy.get(plus).should('have.length', 1).focus().should('be.focused');
+    pressNativeKey('Enter');
+    cy.get('[data-slot="document-choices"] button').should(($items) => {
+      expect($items.toArray().map((item) => item.textContent)).to.deep.equal([
+        'Canvas',
+        'Modelo',
+        'SQL',
+      ]);
+    });
+    cy.screenshot('single-document-menu', { capture: 'viewport' });
+    pressNativeKey('Escape');
+    cy.get(plus).should('be.focused');
+    cy.location('pathname').should('equal', '/sql');
+  });
+
   registerLiteralModelConversionJourney();
 
   it('browses project activity without replacing the editor, results or route', () => {
@@ -581,7 +617,7 @@ describe('independent SQL worksheet', () => {
     stubE2eJsonApi('GET', '/workspace/local-data/datasets', []);
     stubE2eJsonApi('GET', '/runs', { items: [] });
     visitWorksheet();
-    cy.get('button[aria-label="New worksheet"]').click();
+    newWorksheet();
     cy.get(connectionSelect + ':visible').select(connection.id);
     typeSql('SELECT 131213 AS borrador_qa');
     pressNativeKey('Home');
@@ -597,7 +633,13 @@ describe('independent SQL worksheet', () => {
       assertEditorContains('borrador_qa');
       cy.get(connectionSelect + ':visible').should('have.value', connection.id);
     }
-    cy.get(editor + ' textarea.inputarea').focus();
+    cy.window().then((window) => {
+      window.focus();
+    });
+    cy.get(editor + ' textarea.inputarea')
+      .focus()
+      .should('be.focused');
+    cy.document().should((document) => expect(document.hasFocus()).to.equal(true));
     insertNativeSql('SELECT 8');
     cy.get(editor + ' .view-lines').should(($lines) =>
       expect($lines.text().replaceAll('\u00a0', ' ')).to.equal('SELECT 8')
@@ -635,7 +677,7 @@ describe('independent SQL worksheet', () => {
     cy.get(editor).should('not.exist');
     cy.get('button[aria-label="Reopen last closed worksheet"]').click();
     assertEditorContains('split_draft');
-    cy.get('button[aria-label="New worksheet"]').click();
+    newWorksheet();
     cy.contains('[role="tab"][aria-selected="true"]', 'Query 2').should('be.visible');
     cy.get('button[aria-label="Open SQL editor"]').click();
     assertEditorContains('primary_draft');

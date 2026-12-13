@@ -1,0 +1,36 @@
+.newButton {
+  flex: none;
+  width: var(--shell-control-height);
+  height: var(--shell-control-height);
+  color: var(--text-subtle);
+}
+.newButton[aria-expanded='true'] {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+.creationList {
+  display: grid;
+  padding: var(--spacing);
+  width: min(11rem, 85vw);
+  max-height: var(--radix-popover-content-available-height);
+  overflow: auto;
+  background: var(--surface-elevated);
+  border-color: var(--border-default);
+}
+
+.creationList > button {
+  justify-content: flex-start;
+  gap: calc(var(--spacing) * 2);
+  color: var(--text-default);
+  font-size: var(--text-ui);
+}
+
+.creationList > button:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring);
+  outline-offset: calc(-1 * var(--focus-ring-width));
+}
+
+.createDocumentForm {
+  display: grid;
+  gap: calc(var(--spacing) * 2);
+}

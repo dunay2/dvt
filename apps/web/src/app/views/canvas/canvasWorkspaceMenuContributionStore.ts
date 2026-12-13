@@ -61,8 +61,6 @@ export type CanvasModelTabListContribution = Readonly<{
 
 export type CanvasCreationOptions = Readonly<{
   addModel?: (opener: HTMLButtonElement) => void;
-  importSource?: (opener: HTMLButtonElement) => void;
-  otherComponents?: (opener: HTMLButtonElement) => void;
 }>;
 
 type CanvasWorkspaceMenuContributionState = {

@@ -1,6 +1,6 @@
 /** Render the worksheet document strip and its activity and layout actions. */
-import { useContext, useLayoutEffect, useReducer, useRef } from 'react';
-import { readWorksheetLayout, retainWorksheetLayout } from './sqlWorksheetDraftStore';
+import { useContext, useLayoutEffect, useRef } from 'react';
+import type { WorksheetTabs } from './useSqlWorksheetTabs';
 import { useWorksheetClose } from './WorksheetCloseGuard';
 import { createPortal } from 'react-dom';
 import {
@@ -8,52 +8,13 @@ import {
   SqlTabHost,
   WorkbenchActivation,
 } from '../../components/shell/workbenchContext';
-import {
-  Plus,
-  Undo2,
-  ChartNoAxesColumn,
-  CodeXml,
-  Columns2,
-  History,
-  PanelTop,
-  X,
-} from 'lucide-react';
+import { Undo2, ChartNoAxesColumn, CodeXml, Columns2, History, PanelTop, X } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { TabsList, TabsTrigger } from '../../components/ui/tabs';
 import type { SqlWorksheetCopy } from './sqlWorksheetCopy';
-import {
-  canSplitSqlWorksheet,
-  configureSqlWorksheetLayout,
-  type SqlWorksheetTab,
-} from './sqlWorksheetLayout';
+import { canSplitSqlWorksheet, type SqlWorksheetTab } from './sqlWorksheetLayout';
 import styles from './SqlWorksheet.module.css';
 import outputStyles from './SqlWorksheetOutput.module.css';
-
-const revokeHistory = { type: 'revokeHistory' } as const;
-
-export function useSqlWorksheetTabs(
-  scopeKey: string,
-  principalId: string | null,
-  canViewHistory: boolean
-) {
-  const [retained, dispatch] = useReducer(
-    configureSqlWorksheetLayout,
-    scopeKey,
-    readWorksheetLayout
-  );
-  const layout = canViewHistory ? retained : configureSqlWorksheetLayout(retained, revokeHistory);
-
-  useLayoutEffect(() => {
-    if (!canViewHistory) dispatch(revokeHistory);
-    retainWorksheetLayout(scopeKey, principalId, layout);
-  }, [canViewHistory, scopeKey, principalId, layout]);
-
-  function openExecution(executionId: string): void {
-    if (canViewHistory) dispatch({ type: 'recover', executionId });
-  }
-
-  return { layout, dispatch, openExecution };
-}
 
 function tabLabel(tab: SqlWorksheetTab, copy: SqlWorksheetCopy): string {
   switch (tab.kind) {
@@ -68,7 +29,6 @@ function tabLabel(tab: SqlWorksheetTab, copy: SqlWorksheetCopy): string {
   }
 }
 
-type WorksheetTabs = ReturnType<typeof useSqlWorksheetTabs>;
 type ToolsProps = Readonly<{ tabs: WorksheetTabs; copy: SqlWorksheetCopy }>;
 
 function WorksheetTabActions({ tabs, copy }: ToolsProps): JSX.Element {
@@ -76,7 +36,6 @@ function WorksheetTabActions({ tabs, copy }: ToolsProps): JSX.Element {
   const activate = useContext(WorkbenchActivation);
   const canJoin = layout.editors.length > 1 && layout.editors.includes(layout.active ?? '');
   const actions = [
-    { icon: Plus, label: copy.newSheet, action: { type: 'newSheet' } },
     {
       icon: Undo2,
       label: copy.reopenSheet,
@@ -130,6 +89,7 @@ function useRevealWorksheetTab(
 }
 
 export function SqlWorksheetTabs({ tabs, copy }: ToolsProps): JSX.Element {
+  const { tabs: host, tools } = useContext(SqlTabHost);
   const bar = useRef<HTMLDivElement>(null);
   const focusAfterClose = useRef(false);
   const close = useWorksheetClose(copy, (id) => {
@@ -143,11 +103,10 @@ export function SqlWorksheetTabs({ tabs, copy }: ToolsProps): JSX.Element {
     focusAfterClose.current = false;
     const target =
       bar.current?.querySelector<HTMLButtonElement>('[role="tab"][aria-selected="true"]') ??
-      bar.current?.querySelector<HTMLButtonElement>('button:not([disabled])');
+      tools?.querySelector<HTMLButtonElement>('button:not([disabled])');
     target?.focus();
-  }, [layout]);
+  }, [layout, tools]);
 
-  const host = useContext(SqlTabHost);
   const foreground = useContext(DocumentForeground);
   const activate = useContext(WorkbenchActivation);
   useRevealWorksheetTab(bar, foreground, host, layout.active);
@@ -190,7 +149,7 @@ export function SqlWorksheetTabs({ tabs, copy }: ToolsProps): JSX.Element {
         })}
       </TabsList>
       {close.confirmation}
-      <WorksheetTabActions tabs={tabs} copy={copy} />
+      {tools && createPortal(<WorksheetTabActions tabs={tabs} copy={copy} />, tools)}
     </div>
   );
   return host ? createPortal(strip, host) : strip;

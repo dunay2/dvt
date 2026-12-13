@@ -3,7 +3,6 @@ import { useCanvasWorkspaceMenuContributionStore } from './canvasWorkspaceMenuCo
 import { canvasViewCopy } from './copy';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
 import { CanvasWorkspaceModelTabs } from './CanvasWorkspaceModelTabs';
-import { CanvasCreateDocumentControl } from './CanvasCreateDocumentControl';
 import styles from './CanvasWorkspaceMenuControls.module.css';
 import { projectCanvasWorkspaceTopBar } from './canvasWorkspaceTopBarReadModel';
 
@@ -53,11 +52,6 @@ export function CanvasWorkspaceTopBarIdentity({
         codeTab={codeTab}
         onShowCanvas={identity.onShowCanvas}
       />
-      {activeCanvas != null && (
-        <CanvasCreateDocumentControl
-          key={JSON.stringify([contribution.documentScope, activeCanvas.id])}
-        />
-      )}
     </div>
   );
 }
