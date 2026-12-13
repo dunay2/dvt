@@ -1,4 +1,7 @@
 /** Compose the scoped worksheet, retaining its editor while activity uses the center surface. */
+import { useContext, useLayoutEffect } from 'react';
+import { DocumentForeground } from '../../components/shell/workbenchContext';
+import { getSqlWorksheetDraft, sameDraft } from './sqlWorksheetDraftStore';
 import { Tabs, TabsContent } from '../../components/ui/tabs';
 import type { WorkspaceScope } from '../../ports/sessionContext';
 import { SqlWorksheetDocuments } from './SqlWorksheetDocuments';
@@ -21,6 +24,14 @@ export function SqlWorksheet(props: Props): JSX.Element {
     readsHistory: activity != null,
   });
   const { worksheet, copy, locale } = workspace;
+  const foreground = useContext(DocumentForeground);
+  useLayoutEffect(() => {
+    if (!foreground) return;
+    const draft = getSqlWorksheetDraft({ scopeKey: props.scopeKey, surface: 'worksheet' })?.fields;
+    if (!draft || sameDraft(draft, worksheet.state)) return;
+    worksheet.acceptDraft(draft);
+    dispatch({ type: 'open', id: 'editor' });
+  }, [foreground, props.scopeKey, worksheet, dispatch]);
   return (
     <Tabs
       value={layout.active ?? ''}

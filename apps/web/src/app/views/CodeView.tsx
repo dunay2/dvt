@@ -1,17 +1,7 @@
 /** Owned concern: compose scoped file inspection, references and accepted-file metadata. */
 import { FileCode2, PanelRight } from 'lucide-react';
 import type { DbtProjectGraphProjection } from '@dvt/contracts';
-import {
-  forwardRef,
-  useCallback,
-  useEffect,
-  useImperativeHandle,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-  type RefObject,
-} from 'react';
+import { forwardRef, useCallback, useImperativeHandle, useId, useRef, useState } from 'react';
 
 import { usePublishedRouteBootstrap } from '../bootstrap/usePublishedRouteBootstrap';
 import { ViewHeader } from '../components/domain';
@@ -20,12 +10,7 @@ import {
   RouteWorkbenchFrame,
   routeWorkbenchHeaderBandClassName,
 } from '../components/workbench/RouteWorkbenchFrame';
-import {
-  useWorkspaceFileContentQuery,
-  useWorkspaceFileHistoryQuery,
-  useWorkspaceGraphForViewQuery,
-  useWorkspaceFileTreeQuery,
-} from '../queries/workspaceQueries';
+import { useCodeViewFiles, type CodeViewFileScope } from './code/useCodeViewFiles';
 import { CANVAS_ROUTE_ID } from './canvas/canvasDraftPresentationStore';
 import { deriveCodeRouteBootstrapPresentation } from './code/codeRouteBootstrap';
 import {
@@ -38,35 +23,14 @@ import { CodeReferenceDetails } from './code/CodeReferenceDetails';
 import type { CodeInlineReferenceDetail } from './code/codeInlineReferences';
 import { CodeFileHistoryPanel } from './code/CodeFileHistoryPanel';
 import { CodeWorkspaceFileProperties } from './code/CodeWorkspaceFileProperties';
-import {
-  hasCodeWorkspaceFilePath,
-  hasCodeWorkspaceFiles,
-  deriveCodeGraphFilePaths,
-  resolveGraphScopedCodeWorkspaceFileTree,
-  resolveInitialCodeFilePath,
-  resolveInitialDbtProjectFilePath,
-  resolveProjectRootScopedCodeWorkspaceFileTree,
-} from './code/codeViewFileSelection';
-import { resolveCodeWorkbenchErrorPresentation } from './code/codeWorkbenchErrorModel';
+import { hasCodeWorkspaceFiles } from './code/codeViewFileSelection';
 import FileTreePanel from './code/FileTreePanel';
-import type { FileContent, WorkspaceFileSaveReceipt } from '../ports/workspace';
+import type { WorkspaceFileSaveReceipt } from '../ports/workspace';
 import { type CodeWorkingTreeReconciliationOutcome } from './code/codeWorkingTreeSyncModel';
 import { useApplicationLanguageStore } from '../stores/applicationLanguageStore';
-import {
-  WorkspaceFileCodeEditor,
-  type WorkspaceFileCodeEditorHandle,
-} from './code/WorkspaceFileCodeEditor';
+import { WorkspaceFileCodeEditor } from './code/WorkspaceFileCodeEditor';
 
-const CODE_GRAPH_FILE_SCOPE_VIEW_ID = 'canvas-code-file-scope';
-
-export type CodeViewFileScope =
-  | Readonly<{ kind: 'workspace-files' }>
-  | Readonly<{
-      kind: 'dbt-project-files';
-      projectRoot: string;
-      initialPath?: string;
-    }>;
-
+export type { CodeViewFileScope } from './code/useCodeViewFiles';
 export type CodeViewHandle = Readonly<{
   flush: () => Promise<boolean>;
 }>;
@@ -83,6 +47,26 @@ export type CodeViewProps = Readonly<{
     receipt: WorkspaceFileSaveReceipt
   ) => Promise<CodeWorkingTreeReconciliationOutcome>;
 }>;
+
+function useCodeReferenceInspection() {
+  const [inspectedReference, setInspectedReference] = useState<CodeInlineReferenceDetail>();
+  const referenceOpener = useRef<HTMLElement | null>(null);
+  const inspectReference = useCallback(function inspectCodeReference(
+    reference: CodeInlineReferenceDetail | undefined
+  ) {
+    if (reference != null) {
+      referenceOpener.current =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    }
+    setInspectedReference(reference);
+  }, []);
+  const closeReference = useCallback(function closeCodeReference() {
+    setInspectedReference(undefined);
+    if (referenceOpener.current?.isConnected) referenceOpener.current.focus();
+  }, []);
+
+  return { inspectedReference, setInspectedReference, inspectReference, closeReference };
+}
 
 const CodeView = forwardRef<CodeViewHandle, CodeViewProps>(function CodeView(
   {
@@ -103,165 +87,32 @@ const CodeView = forwardRef<CodeViewHandle, CodeViewProps>(function CodeView(
   const isProjectWorkspace = presentation === 'project-workspace';
   const [propertiesOpen, setPropertiesOpen] = useState(true);
   const [fileHistoryHost, setFileHistoryHost] = useState<HTMLDivElement | null>(null);
-  const [inspectedReference, setInspectedReference] = useState<CodeInlineReferenceDetail>();
-  const referenceOpener = useRef<HTMLElement | null>(null);
-  const inspectReference = useCallback(function inspectCodeReference(
-    reference: CodeInlineReferenceDetail | undefined
-  ) {
-    if (reference != null) {
-      referenceOpener.current =
-        document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    }
-    setInspectedReference(reference);
-  }, []);
-  const closeReference = useCallback(function closeCodeReference() {
-    setInspectedReference(undefined);
-    if (referenceOpener.current?.isConnected) referenceOpener.current.focus();
-  }, []);
+  const { inspectedReference, setInspectedReference, inspectReference, closeReference } =
+    useCodeReferenceInspection();
   const propertiesId = useId();
-  const isDbtProjectFiles = fileScope?.kind === 'dbt-project-files';
-  const preferredPath =
-    fileSelectionRequest?.path ??
-    (isDbtProjectFiles ? (fileScope.initialPath ?? initialPath) : initialPath);
-  const fileTreeQuery = useWorkspaceFileTreeQuery();
-  const graphSnapshotQuery = useWorkspaceGraphForViewQuery(
-    CODE_GRAPH_FILE_SCOPE_VIEW_ID,
-    undefined,
-    { enabled: !isDbtProjectFiles }
-  );
-  const [selectedPath, setSelectedPath] = useState<string | undefined>(() => preferredPath);
-  const fileSelectionRequestIdRef = useRef(0);
-  const workspaceFileEditorRef = useRef<WorkspaceFileCodeEditorHandle>(null);
-  const pendingFileSelectionRef = useRef<Readonly<{
-    requestId: number;
-    path: string | undefined;
-  }> | null>(null);
-  const workspaceFileTree = fileTreeQuery.data ?? [];
-  const scopedWorkspaceFileTree = useMemo(
-    function projectCodeFileTree() {
-      return resolveCodeViewFileTree({
-        entries: workspaceFileTree,
-        fileScope,
-        graph: graphSnapshotQuery.data,
-      });
-    },
-    [fileScope, graphSnapshotQuery.data, workspaceFileTree]
-  );
-  const resolvedPath = useMemo(
-    function resolveSelectedCodePath() {
-      return resolveCodeViewPath({
-        entries: scopedWorkspaceFileTree,
-        selectedPath,
-        fileScope,
-        preferredPath,
-      });
-    },
-    [fileScope, preferredPath, scopedWorkspaceFileTree, selectedPath]
-  );
-  const fileContentQuery = useWorkspaceFileContentQuery(resolvedPath);
-  const graphOwnedPaths = useMemo(
-    () => deriveCodeGraphFilePaths(graphSnapshotQuery.data),
-    [graphSnapshotQuery.data]
-  );
-  const graphAuthority = graphSnapshotQuery.data?.authoringAuthority;
-  const fileAuthority = resolveCodeFileAuthority(isDbtProjectFiles, graphAuthority);
-  const fileHistoryQuery = useWorkspaceFileHistoryQuery(
-    isProjectWorkspace ? undefined : resolvedPath
-  );
-  const selectedFile =
-    fileContentQuery.isSuccess && fileContentQuery.data.path === resolvedPath
-      ? fileContentQuery.data
-      : undefined;
-  const fileScopePending =
-    !isDbtProjectFiles && fileTreeQuery.isSuccess && graphSnapshotQuery.isPending;
-  const fileTreeErrorPresentation = fileTreeQuery.isError
-    ? resolveCodeWorkbenchErrorPresentation({
-        scope: 'file-tree',
-        error: fileTreeQuery.error,
-        copy,
-      })
-    : null;
-  const filePreviewErrorPresentation = fileContentQuery.isError
-    ? resolveCodeWorkbenchErrorPresentation({
-        scope: 'file-preview',
-        error: fileContentQuery.error,
-        copy,
-        selectedPath: resolvedPath,
-      })
-    : null;
-  const filePropertiesMessage = resolveCodeFilePropertiesMessage({
-    pending: fileContentQuery.isPending,
-    errorTitle: filePreviewErrorPresentation?.title,
-    selectedFile,
+  const files = useCodeViewFiles({
+    isProjectWorkspace,
+    fileScope,
+    initialPath,
+    fileSelectionRequest,
     copy,
   });
-  const persistPendingFileSelection = useCallback(
-    async function persistFileSelection(): Promise<void> {
-      const pendingSelection = pendingFileSelectionRef.current;
-      if (!pendingSelection) {
-        return;
-      }
-      const persisted = (await workspaceFileEditorRef.current?.flush()) ?? true;
-      if (persisted && pendingFileSelectionRef.current?.requestId === pendingSelection.requestId) {
-        pendingFileSelectionRef.current = null;
-        setSelectedPath(pendingSelection.path);
-      }
-    },
-    []
-  );
-  const requestFileSelection = useCallback(
-    async function selectCodeFile(nextPath: string | undefined): Promise<void> {
-      if (nextPath !== undefined && !hasCodeWorkspaceFilePath(scopedWorkspaceFileTree, nextPath)) {
-        return;
-      }
-      if (nextPath === selectedPath || nextPath === resolvedPath) {
-        fileSelectionRequestIdRef.current += 1;
-        pendingFileSelectionRef.current = null;
-        return;
-      }
-      pendingFileSelectionRef.current = {
-        requestId: ++fileSelectionRequestIdRef.current,
-        path: nextPath,
-      };
-      await persistPendingFileSelection();
-    },
-    [persistPendingFileSelection, resolvedPath, scopedWorkspaceFileTree, selectedPath]
-  );
-  const latestRequestFileSelectionRef = useRef(requestFileSelection);
-  useEffect(() => {
-    latestRequestFileSelectionRef.current = requestFileSelection;
-  }, [requestFileSelection]);
-  useEffect(() => {
-    if (!fileTreeQuery.isSuccess) return;
-    if (!isDbtProjectFiles && graphSnapshotQuery.isPending) return;
-    void latestRequestFileSelectionRef.current(preferredPath);
-  }, [
-    fileSelectionRequest,
-    preferredPath,
-    fileTreeQuery.isSuccess,
-    isDbtProjectFiles,
-    graphSnapshotQuery.isPending,
-  ]);
+  const {
+    workspaceFileEditorRef,
+    scopedWorkspaceFileTree,
+    fileTreeQuery,
+    fileScopePending,
+    fileTreeErrorPresentation,
+  } = files;
   useImperativeHandle(
     ref,
     () => ({ flush: async () => (await workspaceFileEditorRef.current?.flush()) ?? true }),
     []
   );
 
-  usePublishedRouteBootstrap(
-    routeBootstrapId,
-    deriveCodeRouteBootstrapPresentation(
-      {
-        isLoadingFileTree: fileTreeQuery.isPending || fileScopePending,
-        fileTreeErrorMessage: fileTreeErrorPresentation?.message ?? null,
-        hasWorkspaceFiles: hasCodeWorkspaceFiles(scopedWorkspaceFileTree),
-        isLoadingFilePreview: resolvedPath !== undefined && fileContentQuery.isPending,
-        filePreviewErrorMessage: filePreviewErrorPresentation?.message ?? null,
-      },
-      copy
-    ),
-    { enabled: publishRouteBootstrap }
-  );
+  usePublishedRouteBootstrap(routeBootstrapId, codePresentation(files, copy), {
+    enabled: publishRouteBootstrap,
+  });
 
   if (fileTreeQuery.isPending || fileScopePending) {
     return <CodeRouteLoadingStateView />;
@@ -277,6 +128,7 @@ const CodeView = forwardRef<CodeViewHandle, CodeViewProps>(function CodeView(
 
   return (
     <CodeViewWorkbench
+      files={files}
       copy={copy}
       inlineCopy={inlineCopy}
       applicationLanguage={applicationLanguage}
@@ -286,21 +138,11 @@ const CodeView = forwardRef<CodeViewHandle, CodeViewProps>(function CodeView(
       propertiesId={propertiesId}
       inspectedReference={inspectedReference}
       closeReference={closeReference}
-      selectedFile={selectedFile}
-      filePropertiesMessage={filePropertiesMessage}
       setFileHistoryHost={setFileHistoryHost}
-      fileHistoryQuery={fileHistoryQuery}
-      resolvedPath={resolvedPath}
-      scopedWorkspaceFileTree={scopedWorkspaceFileTree}
-      requestFileSelection={requestFileSelection}
       fileHistoryHost={fileHistoryHost}
-      workspaceFileEditorRef={workspaceFileEditorRef}
       setInspectedReference={setInspectedReference}
       setPropertiesOpen={setPropertiesOpen}
-      fileAuthority={fileAuthority}
-      graphOwnedPaths={graphOwnedPaths}
       reconcilePersistedFile={reconcilePersistedFile}
-      persistPendingFileSelection={persistPendingFileSelection}
       dbtProject={dbtProject}
       inspectReference={inspectReference}
     />
@@ -309,8 +151,33 @@ const CodeView = forwardRef<CodeViewHandle, CodeViewProps>(function CodeView(
 
 export default CodeView;
 
+function codePresentation(
+  {
+    scopedWorkspaceFileTree,
+    resolvedPath,
+    fileTreeQuery,
+    fileScopePending,
+    fileTreeErrorPresentation,
+    fileContentQuery,
+    filePreviewErrorPresentation,
+  }: ReturnType<typeof useCodeViewFiles>,
+  copy: ReturnType<typeof resolveCodeViewCopy>
+) {
+  return deriveCodeRouteBootstrapPresentation(
+    {
+      isLoadingFileTree: fileTreeQuery.isPending || fileScopePending,
+      fileTreeErrorMessage: fileTreeErrorPresentation?.message ?? null,
+      hasWorkspaceFiles: hasCodeWorkspaceFiles(scopedWorkspaceFileTree),
+      isLoadingFilePreview: resolvedPath !== undefined && fileContentQuery.isPending,
+      filePreviewErrorMessage: filePreviewErrorPresentation?.message ?? null,
+    },
+    copy
+  );
+}
+
 function CodeViewWorkbench(
   props: Readonly<{
+    files: ReturnType<typeof useCodeViewFiles>;
     copy: ReturnType<typeof resolveCodeViewCopy>;
     inlineCopy: ReturnType<typeof resolveCodeInlineReferenceCopy>;
     applicationLanguage: string;
@@ -320,39 +187,31 @@ function CodeViewWorkbench(
     propertiesId: string;
     inspectedReference: CodeInlineReferenceDetail | undefined;
     closeReference: () => void;
-    selectedFile: FileContent | undefined;
-    filePropertiesMessage: { text: string; error: boolean } | null;
     setFileHistoryHost: (host: HTMLDivElement | null) => void;
-    fileHistoryQuery: ReturnType<typeof useWorkspaceFileHistoryQuery>;
-    resolvedPath: string | undefined;
-    scopedWorkspaceFileTree: NonNullable<ReturnType<typeof useWorkspaceFileTreeQuery>['data']>;
-    requestFileSelection: (path: string | undefined) => Promise<void>;
     fileHistoryHost: HTMLDivElement | null;
-    workspaceFileEditorRef: RefObject<WorkspaceFileCodeEditorHandle>;
     setInspectedReference: (reference: CodeInlineReferenceDetail | undefined) => void;
     setPropertiesOpen: (value: boolean | ((current: boolean) => boolean)) => void;
-    fileAuthority: ReturnType<typeof resolveCodeFileAuthority>;
-    graphOwnedPaths: ReturnType<typeof deriveCodeGraphFilePaths>;
     reconcilePersistedFile: CodeViewProps['reconcilePersistedFile'];
-    persistPendingFileSelection: () => Promise<void>;
     dbtProject: CodeViewProps['dbtProject'];
     inspectReference: (reference: CodeInlineReferenceDetail | undefined) => void;
   }>
 ) {
   const {
+    resolvedPath,
+    scopedWorkspaceFileTree,
+    requestFileSelection,
+    workspaceFileEditorRef,
+    fileAuthority,
+    graphOwnedPaths,
+    persistPendingFileSelection,
+  } = props.files;
+  const {
     copy,
     isProjectWorkspace,
     publishRouteBootstrap,
     propertiesOpen,
-    resolvedPath,
-    scopedWorkspaceFileTree,
-    requestFileSelection,
     fileHistoryHost,
-    workspaceFileEditorRef,
-    fileAuthority,
-    graphOwnedPaths,
     reconcilePersistedFile,
-    persistPendingFileSelection,
     dbtProject,
     inspectReference,
   } = props;
@@ -412,6 +271,7 @@ function CodeViewWorkbench(
 }
 
 function CodeViewAuxiliaryPanel(props: Parameters<typeof CodeViewWorkbench>[0]) {
+  const { selectedFile, filePropertiesMessage, fileHistoryQuery, resolvedPath } = props.files;
   const {
     isProjectWorkspace,
     propertiesOpen,
@@ -420,13 +280,9 @@ function CodeViewAuxiliaryPanel(props: Parameters<typeof CodeViewWorkbench>[0]) 
     inspectedReference,
     inlineCopy,
     closeReference,
-    selectedFile,
-    filePropertiesMessage,
     applicationLanguage,
     setFileHistoryHost,
     publishRouteBootstrap,
-    resolvedPath,
-    fileHistoryQuery,
   } = props;
   return isProjectWorkspace ? (
     propertiesOpen ? (
@@ -491,71 +347,4 @@ function CodePropertiesToggle(props: Parameters<typeof CodeViewWorkbench>[0]) {
       <PanelRight aria-hidden="true" />
     </Button>
   ) : null;
-}
-
-function resolveCodeFileAuthority(
-  isDbtProjectFiles: boolean,
-  graphAuthority:
-    | NonNullable<ReturnType<typeof useWorkspaceGraphForViewQuery>['data']>['authoringAuthority']
-    | undefined
-) {
-  if (isDbtProjectFiles) return 'dbt-project-files' as const;
-  if (graphAuthority?.kind === 'resolved')
-    return graphAuthority.binding.authority.kind === 'graph-draft'
-      ? ('graph-draft' as const)
-      : ('missing' as const);
-  if (graphAuthority?.kind === 'unresolved' && graphAuthority.reason === 'mixed_authority')
-    return 'mixed' as const;
-  return 'missing' as const;
-}
-
-function resolveCodeFilePropertiesMessage({
-  pending,
-  errorTitle,
-  selectedFile,
-  copy,
-}: Readonly<{
-  pending: boolean;
-  errorTitle: string | undefined;
-  selectedFile: FileContent | undefined;
-  copy: ReturnType<typeof resolveCodeViewCopy>;
-}>) {
-  if (pending) return { text: copy.previewLoadingMessage, error: false };
-  if (errorTitle !== undefined) return { text: errorTitle, error: true };
-  return selectedFile == null ? { text: copy.previewEmptyMessage, error: false } : null;
-}
-
-function resolveCodeViewFileTree({
-  entries,
-  fileScope,
-  graph,
-}: Readonly<{
-  entries: NonNullable<ReturnType<typeof useWorkspaceFileTreeQuery>['data']>;
-  fileScope: CodeViewFileScope | undefined;
-  graph: Parameters<typeof resolveGraphScopedCodeWorkspaceFileTree>[0]['graph'];
-}>) {
-  if (fileScope?.kind === 'dbt-project-files')
-    return resolveProjectRootScopedCodeWorkspaceFileTree(entries, fileScope.projectRoot);
-  if (fileScope?.kind === 'workspace-files') return entries;
-  return resolveGraphScopedCodeWorkspaceFileTree({ entries, graph });
-}
-
-function resolveCodeViewPath({
-  entries,
-  selectedPath,
-  fileScope,
-  preferredPath,
-}: Readonly<{
-  entries: Parameters<typeof hasCodeWorkspaceFilePath>[0];
-  selectedPath: string | undefined;
-  fileScope: CodeViewFileScope | undefined;
-  preferredPath: string | undefined;
-}>) {
-  if (hasCodeWorkspaceFilePath(entries, selectedPath)) return selectedPath;
-  if (fileScope?.kind === 'dbt-project-files')
-    return resolveInitialDbtProjectFilePath(entries, {
-      projectRoot: fileScope.projectRoot,
-      preferredPath,
-    });
-  return resolveInitialCodeFilePath(entries);
 }

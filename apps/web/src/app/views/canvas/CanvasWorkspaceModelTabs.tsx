@@ -1,5 +1,13 @@
 /** Prepare workspace tab identity, localized copy and navigation callbacks. */
-import { useLayoutEffect, useRef, type DragEvent, type FocusEvent, type MouseEvent } from 'react';
+import { DocumentForeground, WorkbenchActivation } from '../../components/shell/workbenchContext';
+import {
+  useContext,
+  useLayoutEffect,
+  useRef,
+  type DragEvent,
+  type FocusEvent,
+  type MouseEvent,
+} from 'react';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
 import { CanvasWorkspaceModelTabsTemplate } from './CanvasWorkspaceModelTabs.templates';
 import { resolveCanvasSemanticEditorCopy } from './canvasSemanticEditorCopy';
@@ -8,8 +16,8 @@ import type {
   CanvasModelTabListContribution,
   CanvasWorkspaceMenuContribution,
 } from './canvasWorkspaceMenuContributionStore';
-import { canvasModelWorkspaceTabIds, canvasWorkspaceTabs } from './canvasWorkspaceTabs';
-import { resolveCodeViewCopy } from '../code/codeViewCopy';
+import { canvasModelWorkspaceTabIds } from './canvasWorkspaceTabs';
+import { useCanvasFileTabs } from './useCanvasFileTabs';
 import { resolveCanvasViewCopy } from './canvasCopyCatalog';
 import { CANVAS_MODEL_COMPOSITION_DRAG_MIME_TYPE } from './canvasNodeDropPayload';
 import { useCanvasDocumentTabs, type CanvasDocumentNavigation } from './useCanvasDocumentTabs';
@@ -31,7 +39,7 @@ export function CanvasWorkspaceModelTabs({
 }>): JSX.Element {
   const language = useApplicationLanguageStore((state) => state.language);
   const copy = resolveCanvasSemanticEditorCopy(language);
-  const codeTitle = resolveCodeViewCopy(language).title;
+
   const models = modelTabs ?? (tab == null ? [] : [tab]);
   const closeLabel = resolveCanvasViewCopy(language).nodeWorkbenchCloseLabel;
   const documents = useCanvasDocumentTabs(
@@ -44,26 +52,10 @@ export function CanvasWorkspaceModelTabs({
       }),
     closeLabel
   );
+  const files = useCanvasFileTabs(codeTab, closeLabel, language);
   const tabs = [
     ...documents.tabs,
-    ...(codeTab == null
-      ? []
-      : [
-          {
-            key: 'code',
-            kind: 'code' as const,
-            ...canvasWorkspaceTabs.code,
-            label: codeTitle,
-            select: codeTab.onSelect,
-            close:
-              codeTab.onClose == null
-                ? undefined
-                : {
-                    label: `${closeLabel}: ${codeTitle}`,
-                    action: codeTab.onClose,
-                  },
-          },
-        ]),
+    ...files.tabs,
     ...models.map((item) => ({
       key: `model:${item.nodeId}`,
       kind: 'model' as const,
@@ -78,13 +70,16 @@ export function CanvasWorkspaceModelTabs({
   ];
   const activeKey =
     codeTab?.active === true
-      ? 'code'
+      ? files.active
       : tab?.active === true
         ? `model:${tab.nodeId}`
         : documents.activeKey;
   const stripRef = useRef<HTMLDivElement>(null);
   const pointerFocus = useRef(false);
-  const selectTab = (key: string) => tabs.find((item) => item.key === key)?.select?.();
+  const activate = useContext(WorkbenchActivation);
+  const foreground = useContext(DocumentForeground);
+  const selectTab = (key: string) =>
+    activate('canvas', tabs.find((item) => item.key === key)?.select);
   const revealModelDropTarget = (event: DragEvent<HTMLButtonElement>, key: string): void => {
     if (activeKey !== documents.activeKey) return;
     if (!event.dataTransfer.types.includes(CANVAS_MODEL_COMPOSITION_DRAG_MIME_TYPE)) return;
@@ -95,8 +90,9 @@ export function CanvasWorkspaceModelTabs({
       event.preventDefault();
       return;
     }
-    if (key !== 'code' && key === activeKey) selectTab(key);
+    if (key !== files.active && key === activeKey) selectTab(key);
   };
+  const isSelectedFile = (key: string) => foreground && key === files.active && codeTab?.active;
   const activatePointerTab = (event: MouseEvent<HTMLButtonElement>, key: string) => {
     if (event.button !== 0 || event.ctrlKey) return;
     event.preventDefault();
@@ -106,7 +102,8 @@ export function CanvasWorkspaceModelTabs({
     } finally {
       pointerFocus.current = false;
     }
-    if (key !== 'code' || key !== activeKey) selectTab(key);
+    if (isSelectedFile(key)) return;
+    selectTab(key);
   };
   useLayoutEffect(() => {
     const strip = stripRef.current;
@@ -122,16 +119,20 @@ export function CanvasWorkspaceModelTabs({
           : Math.max(0, selectedFrame.right - frame.right);
       if (offset !== 0) strip.scrollLeft += offset;
     };
+    if (foreground)
+      strip
+        .querySelector('[role="tab"][aria-selected="true"]')
+        ?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
     revealSelected();
     const observer =
       typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(revealSelected);
     observer?.observe(strip);
     return () => observer?.disconnect();
-  }, [activeKey, tabs.length]);
+  }, [activeKey, tabs.length, foreground]);
   return (
     <CanvasWorkspaceModelTabsTemplate
       tabs={tabs}
-      activeKey={activeKey}
+      activeKey={foreground ? activeKey : ''}
       copy={copy}
       stripRef={stripRef}
       onSelect={selectTab}

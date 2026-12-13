@@ -183,6 +183,10 @@ export function useSqlWorksheet(args: WorksheetArgs) {
     canViewHistory: args.canViewHistory,
     tooLong,
     referenceConnectionMismatch,
+    acceptDraft(draft: SqlWorksheetDraftFields): void {
+      requests.stop();
+      dispatch({ type: 'transfer', draft });
+    },
     setSql(sql: string): void {
       if (state.pending?.kind === 'restore') requests.stop();
       dispatch({ type: 'text', sql });

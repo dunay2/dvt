@@ -7,6 +7,7 @@
  * @consequence Main and semantic views share interaction without sharing domain commands.
  * @version 1.0.0
  */
+import { DocumentForeground } from '../../../components/shell/workbenchContext';
 import { WorkbenchDocumentVisibility } from '../../../components/workbench/WorkbenchDocumentVisibility';
 import {
   useContext,
@@ -96,8 +97,13 @@ export function CanvasExplorer({
     if (!event.repeat) toggle(key);
   };
   const foreground = useContext(WorkbenchDocumentVisibility);
+  const admitted = useContext(DocumentForeground);
   const browsing =
-    expanded && foreground && activityRail?.codeVisible !== true && workspaceTask == null;
+    expanded &&
+    foreground &&
+    admitted &&
+    activityRail?.codeVisible !== true &&
+    workspaceTask == null;
   const catalogue = typeof elements === 'function' ? elements(browsing) : elements;
   return (
     <CanvasExplorerTemplate

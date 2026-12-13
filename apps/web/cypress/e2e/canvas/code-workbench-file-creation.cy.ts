@@ -232,6 +232,25 @@ function stubCreateOnlyExplorerFiles({
   return writes;
 }
 
+function switchProjectFileTabs(writes: readonly string[]): void {
+  const files = '[data-slot="workbench-document-strip"] [data-slot="canvas-code-main-tab"]';
+  cy.contains(files, 'models/new.sql').click();
+  cy.get('[data-slot="workspace-file-code-editor"]').should(
+    'have.attr',
+    'data-file-path',
+    'models/new.sql'
+  );
+  cy.contains(files, 'models/imported.sql').click();
+  cy.contains(files, 'models/imported.sql').should('have.attr', 'aria-selected', 'true');
+  cy.get(files).filter(':contains("models/imported.sql")').should('have.length', 1);
+  cy.press(Cypress.Keyboard.Keys.DELETE);
+  cy.contains(files, 'models/imported.sql').should('not.exist');
+  cy.contains(files, 'models/new.sql').should('have.attr', 'aria-selected', 'true');
+  cy.then(() => {
+    expect(writes).to.have.length(2);
+  });
+}
+
 it('creates and imports files with compact keyboard-accessible Explorer actions', () => {
   const { file, project } = contextFixture('select 1 as id');
   const importedContent = '\uFEFFselect 84 as id';
@@ -292,4 +311,5 @@ it('creates and imports files with compact keyboard-accessible Explorer actions'
     expect(getE2eApiCalls('/runs', 'POST')).to.have.length(0);
   });
   cy.screenshot('explorer-file-actions');
+  switchProjectFileTabs(writes);
 });

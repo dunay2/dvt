@@ -1,0 +1,192 @@
+/** Coordinate admitted document routes while leaving document state and commands with each editor. */
+import {
+  useContext,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react';
+import { createPortal } from 'react-dom';
+import { useLocation, useNavigate } from 'react-router';
+import { Columns2 } from 'lucide-react';
+import { useSessionContext } from '../../services/AppServicesContext';
+import { useAuthorizationStore } from '../../stores/authorizationStore';
+import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
+import { ProjectFileTabsProvider } from '../../views/code/ProjectFileTabs';
+import { CanvasWorkspaceTopBarIdentity } from '../../views/canvas/CanvasWorkspaceTopBarIdentity';
+import { isCanvasModelRouteEntry } from '../../views/canvas/CanvasCodeRouteEntry';
+import { Button } from '../ui/button';
+import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from '../ui/resizable';
+import { WorkbenchHeader } from './WorkbenchHeader';
+import {
+  DocumentForeground,
+  SqlTabHost,
+  WorkbenchActivation,
+  type DocumentFamily,
+  type ActivateDocument,
+} from './workbenchContext';
+import { minimumPane, workbenchLayoutKey } from './workbenchLayout';
+import { useWorkbenchLayout } from './useWorkbenchLayout';
+import { workbenchCopy } from './workbenchCopy';
+import styles from './WorkbenchDocuments.module.css';
+
+type Documents = Readonly<Record<DocumentFamily, ReactNode> & { active: DocumentFamily }>;
+
+export function WorkbenchDocuments(props: Documents): JSX.Element {
+  const session = useSessionContext();
+  const scope = useSyncExternalStore(
+    session.subscribeWorkspaceScope,
+    session.getWorkspaceScopeSnapshot,
+    session.getWorkspaceScopeSnapshot
+  );
+  const { principalId, userPermissions } = useAuthorizationStore();
+  const identity = [
+    principalId,
+    scope.tenantId,
+    scope.projectId,
+    scope.environmentId,
+    scope.targetAdapter,
+  ];
+  const storageKey = userPermissions.canExecuteSql ? workbenchLayoutKey(identity) : null;
+  const key = JSON.stringify([
+    ...identity,
+    userPermissions.canExecuteSql,
+    userPermissions.canViewSqlHistory,
+    userPermissions.canBrowseFiles,
+    userPermissions.canPersistGraphDraft,
+  ]);
+  return <DocumentFrame key={key} {...props} storageKey={storageKey} />;
+}
+
+function useDocumentActivation(active: DocumentFamily): ActivateDocument {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const pending = useRef<{ select: () => void; from: string } | null>(null);
+  useLayoutEffect(() => {
+    const request = pending.current;
+    pending.current = null;
+    if (request && location.state?.documentFrom === request.from) request.select();
+  }, [location]);
+  return (family, select) => {
+    if (active === family) return select?.();
+    pending.current = select ? { select, from: location.key } : null;
+    void navigate('/' + family, { state: { documentFrom: location.key } });
+  };
+}
+
+function EditorPane({
+  family,
+  foreground,
+  visible,
+  size,
+  children,
+}: Readonly<{
+  family: DocumentFamily;
+  foreground: boolean;
+  visible: boolean;
+  size: number;
+  children: ReactNode;
+}>): JSX.Element {
+  const [opened, setOpened] = useState(visible);
+  useLayoutEffect(() => {
+    if (visible) setOpened(true);
+  }, [visible]);
+  return (
+    <ResizablePanel
+      id={'workbench-' + family}
+      order={family === 'canvas' ? 1 : 2}
+      minSize={minimumPane}
+      defaultSize={size}
+      className={styles.pane}
+      style={{ display: visible ? 'flex' : 'none' }}
+      data-document={family}
+    >
+      <DocumentForeground.Provider value={foreground}>
+        {visible || opened ? children : null}
+      </DocumentForeground.Provider>
+    </ResizablePanel>
+  );
+}
+
+function DocumentFrame({
+  active,
+  canvas,
+  sql,
+  storageKey,
+}: Documents & { storageKey: string | null }): JSX.Element {
+  const layout = useWorkbenchLayout(storageKey);
+  const header = useContext(WorkbenchHeader);
+  const [sqlHost, setSqlHost] = useState<HTMLDivElement | null>(null);
+  const location = useLocation();
+  const activate = useDocumentActivation(active);
+  const copy = workbenchCopy[useApplicationLanguageStore((state) => state.language)];
+  const label = layout.split ? copy.single : copy.compare;
+  const isCanvas = active === 'canvas';
+  return (
+    <ProjectFileTabsProvider>
+      <WorkbenchActivation.Provider value={activate}>
+        {header &&
+          createPortal(
+            <>
+              <div className={styles.tabs}>
+                <DocumentForeground.Provider value={isCanvas}>
+                  <CanvasWorkspaceTopBarIdentity
+                    modelEntryPending={isCanvasModelRouteEntry(location.state)}
+                  />
+                </DocumentForeground.Provider>
+                <div ref={setSqlHost} data-background={isCanvas && !layout.split} />
+              </div>
+              {layout.canSplit && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className={styles.compare}
+                  data-slot="workbench-compare"
+                  aria-label={label}
+                  title={label}
+                  aria-pressed={layout.split}
+                  onClick={layout.toggle}
+                >
+                  <Columns2 aria-hidden="true" />
+                </Button>
+              )}
+            </>,
+            header
+          )}
+        <div
+          ref={layout.host}
+          className={styles.host}
+          data-slot="workbench-documents"
+          data-split={layout.split}
+        >
+          <ResizablePanelGroup direction="horizontal" onLayout={layout.resize}>
+            <EditorPane
+              family="canvas"
+              foreground={isCanvas}
+              visible={isCanvas || layout.split}
+              size={layout.left}
+            >
+              {canvas}
+            </EditorPane>
+            <ResizableHandle
+              id="workbench-divider"
+              aria-label={copy.divider}
+              disabled={!layout.split}
+              style={{ display: layout.split ? 'flex' : 'none' }}
+              withHandle
+            />
+            <EditorPane
+              family="sql"
+              foreground={!isCanvas}
+              visible={!isCanvas || layout.split}
+              size={100 - layout.left}
+            >
+              <SqlTabHost.Provider value={sqlHost}>{sql}</SqlTabHost.Provider>
+            </EditorPane>
+          </ResizablePanelGroup>
+        </div>
+      </WorkbenchActivation.Provider>
+    </ProjectFileTabsProvider>
+  );
+}

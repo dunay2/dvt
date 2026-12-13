@@ -1,0 +1,44 @@
+.strip:not([hidden]),
+.tabs {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  align-self: stretch;
+  flex: 1;
+  gap: var(--spacing);
+}
+.tabs {
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.tabs > * {
+  flex-shrink: 0;
+}
+.tabs [data-background='true'] [role='tab'][data-state='active'] {
+  color: var(--muted-foreground);
+  background: transparent;
+  box-shadow: none;
+  border-color: transparent;
+}
+.host {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  overflow: hidden;
+}
+.pane {
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+}
+.compare {
+  flex: none;
+  height: calc(var(--spacing) * 7);
+  width: calc(var(--spacing) * 7);
+}
+.compare[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}

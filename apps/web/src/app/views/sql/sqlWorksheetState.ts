@@ -34,6 +34,7 @@ export type SqlWorksheetEvent =
   | Readonly<{ type: 'text'; sql: string }>
   | Readonly<{ type: 'connection'; id: string | null }>
   | Readonly<{ type: 'limit'; value: number }>
+  | Readonly<{ type: 'transfer'; draft: SqlWorksheetDraftFields }>
   | Readonly<{ type: 'inserted'; sql: string; insertion: SqlWorksheetInsertion }>
   | Readonly<{ type: 'request-start'; id: number; kind: 'execute' | 'restore' }>
   | Readonly<{ type: 'request-stop' }>
@@ -126,6 +127,8 @@ export function reduceSqlWorksheetState(
   event: SqlWorksheetEvent
 ): SqlWorksheetState {
   switch (event.type) {
+    case 'transfer':
+      return createSqlWorksheetState(event.draft);
     case 'text':
       return editSqlWorksheetBuffer(
         state,
@@ -148,6 +151,16 @@ export function reduceSqlWorksheetState(
         ...retainSqlWorksheetInsertions(event.sql, state.insertions),
         event.insertion,
       ]);
+    default:
+      return reduceRequest(state, event);
+  }
+}
+
+function reduceRequest(
+  state: SqlWorksheetState,
+  event: Extract<SqlWorksheetEvent, { type: `request-${string}` }>
+): SqlWorksheetState {
+  switch (event.type) {
     case 'request-start':
       return {
         ...state,

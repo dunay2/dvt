@@ -649,10 +649,13 @@ describe('Shell layout contract', () => {
     cy.get('#shell-canvas-navigation').click();
     cy.get(main).should('have.attr', 'inert');
     cy.get('@originalEditor').should('be.visible');
-    cy.get(viewport).should('not.exist');
+    cy.get('@originalCanvas').should('not.be.visible');
     assertRetained();
     releaseSession();
-    cy.get(viewport).should('be.visible');
+    cy.get('@originalCanvas').should('be.visible');
+    cy.get('@originalEditor').should('not.be.visible');
+    cy.get('[data-slot="workbench-document-strip"] [role="tab"]').contains(/SQL/).click();
+    cy.get('@originalEditor').should('be.visible');
     cy.get(main).should('not.have.attr', 'aria-busy');
     assertRetained();
   });
