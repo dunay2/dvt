@@ -1,7 +1,7 @@
 /** One creation control for the shared strip. Editors own validation and authoring. */
 import { CanvasHumanNameV1Schema } from '@dvt/contracts';
 import { Plus, PanelsTopLeft, Box, CodeXml } from 'lucide-react';
-import { useContext, useRef, useState, useLayoutEffect } from 'react';
+import { useContext, useRef, useState, useLayoutEffect, useSyncExternalStore } from 'react';
 import { toast } from 'sonner';
 import { WorkbenchActivation, type DocumentFamily } from './workbenchContext';
 import { Button } from '../ui/button';
@@ -10,23 +10,37 @@ import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover';
 import { useAuthorizationStore } from '../../stores/authorizationStore';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
 import { useCanvasWorkspaceMenuContributionStore } from '../../views/canvas/canvasWorkspaceMenuContributionStore';
+import {
+  getCanvasDraftPresentationState,
+  subscribeCanvasDraftPresentationState,
+} from '../../views/canvas/canvasDraftPresentationStore';
 import { workbenchCopy } from './workbenchCopy';
 import styles from './WorkbenchNewDocument.module.css';
 
 type Props = Readonly<{ active: DocumentFamily; onNewSheet: () => void }>;
 
+function isCanvasPending() {
+  return getCanvasDraftPresentationState().routeReadiness.status === 'pending';
+}
+
 function useModelCatalogue(active: DocumentFamily, unavailable: string) {
+  const pending = useSyncExternalStore(
+    subscribeCanvasDraftPresentationState,
+    isCanvasPending,
+    isCanvasPending
+  );
   const trigger = useRef<HTMLButtonElement>(null);
   const [requested, request] = useState(false);
   const creation = useCanvasWorkspaceMenuContributionStore((state) => state.creation);
   useLayoutEffect(() => {
     if (!requested) return;
     if (active !== 'canvas') return request(false);
-    if (!creation) return;
+    // A viewport can register before the draft supplies the writable node kinds.
+    if (pending) return;
     request(false);
-    if (!creation.addModel || !trigger.current) return void toast.error(unavailable);
+    if (!creation?.addModel || !trigger.current) return void toast.error(unavailable);
     creation.addModel(trigger.current);
-  }, [active, requested, creation, unavailable]);
+  }, [active, requested, pending, creation, unavailable]);
   function open() {
     useCanvasWorkspaceMenuContributionStore.getState().modelBrowser?.onCanvas();
     request(true);
