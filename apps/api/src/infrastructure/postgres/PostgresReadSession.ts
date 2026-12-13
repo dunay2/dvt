@@ -78,6 +78,7 @@ export async function withPostgresReadSession<T>(
     await postgresReadOperation(() =>
       client.query(
         `SET LOCAL statement_timeout = '${Math.min(timeoutMs, 5000)}ms';
+       SET LOCAL DateStyle = 'ISO, YMD';
        SET LOCAL lock_timeout = '${Math.min(timeoutMs, 5000)}ms';
        SET LOCAL idle_in_transaction_session_timeout = '${timeoutMs}ms'`
       )

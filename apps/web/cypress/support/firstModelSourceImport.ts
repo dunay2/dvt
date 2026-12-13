@@ -70,12 +70,12 @@ const source: WorkspaceGraphAuthoringNode = {
   },
 };
 
-export function stubSourceCatalogue(): WorkspaceGraphAuthoringNode {
+export function stubSourceCatalogue(columnCount = columns.length): WorkspaceGraphAuthoringNode {
   const object: RelationalSourceObject = {
     objectId,
     displayName: locator.name,
     locator,
-    columns,
+    columns: columns.slice(0, columnCount),
     metricEvidence: {
       observedAt: '2026-12-11T00:00:00.000Z',
       observationScope: { kind: 'snapshot' },

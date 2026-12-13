@@ -21,7 +21,8 @@ import type {
   SourceRebindOutcome,
 } from '../../../ports/warehouseSourceRebind';
 import type { BindingCopy } from './sourceBindingCopy';
-import type { BindingTarget } from './SourceBindingProvider';
+import type { BindingTarget } from './sourceBindingIndex';
+import { BindingImpact, bindingImpact } from './BindingImpact';
 import { BindingSelectors } from './BindingSelectors';
 
 type Props = Readonly<{
@@ -93,15 +94,44 @@ function useBindingSubmit({ rebind, accept, copy, revision, target, close }: Pro
   };
 }
 
-export function SourceBindingDialog(props: Props) {
-  const { copy, target, close } = props;
-  const command = useBindingSubmit(props);
+function useTargetChoice(command: ReturnType<typeof useBindingSubmit>, target: BindingTarget) {
   const connections = useWarehouseConnectionsQuery(useWarehouseSourceImportPort());
   const [connectionId, setConnection] = useState('');
   const [objectId, setObject] = useState('');
   const connection = connections.data?.find((item) => item.id === connectionId) ?? null;
   const catalogue = useWarehouseCatalogue(command.scope, connection, true);
-  const allowed = !!connection && isChange(catalogue, target, connectionId, objectId);
+  const selected = catalogue.objectItems.find(
+    (item) => item.objectId === objectId && item.locator.kind === 'relation'
+  );
+  const impact = selected ? bindingImpact(target.columns, selected.columns) : null;
+  const changed = connectionId !== target.connectionId || objectId !== target.sourceObjectId;
+  const allowed =
+    command.retry !== null || (!!connection && changed && impact?.compatible === true);
+  return {
+    connections,
+    connectionId,
+    objectId,
+    catalogue,
+    impact,
+    allowed,
+    setConnection,
+    setObject,
+  };
+}
+
+export function SourceBindingDialog(props: Props) {
+  const { copy, target, close } = props;
+  const command = useBindingSubmit(props);
+  const {
+    connections,
+    connectionId,
+    objectId,
+    catalogue,
+    impact,
+    allowed,
+    setConnection,
+    setObject,
+  } = useTargetChoice(command, target);
   const confirm = () =>
     void command.submit(
       command.retry ?? {
@@ -132,6 +162,7 @@ export function SourceBindingDialog(props: Props) {
             chooseObject={setObject}
           />
         </fieldset>
+        {impact && <BindingImpact {...{ impact, copy }} consumers={target.consumers} />}
         {command.error && (
           <p role="alert" className="text-sm text-(--status-danger)">
             {copy[command.error]}
@@ -148,19 +179,6 @@ export function SourceBindingDialog(props: Props) {
       </DialogContent>
     </Dialog>
   );
-}
-
-function isChange(
-  catalogue: ReturnType<typeof useWarehouseCatalogue>,
-  target: BindingTarget,
-  connectionId: string,
-  objectId: string
-) {
-  const candidate = catalogue.objectItems.find(
-    (item) => item.objectId === objectId && item.locator.kind === 'relation'
-  );
-  const unchanged = connectionId === target.connectionId && objectId === target.sourceObjectId;
-  return candidate != null && !unchanged;
 }
 
 function confirmLabel(copy: BindingCopy, command: ReturnType<typeof useBindingSubmit>) {

@@ -8,10 +8,21 @@ import type {
 } from '@dvt/contracts';
 
 export type LocalDataFailure =
-  'denied' | 'not-found' | 'budget' | 'stale' | 'capture-failed' | 'unavailable';
+  | 'relation'
+  | 'schema'
+  | 'values'
+  | 'denied'
+  | 'not-found'
+  | 'budget'
+  | 'stale'
+  | 'capture-failed'
+  | 'unavailable';
 
 export class LocalDataQueryError extends Error {
-  constructor(readonly reason: LocalDataFailure) {
+  constructor(
+    readonly reason: LocalDataFailure,
+    readonly column?: string
+  ) {
     super(reason);
     this.name = 'LocalDataQueryError';
   }

@@ -24,10 +24,15 @@ type CaptureFailure =
   | 'CAPTURE_BUDGET'
   | 'CAPTURE_TIMEOUT'
   | 'INVALID_BATCH'
+  | 'UNSUPPORTED_SOURCE'
+  | 'UNSUPPORTED_SCHEMA'
   | 'INVALID_EVIDENCE';
 
 export class LocalDataCaptureError extends Error {
-  public constructor(readonly code: CaptureFailure) {
+  public constructor(
+    readonly code: CaptureFailure,
+    readonly diagnostic?: Readonly<{ column: string | undefined }>
+  ) {
     super(`LOCAL capture rejected: ${code}`);
     this.name = 'LocalDataCaptureError';
   }

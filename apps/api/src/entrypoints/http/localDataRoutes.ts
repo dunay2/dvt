@@ -138,7 +138,8 @@ function respondWithLocalDataError(reply: FastifyReply, error: unknown): void {
   if (error instanceof LocalDataReadError || error instanceof LocalDataCaptureError) {
     const status =
       error.code === 'INVALID_INPUT' ? HTTP_ERROR_TYPE.badRequest : HTTP_ERROR_TYPE.unprocessable;
-    return rejectLocalData(reply, status, `local_data_${error.code.toLowerCase()}`);
+    const column = error instanceof LocalDataCaptureError ? error.diagnostic?.column : undefined;
+    return rejectLocalData(reply, status, `local_data_${error.code.toLowerCase()}`, column);
   }
   return rejectLocalData(reply, HTTP_ERROR_TYPE.serviceUnavailable, 'local_data_unavailable');
 }
@@ -146,7 +147,11 @@ function respondWithLocalDataError(reply: FastifyReply, error: unknown): void {
 function rejectLocalData(
   reply: FastifyReply,
   type: Parameters<typeof createHttpErrorResponse>[0]['type'],
-  reason: string
+  reason: string,
+  column?: string
 ): void {
-  sendHttpResponse(reply, createHttpErrorResponse({ type, reason }));
+  sendHttpResponse(
+    reply,
+    createHttpErrorResponse({ type, reason, ...(column ? { target: column } : {}) })
+  );
 }

@@ -102,7 +102,11 @@ The protected runtime binds the current authorizer, warehouse catalog, credentia
 resolver and its single DuckDbLocalDataRuntime through buildLocalDataCaptureRuntime.
 Disabled LOCAL exposes no capability. Configured LOCAL exposes ICaptureLocalDataset
 and row-free ILocalDataGenerationReader. Native handles, SQL and paths stay inside
-infrastructure. There is no HTTP trigger, LOCAL Preview or analytical execution.
+infrastructure. Protected HTTP endpoints expose capture, receipts, the catalog
+and exact-generation pages. A rejected column type returns HTTP 422 with
+`local_data_unsupported_schema` and the first incompatible column name as the
+error target when available. Diagnostics exclude SQL, cell values and provider
+errors.
 
 Capture receives an explicit principal, request ID and workspace scope. Its lease
 requires current capture and source-view permission before lookup, during bounded
@@ -148,10 +152,14 @@ the capture before retrying instead of claiming rollback.
 
 ### Admitted profile and limits
 
-PostgreSQL OIDs 20, 16, 25 and 1043 map to signed native BIGINT, BOOLEAN and
-VARCHAR; NULL obeys nullability. Other types reject before acquisition. This
-does not prove DECIMAL, timestamp, int2/int4 or array fidelity. Ordinals preserve
-duplicate logical column names. Text must be valid UTF-8.
+PostgreSQL int4 and int8 map losslessly to BIGINT after checking their signed
+ranges. Boolean maps to BOOLEAN and text and varchar map to VARCHAR. Finite
+ISO dates in years 0001 through 9999 map to DATE. Fixed numeric(p,s) maps
+to DECIMAL(p,s) for 1 <= p <= 38 and 0 <= s <= p. Date and decimal cells
+use canonical text for logical byte accounting and transport, with no floating
+point conversion. Unbounded numeric, unsupported types and exceptional values
+reject the capture before publication. Nullability and ordinal order are preserved.
+Only ordinary tables without inheritance are eligible. Views remain LIVE.
 
 The protected composition caps captures at 100000 rows / 16 MiB logical bytes,
 1024 rows per pull and 60000 ms. Each batch is capped at 1 MiB / 32 columns.

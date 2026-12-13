@@ -84,7 +84,7 @@ function LocalDataWorkbench({
           </Button>
         </div>
       )}
-      {capture.error ? <LocalDataError copy={copy} error={capture.error} /> : null}
+      <CaptureFailure copy={copy} capture={capture} hasSelection={selection !== null} />
       {heads.isSuccess &&
         (selection === null ? (
           <p className={styles.message}>{heads.data.length === 0 ? copy.empty : copy.select}</p>
@@ -102,6 +102,37 @@ function LocalDataWorkbench({
   );
 }
 
+function CaptureFailure({
+  copy,
+  capture,
+  hasSelection,
+}: Readonly<{
+  copy: LocalDataCopy;
+  capture: ReturnType<typeof useLocalDataCapture>;
+  hasSelection: boolean;
+}>) {
+  const { attempt, error } = capture;
+  if (!attempt || !error) return null;
+  const absent =
+    error instanceof LocalDataQueryError &&
+    error.reason === 'not-found' &&
+    capture.recover !== null;
+  return (
+    <div className={styles.recovery}>
+      <strong>
+        {copy.attempt} · {sourceLabel(attempt.sourceRef.sourceObjectId)} ·{' '}
+        {attempt.captureId.slice(-8)}
+      </strong>
+      {absent ? (
+        <span role="alert">{copy.unconfirmed}</span>
+      ) : (
+        <LocalDataError copy={copy} error={error} />
+      )}
+      {hasSelection && <span>{copy.lastCopy}</span>}
+    </div>
+  );
+}
+
 function LocalDataHeader({
   heads,
   copy,
@@ -115,8 +146,8 @@ function LocalDataHeader({
   select: (selection: Selection | null) => void;
   capture: ReturnType<typeof useLocalDataCapture>;
 }>): JSX.Element {
-  const selectedId = selection?.localDatasetId;
-  const current = heads?.find((head) => head.localDatasetId === selectedId);
+  const selectedId = selection?.generationId;
+  const current = heads?.find((head) => head.generationId === selectedId);
   return (
     <header className={styles.header}>
       <DuckDbIcon aria-hidden="true" width={18} height={18} />
@@ -128,13 +159,13 @@ function LocalDataHeader({
           value={selectedId ?? ''}
           disabled={capture.busy}
           onChange={(event) => {
-            const chosen = heads?.find((head) => head.localDatasetId === event.currentTarget.value);
+            const chosen = heads?.find((head) => head.generationId === event.currentTarget.value);
             select(chosen === undefined ? null : toSelection(chosen));
           }}
         >
           <option value="">{copy.datasets}</option>
           {heads?.map((head) => (
-            <option key={head.localDatasetId} value={head.localDatasetId}>
+            <option key={head.localDatasetId} value={head.generationId}>
               {savedDatasetLabel(head, copy)}
             </option>
           ))}
@@ -189,7 +220,7 @@ function savedDatasetLabel(head: LocalDataGenerationManifestV1, copy: LocalDataC
   const { sourceRef } = head.request;
   const title = sourceLabel(sourceRef.sourceObjectId);
   const coverage = head.coverage.kind === 'full' ? copy.full : copy.sample;
-  return `${title} · ${coverage} · ${head.rowCount} ${copy.rows} · ${sourceRef.connectionRef.connectionId}`;
+  return `${title} · ${coverage} · ${head.rowCount} ${copy.rows} · ${sourceRef.connectionRef.connectionId} · ${head.generationId.slice(-8)}`;
 }
 
 function sourceLabel(id: string): string {

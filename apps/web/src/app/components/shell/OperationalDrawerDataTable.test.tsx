@@ -286,6 +286,23 @@ describe('OperationalDrawerDataTable', () => {
     expect(summary?.textContent).toBe('4 filas · 2 columnas');
   });
 
+  it('keeps the active condition removable after hiding its column', async () => {
+    renderTable();
+    await act(() => fireEvent.click(getByRole(container, 'button', { name: 'Filter customer' })));
+    const input = getByRole(document.body, 'searchbox', { name: 'Filter customer' });
+    await act(() => fireEvent.change(input, { target: { value: 'alpha' } }));
+    await act(() => fireEvent.keyDown(input, { key: 'Escape' }));
+    await act(() =>
+      fireEvent.click(getByRole(container, 'button', { name: 'Show or hide columns' }))
+    );
+    await act(() => fireEvent.click(getByRole(document.body, 'button', { name: 'Show customer' })));
+    expect(visibleRows()).toHaveLength(2);
+    await act(() =>
+      fireEvent.click(getByRole(container, 'button', { name: 'Remove filter customer · alpha' }))
+    );
+    expect(visibleRows()).toHaveLength(4);
+  });
+
   it('combines one column filter with loaded-row search and clears the column independently', async () => {
     renderTable();
     const funnel = getByRole(container, 'button', { name: 'Filter customer' });

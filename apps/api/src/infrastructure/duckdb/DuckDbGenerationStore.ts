@@ -49,6 +49,7 @@ import {
 } from './duckDbGenerationProfile.js';
 import { publishGeneration, reserveGenerationSlot } from './duckDbGenerationPublication.js';
 import { validateGenerationRelationSchema } from './duckDbGenerationRelation.js';
+import { generationChunk } from './duckDbGenerationValues.js';
 import type { DuckDbLocalDataRuntime } from './DuckDbLocalDataRuntime.js';
 
 type BeginInput = Readonly<{
@@ -155,15 +156,7 @@ export class DuckDbGenerationStore {
       // Appenders may cast values: reject physical schema drift before any native write.
       await validateGenerationRelationSchema(c, stage);
       this.checkAbort();
-      const { DuckDBDataChunk, BIGINT, BOOLEAN, VARCHAR } = await import('@duckdb/node-api');
-      const types = stage.request.schema.columns.map((column) => {
-        if (column.localType === 'BIGINT') return BIGINT;
-        if (column.localType === 'BOOLEAN') return BOOLEAN;
-        if (column.localType === 'VARCHAR') return VARCHAR;
-        throw new DuckDbGenerationError('UNSUPPORTED_SCHEMA');
-      });
-      const chunk = DuckDBDataChunk.create(types);
-      chunk.setRows(batch.rows);
+      const chunk = await generationChunk(stage.request.schema.columns, batch.rows);
       const appender = await c.createAppender(stage.key, 'dvt_store');
       try {
         this.checkAbort();

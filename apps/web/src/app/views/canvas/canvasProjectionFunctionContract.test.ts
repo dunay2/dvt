@@ -5,7 +5,7 @@ import {
   type Expression_ScalarFunction,
   type ProjectRel,
 } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
-import { encodeDvtSubstraitPlanV1 } from '@dvt/contracts/substrait';
+import { encodeDvtSubstraitPlanV1 } from '@dvt/contracts';
 import {
   applyDvtSubstraitProjectionFunction,
   createDvtSubstraitProjectionDraft,

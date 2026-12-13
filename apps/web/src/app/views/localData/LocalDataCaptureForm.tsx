@@ -2,7 +2,12 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Search } from 'lucide-react';
-import type { ConnectedSourceRef, LocalDataAcquisitionPolicyV1 } from '@dvt/contracts';
+import { captureChoice, submittedSearch } from './localDataChoice';
+import type {
+  SourceObject,
+  ConnectedSourceRef,
+  LocalDataAcquisitionPolicyV1,
+} from '@dvt/contracts';
 
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
@@ -103,23 +108,31 @@ function LocalDataTablePicker({
           placeholder={copy.sourceName}
           value={search}
           disabled={busy}
-          onChange={(event) => setSearch(event.currentTarget.value)}
+          onChange={(event) => {
+            const term = event.currentTarget.value;
+            setSearch(term);
+            setSubmitted(submittedSearch(term, submitted));
+          }}
         />
         <Button type="submit" size="sm" variant="outline" disabled={busy || !search.trim()}>
           <Search />
           {copy.search}
         </Button>
       </form>
-      <LocalDataTableMatches
-        key={submitted}
-        {...{ copy, busy, connectionId, onCapture, tables }}
-        status={objects.status}
-      />
-      <MoreLocalDataTables
-        copy={copy}
-        busy={busy || objects.isFetching}
-        next={objects.hasNextPage ? objects.fetchNextPage : undefined}
-      />
+      {submitted ? (
+        <>
+          <LocalDataTableMatches
+            key={submitted}
+            {...{ copy, busy, connectionId, onCapture, tables }}
+            status={objects.status}
+          />
+          <MoreLocalDataTables
+            copy={copy}
+            busy={busy || objects.isFetching}
+            next={objects.hasNextPage ? objects.fetchNextPage : undefined}
+          />
+        </>
+      ) : null}
     </>
   );
 }
@@ -153,6 +166,13 @@ function MoreLocalDataTables({
   );
 }
 
+function validCoverage(coverage: string, requestedRows: string) {
+  return (
+    coverage === 'full' ||
+    (/^[1-9]\d{0,5}$/u.test(requestedRows) && Number(requestedRows) <= 100000)
+  );
+}
+
 function LocalDataCaptureOptions({
   copy,
   busy,
@@ -164,17 +184,23 @@ function LocalDataCaptureOptions({
   busy: boolean;
   connectionId: string;
   onCapture: CaptureTable;
-  tables: readonly { objectId: string; displayName: string }[];
+  tables: readonly SourceObject[];
 }>): JSX.Element {
   const [sourceObjectId, setSource] = useState('');
   const [coverage, setCoverage] = useState('sample');
   const [requestedRows, setRequestedRows] = useState('100');
-  const validCount = /^[1-9]\d{0,5}$/u.test(requestedRows) && Number(requestedRows) <= 100000;
+  const choices = tables.map(({ locator, objectId }) => ({
+    objectId,
+    ...captureChoice(locator, copy),
+  }));
+  const selected = choices.find((choice) => choice.objectId === sourceObjectId);
+  const disabled = busy || !selected?.eligible || !validCoverage(coverage, requestedRows);
   return (
     <form
       className={styles.paging}
       onSubmit={(event) => {
         event.preventDefault();
+        if (disabled) return;
         onCapture(
           {
             schemaVersion: 'connected-source-ref.v1',
@@ -201,9 +227,9 @@ function LocalDataCaptureOptions({
           onChange={(event) => setSource(event.currentTarget.value)}
         >
           <option value="">{copy.chooseTable}</option>
-          {tables.map((table) => (
+          {choices.map((table) => (
             <option value={table.objectId} key={table.objectId}>
-              {table.displayName}
+              {table.label}
             </option>
           ))}
         </select>
@@ -234,13 +260,10 @@ function LocalDataCaptureOptions({
           />
         </label>
       ) : null}
-      <Button
-        type="submit"
-        size="sm"
-        disabled={busy || !sourceObjectId || (coverage === 'sample' && !validCount)}
-      >
+      <Button type="submit" size="sm" disabled={disabled}>
         {copy.capture}
       </Button>
+      {selected && !selected.eligible && <span role="status">{copy.errors.relation}</span>}
     </form>
   );
 }
