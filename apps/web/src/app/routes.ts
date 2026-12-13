@@ -7,6 +7,7 @@ import {
   type ComponentType,
   type ReactNode,
 } from 'react';
+import { WorkbenchDocuments } from './components/shell/WorkbenchDocuments';
 import { Navigate, createBrowserRouter, matchRoutes, type RouteObject } from 'react-router';
 
 import AppRouteErrorBoundary from './AppRouteErrorBoundary';
@@ -211,7 +212,16 @@ function workspaceDestinations(): Destination[] {
     };
   });
   const pluginRoutePaths = new Set(pluginRoutes.map((route) => route.path).filter(Boolean));
-  return [...pluginRoutes, ...createStaticShellRoutes(pluginRoutePaths)];
+  const routes = [...pluginRoutes, ...createStaticShellRoutes(pluginRoutePaths)];
+  const canvas = routes.find((route) => route.path === 'canvas');
+  const sql = routes.find((route) => route.path === 'sql');
+  if (canvas && sql) {
+    const documents = { canvas: canvas.element, sql: sql.element };
+    canvas.element = createElement(WorkbenchDocuments, { ...documents, active: 'canvas' });
+    sql.element = createElement(WorkbenchDocuments, { ...documents, active: 'sql' });
+    sql.errorElement = canvas.errorElement;
+  }
+  return routes;
 }
 
 export function createAppRoutes(): RouteObject[] {

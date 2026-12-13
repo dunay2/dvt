@@ -24,6 +24,13 @@ export function getSqlWorksheetDraft(address: DraftAddress): DraftReceipt | unde
   return drafts.get(draftKey(address));
 }
 
+export function sameDraft(
+  previous: SqlWorksheetDraftFields,
+  fields: SqlWorksheetDraftFields
+): boolean {
+  return draftFields.every((field) => previous[field] === fields[field]);
+}
+
 export function retainSqlWorksheetDraft(
   address: DraftAddress,
   principalId: string | null,
@@ -34,8 +41,7 @@ export function retainSqlWorksheetDraft(
   const key = draftKey(address);
   const fields = { sql, connectionId, limit, insertions };
   const previous = drafts.get(key);
-  if (previous && draftFields.every((field) => previous.fields[field] === fields[field]))
-    return previous.savedAt;
+  if (previous && sameDraft(previous.fields, fields)) return previous.savedAt;
   const savedAt = Date.now();
   drafts.set(key, { fields, savedAt });
   return savedAt;

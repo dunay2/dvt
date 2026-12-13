@@ -16,6 +16,7 @@ import { ShellOperationalWorkspace } from './components/shell/ShellOperationalWo
 import { useOperationalDrawerContributionStore } from './components/shell/operationalDrawerContributionStore';
 import type { ShellOperationalView } from './components/shell/types';
 import { ShellRouteHeadingProvider } from './components/shell/ShellRouteHeading';
+import { WorkbenchHeaderProvider } from './components/shell/WorkbenchHeader';
 import { AuthRouteSurface } from './bootstrap/AuthRouteGate';
 import { resolveShellTopBarCopy } from './components/shell/copy';
 import {
@@ -166,7 +167,7 @@ export function RootShell({ platformHealthCapability, navigationPending }: RootS
   useFrontendOperabilityTransition(frontendOperabilityTransitionRecorder, 'route.boundary', null);
 
   useEffect(() => {
-    if (!isCanvasRoute(location.pathname)) {
+    if (!isCanvasRoute(location.pathname) && location.pathname !== '/sql') {
       closeCanvasContextualWorkbench();
     }
   }, [closeCanvasContextualWorkbench, location.pathname]);
@@ -334,7 +335,12 @@ export function RootShell({ platformHealthCapability, navigationPending }: RootS
           />
         )
       }
-      showBottomDrawer={hasDrawerTabs && bottomDrawerVisible && bottomDrawerHeight > 0}
+      showBottomDrawer={
+        location.pathname !== '/sql' &&
+        hasDrawerTabs &&
+        bottomDrawerVisible &&
+        bottomDrawerHeight > 0
+      }
       skipToMainContentLabel={shellCopy.skipToMainContent}
       topBar={
         <TopAppBar
@@ -358,7 +364,11 @@ export function RootShell({ platformHealthCapability, navigationPending }: RootS
 
 export default function Root() {
   const navigation = useNavigation();
-  return <RootShell navigationPending={navigation.state === 'loading'} />;
+  return (
+    <WorkbenchHeaderProvider>
+      <RootShell navigationPending={navigation.state === 'loading'} />
+    </WorkbenchHeaderProvider>
+  );
 }
 
 function readRootRouteBootstrapSnapshot(

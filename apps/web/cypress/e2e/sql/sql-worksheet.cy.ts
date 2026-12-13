@@ -3,7 +3,12 @@ import { ExecuteWorkspaceSqlRequestSchema, buildRelationalSourceObjectId } from 
 
 import { revealOperationalDrawer } from '../../support/canvasExecutionSelection';
 import { stubDbtModelPublication } from '../../support/dbtModelComposition';
-import { getE2eApiCalls, stubE2eJsonApi, waitForE2eApiCall } from '../../support/e2eApiStub';
+import {
+  getE2eApiCalls,
+  installE2eApiFetchStub,
+  stubE2eJsonApi,
+  waitForE2eApiCall,
+} from '../../support/e2eApiStub';
 import { registerLiteralModelConversionJourney } from '../../support/literalModelConversion';
 import { pressNativeKey, replaceNativeEditorText } from '../../support/nativeKeyboard';
 import {
@@ -46,6 +51,43 @@ function visitWorksheet(path = '/sql', language: 'en' | 'es' = 'en'): void {
         JSON.stringify({ state: { language }, version: 0 })
       );
     },
+  });
+}
+
+const workbenchDivider = '[data-panel-resize-handle-id="workbench-divider"]';
+function dragWorkbenchDivider(percentage: number): void {
+  cy.window().then((window) => {
+    const handle = window.document.querySelector<HTMLElement>(workbenchDivider)!;
+    const rect = handle.getBoundingClientRect();
+    const group = handle.parentElement!.getBoundingClientRect();
+    const end = group.left + (group.width * percentage) / 100;
+    function pointer(
+      target: EventTarget,
+      type: 'pointerdown' | 'pointermove' | 'pointerup',
+      clientX: number,
+      buttons: number
+    ): void {
+      target.dispatchEvent(
+        new window.PointerEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          pointerId: 1,
+          pointerType: 'mouse',
+          isPrimary: true,
+          clientX,
+          clientY: rect.top + rect.height / 2,
+          button: 0,
+          buttons,
+        })
+      );
+    }
+    pointer(handle, 'pointerdown', rect.left + rect.width / 2, 1);
+    cy.get(workbenchDivider).should('have.attr', 'data-resize-handle-state', 'drag');
+    cy.then(() => pointer(window.document.body, 'pointermove', end, 1));
+    cy.get(workbenchDivider).should(($el) =>
+      expect($el[0]!.getBoundingClientRect().x).to.be.closeTo(end, 5)
+    );
+    cy.then(() => pointer(window, 'pointerup', end, 0));
   });
 }
 
@@ -97,7 +139,7 @@ function dragReference(source: string): void {
   });
 }
 
-function openWorksheetTab(label: string): void {
+function openWorksheetTab(label: 'History' | 'Metrics'): void {
   if (label === 'History' || label === 'Metrics') cy.get(`button[aria-label="${label}"]`).click();
   cy.contains('[role="tab"]', new RegExp(`^${label}$`))
     .click()
@@ -214,7 +256,7 @@ function reopenExecutionFromMetrics(): void {
   openWorksheetTab('Metrics');
   cy.get('[data-panel="metrics"]').contains('li code', '"raw"."orders"').dblclick();
   cy.contains('[role="tab"][aria-selected="true"]', 'Recovered SQL 1').should('be.visible');
-  cy.get('[data-slot="sql-worksheet"]')
+  cy.get('[data-slot="workbench-document-strip"]')
     .find('[role="tab"][aria-selected="true"]')
     .should('have.length', 1);
   cy.then(() => {
@@ -302,7 +344,9 @@ function verifyNarrowWorksheet(): void {
 
 function verifyExplorerFocus(): void {
   const toggle = '#sql-worksheet-explorer-toggle';
-  cy.get('[data-slot="canvas-explorer-panel"] button[aria-label="Close explorer"]').focus();
+  cy.get(
+    '[data-slot="sql-worksheet"] [data-slot="canvas-explorer-panel"] button[aria-label="Close explorer"]'
+  ).focus();
   cy.press(Cypress.Keyboard.Keys.SPACE);
   cy.get(toggle).should('be.focused').and('have.attr', 'aria-expanded', 'false');
   cy.press(Cypress.Keyboard.Keys.SPACE);
@@ -430,6 +474,72 @@ describe('independent SQL worksheet', () => {
     cy.then(() => {
       expect(getE2eApiCalls(executionPath, 'POST')).to.have.length(1);
       expect(getE2eApiCalls('/runs', 'GET')).to.have.length(1);
+    });
+  });
+
+  it('retains the selected query and its rows across Canvas and restores only split geometry', () => {
+    stubSqlProjectCatalog();
+    visitWorksheet();
+    cy.get(connectionSelect).select(connection.id);
+    const sql = 'SELECT 7 AS order_id';
+    typeSql(sql);
+    cy.get(runQueryButton).click();
+    assertReturnedRows();
+    cy.get(editor).as('retainedWorksheet', { type: 'static' });
+    cy.get(`${editor} textarea.inputarea`).focus();
+    pressNativeKey('Home');
+    pressNativeKey('End', { shift: true });
+    cy.get('#shell-canvas-navigation').click();
+    cy.get('[data-testid="canvas-viewport"]').should('be.visible');
+    cy.contains('[data-slot="workbench-document-strip"] [role="tab"]', 'SQL editor').focus();
+    cy.press(Cypress.Keyboard.Keys.ENTER);
+    cy.location('pathname').should('equal', '/sql');
+    cy.get('@retainedWorksheet').should('be.visible');
+    assertReturnedRows();
+    assertEditorContains(sql);
+    cy.get(`${editor} textarea.inputarea`).focus();
+    insertNativeSql('SELECT 8');
+    cy.get(`${editor} .view-lines`).should(($lines) =>
+      expect($lines.text().replaceAll('\u00a0', ' ')).to.equal('SELECT 8')
+    );
+    const compare = '[data-slot="workbench-compare"]';
+    const left = '[data-document="canvas"]';
+    cy.get(compare).click();
+    cy.get(left)
+      .should('be.visible')
+      .invoke('width')
+      .then((width) => {
+        cy.get(workbenchDivider).focus();
+        cy.press(Cypress.Keyboard.Keys.RIGHT);
+        cy.get(left).invoke('width').should('be.greaterThan', width);
+      });
+    dragWorkbenchDivider(42);
+    cy.get('[data-slot="canvas-explorer-panel"]:visible').should('have.length', 1);
+    cy.screenshot('workbench-comparison', { capture: 'viewport' });
+    cy.viewport(770, 780);
+    cy.get(left).should('not.be.visible');
+    cy.viewport(1280, 800);
+    cy.get(left).should('be.visible');
+    cy.window().should((win) => {
+      const key = Object.keys(win.localStorage).find((item) =>
+        item.startsWith('raven.workbench.layout.')
+      );
+      const layout = JSON.parse(win.localStorage.getItem(key!)!);
+      expect(layout).to.have.keys(['split', 'left']);
+      expect(layout.split).to.equal(true);
+      expect(layout.left).to.be.lessThan(50);
+    });
+    cy.get(left)
+      .invoke('width')
+      .then((width) => {
+        cy.on('window:before:load', installE2eApiFetchStub);
+        cy.reload();
+        cy.get(left).should('be.visible').invoke('width').should('be.closeTo', width, 2);
+      });
+    cy.get(compare).click();
+    cy.get(left).should('not.be.visible');
+    cy.then(() => {
+      expect(getE2eApiCalls(executionPath, 'POST')).to.have.length(1);
     });
   });
 

@@ -1,5 +1,11 @@
 /** Render the worksheet document strip and its activity and layout actions. */
-import { useLayoutEffect, useReducer, useRef } from 'react';
+import { useContext, useLayoutEffect, useReducer, useRef } from 'react';
+import { createPortal } from 'react-dom';
+import {
+  DocumentForeground,
+  SqlTabHost,
+  WorkbenchActivation,
+} from '../../components/shell/workbenchContext';
 import { ChartNoAxesColumn, CodeXml, Columns2, History, PanelTop, X } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { TabsList, TabsTrigger } from '../../components/ui/tabs';
@@ -48,6 +54,7 @@ type ToolsProps = Readonly<{ tabs: WorksheetTabs; copy: SqlWorksheetCopy }>;
 
 function WorksheetTabActions({ tabs, copy }: ToolsProps): JSX.Element {
   const { dispatch, layout } = tabs;
+  const activate = useContext(WorkbenchActivation);
   const canJoin = layout.editors.length > 1 && layout.editors.includes(layout.active ?? '');
   const actions = [
     { icon: CodeXml, label: copy.openEditor, action: { type: 'open', id: 'editor' } },
@@ -72,7 +79,7 @@ function WorksheetTabActions({ tabs, copy }: ToolsProps): JSX.Element {
           className={outputStyles.iconControl}
           aria-label={label}
           title={label}
-          onClick={() => dispatch(action)}
+          onClick={() => activate('sql', () => dispatch(action))}
           {...options}
         >
           <Icon aria-hidden="true" />
@@ -80,6 +87,20 @@ function WorksheetTabActions({ tabs, copy }: ToolsProps): JSX.Element {
       ))}
     </div>
   );
+}
+
+function useRevealWorksheetTab(
+  bar: React.RefObject<HTMLDivElement>,
+  foreground: boolean,
+  host: HTMLDivElement | null,
+  active: string | null
+): void {
+  useLayoutEffect(() => {
+    if (!foreground || !host) return;
+    bar.current
+      ?.querySelector('[role="tab"][aria-selected="true"]')
+      ?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }, [bar, foreground, active, host]);
 }
 
 export function SqlWorksheetTabs({ tabs, copy }: ToolsProps): JSX.Element {
@@ -96,14 +117,27 @@ export function SqlWorksheetTabs({ tabs, copy }: ToolsProps): JSX.Element {
     target?.focus();
   }, [layout]);
 
-  return (
+  const host = useContext(SqlTabHost);
+  const foreground = useContext(DocumentForeground);
+  const activate = useContext(WorkbenchActivation);
+  useRevealWorksheetTab(bar, foreground, host, layout.active);
+  const strip = (
     <div ref={bar} className={styles.tabBar}>
       <TabsList aria-label={copy.activityTabs} className={styles.tabList}>
         {layout.tabs.map((tab) => {
           const label = tabLabel(tab, copy);
           return (
             <div key={tab.id} className={styles.tabItem} data-active={layout.active === tab.id}>
-              <TabsTrigger value={tab.id} asChild>
+              <TabsTrigger
+                value={tab.id}
+                aria-selected={foreground && layout.active === tab.id}
+                asChild
+                onClick={() => activate('sql')}
+                onKeyDown={(event) => {
+                  if (['Enter', ' ', 'ArrowLeft', 'ArrowRight'].includes(event.key))
+                    activate('sql');
+                }}
+              >
                 <Button type="button" className={outputStyles.tab} variant="ghost">
                   {label}
                 </Button>
@@ -129,4 +163,5 @@ export function SqlWorksheetTabs({ tabs, copy }: ToolsProps): JSX.Element {
       <WorksheetTabActions tabs={tabs} copy={copy} />
     </div>
   );
+  return host ? createPortal(strip, host) : strip;
 }

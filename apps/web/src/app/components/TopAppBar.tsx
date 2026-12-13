@@ -5,6 +5,7 @@
  * @consequence Navigating routes cannot create a second project menu or scope owner.
  * @version 1.1.0
  */
+import { WorkbenchHeaderSlot } from './shell/WorkbenchHeader';
 import { useLocation } from 'react-router';
 
 import { resolveShellNavigationDisposition } from '../shell/shellNavigationDisposition';
@@ -66,16 +67,28 @@ export function ShellTopBar({
             <AppBrandMark className={styles.appBrandMark} />
           </span>
 
-          {routeHeading != null && (
-            <div className={styles.routeHeading} data-slot="shell-route-heading">
-              <routeHeading.icon aria-hidden="true" className={styles.routeHeadingIcon} />
-              <h1 className={styles.routeHeadingTitle}>{routeHeading.title}</h1>
-            </div>
-          )}
-          {showCanvasIdentity && (
-            <CanvasWorkspaceTopBarIdentity
-              modelEntryPending={isCanvasModelRouteEntry(location.state)}
-            />
+          {location.pathname === '/sql' || location.pathname === '/canvas' ? (
+            <WorkbenchHeaderSlot hidden={!showCanvasWorkspaceIdentity}>
+              {showCanvasIdentity && (
+                <CanvasWorkspaceTopBarIdentity
+                  modelEntryPending={isCanvasModelRouteEntry(location.state)}
+                />
+              )}
+            </WorkbenchHeaderSlot>
+          ) : (
+            <>
+              {routeHeading != null && (
+                <div className={styles.routeHeading} data-slot="shell-route-heading">
+                  <routeHeading.icon aria-hidden="true" className={styles.routeHeadingIcon} />
+                  <h1 className={styles.routeHeadingTitle}>{routeHeading.title}</h1>
+                </div>
+              )}
+              {showCanvasIdentity && (
+                <CanvasWorkspaceTopBarIdentity
+                  modelEntryPending={isCanvasModelRouteEntry(location.state)}
+                />
+              )}
+            </>
           )}
           <ShellWorkspaceBreadcrumb copy={copy} />
         </div>

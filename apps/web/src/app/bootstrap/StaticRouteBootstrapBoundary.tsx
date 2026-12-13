@@ -1,6 +1,10 @@
-import { useEffect, type ReactNode } from 'react';
+import { DocumentForeground } from '../components/shell/workbenchContext';
+import { useContext, useEffect, type ReactNode } from 'react';
 
-import { publishRouteBootstrapPresentation, resetRouteBootstrapPresentation } from './routeBootstrapRegistry';
+import {
+  publishRouteBootstrapPresentation,
+  resetRouteBootstrapPresentation,
+} from './routeBootstrapRegistry';
 import {
   getStaticRouteSettledPresentation,
   type RouteBootstrapRegistration,
@@ -15,8 +19,9 @@ export default function StaticRouteBootstrapBoundary({
   registration,
   children,
 }: StaticRouteBootstrapBoundaryProps) {
+  const foreground = useContext(DocumentForeground);
   useEffect(() => {
-    if (!registration) {
+    if (!foreground || !registration) {
       return;
     }
 
@@ -30,7 +35,7 @@ export default function StaticRouteBootstrapBoundary({
     return () => {
       resetRouteBootstrapPresentation(registration);
     };
-  }, [registration]);
+  }, [foreground, registration]);
 
   return <>{children}</>;
 }
