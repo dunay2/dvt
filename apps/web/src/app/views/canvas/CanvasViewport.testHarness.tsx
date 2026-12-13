@@ -2,7 +2,7 @@ import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { vi } from 'vitest';
 
-import { CanvasCreateDocumentControl } from './CanvasCreateDocumentControl';
+import { WorkbenchNewDocument } from '../../components/shell/WorkbenchNewDocument';
 import CanvasViewport from './CanvasViewport';
 import { DEFAULT_CANVAS_PALETTE_ID, type CanvasHexColor } from './canvasPalette';
 import {
@@ -82,7 +82,7 @@ export function createCanvasViewportHarness(): {
       await act(async () => {
         root.render(
           <>
-            <CanvasCreateDocumentControl />
+            <WorkbenchNewDocument active="canvas" onNewSheet={vi.fn()} />
             <CanvasViewport {...resolvedProps} />
           </>
         );

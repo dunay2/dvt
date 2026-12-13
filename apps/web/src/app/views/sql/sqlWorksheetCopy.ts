@@ -15,7 +15,6 @@ const en = {
     'Your edits have not been saved automatically to a file. You can reopen this worksheet until you close another auxiliary worksheet or leave this session.',
   closeSheet: 'Close worksheet',
   keepEditing: 'Keep editing',
-  newSheet: 'New worksheet',
   reopenSheet: 'Reopen last closed worksheet',
   openEditor: 'Open SQL editor',
   splitEditor: 'Split SQL editor',
@@ -125,7 +124,6 @@ const es: SqlWorksheetCopy = {
   openExecutionTab: 'Abrir SQL en otra pestaña',
   recoveredTab: 'SQL recuperado {number}',
   scratchTab: 'Consulta {number}',
-  newSheet: 'Nueva hoja',
   closeModified: '¿Cerrar esta hoja modificada?',
   reopenHint:
     'Los cambios no se guardan automáticamente en un archivo. Puedes reabrir la hoja hasta que cierres otra hoja auxiliar o salgas de esta sesión.',

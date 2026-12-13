@@ -127,12 +127,13 @@ describe('CanvasViewport', () => {
       vi.spyOn(viewport, 'getBoundingClientRect').mockReturnValue(new DOMRect(100, 50, 800, 600));
       xyflowState.fitView.mockClear();
       const trigger = screen.getByRole<HTMLButtonElement>('button', { name: 'New' });
-      expect(trigger.disabled).toBe(!writable);
       await act(async () => fireEvent.click(trigger));
-      if (writable) {
-        expect(props.onCreateAuthoringNode).not.toHaveBeenCalled();
-        await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Add model' })));
-      }
+      expect(props.onCreateAuthoringNode).not.toHaveBeenCalled();
+      expect(trigger.textContent).toBe('');
+      const model = screen.getByRole<HTMLButtonElement>('button', { name: 'Model' });
+      expect(model.disabled).toBe(!writable);
+      expect(screen.getByRole<HTMLButtonElement>('button', { name: 'SQL' }).disabled).toBe(false);
+      await act(async () => fireEvent.click(model));
       const item = document.querySelector<HTMLButtonElement>(
         '[data-registration-kind="dvt:transform"]'
       );
@@ -152,15 +153,14 @@ describe('CanvasViewport', () => {
     }
   );
 
-  it('opens the existing source importer at the visible center only by explicit choice', async () => {
+  it('keeps source import in the Canvas context rather than offering it as a new document', async () => {
     const onOpenSourceImport = vi.fn();
     await renderViewport({ canOpenSourceImport: true, onOpenSourceImport });
-    const surface = container.querySelector<HTMLElement>('[data-testid="canvas-viewport"]')!;
-    vi.spyOn(surface, 'getBoundingClientRect').mockReturnValue(new DOMRect(100, 50, 800, 600));
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'New' })));
+    expect(screen.getByRole('button', { name: 'SQL' })).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Import source' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Other components' })).toBeNull();
     expect(onOpenSourceImport).not.toHaveBeenCalled();
-    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Import source' })));
-    expect(onOpenSourceImport).toHaveBeenCalledExactlyOnceWith({ x: 600, y: 310 });
   });
 
   it('keeps reference placement independent of edge authoring', async () => {
@@ -192,7 +192,10 @@ describe('CanvasViewport', () => {
     });
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Orders' }).draggable).toBe(true);
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Revenue' }).draggable).toBe(true);
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'New' }).disabled).toBe(true);
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'New' })));
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Canvas' }).disabled).toBe(true);
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Model' }).disabled).toBe(true);
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'SQL' }).disabled).toBe(false);
   });
 
   it('qualifies only actual file definitions with the explicit catalogue Canvas owner', async () => {

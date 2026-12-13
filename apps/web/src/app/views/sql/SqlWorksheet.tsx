@@ -7,21 +7,15 @@ import type { WorkspaceScope } from '../../ports/sessionContext';
 import { WorksheetCloseGuard } from './WorksheetCloseGuard';
 import { SqlWorksheetDocuments } from './SqlWorksheetDocuments';
 import { SqlWorksheetActivityPanel } from './SqlWorksheetOutputPanel';
-import { SqlWorksheetTabs, useSqlWorksheetTabs } from './SqlWorksheetTabs';
+import { SqlWorksheetTabs } from './SqlWorksheetTabs';
+import { useWorksheetDocuments } from './useSqlWorksheetTabs';
 import { useWorkspaceSqlWorksheet } from './useWorkspaceSqlWorksheet';
-import { useAuthorizationStore } from '../../stores/authorizationStore';
 import styles from './SqlWorksheet.module.css';
 
 type Props = Readonly<{ scope: WorkspaceScope; scopeKey: string }>;
 
 export function SqlWorksheet(props: Props): JSX.Element {
-  const principalId = useAuthorizationStore((state) => state.principalId);
-  const canView = useAuthorizationStore((state) => state.userPermissions.canViewSqlHistory);
-  const tabs = useSqlWorksheetTabs(
-    props.scopeKey,
-    principalId,
-    principalId != null && canView === true
-  );
+  const tabs = useWorksheetDocuments();
   const { layout, dispatch } = tabs;
   const active = layout.tabs.find((tab) => tab.id === layout.active);
   const activity = active?.kind === 'activity' ? active.id : null;

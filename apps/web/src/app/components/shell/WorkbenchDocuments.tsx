@@ -14,6 +14,9 @@ import { useSessionContext } from '../../services/AppServicesContext';
 import { useAuthorizationStore } from '../../stores/authorizationStore';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
 import { ProjectFileTabsProvider } from '../../views/code/ProjectFileTabs';
+import { getSqlWorksheetScopeKey } from '../../views/sql/sqlWorksheet.types';
+import { useSqlWorksheetTabs, WorksheetTabsContext } from '../../views/sql/useSqlWorksheetTabs';
+import { WorkbenchNewDocument } from './WorkbenchNewDocument';
 import { CanvasWorkspaceTopBarIdentity } from '../../views/canvas/CanvasWorkspaceTopBarIdentity';
 import { isCanvasModelRouteEntry } from '../../views/canvas/CanvasCodeRouteEntry';
 import { Button } from '../ui/button';
@@ -61,7 +64,14 @@ export function WorkbenchDocuments(props: Documents): JSX.Element {
     userPermissions.canListRuns,
     userPermissions.canRun,
   ]);
-  return <DocumentFrame key={key} {...props} storageKey={storageKey} />;
+  return (
+    <DocumentFrame
+      key={key}
+      {...props}
+      storageKey={storageKey}
+      scopeKey={getSqlWorksheetScopeKey(scope)}
+    />
+  );
 }
 
 function useDocumentActivation(active: DocumentFamily): ActivateDocument {
@@ -121,7 +131,10 @@ function DocumentFrame({
   canvas,
   sql,
   storageKey,
-}: Documents & { storageKey: string | null }): JSX.Element {
+  scopeKey,
+}: Documents & { storageKey: string | null; scopeKey: string }): JSX.Element {
+  const worksheet = useSqlWorksheetTabs(scopeKey);
+  const [sqlTools, setSqlTools] = useState<HTMLDivElement | null>(null);
   const selection = useExplorerSelection();
   const header = useContext(WorkbenchHeader);
   const [explorer, setExplorer] = useState<HTMLDivElement | null>(null);
@@ -147,6 +160,11 @@ function DocumentFrame({
                   </DocumentForeground.Provider>
                   <div ref={setSqlHost} data-background={isCanvas && !layout.split} />
                 </div>
+                <WorkbenchNewDocument
+                  active={active}
+                  onNewSheet={() => worksheet.dispatch({ type: 'newSheet' })}
+                />
+                <div ref={setSqlTools} className={styles.tools} />
                 {layout.canSplit && (
                   <Button
                     variant="ghost"
@@ -196,7 +214,11 @@ function DocumentFrame({
                   visible={!isCanvas || layout.split}
                   size={100 - layout.left}
                 >
-                  <SqlTabHost.Provider value={sqlHost}>{sql}</SqlTabHost.Provider>
+                  <WorksheetTabsContext.Provider value={worksheet}>
+                    <SqlTabHost.Provider value={{ tabs: sqlHost, tools: sqlTools }}>
+                      {sql}
+                    </SqlTabHost.Provider>
+                  </WorksheetTabsContext.Provider>
                 </EditorPane>
               </ResizablePanelGroup>
             </ComparisonExplorer.Provider>

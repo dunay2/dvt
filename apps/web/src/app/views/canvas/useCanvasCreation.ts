@@ -1,6 +1,5 @@
 /** Expose the mounted viewport's existing authoring commands to the workspace title bar. */
 import { useLayoutEffect, type RefObject } from 'react';
-import type { NodeKindRegistration } from '../../plugins/nodeTypeContracts';
 import type { CanvasViewportProps } from './CanvasViewport';
 import type { CanvasContextMenuPresenter } from './canvasContextMenuPresenter.types';
 import {
@@ -9,7 +8,6 @@ import {
 } from './canvasWorkspaceMenuContributionStore';
 
 type Point = { x: number; y: number };
-type Role = NodeKindRegistration['role'];
 type Viewport = RefObject<HTMLDivElement | null>;
 
 function center(viewport: Viewport, toFlow: (point: Point) => Point) {
@@ -19,60 +17,34 @@ function center(viewport: Viewport, toFlow: (point: Point) => Point) {
   return toFlow({ x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2 });
 }
 
-function catalogue(
-  roles: Role[],
+function modelCatalogue(
   open: CanvasContextMenuPresenter['openAddNodeCatalog'],
   position: () => Point | undefined
 ) {
-  if (!roles.length) return;
   return (opener: HTMLButtonElement) => {
     const flowPosition = position();
     if (!flowPosition) return;
     const anchor = opener.getBoundingClientRect();
-    open({ x: anchor.left, y: anchor.bottom }, opener, { roles, flowPosition });
-  };
-}
-
-function importAction(
-  open: CanvasViewportProps['onOpenSourceImport'],
-  position: () => Point | undefined
-) {
-  if (!open) return;
-  return () => {
-    const point = position();
-    if (point) open(point);
+    open({ x: anchor.left, y: anchor.bottom }, opener, { roles: ['transform'], flowPosition });
   };
 }
 
 export function useCanvasCreation(
-  {
-    canEditEdges,
-    authoringNodeKinds,
-    onCreateAuthoringNode,
-    canOpenSourceImport,
-    onOpenSourceImport,
-  }: CanvasViewportProps,
+  { canEditEdges, authoringNodeKinds, onCreateAuthoringNode }: CanvasViewportProps,
   { openAddNodeCatalog }: CanvasContextMenuPresenter,
   viewport: Viewport,
   toFlow: (point: Point) => Point
 ) {
   useLayoutEffect(() => {
     const { registerCreation, clearCreation } = useCanvasWorkspaceMenuContributionStore.getState();
-    const roles =
-      canEditEdges && onCreateAuthoringNode ? authoringNodeKinds.map((item) => item.role) : [];
-    const position = () => center(viewport, toFlow);
+    const canAddModel =
+      canEditEdges &&
+      onCreateAuthoringNode &&
+      authoringNodeKinds.some((item) => item.role === 'transform');
     const actions: CanvasCreationOptions = {
-      addModel: catalogue(
-        roles.filter((role) => role === 'transform'),
-        openAddNodeCatalog,
-        position
-      ),
-      otherComponents: catalogue(
-        roles.filter((role) => role !== 'transform' && role !== 'input'),
-        openAddNodeCatalog,
-        position
-      ),
-      importSource: importAction(canOpenSourceImport ? onOpenSourceImport : undefined, position),
+      addModel: canAddModel
+        ? modelCatalogue(openAddNodeCatalog, () => center(viewport, toFlow))
+        : undefined,
     };
     registerCreation(actions);
     return () => clearCreation(actions);
@@ -80,8 +52,6 @@ export function useCanvasCreation(
     canEditEdges,
     authoringNodeKinds,
     onCreateAuthoringNode,
-    canOpenSourceImport,
-    onOpenSourceImport,
     openAddNodeCatalog,
     viewport,
     toFlow,
