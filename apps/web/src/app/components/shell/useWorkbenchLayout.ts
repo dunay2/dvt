@@ -40,7 +40,8 @@ function useWorkbenchWidth(explorer: HTMLElement | null) {
 
   useLayoutEffect(() => {
     const node = host.current;
-    if (!node || !explorer || typeof ResizeObserver === 'undefined') return;
+    if (!node || !explorer) return;
+    if (typeof ResizeObserver === 'undefined') return;
     const measure = () => {
       setAvailable(node.clientWidth - explorer.offsetWidth - 2);
     };
