@@ -66,6 +66,15 @@ it('reads on demand, retries locally in Spanish and removes run data on revocati
   await press(copy.retry);
   await waitForReactQuery(() => screen.queryByText('orders') != null);
   expect(list).toHaveBeenCalledTimes(2);
+  const input = screen.getByRole('searchbox');
+  act(() => {
+    fireEvent.change(input, { target: { value: 'order' } });
+  });
+  await press(copy.connectionsPanel);
+  await press(copy.runsPanel);
+  await waitForReactQuery(() => screen.queryByRole('searchbox') != null);
+  expect(screen.getByRole('searchbox')).toHaveProperty('value', 'order');
+  const reads = list.mock.calls.length;
   await mounted.render(view(false));
   expect(screen.queryByText('orders')).toBeNull();
   act(() => {
@@ -74,7 +83,7 @@ it('reads on demand, retries locally in Spanish and removes run data on revocati
   await mounted.render(view(true));
   expect(screen.queryByRole('button', { name: copy.runsPanel })).toBeNull();
   expect(screen.queryByText('orders')).toBeNull();
-  expect(list).toHaveBeenCalledTimes(2);
+  expect(list).toHaveBeenCalledTimes(reads);
 });
 
 it('does not show the previous account run while revalidating the same workspace', async () => {

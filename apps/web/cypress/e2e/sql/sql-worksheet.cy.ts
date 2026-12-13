@@ -566,7 +566,15 @@ describe('independent SQL worksheet', () => {
     cy.contains('[role="tab"][aria-selected="true"]', 'Query 1').should('be.focused');
     assertEditorContains('split_draft');
     cy.get('button[aria-label="Close SQL tab · Query 1"]').click();
+    cy.contains('[role="alertdialog"] button', 'Keep editing').click();
+    assertEditorContains('split_draft');
+    cy.get('button[aria-label="Close SQL tab · Query 1"]').click();
+    cy.contains('[role="alertdialog"] button', 'Close worksheet').click();
     cy.get(editor).should('not.exist');
+    cy.get('button[aria-label="Reopen last closed worksheet"]').click();
+    assertEditorContains('split_draft');
+    cy.get('button[aria-label="New worksheet"]').click();
+    cy.contains('[role="tab"][aria-selected="true"]', 'Query 2').should('be.visible');
     cy.get('button[aria-label="Open SQL editor"]').click();
     assertEditorContains('primary_draft');
   });

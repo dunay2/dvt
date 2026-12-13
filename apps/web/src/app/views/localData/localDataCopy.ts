@@ -7,6 +7,11 @@ export const localDataNavigationLabel = {
 export const localDataCopy = {
   en: {
     title: 'Local data',
+    viewOnly: 'View · LIVE only',
+    unsupportedRelation: 'Not eligible for LOCAL',
+    lastCopy: 'Showing the saved version',
+    attempt: 'Capture attempt',
+    unconfirmed: 'No receipt yet. Check this attempt again.',
     retry: 'Retry',
     engineMissing:
       'This server does not offer DuckDB. Ask your administrator to enable local data, then retry.',
@@ -42,6 +47,10 @@ export const localDataCopy = {
     unknownFreshness: 'Source freshness unknown',
     page: 'Page',
     errors: {
+      relation: 'Choose an ordinary table without inheritance. Read views in LIVE.',
+      schema:
+        'Unsupported column type. Use integer, bigint, boolean, text, varchar, date or fixed numeric up to 38 digits.',
+      values: 'A value could not be copied exactly. Check dates and numeric values.',
       denied: 'You do not have permission for this action in the current environment.',
       'not-found': 'The selected capture is unavailable. Choose a different dataset.',
       budget: 'The capture exceeds the local data budget. Try fewer rows.',
@@ -53,6 +62,11 @@ export const localDataCopy = {
   },
   es: {
     title: 'Datos locales',
+    viewOnly: 'Vista · solo LIVE',
+    unsupportedRelation: 'No apto para LOCAL',
+    lastCopy: 'Se muestra la versión guardada',
+    attempt: 'Intento de captura',
+    unconfirmed: 'Aún no hay recibo. Vuelve a comprobar este intento.',
     retry: 'Reintentar',
     engineMissing:
       'Este servidor no ofrece DuckDB. Pide al administrador que habilite los datos locales y vuelve a intentarlo.',
@@ -89,6 +103,11 @@ export const localDataCopy = {
     unknownFreshness: 'Frescura del origen desconocida',
     page: 'Página',
     errors: {
+      relation: 'Elige una tabla ordinaria sin herencia. Consulta las vistas en LIVE.',
+      schema:
+        'Tipo incompatible. Se admiten integer, bigint, boolean, text, varchar, date y numeric de precisión fija hasta 38 dígitos.',
+      values:
+        'Hay un valor que no se puede copiar con exactitud. Revisa las fechas y los importes.',
       denied: 'Tu cuenta no tiene permiso para esta acción en el entorno actual.',
       'not-found': 'La captura elegida no está disponible. Selecciona otro conjunto.',
       budget: 'La captura supera el límite de datos locales. Prueba con menos filas.',

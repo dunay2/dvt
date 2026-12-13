@@ -18,6 +18,11 @@ export function LocalDataError({
   const reason = error instanceof LocalDataQueryError ? error.reason : 'unavailable';
   return (
     <p className={styles.error} role="alert">
+      {error instanceof LocalDataQueryError && error.column && (
+        <strong>
+          <bdi>{error.column}</bdi> ·{' '}
+        </strong>
+      )}
       {copy.errors[reason]}
     </p>
   );
@@ -65,6 +70,12 @@ export function LocalDataPreview({
           {copy.captured}{' '}
           <time dateTime={generation.createdAt}>{date.format(new Date(generation.createdAt))}</time>
         </span>
+        <span>{generation.generationId.slice(-8)}</span>
+        {generation.request.policy.kind === 'sample' && (
+          <span>
+            {copy.requestedRows} · {generation.request.policy.requestedRows}
+          </span>
+        )}
         <span>{copy.unknownFreshness}</span>
         <div className={styles.previewPaging}>
           <Button

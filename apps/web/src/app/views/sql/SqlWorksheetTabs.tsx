@@ -1,12 +1,22 @@
 /** Render the worksheet document strip and its activity and layout actions. */
 import { useContext, useLayoutEffect, useReducer, useRef } from 'react';
+import { useWorksheetClose } from './WorksheetCloseGuard';
 import { createPortal } from 'react-dom';
 import {
   DocumentForeground,
   SqlTabHost,
   WorkbenchActivation,
 } from '../../components/shell/workbenchContext';
-import { ChartNoAxesColumn, CodeXml, Columns2, History, PanelTop, X } from 'lucide-react';
+import {
+  Plus,
+  Undo2,
+  ChartNoAxesColumn,
+  CodeXml,
+  Columns2,
+  History,
+  PanelTop,
+  X,
+} from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { TabsList, TabsTrigger } from '../../components/ui/tabs';
 import type { SqlWorksheetCopy } from './sqlWorksheetCopy';
@@ -57,6 +67,13 @@ function WorksheetTabActions({ tabs, copy }: ToolsProps): JSX.Element {
   const activate = useContext(WorkbenchActivation);
   const canJoin = layout.editors.length > 1 && layout.editors.includes(layout.active ?? '');
   const actions = [
+    { icon: Plus, label: copy.newSheet, action: { type: 'newSheet' } },
+    {
+      icon: Undo2,
+      label: copy.reopenSheet,
+      action: { type: 'reopen' },
+      disabled: !layout.lastClosed,
+    },
     { icon: CodeXml, label: copy.openEditor, action: { type: 'open', id: 'editor' } },
     {
       icon: Columns2,
@@ -106,7 +123,11 @@ function useRevealWorksheetTab(
 export function SqlWorksheetTabs({ tabs, copy }: ToolsProps): JSX.Element {
   const bar = useRef<HTMLDivElement>(null);
   const focusAfterClose = useRef(false);
-  const { dispatch, layout } = tabs;
+  const close = useWorksheetClose(copy, (id) => {
+    focusAfterClose.current = true;
+    tabs.dispatch({ type: 'close', id });
+  });
+  const { layout } = tabs;
 
   useLayoutEffect(() => {
     if (!focusAfterClose.current) return;
@@ -150,8 +171,7 @@ export function SqlWorksheetTabs({ tabs, copy }: ToolsProps): JSX.Element {
                 aria-label={`${copy.closeExecutionTab} · ${label}`}
                 title={copy.closeExecutionTab}
                 onClick={() => {
-                  focusAfterClose.current = true;
-                  dispatch({ type: 'close', id: tab.id });
+                  close.request(tab.id);
                 }}
               >
                 <X aria-hidden="true" />
@@ -160,6 +180,7 @@ export function SqlWorksheetTabs({ tabs, copy }: ToolsProps): JSX.Element {
           );
         })}
       </TabsList>
+      {close.confirmation}
       <WorksheetTabActions tabs={tabs} copy={copy} />
     </div>
   );

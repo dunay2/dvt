@@ -12,6 +12,25 @@ function arrange(...actions: SqlWorksheetLayoutAction[]): SqlWorksheetLayout {
 }
 
 describe('SQL worksheet document layout', () => {
+  it('creates a new sheet without splitting or replacing the main query', () => {
+    const opened = arrange({ type: 'newSheet' });
+    expect(opened.active).toBe('scratch:1');
+    expect(opened.editors).toEqual(['scratch:1']);
+    expect(opened.tabs.map((tab) => tab.id)).toEqual(['editor', 'scratch:1']);
+  });
+
+  it('retains the last auxiliary sheet, and purges protected history on revocation', () => {
+    const closed = arrange({ type: 'newSheet' }, { type: 'close', id: 'scratch:1' });
+    expect(closed.lastClosed?.id).toBe('scratch:1');
+    expect(configureSqlWorksheetLayout(closed, { type: 'reopen' }).active).toBe('scratch:1');
+    const revoked = arrange(
+      { type: 'recover', executionId: 'r' },
+      { type: 'close', id: 'execution:r' },
+      { type: 'revokeHistory' }
+    );
+    expect(revoked.lastClosed).toBeUndefined();
+  });
+
   it('can close and reopen the editor and activity tabs', () => {
     const closed = arrange(
       { type: 'open', id: 'history' },

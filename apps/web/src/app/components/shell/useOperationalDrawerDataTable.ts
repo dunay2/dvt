@@ -100,6 +100,11 @@ export function useOperationalDrawerDataTable(input: OperationalDrawerDataTableI
     ...appearance,
     total: rows.length,
     selection,
+    filters: columnFilters.map(({ id, value }) => ({
+      id,
+      value: String(value),
+      remove: () => table.getColumn(id)?.setFilterValue(undefined),
+    })),
     columnVisibility: table.getAllLeafColumns().map((column) => ({
       id: column.id,
       visible: column.getIsVisible(),

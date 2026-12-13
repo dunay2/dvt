@@ -4,6 +4,7 @@ import { DocumentForeground } from '../../components/shell/workbenchContext';
 import { getSqlWorksheetDraft, sameDraft } from './sqlWorksheetDraftStore';
 import { Tabs, TabsContent } from '../../components/ui/tabs';
 import type { WorkspaceScope } from '../../ports/sessionContext';
+import { WorksheetCloseGuard } from './WorksheetCloseGuard';
 import { SqlWorksheetDocuments } from './SqlWorksheetDocuments';
 import { SqlWorksheetActivityPanel } from './SqlWorksheetOutputPanel';
 import { SqlWorksheetTabs, useSqlWorksheetTabs } from './SqlWorksheetTabs';
@@ -39,14 +40,16 @@ export function SqlWorksheet(props: Props): JSX.Element {
       className={styles.root}
       data-slot="sql-worksheet"
     >
-      <SqlWorksheetTabs tabs={tabs} copy={copy} />
-      <SqlWorksheetDocuments
-        {...props}
-        layout={layout}
-        workspace={workspace}
-        show={activity == null}
-        onSelect={(id) => dispatch({ type: 'select', id })}
-      />
+      <WorksheetCloseGuard>
+        <SqlWorksheetTabs tabs={tabs} copy={copy} />
+        <SqlWorksheetDocuments
+          {...props}
+          layout={layout}
+          workspace={workspace}
+          show={activity == null}
+          onSelect={(id) => dispatch({ type: 'select', id })}
+        />
+      </WorksheetCloseGuard>
       {activity != null && (
         <TabsContent key={activity} value={activity} className={styles.tabPanel}>
           <SqlWorksheetActivityPanel

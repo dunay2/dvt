@@ -8,6 +8,7 @@ import {
 } from '../../components/ui/resizable';
 import { TabsContent } from '../../components/ui/tabs';
 import type { WorkspaceScope } from '../../ports/sessionContext';
+import { useWorksheetChanges } from './WorksheetCloseGuard';
 import { SqlWorksheetEditorPane } from './SqlWorksheetEditorPane';
 import { SqlWorksheetRecoveredEditor } from './SqlWorksheetRecoveredEditor';
 import {
@@ -108,6 +109,7 @@ function WorksheetScratchEditor({
   documentId,
 }: Pick<Props, 'scope' | 'scopeKey'> & Readonly<{ visible: boolean; documentId: string }>) {
   const workspace = useWorkspaceSqlWorksheet(scopeKey, { readsHistory: false, surface: null });
+  useWorksheetChanges(documentId, workspace.worksheet.state.sql !== '');
   return <SqlWorksheetEditorPane {...{ scope, scopeKey, visible, documentId, workspace }} />;
 }
 
@@ -136,7 +138,9 @@ function WorksheetDocument({
 export function SqlWorksheetDocuments({ layout, show, onSelect, ...props }: Props) {
   const [destinations] = useState<Destinations>(() => new Map());
   const tabs = layout.tabs.filter((tab) => isWorksheetDocument(tab) && tab.kind !== 'primary');
+  // Retain one closed auxiliary editor so Undo also restores its connection and cursor.
   const documents = [...initialSqlWorksheetLayout.tabs.filter(isWorksheetDocument), ...tabs];
+  if (layout.lastClosed) documents.push(layout.lastClosed);
   return (
     <>
       <div hidden={!show} className={styles.tabPanel}>

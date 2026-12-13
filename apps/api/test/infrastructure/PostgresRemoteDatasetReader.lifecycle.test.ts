@@ -100,7 +100,11 @@ const command = async (sql: string): Promise<unknown> => {
   if (sql.includes('c.oid::text'))
     return { rows: [{ oid: '123', inherited: false, partitioned: false }] };
   if (sql.includes('FROM pg_attribute'))
-    return { rows: [{ attnum: 1, name: 'id', oid: 20, nullable: false }] };
+    return {
+      rows: [
+        { attnum: 1, modifier: -1, declaration: 'bigint', name: 'id', oid: 20, nullable: false },
+      ],
+    };
   return { rows: [] };
 };
 beforeEach(() => {

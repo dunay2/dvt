@@ -80,9 +80,10 @@ function ExplorerFile({ path, copy }: Props & Readonly<{ path: string }>) {
   );
 }
 
-function ProjectFiles({ copy }: Props) {
+type SearchProps = Props & Readonly<{ search: readonly [string, (value: string) => void] }>;
+function ProjectFiles({ copy, search }: SearchProps) {
   const files = useWorkspaceFileTreeQuery();
-  const [filter, setFilter] = useState('');
+  const [filter, setFilter] = search;
   if (files.isError)
     return (
       <FailedRead message={copy.filesUnavailable} copy={copy} retry={() => void files.refetch()} />
@@ -110,11 +111,11 @@ function ProjectFiles({ copy }: Props) {
   );
 }
 
-export function ExplorerFiles({ copy }: Props) {
+export function ExplorerFiles({ copy, search }: SearchProps) {
   return (
     <div className={catalogue.listPanel}>
       <h4 className={catalogue.heading}>{copy.filesPanel}</h4>
-      <ProjectFiles copy={copy} />
+      <ProjectFiles copy={copy} search={search} />
     </div>
   );
 }
@@ -127,11 +128,11 @@ function matchesWorkspace(run: RunSummaryItem, scope: WorkspaceScope): boolean {
   );
 }
 
-function RunList({ copy }: Props) {
+function RunList({ copy, search }: SearchProps) {
   const { scope, layoutKey } = useWorkspaceQueryContext();
   const runs = useScopedRunSummariesQuery(layoutKey);
   const { copy: labels, language } = useRunStatesCopy();
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = search;
   if (runs.isError)
     return (
       <FailedRead
@@ -181,11 +182,11 @@ function RunList({ copy }: Props) {
   );
 }
 
-export function ExplorerRuns({ copy }: Props) {
+export function ExplorerRuns({ copy, search }: SearchProps) {
   return (
     <div className={catalogue.listPanel}>
       <h4 className={catalogue.heading}>{copy.runsPanel}</h4>
-      <RunList copy={copy} />
+      <RunList copy={copy} search={search} />
     </div>
   );
 }

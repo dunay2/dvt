@@ -1,9 +1,11 @@
 /**
  * Owned concern: exact primitive rows and bounded capture budgets shared by LOCAL adapters.
- * @baseline #3394: preserve the admitted BIGINT/BOOLEAN/VARCHAR value profile.
+ * @baseline #3394: validate each admitted generation type before storage and after readback.
  * @decision Domain values know neither provider OIDs nor SQL, connections or physical storage.
  * @consequence Logical byte limits are not wire, disk or process-memory quotas.
  */
+import { acceptsDecimal, isLocalDate, localDecimal } from './localDataExactValues.js';
+
 type BatchFailure = 'INVALID_INPUT' | 'UNSUPPORTED_SCHEMA' | 'INVALID_BATCH';
 export class LocalDataBatchError extends Error {
   public constructor(readonly code: BatchFailure) {
@@ -20,6 +22,7 @@ export const MAX_BATCH_COLUMNS = 32;
 
 type GenerationCellGuard = (value: unknown) => value is Exclude<GenerationCell, null>;
 const localTypes: ReadonlyMap<string, GenerationCellGuard> = new Map<string, GenerationCellGuard>([
+  ['DATE', isLocalDate],
   ['BIGINT', isSignedBigint],
   ['BOOLEAN', (value: unknown): value is boolean => typeof value === 'boolean'],
   ['VARCHAR', isValidGenerationText],
@@ -59,7 +62,7 @@ function isGenerationColumn(column: GenerationColumn | undefined, ordinal: numbe
   return (
     column.ordinal === ordinal &&
     typeof column.nullable === 'boolean' &&
-    localTypes.has(column.localType)
+    (localTypes.has(column.localType) || localDecimal(column.localType) !== undefined)
   );
 }
 
@@ -107,7 +110,7 @@ function copyGenerationRow(
 function validateGenerationCell(column: GenerationColumn, value: unknown): GenerationCell {
   if (value === null && column.nullable) return null;
   const accepts = localTypes.get(column.localType);
-  if (accepts?.(value)) return value;
+  if (accepts?.(value) || acceptsDecimal(column.localType, value)) return value;
   throw new LocalDataBatchError('INVALID_BATCH');
 }
 
@@ -115,7 +118,7 @@ function isSignedBigint(value: unknown): value is bigint {
   return typeof value === 'bigint' && value >= -(1n << 63n) && value < 1n << 63n;
 }
 
-function isValidGenerationText(value: unknown): value is string {
+export function isValidGenerationText(value: unknown): value is string {
   return (
     typeof value === 'string' && value.length <= MAX_BATCH_BYTES && !/[\uD800-\uDFFF]/u.test(value)
   );

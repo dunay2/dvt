@@ -1,9 +1,5 @@
 /** Limit the command to the active graph draft and its acknowledged imported sources. */
-import {
-  workspaceNodeDefinitionId,
-  ConnectedSourceRefSchema,
-  type WorkspaceGraphAuthoringNode,
-} from '@dvt/contracts';
+import { sourceIndex } from './sourceBindingIndex';
 import { useMemo, useState, type ReactNode } from 'react';
 import { SourceBindingContext } from '../../../components/canvas/sourceBindingContext';
 import { useOptionalWarehouseSourceImportPort } from '../../../services/AppServicesContext';
@@ -23,40 +19,11 @@ type State = Pick<
   | 'adoptSourceRevision'
 >;
 
-function bindingTarget(node: WorkspaceGraphAuthoringNode) {
-  if (node.pluginId !== 'dvt.warehouse-source' || node.kind !== 'dvt:source') return;
-  const ref = ConnectedSourceRefSchema.safeParse(node.metadata?.connectedSourceRef);
-  if (!ref.success || !node.path) return;
-  const { connectionRef, sourceObjectId } = ref.data;
-  return {
-    nodeId: node.id,
-    name: node.name,
-    connectionId: connectionRef.connectionId,
-    sourceObjectId,
-  };
-}
-export type BindingTarget = NonNullable<ReturnType<typeof bindingTarget>>;
-
 function activeSources({ persistedDraft, activeCanvasId }: State) {
   const draft = persistedDraft?.draft;
   const current = draft?.canvases?.find((entry) => entry.canvas.id === activeCanvasId);
-  if (current) return current.nodes;
-  return draft?.canvas.id === activeCanvasId ? draft?.nodes : undefined;
-}
-
-function sourceIndex(nodes: readonly WorkspaceGraphAuthoringNode[] | undefined) {
-  const targets = new Map<string, BindingTarget>();
-  nodes?.forEach((node) => {
-    const target = bindingTarget(node);
-    if (target) targets.set(node.id, target);
-  });
-  for (const node of nodes ?? []) {
-    const definition = workspaceNodeDefinitionId(node);
-    if (!definition) continue;
-    const source = targets.get(definition);
-    if (source) targets.set(node.id, source);
-  }
-  return targets;
+  if (current) return current;
+  return draft?.canvas.id === activeCanvasId ? draft : undefined;
 }
 
 function permitsChange(state: State) {
@@ -70,8 +37,8 @@ function permitsChange(state: State) {
 
 function useBindingAccess(state: State) {
   const rebind = useOptionalWarehouseSourceImportPort()?.rebindSource;
-  const nodes = rebind && permitsChange(state) ? activeSources(state) : undefined;
-  const sources = useMemo(() => sourceIndex(nodes), [nodes]);
+  const graph = rebind && permitsChange(state) ? activeSources(state) : undefined;
+  const sources = useMemo(() => sourceIndex(graph), [graph]);
   const revision = state.persistedDraft?.revision;
   return {
     rebind,

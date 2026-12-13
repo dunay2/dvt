@@ -5,10 +5,11 @@ import {
   DVT_SUBSTRAIT_PROFILE_REF_V1,
   DVT_SUBSTRAIT_SEMANTIC_DOCUMENT_SCHEMA_VERSION,
   canonicalizeDvtSubstraitSemanticDocumentV1,
+  decodeDvtSubstraitPlanV1,
+  encodeDvtSubstraitPlanV1,
   type DvtSubstraitAuthoringSidecarV1,
   type DvtSubstraitSemanticDocumentV1,
 } from '@dvt/contracts';
-import { decodeDvtSubstraitPlanV1, encodeDvtSubstraitPlanV1 } from '@dvt/contracts/substrait';
 
 export type DvtSubstraitSemanticDraft = Readonly<{
   plan: Plan;

@@ -12,13 +12,14 @@ export type SqlWorksheetLayout = Readonly<{
   active: string | null;
   editors: readonly string[];
   nextScratch: number;
+  lastClosed?: SqlWorksheetDocument;
 }>;
 
 export type SqlWorksheetLayoutAction =
   | Readonly<{ type: 'select' | 'close'; id: string }>
   | Readonly<{ type: 'open'; id: 'editor' | SqlWorksheetActivity }>
   | Readonly<{ type: 'recover'; executionId: string }>
-  | Readonly<{ type: 'split' | 'join' | 'revokeHistory' }>;
+  | Readonly<{ type: keyof typeof layoutActions }>;
 
 const utilityTabs = {
   editor: { kind: 'primary', id: 'editor' },
@@ -78,21 +79,47 @@ function splitEditors(layout: SqlWorksheetLayout): SqlWorksheetLayout {
   if (alternate != null) {
     return { ...layout, active: alternate.id, editors: [...layout.editors, alternate.id] };
   }
+  return addSheet(layout, true);
+}
+
+function addSheet(layout: SqlWorksheetLayout, split: boolean): SqlWorksheetLayout {
   const ordinal = layout.nextScratch;
   const scratch = { kind: 'scratch', id: `scratch:${ordinal}`, ordinal } as const;
   return {
     ...layout,
     tabs: [...layout.tabs, scratch],
     active: scratch.id,
-    editors: [...layout.editors, scratch.id],
+    editors: split ? [...layout.editors, scratch.id] : [scratch.id],
     nextScratch: ordinal + 1,
   };
 }
 
+function closeSheet(layout: SqlWorksheetLayout, id: string) {
+  const closed = layout.tabs.find((tab) => tab.id === id);
+  const next = closeTabs(layout, (tab) => tab.id === id);
+  if (closed?.kind !== 'scratch' && closed?.kind !== 'recovered') return next;
+  return { ...next, lastClosed: closed };
+}
+
+function revokeRecovered(layout: SqlWorksheetLayout) {
+  const next = closeTabs(layout, (tab) => tab.kind === 'recovered');
+  if (next.lastClosed?.kind !== 'recovered') return next;
+  const { lastClosed, ...rest } = next;
+  return rest;
+}
+
+function reopenSheet(layout: SqlWorksheetLayout) {
+  const { lastClosed, ...rest } = layout;
+  return lastClosed ? openTab(rest, lastClosed) : layout;
+}
+
 function openExecution(layout: SqlWorksheetLayout, executionId: string): SqlWorksheetLayout {
   const id = `execution:${executionId}`;
+  if (layout.lastClosed?.id === id) return reopenSheet(layout);
   const latest = layout.tabs.filter((tab) => tab.kind === 'recovered').at(-1);
-  const ordinal = (latest?.ordinal ?? 0) + 1;
+  const parked = layout.lastClosed;
+  const ordinal =
+    Math.max(latest?.ordinal ?? 0, parked?.kind === 'recovered' ? parked.ordinal : 0) + 1;
   return openTab(layout, { kind: 'recovered', id, ordinal, executionId });
 }
 
@@ -100,6 +127,14 @@ function joinEditors(layout: SqlWorksheetLayout): SqlWorksheetLayout {
   const editors = layout.editors.filter((id) => id === layout.active);
   return editors.length === 0 ? layout : { ...layout, editors };
 }
+
+const layoutActions = {
+  newSheet: (layout: SqlWorksheetLayout) => addSheet(layout, false),
+  reopen: reopenSheet,
+  revokeHistory: revokeRecovered,
+  split: splitEditors,
+  join: joinEditors,
+};
 
 export function configureSqlWorksheetLayout(
   layout: SqlWorksheetLayout,
@@ -113,12 +148,8 @@ export function configureSqlWorksheetLayout(
     case 'recover':
       return openExecution(layout, action.executionId);
     case 'close':
-      return closeTabs(layout, (tab) => tab.id === action.id);
-    case 'revokeHistory':
-      return closeTabs(layout, (tab) => tab.kind === 'recovered');
-    case 'split':
-      return splitEditors(layout);
-    case 'join':
-      return joinEditors(layout);
+      return closeSheet(layout, action.id);
+    default:
+      return layoutActions[action.type](layout);
   }
 }

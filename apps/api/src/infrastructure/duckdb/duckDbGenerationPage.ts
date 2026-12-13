@@ -8,7 +8,7 @@ import type {
 
 import { readCommittedRelation } from './duckDbCommittedGenerations.js';
 import { validateGenerationStoredRows } from './duckDbGenerationProfile.js';
-
+import { generationRows } from './duckDbGenerationValues.js';
 const PAGE_TIMEOUT_MS = 5000;
 
 export async function readGenerationPage(
@@ -46,6 +46,9 @@ async function selectPage(
   signal.throwIfAborted();
   return {
     generation: stored.manifest,
-    rows: validateGenerationStoredRows(stored.manifest.request.schema.columns, result.getRows()),
+    rows: validateGenerationStoredRows(
+      stored.manifest.request.schema.columns,
+      await generationRows(result.getRows())
+    ),
   };
 }

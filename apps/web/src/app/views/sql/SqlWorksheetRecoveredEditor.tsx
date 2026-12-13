@@ -5,6 +5,7 @@ import type { WorkspaceSqlExecution } from '@dvt/contracts';
 import { Button } from '../../components/ui/button';
 import type { WorkspaceScope } from '../../ports/sessionContext';
 import { useSqlWorksheetPort } from '../../services/AppServicesContext';
+import { useWorksheetChanges } from './WorksheetCloseGuard';
 import { SqlWorksheetEditorPane } from './SqlWorksheetEditorPane';
 import type { SqlWorksheetCopy } from './sqlWorksheetCopy';
 import { useWorkspaceSqlWorksheet } from './useWorkspaceSqlWorksheet';
@@ -20,13 +21,9 @@ function ExecutionEditor({
     readsHistory: false,
     initialExecution: execution,
   });
-  return (
-    <SqlWorksheetEditorPane
-      {...props}
-      workspace={workspace}
-      documentId={`execution:${execution.executionId}`}
-    />
-  );
+  const id = `execution:${execution.executionId}`;
+  useWorksheetChanges(id, workspace.worksheet.state.sql !== execution.sql);
+  return <SqlWorksheetEditorPane {...props} workspace={workspace} documentId={id} />;
 }
 
 export function SqlWorksheetRecoveredEditor({

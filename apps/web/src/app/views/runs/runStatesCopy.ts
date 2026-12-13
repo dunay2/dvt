@@ -162,7 +162,7 @@ const RUN_STATES_COPY_EN = {
   artifactEncodingLabel: 'Artifact encoding',
   compiledCodeArtifactKind: 'compiled-code',
   noProvenanceEvidence:
-    'Execution provenance is not available yet for this run timeline. This view only shows artifact refs emitted by runtime step events.',
+    'The loaded step start events have no verifiable artifact references. A result receipt alone cannot establish provenance.',
   failureDiagnosticsTitle: 'Failure diagnostics',
   eventTimelineTitle: 'Event timeline',
   emptyTimeline: 'No runtime events are available yet for this run.',
@@ -322,7 +322,7 @@ const RUN_STATES_COPY_ES = {
   artifactEncodingLabel: 'Codificación del artefacto',
   compiledCodeArtifactKind: 'compiled-code',
   noProvenanceEvidence:
-    'La procedencia de la ejecución todavía no está disponible en esta cronología. Esta vista solo muestra las referencias de artefactos emitidas por los eventos de los pasos.',
+    'Los eventos de inicio de paso cargados no contienen referencias verificables de artefactos. El recibo del resultado por sí solo no acredita la procedencia.',
   failureDiagnosticsTitle: 'Diagnósticos del fallo',
   eventTimelineTitle: 'Cronología de eventos',
   emptyTimeline: 'Todavía no hay eventos de runtime disponibles para esta ejecución.',

@@ -366,10 +366,7 @@ async function governed(
   };
 }
 
-it('serves authorized LOCAL pages without opening a new source cursor', async () => {
-  const name = 'public_workspace_preview';
-  await table(name, 55);
-  const fixture = await governed(name);
+function localRoutes(fixture: Awaited<ReturnType<typeof governed>>): ReturnType<typeof Fastify> {
   const app = Fastify();
   registerLocalDataRoutes(
     app,
@@ -381,6 +378,41 @@ it('serves authorized LOCAL pages without opening a new source cursor', async ()
     },
     { max: 30, timeWindow: 10000 }
   );
+  return app;
+}
+
+it('identifies the offending column without leaking values or publishing a generation', async () => {
+  const name = 'incompatible_sale';
+  const rel = await table(name, 0, 'id integer, price numeric(39,2)');
+  await admin.query(`insert into ${rel} values(1,1234567.89)`);
+  const fixture = await governed(name);
+  const app = localRoutes(fixture);
+  try {
+    const response = await app.inject({
+      method: 'POST',
+      url: `${LOCAL_DATA_TEST_PATH}/captures?${LOCAL_DATA_TEST_SCOPE}`,
+      payload: fixture.command,
+    });
+    assert.equal(response.statusCode, 422);
+    assert.deepEqual(response.json(), {
+      error: { type: 'unprocessable', reason: 'local_data_unsupported_schema', target: 'price' },
+    });
+    const list = await app.inject(`${LOCAL_DATA_TEST_PATH}/datasets?${LOCAL_DATA_TEST_SCOPE}`);
+    const heads = LocalDataDatasetHeadsV1Schema.parse(list.json());
+    assert.equal(
+      heads.some((head) => head.localDatasetId === fixture.command.localDatasetId),
+      false
+    );
+  } finally {
+    await app.close();
+  }
+});
+
+it('serves authorized LOCAL pages without opening a new source cursor', async () => {
+  const name = 'public_workspace_preview';
+  await table(name, 55);
+  const fixture = await governed(name);
+  const app = localRoutes(fixture);
   try {
     await assertLocalDataHttpFlow(app, fixture.command);
     fixture.state.grants = null;
@@ -425,6 +457,31 @@ async function assertLocalDataHttpFlow(
   assert.ok(heads.some((head) => head.generationId === generation.generationId));
   assert.equal(pulls.mock.calls.length, capturedPulls);
 }
+
+it('round trips the nine sales columns and exact values through PostgreSQL and DuckDB', async () => {
+  const relation = await table(
+    'sales_lines',
+    0,
+    `sales_line_id integer, order_id integer, order_line_number integer, order_date date,
+    customer_id integer, product_id integer, quantity integer, unit_price numeric(10,2), discount_amount numeric(10,2)`
+  );
+  await admin.query(
+    `INSERT INTO ${relation} VALUES (1,2,3,'2024-02-29',4,5,6,99999999.90,-0.01),(2,3,4,null,5,6,7,0,null)`
+  );
+  const f = await governed('sales_lines');
+  const { generation } = await f.useCase.execute(f.command, f.context);
+  const page = await store.readPage({
+    localDatasetId: generation.localDatasetId,
+    generationId: generation.generationId,
+    limit: 10,
+    offset: 0,
+  });
+  assert.deepEqual(page?.rows, [
+    [1n, 2n, 3n, '2024-02-29', 4n, 5n, 6n, '99999999.90', '-0.01'],
+    [2n, 3n, 4n, null, 5n, 6n, 7n, '0.00', null],
+  ]);
+  await assertSourceClosed();
+});
 
 it('captures 2053 actual rows through governed application ports, then reopens native DuckDB', async () => {
   const relation = await table('bulk', 2053);
@@ -611,7 +668,7 @@ it('binds database and publication token through the shared guard', async () => 
   assert.equal(called, false);
   await assertSourceClosed();
 });
-it.each(['numeric', 'timestamp', 'integer', 'bigint[]'])(
+it.each(['numeric', 'timestamp', 'smallint', 'bigint[]'])(
   'rejects unsupported %s before reading values',
   async (type) => {
     const name = `type_${type.replace(/[^a-z]/g, '')}`;

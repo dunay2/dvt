@@ -8,29 +8,12 @@ import {
 } from '@dvt/contracts';
 
 import { LocalDataQueryError, type ILocalDataPort } from '../../ports/localData';
-import { ApiError, type ApiClient } from '../api/createApiClient';
+import { type ApiClient } from '../api/createApiClient';
 import { sameWorkspaceScopeIdentity } from '../session/workspaceScopeSelectionPort';
 
 import { readGrantedWorkspaceHttpScope } from './workspaceHttpScope';
 
-function errorReason(error: unknown): LocalDataQueryError {
-  if (error instanceof LocalDataQueryError) return error;
-  if (!(error instanceof ApiError)) return new LocalDataQueryError('unavailable');
-  return new LocalDataQueryError(readTransportFailure(error));
-}
-
-const FAILURE_BY_STATUS = { 401: 'denied', 403: 'denied', 404: 'not-found' } as const;
-
-function readTransportFailure(error: ApiError) {
-  if (error.statusCode === 422) return readCaptureFailure(error.responseBody);
-  const status = error.statusCode as keyof typeof FAILURE_BY_STATUS;
-  return FAILURE_BY_STATUS[status] ?? 'unavailable';
-}
-
-function readCaptureFailure(response: unknown) {
-  const body = response as { error?: { reason?: unknown } } | null;
-  return body?.error?.reason === 'local_data_capture_budget' ? 'budget' : 'capture-failed';
-}
+import { errorReason } from './localDataFailure';
 
 async function scoped<T>(operation: (scope: URLSearchParams) => Promise<T>): Promise<T> {
   const workspace = readGrantedWorkspaceHttpScope();

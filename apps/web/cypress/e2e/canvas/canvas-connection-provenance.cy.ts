@@ -19,7 +19,7 @@ import {
   visitWithE2eWorkspaceSession,
 } from '../../support/workspaceSession';
 
-function openPhysicalSource(allowed: boolean): string {
+function openPhysicalSource(allowed: boolean, drift = false): string {
   cy.viewport(1440, 900);
   const scopes = ['workspace:graph-draft:view', 'workspace:graph-draft:save'];
   if (allowed) scopes.push('workspace:source-import:rebind');
@@ -33,7 +33,7 @@ function openPhysicalSource(allowed: boolean): string {
     minFrontendVersion: '0.0.1',
     plugins: { dvt: { available: true } },
   });
-  const target = stubSourceCatalogue();
+  const target = stubSourceCatalogue(drift ? 9 : undefined);
   const next = ConnectedSourceRefSchema.parse(target.metadata?.connectedSourceRef);
   const old = { ...next, connectionRef: { ...next.connectionRef, connectionId: 'warehouse-old' } };
   const endpoint = `/workspace/sources/${target.id}/binding`;
@@ -88,6 +88,20 @@ describe('Imported source binding', () => {
       .and('not.contain.text', 'Change physical source');
     cy.press(Cypress.Keyboard.Keys.ESC);
     cy.get('[data-slot="canvas-node-menu-trigger"]').should('be.focused');
+    cy.then(() => expect(getE2eApiCalls(path, 'PATCH')).to.have.length(0));
+  });
+  it('explains an incompatible nine-column target before allowing any write', () => {
+    const path = openPhysicalSource(true, true);
+    cy.contains('[role="menuitem"]', 'Change physical source').click();
+    const select = '[data-slot="source-rebind"] select';
+    cy.get(select).eq(0).select('Postgres QA');
+    cy.get(select).eq(1).select('dvt_demo.demo_sales_stage');
+    cy.get(select).eq(2).select('staged_sales_lines');
+    cy.get('[data-slot="source-rebind"]')
+      .should('contain.text', '18 → 9')
+      .and('contain.text', 'net_cents');
+    cy.contains('button', 'Confirm change').should('be.disabled');
+    cy.contains('button', 'Cancel').click();
     cy.then(() => expect(getE2eApiCalls(path, 'PATCH')).to.have.length(0));
   });
   it('cancels without writing and recovers one accepted source change with the original key', () => {

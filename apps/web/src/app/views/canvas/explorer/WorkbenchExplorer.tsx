@@ -1,6 +1,7 @@
 /** Local panel selection never owns navigation, document state or a data query. */
 import { useId, useState, type ReactNode } from 'react';
 import { Boxes, Database, FolderGit2, History } from 'lucide-react';
+import { useWorkspaceQueryContext } from '../../../queries/workspaceQueries';
 import { useAuthorizationStore } from '../../../stores/authorizationStore';
 import type { CanvasExplorerCopy } from './CanvasExplorer.types';
 import { ConnectionFocus } from './ExplorerResources';
@@ -18,6 +19,7 @@ type Panel = (typeof panels)[number]['id'];
 type Props = Readonly<{ copy: CanvasExplorerCopy; visible: boolean; children: ReactNode }>;
 
 export function WorkbenchExplorer(props: Props) {
+  const { layoutKey } = useWorkspaceQueryContext();
   const principal = useAuthorizationStore((state) => state.principalId);
   const permissions = useAuthorizationStore((state) => state.userPermissions);
   const available = panels.filter(({ id }) => {
@@ -25,7 +27,18 @@ export function WorkbenchExplorer(props: Props) {
     if (id === 'filesPanel') return principal != null && permissions.canBrowseFiles;
     return true;
   });
-  return <ExplorerSelection key={principal} {...props} available={available} />;
+  return (
+    <ExplorerSelection
+      key={JSON.stringify([
+        principal,
+        layoutKey,
+        permissions.canListRuns,
+        permissions.canBrowseFiles,
+      ])}
+      {...props}
+      available={available}
+    />
+  );
 }
 
 function ExplorerSelection({
@@ -34,6 +47,8 @@ function ExplorerSelection({
   children,
   available,
 }: Props & Readonly<{ available: readonly (typeof panels)[number][] }>) {
+  const files = useState('');
+  const runs = useState('');
   const panelId = useId();
   const [selected, select] = useState<Panel>('resourcesPanel');
   const current = available.some(({ id }) => id === selected) ? selected : 'resourcesPanel';
@@ -66,8 +81,8 @@ function ExplorerSelection({
             {children}
           </ConnectionFocus.Provider>
         </div>
-        {visible && current === 'filesPanel' && <ExplorerFiles copy={copy} />}
-        {visible && current === 'runsPanel' && <ExplorerRuns copy={copy} />}
+        {visible && current === 'filesPanel' && <ExplorerFiles copy={copy} search={files} />}
+        {visible && current === 'runsPanel' && <ExplorerRuns copy={copy} search={runs} />}
       </div>
     </>
   );

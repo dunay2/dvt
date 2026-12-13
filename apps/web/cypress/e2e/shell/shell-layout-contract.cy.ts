@@ -14,6 +14,7 @@ import {
   stubE2eApi,
   stubE2eJsonApi,
 } from '../../support/e2eApiStub';
+import { stubSourceCatalogue } from '../../support/firstModelSourceImport';
 import { assertModelDraftIsDurable } from '../../support/modelPersistence';
 import { pressNativeKey } from '../../support/nativeKeyboard';
 import { openWorkbenchModel } from '../../support/relationalWorkbench/navigation';
@@ -818,6 +819,25 @@ describe('Shell layout contract', () => {
     cy.contains('[role="tab"]', draft.canvas.title).should('have.attr', 'aria-selected', 'true');
     cy.get('#shell-operational-log').click();
     cy.get(`${history} li[data-operation="close"]`).should('contain.text', 'e2e-principal');
+  });
+
+  it('identifies a LIVE view and removes stale capture controls when editing the search', () => {
+    stubSourceCatalogue();
+    stubE2eJsonApi('GET', '/workspace/local-data/datasets', []);
+    visitShellRouteWithUiLayout('/local-data');
+    cy.contains('label', 'Connection').find('select').select('Postgres QA');
+    cy.get('input[aria-label="Table name"]').type('sales{enter}');
+    cy.contains('option', 'demo_sales_stage.staged_sales_lines · View · LIVE only')
+      .parent()
+      .select(1);
+    cy.contains('button', /^Capture$/).should('be.disabled');
+    cy.contains('[role="status"]', 'ordinary table').should('be.visible');
+    cy.get('input[aria-label="Table name"]').clear().type('other');
+    cy.contains('button', /^Capture$/).should('not.exist');
+    cy.contains('option', 'staged_sales_lines').should('not.exist');
+    cy.then(() =>
+      expect(getE2eApiCalls('/workspace/local-data/captures', 'POST')).to.have.length(0)
+    );
   });
 
   it('recovers the DuckDB catalogue without reloading or posting a capture', () => {
