@@ -60,6 +60,21 @@
   outline: var(--focus-ring-width) solid var(--focus-ring);
 }
 
+.recovery {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(var(--spacing) * 3);
+  padding: calc(var(--spacing) * 3) calc(var(--spacing) * 4);
+  color: var(--text-strong);
+  background: var(--surface-panel);
+}
+
+.recovery p {
+  max-width: 64ch;
+  line-height: 1.5;
+}
+
 .message,
 .error {
   margin: calc(var(--spacing) * 2) calc(var(--spacing) * 4);
@@ -72,7 +87,7 @@
 
 .error {
   color: var(--text-strong);
-  border-inline-start: 2px solid var(--status-error, currentColor);
+  border-inline-start: 2px solid var(--status-danger);
   padding-inline-start: calc(var(--spacing) * 2);
 }
 

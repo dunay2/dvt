@@ -9,6 +9,17 @@ import { CanvasWorkspaceModelTabs } from './CanvasWorkspaceModelTabs';
 describe('CanvasWorkspaceModelTabs', () => {
   const ui = createShellTopBarHarness();
 
+  it('keeps the Canvas tab mounted without selecting it during Model admission', async () => {
+    const view = (modelEntryPending: boolean): JSX.Element => (
+      <CanvasWorkspaceModelTabs canvasTitle="Sales" documentNavigation={{ modelEntryPending }} />
+    );
+    await act(async () => ui.root.render(view(true)));
+    const canvas = within(ui.container).getByRole('tab', { name: 'Sales' });
+    expect(canvas.getAttribute('aria-selected')).toBe('false');
+    await act(async () => ui.root.render(view(false)));
+    expect(canvas.getAttribute('aria-selected')).toBe('true');
+  });
+
   it('keeps Model close tabbable outside the tablist and delegates to its existing owner', async () => {
     const closeModel = vi.fn();
     const closeCode = vi.fn();
