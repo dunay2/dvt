@@ -10,6 +10,8 @@ import { ResizablePanelGroup } from '../../components/ui/resizable';
 import { DbtProjectImportDialog } from '../../components/dbtProjectImport/DbtProjectImportDialog';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
 import { CanvasShellMainPanel } from './CanvasShellMainPanel';
+import { CanvasShellMainPanelFrame } from './CanvasShellMainPanelFrame';
+import { resolveCanvasExplorerCopy } from './explorer/canvasExplorerCopy';
 import { CanvasOperationalDrawer } from './CanvasOperationalDrawer';
 import { CanvasSettingsDialog } from './CanvasSettingsDialog';
 import { useCanvasContextMenuPresenter } from './useCanvasContextMenuPresenter';
@@ -34,6 +36,33 @@ import {
   buildCanvasProjectFilesSurface,
 } from './canvasShellWorkbenchSurfaces';
 import styles from './CanvasShell.module.css';
+
+function modelCatalogueState({
+  panels,
+  chromeState,
+}: Pick<CanvasShellProps, 'panels' | 'chromeState'>) {
+  if (panels.inspectorGraphNodes.length > 0) return 'ready';
+  switch (chromeState.routeState) {
+    case 'loading_graph':
+    case 'loading_backend':
+      return 'loading';
+    case 'blocked_backend':
+    case 'error_graph':
+      return 'unavailable';
+    default:
+      return 'ready';
+  }
+}
+
+function ModelEntryLoading({ language }: Readonly<{ language: string }>): JSX.Element {
+  return (
+    <CanvasShellMainPanelFrame defaultSize={100}>
+      <div role="status" data-slot="model-entry-loading" className={styles.modelLoading}>
+        {resolveCanvasExplorerCopy(language).projectModelsLoading}
+      </div>
+    </CanvasShellMainPanelFrame>
+  );
+}
 
 export default function CanvasShell({
   layout,
@@ -89,18 +118,14 @@ export default function CanvasShell({
     fileCatalogueEnabled: code.available,
     createNode: graphCommands.onCreateAuthoringNode,
   });
-  const catalogueUnavailable =
-    panels.inspectorGraphNodes.length === 0 &&
-    ['loading_graph', 'loading_backend', 'blocked_backend', 'error_graph'].includes(
-      chromeState.routeState
-    );
+  const catalogue = modelCatalogueState({ panels, chromeState });
   const modelBrowser = useCanvasModelBrowser({
     canvasId: panels.activeCanvasId,
     workspaceScope: panels.inspectorAuthoring.workspaceScope,
     nodes: panels.inspectorGraphNodes,
     model,
     projectRoot,
-    catalogueUnavailable,
+    catalogueUnavailable: catalogue !== 'ready',
     inspectorTarget: panels.inspectorTarget,
     showCanvas: code.showCanvas,
     onInspect: graphCommands.onInspectNode,
@@ -257,8 +282,9 @@ export default function CanvasShell({
         <CanvasCodeRouteEntry
           ownerKey={code.ownerKey}
           modelOwnerKey={
-            catalogueUnavailable ? null : (modelBrowser.scopeKey ?? panels.activeCanvasId)
+            catalogue === 'ready' ? (modelBrowser.scopeKey ?? panels.activeCanvasId) : null
           }
+          modelLoading={catalogue === 'loading' ? <ModelEntryLoading language={language} /> : null}
           onOpen={onWorkbenchEntry}
         >
           <CanvasShellMainPanel

@@ -426,6 +426,30 @@ describe('CanvasShell graph base surface', () => {
     expect(Array.from(shellPanelGroup?.classList ?? [])).toContain(styles.workspace);
   });
 
+  it.each([
+    ['loading_backend', 'blocked_backend'],
+    ['loading_graph', 'error_graph'],
+  ] as const)('waits for Model during %s and exposes failures', async (loading, failure) => {
+    context.unmountShell();
+    context = createGraphSurfaceTestContext(
+      createCanvasShellHarness({
+        initialEntries: [{ pathname: '/canvas', state: { canvasWorkbench: 'semantic' } }],
+      })
+    );
+    const panels = { activeCanvasId: null, activeCanvas: null, inspectorGraphNodes: [] };
+    await context.renderShell({ panels, chromeState: { routeState: loading } });
+    expect(context.container.querySelector('[data-slot="canvas-workspace-surface"]')).toBeNull();
+    expect(context.container.querySelector('[data-slot="model-entry-loading"]')).not.toBeNull();
+
+    await context.renderShell({
+      panels,
+      chromeState: { routeState: failure },
+      layout: { centerSurface: <div data-testid="route-failure" /> },
+    });
+    expect(context.container.querySelector('[data-slot="model-entry-loading"]')).toBeNull();
+    expect(context.container.querySelector('[data-testid="route-failure"]')).not.toBeNull();
+  });
+
   it('keeps Canvas route commands hidden while the first canvas document is not created', async () => {
     await context.renderShell({
       chromeState: {

@@ -173,9 +173,8 @@ function assertSelectedNavigation(
 
 function enterSemanticWithoutCanvas(): void {
   const semantic = '[data-slot="shell-model-semantic-command"]';
-  const canvasPane =
-    '[data-slot="canvas-workspace-surface"][aria-hidden="false"] [data-testid="canvas-viewport"]';
-  const canvasRail = '[data-slot="left-navigation-link"][href="/canvas"][data-active="true"]';
+  const canvasPane = '[data-slot="canvas-workspace-surface"][aria-hidden="false"]';
+  const canvasRail = '#shell-canvas-navigation:is(.pending, [data-active="true"])';
   const selectedCanvasTab = '[data-slot="canvas-workspace-tab"][aria-selected="true"]';
   const intermediate = new Set<string>();
   let observer: MutationObserver;
@@ -189,7 +188,7 @@ function enterSemanticWithoutCanvas(): void {
       childList: true,
       subtree: true,
       attributes: true,
-      attributeFilter: ['aria-hidden', 'data-active', 'aria-selected'],
+      attributeFilter: ['aria-hidden', 'data-active', 'aria-selected', 'class'],
     });
   });
   cy.get(semantic).click();
@@ -838,6 +837,18 @@ describe('Shell layout contract', () => {
       expect(getE2eApiCalls(heads, 'GET')).to.have.length(4);
       expect(getE2eApiCalls('/workspace/local-data/captures', 'POST')).to.have.length(0);
     });
+  });
+
+  it('opens Model from Runs without bringing the Canvas surface to the foreground', () => {
+    stubStatefulCanvasDraftAuthoring({ canvasKind: 'transformation', substraitInnerJoin: true });
+    stubE2eJsonApi('GET', '/runs', {
+      items: [{ runId: 'run_model', status: 'COMPLETED', environmentId: 'e2e-env' }],
+    });
+    visitShellRouteWithUiLayout('/runs');
+    cy.get('[data-slot="run-operational-table"] a[href="/runs/run_model"]').should('be.visible');
+    enterSemanticWithoutCanvas();
+    cy.get('#shell-canvas-navigation').click();
+    cy.get('[data-testid="canvas-viewport"]').should('be.visible');
   });
 
   it('opens Model directly from a fresh SQL session', () => {
