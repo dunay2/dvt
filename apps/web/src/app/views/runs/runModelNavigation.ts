@@ -1,4 +1,5 @@
 /** Owned concern: build scoped current-definition links from retained run model identities. */
+import { canInspectRunResult, runResultsHref } from './runDetailNavigation';
 import type { RunSnapshot } from '../../ports/runs';
 import {
   isCanvasInspectorScopeCurrent,
@@ -43,4 +44,20 @@ export function projectRunModelLinks(
     params.set('model', modelId);
     return { modelId, href: '/canvas?' + params.toString() };
   });
+}
+
+/** A route is only a request. Cross-check the recorded binding and current scope. */
+export function resolveModelOrigin(
+  snapshot: RunSnapshot,
+  scope: CanvasInspectorWorkspaceScope,
+  params: URLSearchParams
+) {
+  if (!canInspectRunResult(snapshot.status)) return null;
+  const link = projectRunModelLinks(snapshot, scope).find(
+    (entry) => entry.modelId === params.get('model')
+  );
+  if (!link) return null;
+  const recorded = new URLSearchParams(link.href.split('?')[1]);
+  const matches = Array.from(recorded).every(([key, value]) => params.get(key) === value);
+  return matches ? runResultsHref(snapshot.runId) : null;
 }

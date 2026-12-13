@@ -17,11 +17,12 @@ function ExecutionEditor({
   execution,
   ...props
 }: ExecutionEditorProps & Readonly<{ execution: WorkspaceSqlExecution }>): JSX.Element {
+  const id = `execution:${execution.executionId}`;
   const workspace = useWorkspaceSqlWorksheet(props.scopeKey, {
     readsHistory: false,
     initialExecution: execution,
+    surface: `sheet:${id}`,
   });
-  const id = `execution:${execution.executionId}`;
   useWorksheetChanges(id, workspace.worksheet.state.sql !== execution.sql);
   return <SqlWorksheetEditorPane {...props} workspace={workspace} documentId={id} />;
 }

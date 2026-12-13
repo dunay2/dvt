@@ -4,6 +4,8 @@
  */
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { useInRouterContext, useLocation, useNavigate, useSearchParams } from 'react-router';
+import { useAuthorizationStore } from '../../stores/authorizationStore';
+import { RunModelReturn } from '../runs/RunModelReturn';
 import { useSessionContext } from '../../services/AppServicesContext';
 import type { CanonicalNode } from '../../types/canonical';
 import type { CanvasInspectorCommand } from '../../stores/canvasInspectorTarget';
@@ -18,6 +20,7 @@ import {
 const WAITING_FOR_CANVAS = new Set<CanvasRouteState>(['loading_backend', 'loading_graph']);
 
 type Props = Readonly<{
+  activeModelId?: string | null | undefined;
   canvasId: string | null;
   state: CanvasRouteState;
   nodes: readonly CanonicalNode[];
@@ -89,9 +92,16 @@ function ResolveRunModel({
 }
 function RoutedRunModel(props: Props) {
   const [params] = useSearchParams();
-  return readCanvasModelDestination(params) != null ? (
-    <ResolveRunModel {...props} params={params} />
-  ) : null;
+  const canViewRun = useAuthorizationStore((state) => state.userPermissions.canViewRun);
+  const target = readCanvasModelDestination(params);
+  if (!target) return null;
+  const origin = canViewRun && params.has('fromRun') && props.activeModelId === target.modelId;
+  return (
+    <>
+      <ResolveRunModel {...props} params={params} />
+      {origin && <RunModelReturn params={params} />}
+    </>
+  );
 }
 export function CanvasRunModelRouteEntry(props: Props) {
   return useInRouterContext() ? <RoutedRunModel {...props} /> : null;

@@ -6,6 +6,9 @@
  */
 import {
   Controls,
+  useReactFlow,
+  useStore,
+  useNodesInitialized,
   ReactFlow,
   MiniMap,
   type Edge,
@@ -15,7 +18,16 @@ import {
   type ReactFlowProps,
   type AriaLabelConfig,
 } from '@xyflow/react';
-import { useState, type DragEventHandler, type ReactNode, type RefObject } from 'react';
+import { ComparisonExplorer } from '../../components/shell/workbenchContext';
+import {
+  useState,
+  useRef,
+  useContext,
+  useEffect,
+  type DragEventHandler,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import { Button } from '../../components/ui/button';
 
 import {
@@ -130,6 +142,20 @@ type CanvasReactFlowSurfaceProps = Omit<
   | 'previewChoices'
 > & { onCloseGraphFilter: () => void; onOverviewChange: (overview: boolean) => void };
 
+/** Follow measured pane geometry until the user positions the graph. */
+function FitComparison({ manual }: Readonly<{ manual: RefObject<boolean> }>) {
+  const flow = useReactFlow();
+  const measured = useNodesInitialized();
+  const width = useStore((state) => state.width);
+  const height = useStore((state) => state.height);
+  useEffect(() => {
+    if (!measured || !width || !height) return;
+    if (manual.current) return;
+    void flow.fitView(CANVAS_FIT_VIEW_OPTIONS);
+  }, [flow, measured, width, height, manual]);
+  return null;
+}
+
 function CanvasViewportReactFlowSurface({
   canEditEdges,
   canDeleteWithKeyboard,
@@ -159,6 +185,14 @@ function CanvasViewportReactFlowSurface({
   onOverviewChange,
   copy,
 }: CanvasReactFlowSurfaceProps): JSX.Element {
+  const comparison = useContext(ComparisonExplorer);
+  const manual = useRef(false);
+  const markManual = () => {
+    manual.current = true;
+  };
+  const trackMovement: NonNullable<ReactFlowProps['onMoveStart']> = (event) => {
+    if (event != null) markManual();
+  };
   const columnPorts = useMeasuredColumnEdges(edges);
   const algebraicDrop = useCanvasAlgebraicDrop(nodesWithImpact, canEditEdges);
   const dragFrames = useCanvasViewportDragFrames(algebraicDrop.nodes, onNodesChange);
@@ -227,6 +261,7 @@ function CanvasViewportReactFlowSurface({
       <CanvasMeasuredColumnPorts.Provider value={columnPorts.onColumnLayout}>
         <ReactFlow
           {...interaction.flow}
+          onMoveStart={trackMovement}
           nodes={dragFrames.nodes}
           edges={columnPorts.edges}
           onNodesChange={canMoveNodes ? dragFrames.onNodesChange : undefined}
@@ -264,7 +299,14 @@ function CanvasViewportReactFlowSurface({
           className={`${styles.flow} ${interactionStyles.surface}`}
           ariaLabelConfig={buildCanvasReactFlowAriaLabelConfig(copy)}
         >
-          <Controls {...interaction.controls} fitViewOptions={CANVAS_FIT_VIEW_OPTIONS} />
+          {comparison && viewport == null && <FitComparison manual={manual} />}
+          <Controls
+            {...interaction.controls}
+            onZoomIn={markManual}
+            onZoomOut={markManual}
+            onFitView={markManual}
+            fitViewOptions={CANVAS_FIT_VIEW_OPTIONS}
+          />
           <MiniMap
             pannable
             zoomable

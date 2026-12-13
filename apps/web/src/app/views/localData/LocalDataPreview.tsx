@@ -77,6 +77,7 @@ export function LocalDataPreview({
           </span>
         )}
         <span>{copy.unknownFreshness}</span>
+        {Number(generation.rowCount) > limit && <span>{copy.filterScope}</span>}
         <div className={styles.previewPaging}>
           <Button
             size="sm"

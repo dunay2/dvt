@@ -24,7 +24,7 @@ export function useWorkspaceSqlWorksheet(
   }: Readonly<{
     readsHistory: boolean;
     readsConnections?: boolean;
-    surface?: SqlDraftSurface | null;
+    surface?: SqlDraftSurface;
     initialExecution?: WorkspaceSqlExecution;
   }>
 ) {
@@ -36,11 +36,8 @@ export function useWorkspaceSqlWorksheet(
   const port = useSqlWorksheetPort();
   const warehouse = useWarehouseSourceImportPort();
   const connections = useWarehouseConnectionsQuery(warehouse, { enabled: readsConnections });
-  const draftSurface = initialExecution == null ? (surface ?? undefined) : undefined;
-  const initialDraft =
-    draftSurface == null
-      ? undefined
-      : getSqlWorksheetDraft({ scopeKey, surface: draftSurface })?.fields;
+  const address = { scopeKey, surface };
+  const initialDraft = getSqlWorksheetDraft(address)?.fields;
   const worksheet = useSqlWorksheet({
     scopeKey,
     port,
@@ -48,10 +45,9 @@ export function useWorkspaceSqlWorksheet(
     canViewHistory: canViewSqlHistory === true,
     readsHistory,
     connections: connections.data ?? NO_CONNECTIONS,
-    initialExecution,
-    ...(initialDraft ? { initialDraft } : {}),
+    ...(initialDraft ? { initialDraft } : { initialExecution }),
   });
-  const savedAt = useSqlWorksheetDraft(scopeKey, draftSurface, principalId, worksheet.state);
+  const savedAt = useSqlWorksheetDraft(scopeKey, surface, principalId, worksheet.state);
   return {
     worksheet,
     connections: connections.data ?? NO_CONNECTIONS,
@@ -62,5 +58,6 @@ export function useWorkspaceSqlWorksheet(
     locale,
     principalId,
     savedAt,
+    address,
   };
 }

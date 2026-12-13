@@ -1,5 +1,11 @@
 /** Keep one Monaco instance while SQL buffers, history and file selections change. */
 import { forwardRef, useCallback, useImperativeHandle, useRef, type DragEvent } from 'react';
+import {
+  readWorksheetSelection,
+  retainWorksheetSelection,
+  type DraftAddress,
+} from './sqlWorksheetDraftStore';
+import { useAuthorizationStore } from '../../stores/authorizationStore';
 import type { editor } from 'monaco-editor';
 import {
   MonacoCodeEditor,
@@ -19,6 +25,7 @@ type SqlWorksheetBufferEdit = Readonly<{ previous: string; sql: string }>;
 type Props = Readonly<{
   scopeKey: string;
   dragScopeKey: string;
+  draftAddress?: DraftAddress;
   sql: string;
   onChange: (sql: string) => void;
   onRun: () => void;
@@ -112,6 +119,15 @@ export const SqlWorksheetMonaco = forwardRef<SqlWorksheetMonacoHandle, Props>(
     );
     const mount = useCallback<MonacoCodeEditorMount>((current, api) => {
       instance.current = current;
+      const address = latest.current.draftAddress;
+      if (address) {
+        const { principalId } = useAuthorizationStore.getState();
+        const selection = readWorksheetSelection(address);
+        if (selection) current.setSelection(selection);
+        current.onDidChangeCursorSelection((event) =>
+          retainWorksheetSelection(address, principalId, event.selection)
+        );
+      }
       current.addCommand(api.KeyMod.CtrlCmd | api.KeyCode.Enter, () => latest.current.onRun());
       current.onDidDispose(() => {
         if (instance.current === current) instance.current = null;

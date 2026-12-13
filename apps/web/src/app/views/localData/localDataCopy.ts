@@ -44,6 +44,7 @@ export const localDataCopy = {
     nullValue: 'NULL',
     captured: 'Captured',
     rows: 'rows',
+    filterScope: 'Filters and sorting apply to this page only',
     unknownFreshness: 'Source freshness unknown',
     page: 'Page',
     errors: {
@@ -100,6 +101,7 @@ export const localDataCopy = {
     nullValue: 'NULO',
     captured: 'Capturado',
     rows: 'filas',
+    filterScope: 'Los filtros y el orden solo se aplican a esta página',
     unknownFreshness: 'Frescura del origen desconocida',
     page: 'Página',
     errors: {

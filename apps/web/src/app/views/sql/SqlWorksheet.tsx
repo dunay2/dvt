@@ -17,7 +17,11 @@ type Props = Readonly<{ scope: WorkspaceScope; scopeKey: string }>;
 export function SqlWorksheet(props: Props): JSX.Element {
   const principalId = useAuthorizationStore((state) => state.principalId);
   const canView = useAuthorizationStore((state) => state.userPermissions.canViewSqlHistory);
-  const tabs = useSqlWorksheetTabs(principalId != null && canView === true);
+  const tabs = useSqlWorksheetTabs(
+    props.scopeKey,
+    principalId,
+    principalId != null && canView === true
+  );
   const { layout, dispatch } = tabs;
   const active = layout.tabs.find((tab) => tab.id === layout.active);
   const activity = active?.kind === 'activity' ? active.id : null;

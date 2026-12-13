@@ -1,5 +1,6 @@
 /** Place retained SQL editor instances into resizable columns without recreating Monaco. */
-import { Fragment, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { DocumentForeground } from '../../components/shell/workbenchContext';
+import { Fragment, useContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ResizableHandle,
@@ -108,7 +109,10 @@ function WorksheetScratchEditor({
   visible,
   documentId,
 }: Pick<Props, 'scope' | 'scopeKey'> & Readonly<{ visible: boolean; documentId: string }>) {
-  const workspace = useWorkspaceSqlWorksheet(scopeKey, { readsHistory: false, surface: null });
+  const workspace = useWorkspaceSqlWorksheet(scopeKey, {
+    readsHistory: false,
+    surface: `sheet:${documentId}`,
+  });
   useWorksheetChanges(documentId, workspace.worksheet.state.sql !== '');
   return <SqlWorksheetEditorPane {...{ scope, scopeKey, visible, documentId, workspace }} />;
 }
@@ -136,6 +140,7 @@ function WorksheetDocument({
 }
 
 export function SqlWorksheetDocuments({ layout, show, onSelect, ...props }: Props) {
+  const foreground = useContext(DocumentForeground);
   const [destinations] = useState<Destinations>(() => new Map());
   const tabs = layout.tabs.filter((tab) => isWorksheetDocument(tab) && tab.kind !== 'primary');
   // Retain one closed auxiliary editor so Undo also restores its connection and cursor.
@@ -156,7 +161,9 @@ export function SqlWorksheetDocuments({ layout, show, onSelect, ...props }: Prop
             destinations={destinations}
             onSelect={onSelect}
           >
-            <WorksheetDocument {...props} tab={tab} visible={visible} />
+            <DocumentForeground.Provider value={foreground && tab.id === layout.active}>
+              <WorksheetDocument {...props} tab={tab} visible={visible} />
+            </DocumentForeground.Provider>
           </WorksheetDocumentHost>
         );
       })}

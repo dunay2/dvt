@@ -20,13 +20,16 @@ import { Button } from '../ui/button';
 import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from '../ui/resizable';
 import { WorkbenchHeader } from './WorkbenchHeader';
 import {
+  ExplorerSession,
+  useExplorerSelection,
+  ComparisonExplorer,
   DocumentForeground,
   SqlTabHost,
   WorkbenchActivation,
   type DocumentFamily,
   type ActivateDocument,
 } from './workbenchContext';
-import { minimumPane, workbenchLayoutKey } from './workbenchLayout';
+import { workbenchLayoutKey } from './workbenchLayout';
 import { useWorkbenchLayout } from './useWorkbenchLayout';
 import { workbenchCopy } from './workbenchCopy';
 import styles from './WorkbenchDocuments.module.css';
@@ -82,12 +85,14 @@ function EditorPane({
   foreground,
   visible,
   size,
+  minimum,
   children,
 }: Readonly<{
   family: DocumentFamily;
   foreground: boolean;
   visible: boolean;
   size: number;
+  minimum: number;
   children: ReactNode;
 }>): JSX.Element {
   const [opened, setOpened] = useState(visible);
@@ -98,7 +103,7 @@ function EditorPane({
     <ResizablePanel
       id={'workbench-' + family}
       order={family === 'canvas' ? 1 : 2}
-      minSize={minimumPane}
+      minSize={minimum}
       defaultSize={size}
       className={styles.pane}
       style={{ display: visible ? 'flex' : 'none' }}
@@ -117,8 +122,10 @@ function DocumentFrame({
   sql,
   storageKey,
 }: Documents & { storageKey: string | null }): JSX.Element {
-  const layout = useWorkbenchLayout(storageKey);
+  const selection = useExplorerSelection();
   const header = useContext(WorkbenchHeader);
+  const [explorer, setExplorer] = useState<HTMLDivElement | null>(null);
+  const layout = useWorkbenchLayout(storageKey, explorer);
   const [sqlHost, setSqlHost] = useState<HTMLDivElement | null>(null);
   const location = useLocation();
   const activate = useDocumentActivation(active);
@@ -126,69 +133,76 @@ function DocumentFrame({
   const label = layout.split ? copy.single : copy.compare;
   const isCanvas = active === 'canvas';
   return (
-    <ProjectFileTabsProvider>
-      <WorkbenchActivation.Provider value={activate}>
-        {header &&
-          createPortal(
-            <>
-              <div className={styles.tabs}>
-                <DocumentForeground.Provider value={isCanvas}>
-                  <CanvasWorkspaceTopBarIdentity
-                    modelEntryPending={isCanvasModelRouteEntry(location.state)}
-                  />
-                </DocumentForeground.Provider>
-                <div ref={setSqlHost} data-background={isCanvas && !layout.split} />
-              </div>
-              {layout.canSplit && (
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className={styles.compare}
-                  data-slot="workbench-compare"
-                  aria-label={label}
-                  title={label}
-                  aria-pressed={layout.split}
-                  onClick={layout.toggle}
+    <ExplorerSession.Provider value={selection}>
+      <ProjectFileTabsProvider>
+        <WorkbenchActivation.Provider value={activate}>
+          {header &&
+            createPortal(
+              <>
+                <div className={styles.tabs}>
+                  <DocumentForeground.Provider value={isCanvas}>
+                    <CanvasWorkspaceTopBarIdentity
+                      modelEntryPending={isCanvasModelRouteEntry(location.state)}
+                    />
+                  </DocumentForeground.Provider>
+                  <div ref={setSqlHost} data-background={isCanvas && !layout.split} />
+                </div>
+                {layout.canSplit && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className={styles.compare}
+                    data-slot="workbench-compare"
+                    aria-label={label}
+                    title={label}
+                    aria-pressed={layout.split}
+                    onClick={layout.toggle}
+                  >
+                    <Columns2 aria-hidden="true" />
+                  </Button>
+                )}
+              </>,
+              header
+            )}
+          <div
+            ref={layout.host}
+            className={styles.host}
+            data-slot="workbench-documents"
+            data-split={layout.split}
+          >
+            <div className={styles.explorer} ref={setExplorer} data-slot="comparison-explorer" />
+            <ComparisonExplorer.Provider value={layout.split ? explorer : null}>
+              <ResizablePanelGroup direction="horizontal" onLayout={layout.resize}>
+                <EditorPane
+                  family="canvas"
+                  minimum={layout.minimum}
+                  foreground={isCanvas}
+                  visible={isCanvas || layout.split}
+                  size={layout.left}
                 >
-                  <Columns2 aria-hidden="true" />
-                </Button>
-              )}
-            </>,
-            header
-          )}
-        <div
-          ref={layout.host}
-          className={styles.host}
-          data-slot="workbench-documents"
-          data-split={layout.split}
-        >
-          <ResizablePanelGroup direction="horizontal" onLayout={layout.resize}>
-            <EditorPane
-              family="canvas"
-              foreground={isCanvas}
-              visible={isCanvas || layout.split}
-              size={layout.left}
-            >
-              {canvas}
-            </EditorPane>
-            <ResizableHandle
-              id="workbench-divider"
-              aria-label={copy.divider}
-              disabled={!layout.split}
-              style={{ display: layout.split ? 'flex' : 'none' }}
-              withHandle
-            />
-            <EditorPane
-              family="sql"
-              foreground={!isCanvas}
-              visible={!isCanvas || layout.split}
-              size={100 - layout.left}
-            >
-              <SqlTabHost.Provider value={sqlHost}>{sql}</SqlTabHost.Provider>
-            </EditorPane>
-          </ResizablePanelGroup>
-        </div>
-      </WorkbenchActivation.Provider>
-    </ProjectFileTabsProvider>
+                  {canvas}
+                </EditorPane>
+                <ResizableHandle
+                  id="workbench-divider"
+                  aria-label={copy.divider}
+                  disabled={!layout.split}
+                  style={{ display: layout.split ? 'flex' : 'none' }}
+                  withHandle
+                />
+                <EditorPane
+                  family="sql"
+                  minimum={layout.minimum}
+                  foreground={!isCanvas}
+                  visible={!isCanvas || layout.split}
+                  size={100 - layout.left}
+                >
+                  <SqlTabHost.Provider value={sqlHost}>{sql}</SqlTabHost.Provider>
+                </EditorPane>
+              </ResizablePanelGroup>
+            </ComparisonExplorer.Provider>
+          </div>
+        </WorkbenchActivation.Provider>
+      </ProjectFileTabsProvider>
+    </ExplorerSession.Provider>
   );
 }

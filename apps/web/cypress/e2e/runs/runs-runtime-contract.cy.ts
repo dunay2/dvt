@@ -90,6 +90,7 @@ function checkRunSectionKeyboardAndHistory(): void {
 describe('Runs runtime contract', () => {
   beforeEach(() => {
     stubShellBootstrapApis({
+      scopes: ['workspace:graph-draft:view', 'workspace:graph-draft:save', 'run:view', 'run:list'],
       capabilities: {
         body: {
           apiVersion: '1.0.0',
@@ -107,6 +108,12 @@ describe('Runs runtime contract', () => {
       .and('have.attr', 'aria-label')
       .and('include', 'Customer summary');
     cy.location('search').should('include', 'model=transform-customers');
+    cy.get('[data-slot="model-origin-result"]')
+      .should('be.visible')
+      .and('have.attr', 'href', '/runs/run_model?tab=result');
+    cy.get('[data-slot="model-origin-result"]').click();
+    cy.location('pathname').should('eq', '/runs/run_model');
+    cy.location('search').should('eq', '?tab=result');
   });
 
   it('returns to the same run without offering a rejected model again', () => {

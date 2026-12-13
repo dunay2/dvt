@@ -1,5 +1,15 @@
-import { createContext } from 'react';
+import { createContext, useState } from 'react';
 
+type Panel = 'resourcesPanel' | 'connectionsPanel' | 'filesPanel' | 'runsPanel';
+export function useExplorerSelection() {
+  const files = useState('');
+  const runs = useState('');
+  const [selected, select] = useState<Panel>('resourcesPanel');
+  return { files, runs, selected, select };
+}
+export const ExplorerSession = createContext<ReturnType<typeof useExplorerSelection> | null>(null);
+
+export const ComparisonExplorer = createContext<HTMLDivElement | null>(null);
 export const DocumentForeground = createContext(true);
 export const SqlTabHost = createContext<HTMLDivElement | null>(null);
 export type DocumentFamily = 'canvas' | 'sql';

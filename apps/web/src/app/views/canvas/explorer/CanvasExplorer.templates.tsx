@@ -4,7 +4,10 @@
  * Corner invariant: toggling navigation or an inline task cannot replace graph or catalogue DOM.
  */
 import { PanelsTopLeft, Workflow, GitBranch, ChevronLeft, X } from 'lucide-react';
-import type { JSX } from 'react';
+import { useContext, type JSX } from 'react';
+import { WorkbenchExplorerDock } from '../../../components/shell/WorkbenchExplorerDock';
+import { ComparisonExplorer } from '../../../components/shell/workbenchContext';
+import { WorkbenchDocumentVisibility } from '../../../components/workbench/WorkbenchDocumentVisibility';
 import { Tooltip, TooltipTrigger, TooltipContent } from '../../../components/ui/tooltip';
 import {
   ResizablePanelGroup,
@@ -22,7 +25,57 @@ const navigationActions = [
   { key: 'git', icon: <GitBranch aria-hidden="true" /> },
 ] as const;
 
-export function CanvasExplorerTemplate(props: CanvasExplorerTemplateProps): JSX.Element {
+function ExplorerPanel(props: CanvasExplorerTemplateProps) {
+  const isPanelExpanded = props.active === 'elements';
+  return (
+    <section
+      id={`${props.id}-elements`}
+      aria-label={props.copy.elements}
+      data-slot="canvas-explorer-panel"
+      hidden={!isPanelExpanded}
+      className={styles.panel}
+    >
+      <header className={styles.header}>
+        <h3 className={styles.heading}>
+          {props.heading == null ? null : (
+            <PanelsTopLeft className={styles.headingIcon} aria-hidden="true" />
+          )}
+          <span
+            className={styles.headingLabel}
+            data-slot="canvas-explorer-heading-label"
+            title={props.heading?.label ?? props.copy.elements}
+          >
+            {props.heading?.label ?? props.copy.elements}
+          </span>
+        </h3>
+        {props.heading?.contextLabel ? (
+          <span className={styles.contextLabel}>{props.heading.contextLabel}</span>
+        ) : null}
+        <button
+          type="button"
+          className={styles.headerAction}
+          aria-label={props.copy.collapse}
+          title={props.copy.collapse}
+          onClick={props.onCollapse}
+        >
+          <ChevronLeft aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          className={styles.headerAction}
+          aria-label={props.copy.close}
+          title={props.copy.close}
+          onClick={props.onClose}
+        >
+          <X aria-hidden="true" />
+        </button>
+      </header>
+      {props.elements}
+    </section>
+  );
+}
+
+function ExplorerRail(props: CanvasExplorerTemplateProps) {
   const availableActions = navigationActions.filter(
     ({ key }) => key !== 'git' || props.hasProjectFiles
   );
@@ -32,7 +85,7 @@ export function CanvasExplorerTemplate(props: CanvasExplorerTemplateProps): JSX.
     action === 'git'
       ? props.activityRail?.codeVisible
       : props.activityRail?.codeVisible !== true && isPanelExpanded;
-  const activityRail = (
+  return (
     <nav
       className={styles.rail}
       aria-label={props.copy.navigation}
@@ -62,9 +115,32 @@ export function CanvasExplorerTemplate(props: CanvasExplorerTemplateProps): JSX.
       ))}
     </nav>
   );
+}
+function ExplorerDivider(
+  props: Pick<CanvasExplorerTemplateProps, 'dock' | 'copy'> & { docked: boolean }
+) {
+  const { docked } = props;
+  return (
+    <ResizableHandle
+      aria-label={props.copy.resize}
+      title={props.copy.resize}
+      aria-orientation="vertical"
+      disabled={!docked}
+      tabIndex={docked ? 0 : -1}
+      {...props.dock.handle}
+      className={docked ? props.dock.handle.className : styles.hidden}
+    />
+  );
+}
+
+export function CanvasExplorerTemplate(props: CanvasExplorerTemplateProps): JSX.Element {
+  const shared = useContext(ComparisonExplorer);
+  const foreground = useContext(WorkbenchDocumentVisibility);
+  const destination = props.active != null && foreground ? shared : null;
+  const docked = props.active != null && shared == null;
   return (
     <div ref={props.rootRef} className={styles.layout} data-slot="canvas-explorer">
-      {props.shellOwned ? null : activityRail}
+      {props.shellOwned ? null : <ExplorerRail {...props} />}
       <ResizablePanelGroup direction="horizontal" id={props.dock.groupId}>
         <ResizablePanel
           ref={props.dock.panelRef}
@@ -76,62 +152,13 @@ export function CanvasExplorerTemplate(props: CanvasExplorerTemplateProps): JSX.
           collapsible
           onResize={props.dock.onResize}
           onCollapse={props.dock.onCollapse}
-          className={props.active == null ? styles.hidden : styles.dock}
+          className={docked ? styles.dock : styles.hidden}
         >
-          <section
-            id={`${props.id}-elements`}
-            aria-label={props.copy.elements}
-            data-slot="canvas-explorer-panel"
-            hidden={!isPanelExpanded}
-            className={styles.panel}
-          >
-            <header className={styles.header}>
-              <h3 className={styles.heading}>
-                {props.heading == null ? null : (
-                  <PanelsTopLeft className={styles.headingIcon} aria-hidden="true" />
-                )}
-                <span
-                  className={styles.headingLabel}
-                  data-slot="canvas-explorer-heading-label"
-                  title={props.heading?.label ?? props.copy.elements}
-                >
-                  {props.heading?.label ?? props.copy.elements}
-                </span>
-              </h3>
-              {props.heading?.contextLabel ? (
-                <span className={styles.contextLabel}>{props.heading.contextLabel}</span>
-              ) : null}
-              <button
-                type="button"
-                className={styles.headerAction}
-                aria-label={props.copy.collapse}
-                title={props.copy.collapse}
-                onClick={props.onCollapse}
-              >
-                <ChevronLeft aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                className={styles.headerAction}
-                aria-label={props.copy.close}
-                title={props.copy.close}
-                onClick={props.onClose}
-              >
-                <X aria-hidden="true" />
-              </button>
-            </header>
-            {props.elements}
-          </section>
+          <WorkbenchExplorerDock destination={destination}>
+            <ExplorerPanel {...props} />
+          </WorkbenchExplorerDock>
         </ResizablePanel>
-        <ResizableHandle
-          aria-label={props.copy.resize}
-          title={props.copy.resize}
-          aria-orientation="vertical"
-          disabled={props.active == null}
-          tabIndex={props.active == null ? -1 : 0}
-          {...props.dock.handle}
-          className={props.active == null ? styles.hidden : props.dock.handle.className}
-        />
+        <ExplorerDivider docked={docked} dock={props.dock} copy={props.copy} />
         <ResizablePanel
           id={`${props.id}-surface`}
           order={2}

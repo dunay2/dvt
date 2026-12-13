@@ -47,6 +47,7 @@ const deniedPermissions = {
   canExecuteSql: false,
   canViewSqlHistory: false,
   canListRuns: false,
+  canViewRun: false,
   canBrowseFiles: false,
   canRebindWarehouseSource: false,
 };
@@ -179,6 +180,12 @@ describe('resolveProtectedRouteSessionContext', () => {
       'canPersistGraphDraft',
       'canManagePlugins'
     );
+  });
+
+  it('reads one recorded run independently of listing runs or starting a job', async () => {
+    const getJson = sessionEndpoints(scopedSession(['run:view']));
+    await resolveProtectedRouteSessionContext({ getJson } as never);
+    assertGrantedPermissions('canViewRun');
   });
 
   it('grants explorer reads independently of execution and file writes', async () => {

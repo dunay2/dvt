@@ -16,6 +16,7 @@ describe('useAuthorizationStore', () => {
       canPlan: false,
       canRun: false,
       canListRuns: false,
+      canViewRun: false,
       canBrowseFiles: false,
       canEditEdges: false,
       canPersistGraphDraft: false,
