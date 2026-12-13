@@ -25,7 +25,7 @@ import type {
 } from '../../ports/workspace';
 import { makePlanRef, makeRunContext } from '../../testing/contractTestUtils';
 import { ApiError, type ApiClient } from '../api/createApiClient';
-import { buildAppServices } from './appServices';
+import { buildAppServices, resolveLocalDataApiClient } from './appServices';
 
 const AUTHORING_DRAFT = {
   canvas: {
@@ -176,6 +176,31 @@ function buildPlansPortStub(): IPlansPort {
     importPlan: vi.fn(async () => planViewModel),
   };
 }
+
+describe('local data transport', () => {
+  it.each([
+    [true, 'true', 'http://localhost:3000', 'http://127.0.0.1:3102'],
+    [true, 'true', 'http://127.0.0.1:3000', 'http://127.0.0.1:3102'],
+    [true, 'false', 'http://localhost:3000', null],
+    [false, 'true', 'http://localhost:3000', null],
+    [true, 'true', 'http://localhost.attacker.invalid:3000', null],
+    [true, 'true', '/api', null],
+  ] as const)(
+    'selects a loopback API only in local development (%s, %s, %s)',
+    (dev, enabled, baseUrl, expected) => {
+      const api = { ...buildApiClientStub(), baseUrl };
+      vi.stubEnv('DEV', dev);
+      vi.stubEnv('VITE_DEV_LOCAL_DATA_DOCKER', enabled);
+      try {
+        const client = resolveLocalDataApiClient(api);
+        if (expected === null) expect(client).toBe(api);
+        else expect(client.baseUrl).toBe(expected);
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    }
+  );
+});
 
 describe('buildAppServices', () => {
   it('owns API-only boot-time service composition', () => {

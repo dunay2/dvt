@@ -586,7 +586,7 @@ describe('CanvasShell graph base surface', () => {
       objectId: 'relation/dvt/public/orders',
       limit: 20,
     });
-    expect(forwardedNode.data.dataActionLabel).toBe('Preview');
+    expect(forwardedNode.data.dataActionLabel).toBe('View sample');
     const sourceDataState = useOperationalDrawerContributionStore.getState();
     expect(sourceDataState.activeTab).toBe('data:source-orders');
     expect(

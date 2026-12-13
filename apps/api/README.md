@@ -261,6 +261,24 @@ authoring volume must already be writable by the service user. The database,
 Temporal and OIDC addresses must be reachable from the container. Run one
 writable API process for this volume and provision a disk quota for it.
 
+### Windows development with a Linux LOCAL API
+
+Keep the normal API for the development stack. To serve only the LOCAL client
+from Docker, publish the second API on `127.0.0.1:3102:3000` and set
+`VITE_DEV_LOCAL_DATA_DOCKER=true` in the ignored `apps/web/.env.development.local`.
+This requires a loopback HTTP development API. Production builds and injected
+clients keep their original transport. Never put database credentials in Vite.
+
+Use the same database, issuer, audience, public key endpoint and connection
+bindings as the host API. Make the authorized workspace metadata available
+read-only at the same relative path under `/authoring`. Keep the private dataset
+volume separate. When the development stack allocates new OIDC or Temporal
+ports, recreate the container with the current endpoints and reuse the volume.
+Grant `workspace:local-data:view` and, for acquisition, `workspace:local-data:capture`
+at the intended environment only. The web option grants no permissions.
+Verify the catalogue, a sample capture and a read of that exact generation.
+An unconfigured server returns 404 for the catalogue and missing access returns 403.
+
 ## Health checks
 
 - liveness: `/healthz`

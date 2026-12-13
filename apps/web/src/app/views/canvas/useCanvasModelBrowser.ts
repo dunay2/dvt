@@ -5,7 +5,7 @@
  * @consequence View shortcuts reuse the current selection and never author graph state.
  * @version 1.1.0
  */
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { useUiLayoutStore } from '../../stores/uiLayoutStore';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
@@ -221,7 +221,7 @@ export function useCanvasModelBrowser({
       revealFallback,
     ]
   );
-  useEffect(
+  useLayoutEffect(
     function registerBrowserContribution() {
       if (browserCanvasId == null) return;
       const browser = { canvasId: browserCanvasId, mode, onBrowse, onCanvas };

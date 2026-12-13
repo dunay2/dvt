@@ -7,7 +7,9 @@ import { CanvasCreateDocumentControl } from './CanvasCreateDocumentControl';
 import styles from './CanvasWorkspaceMenuControls.module.css';
 import { projectCanvasWorkspaceTopBar } from './canvasWorkspaceTopBarReadModel';
 
-export function CanvasWorkspaceTopBarIdentity(): JSX.Element | null {
+export function CanvasWorkspaceTopBarIdentity({
+  modelEntryPending = false,
+}: Readonly<{ modelEntryPending?: boolean }>): JSX.Element | null {
   const modelTab = useCanvasWorkspaceMenuContributionStore((state) => state.modelTab);
   const modelTabList = useCanvasWorkspaceMenuContributionStore((state) => state.modelTabList);
   const modelBrowser = useCanvasWorkspaceMenuContributionStore((state) => state.modelBrowser);
@@ -41,6 +43,7 @@ export function CanvasWorkspaceTopBarIdentity(): JSX.Element | null {
         key={contribution.documentScope}
         documentNavigation={{
           activeId: identity.canvasId,
+          modelEntryPending,
           canvasDocuments: contribution.canvasDocuments,
           onSelectCanvas: contribution.onSelectCanvas,
         }}

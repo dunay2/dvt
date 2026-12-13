@@ -139,6 +139,13 @@ export interface AppServicesOverrides {
   readonly frontendOperabilitySink?: FrontendOperabilitySink;
 }
 
+/** Only the local-data adapter can opt in to the loopback Linux API during development. */
+export function resolveLocalDataApiClient(api: ApiClient): ApiClient {
+  if (!import.meta.env.DEV || import.meta.env.VITE_DEV_LOCAL_DATA_DOCKER !== 'true') return api;
+  if (!/^http:\/\/(?:127\.0\.0\.1|localhost):\d+$/u.test(api.baseUrl)) return api;
+  return createApiClient('http://127.0.0.1:3102');
+}
+
 function buildCanvasSqlPorts(
   overrides: AppServicesOverrides,
   apiClient: ApiClient,
@@ -157,7 +164,9 @@ function buildCanvasSqlPorts(
     worksheetCanvasModelQuery:
       overrides.worksheetCanvasModelQuery ?? createWorksheetCanvasModelQuery(apiClient),
     sqlWorksheet: overrides.sqlWorksheet ?? createApiSqlWorksheetPort(apiClient),
-    localData: overrides.localData ?? createApiLocalDataPort(apiClient),
+    localData:
+      overrides.localData ??
+      createApiLocalDataPort(overrides.apiClient ?? resolveLocalDataApiClient(apiClient)),
   };
 }
 

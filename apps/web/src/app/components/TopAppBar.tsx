@@ -11,6 +11,7 @@ import { resolveShellNavigationDisposition } from '../shell/shellNavigationDispo
 import { usePlatformConnectionStore } from '../stores/platformConnectionStore';
 import { useUiLayoutStore } from '../stores/uiLayoutStore';
 import { useApplicationLanguageStore } from '../stores/applicationLanguageStore';
+import { isCanvasModelRouteEntry } from '../views/canvas/CanvasCodeRouteEntry';
 import { CanvasWorkspaceTopBarIdentity } from '../views/canvas/CanvasWorkspaceTopBarIdentity';
 import { topAppBarClasses } from './shell/chrome';
 import { resolveShellTopBarCopy } from './shell/copy';
@@ -71,7 +72,11 @@ export function ShellTopBar({
               <h1 className={styles.routeHeadingTitle}>{routeHeading.title}</h1>
             </div>
           )}
-          {showCanvasIdentity && <CanvasWorkspaceTopBarIdentity />}
+          {showCanvasIdentity && (
+            <CanvasWorkspaceTopBarIdentity
+              modelEntryPending={isCanvasModelRouteEntry(location.state)}
+            />
+          )}
           <ShellWorkspaceBreadcrumb copy={copy} />
         </div>
 

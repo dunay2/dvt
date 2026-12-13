@@ -1,5 +1,5 @@
 /** Owned concern: contribute Model navigation commands, never its semantic draft, to the shell. */
-import { useEffect, useMemo, useRef } from 'react';
+import { useLayoutEffect, useMemo, useRef } from 'react';
 import {
   useCanvasWorkspaceMenuContributionStore,
   type CanvasModelWorkspaceTabContribution,
@@ -38,7 +38,7 @@ export function useCanvasModelWorkspaceTab(props: CanvasModelWorkspaceTabContrib
       props.views?.disabled,
     ]
   );
-  useEffect(() => {
+  useLayoutEffect(() => {
     const store = useCanvasWorkspaceMenuContributionStore.getState();
     store.registerModelTab(tab);
     return () => store.clearModelTab(tab);

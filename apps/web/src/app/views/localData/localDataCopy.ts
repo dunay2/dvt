@@ -7,6 +7,12 @@ export const localDataNavigationLabel = {
 export const localDataCopy = {
   en: {
     title: 'Local data',
+    retry: 'Retry',
+    engineMissing:
+      'This server does not offer DuckDB. Ask your administrator to enable local data, then retry.',
+    permission:
+      'You need permission to view local data in this environment. Ask the project administrator for access.',
+    connectionProblem: 'Could not load the saved datasets. Check your connection and retry.',
     capture: 'Capture',
     refresh: 'Refresh capture',
     connection: 'Connection',
@@ -37,7 +43,7 @@ export const localDataCopy = {
     page: 'Page',
     errors: {
       denied: 'You do not have permission for this action in the current environment.',
-      'not-found': 'The local data engine or selected capture is unavailable.',
+      'not-found': 'The selected capture is unavailable. Choose a different dataset.',
       budget: 'The capture exceeds the local data budget. Try fewer rows.',
       stale: 'The workspace or capture changed. Select it again.',
       'capture-failed':
@@ -47,6 +53,13 @@ export const localDataCopy = {
   },
   es: {
     title: 'Datos locales',
+    retry: 'Reintentar',
+    engineMissing:
+      'Este servidor no ofrece DuckDB. Pide al administrador que habilite los datos locales y vuelve a intentarlo.',
+    permission:
+      'Necesitas permiso para consultar datos locales en este entorno. Solicita acceso al administrador del proyecto.',
+    connectionProblem:
+      'No se pudieron cargar los conjuntos guardados. Comprueba la conexión y vuelve a intentarlo.',
     capture: 'Capturar',
     refresh: 'Actualizar captura',
     connection: 'Conexión',
@@ -77,7 +90,7 @@ export const localDataCopy = {
     page: 'Página',
     errors: {
       denied: 'Tu cuenta no tiene permiso para esta acción en el entorno actual.',
-      'not-found': 'El motor local o la captura elegida no está disponible.',
+      'not-found': 'La captura elegida no está disponible. Selecciona otro conjunto.',
       budget: 'La captura supera el límite de datos locales. Prueba con menos filas.',
       stale: 'El entorno o la captura ha cambiado. Selecciónalo de nuevo.',
       'capture-failed':
