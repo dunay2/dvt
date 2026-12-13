@@ -68,6 +68,7 @@ function projectPermissionsFromSession(session: SessionResponse): UserPermission
       readServerPermission(session.permissions, 'canManageRBAC') ??
       hasAnyScope(scopes, ['rbac:manage', 'admin:rbac:manage']),
     canListRuns: scopes.has('run:list'),
+    canViewRun: scopes.has('run:view'),
     canBrowseFiles: scopes.has('workspace:files:view'),
     canRebindWarehouseSource: hasAnyScope(scopes, ['workspace:source-import:rebind']),
     canExecuteSql: hasAnyScope(scopes, ['workspace:sql:execute']),

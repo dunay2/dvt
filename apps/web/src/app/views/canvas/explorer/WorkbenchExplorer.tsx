@@ -1,7 +1,7 @@
 /** Local panel selection never owns navigation, document state or a data query. */
-import { useId, useState, type ReactNode } from 'react';
+import { useContext, useId, type ReactNode } from 'react';
 import { Boxes, Database, FolderGit2, History } from 'lucide-react';
-import { useWorkspaceQueryContext } from '../../../queries/workspaceQueries';
+import { ExplorerSession, useExplorerSelection } from '../../../components/shell/workbenchContext';
 import { useAuthorizationStore } from '../../../stores/authorizationStore';
 import type { CanvasExplorerCopy } from './CanvasExplorer.types';
 import { ConnectionFocus } from './ExplorerResources';
@@ -15,11 +15,9 @@ const panels = [
   { id: 'runsPanel', icon: History },
 ] as const;
 
-type Panel = (typeof panels)[number]['id'];
 type Props = Readonly<{ copy: CanvasExplorerCopy; visible: boolean; children: ReactNode }>;
 
 export function WorkbenchExplorer(props: Props) {
-  const { layoutKey } = useWorkspaceQueryContext();
   const principal = useAuthorizationStore((state) => state.principalId);
   const permissions = useAuthorizationStore((state) => state.userPermissions);
   const available = panels.filter(({ id }) => {
@@ -29,12 +27,7 @@ export function WorkbenchExplorer(props: Props) {
   });
   return (
     <ExplorerSelection
-      key={JSON.stringify([
-        principal,
-        layoutKey,
-        permissions.canListRuns,
-        permissions.canBrowseFiles,
-      ])}
+      key={JSON.stringify([principal, permissions.canListRuns, permissions.canBrowseFiles])}
       {...props}
       available={available}
     />
@@ -47,10 +40,9 @@ function ExplorerSelection({
   children,
   available,
 }: Props & Readonly<{ available: readonly (typeof panels)[number][] }>) {
-  const files = useState('');
-  const runs = useState('');
+  const local = useExplorerSelection();
+  const { files, runs, selected, select } = useContext(ExplorerSession) ?? local;
   const panelId = useId();
-  const [selected, select] = useState<Panel>('resourcesPanel');
   const current = available.some(({ id }) => id === selected) ? selected : 'resourcesPanel';
   const catalogue = current === 'resourcesPanel' || current === 'connectionsPanel';
   return (

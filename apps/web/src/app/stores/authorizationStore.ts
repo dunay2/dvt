@@ -12,6 +12,7 @@ export type UserPermissions = {
   canPlan: boolean;
   canRun: boolean;
   canListRuns?: boolean;
+  canViewRun?: boolean;
   canBrowseFiles?: boolean;
   canEditEdges: boolean;
   canPersistGraphDraft: boolean;
@@ -33,6 +34,7 @@ export const DEFAULT_USER_PERMISSIONS: UserPermissions = {
   canPlan: false,
   canRun: false,
   canListRuns: false,
+  canViewRun: false,
   canBrowseFiles: false,
   canEditEdges: false,
   canPersistGraphDraft: false,

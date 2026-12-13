@@ -1,5 +1,6 @@
 /** Render the worksheet document strip and its activity and layout actions. */
 import { useContext, useLayoutEffect, useReducer, useRef } from 'react';
+import { readWorksheetLayout, retainWorksheetLayout } from './sqlWorksheetDraftStore';
 import { useWorksheetClose } from './WorksheetCloseGuard';
 import { createPortal } from 'react-dom';
 import {
@@ -23,7 +24,6 @@ import type { SqlWorksheetCopy } from './sqlWorksheetCopy';
 import {
   canSplitSqlWorksheet,
   configureSqlWorksheetLayout,
-  initialSqlWorksheetLayout,
   type SqlWorksheetTab,
 } from './sqlWorksheetLayout';
 import styles from './SqlWorksheet.module.css';
@@ -31,13 +31,22 @@ import outputStyles from './SqlWorksheetOutput.module.css';
 
 const revokeHistory = { type: 'revokeHistory' } as const;
 
-export function useSqlWorksheetTabs(canViewHistory: boolean) {
-  const [retained, dispatch] = useReducer(configureSqlWorksheetLayout, initialSqlWorksheetLayout);
+export function useSqlWorksheetTabs(
+  scopeKey: string,
+  principalId: string | null,
+  canViewHistory: boolean
+) {
+  const [retained, dispatch] = useReducer(
+    configureSqlWorksheetLayout,
+    scopeKey,
+    readWorksheetLayout
+  );
   const layout = canViewHistory ? retained : configureSqlWorksheetLayout(retained, revokeHistory);
 
   useLayoutEffect(() => {
     if (!canViewHistory) dispatch(revokeHistory);
-  }, [canViewHistory]);
+    retainWorksheetLayout(scopeKey, principalId, layout);
+  }, [canViewHistory, scopeKey, principalId, layout]);
 
   function openExecution(executionId: string): void {
     if (canViewHistory) dispatch({ type: 'recover', executionId });

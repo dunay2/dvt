@@ -170,6 +170,7 @@ export function SqlWorksheetEditorPane({
       />
       <SqlWorksheetMonaco
         ref={references.editor}
+        draftAddress={workspace.address}
         scopeKey={instanceKey}
         dragScopeKey={scopeKey}
         sql={state.sql}
