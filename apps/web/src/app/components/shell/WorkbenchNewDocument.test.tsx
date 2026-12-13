@@ -38,7 +38,7 @@ describe('document creation while Canvas opens', () => {
     vi.restoreAllMocks();
   });
 
-  function show(active: 'sql' | 'canvas') {
+  function show(active: 'sql' | 'canvas'): void {
     ui.root.render(
       <WorkbenchActivation.Provider
         value={(family, select) => {
@@ -51,14 +51,14 @@ describe('document creation while Canvas opens', () => {
     );
   }
 
-  async function requestModel() {
+  async function requestModel(): Promise<void> {
     await act(async () => show('sql'));
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'New' })));
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Model' })));
     await act(async () => menu.getState().registerCreation({}));
   }
 
-  function finishLoading() {
+  function finishLoading(): void {
     publishCanvasDraftPresentationState({
       ...getCanvasDraftPresentationState(),
       routeState: 'ready',
