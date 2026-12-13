@@ -1,7 +1,8 @@
 /** Create a named Canvas through the current workspace's guarded document command. */
 import { CanvasHumanNameV1Schema } from '@dvt/contracts';
 import { Plus, PanelsTopLeft, Box, Database, Blocks } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useContext, useRef, useState } from 'react';
+import { WorkbenchActivation } from '../../components/shell/workbenchContext';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '../../components/ui/popover';
@@ -22,11 +23,12 @@ const creationItems = [
 function availableActions(creation: CanvasCreationOptions | null) {
   return creationItems.flatMap(({ key, Icon }) => {
     const action = creation?.[key];
-    return action ? [{ key, Icon, action }] : [];
+    return action ? [{ key, Icon }] : [];
   });
 }
 
 function useCreationMenu() {
+  const activate = useContext(WorkbenchActivation);
   const trigger = useRef<HTMLButtonElement>(null);
   const handedOff = useRef(false);
   const [panel, setPanel] = useState<'closed' | 'choices' | 'name'>('closed');
@@ -34,12 +36,14 @@ function useCreationMenu() {
     if (next) handedOff.current = false;
     setPanel(next ? 'choices' : 'closed');
   }
-  function handOff(action: (opener: HTMLButtonElement) => void) {
+  function handOff(key: keyof CanvasCreationOptions) {
     const opener = trigger.current;
     if (!opener) return;
     handedOff.current = true;
     changeOpen(false);
-    action(opener);
+    activate('canvas', () =>
+      useCanvasWorkspaceMenuContributionStore.getState().creation?.[key]?.(opener)
+    );
   }
   return {
     trigger,
@@ -49,6 +53,10 @@ function useCreationMenu() {
     open: panel !== 'closed',
     naming: panel === 'name',
     requestName: () => setPanel('name'),
+    createCanvas: (title: string) =>
+      activate('canvas', () =>
+        useCanvasWorkspaceMenuContributionStore.getState().contribution?.onAddCanvas?.(title)
+      ),
   };
 }
 
@@ -87,7 +95,11 @@ export function CanvasCreateDocumentControl() {
         }}
       >
         {menu.naming ? (
-          <CanvasNameForm onAdd={addCanvas} onDone={() => menu.changeOpen(false)} copy={copy} />
+          <CanvasNameForm
+            onAdd={addCanvas ? menu.createCanvas : undefined}
+            onDone={() => menu.changeOpen(false)}
+            copy={copy}
+          />
         ) : (
           <>
             {addCanvas && (
@@ -101,8 +113,8 @@ export function CanvasCreateDocumentControl() {
                 {copy.addCanvas}
               </Button>
             )}
-            {actions.map(({ key, Icon, action }) => (
-              <Button key={key} size="sm" variant="ghost" onClick={() => menu.handOff(action)}>
+            {actions.map(({ key, Icon }) => (
+              <Button key={key} size="sm" variant="ghost" onClick={() => menu.handOff(key)}>
                 <Icon aria-hidden="true" />
                 {copy[key]}
               </Button>

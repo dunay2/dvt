@@ -660,6 +660,26 @@ describe('Shell layout contract', () => {
     assertRetained();
   });
 
+  it('activates the retained Canvas before opening its creation catalogue from SQL', () => {
+    stubStatefulCanvasDraftAuthoring({ canvasKind: 'transformation', substraitInnerJoin: true });
+    visitShellRouteWithUiLayout('/canvas');
+    const viewport = '[data-testid="canvas-viewport"]';
+    cy.get(viewport).should('be.visible');
+    cy.get('[data-slot="left-navigation-rail"] [href="/sql"]').click();
+    cy.get('[data-slot="sql-worksheet-editor"]')
+      .should('be.visible')
+      .as('keptSql', { type: 'static' });
+    cy.get(viewport).should('not.be.visible');
+    cy.get('[data-slot="canvas-new"]').click();
+    cy.contains('button', /^Add model$/).click();
+    cy.location('pathname').should('equal', '/canvas');
+    cy.get(viewport).should('be.visible');
+    cy.get('[data-slot="canvas-add-node-catalog-results"]').should('be.visible');
+    cy.press(Cypress.Keyboard.Keys.ESC);
+    cy.get('[data-slot="workbench-document-strip"] [role="tab"]').contains(/SQL/).click();
+    cy.get('@keptSql').should('be.visible');
+  });
+
   it('keeps the Explorer header and filter aligned when switching between Canvas and Model', () => {
     stubStatefulCanvasDraftAuthoring({ canvasKind: 'transformation', substraitInnerJoin: true });
     stubE2eJsonApi('GET', '/workspace/warehouse/connections', [
