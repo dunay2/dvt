@@ -1,5 +1,6 @@
 /* Scoped geometry and presentation for the independent SQL worksheet. */
 .toolbar {
+  container-type: inline-size;
   display: flex;
   flex-wrap: wrap;
   flex-shrink: 0;
@@ -42,7 +43,7 @@
 .connectionPicker {
   position: relative;
   min-width: 0;
-  width: clamp(9rem, 24vw, 18rem);
+  width: clamp(9rem, 36cqi, 18rem);
 }
 .connectionIcon {
   position: absolute;

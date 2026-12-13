@@ -55,7 +55,8 @@ export function CanvasExplorer({
   const shellOwned = useShellActivityRail();
   const { mode, widthPercent } = useUiLayoutStore((state) => state.canvasExplorer);
   const dispatch = useUiLayoutStore((state) => state.dispatchCanvasExplorer);
-  const expanded = mode === 'expanded';
+  const admitted = useContext(DocumentForeground);
+  const expanded = admitted && mode === 'expanded';
   const visible = mode !== 'closed';
   const hasProjectFiles = projectFiles != null;
   const id = useId();
@@ -97,13 +98,8 @@ export function CanvasExplorer({
     if (!event.repeat) toggle(key);
   };
   const foreground = useContext(WorkbenchDocumentVisibility);
-  const admitted = useContext(DocumentForeground);
   const browsing =
-    expanded &&
-    foreground &&
-    admitted &&
-    activityRail?.codeVisible !== true &&
-    workspaceTask == null;
+    expanded && foreground && activityRail?.codeVisible !== true && workspaceTask == null;
   const catalogue = typeof elements === 'function' ? elements(browsing) : elements;
   return (
     <CanvasExplorerTemplate

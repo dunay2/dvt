@@ -1,5 +1,26 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { readWorkbenchLayout, rememberWorkbenchLayout } from './workbenchLayout';
+import {
+  readWorkbenchLayout,
+  rememberWorkbenchLayout,
+  type WorkbenchLayout,
+} from './workbenchLayout';
+
+function useRememberLayout(key: string | null, layout: WorkbenchLayout): void {
+  const latest = useRef(layout);
+  useEffect(() => {
+    const flush = () => rememberWorkbenchLayout(key, latest.current);
+    window.addEventListener('pagehide', flush);
+    return () => {
+      window.removeEventListener('pagehide', flush);
+      flush();
+    };
+  }, [key]);
+  useEffect(() => {
+    latest.current = layout;
+    const timer = setTimeout(() => rememberWorkbenchLayout(key, layout), 150);
+    return () => clearTimeout(timer);
+  }, [key, layout]);
+}
 
 export function useWorkbenchLayout(storageKey: string | null) {
   const host = useRef<HTMLDivElement>(null);
@@ -14,10 +35,7 @@ export function useWorkbenchLayout(storageKey: string | null) {
     observer.observe(node);
     return () => observer.disconnect();
   }, []);
-  useEffect(() => {
-    const timer = setTimeout(() => rememberWorkbenchLayout(storageKey, layout), 150);
-    return () => clearTimeout(timer);
-  }, [layout, storageKey]);
+  useRememberLayout(storageKey, layout);
   const canSplit = wide && storageKey !== null;
   const split = canSplit && layout.split;
   function resize([left]: number[]): void {

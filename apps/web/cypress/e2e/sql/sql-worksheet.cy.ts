@@ -514,6 +514,7 @@ describe('independent SQL worksheet', () => {
         cy.get(left).invoke('width').should('be.greaterThan', width);
       });
     dragWorkbenchDivider(42);
+    cy.get('[data-slot="canvas-explorer-panel"]:visible').should('have.length', 1);
     cy.screenshot('workbench-comparison', { capture: 'viewport' });
     cy.viewport(770, 780);
     cy.get(left).should('not.be.visible');

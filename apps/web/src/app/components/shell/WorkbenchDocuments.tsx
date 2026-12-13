@@ -55,6 +55,8 @@ export function WorkbenchDocuments(props: Documents): JSX.Element {
     userPermissions.canViewSqlHistory,
     userPermissions.canBrowseFiles,
     userPermissions.canPersistGraphDraft,
+    userPermissions.canListRuns,
+    userPermissions.canRun,
   ]);
   return <DocumentFrame key={key} {...props} storageKey={storageKey} />;
 }
