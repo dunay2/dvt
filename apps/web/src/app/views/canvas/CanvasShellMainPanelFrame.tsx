@@ -14,7 +14,9 @@ const canvasShellMainPanelFrameClassNames = {
   readOnlyBanner: 'shrink-0',
   workspaceSurfaces: 'relative flex min-h-0 min-w-0 flex-1',
   workspaceSurface: 'absolute inset-0 flex min-h-0 min-w-0 flex-col',
-  workspaceSurfaceInactive: 'invisible pointer-events-none',
+  // React Flow sets visibility on each measured node. Hide the composited layer
+  // as a whole while preserving the dimensions and focus guards of retained editors.
+  workspaceSurfaceInactive: 'invisible opacity-0 pointer-events-none',
   workbenchSplit: 'relative flex min-h-0 flex-1',
   workbenchBaseSurface: 'flex min-h-0 min-w-0 flex-1',
   workbenchOverlay:

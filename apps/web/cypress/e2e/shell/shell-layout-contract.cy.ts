@@ -171,6 +171,16 @@ function assertSelectedNavigation(
   });
 }
 
+// React Flow explicitly sets visibility on measured nodes. Checking the pane alone misses them.
+function canvasCardsPainted(document: Document): boolean {
+  const cards = document.querySelectorAll(
+    '[data-slot="canvas-workspace-surface"] .react-flow__node'
+  );
+  return Array.from(cards).some((card) =>
+    card.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })
+  );
+}
+
 function enterSemanticWithoutCanvas(): void {
   const semantic = '[data-slot="shell-model-semantic-command"]';
   const canvasPane = '[data-slot="canvas-workspace-surface"][aria-hidden="false"]';
@@ -180,6 +190,7 @@ function enterSemanticWithoutCanvas(): void {
   let observer: MutationObserver;
   cy.document().then((document) => {
     observer = new MutationObserver(() => {
+      if (canvasCardsPainted(document)) intermediate.add('Canvas cards');
       if (document.querySelector(canvasPane)) intermediate.add('Canvas panel');
       if (document.querySelector(canvasRail)) intermediate.add('Canvas shortcut');
       if (document.querySelector(selectedCanvasTab)) intermediate.add('Canvas tab');
@@ -188,7 +199,7 @@ function enterSemanticWithoutCanvas(): void {
       childList: true,
       subtree: true,
       attributes: true,
-      attributeFilter: ['aria-hidden', 'data-active', 'aria-selected', 'class'],
+      attributeFilter: ['aria-hidden', 'data-active', 'aria-selected', 'class', 'style'],
     });
   });
   cy.get(semantic).click();
@@ -847,7 +858,9 @@ describe('Shell layout contract', () => {
     visitShellRouteWithUiLayout('/runs');
     cy.get('[data-slot="run-operational-table"] a[href="/runs/run_model"]').should('be.visible');
     enterSemanticWithoutCanvas();
+    cy.document().should((doc) => expect(canvasCardsPainted(doc)).to.equal(false));
     cy.get('#shell-canvas-navigation').click();
+    cy.document().should((doc) => expect(canvasCardsPainted(doc)).to.equal(true));
     cy.get('[data-testid="canvas-viewport"]').should('be.visible');
   });
 
