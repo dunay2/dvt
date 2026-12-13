@@ -9,6 +9,7 @@ export type CanvasWorkbenchRouteTarget = 'code' | CanvasModelView;
 type Props = Readonly<{
   ownerKey: string | null;
   modelOwnerKey?: string | null;
+  modelLoading?: ReactNode;
   onOpen: (target: CanvasWorkbenchRouteTarget) => void | Promise<boolean>;
   children?: ReactNode;
 }>;
@@ -44,6 +45,7 @@ export function useCanvasModelRouteEntryPending(): boolean {
 function RouterWorkbenchRouteEntry({
   ownerKey,
   modelOwnerKey,
+  modelLoading,
   onOpen,
   children,
 }: Props): JSX.Element {
@@ -80,10 +82,10 @@ function RouterWorkbenchRouteEntry({
       cancelled = true;
     };
   }, [location, navigate, onOpen, ownerKey, modelOwnerKey]);
+  const requested = isCanvasModelRouteEntry(location.state);
+  if (requested && modelLoading != null) return <>{modelLoading}</>;
   return (
-    <ModelRouteEntryPending.Provider
-      value={modelOwnerKey != null && isCanvasModelRouteEntry(location.state)}
-    >
+    <ModelRouteEntryPending.Provider value={modelOwnerKey != null && requested}>
       {children}
     </ModelRouteEntryPending.Provider>
   );
