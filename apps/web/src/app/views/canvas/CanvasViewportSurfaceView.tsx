@@ -21,7 +21,6 @@ import {
 import { ComparisonExplorer } from '../../components/shell/workbenchContext';
 import {
   useState,
-  useRef,
   useContext,
   useEffect,
   type DragEventHandler,
@@ -54,11 +53,11 @@ import type { CanvasGraphFilterControlBinding } from './canvasGraphFilterControl
 import { CanvasColumnLineageEdge } from './CanvasColumnLineageEdge';
 import { CanvasDependencyEdge } from './CanvasDependencyEdge';
 import { useCanvasViewportDragFrames } from './useCanvasViewportDragFrames';
+import { CANVAS_FIT_VIEW_OPTIONS, useCanvasDocumentFraming } from './useCanvasViewportLifecycle';
 import { useCanvasAlgebraicDrop } from './useCanvasAlgebraicDrop';
 import styles from './CanvasViewportSurfaceView.module.css';
 import interactionStyles from './canvasViewportInteraction.module.css';
 
-const CANVAS_FIT_VIEW_OPTIONS = { padding: 0.32, maxZoom: 0.82 } as const;
 const overviewZoom = 0.7;
 const CANVAS_EDGE_TYPES = {
   dependency: CanvasDependencyEdge,
@@ -66,6 +65,7 @@ const CANVAS_EDGE_TYPES = {
 } as const;
 
 type CanvasViewportSurfaceViewProps = Readonly<{
+  canvasId?: string;
   inspectOutput?: () => void;
   previewChoices?: ReactNode;
   viewportRef: RefObject<HTMLDivElement>;
@@ -157,6 +157,7 @@ function FitComparison({ manual }: Readonly<{ manual: RefObject<boolean> }>) {
 }
 
 function CanvasViewportReactFlowSurface({
+  canvasId,
   canEditEdges,
   canDeleteWithKeyboard,
   canMoveNodes,
@@ -186,7 +187,7 @@ function CanvasViewportReactFlowSurface({
   copy,
 }: CanvasReactFlowSurfaceProps): JSX.Element {
   const comparison = useContext(ComparisonExplorer);
-  const manual = useRef(false);
+  const manual = useCanvasDocumentFraming(canvasId, viewport, nodesWithImpact);
   const markManual = () => {
     manual.current = true;
   };

@@ -77,7 +77,15 @@ describe('CanvasWorkspaceTopBarIdentity', () => {
     await render(1);
     await render(0);
     expect(tabs()).toEqual(['Orders', 'Customers', 'Sales']);
+    const closeButtons = (): HTMLButtonElement[] =>
+      Array.from(
+        ui.container.querySelectorAll<HTMLButtonElement>('[data-slot="canvas-canvas-tab-close"]')
+      );
+    const controls = closeButtons();
+    expect(controls).toHaveLength(3);
     await render(0, 'first', true);
+    expect(closeButtons()).toEqual(controls);
+    expect(controls.every((button) => button.disabled)).toBe(true);
     await act(async () =>
       fireEvent.keyDown(within(ui.container).getByRole('tab', { name: 'Customers' }), {
         key: 'Delete',
@@ -86,6 +94,7 @@ describe('CanvasWorkspaceTopBarIdentity', () => {
     expect(select).not.toHaveBeenCalled();
     expect(tabs()).toEqual(['Orders', 'Customers', 'Sales']);
     await render(0);
+    expect(controls.every((button) => button.isConnected && !button.disabled)).toBe(true);
     await act(async () =>
       fireEvent.keyDown(within(ui.container).getByRole('tab', { name: 'Orders' }), {
         key: 'Delete',

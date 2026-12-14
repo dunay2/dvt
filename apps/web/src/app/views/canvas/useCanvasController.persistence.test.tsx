@@ -58,17 +58,18 @@ describe('useCanvasController persistence guards', () => {
     harness.cleanup();
   });
 
-  it('persists node positions while graph query is pending after layout hydration', async () => {
-    setCanvasHarnessGraphQueryPending(harness.state, harness.mocks, true);
-    await harness.renderProbe();
-
+  async function checkDragStop(
+    dropped: { x: number; y: number },
+    first: { x: number; y: number },
+    second: { x: number; y: number }
+  ): Promise<void> {
     await act(async () => {
       harness.getLatestResult()?.handleNodeDragStop?.(
         {} as never,
-        { id: 'node_1', position: { x: 10, y: 20 } } as never,
+        { id: 'node_1', position: dropped } as never,
         [
-          { id: 'node_1', position: { x: 10, y: 20 } },
-          { id: 'node_2', position: { x: 40, y: 80 } },
+          { id: 'node_1', position: first },
+          { id: 'node_2', position: second },
         ] as never
       );
     });
@@ -76,10 +77,16 @@ describe('useCanvasController persistence guards', () => {
     expect(harness.state.store.setCanvasNodePositions).toHaveBeenCalledWith(
       'tenant-a::project-a::dev',
       {
-        node_1: { x: 10, y: 20 },
-        node_2: { x: 40, y: 80 },
+        node_1: dropped,
+        node_2: second,
       }
     );
+  }
+
+  it('persists node positions while graph query is pending after layout hydration', async () => {
+    setCanvasHarnessGraphQueryPending(harness.state, harness.mocks, true);
+    await harness.renderProbe();
+    await checkDragStop({ x: 10, y: 20 }, { x: 10, y: 20 }, { x: 40, y: 80 });
   });
 
   it('queues a drag-stop payload until layout hydration settles', async () => {
@@ -125,24 +132,7 @@ describe('useCanvasController persistence guards', () => {
   });
 
   it('persists the dragged node position from the drag-stop event payload', async () => {
-    await act(async () => {
-      harness.getLatestResult()?.handleNodeDragStop?.(
-        {} as never,
-        { id: 'node_1', position: { x: 225, y: 210 } } as never,
-        [
-          { id: 'node_1', position: { x: 0, y: 0 } },
-          { id: 'node_2', position: { x: 100, y: 0 } },
-        ] as never
-      );
-    });
-
-    expect(harness.state.store.setCanvasNodePositions).toHaveBeenCalledWith(
-      'tenant-a::project-a::dev',
-      {
-        node_1: { x: 225, y: 210 },
-        node_2: { x: 100, y: 0 },
-      }
-    );
+    await checkDragStop({ x: 225, y: 210 }, { x: 0, y: 0 }, { x: 100, y: 0 });
   });
 
   it('preserves unselected positions when drag-stop reports only the dragged selection', async () => {
@@ -228,38 +218,44 @@ describe('useCanvasController persistence guards', () => {
     );
   });
 
-  it('persists settled node-change coordinates through the controller layout rail', async () => {
-    harness.cleanup();
-    harness = await createHarnessWithDraft(
-      buildRemoteDraftRecord({
-        nodeIds: ['node_1', 'node_2'],
-        nodePositions: {
-          node_1: { x: 0, y: 0 },
-          node_2: { x: 250, y: 0 },
-        },
-        edges: [{ sourceId: 'node_1', targetId: 'node_2' }],
-      })
-    );
+  it.each([
+    { saved: 250, displayed: 448 },
+    { saved: 510, displayed: 510 },
+  ])(
+    'persists the settled drag and keeps the neighbouring card at $displayed',
+    async ({ saved, displayed }) => {
+      harness.cleanup();
+      harness = await createHarnessWithDraft(
+        buildRemoteDraftRecord({
+          nodeIds: ['node_1', 'node_2'],
+          nodePositions: {
+            node_1: { x: 0, y: 0 },
+            node_2: { x: saved, y: 0 },
+          },
+          edges: [{ sourceId: 'node_1', targetId: 'node_2' }],
+        })
+      );
 
-    await act(async () => {
-      harness.getLatestResult()?.onNodesChange?.([
+      await act(async () => {
+        harness.getLatestResult()?.onNodesChange?.([
+          {
+            id: 'node_1',
+            type: 'position',
+            dragging: false,
+            position: { x: 225, y: 210 },
+          },
+        ]);
+      });
+
+      expect(harness.state.store.setCanvasNodePositions).toHaveBeenCalledWith(
+        'tenant-a::project-a::dev',
         {
-          id: 'node_1',
-          type: 'position',
-          dragging: false,
-          position: { x: 225, y: 210 },
-        },
-      ]);
-    });
-
-    expect(harness.state.store.setCanvasNodePositions).toHaveBeenCalledWith(
-      'tenant-a::project-a::dev',
-      {
-        node_1: { x: 225, y: 210 },
-        node_2: { x: 250, y: 0 },
-      }
-    );
-  });
+          node_1: { x: 225, y: 210 },
+          node_2: { x: displayed, y: 0 },
+        }
+      );
+    }
+  );
 
   it('leaves an observed drag completion to the drag-stop persistence boundary', async () => {
     const setCanvasNodePositions = vi.fn();

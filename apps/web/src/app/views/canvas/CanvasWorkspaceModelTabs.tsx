@@ -71,8 +71,13 @@ export function CanvasWorkspaceModelTabs({
   const pointerFocus = useRef(false);
   const activate = useContext(WorkbenchActivation);
   const foreground = useContext(DocumentForeground);
-  const selectTab = (key: string) =>
-    activate('canvas', tabs.find((item) => item.key === key)?.select);
+  const selectTab = (key: string): void => {
+    const target = tabs.find((item) => item.key === key);
+    if (!target) return;
+    const prepare = target.kind === 'canvas' ? target.prepare : undefined;
+    if (!foreground && prepare) activate('canvas', undefined, prepare);
+    else activate('canvas', target.select);
+  };
   const revealModelDropTarget = (event: DragEvent<HTMLButtonElement>, key: string): void => {
     if (activeKey !== documents.activeKey) return;
     if (!event.dataTransfer.types.includes(CANVAS_MODEL_COMPOSITION_DRAG_MIME_TYPE)) return;

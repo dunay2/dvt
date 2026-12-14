@@ -416,6 +416,29 @@ describe('CanvasViewport', () => {
     );
   });
 
+  it('keeps the graph surface mounted and fits only the newly opened document', async () => {
+    await renderViewport({ sourceCatalogueCanvasId: 'orders' });
+    const surface = screen.getByTestId('canvas-viewport');
+    const node = { id: 'item', position: { x: 120, y: 80 }, data: {} };
+    const sales = {
+      sourceCatalogueCanvasId: 'sales',
+      nodesWithImpact: [{ ...node, measured: { width: 384, height: 170 } }],
+    };
+    await renderViewport({ sourceCatalogueCanvasId: 'sales', nodesWithImpact: [node] });
+    expect(screen.getByTestId('canvas-viewport')).toBe(surface);
+    expect(xyflowState.fitView).not.toHaveBeenCalled();
+    await renderViewport(sales);
+    expect(xyflowState.fitView).toHaveBeenCalledTimes(1);
+    await renderViewport(sales);
+    await renderViewport({
+      ...sales,
+      sourceCatalogueCanvasId: 'items',
+      viewport: { x: 8, y: 9, zoom: 1 },
+    });
+    expect(xyflowState.fitView).toHaveBeenCalledTimes(1);
+    expect(xyflowState.setViewport).toHaveBeenCalledWith({ x: 8, y: 9, zoom: 1 }, { duration: 0 });
+  });
+
   it('restores a persisted viewport instead of forcing fitView', async () => {
     await renderViewport({
       viewport: { x: 120, y: 48, zoom: 0.68 },

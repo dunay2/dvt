@@ -514,6 +514,7 @@ describe('useCanvasExecutionDraftFlush', () => {
         lastSavedSignatureRef: refs.lastSavedSignatureRef,
         invalidateInFlightSaveAttempt: harness.invalidate,
       };
+      const restoreLayout = vi.fn();
       command =
         operation === 'blocked Create'
           ? executeCreateCanvasDocumentCommand({
@@ -522,6 +523,7 @@ describe('useCanvasExecutionDraftFlush', () => {
             })
           : executeSelectCanvasDocumentCommand({
               ...args,
+              restoreLayout,
               canvasId: 'missing-canvas',
             });
       expect(refs.saveAttemptGenerationRef.current).toBe(generation);
@@ -529,6 +531,7 @@ describe('useCanvasExecutionDraftFlush', () => {
       expect(refs.confirmedSaveReceiptRef.current).toBe(receipt);
       expect(scenario.port.saveGraphDraft).toHaveBeenCalledTimes(1);
       await command;
+      expect(restoreLayout).not.toHaveBeenCalled();
       flush = harness.latest()!();
       scenario.release();
       await expect(flush).resolves.toMatchObject({
@@ -560,8 +563,10 @@ describe('useCanvasExecutionDraftFlush', () => {
         const refs = harness.refs();
         const generation = refs.saveAttemptGenerationRef.current;
         const invalidate = vi.fn(harness.invalidate);
+        const restoreLayout = vi.fn();
         command = executeSelectCanvasDocumentCommand({
           ...scenario.args,
+          restoreLayout,
           canvasId: 'main-canvas',
           graphDraftQuery: {
             data: scenario.args.graphDraftState,
@@ -588,8 +593,12 @@ describe('useCanvasExecutionDraftFlush', () => {
             }),
           })
         );
+        expect(restoreLayout).not.toHaveBeenCalled();
         scenario.release();
         await command;
+        expect(restoreLayout).toHaveBeenCalledExactlyOnceWith(
+          scenario.args.currentDraftPayload.nodePositions
+        );
         expect(scenario.port.saveGraphDraft).toHaveBeenCalledTimes(2);
       } finally {
         scenario.release();

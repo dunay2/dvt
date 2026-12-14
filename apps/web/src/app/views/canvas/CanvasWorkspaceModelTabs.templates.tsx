@@ -30,7 +30,7 @@ export function CanvasWorkspaceModelTabsTemplate({
     panelId: string;
     label: string;
     unavailable?: boolean;
-    close?: Readonly<{ label: string; action: () => void }>;
+    close?: Readonly<{ label: string; disabled?: boolean; action: () => void }>;
   }>[];
   activeKey: string;
   foreground: boolean;
@@ -66,7 +66,7 @@ export function CanvasWorkspaceModelTabsTemplate({
               data-active={item.key === activeKey}
               onPointerEnter={(event) => showClippedName(event.currentTarget)}
               onPointerLeave={(event) => event.currentTarget.removeAttribute('title')}
-              aria-keyshortcuts={item.close == null ? undefined : 'Delete'}
+              aria-keyshortcuts={item.close && !item.close.disabled ? 'Delete' : undefined}
               data-closable={item.close != null || undefined}
               className="workspace-navigation-tab"
               onMouseDown={(event) => onTabPointerDown(event, item.key)}
@@ -75,7 +75,7 @@ export function CanvasWorkspaceModelTabsTemplate({
               }
               onFocus={(event) => onTabFocus(event, item.key)}
               onKeyDown={(event) => {
-                if (event.key !== 'Delete' || item.close == null) return;
+                if (event.key !== 'Delete' || item.close == null || item.close.disabled) return;
                 event.preventDefault();
                 event.stopPropagation();
                 item.close.action();
@@ -101,6 +101,7 @@ export function CanvasWorkspaceModelTabsTemplate({
                   aria-label={item.close.label}
                   title={item.close.label}
                   className="canvas-workspace-model-tab-close"
+                  disabled={item.close.disabled}
                   onClick={item.close.action}
                 >
                   <X aria-hidden="true" />
