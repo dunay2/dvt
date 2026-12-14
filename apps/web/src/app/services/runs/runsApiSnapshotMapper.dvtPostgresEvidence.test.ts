@@ -54,6 +54,25 @@ describe('runsApiSnapshotMapper DVT PostgreSQL evidence', () => {
     ).toEqual(publication);
   });
 
+  it('normalizes historical verification counts and rejects inconsistent new receipts', () => {
+    const verified = {
+      ...publication,
+      publication: { ...publication.publication, outcome: 'verified-existing' },
+    };
+    const read = (value: unknown) =>
+      mapUnknownRecordToSnapshot({
+        runId: 'run-1',
+        status: 'COMPLETED',
+        publication: value,
+      })?.publication;
+    expect(read(verified)).toMatchObject({ rowsWritten: 0, rowsInTarget: 3 });
+    expect(read({ ...verified, rowsInTarget: 3 })).toBeUndefined();
+    expect(read({ ...verified, rowsWritten: 0, rowsInTarget: 3 })).toMatchObject({
+      rowsWritten: 0,
+      rowsInTarget: 3,
+    });
+  });
+
   it('omits malformed publication evidence', () => {
     expect(
       mapUnknownRecordToSnapshot({

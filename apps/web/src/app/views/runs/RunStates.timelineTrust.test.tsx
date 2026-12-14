@@ -4,6 +4,7 @@ import React from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { stepId } from '../../testing/contractTestUtils';
+import { createRunPublicationSnapshot } from './test/runPublicationFixture';
 import { RunWorkspaceState } from './RunStates';
 import {
   buildRunEvent,
@@ -167,6 +168,35 @@ describe('RunStates timeline trust boundaries', () => {
       'Result evidence is not available yet for this run snapshot.'
     );
   });
+
+  it.each([true, false])(
+    'checks the SQL receipt against the admitted reference (matches %s)',
+    async (matches) => {
+      const snapshot = createRunPublicationSnapshot({ runId: 'run_123' });
+      const receipt = snapshot.publication!;
+      const artifact = receipt.projection.sqlArtifact;
+      const start = buildStepStartedEvent({
+        payload: {
+          stepArtifactRef: {
+            artifactKind: 'compiled-sql',
+            ...artifact,
+            sizeBytes: matches ? artifact.sizeBytes : 999,
+          },
+        },
+      });
+      const end = buildRunEvent({
+        eventType: 'StepCompleted',
+        runSeq: 2,
+        payload: { resultEvidence: receipt },
+      });
+      const workspace = buildWorkspace({ snapshot }, { events: [start, end] });
+      await harness.render(<RunWorkspaceState workspace={workspace} />);
+      await selectRunDetailTab(harness.container, 'Provenance');
+      const card = harness.container.querySelector('[data-slot="run-execution-provenance-card"]');
+      expect(card?.textContent?.includes(artifact.sha256)).toBe(matches);
+      expect(card?.textContent?.includes('does not match')).toBe(!matches);
+    }
+  );
 
   it('renders execution provenance from step-started artifact refs', async () => {
     await harness.render(

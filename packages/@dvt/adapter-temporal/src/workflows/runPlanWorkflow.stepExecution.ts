@@ -7,6 +7,7 @@
  * @consequence Temporal executes the admitted plan without publishing or projecting artifacts
  * @version 2.0.0
  */
+import { resolveStepStartedPayload } from '@dvt/contracts';
 import {
   ActivityFailure,
   ApplicationFailure,
@@ -42,7 +43,8 @@ export async function executeLayerSteps(args: {
   let next = 0;
 
   try {
-    while (next < args.layer.length && !args.state.cancelRequested && failure === undefined) {
+    while (next < args.layer.length) {
+      if (args.state.cancelRequested || failure !== undefined) break;
       if (active.size >= limit) {
         await Promise.race(active);
         continue;
@@ -50,12 +52,7 @@ export async function executeLayerSteps(args: {
       const index = next++;
       const step = args.layer[index]!;
       // Admission reserves a slot before publishing; queued work has no StepStarted.
-      await eventActivities.emitEvent({
-        ctx: args.ctx,
-        planRef: args.planRef,
-        eventType: 'StepStarted',
-        stepId: step.stepId,
-      });
+      await emitStepStarted(step, args.ctx, args.planRef);
       const execution = executeLayerStep({ ...args, step })
         .then(
           (result) => {
@@ -77,6 +74,21 @@ export async function executeLayerSteps(args: {
   await Promise.all(active);
   if (failure !== undefined) throw failure.error;
   return results;
+}
+
+async function emitStepStarted(
+  step: WorkflowStep,
+  ctx: WorkflowCtx,
+  planRef: WorkflowPlanRef
+): Promise<void> {
+  const payload = resolveStepStartedPayload(step, ctx);
+  await eventActivities.emitEvent({
+    ctx,
+    planRef,
+    eventType: 'StepStarted',
+    stepId: step.stepId,
+    ...(payload ? { payload } : {}),
+  });
 }
 
 async function executeLayerStep(args: {

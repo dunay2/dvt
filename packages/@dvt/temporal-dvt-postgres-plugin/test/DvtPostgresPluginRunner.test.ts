@@ -26,6 +26,7 @@ describe('DvtPostgresPluginRunner', () => {
       targetSchema: 'analytics',
       targetRelation: 'orders_result',
       rowsWritten: 2,
+      rowsInTarget: 2,
       publicationToken: SHA.publication,
       predecessorToken: SHA.predecessor,
       publicationOutcome: 'replaced' as const,
@@ -77,6 +78,7 @@ describe('DvtPostgresPluginRunner', () => {
           outcome: 'replaced',
         },
         rowsWritten: 2,
+        rowsInTarget: 2,
         durationMs: 25,
       },
     });
@@ -128,6 +130,7 @@ describe('DvtPostgresPluginRunner', () => {
           targetSchema: 'analytics',
           targetRelation: 'orders_result',
           rowsWritten: 1,
+          rowsInTarget: 1,
           publicationToken: SHA.publication,
           predecessorToken: SHA.predecessor,
           publicationOutcome: 'replaced',

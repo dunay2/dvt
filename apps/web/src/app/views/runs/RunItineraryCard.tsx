@@ -55,6 +55,15 @@ export function RunItineraryCard({
               {copy.allRunsAction}
             </Link>
           </Button>
+          {snapshot.controls?.recover.available && snapshot.publication && runControls ? (
+            <p className="max-w-sm text-xs text-slate-300">
+              <strong>
+                {snapshot.environment} · {snapshot.publication.target.schema}.
+                {snapshot.publication.target.relation}
+              </strong>{' '}
+              {copy.repeatPublication}
+            </p>
+          ) : null}
           {runControls ? (
             <RunControlActions
               runId={snapshot.runId}

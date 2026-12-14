@@ -11,6 +11,7 @@ export function RunDvtPostgresPublicationCard({
   locale: string;
 }>) {
   const { copy } = useRunStatesCopy();
+  const verified = evidence.publication.outcome === 'verified-existing';
 
   return (
     <Card
@@ -30,11 +31,17 @@ export function RunDvtPostgresPublicationCard({
           <div>{evidence.rowsWritten.toLocaleString(locale)}</div>
         </div>
         <div>
+          <span className="text-slate-400">{copy.targetRowsLabel}</span>
+          <div>{(evidence.rowsInTarget ?? evidence.rowsWritten).toLocaleString(locale)}</div>
+        </div>
+        <div>
           <span className="text-slate-400">{copy.dvtPublicationOutcomeLabel}</span>
           <div>{copy.dvtPublicationOutcomeLabels[evidence.publication.outcome]}</div>
         </div>
         <div>
-          <span className="text-slate-400">{copy.completedLabel}</span>
+          <span className="text-slate-400">
+            {verified ? copy.verifiedLabel : copy.publishedLabel}
+          </span>
           <div>{new Date(evidence.completedAt).toLocaleString(locale)}</div>
         </div>
         <div className="md:col-span-2">
