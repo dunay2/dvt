@@ -1,5 +1,5 @@
 /** Owned concern: present persisted authoring and step-artifact provenance. */
-import { deriveExecutionProvenance } from './runExecutionProvenance';
+import { deriveExecutionProvenance } from '../../services/runs/runExecutionProvenance';
 import { Badge } from '../../components/ui/badge';
 import { Card } from '../../components/ui/card';
 import type { RunWorkspaceViewModel } from '../../services/runs/runWorkspaceModel';
@@ -164,7 +164,7 @@ function RunExecutionProvenance({ workspace }: Readonly<{ workspace: RunWorkspac
     provenance: executionProvenance,
     conflict,
     missing,
-  } = deriveExecutionProvenance(workspace);
+  } = deriveExecutionProvenance(workspace.runId, workspace.timeline.events);
   return (
     <Card data-slot="run-execution-provenance-card" className="border-slate-700 bg-slate-900 p-5">
       <h3 className="mb-3 text-sm font-semibold">{copy.provenanceTitle}</h3>

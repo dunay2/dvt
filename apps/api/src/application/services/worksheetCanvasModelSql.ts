@@ -7,7 +7,7 @@ import {
 
 import { CanvasModelSqlUnavailableError } from '../ports/canvasModelSql.js';
 
-import { sourceDiagnostic } from './compileCanvasModelSqlQuery.js';
+import { sourceDiagnostic } from './canvasModelSqlDiagnostics.js';
 import { parsePostgresTransformSqlStructure } from './postgresTransformSqlPolicy.js';
 import {
   mapWorksheetAst as mapAst,

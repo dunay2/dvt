@@ -3,7 +3,6 @@ import { useState } from 'react';
 import { skipToken, useQuery } from '@tanstack/react-query';
 import { principalQueryKey, queryKeys } from '../../../queries/queryKeys';
 import { useAuthorizationStore } from '../../../stores/authorizationStore';
-import { MonacoDiffViewer } from '../../../components/monaco/MonacoDiffViewer';
 import { Button } from '../../../components/ui/button';
 import { createPortal } from 'react-dom';
 import type { ModelSqlContextResponse } from '@dvt/contracts';
@@ -72,17 +71,17 @@ function CompareImportedSql({
         {compare ? copy.savedSql : copy.compareSql}
       </Button>
       {compare ? (
-        <MonacoDiffViewer
-          language="sql"
-          original={original}
-          originalLabel={copy.importedSql}
-          modified={saved}
-          modifiedLabel={copy.savedSql}
-          loadingLabel={copy.loading}
-        />
-      ) : (
-        children
-      )}
+        <section aria-label={copy.importedSql}>
+          <strong>{copy.importedSql}</strong>
+          <CanvasSqlOutputViewer
+            result={{ sql: original }}
+            label={copy.importedSql}
+            loadingLabel={copy.loading}
+          />
+        </section>
+      ) : null}
+      {compare ? <strong>{copy.savedSql}</strong> : null}
+      {children}
     </>
   );
 }

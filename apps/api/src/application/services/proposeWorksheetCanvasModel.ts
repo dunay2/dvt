@@ -1,7 +1,7 @@
 /** Prepare a complete graph-native SQL Model without a preliminary or parallel write. */
 import {
   ModelSqlContextResponseSchema,
-  TransformSqlDraftDataSampleRequestSchema,
+  ModelSqlCompilationRequestSchema,
   WorksheetCanvasModelProposalSchema,
   WorksheetCanvasModelRequestSchema,
   type ModelSqlDiagnostic,
@@ -18,8 +18,8 @@ import {
 import type { IWorksheetCanvasModelQuery } from '../ports/worksheetCanvasModel.js';
 
 import { resolveWorksheetExecutionConnection } from './canvasLiteralModelConnection.js';
-import { CompileCanvasModelSqlQuery } from './compileCanvasModelSqlQuery.js';
-import { PrepareCanvasSqlDraftProjection } from './prepareCanvasSqlDraftProjection.js';
+import { compilePreparedCanvasSql } from './compileCanvasModelSqlQuery.js';
+import { projectCompiledCanvasSql } from './prepareCanvasSqlDraftProjection.js';
 import type { ResolveCanvasModelSqlInputs } from './resolveCanvasModelSqlInputs.js';
 import {
   authorizeProposal,
@@ -115,8 +115,8 @@ async function prepareVirtualProposal(
 ) {
   const connection = await verifyWorksheetConnection(deps, input, context);
   const verified = await verifyWorksheetModels(deps, input, original, context);
-  const models = verified.models,
-    parsed = await inspectWorksheetModelSql(input.sql, models);
+  const { models } = verified;
+  const parsed = await inspectWorksheetModelSql(input.sql, models);
   let draft = verified.draft;
   const physical = new Map<string, string>();
   for (const relation of parsed.relations) {
@@ -229,26 +229,15 @@ export class ProposeWorksheetCanvasModel implements IWorksheetCanvasModelQuery {
     if (input.verifyContextSha256 !== undefined)
       return verifyProposalContext(this.deps, input, prepared, scope);
     const sql = await bindSql();
-    const compilation = new CompileCanvasModelSqlQuery({
-      execute: async () => prepared.response,
-      prepare: async () => prepared,
-    });
-    const compilationInput = {
+    const compilationInput = ModelSqlCompilationRequestSchema.parse({
       canvasId: input.canvasId,
       transformNodeId: input.modelId,
       draftRevision: input.expectedRevision,
       contextSha256: prepared.response.contextSha256,
       sql,
-    };
-    const projection = new PrepareCanvasSqlDraftProjection(compilation);
-    const projected = await projection
-      .execute(
-        TransformSqlDraftDataSampleRequestSchema.parse({
-          ...compilationInput,
-          schemaVersion: 'canvas-transform-sql-draft-data-sample.v1',
-        }),
-        context
-      )
+    });
+    const projected = await compilePreparedCanvasSql(compilationInput, prepared)
+      .then(projectCompiledCanvasSql)
       .catch((error: unknown) => ({
         diagnostics: worksheetCompilationDiagnostics(error, sql === input.sql),
       }));

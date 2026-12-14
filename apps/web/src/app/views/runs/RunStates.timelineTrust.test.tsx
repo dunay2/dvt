@@ -198,6 +198,24 @@ describe('RunStates timeline trust boundaries', () => {
     }
   );
 
+  it('keeps artifacts from another run out of the selected run', async () => {
+    const foreign = buildStepStartedEvent({
+      runId: 'other-run',
+      payload: {
+        stepArtifactRef: {
+          artifactKind: 'compiled-sql',
+          storageUri: 'cas://foreign-artifact',
+          sha256: 'b'.repeat(64),
+          sizeBytes: 128,
+        },
+      },
+    });
+    const workspace = buildWorkspace(undefined, { state: 'available', events: [foreign] });
+    await harness.render(<RunWorkspaceState workspace={workspace} />);
+    await selectRunDetailTab(harness.container, 'Provenance');
+    expect(harness.container.textContent).not.toContain('cas://foreign-artifact');
+  });
+
   it('renders execution provenance from step-started artifact refs', async () => {
     await harness.render(
       <RunWorkspaceState
