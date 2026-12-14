@@ -56,13 +56,11 @@ export const canvasViewRouteCopyEs = {
   draftCorruptPayloadTitle: 'El payload del draft persistido esta corrupto',
   draftCorruptPayloadMessage:
     'Canvas no puede cargar el draft persistido porque el payload almacenado esta corrupto y falla el contrato gobernado.',
-  staleDraftTitle: 'Version de draft obsoleta',
-  staleDraftMessage:
-    'Se guardo un draft mas reciente en otro sitio. Recarga el draft mas reciente antes de continuar editando.',
-  draftProjectionGapTitle:
-    'El draft persistido va por delante de la autoridad protegida actual del draft',
+  staleDraftTitle: 'Hay una versión más reciente del borrador',
+  staleDraftMessage: 'Revisa los cambios locales antes de recargar la última versión.',
+  draftProjectionGapTitle: 'Falta sincronizar el lienzo',
   draftProjectionGapMessage:
-    'Canvas ha pausado la edicion porque la autoridad protegida actual del draft todavia no puede representar todo el draft persistido. Recarga el ultimo draft cuando la autoridad protegida se ponga al dia.',
+    'Aún faltan elementos del borrador guardado. Actualiza el lienzo antes de seguir editando.',
   missingRemoteDraftTitle: 'El draft persistido ya no existe',
   missingRemoteDraftMessage:
     'Canvas ha pausado la edicion del draft porque el draft persistido ha desaparecido. Recarga el ultimo draft cuando la autoridad protegida vuelva a estar disponible.',

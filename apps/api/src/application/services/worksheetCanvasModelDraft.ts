@@ -15,6 +15,7 @@ import { jcsCanonicalize, sha256HexUtf8 } from '@dvt/crypto';
 
 import { CanvasModelSqlUnavailableError } from '../ports/canvasModelSql.js';
 
+import { nextWorksheetCardPosition } from './worksheetCanvasLayout.js';
 import type { WorksheetCatalogRelation } from './worksheetCanvasModelCatalog.js';
 
 export function replaceActiveCanvas(
@@ -78,7 +79,7 @@ export function appendWorksheetSource(
     nodeId,
     draft: replaceActiveCanvas(draft, nodes, draft.edges, [...draft.nodeIds, nodeId], {
       ...draft.nodePositions,
-      [nodeId]: { x: 80, y: 80 + draft.nodeIds.length * 160 },
+      [nodeId]: nextWorksheetCardPosition(draft),
     }),
   };
 }
@@ -155,10 +156,7 @@ export function appendWorksheetVirtualTarget(
   return WorkspaceGraphAuthoringDraftSchema.parse(
     replaceActiveCanvas(draft, [...draft.nodes, node], edges, [...draft.nodeIds, node.id], {
       ...draft.nodePositions,
-      [node.id]: {
-        x: Math.max(0, ...Object.values(draft.nodePositions).map((position) => position.x)) + 360,
-        y: 80,
-      },
+      [node.id]: nextWorksheetCardPosition(draft, inputIds),
     })
   );
 }

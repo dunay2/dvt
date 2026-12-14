@@ -24,7 +24,7 @@ import { applyGroupedHaving, prepareGroupedHaving, type GroupMeasure } from './g
 import { bindGroupedMeasure, readGroupedMeasure } from './groupedMeasure.js';
 import type { PredicateContext } from './predicateOperands.js';
 import { resolveSourceOrdinal, sourceFieldExpression, sqlColumnParts } from './references.js';
-import type { SqlTargetSelection } from './selection.js';
+import { readOutputAlias, type SqlTargetSelection } from './selection.js';
 
 type GroupKey = Readonly<{ name: string; expression: Expression; inputOrdinal?: number }>;
 
@@ -118,9 +118,10 @@ export function bindGroupedTargets(
   select: PostgresAstNode
 ): Readonly<{ scope: SqlScope; computed: ReadonlyMap<number, SqlTargetSelection> }> | null {
   const groupNodes = sqlList(select['groupClause']);
-  const targets = sqlList(select['targetList']).map((item) =>
-    sqlObject(sqlObject(sqlObject(item)['ResTarget'])['val'])
+  const outputs = sqlList(select['targetList']).map((item) =>
+    sqlObject(sqlObject(item)['ResTarget'])
   );
+  const targets = outputs.map((item) => sqlObject(item['val']));
   const calls = targets.map(readGroupedMeasure);
   if (
     groupNodes.length === 0 &&
@@ -145,7 +146,10 @@ export function bindGroupedTargets(
       continue;
     }
     computed.set(index, { name: call.name, ordinal: keys.length + measures.length });
-    measures.push({ name: call.name, value: bindGroupedMeasure(context, call) });
+    measures.push({
+      name: readOutputAlias(outputs[index]!) ?? call.name,
+      value: bindGroupedMeasure(context, call),
+    });
   }
   const having = prepareGroupedHaving(context, keys.length, measures, select['havingClause']);
   const grouped = groupScope(state, scope, keys, measures);

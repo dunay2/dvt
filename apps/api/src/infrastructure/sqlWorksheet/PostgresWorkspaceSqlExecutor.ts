@@ -13,7 +13,10 @@ import {
 import { postgresFieldTypeNames } from '../postgres/postgresFieldTypeNames.js';
 
 import { admitSql, type AdmittedWorksheetSql } from './sqlWorksheetStatementPolicy.js';
-import { unresolvedWorksheetRelation } from './unresolvedWorksheetRelation.js';
+import {
+  unresolvedWorksheetColumn,
+  unresolvedWorksheetRelation,
+} from './unresolvedWorksheetRelation.js';
 
 type SqlClient = Readonly<{
   connect(): Promise<unknown>;
@@ -77,8 +80,10 @@ async function queryWorksheetRows(
       queryMode: 'extended',
     });
   } catch (error) {
-    if (error instanceof DatabaseError && error.code === '42P01') {
-      throw unresolvedWorksheetRelation(statement, Number(error.position) - 1 - prefix.length);
+    if (error instanceof DatabaseError) {
+      const offset = Number(error.position) - 1 - prefix.length;
+      if (error.code === '42P01') throw unresolvedWorksheetRelation(statement, offset);
+      if (error.code === '42703') throw unresolvedWorksheetColumn(statement, offset);
     }
     throw error;
   }

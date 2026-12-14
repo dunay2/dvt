@@ -127,7 +127,7 @@ export const canvasViewToolbarCopyEs = {
   draftSaveFailedLabel: 'Error al guardar',
   staleVersionLabel: 'Version obsoleta',
   draftMissingLabel: 'Draft ausente',
-  projectionGapLabel: 'Hueco de proyeccion',
+  projectionGapLabel: 'Falta sincronizar el lienzo',
   preparingCanvasRouteDetail: 'Preparando la ruta de canvas',
   checkingBackendReadinessDetail: 'Comprobando la disponibilidad del backend para canvas',
   loadingWorkspaceGraphDetail: 'Cargando el grafo del workspace para canvas',

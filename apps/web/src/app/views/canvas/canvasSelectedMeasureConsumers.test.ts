@@ -1,11 +1,50 @@
 import { describe, expect, it } from 'vitest';
 import { deriveSubstraitSchemas } from '@dvt/substrait-analysis';
+import { inputFieldLabels } from './canvasInputFieldLabels';
 import { selectedUnaryScenario } from './canvasSelectedUnary.test-support';
 import { applySelectedRelationWindow } from './canvasSelectedRelationWindow';
 import { applySelectedRelationAggregate } from './canvasSelectedRelationAggregate';
 import { dvtSubstraitExpression } from './canvasDvtSubstraitExpression';
 
 describe('schema-changing operations before a consumer', () => {
+  it('resolves old duplicate sums by direct output lineage even after reordering', () => {
+    const inputs = ['u', 'c'].map((fieldId, outputOrdinal) => ({
+      fieldId,
+      outputOrdinal,
+      relationId: 'group',
+      displayName: 'sum',
+    }));
+    const fields = [
+      ...inputs,
+      {
+        fieldId: 's',
+        sourceFieldId: 'c',
+        relationId: 'sort',
+        outputOrdinal: 1,
+        displayName: 'sum',
+      },
+      {
+        fieldId: 'amount',
+        sourceFieldId: 's',
+        relationId: 'root',
+        outputOrdinal: 0,
+        displayName: 'centimos',
+      },
+      {
+        fieldId: 'qty',
+        sourceFieldId: 'u',
+        relationId: 'root',
+        outputOrdinal: 1,
+        displayName: 'unidades',
+      },
+    ];
+    expect([...inputFieldLabels(inputs, fields, 'root')]).toEqual([
+      ['u', 'unidades'],
+      ['c', 'centimos'],
+    ]);
+    expect([...inputFieldLabels(inputs, inputs, 'root').values()]).toEqual(['sum · 1', 'sum · 2']);
+  });
+
   it.each([0, 1])(
     'rebases JOIN port %i while preserving its output contract and sibling',
     async (port) => {

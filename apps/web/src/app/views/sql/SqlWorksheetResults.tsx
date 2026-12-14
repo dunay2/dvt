@@ -6,6 +6,16 @@ import type { SqlWorksheetFailure } from '../../ports/sqlWorksheet';
 import type { SqlWorksheetCopy } from './sqlWorksheetCopy';
 import styles from './SqlWorksheetOutput.module.css';
 
+function columnLocation(execution: WorkspaceSqlExecution): string {
+  if (execution.status !== 'failed' || execution.error.code !== 'undefined_column') return '';
+  const span = execution.error.diagnostics?.[0];
+  if (span?.startOffset == null || span.endOffset == null) return '';
+  const { startOffset: start, endOffset: end } = span;
+  if (start >= end || end > execution.sql.length) return '';
+  const lines = execution.sql.slice(0, start).split('\n');
+  return ` · ${execution.sql.slice(start, end)} (${lines.length}:${lines.at(-1)!.length + 1})`;
+}
+
 function SqlWorksheetResultBody({
   execution,
   result,
@@ -37,6 +47,7 @@ function SqlWorksheetResultBody({
       {execution?.status === 'failed' && !hideExecutionError ? (
         <p role="alert" className={styles.error}>
           {copy.executionErrors[execution.error.code]}
+          {columnLocation(execution)}
         </p>
       ) : null}
     </>

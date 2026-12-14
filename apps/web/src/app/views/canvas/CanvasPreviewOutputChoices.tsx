@@ -19,11 +19,12 @@ export function CanvasPreviewOutputChoices({
   return (
     <aside
       className={styles.previewChoices}
+      data-selecting={outputs.length > 1}
       data-slot="canvas-preview-output-choices"
       tabIndex={outputs.length === 0 ? -1 : undefined}
     >
       <p>
-        <TriangleAlert aria-hidden="true" />
+        {outputs.length <= 1 && <TriangleAlert aria-hidden="true" />}
         {diagnostic.message}
       </p>
       {outputs.length > 0 ? (

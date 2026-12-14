@@ -51,6 +51,7 @@ export function CanvasProposalFeedback({
       ) : (
         <p role="alert">{copy[state.error]}</p>
       )}
+      {state.error === 'invalid' && !onUseDbt ? <p role="status">{copy.dbtRequirement}</p> : null}
       {state.error === 'invalid' && onUseDbt ? (
         <Button type="button" variant="outline" onClick={onUseDbt}>
           {copy.useDbt}

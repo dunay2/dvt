@@ -1,5 +1,7 @@
 /** Present one card's already projected semantic detail. */
-import { ChevronDown } from 'lucide-react';
+import { Pencil, ChevronDown } from 'lucide-react';
+import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
+import { resolveCanvasSemanticEditorCopy } from './canvasSemanticEditorCopy';
 import { useId } from 'react';
 import type { SemanticWorkbenchGraph } from './semanticWorkbenchProjection';
 import type { CanvasStagedOperation } from './canvasStagedOperation';
@@ -14,6 +16,7 @@ export function CanvasRelationalTreeCardDetail({
   expanded,
   stagedOperation,
   onToggle,
+  onEditSort,
 }: Readonly<{
   node: CanvasRelationalTreeNode;
   label: string;
@@ -21,8 +24,10 @@ export function CanvasRelationalTreeCardDetail({
   expanded: boolean;
   stagedOperation?: CanvasStagedOperation;
   onToggle?: () => void;
+  onEditSort?: (locator: string) => void;
 }>): JSX.Element | null {
   const id = useId();
+  const language = useApplicationLanguageStore((state) => state.language);
   if (graph == null) return null;
   const title = `${label}: ${node.operator.toUpperCase()}`;
   return (
@@ -36,6 +41,17 @@ export function CanvasRelationalTreeCardDetail({
           stagedOperation={stagedOperation}
         />
       ) : null}
+      {node.operator === 'sort' && onEditSort && (
+        <button
+          type="button"
+          className={styles.compactToggle}
+          title={resolveCanvasSemanticEditorCopy(language).edit}
+          aria-label={resolveCanvasSemanticEditorCopy(language).edit}
+          onClick={() => onEditSort(node.locator)}
+        >
+          <Pencil aria-hidden="true" />
+        </button>
+      )}
       {onToggle == null ? null : (
         <button
           type="button"

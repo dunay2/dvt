@@ -49,7 +49,7 @@ function parserDiagnostic(
   };
 }
 
-function sourceDiagnostic(error: ModelSqlSourceError, sql: string): ModelSqlDiagnostic {
+export function sourceDiagnostic(error: ModelSqlSourceError, sql: string): ModelSqlDiagnostic {
   const start =
     error.byteOffset == null
       ? undefined
@@ -58,6 +58,7 @@ function sourceDiagnostic(error: ModelSqlSourceError, sql: string): ModelSqlDiag
     code: error.code,
     source: 'binding',
     message: error.message,
+    ...(error.construct ? { construct: error.construct } : {}),
     ...(start == null ? {} : { startOffset: start, endOffset: Math.min(start + 1, sql.length) }),
   };
 }

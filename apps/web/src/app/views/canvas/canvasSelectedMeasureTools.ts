@@ -4,9 +4,15 @@ import { dvtSubstraitExpression } from './canvasDvtSubstraitExpression';
 /** Presentation of selected aggregate/window messages; inputs come from shared analysis. */
 import type { SelectedRelationInput } from './useSelectedRelationInput';
 import type { CanvasRelationalOperatorTool } from './relational-operator-form/OperatorTool';
+import { inputFieldLabels } from './canvasInputFieldLabels';
 import { relationOutputField } from './canvasRelationOutputBindings';
 
 export function selectedInputFields(input: SelectedRelationInput) {
+  const labels = inputFieldLabels(
+    input.schema.bindings,
+    input.analysis.document?.sidecar.fields ?? [],
+    input.analysis.session.rootId
+  );
   return input.schema.bindings
     .filter(
       (field) =>
@@ -15,7 +21,7 @@ export function selectedInputFields(input: SelectedRelationInput) {
     )
     .map((field) => ({
       fieldId: field.fieldId,
-      name: field.displayName ?? field.fieldId,
+      name: labels.get(field.fieldId) ?? field.displayName ?? field.fieldId,
       dataType: input.schema.fields[field.outputOrdinal]?.type.kind.case,
       ordinal: field.outputOrdinal,
     }));

@@ -18,7 +18,8 @@ function useCte(range: PostgresAstNode, cte: Cte): PostgresAstNode {
     return sourceError(
       'unsupported_sql',
       'Only a single ordinary reference to each CTE is admitted.',
-      range
+      range,
+      'cte_reference'
     );
   cte.references += 1;
   return {

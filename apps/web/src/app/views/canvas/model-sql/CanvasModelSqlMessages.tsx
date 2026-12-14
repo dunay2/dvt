@@ -85,9 +85,13 @@ function SqlDiagnosticList({
     <ul aria-label={copy.diagnostics}>
       {diagnostics.map((diagnostic, index) => (
         <li key={`${diagnostic.code}:${index}`}>
-          <strong>{copy.failureCode.replace('{code}', diagnostic.code)}</strong>
+          <strong>
+            {diagnostic.code === 'unsupported_sql'
+              ? copy.unsupportedTitle
+              : copy.failureCode.replace('{code}', diagnostic.code)}
+          </strong>
           <span>{diagnosticLocation(sql, diagnostic.startOffset, copy)}</span>
-          <p>{diagnostic.message}</p>
+          <p>{diagnostic.construct ? copy.constructs[diagnostic.construct] : diagnostic.message}</p>
         </li>
       ))}
     </ul>

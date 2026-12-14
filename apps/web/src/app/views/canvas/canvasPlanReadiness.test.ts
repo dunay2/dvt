@@ -111,6 +111,24 @@ describe('canvasPlanReadiness', () => {
     expect(evaluation.blockers).toEqual([reason, 'plan_integrity']);
   });
 
+  it('presents two admitted outputs as a choice and keeps the execution blocked', () => {
+    const evaluation = observePlanRunReadiness(
+      readinessFacts({
+        currentPlan: null,
+        graphFailure: {
+          cause: 'protected_path_required',
+          outputCandidates: [
+            { id: 'one', name: 'Orders' },
+            { id: 'two', name: 'Categories' },
+          ],
+        },
+      })
+    );
+    const status = presentPlanRunReadiness(evaluation, 'es');
+    expect(status.diagnostic?.message).toBe('Elige el resultado que quieres ejecutar');
+    expect(status.status).toBe('blocked');
+  });
+
   it('keeps denial primary while retaining a cause-specific graph diagnostic', () => {
     const evaluation = observePlanRunReadiness(
       readinessFacts({
