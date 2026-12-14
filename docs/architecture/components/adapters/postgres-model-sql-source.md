@@ -251,12 +251,34 @@ named windows have the same canonical representation. Each SELECT owns its
 window bindings, including inside a CTE and on each side of a set operation.
 See [#4155](https://github.com/dunay2/dvt/issues/4155).
 
-A nonrecursive CTE with one use and default materialization compiles in the
-lexical scope of its declaration. The worksheet resolves the physical inputs
-inside that same scope before proposing the Model. Later definitions can use
-earlier ones. Schema-qualified relations still refer to published inputs.
-Explicit materialization, repeated references and column-list aliases require
-separate semantic coverage. An integer compared with a bigint is widened in the
+A nonrecursive CTE resolves in its declaration scope. A single use compiles
+as an ordinary subquery. For repeated uses the compiler stores one PlanRel
+per shared definition, after the root, in dependency order. A ReferenceRel
+per use retains its own anchor and fields. Subtree ordinals are positive
+and must refer to an earlier definition or originate in the root. Reject
+cycles, inaccessible definitions and missing targets. The SQL projector
+emits a single WITH declaration per shared subtree. Worksheet binding skips
+CTE range variables and still authorizes each underlying physical source.
+
+```mermaid
+flowchart LR
+  Inputs[Authorized inputs] --> Versions[Shared versions]
+  Versions --> Count[Scalar count]
+  Versions --> Ranked[Rank and group]
+  Ranked --> Control[Shared control]
+  Control --> Last[Ordered fetch of one row]
+  Control --> Totals[Global aggregate]
+  Count --> Output[Left joins and final projection]
+  Last --> Output
+  Totals --> Output
+```
+
+A scalar SELECT target must be uncorrelated, return one field and prove at
+most one row through a global aggregate or a constant LIMIT 1. A left join
+on true preserves the outer row and the empty-input NULL. Relation selection
+retains only reachable definitions and remaps their ordinals on a clone.
+Explicit materialization and CTE column-list aliases remain outside the
+profile. An integer compared with a bigint is widened in the
 canonical predicate. This preserves PostgreSQL comparisons, including a literal
 bound on a ranking result. See [#4156](https://github.com/dunay2/dvt/issues/4156).
 

@@ -78,6 +78,16 @@ const DECIMAL_SUBTRACT_ID = functionId(
 const LEFT_ID = functionId('scalar-function', 'functions_string', 'left');
 const SUPPORTED_CAPABILITY_GROUPS: readonly SupportedCapabilityGroup[] = [
   {
+    entryIds: [standardId('relation', 'substrait.ReferenceRel')],
+    useCaseRefs: ['dvt:#4156'],
+    proofRef: 'apps/api/test/integration/sqlReadProof/modelSqlSharedSources.test.ts',
+    targetConformance: [{ targetId: 'postgres', status: 'mapped' }],
+    visualExposure: {
+      status: 'not-exposed',
+      rationale: 'Compiled from shared nonrecursive SQL subqueries.',
+    },
+  },
+  {
     entryIds: [standardId('expression-form', 'substrait.Expression', 'rex_type.if_then')],
     useCaseRefs: ['dvt:#4156'],
     proofRef: 'docs/evidence/ED-20261211-model-sql-aggregate-measures.md',

@@ -58,6 +58,11 @@ const handlers = {
       ],
     };
   },
+  reference: (_ref, { inputs, scope, order }) => ({
+    columns: scope.columns,
+    from: [inputRange(inputs[0]!, 'i0')],
+    order,
+  }),
   project: (project, { inputs, scope, order }) => ({
     columns: [
       ...scope.columns,
