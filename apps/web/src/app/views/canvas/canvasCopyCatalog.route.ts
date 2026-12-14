@@ -1,6 +1,17 @@
 import type { CanvasViewCopy } from './canvasCopy.types';
 
 export const canvasViewRouteCopyByKey = {
+  dbtFileProject: 'File-authoritative dbt project',
+  dbtFileLoading: 'Analyzing dbt project',
+  dbtFileLoadingMessage: 'Reading project files and building the dbt graph.',
+  dbtFileError: 'dbt project graph unavailable',
+  dbtFileErrorMessage: 'The dbt project graph could not be loaded.',
+  dbtFileReady: 'The dbt project graph is ready.',
+  dbtFileStale: 'Showing the last valid dbt analysis',
+  dbtFileUnavailable: 'dbt project analysis is unavailable',
+  dbtFileCodeOnly: 'Some resources require code',
+  dbtFileDiagnostics: 'dbt diagnostics',
+  dbtFileDiagnosticCount: 'Diagnostics',
   routeLoadingTitle: 'Loading canvas',
   routeLoadingMessage: 'Loading workspace graph data for the main authoring surface.',
   backendLoadingTitle: 'Checking backend readiness',

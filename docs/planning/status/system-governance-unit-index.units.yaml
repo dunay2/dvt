@@ -1790,7 +1790,11 @@ units:
         changes.
     owns:
       - apps/web/src/app/views/canvas/useDbtProjectFilesAuthorityController.ts
-      - apps/web/src/app/views/canvas/useDbtProjectFilesAuthoritySurface.tsx
+      - apps/web/src/app/views/canvas/useDbtProjectFilesAuthoritySurface.ts
+      - apps/web/src/app/views/canvas/dbtProjectFileSurfaceState.ts
+      - apps/web/src/app/views/canvas/dbtProjectFileSurfaceState.test.ts
+      - apps/web/src/app/views/canvas/DbtProjectFileStatus.tsx
+      - apps/web/src/app/views/canvas/DbtProjectFileStatus.test.tsx
       - apps/web/src/app/views/canvas/dbtProjectFileCodeWorkbench.tsx
       - apps/web/src/app/views/canvas/dbtWorkspaceFileCodeContribution.tsx
     excludes: []
@@ -2110,7 +2114,11 @@ units:
       - apps/web/src/app/views/canvas/dbtProjectFileCodeWorkbench.tsx
       - apps/web/src/app/views/canvas/dbtWorkspaceFileCodeContribution.tsx
       - apps/web/src/app/views/canvas/useDbtProjectFilesAuthorityController.ts
-      - apps/web/src/app/views/canvas/useDbtProjectFilesAuthoritySurface.tsx
+      - apps/web/src/app/views/canvas/useDbtProjectFilesAuthoritySurface.ts
+      - apps/web/src/app/views/canvas/dbtProjectFileSurfaceState.ts
+      - apps/web/src/app/views/canvas/dbtProjectFileSurfaceState.test.ts
+      - apps/web/src/app/views/canvas/DbtProjectFileStatus.tsx
+      - apps/web/src/app/views/canvas/DbtProjectFileStatus.test.tsx
       - apps/web/src/app/views/code/CodeReferenceDetails.test.tsx
       - apps/web/src/app/views/code/CodeReferenceDetails.tsx
       - apps/web/src/app/views/code/CodeWorkspaceFileSurface.tsx
