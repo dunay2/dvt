@@ -17,20 +17,33 @@ import {
 } from './worksheetCanvasModel.fixtures.js';
 
 describe('ProposeWorksheetCanvasModel', () => {
-  it('locates a reused CTE before resolving physical inputs', async () => {
+  it('resolves a shared CTE once and retains both references in the proposal', async () => {
     const h = worksheetCanvasHarness();
     const sql =
       'WITH c AS (SELECT order_id FROM raw.orders) SELECT a.order_id FROM c a CROSS JOIN c b';
     const result = await h.query.execute({ ...h.input, sql }, h.context);
-    expect(result).toMatchObject({
-      status: 'invalid',
-      diagnostics: [
-        {
-          code: 'unsupported_sql',
-          construct: 'cte_reference',
-          startOffset: sql.lastIndexOf('c b'),
-        },
-      ],
+    expect(result.status).toBe('valid');
+    if (result.status !== 'valid') throw new Error(JSON.stringify(result));
+    const node = result.draft.nodes.find((item) => item.id === h.input.modelId)!;
+    const doc = DvtTransformAuthoringAuthorityV1Schema.parse(
+      node.metadata?.transformAuthoring
+    ).semanticDocument;
+    const { index } = deriveSubstraitSchemas({
+      plan: decodeDvtSubstraitPlanV1(doc),
+      sidecar: doc.sidecar,
+    });
+    const entries = [...index.relations.values()];
+    expect(entries.filter((entry) => entry.relation.relType.case === 'read')).toHaveLength(1);
+    expect(entries.filter((entry) => entry.relation.relType.case === 'reference')).toHaveLength(2);
+    expect(h.save).not.toHaveBeenCalled();
+  });
+
+  it('refuses to capture a physical table under an identically named CTE', async () => {
+    const h = worksheetCanvasHarness();
+    const sql =
+      'WITH orders AS (SELECT order_id FROM raw.orders) SELECT a.order_id FROM orders a CROSS JOIN raw.orders b';
+    await expect(h.query.execute({ ...h.input, sql }, h.context)).rejects.toMatchObject({
+      code: 'ambiguous_reference',
     });
     expect(h.save).not.toHaveBeenCalled();
   });

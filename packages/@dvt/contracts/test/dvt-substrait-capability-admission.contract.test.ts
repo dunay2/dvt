@@ -147,6 +147,11 @@ describe('DVT Substrait standard-first capability admission', () => {
     ...DVT_SUBSTRAIT_CAPABILITY_CATALOG_V1,
     entries: DVT_SUBSTRAIT_CAPABILITY_CATALOG_V1.entries.flatMap((entry) => {
       const historicalOmissions = [
+        entry.entryId ===
+          buildDvtSubstraitStandardCapabilityId('relation', {
+            sourceKind: 'core',
+            message: 'substrait.ReferenceRel',
+          }),
         rankingWindowIds.has(entry.entryId),
         entry.entryId === lagWindowId,
         newMonthlyScalarIds.has(entry.entryId),

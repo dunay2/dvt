@@ -13,6 +13,7 @@ type InspectionPolicy =
 
 const inspectionPolicies = {
   read: { kind: 'source' },
+  reference: { kind: 'summary' },
   project: { kind: 'expressions', slot: 'project-expression' },
   filter: { kind: 'expressions', slot: 'filter-condition' },
   join: { kind: 'join', slot: 'join-condition' },
@@ -45,6 +46,13 @@ export function resolveRelationalInspection(
   const { operation } = resolveCanvasRelationalNodePresentation(node);
   const identity = { operation, relationId: node.relationId };
   if (operation === 'unsupported') return { ...identity, kind: 'unsupported' };
+  return inspectOperation(node, identity);
+}
+
+function inspectOperation(
+  node: CanvasRelationalTreeNode,
+  identity: InspectionIdentity
+): RelationalInspection {
   const policy = inspectionPolicies[node.operator];
   switch (policy.kind) {
     case 'source':
@@ -56,8 +64,7 @@ export function resolveRelationalInspection(
     case 'join':
       if (node.relationId != null && node.expressionRefs.some((ref) => ref.slot === policy.slot))
         return { ...identity, kind: policy.kind, relationId: node.relationId };
-      return { ...identity, kind: 'summary', text: node.displayName ?? '' };
-    case 'summary':
-      return { ...identity, kind: 'summary', text: node.displayName ?? '' };
+      break;
   }
+  return { ...identity, kind: 'summary', text: node.displayName ?? '' };
 }

@@ -20,7 +20,12 @@ import {
   captureCanvasModelLayout,
   reconcileCanvasModelLayout,
 } from './canvasModelLayoutReconciliation';
-import { CANVAS_RELATIONAL_OUTPUT_POSITION_ID } from './canvasRelationalTreeGeometry';
+import { buildCanvasRelationalTreeRelation } from './canvasRelationalTreeRelationProjection';
+import { projectSemanticWorkbenchRelations } from './semanticWorkbenchRelations';
+import {
+  CANVAS_RELATIONAL_OUTPUT_POSITION_ID,
+  layoutCanvasRelationalTree,
+} from './canvasRelationalTreeGeometry';
 
 const input: ModelSqlSourceContext['inputs'][number] = {
   nodeId: 'orders',
@@ -223,4 +228,60 @@ describe('canonical Model layout correspondence', () => {
         expect(result.has(entry.binding.relationId)).toBe(false);
     }
   });
+});
+
+it('places one CTE definition and both independent reference edges in Canvas', () => {
+  const ctequery = {
+    SelectStmt: {
+      op: 'SETOP_NONE',
+      targetList: [{ ResTarget: { val: pgColumnRef('id') } }],
+      fromClause: [pgRangeVar({ table: 'orders' })],
+    },
+  };
+  const { document } = compileModelSqlSource(
+    {
+      SelectStmt: {
+        op: 'SETOP_NONE',
+        withClause: {
+          ctes: [
+            {
+              CommonTableExpr: {
+                ctename: 'sales',
+                ctematerialized: 'CTEMaterializeDefault',
+                ctequery,
+              },
+            },
+          ],
+        },
+        targetList: [{ ResTarget: { val: pgQualifiedColumnRef('a', 'id') } }],
+        fromClause: ['a', 'b'].map((alias) => pgRangeVar({ table: 'sales', alias })),
+      },
+    },
+    { inputs: [input] }
+  );
+  const { index } = deriveSubstraitSchemas(document);
+  const root = buildCanvasRelationalTreeRelation(
+    { index, digest: document.sidecar.semanticPlanSha256 },
+    document.plan
+  );
+  const layout = layoutCanvasRelationalTree(root);
+  expect(layout.nodes).toHaveLength(index.relations.size);
+  expect(new Set(layout.nodes.map((n) => n.node.locator)).size).toBe(index.relations.size);
+  const refs = layout.nodes.filter((n) => n.node.substraitKind === 'reference');
+  expect(refs.map((n) => n.node.operator)).toEqual(['reference', 'reference']);
+  const edges = layout.edges.filter((edge) =>
+    refs.some((r) => r.node.locator === edge.parentLocator)
+  );
+  expect(edges).toHaveLength(2);
+  expect(edges[0]?.fromX).toBe(edges[1]?.fromX);
+  expect(edges[0]?.fromY).toBe(edges[1]?.fromY);
+  const graph = projectSemanticWorkbenchRelations(
+    document,
+    index.relations.get(index.rootId)!.relation,
+    'model'
+  );
+  expect(graph.relationCount).toBe(index.relations.size);
+  expect(graph.edges.filter((edge) => edge.data?.semanticEdgeKind === 'relation')).toHaveLength(
+    layout.edges.length
+  );
 });

@@ -29,6 +29,7 @@ export type CanvasViewCopy = {
   readonly operationAggregateLabel: string;
   readonly operationWindowLabel: string;
   readonly operationSortLabel: string;
+  readonly operationReferenceLabel: string;
   readonly operationFetchLabel: string;
   readonly operationUnsupportedLabel: string;
   readonly routeLoadingTitle: string;

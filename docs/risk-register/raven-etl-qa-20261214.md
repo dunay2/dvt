@@ -42,3 +42,24 @@ signatures and checked decimal precision. Compare the source and both projected
 queries in PostgreSQL before promotion. Older clients without the new arithmetic
 signatures cannot edit such plans. Roll forward the contracts and projector
 together and retain the original worksheet when refusing a conversion.
+
+## Shared queries and scalar controls
+
+Duplicating a shared source can change cost and evaluation. Allow only earlier
+definitions in the same plan, keep a separate identity per consumer and render
+one SQL declaration for each shared definition. Check the physical namespace
+after rebinding. Refuse unproved scalar cardinality to prevent multiplying the
+outer rows. A left join keeps the empty scalar result nullable.
+
+Roll out the pinned contract profile, analysis and PostgreSQL projector together.
+Before rollback retain original worksheet text and inventory documents with
+references. Earlier readers must refuse unsupported documents. Never substitute
+a partially expanded tree or drop one of the outputs.
+
+## Projection reuse
+
+Forwarding an input with missing or reordered fields could change the result
+or expose a hidden column. Check the complete ordered mapping and publication
+availability after dialect admission. Keep ordering metadata and bind the
+result schema independently. Rollback restores the previous SQL rendering
+without migrating saved model identities.

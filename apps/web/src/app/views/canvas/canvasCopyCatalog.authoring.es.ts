@@ -32,6 +32,7 @@ export const canvasViewAuthoringCopyEs = {
   operationAggregateLabel: 'Agrupar',
   operationWindowLabel: 'Ventana',
   operationSortLabel: 'Ordenar',
+  operationReferenceLabel: 'Consulta compartida',
   operationFetchLabel: 'Límite / desplazamiento',
   operationUnsupportedLabel: 'Operación no soportada',
   columnMappingAddedMessage: 'Asignación de columna añadida.',

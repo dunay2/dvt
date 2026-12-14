@@ -59,6 +59,7 @@ const CORE_RELATIONS: readonly [string, string?][] = [
   ['substrait.ReadRel', 'read_type.named_table'],
   ['substrait.RelCommon', 'emit_kind.emit'],
   ['substrait.ProjectRel'],
+  ['substrait.ReferenceRel'],
   ['substrait.FilterRel'],
   ['substrait.JoinRel', 'JoinType.JOIN_TYPE_INNER'],
   ['substrait.JoinRel', 'JoinType.JOIN_TYPE_LEFT'],

@@ -10,6 +10,13 @@ owners:
 arc_level: ARC-2
 breaking: false
 code_refs:
+  - packages/@dvt/substrait-analysis/src/relationChangeGraph.ts
+  - apps/web/src/app/views/canvas/canvasRelationalTreeRelationProjection.ts
+  - packages/@dvt/postgres-projection/src/relationalSql/relations.ts
+  - packages/@dvt/substrait-analysis/src/relationPlan.ts
+  - packages/@dvt/postgres-projection/src/sqlSource/cteBindings.ts
+  - packages/@dvt/postgres-projection/src/sqlSource/scalarTargets.ts
+  - packages/@dvt/postgres-projection/src/relationalSql/sharedSources.ts
   - packages/@dvt/postgres-projection/src/sqlSource/sourceArithmetic.ts
   - packages/@dvt/postgres-projection/src/postgresDecimal.ts
   - packages/@dvt/contracts/src/contracts/planner/DvtSubstraitSupportedCapabilities.v1.ts
@@ -26,6 +33,8 @@ code_refs:
   - packages/@dvt/postgres-projection/src/sqlSource/groupedTargets.ts
 evidence:
   tests:
+    - apps/web/src/app/views/canvas/canvasModelLayoutReconciliation.test.ts
+    - apps/api/test/integration/sqlReadProof/modelSqlSharedSources.test.ts
     - apps/api/test/integration/worksheetCanvasLiteralModel.integration.test.ts
     - apps/api/test/integration/workspaceGraphDraftSemanticPersistence.test.ts
     - apps/web/cypress/e2e/canvas/canvas-dvt-terminal-transform-preview-live.cy.ts
@@ -115,3 +124,39 @@ and exercise precision overflow. For the four successive Q11 CTEs in the
 demo warehouse, the direct query, physical projection and recompiled model
 returned identical ordered rows, names and PostgreSQL type IDs. This proof
 ends at the control relation. It does not cover the final scalar subqueries.
+
+## Q11 shared subtrees and final controls
+
+[Issue 4156](https://github.com/dunay2/dvt/issues/4156) extends that comparison
+through the final SELECT. On the demonstration database the original, projected
+and reopened SQL produced one row with the same seven names, PostgreSQL type
+identifiers and values in order. The values were 77, 72, 24, 180, 554100.00,
+23 and 554100.00.
+
+The isolated PostgreSQL test compares the populated and empty cases and checks
+that each physical branch appears once. Analysis exports the same protobuf
+from a session, selects each of the four consumers with its original field
+identities and rejects a cyclic definition. The worksheet test rejects a
+physical source captured by a same-name CTE during logical rebinding. Conversion
+also rejects correlated targets, multiple columns and unbounded cardinality.
+
+## Canvas placement and redundant projections
+
+The shared-source Canvas regression showed four cards for six indexed
+relations. Both reference cards now point to one placed definition. The
+semantic expression view and the card layout agree on their edge count.
+
+For [#4308](https://github.com/dunay2/dvt/issues/4308) the same read-only
+comparison measured generated SELECT counts before and after the identity
+check. Q11 decreased from 31 to 27 on conversion and from 46 to 29 on
+reopening. The grouped top five decreased from 9 to 7 and from 18 to 9.
+PostgreSQL returned the same rows, names, order and type identifiers.
+These measurements concern SQL size. They do not measure execution time.
+
+## Editing a shared definition
+
+A session originally rejected the name change on each of the two shared
+definitions as accidental sharing. The same test now renames both, reopens
+the plan and checks the original consumers. Redirecting a reader to ordinal
+zero fails and leaves both the previous document and revision intact. The
+Q11 session also retained 28 cards, 29 edges and all seven public outputs.

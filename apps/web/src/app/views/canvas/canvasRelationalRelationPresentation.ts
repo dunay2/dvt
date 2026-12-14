@@ -37,6 +37,7 @@ export function physicalReadPresentation(
 
 const BASIC_OPERATORS: ReadonlyMap<Rel['relType']['case'], CanvasRelationalTreeOperator> = new Map([
   ['read', 'read'],
+  ['reference', 'reference'],
   ['project', 'project'],
   ['filter', 'filter'],
   ['join', 'join'],
