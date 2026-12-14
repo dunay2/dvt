@@ -132,6 +132,18 @@ describe.skipIf(adminUrl === undefined)('Native shared analytic subtrees', () =>
       await lease?.dispose();
     }
   });
+  it('elides only identity wrappers and preserves positions, aliases and order', async () => {
+    const inner =
+      'SELECT order_id, sales_line_id FROM raw.demo_sales_lines ORDER BY sales_line_id DESC LIMIT 5';
+    const direct = await physicalRoundTrip(context, { sql: inner });
+    const same = await physicalRoundTrip(context, { sql: `SELECT * FROM (${inner}) AS s` });
+    expect(same.map((result) => result.sql)).toEqual(direct.map((result) => result.sql));
+    const sql = `SELECT sales_line_id AS id, order_id AS parent FROM (${inner}) AS s ORDER BY id`;
+    for (const result of await physicalRoundTrip(context, { sql })) {
+      expect((await comparePostgresSql(client, sql, result.sql, true)).equivalent).toBe(true);
+    }
+  });
+
   it.each([
     control,
     control.replaceAll(

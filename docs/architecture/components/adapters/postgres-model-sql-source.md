@@ -280,6 +280,13 @@ retains only reachable definitions and remaps their ordinals on a clone.
 Canvas uses the same validated relation index. One reference owns the
 placement of its definition. Other references point at that same card
 through distinct edges, so a repeated use cannot duplicate the graph.
+
+For [#4308](https://github.com/dunay2/dvt/issues/4308), reuse an input
+SELECT only when a validated Project has no expressions and emits all
+input ordinals exactly once in order. Keep the output schema, aliases,
+hidden ordering keys and the original authoring plan. Preserve the normal
+lowering path for partial publication, computations, reordering and
+shared range names.
 Explicit materialization and CTE column-list aliases remain outside the
 profile. An integer compared with a bigint is widened in the
 canonical predicate. This preserves PostgreSQL comparisons, including a literal

@@ -10,6 +10,8 @@ owners:
 arc_level: ARC-2
 breaking: false
 code_refs:
+  - apps/web/src/app/views/canvas/canvasRelationalTreeRelationProjection.ts
+  - packages/@dvt/postgres-projection/src/relationalSql/relations.ts
   - packages/@dvt/substrait-analysis/src/relationPlan.ts
   - packages/@dvt/postgres-projection/src/sqlSource/cteBindings.ts
   - packages/@dvt/postgres-projection/src/sqlSource/scalarTargets.ts
@@ -30,6 +32,7 @@ code_refs:
   - packages/@dvt/postgres-projection/src/sqlSource/groupedTargets.ts
 evidence:
   tests:
+    - apps/web/src/app/views/canvas/canvasModelLayoutReconciliation.test.ts
     - apps/api/test/integration/sqlReadProof/modelSqlSharedSources.test.ts
     - apps/api/test/integration/worksheetCanvasLiteralModel.integration.test.ts
     - apps/api/test/integration/workspaceGraphDraftSemanticPersistence.test.ts
@@ -135,3 +138,16 @@ from a session, selects each of the four consumers with its original field
 identities and rejects a cyclic definition. The worksheet test rejects a
 physical source captured by a same-name CTE during logical rebinding. Conversion
 also rejects correlated targets, multiple columns and unbounded cardinality.
+
+## Canvas placement and redundant projections
+
+The shared-source Canvas regression showed four cards for six indexed
+relations. Both reference cards now point to one placed definition. The
+semantic expression view and the card layout agree on their edge count.
+
+For [#4308](https://github.com/dunay2/dvt/issues/4308) the same read-only
+comparison measured generated SELECT counts before and after the identity
+check. Q11 decreased from 31 to 27 on conversion and from 46 to 29 on
+reopening. The grouped top five decreased from 9 to 7 and from 18 to 9.
+PostgreSQL returned the same rows, names, order and type identifiers.
+These measurements concern SQL size. They do not measure execution time.

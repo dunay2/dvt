@@ -55,3 +55,11 @@ Roll out the pinned contract profile, analysis and PostgreSQL projector together
 Before rollback retain original worksheet text and inventory documents with
 references. Earlier readers must refuse unsupported documents. Never substitute
 a partially expanded tree or drop one of the outputs.
+
+## Projection reuse
+
+Forwarding an input with missing or reordered fields could change the result
+or expose a hidden column. Check the complete ordered mapping and publication
+availability after dialect admission. Keep ordering metadata and bind the
+result schema independently. Rollback restores the previous SQL rendering
+without migrating saved model identities.
