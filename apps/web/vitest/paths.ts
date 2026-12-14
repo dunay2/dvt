@@ -108,6 +108,6 @@ export function isWebDbtRecipe(webPath: string): boolean {
   const folder = 'src/app/views/templates/library/dbt/';
   return (
     webPath.startsWith(folder) &&
-    /^[^/]+\.(?:sql|ya?ml|csv|md)$/iu.test(webPath.slice(folder.length))
+    /^[^/]+\.(?:sql|ya?ml|csv|md(?:\.jinja)?)$/iu.test(webPath.slice(folder.length))
   );
 }

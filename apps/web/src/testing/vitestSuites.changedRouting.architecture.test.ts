@@ -23,7 +23,7 @@ describe('web Vitest changed-file routing', () => {
       }
     );
 
-    it.each(['sql', 'yml', 'yaml', 'csv', 'md'])(
+    it.each(['sql', 'yml', 'yaml', 'csv', 'md', 'md.jinja'])(
       'selects dbt path and rendering tests for .%s',
       (ext) => {
         const expected = resolveWebVitestChangedSuitePlan([
@@ -51,6 +51,7 @@ describe('web Vitest changed-file routing', () => {
       'library/nested/other.sql',
       'library/sample.sqlite',
       'library/dbt/other.js',
+      'library/dbt/other.jinja',
       'library/dbt/unknown/other.csv',
       'library-copy/other.yml',
       'Library/other.sql',
