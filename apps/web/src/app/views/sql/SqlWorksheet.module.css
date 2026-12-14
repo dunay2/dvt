@@ -144,7 +144,8 @@
   flex: 0 0 auto;
   gap: var(--spacing);
   min-width: 0;
-  padding-inline: calc(var(--spacing) * 2);
+  overflow-x: auto;
+  scrollbar-width: none;
   border-block-end: 1px solid var(--border-subtle);
 }
 
@@ -154,7 +155,8 @@
   height: auto;
   min-width: 0;
   padding: 0;
-  overflow: auto;
+  flex: none;
+  overflow: visible;
   border-radius: 0;
   background: transparent;
 }
@@ -177,6 +179,31 @@
   align-items: center;
   gap: var(--spacing);
   margin-inline-start: auto;
+}
+
+.compactActions {
+  display: none;
+}
+
+@container documents (max-width: 31rem) {
+  .tabActions {
+    display: none;
+  }
+
+  .compactActions {
+    display: inline-flex;
+    width: var(--shell-control-height);
+    height: var(--shell-control-height);
+  }
+
+  .tabItem {
+    gap: 0;
+    padding-inline-end: 0;
+  }
+
+  .tabItem [role='tab'] {
+    padding-inline: calc(var(--spacing) * 0.5);
+  }
 }
 
 .closeTab {

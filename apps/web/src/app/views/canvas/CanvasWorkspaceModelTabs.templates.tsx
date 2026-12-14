@@ -6,9 +6,16 @@ import { Tabs, TabsList, TabsTrigger } from '../../components/ui/tabs';
 import type { CanvasSemanticEditorCopy } from './canvasSemanticEditorCopy';
 import { canvasWorkspaceTabs } from './canvasWorkspaceTabs';
 
+function showClippedName(tab: HTMLButtonElement): void {
+  const label = tab.querySelector('.canvas-workspace-model-tab-label');
+  if (label && label.scrollWidth > label.clientWidth) tab.title = label.textContent ?? '';
+  else tab.removeAttribute('title');
+}
+
 export function CanvasWorkspaceModelTabsTemplate({
   tabs,
   activeKey,
+  foreground,
   copy,
   onSelect,
   stripRef,
@@ -26,6 +33,7 @@ export function CanvasWorkspaceModelTabsTemplate({
     close?: Readonly<{ label: string; action: () => void }>;
   }>[];
   activeKey: string;
+  foreground: boolean;
   copy: Pick<CanvasSemanticEditorCopy, 'workspaceTabs'>;
   onSelect: (key: string) => void;
   stripRef: Ref<HTMLDivElement>;
@@ -36,7 +44,7 @@ export function CanvasWorkspaceModelTabsTemplate({
   return (
     <Tabs
       asChild
-      value={activeKey}
+      value={foreground ? activeKey : ''}
       onValueChange={onSelect}
       className="canvas-workspace-model-tabs"
       style={{ '--canvas-workspace-tab-count': tabs.length } as React.CSSProperties}
@@ -55,7 +63,9 @@ export function CanvasWorkspaceModelTabsTemplate({
               aria-controls={item.panelId}
               aria-disabled={item.unavailable || undefined}
               data-slot={canvasWorkspaceTabs[item.kind].tabId}
-              title={item.label}
+              data-active={item.key === activeKey}
+              onPointerEnter={(event) => showClippedName(event.currentTarget)}
+              onPointerLeave={(event) => event.currentTarget.removeAttribute('title')}
               aria-keyshortcuts={item.close == null ? undefined : 'Delete'}
               data-closable={item.close != null || undefined}
               className="workspace-navigation-tab"

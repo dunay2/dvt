@@ -7,13 +7,22 @@
   flex: 1;
   gap: var(--spacing);
 }
+.strip:not([hidden]) {
+  container: documents / inline-size;
+  min-width: min(70%, 43vw, 30rem);
+}
 .tabs {
   flex: 0 1 auto;
-  overflow-x: auto;
-  scrollbar-width: thin;
 }
 .tabs > * {
+  min-width: min(45%, 7.5rem);
+}
+.tabs > * + [data-background] {
   flex-shrink: 0;
+  max-width: calc(55% - var(--spacing));
+}
+.tabs > :empty {
+  display: none;
 }
 .tabs [data-background='true'] [role='tab'][data-state='active'] {
   color: var(--muted-foreground);
@@ -52,9 +61,10 @@
   flex-direction: column;
 }
 .tools {
-  min-width: 0;
-  overflow-x: auto;
-  scrollbar-width: thin;
+  display: flex;
+  align-items: center;
+  gap: var(--spacing);
+  flex: none;
 }
 .tools:empty {
   display: none;

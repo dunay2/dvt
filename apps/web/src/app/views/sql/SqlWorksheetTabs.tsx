@@ -1,6 +1,6 @@
-/** Render the worksheet document strip and its activity and layout actions. */
+/** Own selection, close requests and focus restoration for worksheet tabs. */
 import { useContext, useLayoutEffect, useRef } from 'react';
-import type { WorksheetTabs } from './useSqlWorksheetTabs';
+import { useDocumentTabStrip } from '../../components/shell/useDocumentTabStrip';
 import { useWorksheetClose } from './WorksheetCloseGuard';
 import { createPortal } from 'react-dom';
 import {
@@ -8,11 +8,12 @@ import {
   SqlTabHost,
   WorkbenchActivation,
 } from '../../components/shell/workbenchContext';
-import { Undo2, ChartNoAxesColumn, CodeXml, Columns2, History, PanelTop, X } from 'lucide-react';
+import { X } from 'lucide-react';
+import { SqlWorksheetTabActions, type WorksheetTabProps } from './SqlWorksheetTabActions';
 import { Button } from '../../components/ui/button';
 import { TabsList, TabsTrigger } from '../../components/ui/tabs';
 import type { SqlWorksheetCopy } from './sqlWorksheetCopy';
-import { canSplitSqlWorksheet, type SqlWorksheetTab } from './sqlWorksheetLayout';
+import type { SqlWorksheetTab } from './sqlWorksheetLayout';
 import styles from './SqlWorksheet.module.css';
 import outputStyles from './SqlWorksheetOutput.module.css';
 
@@ -29,87 +30,33 @@ function tabLabel(tab: SqlWorksheetTab, copy: SqlWorksheetCopy): string {
   }
 }
 
-type ToolsProps = Readonly<{ tabs: WorksheetTabs; copy: SqlWorksheetCopy }>;
-
-function WorksheetTabActions({ tabs, copy }: ToolsProps): JSX.Element {
-  const { dispatch, layout } = tabs;
-  const activate = useContext(WorkbenchActivation);
-  const canJoin = layout.editors.length > 1 && layout.editors.includes(layout.active ?? '');
-  const actions = [
-    {
-      icon: Undo2,
-      label: copy.reopenSheet,
-      action: { type: 'reopen' },
-      disabled: !layout.lastClosed,
-    },
-    { icon: CodeXml, label: copy.openEditor, action: { type: 'open', id: 'editor' } },
-    {
-      icon: Columns2,
-      label: copy.splitEditor,
-      action: { type: 'split' },
-      disabled: !canSplitSqlWorksheet(layout),
-    },
-    { icon: PanelTop, label: copy.singleEditor, action: { type: 'join' }, disabled: !canJoin },
-    { icon: History, label: copy.historyTab, action: { type: 'open', id: 'history' } },
-    { icon: ChartNoAxesColumn, label: copy.metrics, action: { type: 'open', id: 'metrics' } },
-  ] as const;
-  return (
-    <div className={styles.tabActions}>
-      {actions.map(({ icon: Icon, label, action, ...options }) => (
-        <Button
-          key={label}
-          type="button"
-          size="icon"
-          variant="ghost"
-          className={outputStyles.iconControl}
-          aria-label={label}
-          title={label}
-          onClick={() => activate('sql', () => dispatch(action))}
-          {...options}
-        >
-          <Icon aria-hidden="true" />
-        </Button>
-      ))}
-    </div>
-  );
+function firstAvailableTool(tools: HTMLElement | null): HTMLButtonElement | undefined {
+  return Array.from(
+    tools?.querySelectorAll<HTMLButtonElement>('button:not([disabled])') ?? []
+  ).find((button) => button.getClientRects().length > 0);
 }
 
-function useRevealWorksheetTab(
-  bar: React.RefObject<HTMLDivElement>,
-  foreground: boolean,
-  host: HTMLDivElement | null,
-  active: string | null
-): void {
-  useLayoutEffect(() => {
-    if (!foreground || !host) return;
-    bar.current
-      ?.querySelector('[role="tab"][aria-selected="true"]')
-      ?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
-  }, [bar, foreground, active, host]);
-}
-
-export function SqlWorksheetTabs({ tabs, copy }: ToolsProps): JSX.Element {
+export function SqlWorksheetTabs({ tabs, copy }: WorksheetTabProps): JSX.Element {
   const { tabs: host, tools } = useContext(SqlTabHost);
-  const bar = useRef<HTMLDivElement>(null);
   const focusAfterClose = useRef(false);
   const close = useWorksheetClose(copy, (id) => {
     focusAfterClose.current = true;
     tabs.dispatch({ type: 'close', id });
   });
   const { layout } = tabs;
+  const foreground = useContext(DocumentForeground);
+  const bar = useDocumentTabStrip(layout.active, layout.tabs.length, foreground, host);
 
   useLayoutEffect(() => {
     if (!focusAfterClose.current) return;
     focusAfterClose.current = false;
     const target =
       bar.current?.querySelector<HTMLButtonElement>('[role="tab"][aria-selected="true"]') ??
-      tools?.querySelector<HTMLButtonElement>('button:not([disabled])');
+      firstAvailableTool(tools);
     target?.focus();
-  }, [layout, tools]);
+  }, [layout, tools, bar]);
 
-  const foreground = useContext(DocumentForeground);
   const activate = useContext(WorkbenchActivation);
-  useRevealWorksheetTab(bar, foreground, host, layout.active);
   const strip = (
     <div ref={bar} className={styles.tabBar}>
       <TabsList aria-label={copy.activityTabs} className={styles.tabList}>
@@ -149,7 +96,7 @@ export function SqlWorksheetTabs({ tabs, copy }: ToolsProps): JSX.Element {
         })}
       </TabsList>
       {close.confirmation}
-      {tools && createPortal(<WorksheetTabActions tabs={tabs} copy={copy} />, tools)}
+      {tools && createPortal(<SqlWorksheetTabActions tabs={tabs} copy={copy} />, tools)}
     </div>
   );
   return host ? createPortal(strip, host) : strip;

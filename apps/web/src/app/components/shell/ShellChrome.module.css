@@ -167,11 +167,13 @@ Owned concern: own shell top-bar and application-menu appearance without route o
   }
 }
 
-@media (min-width: 40rem) {
+@media (min-width: 64rem) {
   .runCommandLabel {
     display: inline;
   }
+}
 
+@media (min-width: 40rem) {
   .brandIdentity {
     margin-right: 0.25rem;
   }
