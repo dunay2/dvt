@@ -95,18 +95,26 @@ function normalizeMaterialized(value: string | undefined): string {
   return VALID_MATERIALIZATIONS.has(normalized) ? normalized : DEFAULT_MATERIALIZATION;
 }
 
+// An empty authored string clears an imported binding. Only an absent field inherits it.
+function bindingValue(authored: unknown, imported: unknown): string | undefined {
+  return typeof authored === 'string' ? authored.trim() : readString(imported);
+}
+
 function readPhysicalBinding(
   kind: string,
   dbt: Record<string, unknown> | undefined,
   imported?: CanonicalNode['metadata']
 ): Pick<DbtNodeAuthoringMetadata, 'alias' | 'database' | 'identifier'> {
   if (kind === 'dvt:transform') {
-    const alias = readString(dbt?.alias) ?? readString(imported?.modelAlias);
-    return alias ? { alias } : {};
+    const alias = bindingValue(dbt?.alias, imported?.modelAlias);
+    return alias === undefined ? {} : { alias };
   }
-  const database = readString(dbt?.database) ?? readString(imported?.database);
-  const identifier = readString(dbt?.identifier) ?? readString(imported?.tableIdentifier);
-  return { ...(database ? { database } : {}), ...(identifier ? { identifier } : {}) };
+  const database = bindingValue(dbt?.database, imported?.database);
+  const identifier = bindingValue(dbt?.identifier, imported?.tableIdentifier);
+  return {
+    ...(database === undefined ? {} : { database }),
+    ...(identifier === undefined ? {} : { identifier }),
+  };
 }
 
 function firstString(...candidates: unknown[]): string | undefined {
