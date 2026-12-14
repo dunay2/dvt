@@ -93,7 +93,12 @@ const en = {
   schema: 'Schema',
   chooseSchema: 'Choose a schema',
   truncated: 'The result was limited; additional rows may exist.',
-  queryError: 'The query could not be completed. Your SQL was kept.',
+  queryError: 'No confirmed response from the SQL service. Check history before retrying.',
+  attempt: 'Attempt',
+  changes: 'Changed since this execution',
+  previousSample: 'Previous sample',
+  details: 'Technical details',
+  contractError: 'Could not verify the execution receipt.',
   executionErrors: {
     sql_invalid: 'Review the query. The editor accepts one read-only SELECT.',
     provider_unsupported: 'This connection does not support SQL worksheet execution.',
@@ -209,7 +214,13 @@ const es: SqlWorksheetCopy = {
   schema: 'Esquema',
   chooseSchema: 'Elige un esquema',
   truncated: 'El resultado está limitado; puede haber más filas.',
-  queryError: 'No se ha podido completar la consulta. Se conserva tu SQL.',
+  queryError:
+    'Sin respuesta confirmada del servicio SQL. Consulta el historial antes de reintentar.',
+  attempt: 'Intento',
+  changes: 'Cambios desde esta ejecución',
+  previousSample: 'Muestra anterior',
+  details: 'Detalles técnicos',
+  contractError: 'No se pudo verificar el recibo de ejecución.',
   executionErrors: {
     sql_invalid: 'Revisa la consulta. El editor admite un SELECT de solo lectura.',
     provider_unsupported: 'Esta conexión no admite la ejecución del editor SQL.',

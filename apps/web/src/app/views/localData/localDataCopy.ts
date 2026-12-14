@@ -9,7 +9,9 @@ export const localDataCopy = {
     title: 'Local data',
     viewOnly: 'View · LIVE only',
     unsupportedRelation: 'Not eligible for LOCAL',
-    lastCopy: 'Showing the saved version',
+    lastCopy: 'Earlier copy of this table',
+    otherCopy: 'Different table selected',
+    checking: 'Checking receipt',
     attempt: 'Capture attempt',
     unconfirmed: 'No receipt yet. Check this attempt again.',
     retry: 'Retry',
@@ -48,6 +50,9 @@ export const localDataCopy = {
     unknownFreshness: 'Source freshness unknown',
     page: 'Page',
     errors: {
+      transport: 'No server response. Check the receipt before starting another capture.',
+      'source-read': 'Could not finish reading the source.',
+      storage: 'DuckDB did not confirm storage. Check the receipt before starting another capture.',
       relation: 'Choose an ordinary table without inheritance. Read views in LIVE.',
       schema:
         'Unsupported column type. Use integer, bigint, boolean, text, varchar, date or fixed numeric up to 38 digits.',
@@ -65,7 +70,9 @@ export const localDataCopy = {
     title: 'Datos locales',
     viewOnly: 'Vista · solo LIVE',
     unsupportedRelation: 'No apto para LOCAL',
-    lastCopy: 'Se muestra la versión guardada',
+    lastCopy: 'Copia anterior de esta tabla',
+    otherCopy: 'Otra tabla seleccionada',
+    checking: 'Consultando el recibo',
     attempt: 'Intento de captura',
     unconfirmed: 'Aún no hay recibo. Vuelve a comprobar este intento.',
     retry: 'Reintentar',
@@ -105,6 +112,10 @@ export const localDataCopy = {
     unknownFreshness: 'Frescura del origen desconocida',
     page: 'Página',
     errors: {
+      transport: 'Sin respuesta del servidor. Comprueba el recibo antes de repetir la captura.',
+      'source-read': 'No se pudo completar la lectura del origen.',
+      storage:
+        'DuckDB no confirmó el almacenamiento. Comprueba el recibo antes de repetir la captura.',
       relation: 'Elige una tabla ordinaria sin herencia. Consulta las vistas en LIVE.',
       schema:
         'Tipo incompatible. Se admiten integer, bigint, boolean, text, varchar, date y numeric de precisión fija hasta 38 dígitos.',

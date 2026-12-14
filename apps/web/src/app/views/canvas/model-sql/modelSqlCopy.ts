@@ -35,6 +35,9 @@ const en = {
   cancel: 'Cancel request',
   unknown: 'Unknown',
   diagnostics: 'SQL diagnostics',
+  unknownColumn: 'Unknown column. Check its name and table alias.',
+  orderField: 'Use a field or an output alias in ORDER BY.',
+  orderAlias: 'Use ORDER BY {alias} for this expression.',
   unsupportedTitle: 'Conversion unavailable in Canvas',
   constructs: {
     cte_reference:
@@ -122,6 +125,9 @@ const es: ModelSqlCopy = {
   cancel: 'Cancelar solicitud',
   unknown: 'Desconocido',
   diagnostics: 'Diagnósticos SQL',
+  unknownColumn: 'Columna desconocida. Revisa el nombre y el alias de la tabla.',
+  orderField: 'Usa un campo o un alias de salida en ORDER BY.',
+  orderAlias: 'Para esta expresión puedes usar ORDER BY {alias}.',
   unsupportedTitle: 'Conversión no disponible en Canvas',
   constructs: {
     cte_reference: 'Canvas admite una referencia por CTE. Revisa dónde se vuelve a usar esta CTE.',

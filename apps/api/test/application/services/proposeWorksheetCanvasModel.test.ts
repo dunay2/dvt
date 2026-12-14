@@ -139,6 +139,52 @@ describe('ProposeWorksheetCanvasModel', () => {
     });
     expect(h.save).not.toHaveBeenCalled();
   });
+  it('accepts ordering by the alias of a bigint sum without saving a draft', async () => {
+    const h = worksheetCanvasHarness();
+    const page = h.physical.page;
+    if (page.kind !== 'object-page') throw new Error('Expected physical relation metadata');
+    page.objects[0]!.columns = [{ name: 'order_id', type: 'bigint', nullable: false }];
+    const sql = 'SELECT sum(order_id) AS centimos FROM raw.orders ORDER BY centimos DESC';
+    expect(await h.query.execute({ ...h.input, sql }, h.context)).toMatchObject({
+      status: 'valid',
+    });
+    expect(h.save).not.toHaveBeenCalled();
+  });
+  it('points to the original qualified column even when the query was rebound', async () => {
+    const h = worksheetCanvasHarness();
+    const sql = '/*🦅*/ SELECT\n  s.net_centss FROM raw.orders AS s';
+    const outcome = await h.query.execute({ ...h.input, sql }, h.context);
+    expect(outcome).toMatchObject({
+      status: 'invalid',
+      diagnostics: [
+        {
+          code: 'unknown_column',
+          startOffset: sql.indexOf('s.net'),
+          endOffset: sql.indexOf(' FROM'),
+        },
+      ],
+    });
+  });
+  it.each([
+    ['sum(order_id)', 'centimos'],
+    ['count(order_id)', undefined],
+    ['sum(distinct order_id)', undefined],
+  ] as const)(
+    'locates rejected ordering and only suggests an exact alias for %s',
+    async (expr, alias) => {
+      const h = worksheetCanvasHarness();
+      const page = h.physical.page;
+      if (page.kind !== 'object-page') throw new Error('Expected physical relation metadata');
+      page.objects[0]!.columns = [{ name: 'order_id', type: 'bigint', nullable: false }];
+      const sql = `SELECT sum(order_id) AS centimos FROM raw.orders ORDER BY ${expr} DESC`;
+      const outcome = await h.query.execute({ ...h.input, sql }, h.context);
+      expect(outcome).toMatchObject({
+        status: 'invalid',
+        diagnostics: [{ startOffset: sql.lastIndexOf(expr), endOffset: sql.lastIndexOf(' DESC') }],
+      });
+      if (outcome.status === 'invalid') expect(outcome.diagnostics[0]?.orderBy?.alias).toBe(alias);
+    }
+  );
   it('returns the unknown-column diagnostic without publishing a draft', async () => {
     const h = worksheetCanvasHarness();
     const sql = 'SELECT missing FROM raw.orders';

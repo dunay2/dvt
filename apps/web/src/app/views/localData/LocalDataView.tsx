@@ -15,11 +15,12 @@ import { useAuthorizationStore } from '../../stores/authorizationStore';
 
 import { LocalDataCaptureForm } from './LocalDataCaptureForm';
 import { localDataCopy, type LocalDataCopy } from './localDataCopy';
+import { sameSource, sourceLabel } from './localDataChoice';
 import { LocalDataError, LocalDataPreview } from './LocalDataPreview';
 import styles from './LocalDataView.module.css';
 import { useLocalDataCapture } from './useLocalDataCapture';
 
-type Selection = Pick<LocalDataGenerationManifestV1, 'localDatasetId' | 'generationId'>;
+type Selection = LocalDataGenerationManifestV1;
 
 export default function LocalDataView(): JSX.Element {
   const session = useSessionContext();
@@ -48,7 +49,7 @@ function LocalDataWorkbench({
     gcTime: 0,
   });
   const capture = useLocalDataCapture(port, (generation) => {
-    select(toSelection(generation));
+    select(generation);
     void heads.refetch();
   });
   return (
@@ -84,7 +85,12 @@ function LocalDataWorkbench({
           </Button>
         </div>
       )}
-      <CaptureFailure copy={copy} capture={capture} hasSelection={selection !== null} />
+      <CaptureFailure
+        copy={copy}
+        capture={capture}
+        selection={heads.isSuccess ? selection : null}
+        language={language}
+      />
       {heads.isSuccess &&
         (selection === null ? (
           <p className={styles.message}>{heads.data.length === 0 ? copy.empty : copy.select}</p>
@@ -93,7 +99,7 @@ function LocalDataWorkbench({
             key={selection.generationId}
             port={port}
             scopeKey={scopeKey}
-            selection={selection}
+            selection={toSelection(selection)}
             copy={copy}
             language={language}
           />
@@ -105,14 +111,17 @@ function LocalDataWorkbench({
 function CaptureFailure({
   copy,
   capture,
-  hasSelection,
+  selection,
+  language,
 }: Readonly<{
   copy: LocalDataCopy;
   capture: ReturnType<typeof useLocalDataCapture>;
-  hasSelection: boolean;
+  selection: Selection | null;
+  language: string;
 }>) {
   const { attempt, error } = capture;
-  if (!attempt || !error) return null;
+  if (!attempt) return null;
+  const date = new Intl.DateTimeFormat(language, { dateStyle: 'short', timeStyle: 'medium' });
   const absent =
     error instanceof LocalDataQueryError &&
     error.reason === 'not-found' &&
@@ -120,15 +129,24 @@ function CaptureFailure({
   return (
     <div className={styles.recovery}>
       <strong>
-        {copy.attempt} · {sourceLabel(attempt.sourceRef.sourceObjectId)} ·{' '}
-        {attempt.captureId.slice(-8)}
+        {copy.attempt} · <bdi>{sourceLabel(attempt.sourceRef)}</bdi> ·{' '}
+        {date.format(capture.startedAt)} · {attempt.captureId}
       </strong>
-      {absent ? (
-        <span role="alert">{copy.unconfirmed}</span>
-      ) : (
-        <LocalDataError copy={copy} error={error} />
+      {error &&
+        (absent ? (
+          <span role="alert">{copy.unconfirmed}</span>
+        ) : (
+          <LocalDataError copy={copy} error={error} />
+        ))}
+      {selection && (
+        <span>
+          {sameSource(selection.request.sourceRef, attempt.sourceRef)
+            ? copy.lastCopy
+            : copy.otherCopy}{' '}
+          · <bdi>{sourceLabel(selection.request.sourceRef)}</bdi> ·{' '}
+          {date.format(new Date(selection.createdAt))} · {selection.generationId.slice(-8)}
+        </span>
       )}
-      {hasSelection && <span>{copy.lastCopy}</span>}
     </div>
   );
 }
@@ -160,7 +178,7 @@ function LocalDataHeader({
           disabled={capture.busy}
           onChange={(event) => {
             const chosen = heads?.find((head) => head.generationId === event.currentTarget.value);
-            select(chosen === undefined ? null : toSelection(chosen));
+            select(chosen ?? null);
           }}
         >
           <option value="">{copy.datasets}</option>
@@ -198,7 +216,7 @@ function LocalDataCaptureActions({
   if (capture.busy)
     return (
       <>
-        <span role="status">{copy.working}</span>
+        <span role="status">{capture.checking ? copy.checking : copy.working}</span>
         <Button size="sm" variant="outline" onClick={capture.cancel}>
           {copy.cancel}
         </Button>
@@ -212,34 +230,21 @@ function LocalDataCaptureActions({
   );
 }
 
-function toSelection({ localDatasetId, generationId }: LocalDataGenerationManifestV1): Selection {
+function toSelection({ localDatasetId, generationId }: LocalDataGenerationManifestV1) {
   return { localDatasetId, generationId };
 }
 
 function savedDatasetLabel(head: LocalDataGenerationManifestV1, copy: LocalDataCopy): string {
   const { sourceRef } = head.request;
-  const title = sourceLabel(sourceRef.sourceObjectId);
+  const title = sourceLabel(sourceRef);
   const coverage = head.coverage.kind === 'full' ? copy.full : copy.sample;
-  return `${title} · ${coverage} · ${head.rowCount} ${copy.rows} · ${sourceRef.connectionRef.connectionId} · ${head.generationId.slice(-8)}`;
-}
-
-function sourceLabel(id: string): string {
-  if (!id.startsWith('relation/')) return id;
-  try {
-    return id
-      .split('/')
-      .slice(-2)
-      .map((part) => decodeURIComponent(part))
-      .join('.');
-  } catch {
-    return id;
-  }
+  return `${title} · ${coverage} · ${head.rowCount} ${copy.rows} · ${head.generationId.slice(-8)}`;
 }
 
 function catalogueFailure(error: unknown, copy: LocalDataCopy): string {
   if (!(error instanceof LocalDataQueryError)) return copy.connectionProblem;
   if (error.reason === 'not-found') return copy.engineMissing;
   if (error.reason === 'denied') return copy.permission;
-  if (error.reason === 'unavailable') return copy.connectionProblem;
+  if (error.reason === 'unavailable' || error.reason === 'transport') return copy.connectionProblem;
   return copy.errors[error.reason];
 }

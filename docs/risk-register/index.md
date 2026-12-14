@@ -31,6 +31,7 @@ Open technical and delivery risks that still need mitigation or explicit accepta
 - [Native Source Comment Risks](native-source-comments-20261023.md)
 - [Parameter drift between dbt compilation and materialization](code-model-run-parameters-20261118.md)
 - [Pending Source Output Risks](pending-source-output-selection-20261026.md)
+- [Pending work and confirmed data](raven-qa04-20261214.md)
 - [Per-Plan Admission Changes Temporal Command Ordering](temporal-plan-concurrency-20261015.md)
 - [PostgreSQL type modifiers and preview values](postgres-model-type-fidelity-20261207.md)
 - [Project edits can target an unauthorized or superseded scope](project-administration-20261129.md)

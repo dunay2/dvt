@@ -9,6 +9,11 @@ import {
   type SetStateAction,
 } from 'react';
 
+import {
+  InspectorDestinations,
+  recoverInspectorDestination,
+  useRememberDestination,
+} from './useInspectorDestination';
 import type { CanonicalNode } from '../../types/canonical';
 import {
   InspectorDrafts,
@@ -175,21 +180,30 @@ export function useCanvasNodeWorkbenchDraftController(
     workspaceScope?.environmentId,
     node.id,
   ]);
-  const [state, dispatch] = useReducer(
-    reduceDraftControllerState,
-    drafts?.get(identity) ?? createDraftControllerState(identity, authoritativeDraft)
+  const journal = useContext(InspectorDestinations);
+  const initial = useMemo(
+    () =>
+      drafts?.get(identity) ??
+      recoverInspectorDestination(
+        createDraftControllerState(identity, authoritativeDraft),
+        node.id,
+        journal
+      ),
+    [drafts, identity, authoritativeDraft, node.id, journal]
   );
+  const [state, dispatch] = useReducer(reduceDraftControllerState, initial);
 
   useLayoutEffect(() => {
     dispatch({
       type: 'authority-received',
-      retained: drafts?.get(identity),
+      retained: initial,
       nodeId: identity,
       draft: authoritativeDraft,
     });
-  }, [authoritativeDraft, identity, drafts]);
+  }, [authoritativeDraft, identity, initial]);
 
   useRetainInspectorDraft(drafts, identity, state);
+  useRememberDestination(identity, node.id, state);
 
   const onDraftChange = useCallback<Dispatch<SetStateAction<CanvasInspectorNodeDraft>>>(
     (update) => dispatch({ type: 'draft-changed', update }),
@@ -204,7 +218,10 @@ export function useCanvasNodeWorkbenchDraftController(
       dispatch({ type: 'draft-submitted', node, workspaceScope, draft }),
     [node, workspaceScope]
   );
-  const onResetDraft = useCallback(() => dispatch({ type: 'reset-requested' }), []);
+  const onResetDraft = useCallback(() => {
+    journal?.discard(node.id);
+    dispatch({ type: 'reset-requested' });
+  }, [journal, node.id]);
 
   return useMemo(
     () => ({

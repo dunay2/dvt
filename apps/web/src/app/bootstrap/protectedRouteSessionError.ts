@@ -1,4 +1,5 @@
 /** Map protected route admission failures to onboarding, login or runtime recovery. */
+import { WorkspaceScopeSelectionError } from '../services/session/workspaceScopeSelectionPort';
 import type { ApiError } from '../services/api/createApiClient';
 
 export type AuthGateDeniedReason =
@@ -20,6 +21,11 @@ function hasWorkspaceContextNotGrantedBody(
 }
 
 export function classifyProtectedRouteSessionError(error: unknown): AuthGateDeniedReason {
+  if (error instanceof WorkspaceScopeSelectionError) return 'workspace_context_not_granted';
+  return classifyRequestError(error);
+}
+
+function classifyRequestError(error: unknown): AuthGateDeniedReason {
   const apiError = error as Partial<ApiError> | null;
   switch (apiError?.statusCode) {
     case 404:

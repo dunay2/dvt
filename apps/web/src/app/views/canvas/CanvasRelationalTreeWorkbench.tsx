@@ -66,6 +66,7 @@ const CanvasRelationalTreeWorkbenchSession = forwardRef<
     onSettled: () => setPresentationRevision((current) => current + 1),
   });
   const pending = pendingCondition || modelOutput.pending || sessionHandle.applying === true;
+  const allowEdit = model.authoringAvailable && !pending;
   const navigation = useCanvasRelationEditNavigation({
     modelId: transformNode.id,
     editing: model.session.active,
@@ -119,11 +120,13 @@ const CanvasRelationalTreeWorkbenchSession = forwardRef<
             <CanvasCardRemovalContext.Provider value={model.session.removal}>
               <CanvasRelationAnalysisContext.Provider value={model.session.analysis}>
                 <CanvasOperationInspectorTabs
+                  allowEdit={allowEdit}
+                  startEdit={model.session.start}
                   resetRevision={presentationRevision}
                   active={props.active}
                 >
                   <CanvasModelCompositionDropSurface
-                    enabled={model.authoringAvailable && !pending}
+                    enabled={allowEdit}
                     modelName={transformNode.name}
                     onCopy={model.modelComposition.copy}
                   >

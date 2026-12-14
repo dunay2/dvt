@@ -2,6 +2,7 @@
 import { Pencil, ChevronDown } from 'lucide-react';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
 import { resolveCanvasSemanticEditorCopy } from './canvasSemanticEditorCopy';
+import { useBeginOperationEdit } from './canvasOperationInspectorPresentation';
 import { useId } from 'react';
 import type { SemanticWorkbenchGraph } from './semanticWorkbenchProjection';
 import type { CanvasStagedOperation } from './canvasStagedOperation';
@@ -27,6 +28,7 @@ export function CanvasRelationalTreeCardDetail({
   onEditSort?: (locator: string) => void;
 }>): JSX.Element | null {
   const id = useId();
+  const beginEdit = useBeginOperationEdit(node.relationId);
   const language = useApplicationLanguageStore((state) => state.language);
   if (graph == null) return null;
   const title = `${label}: ${node.operator.toUpperCase()}`;
@@ -41,13 +43,15 @@ export function CanvasRelationalTreeCardDetail({
           stagedOperation={stagedOperation}
         />
       ) : null}
-      {node.operator === 'sort' && onEditSort && (
+      {node.operator === 'sort' && onEditSort && beginEdit && (
         <button
           type="button"
           className={styles.compactToggle}
           title={resolveCanvasSemanticEditorCopy(language).edit}
           aria-label={resolveCanvasSemanticEditorCopy(language).edit}
-          onClick={() => onEditSort(node.locator)}
+          onClick={() => {
+            if (beginEdit()) onEditSort(node.locator);
+          }}
         >
           <Pencil aria-hidden="true" />
         </button>

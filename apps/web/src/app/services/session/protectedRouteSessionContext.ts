@@ -11,6 +11,7 @@ import {
   type SessionContextPublication,
 } from './sessionContextPublication';
 import {
+  WorkspaceScopeSelectionError,
   resolveSelectedWorkspaceScope,
   sameWorkspaceScopeIdentity,
 } from './workspaceScopeSelectionPort';
@@ -22,6 +23,15 @@ type SessionResponse = {
     readonly scopes?: readonly string[];
   };
 };
+
+function rememberInterruptedWorkspace() {
+  const state = useSessionStore.getState();
+  if (state.availableWorkspaces.length === 0) return;
+  state.recordRejectedWorkspaceScopeSelection(
+    { tenantId: state.tenantId, projectId: state.projectId, environmentId: state.environmentId },
+    'workspace_scope_unresolved'
+  );
+}
 
 function resolveRouteWorkspaceContext(
   currentContext: WorkspaceScopeIdentity,
@@ -97,8 +107,19 @@ export async function resolveProtectedRouteSessionContext(
       publication.assertCurrent();
     }
     const currentScope = useSessionStore.getState();
-    const selection = currentScope.workspaceScopePreference ?? currentScope;
+    const recovery =
+      currentScope.workspaceScopeSelectionRejectionReason === 'workspace_scope_unresolved'
+        ? currentScope.rejectedWorkspaceScope
+        : undefined;
+    const selection = recovery ?? currentScope.workspaceScopePreference ?? currentScope;
     const selectedWorkspaceContext = resolveRouteWorkspaceContext(selection, workspaceContext);
+    if (recovery && !sameWorkspaceScopeIdentity(selection, selectedWorkspaceContext)) {
+      throw new WorkspaceScopeSelectionError(
+        'workspace_scope_unavailable',
+        selection,
+        selectedWorkspaceContext
+      );
+    }
     const resolvedWorkspaceContext = resolveSelectedWorkspaceScope({
       currentScope: selectedWorkspaceContext,
       defaultWorkspace: workspaceContext.defaultWorkspace,
@@ -139,6 +160,7 @@ export async function resolveProtectedRouteSessionContext(
     // A transport may ignore abort or normalize it as a network failure.
     // Obsolete errors cannot drive the current route's recovery either.
     publication.assertCurrent();
+    rememberInterruptedWorkspace();
     throw error;
   }
 }

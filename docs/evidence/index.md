@@ -69,6 +69,7 @@ Evidence documents that justify or validate relevant changes.
 - [Preserve unfinished Canvas Models across save and reopen](ED-20261127-incomplete-model-draft-recovery.md)
 - [Producer Input and passive Output boundary](ED-20260926-producer-consumer-input-boundary.md)
 - [Project template discovery](ED-20261118-workspace-directory-pages.md)
+- [Raven QA04](ED-20261214-raven-qa04.md)
 - [Readable Model SQL](ED-20261116-readable-model-sql.md)
 - [RIGHT and FULL OUTER JOIN end to end](ED-20260919-right-full-join-end-to-end.md)
 - [Scope](ed-20260924-historical-document-test-consumers.md)
