@@ -24,6 +24,7 @@ function exactDecimal(
   const { precision, scale, typeVariationReference } = type.kind.value;
   if (typeVariationReference === 0 && isAdmittedPostgresDecimal(precision, scale))
     return { precision, scale };
+  return undefined;
 }
 
 export function decimalSumScale(type: Type): number | undefined {
