@@ -260,6 +260,21 @@ separate semantic coverage. An integer compared with a bigint is widened in the
 canonical predicate. This preserves PostgreSQL comparisons, including a literal
 bound on a ranking result. See [#4156](https://github.com/dunay2/dvt/issues/4156).
 
+For [#4156](https://github.com/dunay2/dvt/issues/4156), a target may combine
+a field with an integer literal through a typed arithmetic overload. Keep
+PostgreSQL int4 arithmetic at int4 with overflow errors. This matters before
+a UNION or SUM because widening an operand would change the aggregate type.
+A literal beside a column is an expression per input row, including when
+the input has zero rows. The source-free literal row remains separate.
+
+```mermaid
+flowchart LR
+  Target[SELECT target] --> Operands[Bound fields and literals]
+  Operands --> Catalogue[Exact admitted signature]
+  Catalogue --> Project[Canonical Project]
+  Project --> SQL[Editable and execution SQL]
+```
+
 Grouped and global `COUNT(*)` and `COUNT(field)` use the canonical `count`
 aggregate with zero or one argument respectively and a required `i64` result.
 `COUNT(DISTINCT field)` uses the same one-argument aggregate with
@@ -278,6 +293,11 @@ Boolean conditions and type-aligned bigint or scale-zero decimal branches.
 An absent ELSE yields NULL and an explicit integer zero remains a value.
 PostgreSQL `SUM(integer)` returns nullable `bigint`, through `sum:i32` with
 checked overflow. Bigint and admitted decimal sums return `numeric`.
+A grouped or moving decimal sum retains its input scale at precision 38.
+Mixed int4 and decimal products and differences first widen the integer to
+`decimal(10,0)`. Bind the exact Substrait result shape before constructing
+the expression. Reject an operation if it would round a fractional digit.
+Check overflow in execution SQL and the declared scale on re-entry.
 
 `DISTINCT ON` with its keys at the start of `ORDER BY` selects the first
 row per partition using the existing canonical row number and filter. The

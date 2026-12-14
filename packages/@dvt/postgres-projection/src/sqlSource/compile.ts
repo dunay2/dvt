@@ -94,13 +94,20 @@ function admitSelect(node: PostgresAstNode): PostgresAstNode {
   admitSelectModifiers(select);
   return select;
 }
-function compileSelect(state: SqlCompilationState, node: PostgresAstNode, depth: number): SqlScope {
+function compileSelect(
+  state: SqlCompilationState,
+  node: PostgresAstNode,
+  depth: number,
+  outputNames?: readonly string[]
+): SqlScope {
   sourceBudget(state);
   if (depth > 64)
     return sourceError('unsupported_sql', 'SELECT nesting exceeds the source profile.', node);
   const select = admitSelect(node);
   if (select['op'] != null && select['op'] !== 'SETOP_NONE') {
-    return compileSourceSet(state, select, (operand) => compileSelect(state, operand, depth + 1));
+    return compileSourceSet(state, select, (operand, names) =>
+      compileSelect(state, operand, depth + 1, names)
+    );
   }
   admitSelectClauses(select);
   if (select['all'] === true)
@@ -120,12 +127,10 @@ function compileSelect(state: SqlCompilationState, node: PostgresAstNode, depth:
   }
   const prepared =
     bindGroupedTargets(state, scope, select) ?? computeSourceTargets(state, scope, select);
-  const selected = selectSourceTargets(
-    state,
-    prepared.scope,
-    select['targetList'],
-    prepared.computed
-  );
+  const selected = selectSourceTargets(state, prepared.scope, select['targetList'], {
+    computed: prepared.computed,
+    outputNames: sqlList(select['sortClause']).length === 0 ? outputNames : undefined,
+  });
   scope = filterDistinctOn(state, prepared.scope, selected, select);
   scope = orderSqlSource(state, scope, selected, select['sortClause']);
   scope = projectSourceTargets(state, scope, selected);

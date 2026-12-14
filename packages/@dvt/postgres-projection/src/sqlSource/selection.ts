@@ -70,7 +70,13 @@ export function selectSourceTargets(
   state: SqlCompilationState,
   scope: SqlScope,
   targets: unknown,
-  computed?: ReadonlyMap<number, SqlTargetSelection>
+  {
+    computed,
+    outputNames,
+  }: Readonly<{
+    computed: ReadonlyMap<number, SqlTargetSelection> | undefined;
+    outputNames: readonly string[] | undefined;
+  }>
 ): readonly SqlTargetSelection[] {
   const names = sourceNameScope(state, scope);
   const selected = sqlList(targets).flatMap((target, index) => {
@@ -87,6 +93,8 @@ export function selectSourceTargets(
     const name = readOutputAlias(item) ?? scope.entry.fields[ordinal]!.displayName!;
     return [{ name, ordinal }];
   });
+  if (outputNames?.length === selected.length)
+    return selected.map(({ ordinal }, i) => ({ ordinal, name: outputNames[i]! }));
   assertOutputNames(selected);
   return selected;
 }
