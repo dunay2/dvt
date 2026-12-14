@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import type { CanonicalEdge, CanonicalNode } from '../../types/canonical';
-import { buildDbtWorkspaceArtifacts } from './canvasDbtWorkspaceArtifacts';
+import {
+  buildDbtWorkspaceArtifacts,
+  type DbtWorkspaceArtifactsResult,
+} from './canvasDbtWorkspaceArtifacts';
 
 const sourceNode: CanonicalNode = {
   id: 'source-orders',
@@ -347,7 +350,11 @@ describe('canvas dbt workspace artifacts', () => {
   });
 });
 
-function sourceAndModel(name: string, tableName: string, identifier: string) {
+function sourceAndModel(
+  name: string,
+  tableName: string,
+  identifier: string
+): Readonly<{ source: CanonicalNode; model: CanonicalNode; edge: CanonicalEdge }> {
   const source = {
     ...sourceNode,
     id: 's-' + name,
@@ -378,7 +385,7 @@ function sourceAndModel(name: string, tableName: string, identifier: string) {
   };
 }
 
-function generatePair(tableName: string) {
+function generatePair(tableName: string): DbtWorkspaceArtifactsResult {
   const a = sourceAndModel('customers_stg', 'cust', 'customers');
   const b = sourceAndModel('orders_stg', tableName, 'orders');
   return buildDbtWorkspaceArtifacts({
