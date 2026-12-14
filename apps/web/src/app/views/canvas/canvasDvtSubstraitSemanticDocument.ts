@@ -9,7 +9,7 @@ import {
   encodeDvtSubstraitPlanV1,
   type DvtSubstraitAuthoringSidecarV1,
   type DvtSubstraitSemanticDocumentV1,
-} from '@dvt/contracts';
+} from '@dvt/contracts/substrait';
 
 export type DvtSubstraitSemanticDraft = Readonly<{
   plan: Plan;

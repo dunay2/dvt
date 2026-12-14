@@ -14,5 +14,9 @@ export const DocumentForeground = createContext(true);
 type SqlHeaderSlots = { tabs: HTMLDivElement | null; tools: HTMLDivElement | null };
 export const SqlTabHost = createContext<SqlHeaderSlots>({ tabs: null, tools: null });
 export type DocumentFamily = 'canvas' | 'sql';
-export type ActivateDocument = (family: DocumentFamily, select?: () => void) => void;
+export type ActivateDocument = (
+  family: DocumentFamily,
+  select?: () => void,
+  prepare?: (accepted: () => void) => void
+) => void;
 export const WorkbenchActivation = createContext<ActivateDocument>((_, select) => select?.());

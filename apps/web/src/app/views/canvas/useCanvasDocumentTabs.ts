@@ -47,6 +47,20 @@ function activeCanvasKey({ activeId = '', modelEntryPending }: CanvasDocumentNav
   return modelEntryPending ? '' : `canvas:${activeId}`;
 }
 
+function documentSelection(
+  id: string,
+  current: boolean,
+  select: CanvasDocumentNavigation['onSelectCanvas'],
+  show: () => void
+) {
+  if (current) return { select: show };
+  return {
+    unavailable: select == null,
+    select: () => select?.(id),
+    prepare: (accepted: () => void) => select?.(id, accepted),
+  };
+}
+
 export function useCanvasDocumentTabs(
   navigation: CanvasDocumentNavigation,
   title: string,
@@ -69,11 +83,14 @@ export function useCanvasDocumentTabs(
           ? canvasWorkspaceTabs.canvas.tabId
           : `canvas-document-tab-${encodeURIComponent(id)}`,
         label,
-        unavailable: !current && onSelectCanvas == null,
-        select: current ? showCanvas : () => onSelectCanvas?.(id),
+        ...documentSelection(id, current, onSelectCanvas, showCanvas),
         close:
-          neighbour != null && onSelectCanvas != null
-            ? { label: `${closeLabel}: ${label}`, action: () => close(id, label, neighbour) }
+          neighbour != null
+            ? {
+                label: `${closeLabel}: ${label}`,
+                disabled: onSelectCanvas == null,
+                action: () => close(id, label, neighbour),
+              }
             : undefined,
       };
     }),

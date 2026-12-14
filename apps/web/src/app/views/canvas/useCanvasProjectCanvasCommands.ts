@@ -88,6 +88,7 @@ function useCreateCanvasDocument(
 }
 
 export function useCanvasProjectCanvasCommands({
+  restoreLayout,
   currentDraftPayload,
   draftRepository,
   graphDraftQuery,
@@ -103,6 +104,7 @@ export function useCanvasProjectCanvasCommands({
 > {
   const commandDto = useMemo(
     () => ({
+      restoreLayout,
       currentDraftPayload,
       draftRepository,
       graphDraftQuery: {
@@ -118,6 +120,7 @@ export function useCanvasProjectCanvasCommands({
       invalidateInFlightSaveAttempt,
     }),
     [
+      restoreLayout,
       currentDraftPayload,
       draftRepository,
       graphDraftQuery.data,

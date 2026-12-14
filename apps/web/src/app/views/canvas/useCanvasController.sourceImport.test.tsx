@@ -108,9 +108,10 @@ describe('useCanvasController source import contract', () => {
     expect(harness.state.store.setSelectedNodes).not.toHaveBeenCalled();
     expect(harness.state.store.setInspectorTarget).not.toHaveBeenCalled();
     expect(harness.state.store.showInspectorPanel).not.toHaveBeenCalled();
-    expect(harness.state.queryClient.invalidateQueries).toHaveBeenCalledWith({
-      queryKey: ['workspace', 'graph-draft', 'tenant-a::project-a::dev'],
-    });
+    expect(harness.state.queryClient.invalidateQueries).toHaveBeenCalledWith(
+      { queryKey: ['workspace', 'graph-draft', 'tenant-a::project-a::dev'] },
+      { throwOnError: true }
+    );
     expect(harness.getLatestResult()?.importedNodeFocusIds).toEqual([
       'src_erp_orders',
       'src_erp_customers',

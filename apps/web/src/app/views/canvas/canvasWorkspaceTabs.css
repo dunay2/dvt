@@ -1,7 +1,7 @@
 /** Owned concern: Canvas, Code and Model workspace navigation appearance. */
 .canvas-workspace-model-tabs {
   display: grid;
-  grid-template-columns: repeat(var(--canvas-workspace-tab-count), minmax(min(7rem, 100%), 1fr));
+  grid-template-columns: repeat(var(--canvas-workspace-tab-count), minmax(6rem, max-content));
   min-width: 0;
   width: max-content;
   max-width: 100%;
@@ -23,20 +23,15 @@
 
 .canvas-workspace-model-tabs .workspace-navigation-tab[role='tab'] {
   height: var(--shell-control-height);
-  font-size: var(--text-ui);
-  line-height: var(--text-ui-line-height);
 }
 
 .canvas-workspace-model-tabs .workspace-navigation-tab[data-closable] {
   padding-inline-end: 2rem;
 }
 
-@container documents (max-width: 31rem) {
+@container documents (max-width: 44rem) {
   .canvas-workspace-model-tabs {
-    grid-template-columns: repeat(
-      var(--canvas-workspace-tab-count),
-      minmax(min(4.5rem, 100%), 1fr)
-    );
+    grid-template-columns: repeat(var(--canvas-workspace-tab-count), minmax(3.75rem, max-content));
   }
 
   .canvas-workspace-model-tabs .canvas-workspace-model-tab-icon {
@@ -90,7 +85,7 @@
   color: var(--text-muted);
 }
 
-.canvas-workspace-model-tab-close:hover {
+.canvas-workspace-model-tab-close:enabled:hover {
   background: var(--surface-panel);
   color: var(--text-strong);
 }

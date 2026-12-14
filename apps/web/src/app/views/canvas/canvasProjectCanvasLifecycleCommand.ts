@@ -44,6 +44,7 @@ async function executeProjectCanvasDraftSave(
         setDraftSaveStatus: args.setDraftSaveStatus,
         lastSavedSignatureRef: args.lastSavedSignatureRef,
       });
+      args.restoreLayout(result.record.draft.nodePositions);
       return true;
     }
 

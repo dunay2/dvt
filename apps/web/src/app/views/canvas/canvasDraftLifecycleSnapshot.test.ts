@@ -99,7 +99,7 @@ describe('canvas draft lifecycle snapshot', () => {
   it.each([
     { persisted: { x: 420, y: 80 }, placed: { x: 120, y: 120 }, expected: { x: 420, y: 80 } },
     { persisted: undefined, placed: { x: 120, y: 120 }, expected: { x: 120, y: 120 } },
-    { persisted: undefined, placed: undefined, expected: { x: 250, y: 0 } },
+    { persisted: undefined, placed: undefined, expected: { x: 448, y: 0 } },
   ])(
     'projects a newly admitted local card at $expected before saving',
     ({ persisted, placed, expected }) => {

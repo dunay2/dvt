@@ -185,7 +185,7 @@
   display: none;
 }
 
-@container documents (max-width: 31rem) {
+@container documents (max-width: 44rem) {
   .tabActions {
     display: none;
   }

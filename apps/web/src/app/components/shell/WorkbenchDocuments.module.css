@@ -14,10 +14,17 @@
 .tabs {
   flex: 0 1 auto;
 }
-.tabs > * {
+.strip .tabs [role='tab'] {
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--text-xs--line-height);
+}
+.tabs > :first-child {
   min-width: min(45%, 7.5rem);
 }
 .tabs > * + [data-background] {
+  min-width: 0;
   flex-shrink: 0;
   max-width: calc(55% - var(--spacing));
 }
@@ -59,6 +66,14 @@
   min-width: 0;
   min-height: 0;
   flex-direction: column;
+}
+/* React Flow needs a sized surface to measure cards before the switch from SQL. */
+.pane[data-document='canvas'][inert] {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
 }
 .tools {
   display: flex;

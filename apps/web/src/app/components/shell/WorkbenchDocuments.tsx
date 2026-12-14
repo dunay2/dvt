@@ -78,15 +78,25 @@ function useDocumentActivation(active: DocumentFamily): ActivateDocument {
   const navigate = useNavigate();
   const location = useLocation();
   const pending = useRef<{ select: () => void; from: string } | null>(null);
+  const intent = useRef(0);
   useLayoutEffect(() => {
     const request = pending.current;
     pending.current = null;
     if (request && location.state?.documentFrom === request.from) request.select();
+    return () => {
+      intent.current++;
+    };
   }, [location]);
-  return (family, select) => {
+  return (family, select, prepare) => {
+    const ticket = ++intent.current;
     if (active === family) return select?.();
-    pending.current = select ? { select, from: location.key } : null;
-    void navigate('/' + family, { state: { documentFrom: location.key } });
+    const reveal = (): void => {
+      if (ticket !== intent.current) return;
+      pending.current = select ? { select, from: location.key } : null;
+      void navigate('/' + family, { state: { documentFrom: location.key } });
+    };
+    if (prepare) prepare(reveal);
+    else reveal();
   };
 }
 
@@ -116,7 +126,8 @@ function EditorPane({
       minSize={minimum}
       defaultSize={size}
       className={styles.pane}
-      style={{ display: visible ? 'flex' : 'none' }}
+      style={{ display: visible || family === 'canvas' ? 'flex' : 'none' }}
+      {...(visible ? {} : { inert: '', 'aria-hidden': true })}
       data-document={family}
     >
       <DocumentForeground.Provider value={foreground}>
