@@ -10,6 +10,7 @@ owners:
 arc_level: ARC-2
 breaking: false
 code_refs:
+  - packages/@dvt/substrait-analysis/src/relationChangeGraph.ts
   - apps/web/src/app/views/canvas/canvasRelationalTreeRelationProjection.ts
   - packages/@dvt/postgres-projection/src/relationalSql/relations.ts
   - packages/@dvt/substrait-analysis/src/relationPlan.ts
@@ -151,3 +152,11 @@ check. Q11 decreased from 31 to 27 on conversion and from 46 to 29 on
 reopening. The grouped top five decreased from 9 to 7 and from 18 to 9.
 PostgreSQL returned the same rows, names, order and type identifiers.
 These measurements concern SQL size. They do not measure execution time.
+
+## Editing a shared definition
+
+A session originally rejected the name change on each of the two shared
+definitions as accidental sharing. The same test now renames both, reopens
+the plan and checks the original consumers. Redirecting a reader to ordinal
+zero fails and leaves both the previous document and revision intact. The
+Q11 session also retained 28 cards, 29 edges and all seven public outputs.

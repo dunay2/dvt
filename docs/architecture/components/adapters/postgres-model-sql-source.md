@@ -280,6 +280,10 @@ retains only reachable definitions and remaps their ordinals on a clone.
 Canvas uses the same validated relation index. One reference owns the
 placement of its definition. Other references point at that same card
 through distinct edges, so a repeated use cannot duplicate the graph.
+A localized edit may change a definition with multiple readers only if
+every reader still names that definition by its plan ordinal. Stage and
+validate the edges and affected fingerprints before advancing the session.
+Only a complete SQL compilation may reorganize the definition list.
 
 For [#4308](https://github.com/dunay2/dvt/issues/4308), reuse an input
 SELECT only when a validated Project has no expressions and emits all

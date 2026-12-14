@@ -94,6 +94,40 @@ describe('Shared Canvas relation identity', () => {
     }
   });
 
+  it('edits a shared definition without duplicating it or silently redirecting a consumer', async () => {
+    const document = await compileModelSource(control, context);
+    const { index } = deriveSubstraitSchemas(document);
+    const shared = [...index.relations.values()].filter((item) => item.consumers.length > 1);
+    expect(shared).toHaveLength(2);
+    const session = new RelationAnalysisSession({ document, scope: 'editor' });
+    try {
+      const upserts = shared.map((entry) => ({
+        ...entry,
+        binding: { ...entry.binding, displayName: 'qa revision' },
+      }));
+      session.apply({ expectedRevision: 0, upserts, removed: [] });
+      await session.query(session.rootId);
+      const saved = session.document();
+      const reopened = deriveSubstraitSchemas(saved);
+      for (const { binding, consumers } of shared) {
+        const edited = reopened.index.relations.get(binding.relationId)!;
+        expect(edited.binding.displayName).toBe('qa revision');
+        expect(edited.consumers).toEqual(consumers);
+      }
+      const ref = index.relations.get(shared[0]!.consumers[0]!)!;
+      const relation = globalThis.structuredClone(ref.relation);
+      if (relation.relType.case !== 'reference') throw new Error('Expected shared reader');
+      relation.relType.value.subtreeOrdinal = 0;
+      expect(() =>
+        session.apply({ expectedRevision: 1, upserts: [{ ...ref, relation }], removed: [] })
+      ).toThrow();
+      expect(session.revision).toBe(1);
+      expect(session.document()).toEqual(saved);
+    } finally {
+      session.dispose();
+    }
+  });
+
   it('rejects a shared definition that references itself', async () => {
     const document = await compileModelSource(control, context);
     const { index } = deriveSubstraitSchemas(document);
