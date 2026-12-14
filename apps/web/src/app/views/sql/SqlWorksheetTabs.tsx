@@ -1,6 +1,5 @@
-/** Render the worksheet document strip and its activity and layout actions. */
+/** Own selection, close requests and focus restoration for worksheet tabs. */
 import { useContext, useLayoutEffect, useRef } from 'react';
-import type { WorksheetTabs } from './useSqlWorksheetTabs';
 import { useDocumentTabStrip } from '../../components/shell/useDocumentTabStrip';
 import { useWorksheetClose } from './WorksheetCloseGuard';
 import { createPortal } from 'react-dom';
@@ -9,30 +8,12 @@ import {
   SqlTabHost,
   WorkbenchActivation,
 } from '../../components/shell/workbenchContext';
-import {
-  Ellipsis,
-  Undo2,
-  ChartNoAxesColumn,
-  CodeXml,
-  Columns2,
-  History,
-  PanelTop,
-  X,
-} from 'lucide-react';
-import {
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuContent,
-  DropdownMenuItem,
-} from '../../components/ui/dropdown-menu';
+import { X } from 'lucide-react';
+import { SqlWorksheetTabActions, type WorksheetTabProps } from './SqlWorksheetTabActions';
 import { Button } from '../../components/ui/button';
 import { TabsList, TabsTrigger } from '../../components/ui/tabs';
 import type { SqlWorksheetCopy } from './sqlWorksheetCopy';
-import {
-  canSplitSqlWorksheet,
-  type SqlWorksheetLayoutAction,
-  type SqlWorksheetTab,
-} from './sqlWorksheetLayout';
+import type { SqlWorksheetTab } from './sqlWorksheetLayout';
 import styles from './SqlWorksheet.module.css';
 import outputStyles from './SqlWorksheetOutput.module.css';
 
@@ -49,90 +30,13 @@ function tabLabel(tab: SqlWorksheetTab, copy: SqlWorksheetCopy): string {
   }
 }
 
-type ToolsProps = Readonly<{ tabs: WorksheetTabs; copy: SqlWorksheetCopy }>;
-
-function WorksheetTabActions({ tabs, copy }: ToolsProps): JSX.Element {
-  const { dispatch, layout } = tabs;
-  const activate = useContext(WorkbenchActivation);
-  const canJoin = layout.editors.length > 1 && layout.editors.includes(layout.active ?? '');
-  const editorActions = [
-    {
-      icon: Undo2,
-      label: copy.reopenSheet,
-      action: { type: 'reopen' },
-      disabled: !layout.lastClosed,
-    },
-    { icon: CodeXml, label: copy.openEditor, action: { type: 'open', id: 'editor' } },
-    {
-      icon: Columns2,
-      label: copy.splitEditor,
-      action: { type: 'split' },
-      disabled: !canSplitSqlWorksheet(layout),
-    },
-    { icon: PanelTop, label: copy.singleEditor, action: { type: 'join' }, disabled: !canJoin },
-  ] as const;
-  const activities = [
-    { icon: History, label: copy.historyTab, action: { type: 'open', id: 'history' } },
-    { icon: ChartNoAxesColumn, label: copy.metrics, action: { type: 'open', id: 'metrics' } },
-  ] as const;
-  const run = (action: SqlWorksheetLayoutAction) => activate('sql', () => dispatch(action));
-  const button = ({
-    icon: Icon,
-    label,
-    action,
-    ...options
-  }: (typeof editorActions)[number] | (typeof activities)[number]) => (
-    <Button
-      key={label}
-      type="button"
-      size="icon"
-      variant="ghost"
-      className={outputStyles.iconControl}
-      aria-label={label}
-      title={label}
-      onClick={() => run(action)}
-      {...options}
-    >
-      <Icon aria-hidden="true" />
-    </Button>
-  );
-  return (
-    <>
-      <div className={styles.tabActions}>{editorActions.map(button)}</div>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            type="button"
-            size="icon"
-            variant="ghost"
-            className={styles.compactActions}
-            aria-label={copy.toolbar}
-            title={copy.toolbar}
-          >
-            <Ellipsis aria-hidden="true" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" aria-label={copy.toolbar}>
-          {editorActions.map(({ icon: Icon, label, action, ...options }) => (
-            <DropdownMenuItem key={label} onSelect={() => run(action)} {...options}>
-              <Icon aria-hidden="true" />
-              {label}
-            </DropdownMenuItem>
-          ))}
-        </DropdownMenuContent>
-      </DropdownMenu>
-      {activities.map(button)}
-    </>
-  );
-}
-
 function firstAvailableTool(tools: HTMLElement | null): HTMLButtonElement | undefined {
   return Array.from(
     tools?.querySelectorAll<HTMLButtonElement>('button:not([disabled])') ?? []
   ).find((button) => button.getClientRects().length > 0);
 }
 
-export function SqlWorksheetTabs({ tabs, copy }: ToolsProps): JSX.Element {
+export function SqlWorksheetTabs({ tabs, copy }: WorksheetTabProps): JSX.Element {
   const { tabs: host, tools } = useContext(SqlTabHost);
   const focusAfterClose = useRef(false);
   const close = useWorksheetClose(copy, (id) => {
@@ -192,7 +96,7 @@ export function SqlWorksheetTabs({ tabs, copy }: ToolsProps): JSX.Element {
         })}
       </TabsList>
       {close.confirmation}
-      {tools && createPortal(<WorksheetTabActions tabs={tabs} copy={copy} />, tools)}
+      {tools && createPortal(<SqlWorksheetTabActions tabs={tabs} copy={copy} />, tools)}
     </div>
   );
   return host ? createPortal(strip, host) : strip;

@@ -67,8 +67,16 @@ function closeTabs(
   return { ...layout, tabs, active, editors: editors.length || !preferred ? editors : [preferred] };
 }
 
+function hasActiveEditor({ editors, active }: SqlWorksheetLayout): boolean {
+  return active != null && editors.includes(active);
+}
+
 export function canSplitSqlWorksheet(layout: SqlWorksheetLayout): boolean {
-  return layout.editors.length < 3 && layout.editors.includes(layout.active ?? '');
+  return layout.editors.length < 3 && hasActiveEditor(layout);
+}
+
+export function canJoinSqlWorksheet(layout: SqlWorksheetLayout): boolean {
+  return layout.editors.length > 1 && hasActiveEditor(layout);
 }
 
 function splitEditors(layout: SqlWorksheetLayout): SqlWorksheetLayout {
@@ -124,8 +132,8 @@ function openExecution(layout: SqlWorksheetLayout, executionId: string): SqlWork
 }
 
 function joinEditors(layout: SqlWorksheetLayout): SqlWorksheetLayout {
-  const editors = layout.editors.filter((id) => id === layout.active);
-  return editors.length === 0 ? layout : { ...layout, editors };
+  if (!canJoinSqlWorksheet(layout)) return layout;
+  return { ...layout, editors: layout.editors.filter((id) => id === layout.active) };
 }
 
 const layoutActions = {

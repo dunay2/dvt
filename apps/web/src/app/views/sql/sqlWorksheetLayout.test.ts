@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  canJoinSqlWorksheet,
+  canSplitSqlWorksheet,
   configureSqlWorksheetLayout,
   initialSqlWorksheetLayout,
   type SqlWorksheetLayout,
@@ -12,6 +14,17 @@ function arrange(...actions: SqlWorksheetLayoutAction[]): SqlWorksheetLayout {
 }
 
 describe('SQL worksheet document layout', () => {
+  it('only offers and applies a join for an active editor in a split layout', () => {
+    const split = arrange({ type: 'split' });
+    const history = arrange({ type: 'split' }, { type: 'open', id: 'history' });
+    expect(canJoinSqlWorksheet(split)).toBe(true);
+    expect(canSplitSqlWorksheet(history)).toBe(false);
+    for (const layout of [initialSqlWorksheetLayout, history]) {
+      expect(canJoinSqlWorksheet(layout)).toBe(false);
+      expect(configureSqlWorksheetLayout(layout, { type: 'join' })).toBe(layout);
+    }
+  });
+
   it('creates a new sheet without splitting or replacing the main query', () => {
     const opened = arrange({ type: 'newSheet' });
     expect(opened.active).toBe('scratch:1');
