@@ -126,7 +126,8 @@ function EditorPane({
       minSize={minimum}
       defaultSize={size}
       className={styles.pane}
-      style={{ display: visible ? 'flex' : 'none' }}
+      style={{ display: visible || family === 'canvas' ? 'flex' : 'none' }}
+      {...(visible ? {} : { inert: '', 'aria-hidden': true })}
       data-document={family}
     >
       <DocumentForeground.Provider value={foreground}>

@@ -113,6 +113,16 @@ describe('retained workbench documents', () => {
       draft.value = 'private';
       show('canvas');
       expect(host.querySelector('textarea')).toBe(draft);
+      const canvas = host.querySelector('input')!;
+      show('sql');
+      const pane = canvas.closest('[data-document="canvas"]')!;
+      expect(pane.hasAttribute('inert')).toBe(true);
+      expect(pane.getAttribute('aria-hidden')).toBe('true');
+      expect((pane as HTMLElement).style.display).toBe('flex');
+      show('canvas');
+      expect(host.querySelector('input')).toBe(canvas);
+      expect(pane.hasAttribute('inert')).toBe(false);
+      expect(pane.getAttribute('aria-hidden')).toBeNull();
       session.scope = { ...session.scope, environmentId: 'prod' };
       show('canvas');
       expect(host.querySelector('textarea')).toBeNull();
