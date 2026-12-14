@@ -462,9 +462,18 @@ terminal graphs keeps Preview gated until selection without creating a problem.
 
 The aggregate alias belongs to the intermediate field as well as the final
 output. Earlier duplicate names are disambiguated by direct lineage or ordinal.
-The imported SQL can be compared with the authorized model SQL while the
-original is available in the user's in-memory query cache. It never becomes a
-second persisted definition or an executable substitute.
+The worksheet supplies its original proposal request to SaveWorkspaceGraphDraft.
+The API recompiles it under the authenticated scope and checks its digest
+against the exact submitted graph. Fresh local relation and field IDs are
+matched by declaration order, preserving references and plan bytes. A stale
+retry can only replay the same receipt or return a conflict.
+
+The PostgreSQL graph transaction binds the exact text to its creation revision,
+digest, author, environment, project, tenant, Canvas and model. Removing that
+model removes its comparison copy. ProjectCanvasModelSqlContext returns the
+verified text only to its original principal after authorized context resolution.
+It never becomes an executable substitute or part of the saved graph DTO.
+Older models and other users have no comparison unless an authentic origin exists.
 
 ## Required proof
 

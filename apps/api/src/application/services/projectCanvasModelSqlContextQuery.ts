@@ -22,7 +22,10 @@ import {
   type ICanvasModelSqlContextQuery,
   type PreparedCanvasModelSqlContext,
 } from '../ports/canvasModelSql.js';
-import type { IWorkspaceGraphDraftStore } from '../ports/workspaceGraphDraft.js';
+import type {
+  IWorkspaceGraphDraftStore,
+  WorksheetOriginTarget,
+} from '../ports/workspaceGraphDraft.js';
 
 import type { CanvasAuthoringAuthorityPolicy } from './canvasAuthoringAuthorityPolicy.js';
 import {
@@ -33,7 +36,10 @@ import type { ResolveCanvasModelSqlInputs } from './resolveCanvasModelSqlInputs.
 import { worksheetScope } from './worksheetCanvasModelInputs.js';
 
 type ResolvedInputs = Awaited<ReturnType<ResolveCanvasModelSqlInputs['execute']>>;
-type SqlBuffer = Pick<PreparedCanvasModelSqlContext['response'], 'sql' | 'diagnostics'>;
+type SqlBuffer = Pick<
+  PreparedCanvasModelSqlContext['response'],
+  'sql' | 'diagnostics' | 'worksheetOrigin'
+>;
 type Scope = ReturnType<typeof worksheetScope>;
 const emptySqlBuffer: SqlBuffer = { sql: null, diagnostics: [] };
 
@@ -132,10 +138,13 @@ export class ProjectCanvasModelSqlContextQuery implements ICanvasModelSqlContext
   ) {}
 
   public async execute(input: ModelSqlTarget, context: AuthorizedExecutionContext) {
-    const { target, record, prepared } = await this.readContext(input, context);
+    const { target, record, prepared } = await this.readContext(input, context, true);
     const buffer = await savedSqlBuffer(prepared.source);
     await this.requireCurrentRevision(record);
-    return contextResponse(target, record, prepared, buffer);
+    return contextResponse(target, record, prepared, {
+      ...buffer,
+      worksheetOrigin: record.worksheetOrigin,
+    });
   }
 
   public async prepare(
@@ -156,20 +165,25 @@ export class ProjectCanvasModelSqlContextQuery implements ICanvasModelSqlContext
 
   private async readContext(
     input: ModelSqlTarget,
-    context: AuthorizedExecutionContext
+    context: AuthorizedExecutionContext,
+    includeOrigin = false
   ): Promise<{
     target: ModelSqlTarget;
-    record: { scope: Scope; revision: string };
+    record: { scope: Scope; revision: string; worksheetOrigin: SqlBuffer['worksheetOrigin'] };
     prepared: ResolvedInputs;
   }> {
     const target = { canvasId: input.canvasId, transformNodeId: input.transformNodeId };
     const scope = worksheetScope(context);
-    const { draft, revision } = await this.readDraft(scope, input.canvasId);
+    const { draft, revision, worksheetOrigin } = await this.readDraft(
+      scope,
+      input.canvasId,
+      includeOrigin ? { ...target, principalId: context.principal.principalId } : undefined
+    );
     const targetId = nativeTarget(draft, input.transformNodeId);
     const prepared = await this.deps.inputs.execute(draft, targetId, revision, context);
     if (prepared.graph.literalConnections?.size && prepared.connectionRef != null)
       await authorizeCanvasLiteralModelConnection(this.deps, prepared.connectionRef, context);
-    return { target, record: { scope, revision }, prepared };
+    return { target, record: { scope, revision, worksheetOrigin }, prepared };
   }
 
   private async requireCurrentRevision({
@@ -183,8 +197,8 @@ export class ProjectCanvasModelSqlContextQuery implements ICanvasModelSqlContext
     if (current?.revision !== revision) throw new CanvasModelSqlUnavailableError('stale_context');
   }
 
-  private async readDraft(scope: Scope, canvasId: string) {
-    const stored = await this.deps.store.read(scope);
+  private async readDraft(scope: Scope, canvasId: string, origin?: WorksheetOriginTarget) {
+    const stored = await this.deps.store.read(scope, origin);
     if (stored?.schemaVersion !== WORKSPACE_GRAPH_DRAFT_ACTIVE_SCHEMA_VERSION) return unavailable();
     if (jcsCanonicalize(stored.scope) !== jcsCanonicalize(scope)) return unavailable();
     const parsed = WorkspaceGraphAuthoringDraftSchema.safeParse(stored.draftPayload);
@@ -196,6 +210,10 @@ export class ProjectCanvasModelSqlContextQuery implements ICanvasModelSqlContext
     });
     if (authority.kind !== 'resolved' || authority.binding.authority.kind !== 'graph-draft')
       return unavailable();
-    return { draft: parsed.data, revision: stored.revision };
+    return {
+      draft: parsed.data,
+      revision: stored.revision,
+      worksheetOrigin: stored.worksheetOrigin,
+    };
   }
 }

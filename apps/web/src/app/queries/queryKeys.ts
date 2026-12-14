@@ -17,8 +17,6 @@ export function principalQueryKey(key: readonly unknown[], principalId: string |
 
 const bindWorkspaceQueryKeys = (workspaceLayoutKey: string) =>
   ({
-    importedModelSql: (canvasId: string, modelId: string) =>
-      ['workspace', 'imported-model-sql', workspaceLayoutKey, canvasId, modelId] as const,
     graphDraft: () => ['workspace', 'graph-draft', workspaceLayoutKey] as const,
     graphForView: (viewId: string) => ['workspace', 'graph', workspaceLayoutKey, viewId] as const,
     diffChanges: () => ['workspace', 'diff-changes', workspaceLayoutKey] as const,

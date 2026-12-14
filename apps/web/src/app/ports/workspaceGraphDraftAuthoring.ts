@@ -7,6 +7,7 @@
  * mutation, or compile projection.
  */
 import type {
+  WorksheetCanvasModelRequest,
   WorkspaceGraphAuthoringDraft,
   WorkspaceGraphDraftReadResponse,
   WorkspaceGraphDraftSaveResponse,
@@ -17,6 +18,7 @@ export type WorkspaceGraphDraftAuthoringReadResult = WorkspaceGraphDraftReadResp
 export type SaveWorkspaceGraphDraftAuthoringInput = {
   readonly expectedRevision: string | null;
   readonly idempotencyKey: string;
+  readonly worksheet?: WorksheetCanvasModelRequest;
   readonly draft: WorkspaceGraphAuthoringDraft;
 };
 
