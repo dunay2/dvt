@@ -1,5 +1,6 @@
 import type { DvtPostgresPublicationEvidence } from '@dvt/contracts';
 
+import { publicationTargetRows } from '../../services/runs/publicationTargetRows';
 import { Card } from '../../components/ui/card';
 import { useRunStatesCopy } from './runStatesCopy';
 
@@ -32,7 +33,7 @@ export function RunDvtPostgresPublicationCard({
         </div>
         <div>
           <span className="text-slate-400">{copy.targetRowsLabel}</span>
-          <div>{(evidence.rowsInTarget ?? evidence.rowsWritten).toLocaleString(locale)}</div>
+          <div>{publicationTargetRows(evidence).toLocaleString(locale)}</div>
         </div>
         <div>
           <span className="text-slate-400">{copy.dvtPublicationOutcomeLabel}</span>
