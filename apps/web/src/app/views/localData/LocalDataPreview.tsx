@@ -8,6 +8,7 @@ import { OperationalDrawerDataTable } from '../../components/shell/OperationalDr
 import { Button } from '../../components/ui/button';
 import { LocalDataQueryError, type ILocalDataPort } from '../../ports/localData';
 
+import { sourceLabel } from './localDataChoice';
 import type { LocalDataCopy } from './localDataCopy';
 import styles from './LocalDataView.module.css';
 
@@ -61,7 +62,9 @@ export function LocalDataPreview({
   return (
     <div className={styles.grid}>
       <div className={styles.facts}>
-        <strong>DuckDB · LOCAL</strong>
+        <strong>
+          DuckDB · LOCAL · <bdi>{sourceLabel(generation.request.sourceRef)}</bdi>
+        </strong>
         <span>{generation.coverage.kind === 'full' ? copy.full : copy.sample}</span>
         <span>
           {new Intl.NumberFormat(language).format(BigInt(generation.rowCount))} {copy.rows}

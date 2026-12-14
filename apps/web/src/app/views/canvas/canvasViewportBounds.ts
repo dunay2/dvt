@@ -1,0 +1,15 @@
+/** Test the entire interactive card, including the port radius and action rail. */
+import type { Node, Viewport } from '@xyflow/react';
+
+export function outsideFrame(
+  node: Node,
+  viewport: Viewport,
+  element: Pick<HTMLElement, 'clientWidth' | 'clientHeight'>
+) {
+  const { zoom } = viewport;
+  const x = node.position.x * zoom + viewport.x;
+  const y = node.position.y * zoom + viewport.y;
+  const right = x + ((node.measured?.width ?? 0) + 8) * zoom;
+  const bottom = y + ((node.measured?.height ?? 0) + 44) * zoom;
+  return x < 8 * zoom || y < 0 || right > element.clientWidth || bottom > element.clientHeight;
+}

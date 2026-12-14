@@ -28,7 +28,7 @@ type CanvasModalHostBuilderSource = Readonly<
   >
 >;
 
-function openMaterializationProperties(
+export function openMaterializationProperties(
   controller: CanvasModalHostBuilderSource,
   nodeId: string
 ): void {
@@ -40,8 +40,10 @@ function openMaterializationProperties(
     return true;
   });
   if (!opened) return;
+  const model = `[data-slot="canvas-node-workbench-overlay"] [data-model-id="${CSS.escape(nodeId)}"]`;
   focusAfterCanvasNavigation(
-    `[data-slot="canvas-node-workbench-overlay"] [data-model-id="${CSS.escape(nodeId)}"] [name="dvt-transform-materialization"]`
+    `${model} [name="dvt-transform-materialization"]`,
+    `${model} [name^="dvt-transform-"][aria-invalid="true"]`
   );
 }
 

@@ -6,9 +6,6 @@
  */
 import {
   Controls,
-  useReactFlow,
-  useStore,
-  useNodesInitialized,
   ReactFlow,
   MiniMap,
   type Edge,
@@ -18,15 +15,7 @@ import {
   type ReactFlowProps,
   type AriaLabelConfig,
 } from '@xyflow/react';
-import { ComparisonExplorer } from '../../components/shell/workbenchContext';
-import {
-  useState,
-  useContext,
-  useEffect,
-  type DragEventHandler,
-  type ReactNode,
-  type RefObject,
-} from 'react';
+import { useState, type DragEventHandler, type ReactNode, type RefObject } from 'react';
 import { Button } from '../../components/ui/button';
 
 import {
@@ -141,20 +130,6 @@ type CanvasReactFlowSurfaceProps = Omit<
   | 'previewChoices'
 > & { onCloseGraphFilter: () => void; onOverviewChange: (overview: boolean) => void };
 
-/** Follow measured pane geometry until the user positions the graph. */
-function FitComparison({ manual }: Readonly<{ manual: RefObject<boolean> }>) {
-  const flow = useReactFlow();
-  const measured = useNodesInitialized();
-  const width = useStore((state) => state.width);
-  const height = useStore((state) => state.height);
-  useEffect(() => {
-    if (!measured || !width || !height) return;
-    if (manual.current) return;
-    void flow.fitView(CANVAS_FIT_VIEW_OPTIONS);
-  }, [flow, measured, width, height, manual]);
-  return null;
-}
-
 function CanvasViewportReactFlowSurface({
   viewportRef,
   canvasId,
@@ -186,7 +161,6 @@ function CanvasViewportReactFlowSurface({
   onOverviewChange,
   copy,
 }: CanvasReactFlowSurfaceProps): JSX.Element {
-  const comparison = useContext(ComparisonExplorer);
   const manual = useCanvasDocumentFraming(canvasId, viewport, nodesWithImpact, viewportRef);
   const markManual = () => {
     manual.current = true;
@@ -300,12 +274,13 @@ function CanvasViewportReactFlowSurface({
           className={`${styles.flow} ${interactionStyles.surface}`}
           ariaLabelConfig={buildCanvasReactFlowAriaLabelConfig(copy)}
         >
-          {comparison && viewport == null && <FitComparison manual={manual} />}
           <Controls
             {...interaction.controls}
             onZoomIn={markManual}
             onZoomOut={markManual}
-            onFitView={markManual}
+            onFitView={() => {
+              manual.current = false;
+            }}
             fitViewOptions={CANVAS_FIT_VIEW_OPTIONS}
           />
           <MiniMap

@@ -41,6 +41,7 @@ import {
 import { verifyWorksheetModels } from './worksheetCanvasModelProducers.js';
 import { inspectWorksheetModelSql } from './worksheetCanvasModelSql.js';
 import { bindWorksheetModelSql } from './worksheetCanvasModelSqlBindings.js';
+import { worksheetSourceDiagnostic } from './worksheetDiagnosticSource.js';
 
 type Dependencies = WorksheetInputDependencies &
   ProposalAuthority &
@@ -155,7 +156,7 @@ async function prepareVirtualProposal(
       new Map([...physical].map(([key, nodeId]) => [key, namespace.get(nodeId)!])),
       new Map(models.map((model) => [model.alias, namespace.get(model.nodeId)!]))
     );
-  return { candidate, prepared, bindSql };
+  return { candidate, prepared, bindSql, original: { sql: input.sql, ast: parsed.ast } };
 }
 
 function worksheetProposalIdentity(
@@ -204,6 +205,21 @@ function worksheetCompilationDiagnostics(
   );
 }
 
+async function projectWorksheetSql(
+  compiled: Awaited<ReturnType<typeof compilePreparedCanvasSql>>,
+  original: Parameters<typeof worksheetSourceDiagnostic>[1],
+  sql: string
+) {
+  const { ast, response } = compiled;
+  if (response.status === 'invalid' && ast)
+    return {
+      diagnostics: response.diagnostics.map((d) =>
+        worksheetSourceDiagnostic(d, original, { ast, sql })
+      ),
+    };
+  return projectCompiledCanvasSql(compiled);
+}
+
 export class ProposeWorksheetCanvasModel implements IWorksheetCanvasModelQuery {
   public constructor(private readonly deps: Dependencies) {}
 
@@ -237,7 +253,7 @@ export class ProposeWorksheetCanvasModel implements IWorksheetCanvasModelQuery {
       sql,
     });
     const projected = await compilePreparedCanvasSql(compilationInput, prepared)
-      .then(projectCompiledCanvasSql)
+      .then((compiled) => projectWorksheetSql(compiled, preparation.original, sql))
       .catch((error: unknown) => ({
         diagnostics: worksheetCompilationDiagnostics(error, sql === input.sql),
       }));

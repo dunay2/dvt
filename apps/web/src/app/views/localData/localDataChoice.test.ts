@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { captureChoice, submittedSearch } from './localDataChoice';
+import { captureChoice, submittedSearch, sameSource, sourceLabel } from './localDataChoice';
 import { localDataCopy } from './localDataCopy';
 
 describe('selecting a relation for LOCAL', () => {
@@ -24,4 +24,29 @@ describe('selecting a relation for LOCAL', () => {
     expect(submittedSearch('sale', 'sales')).toBe('');
     expect(submittedSearch('', 'sales')).toBe('');
   });
+});
+
+it('separates copies with matching row counts and different physical bindings', () => {
+  const source = {
+    schemaVersion: 'connected-source-ref.v1',
+    connectionRef: {
+      schemaVersion: 'connection-ref.v1',
+      connectionId: 'warehouse',
+      provider: 'postgres',
+    },
+    sourceObjectId: 'relation/qa/public/entero',
+  } as const;
+  expect(sameSource(source, source)).toBe(true);
+  expect(sameSource(source, { ...source, sourceObjectId: 'relation/qa/public/prod' })).toBe(false);
+  expect(sameSource(source, { ...source, sourceObjectId: 'relation/other/public/entero' })).toBe(
+    false
+  );
+  expect(
+    sameSource(source, {
+      ...source,
+      connectionRef: { ...source.connectionRef, connectionId: 'other' },
+    })
+  ).toBe(false);
+  expect(sourceLabel(source)).toContain('qa.public.entero');
+  expect(sourceLabel(source)).toContain('warehouse');
 });

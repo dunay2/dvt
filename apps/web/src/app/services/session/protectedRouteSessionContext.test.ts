@@ -264,6 +264,28 @@ describe('resolveProtectedRouteSessionContext', () => {
     }
   );
 
+  it('returns to project selection if the active grant disappears on retry', async () => {
+    const selected = testProject('sales', 'Sales');
+    const getJson = sessionEndpoints(scopedSession([]), workspaceContext(selected));
+    await resolveProtectedRouteSessionContext({ getJson } as never);
+    await expect(
+      resolveProtectedRouteSessionContext({
+        getJson: async () => {
+          throw new Error('offline');
+        },
+      })
+    ).rejects.toThrow('offline');
+    const retry = sessionEndpoints(
+      scopedSession([]),
+      workspaceContext(testProject('other', 'Other'))
+    );
+    const failure = await resolveProtectedRouteSessionContext({ getJson: retry } as never).catch(
+      (e: unknown) => e
+    );
+    expect(classifyProtectedRouteSessionError(failure)).toBe('workspace_context_not_granted');
+    expect(useSessionStore.getState().projectId).toBe('sales');
+  });
+
   it('does not apply local or partial context when workspace context resolution fails', async () => {
     const getJson = vi.fn(async (endpoint: string) => {
       if (endpoint === '/session') {

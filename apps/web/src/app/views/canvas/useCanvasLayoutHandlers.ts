@@ -1,5 +1,6 @@
 /** Owned concern: translate layout requests into projected node and edge repositioning. */
 
+import { WORKSPACE_GRAPH_CARD_PITCH } from '@dvt/contracts';
 import { useCallback } from 'react';
 import { toast } from 'sonner';
 
@@ -30,6 +31,11 @@ export function useCanvasLayoutHandlers({
 
     const { nodes: layoutedNodes, edges: layoutedEdges } = getLayoutedElements(nodes, edges, {
       gridSize,
+      nodeSize: {
+        width: WORKSPACE_GRAPH_CARD_PITCH.x - 64,
+        height: WORKSPACE_GRAPH_CARD_PITCH.y - 100,
+      },
+      nodesep: 100 + gridSize,
       snapToGrid: canvasSnapToGrid,
     });
     setNodes(layoutedNodes);

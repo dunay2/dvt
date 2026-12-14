@@ -17,6 +17,7 @@ import {
   unresolvedWorksheetColumn,
   unresolvedWorksheetRelation,
 } from './unresolvedWorksheetRelation.js';
+import { failure, transportFailure } from './worksheetQueryFailure.js';
 
 type SqlClient = Readonly<{
   connect(): Promise<unknown>;
@@ -122,30 +123,4 @@ async function executeReadOnly(client: SqlClient, sql: AdmittedWorksheetSql, lim
   } finally {
     await client.end().catch(() => undefined);
   }
-}
-
-function transportFailure(error: unknown, connected: boolean): WorkspaceSqlQueryError {
-  if (!connected)
-    return failure('connection_unavailable', 'The warehouse connection is unavailable.');
-  if (isTimeout(error)) return failure('query_timeout', 'The SQL query timed out.');
-  if (error instanceof DatabaseError && error.code === '22P02')
-    return failure(
-      'invalid_text_representation',
-      'A text value cannot be converted to the requested type.'
-    );
-  return failure('query_failed', 'The SQL query could not be completed.');
-}
-
-function isTimeout(error: unknown): boolean {
-  return (
-    error instanceof Error &&
-    (('code' in error && error.code === '57014') || error.message === 'Query read timeout')
-  );
-}
-
-function failure(
-  code: ConstructorParameters<typeof WorkspaceSqlQueryError>[0]['code'],
-  message: string
-) {
-  return new WorkspaceSqlQueryError({ code, message });
 }

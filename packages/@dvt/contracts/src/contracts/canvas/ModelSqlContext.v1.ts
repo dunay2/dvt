@@ -35,6 +35,10 @@ export const ModelSqlDiagnosticSchema = z
       'invalid_model',
     ]),
     source: z.enum(['parser', 'binding', 'semantic']),
+    orderBy: z
+      .object({ alias: z.string().min(1).optional() })
+      .strict()
+      .optional(),
     construct: z.enum(['cte_reference', 'comparison', 'predicate_operand']).optional(),
     message: z.string().min(1),
     startOffset: z.number().int().nonnegative().optional(),

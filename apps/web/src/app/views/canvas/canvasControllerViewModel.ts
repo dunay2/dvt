@@ -129,6 +129,7 @@ function buildCanvasDraftViewModel(args: CanvasControllerViewModelArgs) {
     draftStatusState,
     canExportProjectSnapshot,
     canImportProjectSnapshot,
+    acknowledgedDraft: draftSession.baseline.record,
     persistedDraft:
       draftSession.syncState === 'editing' &&
       draftSession.draftRevision === draftSession.baseline.record?.revision

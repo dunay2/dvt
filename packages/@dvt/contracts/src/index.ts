@@ -93,6 +93,11 @@ export * from './contracts/planner/TransformationFlowPreview.v1.js';
 export * from './contracts/planner/PlanPreviewProvenance.v1.js';
 export * from './contracts/planner/CanvasAuthoringFieldPolicy.v1.js';
 export {
+  WORKSPACE_GRAPH_CARD_PITCH,
+  vacantWorkspaceCardPosition,
+  initialWorkspaceCardPosition,
+} from './contracts/planner/WorkspaceGraphCardLayout.v1.js';
+export {
   WORKSPACE_GRAPH_AUTHORING_EDGE_RELATION,
   WORKSPACE_GRAPH_AUTHORING_NODE_ROLE,
   WORKSPACE_GRAPH_AUTHORING_NODE_STATUS,
