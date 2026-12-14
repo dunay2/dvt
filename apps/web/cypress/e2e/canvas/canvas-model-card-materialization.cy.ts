@@ -152,7 +152,8 @@ describe('Model card materialization', () => {
       .should('have.text', 'view')
       .click();
     cy.get('[role="menuitemradio"]').contains('view').should('have.attr', 'aria-checked', 'true');
-    cy.screenshot('model-materialization-menu');
+    // A full-page capture resizes the document while we measure the viewport.
+    cy.screenshot('model-materialization-menu', { capture: 'viewport' });
     cy.get('[role="menuitemradio"]').contains('table').click();
     cy.get('[role="menu"]').should('not.exist');
     cy.get('[data-slot="canvas-node-workbench-panel"]').should('not.exist');
