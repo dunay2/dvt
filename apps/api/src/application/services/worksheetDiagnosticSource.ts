@@ -46,12 +46,15 @@ function originalCandidate(
   return { start: utf16Offset(original.sql, node), orderBy: order?.() };
 }
 
-function sourceLength(text: string, order: boolean): number {
-  // Only expand a complete simple token. Quoted and nested expressions still have an exact start.
-  const pattern = order
-    ? /^[\p{L}_][\p{L}\d_$.]*\s*\([^()'"/-]*\)/u
+function sourceSpan(sql: string, { start, orderBy }: Candidate) {
+  // Only expand a complete simple token. Keep just the location for more complex calls.
+  const pattern = orderBy
+    ? /^[\p{L}_][\p{L}\d_$.]*\s*\((?:[^()'"/-]|"[^"]*")*\)/u
     : /^(?:"(?:[^"]|"")*"|[\p{L}_][\p{L}\d_$]*)(?:\s*\.\s*(?:"(?:[^"]|"")*"|[\p{L}_][\p{L}\d_$]*))*/u;
-  return pattern.exec(text)?.[0].length ?? 1;
+  const length = pattern.exec(sql.slice(start))?.[0].length;
+  return length == null
+    ? { startOffset: start }
+    : { startOffset: start, endOffset: start + length };
 }
 
 export function worksheetSourceDiagnostic(
@@ -65,11 +68,10 @@ export function worksheetSourceDiagnostic(
   if (d.code !== 'unknown_column' && d.code !== 'unsupported_sql') return fallback;
   const match = originalCandidate(original, bound, d);
   if (!match || match.start < 0) return fallback;
-  const { start, orderBy } = match;
+  const { orderBy } = match;
   return {
     ...plain,
-    startOffset: start,
-    endOffset: start + sourceLength(original.sql.slice(start), orderBy != null),
+    ...sourceSpan(original.sql, match),
     ...(orderBy ? { orderBy } : {}),
   };
 }

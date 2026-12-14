@@ -120,6 +120,7 @@ export function resolveDvtTerminalTransformClosure(
         },
       ])
     );
+  const { hasJoin, hasSet } = classifyDvtRelationFamily(documents.values());
   const semanticSources = [...documents.values()].flatMap((document) =>
     document.sidecar.relations.flatMap(({ sourceRef }) => (sourceRef == null ? [] : [sourceRef]))
   );
@@ -160,10 +161,8 @@ export function resolveDvtTerminalTransformClosure(
       'Transform semantic sources must exactly match the selected connected Sources on one PostgreSQL connection.'
     );
   }
-  const { hasJoin, hasSet } = classifyDvtRelationFamily(documents.values());
   if (
     (hasJoin && hasSet) ||
-    ((hasJoin || hasSet) && semanticSources.length + externalProducers.size < 2) ||
     (!hasJoin &&
       !hasSet &&
       input.previewTargetId == null &&

@@ -284,6 +284,10 @@ describe('resolveProtectedRouteSessionContext', () => {
     );
     expect(classifyProtectedRouteSessionError(failure)).toBe('workspace_context_not_granted');
     expect(useSessionStore.getState().projectId).toBe('sales');
+    await resolveProtectedRouteSessionContext({ getJson: retry } as never, {
+      requestedScope: testProject('other', 'Other'),
+    });
+    expect(useSessionStore.getState().projectId).toBe('other');
   });
 
   it('does not apply local or partial context when workspace context resolution fails', async () => {

@@ -24,11 +24,22 @@ type SessionResponse = {
   };
 };
 
-function rememberInterruptedWorkspace() {
+export function interruptedWorkspace() {
   const state = useSessionStore.getState();
-  if (state.availableWorkspaces.length === 0) return;
+  return state.workspaceScopeSelectionRejectionReason === 'workspace_scope_unresolved'
+    ? state.rejectedWorkspaceScope
+    : undefined;
+}
+
+export function rememberInterruptedWorkspace(scope?: WorkspaceScopeIdentity) {
+  const state = useSessionStore.getState();
+  if (!scope && state.availableWorkspaces.length === 0) return;
   state.recordRejectedWorkspaceScopeSelection(
-    { tenantId: state.tenantId, projectId: state.projectId, environmentId: state.environmentId },
+    scope ?? {
+      tenantId: state.tenantId,
+      projectId: state.projectId,
+      environmentId: state.environmentId,
+    },
     'workspace_scope_unresolved'
   );
 }
@@ -88,7 +99,11 @@ function projectPermissionsFromSession(session: SessionResponse): UserPermission
 
 export async function resolveProtectedRouteSessionContext(
   apiClient: Pick<ApiClient, 'getJson'>,
-  options: Readonly<{ signal?: AbortSignal; ready?: Promise<void> }> = {}
+  options: Readonly<{
+    signal?: AbortSignal;
+    ready?: Promise<void>;
+    requestedScope?: WorkspaceScopeIdentity;
+  }> = {}
 ): Promise<SessionContextPublication> {
   const publication = beginSessionContextPublication(options.signal);
   try {
@@ -107,10 +122,7 @@ export async function resolveProtectedRouteSessionContext(
       publication.assertCurrent();
     }
     const currentScope = useSessionStore.getState();
-    const recovery =
-      currentScope.workspaceScopeSelectionRejectionReason === 'workspace_scope_unresolved'
-        ? currentScope.rejectedWorkspaceScope
-        : undefined;
+    const recovery = options.requestedScope ?? interruptedWorkspace();
     const selection = recovery ?? currentScope.workspaceScopePreference ?? currentScope;
     const selectedWorkspaceContext = resolveRouteWorkspaceContext(selection, workspaceContext);
     if (recovery && !sameWorkspaceScopeIdentity(selection, selectedWorkspaceContext)) {

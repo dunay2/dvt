@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 /** A failed save must not promote the optimistically displayed table to a runnable revision. */
 import React, { act } from 'react';
+import { fireEvent } from '@testing-library/dom';
 import { createRoot } from 'react-dom/client';
 import { it, expect, vi, afterEach } from 'vitest';
 import { buildController, type CanvasController } from '../Canvas.test.controller';
@@ -59,13 +60,16 @@ it('blocks planning and running until the matching table is acknowledged', async
     handleStartRun: start,
     handleInspectNode: inspect,
   });
+  const selectCard = vi.fn();
   let guarded = controller;
   function Host({ value }: { value: CanvasController }): React.JSX.Element {
     const result = useCanvasDestinationRecovery(value);
     guarded = result.controller;
     return (
       <PendingDestinations.Provider value={result.notice}>
-        <PendingDestination id="m3" />
+        <div onPointerDown={selectCard}>
+          <PendingDestination id="m3" />
+        </div>
       </PendingDestinations.Provider>
     );
   }
@@ -73,7 +77,11 @@ it('blocks planning and running until the matching table is acknowledged', async
   const root = createRoot(container);
   try {
     await act(async () => root.render(<Host value={controller} />));
-    expect(container.querySelector('[data-slot="pending-destination"]')).not.toBeNull();
+    const review = container.querySelector<HTMLButtonElement>('[data-slot="pending-destination"]')!;
+    fireEvent.pointerDown(review);
+    fireEvent.click(review);
+    expect(selectCard).not.toHaveBeenCalled();
+    expect(inspect).toHaveBeenCalledExactlyOnceWith('m3', 'general');
     await guarded.handlePreviewExecutionPlan();
     await guarded.handleStartRun();
     expect(inspect).toHaveBeenCalledWith('m3', 'general');
