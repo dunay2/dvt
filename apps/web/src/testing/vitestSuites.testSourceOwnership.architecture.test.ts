@@ -188,6 +188,11 @@ describe('closed Web test-support ownership', () => {
 
   it.each([
     ['../app/views/templates/library/calendar.sql?raw', false, false],
+    ['../app/views/templates/library/dbt/sales_orders.csv?raw', false, false],
+    ['../app/views/templates/library/dbt/order_docs.md?raw', false, false],
+    ['../app/views/templates/library/dbt/missing.csv?raw', true, true],
+    ['../app/views/templates/library/dbt/order_docs.md?raw&url', true, true],
+    ['../../README.md?raw', true, false],
     ['../app/views/templates/library/etl-scaffold.yaml?raw', false, false],
     ['../app/views/templates/library/missing.sql?raw', true, true],
     ['../app/views/templates/library/calendar.sql?raw&worker', true, true],
@@ -222,17 +227,11 @@ describe('closed Web test-support ownership', () => {
     (query, positive, observed) => {
       const root = normalize(resolve(webRoot, 'src/testing/__protocol_root_3904__.test.ts'));
       const target = normalize(resolve(webRoot, 'src/testing/__protocol_target_3904__.ts'));
-      const result = inspectTestSourceEvidence(
-        new Map([
-          [
-            root,
-            readFacts({
-              path: root,
-              content: `import value from './__protocol_target_3904__.ts${query}';`,
-            }),
-          ],
-          [target, readFacts({ path: target, content: 'export default 1;' })],
-        ])
+      const result = inspectPair(
+        root,
+        target,
+        `import value from './__protocol_target_3904__.ts${query}';`,
+        'export default 1;'
       );
       expect(result.conservative.get(root)).toEqual([target]);
       expect(result.runtime.get(root)).toEqual(positive ? [target] : []);
@@ -247,17 +246,11 @@ describe('closed Web test-support ownership', () => {
     (query) => {
       const root = normalize(resolve(webRoot, 'src/testing/__worker_root_3904__.test.ts'));
       const target = normalize(resolve(webRoot, 'src/testing/__worker_target_3904__.ts'));
-      const result = inspectTestSourceEvidence(
-        new Map([
-          [
-            root,
-            readFacts({
-              path: root,
-              content: `import Worker from './__worker_target_3904__.ts${query}';`,
-            }),
-          ],
-          [target, readFacts({ path: target, content: "import { readFileSync } from 'node:fs';" })],
-        ])
+      const result = inspectPair(
+        root,
+        target,
+        `import Worker from './__worker_target_3904__.ts${query}';`,
+        "import { readFileSync } from 'node:fs';"
       );
       expect(result.conservative.get(root)).toEqual([target]);
       expect(result.runtime.get(root)).toEqual([]);
@@ -287,3 +280,17 @@ describe('closed Web test-support ownership', () => {
     );
   });
 });
+
+function inspectPair(
+  root: string,
+  target: string,
+  importer: string,
+  dependency: string
+): ReturnType<typeof inspectTestSourceEvidence> {
+  return inspectTestSourceEvidence(
+    new Map([
+      [root, readFacts({ path: root, content: importer })],
+      [target, readFacts({ path: target, content: dependency })],
+    ])
+  );
+}
