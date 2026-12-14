@@ -17,6 +17,18 @@ import {
 } from './dbtProjectFileExecutionStrategy';
 import { projectDbtProjectGraphToCanonicalCanvas } from './dbtProjectFileProjection';
 
+function dependency(
+  sourceUniqueId: string,
+  targetUniqueId: string
+): DbtProjectGraphProjection['edges'][number] {
+  return {
+    id: sourceUniqueId + '.' + targetUniqueId,
+    sourceUniqueId,
+    targetUniqueId,
+    relation: 'dependency',
+  };
+}
+
 function buildProjection(overrides: Record<string, unknown> = {}): DbtProjectGraphProjection {
   return DbtProjectGraphProjectionSchema.parse({
     schemaVersion: 'dbt-project-graph-projection.v1',
@@ -81,18 +93,8 @@ describe('dbt project file execution strategy', () => {
     const projection = buildProjection({
       nodes: [stage, values, order],
       edges: [
-        {
-          id: 'a',
-          sourceUniqueId: stage.uniqueId,
-          targetUniqueId: values.uniqueId,
-          relation: 'dependency',
-        },
-        {
-          id: 'b',
-          sourceUniqueId: values.uniqueId,
-          targetUniqueId: order.uniqueId,
-          relation: 'dependency',
-        },
+        dependency(stage.uniqueId, values.uniqueId),
+        dependency(values.uniqueId, order.uniqueId),
       ],
     });
     expect(projectDbtProjectGraphToCanonicalCanvas(projection).nodes).toHaveLength(3);
@@ -292,14 +294,7 @@ describe('dbt project file execution strategy', () => {
             visualEditability: { status: 'editable', operations: ['edit-sql'] },
           },
         ],
-        edges: [
-          {
-            id: 'edge.analytics.base.orders',
-            sourceUniqueId: 'model.analytics.base',
-            targetUniqueId: 'model.analytics.orders',
-            relation: 'dependency',
-          },
-        ],
+        edges: [dependency('model.analytics.base', 'model.analytics.orders')],
       })
     );
     expect(strategy.kind).toBe('dbt_project_file_preview');
@@ -367,16 +362,7 @@ describe('file-backed CSV seeds', () => {
           },
           ...(onlySeed ? [] : [orders]),
         ],
-        edges: onlySeed
-          ? []
-          : [
-              {
-                id: 'uses-seed',
-                sourceUniqueId: seed,
-                targetUniqueId: model,
-                relation: 'dependency',
-              },
-            ],
+        edges: onlySeed ? [] : [dependency(seed, model)],
       })
     );
     if (strategy.kind !== 'dbt_project_file_preview') throw new Error('Expected file strategy');

@@ -36,7 +36,7 @@ describe('Code reference candidate eligibility', () => {
   it('discovers a plaintext CSV from the file explorer without analyzing it as SQL', async () => {
     h.scenario.fixture = seedFileFixture();
     await h.renderEntry();
-    const execute = () =>
+    const execute = (): HTMLButtonElement | null =>
       h.container.querySelector<HTMLButtonElement>('[data-slot="code-execute-model"]');
     await h.waitFor(() => execute() != null);
     expect(execute()?.textContent).toBe('Load CSV');
