@@ -12,7 +12,7 @@ import { join } from 'node:path';
 
 import type { StepResult } from '@dvt/adapter-temporal';
 import type { IDbtProjectBundleReader } from '@dvt/artifacts';
-import { resolveDbtStepSelector } from '@dvt/contracts';
+import { DBT_SEED, isExactDbtSeedSelector, resolveDbtStepSelector } from '@dvt/contracts';
 
 import { buildDbtCliArgs } from './dbtCliArguments.js';
 import {
@@ -134,6 +134,32 @@ export class DbtCliPluginRunner implements DbtPluginRunner {
     }
   }
 
+  private async invokeDbt(
+    input: DbtPluginExecutionInput,
+    project: MaterializedDbtProject,
+    profile: MaterializedDbtRuntimeProfile,
+    cancellationSignal: globalThis.AbortSignal | undefined
+  ): Promise<void> {
+    const resource = resolveDbtCommandSelector(input.step);
+    const args = buildDbtCliArgs(
+      input.step.kind,
+      resource.selector,
+      input.pluginContext.targetProfile,
+      profile.profilesDir,
+      input.pluginContext.dbtVariablesJson
+    );
+    const commandEnvironment = this.resolveCommandEnvironment(input);
+    await this.runCommand(this.dbtBin, args, {
+      cwd: project.projectDir,
+      ...(resource.uniqueId === undefined ? {} : { expectedUniqueId: resource.uniqueId }),
+      ...(Object.keys(commandEnvironment).length === 0 ? {} : { env: commandEnvironment }),
+      ...(cancellationSignal === undefined ? {} : { signal: cancellationSignal }),
+    });
+    if (cancellationSignal?.aborted === true) {
+      throw cancellationSignal.reason;
+    }
+  }
+
   private async runWithResources(
     input: DbtPluginExecutionInput,
     project: MaterializedDbtProject,
@@ -142,24 +168,7 @@ export class DbtCliPluginRunner implements DbtPluginRunner {
   ): Promise<StepResult> {
     let outcome: DbtCommandOutcome;
     try {
-      const resource = resolveDbtCommandSelector(input.step.stepId, input.step.stepTypeConfig);
-      const args = buildDbtCliArgs(
-        input.step.kind,
-        resource.selector,
-        input.pluginContext.targetProfile,
-        profile.profilesDir,
-        input.pluginContext.dbtVariablesJson
-      );
-      const commandEnvironment = this.resolveCommandEnvironment(input);
-      await this.runCommand(this.dbtBin, args, {
-        cwd: project.projectDir,
-        ...(resource.uniqueId === undefined ? {} : { expectedUniqueId: resource.uniqueId }),
-        ...(Object.keys(commandEnvironment).length === 0 ? {} : { env: commandEnvironment }),
-        ...(cancellationSignal === undefined ? {} : { signal: cancellationSignal }),
-      });
-      if (cancellationSignal?.aborted === true) {
-        throw cancellationSignal.reason;
-      }
+      await this.invokeDbt(input, project, profile, cancellationSignal);
       outcome = {
         kind: 'result',
         value: {
@@ -228,11 +237,20 @@ export class DbtCliPluginRunner implements DbtPluginRunner {
   }
 }
 
-function resolveDbtCommandSelector(
-  stepId: string,
-  stepTypeConfig: unknown
-): { selector: string; uniqueId?: string | undefined } {
+function resolveDbtCommandSelector({
+  stepId,
+  kind,
+  stepTypeConfig,
+}: DbtPluginExecutionInput['step']): { selector: string; uniqueId?: string | undefined } {
   const resolution = resolveDbtStepSelector(stepTypeConfig);
+  if (
+    kind === DBT_SEED &&
+    (resolution.status !== 'valid' ||
+      resolution.target.uniqueId !== stepId ||
+      !isExactDbtSeedSelector(resolution.target))
+  ) {
+    throw new Error('DBT_STEP_SELECTOR_INVALID');
+  }
   if (resolution.status === 'invalid') {
     throw new Error('DBT_STEP_SELECTOR_INVALID');
   }

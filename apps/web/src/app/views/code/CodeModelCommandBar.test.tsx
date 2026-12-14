@@ -175,3 +175,47 @@ describe('Code model compilation and materialization', () => {
     expect(h.ui.container.querySelector('a')).toBeNull();
   });
 });
+
+describe('CSV file execution', () => {
+  const h = createCodeModelCommandsHarness();
+  beforeEach(h.reset);
+  afterEach(h.cleanup);
+
+  function openCsv(): void {
+    const { project, file } = executableContextFixture('id,name\n1,Ada\n');
+    const csv = {
+      ...file,
+      path: `${project.projectRevision.projectRoot}/seeds/customers.csv`,
+      name: 'customers.csv',
+      language: 'csv',
+    };
+    const seed = {
+      ...project.nodes[0]!,
+      resourceType: 'seed' as const,
+      uniqueId: 'seed.demo.customers',
+      name: 'customers',
+      originalFilePath: 'seeds/customers.csv',
+    };
+    h.fixture = { ...h.fixture, file: csv, project: { ...project, nodes: [seed], edges: [] } };
+    h.serverFile = csv;
+  }
+  it('prepares just the selected CSV and starts its accepted run only on request', async () => {
+    openCsv();
+    h.ui = await withTestQueryClient(h.render());
+    expect(h.button('execute')?.textContent).toBe('Load CSV');
+    expect(h.button('execute').disabled).toBe(true);
+    await h.click('compile');
+    expect(h.preview.mock.calls[0]?.[0]).toMatchObject({
+      selection: { mode: 'explicit', nodeIds: ['seed.demo.customers'] },
+    });
+    expect(h.startRun).not.toHaveBeenCalled();
+    await h.click('execute');
+    expect(h.startRun).toHaveBeenCalledOnce();
+  });
+  it('offers no load for an unrelated CSV', async () => {
+    openCsv();
+    h.fixture = { ...h.fixture, file: { ...h.fixture.file, path: 'other/seeds/customers.csv' } };
+    h.ui = await withTestQueryClient(h.render());
+    expect(h.button('compile')).toBeNull();
+  });
+});

@@ -56,6 +56,16 @@ describe('dbt project authoring', () => {
     });
   });
 
+  it('declares the refunds switch for the Code run parameter dialog', () => {
+    const template = resolveExecutionTemplateSelection('customer_sales');
+    const preview = resolveExecutionTemplatePreview(template, {});
+    expect(preview).toMatchObject({
+      kind: 'ready',
+      source: expect.stringContaining('run_parameters'),
+    });
+    expect(preview).toMatchObject({ source: expect.stringContaining("'name': 'include_refunds'") });
+  });
+
   it('blocks traversal and unexpected Jinja even in renamed recipes', () => {
     const profile = resolveExecutionTemplateSelection('stg_orders');
     const unsafe: Record<string, string>[] = [
