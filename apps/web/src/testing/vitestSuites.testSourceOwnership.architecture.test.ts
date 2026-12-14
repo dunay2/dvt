@@ -281,7 +281,12 @@ describe('closed Web test-support ownership', () => {
   });
 });
 
-function inspectPair(root: string, target: string, importer: string, dependency: string) {
+function inspectPair(
+  root: string,
+  target: string,
+  importer: string,
+  dependency: string
+): ReturnType<typeof inspectTestSourceEvidence> {
   return inspectTestSourceEvidence(
     new Map([
       [root, readFacts({ path: root, content: importer })],
