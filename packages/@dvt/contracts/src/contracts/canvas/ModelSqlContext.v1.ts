@@ -79,6 +79,16 @@ export const ModelSqlContextResponseSchema = ModelSqlTargetSchema.extend({
   semanticPlanSha256: ModelSqlDigestSchema.nullable(),
   connectionRef: ConnectionRefSchema.nullable(),
   sql: ModelSqlBufferSchema.nullable(),
+  worksheetOrigin: z
+    .object({
+      sql: ModelSqlBufferSchema,
+      sqlSha256: ModelSqlDigestSchema,
+      revision: ModelSqlIdentitySchema,
+      createdAt: z.string().datetime(),
+      principalId: ModelSqlIdentitySchema,
+    })
+    .strict()
+    .optional(),
   inputs: z.array(ModelSqlInputSchema).max(128),
   diagnostics: z.array(ModelSqlDiagnosticSchema).max(128),
 })

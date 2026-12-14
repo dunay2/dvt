@@ -184,6 +184,7 @@ function registerProtectedCanvasRoutes(
     capabilityService: protectedModule.workspaceGraphDraftCapabilityService,
     getUseCase: protectedModule.getWorkspaceGraphDraftUseCase,
     saveUseCase: protectedModule.saveWorkspaceGraphDraftUseCase,
+    worksheetQuery: dependencies.worksheetCanvasModelQuery,
     telemetry: dependencies.workspaceGraphDraftTelemetry,
     observability,
     rateLimit: protectedRateLimit,
