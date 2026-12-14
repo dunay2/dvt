@@ -130,6 +130,7 @@ export const DVT_SUBSTRAIT_STANDARD_CANDIDATES_V1: readonly DvtSubstraitStandard
   extensionCandidate('aggregate-function', 'functions_arithmetic', 'sum'),
   extensionCandidate('aggregate-function', 'functions_arithmetic_decimal', 'sum'),
   extensionCandidate('scalar-function', 'functions_arithmetic_decimal', 'subtract'),
+  extensionCandidate('scalar-function', 'functions_arithmetic_decimal', 'multiply'),
   extensionCandidate('window-function', 'functions_arithmetic', 'row_number'),
   extensionCandidate('window-function', 'functions_arithmetic', 'rank'),
   extensionCandidate('window-function', 'functions_arithmetic', 'dense_rank'),

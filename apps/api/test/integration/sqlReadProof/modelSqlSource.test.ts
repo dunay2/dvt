@@ -334,6 +334,42 @@ describe.skipIf(adminUrl === undefined)('Model SQL source native PostgreSQL equi
     expect(() => compileModelSqlSource(parsed.ast, context)).toThrow();
   });
 
+  it('keeps checked integer arithmetic, constants and duplicate versions through a window', async () => {
+    const sql = `WITH versions AS (
+        SELECT order_id AS id, order_id AS qty, 1 AS revision FROM sales_lines WHERE order_id IS NOT NULL
+        UNION ALL
+        SELECT order_id, order_id + 1, 0 FROM sales_lines WHERE order_id <= 5
+      ), ranked AS (
+        SELECT *, ROW_NUMBER() OVER (PARTITION BY id ORDER BY revision DESC) AS rn
+        FROM versions
+      )
+      SELECT id, qty, revision, rn FROM ranked ORDER BY id, rn`;
+    for (const projected of await physicalRoundTrip(context, { sql })) {
+      expect((await comparePostgresSql(client!, sql, projected.sql, true)).equivalent).toBe(true);
+      const { fields, rowCount } = await client!.query(projected.sql);
+      expect(fields.map((field) => field.dataTypeID)).toEqual([23, 23, 23, 20]);
+      expect(rowCount).toBe(10);
+    }
+  });
+
+  it('preserves fractional values through multiplication, grouped SUM, LAG and running SUM', async () => {
+    await client!.query(`TRUNCATE physical.prices;
+      INSERT INTO physical.prices VALUES (12.57, 0.43), (-8.12, 1.99), (NULL, 2.10)`);
+    const sql = `WITH grouped AS (
+      SELECT order_id, SUM((order_id * amount - total) * 100) AS neto
+      FROM sales_lines CROSS JOIN prices WHERE order_id IS NOT NULL GROUP BY order_id
+    ), control AS (
+      SELECT *, LAG(neto) OVER (ORDER BY order_id) AS prior,
+        SUM(neto) OVER (ORDER BY order_id ROWS UNBOUNDED PRECEDING) AS running FROM grouped
+    )
+    SELECT order_id, neto, prior, running FROM control ORDER BY order_id`;
+    for (const projected of await physicalRoundTrip(context, { sql })) {
+      expect((await comparePostgresSql(client!, sql, projected.sql, true)).equivalent).toBe(true);
+      const { fields } = await client!.query(projected.sql);
+      expect(fields.map((field) => field.dataTypeID)).toEqual([23, 1700, 1700, 1700]);
+    }
+  });
+
   it('compiles and reopens the monthly CTE, decimal sum, LAG and difference', async () => {
     await client!.query(`
       TRUNCATE physical.revenue;

@@ -10,6 +10,9 @@ owners:
 arc_level: ARC-2
 breaking: false
 code_refs:
+  - packages/@dvt/postgres-projection/src/sqlSource/sourceArithmetic.ts
+  - packages/@dvt/postgres-projection/src/postgresDecimal.ts
+  - packages/@dvt/contracts/src/contracts/planner/DvtSubstraitSupportedCapabilities.v1.ts
   - apps/api/src/application/services/verifyWorksheetOrigin.ts
   - apps/api/src/infrastructure/workspaceGraphDraft/worksheetOrigin.ts
   - packages/@dvt/contracts/src/contracts/canvas/WorksheetCanvasModelRequest.v1.ts
@@ -94,3 +97,21 @@ native publisher test wrote three rows, repeated the same token, reported
 zero new writes and verified the three existing IDs. The browser checks
 selection, pointer and keyboard states independently, including a disabled
 selected operation. This run does not establish release readiness on main.
+
+## Q11 version and amount calculations
+
+[Issue 4156](https://github.com/dunay2/dvt/issues/4156) uses CompileCanvasModelSql
+for both initial conversion and reopening. The first failing native case rejected
+the revision constant. The next rejected the two unnamed targets of the second
+set operand. Name those fields by position when there is no local sort. Verify
+the retained int4 identifiers, quantities and revisions against PostgreSQL.
+
+The next failing case rejected a product within SUM. The projection now follows
+the [pinned decimal rules](https://github.com/substrait-io/substrait/blob/v0.101.0/extensions/functions_arithmetic_decimal.yaml).
+Integer operations keep overflow errors. Decimal SUM retains scale in groups
+and moving windows. The native tests cover duplicates, negative amounts,
+NULL, a preceding row and a running sum. Decimal tests reject lossy products
+and exercise precision overflow. For the four successive Q11 CTEs in the
+demo warehouse, the direct query, physical projection and recompiled model
+returned identical ordered rows, names and PostgreSQL type IDs. This proof
+ends at the control relation. It does not cover the final scalar subqueries.

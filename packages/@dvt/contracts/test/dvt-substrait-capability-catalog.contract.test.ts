@@ -272,7 +272,7 @@ describe('DVT Substrait capability catalog V1', () => {
       DVT_SUBSTRAIT_CAPABILITY_CATALOG_V1.entries.filter(
         (entry) => entry.kind === 'standard' && entry.invocation !== undefined
       )
-    ).toHaveLength(8);
+    ).toHaveLength(9);
   });
 
   it('admits only the bounded i64 DIVIDE invocation and exact PostgreSQL error posture', () => {

@@ -33,3 +33,12 @@ the table while protected readers still serve existing references.
 
 See [issue 4302](https://github.com/dunay2/dvt/issues/4302) and the
 [ETL evidence](../evidence/ED-20261214-raven-etl-qa.md).
+
+## Q11 numeric fidelity
+
+Implicit widening before a set or aggregate changes result types. Losing scale
+can corrupt a total even if row counts match. Guard both boundaries with exact
+signatures and checked decimal precision. Compare the source and both projected
+queries in PostgreSQL before promotion. Older clients without the new arithmetic
+signatures cannot edit such plans. Roll forward the contracts and projector
+together and retain the original worksheet when refusing a conversion.
