@@ -153,9 +153,9 @@ function readRelationLowering(variant: Rel['relType']): {
 function forwardsAllFields(rel: Rel, width: number): boolean {
   const variant = rel.relType;
   if (variant.case !== 'project' || variant.value.expressions.length !== 0) return false;
-  const emit = variant.value.common?.emitKind;
-  if (emit?.case !== 'emit') return true;
-  const mapping = emit.value.outputMapping;
+  const common = variant.value.common;
+  if (common?.emitKind.case !== 'emit') return true;
+  const mapping = common.emitKind.value.outputMapping;
   return mapping.length === width && mapping.every((ordinal, i) => ordinal === i);
 }
 
