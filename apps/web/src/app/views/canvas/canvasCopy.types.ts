@@ -32,6 +32,17 @@ export type CanvasViewCopy = {
   readonly operationReferenceLabel: string;
   readonly operationFetchLabel: string;
   readonly operationUnsupportedLabel: string;
+  readonly dbtFileProject: string;
+  readonly dbtFileLoading: string;
+  readonly dbtFileLoadingMessage: string;
+  readonly dbtFileError: string;
+  readonly dbtFileErrorMessage: string;
+  readonly dbtFileReady: string;
+  readonly dbtFileStale: string;
+  readonly dbtFileUnavailable: string;
+  readonly dbtFileCodeOnly: string;
+  readonly dbtFileDiagnostics: string;
+  readonly dbtFileDiagnosticCount: string;
   readonly routeLoadingTitle: string;
   readonly routeLoadingMessage: string;
   readonly backendLoadingTitle: string;

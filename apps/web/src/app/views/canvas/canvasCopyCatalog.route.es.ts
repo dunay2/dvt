@@ -1,6 +1,17 @@
 import type { CanvasViewCopy } from './canvasCopy.types';
 
 export const canvasViewRouteCopyEs = {
+  dbtFileProject: 'Proyecto dbt gestionado por archivos',
+  dbtFileLoading: 'Analizando el proyecto dbt',
+  dbtFileLoadingMessage: 'Leyendo los archivos y preparando el grafo de dbt.',
+  dbtFileError: 'Grafo de dbt no disponible',
+  dbtFileErrorMessage: 'No se pudo cargar el grafo del proyecto dbt.',
+  dbtFileReady: 'El grafo del proyecto dbt está listo.',
+  dbtFileStale: 'Se muestra el último análisis válido de dbt',
+  dbtFileUnavailable: 'El análisis del proyecto dbt no está disponible',
+  dbtFileCodeOnly: 'Recursos que se editan en Código',
+  dbtFileDiagnostics: 'Diagnósticos de dbt',
+  dbtFileDiagnosticCount: 'Diagnósticos',
   routeLoadingTitle: 'Cargando canvas',
   routeLoadingMessage:
     'Cargando los datos del grafo del workspace para la superficie principal de authoring.',
