@@ -6,7 +6,9 @@ import { applySelectedRelationWindow } from './canvasSelectedRelationWindow';
 import { applySelectedRelationAggregate } from './canvasSelectedRelationAggregate';
 import { dvtSubstraitExpression } from './canvasDvtSubstraitExpression';
 
-function readJoinReferences(session: ReturnType<typeof selectedUnaryScenario>['session']) {
+function readJoinReferences(
+  session: ReturnType<typeof selectedUnaryScenario>['session']
+): readonly (number | null)[] {
   const selected = session.locate(session.rootId, session.revision).relation.relType;
   if (selected.case !== 'join' || selected.value.expression?.rexType.case !== 'scalarFunction')
     throw new Error('Expected JOIN');

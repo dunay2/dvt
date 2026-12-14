@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import type { RunSnapshot } from '../../ports/runs';
 import { mapUnknownRecordToSnapshot } from './runsApiSnapshotMapper';
 
 const publication = {
@@ -59,7 +60,7 @@ describe('runsApiSnapshotMapper DVT PostgreSQL evidence', () => {
       ...publication,
       publication: { ...publication.publication, outcome: 'verified-existing' },
     };
-    const read = (value: unknown) =>
+    const read = (value: unknown): RunSnapshot['publication'] =>
       mapUnknownRecordToSnapshot({
         runId: 'run-1',
         status: 'COMPLETED',
