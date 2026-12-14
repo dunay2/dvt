@@ -42,13 +42,23 @@ export function CanvasExplorerSection({
   children: ReactNode;
 }>): JSX.Element {
   const id = useId();
+  const label = (
+    <>
+      <span>{title}</span>
+      {count != null && (
+        <span className={styles.count} data-slot={countSlot}>
+          {count}
+        </span>
+      )}
+    </>
+  );
   return (
     <section className={styles.catalogSection} data-slot={slot} aria-label={title} aria-busy={busy}>
       <Collapsible open={open} onOpenChange={onOpenChange}>
         <div className={styles.categoryHeader}>
           <h4 className={styles.categoryHeading} aria-label={title}>
             {fixed ? (
-              <span className={styles.heading}>{title}</span>
+              <span className={styles.heading}>{label}</span>
             ) : (
               <CollapsibleTrigger
                 className={styles.sectionToggle}
@@ -56,12 +66,7 @@ export function CanvasExplorerSection({
                 aria-controls={id}
               >
                 <ChevronDown aria-hidden="true" />
-                <span>{title}</span>
-                {count == null ? null : (
-                  <span className={styles.count} data-slot={countSlot}>
-                    {count}
-                  </span>
-                )}
+                {label}
               </CollapsibleTrigger>
             )}
           </h4>

@@ -3,6 +3,7 @@ import { useWarehouseConnectionsQuery } from '../../../queries/warehouseConnecti
 import { useOptionalWarehouseSourceImportPort } from '../../../services/AppServicesContext';
 import type { IWarehouseSourceImportPort } from '../../../ports/workspace';
 import { useSourceImportLocalization } from '../../../components/sourceImportWizard/copy';
+import { useExplorerCatalogue } from './ExplorerResources';
 import { useCanvasModelBrowserPresentation } from '../CanvasModelBrowser';
 import {
   CanvasExplorerConnections,
@@ -32,7 +33,8 @@ function ConnectedWarehouseConnections({
   ...props
 }: Omit<CanvasExplorerConnectionsProps, 'state' | 'onRetry'> &
   Readonly<{ port: IWarehouseSourceImportPort }>): JSX.Element {
-  const query = useWarehouseConnectionsQuery(port);
+  const { readConnections } = useExplorerCatalogue();
+  const query = useWarehouseConnectionsQuery(port, { enabled: readConnections });
   const { copy } = useSourceImportLocalization();
   const state: CanvasExplorerConnectionState =
     query.data !== undefined

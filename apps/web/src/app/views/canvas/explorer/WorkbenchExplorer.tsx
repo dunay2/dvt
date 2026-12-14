@@ -4,7 +4,7 @@ import { Boxes, Database, FolderGit2, History } from 'lucide-react';
 import { ExplorerSession, useExplorerSelection } from '../../../components/shell/workbenchContext';
 import { useAuthorizationStore } from '../../../stores/authorizationStore';
 import type { CanvasExplorerCopy } from './CanvasExplorer.types';
-import { ConnectionFocus } from './ExplorerResources';
+import { ExplorerCatalogue } from './ExplorerResources';
 import { ExplorerFiles, ExplorerRuns } from './WorkbenchExplorerReads';
 import styles from './WorkbenchExplorer.module.css';
 
@@ -44,7 +44,8 @@ function ExplorerSelection({
   const { files, runs, selected, select } = useContext(ExplorerSession) ?? local;
   const panelId = useId();
   const current = available.some(({ id }) => id === selected) ? selected : 'resourcesPanel';
-  const catalogue = current === 'resourcesPanel' || current === 'connectionsPanel';
+  const connections = current === 'connectionsPanel';
+  const catalogue = current === 'resourcesPanel' || connections;
   return (
     <>
       <div
@@ -69,9 +70,14 @@ function ExplorerSelection({
       </div>
       <div id={panelId} className={styles.body} role="region" aria-label={copy[current]}>
         <div className={styles.group} hidden={!catalogue}>
-          <ConnectionFocus.Provider value={current === 'connectionsPanel'}>
+          <ExplorerCatalogue.Provider
+            value={{
+              connections: connections ? 'panel' : 'hidden',
+              readConnections: visible && connections,
+            }}
+          >
             {children}
-          </ConnectionFocus.Provider>
+          </ExplorerCatalogue.Provider>
         </div>
         {visible && current === 'filesPanel' && <ExplorerFiles copy={copy} search={files} />}
         {visible && current === 'runsPanel' && <ExplorerRuns copy={copy} search={runs} />}
