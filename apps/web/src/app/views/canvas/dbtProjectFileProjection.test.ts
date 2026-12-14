@@ -274,3 +274,45 @@ it('reads physical bindings separately from the native dbt resource names', () =
     metadata: { modelAlias: 'orders_current' },
   });
 });
+
+it('keeps only explicit ref edges when two packages publish pedidos', () => {
+  const base = buildProjection();
+  const model = base.nodes.find((node) => node.resourceType === 'model')!;
+  const resource = (name: string, packageName = 'analytics'): typeof model => ({
+    ...model,
+    name,
+    packageName,
+    uniqueId: `model.${packageName}.${name}`,
+    originalFilePath: `models/${name}.sql`,
+  });
+  const report = resource('ventas_por_cliente');
+  const clients = resource('clientes');
+  const orders = resource('pedidos');
+  const external = resource('pedidos', 'partner');
+  const project = DbtProjectGraphProjectionSchema.parse({
+    ...base,
+    nodes: [report, clients, orders, external],
+    edges: [clients, orders].map((node) => ({
+      id: `${node.uniqueId}->${report.uniqueId}`,
+      sourceUniqueId: node.uniqueId,
+      targetUniqueId: report.uniqueId,
+      relation: 'dependency',
+    })),
+    capabilities: { ...base.capabilities, codeOnlyResourceCount: 0 },
+  });
+  const canvas = projectDbtProjectGraphToCanonicalCanvas(project);
+  expect(canvas.edges.map((edge) => [edge.sourceId, edge.targetId])).toEqual([
+    [clients.uniqueId, report.uniqueId],
+    [orders.uniqueId, report.uniqueId],
+  ]);
+  expect(canvas.projectRevision).toEqual(project.projectRevision);
+  const unresolved = projectDbtProjectGraphToCanonicalCanvas({
+    ...project,
+    edges: [],
+    freshness: 'invalid',
+    diagnostics: [{ code: 'dbt_project_invalid', severity: 'error', message: 'Unresolved ref' }],
+    capabilities: { ...project.capabilities, canPreview: false, canRun: false },
+  });
+  expect(unresolved.edges).toEqual([]);
+  expect(unresolved.diagnostics).toMatchObject([{ code: 'dbt_project_invalid' }]);
+});

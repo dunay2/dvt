@@ -1,44 +1,35 @@
 /** Preserve literal dbt calls only where PostgreSQL expects an input relation. */
 import type { DbtProjectGraphProjection } from '@dvt/contracts';
 
+import { matchesDbtReference, type DbtLiteralReference } from '../../domain/dbtReference.js';
+
 import { parsePostgresTransformSqlStructure } from './postgresTransformSqlPolicy.js';
 import { readWorksheetDbtStatement } from './worksheetDbtRelations.js';
 
-export type WorksheetDbtReference =
-  | Readonly<{ kind: 'ref'; name: string; packageName?: string }>
-  | Readonly<{ kind: 'source'; name: string; sourceName: string }>;
-type LiteralReader = (expression: string) => WorksheetDbtReference | null;
+type LiteralReader = (expression: string) => DbtLiteralReference | null;
 type Resource = Pick<
   DbtProjectGraphProjection['nodes'][number],
   'resourceType' | 'name' | 'packageName' | 'sourceName'
 >;
 export type PreparedWorksheetDbtSql = Readonly<{
   content: string;
-  references: readonly WorksheetDbtReference[];
+  references: readonly DbtLiteralReference[];
 }>;
 const marker = 'raven_dbt_input_';
 const literalName = /^[a-zA-Z0-9_][a-zA-Z0-9_-]*$/u;
 
-function safeNames(ref: WorksheetDbtReference): boolean {
+function safeNames(ref: DbtLiteralReference): boolean {
   const owner = ref.kind === 'source' ? ref.sourceName : ref.packageName;
   return literalName.test(ref.name) && (owner === undefined || literalName.test(owner));
 }
 
-function matchingResource(ref: WorksheetDbtReference, node: Resource): boolean {
-  if (ref.name !== node.name) return false;
-  if (ref.kind === 'source')
-    return node.resourceType === 'source' && node.sourceName === ref.sourceName;
-  if (!['model', 'seed', 'snapshot'].includes(node.resourceType)) return false;
-  return ref.packageName === undefined || ref.packageName === node.packageName;
-}
-
 export function referencesResolve(
-  refs: readonly WorksheetDbtReference[],
+  refs: readonly DbtLiteralReference[],
   nodes: readonly Resource[],
   target: Pick<Resource, 'name' | 'packageName'>
 ): boolean {
   return refs.every((ref) => {
-    const matches = nodes.filter((node) => matchingResource(ref, node));
+    const matches = nodes.filter((node) => matchesDbtReference(ref, node));
     const [node] = matches;
     if (matches.length !== 1 || !node) return false;
     if (ref.kind === 'source') return true;
@@ -49,9 +40,9 @@ export function referencesResolve(
 function maskRelations(
   sql: string,
   read: LiteralReader
-): { calls: Map<string, string>; references: WorksheetDbtReference[]; text: string } {
+): { calls: Map<string, string>; references: DbtLiteralReference[]; text: string } {
   const calls = new Map<string, string>();
-  const references: WorksheetDbtReference[] = [];
+  const references: DbtLiteralReference[] = [];
   const text = sql.replace(/\{\{([^{}]*)\}\}/gu, (call: string, body: string) => {
     const ref = read(body);
     if (!ref || !safeNames(ref)) return call;

@@ -11,6 +11,7 @@ import {
 } from '@dvt/contracts';
 import { sha256HexUtf8 } from '@dvt/crypto';
 
+import { isDbtRefTarget, type DbtLiteralReference } from '../../domain/dbtReference.js';
 import type { ICanvasAuthoringAuthorityStore } from '../ports/canvasAuthoringAuthority.js';
 import {
   WorkspaceFileBatchIdempotencyConflictError,
@@ -24,7 +25,6 @@ import {
 import {
   prepareWorksheetDbtSql,
   referencesResolve,
-  type WorksheetDbtReference,
   type PreparedWorksheetDbtSql,
 } from './worksheetDbtSql.js';
 
@@ -43,7 +43,7 @@ type ProjectCatalog = Readonly<{
   >[];
 }>;
 type Dependencies = Readonly<{
-  readReference: (expression: string) => WorksheetDbtReference | null;
+  readReference: (expression: string) => DbtLiteralReference | null;
   files: Pick<IWorkspaceFileRepository, 'getFileContent'>;
   batch: IWorkspaceFileBatchMutationPort;
   withLock: ICanvasAuthoringAuthorityStore['withGraphArtifactPublicationLock'];
@@ -61,7 +61,7 @@ function catalogRefusal(
     return { kind: 'refused', reason: 'project_unavailable' };
   const conflict = catalog.nodes.some(
     (node) =>
-      ['model', 'seed', 'snapshot'].includes(node.resourceType) &&
+      isDbtRefTarget(node.resourceType) &&
       node.packageName === target.projectName &&
       node.name === request.name &&
       node.originalFilePath !== path.posix.join(target.directory, request.name + '.sql')
