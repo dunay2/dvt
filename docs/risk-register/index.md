@@ -13,6 +13,7 @@ Open technical and delivery risks that still need mitigation or explicit accepta
 
 - [Adapters](adapters/index.md)
 - [Quality](quality/index.md)
+- [Accidental replacement of dbt seed data](dbt-file-seeds-20261214.md)
 - [An import phase could be misclassified by architecture checks](typescript-import-phase-20261127.md)
 - [Candidate security boundary is not end-to-end enforcement](local-authorization-consumer-gap-20261017.md)
 - [Canvas refresh and verified publication compatibility](raven-etl-qa-20261214.md)

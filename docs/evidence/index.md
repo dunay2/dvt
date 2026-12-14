@@ -39,6 +39,7 @@ Evidence documents that justify or validate relevant changes.
 - [ED-20260419 RC-G1-C owner-package migration](ED-20260419-rc-g1-c-owner-package-migration.md)
 - [Effective Plan-Wide Concurrency In Temporal](ED-20261015-plan-concurrency.md)
 - [Exclusive Start Ownership And Observation-Only Reconciliation](ED-20261001-start-ownership-observation.md)
+- [Explicit CSV loads from dbt project files](ED-20261214-dbt-file-seeds.md)
 - [Explicit JOIN operand conversion](ED-20261203-explicit-join-cast.md)
 - [Explicit Model SQL authoring](ED-20261117-model-sql-authoring.md)
 - [Explicit project workspace selection and environment creation](ED-20261205-project-workspace-context.md)
