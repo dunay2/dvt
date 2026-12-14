@@ -2,12 +2,17 @@
 import { fireEvent } from '@testing-library/dom';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
-import { expect, it, vi } from 'vitest';
+import { expect, it, onTestFinished, vi } from 'vitest';
 import { SqlWorksheetDbtReferences } from './SqlWorksheetDbtReferences';
 
 it('inserts the logical dbt names, never a physical alias or a stale reference', () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   const container = document.createElement('div');
   const root = createRoot(container);
+  onTestFinished(() => {
+    act(() => root.unmount());
+    vi.unstubAllGlobals();
+  });
   const insert = vi.fn();
   const nodes = [
     {
@@ -42,5 +47,4 @@ it('inserts the logical dbt names, never a physical alias or a stale reference',
   ]);
   render('invalid');
   expect(container.querySelector('select')).toBeNull();
-  act(() => root.unmount());
 });
