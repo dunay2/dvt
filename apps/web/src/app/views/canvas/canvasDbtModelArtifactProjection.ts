@@ -26,6 +26,8 @@ export type DbtModelArtifactSource = Readonly<{
   sourceName: string;
   schemaName: string;
   tableName: string;
+  database?: string;
+  identifier?: string;
   schemaBinding?: 'object-file-postgres-scope';
 }>;
 
@@ -105,48 +107,23 @@ export function resolveCompatibleDbtModelOrigins(
     .filter((node): node is CanonicalNode => node != null && isCompatibleOrigin(node));
 }
 
-function projectSourceOrigin(
-  origin: CanonicalNode
-): DbtModelOriginProjection | DbtModelArtifactProjectionResult {
-  if (isDbtCompatibleSource(origin)) {
-    const metadata = createDbtNodeAuthoringMetadata(origin);
-    return {
-      nodeId: origin.id,
-      nodeName: origin.name,
-      sql: `{{ source('${metadata.sourceName}', '${metadata.tableName}') }}`,
-      columnNames: [],
-      source: {
-        sourceName: metadata.sourceName,
-        schemaName: metadata.schemaName,
-        tableName: metadata.tableName,
-      },
-    };
-  }
+type OriginResult = DbtModelOriginProjection | DbtModelArtifactProjectionResult;
 
-  if (isObjectFilePostgresNode(origin)) {
-    const metadata = resolveObjectFilePostgresAuthoringMetadata(origin);
-    if (metadata == null) {
-      return {
-        ok: false,
-        reason: 'origin_metadata_unavailable',
-        message: `DBT source origin "${origin.name}" has incomplete object-file staging metadata.`,
-      };
-    }
-    const sourceName = metadata.target.schema;
-    return {
-      nodeId: origin.id,
-      nodeName: origin.name,
-      sql: `{{ source('${sourceName}', '${metadata.target.relation}') }}`,
-      columnNames: metadata.columns.map((column) => column.targetColumn),
-      source: {
-        sourceName,
-        schemaName: metadata.target.schema,
-        tableName: metadata.target.relation,
-        schemaBinding: 'object-file-postgres-scope',
-      },
-    };
-  }
+function sourceProjection(
+  origin: CanonicalNode,
+  source: DbtModelArtifactSource,
+  columnNames: readonly string[] = []
+): DbtModelOriginProjection {
+  return {
+    nodeId: origin.id,
+    nodeName: origin.name,
+    sql: `{{ source('${source.sourceName}', '${source.tableName}') }}`,
+    columnNames,
+    source,
+  };
+}
 
+function projectWarehouseOrigin(origin: CanonicalNode): OriginResult {
   const connectedSourceRef = ConnectedSourceRefSchema.safeParse(
     origin.metadata?.connectedSourceRef
   );
@@ -175,17 +152,44 @@ function projectSourceOrigin(
     };
   }
 
-  return {
-    nodeId: origin.id,
-    nodeName: origin.name,
-    sql: `{{ source('${metadata.alias}', '${metadata.table}') }}`,
-    columnNames: [],
-    source: {
-      sourceName: metadata.alias,
-      schemaName: metadata.schema,
-      tableName: metadata.table,
+  return sourceProjection(origin, {
+    sourceName: metadata.alias,
+    schemaName: metadata.schema,
+    tableName: metadata.table,
+  });
+}
+
+function projectSourceOrigin(origin: CanonicalNode): OriginResult {
+  if (isDbtCompatibleSource(origin)) {
+    const { database, identifier, sourceName, schemaName, tableName } =
+      createDbtNodeAuthoringMetadata(origin);
+    return sourceProjection(origin, {
+      sourceName,
+      schemaName,
+      tableName,
+      ...(database ? { database } : {}),
+      ...(identifier ? { identifier } : {}),
+    });
+  }
+  if (!isObjectFilePostgresNode(origin)) return projectWarehouseOrigin(origin);
+  const metadata = resolveObjectFilePostgresAuthoringMetadata(origin);
+  if (metadata == null)
+    return {
+      ok: false,
+      reason: 'origin_metadata_unavailable',
+      message: `DBT source origin "${origin.name}" has incomplete object-file staging metadata.`,
+    };
+  const { schema, relation } = metadata.target;
+  return sourceProjection(
+    origin,
+    {
+      sourceName: schema,
+      schemaName: schema,
+      tableName: relation,
+      schemaBinding: 'object-file-postgres-scope',
     },
-  };
+    metadata.columns.map((column) => column.targetColumn)
+  );
 }
 
 function resolveOriginProjection(
@@ -205,59 +209,59 @@ function resolveOriginProjection(
     };
   }
 
-  if (
-    isDbtCompatibleSource(origin) ||
-    isWarehouseSource(origin) ||
-    isObjectFilePostgresNode(origin)
-  ) {
-    const projection = projectSourceOrigin(origin);
-    if ('ok' in projection) {
-      return projection;
-    }
-    if (projection.columnNames.length > 0) {
-      return projection;
-    }
-    return {
-      ...projection,
-      columnNames: buildCanvasNodePresentationTruth({
-        node: origin,
-        nodes: args.nodes,
-        edges: args.edges,
-      }).columns.visible.map((column) => column.name),
-    };
-  }
+  if (isDbtCompatibleModel(origin))
+    return projectUpstreamModel(origin, args, ancestorModelIds, completed);
+  const projection = projectSourceOrigin(origin);
+  if ('ok' in projection || projection.columnNames.length) return projection;
+  const { nodes, edges } = args;
+  return {
+    ...projection,
+    columnNames: buildCanvasNodePresentationTruth({
+      node: origin,
+      nodes,
+      edges,
+    }).columns.visible.map((column) => column.name),
+  };
+}
 
+function projectUpstreamModel(
+  origin: CanonicalNode,
+  args: ProjectDbtModelArtifactArgs,
+  ancestorModelIds: ReadonlySet<string>,
+  completed: CompletedModelProjections
+): OriginResult {
   const originMetadata = createDbtNodeAuthoringMetadata(origin);
   const authoredOriginColumns = buildCanvasNodePresentationTruth({
     node: origin,
     nodes: [origin],
     edges: [],
   }).columns.declared.map((column) => column.name);
-  const originColumns =
-    authoredOriginColumns.length === 0
-      ? projectDbtModelArtifactInternal(
-          { modelNode: origin, nodes: args.nodes, edges: args.edges },
-          ancestorModelIds,
-          completed
-        )
-      : null;
-  if (originColumns != null && !originColumns.ok) return originColumns;
-  const declaredProjectionRejection = validateDbtModelProjectionColumns(
-    originMetadata.projectionColumns,
-    authoredOriginColumns
-  );
-  if (authoredOriginColumns.length > 0 && declaredProjectionRejection != null) {
+  if (!authoredOriginColumns.length) {
+    const upstream = projectDbtModelArtifactInternal(
+      { modelNode: origin, nodes: args.nodes, edges: args.edges },
+      ancestorModelIds,
+      completed
+    );
+    if (!upstream.ok) return upstream;
+    return modelReference(origin, upstream.artifact.outputColumns);
+  }
+  const columns = originMetadata.projectionColumns;
+  if (validateDbtModelProjectionColumns(columns, authoredOriginColumns) != null) {
     return {
       ok: false,
       reason: 'projection_columns_invalid',
       message: `DBT model "${origin.name}" has an invalid generated-column projection.`,
     };
   }
-  const columnNames =
-    originColumns?.artifact.outputColumns ??
-    resolveDbtModelProjectionColumns(originMetadata.projectionColumns, authoredOriginColumns)
+  return modelReference(
+    origin,
+    resolveDbtModelProjectionColumns(columns, authoredOriginColumns)
       .filter((column) => column.output)
-      .map((column) => column.name);
+      .map((column) => column.name)
+  );
+}
+
+function modelReference(origin: CanonicalNode, columnNames: readonly string[]): OriginResult {
   if (columnNames.length === 0) {
     return {
       ok: false,
@@ -283,8 +287,9 @@ function buildGeneratedBody(origin: DbtModelOriginProjection): string {
   return ['select', ...selection, `from ${origin.sql} as origin`].join('\n');
 }
 
-function buildArtifactContent(materialized: string, body: string): string {
-  return [`{{ config(materialized='${materialized}') }}`, '', body, ''].join('\n');
+function buildArtifactContent(metadata: DbtNodeAuthoringMetadata, body: string): string {
+  const alias = metadata.alias ? ", alias='" + metadata.alias + "'" : '';
+  return [`{{ config(materialized='${metadata.materialized}'${alias}) }}`, '', body, ''].join('\n');
 }
 
 function projectDbtModelArtifactInternal(
@@ -310,6 +315,12 @@ function projectDbtModelArtifactInternal(
   if (existing != null) return existing;
 
   const metadata = args.authoringMetadata ?? createDbtNodeAuthoringMetadata(args.modelNode);
+  if (metadata.alias && !/^[a-zA-Z_][a-zA-Z0-9_-]*$/u.test(metadata.alias))
+    return {
+      ok: false,
+      reason: 'origin_metadata_unavailable',
+      message: 'Invalid dbt model alias.',
+    };
   const nextAncestorModelIds = new Set(ancestorModelIds);
   nextAncestorModelIds.add(args.modelNode.id);
   const origin = resolveOriginProjection(args, metadata, nextAncestorModelIds, completed);
@@ -317,6 +328,16 @@ function projectDbtModelArtifactInternal(
     return origin;
   }
 
+  const result = generateModel(args.modelNode, metadata, origin);
+  if (result.ok) completed.set(args.modelNode, result);
+  return result;
+}
+
+function generateModel(
+  modelNode: CanonicalNode,
+  metadata: DbtNodeAuthoringMetadata,
+  origin: DbtModelOriginProjection
+): DbtModelArtifactProjectionResult {
   if (origin.columnNames.length === 0) {
     return {
       ok: false,
@@ -332,7 +353,7 @@ function projectDbtModelArtifactInternal(
     return {
       ok: false,
       reason: 'projection_columns_invalid',
-      message: `DBT model "${args.modelNode.name}" has an invalid generated-column projection.`,
+      message: `DBT model "${modelNode.name}" has an invalid generated-column projection.`,
     };
   }
   const generatedColumnNames = resolveDbtModelProjectionColumns(
@@ -342,12 +363,12 @@ function projectDbtModelArtifactInternal(
     .filter((column) => column.output)
     .map((column) => column.name);
   const body = buildGeneratedBody({ ...origin, columnNames: generatedColumnNames });
-  const name = normalizeDbtIdentifier(args.modelNode.name, args.modelNode.id);
+  const name = normalizeDbtIdentifier(modelNode.name, modelNode.id);
 
   const result: Extract<DbtModelArtifactProjectionResult, { ok: true }> = {
     ok: true,
     artifact: {
-      modelNodeId: args.modelNode.id,
+      modelNodeId: modelNode.id,
       name,
       path: `models/${name}.sql`,
       language: 'sql',
@@ -355,7 +376,7 @@ function projectDbtModelArtifactInternal(
       provenance: 'generated',
       outputColumns: generatedColumnNames,
       body,
-      content: buildArtifactContent(metadata.materialized, body),
+      content: buildArtifactContent(metadata, body),
       origin: {
         nodeId: origin.nodeId,
         sql: origin.sql,
@@ -363,7 +384,6 @@ function projectDbtModelArtifactInternal(
       ...(origin.source == null ? {} : { source: origin.source }),
     },
   };
-  completed.set(args.modelNode, result);
   return result;
 }
 

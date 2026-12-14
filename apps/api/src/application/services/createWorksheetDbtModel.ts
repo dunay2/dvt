@@ -21,7 +21,12 @@ import {
   type WorkspaceStorageScope,
 } from '../ports/workspaceFiles.js';
 
-import { parsePostgresTransformSqlStructure } from './postgresTransformSqlPolicy.js';
+import {
+  prepareWorksheetDbtSql,
+  referencesResolve,
+  type WorksheetDbtReference,
+  type PreparedWorksheetDbtSql,
+} from './worksheetDbtSql.js';
 
 type Scope = WorkspaceStorageScope;
 type ModelDirectory = Readonly<{
@@ -34,10 +39,11 @@ type ProjectCatalog = Readonly<{
   projectRevision: Pick<DbtProjectGraphProjection['projectRevision'], 'projectRoot'>;
   nodes: readonly Pick<
     DbtProjectGraphProjection['nodes'][number],
-    'resourceType' | 'name' | 'originalFilePath' | 'packageName'
+    'resourceType' | 'name' | 'originalFilePath' | 'packageName' | 'sourceName'
   >[];
 }>;
 type Dependencies = Readonly<{
+  readReference: (expression: string) => WorksheetDbtReference | null;
   files: Pick<IWorkspaceFileRepository, 'getFileContent'>;
   batch: IWorkspaceFileBatchMutationPort;
   withLock: ICanvasAuthoringAuthorityStore['withGraphArtifactPublicationLock'];
@@ -68,14 +74,12 @@ export class CreateWorksheetDbtModel {
 
   async execute(scope: Scope, input: WorksheetDbtModelRequest): Promise<WorksheetDbtModelResult> {
     const request = WorksheetDbtModelRequestSchema.parse(input);
-    if (/\{[{%#]/.test(request.sql)) return { kind: 'refused', reason: 'invalid_sql' };
-    const parsed = await parsePostgresTransformSqlStructure(request.sql);
-    if (parsed.status !== 'valid') return { kind: 'refused', reason: 'invalid_sql' };
-    const content = parsed.canonicalSql.trimEnd().replace(/;$/, '') + '\n';
+    const parsed = await prepareWorksheetDbtSql(request.sql, this.deps.readReference);
+    if (!parsed) return { kind: 'refused', reason: 'invalid_sql' };
     try {
       return await this.deps.withLock(
         { key: { ...scope, canvasId: request.canvasId }, projectRoot: request.projectRoot },
-        () => this.publish(scope, request, content)
+        () => this.publish(scope, request, parsed)
       );
     } catch (error) {
       if (error instanceof WorkspaceFileNotFoundError)
@@ -89,7 +93,7 @@ export class CreateWorksheetDbtModel {
   private async publish(
     scope: Scope,
     request: WorksheetDbtModelRequest,
-    content: string
+    prepared: PreparedWorksheetDbtSql
   ): Promise<WorksheetDbtModelResult> {
     const configPath = path.posix.join(request.projectRoot, 'dbt_project.yml');
     if (!(await this.ownsPath(scope, request, configPath)))
@@ -105,6 +109,14 @@ export class CreateWorksheetDbtModel {
     const catalog = await this.deps.projectGraph({ scope, canvasId: request.canvasId });
     const refusal = catalogRefusal(catalog, target, request);
     if (refusal) return refusal;
+    const { content, references } = prepared;
+    if (
+      !referencesResolve(references, catalog.nodes, {
+        packageName: target.projectName,
+        name: request.name,
+      })
+    )
+      return { kind: 'refused', reason: 'invalid_sql' };
     const receipt = await this.deps.batch.apply(scope, {
       idempotencyKey: 'worksheet-dbt-' + request.requestId,
       expectedFiles: [

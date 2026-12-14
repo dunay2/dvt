@@ -140,6 +140,12 @@ describe('DbtAuthoringFields', () => {
     expect(sourceInput.value).toBe('raw_orders');
     expect(schemaInput.value).toBe('raw');
     expect(tableInput.value).toBe('orders');
+    const physical = container.querySelector('input[name="dbt-identifier"]') as HTMLInputElement;
+    act(() => {
+      fireEvent.input(physical, { target: { value: 'orders_current' } });
+    });
+    expect(draftJson()).toContain('"identifier":"orders_current"');
+    expect(tableInput.value).toBe('orders');
 
     act(() => {
       fireEvent.input(tableInput, { target: { value: 'orders_archive' } });

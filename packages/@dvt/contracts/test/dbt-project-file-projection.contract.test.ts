@@ -69,6 +69,46 @@ describe('CanvasAuthoringAuthorityBinding.v1', () => {
   });
 });
 
+const SOURCE_AND_MODEL = [
+  {
+    uniqueId: 'source.analytics.raw.orders',
+    resourceType: 'source',
+    name: 'orders',
+    identifier: 'orders-physical',
+    sourceLocation: { database: 'analytics', schema: 'raw' },
+    packageName: 'analytics',
+    originalFilePath: 'models/sources.yml',
+    sourceName: 'raw',
+    sourceIdentity: {
+      database: 'analytics',
+      connectionName: 'Production PostgreSQL',
+      schema: 'raw',
+      databaseUser: 'warehouse_reader',
+    },
+    columns: [{ name: 'order_id', dataType: 'integer' }],
+    tags: ['raw'],
+    visualEditability: {
+      status: 'code_only',
+      reasons: ['phase_two_read_only_projection'],
+    },
+  },
+  {
+    uniqueId: 'model.analytics.orders',
+    resourceType: 'model',
+    name: 'orders',
+    packageName: 'analytics',
+    originalFilePath: 'models/orders.sql',
+    materialized: 'table',
+    modelAlias: 'orders_history',
+    columns: [],
+    tags: [],
+    visualEditability: {
+      status: 'code_only',
+      reasons: ['phase_two_read_only_projection'],
+    },
+  },
+];
+
 describe('DbtProjectGraphProjection.v1', () => {
   it('accepts a deterministic read-only source-to-model projection', () => {
     const projection = {
@@ -78,43 +118,7 @@ describe('DbtProjectGraphProjection.v1', () => {
       projectRevision: PROJECT_REVISION,
       analysisSha256: 'b'.repeat(64),
       adapterType: 'postgres',
-      nodes: [
-        {
-          uniqueId: 'source.analytics.raw.orders',
-          resourceType: 'source',
-          name: 'orders',
-          identifier: 'orders-physical',
-          packageName: 'analytics',
-          originalFilePath: 'models/sources.yml',
-          sourceName: 'raw',
-          sourceIdentity: {
-            database: 'analytics',
-            connectionName: 'Production PostgreSQL',
-            schema: 'raw',
-            databaseUser: 'warehouse_reader',
-          },
-          columns: [{ name: 'order_id', dataType: 'integer' }],
-          tags: ['raw'],
-          visualEditability: {
-            status: 'code_only',
-            reasons: ['phase_two_read_only_projection'],
-          },
-        },
-        {
-          uniqueId: 'model.analytics.orders',
-          resourceType: 'model',
-          name: 'orders',
-          packageName: 'analytics',
-          originalFilePath: 'models/orders.sql',
-          materialized: 'table',
-          columns: [],
-          tags: [],
-          visualEditability: {
-            status: 'code_only',
-            reasons: ['phase_two_read_only_projection'],
-          },
-        },
-      ],
+      nodes: SOURCE_AND_MODEL,
       edges: [
         {
           id: 'source.analytics.raw.orders->model.analytics.orders',

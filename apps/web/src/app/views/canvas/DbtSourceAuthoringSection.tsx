@@ -1,6 +1,7 @@
 /** Owned concern: render dbt source authoring fields. */
 import type { Dispatch, SetStateAction } from 'react';
 
+import { DbtBindingField } from './DbtBindingField';
 import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
 import { inspectorVisualClasses } from '../../components/inspector/inspectorVisualTokens';
@@ -59,6 +60,22 @@ export function DbtSourceAuthoringSection({
       </div>
 
       <div className="grid grid-cols-1 gap-3">
+        <DbtBindingField
+          field="database"
+          label={canvasViewCopy.inspectorDbtDatabaseLabel}
+          nodeId={node.id}
+          value={draft.database}
+          disabled={disabled}
+          onChange={onChange}
+        />
+        <DbtBindingField
+          field="identifier"
+          label={canvasViewCopy.inspectorDbtIdentifierLabel}
+          nodeId={node.id}
+          value={draft.identifier}
+          disabled={disabled}
+          onChange={onChange}
+        />
         <div className="space-y-2">
           <Label htmlFor={`inspector-dbt-source-${node.id}`}>
             {canvasViewCopy.inspectorDbtSourceLabel}

@@ -496,6 +496,9 @@ export type CanvasViewCopy = {
   readonly inspectorDbtSourceLabel: string;
   readonly inspectorDbtSchemaLabel: string;
   readonly inspectorDbtTableLabel: string;
+  readonly inspectorDbtDatabaseLabel: string;
+  readonly inspectorDbtIdentifierLabel: string;
+  readonly inspectorDbtAliasLabel: string;
   readonly inspectorDbtMaterializedLabel: string;
   readonly inspectorDbtOriginLabel: string;
   readonly inspectorDbtOriginPlaceholder: string;

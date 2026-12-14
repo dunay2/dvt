@@ -2,6 +2,7 @@
 import type { FastifyInstance } from 'fastify';
 
 import { CreateWorksheetDbtModel } from '../../application/services/createWorksheetDbtModel.js';
+import { readDbtLiteralReference } from '../../infrastructure/dbt/dbtLiteralReference.js';
 import { resolveWorksheetDbtModelDirectory } from '../../infrastructure/dbt/dbtProjectPathPolicy.js';
 import { LocalWorkspaceFileBatchMutationGateway } from '../../infrastructure/workspaceFiles/LocalWorkspaceFileBatchMutationGateway.js';
 import { LocalWorkspaceFileRepository } from '../../infrastructure/workspaceFiles/LocalWorkspaceFileRepository.js';
@@ -40,6 +41,7 @@ export function registerProtectedDbtProjectGraphRouteGroup(
         runtime.canvasAuthoringAuthorityStore.withGraphArtifactPublicationLock(key, action),
       resolveAuthority: (scope, file) =>
         runtime.canvasAuthoringAuthorityPolicy.resolveFileContext(scope, file),
+      readReference: readDbtLiteralReference,
       modelDirectory: resolveWorksheetDbtModelDirectory,
       projectGraph: (input) => runtime.dbtProjectImport.projectGraphUseCase.execute(input),
     }),
