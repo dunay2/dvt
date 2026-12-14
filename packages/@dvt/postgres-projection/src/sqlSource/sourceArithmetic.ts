@@ -19,7 +19,11 @@ const operatorNames = new Map([
   ['*', 'multiply'],
 ]);
 
-function arithmeticSignature(name: string, types: readonly Type[], syntax: PostgresAstNode) {
+function arithmeticSignature(
+  name: string,
+  types: readonly Type[],
+  syntax: PostgresAstNode
+): Readonly<{ name: string; urn: string; result: Type }> {
   if (types.every((type) => type.kind.case === 'i32'))
     return {
       urn: 'extension:io.substrait:functions_arithmetic',
@@ -62,7 +66,7 @@ export function bindArithmetic(
   const args = ['lexpr', 'rexpr'].map((key) =>
     bindArithmetic(context, sqlObject(syntax[key]), depth + 1)
   );
-  const typeOf = (arg: Expression) => deriveExpressionSchema(arg, context.scope.schema).type;
+  const typeOf = (arg: Expression): Type => deriveExpressionSchema(arg, context.scope.schema).type;
   const types = args.map(typeOf);
   const aligned = types.some((t) => t.kind.case === 'decimal')
     ? args.map((arg, i) => decimalOperand(arg, types[i]!))

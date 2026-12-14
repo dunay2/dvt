@@ -33,7 +33,11 @@ function sumArgument(context: PredicateContext, call: PostgresAstNode): Expressi
     : bindSumCase(context, sqlObject(arg['CaseExpr']));
 }
 
-function decimalOperand(input: Expression, type: Type, call: PostgresAstNode) {
+function decimalOperand(
+  input: Expression,
+  type: Type,
+  call: PostgresAstNode
+): Readonly<{ value: Expression; scale: number }> {
   if (type.kind.case === 'i64')
     return { value: buildPostgresScalarCast(input, postgresDecimalType(19, 0, true)), scale: 0 };
   const scale = decimalSumScale(type);

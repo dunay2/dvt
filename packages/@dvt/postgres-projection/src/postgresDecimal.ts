@@ -17,7 +17,9 @@ export function postgresDecimalType(precision: number, scale: number, nullable: 
   });
 }
 
-function exactDecimal(type: Type | undefined) {
+function exactDecimal(
+  type: Type | undefined
+): Readonly<{ precision: number; scale: number }> | undefined {
   if (type?.kind.case !== 'decimal') return;
   const { precision, scale, typeVariationReference } = type.kind.value;
   if (typeVariationReference === 0 && isAdmittedPostgresDecimal(precision, scale))
