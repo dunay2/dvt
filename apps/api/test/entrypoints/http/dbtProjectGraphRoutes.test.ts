@@ -91,12 +91,8 @@ describe('dbtProjectGraphRoutes', () => {
     async (feature) => {
       const data = projectionWithSourceIdentity();
       const sourceLocation = { database: 'warehouse', schema: 'landing' };
-      const execute = vi
-        .fn()
-        .mockResolvedValue({
-          ...data,
-          nodes: data.nodes.map((node) => ({ ...node, sourceLocation })),
-        });
+      const nodes = data.nodes.map((node) => ({ ...node, sourceLocation }));
+      const execute = vi.fn().mockResolvedValue({ ...data, nodes });
       const response = await buildAuthorizedApp(execute).inject({
         method: 'GET',
         url: `/workspace/dbt/graph?${VALID_QUERY}&projectionFeature=${feature}`,
