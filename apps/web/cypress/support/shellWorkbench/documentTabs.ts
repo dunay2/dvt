@@ -47,12 +47,17 @@ export function assertMixedDocumentTabs(): void {
   }
   cy.get('[data-slot="shell-top-bar"]').screenshot('workbench-mixed-tabs');
   cy.viewport(820, 720);
+  cy.get('[data-slot="shell-workspace-project-context"]').should(($project) => {
+    const name = $project[0]!;
+    expect(name.clientWidth, 'readable project name').to.be.greaterThan(name.scrollWidth / 2);
+  });
   cy.contains(strip + ' [aria-selected="true"]', 'Consulta 2').should(($tab) =>
     expectReachableTab($tab[0]!)
   );
   cy.get(strip + ' [data-slot="canvas-model-tab-close"]').should(($x) =>
     expectReachableTab($x[0]!)
   );
+  cy.get('[data-slot="shell-top-bar"]').screenshot('workbench-compact-tabs');
   cy.get(model).click();
   cy.get('[data-slot="canvas-model-editor"]').should('be.visible');
   cy.contains(strip + ' [role="tab"]', 'Consulta 2').focus();

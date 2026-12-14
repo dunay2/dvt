@@ -9,7 +9,7 @@
 }
 .strip:not([hidden]) {
   container: documents / inline-size;
-  min-width: min(70%, 30.5rem);
+  min-width: min(70%, 43vw, 30rem);
 }
 .tabs {
   flex: 0 1 auto;
