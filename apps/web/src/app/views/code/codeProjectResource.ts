@@ -1,6 +1,16 @@
 /** Resolve selected dbt files within the same fresh, file-authoritative project. */
 import type { DbtProjectGraphProjection, DbtSelectedModelAnalysis } from '@dvt/contracts';
 
+import type { FileContent } from '../../ports/workspace';
+
+export function codeFileResourceType(
+  file: Pick<FileContent, 'path' | 'language'> | undefined
+): 'model' | 'seed' | undefined {
+  if (!file) return;
+  if (file.path.toLowerCase().endsWith('.csv')) return 'seed';
+  if (file.language.toLowerCase() === 'sql') return 'model';
+}
+
 export function normalizedRelativePath(path: string | undefined): string | undefined {
   if (!path) return undefined;
   if (path.includes('\0') || path.includes(':')) return undefined;

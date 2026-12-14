@@ -8,7 +8,7 @@ import type { FileContent } from '../../ports/workspace';
 import { DEFAULT_USER_PERMISSIONS, useAuthorizationStore } from '../../stores/authorizationStore';
 import { useUiLayoutStore } from '../../stores/uiLayoutStore';
 import type { RunStartReceipt } from '../../ports/runs';
-import { executableContextFixture } from './codeWorkspaceFileContext.test-support';
+import { executableContextFixture, seedFileFixture } from './codeWorkspaceFileContext.test-support';
 import { acceptedPlan, createCodeModelCommandsHarness } from './CodeModelCommands.test-support';
 
 describe('Code model compilation and materialization', () => {
@@ -182,22 +182,8 @@ describe('CSV file execution', () => {
   afterEach(h.cleanup);
 
   function openCsv(): void {
-    const { project, file } = executableContextFixture('id,name\n1,Ada\n');
-    const csv = {
-      ...file,
-      path: `${project.projectRevision.projectRoot}/seeds/customers.csv`,
-      name: 'customers.csv',
-      language: 'csv',
-    };
-    const seed = {
-      ...project.nodes[0]!,
-      resourceType: 'seed' as const,
-      uniqueId: 'seed.demo.customers',
-      name: 'customers',
-      originalFilePath: 'seeds/customers.csv',
-    };
-    h.fixture = { ...h.fixture, file: csv, project: { ...project, nodes: [seed], edges: [] } };
-    h.serverFile = csv;
+    h.fixture = seedFileFixture();
+    h.serverFile = h.fixture.file;
   }
   it('prepares just the selected CSV and starts its accepted run only on request', async () => {
     openCsv();

@@ -12,7 +12,7 @@ import type { FileContent } from '../../ports/workspace';
 import { useSessionContext } from '../../services/AppServicesContext';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
 import { useAuthorizationStore } from '../../stores/authorizationStore';
-import { resolveCodeProjectResource } from './codeProjectResource';
+import { resolveCodeProjectResource, codeFileResourceType } from './codeProjectResource';
 import { CodeModelCommandBar } from './CodeModelCommandBar';
 import { useCodeModelExecution } from './useCodeModelExecution';
 import { CodeRunParametersDialog } from './CodeRunParametersDialog';
@@ -33,9 +33,9 @@ export function CodeModelCommands({
     session.getWorkspaceScopeSnapshot
   );
   const permissions = useAuthorizationStore((state) => state.userPermissions);
-  const seed = file.path.toLowerCase().endsWith('.csv');
-  if (!seed && file.language.toLowerCase() !== 'sql') return null;
-  const resource = resolveCodeProjectResource(project, file.path, seed ? 'seed' : 'model');
+  const type = codeFileResourceType(file);
+  if (!type) return null;
+  const resource = resolveCodeProjectResource(project, file.path, type);
   if (!resource || resource.materialized === 'ephemeral') return null;
   const modelId = resource.uniqueId;
   const identity = JSON.stringify([
