@@ -17,6 +17,18 @@ import {
 } from './dbtProjectFileExecutionStrategy';
 import { projectDbtProjectGraphToCanonicalCanvas } from './dbtProjectFileProjection';
 
+function dependency(
+  sourceUniqueId: string,
+  targetUniqueId: string
+): DbtProjectGraphProjection['edges'][number] {
+  return {
+    id: sourceUniqueId + '.' + targetUniqueId,
+    sourceUniqueId,
+    targetUniqueId,
+    relation: 'dependency',
+  };
+}
+
 function buildProjection(overrides: Record<string, unknown> = {}): DbtProjectGraphProjection {
   return DbtProjectGraphProjectionSchema.parse({
     schemaVersion: 'dbt-project-graph-projection.v1',
@@ -69,6 +81,33 @@ function buildProjection(overrides: Record<string, unknown> = {}): DbtProjectGra
 }
 
 describe('dbt project file execution strategy', () => {
+  it('preserves dependencies through ephemeral models without trying to run a CTE', () => {
+    const order = buildProjection().nodes[0]!;
+    const stage = { ...order, uniqueId: 'model.analytics.stage', name: 'stage' };
+    const values = {
+      ...order,
+      uniqueId: 'model.analytics.values',
+      name: 'values',
+      materialized: 'ephemeral',
+    };
+    const projection = buildProjection({
+      nodes: [stage, values, order],
+      edges: [
+        dependency(stage.uniqueId, values.uniqueId),
+        dependency(values.uniqueId, order.uniqueId),
+      ],
+    });
+    expect(projectDbtProjectGraphToCanonicalCanvas(projection).nodes).toHaveLength(3);
+    expect(buildDbtProjectFileExecutionStrategy(projection)).toMatchObject({
+      plannerGraphSource: {
+        nodes: [
+          { nodeId: order.uniqueId, dependsOn: [stage.uniqueId] },
+          { nodeId: stage.uniqueId, dependsOn: [] },
+        ],
+      },
+    });
+  });
+
   it('binds planner preview to the analyzed revision and server-owned target', () => {
     const projection = buildProjection();
     expect(projectDbtProjectGraphToCanonicalCanvas(projection).nodes).toMatchObject([
@@ -131,27 +170,6 @@ describe('dbt project file execution strategy', () => {
     });
   });
 
-  it('rejects an explicit selection that contains only non-executable project resources', () => {
-    const strategy = buildDbtProjectFileExecutionStrategy(buildProjection());
-    expect(strategy.kind).toBe('dbt_project_file_preview');
-    if (strategy.kind !== 'dbt_project_file_preview') return;
-
-    expect(
-      buildDbtProjectFilePlannerProjection({
-        strategy,
-        selectionIntent: {
-          mode: 'explicit',
-          nodeIds: ['source.analytics.raw.orders'],
-        },
-        workspaceNodeIds: ['source.analytics.raw.orders', 'model.analytics.orders'],
-      })
-    ).toEqual({
-      ok: false,
-      cause: 'explicit_selection_contains_unavailable_or_non_executable_nodes',
-      invalidNodeIds: ['source.analytics.raw.orders'],
-    });
-  });
-
   it('defaults to the executable workspace only when no project resource is selected', () => {
     const strategy = buildDbtProjectFileExecutionStrategy(buildProjection());
     expect(strategy.kind).toBe('dbt_project_file_preview');
@@ -169,39 +187,33 @@ describe('dbt project file execution strategy', () => {
     });
   });
 
-  it('rejects an explicitly empty selection instead of widening to the project workspace', () => {
+  it.each([
+    {
+      reason: 'non-executable source',
+      ids: ['source.analytics.raw.orders'],
+      visible: ['model.analytics.orders', 'source.analytics.raw.orders'],
+    },
+    {
+      reason: 'unavailable model',
+      ids: ['model.analytics.orders'],
+      visible: ['source.analytics.raw.orders'],
+    },
+    { reason: 'explicitly empty selection', ids: [], visible: ['model.analytics.orders'] },
+  ])('rejects $reason instead of widening to the workspace', ({ ids, visible }) => {
     const strategy = buildDbtProjectFileExecutionStrategy(buildProjection());
-    expect(strategy.kind).toBe('dbt_project_file_preview');
-    if (strategy.kind !== 'dbt_project_file_preview') return;
-
+    if (strategy.kind !== 'dbt_project_file_preview') throw new Error('Expected file strategy');
     expect(
       buildDbtProjectFilePlannerProjection({
         strategy,
-        selectionIntent: { mode: 'explicit', nodeIds: [] },
-        workspaceNodeIds: ['model.analytics.orders'],
+        selectionIntent: { mode: 'explicit', nodeIds: ids },
+        workspaceNodeIds: visible,
       })
     ).toEqual({
       ok: false,
-      cause: 'explicit_selection_is_empty',
-      invalidNodeIds: [],
-    });
-  });
-
-  it('rejects an executable project resource that is unavailable in the visible workspace', () => {
-    const strategy = buildDbtProjectFileExecutionStrategy(buildProjection());
-    expect(strategy.kind).toBe('dbt_project_file_preview');
-    if (strategy.kind !== 'dbt_project_file_preview') return;
-
-    expect(
-      buildDbtProjectFilePlannerProjection({
-        strategy,
-        selectionIntent: { mode: 'explicit', nodeIds: ['model.analytics.orders'] },
-        workspaceNodeIds: ['source.analytics.raw.orders'],
-      })
-    ).toEqual({
-      ok: false,
-      cause: 'explicit_selection_contains_unavailable_or_non_executable_nodes',
-      invalidNodeIds: ['model.analytics.orders'],
+      cause: ids.length
+        ? 'explicit_selection_contains_unavailable_or_non_executable_nodes'
+        : 'explicit_selection_is_empty',
+      invalidNodeIds: ids,
     });
   });
 
@@ -282,14 +294,7 @@ describe('dbt project file execution strategy', () => {
             visualEditability: { status: 'editable', operations: ['edit-sql'] },
           },
         ],
-        edges: [
-          {
-            id: 'edge.analytics.base.orders',
-            sourceUniqueId: 'model.analytics.base',
-            targetUniqueId: 'model.analytics.orders',
-            relation: 'dependency',
-          },
-        ],
+        edges: [dependency('model.analytics.base', 'model.analytics.orders')],
       })
     );
     expect(strategy.kind).toBe('dbt_project_file_preview');
@@ -333,5 +338,61 @@ describe('dbt project file execution strategy', () => {
     expect(
       isDbtProjectFilePreviewProvenanceCurrent(strategy, ['model.analytics.other'], provenance)
     ).toBe(false);
+  });
+});
+
+describe('file-backed CSV seeds', () => {
+  const seed = 'seed.analytics.customers';
+  const model = 'model.analytics.orders';
+  function plan(
+    ids: string[] | null,
+    onlySeed = false
+  ): ReturnType<typeof buildDbtProjectFilePlannerProjection> {
+    const orders = buildProjection().nodes[0]!;
+    const strategy = buildDbtProjectFileExecutionStrategy(
+      buildProjection({
+        nodes: [
+          {
+            ...orders,
+            resourceType: 'seed',
+            name: 'customers',
+            uniqueId: seed,
+            originalFilePath: 'seeds/customers.csv',
+            materialized: 'seed',
+          },
+          ...(onlySeed ? [] : [orders]),
+        ],
+        edges: onlySeed ? [] : [dependency(seed, model)],
+      })
+    );
+    if (strategy.kind !== 'dbt_project_file_preview') throw new Error('Expected file strategy');
+    return buildDbtProjectFilePlannerProjection({
+      strategy,
+      workspaceNodeIds: onlySeed ? [seed] : [seed, model],
+      selectionIntent: ids
+        ? { mode: 'explicit', nodeIds: ids }
+        : { mode: 'workspace', nodeIds: [] },
+    });
+  }
+
+  it('only loads CSV data on an explicit request and preserves ordering when selected with a model', () => {
+    expect(plan([seed])).toMatchObject({
+      ok: true,
+      graphSource: { nodes: [{ stepKind: 'DBT_SEED', nodeId: seed }] },
+    });
+    expect(plan([model, seed])).toMatchObject({
+      ok: true,
+      graphSource: { nodes: [{ nodeId: model, dependsOn: [seed] }, { nodeId: seed }] },
+    });
+    expect(plan(null, true)).toMatchObject({ ok: false });
+  });
+
+  it('never promotes a CSV dependency or a default workspace to a seed load', () => {
+    for (const ids of [[model], null]) {
+      expect(plan(ids)).toMatchObject({
+        ok: true,
+        graphSource: { nodes: [{ nodeId: model, dependsOn: [] }] },
+      });
+    }
   });
 });

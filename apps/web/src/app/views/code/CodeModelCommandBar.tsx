@@ -10,6 +10,7 @@ import styles from './CodeModelCommandBar.module.css';
 export type CodeModelCommandBarProps = Readonly<{
   language: string;
   modelName: string;
+  csv?: boolean;
   synchronized: boolean;
   compiled: boolean;
   parameterized?: boolean;
@@ -27,9 +28,23 @@ export type CodeModelCommandBarProps = Readonly<{
   configureParameters: () => void;
 }>;
 
+function commandLabels({ language, csv }: CodeModelCommandBarProps) {
+  const copy = resolveCodeModelCommandCopy(language);
+  if (!csv) return copy;
+  return {
+    ...copy,
+    commands: copy.csvCommands,
+    compile: copy.csvPrepare,
+    execute: copy.csvExecute,
+    ready: copy.csvReady,
+    compileFirst: copy.csvPrepareFirst,
+    scope: copy.csvScope,
+  };
+}
+
 /** Compile and Run share a toolbar; only an accepted current plan enables execution. */
 export function CodeModelCommandBar(props: CodeModelCommandBarProps) {
-  const copy = resolveCodeModelCommandCopy(props.language);
+  const copy = commandLabels(props);
   const descriptionId = useId();
   const status = resolveCodeModelCommandStatus(props, copy);
   return (

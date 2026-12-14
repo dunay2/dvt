@@ -1,4 +1,9 @@
-{{ config(materialized='table') }}
+{{ config(
+    materialized='table',
+    meta={'dvt': {'run_parameters': [
+        {'name': 'include_refunds', 'type': 'boolean', 'defaultValue': true}
+    ]}}
+) }}
 
 {% set states = ['paid', 'refunded'] if var('include_refunds', true) else ['paid'] %}
 

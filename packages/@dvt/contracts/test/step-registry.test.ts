@@ -197,3 +197,25 @@ describe('StepTypeRegistry constructor', () => {
     });
   });
 });
+
+describe('file-backed dbt seed registration', () => {
+  it('requires the dbt executor and a bounded seed selector', () => {
+    const registry = createDefaultStepTypeRegistry();
+    expect(registry.getExecutionProfile?.('DBT_SEED')?.requiredCapabilities).toContain(
+      'executor.dbt'
+    );
+    expect(registry.validate('DBT_SEED', {}).success).toBe(false);
+    const selector = {
+      version: 'v1',
+      uniqueId: 'seed.analytics.orders',
+      selector: 'package:analytics,resource_type:seed,file:orders.csv,fqn:analytics.orders',
+    };
+    expect(registry.validate('DBT_SEED', { custom: { dbtStepSelector: selector } }).success).toBe(
+      true
+    );
+    expect(
+      registry.validate('DBT_SEED', { custom: { dbtStepSelector: { ...selector, selector: '*' } } })
+        .success
+    ).toBe(false);
+  });
+});

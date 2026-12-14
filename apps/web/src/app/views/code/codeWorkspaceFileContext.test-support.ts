@@ -137,3 +137,31 @@ export function contextFixture(
     },
   };
 }
+
+export function seedFileFixture(): ReturnType<typeof contextFixture> {
+  const fixture = executableContextFixture('id,name\n1,Ada\n');
+  const { project, file } = fixture;
+  const csv = {
+    ...file,
+    path: `${project.projectRevision.projectRoot}/seeds/customers.csv`,
+    name: 'customers.csv',
+    language: 'plaintext',
+  };
+  const seed = {
+    ...project.nodes[0]!,
+    resourceType: 'seed' as const,
+    uniqueId: 'seed.demo.customers',
+    name: 'customers',
+    originalFilePath: 'seeds/customers.csv',
+  };
+  return {
+    ...fixture,
+    file: csv,
+    project: DbtProjectGraphProjectionSchema.parse({
+      ...project,
+      capabilities: { ...project.capabilities, codeOnlyResourceCount: 1 },
+      nodes: [seed],
+      edges: [],
+    }),
+  };
+}
