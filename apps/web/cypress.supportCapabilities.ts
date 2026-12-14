@@ -179,6 +179,7 @@ export const SUPPORT_CAPABILITIES: Readonly<Record<string, BrowserCoverage>> = {
   'apps/web/cypress/support/dbtFileProjection/mixedModelDraft.ts': ['available'],
   'apps/web/cypress/support/dbtFileProjection/mixedModelSql.ts': ['available'],
   'apps/web/cypress/support/dbtFileProjection/observedRun.ts': ['available'],
+  'apps/web/cypress/support/dbtFileProjection/orderPreview.ts': ['available'],
   'apps/web/cypress/support/dbtFileProjection/project.ts': ['available'],
   'apps/web/cypress/support/dbtFileProjection/references.ts': ['available'],
   'apps/web/cypress/support/codeWorkbench/bootstrap.ts': ['controlled'],
