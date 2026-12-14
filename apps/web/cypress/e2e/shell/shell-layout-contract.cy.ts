@@ -717,11 +717,15 @@ describe('Shell layout contract', () => {
     cy.get('[data-slot="sql-worksheet-editor"]').should('be.visible');
     cy.get('[data-slot="canvas-new"]').click();
     cy.get('[data-slot="canvas-create-document"]').click();
-    cy.get('[data-slot="canvas-document-name-form"] input').type('From SQL');
+    cy.get('[data-slot="canvas-document-name-form"] input').should('be.focused').type('From SQL');
     cy.get('[data-slot="canvas-document-name-form"] button[type="submit"]')
       .should('be.enabled')
       .click();
-    cy.contains('[role="tab"]', /^From SQL$/).should('have.attr', 'aria-selected', 'true');
+    cy.get('[role="tab"]').should(($tabs) => {
+      const created = $tabs.filter((_, tab) => tab.textContent === 'From SQL');
+      expect(created).to.have.length(1);
+      expect(created).to.have.attr('aria-selected', 'true');
+    });
   });
 
   it('opens the model catalogue directly from a fresh SQL session', () => {

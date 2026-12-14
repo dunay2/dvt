@@ -948,7 +948,12 @@ describe('independent SQL worksheet', () => {
       cy.contains('label', 'Active Canvas').find('input').check();
       cy.contains('label', 'Model name').should('be.visible');
       cy.contains('label', 'dbt project file').find('input').check();
-      cy.contains('Select a project with current dbt file authority.').should('be.visible');
+      cy.contains(
+        '[role="status"]',
+        'Choose an editable dbt project. If none are available, import one or request access.'
+      ).should('be.visible');
+      cy.contains('label:visible', 'Model name').find('input').type('order_totals');
+      cy.contains('button', 'Create dbt model').should('be.disabled');
     });
     cy.then(() => {
       expect(getE2eApiCalls(draftPath, 'PUT')).to.have.length(0);
