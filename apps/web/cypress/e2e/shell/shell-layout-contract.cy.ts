@@ -831,7 +831,10 @@ describe('Shell layout contract', () => {
       cy.contains('[role="tab"]', /^Review Canvas$/).click();
       cy.wrap(null).should(() => expect(saveCount()).to.equal(before + 1));
     });
-    cy.contains('Could not open the Canvas. The current tab is still active.').should('be.visible');
+    const failure = 'Could not open the Canvas. The current tab is still active.';
+    const errors = '[data-sonner-toast][data-type="error"]';
+    cy.get(errors).should('have.length', 1).and('contain.text', failure);
+    cy.get(errors).contains(failure).should('be.visible');
     cy.contains('[role="tab"]', draft.canvas.title).should('have.attr', 'aria-selected', 'true');
     cy.get(search).should('have.value', 'orders');
     cy.get('[data-slot="canvas-draft-save-status"]').should('not.exist');
