@@ -825,11 +825,11 @@ describe('Shell layout contract', () => {
     });
     cy.get(search).should('have.value', 'orders');
     cy.then(() => {
-      const saves = () => getE2eApiCalls('/workspace/graph/draft', 'PUT');
-      const before = saves().length;
+      const saveCount = (): number => getE2eApiCalls('/workspace/graph/draft', 'PUT').length;
+      const before = saveCount();
       rejectSave = true;
       cy.contains('[role="tab"]', /^Review Canvas$/).click();
-      cy.wrap(null).should(() => expect(saves()).to.have.length(before + 1));
+      cy.wrap(null).should(() => expect(saveCount()).to.equal(before + 1));
     });
     cy.contains('Could not open the Canvas. The current tab is still active.').should('be.visible');
     cy.contains('[role="tab"]', draft.canvas.title).should('have.attr', 'aria-selected', 'true');
