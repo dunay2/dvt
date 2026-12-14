@@ -37,11 +37,22 @@ export function assertMixedDocumentTabs(): void {
   const actions = strip + ' button[aria-label="Acciones de consulta"]';
   cy.get(actions).should('be.visible').focus();
   pressNativeKey('Enter');
-  cy.get('[role="menuitem"]').should('have.length', 6);
-  cy.contains('[role="menuitem"]', 'Historial').should('be.visible');
-  cy.contains('[role="menuitem"]', 'Métricas').should('be.visible');
+  cy.get('[role="menuitem"]').should('have.length', 4);
   pressNativeKey('Escape');
   cy.get(actions).should('be.focused');
+  for (const activity of ['Historial', 'Métricas']) {
+    cy.get(strip + ` button[aria-label="${activity}"]`).should(($button) =>
+      expectReachableTab($button[0]!)
+    );
+  }
+  cy.get('[data-slot="shell-top-bar"]').screenshot('workbench-mixed-tabs');
+  cy.viewport(820, 720);
+  cy.contains(strip + ' [aria-selected="true"]', 'Consulta 2').should(($tab) =>
+    expectReachableTab($tab[0]!)
+  );
+  cy.get(strip + ' [data-slot="canvas-model-tab-close"]').should(($x) =>
+    expectReachableTab($x[0]!)
+  );
   cy.get(model).click();
   cy.get('[data-slot="canvas-model-editor"]').should('be.visible');
   cy.contains(strip + ' [role="tab"]', 'Consulta 2').focus();

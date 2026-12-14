@@ -55,7 +55,7 @@ function WorksheetTabActions({ tabs, copy }: ToolsProps): JSX.Element {
   const { dispatch, layout } = tabs;
   const activate = useContext(WorkbenchActivation);
   const canJoin = layout.editors.length > 1 && layout.editors.includes(layout.active ?? '');
-  const actions = [
+  const editorActions = [
     {
       icon: Undo2,
       label: copy.reopenSheet,
@@ -70,29 +70,35 @@ function WorksheetTabActions({ tabs, copy }: ToolsProps): JSX.Element {
       disabled: !canSplitSqlWorksheet(layout),
     },
     { icon: PanelTop, label: copy.singleEditor, action: { type: 'join' }, disabled: !canJoin },
+  ] as const;
+  const activities = [
     { icon: History, label: copy.historyTab, action: { type: 'open', id: 'history' } },
     { icon: ChartNoAxesColumn, label: copy.metrics, action: { type: 'open', id: 'metrics' } },
   ] as const;
   const run = (action: SqlWorksheetLayoutAction) => activate('sql', () => dispatch(action));
+  const button = ({
+    icon: Icon,
+    label,
+    action,
+    ...options
+  }: (typeof editorActions)[number] | (typeof activities)[number]) => (
+    <Button
+      key={label}
+      type="button"
+      size="icon"
+      variant="ghost"
+      className={outputStyles.iconControl}
+      aria-label={label}
+      title={label}
+      onClick={() => run(action)}
+      {...options}
+    >
+      <Icon aria-hidden="true" />
+    </Button>
+  );
   return (
     <>
-      <div className={styles.tabActions}>
-        {actions.map(({ icon: Icon, label, action, ...options }) => (
-          <Button
-            key={label}
-            type="button"
-            size="icon"
-            variant="ghost"
-            className={outputStyles.iconControl}
-            aria-label={label}
-            title={label}
-            onClick={() => run(action)}
-            {...options}
-          >
-            <Icon aria-hidden="true" />
-          </Button>
-        ))}
-      </div>
+      <div className={styles.tabActions}>{editorActions.map(button)}</div>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button
@@ -107,7 +113,7 @@ function WorksheetTabActions({ tabs, copy }: ToolsProps): JSX.Element {
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" aria-label={copy.toolbar}>
-          {actions.map(({ icon: Icon, label, action, ...options }) => (
+          {editorActions.map(({ icon: Icon, label, action, ...options }) => (
             <DropdownMenuItem key={label} onSelect={() => run(action)} {...options}>
               <Icon aria-hidden="true" />
               {label}
@@ -115,6 +121,7 @@ function WorksheetTabActions({ tabs, copy }: ToolsProps): JSX.Element {
           ))}
         </DropdownMenuContent>
       </DropdownMenu>
+      {activities.map(button)}
     </>
   );
 }
