@@ -7,9 +7,7 @@ const dependencies = (() => {
 
   return {
     fs: require('node:fs'),
-    os: require('node:os'),
     path,
-    yaml: require('js-yaml'),
     Client: require('pg').Client,
     defaultPgUrl: require('./planning-db-run.cjs').defaultPgUrl,
     schemaName: require('./planning-db-schema.cjs').schemaName,
@@ -17,18 +15,29 @@ const dependencies = (() => {
   };
 })();
 
-const dbGovernanceSurfaceCatalogPath = 'tools/planning-db/state/db-governance-surfaces.json';
-const governanceUnitManifestPath = 'docs/planning/status/system-governance-unit-index.units.yaml';
-const governanceUnitNavigationPath =
-  'docs/planning/status/system-governance-unit-index-20260501.md';
-const planStoreNavigationPath =
-  'docs/planning/status/system-governance-planstore-file-ownership-20260501.md';
-const canonicalArtifactPaths = [
-  dbGovernanceSurfaceCatalogPath,
+const {
+  canonicalArtifactPaths,
   governanceUnitManifestPath,
   governanceUnitNavigationPath,
   planStoreNavigationPath,
-];
+  compareProjections,
+} = require('./planning-db/export-integrity.cjs');
+const { projectArtifacts, renderArtifact } = require('./planning-db/export-projections.cjs');
+
+function utcReviewDate(value) {
+  if (value instanceof Date && Number.isFinite(value.getTime()))
+    return value.toISOString().slice(0, 10);
+  if (
+    typeof value === 'string' &&
+    /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2}))?$/u.test(value)
+  ) {
+    const day = value.slice(0, 10);
+    if (Number.isFinite(Date.parse(day)) && new Date(day).toISOString().startsWith(day)) {
+      return utcReviewDate(new Date(value));
+    }
+  }
+  throw new Error('Cannot publish governance navigation without architecture review state.');
+}
 
 class PlanningDbExportRunner {
   constructor(deps = dependencies) {
@@ -42,52 +51,26 @@ class PlanningDbExportRunner {
   }
 
   parseArgs(argv) {
-    const options = {
-      check: false,
-      outputRoot: null,
+    const { values } = require('node:util').parseArgs({
+      args: argv,
+      options: {
+        check: { type: 'boolean', default: false },
+        'output-root': { type: 'string' },
+        'database-url': { type: 'string' },
+        help: { type: 'boolean', short: 'h' },
+      },
+    });
+    const output = values['output-root'] ?? this.defaultOutput(values.check);
+    return {
+      check: values.check,
+      outputRoot: this.deps.path.resolve(this.deps.repoRoot, output),
+      ...(values.help ? { help: true } : {}),
+      ...(values['database-url'] ? { databaseUrl: values['database-url'] } : {}),
     };
+  }
 
-    for (let index = 0; index < argv.length; index += 1) {
-      const token = argv[index];
-
-      if (token === '--check') {
-        options.check = true;
-        continue;
-      }
-
-      if (token === '--output-root') {
-        const next = argv[index + 1];
-        if (!next) {
-          throw new Error('Missing value for --output-root');
-        }
-        options.outputRoot = this.deps.path.resolve(this.deps.repoRoot, next);
-        index += 1;
-        continue;
-      }
-
-      if (token === '--database-url') {
-        const next = argv[index + 1];
-        if (!next) {
-          throw new Error('Missing value for --database-url');
-        }
-        options.databaseUrl = next;
-        index += 1;
-        continue;
-      }
-
-      if (token === '--help' || token === '-h') {
-        options.help = true;
-        continue;
-      }
-
-      throw new Error(`Unknown planning DB export option "${token}".`);
-    }
-
-    options.outputRoot =
-      options.outputRoot ||
-      this.deps.path.join(this.deps.repoRoot, '.generated-docs', 'planning-db-export');
-
-    return options;
+  defaultOutput(check) {
+    return check ? '.' : '.generated-docs/planning-db-export';
   }
 
   printHelp() {
@@ -117,13 +100,12 @@ class PlanningDbExportRunner {
             component.invariants,
             component.transitions,
             component.consumers,
-            component.governance_refs as "governanceRefs",
-            component.fowler_signals as "fowlerSignals",
-            definition.raw_units -> 0 as "rawUnit"
+            coalesce(to_jsonb(component.governance_refs), definition.raw_units -> 0 -> 'governance') as governance,
+            component.fowler_signals as "fowlerSignals"
           from ${this.deps.schemaName}.governance_unit_query definition
           left join ${this.deps.schemaName}.governance_component_definition_query component
             on component.component_id = definition.unit_id
-          order by definition.unit_id
+          order by definition.unit_id collate "C"
         `),
         client.query(`
           select
@@ -136,17 +118,14 @@ class PlanningDbExportRunner {
             surface.validation,
             surface.authority_mode as "authorityMode"
           from ${this.deps.schemaName}.db_governance_surfaces surface
-          order by surface.surface_name
+          order by surface.surface_name collate "C"
         `),
         client.query(`
           select max(coalesce(design.updated_at, design.created_at)) as "lastReviewedAt"
           from architecture.design design
         `),
       ]);
-    const lastReviewed = String(architectureReview.rows[0]?.lastReviewedAt || '').slice(0, 10);
-    if (!/^\d{4}-\d{2}-\d{2}$/u.test(lastReviewed)) {
-      throw new Error('Cannot publish governance navigation without architecture review state.');
-    }
+    const lastReviewed = utcReviewDate(architectureReview.rows[0]?.lastReviewedAt);
 
     return {
       governanceComponentEffectiveDefinitions: governanceComponentEffectiveDefinitions.rows,
@@ -155,274 +134,24 @@ class PlanningDbExportRunner {
     };
   }
 
-  nonEmptyList(value) {
-    return Array.isArray(value) && value.length > 0 ? value : undefined;
-  }
-
-  governanceUnitFromDefinition(definition) {
-    const rawUnit = definition.rawUnit || {};
-    const list = (value, fallback) =>
-      Array.isArray(value) ? value : Array.isArray(fallback) ? fallback : [];
-    const responsibilities = list(definition.responsibilities, rawUnit.responsibilities);
-    const nonGoals = list(definition.nonGoals, rawUnit.nonGoals);
-    const reasonsToChange = list(definition.reasonsToChange, rawUnit.reasonsToChange);
-    const publicApi = list(definition.publicApi, rawUnit.publicApi);
-    const owns = list(definition.owns, rawUnit.owns);
-    const excludes = list(definition.excludes, rawUnit.excludes);
-    const invariants = list(definition.invariants, rawUnit.invariants);
-    const transitions = list(definition.transitions, rawUnit.transitions);
-    const consumers = list(definition.consumers, rawUnit.consumers);
-    const governanceRefs = list(definition.governanceRefs, rawUnit.governance);
-    const fowlerSignals = list(definition.fowlerSignals, rawUnit.fowlerSignals);
-    const unit = {
-      id: definition.componentId,
-      name: definition.name,
-      ...(definition.parentComponentId ? { parent: definition.parentComponentId } : {}),
-      level: definition.level,
-      status: definition.status,
-      ...(definition.ownedConcern || rawUnit.ownedConcern
-        ? { ownedConcern: definition.ownedConcern || rawUnit.ownedConcern }
-        : {}),
-      ...(this.nonEmptyList(responsibilities) ? { responsibilities } : {}),
-      ...(this.nonEmptyList(nonGoals) ? { nonGoals } : {}),
-      ...(this.nonEmptyList(reasonsToChange) ? { reasonsToChange } : {}),
-      ...(this.nonEmptyList(publicApi) ? { publicApi } : {}),
-      owns,
-      ...(this.nonEmptyList(excludes) ? { excludes } : {}),
-      childrenRequired: definition.childrenRequired,
-      dddOwner: definition.dddOwner || rawUnit.dddOwner,
-      cqRails: definition.cqRails || rawUnit.cqRails,
-      ...(this.nonEmptyList(invariants) ? { invariants } : {}),
-      ...(this.nonEmptyList(transitions) ? { transitions } : {}),
-      ...(this.nonEmptyList(consumers) ? { consumers } : {}),
-      ...(this.nonEmptyList(governanceRefs) ? { governance: governanceRefs } : {}),
-      ...(this.nonEmptyList(fowlerSignals) ? { fowlerSignals } : {}),
-    };
-
-    return Object.fromEntries(Object.entries(unit).filter(([, value]) => value !== undefined));
-  }
-
-  renderGovernanceUnitManifest(definitions) {
-    const units = definitions.map((definition) => this.governanceUnitFromDefinition(definition));
-    const root = units.find((unit) => !unit.parent && unit.level === 'system');
-    if (!root) {
-      throw new Error('Cannot publish governance units without a root system component.');
+  async readSnapshot(client) {
+    await client.query('begin isolation level repeatable read read only');
+    try {
+      return await this.readPublicationRows(client);
+    } finally {
+      await client.query('rollback');
     }
-
-    return `---\n${this.deps.yaml.dump(
-      {
-        version: 1,
-        rootUnit: root.id,
-        units,
-      },
-      { lineWidth: 100, noRefs: true, sortKeys: false }
-    )}`;
   }
 
-  renderGovernanceUnitNavigation(definitions, lastReviewed) {
-    const root = definitions.find(
-      (definition) => !definition.parentComponentId && definition.level === 'system'
-    );
-    if (!root) {
-      throw new Error('Cannot publish governance navigation without a root system component.');
+  writeArtifacts(root, artifacts) {
+    const files = canonicalArtifactPaths.map((name) => [
+      this.deps.path.join(root, name),
+      renderArtifact(name, artifacts[name]),
+    ]);
+    for (const [file, text] of files) {
+      this.deps.fs.mkdirSync(this.deps.path.dirname(file), { recursive: true });
+      this.deps.fs.writeFileSync(file, text, 'utf8');
     }
-    const domains = definitions
-      .filter((definition) => definition.parentComponentId === root.componentId)
-      .sort((left, right) => left.componentId.localeCompare(right.componentId));
-    const domainLines = domains.map(
-      (definition) =>
-        `- \`${definition.componentId}\` — ${definition.name} (\`${definition.status}\`)`
-    );
-
-    return `---
-title: System Governance Unit Index
-status: Review
-owner: Architecture / Docs / Delivery
-last_reviewed: ${lastReviewed}
-planning_type: status
----
-
-# System Governance Unit Index
-
-> Generated from Planning DB authority. Do not edit this projection by hand.
-
-This page is navigation only. Current architecture ownership, hierarchy, status,
-relations and design scope must be consulted in the Planning DB before making an
-architecture or design decision.
-
-## Mandatory Queries
-
-\`\`\`bash
-pnpm planning:db:query units --parent-unit SYS-DVT --no-refresh
-pnpm planning:db:query component-metadata --component <COMPONENT-ID> --no-refresh
-pnpm planning:db:query architecture-designs
-pnpm planning:db:query architecture-scopes
-pnpm planning:db:query filesystem-coverage --no-refresh
-\`\`\`
-
-Publish derived human-review projections only when explicitly requested:
-
-\`\`\`bash
-pnpm planning:db:export --output-root .
-\`\`\`
-
-Ordinary documentation build and serve commands consume the last explicit
-publication and do not regenerate it.
-
-## Root Navigation
-
-${domainLines.join('\n')}
-`;
-  }
-
-  renderPlanStoreNavigation(definitions, lastReviewed) {
-    const planStoreDefinitions = definitions
-      .filter((definition) => /^SYS-PLANSTORE(?:-|$)/u.test(definition.componentId))
-      .sort((left, right) => left.componentId.localeCompare(right.componentId));
-    if (planStoreDefinitions.length === 0) {
-      throw new Error('Cannot publish PlanStore navigation without SYS-PLANSTORE authority.');
-    }
-    const componentLines = planStoreDefinitions.map(
-      (definition) =>
-        `- \`${definition.componentId}\` — ${definition.name} (\`${definition.status}\`)`
-    );
-
-    return `---
-title: System Governance Plan-Store Navigation
-status: Review
-owner: Architecture / Docs / Delivery
-last_reviewed: ${lastReviewed}
-planning_type: status
----
-
-# System Governance Plan-Store Navigation
-
-> Generated from Planning DB authority. Do not edit this projection by hand.
-
-This page intentionally contains no file inventory or copied totals. Query the
-current DB read models and generated Git ownership projection instead.
-
-## Mandatory Queries
-
-\`\`\`bash
-pnpm planning:db:query units --component SYS-PLANSTORE --no-refresh
-pnpm planning:db:query component-tree --parent-unit SYS-PLANSTORE --no-refresh
-pnpm planning:db:query files --domain SYS-PLANSTORE --limit 1000 --no-refresh
-pnpm planning:db:query filesystem-coverage --no-refresh
-\`\`\`
-
-## Component Navigation
-
-${componentLines.join('\n')}
-`;
-  }
-
-  writeTextArtifact(outputRoot, artifactPath, content) {
-    const outputPath = this.deps.path.join(outputRoot, artifactPath);
-    this.deps.fs.mkdirSync(this.deps.path.dirname(outputPath), { recursive: true });
-    this.deps.fs.writeFileSync(outputPath, content, 'utf8');
-  }
-
-  writeGovernanceProjections(publicationRows, outputRoot) {
-    const definitions = publicationRows.governanceComponentEffectiveDefinitions;
-    const lastReviewed = publicationRows.lastReviewed;
-    this.writeTextArtifact(
-      outputRoot,
-      governanceUnitManifestPath,
-      this.renderGovernanceUnitManifest(definitions)
-    );
-    this.writeTextArtifact(
-      outputRoot,
-      governanceUnitNavigationPath,
-      this.renderGovernanceUnitNavigation(definitions, lastReviewed)
-    );
-    this.writeTextArtifact(
-      outputRoot,
-      planStoreNavigationPath,
-      this.renderPlanStoreNavigation(definitions, lastReviewed)
-    );
-  }
-
-  writeDbGovernanceSurfaceCatalog(publicationRows, outputRoot) {
-    const artifactPath = this.deps.path.join(outputRoot, dbGovernanceSurfaceCatalogPath);
-    this.deps.fs.mkdirSync(this.deps.path.dirname(artifactPath), { recursive: true });
-    this.deps.fs.writeFileSync(
-      artifactPath,
-      `${JSON.stringify(
-        {
-          schemaVersion: 1,
-          surfaces: publicationRows.dbGovernanceSurfaces,
-        },
-        null,
-        2
-      )}\n`,
-      'utf8'
-    );
-  }
-
-  readArtifact(root, artifactPath) {
-    const absolutePath = this.deps.path.join(root, artifactPath);
-    if (!this.deps.fs.existsSync(absolutePath)) {
-      return null;
-    }
-
-    return this.deps.fs.readFileSync(absolutePath, 'utf8');
-  }
-
-  canonicalizeStructuredValue(value) {
-    if (Array.isArray(value)) {
-      return value.map((item) => this.canonicalizeStructuredValue(item));
-    }
-
-    if (value && typeof value === 'object') {
-      return Object.fromEntries(
-        Object.keys(value)
-          .sort()
-          .map((key) => [key, this.canonicalizeStructuredValue(value[key])])
-      );
-    }
-
-    return value;
-  }
-
-  normalizeArtifactForComparison(artifactPath, content) {
-    if (artifactPath === dbGovernanceSurfaceCatalogPath) {
-      return JSON.stringify(this.canonicalizeStructuredValue(JSON.parse(content)));
-    }
-
-    if (artifactPath === governanceUnitManifestPath) {
-      return JSON.stringify(this.canonicalizeStructuredValue(this.deps.yaml.load(content)));
-    }
-
-    return content;
-  }
-
-  compareGeneratedArtifacts({ expectedRoot, actualRoot, artifactPaths = canonicalArtifactPaths }) {
-    const missing = [];
-    const changed = [];
-
-    for (const artifactPath of artifactPaths) {
-      const expected = this.readArtifact(expectedRoot, artifactPath);
-      const actual = this.readArtifact(actualRoot, artifactPath);
-
-      if (expected === null || actual === null) {
-        missing.push(artifactPath);
-        continue;
-      }
-
-      if (
-        this.normalizeArtifactForComparison(artifactPath, expected) !==
-        this.normalizeArtifactForComparison(artifactPath, actual)
-      ) {
-        changed.push(artifactPath);
-      }
-    }
-
-    return {
-      ok: missing.length === 0 && changed.length === 0,
-      missing,
-      changed,
-    };
   }
 
   formatDiffReport(report) {
@@ -442,7 +171,20 @@ ${componentLines.join('\n')}
       lines.push(`- changed: ${artifactPath}`);
     }
 
+    for (const detail of report.units) lines.push('- ' + detail);
     return lines.join('\n');
+  }
+
+  publishOrCompare(rows, { check, outputRoot }) {
+    const artifacts = projectArtifacts(rows);
+    const root = this.deps.path.resolve(
+      this.deps.repoRoot,
+      outputRoot ?? this.defaultOutput(check)
+    );
+    if (!check) this.writeArtifacts(root, artifacts);
+    const report = compareProjections(root, artifacts);
+    if (!report.ok) throw new Error(this.formatDiffReport(report));
+    return { outputRoot: root, canonicalArtifactPaths, report };
   }
 
   async exportPlanningDerivedSurfaces(options = {}) {
@@ -450,54 +192,15 @@ ${componentLines.join('\n')}
       options.client ||
       new this.deps.Client({ connectionString: this.databaseUrl(options.databaseUrl) });
     const ownsClient = !options.client;
-    const cleanupDirs = [];
 
-    if (ownsClient) {
-      await client.connect();
-    }
-
+    if (ownsClient) await client.connect();
     try {
-      const publicationRows = await this.readPublicationRows(client);
-
-      const outputRoot = options.check
-        ? this.deps.fs.mkdtempSync(
-            this.deps.path.join(this.deps.os.tmpdir(), 'planning-db-export-output-')
-          )
-        : this.deps.path.resolve(options.outputRoot || this.parseArgs([]).outputRoot);
-
-      if (options.check) {
-        cleanupDirs.push(outputRoot);
-      } else {
-        this.deps.fs.mkdirSync(outputRoot, { recursive: true });
-      }
-
-      this.writeDbGovernanceSurfaceCatalog(publicationRows, outputRoot);
-      this.writeGovernanceProjections(publicationRows, outputRoot);
-      const report = options.check
-        ? this.compareGeneratedArtifacts({
-            expectedRoot: this.deps.repoRoot,
-            actualRoot: outputRoot,
-            artifactPaths: canonicalArtifactPaths,
-          })
-        : { ok: true, missing: [], changed: [] };
-
-      if (options.check && !report.ok) {
-        throw new Error(this.formatDiffReport(report));
-      }
-
-      return {
-        outputRoot,
-        canonicalArtifactPaths,
-        report,
-      };
+      const rows = ownsClient
+        ? await this.readSnapshot(client)
+        : await this.readPublicationRows(client);
+      return this.publishOrCompare(rows, options);
     } finally {
-      for (const dir of cleanupDirs.reverse()) {
-        this.deps.fs.rmSync(dir, { recursive: true, force: true });
-      }
-
-      if (ownsClient) {
-        await client.end();
-      }
+      if (ownsClient) await client.end();
     }
   }
 }
@@ -523,7 +226,7 @@ async function main() {
 
 if (require.main === module) {
   main().catch((error) => {
-    console.error(`[planning:db:export] ${error.message}`);
+    console.error(error.message);
     process.exit(1);
   });
 }

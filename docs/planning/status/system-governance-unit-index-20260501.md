@@ -2,7 +2,7 @@
 title: System Governance Unit Index
 status: Review
 owner: Architecture / Docs / Delivery
-last_reviewed: 2026-08-17
+last_reviewed: 2026-12-14
 planning_type: status
 ---
 
@@ -39,12 +39,14 @@ publication and do not regenerate it.
 - `SYS-API` — API workspace (`coverage-required`)
 - `SYS-CI-GOVERNANCE` — CI and automation governance (`coverage-required`)
 - `SYS-CONTRACTS` — Contracts workspace family (`coverage-required`)
+- `SYS-DBT-DIMENSIONAL-SALES-EXAMPLE` — Dimensional sales dbt example (`canonical`)
 - `SYS-DOCS-GOVERNANCE` — Documentation governance (`coverage-required`)
 - `SYS-OBSERVABILITY` — Observability domain (`coverage-required`)
 - `SYS-PLANNER` — Planner workspace family (`coverage-required`)
 - `SYS-PLANSTORE` — Plan-store domain (`review`)
 - `SYS-REPO-METADATA` — Repository metadata (`canonical`)
 - `SYS-RUNTIME` — Runtime domain (`coverage-required`)
+- `SYS-SUBSTRAIT-ANALYSIS` — Substrait document analysis (`review`)
 - `SYS-TRACEABILITY` — Traceability domain (`coverage-required`)
 - `SYS-WEB` — Web workspace (`coverage-required`)
 - `SYS-WORKERS` — Worker domain (`coverage-required`)

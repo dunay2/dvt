@@ -1,5 +1,9 @@
 /** ValidateChangedFiles for a develop candidate, before integration. */
 const path = require('node:path');
+const {
+  canonicalArtifactPaths,
+  readVerifiedManifest,
+} = require('./planning-db/export-integrity.cjs');
 const { checkFormattingAndLint } = require('./check-changed.cjs');
 const {
   defaultRunGitLines,
@@ -27,6 +31,42 @@ function checkWhitespace(git, baseSha, headSha) {
   }
 }
 
+function checkProjectionDiff(git, base, head, root) {
+  const edits = git([
+    'diff',
+    '--name-only',
+    '-z',
+    '--no-renames',
+    base,
+    head,
+    '--',
+    ...canonicalArtifactPaths,
+  ]);
+  if (!edits.length) return;
+  const tracked = git([
+    'ls-tree',
+    '-r',
+    '--name-only',
+    '-z',
+    head,
+    '--',
+    ...canonicalArtifactPaths,
+  ]);
+  if (tracked.length !== canonicalArtifactPaths.length)
+    throw new Error('Incomplete planning:db:export projection set.');
+  // A fresh develop checkout has no compiled crypto package. Only projection edits need it.
+  require('node:child_process').execFileSync(
+    process.execPath,
+    [
+      require.resolve('typescript/bin/tsc'),
+      '-p',
+      path.join(root, 'packages/@dvt/crypto/tsconfig.json'),
+    ],
+    { stdio: 'inherit' }
+  );
+  readVerifiedManifest(root);
+}
+
 function candidateFiles(baseRef, headRef, repoRootPath) {
   if (!baseRef || !headRef) throw new Error('Develop readiness requires both base and head.');
   const options = { repoRootPath, env: createGitRepositoryEnvironment() };
@@ -34,6 +74,7 @@ function candidateFiles(baseRef, headRef, repoRootPath) {
   const { baseSha, headSha } = resolveIterationComparison({ baseRef, repoRootPath });
   checkCandidateTree(git, headRef, headSha);
   checkWhitespace(git, baseSha, headSha);
+  checkProjectionDiff(git, baseSha, headSha, repoRootPath);
   return listCommittedChangedFiles({ baseRef: baseSha, headRef: headSha, runGitLines: git });
 }
 

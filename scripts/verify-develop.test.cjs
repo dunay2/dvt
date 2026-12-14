@@ -28,3 +28,13 @@ test('rejects a stale checkout and a working copy that would mask the committed 
   write('model.ts', 'export const model = 3;\n');
   assert.throws(() => candidateFiles(base, head, root), /working tree/iu);
 });
+
+test('rejects a manually changed projection without connecting to Planning DB', (t) => {
+  const { root, base, write, commit } = repository(t);
+  require('node:fs').mkdirSync(require('node:path').join(root, 'docs/planning/status'), {
+    recursive: true,
+  });
+  write('docs/planning/status/system-governance-unit-index.units.yaml', 'version: 1\nunits: []\n');
+  const head = commit(base);
+  assert.throws(() => candidateFiles(base, head, root), /planning:db:export/u);
+});

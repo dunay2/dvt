@@ -2,7 +2,7 @@
 title: System Governance Unit Taxonomy
 status: Review
 owner: Architecture / Docs / Delivery
-last_reviewed: 2026-05-01
+last_reviewed: 2026-12-14
 planning_type: status
 ---
 
@@ -132,6 +132,25 @@ Canonical component units also require semantic metadata:
 | `transitions`  | Accepted state, lifecycle, or ownership transitions                                   |
 | `consumers`    | Runtime, docs, CI, or operator consumers that depend on the component                 |
 
+## Authoring and verification
+
+Planning DB owns the component definitions. Register a design and use the
+governed component commands to create or revise the affected units. Git owns
+the tracked paths. The current component query and the offline indexes resolve
+those paths with the same rules.
+
+Run `pnpm planning:db:export:check` to compare the four projections against a
+read-only snapshot. Review the unit IDs and fields reported as changed. Once
+the decisions have been recorded, run `pnpm planning:db:export --output-root .`
+to refresh the unit manifest, the two navigation pages and the DB surface
+catalog. Review the diff and run `pnpm docs:governance:unit-coverage` with the
+new paths staged. Never import the checkout to resolve a discrepancy.
+
+The manifest carries the SHA-256 digest of the four normalized payloads,
+excluding the digest field itself. It detects inconsistent local edits even
+without database access. Only the live comparison can establish freshness.
+Documentation publishing and database recovery remain separate operations.
+
 ## Mechanical Rules
 
 The manifest is validated by:
@@ -155,7 +174,10 @@ The guard checks:
 - source units have component parents;
 - symbol units have source parents;
 - parent chains are acyclic;
-- overlapping ownership patterns fail.
+- superseded units cannot own files. A matching descendant takes precedence
+  over its own ancestors, including through intermediate units without
+  patterns. Overlapping effective owners in separate branches fail, regardless
+  of pattern length or order.
 
 ## Component Planning Rule
 
@@ -164,8 +186,7 @@ by-products. A file extraction may create a module, registrar, helper, test
 fixture, or source file under an existing component, but it must not create a
 new component identity unless the component was planned first.
 
-Before adding a new `component` or `source` unit to the manifest, the planning
-surface must already name:
+Before registering a new `component` or `source` in Planning DB, record the following information.
 
 - the parent unit and root chain;
 - the DDD owner;
