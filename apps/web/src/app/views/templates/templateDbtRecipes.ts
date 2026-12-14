@@ -14,7 +14,7 @@ import ordersHistory from './library/dbt/orders_history.yml?raw';
 import nonNegative from './library/dbt/non_negative.sql?raw';
 import invalidOrders from './library/dbt/invalid_orders.sql?raw';
 import salesQuality from './library/dbt/sales_quality.yml?raw';
-import orderDocs from './library/dbt/order_docs.md?raw';
+import orderDocs from './library/dbt/order_docs.md.jinja?raw';
 import testStgOrders from './library/dbt/test_stg_orders.yml?raw';
 import salesReview from './library/dbt/sales_review.sql?raw';
 import orderControls from './library/dbt/order_controls.sql?raw';
