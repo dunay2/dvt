@@ -1,4 +1,25 @@
 /** Trace only direct aliases. Never guess which operand of a calculation to name. */
+import type { SelectedRelationInput } from './useSelectedRelationInput';
+export function selectedInputFields(input: SelectedRelationInput) {
+  const labels = inputFieldLabels(
+    input.schema.bindings,
+    input.analysis.document?.sidecar.fields ?? [],
+    input.analysis.session.rootId
+  );
+  return input.schema.bindings
+    .filter(
+      (field) =>
+        field.parentFieldId == null &&
+        input.analysis.session.allowsInputSchema(input.schema.fields[field.outputOrdinal]!)
+    )
+    .map((field) => ({
+      fieldId: field.fieldId,
+      name: labels.get(field.fieldId) ?? field.displayName ?? field.fieldId,
+      dataType: input.schema.fields[field.outputOrdinal]?.type.kind.case,
+      ordinal: field.outputOrdinal,
+    }));
+}
+
 type NamedField = Readonly<{
   fieldId: string;
   relationId: string;

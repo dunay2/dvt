@@ -6,6 +6,17 @@ import { applySelectedRelationWindow } from './canvasSelectedRelationWindow';
 import { applySelectedRelationAggregate } from './canvasSelectedRelationAggregate';
 import { dvtSubstraitExpression } from './canvasDvtSubstraitExpression';
 
+function readJoinReferences(session: ReturnType<typeof selectedUnaryScenario>['session']) {
+  const selected = session.locate(session.rootId, session.revision).relation.relType;
+  if (selected.case !== 'join' || selected.value.expression?.rexType.case !== 'scalarFunction')
+    throw new Error('Expected JOIN');
+  return selected.value.expression.rexType.value.arguments.map((argument) =>
+    argument.argType.case === 'value'
+      ? dvtSubstraitExpression.fieldOrdinal(argument.argType.value)
+      : null
+  );
+}
+
 describe('schema-changing operations before a consumer', () => {
   it('resolves old duplicate sums by direct output lineage even after reordering', () => {
     const inputs = ['u', 'c'].map((fieldId, outputOrdinal) => ({
@@ -63,14 +74,7 @@ describe('schema-changing operations before a consumer', () => {
       expect(session.locate(sibling.binding.relationId, session.revision).relation).toEqual(
         sibling.relation
       );
-      const selected = session.locate(session.rootId, session.revision).relation.relType;
-      if (selected.case !== 'join' || selected.value.expression?.rexType.case !== 'scalarFunction')
-        throw new Error('Expected JOIN');
-      const references = selected.value.expression.rexType.value.arguments.map((argument) =>
-        argument.argType.case === 'value'
-          ? dvtSubstraitExpression.fieldOrdinal(argument.argType.value)
-          : null
-      );
+      const references = readJoinReferences(session);
       expect(references).toEqual([0, port === 0 ? 4 : 3]);
       expect(deriveSubstraitSchemas(next).schemas.get(session.rootId)).toEqual(baseline.fields);
     }

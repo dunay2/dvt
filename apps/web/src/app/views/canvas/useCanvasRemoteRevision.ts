@@ -19,7 +19,12 @@ function readyToSync(query: { isPending: boolean; isError: boolean }) {
   return !query.isPending && !query.isError;
 }
 
-function canAdopt(session: RevisionSync['draftSession'], revision: string | null) {
+function canAdopt(
+  session: RevisionSync['draftSession'],
+  revision: string | null,
+  previous: string | null
+) {
+  if (previous === revision) return false;
   return (
     revision !== null &&
     session.draftRevision !== revision &&
@@ -40,12 +45,11 @@ export function useCanvasRemoteRevision({
   const revision = remote?.record?.revision ?? null;
   const previous = useRef(revision);
   const ready = readyToSync(graphDraftQuery) && readyToSync(graphAuthorityQuery);
-  const changed = ready && previous.current !== revision && canAdopt(draftSession, revision);
+  const changed = ready && canAdopt(draftSession, revision, previous.current);
   useEffect(() => {
     if (!ready) return;
     previous.current = revision;
-    const record = remote?.record;
-    if (!changed || !record) return;
+    if (!changed || !remote) return;
     clearSaveDebounce(refs);
     invalidateInFlightSaveAttempt();
     applyReloadedRemoteDraft(remote, buildCanonicalSnapshotFromDraftState(remote));
