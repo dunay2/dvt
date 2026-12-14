@@ -12,6 +12,7 @@ import { cn } from '../../components/ui/utils';
 import { dbtCanvasSurfaceStrategy } from '../../plugins/dbt/dbtCanvasSurfaceStrategy';
 import { DVT_AUTHORING_NODE_KINDS } from '../../plugins/dvt/dvtNodeTypeCatalog';
 import type { DbtProjectFilesAuthorityBinding } from '../../ports/dbtProjectGraph';
+import { useSessionContext } from '../../services/AppServicesContext';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
 import type { CanvasModalHostProps } from './canvasModalHost.types';
 import { CANVAS_ROUTE_ID } from './canvasDraftPresentationStore';
@@ -127,6 +128,7 @@ export function useDbtProjectFilesAuthoritySurface({
   onSourceImportInitialSelectionConsumed?: CanvasShellProps['onSourceImportInitialSelectionConsumed'];
 }>): DbtProjectFilesAuthoritySurface {
   const controller = useDbtProjectFilesAuthorityController(authorityBinding);
+  const sessionContext = useSessionContext();
   const bootstrapPresentation = useMemo(() => {
     if (controller.query.isPending) {
       return createPendingRouteBootstrapPresentation('Analyzing the scoped dbt project.');
@@ -222,6 +224,7 @@ export function useDbtProjectFilesAuthoritySurface({
       inspectorGraphNodes: controller.canonicalNodes,
       inspectorGraphEdges: controller.canonicalEdges,
       inspectorAuthoring: {
+        workspaceScope: sessionContext.getWorkspaceScopeSnapshot(),
         canEditNode: false,
         onApplyNodeDraft: () => unsupportedFileProjectionCommand('Edit graph node properties'),
       },
