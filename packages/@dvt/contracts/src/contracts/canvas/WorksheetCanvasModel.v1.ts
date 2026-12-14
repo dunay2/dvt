@@ -131,6 +131,8 @@ export const WorksheetCanvasModelProposalSchema = z.discriminatedUnion('status',
     }, 'A successful proposal requires a complete visible canonical Model with exact input or literal execution authority.'),
   ProposalIdentitySchema.extend({
     status: z.literal('invalid'),
+    // Syntax inspection can reject a query before a physical binding context exists.
+    contextSha256: ModelSqlDigestSchema.optional(),
     diagnostics: z.array(ModelSqlDiagnosticSchema).min(1).max(128),
   }).strict(),
 ]);

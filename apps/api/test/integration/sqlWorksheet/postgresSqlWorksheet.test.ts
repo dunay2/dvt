@@ -202,6 +202,23 @@ describe.skipIf(adminUrl === undefined)('independent SQL worksheet native Postgr
     return ExecuteWorkspaceSqlResponseSchema.parse(response.json()).execution;
   }
 
+  it('locates the qualified unknown column without leaking PostgreSQL text', async () => {
+    const sql = '/* 🐦 */ SELECT\n  s.net_centss FROM (SELECT 1 AS net_cents) AS s';
+    const startOffset = sql.indexOf('s.net_centss');
+    const failed = await runWorksheet(sql);
+    expect(failed).toMatchObject({
+      status: 'failed',
+      error: {
+        code: 'undefined_column',
+        diagnostics: [{ startOffset, endOffset: startOffset + 's.net_centss'.length }],
+      },
+    });
+    expect(await runWorksheet(sql.replace('net_centss', 'net_cents'))).toMatchObject({
+      status: 'succeeded',
+      rowCount: 1,
+    });
+  });
+
   it('points to the original FROM token and retains the failed query after an explicit correction', async () => {
     const sql =
       '/* 🐦 ventas */ SELECT staged_sales_lines.id AS id\nFROM staged_sales_lines WHERE 1=1;';

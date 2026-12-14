@@ -73,7 +73,8 @@ export class ModelSqlSourceError extends Error {
   public constructor(
     readonly code: ModelSqlDiagnostic['code'],
     message: string,
-    readonly byteOffset?: number
+    readonly byteOffset?: number,
+    readonly construct?: ModelSqlDiagnostic['construct']
   ) {
     super(message);
     this.name = 'ModelSqlSourceError';
@@ -82,13 +83,15 @@ export class ModelSqlSourceError extends Error {
 export function sourceError(
   code: ModelSqlDiagnostic['code'],
   message: string,
-  node?: PostgresAstNode
+  node?: PostgresAstNode,
+  construct?: ModelSqlDiagnostic['construct']
 ): never {
   const location = node?.['location'];
   throw new ModelSqlSourceError(
     code,
     message,
-    typeof location === 'number' && location >= 0 ? location : undefined
+    typeof location === 'number' && location >= 0 ? location : undefined,
+    construct
   );
 }
 export function sqlObject(value: unknown): PostgresAstNode {

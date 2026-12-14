@@ -60,6 +60,9 @@
   font-size: var(--text-ui-caption);
   line-height: var(--text-ui-caption-line-height);
 }
+.previewChoices[data-selecting='true'] {
+  border-inline-start-color: var(--border-subtle);
+}
 .previewChoices p {
   display: flex;
   align-items: flex-start;

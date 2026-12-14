@@ -16,6 +16,7 @@ import { jcsCanonicalize, sha256HexUtf8 } from '@dvt/crypto';
 
 import { CanvasModelSqlUnavailableError } from '../ports/canvasModelSql.js';
 
+import { nextWorksheetCardPosition } from './worksheetCanvasLayout.js';
 import { replaceActiveCanvas } from './worksheetCanvasModelDraft.js';
 
 function fileModelIdentity(reference: WorkspaceDbtModelReference | undefined) {
@@ -72,7 +73,7 @@ export function appendWorksheetFileModel(
     node,
     draft: replaceActiveCanvas(draft, [...draft.nodes, node], draft.edges, [...draft.nodeIds, id], {
       ...draft.nodePositions,
-      [id]: { x: 80, y: 80 + draft.nodeIds.length * 160 },
+      [id]: nextWorksheetCardPosition(draft),
     }),
   };
 }

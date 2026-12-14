@@ -1,7 +1,8 @@
 /** Owned concern: reconcile one authoritative selected node with one transient workbench draft. */
 import {
   useCallback,
-  useEffect,
+  useContext,
+  useLayoutEffect,
   useMemo,
   useReducer,
   type Dispatch,
@@ -9,6 +10,11 @@ import {
 } from 'react';
 
 import type { CanonicalNode } from '../../types/canonical';
+import {
+  InspectorDrafts,
+  useRetainInspectorDraft,
+  type DraftControllerState,
+} from './CanvasInspectorDrafts';
 import type { WorkspaceScope } from '../../ports/sessionContext';
 import type { CanvasInspectorNodeDraft } from './canvasInspectorAuthoring.types';
 import {
@@ -26,17 +32,10 @@ export type CanvasNodeWorkbenchDraftController = Readonly<{
   onResetDraft: () => void;
 }>;
 
-type DraftControllerState = Readonly<{
-  nodeId: string;
-  authoritativeDraft: CanvasInspectorNodeDraft;
-  draft: CanvasInspectorNodeDraft;
-  submittedDraft: CanvasInspectorNodeDraft | null;
-  tagsText: string;
-}>;
-
 type DraftControllerAction =
   | Readonly<{
       type: 'authority-received';
+      retained?: DraftControllerState;
       nodeId: string;
       draft: CanvasInspectorNodeDraft;
     }>
@@ -98,31 +97,36 @@ function resolveStateUpdate<T>(currentValue: T, update: SetStateAction<T>): T {
   return typeof update === 'function' ? (update as (previousValue: T) => T)(currentValue) : update;
 }
 
+function reconcileAuthority(
+  previous: DraftControllerState,
+  action: Extract<DraftControllerAction, { type: 'authority-received' }>
+): DraftControllerState {
+  const state = previous.nodeId === action.nodeId ? previous : action.retained;
+  if (!state) return createDraftControllerState(action.nodeId, action.draft);
+  if (
+    state.submittedDraft != null &&
+    areCanvasInspectorNodeDraftsEqual(state.submittedDraft, action.draft)
+  ) {
+    return createDraftControllerState(action.nodeId, action.draft);
+  }
+
+  if (!areCanvasInspectorNodeDraftsEqual(state.draft, state.authoritativeDraft)) {
+    return {
+      ...state,
+      authoritativeDraft: action.draft,
+    };
+  }
+
+  return createDraftControllerState(action.nodeId, action.draft);
+}
+
 function reduceDraftControllerState(
   state: DraftControllerState,
   action: DraftControllerAction
 ): DraftControllerState {
   switch (action.type) {
     case 'authority-received': {
-      if (state.nodeId !== action.nodeId) {
-        return createDraftControllerState(action.nodeId, action.draft);
-      }
-
-      if (
-        state.submittedDraft != null &&
-        areCanvasInspectorNodeDraftsEqual(state.submittedDraft, action.draft)
-      ) {
-        return createDraftControllerState(action.nodeId, action.draft);
-      }
-
-      if (!areCanvasInspectorNodeDraftsEqual(state.draft, state.authoritativeDraft)) {
-        return {
-          ...state,
-          authoritativeDraft: action.draft,
-        };
-      }
-
-      return createDraftControllerState(action.nodeId, action.draft);
+      return reconcileAuthority(state, action);
     }
     case 'draft-changed':
       return {
@@ -164,18 +168,28 @@ export function useCanvasNodeWorkbenchDraftController(
   workspaceScope?: WorkspaceScope
 ): CanvasNodeWorkbenchDraftController {
   const authoritativeDraft = useMemo(() => createCanvasInspectorNodeDraft(node), [node]);
+  const drafts = useContext(InspectorDrafts);
+  const identity = JSON.stringify([
+    workspaceScope?.tenantId,
+    workspaceScope?.projectId,
+    workspaceScope?.environmentId,
+    node.id,
+  ]);
   const [state, dispatch] = useReducer(
     reduceDraftControllerState,
-    createDraftControllerState(node.id, authoritativeDraft)
+    drafts?.get(identity) ?? createDraftControllerState(identity, authoritativeDraft)
   );
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     dispatch({
       type: 'authority-received',
-      nodeId: node.id,
+      retained: drafts?.get(identity),
+      nodeId: identity,
       draft: authoritativeDraft,
     });
-  }, [authoritativeDraft, node.id]);
+  }, [authoritativeDraft, identity, drafts]);
+
+  useRetainInspectorDraft(drafts, identity, state);
 
   const onDraftChange = useCallback<Dispatch<SetStateAction<CanvasInspectorNodeDraft>>>(
     (update) => dispatch({ type: 'draft-changed', update }),

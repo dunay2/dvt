@@ -133,7 +133,6 @@ function resolveMiniMapNodeColor(node: { data?: unknown }): string {
 
 type CanvasReactFlowSurfaceProps = Omit<
   CanvasViewportSurfaceViewProps,
-  | 'viewportRef'
   | 'resolvedCanvasPalette'
   | 'contextMenuLabel'
   | 'nodeHealthPopoverModel'
@@ -157,6 +156,7 @@ function FitComparison({ manual }: Readonly<{ manual: RefObject<boolean> }>) {
 }
 
 function CanvasViewportReactFlowSurface({
+  viewportRef,
   canvasId,
   canEditEdges,
   canDeleteWithKeyboard,
@@ -187,7 +187,7 @@ function CanvasViewportReactFlowSurface({
   copy,
 }: CanvasReactFlowSurfaceProps): JSX.Element {
   const comparison = useContext(ComparisonExplorer);
-  const manual = useCanvasDocumentFraming(canvasId, viewport, nodesWithImpact);
+  const manual = useCanvasDocumentFraming(canvasId, viewport, nodesWithImpact, viewportRef);
   const markManual = () => {
     manual.current = true;
   };
@@ -365,6 +365,7 @@ export function CanvasViewportSurfaceView({
       >
         <CanvasViewportReactFlowSurface
           {...reactFlowSurfaceProps}
+          viewportRef={viewportRef}
           contextMenuPresenter={contextMenuPresenter}
           contextSurfaceLabel={contextSurfaceLabel}
           onCloseNodeHealthPopover={onCloseNodeHealthPopover}

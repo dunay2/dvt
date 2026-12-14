@@ -121,6 +121,7 @@ export function operand(ctx: PredicateContext, node: PostgresAstNode, depth = 0)
   return sourceError(
     'unsupported_sql',
     'Predicate operands require direct fields, admitted literals or explicit scalar casts.',
-    node
+    node,
+    'predicate_operand'
   );
 }

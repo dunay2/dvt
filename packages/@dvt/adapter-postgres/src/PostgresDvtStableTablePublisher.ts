@@ -160,14 +160,15 @@ export class PostgresDvtStableTablePublisher {
 
 function result(
   input: PostgresDvtStableTablePublishInput,
-  rowsWritten: number,
+  rowsInTarget: number,
   predecessorToken: string | null,
   publicationOutcome: PostgresDvtStableTablePublishResult['publicationOutcome']
 ): PostgresDvtStableTablePublishResult {
   return {
     targetSchema: input.target.schema,
     targetRelation: input.target.relation,
-    rowsWritten,
+    rowsInTarget,
+    rowsWritten: publicationOutcome === 'verified-existing' ? 0 : rowsInTarget,
     publicationToken: input.publicationToken,
     predecessorToken,
     publicationOutcome,

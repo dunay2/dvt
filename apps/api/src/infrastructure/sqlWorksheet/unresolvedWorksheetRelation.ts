@@ -47,6 +47,43 @@ function locateRelation(statement: AdmittedWorksheetSql, position: number): SqlS
   return { startOffset, endOffset: startOffset + token.length };
 }
 
+const columnReference = new RegExp(
+  '^' +
+    WORKSPACE_SQL_IDENTIFIER_PATTERN +
+    '(?:\\s*\\.\\s*' +
+    WORKSPACE_SQL_IDENTIFIER_PATTERN +
+    '){0,3}',
+  'u'
+);
+
+function locateColumn(statement: AdmittedWorksheetSql, position: number): SqlSpan | undefined {
+  if (!Number.isSafeInteger(position) || position < 0) return;
+  const prefix = Array.from(statement.sql).slice(0, position).join('');
+  const offset = statement.byteOffset + Buffer.byteLength(prefix);
+  const known = somePostgresAstNode(
+    statement.ast,
+    (node) => 'ColumnRef' in node && worksheetAstObject(node.ColumnRef)?.location === offset
+  );
+  if (!known) return;
+  const token = columnReference.exec(statement.sql.slice(prefix.length))?.[0];
+  if (!token) return;
+  const startOffset = statement.startOffset + prefix.length;
+  return { startOffset, endOffset: startOffset + token.length };
+}
+
+export function unresolvedWorksheetColumn(
+  statement: AdmittedWorksheetSql,
+  position: number
+): WorkspaceSqlQueryError {
+  const message = 'A column could not be resolved.';
+  const span = locateColumn(statement, position);
+  return new WorkspaceSqlQueryError({
+    code: 'undefined_column',
+    message,
+    ...(span ? { diagnostics: [{ message, ...span }] } : {}),
+  });
+}
+
 export function unresolvedWorksheetRelation(
   statement: AdmittedWorksheetSql,
   position: number

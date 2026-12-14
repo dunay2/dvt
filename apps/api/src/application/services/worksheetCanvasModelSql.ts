@@ -7,6 +7,7 @@ import {
 
 import { CanvasModelSqlUnavailableError } from '../ports/canvasModelSql.js';
 
+import { sourceDiagnostic } from './canvasModelSqlDiagnostics.js';
 import { parsePostgresTransformSqlStructure } from './postgresTransformSqlPolicy.js';
 import {
   mapWorksheetAst as mapAst,
@@ -35,7 +36,8 @@ async function selectAst(sql: string): Promise<PostgresAstNode> {
   try {
     return normalizePostgresModelCtes(parsed.ast);
   } catch (error) {
-    if (error instanceof ModelSqlSourceError) throw new CanvasModelSqlUnavailableError(error.code);
+    if (error instanceof ModelSqlSourceError)
+      throw new CanvasModelSqlUnavailableError(error.code, [sourceDiagnostic(error, sql)]);
     throw error;
   }
 }

@@ -16,7 +16,8 @@ function cardsMeasured(nodes: readonly Node[]): boolean {
 export function useCanvasDocumentFraming(
   canvasId: string | undefined,
   viewport: CanvasViewportPosition | null,
-  nodes: readonly Node[]
+  nodes: readonly Node[],
+  viewportRef: RefObject<HTMLDivElement>
 ) {
   const { fitView } = useReactFlow();
   const frame = useRef({ canvasId, fitted: false });
@@ -32,7 +33,50 @@ export function useCanvasDocumentFraming(
     frame.current.fitted = true;
     void fitView(CANVAS_FIT_VIEW_OPTIONS);
   }, [canvasId, viewport, nodes, fitView]);
+  useRestoreVisibleCards({ manual, viewportRef, viewport, nodes, fitView });
   return manual;
+}
+
+function useRestoreVisibleCards({
+  manual,
+  viewportRef,
+  viewport,
+  nodes,
+  fitView,
+}: Readonly<{
+  manual: RefObject<boolean>;
+  viewportRef: RefObject<HTMLDivElement>;
+  viewport: CanvasViewportPosition | null;
+  nodes: readonly Node[];
+  fitView: ReturnType<typeof useReactFlow>['fitView'];
+}>) {
+  useEffect(() => {
+    const element = viewportRef.current;
+    if (!element || !viewport || !cardsMeasured(nodes)) return;
+    const recover = () => {
+      if (manual.current || !hasArea(element)) return;
+      if (nodes.some((node) => outsideFrame(node, viewport, element)))
+        void fitView(CANVAS_FIT_VIEW_OPTIONS);
+    };
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(recover);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [manual, viewport, viewportRef, fitView, nodes]);
+}
+function hasArea(element: HTMLElement) {
+  return element.clientWidth > 0 && element.clientHeight > 0;
+}
+
+function outsideFrame(node: Node, viewport: CanvasViewportPosition, element: HTMLElement) {
+  const x = node.position.x * viewport.zoom + viewport.x;
+  const y = node.position.y * viewport.zoom + viewport.y;
+  return (
+    x >= element.clientWidth ||
+    y >= element.clientHeight ||
+    x + (node.measured?.width ?? 0) * viewport.zoom <= 0 ||
+    y + (node.measured?.height ?? 0) * viewport.zoom <= 0
+  );
 }
 
 type CanvasViewportReactFlowApi = Readonly<{

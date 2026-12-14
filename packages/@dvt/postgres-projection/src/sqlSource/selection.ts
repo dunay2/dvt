@@ -51,7 +51,7 @@ function selectStarTarget(
   });
 }
 
-function readOutputAlias(item: PostgresAstNode): string | null {
+export function readOutputAlias(item: PostgresAstNode): string | null {
   const alias = item['name'];
   if (alias == null) return null;
   if (typeof alias !== 'string' || alias.length === 0)

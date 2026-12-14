@@ -221,12 +221,31 @@ export const DvtPostgresPublicationEvidenceSchema = z
       })
       .strict(),
     rowsWritten: z.number().int().nonnegative(),
+    rowsInTarget: z.number().int().nonnegative().optional(),
     providerQueryId: NonBlankStringSchema.optional(),
     startedAt: IsoUtcStringSchema,
     completedAt: IsoUtcStringSchema,
     durationMs: z.number().int().nonnegative(),
   })
-  .strict();
+  .strict()
+  .refine(
+    ({ rowsInTarget, rowsWritten, publication }) =>
+      rowsInTarget === undefined ||
+      rowsWritten === (publication.outcome === 'verified-existing' ? 0 : rowsInTarget),
+    { message: 'Publication row counts contradict the target operation.' }
+  );
+
+/** Decode older verification receipts for reads without changing persisted event bytes. */
+export function readDvtPostgresPublicationEvidence(
+  value: unknown
+): z.infer<typeof DvtPostgresPublicationEvidenceSchema> | undefined {
+  const parsed = DvtPostgresPublicationEvidenceSchema.safeParse(value);
+  if (!parsed.success) return undefined;
+  const receipt = parsed.data;
+  if (receipt.publication.outcome !== 'verified-existing' || receipt.rowsInTarget !== undefined)
+    return receipt;
+  return { ...receipt, rowsWritten: 0, rowsInTarget: receipt.rowsWritten };
+}
 
 export const StepResultEvidenceSchema = z.union([
   MaterializationEvidenceSchema,

@@ -73,7 +73,9 @@ export function resolveCanvasExecutionGraphFailureMessage(
     case 'graph_authority_unavailable':
       return copy.planGraphAuthorityRefusedMessage;
     case 'protected_path_required':
-      return copy.previewProvenanceTransformPathRequiredMessage;
+      return (failure.outputCandidates?.length ?? 0) > 1
+        ? copy.previewChooseOutputMessage
+        : copy.previewProvenanceTransformPathRequiredMessage;
     case 'dbt_projection_failed':
       return failure.diagnostic;
   }

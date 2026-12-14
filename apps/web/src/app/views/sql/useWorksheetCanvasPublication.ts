@@ -1,8 +1,9 @@
 /** Confirm source freshness and preserve one idempotent graph-save acknowledgement. */
 import { useState } from 'react';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
-import type { WorkspaceGraphDraftSaveResponse, WorkspaceGraphDraftScope } from '@dvt/contracts';
-import { queryKeys } from '../../queries/queryKeys';
+import type { WorkspaceGraphDraftSaveResponse } from '@dvt/contracts';
+import { useAuthorizationStore } from '../../stores/authorizationStore';
+import { principalQueryKey, queryKeys } from '../../queries/queryKeys';
 import {
   useWorksheetCanvasModelQuery,
   useWorkspaceGraphDraftAuthoringPort,
@@ -65,13 +66,24 @@ async function saveWorksheetProposal(
   }
 }
 
-function invalidateWorksheetDraft(cache: QueryClient, scope: WorkspaceGraphDraftScope) {
-  const { tenantId, projectId, environmentId } = scope;
-  return cache.invalidateQueries({
-    queryKey: queryKeys.workspace
-      .forLayout(`${tenantId}::${projectId}::${environmentId}`)
-      .graphDraft(),
-  });
+async function reconcileWorksheetReceipt(
+  cache: QueryClient,
+  kind: WorksheetCanvasReceipt['kind'],
+  prepared: PreparedWorksheetCanvasProposal,
+  principal: string | null
+) {
+  if (kind !== 'saved' && kind !== 'conflict') return;
+  const { scope, canvasId, modelId } = prepared.proposal;
+  const keys = queryKeys.workspace.forLayout(
+    [scope.tenantId, scope.projectId, scope.environmentId].join('::')
+  );
+  if (kind === 'saved') {
+    cache.setQueryData(
+      principalQueryKey(keys.importedModelSql(canvasId, modelId), principal),
+      prepared.snapshot.request.sql
+    );
+  }
+  await cache.invalidateQueries({ queryKey: keys.graphDraft() });
 }
 
 export function useWorksheetCanvasPublication(
@@ -81,6 +93,7 @@ export function useWorksheetCanvasPublication(
   const authoring = useWorkspaceGraphDraftAuthoringPort(),
     cache = useQueryClient(),
     query = useWorksheetCanvasModelQuery();
+  const principal = useAuthorizationStore((state) => state.principalId);
   const [receipt, setReceipt] = useState<WorksheetCanvasReceipt | null>(null),
     [error, setError] = useState<WorksheetCanvasFailure | null>(null);
   const confirm = (prepared: PreparedWorksheetCanvasProposal) =>
@@ -95,8 +108,7 @@ export function useWorksheetCanvasPublication(
         }
       }
       const kind = await saveWorksheetProposal(authoring, prepared);
-      if (kind === 'saved' || kind === 'conflict')
-        await invalidateWorksheetDraft(cache, prepared.proposal.scope);
+      await reconcileWorksheetReceipt(cache, kind, prepared, principal);
       if (operation.alive())
         setReceipt({ kind, name: prepared.proposal.name, modelId: prepared.proposal.modelId });
     });

@@ -6,6 +6,8 @@ const en = {
   open: 'Open Model SQL',
   edit: 'Edit SQL',
   executionSql: 'Database execution SQL',
+  importedSql: 'Imported SQL',
+  compareSql: 'Compare with imported SQL',
   savedSql: 'Saved Model SQL',
   close: 'Collapse SQL panel',
   editor: 'Model SQL source',
@@ -33,6 +35,15 @@ const en = {
   cancel: 'Cancel request',
   unknown: 'Unknown',
   diagnostics: 'SQL diagnostics',
+  unsupportedTitle: 'Conversion unavailable in Canvas',
+  constructs: {
+    cte_reference:
+      'Canvas currently supports one reference to each CTE. Check where this CTE is used again.',
+    comparison:
+      'This comparison is not supported in Canvas. Keep the original operator to preserve NULL handling.',
+    predicate_operand:
+      'Canvas supports direct fields, literals or casts in this comparison. Calculate the expression in an earlier step.',
+  },
   details: 'Technical details',
   copyDetails: 'Copy details',
   copied: 'Copied',
@@ -82,6 +93,8 @@ const es: ModelSqlCopy = {
   open: 'Abrir SQL del modelo',
   edit: 'Editar SQL',
   executionSql: 'SQL de ejecución en la base de datos',
+  importedSql: 'SQL importado',
+  compareSql: 'Comparar con el SQL importado',
   savedSql: 'SQL guardado del modelo',
   close: 'Plegar panel SQL',
   editor: 'SQL del modelo',
@@ -109,6 +122,14 @@ const es: ModelSqlCopy = {
   cancel: 'Cancelar solicitud',
   unknown: 'Desconocido',
   diagnostics: 'Diagnósticos SQL',
+  unsupportedTitle: 'Conversión no disponible en Canvas',
+  constructs: {
+    cte_reference: 'Canvas admite una referencia por CTE. Revisa dónde se vuelve a usar esta CTE.',
+    comparison:
+      'Canvas no admite esta comparación. Conserva el operador original para respetar los valores nulos.',
+    predicate_operand:
+      'Canvas admite campos directos, literales o conversiones de tipo en esta comparación. Calcula la expresión en un paso anterior.',
+  },
   details: 'Detalles técnicos',
   copyDetails: 'Copiar detalles',
   copied: 'Copiado',

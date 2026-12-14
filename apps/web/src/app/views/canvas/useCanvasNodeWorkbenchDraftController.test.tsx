@@ -6,6 +6,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import type { CanonicalNode } from '../../types/canonical';
+import { CanvasInspectorDrafts } from './CanvasInspectorDrafts';
 import { applyCanvasInspectorNodeDraft } from './canvasInspectorAuthoringModel';
 import {
   useCanvasNodeWorkbenchDraftController,
@@ -86,10 +87,13 @@ function createControllerHarness(): {
     renderNode: async (node) => {
       await act(async () => {
         root.render(
-          <ControllerHarness
-            node={node}
-            onController={(nextController) => (controller = nextController)}
-          />
+          <CanvasInspectorDrafts scopeKey="workspace">
+            <ControllerHarness
+              key={node.id}
+              node={node}
+              onController={(nextController) => (controller = nextController)}
+            />
+          </CanvasInspectorDrafts>
         );
       });
     },
@@ -110,6 +114,19 @@ describe('useCanvasNodeWorkbenchDraftController', () => {
 
   afterEach(() => {
     harness.unmount();
+  });
+
+  it('keeps unsent properties with their model until explicitly reset', async () => {
+    await harness.renderNode(MODEL_NODE);
+    await act(async () => harness.getController().onTagsTextChange('unsent'));
+    await harness.renderNode(OTHER_MODEL_NODE);
+    expect(harness.getController().tagsText).toBe('customer');
+    await harness.renderNode(MODEL_NODE);
+    expect(harness.getController().tagsText).toBe('unsent');
+    await act(async () => harness.getController().onResetDraft());
+    await harness.renderNode(OTHER_MODEL_NODE);
+    await harness.renderNode(MODEL_NODE);
+    expect(harness.getController().tagsText).toBe('mart');
   });
 
   it('projects the selected authoritative node into one editable draft', async () => {
