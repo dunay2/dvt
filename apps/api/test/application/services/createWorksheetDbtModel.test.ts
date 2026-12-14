@@ -165,7 +165,7 @@ it('links the source by its logical name rather than the physical table', async 
     packageName: 'demo',
     originalFilePath: 'warehouse/models/src.yml',
   });
-  const sql = "SELECT * FROM {{ source('landing', 'cust') }}";
+  const sql = "SELECT 'España' AS país, c.* FROM {{ source('landing', 'cust') }} c";
   expect(
     await command.execute(scope, { ...input, sql: sql.replace('cust', 'customers') })
   ).toMatchObject({ kind: 'refused' });
@@ -182,6 +182,7 @@ it.each([
   "select 1 -- {{ ref('orders') }}",
   "select $$ {{ ref('orders') }} $$",
   "select * from public.{{ ref('orders') }}",
+  `select * from "{{ ref('orders') }}"`,
   "select {{ ref('orders') }}",
   "select * from {{ ref('orders') }} {% if true %} {% endif %}",
 ])('refuses invalid model SQL without writing a file: %s', async (sql) => {

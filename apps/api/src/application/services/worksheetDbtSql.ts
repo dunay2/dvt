@@ -50,17 +50,26 @@ export function referencesResolve(
   });
 }
 
-function readRelation(node: object): string | undefined {
+function readRelation(node: object, text: Buffer): string | undefined {
   if (!('RangeVar' in node)) return;
-  const relation = node.RangeVar as { relname: string; schemaname?: string; catalogname?: string };
+  const relation = node.RangeVar as {
+    relname: string;
+    location: number;
+    schemaname?: string;
+    catalogname?: string;
+  };
   if (relation.schemaname || relation.catalogname) return;
-  return relation.relname;
+  const { location, relname } = relation;
+  if (!relname.startsWith(marker)) return;
+  return text.toString('utf8', location, location + relname.length) === relname
+    ? relname
+    : undefined;
 }
 
-function collectRelations(ast: PostgresAstNode): Set<string> {
+function collectRelations(ast: PostgresAstNode, text: Buffer): Set<string> {
   const names = new Set<string>();
   somePostgresAstNode(ast, (node) => {
-    const relation = readRelation(node);
+    const relation = readRelation(node, text);
     if (relation) names.add(relation);
     return false;
   });
@@ -100,10 +109,11 @@ export async function prepareWorksheetDbtSql(
   if (!calls.size || /\{[{%#]/u.test(text)) return null;
   const parsed = await parsePostgresSelect(text);
   if (parsed.status !== 'valid') return null;
-  const relations = collectRelations(parsed.ast);
+  const bytes = Buffer.from(text);
+  const relations = collectRelations(parsed.ast, bytes);
   if (![...calls.keys()].every((key) => relations.has(key))) return null;
   const end = parsed.byteLength === undefined ? undefined : parsed.byteOffset + parsed.byteLength;
-  const statement = Buffer.from(text).subarray(parsed.byteOffset, end).toString('utf8');
+  const statement = bytes.subarray(parsed.byteOffset, end).toString('utf8');
   const content =
     statement.replace(/raven_dbt_input_\d+/gu, (key) => calls.get(key)!).trimEnd() + '\n';
   return { content, references };
