@@ -189,9 +189,9 @@ describe('closed Web test-support ownership', () => {
   it.each([
     ['../app/views/templates/library/calendar.sql?raw', false, false],
     ['../app/views/templates/library/dbt/sales_orders.csv?raw', false, false],
-    ['../app/views/templates/library/dbt/order_docs.md?raw', false, false],
+    ['../app/views/templates/library/dbt/order_docs.md.jinja?raw', false, false],
     ['../app/views/templates/library/dbt/missing.csv?raw', true, true],
-    ['../app/views/templates/library/dbt/order_docs.md?raw&url', true, true],
+    ['../app/views/templates/library/dbt/order_docs.md.jinja?raw&url', true, true],
     ['../../README.md?raw', true, false],
     ['../app/views/templates/library/etl-scaffold.yaml?raw', false, false],
     ['../app/views/templates/library/missing.sql?raw', true, true],
