@@ -485,6 +485,7 @@ it('round trips the nine sales columns and exact values through PostgreSQL and D
 
 it.each([
   ['bigint', 77123456n, -5n],
+  ['character(10)', '77123456  ', '-5        '],
   ['numeric(38,0)', '77123456', '-5'],
   ['numeric(10,2)', '77123456.00', '-5.00'],
 ] as const)(

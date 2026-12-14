@@ -5,16 +5,29 @@ import {
   WorkspaceGraphAuthoringDraftSchema,
 } from '@dvt/contracts';
 import { jcsCanonicalize, sha256HexUtf8 } from '@dvt/crypto';
-import { deriveSubstraitSchemas } from '@dvt/substrait-analysis';
+import { deriveSubstraitSchemas, type SubstraitDocument } from '@dvt/substrait-analysis';
 import { describe, expect, it, vi } from 'vitest';
 
 import { CompileCanvasModelSqlQuery } from '../../../src/application/services/compileCanvasModelSqlQuery.js';
+import { classifyDvtRelationFamily } from '../../../src/application/services/dvtRelationFamily.js';
 import { PrepareCanvasSqlDraftProjection } from '../../../src/application/services/prepareCanvasSqlDraftProjection.js';
 
 import {
   nativeWorksheetModelHarness,
   worksheetCanvasHarness,
 } from './worksheetCanvasModel.fixtures.js';
+
+function expectSharedDefinition(document: SubstraitDocument): void {
+  const { index } = deriveSubstraitSchemas(document);
+  const entries = [...index.relations.values()];
+  expect(entries.filter((entry) => entry.relation.relType.case === 'read')).toHaveLength(1);
+  const references = entries.filter((entry) => entry.relation.relType.case === 'reference');
+  expect(references).toHaveLength(2);
+  const variant = references[0]!.relation.relType;
+  if (variant.case !== 'reference') throw new Error('Expected reference');
+  variant.value.subtreeOrdinal = 99;
+  expect(() => classifyDvtRelationFamily([document])).toThrow(/reference/i);
+}
 
 describe('ProposeWorksheetCanvasModel', () => {
   it('resolves a shared CTE once and retains both references in the proposal', async () => {
@@ -28,13 +41,8 @@ describe('ProposeWorksheetCanvasModel', () => {
     const doc = DvtTransformAuthoringAuthorityV1Schema.parse(
       node.metadata?.transformAuthoring
     ).semanticDocument;
-    const { index } = deriveSubstraitSchemas({
-      plan: decodeDvtSubstraitPlanV1(doc),
-      sidecar: doc.sidecar,
-    });
-    const entries = [...index.relations.values()];
-    expect(entries.filter((entry) => entry.relation.relType.case === 'read')).toHaveLength(1);
-    expect(entries.filter((entry) => entry.relation.relType.case === 'reference')).toHaveLength(2);
+    const plan = decodeDvtSubstraitPlanV1(doc);
+    expectSharedDefinition({ plan, sidecar: doc.sidecar });
     expect(h.save).not.toHaveBeenCalled();
   });
 
@@ -167,6 +175,7 @@ describe('ProposeWorksheetCanvasModel', () => {
   });
   it.each([
     ['sum(order_id)', 'centimos'],
+    ['SUM("order_id")', 'centimos'],
     ['count(order_id)', undefined],
     ['sum(distinct order_id)', undefined],
   ] as const)(
