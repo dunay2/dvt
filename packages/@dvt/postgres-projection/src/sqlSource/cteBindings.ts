@@ -27,7 +27,7 @@ function referenceScope(state: SqlCompilationState, cte: Cte, compile: () => Sql
     state.definitions.set(cte, saved);
   }
   const { input, ordinal } = saved;
-  const binding = nextSourceRelation(state);
+  const binding = { ...nextSourceRelation(state), displayName: cte.name };
   const fields = sourceOutputFields(
     binding.relationId,
     input.fields.map((field) => field.displayName!),

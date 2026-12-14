@@ -190,7 +190,8 @@ export class RelationSnapshot {
 }
 
 function snapshotSubtrees(snapshot: RelationSnapshot, id: string, cut: boolean): string[] {
-  const stopAt = (candidate: string) => cut && candidate !== id && snapshot.settled.has(candidate);
+  const stopAt = (candidate: string): boolean =>
+    cut && candidate !== id && snapshot.settled.has(candidate);
   const visited = new Set<string>();
   const ordered: string[] = [];
   const stack = [{ id, emit: false }];

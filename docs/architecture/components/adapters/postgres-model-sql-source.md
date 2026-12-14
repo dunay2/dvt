@@ -277,6 +277,9 @@ A scalar SELECT target must be uncorrelated, return one field and prove at
 most one row through a global aggregate or a constant LIMIT 1. A left join
 on true preserves the outer row and the empty-input NULL. Relation selection
 retains only reachable definitions and remaps their ordinals on a clone.
+Canvas uses the same validated relation index. One reference owns the
+placement of its definition. Other references point at that same card
+through distinct edges, so a repeated use cannot duplicate the graph.
 Explicit materialization and CTE column-list aliases remain outside the
 profile. An integer compared with a bigint is widened in the
 canonical predicate. This preserves PostgreSQL comparisons, including a literal

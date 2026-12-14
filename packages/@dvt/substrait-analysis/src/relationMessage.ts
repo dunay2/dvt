@@ -31,6 +31,6 @@ export function localRelation(relation: Rel): Rel {
 }
 
 function replaceMember(member: unknown, replacements: ReadonlyMap<Rel, Rel>): unknown {
-  const replace = (item: unknown) => replacements.get(item as Rel) ?? item;
+  const replace = (item: unknown): unknown => replacements.get(item as Rel) ?? item;
   return Array.isArray(member) ? member.map(replace) : replace(member);
 }

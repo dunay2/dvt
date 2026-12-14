@@ -31,6 +31,7 @@ export const canvasViewAuthoringCopyByKey = {
   operationAggregateLabel: 'Aggregate',
   operationWindowLabel: 'Window',
   operationSortLabel: 'Order by',
+  operationReferenceLabel: 'Shared query',
   operationFetchLabel: 'Limit / offset',
   operationUnsupportedLabel: 'Unsupported operation',
   columnMappingAddedMessage: 'Column mapping added.',

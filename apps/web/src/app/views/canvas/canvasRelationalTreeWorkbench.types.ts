@@ -104,6 +104,7 @@ export type CanvasRelationalTreeAuthoringContract = Readonly<{
 
 export type CanvasRelationalTreeWorkbenchCopy = Pick<
   CanvasViewCopy,
+  | 'operationReferenceLabel'
   | 'operationReadLabel'
   | 'operationFilterLabel'
   | 'operationAggregateLabel'
