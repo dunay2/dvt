@@ -8,6 +8,7 @@ const assert = require('node:assert/strict');
 const {
   validateManifest,
   buildOwnerMatcher,
+  buildOwnerCandidateMatcher,
   findOwnerMatches,
   globToRegExp,
   readManifest,
@@ -36,82 +37,37 @@ const schedulingLaboratoryFiles = [
   'labs/pln2-scheduling/test/lab.test.mjs',
 ];
 
+function workspace(id, pattern) {
+  return [
+    {
+      id,
+      parent: 'SYS-DVT',
+      level: 'workspace',
+      status: 'coverage-required',
+      owns: [],
+      childrenRequired: true,
+    },
+    {
+      id: id + '-ROOT',
+      parent: id,
+      level: 'component',
+      status: 'coverage-required',
+      owns: [pattern],
+      childrenRequired: true,
+    },
+  ];
+}
+
 function manifest(overrides = {}) {
   return {
     version: 1,
     rootUnit: 'SYS-DVT',
     units: [
-      {
-        id: 'SYS-DVT',
-        level: 'system',
-        status: 'review',
-        owns: [],
-        childrenRequired: true,
-      },
-      {
-        id: 'SYS-API',
-        parent: 'SYS-DVT',
-        level: 'workspace',
-        status: 'coverage-required',
-        owns: [],
-        childrenRequired: true,
-      },
-      {
-        id: 'SYS-API-ROOT',
-        parent: 'SYS-API',
-        level: 'component',
-        status: 'coverage-required',
-        owns: ['apps/api/**'],
-        childrenRequired: true,
-      },
-      {
-        id: 'SYS-WEB',
-        parent: 'SYS-DVT',
-        level: 'workspace',
-        status: 'coverage-required',
-        owns: [],
-        childrenRequired: true,
-      },
-      {
-        id: 'SYS-WEB-ROOT',
-        parent: 'SYS-WEB',
-        level: 'component',
-        status: 'coverage-required',
-        owns: ['apps/web/**'],
-        childrenRequired: true,
-      },
-      {
-        id: 'SYS-CONTRACTS',
-        parent: 'SYS-DVT',
-        level: 'workspace',
-        status: 'coverage-required',
-        owns: [],
-        childrenRequired: true,
-      },
-      {
-        id: 'SYS-CONTRACTS-ROOT',
-        parent: 'SYS-CONTRACTS',
-        level: 'component',
-        status: 'coverage-required',
-        owns: ['packages/@dvt/contracts/**'],
-        childrenRequired: true,
-      },
-      {
-        id: 'SYS-DOCS-GOVERNANCE',
-        parent: 'SYS-DVT',
-        level: 'workspace',
-        status: 'coverage-required',
-        owns: [],
-        childrenRequired: true,
-      },
-      {
-        id: 'SYS-DOCS-GOVERNANCE-ROOT',
-        parent: 'SYS-DOCS-GOVERNANCE',
-        level: 'component',
-        status: 'coverage-required',
-        owns: ['docs/**'],
-        childrenRequired: true,
-      },
+      { id: 'SYS-DVT', level: 'system', status: 'review', owns: [], childrenRequired: true },
+      ...workspace('SYS-API', 'apps/api/**'),
+      ...workspace('SYS-WEB', 'apps/web/**'),
+      ...workspace('SYS-CONTRACTS', 'packages/@dvt/contracts/**'),
+      ...workspace('SYS-DOCS-GOVERNANCE', 'docs/**'),
       {
         id: 'SYS-REPO-METADATA',
         parent: 'SYS-DVT',
@@ -364,7 +320,7 @@ test('real manifest subdivides API files below the API root module', () => {
     findOwnerMatches('apps/api/src/entrypoints/http/startRunRoute.ts', units).map(
       (unit) => unit.id
     ),
-    ['SYS-API-HTTP-ENTRYPOINTS']
+    ['SYS-API-HTTP-RUN-COMMANDS']
   );
   assert.deepEqual(
     findOwnerMatches('apps/api/src/application/services/cancelRunUseCase.ts', units).map(
@@ -373,10 +329,11 @@ test('real manifest subdivides API files below the API root module', () => {
     ['SYS-API-APPLICATION-SERVICES']
   );
   assert.deepEqual(
-    findOwnerMatches('apps/api/test/entrypoints/http/startRunRoute.test.ts', units).map(
-      (unit) => unit.id
-    ),
-    ['SYS-API-HTTP-ENTRYPOINT-TESTS']
+    findOwnerMatches(
+      'apps/api/test/entrypoints/http/startRunRoute.authAndSuccess.test.ts',
+      units
+    ).map((unit) => unit.id),
+    ['SYS-API-HTTP-RUN-COMMANDS']
   );
 });
 
@@ -384,7 +341,7 @@ test('real manifest keeps API route registrars under planned API components', ()
   const realManifest = readManifest();
   const units = realManifest.units;
   const routeRegistrationPlan =
-    'docs/planning/proposals/mandatory/governance-and-docs/system-governance-unit-index-plan-20260501.md';
+    'docs/planning/proposals/mandatory/runtime-and-contracts/api-governance-subdivision-plan-20260502.md';
 
   const operationalOwner = findOwnerMatches(
     'apps/api/src/routes/registerOperationalRoutes.ts',
@@ -398,10 +355,10 @@ test('real manifest keeps API route registrars under planned API components', ()
 
   assert.equal(operationalOwner.id, 'SYS-API-OPS-HEALTH');
   assert.equal(operationalParent.id, 'SYS-API-OPS-ROUTES');
-  assert.equal(protectedRuntimeOwner.id, 'SYS-API-HTTP-ENTRYPOINTS');
+  assert.equal(protectedRuntimeOwner.id, 'SYS-API-RUNTIME-COMPOSITION');
   assert.match(operationalOwner.name, /routes/i);
   assert.match(operationalParent.name, /routes/i);
-  assert.match(protectedRuntimeOwner.name, /entrypoints/i);
+  assert.match(protectedRuntimeOwner.name, /composition/i);
   assert.ok(operationalParent.governance.includes(routeRegistrationPlan));
   assert.ok(protectedRuntimeOwner.governance.includes(routeRegistrationPlan));
 });
@@ -467,27 +424,26 @@ test('real manifest subdivides runtime package files below the runtime root modu
   );
 });
 
-test('real manifest gives the isolated scheduling laboratory exact non-product source ownership', () => {
+test('real manifest gives the isolated scheduling laboratory exact ownership under its canonical planner identity', () => {
   const realManifest = readManifest();
-  const unit = realManifest.units.find((entry) => entry.id === 'SYS-CI-SCHEDULING-LABORATORY');
+  const unit = realManifest.units.find((entry) => entry.id === 'SYS-PLANNER-SCHEDULING-LAB');
   assert.ok(unit);
-  assert.equal(unit.level, 'source');
-  assert.equal(unit.status, 'review');
-  assert.equal(unit.parent, 'SYS-CI-GOVERNANCE-ROOT');
+  assert.equal(unit.level, 'component');
+  assert.equal(unit.status, 'canonical');
+  assert.equal(unit.parent, 'SYS-PLANNER');
+  assert.ok(!realManifest.units.some((u) => u.id === 'SYS-CI-SCHEDULING-LABORATORY'));
   assert.equal(unit.dddOwner, 'SchedulingLaboratoryRun');
   assert.equal(unit.cqRails, 'RunPlannerSchedulingLaboratory');
   assert.ok(
     unit.publicApi.includes(
-      'python labs/pln2-scheduling/src/probe.py --backend <dask|highs> --corpus <corpus-json> --out <new-evidence-file>'
+      'python labs/pln2-scheduling/src/probe.py --backend <dask|highs> --corpus <file> --out <file>'
     )
   );
   assert.deepEqual(unit.owns, schedulingLaboratoryFiles);
   assert.deepEqual(unit.excludes || [], []);
 
-  const component = realManifest.units.find((entry) => entry.id === unit.parent);
-  assert.equal(component.level, 'component');
-  assert.equal(component.parent, 'SYS-CI-GOVERNANCE');
-  const workspace = realManifest.units.find((entry) => entry.id === component.parent);
+  const workspace = realManifest.units.find((entry) => entry.id === unit.parent);
+  assert.equal(workspace.level, 'workspace');
   assert.equal(workspace.parent, 'SYS-DVT');
   assert.deepEqual(validateManifest(realManifest, schedulingLaboratoryFiles).errors, []);
 
@@ -508,15 +464,15 @@ test('real manifest gives the isolated scheduling laboratory exact non-product s
   }
 });
 
-test('removing only the real laboratory source unit leaves its twelve files unowned', () => {
+test('removing only the real laboratory component leaves its twelve files unowned', () => {
   const realManifest = readManifest();
   assert.equal(
-    realManifest.units.filter((unit) => unit.id === 'SYS-CI-SCHEDULING-LABORATORY').length,
+    realManifest.units.filter((unit) => unit.id === 'SYS-PLANNER-SCHEDULING-LAB').length,
     1
   );
   const withoutLaboratory = {
     ...realManifest,
-    units: realManifest.units.filter((unit) => unit.id !== 'SYS-CI-SCHEDULING-LABORATORY'),
+    units: realManifest.units.filter((unit) => unit.id !== 'SYS-PLANNER-SCHEDULING-LAB'),
   };
   const result = validateManifest(withoutLaboratory, schedulingLaboratoryFiles);
   assert.deepEqual(
@@ -541,4 +497,40 @@ test('real laboratory ownership rejects extra files rather than claiming future 
     validateManifest(realManifest, extraFiles).errors,
     extraFiles.map((filePath) => `Tracked file ${filePath} has no owning governance unit.`)
   );
+});
+
+test('active descendant owns a path even through a non-owning parent, without hiding sibling conflicts', () => {
+  const units = [
+    { id: 'root', owns: ['src/**'] },
+    { id: 'group', parent: 'root', owns: [] },
+    { id: 'current', parent: 'group', owns: ['src/editor/**'], excludes: ['src/editor/other.ts'] },
+    { id: 'retired', parent: 'root', status: 'superseded', owns: ['src/**'] },
+    { id: 'sibling', parent: 'group', owns: ['src/editor/shared.ts'] },
+  ];
+  const owner = buildOwnerCandidateMatcher(units);
+  assert.deepEqual(owner('src/editor/model.ts'), [units[2]]);
+  assert.deepEqual(owner('src/editor/other.ts'), [units[0]]);
+  assert.deepEqual(owner('src/editor/shared.ts'), [units[2], units[4]]);
+  assert.deepEqual(owner('other.ts'), []);
+});
+
+test('file index rejects unrelated owners instead of selecting the first row', () => {
+  const { buildFileEntries } = require('./generate-governance-file-component-index.cjs');
+  const owners = [
+    { id: 'one', owns: ['shared.ts'] },
+    { id: 'two', owns: ['shared.ts'] },
+  ];
+  assert.throws(
+    () => buildFileEntries(['shared.ts'], owners, { readFileBytes: () => Buffer.from('data') }),
+    /shared.ts.*one, two/u
+  );
+});
+
+test('document map rejects unrelated owners instead of selecting the first row', () => {
+  const owners = [
+    { id: 'one', owns: ['docs/shared.md'] },
+    { id: 'two', owns: ['docs/shared.md'] },
+  ];
+  const { buildDocumentEntries } = require('./generate-governance-document-unit-map.cjs');
+  assert.throws(() => buildDocumentEntries(['docs/shared.md'], owners), /shared.md.*one, two/u);
 });

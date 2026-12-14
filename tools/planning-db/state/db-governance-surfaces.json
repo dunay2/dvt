@@ -42,6 +42,16 @@
       "authorityMode": "hybrid-indexed"
     },
     {
+      "surfaceName": "Component source responsibilities",
+      "canonicalSource": "architecture.component_source_responsibility",
+      "writeRail": "RecordArchitectureComponent",
+      "writeRailKind": "db_command",
+      "readQueryRail": "ReadComponentFiles",
+      "projection": "Current component file associations joined to canonical responsibilities and selected Git facts",
+      "validation": "pnpm docs:feature-mechanization:implementation",
+      "authorityMode": "database"
+    },
+    {
       "surfaceName": "Docs resolution overlays",
       "canonicalSource": "planning_query_store.doc_resolution_overlays keyed to current source hashes",
       "writeRail": "pnpm planning:db:operate docs-disposition resolve",

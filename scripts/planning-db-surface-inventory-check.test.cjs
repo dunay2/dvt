@@ -279,7 +279,7 @@ test('package scripts expose and gate the DB surface inventory check', () => {
     /pnpm planning:db:inventory:check/
   );
   assert.deepEqual(buildPrepushPlan(['scripts/planning-db-import.cjs']).map(commandLabel), [
-    'pnpm verify:changed',
+    'pnpm verify:changed --push-readiness',
   ]);
   assert.match(
     buildPrepushPlan([], { full: true }).map(commandLabel).join('\n'),

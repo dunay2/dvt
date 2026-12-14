@@ -10,14 +10,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 const yaml = require('js-yaml');
 
-const repoRoot = path.resolve(__dirname, '..');
-const defaultManifestPath = path.join(
+const {
   repoRoot,
-  'docs',
-  'planning',
-  'status',
-  'system-governance-unit-index.units.yaml'
-);
+  unitManifestPath: defaultManifestPath,
+} = require('./governance-generated-paths.cjs');
+const { readVerifiedManifest } = require('./planning-db/export-integrity.cjs');
 
 const allowedLevels = new Set([
   'system',
@@ -73,6 +70,7 @@ function getTrackedFiles() {
 }
 
 function readManifest(manifestPath = defaultManifestPath) {
+  if (path.resolve(manifestPath) === defaultManifestPath) return readVerifiedManifest(repoRoot);
   const raw = fs.readFileSync(manifestPath, 'utf8');
   return yaml.load(raw);
 }
@@ -112,144 +110,157 @@ function globToRegExp(pattern) {
   return new RegExp(source);
 }
 
-function buildOwnerMatcher(units) {
-  const ownerRules = units
-    .map((unit) => ({
-      unit,
-      owns: (unit.owns || []).map(globToRegExp),
-      excludes: (unit.excludes || []).map(globToRegExp),
-    }))
-    .filter((rule) => rule.owns.length > 0);
+function unitPath(unit, byId) {
+  const chain = new Set();
+  for (let current = unit; current; current = byId.get(current.parent)) {
+    if (chain.has(current.id))
+      throw new Error(`CURRENT-COMPONENT-AUTHORITY: Cyclic parent chain for ${unit.id}.`);
+    chain.add(current.id);
+    if (current.parent && !byId.has(current.parent)) {
+      throw new Error(
+        `CURRENT-COMPONENT-AUTHORITY: Missing parent ${current.parent} for ${current.id}.`
+      );
+    }
+  }
+  return [...chain].reverse();
+}
+
+function ownershipRule(unit, byId) {
+  const includes = unit.owns.map(globToRegExp);
+  const excludes = (unit.excludes ?? []).map(globToRegExp);
+  return {
+    unit,
+    ancestors: new Set(unitPath(unit, byId).slice(0, -1)),
+    matches: (file) =>
+      includes.some((re) => re.test(file)) && !excludes.some((re) => re.test(file)),
+  };
+}
+
+function buildOwnerCandidateMatcher(units) {
+  const byId = new Map(units.map((unit) => [unit.id, unit]));
+  const rules = units
+    .filter((unit) => unit.status !== 'superseded' && unit.owns?.length)
+    .map((unit) => ownershipRule(unit, byId));
 
   return (filePath) => {
-    const normalizedPath = toPosix(filePath);
-    return ownerRules
-      .filter((rule) => {
-        const ownsFile = rule.owns.some((pattern) => pattern.test(normalizedPath));
-        if (!ownsFile) {
-          return false;
-        }
-
-        return !rule.excludes.some((pattern) => pattern.test(normalizedPath));
-      })
+    const file = toPosix(filePath);
+    const matches = rules.filter((rule) => rule.matches(file));
+    return matches
+      .filter(
+        (candidate) =>
+          !matches.some((other) => other !== candidate && other.ancestors.has(candidate.unit.id))
+      )
       .map((rule) => rule.unit);
   };
 }
 
-function findOwnerMatches(filePath, units) {
-  return buildOwnerMatcher(units)(filePath);
+function ownershipConflict(filePath, matches) {
+  return `Tracked file ${filePath} has multiple owning governance units: ${matches.map((unit) => unit.id).join(', ')}.`;
 }
 
-function validateUnitShape(unit, unitIds, errors) {
-  if (!unit || typeof unit !== 'object') {
-    errors.push('Manifest contains a non-object unit entry.');
+// Index writers require an unambiguous owner. Diagnostic reads retain every candidate.
+function buildOwnerMatcher(units) {
+  const match = buildOwnerCandidateMatcher(units);
+  return (filePath) => {
+    const candidates = match(filePath);
+    if (candidates.length > 1) throw new Error(ownershipConflict(filePath, candidates));
+    return candidates;
+  };
+}
+
+function findOwnerMatches(filePath, units) {
+  return buildOwnerCandidateMatcher(units)(filePath);
+}
+
+function isStringList(patterns) {
+  return (
+    patterns === undefined ||
+    (Array.isArray(patterns) &&
+      patterns.every((pattern) => typeof pattern === 'string' && pattern.trim()))
+  );
+}
+
+function validatePatterns(unit, errors) {
+  for (const field of ['owns', 'excludes']) {
+    if (!isStringList(unit[field])) {
+      errors.push(`Unit ${unit.id} ${field} must be an array of nonempty patterns.`);
+    }
+  }
+}
+
+function validateOwnerLevel(unit, errors) {
+  if (!unit.owns?.length) {
+    if (unit.excludes?.length)
+      errors.push(`Unit ${unit.id} excludes files but has no owns patterns.`);
     return;
   }
-
-  if (!unit.id) {
-    errors.push('Manifest contains a unit without id.');
-  }
-
-  if (!allowedLevels.has(unit.level)) {
-    errors.push(`Unit ${unit.id || '<missing>'} has invalid level ${unit.level || '<missing>'}.`);
-  }
-
-  if (!allowedStatuses.has(unit.status)) {
-    errors.push(`Unit ${unit.id || '<missing>'} has invalid status ${unit.status || '<missing>'}.`);
-  }
-
-  if (unit.owns && !Array.isArray(unit.owns)) {
-    errors.push(`Unit ${unit.id} owns must be an array.`);
-  }
-
-  if (unit.excludes && !Array.isArray(unit.excludes)) {
-    errors.push(`Unit ${unit.id} excludes must be an array.`);
-  }
-
-  if ((unit.excludes || []).length > 0 && (unit.owns || []).length === 0) {
-    errors.push(`Unit ${unit.id} excludes files but has no owns patterns.`);
-  }
-
-  if ((unit.owns || []).length > 0 && !allowedOwnerLevels.has(unit.level)) {
+  if (!allowedOwnerLevels.has(unit.level)) {
     errors.push(
       `Unit ${unit.id} owns files but has level ${unit.level}; ownership belongs to component or source units.`
     );
   }
+}
 
-  if (unit.level === 'component' && unit.status === 'canonical') {
-    for (const field of canonicalComponentSemanticFields) {
-      const value = unit[field];
-      const missing =
-        value === undefined ||
-        value === null ||
-        value === '' ||
-        (Array.isArray(value) && value.length === 0);
-      if (missing) {
-        errors.push(`Unit ${unit.id} is canonical but missing ${field}.`);
-      }
-    }
+function validateCanonicalFields(unit, errors) {
+  if (unit.level !== 'component' || unit.status !== 'canonical') return;
+  for (const field of canonicalComponentSemanticFields) {
+    const value = unit[field];
+    const missing = Array.isArray(value) ? value.length === 0 : !value?.trim?.();
+    if (missing) errors.push(`Unit ${unit.id} is canonical but missing ${field}.`);
   }
+}
 
+function validateUnitShape(unit, unitById, errors) {
+  if (!allowedLevels.has(unit.level)) {
+    errors.push(`Unit ${unit.id} has invalid level ${unit.level || '<missing>'}.`);
+  }
+  if (!allowedStatuses.has(unit.status)) {
+    errors.push(`Unit ${unit.id} has invalid status ${unit.status || '<missing>'}.`);
+  }
+  validatePatterns(unit, errors);
+  validateOwnerLevel(unit, errors);
+  validateCanonicalFields(unit, errors);
+  validateParent(unit, unitById, errors);
+}
+
+function validateParent(unit, unitById, errors) {
   if (unit.level === 'system') {
-    if (unit.parent) {
-      errors.push(`System unit ${unit.id} must not have a parent.`);
-    }
+    if (unit.parent) errors.push(`System unit ${unit.id} must not have a parent.`);
     return;
   }
-
   if (!unit.parent) {
     errors.push(`Unit ${unit.id} must declare a parent.`);
     return;
   }
-
-  if (!unitIds.has(unit.parent)) {
+  const parent = unitById.get(unit.parent);
+  if (!parent) {
     errors.push(`Unit ${unit.id} references missing parent ${unit.parent}.`);
+    return;
+  }
+  const levels = parentLevelByLevel.get(unit.level);
+  if (levels && !levels.has(parent.level)) {
+    errors.push(
+      unit.level === 'source'
+        ? `source unit ${unit.id} must have a component parent.`
+        : `${unit.level} unit ${unit.id} must have one of ${[...levels].join(', ')} as parent; found ${parent.level} parent ${parent.id}.`
+    );
   }
 }
 
-function validateParentLevels(units, unitById, errors) {
+function validateHierarchy(units, byId, errors) {
+  const initial = errors.length;
   for (const unit of units) {
-    if (unit.level === 'system' || !unit.parent || !unitById.has(unit.parent)) {
-      continue;
-    }
-
-    const parent = unitById.get(unit.parent);
-    const allowedParentLevels = parentLevelByLevel.get(unit.level);
-    if (!allowedParentLevels) {
-      continue;
-    }
-
-    if (!allowedParentLevels.has(parent.level)) {
-      errors.push(
-        `${unit.level} unit ${unit.id} must have one of ${[...allowedParentLevels].join(
-          ', '
-        )} as parent; found ${parent.level} parent ${parent.id}.`
-      );
-    }
-
-    if (unit.level === 'source' && parent.level !== 'component') {
-      errors.push(`source unit ${unit.id} must have a component parent.`);
+    try {
+      unitPath(unit, byId);
+    } catch (error) {
+      errors.push(error.message);
     }
   }
-}
-
-function validateNoCycles(units, unitById, errors) {
-  for (const unit of units) {
-    const seen = new Set();
-    let current = unit;
-    while (current && current.parent) {
-      if (seen.has(current.id)) {
-        errors.push(`Unit ${unit.id} has a cyclic parent chain.`);
-        break;
-      }
-      seen.add(current.id);
-      current = unitById.get(current.parent);
-    }
-  }
+  return errors.length === initial;
 }
 
 function validateFileOwnership(units, trackedFiles, errors) {
-  const ownerMatcher = buildOwnerMatcher(units);
+  const ownerMatcher = buildOwnerCandidateMatcher(units);
 
   for (const filePath of trackedFiles) {
     const matches = ownerMatcher(filePath);
@@ -258,52 +269,50 @@ function validateFileOwnership(units, trackedFiles, errors) {
       continue;
     }
 
-    if (matches.length > 1) {
-      errors.push(
-        `Tracked file ${filePath} has multiple owning governance units: ${matches
-          .map((unit) => unit.id)
-          .join(', ')}.`
-      );
-    }
+    if (matches.length > 1) errors.push(ownershipConflict(filePath, matches));
   }
 }
 
-function validateManifest(manifest, trackedFiles = getTrackedFiles()) {
-  const errors = [];
-  if (!manifest || typeof manifest !== 'object') {
-    return { errors: ['Manifest must be a YAML object.'] };
-  }
-
-  const units = Array.isArray(manifest.units) ? manifest.units : [];
-  if (units.length === 0) {
-    errors.push('Manifest must contain at least one unit.');
-  }
-
+function indexUnits(units, errors) {
   const unitById = new Map();
   for (const unit of units) {
-    if (unit && unit.id) {
-      if (unitById.has(unit.id)) {
-        errors.push(`Duplicate unit id ${unit.id}.`);
-      }
-      unitById.set(unit.id, unit);
+    if (!unit?.id) {
+      errors.push('Manifest contains a unit without id.');
+      continue;
     }
+    if (unitById.has(unit.id)) errors.push(`Duplicate unit id ${unit.id}.`);
+    unitById.set(unit.id, unit);
   }
+  return unitById;
+}
 
-  const unitIds = new Set(unitById.keys());
-  if (!manifest.rootUnit) {
-    errors.push('Manifest must declare rootUnit.');
-  } else if (!unitIds.has(manifest.rootUnit)) {
-    errors.push(`Manifest rootUnit ${manifest.rootUnit} is not present in units.`);
-  }
+function validateRoot(rootUnit, unitById, errors) {
+  if (!rootUnit) errors.push('Manifest must declare rootUnit.');
+  else if (!unitById.has(rootUnit))
+    errors.push(`Manifest rootUnit ${rootUnit} is not present in units.`);
+  else if (unitById.get(rootUnit).level !== 'system')
+    errors.push('Manifest rootUnit must be the system unit.');
+  const roots = [...unitById.values()].filter((unit) => unit.level === 'system');
+  if (roots.length !== 1) errors.push('Manifest must contain exactly one system unit.');
+}
 
-  for (const unit of units) {
-    validateUnitShape(unit, unitIds, errors);
-  }
+function hasOwnerPatterns(unit) {
+  return isStringList(unit.owns) && isStringList(unit.excludes);
+}
 
-  validateParentLevels(units, unitById, errors);
-  validateNoCycles(units, unitById, errors);
-  validateFileOwnership(units, trackedFiles, errors);
-
+function validateManifest(manifest, trackedFiles = getTrackedFiles()) {
+  if (!manifest || typeof manifest !== 'object')
+    return { errors: ['Manifest must be a YAML object.'] };
+  if (!Array.isArray(manifest.units) || !manifest.units.length)
+    return { errors: ['Manifest must contain at least one unit.'] };
+  const errors = [];
+  const unitById = indexUnits(manifest.units, errors);
+  validateRoot(manifest.rootUnit, unitById, errors);
+  const units = [...unitById.values()];
+  for (const unit of units) validateUnitShape(unit, unitById, errors);
+  const wellFormed = units.every(hasOwnerPatterns);
+  if (wellFormed && validateHierarchy(units, unitById, errors))
+    validateFileOwnership(units, trackedFiles, errors);
   return { errors };
 }
 
@@ -332,6 +341,9 @@ if (require.main === module) {
 
 module.exports = {
   buildOwnerMatcher,
+  buildOwnerCandidateMatcher,
+  isStringList,
+  unitPath,
   findOwnerMatches,
   globToRegExp,
   readManifest,
