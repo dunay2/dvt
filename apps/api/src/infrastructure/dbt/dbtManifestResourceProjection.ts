@@ -90,6 +90,7 @@ export function projectResource(
       ? stringValue(resource.compiled_code)
       : undefined;
   const fqn = operation === 'compile' ? resource.fqn : undefined;
+  const modelAlias = projectedType === 'model' ? stringValue(resource.alias) : undefined;
   const sourceIdentityRef = projectSourceIdentityRef(resource, projectedType);
   const identifier = projectedType === 'source' ? stringValue(resource.identifier) : undefined;
   const sourceTableDeclaration = projectSourceTableDeclaration({
@@ -109,6 +110,7 @@ export function projectResource(
     ...(parameters?.success === true ? { runParameters: parameters.data } : {}),
     ...(parameters?.success === false ? { runParameterError: 'invalid_declaration' as const } : {}),
     name,
+    ...(modelAlias === undefined || modelAlias === name ? {} : { modelAlias }),
     ...(identifier === undefined ? {} : { identifier }),
     packageName,
     ...(normalizedOriginalFilePath === undefined

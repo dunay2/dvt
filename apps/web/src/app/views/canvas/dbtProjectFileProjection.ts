@@ -63,6 +63,8 @@ function dbtModelMetadata(node: DbtProjectedNode) {
   return {
     ...(node.sourceName === undefined ? {} : { sourceName: node.sourceName }),
     ...(node.resourceType === 'source' ? { tableIdentifier: node.identifier ?? node.name } : {}),
+    ...node.sourceLocation,
+    ...(node.modelAlias === undefined ? {} : { modelAlias: node.modelAlias }),
     ...(node.sourceIdentity === undefined ? {} : node.sourceIdentity),
     ...(node.materialized === undefined ? {} : { materialized: node.materialized }),
     columns: node.columns.map((column) => ({

@@ -86,6 +86,24 @@ describe('dbtProjectGraphRoutes', () => {
     });
   });
 
+  it.each(['governed-source-identity.v1', 'dbt-relation-bindings.v1'])(
+    'negotiates location metadata for %s',
+    async (feature) => {
+      const data = projectionWithSourceIdentity();
+      const sourceLocation = { database: 'warehouse', schema: 'landing' };
+      const nodes = data.nodes.map((node) => ({ ...node, sourceLocation }));
+      const execute = vi.fn().mockResolvedValue({ ...data, nodes });
+      const response = await buildAuthorizedApp(execute).inject({
+        method: 'GET',
+        url: `/workspace/dbt/graph?${VALID_QUERY}&projectionFeature=${feature}`,
+      });
+      expect(response.statusCode).toBe(200);
+      expect(response.json().nodes[0].sourceLocation).toEqual(
+        feature === 'dbt-relation-bindings.v1' ? sourceLocation : undefined
+      );
+    }
+  );
+
   it('rejects unknown projection features before invoking the query', async () => {
     const execute = vi.fn();
     const app = buildAuthorizedApp(execute);
@@ -163,26 +181,7 @@ describe('dbtProjectGraphRoutes', () => {
 
   it('ignores caller project-root input and resolves file authority inside the use case', async () => {
     const execute = vi.fn().mockResolvedValue(projection());
-    const app = Fastify({ logger: false });
-    registerDbtProjectGraphRoutes(app, {
-      authenticator: {
-        authenticateBearerToken: vi.fn().mockResolvedValue({ ok: true, principal: principal() }),
-      } as never,
-      authorizer: {
-        authorize: vi.fn().mockImplementation((_principal, requestedScope) => ({
-          ok: true,
-          context: {
-            principal: principal(),
-            scope: { resource: 'environment', tenantId: { value: 'tenant-a' } },
-            action: requestedScope.action,
-            requestId: 'req-1',
-            authorizedAt: new Date('2026-07-13T00:00:00Z'),
-          },
-        })),
-      } as never,
-      useCase: { execute } as never,
-      rateLimit: { max: 100, timeWindow: 60_000 },
-    });
+    const app = buildAuthorizedApp(execute);
 
     const response = await app.inject({
       method: 'GET',
@@ -220,26 +219,7 @@ describe('dbtProjectGraphRoutes', () => {
 
   it('reports a Canvas without file authority as a conflict instead of an internal error', async () => {
     const execute = vi.fn().mockRejectedValue(new DbtProjectFileAuthorityRequiredError());
-    const app = Fastify({ logger: false });
-    registerDbtProjectGraphRoutes(app, {
-      authenticator: {
-        authenticateBearerToken: vi.fn().mockResolvedValue({ ok: true, principal: principal() }),
-      } as never,
-      authorizer: {
-        authorize: vi.fn().mockImplementation((_principal, requestedScope) => ({
-          ok: true,
-          context: {
-            principal: principal(),
-            scope: { resource: 'environment', tenantId: { value: 'tenant-a' } },
-            action: requestedScope.action,
-            requestId: 'req-1',
-            authorizedAt: new Date('2026-07-13T00:00:00Z'),
-          },
-        })),
-      } as never,
-      useCase: { execute } as never,
-      rateLimit: { max: 100, timeWindow: 60_000 },
-    });
+    const app = buildAuthorizedApp(execute);
 
     const response = await app.inject({
       method: 'GET',
