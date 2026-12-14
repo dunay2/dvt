@@ -1,5 +1,8 @@
 /** Owned concern: prove route workbench slots render correctly in browser UX flows. */
-import { stubCanvasDraftRead } from '../../support/canvasDraftAuthoring';
+import {
+  stubCanvasDraftRead,
+  stubStatefulCanvasDraftAuthoring,
+} from '../../support/canvasDraftAuthoring';
 import {
   getE2eApiCalls,
   getLastE2eApiCall,
@@ -9,6 +12,8 @@ import {
   waitForE2eApiCall,
 } from '../../support/e2eApiStub';
 import { pressNativeKey } from '../../support/nativeKeyboard';
+import { assertMixedDocumentTabs } from '../../support/shellWorkbench/documentTabs';
+import { assertModelPanels } from '../../support/shellWorkbench/modelPanels';
 import {
   E2E_PROJECT_WORKSPACE,
   type ShellBootstrapApiOptions,
@@ -112,10 +117,40 @@ function assertPrimaryRouteWorkbench(): void {
   cy.get('[data-slot="route-workbench-primary-surface"]').should('be.visible');
 }
 
+function visitModelProject(): void {
+  stubRouteWorkbenchBootstrapApis({
+    scopes: [
+      'workspace:graph-draft:view',
+      'workspace:graph-draft:save',
+      'workspace:sql:execute',
+      'plan:preview',
+      'run:start',
+    ],
+  });
+  stubStatefulCanvasDraftAuthoring({ canvasKind: 'transformation', substraitInnerJoin: true });
+  visitLocalizedRoute('/canvas', 'es');
+}
+
 describe('Route workbench semantic slots', () => {
   beforeEach(() => {
     cy.viewport(1400, 900);
   });
+
+  it('keeps the Model and SQL reachable when the shared header shrinks', () => {
+    visitModelProject();
+    assertMixedDocumentTabs();
+  });
+
+  for (const [width, height] of [
+    [1366, 768],
+    [1920, 1080],
+  ] as const) {
+    it(`returns panel space to the Model at ${width} × ${height}`, () => {
+      cy.viewport(width, height);
+      visitModelProject();
+      assertModelPanels();
+    });
+  }
 
   it('renders Plugins and Admin through the no-legacy primary route slot', () => {
     stubRouteWorkbenchBootstrapApis();

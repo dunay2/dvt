@@ -1,6 +1,7 @@
 /** Render the worksheet document strip and its activity and layout actions. */
 import { useContext, useLayoutEffect, useRef } from 'react';
 import type { WorksheetTabs } from './useSqlWorksheetTabs';
+import { useDocumentTabStrip } from '../../components/shell/useDocumentTabStrip';
 import { useWorksheetClose } from './WorksheetCloseGuard';
 import { createPortal } from 'react-dom';
 import {
@@ -8,11 +9,30 @@ import {
   SqlTabHost,
   WorkbenchActivation,
 } from '../../components/shell/workbenchContext';
-import { Undo2, ChartNoAxesColumn, CodeXml, Columns2, History, PanelTop, X } from 'lucide-react';
+import {
+  Ellipsis,
+  Undo2,
+  ChartNoAxesColumn,
+  CodeXml,
+  Columns2,
+  History,
+  PanelTop,
+  X,
+} from 'lucide-react';
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+} from '../../components/ui/dropdown-menu';
 import { Button } from '../../components/ui/button';
 import { TabsList, TabsTrigger } from '../../components/ui/tabs';
 import type { SqlWorksheetCopy } from './sqlWorksheetCopy';
-import { canSplitSqlWorksheet, type SqlWorksheetTab } from './sqlWorksheetLayout';
+import {
+  canSplitSqlWorksheet,
+  type SqlWorksheetLayoutAction,
+  type SqlWorksheetTab,
+} from './sqlWorksheetLayout';
 import styles from './SqlWorksheet.module.css';
 import outputStyles from './SqlWorksheetOutput.module.css';
 
@@ -53,63 +73,79 @@ function WorksheetTabActions({ tabs, copy }: ToolsProps): JSX.Element {
     { icon: History, label: copy.historyTab, action: { type: 'open', id: 'history' } },
     { icon: ChartNoAxesColumn, label: copy.metrics, action: { type: 'open', id: 'metrics' } },
   ] as const;
+  const run = (action: SqlWorksheetLayoutAction) => activate('sql', () => dispatch(action));
   return (
-    <div className={styles.tabActions}>
-      {actions.map(({ icon: Icon, label, action, ...options }) => (
-        <Button
-          key={label}
-          type="button"
-          size="icon"
-          variant="ghost"
-          className={outputStyles.iconControl}
-          aria-label={label}
-          title={label}
-          onClick={() => activate('sql', () => dispatch(action))}
-          {...options}
-        >
-          <Icon aria-hidden="true" />
-        </Button>
-      ))}
-    </div>
+    <>
+      <div className={styles.tabActions}>
+        {actions.map(({ icon: Icon, label, action, ...options }) => (
+          <Button
+            key={label}
+            type="button"
+            size="icon"
+            variant="ghost"
+            className={outputStyles.iconControl}
+            aria-label={label}
+            title={label}
+            onClick={() => run(action)}
+            {...options}
+          >
+            <Icon aria-hidden="true" />
+          </Button>
+        ))}
+      </div>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            className={styles.compactActions}
+            aria-label={copy.toolbar}
+            title={copy.toolbar}
+          >
+            <Ellipsis aria-hidden="true" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" aria-label={copy.toolbar}>
+          {actions.map(({ icon: Icon, label, action, ...options }) => (
+            <DropdownMenuItem key={label} onSelect={() => run(action)} {...options}>
+              <Icon aria-hidden="true" />
+              {label}
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </>
   );
 }
 
-function useRevealWorksheetTab(
-  bar: React.RefObject<HTMLDivElement>,
-  foreground: boolean,
-  host: HTMLDivElement | null,
-  active: string | null
-): void {
-  useLayoutEffect(() => {
-    if (!foreground || !host) return;
-    bar.current
-      ?.querySelector('[role="tab"][aria-selected="true"]')
-      ?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
-  }, [bar, foreground, active, host]);
+function firstAvailableTool(tools: HTMLElement | null): HTMLButtonElement | undefined {
+  return Array.from(
+    tools?.querySelectorAll<HTMLButtonElement>('button:not([disabled])') ?? []
+  ).find((button) => button.getClientRects().length > 0);
 }
 
 export function SqlWorksheetTabs({ tabs, copy }: ToolsProps): JSX.Element {
   const { tabs: host, tools } = useContext(SqlTabHost);
-  const bar = useRef<HTMLDivElement>(null);
   const focusAfterClose = useRef(false);
   const close = useWorksheetClose(copy, (id) => {
     focusAfterClose.current = true;
     tabs.dispatch({ type: 'close', id });
   });
   const { layout } = tabs;
+  const foreground = useContext(DocumentForeground);
+  const bar = useDocumentTabStrip(layout.active, layout.tabs.length, foreground, host);
 
   useLayoutEffect(() => {
     if (!focusAfterClose.current) return;
     focusAfterClose.current = false;
     const target =
       bar.current?.querySelector<HTMLButtonElement>('[role="tab"][aria-selected="true"]') ??
-      tools?.querySelector<HTMLButtonElement>('button:not([disabled])');
+      firstAvailableTool(tools);
     target?.focus();
-  }, [layout, tools]);
+  }, [layout, tools, bar]);
 
-  const foreground = useContext(DocumentForeground);
   const activate = useContext(WorkbenchActivation);
-  useRevealWorksheetTab(bar, foreground, host, layout.active);
   const strip = (
     <div ref={bar} className={styles.tabBar}>
       <TabsList aria-label={copy.activityTabs} className={styles.tabList}>

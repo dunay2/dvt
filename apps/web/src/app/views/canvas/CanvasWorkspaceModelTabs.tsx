@@ -1,13 +1,7 @@
 /** Prepare workspace tab identity, localized copy and navigation callbacks. */
+import { useDocumentTabStrip } from '../../components/shell/useDocumentTabStrip';
 import { DocumentForeground, WorkbenchActivation } from '../../components/shell/workbenchContext';
-import {
-  useContext,
-  useLayoutEffect,
-  useRef,
-  type DragEvent,
-  type FocusEvent,
-  type MouseEvent,
-} from 'react';
+import { useContext, useRef, type DragEvent, type FocusEvent, type MouseEvent } from 'react';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
 import { CanvasWorkspaceModelTabsTemplate } from './CanvasWorkspaceModelTabs.templates';
 import { resolveCanvasSemanticEditorCopy } from './canvasSemanticEditorCopy';
@@ -74,7 +68,6 @@ export function CanvasWorkspaceModelTabs({
       : tab?.active === true
         ? `model:${tab.nodeId}`
         : documents.activeKey;
-  const stripRef = useRef<HTMLDivElement>(null);
   const pointerFocus = useRef(false);
   const activate = useContext(WorkbenchActivation);
   const foreground = useContext(DocumentForeground);
@@ -105,34 +98,12 @@ export function CanvasWorkspaceModelTabs({
     if (isSelectedFile(key)) return;
     selectTab(key);
   };
-  useLayoutEffect(() => {
-    const strip = stripRef.current;
-    if (strip == null) return;
-    const revealSelected = () => {
-      const selected = strip.querySelector('[role="tab"][aria-selected="true"]');
-      if (selected == null) return;
-      const frame = strip.getBoundingClientRect();
-      const selectedFrame = selected.getBoundingClientRect();
-      const offset =
-        selectedFrame.left < frame.left
-          ? selectedFrame.left - frame.left
-          : Math.max(0, selectedFrame.right - frame.right);
-      if (offset !== 0) strip.scrollLeft += offset;
-    };
-    if (foreground)
-      strip
-        .querySelector('[role="tab"][aria-selected="true"]')
-        ?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
-    revealSelected();
-    const observer =
-      typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(revealSelected);
-    observer?.observe(strip);
-    return () => observer?.disconnect();
-  }, [activeKey, tabs.length, foreground]);
+  const stripRef = useDocumentTabStrip(activeKey, tabs.length, foreground);
   return (
     <CanvasWorkspaceModelTabsTemplate
       tabs={tabs}
-      activeKey={foreground ? activeKey : ''}
+      activeKey={activeKey}
+      foreground={foreground}
       copy={copy}
       stripRef={stripRef}
       onSelect={selectTab}
