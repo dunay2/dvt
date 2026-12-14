@@ -10,6 +10,9 @@ owners:
 arc_level: ARC-2
 breaking: false
 code_refs:
+  - apps/api/src/application/services/verifyWorksheetOrigin.ts
+  - apps/api/src/infrastructure/workspaceGraphDraft/worksheetOrigin.ts
+  - packages/@dvt/contracts/src/contracts/canvas/WorksheetCanvasModelRequest.v1.ts
   - apps/api/src/application/services/proposeWorksheetCanvasModel.ts
   - apps/web/src/app/views/canvas/useCanvasRemoteRevision.ts
   - apps/web/src/app/views/runs/runExecutionProvenance.ts
@@ -20,6 +23,9 @@ code_refs:
   - packages/@dvt/postgres-projection/src/sqlSource/groupedTargets.ts
 evidence:
   tests:
+    - apps/api/test/integration/worksheetCanvasLiteralModel.integration.test.ts
+    - apps/api/test/integration/workspaceGraphDraftSemanticPersistence.test.ts
+    - apps/web/cypress/e2e/canvas/canvas-dvt-terminal-transform-preview-live.cy.ts
     - apps/api/test/application/services/proposeWorksheetCanvasModel.test.ts
     - apps/api/test/integration/sqlWorksheet/postgresSqlWorksheet.test.ts
     - apps/api/test/integration/sqlReadProof/modelSqlSource.test.ts
@@ -71,3 +77,20 @@ The PostgreSQL operational step carries its validated compiled SQL artifact at
 start when scope matches. The UI pairs the receipt by run, step, attempt and
 event order, then checks kind, URI, digest and size. Missing or conflicting
 evidence stays visible. See the [rollout risk](../risk-register/raven-etl-qa-20261214.md).
+
+## Worksheet origin and live publication
+
+[Issue 4305](https://github.com/dunay2/dvt/issues/4305) extends the same guarded
+save. With an altered source the original native regression returned 200 instead
+of 409. Confirmation now rejects that mismatch, retains the generated field
+identities of the reviewed proposal and stores the original in the transaction.
+The PostgreSQL proof reads the original after reopening. Ordinary graph reads,
+another principal and another Canvas return no source. Replaying a confirmed
+request returns its initial revision. Source text stays out of graph payloads.
+
+The isolated selected-closure run passed all 16 Cypress cases. It submitted
+the exact previewed plan and reloaded the PostgreSQL evidence. The separate
+native publisher test wrote three rows, repeated the same token, reported
+zero new writes and verified the three existing IDs. The browser checks
+selection, pointer and keyboard states independently, including a disabled
+selected operation. This run does not establish release readiness on main.

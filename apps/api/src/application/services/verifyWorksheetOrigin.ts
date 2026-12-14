@@ -1,5 +1,5 @@
 /** Bind original text to the exact authorized proposal before the one graph write. */
-import type { WorkspaceGraphDraftSaveRequest } from '@dvt/contracts';
+import type { WorksheetCanvasModelProposal, WorkspaceGraphDraftSaveRequest } from '@dvt/contracts';
 
 import { buildWorkspaceGraphDraftAccessScope } from '../ports/accessDecisionScopes.js';
 import {
@@ -17,30 +17,39 @@ import { matchesConfirmedProposal } from './worksheetProposalIdentity.js';
 
 export class WorksheetOriginConflict extends Error {}
 
+interface Confirmation {
+  request: WorkspaceGraphDraftSaveRequest;
+  decision: WorkspaceGraphDraftDecisionContext;
+  worksheetQuery?: IWorksheetCanvasModelQuery | undefined;
+}
 export async function verifyWorksheetOrigin(
-  {
-    request,
-    decision,
-    worksheetQuery,
-  }: {
-    request: WorkspaceGraphDraftSaveRequest;
-    decision: WorkspaceGraphDraftDecisionContext;
-    worksheetQuery?: IWorksheetCanvasModelQuery | undefined;
-  },
-  currentRevision?: string
+  { request, decision, worksheetQuery }: Confirmation,
+  currentRevision: string | undefined
 ): Promise<VerifiedWorksheetOrigin | undefined> {
   const { worksheet } = request;
   if (!worksheet) return;
   if (!worksheetQuery) throw new WorksheetOriginConflict();
-  if (worksheet.expectedRevision !== request.expectedRevision) throw new WorksheetOriginConflict();
+  const expected = confirmedRevision(
+    worksheet.expectedRevision,
+    request.expectedRevision,
+    currentRevision
+  );
   // Only the store can return an earlier receipt or a CAS conflict on a stale retry.
-  if (currentRevision && currentRevision !== request.expectedRevision) return;
+  if (currentRevision !== expected) return;
   const context = worksheetContext(decision);
   const proposal = await worksheetQuery.execute(worksheet, context).catch(rejectInvalidOrigin);
-  if (proposal.status !== 'valid') throw new WorksheetOriginConflict();
+  return verifiedOrigin(proposal, request, context.principal.principalId);
+}
+function verifiedOrigin(
+  proposal: WorksheetCanvasModelProposal,
+  request: WorkspaceGraphDraftSaveRequest,
+  principalId: string
+) {
+  const worksheet = request.worksheet;
+  if (!worksheet || proposal.status !== 'valid') throw new WorksheetOriginConflict();
   if (!matchesConfirmedProposal(proposal, request)) throw new WorksheetOriginConflict();
   return {
-    principalId: context.principal.principalId,
+    principalId,
     canvasId: proposal.canvasId,
     transformNodeId: proposal.modelId,
     sql: worksheet.sql,
@@ -67,4 +76,13 @@ function worksheetContext(decision: WorkspaceGraphDraftDecisionContext) {
     requestId: decision.requestId,
     authorizedAt: new Date(decision.recordedAt),
   };
+}
+
+function confirmedRevision(
+  worksheetRevision: string,
+  expected: string,
+  current: string | undefined
+) {
+  if (!current || worksheetRevision !== expected) throw new WorksheetOriginConflict();
+  return expected;
 }

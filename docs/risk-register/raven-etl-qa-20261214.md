@@ -22,8 +22,14 @@ artifact references retain their warning.
 A new revision can arrive while a different edit is pending. A dirty working
 set must retain its revision check. The clean-session refresh must not replace
 local changes or authorize a new write. The SQL comparison is scoped to the
-principal, project, environment, Canvas and model. Losing this volatile copy
-removes the comparison option without changing the saved model.
+principal, project, environment, Canvas and model. The comparison now reads an immutable
+origin linked to the confirmed model revision. It can contain sensitive
+literals. Never include it in graph reads, audit metadata or execution inputs.
+Deploy the database schema and compatible readers before the worksheet
+sender. Old saves have no original text. A missing or corrupt digest hides
+comparison and leaves the executable plan unchanged. A deleted model loses
+its origin during the graph save. Roll back the sender first and preserve
+the table while protected readers still serve existing references.
 
 See [issue 4302](https://github.com/dunay2/dvt/issues/4302) and the
 [ETL evidence](../evidence/ED-20261214-raven-etl-qa.md).

@@ -133,14 +133,7 @@ export class SaveWorkspaceGraphDraftUseCase {
     let saveResult: WorkspaceGraphDraftSaveStoreResult;
     try {
       const worksheetOrigin = await verifyWorksheetOrigin(input, previousRecord?.revision);
-      if (sourceRemovalPlan) {
-        appliedSourceRemoval = await applyWarehouseSourceRemovalFilePlan({
-          scope: request.scope,
-          idempotencyKey: request.idempotencyKey,
-          plan: sourceRemovalPlan,
-          batchMutation: this.sourceRemoval.batchMutation,
-        });
-      }
+      appliedSourceRemoval = await this.applySourceRemoval(request, sourceRemovalPlan);
       saveResult = await this.store.save({
         ...this.storeRequest(input),
         ...(worksheetOrigin ? { worksheetOrigin } : {}),
@@ -166,6 +159,19 @@ export class SaveWorkspaceGraphDraftUseCase {
       });
     }
     return { saveResult, workspaceFileConflictPath: null };
+  }
+
+  private async applySourceRemoval(
+    request: WorkspaceGraphDraftSaveRequest,
+    plan: WarehouseSourceRemovalFilePlan | null
+  ) {
+    if (!plan) return null;
+    return applyWarehouseSourceRemovalFilePlan({
+      scope: request.scope,
+      idempotencyKey: request.idempotencyKey,
+      plan,
+      batchMutation: this.sourceRemoval.batchMutation,
+    });
   }
 
   private storeRequest({ request, decision }: SaveInput) {
