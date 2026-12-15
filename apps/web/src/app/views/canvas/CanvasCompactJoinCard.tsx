@@ -53,11 +53,13 @@ function CompactJoinMembers({
 }>) {
   return (
     <div className={styles.compactMembers} data-slot="canvas-join-compact-members">
-      {group.inputs.map((input) => {
-        const { title } = resolveCanvasRelationalNodeCopy(input, copy);
+      {group.inputs.map((input, index) => {
+        const { title: kind } = resolveCanvasRelationalNodeCopy(input, copy);
+        const name = input.operator === 'reference' ? (input.displayName ?? kind) : kind;
+        const title = `${index + 1} · ${name}`;
         return (
           <button
-            key={input.locator}
+            key={`${index}:${input.locator}`}
             type="button"
             data-slot="canvas-join-compact-input"
             className={styles.compactInput}

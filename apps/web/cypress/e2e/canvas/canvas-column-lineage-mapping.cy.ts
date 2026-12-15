@@ -115,6 +115,11 @@ describe('Producer fields enter Input; Output is passive', () => {
     cy.get('[data-testid="canvas-viewport"]').should('have.attr', 'data-overview');
     cy.get('.react-flow__edge-columnLineage').should('have.css', 'display', 'none');
     cy.get('.react-flow__edge-dependency').should('be.visible');
+    const cards = '[data-slot="canvas-card-density"]';
+    cy.get(cards).should('have.attr', 'aria-pressed', 'true').click();
+    cy.get('.react-flow__edge-columnLineage').should('be.visible');
+    cy.get(cards).should('have.attr', 'aria-pressed', 'false').click();
+    cy.get('.react-flow__edge-columnLineage').should('have.css', 'display', 'none');
     cy.get('.react-flow__controls-zoomin').click();
     cy.get('[data-testid="canvas-viewport"]').should('not.have.attr', 'data-overview');
     cy.get('.react-flow__edge-columnLineage').should('be.visible');

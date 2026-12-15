@@ -52,13 +52,15 @@ export function RelationalCanonicalEdges({
   return (
     <>
       {layout.nodes
-        .filter((parent) => parent.node.children.length > 0)
+        .filter(
+          (parent) => parent.node.children.length > 0 || parent.node.sharedInputLocator != null
+        )
         .map(({ node: parent }) => (
           <g
             key={parent.locator}
             data-slot="canvas-relational-tree-children"
             data-parent-locator={parent.locator}
-            data-child-count={parent.children.length}
+            data-child-count={parent.sharedInputLocator == null ? parent.children.length : 1}
           >
             {layout.edges
               .filter((edge) => edge.parentLocator === parent.locator)
@@ -72,7 +74,9 @@ export function RelationalCanonicalEdges({
                     strokeWidth="1.5"
                   />
                   <EdgeRoleBadge edge={edge} />
-                  {onDisconnect == null || parent.relationId == null ? null : (
+                  {onDisconnect == null ||
+                  parent.relationId == null ||
+                  parent.sharedInputLocator != null ? null : (
                     <RelationalEdgeAction
                       slot="canvas-relational-edge-action"
                       port={edge.ordinal}

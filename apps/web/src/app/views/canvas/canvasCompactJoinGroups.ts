@@ -8,6 +8,7 @@ import { projectCanonicalRelationEdges } from './relational-layout/relationalTre
 import {
   canFoldJoinInput,
   indexJoinTopology,
+  joinReferenceEdges,
   isJoin,
   type JoinTopology,
 } from './canvasJoinGroupTopology';
@@ -69,18 +70,20 @@ export function projectCanvasCompactJoinLayout(
     if (!groups.has(owner)) groups.set(owner, collectGroup(owner, graph, folded, hidden));
   }
   if (groups.size === 0) return { layout, groups };
-  return { layout: collapseJoinGeometry(layout, groups, hidden), groups };
+  const redirects = joinReferenceEdges(groups.keys(), graph);
+  return { layout: collapseJoinGeometry(layout, groups, hidden, redirects), groups };
 }
 
 function collapseJoinGeometry(
   layout: CanvasRelationalTreeLayout,
   groups: ReadonlyMap<string, CanvasCompactJoinGroup>,
-  hidden: ReadonlySet<string>
+  hidden: ReadonlySet<string>,
+  redirects: ReadonlyMap<string, string>
 ): CanvasRelationalTreeLayout {
   const nodes = layout.nodes.flatMap((placed) => {
     const id = placed.node.relationId;
     if (id == null) return [placed];
-    if (hidden.has(id)) return [];
+    if (hidden.has(id) || redirects.has(placed.node.locator)) return [];
     return [groups.has(id) ? { ...placed, height: compactJoinHeight } : placed];
   });
   const cards = layout.output == null ? nodes : [...nodes, layout.output];
@@ -88,6 +91,6 @@ function collapseJoinGeometry(
     ...layout,
     ...measureCanvasRelationalBounds(cards),
     nodes,
-    edges: projectCanonicalRelationEdges(nodes),
+    edges: projectCanonicalRelationEdges(nodes, redirects),
   };
 }

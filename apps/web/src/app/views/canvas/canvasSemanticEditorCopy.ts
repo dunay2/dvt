@@ -7,6 +7,8 @@ import {
 
 const en = {
   joinRecovery: {
+    compactJoins: 'Compact all JOIN inputs',
+    expandJoins: 'Expand all JOIN inputs',
     compactInputs: 'Compact JOIN inputs',
     expandInputs: 'Show JOIN inputs on the Canvas',
     showProblem: 'Show JOIN problem',
@@ -232,6 +234,8 @@ const en = {
 };
 const es: typeof en = {
   joinRecovery: {
+    compactJoins: 'Compactar entradas de todos los JOIN',
+    expandJoins: 'Desplegar entradas de todos los JOIN',
     compactInputs: 'Compactar entradas del JOIN',
     expandInputs: 'Mostrar entradas del JOIN en el Canvas',
     showProblem: 'Ver problema del JOIN',

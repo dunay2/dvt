@@ -136,6 +136,38 @@ describe('Canvas relational-tree branching view', () => {
     expect(node.displayName).toBe('left_join');
   });
 
+  it('opens the exact member of a compact JOIN and restores the cards when expanded', () => {
+    const tree = relation('pair', 'join', [
+      { role: 'left', ordinal: 0, node: relation('one', 'read') },
+      { role: 'right', ordinal: 1, node: relation('two', 'read') },
+    ]);
+    const inspected: string[] = [];
+    act(() =>
+      root.render(
+        <CanvasRelationalTreeView
+          outputName="Model"
+          root={tree}
+          selectedLocator="pair"
+          copy={COPY}
+          onSelect={() => undefined}
+          onExpand={(locator) => inspected.push(locator)}
+        />
+      )
+    );
+    const control = container.querySelector<HTMLButtonElement>(
+      '[data-slot="canvas-relational-compact-all"]'
+    )!;
+    act(() => control.click());
+    const inputs = container.querySelectorAll<HTMLButtonElement>(
+      '[data-slot="canvas-join-compact-input"]'
+    );
+    expect(inputs).toHaveLength(2);
+    act(() => inputs[1]!.click());
+    expect(inspected).toEqual(['two']);
+    act(() => control.click());
+    expect(container.querySelectorAll('[data-slot="canvas-relational-card"]')).toHaveLength(3);
+  });
+
   it('lays out every N-ary branch horizontally with explicit roles', () => {
     const tree = relation('set', 'set', [
       { role: 'primary', ordinal: 0, node: relation('north', 'read') },
