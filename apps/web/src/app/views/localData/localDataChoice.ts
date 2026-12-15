@@ -22,7 +22,7 @@ export function sameSource(a: ConnectedSourceRef, b: ConnectedSourceRef): boolea
   );
 }
 
-function relationLabel(id: string): string {
+export function relationLabel(id: string): string {
   if (!id.startsWith('relation/')) return id;
   try {
     return id

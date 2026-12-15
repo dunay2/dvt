@@ -821,6 +821,9 @@ describe('Shell layout contract', () => {
     stubSourceCatalogue();
     stubE2eJsonApi('GET', '/workspace/local-data/datasets', []);
     visitShellRouteWithUiLayout('/local-data');
+    cy.contains('header label', 'Connection').should('be.visible');
+    cy.contains('h2', 'Examples with DuckDB').should('be.visible');
+    cy.get('input[aria-label="Table name"]').should('not.exist');
     cy.contains('label', 'Connection').find('select').select('Postgres QA');
     cy.get('input[aria-label="Table name"]').type('sales{enter}');
     cy.contains('option', 'demo_sales_stage.staged_sales_lines · View · LIVE only')
@@ -842,6 +845,7 @@ describe('Shell layout contract', () => {
     stubE2eApi('GET', heads, () => ({ statusCode, body: statusCode === 200 ? [] : {} }));
     visitShellRouteWithUiLayout('/local-data');
     cy.contains('[role="alert"]', 'DuckDB').should('be.visible');
+    cy.contains('h2', 'Examples with DuckDB').should('not.exist');
     cy.get('select[aria-label="Saved datasets"]').should('not.exist');
     cy.screenshot('duckdb-unavailable', { capture: 'viewport' });
     cy.then(() => {
@@ -859,7 +863,8 @@ describe('Shell layout contract', () => {
     });
     cy.contains('button', 'Retry').click();
     cy.get('[role="alert"]').should('not.exist');
-    cy.contains('label', 'Connection').should('be.visible');
+    cy.contains('header label', 'Connection').should('be.visible');
+    cy.contains('h2', 'Examples with DuckDB').should('be.visible');
     cy.then(() => {
       expect(getE2eApiCalls(heads, 'GET')).to.have.length(4);
       expect(getE2eApiCalls('/workspace/local-data/captures', 'POST')).to.have.length(0);
