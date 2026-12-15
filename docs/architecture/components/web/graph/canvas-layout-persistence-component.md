@@ -82,14 +82,28 @@ flowchart LR
     A --> B
   end
   subgraph Compact
-    C[Model A · shared Source] --> D[Model B · shared Source]
+    C[Model A · input A/S] --> D[Model B · input B/S]
   end
 ```
 
-A shared Source keeps one identity and appears by name in each consumer.
-Fold only direct lineage whose complete set of consumers can display the
-Source. Keep unattached, selected, focused and mixed-use Sources available.
-Search, filtering and column lineage take precedence over grouping.
+Each Model owns a separate input instance keyed by its placement ID and
+its Source ID. Each can disclose columns independently, with inspection
+delegated to the original Source. Use `projectWorkspaceNodeInstanceEdges`
+for inherited inputs and explicit instance bindings, including when a
+definition is absent from the visible subset. Never persist projected wires,
+duplicate source definitions or rewrite the draft on a display change.
+
+The previous projection suppressed all groups when impact or column
+lineage was enabled. Keep the two view preferences, apply them again on
+expansion and preserve the input instances in compact mode. Keep unrelated
+and mixed-use Sources available. Only hide a source and its wires when
+every dependency is represented. Search and filtering retain their focus
+targets. Inspection must not dismantle the other Models' cards. Focus on an
+embedded input follows its Source for impact, independently of Model selection.
+When an input grows, reserve its measured rectangle and move overlapping
+groups below it for display only. Use those same visible rectangles for
+composition drop targets. Hidden Sources cannot receive drops. Collapsing
+restores the saved layout.
 An explicit expansion restores placements and connections even at or above
 70%, including exclusive dbt Sources. The dbt input control can then fold
 just the exclusive Sources without changing the density of the whole graph. Initial auto-fit

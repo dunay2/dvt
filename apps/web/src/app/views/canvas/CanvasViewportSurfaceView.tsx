@@ -15,7 +15,8 @@ import {
   type ReactFlowProps,
   type AriaLabelConfig,
 } from '@xyflow/react';
-import type { DragEventHandler, RefObject } from 'react';
+import { spaceFlowInputCards } from './canvasFlowSourceGroups';
+import { useMemo, type DragEventHandler, type RefObject } from 'react';
 import { CanvasCardDensityControl, type useCanvasCardDensity } from './CanvasCardDensity';
 import { CanvasPreviewOutputChoices } from './CanvasPreviewOutputChoices';
 import type { PlanRunReadinessReadModel } from './canvasPlanReadiness';
@@ -120,6 +121,14 @@ export function buildCanvasReactFlowAriaLabelConfig(
   };
 }
 
+function resolveCanvasImpactFocus(target: EventTarget | null): string | null {
+  if (!(target instanceof Element)) return null;
+  const input = target.closest<HTMLElement>('[data-input-id][data-source-id]');
+  return (
+    input?.dataset.sourceId ?? target.closest<HTMLElement>('.react-flow__node')?.dataset.id ?? null
+  );
+}
+
 function resolveMiniMapNodeColor(node: { data?: unknown }): string {
   const pluginKind = (node.data as { pluginKind?: string }).pluginKind ?? 'dvt:unknown';
   return resolveNodeKindRegistration(pluginKind).minimapColor;
@@ -168,15 +177,16 @@ function CanvasViewportReactFlowSurface({
   onZoom,
   copy,
 }: CanvasReactFlowSurfaceProps): JSX.Element {
+  const spaced = useMemo(() => spaceFlowInputCards(nodesWithImpact), [nodesWithImpact]);
   const framing = useCanvasDocumentFraming({
     canvasId,
     viewport,
-    nodes: nodesWithImpact,
+    nodes: spaced,
     viewportRef,
     onViewportChange,
   });
   const columnPorts = useMeasuredColumnEdges(edges);
-  const algebraicDrop = useCanvasAlgebraicDrop(nodesWithImpact, canEditEdges);
+  const algebraicDrop = useCanvasAlgebraicDrop(spaced, canEditEdges);
   const dragFrames = useCanvasViewportDragFrames(algebraicDrop.nodes, onNodesChange);
   const interaction = resolveCanvasViewportInteraction(canDeleteWithKeyboard);
   const backgroundAdd = useCanvasBackgroundAddMenuGesture();
@@ -221,11 +231,7 @@ function CanvasViewportReactFlowSurface({
           contextMenuPresenter.handleViewportDoubleClick(event);
       }}
       onFocusCapture={function onFocusCaptureHandler(event) {
-        onImpactFocusNodeChange?.(
-          event.target instanceof Element
-            ? (event.target.closest<HTMLElement>('.react-flow__node')?.dataset.id ?? null)
-            : null
-        );
+        onImpactFocusNodeChange?.(resolveCanvasImpactFocus(event.target));
       }}
       onKeyDownCapture={function onKeyDownCaptureHandler(event) {
         activateFocusedCanvasNodeFromKeyboard(event);

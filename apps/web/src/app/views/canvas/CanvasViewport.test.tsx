@@ -278,6 +278,25 @@ describe('CanvasViewport', () => {
     }
   );
 
+  it('focuses impact on the original source when a model input is expanded', async () => {
+    const onImpactFocusNodeChange = vi.fn();
+    await renderViewport({ onImpactFocusNodeChange });
+    const card = document.createElement('div');
+    card.className = 'react-flow__node';
+    card.dataset.id = 'model';
+    const input = document.createElement('li');
+    input.dataset.inputId = 'model/lines';
+    input.dataset.sourceId = 'lines';
+    const toggle = document.createElement('button');
+    input.append(toggle);
+    card.append(input);
+    container.querySelector('[data-slot=canvas-viewport-context-surface]')!.append(card);
+    await act(async () => {
+      toggle.focus();
+    });
+    expect(onImpactFocusNodeChange).toHaveBeenLastCalledWith('lines');
+  });
+
   it('shows Flow and a labelled compact toggle before any output is available', async () => {
     await renderViewport({
       sourceCatalogueCanvasId: 'control',
@@ -304,7 +323,10 @@ describe('CanvasViewport', () => {
     expect(screen.getByTestId('canvas-viewport').dataset.overview).toBe('true');
     expect(xyflowState.lastReactFlowProps?.nodes).toMatchObject([
       { id: 'source', hidden: true },
-      { id: 'model', data: { groupedSources: [{ id: 'source', label: 'Orders' }] } },
+      {
+        id: 'model',
+        data: { groupedSources: [{ modelId: 'model', sourceId: 'source', label: 'Orders' }] },
+      },
     ]);
     expect(xyflowState.lastReactFlowProps?.edges).toMatchObject([
       { id: 'dependency', hidden: true },
@@ -744,6 +766,39 @@ describe('CanvasViewport', () => {
       snapToGrid: true,
       nodesDraggable: true,
     });
+  });
+
+  it('targets the visible reflowed model instead of the hidden source underneath it', async () => {
+    const resolve = vi.fn(() => ['inner_join']);
+    const source = {
+      id: 'drag',
+      position: { x: 600, y: 0 },
+      measured: { width: 100, height: 72 },
+      data: {},
+    };
+    const target = {
+      ...source,
+      id: 'target',
+      position: { x: 0, y: 140 },
+      data: { groupedSources: [], resolveAlgebraicCompositionOperations: resolve },
+    };
+    const above = {
+      ...source,
+      id: 'above',
+      position: { x: 0, y: 0 },
+      measured: { width: 320, height: 248 },
+    };
+    const hidden = { ...source, id: 'hidden', position: { x: 0, y: 272 }, hidden: true };
+    await renderViewport({ nodesWithImpact: [source, above, hidden, target] });
+    const rendered = xyflowState.lastReactFlowProps
+      ?.nodes as CanvasViewportProps['nodesWithImpact'];
+    expect(rendered[3]?.position.y).toBe(272);
+    const drag = xyflowState.lastReactFlowProps?.onNodeDrag as ReactFlowNodeDragCallback;
+    const moved = { ...source, position: { x: 0, y: 272 } };
+    act(() => {
+      drag({}, moved, [moved]);
+    });
+    expect(resolve).toHaveBeenCalledWith({ sourceNodeId: 'drag', targetNodeId: 'target' });
   });
 
   it('keeps algebraic drag completion on the existing command path exactly once', async () => {

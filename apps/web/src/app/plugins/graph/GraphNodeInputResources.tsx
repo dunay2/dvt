@@ -2,7 +2,7 @@
 import { canvasNodeEmbeddedControlProps } from '../../components/canvas/canvasNodeInteractionBoundary';
 import { GraphNodeColumnSection } from './GraphNodeColumnSection';
 import type { GraphNodeInputResourceView } from './graphNodeColumnContracts';
-import { Database, GitFork } from 'lucide-react';
+import { Info, GitFork } from 'lucide-react';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
 import type { GroupedSource } from './graphNodeColumnContracts';
 import { resolveGraphNodeCardCopy } from './graphNodeCardCopyTokens';
@@ -57,40 +57,54 @@ export function GraphNodeGroupedSources({
       aria-label={copy.inputLabel}
       className={styles.resources}
     >
-      {sources.map((source) => {
-        const shared = source.consumers > 1;
-        const label = shared
-          ? copy.sharedSourceTemplate
-              .replace('{name}', source.label)
-              .replace('{count}', String(source.consumers))
-          : source.label;
-        return (
-          <li key={source.id}>
-            <button
-              type="button"
-              {...canvasNodeEmbeddedControlProps}
-              className={`nodrag nopan ${styles.sourceRow}`}
-              aria-label={label}
-              title={label}
-              disabled={!source.inspect}
-              onClick={(event) => {
-                event.stopPropagation();
-                source.inspect?.();
-              }}
-              onDoubleClick={(event) => event.stopPropagation()}
-            >
-              <Database aria-hidden="true" />
-              <span>{source.label}</span>
-              {shared && (
-                <small aria-hidden="true">
-                  <GitFork />
-                  {source.consumers}
-                </small>
-              )}
-            </button>
-          </li>
-        );
-      })}
+      {sources.map((source) => (
+        <li
+          key={source.id}
+          className={`nodrag nopan nowheel ${styles.sourceInstance}`}
+          data-input-id={source.id}
+          data-source-id={source.sourceId}
+          data-model-id={source.modelId}
+        >
+          <GraphNodeColumnSection resource={source} columns={source.columns} view="input" />
+          <SourceDetails source={source} copy={copy} />
+        </li>
+      ))}
     </ul>
+  );
+}
+
+function SourceDetails({
+  source,
+  copy,
+}: Readonly<{ source: GroupedSource; copy: ReturnType<typeof resolveGraphNodeCardCopy> }>) {
+  const shared = source.consumers > 1;
+  const label = shared
+    ? copy.sharedSourceTemplate
+        .replace('{name}', source.label)
+        .replace('{count}', String(source.consumers))
+    : copy.sourceIdentityAriaLabelTemplate.replace('{table}', source.label);
+  return (
+    <button
+      type="button"
+      {...canvasNodeEmbeddedControlProps}
+      className={`nodrag nopan ${styles.sourceDetails}`}
+      title={label}
+      aria-label={label}
+      disabled={!source.inspect}
+      onClick={(event) => {
+        event.stopPropagation();
+        source.inspect?.();
+      }}
+      onDoubleClick={(event) => event.stopPropagation()}
+    >
+      {shared ? (
+        <>
+          <GitFork aria-hidden="true" />
+          {source.consumers}
+        </>
+      ) : (
+        <Info aria-hidden="true" />
+      )}
+    </button>
   );
 }
