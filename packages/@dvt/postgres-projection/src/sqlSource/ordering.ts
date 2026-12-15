@@ -76,9 +76,11 @@ export function sortOrdinal(
   node: PostgresAstNode
 ): number {
   if (node['FuncCall'] != null) {
+    const measure = selected.find((item) => item.orderBy?.includes(node));
+    if (measure) return measure.ordinal;
     return sourceError(
       'unsupported_sql',
-      'ORDER BY requires a field or output alias.',
+      'ORDER BY requires a field, output alias or projected aggregate.',
       sqlObject(node['FuncCall'])
     );
   }

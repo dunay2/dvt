@@ -2,6 +2,7 @@
 export const worksheetCanvasModelMessages = {
   en: {
     name: 'Model name',
+    refresh: 'Refresh context and prepare again',
     prepare: 'Prepare Canvas Model',
     confirm: 'Confirm Canvas Model',
     retry: 'Retry confirmation',
@@ -28,6 +29,7 @@ export const worksheetCanvasModelMessages = {
   },
   es: {
     name: 'Nombre del modelo',
+    refresh: 'Actualizar contexto y volver a preparar',
     prepare: 'Preparar modelo de Canvas',
     confirm: 'Confirmar modelo de Canvas',
     retry: 'Reintentar confirmación',

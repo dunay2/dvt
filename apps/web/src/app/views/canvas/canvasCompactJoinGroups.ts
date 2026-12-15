@@ -1,4 +1,5 @@
 /** Project JOIN groups without rewriting operands or the source occurrences they contain. */
+import { collapseColumns } from './canvasCompactColumns';
 import type { CanvasRelationalTreeLayout } from './canvasRelationalTreeGeometry';
 import { measureCanvasRelationalBounds } from './canvasRelationalTreeGeometryMetrics';
 import type { CanvasRelationalTreeNode } from './canvasRelationalTreeProjection';
@@ -57,7 +58,8 @@ function collectGroup(
 export function projectCanvasCompactJoinLayout(
   layout: CanvasRelationalTreeLayout,
   staged: readonly CanvasStagedOperation[],
-  compact: ReadonlySet<string>
+  compact: ReadonlySet<string>,
+  previous?: CanvasRelationalTreeLayout['expansionFrame']
 ) {
   const groups = new Map<string, CanvasCompactJoinGroup>();
   if (compact.size === 0) return { layout, groups };
@@ -71,26 +73,30 @@ export function projectCanvasCompactJoinLayout(
   }
   if (groups.size === 0) return { layout, groups };
   const redirects = joinReferenceEdges(groups.keys(), graph);
-  return { layout: collapseJoinGeometry(layout, groups, hidden, redirects), groups };
+  return { layout: collapseJoinGeometry(layout, groups, hidden, redirects, previous), groups };
 }
 
 function collapseJoinGeometry(
   layout: CanvasRelationalTreeLayout,
   groups: ReadonlyMap<string, CanvasCompactJoinGroup>,
   hidden: ReadonlySet<string>,
-  redirects: ReadonlyMap<string, string>
+  redirects: ReadonlyMap<string, string>,
+  previous?: CanvasRelationalTreeLayout['expansionFrame']
 ): CanvasRelationalTreeLayout {
-  const nodes = layout.nodes.flatMap((placed) => {
+  const visible = layout.nodes.flatMap((placed) => {
     const id = placed.node.relationId;
     if (id == null) return [placed];
     if (hidden.has(id) || redirects.has(placed.node.locator)) return [];
     return [groups.has(id) ? { ...placed, height: compactJoinHeight } : placed];
   });
-  const cards = layout.output == null ? nodes : [...nodes, layout.output];
+  const { nodes, output, expansionFrame } = collapseColumns(layout, visible, previous);
+  const cards = output == null ? nodes : [...nodes, output];
   return {
     ...layout,
     ...measureCanvasRelationalBounds(cards),
     nodes,
+    output,
+    expansionFrame,
     edges: projectCanonicalRelationEdges(nodes, redirects),
   };
 }

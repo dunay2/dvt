@@ -6,6 +6,18 @@ import {
 } from './TransformDependencyError';
 
 const en = {
+  connections: {
+    insert: 'Insert operation',
+    confirm: 'Insert',
+    undo: 'Undo insertion',
+    cancel: 'Cancel',
+    excluded: 'operation excluded',
+    excludedMany: 'operations excluded',
+    rejected: 'This connection cannot be changed. Check its inputs and the current revision.',
+    density: 'Compact operation cards',
+    detail: 'Show operation details',
+    editSort: 'Edit sort order',
+  },
   joinRecovery: {
     compactJoins: 'Compact all JOIN inputs',
     expandJoins: 'Expand all JOIN inputs',
@@ -233,6 +245,18 @@ const en = {
   },
 };
 const es: typeof en = {
+  connections: {
+    insert: 'Insertar operación',
+    confirm: 'Insertar',
+    undo: 'Deshacer inserción',
+    cancel: 'Cancelar',
+    excluded: 'operación excluida',
+    excludedMany: 'operaciones excluidas',
+    rejected: 'No se puede cambiar esta conexión. Comprueba las entradas y la revisión actual.',
+    density: 'Compactar tarjetas de operaciones',
+    detail: 'Mostrar detalles de operaciones',
+    editSort: 'Editar ordenación',
+  },
   joinRecovery: {
     compactJoins: 'Compactar entradas de todos los JOIN',
     expandJoins: 'Desplegar entradas de todos los JOIN',

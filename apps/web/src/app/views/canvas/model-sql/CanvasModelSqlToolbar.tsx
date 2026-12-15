@@ -1,4 +1,5 @@
 /** Present explicit SQL actions on one compact workbench rail. */
+import { ModelExecutionNotice } from '../CanvasExcludedOperations';
 import { useContext } from 'react';
 import { ModelSqlDock } from '../../../components/shell/workbenchContext';
 import {
@@ -80,6 +81,7 @@ export function CanvasModelSqlToolbar(props: ToolbarProps) {
           {sqlStatus(props)}
         </span>
       </div>
+      <ModelExecutionNotice />
       <Button
         className={styles.action}
         variant="ghost"

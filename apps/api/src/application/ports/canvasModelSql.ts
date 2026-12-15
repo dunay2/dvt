@@ -32,9 +32,11 @@ export class CanvasModelSqlUnavailableError extends Error {
   }
 
   public constructor(
-    readonly code: ModelSqlDiagnostic['code'] | 'workspace_sql_required',
+    readonly code: ModelSqlDiagnostic['code'] | 'workspace_sql_required' | 'canvas_changed',
     readonly diagnostics: readonly ModelSqlDiagnostic[] = [],
-    readonly input?: UnavailableModelSqlInput
+    readonly input?: UnavailableModelSqlInput,
+    /** Internal audit metadata, excluded from the HTTP response. */
+    readonly contextRevision?: Readonly<{ activeCanvasId: string; revision: string }>
   ) {
     super(`Model SQL context is unavailable: ${code}`);
     this.name = 'CanvasModelSqlUnavailableError';

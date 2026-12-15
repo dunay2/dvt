@@ -6,6 +6,7 @@
  * @version 1.1.0
  */
 import { forwardRef, useEffect, useState } from 'react';
+import { CanvasConnectionInsertion } from './CanvasConnectionInsertion';
 import { CanvasModelLayoutSession } from './CanvasModelLayoutSession';
 import { CanvasRelationAnalysisContext } from './CanvasRelationAnalysisContext';
 import type { CanvasRelationalTreeWorkbenchProps } from './canvasRelationalTreeWorkbench.types';
@@ -116,41 +117,52 @@ const CanvasRelationalTreeWorkbenchSession = forwardRef<
           className={styles.workbench}
         >
           <CanvasRelationalTreeSessionActions {...sessionActions} host={actionsHost} />
-          <CanvasRelationalExplorer model={model} copy={copy} pending={pending}>
-            <CanvasCardRemovalContext.Provider value={model.session.removal}>
-              <CanvasRelationAnalysisContext.Provider value={model.session.analysis}>
-                <CanvasOperationInspectorTabs
-                  allowEdit={allowEdit}
-                  startEdit={model.session.start}
-                  resetRevision={presentationRevision}
-                  active={props.active}
-                >
-                  <CanvasModelCompositionDropSurface
-                    enabled={allowEdit}
-                    modelName={transformNode.name}
-                    onCopy={model.modelComposition.copy}
+          <CanvasConnectionInsertion
+            model={model}
+            copy={copy}
+            enabled={allowEdit}
+            openInspector={() => {
+              modelOutput.setOpen(false);
+              setExpanded(true);
+            }}
+            host={actionsHost}
+          >
+            <CanvasRelationalExplorer model={model} copy={copy} pending={pending}>
+              <CanvasCardRemovalContext.Provider value={model.session.removal}>
+                <CanvasRelationAnalysisContext.Provider value={model.session.analysis}>
+                  <CanvasOperationInspectorTabs
+                    allowEdit={allowEdit}
+                    startEdit={model.session.start}
+                    resetRevision={presentationRevision}
+                    active={props.active}
                   >
-                    <CanvasRelationalTreeContent
-                      model={model}
-                      authoring={authoring}
-                      transformNode={transformNode}
-                      nodes={model.nodes}
-                      edges={model.edges}
-                      copy={copy}
-                      expanded={expanded}
-                      onExpandedChange={setExpanded}
-                      onPendingConditionChange={setPendingCondition}
-                      pendingCondition={pending}
-                      onSelectRelation={navigation.select}
-                      modelOutput={modelOutput}
-                      codeProjection={props.codeProjection}
-                      sqlInspection={sessionActions.model.sqlInspection}
-                    />
-                  </CanvasModelCompositionDropSurface>
-                </CanvasOperationInspectorTabs>
-              </CanvasRelationAnalysisContext.Provider>
-            </CanvasCardRemovalContext.Provider>
-          </CanvasRelationalExplorer>
+                    <CanvasModelCompositionDropSurface
+                      enabled={allowEdit}
+                      modelName={transformNode.name}
+                      onCopy={model.modelComposition.copy}
+                    >
+                      <CanvasRelationalTreeContent
+                        model={model}
+                        authoring={authoring}
+                        transformNode={transformNode}
+                        nodes={model.nodes}
+                        edges={model.edges}
+                        copy={copy}
+                        expanded={expanded}
+                        onExpandedChange={setExpanded}
+                        onPendingConditionChange={setPendingCondition}
+                        pendingCondition={pending}
+                        onSelectRelation={navigation.select}
+                        modelOutput={modelOutput}
+                        codeProjection={props.codeProjection}
+                        sqlInspection={sessionActions.model.sqlInspection}
+                      />
+                    </CanvasModelCompositionDropSurface>
+                  </CanvasOperationInspectorTabs>
+                </CanvasRelationAnalysisContext.Provider>
+              </CanvasCardRemovalContext.Provider>
+            </CanvasRelationalExplorer>
+          </CanvasConnectionInsertion>
         </div>
       </CanvasModelLayoutSession>
     </CanvasOperationPreviewProvider>

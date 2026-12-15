@@ -1,5 +1,8 @@
 /** Render grouped canonical Input edges with the shared disconnect gesture. */
-import type { CanvasRelationalTreeChildRole } from '../canvasRelationalTreeProjection';
+import type {
+  CanvasRelationalTreeNode,
+  CanvasRelationalTreeChildRole,
+} from '../canvasRelationalTreeProjection';
 import type {
   CanvasRelationalTreeLayout,
   CanvasRelationalTreePlacedEdge,
@@ -74,15 +77,18 @@ export function RelationalCanonicalEdges({
                     strokeWidth="1.5"
                   />
                   <EdgeRoleBadge edge={edge} />
-                  {onDisconnect == null ||
-                  parent.relationId == null ||
-                  parent.sharedInputLocator != null ? null : (
+                  {parent.relationId == null || parent.sharedInputLocator != null ? null : (
                     <RelationalEdgeAction
+                      connection={connectionFor(parent, edge.ordinal)}
                       slot="canvas-relational-edge-action"
                       port={edge.ordinal}
                       path={relationalEdgePath(edge)}
                       removeLabel={removeLabel}
-                      onDisconnect={() => onDisconnect(parent.relationId!, edge.ordinal)}
+                      onDisconnect={
+                        onDisconnect
+                          ? () => onDisconnect(parent.relationId!, edge.ordinal)
+                          : undefined
+                      }
                     />
                   )}
                 </g>
@@ -91,4 +97,9 @@ export function RelationalCanonicalEdges({
         ))}
     </>
   );
+}
+
+function connectionFor(parent: CanvasRelationalTreeNode, port: number) {
+  const producer = parent.children.find((child) => child.ordinal === port)?.node.relationId;
+  return producer ? { producer, consumer: parent.relationId, port } : undefined;
 }

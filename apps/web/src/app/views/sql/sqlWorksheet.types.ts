@@ -71,6 +71,7 @@ export type SqlWorksheetConversionProps = Readonly<{
   sql: string;
   connection: SqlWorksheetConnection | null;
   record: SqlWorksheetDraftRecord | null;
+  refreshRecord?: () => Promise<SqlWorksheetDraftRecord | null>;
   scope: WorkspaceScope;
   insertions: readonly SqlWorksheetInsertion[];
 }>;

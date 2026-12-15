@@ -1,5 +1,6 @@
 /** Owned concern: expose arrange and fold cards in the same model layout session. */
 import { useMemo } from 'react';
+import { RelationalDetailControls } from './RelationalDetailControls';
 import { LayoutGrid, Maximize2, Minimize2 } from 'lucide-react';
 import { useApplicationLanguageStore } from '../../../stores/applicationLanguageStore';
 import { useRelationalLayout } from './RelationalLayoutSession';
@@ -10,6 +11,7 @@ import type { CanvasStagedOperation } from '../canvasStagedOperation';
 
 export type JoinScope = Readonly<{
   root: CanvasRelationalTreeNode | null;
+  onExpand?: (locator: string) => void;
   stagedOperations?: readonly CanvasStagedOperation[];
 }>;
 
@@ -53,6 +55,7 @@ export function RelationalNavigationControls({ scope }: Readonly<{ scope?: JoinS
       >
         <LayoutGrid className="size-4" />
       </button>
+      {scope && <RelationalDetailControls {...scope} />}
       {scope && <CompactJoinControl {...scope} />}
     </>
   );

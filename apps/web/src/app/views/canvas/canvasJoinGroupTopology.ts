@@ -113,3 +113,16 @@ function referenceProducer(node: CanvasRelationalTreeNode, graph: JoinTopology) 
   if (inputs?.length !== 1 || inputs[0] == null) return;
   return graph.byId.get(inputs[0]);
 }
+
+export function joinPortLabel(port: number, name: string): string {
+  const side = ['L', 'R'][port] ?? String(port + 1);
+  return side + ' · ' + name;
+}
+
+export function inspectedJoinInput(root: CanvasRelationalTreeNode, node: CanvasRelationalTreeNode) {
+  const owner = flattenCanvasRelationalTree(root).find(
+    (candidate) =>
+      isJoin(candidate) && candidate.children.some((child) => child.node.locator === node.locator)
+  );
+  return owner?.children.find((child) => child.node.locator === node.locator)?.ordinal;
+}

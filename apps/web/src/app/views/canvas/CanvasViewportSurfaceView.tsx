@@ -55,6 +55,7 @@ const CANVAS_EDGE_TYPES = {
 
 type CanvasViewportSurfaceViewProps = Readonly<{
   canvasId?: string;
+  densityScope?: string;
   inspectOutput?: () => void;
   previewChoices?: ReactNode;
   viewportRef: RefObject<HTMLDivElement>;
@@ -318,7 +319,9 @@ export function CanvasViewportSurfaceView({
   ...reactFlowSurfaceProps
 }: CanvasViewportSurfaceViewProps): JSX.Element {
   const density = useCanvasCardDensity(
-    reactFlowSurfaceProps.canvasId,
+    reactFlowSurfaceProps.canvasId == null
+      ? undefined
+      : JSON.stringify([reactFlowSurfaceProps.densityScope, reactFlowSurfaceProps.canvasId]),
     reactFlowSurfaceProps.viewport?.zoom
   );
   const overview = density.compact;

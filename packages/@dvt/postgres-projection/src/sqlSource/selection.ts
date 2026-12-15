@@ -19,7 +19,11 @@ import {
 } from './context.js';
 import { matchesSqlQualifier, resolveSourceOrdinal, sqlIdentifier } from './references.js';
 
-export type SqlTargetSelection = Readonly<{ name: string; ordinal: number }>;
+export type SqlTargetSelection = Readonly<{
+  name: string;
+  ordinal: number;
+  orderBy?: readonly PostgresAstNode[];
+}>;
 
 type StarTarget = Readonly<{ reference: PostgresAstNode; parts: readonly unknown[] }>;
 
@@ -84,8 +88,7 @@ export function selectSourceTargets(
     if (sqlList(item['indirection']).length > 0)
       sourceError('unsupported_sql', 'Target indirection is outside the source profile.', item);
     const derived = computed?.get(index);
-    if (derived != null)
-      return [{ ordinal: derived.ordinal, name: readOutputAlias(item) ?? derived.name }];
+    if (derived != null) return [{ ...derived, name: readOutputAlias(item) ?? derived.name }];
     const node = sqlObject(item['val']);
     const star = readStarTarget(node);
     if (star != null) return selectStarTarget(state, names, item, star);

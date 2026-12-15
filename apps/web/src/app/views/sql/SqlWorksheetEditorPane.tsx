@@ -158,6 +158,7 @@ export function SqlWorksheetEditorPane({
                 sql: state.sql,
                 connection,
                 record: catalogue.record,
+                refreshRecord: catalogue.refreshRecord,
                 insertions: state.insertions,
               }}
               copy={copy}
