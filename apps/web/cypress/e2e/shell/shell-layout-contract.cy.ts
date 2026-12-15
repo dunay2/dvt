@@ -28,13 +28,14 @@ import {
   visitWithE2eWorkspaceSession,
 } from '../../support/workspaceSession';
 
-function stubShellApis(): void {
+function stubShellApis(additionalScopes: string[] = []): void {
   stubShellBootstrapApis({
     scopes: [
       'workspace:graph-draft:view',
       'workspace:graph-draft:save',
       'plan:preview',
       'run:start',
+      ...additionalScopes,
     ],
   });
   stubE2eJsonApi('GET', '/workspace/context', {
@@ -877,6 +878,26 @@ describe('Shell layout contract', () => {
     cy.get('#shell-canvas-navigation').click();
     cy.document().should((doc) => expect(canvasCardsPainted(doc)).to.equal(true));
     cy.get('[data-testid="canvas-viewport"]').should('be.visible');
+  });
+
+  it('follows pointer and keyboard focus between visible editors before returning to one pane', () => {
+    stubShellApis(['workspace:sql:execute']);
+    stubStatefulCanvasDraftAuthoring({ canvasKind: 'transformation', substraitInnerJoin: true });
+    visitShellRouteWithUiLayout('/sql');
+    cy.viewport(1440, 850);
+    const split = '[data-slot="workbench-compare"]';
+    cy.get(split).click();
+    cy.get('[data-document="canvas"] .react-flow__pane:visible').first().click(14, 14);
+    cy.location('pathname').should('equal', '/canvas');
+    cy.get('[data-document="canvas"]').should('have.attr', 'data-route-document', '/canvas');
+    const editor = '[data-document="sql"] .monaco-editor:visible textarea.inputarea';
+    cy.get(editor).first().focus();
+    cy.location('pathname').should('equal', '/sql');
+    cy.contains('[role="tab"][aria-selected="true"]', 'SQL').should('be.visible');
+    cy.get(editor).first().should('be.focused');
+    cy.get(split).click();
+    cy.get('[data-slot="sql-worksheet-editor"]').should('be.visible');
+    cy.get('[data-document="canvas"]').should('not.be.visible');
   });
 
   it('opens Model directly from a fresh SQL session', () => {

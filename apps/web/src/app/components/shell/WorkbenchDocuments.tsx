@@ -6,6 +6,7 @@ import {
   useState,
   useSyncExternalStore,
   type ReactNode,
+  type SyntheticEvent,
 } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router';
@@ -23,6 +24,7 @@ import { Button } from '../ui/button';
 import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from '../ui/resizable';
 import { WorkbenchHeader } from './WorkbenchHeader';
 import {
+  ModelSqlDock,
   ExplorerSession,
   useExplorerSelection,
   ComparisonExplorer,
@@ -100,6 +102,44 @@ function useDocumentActivation(active: DocumentFamily): ActivateDocument {
   };
 }
 
+function isButtonPress(event: SyntheticEvent<HTMLElement>): boolean {
+  return event.target instanceof Element && event.target.closest('button') != null;
+}
+
+function usePaneActivation(family: DocumentFamily, foreground: boolean, visible: boolean) {
+  const activate = useContext(WorkbenchActivation);
+  const pointer = useRef(false);
+  useLayoutEffect(() => {
+    pointer.current = false;
+  }, [foreground, visible]);
+  if (foreground) return { 'data-route-document': '/' + family };
+  if (!visible) return {};
+  function select(event: SyntheticEvent<HTMLElement>): void {
+    // Portals in the shared header, explorer and drawer are not pane interactions.
+    if (event.target instanceof Node && event.currentTarget.contains(event.target))
+      activate(family);
+  }
+  function release(): void {
+    pointer.current = false;
+  }
+  return {
+    onPointerDownCapture(event: SyntheticEvent<HTMLElement>) {
+      pointer.current = true;
+      // Let a button finish the action it displayed before the pane changes foreground.
+      if (!isButtonPress(event)) select(event);
+    },
+    onClickCapture(event: SyntheticEvent<HTMLElement>) {
+      if (isButtonPress(event)) select(event);
+    },
+    onPointerUpCapture: release,
+    onPointerCancelCapture: release,
+    onPointerLeave: release,
+    onFocusCapture(event: SyntheticEvent<HTMLElement>) {
+      if (!pointer.current) select(event);
+    },
+  };
+}
+
 function EditorPane({
   family,
   foreground,
@@ -115,6 +155,7 @@ function EditorPane({
   minimum: number;
   children: ReactNode;
 }>): JSX.Element {
+  const activation = usePaneActivation(family, foreground, visible);
   const [opened, setOpened] = useState(visible);
   useLayoutEffect(() => {
     if (visible) setOpened(true);
@@ -129,6 +170,7 @@ function EditorPane({
       style={{ display: visible || family === 'canvas' ? 'flex' : 'none' }}
       {...(visible ? {} : { inert: '', 'aria-hidden': true })}
       data-document={family}
+      {...activation}
     >
       <DocumentForeground.Provider value={foreground}>
         {visible || opened ? children : null}
@@ -169,7 +211,7 @@ function DocumentFrame({
                       modelEntryPending={isCanvasModelRouteEntry(location.state)}
                     />
                   </DocumentForeground.Provider>
-                  <div ref={setSqlHost} data-background={isCanvas && !layout.split} />
+                  <div ref={setSqlHost} data-background={isCanvas} />
                 </div>
                 <WorkbenchNewDocument
                   active={active}
@@ -209,7 +251,7 @@ function DocumentFrame({
                   visible={isCanvas || layout.split}
                   size={layout.left}
                 >
-                  {canvas}
+                  <ModelSqlDock.Provider value={layout.dock}>{canvas}</ModelSqlDock.Provider>
                 </EditorPane>
                 <ResizableHandle
                   id="workbench-divider"
@@ -225,11 +267,19 @@ function DocumentFrame({
                   visible={!isCanvas || layout.split}
                   size={100 - layout.left}
                 >
-                  <WorksheetTabsContext.Provider value={worksheet}>
-                    <SqlTabHost.Provider value={{ tabs: sqlHost, tools: sqlTools }}>
-                      {sql}
-                    </SqlTabHost.Provider>
-                  </WorksheetTabsContext.Provider>
+                  <div
+                    ref={layout.setSide}
+                    hidden={!isCanvas}
+                    className={styles.modelSql}
+                    data-slot="workbench-model-sql"
+                  />
+                  <div className={styles.worksheet}>
+                    <WorksheetTabsContext.Provider value={worksheet}>
+                      <SqlTabHost.Provider value={{ tabs: sqlHost, tools: sqlTools }}>
+                        {sql}
+                      </SqlTabHost.Provider>
+                    </WorksheetTabsContext.Provider>
+                  </div>
                 </EditorPane>
               </ResizablePanelGroup>
             </ComparisonExplorer.Provider>
