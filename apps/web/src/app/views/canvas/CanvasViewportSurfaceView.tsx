@@ -45,6 +45,7 @@ import type { CanvasGraphFilterControlBinding } from './canvasGraphFilterControl
 import { CanvasColumnLineageEdge } from './CanvasColumnLineageEdge';
 import { CanvasDependencyEdge } from './CanvasDependencyEdge';
 import { useCanvasViewportDragFrames } from './useCanvasViewportDragFrames';
+import { MIN_CANVAS_ZOOM, MAX_CANVAS_ZOOM } from './canvasViewportBounds';
 import { CANVAS_FIT_VIEW_OPTIONS, useCanvasDocumentFraming } from './useCanvasViewportLifecycle';
 import { useCanvasAlgebraicDrop } from './useCanvasAlgebraicDrop';
 import styles from './CanvasViewportSurfaceView.module.css';
@@ -166,13 +167,13 @@ function CanvasViewportReactFlowSurface({
   density,
   copy,
 }: CanvasReactFlowSurfaceProps): JSX.Element {
-  const manual = useCanvasDocumentFraming(canvasId, viewport, nodesWithImpact, viewportRef);
-  const markManual = () => {
-    manual.current = true;
-  };
-  const trackMovement: NonNullable<ReactFlowProps['onMoveStart']> = (event) => {
-    if (event != null) markManual();
-  };
+  const framing = useCanvasDocumentFraming({
+    canvasId,
+    viewport,
+    nodes: nodesWithImpact,
+    viewportRef,
+    onViewportChange,
+  });
   const columnPorts = useMeasuredColumnEdges(edges);
   const algebraicDrop = useCanvasAlgebraicDrop(nodesWithImpact, canEditEdges);
   const dragFrames = useCanvasViewportDragFrames(algebraicDrop.nodes, onNodesChange);
@@ -241,7 +242,7 @@ function CanvasViewportReactFlowSurface({
       <CanvasMeasuredColumnPorts.Provider value={columnPorts.onColumnLayout}>
         <ReactFlow
           {...interaction.flow}
-          onMoveStart={trackMovement}
+          onMoveStart={framing.onMoveStart}
           nodes={dragFrames.nodes}
           edges={columnPorts.edges}
           onNodesChange={canMoveNodes ? dragFrames.onNodesChange : undefined}
@@ -265,14 +266,11 @@ function CanvasViewportReactFlowSurface({
           disableKeyboardA11y={!canSelectNodes}
           fitView={viewport == null}
           fitViewOptions={CANVAS_FIT_VIEW_OPTIONS}
-          minZoom={0.35}
+          minZoom={MIN_CANVAS_ZOOM}
+          maxZoom={MAX_CANVAS_ZOOM}
           defaultViewport={viewport ?? undefined}
           onMove={(_event, nextViewport) => density.onZoom(nextViewport.zoom)}
-          onMoveEnd={function onMoveEndHandler(event, nextViewport) {
-            if (event != null) {
-              onViewportChange(nextViewport);
-            }
-          }}
+          onMoveEnd={framing.onMoveEnd}
           onDrop={onDrop}
           onDragOver={onDragOver}
           onEdgeContextMenu={handleEdgeContextMenu}
@@ -281,11 +279,9 @@ function CanvasViewportReactFlowSurface({
         >
           <Controls
             {...interaction.controls}
-            onZoomIn={markManual}
-            onZoomOut={markManual}
-            onFitView={() => {
-              manual.current = false;
-            }}
+            onZoomIn={framing.onControl}
+            onZoomOut={framing.onControl}
+            onFitView={framing.onControl}
             fitViewOptions={CANVAS_FIT_VIEW_OPTIONS}
           >
             <CanvasCardDensityControl density={density} copy={copy} />

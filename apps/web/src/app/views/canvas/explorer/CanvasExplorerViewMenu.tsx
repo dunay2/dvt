@@ -16,14 +16,14 @@ import { resolveCanvasExplorerCopy } from './canvasExplorerCopy';
 
 export function CanvasExplorerViewMenu(): JSX.Element | null {
   const { pathname } = useLocation();
-  const visible = useUiLayoutStore((state) => state.canvasExplorer.mode !== 'closed');
+  const expanded = useUiLayoutStore((state) => state.canvasExplorer.mode === 'expanded');
   const dispatch = useUiLayoutStore((state) => state.dispatchCanvasExplorer);
   const copy = resolveCanvasExplorerCopy(useApplicationLanguageStore((state) => state.language));
   if (!isCanvasRoute(pathname)) return null;
   return (
     <DropdownMenuCheckboxItem
       data-slot="canvas-explorer-view-command"
-      checked={visible}
+      checked={expanded}
       onCheckedChange={(next) => dispatch({ type: next ? 'expand' : 'close' })}
     >
       {copy.navigation}
