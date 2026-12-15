@@ -58,7 +58,7 @@ function owner(): ViewOwner {
 }
 
 function Explorer({ project }: Readonly<{ project: ViewOwner }>): React.JSX.Element {
-  const density = useCanvasCardDensity();
+  const density = useCanvasCardDensity(undefined);
   return (
     <ReactFlowProvider>
       <FlowViewProject owner={project}>
@@ -180,4 +180,15 @@ it('keeps the name available on failure and updates only the version that was op
   );
   expect(dialog.getByRole('alert').textContent).toContain('Could not');
   expect(dialog.getByLabelText('View name')).toHaveProperty('value', 'Sales');
+});
+
+it('refuses obsolete documents and unconfirmed content without disturbing the current Flow', async () => {
+  const { project, read } = await mount('removed');
+  await click('Sales');
+  expect(screen.getByRole('status').textContent).toContain('no longer available');
+  read.mockResolvedValueOnce({ path, content: '{}', contentSha256: 'unconfirmed' });
+  await click('Sales');
+  expect(screen.getByRole('status').textContent).toContain('Could not');
+  expect(project.onSelectCanvas).not.toHaveBeenCalled();
+  expect(project.graphCommands.onViewportChange).not.toHaveBeenCalled();
 });
