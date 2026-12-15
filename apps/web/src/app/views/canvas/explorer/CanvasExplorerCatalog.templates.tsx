@@ -14,6 +14,7 @@ import type { CanvasExplorerCatalogPresentation, CanvasExplorerCopy } from './Ca
 import type { CanvasExplorerItem } from './canvasExplorerItems';
 import styles from './CanvasExplorer.module.css';
 import { ExplorerResources } from './ExplorerResources';
+import { ModelVersionButton } from '../modelVersions/ModelVersions';
 import { CanvasExplorerModelStatus } from './CanvasExplorerModelStatus';
 import { CanvasExplorerResourceRows } from './CanvasExplorerResourceRows';
 
@@ -161,11 +162,14 @@ export function CanvasExplorerListTemplate({
           onOpenChange={presentation.onOpenChange}
           busy={pending}
           action={
-            <CanvasExplorerModelStatus
-              status={hasItems ? status : undefined}
-              pending={pending}
-              label={copy.details}
-            />
+            <>
+              <ModelVersionButton />
+              <CanvasExplorerModelStatus
+                status={hasItems ? status : undefined}
+                pending={pending}
+                label={copy.details}
+              />
+            </>
           }
         >
           <CanvasExplorerResourceRows items={models} {...rows} />

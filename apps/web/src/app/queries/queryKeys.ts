@@ -26,6 +26,7 @@ const bindWorkspaceQueryKeys = (workspaceLayoutKey: string) =>
     fileTree: () => ['workspace', 'file-tree', workspaceLayoutKey] as const,
     fileContentRoot: () => ['workspace', 'file-content', workspaceLayoutKey] as const,
     fileContent: (path: string) => ['workspace', 'file-content', workspaceLayoutKey, path] as const,
+    fileHistoryRoot: () => ['workspace', 'file-history', workspaceLayoutKey] as const,
     fileHistory: (
       path: string,
       selection: readonly [] | readonly ['pages'] | readonly ['version', string | undefined] = []
