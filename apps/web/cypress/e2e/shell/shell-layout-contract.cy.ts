@@ -255,6 +255,7 @@ function assertShellDestinationLabels(): void {
         'Model',
         'SQL',
         'Runs',
+        'Entities',
         'Local data',
         'More',
       ]);

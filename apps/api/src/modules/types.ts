@@ -33,6 +33,7 @@ import type { AuthorizeWorkspaceGraphDraftCapabilityService } from '../applicati
 import type { CanvasAuthoringAuthorityPolicy } from '../application/services/canvasAuthoringAuthorityPolicy.js';
 import type { CreateProjectEnvironmentUseCase } from '../application/services/createProjectEnvironmentUseCase.js';
 import type { CreateProjectUseCase } from '../application/services/createProjectUseCase.js';
+import type { EntityModelService } from '../application/services/entityModelService.js';
 import type { GetWorkspaceGraphDraftUseCase } from '../application/services/getWorkspaceGraphDraftUseCase.js';
 import type { ListProjectsUseCase } from '../application/services/listProjectsUseCase.js';
 import type { ListWorkspacePluginsUseCase } from '../application/services/listWorkspacePluginsUseCase.js';
@@ -96,6 +97,7 @@ export interface ProtectedRuntimeModule {
   warehouseConnectionCatalog: IWarehouseConnectionCatalog;
   postgresCredentialResolver: IPostgresCredentialBindingResolver;
   workspaceGraphDraftCapabilityService: AuthorizeWorkspaceGraphDraftCapabilityService;
+  entityModel: EntityModelService;
   getWorkspaceGraphDraftUseCase: GetWorkspaceGraphDraftUseCase;
   saveWorkspaceGraphDraftUseCase: SaveWorkspaceGraphDraftUseCase;
   migrate: () => Promise<void>;

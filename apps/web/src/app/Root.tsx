@@ -16,6 +16,7 @@ import { ShellOperationalWorkspace } from './components/shell/ShellOperationalWo
 import { useOperationalDrawerContributionStore } from './components/shell/operationalDrawerContributionStore';
 import type { ShellOperationalView } from './components/shell/types';
 import { ShellRouteHeadingProvider } from './components/shell/ShellRouteHeading';
+import { WorkspaceScopeGuardProvider } from './components/shell/WorkspaceScopeGuard';
 import { WorkbenchHeaderProvider } from './components/shell/WorkbenchHeader';
 import { AuthRouteSurface } from './bootstrap/AuthRouteGate';
 import { resolveShellTopBarCopy } from './components/shell/copy';
@@ -366,7 +367,9 @@ export default function Root() {
   const navigation = useNavigation();
   return (
     <WorkbenchHeaderProvider>
-      <RootShell navigationPending={navigation.state === 'loading'} />
+      <WorkspaceScopeGuardProvider>
+        <RootShell navigationPending={navigation.state === 'loading'} />
+      </WorkspaceScopeGuardProvider>
     </WorkbenchHeaderProvider>
   );
 }

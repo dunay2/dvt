@@ -7,6 +7,7 @@ import {
   type WorkspaceGraphAuthoringDraft,
 } from '@dvt/contracts';
 
+import type { IWarehouseConnectionCatalog } from '../../src/application/ports/warehouseSourceImport.js';
 import type {
   IWorkspaceFileBatchMutationPort,
   IWorkspaceFileRepository,
@@ -50,7 +51,8 @@ export function buildSemanticSaveUseCase(
 }
 
 export function buildSemanticGetUseCase(
-  store: IWorkspaceGraphDraftStore
+  store: IWorkspaceGraphDraftStore,
+  catalog?: Pick<IWarehouseConnectionCatalog, 'getConnection'>
 ): GetWorkspaceGraphDraftUseCase {
   return new GetWorkspaceGraphDraftUseCase(
     store,
@@ -65,7 +67,7 @@ export function buildSemanticGetUseCase(
         },
       }),
     },
-    {
+    catalog ?? {
       getConnection: async () => {
         throw new Error('The canonical fixture has no connected source metadata.');
       },

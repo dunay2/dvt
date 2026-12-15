@@ -540,6 +540,7 @@ describe('app routes', () => {
     expect(readLeftNavigationCaptions(container)).toEqual([
       'Canvas',
       'Runs',
+      'Entities',
       'Local data',
       'Manage projects',
     ]);
