@@ -88,7 +88,7 @@ describe('Flow model groups', () => {
     expect(graph.edges.some((e) => e.hidden)).toBe(false);
   });
   it('reserves space below expanded inputs without committing a new position', () => {
-    const model = (y: number, height: number) => ({
+    const model = (y: number, height: number): Node => ({
       position: { x: 50, y },
       measured: { width: 320, height },
       data: { groupedSources: [] },

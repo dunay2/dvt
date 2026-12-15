@@ -88,16 +88,19 @@ export function projectCanvasCompactedSources(
   });
 }
 
+function measuredCard(
+  node: Node
+): Array<{ node: Node; x: number; y: number; width: number; height: number }> {
+  if (node.hidden) return [];
+  const { width, height } = node.measured ?? {};
+  if (!width || !height) return [];
+  return [{ node, ...node.position, width, height }];
+}
+
 /** Reflow only grouped cards against measured neighbours, preserving the saved coordinates. */
 export function spaceFlowInputCards(nodes: Node[]): Node[] {
   if (!nodes.some((node) => node.data.groupedSources)) return nodes;
-  const cards = nodes
-    .flatMap((node) => {
-      const { width, height } = node.measured ?? {};
-      if (node.hidden || !width || !height) return [];
-      return [{ node, ...node.position, width, height }];
-    })
-    .sort((a, b) => a.y - b.y);
+  const cards = nodes.flatMap(measuredCard).sort((a, b) => a.y - b.y);
   const fixed = new Set(cards.filter((card) => !card.node.data.groupedSources));
   placeUnanchoredCanvasCards(cards, fixed);
   const moved = new Map<string, Node>();
