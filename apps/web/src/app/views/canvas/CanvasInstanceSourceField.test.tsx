@@ -211,20 +211,31 @@ function withDestination({
     binding,
   });
   if (selected.outcome !== 'applied') throw new Error('Expected source selection');
-  const node = resolveCanvasDraftNodes(selected.draftSession, catalog).find((n) => n.id === tf.id)!;
-  const draft = createCanvasInspectorNodeDraft(node);
+  return editDestination({ catalog, draftSession: selected.draftSession }, resultTarget.relation);
+}
+
+function editDestination(
+  { catalog, draftSession }: ReturnType<typeof sessionFixture>,
+  relation: string
+): typeof draftSession {
+  const draft = createCanvasInspectorNodeDraft(
+    instance(resolveCanvasDraftNodes(draftSession, catalog))
+  );
   if (draft.dvt?.kind !== 'transform') throw new Error('Expected transform');
   const applied = applyCanvasInspectorNodeDraftToSession({
     canonicalNodesById: catalog,
-    draftSession: selected.draftSession,
-    node,
+    draftSession,
+    node: draftSession.localNodeCatalog![tf.id]!,
     workspaceScope: {
       tenantId: 'tenant',
       projectId: 'project',
       environmentId: 'dev',
       targetAdapter: 'temporal',
     },
-    draft: { ...draft, dvt: { ...draft.dvt, materialized: 'table', resultTarget } },
+    draft: {
+      ...draft,
+      dvt: { ...draft.dvt, materialized: 'table', resultTarget: { ...resultTarget, relation } },
+    },
   });
   expect(applied.outcome).toBe('applied');
   if (applied.outcome !== 'applied') throw new Error('Expected local publication');
@@ -255,4 +266,22 @@ it('retains the local destination after reopening and restoring the inherited so
   const inherited = instance(resolveCanvasDraftNodes(restored.draftSession, catalog));
   expect(inherited.metadata?.config).toMatchObject(config);
   expect(inherited.metadata?.transformAuthoring).toEqual(model.metadata?.transformAuthoring);
+});
+
+it('accepts a new destination immediately after returning to the inherited source', () => {
+  const fixture = sessionFixture();
+  const { catalog } = fixture;
+  const restored = changeCanvasInstanceSource({
+    session: withDestination(fixture),
+    catalog,
+    nodeId: tf.id,
+    binding: undefined,
+  });
+  if (restored.outcome !== 'applied') throw new Error('Expected inherited source');
+  const next = editDestination({ catalog, draftSession: restored.draftSession }, 'restored_tf');
+  const actual = instance(resolveCanvasDraftNodes(next, catalog));
+  expect(actual.metadata?.config).toMatchObject({
+    resultTarget: { ...resultTarget, relation: 'restored_tf' },
+  });
+  expect(actual.metadata?.transformAuthoring).toEqual(model.metadata?.transformAuthoring);
 });

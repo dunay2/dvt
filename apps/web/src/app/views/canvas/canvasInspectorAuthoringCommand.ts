@@ -28,8 +28,13 @@ export function applyCanvasInspectorNodeDraftToSession(args: {
   draft: CanvasInspectorNodeDraft;
   workspaceScope: WorkspaceScope;
 }): CanvasInspectorNodeDraftApplyResult {
-  const { canonicalNodesById, draftSession, node, draft, workspaceScope } = args;
+  const { canonicalNodesById, draftSession, draft, workspaceScope } = args;
   const nodes = resolveCanvasDraftNodes(draftSession, canonicalNodesById);
+  // Only a catalog input can be edited without being placed on the Canvas.
+  const node =
+    nodes.find((current) => current.id === args.node.id) ??
+    (args.node.role === 'input' ? args.node : undefined);
+  if (!node) return { outcome: 'rejected', reason: 'node_unavailable' };
   const edges = draftSession.workingSet.visibleEdges.map((edge, index) => ({
     id: `draft-edge-${index}`,
     sourceId: edge.sourceId,
@@ -154,14 +159,10 @@ function applyPreparedInspectorDraft(
   args: InspectorDraftWithInputs,
   candidate: CanvasDraftSession
 ): CanvasInspectorNodeDraftApplyResult {
-  const node = resolveCanvasDraftNodes(candidate, args.canonicalNodesById).find(
-    (item) => item.id === args.node.id
-  );
-  if (node == null || !candidate.workingSet.visibleNodeIds.includes(node.id))
+  if (!candidate.workingSet.visibleNodeIds.includes(args.node.id))
     return { outcome: 'rejected', reason: 'node_unavailable' };
   const result = applyCanvasInspectorNodeDraftToSession({
     ...args,
-    node,
     draftSession: candidate,
   });
   return result.outcome === 'no_changes' && candidate !== args.draftSession
