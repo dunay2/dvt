@@ -50,7 +50,7 @@ function LogWorkspace(): React.JSX.Element {
 function ReportWorkspaceNotice(): React.JSX.Element {
   const feedback = useShellFeedback();
   return (
-    <button type="button" onClick={() => feedback.success('Canvas opened')}>
+    <button type="button" onClick={() => feedback.success('Flow opened')}>
       Publish Canvas notice
     </button>
   );
@@ -194,7 +194,7 @@ describe('Operational surfaces', () => {
       fireEvent.click(container.querySelector('button')!);
     });
     expect(container.querySelector('[data-slot="shell-feedback-history"]')?.textContent).toContain(
-      'Canvas opened'
+      'Flow opened'
     );
     expect(document.body.querySelector('[data-slot="shell-operational-log-stream"]')).toBeTruthy();
     expect(

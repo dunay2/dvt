@@ -4,6 +4,7 @@ import {
   selectDvtSubstraitRelation,
   type IndexedRelation,
   type ProducerGraph,
+  type ResolvedProducer,
 } from '@dvt/substrait-analysis';
 
 import { renderPostgresAst } from '../renderPostgresAst.js';
@@ -45,6 +46,18 @@ function rootProjectionMode(
   return args.relationId == null ? 'publication' : 'selected-relation';
 }
 
+function requireRetainedOutput(
+  original: ResolvedProducer['document'] | undefined,
+  { document, index }: ResolvedProducer
+): void {
+  if (!original || original === document) return;
+  const root = index.relations.get(index.rootId)!;
+  if (root.fields.length > 0) return;
+  if (original.sidecar.fields.some((field) => field.relationId === index.rootId)) {
+    throw new Error('Producer refresh removed every output field.');
+  }
+}
+
 export async function projectSubstraitProducerGraph(
   args: ProjectionGraph
 ): Promise<SubstraitPostgresProjection> {
@@ -59,7 +72,9 @@ export async function projectSubstraitProducerGraph(
   const project = (nodeId: string): SubstraitPostgresAstProjection => {
     const previous = results.get(nodeId);
     if (previous != null) return previous;
-    const { document, index } = graph.get(nodeId)!;
+    const resolved = graph.get(nodeId)!;
+    requireRetainedOutput(documents.get(nodeId), resolved);
+    const { document, index } = resolved;
     if (args.externalProducers?.has(nodeId)) {
       const root = index.relations.get(index.rootId)!;
       const external = externalResult(args.externalProjections?.get(nodeId), root);

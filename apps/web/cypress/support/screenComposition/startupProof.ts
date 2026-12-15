@@ -49,7 +49,7 @@ function assertRouteLocalStartupChrome(): void {
   cy.get('[data-slot="canvas-playground-empty-state"] h2').contains('Canvas').should('be.visible');
   cy.get('[data-slot="canvas-playground-template-choice"]')
     .should('have.length', 1)
-    .and('have.text', 'Empezar Canvas')
+    .and('have.text', 'Empezar Flow')
     .and('be.visible')
     .and('be.enabled');
   cy.contains('Canvas dbt').should('not.exist');
@@ -203,7 +203,7 @@ function assertCreatedCanvasCodeSurface({
   openCanvasContextMenuAt(520, 300);
   cy.get('[data-slot="canvas-context-menu"]')
     .should('be.visible')
-    .and('contain.text', 'Propiedades del canvas')
+    .and('contain.text', 'Propiedades del Flow')
     .and('not.contain.text', 'Explorar proyecto')
     .and('not.contain.text', 'Abrir código del proyecto');
   cy.get('body').type('{esc}');

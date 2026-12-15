@@ -53,7 +53,7 @@ describe('Canvas visual audit', () => {
     });
     cy.contains('[role="menuitem"]', /^Select for execution$/).click();
     cy.get('#shell-operational-problems').click();
-    cy.contains('button', 'Review Canvas outputs').focus();
+    cy.contains('button', 'Review Flow outputs').focus();
     pressNativeKey('Enter');
     cy.get('[data-view="problems"]').should('not.exist');
     cy.get(candidates).find('button').should('have.length', 1).and('be.focused');

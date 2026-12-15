@@ -148,7 +148,7 @@ it.each([baseFile, { ...document, contentSha256: '0'.repeat(64) }])(
 
 it('retains the selected model name when comparing destinations without submitting either form', async () => {
   const { read, create } = await setup();
-  act(() => screen.getByRole('radio', { name: 'Active Canvas' }).click());
+  act(() => screen.getByRole('radio', { name: 'Active Flow' }).click());
   act(() => {
     fireEvent.change(screen.getByRole('textbox', { name: 'Model name' }), {
       target: { value: 'quarter' },

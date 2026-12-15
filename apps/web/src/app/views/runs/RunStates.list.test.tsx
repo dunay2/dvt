@@ -55,7 +55,7 @@ describe('RunStates list states', () => {
     await harness.render(<RunsEmptyState />);
 
     expect(harness.container.textContent).toContain('No runs available');
-    expect(harness.container.textContent).toContain('Go to canvas to preview and start a run');
+    expect(harness.container.textContent).toContain('Go to Flow to preview and start a run');
   });
 
   it('renders list copy and known statuses in Spanish from the application language', async () => {

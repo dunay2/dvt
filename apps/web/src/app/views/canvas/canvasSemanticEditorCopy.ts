@@ -22,7 +22,7 @@ const en = {
     compactJoins: 'Compact all JOIN inputs',
     expandJoins: 'Expand all JOIN inputs',
     compactInputs: 'Compact JOIN inputs',
-    expandInputs: 'Show JOIN inputs on the Canvas',
+    expandInputs: 'Show JOIN inputs on the Flow',
     showProblem: 'Show JOIN problem',
     reviewUnconditional: 'Review always-true JOIN condition',
     unconditional:
@@ -69,7 +69,7 @@ const en = {
     booleanRequired: 'The JOIN condition must return true, false or NULL, not a value to output.',
     failed: 'The condition could not be saved. Check input availability and model changes.',
   },
-  back: 'Back to Canvas',
+  back: 'Back to Flow',
   editor: 'Semantic editor',
   sql: 'SQL',
   finishEditingForSql: 'Finish editing to generate SQL.',
@@ -148,7 +148,7 @@ const en = {
   queryInProgress: 'Preparing a preview of the applied version…',
   pendingPreview: 'Connected sources are still outside this model’s relational tree:',
   pendingPreviewHint:
-    'Include them in a composition and apply it, or remove their Canvas connections if they are not needed.',
+    'Include them in a composition and apply it, or remove their Flow connections if they are not needed.',
   missingPreview: 'The relational tree references disconnected sources:',
   missingPreviewHint: 'Reconnect these sources or update the composition before requesting data.',
   reviewInputs: 'Review inputs',
@@ -261,7 +261,7 @@ const es: typeof en = {
     compactJoins: 'Compactar entradas de todos los JOIN',
     expandJoins: 'Desplegar entradas de todos los JOIN',
     compactInputs: 'Compactar entradas del JOIN',
-    expandInputs: 'Mostrar entradas del JOIN en el Canvas',
+    expandInputs: 'Mostrar entradas del JOIN en el Flow',
     showProblem: 'Ver problema del JOIN',
     reviewUnconditional: 'Revisar condición del JOIN siempre verdadera',
     unconditional:
@@ -310,7 +310,7 @@ const es: typeof en = {
     failed:
       'No se pudo guardar la condición. Revisa la disponibilidad de las entradas y los cambios del modelo.',
   },
-  back: 'Volver al Canvas',
+  back: 'Volver al Flow',
   editor: 'Editor semántico',
   sql: 'SQL',
   finishEditingForSql: 'Termina la edición para generar SQL.',
@@ -392,7 +392,7 @@ const es: typeof en = {
   queryInProgress: 'Preparando la vista previa de la versión aplicada…',
   pendingPreview: 'Hay fuentes conectadas que aún no forman parte del árbol relacional:',
   pendingPreviewHint:
-    'Inclúyelas en una composición y aplícala, o retira sus conexiones del Canvas si no las necesitas.',
+    'Inclúyelas en una composición y aplícala, o retira sus conexiones del Flow si no las necesitas.',
   missingPreview: 'El árbol relacional hace referencia a fuentes desconectadas:',
   missingPreviewHint:
     'Reconecta estas fuentes o actualiza la composición antes de consultar datos.',

@@ -354,12 +354,12 @@ describe('buildCanvasOperationalDrawerContribution', () => {
     });
 
     expect(contribution).toMatchObject({
-      title: 'Operaciones del Canvas',
+      title: 'Operaciones del Flow',
       copy: {
-        problemsAriaLabel: 'Problemas del Canvas',
-        noProblemsMessage: 'No hay problemas actuales en el Canvas.',
+        problemsAriaLabel: 'Problemas del Flow',
+        noProblemsMessage: 'No hay problemas actuales en el Flow.',
         previewAction: 'Preparar vista previa',
-        tabsAriaLabel: 'Cajón operativo del Canvas',
+        tabsAriaLabel: 'Cajón operativo del Flow',
         severity: { info: 'Información', warning: 'Advertencia', error: 'Error' },
       },
       tabs: [],

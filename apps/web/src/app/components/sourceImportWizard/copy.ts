@@ -222,8 +222,7 @@ const EN_COPY = {
   },
   result: {
     title: 'Sources imported',
-    description:
-      'The selected source objects were written through the active Canvas authoring authority.',
+    description: 'The selected sources were saved to the active Flow.',
     groupsCreatedLabel: 'Groups created:',
     objectsRegisteredLabel: 'Objects registered:',
     filesTitle: 'Source files updated',
@@ -464,8 +463,7 @@ const ES_COPY = {
   },
   result: {
     title: 'Orígenes importados',
-    description:
-      'Los objetos de origen seleccionados se escribieron mediante la autoridad de edición activa del Canvas.',
+    description: 'Se han guardado las fuentes seleccionadas en el Flow activo.',
     groupsCreatedLabel: 'Grupos creados:',
     objectsRegisteredLabel: 'Objetos registrados:',
     filesTitle: 'Archivos de origen actualizados',

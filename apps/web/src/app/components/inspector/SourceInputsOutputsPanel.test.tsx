@@ -17,7 +17,7 @@ const section: NodePropertySection = {
   id: 'inputs-outputs',
   label: 'Outputs',
   rows: [],
-  emptyState: 'This source has no outgoing connections in the Canvas.',
+  emptyState: 'This source has no outgoing connections in the Flow.',
   tableRows: [
     {
       id: 'input:edge-upstream',

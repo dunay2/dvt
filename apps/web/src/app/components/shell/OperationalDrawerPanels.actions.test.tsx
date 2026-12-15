@@ -14,10 +14,10 @@ function buildContribution(
 ): OperationalDrawerContribution {
   return {
     source: 'canvas',
-    title: 'Canvas operations',
+    title: 'Flow operations',
     copy: {
-      problemsAriaLabel: 'Canvas problems',
-      noProblemsMessage: 'No current Canvas problems.',
+      problemsAriaLabel: 'Flow problems',
+      noProblemsMessage: 'No current Flow problems.',
       previewAction: 'Create Execution Preview',
       dataAriaLabel: 'Source data sample',
       dataIdleMessage: 'Open a source sample.',
@@ -32,7 +32,7 @@ function buildContribution(
       dataRefreshAction: 'Refresh',
       dataQueriedAtLabel: 'Queried at',
       dataBoundedLiveTemplate: 'Up to {limit} rows · First page only · No guaranteed row order.',
-      tabsAriaLabel: 'Canvas operational drawer',
+      tabsAriaLabel: 'Flow operational drawer',
       severity: { info: 'Info', warning: 'Warning', error: 'Error' },
     },
     tabs: [{ id: 'data', label: 'Data', count: null }],

@@ -31,7 +31,7 @@ function returnToInitialCanvas(title: string): void {
 }
 
 function expectSelectionRejected(title: string): void {
-  const failure = 'Could not open the Canvas. The current tab is still active.';
+  const failure = 'Could not open the Flow. The current tab is still active.';
   const errors = '[data-sonner-toast][data-type="error"]';
   cy.get(errors).should('have.length', 1).and('contain.text', failure);
   cy.get(errors).contains(failure).should('be.visible');
@@ -46,7 +46,7 @@ function expectOperationLog(): void {
   cy.get('#shell-operational-log').click();
   cy.get(`${history} li[data-operation="open"][data-severity="success"]`).should(
     'contain.text',
-    'Canvas opened'
+    'Flow opened'
   );
   cy.get(`${history} li[data-severity="error"]`).should(
     'contain.text',

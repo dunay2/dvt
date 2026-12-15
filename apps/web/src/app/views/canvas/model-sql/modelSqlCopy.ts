@@ -27,7 +27,7 @@ const en = {
   modified: 'SQL draft',
   valid: 'Valid',
   inputs: 'Inputs',
-  noInputs: 'Connect a Source or Model on the canvas to prepare SQL inputs.',
+  noInputs: 'Connect a Source or Model on the Flow to prepare SQL inputs.',
   tooLong:
     'SQL exceeds the supported source length. Your text is kept; shorten it before continuing.',
   conflict: 'Apply or discard the pending semantic edits before generating a Model from SQL.',
@@ -40,14 +40,14 @@ const en = {
   unknownColumn: 'Unknown column. Check its name and table alias.',
   orderField: 'Use a field or an output alias in ORDER BY.',
   orderAlias: 'Use ORDER BY {alias} for this expression.',
-  unsupportedTitle: 'Conversion unavailable in Canvas',
+  unsupportedTitle: 'Conversion unavailable in Flow',
   constructs: {
     cte_reference:
-      'Canvas currently supports one reference to each CTE. Check where this CTE is used again.',
+      'Flow currently supports one reference to each CTE. Check where this CTE is used again.',
     comparison:
-      'This comparison is not supported in Canvas. Keep the original operator to preserve NULL handling.',
+      'This comparison is not supported in Flow. Keep the original operator to preserve NULL handling.',
     predicate_operand:
-      'Canvas supports direct fields, literals or casts in this comparison. Calculate the expression in an earlier step.',
+      'Flow supports direct fields, literals or casts in this comparison. Calculate the expression in an earlier step.',
   },
   details: 'Technical details',
   copyDetails: 'Copy details',
@@ -69,7 +69,7 @@ const en = {
     projection_unsupported:
       'An operation in the Model cannot be executed by the selected database.',
     stale_context: 'The Model or its inputs changed. Refresh inputs and retry.',
-    canvas_changed: 'The Canvas changed after this query was prepared. Refresh inputs and retry.',
+    canvas_changed: 'The Flow changed after this query was prepared. Refresh inputs and retry.',
   },
   unavailableInput: {
     source_connection:
@@ -119,7 +119,7 @@ const es: ModelSqlCopy = {
   modified: 'Borrador SQL',
   valid: 'Válido',
   inputs: 'Entradas',
-  noInputs: 'Conecta una fuente o un modelo en el canvas para preparar las entradas SQL.',
+  noInputs: 'Conecta una fuente o un modelo en el Flow para preparar las entradas SQL.',
   tooLong: 'El SQL supera la longitud admitida. Se conserva tu texto; redúcelo antes de continuar.',
   conflict:
     'Aplica o descarta los cambios semánticos pendientes antes de generar el modelo desde SQL.',
@@ -132,13 +132,13 @@ const es: ModelSqlCopy = {
   unknownColumn: 'Columna desconocida. Revisa el nombre y el alias de la tabla.',
   orderField: 'Usa un campo o un alias de salida en ORDER BY.',
   orderAlias: 'Para esta expresión puedes usar ORDER BY {alias}.',
-  unsupportedTitle: 'Conversión no disponible en Canvas',
+  unsupportedTitle: 'Conversión no disponible en Flow',
   constructs: {
-    cte_reference: 'Canvas admite una referencia por CTE. Revisa dónde se vuelve a usar esta CTE.',
+    cte_reference: 'Flow admite una referencia por CTE. Revisa dónde se vuelve a usar esta CTE.',
     comparison:
-      'Canvas no admite esta comparación. Conserva el operador original para respetar los valores nulos.',
+      'Flow no admite esta comparación. Conserva el operador original para respetar los valores nulos.',
     predicate_operand:
-      'Canvas admite campos directos, literales o conversiones de tipo en esta comparación. Calcula la expresión en un paso anterior.',
+      'Flow admite campos directos, literales o conversiones de tipo en esta comparación. Calcula la expresión en un paso anterior.',
   },
   details: 'Detalles técnicos',
   copyDetails: 'Copiar detalles',
@@ -163,7 +163,7 @@ const es: ModelSqlCopy = {
     stale_context:
       'Han cambiado el modelo o sus entradas. Actualiza las entradas y vuelve a intentarlo.',
     canvas_changed:
-      'El Canvas cambió después de preparar la consulta. Actualiza las entradas y vuelve a intentarlo.',
+      'El Flow cambió después de preparar la consulta. Actualiza las entradas y vuelve a intentarlo.',
   },
   unavailableInput: {
     source_connection:

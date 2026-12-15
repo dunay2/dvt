@@ -10,6 +10,7 @@ vi.mock(
   () => import('./canvasViewportNodeTypeRegistryTestAdapter')
 );
 
+import { useCanvasInteractionStore } from '../../stores/canvasInteractionStore';
 import { buildTestNodeKind } from './canvasKindRegistration.testSupport';
 import type { CanvasProjectElementsInput } from './explorer/CanvasExplorer.types';
 import { deriveCanvasPaletteTokens, normalizeCanvasPaletteId } from './canvasPalette';
@@ -193,7 +194,7 @@ describe('CanvasViewport', () => {
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Orders' }).draggable).toBe(true);
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Revenue' }).draggable).toBe(true);
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'New' })));
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Canvas' }).disabled).toBe(true);
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Flow' }).disabled).toBe(true);
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Model' }).disabled).toBe(true);
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'SQL' }).disabled).toBe(false);
   });
@@ -277,6 +278,63 @@ describe('CanvasViewport', () => {
     }
   );
 
+  it('shows Flow and a labelled compact toggle before any output is available', async () => {
+    await renderViewport({
+      sourceCatalogueCanvasId: 'control',
+      viewport: { x: 12, y: 10, zoom: 1 },
+    });
+    expect(screen.getByText('Flow')).toBeTruthy();
+    const toggle = screen.getByRole('button', { name: 'Compact cards' });
+    expect(toggle.textContent).toContain('Compact cards');
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
+    xyflowState.setViewport.mockClear();
+    act(() => {
+      fireEvent.click(toggle);
+    });
+    expect(toggle.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByTestId('canvas-viewport').dataset.overview).toBe('true');
+    expect(xyflowState.setViewport).not.toHaveBeenCalled();
+    act(() => {
+      fireEvent.click(toggle);
+    });
+    expect(screen.getByTestId('canvas-viewport').hasAttribute('data-overview')).toBe(false);
+  });
+
+  it('offers plan review from the output selector before a result has been selected', async () => {
+    const initial = useCanvasInteractionStore.getState().executionSelectionIntent;
+    await renderViewport({
+      canSelectNodes: true,
+      nodesWithImpact: [{ id: 'two', data: {}, position: { x: 0, y: 0 } }],
+      previewReadiness: {
+        rail: 'ObservePlanRunReadiness',
+        status: 'blocked',
+        blockers: ['plan_integrity'],
+        summary: 'Choose an output',
+        diagnostic: {
+          blocker: 'plan_integrity',
+          message: 'Choose an output',
+          outputCandidates: [
+            { id: 'one', name: 'Orders' },
+            { id: 'two', name: 'Items' },
+          ],
+        },
+      },
+    });
+    const picker = screen.getByRole('combobox', { name: 'Choose an output to view its plan' });
+    expect(picker.querySelector('option:disabled')?.textContent).toContain('View plan');
+    expect(useCanvasInteractionStore.getState().executionSelectionIntent).toEqual(initial);
+    try {
+      act(() => {
+        fireEvent.change(picker, { target: { value: 'two' } });
+      });
+      expect(useCanvasInteractionStore.getState().executionSelectionIntent.nodeIds).toEqual([
+        'two',
+      ]);
+    } finally {
+      useCanvasInteractionStore.setState({ executionSelectionIntent: initial });
+    }
+  });
+
   it('does not render fixed panel restore controls when side panels are hidden', async () => {
     await renderViewport();
 
@@ -314,6 +372,7 @@ describe('CanvasViewport', () => {
 
     expect(Array.from(viewport!.querySelectorAll('button'), (button) => button.ariaLabel)).toEqual([
       canvasViewCopy.canvasGraphFilterLabel,
+      canvasViewCopy.canvasCompactCards,
     ]);
     expect(viewportDataset?.canvasPalette).toBe(normalizedCanvasPalette);
     expect(viewportStyle.getPropertyValue('--canvas-surface')).toBe(expectedPaletteTokens.surface);
@@ -335,8 +394,8 @@ describe('CanvasViewport', () => {
       snapToGrid: false,
       snapGrid: [32, 32],
       ariaLabelConfig: {
-        'controls.ariaLabel': 'Canvas controls',
-        'minimap.ariaLabel': 'Canvas minimap',
+        'controls.ariaLabel': 'Flow controls',
+        'minimap.ariaLabel': 'Flow minimap',
       },
     });
     expect(xyflowState.controlsFitViewOptions).toEqual({ padding: 0.32, maxZoom: 0.82 });

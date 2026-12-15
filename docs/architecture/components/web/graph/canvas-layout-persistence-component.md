@@ -54,6 +54,25 @@ Canonical local C&Q catalog:
 - Fowler mailbox:
   [Historical record](https://github.com/dunay2/dvt/blob/2df68680de46b9104282a58fd203a7eef551ca38/buzon/20260504-codex-fowler-canvas-workbench-tabs-and-layout-analysis-and-remediation.md)
 
+## Flow in the workbench
+
+[Issue #4370](https://github.com/dunay2/dvt/issues/4370) uses **Flow** as
+the user-facing name for the existing Canvas editor. Keep the route
+`/canvas`, document titles, permissions, stored identities and the
+`CreateProjectCanvas` and `SelectCanvasWorkbenchTab` contracts unchanged.
+
+Only the original starter pair (ID `canvas`, title `Canvas`) gets a display
+alias in the shell. Preserve the stored title and show other titles verbatim.
+
+The former fourth zoom icon hid the card setting. Use the existing output
+bar to show the editor name and a labelled compact-card toggle independently
+of output readiness. The graph keeps its zoom, edges, selection and positions.
+Retain automatic compact presentation below 70% and the scoped manual override.
+The output chooser must explain how to review the plan before selection.
+`ObservePlanRunReadiness` supplies the eligible outputs and scope. Choosing a
+result does not submit `PreviewPlan` or `StartRun`. Keep the output focus target
+separate from the density control, including in a split pane.
+
 ## Returning to a Canvas
 
 [Issue #4366](https://github.com/dunay2/dvt/issues/4366) uses `PersistCanvasLayout`

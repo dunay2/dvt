@@ -1,6 +1,7 @@
 /** Coordinate automatic zoom density and a manual disclosure for the active Canvas. */
-import { ControlButton } from '@xyflow/react';
-import { Maximize2, Minimize2 } from 'lucide-react';
+import { Button } from '../../components/ui/button';
+import { FoldVertical } from 'lucide-react';
+import styles from './CanvasViewportSurfaceView.module.css';
 import { useCanvasDisclosure } from './useCanvasDisclosure';
 import { useState } from 'react';
 import type { CanvasViewCopy } from './canvasCopy.types';
@@ -27,16 +28,20 @@ export function CanvasCardDensityControl({
   density: ReturnType<typeof useCanvasCardDensity>;
   copy: CanvasViewCopy;
 }>) {
-  const Icon = density.compact ? Maximize2 : Minimize2;
   return (
-    <ControlButton
+    <Button
+      type="button"
+      variant="ghost"
+      size="sm"
+      className={styles.cardDensity}
       data-slot="canvas-card-density"
       title={density.compact ? copy.canvasExpandCards : copy.canvasCompactCards}
       aria-label={copy.canvasCompactCards}
       aria-pressed={density.compact}
       onClick={density.toggle}
     >
-      <Icon aria-hidden="true" />
-    </ControlButton>
+      <FoldVertical aria-hidden="true" />
+      {copy.canvasCompactCards}
+    </Button>
   );
 }

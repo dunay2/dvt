@@ -165,7 +165,7 @@ describe('RunStates workspace basics', () => {
     );
 
     expect(harness.container.textContent).toContain('Run itinerary');
-    expect(harness.container.textContent).toContain('Back to Canvas');
+    expect(harness.container.textContent).toContain('Back to Flow');
     expect(harness.container.textContent).toContain('All runs');
     expect(harness.container.textContent).toContain('Execution Preview');
     expect(harness.container.textContent).not.toContain('Plan');

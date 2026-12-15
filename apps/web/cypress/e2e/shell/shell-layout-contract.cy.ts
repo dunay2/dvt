@@ -1014,7 +1014,7 @@ describe('Shell layout contract', () => {
     const close = '[data-slot="bottom-operational-drawer-close"]';
     cy.get(drawer)
       .should('have.attr', 'role', 'region')
-      .and('have.attr', 'aria-label', 'Canvas operations');
+      .and('have.attr', 'aria-label', 'Flow operations');
     cy.get(
       '[data-slot="bottom-operational-drawer-header"], [data-slot="bottom-operational-drawer-title"]'
     ).should('not.exist');

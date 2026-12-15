@@ -945,7 +945,7 @@ describe('independent SQL worksheet', () => {
     cy.get('button[aria-label="Convert to model"]').click();
     cy.get('[role="dialog"]').within(() => {
       cy.get('input[name="worksheet-model-destination"]:checked').should('have.length', 0);
-      cy.contains('label', 'Active Canvas').find('input').check();
+      cy.contains('label', 'Active Flow').find('input').check();
       cy.contains('label', 'Model name').should('be.visible');
       cy.contains('label', 'dbt project file').find('input').check();
       cy.contains(
