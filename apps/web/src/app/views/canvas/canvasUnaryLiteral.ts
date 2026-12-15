@@ -1,4 +1,4 @@
-/** Preserve the integer domain of a filter value across authoring and inspection. */
+/** Preserve typed literal values across Filter and Fetch authoring and inspection. */
 import { create } from '@bufbuild/protobuf';
 import {
   ExpressionSchema,
@@ -34,12 +34,34 @@ export function filterLiteral(kind: string, text: string): Expression {
   }
 }
 
-export function filterValue(expression: Expression | undefined, allowIntegers: boolean) {
+function literalOperand(expression: Expression | undefined) {
   const rex = expression?.rexType;
-  if (rex?.case !== 'literal') return;
-  const literal = rex.value.literalType;
-  if (literal.case === 'string') return { dataType: literal.case, value: literal.value };
-  if (!allowIntegers) return;
-  if (literal.case === 'i32' || literal.case === 'i64')
-    return { dataType: literal.case, value: String(literal.value) };
+  return rex?.case === 'literal' ? rex.value.literalType : undefined;
+}
+
+export function filterValue(expression: Expression | undefined, allowIntegers: boolean) {
+  const literal = literalOperand(expression);
+  switch (literal?.case) {
+    case 'string':
+      return { dataType: literal.case, value: literal.value };
+    case 'i32':
+    case 'i64':
+      if (allowIntegers) return { dataType: literal.case, value: String(literal.value) };
+  }
+}
+
+function nonnegativeInt64(value: bigint): bigint | undefined {
+  return value >= 0n && BigInt.asIntN(64, value) === value ? value : undefined;
+}
+
+/** Missing bounds and typed NULL are unset. Malformed bounds cannot be edited. */
+export function fetchValue(expression: Expression | undefined): bigint | null | undefined {
+  if (expression == null) return null;
+  const literal = literalOperand(expression);
+  switch (literal?.case) {
+    case 'i64':
+      return nonnegativeInt64(literal.value);
+    case 'null':
+      return literal.value.kind.case === 'i64' ? null : undefined;
+  }
 }

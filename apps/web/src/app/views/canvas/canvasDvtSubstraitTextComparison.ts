@@ -1,5 +1,5 @@
 /** Own the shared binary comparison shape. Legacy text callers default to string literals. */
-import { filterLiteral, filterValue } from './canvasFilterLiteral';
+import { filterLiteral, filterValue } from './canvasUnaryLiteral';
 import { create } from '@bufbuild/protobuf';
 import type { Expression } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
 import type { Plan } from '@buf/substrait_substrait.bufbuild_es/substrait/plan_pb.js';

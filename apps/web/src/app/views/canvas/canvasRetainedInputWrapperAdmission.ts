@@ -18,6 +18,7 @@ import {
 } from '@dvt/substrait-analysis';
 import { canvasCanonicalProducerIdentity } from './canvasCanonicalProducerIdentity';
 import { projectCanvasStagedDocument } from './canvasStagedOperationDocument';
+import { fetchValue } from './canvasUnaryLiteral';
 import { selectedSortDirections } from './canvasSelectedRelationSortFetch';
 import { dvtSubstraitExpression } from './canvasDvtSubstraitExpression';
 import { inspectFilterPredicate } from './canvasFilterCapabilities';
@@ -57,11 +58,7 @@ function validKeys(sorts: Sort[], width: number) {
   );
 }
 function validFetch(expr: Fetch['countExpr']) {
-  if (!expr) return true;
-  const literal = expr.rexType;
-  if (literal.case !== 'literal' || literal.value.literalType.case !== 'i64') return false;
-  const value = literal.value.literalType.value;
-  return value >= 0n && BigInt.asIntN(64, value) === value;
+  return expr == null || typeof fetchValue(expr) === 'bigint';
 }
 function validRange(fetch: Fetch) {
   return validFetch(fetch.offsetExpr) && validFetch(fetch.countExpr);
@@ -80,12 +77,17 @@ function transparentParameters(variant: RelationType, width: number) {
 }
 
 type Field = IndexedRelation['fields'][number];
+function preservesPresentation(field: Field, output: Field) {
+  return (
+    output.outputOrdinal === field.outputOrdinal &&
+    output.displayName === field.displayName &&
+    output.description === field.description
+  );
+}
 function matchesField(field: Field, output: Field | undefined, parentId: string | undefined) {
   if (!output) return false;
   if (output.fieldId === field.fieldId || output.operandFieldIds != null) return false;
-  if (output.outputOrdinal !== field.outputOrdinal) return false;
-  if (output.parentFieldId !== parentId) return false;
-  return output.displayName === field.displayName && output.description === field.description;
+  return output.parentFieldId === parentId && preservesPresentation(field, output);
 }
 function preservesBindings(input: IndexedRelation, wrapper: IndexedRelation) {
   const outputs = new Map(wrapper.fields.map((field) => [field.sourceFieldId, field]));
@@ -97,14 +99,16 @@ function preservesBindings(input: IndexedRelation, wrapper: IndexedRelation) {
     return matchesField(field, outputs.get(field.fieldId), parent);
   });
 }
+function sequential(mapping: readonly number[], width: number) {
+  return mapping.length === width && mapping.every((ordinal, index) => ordinal === index);
+}
 function identityMapping(wrapper: IndexedRelation, width: number) {
   const common = readRelationStructure(wrapper.relation).common;
   if (!common) return true;
   if (common.hint != null || common.advancedExtension != null) return false;
   const emit = common.emitKind;
   if (emit.case !== 'emit') return true;
-  const mapping = emit.value.outputMapping;
-  return mapping.length === width && mapping.every((ordinal, index) => ordinal === index);
+  return sequential(emit.value.outputMapping, width);
 }
 function isTransparent(wrapper: IndexedRelation, input: IndexedRelation) {
   const width = input.fields.filter((field) => field.parentFieldId == null).length;

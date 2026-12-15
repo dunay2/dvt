@@ -1,6 +1,5 @@
 import { dvtSubstraitExpression } from './canvasDvtSubstraitExpression';
 /** Project unary controls from typed Substrait input facts, never from a SQL profile reader. */
-import type { Expression } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
 import { DVT_SUBSTRAIT_CAPABILITY_CATALOG_V1 } from '@dvt/contracts';
 import type { DvtSubstraitSortDirection } from '@dvt/postgres-projection';
 import type { SelectedRelationInput } from './useSelectedRelationInput';
@@ -10,6 +9,7 @@ import {
   inspectFilterPredicate,
   resolveDvtSubstraitFilterCapabilities,
 } from './canvasFilterCapabilities';
+import { fetchValue } from './canvasUnaryLiteral';
 import { selectedSortDirections } from './canvasSelectedRelationSortFetch';
 import {
   selectedInputFields as inputFields,
@@ -82,16 +82,6 @@ function sortTool(input: SelectedRelationInput): CanvasRelationalOperatorTool {
     enabled: fields.length > 0 && (input.intent === 'insert' || complete),
     sortKeys,
   };
-}
-
-function fetchValue(expression: Expression | undefined): bigint | null | undefined {
-  if (expression == null) return null;
-  const literal = expression.rexType;
-  if (literal.case !== 'literal') return undefined;
-  const value = literal.value.literalType;
-  if (value.case === 'null') return value.value.kind.case === 'i64' ? null : undefined;
-  if (value.case !== 'i64' || value.value < 0n) return;
-  return value.value;
 }
 
 function fetchBounds(input: SelectedRelationInput) {
