@@ -23,7 +23,7 @@ function column(candidate: unknown): Column | undefined {
   return { name: name.data, type: resolvePostgresFieldType(type, field['nullable']) };
 }
 
-export function readColumns(input: unknown) {
+export function readColumns(input: unknown): Map<string, Type> | undefined {
   if (!Array.isArray(input)) return;
   const columns = new Map<string, Type>();
   for (const raw of input) {

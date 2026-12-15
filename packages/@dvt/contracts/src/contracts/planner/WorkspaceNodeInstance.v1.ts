@@ -50,7 +50,7 @@ function projectBoundSource<T extends WorkspaceGraphAuthoringNode>(
   source: T | undefined,
   binding: NonNullable<WorkspaceGraphAuthoringNode['instanceSource']>,
   project: SourceProjector<T> | undefined
-) {
+): WorkspaceGraphAuthoringNode['metadata'] {
   if (definition.role !== 'transform' || source?.role !== 'input') return undefined;
   return project?.(definition, source, binding);
 }

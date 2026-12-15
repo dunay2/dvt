@@ -33,7 +33,7 @@ export function workspaceNodeDefinitionId(
 function matchesNodeKind(
   node: WorkspaceGraphAuthoringNode,
   definition: WorkspaceGraphAuthoringNode
-) {
+): boolean {
   return (
     definition.role === node.role &&
     definition.kind === node.kind &&
@@ -41,7 +41,7 @@ function matchesNodeKind(
   );
 }
 
-function validReferenceKind(node: WorkspaceGraphAuthoringNode) {
+function validReferenceKind(node: WorkspaceGraphAuthoringNode): boolean {
   if (node.sourceDefinitionId != null) return node.role === 'input' && node.definitionId == null;
   return ['input', 'transform'].includes(node.role);
 }

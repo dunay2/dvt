@@ -1,5 +1,7 @@
 /** Project one PostgreSQL table into an instance without changing the saved model or its field identities. */
+import type { Type } from '@buf/substrait_substrait.bufbuild_es/substrait/type_pb.js';
 import {
+  type DvtTransformAuthoringAuthorityV1,
   ConnectedSourceRefSchema,
   DvtTransformAuthoringAuthorityV1Schema,
   PostgresIdentifierV1Schema,
@@ -11,7 +13,7 @@ import {
   resolveWorkspaceNodeInstances,
   type WorkspaceGraphAuthoringNode,
 } from '@dvt/contracts';
-import { deriveSubstraitSchemas } from '@dvt/substrait-analysis';
+import { deriveSubstraitSchemas, type IndexedRelation } from '@dvt/substrait-analysis';
 
 import { matchFields, readColumns, type Field } from './postgresInstanceColumns.js';
 import { hasSameConnectionRef } from './substraitJoinIdentity.js';
@@ -25,7 +27,21 @@ type Review = Readonly<{
   metadata?: Node['metadata'];
 }>;
 
-function readModel(definition: Node) {
+type Model = Readonly<{
+  authoring: DvtTransformAuthoringAuthorityV1;
+  plan: ReturnType<typeof decodeDvtSubstraitPlanV1>;
+  entry: IndexedRelation;
+  ref: NonNullable<IndexedRelation['binding']['sourceRef']>;
+}>;
+type Input = Omit<Model, 'entry'> &
+  Readonly<{
+    base: { names: string[] };
+    types: readonly Type[];
+    table: { names: string[] };
+    relationId: string;
+  }>;
+
+function readModel(definition: Node): Model | undefined {
   const authoring = DvtTransformAuthoringAuthorityV1Schema.parse(
     definition.metadata?.['transformAuthoring']
   );
@@ -42,7 +58,7 @@ function readModel(definition: Node) {
   return { authoring, plan, entry, ref };
 }
 
-function physicalInput(definition: Node) {
+function physicalInput(definition: Node): Input | undefined {
   const model = readModel(definition);
   if (!model) return;
   const { authoring, plan, entry, ref } = model;
@@ -61,9 +77,11 @@ function physicalInput(definition: Node) {
   };
 }
 
-type Input = NonNullable<ReturnType<typeof physicalInput>>;
-
-function projectDocument(input: Input, source: Node, fields: readonly Field[]) {
+function projectDocument(
+  input: Input,
+  source: Node,
+  fields: readonly Field[]
+): DvtTransformAuthoringAuthorityV1 {
   const { authoring, plan, base, table, ref, relationId } = input;
   const metadata = source.metadata!;
   const next = ConnectedSourceRefSchema.parse(metadata['connectedSourceRef']);
