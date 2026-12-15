@@ -538,7 +538,7 @@ describe('app routes', () => {
     expect(container.textContent).not.toContain('Unexpected Application Error!');
     expect(container.querySelector('[data-slot="shell-active-surface"]')).toBeNull();
     expect(readLeftNavigationCaptions(container)).toEqual([
-      'Canvas',
+      'Flow',
       'Runs',
       'Entities',
       'Local data',

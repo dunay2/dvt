@@ -3,7 +3,7 @@ export const lineageViewCopy = {
   loading: 'Loading...',
   nodesSuffix: 'nodes',
   searchPlaceholder: 'Search by model name...',
-  pinToCanvas: 'Pin to Canvas',
+  pinToCanvas: 'Pin to Flow',
   pathLabel: 'Path:',
   fullGraphTitle: 'Full graph',
   impactSummary: 'Impact Summary',
