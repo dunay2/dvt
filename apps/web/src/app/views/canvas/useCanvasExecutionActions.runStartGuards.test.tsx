@@ -334,7 +334,7 @@ describe('useCanvasExecutionActions run start guards', () => {
 
   it('keeps the rejection alongside the selected plan in Preview', async () => {
     const rejectionMessage =
-      'Execution runtime readiness is unavailable. Canvas authoring remains available; try again later.';
+      'Execution runtime readiness is unavailable. Flow authoring remains available; try again later.';
     const runsService = createRunsServiceMock({
       startRun: vi.fn(async () => {
         throw new Error(rejectionMessage);

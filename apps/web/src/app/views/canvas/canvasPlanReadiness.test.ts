@@ -176,7 +176,7 @@ describe('canvasPlanReadiness', () => {
       })
     );
     const status = presentPlanRunReadiness(evaluation, 'es');
-    expect(status.diagnostic?.message).toBe('Elige el resultado que quieres ejecutar');
+    expect(status.diagnostic?.message).toBe('Elige una salida para ver su plan');
     expect(status.status).toBe('blocked');
   });
 

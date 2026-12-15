@@ -134,7 +134,7 @@ type CanvasReactFlowSurfaceProps = Omit<
   | 'inspectOutput'
   | 'previewReadiness'
   | 'onFocusOutput'
-> & { onCloseGraphFilter: () => void; density: ReturnType<typeof useCanvasCardDensity> };
+> & { onCloseGraphFilter: () => void; onZoom: (zoom: number) => void };
 
 function CanvasViewportReactFlowSurface({
   viewportRef,
@@ -164,7 +164,7 @@ function CanvasViewportReactFlowSurface({
   onMiniMapNodeClick,
   graphSearchController,
   onCloseGraphFilter,
-  density,
+  onZoom,
   copy,
 }: CanvasReactFlowSurfaceProps): JSX.Element {
   const framing = useCanvasDocumentFraming({
@@ -269,7 +269,7 @@ function CanvasViewportReactFlowSurface({
           minZoom={MIN_CANVAS_ZOOM}
           maxZoom={MAX_CANVAS_ZOOM}
           defaultViewport={viewport ?? undefined}
-          onMove={(_event, nextViewport) => density.onZoom(nextViewport.zoom)}
+          onMove={(_event, nextViewport) => onZoom(nextViewport.zoom)}
           onMoveEnd={framing.onMoveEnd}
           onDrop={onDrop}
           onDragOver={onDragOver}
@@ -283,9 +283,7 @@ function CanvasViewportReactFlowSurface({
             onZoomOut={framing.onControl}
             onFitView={framing.onControl}
             fitViewOptions={CANVAS_FIT_VIEW_OPTIONS}
-          >
-            <CanvasCardDensityControl density={density} copy={copy} />
-          </Controls>
+          />
           <MiniMap
             pannable
             zoomable
@@ -347,6 +345,7 @@ export function CanvasViewportSurfaceView({
         onContextMenuCapture={contextMenuPresenter.handleViewportContextMenu}
       >
         <CanvasPreviewOutputChoices
+          cardControl={<CanvasCardDensityControl density={density} copy={copy} />}
           readiness={previewReadiness}
           canSelect={reactFlowSurfaceProps.canSelectNodes}
           onFocusOutput={onFocusOutput}
@@ -359,7 +358,7 @@ export function CanvasViewportSurfaceView({
             contextSurfaceLabel={contextSurfaceLabel}
             onCloseNodeHealthPopover={onCloseNodeHealthPopover}
             onCloseGraphFilter={() => graphFilterController.setOpen(false)}
-            density={density}
+            onZoom={density.onZoom}
             graphSearchController={graphSearchController}
             copy={copy}
           />

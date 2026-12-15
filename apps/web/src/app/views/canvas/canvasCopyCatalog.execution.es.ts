@@ -4,23 +4,13 @@ export const canvasViewExecutionCopyEs = {
   planPermissionDeniedMessage: 'No tienes permisos para crear Execution Previews',
   planUnableToCreateMessage: 'No se ha podido crear el Execution Preview',
   planGraphModelSqlDivergenceMessageTemplate:
-    'Código de proyecto contiene una edición más reciente en {path}. El Preview se ha detenido sin sobrescribirla. Continúa desde un proyecto DBT con autoridad de archivos o restaura la revisión generada por el Canvas.',
+    'Código de proyecto contiene una edición más reciente en {path}. El Preview se ha detenido sin sobrescribirla. Continúa desde un proyecto DBT con autoridad de archivos o restaura la revisión generada por el Flow.',
   planGraphAuthorityRefusedMessage:
-    'La previsualización se detuvo porque este Canvas no tiene autoridad graph-draft exclusiva. Abre el proyecto con autoridad de ficheros o resuelve el conflicto de autoridad del Canvas.',
+    'La previsualización se detuvo porque este Flow no tiene autoridad graph-draft exclusiva. Abre el proyecto con autoridad de ficheros o resuelve el conflicto de autoridad del Flow.',
   planGraphDbtCompilationFailedMessage:
     'La previsualización se detuvo porque la compilación nativa de DBT no validó los modelos generados. Revisa el SQL del modelo y la configuración del destino.',
-  previewOutputLabel: 'Salida',
-  previewReviewPlan: 'Ver plan',
-  previewHidePlan: 'Ocultar plan',
-  previewScopeTitle: 'Alcance elegido',
-  previewReviewSources: 'Entradas',
-  previewReviewModel: 'Modelo',
-  previewPendingTarget: 'Por confirmar en la vista previa',
-  previewNoSources: 'Sin entradas externas',
-  previewReviewConfirmed: 'Plan preparado',
-  previewChooseOutputMessage: 'Elige el resultado que quieres ejecutar',
   previewProvenanceTransformPathRequiredMessage:
-    'Para ver la vista previa de este Canvas, selecciona un único modelo final o su salida y comprueba que sus fuentes estén conectadas.',
+    'Para ver la vista previa de este Flow, selecciona un único modelo final o su salida y comprueba que sus fuentes estén conectadas.',
   runNoPlanMessage: 'Prepara una vista previa antes de ejecutar.',
   runPreviewStaleMessage: 'El lienzo ha cambiado. Prepara otra vista previa antes de ejecutar.',
   runPlanRefUnavailableMessage:
@@ -29,7 +19,7 @@ export const canvasViewExecutionCopyEs = {
     'El arranque del run requiere un Execution Preview persistido y vinculado a la referencia de Execution Preview actual. Previsualiza la ejecucion otra vez primero.',
   runFailedMessage: 'No se ha podido arrancar el run',
   canvasExecutionUnavailableMessage:
-    'Execution Preview y el arranque de run no estan disponibles para este tipo de canvas.',
+    'Execution Preview y el arranque de run no estan disponibles para este tipo de Flow.',
   dbtExplicitSelectionRequiresExecutableResourceMessage:
     'La selección incluye elementos que no se pueden ejecutar. Abre Problemas para revisar la selección antes de crear la vista previa.',
   planCreatedMessage: 'Vista previa de ejecución creada',
@@ -82,10 +72,10 @@ export const canvasViewExecutionCopyEs = {
   planPreviewDbtProvenanceCaption:
     'Revisión autoritativa del proyecto dbt y destino de ejecución controlado por el servidor.',
   planPreviewDvtProvenanceCaption:
-    'Autoridad protegida del Canvas usada para derivar la carga ejecutable.',
+    'Autoridad protegida del Flow usada para derivar la carga ejecutable.',
   planPreviewRepositoryProvenanceCaption:
     'Artefactos del repositorio usados para generar la vista previa.',
-  planPreviewCanvasLabel: 'Canvas',
+  planPreviewCanvasLabel: 'Flow',
   planPreviewProjectRootLabel: 'Raíz del proyecto',
   planPreviewDbtVersionLabel: 'Versión de dbt',
   planPreviewProjectRevisionLabel: 'Revisión del proyecto',
@@ -147,12 +137,12 @@ export const canvasViewExecutionCopyEs = {
   planStatusPreviewNotPersistedMessage:
     'Execution Preview no esta persistido. Previsualiza la ejecucion para crear un preview persistido.',
   planStatusPreviewReadyMessage: 'La vista previa actual está lista para iniciar.',
-  operationalDrawerTitle: 'Operaciones del Canvas',
+  operationalDrawerTitle: 'Operaciones del Flow',
   operationalDrawerSemanticTopologyMismatchTitle: 'Composición semántica pendiente',
   operationalDrawerSemanticTopologyMismatchMessage:
     '{transformName} tiene {connectedInputCount} entradas conectadas que ya no coinciden con su semántica guardada. Define la nueva composición para sustituirla.',
-  operationalDrawerProblemsAriaLabel: 'Problemas del Canvas',
-  operationalDrawerNoProblemsMessage: 'No hay problemas actuales en el Canvas.',
+  operationalDrawerProblemsAriaLabel: 'Problemas del Flow',
+  operationalDrawerNoProblemsMessage: 'No hay problemas actuales en el Flow.',
   operationalDrawerPreviewAction: 'Preparar vista previa',
   operationalDrawerDataAriaLabel: 'Muestra de datos del origen',
   operationalDrawerDataIdleMessage: 'Pulsa «Ver muestra» en una tarjeta para consultar sus datos.',
@@ -170,7 +160,7 @@ export const canvasViewExecutionCopyEs = {
   operationalDrawerDataQueriedAtLabel: 'Consultado a las',
   operationalDrawerDataBoundedLiveTemplate:
     'Hasta {limit} filas · Solo la primera página · Sin orden de filas garantizado. El origen puede haber cambiado desde esta consulta.',
-  operationalDrawerTabsAriaLabel: 'Cajón operativo del Canvas',
+  operationalDrawerTabsAriaLabel: 'Cajón operativo del Flow',
   operationalDrawerInfoSeverity: 'Información',
   operationalDrawerWarningSeverity: 'Advertencia',
   operationalDrawerErrorSeverity: 'Error',
@@ -183,8 +173,7 @@ export const canvasViewExecutionCopyEs = {
     'No tienes permiso para ejecutar en este espacio de trabajo.',
   planStatusDraftSavingMessage:
     'Esperando a que termine el guardado de los cambios antes de ejecutar.',
-  planStatusDraftUnavailableMessage:
-    'Resuelve el estado del borrador del Canvas antes de ejecutar.',
+  planStatusDraftUnavailableMessage: 'Resuelve el estado del borrador del Flow antes de ejecutar.',
   selectionRecoveryTitle: 'Qué se va a ejecutar',
   selectionRecoveryReadyStatus: 'lista',
   selectionRecoveryBlockedStatus: 'bloqueada',

@@ -22,6 +22,7 @@ import styles from './CanvasViewportSurfaceView.module.css';
 
 type Props = Readonly<{
   children: ReactNode;
+  cardControl: ReactNode;
   readiness?: PlanRunReadinessReadModel;
   canSelect: boolean;
   onFocusOutput?: (id: string) => void;
@@ -76,7 +77,9 @@ function OutputSelector({ outputs, selected, choose, copy }: Choice) {
       );
     return (
       <Button variant="outline" size="sm" onClick={() => choose(only.id)}>
-        {only.name}
+        <span className={styles.outputName} title={only.name}>
+          {copy.previewReviewPlan} · {only.name}
+        </span>
       </Button>
     );
   }
@@ -84,10 +87,11 @@ function OutputSelector({ outputs, selected, choose, copy }: Choice) {
     <select
       value={selected?.id ?? ''}
       aria-label={copy.previewChooseOutputMessage}
+      title={copy.previewChooseOutputMessage}
       onChange={(event) => choose(event.target.value)}
     >
       <option value="" disabled>
-        {copy.previewChooseOutputMessage}
+        {copy.previewReviewPlan}…
       </option>
       {outputs.map(({ id, name }) => (
         <option key={id} value={id}>
@@ -193,12 +197,16 @@ function outputChoices(
 }
 
 function PlanBar({
+  cardControl,
+  visible,
   choice,
   review,
   summary,
   open,
   toggle,
 }: Readonly<{
+  cardControl: ReactNode;
+  visible: boolean;
   choice: Choice;
   review?: Review;
   summary: string;
@@ -208,35 +216,46 @@ function PlanBar({
   const id = useId();
   const { copy, outputs } = choice;
   return (
-    <aside
-      className={styles.previewChoices}
-      data-slot="canvas-preview-output-choices"
-      tabIndex={outputs.length === 0 ? -1 : undefined}
-    >
-      {review && open && <PlanDetails id={id} review={review} copy={copy} summary={summary} />}
-      <div className={styles.outputRow}>
-        {outputs.length > 0 ? (
-          <>
-            <Workflow size={15} aria-hidden="true" />
-            <span className={styles.outputLabel}>{copy.previewOutputLabel}</span>
-            <OutputSelector {...choice} />
-            {review && (
-              <PlanToggle id={id} review={review} open={open} copy={copy} toggle={toggle} />
+    <div className={styles.previewChoices} data-slot="flow-bar">
+      {visible && review && open && (
+        <PlanDetails id={id} review={review} copy={copy} summary={summary} />
+      )}
+      <div className={styles.flowRow}>
+        <strong className={styles.flowTitle}>
+          <Workflow size={15} aria-hidden="true" />
+          {copy.canvasContextMenuCanvasGroupLabel}
+        </strong>
+        {cardControl}
+        {visible && (
+          <aside
+            className={styles.outputRow}
+            data-slot="canvas-preview-output-choices"
+            tabIndex={outputs.length === 0 ? -1 : undefined}
+          >
+            {outputs.length > 0 ? (
+              <>
+                <span className={styles.outputLabel}>{copy.previewOutputLabel}</span>
+                <OutputSelector {...choice} />
+                {review && (
+                  <PlanToggle id={id} review={review} open={open} copy={copy} toggle={toggle} />
+                )}
+              </>
+            ) : (
+              <>
+                <TriangleAlert size={14} aria-hidden="true" />
+                {summary}
+              </>
             )}
-          </>
-        ) : (
-          <>
-            <TriangleAlert size={14} aria-hidden="true" />
-            {summary}
-          </>
+          </aside>
         )}
       </div>
-    </aside>
+    </div>
   );
 }
 
 export function CanvasPreviewOutputChoices({
   children,
+  cardControl,
   readiness,
   canSelect,
   onFocusOutput,
@@ -260,15 +279,15 @@ export function CanvasPreviewOutputChoices({
   return (
     <>
       <CanvasNodeHeaderAction.Provider value={action}>{children}</CanvasNodeHeaderAction.Provider>
-      {readiness && visible && (
-        <PlanBar
-          choice={{ ...choice, choose: locate }}
-          review={review}
-          summary={readiness.summary}
-          open={open}
-          toggle={() => setOpen((current) => !current)}
-        />
-      )}
+      <PlanBar
+        cardControl={cardControl}
+        visible={visible}
+        choice={{ ...choice, choose: locate }}
+        review={review}
+        summary={readiness?.summary ?? ''}
+        open={open}
+        toggle={() => setOpen((current) => !current)}
+      />
     </>
   );
 }

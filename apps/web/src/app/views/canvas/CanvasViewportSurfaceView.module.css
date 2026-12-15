@@ -69,15 +69,39 @@
   font-size: var(--text-ui-caption);
   line-height: var(--text-ui-caption-line-height);
 }
+.flowRow,
+.flowTitle,
 .outputRow,
 .planState {
   display: flex;
   align-items: center;
   gap: calc(var(--spacing) * 2);
 }
-.outputRow {
+.flowRow {
+  flex-wrap: wrap;
   min-block-size: calc(var(--shell-control-height) + 8px);
   padding: 4px calc(var(--spacing) * 3);
+}
+.flowTitle {
+  flex: none;
+  gap: 6px;
+  padding-inline-end: calc(var(--spacing) * 3);
+  border-inline-end: 1px solid var(--border-subtle);
+}
+.flowRow .cardDensity {
+  block-size: var(--shell-control-height);
+  padding-inline: calc(var(--spacing) * 2);
+  font-size: inherit;
+}
+.flowRow .cardDensity[aria-pressed='true'] {
+  background: var(--surface-selected);
+  color: var(--text-strong);
+  box-shadow: inset 0 0 0 1px var(--focus-ring);
+}
+.outputRow {
+  flex: 1 1 12rem;
+  justify-content: flex-end;
+  min-inline-size: 0;
 }
 .outputRow svg {
   flex: none;
@@ -103,7 +127,7 @@
   font-size: inherit;
 }
 .outputRow button:last-child {
-  margin-inline-start: auto;
+  max-inline-size: 100%;
   flex: none;
 }
 .outputRow select:focus-visible {
@@ -138,7 +162,7 @@
 .planDetails p {
   margin: calc(var(--spacing) * 2) 0 0;
 }
-@container (max-width: 570px) {
+@container (max-width: 720px) {
   .planState,
   .outputLabel {
     display: none;
