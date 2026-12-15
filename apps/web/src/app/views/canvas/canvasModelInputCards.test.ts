@@ -84,7 +84,7 @@ describe('dbt Model input cards', () => {
     const projection = {
       ...inputs,
       protectedSources: new Set<string>(),
-      compaction: { active: true, toggle: () => undefined },
+      showLineage: false,
     };
     const compacted = projectCanvasCompactedSources({
       nodes: projectCanvasModelInputNodes(placements, projection),

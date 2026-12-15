@@ -90,7 +90,9 @@ A shared Source keeps one identity and appears by name in each consumer.
 Fold only direct lineage whose complete set of consumers can display the
 Source. Keep unattached, selected, focused and mixed-use Sources available.
 Search, filtering and column lineage take precedence over grouping.
-Expansion restores the original placements and connections. Initial auto-fit
+An explicit expansion restores placements and connections even at or above
+70%, including exclusive dbt Sources. The dbt input control can then fold
+just the exclusive Sources without changing the density of the whole graph. Initial auto-fit
 measures visible cards only. When expanding an automatically framed group,
 recover clipped Sources only if there is no saved viewport or manual movement. Keep the Model
 as the selection and plan target for harness authoring. Grouping neither

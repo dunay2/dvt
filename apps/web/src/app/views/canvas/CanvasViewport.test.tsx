@@ -319,6 +319,44 @@ describe('CanvasViewport', () => {
     ]);
   });
 
+  it('restores a file source above 70% and allows folding it again from the Model', async () => {
+    const source = {
+      id: 'src',
+      position: { x: 0, y: 0 },
+      data: { name: 'Items', flowConsumers: new Set(['sales']), compactedIntoModel: 'sales' },
+    };
+    const model = {
+      id: 'sales',
+      position: { x: 400, y: 0 },
+      data: { name: 'Sales', canCompactSources: true, inputResources: { resources: [] } },
+    };
+    const edges = [{ id: 'src-sales', source: 'src', target: 'sales' }];
+    await renderViewport({
+      sourceCatalogueCanvasId: 'files',
+      nodesWithImpact: [source, model],
+      edges,
+      viewport: { x: 0, y: 0, zoom: 1 },
+    });
+    const toggle = screen.getByRole('button', { name: 'Compact cards' });
+    const folded = [{ ...edges[0], hidden: true }];
+    expect(xyflowState.lastReactFlowProps?.edges).toEqual(folded);
+    act(() => {
+      fireEvent.click(toggle);
+    });
+    act(() => {
+      fireEvent.click(toggle);
+    });
+    expect(xyflowState.lastReactFlowProps?.edges).toEqual(edges);
+    const cards = xyflowState.lastReactFlowProps?.nodes as {
+      data: { inputResources: { compaction: { active: boolean; toggle: () => void } } };
+    }[];
+    const control = cards[1]!.data.inputResources.compaction;
+    expect(control.active).toBe(false);
+    act(() => control.toggle());
+    expect(xyflowState.lastReactFlowProps?.edges).toEqual(folded);
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
+  });
+
   it('offers plan review from the output selector before a result has been selected', async () => {
     const initial = useCanvasInteractionStore.getState().executionSelectionIntent;
     await renderViewport({

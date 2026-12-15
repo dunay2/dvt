@@ -1,5 +1,5 @@
 /** Store presentation choices only, within the current browser tab and scoped layout. */
-import { useLayoutEffect, useState } from 'react';
+import { useCallback, useLayoutEffect, useState } from 'react';
 import { z } from 'zod';
 
 const schema = z.object({ compact: z.boolean().nullable(), joins: z.array(z.string()) });
@@ -44,6 +44,9 @@ export function useCanvasDisclosure(scope: string | undefined) {
     compactJoins: view.joins,
     setCompactJoins,
     compact: view.compact,
-    setCompact: (compact: boolean | null) => setView((current) => ({ ...current, compact })),
+    setCompact: useCallback(
+      (compact: boolean | null) => setView((current) => ({ ...current, compact })),
+      []
+    ),
   };
 }

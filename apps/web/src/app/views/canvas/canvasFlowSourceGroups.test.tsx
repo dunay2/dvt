@@ -54,7 +54,7 @@ function project(
   const presented = projectCanvasModelInputNodes(placements, {
     ...inputs,
     protectedSources,
-    compaction: { active: true, toggle: () => undefined },
+    showLineage: false,
   });
   return {
     nodes: presented,

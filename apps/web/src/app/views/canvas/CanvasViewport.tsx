@@ -408,11 +408,16 @@ function CanvasViewportWithPresenter({
       });
       return graphSearchController.model.status === 'idle' &&
         graphFilterController.result.status === 'idle'
-        ? projectCanvasCompactedSources(presentation, density.sourceDisplay)
+        ? projectCanvasCompactedSources(
+            presentation,
+            density.sourceDisplay,
+            density.toggleFileSources
+          )
         : presentation;
     },
     [
       density.sourceDisplay,
+      density.toggleFileSources,
       graphSearchController.matchingNodeIds,
       graphSearchController.model.activeNodeId,
       graphSearchController.model.status,
