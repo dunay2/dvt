@@ -145,7 +145,10 @@ flowchart LR
   `GetWorkspaceFileVersionContent`. Reuse the guarded document switch.
   `ConfigureCanvasViewportPreferences` and `PersistCanvasLayout` apply
   geometry and preferences locally. Match placements by ID and leave new
-  nodes alone. Reject other scopes, unknown documents, malformed revisions
+  nodes alone. On a document change, the graph seeds positions before commit.
+  Prior coordinates from a different Flow must not be interpreted as a later
+  layout edit in the destination and overwrite an explicit recall.
+  Reject other scopes, unknown documents, malformed revisions
   and obsolete asynchronous responses. Reading a Git revision never writes it.
 - **Publish** through the [Workspace Files catalog](../code-workbench-workspace-files-component.md).
   The project copy and optional Git commit have independent receipts.

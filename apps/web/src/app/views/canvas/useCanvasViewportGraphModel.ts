@@ -135,21 +135,23 @@ function useDocumentGraph(
     setNodes(initialNodes);
     setEdges(initialEdges);
   }
-  const previousPersistedNodePositionsRef = useRef(persistedNodePositions);
+  const baseline = useRef({ canvasId, persistedNodePositions });
 
   useEffect(() => {
-    const previousPersistedNodePositions = previousPersistedNodePositionsRef.current;
-    previousPersistedNodePositionsRef.current = persistedNodePositions;
+    const previous = baseline.current;
+    baseline.current = { canvasId, persistedNodePositions };
+    // The reset above already seeded the destination. A view can move its cards at commit.
+    if (previous.canvasId !== canvasId) return;
     setNodes((currentNodes) => {
       const nextNodes = projectViewportNodes({
         ...projection,
         fallbackNodesById: new Map(currentNodes.map((node) => [node.id, node])),
-        previousPersistedNodePositions,
+        previousPersistedNodePositions: previous.persistedNodePositions,
       });
 
       return viewportNodesEqual(currentNodes, nextNodes) ? currentNodes : nextNodes;
     });
-  }, [projection, persistedNodePositions, setNodes]);
+  }, [canvasId, projection, persistedNodePositions, setNodes]);
 
   useEffect(() => {
     setEdges((currentEdges) =>
