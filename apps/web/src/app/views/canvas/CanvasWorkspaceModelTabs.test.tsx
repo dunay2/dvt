@@ -20,6 +20,88 @@ describe('CanvasWorkspaceModelTabs', () => {
     expect(canvas.getAttribute('aria-selected')).toBe('true');
   });
 
+  type ChooseCanvas = (id: string, accepted?: () => void) => void;
+  function switchingTabs(): {
+    select: ReturnType<typeof vi.fn<ChooseCanvas>>;
+    render: (id: string, saving?: boolean, scope?: string) => Promise<void>;
+    open: (name: string) => Promise<void>;
+  } {
+    const select = vi.fn<ChooseCanvas>();
+    const canvasDocuments = ['Orders', 'Sales', 'Products'].map((title) => ({
+      title,
+      kind: 'transformation' as const,
+      id: title,
+    }));
+    const render = (activeId: string, saving = false, scope = 'dev'): Promise<void> =>
+      act(async () =>
+        ui.root.render(
+          <CanvasWorkspaceModelTabs
+            key={scope}
+            canvasTitle={activeId}
+            documentNavigation={{
+              activeId,
+              canvasDocuments,
+              onSelectCanvas: saving ? undefined : select,
+            }}
+          />
+        )
+      );
+    const open = (name: string): Promise<void> =>
+      act(async () => {
+        fireEvent.mouseDown(within(ui.container).getByRole('tab', { name }), { button: 0 });
+      });
+    return { select, render, open };
+  }
+
+  it('honours the last click including a return to the still active Canvas after its replacement saves', async () => {
+    const { select, render, open } = switchingTabs();
+    await render('Orders');
+    await open('Sales');
+    await render('Orders', true);
+    await open('Products');
+    await open('Orders');
+    expect(select).toHaveBeenCalledTimes(1);
+    await act(async () => select.mock.lastCall?.[1]?.());
+    expect(select).toHaveBeenCalledTimes(1);
+    await render('Sales');
+    expect(select.mock.calls.map(([id]) => id)).toEqual(['Sales', 'Orders']);
+    await render('Sales');
+    expect(select).toHaveBeenCalledTimes(2);
+  });
+
+  it('discards deferred clicks on failure or a change of workspace', async () => {
+    const { select, render, open } = switchingTabs();
+    await render('Orders');
+    await open('Sales');
+    await render('Orders', true);
+    await open('Products');
+    await render('Orders');
+    expect(select).toHaveBeenCalledTimes(1);
+    await render('Orders', true);
+    expect(
+      within(ui.container).getByRole('tab', { name: 'Products' }).getAttribute('aria-disabled')
+    ).toBe('true');
+    await render('Orders');
+    await open('Sales');
+    await render('Orders', true);
+    await open('Products');
+    await render('Sales', false, 'other');
+    await act(async () => select.mock.lastCall?.[1]?.());
+    expect(select).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not repeat a save when the final choice is already being opened', async () => {
+    const { select, render, open } = switchingTabs();
+    await render('Orders');
+    await open('Sales');
+    await render('Orders', true);
+    await open('Products');
+    await open('Sales');
+    await act(async () => select.mock.lastCall?.[1]?.());
+    await render('Sales');
+    expect(select).toHaveBeenCalledTimes(1);
+  });
+
   it('only offers the full name when a document label overflows', async () => {
     await act(async () => ui.root.render(<CanvasWorkspaceModelTabs canvasTitle="Sales" />));
     const tab = within(ui.container).getByRole('tab', { name: 'Sales' });

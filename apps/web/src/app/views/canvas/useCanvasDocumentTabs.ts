@@ -1,15 +1,11 @@
 /** Project the saved catalogue and apply explicit close gestures to the mounted tab strip. */
 import { useLayoutEffect, useState } from 'react';
+import { useCanvasTabSwitch, type CanvasDocumentNavigation } from './useCanvasTabSwitch';
+export type { CanvasDocumentNavigation } from './useCanvasTabSwitch';
 import { useOptionalShellFeedback } from '../../services/AppServicesContext';
-import type { CanvasWorkspaceMenuContribution } from './canvasWorkspaceMenuContributionStore';
 import { canvasWorkspaceTabs } from './canvasWorkspaceTabs';
 import { canvasViewCopy } from './copy';
 import { focusAfterCanvasNavigation } from './useCanvasWorkbenchFocus';
-
-export type CanvasDocumentNavigation = Pick<
-  CanvasWorkspaceMenuContribution,
-  'canvasDocuments' | 'onSelectCanvas'
-> & { activeId?: string; modelEntryPending?: boolean };
 
 function useHiddenDocuments(activeId: string, select: CanvasDocumentNavigation['onSelectCanvas']) {
   const [hidden, setHidden] = useState<readonly string[]>([]);
@@ -50,14 +46,15 @@ function activeCanvasKey({ activeId = '', modelEntryPending }: CanvasDocumentNav
 function documentSelection(
   id: string,
   current: boolean,
-  select: CanvasDocumentNavigation['onSelectCanvas'],
+  { open, pending, defer, onSelectCanvas }: ReturnType<typeof useCanvasTabSwitch>,
   show: () => void
 ) {
+  if (pending && !onSelectCanvas) return { select: () => defer(id) };
   if (current) return { select: show };
   return {
-    unavailable: select == null,
-    select: () => select?.(id),
-    prepare: (accepted: () => void) => select?.(id, accepted),
+    unavailable: onSelectCanvas == null,
+    select: () => open(id),
+    prepare: (accepted: () => void) => onSelectCanvas?.(id, accepted),
   };
 }
 
@@ -69,6 +66,7 @@ export function useCanvasDocumentTabs(
 ) {
   const { activeId = '', onSelectCanvas } = navigation;
   const { hidden, close } = useHiddenDocuments(activeId, onSelectCanvas);
+  const selection = useCanvasTabSwitch(navigation);
   const documents = visibleCanvasDocuments(navigation, title, hidden);
   return {
     activeKey: activeCanvasKey(navigation),
@@ -83,7 +81,7 @@ export function useCanvasDocumentTabs(
           ? canvasWorkspaceTabs.canvas.tabId
           : `canvas-document-tab-${encodeURIComponent(id)}`,
         label,
-        ...documentSelection(id, current, onSelectCanvas, showCanvas),
+        ...documentSelection(id, current, selection, showCanvas),
         close:
           neighbour != null
             ? {

@@ -73,6 +73,13 @@ the protected draft revision. The View menu reflects whether the Explorer
 panel is expanded. Opening it from either the collapsed rail or the closed
 state takes one action and preserves the search and graph.
 
+[Issue #4368](https://github.com/dunay2/dvt/issues/4368) covers rapid tab
+changes. While a tab selection is saving, the scoped strip remembers only
+the last requested Canvas. It uses `SelectProjectCanvas` again only after
+the previous selection succeeds and its new revision is available. Unrelated
+saves, failures and workspace changes must never replay a selection.
+Closing tabs and leaving an editor keep their existing guards.
+
 ## Card metric visibility
 
 Source Properties provides an **Appearance** tab for each placed card. Rows and
