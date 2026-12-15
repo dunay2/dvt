@@ -1,6 +1,4 @@
 /** Project one PostgreSQL table into an instance without changing the saved model or its field identities. */
-import { TypeSchema, type Type } from '@buf/substrait_substrait.bufbuild_es/substrait/type_pb.js';
-import { equals } from '@bufbuild/protobuf';
 import {
   ConnectedSourceRefSchema,
   DvtTransformAuthoringAuthorityV1Schema,
@@ -15,71 +13,17 @@ import {
 } from '@dvt/contracts';
 import { deriveSubstraitSchemas } from '@dvt/substrait-analysis';
 
-import { resolvePostgresFieldType } from './postgresInputType.js';
+import { matchFields, readColumns, type Field } from './postgresInstanceColumns.js';
 import { hasSameConnectionRef } from './substraitJoinIdentity.js';
 
 type Node = WorkspaceGraphAuthoringNode;
 type Binding = NonNullable<Node['instanceSource']>;
-type Column = Readonly<{ name: string; type: Type }>;
-type Field = Readonly<{
-  name: string;
-  physical: string;
-  problem?: 'missing' | 'type' | 'duplicate';
-}>;
 type Review = Readonly<{
   fields: readonly Field[];
   columns: readonly string[];
   problem?: 'connection' | 'contract' | 'fields';
   metadata?: Node['metadata'];
 }>;
-
-function column(candidate: unknown): Column | undefined {
-  if (candidate == null || typeof candidate !== 'object') return;
-  const field = candidate as Record<string, unknown>;
-  const name = PostgresIdentifierV1Schema.safeParse(field['name']);
-  const type = field['type'] ?? field['dataType'];
-  if (!name.success) return;
-  if (typeof type !== 'string' || typeof field['nullable'] !== 'boolean') return;
-  return { name: name.data, type: resolvePostgresFieldType(type, field['nullable']) };
-}
-
-function readColumns(input: unknown) {
-  if (!Array.isArray(input)) return;
-  const columns = new Map<string, Type>();
-  for (const raw of input) {
-    const field = column(raw);
-    if (!field || columns.has(field['name'])) return;
-    columns.set(field['name'], field['type']);
-  }
-  return columns;
-}
-
-function checkField(
-  expected: Type,
-  actual: Type | undefined,
-  duplicate: boolean
-): Field['problem'] {
-  if (duplicate) return 'duplicate';
-  if (!actual) return 'missing';
-  if (actual.kind.case === 'unbound' || !equals(TypeSchema, expected, actual)) return 'type';
-  return undefined;
-}
-
-function matchFields(
-  names: readonly string[],
-  types: readonly Type[],
-  columns: Map<string, Type>,
-  binding: Binding
-): Field[] {
-  const mapping = new Map(Object.entries(binding.columns ?? {}));
-  const used = new Set<string>();
-  return names.map((name, index) => {
-    const physical = mapping.get(name) ?? name;
-    const problem = checkField(types[index]!, columns.get(physical), used.has(physical));
-    used.add(physical);
-    return problem ? { name, physical, problem } : { name, physical };
-  });
-}
 
 function readModel(definition: Node) {
   const authoring = DvtTransformAuthoringAuthorityV1Schema.parse(
@@ -88,17 +32,20 @@ function readModel(definition: Node) {
   const { semanticDocument } = authoring;
   const plan = decodeDvtSubstraitPlanV1(semanticDocument);
   const { index } = deriveSubstraitSchemas({ plan, sidecar: semanticDocument.sidecar });
-  return { authoring, plan, index };
-}
-
-function physicalInput(definition: Node) {
-  const { authoring, plan, index } = readModel(definition);
   const reads = [...index.relations.values()].filter(
     (entry) => entry.relation.relType.case === 'read'
   );
   if (reads.length !== 1) return;
   const entry = reads[0]!;
-  if (!entry.binding.sourceRef) return;
+  const ref = entry.binding.sourceRef;
+  if (!ref) return;
+  return { authoring, plan, entry, ref };
+}
+
+function physicalInput(definition: Node) {
+  const model = readModel(definition);
+  if (!model) return;
+  const { authoring, plan, entry, ref } = model;
   const rel = entry.relation.relType;
   if (rel.case !== 'read' || rel.value.readType.case !== 'namedTable') return;
   const base = rel.value.baseSchema;
@@ -109,7 +56,7 @@ function physicalInput(definition: Node) {
     base,
     types: base.struct.types,
     table: rel.value.readType.value,
-    ref: entry.binding.sourceRef,
+    ref,
     relationId: entry.binding.relationId,
   };
 }
