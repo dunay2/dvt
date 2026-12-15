@@ -55,10 +55,34 @@
   padding-block: 0.5rem;
 }
 .diff {
-  height: 32vh;
+  max-height: 36vh;
   min-width: 0;
-  overflow: hidden;
+  overflow: auto;
+  overflow-wrap: anywhere;
 }
+.diff > div {
+  padding: 0.5rem;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.diff code {
+  color: var(--text-muted);
+}
+.diff dl {
+  display: grid;
+  grid-template-columns: minmax(5rem, 25%) minmax(0, 1fr);
+  gap: 0.35rem;
+  padding-top: 0.45rem;
+}
+.diff dd {
+  font-family: monospace;
+  white-space: pre-wrap;
+  max-height: 10rem;
+  overflow: auto;
+}
+.diff dd:last-child {
+  background: var(--surface-selected);
+}
+
 @media (max-width: 660px) {
   .columns {
     grid-template-columns: minmax(0, 1fr);

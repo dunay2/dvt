@@ -1,7 +1,9 @@
+import { changedFields } from './modelVersionDiff';
 /** Recover one model without rolling back unrelated project edits. */
 import { expect, it } from 'vitest';
 import { WorkspaceGraphAuthoringDraftSchema } from '@dvt/contracts';
-import { readNativeVersion, modelPath, projectPath, versionTargets } from './modelVersion';
+import { readNativeVersion } from './modelVersion';
+import { modelPath, projectPath, versionTargets } from './modelVersionTargets';
 
 const scope = { tenantId: 'tenant', projectId: 'sales', environmentId: 'dev' };
 const one = {
@@ -72,4 +74,23 @@ it('reads the complete project and rejects paths outside the views folder', () =
   const project = { version: 1, scope, revision: 'r1', draft, views: {} };
   expect(read(project, projectPath).draft).toEqual(draft);
   expect(() => read({ ...project, views: { '../bad': 'data' } }, projectPath)).toThrow();
+});
+
+it('disambiguates identical display names with stable Git keys', () => {
+  const rows = versionTargets({
+    ...draft,
+    canvases: undefined,
+    nodes: [...draft.nodes, { ...draft.nodes[0]!, id: 'copy' }],
+  });
+  expect(new Set(rows.map((row) => row.label)).size).toBe(rows.length);
+  expect(rows.map((row) => row.path)).toContain(path);
+});
+
+it('compares by field, preserving ordered inputs and separating removed values from null', () => {
+  expect(changedFields({ a: 1, b: 2 }, { b: 2, a: 1 })).toEqual([]);
+  expect(changedFields({ inputs: [1, 2], 'a/b': null }, { inputs: [2, 1] })).toEqual([
+    { path: '/inputs/0', current: '1', incoming: '2' },
+    { path: '/inputs/1', current: '2', incoming: '1' },
+    { path: '/a~1b', current: 'null', incoming: '—' },
+  ]);
 });

@@ -1,7 +1,8 @@
 /** Keep Git reads, publication and review bound to the confirmed workspace revision. */
 import { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { jcsCanonicalize, sha256HexUtf8 } from '@dvt/crypto';
+import { changedFields } from './modelVersionDiff';
+import { sha256HexUtf8 } from '@dvt/crypto';
 import { queryKeys } from '../../../queries/queryKeys';
 import {
   useWorkspaceFileHistoryQuery,
@@ -12,7 +13,8 @@ import { useWorkspaceFileVersionCommandPort } from '../../../services/AppService
 import { useScopedFileOperation } from '../../code/useScopedFileOperation';
 import { canvasProjectSnapshot } from '../canvasProjectSnapshot';
 import type { CanvasAuthoringDraftRecord } from '../canvasDraftReadModel';
-import { projectPath, readNativeVersion } from './modelVersion';
+import { readNativeVersion } from './modelVersion';
+import { projectPath } from './modelVersionTargets';
 
 export type ReviewTarget = Readonly<{
   path: string;
@@ -26,10 +28,8 @@ type PreviewInput = Parameters<typeof readNativeVersion>[0];
 function preview(input: PreviewInput) {
   try {
     const result = readNativeVersion(input);
-    const format = (value: unknown) => JSON.stringify(JSON.parse(jcsCanonicalize(value)), null, 2);
-    const original = format(result.original);
-    const current = format(result.current);
-    return { ...result, original, current, changed: original !== current };
+    const fields = changedFields(result.current, result.original);
+    return { draft: result.draft, views: result.views, fields, changed: fields.length > 0 };
   } catch {
     return null;
   }

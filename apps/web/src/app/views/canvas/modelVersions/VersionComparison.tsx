@@ -1,7 +1,8 @@
 /** Preview the exact candidate before handing it to the guarded import command. */
 import { Button } from '../../../components/ui/button';
-import { MonacoDiffViewer } from '../../../components/monaco/MonacoDiffViewer';
-import { projectPath } from './modelVersion';
+import { useState } from 'react';
+import type { FieldChange } from './modelVersionDiff';
+import { projectPath } from './modelVersionTargets';
 import type { VersionCopy } from './modelVersionCopy';
 import type { ModelVersionsState, ReviewTarget } from './useModelVersions';
 import { ArchivedViews } from './ArchivedViews';
@@ -25,17 +26,7 @@ export function VersionComparison(props: Props) {
       <strong>
         {prepared ? copy.review : comparisonLabel(props, review.changed)} · {short}
       </strong>
-      {review.changed && (
-        <MonacoDiffViewer
-          containerClassName={styles.diff}
-          originalLabel={'Git · ' + short}
-          modifiedLabel={copy.current}
-          original={review.original}
-          modified={review.current}
-          language="json"
-          loadingLabel={copy.loading}
-        />
-      )}
+      {review.changed && <FieldComparison key={revision} fields={review.fields} copy={copy} />}
       {prepared ? <Confirmation {...props} /> : <ReviewActions {...props} />}
     </section>
   );
@@ -71,5 +62,29 @@ function Confirmation({ copy, version, target }: Props) {
         </Button>
       </div>
     </>
+  );
+}
+
+function FieldComparison({ fields, copy }: Readonly<{ fields: FieldChange[]; copy: VersionCopy }>) {
+  const [limit, setLimit] = useState(40);
+  return (
+    <div className={styles.diff} role="region" aria-label={copy.compare}>
+      {fields.slice(0, limit).map((field) => (
+        <div key={field.path}>
+          <code>{field.path}</code>
+          <dl>
+            <dt>{copy.current}</dt>
+            <dd>{field.current}</dd>
+            <dt>Git</dt>
+            <dd>{field.incoming}</dd>
+          </dl>
+        </div>
+      ))}
+      {fields.length > limit && (
+        <Button variant="ghost" onClick={() => setLimit((size) => size + 40)}>
+          {copy.more}
+        </Button>
+      )}
+    </div>
   );
 }

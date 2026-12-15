@@ -19,17 +19,8 @@ import {
 import { useApplicationLanguageStore } from '../../../stores/applicationLanguageStore';
 import { queryKeys } from '../../../queries/queryKeys';
 import { canvasProjectSnapshot } from '../canvasProjectSnapshot';
-import { modelPath } from './modelVersion';
+import { modelPath } from './modelVersionTargets';
 import { ModelVersions, ModelVersionButton } from './ModelVersions';
-
-vi.mock('../../../components/monaco/MonacoDiffViewer', () => ({
-  MonacoDiffViewer: ({ original, modified }: Readonly<{ original: string; modified: string }>) => (
-    <output aria-label="Diff">
-      {original}
-      {modified}
-    </output>
-  ),
-}));
 
 const node = {
   id: 'one',
@@ -93,18 +84,16 @@ async function mount(): Promise<Fixtures> {
     ...createAppServicesTestOverrides(),
     sessionContext,
     workspaceFileHistoryQuery: {
-      getFileHistory: vi
-        .fn()
-        .mockResolvedValue([
-          {
-            commitSha,
-            path,
-            authorName: 'test',
-            subject: 'Previous orders',
-            shortSha: 'aaaaaaa',
-            authoredAt: '2026-01-01',
-          },
-        ]),
+      getFileHistory: vi.fn().mockResolvedValue([
+        {
+          commitSha,
+          path,
+          authorName: 'test',
+          subject: 'Previous orders',
+          shortSha: 'aaaaaaa',
+          authoredAt: '2026-01-01',
+        },
+      ]),
       getFileVersionContent: vi.fn().mockResolvedValue({ content, commitSha, path }),
     },
     workspaceFileVersionCommand: { commitFileVersion },
@@ -120,17 +109,15 @@ async function mount(): Promise<Fixtures> {
     });
   }
   useApplicationLanguageStore.setState({ language: 'en' });
-  useAuthorizationStore
-    .getState()
-    .setUserPermissions(
-      {
-        ...DEFAULT_USER_PERMISSIONS,
-        canBrowseFiles: true,
-        canSaveFiles: true,
-        canPersistGraphDraft: true,
-      },
-      'test'
-    );
+  useAuthorizationStore.getState().setUserPermissions(
+    {
+      ...DEFAULT_USER_PERMISSIONS,
+      canBrowseFiles: true,
+      canSaveFiles: true,
+      canPersistGraphDraft: true,
+    },
+    'test'
+  );
   mounted = await withTestQueryClient(
     <AppServicesProvider overrides={overrides}>
       <ModelVersions
@@ -176,7 +163,7 @@ it('commits only the confirmed revision and trimmed message', async () => {
 it('reviews and discards without saving, then imports a valid candidate only after confirmation', async () => {
   const { onImportProjectSnapshotFile: apply } = await mount();
   await click('Prepare draft');
-  expect(screen.getByLabelText('Diff').textContent).toContain('Previous');
+  expect(screen.getByRole('region', { name: 'Compare' }).textContent).toContain('Previous');
   await click('Discard draft');
   expect(apply).not.toHaveBeenCalled();
   await click('Prepare draft');

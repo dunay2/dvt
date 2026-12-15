@@ -17,7 +17,7 @@ import {
   type CanvasAuthoringDraftReadModel,
 } from '../canvasDraftReadModel';
 import { modelVersionCopy, type VersionCopy } from './modelVersionCopy';
-import { projectPath, versionTargets } from './modelVersion';
+import { projectPath, versionTargets } from './modelVersionTargets';
 import { useModelVersions, type ModelVersionsState, type ReviewTarget } from './useModelVersions';
 import { VersionComparison } from './VersionComparison';
 import styles from './ModelVersions.module.css';
