@@ -20,6 +20,7 @@ import { registerProtectedDbtProjectGraphRouteGroup } from './dbtProjectGraphRou
 import { registerProtectedDbtProjectImportRouteGroup } from './dbtProjectImportRouteGroup.js';
 import { registerProtectedDbtSelectedModelAnalysisRouteGroup } from './dbtSelectedModelAnalysisRouteGroup.js';
 import { registerProtectedDbtYamlDescriptionEditRouteGroup } from './dbtYamlDescriptionEditRouteGroup.js';
+import { registerEntityModelRoutes } from './entityModelRoutes.js';
 import { registerProtectedGraphDbtModelCompilationRouteGroup } from './graphDbtModelCompilationRouteGroup.js';
 import { registerProtectedGraphDbtWorkspaceArtifactPublicationRouteGroup } from './graphDbtWorkspaceArtifactPublicationRouteGroup.js';
 import { registerLocalDataRoutes } from './localDataRoutes.js';
@@ -179,6 +180,12 @@ function registerProtectedCanvasRoutes(
   dependencies: ReturnType<typeof buildProtectedRuntimeRouteDependencies>,
   protectedRateLimit: { max: number; timeWindow: number }
 ): void {
+  registerEntityModelRoutes(app, {
+    authenticator: dependencies.runtimeAuth.authenticator,
+    access: protectedModule.workspaceGraphDraftCapabilityService,
+    model: protectedModule.entityModel,
+    rateLimit: protectedRateLimit,
+  });
   registerWorkspaceGraphDraftRoutes(app, {
     authenticator: dependencies.runtimeAuth.authenticator,
     capabilityService: protectedModule.workspaceGraphDraftCapabilityService,

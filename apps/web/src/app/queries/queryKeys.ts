@@ -53,6 +53,7 @@ export const queryKeys = {
   // Workspace
   // -------------------------------------------------------------------------
   workspace: {
+    entities: (scopeKey: string) => ['workspace-entities', scopeKey] as const,
     localHeads: (scopeKey: string) => ['workspace-local-data-heads', scopeKey] as const,
     localPage: (
       scopeKey: string,

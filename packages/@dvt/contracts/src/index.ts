@@ -149,6 +149,7 @@ export {
 } from './contracts/planner/DbtProjectGraphProjection.v1.js';
 export * from './contracts/planner/index.js';
 export * from './contracts/planner/WorkspaceGraphDraft.v1.js';
+export * from './contracts/entities/EntityModel.v1.js';
 export * from './contracts/planner/PlanCompileStepTypeConfigs.v1.js';
 export {
   ConcurrencyPolicySchema,

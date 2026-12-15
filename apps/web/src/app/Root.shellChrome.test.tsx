@@ -145,6 +145,7 @@ describe('RootShell chrome', () => {
       expect(links.map((link) => link.getAttribute('href'))).toEqual([
         '/canvas',
         '/runs',
+        '/entities',
         '/local-data',
         '/projects',
       ]);
