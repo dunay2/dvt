@@ -1,5 +1,6 @@
 /** Bind one PostgreSQL grouping and its aggregate outputs in the current input scope. */
 import {
+  AggregateRel_MeasureSchema,
   ExpressionSchema,
   RelSchema,
   type Expression,
@@ -112,6 +113,18 @@ function selectedGroup(
   return { name: key.name, ordinal };
 }
 
+/** Reuse the exact projected aggregate, including DISTINCT, operands and FILTER. */
+function groupedOrderCalls(
+  context: PredicateContext,
+  clause: unknown
+): readonly { node: PostgresAstNode; value: ReturnType<typeof bindGroupedMeasure> }[] {
+  return sqlList(clause).flatMap((item) => {
+    const node = sqlObject(sqlObject(sqlObject(item)['SortBy'])['node']);
+    const call = readGroupedMeasure(node);
+    return call ? [{ node, value: bindGroupedMeasure(context, call) }] : [];
+  });
+}
+
 export function bindGroupedTargets(
   state: SqlCompilationState,
   scope: SqlScope,
@@ -139,16 +152,21 @@ export function bindGroupedTargets(
   const keys = groupNodes.map((node) => bindGroupKey(context, sqlObject(node)));
   const computed = new Map<number, SqlTargetSelection>();
   const measures: GroupMeasure[] = [];
+  const orderCalls = groupedOrderCalls(context, select['sortClause']);
   for (const [index, node] of targets.entries()) {
     const call = calls[index];
     if (call == null) {
       computed.set(index, selectedGroup(context, keys, node));
       continue;
     }
-    computed.set(index, { name: call.name, ordinal: keys.length + measures.length });
+    const value = bindGroupedMeasure(context, call);
+    const orderBy = orderCalls
+      .filter((sort) => equals(AggregateRel_MeasureSchema, sort.value, value))
+      .map((sort) => sort.node);
+    computed.set(index, { name: call.name, ordinal: keys.length + measures.length, orderBy });
     measures.push({
       name: readOutputAlias(outputs[index]!) ?? call.name,
-      value: bindGroupedMeasure(context, call),
+      value,
     });
   }
   const having = prepareGroupedHaving(context, keys.length, measures, select['havingClause']);

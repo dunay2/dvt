@@ -249,6 +249,29 @@ describe('WorksheetCanvasModelForm', () => {
     expect(h.saveGraphDraft).not.toHaveBeenCalled();
     expect(within(container).getByRole('alert').textContent).toContain('changed');
   });
+  it('refreshes a stale revision without changing the model name, SQL or connection', async () => {
+    const h = fixture();
+    const record = { ...h.props.record!, revision: 'r2' };
+    h.render({
+      refreshRecord: async () => {
+        h.render({ record });
+        return record;
+      },
+    });
+    h.propose.mockRejectedValueOnce(new WorksheetCanvasModelQueryError('stale'));
+    await prepare();
+    await act(async () =>
+      fireEvent.click(
+        within(container).getByRole('button', { name: 'Refresh context and prepare again' })
+      )
+    );
+    expect(h.propose.mock.calls[1]?.[0]).toEqual({
+      ...h.propose.mock.calls[0]![0],
+      expectedRevision: 'r2',
+    });
+    expect(h.saveGraphDraft).not.toHaveBeenCalled();
+    expect(within(container).getByText('orders_id')).toBeDefined();
+  });
   it('rejects an authorization failure without a graph write', async () => {
     const h = fixture();
     h.propose.mockRejectedValueOnce(new WorksheetCanvasModelQueryError('denied'));

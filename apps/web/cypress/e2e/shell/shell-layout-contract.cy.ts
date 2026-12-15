@@ -900,6 +900,11 @@ describe('Shell layout contract', () => {
     cy.location('pathname').should('equal', '/sql');
     cy.contains('[role="tab"][aria-selected="true"]', 'SQL').should('be.visible');
     cy.get(editor).first().should('be.focused');
+    cy.get('[data-slot="shell-model-sql-command"]').click();
+    cy.get(split).should('have.attr', 'aria-pressed', 'false');
+    cy.get('[data-document="canvas"]').should('not.be.visible');
+    cy.get(split).click();
+    cy.get(split).should('have.attr', 'aria-pressed', 'true');
     cy.get(split).click();
     cy.get('[data-slot="sql-worksheet-editor"]').should('be.visible');
     cy.get('[data-document="canvas"]').should('not.be.visible');

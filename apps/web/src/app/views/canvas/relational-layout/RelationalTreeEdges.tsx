@@ -34,6 +34,7 @@ export function RelationalTreeEdges({
   const placedByRelationId = indexPlacedRelations(layout);
   const outputProducer =
     outputRelationId == null ? undefined : placedByRelationId.get(outputRelationId);
+  const byId = new Map(stagedOperations.map((op) => [op.id, op]));
   const stagedEdges = projectStagedRelationEdges(placedByRelationId, stagedOperations);
   return (
     <svg
@@ -61,6 +62,11 @@ export function RelationalTreeEdges({
           />
           {onDisconnectStagedOperation == null ? null : (
             <RelationalEdgeAction
+              connection={{
+                consumer: edge.parentLocator,
+                port: edge.ordinal,
+                producer: byId.get(edge.parentLocator)!.inputs[edge.ordinal]!,
+              }}
               slot="canvas-relational-pending-edge-action"
               port={edge.ordinal}
               path={relationalEdgePath(edge)}

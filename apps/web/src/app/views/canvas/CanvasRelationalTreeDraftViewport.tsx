@@ -103,6 +103,7 @@ function DraftViewport({
         <CanvasRelationalTreeZoomControls
           joinScope={{
             root: draftProjection?.root ?? null,
+            onExpand: (locator) => onExpandRelation(relationIdFor(locator)),
             stagedOperations: data.stagedOperations,
           }}
           copy={copy}

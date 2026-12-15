@@ -39,14 +39,21 @@ export type RelationalInspection = InspectionIdentity &
     | Readonly<{ kind: 'cross' | 'unsupported' }>
   );
 
+import { inspectedJoinInput, joinPortLabel } from '../canvasJoinGroupTopology';
+
 export function resolveRelationalInspection(
-  node: CanvasRelationalTreeNode | null
+  node: CanvasRelationalTreeNode | null,
+  root?: CanvasRelationalTreeNode
 ): RelationalInspection | null {
   if (node == null) return null;
   const { operation } = resolveCanvasRelationalNodePresentation(node);
   const identity = { operation, relationId: node.relationId };
   if (operation === 'unsupported') return { ...identity, kind: 'unsupported' };
-  return inspectOperation(node, identity);
+  const inspection = inspectOperation(node, identity);
+  if (!root) return inspection;
+  const port = inspectedJoinInput(root, node);
+  if (port == null) return inspection;
+  return labelInput(inspection, port);
 }
 
 function inspectOperation(
@@ -67,4 +74,12 @@ function inspectOperation(
       break;
   }
   return { ...identity, kind: 'summary', text: node.displayName ?? '' };
+}
+
+function labelInput(inspection: RelationalInspection, port: number): RelationalInspection {
+  if (inspection.kind === 'summary' && inspection.text)
+    return { ...inspection, text: joinPortLabel(port, inspection.text) };
+  if (inspection.kind === 'source' && inspection.label)
+    return { ...inspection, label: joinPortLabel(port, inspection.label) };
+  return inspection;
 }

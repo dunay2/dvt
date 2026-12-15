@@ -7,6 +7,7 @@ import {
   ResizableHandle,
   type ImperativePanelHandle,
 } from '../../components/ui/resizable';
+import { ModelExecutionSlot } from './CanvasExcludedOperations';
 import styles from './model-sql/CanvasModelSqlPanel.module.css';
 
 export function CanvasModelEditorTemplate({
@@ -30,7 +31,7 @@ export function CanvasModelEditorTemplate({
   sqlDestination?: HTMLDivElement | null;
   semanticBlocked?: boolean;
 }>) {
-  return (
+  const layout = (
     <section
       data-slot="canvas-model-editor"
       aria-label={label}
@@ -73,4 +74,5 @@ export function CanvasModelEditorTemplate({
       {footer}
     </section>
   );
+  return <ModelExecutionSlot>{layout}</ModelExecutionSlot>;
 }

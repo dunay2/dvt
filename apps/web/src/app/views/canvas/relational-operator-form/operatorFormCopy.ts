@@ -4,7 +4,7 @@ export const operatorFormCopy = {
     measure: 'Aggregate function',
     measureField: 'Measure field',
     field: 'Field',
-    textField: 'Text field',
+    textField: 'Field',
     priority: 'Keys in priority order',
     direction: 'Direction and nulls',
     removeKey: 'Remove key',
@@ -12,7 +12,7 @@ export const operatorFormCopy = {
     unlimited: 'Unlimited',
     fetchOrderHint: 'To select a predictable subset, sort the input with keys that break ties.',
     comparison: 'Comparison',
-    value: 'Text value',
+    value: 'Value',
     result: 'Result name',
     invalid:
       'Check fields and values. Duplicate keys, negatives, fractions, and i64 overflow are not admitted.',
@@ -25,7 +25,7 @@ export const operatorFormCopy = {
     measure: 'Función de agregado',
     measureField: 'Campo de la medida',
     field: 'Campo',
-    textField: 'Campo de texto',
+    textField: 'Campo',
     priority: 'Claves en orden de prioridad',
     direction: 'Dirección y nulos',
     removeKey: 'Quitar clave',
@@ -34,7 +34,7 @@ export const operatorFormCopy = {
     fetchOrderHint:
       'Para elegir un subconjunto predecible, ordena la entrada con claves que deshagan los empates.',
     comparison: 'Comparación',
-    value: 'Valor de texto',
+    value: 'Valor',
     result: 'Nombre del resultado',
     invalid:
       'Revisa los campos y valores. No se admiten claves repetidas, negativos, fracciones ni overflow i64.',

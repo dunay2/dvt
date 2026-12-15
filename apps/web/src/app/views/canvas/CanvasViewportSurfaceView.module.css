@@ -28,6 +28,14 @@
 .minimap {
   border-radius: var(--radius-lg);
 }
+.viewport[data-overview] [data-slot='graph-node-card'] {
+  min-block-size: 0;
+  padding-block: 4px;
+}
+
+.viewport[data-overview] [data-slot='graph-node-card-kind'],
+.viewport[data-overview] [data-slot='graph-node-tag-list'],
+.viewport[data-overview] [data-slot='graph-node-metric-row'],
 .viewport[data-overview] [data-slot='graph-node-card-columns'],
 .viewport[data-overview] :global(.react-flow__edge-columnLineage),
 .viewport[data-overview] [data-slot='canvas-column-lineage-remove'] {

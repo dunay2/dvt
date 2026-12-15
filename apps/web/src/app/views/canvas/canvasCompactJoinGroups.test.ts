@@ -1,3 +1,7 @@
+import {
+  projectAuthoredCardPositions,
+  projectCanvasRelationalMovableCards,
+} from './projectCanvasRelationalMovableCards';
 import { describe, expect, it } from 'vitest';
 import { projectCanvasCompactJoinLayout } from './canvasCompactJoinGroups';
 import { layoutCanvasRelationalTree } from './canvasRelationalTreeGeometry';
@@ -104,6 +108,19 @@ it('folds both uses of a shared query while retaining its single producer and tw
     ]
   );
   expect(new Set(compact.layout.edges.map((edge) => edge.toY)).size).toBe(2);
+  expect(compact.layout.width).toBeLessThan(graph.width);
+  const positions = projectAuthoredCardPositions(
+    projectCanvasRelationalMovableCards(compact.layout),
+    'base',
+    { x: 130, y: 60 }
+  );
+  expect(positions.get('pair')?.x).toBe(
+    graph.nodes.find((entry) => entry.node.relationId === 'pair')!.x
+  );
+  const x = (id: string): number =>
+    compact.layout.nodes.find((entry) => entry.node.relationId === id)!.x;
+  expect(x('pair') - x('base')).toBe(296);
+  expect(compact.layout.output!.x).toBeGreaterThan(x('pair') + 224);
   expect(graph.nodes).toHaveLength(4);
   expect(graph.edges).toHaveLength(4);
   expect(projectCanvasCompactJoinLayout(graph, [], new Set()).layout).toBe(graph);

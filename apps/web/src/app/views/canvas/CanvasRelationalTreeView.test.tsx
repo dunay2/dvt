@@ -162,6 +162,7 @@ describe('Canvas relational-tree branching view', () => {
       '[data-slot="canvas-join-compact-input"]'
     );
     expect(inputs).toHaveLength(2);
+    expect(Array.from(inputs, (input) => input.textContent?.split(' · ')[0])).toEqual(['L', 'R']);
     act(() => inputs[1]!.click());
     expect(inspected).toEqual(['two']);
     act(() => control.click());

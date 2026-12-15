@@ -43,6 +43,19 @@ type SqlBuffer = Pick<
 type Scope = ReturnType<typeof worksheetScope>;
 const emptySqlBuffer: SqlBuffer = { sql: null, diagnostics: [] };
 
+function requireActiveCanvas(
+  canvasId: string,
+  activeCanvasId: string | undefined,
+  revision: string
+): void {
+  if (!activeCanvasId) return unavailable();
+  if (activeCanvasId !== canvasId)
+    throw new CanvasModelSqlUnavailableError('canvas_changed', [], undefined, {
+      activeCanvasId,
+      revision,
+    });
+}
+
 function unavailable(): never {
   throw new CanvasModelSqlUnavailableError('model_unavailable');
 }
@@ -203,7 +216,11 @@ export class ProjectCanvasModelSqlContextQuery implements ICanvasModelSqlContext
     if (jcsCanonicalize(stored.scope) !== jcsCanonicalize(scope)) return unavailable();
     const parsed = WorkspaceGraphAuthoringDraftSchema.safeParse(stored.draftPayload);
     if (!parsed.success) return unavailable();
-    if ((parsed.data.activeCanvasId ?? parsed.data.canvas.id) !== canvasId) return unavailable();
+    requireActiveCanvas(
+      canvasId,
+      parsed.data.activeCanvasId ?? parsed.data.canvas.id,
+      stored.revision
+    );
     const authority = await this.deps.authorityPolicy.resolveGraphDraftReadAuthority({
       ...scope,
       canvasId,

@@ -50,6 +50,7 @@ export function RelationalOutputEdge({
       />
       {onDisconnect == null ? null : (
         <RelationalEdgeAction
+          connection={{ producer: producer.node.relationId!, consumer: null, port: 0 }}
           slot="canvas-relational-output-edge-action"
           path={path}
           removeLabel={removeLabel}
