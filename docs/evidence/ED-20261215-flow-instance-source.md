@@ -50,8 +50,10 @@ flowchart LR
 The inspector requires edit access and a clean properties form. A single
 physical input can be replaced by a registered table in the active Canvas.
 The optional instanceSource stores a node ID and explicit logical to physical
-column aliases. Clearing it restores inheritance. No configuration or compiled
-SQL is stored on the reference. Existing drafts continue to use inheritance.
+column aliases. Clearing it restores inheritance. Materialization and target edits on a bound instance
+use a separate instancePublication disposition. Restoring the default input
+preserves the local destination. The definition owns the transformation and
+its compiled SQL. The instance never persists a copy of that SQL. Existing drafts continue to use inheritance.
 Readers must support the new optional property before writers start using it.
 
 Web and API use the same PostgreSQL projection. Each read checks the current

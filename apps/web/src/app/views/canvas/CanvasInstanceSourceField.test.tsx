@@ -7,6 +7,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { inspectPostgresInstanceSource } from '@dvt/postgres-projection';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
 import { CanvasInstanceSourceField } from './CanvasInstanceSourceField';
+import { applyCanvasInspectorNodeDraftToSession } from './canvasInspectorAuthoringCommand';
+import { createCanvasInspectorNodeDraft } from './canvasInspectorAuthoringModel';
+import { projectCanonicalNodeToAuthoringNode } from './canvasDraftAuthoring';
+import { projectAuthoringNodeToCanonical } from '../../services/workspace/workspaceGraphDraftProjection';
 import { changeCanvasInstanceSource } from './canvasInstanceSourceCommand';
 import { createCanvasNodeInstance } from './canvasNodeInstance';
 import { resolveCanvasDraftNodes } from './canvasDraftNodeCatalog';
@@ -183,4 +187,72 @@ it('blocks two logical fields mapped to one physical column', () => {
   });
   expect(review.fields.at(-1)?.problem).toBe('duplicate');
   expect(review.metadata).toBeUndefined();
+});
+
+const resultTarget = {
+  schemaVersion: 'dvt-transform-result-target.v1',
+  schema: 'qa',
+  relation: 'normalizada_tf',
+  connectionRef: {
+    schemaVersion: 'connection-ref.v1',
+    connectionId: 'warehouse-main',
+    provider: 'postgres',
+  },
+} as const;
+
+function withDestination({
+  catalog,
+  draftSession,
+}: ReturnType<typeof sessionFixture>): typeof draftSession {
+  const selected = changeCanvasInstanceSource({
+    session: draftSession,
+    catalog,
+    nodeId: tf.id,
+    binding,
+  });
+  if (selected.outcome !== 'applied') throw new Error('Expected source selection');
+  const node = resolveCanvasDraftNodes(selected.draftSession, catalog).find((n) => n.id === tf.id)!;
+  const draft = createCanvasInspectorNodeDraft(node);
+  if (draft.dvt?.kind !== 'transform') throw new Error('Expected transform');
+  const applied = applyCanvasInspectorNodeDraftToSession({
+    canonicalNodesById: catalog,
+    draftSession: selected.draftSession,
+    node,
+    workspaceScope: {
+      tenantId: 'tenant',
+      projectId: 'project',
+      environmentId: 'dev',
+      targetAdapter: 'temporal',
+    },
+    draft: { ...draft, dvt: { ...draft.dvt, materialized: 'table', resultTarget } },
+  });
+  expect(applied.outcome).toBe('applied');
+  if (applied.outcome !== 'applied') throw new Error('Expected local publication');
+  return applied.draftSession;
+}
+
+function instance(nodes: CanonicalNode[]): CanonicalNode {
+  return nodes.find((n) => n.id === tf.id)!;
+}
+
+it('retains the local destination after reopening and restoring the inherited source', () => {
+  const fixture = sessionFixture();
+  const { catalog, draftSession } = fixture;
+  const next = resolveCanvasDraftNodes(withDestination(fixture), catalog);
+  expect(next.find((n) => n.id === gc.id)?.metadata).toEqual(model.metadata);
+  const saved = projectCanonicalNodeToAuthoringNode(instance(next));
+  catalog.set(tf.id, projectAuthoringNodeToCanonical(saved));
+  const config = { materialized: 'table', resultTarget };
+  const reopened = instance(resolveCanvasDraftNodes(draftSession, catalog));
+  expect(reopened.metadata?.config).toMatchObject(config);
+  const restored = changeCanvasInstanceSource({
+    session: draftSession,
+    catalog,
+    nodeId: tf.id,
+    binding: undefined,
+  });
+  if (restored.outcome !== 'applied') throw new Error('Expected inherited source');
+  const inherited = instance(resolveCanvasDraftNodes(restored.draftSession, catalog));
+  expect(inherited.metadata?.config).toMatchObject(config);
+  expect(inherited.metadata?.transformAuthoring).toEqual(model.metadata?.transformAuthoring);
 });

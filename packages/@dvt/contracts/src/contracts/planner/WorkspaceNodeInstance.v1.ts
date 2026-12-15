@@ -6,6 +6,7 @@
  * @version 1.0.0
  */
 import type { WorkspaceGraphAuthoringNode } from './WorkspaceGraphAuthoringDraft.v1.js';
+import { instanceMetadata } from './WorkspaceInstancePublication.v1.js';
 import {
   workspaceNodeDefinitionId,
   resolveDefinition,
@@ -40,7 +41,11 @@ export function resolveWorkspaceNodeInstances<T extends WorkspaceGraphAuthoringN
             node.instanceSource,
             projectSource
           );
-    return { ...node, metadata, path: definition.path };
+    return {
+      ...node,
+      metadata: instanceMetadata(metadata, node.instancePublication),
+      path: definition.path,
+    };
   });
 }
 

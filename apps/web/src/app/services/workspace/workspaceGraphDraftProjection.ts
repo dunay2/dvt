@@ -33,6 +33,7 @@ function instanceReferences(node: WorkspaceGraphAuthoringNode) {
   return {
     ...(node.sourceDefinitionId == null ? {} : { sourceDefinitionId: node.sourceDefinitionId }),
     ...(node.definitionId == null ? {} : { definitionId: node.definitionId }),
+    ...(node.instancePublication == null ? {} : { instancePublication: node.instancePublication }),
     ...(node.instanceSource == null ? {} : { instanceSource: node.instanceSource }),
   };
 }

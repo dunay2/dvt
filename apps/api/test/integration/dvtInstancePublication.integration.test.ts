@@ -69,6 +69,15 @@ function instanceDraft(draft: WorkspaceGraphAuthoringDraft): WorkspaceGraphAutho
     status: definition.status,
     tags: [],
     definitionId: definition.id,
+    instancePublication: {
+      materialized: 'table' as const,
+      resultTarget: {
+        schemaVersion: 'dvt-transform-result-target.v1' as const,
+        connectionRef: { ...ref.connectionRef, provider: 'postgres' as const },
+        schema: 'analytics',
+        relation: 'normalizada_tf',
+      },
+    },
     instanceSource: { nodeId: table.id, columns: { importe: 'total' } },
   };
   const nodes = [...draft.nodes, table, instance];
@@ -123,12 +132,15 @@ describe.runIf(databaseUrl)('Raven Flow instance publication', () => {
       INSERT INTO canarias.ventas_tf VALUES(2,'2026-12-02',4.70),(2,'2026-12-02',4.70)`);
       expect((await client.query(request.sql)).rows).toHaveLength(2);
       expect(await publisher.publish(request)).toMatchObject({ rowsWritten: 2 });
+      expect(
+        (await client.query("SELECT to_regclass('analytics.result') AS original")).rows
+      ).toEqual([{ original: null }]);
       const schema = await client.query(
-        'SELECT id_tienda,fecha,importe FROM analytics.result LIMIT 0'
+        'SELECT id_tienda,fecha,importe FROM analytics.normalizada_tf LIMIT 0'
       );
       expect(schema.fields.map((field) => field.dataTypeID)).toEqual([23, 1082, 1700]);
       const result = await client.query(
-        'SELECT id_tienda,fecha::text,importe FROM analytics.result'
+        'SELECT id_tienda,fecha::text,importe FROM analytics.normalizada_tf'
       );
       expect(result.rows).toEqual(
         Array(2).fill({ id_tienda: 2, fecha: '2026-12-02', importe: '4.70' })

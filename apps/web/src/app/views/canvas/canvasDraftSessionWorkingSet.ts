@@ -138,7 +138,8 @@ function updateNodeDefinition(
 ): CanvasDraftSession {
   const catalog = readLocalNodeCatalog(session);
   // The projected table and read bindings of an instance must never move into the shared model.
-  if (node.instanceSource) return withLocalNodeCatalog(session, { ...catalog, [node.id]: node });
+  if (node.instanceSource || node.instancePublication)
+    return withLocalNodeCatalog(session, { ...catalog, [node.id]: node });
   const definitionId = workspaceNodeDefinitionId(node);
   const definition = referencedDefinition(session, catalog, definitionId);
   return withLocalNodeCatalog(session, {

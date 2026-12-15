@@ -33,6 +33,7 @@ import {
   DvtTransformAuthoringAuthorityV1Schema,
 } from './DvtTransformAuthoringAuthority.v1.js';
 import { addDvtNodeFieldPolicyIssues } from './WorkspaceGraphDvtNodeFieldPolicy.v1.js';
+import { WorkspaceInstancePublicationSchema } from './WorkspaceInstancePublication.v1.js';
 import { validateWorkspaceNodeInstances } from './WorkspaceNodeInstance.v1.js';
 
 const NonBlankStringSchema = z
@@ -100,6 +101,7 @@ export interface WorkspaceGraphAuthoringNode {
   /** Same-canvas configuration owner; absent on registered source definitions. */
   sourceDefinitionId?: string | undefined;
   definitionId?: string | undefined;
+  instancePublication?: z.infer<typeof WorkspaceInstancePublicationSchema> | undefined;
   instanceSource?: { nodeId: string; columns?: Record<string, string> | undefined } | undefined;
   name: string;
   pluginId: string;
@@ -204,6 +206,7 @@ export const WorkspaceGraphAuthoringNodeSchema = z
     id: NonBlankStringSchema,
     sourceDefinitionId: NonBlankStringSchema.optional(),
     definitionId: NonBlankStringSchema.optional(),
+    instancePublication: WorkspaceInstancePublicationSchema.optional(),
     instanceSource: z
       .object({
         nodeId: NonBlankStringSchema,

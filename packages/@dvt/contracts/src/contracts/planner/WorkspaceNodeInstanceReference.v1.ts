@@ -2,6 +2,7 @@
 import type { z } from 'zod';
 
 import type { WorkspaceGraphAuthoringNode } from './WorkspaceGraphAuthoringDraft.v1.js';
+import { hasValidInstancePublication } from './WorkspaceInstancePublication.v1.js';
 import { hasValidInstanceSource } from './WorkspaceInstanceSource.v1.js';
 
 export const WORKSPACE_NODE_INSTANCE_ERROR = {
@@ -65,6 +66,13 @@ export function validateWorkspaceNodeInstances(
 ): void {
   const byId = new Map(nodes.map((node) => [node.id, node]));
   nodes.forEach((node, index) => {
+    if (!hasValidInstancePublication(node)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: [...prefix, 'nodes', index, 'instancePublication'],
+        message: WORKSPACE_NODE_INSTANCE_ERROR.invalidReference,
+      });
+    }
     if (!hasValidInstanceSource(node, byId)) {
       ctx.addIssue({
         code: 'custom',

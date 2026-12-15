@@ -1,4 +1,5 @@
 /** Owned concern: apply validated route-owned Inspector drafts back into the Canvas draft aggregate. */
+import { localPublication } from './canvasInstancePublication';
 import { canvasDraftSession, type CanvasDraftSession } from './canvasDraftSession';
 import {
   applyCanvasInspectorNodeDraft,
@@ -43,7 +44,12 @@ export function applyCanvasInspectorNodeDraftToSession(args: {
   if (Object.keys(errors).length > 0)
     return { outcome: 'rejected', reason: 'invalid_draft', errors };
 
-  const updated = applyCanvasInspectorNodeDraft(node, draft, workspaceScope);
+  const updated = localPublication(
+    node,
+    draft,
+    applyCanvasInspectorNodeDraft(node, draft, workspaceScope)
+  );
+  if (!updated) return { outcome: 'rejected', reason: 'invalid_draft' };
   const dependencyRejection = modelOutputDependencyRejection({
     node,
     candidate: updated,
@@ -51,7 +57,15 @@ export function applyCanvasInspectorNodeDraftToSession(args: {
     edges,
   });
   if (dependencyRejection != null) return dependencyRejection;
-  const definitionId = workspaceNodeDefinitionId(node);
+  return commitInspectorDraft(draftSession, canonicalNodesById, updated);
+}
+
+function commitInspectorDraft(
+  draftSession: CanvasDraftSession,
+  canonicalNodesById: ReadonlyMap<string, CanonicalNode>,
+  updated: CanonicalNode
+): CanvasInspectorNodeDraftApplyResult {
+  const definitionId = workspaceNodeDefinitionId(updated);
   const definition =
     definitionId == null
       ? null
@@ -140,8 +154,9 @@ function applyPreparedInspectorDraft(
   args: InspectorDraftWithInputs,
   candidate: CanvasDraftSession
 ): CanvasInspectorNodeDraftApplyResult {
-  const node =
-    candidate.localNodeCatalog?.[args.node.id] ?? args.canonicalNodesById.get(args.node.id);
+  const node = resolveCanvasDraftNodes(candidate, args.canonicalNodesById).find(
+    (item) => item.id === args.node.id
+  );
   if (node == null || !candidate.workingSet.visibleNodeIds.includes(node.id))
     return { outcome: 'rejected', reason: 'node_unavailable' };
   const result = applyCanvasInspectorNodeDraftToSession({

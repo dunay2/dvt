@@ -178,3 +178,30 @@ describe('Flow model source reference', () => {
     ).toBe(false);
   });
 });
+
+it('rejects publication overrides on standalone sources and targets on ephemeral instances', () => {
+  const publication = { materialized: 'table' } as const;
+  const standalone = { ...source, instancePublication: publication };
+  expect(WorkspaceGraphAuthoringDraftSchema.safeParse(draft([standalone, instance])).success).toBe(
+    false
+  );
+  const model = { ...source, id: 'model', role: 'transform' as const, kind: 'dvt:transform' };
+  const target = {
+    schemaVersion: 'dvt-transform-result-target.v1',
+    connectionRef: {
+      schemaVersion: 'connection-ref.v1',
+      provider: 'postgres',
+      connectionId: 'warehouse',
+    },
+    schema: 'qa',
+    relation: 'normalizada_tf',
+  } as const;
+  const tf = {
+    ...model,
+    id: 'instance',
+    definitionId: model.id,
+    metadata: undefined,
+    instancePublication: { materialized: 'ephemeral' as const, resultTarget: target },
+  };
+  expect(WorkspaceGraphAuthoringDraftSchema.safeParse(draft([model, tf])).success).toBe(false);
+});
