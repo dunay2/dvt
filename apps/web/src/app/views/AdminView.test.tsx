@@ -140,7 +140,7 @@ class TestResizeObserver implements ResizeObserver {
 
 describe('AdminView', () => {
   let mounted: Awaited<ReturnType<typeof withTestQueryClient>> | null;
-  let fetchMock: ReturnType<typeof vi.fn>;
+  let fetchMock: ReturnType<typeof vi.fn<(input: RequestInfo | URL) => Promise<Response>>>;
 
   beforeEach(() => {
     mounted = null;
