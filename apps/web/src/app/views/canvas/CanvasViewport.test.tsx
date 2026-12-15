@@ -281,6 +281,15 @@ describe('CanvasViewport', () => {
   it('shows Flow and a labelled compact toggle before any output is available', async () => {
     await renderViewport({
       sourceCatalogueCanvasId: 'control',
+      nodesWithImpact: [
+        {
+          id: 'source',
+          position: { x: 0, y: 0 },
+          data: { name: 'Orders', flowConsumers: new Set(['model']) },
+        },
+        { id: 'model', position: { x: 500, y: 0 }, data: { name: 'Sales' } },
+      ],
+      edges: [{ id: 'dependency', source: 'source', target: 'model' }],
       viewport: { x: 12, y: 10, zoom: 1 },
     });
     expect(screen.getByText('Flow')).toBeTruthy();
@@ -293,11 +302,21 @@ describe('CanvasViewport', () => {
     });
     expect(toggle.getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByTestId('canvas-viewport').dataset.overview).toBe('true');
+    expect(xyflowState.lastReactFlowProps?.nodes).toMatchObject([
+      { id: 'source', hidden: true },
+      { id: 'model', data: { groupedSources: [{ id: 'source', label: 'Orders' }] } },
+    ]);
+    expect(xyflowState.lastReactFlowProps?.edges).toMatchObject([
+      { id: 'dependency', hidden: true },
+    ]);
     expect(xyflowState.setViewport).not.toHaveBeenCalled();
     act(() => {
       fireEvent.click(toggle);
     });
     expect(screen.getByTestId('canvas-viewport').hasAttribute('data-overview')).toBe(false);
+    expect(xyflowState.lastReactFlowProps?.edges).toEqual([
+      { id: 'dependency', source: 'source', target: 'model' },
+    ]);
   });
 
   it('offers plan review from the output selector before a result has been selected', async () => {
@@ -473,6 +492,26 @@ describe('CanvasViewport', () => {
         nodes: [expect.objectContaining({ id: target.id, position: movedTarget.position })],
       })
     );
+  });
+
+  it('frames compact groups once, without waiting for hidden origins to be measured', async () => {
+    const source = { id: 'origin', position: { x: 0, y: 0 }, data: {}, hidden: true };
+    const model = {
+      id: 'model',
+      position: { x: 400, y: 0 },
+      data: {},
+      measured: { width: 320, height: 90 },
+    };
+    const props = { sourceCatalogueCanvasId: 'folded' };
+    await renderViewport({ ...props, nodesWithImpact: [source] });
+    expect(xyflowState.fitView).not.toHaveBeenCalled();
+    await renderViewport({ ...props, nodesWithImpact: [source, model] });
+    expect(xyflowState.fitView).toHaveBeenCalledExactlyOnceWith({ padding: 0.32, maxZoom: 0.82 });
+    await renderViewport({
+      ...props,
+      nodesWithImpact: [{ ...source, hidden: false, measured: model.measured }, model],
+    });
+    expect(xyflowState.fitView).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the graph surface mounted and fits only the newly opened document', async () => {

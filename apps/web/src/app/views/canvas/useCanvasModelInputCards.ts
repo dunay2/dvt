@@ -62,28 +62,27 @@ export function useCanvasModelInputCards({
       return next;
     });
   }, [ownerKey]);
-  const { inputsByModelId, compactSourceOwner } = useMemo(
+  const index = useMemo(
     () => indexCanvasModelInputCards(inspectorGraphNodes, inspectorGraphEdges),
     [inspectorGraphNodes, inspectorGraphEdges]
   );
   const referencedInputs = useReferencedModelInputs(inspectorGraphNodes, projectRoot);
   return useMemo(() => {
-    if (inputsByModelId.size === 0 && !referencedInputs?.size) return graph.nodesWithImpact;
+    const count = index.inputsByModelId.size + index.flowSourceConsumers.size;
+    if (count === 0 && !referencedInputs?.size) return graph.nodesWithImpact;
     const protectedSources = new Set(importedNodeFocusIds);
     if (inspectorNode != null) protectedSources.add(inspectorNode.id);
     return projectCanvasModelInputNodes(graph.nodesWithImpact, {
-      inputsByModelId,
+      ...index,
       referencedInputs,
-      compactSourceOwner,
       protectedSources,
       compaction: showLineage ? undefined : { active, toggle },
     });
   }, [
     graph.nodesWithImpact,
     active,
-    compactSourceOwner,
+    index,
     importedNodeFocusIds,
-    inputsByModelId,
     inspectorNode,
     referencedInputs,
     showLineage,

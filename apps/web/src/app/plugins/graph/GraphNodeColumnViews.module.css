@@ -54,3 +54,44 @@
 .compactSources[aria-pressed='true'] {
   color: var(--status-info);
 }
+
+.sourceRow,
+.sourceRow small {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing);
+}
+.sourceRow {
+  inline-size: 100%;
+  min-inline-size: 0;
+  padding: var(--spacing) calc(var(--spacing) * 2);
+  background: var(--surface-panel);
+  border-radius: var(--radius-sm);
+  color: var(--text-strong);
+  font-size: var(--text-body);
+  line-height: var(--text-body-line-height);
+}
+.sourceRow:enabled:hover,
+.sourceRow:focus-visible {
+  background: var(--surface-selected);
+  cursor: pointer;
+}
+.sourceRow span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sourceRow svg {
+  flex: none;
+  width: 1em;
+  height: 1em;
+  color: var(--status-info);
+}
+.sourceRow small {
+  margin-inline-start: auto;
+  font-size: inherit;
+  color: var(--text-muted);
+}
+.resources > li {
+  min-inline-size: 0;
+}

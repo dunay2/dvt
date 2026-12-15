@@ -6,6 +6,8 @@ import { useCanvasDisclosure } from './useCanvasDisclosure';
 import { useState } from 'react';
 import type { CanvasViewCopy } from './canvasCopy.types';
 
+import type { SourceDisplay } from './canvasFlowSourceGroups';
+
 const overviewZoom = 0.7;
 
 export function useCanvasCardDensity(canvasId: string | undefined, initialZoom = 1) {
@@ -14,7 +16,10 @@ export function useCanvasCardDensity(canvasId: string | undefined, initialZoom =
   const manual = useCanvasDisclosure(canvasId == null ? undefined : 'canvas:' + canvasId);
   const automatic = zoom.value < overviewZoom;
   const compact = manual.compact ?? automatic;
+  const expanded = manual.compact === false ? 'expanded' : 'default';
+  const sourceDisplay: SourceDisplay = compact ? 'group' : expanded;
   return {
+    sourceDisplay,
     compact,
     onZoom: (value: number) => setZoom({ canvasId, value }),
     toggle: () => manual.setCompact(compact === automatic ? !compact : null),

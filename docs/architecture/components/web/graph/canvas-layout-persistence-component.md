@@ -67,7 +67,35 @@ alias in the shell. Preserve the stored title and show other titles verbatim.
 The former fourth zoom icon hid the card setting. Use the existing output
 bar to show the editor name and a labelled compact-card toggle independently
 of output readiness. The graph keeps its zoom, edges, selection and positions.
-Retain automatic compact presentation below 70% and the scoped manual override.
+[Issue #4373](https://github.com/dunay2/dvt/issues/4373) makes the compact
+unit a Model instance with its direct Sources. Hiding fields alone left one
+card and a wire per Source. Use the existing canonical input index to resolve
+ownership once, then let `RenderCanvasContextualGraphSurface` project one
+group per visible Model. `ConfigureCanvasViewportPreferences` controls the
+view per document, automatically below 70% or by manual override.
+
+```mermaid
+flowchart LR
+  subgraph Expanded
+    S[Source] --> A[Model A]
+    S --> B[Model B]
+    A --> B
+  end
+  subgraph Compact
+    C[Model A · shared Source] --> D[Model B · shared Source]
+  end
+```
+
+A shared Source keeps one identity and appears by name in each consumer.
+Fold only direct lineage whose complete set of consumers can display the
+Source. Keep unattached, selected, focused and mixed-use Sources available.
+Search, filtering and column lineage take precedence over grouping.
+Expansion restores the original placements and connections. Initial auto-fit
+measures visible cards only. When expanding an automatically framed group,
+recover clipped Sources only if there is no saved viewport or manual movement. Keep the Model
+as the selection and plan target for harness authoring. Grouping neither
+creates a new execution unit on the server nor changes the plan or permissions.
+
 The output chooser must explain how to review the plan before selection.
 `ObservePlanRunReadiness` supplies the eligible outputs and scope. Choosing a
 result does not submit `PreviewPlan` or `StartRun`. Keep the output focus target
