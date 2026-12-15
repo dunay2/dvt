@@ -19,6 +19,7 @@ Open technical and delivery risks that still need mitigation or explicit accepta
 - [Canvas refresh and verified publication compatibility](raven-etl-qa-20261214.md)
 - [Canvas Save And Readiness Risks](canvas-save-readiness-20261023.md)
 - [Canvas Transform SQL Inspection](canvas-transform-sql-query-20261108.md)
+- [Concurrent edits and source changes](semantic-entities-20261215.md)
 - [dbt preview revision and connection](dbt-canvas-row-preview-20261210.md)
 - [dbt Project Root Relocation](dbt-project-root-relocation-20261102.md)
 - [Derived Execution Reuse And SQL Composition Must Preserve Authority](redundant-runtime-work-20261022.md)
