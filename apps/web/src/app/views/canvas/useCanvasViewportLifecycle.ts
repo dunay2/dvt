@@ -1,5 +1,5 @@
 /** Owned concern: apply imperative React Flow viewport effects for the Canvas viewport. */
-import { useReactFlow, type Node } from '@xyflow/react';
+import { useReactFlow, type Node, type ReactFlowProps } from '@xyflow/react';
 import { useEffect, useLayoutEffect, useRef, type CSSProperties, type RefObject } from 'react';
 
 import { outsideFrame } from './canvasViewportBounds';
@@ -13,61 +13,95 @@ function cardsMeasured(nodes: readonly Node[]): boolean {
   return nodes.length > 0 && nodes.every(({ measured }) => measured?.width && measured.height);
 }
 
+type DocumentFrame = Readonly<{
+  canvasId: string | undefined;
+  viewport: CanvasViewportPosition | null;
+  nodes: readonly Node[];
+  viewportRef: RefObject<HTMLDivElement>;
+  onViewportChange: (position: CanvasViewportPosition) => void;
+}>;
+
+type Movement = 'automatic' | 'control' | 'manual';
+
 /** Fit a document only once all its cards have dimensions. Never follow an edit or manual pan. */
-export function useCanvasDocumentFraming(
-  canvasId: string | undefined,
-  viewport: CanvasViewportPosition | null,
-  nodes: readonly Node[],
-  viewportRef: RefObject<HTMLDivElement>
-) {
+export function useCanvasDocumentFraming({
+  canvasId,
+  viewport,
+  nodes,
+  viewportRef,
+  onViewportChange,
+}: DocumentFrame) {
   const { fitView } = useReactFlow();
   const frame = useRef({ canvasId, fitted: false });
-  const manual = useRef(false);
+  const movement = useRef<Movement>('automatic');
   useLayoutEffect(() => {
     if (frame.current.canvasId !== canvasId) {
       frame.current = { canvasId, fitted: false };
-      manual.current = false;
+      movement.current = 'automatic';
     }
     if (!canvasId || viewport != null) return;
-    if (frame.current.fitted || manual.current) return;
+    if (frame.current.fitted || movement.current !== 'automatic') return;
     if (!cardsMeasured(nodes)) return;
     frame.current.fitted = true;
     void fitView(CANVAS_FIT_VIEW_OPTIONS);
   }, [canvasId, viewport, nodes, fitView]);
-  useRestoreVisibleCards({ manual, viewportRef, viewport, nodes, fitView });
-  return manual;
+  useRestoreVisibleCards({ movement, viewportRef, viewport, nodes, fitView });
+  return canvasMovementHandlers(movement, onViewportChange);
+}
+
+function canvasMovementHandlers(
+  movement: { current: Movement },
+  onViewportChange: DocumentFrame['onViewportChange']
+) {
+  // React Flow reports a null event for both a control and a programmatic reveal.
+  // Only an explicit control click authorizes saving the next such movement.
+  const onControl = () => {
+    movement.current = 'control';
+  };
+  const onMoveStart: NonNullable<ReactFlowProps['onMoveStart']> = (event) => {
+    if (event != null) movement.current = 'manual';
+  };
+  const onMoveEnd: NonNullable<ReactFlowProps['onMoveEnd']> = (event, next) => {
+    if (event == null && movement.current !== 'control') return;
+    movement.current = 'manual';
+    onViewportChange(next);
+  };
+  return { onMoveStart, onMoveEnd, onControl };
 }
 
 function useRestoreVisibleCards({
-  manual,
+  movement,
   viewportRef,
   viewport,
   nodes,
   fitView,
 }: Readonly<{
-  manual: RefObject<boolean>;
+  movement: RefObject<Movement>;
   viewportRef: RefObject<HTMLDivElement>;
   viewport: CanvasViewportPosition | null;
   nodes: readonly Node[];
   fitView: ReturnType<typeof useReactFlow>['fitView'];
 }>) {
+  const { getViewport } = useReactFlow();
   const lastSize = useRef<string>();
   useEffect(() => {
     const element = viewportRef.current;
-    if (!element || !cardsMeasured(nodes)) return;
+    if (viewport || !element || !cardsMeasured(nodes)) return;
     const recover = () => {
-      if (manual.current || !hasArea(element)) return;
+      if (movement.current !== 'automatic' || !hasArea(element)) return;
       const size = `${element.clientWidth}/${element.clientHeight}`;
       const changed = lastSize.current != null && lastSize.current !== size;
       lastSize.current = size;
-      if (viewport == null ? changed : nodes.some((node) => outsideFrame(node, viewport, element)))
+      if (!changed) return;
+      const current = getViewport();
+      if (nodes.some((node) => outsideFrame(node, current, element)))
         void fitView(CANVAS_FIT_VIEW_OPTIONS);
     };
     if (typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(recover);
     observer.observe(element);
     return () => observer.disconnect();
-  }, [manual, viewport, viewportRef, fitView, nodes]);
+  }, [movement, viewport, viewportRef, fitView, nodes, getViewport]);
 }
 function hasArea(element: HTMLElement) {
   return element.clientWidth > 0 && element.clientHeight > 0;
@@ -101,13 +135,14 @@ export function useCanvasViewportLifecycle({
     applyCanvasViewportStyle(viewportRef.current, canvasStyle);
   }, [canvasStyle, viewportRef]);
 
-  useEffect(() => {
+  const setViewport = reactFlow.setViewport;
+  useLayoutEffect(() => {
     if (viewport == null) {
       return;
     }
 
-    reactFlow.setViewport(viewport, { duration: 0 }).catch(() => undefined);
-  }, [reactFlow, viewport]);
+    setViewport(viewport, { duration: 0 }).catch(() => undefined);
+  }, [setViewport, viewport]);
 }
 
 export type { CanvasViewportPosition, CanvasViewportReactFlowApi };

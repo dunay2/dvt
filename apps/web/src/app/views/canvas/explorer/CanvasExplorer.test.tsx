@@ -869,6 +869,16 @@ describe('Canvas explorer', () => {
     expect(screen.queryByRole('searchbox')).toBeNull();
     expect(separator.tabIndex).toBe(-1);
     expect(screen.getByRole('navigation', { name: 'Canvas explorer' })).toBeTruthy();
+    const collapsed = screen.getByRole('menuitemcheckbox', { name: 'Canvas explorer' });
+    expect(collapsed.getAttribute('aria-checked')).toBe('false');
+    act(() => {
+      fireEvent.click(collapsed);
+    });
+    expect(screen.getByRole('searchbox')).toBe(search);
+    expect(collapsed.getAttribute('aria-checked')).toBe('true');
+    act(() => {
+      fireEvent.click(screen.getByRole('button', { name: 'Collapse explorer' }));
+    });
     act(() => {
       fireEvent.click(screen.getByRole('button', { name: 'Elements' }));
     });

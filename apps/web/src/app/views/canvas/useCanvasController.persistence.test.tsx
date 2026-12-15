@@ -120,6 +120,41 @@ describe('useCanvasController persistence guards', () => {
     );
   });
 
+  it('keeps cameras separate from project coordinates and rejects an invalid saved scale', async () => {
+    harness.cleanup();
+    const record = buildRemoteDraftRecord({
+      nodeIds: ['node_1'],
+      nodePositions: { node_1: { x: 0, y: 0 } },
+      edges: [],
+    });
+    harness = await createHarnessWithDraft(record);
+    vi.mocked(harness.state.store.setCanvasNodePositions).mockClear();
+    const viewport = { x: -240, y: 72, zoom: 1.26 };
+    const documentId = harness.getLatestResult()?.activeCanvasId;
+    expect(documentId).toBeTruthy();
+    await act(async () => {
+      harness.getLatestResult()?.handleViewportChange(viewport);
+    });
+    await act(async () => {
+      harness.getLatestResult()?.handleViewportChange({ ...viewport, zoom: Number.NaN });
+    });
+    expect(harness.state.store.setCanvasViewport).toHaveBeenCalledTimes(1);
+    const key = JSON.stringify(['tenant-a::project-a::dev', documentId]);
+    expect(harness.state.store.setCanvasViewport).toHaveBeenCalledWith(key, viewport);
+    harness.state.store.canvasLayouts = {
+      'tenant-a::project-a::dev': { nodePositions: {}, viewport: { x: 0, y: 0, zoom: 1 } },
+      [key]: { nodePositions: {}, viewport },
+    };
+    await harness.renderProbe();
+    expect(harness.getLatestResult()?.viewport).toEqual(viewport);
+    harness.state.store.canvasLayouts = {
+      [key]: { nodePositions: {}, viewport: { ...viewport, zoom: 0 } },
+    };
+    await harness.renderProbe();
+    expect(harness.getLatestResult()?.viewport).toBeNull();
+    expect(harness.state.store.setCanvasNodePositions).not.toHaveBeenCalled();
+  });
+
   it('does not persist viewport while graph query is pending', async () => {
     setCanvasHarnessGraphQueryPending(harness.state, harness.mocks, true);
     await harness.renderProbe();

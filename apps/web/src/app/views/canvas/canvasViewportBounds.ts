@@ -13,3 +13,12 @@ export function outsideFrame(
   const bottom = y + ((node.measured?.height ?? 0) + 44) * zoom;
   return x < 8 * zoom || y < 0 || right > element.clientWidth || bottom > element.clientHeight;
 }
+
+export const MIN_CANVAS_ZOOM = 0.35;
+export const MAX_CANVAS_ZOOM = 2;
+
+export function validCanvasViewport(viewport: Viewport | null | undefined): viewport is Viewport {
+  if (!viewport) return false;
+  const { x, y, zoom } = viewport;
+  return [x, y, zoom].every(Number.isFinite) && zoom >= MIN_CANVAS_ZOOM && zoom <= MAX_CANVAS_ZOOM;
+}

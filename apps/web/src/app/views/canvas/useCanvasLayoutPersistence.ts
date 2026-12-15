@@ -4,6 +4,8 @@ import type { Node, ReactFlowProps } from '@xyflow/react';
 import { useCallback, useEffect, useRef } from 'react';
 import { areCanvasPositionsEqual, type CanvasPosition } from '../../types/canvasPositions';
 
+import { validCanvasViewport } from './canvasViewportBounds';
+
 type CanvasViewport = { x: number; y: number; zoom: number };
 type CanvasNodePositions = Record<string, CanvasPosition>;
 type SaveCanvasNodePositions = (positions: CanvasNodePositions) => void;
@@ -24,6 +26,7 @@ type UseCanvasLayoutPersistenceArgs = {
   hasHydrated: boolean;
   isGraphQueryPending: boolean;
   workspaceLayoutKey: string;
+  viewportLayoutKey?: string | null;
   nodes: readonly Node[];
   persistedViewport: CanvasViewport | null;
   persistedNodePositions: CanvasNodePositions;
@@ -218,7 +221,7 @@ function useCanvasViewportPersistenceHandler({
 }) {
   return useCallback(
     (viewport: CanvasViewport) => {
-      if (!canPersistLayout) {
+      if (!canPersistLayout || !validCanvasViewport(viewport)) {
         return;
       }
 
@@ -236,6 +239,7 @@ export function useCanvasLayoutPersistence({
   hasHydrated,
   isGraphQueryPending,
   workspaceLayoutKey,
+  viewportLayoutKey = workspaceLayoutKey,
   nodes,
   persistedViewport,
   persistedNodePositions,
@@ -252,13 +256,14 @@ export function useCanvasLayoutPersistence({
     setCanvasNodePositions,
   });
   const handleViewportChange = useCanvasViewportPersistenceHandler({
-    canPersistLayout: canPersistViewport,
-    workspaceLayoutKey,
+    canPersistLayout: canPersistViewport && viewportLayoutKey != null,
+    workspaceLayoutKey: viewportLayoutKey ?? workspaceLayoutKey,
     persistedViewport,
     setCanvasViewport,
   });
 
   return {
+    viewport: validCanvasViewport(persistedViewport) ? persistedViewport : null,
     handleNodePositionsSave,
     handleNodeDragStop,
     handleViewportChange,

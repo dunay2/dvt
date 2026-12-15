@@ -32,6 +32,7 @@ function buildCanvasInteractionViewModel(args: CanvasControllerViewModelArgs) {
     onConnect: graphHandlers.onConnect,
     onReconnect: graphHandlers.onReconnect,
     onSetEdgeExecutionGate: graphHandlers.setExecutionGate,
+    viewport: persistence.viewport,
     handleViewportChange: persistence.handleViewportChange,
     handleNodeDragStop: persistence.handleNodeDragStop,
     handleDrop: graphHandlers.handleDrop,

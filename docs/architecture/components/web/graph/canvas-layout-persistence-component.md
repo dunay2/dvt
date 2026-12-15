@@ -54,6 +54,25 @@ Canonical local C&Q catalog:
 - Fowler mailbox:
   [Historical record](https://github.com/dunay2/dvt/blob/2df68680de46b9104282a58fd203a7eef551ca38/buzon/20260504-codex-fowler-canvas-workbench-tabs-and-layout-analysis-and-remediation.md)
 
+## Returning to a Canvas
+
+[Issue #4366](https://github.com/dunay2/dvt/issues/4366) uses `PersistCanvasLayout`
+and `GetCanvasLayout` for the camera. The project layout used to share one
+transform between documents. The camera now belongs to the active Canvas
+within that workspace. Keep existing placement, freeze and list-order keys.
+A legacy workspace-wide camera has no document identity and must not be
+copied into each Canvas. The external dbt file view retains its own root key.
+
+Restore the local zoom and translation together before painting the graph.
+A new document without a valid camera can fit measured cards. A saved view
+may intentionally clip cards. Opening menus, inspectors and split panes
+must not refit that view. Remember settled navigation, including zoom
+controls and explicit Fit. Ignore intermediate frames and block writes
+until hydration and graph readiness. This changes neither permissions nor
+the protected draft revision. The View menu reflects whether the Explorer
+panel is expanded. Opening it from either the collapsed rail or the closed
+state takes one action and preserves the search and graph.
+
 ## Card metric visibility
 
 Source Properties provides an **Appearance** tab for each placed card. Rows and

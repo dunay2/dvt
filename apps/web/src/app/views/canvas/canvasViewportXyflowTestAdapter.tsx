@@ -16,7 +16,15 @@ type MockMiniMapProps = Readonly<{
   onNodeClick?: (event: MouseEvent, node: { id: string }) => void;
 }>;
 
+type ControlsProps = Readonly<{
+  fitViewOptions?: unknown;
+  onZoomIn?: () => void;
+  onZoomOut?: () => void;
+  onFitView?: () => void;
+}>;
+
 const xyflowState = {
+  controls: {} as ControlsProps,
   miniMapNodeColor: null as null | ((node: { data?: unknown }) => string),
   miniMapMaskColor: null as null | string,
   miniMapMaskStrokeColor: null as null | string,
@@ -34,8 +42,9 @@ export function ReactFlow({ children, ...props }: MockReactFlowProps): JSX.Eleme
   return <div data-testid="react-flow">{children}</div>;
 }
 
-export function Controls({ fitViewOptions }: Readonly<{ fitViewOptions?: unknown }>): JSX.Element {
-  xyflowState.controlsFitViewOptions = fitViewOptions ?? null;
+export function Controls(props: ControlsProps): JSX.Element {
+  xyflowState.controls = props;
+  xyflowState.controlsFitViewOptions = props.fitViewOptions ?? null;
   return <div data-testid="controls" />;
 }
 
@@ -79,6 +88,7 @@ export function resetCanvasViewportXyflowTestAdapter(): void {
   xyflowState.miniMapMaskStrokeColor = null;
   xyflowState.miniMapClassName = null;
   xyflowState.miniMapOnNodeClick = null;
+  xyflowState.controls = {};
   xyflowState.controlsFitViewOptions = null;
   xyflowState.lastReactFlowProps = null;
   xyflowState.setViewport.mockReset();

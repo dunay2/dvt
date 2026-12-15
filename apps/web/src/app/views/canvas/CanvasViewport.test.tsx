@@ -439,6 +439,57 @@ describe('CanvasViewport', () => {
     expect(xyflowState.setViewport).toHaveBeenCalledWith({ x: 8, y: 9, zoom: 1 }, { duration: 0 });
   });
 
+  it.each(['onZoomIn', 'onZoomOut', 'onFitView'] as const)(
+    'remembers %s once and ignores later search moves',
+    async (control) => {
+      const viewport = { x: -240, y: 88, zoom: 1.28 };
+      const onViewportChange = vi.fn();
+      const props = { sourceCatalogueCanvasId: 'sales', onViewportChange };
+      await renderViewport(props);
+      const end = xyflowState.lastReactFlowProps?.onMoveEnd as (
+        event: null,
+        value: typeof viewport
+      ) => void;
+      xyflowState.controls[control]?.();
+      end(null, viewport);
+      end(null, { x: 10, y: 15, zoom: 1 });
+      expect(onViewportChange).toHaveBeenCalledExactlyOnceWith(viewport);
+      await renderViewport({ ...props, viewport });
+      xyflowState.setViewport.mockClear();
+      await renderViewport({ ...props, viewport });
+      expect(xyflowState.setViewport).not.toHaveBeenCalled();
+    }
+  );
+
+  it('does not register resize auto-fit for a deliberately clipped document', async () => {
+    const observe = vi.fn();
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe = observe;
+        disconnect = vi.fn();
+      }
+    );
+    try {
+      await renderViewport({
+        sourceCatalogueCanvasId: 'orders',
+        viewport: { x: -480, y: 0, zoom: 1.28 },
+        nodesWithImpact: [
+          {
+            id: 'clipped',
+            data: {},
+            position: { x: 0, y: 0 },
+            measured: { width: 320, height: 140 },
+          },
+        ],
+      });
+      expect(observe).not.toHaveBeenCalledWith(screen.getByTestId('canvas-viewport'));
+      expect(xyflowState.fitView).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('restores a persisted viewport instead of forcing fitView', async () => {
     await renderViewport({
       viewport: { x: 120, y: 48, zoom: 0.68 },
