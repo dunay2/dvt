@@ -5,6 +5,7 @@ import { useContext } from 'react';
 import {
   CanvasNodeMenuAvailable,
   CanvasNodeMenuTrigger,
+  useCanvasNodeHeaderAction,
 } from '../../components/canvas/CanvasNodeMenuTrigger';
 import { ModelIdentitySelect } from '../../components/inspector/ModelIdentitySelect';
 import { canvasNodeEmbeddedControlProps } from '../../components/canvas/canvasNodeInteractionBoundary';
@@ -44,6 +45,7 @@ export function GraphNodeCardHeader({
 }: HeaderProps): ReactElement {
   const language = useApplicationLanguageStore((state) => state.language);
   const { codeLabel, actionsLabel } = resolveGraphNodeCardCopy(language);
+  const action = useCanvasNodeHeaderAction(graphNodeCardLayoutClasses.codeAction);
   const hasMenu = useContext(CanvasNodeMenuAvailable);
   const subtitle = visibleCardSubtitle(cardModel, sourceCardAppearance);
   return (
@@ -70,7 +72,7 @@ export function GraphNodeCardHeader({
           )}
         </div>
       </div>
-      {metrics.length === 0 && onOpenCode == null && !hasMenu ? null : (
+      {metrics.length === 0 && onOpenCode == null && !hasMenu && action == null ? null : (
         <div
           data-slot="graph-node-card-header-rail"
           className={graphNodeCardLayoutClasses.headerActions}
@@ -93,6 +95,7 @@ export function GraphNodeCardHeader({
               <CodeXml size={14} aria-hidden="true" />
             </button>
           )}
+          {action}
           <CanvasNodeMenuTrigger
             label={actionsLabel}
             className={graphNodeCardLayoutClasses.codeAction}

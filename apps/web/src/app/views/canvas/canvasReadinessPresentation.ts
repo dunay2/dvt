@@ -83,7 +83,8 @@ export function resolveCanvasExecutionGraphFailureMessage(
 
 export function presentPlanRunReadiness(
   evaluation: PlanRunReadinessEvaluation,
-  locale?: string
+  locale?: string,
+  review?: PlanRunReadinessReadModel['outputReview']
 ): PlanRunReadinessReadModel {
   const copy = resolveCanvasViewCopy(locale);
   const previewMessage = resolvePreviewReadinessMessage(evaluation.previewState, copy);
@@ -98,6 +99,9 @@ export function presentPlanRunReadiness(
           : resolvePlanRunBlockerMessage(evaluation.primaryBlocker, copy);
   return {
     rail: evaluation.rail,
+    ...(review
+      ? { outputReview: { ...review, confirmed: evaluation.target?.plan.preview?.summary } }
+      : {}),
     status: evaluation.status,
     blockers: evaluation.blockers,
     summary,
@@ -192,5 +196,23 @@ function presentPreviewReadinessDiagnostic(
   return {
     blocker: source.blocker,
     message: message ?? resolvePlanRunBlockerMessage(source.blocker, copy),
+  };
+}
+
+export function describePlanScope(
+  { selected, confirmed }: NonNullable<PlanRunReadinessReadModel['outputReview']>,
+  copy: CanvasViewCopy
+) {
+  if (confirmed) {
+    return {
+      sourceLabel: copy.planPreviewSourceTablesLabel,
+      inputs: confirmed.sourceTables.join(', ') || copy.previewNoSources,
+      targets: confirmed.sinkTables.join(', ') || copy.planPreviewNotReportedValue,
+    };
+  }
+  return {
+    sourceLabel: copy.previewReviewSources,
+    inputs: selected.sources.join(', ') || copy.previewNoSources,
+    targets: selected.target ?? copy.previewPendingTarget,
   };
 }

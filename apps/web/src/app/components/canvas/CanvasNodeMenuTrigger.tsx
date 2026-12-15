@@ -1,9 +1,20 @@
 /** Share one contextual menu between a card's header and its secondary click. */
-import { createContext, useContext, type MouseEvent } from 'react';
+import { createContext, useContext, type MouseEvent, type ReactNode } from 'react';
+import { useNodeId } from '@xyflow/react';
 import { Ellipsis } from 'lucide-react';
 import { canvasNodeEmbeddedControlProps } from './canvasNodeInteractionBoundary';
 
+export const CanvasNodeHeaderAction = createContext<
+  ((id: string, className: string) => ReactNode) | null
+>(null);
+
 export const CanvasNodeMenuAvailable = createContext(false);
+
+export function useCanvasNodeHeaderAction(className: string) {
+  const id = useNodeId();
+  const action = useContext(CanvasNodeHeaderAction);
+  return id ? action?.(id, className) : null;
+}
 
 function openCardMenu(event: MouseEvent<HTMLButtonElement>): void {
   event.stopPropagation();

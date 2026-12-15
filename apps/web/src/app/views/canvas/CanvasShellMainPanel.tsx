@@ -135,7 +135,7 @@ function CanvasShellViewport({
   wrapInspector,
   activityRail,
   externalNodeSurfaceActive,
-  previewDiagnostic,
+  previewReadiness,
 }: Pick<
   CanvasShellMainPanelProps,
   | 'layout'
@@ -151,7 +151,7 @@ function CanvasShellViewport({
   wrapInspector?: (surface: ReactNode) => ReactNode;
   activityRail: CanvasExplorerActivityRail;
   externalNodeSurfaceActive: boolean;
-  previewDiagnostic?: PlanRunReadinessReadModel['diagnostic'];
+  previewReadiness?: PlanRunReadinessReadModel;
 }): JSX.Element {
   const scope = panels.inspectorAuthoring.workspaceScope;
   const canExecuteSql = useAuthorizationStore((state) => state.userPermissions.canExecuteSql);
@@ -170,7 +170,7 @@ function CanvasShellViewport({
       sourceCatalogue={panels.inspectorGraphNodes}
       sourceCatalogueCanvasId={panels.activeCanvasId ?? undefined}
       onInspectNode={graphCommands.onInspectNode}
-      previewDiagnostic={panels.userPermissions.canPlan ? previewDiagnostic : undefined}
+      previewReadiness={panels.userPermissions.canPlan ? previewReadiness : undefined}
       onRemoveEmptyModel={graphCommands.onRemoveEmptyModel}
       inspectorTarget={panels.inspectorTarget}
       catalogueScopeKey={catalogueScopeKey}
@@ -233,7 +233,7 @@ function CanvasShellMainSurface({
   workspaceTask,
   projectFiles,
   modelEntryPending,
-  previewDiagnostic,
+  previewReadiness,
 }: Pick<
   CanvasShellMainPanelProps,
   | 'layout'
@@ -248,7 +248,7 @@ function CanvasShellMainSurface({
 > & {
   wrapInspector: (surface: ReactNode, hidden: boolean) => ReactNode;
   modelEntryPending: boolean;
-  previewDiagnostic?: PlanRunReadinessReadModel['diagnostic'];
+  previewReadiness?: PlanRunReadinessReadModel;
 }): JSX.Element {
   const codeVisible = workspaceTask == null && projectFiles?.active === true;
   const { inspectorInViewport, contextualWorkbench, externalNodeSurfaceActive, hideNodeInspector } =
@@ -266,7 +266,7 @@ function CanvasShellMainSurface({
       projectFiles={projectFiles}
       activityRail={{ codeVisible }}
       externalNodeSurfaceActive={externalNodeSurfaceActive}
-      previewDiagnostic={previewDiagnostic}
+      previewReadiness={previewReadiness}
       wrapInspector={(surface) => wrapInspector(surface, hideNodeInspector || !inspectorInViewport)}
       layout={layout}
       panels={panels}
@@ -341,7 +341,7 @@ export function CanvasShellMainPanel({
       ) : null}
       <CanvasShellMainSurface
         modelEntryPending={modelEntryPending}
-        previewDiagnostic={chromeState.planRunReadiness.diagnostic}
+        previewReadiness={chromeState.planRunReadiness}
         workspaceTask={workspaceTask}
         projectFiles={projectFiles}
         layout={layout}
