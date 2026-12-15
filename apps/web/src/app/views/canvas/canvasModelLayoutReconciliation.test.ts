@@ -21,6 +21,8 @@ import {
   reconcileCanvasModelLayout,
 } from './canvasModelLayoutReconciliation';
 import { buildCanvasRelationalTreeRelation } from './canvasRelationalTreeRelationProjection';
+import { CanvasRelationAnalysisSession } from './canvasRelationAnalysisSession';
+import { projectCanvasStagedDocument } from './canvasStagedOperationDocument';
 import { projectSemanticWorkbenchRelations } from './semanticWorkbenchRelations';
 import {
   CANVAS_RELATIONAL_OUTPUT_POSITION_ID,
@@ -230,7 +232,7 @@ describe('canonical Model layout correspondence', () => {
   });
 });
 
-it('places one CTE definition and both independent reference edges in Canvas', () => {
+function sharedSales(whereClause?: PostgresAstNode): SubstraitDocument {
   const ctequery = {
     SelectStmt: {
       op: 'SETOP_NONE',
@@ -254,11 +256,77 @@ it('places one CTE definition and both independent reference edges in Canvas', (
           ],
         },
         targetList: [{ ResTarget: { val: pgQualifiedColumnRef('a', 'id') } }],
+        ...(whereClause == null ? {} : { whereClause }),
         fromClause: ['a', 'b'].map((alias) => pgRangeVar({ table: 'sales', alias })),
       },
     },
     { inputs: [input] }
   );
+  return document;
+}
+
+it.each([
+  ['a', 'b', 'L.id = R.id'],
+  ['b', 'a', 'R.id = L.id'],
+])('distinguishes %s and %s in both filter views', (left, right, expected) => {
+  const predicate = pgComparison(
+    '=',
+    pgQualifiedColumnRef(left, 'id'),
+    pgQualifiedColumnRef(right, 'id')
+  );
+  const document = sharedSales(predicate);
+  const { index } = deriveSubstraitSchemas(document);
+  const tree = buildCanvasRelationalTreeRelation(
+    { index, digest: document.sidecar.semanticPlanSha256 },
+    document.plan
+  );
+  const filter = layoutCanvasRelationalTree(tree).nodes.find((n) => n.node.operator === 'filter');
+  const graph = projectSemanticWorkbenchRelations(
+    document,
+    index.relations.get(index.rootId)!.relation,
+    'model'
+  );
+  expect(filter?.node.predicateSummary).toBe(expected);
+  expect(graph.nodes.find((n) => n.data.relationKind === 'filter')?.data.expression).toBe(expected);
+});
+
+it('locates the shared Transform and its Read across a switch to an ordinary model', () => {
+  const session = new CanvasRelationAnalysisSession('shared-selection');
+  const shared = sharedSales();
+  try {
+    for (const document of [shared, generate('country'), sharedSales()]) {
+      session.receive(document);
+      const { index } = deriveSubstraitSchemas(document);
+      for (const [id, entry] of index.relations) {
+        expect(session.locate(id, session.revision).relation).toBe(entry.relation);
+      }
+    }
+  } finally {
+    session.dispose();
+  }
+});
+
+it('keeps the shared definition when opening either CTE occurrence or the whole model for editing', () => {
+  const document = sharedSales();
+  const { index } = deriveSubstraitSchemas(document);
+  const references = [...index.relations.values()].filter(
+    (entry) => entry.relation.relType.case === 'reference'
+  );
+  expect(references).toHaveLength(2);
+  for (const { binding, inputs, fields } of references) {
+    const branch = projectCanvasStagedDocument(document, binding.relationId)!;
+    const { index: staged } = deriveSubstraitSchemas(branch);
+    expect(staged.rootId).toBe(binding.relationId);
+    expect(staged.relations.get(staged.rootId)).toMatchObject({ inputs, fields });
+    expect(staged.relations.has(inputs[0]!)).toBe(true);
+  }
+  const whole = projectCanvasStagedDocument(document, index.rootId)!;
+  expect(deriveSubstraitSchemas(whole).index.postorder).toEqual(index.postorder);
+  expect(projectCanvasStagedDocument(document, 'missing')).toBeNull();
+});
+
+it('places one CTE definition and both independent reference edges in Canvas', () => {
+  const document = sharedSales();
   const { index } = deriveSubstraitSchemas(document);
   const root = buildCanvasRelationalTreeRelation(
     { index, digest: document.sidecar.semanticPlanSha256 },
