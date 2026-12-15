@@ -10,6 +10,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useBeforeUnload, useBlocker } from 'react-router';
 
+import { useWorkspaceScopeGuard } from '../../components/shell/WorkspaceScopeGuard';
 import { EntityFailure } from '../../ports/entities';
 import type { WorkspaceScope } from '../../ports/sessionContext';
 import { queryKeys } from '../../queries/queryKeys';
@@ -26,6 +27,7 @@ function useGuard(dirty: boolean, busy: boolean, copy: EntityCopy) {
     if (busy) return false;
     return !dirty || window.confirm(copy.discard);
   }
+  useWorkspaceScopeGuard(canLeave);
   useBlocker(() => !canLeave());
   useBeforeUnload((event) => {
     if (dirty || busy) event.preventDefault();
