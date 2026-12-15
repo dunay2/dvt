@@ -2273,7 +2273,6 @@ units:
       - registerWorkspaceFilesRoutes; registerWorkspaceFileHistoryRoutes
     owns:
       - apps/api/src/entrypoints/http/workspaceFileHistoryRoutes.ts
-      - apps/api/src/entrypoints/http/NativeHistoryAccess.ts
       - apps/api/src/entrypoints/http/workspaceFilesRoutes.ts
       - apps/api/test/entrypoints/http/workspaceFileHistoryRoutes.test.ts
       - apps/api/test/entrypoints/http/workspaceFilesRoutes.test.ts
@@ -2373,7 +2372,6 @@ units:
         apps/api/test/infrastructure/warehouseSourceImport/postgresSourceObjectMetricEvidence.test.ts
       - apps/api/test/infrastructure/warehouseSourceImport/warehouseConnectionProbe.test.fixtures.ts
       - apps/api/test/infrastructure/workspaceFiles/LocalWorkspaceFileHistoryRepository.test.ts
-      - apps/api/test/infrastructure/workspaceFiles/NativeFlowGit.test.ts
       - apps/api/test/infrastructure/workspaceFiles/LocalWorkspaceFileMutationCoordinator.test.ts
       - apps/api/test/infrastructure/workspaceFiles/LocalWorkspaceMetadataFileRepository.test.ts
       - apps/api/test/infrastructure/workspaceFiles/workspaceDirectoryPage.test.ts

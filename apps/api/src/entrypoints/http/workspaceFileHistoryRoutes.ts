@@ -14,10 +14,11 @@ import type { ListWorkspaceFileHistoryUseCase } from '../../application/services
 
 import { HTTP_ERROR_REASON } from './httpErrorReasonCatalog.js';
 import { httpErrorTranslation } from './httpErrorTranslation.js';
-import { authorizeVersion, type GraphAccess } from './NativeHistoryAccess.js';
 import { badRequestIssue } from './routeParseIssue.js';
 import { RUNTIME_ROUTE_PATH } from './runtimeRoutes.constants.js';
 import {
+  authorizeVersion,
+  type GraphAccess,
   type WorkspaceFilesAuthorizationDeps,
   type WorkspaceFilesQuery,
 } from './workspaceFilesRequestScope.js';
