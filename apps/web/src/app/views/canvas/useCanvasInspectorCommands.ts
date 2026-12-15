@@ -6,6 +6,7 @@ import {
   applyCanvasInspectorNodeDraftToSession,
   applyCanvasInspectorNodeDraftWithInputsToSession,
 } from './canvasInspectorAuthoringCommand';
+import { changeCanvasInstanceSource } from './canvasInstanceSourceCommand';
 import { createCanvasInspectorNodeDraft } from './canvasInspectorAuthoringModel';
 import { isCanvasModelIconAllowed, type CanvasModelIconPreference } from './canvasModelIdentity';
 import {
@@ -121,6 +122,23 @@ export function useCanvasInspectorCommands({
         : applyNodeDraft(inspectorNode.id, draft),
     [applyNodeDraft, inspectorNode]
   );
+  const setInstanceSource = useCallback(
+    (
+      nodeId: string,
+      binding: CanonicalNode['instanceSource']
+    ): CanvasInspectorNodeDraftApplyResult =>
+      runDraftSessionCommand((session) => {
+        if (!canEditNode || inspectorNode?.id !== nodeId)
+          return { outcome: 'rejected', reason: 'node_unavailable' } as const;
+        return changeCanvasInstanceSource({
+          session,
+          catalog: canonicalNodesById,
+          nodeId,
+          binding,
+        });
+      }),
+    [canEditNode, inspectorNode, canonicalNodesById, runDraftSessionCommand]
+  );
   const setNodeMaterialization = useCallback(
     (nodeId: string, materialized: string): CanvasInspectorNodeDraftApplyResult =>
       runDraftSessionCommand((currentSession) => {
@@ -168,6 +186,7 @@ export function useCanvasInspectorCommands({
   return {
     applyNodeDraft,
     applyInspectorNodeDraft,
+    setInstanceSource,
     setNodeMaterialization,
     setNodeIcon,
   };

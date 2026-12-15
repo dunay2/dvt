@@ -8,7 +8,7 @@ import type {
   GenericGraphSourceV1,
 } from '@dvt/contracts';
 import { DVT_REJECTIONS, type DvtOperationalRejection } from '@dvt/contracts';
-import { resolveWorkspaceNodeInstances } from '@dvt/contracts';
+import { resolvePostgresWorkspaceNodeInstances } from '@dvt/postgres-projection';
 
 import type { AuthorizedCommandExecutionContext } from '../ports/authContract.js';
 import type { IDbtModelProducerResolver } from '../ports/dbtModelProducer.js';
@@ -61,7 +61,7 @@ export class ResolveAuthorizedDvtPreviewSelectionService {
     let phase: ProjectionPhase = 'model-producers';
     try {
       const externalProducers = await this.deps.modelProducers?.resolve(
-        resolveWorkspaceNodeInstances(input.draft.nodes).filter((node) =>
+        resolvePostgresWorkspaceNodeInstances(input.draft.nodes).filter((node) =>
           input.selectedNodeIds.includes(node.id)
         ),
         context

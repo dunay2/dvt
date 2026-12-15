@@ -127,6 +127,7 @@ export type {
   WorkspaceGraphAuthoringNodeStatus,
 } from './contracts/planner/WorkspaceGraphAuthoringDraft.v1.js';
 export * from './contracts/planner/WorkspaceGraphAuthoringEdgeExecution.v1.js';
+export { isWorkspaceInstanceSourcePair } from './contracts/planner/WorkspaceInstanceSource.v1.js';
 export {
   resolveWorkspaceNodeInstances,
   workspaceNodeDefinitionId,

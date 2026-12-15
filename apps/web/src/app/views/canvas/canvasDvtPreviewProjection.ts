@@ -1,10 +1,10 @@
 /** Owned concern: derive the bounded protected DVT Preview intent from Canvas state. */
+import { resolvePostgresWorkspaceNodeInstances } from '@dvt/postgres-projection';
 import {
   DvtTransformResultTargetV1Schema,
   isWorkspaceGraphAuthoringEdgeEffectivelyExecutable,
   parseExecutionSelection,
   type ExecutionSelection,
-  resolveWorkspaceNodeInstances,
   projectWorkspaceNodeInstanceEdges,
 } from '@dvt/contracts';
 
@@ -120,7 +120,7 @@ function projectProtectedPreviewGraph(
   >,
   workspaceNodeIds: ReadonlySet<string>
 ) {
-  const resolvedNodes = resolveWorkspaceNodeInstances(args.canonicalNodes);
+  const resolvedNodes = resolvePostgresWorkspaceNodeInstances(args.canonicalNodes);
   const contextEdges = projectWorkspaceNodeInstanceEdges(resolvedNodes, args.canonicalEdges);
   const nodes = resolvedNodes.filter((node) => workspaceNodeIds.has(node.id));
   const nodesById = new Map(nodes.map((node) => [node.id, node]));

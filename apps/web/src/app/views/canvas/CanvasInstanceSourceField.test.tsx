@@ -1,0 +1,186 @@
+// @vitest-environment jsdom
+/** Exercise the real source selector, instance command and semantic projection together. */
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { fireEvent, within } from '@testing-library/dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { inspectPostgresInstanceSource } from '@dvt/postgres-projection';
+import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
+import { CanvasInstanceSourceField } from './CanvasInstanceSourceField';
+import { changeCanvasInstanceSource } from './canvasInstanceSourceCommand';
+import { createCanvasNodeInstance } from './canvasNodeInstance';
+import { resolveCanvasDraftNodes } from './canvasDraftNodeCatalog';
+import {
+  outputFixture,
+  sourceNode,
+  projectedModel,
+} from './canvasColumnOutputAuthoring.test-support';
+import type { CanonicalNode } from '../../types/canonical';
+
+const columns = [
+  { name: 'id_tienda', type: 'integer', nullable: false },
+  { name: 'importe', type: 'numeric(12,2)', nullable: false },
+];
+const initial = sourceNode('ventas_gc', columns);
+const model = projectedModel(initial, ['id_tienda', 'importe']);
+const tf = createCanvasNodeInstance(model, new Set(), 'tf');
+const gc = createCanvasNodeInstance(model, new Set(), 'gc');
+const source = sourceNode('ventas_tf', columns);
+const legacy = sourceNode('ventas_legacy', [columns[0]!, { ...columns[1]!, name: 'total' }]);
+const binding = { nodeId: source.id };
+
+function sessionFixture(): {
+  draftSession: ReturnType<typeof outputFixture>['draftSession'];
+  catalog: Map<string, CanonicalNode>;
+} {
+  const nodes = [initial, model, tf, gc, source, legacy];
+  const { draftSession } = outputFixture(initial, model);
+  draftSession.workingSet.visibleNodeIds = nodes.map((n) => n.id);
+  const catalog = new Map(nodes.map((n) => [n.id, n]));
+  return { draftSession, catalog };
+}
+
+describe('Flow source binding', () => {
+  let container: HTMLDivElement;
+  let root: Root;
+  const previous = useApplicationLanguageStore.getState().language;
+  beforeEach(() => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+    useApplicationLanguageStore.setState({ language: 'es' });
+    container = document.createElement('div');
+    document.body.append(container);
+    root = createRoot(container);
+  });
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+    useApplicationLanguageStore.setState({ language: previous });
+    vi.unstubAllGlobals();
+  });
+
+  function setup(canEditNode = true): {
+    get: (id: string) => CanonicalNode;
+    choose: (name: string, value: string) => void;
+  } {
+    const { catalog, draftSession } = sessionFixture();
+    let session = draftSession;
+    function select(
+      nodeId: string,
+      value: CanonicalNode['instanceSource']
+    ): ReturnType<typeof changeCanvasInstanceSource> {
+      const result = changeCanvasInstanceSource({ session, catalog, nodeId, binding: value });
+      if (result.outcome === 'applied') session = result.draftSession;
+      render();
+      return result;
+    }
+    function render(): void {
+      const nodes = resolveCanvasDraftNodes(session, catalog);
+      root.render(
+        <CanvasInstanceSourceField
+          node={nodes.find((n) => n.id === tf.id)!}
+          nodes={nodes}
+          edges={[{ id: 'one', sourceId: initial.id, targetId: model.id, relation: 'lineage' }]}
+          dirty={false}
+          authoring={{ canEditNode, onSetInstanceSource: select, onApplyNodeDraft: vi.fn() }}
+        />
+      );
+    }
+    act(render);
+    return {
+      get: (id: string) => resolveCanvasDraftNodes(session, catalog).find((n) => n.id === id)!,
+      choose: (name: string, value: string) =>
+        act(() => {
+          fireEvent.change(within(container).getByRole('combobox', { name }), {
+            target: { value },
+          });
+        }),
+    };
+  }
+
+  it('isolates a missing field, maps total, restores TF and keeps GC unchanged', () => {
+    const { get, choose } = setup();
+    const label = 'Fuente de esta instancia';
+    choose(label, legacy.id);
+    expect(within(container).getByRole('alert').textContent).toContain('importe');
+    expect(get(tf.id).metadata).toBeUndefined();
+    expect(get(gc.id).metadata).toEqual(model.metadata);
+    choose('importe', 'total');
+    expect(get(tf.id).metadata?.transformAuthoring).toBeDefined();
+    expect(get(tf.id).instanceSource?.columns).toEqual({ importe: 'total' });
+    choose(label, source.id);
+    expect(get(tf.id).instanceSource).toEqual(binding);
+    expect(get(tf.id).metadata).not.toEqual(model.metadata);
+    choose(label, '');
+    expect(get(tf.id).instanceSource).toBeUndefined();
+    expect(get(tf.id).metadata).toEqual(model.metadata);
+    expect(get(gc.id).metadata).toEqual(model.metadata);
+  });
+  it('disables the source control for a reader', () => {
+    setup(false);
+    expect(within(container).getByRole('combobox').matches(':disabled')).toBe(true);
+  });
+});
+
+it('adopts compatible revisions and blocks a newly required field', () => {
+  const { catalog, draftSession } = sessionFixture();
+  const result = changeCanvasInstanceSource({
+    session: draftSession,
+    catalog,
+    nodeId: tf.id,
+    binding,
+  });
+  if (result.outcome !== 'applied') throw new Error('Binding was rejected');
+  const current = result.draftSession;
+  const revision = projectedModel(initial, ['importe']);
+  const active = (): CanonicalNode =>
+    resolveCanvasDraftNodes(current, catalog).find((n) => n.id === tf.id)!;
+  const before = active().metadata;
+  current.localNodeCatalog = { ...current.localNodeCatalog, [model.id]: revision };
+  expect(active().metadata?.transformAuthoring).toBeDefined();
+  expect(active().metadata).not.toEqual(before);
+  const extra = sourceNode(initial.id, [
+    ...columns,
+    { name: 'fecha', type: 'date', nullable: false },
+  ]);
+  const incompatible = projectedModel(extra, ['importe', 'fecha']);
+  current.localNodeCatalog = { ...current.localNodeCatalog, [model.id]: incompatible };
+  expect(active().metadata).toBeUndefined();
+  expect(inspectPostgresInstanceSource(incompatible, source, binding).fields).toContainEqual({
+    name: 'fecha',
+    physical: 'fecha',
+    problem: 'missing',
+  });
+});
+
+it.each([
+  { type: 'integer', nullable: false },
+  { type: 'numeric(12,2)', nullable: true },
+])('requires compatible types and nullability for %o', (change) => {
+  const altered = sourceNode(source.id, [columns[0]!, { ...columns[1]!, ...change }]);
+  expect(inspectPostgresInstanceSource(model, altered, binding).problem).toBe('fields');
+});
+
+it('refuses another connection or a source outside the active Canvas', () => {
+  const { catalog, draftSession: session } = sessionFixture();
+  const input = { catalog, session, nodeId: tf.id, binding };
+  const other = JSON.parse(
+    JSON.stringify(source).replace('warehouse-main', 'another-connection')
+  ) as CanonicalNode;
+  catalog.set(source.id, other);
+  expect(inspectPostgresInstanceSource(model, other, binding).problem).toBe('connection');
+  expect(changeCanvasInstanceSource(input).outcome).toBe('rejected');
+  catalog.set(source.id, source);
+  session.workingSet.visibleNodeIds = session.workingSet.visibleNodeIds.filter(
+    (id) => id !== source.id
+  );
+  expect(changeCanvasInstanceSource(input).outcome).toBe('rejected');
+});
+
+it('blocks two logical fields mapped to one physical column', () => {
+  const review = inspectPostgresInstanceSource(model, source, {
+    ...binding,
+    columns: { importe: 'id_tienda' },
+  });
+  expect(review.fields.at(-1)?.problem).toBe('duplicate');
+  expect(review.metadata).toBeUndefined();
+});

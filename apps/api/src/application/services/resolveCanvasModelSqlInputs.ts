@@ -7,12 +7,12 @@ import {
   isWorkspaceGraphAuthoringEdgeEffectivelyExecutable,
   readDvtInputBindings,
   projectWorkspaceNodeInstanceEdges,
-  resolveWorkspaceNodeInstances,
   type WorkspaceGraphAuthoringDraft,
   type WorkspaceGraphAuthoringEdge,
   type WorkspaceGraphAuthoringNode,
   type ConnectionRef,
 } from '@dvt/contracts';
+import { resolvePostgresWorkspaceNodeInstances } from '@dvt/postgres-projection';
 import type { SubstraitPostgresAstProjection } from '@dvt/postgres-projection';
 import type { ProducerGraph, SubstraitDocument } from '@dvt/substrait-analysis';
 
@@ -38,7 +38,7 @@ function connectedSqlModelInputs(
   connected: WorkspaceGraphAuthoringNode[];
   target: WorkspaceGraphAuthoringNode;
 }> {
-  const nodes = resolveWorkspaceNodeInstances(draft.nodes);
+  const nodes = resolvePostgresWorkspaceNodeInstances(draft.nodes);
   const incoming = projectWorkspaceNodeInstanceEdges(draft.nodes, draft.edges).filter(
     (edge) => edge.targetId === targetId && isWorkspaceGraphAuthoringEdgeEffectivelyExecutable(edge)
   );

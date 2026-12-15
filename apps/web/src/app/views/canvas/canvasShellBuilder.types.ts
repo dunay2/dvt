@@ -48,6 +48,7 @@ export type CanvasShellPanelsBuilderArgs = Readonly<{
     | 'inspectorGraphEdges'
     | 'canEditInspectorNode'
     | 'applyInspectorNodeDraft'
+    | 'setInstanceSource'
     | 'applyNodeDraft'
     | 'activeRunId'
     | 'registeredPlugins'
