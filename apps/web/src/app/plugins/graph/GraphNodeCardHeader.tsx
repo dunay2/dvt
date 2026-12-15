@@ -1,9 +1,8 @@
 /** Render the card title, identity control and header metrics together. */
 import type { ReactElement } from 'react';
 import { CodeXml } from 'lucide-react';
-import { useContext } from 'react';
 import {
-  CanvasNodeMenuAvailable,
+  useCanvasNodeMenuAvailable,
   CanvasNodeMenuTrigger,
   useCanvasNodeHeaderAction,
 } from '../../components/canvas/CanvasNodeMenuTrigger';
@@ -46,7 +45,7 @@ export function GraphNodeCardHeader({
   const language = useApplicationLanguageStore((state) => state.language);
   const { codeLabel, actionsLabel } = resolveGraphNodeCardCopy(language);
   const action = useCanvasNodeHeaderAction(graphNodeCardLayoutClasses.codeAction);
-  const hasMenu = useContext(CanvasNodeMenuAvailable);
+  const hasMenu = useCanvasNodeMenuAvailable();
   const subtitle = visibleCardSubtitle(cardModel, sourceCardAppearance);
   return (
     <div
