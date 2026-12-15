@@ -18,6 +18,8 @@ Owned concern: own shell top-bar and application-menu appearance without route o
 
 .routeHeading {
   display: flex;
+  flex-shrink: 0;
+  max-width: 40%;
   align-items: center;
   min-width: 0;
   gap: calc(var(--spacing) * 2);
@@ -31,6 +33,9 @@ Owned concern: own shell top-bar and application-menu appearance without route o
 }
 
 .routeHeadingTitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   margin: 0;
   font-size: var(--text-body);
   line-height: var(--text-body-line-height);

@@ -23,6 +23,7 @@
 .header [data-slot='run-identity'] {
   min-width: 0;
   flex-wrap: nowrap;
+  flex: 1 1 11rem;
   max-width: 100%;
 }
 .header [data-slot='run-detail-status'] {
@@ -33,6 +34,8 @@
   color: var(--text-muted);
 }
 .header .canvas {
+  display: flex;
+  align-items: center;
   margin-inline-start: auto;
 }
 .workspace {
@@ -103,6 +106,20 @@
   background: var(--surface-app);
   font-size: var(--text-ui);
   padding: calc(var(--spacing) * 3);
+}
+.models {
+  padding: calc(var(--spacing) * 4);
+  font-size: var(--text-body);
+  overflow-wrap: anywhere;
+}
+.models h2 {
+  font-weight: var(--font-weight-semibold);
+}
+.models a {
+  display: inline-block;
+  color: var(--primary);
+  padding-block: calc(var(--spacing) * 2);
+  text-decoration: underline;
 }
 .summary,
 .details {
@@ -240,7 +257,18 @@
   grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
   gap: var(--spacing) calc(var(--spacing) * 4);
 }
+@container run (min-width:40rem) and (max-width:69rem) {
+  .facts {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
 @container run (max-width:40rem) {
+  .facts {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  }
+  .facts dd {
+    font-size: var(--text-ui);
+  }
   .content {
     padding: calc(var(--spacing) * 2);
   }

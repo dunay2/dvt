@@ -179,6 +179,8 @@ describe('RunListStateView', () => {
       ]);
       await act(async () => fireEvent.click(ui.getByRole('link', { name: 'run_a' })));
       expect(router.state.location.pathname).toBe('/runs/run_a');
+      expect(router.state.location.search).toBe('');
+      expect(router.state.location.state).toMatchObject({ runListSearch: search.slice(1) });
       expect(ui.getByText('Selected run detail')).toBeTruthy();
       await act(async () => router.navigate(-1));
       expect(router.state.location.search).toBe(search);

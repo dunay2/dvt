@@ -22,7 +22,8 @@ import { RunProvenancePanels } from './RunProvenancePanels';
 import { RunItineraryCard } from './RunItineraryCard';
 import { RunResultPanel } from './RunResultPanel';
 import { RunExecutedModels } from './RunExecutedModels';
-import { useRunDetailTabPosition } from './runDetailNavigation';
+import { useRunListOrigin } from './runListOrigin';
+import { runModelsHref, useRunDetailTabPosition } from './runDetailNavigation';
 import { useRunStatesCopy } from './runStatesCopy';
 import { formatRunDuration, getRunStatusTone, isKnownRunField } from './runStatesModel';
 import type { RunControlCommandController } from './useRunControlCommands';
@@ -55,7 +56,13 @@ export function RunWorkspaceStateView({
   const { selectedTab, selectTab, canInspectResult, tabBar } = useRunDetailTabPosition(
     snapshot.status
   );
-  if (selectedTab === 'models') return <RunExecutedModels snapshot={snapshot} />;
+  if (selectedTab === 'models')
+    return (
+      <WorkbenchStateFrame title={copy.runsTitle} slotPrefix="runs-state" bodyClassName="p-0">
+        <RunDetailHeader snapshot={snapshot} choosingModel />
+        <RunExecutedModels snapshot={snapshot} />
+      </WorkbenchStateFrame>
+    );
 
   const materializationEvidence = deriveMaterializationEvidence(workspace);
 
@@ -129,14 +136,18 @@ export function RunWorkspaceStateView({
   );
 }
 
-function RunDetailHeader({ snapshot }: Readonly<{ snapshot: RunSnapshot }>) {
+function RunDetailHeader({
+  snapshot,
+  choosingModel,
+}: Readonly<{ snapshot: RunSnapshot; choosingModel?: boolean }>) {
   const { copy } = useRunStatesCopy();
+  const origin = useRunListOrigin();
   return (
     <header className={styles.header}>
       <Button asChild size="sm" variant="ghost">
-        <Link to="/runs">
+        <Link to={origin.href} state={{ returnRunId: snapshot.runId }}>
           <ArrowLeft aria-hidden="true" />
-          {copy.allRunsAction}
+          {origin.state ? copy.backToList : copy.allRunsAction}
         </Link>
       </Button>
       <ChevronRight className={styles.divider} aria-hidden="true" />
@@ -150,12 +161,21 @@ function RunDetailHeader({ snapshot }: Readonly<{ snapshot: RunSnapshot }>) {
         {copy.statusLabels[snapshot.status]}
       </Badge>
       {snapshot.substatus ? <Badge variant="outline">{snapshot.substatus}</Badge> : null}
-      <Button asChild size="sm" variant="ghost" className={styles.canvas}>
-        <Link to={`/canvas?runId=${encodeURIComponent(snapshot.runId)}`}>
-          <LayoutDashboard aria-hidden="true" />
-          {copy.backToCanvasAction}
-        </Link>
-      </Button>
+      <div className={styles.canvas}>
+        {!choosingModel && snapshot.modelSelection?.modelIds.length ? (
+          <Button asChild size="sm" variant="ghost">
+            <Link to={runModelsHref(snapshot.runId)} state={origin.state}>
+              {copy.modelLink}
+            </Link>
+          </Button>
+        ) : null}
+        <Button asChild size="sm" variant="ghost">
+          <Link to={`/canvas?runId=${encodeURIComponent(snapshot.runId)}`}>
+            <LayoutDashboard aria-hidden="true" />
+            {copy.backToCanvasAction}
+          </Link>
+        </Button>
+      </div>
     </header>
   );
 }

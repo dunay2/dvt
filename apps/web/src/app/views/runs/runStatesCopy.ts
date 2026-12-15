@@ -95,6 +95,11 @@ const RUN_STATES_COPY_EN = {
   runItineraryNote: 'Tables in the execution preview',
   backToCanvasAction: 'Back to Canvas',
   allRunsAction: 'All runs',
+  backToList: 'Back to list',
+  changeRun: 'Switch run',
+  collapseRuns: 'Collapse run list',
+  expandRuns: 'Expand run list',
+  filteredRuns: 'Filtered runs',
   planLabel: 'Execution Preview',
   stepsLabel: 'Steps',
   planCounts: (steps: number, nodes: number) =>
@@ -264,6 +269,11 @@ const RUN_STATES_COPY_ES = {
   runItineraryNote: 'Origen y destino según el plan de ejecución',
   backToCanvasAction: 'Volver al canvas',
   allRunsAction: 'Todas las ejecuciones',
+  backToList: 'Volver a la lista',
+  changeRun: 'Cambiar de ejecución',
+  collapseRuns: 'Contraer lista de ejecuciones',
+  expandRuns: 'Mostrar lista de ejecuciones',
+  filteredRuns: 'Lista filtrada',
   planLabel: 'Vista previa de ejecución',
   stepsLabel: 'Pasos',
   planCounts: (steps: number, nodes: number) =>
