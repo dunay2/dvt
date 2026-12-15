@@ -58,11 +58,11 @@ export function useCanvasModelInputCards({
     const count = index.inputsByModelId.size + index.flowSourceConsumers.size;
     if (count === 0 && !referencedInputs?.size) return graph.nodesWithImpact;
     const protectedSources = new Set(importedNodeFocusIds);
-    if (inspectorNode != null) protectedSources.add(inspectorNode.id);
     return projectCanvasModelInputNodes(graph.nodesWithImpact, {
       ...index,
       referencedInputs,
       protectedSources,
+      inspectedId: inspectorNode?.id,
       showLineage,
     });
   }, [

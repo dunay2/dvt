@@ -278,6 +278,25 @@ describe('CanvasViewport', () => {
     }
   );
 
+  it('focuses impact on the original source when a model input is expanded', async () => {
+    const onImpactFocusNodeChange = vi.fn();
+    await renderViewport({ onImpactFocusNodeChange });
+    const card = document.createElement('div');
+    card.className = 'react-flow__node';
+    card.dataset.id = 'model';
+    const input = document.createElement('li');
+    input.dataset.inputId = 'model/lines';
+    input.dataset.sourceId = 'lines';
+    const toggle = document.createElement('button');
+    input.append(toggle);
+    card.append(input);
+    container.querySelector('[data-slot=canvas-viewport-context-surface]')!.append(card);
+    await act(async () => {
+      toggle.focus();
+    });
+    expect(onImpactFocusNodeChange).toHaveBeenLastCalledWith('lines');
+  });
+
   it('shows Flow and a labelled compact toggle before any output is available', async () => {
     await renderViewport({
       sourceCatalogueCanvasId: 'control',
@@ -304,7 +323,10 @@ describe('CanvasViewport', () => {
     expect(screen.getByTestId('canvas-viewport').dataset.overview).toBe('true');
     expect(xyflowState.lastReactFlowProps?.nodes).toMatchObject([
       { id: 'source', hidden: true },
-      { id: 'model', data: { groupedSources: [{ id: 'source', label: 'Orders' }] } },
+      {
+        id: 'model',
+        data: { groupedSources: [{ modelId: 'model', sourceId: 'source', label: 'Orders' }] },
+      },
     ]);
     expect(xyflowState.lastReactFlowProps?.edges).toMatchObject([
       { id: 'dependency', hidden: true },

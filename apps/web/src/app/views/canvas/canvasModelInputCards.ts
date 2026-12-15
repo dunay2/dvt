@@ -1,5 +1,10 @@
 /** Project resolved lineage into Model input cards and compactable Source placements. */
 import { indexFlowSourceMembership } from './canvasFlowSourceMembership';
+import {
+  projectWorkspaceNodeInstanceEdges,
+  workspaceNodeDefinitionId,
+  WorkspaceNodeInstanceError,
+} from '@dvt/contracts';
 import type { Node } from '@xyflow/react';
 import type { CanonicalEdge, CanonicalNode } from '../../types/canonical';
 import type {
@@ -20,15 +25,19 @@ type CardInputProjection = Readonly<{
   flowSourceConsumers: ReadonlyMap<string, ReadonlySet<string>>;
   compactSourceOwner: ReadonlyMap<string, string>;
   protectedSources: ReadonlySet<string>;
+  inspectedId?: string;
   showLineage: boolean;
 }>;
 
 function compactCanvasSource(node: Node, projection: CardInputProjection): Node {
-  if (projection.showLineage || node.selected) return node;
+  if (node.selected) return node;
   if (projection.protectedSources.has(node.id)) return node;
   const flowConsumers = projection.flowSourceConsumers.get(node.id);
   if (!flowConsumers) return node;
-  const compactedIntoModel = projection.compactSourceOwner.get(node.id);
+  const compactedIntoModel =
+    projection.showLineage || projection.inspectedId === node.id
+      ? undefined
+      : projection.compactSourceOwner.get(node.id);
   return { ...node, data: { ...node.data, flowConsumers, compactedIntoModel } };
 }
 
@@ -62,6 +71,23 @@ function inputResource(node: CanonicalNode): GraphNodeInputResource {
   };
 }
 
+// During a document transition the visible subset may not contain the definition yet.
+function effectiveInputs(
+  nodes: ReadonlyMap<string, CanonicalNode>,
+  edges: readonly CanonicalEdge[]
+): readonly CanonicalEdge[] {
+  const ready = [...nodes.values()].filter((node) => {
+    const id = workspaceNodeDefinitionId(node);
+    return id == null || nodes.has(id);
+  });
+  try {
+    return projectWorkspaceNodeInstanceEdges(ready, edges);
+  } catch (error) {
+    if (error instanceof WorkspaceNodeInstanceError) return edges;
+    throw error;
+  }
+}
+
 export function indexCanvasModelInputCards(
   nodes: readonly CanonicalNode[],
   edges: readonly CanonicalEdge[]
@@ -81,6 +107,6 @@ export function indexCanvasModelInputCards(
     inputsByModelId: new Map(
       [...filesById.keys()].map((id) => [id, [...(inputsByModelId.get(id)?.values() ?? [])]])
     ),
-    ...indexFlowSourceMembership(nodesById, edges, filesById),
+    ...indexFlowSourceMembership(nodesById, effectiveInputs(nodesById, edges), filesById),
   };
 }

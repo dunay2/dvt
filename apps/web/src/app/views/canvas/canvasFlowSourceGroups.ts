@@ -1,12 +1,17 @@
 /** Fold complete visible Flow groups without changing the saved graph. */
+import { placeUnanchoredCanvasCards } from './canvasRelationalUnplacedCards';
 import type { Node, Edge } from '@xyflow/react';
 import type { GroupedSource } from '../../plugins/graph/graphNodeColumnContracts';
 import type { DbtNodeData } from '../../components/canvas/DbtNodeComponent';
 
-function sourceRow(source: Node, consumers: number): GroupedSource {
-  const { name, onInspectNode } = source.data as DbtNodeData;
+function sourceInstance(source: Node, modelId: string, consumers: number): GroupedSource {
+  const { name, columns, onInspectNode } = source.data as DbtNodeData;
   return {
-    id: source.id,
+    id: JSON.stringify([modelId, source.id]),
+    modelId,
+    sourceId: source.id,
+    kind: 'dvt:source',
+    columns: columns ?? [],
     label: name,
     consumers,
     inspect: onInspectNode ? () => onInspectNode(source.id) : undefined,
@@ -24,10 +29,9 @@ function visibleGroups(nodes: Node[], edges: Edge[]) {
     if (!visible.has(node.id)) continue;
     if (![...targets].every((id) => visible.has(id))) continue;
     hidden.add(node.id);
-    const row = sourceRow(node, targets.size);
     for (const id of targets) {
       const rows = inputs.get(id) ?? [];
-      rows.push(row);
+      rows.push(sourceInstance(node, id, targets.size));
       inputs.set(id, rows);
     }
   }
@@ -82,4 +86,23 @@ export function projectCanvasCompactedSources(
     const groupedSources = inputs.get(node.id);
     return groupedSources ? { ...node, data: { ...node.data, groupedSources } } : node;
   });
+}
+
+/** Reflow only grouped cards against measured neighbours, preserving the saved coordinates. */
+export function spaceFlowInputCards(nodes: Node[]): Node[] {
+  if (!nodes.some((node) => node.data.groupedSources)) return nodes;
+  const cards = nodes
+    .flatMap((node) => {
+      const { width, height } = node.measured ?? {};
+      if (node.hidden || !width || !height) return [];
+      return [{ node, ...node.position, width, height }];
+    })
+    .sort((a, b) => a.y - b.y);
+  const fixed = new Set(cards.filter((card) => !card.node.data.groupedSources));
+  placeUnanchoredCanvasCards(cards, fixed);
+  const moved = new Map<string, Node>();
+  for (const { node, x, y } of cards) {
+    if (y !== node.position.y) moved.set(node.id, { ...node, position: { x, y } });
+  }
+  return moved.size ? nodes.map((node) => moved.get(node.id) ?? node) : nodes;
 }
