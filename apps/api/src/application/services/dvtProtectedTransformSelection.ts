@@ -2,13 +2,13 @@
 import {
   DVT_SINK_NODE_KINDS,
   WorkspaceGraphAuthoringDraftSchema,
-  resolveWorkspaceNodeInstances,
   readWorkspaceDbtModelReference,
   DvtTransformAuthoringAuthorityV1Schema,
   hasIncompleteDvtRelationalAuthoring,
   isSourceFreeDvtSubstraitDocumentV1,
   type WorkspaceGraphAuthoringDraft,
 } from '@dvt/contracts';
+import { resolvePostgresWorkspaceNodeInstances } from '@dvt/postgres-projection';
 
 import { requireDvtSelectionEdges } from './dvtProtectedSelectionEdges.js';
 
@@ -78,7 +78,7 @@ export function selectProtectedDvtTransforms(
 ): ProtectedTransformSelection {
   const draft = WorkspaceGraphAuthoringDraftSchema.parse(input.draft);
   const nodes = selectExact(
-    resolveWorkspaceNodeInstances(draft.nodes),
+    resolvePostgresWorkspaceNodeInstances(draft.nodes),
     input.selectedNodeIds,
     'node'
   );

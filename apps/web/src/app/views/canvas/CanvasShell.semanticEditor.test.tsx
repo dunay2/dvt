@@ -41,6 +41,7 @@ function modelPanels(
       canEditInspectorNode: false,
       applyNodeDraft: onApplyNodeDraft,
       applyInspectorNodeDraft: vi.fn(),
+      setInstanceSource: vi.fn(),
       activeRunId: defaults.panels.activeRunId,
       registeredPlugins: new Set(defaults.panels.registeredPlugins),
       runtimeCapabilities: undefined,

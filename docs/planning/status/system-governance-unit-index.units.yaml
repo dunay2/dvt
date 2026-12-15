@@ -1242,6 +1242,7 @@ units:
       - apps/api/test/application/services/dvtLiteralModelPreview.test.ts
       - apps/api/test/integration/worksheetCanvasLiteralModel.integration.test.ts
       - apps/api/test/integration/worksheetSelfJoinPublication.integration.test.ts
+      - apps/api/test/integration/dvtInstancePublication.integration.test.ts
     excludes:
       - apps/web/**
       - apps/api/src/infrastructure/**
@@ -10928,4 +10929,4 @@ units:
     governance:
       - https://github.com/dunay2/dvt/issues/3951#issuecomment-7138257485
       - docs/runbooks/temporal-worker-dbt-plugin-runtime-20260414.md
-projectionSha256: 8e6e67ca0ebf93bb597cdd25317f64878b5c834eae730d1631608841d06b6ccd
+projectionSha256: 1e003a373d58b07df1b6d25daa520ab6af8f82e044f626fd94d957ae03e4c66b

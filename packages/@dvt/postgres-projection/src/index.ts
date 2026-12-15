@@ -221,3 +221,8 @@ export {
 } from './relationalSql/project.js';
 export { projectSubstraitProducerGraph } from './relationalSql/producerGraph.js';
 export { inspectPostgresFieldType } from './postgresFieldPresentation.js';
+
+export {
+  inspectPostgresInstanceSource,
+  resolvePostgresWorkspaceNodeInstances,
+} from './postgresInstanceSource.js';

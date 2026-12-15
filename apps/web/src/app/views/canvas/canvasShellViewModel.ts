@@ -113,6 +113,7 @@ export function buildCanvasShellViewModel(args: CanvasShellViewModelArgs) {
     frozenNodeIds: store.frozenNodeIds,
     canEditInspectorNode: canEditPresentedInspectorNode(args),
     applyInspectorNodeDraft: args.inspectorCommands.applyInspectorNodeDraft,
+    setInstanceSource: args.inspectorCommands.setInstanceSource,
     applyNodeDraft: args.inspectorCommands.applyNodeDraft,
   };
 }

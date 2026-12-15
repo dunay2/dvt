@@ -4,13 +4,13 @@ import {
   WORKSPACE_GRAPH_DRAFT_ACTIVE_SCHEMA_VERSION,
   WorkspaceGraphAuthoringDraftSchema,
   readWorkspaceDbtModelReference,
-  resolveWorkspaceNodeInstances,
   type ModelSqlDiagnostic,
   type ModelSqlTarget,
   type WorkspaceGraphAuthoringDraft,
 } from '@dvt/contracts';
 import { jcsCanonicalize, sha256HexUtf8 } from '@dvt/crypto';
 import {
+  resolvePostgresWorkspaceNodeInstances,
   DvtSubstraitPostgresProjectionError,
   projectModelSqlSource,
 } from '@dvt/postgres-projection';
@@ -61,7 +61,9 @@ function unavailable(): never {
 }
 
 function nativeTarget(draft: WorkspaceGraphAuthoringDraft, id: string): string {
-  const node = resolveWorkspaceNodeInstances(draft.nodes).find((candidate) => candidate.id === id);
+  const node = resolvePostgresWorkspaceNodeInstances(draft.nodes).find(
+    (candidate) => candidate.id === id
+  );
   if (!node) return unavailable();
   if (node.pluginId !== 'dvt' || node.role !== 'transform') return unavailable();
   if (!['transform', 'dvt:transform'].includes(node.kind) || readWorkspaceDbtModelReference(node))
