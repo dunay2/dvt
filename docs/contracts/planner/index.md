@@ -84,6 +84,7 @@ ExecutionPlan and planner-related schemas and admission contracts.
 - `packages/@dvt/contracts/src/contracts/planner/WorkspaceGraphCardLayout.v1.ts`
 - `packages/@dvt/contracts/src/contracts/planner/WorkspaceGraphDraft.v1.ts`
 - `packages/@dvt/contracts/src/contracts/planner/WorkspaceGraphDvtNodeFieldPolicy.v1.ts`
+- `packages/@dvt/contracts/src/contracts/planner/WorkspaceInstancePublication.v1.ts`
 - `packages/@dvt/contracts/src/contracts/planner/WorkspaceInstanceSource.v1.ts`
 - `packages/@dvt/contracts/src/contracts/planner/WorkspaceNodeInstance.v1.ts`
 - `packages/@dvt/contracts/src/contracts/planner/WorkspaceNodeInstanceReference.v1.ts`
