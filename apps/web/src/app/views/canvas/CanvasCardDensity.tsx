@@ -3,8 +3,10 @@ import { Button } from '../../components/ui/button';
 import { FoldVertical } from 'lucide-react';
 import styles from './CanvasViewportSurfaceView.module.css';
 import { useCanvasDisclosure } from './useCanvasDisclosure';
-import { useState } from 'react';
+import { useState, useCallback } from 'react';
 import type { CanvasViewCopy } from './canvasCopy.types';
+
+import type { SourceDisplay } from './canvasFlowSourceGroups';
 
 const overviewZoom = 0.7;
 
@@ -14,10 +16,24 @@ export function useCanvasCardDensity(canvasId: string | undefined, initialZoom =
   const manual = useCanvasDisclosure(canvasId == null ? undefined : 'canvas:' + canvasId);
   const automatic = zoom.value < overviewZoom;
   const compact = manual.compact ?? automatic;
+  const { compact: files, setCompact: setFiles } = useCanvasDisclosure(
+    canvasId == null ? undefined : 'dbt-sources:' + canvasId
+  );
+  const toggleFileSources = useCallback(
+    () => setFiles(files === false ? null : false),
+    [files, setFiles]
+  );
+  const expanded = files === false ? 'expanded' : 'default';
+  const sourceDisplay: SourceDisplay = compact ? 'group' : expanded;
   return {
+    sourceDisplay,
+    toggleFileSources,
     compact,
     onZoom: (value: number) => setZoom({ canvasId, value }),
-    toggle: () => manual.setCompact(compact === automatic ? !compact : null),
+    toggle: () => {
+      if (compact) setFiles(false);
+      manual.setCompact(compact === automatic ? !compact : null);
+    },
   };
 }
 

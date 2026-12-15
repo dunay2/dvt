@@ -1,5 +1,6 @@
-/** Project resolved dbt lineage into Model input cards and compactable Source placements. */
-import type { Edge, Node } from '@xyflow/react';
+/** Project resolved lineage into Model input cards and compactable Source placements. */
+import { indexFlowSourceMembership } from './canvasFlowSourceMembership';
+import type { Node } from '@xyflow/react';
 import type { CanonicalEdge, CanonicalNode } from '../../types/canonical';
 import type {
   GraphNodeInputResource,
@@ -16,24 +17,26 @@ function isFileDbtModel(node: CanonicalNode): boolean {
 type CardInputProjection = Readonly<{
   inputsByModelId: ReadonlyMap<string, readonly GraphNodeInputResource[]>;
   referencedInputs?: ReadonlyMap<string, readonly GraphNodeInputResource[]>;
+  flowSourceConsumers: ReadonlyMap<string, ReadonlySet<string>>;
   compactSourceOwner: ReadonlyMap<string, string>;
   protectedSources: ReadonlySet<string>;
-  compaction: GraphNodeInputResourceView['compaction'];
+  showLineage: boolean;
 }>;
 
 function compactCanvasSource(node: Node, projection: CardInputProjection): Node {
-  if (projection.compaction?.active !== true || node.selected === true) return node;
+  if (projection.showLineage || node.selected) return node;
   if (projection.protectedSources.has(node.id)) return node;
-  const owner = projection.compactSourceOwner.get(node.id);
-  if (owner == null) return node;
-  return { ...node, data: { ...node.data, compactedIntoModel: owner } };
+  const flowConsumers = projection.flowSourceConsumers.get(node.id);
+  if (!flowConsumers) return node;
+  const compactedIntoModel = projection.compactSourceOwner.get(node.id);
+  return { ...node, data: { ...node.data, flowConsumers, compactedIntoModel } };
 }
 
 export function projectCanvasModelInputNodes(
   nodes: Node[],
   projection: CardInputProjection
 ): Node[] {
-  const { inputsByModelId, referencedInputs, compactSourceOwner, compaction } = projection;
+  const { inputsByModelId, referencedInputs, compactSourceOwner, showLineage } = projection;
   const owners = new Set(compactSourceOwner.values());
   return nodes.map((node) => {
     const data = node.data as DbtNodeData;
@@ -41,11 +44,9 @@ export function projectCanvasModelInputNodes(
     const definitionId = typeof uniqueId === 'string' ? uniqueId : node.id;
     const resources = inputsByModelId.get(definitionId) ?? referencedInputs?.get(node.id);
     if (resources != null) {
-      const inputResources: GraphNodeInputResourceView = {
-        resources,
-        compaction: owners.has(node.id) ? compaction : undefined,
-      };
-      return { ...node, data: { ...data, showColumns: true, inputResources } };
+      const inputResources: GraphNodeInputResourceView = { resources };
+      const canCompactSources = !showLineage && owners.has(node.id);
+      return { ...node, data: { ...data, showColumns: true, inputResources, canCompactSources } };
     }
     return compactCanvasSource(node, projection);
   });
@@ -68,39 +69,18 @@ export function indexCanvasModelInputCards(
   const nodesById = new Map(nodes.map((node) => [node.id, node]));
   const filesById = new Map(nodes.filter(isFileDbtModel).map((node) => [node.id, node]));
   const inputsByModelId = new Map<string, Map<string, GraphNodeInputResource>>();
-  const sourceDegree = new Map<string, number>();
-  const sourceDestinations = new Map<string, string>();
   for (const { sourceId, targetId, relation } of edges) {
-    sourceDegree.set(sourceId, (sourceDegree.get(sourceId) ?? 0) + 1);
-    sourceDegree.set(targetId, (sourceDegree.get(targetId) ?? 0) + 1);
     if (relation !== 'lineage' || !filesById.has(targetId)) continue;
     const source = nodesById.get(sourceId);
     if (source == null) continue;
     const inputs = inputsByModelId.get(targetId) ?? new Map<string, GraphNodeInputResource>();
     if (!inputs.has(sourceId)) inputs.set(sourceId, inputResource(source));
     inputsByModelId.set(targetId, inputs);
-    if (source.role === 'input') sourceDestinations.set(sourceId, targetId);
   }
   return {
     inputsByModelId: new Map(
       [...filesById.keys()].map((id) => [id, [...(inputsByModelId.get(id)?.values() ?? [])]])
     ),
-    compactSourceOwner: new Map(
-      [...sourceDestinations].filter(([sourceId]) => sourceDegree.get(sourceId) === 1)
-    ),
-  };
-}
-
-export function projectCanvasCompactedSources(graph: Readonly<{ nodes: Node[]; edges: Edge[] }>): {
-  nodes: Node[];
-  edges: Edge[];
-} {
-  const hidden = new Set(
-    graph.nodes.filter((node) => node.data.compactedIntoModel != null).map((node) => node.id)
-  );
-  if (hidden.size === 0) return graph;
-  return {
-    nodes: graph.nodes.map((node) => (hidden.has(node.id) ? { ...node, hidden: true } : node)),
-    edges: graph.edges.map((edge) => (hidden.has(edge.source) ? { ...edge, hidden: true } : edge)),
+    ...indexFlowSourceMembership(nodesById, edges, filesById),
   };
 }

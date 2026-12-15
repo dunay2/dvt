@@ -1,6 +1,13 @@
 /** Owned concern: apply imperative React Flow viewport effects for the Canvas viewport. */
 import { useReactFlow, type Node, type ReactFlowProps } from '@xyflow/react';
-import { useEffect, useLayoutEffect, useRef, type CSSProperties, type RefObject } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  type CSSProperties,
+  type RefObject,
+} from 'react';
 
 import { outsideFrame } from './canvasViewportBounds';
 import { applyCanvasViewportStyle } from './canvasViewportStyle';
@@ -23,15 +30,16 @@ type DocumentFrame = Readonly<{
 
 type Movement = 'automatic' | 'control' | 'manual';
 
-/** Fit a document only once all its cards have dimensions. Never follow an edit or manual pan. */
+/** Fit a document only once all visible cards have dimensions. Never follow an edit or manual pan. */
 export function useCanvasDocumentFraming({
   canvasId,
   viewport,
-  nodes,
+  nodes: placements,
   viewportRef,
   onViewportChange,
 }: DocumentFrame) {
   const { fitView } = useReactFlow();
+  const nodes = useMemo(() => placements.filter((node) => !node.hidden), [placements]);
   const frame = useRef({ canvasId, fitted: false });
   const movement = useRef<Movement>('automatic');
   useLayoutEffect(() => {
@@ -83,16 +91,19 @@ function useRestoreVisibleCards({
   fitView: ReturnType<typeof useReactFlow>['fitView'];
 }>) {
   const { getViewport } = useReactFlow();
-  const lastSize = useRef<string>();
+  const lastFrame = useRef<{ size: string; grouped: boolean }>();
   useEffect(() => {
     const element = viewportRef.current;
     if (viewport || !element || !cardsMeasured(nodes)) return;
     const recover = () => {
       if (movement.current !== 'automatic' || !hasArea(element)) return;
       const size = `${element.clientWidth}/${element.clientHeight}`;
-      const changed = lastSize.current != null && lastSize.current !== size;
-      lastSize.current = size;
-      if (!changed) return;
+      const grouped = nodes.some((node) => node.data.groupedSources != null);
+      const previous = lastFrame.current;
+      lastFrame.current = { size, grouped };
+      if (!previous) return;
+      const revealingSources = previous.grouped && !grouped;
+      if (previous.size === size && !revealingSources) return;
       const current = getViewport();
       if (nodes.some((node) => outsideFrame(node, current, element)))
         void fitView(CANVAS_FIT_VIEW_OPTIONS);

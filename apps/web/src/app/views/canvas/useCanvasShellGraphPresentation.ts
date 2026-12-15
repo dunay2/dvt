@@ -67,7 +67,6 @@ export function useCanvasShellGraphPresentation({
   const nodesWithInputCards = useCanvasModelInputCards({
     graph,
     panels,
-    ownerKey: filePlacementLayoutKey ?? panels.activeCanvasId,
     showLineage,
     projectRoot,
   });

@@ -16,7 +16,7 @@ import {
   type AriaLabelConfig,
 } from '@xyflow/react';
 import type { DragEventHandler, RefObject } from 'react';
-import { CanvasCardDensityControl, useCanvasCardDensity } from './CanvasCardDensity';
+import { CanvasCardDensityControl, type useCanvasCardDensity } from './CanvasCardDensity';
 import { CanvasPreviewOutputChoices } from './CanvasPreviewOutputChoices';
 import type { PlanRunReadinessReadModel } from './canvasPlanReadiness';
 import { Button } from '../../components/ui/button';
@@ -58,7 +58,7 @@ const CANVAS_EDGE_TYPES = {
 
 type CanvasViewportSurfaceViewProps = Readonly<{
   canvasId?: string;
-  densityScope?: string;
+  density: ReturnType<typeof useCanvasCardDensity>;
   inspectOutput?: () => void;
   previewReadiness?: PlanRunReadinessReadModel;
   onFocusOutput?: (id: string) => void;
@@ -127,6 +127,7 @@ function resolveMiniMapNodeColor(node: { data?: unknown }): string {
 
 type CanvasReactFlowSurfaceProps = Omit<
   CanvasViewportSurfaceViewProps,
+  | 'density'
   | 'resolvedCanvasPalette'
   | 'contextMenuLabel'
   | 'nodeHealthPopoverModel'
@@ -315,14 +316,9 @@ export function CanvasViewportSurfaceView({
   previewReadiness,
   onFocusOutput,
   copy,
+  density,
   ...reactFlowSurfaceProps
 }: CanvasViewportSurfaceViewProps): JSX.Element {
-  const density = useCanvasCardDensity(
-    reactFlowSurfaceProps.canvasId == null
-      ? undefined
-      : JSON.stringify([reactFlowSurfaceProps.densityScope, reactFlowSurfaceProps.canvasId]),
-    reactFlowSurfaceProps.viewport?.zoom
-  );
   const overview = density.compact;
   return (
     <CanvasContextMenuView

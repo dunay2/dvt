@@ -31,7 +31,8 @@ import type {
 } from '../../stores/canvasInspectorTarget';
 import { projectCanvasGraphFilterPresentation } from './canvasGraphFilterPresentation';
 import { projectCanvasGraphSearchPresentation } from './canvasGraphSearchPresentation';
-import { projectCanvasCompactedSources } from './canvasModelInputCards';
+import { projectCanvasCompactedSources } from './canvasFlowSourceGroups';
+import { useCanvasCardDensity } from './CanvasCardDensity';
 import {
   createCanvasNodeContextSurfaceState,
   reduceCanvasNodeContextSurface,
@@ -390,6 +391,12 @@ function CanvasViewportWithPresenter({
   );
   const graphSearchController = useCanvasGraphSearchController({ nodes: graphSearchNodes });
 
+  const density = useCanvasCardDensity(
+    props.sourceCatalogueCanvasId == null
+      ? undefined
+      : JSON.stringify([props.catalogueScopeKey, props.sourceCatalogueCanvasId]),
+    props.viewport?.zoom
+  );
   const graphSearchPresentation = useMemo(
     function graphSearchPresentationCallback() {
       const presentation = projectCanvasGraphSearchPresentation({
@@ -401,10 +408,16 @@ function CanvasViewportWithPresenter({
       });
       return graphSearchController.model.status === 'idle' &&
         graphFilterController.result.status === 'idle'
-        ? projectCanvasCompactedSources(presentation)
+        ? projectCanvasCompactedSources(
+            presentation,
+            density.sourceDisplay,
+            density.toggleFileSources
+          )
         : presentation;
     },
     [
+      density.sourceDisplay,
+      density.toggleFileSources,
       graphSearchController.matchingNodeIds,
       graphSearchController.model.activeNodeId,
       graphSearchController.model.status,
@@ -527,7 +540,7 @@ function CanvasViewportWithPresenter({
     <CanvasViewportSurfaceView
       key={JSON.stringify([props.catalogueScopeKey, props.canMoveNodes ?? props.canEditEdges])}
       canvasId={props.sourceCatalogueCanvasId}
-      densityScope={props.catalogueScopeKey}
+      density={density}
       viewportRef={viewportRef}
       resolvedCanvasPalette={resolvedCanvasPalette}
       canEditEdges={props.canEditEdges}
