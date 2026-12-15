@@ -1,5 +1,5 @@
 /** A scoped worksheet may explicitly open, save and version one operation SQL file. */
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { sha256HexUtf8 } from '@dvt/crypto';
 import { FolderOpen } from 'lucide-react';
@@ -17,7 +17,6 @@ import type { WorkspaceScope } from '../../ports/sessionContext';
 import { queryKeys } from '../../queries/queryKeys';
 import { useWorkspaceFileTreeQuery } from '../../queries/workspaceQueries';
 import {
-  useSessionContext,
   useWorkspaceFileContentCommandPort,
   useWorkspaceFilesQueryPort,
 } from '../../services/AppServicesContext';
@@ -25,7 +24,7 @@ import { useApplicationLanguageStore } from '../../stores/applicationLanguageSto
 import { CodeFileVersionHistory } from './CodeFileVersionHistory';
 import { resolveCodeViewCopy } from './codeViewCopy';
 import { flattenCodeWorkspaceFiles } from './codeViewFileSelection';
-import { resolveCodeFileCreationFailure } from './codeWorkbenchErrorModel';
+import { useScopedFileOperation } from './useScopedFileOperation';
 import {
   readWorksheetFile,
   saveWorksheetFile,
@@ -37,44 +36,14 @@ import styles from './SqlWorksheetFiles.module.css';
 
 type Props = Readonly<{ scope: WorkspaceScope; sql: string; onSqlChange: (value: string) => void }>;
 
-function useScopedFileOperation(scope: WorkspaceScope) {
-  const session = useSessionContext();
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<
-    'changed' | 'conflict' | 'committed' | 'forbidden' | 'unavailable'
-  >();
-  const pending = useRef(false);
-  const mounted = useRef(false);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
-  const current = () => mounted.current && session.getWorkspaceScopeSnapshot() === scope;
-  async function perform(action: () => Promise<void>) {
-    if (pending.current || !current()) return;
-    pending.current = true;
-    setBusy(true);
-    setMessage(undefined);
-    try {
-      await action();
-    } catch (error) {
-      if (current()) setMessage(resolveCodeFileCreationFailure(error));
-    } finally {
-      pending.current = false;
-      if (current()) setBusy(false);
-    }
-  }
-  return { perform, current, busy, message, setMessage };
-}
-
 function useWorksheetFileSession({ scope, sql, onSqlChange }: Props) {
   const reader = useWorkspaceFilesQueryPort();
   const writer = useWorkspaceFileContentCommandPort();
   const cache = useQueryClient();
   const [file, setFile] = useState<WorksheetRevision>();
-  const { perform, current, busy, message, setMessage } = useScopedFileOperation(scope);
+  const { perform, current, busy, message, setMessage } = useScopedFileOperation<
+    'changed' | 'committed'
+  >(scope);
   const currentText = useRef(sql);
   currentText.current = sql;
   const open = (path: string) =>

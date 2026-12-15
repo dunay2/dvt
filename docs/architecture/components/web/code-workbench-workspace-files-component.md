@@ -271,12 +271,24 @@ flowchart LR
   CAS --> Sync
 ```
 
-| Rail                                   | Owner and domain object                              | Application port and adapter                                                               | Admission and negative evidence                                                                                                                                       |
-| -------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GetWorkspaceFileHistory` query        | Workspace Version Control, file history projection   | `IWorkspaceFileHistoryRepository`, protected `GET /workspace/file-history/:path`           | `workspaceFilesView` on the exact workspace and canonical file path. Missing repository returns empty, while invalid cursor or unavailable Git rejects.               |
-| `GetWorkspaceFileVersionContent` query | Workspace Version Control, immutable file revision   | `IWorkspaceFileHistoryRepository`, protected `GET /workspace/file-history/:path/:revision` | Same read scope. Invalid SHA, a commit outside the selected file history, or a different scope rejects.                                                               |
-| `CommitWorkspaceFileVersion` command   | Workspace Version Control, scoped Git file reference | `IWorkspaceFileVersionCommandPort`, protected `POST /workspace/file-history/:path`         | `workspaceFilesSave` on the exact workspace, published operation SQL, and required synchronized SHA. Stale digest, scope mismatch, or conflicting ref update rejects. |
-| `SaveWorkspaceFileContent` command     | Workspace Files, working-tree content                | Existing file command and protected `POST /workspace/files/:path`                          | Restoration uses existing scope, CAS and editability. A stale working copy or retired editor cannot overwrite another file.                                           |
+| Rail                                   | Owner and domain object                              | Application port and adapter                                                               | Admission and negative evidence                                                                                                                                                            |
+| -------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GetWorkspaceFileHistory` query        | Workspace Version Control, file history projection   | `IWorkspaceFileHistoryRepository`, protected `GET /workspace/file-history/:path`           | `workspaceFilesView` on the exact workspace and canonical file path. Missing repository returns empty, while invalid cursor or unavailable Git rejects.                                    |
+| `GetWorkspaceFileVersionContent` query | Workspace Version Control, immutable file revision   | `IWorkspaceFileHistoryRepository`, protected `GET /workspace/file-history/:path/:revision` | Same read scope. Invalid SHA, a commit outside the selected file history, or a different scope rejects.                                                                                    |
+| `CommitWorkspaceFileVersion` command   | Workspace Version Control, scoped Git file reference | `IWorkspaceFileVersionCommandPort`, protected `POST /workspace/file-history/:path`         | `workspaceFilesSave` on the exact workspace, published operation SQL or a named Flow view, and required synchronized SHA. Stale digest, scope mismatch, or conflicting ref update rejects. |
+| `SaveWorkspaceFileContent` command     | Workspace Files, working-tree content                | Existing file command and protected `POST /workspace/files/:path`                          | Restoration uses existing scope, CAS and editability. A stale working copy or retired editor cannot overwrite another file.                                                                |
+
+### Named Flow view files
+
+`views/<name>.flow.json` is an additional flat versionable workspace path.
+`ListWorkspaceFiles` and `GetWorkspaceFileContent` use the existing scoped
+file query port. `SaveWorkspaceFileContent` uses absence on creation and
+the last observed content digest on update via the existing command port.
+The version command above accepts the same restricted filename in this
+directory only. Neither arbitrary JSON nor nested paths become versionable.
+The Flow reader validates the versioned payload before applying it.
+Test duplicate names, concurrent changes, invalid paths, wrong projects,
+unreachable revisions and a failure after the working copy was saved.
 
 ## Public API
 

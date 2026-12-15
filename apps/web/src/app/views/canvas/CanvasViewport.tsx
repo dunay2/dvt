@@ -39,6 +39,7 @@ import {
 } from './canvasNodeContextSurfaceModel';
 import { CanvasViewportSurfaceView } from './CanvasViewportSurfaceView';
 import { resolveCanvasKeyboardAction } from './canvasViewportInteraction';
+import { FlowViewDensityContext } from './flowViews/FlowViewProject';
 import { CanvasGraphExplorer } from './explorer/CanvasGraphExplorer';
 import type {
   CanvasExplorerActivityRail,
@@ -579,28 +580,30 @@ function CanvasViewportWithPresenter({
     />
   );
   return (
-    <CanvasGraphExplorer
-      workspaceTask={props.workspaceTask}
-      projectFiles={props.projectFiles}
-      activityRail={props.activityRail}
-      catalogue={props.sourceCatalogue}
-      sourceCatalogueCanvasId={props.sourceCatalogueCanvasId}
-      canPlaceSource={props.canEditEdges}
-      onRemoveEmptyModel={props.canEditEdges ? props.onRemoveEmptyModel : undefined}
-      referencePlacementScope={props.referencePlacementScope}
-      importedSourceIds={props.importedNodeFocusIds}
-      onImportFocusComplete={props.onImportedNodeFocusComplete}
-      onInspectNode={props.onInspectNode}
-      inspectorTarget={props.inspectorTarget}
-      catalogueScopeKey={props.catalogueScopeKey}
-      sqlReferenceScopeKey={props.sqlReferenceScopeKey}
-      onImport={props.canOpenSourceImport ? props.onOpenSourceImport : undefined}
-      onManageConnections={props.canOpenSourceImport ? props.onManageConnections : undefined}
-    >
-      <InspectorRelationshipFocusContext.Provider value={focusRenderedNode}>
-        {props.wrapInspector?.(surface) ?? surface}
-      </InspectorRelationshipFocusContext.Provider>
-    </CanvasGraphExplorer>
+    <FlowViewDensityContext.Provider value={density}>
+      <CanvasGraphExplorer
+        workspaceTask={props.workspaceTask}
+        projectFiles={props.projectFiles}
+        activityRail={props.activityRail}
+        catalogue={props.sourceCatalogue}
+        sourceCatalogueCanvasId={props.sourceCatalogueCanvasId}
+        canPlaceSource={props.canEditEdges}
+        onRemoveEmptyModel={props.canEditEdges ? props.onRemoveEmptyModel : undefined}
+        referencePlacementScope={props.referencePlacementScope}
+        importedSourceIds={props.importedNodeFocusIds}
+        onImportFocusComplete={props.onImportedNodeFocusComplete}
+        onInspectNode={props.onInspectNode}
+        inspectorTarget={props.inspectorTarget}
+        catalogueScopeKey={props.catalogueScopeKey}
+        sqlReferenceScopeKey={props.sqlReferenceScopeKey}
+        onImport={props.canOpenSourceImport ? props.onOpenSourceImport : undefined}
+        onManageConnections={props.canOpenSourceImport ? props.onManageConnections : undefined}
+      >
+        <InspectorRelationshipFocusContext.Provider value={focusRenderedNode}>
+          {props.wrapInspector?.(surface) ?? surface}
+        </InspectorRelationshipFocusContext.Provider>
+      </CanvasGraphExplorer>
+    </FlowViewDensityContext.Provider>
   );
 }
 

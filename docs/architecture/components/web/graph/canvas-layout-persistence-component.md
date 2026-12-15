@@ -117,6 +117,44 @@ The output chooser must explain how to review the plan before selection.
 result does not submit `PreviewPlan` or `StartRun`. Keep the output focus target
 separate from the density control, including in a split pane.
 
+## Named Flow views
+
+The active camera and disclosure are session preferences. A user can also
+save a named layout in the project. A Flow view contains only presentation
+state, scoped to a Canvas document and workspace. Reusing the existing
+workspace file history gives a revision per file without versioning the
+graph again. Cloning the graph would fork the model authority.
+
+```mermaid
+flowchart LR
+  Graph[Current Flow] --> Local[Automatic local preferences]
+  Graph --> Save[Save named presentation]
+  Save --> File[Workspace file with expected digest]
+  File --> Git[Optional Git commit of that digest]
+  File --> Read[Validate scope and layout]
+  Git --> Read
+  Read --> Select[SelectProjectCanvas]
+  Select --> Apply[Apply to current placements and camera]
+```
+
+- **Capture** the document ID, workspace identity, camera, card positions,
+  density, grid, palette and lineage layers. Exclude SQL, data, secrets,
+  node definitions and relationships. Never write on navigation.
+- **Recall** from Views below Models via `ListWorkspaceFiles` and
+  `GetWorkspaceFileContent` or `GetWorkspaceFileHistory` and
+  `GetWorkspaceFileVersionContent`. Reuse the guarded document switch.
+  `ConfigureCanvasViewportPreferences` and `PersistCanvasLayout` apply
+  geometry and preferences locally. Match placements by ID and leave new
+  nodes alone. On a document change, the graph seeds positions before commit.
+  Prior coordinates from a different Flow must not be interpreted as a later
+  layout edit in the destination and overwrite an explicit recall.
+  Reject other scopes, unknown documents, malformed revisions
+  and obsolete asynchronous responses. Reading a Git revision never writes it.
+- **Publish** through the [Workspace Files catalog](../code-workbench-workspace-files-component.md).
+  The project copy and optional Git commit have independent receipts.
+  Reject stale writes. Preserve the saved project copy when Git fails and
+  allow the user to retry that revision.
+
 ## Returning to a Canvas
 
 [Issue #4366](https://github.com/dunay2/dvt/issues/4366) uses `PersistCanvasLayout`

@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 
-import { act } from 'react';
+import { act, useLayoutEffect } from 'react';
+import { withTestQueryClient } from '../../../testing/reactQueryHarness';
+import { useCanvasViewportGraphModel } from './useCanvasViewportGraphModel';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -182,4 +184,39 @@ describe('useCanvasViewportGraphModel layout', () => {
       await mounted.cleanup();
     }
   });
+});
+
+it('keeps a view restored during a Flow switch and still accepts later layout changes', async () => {
+  const graph = buildViewportGraphModelArgs({
+    visibleNodeIds: ['shared'],
+    visibleEdges: [],
+    draftSemanticGraph: {
+      canonicalNodes: [buildCanonicalNode('shared', 'dvt:source', 'input')],
+      canonicalEdges: [],
+    },
+  });
+  const restored = { x: 810, y: 77 };
+  let position: { x: number; y: number } | undefined;
+  function Probe({ canvasId, x }: Readonly<{ canvasId: string; x: number }>): null {
+    const { nodes, onNodesChange } = useCanvasViewportGraphModel({
+      ...graph,
+      canvasId,
+      persistedNodePositions: { shared: { x, y: 10 } },
+    });
+    position = nodes[0]?.position;
+    useLayoutEffect(() => {
+      if (canvasId === 'target')
+        onNodesChange([{ id: 'shared', type: 'position', position: restored }]);
+    }, [canvasId, onNodesChange]);
+    return null;
+  }
+  const mounted = await withTestQueryClient(<Probe canvasId="first" x={21} />);
+  try {
+    await mounted.render(<Probe canvasId="target" x={37} />);
+    expect(position).toEqual(restored);
+    await mounted.render(<Probe canvasId="target" x={520} />);
+    expect(position).toEqual({ x: 520, y: 10 });
+  } finally {
+    await mounted.cleanup();
+  }
 });
