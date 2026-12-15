@@ -61,6 +61,12 @@ import { useUiLayoutStore } from './stores/uiLayoutStore';
 import { useApplicationLanguageStore } from './stores/applicationLanguageStore';
 import '@xyflow/react/dist/style.css';
 
+function focusRoute(pathname: string): void {
+  const pane = document.activeElement?.closest('[data-route-document]');
+  if (pane?.getAttribute('data-route-document') === pathname) return;
+  document.getElementById(APP_SHELL_MAIN_CONTENT_ID)?.focus({ preventScroll: true });
+}
+
 type RootShellProps = {
   readonly navigationPending?: boolean;
   readonly platformHealthCapability?: PlatformHealthCapabilityApi;
@@ -113,7 +119,7 @@ export function RootShell({ platformHealthCapability, navigationPending }: RootS
 
     previousPathnameRef.current = location.pathname;
     setOperationalView(null);
-    document.getElementById(APP_SHELL_MAIN_CONTENT_ID)?.focus({ preventScroll: true });
+    focusRoute(location.pathname);
   }, [location.pathname]);
   const getRouteBootstrapSnapshot = () =>
     readRootRouteBootstrapSnapshot(activeRouteBootstrapRegistration, bootstrapLocale);

@@ -10,6 +10,10 @@ export function useExplorerSelection() {
 export const ExplorerSession = createContext<ReturnType<typeof useExplorerSelection> | null>(null);
 
 export const ComparisonExplorer = createContext<HTMLDivElement | null>(null);
+export const ModelSqlDock = createContext<Readonly<{
+  side: HTMLDivElement | null;
+  toggle: () => void;
+}> | null>(null);
 export const DocumentForeground = createContext(true);
 type SqlHeaderSlots = { tabs: HTMLDivElement | null; tools: HTMLDivElement | null };
 export const SqlTabHost = createContext<SqlHeaderSlots>({ tabs: null, tools: null });

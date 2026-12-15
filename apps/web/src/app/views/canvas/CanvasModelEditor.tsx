@@ -62,6 +62,7 @@ export function CanvasModelEditor(props: CanvasModelEditorProps): JSX.Element {
   return (
     <CanvasModelEditorTemplate
       sqlPanelRef={sql.sqlPanelRef}
+      sqlDestination={sql.sqlDestination}
       label={`${props.transformNode.name} · ${copy.editor}`}
       semanticBlocked={sql.sqlApplying}
       footer={
@@ -142,9 +143,10 @@ function useCanvasModelSqlWorkspace({
   nodes,
   edges,
   initialView = 'semantic',
+  active = true,
 }: Pick<
   CanvasModelEditorProps,
-  'canvasId' | 'workspaceScope' | 'transformNode' | 'nodes' | 'edges' | 'initialView'
+  'canvasId' | 'workspaceScope' | 'transformNode' | 'nodes' | 'edges' | 'initialView' | 'active'
 >) {
   const sqlQuery = useOptionalCanvasTransformSqlQueryPort();
   const scopeKey =
@@ -159,7 +161,7 @@ function useCanvasModelSqlWorkspace({
   const sqlWorkbench = useRef<CanvasRelationalTreeWorkbenchHandle>(null);
   const combinedWorkbench = useCanvasModelDraftHandle(workbench, sqlWorkbench);
   const [sqlOpen, setSqlOpen] = useState(initialView === 'sql');
-  const sqlPanelRef = useCanvasModelSqlPanelLayout(sqlOpen);
+  const { sqlPanelRef, sqlDestination } = useCanvasModelSqlPanelLayout(sqlOpen, active);
   const [sqlApplying, setSqlApplying] = useState(false);
   const layoutKey = canvasModelLayoutKey(workspaceScope, canvasId, transformNode.id);
   const modelLayout = useCanvasModelSqlLayout({
@@ -188,6 +190,7 @@ function useCanvasModelSqlWorkspace({
     sqlOpen,
     setSqlOpen,
     sqlPanelRef,
+    sqlDestination,
     sqlApplying,
     setSqlApplying,
     layoutKey,
