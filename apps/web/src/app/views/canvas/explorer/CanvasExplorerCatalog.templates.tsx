@@ -105,6 +105,7 @@ export function CanvasExplorerListTemplate({
   sources,
   presentation,
   connections,
+  views,
   status,
   countKnown,
   pending,
@@ -121,6 +122,7 @@ export function CanvasExplorerListTemplate({
   onDragStart?: (id: string, event: DragEvent<HTMLButtonElement>) => void;
   onRemoveEmptyModel?: (id: string) => void;
   connections?: ReactNode;
+  views?: ReactNode;
   status?: ReactNode;
   countKnown: boolean;
   pending: boolean;
@@ -168,6 +170,7 @@ export function CanvasExplorerListTemplate({
         >
           <CanvasExplorerResourceRows items={models} {...rows} />
         </CanvasExplorerSection>
+        {views}
         {hasItems ? null : status}
         {showEmpty ? <p className={styles.empty}>{emptyLabel}</p> : null}
       </ExplorerResources>

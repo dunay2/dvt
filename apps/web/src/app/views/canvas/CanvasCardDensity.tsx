@@ -27,6 +27,12 @@ export function useCanvasCardDensity(canvasId: string | undefined, initialZoom =
   const sourceDisplay: SourceDisplay = compact ? 'group' : expanded;
   return {
     sourceDisplay,
+    fileSources: expanded === 'default',
+    restore: (value: boolean, fileSources: boolean, nextZoom: number) => {
+      setZoom({ canvasId, value: nextZoom });
+      manual.setCompact(value);
+      setFiles(fileDisclosure(fileSources));
+    },
     toggleFileSources,
     compact,
     onZoom: (value: number) => setZoom({ canvasId, value }),
@@ -60,4 +66,8 @@ export function CanvasCardDensityControl({
       {copy.canvasCompactCards}
     </Button>
   );
+}
+
+function fileDisclosure(group: boolean): false | null {
+  return group ? null : false;
 }

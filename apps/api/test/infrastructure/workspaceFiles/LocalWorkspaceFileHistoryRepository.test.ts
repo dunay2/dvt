@@ -74,3 +74,42 @@ it('records real Git snapshots, pages older commits and replays an unchanged ver
     await history.getFileVersionContent({ ...scope, projectId: 'other' }, file, first.commitSha)
   ).toBeNull();
 });
+
+it('commits only named Flow views and restores the exact scoped revision', async () => {
+  const name = 'views/Ventas Norte.flow.json';
+  const content = JSON.stringify({ version: 1, canvasId: 'north' });
+  const saved = await files.saveFileContent(scope, {
+    path: name,
+    content,
+    expectedRevision: { kind: 'absent' },
+  });
+  if (saved.kind === 'conflict') throw new Error('Expected a new view');
+  const input = { path: name, expectedContentSha256: saved.contentSha256, author: 'editor' };
+  const first = await history.commitFileVersion(scope, input);
+  if (first.kind !== 'committed') throw new Error('Expected a Git revision');
+  expect(await history.getFileVersionContent(scope, name, first.commitSha)).toBe(content);
+  expect(
+    await history.getFileVersionContent({ ...scope, environmentId: 'prod' }, name, first.commitSha)
+  ).toBeNull();
+  await files.saveFileContent(scope, {
+    path: name,
+    content: '{}',
+    expectedRevision: { kind: 'content_sha256', value: saved.contentSha256 },
+  });
+  expect(await history.commitFileVersion(scope, input)).toEqual({ kind: 'conflict' });
+});
+it.each([
+  'views/unsafe.json',
+  'views/sales/north.flow.json',
+  'other/sales.flow.json',
+  'views/.flow.json',
+  'views/../sales.flow.json',
+])('rejects non-view version paths %s', async (path) => {
+  await expect(async () =>
+    history.commitFileVersion(scope, {
+      path,
+      expectedContentSha256: '0'.repeat(64),
+      author: 'editor',
+    })
+  ).rejects.toThrow('Workspace path is invalid');
+});

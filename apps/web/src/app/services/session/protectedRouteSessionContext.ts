@@ -91,6 +91,7 @@ function projectPermissionsFromSession(session: SessionResponse): UserPermission
     canListRuns: scopes.has('run:list'),
     canViewRun: scopes.has('run:view'),
     canBrowseFiles: scopes.has('workspace:files:view'),
+    canSaveFiles: scopes.has('workspace:files:save'),
     canRebindWarehouseSource: hasAnyScope(scopes, ['workspace:source-import:rebind']),
     canExecuteSql: hasAnyScope(scopes, ['workspace:sql:execute']),
     canViewSqlHistory: hasAnyScope(scopes, ['workspace:sql-history:view']),

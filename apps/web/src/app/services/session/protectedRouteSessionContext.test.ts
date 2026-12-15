@@ -49,6 +49,7 @@ const deniedPermissions = {
   canListRuns: false,
   canViewRun: false,
   canBrowseFiles: false,
+  canSaveFiles: false,
   canRebindWarehouseSource: false,
 };
 
@@ -188,6 +189,11 @@ describe('resolveProtectedRouteSessionContext', () => {
     assertGrantedPermissions('canViewRun');
   });
 
+  it('projects file writes only from the file save scope', async () => {
+    const getJson = sessionEndpoints(scopedSession(['workspace:files:save']));
+    await resolveProtectedRouteSessionContext({ getJson } as never);
+    assertGrantedPermissions('canSaveFiles');
+  });
   it('grants explorer reads independently of execution and file writes', async () => {
     const getJson = sessionEndpoints(scopedSession(['run:list', 'workspace:files:view']));
     await resolveProtectedRouteSessionContext({ getJson } as never);

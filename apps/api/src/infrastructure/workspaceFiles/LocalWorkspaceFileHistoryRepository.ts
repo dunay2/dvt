@@ -14,6 +14,7 @@ import {
   type WorkspaceStorageScope,
 } from '../../application/ports/workspaceFiles.js';
 
+import { commitWorkspaceFileBlob, type FileVersionAddress } from './commitWorkspaceFileBlob.js';
 import { sharedLocalWorkspaceFileMutationCoordinator } from './LocalWorkspaceFileMutationCoordinator.js';
 import { LocalWorkspaceFileRepository } from './LocalWorkspaceFileRepository.js';
 import { LocalWorkspaceFileVersionGit } from './LocalWorkspaceFileVersionGit.js';
@@ -26,6 +27,11 @@ import {
 const FIELD_SEPARATOR = '\u001f';
 const HISTORY_FORMAT = `%H${FIELD_SEPARATOR}%h${FIELD_SEPARATOR}%an${FIELD_SEPARATOR}%aI${FIELD_SEPARATOR}%s`;
 const COMMIT_ID = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/;
+
+function isVersionedWorkspaceFile({ workspacePath: file }: FileVersionAddress): boolean {
+  if (file.startsWith('operations/')) return path.posix.extname(file).toLowerCase() === '.sql';
+  return /^views\/[\p{L}\p{N}][\p{L}\p{M}\p{N} _-]{0,79}\.flow\.json$/u.test(file);
+}
 
 export class LocalWorkspaceFileHistoryRepository
   implements IWorkspaceFileHistoryRepository, IWorkspaceFileVersionCommandPort
@@ -84,57 +90,28 @@ export class LocalWorkspaceFileHistoryRepository
     scope: WorkspaceStorageScope,
     input: CommitWorkspaceFileVersionInput
   ): Promise<WorkspaceFileVersionCommitResult> {
-    const { git, ref, workspacePath } = this.address(scope, input.path);
-    if (
-      !workspacePath.startsWith('operations/') ||
-      path.extname(workspacePath).toLowerCase() !== '.sql'
-    ) {
+    const address = this.address(scope, input.path);
+    if (!isVersionedWorkspaceFile(address)) {
       throw new InvalidWorkspacePathError(input.path);
     }
     return sharedLocalWorkspaceFileMutationCoordinator.runExclusive(
       resolveWorkspaceScopeMutationLockKey(this.options.root, scope),
-      () => this.commitLockedFileVersion(scope, input, { git, ref, workspacePath })
+      () => this.commitLockedFileVersion(scope, input, address)
     );
   }
 
   private async commitLockedFileVersion(
     scope: WorkspaceStorageScope,
     input: CommitWorkspaceFileVersionInput,
-    {
-      git,
-      ref,
-      workspacePath,
-    }: { git: LocalWorkspaceFileVersionGit; ref: string; workspacePath: string }
+    address: FileVersionAddress
   ): Promise<WorkspaceFileVersionCommitResult> {
     const file = await this.files.getFileContent(scope, input.path);
     if (file.contentSha256 !== input.expectedContentSha256) return { kind: 'conflict' };
 
-    await git.initialize();
-    const tip = await git.readRef(ref);
-    const blob = (await git.run(['hash-object', '-w', '--stdin'], file.content)).trim();
-    if (tip && (await git.readRef(`${tip}:content`)) === blob) {
-      return { kind: 'committed', commitSha: tip, deduplicated: true };
-    }
-
-    const tree = (await git.run(['mktree'], `100644 blob ${blob}\tcontent\n`)).trim();
-    const subject = input.message ?? `Save ${path.posix.basename(workspacePath)}`;
-    const commitSha = (
-      await git.run(
-        ['commit-tree', tree, ...(tip ? ['-p', tip] : [])],
-        `${subject}\n`,
-        input.author
-      )
-    ).trim();
-    try {
-      await git.run(['update-ref', ref, commitSha, tip ?? '0'.repeat(commitSha.length)]);
-    } catch (error) {
-      if ((await git.readRef(ref)) !== tip) return { kind: 'conflict' };
-      throw error;
-    }
-    return { kind: 'committed', commitSha };
+    return commitWorkspaceFileBlob(address, input, file.content);
   }
 
-  private address(scope: WorkspaceStorageScope, requestPath: string) {
+  private address(scope: WorkspaceStorageScope, requestPath: string): FileVersionAddress {
     const { workspacePath } = resolveWorkspaceFileStoragePath(
       this.options.root,
       scope,
