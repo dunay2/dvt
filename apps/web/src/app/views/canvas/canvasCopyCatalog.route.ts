@@ -18,6 +18,8 @@ export const canvasViewRouteCopyByKey = {
   backendLoadingMessage:
     'Canvas is waiting for the backend readiness checks to settle before loading the authoring surface.',
   canvasViewportContextSurfaceLabel: 'Canvas graph background',
+  canvasCompactCards: 'Compact cards',
+  canvasExpandCards: 'Expand cards',
   canvasOverviewInspectOutput: 'Inspect output',
   canvasPreviewReviewOutputs: 'Review Canvas outputs',
   canvasContextMenuLabel: 'Canvas actions',

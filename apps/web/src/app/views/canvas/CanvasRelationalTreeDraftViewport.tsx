@@ -101,6 +101,10 @@ function DraftViewport({
       </RelationalViewportSurface>
       <div className="absolute bottom-3 left-3 z-10 rounded-md border border-(--border-subtle) bg-(--surface-panel) p-1 shadow-md">
         <CanvasRelationalTreeZoomControls
+          joinScope={{
+            root: draftProjection?.root ?? null,
+            stagedOperations: data.stagedOperations,
+          }}
           copy={copy}
           zoom={viewport.zoom}
           minimumZoom={viewport.minimumZoom}

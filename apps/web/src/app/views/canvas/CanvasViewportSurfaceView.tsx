@@ -15,7 +15,8 @@ import {
   type ReactFlowProps,
   type AriaLabelConfig,
 } from '@xyflow/react';
-import { useState, type DragEventHandler, type ReactNode, type RefObject } from 'react';
+import type { DragEventHandler, ReactNode, RefObject } from 'react';
+import { CanvasCardDensityControl, useCanvasCardDensity } from './CanvasCardDensity';
 import { Button } from '../../components/ui/button';
 
 import {
@@ -47,7 +48,6 @@ import { useCanvasAlgebraicDrop } from './useCanvasAlgebraicDrop';
 import styles from './CanvasViewportSurfaceView.module.css';
 import interactionStyles from './canvasViewportInteraction.module.css';
 
-const overviewZoom = 0.7;
 const CANVAS_EDGE_TYPES = {
   dependency: CanvasDependencyEdge,
   columnLineage: CanvasColumnLineageEdge,
@@ -128,7 +128,7 @@ type CanvasReactFlowSurfaceProps = Omit<
   | 'graphFilterController'
   | 'inspectOutput'
   | 'previewChoices'
-> & { onCloseGraphFilter: () => void; onOverviewChange: (overview: boolean) => void };
+> & { onCloseGraphFilter: () => void; density: ReturnType<typeof useCanvasCardDensity> };
 
 function CanvasViewportReactFlowSurface({
   viewportRef,
@@ -158,7 +158,7 @@ function CanvasViewportReactFlowSurface({
   onMiniMapNodeClick,
   graphSearchController,
   onCloseGraphFilter,
-  onOverviewChange,
+  density,
   copy,
 }: CanvasReactFlowSurfaceProps): JSX.Element {
   const manual = useCanvasDocumentFraming(canvasId, viewport, nodesWithImpact, viewportRef);
@@ -262,7 +262,7 @@ function CanvasViewportReactFlowSurface({
           fitViewOptions={CANVAS_FIT_VIEW_OPTIONS}
           minZoom={0.35}
           defaultViewport={viewport ?? undefined}
-          onMove={(_event, nextViewport) => onOverviewChange(nextViewport.zoom < overviewZoom)}
+          onMove={(_event, nextViewport) => density.onZoom(nextViewport.zoom)}
           onMoveEnd={function onMoveEndHandler(event, nextViewport) {
             if (event != null) {
               onViewportChange(nextViewport);
@@ -282,7 +282,9 @@ function CanvasViewportReactFlowSurface({
               manual.current = false;
             }}
             fitViewOptions={CANVAS_FIT_VIEW_OPTIONS}
-          />
+          >
+            <CanvasCardDensityControl density={density} copy={copy} />
+          </Controls>
           <MiniMap
             pannable
             zoomable
@@ -315,9 +317,11 @@ export function CanvasViewportSurfaceView({
   copy,
   ...reactFlowSurfaceProps
 }: CanvasViewportSurfaceViewProps): JSX.Element {
-  const [overview, setOverview] = useState(
-    (reactFlowSurfaceProps.viewport?.zoom ?? 1) < overviewZoom
+  const density = useCanvasCardDensity(
+    reactFlowSurfaceProps.canvasId,
+    reactFlowSurfaceProps.viewport?.zoom
   );
+  const overview = density.compact;
   return (
     <CanvasContextMenuView
       ariaLabel={contextMenuLabel}
@@ -345,7 +349,7 @@ export function CanvasViewportSurfaceView({
           contextSurfaceLabel={contextSurfaceLabel}
           onCloseNodeHealthPopover={onCloseNodeHealthPopover}
           onCloseGraphFilter={() => graphFilterController.setOpen(false)}
-          onOverviewChange={setOverview}
+          density={density}
           graphSearchController={graphSearchController}
           copy={copy}
         />

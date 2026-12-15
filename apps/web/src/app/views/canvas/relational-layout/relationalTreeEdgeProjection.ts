@@ -22,7 +22,8 @@ function connectedChildren(
 }
 
 export function projectCanonicalRelationEdges(
-  nodes: readonly CanvasRelationalTreePlacedNode[]
+  nodes: readonly CanvasRelationalTreePlacedNode[],
+  redirects?: ReadonlyMap<string, string>
 ): readonly CanvasRelationalTreePlacedEdge[] {
   const byLocator = new Map(nodes.map((placed) => [placed.node.locator, placed]));
   return nodes.flatMap((target) => {
@@ -30,7 +31,7 @@ export function projectCanonicalRelationEdges(
     const children = connectedChildren(target, byLocator);
     const count = owner == null ? children.length : canvasRelationalInputPortCount(owner);
     return children.flatMap((child, index) => {
-      const source = byLocator.get(child.node.locator);
+      const source = byLocator.get(redirects?.get(child.node.locator) ?? child.node.locator);
       if (source == null) return [];
       return [
         {
