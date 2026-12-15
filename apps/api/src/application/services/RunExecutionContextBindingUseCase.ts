@@ -73,6 +73,7 @@ export class RunExecutionContextBindingUseCase implements IStartRunUseCase {
       planRef: scopedPlanRef.planRef,
       runId: command.runId,
       targetAdapter: commandWithPlanRef.targetAdapter,
+      selection: command.selection,
       scope,
     };
     for (const preparer of preparers) {
