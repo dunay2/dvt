@@ -56,7 +56,8 @@ export function projectCanvasRelationalTreeDetails(
     const projection = projectSemanticWorkbenchRelations(
       document,
       locate(indexed.index.rootId).relation,
-      context.transformNode.id
+      context.transformNode.id,
+      indexed.index
     );
     const relations = flattenCanvasRelationalTree(root);
     const unavailable = relations.flatMap((relation) =>
@@ -74,10 +75,8 @@ export function projectCanvasRelationalTreeDetails(
         sourceOutputFieldsByRelationId
       );
       graphs.set(relation.locator, graph);
-      sizes.set(relation.locator, {
-        width: 420,
-        height: 76 + Math.min(352, 16 + graph.nodes.length * 32),
-      });
+      const height = 76 + Math.min(352, 16 + graph.nodes.length * 32);
+      sizes.set(relation.locator, { width: 420, height });
     }
   }
   for (const operation of stagedOperations) {

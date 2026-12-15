@@ -1,3 +1,14 @@
+import {
+  formatDataGridTotal,
+  operationalDrawerDataTableCopy,
+} from '../../components/shell/operationalDrawerDataTableCopy';
+
+function rowCount(language: 'en' | 'es') {
+  const formatter = new Intl.NumberFormat(language);
+  const copy = operationalDrawerDataTableCopy[language].rowCount;
+  return (count: string) => formatDataGridTotal(BigInt(count), copy, formatter);
+}
+
 export const localDataNavigationLabel = {
   key: 'navigation.localData',
   fallback: 'Local data',
@@ -45,7 +56,7 @@ export const localDataCopy = {
     next: 'Next page',
     nullValue: 'NULL',
     captured: 'Captured',
-    rows: 'rows',
+    rows: rowCount('en'),
     filterScope: 'Filters and sorting apply to this page only',
     unknownFreshness: 'Source freshness unknown',
     page: 'Page',
@@ -107,7 +118,7 @@ export const localDataCopy = {
     next: 'Página siguiente',
     nullValue: 'NULO',
     captured: 'Capturado',
-    rows: 'filas',
+    rows: rowCount('es'),
     filterScope: 'Los filtros y el orden solo se aplican a esta página',
     unknownFreshness: 'Frescura del origen desconocida',
     page: 'Página',

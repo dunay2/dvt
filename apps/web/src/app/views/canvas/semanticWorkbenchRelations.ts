@@ -13,40 +13,26 @@ import type {
 } from './semanticWorkbenchProjection';
 import { createSemanticExpressionProjector } from './semanticExpressionGraphProjection';
 import { relationAnchor } from './canvasRelationalTraversal';
-import { createCanvasSemanticFieldNames } from './canvasSemanticFieldNames';
-import { relationInputs, expressionsOwnedByRelation } from './semanticWorkbenchRelationMetadata';
+import { createCanvasSemanticFieldNames, predicateInputNames } from './canvasSemanticFieldNames';
+import { expressionsOwnedByRelation } from './semanticWorkbenchRelationMetadata';
 import { projectSemanticRelationDetails } from './semanticRelationDetailProjection';
 import { relationOutputMapping } from './canvasRelationOutputBindings';
 
-function workbenchInputs(
-  draft: SubstraitDocument,
-  index?: SubstraitRelationIndex
-): typeof relationInputs {
-  if (draft.plan.relations.length === 1) return relationInputs;
-  const result = index == null ? indexSubstraitRelations(draft) : { ok: true as const, index };
+function workbenchIndex(draft: SubstraitDocument) {
+  const result = indexSubstraitRelations(draft);
   if (!result.ok) throw result.error;
-  const { relations } = result.index;
-  const inputs = new Map(
-    [...relations.values()].map((entry) => [
-      entry.relation,
-      entry.inputs.map((id) => relations.get(id)!.relation),
-    ])
-  );
-  return (rel: Rel): readonly Rel[] => inputs.get(rel) ?? relationInputs(rel);
+  return result.index;
 }
 
 export function projectSemanticWorkbenchRelations(
   draft: SubstraitDocument,
   root: Rel,
   transformNodeId: string,
-  index?: SubstraitRelationIndex
+  index: SubstraitRelationIndex = workbenchIndex(draft)
 ): SemanticWorkbenchGraph {
-  const inputsOf = workbenchInputs(draft, index);
   const visited = new Map<Rel, string>();
   const relationFieldNames = createCanvasSemanticFieldNames(draft);
-  const relationIdByAnchor = new Map(
-    draft.sidecar.relations.map((binding) => [binding.relAnchor, binding.relationId] as const)
-  );
+  const relationIdByAnchor = index.byAnchor;
   const nodes: Node<SemanticWorkbenchNodeData>[] = [];
   const edges: SemanticWorkbenchGraph['edges'] = [];
   let sequence = 0;
@@ -65,19 +51,27 @@ export function projectSemanticWorkbenchRelations(
     return `${prefix}-${sequence}`;
   }
 
+  function describeInputs(rel: Rel, id: string) {
+    const entry = index.relations.get(id)!;
+    const parents = entry.inputs.map((input) => index.relations.get(input)!);
+    const inputs = parents.map((parent) => parent.relation);
+    const expressionFields =
+      rel.relType.case === 'filter' && parents[0]?.inputs.length === 2
+        ? predicateInputNames(parents[0], index)
+        : inputs.flatMap((input) => relationFieldNames(input, rel.relType.case === 'join'));
+    return { inputs, expressionFields };
+  }
+
   function addRelation(rel: Rel): string {
     const existing = visited.get(rel);
     if (existing != null) return existing;
     relationCount += 1;
     const anchor = relationAnchor(rel);
-    const relationId = anchor == null ? null : relationIdByAnchor.get(anchor);
-    const id = relationId ?? nextId('relation');
+    const id = relationIdByAnchor.get(anchor ?? -1);
+    if (id == null) throw new Error(`Relation outside the indexed model ${transformNodeId}`);
     visited.set(rel, id);
-    const inputs = inputsOf(rel);
+    const { inputs, expressionFields } = describeInputs(rel, id);
     const outputFields = relationFieldNames(rel);
-    const expressionFields = inputs.flatMap((input) =>
-      relationFieldNames(input, rel.relType.case === 'join')
-    );
     const ownedExpressions = expressionsOwnedByRelation(rel);
     const expression =
       ownedExpressions[0] == null
@@ -175,12 +169,7 @@ export function projectSemanticWorkbenchRelations(
       };
   }
 
-  addRelation(root);
-  const rootRelationAnchor = relationAnchor(root);
-  const relationId =
-    rootRelationAnchor == null
-      ? transformNodeId
-      : (relationIdByAnchor.get(rootRelationAnchor) ?? transformNodeId);
+  const relationId = addRelation(root);
   return {
     nodes,
     edges,

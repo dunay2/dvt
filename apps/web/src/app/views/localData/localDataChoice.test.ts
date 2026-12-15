@@ -50,3 +50,13 @@ it('separates copies with matching row counts and different physical bindings', 
   expect(sourceLabel(source)).toContain('qa.public.entero');
   expect(sourceLabel(source)).toContain('warehouse');
 });
+
+it.each([
+  ['0', '0 filas', '0 rows'],
+  ['1', '1 fila', '1 row'],
+  ['2', '2 filas', '2 rows'],
+  ['9007199254740993', '9.007.199.254.740.993 filas', '9,007,199,254,740,993 rows'],
+])('labels the exact LOCAL row count %s in both languages', (count, es, en) => {
+  expect(localDataCopy.es.rows(count)).toBe(es);
+  expect(localDataCopy.en.rows(count)).toBe(en);
+});
