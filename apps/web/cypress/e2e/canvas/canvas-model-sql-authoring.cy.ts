@@ -62,6 +62,12 @@ describe('Model SQL authoring', () => {
       });
     cy.get('[data-slot="workbench-compare"]').click();
     cy.get(`${panel} [aria-label="Discard SQL changes"]`).click();
+    cy.get('[data-slot="workbench-document-strip"] [role="tab"]').contains(/SQL/).click();
+    cy.get('[data-slot="sql-worksheet-editor"]').should('be.visible');
+    cy.get('[data-slot="canvas-model-toolbar"] button[aria-label="Open Model SQL"]')
+      .should('have.attr', 'aria-expanded', 'false')
+      .click();
+    assertDockedSql();
     cy.get(`${panel} ${collapseSqlButton}`).click();
     cy.get('[data-slot="sql-worksheet-editor"]').should('be.visible');
     cy.then(() => {

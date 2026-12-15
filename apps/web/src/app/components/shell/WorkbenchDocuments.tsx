@@ -102,6 +102,10 @@ function useDocumentActivation(active: DocumentFamily): ActivateDocument {
   };
 }
 
+function isButtonPress(event: SyntheticEvent<HTMLElement>): boolean {
+  return event.target instanceof Element && event.target.closest('button') != null;
+}
+
 function usePaneActivation(family: DocumentFamily, foreground: boolean, visible: boolean) {
   const activate = useContext(WorkbenchActivation);
   const pointer = useRef(false);
@@ -121,7 +125,11 @@ function usePaneActivation(family: DocumentFamily, foreground: boolean, visible:
   return {
     onPointerDownCapture(event: SyntheticEvent<HTMLElement>) {
       pointer.current = true;
-      select(event);
+      // Let a button finish the action it displayed before the pane changes foreground.
+      if (!isButtonPress(event)) select(event);
+    },
+    onClickCapture(event: SyntheticEvent<HTMLElement>) {
+      if (isButtonPress(event)) select(event);
     },
     onPointerUpCapture: release,
     onPointerCancelCapture: release,
