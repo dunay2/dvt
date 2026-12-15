@@ -221,6 +221,47 @@ flowchart LR
   Save -->|Stale digest or denied access| Recovery[Existing synchronization recovery]
 ```
 
+### Native Flow model and project versions (#4378)
+
+The existing Workspace Version Control rails own native revisions. The
+protected authoring draft remains the working copy. A user can commit a model
+or the complete confirmed project. A Flow view alone stores only presentation.
+
+```mermaid
+flowchart LR
+  Draft[GetWorkspaceGraphDraft] --> Revision[Check confirmed revision]
+  Revision --> Model[One native model and incoming bindings]
+  Revision --> Project[Confirmed graph and saved view files]
+  Model --> Tree[Scoped Git tree]
+  Project --> Tree
+  Tree --> CAS[CommitWorkspaceFileVersion]
+  CAS --> Review[History and version comparison]
+  Review --> Candidate[Local candidate]
+  Candidate -->|Confirm expected revision| Save[SaveWorkspaceGraphDraft]
+```
+
+- **CommitWorkspaceFileVersion** (command, Workspace Version Control).
+  The HTTP workspace history adapter and IWorkspaceFileVersionCommandPort
+  also accept virtual paths under `raven/`. These reference a confirmed
+  graph revision (SHA-256 of its opaque revision token), never bytes from
+  a similarly named workspace file. Require file save and view plus protected
+  graph read in the identical tenant, project and environment. Derive the
+  author from the principal. Reject unavailable or stale drafts. Preserve
+  regular SQL and presentation file history.
+- **GetWorkspaceFileHistory** and **GetWorkspaceFileVersionContent** (queries,
+  same context, IWorkspaceFileHistoryRepository). Require file and graph
+  read. Address a model by the digest of its Flow and node IDs. Use one
+  native Git branch per scoped repository. A model commit changes one path.
+  A project commit captures the confirmed graph and saved views, with model,
+  source and view projections for path history. The project record is the
+  consistent restore point. Projections are derived from that record at
+  commit time. Never reconstruct an old project from the latest models.
+  Publish by a single guarded ref update, avoiding a loop of file commits.
+- Negative cases include missing graph authorization, stale revisions,
+  invalid scope or identities, absent paths, conflicting dependencies and
+  commit attempts from a pending or failed draft. File-authoritative dbt
+  editing retains its existing owner.
+
 ### Version operation SQL in Git
 
 The SQL worksheet can start without a file. Opening a saved query reads its

@@ -161,6 +161,10 @@ function registerProtectedWorkspaceFileRoutes(
   registerWorkspaceFileHistoryRoutes(app, {
     ...dependencies.runtimeAuth,
     listUseCase: new ListWorkspaceFileHistoryUseCase(fileHistory),
+    graph: {
+      capability: protectedModule.workspaceGraphDraftCapabilityService,
+      reader: protectedModule.getWorkspaceGraphDraftUseCase,
+    },
     versionQuery: fileHistory,
     versionCommand: fileHistory,
     rateLimit: protectedRateLimit,

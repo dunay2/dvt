@@ -26,6 +26,23 @@ export async function commitWorkspaceFileBlob(
   }
 
   const tree = (await git.run(['mktree'], `100644 blob ${blob}\tcontent\n`)).trim();
+  return publishWorkspaceTree({ address: { git, ref, workspacePath }, input, tree, tip });
+}
+
+export async function publishWorkspaceTree({
+  address,
+  input,
+  tree,
+  tip,
+}: Readonly<{
+  address: FileVersionAddress;
+  input: CommitWorkspaceFileVersionInput;
+  tree: string;
+  tip: string | null;
+}>): Promise<WorkspaceFileVersionCommitResult> {
+  const { git, ref, workspacePath } = address;
+  if (tip && (await git.readRef(tip + '^{tree}')) === tree)
+    return { kind: 'committed', commitSha: tip, deduplicated: true };
   const subject = input.message ?? `Save ${path.posix.basename(workspacePath)}`;
   const commitSha = (
     await git.run(['commit-tree', tree, ...(tip ? ['-p', tip] : [])], `${subject}\n`, input.author)
