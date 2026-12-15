@@ -1,4 +1,5 @@
 /** Owned concern: apply validated route-owned Inspector drafts back into the Canvas draft aggregate. */
+import { applyCanvasModelIconPreference } from './canvasModelIdentity';
 import { localPublication } from './canvasInstancePublication';
 import { canvasDraftSession, type CanvasDraftSession } from './canvasDraftSession';
 import {
@@ -62,12 +63,13 @@ export function applyCanvasInspectorNodeDraftToSession(args: {
     edges,
   });
   if (dependencyRejection != null) return dependencyRejection;
-  return commitInspectorDraft(draftSession, canonicalNodesById, updated);
+  return commitInspectorDraft(draftSession, canonicalNodesById, draft.modelIcon, updated);
 }
 
 function commitInspectorDraft(
   draftSession: CanvasDraftSession,
   canonicalNodesById: ReadonlyMap<string, CanonicalNode>,
+  icon: CanvasInspectorNodeDraft['modelIcon'],
   updated: CanonicalNode
 ): CanvasInspectorNodeDraftApplyResult {
   const definitionId = workspaceNodeDefinitionId(updated);
@@ -78,9 +80,11 @@ function commitInspectorDraft(
   const nextSession =
     definition == null
       ? draftSession
-      : canvasDraftSession.workingSet.updateNodeDefinition(draftSession, {
-          ...definition,
-        });
+      : canvasDraftSession.workingSet.updateNodeDefinition(
+          draftSession,
+          // Identity is shared. A local Read or publication must stay on the instance.
+          icon == null ? definition : applyCanvasModelIconPreference(definition, icon)
+        );
   return {
     outcome: 'applied',
     draftSession: canvasDraftSession.workingSet.updateNodeDefinition(nextSession, updated),

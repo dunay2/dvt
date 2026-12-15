@@ -285,3 +285,53 @@ it('accepts a new destination immediately after returning to the inherited sourc
   });
   expect(actual.metadata?.transformAuthoring).toEqual(model.metadata?.transformAuthoring);
 });
+
+function changeIcon(
+  { catalog, draftSession }: ReturnType<typeof sessionFixture>,
+  modelIcon: 'model' | 'auto'
+): typeof draftSession {
+  const node = instance(resolveCanvasDraftNodes(draftSession, catalog));
+  const result = applyCanvasInspectorNodeDraftToSession({
+    canonicalNodesById: catalog,
+    draftSession,
+    node,
+    workspaceScope: {
+      tenantId: 'tenant',
+      projectId: 'project',
+      environmentId: 'dev',
+      targetAdapter: 'temporal',
+    },
+    draft: { ...createCanvasInspectorNodeDraft(node), modelIcon },
+  });
+  if (result.outcome !== 'applied') throw new Error('Expected icon preference change');
+  return result.draftSession;
+}
+
+it('shares only the icon when a bound instance has its own table and destination', () => {
+  const fixture = sessionFixture();
+  const { catalog } = fixture;
+  const draftSession = changeIcon({ catalog, draftSession: withDestination(fixture) }, 'model');
+  const next = resolveCanvasDraftNodes(draftSession, catalog);
+  expect(instance(next).metadata?.modelIcon).toBe('model');
+  for (const node of next.filter((n) => [model.id, gc.id, tf.id].includes(n.id))) {
+    catalog.set(
+      node.id,
+      projectAuthoringNodeToCanonical(projectCanonicalNodeToAuthoringNode(node))
+    );
+  }
+  const reopenedSession = { ...fixture.draftSession, localNodeCatalog: {} };
+  const reopened = resolveCanvasDraftNodes(reopenedSession, catalog);
+  expect(instance(reopened).metadata?.modelIcon).toBe('model');
+  expect(reopened.find((n) => n.id === gc.id)?.metadata).toEqual({
+    ...model.metadata,
+    modelIcon: 'model',
+  });
+  const reset = resolveCanvasDraftNodes(
+    changeIcon({ catalog, draftSession: reopenedSession }, 'auto'),
+    catalog
+  );
+  expect(reset.find((n) => n.id === model.id)?.metadata).toEqual(model.metadata);
+  expect(instance(reset).metadata?.modelIcon).toBeUndefined();
+  expect(instance(reset).instanceSource).toEqual(binding);
+  expect(instance(reset).metadata?.config).toMatchObject({ resultTarget });
+});
