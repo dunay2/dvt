@@ -1,5 +1,5 @@
 /** Show output exclusions at the execution point and select the original draft card. */
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
 import { excludedCanvasOperations } from './canvasEdgeInsertion';
@@ -8,19 +8,20 @@ import { resolveCanvasRelationalOperationPresentation } from './canvasRelational
 import type { CanvasRelationalTreeWorkbenchCopy } from './canvasRelationalTreeWorkbench.types';
 import type { useCanvasRelationalTreeWorkbenchModel } from './useCanvasRelationalTreeWorkbenchModel';
 
-const Slot = createContext<{
+const Slot = createContext<Readonly<{
   host: HTMLElement | null;
-  attach: (node: HTMLElement | null) => void;
-} | null>(null);
+  setHost: (node: HTMLElement | null) => void;
+}> | null>(null);
 
-export function ModelExecutionSlot({ children }: { children: ReactNode }) {
-  const [host, attach] = useState<HTMLElement | null>(null);
-  return <Slot.Provider value={{ host, attach }}>{children}</Slot.Provider>;
+export function ModelExecutionSlot({ children }: Readonly<{ children: ReactNode }>) {
+  const [host, setHost] = useState<HTMLElement | null>(null);
+  const slot = useMemo(() => ({ host, setHost }), [host]);
+  return <Slot.Provider value={slot}>{children}</Slot.Provider>;
 }
 
 export function ModelExecutionNotice() {
   const slot = useContext(Slot);
-  return slot ? <span ref={slot.attach} className="empty:hidden" /> : null;
+  return slot ? <span ref={slot.setHost} className="empty:hidden" /> : null;
 }
 
 export function CanvasExcludedOperations({

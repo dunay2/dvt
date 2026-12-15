@@ -65,7 +65,10 @@ function useInsertionRequest({ model }: Props) {
   return { request, intent, undo, close: () => setIntent(null) };
 }
 
-export function CanvasConnectionInsertion({ children, ...props }: Props & { children: ReactNode }) {
+export function CanvasConnectionInsertion({
+  children,
+  ...props
+}: Props & Readonly<{ children: ReactNode }>) {
   const { request, intent, undo, close } = useInsertionRequest(props);
   const language = useApplicationLanguageStore((s) => s.language);
   const labels = resolveCanvasSemanticEditorCopy(language).connections;
@@ -96,16 +99,16 @@ function InsertionDialog({
   intent,
   close,
   ...props
-}: Props & { intent: Intent; close: () => void }) {
+}: Props & Readonly<{ intent: Intent; close: () => void }>) {
   const { model, copy } = props;
-  const [kind, choose] = useState(intent.kind);
-  const [failed, reject] = useState(false);
+  const [kind, setKind] = useState(intent.kind);
+  const [failed, setFailed] = useState(false);
   const language = useApplicationLanguageStore((s) => s.language);
   const labels = resolveCanvasSemanticEditorCopy(language).connections;
   const { insertion } = model.session;
   const stale = isStale(intent, props);
   const confirm = () => {
-    if (stale || !insertion.insert(intent.edge, kind, intent.held)) return reject(true);
+    if (stale || !insertion.insert(intent.edge, kind, intent.held)) return setFailed(true);
     props.openInspector();
     close();
   };
@@ -128,7 +131,7 @@ function InsertionDialog({
           <select
             aria-label={labels.insert}
             value={kind}
-            onChange={(event) => choose(event.target.value as CanvasStagedOperationKind)}
+            onChange={(event) => setKind(event.target.value as CanvasStagedOperationKind)}
             className="rounded border bg-(--surface-panel) p-2 text-sm"
           >
             {options.map((option) => (

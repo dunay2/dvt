@@ -11,13 +11,16 @@ export function readConnectionDrop(
   x: number,
   y: number
 ): CanvasConnection | null {
-  const path = surface.ownerDocument
-    .elementsFromPoint(x, y)
-    .find((element) => surface.contains(element) && element.hasAttribute('data-insert-producer'));
-  if (!path) return null;
-  return {
-    producer: path.getAttribute('data-insert-producer')!,
-    consumer: path.getAttribute('data-insert-consumer'),
-    port: Number(path.getAttribute('data-port') ?? 0),
-  };
+  for (const element of surface.ownerDocument.elementsFromPoint(x, y)) {
+    if (!(element instanceof SVGElement) || !surface.contains(element)) continue;
+    const { insertProducer, insertConsumer, port } = element.dataset;
+    if (insertProducer != null) {
+      return {
+        producer: insertProducer,
+        consumer: insertConsumer ?? null,
+        port: Number(port ?? 0),
+      };
+    }
+  }
+  return null;
 }
