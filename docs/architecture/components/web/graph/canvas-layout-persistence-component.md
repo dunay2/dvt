@@ -101,7 +101,9 @@ every dependency is represented. Search and filtering retain their focus
 targets. Inspection must not dismantle the other Models' cards. Focus on an
 embedded input follows its Source for impact, independently of Model selection.
 When an input grows, reserve its measured rectangle and move overlapping
-groups below it for display only. Collapsing restores the saved layout.
+groups below it for display only. Use those same visible rectangles for
+composition drop targets. Hidden Sources cannot receive drops. Collapsing
+restores the saved layout.
 An explicit expansion restores placements and connections even at or above
 70%, including exclusive dbt Sources. The dbt input control can then fold
 just the exclusive Sources without changing the density of the whole graph. Initial auto-fit

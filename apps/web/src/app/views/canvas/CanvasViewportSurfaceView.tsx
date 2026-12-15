@@ -177,17 +177,17 @@ function CanvasViewportReactFlowSurface({
   onZoom,
   copy,
 }: CanvasReactFlowSurfaceProps): JSX.Element {
+  const spaced = useMemo(() => spaceFlowInputCards(nodesWithImpact), [nodesWithImpact]);
   const framing = useCanvasDocumentFraming({
     canvasId,
     viewport,
-    nodes: nodesWithImpact,
+    nodes: spaced,
     viewportRef,
     onViewportChange,
   });
   const columnPorts = useMeasuredColumnEdges(edges);
-  const algebraicDrop = useCanvasAlgebraicDrop(nodesWithImpact, canEditEdges);
-  const spaced = useMemo(() => spaceFlowInputCards(algebraicDrop.nodes), [algebraicDrop.nodes]);
-  const dragFrames = useCanvasViewportDragFrames(spaced, onNodesChange);
+  const algebraicDrop = useCanvasAlgebraicDrop(spaced, canEditEdges);
+  const dragFrames = useCanvasViewportDragFrames(algebraicDrop.nodes, onNodesChange);
   const interaction = resolveCanvasViewportInteraction(canDeleteWithKeyboard);
   const backgroundAdd = useCanvasBackgroundAddMenuGesture();
   const handlePaneClick: NonNullable<ReactFlowProps<Node, Edge>['onPaneClick']> =

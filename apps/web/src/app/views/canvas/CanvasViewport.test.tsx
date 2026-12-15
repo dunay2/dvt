@@ -768,6 +768,39 @@ describe('CanvasViewport', () => {
     });
   });
 
+  it('targets the visible reflowed model instead of the hidden source underneath it', async () => {
+    const resolve = vi.fn(() => ['inner_join']);
+    const source = {
+      id: 'drag',
+      position: { x: 600, y: 0 },
+      measured: { width: 100, height: 72 },
+      data: {},
+    };
+    const target = {
+      ...source,
+      id: 'target',
+      position: { x: 0, y: 140 },
+      data: { groupedSources: [], resolveAlgebraicCompositionOperations: resolve },
+    };
+    const above = {
+      ...source,
+      id: 'above',
+      position: { x: 0, y: 0 },
+      measured: { width: 320, height: 248 },
+    };
+    const hidden = { ...source, id: 'hidden', position: { x: 0, y: 272 }, hidden: true };
+    await renderViewport({ nodesWithImpact: [source, above, hidden, target] });
+    const rendered = xyflowState.lastReactFlowProps
+      ?.nodes as CanvasViewportProps['nodesWithImpact'];
+    expect(rendered[3]?.position.y).toBe(272);
+    const drag = xyflowState.lastReactFlowProps?.onNodeDrag as ReactFlowNodeDragCallback;
+    const moved = { ...source, position: { x: 0, y: 272 } };
+    act(() => {
+      drag({}, moved, [moved]);
+    });
+    expect(resolve).toHaveBeenCalledWith({ sourceNodeId: 'drag', targetNodeId: 'target' });
+  });
+
   it('keeps algebraic drag completion on the existing command path exactly once', async () => {
     const onNodeDragStop = vi.fn();
     const onComposeCanvasNodes = vi.fn();
