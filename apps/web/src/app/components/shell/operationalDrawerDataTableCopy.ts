@@ -103,6 +103,14 @@ export function formatDataGridCount(
     const template = total === 1 ? copy.filteredOne : copy.filteredMany;
     return template.replace('{visible}', String(visible)).replace('{total}', String(total));
   }
-  const template = visible === 1 ? copy.one : copy.many;
-  return template.replace('{count}', String(visible));
+  return formatDataGridTotal(visible, copy);
+}
+
+export function formatDataGridTotal(
+  count: number | bigint,
+  copy: OperationalDrawerDataTableCopy['rowCount'],
+  formatter?: Intl.NumberFormat
+): string {
+  const template = count === 1 || count === 1n ? copy.one : copy.many;
+  return template.replace('{count}', formatter?.format(count) ?? String(count));
 }

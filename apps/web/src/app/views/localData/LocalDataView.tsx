@@ -238,7 +238,7 @@ function savedDatasetLabel(head: LocalDataGenerationManifestV1, copy: LocalDataC
   const { sourceRef } = head.request;
   const title = sourceLabel(sourceRef);
   const coverage = head.coverage.kind === 'full' ? copy.full : copy.sample;
-  return `${title} · ${coverage} · ${head.rowCount} ${copy.rows} · ${head.generationId.slice(-8)}`;
+  return `${title} · ${coverage} · ${copy.rows(head.rowCount)} · ${head.generationId.slice(-8)}`;
 }
 
 function catalogueFailure(error: unknown, copy: LocalDataCopy): string {

@@ -66,9 +66,7 @@ export function LocalDataPreview({
           DuckDB · LOCAL · <bdi>{sourceLabel(generation.request.sourceRef)}</bdi>
         </strong>
         <span>{generation.coverage.kind === 'full' ? copy.full : copy.sample}</span>
-        <span>
-          {new Intl.NumberFormat(language).format(BigInt(generation.rowCount))} {copy.rows}
-        </span>
+        <span>{copy.rows(generation.rowCount)}</span>
         <span>
           {copy.captured}{' '}
           <time dateTime={generation.createdAt}>{date.format(new Date(generation.createdAt))}</time>
