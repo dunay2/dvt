@@ -59,6 +59,15 @@ describe('Canvas visual audit', () => {
     cy.get(candidates).find('button').should('have.length', 1).and('be.focused');
     pressNativeKey('Enter');
     cy.get(modelCard).should('have.class', 'selected');
+    cy.get(modelCard)
+      .find('[data-slot="canvas-output-plan"]')
+      .should('have.attr', 'aria-pressed', 'true');
+    cy.get('[data-slot="canvas-plan-scope"]').should('be.visible').and('contain.text', 'Inputs');
+    cy.contains('button', 'Hide plan').click();
+    cy.get('[data-slot="canvas-plan-scope"]').should('not.exist');
+    cy.get(modelCard).find('[data-slot="canvas-output-plan"]').focus();
+    pressNativeKey('Enter');
+    cy.get('[data-slot="canvas-plan-scope"]').should('be.visible');
     cy.get('[data-slot="shell-preview-command"]').should('be.enabled');
     cy.then(() => expect(getE2eApiCalls(/\/preview/, 'POST')).to.have.length(0));
   });

@@ -59,6 +59,40 @@ describe('Protected explicit Sink Preview intent', () => {
       outputCandidates: [{ id: sink.id, name: sink.name }],
     });
   });
+  it('reviews only the selected branch and its configured destination', () => {
+    const input = fixture();
+    const sink = input.canonicalNodes.at(-1)!;
+    const transform = input.canonicalNodes.at(-2)!;
+    const alternate = { ...transform, id: 'alternate', name: 'Directo' };
+    const result = buildProtectedDvtPreviewProjection({
+      ...input,
+      canonicalNodes: [...input.canonicalNodes, alternate],
+      canonicalEdges: [
+        ...input.canonicalEdges,
+        ...input.canonicalEdges.slice(0, -1).map((edge) => ({
+          ...edge,
+          id: 'other-' + edge.id,
+          targetId: alternate.id,
+        })),
+      ],
+    });
+    expect(result).toMatchObject({
+      ok: true,
+      review: {
+        outputs: [{ id: sink.id }, { id: alternate.id }],
+        selected: { id: sink.id, model: transform.name, target: 'analytics.orders' },
+      },
+    });
+    if (!result.ok) throw new Error(result.cause);
+    expect([...result.review.selected.sources].sort()).toEqual(
+      input.canonicalNodes
+        .slice(0, -2)
+        .map((node) => node.name)
+        .sort()
+    );
+    expect(result.scopedNodeIds).not.toContain(alternate.id);
+  });
+
   it('selects the Sink with its full semantic closure and invalidates on destination edits', () => {
     const input = fixture();
     const result = buildProtectedDvtPreviewProjection(input);

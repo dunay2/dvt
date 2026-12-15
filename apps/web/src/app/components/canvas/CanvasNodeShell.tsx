@@ -4,7 +4,7 @@ import type { DragEventHandler, MouseEvent as ReactMouseEvent, ReactNode } from 
 import { ContextMenu, ContextMenuTrigger } from '../ui/context-menu';
 import { cn } from '../ui/utils';
 import { CanvasNodeContextMenuView } from './CanvasNodeContextMenuView';
-import { CanvasNodeMenuAvailable } from './CanvasNodeMenuTrigger';
+import { CanvasNodeMenuContext } from './CanvasNodeMenuTrigger';
 import {
   CanvasNodePortHandle,
   type CanvasNodePortCompatibilityView,
@@ -100,9 +100,9 @@ export function CanvasNodeShell({
               />
             )}
 
-            <CanvasNodeMenuAvailable.Provider value={contextMenuModel.actionGroups.length > 0}>
+            <CanvasNodeMenuContext.Provider value={contextMenuModel}>
               {children}
-            </CanvasNodeMenuAvailable.Provider>
+            </CanvasNodeMenuContext.Provider>
 
             {shouldShowSourceHandle && (
               <CanvasNodePortHandle

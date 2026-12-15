@@ -58,11 +58,10 @@ import { useApplicationLanguageStore } from '../../stores/applicationLanguageSto
 import type { CanvasEdgeCommandRunner } from './useCanvasEdgeCommandRunner';
 import type { CanonicalNode } from '../../types/canonical';
 import type { PlanRunReadinessReadModel } from './canvasPlanReadiness';
-import { CanvasPreviewOutputChoices } from './CanvasPreviewOutputChoices';
 import { focusAfterCanvasNavigation } from './useCanvasWorkbenchFocus';
 
 type CanvasViewportProps = {
-  readonly previewDiagnostic?: PlanRunReadinessReadModel['diagnostic'];
+  readonly previewReadiness?: PlanRunReadinessReadModel;
   readonly canEditEdges: boolean;
   readonly canMoveNodes?: boolean;
   readonly referencePlacementScope?: string;
@@ -510,6 +509,20 @@ function CanvasViewportWithPresenter({
     reactFlow,
   });
 
+  const focusOutput = useCallback(
+    (id: string) => {
+      const focus = () => {
+        if (!focusRenderedNode(id)) return false;
+        focusAfterCanvasNavigation('[data-slot="shell-preview-command"]');
+        return true;
+      };
+      if (focus()) return;
+      graphFilterController.clear();
+      requestAnimationFrame(focus);
+    },
+    [focusRenderedNode, graphFilterController]
+  );
+
   const surface = (
     <CanvasViewportSurfaceView
       key={JSON.stringify([props.catalogueScopeKey, props.canMoveNodes ?? props.canEditEdges])}
@@ -529,25 +542,8 @@ function CanvasViewportWithPresenter({
       gridSize={props.gridSize}
       canvasSnapToGrid={props.canvasSnapToGrid}
       inspectOutput={selectedOutputInspection(props)}
-      previewChoices={
-        props.previewDiagnostic?.outputCandidates == null ? undefined : (
-          <CanvasPreviewOutputChoices
-            diagnostic={props.previewDiagnostic}
-            canSelect={canSelectNodes}
-            onSelect={(id) => {
-              if (focusRenderedNode(id))
-                focusAfterCanvasNavigation('[data-slot="shell-preview-command"]');
-              else {
-                graphFilterController.clear();
-                requestAnimationFrame(() => {
-                  if (focusRenderedNode(id))
-                    focusAfterCanvasNavigation('[data-slot="shell-preview-command"]');
-                });
-              }
-            }}
-          />
-        )
-      }
+      previewReadiness={props.previewReadiness}
+      onFocusOutput={focusOutput}
       viewport={props.viewport}
       onNodesChange={props.onNodesChange}
       onEdgesChange={props.onEdgesChange}

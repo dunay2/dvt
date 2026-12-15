@@ -15,8 +15,10 @@ import {
   type ReactFlowProps,
   type AriaLabelConfig,
 } from '@xyflow/react';
-import type { DragEventHandler, ReactNode, RefObject } from 'react';
+import type { DragEventHandler, RefObject } from 'react';
 import { CanvasCardDensityControl, useCanvasCardDensity } from './CanvasCardDensity';
+import { CanvasPreviewOutputChoices } from './CanvasPreviewOutputChoices';
+import type { PlanRunReadinessReadModel } from './canvasPlanReadiness';
 import { Button } from '../../components/ui/button';
 
 import {
@@ -57,7 +59,8 @@ type CanvasViewportSurfaceViewProps = Readonly<{
   canvasId?: string;
   densityScope?: string;
   inspectOutput?: () => void;
-  previewChoices?: ReactNode;
+  previewReadiness?: PlanRunReadinessReadModel;
+  onFocusOutput?: (id: string) => void;
   viewportRef: RefObject<HTMLDivElement>;
   resolvedCanvasPalette: CanvasHexColor;
   canEditEdges: boolean;
@@ -128,7 +131,8 @@ type CanvasReactFlowSurfaceProps = Omit<
   | 'nodeHealthPopoverModel'
   | 'graphFilterController'
   | 'inspectOutput'
-  | 'previewChoices'
+  | 'previewReadiness'
+  | 'onFocusOutput'
 > & { onCloseGraphFilter: () => void; density: ReturnType<typeof useCanvasCardDensity> };
 
 function CanvasViewportReactFlowSurface({
@@ -314,7 +318,8 @@ export function CanvasViewportSurfaceView({
   graphSearchController,
   graphFilterController,
   inspectOutput,
-  previewChoices,
+  previewReadiness,
+  onFocusOutput,
   copy,
   ...reactFlowSurfaceProps
 }: CanvasViewportSurfaceViewProps): JSX.Element {
@@ -345,21 +350,27 @@ export function CanvasViewportSurfaceView({
         className={styles.viewport}
         onContextMenuCapture={contextMenuPresenter.handleViewportContextMenu}
       >
-        <CanvasViewportReactFlowSurface
-          {...reactFlowSurfaceProps}
-          viewportRef={viewportRef}
-          contextMenuPresenter={contextMenuPresenter}
-          contextSurfaceLabel={contextSurfaceLabel}
-          onCloseNodeHealthPopover={onCloseNodeHealthPopover}
-          onCloseGraphFilter={() => graphFilterController.setOpen(false)}
-          density={density}
-          graphSearchController={graphSearchController}
+        <CanvasPreviewOutputChoices
+          readiness={previewReadiness}
+          canSelect={reactFlowSurfaceProps.canSelectNodes}
+          onFocusOutput={onFocusOutput}
           copy={copy}
-        />
-        <CanvasGraphSearchControl binding={graphSearchController} copy={copy} />
-        <CanvasGraphFilterControl binding={graphFilterController} copy={copy} />
-        {previewChoices}
-        {overview && inspectOutput != null && previewChoices == null ? (
+        >
+          <CanvasViewportReactFlowSurface
+            {...reactFlowSurfaceProps}
+            viewportRef={viewportRef}
+            contextMenuPresenter={contextMenuPresenter}
+            contextSurfaceLabel={contextSurfaceLabel}
+            onCloseNodeHealthPopover={onCloseNodeHealthPopover}
+            onCloseGraphFilter={() => graphFilterController.setOpen(false)}
+            density={density}
+            graphSearchController={graphSearchController}
+            copy={copy}
+          />
+          <CanvasGraphSearchControl binding={graphSearchController} copy={copy} />
+          <CanvasGraphFilterControl binding={graphFilterController} copy={copy} />
+        </CanvasPreviewOutputChoices>
+        {overview && inspectOutput != null ? (
           <Button
             type="button"
             className={styles.overviewOutput}

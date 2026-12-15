@@ -5,7 +5,8 @@ import { makePlanRef } from '../../testing/contractTestUtils';
 import type { PlanViewModel } from '../../types/plans';
 import { resolveCanvasViewCopy } from './canvasCopyCatalog';
 import { observePlanRunReadiness, type PlanRunReadinessArgs } from './canvasPlanReadiness';
-import { presentPlanRunReadiness } from './canvasReadinessPresentation';
+import { deriveCanvasExecutionState } from './canvasExecutionState';
+import { describePlanScope, presentPlanRunReadiness } from './canvasReadinessPresentation';
 
 function persistedPlan(): PlanViewModel {
   return {
@@ -30,6 +31,56 @@ function readinessFacts(overrides: Partial<PlanRunReadinessArgs> = {}): PlanRunR
 }
 
 describe('canvasPlanReadiness', () => {
+  it('keeps output choices when a prepared branch is deselected', () => {
+    const outputCandidates = [
+      { id: 'one', name: 'Pares' },
+      { id: 'two', name: 'Directo' },
+    ];
+    const state = deriveCanvasExecutionState({
+      graph: {
+        executionStrategy: {
+          kind: 'dvt_protected_preview',
+          previewProfile: 'planner-generic-v1',
+          sourceFamily: 'dvt',
+        },
+        executionAvailable: true,
+        canPlanGraph: false,
+        selectedNodeIds: [],
+        draftSignature: null,
+        failure: { cause: 'protected_path_required', outputCandidates },
+      },
+      runAdmission: { allowed: true },
+      currentPlan: persistedPlan(),
+      lastPlannedDraftSignature: 'selected-pares',
+      latestPreviewOutcome: null,
+    });
+    expect(state.planRunReadiness).toMatchObject({ previewState: 'stale', target: null });
+    expect(
+      presentPlanRunReadiness(state.planRunReadiness, 'es').diagnostic?.outputCandidates
+    ).toEqual(outputCandidates);
+  });
+
+  it('uses physical tables only while the matching Preview is admitted', () => {
+    const copy = resolveCanvasViewCopy('es');
+    const output = { id: 'model', name: 'Orders' };
+    const review = {
+      outputs: [output],
+      selected: {
+        ...output,
+        model: output.name,
+        sources: ['Orders source'],
+        target: 'next.orders',
+      },
+    };
+    const scope = (isCurrentPlanStale: boolean): ReturnType<typeof describePlanScope> => {
+      const state = observePlanRunReadiness(readinessFacts({ isCurrentPlanStale }));
+      const view = presentPlanRunReadiness(state, 'es', review);
+      return describePlanScope(view.outputReview!, copy);
+    };
+    expect(scope(false)).toMatchObject({ inputs: 'raw.orders', targets: 'analytics.fct_sales' });
+    expect(scope(true)).toMatchObject({ inputs: 'Orders source', targets: 'next.orders' });
+  });
+
   it('carries only an admitted exact target and derives proof from the actual plan', () => {
     const plan = persistedPlan();
     const evaluation = observePlanRunReadiness(readinessFacts({ currentPlan: plan }));

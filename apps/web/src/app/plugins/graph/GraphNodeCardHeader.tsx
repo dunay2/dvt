@@ -1,10 +1,10 @@
 /** Render the card title, identity control and header metrics together. */
 import type { ReactElement } from 'react';
 import { CodeXml } from 'lucide-react';
-import { useContext } from 'react';
 import {
-  CanvasNodeMenuAvailable,
+  useCanvasNodeMenuAvailable,
   CanvasNodeMenuTrigger,
+  useCanvasNodeHeaderAction,
 } from '../../components/canvas/CanvasNodeMenuTrigger';
 import { ModelIdentitySelect } from '../../components/inspector/ModelIdentitySelect';
 import { canvasNodeEmbeddedControlProps } from '../../components/canvas/canvasNodeInteractionBoundary';
@@ -44,7 +44,8 @@ export function GraphNodeCardHeader({
 }: HeaderProps): ReactElement {
   const language = useApplicationLanguageStore((state) => state.language);
   const { codeLabel, actionsLabel } = resolveGraphNodeCardCopy(language);
-  const hasMenu = useContext(CanvasNodeMenuAvailable);
+  const action = useCanvasNodeHeaderAction(graphNodeCardLayoutClasses.codeAction);
+  const hasMenu = useCanvasNodeMenuAvailable();
   const subtitle = visibleCardSubtitle(cardModel, sourceCardAppearance);
   return (
     <div
@@ -70,7 +71,7 @@ export function GraphNodeCardHeader({
           )}
         </div>
       </div>
-      {metrics.length === 0 && onOpenCode == null && !hasMenu ? null : (
+      {metrics.length === 0 && onOpenCode == null && !hasMenu && action == null ? null : (
         <div
           data-slot="graph-node-card-header-rail"
           className={graphNodeCardLayoutClasses.headerActions}
@@ -93,6 +94,7 @@ export function GraphNodeCardHeader({
               <CodeXml size={14} aria-hidden="true" />
             </button>
           )}
+          {action}
           <CanvasNodeMenuTrigger
             label={actionsLabel}
             className={graphNodeCardLayoutClasses.codeAction}

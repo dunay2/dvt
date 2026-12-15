@@ -9,6 +9,15 @@ export const canvasViewExecutionCopyEs = {
     'La previsualización se detuvo porque este Canvas no tiene autoridad graph-draft exclusiva. Abre el proyecto con autoridad de ficheros o resuelve el conflicto de autoridad del Canvas.',
   planGraphDbtCompilationFailedMessage:
     'La previsualización se detuvo porque la compilación nativa de DBT no validó los modelos generados. Revisa el SQL del modelo y la configuración del destino.',
+  previewOutputLabel: 'Salida',
+  previewReviewPlan: 'Ver plan',
+  previewHidePlan: 'Ocultar plan',
+  previewScopeTitle: 'Alcance elegido',
+  previewReviewSources: 'Entradas',
+  previewReviewModel: 'Modelo',
+  previewPendingTarget: 'Por confirmar en la vista previa',
+  previewNoSources: 'Sin entradas externas',
+  previewReviewConfirmed: 'Plan preparado',
   previewChooseOutputMessage: 'Elige el resultado que quieres ejecutar',
   previewProvenanceTransformPathRequiredMessage:
     'Para ver la vista previa de este Canvas, selecciona un único modelo final o su salida y comprueba que sus fuentes estén conectadas.',
@@ -131,7 +140,8 @@ export const canvasViewExecutionCopyEs = {
   runStartingMessage: 'Iniciando ejecución…',
   runReceiptUnavailableMessage:
     'No llegó el recibo. Recupera esta solicitud para encontrar su ejecución.',
-  planStatusPreviewRequiredMessage: 'Se requiere un preview antes de arrancar.',
+  planStatusPreviewRequiredMessage:
+    'Prepara la vista previa para confirmar el destino antes de ejecutar.',
   planStatusPreviewNotAlignedMessage:
     'Execution Preview no esta alineado con la referencia de Execution Preview activa. Previsualiza la ejecucion otra vez antes de arrancar.',
   planStatusPreviewNotPersistedMessage:

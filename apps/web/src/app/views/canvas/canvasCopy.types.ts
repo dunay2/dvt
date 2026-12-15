@@ -242,6 +242,15 @@ export type CanvasViewCopy = {
   readonly planGraphModelSqlDivergenceMessageTemplate: string;
   readonly planGraphAuthorityRefusedMessage: string;
   readonly planGraphDbtCompilationFailedMessage: string;
+  readonly previewOutputLabel: string;
+  readonly previewReviewPlan: string;
+  readonly previewHidePlan: string;
+  readonly previewScopeTitle: string;
+  readonly previewReviewSources: string;
+  readonly previewReviewModel: string;
+  readonly previewPendingTarget: string;
+  readonly previewNoSources: string;
+  readonly previewReviewConfirmed: string;
   readonly previewChooseOutputMessage: string;
   readonly previewProvenanceTransformPathRequiredMessage: string;
   readonly runNoPlanMessage: string;

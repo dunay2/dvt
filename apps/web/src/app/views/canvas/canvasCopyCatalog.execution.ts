@@ -9,6 +9,15 @@ export const canvasViewExecutionCopyByKey = {
     'Preview stopped because this Canvas does not have exclusive graph-draft authority. Open the file-authoritative project or resolve the Canvas authority conflict.',
   planGraphDbtCompilationFailedMessage:
     'Preview stopped because native DBT compilation did not validate the generated models. Review the model SQL and target configuration.',
+  previewOutputLabel: 'Output',
+  previewReviewPlan: 'View plan',
+  previewHidePlan: 'Hide plan',
+  previewScopeTitle: 'Selected scope',
+  previewReviewSources: 'Inputs',
+  previewReviewModel: 'Model',
+  previewPendingTarget: 'To confirm in preview',
+  previewNoSources: 'No external inputs',
+  previewReviewConfirmed: 'Prepared plan',
   previewChooseOutputMessage: 'Choose the result to run',
   previewProvenanceTransformPathRequiredMessage:
     'To preview this Canvas, select a single final model or its output and check that its input sources are connected.',

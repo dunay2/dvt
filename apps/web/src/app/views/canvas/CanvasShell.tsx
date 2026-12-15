@@ -273,7 +273,7 @@ export default function CanvasShell({
                 model.setActive(false);
                 code.showCanvas();
                 focus.enter(
-                  '[data-slot="canvas-preview-output-choices"] button, [data-slot="canvas-preview-output-choices"][tabindex]'
+                  '[data-slot="canvas-preview-output-choices"] :is(button, select), [data-slot="canvas-preview-output-choices"][tabindex]'
                 );
               }}
               onStartRun={chromeCommands.onRun}
