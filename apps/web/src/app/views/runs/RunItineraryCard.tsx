@@ -6,6 +6,7 @@ import { Button } from '../../components/ui/button';
 import type { MaterializationEvidence, RunSnapshot } from '../../ports/runs';
 import { publicationTargetRows } from '../../services/runs/publicationTargetRows';
 import type { RunWorkspaceViewModel } from '../../services/runs/runWorkspaceModel';
+import { useRunListOrigin } from './runListOrigin';
 import { runResultsHref } from './runDetailNavigation';
 import { useRunStatesCopy } from './runStatesCopy';
 import { runSummaryFacts } from './runSummaryFacts';
@@ -39,6 +40,7 @@ export function RunItineraryCard({
 
 function PublishedResult({ snapshot, evidence }: Summary) {
   const { copy, language } = useRunStatesCopy();
+  const { state } = useRunListOrigin();
   const receipt = snapshot.publication;
   if (snapshot.status !== 'completed') return null;
   const target = receipt
@@ -60,7 +62,7 @@ function PublishedResult({ snapshot, evidence }: Summary) {
         </div>
       )}
       <Button size="sm" variant="outline" asChild>
-        <Link to={runResultsHref(snapshot.runId)}>
+        <Link state={state} to={runResultsHref(snapshot.runId)}>
           {copy.resultsLink}
           <ArrowRight aria-hidden="true" />
         </Link>

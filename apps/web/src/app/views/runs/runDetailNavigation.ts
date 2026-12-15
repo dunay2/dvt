@@ -8,8 +8,9 @@ import type { UiRunStatus } from '../../ports/runs';
 
 type RunDetailTab = 'models' | 'summary' | 'result' | 'provenance' | 'diagnostics';
 
-function runDetailHref(runId: string, tab: 'models' | 'result'): string {
-  return `/runs/${encodeURIComponent(runId)}?tab=${tab}`;
+function runDetailHref(runId: string, tab: RunDetailTab): string {
+  const path = '/runs/' + encodeURIComponent(runId);
+  return tab === 'summary' ? path : path + '?tab=' + tab;
 }
 
 export function runResultsHref(runId: string): string {
@@ -37,6 +38,14 @@ function resolveTab(value: string | null, canInspectResult: boolean): RunDetailT
   }
 }
 
+export function adjacentRunHref(
+  run: { runId: string; status: UiRunStatus },
+  section: string | null
+) {
+  const tab = resolveTab(section, canInspectRunResult(run.status));
+  return runDetailHref(run.runId, tab === 'models' ? 'summary' : tab);
+}
+
 export function useRunDetailTabPosition(status: UiRunStatus) {
   const location = useLocation();
   const navigate = useNavigate();
@@ -61,7 +70,7 @@ export function useRunDetailTabPosition(status: UiRunStatus) {
     else nextSearch.set('tab', nextTab);
     void navigate(
       { pathname: location.pathname, search: nextSearch.toString(), hash: location.hash },
-      { preventScrollReset: true, flushSync: true }
+      { preventScrollReset: true, flushSync: true, state: location.state }
     );
   }
 

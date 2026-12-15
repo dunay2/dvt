@@ -7,9 +7,11 @@ import { Button } from '../../components/ui/button';
 import { useRunSnapshotQuery } from '../../queries/runsQueries';
 import { useWorkspaceQueryContext } from '../../queries/workspaceQueries';
 import { useRunStatesCopy } from './runStatesCopy';
+import { useRunListOrigin } from './runListOrigin';
 import { resolveModelOrigin } from './runModelNavigation';
 
 export function RunModelReturn({ params }: Readonly<{ params: URLSearchParams }>) {
+  const { state } = useRunListOrigin();
   const { scope, layoutKey } = useWorkspaceQueryContext();
   const header = useContext(WorkbenchHeader);
   const { copy, language } = useRunStatesCopy();
@@ -25,7 +27,7 @@ export function RunModelReturn({ params }: Readonly<{ params: URLSearchParams }>
     : snapshot.runId;
   return createPortal(
     <Button variant="ghost" size="sm" asChild>
-      <Link to={href} title={snapshot.runId} data-slot="model-origin-result">
+      <Link state={state} to={href} title={snapshot.runId} data-slot="model-origin-result">
         {copy.returnToResult} · {time}
       </Link>
     </Button>,

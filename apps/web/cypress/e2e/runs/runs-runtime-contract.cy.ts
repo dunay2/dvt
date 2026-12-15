@@ -293,6 +293,10 @@ describe('Runs runtime contract', () => {
     cy.get('select[name="run-status-filter"]').should('have.value', 'completed');
     cy.go('forward');
     checkRunSectionKeyboardAndHistory();
+    cy.get('[data-slot="run-navigator"] a[aria-current="page"]').should('have.length', 1);
+    cy.get('a[href="/runs?status=completed"]').should('be.visible').click();
+    cy.get('a[href="/runs/run_completed"]').should('be.focused');
+    cy.get('select[name="run-status-filter"]').should('have.value', 'completed');
   });
 
   it('renders failed result diagnostics from the snapshot read model', () => {

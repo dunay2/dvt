@@ -176,6 +176,17 @@ export function filterRunOperationalRows(
   );
 }
 
+function compareRunField(
+  left: RunOperationalRow,
+  right: RunOperationalRow,
+  column: RunOperationalSortColumn
+) {
+  if (column === 'startedAt')
+    return compareNullableNumber(parseDateTime(left.startedAt), parseDateTime(right.startedAt));
+  if (column === 'duration') return compareNullableNumber(left.durationMs, right.durationMs);
+  return compareText(left[column], right[column]);
+}
+
 export function sortRunOperationalRows(
   rows: readonly RunOperationalRow[],
   sort: RunOperationalTableSort
@@ -183,32 +194,7 @@ export function sortRunOperationalRows(
   const direction = sort.direction === 'asc' ? 1 : -1;
 
   return [...rows].sort((left, right) => {
-    let result = 0;
-
-    switch (sort.columnId) {
-      case 'runId':
-        result = compareText(left.runId, right.runId);
-        break;
-      case 'status':
-        result = compareText(left.status, right.status);
-        break;
-      case 'startedAt':
-        result = compareNullableNumber(
-          parseDateTime(left.startedAt),
-          parseDateTime(right.startedAt)
-        );
-        break;
-      case 'duration':
-        result = compareNullableNumber(left.durationMs, right.durationMs);
-        break;
-      case 'environment':
-        result = compareText(left.environment, right.environment);
-        break;
-      case 'gitSha':
-        result = compareText(left.gitSha, right.gitSha);
-        break;
-    }
-
+    const result = compareRunField(left, right, sort.columnId);
     return result === 0 ? compareText(left.runId, right.runId) : result * direction;
   });
 }
@@ -254,4 +240,13 @@ export function serializeRunOperationalTableSearchParams(
   }
 
   return params;
+}
+
+export function projectRunCollection(
+  runs: readonly RunSummaryItem[],
+  language: ApplicationLanguage,
+  table: RunOperationalTableState
+) {
+  const rows = buildRunOperationalRows(runs, language);
+  return sortRunOperationalRows(filterRunOperationalRows(rows, table.filters), table.sort);
 }

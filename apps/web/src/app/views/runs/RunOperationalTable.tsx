@@ -4,7 +4,7 @@
  */
 import { flexRender, getCoreRowModel, useReactTable, type ColumnDef } from '@tanstack/react-table';
 import { ArrowUpDown } from 'lucide-react';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { Link } from 'react-router';
 
 import { Badge } from '../../components/ui/badge';
@@ -29,6 +29,7 @@ import {
   type RunOperationalTableSort,
 } from './runOperationalTableModel';
 import { useRunStatesCopy } from './runStatesCopy';
+import { runListOrigin, useReturningRunId } from './runListOrigin';
 import { RunTableIdentity } from './RunTableIdentity';
 import type { RunControlCommandController } from './useRunControlCommands';
 import styles from './RunOperationalTable.module.css';
@@ -74,6 +75,15 @@ export function RunOperationalTable({
   isLoading,
 }: RunOperationalTableProps) {
   const { copy } = useRunStatesCopy();
+  const returningRun = useReturningRunId();
+  const surface = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!returningRun || isLoading) return;
+    surface.current
+      ?.querySelector<HTMLAnchorElement>('[data-state="selected"] [data-slot="run-identity"] a')
+      ?.focus();
+  }, [returningRun, isLoading]);
+  const origin = useMemo(() => runListOrigin({ filters, sort }), [filters, sort]);
   const columns = useMemo<ColumnDef<RunOperationalRow>[]>(
     () => [
       {
@@ -81,7 +91,7 @@ export function RunOperationalTable({
         header: copy.runTableHeaders.runId,
         cell: ({ row }) => (
           <div className={styles.identity}>
-            <RunTableIdentity runId={row.original.runId} copy={copy} />
+            <RunTableIdentity origin={origin} runId={row.original.runId} copy={copy} />
             {runControls ? (
               <RunControlActions
                 runId={row.original.runId}
@@ -101,11 +111,19 @@ export function RunOperationalTable({
         header: copy.runTableHeaders.explore,
         cell: ({ row: { original: run } }) => (
           <div className={styles.destinations}>
-            <Link to={runModelsHref(run.runId)} aria-label={copy.modelLinkLabel(run.runId)}>
+            <Link
+              state={origin}
+              to={runModelsHref(run.runId)}
+              aria-label={copy.modelLinkLabel(run.runId)}
+            >
               {copy.modelLink}
             </Link>
             {canInspectRunResult(run.status) && (
-              <Link to={runResultsHref(run.runId)} aria-label={copy.resultsLinkLabel(run.runId)}>
+              <Link
+                state={origin}
+                to={runResultsHref(run.runId)}
+                aria-label={copy.resultsLinkLabel(run.runId)}
+              >
                 {copy.resultsLink}
               </Link>
             )}
@@ -149,7 +167,7 @@ export function RunOperationalTable({
         ),
       },
     ],
-    [copy, runControls]
+    [copy, runControls, origin]
   );
   const table = useReactTable({
     data: rows,
@@ -168,7 +186,12 @@ export function RunOperationalTable({
   };
 
   return (
-    <div data-slot="run-operational-table" className={styles.surface}>
+    <div
+      ref={surface}
+      data-route-document="/runs"
+      data-slot="run-operational-table"
+      className={styles.surface}
+    >
       <div className={styles.filters}>
         <label className={styles.search}>
           <span className="sr-only">{copy.runTableSearchLabel}</span>
@@ -246,7 +269,7 @@ export function RunOperationalTable({
         <TableBody>
           {table.getRowModel().rows.length > 0 ? (
             table.getRowModel().rows.map((row) => (
-              <TableRow key={row.id}>
+              <TableRow key={row.id} data-state={returningRun === row.id ? 'selected' : undefined}>
                 {row.getVisibleCells().map((cell) => (
                   <TableCell key={cell.id} data-column={cell.column.id} className={styles.cell}>
                     {flexRender(cell.column.columnDef.cell, cell.getContext())}
