@@ -44,8 +44,16 @@ export const localDataCopy = {
     sample: 'First rows',
     requestedRows: 'Rows requested',
     datasets: 'Saved datasets',
-    empty: 'Capture a table to browse its rows here.',
-    select: 'Choose a saved dataset.',
+    examples: 'Examples with DuckDB',
+    sampleTitle: 'Explore a sample',
+    sampleHelp:
+      'Choose a connection, find a table and capture the first 100 rows to check dates or amounts.',
+    fullTitle: 'Keep a full copy',
+    fullHelp: 'Choose “Full dataset” to browse a table by page without querying the source again.',
+    filterTitle: 'Find and sort records',
+    filterHelp:
+      'Open a saved dataset, filter by customer and sort by amount. Filters and sorting apply to the current page.',
+    open: 'Open',
     loading: 'Loading local data…',
     working: 'Capturing…',
     cancel: 'Cancel capture',
@@ -106,8 +114,17 @@ export const localDataCopy = {
     sample: 'Primeras filas',
     requestedRows: 'Filas solicitadas',
     datasets: 'Conjuntos guardados',
-    empty: 'Captura una tabla para consultar sus filas aquí.',
-    select: 'Elige un conjunto guardado.',
+    examples: 'Ejemplos con DuckDB',
+    sampleTitle: 'Explorar una muestra',
+    sampleHelp:
+      'Elige una conexión, busca una tabla y captura las primeras 100 filas para comprobar fechas o importes.',
+    fullTitle: 'Guardar una tabla completa',
+    fullHelp:
+      'Elige «Copia completa» para recorrer la tabla por páginas sin volver a consultar el origen.',
+    filterTitle: 'Buscar y ordenar registros',
+    filterHelp:
+      'Abre un conjunto guardado, filtra por cliente y ordena por importe. El filtro y el orden se aplican a la página actual.',
+    open: 'Abrir',
     loading: 'Cargando datos locales…',
     working: 'Capturando…',
     cancel: 'Cancelar captura',

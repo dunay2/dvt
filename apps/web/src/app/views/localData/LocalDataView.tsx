@@ -1,7 +1,7 @@
 /** The scoped LOCAL workbench composes capture and saved-generation preview. */
 import { queryKeys } from '../../queries/queryKeys';
 import { useQuery } from '@tanstack/react-query';
-import { useState, useSyncExternalStore } from 'react';
+import { useRef, useState, useSyncExternalStore, type Ref } from 'react';
 import type { LocalDataGenerationManifestV1 } from '@dvt/contracts';
 
 import { RotateCw } from 'lucide-react';
@@ -13,6 +13,7 @@ import { useLocalDataPort, useSessionContext } from '../../services/AppServicesC
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
 import { useAuthorizationStore } from '../../stores/authorizationStore';
 
+import { LocalDataExamples } from './LocalDataExamples';
 import { LocalDataCaptureForm } from './LocalDataCaptureForm';
 import { localDataCopy, type LocalDataCopy } from './localDataCopy';
 import { sameSource, sourceLabel } from './localDataChoice';
@@ -42,6 +43,7 @@ function LocalDataWorkbench({
   const language = useApplicationLanguageStore((state) => state.language);
   const copy = localDataCopy[language];
   const [selection, select] = useState<Selection | null>(null);
+  const datasetSelector = useRef<HTMLSelectElement>(null);
   const heads = useQuery({
     queryKey: queryKeys.workspace.localHeads(scopeKey),
     queryFn: ({ signal }) => port.list(signal),
@@ -54,18 +56,27 @@ function LocalDataWorkbench({
   });
   return (
     <section className={styles.workbench} aria-label={copy.title}>
-      <LocalDataHeader
-        {...{ copy, selection, select, capture }}
-        heads={heads.isSuccess ? heads.data : undefined}
-      />
-      {heads.isSuccess ? (
-        <LocalDataCaptureForm
-          scope={scope}
-          copy={copy}
-          busy={capture.busy}
-          onCapture={capture.capture}
-        />
-      ) : null}
+      <header className={styles.header}>
+        <div className={styles.title}>
+          <DuckDbIcon aria-hidden="true" width={18} height={18} />
+          <h1>{copy.title}</h1>
+        </div>
+        {heads.isSuccess && (
+          <>
+            <SavedDatasets
+              {...{ copy, selection, select, capture, datasetSelector }}
+              heads={heads.data}
+            />
+            <LocalDataCaptureForm
+              scope={scope}
+              copy={copy}
+              busy={capture.busy}
+              onCapture={capture.capture}
+            />
+          </>
+        )}
+        <LocalDataCaptureActions {...{ capture, copy }} />
+      </header>
       {heads.isPending && (
         <p className={styles.message} role="status">
           {copy.loading}
@@ -93,7 +104,15 @@ function LocalDataWorkbench({
       />
       {heads.isSuccess &&
         (selection === null ? (
-          <p className={styles.message}>{heads.data.length === 0 ? copy.empty : copy.select}</p>
+          <LocalDataExamples
+            copy={copy}
+            heads={heads.data}
+            busy={capture.busy}
+            onOpen={(head) => {
+              select(head);
+              datasetSelector.current?.focus();
+            }}
+          />
         ) : (
           <LocalDataPreview
             key={selection.generationId}
@@ -151,44 +170,44 @@ function CaptureFailure({
   );
 }
 
-function LocalDataHeader({
+function SavedDatasets({
+  datasetSelector,
   heads,
   copy,
   selection,
   select,
   capture,
 }: Readonly<{
-  heads: readonly LocalDataGenerationManifestV1[] | undefined;
+  datasetSelector: Ref<HTMLSelectElement>;
+  heads: readonly Selection[];
   copy: LocalDataCopy;
   selection: Selection | null;
   select: (selection: Selection | null) => void;
   capture: ReturnType<typeof useLocalDataCapture>;
-}>): JSX.Element {
+}>): JSX.Element | null {
+  if (heads.length === 0) return null;
   const selectedId = selection?.generationId;
-  const current = heads?.find((head) => head.generationId === selectedId);
+  const current = heads.find((head) => head.generationId === selectedId);
   return (
-    <header className={styles.header}>
-      <DuckDbIcon aria-hidden="true" width={18} height={18} />
-      <h1>{copy.title}</h1>
-      {heads != null && heads.length > 0 && (
-        <select
-          className={styles.select}
-          aria-label={copy.datasets}
-          value={selectedId ?? ''}
-          disabled={capture.busy}
-          onChange={(event) => {
-            const chosen = heads?.find((head) => head.generationId === event.currentTarget.value);
-            select(chosen ?? null);
-          }}
-        >
-          <option value="">{copy.datasets}</option>
-          {heads?.map((head) => (
-            <option key={head.localDatasetId} value={head.generationId}>
-              {savedDatasetLabel(head, copy)}
-            </option>
-          ))}
-        </select>
-      )}
+    <>
+      <select
+        ref={datasetSelector}
+        className={styles.select}
+        aria-label={copy.datasets}
+        value={selectedId ?? ''}
+        disabled={capture.busy}
+        onChange={(event) => {
+          const chosen = heads.find((head) => head.generationId === event.currentTarget.value);
+          select(chosen ?? null);
+        }}
+      >
+        <option value="">{copy.datasets}</option>
+        {heads.map((head) => (
+          <option key={head.localDatasetId} value={head.generationId}>
+            {savedDatasetLabel(head, copy)}
+          </option>
+        ))}
+      </select>
       {current === undefined ? null : (
         <Button
           size="sm"
@@ -201,8 +220,7 @@ function LocalDataHeader({
           {copy.refresh}
         </Button>
       )}
-      <LocalDataCaptureActions {...{ capture, copy }} />
-    </header>
+    </>
   );
 }
 

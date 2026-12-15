@@ -58,12 +58,13 @@ export function LocalDataPreview({
       </p>
     );
   const { generation, rows } = page.data;
+  const source = sourceLabel(generation.request.sourceRef);
   const date = new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeStyle: 'medium' });
   return (
     <div className={styles.grid}>
       <div className={styles.facts}>
         <strong>
-          DuckDB · LOCAL · <bdi>{sourceLabel(generation.request.sourceRef)}</bdi>
+          DuckDB · LOCAL · <bdi>{source}</bdi>
         </strong>
         <span>{generation.coverage.kind === 'full' ? copy.full : copy.sample}</span>
         <span>{copy.rows(generation.rowCount)}</span>
@@ -102,7 +103,7 @@ export function LocalDataPreview({
         </div>
       </div>
       <OperationalDrawerDataTable
-        caption={copy.title}
+        caption={source}
         columns={generation.request.schema.columns.map((column) => ({
           name: column.name,
           type: column.localType,
