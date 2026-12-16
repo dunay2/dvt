@@ -44,6 +44,30 @@ const model = {
 const read = (value: unknown, key = path): ReturnType<typeof readNativeVersion> =>
   readNativeVersion({ scope, draft, path: key, content: JSON.stringify(value) });
 
+it.each([
+  ['dvt:transform', 'dvt:transform'],
+  ['transform', 'dvt:transform'],
+  ['dvt:transform', 'transform'],
+])('reopens a %s snapshot after a %s save under the same model path', (saved, current) => {
+  const active = WorkspaceGraphAuthoringDraftSchema.parse({
+    ...flow,
+    nodes: [{ ...one, kind: current }, ...flow.nodes.slice(1)],
+  });
+  expect(versionTargets(active).map((target) => target.path)).toEqual([
+    path,
+    modelPath('flow', 'two'),
+  ]);
+  const node = { ...model.node, kind: saved };
+  const content = JSON.stringify({ ...model, node });
+  const next = readNativeVersion({ scope, draft: active, path, content }).draft;
+  expect(next.nodes).toEqual([node, ...active.nodes.slice(1)]);
+  expect(next.edges).toEqual([...active.edges, input]);
+  expect(versionTargets(next).map((target) => target.path)).toEqual([
+    path,
+    modelPath('flow', 'two'),
+  ]);
+});
+
 it('keeps outgoing edges, position and other models while mirroring the active Flow', () => {
   const next = read(model).draft;
   expect(next.nodes[0]?.name).toBe('Old');
@@ -63,6 +87,9 @@ it('rejects mismatched scope, model identity and dangling or unrelated inputs', 
   for (const bad of [
     { scope: { ...scope, environmentId: 'other' } },
     { node: { ...one, id: 'two' } },
+    { node: { ...one, pluginId: 'other' } },
+    { node: { ...one, role: 'input' } },
+    { node: { ...one, kind: 'dvt:source' } },
     { node: { ...one, definitionId: 'other' } },
     { inputs: [{ ...input, sourceId: 'gone' }] },
     { inputs: [{ ...input, targetId: 'two' }] },

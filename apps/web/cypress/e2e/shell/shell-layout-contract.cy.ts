@@ -840,6 +840,7 @@ describe('Shell layout contract', () => {
   });
 
   it('recovers the DuckDB catalogue without reloading or posting a capture', () => {
+    stubSourceCatalogue();
     const heads = '/workspace/local-data/datasets';
     let statusCode = 404;
     stubE2eApi('GET', heads, () => ({ statusCode, body: statusCode === 200 ? [] : {} }));
@@ -862,8 +863,9 @@ describe('Shell layout contract', () => {
       statusCode = 200;
     });
     cy.contains('button', 'Retry').click();
-    cy.get('[role="alert"]').should('not.exist');
     cy.contains('header label', 'Connection').should('be.visible');
+    cy.contains('header select option', 'Postgres QA').should('exist');
+    cy.get('[role="alert"]').should('not.exist');
     cy.contains('h2', 'Examples with DuckDB').should('be.visible');
     cy.then(() => {
       expect(getE2eApiCalls(heads, 'GET')).to.have.length(4);

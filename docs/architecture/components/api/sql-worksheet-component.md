@@ -112,16 +112,33 @@ the existing PostgreSQL cell and type projection.
 The worksheet accepts SQL text without a prepared-statement parameter map. Its
 adapter rejects PostgreSQL `ParamRef` nodes in the validated user AST before
 credential resolution or warehouse client IO. A string literal such as `'$1'`
-remains ordinary SQL data. The wrapper binds its own row limit through `$1` and
-`values: [limit + 1]` in the extended query protocol; it does not interpolate the
-request limit into SQL. The shared structural parser policy remains unchanged.
+remains ordinary SQL data. Send only the admitted statement to a PostgreSQL
+portal using the extended query protocol. Read a single batch of at most
+`limit + 1` rows, then close the portal before reading type metadata or
+committing. The bound is a protocol count, independent of SQL text. Preserve
+the field descriptions when the result contains zero rows.
+
+```mermaid
+flowchart LR
+  Before[Outer SELECT and admitted text] --> Bind[Bind limit to outer query]
+  Admitted[Exact admitted bytes] --> Portal[Open read-only cursor]
+  Portal --> Batch[One bounded fetch]
+  Batch --> Close[Close cursor]
+  Close --> Types[Resolve column types]
+  Types --> Commit[Commit and close]
+  Batch -->|error| Rollback[Roll back and close]
+```
+
+The provider statement timeout still applies. A client deadline bounds the
+read transaction, including portal shutdown. A stalled transport is closed
+without exposing a partial result. The shared parser policy remains unchanged.
 Authorization, catalog lookup and terminal `sql_invalid` history retain their
 existing command lifecycle.
 
 `sqlWorksheetStatementPolicy.ts` owns request-field validation, shared parser
 admission, AST parameter checks and safe diagnostics. The existing
 `PostgresWorkspaceSqlExecutor` calls that policy once and owns credential
-resolution, the bound query and the read-only session lifecycle.
+resolution, bounded reading and the read-only session lifecycle.
 
 Terminal states are `succeeded` and `failed`; browser loading state is transient.
 History contains original SQL, selected public connection reference/name, actor,
@@ -155,11 +172,11 @@ flowchart LR
   Check -->|No| Explain[Check the schema or alias]
 ```
 
-The worksheet uses the parser's byte boundaries to wrap the exact admitted
+The worksheet uses the parser's byte boundaries to send the exact admitted
 statement. Regenerating it changed escaped identifier quotes and detached
 server positions from the user's text. The range excludes statement delimiters.
-The wrapper places its closing parenthesis on a new line so a final line comment
-cannot consume it. The same SELECT-only and parameter policies run before IO.
+No prefix shifts diagnostic offsets and no suffix follows a terminal line
+comment. The same SELECT-only and parameter policies run before IO.
 Other callers still obtain their canonical serialization through the shared
 parser. The worksheet resolves the server character position against the
 original AST, including any leading empty statement, without parsing twice.

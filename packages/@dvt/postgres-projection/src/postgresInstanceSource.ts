@@ -85,9 +85,11 @@ function projectDocument(
   const { authoring, plan, base, table, ref, relationId } = input;
   const metadata = source.metadata!;
   const next = ConnectedSourceRefSchema.parse(metadata['connectedSourceRef']);
+  // Only legacy sources without a physical identifier use the dbt table name.
+  const { tableIdentifier = metadata['tableName'] } = metadata;
   table.names = [
     PostgresIdentifierV1Schema.parse(metadata['schema']),
-    PostgresIdentifierV1Schema.parse(metadata['tableName']),
+    PostgresIdentifierV1Schema.parse(tableIdentifier),
   ];
   base.names = fields.map((f) => f.physical);
   const semanticPlan = encodeDvtSubstraitPlanV1(plan);

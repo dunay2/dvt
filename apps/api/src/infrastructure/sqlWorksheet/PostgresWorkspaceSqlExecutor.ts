@@ -1,6 +1,7 @@
 /** Execute one structurally admitted SELECT through a private read-only PostgreSQL session. */
 import type { IPostgresCredentialBindingResolver } from '@dvt/adapter-postgres';
-import { Client, DatabaseError, type QueryArrayConfig } from 'pg';
+import { Client, DatabaseError, type FieldDef } from 'pg';
+import Cursor from 'pg-cursor';
 
 import {
   WorkspaceSqlQueryError,
@@ -11,6 +12,7 @@ import {
   serializePostgresSampleCell,
 } from '../postgres/postgresDataSampleSerialization.js';
 import { postgresFieldTypeNames } from '../postgres/postgresFieldTypeNames.js';
+import { readPostgresCursorBatch } from '../postgres/readPostgresCursorBatch.js';
 
 import { admitSql, type AdmittedWorksheetSql } from './sqlWorksheetStatementPolicy.js';
 import {
@@ -19,16 +21,7 @@ import {
 } from './unresolvedWorksheetRelation.js';
 import { failure, transportFailure } from './worksheetQueryFailure.js';
 
-type SqlClient = Readonly<{
-  connect(): Promise<unknown>;
-  end(): Promise<unknown>;
-  query(input: string | (QueryArrayConfig & Readonly<{ queryMode?: 'extended' }>)): Promise<
-    Readonly<{
-      fields: readonly Readonly<{ name: string; dataTypeID: number }>[];
-      rows: readonly unknown[][];
-    }>
-  >;
-}>;
+type SqlClient = Pick<Client, 'connect' | 'end' | 'query'>;
 
 export class PostgresWorkspaceSqlExecutor implements IWorkspaceSqlExecutor {
   public constructor(
@@ -49,7 +42,6 @@ export class PostgresWorkspaceSqlExecutor implements IWorkspaceSqlExecutor {
         connectionString,
         types: postgresSampleTypes,
         connectionTimeoutMillis: 3000,
-        query_timeout: 3000,
       });
     return executeReadOnly(client, sql, input.limit);
   }
@@ -70,39 +62,66 @@ async function queryWorksheetRows(
   client: SqlClient,
   statement: AdmittedWorksheetSql,
   limit: number
-): ReturnType<SqlClient['query']> {
-  const prefix = 'select * from (\n';
-  const { sql } = statement;
-  try {
-    return await client.query({
-      text: `${prefix}${sql}\n) as dvt_sql_worksheet limit $1`,
-      values: [limit + 1],
+): Promise<{ fields: readonly FieldDef[]; rows: unknown[][] }> {
+  const cursor = client.query(
+    new Cursor<unknown[]>(statement.sql, [], {
       rowMode: 'array',
-      queryMode: 'extended',
-    });
+      types: postgresSampleTypes,
+    })
+  );
+  try {
+    const { rows, result } = await readPostgresCursorBatch(cursor, limit + 1);
+    if (!result) throw new Error('Missing PostgreSQL row description.');
+    return { rows, fields: result.fields };
   } catch (error) {
-    if (error instanceof DatabaseError) {
-      const offset = Number(error.position) - 1 - prefix.length;
-      if (error.code === '42P01') throw unresolvedWorksheetRelation(statement, offset);
-      if (error.code === '42703') throw unresolvedWorksheetColumn(statement, offset);
-    }
-    throw error;
+    throw worksheetCursorError(statement, error);
+  } finally {
+    await cursor.close();
   }
+}
+
+function worksheetCursorError(statement: AdmittedWorksheetSql, error: unknown): unknown {
+  if (!(error instanceof DatabaseError)) return error;
+  const offset = Number(error.position) - 1;
+  if (error.code === '42P01') return unresolvedWorksheetRelation(statement, offset);
+  if (error.code === '42703') return unresolvedWorksheetColumn(statement, offset);
+  return error;
 }
 
 async function executeReadOnly(client: SqlClient, sql: AdmittedWorksheetSql, limit: number) {
   let connected = false;
-  let transaction = false;
+  let deadline: ReturnType<typeof setTimeout> | undefined;
   try {
     await client.connect();
     connected = true;
-    await client.query('begin transaction read only');
-    transaction = true;
+    // pg's callback timeout cannot bound a cursor. End the dedicated session on expiry.
+    const timeout = new Promise<never>((_, reject) => {
+      deadline = setTimeout(
+        () => reject(failure('query_timeout', 'The SQL query timed out.')),
+        3000
+      );
+    });
+    return await Promise.race([readWorksheetTransaction(client, sql, limit), timeout]);
+  } catch (error) {
+    if (error instanceof WorkspaceSqlQueryError) throw error;
+    throw transportFailure(error, connected);
+  } finally {
+    clearTimeout(deadline);
+    await client.end().catch(() => undefined);
+  }
+}
+
+async function readWorksheetTransaction(
+  client: SqlClient,
+  sql: AdmittedWorksheetSql,
+  limit: number
+) {
+  await client.query('begin transaction read only');
+  try {
     await client.query('set local statement_timeout = 3000');
     const result = await queryWorksheetRows(client, sql, limit);
     const typeNames = await postgresFieldTypeNames(client, result.fields);
     await client.query('commit');
-    transaction = false;
     return {
       result: {
         columns: result.fields.map((field, index) => ({
@@ -117,10 +136,7 @@ async function executeReadOnly(client: SqlClient, sql: AdmittedWorksheetSql, lim
       truncated: result.rows.length > limit,
     };
   } catch (error) {
-    if (transaction) await client.query('rollback').catch(() => undefined);
-    if (error instanceof WorkspaceSqlQueryError) throw error;
-    throw transportFailure(error, connected);
-  } finally {
-    await client.end().catch(() => undefined);
+    await client.query('rollback').catch(() => undefined);
+    throw error;
   }
 }

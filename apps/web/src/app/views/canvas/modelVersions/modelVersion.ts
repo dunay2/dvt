@@ -2,6 +2,7 @@
 import { z } from 'zod';
 import { documents, modelPath, projectPath, type Document } from './modelVersionTargets';
 import {
+  isWorkspaceNativeModel,
   WorkspaceGraphAuthoringDraftSchema,
   WorkspaceGraphAuthoringNodeSchema,
   WorkspaceGraphAuthoringEdgeSchema,
@@ -34,8 +35,8 @@ type Model = z.infer<typeof model>;
 function updateDocument<T extends Document>(doc: T, archive: Model): T {
   const { node, inputs } = archive;
   const current = doc.nodes.find((item) => item.id === node.id);
-  if (current?.kind !== 'transform') throw new Error('Missing model');
-  if (node.kind !== current.kind || current.definitionId !== node.definitionId)
+  if (!current || !isWorkspaceNativeModel(current)) throw new Error('Missing model');
+  if (!isWorkspaceNativeModel(node) || current.definitionId !== node.definitionId)
     throw new Error('Model mismatch');
   validateInputs(doc, archive);
   return {

@@ -1,47 +1,60 @@
-import type { QueryArrayConfig } from 'pg';
+import { Client, type QueryArrayConfig } from 'pg';
+import Cursor from 'pg-cursor';
 import { describe, expect, it, vi, type Mock } from 'vitest';
 
 import { PostgresWorkspaceSqlExecutor } from '../../../src/infrastructure/sqlWorksheet/PostgresWorkspaceSqlExecutor.js';
 
-type QueryResult = {
-  fields: { name: string; dataTypeID: number }[];
-  rows: (number | string | null)[][];
-};
+type BatchCallback = (
+  error: Error | undefined,
+  rows?: unknown[][],
+  result?: {
+    fields: { name: string; dataTypeID: number }[];
+  }
+) => void;
 type ClientFixture = {
   connect: Mock<() => Promise<undefined>>;
   end: Mock<() => Promise<undefined>>;
-  query: Mock<(input: string | QueryArrayConfig) => Promise<QueryResult>>;
+  query: Mock<(input: string | QueryArrayConfig | Cursor) => unknown>;
+  read: Mock<(count: number, done: BatchCallback) => void>;
+  close: Mock<() => Promise<undefined>>;
 };
 
 function fixture(): ClientFixture &
   Readonly<{
     executor: PostgresWorkspaceSqlExecutor;
     resolveCredential: Mock<() => Promise<string>>;
-    createClient: Mock<() => ClientFixture>;
+    createClient: Mock<() => Client>;
   }> {
   const connect = vi.fn(async () => undefined);
   const end = vi.fn(async () => undefined);
-  const query = vi.fn(async (input: string | QueryArrayConfig) =>
-    typeof input === 'string'
-      ? { fields: [], rows: [] }
-      : {
-          fields: [
-            { name: 'same', dataTypeID: 23 },
-            { name: 'same', dataTypeID: 25 },
-          ],
-          rows: [
-            [1, 'first'],
-            [2, null],
-          ],
-        }
+  const close = vi.fn(async () => undefined);
+  const read = vi.fn((_count: number, done: BatchCallback) =>
+    done(
+      undefined,
+      [
+        [1, 'first'],
+        [2, null],
+      ],
+      {
+        fields: [
+          { name: 'same', dataTypeID: 23 },
+          { name: 'same', dataTypeID: 25 },
+        ],
+      }
+    )
+  );
+  const query = vi.fn((request: string | QueryArrayConfig | Cursor) =>
+    request instanceof Cursor
+      ? Object.assign(request, { read, close })
+      : Promise.resolve({ fields: [], rows: [] })
   );
   const resolveCredential = vi.fn(async () => 'postgres://fixture');
-  const createClient = vi.fn(() => ({ connect, query, end }));
+  const createClient = vi.fn((): Client => Object.assign(new Client(), { connect, query, end }));
   const executor = new PostgresWorkspaceSqlExecutor({
     credentialResolver: { resolveCredential },
     createClient,
   });
-  return { executor, connect, query, end, resolveCredential, createClient };
+  return { executor, connect, query, read, close, end, resolveCredential, createClient };
 }
 
 const input = {
@@ -68,13 +81,14 @@ describe('independent PostgreSQL worksheet transport', () => {
     expect(state.resolveCredential).toHaveBeenCalledWith('postgres:warehouse');
     expect(state.query).toHaveBeenCalledWith('begin transaction read only');
     expect(state.query).toHaveBeenCalledWith('set local statement_timeout = 3000');
+    expect(state.query).toHaveBeenCalledWith(expect.any(Cursor));
     expect(state.query).toHaveBeenCalledWith(
-      expect.objectContaining({
-        rowMode: 'array',
-        queryMode: 'extended',
-        text: expect.stringMatching(/limit \$1\s*$/iu),
-        values: [2],
-      })
+      expect.objectContaining({ text: input.sql, values: [] })
+    );
+    expect(state.read).toHaveBeenCalledExactlyOnceWith(2, expect.any(Function));
+    expect(state.close).toHaveBeenCalledOnce();
+    expect(state.close.mock.invocationCallOrder[0]).toBeLessThan(
+      state.query.mock.invocationCallOrder.at(-1)!
     );
     expect(state.query).toHaveBeenLastCalledWith('commit');
     expect(state.end).toHaveBeenCalledTimes(1);
@@ -95,16 +109,12 @@ describe('independent PostgreSQL worksheet transport', () => {
     expect(state.query).not.toHaveBeenCalled();
   });
 
-  it('admits a dollar-number string literal independently from the private row-limit binding', async () => {
+  it('keeps a dollar-number literal and terminal comment independent of the portal count', async () => {
     const state = fixture();
-    await state.executor.execute({ ...input, sql: "select '$1' as marker" });
-    expect(state.query).toHaveBeenCalledWith(
-      expect.objectContaining({
-        text: expect.stringContaining("'$1'"),
-        values: [2],
-        queryMode: 'extended',
-      })
-    );
+    const sql = "select '$1' as marker -- literal";
+    await state.executor.execute({ ...input, sql, limit: 17 });
+    expect(state.read).toHaveBeenCalledExactlyOnceWith(18, expect.any(Function));
+    expect(state.query).toHaveBeenCalledWith(expect.objectContaining({ text: sql, values: [] }));
   });
 
   it.each([
@@ -138,16 +148,48 @@ describe('independent PostgreSQL worksheet transport', () => {
 
   it('rolls back, closes and classifies a timeout without exposing driver secrets', async () => {
     const state = fixture();
-    state.query.mockImplementation(async (query) => {
-      if (typeof query !== 'string')
-        throw Object.assign(new Error('postgres://secret@private'), { code: '57014' });
-      return { fields: [], rows: [] };
+    state.read.mockImplementation((_count, done) => {
+      done(Object.assign(new Error('postgres://secret@private'), { code: '57014' }));
     });
     await expect(state.executor.execute(input)).rejects.toMatchObject({
       failure: { code: 'query_timeout', message: 'The SQL query timed out.' },
     });
     expect(state.query).toHaveBeenLastCalledWith('rollback');
+    expect(state.close).toHaveBeenCalledOnce();
     expect(state.end).toHaveBeenCalledTimes(1);
+  });
+
+  it('discards the batch when the provider cannot close the portal', async () => {
+    const state = fixture();
+    state.close.mockRejectedValue(new Error('private provider details'));
+    await expect(state.executor.execute(input)).rejects.toMatchObject({
+      failure: {
+        code: 'connection_unavailable',
+        message: 'The warehouse connection was interrupted.',
+      },
+    });
+    expect(state.query).toHaveBeenLastCalledWith('rollback');
+    expect(state.end).toHaveBeenCalledOnce();
+  });
+
+  it('ends a stalled read session at the client deadline without committing', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const state = fixture();
+      const started = new Promise<void>((resolve) => {
+        state.read.mockImplementation(() => resolve());
+      });
+      const result = expect(state.executor.execute(input)).rejects.toMatchObject({
+        failure: { code: 'query_timeout' },
+      });
+      await started;
+      await vi.advanceTimersByTimeAsync(3000);
+      await result;
+      expect(state.query).not.toHaveBeenCalledWith('commit');
+      expect(state.end).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('closes a failed connection and retains a safe connection outcome', async () => {

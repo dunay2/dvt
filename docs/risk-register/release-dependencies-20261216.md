@@ -29,6 +29,16 @@ in the shared action and the release integrity workflow.
   owners, including the StartRun binding. If an attribution is wrong, correct
   the header and governed path together and rerun the gate without adding
   exceptions.
+- Source aliases can disagree with compiled package exports. Verify the
+  scoped Substrait facade against the package export and run the complete
+  dependency guard, including the negative cases for private imports.
+- A logical alias can identify a different physical relation. Reject malformed
+  identifiers before preview or publication. Confirm that new worksheet models
+  appear under the same Git path before and after a Canvas save.
+- A stalled cursor must never publish a partial batch. Verify portal closure,
+  read-only transactions, bounded fetches and the client deadline. If either
+  PostgreSQL reader regresses, hold publication and revert the shared reader
+  and both consumers together.
 - Check the published commit against the version manifest before creating a
   release. If validation fails, withhold publication and correct the candidate
   through the same review route. Revert manifests and lock together if needed.

@@ -61,6 +61,16 @@ test('contracts package config limits build inputs to source contracts', () => {
   assert.match(vitestConfig, /exclude:\s*\['node_modules\/\*\*', 'dist\/\*\*'\]/u);
 });
 
+test('the public Substrait entrypoint resolves to the same scoped source in the workspace and build', () => {
+  const [entry] = readJson('tsconfig.json').compilerOptions.paths['@dvt/contracts/*'];
+  const facade = entry.replace('*', 'substrait.ts');
+  assert.equal(facade, './packages/@dvt/contracts/public/substrait.ts');
+  const compiled = readJson(packageJsonPath).exports['./substrait'].import;
+  const source = compiled.replace('./dist/', './src/');
+  assert.equal(readFileSync(facade, 'utf8').trim(), `export * from '.${source}';`);
+  assert.ok(existsSync(`packages/@dvt/contracts/${source.replace(/\.js$/u, '.ts')}`));
+});
+
 test('contracts entrypoints delegate to canonical source barrels', () => {
   assert.ok(existsSync(rootEntrypointPath));
   assert.ok(existsSync(runtimeEntrypointPath));
