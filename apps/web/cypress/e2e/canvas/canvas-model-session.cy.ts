@@ -1,4 +1,5 @@
 import { canvasModelWorkspaceTabIds } from '../../../src/app/views/canvas/canvasWorkspaceTabs';
+import { registerCanvasDocumentFrames } from '../../support/canvasDocumentFrames';
 import { getE2eApiCalls, installE2eApiFetchStub, stubE2eJsonApi } from '../../support/e2eApiStub';
 import { registerEmptyModelDeletionJourney } from '../../support/emptyModelDeletion';
 import {
@@ -38,6 +39,7 @@ function selectModelFromCanvas(id: string): void {
 }
 
 describe('model-session', () => {
+  registerCanvasDocumentFrames();
   registerEmptyModelDeletionJourney();
   afterEach(() => {
     // A failed assertion must not leave this test's dirty Model blocking the next navigation.

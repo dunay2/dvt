@@ -1,6 +1,8 @@
 /** Owned concern: apply imperative React Flow viewport effects for the Canvas viewport. */
 import { useReactFlow, type Node, type ReactFlowProps } from '@xyflow/react';
 import {
+  useCallback,
+  useContext,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -9,6 +11,7 @@ import {
   type RefObject,
 } from 'react';
 
+import { DocumentVisible } from '../../components/shell/workbenchContext';
 import { outsideFrame } from './canvasViewportBounds';
 import { applyCanvasViewportStyle } from './canvasViewportStyle';
 
@@ -42,19 +45,21 @@ export function useCanvasDocumentFraming({
   const nodes = useMemo(() => placements.filter((node) => !node.hidden), [placements]);
   const frame = useRef({ canvasId, fitted: false });
   const movement = useRef<Movement>('automatic');
-  useLayoutEffect(() => {
+  const fitInitial = useCallback(() => {
     if (frame.current.canvasId !== canvasId) {
       frame.current = { canvasId, fitted: false };
       movement.current = 'automatic';
     }
     if (!canvasId || viewport != null) return;
     if (frame.current.fitted || movement.current !== 'automatic') return;
-    if (!cardsMeasured(nodes)) return;
     frame.current.fitted = true;
     void fitView(CANVAS_FIT_VIEW_OPTIONS);
-  }, [canvasId, viewport, nodes, fitView]);
-  useRestoreVisibleCards({ movement, viewportRef, viewport, nodes, fitView });
-  return canvasMovementHandlers(movement, onViewportChange);
+  }, [canvasId, viewport, fitView]);
+  useLayoutEffect(() => {
+    if (cardsMeasured(nodes)) fitInitial();
+  }, [fitInitial, nodes]);
+  useRestoreVisibleCards({ canvasId, movement, viewportRef, viewport, nodes, fitView });
+  return { ...canvasMovementHandlers(movement, onViewportChange), fitInitial };
 }
 
 function canvasMovementHandlers(
@@ -78,12 +83,14 @@ function canvasMovementHandlers(
 }
 
 function useRestoreVisibleCards({
+  canvasId,
   movement,
   viewportRef,
   viewport,
   nodes,
   fitView,
 }: Readonly<{
+  canvasId: DocumentFrame['canvasId'];
   movement: RefObject<Movement>;
   viewportRef: RefObject<HTMLDivElement>;
   viewport: CanvasViewportPosition | null;
@@ -91,33 +98,42 @@ function useRestoreVisibleCards({
   fitView: ReturnType<typeof useReactFlow>['fitView'];
 }>) {
   const { getViewport } = useReactFlow();
+  const visible = useRef(nodes);
+  const showing = useContext(DocumentVisible);
+  const enabled = showing && viewport == null && cardsMeasured(nodes);
+  const grouped = nodes.some((node) => node.data.groupedSources != null);
   const lastFrame = useRef<{ size: string; grouped: boolean }>();
+  useLayoutEffect(() => {
+    visible.current = nodes;
+  }, [nodes]);
+  useLayoutEffect(() => {
+    lastFrame.current = undefined;
+  }, [canvasId]);
+  // The pane ref belongs to our parent and attaches after child layout effects.
   useEffect(() => {
     const element = viewportRef.current;
-    if (viewport || !element || !cardsMeasured(nodes)) return;
+    if (!enabled || !element || typeof ResizeObserver === 'undefined') return;
     // Opening Properties redistributes a fixed dock. Only a change to the whole pane
     // (window or split resize) or a Source expansion can recover an automatic frame.
     const pane = element.closest('[data-canvas-inspector-dock]') ?? element;
     const recover = () => {
       if (movement.current !== 'automatic' || !hasArea(element)) return;
       const size = `${pane.clientWidth}/${pane.clientHeight}`;
-      const grouped = nodes.some((node) => node.data.groupedSources != null);
       const previous = lastFrame.current;
       lastFrame.current = { size, grouped };
       if (!previous) return;
       const revealingSources = previous.grouped && !grouped;
       if (previous.size === size && !revealingSources) return;
       const current = getViewport();
-      if (nodes.some((node) => outsideFrame(node, current, element)))
+      if (visible.current.some((node) => outsideFrame(node, current, element)))
         void fitView(CANVAS_FIT_VIEW_OPTIONS);
     };
-    if (typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(recover);
     observer.observe(pane);
     return () => observer.disconnect();
-  }, [movement, viewport, viewportRef, fitView, nodes, getViewport]);
+  }, [canvasId, movement, enabled, viewportRef, fitView, grouped, getViewport]);
 }
-function hasArea(element: HTMLElement) {
+export function hasArea(element: HTMLElement) {
   return element.clientWidth > 0 && element.clientHeight > 0;
 }
 

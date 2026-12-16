@@ -9,6 +9,10 @@ import {
   type WebCypressCapability,
 } from './cypress.catalog';
 
+const MODEL_SESSION_CONSUMER = {
+  controlledSpecs: ['apps/web/cypress/e2e/canvas/canvas-model-session.cy.ts'],
+} as const;
+
 const WORKSHEET_CONSUMER = {
   controlledSpecs: ['apps/web/cypress/e2e/sql/sql-worksheet.cy.ts'],
 } as const;
@@ -184,9 +188,8 @@ export const SUPPORT_CAPABILITIES: Readonly<Record<string, BrowserCoverage>> = {
   'apps/web/cypress/support/dbtFileProjection/references.ts': ['available'],
   'apps/web/cypress/support/codeWorkbench/bootstrap.ts': ['controlled'],
   'apps/web/cypress/support/modelSqlAuthoring.ts': ['controlled'],
-  'apps/web/cypress/support/emptyModelDeletion.ts': {
-    controlledSpecs: ['apps/web/cypress/e2e/canvas/canvas-model-session.cy.ts'],
-  },
+  'apps/web/cypress/support/emptyModelDeletion.ts': MODEL_SESSION_CONSUMER,
+  'apps/web/cypress/support/canvasDocumentFrames.ts': MODEL_SESSION_CONSUMER,
   'apps/web/cypress/support/apiAcknowledgement.ts': CAPABILITIES,
   'apps/web/cypress/support/e2eApiStub.ts': CAPABILITIES,
   'apps/web/cypress/support/firstModelSourceImport.ts': {

@@ -1,6 +1,10 @@
 import React from 'react';
 import { vi } from 'vitest';
 
+const { ReactFlowProvider, useStore } =
+  await vi.importActual<typeof import('@xyflow/react')>('@xyflow/react');
+export { useStore };
+
 type MockReactFlowProps = Readonly<{
   children: React.ReactNode;
 }> &
@@ -39,7 +43,11 @@ const xyflowState = {
 
 export function ReactFlow({ children, ...props }: MockReactFlowProps): JSX.Element {
   xyflowState.lastReactFlowProps = props;
-  return <div data-testid="react-flow">{children}</div>;
+  return (
+    <ReactFlowProvider>
+      <div data-testid="react-flow">{children}</div>
+    </ReactFlowProvider>
+  );
 }
 
 export function Controls(props: ControlsProps): JSX.Element {
