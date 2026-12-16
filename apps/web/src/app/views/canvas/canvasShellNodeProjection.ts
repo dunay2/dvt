@@ -69,7 +69,12 @@ export function projectCanvasShellNodes(
       showOperationalMetrics: projection.visibleMetricNodeIds?.has(node.id) === true,
       sourceCardAppearance: projection.sourceAppearanceByNode?.[node.id],
       sourceMetricAvailability: sample.sourceMetricAvailability,
-      dataActionLabel: sample.canOpen ? projection.previewLabel : undefined,
+      // Connected sources publish their sample callback after column analysis.
+      dataActionLabel:
+        sample.canOpen ||
+        (data.pluginKind === 'dvt:source' && data.metadata?.connectedSourceRef != null)
+          ? projection.previewLabel
+          : undefined,
       canOpenNodeCode: hasInspectableCode(data),
       onOpenSourceDataSample: sample.onOpen,
       onInspectCanvasColumn: isNativeTransform ? projection.inspectOutput : undefined,

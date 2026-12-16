@@ -209,7 +209,8 @@ describe('DbtNodeComponent behavior', () => {
 
   function renderSampleNode(
     role: DbtNodeData['role'],
-    onOpenSourceDataSample?: () => void
+    onOpenSourceDataSample?: () => void,
+    hasSample = true
   ): Element | null {
     const props = {
       id: 'orders',
@@ -218,7 +219,7 @@ describe('DbtNodeComponent behavior', () => {
         name: 'Orders',
         role,
         status: 'idle',
-        dataActionLabel: 'Run',
+        dataActionLabel: hasSample ? 'Run' : undefined,
         onOpenSourceDataSample,
       },
     } as unknown as ComponentProps<typeof DbtNodeComponent>;
@@ -247,9 +248,12 @@ describe('DbtNodeComponent behavior', () => {
     }
   );
 
-  it('does not allocate an action row for control nodes', () => {
-    expect(renderSampleNode('control')).toBeNull();
-  });
+  it.each(['control', 'input', 'transform'] as const)(
+    'does not allocate a row for %s without a sample target',
+    (role) => {
+      expect(renderSampleNode(role, undefined, false)).toBeNull();
+    }
+  );
 
   it('retrieves source data only through the explicit Preview action', () => {
     const onInspectNode = vi.fn();
