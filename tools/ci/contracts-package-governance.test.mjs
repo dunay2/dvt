@@ -63,7 +63,8 @@ test('contracts package config limits build inputs to source contracts', () => {
 
 test('the public Substrait entrypoint resolves to the same scoped source in the workspace and build', () => {
   const [entry] = readJson('tsconfig.json').compilerOptions.paths['@dvt/contracts/*'];
-  const facade = entry.replace('*', 'substrait.ts');
+  assert.equal(entry, './packages/@dvt/contracts/public/*');
+  const facade = entry.replaceAll('*', 'substrait.ts');
   assert.equal(facade, './packages/@dvt/contracts/public/substrait.ts');
   const compiled = readJson(packageJsonPath).exports['./substrait'].import;
   const source = compiled.replace('./dist/', './src/');

@@ -109,6 +109,23 @@ describe('independent PostgreSQL worksheet transport', () => {
     expect(state.query).not.toHaveBeenCalled();
   });
 
+  it('uses the admitted text and limit even if the request changes while parsing', async () => {
+    const state = fixture();
+    const request = { ...input };
+    const pending = state.executor.execute(request);
+    request.sql = 'select 3 as other';
+    request.limit = 2000;
+    request.credentialRef = 'postgres:other';
+    const outcome = await pending;
+    expect(state.resolveCredential).toHaveBeenCalledWith(input.credentialRef);
+    expect(state.query).toHaveBeenCalledWith(
+      expect.objectContaining({ text: input.sql, values: [] })
+    );
+    expect(state.read).toHaveBeenCalledExactlyOnceWith(2, expect.any(Function));
+    expect(outcome.result.rows).toHaveLength(1);
+    expect(outcome.truncated).toBe(true);
+  });
+
   it('keeps a dollar-number literal and terminal comment independent of the portal count', async () => {
     const state = fixture();
     const sql = "select '$1' as marker -- literal";

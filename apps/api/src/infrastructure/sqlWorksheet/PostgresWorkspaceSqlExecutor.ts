@@ -34,8 +34,9 @@ export class PostgresWorkspaceSqlExecutor implements IWorkspaceSqlExecutor {
   public async execute(input: Parameters<IWorkspaceSqlExecutor['execute']>[0]) {
     if (input.type !== 'postgres')
       throw failure('provider_unsupported', 'This SQL provider is not supported.');
+    const { credentialRef } = input;
     const sql = await admitSql(input);
-    const connectionString = await this.resolveConnection(input.credentialRef);
+    const connectionString = await this.resolveConnection(credentialRef);
     const client =
       this.options.createClient?.(connectionString) ??
       new Client({
@@ -43,7 +44,7 @@ export class PostgresWorkspaceSqlExecutor implements IWorkspaceSqlExecutor {
         types: postgresSampleTypes,
         connectionTimeoutMillis: 3000,
       });
-    return executeReadOnly(client, sql, input.limit);
+    return executeReadOnly(client, sql);
   }
 
   private async resolveConnection(credentialRef: string | undefined): Promise<string> {
@@ -60,8 +61,7 @@ export class PostgresWorkspaceSqlExecutor implements IWorkspaceSqlExecutor {
 
 async function queryWorksheetRows(
   client: SqlClient,
-  statement: AdmittedWorksheetSql,
-  limit: number
+  statement: AdmittedWorksheetSql
 ): Promise<{ fields: readonly FieldDef[]; rows: unknown[][] }> {
   const cursor = client.query(
     new Cursor<unknown[]>(statement.sql, [], {
@@ -70,7 +70,7 @@ async function queryWorksheetRows(
     })
   );
   try {
-    const { rows, result } = await readPostgresCursorBatch(cursor, limit + 1);
+    const { rows, result } = await readPostgresCursorBatch(cursor, statement.limit + 1);
     if (!result) throw new Error('Missing PostgreSQL row description.');
     return { rows, fields: result.fields };
   } catch (error) {
@@ -88,7 +88,7 @@ function worksheetCursorError(statement: AdmittedWorksheetSql, error: unknown): 
   return error;
 }
 
-async function executeReadOnly(client: SqlClient, sql: AdmittedWorksheetSql, limit: number) {
+async function executeReadOnly(client: SqlClient, sql: AdmittedWorksheetSql) {
   let connected = false;
   let deadline: ReturnType<typeof setTimeout> | undefined;
   try {
@@ -101,7 +101,7 @@ async function executeReadOnly(client: SqlClient, sql: AdmittedWorksheetSql, lim
         3000
       );
     });
-    return await Promise.race([readWorksheetTransaction(client, sql, limit), timeout]);
+    return await Promise.race([readWorksheetTransaction(client, sql), timeout]);
   } catch (error) {
     if (error instanceof WorkspaceSqlQueryError) throw error;
     throw transportFailure(error, connected);
@@ -111,15 +111,11 @@ async function executeReadOnly(client: SqlClient, sql: AdmittedWorksheetSql, lim
   }
 }
 
-async function readWorksheetTransaction(
-  client: SqlClient,
-  sql: AdmittedWorksheetSql,
-  limit: number
-) {
+async function readWorksheetTransaction(client: SqlClient, sql: AdmittedWorksheetSql) {
   await client.query('begin transaction read only');
   try {
     await client.query('set local statement_timeout = 3000');
-    const result = await queryWorksheetRows(client, sql, limit);
+    const result = await queryWorksheetRows(client, sql);
     const typeNames = await postgresFieldTypeNames(client, result.fields);
     await client.query('commit');
     return {
@@ -130,10 +126,10 @@ async function readWorksheetTransaction(
           nullable: true,
         })),
         rows: result.rows
-          .slice(0, limit)
+          .slice(0, sql.limit)
           .map((row) => ({ values: row.map(serializePostgresSampleCell) })),
       },
-      truncated: result.rows.length > limit,
+      truncated: result.rows.length > sql.limit,
     };
   } catch (error) {
     await client.query('rollback').catch(() => undefined);

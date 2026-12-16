@@ -142,6 +142,20 @@ Exercise a real instance with different logical and physical names, preserving
 duplicate rows. Reject an alias substituted for the physical relation, a
 wrong schema and an invalid explicit identifier even when the alias matches.
 
+### Review of the integrated candidate
+
+The second review found the cursor and truncation checks still relied on
+values reread from the request after validation. Exercise changes to the
+caller during asynchronous admission. Require one validated snapshot for
+the statement, portal count, returned rows and truncation flag. Validate
+the public entrypoint against the exact configured wildcard and its
+compiled target.
+
+Linux Chrome captured auto-grouping at the narrower viewport and a
+calculated expression below the visible tree. Reveal the source through
+the density control and bring the actual removal button into the viewport
+using workbench navigation before the gesture. Require normal hit testing.
+
 Keep the [dependency risk controls](../risk-register/release-dependencies-20261216.md)
 with this candidate. Record the final release checks and published revision
 on the governing issue.

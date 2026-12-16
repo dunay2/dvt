@@ -170,7 +170,9 @@ function deleteTrimDefinition(): void {
     .parent()
     .find('[data-slot="canvas-relational-expression-remove"]')
     .should('be.enabled')
-    .click();
+    .as('removeTrim');
+  revealWorkbenchCard('@removeTrim');
+  cy.get('@removeTrim').click();
   cy.get(tree)
     .closest('li')
     .find('[data-slot="canvas-relational-card-detail"]')

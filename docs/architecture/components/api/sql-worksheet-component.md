@@ -109,6 +109,13 @@ maximum 1000; reading one additional row establishes truncation. Array-mode rows
 preserve duplicate output column names by position. Display serialization reuses
 the existing PostgreSQL cell and type projection.
 
+The adapter admits one snapshot of SQL text and row count together. The
+contract decoder supplies both values to the parser and the execution
+transaction. After admission the adapter must never read either property
+from the caller again, including after an asynchronous credential lookup.
+The SQL is a complete operator-authored statement. Do not interpolate it
+into an application query or rewrite its positions or original comments.
+
 The worksheet accepts SQL text without a prepared-statement parameter map. Its
 adapter rejects PostgreSQL `ParamRef` nodes in the validated user AST before
 credential resolution or warehouse client IO. A string literal such as `'$1'`

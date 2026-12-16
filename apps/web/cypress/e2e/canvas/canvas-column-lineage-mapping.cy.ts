@@ -9,6 +9,7 @@ import {
   connectCanvasNodes,
   dragCanvasNodeByViewportDelta,
 } from '../../support/canvasGraphAuthoring';
+import { keepCanvasSourceExpanded } from '../../support/canvasNodeInteraction';
 import { getE2eApiCalls, waitForE2eApiCall } from '../../support/e2eApiStub';
 
 import {
@@ -53,6 +54,7 @@ describe('Producer fields enter Input; Output is passive', () => {
   it('drags one published column from source properties into a disconnected Model and reloads it', () => {
     visitInputs({ disconnected: true, sourceInspectorOrdering: true });
     cy.viewport(1280, 720);
+    keepCanvasSourceExpanded('source-orders');
     node('source-orders').find('[data-slot="canvas-node-shell"]').click(40, 18);
     // The card opens Overview; explicit column inspection still owns the published-column drag.
     cy.get('[data-slot="canvas-node-workbench-tab-general"]').should(
