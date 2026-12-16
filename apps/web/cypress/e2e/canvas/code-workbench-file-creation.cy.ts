@@ -234,20 +234,24 @@ function stubCreateOnlyExplorerFiles({
 
 function switchProjectFileTabs(writes: readonly string[]): void {
   const files = '[data-slot="workbench-document-strip"] [data-slot="canvas-code-main-tab"]';
+  const editor = '[data-slot="workspace-file-code-editor"]';
   cy.contains(files, 'models/new.sql').click();
-  cy.get('[data-slot="workspace-file-code-editor"]').should(
-    'have.attr',
-    'data-file-path',
-    'models/new.sql'
-  );
+  cy.get(editor).should('have.attr', 'data-file-path', 'models/new.sql');
   cy.contains(files, 'models/imported.sql').click();
-  cy.contains(files, 'models/imported.sql').should('have.attr', 'aria-selected', 'true');
-  cy.get(files).filter(':contains("models/imported.sql")').should('have.length', 1);
+  cy.get(editor).should('have.attr', 'data-file-path', 'models/imported.sql');
+  cy.get(files)
+    .filter(':contains("models/imported.sql")')
+    .should('have.length', 1)
+    .and('have.attr', 'aria-selected', 'true')
+    .and('have.attr', 'aria-keyshortcuts', 'Delete')
+    .focus()
+    .should('be.focused');
   cy.press(Cypress.Keyboard.Keys.DELETE);
   cy.contains(files, 'models/imported.sql').should('not.exist');
   cy.contains(files, 'models/new.sql').should('have.attr', 'aria-selected', 'true');
+  cy.get(editor).should('have.attr', 'data-file-path', 'models/new.sql');
   cy.then(() => {
-    expect(writes).to.have.length(2);
+    expect(writes).to.deep.equal(['models/new.sql', 'models/imported.sql']);
   });
 }
 
