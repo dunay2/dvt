@@ -67,11 +67,22 @@ function checkProjectionDiff(git, base, head, root) {
   readVerifiedManifest(root);
 }
 
+function comparisonBase(git, baseRef, headRef) {
+  // The hosted candidate is a merge commit and must contain its exact base.
+  if (baseRef !== 'refs/remotes/origin/develop' || headRef !== 'HEAD') return baseRef;
+  const bases = git(['merge-base', '--all', baseRef, headRef]);
+  if (bases.length !== 1) throw new Error('Develop readiness requires one common ancestor.');
+  return bases[0];
+}
+
 function candidateFiles(baseRef, headRef, repoRootPath) {
   if (!baseRef || !headRef) throw new Error('Develop readiness requires both base and head.');
   const options = { repoRootPath, env: createGitRepositoryEnvironment() };
   const git = (args) => defaultRunGitLines(args, options);
-  const { baseSha, headSha } = resolveIterationComparison({ baseRef, repoRootPath });
+  const { baseSha, headSha } = resolveIterationComparison({
+    baseRef: comparisonBase(git, baseRef, headRef),
+    repoRootPath,
+  });
   checkCandidateTree(git, headRef, headSha);
   checkWhitespace(git, baseSha, headSha);
   checkProjectionDiff(git, baseSha, headSha, repoRootPath);

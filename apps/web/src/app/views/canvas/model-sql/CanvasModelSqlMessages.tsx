@@ -38,7 +38,7 @@ function SqlFailureDetails({ text, copy }: Readonly<{ text: string; copy: ModelS
   return (
     <details className={styles.failureDetails}>
       <summary>{copy.details}</summary>
-      <Button size="sm" variant="ghost" onClick={() => void copyText()}>
+      <Button type="button" size="sm" variant="ghost" onClick={() => void copyText()}>
         {copy.copyDetails}
       </Button>
       <span role="status">{notice}</span>

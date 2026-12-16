@@ -45,6 +45,7 @@ export class PreviewSelectedDbtRows {
     const parsed = await readCompiledDbtModel(analysis, selectedUniqueId);
     const { queriedAt, navigation, ...result } = await this.probe.previewTransformRows({
       type: 'postgres',
+      database: verifiedTarget.database,
       credentialRef: verifiedTarget.credentialRef,
       sql: parsed.canonicalSql,
       limit,

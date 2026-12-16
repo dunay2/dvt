@@ -33,7 +33,7 @@ import {
   writableSemanticDecision,
 } from './workspaceGraphDraftSemanticPersistence.support.js';
 
-type Lease = Readonly<{ url: string; dispose(): Promise<void> }>;
+type Lease = Readonly<{ name: string; url: string; dispose(): Promise<void> }>;
 const { allocateDisposablePostgresDatabase } = createRequire(import.meta.url)(
   '../../../../scripts/disposable-postgres-database.cjs'
 ) as { allocateDisposablePostgresDatabase(url: string, label: string): Promise<Lease> };
@@ -98,9 +98,13 @@ async function assertNativeLiteralRows(
   store: PostgresWorkspaceGraphDraftStore,
   h: WorksheetCanvasHarness,
   draft: WorkspaceGraphAuthoringDraft,
-  url: string
+  lease: Lease
 ): Promise<void> {
-  const connection = { ...(await h.getConnection()), credentialRef: 'postgres:literal-proof' };
+  const connection = {
+    ...(await h.getConnection()),
+    database: lease.name,
+    credentialRef: 'postgres:literal-proof',
+  };
   const rows = new PreviewCanvasTransformRowsUseCase({
     projection: new ResolveCanvasTransformProjection({
       graphDraftResolver: new ResolveAuthorizedExecutableSubgraphService({
@@ -110,7 +114,7 @@ async function assertNativeLiteralRows(
     }),
     connectionCatalog: { getConnection: async () => connection },
     probe: new PostgresCanvasTransformDataSampleProbe({
-      credentialResolver: { resolveCredential: async () => url },
+      credentialResolver: { resolveCredential: async () => lease.url },
       now: () => new Date('2026-11-25T00:00:00.000Z'),
     }),
   });
@@ -191,7 +195,7 @@ describe.skipIf(adminUrl === undefined)('literal worksheet Canvas native Postgre
     expect(loaded.response.record.draft.nodes).toEqual(proposal.draft.nodes);
     expect(loaded.response.record.draft.edges).toEqual([]);
     expect(h.catalog.execute).not.toHaveBeenCalled();
-    await assertNativeLiteralRows(store, h, loaded.response.record.draft, lease.url);
+    await assertNativeLiteralRows(store, h, loaded.response.record.draft, lease);
   });
 });
 

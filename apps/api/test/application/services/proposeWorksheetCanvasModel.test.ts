@@ -13,8 +13,11 @@ import { classifyDvtRelationFamily } from '../../../src/application/services/dvt
 import { PrepareCanvasSqlDraftProjection } from '../../../src/application/services/prepareCanvasSqlDraftProjection.js';
 import { inspectWorksheetModelSql } from '../../../src/application/services/worksheetCanvasModelSql.js';
 import { worksheetSourceDiagnostic } from '../../../src/application/services/worksheetDiagnosticSource.js';
+import { matchesConfirmedProposal } from '../../../src/application/services/worksheetProposalIdentity.js';
+import { buildWorkspaceGraphDraftSaveRequest } from '../../fixtures/workspaceGraphDraftFixture.js';
 
 import {
+  fileWorksheetModelHarness,
   nativeWorksheetModelHarness,
   worksheetCanvasHarness,
 } from './worksheetCanvasModel.fixtures.js';
@@ -32,6 +35,35 @@ function expectSharedDefinition(document: SubstraitDocument): void {
 }
 
 describe('ProposeWorksheetCanvasModel', () => {
+  it.each([
+    { kind: 'native', setup: nativeWorksheetModelHarness },
+    { kind: 'dbt', setup: fileWorksheetModelHarness },
+  ])('rebinds local $kind field IDs but rejects a changed producer field', async ({ setup }) => {
+    const h = await setup();
+    const confirmed = await h.query.execute(h.input, h.context);
+    const fresh = await h.query.execute(h.input, h.context);
+    if (confirmed.status !== 'valid' || fresh.status !== 'valid')
+      throw new Error('Expected two complete proposals');
+    const request = buildWorkspaceGraphDraftSaveRequest({
+      scope: confirmed.scope,
+      draft: confirmed.draft,
+      idempotencyKey: 'worksheet-canvas-model:' + confirmed.proposalSha256,
+    });
+    expect(matchesConfirmedProposal(fresh, request)).toBe(true);
+
+    const target = fresh.draft.nodes.find((node) => node.id === fresh.modelId)!;
+    const authority = DvtTransformAuthoringAuthorityV1Schema.parse(
+      target.metadata?.transformAuthoring
+    );
+    const producer = authority.semanticDocument.sidecar.relations.find(
+      (r) => r.producerRef
+    )?.producerRef;
+    expect(producer).toBeDefined();
+    producer!.fields[0]!.producerFieldId = 'changed-external';
+    target.metadata!['transformAuthoring'] = authority;
+    expect(matchesConfirmedProposal(fresh, request)).toBe(false);
+  });
+
   it('resolves a shared CTE once and retains both references in the proposal', async () => {
     const h = worksheetCanvasHarness();
     const sql =

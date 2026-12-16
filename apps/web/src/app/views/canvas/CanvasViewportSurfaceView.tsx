@@ -136,7 +136,6 @@ function resolveMiniMapNodeColor(node: { data?: unknown }): string {
 
 type CanvasReactFlowSurfaceProps = Omit<
   CanvasViewportSurfaceViewProps,
-  | 'density'
   | 'resolvedCanvasPalette'
   | 'contextMenuLabel'
   | 'nodeHealthPopoverModel'
@@ -144,7 +143,7 @@ type CanvasReactFlowSurfaceProps = Omit<
   | 'inspectOutput'
   | 'previewReadiness'
   | 'onFocusOutput'
-> & { onCloseGraphFilter: () => void; onZoom: (zoom: number) => void };
+> & { onCloseGraphFilter: () => void };
 
 function CanvasViewportReactFlowSurface({
   viewportRef,
@@ -174,7 +173,7 @@ function CanvasViewportReactFlowSurface({
   onMiniMapNodeClick,
   graphSearchController,
   onCloseGraphFilter,
-  onZoom,
+  density,
   copy,
 }: CanvasReactFlowSurfaceProps): JSX.Element {
   const spaced = useMemo(() => spaceFlowInputCards(nodesWithImpact), [nodesWithImpact]);
@@ -185,7 +184,7 @@ function CanvasViewportReactFlowSurface({
     viewportRef,
     onViewportChange,
   });
-  const columnPorts = useMeasuredColumnEdges(edges);
+  const columnPorts = useMeasuredColumnEdges(edges, density.compact);
   const algebraicDrop = useCanvasAlgebraicDrop(spaced, canEditEdges);
   const dragFrames = useCanvasViewportDragFrames(algebraicDrop.nodes, onNodesChange);
   const interaction = resolveCanvasViewportInteraction(canDeleteWithKeyboard);
@@ -276,7 +275,7 @@ function CanvasViewportReactFlowSurface({
           minZoom={MIN_CANVAS_ZOOM}
           maxZoom={MAX_CANVAS_ZOOM}
           defaultViewport={viewport ?? undefined}
-          onMove={(_event, nextViewport) => onZoom(nextViewport.zoom)}
+          onMove={(_event, nextViewport) => density.onZoom(nextViewport.zoom)}
           onMoveEnd={framing.onMoveEnd}
           onDrop={onDrop}
           onDragOver={onDragOver}
@@ -360,7 +359,7 @@ export function CanvasViewportSurfaceView({
             contextSurfaceLabel={contextSurfaceLabel}
             onCloseNodeHealthPopover={onCloseNodeHealthPopover}
             onCloseGraphFilter={() => graphFilterController.setOpen(false)}
-            onZoom={density.onZoom}
+            density={density}
             graphSearchController={graphSearchController}
             copy={copy}
           />

@@ -199,6 +199,7 @@ describe.skipIf(adminUrl === undefined)('Current Model SQL type fidelity on Post
       nativeOptions(lease)
     ).previewTransformRows({
       type: 'postgres',
+      database: new URL(lease.url).pathname.slice(1),
       credentialRef: 'proof',
       sql: projection.sql,
       limit: 10,

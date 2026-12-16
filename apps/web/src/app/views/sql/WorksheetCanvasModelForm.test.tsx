@@ -167,6 +167,13 @@ describe('WorksheetCanvasModelForm', () => {
     });
     await prepare();
     expect(within(container).getByRole('alert').textContent).toContain('LAG is not supported.');
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    await act(async () => {
+      within(container).getByText('Copy details').click();
+    });
+    expect(writeText).toHaveBeenCalledWith(expect.stringContaining('LAG is not supported.'));
+    expect(h.propose).toHaveBeenCalledOnce();
     expect(within(container).getByText('Canvas / dev')).toBeDefined();
     act(() => within(container).getByRole('button', { name: 'Use dbt for this SQL' }).click());
     expect(h.onUseDbt).toHaveBeenCalledOnce();
