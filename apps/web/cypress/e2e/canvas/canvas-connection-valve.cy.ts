@@ -1,4 +1,5 @@
 /** Owned concern: prove the persisted Canvas connection valve browser round trip. */
+import { revealCanvasSourceCard } from '../../support/canvasNodeInteraction';
 import { getE2eApiCalls, waitForE2eApiCall } from '../../support/e2eApiStub';
 import { stubWorkbenchScenario } from '../../support/relationalWorkbench/scenario';
 import { visitWithE2eWorkspaceSession } from '../../support/workspaceSession';
@@ -15,6 +16,7 @@ describe('Canvas connection valve', () => {
       visitWithE2eWorkspaceSession('/canvas');
       waitForE2eApiCall('/capabilities', 'GET');
       waitForCalls('GET', readCount);
+      revealCanvasSourceCard('source-1');
       cy.get(edge).should('be.visible');
     };
     const toggleGate = (): void => {
