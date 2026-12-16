@@ -162,19 +162,26 @@ export function assertPrivateFirstModel(): void {
   });
 }
 
-export function assertImportedModelSaved(): void {
-  cy.wrap(null, { timeout: 10000 }).should(() => {
-    const request = getLastE2eApiCall('/workspace/graph/draft', 'PUT');
-    expect(request, 'protected graph save').not.to.be.null;
-    const { draft } = request!.body as { draft: CanvasAuthoringDraft };
-    const models = createdModels(draft);
-    expect(models).to.have.length(1);
-    const instances = draft.nodes.filter((node) => workspaceNodeDefinitionId(node) === source.id);
-    expect(instances).to.have.length(1);
-    expect(draft.edges.find((edge) => edge.sourceId === instances[0]!.id)).to.have.property(
-      'targetId',
-      models[0]!.id
-    );
-    expect(draft.nodes.find((node) => node.id === source.id)?.metadata?.columns).to.have.length(18);
-  });
+export function assertImportedModelSaved(): Cypress.Chainable<string> {
+  let instanceId: string;
+  return cy
+    .wrap(null, { timeout: 10000 })
+    .should(() => {
+      const request = getLastE2eApiCall('/workspace/graph/draft', 'PUT');
+      expect(request, 'protected graph save').not.to.be.null;
+      const { draft } = request!.body as { draft: CanvasAuthoringDraft };
+      const models = createdModels(draft);
+      expect(models).to.have.length(1);
+      const instances = draft.nodes.filter((node) => workspaceNodeDefinitionId(node) === source.id);
+      expect(instances).to.have.length(1);
+      expect(draft.edges.find((edge) => edge.sourceId === instances[0]!.id)).to.have.property(
+        'targetId',
+        models[0]!.id
+      );
+      expect(draft.nodes.find((node) => node.id === source.id)?.metadata?.columns).to.have.length(
+        18
+      );
+      instanceId = instances[0]!.id;
+    })
+    .then(() => instanceId);
 }

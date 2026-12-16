@@ -9,7 +9,6 @@ import type { buildCanvasConnectionCompatibilityByNodeId } from './canvasConnect
 
 type VisibleViewportEdge = CanvasDraftEdge;
 type PersistedNodePositions = Record<string, { x: number; y: number }>;
-type ViewportNodeById = ReadonlyMap<string, Node>;
 
 export function resolveVisibleCanonicalNodes(
   visibleNodeIds: readonly string[],
@@ -28,8 +27,6 @@ export function projectViewportNodes(args: {
   persistedNodePositions: PersistedNodePositions;
   frozenNodeIds: ReadonlySet<string>;
   portCompatibilityByNodeId: ReturnType<typeof buildCanvasConnectionCompatibilityByNodeId>;
-  fallbackNodesById?: ViewportNodeById;
-  previousPersistedNodePositions?: PersistedNodePositions;
   locale: string;
   presentationByNodeId: ReadonlyMap<string, CanvasNodePresentationTruth>;
 }): Node[] {
@@ -41,8 +38,6 @@ export function projectViewportNodes(args: {
     persistedNodePositions,
     frozenNodeIds,
     portCompatibilityByNodeId,
-    fallbackNodesById,
-    previousPersistedNodePositions,
     locale,
   } = args;
 
@@ -54,37 +49,47 @@ export function projectViewportNodes(args: {
       nodes: visibleCanonicalNodes,
       edges: visibleEdges,
     });
-    const fallbackNode = fallbackNodesById?.get(canonicalNode.id);
-    const persistedPosition = persistedNodePositions[canonicalNode.id];
-    const previousPersistedPosition = previousPersistedNodePositions?.[canonicalNode.id];
-    const persistedPositionChanged =
-      previousPersistedPosition?.x !== persistedPosition?.x ||
-      previousPersistedPosition?.y !== persistedPosition?.y;
-    const nextPosition =
-      fallbackNode?.dragging !== undefined
-        ? fallbackNode.position
-        : persistedPositionChanged
-          ? (persistedPosition ?? fallbackNode?.position)
-          : (fallbackNode?.position ?? persistedPosition);
-
-    const projectedNode = mapCanonicalNodeToCanvasNode({
+    const projected = mapCanonicalNodeToCanvasNode({
       canonicalNode: presentedCanonicalNode,
       index,
       showColumns: columnLevelLineageEnabled,
       portCompatibility: portCompatibilityByNodeId.get(canonicalNode.id),
       frozen: frozenNodeIds.has(canonicalNode.id),
       presentationTruth: args.presentationByNodeId.get(canonicalNode.id),
-      persistedPosition: nextPosition,
+      persistedPosition: persistedNodePositions[canonicalNode.id],
       locale,
     });
+    return { ...projected, data: { ...projected.data, columnDisclosureExpanded: false } };
+  });
+}
+
+function resolveCardPosition(node: Node, live: Node, previous: PersistedNodePositions) {
+  const before = previous[node.id];
+  const moved = before?.x !== node.position.x || before?.y !== node.position.y;
+  return moved && !live.dragging ? node.position : live.position;
+}
+
+// Carry interaction state only within the same document. Changes to the saved
+// layout win over local coordinates once the drag has ended.
+export function reconcileViewportNodes(
+  incoming: Node[],
+  current: Node[],
+  previousPositions: PersistedNodePositions
+): Node[] {
+  const local = new Map(current.map((node) => [node.id, node]));
+  return incoming.map((node) => {
+    const live = local.get(node.id);
+    if (!live) return node;
     return {
-      ...projectedNode,
-      ...(fallbackNode?.measured == null ? {} : { measured: fallbackNode.measured }),
-      ...(fallbackNode?.selected == null ? {} : { selected: fallbackNode.selected }),
+      ...node,
+      position: resolveCardPosition(node, live, previousPositions),
+      ...(live.measured == null ? {} : { measured: live.measured }),
+      ...(live.selected == null ? {} : { selected: live.selected }),
+      ...(live.dragging == null ? {} : { dragging: live.dragging }),
       data: {
-        ...projectedNode.data,
-        columnDisclosureExpanded: fallbackNode?.data.columnDisclosureExpanded === true,
-        columnView: fallbackNode?.data.columnView,
+        ...node.data,
+        columnDisclosureExpanded: live.data.columnDisclosureExpanded === true,
+        columnView: live.data.columnView,
       },
     };
   });

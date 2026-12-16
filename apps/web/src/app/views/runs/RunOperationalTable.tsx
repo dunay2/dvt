@@ -225,70 +225,77 @@ export function RunOperationalTable({
         </select>
       </div>
 
-      {isLoading ? <p className={styles.loading}>{copy.loadingRuns}</p> : null}
-
-      <Table className={styles.table}>
-        <TableHeader>
-          {table.getHeaderGroups().map((headerGroup) => (
-            <TableRow key={headerGroup.id}>
-              {headerGroup.headers.map((header) => {
-                const sortableColumn = sortableHeaders[header.column.id];
-                return (
-                  <TableHead
-                    key={header.id}
-                    scope="col"
-                    data-column={header.column.id}
-                    className={styles.heading}
-                    aria-sort={
-                      sortableColumn === sort.columnId
-                        ? sort.direction === 'asc'
-                          ? 'ascending'
-                          : 'descending'
-                        : undefined
-                    }
-                  >
-                    {sortableColumn ? (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className={styles.sortButton}
-                        onClick={() => onSortChange(nextSort(sort, sortableColumn))}
-                      >
-                        {flexRender(header.column.columnDef.header, header.getContext())}
-                        <ArrowUpDown className={styles.sortIcon} aria-hidden="true" />
-                      </Button>
-                    ) : (
-                      flexRender(header.column.columnDef.header, header.getContext())
-                    )}
-                  </TableHead>
-                );
-              })}
-            </TableRow>
-          ))}
-        </TableHeader>
-        <TableBody>
-          {table.getRowModel().rows.length > 0 ? (
-            table.getRowModel().rows.map((row) => (
-              <TableRow key={row.id} data-state={returningRun === row.id ? 'selected' : undefined}>
-                {row.getVisibleCells().map((cell) => (
-                  <TableCell key={cell.id} data-column={cell.column.id} className={styles.cell}>
-                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                  </TableCell>
-                ))}
+      {isLoading && rows.length === 0 ? (
+        <p role="status" className={styles.loading}>
+          {copy.loadingRuns}
+        </p>
+      ) : (
+        <Table className={styles.table} aria-busy={isLoading}>
+          <TableHeader>
+            {table.getHeaderGroups().map((headerGroup) => (
+              <TableRow key={headerGroup.id}>
+                {headerGroup.headers.map((header) => {
+                  const sortableColumn = sortableHeaders[header.column.id];
+                  return (
+                    <TableHead
+                      key={header.id}
+                      scope="col"
+                      data-column={header.column.id}
+                      className={styles.heading}
+                      aria-sort={
+                        sortableColumn === sort.columnId
+                          ? sort.direction === 'asc'
+                            ? 'ascending'
+                            : 'descending'
+                          : undefined
+                      }
+                    >
+                      {sortableColumn ? (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className={styles.sortButton}
+                          onClick={() => onSortChange(nextSort(sort, sortableColumn))}
+                        >
+                          {flexRender(header.column.columnDef.header, header.getContext())}
+                          <ArrowUpDown className={styles.sortIcon} aria-hidden="true" />
+                        </Button>
+                      ) : (
+                        flexRender(header.column.columnDef.header, header.getContext())
+                      )}
+                    </TableHead>
+                  );
+                })}
               </TableRow>
-            ))
-          ) : !isLoading ? (
-            <TableRow>
-              <TableCell
-                colSpan={columns.length}
-                className={routeWorkbenchDenseTableClasses.emptyCell}
-              >
-                {copy.runTableEmptyFiltered}
-              </TableCell>
-            </TableRow>
-          ) : null}
-        </TableBody>
-      </Table>
+            ))}
+          </TableHeader>
+          <TableBody>
+            {table.getRowModel().rows.length > 0 ? (
+              table.getRowModel().rows.map((row) => (
+                <TableRow
+                  key={row.id}
+                  data-state={returningRun === row.id ? 'selected' : undefined}
+                >
+                  {row.getVisibleCells().map((cell) => (
+                    <TableCell key={cell.id} data-column={cell.column.id} className={styles.cell}>
+                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                    </TableCell>
+                  ))}
+                </TableRow>
+              ))
+            ) : (
+              <TableRow>
+                <TableCell
+                  colSpan={columns.length}
+                  className={routeWorkbenchDenseTableClasses.emptyCell}
+                >
+                  {copy.runTableEmptyFiltered}
+                </TableCell>
+              </TableRow>
+            )}
+          </TableBody>
+        </Table>
+      )}
     </div>
   );
 }

@@ -70,11 +70,15 @@ Owned concern: own shell top-bar and application-menu appearance without route o
 }
 
 .shellBar {
-  display: flex;
+  display: grid;
+  grid-template-areas:
+    'identity identity identity'
+    'actions scope menu';
+  grid-template-rows: var(--shell-header-height) minmax(var(--shell-control-height), auto);
+  grid-template-columns: minmax(0, 1fr) auto auto;
   min-height: var(--shell-header-height);
   min-width: 0;
   flex-shrink: 0;
-  flex-wrap: wrap;
   align-items: center;
   gap: 0.25rem;
   border-bottom: 1px solid var(--border-default);
@@ -85,15 +89,23 @@ Owned concern: own shell top-bar and application-menu appearance without route o
 
 .contextCluster {
   display: flex;
-  width: 100%;
+  grid-area: identity;
   min-width: 0;
   align-items: center;
   gap: 0.25rem;
 }
 
+.runActions {
+  grid-area: actions;
+}
+
+.commandCluster {
+  grid-area: menu;
+}
+
+.runActions,
 .commandCluster {
   display: flex;
-  width: 100%;
   min-width: 0;
   flex-wrap: wrap;
   align-items: center;
@@ -172,7 +184,7 @@ Owned concern: own shell top-bar and application-menu appearance without route o
   }
 }
 
-@media (min-width: 64rem) {
+@media (min-width: 80rem) {
   .runCommandLabel {
     display: inline;
   }
@@ -186,21 +198,17 @@ Owned concern: own shell top-bar and application-menu appearance without route o
 
 @media (min-width: 48rem) {
   .shellBar {
+    grid-template-areas: 'identity actions scope menu';
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
+    grid-template-rows: minmax(0, 1fr);
     height: var(--shell-header-height);
-    flex-wrap: nowrap;
     gap: 0.5rem;
     padding: 0 0.75rem;
   }
 
-  .contextCluster {
-    width: auto;
-    flex: 1;
-    gap: 0.5rem;
-  }
-
+  .contextCluster,
+  .runActions,
   .commandCluster {
-    width: auto;
-    flex-shrink: 0;
     flex-wrap: nowrap;
     gap: 0.5rem;
   }

@@ -81,19 +81,11 @@ export function GraphNodeCardHeader({
             placement="header"
             materializationControl={materializationControl}
           />
-          {onOpenCode && (
-            <button
-              type="button"
-              data-slot="graph-node-card-code"
-              {...canvasNodeEmbeddedControlProps}
-              aria-label={codeLabel}
-              title={codeLabel}
-              className={graphNodeCardLayoutClasses.codeAction}
-              onClick={onOpenCode}
-            >
-              <CodeXml size={14} aria-hidden="true" />
-            </button>
-          )}
+          <ModelCodeAction
+            modelIdentity={modelIdentity}
+            onOpenCode={onOpenCode}
+            label={codeLabel}
+          />
           {action}
           <CanvasNodeMenuTrigger
             label={actionsLabel}
@@ -102,6 +94,32 @@ export function GraphNodeCardHeader({
         </div>
       )}
     </div>
+  );
+}
+
+function ModelCodeAction({
+  modelIdentity,
+  onOpenCode,
+  label,
+}: Readonly<Pick<HeaderProps, 'modelIdentity' | 'onOpenCode'> & { label: string }>) {
+  if (modelIdentity == null) return null;
+  // Code availability arrives asynchronously. Only the slot belongs to the layout.
+  return (
+    <span className={graphNodeCardLayoutClasses.codeSlot}>
+      {onOpenCode && (
+        <button
+          type="button"
+          data-slot="graph-node-card-code"
+          {...canvasNodeEmbeddedControlProps}
+          aria-label={label}
+          title={label}
+          className={graphNodeCardLayoutClasses.codeAction}
+          onClick={onOpenCode}
+        >
+          <CodeXml size={14} aria-hidden="true" />
+        </button>
+      )}
+    </span>
   );
 }
 

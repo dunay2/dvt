@@ -234,6 +234,8 @@ describe('RunListStateView', () => {
     });
 
     expect(container.textContent).toContain('Loading runs...');
+    expect(container.querySelector('input[name="run-query-filter"]')).not.toBeNull();
+    expect(container.querySelector('table')).toBeNull();
     expect(container.textContent).not.toContain('No runs match the current filters.');
   });
 

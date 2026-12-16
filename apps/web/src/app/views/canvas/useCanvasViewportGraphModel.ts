@@ -1,11 +1,11 @@
 /** Owned concern: project semantic authoring truth into React Flow viewport state only. */
 import { useEdgesState, useNodesState, type Edge } from '@xyflow/react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import { getPluginPortMap } from '../../plugins/registry';
 import type { CanonicalEdge, CanonicalNode } from '../../types/canonical';
 import { buildCanvasConnectionCompatibilityByNodeId } from './canvasConnectionCompatibilityPresenter';
-import { projectViewportNodes } from './canvasViewportNodeProjection';
+import { projectViewportNodes, reconcileViewportNodes } from './canvasViewportNodeProjection';
 import { resolveCanvasGrid } from './canvasNodePlacement';
 import { viewportNodesEqual } from './canvasViewportNodeEquality';
 import { useCanvasNodePresentations } from './useCanvasNodePresentations';
@@ -128,36 +128,24 @@ function useDocumentGraph(
   const initialNodes = useMemo(() => projectViewportNodes(projection), [projection]);
   const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges);
-  const [owner, setOwner] = useState(canvasId);
-  // Node ids, measurements and selection are local to the document. Reset before commit.
-  if (owner !== canvasId) {
-    setOwner(canvasId);
-    setNodes(initialNodes);
-    setEdges(initialEdges);
+  // Compare document inputs, never a live drag, selection or measurement.
+  // A working set may arrive after the route has already resolved.
+  const source = { canvasId, nodes: initialNodes, edges: initialEdges, persistedNodePositions };
+  const [previous, adopt] = useState(source);
+  const changed = previous.canvasId !== canvasId;
+  const refreshNodes = changed || !viewportNodesEqual(previous.nodes, initialNodes);
+  const refreshEdges = changed || !canvasViewportEdgesEqual(previous.edges, initialEdges);
+  if (refreshNodes || refreshEdges) {
+    adopt(source);
+    if (refreshNodes) {
+      setNodes(
+        changed
+          ? initialNodes
+          : reconcileViewportNodes(initialNodes, nodes, previous.persistedNodePositions)
+      );
+    }
+    if (refreshEdges) setEdges(initialEdges);
   }
-  const baseline = useRef({ canvasId, persistedNodePositions });
-
-  useEffect(() => {
-    const previous = baseline.current;
-    baseline.current = { canvasId, persistedNodePositions };
-    // The reset above already seeded the destination. A view can move its cards at commit.
-    if (previous.canvasId !== canvasId) return;
-    setNodes((currentNodes) => {
-      const nextNodes = projectViewportNodes({
-        ...projection,
-        fallbackNodesById: new Map(currentNodes.map((node) => [node.id, node])),
-        previousPersistedNodePositions: previous.persistedNodePositions,
-      });
-
-      return viewportNodesEqual(currentNodes, nextNodes) ? currentNodes : nextNodes;
-    });
-  }, [canvasId, projection, persistedNodePositions, setNodes]);
-
-  useEffect(() => {
-    setEdges((currentEdges) =>
-      canvasViewportEdgesEqual(currentEdges, initialEdges) ? currentEdges : initialEdges
-    );
-  }, [initialEdges, setEdges]);
 
   return {
     nodes,
