@@ -24,6 +24,7 @@ import { resetE2eApiStubs } from '../../support/e2eApiStub';
 import { seedLiveSelectedClosureDraft } from '../../support/liveCanvasDraftAuthoring';
 import {
   hasLiveProtectedRuntimeEnv,
+  readLiveGraphDraft,
   readLiveRunEvents,
   readLiveRunSnapshot,
   visitWithLiveWorkspaceSession,
@@ -171,18 +172,17 @@ function saveTerminalMaterialization(materialized: 'view' | 'table'): void {
     .select(materialized);
   cy.contains('[data-slot="canvas-node-workbench-panel"] button', 'Apply').click();
   cy.get('[data-slot="canvas-node-workbench-close"]').click();
-  cy.wait('@terminalDestinationSave').then(({ request, response }) => {
-    expect(response?.statusCode).to.equal(200);
-    expect(response?.body.kind).to.equal('saved');
-    const draft = request.body.draft as WorkspaceGraphAuthoringDraft;
-    const model = draft.nodes.find((node) => node.id === 'dvt-transform-1');
-    expect(model?.metadata?.config).to.include({ materialized });
-  });
   // Preview opens Properties instead of planning until the saved destination is reconciled.
   cy.get('.react-flow__node[data-id="dvt-transform-1"]')
     .find('[data-slot="graph-node-materialization"]')
     .should('have.text', materialized);
   cy.get('[data-slot="pending-destination"]').should('not.exist');
+  readLiveGraphDraft().then(({ status, body }) => {
+    expect(status).to.equal(200);
+    const { draft } = (body as { record: { draft: WorkspaceGraphAuthoringDraft } }).record;
+    const model = draft.nodes.find((node) => node.id === 'dvt-transform-1');
+    expect(model?.metadata?.config).to.include({ materialized });
+  });
 }
 
 function assertPublicationStepEvidence(
@@ -430,7 +430,6 @@ describe('DVT terminal Transform Preview and Run live', () => {
       .should('be.visible')
       .click();
     cy.get('[data-slot="canvas-node-workbench-overlay"]', { timeout: 20_000 }).should('be.visible');
-    cy.intercept('PUT', '**/workspace/graph/draft').as('terminalDestinationSave');
     saveTerminalMaterialization('view');
 
     selectCanvasClosure(['dvt-transform-1']);
