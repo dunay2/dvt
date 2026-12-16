@@ -222,7 +222,9 @@ function assertNoGraphWrites(): void {
 }
 
 function assertSourceOrderPreferencesRestored(): void {
-  revisitWorkbenchCanvas(() => cy.visit('/canvas', { onBeforeLoad: installE2eApiFetchStub }));
+  revisitWorkbenchCanvas(() => {
+    cy.visit('/canvas', { onBeforeLoad: installE2eApiFetchStub });
+  });
   revealCanvasSourceCard('source-orders');
 
   openSourceSection('columns');
