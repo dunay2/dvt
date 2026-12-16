@@ -898,7 +898,14 @@ describe('Shell layout contract', () => {
     cy.location('pathname').should('equal', '/canvas');
     cy.get('[data-document="canvas"]').should('have.attr', 'data-route-document', '/canvas');
     const editor = '[data-document="sql"] .monaco-editor:visible textarea.inputarea';
-    cy.get(editor).first().focus();
+    const { holdSession, releaseSession } = captureSessionRevalidation();
+    cy.then(holdSession);
+    cy.get(editor).first().as('focusedPaneEditor', { type: 'static' }).focus();
+    cy.get('[data-slot="app-shell-main"]').should('have.attr', 'inert');
+    cy.get('@focusedPaneEditor').should('not.be.focused');
+    releaseSession();
+    cy.get('[data-document="sql"]').should('have.attr', 'data-route-document', '/sql');
+    cy.get('@focusedPaneEditor').should('be.focused');
     cy.location('pathname').should('equal', '/sql');
     cy.contains('[role="tab"][aria-selected="true"]', 'SQL').should('be.visible');
     cy.get(editor).first().should('be.focused');

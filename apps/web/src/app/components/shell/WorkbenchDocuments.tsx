@@ -1,27 +1,12 @@
-/** Coordinate admitted document routes while leaving document state and commands with each editor. */
-import {
-  useCallback,
-  useContext,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type ReactNode,
-  type SyntheticEvent,
-} from 'react';
+/** Compose the shared document header, explorer and resizable editor panes. */
+import { useContext, useMemo, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { useLocation, useNavigate } from 'react-router';
 import { Columns2 } from 'lucide-react';
-import { useSessionContext } from '../../services/AppServicesContext';
-import { useAuthorizationStore } from '../../stores/authorizationStore';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
 import { ProjectFileTabsProvider } from '../../views/code/ProjectFileTabs';
-import { getSqlWorksheetScopeKey } from '../../views/sql/sqlWorksheet.types';
 import { useSqlWorksheetTabs, WorksheetTabsContext } from '../../views/sql/useSqlWorksheetTabs';
 import { WorkbenchNewDocument } from './WorkbenchNewDocument';
 import { CanvasWorkspaceTopBarIdentity } from '../../views/canvas/CanvasWorkspaceTopBarIdentity';
-import { isCanvasModelRouteEntry } from '../../views/canvas/CanvasCodeRouteEntry';
 import { Button } from '../ui/button';
 import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from '../ui/resizable';
 import { WorkbenchHeader } from './WorkbenchHeader';
@@ -35,9 +20,9 @@ import {
   SqlTabHost,
   WorkbenchActivation,
   type DocumentFamily,
-  type ActivateDocument,
 } from './workbenchContext';
-import { workbenchLayoutKey } from './workbenchLayout';
+import { useDocumentActivation, usePaneActivation } from './useWorkbenchActivation';
+import { useWorkbenchScope } from './useWorkbenchScope';
 import { useWorkbenchLayout } from './useWorkbenchLayout';
 import { workbenchCopy } from './workbenchCopy';
 import { usePanelMount } from './usePanelMount';
@@ -46,105 +31,8 @@ import styles from './WorkbenchDocuments.module.css';
 type Documents = Readonly<Record<DocumentFamily, ReactNode> & { active: DocumentFamily }>;
 
 export function WorkbenchDocuments(props: Documents): JSX.Element {
-  const session = useSessionContext();
-  const scope = useSyncExternalStore(
-    session.subscribeWorkspaceScope,
-    session.getWorkspaceScopeSnapshot,
-    session.getWorkspaceScopeSnapshot
-  );
-  const { principalId, userPermissions } = useAuthorizationStore();
-  const identity = [
-    principalId,
-    scope.tenantId,
-    scope.projectId,
-    scope.environmentId,
-    scope.targetAdapter,
-  ];
-  const storageKey = userPermissions.canExecuteSql ? workbenchLayoutKey(identity) : null;
-  const key = JSON.stringify([
-    ...identity,
-    userPermissions.canExecuteSql,
-    userPermissions.canViewSqlHistory,
-    userPermissions.canBrowseFiles,
-    userPermissions.canPersistGraphDraft,
-    userPermissions.canListRuns,
-    userPermissions.canRun,
-  ]);
-  return (
-    <DocumentFrame
-      key={key}
-      {...props}
-      storageKey={storageKey}
-      scopeKey={getSqlWorksheetScopeKey(scope)}
-    />
-  );
-}
-
-function useDocumentActivation(active: DocumentFamily): ActivateDocument {
-  const navigate = useNavigate();
-  const location = useLocation();
-  const pending = useRef<{ select: () => void; from: string } | null>(null);
-  const intent = useRef(0);
-  useLayoutEffect(() => {
-    const request = pending.current;
-    pending.current = null;
-    if (request && location.state?.documentFrom === request.from) request.select();
-    return () => {
-      intent.current++;
-    };
-  }, [location]);
-  return useCallback<ActivateDocument>(
-    (family, select, prepare) => {
-      const ticket = ++intent.current;
-      if (active === family) return select?.();
-      const reveal = (): void => {
-        if (ticket !== intent.current) return;
-        pending.current = select ? { select, from: location.key } : null;
-        void navigate('/' + family, { state: { documentFrom: location.key } });
-      };
-      if (prepare) prepare(reveal);
-      else reveal();
-    },
-    [active, location.key, navigate]
-  );
-}
-
-function isButtonPress(event: SyntheticEvent<HTMLElement>): boolean {
-  return event.target instanceof Element && event.target.closest('button') != null;
-}
-
-function usePaneActivation(family: DocumentFamily, foreground: boolean, visible: boolean) {
-  const activate = useContext(WorkbenchActivation);
-  const pointer = useRef(false);
-  useLayoutEffect(() => {
-    pointer.current = false;
-  }, [foreground, visible]);
-  if (foreground) return { 'data-route-document': '/' + family };
-  if (!visible) return {};
-  function select(event: SyntheticEvent<HTMLElement>): void {
-    // Portals in the shared header, explorer and drawer are not pane interactions.
-    if (event.target instanceof Node && event.currentTarget.contains(event.target))
-      activate(family);
-  }
-  function release(): void {
-    pointer.current = false;
-  }
-  return {
-    onPointerDownCapture(event: SyntheticEvent<HTMLElement>) {
-      pointer.current = true;
-      // Let a button finish the action it displayed before the pane changes foreground.
-      if (!isButtonPress(event)) select(event);
-    },
-    onClickCapture(event: SyntheticEvent<HTMLElement>) {
-      if (isButtonPress(event)) select(event);
-    },
-    onPointerUpCapture: release,
-    onPointerCancelCapture: release,
-    onPointerLeave: release,
-    onFocusCapture(event: SyntheticEvent<HTMLElement>) {
-      if (!pointer.current) select(event);
-    },
-  };
+  const { instanceKey, storageKey, scopeKey } = useWorkbenchScope();
+  return <DocumentFrame key={instanceKey} {...props} storageKey={storageKey} scopeKey={scopeKey} />;
 }
 
 function EditorPane({
@@ -200,8 +88,7 @@ function DocumentFrame({
   const layout = useWorkbenchLayout(storageKey, explorer);
   const [sqlHost, setSqlHost] = useState<HTMLDivElement | null>(null);
   const slots = useMemo(() => ({ tabs: sqlHost, tools: sqlTools }), [sqlHost, sqlTools]);
-  const location = useLocation();
-  const activate = useDocumentActivation(active);
+  const { activate, modelEntryPending } = useDocumentActivation(active);
   const copy = workbenchCopy[useApplicationLanguageStore((state) => state.language)];
   const label = layout.split ? copy.single : copy.compare;
   const isCanvas = active === 'canvas';
@@ -214,9 +101,7 @@ function DocumentFrame({
               <>
                 <div className={styles.tabs}>
                   <DocumentForeground.Provider value={isCanvas}>
-                    <CanvasWorkspaceTopBarIdentity
-                      modelEntryPending={isCanvasModelRouteEntry(location.state)}
-                    />
+                    <CanvasWorkspaceTopBarIdentity modelEntryPending={modelEntryPending} />
                   </DocumentForeground.Provider>
                   <div ref={setSqlHost} data-background={isCanvas} />
                 </div>
