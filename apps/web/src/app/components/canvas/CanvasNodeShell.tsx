@@ -22,6 +22,7 @@ import styles from './CanvasNodeShell.module.css';
 type CanvasNodeShellProps = Readonly<{
   children: ReactNode;
   dataAction?: ReactNode;
+  reserveDataAction?: boolean;
   selected?: boolean;
   contextMenuModel: CanvasNodeContextMenuModel;
   shouldShowSourceHandle: boolean;
@@ -42,6 +43,7 @@ type CanvasNodeShellProps = Readonly<{
 export function CanvasNodeShell({
   children,
   dataAction,
+  reserveDataAction,
   selected,
   contextMenuModel,
   shouldShowSourceHandle,
@@ -115,7 +117,11 @@ export function CanvasNodeShell({
               />
             )}
           </div>
-          {dataAction}
+          {(reserveDataAction || dataAction != null) && (
+            <div className={styles.dataActionRow} data-slot="canvas-node-action-row">
+              {dataAction}
+            </div>
+          )}
         </div>
       </ContextMenuTrigger>
 
