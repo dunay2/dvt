@@ -4,6 +4,7 @@ import { normalizeProjectCanvasDraft } from '../../src/app/views/canvas/canvasPr
 import { stubE2eJsonApi } from './e2eApiStub';
 import { visitWorkbenchCanvas } from './relationalWorkbench/navigation';
 import { stubWorkbenchScenario } from './relationalWorkbench/scenario';
+import { visitWithE2eWorkspaceSession } from './workspaceSession';
 
 const tab = '[data-slot="canvas-workspace-tab"]';
 const card = '.react-flow__node';
@@ -38,16 +39,16 @@ function frameSignature(window: Window, target: string): string {
   return [
     window.getComputedStyle(node).visibility,
     graph.style.transform,
+    node.querySelector('[data-slot="graph-node-card-header-rail"]')?.getBoundingClientRect().width,
     graph.querySelectorAll(card).length,
     graph.querySelectorAll('.react-flow__edge-path').length,
   ].join(' ');
 }
 
-function sampleFrames(window: Window, destination: HTMLElement, target: string): () => void {
+function sampleFrames(window: Window, selected: () => boolean, target: string): () => void {
   const frames = new Set<string>();
   const record = (): void => {
-    if (destination.getAttribute('aria-selected') === 'true')
-      frames.add(frameSignature(window, target));
+    if (selected()) frames.add(frameSignature(window, target));
     handle = window.requestAnimationFrame(record);
   };
   let handle = window.requestAnimationFrame(record);
@@ -66,7 +67,11 @@ function switchDocument(destination: string, model: string): void {
   cy.get(destination).then(($tab) => {
     const button = $tab[0]!;
     const window = button.ownerDocument.defaultView!;
-    const verify = sampleFrames(window, button, target);
+    const verify = sampleFrames(
+      window,
+      () => button.getAttribute('aria-selected') === 'true',
+      target
+    );
     cy.wrap($tab).click().should('have.attr', 'aria-selected', 'true');
     cy.get(target)
       .should('be.visible')
@@ -84,9 +89,55 @@ function switchDocument(destination: string, model: string): void {
 }
 
 export function registerCanvasDocumentFrames(): void {
+  it('keeps project context anchored when route actions arrive and fits narrower headers', () => {
+    cy.viewport(1440, 850);
+    twoDocuments();
+    stubE2eJsonApi('GET', '/runs', {
+      items: [{ runId: 'run_model', status: 'COMPLETED', environmentId: 'e2e-env' }],
+    });
+    visitWithE2eWorkspaceSession('/runs');
+    cy.get('[data-slot="run-operational-table"] a[href="/runs/run_model"]').should('be.visible');
+    const project = '[data-slot="shell-workspace-breadcrumb"]';
+    cy.get(project).then(($scope) => {
+      const initial = $scope[0]!.getBoundingClientRect();
+      cy.get('#shell-canvas-navigation').click();
+      cy.get('[data-slot="shell-preview-command"]').should('be.visible');
+      cy.get(project).should(($current) => {
+        const rect = $current[0]!.getBoundingClientRect();
+        expect(rect.x, 'project horizontal anchor').to.equal(initial.x);
+        expect(rect.y, 'project vertical anchor').to.equal(initial.y);
+      });
+    });
+    for (const width of [1024, 768, 640, 390]) {
+      cy.viewport(width, 720);
+      cy.get('[data-slot="shell-top-bar"]').should(($bar) => {
+        expect($bar[0]!.scrollWidth, 'toolbar inside viewport').to.be.at.most(width);
+      });
+      cy.get(project).should('be.visible');
+      cy.get(tab + '[aria-selected="true"]').should('be.visible');
+      cy.get('[data-slot="shell-preview-command"]').should('be.visible');
+      cy.get('[data-slot="shell-menu-trigger"]').should('be.visible');
+    }
+  });
+
   it('switches Flow documents without blank cards or intermediate camera positions', () => {
     twoDocuments();
+    const first = card + '[data-id="orphan-transform-1"]';
+    let verifyFirst: () => void;
+    cy.once('window:before:load', (window) => {
+      verifyFirst = sampleFrames(
+        window,
+        () => !!window.document.querySelector('[data-testid="canvas-viewport"] .react-flow'),
+        first
+      );
+    });
     visitWorkbenchCanvas();
+    cy.get(first).should('be.visible');
+    cy.window().then(
+      (window) =>
+        new Cypress.Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()))
+    );
+    cy.then(() => verifyFirst());
     cy.get(card + ':visible').should('have.length.greaterThan', 0);
     cy.get(tab + '[aria-selected="true"]').as('originalDocument', { type: 'static' });
     cy.contains(tab, 'Alternate flow').as('otherDocument');

@@ -91,9 +91,19 @@ Owned concern: own shell top-bar and application-menu appearance without route o
   gap: 0.25rem;
 }
 
+.runActions {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.25rem;
+}
+
 .commandCluster {
   display: flex;
   width: 100%;
+  max-width: max-content;
   min-width: 0;
   flex-wrap: wrap;
   align-items: center;
@@ -196,6 +206,16 @@ Owned concern: own shell top-bar and application-menu appearance without route o
     width: auto;
     flex: 1;
     gap: 0.5rem;
+  }
+
+  .runActions {
+    flex: none;
+    flex-wrap: nowrap;
+    gap: 0.5rem;
+  }
+
+  .runActions:empty {
+    display: none;
   }
 
   .commandCluster {

@@ -25,6 +25,7 @@ export const graphNodeCardLayoutClasses = {
   sourceIdentityTrigger:
     'min-w-0 cursor-help rounded-sm text-left focus-visible:outline-[length:var(--focus-ring-width)] focus-visible:outline-(--focus-ring) focus-visible:outline-offset-[var(--focus-ring-offset)]',
   headerActions: 'flex shrink-0 items-center justify-end gap-2',
+  codeSlot: 'inline-grid size-6 shrink-0 place-items-center',
   codeAction:
     'nodrag nopan inline-grid size-6 place-items-center rounded text-(--text-muted) hover:bg-(--surface-selected) hover:text-(--text-strong) focus-visible:outline-(--focus-ring)',
   kind: 'mt-2 text-[length:var(--text-meta)] leading-(--text-meta-line-height) font-medium text-(--text-muted)',

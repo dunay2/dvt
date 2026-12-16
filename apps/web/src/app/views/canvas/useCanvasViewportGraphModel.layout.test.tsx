@@ -220,3 +220,43 @@ it('keeps a view restored during a Flow switch and still accepts later layout ch
     await mounted.cleanup();
   }
 });
+
+it('commits a delayed working set and its connections together, including an empty view', async () => {
+  const source = buildCanonicalNode('source', 'dvt:source', 'input');
+  const model = buildCanonicalNode('model', 'dvt:transform', 'transform');
+  const draftSemanticGraph = { canonicalNodes: [source, model], canonicalEdges: [] };
+  const full = buildViewportGraphModelArgs({
+    draftSemanticGraph,
+    visibleNodeIds: [source.id, model.id],
+    visibleEdges: [{ sourceId: source.id, targetId: model.id }],
+  });
+  const empty = buildViewportGraphModelArgs({
+    draftSemanticGraph,
+    visibleNodeIds: [],
+    visibleEdges: [],
+  });
+  const frames: number[][] = [];
+  function Probe({ populated }: Readonly<{ populated: boolean }>): null {
+    const { nodes, edges } = useCanvasViewportGraphModel({
+      ...(populated ? full : empty),
+      canvasId: 'flow',
+    });
+    useLayoutEffect(() => {
+      frames.push([nodes.length, edges.length]);
+    });
+    return null;
+  }
+
+  const mounted = await withTestQueryClient(<Probe populated={false} />);
+  try {
+    expect(frames[0]).toEqual([0, 0]);
+    frames.length = 0;
+    await mounted.render(<Probe populated />);
+    expect(frames[0]).toEqual([2, 1]);
+    frames.length = 0;
+    await mounted.render(<Probe populated={false} />);
+    expect(frames[0]).toEqual([0, 0]);
+  } finally {
+    await mounted.cleanup();
+  }
+});

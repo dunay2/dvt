@@ -8,6 +8,8 @@
   gap: var(--spacing);
 }
 .strip:not([hidden]) {
+  align-self: center;
+  height: var(--shell-control-height);
   container: documents / inline-size;
   min-width: min(70%, 43vw, 30rem);
 }
@@ -15,6 +17,7 @@
   flex: 0 1 auto;
 }
 .strip .tabs [role='tab'] {
+  height: var(--shell-control-height);
   font-family: var(--font-sans);
   font-size: var(--text-ui);
   font-weight: var(--font-weight-medium);
