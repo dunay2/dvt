@@ -1,5 +1,5 @@
 import { openCanvasContextMenuAt, openCanvasNodeOperations } from '../canvasExecutionSelection';
-import { revealCanvasSourceCard } from '../canvasNodeInteraction';
+import { keepCanvasSourceExpanded } from '../canvasNodeInteraction';
 import { getE2eApiCalls, waitForE2eApiCall } from '../e2eApiStub';
 import { pressNativeKey } from '../nativeKeyboard';
 import { assertNoSeriousAccessibilityViolations } from '../shellWorkbench/accessibilityAssertions';
@@ -261,7 +261,7 @@ function assertAlternateWorkspaceModelAndContextActions(): void {
   cy.get('[data-slot="shell-active-canvas-identity"]')
     .should('contain.text', 'Alternate staging canvas')
     .and('have.attr', 'data-canvas-id', 'main-canvas');
-  revealCanvasSourceCard('source-1');
+  keepCanvasSourceExpanded('source-1');
   cy.get('[data-slot="canvas-draft-save-status"]').should('not.exist');
   cy.get('[data-slot="shell-run-command"]').should('be.disabled');
   cy.get('[data-slot="shell-run-status-indicator"]')

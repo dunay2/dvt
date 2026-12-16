@@ -1,4 +1,9 @@
-/** Structural eligibility is shared by persisted references and the PostgreSQL projector. */
+/**
+ * Owned concern: Structural eligibility is shared by persisted references and the PostgreSQL projector.
+ * @baseline ADR-0035: Resolve source overrides within the versioned workspace graph draft.
+ * @decision Share the same structural eligibility rules between draft validation and projection.
+ * @version 1.0.0
+ */
 import type { WorkspaceGraphAuthoringNode as Node } from './WorkspaceGraphAuthoringDraft.v1.js';
 
 export function isWorkspaceInstanceSourcePair(model: Node, source: Node | undefined): boolean {

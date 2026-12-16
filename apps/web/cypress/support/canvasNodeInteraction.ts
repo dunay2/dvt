@@ -36,6 +36,22 @@ export function revealCanvasSourceCard(sourceId: string): void {
   cy.get(card).should('have.length', 1).and('be.visible');
 }
 
+/** Keep individual sources available when later menu gestures fit a narrower pane. */
+export function keepCanvasSourceExpanded(sourceId: string): void {
+  const instance = `[data-slot="graph-node-grouped-sources"] [data-source-id="${CSS.escape(sourceId)}"]`;
+  cy.get<HTMLElement>('.react-flow__viewport')
+    .should(($viewport) => {
+      expect(new DOMMatrix($viewport[0]!.style.transform).a).to.be.at.most(0.82);
+    })
+    .then(($viewport) => {
+      if (new DOMMatrix($viewport[0]!.style.transform).a >= 0.7) {
+        cy.get('.react-flow__controls-zoomout').click();
+      }
+    });
+  cy.get(instance).should('exist');
+  revealCanvasSourceCard(sourceId);
+}
+
 /** Resolve a visible node and open its context menu through the native Canvas. */
 export function getVisibleCanvasNode(nodeName: string): Cypress.Chainable<JQuery<HTMLElement>> {
   return cy

@@ -1,4 +1,9 @@
-/** Worksheet input shared by the read-only proposal and the guarded graph confirmation. */
+/**
+ * Owned concern: Worksheet input shared by the read-only proposal and the guarded graph confirmation.
+ * @baseline ADR-0041: Keep worksheet proposals and confirmation on the same boundary contract.
+ * @decision Bind each logical input to the observed revision and alias before conversion.
+ * @version 1.0.0
+ */
 import { z } from 'zod';
 
 import { CanvasHumanNameV1Schema } from '../planner/CanvasAuthoringFieldPolicy.v1.js';

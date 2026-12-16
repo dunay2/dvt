@@ -1,4 +1,9 @@
-/** Validate instance identities and the same-workspace references accepted in saved drafts. */
+/**
+ * Owned concern: Validate instance identities and the same-workspace references accepted in saved drafts.
+ * @baseline ADR-0035: Validate instance references as part of the workspace graph draft.
+ * @decision Resolve definitions in the same workspace and reject unsupported overrides.
+ * @version 1.0.0
+ */
 import type { z } from 'zod';
 
 import type { WorkspaceGraphAuthoringNode } from './WorkspaceGraphAuthoringDraft.v1.js';

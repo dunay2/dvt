@@ -1,4 +1,9 @@
-/** Manual identity with a non-null business key scoped to one workspace. */
+/**
+ * Owned concern: Manual identity with a non-null business key scoped to one workspace.
+ * @baseline ADR-0041: Validate workspace entity identity at the contract boundary.
+ * @decision Record explicit business keys separately from the source bindings that supply them.
+ * @version 1.0.0
+ */
 import { z } from 'zod';
 
 const label = z

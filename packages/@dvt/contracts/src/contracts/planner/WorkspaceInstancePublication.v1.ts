@@ -1,4 +1,9 @@
-/** Persist only the disposition chosen for one native model, independently of its source. */
+/**
+ * Owned concern: Persist only the disposition chosen for one native model, independently of its source.
+ * @baseline ADR-0035: Keep instance publication in the versioned workspace graph draft.
+ * @decision Validate the publication target independently of the model's source binding.
+ * @version 1.0.0
+ */
 import { z } from 'zod';
 
 import { DvtTransformResultTargetV1Schema } from './DvtTransformResultTarget.v1.js';
