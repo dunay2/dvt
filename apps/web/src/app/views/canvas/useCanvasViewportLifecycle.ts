@@ -1,5 +1,11 @@
 /** Owned concern: apply imperative React Flow viewport effects for the Canvas viewport. */
-import { useReactFlow, type Node, type ReactFlowProps } from '@xyflow/react';
+import {
+  getNodesBounds,
+  getViewportForBounds,
+  useReactFlow,
+  type Node,
+  type ReactFlowProps,
+} from '@xyflow/react';
 import {
   useCallback,
   useContext,
@@ -11,8 +17,8 @@ import {
   type RefObject,
 } from 'react';
 
-import { DocumentVisible } from '../../components/shell/workbenchContext';
-import { outsideFrame } from './canvasViewportBounds';
+import { ComparisonExplorer, DocumentVisible } from '../../components/shell/workbenchContext';
+import { MIN_CANVAS_ZOOM, outsideFrame } from './canvasViewportBounds';
 import { applyCanvasViewportStyle } from './canvasViewportStyle';
 
 type CanvasViewportPosition = Readonly<{ x: number; y: number; zoom: number }>;
@@ -58,7 +64,7 @@ export function useCanvasDocumentFraming({
   useLayoutEffect(() => {
     if (cardsMeasured(nodes)) fitInitial();
   }, [fitInitial, nodes]);
-  useRestoreVisibleCards({ canvasId, movement, viewportRef, viewport, nodes, fitView });
+  useRestoreVisibleCards({ canvasId, movement, viewportRef, viewport, nodes });
   return { ...canvasMovementHandlers(movement, onViewportChange), fitInitial };
 }
 
@@ -88,16 +94,15 @@ function useRestoreVisibleCards({
   viewportRef,
   viewport,
   nodes,
-  fitView,
 }: Readonly<{
   canvasId: DocumentFrame['canvasId'];
   movement: RefObject<Movement>;
   viewportRef: RefObject<HTMLDivElement>;
   viewport: CanvasViewportPosition | null;
   nodes: readonly Node[];
-  fitView: ReturnType<typeof useReactFlow>['fitView'];
 }>) {
-  const { getViewport } = useReactFlow();
+  const { getViewport, setViewport } = useReactFlow();
+  const comparison = useContext(ComparisonExplorer);
   const visible = useRef(nodes);
   const showing = useContext(DocumentVisible);
   const enabled = showing && viewport == null && cardsMeasured(nodes);
@@ -109,8 +114,7 @@ function useRestoreVisibleCards({
   useLayoutEffect(() => {
     lastFrame.current = undefined;
   }, [canvasId]);
-  // The pane ref belongs to our parent and attaches after child layout effects.
-  useEffect(() => {
+  useLayoutEffect(() => {
     const element = viewportRef.current;
     if (!enabled || !element || typeof ResizeObserver === 'undefined') return;
     // Opening Properties redistributes a fixed dock. Only a change to the whole pane
@@ -126,13 +130,42 @@ function useRestoreVisibleCards({
       if (previous.size === size && !revealingSources) return;
       const current = getViewport();
       if (visible.current.some((node) => outsideFrame(node, current, element)))
-        void fitView(CANVAS_FIT_VIEW_OPTIONS);
+        void setViewport(fitMeasuredCards(visible.current, element));
     };
-    const observer = new ResizeObserver(recover);
-    observer.observe(pane);
-    return () => observer.disconnect();
-  }, [canvasId, movement, enabled, viewportRef, fitView, grouped, getViewport]);
+    // A React layout change has already resized the DOM, but the renderer still has the old size.
+    recover();
+    return observePaneSize(pane, recover);
+  }, [canvasId, movement, enabled, viewportRef, comparison, grouped, getViewport, setViewport]);
 }
+
+function fitMeasuredCards(nodes: readonly Node[], surface: HTMLElement) {
+  const { maxZoom, padding } = CANVAS_FIT_VIEW_OPTIONS;
+  return getViewportForBounds(
+    getNodesBounds([...nodes]),
+    surface.clientWidth,
+    surface.clientHeight,
+    MIN_CANVAS_ZOOM,
+    maxZoom,
+    padding
+  );
+}
+
+// A zoom change can compact the same cards the renderer is currently measuring.
+function observePaneSize(pane: Element, recover: () => void): () => void {
+  let frame: number | undefined;
+  const observer = new ResizeObserver(() => {
+    frame ??= requestAnimationFrame(() => {
+      frame = undefined;
+      recover();
+    });
+  });
+  observer.observe(pane);
+  return () => {
+    observer.disconnect();
+    if (frame !== undefined) cancelAnimationFrame(frame);
+  };
+}
+
 export function hasArea(element: HTMLElement) {
   return element.clientWidth > 0 && element.clientHeight > 0;
 }

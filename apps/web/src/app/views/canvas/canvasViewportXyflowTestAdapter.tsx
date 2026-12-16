@@ -1,9 +1,9 @@
 import React from 'react';
 import { vi } from 'vitest';
 
-const { ReactFlowProvider, useStore } =
+const { ReactFlowProvider, useStore, getNodesBounds, getViewportForBounds } =
   await vi.importActual<typeof import('@xyflow/react')>('@xyflow/react');
-export { useStore };
+export { useStore, getNodesBounds, getViewportForBounds };
 
 type MockReactFlowProps = Readonly<{
   children: React.ReactNode;
@@ -38,6 +38,7 @@ const xyflowState = {
   lastReactFlowProps: null as null | Record<string, unknown>,
   setViewport: vi.fn(),
   fitView: vi.fn(),
+  getViewport: () => ({ x: 20, y: 0, zoom: 1 }),
   screenToFlowPosition: vi.fn(),
 };
 
@@ -77,11 +78,12 @@ export function MiniMap({
 
 export function useReactFlow(): Pick<
   typeof xyflowState,
-  'setViewport' | 'fitView' | 'screenToFlowPosition'
+  'setViewport' | 'fitView' | 'getViewport' | 'screenToFlowPosition'
 > {
   return {
     setViewport: xyflowState.setViewport,
     fitView: xyflowState.fitView,
+    getViewport: xyflowState.getViewport,
     screenToFlowPosition: xyflowState.screenToFlowPosition,
   };
 }

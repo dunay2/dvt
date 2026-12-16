@@ -1,7 +1,11 @@
 // @vitest-environment jsdom
 import type { Node, NodeChange, ReactFlowProps } from '@xyflow/react';
 import { act } from 'react';
-import { DocumentForeground, DocumentVisible } from '../../components/shell/workbenchContext';
+import {
+  ComparisonExplorer,
+  DocumentForeground,
+  DocumentVisible,
+} from '../../components/shell/workbenchContext';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@xyflow/react', () => import('./canvasViewportXyflowTestAdapter'));
@@ -38,6 +42,32 @@ function dispatch(changes: NodeChange[]): void {
 }
 function positions(): Node['position'][] | undefined {
   return flow().nodes?.map((node) => node.position);
+}
+
+function observeTestPane(container: HTMLElement) {
+  const listeners = new Map<Element, () => void>();
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(private readonly deliver: () => void) {}
+      observe(target: Element): void {
+        listeners.set(target, this.deliver);
+      }
+      disconnect(): void {
+        for (const [target, deliver] of listeners) {
+          if (deliver === this.deliver) listeners.delete(target);
+        }
+      }
+    }
+  );
+  return (width: number) => {
+    const pane = container.querySelector('[data-slot="canvas-viewport-context-surface"]')!;
+    Object.defineProperties(pane, {
+      clientWidth: { configurable: true, value: width },
+      clientHeight: { configurable: true, value: 500 },
+    });
+    listeners.get(pane)!();
+  };
 }
 
 describe('Canvas pointer movement', () => {
@@ -82,6 +112,66 @@ describe('Canvas pointer movement', () => {
       expect(observe).toHaveBeenCalledWith(dock);
       expect(getCanvasViewportXyflowState().fitView).toHaveBeenCalledTimes(1);
     } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('coalesces resize deliveries outside measurement and drops work from inactive panes', async () => {
+    const resize = observeTestPane(harness.container);
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame'] });
+    try {
+      const show = (
+        visible: boolean,
+        { canvasId = 'orders', split = false } = {}
+      ): ReturnType<typeof harness.render> =>
+        harness.render({
+          sourceCatalogueCanvasId: canvasId,
+          nodesWithImpact: nodes.map((node) => ({
+            ...node,
+            measured: { width: 310, height: 110 },
+          })),
+          wrapInspector: (surface) => (
+            <DocumentVisible.Provider value={visible}>
+              <ComparisonExplorer.Provider value={split ? harness.container : null}>
+                {surface}
+              </ComparisonExplorer.Provider>
+            </DocumentVisible.Provider>
+          ),
+        });
+      await show(true);
+      const { fitView, setViewport } = getCanvasViewportXyflowState();
+      resize(1200);
+      vi.advanceTimersToNextFrame();
+      expect(fitView).toHaveBeenCalledTimes(1);
+      resize(620);
+      await show(true, { split: true });
+      expect(setViewport).toHaveBeenCalledTimes(1);
+      expect(setViewport.mock.calls[0]?.[0].zoom).toBeLessThan(0.7);
+      setViewport.mockClear();
+      resize(570);
+      resize(480);
+      expect(setViewport).not.toHaveBeenCalled();
+      vi.advanceTimersToNextFrame();
+      expect(setViewport).toHaveBeenCalledTimes(1);
+      resize(380);
+      await show(false);
+      vi.advanceTimersToNextFrame();
+      expect(setViewport).toHaveBeenCalledTimes(1);
+      await show(true);
+      resize(370);
+      await show(true, { canvasId: 'another' });
+      setViewport.mockClear();
+      vi.advanceTimersToNextFrame();
+      expect(setViewport).not.toHaveBeenCalled();
+      resize(1200);
+      vi.advanceTimersToNextFrame();
+      expect(setViewport).not.toHaveBeenCalled();
+      resize(500);
+      flow().onMoveStart?.(new MouseEvent('mousedown'), { x: 0, y: 0, zoom: 1 });
+      vi.advanceTimersToNextFrame();
+      expect(setViewport).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
       vi.unstubAllGlobals();
     }
   });
