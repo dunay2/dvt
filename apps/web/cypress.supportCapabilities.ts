@@ -239,6 +239,15 @@ export const SUPPORT_CAPABILITIES: Readonly<Record<string, BrowserCoverage>> = {
   'apps/web/cypress/support/canvasDraftAuthoring.ts': ['controlled', 'available', 'unavailable'],
   'apps/web/cypress/support/startupReadiness.ts': ['controlled'],
   'apps/web/cypress/support/canvasReadyAuthoring.ts': ['controlled'],
+  'apps/web/cypress/support/canvasComputedAppearance.ts': {
+    controlledSpecs: ['apps/web/cypress/e2e/canvas/canvas-ready-node-authoring.cy.ts'],
+  },
+  'apps/web/cypress/support/resolvedToken.ts': {
+    controlledSpecs: [
+      'apps/web/cypress/e2e/canvas/canvas-withdrawn-input-publication.cy.ts',
+      'apps/web/cypress/e2e/templates/templates-workbench.cy.ts',
+    ],
+  },
   'apps/web/cypress/support/relationalWorkbench/projectCodeBrowsing.ts': ['available'],
   'apps/web/cypress/support/relationalWorkbench/dbtProjectCodeBrowsing.ts': ['available'],
   'apps/web/cypress/support/relationalWorkbench/scenario.ts': ['controlled', 'available'],
