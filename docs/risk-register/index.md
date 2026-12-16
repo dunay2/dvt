@@ -25,6 +25,7 @@ Open technical and delivery risks that still need mitigation or explicit accepta
 - [dbt Project Root Relocation](dbt-project-root-relocation-20261102.md)
 - [Derived Execution Reuse And SQL Composition Must Preserve Authority](redundant-runtime-work-20261022.md)
 - [Explicit Sink Identity Across Authoring And Publication Admission](explicit-postgres-sink-20261015.md)
+- [Incompatible runtime and tooling versions in Raven 0.25.0](release-dependencies-20261216.md)
 - [JOIN operand conversion](explicit-join-cast-20261203.md)
 - [LOCAL generation persistence admission risks](local-generation-persistence-20261017.md)
 - [LOCAL metadata is not authorization or runtime proof](local-metadata-not-runtime-proof-20261016.md)
