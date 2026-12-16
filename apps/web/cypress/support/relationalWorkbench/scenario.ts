@@ -18,13 +18,14 @@ export function stubWorkbenchScenario(
     | 'pending-set'
     | 'projection'
     | 'withdrawn-projection',
-  options: Readonly<{ includeLooseNode?: boolean; allowPreview?: boolean }> = {}
+  options: Readonly<{ includeLooseNode?: boolean; allowPreview?: boolean; allowSql?: boolean }> = {}
 ): WorkspaceGraphAuthoringDraft {
   stubShellBootstrapApis({
     scopes: [
       'workspace:graph-draft:view',
       'workspace:graph-draft:save',
       ...(options.allowPreview ? ['plan:preview'] : []),
+      ...(options.allowSql ? ['workspace:sql:execute'] : []),
     ],
   });
   stubE2eJsonApi('GET', '/workspace/context', {

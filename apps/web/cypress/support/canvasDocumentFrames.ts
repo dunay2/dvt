@@ -62,17 +62,13 @@ function sampleFrames(window: Window, selected: () => boolean, target: string): 
   };
 }
 
-function switchDocument(destination: string, model: string): void {
+function verifyActivation(destination: string, model: string, state = 'aria-selected'): void {
   const target = card + '[data-id="' + model + '"]';
   cy.get(destination).then(($tab) => {
     const button = $tab[0]!;
     const window = button.ownerDocument.defaultView!;
-    const verify = sampleFrames(
-      window,
-      () => button.getAttribute('aria-selected') === 'true',
-      target
-    );
-    cy.wrap($tab).click().should('have.attr', 'aria-selected', 'true');
+    const verify = sampleFrames(window, () => button.getAttribute(state) === 'true', target);
+    cy.wrap($tab).click().should('have.attr', state, 'true');
     cy.get(target)
       .should('be.visible')
       .should(($card) => {
@@ -120,6 +116,15 @@ export function registerCanvasDocumentFrames(): void {
     }
   });
 
+  it('fits Flow on the first frame of comparison before measuring the narrower cards', () => {
+    cy.viewport(1280, 800);
+    stubWorkbenchScenario('generated', { includeLooseNode: true, allowSql: true });
+    visitWorkbenchCanvas();
+    const model = 'orphan-transform-1';
+    cy.get(card + '[data-id="' + model + '"]').should('be.visible');
+    verifyActivation('[data-slot="workbench-compare"]', model, 'aria-pressed');
+  });
+
   it('switches Flow documents without blank cards or intermediate camera positions', () => {
     twoDocuments();
     const first = card + '[data-id="orphan-transform-1"]';
@@ -142,8 +147,8 @@ export function registerCanvasDocumentFrames(): void {
     cy.get(tab + '[aria-selected="true"]').as('originalDocument', { type: 'static' });
     cy.contains(tab, 'Alternate flow').as('otherDocument');
     for (let round = 0; round < 3; round++) {
-      switchDocument('@otherDocument', 'alternate-model');
-      switchDocument('@originalDocument', 'orphan-transform-1');
+      verifyActivation('@otherDocument', 'alternate-model');
+      verifyActivation('@originalDocument', 'orphan-transform-1');
     }
   });
 }

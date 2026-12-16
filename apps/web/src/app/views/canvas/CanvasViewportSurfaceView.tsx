@@ -137,6 +137,7 @@ function resolveMiniMapNodeColor(node: { data?: unknown }): string {
 
 type CanvasReactFlowSurfaceProps = Omit<
   CanvasViewportSurfaceViewProps,
+  | 'viewportRef'
   | 'resolvedCanvasPalette'
   | 'contextMenuLabel'
   | 'nodeHealthPopoverModel'
@@ -147,7 +148,6 @@ type CanvasReactFlowSurfaceProps = Omit<
 > & { onCloseGraphFilter: () => void };
 
 function CanvasViewportReactFlowSurface({
-  viewportRef,
   canvasId,
   canEditEdges,
   canDeleteWithKeyboard,
@@ -182,7 +182,7 @@ function CanvasViewportReactFlowSurface({
     canvasId,
     viewport,
     nodes: spaced,
-    viewportRef,
+    viewportRef: contextMenuPresenter.contextSurfaceRef,
     onViewportChange,
   });
   const columnPorts = useMeasuredColumnEdges(edges, density.compact);
@@ -360,7 +360,6 @@ export function CanvasViewportSurfaceView({
         >
           <CanvasViewportReactFlowSurface
             {...reactFlowSurfaceProps}
-            viewportRef={viewportRef}
             contextMenuPresenter={contextMenuPresenter}
             contextSurfaceLabel={contextSurfaceLabel}
             onCloseNodeHealthPopover={onCloseNodeHealthPopover}
