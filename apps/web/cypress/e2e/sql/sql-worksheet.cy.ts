@@ -636,7 +636,11 @@ describe('independent SQL worksheet', () => {
         route === '/canvas' ? '#shell-canvas-navigation' : rail + ' [href="' + route + '"]';
       cy.get(target).click();
       cy.location('pathname').should('equal', route);
+      cy.get('[data-route-document="/sql"]').should('not.exist');
+      cy.get('[data-slot="app-shell-main"]').should('not.have.attr', 'inert');
       cy.get(rail + ' [href="/sql"]').click();
+      cy.get('[data-route-document="/sql"]').should('be.visible');
+      cy.get('[data-slot="app-shell-main"]').should('not.have.attr', 'inert');
       cy.contains('[role="tab"][aria-selected="true"]', 'Query 1').should('be.visible');
       assertEditorContains('borrador_qa');
       cy.get(connectionSelect + ':visible').should('have.value', connection.id);
