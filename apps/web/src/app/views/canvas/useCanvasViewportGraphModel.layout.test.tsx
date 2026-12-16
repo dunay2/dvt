@@ -3,7 +3,8 @@
 import { act, useLayoutEffect } from 'react';
 import { withTestQueryClient } from '../../../testing/reactQueryHarness';
 import { useCanvasViewportGraphModel } from './useCanvasViewportGraphModel';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { useCanvasLayoutPersistence } from './useCanvasLayoutPersistence';
 
 import {
   buildCanonicalNode,
@@ -247,6 +248,61 @@ it('retains the command position when a new card first joins the projection', as
     const restored = { x: 391, y: 81 };
     await mounted.rerender({ ...admitted, persistedNodePositions: { model: restored } });
     expect(mounted.readState()!.nodes[0]?.position).toEqual(restored);
+  } finally {
+    await mounted.cleanup();
+  }
+});
+
+it('does not publish the previous drag while adopting a saved layout', async () => {
+  const graph = buildViewportGraphModelArgs({
+    visibleNodeIds: ['model'],
+    visibleEdges: [],
+    draftSemanticGraph: {
+      canonicalNodes: [buildCanonicalNode('model', 'dvt:transform', 'transform')],
+      canonicalEdges: [],
+    },
+  });
+  const save = vi.fn();
+  const drop = { x: 340, y: 180 };
+  const restored = { x: 810, y: 77 };
+  let move: ReturnType<typeof useCanvasViewportGraphModel>['onNodesChange'];
+  let displayed: typeof drop | undefined;
+  function Probe({ position }: Readonly<{ position: typeof drop }>): null {
+    const persistedNodePositions = { model: position };
+    const { nodes, onNodesChange } = useCanvasViewportGraphModel({
+      ...graph,
+      persistedNodePositions,
+    });
+    move = onNodesChange;
+    displayed = nodes[0]?.position;
+    useCanvasLayoutPersistence({
+      nodes,
+      persistedNodePositions,
+      hasHydrated: true,
+      isGraphQueryPending: false,
+      workspaceLayoutKey: 'scope',
+      persistedViewport: null,
+      setCanvasViewport: vi.fn(),
+      setCanvasNodePositions: save,
+    });
+    return null;
+  }
+
+  const mounted = await withTestQueryClient(<Probe position={{ x: 0, y: 0 }} />);
+  try {
+    await act(async () =>
+      move([{ type: 'position', id: 'model', position: drop, dragging: false }])
+    );
+    expect(save).toHaveBeenCalledExactlyOnceWith('scope', { model: drop });
+    await mounted.render(<Probe position={drop} />);
+    await mounted.render(<Probe position={restored} />);
+    expect(displayed).toEqual(restored);
+    expect(save).toHaveBeenCalledTimes(1);
+    const next = { x: 520, y: 120 };
+    await act(async () =>
+      move([{ type: 'position', id: 'model', position: next, dragging: false }])
+    );
+    expect(save).toHaveBeenLastCalledWith('scope', { model: next });
   } finally {
     await mounted.cleanup();
   }
