@@ -31,6 +31,7 @@ import {
   useExplorerSelection,
   ComparisonExplorer,
   DocumentForeground,
+  DocumentVisible,
   SqlTabHost,
   WorkbenchActivation,
   type DocumentFamily,
@@ -175,9 +176,11 @@ function EditorPane({
       data-document={family}
       {...activation}
     >
-      <DocumentForeground.Provider value={foreground}>
-        {mounted ? children : null}
-      </DocumentForeground.Provider>
+      <DocumentVisible.Provider value={visible}>
+        <DocumentForeground.Provider value={foreground}>
+          {mounted ? children : null}
+        </DocumentForeground.Provider>
+      </DocumentVisible.Provider>
     </ResizablePanel>
   );
 }

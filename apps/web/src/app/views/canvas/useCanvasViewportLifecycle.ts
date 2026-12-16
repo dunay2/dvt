@@ -2,6 +2,7 @@
 import { useReactFlow, type Node, type ReactFlowProps } from '@xyflow/react';
 import {
   useCallback,
+  useContext,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -10,6 +11,7 @@ import {
   type RefObject,
 } from 'react';
 
+import { DocumentVisible } from '../../components/shell/workbenchContext';
 import { outsideFrame } from './canvasViewportBounds';
 import { applyCanvasViewportStyle } from './canvasViewportStyle';
 
@@ -97,7 +99,8 @@ function useRestoreVisibleCards({
 }>) {
   const { getViewport } = useReactFlow();
   const visible = useRef(nodes);
-  const enabled = viewport == null && cardsMeasured(nodes);
+  const showing = useContext(DocumentVisible);
+  const enabled = showing && viewport == null && cardsMeasured(nodes);
   const grouped = nodes.some((node) => node.data.groupedSources != null);
   const lastFrame = useRef<{ size: string; grouped: boolean }>();
   useLayoutEffect(() => {
@@ -130,7 +133,7 @@ function useRestoreVisibleCards({
     return () => observer.disconnect();
   }, [canvasId, movement, enabled, viewportRef, fitView, grouped, getViewport]);
 }
-function hasArea(element: HTMLElement) {
+export function hasArea(element: HTMLElement) {
   return element.clientWidth > 0 && element.clientHeight > 0;
 }
 

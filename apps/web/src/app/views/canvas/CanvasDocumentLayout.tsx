@@ -1,6 +1,7 @@
 /** Measure newly adopted cards before paint. The resize observer owns subsequent size changes. */
 import { useStore, type Node, type ReactFlowState } from '@xyflow/react';
 import { useLayoutEffect } from 'react';
+import { hasArea } from './useCanvasViewportLifecycle';
 
 function cardElements(surface: HTMLElement) {
   const updates = new Map<string, { id: string; nodeElement: HTMLDivElement; force: boolean }>();
@@ -30,7 +31,8 @@ export function CanvasDocumentLayout({
   const surface = useStore((state) => mountedSurface(state, nodes));
   const measure = useStore((state) => state.updateNodeInternals);
   useLayoutEffect(() => {
-    if (!surface) return;
+    // React Flow can report fallback dimensions before this pane participates in layout.
+    if (!surface || !hasArea(surface)) return;
     const cards = cardElements(surface);
     if (!cards.size) return;
     if (nodes.some((node) => !node.hidden && !cards.has(node.id))) return;

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import type { Node, NodeChange, ReactFlowProps } from '@xyflow/react';
 import { act } from 'react';
+import { DocumentForeground, DocumentVisible } from '../../components/shell/workbenchContext';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@xyflow/react', () => import('./canvasViewportXyflowTestAdapter'));
@@ -45,6 +46,45 @@ describe('Canvas pointer movement', () => {
     harness = createCanvasViewportHarness();
   });
   afterEach(() => harness.unmount());
+
+  it('releases the resize observer while hidden and resumes in an unfocused split pane', async () => {
+    const observe = vi.fn();
+    const disconnect = vi.fn();
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe = observe;
+        disconnect = disconnect;
+      }
+    );
+    const show = (visible: boolean): ReturnType<typeof harness.render> =>
+      harness.render({
+        sourceCatalogueCanvasId: 'orders',
+        nodesWithImpact: nodes.map((node) => ({ ...node, measured: { width: 310, height: 110 } })),
+        wrapInspector: (surface) => (
+          <DocumentVisible.Provider value={visible}>
+            <DocumentForeground.Provider value={false}>
+              <div data-canvas-inspector-dock="">{surface}</div>
+            </DocumentForeground.Provider>
+          </DocumentVisible.Provider>
+        ),
+      });
+    try {
+      await show(true);
+      const dock = harness.container.querySelector('[data-canvas-inspector-dock]');
+      expect(observe).toHaveBeenCalledWith(dock);
+      disconnect.mockClear();
+      observe.mockClear();
+      await show(false);
+      expect(disconnect).toHaveBeenCalled();
+      expect(observe).not.toHaveBeenCalledWith(dock);
+      await show(true);
+      expect(observe).toHaveBeenCalledWith(dock);
+      expect(getCanvasViewportXyflowState().fitView).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 
   it('keeps gestures and zoom events local to the document even with shared card ids', async () => {
     const initial = { nodesWithImpact: nodes, canMoveNodes: true, onNodesChange: vi.fn() };
