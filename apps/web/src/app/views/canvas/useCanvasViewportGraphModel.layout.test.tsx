@@ -106,6 +106,13 @@ describe('useCanvasViewportGraphModel layout', () => {
       });
 
       expect(mounted.readState()?.nodes[0]?.position).toEqual({ x: 225, y: 210 });
+      await mounted.rerender({
+        ...args,
+        persistedNodePositions: { 'source-node': { x: 225, y: 210 } },
+      });
+      // Once the drop is acknowledged, opening a saved layout must move that same card.
+      await mounted.rerender(args);
+      expect(mounted.readState()?.nodes[0]?.position).toEqual({ x: 40, y: 140 });
     } finally {
       await mounted.cleanup();
     }
@@ -216,6 +223,30 @@ it('keeps a view restored during a Flow switch and still accepts later layout ch
     expect(position).toEqual(restored);
     await mounted.render(<Probe canvasId="target" x={520} />);
     expect(position).toEqual({ x: 520, y: 10 });
+  } finally {
+    await mounted.cleanup();
+  }
+});
+
+it('retains the command position when a new card first joins the projection', async () => {
+  const model = buildCanonicalNode('model', 'dvt:transform', 'transform');
+  const graph = buildViewportGraphModelArgs({
+    visibleNodeIds: [],
+    visibleEdges: [],
+    draftSemanticGraph: { canonicalNodes: [model], canonicalEdges: [] },
+  });
+  const mounted = await renderViewportGraphModel(graph);
+  try {
+    const position = { x: 1780, y: 430 };
+    await act(async () => {
+      mounted.readState()!.setNodes([{ id: model.id, position, data: {} }]);
+    });
+    const admitted = { ...graph, visibleNodeIds: [model.id] };
+    await mounted.rerender(admitted);
+    expect(mounted.readState()!.nodes[0]?.position).toEqual(position);
+    const restored = { x: 391, y: 81 };
+    await mounted.rerender({ ...admitted, persistedNodePositions: { model: restored } });
+    expect(mounted.readState()!.nodes[0]?.position).toEqual(restored);
   } finally {
     await mounted.cleanup();
   }

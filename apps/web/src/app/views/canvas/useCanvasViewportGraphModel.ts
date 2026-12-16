@@ -1,6 +1,6 @@
 /** Owned concern: project semantic authoring truth into React Flow viewport state only. */
 import { useEdgesState, useNodesState, type Edge } from '@xyflow/react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { getPluginPortMap } from '../../plugins/registry';
 import type { CanonicalEdge, CanonicalNode } from '../../types/canonical';
@@ -128,28 +128,37 @@ function useDocumentGraph(
   const initialNodes = useMemo(() => projectViewportNodes(projection), [projection]);
   const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges);
-  // Compare document inputs, never a live drag, selection or measurement.
-  // A working set may arrive after the route has already resolved.
-  const source = { canvasId, nodes: initialNodes, edges: initialEdges, persistedNodePositions };
-  const [previous, adopt] = useState(source);
-  const changed = previous.canvasId !== canvasId;
-  const refreshNodes = changed || !viewportNodesEqual(previous.nodes, initialNodes);
-  const refreshEdges = changed || !canvasViewportEdgesEqual(previous.edges, initialEdges);
-  if (refreshNodes || refreshEdges) {
-    adopt(source);
-    if (refreshNodes) {
-      setNodes(
-        changed
-          ? initialNodes
-          : reconcileViewportNodes(initialNodes, nodes, previous.persistedNodePositions)
-      );
-    }
-    if (refreshEdges) setEdges(initialEdges);
+  const [owner, setOwner] = useState(canvasId);
+  if (owner !== canvasId) {
+    setOwner(canvasId);
+    setNodes(initialNodes);
+    setEdges(initialEdges);
   }
 
+  const baseline = useRef({ canvasId, persistedNodePositions });
+  useEffect(() => {
+    const previous = baseline.current;
+    baseline.current = { canvasId, persistedNodePositions };
+    if (previous.canvasId !== canvasId) return;
+    setNodes((current) => {
+      const next = reconcileViewportNodes(initialNodes, current, previous.persistedNodePositions);
+      return viewportNodesEqual(current, next) ? current : next;
+    });
+  }, [canvasId, initialNodes, persistedNodePositions, setNodes]);
+
+  useEffect(() => {
+    setEdges((current) =>
+      canvasViewportEdgesEqual(current, initialEdges) ? current : initialEdges
+    );
+  }, [initialEdges, edges, setEdges]);
+
+  // A delayed working set must supply both collections on its first frame.
+  // Never replace a live editing queue from inside render.
+  const adopting = (nodes.length === 0) !== (initialNodes.length === 0);
+
   return {
-    nodes,
-    edges,
+    nodes: adopting ? initialNodes : nodes,
+    edges: adopting ? initialEdges : edges,
     setNodes,
     setEdges,
     onNodesChange,

@@ -182,7 +182,8 @@ Owned concern: own shell top-bar and application-menu appearance without route o
   }
 }
 
-@media (min-width: 64rem) {
+/* Below this width the shared document strip needs the space for tab controls. */
+@media (min-width: 80rem) {
   .runCommandLabel {
     display: inline;
   }

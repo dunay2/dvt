@@ -65,8 +65,10 @@ export function projectViewportNodes(args: {
 
 function resolveCardPosition(node: Node, live: Node, previous: PersistedNodePositions) {
   const before = previous[node.id];
-  const moved = before?.x !== node.position.x || before?.y !== node.position.y;
-  return moved && !live.dragging ? node.position : live.position;
+  // A new local card already has its drop point. The initial grid is only a fallback.
+  if (!before || live.dragging) return live.position;
+  const moved = before.x !== node.position.x || before.y !== node.position.y;
+  return moved ? node.position : live.position;
 }
 
 // Carry interaction state only within the same document. Changes to the saved
@@ -85,7 +87,8 @@ export function reconcileViewportNodes(
       position: resolveCardPosition(node, live, previousPositions),
       ...(live.measured == null ? {} : { measured: live.measured }),
       ...(live.selected == null ? {} : { selected: live.selected }),
-      ...(live.dragging == null ? {} : { dragging: live.dragging }),
+      // A settled drag is a single notification, not persistent document state.
+      ...(live.dragging ? { dragging: true } : {}),
       data: {
         ...node.data,
         columnDisclosureExpanded: live.data.columnDisclosureExpanded === true,
