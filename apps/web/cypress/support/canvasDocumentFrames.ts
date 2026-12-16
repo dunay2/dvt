@@ -90,7 +90,9 @@ export function registerCanvasDocumentFrames(): void {
     cy.get(card + ':visible').should('have.length.greaterThan', 0);
     cy.get(tab + '[aria-selected="true"]').as('originalDocument', { type: 'static' });
     cy.contains(tab, 'Alternate flow').as('otherDocument');
-    switchDocument('@otherDocument', 'alternate-model');
-    switchDocument('@originalDocument', 'orphan-transform-1');
+    for (let round = 0; round < 3; round++) {
+      switchDocument('@otherDocument', 'alternate-model');
+      switchDocument('@originalDocument', 'orphan-transform-1');
+    }
   });
 }
