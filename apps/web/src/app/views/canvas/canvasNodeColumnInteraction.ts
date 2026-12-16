@@ -49,17 +49,21 @@ const portsByPosture = {
   unavailable: [],
 } as const;
 
-function modelColumnInteraction(node: Node, truth?: CanvasNodePresentationTruth) {
-  const ports = portsByPosture[truth?.inputBindingPosture ?? 'unavailable'];
-  const actions = ports.length > 0 ? node.data : undefined;
+function modelColumnInteraction(
+  node: Node,
+  model: CanonicalNode,
+  presentation?: CanvasNodePresentationTruth
+) {
+  const ports = portsByPosture[presentation?.inputBindingPosture ?? 'unavailable'];
+  const actions: Node['data'] = ports.length > 0 ? node.data : {};
   return {
-    // The model owns both tabs even before it can publish its first output field.
-    showColumns: true,
-    inputColumns: truth == null ? [] : projectGraphNodeCardInputs(truth, node.id),
+    // Reserve the tabs for a configured model while its schema resolves.
+    showColumns: node.data.showColumns === true || model.metadata?.transformAuthoring != null,
+    inputColumns: presentation == null ? [] : projectGraphNodeCardInputs(presentation, node.id),
     columnPortDirections: ports,
-    onMapCanvasInput: actions?.onMapCanvasInput,
-    onRemoveCanvasInput: actions?.onRemoveCanvasInput,
-    onColumnPortActivate: actions?.onColumnPortActivate,
+    onMapCanvasInput: actions.onMapCanvasInput,
+    onRemoveCanvasInput: actions.onRemoveCanvasInput,
+    onColumnPortActivate: actions.onColumnPortActivate,
     onAutomapColumns: undefined,
     onToggleCanvasColumnOutput: undefined,
     onReorderCanvasColumnOutput: undefined,
@@ -126,7 +130,7 @@ export function projectCanvasNodeColumnInteraction(
     canonical.kind === 'dvt:transform' &&
     !isDbtCompatibleModel(canonical);
   const interaction = nativeModel
-    ? modelColumnInteraction(node, truth)
+    ? modelColumnInteraction(node, canonical, truth)
     : resourceColumnInteraction(node, canonical, truth, context);
   return {
     ...node,
