@@ -19,10 +19,9 @@
 }
 
 .workspaceBreadcrumb {
-  grid-area: scope;
+  flex: none;
   min-width: 0;
   max-width: min(45vw, max(7rem, 100vw - 12rem));
-  margin-inline-start: auto;
   padding-inline: calc(var(--spacing) * 2);
 }
 

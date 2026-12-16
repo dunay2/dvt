@@ -95,8 +95,8 @@ export function ShellTopBar({
         <div className={styles.runActions}>
           <ShellRunStatusIndicator contribution={operationalDrawerContribution} copy={copy} />
         </div>
-        <ShellWorkspaceBreadcrumb copy={copy} />
         <div data-slot="shell-top-bar-command-cluster" className={topAppBarClasses.commandCluster}>
+          <ShellWorkspaceBreadcrumb copy={copy} />
           <ShellMenu
             viewControls={{
               ...shellViewControls,
