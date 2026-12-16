@@ -1,7 +1,7 @@
 import { deriveSubstraitSchemas } from '@dvt/substrait-analysis';
 // @vitest-environment jsdom
 /** Verify direct entry into an editable Sort without changing the saved document. */
-import React, { act } from 'react';
+import { act } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { SortField_SortDirection } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
 import { applyDvtSubstraitSort } from './canvasSortFetch.test-support';

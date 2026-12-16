@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 /** Owned concern: prove selected-node draft reconciliation independently from workbench rendering. */
-import React, { act } from 'react';
+import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 

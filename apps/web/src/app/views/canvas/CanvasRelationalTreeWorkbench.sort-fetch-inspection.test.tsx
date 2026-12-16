@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** Owned concern: inspect applied ordering and limits without routing them to JOIN predicates. */
-import React, { act } from 'react';
+import { act } from 'react';
 import { fireEvent, getByLabelText, getByRole, waitFor } from '@testing-library/dom';
 import { describe, expect, it, vi } from 'vitest';
 import { SortField_SortDirection } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
