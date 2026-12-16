@@ -24,6 +24,11 @@ in the shared action and the release integrity workflow.
   Install from the frozen lock and check shared Vitest overrides, lint and types.
 - Verify contract schemas and golden paths. Keep the existing workflow
   permissions, release route restrictions and candidate checks.
+- A passing package upgrade can hide drift between an accepted decision and
+  the release tree. Check both directions of ADR traceability against actual
+  owners, including the StartRun binding. If an attribution is wrong, correct
+  the header and governed path together and rerun the gate without adding
+  exceptions.
 - Check the published commit against the version manifest before creating a
   release. If validation fails, withhold publication and correct the candidate
   through the same review route. Revert manifests and lock together if needed.

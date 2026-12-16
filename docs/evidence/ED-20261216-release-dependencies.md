@@ -13,6 +13,15 @@ code_refs:
   - apps/temporal-worker/package.json
   - packages/@dvt/adapter-temporal/package.json
   - packages/@dvt/contracts/package.json
+  - packages/@dvt/contracts/src/contracts/canvas/WorksheetCanvasModelRequest.v1.ts
+  - packages/@dvt/contracts/src/contracts/entities/EntityModel.v1.ts
+  - packages/@dvt/contracts/src/contracts/local-data/LocalDataWorkbench.v1.ts
+  - packages/@dvt/contracts/src/contracts/planner/DbtFileExecutionGraph.v1.ts
+  - packages/@dvt/contracts/src/contracts/planner/WorkspaceInstancePublication.v1.ts
+  - packages/@dvt/contracts/src/contracts/planner/WorkspaceInstanceSource.v1.ts
+  - packages/@dvt/contracts/src/contracts/planner/WorkspaceNodeInstanceReference.v1.ts
+  - apps/api/src/application/services/startRunRequestBinding.ts
+  - traceability.config.json
   - apps/web/package.json
   - .github/actions/setup-node-pnpm/action.yml
   - .github/workflows/release.yml
@@ -23,6 +32,7 @@ evidence:
     - pnpm validate:contracts
     - pnpm golden:validate
     - pnpm test:contracts
+    - pnpm traceability:adr0
     - pnpm verify:prepush
 ---
 
@@ -44,6 +54,17 @@ The composite setup action and direct workflow steps use the same setup-node
 commit. CodeQL initialization and analysis share the same commit. Only the
 action pins changed in the workflows. The Release workflow still runs on a
 push to main and checks its governance credential.
+
+## Release traceability
+
+The full comparison with main exposed six missing decision links and one
+missing version on V1 contracts. The headers record their existing decisions
+without changing the schemas. The reverse check also requires the binding in
+[ADR-0072](../adr/ADR-0072-start-run-request-replay.md). StartRunRequestBinding
+hashes the authorized principal, scope and command without the provisional run
+ID. Include that service in the governed paths and verify the existing replay
+tests, including receipt loss and changed requests. Keep the issue baseline
+unchanged.
 
 Keep the [dependency risk controls](../risk-register/release-dependencies-20261216.md)
 with this candidate. Record the final release checks and published revision

@@ -1,4 +1,11 @@
-/** Bind one authorized StartRun request to a stable, platform-generated execution ID. */
+/**
+ * Bind one authorized StartRun request to a stable, platform-generated execution ID.
+ *
+ * @baseline ADR-0072: StartRun request replay
+ * @decision Bind the key digest to the authorized actor, workspace and intent independently of the provisional Run ID.
+ * @consequence A matching retry can recover the same Run ID after receipt loss.
+ * @version 1.0.0
+ */
 import type { StartRunCommand } from '@dvt/contracts';
 import { jcsCanonicalize, sha256HexUtf8 } from '@dvt/crypto';
 
