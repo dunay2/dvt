@@ -249,9 +249,10 @@ function previewJoin(): Cypress.Chainable<string> {
 }
 
 function verifyJoinRows(targetSchema: string): void {
-  cy.get('[data-slot="run-itinerary-card"]', { timeout: 30_000 })
+  cy.get('[data-slot="run-detail-status"]', { timeout: 30_000 })
     .should('be.visible')
-    .and('contain.text', 'Completada');
+    .and('have.text', 'Completada');
+  cy.get('[data-slot="run-itinerary-card"]').should('be.visible');
   cy.get('[data-slot="run-result-tab"]').click();
   cy.get('[data-slot="run-dvt-postgres-publication-card"]')
     .should('be.visible')

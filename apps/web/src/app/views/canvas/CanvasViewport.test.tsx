@@ -619,7 +619,29 @@ describe('CanvasViewport', () => {
     }
   );
 
-  it('does not register resize auto-fit for a deliberately clipped document', async () => {
+  it('observes the whole dock for automatic framing while Properties shares its width', async () => {
+    const observe = watchResizeTargets();
+    try {
+      await renderViewport({
+        sourceCatalogueCanvasId: 'orders',
+        wrapInspector: (surface) => (
+          <div data-testid="dock" data-canvas-inspector-dock="">
+            {surface}
+          </div>
+        ),
+        nodesWithImpact: [
+          { id: 'a', position: { x: 10, y: 20 }, data: {}, measured: { width: 320, height: 140 } },
+        ],
+      });
+      expect(observe).toHaveBeenCalledWith(screen.getByTestId('dock'));
+      expect(observe).not.toHaveBeenCalledWith(screen.getByTestId('canvas-viewport'));
+      expect(xyflowState.fitView).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  function watchResizeTargets(): ReturnType<typeof vi.fn> {
     const observe = vi.fn();
     vi.stubGlobal(
       'ResizeObserver',
@@ -628,6 +650,11 @@ describe('CanvasViewport', () => {
         disconnect = vi.fn();
       }
     );
+    return observe;
+  }
+
+  it('does not register resize auto-fit for a deliberately clipped document', async () => {
+    const observe = watchResizeTargets();
     try {
       await renderViewport({
         sourceCatalogueCanvasId: 'orders',
