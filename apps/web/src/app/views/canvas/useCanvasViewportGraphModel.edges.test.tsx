@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 
+import { act } from 'react';
+import { createCanvasEdgeFromConnection } from './canvasNodeMapper';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -10,6 +12,26 @@ import {
 import { readCanvasDependencyEdgeData } from './canvasDependencyEdgeModel';
 
 describe('useCanvasViewportGraphModel edges', () => {
+  it('uses the document edge identity even when the connection event reaches React last', async () => {
+    const source = buildCanonicalNode('input', 'dvt:source', 'input');
+    const target = buildCanonicalNode('model', 'dvt:transform', 'transform');
+    const graph = buildViewportGraphModelArgs({
+      visibleNodeIds: [source.id, target.id],
+      visibleEdges: [{ sourceId: source.id, targetId: target.id }],
+      draftSemanticGraph: { canonicalNodes: [source, target], canonicalEdges: [] },
+    });
+    const mounted = await renderViewportGraphModel(graph);
+    try {
+      const expected = mounted.readState()!.edges[0]!;
+      await act(async () => {
+        mounted.readState()!.setEdges([createCanvasEdgeFromConnection(expected)]);
+      });
+      expect(mounted.readState()!.edges).toEqual([expected]);
+    } finally {
+      await mounted.cleanup();
+    }
+  });
+
   it('projects visible canonical nodes and canonical edge ids into React Flow state', async () => {
     const mounted = await renderViewportGraphModel(
       buildViewportGraphModelArgs({
