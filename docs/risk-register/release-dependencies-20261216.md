@@ -33,7 +33,9 @@ in the shared action and the release integrity workflow.
   scoped Substrait facade against the package export and run the complete
   dependency guard, including the negative cases for private imports.
 - A logical alias can identify a different physical relation. Reject malformed
-  identifiers before preview or publication. Confirm that new worksheet models
+  identifiers before preview or publication. Use the same physical identifier
+  for projection and protected coverage. Reject the logical alias when the
+  two differ. Confirm that new worksheet models
   appear under the same Git path before and after a Canvas save.
 - A stalled cursor must never publish a partial batch. Verify portal closure,
   read-only transactions, bounded fetches and the client deadline. If either

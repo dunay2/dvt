@@ -11,6 +11,7 @@ import {
   rebindDvtSubstraitSemanticSourceRefV1,
   isWorkspaceInstanceSourcePair,
   resolveWorkspaceNodeInstances,
+  workspaceSourceTableIdentifier,
   type WorkspaceGraphAuthoringNode,
 } from '@dvt/contracts';
 import { deriveSubstraitSchemas, type IndexedRelation } from '@dvt/substrait-analysis';
@@ -85,11 +86,9 @@ function projectDocument(
   const { authoring, plan, base, table, ref, relationId } = input;
   const metadata = source.metadata!;
   const next = ConnectedSourceRefSchema.parse(metadata['connectedSourceRef']);
-  // Only legacy sources without a physical identifier use the dbt table name.
-  const { tableIdentifier = metadata['tableName'] } = metadata;
   table.names = [
     PostgresIdentifierV1Schema.parse(metadata['schema']),
-    PostgresIdentifierV1Schema.parse(tableIdentifier),
+    PostgresIdentifierV1Schema.parse(workspaceSourceTableIdentifier(source)),
   ];
   base.names = fields.map((f) => f.physical);
   const semanticPlan = encodeDvtSubstraitPlanV1(plan);

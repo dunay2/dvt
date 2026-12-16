@@ -6,6 +6,14 @@
  */
 import type { WorkspaceGraphAuthoringNode as Node } from './WorkspaceGraphAuthoringDraft.v1.js';
 
+/** Legacy sources store only the table name. An explicit invalid identifier must fail validation. */
+export function workspaceSourceTableIdentifier(source: Node): string | undefined {
+  const { tableIdentifier = source.metadata?.['tableName'] } = source.metadata ?? {};
+  return typeof tableIdentifier === 'string' && tableIdentifier.length > 0
+    ? tableIdentifier
+    : undefined;
+}
+
 /** Canvas and SQL worksheets persist the same native model with local or qualified kinds. */
 export function isWorkspaceNativeModel(model: Node): boolean {
   if (model.pluginId !== 'dvt' || model.role !== 'transform') return false;

@@ -20,6 +20,7 @@ import {
 
 export type AdmittedWorksheetSql = Readonly<{
   sql: string;
+  limit: number;
   byteOffset: number;
   startOffset: number;
   ast: PostgresAstNode;
@@ -32,28 +33,34 @@ export async function admitSql(
     sql: input.sql,
     limit: input.limit,
   });
-  if (!validRequest.success || input.sql.includes('\u0000'))
+  if (!validRequest.success || validRequest.data.sql.includes('\u0000'))
     throw new WorkspaceSqlQueryError({
       code: 'sql_invalid',
       message: 'The SQL text or row limit is invalid.',
     });
-  const admitted = await parsePostgresSelect(input.sql);
+  const { sql, limit } = validRequest.data;
+  const admitted = await parsePostgresSelect(sql);
   if (admitted.status === 'invalid') throw worksheetSqlValidationFailure(admitted.diagnostics);
   if (hasPostgresSqlParameters(admitted.ast))
     throw new WorkspaceSqlQueryError({
       code: 'sql_invalid',
       message: 'SQL parameters are not supported in the worksheet.',
     });
-  return admittedStatement(input.sql, admitted);
+  return admittedStatement(sql, limit, admitted);
 }
 
-function admittedStatement(sql: string, admitted: ParsedPostgresSelect): AdmittedWorksheetSql {
+function admittedStatement(
+  sql: string,
+  limit: number,
+  admitted: ParsedPostgresSelect
+): AdmittedWorksheetSql {
   // Use only the admitted statement. PostgreSQL excludes its semicolon from stmt_len.
   const { byteOffset, byteLength: length } = admitted;
   const bytes = Buffer.from(sql);
   const end = length == null ? bytes.length : byteOffset + length;
   return {
     sql: bytes.subarray(byteOffset, end).toString(),
+    limit,
     byteOffset,
     startOffset: bytes.subarray(0, byteOffset).toString().length,
     ast: admitted.ast,

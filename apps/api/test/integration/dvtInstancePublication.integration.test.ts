@@ -55,7 +55,8 @@ function instanceDraft(draft: WorkspaceGraphAuthoringDraft): WorkspaceGraphAutho
     metadata: {
       ...original.metadata,
       schema: 'canarias',
-      tableName: 'ventas_tf',
+      tableName: 'ventas_tenerife',
+      tableIdentifier: 'ventas_tf',
       connectedSourceRef: { ...ref, sourceObjectId: 'canarias.ventas_tf' },
       columns: columns.map((c) => (c.name === 'importe' ? { ...c, name: 'total' } : c)),
     },
@@ -106,6 +107,10 @@ async function instancePublication(): Promise<PublicationInput> {
   const { target } = resolveDvtPostgresPublication(workload);
   const sql = Buffer.from(h.publish.mock.calls[0]![0].bytes).toString('utf8');
   expect(sql).toContain('canarias.ventas_tf');
+  expect(sql).not.toContain('ventas_tenerife');
+  expect(workload.targetProjection.sourceSchemas).toMatchObject([
+    { schema: 'canarias', table: 'ventas_tf' },
+  ]);
   expect(sql).not.toContain('raw.orders');
   return {
     sql,

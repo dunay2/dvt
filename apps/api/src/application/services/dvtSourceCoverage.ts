@@ -4,7 +4,7 @@ import type {
   ConnectedSourceRef,
   WorkspaceGraphAuthoringNode,
 } from '@dvt/contracts';
-import { workspaceNodeDefinitionId } from '@dvt/contracts';
+import { workspaceNodeDefinitionId, workspaceSourceTableIdentifier } from '@dvt/contracts';
 
 export function sameConnection(left: ConnectionRef, right: ConnectionRef): boolean {
   return (
@@ -65,7 +65,7 @@ export function requireDvtProjectedSourceCoverage(
           ({ node, ref }) =>
             sameConnectedSource(input.sourceRef, ref) &&
             node.metadata?.['schema'] === input.schema &&
-            node.metadata?.['tableName'] === input.table
+            workspaceSourceTableIdentifier(node) === input.table
         )
     )
   ) {
