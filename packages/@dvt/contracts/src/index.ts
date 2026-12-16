@@ -130,6 +130,7 @@ export * from './contracts/planner/WorkspaceGraphAuthoringEdgeExecution.v1.js';
 export {
   isWorkspaceInstanceSourcePair,
   isWorkspaceNativeModel,
+  workspaceSourceTableIdentifier,
 } from './contracts/planner/WorkspaceInstanceSource.v1.js';
 export {
   resolveWorkspaceNodeInstances,

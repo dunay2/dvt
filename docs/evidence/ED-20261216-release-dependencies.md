@@ -121,6 +121,27 @@ misclassified Git snapshots and dependency on a generated SQL wrapper.
   The Linux acquisition suite also checks native resource closure and DuckDB
   publication with a dedicated reader.
 
+### Physical source coverage
+
+The PostgreSQL publication proof exposed a mismatch in the downstream
+coverage check for `PreviewPlan` and `PreviewCanvasTransformRows`. Projection
+used the physical identifier while the API compared the logical alias. Share
+the workspace lookup before either comparison. Continue to require the
+authorized connection, source object, schema and exact dependency coverage.
+
+```mermaid
+flowchart LR
+  Before[Physical Read] --> Alias[API checks alias] --> Mismatch[Rejected]
+  Definition[Saved source] --> Identifier[Physical name or legacy table name]
+  Identifier --> Read[Project instance Read]
+  Identifier --> Coverage[Check protected source coverage]
+  Read --> Coverage --> Publication[Publish authorized relation]
+```
+
+Exercise a real instance with different logical and physical names, preserving
+duplicate rows. Reject an alias substituted for the physical relation, a
+wrong schema and an invalid explicit identifier even when the alias matches.
+
 Keep the [dependency risk controls](../risk-register/release-dependencies-20261216.md)
 with this candidate. Record the final release checks and published revision
 on the governing issue.
