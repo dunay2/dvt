@@ -252,7 +252,7 @@ function assertShellDestinationLabels(): void {
     .should(($links) => {
       const labels = $links.toArray().map((link) => link.getAttribute('aria-label'));
       expect(labels.map((label) => label?.replace(/\s+\(\d+\)$/, ''))).to.deep.equal([
-        'Canvas',
+        'Flow',
         'Model',
         'SQL',
         'Runs',

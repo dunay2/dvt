@@ -182,8 +182,11 @@ export function revisitWorkbenchCanvas(navigate: () => void = visitWorkbenchCanv
   cy.then(() => {
     const previous = getE2eApiCalls('/workspace/graph/draft', 'GET').length;
     navigate();
-    cy.wrap(null, { timeout: 20_000 }).should(() => {
+    cy.get('body', { timeout: 20_000 }).should(($body) => {
+      const failure = $body.find('#app-loading-screen[data-state="error"] #app-loading-detail');
+      expect(failure.length, `Canvas startup failed: ${failure.text()}`).to.equal(0);
       expect(getE2eApiCalls('/workspace/graph/draft', 'GET').length).to.be.greaterThan(previous);
+      expect($body.find('#app-loading-screen'), 'Canvas startup finished').to.have.length(0);
     });
   });
 }

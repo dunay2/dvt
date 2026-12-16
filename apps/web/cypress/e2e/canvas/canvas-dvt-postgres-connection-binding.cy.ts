@@ -12,13 +12,13 @@ import {
 
 import { resolveCanvasViewCopy } from '../../../src/app/views/canvas/copy';
 import { stubStatefulCanvasDraftAuthoring } from '../../support/canvasDraftAuthoring';
+import { revealCanvasSourceCard } from '../../support/canvasNodeInteraction';
 import { getE2eApiCalls, stubE2eJsonApi, waitForE2eApiCall } from '../../support/e2eApiStub';
-import { revisitWorkbenchCanvas } from '../../support/relationalWorkbench/navigation';
 import {
-  E2E_PROJECT_WORKSPACE,
-  stubShellBootstrapApis,
-  visitWithE2eWorkspaceSession,
-} from '../../support/workspaceSession';
+  revisitWorkbenchCanvas,
+  visitWorkbenchCanvas,
+} from '../../support/relationalWorkbench/navigation';
+import { E2E_PROJECT_WORKSPACE, stubShellBootstrapApis } from '../../support/workspaceSession';
 
 const CONNECTION_ID = 'warehouse-b';
 
@@ -69,16 +69,10 @@ function stubDvtConnectionAuthoring(): void {
   });
 }
 
-function visitDvtCanvas(language: 'en' | 'es' = 'en'): void {
-  visitWithE2eWorkspaceSession('/canvas', {
-    onBeforeLoad(window) {
-      window.localStorage.setItem(
-        'dvt-web-application-language',
-        JSON.stringify({ state: { language }, version: 0 })
-      );
-    },
-  });
-  waitForE2eApiCall('/workspace/graph/draft', 'GET');
+function openOrdersSource(): void {
+  // A new fit after a reload or language change can group the source into its model.
+  revealCanvasSourceCard('src_orders');
+  openNode('src_orders');
 }
 
 function openNode(nodeId: string): void {
@@ -106,15 +100,41 @@ function assertNoSeriousAccessibilityViolations(): void {
   );
 }
 
+function assertSavedManualBinding(): void {
+  cy.wrap(null).should(() => {
+    const { draft } = WorkspaceGraphDraftSaveRequestSchema.parse(
+      getE2eApiCalls('/workspace/graph/draft', 'PUT').at(-1)?.body
+    );
+    expect(
+      draft.nodes.find((node) => node.id === 'src_orders')?.metadata?.connectionRef
+    ).to.deep.equal({
+      schemaVersion: CONNECTION_REF_SCHEMA_VERSION,
+      provider: 'postgres',
+      connectionId: CONNECTION_ID,
+    });
+    expect(
+      draft.edges.map(({ sourceId, targetId, relation }) => [sourceId, targetId, relation])
+    ).to.have.deep.members([
+      ['src_orders', 'model_orders', 'lineage'],
+      ['model_orders', 'orders_dashboard', 'lineage'],
+    ]);
+    for (const node of draft.nodes) {
+      if (node.id !== 'src_orders') {
+        expect(node.metadata).not.to.have.property('connectionRef');
+      }
+    }
+  });
+}
+
 describe('DVT PostgreSQL connection authority', () => {
   it('persists a manual Source binding and offers unconfirmed Sink provenance in EN and ES', () => {
     const english = resolveCanvasViewCopy('en');
     const spanish = resolveCanvasViewCopy('es');
     stubDvtConnectionAuthoring();
     cy.viewport(1280, 720);
-    visitDvtCanvas();
+    visitWorkbenchCanvas();
 
-    openNode('src_orders');
+    openOrdersSource();
     waitForE2eApiCall('/workspace/warehouse/connections', 'GET');
     cy.contains('label', english.inspectorDvtConnectionLabel).scrollIntoView().should('be.visible');
     cy.get('select[name="dvt-source-connection"]').select(CONNECTION_ID);
@@ -125,32 +145,10 @@ describe('DVT PostgreSQL connection authority', () => {
       .should('be.enabled')
       .click();
 
-    cy.wrap(null).should(() => {
-      const { draft } = WorkspaceGraphDraftSaveRequestSchema.parse(
-        getE2eApiCalls('/workspace/graph/draft', 'PUT').at(-1)?.body
-      );
-      expect(
-        draft.nodes.find((node) => node.id === 'src_orders')?.metadata?.connectionRef
-      ).to.deep.equal({
-        schemaVersion: CONNECTION_REF_SCHEMA_VERSION,
-        provider: 'postgres',
-        connectionId: CONNECTION_ID,
-      });
-      expect(
-        draft.edges.map(({ sourceId, targetId, relation }) => [sourceId, targetId, relation])
-      ).to.have.deep.members([
-        ['src_orders', 'model_orders', 'lineage'],
-        ['model_orders', 'orders_dashboard', 'lineage'],
-      ]);
-      for (const node of draft.nodes) {
-        if (node.id !== 'src_orders') {
-          expect(node.metadata).not.to.have.property('connectionRef');
-        }
-      }
-    });
+    assertSavedManualBinding();
 
     cy.get('[data-slot="canvas-node-workbench-close"]').click();
-    revisitWorkbenchCanvas(visitDvtCanvas);
+    revisitWorkbenchCanvas();
 
     cy.then(() => getE2eApiCalls('/workspace/graph/draft', 'PUT').length).then((writesBefore) => {
       for (const { language, copy } of [
@@ -162,7 +160,7 @@ describe('DVT PostgreSQL connection authority', () => {
           cy.get('[data-slot="shell-language-option-es"]').click();
         }
         cy.get('html').should('have.attr', 'lang', language);
-        openNode('src_orders');
+        openOrdersSource();
         cy.contains('label', copy.inspectorDvtConnectionLabel)
           .scrollIntoView()
           .should('be.visible');

@@ -121,19 +121,23 @@ function checkComparisonWidths(): void {
   cy.get(left).should('not.be.visible');
 }
 
+function expectDocumentChoices(modelLabel: 'Model' | 'Modelo'): void {
+  cy.get('[data-slot="document-choices"] button').should(($items) => {
+    expect($items.toArray().map((item) => item.textContent)).to.deep.equal([
+      'Flow',
+      modelLabel,
+      'SQL',
+    ]);
+  });
+}
+
 function newWorksheet(): void {
   const bar = '[data-slot="workbench-document-strip"]';
   cy.get(bar + ' button[aria-label="New worksheet"]').should('not.exist');
   cy.get(bar + ' button[aria-label="New"]')
     .should('have.length', 1)
     .click();
-  cy.get('[data-slot="document-choices"] button').should(($items) => {
-    expect($items.toArray().map((item) => item.textContent)).to.deep.equal([
-      'Canvas',
-      'Model',
-      'SQL',
-    ]);
-  });
+  expectDocumentChoices('Model');
   cy.contains('[data-slot="document-choices"] button', /^SQL$/).click();
 }
 
@@ -496,13 +500,7 @@ describe('independent SQL worksheet', () => {
     const plus = '[data-slot="workbench-document-strip"] button[aria-label="Nuevo"]';
     cy.get(plus).should('have.length', 1).focus().should('be.focused');
     pressNativeKey('Enter');
-    cy.get('[data-slot="document-choices"] button').should(($items) => {
-      expect($items.toArray().map((item) => item.textContent)).to.deep.equal([
-        'Canvas',
-        'Modelo',
-        'SQL',
-      ]);
-    });
+    expectDocumentChoices('Modelo');
     cy.screenshot('single-document-menu', { capture: 'viewport' });
     pressNativeKey('Escape');
     cy.get(plus).should('be.focused');
