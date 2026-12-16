@@ -10,7 +10,11 @@ import {
   type PostgresAstNode,
 } from '@dvt/postgres-projection';
 
-import { requireDvtProjectedSourceCoverage, sameConnectedSource } from './dvtSourceCoverage.js';
+import {
+  requireDvtProjectedSourceCoverage,
+  sameConnectedSource,
+  verifiedSourceLocator,
+} from './dvtSourceCoverage.js';
 import { dvtSourcePublication } from './dvtSourcePublication.js';
 import { resolveDvtWorkloadPublication } from './dvtWorkloadPublication.js';
 import type { DvtTerminalTransformClosure } from './resolveDvtTerminalTransformClosure.js';
@@ -45,6 +49,7 @@ export async function projectDvtPostgresTransform(
       [...closure.externalProducers].map(([id, producer]) => [id, producer.projection])
     ),
     sources: new Map(closure.sources.map(({ node, ref }) => [node.id, ref])),
+    resolvePhysicalSource: (ref) => verifiedSourceLocator(closure.sources, ref),
     edges: closure.edges.map((edge) => {
       const inputBindings = readDvtInputBindings(edge);
       return { ...edge, ...(inputBindings == null ? {} : { inputBindings }) };
