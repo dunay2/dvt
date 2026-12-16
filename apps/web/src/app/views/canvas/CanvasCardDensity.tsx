@@ -3,7 +3,8 @@ import { Button } from '../../components/ui/button';
 import { FoldVertical } from 'lucide-react';
 import styles from './CanvasViewportSurfaceView.module.css';
 import { useCanvasDisclosure } from './useCanvasDisclosure';
-import { useState, useCallback } from 'react';
+import { useCallback } from 'react';
+import { useCanvasDocumentValue } from './useCanvasDocumentValue';
 import type { CanvasViewCopy } from './canvasCopy.types';
 
 import type { SourceDisplay } from './canvasFlowSourceGroups';
@@ -11,10 +12,14 @@ import type { SourceDisplay } from './canvasFlowSourceGroups';
 const overviewZoom = 0.7;
 
 export function useCanvasCardDensity(canvasId: string | undefined, initialZoom = 1) {
-  const [zoom, setZoom] = useState({ canvasId, value: initialZoom });
-  if (zoom.canvasId !== canvasId) setZoom({ canvasId, value: initialZoom });
+  const [automatic, setAutomatic] = useCanvasDocumentValue(canvasId, initialZoom < overviewZoom);
+  const onZoom = useCallback(
+    (value: number) => {
+      setAutomatic(() => value < overviewZoom);
+    },
+    [setAutomatic]
+  );
   const manual = useCanvasDisclosure(canvasId == null ? undefined : 'canvas:' + canvasId);
-  const automatic = zoom.value < overviewZoom;
   const compact = manual.compact ?? automatic;
   const { compact: files, setCompact: setFiles } = useCanvasDisclosure(
     canvasId == null ? undefined : 'dbt-sources:' + canvasId
@@ -29,13 +34,13 @@ export function useCanvasCardDensity(canvasId: string | undefined, initialZoom =
     sourceDisplay,
     fileSources: expanded === 'default',
     restore: (value: boolean, fileSources: boolean, nextZoom: number) => {
-      setZoom({ canvasId, value: nextZoom });
+      onZoom(nextZoom);
       manual.setCompact(value);
       setFiles(fileDisclosure(fileSources));
     },
     toggleFileSources,
     compact,
-    onZoom: (value: number) => setZoom({ canvasId, value }),
+    onZoom,
     toggle: () => {
       if (compact) setFiles(false);
       manual.setCompact(compact === automatic ? !compact : null);

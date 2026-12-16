@@ -16,6 +16,7 @@ import {
   type AriaLabelConfig,
 } from '@xyflow/react';
 import { spaceFlowInputCards } from './canvasFlowSourceGroups';
+import { CanvasDocumentLayout } from './CanvasDocumentLayout';
 import { useMemo, type DragEventHandler, type RefObject } from 'react';
 import { CanvasCardDensityControl, type useCanvasCardDensity } from './CanvasCardDensity';
 import { CanvasPreviewOutputChoices } from './CanvasPreviewOutputChoices';
@@ -185,8 +186,8 @@ function CanvasViewportReactFlowSurface({
     onViewportChange,
   });
   const columnPorts = useMeasuredColumnEdges(edges, density.compact);
-  const algebraicDrop = useCanvasAlgebraicDrop(spaced, canEditEdges);
-  const dragFrames = useCanvasViewportDragFrames(algebraicDrop.nodes, onNodesChange);
+  const algebraicDrop = useCanvasAlgebraicDrop(spaced, canEditEdges, canvasId);
+  const dragFrames = useCanvasViewportDragFrames(canvasId, algebraicDrop.nodes, onNodesChange);
   const interaction = resolveCanvasViewportInteraction(canDeleteWithKeyboard);
   const backgroundAdd = useCanvasBackgroundAddMenuGesture();
   const handlePaneClick: NonNullable<ReactFlowProps<Node, Edge>['onPaneClick']> =
@@ -283,6 +284,11 @@ function CanvasViewportReactFlowSurface({
           className={`${styles.flow} ${interactionStyles.surface}`}
           ariaLabelConfig={buildCanvasReactFlowAriaLabelConfig(copy)}
         >
+          <CanvasDocumentLayout
+            key={canvasId}
+            nodes={dragFrames.nodes}
+            fitInitial={framing.fitInitial}
+          />
           <Controls
             {...interaction.controls}
             onZoomIn={framing.onControl}

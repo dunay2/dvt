@@ -46,6 +46,21 @@ describe('Canvas pointer movement', () => {
   });
   afterEach(() => harness.unmount());
 
+  it('keeps gestures and zoom events local to the document even with shared card ids', async () => {
+    const initial = { nodesWithImpact: nodes, canMoveNodes: true, onNodesChange: vi.fn() };
+    await harness.render({ ...initial, sourceCatalogueCanvasId: 'original' });
+    const previous = flow();
+    dispatch([move('left', 76, true)]);
+    await harness.render({ ...initial, sourceCatalogueCanvasId: 'sibling' });
+    expect(positions()?.[0]).toEqual(nodes[0]!.position);
+    const sibling = flow();
+    act(() => previous.onNodesChange?.([move('left', 76, false)]));
+    act(() => previous.onMove?.(null, { x: 0, y: 0, zoom: 0.4 }));
+    act(() => sibling.onMove?.(null, { x: 300, y: 45, zoom: 0.9 }));
+    expect(flow()).toBe(sibling);
+    expect(initial.onNodesChange).not.toHaveBeenCalled();
+  });
+
   it('renders intermediate selection positions without routing each pointer update through the workspace', async () => {
     const onNodesChange = vi.fn();
     await harness.render({ nodesWithImpact: nodes, canMoveNodes: true, onNodesChange });

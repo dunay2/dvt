@@ -1,7 +1,9 @@
 /** Coordinate admitted document routes while leaving document state and commands with each editor. */
 import {
+  useCallback,
   useContext,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -37,6 +39,7 @@ import {
 import { workbenchLayoutKey } from './workbenchLayout';
 import { useWorkbenchLayout } from './useWorkbenchLayout';
 import { workbenchCopy } from './workbenchCopy';
+import { usePanelMount } from './usePanelMount';
 import styles from './WorkbenchDocuments.module.css';
 
 type Documents = Readonly<Record<DocumentFamily, ReactNode> & { active: DocumentFamily }>;
@@ -89,17 +92,20 @@ function useDocumentActivation(active: DocumentFamily): ActivateDocument {
       intent.current++;
     };
   }, [location]);
-  return (family, select, prepare) => {
-    const ticket = ++intent.current;
-    if (active === family) return select?.();
-    const reveal = (): void => {
-      if (ticket !== intent.current) return;
-      pending.current = select ? { select, from: location.key } : null;
-      void navigate('/' + family, { state: { documentFrom: location.key } });
-    };
-    if (prepare) prepare(reveal);
-    else reveal();
-  };
+  return useCallback<ActivateDocument>(
+    (family, select, prepare) => {
+      const ticket = ++intent.current;
+      if (active === family) return select?.();
+      const reveal = (): void => {
+        if (ticket !== intent.current) return;
+        pending.current = select ? { select, from: location.key } : null;
+        void navigate('/' + family, { state: { documentFrom: location.key } });
+      };
+      if (prepare) prepare(reveal);
+      else reveal();
+    },
+    [active, location.key, navigate]
+  );
 }
 
 function isButtonPress(event: SyntheticEvent<HTMLElement>): boolean {
@@ -156,10 +162,7 @@ function EditorPane({
   children: ReactNode;
 }>): JSX.Element {
   const activation = usePaneActivation(family, foreground, visible);
-  const [opened, setOpened] = useState(visible);
-  useLayoutEffect(() => {
-    if (visible) setOpened(true);
-  }, [visible]);
+  const mounted = usePanelMount(visible, true);
   return (
     <ResizablePanel
       id={'workbench-' + family}
@@ -173,7 +176,7 @@ function EditorPane({
       {...activation}
     >
       <DocumentForeground.Provider value={foreground}>
-        {visible || opened ? children : null}
+        {mounted ? children : null}
       </DocumentForeground.Provider>
     </ResizablePanel>
   );
@@ -193,6 +196,7 @@ function DocumentFrame({
   const [explorer, setExplorer] = useState<HTMLDivElement | null>(null);
   const layout = useWorkbenchLayout(storageKey, explorer);
   const [sqlHost, setSqlHost] = useState<HTMLDivElement | null>(null);
+  const slots = useMemo(() => ({ tabs: sqlHost, tools: sqlTools }), [sqlHost, sqlTools]);
   const location = useLocation();
   const activate = useDocumentActivation(active);
   const copy = workbenchCopy[useApplicationLanguageStore((state) => state.language)];
@@ -275,9 +279,7 @@ function DocumentFrame({
                   />
                   <div className={styles.worksheet}>
                     <WorksheetTabsContext.Provider value={worksheet}>
-                      <SqlTabHost.Provider value={{ tabs: sqlHost, tools: sqlTools }}>
-                        {sql}
-                      </SqlTabHost.Provider>
+                      <SqlTabHost.Provider value={slots}>{sql}</SqlTabHost.Provider>
                     </WorksheetTabsContext.Provider>
                   </div>
                 </EditorPane>

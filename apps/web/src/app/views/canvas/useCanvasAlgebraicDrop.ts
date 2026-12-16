@@ -1,6 +1,7 @@
 /** Owned concern: project algebraic drop intent from React Flow node geometry. */
 import type { Node } from '@xyflow/react';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
+import { useCanvasDocumentValue } from './useCanvasDocumentValue';
 
 import type {
   CanvasAlgebraicCompositionIdentity,
@@ -90,33 +91,42 @@ function composeVisibleTarget(
   });
 }
 
-export function useCanvasAlgebraicDrop(nodes: Node[], enabled: boolean) {
-  const [hover, setHover] = useState<CanvasAlgebraicDropHover | null>(null);
+function withDropTarget(nodes: Node[], hover: CanvasAlgebraicDropHover | null): Node[] {
+  if (!hover) return nodes;
+  const { targetNodeId, operations, activeOperation } = hover;
+  return nodes.map((node) =>
+    node.id === targetNodeId
+      ? { ...node, data: { ...node.data, algebraicDrop: { operations, activeOperation } } }
+      : node
+  );
+}
+
+export function useCanvasAlgebraicDrop(
+  nodes: Node[],
+  enabled: boolean,
+  canvasId: string | undefined
+) {
+  const [hover, setHover, isActive] = useCanvasDocumentValue<CanvasAlgebraicDropHover | null>(
+    canvasId,
+    null
+  );
   const hoverRef = useRef<CanvasAlgebraicDropHover | null>(null);
   const nodesRef = useRef(nodes);
-  nodesRef.current = nodes;
-  const updateHover = useCallback((nextHover: CanvasAlgebraicDropHover | null) => {
-    hoverRef.current = nextHover;
-    setHover(nextHover);
-  }, []);
-  const projectedNodes = useMemo(
-    () =>
-      nodes.map((node) =>
-        node.id === hover?.targetNodeId
-          ? {
-              ...node,
-              data: {
-                ...node.data,
-                algebraicDrop: {
-                  operations: hover.operations,
-                  activeOperation: hover.activeOperation,
-                },
-              },
-            }
-          : node
-      ),
-    [hover, nodes]
+  useLayoutEffect(() => {
+    nodesRef.current = nodes;
+  }, [nodes]);
+  useLayoutEffect(() => {
+    hoverRef.current = null;
+  }, [canvasId]);
+  const updateHover = useCallback(
+    (nextHover: CanvasAlgebraicDropHover | null) => {
+      if (!isActive()) return;
+      hoverRef.current = nextHover;
+      setHover(() => nextHover);
+    },
+    [isActive, setHover]
   );
+  const projectedNodes = useMemo(() => withDropTarget(nodes, hover), [hover, nodes]);
   const handleNodeDrag = useCallback(
     (draggedNode: Node, draggedNodes: Node[]) => {
       const nextHover =
@@ -129,12 +139,13 @@ export function useCanvasAlgebraicDrop(nodes: Node[], enabled: boolean) {
   );
   const handleNodeDragStop = useCallback(
     (draggedNode: Node, _draggedNodes: Node[]) => {
+      if (!isActive()) return;
       const currentHover = hoverRef.current;
       if (enabled && currentHover)
         composeVisibleTarget(nodesRef.current, draggedNode.id, currentHover);
       updateHover(null);
     },
-    [enabled, updateHover]
+    [enabled, updateHover, isActive]
   );
   return { nodes: projectedNodes, handleNodeDrag, handleNodeDragStop };
 }
