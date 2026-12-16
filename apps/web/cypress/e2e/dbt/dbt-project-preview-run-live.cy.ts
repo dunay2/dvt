@@ -165,7 +165,7 @@ function expectPreviewScope(): void {
     .should('be.visible')
     .within(() => {
       cy.contains('Execution Preview').should('be.visible');
-      cy.get('[aria-label="Canvas"]').should('have.text', CANVAS_ID);
+      cy.get('[aria-label="Flow"]').should('have.text', CANVAS_ID);
       cy.get('[aria-label="Project root"]').should('have.text', PROJECT_ROOT);
       cy.get('[aria-label="Project revision"]')
         .invoke('text')

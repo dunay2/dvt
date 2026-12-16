@@ -95,9 +95,12 @@ function useRestoreVisibleCards({
   useEffect(() => {
     const element = viewportRef.current;
     if (viewport || !element || !cardsMeasured(nodes)) return;
+    // Opening Properties redistributes a fixed dock. Only a change to the whole pane
+    // (window or split resize) or a Source expansion can recover an automatic frame.
+    const pane = element.closest('[data-canvas-inspector-dock]') ?? element;
     const recover = () => {
       if (movement.current !== 'automatic' || !hasArea(element)) return;
-      const size = `${element.clientWidth}/${element.clientHeight}`;
+      const size = `${pane.clientWidth}/${pane.clientHeight}`;
       const grouped = nodes.some((node) => node.data.groupedSources != null);
       const previous = lastFrame.current;
       lastFrame.current = { size, grouped };
@@ -110,7 +113,7 @@ function useRestoreVisibleCards({
     };
     if (typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(recover);
-    observer.observe(element);
+    observer.observe(pane);
     return () => observer.disconnect();
   }, [movement, viewport, viewportRef, fitView, nodes, getViewport]);
 }

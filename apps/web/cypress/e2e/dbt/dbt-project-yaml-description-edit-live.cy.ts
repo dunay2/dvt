@@ -327,7 +327,7 @@ describe('dbt YAML description edit live vertical', () => {
     cy.get('[data-testid="plan-preview-modal"]', { timeout: 60_000 })
       .should('be.visible')
       .within(() => {
-        cy.get('[aria-label="Canvas"]').should('have.text', CANVAS_ID);
+        cy.get('[aria-label="Flow"]').should('have.text', CANVAS_ID);
         cy.get('[aria-label="Requested resources"]').should('have.text', MODEL_UNIQUE_ID);
         cy.get('[aria-label="Project root"]').should('have.text', PROJECT_ROOT);
       });

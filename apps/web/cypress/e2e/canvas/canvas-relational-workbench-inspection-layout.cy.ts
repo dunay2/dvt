@@ -3,6 +3,13 @@ import { getE2eApiCalls } from '../../support/e2eApiStub';
 import { visitWorkbenchCanvas } from '../../support/relationalWorkbench/navigation';
 import { stubWorkbenchScenario } from '../../support/relationalWorkbench/scenario';
 
+const sources = ['source-customers', 'source-orders'];
+const cards = [...sources, 'join-transform'];
+
+function canvasNode(nodeId: string): string {
+  return `.react-flow__node[data-id="${nodeId}"]`;
+}
+
 function inspectProperties(nodeId: string | null): void {
   if (nodeId === null) {
     cy.get('[data-slot="canvas-node-workbench-close"]').click();
@@ -10,7 +17,7 @@ function inspectProperties(nodeId: string | null): void {
     return;
   }
 
-  const card = `.react-flow__node[data-id="${nodeId}"] [data-slot="graph-node-card-title"]`;
+  const card = `${canvasNode(nodeId)} [data-slot="graph-node-card-title"]`;
   const overview = '[data-slot="canvas-node-workbench-tab-general"]';
   cy.get(card).should('be.visible').click();
   cy.get('[data-slot="canvas-node-workbench-overlay"]')
@@ -52,10 +59,12 @@ function measureCanvasLayout(viewport: HTMLElement): Readonly<{
     transform: viewport.getAttribute('style'),
     host: host.getBoundingClientRect(),
     dockWidth: dock.getBoundingClientRect().width,
-    cards: ['source-customers', 'source-orders', 'join-transform'].map((nodeId) => {
-      const bounds = document
-        .querySelector(`.react-flow__node[data-id="${nodeId}"]`)!
-        .getBoundingClientRect();
+    cards: cards.map((nodeId) => {
+      const card = viewport.querySelector(canvasNode(nodeId));
+      expect(card, `mounted card ${nodeId}`).not.to.equal(null);
+      const bounds = card!.getBoundingClientRect();
+      expect(bounds.width, `${nodeId} width`).to.be.greaterThan(0);
+      expect(bounds.height, `${nodeId} height`).to.be.greaterThan(0);
       return { nodeId, x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2 };
     }),
   };
@@ -92,6 +101,23 @@ function zoomCanvasOut(): void {
       expect(new DOMMatrix($current[0]!.style.transform).a).to.be.lessThan(previousZoom);
     });
   });
+  expandSourcesAtCurrentZoom();
+}
+
+// Below 70% both Sources move into the Model. Expand in place without refitting the camera.
+function expandSourcesAtCurrentZoom(): void {
+  const group = '[data-slot="graph-node-grouped-sources"]';
+  for (const id of sources) {
+    cy.get(`${group} [data-source-id="${id}"]`).should('be.visible');
+  }
+  cy.get<HTMLElement>('.react-flow__viewport').then(($viewport) => {
+    const camera = $viewport[0]!.style.transform;
+    cy.get('[data-slot="canvas-card-density"]').should('have.attr', 'aria-pressed', 'true').click();
+    cy.get(group).should('not.exist');
+    cy.get<HTMLElement>('.react-flow__viewport').should(($current) => {
+      expect($current[0]!.style.transform).to.equal(camera);
+    });
+  });
 }
 
 describe('Canvas Properties layout', () => {
@@ -108,6 +134,7 @@ describe('Canvas Properties layout', () => {
         expect($viewport[0]!.style.transform).to.contain('scale(0.82)');
       });
       if (scenario === 'zoomed out') zoomCanvasOut();
+      for (const id of cards) cy.get(canvasNode(id)).should('be.visible');
 
       cy.get('a[data-slot="left-navigation-link"][href="/canvas"]').should(
         'have.attr',
