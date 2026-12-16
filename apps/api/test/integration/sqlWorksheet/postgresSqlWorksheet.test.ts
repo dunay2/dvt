@@ -238,6 +238,15 @@ describe.skipIf(adminUrl === undefined)('independent SQL worksheet native Postgr
     expect(await history.get(SQL_SCOPE, failed.executionId)).toEqual(failed);
   });
 
+  it('retains the portal description for a zero-row query', async () => {
+    expect(await runWorksheet('select 1 as id where false')).toMatchObject({
+      status: 'succeeded',
+      rowCount: 0,
+      truncated: false,
+      columns: [{ name: 'id', type: 'integer' }],
+    });
+  });
+
   it('runs the single admitted statement including escaped names and terminal comments', async () => {
     const sql = `; /* 🐦 */ SELECT 1 AS "Orders""2026"; -- end`;
     const result = await runWorksheet(sql);

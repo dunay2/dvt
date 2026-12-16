@@ -6,10 +6,14 @@
  */
 import type { WorkspaceGraphAuthoringNode as Node } from './WorkspaceGraphAuthoringDraft.v1.js';
 
-export function isWorkspaceInstanceSourcePair(model: Node, source: Node | undefined): boolean {
+/** Canvas and SQL worksheets persist the same native model with local or qualified kinds. */
+export function isWorkspaceNativeModel(model: Node): boolean {
   if (model.pluginId !== 'dvt' || model.role !== 'transform') return false;
-  if (!['transform', 'dvt:transform'].includes(model.kind)) return false;
-  return isRegisteredTable(source);
+  return model.kind === 'transform' || model.kind === 'dvt:transform';
+}
+
+export function isWorkspaceInstanceSourcePair(model: Node, source: Node | undefined): boolean {
+  return isWorkspaceNativeModel(model) && isRegisteredTable(source);
 }
 
 function isRegisteredTable(source: Node | undefined): boolean {

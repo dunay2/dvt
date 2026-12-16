@@ -13,6 +13,16 @@ code_refs:
   - apps/temporal-worker/package.json
   - packages/@dvt/adapter-temporal/package.json
   - packages/@dvt/contracts/package.json
+  - packages/@dvt/contracts/public/substrait.ts
+  - tsconfig.json
+  - tools/ci/contracts-package-governance.test.mjs
+  - apps/api/src/infrastructure/postgres/PostgresReadSession.ts
+  - apps/api/src/infrastructure/postgres/readPostgresCursorBatch.ts
+  - apps/api/src/infrastructure/sqlWorksheet/PostgresWorkspaceSqlExecutor.ts
+  - apps/api/src/infrastructure/workspaceFiles/NativeFlowGit.ts
+  - apps/web/src/app/views/canvas/modelVersions/modelVersionTargets.ts
+  - apps/web/src/app/views/canvas/modelVersions/modelVersion.ts
+  - packages/@dvt/postgres-projection/src/postgresInstanceSource.ts
   - packages/@dvt/contracts/src/contracts/canvas/WorksheetCanvasModelRequest.v1.ts
   - packages/@dvt/contracts/src/contracts/entities/EntityModel.v1.ts
   - packages/@dvt/contracts/src/contracts/local-data/LocalDataWorkbench.v1.ts
@@ -28,11 +38,19 @@ code_refs:
 evidence:
   tests:
     - packages/@dvt/adapter-temporal/test/activities.test.ts
+    - apps/api/test/integration/sqlWorksheet/postgresSqlWorksheet.test.ts
+    - apps/api/test/integration/postgresLocalDataAcquisition.proof.ts
+    - apps/api/test/infrastructure/workspaceFiles/LocalWorkspaceFileHistoryRepository.test.ts
+    - apps/api/test/infrastructure/sqlWorksheet/PostgresWorkspaceSqlExecutor.test.ts
+    - packages/@dvt/postgres-projection/test/modelSqlSource.publication.test.ts
+    - apps/web/src/app/views/canvas/modelVersions/modelVersion.test.ts
     - pnpm install --frozen-lockfile
     - pnpm validate:contracts
     - pnpm golden:validate
     - pnpm test:contracts
     - pnpm traceability:adr0
+    - pnpm arch:deps
+    - node --test tools/ci/contracts-package-governance.test.mjs
     - pnpm verify:prepush
 ---
 
@@ -65,6 +83,43 @@ hashes the authorized principal, scope and command without the provisional run
 ID. Include that service in the governed paths and verify the existing replay
 tests, including receipt loss and changed requests. Keep the issue baseline
 unchanged.
+
+## Source and compiled entrypoints
+
+The [Canvas inspector](../architecture/components/web/graph/canvas-inspector-authoring-component.md)
+uses the scoped Substrait export of the contracts package. The compiled export
+uses the correct barrel, but the workspace wildcard resolved that same public
+import straight into package internals. Mirror the package's root entrypoint
+pattern for this public export. Resolve public facades before the source fallback
+in the workspace. Both forms share the same implementation and dependency rules.
+
+```mermaid
+flowchart LR
+  Canvas --> Public["@dvt/contracts/substrait"]
+  Public -->|workspace| Entry["contracts/public/substrait.ts"]
+  Entry --> Source["src/substrait.ts"]
+  Public -->|package| Output["dist/substrait.js"]
+  Source -->|build| Output
+```
+
+## Promotion review
+
+[Promotion #4386](https://github.com/dunay2/dvt/pull/4386) exposed three
+integration problems. The tests reproduce the incorrect table selection,
+misclassified Git snapshots and dependency on a generated SQL wrapper.
+
+- Project a workspace instance using its physical identifier. Only a missing
+  identifier allows the legacy table name. Validate the projected SQL for a
+  quoted physical name, legacy metadata and invalid identifiers.
+- Classify both native transform kinds once in the contracts package. Git,
+  the model version selector and restore use that classification. Exercise
+  direct worksheet creation, commit and reopening before a Canvas save.
+- [Worksheet execution](../architecture/components/api/sql-worksheet-component.md)
+  fetches a single bounded batch over a PostgreSQL cursor. It shares the batch
+  reader with local capture. Check zero rows, duplicate columns, statement
+  boundaries, timeouts, rollback and error positions against PostgreSQL.
+  The Linux acquisition suite also checks native resource closure and DuckDB
+  publication with a dedicated reader.
 
 Keep the [dependency risk controls](../risk-register/release-dependencies-20261216.md)
 with this candidate. Record the final release checks and published revision

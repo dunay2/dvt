@@ -1,5 +1,5 @@
 /** Stable Git paths and unambiguous labels across the project's Flows. */
-import type { WorkspaceGraphAuthoringDraft as Draft } from '@dvt/contracts';
+import { isWorkspaceNativeModel, type WorkspaceGraphAuthoringDraft as Draft } from '@dvt/contracts';
 import { sha256HexUtf8 } from '@dvt/crypto';
 
 export type Document = Pick<Draft, 'canvas' | 'nodes' | 'edges'>;
@@ -15,14 +15,12 @@ export function versionTargets(draft: Draft) {
   const targets = documents(draft).flatMap((doc) => {
     const id = doc.canvas.id ?? draft.activeCanvasId;
     if (!id) return [];
-    return doc.nodes
-      .filter((node) => node.kind === 'transform')
-      .map((node) => ({
-        id: node.id,
-        canvasId: id,
-        path: modelPath(id, node.id),
-        label: node.name + ' · ' + doc.canvas.title,
-      }));
+    return doc.nodes.filter(isWorkspaceNativeModel).map((node) => ({
+      id: node.id,
+      canvasId: id,
+      path: modelPath(id, node.id),
+      label: node.name + ' · ' + doc.canvas.title,
+    }));
   });
   const labels = new Map<string, number>();
   for (const row of targets) labels.set(row.label, (labels.get(row.label) ?? 0) + 1);

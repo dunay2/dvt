@@ -1,6 +1,8 @@
 /** Publish a scoped native tree with one Git compare-and-swap. */
 import { createHash } from 'node:crypto';
 
+import { isWorkspaceNativeModel } from '@dvt/contracts';
+
 import type {
   CommitWorkspaceFileVersionInput,
   NativeRevision,
@@ -44,8 +46,9 @@ function projectNodes({ draft, scope }: NativeRevision): Entries {
     if (!canvasId) throw new InvalidWorkspacePathError('raven/project.json');
     for (const node of document.nodes) {
       const key = sha(JSON.stringify([canvasId, node.id]));
-      const path =
-        node.kind === 'transform' ? 'models/' + key + '.model.json' : 'sources/' + key + '.json';
+      const path = isWorkspaceNativeModel(node)
+        ? 'models/' + key + '.model.json'
+        : 'sources/' + key + '.json';
       const inputs = document.edges.filter((edge) => edge.targetId === node.id);
       entries.set(path, JSON.stringify({ version: 1, scope, canvasId, node, inputs }));
     }

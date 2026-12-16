@@ -122,12 +122,12 @@ const project = 'raven/project.json';
 const view = 'views/Ventas Canarias.flow.json';
 const hash = (value: string): string => createHash('sha256').update(value).digest('hex');
 const model = 'raven/models/' + hash(JSON.stringify(['flow', 'one'])) + '.model.json';
-function record(name: string): NativeRevision {
+function record(name: string, kind = 'transform'): NativeRevision {
   const node = {
     id: 'one',
     name,
     role: 'transform',
-    kind: 'transform',
+    kind,
     pluginId: 'dvt',
     status: 'idle',
     tags: [],
@@ -145,15 +145,35 @@ function record(name: string): NativeRevision {
   };
   return { revision: name, draft, scope };
 }
-function commitNative(file: string, name: string): ReturnType<typeof history.commitFileVersion> {
+function commitNative(
+  file: string,
+  name: string,
+  kind = 'transform'
+): ReturnType<typeof history.commitFileVersion> {
   return history.commitFileVersion(scope, {
     path: file,
     author: 'qa',
     expectedContentSha256: hash(name),
-    readNative: () => Promise.resolve(record(name)),
+    readNative: () => Promise.resolve(record(name, kind)),
     message: 'Versión ' + name,
   });
 }
+it('versions a worksheet model directly and keeps its path in a project checkpoint', async () => {
+  const first = await commitNative(model, 'worksheet', 'dvt:transform');
+  if (first.kind !== 'committed') throw new Error('Missing worksheet model');
+  const second = await commitNative(project, 'edited', 'dvt:transform');
+  if (second.kind !== 'committed') throw new Error('Missing checkpoint');
+  for (const [revision, name] of [
+    [first.commitSha, 'worksheet'],
+    [second.commitSha, 'edited'],
+  ] as const) {
+    const saved = await history.getFileVersionContent(scope, model, revision);
+    expect(JSON.parse(saved!)).toMatchObject({
+      node: { id: 'one', name, kind: 'dvt:transform' },
+      inputs: [{ sourceId: 'src', targetId: 'one' }],
+    });
+  }
+});
 it('pins the project, views and native models together and only changes the selected model later', async () => {
   await files.saveFileContent(scope, {
     path: view,
@@ -208,5 +228,7 @@ it('rejects invented paths, unrelated scopes and stale graph revisions', async (
   await expect(
     commitNative('raven/models/' + hash('unknown') + '.model.json', 'old')
   ).rejects.toThrow();
+  const sourceAsModel = 'raven/models/' + hash(JSON.stringify(['flow', 'src'])) + '.model.json';
+  await expect(commitNative(sourceAsModel, 'old')).rejects.toThrow('Workspace path is invalid');
   expect(await history.listFileHistory(scope, project)).toEqual([]);
 });

@@ -1,7 +1,7 @@
 /**
  * Own worksheet statement admission before credentials or provider transport.
  * @baseline GH-3951: ExecuteWorkspaceSql owns an independent, bounded read-only SELECT.
- * @decision Reuse structural parsing and reserve the private row-limit parameter in the AST.
+ * @decision Reuse structural parsing and reject parameter references without a binding map.
  * @consequence Literal dollar-number text remains data; other SQL rails retain their own policy.
  */
 import { ExecuteWorkspaceSqlRequestSchema } from '@dvt/contracts';

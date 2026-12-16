@@ -2,7 +2,7 @@
 /** Exercise scoped Git review and the boundary with the real project snapshot importer. */
 import { act } from 'react';
 import { screen, fireEvent } from '@testing-library/dom';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { sha256HexUtf8 } from '@dvt/crypto';
 import { createAppServicesTestOverrides } from '../../../../testing/appServicesTestDoubles';
 import { createMockSessionContextPort } from '../../../../testing/runsPortDoubles';
@@ -67,7 +67,7 @@ type Fixtures = Readonly<{
   onImportProjectSnapshotFile: ReturnType<typeof vi.fn>;
   refresh: (revision: string) => void;
 }>;
-async function mount(): Promise<Fixtures> {
+async function mount(kind = 'transform'): Promise<Fixtures> {
   const sessionContext = createMockSessionContextPort();
   const { tenantId, projectId, environmentId } = sessionContext.getWorkspaceScopeSnapshot();
   const scope = { tenantId, projectId, environmentId };
@@ -105,7 +105,7 @@ async function mount(): Promise<Fixtures> {
   function refresh(revision: string): void {
     client.setQueryData(key, {
       authoringAuthority: authority,
-      record: { draft, revision, savedAt: '2026-01-01' },
+      record: { draft: { ...draft, nodes: [{ ...node, kind }] }, revision, savedAt: '2026-01-01' },
     });
   }
   useApplicationLanguageStore.setState({ language: 'en' });
@@ -144,33 +144,35 @@ async function mount(): Promise<Fixtures> {
   await waitForReactQuery(() => !!screen.queryByText('Prepare draft'));
   return { commitFileVersion, onImportProjectSnapshotFile, refresh };
 }
-it('commits only the confirmed revision and trimmed message', async () => {
-  const { commitFileVersion } = await mount();
-  await act(async () => {
-    fireEvent.change(screen.getByLabelText('Commit message (optional)'), {
-      target: { value: '  Sales  ' },
+describe.each(['transform', 'dvt:transform'])('model kind %s', (kind) => {
+  it('commits only the confirmed revision and trimmed message', async () => {
+    const { commitFileVersion } = await mount(kind);
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText('Commit message (optional)'), {
+        target: { value: '  Sales  ' },
+      });
+    });
+    await click('Create commit');
+    await waitForReactQuery(() => !!screen.queryByText('Commit created'));
+    expect(commitFileVersion).toHaveBeenCalledWith({
+      scope: expect.any(Object),
+      path,
+      expectedContentSha256: sha256HexUtf8('r1'),
+      message: 'Sales',
     });
   });
-  await click('Create commit');
-  await waitForReactQuery(() => !!screen.queryByText('Commit created'));
-  expect(commitFileVersion).toHaveBeenCalledWith({
-    scope: expect.any(Object),
-    path,
-    expectedContentSha256: sha256HexUtf8('r1'),
-    message: 'Sales',
+  it('reviews and discards without saving, then imports a valid candidate only after confirmation', async () => {
+    const { onImportProjectSnapshotFile: apply } = await mount(kind);
+    await click('Prepare draft');
+    expect(screen.getByRole('region', { name: 'Compare' }).textContent).toContain('Previous');
+    await click('Discard draft');
+    expect(apply).not.toHaveBeenCalled();
+    await click('Prepare draft');
+    await click('Apply to project');
+    expect(apply).toHaveBeenCalledTimes(1);
+    const result = canvasProjectSnapshot.validateImport(await contents(apply.mock.calls[0]![0]));
+    expect(result).toMatchObject({ snapshot: { draft: { nodes: [{ name: 'Previous' }] } } });
   });
-});
-it('reviews and discards without saving, then imports a valid candidate only after confirmation', async () => {
-  const { onImportProjectSnapshotFile: apply } = await mount();
-  await click('Prepare draft');
-  expect(screen.getByRole('region', { name: 'Compare' }).textContent).toContain('Previous');
-  await click('Discard draft');
-  expect(apply).not.toHaveBeenCalled();
-  await click('Prepare draft');
-  await click('Apply to project');
-  expect(apply).toHaveBeenCalledTimes(1);
-  const result = canvasProjectSnapshot.validateImport(await contents(apply.mock.calls[0]![0]));
-  expect(result).toMatchObject({ snapshot: { draft: { nodes: [{ name: 'Previous' }] } } });
 });
 it('does not apply against a new baseline', async () => {
   const { refresh, onImportProjectSnapshotFile: apply } = await mount();

@@ -4,23 +4,76 @@
  * @decision Scoped resource bracket; preserve read-only setup and fail closed on cleanup errors.
  * @consequence This is not a cross-database transaction or an application acquisition policy.
  */
-import { Client, type QueryResult } from 'pg';
+import { Client } from 'pg';
 import Cursor from 'pg-cursor';
 
 import { assertPostgresWarehouseDatabase } from '../warehouseSourceImport/assertPostgresWarehouseDatabase.js';
 
 import { PostgresDatasetReadError } from './PostgresRemoteDatasetCursor.js';
+import { readPostgresCursorBatch, type NativeBatch } from './readPostgresCursorBatch.js';
 
 export const POSTGRES_RAW_TEXT_TYPES = Object.freeze({
   getTypeParser: () => (value: string) => value,
 });
-type NativeBatch = Readonly<{ rows: unknown[][]; result?: QueryResult }>;
 type ReadSession = Readonly<{
   client: Pick<Client, 'query'>;
   assertHealthy(): void;
   openCursor(text: string): (maxRows: number) => Promise<NativeBatch>;
 }>;
 type SessionInput = Readonly<{ connectionString: string; database: string; timeoutMs: number }>;
+type ReadOutcome<T> = Readonly<{ ok: true; value: T }> | Readonly<{ ok: false; error: unknown }>;
+type ReadResources = {
+  client: Client;
+  cursor?: Cursor<unknown[]>;
+  transaction: boolean;
+  disconnected: boolean;
+};
+
+async function closeReadResources(resources: ReadResources, commit: boolean): Promise<boolean> {
+  const { client, cursor, transaction } = resources;
+  let closed = true;
+  if (cursor && !resources.disconnected) {
+    try {
+      await cursor.close();
+    } catch {
+      closed = false;
+    }
+  }
+  if (transaction && !resources.disconnected) {
+    try {
+      await client.query(commit && closed ? 'COMMIT' : 'ROLLBACK');
+    } catch {
+      closed = false;
+    }
+  }
+  try {
+    await client.end();
+    return closed;
+  } catch {
+    return false;
+  }
+}
+
+function createReadSession(resources: ReadResources): ReadSession {
+  const { client } = resources;
+  const assertHealthy = () => {
+    if (resources.disconnected) throw new PostgresDatasetReadError('PROVIDER_FAILED');
+  };
+  return Object.freeze({
+    client,
+    assertHealthy,
+    openCursor(text: string) {
+      assertHealthy();
+      if (resources.cursor) throw new PostgresDatasetReadError('READ_IN_PROGRESS');
+      const cursor = client.query(
+        new Cursor<unknown[]>(text, [], { rowMode: 'array', types: POSTGRES_RAW_TEXT_TYPES })
+      );
+      resources.cursor = cursor;
+      return (maxRows: number) =>
+        postgresReadOperation(() => readPostgresCursorBatch(cursor, maxRows));
+    },
+  });
+}
 
 /** Never resolve the callback result before native close, transaction end and client end. */
 export async function withPostgresReadSession<T>(
@@ -36,45 +89,19 @@ export async function withPostgresReadSession<T>(
         connectionTimeoutMillis: Math.min(timeoutMs, 5000),
       })
   );
-  let transaction = false;
-  let native: Cursor<unknown[]> | undefined;
-  let outcome: Readonly<{ ok: true; value: T }> | Readonly<{ ok: false; error: unknown }>;
-  let connectionError = false;
+  const resources: ReadResources = { client, transaction: false, disconnected: false };
+  let outcome: ReadOutcome<T>;
   const onError = () => {
-    connectionError = true;
+    resources.disconnected = true;
   };
   client.on('error', onError);
-  const assertHealthy = () => {
-    if (connectionError) throw new PostgresDatasetReadError('PROVIDER_FAILED');
-  };
-  const session: ReadSession = Object.freeze({
-    client,
-    assertHealthy,
-    openCursor(text: string) {
-      assertHealthy();
-      if (native) throw new PostgresDatasetReadError('READ_IN_PROGRESS');
-      const cursor = client.query(
-        new Cursor<unknown[]>(text, [], { rowMode: 'array', types: POSTGRES_RAW_TEXT_TYPES })
-      );
-      native = cursor;
-      return (maxRows: number) =>
-        postgresReadOperation(
-          () =>
-            new Promise<NativeBatch>((resolve, reject) => {
-              cursor.read(maxRows, (error, rows, result) =>
-                error ? reject(error) : resolve({ rows, ...(result ? { result } : {}) })
-              );
-            })
-        );
-    },
-  });
   try {
     await postgresReadOperation(() => client.connect());
     await postgresReadOperation(() => assertPostgresWarehouseDatabase(client, database));
     await postgresReadOperation(() =>
       client.query('BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY')
     );
-    transaction = true;
+    resources.transaction = true;
     await postgresReadOperation(() =>
       client.query(
         `SET LOCAL statement_timeout = '${Math.min(timeoutMs, 5000)}ms';
@@ -83,34 +110,15 @@ export async function withPostgresReadSession<T>(
        SET LOCAL idle_in_transaction_session_timeout = '${timeoutMs}ms'`
       )
     );
-    outcome = { ok: true, value: await consume(session) };
+    outcome = { ok: true, value: await consume(createReadSession(resources)) };
   } catch (error) {
     outcome = { ok: false, error };
   }
-  let cleanupFailed = false;
-  if (native && !connectionError) {
-    try {
-      await native.close();
-    } catch {
-      cleanupFailed = true;
-    }
-  }
-  if (transaction && !connectionError) {
-    try {
-      await client.query(outcome.ok && !cleanupFailed ? 'COMMIT' : 'ROLLBACK');
-    } catch {
-      cleanupFailed = true;
-    }
-  }
-  try {
-    await client.end();
-  } catch {
-    cleanupFailed = true;
-  }
+  const closed = await closeReadResources(resources, outcome.ok);
   client.removeListener('error', onError);
-  if (cleanupFailed || (outcome.ok && connectionError))
-    throw new PostgresDatasetReadError('CLEANUP_FAILED');
+  if (!closed) throw new PostgresDatasetReadError('CLEANUP_FAILED');
   if (!outcome.ok) throw outcome.error;
+  if (resources.disconnected) throw new PostgresDatasetReadError('CLEANUP_FAILED');
   return outcome.value;
 }
 
