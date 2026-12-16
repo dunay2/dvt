@@ -207,6 +207,50 @@ describe('DbtNodeComponent behavior', () => {
     expect(onToggleNodeSelection).not.toHaveBeenCalled();
   });
 
+  function renderSampleNode(
+    role: DbtNodeData['role'],
+    onOpenSourceDataSample?: () => void
+  ): Element | null {
+    const props = {
+      id: 'orders',
+      selected: false,
+      data: {
+        name: 'Orders',
+        role,
+        status: 'idle',
+        dataActionLabel: 'Run',
+        onOpenSourceDataSample,
+      },
+    } as unknown as ComponentProps<typeof DbtNodeComponent>;
+    act(() => {
+      root.render(
+        <ReactFlowProvider>
+          <DbtNodeComponent {...props} />
+        </ReactFlowProvider>
+      );
+    });
+    return container.querySelector('[data-slot="canvas-node-action-row"]');
+  }
+
+  it.each(['input', 'transform'] as const)(
+    'retains the %s action row as the publication becomes available and is revoked',
+    (role) => {
+      const row = renderSampleNode(role);
+      expect(row).not.toBeNull();
+      expect(row?.childElementCount).toBe(0);
+      const execute = vi.fn();
+      expect(renderSampleNode(role, execute)).toBe(row);
+      expect(row?.querySelector('[data-slot="canvas-node-execute"]')).not.toBeNull();
+      expect(renderSampleNode(role)).toBe(row);
+      expect(row?.childElementCount).toBe(0);
+      expect(execute).not.toHaveBeenCalled();
+    }
+  );
+
+  it('does not allocate an action row for control nodes', () => {
+    expect(renderSampleNode('control')).toBeNull();
+  });
+
   it('retrieves source data only through the explicit Preview action', () => {
     const onInspectNode = vi.fn();
     const onOpenSourceDataSample = vi.fn();

@@ -95,6 +95,7 @@ describe('pending field presentation', () => {
             readOnlyColumnLineageNodeIds: new Set(),
           }
         );
+        if (node.id === model.id) expect(projected.data.showColumns).toBe(true);
         expect(Object.values(projected.data)).not.toContain(command);
         expect(projected.data.columnPortDirections).toEqual([]);
       }

@@ -180,6 +180,7 @@ function DbtNodeComponent(props: NodeProps<DbtFlowNode>) {
       onContextMenuAction={projection.runAction}
       onSelectNode={projection.selectNode}
       onOpenNode={projection.openNode}
+      reserveDataAction={data.role === 'input' || data.role === 'transform'}
       dataAction={
         !data.dataActionLabel || data.onOpenSourceDataSample == null ? null : (
           <CanvasNodeDataAction
