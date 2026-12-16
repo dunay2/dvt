@@ -9,6 +9,7 @@ import {
 
 import { renderPostgresAst } from '../renderPostgresAst.js';
 
+import { bindPhysicalReads, type PhysicalSourceResolver } from './bindPhysicalReads.js';
 import type { ProducerSqlBinding } from './producerRead.js';
 import {
   projectSubstraitToPostgresAst,
@@ -20,6 +21,7 @@ type ProjectionGraph = ProducerGraph &
   Readonly<{
     relationId?: string;
     materializeOutput?: boolean;
+    resolvePhysicalSource?: PhysicalSourceResolver;
     externalProjections?: ReadonlyMap<string, SubstraitPostgresAstProjection>;
   }>;
 
@@ -74,7 +76,7 @@ export async function projectSubstraitProducerGraph(
     if (previous != null) return previous;
     const resolved = graph.get(nodeId)!;
     requireRetainedOutput(documents.get(nodeId), resolved);
-    const { document, index } = resolved;
+    const { index } = resolved;
     if (args.externalProducers?.has(nodeId)) {
       const root = index.relations.get(index.rootId)!;
       const external = externalResult(args.externalProjections?.get(nodeId), root);
@@ -92,6 +94,7 @@ export async function projectSubstraitProducerGraph(
       });
     }
     const mode = nodeId === args.targetId ? rootProjectionMode(args) : 'publication';
+    const document = bindPhysicalReads(resolved, args.resolvePhysicalSource);
     const result = projectSubstraitToPostgresAst(document, producers, mode);
     results.set(nodeId, result);
     return result;

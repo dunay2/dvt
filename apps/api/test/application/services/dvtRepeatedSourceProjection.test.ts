@@ -6,10 +6,42 @@ import { describe, expect, it } from 'vitest';
 
 import { projectDvtPostgresTransform } from '../../../src/application/services/dvtPostgresTransformProjection.js';
 import { resolveDvtTerminalTransformClosure } from '../../../src/application/services/resolveDvtTerminalTransformClosure.js';
-import { repeatedSourceInput } from '../../fixtures/dvtRepeatedSourceFixture.js';
+import { repeatedSourceInput, reboundOrders } from '../../fixtures/dvtRepeatedSourceFixture.js';
 import { publisherHarness } from '../../fixtures/dvtRepeatedSourcePublisher.js';
+import { buildDvtTerminalTransformPreviewDraft } from '../../fixtures/workspaceGraphDraftFixture.js';
 
 describe('protected repeated-source projection', () => {
+  it('resolves a new physical table without rewriting the saved semantic plan', async () => {
+    const draft = buildDvtTerminalTransformPreviewDraft();
+    const before = resolveDvtTerminalTransformClosure(repeatedSourceInput(draft));
+    const after = resolveDvtTerminalTransformClosure(repeatedSourceInput(reboundOrders(draft)));
+    const original = globalThis.structuredClone(after.documents);
+    const selected = after.semanticDocument.sidecar.relations[0]!.relationId;
+    const preview = await projectDvtPostgresTransform(after, selected);
+    const publication = await projectDvtPostgresTransform(after);
+    expect(preview.sql).toContain('recovery.orders_v2');
+    expect(publication.sql).toContain('recovery.orders_v2');
+    expect(publication.sourceSchemas).toMatchObject([{ schema: 'recovery', table: 'orders_v2' }]);
+    expect(after.documents).toEqual(original);
+    expect(after.semanticDocument.semanticPlan).toEqual(before.semanticDocument.semanticPlan);
+    expect(after.semanticDocument.sidecar.fields).toEqual(before.semanticDocument.sidecar.fields);
+  });
+
+  it('never refreshes the digest of a stale plan when applying a new table', async () => {
+    const closure = resolveDvtTerminalTransformClosure(repeatedSourceInput(reboundOrders()));
+    const document = closure.documents.get(closure.transform.id)!;
+    document.sidecar.semanticPlanSha256 = '1'.repeat(64);
+    await expect(projectDvtPostgresTransform(closure)).rejects.toThrow();
+  });
+
+  it('rejects a physical table that disagrees with the verified catalog identity', async () => {
+    const draft = reboundOrders();
+    draft.nodes[0]!.metadata!.tableIdentifier = 'unrelated';
+    const { publisher, publish } = publisherHarness();
+    await expect(publisher.publish(repeatedSourceInput(draft))).rejects.toThrow();
+    expect(publish).not.toHaveBeenCalled();
+  });
+
   it('publishes one canonical self-JOIN with one physical dependency', async () => {
     const input = repeatedSourceInput();
     const before = globalThis.structuredClone(input);

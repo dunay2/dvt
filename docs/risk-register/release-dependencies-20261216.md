@@ -41,6 +41,11 @@ in the shared action and the release integrity workflow.
   read-only transactions, bounded fetches and the client deadline. If either
   PostgreSQL reader regresses, hold publication and revert the shared reader
   and both consumers together.
+- A rebind can leave the old table in the saved logical plan. Check the
+  catalog identity against the selected source and refresh every matching
+  physical occurrence in the execution copy. Keep the final closure check
+  and reject stale revisions. Roll back the projection change if either
+  preview or publication resolves an unauthorized relation.
 - Check the published commit against the version manifest before creating a
   release. If validation fails, withhold publication and correct the candidate
   through the same review route. Revert manifests and lock together if needed.

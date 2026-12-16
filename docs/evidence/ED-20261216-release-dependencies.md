@@ -156,6 +156,32 @@ calculated expression below the visible tree. Reveal the source through
 the density control and bring the actual removal button into the viewport
 using workbench navigation before the gesture. Require normal hit testing.
 
+### Physical reads after a source rebind
+
+[The binding decision for #2904](../planning/proposals/mandatory/runtime-and-contracts/gh-2904-stable-logical-physical-binding-hardcut-20260905.md)
+requires `RebindWarehouseSource` to preserve authored Plan bytes, RelationIds
+and FieldIds. A new source reference can therefore accompany an older
+named table. Preview and publication used the old name and failed protected
+coverage. Rewriting the saved plan would break that identity contract.
+
+```mermaid
+flowchart LR
+  Saved[Unchanged authored plan] --> Index[Resolved producer index]
+  Reference[Updated sidecar reference] --> Index
+  Selection[Protected source and object ID] --> Locator[Verified catalog locator]
+  Index --> Match[Named physical Reads only]
+  Locator --> Match
+  Match --> Copy[Execution copy and matching plan hash]
+  Copy --> SQL[PostgreSQL projection]
+  SQL --> Coverage[Exact protected coverage]
+```
+
+Only the selected closure can supply coordinates. Require the exact connection,
+object ID and catalog locator before replacing coordinates. The original
+revision remains subject to digest validation. Test a real PostgreSQL self-join
+after rebinding, selected-relation preview, unchanged saved identity, and
+rejection of mismatched metadata. Keep external producers independent.
+
 Keep the [dependency risk controls](../risk-register/release-dependencies-20261216.md)
 with this candidate. Record the final release checks and published revision
 on the governing issue.

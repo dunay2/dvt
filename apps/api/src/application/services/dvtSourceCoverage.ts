@@ -4,7 +4,13 @@ import type {
   ConnectedSourceRef,
   WorkspaceGraphAuthoringNode,
 } from '@dvt/contracts';
-import { workspaceNodeDefinitionId, workspaceSourceTableIdentifier } from '@dvt/contracts';
+import {
+  buildRelationalSourceObjectId,
+  RelationalSourceObjectLocatorSchema,
+  workspaceNodeDefinitionId,
+  workspaceSourceTableIdentifier,
+  type RelationalSourceObjectLocator,
+} from '@dvt/contracts';
 
 export function sameConnection(left: ConnectionRef, right: ConnectionRef): boolean {
   return (
@@ -48,9 +54,34 @@ export function hasExactDvtSourceCoverage(
   );
 }
 
+type ProtectedSources = readonly Readonly<{
+  node: WorkspaceGraphAuthoringNode;
+  ref: ConnectedSourceRef;
+}>[];
+
+/** Only a catalog-backed reference can supersede coordinates in the authored plan. */
+export function verifiedSourceLocator(
+  sources: ProtectedSources,
+  sourceRef: ConnectedSourceRef
+): RelationalSourceObjectLocator | undefined {
+  const source = sources.find(({ ref }) => sameConnectedSource(ref, sourceRef));
+  const metadata = source?.node.metadata;
+  if (!metadata?.['tableIdentifier']) return;
+  const locator = RelationalSourceObjectLocatorSchema.safeParse({
+    kind: 'relation',
+    catalog: metadata['database'],
+    schema: metadata['schema'],
+    name: metadata['tableIdentifier'],
+    relationType: metadata['relationType'],
+  });
+  if (!locator.success || buildRelationalSourceObjectId(locator.data) !== sourceRef.sourceObjectId)
+    return;
+  return locator.data;
+}
+
 export function requireDvtProjectedSourceCoverage(
   inputs: readonly Readonly<{ sourceRef: ConnectedSourceRef; schema: string; table: string }>[],
-  sources: readonly Readonly<{ node: WorkspaceGraphAuthoringNode; ref: ConnectedSourceRef }>[],
+  sources: ProtectedSources,
   requireAllSources: boolean
 ): void {
   if (
