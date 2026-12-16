@@ -17,7 +17,8 @@ function bindings(draft: WorkspaceGraphDraftSaveRequest['draft'], id: string) {
 
 function bindRelations(
   fresh: DvtSubstraitAuthoringSidecarV1,
-  confirmed: DvtSubstraitAuthoringSidecarV1
+  confirmed: DvtSubstraitAuthoringSidecarV1,
+  fieldKey: (key: string) => string
 ) {
   const ids = new Map(
     fresh.relations.map((r, i) => [r.relationId, confirmed.relations[i]?.relationId])
@@ -27,6 +28,9 @@ function bindRelations(
     relation.relationId = relationKey(relation.relationId);
     if (relation.authoringOwnerRelationId)
       relation.authoringOwnerRelationId = relationKey(relation.authoringOwnerRelationId);
+    for (const binding of relation.producerRef?.fields ?? []) {
+      binding.fieldId = fieldKey(binding.fieldId);
+    }
   }
   return relationKey;
 }
@@ -35,9 +39,9 @@ function bindFields(
   fresh: DvtSubstraitAuthoringSidecarV1,
   confirmed: DvtSubstraitAuthoringSidecarV1
 ) {
-  const relationKey = bindRelations(fresh, confirmed);
   const fields = new Map(fresh.fields.map((f, i) => [f.fieldId, confirmed.fields[i]?.fieldId]));
   const fieldKey = (key: string) => fields.get(key) ?? key;
+  const relationKey = bindRelations(fresh, confirmed, fieldKey);
   for (const field of fresh.fields) {
     field.fieldId = fieldKey(field.fieldId);
     field.relationId = relationKey(field.relationId);

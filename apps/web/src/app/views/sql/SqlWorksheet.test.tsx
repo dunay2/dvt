@@ -3,7 +3,17 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { fireEvent, within } from '@testing-library/dom';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { createTestQueryClient } from '../../../testing/reactQueryHarness';
+import { createMockSessionContextPort } from '../../../testing/runsPortDoubles';
+import {
+  buildSourceObject,
+  buildWarehouseSourceImportPort,
+} from '../../components/SourceImportWizard.testHarness';
+import { AppServicesProvider } from '../../services/AppServicesContext';
+import type { IWarehouseSourceImportPort } from '../../ports/workspace';
+import { SqlWorksheetSelectHelp } from './SqlWorksheetSelectHelp';
 import type { ApplicationLanguage } from '../../stores/applicationLanguageStore';
 import { SqlWorksheetToolbar, type SqlWorksheetToolbarProps } from './SqlWorksheetToolbar';
 import { resolveSqlWorksheetCopy } from './sqlWorksheetCopy';
@@ -24,6 +34,7 @@ afterEach(() => {
   act(() => root.unmount());
   container.remove();
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 function renderToolbar(
@@ -89,4 +100,62 @@ it('exposes Spanish connection, limit and execution controls without a Model sel
     fireEvent.click(button);
   });
   expect(run).toHaveBeenCalledOnce();
+});
+
+it.each([
+  { stop: 'exact relation', schema: 'raw', nextCursor: 'third', matches: 1 },
+  { stop: 'repeated cursor', schema: 'another', nextCursor: 'second', matches: 0 },
+])('follows the catalogue cursor and stops at $stop', async ({ schema, nextCursor, matches }) => {
+  vi.useFakeTimers();
+  const sessionContext = createMockSessionContextPort();
+  const listSourceObjectCatalog = vi
+    .fn<IWarehouseSourceImportPort['listSourceObjectCatalog']>()
+    .mockResolvedValueOnce({
+      kind: 'object-page',
+      objects: [buildSourceObject({ database: 'analytics', schema: 'other', table: 'orders' })],
+      truncated: true,
+      nextCursor: 'second',
+    })
+    .mockResolvedValueOnce({
+      kind: 'object-page',
+      objects: [buildSourceObject({ database: 'analytics', schema, table: 'orders' })],
+      truncated: true,
+      nextCursor,
+    });
+  const cache = createTestQueryClient();
+  const overrides = {
+    sessionContext,
+    warehouseSourceImport: buildWarehouseSourceImportPort({ listSourceObjectCatalog }),
+  };
+  act(() =>
+    root.render(
+      <QueryClientProvider client={cache}>
+        <AppServicesProvider overrides={overrides}>
+          <SqlWorksheetSelectHelp
+            scope={sessionContext.getWorkspaceScopeSnapshot()}
+            scopeKey="workspace"
+            connection={connections[0]!}
+            relation={{ schema: 'raw', name: 'orders', sql: '"raw"."orders"' }}
+            rejected={false}
+            copy={resolveSqlWorksheetCopy('en')}
+            onChoose={vi.fn()}
+          />
+        </AppServicesProvider>
+      </QueryClientProvider>
+    )
+  );
+  act(() => within(container).getByText('Complete SELECT').click());
+  for (let page = 0; page < 2; page++) {
+    await act(async () => {
+      await vi.runAllTimersAsync();
+    });
+  }
+  expect(within(container).queryAllByText('SELECT "order_id"')).toHaveLength(matches);
+  expect(listSourceObjectCatalog).toHaveBeenCalledTimes(2);
+  expect(listSourceObjectCatalog).toHaveBeenLastCalledWith('pg', {
+    kind: 'name-search',
+    name: 'orders',
+    limit: 50,
+    cursor: 'second',
+  });
 });

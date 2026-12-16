@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** Model placement survives editor lifetime without authoring or execution writes. */
-import React, { act, createRef } from 'react';
+import { act, createRef } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent } from '@testing-library/dom';
 import { jcsCanonicalize } from '@dvt/crypto';
