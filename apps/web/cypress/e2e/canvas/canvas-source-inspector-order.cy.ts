@@ -7,6 +7,7 @@ import {
   stubE2eJsonApi,
   waitForE2eApiCall,
 } from '../../support/e2eApiStub';
+import { revealWorkbenchCard } from '../../support/relationalWorkbench/navigation';
 import {
   E2E_PROJECT_WORKSPACE,
   stubShellBootstrapApis,
@@ -277,6 +278,7 @@ describe('Canvas Source Inspector ordering', () => {
     cy.get(zoomOut).click();
     cy.get(columns).should('have.attr', 'aria-expanded', 'false');
 
+    revealWorkbenchCard(columns, '[data-testid="canvas-viewport"] .react-flow__pane');
     cy.get(columns).should('be.visible').click().should('have.attr', 'aria-expanded', 'true');
     zoomToMaximum();
     cy.get(zoomOut).click();
