@@ -17,45 +17,6 @@ import {
 } from './worksheetCanvasModel.fixtures.js';
 
 describe('ProposeWorksheetCanvasModel', () => {
-  it('locates a reused CTE before resolving physical inputs', async () => {
-    const h = worksheetCanvasHarness();
-    const sql =
-      'WITH c AS (SELECT order_id FROM raw.orders) SELECT a.order_id FROM c a CROSS JOIN c b';
-    const result = await h.query.execute({ ...h.input, sql }, h.context);
-    expect(result).toMatchObject({
-      status: 'invalid',
-      diagnostics: [
-        {
-          code: 'unsupported_sql',
-          construct: 'cte_reference',
-          startOffset: sql.lastIndexOf('c b'),
-        },
-      ],
-    });
-    expect(h.save).not.toHaveBeenCalled();
-  });
-
-  it('keeps distinct aggregate aliases at the intermediate sorting input', async () => {
-    const h = worksheetCanvasHarness();
-    const sql =
-      'SELECT count(*) AS lineas, count(order_id) AS claves FROM raw.orders ORDER BY claves';
-    const result = await h.query.execute({ ...h.input, sql }, h.context);
-    if (result.status !== 'valid') throw new Error('Expected typed counts');
-    const node = result.draft.nodes.find((item) => item.id === h.input.modelId)!;
-    const doc = DvtTransformAuthoringAuthorityV1Schema.parse(
-      node.metadata?.transformAuthoring
-    ).semanticDocument;
-    const { index } = deriveSubstraitSchemas({
-      plan: decodeDvtSubstraitPlanV1(doc),
-      sidecar: doc.sidecar,
-    });
-    const group = [...index.relations.values()].find(
-      (item) => item.relation.relType.case === 'aggregate'
-    );
-    expect(group?.fields.map((field) => field.displayName)).toEqual(['lineas', 'claves']);
-    expect(new Set(group?.fields.map((field) => field.fieldId)).size).toBe(2);
-  });
-
   it('proposes a complete typed target and real source relations without persisting an intermediate graph', async () => {
     const h = worksheetCanvasHarness(),
       before = globalThis.structuredClone(h.record);
@@ -77,11 +38,6 @@ describe('ProposeWorksheetCanvasModel', () => {
     const source = resolveWorkspaceNodeInstances(result.draft.nodes).find(
       (node) => node.role === 'input'
     );
-    const sourcePosition =
-      result.draft.nodePositions[
-        result.draft.edges.find((edge) => edge.targetId === node.id)!.sourceId
-      ]!;
-    expect(result.draft.nodePositions[node.id]!.x - sourcePosition.x).toBeGreaterThanOrEqual(448);
     expect(source?.metadata?.columns).toEqual(
       h.physical.page.kind === 'object-page' ? h.physical.page.objects[0]!.columns : undefined
     );

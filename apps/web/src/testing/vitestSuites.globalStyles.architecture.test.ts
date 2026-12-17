@@ -32,7 +32,6 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-const focusCounts = { monaco: 17, shellSession: 23 } as const;
 const primaryCommands = WEB_VITEST_PRIMARY_SUITE_NAMES.map(
   (suite) => WEB_VITEST_CHANGED_SUITE_COMMANDS[suite]
 );
@@ -230,9 +229,7 @@ describe('global Web styles evidence routing', () => {
           .sort((left, right) => left.localeCompare(right)),
       }))
     );
-    const filesToRun = residual.flatMap((entry) => entry.filePaths);
-    expect(filesToRun).toHaveLength(focusCounts.monaco + focusCounts.shellSession);
-    expect(filesToRun).toContain('src/app/components/shell/workbenchLayout.test.ts');
+    expect(residual.flatMap((entry) => entry.filePaths)).toHaveLength(39);
     expect(plan.commands).toEqual(
       expect.arrayContaining([
         ...primaryCommands,
@@ -247,14 +244,14 @@ describe('global Web styles evidence routing', () => {
   it.each([
     {
       sources: ['src/app/views/code/codeViewCopy.ts'],
-      residual: [{ config: 'vitest.monaco.config.ts', files: focusCounts.monaco }],
+      residual: [{ config: 'vitest.monaco.config.ts', files: 17 }],
     },
     {
       sources: [
         'src/app/components/shell/appBuildMetadata.ts',
         'src/app/services/workspace/sourceObjectMetricEvidence.ts',
       ],
-      residual: [{ config: 'vitest.shell-session.config.ts', files: focusCounts.shellSession }],
+      residual: [{ config: 'vitest.shell-session.config.ts', files: 22 }],
     },
   ])(
     'absorbs only identical Presentation executions for $sources',

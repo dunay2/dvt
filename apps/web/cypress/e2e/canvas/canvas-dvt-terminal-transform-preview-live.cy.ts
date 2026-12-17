@@ -6,11 +6,7 @@
  * @consequence Unsupported output dispositions cannot expose Run or create an execution.
  * @version 1.0.0
  */
-import {
-  DVT_REJECTIONS,
-  KNOWN_STEP_KINDS,
-  DvtPostgresPublicationEvidenceSchema,
-} from '@dvt/contracts';
+import { DVT_REJECTIONS, KNOWN_STEP_KINDS } from '@dvt/contracts';
 import type { Interception, CyHttpMessages } from 'cypress/types/net-stubbing';
 
 import { APPLICATION_LANGUAGE_STORAGE_KEY } from '../../../src/app/stores/applicationLanguageStore';
@@ -101,7 +97,13 @@ type RunEventResponse = {
     LiveRunEventIdentity & {
       readonly eventType?: string;
       readonly payload?: {
-        readonly resultEvidence?: unknown;
+        readonly resultEvidence?: {
+          readonly evidenceType?: string;
+          readonly plan?: { readonly sha256?: string };
+          readonly target?: { readonly schema?: string; readonly relation?: string };
+          readonly publication?: { readonly token?: string; readonly outcome?: string };
+          readonly rowsWritten?: number;
+        };
       };
     }
   >;
@@ -174,25 +176,28 @@ function correctRejectedModelMaterialization(): void {
 }
 
 function assertPublicationStepEvidence(
-  evidence: unknown,
+  evidence: NonNullable<
+    NonNullable<RunEventResponse['items']>[number]['payload']
+  >['resultEvidence'],
   context: { previewSha: string; targetSchema: string; targetRelation: string }
 ): string {
   const { previewSha, targetSchema, targetRelation } = context;
   expect(evidence, 'completed step publication evidence').not.to.equal(undefined);
-  const publication = DvtPostgresPublicationEvidenceSchema.parse(evidence);
+  const publication = evidence!;
   expect(publication.evidenceType).to.equal('dvt-postgres-publication');
-  expect(publication.plan.sha256).to.equal(previewSha);
+  expect(publication.plan?.sha256).to.equal(previewSha);
   expect(publication.target).to.deep.include({
     schema: targetSchema,
     relation: targetRelation,
   });
-  const publicationToken = publication.publication.token;
+  const publicationToken = publication.publication?.token ?? '';
   expect(publicationToken).to.match(/^[a-f0-9]{64}$/);
-  expect(publication.publication.outcome).to.be.oneOf(['created', 'replaced', 'verified-existing']);
-  expect(publication.rowsInTarget).to.equal(3);
-  expect(publication.rowsWritten).to.equal(
-    publication.publication.outcome === 'verified-existing' ? 0 : 3
-  );
+  expect(publication.publication?.outcome).to.be.oneOf([
+    'created',
+    'replaced',
+    'verified-existing',
+  ]);
+  expect(publication.rowsWritten).to.equal(3);
   return publicationToken;
 }
 

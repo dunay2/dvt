@@ -444,28 +444,6 @@ the existing browser ownership registry. Its admission is checked against the
 actual transitive scenario imports by the shared fixture-closure contract. This
 adds no scenario, runtime, wildcard or alternate routing catalog.
 
-## Conversion, revision and comparison
-
-The worksheet prepares a proposal under the active Canvas authority. A failure
-before a context exists can identify an unsupported construct and its location,
-but cannot issue a context digest or authorize confirmation. Diagnostics for
-bound SQL omit offsets when the original text differs. The comparison operator,
-including null semantics, is never substituted. The worksheet can offer a dbt
-handoff only for an authorized file and a matching configuration digest.
-
-A committed worksheet proposal invalidates the existing scoped graph query.
-A clean mounted Canvas adopts the returned revision and its canonical snapshot
-together. Local authoring continues through compare-and-swap and explicit
-recovery. Inspector changes remain local until submitted or reset. New cards
-use free slots without shifting existing coordinates. A choice between valid
-terminal graphs keeps Preview gated until selection without creating a problem.
-
-The aggregate alias belongs to the intermediate field as well as the final
-output. Earlier duplicate names are disambiguated by direct lineage or ordinal.
-The imported SQL can be compared with the authorized model SQL while the
-original is available in the user's in-memory query cache. It never becomes a
-second persisted definition or an executable substitute.
-
 ## Required proof
 
 Contracts must reject forged context/provenance, unbounded SQL/rows and SQL in

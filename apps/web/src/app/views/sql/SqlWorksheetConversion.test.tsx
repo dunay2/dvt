@@ -135,10 +135,7 @@ it.each([baseFile, { ...document, contentSha256: '0'.repeat(64) }])(
     const { create, read } = await setup(file);
     await chooseDbt(read);
     await waitForReactQuery(
-      () =>
-        screen.queryByText(
-          'Choose an editable dbt project. If none are available, import one or request access.'
-        ) != null
+      () => screen.queryByText('Select a project with current dbt file authority.') != null
     );
     const submit = screen.getByRole('button', { name: 'Create dbt model' }) as HTMLButtonElement;
     expect(submit.disabled).toBe(true);

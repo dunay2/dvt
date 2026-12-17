@@ -165,6 +165,7 @@ export class StepTypeRegistry implements IStepTypeRegistry {
   }
 }
 
+export const DBT_SEED = KNOWN_STEP_KINDS.DBT_SEED;
 export const DBT_MODEL = KNOWN_STEP_KINDS.DBT_MODEL;
 export const DBT_TEST = KNOWN_STEP_KINDS.DBT_TEST;
 export const DBT_SNAPSHOT = KNOWN_STEP_KINDS.DBT_SNAPSHOT;

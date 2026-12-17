@@ -156,8 +156,6 @@ export interface DvtPostgresPublicationEvidence {
     outcome: 'created' | 'replaced' | 'verified-existing';
   };
   rowsWritten: number;
-  /** Absent on receipts issued before verification and writes were counted separately. */
-  rowsInTarget?: number | undefined;
   providerQueryId?: NonBlankString | undefined;
   startedAt: IsoUtcString;
   completedAt: IsoUtcString;

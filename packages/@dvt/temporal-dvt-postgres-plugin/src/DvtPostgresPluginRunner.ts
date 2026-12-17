@@ -106,7 +106,6 @@ export class DvtPostgresPluginRunner implements DvtPostgresPluginRunnerPort {
           outcome: published.publicationOutcome,
         },
         rowsWritten: published.rowsWritten,
-        rowsInTarget: published.rowsInTarget,
         startedAt: startedAt.toISOString(),
         completedAt: completedAt.toISOString(),
         durationMs: Math.max(0, completedAt.getTime() - startedAt.getTime()),

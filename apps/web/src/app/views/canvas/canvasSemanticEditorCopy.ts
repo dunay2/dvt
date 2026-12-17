@@ -291,7 +291,7 @@ const es: typeof en = {
   nextOperation: 'Siguiente operación',
   expressionTree: 'Árbol',
   properties: 'Propiedades',
-  output: 'Salida',
+  output: 'Output',
   addOutputField: 'Añadir campo',
   removeOutputField: 'Quitar campo',
   sourceOutputUnavailable:

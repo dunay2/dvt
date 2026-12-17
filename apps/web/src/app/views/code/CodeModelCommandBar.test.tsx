@@ -8,7 +8,7 @@ import type { FileContent } from '../../ports/workspace';
 import { DEFAULT_USER_PERMISSIONS, useAuthorizationStore } from '../../stores/authorizationStore';
 import { useUiLayoutStore } from '../../stores/uiLayoutStore';
 import type { RunStartReceipt } from '../../ports/runs';
-import { executableContextFixture } from './codeWorkspaceFileContext.test-support';
+import { executableContextFixture, seedFileFixture } from './codeWorkspaceFileContext.test-support';
 import { acceptedPlan, createCodeModelCommandsHarness } from './CodeModelCommands.test-support';
 
 describe('Code model compilation and materialization', () => {
@@ -173,5 +173,35 @@ describe('Code model compilation and materialization', () => {
     expect(useUiLayoutStore.getState().bottomDrawerVisible).toBe(false);
     expect(h.feedback.success).not.toHaveBeenCalled();
     expect(h.ui.container.querySelector('a')).toBeNull();
+  });
+});
+
+describe('CSV file execution', () => {
+  const h = createCodeModelCommandsHarness();
+  beforeEach(h.reset);
+  afterEach(h.cleanup);
+
+  function openCsv(): void {
+    h.fixture = seedFileFixture();
+    h.serverFile = h.fixture.file;
+  }
+  it('prepares just the selected CSV and starts its accepted run only on request', async () => {
+    openCsv();
+    h.ui = await withTestQueryClient(h.render());
+    expect(h.button('execute')?.textContent).toBe('Load CSV');
+    expect(h.button('execute').disabled).toBe(true);
+    await h.click('compile');
+    expect(h.preview.mock.calls[0]?.[0]).toMatchObject({
+      selection: { mode: 'explicit', nodeIds: ['seed.demo.customers'] },
+    });
+    expect(h.startRun).not.toHaveBeenCalled();
+    await h.click('execute');
+    expect(h.startRun).toHaveBeenCalledOnce();
+  });
+  it('offers no load for an unrelated CSV', async () => {
+    openCsv();
+    h.fixture = { ...h.fixture, file: { ...h.fixture.file, path: 'other/seeds/customers.csv' } };
+    h.ui = await withTestQueryClient(h.render());
+    expect(h.button('compile')).toBeNull();
   });
 });

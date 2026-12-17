@@ -20,7 +20,6 @@ describe('Explicit Sink activity and publication', () => {
       targetSchema: 'analytics',
       targetRelation: 'explicit_sink',
       rowsWritten: 3,
-      rowsInTarget: 3,
       publicationToken: SHA.publication,
       predecessorToken: SHA.predecessor,
       publicationOutcome: 'created' as const,
@@ -55,7 +54,6 @@ describe('Explicit Sink activity and publication', () => {
         target: { schema: 'analytics', relation: 'explicit_sink' },
         workloadSha256: sha256HexUtf8(jcsCanonicalize(workload)),
         rowsWritten: 3,
-        rowsInTarget: 3,
       },
     });
   });

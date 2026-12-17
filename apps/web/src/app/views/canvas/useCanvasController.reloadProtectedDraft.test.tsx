@@ -29,21 +29,6 @@ describe('useCanvasController protected draft reload', () => {
     harness.cleanup();
   });
 
-  it('adopts a refreshed worksheet conversion with both endpoints without a manual reload', async () => {
-    setHarnessRemoteDraftRecord(
-      harness,
-      buildSourceTransformDraftRecord({ revision: 'rev-confirmed' })
-    );
-    await harness.renderProbe();
-    expect(harness.getLatestResult()?.nodesWithImpact.map((node) => node.id)).toEqual([
-      'node_1',
-      'node_3',
-    ]);
-    expect(harness.getLatestResult()?.edges).toEqual([
-      expect.objectContaining({ source: 'node_1', target: 'node_3' }),
-    ]);
-  });
-
   it('reloads from the typed authoring port instead of bypassing through injected graph-draft cache state', async () => {
     harness.cleanup();
     harness = await createTransformationAuthoringHarness();

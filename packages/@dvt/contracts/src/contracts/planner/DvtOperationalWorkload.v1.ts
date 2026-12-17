@@ -29,7 +29,6 @@ import {
   DvtOperationalRunOutputSchema,
   addDvtPostgresWorkloadProfileIssues,
 } from './postgres/DvtPostgresWorkloadConstraints.js';
-import { KNOWN_STEP_KINDS } from './StepKindRegistry.v1.js';
 
 export {
   DVT_POSTGRES_JOIN_PROFILE_ID,
@@ -150,21 +149,3 @@ export const DvtOperationalWorkloadContractV1 = {
 export type DvtOperationalWorkloadV1 = z.infer<typeof DvtOperationalWorkloadV1Schema>;
 export type DvtOperationalPreviewWorkloadV1 = z.infer<typeof DvtOperationalPreviewWorkloadV1Schema>;
 export type DvtOperationalRunWorkloadV1 = z.infer<typeof DvtOperationalRunWorkloadV1Schema>;
-
-/** Only an admitted run in the current scope can contribute a reference to StepStarted. */
-export function resolveStepStartedPayload(
-  step: { readonly kind: string; readonly stepTypeConfig?: unknown },
-  scope: DvtOperationalRunWorkloadV1['scope']
-): { stepArtifactRef: DvtOperationalRunWorkloadV1['targetProjection']['artifact'] } | undefined {
-  if (step.kind !== KNOWN_STEP_KINDS.DVT_POSTGRES_OPERATIONAL_WORKLOAD) return undefined;
-  const parsed = DvtOperationalRunWorkloadV1Schema.safeParse(step.stepTypeConfig);
-  if (!parsed.success) return undefined;
-  const { tenantId, projectId, environmentId } = parsed.data.scope;
-  if (
-    tenantId !== scope.tenantId ||
-    projectId !== scope.projectId ||
-    environmentId !== scope.environmentId
-  )
-    return undefined;
-  return { stepArtifactRef: parsed.data.targetProjection.artifact };
-}

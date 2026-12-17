@@ -2,10 +2,7 @@
  * Owned concern: map raw API snapshot records into presentation DTOs and
  * project snapshot data into summary items for the runs list.
  */
-import {
-  CanvasAuthoringAuthorityBindingSchema,
-  readDvtPostgresPublicationEvidence,
-} from '@dvt/contracts';
+import { CanvasAuthoringAuthorityBindingSchema } from '@dvt/contracts';
 import { z } from 'zod';
 import type { RunSnapshot, RunSummaryItem } from '../../ports/runs';
 
@@ -24,6 +21,7 @@ import {
   parseRunProvenance,
   parseSnapshotStaleness,
 } from './runsApiDecoders';
+import { parseDvtPostgresPublicationEvidence } from './dvtPostgresPublicationDecoder';
 
 const modelSelectionSchema = z
   .object({
@@ -142,7 +140,7 @@ function projectRunSnapshotEvidence(candidate: Record<string, unknown>) {
   const failedStepId = asString(candidate.failedStepId);
   const errorReason = asString(candidate.errorReason);
   const materialization = parseMaterializationEvidence(candidate.materialization);
-  const publication = readDvtPostgresPublicationEvidence(candidate.publication);
+  const publication = parseDvtPostgresPublicationEvidence(candidate.publication);
   const selection = modelSelectionSchema.safeParse(candidate.modelSelection);
   return {
     ...(currentStepId ? { currentStepId } : {}),

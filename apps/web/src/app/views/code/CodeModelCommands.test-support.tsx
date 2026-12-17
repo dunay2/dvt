@@ -18,6 +18,8 @@ import { CodeModelCommands } from './CodeModelCommands';
 import { executableContextFixture } from './codeWorkspaceFileContext.test-support';
 
 export function acceptedPlan(input: PlanPreviewInput): PlanPreviewOutcome {
+  if (input.selection.mode !== 'explicit') throw new Error('Expected explicit Code selection');
+  const id = input.selection.nodeIds[0]!;
   const planRef = makePlanRef({ planId: 'code-plan' });
   return {
     kind: 'accepted',
@@ -31,10 +33,10 @@ export function acceptedPlan(input: PlanPreviewInput): PlanPreviewOutcome {
       capabilities: [],
       steps: [
         {
-          id: 'model.demo.ventas',
-          type: 'DBT_MODEL',
-          name: 'ventas',
-          nodes: ['model.demo.ventas'],
+          id,
+          type: id.startsWith('seed.') ? 'DBT_SEED' : 'DBT_MODEL',
+          name: id.split('.').at(-1)!,
+          nodes: [id],
           policies: {},
         },
       ],

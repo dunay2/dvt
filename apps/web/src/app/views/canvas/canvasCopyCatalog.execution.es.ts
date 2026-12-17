@@ -9,11 +9,11 @@ export const canvasViewExecutionCopyEs = {
     'La previsualización se detuvo porque este Canvas no tiene autoridad graph-draft exclusiva. Abre el proyecto con autoridad de ficheros o resuelve el conflicto de autoridad del Canvas.',
   planGraphDbtCompilationFailedMessage:
     'La previsualización se detuvo porque la compilación nativa de DBT no validó los modelos generados. Revisa el SQL del modelo y la configuración del destino.',
-  previewChooseOutputMessage: 'Elige el resultado que quieres ejecutar',
   previewProvenanceTransformPathRequiredMessage:
     'Para ver la vista previa de este Canvas, selecciona un único modelo final o su salida y comprueba que sus fuentes estén conectadas.',
-  runNoPlanMessage: 'Prepara una vista previa antes de ejecutar.',
-  runPreviewStaleMessage: 'El lienzo ha cambiado. Prepara otra vista previa antes de ejecutar.',
+  runNoPlanMessage: 'No hay un Execution Preview disponible: previsualiza la ejecucion antes.',
+  runPreviewStaleMessage:
+    'Execution Preview esta obsoleto. Previsualiza la ejecucion otra vez antes de arrancar.',
   runPlanRefUnavailableMessage:
     'La referencia del Execution Preview no esta disponible para este modo',
   runPersistedPreviewRequiredMessage:
@@ -127,7 +127,7 @@ export const canvasViewExecutionCopyEs = {
   planPreviewDecisionOutsideClosureReason: 'Fuera del cierre de ejecución seleccionado.',
   planPreviewDecisionBoundedSelectionReason:
     'El alcance de ejecución seleccionado incluye solo una parte del grafo.',
-  runStartedMessage: 'Ejecución iniciada',
+  runStartedMessage: 'Run arrancado',
   runStartingMessage: 'Iniciando ejecución…',
   runReceiptUnavailableMessage:
     'No llegó el recibo. Recupera esta solicitud para encontrar su ejecución.',

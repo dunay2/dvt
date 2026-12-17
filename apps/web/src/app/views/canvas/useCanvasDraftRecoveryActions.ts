@@ -18,7 +18,7 @@ type UseCanvasDraftRecoveryActionsArgs = {
   ) => void;
 };
 
-export function buildCanonicalSnapshotFromDraftState(
+function buildCanonicalSnapshotFromDraftState(
   remoteDraftState: CanvasAuthoringDraftReadModel
 ): CanvasDraftLifecycleCanonicalSnapshot {
   if (remoteDraftState.semanticGraph != null) {

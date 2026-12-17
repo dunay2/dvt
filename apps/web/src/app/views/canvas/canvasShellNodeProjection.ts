@@ -80,7 +80,7 @@ export function projectCanvasShellNodes(
       if (runSnapshot?.durationMs != null) projectedData.durationMs = runSnapshot.durationMs;
     }
     if (sinkEvidence != null) {
-      projectedData.rows = sinkEvidence.rowsInTarget;
+      projectedData.rows = sinkEvidence.rowsWritten;
       projectedData.durationMs = sinkEvidence.durationMs;
       projectedData.lastRunAt = sinkEvidence.completedAt;
       projectedData.runStatusByNodeId = new Map(data.runStatusByNodeId).set(

@@ -65,13 +65,11 @@ describeIfPg('PostgresDvtStableTablePublisher integration', () => {
       await expect(capability.publish(first)).resolves.toMatchObject({
         publicationOutcome: 'created',
         rowsWritten: 2,
-        rowsInTarget: 2,
       });
       const originalOid = await readOid(client, relation);
 
       await expect(capability.publish(second)).resolves.toMatchObject({
         publicationOutcome: 'replaced',
-        rowsInTarget: 1,
         predecessorToken: first.publicationToken,
         rowsWritten: 1,
       });
@@ -92,8 +90,7 @@ describeIfPg('PostgresDvtStableTablePublisher integration', () => {
       await capability.publish(attempt);
       await expect(capability.publish({ ...attempt, sql: rowsSql([99]) })).resolves.toMatchObject({
         publicationOutcome: 'verified-existing',
-        rowsWritten: 0,
-        rowsInTarget: 1,
+        rowsWritten: 1,
       });
       expect(await readIds(client, relation)).toEqual(['1']);
     } finally {

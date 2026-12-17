@@ -23,7 +23,6 @@ import {
   buildWorksheetCanvasProposal,
   buildWorksheetCanvasLiteralProposal,
 } from './worksheetCanvasModel.test-fixtures';
-import { queryKeys } from '../../queries/queryKeys';
 import { WorksheetCanvasModelForm } from './WorksheetCanvasModelForm';
 
 let container: HTMLDivElement, root: Root;
@@ -41,7 +40,6 @@ afterEach(() => {
 });
 
 type FormFixture = {
-  cache: QueryClient;
   props: SqlWorksheetConversionProps;
   propose: Mock<IWorksheetCanvasModelQueryPort['propose']>;
   saveGraphDraft: Mock<IWorkspaceGraphDraftAuthoringPort['saveGraphDraft']>;
@@ -126,7 +124,6 @@ function fixture(): FormFixture {
     );
   render();
   return {
-    cache,
     props,
     propose,
     saveGraphDraft,
@@ -196,11 +193,6 @@ describe('WorksheetCanvasModelForm', () => {
     expect(saved.draft.nodes).toHaveLength(1);
     expect(saved.draft.edges).toEqual([]);
     expect(saved.draft.nodes[0]?.metadata?.connectionRef).toEqual(displayed.connectionRef);
-    const keys = queryKeys.workspace.forLayout('tenant::project::dev');
-    expect(
-      h.cache.getQueryData(keys.importedModelSql(displayed.canvasId, displayed.modelId))
-    ).toEqual('SELECT 1 AS comprobacion_editor_sql');
-    expect(h.cache.getQueryData(keys.importedModelSql('other', displayed.modelId))).toBeUndefined();
     expect(saved.expectedRevision).toBe('r1');
     expect(h.propose.mock.calls[1]?.[0].verifyContextSha256).toBe(displayed.contextSha256);
     expect(within(container).getByRole('status').textContent).toContain('Created Canvas Model');

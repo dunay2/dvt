@@ -222,7 +222,7 @@ function projectRunSnapshotFields({
         : copy.scopeUnavailable,
     },
     {
-      label: copy.runFinishedLabel,
+      label: copy.completedLabel,
       value: snapshot.completedAt
         ? new Date(snapshot.completedAt).toLocaleString(locale)
         : undefined,
