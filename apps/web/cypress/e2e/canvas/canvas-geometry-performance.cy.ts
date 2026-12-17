@@ -13,7 +13,7 @@ import {
   dragCanvasNodeOntoNode,
   openNodeWorkbenchSection,
 } from '../../support/canvasGraphAuthoring';
-import { revealCanvasElement, revealCanvasSourceCard } from '../../support/canvasNodeInteraction';
+import { revealCanvasSourceCard } from '../../support/canvasNodeInteraction';
 import {
   getE2eApiCalls,
   installE2eApiFetchStub,
@@ -22,6 +22,7 @@ import {
 } from '../../support/e2eApiStub';
 import { leaveOverview } from '../../support/relationalWorkbench/columns';
 import { revisitWorkbenchCanvas } from '../../support/relationalWorkbench/navigation';
+import { revealCanvasElement } from '../../support/relationalWorkbench/pointer';
 import {
   E2E_PROJECT_WORKSPACE,
   stubShellBootstrapApis,

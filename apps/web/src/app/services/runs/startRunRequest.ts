@@ -1,6 +1,4 @@
-/** Keep pending StartRun request identities across navigation and reloads in the same tab. */
-import { jcsCanonicalize, sha256HexUtf8 } from '@dvt/crypto';
-
+/** Submit StartRun to the protected API and interpret its receipt. */
 import {
   RunStartReceiptUnavailableError,
   type RunStartReceipt,
@@ -12,7 +10,7 @@ import {
   normalizeProtectedRuntimeRejection,
   normalizeStartRunExpiration,
 } from '../api/protectedRuntimeRejection';
-import { createBrowserIdempotencyKey } from '../idempotency/createBrowserIdempotencyKey';
+import { retainStartRunRequestKey } from './startRunRequestKey';
 
 type StartRunApiRequest = StartRunInput['workspaceScope'] &
   Pick<StartRunInput, 'selection' | 'planRef'>;
@@ -23,23 +21,15 @@ export async function postStartRun(
 ): Promise<RunStartReceipt> {
   const { tenantId, projectId, environmentId, targetAdapter } = workspaceScope;
   const request = { tenantId, projectId, environmentId, targetAdapter, selection, planRef };
-  const fingerprint = sha256HexUtf8(jcsCanonicalize(request));
-  const storageKey = `dvt:start-run:v1:${fingerprint}`;
-  const storage = globalThis.sessionStorage;
-  const key = storage.getItem(storageKey) ?? createBrowserIdempotencyKey('start-run');
-  storage.setItem(storageKey, key);
-
-  const releaseKey = () => {
-    if (storage.getItem(storageKey) === key) storage.removeItem(storageKey);
-  };
+  const { key, release } = retainStartRunRequestKey(request);
   try {
     const receipt = parseRunStartReceipt(await sendStartRun(apiClient, request, key));
-    releaseKey();
+    release();
     return receipt;
   } catch (error) {
     const expiration = normalizeStartRunExpiration(error);
     if (expiration === null) throw error;
-    releaseKey();
+    release();
     throw expiration;
   }
 }

@@ -42,8 +42,11 @@ HTTP 409 with reason `start_run_intent_expired`. Every replay is subject to
 current authorization. The receipt probe reads both relations in the authorized
 tenant's PostgreSQL transaction context under the existing row-level policies.
 
-Web retains the pending key for an exact request in tab session storage. An
-accepted receipt or explicit expiration response clears that key. Ambiguous
+Web retains the pending key for the authenticated principal's type and ID
+and the exact request in tab session storage. The existing session projection
+supplies the principal. A different principal in the same tab receives a
+separate key and the original principal can still recover their pending attempt.
+An accepted receipt or explicit expiration response clears that key. Ambiguous
 responses keep the key and permit the user to retry the same plan. After a
 receipt or expiration, the next intentional execution uses a fresh key.
 Expiration never triggers automatic submission. Clients that omit the optional
@@ -76,3 +79,5 @@ submits twice with different intent keys. Check that replays keep the key for
 an active intent and release it after a terminal expiration. Check that a
 bound expiration never launches another attempt and that a persisted Run takes
 precedence over historical intent rows.
+Prove that a different principal in the same tab cannot reuse the original
+request key and that returning to the original principal preserves the retry.

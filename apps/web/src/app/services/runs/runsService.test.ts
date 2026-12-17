@@ -4,6 +4,7 @@ import { parseExecutionSelection } from '@dvt/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { StartRunInput } from '../../ports/runs';
+import { useAuthorizationStore } from '../../stores/authorizationStore';
 import { useSessionStore } from '../../stores/sessionStore';
 import { makePlanRef } from '../../testing/contractTestUtils';
 import { createMockRunsService } from '../../../testing/runsPortDoubles';
@@ -84,6 +85,7 @@ describe('runsService runtime contract', () => {
   beforeEach(() => {
     localStorage.clear();
     sessionStorage.clear();
+    useAuthorizationStore.setState({ principalId: 'operator-1', principalType: 'user' });
     useSessionStore.setState({
       tenantId: 'tenant-1',
       projectId: 'project-1',
