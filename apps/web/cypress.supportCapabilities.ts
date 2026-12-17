@@ -21,6 +21,10 @@ const PROJECT_MANAGEMENT_CONSUMER = {
   controlledSpecs: ['apps/web/cypress/e2e/shell/project-onboarding.cy.ts'],
 } as const;
 
+const WORKBENCH_SLOTS = {
+  controlledSpecs: ['apps/web/cypress/e2e/shell/route-workbench-slots.cy.ts'],
+} as const;
+
 const CANVAS_PORT_CONSUMERS = {
   controlledSpecs: [
     'apps/web/cypress/e2e/canvas/canvas-node-ports.cy.ts',
@@ -184,6 +188,19 @@ export const SUPPORT_CAPABILITIES: Readonly<Record<string, BrowserCoverage>> = {
   },
   'apps/web/cypress/support/apiAcknowledgement.ts': CAPABILITIES,
   'apps/web/cypress/support/e2eApiStub.ts': CAPABILITIES,
+  'apps/web/cypress/support/firstModelSourceImport.ts': {
+    controlledSpecs: [
+      'apps/web/cypress/e2e/canvas/canvas-connection-provenance.cy.ts',
+      'apps/web/cypress/e2e/canvas/canvas-model-session.cy.ts',
+      'apps/web/cypress/e2e/shell/shell-layout-contract.cy.ts',
+    ],
+  },
+  'apps/web/cypress/support/shellWorkbench/canvasSelectionLog.ts': {
+    controlledSpecs: ['apps/web/cypress/e2e/shell/shell-layout-contract.cy.ts'],
+  },
+  'apps/web/cypress/support/shellWorkbench/documentTabs.ts': WORKBENCH_SLOTS,
+  'apps/web/cypress/support/shellWorkbench/modelPanels.ts': WORKBENCH_SLOTS,
+  'apps/web/cypress/support/startRunReceiptReplay.ts': ['available'],
   'apps/web/cypress/support/nativeKeyboard.ts': ['controlled', 'available'],
   'apps/web/cypress/support/shellWorkbench/browserEmulation.ts': ['controlled'],
   'apps/web/cypress/support/shellWorkbench/projectCodeReadback.ts': ['controlled'],

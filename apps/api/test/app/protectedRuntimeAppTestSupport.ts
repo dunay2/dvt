@@ -7,6 +7,7 @@ import { EmbeddedProjectOnboardingRepository } from '../../src/infrastructure/au
 import { PostgresCanvasAuthoringAuthorityStore } from '../../src/infrastructure/canvasAuthoringAuthority/PostgresCanvasAuthoringAuthorityStore.js';
 import { PostgresDbtProjectImportProcessStore } from '../../src/infrastructure/dbt/PostgresDbtProjectImportProcessStore.js';
 import { PostgresProjectGitHubBindingStore } from '../../src/infrastructure/projectGitHub/PostgresProjectGitHubBindingStore.js';
+import { PostgresStartRunRequestIdentityStore } from '../../src/infrastructure/startRun/PostgresStartRunRequestIdentityStore.js';
 import { PostgresWorkspaceGraphDraftStore } from '../../src/infrastructure/workspaceGraphDraft/PostgresWorkspaceGraphDraftStore.js';
 import { EmbeddedWorkspacePluginCatalogRepository } from '../../src/infrastructure/workspacePlugins/EmbeddedWorkspacePluginCatalogRepository.js';
 
@@ -35,6 +36,7 @@ type ProtectedRuntimeMigrationCalls = Record<
   | 'planStore'
   | 'stateStore'
   | 'intentStore'
+  | 'requestIdentity'
   | 'workspaceGraphDraftStore'
   | 'canvasAuthoringAuthorityStore'
   | 'dbtProjectImportProcessStore',
@@ -56,6 +58,7 @@ function patchProtectedRuntimeMigrations(): ProtectedRuntimeMigrationCalls {
     workspacePluginCatalog: captureMigration(EmbeddedWorkspacePluginCatalogRepository.prototype),
     planStore: captureMigration(PostgresPlanStore.prototype),
     stateStore: captureMigration(PostgresStateStoreAdapter.prototype),
+    requestIdentity: captureMigration(PostgresStartRunRequestIdentityStore.prototype),
     intentStore: captureMigration(PostgresStartRunIntentStore.prototype),
     workspaceGraphDraftStore: captureMigration(PostgresWorkspaceGraphDraftStore.prototype),
     canvasAuthoringAuthorityStore: captureMigration(

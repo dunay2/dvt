@@ -103,6 +103,7 @@ const en = {
     query_timeout: 'The SQL query timed out.',
     undefined_table:
       'PostgreSQL cannot find a table or alias. Check the schema in FROM or JOIN and the query aliases.',
+    undefined_column: 'Unknown column. Check its name and table alias.',
     query_failed: 'PostgreSQL could not execute the query.',
   } satisfies Record<WorkspaceSqlFailure['code'], string>,
   relationNeedsSelect: 'Add a SELECT to query this relation.',
@@ -218,6 +219,7 @@ const es: SqlWorksheetCopy = {
     query_timeout: 'La consulta ha superado el tiempo máximo de ejecución.',
     undefined_table:
       'PostgreSQL no encuentra una tabla o un alias. Revisa el esquema en FROM o JOIN y los alias de la consulta.',
+    undefined_column: 'Columna desconocida. Revisa el nombre y el alias de la tabla.',
     query_failed: 'PostgreSQL no ha podido ejecutar la consulta.',
   },
   relationNeedsSelect: 'Añade un SELECT para consultar esta relación.',

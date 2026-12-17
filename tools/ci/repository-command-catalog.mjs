@@ -159,7 +159,7 @@ const SCRIPT_FILE_RULES = [
     'docs-governance',
   ],
   [
-    /^scripts\/lib\/feature-mechanization-(db-reader|git-diff|manifest|surface-matcher)\.cjs$/u,
+    /^scripts\/lib\/feature-mechanization-(db-reader|git-diff|manifest|release-stage|surface-matcher)\.cjs$/u,
     'docs-governance',
   ],
   [/^scripts\/lib\/component-source-responsibilities\.cjs$/u, 'docs-governance'],
