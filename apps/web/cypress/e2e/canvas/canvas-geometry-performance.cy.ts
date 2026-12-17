@@ -13,7 +13,7 @@ import {
   dragCanvasNodeOntoNode,
   openNodeWorkbenchSection,
 } from '../../support/canvasGraphAuthoring';
-import { revealCanvasSourceCard } from '../../support/canvasNodeInteraction';
+import { revealCanvasElement, revealCanvasSourceCard } from '../../support/canvasNodeInteraction';
 import {
   getE2eApiCalls,
   installE2eApiFetchStub,
@@ -21,10 +21,7 @@ import {
   waitForE2eApiCall,
 } from '../../support/e2eApiStub';
 import { leaveOverview } from '../../support/relationalWorkbench/columns';
-import {
-  revisitWorkbenchCanvas,
-  revealWorkbenchCard,
-} from '../../support/relationalWorkbench/navigation';
+import { revisitWorkbenchCanvas } from '../../support/relationalWorkbench/navigation';
 import {
   E2E_PROJECT_WORKSPACE,
   stubShellBootstrapApis,
@@ -81,10 +78,14 @@ function canvasNode(nodeId: string): Cypress.Chainable<JQuery<HTMLElement>> {
   return cy.get(`.react-flow__node[data-id="${nodeId}"]`);
 }
 
+function revealCanvasNodeTitle(nodeId: string): Cypress.Chainable<JQuery<HTMLElement>> {
+  return revealCanvasElement(
+    `.react-flow__node[data-id="${CSS.escape(nodeId)}"] [data-slot="graph-node-card-title"]`
+  );
+}
+
 function selectCanvasNode(nodeId: string): void {
-  const title = `.react-flow__node[data-id="${nodeId}"] [data-slot="graph-node-card-title"]`;
-  revealWorkbenchCard(title, '[data-testid="canvas-viewport"] .react-flow__pane');
-  cy.get(title).click();
+  revealCanvasNodeTitle(nodeId).click();
   canvasNode(nodeId).should('have.class', 'selected');
 }
 
@@ -184,14 +185,12 @@ describe('Canvas geometry performance', () => {
             positionAfterDrag = readPersistedNodePosition(window, 'model-orders');
           });
         canvasNode('model-orders').should('have.class', 'selected');
-        const title =
-          '.react-flow__node[data-id="model-orders"] [data-slot="graph-node-card-title"]';
-        revealWorkbenchCard(title, '[data-testid="canvas-viewport"] .react-flow__pane');
+        revealCanvasNodeTitle('model-orders');
         canvasNode('model-orders')
           .contains('[data-slot="graph-node-column-row"]', 'customer')
           .should('be.visible');
 
-        cy.get(title).rightclick();
+        canvasNode('model-orders').find('[data-slot="graph-node-card-title"]').rightclick();
         cy.contains('[data-slot="canvas-node-context-menu-item"]', 'Properties').click();
         openNodeWorkbenchSection('columns');
         cy.get('[data-slot="canvas-node-workbench-tab-columns"]').should(
