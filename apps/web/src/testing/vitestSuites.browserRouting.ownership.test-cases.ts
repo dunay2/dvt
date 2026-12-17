@@ -35,6 +35,7 @@ export function registerBrowserRoutingOwnership(): void {
         ['controlled', 'apps/web/cypress/e2e/canvas/canvas-model-composition.cy.ts'],
         ['controlled', 'apps/web/cypress/e2e/canvas/canvas-model-output-toggle.cy.ts'],
         ['controlled', 'apps/web/cypress/e2e/canvas/canvas-model-sql-authoring.cy.ts'],
+        ['controlled', 'apps/web/cypress/e2e/canvas/canvas-project-snapshot-roundtrip.cy.ts'],
         ['available', 'apps/web/cypress/e2e/canvas/canvas-relational-workbench-cross.cy.ts'],
         ['available', 'apps/web/cypress/e2e/canvas/canvas-relational-workbench-output-code.cy.ts'],
         [
