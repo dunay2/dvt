@@ -311,6 +311,12 @@ unconfirmed for application-resource cleanup. This boundary is exercised with
 the actual CLI completion block and a real held module child, not only with a
 deferred JavaScript promise.
 
+On Windows, native Cypress runs up to eight admitted specs per invocation to
+bound memory growth. Each invocation must return fully passing evidence for
+its exact set before the next starts. All batches share the same preview or
+LIVE provider lease and the original deadline. Hosted and manual Docker
+execution keep their existing batch sizes.
+
 Each completed step reports its identity, elapsed duration, exit/signal and
 outcome. Timeout, cancellation, spawn errors and cleanup failures stop the plan;
 a later zero exit during cleanup cannot change an interrupted step to success.
