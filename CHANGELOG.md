@@ -13,7 +13,7 @@
 
 ### Dependencies
 
-* Update the Temporal SDK to 1.27.0, Sonner to 2.0.8, Vitest to 5.1.2 and Node declarations to 26.6.11. Refresh the lint toolchain and the pinned setup-node, CodeQL and Release Please actions.
+* Update the Temporal SDK to 1.27.0, Sonner to 2.0.8, Vitest to 5.1.2 and Node declarations to 26.6.11. Refresh the lint toolchain and pin setup-node 7.2.0, CodeQL 4.39.7 and Release Please 5.0.3.
 
 ## What's Changed
 * fix(web): Keep Explorer model selection in the foreground editor by @dunay2 in https://github.com/dunay2/dvt/pull/3990
