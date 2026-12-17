@@ -2,6 +2,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  partitionCypressProofSpecs,
   validateCypressProofResult,
   validateCypressProofSpecs,
 } from '../../scripts/run-selected-closure-cypress.cjs';
@@ -52,14 +53,16 @@ async function readCypressProofOptions(cypress, args) {
   return { options, specs };
 }
 
-export async function readNativeCypressProofPlan(cypress, args) {
+export async function readNativeCypressProofPlan(cypress, args, platform) {
   const plan = await Promise.all(
     nativeCypressArguments(args).map((batch) => readCypressProofOptions(cypress, batch))
   );
   const allSpecs = plan.flatMap(({ specs }) => specs);
   if (new Set(allSpecs).size !== allSpecs.length)
     throw new Error('A native Cypress spec may appear in only one batch.');
-  return plan;
+  return plan.flatMap(({ options, specs }) =>
+    partitionCypressProofSpecs(specs, platform).map((batch) => ({ options, specs: batch }))
+  );
 }
 
 export async function awaitWithSignal(operation, signal) {
@@ -108,20 +111,16 @@ export async function runCypressProof(cypress, options, specs, signal) {
   }
 }
 
-export function runNativeCypressProofPlan(cypress, plan, webDir, signal) {
+export async function runNativeCypressProofPlan(cypress, plan, webDir, signal) {
   const evidence = [];
-  let pending = Promise.resolve();
   for (const proof of plan) {
-    pending = pending.then(async () => {
-      signal.throwIfAborted();
-      const options = {
-        ...proof.options,
-        project: webDir,
-        configFile: path.join(webDir, 'cypress.config.ts'),
-        spec: proof.specs.map((spec) => path.resolve(webDir, spec)).join(','),
-      };
-      evidence.push(await runCypressProof(cypress, options, proof.specs, signal));
-    });
+    const options = {
+      ...proof.options,
+      project: webDir,
+      configFile: path.join(webDir, 'cypress.config.ts'),
+      spec: proof.specs.map((spec) => path.resolve(webDir, spec)).join(','),
+    };
+    evidence.push(await runCypressProof(cypress, options, proof.specs, signal));
   }
-  return pending.then(() => evidence);
+  return evidence;
 }

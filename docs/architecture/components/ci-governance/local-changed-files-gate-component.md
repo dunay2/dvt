@@ -157,6 +157,13 @@ catalogs, router/runtime/toolchain inputs and unknown companions retain the
 existing root vetoes. This boundary adds no fixture dependency resolver, second
 catalog, command alias or receipt policy.
 
+After admission, native Cypress on Windows runs at most eight specs per browser
+invocation. The bounded batches retain the ordered, exact-once spec inventory
+and share the existing preview or LIVE provider lease. Each batch must return
+complete passing evidence and retire before execution advances. This limits the
+memory retained by long browser runs while preserving the original deadline and
+the hosted and manual Docker execution paths.
+
 Only the outer prepush command writes receipt version 2, with
 `purpose: local-push-readiness`, after every selected outer step succeeds.
 `verify:changed` never writes that receipt. This prevents a later traceability

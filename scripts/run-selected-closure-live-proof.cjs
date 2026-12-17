@@ -17,7 +17,10 @@ const { pathToFileURL } = require('node:url');
 const yaml = require('js-yaml');
 const { spawnLiveProofProcess, terminateLiveProofProcess } = require('./live-proof-process.cjs');
 const { startCompiledLiveProofWeb } = require('./live-proof-web-runtime.cjs');
-const { validateCypressProofSpecs } = require('./run-selected-closure-cypress.cjs');
+const {
+  partitionCypressProofSpecs,
+  validateCypressProofSpecs,
+} = require('./run-selected-closure-cypress.cjs');
 const {
   allocateDisposablePostgresDatabase,
   installDisposablePostgresInterruptCleanup,
@@ -296,7 +299,7 @@ function buildLiveProofCypressDockerInvocation(
   ];
 }
 
-function buildLiveProofCypressNativeInvocation(args) {
+function buildLiveProofCypressNativeInvocation(args, platform) {
   const specPrefix = '/repo/apps/web/';
   if (
     !Array.isArray(args.specPaths) ||
@@ -307,34 +310,30 @@ function buildLiveProofCypressNativeInvocation(args) {
   const specs = validateCypressProofSpecs(
     args.specPaths.map((spec) => spec.slice(specPrefix.length))
   );
+  const headed = args.headed ? ['--headed'] : [];
+  const optionalEnv = {
+    CYPRESS_restrictedApiBearerToken: args.restrictedApiBearerToken,
+    CYPRESS_projectFilesEnvironmentId: args.projectFilesEnvironmentId,
+    CYPRESS_postgresTargetSchema: args.postgresTargetSchema,
+    CYPRESS_postgresDatabaseName: args.postgresDatabaseName,
+  };
 
   return {
     command: process.execPath,
-    args: [
+    batches: partitionCypressProofSpecs(specs, platform).map((batch) => [
       path.join(__dirname, 'run-selected-closure-cypress.cjs'),
       '--spec',
-      specs.join(','),
-      ...(args.headed ? ['--headed'] : []),
-    ],
+      batch.join(','),
+      ...headed,
+    ]),
     env: {
       CYPRESS_baseUrl: `http://127.0.0.1:${args.webPort}`,
       CYPRESS_apiBaseUrl: `http://127.0.0.1:${args.apiPort}`,
       CYPRESS_apiBearerToken: args.apiBearerToken,
-      ...(args.restrictedApiBearerToken === undefined
-        ? {}
-        : { CYPRESS_restrictedApiBearerToken: args.restrictedApiBearerToken }),
       CYPRESS_workspaceTenantId: args.workspaceScope.tenantId,
       CYPRESS_workspaceProjectId: args.workspaceScope.projectId,
       CYPRESS_workspaceEnvironmentId: args.workspaceScope.environmentId,
-      ...(args.projectFilesEnvironmentId === undefined
-        ? {}
-        : { CYPRESS_projectFilesEnvironmentId: args.projectFilesEnvironmentId }),
-      ...(args.postgresTargetSchema === undefined
-        ? {}
-        : { CYPRESS_postgresTargetSchema: args.postgresTargetSchema }),
-      ...(args.postgresDatabaseName === undefined
-        ? {}
-        : { CYPRESS_postgresDatabaseName: args.postgresDatabaseName }),
+      ...Object.fromEntries(Object.entries(optionalEnv).filter(([, value]) => value !== undefined)),
     },
   };
 }
@@ -625,32 +624,32 @@ async function seedSelectedClosureLocalWarehouseProof(
 }
 
 async function runCypress(args, runtime, processHandles, deps = {}) {
-  const nativeInvocation = buildLiveProofCypressNativeInvocation(args);
-  const childEnv = {
-    ...process.env,
-    ...nativeInvocation.env,
-    ...(runtime === 'docker'
-      ? {
-          CYPRESS_baseUrl: `http://host.docker.internal:${args.webPort}`,
-          CYPRESS_apiBaseUrl: `http://host.docker.internal:${args.apiPort}`,
-        }
-      : {}),
-  };
+  let { command, batches, env } = buildLiveProofCypressNativeInvocation(args, deps.platform);
+  const childEnv = { ...process.env, ...env };
   delete childEnv.ELECTRON_RUN_AS_NODE;
-  const handle = (deps.spawnLiveProofProcess ?? spawnLiveProofProcess)(
-    'cypress-live-proof',
-    runtime === 'native' ? nativeInvocation.command : 'docker',
-    runtime === 'native' ? nativeInvocation.args : buildLiveProofCypressDockerInvocation(args),
-    {
-      stdio: 'inherit',
-      env: childEnv,
-      shell: false,
-      windowsHide: true,
-    }
-  );
+  if (runtime === 'docker') {
+    command = 'docker';
+    batches = [buildLiveProofCypressDockerInvocation(args)];
+    childEnv.CYPRESS_baseUrl = `http://host.docker.internal:${args.webPort}`;
+    childEnv.CYPRESS_apiBaseUrl = `http://host.docker.internal:${args.apiPort}`;
+  }
+  for (const argv of batches) {
+    await runCypressChild({ command, argv, childEnv }, processHandles, deps);
+  }
+}
+
+async function runCypressChild({ command, argv, childEnv }, processHandles, deps) {
+  if (deps.isStopping?.()) throw new Error('Cypress live selected-closure proof interrupted.');
+  const spawn = deps.spawnLiveProofProcess ?? spawnLiveProofProcess;
+  const handle = spawn('cypress-live-proof', command, argv, {
+    stdio: 'inherit',
+    env: childEnv,
+    shell: false,
+    windowsHide: true,
+  });
   processHandles.push(handle);
   const { code, signal } = await handle.completion;
-  if (signal != null || code !== 0) {
+  if (code !== 0 || signal != null) {
     throw new Error(`Cypress live selected-closure proof failed: exit ${code}, signal ${signal}`);
   }
 }
@@ -895,7 +894,8 @@ async function main() {
         headed: cypressHeaded,
       },
       cypressRuntime,
-      processHandles
+      processHandles,
+      { isStopping: () => Boolean(shutdownPromise) }
     );
   } finally {
     removeInterruptCleanup();
