@@ -19,8 +19,6 @@ export type SqlWorksheetState = Readonly<{
   execution: WorkspaceSqlExecution | null;
   result: WorkspaceSqlResult | null;
   failure: SqlWorksheetFailure | null;
-  previousSample?: Readonly<{ execution: WorkspaceSqlExecution; result: WorkspaceSqlResult }>;
-  failedAttempt?: number;
 }>;
 
 type RequestFinished = Readonly<{
@@ -42,23 +40,18 @@ export type SqlWorksheetEvent =
   | Readonly<{ type: 'request-stop' }>
   | RequestFinished;
 
-export type WorksheetChange = 'sql' | 'connection' | 'rowLimit';
-export function hasStaleExecution(state: Omit<SqlWorksheetState, 'insertions'>): boolean {
-  return worksheetChanges(state).length > 0;
-}
-
-export function worksheetChanges({
+export function hasStaleExecution({
   execution,
   sql,
   connectionId,
   limit,
-}: Omit<SqlWorksheetState, 'insertions'>): WorksheetChange[] {
-  const changes: WorksheetChange[] = [];
-  if (!execution) return changes;
-  if (execution.sql !== sql) changes.push('sql');
-  if (execution.connectionRef.connectionId !== connectionId) changes.push('connection');
-  if (execution.limit !== limit) changes.push('rowLimit');
-  return changes;
+}: Omit<SqlWorksheetState, 'insertions'>): boolean {
+  if (execution == null) return false;
+  return [
+    execution.sql !== sql,
+    execution.connectionRef.connectionId !== connectionId,
+    execution.limit !== limit,
+  ].some(Boolean);
 }
 
 export function createSqlWorksheetState(draft?: SqlWorksheetDraftFields): SqlWorksheetState {
@@ -88,16 +81,8 @@ export function projectRestoredSqlWorksheet(
     execution,
     result: null,
     insertions: [],
-    previousSample: undefined,
-    failedAttempt: undefined,
     failure: null,
   };
-}
-
-function previousSample(state: SqlWorksheetState) {
-  if (state.execution?.status === 'succeeded' && state.result)
-    return { execution: state.execution, result: state.result };
-  return state.previousSample;
 }
 
 function completeSqlWorksheetRequest(
@@ -106,20 +91,11 @@ function completeSqlWorksheetRequest(
 ): SqlWorksheetState {
   if (state.pending?.id !== event.id) return state;
   const outcome = event.outcome;
-  if (outcome.kind === 'failure')
-    return {
-      ...state,
-      pending: null,
-      failure: outcome.reason,
-      failedAttempt: event.id,
-      previousSample: outcome.reason === 'unavailable' ? state.previousSample : undefined,
-    };
+  if (outcome.kind === 'failure') return { ...state, pending: null, failure: outcome.reason };
   if (outcome.kind === 'result')
     return {
       ...state,
       pending: null,
-      previousSample:
-        outcome.response.execution.status === 'failed' ? state.previousSample : undefined,
       execution: outcome.response.execution,
       result: outcome.response.result ?? null,
       failure: null,
@@ -163,8 +139,6 @@ export function reduceSqlWorksheetState(
       return {
         ...state,
         connectionId: event.id,
-        previousSample: undefined,
-        failedAttempt: undefined,
         pending: null,
         execution: null,
         result: null,
@@ -191,22 +165,12 @@ function reduceRequest(
       return {
         ...state,
         pending: { id: event.id, kind: event.kind },
-        previousSample: previousSample(state),
-        failedAttempt: undefined,
         execution: null,
         result: null,
         failure: null,
       };
     case 'request-stop':
-      return {
-        ...state,
-        pending: null,
-        previousSample: undefined,
-        failedAttempt: undefined,
-        execution: null,
-        result: null,
-        failure: null,
-      };
+      return { ...state, pending: null, execution: null, result: null, failure: null };
     case 'request-finished':
       return completeSqlWorksheetRequest(state, event);
   }

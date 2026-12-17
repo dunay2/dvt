@@ -67,10 +67,7 @@ export function CanvasModelSqlInspectionViews({
             </Button>
           </div>
           {view === 'model' || editor.expanded ? (
-            <details>
-              <summary>{copy.savedSql}</summary>
-              <div ref={editor.setInspectionHost} data-slot="canvas-model-prepared-source" />
-            </details>
+            <div ref={editor.setInspectionHost} data-slot="canvas-model-prepared-source" />
           ) : null}
         </>
       )}

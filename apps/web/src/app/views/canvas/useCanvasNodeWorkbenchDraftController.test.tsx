@@ -1,14 +1,11 @@
 // @vitest-environment jsdom
 
 /** Owned concern: prove selected-node draft reconciliation independently from workbench rendering. */
-import { act } from 'react';
+import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import type { CanonicalNode } from '../../types/canonical';
-import { CanvasInspectorDrafts } from './CanvasInspectorDrafts';
-import { DestinationJournal } from './canvasDestinationJournal';
-import { InspectorDestinations } from './useInspectorDestination';
 import { applyCanvasInspectorNodeDraft } from './canvasInspectorAuthoringModel';
 import {
   useCanvasNodeWorkbenchDraftController,
@@ -68,7 +65,7 @@ function ControllerHarness({
   return null;
 }
 
-function createControllerHarness(journal: DestinationJournal | null = null): {
+function createControllerHarness(): {
   getController: () => CanvasNodeWorkbenchDraftController;
   renderNode: (node: CanonicalNode) => Promise<void>;
   unmount: () => void;
@@ -89,15 +86,10 @@ function createControllerHarness(journal: DestinationJournal | null = null): {
     renderNode: async (node) => {
       await act(async () => {
         root.render(
-          <InspectorDestinations.Provider value={journal}>
-            <CanvasInspectorDrafts scopeKey="workspace">
-              <ControllerHarness
-                key={node.id}
-                node={node}
-                onController={(nextController) => (controller = nextController)}
-              />
-            </CanvasInspectorDrafts>
-          </InspectorDestinations.Provider>
+          <ControllerHarness
+            node={node}
+            onController={(nextController) => (controller = nextController)}
+          />
         );
       });
     },
@@ -118,42 +110,6 @@ describe('useCanvasNodeWorkbenchDraftController', () => {
 
   afterEach(() => {
     harness.unmount();
-  });
-
-  it('reopens the unconfirmed table as an editable draft after a reload and allows discard', async () => {
-    harness.unmount();
-    const key = 'qa04.destination';
-    const first = new DestinationJournal(key);
-    harness = createControllerHarness(first);
-    await harness.renderNode(DVT_TRANSFORM_NODE);
-    await act(async () =>
-      harness.getController().onDraftChange((draft) => {
-        if (draft.dvt?.kind !== 'transform') throw new Error('Expected transform');
-        return { ...draft, dvt: { ...draft.dvt, materialized: 'table' } };
-      })
-    );
-    await act(async () => harness.getController().onDraftSubmitted());
-    harness.unmount();
-    const retry = new DestinationJournal(key);
-    harness = createControllerHarness(retry);
-    await harness.renderNode(DVT_TRANSFORM_NODE);
-    expect(harness.getController().draft.dvt).toMatchObject({ materialized: 'table' });
-    await act(async () => harness.getController().onResetDraft());
-    expect(harness.getController().draft.dvt).toMatchObject({ materialized: 'view' });
-    expect(retry.snapshot().size).toBe(0);
-  });
-
-  it('keeps unsent properties with their model until explicitly reset', async () => {
-    await harness.renderNode(MODEL_NODE);
-    await act(async () => harness.getController().onTagsTextChange('unsent'));
-    await harness.renderNode(OTHER_MODEL_NODE);
-    expect(harness.getController().tagsText).toBe('customer');
-    await harness.renderNode(MODEL_NODE);
-    expect(harness.getController().tagsText).toBe('unsent');
-    await act(async () => harness.getController().onResetDraft());
-    await harness.renderNode(OTHER_MODEL_NODE);
-    await harness.renderNode(MODEL_NODE);
-    expect(harness.getController().tagsText).toBe('mart');
   });
 
   it('projects the selected authoritative node into one editable draft', async () => {

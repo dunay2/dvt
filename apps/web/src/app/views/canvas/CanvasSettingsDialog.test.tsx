@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
-import { fireEvent, waitFor, within } from '@testing-library/dom';
-import { act, useState } from 'react';
+import { fireEvent, waitFor } from '@testing-library/dom';
+import React, { act, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -73,7 +73,7 @@ describe('CanvasSettingsDialog', () => {
 
     const dialog = document.body.querySelector<HTMLElement>('[data-slot="canvas-settings-dialog"]');
     expect(dialog).not.toBeNull();
-    expect(dialog?.textContent).toContain('Propiedades del Flow');
+    expect(dialog?.textContent).toContain('Propiedades del canvas');
     expect(dialog?.textContent).toContain('Preferencias de visualización del grafo');
     expect(
       dialog?.querySelector('[data-slot="workbench-properties-cancel"]')?.textContent
@@ -131,71 +131,74 @@ describe('CanvasSettingsDialog', () => {
       );
     });
 
-    const dialog = document.body.querySelector<HTMLElement>(
-      '[data-slot="canvas-settings-dialog"]'
-    )!;
-    expect(dialog.querySelectorAll('[role="tab"]')).toHaveLength(3);
+    const dialog = document.body.querySelector<HTMLElement>('[data-slot="canvas-settings-dialog"]');
+    expect(dialog?.querySelectorAll('[role="tab"]')).toHaveLength(3);
 
-    const impactSwitch = dialog.querySelector<HTMLButtonElement>(
+    const impactSwitch = dialog?.querySelector<HTMLButtonElement>(
       '[data-slot="canvas-properties-impact"]'
-    )!;
-    const backgroundInput = dialog.querySelector<HTMLInputElement>(
+    );
+    const backgroundInput = dialog?.querySelector<HTMLInputElement>(
       '[data-slot="canvas-properties-background-input"]'
-    )!;
-    const ui = within(dialog);
-    const layoutTab = ui.getByRole('tab', { name: 'Layout' });
-    const gridTab = ui.getByRole('tab', { name: 'Grid' });
+    );
+    const layoutTab = [...(dialog?.querySelectorAll<HTMLButtonElement>('[role="tab"]') ?? [])].find(
+      (tab) => tab.textContent === 'Layout'
+    );
+    const gridTab = [...(dialog?.querySelectorAll<HTMLButtonElement>('[role="tab"]') ?? [])].find(
+      (tab) => tab.textContent === 'Grid'
+    );
 
     await act(async () => {
-      fireEvent.click(impactSwitch);
+      fireEvent.click(impactSwitch!);
       for (const partialColor of ['#2', '#22', '#223', '#2233', '#22334', '#223344']) {
-        fireEvent.change(backgroundInput, { target: { value: partialColor } });
+        fireEvent.change(backgroundInput!, { target: { value: partialColor } });
       }
     });
 
-    expect(backgroundInput.value).toBe('#223344');
-    const applyButton = dialog.querySelector<HTMLButtonElement>(
+    expect(backgroundInput?.value).toBe('#223344');
+    const applyButton = dialog?.querySelector<HTMLButtonElement>(
       '[data-slot="workbench-properties-apply"]'
-    )!;
+    );
 
     await act(async () => {
-      fireEvent.change(backgroundInput, { target: { value: '#22334' } });
+      fireEvent.change(backgroundInput!, { target: { value: '#22334' } });
     });
-    expect(backgroundInput.value).toBe('#22334');
-    expect(backgroundInput.getAttribute('aria-invalid')).toBe('true');
-    expect(applyButton.disabled).toBe(true);
+    expect(backgroundInput?.value).toBe('#22334');
+    expect(backgroundInput?.getAttribute('aria-invalid')).toBe('true');
+    expect(applyButton?.disabled).toBe(true);
     await act(async () => fireEvent.click(applyButton!));
     expect(onCanvasPaletteChange).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
 
     await act(async () => {
-      fireEvent.change(backgroundInput, { target: { value: '##223344' } });
+      fireEvent.change(backgroundInput!, { target: { value: '##223344' } });
     });
-    expect(backgroundInput.value).toBe('#223344');
-    expect(backgroundInput.getAttribute('aria-invalid')).toBe('false');
-    expect(applyButton.disabled).toBe(false);
+    expect(backgroundInput?.value).toBe('#223344');
+    expect(backgroundInput?.getAttribute('aria-invalid')).toBe('false');
+    expect(applyButton?.disabled).toBe(false);
 
-    await act(async () => fireEvent.mouseDown(gridTab, { button: 0, ctrlKey: false }));
-    const gridColorInput = dialog.querySelector<HTMLInputElement>(
+    await act(async () => fireEvent.mouseDown(gridTab!, { button: 0, ctrlKey: false }));
+    const gridColorInput = dialog?.querySelector<HTMLInputElement>(
       '[data-slot="canvas-properties-grid-color-input"]'
-    )!;
+    );
     await act(async () => {
-      fireEvent.change(gridColorInput, { target: { value: '#12345' } });
+      fireEvent.change(gridColorInput!, { target: { value: '#12345' } });
     });
-    expect(gridColorInput.getAttribute('aria-invalid')).toBe('true');
-    expect(applyButton.disabled).toBe(true);
+    expect(gridColorInput?.getAttribute('aria-invalid')).toBe('true');
+    expect(applyButton?.disabled).toBe(true);
 
-    const resetGridButton = ui.getByRole('button', { name: 'Restore grid defaults' });
+    const resetGridButton = [...(dialog?.querySelectorAll<HTMLButtonElement>('button') ?? [])].find(
+      (button) => button.textContent === 'Restore grid defaults'
+    );
     await act(async () => fireEvent.click(resetGridButton!));
-    expect(gridColorInput.value).toBe('#94a3b8');
-    expect(gridColorInput.getAttribute('aria-invalid')).toBe('false');
-    expect(applyButton.disabled).toBe(false);
+    expect(gridColorInput?.value).toBe('#94a3b8');
+    expect(gridColorInput?.getAttribute('aria-invalid')).toBe('false');
+    expect(applyButton?.disabled).toBe(false);
 
-    await act(async () => fireEvent.mouseDown(layoutTab, { button: 0, ctrlKey: false }));
+    await act(async () => fireEvent.mouseDown(layoutTab!, { button: 0, ctrlKey: false }));
 
-    const autoLayoutSwitch = dialog.querySelector<HTMLButtonElement>(
+    const autoLayoutSwitch = dialog?.querySelector<HTMLButtonElement>(
       '[data-slot="canvas-properties-auto-layout"]'
-    )!;
+    );
     await act(async () => fireEvent.click(autoLayoutSwitch!));
     await act(async () => fireEvent.click(applyButton!));
 

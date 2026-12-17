@@ -6,8 +6,6 @@
  * @consequence Expanded field rows and startup timing cannot substitute for admitted selection.
  * @version 1.0.1
  */
-import { DbtProjectGraphProjectionSchema, type DbtProjectGraphProjection } from '@dvt/contracts';
-
 import {
   clickButtonNatively,
   clickPreviewExecutionPlan,
@@ -20,11 +18,6 @@ import {
   type ObservedRequest,
   type LiveRunEvents,
 } from '../../support/dbtFileProjection/observedRun';
-import {
-  previewDbtOrders,
-  previewOrderReference,
-  showDbtCard,
-} from '../../support/dbtFileProjection/orderPreview';
 import {
   adoptLiveDbtProjectFileAuthority,
   requestLiveDbtProjectGraph,
@@ -102,7 +95,11 @@ from {{ ref('orders') }}
 
 function expectSourceCannotExecute(): void {
   const model = `.react-flow__node[data-id="${MODEL_UNIQUE_ID}"]`;
-  showDbtCard(MODEL_UNIQUE_ID);
+  cy.viewport(2100, 1250);
+  cy.get(model, { timeout: 60_000 }).should('exist');
+  cy.get('.react-flow__controls-fitview').click();
+  cy.get('.react-flow__controls-zoomin').click();
+  cy.get('[data-testid="canvas-viewport"]:visible').should('not.have.attr', 'data-overview');
   cy.get(`.react-flow__node[data-id="${SOURCE_UNIQUE_ID}"]`).should('not.exist');
   cy.get(model)
     .find('[data-slot="graph-node-compact-sources"]')
@@ -116,10 +113,27 @@ function expectSourceCannotExecute(): void {
   cy.get('body').type('{esc}');
 }
 
-function expectFreshProjectRevision(): Cypress.Chainable<DbtProjectGraphProjection> {
-  return requestLiveDbtProjectGraph(PROJECT_ROOT, CANVAS_ID).then((response) => {
+function expectFreshProjectRevision(): void {
+  requestLiveDbtProjectGraph(PROJECT_ROOT, CANVAS_ID).then((response) => {
+    const projection = response.body as {
+      freshness: string;
+      projectRevision: { contentSetSha256: string; dbtVersion?: string };
+      analysisSha256: string;
+      executionTarget?: {
+        provider: string;
+        adapter: string;
+        targetName: string;
+        connectionRef: {
+          schemaVersion: string;
+          connectionId: string;
+          provider: string;
+        };
+        resolutionSource: string;
+      };
+      capabilities: { canPreview: boolean; canRun: boolean };
+    };
+
     expect(response.status).to.equal(200);
-    const projection = DbtProjectGraphProjectionSchema.parse(response.body);
     expect(projection.freshness).to.equal('fresh');
     expect(projection.projectRevision.contentSetSha256).to.match(/^[a-f0-9]{64}$/);
     expect(projection.projectRevision.dbtVersion).to.be.a('string').and.not.to.equal('');
@@ -136,7 +150,6 @@ function expectFreshProjectRevision(): Cypress.Chainable<DbtProjectGraphProjecti
       resolutionSource: 'environment-default',
     });
     expect(projection.capabilities).to.deep.include({ canPreview: true, canRun: true });
-    return projection;
   });
 }
 
@@ -165,7 +178,7 @@ function expectPreviewScope(): void {
     .should('be.visible')
     .within(() => {
       cy.contains('Execution Preview').should('be.visible');
-      cy.get('[aria-label="Flow"]').should('have.text', CANVAS_ID);
+      cy.get('[aria-label="Canvas"]').should('have.text', CANVAS_ID);
       cy.get('[aria-label="Project root"]').should('have.text', PROJECT_ROOT);
       cy.get('[aria-label="Project revision"]')
         .invoke('text')
@@ -229,18 +242,6 @@ describe('dbt project file Preview and Run live vertical', () => {
 
   beforeEach(() => {
     resetE2eApiStubs();
-  });
-
-  it('reads the file model from a reference saved on a native Canvas', () => {
-    expectFreshProjectRevision().then((projection) =>
-      previewOrderReference(projection, MODEL_UNIQUE_ID)
-    );
-  });
-
-  it('previews and refreshes current rows from the model card while rejecting a stale revision', () => {
-    const requests: ObservedRequest[] = [];
-    visitObservedDbtProject(PROJECT_ROOT, CANVAS_ID, requests);
-    previewDbtOrders(CANVAS_ID, MODEL_UNIQUE_ID, requests);
   });
 
   it('runs the selected model from the exact analyzed project revision without regeneration', () => {

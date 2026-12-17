@@ -89,7 +89,7 @@ const COPY_BY_KEY: Record<keyof DbtYamlDescriptionEditorCopy, LocalizableString>
   },
   analysisStaleMessage: {
     key: 'dbtDescription.analysisStaleMessage',
-    fallback: 'The file changed, but Flow is showing the last valid project analysis.',
+    fallback: 'The file changed, but Canvas is showing the last valid project analysis.',
   },
   analysisInvalidMessage: {
     key: 'dbtDescription.analysisInvalidMessage',
@@ -203,7 +203,7 @@ const SPANISH_COPY: DbtYamlDescriptionEditorCopy = {
   appliedTitle: 'Descripcion actualizada',
   appliedMessage: 'El archivo cambio de forma condicional y el proyecto dbt se analizo de nuevo.',
   analysisStaleMessage:
-    'El archivo cambio, pero Flow muestra el ultimo analisis valido del proyecto.',
+    'El archivo cambio, pero Canvas muestra el ultimo analisis valido del proyecto.',
   analysisInvalidMessage:
     'El archivo cambio, pero el analisis resultante del proyecto dbt no es valido.',
   analysisUnavailableMessage:

@@ -1,6 +1,6 @@
 /** Owned concern: project the protected workspace-graph-draft boundary into route-facing draft and semantic graph models. */
-import { resolvePostgresWorkspaceNodeInstances } from '@dvt/postgres-projection';
 import {
+  resolveWorkspaceNodeInstances,
   type WorkspaceGraphAuthoringDraft,
   type WorkspaceGraphAuthoringNode,
 } from '@dvt/contracts';
@@ -29,19 +29,11 @@ function toPluginNodeKind(node: WorkspaceGraphAuthoringNode): CanonicalNode['kin
   return `${node.pluginId}:${node.kind}`;
 }
 
-function instanceReferences(node: WorkspaceGraphAuthoringNode) {
-  return {
-    ...(node.sourceDefinitionId == null ? {} : { sourceDefinitionId: node.sourceDefinitionId }),
-    ...(node.definitionId == null ? {} : { definitionId: node.definitionId }),
-    ...(node.instancePublication == null ? {} : { instancePublication: node.instancePublication }),
-    ...(node.instanceSource == null ? {} : { instanceSource: node.instanceSource }),
-  };
-}
-
 export function projectAuthoringNodeToCanonical(node: WorkspaceGraphAuthoringNode): CanonicalNode {
   const canonicalNode: CanonicalNode = {
     id: node.id,
-    ...instanceReferences(node),
+    ...(node.sourceDefinitionId == null ? {} : { sourceDefinitionId: node.sourceDefinitionId }),
+    ...(node.definitionId == null ? {} : { definitionId: node.definitionId }),
     name: node.name,
     pluginId: node.pluginId,
     kind: toPluginNodeKind(node),
@@ -91,7 +83,7 @@ export function projectWorkspaceGraphAuthoringDraftSemanticGraph(
 ): CanvasAuthoringSemanticGraph {
   return {
     canonicalNodes: migrateWorkspaceProducerInputs(
-      resolvePostgresWorkspaceNodeInstances(draft.nodes).map((node) =>
+      resolveWorkspaceNodeInstances(draft.nodes).map((node) =>
         projectAuthoringNodeToCanonical(node)
       ),
       draft.edges

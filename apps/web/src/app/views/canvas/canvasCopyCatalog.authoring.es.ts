@@ -1,17 +1,6 @@
 import type { CanvasViewCopy } from './canvasCopy.types';
 
 export const canvasViewAuthoringCopyEs = {
-  // Flow selection and review precede an explicit Execution Preview.
-  previewOutputLabel: 'Salida',
-  previewReviewPlan: 'Ver plan',
-  previewHidePlan: 'Ocultar plan',
-  previewScopeTitle: 'Alcance elegido',
-  previewReviewSources: 'Entradas',
-  previewReviewModel: 'Modelo',
-  previewPendingTarget: 'Por confirmar en la vista previa',
-  previewNoSources: 'Sin entradas externas',
-  previewReviewConfirmed: 'Plan preparado',
-  previewChooseOutputMessage: 'Elige una salida para ver su plan',
   firstModelDraftTitle: 'Modelo sin título',
   firstModelDraftNameLabel: 'Nombre del modelo',
   firstModelDraftAddSourceLabel: 'Añadir fuente',
@@ -43,7 +32,6 @@ export const canvasViewAuthoringCopyEs = {
   operationAggregateLabel: 'Agrupar',
   operationWindowLabel: 'Ventana',
   operationSortLabel: 'Ordenar',
-  operationReferenceLabel: 'Consulta compartida',
   operationFetchLabel: 'Límite / desplazamiento',
   operationUnsupportedLabel: 'Operación no soportada',
   columnMappingAddedMessage: 'Asignación de columna añadida.',
@@ -64,10 +52,11 @@ export const canvasViewAuthoringCopyEs = {
   connectionIncompleteMessage: 'La conexión está incompleta.',
   connectionGraphChangedMessage: 'El grafo ha cambiado. Vuelve a conectar los nodos.',
   nodeNotFoundInGraphMessage: 'No se ha encontrado el nodo en el grafo.',
-  nodeAlreadyOnCanvasMessage: 'El nodo ya está en el Flow',
-  nodeKindUnavailableForCanvasMessage: 'Este tipo de nodo no está disponible para el Flow activo.',
+  nodeAlreadyOnCanvasMessage: 'El nodo ya está en el canvas',
+  nodeKindUnavailableForCanvasMessage:
+    'Este tipo de nodo no está disponible para el canvas activo.',
   nodeDropPayloadInvalidMessage:
-    'No se ha podido leer el nodo arrastrado. El Flow no se ha modificado.',
+    'No se ha podido leer el nodo arrastrado. El canvas no se ha modificado.',
   connectionSelfNotAllowedMessage: 'No se permiten las autoconexiones.',
   connectionAlreadyExistsMessage: 'La conexión ya existe.',
   connectionCycleDetectedMessage: 'La conexión crearía un ciclo en el DAG.',
@@ -86,12 +75,12 @@ export const canvasViewAuthoringCopyEs = {
   conjunctionAnd: 'y',
   serialConjunctionAnd: 'y',
   nodeAddedPrefix: 'Se ha añadido',
-  nodeAddedSuffix: 'al Flow',
+  nodeAddedSuffix: 'al canvas',
   nodeRemovedPrefix: 'Se quitó',
   nodeRemovedSuffix: 'del lienzo',
   inspectorEditablePropertiesTitle: 'Propiedades editables',
   inspectorEditablePropertiesDescription:
-    'Nombre, etiquetas y descripción guardados con este Flow.',
+    'Nombre, etiquetas y descripción guardados con este canvas.',
   nodePresentationColumnsLabel: 'Columnas',
   nodePresentationDeclaredColumnsDetailTemplate: 'Heredadas: 0 · Declaradas: {count}',
   nodePresentationInheritedColumnsDetailTemplate: 'Heredadas: {count} · Declaradas: 0',
@@ -194,10 +183,7 @@ export const canvasViewAuthoringCopyEs = {
   inspectorDbtPackageLabel: 'Paquete',
   inspectorDbtSourceLabel: 'Origen',
   inspectorDbtSchemaLabel: 'Esquema',
-  inspectorDbtTableLabel: 'Tabla lógica',
-  inspectorDbtDatabaseLabel: 'Base de datos',
-  inspectorDbtIdentifierLabel: 'Tabla física (identifier)',
-  inspectorDbtAliasLabel: 'Alias físico del modelo',
+  inspectorDbtTableLabel: 'Tabla',
   inspectorDbtMaterializedLabel: 'Materialización',
   inspectorDbtOriginLabel: 'Entrada',
   inspectorDbtOriginPlaceholder: 'Selecciona un origen conectado',
@@ -287,7 +273,7 @@ export const canvasViewAuthoringCopyEs = {
   relationalTreeInvalidMessage: 'No se pudo leer el árbol relacional canónico.',
   relationalTreeInputIdentityUnavailableMessage: 'Una Fuente conectada no tiene identidad estable.',
   relationalTreeProducerFieldsUnavailableMessage:
-    'Hay campos de entrada que ya no se publican. En Flow, conecta cada entrada no disponible con un campo compatible del mismo modelo. Preview sigue bloqueado hasta reparar las entradas.',
+    'Hay campos de entrada que ya no se publican. En Canvas, conecta cada entrada no disponible con un campo compatible del mismo modelo. Preview sigue bloqueado hasta reparar las entradas.',
   modelOutputRequiredTemplate:
     '{model} utiliza los campos de salida {fields}. Consérvalos o modifica primero ese modelo.',
   modelOutputDependencyUnavailableMessage:

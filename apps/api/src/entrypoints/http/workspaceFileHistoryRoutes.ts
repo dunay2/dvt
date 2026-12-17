@@ -1,6 +1,7 @@
 /** Owned concern: adapt scoped workspace version command and query ports to HTTP. */
 import type { FastifyInstance, FastifyReply } from 'fastify';
 
+import { AUTHORIZATION_ACTION } from '../../application/ports/accessDecision.js';
 import type {
   CommitWorkspaceFileVersionInput,
   IWorkspaceFileHistoryRepository,
@@ -17,15 +18,13 @@ import { httpErrorTranslation } from './httpErrorTranslation.js';
 import { badRequestIssue } from './routeParseIssue.js';
 import { RUNTIME_ROUTE_PATH } from './runtimeRoutes.constants.js';
 import {
-  authorizeVersion,
-  type GraphAccess,
+  authorizeWorkspaceFilesRequest,
   type WorkspaceFilesAuthorizationDeps,
   type WorkspaceFilesQuery,
 } from './workspaceFilesRequestScope.js';
 
 type WorkspaceFileHistoryRouteDeps = WorkspaceFilesAuthorizationDeps &
   Readonly<{
-    graph?: GraphAccess;
     listUseCase: ListWorkspaceFileHistoryUseCase;
     versionQuery: Pick<IWorkspaceFileHistoryRepository, 'getFileVersionContent'>;
     versionCommand: IWorkspaceFileVersionCommandPort;
@@ -84,7 +83,7 @@ export function registerWorkspaceFileHistoryRoutes(
     RUNTIME_ROUTE_PATH.workspaceFileHistory,
     routeOptions,
     async (request, reply) => {
-      const authorized = await authorizeVersion(request, reply, deps);
+      const authorized = await authorizeWorkspaceFilesRequest(request, reply, deps);
       if (!authorized) return;
       try {
         const path = parseHistoryPath(request.params.path);
@@ -98,7 +97,7 @@ export function registerWorkspaceFileHistoryRoutes(
     RUNTIME_ROUTE_PATH.workspaceFileVersion,
     routeOptions,
     async (request, reply) => {
-      const authorized = await authorizeVersion(request, reply, deps);
+      const authorized = await authorizeWorkspaceFilesRequest(request, reply, deps);
       if (!authorized) return;
       try {
         const path = parseHistoryPath(request.params.path);
@@ -128,7 +127,9 @@ function registerWorkspaceFileVersionCommand(
     Querystring: WorkspaceFilesQuery;
     Body: VersionCommitBody;
   }>(RUNTIME_ROUTE_PATH.workspaceFileHistory, routeOptions, async (request, reply) => {
-    const authorized = await authorizeVersion(request, reply, deps);
+    const authorized = await authorizeWorkspaceFilesRequest(request, reply, deps, {
+      action: AUTHORIZATION_ACTION.workspaceFilesSave,
+    });
     if (!authorized) return;
     const body = parseVersionCommitBody(request.body, reply);
     if (body === null) return;
@@ -137,7 +138,6 @@ function registerWorkspaceFileVersionCommand(
       const result = await deps.versionCommand.commitFileVersion(authorized.scope, {
         path,
         ...body,
-        ...(authorized.readNative ? { readNative: authorized.readNative } : {}),
         author: authorized.context.principal.subjectId,
       });
       if (result.kind === 'conflict') {

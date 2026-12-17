@@ -1,8 +1,12 @@
 /** Choose a destination explicitly before creating a model from the worksheet. */
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { randomUuidV4 } from '@dvt/crypto';
-import { type WorksheetDbtModelRequest, type WorksheetDbtModelResult } from '@dvt/contracts';
+import { randomUuidV4, sha256HexUtf8 } from '@dvt/crypto';
+import {
+  isSha256HexString,
+  type WorksheetDbtModelRequest,
+  type WorksheetDbtModelResult,
+} from '@dvt/contracts';
 import { Button } from '../../components/ui/button';
 import {
   Dialog,
@@ -13,10 +17,15 @@ import {
 } from '../../components/ui/dialog';
 import { Input } from '../../components/ui/input';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../components/ui/tooltip';
+import type { FileContent } from '../../ports/workspace';
 import { queryKeys } from '../../queries/queryKeys';
+import {
+  useWorkspaceFileContentQuery,
+  useWorkspaceFileTreeQuery,
+} from '../../queries/workspaceQueries';
 import { useSessionContext, useWorksheetDbtModelCommand } from '../../services/AppServicesContext';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
-import { useDbtDestination } from './useDbtDestination';
+import { flattenCodeWorkspaceFiles } from '../code/codeViewFileSelection';
 import { WorksheetCanvasModelForm } from './WorksheetCanvasModelForm';
 import type { SqlWorksheetConversionProps } from './sqlWorksheet.types';
 import { sqlConversionMessages } from './sqlConversionMessages';
@@ -76,20 +85,46 @@ function usePublishDbtWorksheet({ sql, scope }: SqlWorksheetConversionProps) {
   return { publish, busy, result };
 }
 
+function confirmedDestination(
+  file: FileContent | undefined,
+  path: string | undefined
+): Destination | undefined {
+  if (!file || file.path !== path) return;
+  const resolution = file.authoringAuthority;
+  if (resolution?.kind !== 'resolved') return;
+  const { authority, canvasId } = resolution.binding;
+  if (authority.kind !== 'dbt-project-files') return;
+  const digest = sha256HexUtf8(file.content);
+  if (digest !== file.contentSha256 || !isSha256HexString(digest)) return;
+  return { configSha256: digest, canvasId, projectRoot: authority.projectRoot };
+}
+
+function useDbtDestination() {
+  const tree = useWorkspaceFileTreeQuery();
+  const configs = flattenCodeWorkspaceFiles(tree.data ?? []).filter(
+    (entry) => entry.name === 'dbt_project.yml'
+  );
+  const [selection, select] = useState<string>();
+  const configPath = selection ?? (configs.length === 1 ? configs[0]?.path : undefined);
+  const config = useWorkspaceFileContentQuery(configPath);
+  const loading = tree.isFetching || config.isFetching;
+  const target =
+    !loading && config.isSuccess ? confirmedDestination(config.data, configPath) : undefined;
+  return { configs, configPath, select, target, loading };
+}
+
 function DbtModelDestination({
-  destination,
   publication,
   copy,
   name,
   onNameChange,
 }: Readonly<{
-  destination: ReturnType<typeof useDbtDestination>;
   publication: ReturnType<typeof usePublishDbtWorksheet>;
   copy: typeof sqlConversionMessages.en;
   name: string;
   onNameChange: (name: string) => void;
 }>) {
-  const { configs, configPath, select, target, loading } = destination;
+  const { configs, configPath, select, target, loading } = useDbtDestination();
   const { publish, busy, result } = publication;
   const validName = /^[A-Za-z_][A-Za-z0-9_]{0,126}$/.test(name);
   return (
@@ -158,7 +193,6 @@ export function SqlWorksheetConversion(props: SqlWorksheetConversionProps) {
     setDestinations((visited) => [...visited.filter((value) => value !== next), next]);
   }
   const publication = usePublishDbtWorksheet(props);
-  const dbt = useDbtDestination(open && destination != null);
   const [canvasBusy, setCanvasBusy] = useState(false);
   const busy = canvasBusy || publication.busy;
   function toggle(next: boolean) {
@@ -213,7 +247,6 @@ export function SqlWorksheetConversion(props: SqlWorksheetConversionProps) {
         {destinations.includes('dbt') && (
           <div hidden={destination !== 'dbt'}>
             <DbtModelDestination
-              destination={dbt}
               publication={publication}
               copy={copy}
               name={name}
@@ -228,7 +261,7 @@ export function SqlWorksheetConversion(props: SqlWorksheetConversionProps) {
               name={name}
               onNameChange={setName}
               onBusyChange={setCanvasBusy}
-              onUseDbt={dbt.target ? () => choose('dbt') : undefined}
+              onUseDbt={() => choose('dbt')}
               onKeepSql={() => toggle(false)}
             />
           </div>

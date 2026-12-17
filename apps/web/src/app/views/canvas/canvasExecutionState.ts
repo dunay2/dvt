@@ -23,7 +23,15 @@ export function deriveCanvasExecutionState(
   }>
 ): CanvasExecutionState {
   const { graph, currentPlan, lastPlannedDraftSignature } = args;
-  const previewProvenanceMismatch = mismatchedDbtPreview(graph, currentPlan);
+  const previewProvenanceMismatch =
+    currentPlan != null &&
+    graph.executionStrategy?.kind === 'dbt_project_file_preview' &&
+    graph.canPlanGraph &&
+    !isDbtProjectFilePreviewProvenanceCurrent(
+      graph.executionStrategy,
+      graph.selectedNodeIds,
+      currentPlan.preview?.provenance
+    );
   const isPreviewOutcomeStale =
     lastPlannedDraftSignature != null && lastPlannedDraftSignature !== graph.draftSignature;
   const isCurrentPlanStale =
@@ -41,7 +49,7 @@ export function deriveCanvasExecutionState(
       isCurrentPlanStale,
       previewProvenanceMismatch,
       executionAvailable: graph.executionAvailable,
-      graphFailure: currentGraphFailure(graph, isCurrentPlanStale),
+      graphFailure: isCurrentPlanStale ? null : graph.failure,
       previewRejection:
         outcome?.readinessBlocker == null
           ? null
@@ -52,26 +60,4 @@ export function deriveCanvasExecutionState(
             },
     }),
   };
-}
-
-function currentGraphFailure({ failure }: CanvasExecutionGraphEvaluation, stale: boolean) {
-  // A stale plan cannot hide the choices needed to select its replacement.
-  if (failure?.cause === 'protected_path_required') return failure;
-  return stale ? null : failure;
-}
-
-function mismatchedDbtPreview(
-  graph: CanvasExecutionGraphEvaluation,
-  currentPlan: PlanViewModel | null
-) {
-  return (
-    currentPlan != null &&
-    graph.executionStrategy?.kind === 'dbt_project_file_preview' &&
-    graph.canPlanGraph &&
-    !isDbtProjectFilePreviewProvenanceCurrent(
-      graph.executionStrategy,
-      graph.selectedNodeIds,
-      currentPlan.preview?.provenance
-    )
-  );
 }

@@ -125,10 +125,7 @@ function GraphNodeColumnToggle({
       {...canvasNodeEmbeddedControlProps}
       aria-expanded={section.columnsExpanded}
       aria-controls={listId}
-      onClick={(event) => {
-        event.stopPropagation();
-        section.toggleDisclosure();
-      }}
+      onClick={section.toggleDisclosure}
       className={graphNodeColumnClasses.toggle}
     >
       <span className={graphNodeColumnClasses.toggleLabel}>
@@ -196,10 +193,7 @@ export function GraphNodeColumnSection(props: GraphNodeColumnSectionProps): Reac
               {...canvasNodeEmbeddedControlProps}
               aria-expanded={section.showAllColumns}
               aria-controls={columnListId}
-              onClick={(event) => {
-                event.stopPropagation();
-                section.toggleAllColumns();
-              }}
+              onClick={section.toggleAllColumns}
               className={compactRemainderClassName}
             >
               <span className="sr-only">

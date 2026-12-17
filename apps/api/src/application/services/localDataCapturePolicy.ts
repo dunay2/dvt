@@ -18,10 +18,6 @@ import type { RemoteDatasetBatch } from '../ports/localDataAcquisition.js';
 
 type CaptureFailure =
   | 'INVALID_INPUT'
-  | 'SOURCE_READ'
-  | 'STORAGE'
-  | 'HEAD_CONFLICT'
-  | 'CLEANUP_FAILED'
   | 'SOURCE_REJECTED'
   | 'SOURCE_BINDING_CHANGED'
   | 'CANCELLED'

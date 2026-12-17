@@ -86,34 +86,6 @@ describe('retained workbench documents', () => {
     }
   });
 
-  it('does not deliver selection to a route whose document was not admitted', () => {
-    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
-    const host = document.createElement('div');
-    const root = createRoot(host);
-    const select = vi.fn();
-    function Sheet(): JSX.Element {
-      const activate = useContext(WorkbenchActivation);
-      return <button onClick={() => activate('canvas', select)}>{useLocation().pathname}</button>;
-    }
-    try {
-      act(() =>
-        root.render(
-          <MemoryRouter initialEntries={['/sql']}>
-            <WorkbenchDocuments active="sql" sql={<Sheet />} canvas={null} />
-          </MemoryRouter>
-        )
-      );
-      const button = within(host).getByRole('button', { name: '/sql' });
-      act(() => {
-        fireEvent.click(button);
-      });
-      expect(button.textContent).toBe('/canvas');
-      expect(select).not.toHaveBeenCalled();
-    } finally {
-      act(() => root.unmount());
-    }
-  });
-
   it('discards revoked files and preserves only one tab per path', () => {
     const available = new Set(['a/orders.sql', 'b/orders.sql']);
     const paths = retainedFilePaths(['deleted.sql', 'a/orders.sql'], available, 'b/orders.sql');

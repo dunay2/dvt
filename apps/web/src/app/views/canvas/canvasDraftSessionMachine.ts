@@ -371,5 +371,4 @@ export const canvasDraftSessionMachine = {
   markRemoteDraftMissing,
   reloadFromRemote,
   adoptExternalRevision,
-  hasDirtyLocalAuthoring,
 } as const;

@@ -1,15 +1,12 @@
 import { dvtSubstraitExpression } from './canvasDvtSubstraitExpression';
 /** Project unary controls from typed Substrait input facts, never from a SQL profile reader. */
+import type { Expression } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
 import { DVT_SUBSTRAIT_CAPABILITY_CATALOG_V1 } from '@dvt/contracts';
 import type { DvtSubstraitSortDirection } from '@dvt/postgres-projection';
 import type { SelectedRelationInput } from './useSelectedRelationInput';
 import type { CanvasRelationalOperatorTool } from './relational-operator-form/OperatorTool';
-import {
-  canFilterField,
-  inspectFilterPredicate,
-  resolveDvtSubstraitFilterCapabilities,
-} from './canvasFilterCapabilities';
-import { fetchValue } from './canvasUnaryLiteral';
+import { dvtSubstraitTextComparison } from './canvasDvtSubstraitTextComparison';
+import { resolveDvtSubstraitFilterCapabilities } from './canvasFilterCapabilities';
 import { selectedSortDirections } from './canvasSelectedRelationSortFetch';
 import {
   selectedInputFields as inputFields,
@@ -17,32 +14,13 @@ import {
   windowTool,
 } from './canvasSelectedMeasureTools';
 
-type Fields = ReturnType<typeof inputFields>;
-function fieldAt(fields: Fields, ordinal: number | null | undefined) {
-  return fields.find((field) => field.ordinal === ordinal);
-}
-function textFirst(a: Fields[number], b: Fields[number]) {
-  return Number(b.dataType === 'string') - Number(a.dataType === 'string');
-}
-function filterFields(input: SelectedRelationInput) {
-  return inputFields(input)
-    .filter((field) => canFilterField(field.dataType))
-    .sort(textFirst);
-}
-function editedPredicate(input: SelectedRelationInput) {
-  const filter = input.target.relation.relType;
-  if (input.intent !== 'edit' || filter.case !== 'filter') return null;
-  return inspectFilterPredicate(input.target.plan, filter.value.condition, input.schema.fields);
-}
-function filterDefaults(fields: Fields, predicate: ReturnType<typeof editedPredicate>) {
-  if (!predicate) return {};
-  const { sourceOrdinal, capabilityId, value } = predicate;
-  return { fieldId: fieldAt(fields, sourceOrdinal)?.fieldId, capabilityId, value };
-}
-
 function filterTool(input: SelectedRelationInput): CanvasRelationalOperatorTool {
-  const fields = filterFields(input);
-  const predicate = editedPredicate(input);
+  const fields = inputFields(input).filter((field) => field.dataType === 'string');
+  const filter = input.target.relation.relType;
+  const predicate =
+    input.intent === 'edit' && filter.case === 'filter'
+      ? dvtSubstraitTextComparison.inspect(input.target.plan, filter.value.condition)
+      : null;
   const comparisons = resolveDvtSubstraitFilterCapabilities({ dataType: 'string' });
   return {
     id: 'filter',
@@ -53,44 +31,62 @@ function filterTool(input: SelectedRelationInput): CanvasRelationalOperatorTool 
       fields.length > 0 &&
       comparisons.length > 0 &&
       (input.intent === 'insert' || predicate != null),
-    ...filterDefaults(fields, predicate),
+    fieldId: fields.find((field) => field.ordinal === predicate?.sourceOrdinal)?.fieldId,
+    capabilityId: predicate?.capabilityId,
+    value: predicate?.value,
   };
 }
 
-function sortFields(input: SelectedRelationInput, fields: ReturnType<typeof inputFields>) {
-  const sort = input.target.relation.relType;
-  if (input.intent !== 'edit' || sort.case !== 'sort') return [];
-  return sort.value.sorts.map((key) => {
-    if (key.sortKind.case !== 'direction' || !selectedSortDirections.has(key.sortKind.value))
-      return null;
-    const ordinal = dvtSubstraitExpression.fieldOrdinal(key.expr);
-    const field = fieldAt(fields, ordinal);
-    return field
-      ? { fieldId: field.fieldId, direction: key.sortKind.value as DvtSubstraitSortDirection }
-      : null;
-  });
-}
 function sortTool(input: SelectedRelationInput): CanvasRelationalOperatorTool {
   const fields = inputFields(input);
-  const keys = sortFields(input, fields);
-  const sortKeys = keys.filter((key) => key != null);
-  const complete = keys.length > 0 && keys.length === sortKeys.length;
+  const sort = input.target.relation.relType;
+  const keys =
+    input.intent === 'edit' && sort.case === 'sort'
+      ? sort.value.sorts.map((key) => {
+          const field = fields.find(
+            (item) => item.ordinal === dvtSubstraitExpression.fieldOrdinal(key.expr)
+          );
+          return field == null ||
+            key.sortKind.case !== 'direction' ||
+            !selectedSortDirections.has(key.sortKind.value)
+            ? null
+            : {
+                fieldId: field.fieldId,
+                direction: key.sortKind.value as DvtSubstraitSortDirection,
+              };
+        })
+      : [];
   return {
     id: 'sort',
     active: input.intent === 'edit',
     fields,
-    enabled: fields.length > 0 && (input.intent === 'insert' || complete),
-    sortKeys,
+    enabled:
+      fields.length > 0 &&
+      (input.intent === 'insert' || (keys.length > 0 && keys.every((key) => key != null))),
+    sortKeys: keys.filter((key) => key != null),
   };
 }
 
-function fetchBounds(input: SelectedRelationInput) {
-  const fetch = input.target.relation.relType;
-  if (input.intent !== 'edit' || fetch.case !== 'fetch') return { offset: null, count: null };
-  return { offset: fetchValue(fetch.value.offsetExpr), count: fetchValue(fetch.value.countExpr) };
+function fetchValue(expression: Expression | undefined): bigint | null | undefined {
+  if (expression == null) return null;
+  const literal = expression.rexType;
+  if (literal.case !== 'literal') return undefined;
+  if (
+    literal.value.literalType.case === 'null' &&
+    literal.value.literalType.value.kind.case === 'i64'
+  )
+    return null;
+  return literal.value.literalType.case === 'i64' && literal.value.literalType.value >= 0n
+    ? literal.value.literalType.value
+    : undefined;
 }
+
 function fetchTool(input: SelectedRelationInput): CanvasRelationalOperatorTool {
-  const { offset, count } = fetchBounds(input);
+  const fetch = input.target.relation.relType;
+  const offset =
+    input.intent === 'edit' && fetch.case === 'fetch' ? fetchValue(fetch.value.offsetExpr) : null;
+  const count =
+    input.intent === 'edit' && fetch.case === 'fetch' ? fetchValue(fetch.value.countExpr) : null;
   return {
     id: 'fetch',
     active: input.intent === 'edit',
@@ -112,19 +108,6 @@ export const selectedUnaryToolIds = Object.keys(
   selectedUnaryTools
 ) as (keyof typeof selectedUnaryTools)[];
 
-function operationAdmitted(operation: keyof typeof selectedUnaryTools) {
-  const message = {
-    filter: 'FilterRel',
-    sort: 'SortRel',
-    fetch: 'FetchRel',
-    aggregate: 'AggregateRel',
-    window: 'ProjectRel',
-  }[operation];
-  return DVT_SUBSTRAIT_CAPABILITY_CATALOG_V1.entries.some(
-    (entry) =>
-      entry.profileStatus === 'supported-profile' && entry.entryId.endsWith(`/substrait.${message}`)
-  );
-}
 export function projectSelectedRelationTool(
   input: SelectedRelationInput | null,
   operation: keyof typeof selectedUnaryTools
@@ -136,5 +119,16 @@ export function projectSelectedRelationTool(
   )
     return null;
   const tool = selectedUnaryTools[operation](input);
-  return { ...tool, enabled: tool.enabled && operationAdmitted(operation) };
+  const message = {
+    filter: 'FilterRel',
+    sort: 'SortRel',
+    fetch: 'FetchRel',
+    aggregate: 'AggregateRel',
+    window: 'ProjectRel',
+  }[operation];
+  const admitted = DVT_SUBSTRAIT_CAPABILITY_CATALOG_V1.entries.some(
+    (entry) =>
+      entry.profileStatus === 'supported-profile' && entry.entryId.endsWith(`/substrait.${message}`)
+  );
+  return { ...tool, enabled: tool.enabled && admitted };
 }

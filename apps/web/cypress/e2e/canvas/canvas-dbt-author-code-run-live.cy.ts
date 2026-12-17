@@ -132,7 +132,7 @@ function configurePaymentSource(): void {
   openNodeWorkbench('warehouse_payments');
   replaceInput('dbt-package', 'finance analytics');
   replaceInput('dbt-source', 'finance warehouse');
-  replaceInput('dbt-schema', 'finance_raw');
+  replaceInput('dbt-schema', 'warehouse raw');
   replaceInput('dbt-table', 'payments final');
   clickButtonNatively(canvasViewCopy.inspectorApplyLabel);
   waitForPersistedNode({
@@ -141,7 +141,7 @@ function configurePaymentSource(): void {
       dbt: {
         packageName: 'finance analytics',
         sourceName: 'finance_warehouse',
-        schemaName: 'finance_raw',
+        schemaName: 'warehouse raw',
         tableName: 'payments_final',
       },
     },

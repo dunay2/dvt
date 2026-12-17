@@ -32,7 +32,6 @@ function webPath(relative: string): string {
 }
 
 const additionalRevisitConsumers = [
-  resolve('cypress/e2e/canvas/canvas-authoring-field-budgets.cy.ts'),
   resolve('cypress/e2e/canvas/canvas-date-ordering.cy.ts'),
   resolve('cypress/e2e/canvas/canvas-integer-join.cy.ts'),
   resolve('cypress/e2e/canvas/canvas-relational-workbench-pending-join.cy.ts'),
@@ -61,7 +60,6 @@ const additionalRevisitConsumers = [
   resolve('cypress/e2e/canvas/canvas-selected-relation-sort-fetch.cy.ts'),
   resolve('cypress/e2e/canvas/canvas-set-persistence.cy.ts'),
   resolve('cypress/e2e/canvas/canvas-source-filter-authoring.cy.ts'),
-  resolve('cypress/e2e/canvas/canvas-source-inspector-order.cy.ts'),
   resolve('cypress/e2e/canvas/canvas-transform-chain.cy.ts'),
   resolve('cypress/e2e/canvas/canvas-unary-lifecycle.cy.ts'),
 ];

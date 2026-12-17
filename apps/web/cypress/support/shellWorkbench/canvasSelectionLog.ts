@@ -30,12 +30,11 @@ function returnToInitialCanvas(title: string): void {
   cy.get(search).should('have.value', 'orders');
 }
 
-const selectionFailure = 'Could not open the Flow. The current tab is still active.';
-
 function expectSelectionRejected(title: string): void {
+  const failure = 'Could not open the Canvas. The current tab is still active.';
   const errors = '[data-sonner-toast][data-type="error"]';
-  cy.get(errors).should('have.length', 1).and('contain.text', selectionFailure);
-  cy.get(errors).contains(selectionFailure).should('be.visible');
+  cy.get(errors).should('have.length', 1).and('contain.text', failure);
+  cy.get(errors).contains(failure).should('be.visible');
   cy.contains('[role="tab"]', title).should('have.attr', 'aria-selected', 'true');
   cy.get(search).should('have.value', 'orders');
   cy.get('[data-slot="canvas-draft-save-status"]').should('not.exist');
@@ -47,9 +46,12 @@ function expectOperationLog(): void {
   cy.get('#shell-operational-log').click();
   cy.get(`${history} li[data-operation="open"][data-severity="success"]`).should(
     'contain.text',
-    'Flow opened'
+    'Canvas opened'
   );
-  cy.get(`${history} li[data-severity="error"]`).should('contain.text', selectionFailure);
+  cy.get(`${history} li[data-severity="error"]`).should(
+    'contain.text',
+    'Could not open the Canvas.'
+  );
   cy.get(`${history} li[data-operation="close"]`)
     .should('contain.text', 'Review Canvas')
     .and('contain.text', 'e2e-principal');

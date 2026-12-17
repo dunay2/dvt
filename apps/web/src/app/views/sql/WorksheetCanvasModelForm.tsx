@@ -75,7 +75,6 @@ function CanvasPendingModelForm({
 }: Readonly<{ props: WorksheetCanvasModelFormProps; state: ModelState; language: Language }>) {
   const copy = worksheetCanvasModelMessages[language];
   const nameLocked = state.receipt?.kind === 'unknown';
-  const action = state.needsRefresh ? copy.refresh : copy.prepare;
   return (
     <form
       className={styles.form}
@@ -95,7 +94,7 @@ function CanvasPendingModelForm({
       </label>
       <CanvasDestinationNotice props={props} copy={copy} />
       <Button type="submit" disabled={state.busy || !state.canPrepare}>
-        {state.phase === 'proposing' ? copy.busy : action}
+        {state.phase === 'proposing' ? copy.busy : copy.prepare}
       </Button>
       <CanvasProposalConfirmation state={state} copy={copy} />
       <CanvasProposalFeedback

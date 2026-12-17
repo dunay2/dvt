@@ -6,8 +6,6 @@ import type { ICanvasModelSqlQueryPort } from '../../ports/canvasModelSql';
 import type { IWorksheetCanvasModelQueryPort } from '../../ports/worksheetCanvasModel';
 import { createWorksheetCanvasModelQuery } from '../canvas/worksheetCanvasModel.api';
 import type { ISqlWorksheetPort } from '../../ports/sqlWorksheet';
-import type { EntityModelPort } from '../../ports/entities';
-import { createEntityModelPort } from '../workspace/entities.api';
 import type { ILocalDataPort } from '../../ports/localData';
 import { createApiLocalDataPort } from '../workspace/localData.api';
 import { createApiSqlWorksheetPort } from '../sql/sqlWorksheet.api';
@@ -83,7 +81,6 @@ export interface AppServices {
   readonly canvasModelSqlQuery: ICanvasModelSqlQueryPort;
   readonly worksheetCanvasModelQuery: IWorksheetCanvasModelQueryPort;
   readonly sqlWorksheet: ISqlWorksheetPort;
-  readonly entities: EntityModelPort;
   readonly localData: ILocalDataPort;
   readonly workspaceFileContentCommand: IWorkspaceFileContentCommandPort;
   readonly graphDbtWorkspaceArtifactPublicationCommand: IGraphDbtWorkspaceArtifactPublicationCommandPort;
@@ -122,7 +119,6 @@ export interface AppServicesOverrides {
   readonly canvasModelSqlQuery?: ICanvasModelSqlQueryPort;
   readonly worksheetCanvasModelQuery?: IWorksheetCanvasModelQueryPort;
   readonly sqlWorksheet?: ISqlWorksheetPort;
-  readonly entities?: EntityModelPort;
   readonly localData?: ILocalDataPort;
   readonly workspaceFileContentCommand?: IWorkspaceFileContentCommandPort;
   readonly graphDbtWorkspaceArtifactPublicationCommand?: IGraphDbtWorkspaceArtifactPublicationCommandPort;
@@ -207,7 +203,6 @@ export function buildAppServices(overrides: AppServicesOverrides = {}): AppServi
     warehouseSourceImport: overrides.warehouseSourceImport ?? workspacePorts.warehouseSourceImport,
     warehouseSourceDataSampleQuery:
       overrides.warehouseSourceDataSampleQuery ?? workspacePorts.warehouseSourceDataSampleQuery,
-    entities: overrides.entities ?? createEntityModelPort(apiClient),
     ...buildCanvasSqlPorts(overrides, apiClient, frontendOperabilitySink),
     workspaceFileContentCommand:
       overrides.workspaceFileContentCommand ?? workspacePorts.workspaceFileContentCommand,

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { act, createRef } from 'react';
+import React, { act, createRef } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -87,7 +87,7 @@ describe('CanvasContextMenuView', () => {
     await openCommandMenu();
     expect(document.querySelector('[data-slot="canvas-context-menu"]')).not.toBeNull();
     expect(menuButtonLabels('canvas-context-menu-add-group')).toEqual(['Add...']);
-    expect(menuButtonLabels('canvas-context-menu-canvas-group')).toEqual(['Flow properties']);
+    expect(menuButtonLabels('canvas-context-menu-canvas-group')).toEqual(['Canvas properties']);
     expect(
       document.querySelector(
         '[data-slot="canvas-context-menu-item"][data-menu-item-kind="canvas"][data-menu-action="open-add-node-catalog"]'
@@ -272,13 +272,13 @@ describe('CanvasContextMenuView', () => {
     await renderContextMenu(model);
     await openCommandMenu();
     expect(document.body.textContent).toContain('Add...');
-    expect(document.body.textContent).toContain('Flow properties');
+    expect(document.body.textContent).toContain('Canvas properties');
 
     await changeApplicationLanguage('es');
 
     expect(document.body.textContent).toContain('Añadir...');
-    expect(document.body.textContent).toContain('Propiedades del Flow');
-    expect(document.body.textContent).not.toContain('Flow properties');
+    expect(document.body.textContent).toContain('Propiedades del canvas');
+    expect(document.body.textContent).not.toContain('Canvas properties');
   });
 
   it('relocalizes an open component catalog when the application language changes', async () => {
@@ -355,20 +355,28 @@ describe('CanvasContextMenuView', () => {
     });
   }
 
-  async function clickAction(selector: string, label: string): Promise<void> {
-    const button = Array.from(document.querySelectorAll<HTMLElement>(selector)).find((candidate) =>
-      candidate.textContent?.includes(label)
+  async function clickMenuItem(label: string): Promise<void> {
+    const button = Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).find(
+      (candidate) => candidate.textContent?.includes(label)
     );
     expect(button, label).toBeDefined();
-    await act(async () => button!.click());
+
+    await act(async () => {
+      button?.click();
+    });
   }
 
-  function clickMenuItem(label: string): Promise<void> {
-    return clickAction('[role="menuitem"]', label);
-  }
+  async function clickCatalogAction(label: string): Promise<void> {
+    const button = Array.from(
+      document.querySelectorAll<HTMLButtonElement>(
+        '[data-slot="canvas-context-menu-add-catalog-item"]'
+      )
+    ).find((candidate) => candidate.textContent?.includes(label));
+    expect(button, label).toBeDefined();
 
-  function clickCatalogAction(label: string): Promise<void> {
-    return clickAction('[data-slot="canvas-context-menu-add-catalog-item"]', label);
+    await act(async () => {
+      button?.click();
+    });
   }
 
   async function openCommandMenu(): Promise<void> {

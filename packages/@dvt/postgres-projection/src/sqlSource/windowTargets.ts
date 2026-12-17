@@ -10,6 +10,7 @@ import type { Type } from '@buf/substrait_substrait.bufbuild_es/substrait/type_p
 import { create, type MessageInitShape } from '@bufbuild/protobuf';
 
 import type { PostgresAstNode } from '../postgresAst.js';
+import { isWindowDecimalSumOperand } from '../postgresDecimal.js';
 import { sourceFieldType } from '../postgresInputType.js';
 import {
   currentRows,
@@ -259,7 +260,7 @@ function bindWindowSum({ state, names }: WindowScope, call: PostgresAstNode): Wi
     outputType,
     arguments: args,
     options,
-  } = sourceDecimalSum({ state, scope: names }, aggregateCall);
+  } = sourceDecimalSum({ state, scope: names }, aggregateCall, isWindowDecimalSumOperand);
   return { functionReference, outputType, arguments: args, options };
 }
 

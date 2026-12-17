@@ -3,7 +3,6 @@
  * @baseline ADR-0060: the project manifest owns semantics, never the projected Canvas cards.
  * @decision Explicit seed loads are independent of normal dependency traversal.
  * @consequence Only a requested CSV contributes a write and ordering edges to that plan.
- * @version 1.0.0
  */
 import type { DbtProjectGraphProjection } from './DbtProjectGraphProjection.v1.js';
 import type { GenericGraphNodeV1, GenericGraphSourceV1 } from './ExecutionPlan.v1.js';

@@ -7,9 +7,6 @@ export type DbtNodeAuthoringMetadata = Readonly<{
   sourceName: string;
   schemaName: string;
   tableName: string;
-  database?: string;
-  identifier?: string;
-  alias?: string;
   materialized: string;
   selectedSourceId: string;
   projectionColumns: readonly DbtModelProjectionColumn[] | null;
@@ -58,8 +55,7 @@ function readProjectionColumns(value: unknown): readonly DbtModelProjectionColum
   for (const candidate of value) {
     if (!isRecord(candidate)) return null;
     const name = readString(candidate.name);
-    if (name == null || names.has(name)) return null;
-    if (typeof candidate.output !== 'boolean') return null;
+    if (name == null || typeof candidate.output !== 'boolean' || names.has(name)) return null;
     names.add(name);
     columns.push({ name, output: candidate.output });
   }
@@ -95,56 +91,36 @@ function normalizeMaterialized(value: string | undefined): string {
   return VALID_MATERIALIZATIONS.has(normalized) ? normalized : DEFAULT_MATERIALIZATION;
 }
 
-// An empty authored string clears an imported binding. Only an absent field inherits it.
-function bindingValue(authored: unknown, imported: unknown): string | undefined {
-  return typeof authored === 'string' ? authored.trim() : readString(imported);
-}
-
-function readPhysicalBinding(
-  kind: string,
-  dbt: Record<string, unknown> | undefined,
-  imported?: CanonicalNode['metadata']
-): Pick<DbtNodeAuthoringMetadata, 'alias' | 'database' | 'identifier'> {
-  if (kind === 'dvt:transform') {
-    const alias = bindingValue(dbt?.alias, imported?.modelAlias);
-    return alias === undefined ? {} : { alias };
-  }
-  const database = bindingValue(dbt?.database, imported?.database);
-  const identifier = bindingValue(dbt?.identifier, imported?.tableIdentifier);
-  return {
-    ...(database === undefined ? {} : { database }),
-    ...(identifier === undefined ? {} : { identifier }),
-  };
-}
-
-function firstString(...candidates: unknown[]): string | undefined {
-  return candidates.map(readString).find((value) => value !== undefined);
-}
-
 export function createDbtNodeAuthoringMetadata(node: CanonicalNode): DbtNodeAuthoringMetadata {
-  const dbt = readNodeMetadataRecord(node, 'dbt') ?? {};
-  const config = readNodeMetadataRecord(node, 'config') ?? {};
-  const metadata = node.metadata ?? {};
-  const sourceName = firstString(dbt.sourceName, metadata.sourceName, config.sourceName, node.name);
-  const tableName = firstString(
-    config.table,
-    config.tableName,
-    dbt.tableName,
-    config.alias,
-    node.name
-  );
+  const dbtMetadata = readNodeMetadataRecord(node, 'dbt');
+  const configMetadata = readNodeMetadataRecord(node, 'config');
+  const sourceName =
+    readString(dbtMetadata?.sourceName) ??
+    readString(configMetadata?.sourceName) ??
+    normalizeDbtIdentifier(node.name, 'source');
+  const tableName =
+    readString(configMetadata?.table) ??
+    readString(configMetadata?.tableName) ??
+    readString(dbtMetadata?.tableName) ??
+    readString(configMetadata?.alias) ??
+    normalizeDbtIdentifier(node.name, 'table');
+
   return {
-    ...readPhysicalBinding(node.kind, dbt, metadata),
     packageName:
-      firstString(dbt.packageName, metadata.packageName, metadata.package) ?? DEFAULT_PACKAGE_NAME,
+      readString(dbtMetadata?.packageName) ??
+      readString(node.metadata?.package) ??
+      DEFAULT_PACKAGE_NAME,
     sourceName: normalizeDbtIdentifier(sourceName, 'source'),
-    schemaName: firstString(config.schema, dbt.schemaName, metadata.schema) ?? DEFAULT_SCHEMA_NAME,
+    schemaName:
+      readString(configMetadata?.schema) ??
+      readString(dbtMetadata?.schemaName) ??
+      DEFAULT_SCHEMA_NAME,
     tableName: normalizeDbtIdentifier(tableName, 'table'),
     materialized: normalizeMaterialized(
-      firstString(dbt.materialized, config.materialized, metadata.materialized)
+      readString(dbtMetadata?.materialized) ?? readString(configMetadata?.materialized)
     ),
-    selectedSourceId: readString(dbt.selectedSourceId) ?? '',
-    projectionColumns: readProjectionColumns(dbt.projectionColumns),
+    selectedSourceId: readString(dbtMetadata?.selectedSourceId) ?? '',
+    projectionColumns: readProjectionColumns(dbtMetadata?.projectionColumns),
   };
 }
 
@@ -170,7 +146,6 @@ export function applyDbtNodeAuthoringMetadata(
         materialized,
       },
       dbt: {
-        ...readPhysicalBinding(node.kind, metadata),
         packageName: metadata.packageName.trim() || DEFAULT_PACKAGE_NAME,
         sourceName: normalizeDbtIdentifier(metadata.sourceName, 'source'),
         schemaName,

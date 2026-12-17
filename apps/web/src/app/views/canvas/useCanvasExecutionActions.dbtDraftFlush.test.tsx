@@ -52,13 +52,15 @@ function buildDbtNodes(): CanonicalNode[] {
   ];
 }
 
-function modelEdge(sourceId: string): CanonicalEdge {
-  return {
-    id: 'edge-' + sourceId + '-model',
-    sourceId,
-    targetId: 'model-orders',
-    relation: 'lineage',
-  };
+function buildDbtEdges(): CanonicalEdge[] {
+  return [
+    {
+      id: 'edge-source-model',
+      sourceId: 'source-orders',
+      targetId: 'model-orders',
+      relation: 'lineage',
+    },
+  ];
 }
 
 function buildConfiguredDbtNodes(): CanonicalNode[] {
@@ -94,7 +96,7 @@ function buildConfiguredDbtNodes(): CanonicalNode[] {
         dbt: {
           packageName: 'finance analytics',
           sourceName: 'finance_warehouse',
-          schemaName: 'warehouse_raw',
+          schemaName: 'warehouse raw',
           tableName: 'payments_final',
         },
       },
@@ -114,6 +116,18 @@ function buildConfiguredDbtNodes(): CanonicalNode[] {
           selectedSourceId: 'warehouse-payments',
         },
       },
+    },
+  ];
+}
+
+function buildConfiguredDbtEdges(): CanonicalEdge[] {
+  return [
+    ...buildDbtEdges(),
+    {
+      id: 'edge-warehouse-payments-model',
+      sourceId: 'warehouse-payments',
+      targetId: 'model-orders',
+      relation: 'lineage',
     },
   ];
 }
@@ -169,7 +183,7 @@ describe('useCanvasExecutionActions dbt draft flush', () => {
     const plansService = createPlansServiceMock(persistedPlan);
     const runsService = createRunsServiceMock();
     const flushedNodes = buildConfiguredDbtNodes();
-    const flushedEdges = [modelEdge('source-orders'), modelEdge('warehouse-payments')];
+    const flushedEdges = buildConfiguredDbtEdges();
     const flushDraftForExecution = vi.fn(async () => ({
       ok: true as const,
       canonicalNodes: flushedNodes,
@@ -183,7 +197,7 @@ describe('useCanvasExecutionActions dbt draft flush', () => {
       initialPlan: null,
       stateful: true,
       canonicalNodes: buildDbtNodes(),
-      canonicalEdges: [modelEdge('source-orders')],
+      canonicalEdges: buildDbtEdges(),
       executionStrategy: {
         kind: 'planner_generic_preview',
         previewProfile: 'planner-generic-v1',
@@ -198,14 +212,9 @@ describe('useCanvasExecutionActions dbt draft flush', () => {
     await harness.clickPlan();
 
     expect(flushDraftForExecution).toHaveBeenCalledTimes(1);
-    expect(harness.shellFeedback.error).not.toHaveBeenCalled();
     expect(harness.graphDbtWorkspaceArtifactPublicationCommand.publish).toHaveBeenCalledWith(
       expect.objectContaining({
         artifacts: expect.arrayContaining([
-          expect.objectContaining({
-            path: 'models/schema.yml',
-            content: expect.stringContaining('schema: warehouse_raw'),
-          }),
           expect.objectContaining({
             path: 'models/payments_model.sql',
             content: expect.stringContaining("{{ source('finance_warehouse', 'payments_final') }}"),

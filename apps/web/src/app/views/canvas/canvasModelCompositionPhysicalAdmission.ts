@@ -6,8 +6,7 @@
  * @consequence Upstream Sources and native Model copies remain eligible without weakening the binder.
  * @version 1.0.0
  */
-import { resolvePostgresWorkspaceNodeInstances } from '@dvt/postgres-projection';
-import { projectWorkspaceNodeInstanceEdges } from '@dvt/contracts';
+import { resolveWorkspaceNodeInstances, projectWorkspaceNodeInstanceEdges } from '@dvt/contracts';
 import type { CanonicalEdge, CanonicalNode } from '../../types/canonical';
 import { resolveCanvasPhysicalCompositionInput } from './canvasPhysicalCompositionInput';
 import { readDvtTransformAuthoringAuthority } from './canvasDvtTransformAuthoringAuthority';
@@ -54,7 +53,7 @@ export function readCanvasModelCompositionPhysicalInputs(
     inputs: readonly CanvasDvtCompositionInput[];
   }>
 ): ReadonlyMap<string, CanvasDvtCompositionInput | null> {
-  const nodes = resolvePostgresWorkspaceNodeInstances(args.nodes);
+  const nodes = resolveWorkspaceNodeInstances(args.nodes);
   const physical = physicalInputsByReference({
     nodes: new Map(nodes.map((node) => [node.id, node])),
     edges: projectWorkspaceNodeInstanceEdges(args.nodes, args.edges),
@@ -77,9 +76,7 @@ export function assertCanvasModelCompositionPhysicalInputAvailable(
     edges: readonly CanonicalEdge[];
   }>
 ): void {
-  const nodes = new Map(
-    resolvePostgresWorkspaceNodeInstances(args.nodes).map((node) => [node.id, node])
-  );
+  const nodes = new Map(resolveWorkspaceNodeInstances(args.nodes).map((node) => [node.id, node]));
   const source = nodes.get(args.sourceId);
   const key = source == null ? null : canvasPhysicalSourceReferenceKey(source);
   if (key == null) return;

@@ -4,8 +4,6 @@ import type { ReactNode } from 'react';
 import { PluginContributionBoundary } from '../../plugins/PluginContributionBoundary';
 import { NodePropertiesTabs } from '../../components/inspector/NodePropertiesTabs';
 import type { NodePropertySectionId } from '../../components/inspector/nodePropertiesContracts';
-import { CanvasInstanceSourceField } from './CanvasInstanceSourceField';
-import { hasCanvasInspectorNodeDraftChanges } from './canvasInspectorAuthoringModel';
 import { CanvasInspectorAuthoringSection } from './CanvasInspectorAuthoringSection';
 import type { CanvasNodeWorkbenchContribution } from './canvasNodeWorkbenchContribution';
 import { DvtTransformCodeWorkbenchContent } from './DvtTransformCodeWorkbenchContent';
@@ -50,56 +48,34 @@ function buildContributionChildrenBySection(
   );
 }
 
-type SectionContent = Partial<Record<NodePropertySectionId, ReactNode>>;
-function addAuthoringFields({
-  renderAuthoringSection,
-  sectionBeforeChildren,
-  sectionAfterChildren,
-  approvedWarehouseSourceOverview,
-  semanticDvtTransform,
-}: Readonly<{
-  renderAuthoringSection: (section: 'general' | 'code' | 'sink') => JSX.Element;
-  sectionBeforeChildren: SectionContent;
-  sectionAfterChildren: SectionContent;
-  approvedWarehouseSourceOverview: boolean;
-  semanticDvtTransform: boolean;
-}>): void {
-  if (!approvedWarehouseSourceOverview) {
-    sectionBeforeChildren.general = (
-      <>
-        {renderAuthoringSection('general')}
-        {sectionBeforeChildren.general}
-      </>
-    );
-  }
-  for (const sectionId of ['code', 'sink'] as const) {
-    if (sectionId === 'code' && semanticDvtTransform) continue;
-    sectionAfterChildren[sectionId] = (
-      <>
-        {sectionAfterChildren[sectionId]}
-        {renderAuthoringSection(sectionId)}
-      </>
-    );
-  }
-}
-
-type WorkbenchProps = CanvasNodeWorkbenchPanelProps & { controller: CanvasNodeWorkbenchController };
-function buildWorkbenchSections({
+export function CanvasNodeWorkbenchSections({
+  controller,
   nodes,
   edges,
   authoring,
-  controller,
+  activeRunId,
+  onClose,
   codeProjection,
-}: Pick<WorkbenchProps, 'nodes' | 'edges' | 'authoring' | 'controller' | 'codeProjection'>) {
+}: CanvasNodeWorkbenchPanelProps & { controller: CanvasNodeWorkbenchController }): JSX.Element {
   const {
     node,
     copy,
+    workspaceLayoutKey,
     draftController,
+    renderTableCell,
+    transferColumns,
     presentationTruth,
     semanticDvtTransform,
     approvedWarehouseSourceOverview,
     baseModel,
     contributionModel,
+    contributedSectionIds,
+    panels,
+    model,
+    resolvedPrimarySectionIds,
+    resolvedActiveTab,
+    containsCanonicalCodeOutput,
+    onActiveTabChange,
   } = controller;
   const renderAuthoringSection = (
     section: 'general' | 'columns' | 'code' | 'sink'
@@ -157,24 +133,28 @@ function buildWorkbenchSections({
     );
   }
 
-  if (authoring.canEditNode)
-    addAuthoringFields({
-      renderAuthoringSection,
-      sectionBeforeChildren,
-      sectionAfterChildren,
-      approvedWarehouseSourceOverview,
-      semanticDvtTransform,
-    });
+  if (authoring.canEditNode) {
+    if (!approvedWarehouseSourceOverview) {
+      sectionBeforeChildren.general = (
+        <>
+          {renderAuthoringSection('general')}
+          {sectionBeforeChildren.general}
+        </>
+      );
+    }
+    for (const sectionId of ['code', 'sink'] as const) {
+      if (sectionId === 'code' && semanticDvtTransform) continue;
+      sectionAfterChildren[sectionId] = (
+        <>
+          {sectionAfterChildren[sectionId]}
+          {renderAuthoringSection(sectionId)}
+        </>
+      );
+    }
+  }
 
   sectionBeforeChildren.general = (
     <>
-      <CanvasInstanceSourceField
-        node={node}
-        nodes={nodes}
-        edges={edges}
-        authoring={authoring}
-        dirty={hasCanvasInspectorNodeDraftChanges(node, draftController.draft)}
-      />
       <CanvasModelIdentityField
         node={node}
         nodes={nodes}
@@ -186,35 +166,6 @@ function buildWorkbenchSections({
     </>
   );
 
-  return { sectionBeforeChildren, sectionAfterChildren };
-}
-
-export function CanvasNodeWorkbenchSections({
-  controller,
-  authoring,
-  activeRunId,
-  onClose,
-  ...content
-}: CanvasNodeWorkbenchPanelProps & { controller: CanvasNodeWorkbenchController }): JSX.Element {
-  const {
-    node,
-    copy,
-    workspaceLayoutKey,
-    renderTableCell,
-    transferColumns,
-    contributedSectionIds,
-    panels,
-    model,
-    resolvedPrimarySectionIds,
-    resolvedActiveTab,
-    containsCanonicalCodeOutput,
-    onActiveTabChange,
-  } = controller;
-  const { sectionBeforeChildren, sectionAfterChildren } = buildWorkbenchSections({
-    ...content,
-    controller,
-    authoring,
-  });
   return (
     <NodePropertiesTabs
       node={node}

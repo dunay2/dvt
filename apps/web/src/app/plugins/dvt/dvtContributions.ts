@@ -68,13 +68,13 @@ export const dvtContributions: PluginContributions = {
       graphStrategy: transformationCanvasGraphStrategy,
       surfaceStrategy: dvtCanvasSurfaceStrategy,
       label: 'Transformation',
-      description: 'Build a transformation Flow in the project draft.',
-      createTitle: 'Transformation Flow',
+      description: 'Flow-based transformation canvas for the protected authoring draft.',
+      createTitle: 'Transformation canvas',
       localizedCopy: {
         es: {
           label: 'Transformación',
-          description: 'Diseña un Flow de transformación en el borrador del proyecto.',
-          createTitle: 'Flow de transformación',
+          description: 'Canvas de flujo para el borrador protegido de autoría.',
+          createTitle: 'Canvas de transformación',
         },
       },
       nodeKinds: DVT_AUTHORING_NODE_KINDS,

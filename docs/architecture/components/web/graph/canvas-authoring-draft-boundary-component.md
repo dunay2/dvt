@@ -899,17 +899,3 @@ flowchart TD
   component loses semantic entrypoint value
 
 > Section status: Active. Owner: Frontend / Architecture. Colocation does not merge component responsibilities.
-
-## Reviewing a native Git revision (#4378)
-
-From Models, compare the selected saved model or project with one immutable
-[Git revision](../code-workbench-workspace-files-component.md). A local draft
-candidate has no write effect. Explicit confirmation reuses the guarded
-ImportProjectSnapshot adapter and SaveWorkspaceGraphDraft command with the
-reviewed baseline revision and existing authorization. For a single model
-replace only its definition and incoming edges inside the owning Flow. Keep
-the other models, other Flows and current positions. Reject missing inputs
-and mismatched ownership before saving. For a project, review the entire
-graph replacement separately from the captured view files. Restore view
-files explicitly under the workspace file revision check. The project Git
-commit is atomic. Graph and view recovery are distinct user decisions.

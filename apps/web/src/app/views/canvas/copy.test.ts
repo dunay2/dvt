@@ -135,8 +135,8 @@ describe('canvas copy catalog', () => {
   });
 
   it('localizes data Preview without confusing it with Run', () => {
-    expect(resolveCanvasSemanticEditorCopy('es').previewAction).toBe('Ver muestra');
-    expect(resolveCanvasSemanticEditorCopy('en').previewAction).toBe('View sample');
+    expect(resolveCanvasSemanticEditorCopy('es').previewAction).toBe('Vista previa');
+    expect(resolveCanvasSemanticEditorCopy('en').previewAction).toBe('Preview');
   });
   it.each(['en-US', 'es-ES'])(
     'resolves instance copy through the canonical locale catalogs (%s)',
@@ -216,15 +216,15 @@ describe('canvas copy catalog', () => {
   it('resolves Canvas workbench and autosave chrome from one locale catalog', () => {
     const spanishCopy = resolveCanvasViewCopy('es-ES');
 
-    expect(canvasViewCopy.routeNeedsCanvasTitle).toBe('Flow');
+    expect(canvasViewCopy.routeNeedsCanvasTitle).toBe('Canvas');
     expect(canvasViewCopy.routeNeedsCanvasMessage).toBe(
       'Add sources and build your transformations here.'
     );
-    expect(spanishCopy.routeNeedsCanvasTitle).toBe('Flow');
+    expect(spanishCopy.routeNeedsCanvasTitle).toBe('Canvas');
     expect(spanishCopy.routeNeedsCanvasMessage).toBe(
       'Añade fuentes y construye tus transformaciones aquí.'
     );
-    expect(spanishCopy.projectCanvasMenuLabel).toBe('Flows');
+    expect(spanishCopy.projectCanvasMenuLabel).toBe('Canvas');
     expect(spanishCopy.toolbarProjectSnapshotMenuLabel).toBe('Instantáneas del proyecto');
     expect(canvasViewCopy.canvasNodePortTargetLabel).toBe('Connect incoming port');
     expect(canvasViewCopy.canvasNodePortSourceLabel).toBe('Connect outgoing port');

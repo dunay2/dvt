@@ -11,7 +11,7 @@ import { create } from '@bufbuild/protobuf';
 import { deriveExpressionSchema } from '@dvt/substrait-analysis';
 
 import type { PostgresAstNode } from '../postgresAst.js';
-import { decimalSumScale, postgresDecimalType } from '../postgresDecimal.js';
+import { isDecimalSumOperand, postgresDecimalType } from '../postgresDecimal.js';
 import { buildPostgresScalarCast } from '../postgresScalarCast.js';
 import { decimalSumInvocation, decimalSumProfile } from '../substrait-profile/decimalSum.js';
 import { arithmeticSumUrn, sumOverload } from '../substrait-profile/sumCapabilities.js';
@@ -19,8 +19,7 @@ import { createSumFunction } from '../substraitSumFunction.js';
 
 import { sourceError, sqlList, sqlObject } from './context.js';
 import { assertOrdinarySqlCall, ensureSourceFunction } from './functionBindings.js';
-import type { PredicateContext } from './predicateOperands.js';
-import { bindArithmetic } from './sourceArithmetic.js';
+import { operand, type PredicateContext } from './predicateOperands.js';
 import { bindSumCase } from './sumCaseOperand.js';
 
 function sumArgument(context: PredicateContext, call: PostgresAstNode): Expression {
@@ -29,25 +28,29 @@ function sumArgument(context: PredicateContext, call: PostgresAstNode): Expressi
   if (args.length !== 1) return sourceError('unsupported_sql', 'SUM requires one argument.', call);
   const arg = sqlObject(args[0]);
   return arg['CaseExpr'] == null
-    ? bindArithmetic(context, arg)
+    ? operand(context, arg)
     : bindSumCase(context, sqlObject(arg['CaseExpr']));
 }
 
 function decimalOperand(
   input: Expression,
   type: Type,
-  call: PostgresAstNode
-): Readonly<{ value: Expression; scale: number }> {
+  call: PostgresAstNode,
+  isAdmittedOperand: (type: Type) => boolean
+): Expression {
   if (type.kind.case === 'i64')
-    return { value: buildPostgresScalarCast(input, postgresDecimalType(19, 0, true)), scale: 0 };
-  const scale = decimalSumScale(type);
-  if (scale !== undefined) return { value: input, scale };
-  return sourceError('unknown_type', 'SUM requires bigint or an admitted decimal operand.', call);
+    return buildPostgresScalarCast(input, postgresDecimalType(19, 0, true));
+  if (isAdmittedOperand(type)) return input;
+  return sourceError(
+    'unknown_type',
+    'SUM requires bigint or an admitted scale-zero decimal operand.',
+    call
+  );
 }
 
 function decimalMeasure(
   context: PredicateContext,
-  { value, scale }: ReturnType<typeof decimalOperand>,
+  value: Expression,
   call: PostgresAstNode
 ): AggregateFunction {
   const identity = decimalSumProfile.identity;
@@ -56,7 +59,7 @@ function decimalMeasure(
     return sourceError('unsupported_sql', 'Decimal SUM is not admitted.', call);
   return create(AggregateFunctionSchema, {
     functionReference: ensureSourceFunction(context.state.plan, identity),
-    outputType: postgresDecimalType(38, scale, true),
+    outputType: postgresDecimalType(38, 0, true),
     arguments: [{ argType: { case: 'value', value } }],
     options: invocation.options.map(({ name, preference }) => ({
       name,
@@ -69,11 +72,12 @@ function decimalMeasure(
 
 export function sourceDecimalSum(
   context: PredicateContext,
-  call: PostgresAstNode
+  call: PostgresAstNode,
+  isAdmittedOperand = isDecimalSumOperand
 ): AggregateFunction {
   const input = sumArgument(context, call);
   const { type } = deriveExpressionSchema(input, context.scope.schema);
-  return decimalMeasure(context, decimalOperand(input, type, call), call);
+  return decimalMeasure(context, decimalOperand(input, type, call, isAdmittedOperand), call);
 }
 
 export function sourceGroupedSum(
@@ -83,7 +87,7 @@ export function sourceGroupedSum(
   const input = sumArgument(context, call);
   const { type } = deriveExpressionSchema(input, context.scope.schema);
   if (type.kind.case !== 'i32')
-    return decimalMeasure(context, decimalOperand(input, type, call), call);
+    return decimalMeasure(context, decimalOperand(input, type, call, isDecimalSumOperand), call);
   const overload = sumOverload(type);
   if (overload == null)
     return sourceError('unknown_type', 'Integer SUM has no admitted overload.', call);

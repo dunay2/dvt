@@ -7,15 +7,12 @@
  */
 .viewport {
   position: relative;
-  display: flex;
-  flex-direction: column;
   flex: 1 1 0%;
   overflow: hidden;
 }
 
 .contextSurface {
-  min-height: 0;
-  flex: 1 1 0%;
+  height: 100%;
   width: 100%;
   outline-style: none;
 }
@@ -31,14 +28,6 @@
 .minimap {
   border-radius: var(--radius-lg);
 }
-.viewport[data-overview] [data-slot='graph-node-card'] {
-  min-block-size: 0;
-  padding-block: 4px;
-}
-
-.viewport[data-overview] [data-slot='graph-node-card-kind'],
-.viewport[data-overview] [data-slot='graph-node-tag-list'],
-.viewport[data-overview] [data-slot='graph-node-metric-row'],
 .viewport[data-overview] [data-slot='graph-node-card-columns'],
 .viewport[data-overview] :global(.react-flow__edge-columnLineage),
 .viewport[data-overview] [data-slot='canvas-column-lineage-remove'] {
@@ -56,126 +45,42 @@
   background: var(--surface-panel);
 }
 
-.viewport [data-slot='canvas-output-plan'][aria-pressed='true'] {
-  color: var(--text-strong);
-  background: var(--surface-selected);
-}
 .previewChoices {
-  flex: 0 0 auto;
-  container-type: inline-size;
+  position: absolute;
+  inset-block-start: calc(var(--spacing) * 3);
+  inset-inline-start: calc(var(--spacing) * 3);
+  z-index: 3;
+  max-inline-size: min(27rem, 75%);
+  padding: calc(var(--spacing) * 2);
+  border: 1px solid var(--border-subtle);
+  border-inline-start: 2px solid var(--status-warning);
+  border-radius: var(--radius-sm);
   background: var(--surface-panel);
-  border-block-start: 1px solid var(--border-subtle);
   color: var(--text-strong);
   font-size: var(--text-ui-caption);
   line-height: var(--text-ui-caption-line-height);
 }
-.flowRow,
-.flowTitle,
-.outputRow,
-.planState {
+.previewChoices p {
   display: flex;
-  align-items: center;
-  gap: calc(var(--spacing) * 2);
-}
-.flowRow {
-  flex-wrap: wrap;
-  min-block-size: calc(var(--shell-control-height) + 8px);
-  padding: 4px calc(var(--spacing) * 3);
-}
-.flowTitle {
-  flex: none;
-  gap: 6px;
-  padding-inline-end: calc(var(--spacing) * 3);
-  border-inline-end: 1px solid var(--border-subtle);
-}
-.flowRow .cardDensity {
-  block-size: var(--shell-control-height);
-  padding-inline: calc(var(--spacing) * 2);
-  font-size: inherit;
-}
-.flowRow .cardDensity[aria-pressed='true'] {
-  background: var(--surface-selected);
-  color: var(--text-strong);
-  box-shadow: inset 0 0 0 1px var(--focus-ring);
-}
-.outputRow {
-  flex: 1 1 12rem;
-  justify-content: flex-end;
-  min-inline-size: 0;
-}
-.outputRow svg {
-  flex: none;
-}
-.outputRow select,
-.outputName {
-  min-inline-size: 0;
-  max-inline-size: min(27rem, 78cqi);
-  text-overflow: ellipsis;
-  overflow: hidden;
-  white-space: nowrap;
-}
-.outputRow select {
-  color: var(--text-strong);
-  background: var(--surface-panel);
-  padding-inline: calc(var(--spacing) * 2);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-sm);
-}
-.outputRow button,
-.outputRow select {
-  block-size: var(--shell-control-height);
-  font-size: inherit;
-}
-.outputRow button:last-child {
-  max-inline-size: 100%;
-  flex: none;
-}
-.outputRow select:focus-visible {
-  outline: 2px solid var(--focus-ring);
-}
-.planState,
-.outputLabel,
-.planDetails dt,
-.planDetails p {
-  color: var(--text-muted);
-}
-.planState {
-  flex: none;
-}
-.planDetails {
-  padding: calc(var(--spacing) * 3);
-  max-block-size: min(12rem, 27vh);
-  overflow: auto;
-  border-block-end: 1px solid var(--border-subtle);
-}
-.planDetails dl {
+  align-items: flex-start;
+  gap: var(--spacing);
   margin: 0;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: calc(var(--spacing) * 3);
 }
-.planDetails dd {
-  margin: var(--spacing) 0 0;
-  overflow-wrap: anywhere;
-  font-weight: 500;
+.previewChoices svg {
+  flex: none;
+  inline-size: 1em;
+  block-size: 1em;
+  color: var(--status-warning);
 }
-.planDetails p {
-  margin: calc(var(--spacing) * 2) 0 0;
+.previewChoicesActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing);
+  max-block-size: 20vh;
+  margin-block-start: var(--spacing);
+  overflow: auto;
 }
-@container (max-width: 720px) {
-  .planState,
-  .outputLabel {
-    display: none;
-  }
-  .planDetails dl {
-    grid-template-columns: 1fr;
-    gap: var(--spacing);
-  }
-  .planDetails dl > div {
-    display: grid;
-    grid-template-columns: 1fr 2fr;
-  }
-  .planDetails dd {
-    margin: 0;
-  }
+.previewChoicesActions button {
+  block-size: var(--shell-control-height);
+  font-size: inherit;
 }

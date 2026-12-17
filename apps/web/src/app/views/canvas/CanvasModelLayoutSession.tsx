@@ -104,7 +104,6 @@ export function CanvasModelLayoutSession({
   return (
     <RelationalLayoutSession
       key={layoutKey}
-      layoutKey={layoutKey}
       isolated={layoutKey != null}
       initialPositions={reconciled}
       onPositionsChange={publish}

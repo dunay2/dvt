@@ -119,7 +119,6 @@ function TreeView({
         </RelationalViewportSurface>
         <div className="absolute bottom-3 left-3 z-10 rounded-md border border-(--border-subtle) bg-(--surface-panel) p-1 shadow-md">
           <CanvasRelationalTreeZoomControls
-            joinScope={{ root, onExpand }}
             copy={copy}
             zoom={viewport.zoom}
             minimumZoom={viewport.minimumZoom}

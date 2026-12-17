@@ -1,7 +1,7 @@
 /** Confirm source freshness and preserve one idempotent graph-save acknowledgement. */
 import { useState } from 'react';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
-import type { WorkspaceGraphDraftSaveResponse } from '@dvt/contracts';
+import type { WorkspaceGraphDraftSaveResponse, WorkspaceGraphDraftScope } from '@dvt/contracts';
 import { queryKeys } from '../../queries/queryKeys';
 import {
   useWorksheetCanvasModelQuery,
@@ -55,7 +55,6 @@ async function saveWorksheetProposal(
   try {
     return (
       await authoring.saveGraphDraft({
-        worksheet: prepared.snapshot.request,
         draft: proposal.draft,
         expectedRevision: proposal.expectedRevision,
         idempotencyKey: 'worksheet-canvas-model:' + proposal.proposalSha256,
@@ -66,17 +65,13 @@ async function saveWorksheetProposal(
   }
 }
 
-async function reconcileWorksheetReceipt(
-  cache: QueryClient,
-  kind: WorksheetCanvasReceipt['kind'],
-  prepared: PreparedWorksheetCanvasProposal
-) {
-  if (kind !== 'saved' && kind !== 'conflict') return;
-  const { scope } = prepared.proposal;
-  const keys = queryKeys.workspace.forLayout(
-    [scope.tenantId, scope.projectId, scope.environmentId].join('::')
-  );
-  await cache.invalidateQueries({ queryKey: keys.graphDraft() });
+function invalidateWorksheetDraft(cache: QueryClient, scope: WorkspaceGraphDraftScope) {
+  const { tenantId, projectId, environmentId } = scope;
+  return cache.invalidateQueries({
+    queryKey: queryKeys.workspace
+      .forLayout(`${tenantId}::${projectId}::${environmentId}`)
+      .graphDraft(),
+  });
 }
 
 export function useWorksheetCanvasPublication(
@@ -100,7 +95,8 @@ export function useWorksheetCanvasPublication(
         }
       }
       const kind = await saveWorksheetProposal(authoring, prepared);
-      await reconcileWorksheetReceipt(cache, kind, prepared);
+      if (kind === 'saved' || kind === 'conflict')
+        await invalidateWorksheetDraft(cache, prepared.proposal.scope);
       if (operation.alive())
         setReceipt({ kind, name: prepared.proposal.name, modelId: prepared.proposal.modelId });
     });

@@ -10,7 +10,6 @@ import { APPLICATION_LANGUAGE_STORAGE_KEY } from '../../../src/app/stores/applic
 import { contextFixture } from '../../../src/app/views/code/codeWorkspaceFileContext.test-support';
 import { stubCanvasDraftRead } from '../../support/canvasDraftAuthoring';
 import { stubE2eApi, stubE2eJsonApi } from '../../support/e2eApiStub';
-import { resolvedToken } from '../../support/resolvedToken';
 import {
   E2E_PROJECT_WORKSPACE,
   stubShellBootstrapApis,
@@ -63,6 +62,18 @@ function stubProjectFiles(files: ReadonlyMap<string, FileContent> = new Map()): 
             },
     };
   });
+}
+
+function resolvedToken(window: Window, property: string, token: string): string {
+  const probe = window.document.createElement('span');
+  probe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;display:block';
+  probe.style.setProperty(property, `var(${token})`);
+  window.document.body.append(probe);
+  try {
+    return window.getComputedStyle(probe).getPropertyValue(property);
+  } finally {
+    probe.remove();
+  }
 }
 
 function assertCompactTemplatesPresentation(): void {

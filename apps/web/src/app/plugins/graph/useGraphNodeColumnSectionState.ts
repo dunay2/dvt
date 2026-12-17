@@ -1,24 +1,10 @@
 /** Owned concern: coordinate graph-node column section interaction state. */
-import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useLayoutEffect, useState } from 'react';
 
 import { useShallow } from 'zustand/react/shallow';
 import { CanvasMeasuredColumnPorts } from '../../components/canvas/canvasMeasuredColumnPorts';
 import type { GraphNodeColumn, GraphNodeColumnSectionProps } from './graphNodeColumnContracts';
 import { useGraphNodeColumnReorder } from './useGraphNodeColumnReorder';
-
-function useVisibleColumnHandles(
-  columns: readonly GraphNodeColumn[],
-  directions: GraphNodeColumnSectionProps['portDirections']
-): readonly string[] {
-  return useShallow((rows: readonly GraphNodeColumn[]) =>
-    rows.flatMap((row) =>
-      (directions ?? []).flatMap((direction) => {
-        const id = direction === 'source' ? row.sourceHandleId : row.targetHandleId;
-        return id == null ? [] : [id];
-      })
-    )
-  )(columns);
-}
 
 function useMeasuredColumnLayout(
   props: GraphNodeColumnSectionProps,
@@ -26,15 +12,18 @@ function useMeasuredColumnLayout(
 ): void {
   const report = useContext(CanvasMeasuredColumnPorts);
   const directions = props.portDirections;
-  const visibleHandles = useVisibleColumnHandles(columns, directions);
+  const visibleHandles = useShallow((rows: readonly GraphNodeColumn[]) =>
+    rows.flatMap((row) =>
+      (directions ?? []).flatMap((direction) => {
+        const id = direction === 'source' ? row.sourceHandleId : row.targetHandleId;
+        return id == null ? [] : [id];
+      })
+    )
+  )(columns);
   const directionKey = directions?.join(':') ?? '';
   const { nodeId, onColumnLayoutChange } = props;
-  const hadHandles = useRef(false);
   useLayoutEffect(() => {
-    // React Flow measures the shell on mount. Only changed ports require another pass.
-    const hasHandles = visibleHandles.length > 0;
-    if (hasHandles || hadHandles.current) onColumnLayoutChange?.();
-    hadHandles.current = hasHandles;
+    onColumnLayoutChange?.();
     if (nodeId != null) return report?.(nodeId, visibleHandles);
   }, [visibleHandles, directionKey, report, nodeId, onColumnLayoutChange]);
 }

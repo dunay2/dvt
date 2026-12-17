@@ -65,13 +65,11 @@ export function useCanvasRelationalTreeViewport(fitPadding = 32): Readonly<{
       contentHeight: contentSize.current?.height ?? content.offsetHeight,
       padding: fitPadding,
     });
-    autoFit.current = true;
+    autoFit.current = false;
     setExtent(null);
     setZoom(nextZoom);
     setMinimumZoom(Math.min(CANVAS_RELATIONAL_TREE_MIN_ZOOM, nextZoom));
-    requestAnimationFrame(() => {
-      if (autoFit.current) center(nextZoom);
-    });
+    requestAnimationFrame(() => center(nextZoom));
   }, [autoFit, center, contentSize, fitPadding, setExtent, setMinimumZoom, setZoom]);
 
   useLayoutEffect(() => {

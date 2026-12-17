@@ -4,12 +4,10 @@ import {
   selectDvtSubstraitRelation,
   type IndexedRelation,
   type ProducerGraph,
-  type ResolvedProducer,
 } from '@dvt/substrait-analysis';
 
 import { renderPostgresAst } from '../renderPostgresAst.js';
 
-import { bindPhysicalReads, type PhysicalSourceResolver } from './bindPhysicalReads.js';
 import type { ProducerSqlBinding } from './producerRead.js';
 import {
   projectSubstraitToPostgresAst,
@@ -21,7 +19,6 @@ type ProjectionGraph = ProducerGraph &
   Readonly<{
     relationId?: string;
     materializeOutput?: boolean;
-    resolvePhysicalSource?: PhysicalSourceResolver;
     externalProjections?: ReadonlyMap<string, SubstraitPostgresAstProjection>;
   }>;
 
@@ -48,18 +45,6 @@ function rootProjectionMode(
   return args.relationId == null ? 'publication' : 'selected-relation';
 }
 
-function requireRetainedOutput(
-  original: ResolvedProducer['document'] | undefined,
-  { document, index }: ResolvedProducer
-): void {
-  if (!original || original === document) return;
-  const root = index.relations.get(index.rootId)!;
-  if (root.fields.length > 0) return;
-  if (original.sidecar.fields.some((field) => field.relationId === index.rootId)) {
-    throw new Error('Producer refresh removed every output field.');
-  }
-}
-
 export async function projectSubstraitProducerGraph(
   args: ProjectionGraph
 ): Promise<SubstraitPostgresProjection> {
@@ -74,9 +59,7 @@ export async function projectSubstraitProducerGraph(
   const project = (nodeId: string): SubstraitPostgresAstProjection => {
     const previous = results.get(nodeId);
     if (previous != null) return previous;
-    const resolved = graph.get(nodeId)!;
-    requireRetainedOutput(documents.get(nodeId), resolved);
-    const { index } = resolved;
+    const { document, index } = graph.get(nodeId)!;
     if (args.externalProducers?.has(nodeId)) {
       const root = index.relations.get(index.rootId)!;
       const external = externalResult(args.externalProjections?.get(nodeId), root);
@@ -94,7 +77,6 @@ export async function projectSubstraitProducerGraph(
       });
     }
     const mode = nodeId === args.targetId ? rootProjectionMode(args) : 'publication';
-    const document = bindPhysicalReads(resolved, args.resolvePhysicalSource);
     const result = projectSubstraitToPostgresAst(document, producers, mode);
     results.set(nodeId, result);
     return result;

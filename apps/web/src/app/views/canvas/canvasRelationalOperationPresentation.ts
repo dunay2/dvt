@@ -7,7 +7,6 @@ import {
   Filter,
   FunctionSquare,
   Layers3,
-  Link2,
   ListFilter,
   Sigma,
   Table2,
@@ -113,7 +112,6 @@ export const canvasRelationalOperationPresentation = {
 
 export type CanvasPresentationOperation =
   | CanvasRelationalOperation
-  | 'reference'
   | 'read'
   | 'filter'
   | 'aggregate'
@@ -124,7 +122,6 @@ export type CanvasPresentationOperation =
   | 'unsupported';
 
 export const canvasRelationalUnaryPresentation = {
-  reference: { labelKey: 'operationReferenceLabel', icon: Link2, category: 'read' },
   read: { labelKey: 'operationReadLabel', icon: Table2, category: 'read' },
   filter: { labelKey: 'operationFilterLabel', icon: Filter, category: 'filter' },
   aggregate: { labelKey: 'operationAggregateLabel', icon: Sigma, category: 'aggregate' },

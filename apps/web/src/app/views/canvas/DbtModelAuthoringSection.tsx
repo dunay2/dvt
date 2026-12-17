@@ -1,7 +1,6 @@
 /** Owned concern: render dbt model authoring fields. */
 import type { Dispatch, SetStateAction } from 'react';
 
-import { DbtBindingField } from './DbtBindingField';
 import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
 import { inspectorVisualClasses } from '../../components/inspector/inspectorVisualTokens';
@@ -74,15 +73,6 @@ export function DbtModelAuthoringSection({
       </div>
 
       <div className="grid grid-cols-1 gap-3">
-        <DbtBindingField
-          field="alias"
-          label={canvasViewCopy.inspectorDbtAliasLabel}
-          nodeId={node.id}
-          value={draft.alias}
-          disabled={disabled}
-          onChange={onChange}
-          onBlur={() => onCommitChange(draft)}
-        />
         <div className="space-y-2">
           <Label htmlFor={`inspector-dbt-materialized-${node.id}`}>
             {canvasViewCopy.inspectorDbtMaterializedLabel}

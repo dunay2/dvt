@@ -10,12 +10,6 @@ export function useExplorerSelection() {
 export const ExplorerSession = createContext<ReturnType<typeof useExplorerSelection> | null>(null);
 
 export const ComparisonExplorer = createContext<HTMLDivElement | null>(null);
-export const ModelSqlDock = createContext<Readonly<{
-  side: HTMLDivElement | null;
-  toggle: () => void;
-}> | null>(null);
-// Both panes of a split are visible. Only one owns navigation and shortcuts.
-export const DocumentVisible = createContext(true);
 export const DocumentForeground = createContext(true);
 type SqlHeaderSlots = { tabs: HTMLDivElement | null; tools: HTMLDivElement | null };
 export const SqlTabHost = createContext<SqlHeaderSlots>({ tabs: null, tools: null });

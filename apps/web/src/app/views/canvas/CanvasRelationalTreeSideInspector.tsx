@@ -99,7 +99,7 @@ export function CanvasRelationalTreeSideInspector({
         onPendingChange={modelOutput.setPending}
       />
     );
-  const inspection = resolveRelationalInspection(model.selectedNode, model.projection.root);
+  const inspection = resolveRelationalInspection(model.selectedNode);
   const selectedProducerId = model.projection.inputs.find(
     (input) => input.relationId === inspection?.relationId
   )?.sourceNodeId;

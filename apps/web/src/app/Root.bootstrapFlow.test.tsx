@@ -229,7 +229,7 @@ describe('RootShell bootstrap flow', () => {
     try {
       await expectRouteBootstrapStep({
         status: 'pending',
-        detail: 'Preparing Flow route',
+        detail: 'Preparing canvas route',
       });
       expect(bootstrapScreenMocks.setBootstrapStepStatus).not.toHaveBeenCalledWith({
         step: 'route',
@@ -312,7 +312,7 @@ describe('RootShell bootstrap flow', () => {
         undefined,
         <RouteBootstrapProbe
           registration={CANVAS_ROUTE_BOOTSTRAP_REGISTRATION}
-          presentationState={createCompleteRouteBootstrapPresentation('Flow is ready')}
+          presentationState={createCompleteRouteBootstrapPresentation('Canvas is ready')}
         >
           <div>Canvas route</div>
         </RouteBootstrapProbe>
@@ -320,7 +320,7 @@ describe('RootShell bootstrap flow', () => {
     );
 
     try {
-      await expectRouteBootstrapCompletion('Flow is ready');
+      await expectRouteBootstrapCompletion('Canvas is ready');
     } finally {
       await mounted.cleanup();
     }

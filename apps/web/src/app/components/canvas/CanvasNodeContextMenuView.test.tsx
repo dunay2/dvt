@@ -7,9 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CanvasNodeContextMenuView } from './CanvasNodeContextMenuView';
 import type { CanvasNodeContextMenuModel } from './canvasNodeContextMenuModel';
 
-vi.mock('@radix-ui/react-context-menu', () => ({
-  Portal: ({ children }: HTMLAttributes<HTMLDivElement>) => children,
-  Content: ({
+vi.mock('../ui/context-menu', () => ({
+  ContextMenuContent: ({
     children,
     className,
     'data-slot': slot,
@@ -18,30 +17,35 @@ vi.mock('@radix-ui/react-context-menu', () => ({
       {children}
     </div>
   ),
-  Item: ({
+  ContextMenuItem: ({
     children,
     disabled,
     onSelect,
     title,
+    variant,
     ...props
   }: ButtonHTMLAttributes<HTMLButtonElement> & {
     onSelect?: () => void;
+    variant?: 'default' | 'destructive';
   }) => (
     <button
       type="button"
       role="menuitem"
       disabled={disabled}
       title={title}
+      data-variant={variant}
       onClick={onSelect}
       {...props}
     >
       {children}
     </button>
   ),
-  Label: ({ children, ...props }: HTMLAttributes<HTMLDivElement>) => (
+  ContextMenuLabel: ({ children, ...props }: HTMLAttributes<HTMLDivElement>) => (
     <div {...props}>{children}</div>
   ),
-  Separator: (props: HTMLAttributes<HTMLHRElement>) => <hr role="separator" {...props} />,
+  ContextMenuSeparator: (props: HTMLAttributes<HTMLHRElement>) => (
+    <hr role="separator" {...props} />
+  ),
 }));
 
 const NODE_CONTEXT_MENU_MODEL: CanvasNodeContextMenuModel = {
@@ -125,7 +129,7 @@ describe('CanvasNodeContextMenuView', () => {
       );
     });
 
-    expect(screen.getByRole('menu').dataset.slot).toBe('canvas-node-context-menu');
+    expect(screen.getByRole('menu').getAttribute('data-slot')).toBe('canvas-node-context-menu');
     expect(screen.getByText('Orders model')).toBeTruthy();
 
     act(() => {
@@ -140,12 +144,8 @@ describe('CanvasNodeContextMenuView', () => {
     expect(onAction).toHaveBeenNthCalledWith(3, 'select-node-for-execution');
     expect(onAction).toHaveBeenNthCalledWith(4, 'remove-node');
     const deleteAction = screen.getByRole('menuitem', { name: 'Delete' });
-    expect(deleteAction.dataset.variant).toBe('destructive');
-    expect(
-      deleteAction.classList.contains(
-        'data-[variant=destructive]:text-[color:var(--status-danger)]'
-      )
-    ).toBe(true);
+    expect(deleteAction.getAttribute('data-variant')).toBe('destructive');
+    expect(deleteAction.style.color).toBe('var(--status-danger)');
 
     for (const retiredNavigationLabel of [
       'Open workbench',

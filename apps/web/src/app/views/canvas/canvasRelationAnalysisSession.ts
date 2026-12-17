@@ -8,9 +8,7 @@
 import {
   RelationAnalysisSession,
   SubstraitAnalysisError,
-  indexSubstraitRelations,
   readRelationStructure,
-  type SubstraitRelationIndex,
   type RelationAnalysisResult,
   type RelationChangeSet,
   type SubstraitDocument,
@@ -38,34 +36,6 @@ export function areCanvasRelationDocumentsEqual(
       equals(PlanSchema, left.plan, right.plan) &&
       jcsCanonicalize(left.sidecar) === jcsCanonicalize(right.sidecar))
   );
-}
-
-type AnalysisRevision = RelationAnalysisSession['revision'];
-type LocatedRelation = ReturnType<RelationAnalysisSession['locate']>;
-
-/** A reference points outside its physical tree. Resolve it by identity in this revision. */
-const sharedPlans = new WeakMap<SubstraitDocument, SubstraitRelationIndex>();
-
-function sharedRelation(document: SubstraitDocument, { binding }: LocatedRelation) {
-  let index = sharedPlans.get(document);
-  if (index == null) {
-    const indexed = indexSubstraitRelations(document);
-    if (!indexed.ok) throw indexed.error;
-    index = indexed.index;
-    sharedPlans.set(document, index);
-  }
-  return index.relations.get(binding.relationId)?.relation;
-}
-
-function treeRelation(document: SubstraitDocument, { path }: LocatedRelation) {
-  const root = document.plan.relations[0]?.relType;
-  if (root?.case !== 'root') return undefined;
-  let relation = root.value.input;
-  for (const port of path) {
-    if (relation == null) return undefined;
-    relation = readRelationStructure(relation).inputs[port];
-  }
-  return relation;
 }
 
 export class CanvasRelationAnalysisSession {
@@ -113,7 +83,7 @@ export class CanvasRelationAnalysisSession {
     for (const binding of document?.sidecar.relations ?? []) this.sources.add(binding);
   }
 
-  matchingSources(ref: ConnectedSourceRef, expectedRevision: AnalysisRevision): readonly string[] {
+  matchingSources(ref: ConnectedSourceRef, expectedRevision: number): readonly string[] {
     this.current().locate(this.rootId, expectedRevision);
     return this.sources.matching(ref);
   }
@@ -121,21 +91,18 @@ export class CanvasRelationAnalysisSession {
   matchingProducer(
     nodeId: string,
     connection: ConnectionRef,
-    expectedRevision: AnalysisRevision
+    expectedRevision: number
   ): readonly string[] {
     this.current().locate(this.rootId, expectedRevision);
     return this.sources.matchingProducer(nodeId, connection);
   }
 
-  sourceAliases(
-    expectedRevision: AnalysisRevision,
-    exceptRelationId?: string
-  ): ReadonlySet<string> {
+  sourceAliases(expectedRevision: number, exceptRelationId?: string): ReadonlySet<string> {
     this.current().locate(this.rootId, expectedRevision);
     return sourceOccurrenceAliases(this.accepted!.sidecar.relations, exceptRelationId);
   }
 
-  executionProvider(expectedRevision: AnalysisRevision): string {
+  executionProvider(expectedRevision: number): string {
     this.current().locate(this.rootId, expectedRevision);
     return this.sources.executionConnection().provider;
   }
@@ -146,7 +113,7 @@ export class CanvasRelationAnalysisSession {
     return this.analysis;
   }
 
-  get revision(): AnalysisRevision {
+  get revision(): number {
     return this.analysis?.revision ?? 0;
   }
   allowsInputSchema(field: SchemaField): boolean {
@@ -172,19 +139,16 @@ export class CanvasRelationAnalysisSession {
     return this.current().rootId;
   }
 
-  locate(relationId: string, expectedRevision: AnalysisRevision) {
+  locate(relationId: string, expectedRevision: number) {
     const location = this.current().locate(relationId, expectedRevision);
-    const document = this.accepted!;
-    const relation =
-      document.plan.relations.length === 1
-        ? treeRelation(document, location)
-        : sharedRelation(document, location);
-    if (
-      relation == null ||
-      readRelationStructure(relation).common?.relAnchor !== location.binding.relAnchor
-    )
+    const root = this.accepted!.plan.relations[0]!.relType;
+    if (root.case !== 'root' || root.value.input == null)
+      throw new SubstraitAnalysisError('invalid_structure', 'Canonical root is absent.');
+    let relation = root.value.input;
+    for (const port of location.path) relation = readRelationStructure(relation).inputs[port]!;
+    if (readRelationStructure(relation).common?.relAnchor !== location.binding.relAnchor)
       throw new SubstraitAnalysisError('stale_document', 'Command target and snapshot differ.');
-    return { ...location, relation, plan: document.plan };
+    return { ...location, relation, plan: this.accepted!.plan };
   }
 
   async query(relationId: string | null, signal?: AbortSignal): Promise<RelationAnalysisResult> {
@@ -192,7 +156,7 @@ export class CanvasRelationAnalysisSession {
     return analysis.query(relationId ?? analysis.rootId, signal);
   }
 
-  referencingFields(fieldIds: readonly string[], expectedRevision: AnalysisRevision) {
+  referencingFields(fieldIds: readonly string[], expectedRevision: number) {
     return this.current().referencingFields(fieldIds, expectedRevision);
   }
 
@@ -211,7 +175,7 @@ export class CanvasRelationAnalysisSession {
   }
 
   async transact(
-    expectedRevision: AnalysisRevision,
+    expectedRevision: number,
     work: (staged: CanvasRelationAnalysisSession) => Promise<void>,
     signal?: AbortSignal
   ): Promise<SubstraitDocument> {

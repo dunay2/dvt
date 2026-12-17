@@ -7,7 +7,6 @@ import { MonacoCodeViewer } from '../../components/monaco/MonacoCodeViewer';
 import { Badge } from '../../components/ui/badge';
 import { Card } from '../../components/ui/card';
 import type { ExecutionTemplateDefinition, ExecutionTemplatePreview } from './templatesViewModel';
-import { templateLanguage } from './templateOutput';
 import styles from './templatesPresentation.module.css';
 import { templatesCopy, type TemplatesCopy } from './templatesCopy';
 
@@ -53,7 +52,7 @@ export function GeneratedSourcePanel({
       <TemplateMonacoPreviewPanel
         copy={copy}
         exportFileName={preview.exportFileName}
-        language={templateLanguage(selectedTemplate.exportFileName)}
+        language={selectedTemplate.exportFileName.endsWith('.yaml') ? 'yaml' : 'sql'}
         provider={selectedTemplate.provider}
         source={preview.source}
       />

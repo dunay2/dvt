@@ -3,7 +3,7 @@ import { ChevronRight, Database, Settings2 } from 'lucide-react';
 import { useId, useState } from 'react';
 import type { WarehouseConnection } from '../../../ports/workspace';
 import { useApplicationLanguageStore } from '../../../stores/applicationLanguageStore';
-import { useExplorerCatalogue } from './ExplorerResources';
+import { useConnectionFocus } from './ExplorerResources';
 import { CanvasExplorerSection } from './CanvasExplorerCatalog.templates';
 import type {
   CanvasExplorerConnectionsPresentation,
@@ -38,13 +38,11 @@ export function CanvasExplorerConnections({
   presentation,
   onManage,
   onRetry,
-}: CanvasExplorerConnectionsProps): JSX.Element | null {
+}: CanvasExplorerConnectionsProps): JSX.Element {
   const copy = resolveCanvasExplorerCopy(useApplicationLanguageStore((value) => value.language));
   const [local, setLocal] = useState(initialCanvasExplorerConnections);
   const controls = presentation ?? { value: local, update: setLocal };
-  const { connections } = useExplorerCatalogue();
-  if (connections === 'hidden') return null;
-  const focused = connections === 'panel';
+  const focused = useConnectionFocus();
   const ready = state.status === 'ready' ? state : undefined;
   return (
     <CanvasExplorerSection

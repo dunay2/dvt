@@ -28,11 +28,7 @@ export function CanvasPlaygroundHost({
       onCreateCanvas={
         onCreateCanvasDocument == null || registration == null
           ? undefined
-          : () =>
-              onCreateCanvasDocument({
-                kind: registration.kind,
-                title: canvasViewCopy.routeNeedsCanvasTitle,
-              })
+          : () => onCreateCanvasDocument({ kind: registration.kind, title: 'Canvas' })
       }
     />
   );

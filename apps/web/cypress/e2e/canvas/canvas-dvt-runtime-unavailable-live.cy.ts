@@ -66,7 +66,7 @@ describe('DVT runtime-unavailable Canvas boundary live', () => {
       .should('be.visible')
       .and(
         'contain.text',
-        'Execution runtime readiness is unavailable. Flow authoring remains available; try again later.'
+        'Execution runtime readiness is unavailable. Canvas authoring remains available; try again later.'
       );
     readLiveRunIds().then((runIdsAfter) => {
       expect(runIdsAfter).to.deep.equal(runIdsBefore);

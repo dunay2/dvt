@@ -1,10 +1,9 @@
 /** Owned concern: derive the bounded protected DVT Preview intent from Canvas state. */
-import { resolvePostgresWorkspaceNodeInstances } from '@dvt/postgres-projection';
 import {
-  DvtTransformResultTargetV1Schema,
   isWorkspaceGraphAuthoringEdgeEffectivelyExecutable,
   parseExecutionSelection,
   type ExecutionSelection,
+  resolveWorkspaceNodeInstances,
   projectWorkspaceNodeInstanceEdges,
 } from '@dvt/contracts';
 
@@ -16,19 +15,12 @@ import {
   resolveTerminalSources,
   type TerminalProjectionClosure,
 } from './canvasDvtPreviewTerminal';
-import { readDvtNodeConfig, readDvtString } from './canvasDvtSourceAuthoring';
 import { hasValidProjectionSources } from './canvasDvtPreviewSourceAdmission';
-
-export type CanvasOutputReview = Readonly<{
-  outputs: readonly Readonly<Pick<CanonicalNode, 'id' | 'name'>>[];
-  selected: ReturnType<typeof describeTerminalProjection>;
-}>;
 
 export type ProtectedDvtPreviewProjection =
   | {
       readonly ok: true;
       readonly selection: ExecutionSelection;
-      readonly review: CanvasOutputReview;
       readonly selectedRoot: Readonly<Pick<CanonicalNode, 'id' | 'name'>>;
       readonly selectionMode: 'explicit';
       readonly requestedRootNodeIds: readonly string[];
@@ -88,29 +80,41 @@ export function buildProtectedDvtPreviewProjection(args: {
     return { ok: false, cause: 'protected_path_required' };
   }
   const { nodes, nodesById, edges } = projection;
-  const terminals = nodes.filter(
+  const candidates = selectTerminalProjectionCandidates(args.selectionIntent, nodes, nodesById);
+  const closures = admitTerminalClosures(candidates, nodesById, edges);
+  if (closures.length === 1) return buildProtectedPreviewSelection(args.canvasId, closures[0]!);
+  const choices =
+    args.selectionIntent.mode === 'workspace'
+      ? closures
+      : admitTerminalClosures(
+          selectTerminalProjectionCandidates({ mode: 'workspace', nodeIds: [] }, nodes, nodesById),
+          nodesById,
+          edges
+        );
+  return {
+    ok: false,
+    cause: 'protected_path_required',
+    ...(choices.length === 0
+      ? {}
+      : { outputCandidates: choices.map(({ root: { id, name } }) => ({ id, name })) }),
+  };
+}
+
+function selectTerminalProjectionCandidates(
+  intent: CanvasExecutionSelectionIntent,
+  nodes: readonly CanonicalNode[],
+  nodesById: ReadonlyMap<string, CanonicalNode>
+): readonly CanonicalNode[] {
+  if (intent.mode === 'explicit') {
+    if (intent.nodeIds.length !== 1) return [];
+    const candidate = nodesById.get(intent.nodeIds[0] ?? '');
+    return candidate === undefined ? [] : [candidate];
+  }
+  return nodes.filter(
     (node) =>
       (node.kind === 'dvt:transform' && node.role === 'transform') ||
       (node.kind === 'dvt:sink' && node.role === 'output')
   );
-  const admitted = admitTerminalClosures(terminals, nodesById, edges);
-  const outputs = admitted.map(({ root: { id, name } }) => ({ id, name }));
-  const chosen = selectTerminal(admitted, args.selectionIntent);
-  if (chosen) return buildProtectedPreviewSelection(args.canvasId, chosen, outputs);
-  return {
-    ok: false,
-    cause: 'protected_path_required',
-    ...(outputs.length ? { outputCandidates: outputs } : {}),
-  };
-}
-
-function selectTerminal(
-  admitted: readonly TerminalProjectionClosure[],
-  intent: CanvasExecutionSelectionIntent
-) {
-  if (intent.mode === 'workspace') return admitted.length === 1 ? admitted[0] : undefined;
-  if (intent.nodeIds.length !== 1) return undefined;
-  return admitted.find(({ root }) => root.id === intent.nodeIds[0]);
 }
 
 function projectProtectedPreviewGraph(
@@ -120,7 +124,7 @@ function projectProtectedPreviewGraph(
   >,
   workspaceNodeIds: ReadonlySet<string>
 ) {
-  const resolvedNodes = resolvePostgresWorkspaceNodeInstances(args.canonicalNodes);
+  const resolvedNodes = resolveWorkspaceNodeInstances(args.canonicalNodes);
   const contextEdges = projectWorkspaceNodeInstanceEdges(resolvedNodes, args.canonicalEdges);
   const nodes = resolvedNodes.filter((node) => workspaceNodeIds.has(node.id));
   const nodesById = new Map(nodes.map((node) => [node.id, node]));
@@ -173,8 +177,7 @@ function admitTerminalClosures(
 
 function buildProtectedPreviewSelection(
   canvasId: string,
-  closure: TerminalProjectionClosure,
-  outputs: CanvasOutputReview['outputs']
+  closure: TerminalProjectionClosure
 ): Extract<ProtectedDvtPreviewProjection, { ok: true }> {
   const selection = parseExecutionSelection({
     mode: 'upstream',
@@ -187,7 +190,6 @@ function buildProtectedPreviewSelection(
   return {
     ok: true,
     selection,
-    review: { outputs, selected: describeTerminalProjection(closure) },
     selectedRoot: { id: closure.root.id, name: closure.root.name },
     selectionMode: 'explicit',
     requestedRootNodeIds: [closure.root.id],
@@ -195,26 +197,4 @@ function buildProtectedPreviewSelection(
     scopedNodeIds: [...dependencies, closure.root.id].sort(),
     draftSignature: buildDraftSignature(canvasId, closure, selection),
   };
-}
-
-/** Only describe a configured target. Physical tables come from the persisted Preview. */
-function configuredTarget({ root, transform }: TerminalProjectionClosure): string | undefined {
-  const config = readDvtNodeConfig(root);
-  if (root === transform) {
-    const target = DvtTransformResultTargetV1Schema.safeParse(config.resultTarget);
-    return target.success ? [target.data.schema, target.data.relation].join('.') : undefined;
-  }
-  const schema = readDvtString(config.schema);
-  const table = readDvtString(config.table);
-  return schema && table ? [schema, table].join('.') : undefined;
-}
-
-function describeTerminalProjection(closure: TerminalProjectionClosure) {
-  return {
-    id: closure.root.id,
-    name: closure.root.name,
-    model: closure.transform.name,
-    sources: closure.sources.map((source) => source.name),
-    target: configuredTarget(closure),
-  } as const;
 }

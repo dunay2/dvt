@@ -120,21 +120,17 @@ describe('Canvas algebraic drop', () => {
     const previousActEnvironment = actEnvironment.IS_REACT_ACT_ENVIRONMENT;
     actEnvironment.IS_REACT_ACT_ENVIRONMENT = true;
 
-    function HookHost({ canvasId }: Readonly<{ canvasId: string }>): null {
-      latest = useCanvasAlgebraicDrop([source, target], true, canvasId);
+    function HookHost(): null {
+      latest = useCanvasAlgebraicDrop([source, target], true);
       return null;
     }
 
     act(() => {
-      root.render(createElement(HookHost, { canvasId: 'original' }));
+      root.render(createElement(HookHost));
     });
     act(() => {
       latest?.handleNodeDrag(movedSource, [movedSource]);
     });
-    act(() => root.render(createElement(HookHost, { canvasId: 'sibling' })));
-    act(() => latest?.handleNodeDragStop(movedSource, [movedSource]));
-    expect(composeNodes).not.toHaveBeenCalled();
-    act(() => latest?.handleNodeDrag(movedSource, [movedSource]));
     act(() => {
       latest?.handleNodeDragStop(movedSource, [movedSource]);
       latest?.handleNodeDragStop(movedSource, [movedSource, target]);

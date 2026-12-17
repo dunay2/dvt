@@ -35,7 +35,6 @@ function buildArgs(
       canEditInspectorNode: true,
       applyNodeDraft: vi.fn(),
       applyInspectorNodeDraft: vi.fn(),
-      setInstanceSource: vi.fn(),
       activeRunId: null,
       registeredPlugins: new Set(['dvt']),
       runtimeCapabilities: undefined,
@@ -182,7 +181,6 @@ describe('buildCanvasShellPanels', () => {
       canEditNode: true,
       workspaceScope: buildArgs().routePresentation.workspaceScope,
       onApplyNodeDraft,
-      onSetInstanceSource: expect.any(Function),
     });
     expect(panels.relationalTreeAuthoring).toEqual({
       canEditNode: true,

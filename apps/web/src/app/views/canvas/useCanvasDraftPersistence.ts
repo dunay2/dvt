@@ -12,11 +12,10 @@ import type {
   GraphDraftQueryState,
 } from './canvasDraftLifecycle.types';
 import type { CanvasDraftLifecycleCanonicalSnapshot } from './canvasDraftLifecycleSnapshot';
-import { useCanvasRemoteRevision } from './useCanvasRemoteRevision';
 import { useCanvasDraftAutosave } from './useCanvasDraftAutosave';
 import { useCanvasDraftRecoveryActions } from './useCanvasDraftRecoveryActions';
 
-export type UseCanvasDraftPersistenceArgs = {
+type UseCanvasDraftPersistenceArgs = {
   draftRepository: CanvasDraftRepository;
   graphDraftQuery: GraphDraftQueryState;
   graphAuthorityQuery: GraphAuthorityQueryState;
@@ -54,14 +53,6 @@ export function useCanvasDraftPersistence({
   applyReloadedRemoteDraft,
   createDraftIdempotencyKey,
 }: UseCanvasDraftPersistenceArgs) {
-  const reconciling = useCanvasRemoteRevision({
-    draftSession,
-    graphDraftQuery,
-    graphAuthorityQuery,
-    refs,
-    invalidateInFlightSaveAttempt,
-    applyReloadedRemoteDraft,
-  });
   useCanvasDraftAutosave({
     draftRepository,
     graphDraftQuery,
@@ -71,7 +62,7 @@ export function useCanvasDraftPersistence({
     setDraftSession,
     currentDraftPayloadSignature,
     currentDraftPayload,
-    canPersistGraphDraft: canPersistGraphDraft && !reconciling,
+    canPersistGraphDraft,
     canPersistCurrentDraft,
     refs,
     setDraftSaveStatus,

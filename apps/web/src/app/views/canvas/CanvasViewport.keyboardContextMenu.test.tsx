@@ -10,7 +10,6 @@ vi.mock(
   () => import('./canvasViewportNodeTypeRegistryTestAdapter')
 );
 
-import { useCanvasWorkspaceMenuContributionStore as menu } from './canvasWorkspaceMenuContributionStore';
 import { buildTestNodeKind } from './canvasKindRegistration.testSupport';
 import {
   createCanvasViewportHarness,
@@ -34,17 +33,6 @@ describe('CanvasViewport keyboard context menu', () => {
 
   afterEach(() => {
     unmountViewport();
-  });
-
-  it('keeps the creation command mounted across frames and withdraws it with editing rights', async () => {
-    const model = { ...buildTestNodeKind('dvt:transform', 'Model'), role: 'transform' as const };
-    await renderViewport({ authoringNodeKinds: [model] });
-    const creation = menu.getState().creation;
-    expect(creation?.addModel).toBeTypeOf('function');
-    await renderViewport({ authoringNodeKinds: [model] });
-    expect(menu.getState().creation).toBe(creation);
-    await renderViewport({ authoringNodeKinds: [model], canEditEdges: false });
-    expect(menu.getState().creation?.addModel).toBeUndefined();
   });
 
   function contextSurface(): HTMLDivElement {
@@ -151,7 +139,7 @@ describe('CanvasViewport keyboard context menu', () => {
       container.querySelector('[data-testid="canvas-viewport"]')!
     );
     expect(event.defaultPrevented).toBe(true);
-    expect(menuItems().map((item) => item.textContent)).toEqual(['Flow properties']);
+    expect(menuItems().map((item) => item.textContent)).toEqual(['Canvas properties']);
     expect(onNodesChange).not.toHaveBeenCalled();
     expect(onEdgesChange).not.toHaveBeenCalled();
   });
@@ -199,7 +187,7 @@ describe('CanvasViewport keyboard context menu', () => {
 
       const surface = contextSurface();
       expect(surface.tabIndex).toBe(0);
-      expect(surface.getAttribute('aria-label')).toBe('Flow graph background');
+      expect(surface.getAttribute('aria-label')).toBe('Canvas graph background');
 
       await openFromKeyboard(key);
 
@@ -207,7 +195,7 @@ describe('CanvasViewport keyboard context menu', () => {
       expect(menuItems()).not.toHaveLength(0);
       expect(document.activeElement).toBe(menuItems()[0]);
       expect(document.querySelector('[role="menu"]')?.getAttribute('aria-label')).toBe(
-        'Flow actions'
+        'Canvas actions'
       );
     }
   );
@@ -335,7 +323,7 @@ describe('CanvasViewport keyboard context menu', () => {
 
     await act(async () => {
       menuItems()
-        .find((item) => item.textContent?.includes('Flow properties'))
+        .find((item) => item.textContent?.includes('Canvas properties'))
         ?.click();
     });
 

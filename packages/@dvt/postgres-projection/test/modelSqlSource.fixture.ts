@@ -61,7 +61,7 @@ export function modelSqlContext(): ModelSqlSourceContext {
   };
 }
 
-export const rootFields = (document: SubstraitDocument): IndexedRelation['fields'] => {
+export const rootFields = (document: SubstraitDocument): SubstraitDocument['sidecar']['fields'] => {
   const { index } = deriveSubstraitSchemas(document);
   return index.relations.get(index.rootId)!.fields;
 };

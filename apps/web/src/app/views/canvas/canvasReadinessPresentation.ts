@@ -73,9 +73,7 @@ export function resolveCanvasExecutionGraphFailureMessage(
     case 'graph_authority_unavailable':
       return copy.planGraphAuthorityRefusedMessage;
     case 'protected_path_required':
-      return (failure.outputCandidates?.length ?? 0) > 1
-        ? copy.previewChooseOutputMessage
-        : copy.previewProvenanceTransformPathRequiredMessage;
+      return copy.previewProvenanceTransformPathRequiredMessage;
     case 'dbt_projection_failed':
       return failure.diagnostic;
   }
@@ -83,8 +81,7 @@ export function resolveCanvasExecutionGraphFailureMessage(
 
 export function presentPlanRunReadiness(
   evaluation: PlanRunReadinessEvaluation,
-  locale?: string,
-  review?: PlanRunReadinessReadModel['outputReview']
+  locale?: string
 ): PlanRunReadinessReadModel {
   const copy = resolveCanvasViewCopy(locale);
   const previewMessage = resolvePreviewReadinessMessage(evaluation.previewState, copy);
@@ -99,9 +96,6 @@ export function presentPlanRunReadiness(
           : resolvePlanRunBlockerMessage(evaluation.primaryBlocker, copy);
   return {
     rail: evaluation.rail,
-    ...(review
-      ? { outputReview: { ...review, confirmed: evaluation.target?.plan.preview?.summary } }
-      : {}),
     status: evaluation.status,
     blockers: evaluation.blockers,
     summary,
@@ -196,23 +190,5 @@ function presentPreviewReadinessDiagnostic(
   return {
     blocker: source.blocker,
     message: message ?? resolvePlanRunBlockerMessage(source.blocker, copy),
-  };
-}
-
-export function describePlanScope(
-  { selected, confirmed }: NonNullable<PlanRunReadinessReadModel['outputReview']>,
-  copy: CanvasViewCopy
-) {
-  if (confirmed) {
-    return {
-      sourceLabel: copy.planPreviewSourceTablesLabel,
-      inputs: confirmed.sourceTables.join(', ') || copy.previewNoSources,
-      targets: confirmed.sinkTables.join(', ') || copy.planPreviewNotReportedValue,
-    };
-  }
-  return {
-    sourceLabel: copy.previewReviewSources,
-    inputs: selected.sources.join(', ') || copy.previewNoSources,
-    targets: selected.target ?? copy.previewPendingTarget,
   };
 }

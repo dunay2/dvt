@@ -5,7 +5,6 @@ import { useCanvasNodeActivation } from '../../../components/canvas/useCanvasNod
 import type { CanvasExplorerCopy } from './CanvasExplorer.types';
 import type { CanvasExplorerItem } from './canvasExplorerItems';
 import styles from './CanvasExplorer.module.css';
-import { ModelVersionButton } from '../modelVersions/ModelVersions';
 import { CanvasExplorerRemoveEmptyModelAction } from './CanvasExplorerRemoveEmptyModelAction';
 
 type RowControls = Readonly<{
@@ -116,9 +115,6 @@ function CanvasExplorerResourceRow({
     <li data-slot="canvas-explorer-model-row" data-model-id={item.id} data-workbench-navigation="">
       <div className={styles.itemRow} data-selected={item.selected === true}>
         <CanvasExplorerResourceButton item={item} {...button} />
-        {item.resourceKind === 'model' && !item.definitionIdentity && (
-          <ModelVersionButton id={item.id} label={item.label} />
-        )}
         <CanvasExplorerRemoveEmptyModelAction
           item={item}
           copy={copy}

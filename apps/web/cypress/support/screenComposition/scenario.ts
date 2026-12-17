@@ -216,9 +216,9 @@ function stubScreenCompositionDraftSave(scenario: ScreenCompositionScenario): vo
     });
     if (expectedRevision === WORKSPACE_GRAPH_DRAFT_INITIAL_REVISION) {
       expect(saveRequest.draft.canvas).to.deep.include({
-        id: 'flow',
+        id: 'canvas',
         kind: 'transformation',
-        title: 'Flow',
+        title: 'Canvas',
       });
       expect(saveRequest.draft.nodeIds).to.deep.equal([]);
       expect(saveRequest.draft.nodes).to.deep.equal([]);

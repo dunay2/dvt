@@ -1,6 +1,5 @@
 /** Owned concern: provide reusable presentation primitives for shell operational drawer panels. */
-import type { ReactNode } from 'react';
-import { usePanelMount } from './usePanelMount';
+import { useState, type ReactNode } from 'react';
 
 import { Button } from '../ui/button';
 import type { OperationalDrawerTabId } from './operationalDrawerContributionStore';
@@ -169,7 +168,10 @@ export function OperationalDrawerTabPanel({
   tabId: OperationalDrawerTabId;
   retainOnHide?: boolean;
 }>): JSX.Element {
-  const mounted = usePanelMount(active, retainOnHide);
+  const [opened, setOpened] = useState(active);
+  const shouldRetain = active && retainOnHide;
+  if (shouldRetain && !opened) setOpened(true);
+  const retained = retainOnHide && opened;
   return (
     <div
       id={`bottom-operational-drawer-panel-${tabId}`}
@@ -181,7 +183,7 @@ export function OperationalDrawerTabPanel({
       data-tab={tabId}
       className={operationalDrawerPanelClassNames.tabPanel}
     >
-      {mounted ? children : null}
+      {active || retained ? children : null}
     </div>
   );
 }

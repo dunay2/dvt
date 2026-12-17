@@ -65,24 +65,6 @@ describe('pending field presentation', () => {
     expect(pending.data.onMapCanvasInput).toBeUndefined();
     expect(pending.data.columnPortDirections).toEqual([]);
   });
-  it('keeps an unconfigured Model compact while its presentation resolves', () => {
-    const model = graphModel();
-    const presentationTruth = pendingCanvasNodePresentation({
-      node: model,
-      nodes: [model],
-      edges: [],
-    });
-    const projected = projectCanvasNodeColumnInteraction(
-      { id: model.id, position: { x: 0, y: 0 }, data: { showColumns: false, presentationTruth } },
-      {
-        canonicalNodesById: new Map([[model.id, model]]),
-        columnFunctionEdges: [],
-        readOnlyColumnLineageNodeIds: new Set(),
-      }
-    );
-    expect(projected.data.showColumns).toBe(false);
-  });
-
   it.each(['pending', 'unavailable'] as const)(
     'blocks column commands and ports while fields are %s',
     (state) => {
@@ -113,7 +95,6 @@ describe('pending field presentation', () => {
             readOnlyColumnLineageNodeIds: new Set(),
           }
         );
-        if (node.id === model.id) expect(projected.data.showColumns).toBe(true);
         expect(Object.values(projected.data)).not.toContain(command);
         expect(projected.data.columnPortDirections).toEqual([]);
       }

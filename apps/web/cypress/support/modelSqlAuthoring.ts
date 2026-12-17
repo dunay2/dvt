@@ -50,13 +50,12 @@ type ModelSqlScenario = Readonly<{
 
 export function stubModelSqlAuthoring(
   regenerate = false,
-  preview?: Parameters<typeof stubE2eApi>[2],
-  additionalScopes: string[] = []
+  preview?: Parameters<typeof stubE2eApi>[2]
 ): Readonly<{
   model: WorkspaceGraphAuthoringNode;
   prefix: string;
 }> {
-  const scenario = prepareModelSqlJourney(regenerate, additionalScopes);
+  const scenario = prepareModelSqlJourney(regenerate);
   stubModelSqlContext(scenario);
   stubModelSqlCompilation(scenario, regenerate);
   if (preview == null) stubModelSqlPreview(scenario);
@@ -64,9 +63,9 @@ export function stubModelSqlAuthoring(
   return { model: scenario.model, prefix: scenario.prefix };
 }
 
-function prepareModelSqlJourney(regenerate: boolean, additionalScopes: string[]): ModelSqlScenario {
+function prepareModelSqlJourney(regenerate: boolean): ModelSqlScenario {
   stubShellBootstrapApis({
-    scopes: ['workspace:graph-draft:view', 'workspace:graph-draft:save', ...additionalScopes],
+    scopes: ['workspace:graph-draft:view', 'workspace:graph-draft:save'],
   });
   stubE2eJsonApi('GET', '/workspace/context', {
     defaultWorkspace: E2E_PROJECT_WORKSPACE,

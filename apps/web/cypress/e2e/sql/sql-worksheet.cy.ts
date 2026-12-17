@@ -121,23 +121,19 @@ function checkComparisonWidths(): void {
   cy.get(left).should('not.be.visible');
 }
 
-function expectDocumentChoices(modelLabel: 'Model' | 'Modelo'): void {
-  cy.get('[data-slot="document-choices"] button').should(($items) => {
-    expect($items.toArray().map((item) => item.textContent)).to.deep.equal([
-      'Flow',
-      modelLabel,
-      'SQL',
-    ]);
-  });
-}
-
 function newWorksheet(): void {
   const bar = '[data-slot="workbench-document-strip"]';
   cy.get(bar + ' button[aria-label="New worksheet"]').should('not.exist');
   cy.get(bar + ' button[aria-label="New"]')
     .should('have.length', 1)
     .click();
-  expectDocumentChoices('Model');
+  cy.get('[data-slot="document-choices"] button').should(($items) => {
+    expect($items.toArray().map((item) => item.textContent)).to.deep.equal([
+      'Canvas',
+      'Model',
+      'SQL',
+    ]);
+  });
   cy.contains('[data-slot="document-choices"] button', /^SQL$/).click();
 }
 
@@ -454,43 +450,6 @@ function inspectCanvasSqlExecution(sql: string): void {
   });
 }
 
-function browseWorksheetExplorer(): void {
-  const panel = '[data-slot="canvas-explorer-panel"]';
-  const choose = (name: string): void => {
-    cy.get(`${panel} button[aria-label="${name}"]`).click();
-  };
-  const connections = `${panel} [data-slot="canvas-explorer-connections"]`;
-  cy.get(connections).should('not.exist');
-  cy.contains(`${panel} summary`, 'Database objects').should('be.visible');
-  const runsControl = `${panel} button[aria-label="Runs"]`;
-  cy.get(runsControl).focus();
-  cy.press(Cypress.Keyboard.Keys.SPACE);
-  cy.get(runsControl).should('be.focused').and('have.attr', 'aria-pressed', 'true');
-  cy.contains(`${panel} summary`, 'orders-42').click();
-  cy.get(panel).should('contain.text', '125 ms').and('not.contain.text', 'other-environment');
-  cy.get(panel).should(($panel) => {
-    const filter = $panel[0]!.querySelector('[aria-label="Filter runs"]');
-    expect(
-      filter!.getBoundingClientRect().top - $panel[0]!.getBoundingClientRect().top
-    ).to.be.within(0, 135);
-  });
-  cy.screenshot('explorer-runs-sql', { capture: 'viewport' });
-  choose('Files and Git');
-  cy.contains(`${panel} summary`, 'operations/recovered.sql').click();
-  cy.get(panel).should('contain.text', 'No revisions yet.');
-  choose('Explore connections');
-  cy.contains(`${panel} summary`, 'Database objects').should('not.be.visible');
-  choose('Details: SQL proof warehouse');
-  cy.get(panel).should('contain.text', 'dvt');
-  choose('Configure connections');
-  cy.get('[role="dialog"]:visible').should('contain.text', connection.name);
-  cy.press(Cypress.Keyboard.Keys.ESC);
-  cy.get('[role="dialog"]:visible').should('not.exist');
-  choose('Explore models and sources');
-  cy.get(connections).should('not.exist');
-  cy.contains(`${panel} summary`, 'Database objects').should('be.visible');
-}
-
 describe('independent SQL worksheet', () => {
   beforeEach(() => prepareWorksheet());
 
@@ -500,7 +459,13 @@ describe('independent SQL worksheet', () => {
     const plus = '[data-slot="workbench-document-strip"] button[aria-label="Nuevo"]';
     cy.get(plus).should('have.length', 1).focus().should('be.focused');
     pressNativeKey('Enter');
-    expectDocumentChoices('Modelo');
+    cy.get('[data-slot="document-choices"] button').should(($items) => {
+      expect($items.toArray().map((item) => item.textContent)).to.deep.equal([
+        'Canvas',
+        'Modelo',
+        'SQL',
+      ]);
+    });
     cy.screenshot('single-document-menu', { capture: 'viewport' });
     pressNativeKey('Escape');
     cy.get(plus).should('be.focused');
@@ -535,7 +500,34 @@ describe('independent SQL worksheet', () => {
     cy.then(() => {
       expect(getE2eApiCalls('/runs', 'GET')).to.have.length(0);
     });
-    browseWorksheetExplorer();
+    const panel = '[data-slot="canvas-explorer-panel"]';
+    const choose = (name: string): void => {
+      cy.get(`${panel} button[aria-label="${name}"]`).click();
+    };
+    const runsControl = `${panel} button[aria-label="Runs"]`;
+    cy.get(runsControl).focus();
+    cy.press(Cypress.Keyboard.Keys.SPACE);
+    cy.get(runsControl).should('be.focused').and('have.attr', 'aria-pressed', 'true');
+    cy.contains(`${panel} summary`, 'orders-42').click();
+    cy.get(panel).should('contain.text', '125 ms').and('not.contain.text', 'other-environment');
+    cy.get(panel).should(($panel) => {
+      const filter = $panel[0]!.querySelector('[aria-label="Filter runs"]');
+      expect(
+        filter!.getBoundingClientRect().top - $panel[0]!.getBoundingClientRect().top
+      ).to.be.within(0, 135);
+    });
+    cy.screenshot('explorer-runs-sql', { capture: 'viewport' });
+    choose('Files and Git');
+    cy.contains(`${panel} summary`, 'operations/recovered.sql').click();
+    cy.get(panel).should('contain.text', 'No revisions yet.');
+    choose('Explore connections');
+    choose('Details: SQL proof warehouse');
+    cy.get(panel).should('contain.text', 'dvt');
+    choose('Configure connections');
+    cy.get('[role="dialog"]:visible').should('contain.text', connection.name);
+    cy.press(Cypress.Keyboard.Keys.ESC);
+    cy.get('[role="dialog"]:visible').should('not.exist');
+    choose('Explore models and sources');
     cy.get('@originalEditor').should('be.visible');
     assertEditorContains(sql);
     assertReturnedRows();
@@ -636,11 +628,7 @@ describe('independent SQL worksheet', () => {
         route === '/canvas' ? '#shell-canvas-navigation' : rail + ' [href="' + route + '"]';
       cy.get(target).click();
       cy.location('pathname').should('equal', route);
-      cy.get('[data-route-document="/sql"]').should('not.exist');
-      cy.get('[data-slot="app-shell-main"]').should('not.have.attr', 'inert');
       cy.get(rail + ' [href="/sql"]').click();
-      cy.get('[data-route-document="/sql"]').should('be.visible');
-      cy.get('[data-slot="app-shell-main"]').should('not.have.attr', 'inert');
       cy.contains('[role="tab"][aria-selected="true"]', 'Query 1').should('be.visible');
       assertEditorContains('borrador_qa');
       cy.get(connectionSelect + ':visible').should('have.value', connection.id);
@@ -947,15 +935,10 @@ describe('independent SQL worksheet', () => {
     cy.get('button[aria-label="Convert to model"]').click();
     cy.get('[role="dialog"]').within(() => {
       cy.get('input[name="worksheet-model-destination"]:checked').should('have.length', 0);
-      cy.contains('label', 'Active Flow').find('input').check();
+      cy.contains('label', 'Active Canvas').find('input').check();
       cy.contains('label', 'Model name').should('be.visible');
       cy.contains('label', 'dbt project file').find('input').check();
-      cy.contains(
-        '[role="status"]',
-        'Choose an editable dbt project. If none are available, import one or request access.'
-      ).should('be.visible');
-      cy.contains('label:visible', 'Model name').find('input').type('order_totals');
-      cy.contains('button', 'Create dbt model').should('be.disabled');
+      cy.contains('Select a project with current dbt file authority.').should('be.visible');
     });
     cy.then(() => {
       expect(getE2eApiCalls(draftPath, 'PUT')).to.have.length(0);

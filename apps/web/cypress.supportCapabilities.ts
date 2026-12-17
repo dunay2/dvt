@@ -9,10 +9,6 @@ import {
   type WebCypressCapability,
 } from './cypress.catalog';
 
-const MODEL_SESSION_CONSUMER = {
-  controlledSpecs: ['apps/web/cypress/e2e/canvas/canvas-model-session.cy.ts'],
-} as const;
-
 const WORKSHEET_CONSUMER = {
   controlledSpecs: ['apps/web/cypress/e2e/sql/sql-worksheet.cy.ts'],
 } as const;
@@ -23,10 +19,6 @@ const SCREEN_COMPOSITION_CONSUMER = {
 
 const PROJECT_MANAGEMENT_CONSUMER = {
   controlledSpecs: ['apps/web/cypress/e2e/shell/project-onboarding.cy.ts'],
-} as const;
-
-const WORKBENCH_SLOTS = {
-  controlledSpecs: ['apps/web/cypress/e2e/shell/route-workbench-slots.cy.ts'],
 } as const;
 
 const CANVAS_PORT_CONSUMERS = {
@@ -183,28 +175,15 @@ export const SUPPORT_CAPABILITIES: Readonly<Record<string, BrowserCoverage>> = {
   'apps/web/cypress/support/dbtFileProjection/mixedModelDraft.ts': ['available'],
   'apps/web/cypress/support/dbtFileProjection/mixedModelSql.ts': ['available'],
   'apps/web/cypress/support/dbtFileProjection/observedRun.ts': ['available'],
-  'apps/web/cypress/support/dbtFileProjection/orderPreview.ts': ['available'],
   'apps/web/cypress/support/dbtFileProjection/project.ts': ['available'],
   'apps/web/cypress/support/dbtFileProjection/references.ts': ['available'],
   'apps/web/cypress/support/codeWorkbench/bootstrap.ts': ['controlled'],
   'apps/web/cypress/support/modelSqlAuthoring.ts': ['controlled'],
-  'apps/web/cypress/support/emptyModelDeletion.ts': MODEL_SESSION_CONSUMER,
-  'apps/web/cypress/support/canvasDocumentFrames.ts': MODEL_SESSION_CONSUMER,
+  'apps/web/cypress/support/emptyModelDeletion.ts': {
+    controlledSpecs: ['apps/web/cypress/e2e/canvas/canvas-model-session.cy.ts'],
+  },
   'apps/web/cypress/support/apiAcknowledgement.ts': CAPABILITIES,
   'apps/web/cypress/support/e2eApiStub.ts': CAPABILITIES,
-  'apps/web/cypress/support/firstModelSourceImport.ts': {
-    controlledSpecs: [
-      'apps/web/cypress/e2e/canvas/canvas-connection-provenance.cy.ts',
-      'apps/web/cypress/e2e/canvas/canvas-model-session.cy.ts',
-      'apps/web/cypress/e2e/shell/shell-layout-contract.cy.ts',
-    ],
-  },
-  'apps/web/cypress/support/shellWorkbench/canvasSelectionLog.ts': {
-    controlledSpecs: ['apps/web/cypress/e2e/shell/shell-layout-contract.cy.ts'],
-  },
-  'apps/web/cypress/support/shellWorkbench/documentTabs.ts': WORKBENCH_SLOTS,
-  'apps/web/cypress/support/shellWorkbench/modelPanels.ts': WORKBENCH_SLOTS,
-  'apps/web/cypress/support/startRunReceiptReplay.ts': ['available'],
   'apps/web/cypress/support/nativeKeyboard.ts': ['controlled', 'available'],
   'apps/web/cypress/support/shellWorkbench/browserEmulation.ts': ['controlled'],
   'apps/web/cypress/support/shellWorkbench/projectCodeReadback.ts': ['controlled'],
@@ -242,15 +221,6 @@ export const SUPPORT_CAPABILITIES: Readonly<Record<string, BrowserCoverage>> = {
   'apps/web/cypress/support/canvasDraftAuthoring.ts': ['controlled', 'available', 'unavailable'],
   'apps/web/cypress/support/startupReadiness.ts': ['controlled'],
   'apps/web/cypress/support/canvasReadyAuthoring.ts': ['controlled'],
-  'apps/web/cypress/support/canvasComputedAppearance.ts': {
-    controlledSpecs: ['apps/web/cypress/e2e/canvas/canvas-ready-node-authoring.cy.ts'],
-  },
-  'apps/web/cypress/support/resolvedToken.ts': {
-    controlledSpecs: [
-      'apps/web/cypress/e2e/canvas/canvas-withdrawn-input-publication.cy.ts',
-      'apps/web/cypress/e2e/templates/templates-workbench.cy.ts',
-    ],
-  },
   'apps/web/cypress/support/relationalWorkbench/projectCodeBrowsing.ts': ['available'],
   'apps/web/cypress/support/relationalWorkbench/dbtProjectCodeBrowsing.ts': ['available'],
   'apps/web/cypress/support/relationalWorkbench/scenario.ts': ['controlled', 'available'],

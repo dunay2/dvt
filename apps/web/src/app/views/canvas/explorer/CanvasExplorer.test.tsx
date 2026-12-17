@@ -51,7 +51,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('Flow explorer', () => {
+describe('Canvas explorer', () => {
   it('switches the side panel without replacing the graph or losing a catalogue search', () => {
     // GH-4277: reading connection details must leave the active editor mounted.
     render(
@@ -868,26 +868,16 @@ describe('Flow explorer', () => {
     });
     expect(screen.queryByRole('searchbox')).toBeNull();
     expect(separator.tabIndex).toBe(-1);
-    expect(screen.getByRole('navigation', { name: 'Flow explorer' })).toBeTruthy();
-    const collapsed = screen.getByRole('menuitemcheckbox', { name: 'Flow explorer' });
-    expect(collapsed.getAttribute('aria-checked')).toBe('false');
-    act(() => {
-      fireEvent.click(collapsed);
-    });
-    expect(screen.getByRole('searchbox')).toBe(search);
-    expect(collapsed.getAttribute('aria-checked')).toBe('true');
-    act(() => {
-      fireEvent.click(screen.getByRole('button', { name: 'Collapse explorer' }));
-    });
+    expect(screen.getByRole('navigation', { name: 'Canvas explorer' })).toBeTruthy();
     act(() => {
       fireEvent.click(screen.getByRole('button', { name: 'Elements' }));
     });
     act(() => {
       fireEvent.click(screen.getByRole('button', { name: 'Close explorer' }));
     });
-    expect(screen.queryByRole('navigation', { name: 'Flow explorer' })).toBeNull();
+    expect(screen.queryByRole('navigation', { name: 'Canvas explorer' })).toBeNull();
     expect(screen.queryByRole('searchbox')).toBeNull();
-    const menu = screen.getByRole('menuitemcheckbox', { name: 'Flow explorer' });
+    const menu = screen.getByRole('menuitemcheckbox', { name: 'Canvas explorer' });
     expect(menu.getAttribute('aria-checked')).toBe('false');
     act(() => {
       fireEvent.click(menu);
@@ -904,7 +894,7 @@ describe('Flow explorer', () => {
         <CanvasExplorerViewMenu />
       </MemoryRouter>
     );
-    expect(screen.queryByText('Flow explorer')).toBeNull();
+    expect(screen.queryByText('Canvas explorer')).toBeNull();
   });
 
   it('filters names but selects by identity, keeping duplicate labels', () => {

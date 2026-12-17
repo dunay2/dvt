@@ -1,6 +1,4 @@
 /** Owned concern: compose Canvas chrome state, viewport, and center-surface overlay inside the main shell panel. */
-import { ModelVersions } from './modelVersions/ModelVersions';
-import { FlowViewProject } from './flowViews/FlowViewProject';
 import { CanvasGraphStatusOverlay } from './CanvasGraphStatusOverlay';
 import { canvasExplorerCatalogueScopeKey } from './explorer/useCanvasExplorerCatalogPresentation';
 import type { ReactNode } from 'react';
@@ -137,7 +135,7 @@ function CanvasShellViewport({
   wrapInspector,
   activityRail,
   externalNodeSurfaceActive,
-  previewReadiness,
+  previewDiagnostic,
 }: Pick<
   CanvasShellMainPanelProps,
   | 'layout'
@@ -153,7 +151,7 @@ function CanvasShellViewport({
   wrapInspector?: (surface: ReactNode) => ReactNode;
   activityRail: CanvasExplorerActivityRail;
   externalNodeSurfaceActive: boolean;
-  previewReadiness?: PlanRunReadinessReadModel;
+  previewDiagnostic?: PlanRunReadinessReadModel['diagnostic'];
 }): JSX.Element {
   const scope = panels.inspectorAuthoring.workspaceScope;
   const canExecuteSql = useAuthorizationStore((state) => state.userPermissions.canExecuteSql);
@@ -172,7 +170,7 @@ function CanvasShellViewport({
       sourceCatalogue={panels.inspectorGraphNodes}
       sourceCatalogueCanvasId={panels.activeCanvasId ?? undefined}
       onInspectNode={graphCommands.onInspectNode}
-      previewReadiness={panels.userPermissions.canPlan ? previewReadiness : undefined}
+      previewDiagnostic={panels.userPermissions.canPlan ? previewDiagnostic : undefined}
       onRemoveEmptyModel={graphCommands.onRemoveEmptyModel}
       inspectorTarget={panels.inspectorTarget}
       catalogueScopeKey={catalogueScopeKey}
@@ -235,7 +233,7 @@ function CanvasShellMainSurface({
   workspaceTask,
   projectFiles,
   modelEntryPending,
-  previewReadiness,
+  previewDiagnostic,
 }: Pick<
   CanvasShellMainPanelProps,
   | 'layout'
@@ -250,7 +248,7 @@ function CanvasShellMainSurface({
 > & {
   wrapInspector: (surface: ReactNode, hidden: boolean) => ReactNode;
   modelEntryPending: boolean;
-  previewReadiness?: PlanRunReadinessReadModel;
+  previewDiagnostic?: PlanRunReadinessReadModel['diagnostic'];
 }): JSX.Element {
   const codeVisible = workspaceTask == null && projectFiles?.active === true;
   const { inspectorInViewport, contextualWorkbench, externalNodeSurfaceActive, hideNodeInspector } =
@@ -268,7 +266,7 @@ function CanvasShellMainSurface({
       projectFiles={projectFiles}
       activityRail={{ codeVisible }}
       externalNodeSurfaceActive={externalNodeSurfaceActive}
-      previewReadiness={previewReadiness}
+      previewDiagnostic={previewDiagnostic}
       wrapInspector={(surface) => wrapInspector(surface, hideNodeInspector || !inspectorInViewport)}
       layout={layout}
       panels={panels}
@@ -341,37 +339,31 @@ export function CanvasShellMainPanel({
       {layout.readOnlyBanner ? (
         <CanvasShellReadOnlyBannerSlot>{layout.readOnlyBanner}</CanvasShellReadOnlyBannerSlot>
       ) : null}
-      <ModelVersions state={chromeState} commands={chromeCommands} canvasId={panels.activeCanvasId}>
-        <FlowViewProject
-          owner={{ panels, graph, chromeState, graphCommands, chromeCommands, onSelectCanvas }}
-        >
-          <CanvasShellMainSurface
-            modelEntryPending={modelEntryPending}
-            previewReadiness={chromeState.planRunReadiness}
-            workspaceTask={workspaceTask}
-            projectFiles={projectFiles}
+      <CanvasShellMainSurface
+        modelEntryPending={modelEntryPending}
+        previewDiagnostic={chromeState.planRunReadiness.diagnostic}
+        workspaceTask={workspaceTask}
+        projectFiles={projectFiles}
+        layout={layout}
+        panels={panels}
+        graph={graph}
+        graphCommands={graphCommands}
+        onOpenSourceImport={onOpenSourceImport}
+        onOpenCanvasSettings={onOpenCanvasSettings}
+        contextMenuPresenter={contextMenuPresenter}
+        wrapInspector={(surface, hidden) => (
+          <CanvasNodeWorkbenchOverlay
             layout={layout}
             panels={panels}
-            graph={graph}
-            graphCommands={graphCommands}
-            onOpenSourceImport={onOpenSourceImport}
-            onOpenCanvasSettings={onOpenCanvasSettings}
-            contextMenuPresenter={contextMenuPresenter}
-            wrapInspector={(surface, hidden) => (
-              <CanvasNodeWorkbenchOverlay
-                layout={layout}
-                panels={panels}
-                currentProjectRoot={projectFiles?.projectRoot}
-                onHide={chromeCommands.onHideInspector}
-                onOpenModelEditor={onOpenModelEditor}
-                hidden={hidden}
-              >
-                {surface}
-              </CanvasNodeWorkbenchOverlay>
-            )}
-          />
-        </FlowViewProject>
-      </ModelVersions>
+            currentProjectRoot={projectFiles?.projectRoot}
+            onHide={chromeCommands.onHideInspector}
+            onOpenModelEditor={onOpenModelEditor}
+            hidden={hidden}
+          >
+            {surface}
+          </CanvasNodeWorkbenchOverlay>
+        )}
+      />
       {shouldShowGraphStatusOverlay ? (
         <CanvasGraphStatusOverlay
           activeCanvas={panels.activeCanvas}

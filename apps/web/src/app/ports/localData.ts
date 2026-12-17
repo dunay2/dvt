@@ -8,9 +8,6 @@ import type {
 } from '@dvt/contracts';
 
 export type LocalDataFailure =
-  | 'source-read'
-  | 'transport'
-  | 'storage'
   | 'relation'
   | 'schema'
   | 'values'

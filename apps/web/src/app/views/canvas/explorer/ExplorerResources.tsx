@@ -1,24 +1,16 @@
-/** Keep catalogue state across panel switches. Standalone explorers have no switcher. */
+/** Keep the same search, tree and connection instance in both catalogue views. */
 import { createContext, useContext, type ReactNode } from 'react';
 import styles from './WorkbenchExplorer.module.css';
 
-type Catalogue = Readonly<{
-  connections: 'inline' | 'panel' | 'hidden';
-  readConnections: boolean;
-}>;
+export const ConnectionFocus = createContext(false);
 
-export const ExplorerCatalogue = createContext<Catalogue>({
-  connections: 'inline',
-  readConnections: true,
-});
-
-export function useExplorerCatalogue(): Catalogue {
-  return useContext(ExplorerCatalogue);
+export function useConnectionFocus(): boolean {
+  return useContext(ConnectionFocus);
 }
 
 export function ExplorerResources({ children }: Readonly<{ children: ReactNode }>) {
   return (
-    <div hidden={useExplorerCatalogue().connections === 'panel'} className={styles.group}>
+    <div hidden={useConnectionFocus()} className={styles.group}>
       {children}
     </div>
   );

@@ -3,38 +3,21 @@
   min-height: 80px;
 }
 
-.dataActionRow,
-.dataAction {
-  font-size: var(--text-meta);
-  line-height: var(--text-meta-line-height);
-  --action-gap: 0.25rem;
-  --action-padding: 0.5rem;
-  --action-icon: 0.875rem;
-  --action-border: 1px;
-}
-
-/* React Flow measures the node before the current publication admits a sample. */
-.dataActionRow {
-  display: grid;
-  min-block-size: calc(
-    var(--action-gap) + max(1lh, var(--action-icon)) + 2 *
-      (var(--action-padding) + var(--action-border))
-  );
-}
-
 .dataAction {
   align-items: center;
   background: var(--surface-panel);
-  border: var(--action-border) solid var(--border-subtle);
+  border: 1px solid var(--border-subtle);
   border-radius: 0.375rem;
   color: var(--text-muted);
   cursor: pointer;
   display: flex;
+  font-size: var(--text-meta);
+  line-height: var(--text-meta-line-height);
   gap: 0.5rem;
   justify-content: center;
-  margin-top: var(--action-gap);
+  margin-top: 0.25rem;
   opacity: 0;
-  padding: var(--action-padding) 0;
+  padding: 0.5rem 0;
   pointer-events: none;
   width: 100%;
 }
@@ -83,6 +66,6 @@
 }
 
 .dataActionIcon {
-  height: var(--action-icon);
-  width: var(--action-icon);
+  height: 0.875rem;
+  width: 0.875rem;
 }

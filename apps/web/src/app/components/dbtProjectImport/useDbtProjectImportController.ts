@@ -3,7 +3,6 @@ import type { DbtProjectImportResult, DbtProjectSourceTableDeclaration } from '@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { IDbtProjectImportPort } from '../../ports/dbtProjectImport';
-import { extractHttpErrorReason } from '../../services/api/classifyHttpError';
 import { ApiError } from '../../services/api/createApiClient';
 import { createBrowserIdempotencyKey } from '../../services/idempotency/createBrowserIdempotencyKey';
 import {
@@ -30,37 +29,52 @@ const INITIAL_STATE: DbtProjectImportInteractionState = {
 };
 
 const IMPORT_ERROR_MESSAGE_BY_REASON: Readonly<Record<string, string>> = {
-  invalid_dbt_project_import_request: 'Check the project root and Flow ID, then validate again.',
+  invalid_dbt_project_import_request: 'Check the project root and Canvas ID, then validate again.',
   dbt_project_import_rejected: 'The project no longer satisfies import policy. Validate it again.',
   dbt_project_import_stale_receipt:
     'Project files changed after validation. Validate the project again.',
-  dbt_project_import_canvas_occupied: 'That Flow ID already owns a graph. Choose a new Flow ID.',
+  dbt_project_import_canvas_occupied:
+    'That Canvas ID already owns a graph. Choose a new Canvas ID.',
   dbt_project_import_authority_conflict:
-    'Another authority already owns that Flow ID. Choose a new Flow ID.',
+    'Another authority already owns that Canvas ID. Choose a new Canvas ID.',
   dbt_project_import_idempotency_mismatch:
     'This import identity was reused for different content. Close and reopen the import dialog.',
   dbt_project_import_projection_failed:
     'The server could not project the imported project. Review project diagnostics and retry.',
 };
 
-const importCategoryMessages = new Map([
-  ['unauthorized', 'Your API session expired. Sign in again before importing the project.'],
-  ['forbidden', 'Your current workspace role cannot perform this project import.'],
-  ['network', 'The API could not be reached. Check the coordinated development stack and retry.'],
-]);
+function readErrorReason(responseBody: unknown): string | null {
+  if (responseBody == null || typeof responseBody !== 'object') {
+    return null;
+  }
+  const error = (responseBody as { error?: unknown }).error;
+  if (error == null || typeof error !== 'object') {
+    return null;
+  }
+  const reason = (error as { reason?: unknown }).reason;
+  return typeof reason === 'string' ? reason : null;
+}
 
 function presentImportFailure(error: unknown): string {
   if (error instanceof ApiError) {
-    const reason = extractHttpErrorReason(error);
-    const diagnostic =
-      reason && Object.hasOwn(IMPORT_ERROR_MESSAGE_BY_REASON, reason)
-        ? IMPORT_ERROR_MESSAGE_BY_REASON[reason]
-        : undefined;
-    const message = diagnostic ?? importCategoryMessages.get(error.category);
-    if (message) return message;
+    const reason = readErrorReason(error.responseBody);
+    if (reason != null && IMPORT_ERROR_MESSAGE_BY_REASON[reason] != null) {
+      return IMPORT_ERROR_MESSAGE_BY_REASON[reason];
+    }
+    if (error.category === 'unauthorized') {
+      return 'Your API session expired. Sign in again before importing the project.';
+    }
+    if (error.category === 'forbidden') {
+      return 'Your current workspace role cannot perform this project import.';
+    }
+    if (error.category === 'network') {
+      return 'The API could not be reached. Check the coordinated development stack and retry.';
+    }
   }
 
-  if (error instanceof Error && error.message.trim().length > 0) return error.message;
+  if (error instanceof Error && error.message.trim().length > 0) {
+    return error.message;
+  }
   return 'The dbt project operation failed without a usable server diagnostic.';
 }
 
@@ -68,16 +82,15 @@ function createIdempotencyKey(canvasId: string): string {
   return createBrowserIdempotencyKey(`dbt-project-import:${canvasId}`);
 }
 
-type ValidationSession = Readonly<{
-  operationRevision: { current: number };
-  idempotencyKey: { current: string | null };
-  setState: React.Dispatch<React.SetStateAction<DbtProjectImportInteractionState>>;
-}>;
+export function useDbtProjectImportController({
+  open,
+  port,
+  onImported,
+}: UseDbtProjectImportControllerOptions) {
+  const [state, setState] = useState<DbtProjectImportInteractionState>(INITIAL_STATE);
+  const operationRevision = useRef(0);
+  const idempotencyKey = useRef<string | null>(null);
 
-function useValidationReset(
-  open: boolean,
-  { operationRevision, idempotencyKey, setState }: ValidationSession
-) {
   const invalidateAcceptedValidation = useCallback(
     (field: 'projectRoot' | 'canvasId', value: string) => {
       operationRevision.current += 1;
@@ -88,7 +101,7 @@ function useValidationReset(
         canvasId: field === 'canvasId' ? value : current.canvasId,
       }));
     },
-    [operationRevision, idempotencyKey, setState]
+    []
   );
 
   useEffect(() => {
@@ -97,21 +110,7 @@ function useValidationReset(
       idempotencyKey.current = null;
       setState(INITIAL_STATE);
     }
-  }, [open, operationRevision, idempotencyKey, setState]);
-
-  return invalidateAcceptedValidation;
-}
-
-function useImportValidation(open: boolean, port: IDbtProjectImportPort) {
-  const [state, setState] = useState<DbtProjectImportInteractionState>(INITIAL_STATE);
-  const operationRevision = useRef(0);
-  const idempotencyKey = useRef<string | null>(null);
-
-  const invalidateAcceptedValidation = useValidationReset(open, {
-    operationRevision,
-    idempotencyKey,
-    setState,
-  });
+  }, [open]);
 
   const validateProject = useCallback(async () => {
     const projectRoot = state.projectRoot.trim();
@@ -165,29 +164,6 @@ function useImportValidation(open: boolean, port: IDbtProjectImportPort) {
     }
   }, [port, state.canvasId, state.projectRoot]);
 
-  return {
-    state,
-    setState,
-    operationRevision,
-    idempotencyKey,
-    invalidateAcceptedValidation,
-    validateProject,
-  };
-}
-
-export function useDbtProjectImportController({
-  open,
-  port,
-  onImported,
-}: UseDbtProjectImportControllerOptions) {
-  const {
-    state,
-    setState,
-    operationRevision,
-    idempotencyKey,
-    invalidateAcceptedValidation,
-    validateProject,
-  } = useImportValidation(open, port);
   const importProject = useCallback(async () => {
     if (state.report?.status !== 'accepted' || idempotencyKey.current == null) {
       return;
@@ -231,7 +207,7 @@ export function useDbtProjectImportController({
         failureMessage: presentImportFailure(error),
       }));
     }
-  }, [onImported, port, state.canvasId, state.report, operationRevision, idempotencyKey, setState]);
+  }, [onImported, port, state.canvasId, state.report]);
 
   const model = useMemo(() => buildDbtProjectImportPresentationModel(state), [state]);
 

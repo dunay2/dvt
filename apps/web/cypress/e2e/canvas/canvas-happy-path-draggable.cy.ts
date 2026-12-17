@@ -106,11 +106,6 @@ describe('Canvas happy path remains writable after create/save', () => {
       return { statusCode: 201, body: created };
     });
     visitWorkbenchCanvas('en');
-    const connectionsPanel =
-      '[data-slot="workbench-explorers"] button[aria-label="Explore connections"]';
-    cy.get(connectionsPanel).should('be.visible');
-    cy.get('[data-slot="canvas-explorer-connections"]').should('not.exist');
-    cy.get(connectionsPanel).click();
     cy.get('[data-slot="canvas-explorer-connection-count"]').should('have.text', '1');
     cy.get('[data-testid="canvas-viewport"]').should('be.visible');
     cy.then(() => expect(getE2eApiCalls('/workspace/graph/draft', 'PUT')).to.have.length(0));

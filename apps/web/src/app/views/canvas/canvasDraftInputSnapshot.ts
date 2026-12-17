@@ -1,5 +1,5 @@
 /** Resolve draft bindings and apply their changes to one session. */
-import { resolvePostgresWorkspaceNodeInstances } from '@dvt/postgres-projection';
+import { resolveWorkspaceNodeInstances } from '@dvt/contracts';
 import type { CanonicalNode } from '../../types/canonical';
 import { canvasDraftSession, type CanvasDraftSession } from './canvasDraftSession';
 import { projectCanvasInputBindings, type CanvasInputBinding } from './canvasInputBindings';
@@ -30,7 +30,7 @@ export async function readCanvasDraftInputs(args: CanvasInputCommand) {
   const catalog = new Map(args.canonicalNodesById);
   for (const node of Object.values(args.draftSession.localNodeCatalog ?? {}))
     catalog.set(node.id, node);
-  const resolvedNodes = resolvePostgresWorkspaceNodeInstances([...catalog.values()]);
+  const resolvedNodes = resolveWorkspaceNodeInstances([...catalog.values()]);
   const nodes = new Map(resolvedNodes.map((node) => [node.id, node]));
   const consumer = nodes.get(args.target.nodeId);
   if (consumer?.pluginId !== 'dvt' || consumer.kind !== 'dvt:transform') return null;

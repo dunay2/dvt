@@ -23,31 +23,9 @@ type PublishedWorkload = {
   workload: DvtOperationalWorkloadV1;
 };
 
-function configurePublishedResult(draft: WorkspaceGraphAuthoringDraft): void {
-  const connectionRef = ConnectedSourceRefSchema.parse(
-    draft.nodes.find((node) => node.metadata?.['connectedSourceRef'])?.metadata?.[
-      'connectedSourceRef'
-    ]
-  ).connectionRef;
-  const transform = draft.nodes.at(-1)!;
-  transform.metadata = {
-    ...transform.metadata,
-    config: {
-      materialized: 'table',
-      resultTarget: {
-        schemaVersion: 'dvt-transform-result-target.v1',
-        connectionRef,
-        schema: 'analytics',
-        relation: 'result',
-      },
-    },
-  };
-}
-
 export function publicationHarness(
   source: WorkspaceGraphAuthoringDraft,
-  run = false,
-  selection?: Readonly<{ nodeIds: readonly string[]; edgeIds: readonly string[] }>
+  run = false
 ): {
   input: DvtPostgresTargetProjectionPublishInput;
   publisher: DvtPostgresTargetProjectionPublisher;
@@ -55,7 +33,26 @@ export function publicationHarness(
   execute: () => Promise<PublishedWorkload>;
 } {
   const draft = globalThis.structuredClone(source);
-  if (run) configurePublishedResult(draft);
+  if (run) {
+    const connectionRef = ConnectedSourceRefSchema.parse(
+      draft.nodes.find((node) => node.metadata?.['connectedSourceRef'])?.metadata?.[
+        'connectedSourceRef'
+      ]
+    ).connectionRef;
+    const transform = draft.nodes.at(-1)!;
+    transform.metadata = {
+      ...transform.metadata,
+      config: {
+        materialized: 'table',
+        resultTarget: {
+          schemaVersion: 'dvt-transform-result-target.v1',
+          connectionRef,
+          schema: 'analytics',
+          relation: 'result',
+        },
+      },
+    };
+  }
   const publish = vi.fn<Pick<IContentAddressedArtifactStore, 'publish'>['publish']>(
     async (request) => ({ ...request, disposition: 'created' })
   );
@@ -63,15 +60,11 @@ export function publicationHarness(
     artifactStore: { publish },
     locateArtifact: ({ sha256 }) => 's3://artifacts/tenants/tenant-a/' + sha256,
   });
-  const selected = selection ?? {
-    nodeIds: draft.nodeIds,
-    edgeIds: draft.edges.map((edge) => edge.id),
-  };
   const input = {
     scope: { tenantId: 'tenant-a', projectId: 'project-a', environmentId: 'env-a' },
     draft,
-    selectedNodeIds: selected.nodeIds,
-    selectedEdgeIds: selected.edgeIds,
+    selectedNodeIds: draft.nodeIds,
+    selectedEdgeIds: draft.edges.map((edge) => edge.id),
   };
   async function execute(): Promise<PublishedWorkload> {
     const published = await publisher.publish(input);

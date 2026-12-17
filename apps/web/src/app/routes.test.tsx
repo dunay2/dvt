@@ -13,7 +13,6 @@ vi.mock('./bootstrap/usePublishedRouteBootstrap', () => ({
   usePublishedRouteBootstrap: (...args: unknown[]) => mockUsePublishedRouteBootstrap(...args),
 }));
 
-import { WorkspaceScopeSelectionError } from './services/session/workspaceScopeSelectionPort';
 import AppProviders from './AppProviders';
 import {
   findChildRouteById,
@@ -477,35 +476,6 @@ describe('app routes', () => {
     });
   });
 
-  it('revalidates an interrupted workspace in place and preserves the document URL and state', async () => {
-    const requests = stubAuthenticatedSessionFetch();
-    const routes = createAppRoutes();
-    const scope = { tenantId: 'tenant-a', projectId: 'project-a', environmentId: 'dev' };
-    const loaded = (): number =>
-      requests.mock.calls.filter(([url]) => String(url).endsWith('/workspace/context')).length;
-    function Interrupted(): JSX.Element {
-      if (loaded() < 2)
-        throw new WorkspaceScopeSelectionError('workspace_scope_unresolved', scope, scope);
-      return <div data-slot="recovered-document" />;
-    }
-    findChildRouteByPath(getRootRoute(routes), 'canvas')!.element = <Interrupted />;
-    const entry = { pathname: '/canvas', search: '?document=orders', state: { model: 'a24' } };
-    const router = createMemoryRouter(routes, { initialEntries: [entry] });
-    await act(async () =>
-      root.render(
-        <AppProviders overrides={createAppServicesTestOverrides()}>
-          <RouterProvider router={router} />
-        </AppProviders>
-      )
-    );
-    const retry = container.querySelector<HTMLButtonElement>('[data-slot="workspace-scope-retry"]');
-    expect(retry).not.toBeNull();
-    await act(async () => retry!.click());
-    expect(loaded()).toBe(2);
-    expect(router.state.location).toMatchObject(entry);
-    expect(container.querySelector('[data-slot="recovered-document"]')).not.toBeNull();
-  });
-
   it('renders the canvas route when app providers are present', async () => {
     stubAuthenticatedSessionFetch();
     const capabilitiesPort = {
@@ -538,9 +508,8 @@ describe('app routes', () => {
     expect(container.textContent).not.toContain('Unexpected Application Error!');
     expect(container.querySelector('[data-slot="shell-active-surface"]')).toBeNull();
     expect(readLeftNavigationCaptions(container)).toEqual([
-      'Flow',
+      'Canvas',
       'Runs',
-      'Entities',
       'Local data',
       'Manage projects',
     ]);

@@ -9,7 +9,6 @@ import type { IObservability } from '@dvt/observability';
 import type { FastifyInstance } from 'fastify';
 import type { Logger } from 'pino';
 
-import { EntityModelService } from '../application/services/entityModelService.js';
 import { ProjectGitHubConfiguration } from '../application/services/ProjectGitHubConfiguration.js';
 import { StartRunRequestBinding } from '../application/services/startRunRequestBinding.js';
 import { getPgPool } from '../db/pool.js';
@@ -25,7 +24,6 @@ import { validateDuckDbLocalDataRoots } from '../infrastructure/duckdb/duckDbLoc
 import { DuckDbLocalDataRuntime } from '../infrastructure/duckdb/DuckDbLocalDataRuntime.js';
 import { PostgresCanvasTransformDataSampleProbe } from '../infrastructure/postgres/PostgresCanvasTransformDataSampleProbe.js';
 import { PostgresDbtModelOutputTypes } from '../infrastructure/postgres/PostgresDbtModelOutputTypes.js';
-import { PostgresEntityModelStore } from '../infrastructure/postgres/PostgresEntityModelStore.js';
 import { GitHubAppCatalog } from '../infrastructure/projectGitHub/GitHubAppCatalog.js';
 import { readGitHubAppCredentials } from '../infrastructure/projectGitHub/githubAppCredentials.js';
 import { PostgresProjectGitHubBindingStore } from '../infrastructure/projectGitHub/PostgresProjectGitHubBindingStore.js';
@@ -115,7 +113,6 @@ export async function buildProtectedRuntimeModule(
     securityRuntime.listProjectsUseCase,
     securityRuntime.accessDecisionService
   );
-  const entities = new PostgresEntityModelStore(pool, env.DVT_PG_SCHEMA);
   const workspaceGraphDraftRuntime = buildWorkspaceGraphDraftRuntime({
     appLogger,
     commandAuthorizer: securityRuntime.commandAuthorizer,
@@ -303,10 +300,6 @@ export async function buildProtectedRuntimeModule(
     postgresCredentialResolver: storageRuntime.postgresCredentialResolver,
     workspaceGraphDraftCapabilityService:
       workspaceGraphDraftRuntime.workspaceGraphDraftCapabilityService,
-    entityModel: new EntityModelService(
-      entities,
-      workspaceGraphDraftRuntime.getWorkspaceGraphDraftUseCase
-    ),
     getWorkspaceGraphDraftUseCase: workspaceGraphDraftRuntime.getWorkspaceGraphDraftUseCase,
     saveWorkspaceGraphDraftUseCase: workspaceGraphDraftRuntime.saveWorkspaceGraphDraftUseCase,
     migrate: async () => {
@@ -322,7 +315,6 @@ export async function buildProtectedRuntimeModule(
       await storageRuntime.planStore.migrate();
       await startRunRequestStore.migrate();
       await workspaceGraphDraftRuntime.workspaceGraphDraftStore.migrate();
-      await entities.migrate();
       await canvasAuthoringAuthorityRuntime.canvasAuthoringAuthorityStore.migrate();
       await dbtProjectImportProcessStore.migrate();
     },

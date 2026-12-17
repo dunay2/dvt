@@ -3,6 +3,7 @@
 import type {
   OperationalDrawerContribution,
   OperationalDrawerDataSampleTab,
+  OperationalDrawerProblem,
   OperationalDrawerTab,
 } from '../../components/shell/operationalDrawerContributionStore';
 import type {
@@ -12,10 +13,7 @@ import type {
 import type { OperationalDrawerSelectionRecoveryMessages } from '../../components/shell/operationalDrawerSelectionRecoveryMessages';
 import type { PlanRunReadinessBlocker, PlanRunReadinessReadModel } from './canvasPlanReadiness';
 import { resolvePlanRunReadinessBlockerLabel } from './canvasReadinessPresentation';
-import {
-  resolveDrawerReadinessBlockers,
-  buildReadinessProblems,
-} from './canvasOperationalDrawerProblems';
+import { resolveReadinessProblem } from './canvasOperationalDrawerProblems';
 import { canvasViewCopy, type CanvasViewCopy } from './copy';
 import { isActiveRunStatus } from '../../queries/runsQueries';
 
@@ -115,7 +113,7 @@ function buildCanvasDrawerReadiness({
   Readonly<{ labelBlocker: (blocker: PlanRunReadinessBlocker) => string }>) {
   const selectionRecoveryBlocked = selectionRecovery?.status === 'blocked';
   const canPreviewExecutionPlan = canPlan && canPlanGraph && !selectionRecoveryBlocked;
-  const readinessBlockers = resolveDrawerReadinessBlockers(planRunReadiness, canPlan);
+  const readinessBlockers = resolveDrawerReadinessBlockers(planRunReadiness);
   const readinessProblems = buildReadinessProblems({
     blockers: readinessBlockers,
     canPreviewExecutionPlan,
@@ -148,6 +146,45 @@ function resolveActiveDrawerRunId({
   if (observedRun == null || observedRun.status === 'unknown') return activeRunId;
   if (activeRunId != null && activeRunId !== observedRun.runId) return activeRunId;
   return isActiveRunStatus(observedRun.status) ? observedRun.runId : null;
+}
+
+function buildReadinessProblems({
+  blockers,
+  canPreviewExecutionPlan,
+  planRunReadiness,
+  labelBlocker,
+  copy,
+  onPreviewExecutionPlan,
+  onReviewPreviewOutput,
+  canPlan,
+}: Readonly<{
+  blockers: readonly PlanRunReadinessBlocker[];
+  canPreviewExecutionPlan: boolean;
+  planRunReadiness: PlanRunReadinessReadModel;
+  labelBlocker: (blocker: PlanRunReadinessBlocker) => string;
+  copy: CanvasViewCopy;
+  onPreviewExecutionPlan: () => void;
+  onReviewPreviewOutput?: () => void;
+  canPlan: boolean;
+}>): readonly OperationalDrawerProblem[] {
+  if (planRunReadiness.status === 'ready') {
+    return [];
+  }
+
+  const candidateRecovery =
+    canPlan && planRunReadiness.diagnostic?.outputCandidates != null
+      ? onReviewPreviewOutput
+      : undefined;
+  return blockers.map((blocker) =>
+    resolveReadinessProblem({
+      blocker,
+      planRunReadiness,
+      labelBlocker,
+      copy,
+      recover: candidateRecovery,
+      preview: canPreviewExecutionPlan ? onPreviewExecutionPlan : undefined,
+    })
+  );
 }
 
 function buildCanvasOperationalDrawerCopy(
@@ -198,6 +235,13 @@ function buildCanvasOperationalDrawerTabs({
   }));
   const data = operationDataTab == null ? samples : [operationDataTab, ...samples];
   return [...data, ...sqlTabs];
+}
+
+function resolveDrawerReadinessBlockers(
+  readiness: PlanRunReadinessReadModel
+): readonly PlanRunReadinessBlocker[] {
+  if (readiness.status === 'ready') return [];
+  return readiness.blockers.length > 0 ? readiness.blockers : ['plan_integrity'];
 }
 
 function resolveDrawerRunStatus(

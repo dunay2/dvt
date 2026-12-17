@@ -81,8 +81,4 @@ export type CanvasInspectorAuthoringContract = Readonly<{
   canEditNode: boolean;
   workspaceScope?: WorkspaceScope;
   onApplyNodeDraft: (draft: CanvasInspectorNodeDraft) => void;
-  onSetInstanceSource?: (
-    nodeId: string,
-    binding: import('../../types/canonical').CanonicalNode['instanceSource']
-  ) => CanvasInspectorNodeDraftApplyResult;
 }>;

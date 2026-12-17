@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** Prove saved Model SQL stays bound to visible passive inspection and the protected revision. */
-import { act } from 'react';
+import React, { act } from 'react';
 import { fireEvent } from '@testing-library/dom';
 import { describe, expect, it, vi } from 'vitest';
 import type { TransformSqlProjectionResponse } from '@dvt/contracts';

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import React from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { stepId } from '../../testing/contractTestUtils';

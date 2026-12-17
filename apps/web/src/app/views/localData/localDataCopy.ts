@@ -1,14 +1,3 @@
-import {
-  formatDataGridTotal,
-  operationalDrawerDataTableCopy,
-} from '../../components/shell/operationalDrawerDataTableCopy';
-
-function rowCount(language: 'en' | 'es') {
-  const formatter = new Intl.NumberFormat(language);
-  const copy = operationalDrawerDataTableCopy[language].rowCount;
-  return (count: string) => formatDataGridTotal(BigInt(count), copy, formatter);
-}
-
 export const localDataNavigationLabel = {
   key: 'navigation.localData',
   fallback: 'Local data',
@@ -20,9 +9,7 @@ export const localDataCopy = {
     title: 'Local data',
     viewOnly: 'View · LIVE only',
     unsupportedRelation: 'Not eligible for LOCAL',
-    lastCopy: 'Earlier copy of this table',
-    otherCopy: 'Different table selected',
-    checking: 'Checking receipt',
+    lastCopy: 'Showing the saved version',
     attempt: 'Capture attempt',
     unconfirmed: 'No receipt yet. Check this attempt again.',
     retry: 'Retry',
@@ -44,16 +31,8 @@ export const localDataCopy = {
     sample: 'First rows',
     requestedRows: 'Rows requested',
     datasets: 'Saved datasets',
-    examples: 'Examples with DuckDB',
-    sampleTitle: 'Explore a sample',
-    sampleHelp:
-      'Choose a connection, find a table and capture the first 100 rows to check dates or amounts.',
-    fullTitle: 'Keep a full copy',
-    fullHelp: 'Choose “Full dataset” to browse a table by page without querying the source again.',
-    filterTitle: 'Find and sort records',
-    filterHelp:
-      'Open a saved dataset, filter by customer and sort by amount. Filters and sorting apply to the current page.',
-    open: 'Open',
+    empty: 'Capture a table to browse its rows here.',
+    select: 'Choose a saved dataset.',
     loading: 'Loading local data…',
     working: 'Capturing…',
     cancel: 'Cancel capture',
@@ -64,14 +43,11 @@ export const localDataCopy = {
     next: 'Next page',
     nullValue: 'NULL',
     captured: 'Captured',
-    rows: rowCount('en'),
+    rows: 'rows',
     filterScope: 'Filters and sorting apply to this page only',
     unknownFreshness: 'Source freshness unknown',
     page: 'Page',
     errors: {
-      transport: 'No server response. Check the receipt before starting another capture.',
-      'source-read': 'Could not finish reading the source.',
-      storage: 'DuckDB did not confirm storage. Check the receipt before starting another capture.',
       relation: 'Choose an ordinary table without inheritance. Read views in LIVE.',
       schema:
         'Unsupported column type. Use integer, bigint, boolean, text, varchar, date or fixed numeric up to 38 digits.',
@@ -89,9 +65,7 @@ export const localDataCopy = {
     title: 'Datos locales',
     viewOnly: 'Vista · solo LIVE',
     unsupportedRelation: 'No apto para LOCAL',
-    lastCopy: 'Copia anterior de esta tabla',
-    otherCopy: 'Otra tabla seleccionada',
-    checking: 'Consultando el recibo',
+    lastCopy: 'Se muestra la versión guardada',
     attempt: 'Intento de captura',
     unconfirmed: 'Aún no hay recibo. Vuelve a comprobar este intento.',
     retry: 'Reintentar',
@@ -114,17 +88,8 @@ export const localDataCopy = {
     sample: 'Primeras filas',
     requestedRows: 'Filas solicitadas',
     datasets: 'Conjuntos guardados',
-    examples: 'Ejemplos con DuckDB',
-    sampleTitle: 'Explorar una muestra',
-    sampleHelp:
-      'Elige una conexión, busca una tabla y captura las primeras 100 filas para comprobar fechas o importes.',
-    fullTitle: 'Guardar una tabla completa',
-    fullHelp:
-      'Elige «Copia completa» para recorrer la tabla por páginas sin volver a consultar el origen.',
-    filterTitle: 'Buscar y ordenar registros',
-    filterHelp:
-      'Abre un conjunto guardado, filtra por cliente y ordena por importe. El filtro y el orden se aplican a la página actual.',
-    open: 'Abrir',
+    empty: 'Captura una tabla para consultar sus filas aquí.',
+    select: 'Elige un conjunto guardado.',
     loading: 'Cargando datos locales…',
     working: 'Capturando…',
     cancel: 'Cancelar captura',
@@ -135,15 +100,11 @@ export const localDataCopy = {
     next: 'Página siguiente',
     nullValue: 'NULO',
     captured: 'Capturado',
-    rows: rowCount('es'),
+    rows: 'filas',
     filterScope: 'Los filtros y el orden solo se aplican a esta página',
     unknownFreshness: 'Frescura del origen desconocida',
     page: 'Página',
     errors: {
-      transport: 'Sin respuesta del servidor. Comprueba el recibo antes de repetir la captura.',
-      'source-read': 'No se pudo completar la lectura del origen.',
-      storage:
-        'DuckDB no confirmó el almacenamiento. Comprueba el recibo antes de repetir la captura.',
       relation: 'Elige una tabla ordinaria sin herencia. Consulta las vistas en LIVE.',
       schema:
         'Tipo incompatible. Se admiten integer, bigint, boolean, text, varchar, date y numeric de precisión fija hasta 38 dígitos.',

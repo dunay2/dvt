@@ -69,7 +69,7 @@ describe('plugin runtime projection', () => {
 
     expect(transformation).toMatchObject({
       label: 'Transformación',
-      createTitle: 'Flow de transformación',
+      createTitle: 'Canvas de transformación',
     });
   });
 

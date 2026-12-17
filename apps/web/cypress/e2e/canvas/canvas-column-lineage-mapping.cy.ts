@@ -9,7 +9,6 @@ import {
   connectCanvasNodes,
   dragCanvasNodeByViewportDelta,
 } from '../../support/canvasGraphAuthoring';
-import { keepCanvasSourceExpanded } from '../../support/canvasNodeInteraction';
 import { getE2eApiCalls, waitForE2eApiCall } from '../../support/e2eApiStub';
 
 import {
@@ -34,14 +33,6 @@ import {
   reloadLineageCanvas,
 } from './canvasColumnLineageScenario';
 
-function assertRestoredSourceLineage(): void {
-  // The remounted Source starts with five ports. Its sixth binding must still be recoverable.
-  cy.get('.react-flow__edge-columnLineage').should('have.length', 5).and('be.visible');
-  showAll('source-orders');
-  cy.get('.react-flow__edge-columnLineage').should('have.length', 6).and('be.visible');
-  assertOrderIdEndpoints();
-}
-
 describe('Producer fields enter Input; Output is passive', () => {
   it(
     'denies Input repair and ready Output after an incompatible retained producer change',
@@ -54,7 +45,6 @@ describe('Producer fields enter Input; Output is passive', () => {
   it('drags one published column from source properties into a disconnected Model and reloads it', () => {
     visitInputs({ disconnected: true, sourceInspectorOrdering: true });
     cy.viewport(1280, 720);
-    keepCanvasSourceExpanded('source-orders');
     node('source-orders').find('[data-slot="canvas-node-shell"]').click(40, 18);
     // The card opens Overview; explicit column inspection still owns the published-column drag.
     cy.get('[data-slot="canvas-node-workbench-tab-general"]').should(
@@ -123,21 +113,11 @@ describe('Producer fields enter Input; Output is passive', () => {
     assertOrderIdEndpoints();
     cy.get('.react-flow__controls-zoomout').click();
     cy.get('[data-testid="canvas-viewport"]').should('have.attr', 'data-overview');
-    cy.get('.react-flow__edge-columnLineage').should('not.exist');
-    node('model-orders')
-      .find(
-        '[data-slot="graph-node-grouped-sources"] [data-source-id="source-orders"][data-model-id="model-orders"]'
-      )
-      .should('be.visible');
-    const cards = '[data-slot="canvas-card-density"]';
-    cy.get(cards).should('have.attr', 'aria-pressed', 'true').click();
+    cy.get('.react-flow__edge-columnLineage').should('have.css', 'display', 'none');
     cy.get('.react-flow__edge-dependency').should('be.visible');
-    assertRestoredSourceLineage();
-    cy.get(cards).should('have.attr', 'aria-pressed', 'false').click();
-    cy.get('.react-flow__edge-columnLineage').should('not.exist');
     cy.get('.react-flow__controls-zoomin').click();
     cy.get('[data-testid="canvas-viewport"]').should('not.have.attr', 'data-overview');
-    assertRestoredSourceLineage();
+    cy.get('.react-flow__edge-columnLineage').should('be.visible');
     dragCanvasNodeByViewportDelta('Orders Model', { x: -110, y: 84 }, { nodeId: 'model-orders' });
     assertOrderIdEndpoints();
     expand('source-orders');

@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react';
-import { isRouteErrorResponse, useMatches, useRevalidator, useRouteError } from 'react-router';
+import { isRouteErrorResponse, useMatches, useRouteError } from 'react-router';
 import {
   resolveAppRouteErrorBoundaryCopy,
   type AppRouteErrorBoundaryCopy,
@@ -18,8 +18,6 @@ import {
   normalizeFrontendOperabilityRouteId,
 } from './services/operability/frontendOperabilityRecorder';
 import { useFrontendOperabilityTransition } from './services/operability/useFrontendOperabilityTransition';
-import { WorkspaceScopeSelectionError } from './services/session/workspaceScopeSelectionPort';
-import { rememberInterruptedWorkspace } from './services/session/protectedRouteSessionContext';
 import { useApplicationLanguageStore } from './stores/applicationLanguageStore';
 
 function getErrorMessage(error: unknown, copy: AppRouteErrorBoundaryCopy): string {
@@ -36,35 +34,6 @@ function getErrorMessage(error: unknown, copy: AppRouteErrorBoundaryCopy): strin
   }
 
   return copy.unexpectedRouteError;
-}
-
-function WorkspaceRetry({
-  error,
-  copy,
-}: Readonly<{
-  error: WorkspaceScopeSelectionError;
-  copy: AppRouteErrorBoundaryCopy;
-}>) {
-  const revalidator = useRevalidator();
-  function retry() {
-    rememberInterruptedWorkspace(error.requestedScope);
-    void revalidator.revalidate();
-  }
-  return (
-    <section className="m-auto max-w-md space-y-3 p-5 text-sm" role="alert">
-      <h1 className="font-semibold">{copy.scopeTitle}</h1>
-      <p>{copy.scopeMessage}</p>
-      <button
-        type="button"
-        className="rounded-md bg-(--surface-selected) px-3 py-2"
-        data-slot="workspace-scope-retry"
-        disabled={revalidator.state !== 'idle'}
-        onClick={retry}
-      >
-        {copy.retryLabel}
-      </button>
-    </section>
-  );
 }
 
 export default function AppRouteErrorBoundary() {
@@ -120,9 +89,6 @@ export default function AppRouteErrorBoundary() {
   if (bootstrapScreenVisible) {
     return null;
   }
-
-  if (error instanceof WorkspaceScopeSelectionError)
-    return <WorkspaceRetry error={error} copy={copy} />;
 
   return (
     <div

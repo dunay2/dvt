@@ -1,5 +1,4 @@
 /** Interpret the active card gesture in the viewport. */
-import { readConnectionDrop, type CanvasConnectionIntent } from '../canvasConnectionIntent';
 import type { KeyboardEvent, PointerEvent } from 'react';
 import type { CardPosition } from '../canvasRelationalTreeGeometry';
 
@@ -25,21 +24,9 @@ type HeldCard = Readonly<{ id: string; moved: boolean }>;
 export function acceptRelationalCardDrop(
   event: PointerEvent<HTMLDivElement>,
   held: HeldCard,
-  onDrop?: (producerId: string, targetId: string) => boolean,
-  insert?: React.ContextType<typeof CanvasConnectionIntent>
+  onDrop?: (producerId: string, targetId: string) => boolean
 ): boolean {
-  if (!held.moved) return false;
-  if (insert) {
-    const edge = readConnectionDrop(event.currentTarget, event.clientX, event.clientY);
-    if (edge && insert(edge, held.id)) return true;
-  }
-  return onDrop ? dropOnCard(event, held, onDrop) : false;
-}
-function dropOnCard(
-  event: PointerEvent<HTMLDivElement>,
-  held: HeldCard,
-  onDrop: (producerId: string, targetId: string) => boolean
-) {
+  if (!held.moved || onDrop == null) return false;
   const surface = event.currentTarget;
   const target = surface.ownerDocument
     .elementsFromPoint(event.clientX, event.clientY)

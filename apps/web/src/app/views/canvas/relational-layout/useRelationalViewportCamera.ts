@@ -31,8 +31,7 @@ function revealRelationalAnchor(
 
 function useSelectedRelationalCardReveal(
   viewportRef: RefObject<HTMLDivElement>,
-  latestPan: MutableRefObject<(x: number, y: number) => void>,
-  autoFit: MutableRefObject<boolean>
+  latestPan: MutableRefObject<(x: number, y: number) => void>
 ): void {
   useLayoutEffect(() => {
     const viewport = viewportRef.current;
@@ -40,8 +39,7 @@ function useSelectedRelationalCardReveal(
     let width = viewport.clientWidth;
     const observer = new ResizeObserver(() => {
       const current = viewport.clientWidth;
-      const narrower = current > 0 && current < width;
-      if (!autoFit.current && narrower) {
+      if (current > 0 && current < width) {
         const selected = viewport.querySelector(
           '[data-slot="canvas-relational-tree-node"][aria-selected="true"]'
         );
@@ -51,7 +49,7 @@ function useSelectedRelationalCardReveal(
     });
     observer.observe(viewport);
     return () => observer.disconnect();
-  }, [autoFit, latestPan, viewportRef]);
+  }, [viewportRef]);
 }
 
 function focusRelationalCard(
@@ -129,17 +127,17 @@ export function useRelationalViewportCamera(
       const viewport = viewportRef.current;
       const content = contentRef.current;
       if (viewport == null || content == null) return;
-      camera.current = centeredRelationalCamera(viewport, content, contentSize.current, nextZoom);
-      projectCamera(nextZoom);
+      const { x, y } = centeredRelationalCamera(viewport, content, contentSize.current, nextZoom);
+      panBy(x - camera.current.x, y - camera.current.y, nextZoom);
     },
-    [camera, contentRef, contentSize, projectCamera, viewportRef]
+    [camera, contentRef, contentSize, panBy, viewportRef]
   );
 
   const latestPan = useRef(panBy);
   useLayoutEffect(() => {
     latestPan.current = panBy;
   }, [panBy]);
-  useSelectedRelationalCardReveal(viewportRef, latestPan, autoFit);
+  useSelectedRelationalCardReveal(viewportRef, latestPan);
   const onFocusCapture: FocusEventHandler<HTMLDivElement> = (event) => {
     focusRelationalCard(event, viewportRef, latestPan);
   };

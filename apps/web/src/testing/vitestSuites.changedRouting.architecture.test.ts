@@ -23,19 +23,6 @@ describe('web Vitest changed-file routing', () => {
       }
     );
 
-    it.each(['sql', 'yml', 'yaml', 'csv', 'md', 'md.jinja'])(
-      'selects dbt path and rendering tests for .%s',
-      (ext) => {
-        const expected = resolveWebVitestChangedSuitePlan([
-          renderTest,
-          'src/app/views/templates/templateDbtProject.test.ts',
-        ]);
-        expect(resolveWebVitestChangedSuitePlan([`${library}/dbt/example.${ext}`])).toEqual(
-          expected
-        );
-      }
-    );
-
     it('keeps the renderer once across a rename and an independent browser change', () => {
       const browser = 'apps/web/cypress/e2e/templates/templates-workbench.cy.ts';
       const oldPath = `${library}/retired.sql`.replaceAll('/', '\\');
@@ -50,9 +37,6 @@ describe('web Vitest changed-file routing', () => {
     it.each([
       'library/nested/other.sql',
       'library/sample.sqlite',
-      'library/dbt/other.js',
-      'library/dbt/other.jinja',
-      'library/dbt/unknown/other.csv',
       'library-copy/other.yml',
       'Library/other.sql',
     ])('leaves neighboring asset %s outside the recipe rule', (neighbor) => {

@@ -60,12 +60,6 @@ export function useCanvasRelationalTreeDraftState() {
     },
     clearModelCopies: () => updateGraph('modelCopies', []),
     graphSnapshot: graph,
-    replaceTopology: (snapshot: GraphSnapshot, selected: string | null, kind: typeof operation) => {
-      setGraph(snapshot);
-      setOperation(kind);
-      setPendingSourceId(null);
-      setSelectedStagedOperationId(selected);
-    },
     commitJoinExtension: (
       expected: GraphSnapshot,
       stage: CanvasStagedOperation,

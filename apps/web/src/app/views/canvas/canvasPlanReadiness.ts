@@ -1,6 +1,5 @@
 /** Owned concern: evaluate current Canvas Run admission and exact Preview proof. */
-import type { CanvasOutputReview } from './canvasDvtPreviewProjection';
-import type { PlanPreviewSummaryViewModel, PlanViewModel } from '../../types/plans';
+import type { PlanViewModel } from '../../types/plans';
 import type { PlanRef } from '../../types/engine';
 import type { CanvasRunAdmission, CanvasRunBlocker } from './canvasRuntimePolicy';
 import type { CanvasPreviewOutcomeDiagnostic } from './canvasPreviewOutcomeProjection';
@@ -24,7 +23,6 @@ export type PlanRunReadinessReadModel = Readonly<{
   status: 'ready' | 'blocked';
   blockers: readonly PlanRunReadinessBlocker[];
   summary: string;
-  outputReview?: CanvasOutputReview & Readonly<{ confirmed?: PlanPreviewSummaryViewModel }>;
   diagnostic?: Readonly<{
     blocker: PlanRunReadinessBlocker;
     message: string;

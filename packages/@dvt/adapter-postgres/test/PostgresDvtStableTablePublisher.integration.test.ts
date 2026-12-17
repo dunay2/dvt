@@ -86,24 +86,16 @@ describeIfPg('PostgresDvtStableTablePublisher integration', () => {
   it('returns idempotent success without replacing current rows', async () => {
     const relation = 'orders_idempotent';
     const capability = new PostgresDvtPublicationCapability({ connectionString });
-    const attempt = input(relation, 'c', null, rowsSql([1, 2, 3]));
+    const attempt = input(relation, 'c', null, rowsSql([1]));
 
     try {
-      await expect(capability.publish(attempt)).resolves.toMatchObject({
-        rowsWritten: 3,
-        rowsInTarget: 3,
-      });
-      await expect(capability.publish(attempt)).resolves.toMatchObject({
-        publicationOutcome: 'verified-existing',
-        rowsWritten: 0,
-        rowsInTarget: 3,
-      });
+      await capability.publish(attempt);
       await expect(capability.publish({ ...attempt, sql: rowsSql([99]) })).resolves.toMatchObject({
         publicationOutcome: 'verified-existing',
         rowsWritten: 0,
-        rowsInTarget: 3,
+        rowsInTarget: 1,
       });
-      expect(await readIds(client, relation)).toEqual(['1', '2', '3']);
+      expect(await readIds(client, relation)).toEqual(['1']);
     } finally {
       await capability.close();
     }

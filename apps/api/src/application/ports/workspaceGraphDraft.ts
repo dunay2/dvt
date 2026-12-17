@@ -7,8 +7,6 @@
  * Canvas projection, compile projection, or runtime execution.
  */
 import type {
-  ModelSqlContextResponse,
-  ModelSqlTarget,
   WorkspaceGraphAuthoringDraft,
   WorkspaceGraphDraftCapabilityMode,
   WorkspaceGraphDraftCapabilityOutcome,
@@ -47,10 +45,7 @@ export interface WorkspaceGraphDraftRequestedScope {
   readonly environmentId: EnvironmentId;
 }
 
-export type WorksheetOriginTarget = ModelSqlTarget & { principalId: string };
-export type VerifiedWorksheetOrigin = WorksheetOriginTarget & { sql: string; sqlSha256: string };
 export interface WorkspaceGraphDraftStoredRecord {
-  readonly worksheetOrigin?: ModelSqlContextResponse['worksheetOrigin'];
   readonly scope: WorkspaceGraphDraftScope;
   readonly schemaVersion: string;
   readonly revision: string;
@@ -83,12 +78,8 @@ export type WorkspaceGraphDraftSaveStoreResult =
 export interface IWorkspaceGraphDraftStore {
   migrate(): Promise<void>;
   close(): Promise<void>;
-  read(
-    scope: WorkspaceGraphDraftScope,
-    target?: WorksheetOriginTarget
-  ): Promise<WorkspaceGraphDraftStoredRecord | null>;
+  read(scope: WorkspaceGraphDraftScope): Promise<WorkspaceGraphDraftStoredRecord | null>;
   save(input: {
-    readonly worksheetOrigin?: VerifiedWorksheetOrigin;
     readonly scope: WorkspaceGraphDraftScope;
     readonly schemaVersion: string;
     readonly expectedRevision: string;

@@ -81,11 +81,7 @@ function useDocumentMenu({ active, onNewSheet }: Props, unavailable: string) {
     changeOpen,
     panel,
     ...choices,
-    requestName: () =>
-      select('canvas', () => {
-        handedOff.current = false;
-        setPanel('name');
-      }),
+    requestName: () => activate('canvas', () => setPanel('name')),
     addModel: () => select('canvas', model.open),
     addSheet: () => select('sql', onNewSheet),
   };

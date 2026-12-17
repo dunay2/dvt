@@ -20,14 +20,19 @@ type SchemaHandlers = {
 
 const handlers = {
   read: (read, _inputs, entry) => {
-    const types = readSchema(read);
+    if (read.projection != null || read.common?.emitKind.case === 'emit')
+      return invalidSchema(
+        'Read projection requires physical field bindings before schema derivation.'
+      );
+    const types = read.baseSchema?.struct?.types;
+    if (types == null || read.baseSchema?.names.length !== schemaNameCount(types))
+      return invalidSchema('Read names do not match its schema hierarchy.');
     return deriveReadFields(types, entry.fields);
   },
   project: (project, [input]) => [
     ...input!,
     ...project.expressions.map((expression) => deriveExpressionSchema(expression, input!)),
   ],
-  reference: (_ref, [input]) => input ?? invalidSchema('A reference requires one shared input.'),
   filter: (_filter, [input]) => input!,
   sort: (_sort, [input]) => input!,
   fetch: (_fetch, [input]) => input!,
@@ -52,17 +57,4 @@ export function deriveOperatorSchema(
     entry: IndexedRelation
   ) => readonly SchemaField[];
   return handler(variant.value, inputs, entry);
-}
-
-function readSchema(
-  read: Extract<Variant, { case: 'read' }>['value']
-): NonNullable<NonNullable<typeof read.baseSchema>['struct']>['types'] {
-  if (read.projection != null || read.common?.emitKind.case === 'emit')
-    return invalidSchema(
-      'Read projection requires physical field bindings before schema derivation.'
-    );
-  const types = read.baseSchema?.struct?.types;
-  if (types == null || read.baseSchema?.names.length !== schemaNameCount(types))
-    return invalidSchema('Read names do not match its schema hierarchy.');
-  return types;
 }

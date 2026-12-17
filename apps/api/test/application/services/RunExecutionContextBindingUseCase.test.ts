@@ -181,7 +181,6 @@ describe('RunExecutionContextBindingUseCase', () => {
 
     expect(result).toMatchObject({ value: { kind: 'accepted' } });
     expect(prepare).toHaveBeenCalledWith({
-      selection: buildCommand().selection,
       plan: admitted.materialized.plan,
       planRef: PLAN_REF,
       runId: 'run-test-1',

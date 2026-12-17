@@ -262,7 +262,6 @@ type DefaultCanvasControllerCallbacks = Pick<
   | 'handleImportProjectSnapshotFile'
   | 'applyNodeDraft'
   | 'applyInspectorNodeDraft'
-  | 'setInstanceSource'
   | 'handleDuplicateNode'
   | 'handleToggleNodeSelection'
   | 'handleToggleFrozenNode'
@@ -308,7 +307,6 @@ export function buildDefaultCanvasControllerCallbacks(): DefaultCanvasController
     handleImportProjectSnapshotFile: vi.fn(),
     applyNodeDraft: vi.fn(),
     applyInspectorNodeDraft: vi.fn(),
-    setInstanceSource: vi.fn(),
     handleDuplicateNode: vi.fn(),
     handleToggleNodeSelection: vi.fn(),
     handleToggleFrozenNode: vi.fn(),

@@ -7,11 +7,7 @@ import {
 
 type CanvasDraftQueryClient = {
   cancelQueries: (args: { queryKey: readonly unknown[] }) => Promise<unknown>;
-  fetchQuery: <T>(args: {
-    staleTime: number;
-    queryKey: readonly unknown[];
-    queryFn: () => Promise<T>;
-  }) => Promise<T>;
+  fetchQuery: <T>(args: { queryKey: readonly unknown[]; queryFn: () => Promise<T> }) => Promise<T>;
   invalidateQueries: (args: { queryKey: readonly unknown[] }) => Promise<unknown>;
   setQueryData: (queryKey: readonly unknown[], value: unknown) => void;
 };
@@ -30,18 +26,23 @@ export function createCanvasDraftQueryCache(
 ): CanvasDraftQueryCache {
   const graphDraftKey = queryKeys.workspace.forLayout(workspaceLayoutKey).graphDraft();
 
-  async function fetchLatestRemoteDraftState() {
-    await queryClient.cancelQueries({ queryKey: graphDraftKey });
-    return queryClient.fetchQuery({
-      staleTime: 0,
-      queryKey: graphDraftKey,
-      queryFn: () => draftRepository.readGraphDraftState(),
-    });
-  }
-
   return {
-    fetchLatestRemoteDraftState,
-    fetchLatestRemoteDraft: async () => (await fetchLatestRemoteDraftState()).record,
+    fetchLatestRemoteDraftState: async () => {
+      await queryClient.cancelQueries({ queryKey: graphDraftKey });
+      return await queryClient.fetchQuery({
+        queryKey: graphDraftKey,
+        queryFn: () => draftRepository.readGraphDraftState(),
+      });
+    },
+    fetchLatestRemoteDraft: async () => {
+      await queryClient.cancelQueries({ queryKey: graphDraftKey });
+      return (
+        await queryClient.fetchQuery({
+          queryKey: graphDraftKey,
+          queryFn: () => draftRepository.readGraphDraftState(),
+        })
+      ).record;
+    },
     refreshWorkspaceFilesAfterSourceRemoval: async () => {
       await Promise.all([
         queryClient.invalidateQueries({

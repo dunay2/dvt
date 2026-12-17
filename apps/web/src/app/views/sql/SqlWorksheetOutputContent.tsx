@@ -7,7 +7,7 @@ import { SqlWorksheetMetrics } from './SqlWorksheetMetrics';
 import { SqlWorksheetResults } from './SqlWorksheetResults';
 import type { SqlWorksheetPanel } from './sqlWorksheet.types';
 import type { SqlWorksheetCopy } from './sqlWorksheetCopy';
-import { worksheetChanges, type SqlWorksheetState } from './sqlWorksheetState';
+import { hasStaleExecution, type SqlWorksheetState } from './sqlWorksheetState';
 import type { useSqlWorksheet } from './useSqlWorksheet';
 import styles from './SqlWorksheetOutput.module.css';
 
@@ -37,16 +37,12 @@ export function SqlWorksheetResultContent({
   inlineExecutionError,
   executionDetails,
 }: ResultProps): JSX.Element {
-  const changes = worksheetChanges(state);
   return (
     <SqlWorksheetResults
       execution={state.execution}
       result={state.result}
       busy={state.pending != null}
-      stale={changes.length > 0}
-      changes={changes}
-      failedAttempt={state.failedAttempt}
-      previousSample={state.pending ? undefined : state.previousSample}
+      stale={hasStaleExecution(state)}
       failure={state.failure}
       copy={copy}
       inlineExecutionError={inlineExecutionError}

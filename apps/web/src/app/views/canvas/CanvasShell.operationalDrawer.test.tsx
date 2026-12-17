@@ -57,7 +57,7 @@ describe('CanvasShell operational drawer registration', () => {
 
     expect(contribution).toMatchObject({
       source: 'canvas',
-      title: 'Flow operations',
+      title: 'Canvas operations',
       tabs: [],
       runs: {
         activeRunId: 'run-42',

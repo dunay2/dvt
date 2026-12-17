@@ -94,28 +94,6 @@ function RunsDetailWithNavigation({
   );
 }
 
-function renderRunsRoute(
-  entry: string,
-  path: string,
-  runsService: IRunsPort
-): ReturnType<typeof withTestQueryClient> {
-  return withTestQueryClient(
-    <AppServicesProvider
-      overrides={{
-        ...createAppServicesTestOverrides(),
-        runsService,
-        sessionContext: buildSessionContext(),
-      }}
-    >
-      <MemoryRouter initialEntries={[entry]}>
-        <Routes>
-          <Route path={path} element={<RunsView />} />
-        </Routes>
-      </MemoryRouter>
-    </AppServicesProvider>
-  );
-}
-
 describe('RunsView', () => {
   let mounted: Awaited<ReturnType<typeof withTestQueryClient>> | null;
 
@@ -131,7 +109,21 @@ describe('RunsView', () => {
   });
 
   it('renders the governed empty state for /runs with no records', async () => {
-    mounted = await renderRunsRoute('/runs', '/runs', buildRunsService());
+    mounted = await withTestQueryClient(
+      <AppServicesProvider
+        overrides={{
+          ...createAppServicesTestOverrides(),
+          runsService: buildRunsService(),
+          sessionContext: buildSessionContext(),
+        }}
+      >
+        <MemoryRouter initialEntries={['/runs']}>
+          <Routes>
+            <Route path="/runs" element={<RunsView />} />
+          </Routes>
+        </MemoryRouter>
+      </AppServicesProvider>
+    );
 
     await waitForReactQuery(
       () => mounted?.container.querySelector('[data-slot="runs-empty-state"]') != null,
@@ -139,14 +131,26 @@ describe('RunsView', () => {
     );
 
     expect(mounted.container.textContent).toContain('No runs available');
-    expect(mounted.container.textContent).toContain('Go to Flow to preview and start a run');
+    expect(mounted.container.textContent).toContain('Go to canvas to preview and start a run');
   });
 
   it('renders the governed missing state for /runs/:runId when the snapshot is absent', async () => {
-    mounted = await renderRunsRoute(
-      '/runs/run_404',
-      '/runs/:runId',
-      buildRunsService({ getRunSnapshot: async () => null })
+    mounted = await withTestQueryClient(
+      <AppServicesProvider
+        overrides={{
+          ...createAppServicesTestOverrides(),
+          runsService: buildRunsService({
+            getRunSnapshot: async () => null,
+          }),
+          sessionContext: buildSessionContext(),
+        }}
+      >
+        <MemoryRouter initialEntries={['/runs/run_404']}>
+          <Routes>
+            <Route path="/runs/:runId" element={<RunsView />} />
+          </Routes>
+        </MemoryRouter>
+      </AppServicesProvider>
     );
 
     await waitForReactQuery(
@@ -295,7 +299,7 @@ describe('RunsView', () => {
     );
 
     const backToCanvasLink = Array.from(mounted.container.querySelectorAll('a')).find((link) =>
-      link.textContent?.includes('Back to Flow')
+      link.textContent?.includes('Back to Canvas')
     );
 
     expect(backToCanvasLink).toBeTruthy();

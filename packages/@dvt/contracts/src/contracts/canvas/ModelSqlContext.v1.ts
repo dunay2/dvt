@@ -35,11 +35,6 @@ export const ModelSqlDiagnosticSchema = z
       'invalid_model',
     ]),
     source: z.enum(['parser', 'binding', 'semantic']),
-    orderBy: z
-      .object({ alias: z.string().min(1).optional() })
-      .strict()
-      .optional(),
-    construct: z.enum(['cte_reference', 'comparison', 'predicate_operand']).optional(),
     message: z.string().min(1),
     startOffset: z.number().int().nonnegative().optional(),
     endOffset: z.number().int().nonnegative().optional(),
@@ -83,16 +78,6 @@ export const ModelSqlContextResponseSchema = ModelSqlTargetSchema.extend({
   semanticPlanSha256: ModelSqlDigestSchema.nullable(),
   connectionRef: ConnectionRefSchema.nullable(),
   sql: ModelSqlBufferSchema.nullable(),
-  worksheetOrigin: z
-    .object({
-      sql: ModelSqlBufferSchema,
-      sqlSha256: ModelSqlDigestSchema,
-      revision: ModelSqlIdentitySchema,
-      createdAt: z.string().datetime(),
-      principalId: ModelSqlIdentitySchema,
-    })
-    .strict()
-    .optional(),
   inputs: z.array(ModelSqlInputSchema).max(128),
   diagnostics: z.array(ModelSqlDiagnosticSchema).max(128),
 })

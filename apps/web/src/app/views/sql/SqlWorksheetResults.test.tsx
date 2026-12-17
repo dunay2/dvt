@@ -122,24 +122,3 @@ it('presents transport denial alongside retained results', () => {
     'You do not have permission to execute SQL in this workspace.'
   );
 });
-
-it('names only Filas when A17 changes the row limit', () => {
-  render({ stale: true, changes: ['rowLimit'], copy: resolveSqlWorksheetCopy('es') });
-  expect(within(container).getByText(/Límite de filas/).textContent).not.toMatch(/SQL|conexión/iu);
-});
-it('labels the last sample separately from the failed attempt', () => {
-  const { execution, result } = buildSqlWorksheetTestResponse();
-  render({
-    failure: 'unavailable',
-    execution: null,
-    result: null,
-    previousSample: { execution, result: result! },
-    failedAttempt: 7,
-    copy: resolveSqlWorksheetCopy('es'),
-  });
-  expect(within(container).getByRole('alert').textContent).toContain('7');
-  expect(within(container).getByText(/Muestra anterior ·/).textContent).toContain(
-    execution.executionId
-  );
-  expect(within(container).getByRole('cell', { name: '1' })).toBeDefined();
-});

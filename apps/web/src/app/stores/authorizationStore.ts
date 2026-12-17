@@ -14,7 +14,6 @@ export type UserPermissions = {
   canListRuns?: boolean;
   canViewRun?: boolean;
   canBrowseFiles?: boolean;
-  canSaveFiles?: boolean;
   canEditEdges: boolean;
   canPersistGraphDraft: boolean;
   canManagePlugins: boolean;
@@ -37,7 +36,6 @@ export const DEFAULT_USER_PERMISSIONS: UserPermissions = {
   canListRuns: false,
   canViewRun: false,
   canBrowseFiles: false,
-  canSaveFiles: false,
   canEditEdges: false,
   canPersistGraphDraft: false,
   canManagePlugins: false,

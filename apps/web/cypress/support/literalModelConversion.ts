@@ -132,9 +132,9 @@ function prepareLiteralModel(): void {
   cy.get('button[aria-label="Convert to model"]').click();
   cy.get('[role="dialog"]').within(() => {
     cy.get('input[name="worksheet-model-destination"]:checked').should('have.length', 0);
-    cy.contains('label', 'Active Flow').find('input').check();
+    cy.contains('label', 'Active Canvas').find('input').check();
     cy.contains('label', 'Model name').find('input').type(modelName);
-    cy.contains('button', 'Prepare Flow Model').click();
+    cy.contains('button', 'Prepare Canvas Model').click();
     cy.get('[aria-label="Proposed columns"]')
       .should('contain.text', 'comprobacion_editor_sql')
       .and('contain.text', 'i32');
@@ -145,9 +145,9 @@ function prepareLiteralModel(): void {
 
 function confirmLiteralModel(): void {
   cy.get('[role="dialog"]').within(() => {
-    cy.contains('button', 'Confirm Flow Model').should('be.enabled').click();
+    cy.contains('button', 'Confirm Canvas Model').should('be.enabled').click();
     cy.get('[role="status"]')
-      .should('contain.text', 'Created Flow Model')
+      .should('contain.text', 'Created Canvas Model')
       .and('contain.text', modelName)
       .and('contain.text', `Canvas / ${E2E_PROJECT_WORKSPACE.environmentId}`);
   });

@@ -1,32 +1,33 @@
 /** Prepare a complete graph-native SQL Model without a preliminary or parallel write. */
 import {
   ModelSqlContextResponseSchema,
-  ModelSqlCompilationRequestSchema,
+  TransformSqlDraftDataSampleRequestSchema,
+  WORKSPACE_GRAPH_DRAFT_ACTIVE_SCHEMA_VERSION,
   WorksheetCanvasModelProposalSchema,
   WorksheetCanvasModelRequestSchema,
+  WorkspaceGraphAuthoringDraftSchema,
   type ModelSqlDiagnostic,
   type WorksheetCanvasModelRequest,
   type WorkspaceGraphAuthoringDraft,
 } from '@dvt/contracts';
 import { jcsCanonicalize, sha256HexUtf8 } from '@dvt/crypto';
 
+import { AUTHORIZATION_ACTION, type AuthorizationAction } from '../ports/accessDecision.js';
 import type { AuthorizedExecutionContext } from '../ports/authContract.js';
 import {
+  CanvasModelSqlAccessDeniedError,
   CanvasModelSqlUnavailableError,
   type PreparedCanvasModelSqlContext,
 } from '../ports/canvasModelSql.js';
 import type { IWorksheetCanvasModelQuery } from '../ports/worksheetCanvasModel.js';
+import type { IWorkspaceGraphDraftStore } from '../ports/workspaceGraphDraft.js';
 
+import type { AuthorizeCommandScopeService } from './authorizeCommandScopeService.js';
+import type { CanvasAuthoringAuthorityPolicy } from './canvasAuthoringAuthorityPolicy.js';
 import { resolveWorksheetExecutionConnection } from './canvasLiteralModelConnection.js';
-import { compilePreparedCanvasSql } from './compileCanvasModelSqlQuery.js';
-import { projectCompiledCanvasSql } from './prepareCanvasSqlDraftProjection.js';
+import { CompileCanvasModelSqlQuery } from './compileCanvasModelSqlQuery.js';
+import { PrepareCanvasSqlDraftProjection } from './prepareCanvasSqlDraftProjection.js';
 import type { ResolveCanvasModelSqlInputs } from './resolveCanvasModelSqlInputs.js';
-import {
-  authorizeProposal,
-  readProposalDraft,
-  assertProposalRevision,
-  type ProposalAuthority,
-} from './worksheetCanvasModelAuthority.js';
 import {
   appendWorksheetSource,
   appendWorksheetVirtualTarget,
@@ -41,13 +42,79 @@ import {
 import { verifyWorksheetModels } from './worksheetCanvasModelProducers.js';
 import { inspectWorksheetModelSql } from './worksheetCanvasModelSql.js';
 import { bindWorksheetModelSql } from './worksheetCanvasModelSqlBindings.js';
-import { worksheetSourceDiagnostic } from './worksheetDiagnosticSource.js';
 
 type Dependencies = WorksheetInputDependencies &
-  ProposalAuthority &
   Readonly<{
+    store: Pick<IWorkspaceGraphDraftStore, 'read'>;
+    authorizer: Pick<AuthorizeCommandScopeService, 'authorize'>;
+    authorityPolicy: Pick<CanvasAuthoringAuthorityPolicy, 'resolveGraphDraftReadAuthority'>;
     inputs: Pick<ResolveCanvasModelSqlInputs, 'execute'>;
   }>;
+
+async function authorizeProposal(
+  deps: Dependencies,
+  context: AuthorizedExecutionContext,
+  input: WorksheetCanvasModelRequest
+) {
+  const scope = worksheetScope(context);
+  const actions: AuthorizationAction[] = [
+    AUTHORIZATION_ACTION.workspaceGraphDraftSave,
+    AUTHORIZATION_ACTION.workspaceSourceImportView,
+  ];
+  if (input.models.some((model) => model.kind === 'dbt-model'))
+    actions.push(AUTHORIZATION_ACTION.workspaceFilesView);
+  for (const action of actions) {
+    const permission = await deps.authorizer.authorize(
+      context.principal,
+      { ...context.scope, action },
+      context.requestId
+    );
+    if (
+      !permission.ok ||
+      jcsCanonicalize(worksheetScope(permission.context)) !== jcsCanonicalize(scope)
+    )
+      throw new CanvasModelSqlAccessDeniedError();
+  }
+  return scope;
+}
+
+async function readProposalRecord(
+  deps: Dependencies,
+  input: WorksheetCanvasModelRequest,
+  context: AuthorizedExecutionContext
+) {
+  const scope = worksheetScope(context),
+    stored = await deps.store.read(scope);
+  if (!stored) throw new CanvasModelSqlUnavailableError('model_unavailable');
+  const identity = { schema: stored.schemaVersion, scope: stored.scope };
+  if (
+    jcsCanonicalize(identity) !==
+    jcsCanonicalize({ schema: WORKSPACE_GRAPH_DRAFT_ACTIVE_SCHEMA_VERSION, scope })
+  )
+    throw new CanvasModelSqlUnavailableError('model_unavailable');
+  if (stored.revision !== input.expectedRevision)
+    throw new CanvasModelSqlUnavailableError('stale_context');
+  return stored;
+}
+
+async function readProposalDraft(
+  deps: Dependencies,
+  input: WorksheetCanvasModelRequest,
+  context: AuthorizedExecutionContext
+) {
+  const scope = worksheetScope(context),
+    stored = await readProposalRecord(deps, input, context);
+  const draft = WorkspaceGraphAuthoringDraftSchema.parse(stored.draftPayload);
+  if ((draft.activeCanvasId ?? draft.canvas.id) !== input.canvasId)
+    throw new CanvasModelSqlUnavailableError('model_unavailable');
+  const authority = await deps.authorityPolicy.resolveGraphDraftReadAuthority({
+    ...scope,
+    canvasId: input.canvasId,
+  });
+  if (authority.kind !== 'resolved' || authority.binding.authority.kind !== 'graph-draft')
+    throw new CanvasModelSqlUnavailableError('model_unavailable');
+  return draft;
+}
 
 function preparedContext(
   input: WorksheetCanvasModelRequest,
@@ -116,8 +183,8 @@ async function prepareVirtualProposal(
 ) {
   const connection = await verifyWorksheetConnection(deps, input, context);
   const verified = await verifyWorksheetModels(deps, input, original, context);
-  const { models } = verified;
-  const parsed = await inspectWorksheetModelSql(input.sql, models);
+  const models = verified.models,
+    parsed = await inspectWorksheetModelSql(input.sql, models);
   let draft = verified.draft;
   const physical = new Map<string, string>();
   for (const relation of parsed.relations) {
@@ -156,13 +223,13 @@ async function prepareVirtualProposal(
       new Map([...physical].map(([key, nodeId]) => [key, namespace.get(nodeId)!])),
       new Map(models.map((model) => [model.alias, namespace.get(model.nodeId)!]))
     );
-  return { candidate, prepared, bindSql, original: { sql: input.sql, ast: parsed.ast } };
+  return { candidate, prepared, bindSql };
 }
 
 function worksheetProposalIdentity(
   input: WorksheetCanvasModelRequest,
   scope: ReturnType<typeof worksheetScope>,
-  contextSha256?: string
+  contextSha256: string
 ) {
   return {
     schemaVersion: 'worksheet-canvas-model-proposal.v1' as const,
@@ -175,6 +242,29 @@ function worksheetProposalIdentity(
     sqlSha256: sha256HexUtf8(input.sql),
     contextSha256,
   };
+}
+
+async function assertProposalRevision(
+  deps: Dependencies,
+  input: WorksheetCanvasModelRequest,
+  scope: ReturnType<typeof worksheetScope>
+) {
+  const current = await deps.store.read(scope);
+  if (!current) throw new CanvasModelSqlUnavailableError('stale_context');
+  const actual = {
+    revision: current.revision,
+    schema: current.schemaVersion,
+    scope: current.scope,
+  };
+  if (
+    jcsCanonicalize(actual) !==
+    jcsCanonicalize({
+      revision: input.expectedRevision,
+      schema: WORKSPACE_GRAPH_DRAFT_ACTIVE_SCHEMA_VERSION,
+      scope,
+    })
+  )
+    throw new CanvasModelSqlUnavailableError('stale_context');
 }
 
 async function verifyProposalContext(
@@ -200,24 +290,7 @@ function worksheetCompilationDiagnostics(
     throw error;
   if (sourceUnchanged) return error.diagnostics;
   // The compiler saw the bound SQL, so its positions cannot locate the original worksheet text.
-  return error.diagnostics.map(
-    ({ startOffset: _start, endOffset: _end, ...diagnostic }) => diagnostic
-  );
-}
-
-async function projectWorksheetSql(
-  compiled: Awaited<ReturnType<typeof compilePreparedCanvasSql>>,
-  original: Parameters<typeof worksheetSourceDiagnostic>[1],
-  sql: string
-) {
-  const { ast, response } = compiled;
-  if (response.status === 'invalid' && ast)
-    return {
-      diagnostics: response.diagnostics.map((d) =>
-        worksheetSourceDiagnostic(d, original, { ast, sql })
-      ),
-    };
-  return projectCompiledCanvasSql(compiled);
+  return error.diagnostics.map(({ code, source, message }) => ({ code, source, message }));
 }
 
 export class ProposeWorksheetCanvasModel implements IWorksheetCanvasModelQuery {
@@ -227,33 +300,35 @@ export class ProposeWorksheetCanvasModel implements IWorksheetCanvasModelQuery {
     const input = WorksheetCanvasModelRequestSchema.parse(request);
     const scope = await authorizeProposal(this.deps, context, input);
     const draft = await readProposalDraft(this.deps, input, context);
-    const preparation = await prepareVirtualProposal(this.deps, input, context, draft).catch(
-      (error: unknown) => {
-        if (input.verifyContextSha256 !== undefined) throw error;
-        return { diagnostics: worksheetCompilationDiagnostics(error, true) };
-      }
+    const { candidate, prepared, bindSql } = await prepareVirtualProposal(
+      this.deps,
+      input,
+      context,
+      draft
     );
-    if ('diagnostics' in preparation) {
-      await assertProposalRevision(this.deps, input, scope);
-      return WorksheetCanvasModelProposalSchema.parse({
-        ...worksheetProposalIdentity(input, scope),
-        status: 'invalid',
-        diagnostics: preparation.diagnostics,
-      });
-    }
-    const { candidate, prepared, bindSql } = preparation;
     if (input.verifyContextSha256 !== undefined)
       return verifyProposalContext(this.deps, input, prepared, scope);
     const sql = await bindSql();
-    const compilationInput = ModelSqlCompilationRequestSchema.parse({
+    const compilation = new CompileCanvasModelSqlQuery({
+      execute: async () => prepared.response,
+      prepare: async () => prepared,
+    });
+    const compilationInput = {
       canvasId: input.canvasId,
       transformNodeId: input.modelId,
       draftRevision: input.expectedRevision,
       contextSha256: prepared.response.contextSha256,
       sql,
-    });
-    const projected = await compilePreparedCanvasSql(compilationInput, prepared)
-      .then((compiled) => projectWorksheetSql(compiled, preparation.original, sql))
+    };
+    const projection = new PrepareCanvasSqlDraftProjection(compilation);
+    const projected = await projection
+      .execute(
+        TransformSqlDraftDataSampleRequestSchema.parse({
+          ...compilationInput,
+          schemaVersion: 'canvas-transform-sql-draft-data-sample.v1',
+        }),
+        context
+      )
       .catch((error: unknown) => ({
         diagnostics: worksheetCompilationDiagnostics(error, sql === input.sql),
       }));

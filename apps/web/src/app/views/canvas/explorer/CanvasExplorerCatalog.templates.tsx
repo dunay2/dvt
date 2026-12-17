@@ -14,7 +14,6 @@ import type { CanvasExplorerCatalogPresentation, CanvasExplorerCopy } from './Ca
 import type { CanvasExplorerItem } from './canvasExplorerItems';
 import styles from './CanvasExplorer.module.css';
 import { ExplorerResources } from './ExplorerResources';
-import { ModelVersionButton } from '../modelVersions/ModelVersions';
 import { CanvasExplorerModelStatus } from './CanvasExplorerModelStatus';
 import { CanvasExplorerResourceRows } from './CanvasExplorerResourceRows';
 
@@ -43,23 +42,13 @@ export function CanvasExplorerSection({
   children: ReactNode;
 }>): JSX.Element {
   const id = useId();
-  const label = (
-    <>
-      <span>{title}</span>
-      {count != null && (
-        <span className={styles.count} data-slot={countSlot}>
-          {count}
-        </span>
-      )}
-    </>
-  );
   return (
     <section className={styles.catalogSection} data-slot={slot} aria-label={title} aria-busy={busy}>
       <Collapsible open={open} onOpenChange={onOpenChange}>
         <div className={styles.categoryHeader}>
           <h4 className={styles.categoryHeading} aria-label={title}>
             {fixed ? (
-              <span className={styles.heading}>{label}</span>
+              <span className={styles.heading}>{title}</span>
             ) : (
               <CollapsibleTrigger
                 className={styles.sectionToggle}
@@ -67,7 +56,12 @@ export function CanvasExplorerSection({
                 aria-controls={id}
               >
                 <ChevronDown aria-hidden="true" />
-                {label}
+                <span>{title}</span>
+                {count == null ? null : (
+                  <span className={styles.count} data-slot={countSlot}>
+                    {count}
+                  </span>
+                )}
               </CollapsibleTrigger>
             )}
           </h4>
@@ -106,7 +100,6 @@ export function CanvasExplorerListTemplate({
   sources,
   presentation,
   connections,
-  views,
   status,
   countKnown,
   pending,
@@ -123,7 +116,6 @@ export function CanvasExplorerListTemplate({
   onDragStart?: (id: string, event: DragEvent<HTMLButtonElement>) => void;
   onRemoveEmptyModel?: (id: string) => void;
   connections?: ReactNode;
-  views?: ReactNode;
   status?: ReactNode;
   countKnown: boolean;
   pending: boolean;
@@ -162,19 +154,15 @@ export function CanvasExplorerListTemplate({
           onOpenChange={presentation.onOpenChange}
           busy={pending}
           action={
-            <>
-              <ModelVersionButton />
-              <CanvasExplorerModelStatus
-                status={hasItems ? status : undefined}
-                pending={pending}
-                label={copy.details}
-              />
-            </>
+            <CanvasExplorerModelStatus
+              status={hasItems ? status : undefined}
+              pending={pending}
+              label={copy.details}
+            />
           }
         >
           <CanvasExplorerResourceRows items={models} {...rows} />
         </CanvasExplorerSection>
-        {views}
         {hasItems ? null : status}
         {showEmpty ? <p className={styles.empty}>{emptyLabel}</p> : null}
       </ExplorerResources>

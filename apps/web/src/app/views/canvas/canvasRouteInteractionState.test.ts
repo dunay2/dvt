@@ -110,16 +110,12 @@ describe('canvasRouteInteractionState', () => {
     expect(interactionState.workbenchErrorMessage).toBe('Stored schema version is unsupported.');
   });
 
-  it.each([
-    ['unknown', 'Unknown canvas'],
-    ['dbt', 'dbt canvas'],
-  ])('blocks unregistered Flow type %s', (kind, title) => {
-    const message = `Cannot open saved Flow type "${kind}" because no runtime registration is available.`;
+  it('fails closed when a persisted canvas document uses an unsupported kind', () => {
     const interactionState = deriveCanvasRouteInteractionState(
       buildController({
         canvasDocument: {
-          kind,
-          title,
+          kind: 'unknown',
+          title: 'Unknown canvas',
         },
       }),
       null
@@ -127,7 +123,8 @@ describe('canvasRouteInteractionState', () => {
 
     expect(interactionState.effectiveWorkbenchState).toEqual({
       kind: 'error',
-      message,
+      message:
+        'Canvas cannot open persisted canvas kind "unknown" because no runtime registration is available.',
     });
     expect(interactionState.effectiveUserPermissions).toMatchObject({
       canPlan: false,
@@ -135,7 +132,36 @@ describe('canvasRouteInteractionState', () => {
       canEditEdges: false,
     });
     expect(interactionState.readOnlyState).toBeNull();
-    expect(interactionState.workbenchErrorMessage).toBe(message);
+    expect(interactionState.workbenchErrorMessage).toBe(
+      'Canvas cannot open persisted canvas kind "unknown" because no runtime registration is available.'
+    );
+  });
+
+  it('fails closed when a retired canvas kind has no runtime registration', () => {
+    const interactionState = deriveCanvasRouteInteractionState(
+      buildController({
+        canvasDocument: {
+          kind: 'dbt',
+          title: 'dbt canvas',
+        },
+      }),
+      null
+    );
+
+    expect(interactionState.effectiveWorkbenchState).toEqual({
+      kind: 'error',
+      message:
+        'Canvas cannot open persisted canvas kind "dbt" because no runtime registration is available.',
+    });
+    expect(interactionState.effectiveUserPermissions).toMatchObject({
+      canPlan: false,
+      canRun: false,
+      canEditEdges: false,
+    });
+    expect(interactionState.readOnlyState).toBeNull();
+    expect(interactionState.workbenchErrorMessage).toBe(
+      'Canvas cannot open persisted canvas kind "dbt" because no runtime registration is available.'
+    );
   });
 
   it('keeps route interactions inspectable but non-executable for read-only draft access', () => {
@@ -171,7 +197,7 @@ describe('canvasRouteInteractionState', () => {
       canEditEdges: false,
     });
     expect(interactionState.readOnlyState).toMatchObject({
-      title: 'Read-only Flow',
+      title: 'Read-only canvas',
     });
     expect(interactionState.workbenchErrorMessage).toBeNull();
   });
@@ -261,7 +287,7 @@ describe('canvasRouteInteractionState', () => {
     expect(interactionState.startupBlockState).toEqual({
       kind: 'backend_readiness',
       title: 'Backend not ready',
-      message: 'Flow stays blocked until backend readiness is restored.',
+      message: 'Canvas stays blocked until backend readiness is restored.',
     });
     expect(interactionState.effectiveWorkbenchState).toEqual({ kind: 'ready' });
     expect(interactionState.effectiveUserPermissions).toMatchObject({

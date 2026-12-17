@@ -99,7 +99,7 @@ describe('normalizeProtectedRuntimeRejection', () => {
 
   it.each([
     ['dependency_gap', 'Adjust the selection and preview execution plan again.'],
-    ['selected_node_missing', 'Refresh the Flow and preview execution plan again.'],
+    ['selected_node_missing', 'Refresh the canvas and preview execution plan again.'],
     ['cycle_detected', 'Remove the cycle and preview execution plan again.'],
     ['graph_source_selection_mismatch', 'Preview execution plan again.'],
   ])('uses Execution Preview copy for %s', (cause, expectedMessagePart) => {
@@ -126,7 +126,7 @@ describe('normalizeProtectedRuntimeRejection', () => {
     );
 
     expect(normalized?.message).toBe(
-      'Execution runtime readiness is unavailable. Flow authoring remains available; try again later.'
+      'Execution runtime readiness is unavailable. Canvas authoring remains available; try again later.'
     );
   });
 });

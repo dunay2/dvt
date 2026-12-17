@@ -5,12 +5,10 @@
  * @consequence Grouped detail can address hidden definitions without inventing output fields.
  * @version 1.0.0
  */
-import { indexSubstraitRelations } from '@dvt/substrait-analysis';
 import { Position, type Edge, type Node, type SmoothStepPathOptions } from '@xyflow/react';
 import type { CanonicalNode } from '../../types/canonical';
 import { decodeDvtSubstraitSemanticDocument } from './canvasDvtSubstraitSemanticDocument';
 import { readDvtTransformAuthoringAuthority } from './canvasDvtTransformAuthoringAuthority';
-import { relationalExpressionSlices } from './canvasRelationalExpressionSlice';
 import { layoutSemanticExpressionGraph } from './semanticExpressionGraphLayout';
 import { layoutGraph, routeEdgesByTransition } from './semanticWorkbenchLayout';
 import { projectSemanticWorkbenchRelations } from './semanticWorkbenchRelations';
@@ -62,59 +60,88 @@ export function projectSemanticWorkbenchGraph(
     expressionRelationId?: string;
   }> = {}
 ): SemanticWorkbenchGraph {
-  const graph = readWorkbenchGraph(transformNode);
-  if (options.view === 'unlaid') return graph;
-  if (options.view === 'relation-expressions')
-    return expressionView(graph, options.expressionRelationId);
-  return layoutWorkbench(graph, options.view === 'relations');
-}
-
-function layoutWorkbench(
-  graph: SemanticWorkbenchGraph,
-  relationsOnly: boolean
-): SemanticWorkbenchGraph {
-  const routed = routeEdgesByTransition(graph.nodes, graph.edges);
-  if (!relationsOnly) return { ...graph, nodes: layoutGraph(graph.nodes, routed), edges: routed };
-  const nodes = graph.nodes.filter((node) => node.data.semanticKind === 'relation');
-  const edges = routed.filter((edge) => edge.data?.semanticEdgeKind === 'relation');
-  return { ...graph, nodes: layoutGraph(nodes, edges, 'LR'), edges };
-}
-
-function expressionView(
-  graph: SemanticWorkbenchGraph,
-  relationId: string | undefined
-): SemanticWorkbenchGraph {
-  if (relationId == null) throw new Error('Expression view requires a selected relation identity.');
-  const slice = relationalExpressionSlices(graph, new Set())(relationId);
-  if (!slice.nodes.length)
-    throw new Error('Selected relation does not own a projected scalar expression.');
-  return layoutSemanticExpressionGraph({
-    nodes: slice.nodes.map((node) => ({
-      ...node,
-      sourcePosition: Position.Top,
-      targetPosition: Position.Bottom,
-    })),
-    edges: slice.edges.map((edge) => ({
-      ...edge,
-      pathOptions: { borderRadius: 8, offset: 16, stepPosition: 0.5 },
-    })),
-    relationCount: 0,
-    expressionCount: slice.nodes.length,
-    relationId,
-  });
-}
-
-function readWorkbenchGraph(transformNode: CanonicalNode): SemanticWorkbenchGraph {
   const authority = readDvtTransformAuthoringAuthority(transformNode);
   if (authority == null) throw new Error('Semantic Workbench requires a DVT semantic authority.');
   const draft = decodeDvtSubstraitSemanticDocument(authority.semanticDocument);
-  const checked = indexSubstraitRelations(draft);
-  if (!checked.ok) throw checked.error;
-  const { index } = checked;
-  return projectSemanticWorkbenchRelations(
-    draft,
-    index.relations.get(index.rootId)!.relation,
-    transformNode.id,
-    index
-  );
+  const root = draft.plan.relations.length === 1 ? draft.plan.relations[0]?.relType : undefined;
+  if (root?.case !== 'root' || root.value.input == null) {
+    throw new Error('Semantic Workbench requires one canonical Substrait root relation.');
+  }
+
+  const graph = projectSemanticWorkbenchRelations(draft, root.value.input, transformNode.id);
+  if (options.view === 'unlaid') return graph;
+  const { nodes, edges, relationCount, expressionCount, relationId } = graph;
+  const routedEdges = routeEdgesByTransition(nodes, edges);
+
+  if (options.view === 'relations') {
+    const relationNodes = nodes.filter((node) => node.data.semanticKind === 'relation');
+    const relationEdges = routedEdges.filter((edge) => edge.data?.semanticEdgeKind === 'relation');
+    return {
+      nodes: layoutGraph(relationNodes, relationEdges, 'LR'),
+      edges: relationEdges,
+      relationCount,
+      expressionCount,
+      relationId,
+    };
+  }
+
+  if (options.view === 'relation-expressions') {
+    if (options.expressionRelationId == null) {
+      throw new Error('Expression view requires a selected relation identity.');
+    }
+    const includedNodeIds = new Set<string>();
+    const pendingNodeIds = edges.flatMap((edge) =>
+      edge.data?.semanticEdgeKind === 'expression' && edge.target === options.expressionRelationId
+        ? [edge.source]
+        : []
+    );
+    while (pendingNodeIds.length > 0) {
+      const nodeId = pendingNodeIds.pop();
+      if (nodeId == null || includedNodeIds.has(nodeId)) continue;
+      includedNodeIds.add(nodeId);
+      pendingNodeIds.push(
+        ...edges.flatMap((edge) =>
+          edge.data?.semanticEdgeKind === 'expression' && edge.target === nodeId
+            ? [edge.source]
+            : []
+        )
+      );
+    }
+    if (includedNodeIds.size === 0) {
+      throw new Error('Selected relation does not own a projected scalar expression.');
+    }
+    const expressionNodes = nodes
+      .filter((node) => includedNodeIds.has(node.id))
+      .map((node) => ({
+        ...node,
+        sourcePosition: Position.Top,
+        targetPosition: Position.Bottom,
+      }));
+    const expressionEdges = edges
+      .filter(
+        (edge) =>
+          edge.data?.semanticEdgeKind === 'expression' &&
+          includedNodeIds.has(edge.source) &&
+          includedNodeIds.has(edge.target)
+      )
+      .map((edge) => ({
+        ...edge,
+        pathOptions: { borderRadius: 8, offset: 16, stepPosition: 0.5 },
+      }));
+    return layoutSemanticExpressionGraph({
+      nodes: expressionNodes,
+      edges: expressionEdges,
+      relationCount: 0,
+      expressionCount: expressionNodes.length,
+      relationId: options.expressionRelationId,
+    });
+  }
+
+  return {
+    nodes: layoutGraph(nodes, routedEdges),
+    edges: routedEdges,
+    relationCount,
+    expressionCount,
+    relationId,
+  };
 }

@@ -4,6 +4,7 @@ import {
   hasSameDbtModelOutputFields,
   hasSameDbtModelFieldDeclarations,
   readWorkspaceDbtModelReference,
+  resolveWorkspaceNodeInstances,
   workspaceNodeDefinitionId,
   WorkspaceDbtModelReferenceSchema,
   type WorkspaceDbtModelOutputObservation,
@@ -12,11 +13,9 @@ import {
   type WorkspaceGraphAuthoringNode,
 } from '@dvt/contracts';
 import { jcsCanonicalize, sha256HexUtf8 } from '@dvt/crypto';
-import { resolvePostgresWorkspaceNodeInstances } from '@dvt/postgres-projection';
 
 import { CanvasModelSqlUnavailableError } from '../ports/canvasModelSql.js';
 
-import { nextWorksheetCardPosition } from './worksheetCanvasLayout.js';
 import { replaceActiveCanvas } from './worksheetCanvasModelDraft.js';
 
 function fileModelIdentity(reference: WorkspaceDbtModelReference | undefined) {
@@ -33,7 +32,7 @@ function existingWorksheetFileModel(
   reference: WorkspaceDbtModelReference
 ) {
   const identity = fileModelIdentity(reference);
-  const matching = resolvePostgresWorkspaceNodeInstances(draft.nodes).filter(
+  const matching = resolveWorkspaceNodeInstances(draft.nodes).filter(
     (node) => fileModelIdentity(readWorkspaceDbtModelReference(node)) === identity
   );
   if (!matching.length) return;
@@ -73,7 +72,7 @@ export function appendWorksheetFileModel(
     node,
     draft: replaceActiveCanvas(draft, [...draft.nodes, node], draft.edges, [...draft.nodeIds, id], {
       ...draft.nodePositions,
-      [id]: nextWorksheetCardPosition(draft),
+      [id]: { x: 80, y: 80 + draft.nodeIds.length * 160 },
     }),
   };
 }

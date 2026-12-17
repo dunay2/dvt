@@ -202,12 +202,6 @@ no warehouse I/O. Readable inspection additionally requires the existing
 it reads bounded metadata and preflights the original without executing rows.
 Row Preview alone continues to its bounded row probe.
 
-When refreshing producer references removes every previously published field of
-a result, PostgreSQL projection must stop before generating SQL. Keep the saved
-document available for repair. This check compares the selected relation's
-published fields before and after refresh. A changed expression that retains
-compatible fields remains eligible. See [#4371](https://github.com/dunay2/dvt/issues/4371).
-
 Top-level `sql` always retains the original projection bytes. The optional
 `presentation` result distinguishes `rewritten` (derived SQL and actual ordered
 rule/path steps), `unchanged` (a completed fixed point with no steps), and

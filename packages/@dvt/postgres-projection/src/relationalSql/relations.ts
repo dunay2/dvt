@@ -58,11 +58,6 @@ const handlers = {
       ],
     };
   },
-  reference: (_ref, { inputs, scope, order }) => ({
-    columns: scope.columns,
-    from: [inputRange(inputs[0]!, 'i0')],
-    order,
-  }),
   project: (project, { inputs, scope, order }) => ({
     columns: [
       ...scope.columns,
@@ -149,16 +144,6 @@ function readRelationLowering(variant: Rel['relType']): {
   return { common, message, handler };
 }
 
-/** A direct project may rename fields, but an ordinal change needs a real SELECT. */
-function forwardsAllFields(rel: Rel, width: number): boolean {
-  const variant = rel.relType;
-  if (variant.case !== 'project' || variant.value.expressions.length !== 0) return false;
-  const common = variant.value.common;
-  if (common?.emitKind.case !== 'emit') return true;
-  const mapping = common.emitKind.value.outputMapping;
-  return mapping.length === width && mapping.every((ordinal, i) => ordinal === i);
-}
-
 export function relationSql({
   plan,
   entry,
@@ -175,11 +160,6 @@ export function relationSql({
   purpose?: 'editable';
 }): SqlInput {
   const { common, message, handler } = readRelationLowering(entry.relation.relType);
-  const [input] = inputs;
-  const complete = input?.fields.length === fields.length && !unavailableOutputOrdinals?.size;
-  if (complete && !input.sharedName) {
-    if (forwardsAllFields(entry.relation, fields.length)) return { ...input, fields };
-  }
   const columns = inputs.flatMap((input, index) => inputColumns(input, `i${index}`));
   const scope: ExpressionScope = {
     plan,

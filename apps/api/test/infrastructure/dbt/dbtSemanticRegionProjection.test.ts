@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 
-import { projectDbtManifest } from '../../../src/infrastructure/dbt/dbtManifestProjection.js';
 import { projectDbtSemanticRegions } from '../../../src/infrastructure/dbt/dbtSemanticRegionProjection.js';
 
 const identities = [
@@ -65,100 +64,6 @@ describe('projectDbtSemanticRegions', () => {
     expect(result.diagnostics).toEqual([]);
   });
 
-  it('resolves both refs and a homonymous source using only native edges, without editing SQL', () => {
-    const report = 'model.analytics.ventas_por_cliente';
-    const orders = 'model.analytics.pedidos';
-    const clients = 'model.analytics.clientes';
-    const source = 'source.analytics.raw.pedidos';
-    const path = 'models/ventas_por_cliente.sql';
-    const content = [
-      "select * from {{ ref('clientes') }} c",
-      "join {{ ref('pedidos') }} p using (cliente_id)",
-      "join {{ source('raw','pedidos') }} s using (pedido_id)",
-    ].join('\n');
-    const file = Object.freeze({ path, content });
-    const model = { resource_type: 'model', package_name: 'analytics' };
-    const manifest = projectDbtManifest({
-      metadata: { dbt_version: '1.12.8', project_name: 'analytics' },
-      nodes: {
-        [report]: {
-          ...model,
-          unique_id: report,
-          name: 'ventas_por_cliente',
-          original_file_path: path,
-          depends_on: { nodes: [orders, clients, source, orders] },
-        },
-        [clients]: { ...model, unique_id: clients, name: 'clientes' },
-        [orders]: { ...model, unique_id: orders, name: 'pedidos' },
-      },
-      sources: {
-        [source]: {
-          resource_type: 'source',
-          package_name: 'analytics',
-          unique_id: source,
-          source_name: 'raw',
-          name: 'pedidos',
-        },
-      },
-    });
-    const result = projectDbtSemanticRegions({ identities: manifest.identities, files: [file] });
-    expect(result.regions).toMatchObject([
-      { kind: 'ref', targetUniqueId: clients },
-      { kind: 'ref', targetUniqueId: orders },
-      { kind: 'source', targetUniqueId: source },
-    ]);
-    expect(result.diagnostics).toEqual([]);
-    expect(manifest.dependencies).toEqual(
-      [clients, orders, source].map((sourceUniqueId) => ({
-        sourceUniqueId,
-        targetUniqueId: report,
-        relation: 'dependency',
-      }))
-    );
-    expect(file.content).toBe(content);
-  });
-
-  it.each(['source', 'test', 'macro'] as const)(
-    'never binds a ref to a %s with the requested name',
-    (resourceType) => {
-      const dependency = {
-        ...identities[2],
-        resourceType,
-        uniqueId: `${resourceType}.analytics.orders`,
-      };
-      const owner = { ...identities[0], dependencyUniqueIds: [dependency.uniqueId] };
-      const result = projectDbtSemanticRegions({
-        identities: [owner, dependency],
-        files: [
-          {
-            path: owner.originalFilePath,
-            content: "select * from {{ ref('analytics','orders') }}",
-          },
-        ],
-      });
-      expect(result.regions).toMatchObject([
-        { classification: 'code_only', reasonCode: 'dbt_ref_not_manifest_confirmed' },
-      ]);
-      expect(result.regions[0]).not.toHaveProperty('targetUniqueId');
-    }
-  );
-
-  it.each(['seed', 'snapshot'] as const)('recognizes a referenced %s', (resourceType) => {
-    const dependency = {
-      ...identities[1],
-      resourceType,
-      uniqueId: `${resourceType}.analytics.customers`,
-    };
-    const owner = { ...identities[0], dependencyUniqueIds: [dependency.uniqueId] };
-    const result = projectDbtSemanticRegions({
-      identities: [owner, dependency],
-      files: [{ path: owner.originalFilePath, content: "select * from {{ ref('customers') }}" }],
-    });
-    expect(result.regions).toMatchObject([
-      { classification: 'supported', targetUniqueId: dependency.uniqueId },
-    ]);
-  });
-
   it('preserves ambiguous, mixed and unsupported Jinja as code-only evidence', () => {
     const content = [
       '{{ ref(variable_model) }}',
@@ -219,13 +124,7 @@ describe('projectDbtSemanticRegions', () => {
           macroUniqueIds: [],
         },
       ],
-      files: [
-        {
-          path: 'models/orders.sql',
-          content:
-            "select * from {{ ref('customers') }} cross join {{ ref('package_two', 'customers') }}",
-        },
-      ],
+      files: [{ path: 'models/orders.sql', content: "select * from {{ ref('customers') }}" }],
     });
 
     expect(result.regions).toEqual([
@@ -233,11 +132,6 @@ describe('projectDbtSemanticRegions', () => {
         kind: 'ref',
         classification: 'code_only',
         reasonCode: 'dbt_ref_ambiguous',
-      }),
-      expect.objectContaining({
-        kind: 'ref',
-        classification: 'supported',
-        targetUniqueId: 'model.package_two.customers',
       }),
     ]);
   });

@@ -13,7 +13,6 @@ import type {
   SubstraitRelationIndex,
 } from '@dvt/substrait-analysis';
 import { dvtSubstraitExpressionReader } from '@dvt/postgres-projection';
-import { predicateInputNames } from './canvasSemanticFieldNames';
 import { createSemanticExpressionDescription } from './semanticExpressionDescription';
 import { sortDirectionLabel } from './semanticWorkbenchRelationMetadata';
 import { relationAnchor, isAdmittedSort, isAdmittedFetch } from './canvasRelationalTraversal';
@@ -38,7 +37,6 @@ export function physicalReadPresentation(
 
 const BASIC_OPERATORS: ReadonlyMap<Rel['relType']['case'], CanvasRelationalTreeOperator> = new Map([
   ['read', 'read'],
-  ['reference', 'reference'],
   ['project', 'project'],
   ['filter', 'filter'],
   ['join', 'join'],
@@ -101,6 +99,15 @@ export function sortFetchSummary(rel: Rel, index: SubstraitRelationIndex): strin
 
 type PredicatePresentation = Pick<CanvasRelationalTreeNode, 'predicateSummary'>;
 
+function predicateInputNames(fields: IndexedRelation['fields']): readonly string[] {
+  const names: string[] = [];
+  for (const field of fields) {
+    if (field.parentFieldId == null && field.displayName != null)
+      names[field.outputOrdinal] = field.displayName;
+  }
+  return names;
+}
+
 export function createFilterPresentation(
   index: SubstraitRelationIndex,
   plan: Plan | undefined
@@ -111,13 +118,9 @@ export function createFilterPresentation(
     if (validity?.rowUnavailable) return {};
     const relation = entry.relation.relType;
     if (relation.case !== 'filter' || relation.value.condition == null) return {};
-    const input = index.relations.get(entry.inputs[0]!);
-    if (input == null) return {};
+    const fields = index.relations.get(entry.inputs[0]!)?.fields ?? [];
     return {
-      predicateSummary: describeExpression(
-        relation.value.condition,
-        predicateInputNames(input, index)
-      ),
+      predicateSummary: describeExpression(relation.value.condition, predicateInputNames(fields)),
     };
   };
 }

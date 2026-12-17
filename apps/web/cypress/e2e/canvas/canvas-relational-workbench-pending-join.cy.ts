@@ -10,7 +10,6 @@ import { CanvasRelationAnalysisSession } from '../../../src/app/views/canvas/can
 import { querySelectedJoin } from '../../../src/app/views/canvas/canvasSelectedJoin';
 import { getE2eApiCalls } from '../../support/e2eApiStub';
 import { pressNativeKey, replaceNativeEditorText } from '../../support/nativeKeyboard';
-import { verifyCompleteTreeFit } from '../../support/relationalWorkbench/geometry';
 import { dragWorkbenchItemTo } from '../../support/relationalWorkbench/nativeWorkbenchFieldDrag';
 import {
   visitWorkbenchCanvas,
@@ -280,15 +279,13 @@ describe('Workbench pending binary operations', () => {
 
   it('cancels a connected JOIN without publishing semantic changes', () => {
     for (const [port, source] of ['customers', 'orders'].entries()) {
-      dragWorkbenchSource(source, { x: 120, y: 120 + port * 160 });
+      dragWorkbenchSource(source);
       cy.contains('[data-slot="canvas-relational-tree-node"][data-operator="read"]', source)
         .closest('li')
         .as('producer' + port);
     }
     workbenchOperation('inner_join').click();
     cy.get('[data-pending-operation="true"]').last().as('join', { type: 'static' });
-    // Both endpoints must remain in the same frame throughout the native drag.
-    verifyCompleteTreeFit('[data-slot="canvas-relational-tree-draft-viewport"]');
     cy.get('@producer0').find('[data-slot="canvas-relational-output-port"]').as('sourcePort');
     cy.get('@join').find('[data-slot="canvas-relational-input-port"]').first().as('joinPort');
     revealWorkbenchCard('@sourcePort');

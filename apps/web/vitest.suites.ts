@@ -68,7 +68,6 @@ export const WEB_VITEST_TEST_SOURCE_OWNERS = [
     helpers: [
       'src/testing/vitestSuites.testSourceOwnership.test-support.ts',
       'src/testing/vitestSuites.testSourceOwnership.moduleReferences.test-support.ts',
-      'src/testing/vitestSuites.testSourceOwnership.resolution.test-support.ts',
     ],
   },
   {

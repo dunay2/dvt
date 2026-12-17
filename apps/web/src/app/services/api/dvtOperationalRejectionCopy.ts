@@ -30,7 +30,7 @@ const COPY: Record<
     [DVT_REJECTIONS.previewScopeIncomplete.messageKey]:
       'Select an authorized project and environment before previewing.',
     [DVT_REJECTIONS.previewCanvasMismatch.messageKey]:
-      'The active Flow changed. Refresh it and preview again.',
+      'The active canvas changed. Refresh it and preview again.',
     [DVT_REJECTIONS.previewTargetProjectionFailed.messageKey]:
       'The model cannot be prepared for its database. Check its inputs and supported operations.',
     [DVT_REJECTIONS.previewWorkloadProjectionFailed.messageKey]:

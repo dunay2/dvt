@@ -5,7 +5,7 @@ import type {
   CanvasModelIconPreference,
   ModelIdentity,
 } from '../../views/canvas/canvasModelIdentity';
-import type { GroupedSource, GraphNodeColumnSectionProps } from './graphNodeColumnContracts';
+import type { GraphNodeColumnSectionProps } from './graphNodeColumnContracts';
 import type { GraphNodeAlgebraicDrop } from './GraphNodeAlgebraicDropZone';
 import type {
   GraphNodeCardReadModel,
@@ -18,7 +18,6 @@ export type GraphNodeCardViewProps = Readonly<{
   showOperationalMetrics?: boolean;
   sourceCardAppearance?: import('../../types/sourceCardAppearance').SourceCardAppearance;
   materializationControl?: GraphNodeMaterializationControl;
-  groupedSources?: readonly GroupedSource[];
   columnSection: GraphNodeColumnSectionProps | null;
   tags: readonly Readonly<{ value: string; label: string }>[];
   icon?: LucideIcon;

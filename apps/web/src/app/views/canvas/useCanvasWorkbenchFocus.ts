@@ -8,14 +8,11 @@ type WorkbenchOpener = Readonly<{
   fallbackNodeId?: string;
 }>;
 
-export function focusAfterCanvasNavigation(selector: string, preferred?: string): void {
+export function focusAfterCanvasNavigation(selector: string): void {
   const previous = document.activeElement;
   window.requestAnimationFrame(() => {
     if (document.activeElement !== previous && document.activeElement !== document.body) return;
-    const priority = preferred ? document.querySelector<HTMLElement>(preferred) : null;
-    (priority ?? document.querySelector<HTMLElement>(selector))?.focus({
-      preventScroll: !priority,
-    });
+    document.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });
   });
 }
 

@@ -4,18 +4,13 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { Button } from '../../components/ui/button';
 import type { RunStatesCopy } from './runStatesCopy';
-import type { runListOrigin } from './runListOrigin';
 import styles from './RunOperationalTable.module.css';
 
 export function RunTableIdentity({
   runId,
-  heading,
-  origin,
   copy,
 }: Readonly<{
   runId: string;
-  heading?: string;
-  origin?: ReturnType<typeof runListOrigin>;
   copy: Pick<RunStatesCopy, 'copyRunId' | 'runIdCopied' | 'runIdCopyFailed'>;
 }>): JSX.Element {
   const [feedback, setFeedback] = useState<'copied' | 'failed' | null>(null);
@@ -30,21 +25,10 @@ export function RunTableIdentity({
     }
   }
   return (
-    <div className={styles.runReference} data-slot="run-identity">
-      {heading ? (
-        <h1 className="min-w-0 truncate text-sm font-semibold" title={heading}>
-          {heading}
-        </h1>
-      ) : (
-        <Link
-          state={origin}
-          className={styles.runLink}
-          to={`/runs/${encodeURIComponent(runId)}`}
-          title={runId}
-        >
-          {runId}
-        </Link>
-      )}
+    <div className={styles.runReference}>
+      <Link className={styles.runLink} to={`/runs/${encodeURIComponent(runId)}`} title={runId}>
+        {runId}
+      </Link>
       <Button
         type="button"
         variant="ghost"

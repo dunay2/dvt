@@ -1,6 +1,5 @@
 /** Bind one PostgreSQL grouping and its aggregate outputs in the current input scope. */
 import {
-  AggregateRel_MeasureSchema,
   ExpressionSchema,
   RelSchema,
   type Expression,
@@ -25,7 +24,7 @@ import { applyGroupedHaving, prepareGroupedHaving, type GroupMeasure } from './g
 import { bindGroupedMeasure, readGroupedMeasure } from './groupedMeasure.js';
 import type { PredicateContext } from './predicateOperands.js';
 import { resolveSourceOrdinal, sourceFieldExpression, sqlColumnParts } from './references.js';
-import { readOutputAlias, type SqlTargetSelection } from './selection.js';
+import type { SqlTargetSelection } from './selection.js';
 
 type GroupKey = Readonly<{ name: string; expression: Expression; inputOrdinal?: number }>;
 
@@ -113,28 +112,15 @@ function selectedGroup(
   return { name: key.name, ordinal };
 }
 
-/** Reuse the exact projected aggregate, including DISTINCT, operands and FILTER. */
-function groupedOrderCalls(
-  context: PredicateContext,
-  clause: unknown
-): readonly { node: PostgresAstNode; value: ReturnType<typeof bindGroupedMeasure> }[] {
-  return sqlList(clause).flatMap((item) => {
-    const node = sqlObject(sqlObject(sqlObject(item)['SortBy'])['node']);
-    const call = readGroupedMeasure(node);
-    return call ? [{ node, value: bindGroupedMeasure(context, call) }] : [];
-  });
-}
-
 export function bindGroupedTargets(
   state: SqlCompilationState,
   scope: SqlScope,
   select: PostgresAstNode
 ): Readonly<{ scope: SqlScope; computed: ReadonlyMap<number, SqlTargetSelection> }> | null {
   const groupNodes = sqlList(select['groupClause']);
-  const outputs = sqlList(select['targetList']).map((item) =>
-    sqlObject(sqlObject(item)['ResTarget'])
+  const targets = sqlList(select['targetList']).map((item) =>
+    sqlObject(sqlObject(sqlObject(item)['ResTarget'])['val'])
   );
-  const targets = outputs.map((item) => sqlObject(item['val']));
   const calls = targets.map(readGroupedMeasure);
   if (
     groupNodes.length === 0 &&
@@ -152,22 +138,14 @@ export function bindGroupedTargets(
   const keys = groupNodes.map((node) => bindGroupKey(context, sqlObject(node)));
   const computed = new Map<number, SqlTargetSelection>();
   const measures: GroupMeasure[] = [];
-  const orderCalls = groupedOrderCalls(context, select['sortClause']);
   for (const [index, node] of targets.entries()) {
     const call = calls[index];
     if (call == null) {
       computed.set(index, selectedGroup(context, keys, node));
       continue;
     }
-    const value = bindGroupedMeasure(context, call);
-    const orderBy = orderCalls
-      .filter((sort) => equals(AggregateRel_MeasureSchema, sort.value, value))
-      .map((sort) => sort.node);
-    computed.set(index, { name: call.name, ordinal: keys.length + measures.length, orderBy });
-    measures.push({
-      name: readOutputAlias(outputs[index]!) ?? call.name,
-      value,
-    });
+    computed.set(index, { name: call.name, ordinal: keys.length + measures.length });
+    measures.push({ name: call.name, value: bindGroupedMeasure(context, call) });
   }
   const having = prepareGroupedHaving(context, keys.length, measures, select['havingClause']);
   const grouped = groupScope(state, scope, keys, measures);

@@ -14,10 +14,6 @@ import {
   NON_BLANK_STRING_MESSAGE,
   STRICT_ISO_UTC_STRING_MESSAGE,
 } from '../../utils/contractPrimitives.js';
-import {
-  WorksheetCanvasModelRequestSchema,
-  type WorksheetCanvasModelRequest,
-} from '../canvas/WorksheetCanvasModelRequest.v1.js';
 
 import {
   CanvasAuthoringAuthorityResolutionSchema,
@@ -160,7 +156,6 @@ export type WorkspaceGraphDraftReadResponse =
   | WorkspaceGraphDraftReadNotFound;
 
 export interface WorkspaceGraphDraftSaveRequest {
-  worksheet?: WorksheetCanvasModelRequest | undefined;
   scope: WorkspaceGraphDraftScope;
   schemaVersion: string;
   expectedRevision: string;
@@ -421,7 +416,6 @@ export const WorkspaceGraphDraftReadResponseSchema = z
 
 export const WorkspaceGraphDraftSaveRequestSchema = z
   .object({
-    worksheet: WorksheetCanvasModelRequestSchema.optional(),
     scope: WorkspaceGraphDraftScopeSchema,
     schemaVersion: NonBlankStringSchema,
     expectedRevision: NonBlankStringSchema,

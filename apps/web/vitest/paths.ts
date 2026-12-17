@@ -102,12 +102,3 @@ export function isWebVitestImplementationPath(filePath: string): boolean {
     normalizeWebVitestPath(filePath)
   );
 }
-
-/** Match the exact raw asset directory shared by the test router and its evidence observer. */
-export function isWebDbtRecipe(webPath: string): boolean {
-  const folder = 'src/app/views/templates/library/dbt/';
-  return (
-    webPath.startsWith(folder) &&
-    /^[^/]+\.(?:sql|ya?ml|csv|md(?:\.jinja)?)$/iu.test(webPath.slice(folder.length))
-  );
-}

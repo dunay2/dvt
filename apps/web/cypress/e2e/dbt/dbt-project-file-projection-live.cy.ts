@@ -2,7 +2,6 @@
  * Owned concern: prove the file-authoritative dbt Canvas against real workspace
  * files, protected HTTP, server-side dbt parse, and browser rendering.
  */
-import { revealCanvasSourceCard } from '../../support/canvasNodeInteraction';
 import {
   readInitialProjectRevision,
   assertProjectedResourceCards,
@@ -182,16 +181,10 @@ describe('dbt project file projection live vertical', () => {
     });
     readInitialProjectRevision();
     visitProjectCanvas();
-    const sourceId = 'source.analytics.raw.orders';
-    const compact = `${modelSelector} [data-slot="graph-node-compact-sources"]`;
-    cy.get(`${modelSelector} [data-source-id="${sourceId}"]`, { timeout: 60_000 }).should(
-      'be.visible'
-    );
-    revealCanvasSourceCard(sourceId);
-    cy.get(compact).should('have.attr', 'aria-pressed', 'false').click();
-    cy.get(`.react-flow__node[data-id="${sourceId}"]`).should('not.exist');
-    cy.get(compact).should('have.attr', 'aria-pressed', 'true').click();
-    cy.get(compact).should('have.attr', 'aria-pressed', 'false');
+    cy.get(`${modelSelector} [data-slot="graph-node-compact-sources"]`, { timeout: 60_000 })
+      .should('have.attr', 'aria-pressed', 'true')
+      .click()
+      .should('have.attr', 'aria-pressed', 'false');
     assertProjectedResourceCards();
     expectProjectedCardsNotToOverlap();
     assertFileAuthority(observedRequests);

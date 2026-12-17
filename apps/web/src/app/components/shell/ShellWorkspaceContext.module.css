@@ -19,16 +19,10 @@
 }
 
 .workspaceBreadcrumb {
-  flex: none;
   min-width: 0;
-  max-width: min(45vw, max(7rem, 100vw - 12rem));
+  max-width: 40rem;
+  margin-inline-start: auto;
   padding-inline: calc(var(--spacing) * 2);
-}
-
-@media (min-width: 48rem) {
-  .workspaceBreadcrumb {
-    max-width: min(26vw, 40rem);
-  }
 }
 
 .workspacePath {

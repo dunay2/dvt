@@ -1,5 +1,5 @@
 /** Expose the mounted viewport's existing authoring commands to the workspace title bar. */
-import { useLayoutEffect, useRef, type RefObject } from 'react';
+import { useLayoutEffect, type RefObject } from 'react';
 import type { CanvasViewportProps } from './CanvasViewport';
 import type { CanvasContextMenuPresenter } from './canvasContextMenuPresenter.types';
 import {
@@ -30,44 +30,30 @@ function modelCatalogue(
 }
 
 export function useCanvasCreation(
-  {
-    canEditEdges,
-    authoringNodeKinds,
-    onCreateAuthoringNode,
-    sourceCatalogueCanvasId,
-    catalogueScopeKey,
-  }: CanvasViewportProps,
+  { canEditEdges, authoringNodeKinds, onCreateAuthoringNode }: CanvasViewportProps,
   { openAddNodeCatalog }: CanvasContextMenuPresenter,
   viewport: Viewport,
   toFlow: (point: Point) => Point
 ) {
-  const enabled =
-    canEditEdges &&
-    !!onCreateAuthoringNode &&
-    authoringNodeKinds.some((item) => item.role === 'transform');
-  const current = useRef<CanvasCreationOptions['addModel']>(undefined);
-  // Geometry and handlers change while editing. Only publish a command when
-  // its document or availability changes, never during an interaction frame.
-  useLayoutEffect(() => {
-    current.current = enabled
-      ? modelCatalogue(openAddNodeCatalog, () => center(viewport, toFlow))
-      : undefined;
-  }, [enabled, openAddNodeCatalog, viewport, toFlow]);
-
   useLayoutEffect(() => {
     const { registerCreation, clearCreation } = useCanvasWorkspaceMenuContributionStore.getState();
-    let mounted = true;
+    const canAddModel =
+      canEditEdges &&
+      onCreateAuthoringNode &&
+      authoringNodeKinds.some((item) => item.role === 'transform');
     const actions: CanvasCreationOptions = {
-      addModel: enabled
-        ? (opener) => {
-            if (mounted) current.current?.(opener);
-          }
+      addModel: canAddModel
+        ? modelCatalogue(openAddNodeCatalog, () => center(viewport, toFlow))
         : undefined,
     };
     registerCreation(actions);
-    return () => {
-      mounted = false;
-      clearCreation(actions);
-    };
-  }, [enabled, sourceCatalogueCanvasId, catalogueScopeKey]);
+    return () => clearCreation(actions);
+  }, [
+    canEditEdges,
+    authoringNodeKinds,
+    onCreateAuthoringNode,
+    openAddNodeCatalog,
+    viewport,
+    toFlow,
+  ]);
 }

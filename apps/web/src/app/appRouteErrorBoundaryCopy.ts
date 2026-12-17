@@ -12,9 +12,6 @@ export type AppRouteErrorBoundaryCopy = Readonly<{
   errorLabel: string;
   reloadLabel: string;
   homeLabel: string;
-  scopeTitle: string;
-  scopeMessage: string;
-  retryLabel: string;
   unexpectedRouteError: string;
 }>;
 
@@ -32,13 +29,6 @@ const COPY_BY_KEY: Record<keyof AppRouteErrorBoundaryCopy, LocalizableString> = 
   errorLabel: { key: 'app.routeError.errorLabel', fallback: 'Error' },
   reloadLabel: { key: 'app.routeError.reloadLabel', fallback: 'Reload application' },
   homeLabel: { key: 'app.routeError.homeLabel', fallback: 'Return to workspace' },
-  scopeTitle: { key: 'app.routeError.scopeTitle', fallback: 'Project access needs confirmation' },
-  scopeMessage: {
-    key: 'app.routeError.scopeMessage',
-    fallback:
-      'Retry to verify the project and environment without reloading. Execution is blocked until access is confirmed.',
-  },
-  retryLabel: { key: 'app.routeError.retry', fallback: 'Retry' },
   unexpectedRouteError: {
     key: 'app.routeError.unexpectedRouteError',
     fallback: 'An unexpected route error occurred.',
@@ -53,10 +43,6 @@ const SPANISH_COPY: AppRouteErrorBoundaryCopy = {
   errorLabel: 'Error',
   reloadLabel: 'Recargar aplicación',
   homeLabel: 'Volver al espacio de trabajo',
-  scopeTitle: 'Falta confirmar el acceso al proyecto',
-  scopeMessage:
-    'Reintenta para comprobar el proyecto y el entorno sin recargar la página. La ejecución seguirá bloqueada hasta confirmar el acceso.',
-  retryLabel: 'Reintentar',
   unexpectedRouteError: 'Se produjo un error inesperado en la ruta.',
 };
 

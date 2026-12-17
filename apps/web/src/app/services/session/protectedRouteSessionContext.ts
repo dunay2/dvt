@@ -11,7 +11,6 @@ import {
   type SessionContextPublication,
 } from './sessionContextPublication';
 import {
-  WorkspaceScopeSelectionError,
   resolveSelectedWorkspaceScope,
   sameWorkspaceScopeIdentity,
 } from './workspaceScopeSelectionPort';
@@ -23,26 +22,6 @@ type SessionResponse = {
     readonly scopes?: readonly string[];
   };
 };
-
-export function interruptedWorkspace() {
-  const state = useSessionStore.getState();
-  return state.workspaceScopeSelectionRejectionReason === 'workspace_scope_unresolved'
-    ? state.rejectedWorkspaceScope
-    : undefined;
-}
-
-export function rememberInterruptedWorkspace(scope?: WorkspaceScopeIdentity) {
-  const state = useSessionStore.getState();
-  if (!scope && state.availableWorkspaces.length === 0) return;
-  state.recordRejectedWorkspaceScopeSelection(
-    scope ?? {
-      tenantId: state.tenantId,
-      projectId: state.projectId,
-      environmentId: state.environmentId,
-    },
-    'workspace_scope_unresolved'
-  );
-}
 
 function resolveRouteWorkspaceContext(
   currentContext: WorkspaceScopeIdentity,
@@ -91,7 +70,6 @@ function projectPermissionsFromSession(session: SessionResponse): UserPermission
     canListRuns: scopes.has('run:list'),
     canViewRun: scopes.has('run:view'),
     canBrowseFiles: scopes.has('workspace:files:view'),
-    canSaveFiles: scopes.has('workspace:files:save'),
     canRebindWarehouseSource: hasAnyScope(scopes, ['workspace:source-import:rebind']),
     canExecuteSql: hasAnyScope(scopes, ['workspace:sql:execute']),
     canViewSqlHistory: hasAnyScope(scopes, ['workspace:sql-history:view']),
@@ -100,11 +78,7 @@ function projectPermissionsFromSession(session: SessionResponse): UserPermission
 
 export async function resolveProtectedRouteSessionContext(
   apiClient: Pick<ApiClient, 'getJson'>,
-  options: Readonly<{
-    signal?: AbortSignal;
-    ready?: Promise<void>;
-    requestedScope?: WorkspaceScopeIdentity;
-  }> = {}
+  options: Readonly<{ signal?: AbortSignal; ready?: Promise<void> }> = {}
 ): Promise<SessionContextPublication> {
   const publication = beginSessionContextPublication(options.signal);
   try {
@@ -123,16 +97,8 @@ export async function resolveProtectedRouteSessionContext(
       publication.assertCurrent();
     }
     const currentScope = useSessionStore.getState();
-    const recovery = options.requestedScope ?? interruptedWorkspace();
-    const selection = recovery ?? currentScope.workspaceScopePreference ?? currentScope;
+    const selection = currentScope.workspaceScopePreference ?? currentScope;
     const selectedWorkspaceContext = resolveRouteWorkspaceContext(selection, workspaceContext);
-    if (recovery && !sameWorkspaceScopeIdentity(selection, selectedWorkspaceContext)) {
-      throw new WorkspaceScopeSelectionError(
-        'workspace_scope_unavailable',
-        selection,
-        selectedWorkspaceContext
-      );
-    }
     const resolvedWorkspaceContext = resolveSelectedWorkspaceScope({
       currentScope: selectedWorkspaceContext,
       defaultWorkspace: workspaceContext.defaultWorkspace,
@@ -173,7 +139,6 @@ export async function resolveProtectedRouteSessionContext(
     // A transport may ignore abort or normalize it as a network failure.
     // Obsolete errors cannot drive the current route's recovery either.
     publication.assertCurrent();
-    rememberInterruptedWorkspace();
     throw error;
   }
 }
