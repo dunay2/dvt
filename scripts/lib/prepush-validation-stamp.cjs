@@ -102,6 +102,8 @@ function computePrepushValidationFingerprint(changedFiles, options = {}) {
         base,
         comparisonHead,
         snapshot: Boolean(process.env.GIT_HEAD),
+        releaseCheckpoint: process.env.DVT_RELEASE_CHECKPOINT ?? null,
+        releaseContinuation: process.env.DVT_RELEASE_CONTINUATION ?? null,
       })
     )
   );

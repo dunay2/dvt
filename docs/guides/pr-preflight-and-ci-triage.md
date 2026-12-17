@@ -155,6 +155,24 @@ Unavailable DB or invalid comparison evidence blocks integration. This
 [single-team boundary](../planning/proposals/mandatory/governance-and-docs/feature-mechanization-db-first-read-model-plan-20260605.md#single-team-validation-boundary)
 is a local operator obligation, not a check independently enforced by GitHub.
 
+##### Promote an approved release in stages
+
+Record the authorized historical checkpoint and frozen continuation SHA on
+the release issue. The checkpoint must be in the continuation's history and
+the continuation must be in the shared develop history. Use the exact full
+SHAs in `DVT_RELEASE_CHECKPOINT` and `DVT_RELEASE_CONTINUATION` for pre-push
+and for the local implementation evidence command. The implementation check
+requires a clean checkout and the observed `origin/main` as base.
+
+The continuation must pass the complete implementation proof against the
+same Planning DB snapshot. The stage must pass its own changed-file proof.
+Published responsibilities remain mandatory. A responsibility whose symbol
+is absent from both the base and the stage can belong to the continuation.
+The stage validates the owner and tests for each responsibility it delivers.
+Historical authority documents must match their exact reviewed Git blobs.
+The receipt identifies both extra commits. Run the final promotion with
+ordinary validation once the full continuation is restored.
+
 Changes confined to the Test Suite workflow or shared native-browser preparation
 action use the [hosted adapter validation boundary](../architecture/components/ci-governance/local-changed-files-gate-component.md#hosted-adapter-validation).
 The ordinary local gate retains complete CI contracts and relevant Vitest guards;

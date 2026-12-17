@@ -95,6 +95,27 @@ test('only the current local-readiness receipt purpose can satisfy a prepush gat
     assert.equal(isPrepushStampValid(candidate, expected), false);
 });
 
+test('a staged readiness receipt cannot be reused for a different continuation or ordinary promotion', () => {
+  const keys = ['DVT_RELEASE_CHECKPOINT', 'DVT_RELEASE_CONTINUATION'];
+  const previous = keys.map((key) => process.env[key]);
+  const options = { runGitText: ([command]) => (command === 'rev-parse' ? 'fixed-sha' : '') };
+  const changed = ['scripts/check-feature-mechanization.cjs'];
+  try {
+    process.env.DVT_RELEASE_CHECKPOINT = '1'.repeat(40);
+    process.env.DVT_RELEASE_CONTINUATION = '2'.repeat(40);
+    const staged = buildPrepushStamp(changed, options);
+    process.env.DVT_RELEASE_CONTINUATION = '3'.repeat(40);
+    assert.equal(isPrepushStampValid(staged, buildPrepushStamp(changed, options)), false);
+    for (const key of keys) delete process.env[key];
+    assert.equal(isPrepushStampValid(staged, buildPrepushStamp(changed, options)), false);
+  } finally {
+    for (const [index, key] of keys.entries()) {
+      if (previous[index] === undefined) delete process.env[key];
+      else process.env[key] = previous[index];
+    }
+  }
+});
+
 test('a shared checkout cannot reuse Linux readiness to omit the native Windows obligation', () => {
   const options = { stateFingerprint: 'same-tree', validationFingerprint: 'same-inputs' };
   const linux = buildPrepushStamp(['apps/web/src/app/views/CodeView.tsx'], {
