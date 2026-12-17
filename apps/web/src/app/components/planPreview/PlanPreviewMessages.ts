@@ -63,8 +63,8 @@ export type PlanPreviewModalMessages = Readonly<{
   planPreviewRetriesLabel: string;
   planPreviewConcurrencyLabel: string;
   planPreviewWarehouseLabel: string;
-  planPreviewExportJsonAction: string;
   planPreviewStartRunAction: string;
+  planPreviewRecoverRunAction: string;
   planPreviewSelectionRejectedTitle: string;
   planPreviewAffectedModelLabel: string;
   planPreviewTechnicalDetailsLabel: string;

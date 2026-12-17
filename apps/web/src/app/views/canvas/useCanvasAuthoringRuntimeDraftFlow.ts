@@ -8,6 +8,7 @@ import { useCanvasDraftBaseline } from './useCanvasDraftBaseline';
 import { useCanvasDraftLifecycle } from './useCanvasDraftLifecycle';
 import { useCanvasWorkspaceDraftSession } from './useCanvasWorkspaceDraftSession';
 import { projectRetainedCanvasDefinitions } from './canvasDraftDefinitionRemoval';
+import { resolveGraphDraftAuthoringCanvasId } from './canvasDraftReadModel';
 
 export function useCanvasAuthoringRuntimeDraftFlow({
   workspaceGraphDraftAuthoringPort,
@@ -34,6 +35,7 @@ export function useCanvasAuthoringRuntimeDraftFlow({
     [draftSession.localNodeCatalog, draftSession.syncState]
   );
   const { graphModel, canonicalSnapshot } = useCanvasAuthoringProjection({
+    canvasId: resolveGraphDraftAuthoringCanvasId(graphDraftQuery.data),
     graphAuthorityQuery: {
       isPending: graphDraftQuery.isPending,
       isError: graphDraftQuery.isError,

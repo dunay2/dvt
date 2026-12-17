@@ -132,7 +132,12 @@ export function stubFailingCanvasDraftSave(
 }
 
 export function stubStatefulCanvasDraftAuthoring(
-  options: StubCanvasDraftReadOptions & { rejectSave?: () => boolean } = {},
+  options: StubCanvasDraftReadOptions & {
+    rejectSave?: () => boolean;
+    readExternalUpdate?: (
+      draft: CanvasAuthoringDraft
+    ) => { revision: string; draft: CanvasAuthoringDraft } | undefined;
+  } = {},
   scope: E2eWorkspaceSession = E2E_WORKSPACE_SESSION
 ): CanvasAuthoringDraft {
   let revision = 'rev-e2e-graph-ready';
@@ -146,6 +151,8 @@ export function stubStatefulCanvasDraftAuthoring(
       environmentId: scope.environmentId,
     });
 
+    const external = options.readExternalUpdate?.(draft);
+    if (external != null) ({ revision, draft } = external);
     return {
       statusCode: 200,
       body: buildDraftReadOkResponse(scope, {

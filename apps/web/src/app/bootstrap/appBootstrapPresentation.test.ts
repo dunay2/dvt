@@ -133,7 +133,7 @@ describe('appBootstrapPresentation', () => {
       expected: {
         state: 'error',
         title: 'Raven could not finish startup',
-        message: 'Route failed while loading.',
+        message: 'An unexpected startup error occurred.',
       },
     },
   ])('$name', ({ overrides, expected }) => {

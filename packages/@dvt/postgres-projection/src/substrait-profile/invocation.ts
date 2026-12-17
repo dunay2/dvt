@@ -23,7 +23,11 @@ export function inspectUnparameterizedInvocation(fn: ProfileFunction): ProfileCh
   return inspectValueInvocation(fn, 0);
 }
 
-export function inspectValueInvocation(fn: ProfileFunction, argumentCount: number): ProfileCheck {
+export function inspectValueInvocation(
+  fn: ProfileFunction,
+  argumentCount: number,
+  expectedInvocation = AggregateFunction_AggregationInvocation.ALL
+): ProfileCheck {
   if (
     fn.arguments.length !== argumentCount ||
     fn.arguments.some(({ argType }) => argType.case !== 'value')
@@ -32,7 +36,7 @@ export function inspectValueInvocation(fn: ProfileFunction, argumentCount: numbe
   if (fn.options.length !== 0) return unsupportedProfile('unsupported-function-options');
   if (fn.phase !== AggregationPhase.INITIAL_TO_RESULT)
     return unsupportedProfile('unsupported-aggregation-phase');
-  if (fn.invocation !== AggregateFunction_AggregationInvocation.ALL)
+  if (fn.invocation !== expectedInvocation)
     return unsupportedProfile('unsupported-aggregation-invocation');
   return { ok: true };
 }

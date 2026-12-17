@@ -4,6 +4,7 @@
  * Corner: original fixture inputs and assertions remain the acceptance evidence.
  */
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { collectDependencyViolations } from './dependency-fixture.mjs';
 
@@ -19,6 +20,25 @@ test('dependency-cruiser boundary rules allow governed package entrypoints', asy
   assert.equal(violations.includes('no-cross-package-deep-imports'), false);
 });
 
+test('the published Substrait entry is public while contract internals stay private', async () => {
+  const manifest = JSON.parse(readFileSync('packages/@dvt/contracts/package.json', 'utf8'));
+  assert.equal(manifest.exports['./substrait'].import, './dist/substrait.js');
+
+  const violations = await collectDependencyViolations({
+    'tsconfig.json': JSON.stringify({
+      compilerOptions: {
+        baseUrl: '.',
+        paths: { '@dvt/contracts/*': ['packages/@dvt/contracts/src/*'] },
+      },
+    }),
+    'apps/web/src/codec.ts':
+      "import publicCodec from '@dvt/contracts/substrait'; import privateSchema from '@dvt/contracts/schema-packs/common'; export default { publicCodec, privateSchema };\n",
+    'packages/@dvt/contracts/src/substrait.ts': 'export default 1;\n',
+    'packages/@dvt/contracts/src/schema-packs/common.ts': 'export default 2;\n',
+  });
+
+  assert.deepEqual(violations, ['no-cross-package-deep-imports']);
+});
 test('domain boundaries reject filesystem subpaths and retain HTTP root restrictions', async () => {
   const imports = [
     'fs',

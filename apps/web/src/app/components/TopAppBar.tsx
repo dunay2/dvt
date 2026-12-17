@@ -5,12 +5,14 @@
  * @consequence Navigating routes cannot create a second project menu or scope owner.
  * @version 1.1.0
  */
+import { WorkbenchHeaderSlot } from './shell/WorkbenchHeader';
 import { useLocation } from 'react-router';
 
 import { resolveShellNavigationDisposition } from '../shell/shellNavigationDisposition';
 import { usePlatformConnectionStore } from '../stores/platformConnectionStore';
 import { useUiLayoutStore } from '../stores/uiLayoutStore';
 import { useApplicationLanguageStore } from '../stores/applicationLanguageStore';
+import { isCanvasModelRouteEntry } from '../views/canvas/CanvasCodeRouteEntry';
 import { CanvasWorkspaceTopBarIdentity } from '../views/canvas/CanvasWorkspaceTopBarIdentity';
 import { topAppBarClasses } from './shell/chrome';
 import { resolveShellTopBarCopy } from './shell/copy';
@@ -65,13 +67,29 @@ export function ShellTopBar({
             <AppBrandMark className={styles.appBrandMark} />
           </span>
 
-          {routeHeading != null && (
-            <div className={styles.routeHeading} data-slot="shell-route-heading">
-              <routeHeading.icon aria-hidden="true" className={styles.routeHeadingIcon} />
-              <h1 className={styles.routeHeadingTitle}>{routeHeading.title}</h1>
-            </div>
+          {location.pathname === '/sql' || location.pathname === '/canvas' ? (
+            <WorkbenchHeaderSlot hidden={!showCanvasWorkspaceIdentity}>
+              {showCanvasIdentity && (
+                <CanvasWorkspaceTopBarIdentity
+                  modelEntryPending={isCanvasModelRouteEntry(location.state)}
+                />
+              )}
+            </WorkbenchHeaderSlot>
+          ) : (
+            <>
+              {routeHeading != null && (
+                <div className={styles.routeHeading} data-slot="shell-route-heading">
+                  <routeHeading.icon aria-hidden="true" className={styles.routeHeadingIcon} />
+                  <h1 className={styles.routeHeadingTitle}>{routeHeading.title}</h1>
+                </div>
+              )}
+              {showCanvasIdentity && (
+                <CanvasWorkspaceTopBarIdentity
+                  modelEntryPending={isCanvasModelRouteEntry(location.state)}
+                />
+              )}
+            </>
           )}
-          {showCanvasIdentity && <CanvasWorkspaceTopBarIdentity />}
           <ShellWorkspaceBreadcrumb copy={copy} />
         </div>
 

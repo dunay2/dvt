@@ -8,10 +8,14 @@
 import type {
   DbtProjectFilesProvenance,
   DbtProjectGraphProjection,
-  GenericGraphNodeV1,
   GenericGraphSourceV1,
 } from '@dvt/contracts';
-import { parseExecutionSelection, PlanPreviewProvenanceSchema } from '@dvt/contracts';
+import {
+  eligibleDbtFileNodes,
+  projectDbtFileExecutionGraph,
+  parseExecutionSelection,
+  PlanPreviewProvenanceSchema,
+} from '@dvt/contracts';
 
 import type { CanvasExecutionStrategy } from '../../plugins/canvasExecutionStrategyContracts';
 import type { PlanPreviewProvenanceViewModel } from '../../types/plans';
@@ -26,72 +30,17 @@ export type DbtProjectFileExecutionStrategy = Extract<
   { kind: 'dbt_project_file_preview' }
 >;
 
-const EXECUTABLE_RESOURCE = {
-  model: { stepKind: 'DBT_MODEL', kind: 'dbt:model', role: 'transform' },
-  snapshot: { stepKind: 'DBT_SNAPSHOT', kind: 'dbt:snapshot', role: 'transform' },
-  test: { stepKind: 'DBT_TEST', kind: 'dbt:test', role: 'check' },
-} as const;
-
-function buildPlannerGraphSource(projection: DbtProjectGraphProjection): GenericGraphSourceV1 {
-  const executableIds = new Set(
-    projection.nodes
-      .filter((node) => node.resourceType in EXECUTABLE_RESOURCE)
-      .map((node) => node.uniqueId)
-  );
-  const nodes: GenericGraphNodeV1[] = [];
-
-  for (const resource of projection.nodes) {
-    if (!(resource.resourceType in EXECUTABLE_RESOURCE)) continue;
-    const presentation =
-      EXECUTABLE_RESOURCE[resource.resourceType as keyof typeof EXECUTABLE_RESOURCE];
-    const dependsOn = [
-      ...new Set(
-        projection.edges
-          .filter(
-            (edge) =>
-              edge.targetUniqueId === resource.uniqueId && executableIds.has(edge.sourceUniqueId)
-          )
-          .map((edge) => edge.sourceUniqueId)
-      ),
-    ].sort(compareStrings);
-
-    nodes.push({
-      nodeId: resource.uniqueId,
-      stepKind: presentation.stepKind,
-      dependsOn,
-      metadata: {
-        displayName: resource.name,
-        tags: {
-          kind: presentation.kind,
-          pluginId: 'dbt',
-          role: presentation.role,
-        },
-      },
-    });
-  }
-
-  return {
-    kind: 'generic-graph-v1',
-    sourceFamily: 'dbt',
-    sourceVersion: '1.0',
-    nodes: nodes.sort((left, right) => compareStrings(left.nodeId, right.nodeId)),
-  };
-}
-
 export function buildDbtProjectFileExecutionStrategy(
   projection: DbtProjectGraphProjection
 ): CanvasExecutionStrategy {
   const dbtVersion = projection.projectRevision.dbtVersion;
-  if (
-    projection.freshness !== 'fresh' ||
-    !projection.capabilities.canPreview ||
-    dbtVersion == null ||
-    projection.executionTarget == null
-  ) {
+  if (projection.freshness !== 'fresh' || !projection.capabilities.canPreview)
+    return { kind: 'not_executable' };
+  if (dbtVersion == null || projection.executionTarget == null) {
     return { kind: 'not_executable' };
   }
 
-  const plannerGraphSource = buildPlannerGraphSource(projection);
+  const plannerGraphSource = projectDbtFileExecutionGraph(projection);
   if (plannerGraphSource.nodes.length === 0) {
     return { kind: 'not_executable' };
   }
@@ -118,22 +67,28 @@ export function buildDbtProjectFilePlannerProjection(
   }>
 ) {
   const { strategy, selectionIntent, workspaceNodeIds } = args;
-  const nodeById = new Map(strategy.plannerGraphSource.nodes.map((node) => [node.nodeId, node]));
+  const eligible = eligibleDbtFileNodes(strategy.plannerGraphSource, selectionIntent.nodeIds);
   const workspaceNodeIdSet = new Set(workspaceNodeIds);
   const executionScope = resolveDbtExecutionScope({
     selectionIntent,
     workspaceNodeIds,
-    executableNodeIds: [...nodeById.keys()].filter((nodeId) => workspaceNodeIdSet.has(nodeId)),
-    dependencyIdsByNodeId: new Map(
-      strategy.plannerGraphSource.nodes.map((node) => [node.nodeId, node.dependsOn])
-    ),
+    executableNodeIds: eligible
+      .map((node) => node.nodeId)
+      .filter((nodeId) => workspaceNodeIdSet.has(nodeId)),
+    dependencyIdsByNodeId: new Map(eligible.map((node) => [node.nodeId, node.dependsOn])),
   });
   if (!executionScope.ok) return executionScope;
+  if (executionScope.nodeIds.length === 0)
+    return {
+      ok: false as const,
+      cause: 'no_executable_workspace_resources' as const,
+      invalidNodeIds: [],
+    };
   const scopedIds = new Set(executionScope.nodeIds);
 
   const graphSource: GenericGraphSourceV1 = {
     ...strategy.plannerGraphSource,
-    nodes: strategy.plannerGraphSource.nodes.filter((node) => scopedIds.has(node.nodeId)),
+    nodes: eligible.filter((node) => scopedIds.has(node.nodeId)),
   };
   const selection = parseExecutionSelection({
     mode: 'explicit',
@@ -207,8 +162,4 @@ export function isDbtProjectFilePreviewProvenanceCurrent(
     JSON.stringify(provenance) ===
     JSON.stringify(buildDbtProjectFilePreviewProvenance(strategy, selectedUniqueIds))
   );
-}
-
-function compareStrings(left: string, right: string): number {
-  return left.localeCompare(right);
 }

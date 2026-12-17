@@ -30,10 +30,12 @@ export type CommitWorkspaceFileVersionInput = Readonly<{
   path: string;
   expectedContentSha256: string;
   author: string;
+  message?: string;
 }>;
 
 export type WorkspaceFileVersionCommitResult =
-  Readonly<{ kind: 'committed'; commitSha: string }> | Readonly<{ kind: 'conflict' }>;
+  | Readonly<{ kind: 'committed'; commitSha: string; deduplicated?: true }>
+  | Readonly<{ kind: 'conflict' }>;
 
 export interface IWorkspaceFileVersionCommandPort {
   commitFileVersion(

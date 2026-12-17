@@ -6,6 +6,7 @@ export const START_RUN_ENGINE_ERROR_KIND = {
   adapterNotRegistered: 'adapter_not_registered',
   unsupportedPlanVersion: 'unsupported_plan_version',
   commandInvalid: 'command_invalid',
+  intentExpired: 'intent_expired',
 } as const;
 
 export const START_RUN_ENGINE_ERROR_CODE = {
@@ -18,6 +19,7 @@ export const START_RUN_ENGINE_ERROR_REASON = {
 } as const;
 
 export type StartRunEngineError =
+  | { readonly kind: typeof START_RUN_ENGINE_ERROR_KIND.intentExpired }
   | {
       readonly kind: typeof START_RUN_ENGINE_ERROR_KIND.adapterNotRegistered;
       readonly adapter: string;

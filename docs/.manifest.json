@@ -1,21 +1,21 @@
 {
   "summary": {
-    "adrs": 66,
-    "evidenceDocs": 80,
+    "adrs": 67,
+    "evidenceDocs": 87,
     "normativeDocs": 242,
     "statusDocs": 11,
-    "total": 399
+    "total": 407
   },
   "catalogs": [
     {
       "name": "adrs",
-      "count": 66,
-      "contentSha256": "5e75477bfb5367ea97abb06e91d75b0a6ce575e6db0301e00a53066a24ed4dc1"
+      "count": 67,
+      "contentSha256": "690d9bd887d500d51e6a0c25a24d1584a94ed02b42b1315722ea833bf2ec774a"
     },
     {
       "name": "evidenceDocs",
-      "count": 80,
-      "contentSha256": "d9b6b94a964166a49784f370a85e0afe3eefaa324be2b16320cc48ebed3c05f7"
+      "count": 87,
+      "contentSha256": "2de21732134994a9a2f9a1f3ac9609ecc622183032432b625b8d71be2a75f571"
     },
     {
       "name": "normativeDocs",

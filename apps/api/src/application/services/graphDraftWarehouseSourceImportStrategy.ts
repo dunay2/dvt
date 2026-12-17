@@ -6,17 +6,10 @@
  * @version 1.0.0
  */
 import {
-  ConnectedSourceRefSchema,
-  WORKSPACE_GRAPH_AUTHORING_NODE_ROLE,
-  WORKSPACE_GRAPH_AUTHORING_NODE_STATUS,
   WorkspaceGraphAuthoringDraftSchema,
-  workspaceNodeDefinitionId,
   type CanvasAuthoringAuthorityBinding,
-  type ConnectedSourceRef,
-  type WorkspaceGraphAuthoringDraft,
-  type WorkspaceGraphAuthoringNode,
 } from '@dvt/contracts';
-import { jcsCanonicalize, randomUuidV7, sha256HexUtf8 } from '@dvt/crypto';
+import { jcsCanonicalize, sha256HexUtf8 } from '@dvt/crypto';
 
 import {
   WarehouseSourceImportDraftConflictError,
@@ -33,25 +26,20 @@ import {
 } from '../ports/workspaceGraphDraft.js';
 
 import {
+  bindImportedSourceDefinitions,
+  requireSourceImportCanvas,
+  readPersistedSourceIds,
+  WarehouseSourceImportCanvasNotFoundError,
+} from './warehouseSourceDraftDefinitions.js';
+import {
   applyWarehouseSourceImportFilePlan,
   buildWarehouseSourceImportFilePlan,
   rollbackWarehouseSourceImportFilePlan,
   type WarehouseSourceImportCommandContext,
   type WarehouseSourceImportStrategyResult,
 } from './warehouseSourceImportPlan.js';
-import {
-  buildCanonicalSourceName,
-  buildWarehouseSourceYamlPath,
-  sourceObjectIdentity,
-  type WarehouseSourceYamlBinding,
-} from './warehouseSourceYaml.js';
 
-export class WarehouseSourceImportCanvasNotFoundError extends Error {
-  public constructor(readonly canvasId: string) {
-    super(`Warehouse Source Import target Canvas was not found: ${canvasId}`);
-    this.name = 'WarehouseSourceImportCanvasNotFoundError';
-  }
-}
+export { WarehouseSourceImportCanvasNotFoundError } from './warehouseSourceDraftDefinitions.js';
 
 export class GraphDraftWarehouseSourceImportStrategy {
   public constructor(
@@ -71,93 +59,88 @@ export class GraphDraftWarehouseSourceImportStrategy {
       throw new Error('Graph-draft Source Import requires graph-draft authority.');
     }
 
-    const stored = await this.deps.draftStore.read(context.scope);
-    if (!stored) throw new WarehouseSourceImportCanvasNotFoundError(context.canvasId);
-    const parsedDraft = WorkspaceGraphAuthoringDraftSchema.safeParse(stored.draftPayload);
-    if (!parsedDraft.success) throw new WarehouseSourceImportDraftConflictError();
-    const draft = parsedDraft.data;
-    const definitionIdsByBinding = indexImportedSourceDefinitions(
-      readTargetCanvas(draft, context.canvasId).nodes
-    );
+    const stored = await readImportDraft(this.deps.draftStore, context);
+    const definitions = requireSourceImportCanvas(stored.draft, context.canvasId);
 
     const filePlan = await buildWarehouseSourceImportFilePlan({
       context,
       workspaceFiles: this.deps.workspaceFiles,
       authorityProjectRoot: null,
     });
-    const mutation = appendImportedSourceNodes(
-      draft,
+    const mutation = bindImportedSourceDefinitions({
+      draft: stored.draft,
       context,
-      filePlan.bindings,
-      definitionIdsByBinding
-    );
+      bindings: filePlan.bindings,
+      definitions,
+    });
     const appliedReceipt = await applyWarehouseSourceImportFilePlan({
       context,
       plan: filePlan,
       batchMutation: this.deps.batchMutation,
     });
-    const requestHash = sha256HexUtf8(
-      jcsCanonicalize({
-        scope: context.scope,
-        canvasId: context.canvasId,
-        connectionId: context.connection.id,
-        sourceObjectIds: context.sourceObjects.map((sourceObject) => sourceObject.objectId).sort(),
-        groupingStrategy: context.groupingStrategy,
-        includeColumns: context.includeColumns,
-        addTests: context.addTests,
-        addFreshness: context.addFreshness,
-      })
-    );
-
     try {
-      const saveResult = await this.deps.draftStore.save({
-        scope: context.scope,
-        schemaVersion: WORKSPACE_GRAPH_DRAFT_ACTIVE_SCHEMA_VERSION,
-        expectedRevision: stored.revision,
-        idempotencyKey: context.idempotencyKey,
-        draft: mutation.draft,
-        canvasIds: resolveWorkspaceGraphDraftCanvasIds(mutation.draft),
-        requestHash,
-        revision: `source-import-${requestHash}`,
-        nowIso: this.deps.now().toISOString(),
-      });
-      if (saveResult.kind === 'idempotency_mismatch') {
-        throw new WarehouseSourceImportIdempotencyMismatchError(context.idempotencyKey);
-      }
-      if (saveResult.kind !== 'saved') throw new WarehouseSourceImportDraftConflictError();
-
-      const importedNodeIds = saveResult.deduplicated
-        ? await readPersistedImportedNodeIds(this.deps.draftStore, context)
-        : mutation.selectedNodeIds;
+      const { revision, importedNodeIds } = await this.saveDraft(
+        context,
+        stored.revision,
+        mutation
+      );
 
       return {
         sourcesCreated: filePlan.updates.length,
         yamlFiles: filePlan.updates.map((update) => update.path),
         outcome: {
           kind: 'graph-draft',
-          draftRevision: saveResult.revision,
+          draftRevision: revision,
           importedNodeIds: [...importedNodeIds],
         },
       };
     } catch (error) {
       if (appliedReceipt.deduplicated) throw error;
-      try {
-        await rollbackWarehouseSourceImportFilePlan({
-          context,
-          plan: filePlan,
-          appliedReceipt,
-          batchMutation: this.deps.batchMutation,
-        });
-      } catch (rollbackError) {
-        throw new AggregateError(
-          [error, rollbackError],
-          'Warehouse Source Import failed and YAML rollback was incomplete.',
-          { cause: rollbackError }
-        );
-      }
-      throw error;
+      return rollbackImport(error, {
+        context,
+        plan: filePlan,
+        appliedReceipt,
+        batchMutation: this.deps.batchMutation,
+      });
     }
   }
+
+  private async saveDraft(
+    context: WarehouseSourceImportCommandContext,
+    expectedRevision: string,
+    { draft, selectedNodeIds }: ReturnType<typeof bindImportedSourceDefinitions>
+  ) {
+    const requestHash = sourceImportRequestHash(context);
+    const receipt = await this.deps.draftStore.save({
+      scope: context.scope,
+      schemaVersion: WORKSPACE_GRAPH_DRAFT_ACTIVE_SCHEMA_VERSION,
+      expectedRevision,
+      idempotencyKey: context.idempotencyKey,
+      draft,
+      canvasIds: resolveWorkspaceGraphDraftCanvasIds(draft),
+      requestHash,
+      revision: `source-import-${requestHash}`,
+      nowIso: this.deps.now().toISOString(),
+    });
+    if (receipt.kind === 'idempotency_mismatch')
+      throw new WarehouseSourceImportIdempotencyMismatchError(context.idempotencyKey);
+    if (receipt.kind !== 'saved') throw new WarehouseSourceImportDraftConflictError();
+    const importedNodeIds = receipt.deduplicated
+      ? await readPersistedImportedNodeIds(this.deps.draftStore, context)
+      : selectedNodeIds;
+    return { revision: receipt.revision, importedNodeIds };
+  }
+}
+
+async function readImportDraft(
+  draftStore: IWorkspaceGraphDraftStore,
+  context: WarehouseSourceImportCommandContext
+) {
+  const stored = await draftStore.read(context.scope);
+  if (!stored) throw new WarehouseSourceImportCanvasNotFoundError(context.canvasId);
+  const parsed = WorkspaceGraphAuthoringDraftSchema.safeParse(stored.draftPayload);
+  if (!parsed.success) throw new WarehouseSourceImportDraftConflictError();
+  return { draft: parsed.data, revision: stored.revision };
 }
 
 async function readPersistedImportedNodeIds(
@@ -165,187 +148,38 @@ async function readPersistedImportedNodeIds(
   context: WarehouseSourceImportCommandContext
 ): Promise<readonly string[]> {
   const stored = await draftStore.read(context.scope);
-  const parsed = stored ? WorkspaceGraphAuthoringDraftSchema.safeParse(stored.draftPayload) : null;
-  if (!parsed?.success || !hasTargetCanvas(parsed.data, context.canvasId)) {
-    throw new WarehouseSourceImportDraftConflictError();
-  }
+  const parsed = WorkspaceGraphAuthoringDraftSchema.safeParse(stored?.draftPayload);
+  if (!parsed.success) throw new WarehouseSourceImportDraftConflictError();
+  return readPersistedSourceIds(parsed.data, context);
+}
 
-  const definitionIdsByBinding = indexImportedSourceDefinitions(
-    readTargetCanvas(parsed.data, context.canvasId).nodes
+function sourceImportRequestHash(context: WarehouseSourceImportCommandContext): string {
+  return sha256HexUtf8(
+    jcsCanonicalize({
+      scope: context.scope,
+      canvasId: context.canvasId,
+      connectionId: context.connection.id,
+      sourceObjectIds: context.sourceObjects.map((sourceObject) => sourceObject.objectId).sort(),
+      groupingStrategy: context.groupingStrategy,
+      includeColumns: context.includeColumns,
+      addTests: context.addTests,
+      addFreshness: context.addFreshness,
+    })
   );
-
-  return context.sourceObjects.map((sourceObject) => {
-    const connectedSourceRef: ConnectedSourceRef = {
-      schemaVersion: 'connected-source-ref.v1',
-      connectionRef: {
-        schemaVersion: 'connection-ref.v1',
-        connectionId: sourceObject.connectionId,
-        provider: context.connection.type,
-      },
-      sourceObjectId: sourceObject.objectId,
-    };
-    const nodeId = definitionIdsByBinding.get(jcsCanonicalize(connectedSourceRef));
-    if (!nodeId) {
-      throw new WarehouseSourceImportDraftConflictError();
-    }
-    return nodeId;
-  });
 }
 
-function appendImportedSourceNodes(
-  draft: WorkspaceGraphAuthoringDraft,
-  context: WarehouseSourceImportCommandContext,
-  sourceYamlBindings: ReadonlyMap<string, WarehouseSourceYamlBinding>,
-  definitionIdsByBinding: ReadonlyMap<string, string>
-): Readonly<{
-  draft: WorkspaceGraphAuthoringDraft;
-  selectedNodeIds: readonly string[];
-}> {
-  const target = readTargetCanvas(draft, context.canvasId);
-  const existingIds = new Set(target.nodes.map((node) => node.id));
-
-  const importedNodes: WorkspaceGraphAuthoringNode[] = [];
-  const selectedNodeIds: string[] = [];
-  for (const sourceObject of context.sourceObjects) {
-    const connectedSourceRef: ConnectedSourceRef = {
-      schemaVersion: 'connected-source-ref.v1',
-      connectionRef: {
-        schemaVersion: 'connection-ref.v1',
-        connectionId: sourceObject.connectionId,
-        provider: context.connection.type,
-      },
-      sourceObjectId: sourceObject.objectId,
-    };
-    const existingNodeId = definitionIdsByBinding.get(jcsCanonicalize(connectedSourceRef));
-    if (existingNodeId) {
-      selectedNodeIds.push(existingNodeId);
-      continue;
-    }
-
-    const nodeId = `dvt_src_${randomUuidV7()}`;
-    if (existingIds.has(nodeId)) {
-      throw new WarehouseSourceImportDraftConflictError();
-    }
-
-    existingIds.add(nodeId);
-    selectedNodeIds.push(nodeId);
-    const binding = sourceYamlBindings.get(sourceObjectIdentity(sourceObject));
-    importedNodes.push(toSourceNode(nodeId, context, sourceObject, binding));
-  }
-
-  const nextTarget = {
-    ...target,
-    nodes: [...target.nodes, ...importedNodes],
-  };
-  const targetIsActive = draft.activeCanvasId === context.canvasId;
-  const nextDraft = {
-    ...draft,
-    ...(targetIsActive
-      ? {
-          canvas: nextTarget.canvas,
-          nodeIds: nextTarget.nodeIds,
-          nodePositions: nextTarget.nodePositions,
-          nodes: nextTarget.nodes,
-          edges: nextTarget.edges,
-        }
-      : {}),
-    canvases: draft.canvases?.map((canvas) =>
-      canvas.canvas.id === context.canvasId ? nextTarget : canvas
-    ),
-  };
-
-  return {
-    draft: WorkspaceGraphAuthoringDraftSchema.parse(nextDraft),
-    selectedNodeIds,
-  };
-}
-
-function toSourceNode(
-  nodeId: string,
-  context: WarehouseSourceImportCommandContext,
-  sourceObject: WarehouseSourceImportCommandContext['sourceObjects'][number],
-  sourceYamlBinding: WarehouseSourceYamlBinding | undefined
-): WorkspaceGraphAuthoringNode {
-  const schema = sourceObject.locator.schema.toLowerCase();
-  const tableName = sourceYamlBinding?.tableName ?? sourceObject.locator.name.toLowerCase();
-  const sourceName = sourceYamlBinding?.sourceName ?? buildCanonicalSourceName(sourceObject);
-
-  return {
-    id: nodeId,
-    name: sourceObject.displayName,
-    pluginId: 'dvt.warehouse-source',
-    kind: 'dvt:source',
-    role: WORKSPACE_GRAPH_AUTHORING_NODE_ROLE.input,
-    status: WORKSPACE_GRAPH_AUTHORING_NODE_STATUS.idle,
-    tags: ['source', schema],
-    path:
-      sourceYamlBinding?.path ??
-      buildWarehouseSourceYamlPath(sourceObject, context.groupingStrategy),
-    description: `Imported source for ${sourceObject.locator.catalog}.${sourceObject.locator.schema}.${sourceObject.locator.name}`,
-    metadata: {
-      connectedSourceRef: ConnectedSourceRefSchema.parse({
-        schemaVersion: 'connected-source-ref.v1',
-        connectionRef: {
-          schemaVersion: 'connection-ref.v1',
-          connectionId: sourceObject.connectionId,
-          provider: context.connection.type,
-        },
-        sourceObjectId: sourceObject.objectId,
-      }),
-      sourceName,
-      tableName,
-      tableIdentifier: sourceObject.locator.name,
-      connectionName: context.connection.name,
-      ...(context.databaseUser === undefined ? {} : { databaseUser: context.databaseUser }),
-      database: sourceObject.locator.catalog,
-      schema: sourceObject.locator.schema,
-      relationType: sourceObject.locator.relationType,
-      sourceMetricEvidence: sourceObject.metricEvidence,
-      ...(sourceObject.comment === undefined ? {} : { sourceComment: sourceObject.comment }),
-      columns: context.includeColumns ? sourceObject.columns : undefined,
-      constraints: context.includeColumns ? sourceObject.constraints : undefined,
-    },
-  };
-}
-
-function indexImportedSourceDefinitions(
-  nodes: readonly WorkspaceGraphAuthoringNode[]
-): ReadonlyMap<string, string> {
-  const definitionIdsByBinding = new Map<string, string>();
-  for (const node of nodes) {
-    if (node.pluginId !== 'dvt.warehouse-source' || workspaceNodeDefinitionId(node) != null)
-      continue;
-    const connectedSourceRef = ConnectedSourceRefSchema.safeParse(
-      node.metadata?.connectedSourceRef
+async function rollbackImport(
+  error: unknown,
+  input: Parameters<typeof rollbackWarehouseSourceImportFilePlan>[0]
+): Promise<never> {
+  try {
+    await rollbackWarehouseSourceImportFilePlan(input);
+  } catch (rollbackError) {
+    throw new AggregateError(
+      [error, rollbackError],
+      'Warehouse Source Import failed and YAML rollback was incomplete.',
+      { cause: rollbackError }
     );
-    if (!connectedSourceRef.success || node.metadata?.sourceObjectId !== undefined) {
-      throw new WarehouseSourceImportDraftConflictError();
-    }
-    const bindingKey = jcsCanonicalize(connectedSourceRef.data);
-    if (definitionIdsByBinding.has(bindingKey)) throw new WarehouseSourceImportDraftConflictError();
-    definitionIdsByBinding.set(bindingKey, node.id);
   }
-  return definitionIdsByBinding;
-}
-
-function hasTargetCanvas(draft: WorkspaceGraphAuthoringDraft, canvasId: string): boolean {
-  return (
-    draft.canvas.id === canvasId ||
-    draft.canvases?.some((workspace) => workspace.canvas.id === canvasId) === true
-  );
-}
-
-function readTargetCanvas(draft: WorkspaceGraphAuthoringDraft, canvasId: string) {
-  const target = draft.canvases?.find((workspace) => workspace.canvas.id === canvasId);
-  if (target) return target;
-  if (draft.canvas.id === canvasId) {
-    return {
-      canvas: draft.canvas,
-      nodeIds: draft.nodeIds,
-      nodePositions: draft.nodePositions,
-      nodes: draft.nodes,
-      edges: draft.edges,
-    };
-  }
-  throw new WarehouseSourceImportCanvasNotFoundError(canvasId);
+  throw error;
 }

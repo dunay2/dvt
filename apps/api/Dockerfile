@@ -1,6 +1,6 @@
 # Build from the repository root:
 # docker build -f apps/api/Dockerfile .
-FROM node:22-alpine AS base
+FROM node:22.23.3-bookworm AS base
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
 WORKDIR /app

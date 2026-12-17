@@ -140,7 +140,7 @@ class TestResizeObserver implements ResizeObserver {
 
 describe('AdminView', () => {
   let mounted: Awaited<ReturnType<typeof withTestQueryClient>> | null;
-  let fetchMock: ReturnType<typeof vi.fn>;
+  let fetchMock: ReturnType<typeof vi.fn<(input: RequestInfo | URL) => Promise<Response>>>;
 
   beforeEach(() => {
     mounted = null;
@@ -224,7 +224,9 @@ describe('AdminView', () => {
     expect(router.state.location.search).toBe('?filter=pending&tab=audit');
     expect(router.state.location.hash).toBe('#events');
     expect(within(mounted.container).getByRole('region', { name: 'Audit Log' })).toBeTruthy();
-    const shield = within(mounted.container).getByRole('link', { name: 'Admin' });
+    const more = within(mounted.container).getByRole('button', { name: 'More' });
+    await act(async () => fireEvent.click(more));
+    const shield = within(document.body).getByRole('link', { name: 'Admin' });
     await act(async () => fireEvent.click(shield));
     expect(router.state.location.search).toBe('');
     expect(within(mounted.container).getByRole('navigation', { name: 'Security' })).toBeTruthy();
@@ -350,16 +352,17 @@ describe('AdminView', () => {
     ).toBe('neutral');
   });
 
+  function healthSummary(probe: string): Element | null | undefined {
+    return mounted?.container.querySelector(
+      `[data-slot="admin-health-summary"][data-probe="${probe}"]`
+    );
+  }
+
   it('marks retained healthy data historical after a failed refresh', async () => {
     mounted = await withTestQueryClient(
       <RouterProvider router={createAdminRouteRouter('/admin?tab=platform')} />
     );
-    await waitFor(() =>
-      expect(
-        mounted?.container.querySelector('[data-slot="admin-health-summary"][data-probe="readyz"]')
-          ?.textContent
-      ).toContain('Ready')
-    );
+    await waitFor(() => expect(healthSummary('readyz')?.textContent).toContain('Ready'));
     fetchMock.mockImplementation(async (input: RequestInfo | URL) => {
       if (readRequestUrl(input).endsWith('/healthz')) throw new Error('health transport failed');
       return respondToAdminProbe(input);
@@ -367,24 +370,11 @@ describe('AdminView', () => {
     await act(async () => {
       await mounted?.queryClient.refetchQueries({ queryKey: platformHealthQueryKey });
     });
-    await waitFor(
-      () =>
-        expect(
-          mounted?.container.querySelector(
-            '[data-slot="admin-health-summary"][data-probe="backend"]'
-          )?.textContent
-        ).toContain('Refresh failed'),
-      { timeout: 5000 }
-    );
-    expect(
-      mounted.container.querySelector('[data-slot="admin-health-summary"][data-probe="readyz"]')
-        ?.textContent
-    ).toContain('Last observed: Ready');
-    expect(
-      mounted.container
-        .querySelector('[data-slot="admin-health-summary"][data-probe="readyz"]')
-        ?.getAttribute('data-tone')
-    ).toBe('neutral');
+    await waitFor(() => expect(healthSummary('backend')?.textContent).toContain('Refresh failed'), {
+      timeout: 5000,
+    });
+    expect(healthSummary('readyz')?.textContent).toContain('Last observed: Ready');
+    expect(healthSummary('readyz')?.getAttribute('data-tone')).toBe('neutral');
     expect(
       mounted.container.querySelector('[data-slot="admin-health-probe"][data-endpoint="/readyz"]')
         ?.textContent

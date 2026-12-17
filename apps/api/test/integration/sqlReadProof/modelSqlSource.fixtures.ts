@@ -116,6 +116,32 @@ export async function seedModelSqlSourceFixtures(
 }
 
 export const modelSqlSourceCases = [
+  { sql: 'SELECT count(*) AS rows, count(country) AS known_country FROM client' },
+  {
+    sql: `SELECT country, count(*) AS rows, count("Display Name") AS known_names
+      FROM client GROUP BY country ORDER BY country NULLS FIRST`,
+    ordered: true,
+  },
+  {
+    sql: `SELECT client_id, count(*) AS rows,
+      count(country) FILTER (WHERE country <> 'GB') AS filtered_country,
+      count(*) FILTER (WHERE country IS NULL) AS missing_country
+      FROM client GROUP BY client_id ORDER BY client_id`,
+    ordered: true,
+  },
+  {
+    sql: `SELECT client_id, count(*) AS rows,
+      sum(order_id) FILTER (WHERE amount IS NOT NULL) AS filtered_total
+      FROM orders GROUP BY client_id ORDER BY client_id`,
+    ordered: true,
+  },
+  {
+    sql: `SELECT client_id, count(order_id) FILTER (WHERE amount IS NOT NULL) AS qualifying,
+      sum(CASE WHEN amount IS NOT NULL THEN order_id ELSE 0 END) AS selected_total,
+      sum(CASE WHEN amount IS NOT NULL THEN order_id END) AS selected_or_null
+      FROM orders GROUP BY client_id ORDER BY client_id`,
+    ordered: true,
+  },
   {
     sql: 'SELECT client_id FROM client EXCEPT SELECT client_id FROM client ORDER BY client_id',
     ordered: true,

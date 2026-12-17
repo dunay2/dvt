@@ -237,6 +237,33 @@ test('native run rejects overlapping batches before creating a preview', async (
   assert.deepEqual(fixture.events, ['parse', 'parse']);
 });
 
+test('Windows native runs bound each browser invocation and reuse one preview', async () => {
+  const requested = Array.from({ length: 10 }, (_, index) => `cypress/e2e/proof-${index}.cy.ts`);
+  const argv = ['--spec', requested.join(',')];
+  for (const [platform, expected] of [
+    ['win32', [8, 2]],
+    ['linux', [10]],
+  ]) {
+    const batches = [];
+    const fixture = runnerFixture(parseBatchSpecs, async ({ spec }) => {
+      const batch = spec
+        .split(',')
+        .map((file) => path.relative('apps/web', file).replaceAll('\\', '/'));
+      batches.push(batch);
+      return proof(batch);
+    });
+
+    assert.equal(await runWebCypressNative({ argv, platform }, fixture.deps), 0);
+    assert.deepEqual(
+      batches.map((batch) => batch.length),
+      expected
+    );
+    assert.deepEqual(batches.flat(), requested);
+    assert.equal(fixture.events.filter((event) => event === 'spawn').length, 1);
+    assert.equal(fixture.events.at(-1), 'stop');
+  }
+});
+
 test('native run stops the owned preview when a batch fails and never runs the next one', async () => {
   const fixture = runnerFixture(parseBatchSpecs, async () => {
     throw new Error('incomplete evidence');

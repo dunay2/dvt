@@ -10,6 +10,7 @@ import styles from './SqlWorksheetOutput.module.css';
 type ExecutionDetails = Readonly<{
   execution: WorkspaceSqlExecution;
   hasResult: boolean;
+  fromHistory?: boolean;
   copy: SqlWorksheetCopy;
   locale: string;
 }>;
@@ -32,9 +33,13 @@ function executionFacts({ execution, hasResult, copy, locale }: ExecutionDetails
   ];
 }
 
+function showsRestoredReceipt({ execution, hasResult, fromHistory }: ExecutionDetails): boolean {
+  return execution.status === 'succeeded' && !hasResult && !fromHistory;
+}
+
 export function SqlWorksheetExecutionDetails(props: ExecutionDetails): JSX.Element {
-  const { execution, hasResult, copy } = props;
-  const historyOnly = execution.status === 'succeeded' && !hasResult;
+  const { execution, copy } = props;
+  const historyOnly = showsRestoredReceipt(props);
   return (
     <Popover>
       <PopoverTrigger asChild>
@@ -44,6 +49,7 @@ export function SqlWorksheetExecutionDetails(props: ExecutionDetails): JSX.Eleme
           size="sm"
           aria-label={historyOnly ? `${copy.restoredQuery}. ${copy.metadata}` : copy.metadata}
           title={historyOnly ? copy.historyRows : copy.metadata}
+          onDoubleClick={(event) => event.stopPropagation()}
         >
           <Info aria-hidden="true" />
           {historyOnly ? copy.restoredQuery : null}

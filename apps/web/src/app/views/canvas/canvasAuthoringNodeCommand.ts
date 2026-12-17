@@ -10,9 +10,11 @@ type CanvasAuthoringNodeCommand = Readonly<{
 }>;
 
 export type CanvasAuthoringNodeSeed = Readonly<{
+  name?: string;
   namePrefix?: string;
   tags?: readonly string[];
   metadata?: Record<string, unknown>;
+  sourceDefinitionIds?: readonly string[];
 }>;
 
 type CanvasAuthoringNodePosition = Readonly<{
@@ -80,12 +82,7 @@ function normalizeNodeKind(kind: string): string {
 }
 
 function readNodePluginKind(node: Node): string | null {
-  const data = node.data;
-  if (data == null || typeof data !== 'object' || !('pluginKind' in data)) {
-    return null;
-  }
-
-  const pluginKind = data.pluginKind;
+  const pluginKind = node.data?.pluginKind;
   return typeof pluginKind === 'string' ? pluginKind : null;
 }
 
@@ -155,13 +152,19 @@ function mergeSeedMetadata(
   };
 }
 
-export function buildAuthoringNodeCommand(
-  registration: NodeKindRegistration,
-  existingNodes: readonly Node[],
-  canonicalNodeIds: Iterable<string>,
-  requestedPosition?: CanvasAuthoringNodePosition,
-  seed?: CanvasAuthoringNodeSeed
-): CanvasAuthoringNodeCommand {
+export function buildAuthoringNodeCommand({
+  registration,
+  existingNodes,
+  canonicalNodeIds,
+  requestedPosition,
+  seed,
+}: Readonly<{
+  registration: NodeKindRegistration;
+  existingNodes: readonly Node[];
+  canonicalNodeIds: Iterable<string>;
+  requestedPosition?: CanvasAuthoringNodePosition;
+  seed?: CanvasAuthoringNodeSeed;
+}>): CanvasAuthoringNodeCommand {
   const baseId = `${registration.pluginId}-${slugifyNodeKind(registration.kind)}`;
   const nextIndex = resolveNextAuthoringNodeIndex(
     baseId,
@@ -175,7 +178,7 @@ export function buildAuthoringNodeCommand(
   return {
     canonicalNode: {
       id,
-      name: `${seed?.namePrefix ?? registration.label} ${nextIndex}`,
+      name: seed?.name ?? `${seed?.namePrefix ?? registration.label} ${nextIndex}`,
       pluginId: registration.pluginId,
       kind: registration.kind,
       role: registration.role,

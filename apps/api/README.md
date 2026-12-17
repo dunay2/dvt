@@ -71,8 +71,12 @@ The protected runtime composes internal capture and exact-generation metadata
 ports with the current authorization service, catalog and credential resolver.
 Capture is capped at 100000 rows, 16 MiB logical bytes, 1024 rows per pull and
 60000 ms. PostgreSQL bigint, boolean and text/varchar (including nullable values)
-are admitted; other types fail closed. No HTTP trigger, LOCAL analytical execution
-or Preview is exposed. Disabled configuration exposes neither capability.
+are admitted. The **Local data** panel exposes explicit capture, refresh and
+50-row pages over the selected READY generation when the routes are enabled.
+The operator grants `workspace:local-data:view` and, for acquisition,
+`workspace:local-data:capture` plus `workspace:source-import:view` in each
+authorized environment. Disabled configuration leaves LOCAL routes unavailable.
+See the [LIVE and LOCAL contract](../../docs/contracts/data-access-modes.md).
 
 For the built service, pnpm --dir apps/api start:local selects the private-creation
 preload before native modules load and sets process umask 0077. This affects ALL
@@ -98,7 +102,11 @@ The protected runtime binds the current authorizer, warehouse catalog, credentia
 resolver and its single DuckDbLocalDataRuntime through buildLocalDataCaptureRuntime.
 Disabled LOCAL exposes no capability. Configured LOCAL exposes ICaptureLocalDataset
 and row-free ILocalDataGenerationReader. Native handles, SQL and paths stay inside
-infrastructure. There is no HTTP trigger, LOCAL Preview or analytical execution.
+infrastructure. Protected HTTP endpoints expose capture, receipts, the catalog
+and exact-generation pages. A rejected column type returns HTTP 422 with
+`local_data_unsupported_schema` and the first incompatible column name as the
+error target when available. Diagnostics exclude SQL, cell values and provider
+errors.
 
 Capture receives an explicit principal, request ID and workspace scope. Its lease
 requires current capture and source-view permission before lookup, during bounded
@@ -144,10 +152,14 @@ the capture before retrying instead of claiming rollback.
 
 ### Admitted profile and limits
 
-PostgreSQL OIDs 20, 16, 25 and 1043 map to signed native BIGINT, BOOLEAN and
-VARCHAR; NULL obeys nullability. Other types reject before acquisition. This
-does not prove DECIMAL, timestamp, int2/int4 or array fidelity. Ordinals preserve
-duplicate logical column names. Text must be valid UTF-8.
+PostgreSQL int4 and int8 map losslessly to BIGINT after checking their signed
+ranges. Boolean maps to BOOLEAN and text and varchar map to VARCHAR. Finite
+ISO dates in years 0001 through 9999 map to DATE. Fixed numeric(p,s) maps
+to DECIMAL(p,s) for 1 <= p <= 38 and 0 <= s <= p. Date and decimal cells
+use canonical text for logical byte accounting and transport, with no floating
+point conversion. Unbounded numeric, unsupported types and exceptional values
+reject the capture before publication. Nullability and ordinal order are preserved.
+Only ordinary tables without inheritance are eligible. Views remain LIVE.
 
 The protected composition caps captures at 100000 rows / 16 MiB logical bytes,
 1024 rows per pull and 60000 ms. Each batch is capped at 1 MiB / 32 columns.
@@ -235,6 +247,52 @@ Build from the repository root so the image can resolve workspace packages:
 docker build -f apps/api/Dockerfile -t dvt-api .
 docker run --rm -p 3000:3000 --env-file apps/api/.env dvt-api
 ```
+
+For LOCAL on Docker Desktop with Linux containers, provision a dedicated named
+volume with a private service-owned subdirectory. The example uses UID 1000,
+the `node` user from the image. Keep the existing authoring volume separate.
+
+```bash
+docker volume create raven-local-data
+docker run --rm --mount source=raven-local-data,target=/local dvt-api \
+  install -d -o 1000 -g 1000 -m 0700 /local/duckdb
+docker run --rm --user 1000:1000 --memory 1g -p 127.0.0.1:3000:3000 \
+  --env-file apps/api/.env \
+  --mount source=raven-local-data,target=/local \
+  --mount source=raven-authoring,target=/authoring \
+  dvt-api pnpm --dir apps/api start:local
+```
+
+Set `DVT_LOCAL_DATA_ROOT=/local/duckdb` and `DVT_WORKSPACE_FILES_ROOT=/authoring`
+in the env file together with the LOCAL limits from `.env.example`. The
+authoring volume must already be writable by the service user. The database,
+Temporal and OIDC addresses must be reachable from the container. Run one
+writable API process for this volume and provision a disk quota for it.
+
+### Windows development with a Linux LOCAL API
+
+Keep the normal API for the development stack. To serve only the LOCAL client
+from Docker, publish the second API on `127.0.0.1:3102:3000` and set
+`VITE_DEV_LOCAL_DATA_DOCKER=true` in the ignored `apps/web/.env.development.local`.
+This requires a loopback HTTP development API. Production builds and injected
+clients keep their original transport. Never put database credentials in Vite.
+
+Use the same database, issuer, audience, public key endpoint and connection
+bindings as the host API. Make the authorized workspace metadata available
+read-only at the same relative path under `/authoring`. Keep the private dataset
+volume separate. For coordinated restarts, set `DVT_DEV_LOCAL_DATA_CONTAINER` to the name
+of a dedicated, provisioned container before running `scripts/run-dev-stack.cjs`.
+This option also sets the web flag. Docker must publish only
+`127.0.0.1:3102:3000`. Use `http://host.docker.internal:<port>/.well-known/jwks.json`
+and `host.docker.internal:<other-port>` for local OIDC and Temporal. Choose two
+distinct, available unprivileged ports. The launcher binds those services on
+loopback and restarts that container to discard cached session keys. The volume
+and permissions stay intact. The operator owns container shutdown. Without the
+option, startup uses dynamic ports and does not call Docker for LOCAL.
+Grant `workspace:local-data:view` and, for acquisition, `workspace:local-data:capture`
+at the intended environment only. The web option grants no permissions.
+Verify the catalogue, a sample capture and a read of that exact generation.
+An unconfigured server returns 404 for the catalogue and missing access returns 403.
 
 ## Health checks
 

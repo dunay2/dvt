@@ -7,7 +7,7 @@ import { SqlWorksheetMetrics } from './SqlWorksheetMetrics';
 import { SqlWorksheetResults } from './SqlWorksheetResults';
 import type { SqlWorksheetPanel } from './sqlWorksheet.types';
 import type { SqlWorksheetCopy } from './sqlWorksheetCopy';
-import type { SqlWorksheetState } from './sqlWorksheetState';
+import { hasStaleExecution, type SqlWorksheetState } from './sqlWorksheetState';
 import type { useSqlWorksheet } from './useSqlWorksheet';
 import styles from './SqlWorksheetOutput.module.css';
 
@@ -25,52 +25,42 @@ export type SqlWorksheetOutputProps = Readonly<{
   copy: SqlWorksheetCopy;
   locale: string;
   inlineExecutionError?: boolean;
+  showHistoryDetails?: boolean;
 }>;
 
-function hasStaleExecution({
-  execution,
-  sql,
-  connectionId,
-  limit,
-}: SqlWorksheetOutputProps['state']): boolean {
-  if (execution == null) return false;
-  return [
-    execution.sql !== sql,
-    execution.connectionRef.connectionId !== connectionId,
-    execution.limit !== limit,
-  ].some(Boolean);
-}
+export type ResultProps = Pick<SqlWorksheetOutputProps, 'state' | 'copy' | 'inlineExecutionError'> &
+  Readonly<{ executionDetails?: ReactNode }>;
 
-export function SqlWorksheetOutputContent({
+export function SqlWorksheetResultContent({
   state,
-  history,
-  canViewHistory,
-  onRestore,
-  panel,
   copy,
-  locale,
   inlineExecutionError,
   executionDetails,
-}: SqlWorksheetOutputProps & Readonly<{ executionDetails?: ReactNode }>): JSX.Element {
-  const busy = state.pending != null;
-  if (panel === 'results') {
-    return (
-      <SqlWorksheetResults
-        execution={state.execution}
-        result={state.result}
-        busy={busy}
-        stale={hasStaleExecution(state)}
-        failure={state.failure}
-        copy={copy}
-        inlineExecutionError={inlineExecutionError}
-        executionDetails={executionDetails}
-      />
-    );
-  }
+}: ResultProps): JSX.Element {
+  return (
+    <SqlWorksheetResults
+      execution={state.execution}
+      result={state.result}
+      busy={state.pending != null}
+      stale={hasStaleExecution(state)}
+      failure={state.failure}
+      copy={copy}
+      inlineExecutionError={inlineExecutionError}
+      executionDetails={executionDetails}
+    />
+  );
+}
+
+export function SqlWorksheetOutputContent(
+  props: SqlWorksheetOutputProps & Readonly<{ executionDetails?: ReactNode }>
+): JSX.Element {
+  const { state, history, canViewHistory, onRestore, panel, copy, locale, showHistoryDetails } =
+    props;
+  if (panel === 'results') return <SqlWorksheetResultContent {...props} />;
   const historyProps = {
     loading: history.isFetching,
     error: history.isError,
-    busy,
+    busy: state.pending != null,
     canView: canViewHistory,
     onRestore,
     copy,
@@ -86,6 +76,7 @@ export function SqlWorksheetOutputContent({
       executions={history.data?.pages.flatMap((page) => page.executions) ?? []}
       hasMore={history.hasNextPage}
       onMore={() => void history.fetchNextPage()}
+      showDetails={showHistoryDetails}
       {...historyProps}
     />
   );

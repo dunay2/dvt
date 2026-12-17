@@ -5,7 +5,8 @@
  * @consequence Inspection cannot enter the guarded placement command.
  * @version 1.0.0
  */
-import { useEffect, useMemo, useRef, type ReactNode, type DragEvent } from 'react';
+import { useImportedSourceFocus } from './useImportedSourceFocus';
+import { useMemo, useRef, type ReactNode, type DragEvent } from 'react';
 import { useApplicationLanguageStore } from '../../../stores/applicationLanguageStore';
 import type { CanonicalNode } from '../../../types/canonical';
 import { workspaceNodeDefinitionId } from '@dvt/contracts';
@@ -42,7 +43,6 @@ type CanvasGraphExplorerProps = Readonly<{
   sqlReferenceScopeKey?: string;
   onImport?: () => void;
   onManageConnections?: () => void;
-  onAddModel?: (opener: HTMLButtonElement) => void;
   onRemoveEmptyModel?: (id: string) => void;
   children: ReactNode;
   workspaceTask?: ReactNode;
@@ -63,7 +63,6 @@ export function CanvasGraphExplorer({
   sqlReferenceScopeKey,
   onImport,
   onManageConnections,
-  onAddModel,
   onRemoveEmptyModel,
   catalogue,
   sourceCatalogueCanvasId,
@@ -114,18 +113,11 @@ export function CanvasGraphExplorer({
     modelCompositionScope,
     sqlReferenceScopeKey,
   });
-  useEffect(
-    function revealImportedSource() {
-      if (importedSourceIds.length === 0) return;
-      const registered = catalogue?.some((node) => importedSourceIds.includes(node.id));
-      if (!registered) return;
-      revealCanvasImportedSource(rootRef.current, importedSourceIds[0], onImportFocusComplete);
-    },
-    [catalogue, importedSourceIds, onImportFocusComplete]
-  );
+  useImportedSourceFocus(rootRef, catalogue, importedSourceIds, onImportFocusComplete);
   return (
     <CanvasExplorer
       rootRef={rootRef}
+      explorerScope={catalogueScopeKey}
       heading={{ label: copy.explorerTitle, contextLabel: copy.project }}
       workspaceTask={workspaceTask}
       projectFiles={projectFiles}
@@ -134,7 +126,6 @@ export function CanvasGraphExplorer({
         projectFiles,
         items,
         presentation: cataloguePresentation,
-        onAddModel,
         onRemoveEmptyModel,
         onImport,
         connections,
@@ -271,7 +262,6 @@ function buildCanvasGraphExplorerElements({
       <CanvasExplorerList
         items={input.items}
         presentation={input.presentation}
-        onAddModel={input.onAddModel}
         onRemoveEmptyModel={input.onRemoveEmptyModel}
         onImport={input.onImport}
         connections={input.connections}
@@ -280,16 +270,4 @@ function buildCanvasGraphExplorerElements({
       />
     </div>
   );
-}
-
-function revealCanvasImportedSource(
-  root: HTMLDivElement | null,
-  firstImportedId: string | undefined,
-  onComplete: (() => void) | undefined
-): void {
-  const first = Array.from(root?.querySelectorAll<HTMLElement>('[data-element-id]') ?? []).find(
-    (element) => element.dataset.elementId === firstImportedId
-  );
-  first?.scrollIntoView?.({ block: 'nearest' });
-  onComplete?.();
 }

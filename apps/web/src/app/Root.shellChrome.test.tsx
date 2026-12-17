@@ -108,7 +108,9 @@ describe('RootShell chrome', () => {
       const rail = mounted.container.querySelector('[data-slot="left-navigation-rail"]');
       const frame = mounted.container.querySelector('[data-slot="app-shell-frame"]');
       const nav = rail?.querySelector('[data-slot="left-navigation-nav"]');
-      const admin = nav?.querySelector<HTMLAnchorElement>(
+      const more = nav!.querySelector<HTMLButtonElement>('[data-slot="shell-more-navigation"]')!;
+      await act(async () => fireEvent.click(more));
+      const admin = document.querySelector<HTMLAnchorElement>(
         '[data-slot="left-navigation-link"][href="/admin"]'
       );
       const runs = nav?.querySelector<HTMLAnchorElement>(
@@ -142,13 +144,20 @@ describe('RootShell chrome', () => {
       const links = [...rail!.querySelectorAll<HTMLElement>('[data-slot="left-navigation-link"]')];
       expect(links.map((link) => link.getAttribute('href'))).toEqual([
         '/canvas',
-        '/templates',
         '/runs',
-        '/plugins',
-        '/admin',
+        '/local-data',
         '/projects',
       ]);
       expect(links[0]?.getAttribute('aria-current')).toBe('page');
+      await act(async () =>
+        fireEvent.click(rail!.querySelector('[data-slot="shell-more-navigation"]')!)
+      );
+      const extra = document.querySelectorAll('[data-slot="shell-more-destinations"] a');
+      expect(Array.from(extra, (a) => a.getAttribute('href'))).toEqual([
+        '/templates',
+        '/plugins',
+        '/admin',
+      ]);
       expect(mounted.container.querySelector('[data-slot="shell-app-menu-trigger"]')).toBeNull();
       expect(rail!.querySelector('[data-slot="shell-about-command"]')).not.toBeNull();
     } finally {
@@ -315,6 +324,8 @@ describe('RootShell chrome', () => {
       const problems = mounted.container.querySelector<HTMLButtonElement>(
         '#shell-operational-problems'
       )!;
+      expect(problems.closest('[data-slot="shell-operational-bar"]')).not.toBeNull();
+      expect(problems.closest('[data-slot="left-navigation-rail"]')).toBeNull();
       expect(problems.getAttribute('aria-label')).toBe('Problems (1)');
       await act(async () => fireEvent.click(problems));
       const workspace = '[data-slot="shell-operational-workspace"]';

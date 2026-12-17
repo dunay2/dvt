@@ -9,6 +9,7 @@ import type {
   EventEnvelope,
   Provider,
   MaterializationEvidence,
+  PlanPreviewSummary,
   ProviderRunStatusView,
   TransformationExecutor,
   CancelRunCommand,
@@ -135,6 +136,7 @@ export type RunControlActionAvailabilityDto = RunControlActionAvailability;
 export type RunControlAvailabilityDto = RunControlAvailability;
 
 export type GetRunStatusResult = RunOperationalTruthDto & {
+  readonly planSummary?: PlanPreviewSummary;
   readonly modelSelection?: RunModelSelection;
   readonly enriched: boolean;
   readonly providerView?: ProviderRunStatusView;

@@ -11,11 +11,12 @@ import {
   type ExecutionPlan,
   type PlanPreviewProvenance,
   type PlanPreviewRejectedOutcome,
-  type PlanRecord,
+  type PlanPreviewSummary,
   type PlanRef,
   type PreviewProfile,
 } from '@dvt/contracts';
 
+import { projectDvtPostgresPlanSummary } from '../../application/services/postgres/projectDvtPostgresPlanSummary.js';
 import type { PreviewPlanUseCaseResult } from '../../application/services/PreviewPlanUseCase.js';
 
 import {
@@ -39,6 +40,7 @@ export type PreviewRouteResponse = {
     warnings: string[];
   };
   provenance?: PlanPreviewProvenance;
+  planSummary?: PlanPreviewSummary;
 };
 
 export type PreviewPlanRouteResultResponse =
@@ -69,13 +71,7 @@ export function mapPreviewPlanUseCaseResult(
 
   return {
     kind: 'accepted',
-    payload: buildPreviewResponse(
-      result.plan,
-      result.planRef,
-      result.planRecord,
-      parsedRequest.contractRequest.provenance,
-      parsedRequest.previewProfile
-    ),
+    payload: buildPreviewResponse(result, parsedRequest),
   };
 }
 
@@ -96,11 +92,8 @@ function buildRejectedOutcome(
   }
 
   const { validation: _acceptedValidation, ...preview } = buildPreviewResponse(
-    result.plan,
-    result.planRef,
-    result.planRecord,
-    parsedRequest.contractRequest.provenance,
-    parsedRequest.previewProfile
+    result,
+    parsedRequest
   );
   return {
     contractVersion: PLAN_PREVIEW_REJECTED_OUTCOME_CONTRACT_VERSION,
@@ -118,16 +111,18 @@ export function mapPreviewPlanInternalError(): HttpResponseModel {
 }
 
 function buildPreviewResponse(
-  plan: ExecutionPlan,
-  planRef: PlanRef,
-  planRecord: PlanRecord,
-  provenance: PlanPreviewProvenance | undefined,
-  previewProfile: PreviewProfile
+  result: Exclude<PreviewPlanUseCaseResult, { kind: 'selection-rejected' }>,
+  request: ParsedPreviewPlanRequest
 ): PreviewRouteResponse {
+  const { plan, planRef, planRecord } = result;
+  const { previewProfile, contractRequest } = request;
+  const { provenance } = contractRequest;
+  const planSummary = result.kind === 'accepted' ? projectDvtPostgresPlanSummary(plan) : undefined;
   return {
     previewProfile,
     plan,
     planRef,
+    ...(planSummary === undefined ? {} : { planSummary }),
     persisted: {
       planRecordId: planRecord.planId,
       canonicalPlanSha256: planRecord.canonicalHash,

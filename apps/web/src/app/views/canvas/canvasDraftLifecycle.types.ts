@@ -110,16 +110,11 @@ export type CanvasCreateCanvasDocumentCommandDto = {
   invalidateInFlightSaveAttempt: () => void;
 };
 
-export type CanvasProjectCanvasLifecycleCommandDto = {
-  currentDraftPayload: WorkspaceGraphAuthoringDraft;
-  draftRepository: CanvasDraftRepository;
-  graphDraftQuery: GraphDraftQueryState;
-  draftQueryCache: CanvasDraftQueryCache;
-  canPersistGraphDraft: boolean;
-  setDraftSession: Dispatch<SetStateAction<CanvasDraftSession>>;
-  setDraftSaveStatus: Dispatch<SetStateAction<DraftSaveStatus>>;
-  lastSavedSignatureRef: { current: string | null };
-  invalidateInFlightSaveAttempt: () => void;
+export type CanvasProjectCanvasLifecycleCommandDto = Omit<
+  CanvasCreateCanvasDocumentCommandDto,
+  'command'
+> & {
+  restoreLayout: (positions: CanvasNodePositions) => void;
 };
 
 export type CanvasImportProjectSnapshotCommandDto = {

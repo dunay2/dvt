@@ -3,25 +3,45 @@ import { ExecuteWorkspaceSqlRequestSchema, buildRelationalSourceObjectId } from 
 
 import { revealOperationalDrawer } from '../../support/canvasExecutionSelection';
 import { stubDbtModelPublication } from '../../support/dbtModelComposition';
-import { getE2eApiCalls, waitForE2eApiCall } from '../../support/e2eApiStub';
+import {
+  getE2eApiCalls,
+  installE2eApiFetchStub,
+  stubE2eJsonApi,
+  waitForE2eApiCall,
+} from '../../support/e2eApiStub';
 import { registerLiteralModelConversionJourney } from '../../support/literalModelConversion';
 import { pressNativeKey, replaceNativeEditorText } from '../../support/nativeKeyboard';
 import {
   bareRelation,
+  unqualifiedOrders,
   connection,
+  earlierExecutionId,
+  editWarehouseConnection,
   executionId,
   executionPath,
   locator,
   objectPath,
   prepareWorksheet,
 } from '../../support/sqlWorksheetScenario';
-import { visitWithE2eWorkspaceSession } from '../../support/workspaceSession';
+import {
+  E2E_PROJECT_WORKSPACE,
+  visitWithE2eWorkspaceSession,
+} from '../../support/workspaceSession';
 
-const editor = '[data-slot="sql-worksheet-editor"] .monaco-editor';
+const editor = '[data-slot="sql-worksheet-editor"] .monaco-editor:visible';
 const runQueryButton = 'button[aria-label="Run query"]';
 const nativeModelRow = '[data-element-id="dvt-transform-1"]';
 const draftPath = '/workspace/graph/draft';
 const connectionSelect = '[data-slot="sql-worksheet-connection"] select';
+
+function stubSqlProjectCatalog(): void {
+  const { tenantId, projectId, environmentId, projectName } = E2E_PROJECT_WORKSPACE;
+  stubE2eJsonApi('GET', '/projects', {
+    tenants: [{ tenantId, canCreateProject: true }],
+    projects: [{ tenantId, projectId, name: projectName, environmentIds: [environmentId] }],
+    integrityFindings: [],
+  });
+}
 function visitWorksheet(path = '/sql', language: 'en' | 'es' = 'en'): void {
   cy.viewport(1280, 800);
   visitWithE2eWorkspaceSession(path, {
@@ -34,9 +54,96 @@ function visitWorksheet(path = '/sql', language: 'en' | 'es' = 'en'): void {
   });
 }
 
+const workbenchDivider = '[data-panel-resize-handle-id="workbench-divider"]';
+function dragWorkbenchDivider(percentage: number): void {
+  cy.window().then((window) => {
+    const handle = window.document.querySelector<HTMLElement>(workbenchDivider)!;
+    const rect = handle.getBoundingClientRect();
+    const group = handle.parentElement!.getBoundingClientRect();
+    const end = group.left + (group.width * percentage) / 100;
+    function pointer(
+      target: EventTarget,
+      type: 'pointerdown' | 'pointermove' | 'pointerup',
+      clientX: number,
+      buttons: number
+    ): void {
+      target.dispatchEvent(
+        new window.PointerEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          pointerId: 1,
+          pointerType: 'mouse',
+          isPrimary: true,
+          clientX,
+          clientY: rect.top + rect.height / 2,
+          button: 0,
+          buttons,
+        })
+      );
+    }
+    pointer(handle, 'pointerdown', rect.left + rect.width / 2, 1);
+    cy.get(workbenchDivider).should('have.attr', 'data-resize-handle-state', 'drag');
+    cy.then(() => pointer(window.document.body, 'pointermove', end, 1));
+    cy.get(workbenchDivider).should(($el) =>
+      expect($el[0]!.getBoundingClientRect().x).to.be.closeTo(end, 5)
+    );
+    cy.then(() => pointer(window, 'pointerup', end, 0));
+  });
+}
+
+function expectCardsInFrame(): void {
+  cy.get('[data-document="canvas"] .react-flow__renderer:visible')
+    .first()
+    .should(($frame) => {
+      const bounds = $frame[0]!.getBoundingClientRect();
+      const nodes = $frame.find('.react-flow__node');
+      expect(nodes.length).to.be.greaterThan(1);
+      nodes.each((_, node) => {
+        const rect = node.getBoundingClientRect();
+        expect(rect.left).to.be.at.least(bounds.left);
+        expect(rect.right).to.be.at.most(bounds.right);
+      });
+    });
+}
+
+function checkComparisonWidths(): void {
+  const left = '[data-document="canvas"]';
+  cy.viewport(1642, 800);
+  cy.get('[data-slot="canvas-explorer-panel"]:visible').should('have.length', 1);
+  cy.get('[data-slot="canvas-explorer-panel"]:visible').should(($panel) => {
+    const rect = $panel[0]!.getBoundingClientRect();
+    expect(rect.left).to.be.lessThan(100);
+    expect(rect.width).to.be.at.least(220);
+  });
+  expectCardsInFrame();
+  cy.screenshot('workbench-comparison', { capture: 'viewport' });
+  cy.viewport(860, 644);
+  cy.get(left).should('not.be.visible');
+}
+
+function newWorksheet(): void {
+  const bar = '[data-slot="workbench-document-strip"]';
+  cy.get(bar + ' button[aria-label="New worksheet"]').should('not.exist');
+  cy.get(bar + ' button[aria-label="New"]')
+    .should('have.length', 1)
+    .click();
+  cy.get('[data-slot="document-choices"] button').should(($items) => {
+    expect($items.toArray().map((item) => item.textContent)).to.deep.equal([
+      'Canvas',
+      'Model',
+      'SQL',
+    ]);
+  });
+  cy.contains('[data-slot="document-choices"] button', /^SQL$/).click();
+}
+
 function typeSql(sql: string): void {
   cy.get(`${editor} .view-lines`).click(350, 9);
   cy.get(`${editor} textarea.inputarea`).should('be.focused');
+  insertNativeSql(sql);
+}
+
+function insertNativeSql(sql: string): void {
   cy.then(() =>
     Cypress.automation('remote:debugger:protocol', {
       command: 'Input.insertText',
@@ -78,19 +185,20 @@ function dragReference(source: string): void {
   });
 }
 
-function expectHighlightedOutputTab(panel: string, label: string): void {
-  cy.get(panel)
-    .contains('button[aria-pressed="true"]', label)
+function openWorksheetTab(label: 'History' | 'Metrics'): void {
+  if (label === 'History' || label === 'Metrics') cy.get(`button[aria-label="${label}"]`).click();
+  cy.contains('[role="tab"]', new RegExp(`^${label}$`))
+    .click()
+    .should('have.attr', 'aria-selected', 'true')
     .invoke('css', 'background-color')
     .should('not.equal', 'rgba(0, 0, 0, 0)');
 }
 
 function viewExecutionMetrics(): void {
-  cy.get('[data-slot="sql-worksheet-output"]')
-    .contains('button', /^Metrics$/)
-    .click();
+  openWorksheetTab('Metrics');
   const panel = '[data-slot="sql-worksheet-output"][data-panel="metrics"]';
-  expectHighlightedOutputTab(panel, 'Metrics');
+  cy.get(editor).should('not.exist');
+  cy.get('[role="dialog"][aria-label="Execution details"]').should('not.exist');
   cy.get(panel).find('dl').should('contain.text', 'Median duration (completed)125 ms');
   cy.get(panel)
     .find('ol')
@@ -131,13 +239,10 @@ function expectVisibleHistoryFacts(panel: string): void {
     });
 }
 
-function recoverHistory(original: HTMLElement): void {
-  viewExecutionMetrics();
-  cy.get('[data-slot="sql-worksheet-output"]')
-    .contains('button', /^History$/)
-    .click();
+function inspectHistory(): void {
+  openWorksheetTab('History');
   const panel = '[data-slot="sql-worksheet-output"][data-panel="history"]';
-  expectHighlightedOutputTab(panel, 'History');
+  cy.get(editor).should('not.exist');
   cy.get(panel).find('ol').should('contain.text', '"raw"."orders"');
   expectVisibleHistoryFacts(panel);
   cy.get(panel).find('li').last().should('contain.text', 'Run by earlier-principal');
@@ -149,14 +254,12 @@ function recoverHistory(original: HTMLElement): void {
   });
   cy.get(panel).should(($panel) => {
     const output = $panel[0]!;
-    const tab = output.querySelector('button[aria-pressed="true"]')!;
     const view = output.ownerDocument.defaultView!;
     const [first, second] = output.querySelectorAll('li');
-    expect(view.getComputedStyle(tab).fontSize).to.equal('11px');
     expect(view.getComputedStyle(first!.querySelector('pre')!).fontSize).to.equal('10px');
     expect(view.getComputedStyle(first!).backgroundImage).to.equal('none');
     expect(view.getComputedStyle(second!).backgroundImage).to.include('linear-gradient');
-    expect(output.getBoundingClientRect().height).to.be.lessThan(160);
+    expect(output.getBoundingClientRect().height).to.be.greaterThan(400);
     expect(first!.getBoundingClientRect().height).to.be.lessThan(60);
   });
   cy.get(panel).screenshot('compact-sql-history');
@@ -167,12 +270,14 @@ function recoverHistory(original: HTMLElement): void {
       expect(getE2eApiCalls(executionPath, 'GET')).to.have.length(historyReads + 1);
     });
   });
+}
+
+function openHistoryExecution(): void {
+  const panel = '[data-slot="sql-worksheet-output"][data-panel="history"]';
+  cy.get(panel).contains('button', 'Open SQL in a new tab').should('be.visible');
   cy.get(panel).contains('pre span', '/* History note */').dblclick();
   waitForE2eApiCall(`${executionPath}/${executionId}`, 'GET');
-  expectHighlightedOutputTab('[data-slot="sql-worksheet-output"][data-panel="results"]', 'Results');
-  cy.get(editor).should(($current) => {
-    expect($current[0]).to.equal(original);
-  });
+  cy.contains('[role="tab"][aria-selected="true"]', 'Recovered SQL 1').should('be.visible');
   assertEditorContains('/* History note */ SELECT * FROM "raw"."orders"');
   const receipt = 'button[aria-label="Restored query. Execution details"]';
   cy.get('[data-slot="sql-worksheet-output"][data-fit="true"]')
@@ -193,10 +298,60 @@ function recoverHistory(original: HTMLElement): void {
   });
 }
 
+function reopenExecutionFromMetrics(): void {
+  openWorksheetTab('Metrics');
+  cy.get('[data-panel="metrics"]').contains('li code', '"raw"."orders"').dblclick();
+  cy.contains('[role="tab"][aria-selected="true"]', 'Recovered SQL 1').should('be.visible');
+  cy.get('[data-slot="workbench-document-strip"]')
+    .find('[role="tab"][aria-selected="true"]')
+    .should('have.length', 1);
+  cy.then(() => {
+    expect(getE2eApiCalls(`${executionPath}/${executionId}`, 'GET')).to.have.length(1);
+  });
+}
+
+function rejectUnavailableExecution(): void {
+  const missing = `${executionPath}/${earlierExecutionId}`;
+  cy.then(() => stubE2eJsonApi('GET', missing, {}, { statusCode: 404 }));
+  openWorksheetTab('History');
+  cy.get('[data-panel="history"]')
+    .contains('li', 'SELECT 7 AS order_id')
+    .contains('button', 'Open SQL in a new tab')
+    .click();
+  cy.contains('[role="alert"]', 'The execution could not be opened.')
+    .contains('button', 'Retry')
+    .click();
+  cy.wrap(null).should(() => {
+    expect(getE2eApiCalls(missing, 'GET')).to.have.length(2);
+  });
+  cy.get('button[aria-label="Close SQL tab · Recovered SQL 2"]').click();
+  cy.contains('[role="tab"][aria-selected="true"]', 'SQL editor').should('be.focused');
+}
+
+function recoverHistory(original: HTMLElement): void {
+  cy.get(`${editor} textarea.inputarea`).focus();
+  pressNativeKey('Home');
+  insertNativeSql('/* Draft only */ ');
+  assertEditorContains('/* Draft only */ /* History note */');
+  cy.get('button[aria-label="Execution details"]:visible').click();
+  cy.get('[role="dialog"][aria-label="Execution details"]').should('be.visible');
+  viewExecutionMetrics();
+  inspectHistory();
+  openHistoryExecution();
+  reopenExecutionFromMetrics();
+  rejectUnavailableExecution();
+  cy.get(editor).should(($current) => expect($current[0]).to.equal(original));
+  assertEditorContains('/* Draft only */ /* History note */');
+  cy.get(`${editor} textarea.inputarea`).focus();
+  insertNativeSql('/* Same cursor */ ');
+  assertEditorContains('/* Draft only */ /* Same cursor */ /* History note */');
+  cy.get('[data-slot="sql-worksheet-results"]:visible').should('contain.text', '7');
+}
+
 function recoverFile(original: HTMLElement): void {
-  cy.get('button[aria-label="SQL files and Git"]').click();
+  cy.get('button[aria-label="SQL files and Git"]:visible').click();
   cy.get('[role="dialog"]').within(() => {
-    cy.contains('label', 'Saved queries').find('select').select('operations/recovered.sql');
+    cy.contains('label', 'Server files').find('select').select('operations/recovered.sql');
     cy.contains('button', 'Replace editor text').click();
     cy.get('[data-slot="code-file-version-history"]').should('be.visible');
   });
@@ -228,14 +383,16 @@ function verifyNarrowWorksheet(): void {
     const toolbar = $toolbar[0]!;
     expect(toolbar.scrollWidth).to.be.at.most(toolbar.clientWidth);
   });
-  cy.get('button[aria-label="Execution history"]').should('be.visible');
+  cy.get('button[aria-label="History"]').should('be.visible');
   cy.screenshot('sql-worksheet-narrow', { capture: 'viewport' });
   cy.viewport(1280, 800);
 }
 
 function verifyExplorerFocus(): void {
   const toggle = '#sql-worksheet-explorer-toggle';
-  cy.get('[data-slot="canvas-explorer-panel"] button[aria-label="Close explorer"]').focus();
+  cy.get(
+    '[data-slot="sql-worksheet"] [data-slot="canvas-explorer-panel"] button[aria-label="Close explorer"]'
+  ).focus();
   cy.press(Cypress.Keyboard.Keys.SPACE);
   cy.get(toggle).should('be.focused').and('have.attr', 'aria-expanded', 'false');
   cy.press(Cypress.Keyboard.Keys.SPACE);
@@ -295,7 +452,266 @@ function inspectCanvasSqlExecution(sql: string): void {
 
 describe('independent SQL worksheet', () => {
   beforeEach(() => prepareWorksheet());
+
+  it('keeps one keyboard-accessible creation menu on the document strip', () => {
+    visitWorksheet('/sql', 'es');
+    cy.get('[data-slot="sql-worksheet-editor"]').should('be.visible');
+    const plus = '[data-slot="workbench-document-strip"] button[aria-label="Nuevo"]';
+    cy.get(plus).should('have.length', 1).focus().should('be.focused');
+    pressNativeKey('Enter');
+    cy.get('[data-slot="document-choices"] button').should(($items) => {
+      expect($items.toArray().map((item) => item.textContent)).to.deep.equal([
+        'Canvas',
+        'Modelo',
+        'SQL',
+      ]);
+    });
+    cy.screenshot('single-document-menu', { capture: 'viewport' });
+    pressNativeKey('Escape');
+    cy.get(plus).should('be.focused');
+    cy.location('pathname').should('equal', '/sql');
+  });
+
   registerLiteralModelConversionJourney();
+
+  it('browses project activity without replacing the editor, results or route', () => {
+    stubE2eJsonApi('GET', '/runs', {
+      items: [
+        {
+          runId: 'orders-42',
+          status: 'COMPLETED',
+          startedAt: '2026-12-10T09:30:00Z',
+          durationMs: 125,
+          environmentId: E2E_PROJECT_WORKSPACE.environmentId,
+        },
+        { runId: 'other-environment', status: 'FAILED', environmentId: 'other' },
+      ],
+    });
+    visitWorksheet();
+    cy.get(connectionSelect).select(connection.id);
+    const sql = 'SELECT 7 AS order_id';
+    typeSql(sql);
+    cy.get(runQueryButton).click();
+    assertReturnedRows();
+    cy.get(editor).as('originalEditor', { type: 'static' });
+    cy.get(`${editor} textarea.inputarea`).focus();
+    pressNativeKey('Home');
+    pressNativeKey('End', { shift: true });
+    cy.then(() => {
+      expect(getE2eApiCalls('/runs', 'GET')).to.have.length(0);
+    });
+    const panel = '[data-slot="canvas-explorer-panel"]';
+    const choose = (name: string): void => {
+      cy.get(`${panel} button[aria-label="${name}"]`).click();
+    };
+    const runsControl = `${panel} button[aria-label="Runs"]`;
+    cy.get(runsControl).focus();
+    cy.press(Cypress.Keyboard.Keys.SPACE);
+    cy.get(runsControl).should('be.focused').and('have.attr', 'aria-pressed', 'true');
+    cy.contains(`${panel} summary`, 'orders-42').click();
+    cy.get(panel).should('contain.text', '125 ms').and('not.contain.text', 'other-environment');
+    cy.get(panel).should(($panel) => {
+      const filter = $panel[0]!.querySelector('[aria-label="Filter runs"]');
+      expect(
+        filter!.getBoundingClientRect().top - $panel[0]!.getBoundingClientRect().top
+      ).to.be.within(0, 135);
+    });
+    cy.screenshot('explorer-runs-sql', { capture: 'viewport' });
+    choose('Files and Git');
+    cy.contains(`${panel} summary`, 'operations/recovered.sql').click();
+    cy.get(panel).should('contain.text', 'No revisions yet.');
+    choose('Explore connections');
+    choose('Details: SQL proof warehouse');
+    cy.get(panel).should('contain.text', 'dvt');
+    choose('Configure connections');
+    cy.get('[role="dialog"]:visible').should('contain.text', connection.name);
+    cy.press(Cypress.Keyboard.Keys.ESC);
+    cy.get('[role="dialog"]:visible').should('not.exist');
+    choose('Explore models and sources');
+    cy.get('@originalEditor').should('be.visible');
+    assertEditorContains(sql);
+    assertReturnedRows();
+    cy.get(`${editor} textarea.inputarea`).focus();
+    insertNativeSql('SELECT 8');
+    cy.get(`${editor} .view-lines`).should(($lines) => {
+      expect($lines.text().replaceAll('\u00a0', ' ')).to.equal('SELECT 8');
+    });
+    cy.location('pathname').should('equal', '/sql');
+    cy.then(() => {
+      expect(getE2eApiCalls(executionPath, 'POST')).to.have.length(1);
+      expect(getE2eApiCalls('/runs', 'GET')).to.have.length(1);
+    });
+  });
+
+  it('retains the selected query and its rows across Canvas and restores only split geometry', () => {
+    stubSqlProjectCatalog();
+    stubE2eJsonApi('GET', '/runs', { items: [] });
+    visitWorksheet();
+    cy.get(connectionSelect).select(connection.id);
+    const sql = 'SELECT 7 AS order_id';
+    typeSql(sql);
+    cy.get(runQueryButton).click();
+    assertReturnedRows();
+    cy.get(editor).as('retainedWorksheet', { type: 'static' });
+    cy.get(`${editor} textarea.inputarea`).focus();
+    pressNativeKey('Home');
+    pressNativeKey('End', { shift: true });
+    cy.get('#shell-canvas-navigation').click();
+    cy.get('[data-testid="canvas-viewport"]').should('be.visible');
+    cy.contains('[data-slot="workbench-document-strip"] [role="tab"]', 'SQL editor').focus();
+    cy.press(Cypress.Keyboard.Keys.ENTER);
+    cy.location('pathname').should('equal', '/sql');
+    cy.get('@retainedWorksheet').should('be.visible');
+    assertReturnedRows();
+    assertEditorContains(sql);
+    cy.get(`${editor} textarea.inputarea`).focus();
+    insertNativeSql('SELECT 8');
+    cy.get(`${editor} .view-lines`).should(($lines) =>
+      expect($lines.text().replaceAll('\u00a0', ' ')).to.equal('SELECT 8')
+    );
+    const compare = '[data-slot="workbench-compare"]';
+    const left = '[data-document="canvas"]';
+    cy.get('[data-slot="canvas-explorer-panel"]:visible button[aria-label="Runs"]').click();
+    const filter = '[aria-label="Filter runs"]:visible';
+    cy.get(filter).type('orders-42');
+    cy.get(compare).click();
+    cy.get(left)
+      .should('be.visible')
+      .invoke('width')
+      .then((width) => {
+        cy.get(workbenchDivider).focus();
+        cy.press(Cypress.Keyboard.Keys.RIGHT);
+        cy.get(left).invoke('width').should('be.greaterThan', width);
+      });
+    dragWorkbenchDivider(42);
+    checkComparisonWidths();
+    cy.viewport(1280, 800);
+    expectCardsInFrame();
+    cy.get(filter).should('have.value', 'orders-42');
+    assertReturnedRows();
+    cy.get(left).should('be.visible');
+    cy.window().should((win) => {
+      const key = Object.keys(win.localStorage).find((item) =>
+        item.startsWith('raven.workbench.layout.')
+      );
+      const layout = JSON.parse(win.localStorage.getItem(key!)!);
+      expect(layout).to.have.keys(['split', 'left']);
+      expect(layout.split).to.equal(true);
+      expect(layout.left).to.be.lessThan(50);
+    });
+    cy.get(left)
+      .invoke('width')
+      .then((width) => {
+        cy.on('window:before:load', installE2eApiFetchStub);
+        cy.reload();
+        cy.get(left).should('be.visible').invoke('width').should('be.closeTo', width, 2);
+      });
+    cy.get(compare).click();
+    cy.get(left).should('not.be.visible');
+    cy.then(() => {
+      expect(getE2eApiCalls(executionPath, 'POST')).to.have.length(1);
+    });
+  });
+
+  it('keeps unsent secondary SQL and its selection across local data, runs and Canvas', () => {
+    stubE2eJsonApi('GET', '/workspace/local-data/datasets', []);
+    stubE2eJsonApi('GET', '/runs', { items: [] });
+    visitWorksheet();
+    newWorksheet();
+    cy.get(connectionSelect + ':visible').select(connection.id);
+    typeSql('SELECT 131213 AS borrador_qa');
+    pressNativeKey('Home');
+    pressNativeKey('End', { shift: true });
+    const rail = '[data-slot="left-navigation-rail"]';
+    for (const route of ['/local-data', '/runs', '/canvas']) {
+      const target =
+        route === '/canvas' ? '#shell-canvas-navigation' : rail + ' [href="' + route + '"]';
+      cy.get(target).click();
+      cy.location('pathname').should('equal', route);
+      cy.get(rail + ' [href="/sql"]').click();
+      cy.contains('[role="tab"][aria-selected="true"]', 'Query 1').should('be.visible');
+      assertEditorContains('borrador_qa');
+      cy.get(connectionSelect + ':visible').should('have.value', connection.id);
+    }
+    cy.window().then((window) => {
+      window.focus();
+    });
+    cy.get(editor + ' textarea.inputarea')
+      .focus()
+      .should('be.focused');
+    cy.document().should((document) => expect(document.hasFocus()).to.equal(true));
+    insertNativeSql('SELECT 8');
+    cy.get(editor + ' .view-lines').should(($lines) =>
+      expect($lines.text().replaceAll('\u00a0', ' ')).to.equal('SELECT 8')
+    );
+    cy.then(() => expect(getE2eApiCalls(executionPath, 'POST')).to.have.length(0));
+  });
+
+  it('resizes independent SQL documents and reopens the original draft after closing it', () => {
+    visitWorksheet();
+    typeSql('SELECT 42 AS primary_draft');
+    cy.get('button[aria-label="Split SQL editor"]').click();
+    const columns = '[data-slot="sql-worksheet-column"]';
+    const text = '.monaco-editor .view-lines';
+    cy.get(columns).should('have.length', 2);
+    cy.get(columns).last().find(text).click(30, 8);
+    insertNativeSql('SELECT 7 AS split_draft');
+    cy.get(columns).first().find(text).should('contain.text', 'primary_draft');
+    cy.get(columns).last().find(text).should('contain.text', 'split_draft');
+    cy.get(columns)
+      .first()
+      .invoke('width')
+      .then((before) => {
+        cy.get('[data-slot="sql-worksheet-columns"] > [role="separator"]').focus();
+        cy.press(Cypress.Keyboard.Keys.RIGHT);
+        cy.get(columns).first().invoke('width').should('be.greaterThan', before);
+      });
+    cy.get('button[aria-label="Close SQL tab · SQL editor"]').click();
+    cy.contains('[role="tab"][aria-selected="true"]', 'Query 1').should('be.focused');
+    assertEditorContains('split_draft');
+    cy.get('button[aria-label="Close SQL tab · Query 1"]').click();
+    cy.contains('[role="alertdialog"] button', 'Keep editing').click();
+    assertEditorContains('split_draft');
+    cy.get('button[aria-label="Close SQL tab · Query 1"]').click();
+    cy.contains('[role="alertdialog"] button', 'Close worksheet').click();
+    cy.get(editor).should('not.exist');
+    cy.get('button[aria-label="Reopen last closed worksheet"]').click();
+    assertEditorContains('split_draft');
+    newWorksheet();
+    cy.contains('[role="tab"][aria-selected="true"]', 'Query 2').should('be.visible');
+    cy.get('button[aria-label="Open SQL editor"]').click();
+    assertEditorContains('primary_draft');
+  });
+
+  it('qualifies only the failed FROM reference on request and keeps the edit undoable', () => {
+    visitWorksheet('/sql', 'es');
+    cy.get(connectionSelect).select(connection.id);
+    typeSql(unqualifiedOrders);
+    const run = 'button[aria-label="Ejecutar consulta"]';
+    cy.get(run).click();
+    cy.contains('[role="alert"]', 'PostgreSQL no encuentra una tabla o un alias.').should(
+      'be.visible'
+    );
+    const correct = 'Usar "raw"."orders"';
+    cy.contains('button', correct).click();
+    const qualified = 'SELECT orders.order_id FROM "raw"."orders" WHERE 1=1';
+    assertEditorContains(qualified);
+    cy.contains('button', correct).should('not.exist');
+    undoSqlEdit();
+    assertEditorContains(unqualifiedOrders);
+    cy.contains('button', correct).click();
+    cy.then(() => {
+      expect(getE2eApiCalls(executionPath, 'POST')).to.have.length(1);
+    });
+    cy.get(run).click();
+    assertReturnedRows();
+    cy.then(() => {
+      const requests = getE2eApiCalls(executionPath, 'POST');
+      expect(
+        requests.map(({ body }) => ExecuteWorkspaceSqlRequestSchema.parse(body).sql)
+      ).to.deep.equal([unqualifiedOrders, qualified]);
+    });
+  });
 
   it('filters contextual SELECT alternatives and executes only the explicitly submitted query', () => {
     visitWorksheet('/sql', 'es');
@@ -354,6 +770,7 @@ describe('independent SQL worksheet', () => {
 
   it('shows Canvas SQL rows below the editor and preserves an independent laboratory', () => {
     const sql = 'SELECT 7 AS order_id';
+    stubSqlProjectCatalog();
     visitWorksheet('/canvas');
     waitForE2eApiCall(draftPath, 'GET');
     revealOperationalDrawer();
@@ -378,9 +795,57 @@ describe('independent SQL worksheet', () => {
       .and('contain.text', 'The editor accepts one read-only SELECT.');
     cy.get('[data-slot="shell-model-sql-command"]').click();
     cy.location('pathname').should('eq', '/sql');
-    cy.get(`${editor} .view-lines`).should('not.contain.text', sql);
+    cy.get(`${editor} .view-lines`).should('not.contain.text', bareRelation);
     cy.get('[data-slot="bottom-operational-drawer"]').should('not.exist');
+    typeSql('SELECT 9');
+    cy.get('[data-slot="left-navigation-rail"] a[href="/projects"]').click();
+    cy.location('pathname').should('eq', '/projects');
+    cy.go('back');
+    assertEditorContains('SELECT 9');
+    cy.go('back');
+    revealOperationalDrawer();
+    canvasSqlDrawerTab('sql').click();
+    assertEditorContains(bareRelation);
+    cy.get('[data-slot="sql-draft-saved"]').should('be.visible');
+    cy.once('window:confirm', () => false);
+    cy.contains('button', 'Open in SQL worksheet').click();
+    cy.location('pathname').should('eq', '/canvas');
+    cy.contains('button', 'Open in SQL worksheet').click();
+    cy.location('pathname').should('eq', '/sql');
+    assertEditorContains(bareRelation);
   });
+
+  for (const path of ['/sql', '/canvas']) {
+    it(`keeps the active draft while creating a connection in ${path}`, () => {
+      prepareWorksheet([]);
+      visitWorksheet(path);
+      if (path === '/canvas') {
+        waitForE2eApiCall(draftPath, 'GET');
+        revealOperationalDrawer();
+        canvasSqlDrawerTab('sql').click();
+      }
+      const sql = 'SELECT 7 AS order_id';
+      typeSql(sql);
+      cy.get('[data-slot="sql-draft-saved"]').should('be.visible');
+      cy.contains('button', 'Add connection to e2e-env').click();
+      cy.location('pathname').should('eq', path);
+      cy.get('[data-slot="source-import-create-connection-name"]').type(connection.name);
+      cy.get('[data-slot="source-import-create-connection-database"]').type(connection.database);
+      cy.get('[data-slot="source-import-create-connection-credential-ref"]').type(
+        'postgres:local-warehouse'
+      );
+      cy.contains('button', 'Create connection').click();
+      cy.get(connectionSelect).should('have.value', connection.id);
+      cy.get('[role="dialog"]').should('not.exist');
+      const name = editWarehouseConnection();
+      cy.location('pathname').should('eq', path);
+      cy.get(connectionSelect).should('have.value', connection.id);
+      cy.get(`${connectionSelect} option:selected`).should('contain.text', name);
+      assertEditorContains(sql);
+      cy.get(runQueryButton).click();
+      assertReturnedRows();
+    });
+  }
 
   it('clears the Canvas SQL buffer and rows when the active environment changes', () => {
     const sql = 'SELECT 7 AS order_id';
@@ -426,10 +891,18 @@ describe('independent SQL worksheet', () => {
     cy.get(connectionSelect).should('be.focused');
     cy.get('[data-slot="sql-worksheet-connection"]').should('have.attr', 'data-missing', 'false');
     typeSql('/* History note */ SELECT * FROM ');
-    cy.contains('label', 'Schema')
-      .find('select')
-      .select(JSON.stringify(['dvt', 'raw']));
-    dragReference(`[data-object-id="${buildRelationalSourceObjectId(locator)}"]`);
+    const object = `[data-object-id="${buildRelationalSourceObjectId(locator)}"]`;
+    const raw = 'button[aria-expanded]';
+    cy.contains(raw, /^raw\s*\d+$/)
+      .click()
+      .should('have.attr', 'aria-expanded', 'true');
+    cy.get(object).should('be.visible');
+    cy.contains(raw, /^raw\s*\d+$/)
+      .click()
+      .should('have.attr', 'aria-expanded', 'false');
+    cy.get(object).should('not.exist');
+    cy.contains(raw, /^raw\s*\d+$/).click();
+    dragReference(object);
     cy.get(`${editor} .view-lines`).should('contain.text', '"raw"."orders"');
     cy.get(runQueryButton).click();
     waitForE2eApiCall(executionPath, 'POST');

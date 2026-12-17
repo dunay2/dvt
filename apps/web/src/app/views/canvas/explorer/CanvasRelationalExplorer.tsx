@@ -9,13 +9,16 @@ import { useState, type ReactNode } from 'react';
 import type { useCanvasRelationalTreeWorkbenchModel } from '../useCanvasRelationalTreeWorkbenchModel';
 import type { CanvasRelationalTreeWorkbenchCopy } from '../canvasRelationalTreeWorkbench.types';
 import { CanvasRelationalTreeSourceCatalogue } from '../CanvasRelationalTreeSourceCatalogue';
+import { ExplorerResources } from './ExplorerResources';
 import { CanvasExplorer } from './CanvasExplorer';
 import { useCanvasModelBrowserPresentation } from '../CanvasModelBrowser';
 import { CanvasExplorerSearch, CanvasExplorerSection } from './CanvasExplorerCatalog.templates';
+import { CanvasExplorerResourceRows } from './CanvasExplorerResourceRows';
 import { CanvasWarehouseConnections } from './CanvasWarehouseConnections';
 import { useApplicationLanguageStore } from '../../../stores/applicationLanguageStore';
 import { resolveCanvasExplorerCopy } from './canvasExplorerCopy';
 import { useCanvasExplorerCatalogPresentation } from './useCanvasExplorerCatalogPresentation';
+import { canvasExplorerSearchText, normalizeCanvasExplorerQuery } from './canvasExplorerSearch';
 import styles from './CanvasExplorer.module.css';
 
 type Props = Readonly<{
@@ -24,6 +27,39 @@ type Props = Readonly<{
   pending: boolean;
   children: ReactNode;
 }>;
+
+function CanvasRelationalExplorerModels({
+  browser,
+  copy,
+}: Readonly<{
+  browser: NonNullable<ReturnType<typeof useCanvasModelBrowserPresentation>>;
+  copy: ReturnType<typeof resolveCanvasExplorerCopy>;
+}>): JSX.Element | null {
+  const { models, cataloguePresentation: presentation, onSelect } = browser;
+  if (!models?.length) return null;
+  const search = normalizeCanvasExplorerQuery(presentation.query);
+  const matching = models.filter((item) => canvasExplorerSearchText(item, copy).includes(search));
+  return (
+    <CanvasExplorerSection
+      title={copy.models}
+      count={matching.length}
+      slot="canvas-explorer-models"
+      open={presentation.open}
+      onOpenChange={presentation.onOpenChange}
+    >
+      <CanvasExplorerResourceRows
+        items={matching}
+        copy={copy}
+        expandedIds={presentation.expandedIds}
+        onToggleDetails={presentation.onToggleDetails}
+        onSelect={(nodeId) => {
+          void onSelect({ kind: 'canonical-node', nodeId });
+        }}
+      />
+      {matching.length === 0 && <p className={styles.empty}>{copy.noMatches}</p>}
+    </CanvasExplorerSection>
+  );
+}
 
 export function CanvasRelationalExplorer({ model, copy, pending, children }: Props): JSX.Element {
   const browser = useCanvasModelBrowserPresentation();
@@ -47,25 +83,31 @@ export function CanvasRelationalExplorer({ model, copy, pending, children }: Pro
   );
   return (
     <CanvasExplorer
+      explorerScope={browser?.scopeKey}
       heading={{ label: explorerCopy.explorerTitle, contextLabel: explorerCopy.project }}
       elements={
         <div className={styles.listPanel}>
           {browser == null ? null : (
             <CanvasWarehouseConnections onManage={browser.onManageConnections} />
           )}
-          <CanvasExplorerSearch
-            label={explorerCopy.search}
-            value={presentation.query}
-            onChange={presentation.onQuery}
-          />
-          <CanvasExplorerSection
-            title={explorerCopy.modelInputs}
-            slot="canvas-model-inputs"
-            open={inputsOpen}
-            onOpenChange={setInputsOpen}
-          >
-            {catalogue}
-          </CanvasExplorerSection>
+          <ExplorerResources>
+            <CanvasExplorerSearch
+              label={explorerCopy.search}
+              value={presentation.query}
+              onChange={presentation.onQuery}
+            />
+            <CanvasExplorerSection
+              title={explorerCopy.modelInputs}
+              slot="canvas-model-inputs"
+              open={inputsOpen}
+              onOpenChange={setInputsOpen}
+            >
+              {catalogue}
+            </CanvasExplorerSection>
+            {browser != null && (
+              <CanvasRelationalExplorerModels browser={browser} copy={explorerCopy} />
+            )}
+          </ExplorerResources>
         </div>
       }
     >

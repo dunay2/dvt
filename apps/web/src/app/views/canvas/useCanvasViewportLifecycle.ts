@@ -1,9 +1,39 @@
 /** Owned concern: apply imperative React Flow viewport effects for the Canvas viewport. */
-import { useEffect, type CSSProperties, type RefObject } from 'react';
+import { useReactFlow, type Node } from '@xyflow/react';
+import { useEffect, useLayoutEffect, useRef, type CSSProperties, type RefObject } from 'react';
 
 import { applyCanvasViewportStyle } from './canvasViewportStyle';
 
 type CanvasViewportPosition = Readonly<{ x: number; y: number; zoom: number }>;
+
+export const CANVAS_FIT_VIEW_OPTIONS = { padding: 0.32, maxZoom: 0.82 } as const;
+
+function cardsMeasured(nodes: readonly Node[]): boolean {
+  return nodes.length > 0 && nodes.every(({ measured }) => measured?.width && measured.height);
+}
+
+/** Fit a document only once all its cards have dimensions. Never follow an edit or manual pan. */
+export function useCanvasDocumentFraming(
+  canvasId: string | undefined,
+  viewport: CanvasViewportPosition | null,
+  nodes: readonly Node[]
+) {
+  const { fitView } = useReactFlow();
+  const frame = useRef({ canvasId, fitted: false });
+  const manual = useRef(false);
+  useLayoutEffect(() => {
+    if (frame.current.canvasId !== canvasId) {
+      frame.current = { canvasId, fitted: false };
+      manual.current = false;
+    }
+    if (!canvasId || viewport != null) return;
+    if (frame.current.fitted || manual.current) return;
+    if (!cardsMeasured(nodes)) return;
+    frame.current.fitted = true;
+    void fitView(CANVAS_FIT_VIEW_OPTIONS);
+  }, [canvasId, viewport, nodes, fitView]);
+  return manual;
+}
 
 type CanvasViewportReactFlowApi = Readonly<{
   setViewport: (

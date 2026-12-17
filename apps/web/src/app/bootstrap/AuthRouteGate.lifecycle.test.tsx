@@ -2,7 +2,16 @@
 /** Owned concern: prove route cleanup protects real session projections, not only component state. */
 import { fireEvent } from '@testing-library/dom';
 import { act, StrictMode, useLayoutEffect } from 'react';
-import { Link, MemoryRouter, Outlet, Route, Routes, useLocation } from 'react-router';
+import {
+  Link,
+  MemoryRouter,
+  Outlet,
+  Route,
+  Routes,
+  useLocation,
+  createMemoryRouter,
+  RouterProvider,
+} from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { withTestQueryClient } from '../../testing/reactQueryHarness';
 import { DEFAULT_USER_PERMISSIONS, useAuthorizationStore } from '../stores/authorizationStore';
@@ -11,7 +20,12 @@ import {
   controlledSessionClient,
   workspaceResponse,
 } from '../services/session/protectedRouteSessionContext.testSupport';
-import AuthRouteGate, { AuthRouteSurface } from './AuthRouteGate';
+import AuthRouteGate, {
+  AuthRouteSurface,
+  protectedNavigation,
+  RoutedAuthGate,
+  SessionChecking,
+} from './AuthRouteGate';
 
 const api = vi.hoisted(() => ({ getJson: vi.fn() }));
 vi.mock('../services/api/createApiClient', async (loadOriginal) => ({
@@ -31,11 +45,16 @@ function ProtectedWorkspaceProbe({
 }
 
 function RoutesUnderTest({
+  initial = '/canvas',
   target = '/canvas?next',
   onProtectedCommit,
-}: Readonly<{ target?: string; onProtectedCommit?: (route: string) => void }> = {}): JSX.Element {
+}: Readonly<{
+  initial?: string;
+  target?: string;
+  onProtectedCommit?: (route: string) => void;
+}> = {}): JSX.Element {
   return (
-    <MemoryRouter initialEntries={['/canvas']}>
+    <MemoryRouter initialEntries={[initial]}>
       <Link to="/login">Public route</Link>
       <Link to={target}>Next protected route</Link>
       <Routes>
@@ -57,9 +76,44 @@ function RoutesUnderTest({
             element={<ProtectedWorkspaceProbe onCommit={onProtectedCommit} />}
           />
           <Route path="/runs" element={<ProtectedWorkspaceProbe onCommit={onProtectedCommit} />} />
+          <Route
+            path="/runs/:runId"
+            element={<ProtectedWorkspaceProbe onCommit={onProtectedCommit} />}
+          />
         </Route>
       </Routes>
     </MemoryRouter>
+  );
+}
+
+function createProbeRouter(
+  commits: string[],
+  prepare: (url: URL) => Promise<void> | undefined
+): ReturnType<typeof createMemoryRouter> {
+  return createMemoryRouter(
+    [
+      { path: '/login', element: <p>Login recovery</p> },
+      {
+        path: '/',
+        ...protectedNavigation(prepare),
+        hydrateFallbackElement: <SessionChecking />,
+        element: (
+          <RoutedAuthGate>
+            <section data-testid="admitted-shell">
+              <nav>Workspace navigation</nav>
+              <AuthRouteSurface>
+                <Outlet />
+              </AuthRouteSurface>
+            </section>
+          </RoutedAuthGate>
+        ),
+        children: ['/canvas', '/runs', '/sql'].map((path) => ({
+          path,
+          element: <ProtectedWorkspaceProbe onCommit={(route) => commits.push(route)} />,
+        })),
+      },
+    ],
+    { initialEntries: ['/canvas'] }
   );
 }
 
@@ -68,6 +122,7 @@ describe('AuthRouteGate publication lifetime', () => {
   const originalAuthorization = useAuthorizationStore.getState();
   let mounted: Awaited<ReturnType<typeof withTestQueryClient>> | undefined;
   let transport: ReturnType<typeof controlledSessionClient>;
+  let router: ReturnType<typeof createProbeRouter> | undefined;
 
   beforeEach(() => {
     transport = controlledSessionClient();
@@ -78,6 +133,8 @@ describe('AuthRouteGate publication lifetime', () => {
   afterEach(async () => {
     await mounted?.cleanup();
     mounted = undefined;
+    router?.dispose();
+    router = undefined;
     useSessionStore.setState(originalSession, true);
     useAuthorizationStore.setState(originalAuthorization, true);
     vi.clearAllMocks();
@@ -160,12 +217,8 @@ describe('AuthRouteGate publication lifetime', () => {
       `keeps the requested ${target} from committing before its %s admission completes`,
       async (outcome) => {
         const committedRoutes: string[] = [];
-        mounted = await withTestQueryClient(
-          <RoutesUnderTest
-            target={target}
-            onProtectedCommit={(route) => committedRoutes.push(route)}
-          />
-        );
+        router = createProbeRouter(committedRoutes, () => undefined);
+        mounted = await withTestQueryClient(<RouterProvider router={router} />);
         expect(mounted.container.querySelector('[data-testid="admitted-shell"]')).toBeNull();
         await act(async () => {
           transport.requests[0]!.resolve({});
@@ -176,19 +229,22 @@ describe('AuthRouteGate publication lifetime', () => {
         expect(committedRoutes).toEqual(['/canvas']);
         const shell = mounted.container.querySelector('[data-testid="admitted-shell"]');
         const navigation = mounted.container.querySelector('nav');
+        const previous = mounted.container.querySelector('p')!;
         expect(shell).not.toBeNull();
         await act(async () => {
-          fireEvent.click(mounted!.container.querySelectorAll('a')[1]!);
+          void router!.navigate(target);
         });
         expect(transport.requests[2]!.endpoint).toBe('/session');
         expect(committedRoutes).not.toContain(target);
-        expect(mounted.container.textContent).toContain('Checking session...');
+        // A fragment change skips router loaders and must still fail closed.
+        expect(previous.isConnected).toBe(!target.includes('#'));
         expect(mounted.container.querySelector('[data-testid="admitted-shell"]')).toBe(shell);
         expect(mounted.container.querySelector('nav')).toBe(navigation);
         await act(async () => {
           transport.requests[2]!.resolve({});
         });
         expect(committedRoutes).not.toContain(target);
+        expect(previous.isConnected).toBe(!target.includes('#'));
         await act(async () => {
           if (outcome === 'allowed') transport.requests[3]!.resolve(workspaceResponse('current'));
           else if (outcome === 'onboarding')
@@ -215,6 +271,80 @@ describe('AuthRouteGate publication lifetime', () => {
       }
     );
   }
+
+  it('discards an admitted but still importing page when the user changes destination', async () => {
+    const commits: string[] = [];
+    let release!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    router = createProbeRouter(commits, (url) => (url.pathname === '/runs' ? pending : undefined));
+    mounted = await withTestQueryClient(<RouterProvider router={router} />);
+    const { requests } = transport;
+    await act(async () => {
+      requests[0]!.resolve({});
+    });
+    await act(async () => {
+      requests[1]!.resolve(workspaceResponse('initial'));
+    });
+    const source = mounted.container.querySelector('p')!;
+    await act(async () => {
+      void router!.navigate('/runs');
+    });
+    await act(async () => {
+      requests[2]!.resolve({ permissions: { canRun: true } });
+    });
+    await act(async () => {
+      requests[3]!.resolve(workspaceResponse('discarded'));
+    });
+    expect(source.isConnected).toBe(true);
+    expect(useSessionStore.getState().projectId).toBe('initial');
+    await act(async () => {
+      void router!.navigate('/sql');
+    });
+    expect(requests[3]!.init?.signal?.aborted).toBe(true);
+    await act(async () => {
+      requests[4]!.resolve({ permissions: { canRun: false } });
+    });
+    await act(async () => {
+      requests[5]!.resolve(workspaceResponse('latest'));
+    });
+    await act(async () => {
+      release();
+    });
+    expect(commits).toEqual(['/canvas', '/sql']);
+    expect(useSessionStore.getState().projectId).toBe('latest');
+    expect(useAuthorizationStore.getState().userPermissions.canRun).toBe(false);
+  });
+
+  it.each([
+    ['/runs/a?tab=provenance', true],
+    ['/runs/a', true],
+    ['/runs/a?tab=diagnostics', true],
+    ['/runs/b?tab=result', false],
+    ['/runs/a?tab=provenance&project=other', false],
+    ['/runs/a?tab=models', false],
+  ] as const)(
+    'preserves the mounted surface only for local run sections (%s)',
+    async (target, local) => {
+      mounted = await withTestQueryClient(
+        <RoutesUnderTest initial="/runs/a?tab=result" target={target} />
+      );
+      await act(async () => {
+        transport.requests[0]!.resolve({});
+      });
+      await act(async () => {
+        transport.requests[1]!.resolve(workspaceResponse('current'));
+      });
+      const surface = mounted.container.querySelector('p')!;
+      expect(surface.textContent).toBe('Protected workspace');
+      await act(async () => {
+        fireEvent.click(mounted!.container.querySelectorAll('a')[1]!);
+      });
+      expect(surface.isConnected).toBe(local);
+      expect(transport.requests).toHaveLength(local ? 2 : 3);
+    }
+  );
 
   it('retains current admission for an identical requested route', async () => {
     mounted = await withTestQueryClient(<RoutesUnderTest target="/canvas" />);

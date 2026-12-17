@@ -131,7 +131,7 @@ export function ShellModelViewNavigation(props: ModelViewNavigationProps) {
     <>
       <ModelViewShortcut
         id="semantic"
-        label={copy.semanticView}
+        label={copy.modelAction}
         Icon={Workflow}
         navigation={navigation}
         onActivate={onActivate}

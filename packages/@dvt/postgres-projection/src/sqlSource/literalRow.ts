@@ -86,7 +86,9 @@ function literalColumn(
 function admitLiteralStatement(select: PostgresAstNode, depth: number): void {
   if (depth !== 0)
     sourceError('unsupported_sql', 'A literal row must be the complete Model SELECT.', select);
-  if (['whereClause', 'limitOffset', 'limitCount'].some((key) => select[key] != null))
+  if (
+    ['whereClause', 'havingClause', 'limitOffset', 'limitCount'].some((key) => select[key] != null)
+  )
     sourceError('unsupported_sql', 'A literal row cannot filter or limit its one row.', select);
   if (
     ['distinctClause', 'groupClause', 'sortClause', 'windowClause'].some(

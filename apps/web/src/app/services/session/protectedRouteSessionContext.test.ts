@@ -46,6 +46,10 @@ const deniedPermissions = {
   canManageRBAC: false,
   canExecuteSql: false,
   canViewSqlHistory: false,
+  canListRuns: false,
+  canViewRun: false,
+  canBrowseFiles: false,
+  canRebindWarehouseSource: false,
 };
 
 function assertGrantedPermissions(...granted: (keyof typeof deniedPermissions)[]): void {
@@ -58,12 +62,12 @@ function scopedSession(
   scopes: string[],
   permissions?: Partial<typeof deniedPermissions>
 ): {
-  principal: { principalId: string };
+  principal: { principalId: string; principalType: 'user' };
   grants: { tenantIds: string[]; projectIds: string[]; scopes: string[] };
   permissions?: Partial<typeof deniedPermissions>;
 } {
   return {
-    principal: { principalId: 'u-1' },
+    principal: { principalId: 'u-1', principalType: 'user' },
     grants: { tenantIds: ['tenant-a'], projectIds: ['project-a'], scopes },
     ...(permissions && { permissions }),
   };
@@ -160,6 +164,10 @@ describe('resolveProtectedRouteSessionContext', () => {
       workspaceScopeSelectionStatus: 'selected',
     });
     assertGrantedPermissions('canPlan', 'canRun', 'canEditEdges', 'canPersistGraphDraft');
+    expect(useAuthorizationStore.getState()).toMatchObject({
+      principalId: 'u-1',
+      principalType: 'user',
+    });
   });
 
   it('derives UI permissions from server-granted session scopes when explicit permissions are absent', async () => {
@@ -176,6 +184,18 @@ describe('resolveProtectedRouteSessionContext', () => {
       'canPersistGraphDraft',
       'canManagePlugins'
     );
+  });
+
+  it('reads one recorded run independently of listing runs or starting a job', async () => {
+    const getJson = sessionEndpoints(scopedSession(['run:view']));
+    await resolveProtectedRouteSessionContext({ getJson } as never);
+    assertGrantedPermissions('canViewRun');
+  });
+
+  it('grants explorer reads independently of execution and file writes', async () => {
+    const getJson = sessionEndpoints(scopedSession(['run:list', 'workspace:files:view']));
+    await resolveProtectedRouteSessionContext({ getJson } as never);
+    assertGrantedPermissions('canListRuns', 'canBrowseFiles');
   });
 
   it('keeps draft persistence authority when explicit graph editing is denied', async () => {

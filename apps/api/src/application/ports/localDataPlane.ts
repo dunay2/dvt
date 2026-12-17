@@ -5,13 +5,16 @@
  * @consequence No ID, hash, stored manifest or checkpoint can act as an authorization token.
  * @version 1.0.0
  */
-import type {
-  DataAccessSelection,
-  LocalDataGenerationManifestV1,
-  WorkspaceGraphDraftScope,
+import {
+  LocalDataPreviewPageRequestV1Schema,
+  type DataAccessSelection,
+  type LocalDataGenerationManifestV1,
+  type LocalDataPreviewPageRequestV1,
+  type WorkspaceGraphDraftScope,
 } from '@dvt/contracts';
 
 import type { AuthenticatedPrincipal } from '../../domain/auth/types.js';
+import type { GenerationCell } from '../../domain/localDataBatch.js';
 
 export type LocalDataOperationContext = Readonly<{
   principal: AuthenticatedPrincipal;
@@ -25,7 +28,27 @@ export type LocalDataCaptureSelection = Readonly<{
   captureId: string;
 }>;
 
+export type LocalDataPageSelection = Readonly<LocalDataPreviewPageRequestV1>;
+
+export function isLocalDataPageSelection(page: LocalDataPageSelection): boolean {
+  return LocalDataPreviewPageRequestV1Schema.safeParse(page).success;
+}
+
+export type LocalDataGenerationPage = Readonly<{
+  generation: LocalDataGenerationManifestV1;
+  rows: readonly (readonly GenerationCell[])[];
+}>;
+
+export interface ILocalDataGenerationPreview {
+  readPage(
+    context: LocalDataOperationContext,
+    selection: LocalDataPageSelection,
+    signal?: globalThis.AbortSignal
+  ): Promise<LocalDataGenerationPage | null>;
+}
+
 export interface ILocalDataGenerationReader {
+  listHeads(context: LocalDataOperationContext): Promise<readonly LocalDataGenerationManifestV1[]>;
   /**
    * The application query authorizes context before lookup and rechecks before returning.
    * null means absent within that authorized scope; adapter failures must not return null.

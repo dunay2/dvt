@@ -40,14 +40,20 @@ flowchart LR
   Gesture[Native gesture] --> Admission[Existing control and drag admission]
   Admission -->|First click| Inspect[InspectCanvasNode immediately]
   Admission -->|Double click| Open[Existing Model open]
-  Rail[Semantic view] --> Selected{Current eligible Model?}
+  Rail[Model] --> Selected{Current eligible Model?}
   Activity[SQL activity] --> Worksheet[Independent SQL worksheet]
   Selected -->|Yes| Context[Resolve occurrence context]
   Selected -->|No| Saved{Valid remembered Model?}
   Saved -->|Yes| Context
   Saved -->|No| First{First eligible visible Model?}
   First -->|Yes| Context
-  First -->|No| Browse[Canvas and project Explorer]
+  First -->|No| Empty{Confirmed empty and editable?}
+  Empty -->|No| Browse[Canvas and project Explorer]
+  Empty -->|Yes| Draft[First Model draft]
+  Draft -->|Add source| Import[Existing Source import wizard]
+  Import --> Draft
+  Draft -->|Add to project| Admit[CreateCanvasAuthoringNode]
+  Admit --> Tab
   Context --> Tab[Protected Model tab contribution]
   Tab --> Semantic[Retained semantic workspace]
   Tab -->|Open Model SQL| SQL[Retained logical SQL editor]
@@ -96,6 +102,21 @@ behavior for editing and moving focus.
 [VS Code accessibility](https://code.visualstudio.com/docs/configure/accessibility/accessibility#_tab-navigation).
 
 ## Model view shortcuts
+
+When Modelar opens a confirmed empty, editable catalogue, the initial Model
+draft keeps its provisional name and imported source identities in the current browser tab. Its key includes
+the authenticated principal, project workspace and Canvas. Navigating away
+keeps that draft available, and it contributes zero entries to the project
+catalogue. The Source import action uses the existing Canvas wizard and retains
+the current draft's source receipts with column metadata from the canonical
+catalogue. Adding the Model to the project admits the Model, source occurrences,
+and validated dependencies together, then opens the accepted definition in the
+semantic editor. Loading, unavailable, and
+read-only catalogue states cannot start a first Model draft.
+
+The semantic Explorer shares the project search and Model rows. Clicking an
+eligible Model activates its existing tab or opens a new one through the
+protected Model navigation command. The active Model is marked in the list.
 
 Closing or replacing a Model tab and leaving through a shell route use the
 same durable-draft decision. Applying publishes the private edit to the Canvas

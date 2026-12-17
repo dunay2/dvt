@@ -110,20 +110,22 @@
 #app-loading-steps {
   padding: 0;
   list-style: none;
-  color: #a9b5c5;
-}
-#app-loading-steps li[data-status='pending'] {
   color: #d3dce8;
 }
-#app-loading-steps li[data-status='pending'] ~ li[data-status='pending'] {
+#app-loading-steps li {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#app-loading-screen:not([data-state='loading']) #app-loading-steps,
+#app-loading-steps li:not([data-status='pending']),
+#app-loading-steps li[data-status='pending'] ~ li {
   display: none;
 }
-#app-loading-screen[data-state='blocked'] #app-loading-message,
-#app-loading-steps li:is([data-status='degraded'], [data-status='blocked']) {
+#app-loading-screen[data-state='blocked'] #app-loading-message {
   color: #e1bd89;
 }
-#app-loading-screen[data-state='error'] #app-loading-message,
-#app-loading-steps li:is([data-status='error'], [data-status='failed']) {
+#app-loading-screen[data-state='error'] #app-loading-message {
   color: #e9a6ac;
 }
 #app-loading-meta {
@@ -157,4 +159,32 @@
     border: 1px solid CanvasText;
     forced-color-adjust: none;
   }
+}
+#app-loading-recovery:not([hidden]) {
+  display: grid;
+  justify-items: start;
+  gap: 0.5rem;
+  margin-block: 0.75rem;
+  font-size: 0.75rem;
+}
+
+#app-loading-retry {
+  padding: 0.25rem 0.625rem;
+  border: 1px solid currentColor;
+  border-radius: 0.25rem;
+  background-color: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+#app-loading-detail-label {
+  cursor: pointer;
+}
+
+#app-loading-detail {
+  max-height: 8rem;
+  margin-block: 0.25rem 0;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }

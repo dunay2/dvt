@@ -51,6 +51,9 @@ The component does not own:
 to `develop`, the local gate and the hosted `Develop readiness` job both use
 `ValidateChangedFiles` for the committed candidate. They check Git comparison
 evidence, whitespace, formatting and lint. Any reported lint warning fails.
+Only a diff touching the Planning DB projections triggers a local build of
+`@dvt/crypto` and an integrity check of the four tracked files. A missing file
+or a mismatched digest fails admission. The database comparison remains explicit.
 This path needs neither a database nor feature mechanization. GitHub evaluates
 the proposed merge with the current `develop` base. An integration result is
 valid only for that destination and candidate.

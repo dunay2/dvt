@@ -133,7 +133,7 @@ describe('Session publication across public route navigation', () => {
         waitForE2eApiCall('/workspace/graph/draft', 'GET');
         cy.get('[data-testid="canvas-viewport"]').should('be.visible');
       } else {
-        cy.get('[data-slot="project-onboarding-form"]').should('be.visible');
+        cy.get('[data-slot="project-onboarding-root"]').should('be.visible');
       }
       cy.then(() => {
         expect(workspaceRequests).to.equal(2);
@@ -156,7 +156,7 @@ describe('Session publication across public route navigation', () => {
       if (currentAccess === 'granted') {
         cy.get('[data-testid="canvas-viewport"]').should('be.visible');
       } else {
-        cy.get('[data-slot="project-onboarding-form"]').should('be.visible');
+        cy.get('[data-slot="project-onboarding-root"]').should('be.visible');
         cy.get('[data-testid="canvas-viewport"]').should('not.exist');
       }
     });

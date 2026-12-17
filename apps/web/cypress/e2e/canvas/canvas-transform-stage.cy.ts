@@ -207,14 +207,12 @@ function editTransformProducerFormula({
 
 function authorDependentTransformFormulas({
   form,
-  formulaInput,
   formulaText,
   writes,
   readBefore,
   outputIds,
 }: {
   form: string;
-  formulaInput: string;
   formulaText: string;
   writes: () => ReturnType<typeof getE2eApiCalls>;
   readBefore: () => number;
@@ -237,9 +235,8 @@ function authorDependentTransformFormulas({
             expect([...$names].map((name) => name.textContent)).not.to.include('A');
           });
       }
-      // Monaco owns this covered keyboard target; the rendered layer proves the draft.
-      cy.get(formulaInput).type(formula, { force: true });
-      cy.get(formulaText).should('contain.text', formula);
+      replaceNativeEditorText(formulaEditor, formula);
+      cy.get(formulaText).should('have.text', formula);
       cy.get('button[type="submit"]').should('be.enabled').click();
     });
     cy.get(form).should('not.exist');
@@ -348,7 +345,6 @@ describe('Semantic dataset Transform', () => {
 
   it('direct-saves A → B through producer edits and reopen, and preserves a rejected cycle draft', () => {
     const form = '[data-slot="canvas-derived-output-form"]';
-    const formulaInput = `${formulaEditor} textarea`;
     const formulaText = '[data-slot="formula-editor"] .view-lines';
     const modelId = 'transform-customers';
     const writes = (): ReturnType<typeof getE2eApiCalls> =>
@@ -382,7 +378,6 @@ describe('Semantic dataset Transform', () => {
       });
     authorDependentTransformFormulas({
       form,
-      formulaInput,
       formulaText,
       writes,
       readBefore: () => before,

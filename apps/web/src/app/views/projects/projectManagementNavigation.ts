@@ -15,6 +15,12 @@ export const projectSections = [
 export type ProjectSection = (typeof projectSections)[number];
 type Identity = Pick<WorkspaceScopeIdentity, 'tenantId' | 'projectId'>;
 
+export function projectManagementLocation(project: Identity, section: ProjectSection = 'general') {
+  const search = new URLSearchParams({ tenant: project.tenantId, project: project.projectId });
+  if (section !== 'general') search.set('section', section);
+  return { pathname: '/projects', search: search.toString() };
+}
+
 export function useProjectManagementNavigation() {
   const [params, navigate] = useSearchParams();
   const tenantId = params.get('tenant');

@@ -239,9 +239,14 @@ Admitted `ROW_NUMBER`, `RANK`, `DENSE_RANK` and `LAG(field)` targets use standar
 Substrait window identities with the PostgreSQL default frame. Their `OVER`
 clauses bind direct input fields for partitioning and ordering before the
 query's final sort or fetch. An ordered `COUNT(*)` or decimal `SUM` can use
-`ROWS BETWEEN n PRECEDING AND CURRENT ROW` with a nonnegative `int4` constant.
-The lower bound carries a typed Substrait offset expression. `SUM(bigint)` uses
-the canonical decimal argument and result of grouped `SUM(bigint)`. Inline and
+`ROWS BETWEEN n PRECEDING AND CURRENT ROW` with a nonnegative `int4` constant,
+or `ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW` for a cumulative frame.
+The lower bound carries a typed Substrait offset expression or native
+`Unbounded`; the upper bound remains `CurrentRow`. `SUM(bigint)` uses
+the canonical decimal argument and result of grouped `SUM(bigint)`. Window
+`SUM` also accepts an admitted scale-zero `decimal(38)` operand, such as a
+grouped subtotal. Its executable result checks the canonical precision and
+retains PostgreSQL's native `numeric` output descriptor. Inline and
 named windows have the same canonical representation. Each SELECT owns its
 window bindings, including inside a CTE and on each side of a set operation.
 See [#4155](https://github.com/dunay2/dvt/issues/4155).
@@ -255,6 +260,25 @@ separate semantic coverage. An integer compared with a bigint is widened in the
 canonical predicate. This preserves PostgreSQL comparisons, including a literal
 bound on a ranking result. See [#4156](https://github.com/dunay2/dvt/issues/4156).
 
+Grouped and global `COUNT(*)` and `COUNT(field)` use the canonical `count`
+aggregate with zero or one argument respectively and a required `i64` result.
+`COUNT(DISTINCT field)` uses the same one-argument aggregate with
+`DISTINCT` invocation. PostgreSQL ignores NULL and counts each remaining
+value once. The result remains a required bigint in both projections.
+`FILTER (WHERE predicate)` binds in the aggregate input scope and is carried
+by the individual Substrait measure. PostgreSQL projection keeps the filter on
+that measure, preserving the groups and the null behavior of `COUNT` and `SUM`.
+The measure's column lineage includes fields read by its filter.
+Grouped `HAVING` binds group keys and aggregate calls in the same scope as
+the SELECT. The predicate reads the canonical Aggregate outputs. Measures
+used only by the predicate remain internal to the plan. Typed integer
+operands can widen to an admitted decimal comparison without rounding.
+`SUM(CASE WHEN ... THEN ... [ELSE ...] END)` uses canonical `IfThen` with
+Boolean conditions and type-aligned bigint or scale-zero decimal branches.
+An absent ELSE yields NULL and an explicit integer zero remains a value.
+PostgreSQL `SUM(integer)` returns nullable `bigint`, through `sum:i32` with
+checked overflow. Bigint and admitted decimal sums return `numeric`.
+
 `DISTINCT ON` with its keys at the start of `ORDER BY` selects the first
 row per partition using the existing canonical row number and filter. The
 temporary field never appears in the output. See [#4157](https://github.com/dunay2/dvt/issues/4157).
@@ -264,7 +288,7 @@ anti join. The inner `SELECT 1` binds through one source and an explicit
 predicate. The output retains the outer scope and its field identities.
 Nested set, grouping, limit and correlation within an OR are outside this profile.
 
-Reject unsupported syntax as a whole: grouping, other windows, ordinary DISTINCT,
+Reject unsupported syntax as a whole: multiple grouping sets, other windows, ordinary DISTINCT,
 function calls, casts/coercions, correlated/lateral/USING/NATURAL/aliased joins,
 parameters, writes and locking. Unsupported literal/native type meanings must
 be diagnosed, not widened. Syntax validity does not imply representability.
@@ -363,7 +387,12 @@ simplification profile retains its original projection. Manually entered SQL
 and the physical presentation retain their own admission rules. Selecting
 the database execution view requests the physical projection and exposes its
 original SQL, readable SQL and simplification details. The two views reuse
-the current draft revision. A read-only host offers the physical projection.
+the current draft revision. Switching views preserves the editor's open or
+closed state. A read-only host offers the physical projection.
+
+An admitted single literal row produces a direct SELECT with its canonical
+output names for PostgreSQL inspection and preview. It needs no relation
+catalog evidence. Physical materialization still applies its output casts.
 
 The visual session's presentation model projects its save controls and SQL
 inspection from the same transaction snapshot. While Apply is in flight, it

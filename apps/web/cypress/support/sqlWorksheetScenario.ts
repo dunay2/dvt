@@ -10,6 +10,7 @@ import {
   type ExecuteWorkspaceSqlRequest,
   type WorkspaceGraphAuthoringDraft,
   type WorkspaceSqlExecution,
+  type WorkspaceSqlFailure,
 } from '@dvt/contracts';
 import { sha256HexUtf8 } from '@dvt/crypto';
 
@@ -23,6 +24,7 @@ export const executionPath = '/workspace/sql/executions';
 export const bareRelation = '"raw"."orders"';
 export const objectPath = '/workspace/warehouse/connections/warehouse-a/objects';
 export const executionId = `1795478400000-${'a'.repeat(32)}-00000000-0000-4000-8000-000000000001`;
+export const earlierExecutionId = `1795392000000-${'a'.repeat(32)}-00000000-0000-4000-8000-000000000002`;
 export const locator = {
   kind: 'relation',
   catalog: 'dvt',
@@ -37,7 +39,47 @@ export const connection = {
   database: 'dvt',
 } as const;
 
+export function editWarehouseConnection(): string {
+  const name = 'Renamed SQL proof warehouse';
+  cy.get('[data-slot="sql-worksheet-toolbar"] button[aria-label="Connections"]').click();
+  cy.get('[role="dialog"]').within(() => {
+    cy.contains('button', connection.name).click();
+    cy.contains('button', 'Test connection').click();
+    cy.contains('Connection passed').should('be.visible');
+    cy.contains('button', 'Rename connection').click();
+    cy.get('[data-slot="source-import-rename-connection-name"]').clear().type(name);
+    cy.contains('button', 'Save name').click();
+    cy.contains('Connection name updated').should('be.visible');
+    cy.contains('button', /^Done$/).click();
+  });
+  return name;
+}
+
+function prepareConnectionCatalog(connections: readonly WarehouseConnection[]): void {
+  const catalogPath = '/workspace/warehouse/connections';
+  const connectionPath = `${catalogPath}/${connection.id}`;
+  let catalog = connections;
+  stubE2eApi('GET', catalogPath, () => ({ body: catalog }));
+  stubE2eApi('POST', catalogPath, ({ body }) => {
+    expect(body).to.deep.include({ name: connection.name, database: connection.database });
+    catalog = [connection, ...catalog];
+    return { statusCode: 201, body: connection };
+  });
+  stubE2eApi('PATCH', connectionPath, ({ body }) => {
+    const updated = { ...connection, name: (body as { name: string }).name };
+    catalog = catalog.map((item) => (item.id === connection.id ? updated : item));
+    return { body: updated };
+  });
+  stubE2eJsonApi('POST', `${connectionPath}/test`, {
+    connectionId: connection.id,
+    status: 'passed',
+    checkedAt: '2026-11-25T00:00:00.000Z',
+    objectCount: 1,
+  });
+}
+
 function prepareWarehouse(connections: readonly WarehouseConnection[] = [connection]): void {
+  prepareConnectionCatalog(connections);
   const object = SourceObjectSchema.parse({
     objectId: buildRelationalSourceObjectId(locator),
     displayName: 'Orders',
@@ -59,7 +101,6 @@ function prepareWarehouse(connections: readonly WarehouseConnection[] = [connect
       },
     },
   });
-  stubE2eJsonApi('GET', '/workspace/warehouse/connections', connections);
   stubE2eApi('GET', objectPath, ({ url }) => ({
     body:
       url.searchParams.get('kind') === 'schema-list'
@@ -70,6 +111,21 @@ function prepareWarehouse(connections: readonly WarehouseConnection[] = [connect
           }
         : { kind: 'object-page', objects: [object], truncated: false },
   }));
+}
+
+export const unqualifiedOrders = 'SELECT orders.order_id FROM orders WHERE 1=1';
+
+function proofError(sql: string): WorkspaceSqlFailure | null {
+  if (sql === bareRelation)
+    return { code: 'sql_invalid', message: 'The SQL statement is not an admitted SELECT.' };
+  if (sql !== unqualifiedOrders) return null;
+  const message = 'A table or table alias could not be resolved.';
+  const startOffset = sql.lastIndexOf('orders');
+  return {
+    code: 'undefined_table',
+    message,
+    diagnostics: [{ message, startOffset, endOffset: startOffset + 'orders'.length }],
+  };
 }
 
 function buildProofExecution(request: ExecuteWorkspaceSqlRequest): WorkspaceSqlExecution {
@@ -89,21 +145,15 @@ function buildProofExecution(request: ExecuteWorkspaceSqlRequest): WorkspaceSqlE
     durationMs: 125,
     limit: request.limit,
   };
-  const outcome =
-    request.sql === bareRelation
-      ? {
-          status: 'failed',
-          rowCount: 0,
-          truncated: false,
-          columns: [],
-          error: { code: 'sql_invalid', message: 'The SQL statement is not an admitted SELECT.' },
-        }
-      : {
-          status: 'succeeded',
-          rowCount: 1,
-          truncated: false,
-          columns: [{ name: 'order_id', type: 'integer', nullable: false }],
-        };
+  const error = proofError(request.sql);
+  const outcome = error
+    ? { status: 'failed', rowCount: 0, truncated: false, columns: [], error }
+    : {
+        status: 'succeeded',
+        rowCount: 1,
+        truncated: false,
+        columns: [{ name: 'order_id', type: 'integer', nullable: false }],
+      };
   return WorkspaceSqlExecutionSchema.parse({ ...facts, ...outcome });
 }
 
@@ -129,7 +179,7 @@ function prepareExecutions(): void {
               execution,
               {
                 ...execution,
-                executionId: `1795392000000-${'a'.repeat(32)}-00000000-0000-4000-8000-000000000002`,
+                executionId: earlierExecutionId,
                 sql: 'SELECT 7 AS order_id',
                 principalId: 'earlier-principal',
                 startedAt: '2026-11-24T00:00:00.000Z',
@@ -191,6 +241,7 @@ export function prepareWorksheet(
     scopes: [
       'workspace:graph-draft:view',
       'workspace:graph-draft:save',
+      'run:list',
       'workspace:files:view',
       'workspace:files:save',
       'workspace:source-import:view',

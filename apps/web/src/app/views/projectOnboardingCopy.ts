@@ -2,10 +2,14 @@
 import type { ApplicationLanguage } from '../stores/applicationLanguageStore';
 
 export type ProjectOnboardingCopy = Readonly<{
-  workspaceLabel: string;
-  title: string;
-  description: string;
-  availableProjectsTitle: string;
+  welcomeTitle: string;
+  welcomeDescription: string;
+  projectsTitle: string;
+  firstProjectAction: string;
+  newProjectAction: string;
+  requestProjectAccess: string;
+  developmentEnvironment: string;
+  backToProjectsLabel: string;
   createProjectTitle: string;
   loadingMessage: string;
   organizationLabel: string;
@@ -19,7 +23,6 @@ export type ProjectOnboardingCopy = Readonly<{
   createProjectLabel: string;
   refreshProjectsLabel: string;
   openProjectLabel: string;
-  noProjectsMessage: string;
   failureMessage: string;
   duplicateProjectNameMessage: string;
   projectCreationConflictMessage: string;
@@ -33,10 +36,15 @@ export type ProjectOnboardingCopy = Readonly<{
 
 const COPY_BY_LANGUAGE: Record<ApplicationLanguage, ProjectOnboardingCopy> = {
   en: {
-    workspaceLabel: 'Workspace',
-    title: 'Choose or create a project',
-    description: 'Open an authorized project or create a governed project for your Canvas work.',
-    availableProjectsTitle: 'Available projects',
+    welcomeTitle: 'Welcome to Raven',
+    welcomeDescription:
+      'In a project, you can connect your data, try SQL queries, and turn them into models.',
+    projectsTitle: 'Projects',
+    firstProjectAction: 'Create my first project',
+    newProjectAction: 'New project',
+    requestProjectAccess: 'Ask your organization administrator to give you access to a project.',
+    developmentEnvironment: 'Development (dev)',
+    backToProjectsLabel: 'Back to projects',
     createProjectTitle: 'Create a project',
     loadingMessage: 'Loading project access…',
     organizationLabel: 'Organization',
@@ -50,7 +58,6 @@ const COPY_BY_LANGUAGE: Record<ApplicationLanguage, ProjectOnboardingCopy> = {
     createProjectLabel: 'Create project',
     refreshProjectsLabel: 'Refresh projects',
     openProjectLabel: 'Open project',
-    noProjectsMessage: 'No projects are available for this account.',
     failureMessage: 'Project onboarding failed.',
     duplicateProjectNameMessage:
       'A project with that name already exists in this organization. Choose another name.',
@@ -65,10 +72,15 @@ const COPY_BY_LANGUAGE: Record<ApplicationLanguage, ProjectOnboardingCopy> = {
     closeProjectDialogLabel: 'Close new project dialog',
   },
   es: {
-    workspaceLabel: 'Espacio de trabajo',
-    title: 'Elige o crea un proyecto',
-    description: 'Abre un proyecto autorizado o crea uno gobernado para trabajar en Canvas.',
-    availableProjectsTitle: 'Proyectos disponibles',
+    welcomeTitle: 'Bienvenido a Raven',
+    welcomeDescription:
+      'En un proyecto puedes conectar tus datos, probar consultas SQL y convertirlas en modelos.',
+    projectsTitle: 'Proyectos',
+    firstProjectAction: 'Crear mi primer proyecto',
+    newProjectAction: 'Nuevo proyecto',
+    requestProjectAccess: 'Pide a quien administra tu organización que te dé acceso a un proyecto.',
+    developmentEnvironment: 'Desarrollo (dev)',
+    backToProjectsLabel: 'Volver a proyectos',
     createProjectTitle: 'Crear un proyecto',
     loadingMessage: 'Cargando acceso a proyectos…',
     organizationLabel: 'Organización',
@@ -82,7 +94,6 @@ const COPY_BY_LANGUAGE: Record<ApplicationLanguage, ProjectOnboardingCopy> = {
     createProjectLabel: 'Crear proyecto',
     refreshProjectsLabel: 'Actualizar proyectos',
     openProjectLabel: 'Abrir proyecto',
-    noProjectsMessage: 'No hay proyectos disponibles para esta cuenta.',
     failureMessage: 'No se pudo preparar la selección de proyecto.',
     duplicateProjectNameMessage:
       'Ya existe un proyecto con ese nombre en esta organización. Elige otro nombre.',

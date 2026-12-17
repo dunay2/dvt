@@ -1,129 +1,66 @@
-/** Own the scoped worksheet lifetime and compose independently bounded UI concerns. */
-import { useState } from 'react';
+/** Compose the scoped worksheet, retaining its editor while activity uses the center surface. */
+import { useContext, useLayoutEffect } from 'react';
+import { DocumentForeground } from '../../components/shell/workbenchContext';
+import { getSqlWorksheetDraft, sameDraft } from './sqlWorksheetDraftStore';
+import { Tabs, TabsContent } from '../../components/ui/tabs';
 import type { WorkspaceScope } from '../../ports/sessionContext';
-import { useUiLayoutStore } from '../../stores/uiLayoutStore';
-import { SqlWorksheetHeader } from './SqlWorksheetHeader';
-import { SqlWorksheetActions } from './SqlWorksheetActions';
-import { SqlWorksheetWorkbench } from './SqlWorksheetWorkbench';
-import { SqlWorksheetMonaco } from './SqlWorksheetMonaco';
-import { SqlWorksheetOutputPanel } from './SqlWorksheetOutputPanel';
-import { SqlWorksheetNotices } from './SqlWorksheetNotices';
-import { SqlWorksheetSelectHelp } from './SqlWorksheetSelectHelp';
-import { projectSqlWorksheetSelectHelp } from './sqlWorksheetSelect';
-import {
-  readsSqlWorksheetHistory,
-  type SqlWorksheetDragReference,
-  type SqlWorksheetPanel,
-} from './sqlWorksheet.types';
+import { WorksheetCloseGuard } from './WorksheetCloseGuard';
+import { SqlWorksheetDocuments } from './SqlWorksheetDocuments';
+import { SqlWorksheetActivityPanel } from './SqlWorksheetOutputPanel';
+import { SqlWorksheetTabs } from './SqlWorksheetTabs';
+import { useWorksheetDocuments } from './useSqlWorksheetTabs';
 import { useWorkspaceSqlWorksheet } from './useWorkspaceSqlWorksheet';
-import { useSqlWorksheetCatalogue } from './useSqlWorksheetCatalogue';
-import { useSqlWorksheetReferences } from './useSqlWorksheetReferences';
 import styles from './SqlWorksheet.module.css';
 
 type Props = Readonly<{ scope: WorkspaceScope; scopeKey: string }>;
 
 export function SqlWorksheet(props: Props): JSX.Element {
-  const [panel, setPanel] = useState<SqlWorksheetPanel>(null);
-  const { worksheet, connections, connectionError, retryConnections, copy, locale } =
-    useWorkspaceSqlWorksheet(props.scopeKey, { readsHistory: readsSqlWorksheetHistory(panel) });
-  const explorerOpen = useUiLayoutStore((state) => state.canvasExplorer.mode === 'expanded');
-  const dispatchExplorer = useUiLayoutStore((state) => state.dispatchCanvasExplorer);
-  const catalogue = useSqlWorksheetCatalogue(props.scope, worksheet.connection, explorerOpen);
-  const references = useSqlWorksheetReferences(props, worksheet, catalogue);
-  const { state, connection } = worksheet;
-  const selectHelp = worksheet.canRun ? projectSqlWorksheetSelectHelp(state, connection) : null;
-  const run = (): void => {
-    if (!worksheet.canRun) return;
-    setPanel('results');
-    void worksheet.execute();
-  };
-  const insertReference = (value: SqlWorksheetDragReference): void => {
-    void references.insert(value);
-  };
+  const tabs = useWorksheetDocuments();
+  const { layout, dispatch } = tabs;
+  const active = layout.tabs.find((tab) => tab.id === layout.active);
+  const activity = active?.kind === 'activity' ? active.id : null;
+  const workspace = useWorkspaceSqlWorksheet(props.scopeKey, {
+    readsHistory: activity != null,
+  });
+  const { worksheet, copy, locale } = workspace;
+  const foreground = useContext(DocumentForeground);
+  useLayoutEffect(() => {
+    if (!foreground) return;
+    const draft = getSqlWorksheetDraft({ scopeKey: props.scopeKey, surface: 'worksheet' })?.fields;
+    if (!draft || sameDraft(draft, worksheet.state)) return;
+    worksheet.acceptDraft(draft);
+    dispatch({ type: 'open', id: 'editor' });
+  }, [foreground, props.scopeKey, worksheet, dispatch]);
   return (
-    <div className={styles.root} data-slot="sql-worksheet">
-      <SqlWorksheetWorkbench
-        explorer={{
-          catalogue,
-          scopeKey: props.scopeKey,
-          enabled: worksheet.connection?.type === 'postgres',
-          busy: references.pending,
-          onReference: insertReference,
-          copy,
-        }}
-      >
-        <SqlWorksheetHeader
-          controls={{
-            copy,
-            connections,
-            connectionId: state.connectionId,
-            onConnectionChange: worksheet.setConnection,
-            busy: state.pending != null,
-            canRun: worksheet.canRun,
-            limit: state.limit,
-            onLimitChange: worksheet.setLimit,
-            onRun: run,
-            explorerOpen,
-            onToggleExplorer: () => dispatchExplorer({ type: 'toggle' }),
-          }}
-          actions={
-            <SqlWorksheetActions
-              conversion={{
-                scope: props.scope,
-                sql: state.sql,
-                connection: worksheet.connection,
-                record: catalogue.record,
-                insertions: state.insertions,
-              }}
-              onSqlChange={worksheet.setSql}
-              historyOpen={panel === 'history'}
-              onToggleHistory={() => setPanel(panel === 'history' ? null : 'history')}
-              copy={copy}
-            />
-          }
-          connectionError={connectionError}
-          onRetryConnections={retryConnections}
+    <Tabs
+      value={layout.active ?? ''}
+      onValueChange={(id) => dispatch({ type: 'select', id })}
+      className={styles.root}
+      data-slot="sql-worksheet"
+    >
+      <WorksheetCloseGuard>
+        <SqlWorksheetTabs tabs={tabs} copy={copy} />
+        <SqlWorksheetDocuments
+          {...props}
+          layout={layout}
+          workspace={workspace}
+          show={activity == null}
+          onSelect={(id) => dispatch({ type: 'select', id })}
         />
-        <SqlWorksheetNotices
-          denied={!worksheet.canExecute}
-          tooLong={worksheet.tooLong}
-          connectionMissing={state.connectionId != null && worksheet.connection == null}
-          insertionPending={references.pending}
-          insertionFailed={references.failed}
-          copy={copy}
-        />
-        <SqlWorksheetMonaco
-          ref={references.editor}
-          scopeKey={props.scopeKey}
-          dragScopeKey={props.scopeKey}
-          sql={state.sql}
-          onChange={worksheet.setSql}
-          onRun={run}
-          onReference={insertReference}
-          copy={copy}
-        />
-        {selectHelp !== null ? (
-          <SqlWorksheetSelectHelp
-            key={JSON.stringify([selectHelp.connection.id, selectHelp.relation.sql])}
-            {...selectHelp}
-            scope={props.scope}
-            scopeKey={props.scopeKey}
+      </WorksheetCloseGuard>
+      {activity != null && (
+        <TabsContent key={activity} value={activity} className={styles.tabPanel}>
+          <SqlWorksheetActivityPanel
+            panel={activity}
+            state={worksheet.state}
+            history={worksheet.history}
+            canViewHistory={worksheet.canViewHistory}
+            onRestore={tabs.openExecution}
             copy={copy}
-            onChoose={(sql) => references.editor.current?.replace({ previous: state.sql, sql })}
+            locale={locale}
           />
-        ) : null}
-        <SqlWorksheetOutputPanel
-          state={state}
-          history={worksheet.history}
-          canViewHistory={worksheet.canViewHistory}
-          onRestore={worksheet.restore}
-          panel={panel}
-          onPanelChange={setPanel}
-          inlineExecutionError={selectHelp?.rejected}
-          copy={copy}
-          locale={locale}
-        />
-      </SqlWorksheetWorkbench>
-    </div>
+        </TabsContent>
+      )}
+    </Tabs>
   );
 }

@@ -29,6 +29,7 @@ function useCanvasSqlDrawerTabs(
   const session = useWorkspaceSqlWorksheet(scopeKey, {
     readsHistory: drawerOpen && historySelected,
     readsConnections: drawerOpen && activeTab === 'sql',
+    surface: 'canvas',
   });
   const { worksheet, copy, locale } = session;
   const restore = (id: string): void => {
@@ -85,6 +86,7 @@ function CanvasOperationalDrawerWithSql({
 
 export function CanvasOperationalDrawer(props: Props): JSX.Element {
   const port = useOptionalSqlWorksheetPort();
+  const principalId = useAuthorizationStore((state) => state.principalId);
   const canUseSql = useAuthorizationStore((state) =>
     Boolean(state.userPermissions.canExecuteSql || state.userPermissions.canViewSqlHistory)
   );
@@ -93,6 +95,11 @@ export function CanvasOperationalDrawer(props: Props): JSX.Element {
   if (scope == null) return <CanvasOperationalDrawerContributionRegistrar {...props} />;
   const scopeKey = getSqlWorksheetScopeKey(scope);
   return (
-    <CanvasOperationalDrawerWithSql key={scopeKey} scope={scope} scopeKey={scopeKey} {...props} />
+    <CanvasOperationalDrawerWithSql
+      key={JSON.stringify([principalId, scopeKey])}
+      scope={scope}
+      scopeKey={scopeKey}
+      {...props}
+    />
   );
 }

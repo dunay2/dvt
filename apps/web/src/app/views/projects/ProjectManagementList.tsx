@@ -74,7 +74,7 @@ export function ProjectManagementList({
                   <Folder aria-hidden="true" size={16} />
                   <span className={styles.projectText}>
                     <strong>{project.name}</strong>
-                    <span>{project.tenantId}</span>
+                    <span>{project.description || project.tenantId}</span>
                   </span>
                   {key === activeKey && <span className={styles.active}>{copy.active}</span>}
                 </button>

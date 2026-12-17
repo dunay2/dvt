@@ -3,6 +3,12 @@ import { describe, expect, it, vi, type Mock } from 'vitest';
 
 import { PostgresCanvasTransformDataSampleProbe } from '../../../src/infrastructure/postgres/PostgresCanvasTransformDataSampleProbe.js';
 
+const warehouse = {
+  type: 'postgres',
+  credentialRef: 'postgres:local',
+  database: 'orders',
+} as const;
+
 function harness(rows: readonly Readonly<Record<string, unknown>>[] = [{ order_id: 1 }]): Readonly<{
   probe: PostgresCanvasTransformDataSampleProbe;
   query: Mock<
@@ -16,6 +22,8 @@ function harness(rows: readonly Readonly<Record<string, unknown>>[] = [{ order_i
   resolveCredential: ReturnType<typeof vi.fn>;
 }> {
   const query = vi.fn(async (sql: string) => {
+    if (sql === 'select current_database() as database')
+      return { rows: [{ database: warehouse.database }], fields: [] };
     if (sql.startsWith('select * from (')) {
       return {
         rows,
@@ -41,8 +49,7 @@ describe('PostgresCanvasTransformDataSampleProbe', () => {
 
     await expect(
       probe.previewTransformRows({
-        type: 'postgres',
-        credentialRef: 'postgres:local',
+        ...warehouse,
         sql: 'select order_id from raw.orders;',
         limit: 2,
       })
@@ -56,6 +63,7 @@ describe('PostgresCanvasTransformDataSampleProbe', () => {
     expect(query.mock.calls).toEqual([
       ['begin transaction isolation level repeatable read read only'],
       ["set local statement_timeout = '3000ms'"],
+      ['select current_database() as database'],
       [
         'select * from (\nselect order_id from raw.orders\n) as dvt_transform_preview limit $1',
         [3],
@@ -64,11 +72,20 @@ describe('PostgresCanvasTransformDataSampleProbe', () => {
     ]);
   });
 
+  it('rolls back before sampling when the credential opens a different database', async () => {
+    const { probe, query, end } = harness();
+    await expect(
+      probe.previewTransformRows({ ...warehouse, database: 'other', sql: 'select 1', limit: 1 })
+    ).rejects.toMatchObject({ reason: 'connection_mismatch' });
+    expect(query.mock.calls.some(([sql]) => sql.startsWith('select * from ('))).toBe(false);
+    expect(query).toHaveBeenCalledWith('rollback');
+    expect(end).toHaveBeenCalledOnce();
+  });
+
   it('repeats the admitted final order outside the sample subquery', async () => {
     const { probe, query } = harness();
     await probe.previewTransformRows({
-      type: 'postgres',
-      credentialRef: 'postgres:local',
+      ...warehouse,
       sql: 'select id, amount from raw.orders order by amount desc nulls last, id asc',
       limit: 20,
       orderBy: [
@@ -76,7 +93,7 @@ describe('PostgresCanvasTransformDataSampleProbe', () => {
         { name: 'id', direction: 'ASC', nulls: 'FIRST' },
       ],
     });
-    expect(query.mock.calls[2]).toEqual([
+    expect(query.mock.calls[3]).toEqual([
       'select * from (\n' +
         'select id, amount from raw.orders order by amount desc nulls last, id asc\n' +
         ') as dvt_transform_preview order by "amount" DESC NULLS LAST, "id" ASC NULLS FIRST limit $1',
@@ -88,8 +105,7 @@ describe('PostgresCanvasTransformDataSampleProbe', () => {
     const { probe } = harness([]);
     await expect(
       probe.previewTransformRows({
-        type: 'postgres',
-        credentialRef: 'postgres:local',
+        ...warehouse,
         sql: 'select order_id from raw.orders except all select order_id from raw.orders',
         limit: 20,
       })
@@ -105,8 +121,7 @@ describe('PostgresCanvasTransformDataSampleProbe', () => {
   it('quotes punctuation and embedded double quotes as a single projected column name', async () => {
     const { probe, query } = harness();
     await probe.previewTransformRows({
-      type: 'postgres',
-      credentialRef: 'postgres:local',
+      ...warehouse,
       sql: 'select 1 as "Total; ""net"""',
       limit: 1,
       orderBy: [{ name: 'Total; "net"', direction: 'ASC', nulls: 'LAST' }],
@@ -125,8 +140,7 @@ describe('PostgresCanvasTransformDataSampleProbe', () => {
     const { probe, query } = harness();
     await expect(
       probe.previewTransformRows({
-        type: 'postgres',
-        credentialRef: 'postgres:local',
+        ...warehouse,
         sql: 'select 1 as order_id',
         limit: 1,
         orderBy: [key as never],
@@ -145,8 +159,7 @@ describe('PostgresCanvasTransformDataSampleProbe', () => {
     query.mockRejectedValueOnce(cause);
     await expect(
       probe.previewTransformRows({
-        type: 'postgres',
-        credentialRef: 'postgres:local',
+        ...warehouse,
         sql: 'select 1',
         limit: 1,
       })
@@ -160,8 +173,7 @@ describe('PostgresCanvasTransformDataSampleProbe', () => {
     query.mockRejectedValueOnce(cause);
     await expect(
       probe.previewTransformRows({
-        type: 'postgres',
-        credentialRef: 'postgres:local',
+        ...warehouse,
         sql: 'select client_id::integer from raw.client',
         limit: 1,
       })
@@ -174,8 +186,7 @@ describe('PostgresCanvasTransformDataSampleProbe', () => {
       const { probe, connect } = harness();
       await expect(
         probe.previewTransformRows({
-          type: 'postgres',
-          credentialRef: 'postgres:local',
+          ...warehouse,
           sql: 'select 1',
           limit: limit as number,
         })
@@ -195,14 +206,14 @@ describe('PostgresCanvasTransformDataSampleProbe', () => {
       const detail = 'private database connection detail';
       const cause = kind === 'postgres' ? new DatabaseError(detail, 0, 'error') : new Error(detail);
       Object.assign(cause, { code });
+      const currentQuery = query.getMockImplementation()!;
       query.mockImplementation(async (sql: string) => {
         if (sql.startsWith('select * from (')) throw cause;
-        return { rows: [], fields: [] };
+        return currentQuery(sql);
       });
 
       const failed = probe.previewTransformRows({
-        type: 'postgres',
-        credentialRef: 'postgres:local',
+        ...warehouse,
         sql: 'select order_id from raw.orders',
         limit: 20,
       });

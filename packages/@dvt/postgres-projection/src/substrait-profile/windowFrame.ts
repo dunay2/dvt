@@ -1,4 +1,4 @@
-/** Admit canonical, fixed-width ordered ROWS frames for moving aggregates. */
+/** Admit canonical ordered ROWS frames through the current row. */
 import {
   Expression_WindowFunction_BoundsType,
   type Expression_Literal,
@@ -7,6 +7,8 @@ import {
 } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
 
 export const currentRowBound = { kind: { case: 'currentRow', value: {} } } as const;
+export const unboundedRowBound = { kind: { case: 'unbounded', value: {} } } as const;
+export type RowsFrameStart = number | 'unbounded';
 
 /** RANGE from the start of the partition through the current peer group. */
 export const postgresDefaultWindowBounds = {
@@ -14,16 +16,16 @@ export const postgresDefaultWindowBounds = {
   upperBound: currentRowBound,
 } as const;
 
-export function readFixedRowsFrame(fn: Expression_WindowFunction): number | undefined {
+export function readRowsFrame(fn: Expression_WindowFunction): RowsFrameStart | undefined {
   if (fn.boundsType !== Expression_WindowFunction_BoundsType.ROWS) return undefined;
   if (fn.upperBound?.kind.case !== 'currentRow' || fn.sorts.length === 0) return undefined;
-  return readPrecedingOffset(fn.lowerBound);
+  return fn.lowerBound == null ? 'unbounded' : readLowerBound(fn.lowerBound);
 }
 
-function readPrecedingOffset(
-  bound: Expression_WindowFunction_Bound | undefined
-): number | undefined {
-  switch (bound?.kind.case) {
+function readLowerBound(bound: Expression_WindowFunction_Bound): RowsFrameStart | undefined {
+  switch (bound.kind.case) {
+    case 'unbounded':
+      return 'unbounded';
     case 'currentRow':
       return 0;
     case 'preceding': {

@@ -2,9 +2,9 @@
 /**
  * Owned concern: prove rich-node interaction and local geometry at three bounded graph sizes.
  * @baseline GH-3578: input geometry and published Output nullability have separate proofs.
- * @decision Inspect actual Input fields, fit before composition and wait on persisted state.
+ * @decision Expand the fitted Flow and pan to clipped titles before selecting their nodes.
  * @consequence Drag frames, release and reopen must not issue semantic draft writes.
- * @version 1.0.1
+ * @version 1.0.3
  */
 
 import { stubStatefulCanvasDraftAuthoring } from '../../support/canvasDraftAuthoring';
@@ -13,13 +13,16 @@ import {
   dragCanvasNodeOntoNode,
   openNodeWorkbenchSection,
 } from '../../support/canvasGraphAuthoring';
+import { revealCanvasSourceCard } from '../../support/canvasNodeInteraction';
 import {
   getE2eApiCalls,
   installE2eApiFetchStub,
   stubE2eJsonApi,
   waitForE2eApiCall,
 } from '../../support/e2eApiStub';
+import { leaveOverview } from '../../support/relationalWorkbench/columns';
 import { revisitWorkbenchCanvas } from '../../support/relationalWorkbench/navigation';
+import { revealCanvasElement } from '../../support/relationalWorkbench/pointer';
 import {
   E2E_PROJECT_WORKSPACE,
   stubShellBootstrapApis,
@@ -67,10 +70,24 @@ function visitPerformanceCanvas(): void {
   waitForE2eApiCall('/healthz', 'GET');
   waitForE2eApiCall('/capabilities', 'GET');
   waitForE2eApiCall('/workspace/graph/draft', 'GET');
+  revealCanvasSourceCard('performance-source-right');
+  leaveOverview();
+  cy.get('[data-testid="canvas-viewport"]').should('not.have.attr', 'data-overview');
 }
 
 function canvasNode(nodeId: string): Cypress.Chainable<JQuery<HTMLElement>> {
   return cy.get(`.react-flow__node[data-id="${nodeId}"]`);
+}
+
+function revealCanvasNodeTitle(nodeId: string): Cypress.Chainable<JQuery<HTMLElement>> {
+  return revealCanvasElement(
+    `.react-flow__node[data-id="${CSS.escape(nodeId)}"] [data-slot="graph-node-card-title"]`
+  );
+}
+
+function selectCanvasNode(nodeId: string): void {
+  revealCanvasNodeTitle(nodeId).click();
+  canvasNode(nodeId).should('have.class', 'selected');
 }
 
 function readPersistedNodePosition(
@@ -93,10 +110,10 @@ function readPersistedNodePosition(
 
 function expandColumns(nodeId: string): void {
   canvasNode(nodeId)
-    .find('button[aria-expanded]')
-    .contains(/Columns|Columnas/)
+    .contains('button[aria-expanded]', /Columns|Columnas/)
+    .should('be.visible')
     .then(($button) => {
-      if ($button.attr('aria-expanded') !== 'true') cy.wrap($button).click({ force: true });
+      if ($button.attr('aria-expanded') !== 'true') cy.wrap($button).click();
     });
 }
 
@@ -117,7 +134,7 @@ describe('Canvas geometry performance', () => {
           .contains(/Columns|Columnas/)
           .should('exist');
 
-        canvasNode('model-orders').click({ force: true }).should('have.class', 'selected');
+        selectCanvasNode('model-orders');
         expandColumns('model-orders');
         canvasNode('model-orders')
           .contains('[data-slot="graph-node-column-row"]', 'customer')
@@ -169,13 +186,12 @@ describe('Canvas geometry performance', () => {
             positionAfterDrag = readPersistedNodePosition(window, 'model-orders');
           });
         canvasNode('model-orders').should('have.class', 'selected');
+        revealCanvasNodeTitle('model-orders');
         canvasNode('model-orders')
           .contains('[data-slot="graph-node-column-row"]', 'customer')
           .should('be.visible');
 
-        canvasNode('model-orders')
-          .find('[data-slot="canvas-node-shell"]')
-          .rightclick({ force: true });
+        canvasNode('model-orders').find('[data-slot="graph-node-card-title"]').rightclick();
         cy.contains('[data-slot="canvas-node-context-menu-item"]', 'Properties').click();
         openNodeWorkbenchSection('columns');
         cy.get('[data-slot="canvas-node-workbench-tab-columns"]').should(

@@ -113,15 +113,15 @@ export class LocalWorkspaceFileHistoryRepository
     const tip = await git.readRef(ref);
     const blob = (await git.run(['hash-object', '-w', '--stdin'], file.content)).trim();
     if (tip && (await git.readRef(`${tip}:content`)) === blob) {
-      return { kind: 'committed', commitSha: tip };
+      return { kind: 'committed', commitSha: tip, deduplicated: true };
     }
 
     const tree = (await git.run(['mktree'], `100644 blob ${blob}\tcontent\n`)).trim();
-    const subject = `Save ${path.posix.basename(workspacePath)}`;
+    const subject = input.message ?? `Save ${path.posix.basename(workspacePath)}`;
     const commitSha = (
       await git.run(
-        ['commit-tree', tree, ...(tip ? ['-p', tip] : []), '-m', subject],
-        undefined,
+        ['commit-tree', tree, ...(tip ? ['-p', tip] : [])],
+        `${subject}\n`,
         input.author
       )
     ).trim();

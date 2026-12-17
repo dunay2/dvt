@@ -11,6 +11,7 @@ import {
   stubE2eJsonApi,
   waitForE2eApiCall,
 } from '../../support/e2eApiStub';
+import { pressNativeKey } from '../../support/nativeKeyboard';
 import {
   E2E_PROJECT_WORKSPACE,
   E2E_WORKSPACE_SESSION,
@@ -91,7 +92,13 @@ describe('Canvas project snapshot round trip', () => {
     const documentTab = (name: string): Cypress.Chainable<JQuery<HTMLElement>> =>
       cy.contains(top + ' [role="tab"]', name);
     documentTab('Sales canvas').should('have.attr', 'aria-selected', 'true');
-    cy.get(top + ' [data-slot="canvas-create-document"]').click();
+    cy.get('[data-slot="canvas-new"]').focus().should('be.focused');
+    pressNativeKey('Enter');
+    cy.get('[data-slot="canvas-new"]').should('have.attr', 'aria-expanded', 'true');
+    cy.get('[data-slot="canvas-create-document"]').should('be.focused');
+    pressNativeKey('Escape');
+    cy.get('[data-slot="canvas-new"]').should('be.focused').click();
+    cy.get('[data-slot="canvas-create-document"]').click();
     cy.get('[data-slot="canvas-document-name-form"] input').type('Forecast');
     cy.get('[data-slot="canvas-document-name-form"] button[type="submit"]').click();
     documentTab('Forecast').should('have.attr', 'aria-selected', 'true');

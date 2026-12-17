@@ -21,6 +21,7 @@ type ProjectCreationFormProps = Readonly<{
   showProjectNameHelp?: boolean;
   showTitle?: boolean;
   autoFocusProjectName?: boolean;
+  firstProject?: boolean;
   leadingAction?: ReactNode;
   renderActions?: (actions: ReactNode) => ReactNode;
 }>;
@@ -74,16 +75,16 @@ function ProjectCreationFields({
   copy,
   autoFocusProjectName,
   showProjectNameHelp,
+  firstProject,
 }: Readonly<{
   controller: ProjectCreationFormProps['controller'];
   copy: ProjectOnboardingCopy;
   autoFocusProjectName: boolean;
   showProjectNameHelp: boolean;
+  firstProject: boolean;
 }>): JSX.Element {
   const projectNameHelpId = useId();
   const projectNameInputId = `${projectNameHelpId}-input`;
-  const environmentInputId = `${projectNameHelpId}-environment`;
-  const environmentHelpId = `${environmentInputId}-help`;
   return (
     <>
       <ProjectOrganization controller={controller} copy={copy} />
@@ -106,6 +107,39 @@ function ProjectCreationFields({
           </span>
         ) : null}
       </div>
+      {firstProject ? (
+        <div className={styles.field}>
+          <span>{copy.initialEnvironmentLabel}</span>
+          <strong>{copy.developmentEnvironment}</strong>
+        </div>
+      ) : (
+        <ProjectOptionalFields controller={controller} copy={copy} />
+      )}
+      {!controller.canCreateProject ? (
+        <div className={styles.warning} role="alert">
+          {copy.creationUnavailableMessage}
+        </div>
+      ) : null}
+      {controller.formError ? (
+        <div className={styles.error} role="alert">
+          {controller.formError}
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+function ProjectOptionalFields({
+  controller,
+  copy,
+}: Readonly<{
+  controller: ProjectCreationFormProps['controller'];
+  copy: ProjectOnboardingCopy;
+}>): JSX.Element {
+  const environmentInputId = useId();
+  const environmentHelpId = `${environmentInputId}-help`;
+  return (
+    <>
       <div className={styles.field}>
         <Label htmlFor={environmentInputId}>{copy.initialEnvironmentLabel}</Label>
         <Input
@@ -133,16 +167,6 @@ function ProjectCreationFields({
           onChange={(event) => controller.setDescription(event.target.value)}
         />
       </Label>
-      {!controller.canCreateProject ? (
-        <div className={styles.warning} role="alert">
-          {copy.creationUnavailableMessage}
-        </div>
-      ) : null}
-      {controller.formError ? (
-        <div className={styles.error} role="alert">
-          {controller.formError}
-        </div>
-      ) : null}
     </>
   );
 }
@@ -179,6 +203,7 @@ export function ProjectCreationForm({
   showProjectNameHelp = false,
   showTitle = true,
   autoFocusProjectName = false,
+  firstProject = false,
   leadingAction,
   renderActions,
 }: ProjectCreationFormProps): JSX.Element {
@@ -213,6 +238,7 @@ export function ProjectCreationForm({
             copy={copy}
             autoFocusProjectName={autoFocusProjectName}
             showProjectNameHelp={showProjectNameHelp}
+            firstProject={firstProject}
           />
         ) : null}
       </div>

@@ -1,4 +1,4 @@
-﻿---
+---
 title: PR Preflight And CI Triage
 status: Active
 owner: Product / Architecture / Delivery / Docs
@@ -51,7 +51,10 @@ flowchart LR
    enabled. Both local entry points use the destination to select checks. Local
    validation requires Git comparison evidence, a checkout matching the committed candidate,
    whitespace checks and the repository formatter and lint rules for affected
-   files. A lint warning blocks integration.
+   files. If `origin/develop` advanced independently, the local comparison uses
+   its unique common ancestor with `HEAD`. Missing or ambiguous ancestry fails
+   validation. Hosted validation still requires the exact target revision as an
+   ancestor of the proposed merge. A lint warning blocks integration.
 3. Open the PR with `gh pr create --base develop`, supplying its validated title
    and body. GitHub evaluates the candidate merge in one required job,
    `Develop readiness`. Superseded runs for that PR are cancelled. Resolve
@@ -151,6 +154,24 @@ when either SHA changes; a cached pre-push stamp is not fresh DB evidence.
 Unavailable DB or invalid comparison evidence blocks integration. This
 [single-team boundary](../planning/proposals/mandatory/governance-and-docs/feature-mechanization-db-first-read-model-plan-20260605.md#single-team-validation-boundary)
 is a local operator obligation, not a check independently enforced by GitHub.
+
+#### Promote an approved release in stages
+
+Record the authorized historical checkpoint and frozen continuation SHA on
+the release issue. The checkpoint must be in the continuation's history and
+the continuation must be in the shared develop history. Use the exact full
+SHAs in `DVT_RELEASE_CHECKPOINT` and `DVT_RELEASE_CONTINUATION` for pre-push
+and for the local implementation evidence command. The implementation check
+requires a clean checkout and the observed `origin/main` as base.
+
+The continuation must pass the complete implementation proof against the
+same Planning DB snapshot. The stage must pass its own changed-file proof.
+Published responsibilities remain mandatory. A responsibility whose symbol
+is absent from both the base and the stage can belong to the continuation.
+The stage validates the owner and tests for each responsibility it delivers.
+Historical authority documents must match their exact reviewed Git blobs.
+The receipt identifies both extra commits. Run the final promotion with
+ordinary validation once the full continuation is restored.
 
 Changes confined to the Test Suite workflow or shared native-browser preparation
 action use the [hosted adapter validation boundary](../architecture/components/ci-governance/local-changed-files-gate-component.md#hosted-adapter-validation).
@@ -289,6 +310,12 @@ not a browser-retirement receipt, and forced retirement remains failed and
 unconfirmed for application-resource cleanup. This boundary is exercised with
 the actual CLI completion block and a real held module child, not only with a
 deferred JavaScript promise.
+
+On Windows, native Cypress runs up to eight admitted specs per invocation to
+bound memory growth. Each invocation must return fully passing evidence for
+its exact set before the next starts. All batches share the same preview or
+LIVE provider lease and the original deadline. Hosted and manual Docker
+execution keep their existing batch sizes.
 
 Each completed step reports its identity, elapsed duration, exit/signal and
 outcome. Timeout, cancellation, spawn errors and cleanup failures stop the plan;

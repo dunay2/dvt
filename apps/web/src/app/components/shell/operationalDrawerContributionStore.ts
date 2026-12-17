@@ -6,6 +6,7 @@ import type {
 } from '../../types/canvasExecutionSelectionRecovery';
 import type { OperationalDrawerSelectionRecoveryMessages } from './operationalDrawerSelectionRecoveryMessages';
 import type { CanvasDataSample } from '../../ports/canvasDataSample';
+import type { RunSnapshot } from '../../ports/runs';
 import type { ReactNode } from 'react';
 
 export type OperationalDrawerDataTabId = `data:${string}`;
@@ -79,6 +80,7 @@ export type OperationalDrawerContribution = Readonly<{
   }>;
   runs: Readonly<{
     activeRunId: string | null;
+    observedRun?: Pick<RunSnapshot, 'runId' | 'status'>;
     canStartRun: boolean;
     onStartRun: () => void;
     status: 'active' | 'ready' | 'blocked';

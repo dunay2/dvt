@@ -28,7 +28,6 @@ import {
   type DvtSubstraitProjectionSource,
 } from './canvasDvtSubstraitProjection';
 import { encodeDvtSubstraitSemanticDocument } from './canvasDvtSubstraitSemanticDocument';
-import * as outputProjection from './canvasDvtSubstraitOutputProjection';
 import { applyCanvasInspectorNodeDraft } from './canvasInspectorAuthoringModel';
 import { mapCanonicalNodeToCanvasNode } from './canvasNodeMapper';
 import {
@@ -885,8 +884,7 @@ describe('CanvasNodeWorkbenchPanel', () => {
     expect(container.querySelector('[data-testid="monaco-code-editor"]')).toBeNull();
   });
 
-  it('shows Substrait first and queries authorized PostgreSQL SQL only after explicit output selection', async () => {
-    const project = vi.spyOn(outputProjection, 'projectDvtSubstraitTransformOutputToPostgresSql');
+  it('opens authorized PostgreSQL SQL and keeps the selected model Substrait available', async () => {
     const projectTransformSql = vi.fn(async (input: TransformSqlProjectionRequest) => ({
       ...input,
       schemaVersion: 'canvas-transform-sql-projection.v1' as const,
@@ -917,34 +915,23 @@ describe('CanvasNodeWorkbenchPanel', () => {
       'outputSelector'
     );
 
-    const canonicalViewer = requireWorkbenchElement(
-      codeSection.querySelector<HTMLElement>('[data-testid="monaco-code-viewer"]'),
-      'canonicalViewer'
+    expect(outputSelector.value).toBe('postgres-sql');
+    await expectAuthorizedSqlViewer(codeSection);
+    expect(projectTransformSql).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ transformNodeId: DVT_SUBSTRAIT_TRANSFORM_NODE.id })
     );
-
-    expect(outputSelector.value).toBe('substrait');
-    expect(project).not.toHaveBeenCalled();
-    expect(canonicalViewer.dataset.language).toBe('json');
-    expect(canonicalViewer.textContent).toContain('dvt-substrait-semantic-document.v1');
     expect(
       Array.from(codeSection.querySelectorAll('p') ?? [], (paragraph) => paragraph.textContent)
     ).not.toEqual(expect.arrayContaining([expect.stringMatching(/Substrait document|SHA-256/)]));
     expect(codeSection.textContent).not.toContain('Convert to SQL');
 
     await act(async () => {
-      fireEvent.change(outputSelector!, { target: { value: 'postgres-sql' } });
-      await Promise.resolve();
+      fireEvent.change(outputSelector, { target: { value: 'substrait' } });
     });
-
-    await expectAuthorizedSqlViewer(codeSection);
-    expect(project).toHaveBeenCalledOnce();
-    expect(projectTransformSql).toHaveBeenCalledOnce();
-    expect(project.mock.calls[0]![0].transformNode.id).toBe(DVT_SUBSTRAIT_TRANSFORM_NODE.id);
-    expect(codeSection.querySelector('[data-testid="monaco-code-viewer"]')?.textContent).toBe(
-      (await project.mock.results[0]!.value).sql
+    expect(codeSection.querySelector('[data-testid="monaco-code-viewer"]')?.textContent).toContain(
+      'dvt-substrait-semantic-document.v1'
     );
-    project.mockRestore();
-    expect(outputSelector.value).toBe('postgres-sql');
+    expect(projectTransformSql).toHaveBeenCalledOnce();
   });
 
   it.each([

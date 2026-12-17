@@ -81,17 +81,25 @@ function assertContextSelectorAndDirectNavigation(): void {
   cy.get('[data-slot="left-navigation-link"]').then(($links) => {
     expect([...$links].map((link) => link.getAttribute('href'))).to.deep.equal([
       '/canvas',
-      '/templates',
       '/runs',
-      '/plugins',
-      '/admin',
+      '/local-data',
       '/projects',
     ]);
   });
+  cy.get('[data-slot="shell-more-navigation"]').click();
+  cy.get('[data-slot="shell-more-destinations"] a').should((links) =>
+    expect(Array.from(links, (a) => a.getAttribute('href'))).to.deep.equal([
+      '/templates',
+      '/plugins',
+      '/admin',
+    ])
+  );
   cy.get('[data-slot="left-navigation-link"][href="/plugins"]').should('be.visible');
   cy.get('[data-slot="left-navigation-link"][href="/admin"]')
     .should('be.visible')
     .and('have.attr', 'aria-label', 'Administración');
+  pressNativeKey('Escape');
+  cy.get('[data-slot="shell-more-navigation"]').should('be.focused');
   cy.get('[data-slot="left-navigation-link"][href="/canvas"]').should(
     'have.attr',
     'aria-current',
@@ -210,7 +218,7 @@ function assertCreatedCanvasCodeSurface({
   cy.get('[data-slot="canvas-code-main-tab"]')
     .should('be.visible')
     .and('have.attr', 'aria-selected', 'true')
-    .and('contain.text', 'Código');
+    .and('have.text', MODEL_PATH);
   cy.get('[data-slot="canvas-code-workspace-surface"]').should('be.visible');
   waitForE2eApiCall('/workspace/files', 'GET');
   for (const path of ['dbt_project.yml', 'models', 'models/analytics', MODEL_PATH]) {

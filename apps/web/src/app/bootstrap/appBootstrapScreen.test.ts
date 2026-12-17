@@ -219,7 +219,7 @@ describe('appBootstrapScreen', () => {
     expectProgress(60);
     expect(getRequiredElement('app-loading-announcement').getAttribute('aria-busy')).toBe('false');
     expect(getRequiredElement('app-loading-steps').textContent).toContain(
-      'Unable to reach /healthz.'
+      'Checking platform health failed during startup.'
     );
   });
 
@@ -261,7 +261,12 @@ describe('appBootstrapScreen', () => {
     expect(document.getElementById('app-loading-title')?.textContent).toBe(
       'Raven could not finish startup'
     );
-    expect(document.getElementById('app-loading-message')?.textContent).toBe('Startup blew up.');
+    expect(getRequiredElement('app-loading-message').textContent).toBe(
+      'An unexpected startup error occurred.'
+    );
+    expect(getRequiredElement('app-loading-recovery').hidden).toBe(false);
+    expect(getRequiredElement('app-loading-retry').textContent).toBe('Retry');
+    expect(getRequiredElement('app-loading-detail').textContent).toBe('Startup blew up.');
     const routeStep = document.querySelector<HTMLElement>('[data-bootstrap-step="route"]');
     expect(routeStep?.dataset.status).toBe('error');
 

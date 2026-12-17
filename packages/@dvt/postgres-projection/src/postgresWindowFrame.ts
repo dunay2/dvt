@@ -1,4 +1,4 @@
-/** The ordered, fixed-width PostgreSQL ROWS frame admitted for moving aggregates. */
+/** Translate ordered PostgreSQL ROWS bounds to the pinned Substrait representation. */
 import {
   Expression_WindowFunction_BoundSchema,
   Expression_WindowFunction_BoundsType,
@@ -7,7 +7,11 @@ import {
 import { create } from '@bufbuild/protobuf';
 
 import type { PostgresAstNode } from './postgresAst.js';
-import { currentRowBound } from './substrait-profile/windowFrame.js';
+import {
+  currentRowBound,
+  unboundedRowBound,
+  type RowsFrameStart,
+} from './substrait-profile/windowFrame.js';
 
 // PostgreSQL 16 WindowDef frame options from nodes/parsenodes.h.
 export const defaultWindowFrame = 1058;
@@ -15,6 +19,8 @@ export const precedingRowsToCurrent = 3093;
 export const precedingRows = 3077;
 export const currentRowsToCurrent = 1557;
 export const currentRows = 1541;
+export const unboundedRowsToCurrent = 1077;
+export const unboundedRows = 1061;
 
 function precedingBound(offset: number): NonNullable<Expression_WindowFunction['lowerBound']> {
   const rows = BigInt(offset);
@@ -32,23 +38,30 @@ function precedingBound(offset: number): NonNullable<Expression_WindowFunction['
   });
 }
 
-export function fixedRowsFrame(
-  offset: number
+export function rowsFrame(
+  start: RowsFrameStart
 ): Pick<Expression_WindowFunction, 'boundsType' | 'lowerBound' | 'upperBound'> {
   return {
     boundsType: Expression_WindowFunction_BoundsType.ROWS,
-    lowerBound:
-      offset === 0
-        ? create(Expression_WindowFunction_BoundSchema, currentRowBound)
-        : precedingBound(offset),
+    lowerBound: rowsLowerBound(start),
     upperBound: create(Expression_WindowFunction_BoundSchema, currentRowBound),
   };
 }
 
-export function pgFixedRowsFrame(offset: number): PostgresAstNode {
-  if (offset === 0) return { frameOptions: currentRowsToCurrent };
+function rowsLowerBound(
+  start: RowsFrameStart
+): NonNullable<Expression_WindowFunction['lowerBound']> {
+  if (start === 'unbounded')
+    return create(Expression_WindowFunction_BoundSchema, unboundedRowBound);
+  if (start === 0) return create(Expression_WindowFunction_BoundSchema, currentRowBound);
+  return precedingBound(start);
+}
+
+export function pgRowsFrame(start: RowsFrameStart): PostgresAstNode {
+  if (start === 'unbounded') return { frameOptions: unboundedRowsToCurrent };
+  if (start === 0) return { frameOptions: currentRowsToCurrent };
   return {
     frameOptions: precedingRowsToCurrent,
-    startOffset: { A_Const: { ival: { ival: offset } } },
+    startOffset: { A_Const: { ival: { ival: start } } },
   };
 }

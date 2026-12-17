@@ -1,7 +1,7 @@
 /** A Run link carries its real model, workspace and file authority across Router navigation. */
 import { expect, it } from 'vitest';
 import type { RunSnapshot } from '../../ports/runs';
-import { projectRunModelLinks } from './runModelNavigation';
+import { projectRunModelLinks, resolveModelOrigin } from './runModelNavigation';
 
 const scope = { tenantId: 'tenant', projectId: 'project', environmentId: 'dev' };
 const snapshot: RunSnapshot = {
@@ -32,7 +32,33 @@ it('links to the recorded model and preserves special characters in its authorit
     environment: 'dev',
   });
 });
+it('returns only to the recorded completed result for this model and scope', () => {
+  const params = new URLSearchParams(projectRunModelLinks(snapshot, scope)[0]!.href.split('?')[1]);
+  expect(resolveModelOrigin(snapshot, scope, params)).toBe('/runs/run?tab=result');
+  expect(resolveModelOrigin({ ...snapshot, status: 'failed' }, scope, params)).toBeNull();
+  expect(resolveModelOrigin({ ...snapshot, runId: 'other' }, scope, params)).toBeNull();
+  expect(resolveModelOrigin(snapshot, { ...scope, environmentId: 'prod' }, params)).toBeNull();
+  params.set('model', 'another');
+  expect(resolveModelOrigin(snapshot, scope, params)).toBeNull();
+});
+
 it('does not substitute a model from another project or a legacy run', () => {
   expect(projectRunModelLinks(snapshot, { ...scope, projectId: 'other' })).toEqual([]);
   expect(projectRunModelLinks({ runId: 'legacy', status: 'completed' }, scope)).toEqual([]);
+});
+
+it('omits a rejected model without discarding the other executed models', () => {
+  const unavailable = new URLSearchParams({ unavailable: '1', model: 'model.demo.orders' });
+  const multiple = {
+    ...snapshot,
+    modelSelection: {
+      ...snapshot.modelSelection!,
+      modelIds: ['model.demo.orders', 'model.demo.users'],
+    },
+  };
+  expect(projectRunModelLinks(multiple, scope, unavailable).map((link) => link.modelId)).toEqual([
+    'model.demo.users',
+  ]);
+  expect(projectRunModelLinks(snapshot, scope, unavailable)).toEqual([]);
+  expect(projectRunModelLinks(snapshot, scope, new URLSearchParams('unavailable=1'))).toEqual([]);
 });

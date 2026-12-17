@@ -41,6 +41,15 @@ export const ExecuteWorkspaceSqlRequestSchema = z
   })
   .strict();
 
+/** The API and editor must decode the same original identifier in a diagnostic span. */
+export const WORKSPACE_SQL_IDENTIFIER_PATTERN =
+  /(?:"(?:[^"]|"")+"|[a-zA-Z_\u0080-\u{10FFFF}][\w$\u0080-\u{10FFFF}]*)/u.source;
+
+export function decodeWorkspaceSqlIdentifier(token: string): string {
+  if (token.startsWith('"')) return token.slice(1, -1).replaceAll('""', '"');
+  return token.replace(/[A-Z]/gu, (letter) => letter.toLowerCase());
+}
+
 export const WorkspaceSqlDiagnosticSchema = z
   .object({
     message: NonBlankStringSchema,
@@ -56,6 +65,8 @@ export const WorkspaceSqlFailureSchema = z
       'provider_unsupported',
       'connection_unavailable',
       'invalid_text_representation',
+      'undefined_table',
+      'undefined_column',
       'query_timeout',
       'query_failed',
     ]),

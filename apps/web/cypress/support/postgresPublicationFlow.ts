@@ -30,6 +30,7 @@ import {
   openWorkbenchModel,
 } from './relationalWorkbench/navigation';
 import { workbenchOperation } from './relationalWorkbench/operationMenu';
+import { submitPublicationRun } from './startRunReceiptReplay';
 
 const publicationColumns = [
   'customer_id',
@@ -117,7 +118,8 @@ export function composePublicationModel(modelId: string): void {
 
 export function runPublicationModel(
   modelId: string,
-  scope: WorkspaceGraphDraftScope
+  scope: WorkspaceGraphDraftScope,
+  loseReceipt = false
 ): Cypress.Chainable<{ runId: string; evidence: DvtPostgresPublicationEvidence }> {
   let planSha = '';
   cy.intercept('POST', '**/plans/preview').as('publicationPreview');
@@ -130,16 +132,16 @@ export function runPublicationModel(
     planSha = response!.body.planRef.sha256;
     expect(planSha).to.match(/^[a-f0-9]{64}$/);
   });
-  cy.intercept('POST', '**/runs/start').as('publicationStart');
-  cy.get('[data-slot="plan-preview-start-run"]').should('be.enabled').click();
-  cy.wait('@publicationStart').then(({ response }) => {
-    expect(response?.statusCode, response?.body?.error?.reason).to.equal(202);
+  let expectedRunId: string;
+  submitPublicationRun(scope, loseReceipt).then((runId) => {
+    expectedRunId = runId;
   });
   return cy
     .location('pathname', { timeout: 20_000 })
     .should('match', /^\/runs\/[^/]+$/)
     .then((pathname) => {
       const runId = pathname.split('/').pop()!;
+      expect(runId).to.equal(expectedRunId);
       cy.get('[data-slot="run-itinerary-card"]', { timeout: 30_000 }).should(
         'contain.text',
         'completed'

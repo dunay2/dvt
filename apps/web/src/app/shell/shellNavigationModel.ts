@@ -4,6 +4,8 @@ import { FolderOpen, Shield, Puzzle } from 'lucide-react';
 import { resolveString, type LocalizableString } from '../plugins/contracts/PluginManifest';
 import type { ShellNavigationViewContribution } from '../plugins/registry';
 import { adminViewCopy } from '../views/admin/copy';
+import { DuckDbIcon } from '../views/localData/DuckDbIcon';
+import { localDataNavigationLabel } from '../views/localData/localDataCopy';
 
 export type ShellRouteHeading = Readonly<{
   title: string;
@@ -30,6 +32,13 @@ const SHELL_NAV: readonly Readonly<
     headingTitle?: LocalizableString;
   }
 >[] = [
+  {
+    to: '/local-data',
+    icon: DuckDbIcon,
+    label: localDataNavigationLabel,
+    level: 'extended',
+    source: 'shell',
+  },
   {
     to: '/plugins',
     icon: Puzzle,

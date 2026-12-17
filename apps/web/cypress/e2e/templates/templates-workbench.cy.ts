@@ -10,6 +10,7 @@ import { APPLICATION_LANGUAGE_STORAGE_KEY } from '../../../src/app/stores/applic
 import { contextFixture } from '../../../src/app/views/code/codeWorkspaceFileContext.test-support';
 import { stubCanvasDraftRead } from '../../support/canvasDraftAuthoring';
 import { stubE2eApi, stubE2eJsonApi } from '../../support/e2eApiStub';
+import { resolvedToken } from '../../support/resolvedToken';
 import {
   E2E_PROJECT_WORKSPACE,
   stubShellBootstrapApis,
@@ -62,18 +63,6 @@ function stubProjectFiles(files: ReadonlyMap<string, FileContent> = new Map()): 
             },
     };
   });
-}
-
-function resolvedToken(window: Window, property: string, token: string): string {
-  const probe = window.document.createElement('span');
-  probe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;display:block';
-  probe.style.setProperty(property, `var(${token})`);
-  window.document.body.append(probe);
-  try {
-    return window.getComputedStyle(probe).getPropertyValue(property);
-  } finally {
-    probe.remove();
-  }
 }
 
 function assertCompactTemplatesPresentation(): void {
@@ -235,15 +224,20 @@ describe('Templates workbench', () => {
 
     cy.get('[data-slot="app-route-error-boundary"]').should('not.exist');
     cy.get('[data-slot="shell-app-menu-trigger"]').should('not.exist');
+    cy.get('[data-slot="shell-more-navigation"]').click();
     cy.get('[data-slot="left-navigation-link"][href="/templates"]').should('be.visible').focus();
     cy.press(Cypress.Keyboard.Keys.ENTER);
 
     cy.location('pathname').should('eq', '/templates');
+    cy.get('[data-slot="shell-more-navigation"]')
+      .should('have.attr', 'data-active', 'true')
+      .click();
     cy.get('[data-slot="left-navigation-link"][href="/templates"]').should(
       'have.attr',
       'aria-current',
       'page'
     );
+    cy.press(Cypress.Keyboard.Keys.ESC);
     cy.get('[data-slot="route-workbench-header"]').contains('Templates').should('be.visible');
     cy.contains('button[aria-pressed="true"]', 'Snowflake Task').should('be.visible');
     cy.get('input[name="taskName"]')
@@ -264,6 +258,7 @@ describe('Templates workbench', () => {
 
     cy.get('[data-slot="app-route-error-boundary"]').should('not.exist');
     cy.get('[data-slot="route-workbench-frame"]').should('be.visible');
+    cy.press(Cypress.Keyboard.Keys.ESC);
     cy.get('[data-slot="route-workbench-header"]').contains('Templates').should('be.visible');
     cy.contains('button', 'Snowflake Task').should('be.visible');
     cy.contains('Preview blocked').should('be.visible');

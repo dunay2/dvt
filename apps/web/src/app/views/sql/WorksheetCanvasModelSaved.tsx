@@ -38,7 +38,7 @@ export function WorksheetCanvasModelSaved({
       </p>
       <div className={styles.receiptActions}>
         <Button size="sm" asChild>
-          <Link ref={openButton} to={modelDestination(proposal)}>
+          <Link ref={openButton} to={modelDestination(proposal)} onClick={onKeepSql}>
             {copy.openModel}
           </Link>
         </Button>

@@ -1,3 +1,41 @@
+/** Fit changes zoom first. React Flow measures the resulting card layout on the next paint. */
+function fitCanvasCards(): void {
+  cy.get('.react-flow__controls-fitview').click();
+  cy.window({ log: false }).then(
+    (window) =>
+      new Cypress.Promise<void>((resolve) => {
+        window.requestAnimationFrame(() => window.requestAnimationFrame(() => resolve()));
+      })
+  );
+}
+
+function expandGroupedSource(card: string, instance: string): void {
+  cy.get(`${card}, ${instance}`).then(($matches) => {
+    if ($matches.is(instance)) {
+      cy.get('[data-slot="canvas-card-density"]')
+        .should('have.attr', 'aria-pressed', 'true')
+        .click();
+      cy.get(instance).should('not.exist');
+      cy.get(card).should('have.length', 1);
+    }
+  });
+}
+
+/** Fit can cross the automatic density threshold. Reframe the actual individual cards. */
+export function revealCanvasSourceCard(sourceId: string): void {
+  const id = CSS.escape(sourceId);
+  const card = `.react-flow__node[data-id="${id}"]`;
+  const instance = `[data-slot="graph-node-grouped-sources"] [data-source-id="${id}"]`;
+  expandGroupedSource(card, instance);
+  fitCanvasCards();
+  cy.get(`${card}, ${instance}`).then(($matches) => {
+    if (!$matches.is(instance)) return;
+    expandGroupedSource(card, instance);
+    fitCanvasCards();
+  });
+  cy.get(card).should('have.length', 1).and('be.visible');
+}
+
 /** Resolve a visible node and open its context menu through the native Canvas. */
 export function getVisibleCanvasNode(nodeName: string): Cypress.Chainable<JQuery<HTMLElement>> {
   return cy

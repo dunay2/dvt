@@ -1,7 +1,16 @@
 /** Browser proof for overview output controls and recovery from a scoped Preview warning. */
-import { getE2eApiCalls } from '../../support/e2eApiStub';
+import { DVT_REJECTIONS, parsePlanPreviewRejectedOutcome } from '@dvt/contracts';
+
+import {
+  clickPreviewExecutionPlan,
+  selectCanvasClosure,
+} from '../../support/canvasExecutionSelection';
+import { getE2eApiCalls, stubE2eJsonApi } from '../../support/e2eApiStub';
 import { pressNativeKey } from '../../support/nativeKeyboard';
-import { visitWorkbenchCanvas } from '../../support/relationalWorkbench/navigation';
+import {
+  openWorkbenchModel,
+  visitWorkbenchCanvas,
+} from '../../support/relationalWorkbench/navigation';
 import { stubWorkbenchScenario } from '../../support/relationalWorkbench/scenario';
 
 const viewport = '[data-testid="canvas-viewport"]:visible';
@@ -52,5 +61,36 @@ describe('Canvas visual audit', () => {
     cy.get(modelCard).should('have.class', 'selected');
     cy.get('[data-slot="shell-preview-command"]').should('be.enabled');
     cy.then(() => expect(getE2eApiCalls(/\/preview/, 'POST')).to.have.length(0));
+  });
+
+  it('reveals Canvas and focuses the affected model materialization from the Model tab', () => {
+    const { code, cause, reason } = DVT_REJECTIONS.runDispositionUnsupported;
+    const details = parsePlanPreviewRejectedOutcome({
+      contractVersion: '1.0.0',
+      kind: 'selection-rejected',
+      rejection: { code, cause, reason },
+    });
+    stubE2eJsonApi(
+      'POST',
+      '/plans/preview',
+      { error: { type: 'unprocessable', reason: 'plan_rejected', details } },
+      { statusCode: 422 }
+    );
+
+    selectCanvasClosure(['join-transform']);
+    openWorkbenchModel();
+    cy.get('#canvas-workspace-tab').should('have.attr', 'aria-selected', 'false');
+    clickPreviewExecutionPlan();
+
+    const dialog = '[data-testid="plan-preview-modal"]';
+    const materialization =
+      '[data-model-id="join-transform"] select[name="dvt-transform-materialization"]';
+    cy.get(dialog).contains('button', 'Review materialization').focus();
+    pressNativeKey('Enter');
+    cy.get(dialog).should('not.exist');
+    cy.get('#canvas-workspace-tab').should('have.attr', 'aria-selected', 'true');
+    cy.get(materialization).should('be.visible').and('be.focused').and('have.value', 'view');
+    pressNativeKey('ArrowDown');
+    cy.get(materialization).should('have.value', 'table');
   });
 });

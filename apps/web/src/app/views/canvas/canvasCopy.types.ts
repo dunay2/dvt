@@ -2,6 +2,11 @@
 export type CanvasDisabledCapability = 'plan_preview' | 'run_start' | 'graph_edits';
 
 export type CanvasViewCopy = {
+  readonly firstModelDraftTitle: string;
+  readonly firstModelDraftNameLabel: string;
+  readonly firstModelDraftAddSourceLabel: string;
+  readonly firstModelDraftInputsLabel: string;
+  readonly firstModelDraftIncorporateLabel: string;
   readonly showCardMetricsLabel: string;
   readonly relationalModelCopyDropLabel: string;
   readonly relationalModelCopyUnavailableMessage: string;
@@ -295,8 +300,8 @@ export type CanvasViewCopy = {
   readonly planPreviewRetriesLabel: string;
   readonly planPreviewConcurrencyLabel: string;
   readonly planPreviewWarehouseLabel: string;
-  readonly planPreviewExportJsonAction: string;
   readonly planPreviewStartRunAction: string;
+  readonly planPreviewRecoverRunAction: string;
   readonly planPreviewSelectionRejectedTitle: string;
   readonly planPreviewAffectedModelLabel: string;
   readonly planPreviewReviewMaterialization: string;
@@ -325,6 +330,7 @@ export type CanvasViewCopy = {
   readonly planPreviewDecisionBoundedSelectionReason: string;
   readonly runStartedMessage: string;
   readonly runStartingMessage: string;
+  readonly runReceiptUnavailableMessage: string;
   readonly planStatusRunAuthorizationDeniedMessage: string;
   readonly planStatusDraftSavingMessage: string;
   readonly planStatusDraftUnavailableMessage: string;

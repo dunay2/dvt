@@ -28,3 +28,7 @@ export function isDecimalSumOperand(type: Type): boolean {
   const { precision, scale, typeVariationReference } = type.kind.value;
   return [precision > 0, precision <= 19, scale === 0, typeVariationReference === 0].every(Boolean);
 }
+
+export function isWindowDecimalSumOperand(type: Type): boolean {
+  return isDecimalSumOperand(type) || isWholeDecimal38(type);
+}

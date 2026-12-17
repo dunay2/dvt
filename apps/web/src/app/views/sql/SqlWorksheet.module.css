@@ -1,5 +1,6 @@
 /* Scoped geometry and presentation for the independent SQL worksheet. */
 .toolbar {
+  container-type: inline-size;
   display: flex;
   flex-wrap: wrap;
   flex-shrink: 0;
@@ -42,7 +43,7 @@
 .connectionPicker {
   position: relative;
   min-width: 0;
-  width: clamp(9rem, 24vw, 18rem);
+  width: clamp(9rem, 36cqi, 18rem);
 }
 .connectionIcon {
   position: absolute;
@@ -125,6 +126,7 @@
 }
 .root {
   display: flex;
+  gap: 0;
   flex: 1;
   flex-direction: column;
   width: 100%;
@@ -134,6 +136,123 @@
   overflow: hidden;
   background: var(--surface-panel);
   color: var(--text-primary);
+}
+
+.tabBar {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: var(--spacing);
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-block-end: 1px solid var(--border-subtle);
+}
+
+.tabList {
+  justify-content: flex-start;
+  width: auto;
+  height: auto;
+  min-width: 0;
+  padding: 0;
+  flex: none;
+  overflow: visible;
+  border-radius: 0;
+  background: transparent;
+}
+
+.tabItem {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: var(--spacing);
+  padding-inline-end: var(--spacing);
+}
+
+.tabItem[data-active='true'] {
+  background: var(--surface-subtle);
+}
+
+.tabActions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--spacing);
+  margin-inline-start: auto;
+}
+
+.compactActions {
+  display: none;
+}
+
+@container documents (max-width: 44rem) {
+  .tabActions {
+    display: none;
+  }
+
+  .compactActions {
+    display: inline-flex;
+    width: var(--shell-control-height);
+    height: var(--shell-control-height);
+  }
+
+  .tabItem {
+    gap: 0;
+    padding-inline-end: 0;
+  }
+
+  .tabItem [role='tab'] {
+    padding-inline: calc(var(--spacing) * 0.5);
+  }
+}
+
+.closeTab {
+  width: calc(var(--spacing) * 5);
+  height: calc(var(--spacing) * 5);
+  color: var(--text-muted);
+}
+
+.closeTab svg {
+  width: calc(var(--spacing) * 3);
+  height: calc(var(--spacing) * 3);
+}
+
+.tabPanel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.tabPanel[hidden] {
+  display: none;
+}
+
+.documentColumns,
+.documentColumn,
+.documentHost {
+  display: flex;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+
+.documentHost {
+  flex: 1;
+}
+
+.documentColumn[data-active='true'] {
+  box-shadow: inset 0 1px var(--focus-ring);
+}
+
+.fileDock {
+  display: flex;
+  flex: 0 0 auto;
+  justify-content: flex-end;
+  padding-inline: var(--spacing);
+  border-block-start: 1px solid var(--border-subtle);
 }
 .message,
 .error {
@@ -184,9 +303,6 @@
   list-style: none;
 }
 .objects {
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing);
   padding-block-start: var(--spacing);
   border-top: 1px solid var(--border-subtle);
 }
@@ -194,11 +310,48 @@
   margin: 0;
   font-size: var(--text-ui-caption);
   font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+  padding-block: var(--spacing);
+}
+
+.schemaRow {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: var(--shell-control-height);
+  gap: var(--spacing);
+  padding-inline: calc(var(--spacing) * 2);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-ui-caption);
+  text-align: start;
+}
+
+.schemaRow:hover,
+.schemaRow[aria-expanded='true'] {
+  background: var(--surface-hover);
+}
+
+.schemaRow[aria-expanded='true'] svg {
+  transform: rotate(90deg);
+}
+
+.schemaRow small {
+  margin-inline-start: auto;
+  color: var(--text-muted);
+}
+
+.schemaRow span,
+.objectButton span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .objectSearch {
   display: flex;
   min-width: 0;
   gap: var(--spacing);
+  margin-block: var(--spacing);
 }
 .search {
   flex: 1;
@@ -206,19 +359,21 @@
   min-width: 0;
 }
 .search:focus-visible,
+.schemaRow:focus-visible,
 .objectButton:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 .objectButton {
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing);
   width: 100%;
   padding: var(--spacing) calc(var(--spacing) * 2);
   text-align: left;
   border-radius: var(--radius-md);
-  font-size: var(--text-ui);
-  overflow-wrap: anywhere;
+  font-size: var(--text-ui-caption);
   cursor: grab;
 }
 .objectButton:hover {
@@ -230,4 +385,13 @@
 }
 .objectButton small {
   color: var(--text-secondary);
+}
+.draftTime {
+  color: var(--text-subtle);
+  font-size: var(--text-ui);
+  white-space: nowrap;
+}
+.connectionDialog {
+  max-block-size: calc(100dvh - 2rem);
+  overflow: auto;
 }

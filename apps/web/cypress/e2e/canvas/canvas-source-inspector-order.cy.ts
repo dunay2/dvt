@@ -7,6 +7,7 @@ import {
   stubE2eJsonApi,
   waitForE2eApiCall,
 } from '../../support/e2eApiStub';
+import { revealCanvasElement } from '../../support/relationalWorkbench/pointer';
 import {
   E2E_PROJECT_WORKSPACE,
   stubShellBootstrapApis,
@@ -277,7 +278,7 @@ describe('Canvas Source Inspector ordering', () => {
     cy.get(zoomOut).click();
     cy.get(columns).should('have.attr', 'aria-expanded', 'false');
 
-    cy.get(columns).should('be.visible').click().should('have.attr', 'aria-expanded', 'true');
+    revealCanvasElement(columns).click().should('have.attr', 'aria-expanded', 'true');
     zoomToMaximum();
     cy.get(zoomOut).click();
     cy.get(columns).should('have.attr', 'aria-expanded', 'true');

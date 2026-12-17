@@ -55,7 +55,7 @@ afterEach(async () => {
 });
 
 describe('Direct shell navigation', () => {
-  it('opens the Admin workbench directly from another route', async () => {
+  it('opens the Admin workbench through More and marks the active destination', async () => {
     await act(async () => {
       root.render(
         <MemoryRouter key="admin-entry" initialEntries={['/templates']}>
@@ -66,12 +66,17 @@ describe('Direct shell navigation', () => {
         </MemoryRouter>
       );
     });
-    const admin = within(container).getByRole('link', { name: 'Admin' });
+    const more = within(container).getByRole('button', { name: 'More' });
+    await act(async () => fireEvent.click(more));
+    const admin = within(document.body).getByRole('link', { name: 'Admin' });
     expect(admin.getAttribute('href')).toBe('/admin');
     expect(admin.getAttribute('aria-current')).toBeNull();
     await act(async () => fireEvent.click(admin));
-    expect(admin.getAttribute('aria-current')).toBe('page');
-    expect(within(document.body).queryByRole('menu')).toBeNull();
+    expect(more.getAttribute('aria-expanded')).toBe('false');
+    expect(more.getAttribute('data-active')).toBe('true');
+    await act(async () => fireEvent.click(more));
+    const current = within(document.body).getByRole('link', { name: 'Admin' });
+    expect(current.getAttribute('aria-current')).toBe('page');
   });
 
   it('keeps one Git entry across routes and delegates current Canvas activation without navigation', async () => {

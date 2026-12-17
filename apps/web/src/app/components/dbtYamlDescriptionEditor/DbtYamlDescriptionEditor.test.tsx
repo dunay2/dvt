@@ -10,7 +10,10 @@ import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { IDbtYamlDescriptionEditPort } from '../../ports/dbtYamlDescriptionEdit';
+import {
+  DbtYamlDescriptionEditError,
+  type IDbtYamlDescriptionEditPort,
+} from '../../ports/dbtYamlDescriptionEdit';
 import { AppServicesProvider } from '../../services/AppServicesContext';
 import type { CanonicalNode } from '../../types/canonical';
 import { DbtYamlDescriptionEditor } from './DbtYamlDescriptionEditor';
@@ -180,11 +183,19 @@ describe('DbtYamlDescriptionEditor', () => {
     });
   });
 
-  it('does not apply a stale review and reloads the latest analyzed description', async () => {
-    const staleProposal = { ...PROPOSAL, previousDescription: 'External change.' };
+  it.each([
+    [
+      'the returned proposal already changed',
+      () => Promise.resolve({ ...PROPOSAL, previousDescription: 'External change.' }),
+    ],
+    [
+      'the port reports a revision conflict',
+      () => Promise.reject(new DbtYamlDescriptionEditError('revision-conflict')),
+    ],
+  ] as const)('reloads the latest description when %s', async (_scenario, propose) => {
     const onReloadLatest = vi.fn(async () => 'External change.');
     const port: IDbtYamlDescriptionEditPort = {
-      propose: vi.fn(async () => staleProposal),
+      propose: vi.fn(propose),
       apply: vi.fn(async () => APPLIED_RECEIPT),
       revert: vi.fn(async () => REVERTED_RECEIPT),
     };
@@ -212,6 +223,10 @@ describe('DbtYamlDescriptionEditor', () => {
     await waitFor(() => {
       expect(container.querySelector('[data-slot="dbt-yaml-description-reload"]')).not.toBeNull();
       expect(port.apply).not.toHaveBeenCalled();
+      expect(
+        container.querySelector<HTMLTextAreaElement>('[data-slot="dbt-yaml-description-input"]')
+          ?.value
+      ).toBe(PROPOSAL.nextDescription);
     });
 
     await act(async () => {

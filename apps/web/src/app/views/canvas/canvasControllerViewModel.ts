@@ -48,6 +48,7 @@ function buildCanvasInteractionViewModel(args: CanvasControllerViewModelArgs) {
     handleSelectCanvasDocument: args.authoringRuntime.handleSelectCanvasDocument,
     handleExportProjectSnapshot: args.authoringRuntime.handleExportProjectSnapshot,
     handleImportProjectSnapshotFile: args.authoringRuntime.handleImportProjectSnapshotFile,
+    adoptSourceRevision: mutationHandlers.adoptSourceRevision,
     handleSourceImportComplete: mutationHandlers.handleSourceImportComplete,
     importedNodeFocusIds: mutationHandlers.importedNodeFocusIds,
     handleImportedNodeFocusComplete: mutationHandlers.handleImportedNodeFocusComplete,
@@ -128,6 +129,11 @@ function buildCanvasDraftViewModel(args: CanvasControllerViewModelArgs) {
     draftStatusState,
     canExportProjectSnapshot,
     canImportProjectSnapshot,
+    persistedDraft:
+      draftSession.syncState === 'editing' &&
+      draftSession.draftRevision === draftSession.baseline.record?.revision
+        ? draftSession.baseline.record
+        : null,
     draftConflictRevision:
       draftSession.syncState === 'conflict' ? draftSession.draftRevision : null,
     hasStaleDraftVersion: isStaleDraftConflict,

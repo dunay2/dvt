@@ -66,16 +66,20 @@ it('invokes the LOCAL factory from protected composition and constructs its real
     invokedImports('modules/buildProtectedRuntimeModule.ts').has(path.join(directory, factory))
   );
   const owners = invokedImports(factory);
-  for (const owner of ['captureLocalDatasetUseCase', 'readLocalDataGenerationMetadataUseCase']) {
+  for (const owner of [
+    'captureLocalDatasetUseCase',
+    'readLocalDataGenerationMetadataUseCase',
+    'previewLocalDataGenerationUseCase',
+  ]) {
     assert(owners.has(path.join(directory, 'application/services', `${owner}.ts`)));
   }
 });
 
-it('exposes only the optional command and metadata query ports', () => {
+it('exposes only the optional capture, metadata and preview ports', () => {
   expectTypeOf<ProtectedRuntimeModule['localData']>().toEqualTypeOf<
     LocalDataCaptureRuntime | undefined
   >();
   expectTypeOf<keyof LocalDataCaptureRuntime>().toEqualTypeOf<
-    'captureLocalDataset' | 'readLocalDataGenerationMetadata'
+    'captureLocalDataset' | 'readLocalDataGenerationMetadata' | 'previewLocalDataGeneration'
   >();
 });

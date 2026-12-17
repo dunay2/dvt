@@ -64,7 +64,7 @@ export type UseCanvasExecutionActionsResult = {
 };
 
 export type CanvasRunSubmission = Readonly<{
-  status: 'pending' | 'rejected';
+  status: 'pending' | 'rejected' | 'receipt-unavailable';
   message: string;
 }>;
 
@@ -79,4 +79,5 @@ export type CanvasRunStartFailure =
       kind: 'readiness';
       readiness: Extract<PlanRunReadinessEvaluation, { status: 'blocked' }>;
     }>
-  | Readonly<{ kind: 'submission'; message: string | null }>;
+  | Readonly<{ kind: 'submission'; message: string | null }>
+  | Readonly<{ kind: 'receipt-unavailable' }>;

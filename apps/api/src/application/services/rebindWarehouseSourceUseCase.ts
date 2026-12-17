@@ -2,7 +2,10 @@
  * Owned concern: orchestrate one verified physical warehouse Source rebind and
  * compensate the dbt artifact if graph CAS loses the race.
  */
-import { WorkspaceGraphAuthoringDraftSchema } from '@dvt/contracts';
+import {
+  WorkspaceGraphAuthoringDraftSchema,
+  type WorkspaceGraphAuthoringDraft,
+} from '@dvt/contracts';
 
 import {
   WarehouseSourceRebindBindingConflictError,
@@ -23,10 +26,12 @@ import {
 
 import type { WarehouseConnectionSourceObjectReader } from './WarehouseConnectionSourceObjectReader.js';
 import {
+  type SourceYamlRebindPlan,
   applySourceYamlRebindPlan,
   rollbackSourceYamlRebindPlan,
 } from './warehouseSourceRebindArtifactTransaction.js';
 import { prepareWarehouseSourceRebind } from './warehouseSourceRebindPlan.js';
+import { resolveSourceRebindRevision } from './warehouseSourceRebindRevision.js';
 
 export class RebindWarehouseSourceUseCase {
   public constructor(
@@ -43,26 +48,16 @@ export class RebindWarehouseSourceUseCase {
     const stored = await this.deps.draftStore.read(input.scope);
     if (stored == null) throw new WarehouseSourceRebindNodeNotFoundError(input.nodeId);
 
-    const parsedDraft = WorkspaceGraphAuthoringDraftSchema.safeParse(stored.draftPayload);
-    if (!parsedDraft.success) {
-      throw new WarehouseSourceRebindBindingConflictError('The persisted graph draft is invalid.');
-    }
+    const draft = parseDraft(stored.draftPayload);
+    const intent = resolveSourceRebindRevision(input, stored.revision, draft);
+    if (intent.receipt) return intent.receipt;
     const prepared = await prepareWarehouseSourceRebind({
       command: input,
-      draft: parsedDraft.data,
+      draft: draft,
       sourceObjectReader: this.deps.sourceObjectReader,
       workspaceFiles: this.deps.workspaceFiles,
     });
-    const appliedFile =
-      prepared.yamlPlan.previousFile.content === prepared.yamlPlan.content
-        ? null
-        : await applySourceYamlRebindPlan({
-            scope: input.scope,
-            idempotencyKey: input.idempotencyKey,
-            plan: prepared.yamlPlan,
-            batchMutation: this.deps.batchMutation,
-          });
-
+    const appliedFile = await this.updateArtifact(input, prepared.yamlPlan);
     try {
       const saveResult = await this.deps.draftStore.save({
         scope: input.scope,
@@ -71,14 +66,11 @@ export class RebindWarehouseSourceUseCase {
         idempotencyKey: input.idempotencyKey,
         draft: prepared.nextDraft,
         canvasIds: resolveWorkspaceGraphDraftCanvasIds(prepared.nextDraft),
-        requestHash: prepared.requestHash,
-        revision: `source-rebind-${prepared.requestHash}`,
+        requestHash: intent.requestHash,
+        revision: intent.revision,
         nowIso: this.deps.now().toISOString(),
       });
-      if (saveResult.kind === 'idempotency_mismatch') {
-        throw new WarehouseSourceRebindIdempotencyMismatchError(input.idempotencyKey);
-      }
-      if (saveResult.kind !== 'saved') throw new WarehouseSourceRebindBindingConflictError();
+      assertSaved(saveResult, input.idempotencyKey);
       return {
         schemaVersion: 'source-rebind-result.v1',
         nodeId: input.nodeId,
@@ -98,4 +90,36 @@ export class RebindWarehouseSourceUseCase {
       throw error;
     }
   }
+  private async updateArtifact(
+    input: RebindWarehouseSourceInput,
+    plan: SourceYamlRebindPlan
+  ): Promise<Awaited<ReturnType<typeof applySourceYamlRebindPlan>> | null> {
+    return plan.previousFile.content === plan.content
+      ? null
+      : await applySourceYamlRebindPlan({
+          scope: input.scope,
+          idempotencyKey: input.idempotencyKey,
+          plan,
+          batchMutation: this.deps.batchMutation,
+        });
+  }
+}
+
+function parseDraft(payload: unknown): WorkspaceGraphAuthoringDraft {
+  const parsedDraft = WorkspaceGraphAuthoringDraftSchema.safeParse(payload);
+  if (!parsedDraft.success) {
+    throw new WarehouseSourceRebindBindingConflictError('The persisted graph draft is invalid.');
+  }
+  return parsedDraft.data;
+}
+
+type SaveResult = Awaited<ReturnType<IWorkspaceGraphDraftStore['save']>>;
+function assertSaved(
+  saveResult: SaveResult,
+  key: string
+): asserts saveResult is Extract<SaveResult, { kind: 'saved' }> {
+  if (saveResult.kind === 'idempotency_mismatch') {
+    throw new WarehouseSourceRebindIdempotencyMismatchError(key);
+  }
+  if (saveResult.kind !== 'saved') throw new WarehouseSourceRebindBindingConflictError();
 }

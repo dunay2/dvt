@@ -62,6 +62,12 @@ describe('Model Output SQL inspection', () => {
       presentation: 'readable',
     });
     expect(output?.querySelector('pre')?.textContent).toBe(response.sql);
+    await act(async () =>
+      fireEvent.change(output!.querySelector('select')!, { target: { value: 'model' } })
+    );
+    expect(edit).toHaveBeenCalledOnce();
+    expect(query.projectTransformSql).toHaveBeenCalledOnce();
+    expect(output?.querySelector('[data-slot="canvas-model-prepared-source"]')).not.toBeNull();
   });
 
   it('opens logical authoring even when the protected SQL projection fails', async () => {

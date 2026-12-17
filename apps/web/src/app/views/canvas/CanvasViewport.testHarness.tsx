@@ -2,6 +2,12 @@ import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { vi } from 'vitest';
 
+import {
+  getCanvasDraftPresentationState,
+  publishCanvasDraftPresentationState,
+  resetCanvasDraftPresentationState,
+} from './canvasDraftPresentationStore';
+import { WorkbenchNewDocument } from '../../components/shell/WorkbenchNewDocument';
 import CanvasViewport from './CanvasViewport';
 import { DEFAULT_CANVAS_PALETTE_ID, type CanvasHexColor } from './canvasPalette';
 import {
@@ -73,19 +79,30 @@ export function createCanvasViewportHarness(): {
     globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }
   ).IS_REACT_ACT_ENVIRONMENT = true;
   resetCanvasViewportHarnessState();
+  publishCanvasDraftPresentationState({
+    ...getCanvasDraftPresentationState(),
+    routeState: 'ready',
+    routeReadiness: { status: 'complete', detail: 'Ready' },
+  });
 
   return {
     container,
     render: async (props?: Partial<CanvasViewportProps>) => {
       const resolvedProps = buildCanvasViewportProps(props);
       await act(async () => {
-        root.render(<CanvasViewport {...resolvedProps} />);
+        root.render(
+          <>
+            <WorkbenchNewDocument active="canvas" onNewSheet={vi.fn()} />
+            <CanvasViewport {...resolvedProps} />
+          </>
+        );
       });
       return resolvedProps;
     },
     unmount: () => {
       act(() => {
         root.unmount();
+        resetCanvasDraftPresentationState();
       });
       container.remove();
       vi.clearAllMocks();

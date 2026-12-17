@@ -20,9 +20,11 @@ export function deriveAggregateSchema(
   const groups = aggregate.groupingExpressions.map((expression) =>
     deriveExpressionSchema(expression, input)
   );
-  const measures = aggregate.measures.map(({ measure }) => {
+  const measures = aggregate.measures.map(({ measure, filter }) => {
     if (measure == null) return invalidSchema('Aggregate measure is absent.');
-    const dependencies = argumentExpressions(measure.arguments).flatMap(
+    const expressions = argumentExpressions(measure.arguments);
+    if (filter != null) expressions.push(filter);
+    const dependencies = expressions.flatMap(
       (expression) => deriveExpressionSchema(expression, input).sourceFieldIds
     );
     return {

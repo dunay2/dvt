@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { fireEvent } from '@testing-library/dom';
+import { fireEvent, getByRole } from '@testing-library/dom';
 import React, { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -37,6 +37,14 @@ function buildProjectOnboardingService(
   };
 }
 
+async function openFirstProjectForm(container: HTMLElement): Promise<void> {
+  await waitForReactQuery(() => container.textContent?.includes('Welcome to Raven') === true, {
+    description: 'first project welcome',
+  });
+  const action = getByRole(container, 'button', { name: 'Create my first project' });
+  await act(async () => fireEvent.click(action));
+}
+
 describe('ProjectOnboardingView', () => {
   let mounted: Awaited<ReturnType<typeof withTestQueryClient>> | null;
 
@@ -63,12 +71,10 @@ describe('ProjectOnboardingView', () => {
       />
     );
 
-    await waitForReactQuery(
-      () => mounted?.container.querySelector('[data-slot="project-onboarding-form"]') != null,
-      { description: 'project onboarding form' }
-    );
+    await openFirstProjectForm(mounted.container);
 
-    expect(mounted.container.textContent).toContain('Create a project');
+    expect(mounted.container.textContent).toContain('Development (dev)');
+    expect(document.activeElement).toBe(mounted.container.querySelector('[name=projectName]'));
     expect(mounted.container.textContent).not.toContain('Tenant');
     expect(mounted.container.querySelector('select[name="tenantId"]')).toBeNull();
 
@@ -135,9 +141,8 @@ describe('ProjectOnboardingView', () => {
       description: 'localized project onboarding catalog',
     });
 
-    expect(mounted.container.textContent).toContain('Elige o crea un proyecto');
-    expect(mounted.container.textContent).toContain('Proyectos disponibles');
-    expect(mounted.container.textContent).toContain('Crear un proyecto');
+    expect(mounted.container.textContent).toContain('Proyectos');
+    expect(mounted.container.textContent).toContain('Nuevo proyecto');
     expect(mounted.container.textContent).toContain('Abrir proyecto');
     expect(mounted.container.textContent).not.toContain('Create a project');
     expect(mounted.container.textContent).not.toContain('Tenant');
@@ -169,7 +174,7 @@ describe('ProjectOnboardingView', () => {
     });
 
     await waitForReactQuery(
-      () => mounted?.container.textContent?.includes('Elige o crea un proyecto') === true,
+      () => mounted?.container.textContent?.includes('Bienvenido a Raven') === true,
       { description: 'reactive onboarding language' }
     );
     expect(listProjects).toHaveBeenCalledTimes(1);
@@ -195,10 +200,7 @@ describe('ProjectOnboardingView', () => {
       />
     );
 
-    await waitForReactQuery(
-      () => mounted?.container.querySelector('select[name="tenantId"]') != null,
-      { description: 'multiple organization selector' }
-    );
+    await openFirstProjectForm(mounted.container);
 
     const organizationSelect = mounted.container.querySelector(
       'select[name="tenantId"]'
@@ -247,10 +249,7 @@ describe('ProjectOnboardingView', () => {
       />
     );
 
-    await waitForReactQuery(
-      () => mounted?.container.querySelector('select[name="tenantId"]') != null,
-      { description: 'organization permission selector' }
-    );
+    await openFirstProjectForm(mounted.container);
 
     await act(async () => {
       fireEvent.change(
@@ -280,10 +279,7 @@ describe('ProjectOnboardingView', () => {
       />
     );
 
-    await waitForReactQuery(
-      () => mounted?.container.querySelector('input[name="projectName"]') != null,
-      { description: 'project name input' }
-    );
+    await openFirstProjectForm(mounted.container);
 
     const input = mounted.container.querySelector('input[name="projectName"]') as HTMLInputElement;
     const form = mounted.container.querySelector(

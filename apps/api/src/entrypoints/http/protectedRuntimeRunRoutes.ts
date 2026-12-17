@@ -29,18 +29,7 @@ export function registerProtectedRunRoutes(
     timeWindow: env.DVT_PROTECTED_RUNTIME_RATE_LIMIT_TIME_WINDOW_MS,
   };
 
-  app.post<{ Body: Parameters<typeof startRunRoute>[0]['body'] }>(
-    RUNTIME_ROUTE_PATH.start,
-    { config: { rateLimit } },
-    async (request, reply) =>
-      startRunRoute(request as never, reply, {
-        adapterRegistry: protectedModule.startRunTargetAdapterRegistry,
-        ...runtimeAuth,
-        observability: dependencies.observability,
-        telemetry: protectedModule.startRunTelemetry,
-        useCase: protectedModule.startRunUseCase,
-      })
-  );
+  registerStartRun(app, rateLimit, protectedModule, dependencies);
 
   app.get(RUNTIME_ROUTE_PATH.list, { config: { rateLimit } }, async (request, reply) =>
     listRunsRoute(request as never, reply, {
@@ -86,5 +75,31 @@ export function registerProtectedRunRoutes(
       ...runtimeAuth,
       useCase: dependencies.recoverRunUseCase,
     })
+  );
+}
+
+function registerStartRun(
+  app: FastifyInstance,
+  rateLimit: { max: number; timeWindow: number },
+  {
+    startRunTargetAdapterRegistry,
+    startRunTelemetry,
+    startRunUseCase,
+    startRunRequestBinding,
+  }: ProtectedRuntimeModule,
+  { runtimeAuth, observability }: ProtectedRuntimeRouteDependencies
+): void {
+  app.post<{ Body: unknown }>(
+    RUNTIME_ROUTE_PATH.start,
+    { config: { rateLimit } },
+    async (request, reply) =>
+      startRunRoute(request, reply, {
+        adapterRegistry: startRunTargetAdapterRegistry,
+        ...runtimeAuth,
+        observability,
+        telemetry: startRunTelemetry,
+        useCase: startRunUseCase,
+        ...(startRunRequestBinding === undefined ? {} : { binding: startRunRequestBinding }),
+      })
   );
 }

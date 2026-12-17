@@ -1,17 +1,21 @@
 /** Owned concern: resolve locale-aware copy for the pre-React app bootstrap domain. */
-import { detectBrowserLocale } from '../browserLocale';
 import { resolveCopyLanguage } from '../copyLanguage';
 import { resolveString, type LocalizableString } from '../plugins/contracts/PluginManifest';
+import { getApplicationLanguage } from '../stores/applicationLanguageStore';
 
 export type AppBootstrapLanguage = 'en' | 'es';
 
 export type AppBootstrapCopy = Readonly<{
   startupStatusLabel: string;
   preparingTitle: string;
+  sessionChecking: string;
+  viewLoading: string;
   blockedTitle: string;
   blockedMessageFallback: string;
   errorTitle: string;
   errorMessageFallback: string;
+  retryLabel: string;
+  technicalDetailLabel: string;
   completeTitle: string;
   completeMessage: string;
   progressLabel: string;
@@ -50,6 +54,8 @@ const COPY_BY_KEY: Record<AppBootstrapCopyKey, LocalizableString> = {
     fallback: 'Raven startup status',
   },
   preparingTitle: { key: 'app.bootstrap.preparingTitle', fallback: 'Preparing Raven' },
+  sessionChecking: { key: 'app.bootstrap.sessionChecking', fallback: 'Checking session...' },
+  viewLoading: { key: 'app.bootstrap.viewLoading', fallback: 'Loading view…' },
   blockedTitle: {
     key: 'app.bootstrap.blockedTitle',
     fallback: 'Raven is waiting for startup prerequisites',
@@ -65,6 +71,11 @@ const COPY_BY_KEY: Record<AppBootstrapCopyKey, LocalizableString> = {
   errorMessageFallback: {
     key: 'app.bootstrap.errorMessageFallback',
     fallback: 'An unexpected startup error occurred.',
+  },
+  retryLabel: { key: 'app.bootstrap.retryLabel', fallback: 'Retry' },
+  technicalDetailLabel: {
+    key: 'app.bootstrap.technicalDetailLabel',
+    fallback: 'View technical details',
   },
   completeTitle: { key: 'app.bootstrap.completeTitle', fallback: 'Raven is ready' },
   completeMessage: { key: 'app.bootstrap.completeMessage', fallback: 'Opening the workspace.' },
@@ -153,11 +164,15 @@ const COPY_BY_KEY: Record<AppBootstrapCopyKey, LocalizableString> = {
 const SPANISH_COPY: AppBootstrapCopy = {
   startupStatusLabel: 'Estado de arranque de Raven',
   preparingTitle: 'Preparando Raven',
+  sessionChecking: 'Comprobando sesión…',
+  viewLoading: 'Cargando vista…',
   blockedTitle: 'Raven esta esperando prerrequisitos de arranque',
   blockedMessageFallback:
     'El arranque esta bloqueado hasta que los prerrequisitos de plataforma esten disponibles.',
   errorTitle: 'Raven no pudo terminar el arranque',
   errorMessageFallback: 'Se produjo un error inesperado durante el arranque.',
+  retryLabel: 'Reintentar',
+  technicalDetailLabel: 'Ver detalle técnico',
   completeTitle: 'Raven esta listo',
   completeMessage: 'Abriendo el workspace.',
   progressLabel: 'Progreso de arranque',
@@ -196,7 +211,9 @@ const LOCALIZED_COPY_BY_LANGUAGE: Record<AppBootstrapLanguage, AppBootstrapCopy 
   es: SPANISH_COPY,
 };
 
-export function resolveAppBootstrapCopy(locale: string = detectBrowserLocale()): AppBootstrapCopy {
+export function resolveAppBootstrapCopy(
+  locale: string = getApplicationLanguage()
+): AppBootstrapCopy {
   const localizedCopy = LOCALIZED_COPY_BY_LANGUAGE[resolveCopyLanguage(locale)];
   if (localizedCopy) {
     return localizedCopy;

@@ -5,7 +5,7 @@
  * @consequence View shortcuts reuse the current selection and never author graph state.
  * @version 1.1.0
  */
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { useUiLayoutStore } from '../../stores/uiLayoutStore';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
@@ -62,6 +62,7 @@ export function useCanvasModelBrowser({
   inspectorTarget,
   showCanvas,
   onInspect,
+  openFirstModelDraft,
 }: Readonly<{
   canvasId: string | null;
   workspaceScope?: WorkspaceScope;
@@ -72,10 +73,13 @@ export function useCanvasModelBrowser({
   inspectorTarget?: CanvasInspectorResource | null;
   showCanvas: () => void;
   onInspect: CanvasInspectorCommand;
+  openFirstModelDraft?: () => boolean;
 }>) {
-  const [choice, setChoice] = useState<Readonly<{ owner: object; mode: CanvasModelView }> | null>(
-    null
-  );
+  const [choice, setChoice] = useState<Readonly<{
+    owner: object;
+    mode: CanvasModelView;
+    firstDraft?: true;
+  }> | null>(null);
   const navigationKey = model.scopeKey ?? JSON.stringify([canvasId, projectRoot]);
   const catalogue = useMemo(
     () => projectCanvasExplorerModels(nodes, canvasId ?? undefined),
@@ -163,6 +167,16 @@ export function useCanvasModelBrowser({
       onInspect,
     ]
   );
+  const revealFallback = useCallback(
+    (view: CanvasModelView) => {
+      if (view === 'semantic' && openFirstModelDraft?.())
+        setChoice({ owner, mode: view, firstDraft: true });
+      else if (view === 'semantic' && !catalogue.some((item) => item.resourceKind !== 'source'))
+        setChoice(null);
+      revealCanvas();
+    },
+    [catalogue, openFirstModelDraft, owner, revealCanvas]
+  );
   const onBrowse = useCallback(
     function browseModelView(view: CanvasModelView) {
       if (currentOwner.current !== owner) return;
@@ -188,7 +202,7 @@ export function useCanvasModelBrowser({
       if (request != null) {
         Promise.resolve(onSelect(request, null, view)).catch(reportInspectionFailure);
       } else {
-        revealCanvas();
+        revealFallback(view);
       }
     },
     [
@@ -204,10 +218,10 @@ export function useCanvasModelBrowser({
       resourceLabels,
       reportInspectionFailure,
       onSelect,
-      revealCanvas,
+      revealFallback,
     ]
   );
-  useEffect(
+  useLayoutEffect(
     function registerBrowserContribution() {
       if (browserCanvasId == null) return;
       const browser = { canvasId: browserCanvasId, mode, onBrowse, onCanvas };
@@ -227,9 +241,11 @@ export function useCanvasModelBrowser({
   };
   return {
     scopeKey: model.scopeKey,
+    modelCatalogue: catalogue.filter((item) => model.modelIds.has(item.id)),
     onBrowse,
     cataloguePresentation,
     mode,
+    firstModelDraftVisible: choice?.owner === owner && choice.firstDraft === true,
     onSelect,
     contexts,
     selectContext,

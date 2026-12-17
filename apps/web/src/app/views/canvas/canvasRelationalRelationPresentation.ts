@@ -6,8 +6,14 @@
  * @version 1.0.0
  */
 import type { Rel } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
-import type { IndexedRelation, SubstraitRelationIndex } from '@dvt/substrait-analysis';
+import type { Plan } from '@buf/substrait_substrait.bufbuild_es/substrait/plan_pb.js';
+import type {
+  IndexedRelation,
+  RelationPublication,
+  SubstraitRelationIndex,
+} from '@dvt/substrait-analysis';
 import { dvtSubstraitExpressionReader } from '@dvt/postgres-projection';
+import { createSemanticExpressionDescription } from './semanticExpressionDescription';
 import { sortDirectionLabel } from './semanticWorkbenchRelationMetadata';
 import { relationAnchor, isAdmittedSort, isAdmittedFetch } from './canvasRelationalTraversal';
 import type {
@@ -89,4 +95,32 @@ function sortSummary(sort: SortRelation, index: SubstraitRelationIndex): string 
 export function sortFetchSummary(rel: Rel, index: SubstraitRelationIndex): string | null {
   if (rel.relType.case === 'fetch') return fetchSummary(rel.relType.value);
   return rel.relType.case === 'sort' ? sortSummary(rel.relType.value, index) : null;
+}
+
+type PredicatePresentation = Pick<CanvasRelationalTreeNode, 'predicateSummary'>;
+
+function predicateInputNames(fields: IndexedRelation['fields']): readonly string[] {
+  const names: string[] = [];
+  for (const field of fields) {
+    if (field.parentFieldId == null && field.displayName != null)
+      names[field.outputOrdinal] = field.displayName;
+  }
+  return names;
+}
+
+export function createFilterPresentation(
+  index: SubstraitRelationIndex,
+  plan: Plan | undefined
+): (entry: IndexedRelation, validity: RelationPublication | undefined) => PredicatePresentation {
+  if (plan == null) return () => ({});
+  const { describeExpression } = createSemanticExpressionDescription(plan);
+  return (entry, validity) => {
+    if (validity?.rowUnavailable) return {};
+    const relation = entry.relation.relType;
+    if (relation.case !== 'filter' || relation.value.condition == null) return {};
+    const fields = index.relations.get(entry.inputs[0]!)?.fields ?? [];
+    return {
+      predicateSummary: describeExpression(relation.value.condition, predicateInputNames(fields)),
+    };
+  };
 }

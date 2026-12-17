@@ -53,3 +53,14 @@ function containsControlCharacter(value: string): boolean {
     return codePoint != null && (codePoint <= 31 || codePoint === 127);
   });
 }
+
+// A CSV load may replace a relation. It must never fall back to a graph id or a dbt glob.
+export function isExactDbtSeedSelector(target: DbtStepSelector): boolean {
+  const match = /^seed\.([\w-]+)\.([\w-]+)$/u.exec(target.uniqueId ?? '');
+  if (!match) return false;
+  const [, pkg, name] = match;
+  const prefix = `package:${pkg},resource_type:seed,file:${name}.csv,fqn:${pkg}.`;
+  if (!target.selector.startsWith(prefix)) return false;
+  const path = target.selector.slice(prefix.length).split('.');
+  return path.at(-1) === name && path.every((segment) => /^[\w-]+$/u.test(segment));
+}

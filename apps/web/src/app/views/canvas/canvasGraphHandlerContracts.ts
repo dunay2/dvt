@@ -147,6 +147,7 @@ export type CanvasAuthoringNodeCreationState = {
 
 export type CanvasAuthoringNodeCreationEffects = {
   setNodes: CanvasNodeSetter;
+  setEdges: CanvasEdgeSetter;
   setDraftSession: CanvasDraftSessionSetter;
   setSelectedNodes: (ids: string[]) => void;
   setInspectorNode: (nodeId: string | null, preferredTabId?: string | null) => void;
@@ -168,7 +169,7 @@ export type CreateCanvasAuthoringNode = (
   registration: NodeKindRegistration,
   position?: { x: number; y: number },
   seed?: CanvasAuthoringNodeSeed
-) => void;
+) => string | undefined;
 
 export type CanvasNodeRemovalState = {
   draftSession: CanvasDraftSession;

@@ -103,6 +103,7 @@ describe('Completed relational layout persistence', () => {
       });
       cy.then(() => expect(getE2eApiCalls('/workspace/graph/draft', 'PUT')).to.have.length(0));
 
+      const filterValues = ['active', 'inactive'] as const;
       for (const iteration of [1, 2]) {
         // Each new root must supersede the previous root; retained layout has no terminal authority.
         cy.get('[data-slot="canvas-relational-output-input-port"]').focus().type('{del}');
@@ -117,7 +118,8 @@ describe('Completed relational layout persistence', () => {
           );
         cy.get('[data-pending-operation="true"]').last().as('filter');
         connectWorkbenchProducer({ producer: '@producer', consumer: '@filter' });
-        cy.get('[data-slot="canvas-relational-operator-form"] input').type('active');
+        const currentValue = filterValues[iteration - 1]!;
+        cy.get('[data-slot="canvas-relational-operator-form"] input').type(currentValue);
         cy.get('[data-slot="canvas-relational-operator-form"] button[type="submit"]').click();
         connectWorkbenchProducer({
           producer: '@filter',
@@ -163,10 +165,10 @@ describe('Completed relational layout persistence', () => {
           expect(restored.x).to.be.closeTo(moved.x, 1);
           expect(restored.y).to.be.closeTo(moved.y, 1);
         });
-        cy.get('[data-slot="canvas-relational-tree-node"][data-operator="filter"]').should(
-          'have.length',
-          iteration
-        );
+        cy.get('[data-slot="canvas-relational-tree-node"][data-operator="filter"]')
+          .should('have.length', iteration)
+          .and('contain.text', "'active'")
+          .and('contain.text', `'${currentValue}'`);
         cy.get('[data-slot="canvas-relational-output-edge"]').should('exist');
         cy.get('[data-slot="canvas-relational-tree-output"]').should(($output) => {
           const output = $output[0];

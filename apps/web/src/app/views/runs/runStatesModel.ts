@@ -26,3 +26,11 @@ export function getRunStatusTone(status: RunSummaryItem['status']) {
 export function getDetailStateBadge(detailState: RunWorkspaceViewModel['detailState']) {
   return detailState === 'snapshot-plus-events' ? 'snapshot+timeline' : 'snapshot-only';
 }
+
+export function formatRunDuration(durationMs: number): string {
+  if (durationMs < 1000) {
+    return `${durationMs} ms`;
+  }
+
+  return `${(durationMs / 1000).toFixed(1)} s`;
+}

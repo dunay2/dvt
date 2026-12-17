@@ -94,6 +94,24 @@ describe('Canonical code inspection query lifecycle', () => {
     expect(project).not.toHaveBeenCalled();
   });
 
+  it('opens readable SQL directly when Code has an authorized query port', async () => {
+    project.mockResolvedValue({ sql: 'select current_model' });
+    await act(async () => {
+      render({
+        ...PROPS,
+        codeProjection: {
+          canvasId: 'canvas-one',
+          scopeKey: 'tenant::project::dev',
+          query: { projectTransformSql: vi.fn() },
+        },
+      });
+    });
+
+    expect(container.querySelector('select')?.value).toBe('postgres-sql');
+    expect(container.querySelector('pre')?.textContent).toBe('select current_model');
+    expect(project).toHaveBeenCalledOnce();
+  });
+
   it('does not query canonical JSON and revalidates SQL after returning from another view', async () => {
     project.mockResolvedValue({ sql: 'select current_model' });
     render();

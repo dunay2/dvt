@@ -2,7 +2,6 @@
 import {
   ExpressionSchema,
   RelSchema,
-  type AggregateFunction,
   type Expression,
 } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
 import { create, equals } from '@bufbuild/protobuf';
@@ -21,10 +20,11 @@ import {
   type SqlCompilationState,
   type SqlScope,
 } from './context.js';
+import { applyGroupedHaving, prepareGroupedHaving, type GroupMeasure } from './groupedHaving.js';
+import { bindGroupedMeasure, readGroupedMeasure } from './groupedMeasure.js';
 import type { PredicateContext } from './predicateOperands.js';
 import { resolveSourceOrdinal, sourceFieldExpression, sqlColumnParts } from './references.js';
 import type { SqlTargetSelection } from './selection.js';
-import { sourceDecimalSum, sourceSumCall } from './sourceDecimalSum.js';
 
 type GroupKey = Readonly<{ name: string; expression: Expression; inputOrdinal?: number }>;
 
@@ -62,7 +62,7 @@ function groupScope(
   state: SqlCompilationState,
   scope: SqlScope,
   keys: readonly GroupKey[],
-  measures: readonly AggregateFunction[]
+  measures: readonly GroupMeasure[]
 ): SqlScope {
   const binding = nextSourceRelation(state);
   const input = scope.entry;
@@ -73,7 +73,7 @@ function groupScope(
       inputs: [input.binding.relationId],
       fields: sourceOutputFields(
         binding.relationId,
-        [...keys.map(({ name }) => name), ...measures.map(() => 'sum')],
+        [...keys.map(({ name }) => name), ...measures.map(({ name }) => name)],
         keys.map(({ inputOrdinal }) =>
           inputOrdinal == null ? undefined : input.fields[inputOrdinal]?.fieldId
         )
@@ -86,7 +86,7 @@ function groupScope(
             input: input.relation,
             groupingExpressions: keys.map(({ expression }) => expression),
             groupings: [{ expressionReferences: keys.map((_key, ordinal) => ordinal) }],
-            measures: measures.map((measure) => ({ measure })),
+            measures: measures.map(({ value }) => value),
           },
         },
       }),
@@ -121,8 +121,13 @@ export function bindGroupedTargets(
   const targets = sqlList(select['targetList']).map((item) =>
     sqlObject(sqlObject(sqlObject(item)['ResTarget'])['val'])
   );
-  const calls = targets.map(sourceSumCall);
-  if (groupNodes.length === 0 && calls.every((call) => call == null)) return null;
+  const calls = targets.map(readGroupedMeasure);
+  if (
+    groupNodes.length === 0 &&
+    calls.every((call) => call == null) &&
+    select['havingClause'] == null
+  )
+    return null;
   if (sqlList(select['windowClause']).length > 0)
     return sourceError(
       'unsupported_sql',
@@ -132,15 +137,17 @@ export function bindGroupedTargets(
   const context = { state, scope: sourceNameScope(state, scope) };
   const keys = groupNodes.map((node) => bindGroupKey(context, sqlObject(node)));
   const computed = new Map<number, SqlTargetSelection>();
-  const measures: AggregateFunction[] = [];
+  const measures: GroupMeasure[] = [];
   for (const [index, node] of targets.entries()) {
     const call = calls[index];
     if (call == null) {
       computed.set(index, selectedGroup(context, keys, node));
       continue;
     }
-    computed.set(index, { name: 'sum', ordinal: keys.length + measures.length });
-    measures.push(sourceDecimalSum(context, call));
+    computed.set(index, { name: call.name, ordinal: keys.length + measures.length });
+    measures.push({ name: call.name, value: bindGroupedMeasure(context, call) });
   }
-  return { scope: groupScope(state, scope, keys, measures), computed };
+  const having = prepareGroupedHaving(context, keys.length, measures, select['havingClause']);
+  const grouped = groupScope(state, scope, keys, measures);
+  return { scope: applyGroupedHaving(state, grouped, having), computed };
 }

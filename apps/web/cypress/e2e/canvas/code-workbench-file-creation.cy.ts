@@ -12,25 +12,37 @@ import { stubCodeWorkbenchBootstrapApis } from '../../support/codeWorkbench/boot
 import { getE2eApiCalls, stubE2eApi, stubE2eJsonApi } from '../../support/e2eApiStub';
 import { visitWithE2eWorkspaceSession } from '../../support/workspaceSession';
 
+const commitMessage = 'Adjust task query';
+
 function stubOperationVersionHistory(file: FileContent, original: string, revision: string): void {
   const { path } = file;
+  const initial = {
+    path,
+    commitSha: revision,
+    shortSha: revision.slice(0, 7),
+    authorName: 'Ada',
+    authoredAt: file.lastModified,
+    subject: 'Initial version',
+  };
+  const entries = [initial];
   stubE2eApi('GET', /\/workspace\/file-history\/.+/, ({ url }) => ({
     body: url.pathname.endsWith(revision)
       ? { path, commitSha: revision, content: original }
-      : [
-          {
-            path,
-            commitSha: revision,
-            shortSha: revision.slice(0, 7),
-            authorName: 'Ada',
-            authoredAt: file.lastModified,
-            subject: 'Initial version',
-          },
-        ],
+      : entries,
   }));
   stubE2eApi('POST', /\/workspace\/file-history\/.+/, ({ body }) => {
-    expect(body).to.deep.equal({ expectedContentSha256: file.contentSha256 });
-    return { body: { kind: 'committed', commitSha: 'b'.repeat(40) } };
+    expect(body).to.deep.equal({
+      expectedContentSha256: file.contentSha256,
+      message: commitMessage,
+    });
+    const commitSha = 'b'.repeat(40);
+    entries.unshift({
+      ...initial,
+      commitSha,
+      shortSha: commitSha.slice(0, 7),
+      subject: commitMessage,
+    });
+    return { body: { kind: 'committed', commitSha } };
   });
   stubE2eApi('POST', /\/workspace\/files\/.+/, ({ body }) => {
     expect(body).to.deep.equal({
@@ -136,8 +148,16 @@ it('compares and restores a Git version of the selected operation through the Co
   const properties = '[role="region"][aria-label="File properties"]';
   cy.get(properties).should('not.contain.text', 'Loaded version modified');
   cy.get(`${properties} [data-slot="code-file-version-history"]`).within(() => {
-    cy.contains('button', 'Save version').click();
-    cy.contains('Version saved.').should('be.visible');
+    cy.get('input[maxlength="200"]').type(commitMessage);
+    cy.contains('button', /^Commit$/).click();
+    cy.contains('Commit created.').should('be.visible');
+    cy.contains('button', commitMessage).should('be.visible');
+    cy.get('li button').should(($rows) => {
+      expect($rows).to.have.length(2);
+      expect($rows[0]!.getBoundingClientRect().bottom).to.be.at.most(
+        $rows[1]!.getBoundingClientRect().top
+      );
+    });
     cy.contains('button', 'Initial version').click();
   });
   cy.get('[role="dialog"]')
@@ -212,6 +232,29 @@ function stubCreateOnlyExplorerFiles({
   return writes;
 }
 
+function switchProjectFileTabs(writes: readonly string[]): void {
+  const files = '[data-slot="workbench-document-strip"] [data-slot="canvas-code-main-tab"]';
+  const editor = '[data-slot="workspace-file-code-editor"]';
+  cy.contains(files, 'models/new.sql').click();
+  cy.get(editor).should('have.attr', 'data-file-path', 'models/new.sql');
+  cy.contains(files, 'models/imported.sql').click();
+  cy.get(editor).should('have.attr', 'data-file-path', 'models/imported.sql');
+  cy.get(files)
+    .filter(':contains("models/imported.sql")')
+    .should('have.length', 1)
+    .and('have.attr', 'aria-selected', 'true')
+    .and('have.attr', 'aria-keyshortcuts', 'Delete')
+    .focus()
+    .should('be.focused');
+  cy.press(Cypress.Keyboard.Keys.DELETE);
+  cy.contains(files, 'models/imported.sql').should('not.exist');
+  cy.contains(files, 'models/new.sql').should('have.attr', 'aria-selected', 'true');
+  cy.get(editor).should('have.attr', 'data-file-path', 'models/new.sql');
+  cy.then(() => {
+    expect(writes).to.deep.equal(['models/new.sql', 'models/imported.sql']);
+  });
+}
+
 it('creates and imports files with compact keyboard-accessible Explorer actions', () => {
   const { file, project } = contextFixture('select 1 as id');
   const importedContent = '\uFEFFselect 84 as id';
@@ -272,4 +315,5 @@ it('creates and imports files with compact keyboard-accessible Explorer actions'
     expect(getE2eApiCalls('/runs', 'POST')).to.have.length(0);
   });
   cy.screenshot('explorer-file-actions');
+  switchProjectFileTabs(writes);
 });

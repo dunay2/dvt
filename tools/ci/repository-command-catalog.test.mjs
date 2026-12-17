@@ -33,6 +33,7 @@ test('responsibility helpers have explicit purposes without admitting arbitrary 
   for (const [file, domain] of [
     ['scripts/lib/component-source-responsibilities.cjs', 'docs-governance'],
     ['scripts/lib/feature-mechanization-surface-matcher.cjs', 'docs-governance'],
+    ['scripts/lib/feature-mechanization-release-stage.cjs', 'docs-governance'],
     ['scripts/lib/source-code-facts.cjs', 'ci-tooling'],
     ['scripts/chromium-network-diagnostics-tests/helpers.cjs', 'test-tooling'],
   ]) {

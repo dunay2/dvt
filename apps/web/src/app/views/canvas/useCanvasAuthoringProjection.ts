@@ -11,6 +11,7 @@ import type { CanonicalNode } from '../../types/canonical';
 import type { CanvasAuthoringSemanticGraph } from '../../services/workspace/workspaceGraphDraftProjection';
 
 type UseCanvasAuthoringProjectionArgs = {
+  canvasId: string | null;
   graphAuthorityQuery: GraphAuthorityQueryState;
   visibleNodeIds: string[];
   visibleEdges: CanvasDraftEdge[];
@@ -44,6 +45,7 @@ function buildAuthoringReconcileSnapshot(args: {
 }
 
 export function useCanvasAuthoringProjection({
+  canvasId,
   graphAuthorityQuery,
   visibleNodeIds,
   visibleEdges,
@@ -66,6 +68,7 @@ export function useCanvasAuthoringProjection({
     [draftSemanticGraph, localCanonicalNodes, localDefinitionEdges, visibleEdges, visibleNodeIds]
   );
   const viewportGraphModel = useCanvasViewportGraphModel({
+    canvasId,
     visibleNodeIds,
     visibleEdges,
     canonicalNodesById: authoringGraphProjection.canonicalNodesById,

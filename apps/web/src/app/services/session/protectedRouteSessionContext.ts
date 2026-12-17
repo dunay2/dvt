@@ -16,7 +16,10 @@ import {
 } from './workspaceScopeSelectionPort';
 
 type SessionResponse = {
-  readonly principal?: { readonly principalId?: string };
+  readonly principal?: {
+    readonly principalId?: string;
+    readonly principalType?: 'user' | 'service';
+  };
   readonly permissions?: Partial<UserPermissions>;
   readonly grants?: {
     readonly scopes?: readonly string[];
@@ -67,6 +70,10 @@ function projectPermissionsFromSession(session: SessionResponse): UserPermission
     canManageRBAC:
       readServerPermission(session.permissions, 'canManageRBAC') ??
       hasAnyScope(scopes, ['rbac:manage', 'admin:rbac:manage']),
+    canListRuns: scopes.has('run:list'),
+    canViewRun: scopes.has('run:view'),
+    canBrowseFiles: scopes.has('workspace:files:view'),
+    canRebindWarehouseSource: hasAnyScope(scopes, ['workspace:source-import:rebind']),
     canExecuteSql: hasAnyScope(scopes, ['workspace:sql:execute']),
     canViewSqlHistory: hasAnyScope(scopes, ['workspace:sql-history:view']),
   };
@@ -74,11 +81,11 @@ function projectPermissionsFromSession(session: SessionResponse): UserPermission
 
 export async function resolveProtectedRouteSessionContext(
   apiClient: Pick<ApiClient, 'getJson'>,
-  options: Readonly<{ signal?: AbortSignal }> = {}
+  options: Readonly<{ signal?: AbortSignal; ready?: Promise<void> }> = {}
 ): Promise<SessionContextPublication> {
   const publication = beginSessionContextPublication(options.signal);
   try {
-    const requestInit = { ...options, includeSessionHeaders: false };
+    const requestInit = { signal: options.signal, includeSessionHeaders: false };
     const session = await apiClient.getJson<SessionResponse>('/session', requestInit);
     publication.assertCurrent();
 
@@ -87,6 +94,11 @@ export async function resolveProtectedRouteSessionContext(
     );
     publication.assertCurrent();
 
+    // Keep a pending navigation from projecting the new scope into the outgoing view.
+    if (options.ready) {
+      await options.ready;
+      publication.assertCurrent();
+    }
     const currentScope = useSessionStore.getState();
     const selection = currentScope.workspaceScopePreference ?? currentScope;
     const selectedWorkspaceContext = resolveRouteWorkspaceContext(selection, workspaceContext);
@@ -100,14 +112,13 @@ export async function resolveProtectedRouteSessionContext(
     // the two projections; a synchronous subscriber may start the next query,
     // but must not leave this already-admitted publication half written.
     publication.assertCurrent();
-    useAuthorizationStore
-      .getState()
-      .setUserPermissions(
-        projectPermissionsFromSession(session),
-        typeof session.principal?.principalId === 'string'
-          ? session.principal.principalId.trim() || null
-          : null
-      );
+    const principal = session.principal;
+    useAuthorizationStore.setState({
+      userPermissions: projectPermissionsFromSession(session),
+      principalId:
+        typeof principal?.principalId === 'string' ? principal.principalId.trim() || null : null,
+      principalType: principal?.principalType ?? null,
+    });
     useSessionStore.getState().setWorkspaceScopeSelectionContext({
       selectedScope: {
         tenantId: asNonBlankString(resolvedWorkspaceContext.selectedScope.tenantId),

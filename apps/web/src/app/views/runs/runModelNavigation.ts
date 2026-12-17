@@ -1,4 +1,5 @@
 /** Owned concern: build scoped current-definition links from retained run model identities. */
+import { canInspectRunResult, runResultsHref } from './runDetailNavigation';
 import type { RunSnapshot } from '../../ports/runs';
 import {
   isCanvasInspectorScopeCurrent,
@@ -6,7 +7,21 @@ import {
 } from '../../stores/canvasInspectorTarget';
 import { buildDbtProjectFileCanvasPath } from '../canvas/canvasRouteAuthority';
 
-export function projectRunModelLinks(snapshot: RunSnapshot, scope: CanvasInspectorWorkspaceScope) {
+function availableModelIds(modelIds: readonly string[], search?: URLSearchParams) {
+  const ids = new Set(modelIds);
+  if (search?.get('unavailable') === '1') {
+    const rejected = search.get('model');
+    if (rejected) ids.delete(rejected);
+    else if (ids.size === 1) ids.clear();
+  }
+  return [...ids];
+}
+
+export function projectRunModelLinks(
+  snapshot: RunSnapshot,
+  scope: CanvasInspectorWorkspaceScope,
+  search?: URLSearchParams
+) {
   const { tenantId, projectId, environment, modelSelection } = snapshot;
   if (!tenantId) return [];
   if (!projectId) return [];
@@ -25,8 +40,24 @@ export function projectRunModelLinks(snapshot: RunSnapshot, scope: CanvasInspect
   params.set('project', projectId);
   params.set('environment', environment);
   params.set('fromRun', snapshot.runId);
-  return [...new Set(modelIds)].map((modelId) => {
+  return availableModelIds(modelIds, search).map((modelId) => {
     params.set('model', modelId);
     return { modelId, href: '/canvas?' + params.toString() };
   });
+}
+
+/** A route is only a request. Cross-check the recorded binding and current scope. */
+export function resolveModelOrigin(
+  snapshot: RunSnapshot,
+  scope: CanvasInspectorWorkspaceScope,
+  params: URLSearchParams
+) {
+  if (!canInspectRunResult(snapshot.status)) return null;
+  const link = projectRunModelLinks(snapshot, scope).find(
+    (entry) => entry.modelId === params.get('model')
+  );
+  if (!link) return null;
+  const recorded = new URLSearchParams(link.href.split('?')[1]);
+  const matches = Array.from(recorded).every(([key, value]) => params.get(key) === value);
+  return matches ? runResultsHref(snapshot.runId) : null;
 }

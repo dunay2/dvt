@@ -75,8 +75,8 @@ type RebindUseCaseFixture = Readonly<{
   batch: IWorkspaceFileBatchMutationPort;
 }>;
 
-function draft(): WorkspaceGraphAuthoringDraft {
-  const nodes = [
+function sourceNodes(): WorkspaceGraphAuthoringDraft['nodes'] {
+  return [
     {
       id: SOURCE_ID,
       name: 'Orders',
@@ -115,6 +115,9 @@ function draft(): WorkspaceGraphAuthoringDraft {
       metadata: {},
     },
   ];
+}
+function draft(): WorkspaceGraphAuthoringDraft {
+  const nodes = sourceNodes();
   const edges = [
     {
       id: 'edge-source-transform',
@@ -358,20 +361,20 @@ describe('RebindWarehouseSourceUseCase', () => {
         sourceObjectId: TARGET.objectId,
       },
     });
-    const saved = vi.mocked(draftStore.save).mock.calls[0]?.[0].draft;
-    const reboundSource = saved?.nodes.find((node) => node.id === SOURCE_ID);
-    expect(saved?.nodeIds).toEqual(draft().nodeIds);
-    expect(saved?.edges).toEqual(draft().edges);
-    expect(reboundSource?.id).toBe(SOURCE_ID);
-    expect(reboundSource?.metadata?.columns).toEqual([
+    const saved = vi.mocked(draftStore.save).mock.calls[0]![0].draft;
+    const reboundSource = saved.nodes.find((node) => node.id === SOURCE_ID);
+    expect(saved.nodeIds).toEqual(draft().nodeIds);
+    expect(saved.edges).toEqual(draft().edges);
+    expect(reboundSource!.id).toBe(SOURCE_ID);
+    expect(reboundSource!.metadata!.columns).toEqual([
       { name: 'id', type: 'integer', nullable: false },
       { name: 'customer', type: 'text', nullable: true },
     ]);
-    expect(reboundSource?.metadata?.connectedSourceRef).toEqual(result.connectedSourceRef);
-    expect(reboundSource?.metadata?.schema).toBe('recovery');
-    expect(reboundSource?.metadata?.tableIdentifier).toBe('orders_v2');
+    expect(reboundSource!.metadata!.connectedSourceRef).toEqual(result.connectedSourceRef);
+    expect(reboundSource!.metadata!.schema).toBe('recovery');
+    expect(reboundSource!.metadata!.tableIdentifier).toBe('orders_v2');
 
-    const appliedYaml = vi.mocked(batch.apply).mock.calls[0]?.[1].writes[0]?.content ?? '';
+    const appliedYaml = vi.mocked(batch.apply).mock.calls[0]![1].writes[0]!.content;
     expect(appliedYaml).toContain('name: warehouse_prod_analytics_erp');
     expect(appliedYaml).toContain('name: orders');
     expect(appliedYaml).toContain('schema: recovery');
@@ -423,6 +426,37 @@ describe('RebindWarehouseSourceUseCase', () => {
     expect(result.draftRevision).toBe('source-rebind-revision');
     expect(recovery.batch.apply).not.toHaveBeenCalled();
     expect(recovery.draftStore.save).toHaveBeenCalledOnce();
+  });
+
+  it('rejects a stale editor before any artifact or graph write', async () => {
+    const { service, batch, draftStore } = useCase({});
+    await expect(
+      service.execute({ ...REQUEST, expectedRevision: 'previous' })
+    ).rejects.toMatchObject({ name: 'WarehouseSourceRebindStaleRevisionError' });
+    expect(batch.apply).not.toHaveBeenCalled();
+    expect(draftStore.save).not.toHaveBeenCalled();
+  });
+
+  it('recovers only the exact lost receipt and never replays the write', async () => {
+    const { service, batch, draftStore } = useCase({});
+    const command = { ...REQUEST, expectedRevision: 'draft-revision-1' };
+    await service.execute(command);
+    const saved = vi.mocked(draftStore.save).mock.calls[0]![0];
+    const record = await draftStore.read(SCOPE);
+    vi.mocked(draftStore.read).mockResolvedValue({
+      ...record!,
+      draftPayload: saved.draft,
+      revision: saved.revision,
+    });
+    await expect(service.execute(command)).resolves.toMatchObject({
+      nodeId: SOURCE_ID,
+      draftRevision: saved.revision,
+    });
+    await expect(service.execute({ ...command, idempotencyKey: 'another' })).rejects.toMatchObject({
+      name: 'WarehouseSourceRebindStaleRevisionError',
+    });
+    expect(batch.apply).toHaveBeenCalledTimes(1);
+    expect(draftStore.save).toHaveBeenCalledTimes(1);
   });
 
   it('deduplicates a retry after both artifact and graph were persisted', async () => {

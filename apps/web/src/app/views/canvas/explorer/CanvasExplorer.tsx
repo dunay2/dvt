@@ -7,10 +7,20 @@
  * @consequence Main and semantic views share interaction without sharing domain commands.
  * @version 1.0.0
  */
-import { useId, type KeyboardEvent, type JSX, type ReactNode, type RefObject } from 'react';
+import { ComparisonExplorer, DocumentForeground } from '../../../components/shell/workbenchContext';
+import { WorkbenchDocumentVisibility } from '../../../components/workbench/WorkbenchDocumentVisibility';
+import {
+  useContext,
+  useId,
+  type KeyboardEvent,
+  type JSX,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import { useShellActivityRail } from '../../../components/shell/ShellActivityRail';
 import { useApplicationLanguageStore } from '../../../stores/applicationLanguageStore';
 import { useUiLayoutStore } from '../../../stores/uiLayoutStore';
+import { WorkbenchExplorer } from './WorkbenchExplorer';
 import { CanvasExplorerTemplate } from './CanvasExplorer.templates';
 import type {
   CanvasExplorerActivityRail,
@@ -30,6 +40,7 @@ export function CanvasExplorer({
   workspaceTask,
   activityRail,
   openerId,
+  explorerScope,
 }: Readonly<{
   elements: ReactNode | ((enabled: boolean) => ReactNode);
   heading?: CanvasExplorerHeading;
@@ -39,11 +50,15 @@ export function CanvasExplorer({
   workspaceTask?: ReactNode;
   activityRail?: CanvasExplorerActivityRail;
   openerId?: string;
+  explorerScope?: string | null;
 }>): JSX.Element {
   const shellOwned = useShellActivityRail();
   const { mode, widthPercent } = useUiLayoutStore((state) => state.canvasExplorer);
   const dispatch = useUiLayoutStore((state) => state.dispatchCanvasExplorer);
-  const expanded = mode === 'expanded';
+  const admitted = useContext(DocumentForeground);
+  const sharedDock = useContext(ComparisonExplorer);
+  // Keep the private dock's width while the inactive Canvas measures its next graph.
+  const expanded = mode === 'expanded' && (admitted || sharedDock == null);
   const visible = mode !== 'closed';
   const hasProjectFiles = projectFiles != null;
   const id = useId();
@@ -84,6 +99,14 @@ export function CanvasExplorer({
     event.stopPropagation();
     if (!event.repeat) toggle(key);
   };
+  const foreground = useContext(WorkbenchDocumentVisibility);
+  const browsing =
+    admitted &&
+    expanded &&
+    foreground &&
+    activityRail?.codeVisible !== true &&
+    workspaceTask == null;
+  const catalogue = typeof elements === 'function' ? elements(browsing) : elements;
   return (
     <CanvasExplorerTemplate
       id={id}
@@ -97,9 +120,13 @@ export function CanvasExplorer({
       activityRail={activityRail}
       shellOwned={shellOwned}
       elements={
-        typeof elements === 'function'
-          ? elements(visible && expanded && activityRail?.codeVisible !== true)
-          : elements
+        explorerScope == null ? (
+          catalogue
+        ) : (
+          <WorkbenchExplorer key={explorerScope} copy={copy} visible={browsing}>
+            {catalogue}
+          </WorkbenchExplorer>
+        )
       }
       hasProjectFiles={hasProjectFiles}
       onToggle={toggle}

@@ -4,65 +4,13 @@ import { join } from 'node:path';
 
 import { describe, expect, it, vi } from 'vitest';
 
-import type { DbtCliPluginRunnerOptions } from '../src/DbtCliPluginRunner.js';
 import {
   DbtCliPluginRunner,
-  TEMPORAL_DBT_PLUGIN_EXECUTABLE_STEP_KINDS,
   assertDbtCliAvailable,
   createDbtRuntimeProfileMaterializer,
 } from '../src/index.js';
 
-const INPUT = {
-  step: { stepId: 'model.analytics.orders', kind: 'DBT_MODEL', dependsOn: [] },
-  executionIdentity: {
-    tenantId: 'tenant-1',
-    runId: 'run-1',
-    environmentId: 'env-1',
-  },
-  runContext: {
-    tenantId: 'tenant-1',
-    projectId: 'project-1',
-    environmentId: 'env-1',
-    runId: 'run-1',
-    targetAdapter: 'temporal' as const,
-    logicalAttemptId: 1,
-    originRunId: 'run-1',
-  },
-  runExecutionContext: {
-    schemaVersion: 'v1.0',
-    planId: 'plan-1',
-    planVersion: '1.0',
-    planSha256: 'a'.repeat(64),
-    tenantId: 'tenant-1',
-    projectId: 'project-1',
-    environmentId: 'env-1',
-    targetAdapter: 'temporal' as const,
-    createdAtIso: '2026-04-14T00:00:00.000Z',
-    createdBy: 'test',
-    pluginContexts: {
-      dbt: {
-        projectBundleRef: {
-          uri: `s3://bundle/tenants/tenant-1/${'b'.repeat(64)}`,
-          kind: 'dbt-project-bundle',
-          sha256: 'b'.repeat(64),
-          tenantId: 'tenant-1',
-        },
-        targetProfile: 'analytics',
-        credentialRef: 'env:DBT_PROFILES_DIR',
-      },
-    },
-  },
-  pluginContext: {
-    projectBundleRef: {
-      uri: `s3://bundle/tenants/tenant-1/${'b'.repeat(64)}`,
-      kind: 'dbt-project-bundle',
-      sha256: 'b'.repeat(64),
-      tenantId: 'tenant-1',
-    },
-    targetProfile: 'analytics',
-    credentialRef: 'env:DBT_PROFILES_DIR',
-  },
-} as const;
+import { INPUT, createRuntimeProfileMaterializer } from './dbtRunnerFixture.js';
 
 describe('DbtCliPluginRunner', () => {
   it.each([undefined, '{"minimum_amount":0,"use_minimum":true}'])(
@@ -127,133 +75,6 @@ describe('DbtCliPluginRunner', () => {
     }
   );
 
-  it('maps DBT_TEST to dbt test', async () => {
-    const runCommand = vi.fn(async () => ({
-      stdout: 'ok',
-      stderr: '',
-    }));
-    const runner = new DbtCliPluginRunner({
-      bundleReader: {
-        read: vi.fn(async (_ref, _options) => new Uint8Array()),
-      },
-      materializeProject: async () => ({
-        projectDir: '/tmp/dbt-project',
-        cleanup: async () => undefined,
-      }),
-      materializeRuntimeProfile: createRuntimeProfileMaterializer(),
-      runCommand,
-      dbtBin: 'dbt',
-    });
-
-    await runner.execute({
-      ...INPUT,
-      step: { stepId: 'test.analytics.orders', kind: 'DBT_TEST', dependsOn: [] },
-      pluginContext: {
-        projectBundleRef: {
-          uri: `s3://bundle/tenants/tenant-1/${'b'.repeat(64)}`,
-          kind: 'dbt-project-bundle',
-          sha256: 'b'.repeat(64),
-          tenantId: 'tenant-1',
-        },
-        credentialRef: 'env:DBT_PROFILES_DIR',
-      },
-    });
-
-    expect(runCommand).toHaveBeenCalledWith(
-      'dbt',
-      ['test', '--select', 'test.analytics.orders', '--profiles-dir', '/tmp/dbt-profile'],
-      { cwd: '/tmp/dbt-project' }
-    );
-  });
-
-  it('uses the governed DBT resource selector without changing the graph step identity', async () => {
-    const runCommand = vi.fn(async () => ({ stdout: 'ok', stderr: '' }));
-    const runner = new DbtCliPluginRunner({
-      bundleReader: {
-        read: vi.fn(async (_ref, _options) => new Uint8Array()),
-      },
-      materializeProject: async () => ({
-        projectDir: '/tmp/dbt-project',
-        cleanup: async () => undefined,
-      }),
-      materializeRuntimeProfile: createRuntimeProfileMaterializer(),
-      runCommand,
-      dbtBin: 'dbt',
-    });
-
-    const result = await runner.execute({
-      ...INPUT,
-      step: {
-        stepId: 'dbt-test-1',
-        kind: 'DBT_TEST',
-        dependsOn: ['dbt-model-1'],
-        stepTypeConfig: {
-          custom: {
-            dbtStepSelector: {
-              version: 'v1',
-              selector: 'not_null_orders_model_order_id',
-              uniqueId: 'test.analytics.not_null_orders_model_order_id.a38ba3',
-            },
-          },
-        },
-      },
-    });
-
-    expect(result).toEqual({ stepId: 'dbt-test-1', status: 'COMPLETED' });
-    expect(runCommand).toHaveBeenCalledWith(
-      'dbt',
-      [
-        'test',
-        '--select',
-        'not_null_orders_model_order_id',
-        '--target',
-        'analytics',
-        '--profiles-dir',
-        '/tmp/dbt-profile',
-      ],
-      {
-        cwd: '/tmp/dbt-project',
-        expectedUniqueId: 'test.analytics.not_null_orders_model_order_id.a38ba3',
-      }
-    );
-  });
-
-  it('fails closed before process execution when the DBT selector is malformed', async () => {
-    const runCommand = vi.fn(async () => ({ stdout: 'ok', stderr: '' }));
-    const runner = new DbtCliPluginRunner({
-      bundleReader: {
-        read: vi.fn(async (_ref, _options) => new Uint8Array()),
-      },
-      materializeProject: async () => ({
-        projectDir: '/tmp/dbt-project',
-        cleanup: async () => undefined,
-      }),
-      materializeRuntimeProfile: createRuntimeProfileMaterializer(),
-      runCommand,
-      dbtBin: 'dbt',
-    });
-
-    const result = await runner.execute({
-      ...INPUT,
-      step: {
-        ...INPUT.step,
-        stepTypeConfig: {
-          custom: {
-            dbtStepSelector: { version: 'v1', selector: '  ' },
-          },
-        },
-      },
-    });
-
-    expect(result).toEqual({
-      stepId: INPUT.step.stepId,
-      status: 'FAILED',
-      failureReason: 'DBT_STEP_SELECTOR_INVALID',
-      error: 'DBT_STEP_SELECTOR_INVALID',
-    });
-    expect(runCommand).not.toHaveBeenCalled();
-  });
-
   it('passes an injected scoped environment only to the DBT subprocess', async () => {
     const runCommand = vi.fn(async () => ({ stdout: 'ok', stderr: '' }));
     const resolveCommandEnvironment = vi.fn(() => ({
@@ -282,49 +103,6 @@ describe('DbtCliPluginRunner', () => {
         DVT_OBJECT_FILE_POSTGRES_STAGING_SCHEMA: 'staging_scope_hash',
       },
     });
-  });
-
-  it.each([
-    ['DBT_MODEL', 'run'],
-    ['DBT_TEST', 'test'],
-    ['DBT_SNAPSHOT', 'snapshot'],
-  ] as const)('maps %s through the Temporal DBT plugin command table', async (kind, command) => {
-    const runCommand = vi.fn(async () => ({
-      stdout: 'ok',
-      stderr: '',
-    }));
-    const runner = new DbtCliPluginRunner({
-      bundleReader: {
-        read: vi.fn(async (_ref, _options) => new Uint8Array()),
-      },
-      materializeProject: async () => ({
-        projectDir: '/tmp/dbt-project',
-        cleanup: async () => undefined,
-      }),
-      materializeRuntimeProfile: createRuntimeProfileMaterializer(),
-      runCommand,
-      dbtBin: 'dbt',
-    });
-
-    await runner.execute({
-      ...INPUT,
-      step: { stepId: `${kind.toLowerCase()}.analytics.orders`, kind, dependsOn: [] },
-    });
-
-    expect(TEMPORAL_DBT_PLUGIN_EXECUTABLE_STEP_KINDS).toContain(kind);
-    expect(runCommand).toHaveBeenCalledWith(
-      'dbt',
-      [
-        command,
-        '--select',
-        `${kind.toLowerCase()}.analytics.orders`,
-        '--target',
-        'analytics',
-        '--profiles-dir',
-        '/tmp/dbt-profile',
-      ],
-      { cwd: '/tmp/dbt-project' }
-    );
   });
 
   it('returns FAILED when the dbt process exits non-zero', async () => {
@@ -544,10 +322,3 @@ describe('DbtCliPluginRunner', () => {
     }
   });
 });
-
-function createRuntimeProfileMaterializer(): DbtCliPluginRunnerOptions['materializeRuntimeProfile'] {
-  return vi.fn(async () => ({
-    profilesDir: '/tmp/dbt-profile',
-    cleanup: vi.fn(async () => undefined),
-  }));
-}

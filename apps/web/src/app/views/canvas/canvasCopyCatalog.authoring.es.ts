@@ -1,6 +1,11 @@
 import type { CanvasViewCopy } from './canvasCopy.types';
 
 export const canvasViewAuthoringCopyEs = {
+  firstModelDraftTitle: 'Modelo sin título',
+  firstModelDraftNameLabel: 'Nombre del modelo',
+  firstModelDraftAddSourceLabel: 'Añadir fuente',
+  firstModelDraftInputsLabel: 'Entradas del modelo',
+  firstModelDraftIncorporateLabel: 'Incorporar al proyecto',
   showCardMetricsLabel: 'Mostrar métricas en la tarjeta',
   relationalModelCopyDropLabel: 'Añadir una copia independiente a',
   relationalModelReferenceDropLabel: 'Usar el modelo dbt vinculado como entrada de',

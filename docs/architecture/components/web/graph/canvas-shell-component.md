@@ -526,7 +526,7 @@ owned workspace path must not display an upstream file as its own code.
 ```mermaid
 flowchart LR
   Overlay[Existing inspector overlay owner] --> Bundle[Current Canvas and SQL query port]
-  Bundle --> Selection[Explicit SQL output selection]
+  Bundle --> Selection[Open Model Code or select SQL]
   Selection --> Query[ProjectCanvasTransformSql]
   Query --> API[Shared protected producer preparation]
   API --> View[Read-only Monaco SQL with current provenance]
@@ -534,13 +534,13 @@ flowchart LR
   FileQuery --> FileView[Shared read-only file Code surface]
 ```
 
-Derived SQL belongs to the exact transform, nodes and edges references supplied
-to its query. A pending query is reused for repeated selection of those inputs;
-a ready result is reused only for those inputs. Changed references invalidate
-the visible derived result and show canonical output until SQL is explicitly
-requested again. This conservative constant-time invalidation also covers
-layout-only reference changes and schedules no automatic compilation. Failures
-remain visible and a subsequent explicit selection can retry. Older completions
+Opening Model Code with an authorized query bundle starts with readable SQL.
+Substrait remains available in the output selector and is the initial view when
+the bundle is absent. Derived SQL belongs to the exact transform, nodes and
+edges references supplied to its query. A pending query is reused for repeated
+selection of those inputs. Changed references invalidate the visible derived
+result and show canonical output until SQL is explicitly requested again.
+Failures remain visible and an explicit selection can retry. Older completions
 cannot overwrite a newer request.
 
 The ready SQL value is an authorized read snapshot, not a live file watcher.
@@ -548,7 +548,8 @@ The bundle carries Canvas/query/scope identity, without a file revision or
 permission epoch. Opening project Code retains the Canvas subtree, so a file
 update alone does not invalidate that snapshot. Selecting canonical output and
 then SQL revalidates current file authority and permissions through the API.
-No polling, new authority store or automatic compilation is introduced.
+The initial read belongs to the opened Code view. Returning to SQL explicitly
+revalidates the protected projection.
 
 Canonical JSON and ready SQL use one shared Monaco rendering path. One compact
 row contains the accessible output selector using the shared Inspector form

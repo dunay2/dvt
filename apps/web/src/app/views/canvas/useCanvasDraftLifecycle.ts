@@ -1,5 +1,5 @@
 /** Owned concern: compose bootstrapping, persistence, save-attempt policy, and first-canvas creation into one narrow Canvas draft-lifecycle seam. */
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 
 import { createBrowserIdempotencyKey } from '../../services/idempotency/createBrowserIdempotencyKey';
 import type {
@@ -112,7 +112,13 @@ export function useCanvasDraftLifecycle({
     status: draftSaveStatus,
   });
 
+  const restoreLayout = useCallback(
+    (positions: typeof persistedNodePositions) =>
+      setCanvasNodePositions(workspaceLayoutKey, positions),
+    [setCanvasNodePositions, workspaceLayoutKey]
+  );
   const projectCanvasCommands = useCanvasProjectCanvasCommands({
+    restoreLayout,
     currentDraftPayload,
     draftRepository,
     graphDraftQuery,

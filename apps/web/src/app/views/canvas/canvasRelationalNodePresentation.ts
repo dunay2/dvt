@@ -40,7 +40,7 @@ export function resolveCanvasRelationalNodePresentation(node: CanvasRelationalTr
 
 function relationNameDetail(node: CanvasRelationalTreeNode): string {
   if (node.operator === 'join' && isCanvasJoinOperation(node.displayName)) return '';
-  return node.displayName ?? node.substraitKind;
+  return node.predicateSummary ?? node.displayName ?? node.substraitKind;
 }
 
 function sourceReferenceDetail(

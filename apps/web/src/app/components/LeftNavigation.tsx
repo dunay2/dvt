@@ -1,16 +1,25 @@
 /** Owned concern: present direct shell destinations and compose the active contextual rail. */
-import { NavLink } from 'react-router';
+import { Link, NavLink } from 'react-router';
 import type { ShellNavigationItem, ShellNavigationModel } from '../shell/shellNavigationModel';
 import { ShellAbout } from './shell/ShellAbout';
 import { isDirectShellLinkActivation, ShellProjectCodeLink } from './shell/ShellProjectCodeLink';
 import { ShellModelViewNavigation } from './shell/ShellModelViewNavigation';
 import type { ShellTopBarCopy } from './shell/copy';
-import { ShellOperationalRail } from './shell/ShellOperationalRail';
+import { ShellMoreNavigation } from './shell/ShellMoreNavigation';
 import type { ShellOperationalView } from './shell/types';
 import { useShellCanvasNavigation } from './shell/useShellCanvasNavigation';
 import styles from './LeftNavigation.module.css';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './ui/tooltip';
 import { cn } from './ui/utils';
+
+function canvasLinkAttributes(canvas: ReturnType<typeof useShellCanvasNavigation>) {
+  return {
+    id: 'shell-canvas-navigation',
+    'aria-current': canvas.canActivateCanvas ? ('page' as const) : undefined,
+    'aria-expanded': canvas.canvasExpanded,
+    'data-active': canvas.canvasActive,
+  };
+}
 
 export function LeftNavigationRail({
   navigationModel,
@@ -26,22 +35,22 @@ export function LeftNavigationRail({
   const canvas = useShellCanvasNavigation(operationalView);
   const items = [...navigationModel.primaryItems, ...navigationModel.footerItems];
   const canvasItem = items.find((item) => item.to === '/canvas');
-  const adminItem = items.find((item) => item.to === '/admin');
+  const direct = items.filter((item) => ['/sql', '/runs', '/local-data'].includes(item.to));
   const projectsItem = items.find((item) => item.to === '/projects');
   const costItem = items.find((item) => item.to === '/cost');
   const routeActiveOverride = operationalView == null ? undefined : false;
   const renderDestination = (item: ShellNavigationItem): JSX.Element => {
     const Icon = item.icon;
     const isCanvas = item === canvasItem;
+    // Canvas shares its URL with Model and Code. Route matching alone would highlight it in transit.
+    const Destination = isCanvas ? Link : NavLink;
     return (
       <Tooltip key={item.to}>
         <TooltipTrigger asChild>
-          <NavLink
+          <Destination
             to={item.to}
-            id={isCanvas ? 'shell-canvas-navigation' : undefined}
             aria-label={item.label}
-            data-active={isCanvas ? canvas.canvasActive : routeActiveOverride}
-            aria-expanded={isCanvas ? canvas.canvasExpanded : undefined}
+            {...(isCanvas ? canvasLinkAttributes(canvas) : { 'data-active': routeActiveOverride })}
             className={cn(styles.link, styles.linkInteractive)}
             data-slot="left-navigation-link"
             onClick={(event) => {
@@ -56,7 +65,7 @@ export function LeftNavigationRail({
             <span data-slot="left-navigation-caption" className={styles.caption}>
               {item.label}
             </span>
-          </NavLink>
+          </Destination>
         </TooltipTrigger>
         <TooltipContent side="right">{item.label}</TooltipContent>
       </Tooltip>
@@ -86,19 +95,16 @@ export function LeftNavigationRail({
               />
             )}
             <div className={cn(styles.nav, styles.destinations)}>
-              {items
-                .filter((item) => ![canvasItem, adminItem, costItem, projectsItem].includes(item))
-                .map(renderDestination)}
-            </div>
-            {onOperationalViewChange == null ? null : (
-              <ShellOperationalRail
-                onCanvasRoute={canvas.onCanvasRoute}
-                operationalView={operationalView ?? null}
-                onOperationalViewChange={onOperationalViewChange}
-                copy={copy}
+              {direct.map(renderDestination)}
+              <ShellMoreNavigation
+                items={items.filter(
+                  (item) => ![canvasItem, costItem, projectsItem, ...direct].includes(item)
+                )}
+                label={copy.moreNavigation}
+                foreground={operationalView == null}
+                onActivate={() => onOperationalViewChange?.(null)}
               />
-            )}
-            {adminItem == null ? null : renderDestination(adminItem)}
+            </div>
           </nav>
         </div>
         <div className={styles.footer}>

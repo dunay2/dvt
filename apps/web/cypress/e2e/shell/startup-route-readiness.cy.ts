@@ -1,6 +1,11 @@
 /** Owned concern: verify protected route startup waits for runtime capability and context readiness in browser. */
 import { stubCanvasDraftRead } from '../../support/canvasDraftAuthoring';
-import { stubE2eApi, stubE2eJsonApi, waitForE2eApiCall } from '../../support/e2eApiStub';
+import {
+  installE2eApiFetchStub,
+  stubE2eApi,
+  stubE2eJsonApi,
+  waitForE2eApiCall,
+} from '../../support/e2eApiStub';
 import { visitCanvasWithPendingCapabilities } from '../../support/startupReadiness';
 import {
   E2E_PROJECT_WORKSPACE,
@@ -229,5 +234,43 @@ describe('Startup route readiness', () => {
         reasonCode: 'capabilities-query-failed',
       },
     ]);
+  });
+
+  it('recovers from a fatal module error before the application mounts', () => {
+    stubE2eJsonApi('GET', '/capabilities', {
+      apiVersion: '1.0.0',
+      minFrontendVersion: '0.0.1',
+      plugins: { dvt: { available: true } },
+    });
+    stubE2eJsonApi('GET', '/workspace/context', {
+      defaultWorkspace: E2E_PROJECT_WORKSPACE,
+      availableWorkspaces: [E2E_PROJECT_WORKSPACE],
+    });
+    stubCanvasDraftRead();
+    cy.intercept(
+      { method: 'GET', url: /\/assets\/mountRaven-[^/]+\.js$/u, times: 1 },
+      {
+        statusCode: 200,
+        body: 'throw new Error("Invalid Substrait capability catalog");',
+        headers: { 'content-type': 'application/javascript', 'cache-control': 'no-store' },
+      }
+    );
+    visitWithE2eWorkspaceSession('/canvas', {
+      onBeforeLoad(window) {
+        window.localStorage.setItem(
+          'dvt-web-application-language',
+          '{"state":{"language":"es"},"version":0}'
+        );
+      },
+    });
+    cy.get('#app-loading-screen').should('have.attr', 'data-state', 'error');
+    cy.get('#app-loading-title').should('contain.text', 'Raven no pudo terminar el arranque');
+    cy.contains('summary', 'Ver detalle técnico').click();
+    cy.get('#app-loading-detail')
+      .should('be.visible')
+      .and('contain.text', 'Invalid Substrait capability catalog');
+    cy.on('window:before:load', installE2eApiFetchStub);
+    cy.contains('button', 'Reintentar').click();
+    cy.get('#app-loading-screen', { timeout: 20_000 }).should('not.exist');
   });
 });

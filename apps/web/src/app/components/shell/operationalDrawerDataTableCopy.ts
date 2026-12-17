@@ -31,6 +31,7 @@ const en = {
   showColumn: 'Show {column}',
   allColumnsHidden: 'All columns are hidden',
   columnType: 'Type: {type}',
+  removeFilter: 'Remove filter',
   filterColumn: 'Filter {column}',
   filterPriority: 'Filter {priority}',
   sortPriority: 'Sort priority {priority}, {direction}',
@@ -75,6 +76,7 @@ export const operationalDrawerDataTableCopy: Record<'en' | 'es', OperationalDraw
     showColumn: 'Mostrar {column}',
     allColumnsHidden: 'Todas las columnas están ocultas',
     columnType: 'Tipo: {type}',
+    removeFilter: 'Quitar filtro',
     filterColumn: 'Filtrar {column}',
     filterPriority: 'Filtro {priority}',
     sortPriority: 'Prioridad de orden {priority}, {direction}',
@@ -101,6 +103,14 @@ export function formatDataGridCount(
     const template = total === 1 ? copy.filteredOne : copy.filteredMany;
     return template.replace('{visible}', String(visible)).replace('{total}', String(total));
   }
-  const template = visible === 1 ? copy.one : copy.many;
-  return template.replace('{count}', String(visible));
+  return formatDataGridTotal(visible, copy);
+}
+
+export function formatDataGridTotal(
+  count: number | bigint,
+  copy: OperationalDrawerDataTableCopy['rowCount'],
+  formatter?: Intl.NumberFormat
+): string {
+  const template = count === 1 || count === 1n ? copy.one : copy.many;
+  return template.replace('{count}', formatter?.format(count) ?? String(count));
 }

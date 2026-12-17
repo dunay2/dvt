@@ -3,6 +3,7 @@ import type { Type } from '@buf/substrait_substrait.bufbuild_es/substrait/type_p
 import { isAdmittedPostgresCharLength, isAdmittedPostgresDecimal } from '@dvt/contracts';
 
 import { pgString, type PostgresAstNode } from './postgresAst.js';
+import { postgresDecimalType } from './postgresDecimal.js';
 
 type PhysicalType = { label: string; cast?: { name: string; modifiers: readonly number[] } };
 
@@ -82,4 +83,14 @@ export function materializePostgresOutput(value: PostgresAstNode, type: Type): P
   const typmods = cast.modifiers.map((ival) => ({ A_Const: { ival: { ival } } }));
   const typeName = { names: [pgString('pg_catalog'), pgString(cast.name)], typmods, typemod: -1 };
   return { TypeCast: { arg: value, typeName } };
+}
+
+/** Enforce decimal38 precision while preserving PostgreSQL's unmodified numeric result metadata. */
+export function checkedPostgresDecimal38(value: PostgresAstNode): PostgresAstNode {
+  return {
+    TypeCast: {
+      arg: materializePostgresOutput(value, postgresDecimalType(38, 0, true)),
+      typeName: { names: [pgString('pg_catalog'), pgString('numeric')], typemod: -1 },
+    },
+  };
 }

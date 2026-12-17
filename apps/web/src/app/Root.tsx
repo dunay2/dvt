@@ -1,6 +1,6 @@
 /** Owned concern: compose the Raven shell frame and publish root bootstrap posture. */
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { Outlet, useLocation } from 'react-router';
+import { Outlet, useLocation, useNavigation } from 'react-router';
 import {
   buildShellHealthPresentationModel,
   type PlatformHealthCapabilityApi,
@@ -16,6 +16,7 @@ import { ShellOperationalWorkspace } from './components/shell/ShellOperationalWo
 import { useOperationalDrawerContributionStore } from './components/shell/operationalDrawerContributionStore';
 import type { ShellOperationalView } from './components/shell/types';
 import { ShellRouteHeadingProvider } from './components/shell/ShellRouteHeading';
+import { WorkbenchHeaderProvider } from './components/shell/WorkbenchHeader';
 import { AuthRouteSurface } from './bootstrap/AuthRouteGate';
 import { resolveShellTopBarCopy } from './components/shell/copy';
 import {
@@ -49,6 +50,7 @@ import {
 } from './rootOperabilityModel';
 import { useFrontendOperabilityTransitionRecorder } from './services/AppServicesContext';
 import { useFrontendOperabilityTransition } from './services/operability/useFrontendOperabilityTransition';
+import { ShellOperationalRail } from './components/shell/ShellOperationalRail';
 import { isCanvasRoute } from './shell/shellNavigationDisposition';
 import { buildShellRuntimeState } from './shell/shellRuntimeModel';
 import { resolveShellRouteHeading } from './shell/shellNavigationModel';
@@ -59,10 +61,11 @@ import { useApplicationLanguageStore } from './stores/applicationLanguageStore';
 import '@xyflow/react/dist/style.css';
 
 type RootShellProps = {
+  readonly navigationPending?: boolean;
   readonly platformHealthCapability?: PlatformHealthCapabilityApi;
 };
 
-export function RootShell({ platformHealthCapability }: RootShellProps = {}) {
+export function RootShell({ platformHealthCapability, navigationPending }: RootShellProps = {}) {
   const location = useLocation();
   const [operationalView, setOperationalView] = useState<ShellOperationalView | null>(null);
   const previousPathnameRef = useRef(location.pathname);
@@ -164,7 +167,7 @@ export function RootShell({ platformHealthCapability }: RootShellProps = {}) {
   useFrontendOperabilityTransition(frontendOperabilityTransitionRecorder, 'route.boundary', null);
 
   useEffect(() => {
-    if (!isCanvasRoute(location.pathname)) {
+    if (!isCanvasRoute(location.pathname) && location.pathname !== '/sql') {
       closeCanvasContextualWorkbench();
     }
   }, [closeCanvasContextualWorkbench, location.pathname]);
@@ -290,6 +293,7 @@ export function RootShell({ platformHealthCapability }: RootShellProps = {}) {
 
   return (
     <AppShellFrame
+      navigationPending={navigationPending}
       bottomDrawer={<BottomOperationalDrawer />}
       bottomDrawerHeight={bottomDrawerHeight}
       onBottomDrawerHeightChange={setBottomDrawerHeight}
@@ -314,6 +318,14 @@ export function RootShell({ platformHealthCapability }: RootShellProps = {}) {
           onOperationalViewChange={setOperationalView}
         />
       }
+      operationalBar={
+        <ShellOperationalRail
+          onCanvasRoute={isCanvasRoute(location.pathname)}
+          operationalView={operationalView}
+          onOperationalViewChange={setOperationalView}
+          copy={shellCopy}
+        />
+      }
       operationalWorkspace={
         operationalView == null ? null : (
           <ShellOperationalWorkspace
@@ -323,7 +335,12 @@ export function RootShell({ platformHealthCapability }: RootShellProps = {}) {
           />
         )
       }
-      showBottomDrawer={hasDrawerTabs && bottomDrawerVisible && bottomDrawerHeight > 0}
+      showBottomDrawer={
+        location.pathname !== '/sql' &&
+        hasDrawerTabs &&
+        bottomDrawerVisible &&
+        bottomDrawerHeight > 0
+      }
       skipToMainContentLabel={shellCopy.skipToMainContent}
       topBar={
         <TopAppBar
@@ -346,7 +363,12 @@ export function RootShell({ platformHealthCapability }: RootShellProps = {}) {
 }
 
 export default function Root() {
-  return <RootShell />;
+  const navigation = useNavigation();
+  return (
+    <WorkbenchHeaderProvider>
+      <RootShell navigationPending={navigation.state === 'loading'} />
+    </WorkbenchHeaderProvider>
+  );
 }
 
 function readRootRouteBootstrapSnapshot(

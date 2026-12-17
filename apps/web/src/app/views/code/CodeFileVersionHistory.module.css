@@ -14,37 +14,86 @@
   .heading,
   .subject {
     color: var(--text-strong);
-    font-weight: 600;
+    font-weight: var(--font-weight-semibold);
+  }
+
+  .commitForm {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: calc(var(--spacing) * 2);
+    width: 100%;
+  }
+
+  .messageField {
+    display: grid;
+    min-width: 0;
+    gap: var(--spacing);
+    color: var(--text-secondary);
+    font-size: var(--text-ui-caption);
+    line-height: var(--text-ui-caption-line-height);
+  }
+
+  .status {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: var(--text-ui-caption);
+    line-height: var(--text-ui-caption-line-height);
+  }
+
+  .status[role='alert'] {
+    color: var(--status-danger-text);
   }
 
   .timeline {
+    display: grid;
+    gap: var(--spacing);
     width: 100%;
-    border-inline-start: 1px solid var(--border-default);
   }
 
   .version {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
     width: 100%;
-    height: auto;
-    align-items: start;
-    justify-content: start;
-    padding: 0.25rem;
-    white-space: normal;
+    align-items: center;
+    gap: calc(var(--spacing) * 2);
+    padding: calc(var(--spacing) * 2);
+    border-radius: var(--radius-sm);
+    background: var(--surface-subtle);
     text-align: start;
+    cursor: pointer;
+  }
+
+  .version:hover {
+    background: var(--surface-hover);
+  }
+
+  .version:focus-visible {
+    outline: var(--focus-ring-width) solid var(--focus-ring);
+    outline-offset: var(--focus-ring-offset);
   }
 
   .glyph {
-    flex-shrink: 0;
+    width: calc(var(--spacing) * 4);
+    height: calc(var(--spacing) * 4);
     color: var(--status-info);
   }
 
   .details {
+    display: grid;
     min-width: 0;
-    color: var(--text-muted);
-    font-size: var(--text-meta);
+    gap: var(--spacing);
+    font-size: var(--text-ui);
+    line-height: var(--text-ui-line-height);
   }
 
-  .details :is(.subject, time) {
-    display: block;
+  .metadata {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: calc(var(--spacing) * 2);
+    color: var(--text-secondary);
+    font-size: var(--text-ui-caption);
+    line-height: var(--text-ui-caption-line-height);
   }
 
   .diff {

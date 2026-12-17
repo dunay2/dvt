@@ -58,7 +58,10 @@ describe('canvas run-start identity architecture', () => {
     );
     expect(CLIENT_IDENTITY_COMPONENT_GUIDE).toContain('and canonical execution selection only.');
     expect(CLIENT_IDENTITY_COMPONENT_GUIDE).toContain(
-      'StartRunInput payload with caller-owned start intent'
+      'The `/runs/start` HTTP payload carries caller-owned start intent only'
+    );
+    expect(CLIENT_IDENTITY_COMPONENT_GUIDE).toContain(
+      'The adapter retains the pending `Idempotency-Key`'
     );
   });
 });

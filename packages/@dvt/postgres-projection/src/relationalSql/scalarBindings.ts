@@ -12,6 +12,7 @@ import { clone, create } from '@bufbuild/protobuf';
 
 import { pgString, pgStringLiteral, type PostgresAstNode } from '../postgresAst.js';
 import { isWholeDecimal38 } from '../postgresDecimal.js';
+import { checkedPostgresDecimal38 } from '../postgresOutputType.js';
 import { pgAnd, pgOr, pgComparison, pgNullTest } from '../postgresPredicateAst.js';
 
 import {
@@ -21,6 +22,7 @@ import {
   utcYear,
   type ScalarArgumentGuard,
 } from './scalarArguments.js';
+import type { ExpressionScope } from './scope.js';
 
 type Binding = Readonly<{
   family: string;
@@ -31,7 +33,7 @@ type Binding = Readonly<{
   output: 'string' | 'bool' | 'i64' | 'fp64' | 'operand';
   arguments?: (fn: Expression_ScalarFunction) => boolean;
   required?: boolean;
-  sql: (args: readonly PostgresAstNode[]) => PostgresAstNode;
+  sql: (args: readonly PostgresAstNode[], purpose: ExpressionScope['purpose']) => PostgresAstNode;
 }>;
 const call = (name: string, args: readonly PostgresAstNode[]): PostgresAstNode => ({
   FuncCall: { funcname: [pgString(name)], args, funcformat: 'COERCE_EXPLICIT_CALL' },
@@ -104,9 +106,12 @@ export const scalarBindings: Readonly<Record<string, Binding>> = {
     maximum: 2,
     accepts: (types) => types.every(isWholeDecimal38),
     output: 'operand',
-    sql: (args) => ({
-      A_Expr: { kind: 'AEXPR_OP', name: [pgString('-')], lexpr: args[0], rexpr: args[1] },
-    }),
+    sql: ([left, right], purpose) => {
+      const difference = {
+        A_Expr: { kind: 'AEXPR_OP', name: [pgString('-')], lexpr: left, rexpr: right },
+      };
+      return purpose === 'editable' ? difference : checkedPostgresDecimal38(difference);
+    },
   },
   ...Object.fromEntries(
     ['add', 'subtract', 'multiply'].flatMap((name) =>

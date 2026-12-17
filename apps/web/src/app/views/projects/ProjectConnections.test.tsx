@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { fireEvent, screen } from '@testing-library/dom';
 import { act } from 'react';
+import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createAppServicesTestOverrides } from '../../../testing/appServicesTestDoubles';
 import { withTestQueryClient } from '../../../testing/reactQueryHarness';
@@ -25,11 +26,13 @@ describe('Project connection management', () => {
   async function mount(
     port: ReturnType<typeof createMockWarehouseSourceImportPort>
   ): Promise<void> {
+    const overrides = createAppServicesTestOverrides();
+    const scope = overrides.sessionContext!.getWorkspaceScope();
     mounted = await withTestQueryClient(
-      <AppServicesProvider
-        overrides={{ ...createAppServicesTestOverrides(), warehouseSourceImport: port }}
-      >
-        <ProjectConnections copy={copy} expand />
+      <AppServicesProvider overrides={{ ...overrides, warehouseSourceImport: port }}>
+        <MemoryRouter>
+          <ProjectConnections copy={copy} expand scope={scope} />
+        </MemoryRouter>
       </AppServicesProvider>
     );
   }

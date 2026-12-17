@@ -7,7 +7,7 @@
  */
 .commandSurface {
   width: 18rem;
-  max-width: calc(100vw - 1.5rem);
+  max-width: min(calc(100vw - 1.5rem), var(--radix-context-menu-content-available-width, 18rem));
 }
 
 .keyboardAnchor {

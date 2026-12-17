@@ -6,9 +6,16 @@ import { Tabs, TabsList, TabsTrigger } from '../../components/ui/tabs';
 import type { CanvasSemanticEditorCopy } from './canvasSemanticEditorCopy';
 import { canvasWorkspaceTabs } from './canvasWorkspaceTabs';
 
+function showClippedName(tab: HTMLButtonElement): void {
+  const label = tab.querySelector('.canvas-workspace-model-tab-label');
+  if (label && label.scrollWidth > label.clientWidth) tab.title = label.textContent ?? '';
+  else tab.removeAttribute('title');
+}
+
 export function CanvasWorkspaceModelTabsTemplate({
   tabs,
   activeKey,
+  foreground,
   copy,
   onSelect,
   stripRef,
@@ -23,9 +30,10 @@ export function CanvasWorkspaceModelTabsTemplate({
     panelId: string;
     label: string;
     unavailable?: boolean;
-    close?: Readonly<{ label: string; action: () => void }>;
+    close?: Readonly<{ label: string; disabled?: boolean; action: () => void }>;
   }>[];
   activeKey: string;
+  foreground: boolean;
   copy: Pick<CanvasSemanticEditorCopy, 'workspaceTabs'>;
   onSelect: (key: string) => void;
   stripRef: Ref<HTMLDivElement>;
@@ -36,7 +44,7 @@ export function CanvasWorkspaceModelTabsTemplate({
   return (
     <Tabs
       asChild
-      value={activeKey}
+      value={foreground ? activeKey : ''}
       onValueChange={onSelect}
       className="canvas-workspace-model-tabs"
       style={{ '--canvas-workspace-tab-count': tabs.length } as React.CSSProperties}
@@ -55,8 +63,10 @@ export function CanvasWorkspaceModelTabsTemplate({
               aria-controls={item.panelId}
               aria-disabled={item.unavailable || undefined}
               data-slot={canvasWorkspaceTabs[item.kind].tabId}
-              title={item.label}
-              aria-keyshortcuts={item.close == null ? undefined : 'Delete'}
+              data-active={item.key === activeKey}
+              onPointerEnter={(event) => showClippedName(event.currentTarget)}
+              onPointerLeave={(event) => event.currentTarget.removeAttribute('title')}
+              aria-keyshortcuts={item.close && !item.close.disabled ? 'Delete' : undefined}
               data-closable={item.close != null || undefined}
               className="workspace-navigation-tab"
               onMouseDown={(event) => onTabPointerDown(event, item.key)}
@@ -65,7 +75,7 @@ export function CanvasWorkspaceModelTabsTemplate({
               }
               onFocus={(event) => onTabFocus(event, item.key)}
               onKeyDown={(event) => {
-                if (event.key !== 'Delete' || item.close == null) return;
+                if (event.key !== 'Delete' || item.close == null || item.close.disabled) return;
                 event.preventDefault();
                 event.stopPropagation();
                 item.close.action();
@@ -91,6 +101,7 @@ export function CanvasWorkspaceModelTabsTemplate({
                   aria-label={item.close.label}
                   title={item.close.label}
                   className="canvas-workspace-model-tab-close"
+                  disabled={item.close.disabled}
                   onClick={item.close.action}
                 >
                   <X aria-hidden="true" />

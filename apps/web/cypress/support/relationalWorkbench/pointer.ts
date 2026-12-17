@@ -114,3 +114,24 @@ export function panWorkbenchViewport(
     moveWorkbenchCard(selector, dx, dy, undefined, beforeRelease, at);
   });
 }
+
+/** Pan the main graph when Fit cannot bring a control within the viewport. */
+export function revealCanvasElement(selector: string): Cypress.Chainable<JQuery<HTMLElement>> {
+  const pane = '[data-testid="canvas-viewport"] .react-flow__pane';
+  cy.get(selector).then(($element) => {
+    const element = $element[0]!;
+    const bounds = element.getBoundingClientRect();
+    const x = bounds.left + bounds.width / 2;
+    const y = bounds.top + bounds.height / 2;
+    if (element.contains(element.ownerDocument.elementFromPoint(x, y))) return;
+    cy.get(pane).then(($pane) => {
+      const frame = $pane[0]!.getBoundingClientRect();
+      panWorkbenchViewport(
+        pane,
+        frame.left + frame.width / 2 - x,
+        frame.top + frame.height / 2 - y
+      );
+    });
+  });
+  return cy.get(selector).should('be.visible');
+}

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import test from 'node:test';
+import { runInNewContext } from 'node:vm';
 
 import yaml from 'js-yaml';
 
@@ -103,27 +104,34 @@ test('trusted PR metadata mutation is isolated from candidate-code validation', 
   const prQuality = yaml.load(prQualitySource);
   const labeler = yaml.load(labelerSource);
 
-  assert.deepEqual(labeler.on.pull_request_target.types, [
-    'opened',
-    'synchronize',
-    'reopened',
-    'ready_for_review',
-  ]);
+  assert.deepEqual(labeler.on, {
+    workflow_run: { workflows: ['PR Quality Gate'], types: ['completed'] },
+  });
   assert.deepEqual(labeler.permissions, {
     contents: 'read',
     'pull-requests': 'write',
   });
   assert.deepEqual(Object.keys(labeler.jobs), ['label_pull_request']);
 
-  const labelerSteps = labeler.jobs.label_pull_request.steps;
-  assert.equal(labelerSteps.length, 1);
-  assert.equal(labelerSteps[0].uses, 'actions/labeler@b8dd2d9be0f68b860e7dae5dae7d772984eacd6d');
-  assert.equal(labelerSteps[0].with['configuration-path'], '.github/labeler.yml');
+  const job = labeler.jobs.label_pull_request;
+  assert.equal(job.if, "github.event.workflow_run.event == 'pull_request'");
+  const [resolve, apply] = job.steps;
+  assert.deepEqual(
+    job.steps.map((step) => step.uses),
+    [
+      'actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3',
+      'actions/labeler@b8dd2d9be0f68b860e7dae5dae7d772984eacd6d',
+    ]
+  );
+  assert.equal(resolve.id, 'current_pr');
+  assert.equal(apply.if, "steps.current_pr.outputs.number != ''");
+  assert.equal(apply.with['pr-number'], '${{ steps.current_pr.outputs.number }}');
+  assert.equal(apply.with['configuration-path'], '.github/labeler.yml');
   assert.equal(
-    labelerSteps.some((step) => step.run || step.uses?.startsWith('actions/checkout@')),
+    job.steps.some((step) => step.run),
     false
   );
-
+  assert.equal(Object.hasOwn(yaml.load(readText('.github/labeler.yml')), 'pr-size-exempt'), false);
   assert.equal(prQuality.permissions['pull-requests'], 'read');
   assert.doesNotMatch(prQualitySource, /actions\/labeler@/u);
 
@@ -142,6 +150,63 @@ test('trusted PR metadata mutation is isolated from candidate-code validation', 
   assert.match(prQualitySource, /GIT_BASE:\s*\$\{\{ github\.event\.pull_request\.base\.sha \}\}/u);
 });
 
+test('the labeler resolves only the current pull request to main', async (t) => {
+  const workflow = yaml.load(readText('.github/workflows/pr-labeler.yml'));
+  const [resolve] = workflow.jobs.label_pull_request.steps;
+  const listPulls = Symbol('list open pull requests');
+  const current = {
+    number: 42,
+    head: { repo: { id: 2 }, sha: 'b'.repeat(40) },
+    base: { repo: { id: 1 }, ref: 'main' },
+  };
+  const stale = { ...current, head: { ...current.head, sha: 'a'.repeat(40) } };
+  const wrongBase = { ...current, base: { ...current.base, ref: 'develop' } };
+  const otherFork = { ...current, head: { ...current.head, repo: { id: 3 } } };
+
+  for (const [name, pulls, numbers] of [
+    ['current fork and head', [stale, current], [42]],
+    ['stale workflow', [stale], []],
+    ['other destination', [wrongBase], []],
+    ['other fork', [otherFork], []],
+    ['ambiguous results', [current, current], []],
+  ]) {
+    await t.test(name, async () => {
+      const outputs = [];
+      await runInNewContext(`(async () => { ${resolve.with.script} })()`, {
+        context: {
+          repo: { owner: 'dunay2', repo: 'dvt' },
+          payload: {
+            repository: { id: 1, default_branch: 'main' },
+            workflow_run: {
+              head_repository: { id: 2, owner: { login: 'contributor' } },
+              head_branch: 'fix/labeler-proof',
+              head_sha: current.head.sha,
+            },
+          },
+        },
+        github: {
+          rest: { pulls: { list: listPulls } },
+          paginate: async (method, query) => {
+            assert.equal(method, listPulls);
+            assert.equal(query.owner, 'dunay2');
+            assert.equal(query.repo, 'dvt');
+            assert.equal(query.head, 'contributor:fix/labeler-proof');
+            assert.equal(query.base, 'main');
+            assert.equal(query.state, 'open');
+            return pulls;
+          },
+        },
+        core: {
+          setOutput: (name, number) => {
+            assert.equal(name, 'number');
+            outputs.push(number);
+          },
+        },
+      });
+      assert.deepEqual(outputs, numbers);
+    });
+  }
+});
 function escapeRegExp(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
 }

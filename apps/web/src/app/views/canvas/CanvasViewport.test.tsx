@@ -126,9 +126,14 @@ describe('CanvasViewport', () => {
       const viewport = container.querySelector<HTMLElement>('[data-testid="canvas-viewport"]')!;
       vi.spyOn(viewport, 'getBoundingClientRect').mockReturnValue(new DOMRect(100, 50, 800, 600));
       xyflowState.fitView.mockClear();
-      const add = screen.getByRole<HTMLButtonElement>('button', { name: 'Add model' });
-      expect(add.disabled).toBe(!writable);
-      await act(async () => fireEvent.click(add));
+      const trigger = screen.getByRole<HTMLButtonElement>('button', { name: 'New' });
+      await act(async () => fireEvent.click(trigger));
+      expect(props.onCreateAuthoringNode).not.toHaveBeenCalled();
+      expect(trigger.textContent).toBe('');
+      const model = screen.getByRole<HTMLButtonElement>('button', { name: 'Model' });
+      expect(model.disabled).toBe(!writable);
+      expect(screen.getByRole<HTMLButtonElement>('button', { name: 'SQL' }).disabled).toBe(false);
+      await act(async () => fireEvent.click(model));
       const item = document.querySelector<HTMLButtonElement>(
         '[data-registration-kind="dvt:transform"]'
       );
@@ -147,6 +152,16 @@ describe('CanvasViewport', () => {
       expect(xyflowState.fitView).not.toHaveBeenCalled();
     }
   );
+
+  it('keeps source import in the Canvas context rather than offering it as a new document', async () => {
+    const onOpenSourceImport = vi.fn();
+    await renderViewport({ canOpenSourceImport: true, onOpenSourceImport });
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'New' })));
+    expect(screen.getByRole('button', { name: 'SQL' })).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Import source' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Other components' })).toBeNull();
+    expect(onOpenSourceImport).not.toHaveBeenCalled();
+  });
 
   it('keeps reference placement independent of edge authoring', async () => {
     await renderViewport({
@@ -177,9 +192,10 @@ describe('CanvasViewport', () => {
     });
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Orders' }).draggable).toBe(true);
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Revenue' }).draggable).toBe(true);
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Add model' }).disabled).toBe(
-      true
-    );
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'New' })));
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Canvas' }).disabled).toBe(true);
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Model' }).disabled).toBe(true);
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'SQL' }).disabled).toBe(false);
   });
 
   it('qualifies only actual file definitions with the explicit catalogue Canvas owner', async () => {
@@ -398,6 +414,29 @@ describe('CanvasViewport', () => {
         nodes: [expect.objectContaining({ id: target.id, position: movedTarget.position })],
       })
     );
+  });
+
+  it('keeps the graph surface mounted and fits only the newly opened document', async () => {
+    await renderViewport({ sourceCatalogueCanvasId: 'orders' });
+    const surface = screen.getByTestId('canvas-viewport');
+    const node = { id: 'item', position: { x: 120, y: 80 }, data: {} };
+    const sales = {
+      sourceCatalogueCanvasId: 'sales',
+      nodesWithImpact: [{ ...node, measured: { width: 384, height: 170 } }],
+    };
+    await renderViewport({ sourceCatalogueCanvasId: 'sales', nodesWithImpact: [node] });
+    expect(screen.getByTestId('canvas-viewport')).toBe(surface);
+    expect(xyflowState.fitView).not.toHaveBeenCalled();
+    await renderViewport(sales);
+    expect(xyflowState.fitView).toHaveBeenCalledTimes(1);
+    await renderViewport(sales);
+    await renderViewport({
+      ...sales,
+      sourceCatalogueCanvasId: 'items',
+      viewport: { x: 8, y: 9, zoom: 1 },
+    });
+    expect(xyflowState.fitView).toHaveBeenCalledTimes(1);
+    expect(xyflowState.setViewport).toHaveBeenCalledWith({ x: 8, y: 9, zoom: 1 }, { duration: 0 });
   });
 
   it('restores a persisted viewport instead of forcing fitView', async () => {

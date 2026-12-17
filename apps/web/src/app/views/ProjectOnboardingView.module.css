@@ -1,154 +1,99 @@
-/* Owned concern: first-use project admission page layout. */
+/* Own the responsive project admission layout and welcome illustration. */
 .root {
-  min-height: 100vh;
+  display: grid;
+  min-height: 100dvh;
+  place-items: center;
+  padding: clamp(1rem, 4vw, 3rem);
   background: var(--surface-app);
   color: var(--text-default);
 }
-.layout {
-  display: flex;
-  min-height: 100vh;
-  width: 100%;
-  max-width: 56rem;
-  margin-inline: auto;
-  flex-direction: column;
-  justify-content: center;
-  gap: 1.25rem;
-  padding: 2rem 1.25rem;
+
+.panel,
+.welcome {
+  width: min(100%, 56rem);
+  padding: clamp(1.25rem, 4vw, 3rem);
+  border: 1px solid var(--border-subtle);
+  border-radius: calc(var(--radius) * 2);
+  background: var(--surface-panel);
 }
-.header {
-  border-bottom: 1px solid var(--border-subtle);
-  padding-bottom: 1.25rem;
-}
-.header > :not(:last-child),
-.projectList > :not(:last-child) {
-  margin-bottom: 0.5rem;
-}
-.eyebrow {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  color: var(--text-muted);
-}
-.label {
-  font-size: 0.75rem;
-  line-height: 1rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.025em;
-}
-.title {
-  font-size: 1.25rem;
-  font-weight: 600;
-  line-height: 1.75rem;
-  color: var(--text-strong);
-}
-.description,
-.empty {
-  font-size: 0.875rem;
-  line-height: 1.25rem;
-  color: var(--text-muted);
-}
-.description {
-  max-width: 42rem;
-}
-.columns {
+
+.welcome {
   display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(1rem, 4vw, 3rem);
+  background: linear-gradient(130deg, var(--surface-elevated), var(--surface-panel) 65%);
+}
+
+.raven {
+  width: 100%;
+  height: auto;
+  max-width: 20rem;
+  justify-self: center;
+}
+
+.content {
+  display: grid;
+  min-width: 0;
+  justify-items: start;
+  align-content: center;
   gap: 1rem;
 }
-.catalog,
-.creation {
-  border-radius: calc(var(--radius) - 2px);
-  border: 1px solid var(--border-default);
-  background: var(--surface-panel);
-  padding: 1rem;
+
+.content[data-slot='project-onboarding-form'] > div {
+  width: 100%;
 }
-.creation > :not(:last-child) {
-  margin-bottom: 1rem;
-}
-.catalogHeader {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  margin-bottom: 1rem;
-}
-.refresh,
-.openProject {
-  display: inline-flex;
-  height: 2rem;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  border-radius: calc(var(--radius) - 2px);
-  border: 1px solid var(--border-default);
-  padding-inline: 0.625rem;
-  font-size: 0.75rem;
-  line-height: 1rem;
-}
-.refresh {
-  color: var(--text-muted);
-}
-.openProject {
-  color: var(--text-default);
-}
-.refresh:hover,
-.openProject:hover {
-  background: var(--surface-elevated);
-}
-.refresh:hover {
+
+.title {
   color: var(--text-strong);
+  font-size: clamp(1.5rem, 3vw, 2.25rem);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.15;
 }
-.refresh:focus-visible,
-.openProject:focus-visible {
-  outline: 2px solid var(--focus-ring);
+
+.description {
+  max-width: 36ch;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
 }
-.openProject:disabled {
-  cursor: not-allowed;
-  color: var(--text-disabled);
+
+.primaryAction {
+  color: var(--text-inverse);
 }
-.refreshIcon {
-  width: 0.875rem;
-  height: 0.875rem;
+
+.projectList {
+  display: grid;
+  width: 100%;
+  gap: 0.5rem;
 }
+
 .project {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 0.75rem;
-  border-radius: calc(var(--radius) - 2px);
-  border: 1px solid var(--border-subtle);
-  background: var(--surface-route);
+  border-radius: var(--radius);
   padding: 0.625rem 0.75rem;
+  background: var(--surface-route);
 }
+
 .projectIdentity {
   min-width: 0;
+  overflow-wrap: anywhere;
 }
-.projectName,
-.projectId {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+
+.projectIdentity p {
+  color: var(--text-muted);
+  font-size: var(--text-ui);
 }
-.projectName {
-  font-size: 0.875rem;
-  line-height: 1.25rem;
-  font-weight: 500;
-  color: var(--text-strong);
-}
-.projectId {
-  font-size: 0.75rem;
-  line-height: 1rem;
-  color: var(--text-subtle);
-}
-@media (min-width: 640px) {
-  .layout {
-    padding-inline: 2rem;
+
+@media (max-width: 40rem) {
+  .welcome {
+    grid-template-columns: minmax(0, 1fr);
   }
-}
-@media (min-width: 768px) {
-  .columns {
-    grid-template-columns: minmax(0, 1fr) minmax(18rem, 22rem);
+
+  .raven {
+    max-width: 10rem;
   }
 }

@@ -1,6 +1,11 @@
 /** Render the card title, identity control and header metrics together. */
 import type { ReactElement } from 'react';
 import { CodeXml } from 'lucide-react';
+import { useContext } from 'react';
+import {
+  CanvasNodeMenuAvailable,
+  CanvasNodeMenuTrigger,
+} from '../../components/canvas/CanvasNodeMenuTrigger';
 import { ModelIdentitySelect } from '../../components/inspector/ModelIdentitySelect';
 import { canvasNodeEmbeddedControlProps } from '../../components/canvas/canvasNodeInteractionBoundary';
 import { cn } from '../../components/ui/utils';
@@ -38,7 +43,8 @@ export function GraphNodeCardHeader({
   onOpenCode,
 }: HeaderProps): ReactElement {
   const language = useApplicationLanguageStore((state) => state.language);
-  const { codeLabel } = resolveGraphNodeCardCopy(language);
+  const { codeLabel, actionsLabel } = resolveGraphNodeCardCopy(language);
+  const hasMenu = useContext(CanvasNodeMenuAvailable);
   const subtitle = visibleCardSubtitle(cardModel, sourceCardAppearance);
   return (
     <div
@@ -49,28 +55,12 @@ export function GraphNodeCardHeader({
       )}
     >
       <div className={graphNodeCardLayoutClasses.titleRow}>
-        {modelIdentity != null ? (
-          <span data-slot="graph-node-card-icon">
-            <ModelIdentitySelect
-              identity={modelIdentity}
-              modelName={cardModel.title}
-              onChange={onChangeModelIcon}
-              presentation="icon"
-            />
-          </span>
-        ) : (
-          Icon && (
-            <Icon
-              size={18}
-              data-slot="graph-node-card-icon"
-              data-tone={cardModel.accentTone}
-              className={cn(
-                graphNodeCardLayoutClasses.icon,
-                graphNodeCardLayoutClasses.iconTone[cardModel.accentTone]
-              )}
-            />
-          )
-        )}
+        <CardIdentityIcon
+          cardModel={cardModel}
+          modelIdentity={modelIdentity}
+          icon={Icon}
+          onChangeModelIcon={onChangeModelIcon}
+        />
         <div className={graphNodeCardLayoutClasses.identity}>
           <GraphNodeCardTitle cardModel={cardModel} />
           {subtitle && (
@@ -80,7 +70,7 @@ export function GraphNodeCardHeader({
           )}
         </div>
       </div>
-      {metrics.length === 0 && onOpenCode == null ? null : (
+      {metrics.length === 0 && onOpenCode == null && !hasMenu ? null : (
         <div
           data-slot="graph-node-card-header-rail"
           className={graphNodeCardLayoutClasses.headerActions}
@@ -103,8 +93,42 @@ export function GraphNodeCardHeader({
               <CodeXml size={14} aria-hidden="true" />
             </button>
           )}
+          <CanvasNodeMenuTrigger
+            label={actionsLabel}
+            className={graphNodeCardLayoutClasses.codeAction}
+          />
         </div>
       )}
     </div>
+  );
+}
+
+function CardIdentityIcon({
+  cardModel,
+  icon: Icon,
+  modelIdentity,
+  onChangeModelIcon,
+}: Pick<HeaderProps, 'cardModel' | 'icon' | 'modelIdentity' | 'onChangeModelIcon'>) {
+  return modelIdentity != null ? (
+    <span data-slot="graph-node-card-icon">
+      <ModelIdentitySelect
+        identity={modelIdentity}
+        modelName={cardModel.title}
+        onChange={onChangeModelIcon}
+        presentation="icon"
+      />
+    </span>
+  ) : (
+    Icon && (
+      <Icon
+        size={18}
+        data-slot="graph-node-card-icon"
+        data-tone={cardModel.accentTone}
+        className={cn(
+          graphNodeCardLayoutClasses.icon,
+          graphNodeCardLayoutClasses.iconTone[cardModel.accentTone]
+        )}
+      />
+    )
   );
 }

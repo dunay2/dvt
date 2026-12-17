@@ -13,6 +13,7 @@ import type {
 
 import type {
   ILocalDataOperationAccess,
+  ILocalDataGenerationPreview,
   ILocalDataGenerationReader,
   LocalDataOperationContext,
 } from './localDataPlane.js';
@@ -82,8 +83,9 @@ export interface ICaptureLocalDataset {
   ): Promise<LocalDataCaptureReceipt>;
 }
 
-/** Internal application capabilities; neither native sessions nor raw-row queries cross this boundary. */
+/** Internal application capabilities; native sessions and SQL stay inside infrastructure. */
 export type LocalDataCaptureRuntime = Readonly<{
   captureLocalDataset: ICaptureLocalDataset;
   readLocalDataGenerationMetadata: ILocalDataGenerationReader;
+  previewLocalDataGeneration: ILocalDataGenerationPreview;
 }>;

@@ -1,7 +1,7 @@
 import type { Plan } from '@buf/substrait_substrait.bufbuild_es/substrait/plan_pb.js';
 import { DVT_SUBSTRAIT_CAPABILITY_CATALOG_V1 } from '@dvt/contracts';
 
-import { countProfile } from './count.js';
+import { countProfile, countValuesProfile } from './count.js';
 import { decimalSumProfile } from './decimalSum.js';
 import { resolveFunctionReference, type FunctionIdentity } from './functionReference.js';
 import { unsupportedProfile, type ProfileInspection } from './inspection.js';
@@ -14,6 +14,7 @@ import { sumProfiles } from './sum.js';
 /** Executable bindings only. Semantic support remains owned by the contracts catalogue. */
 export const functionProfiles = [
   countProfile,
+  countValuesProfile,
   rowNumberProfile,
   ...rankingWindowProfiles,
   lagProfile,

@@ -1,6 +1,7 @@
 /** Compose the protected Projects screen from catalog, details and creation surfaces. */
 import { useRef } from 'react';
-import { FolderCog, FolderPlus } from 'lucide-react';
+import { ArrowRight, FolderPlus } from 'lucide-react';
+import { Link } from 'react-router';
 import { Button } from '../../components/ui/button';
 import { ProjectCreationDialog } from '../projectAdmission/ProjectCreationDialog';
 import { ProjectManagementDetail } from './ProjectManagementDetail';
@@ -72,7 +73,8 @@ export default function ProjectsView(): JSX.Element {
     creationTrigger.current = trigger;
     creation.start(tenantId);
   }
-  const { projectId, environmentId } = selection.selectedScope;
+  const { tenantId, projectId, environmentId } = selection.selectedScope;
+  const environment = environmentId === 'dev' ? copy.development : environmentId;
   const canCreate =
     catalog.status === 'ready' && catalog.data.tenants.some((tenant) => tenant.canCreateProject);
 
@@ -81,25 +83,43 @@ export default function ProjectsView(): JSX.Element {
       <div className={styles.header}>
         <div>
           <h1 id="projects-title">
-            <FolderCog aria-hidden="true" size={18} />
+            <img
+              className={styles.brand}
+              alt=""
+              width={18}
+              height={18}
+              src={`${import.meta.env.BASE_URL}favicon/raven-mark.png`}
+            />
             {copy.title}
           </h1>
           <p>
-            {copy.activeWorkspace} · {management.activeName ?? projectId} / {environmentId}
+            {tenantId} › {management.activeName ?? projectId} › {environment}
           </p>
         </div>
-        {canCreate && (
-          <Button
-            data-slot="projects-new-project"
-            size="sm"
-            className={styles.primaryAction}
-            ref={newProjectButton}
-            onClick={(event) => openCreation(undefined, event.currentTarget)}
-          >
-            <FolderPlus aria-hidden="true" />
-            {copy.newProject}
-          </Button>
-        )}
+        <div className={styles.workspaceLinks}>
+          {management.activeName && (
+            <Button size="sm" className={styles.primaryAction} asChild>
+              <Link to="/canvas">
+                {copy.resume
+                  .replace('{project}', () => management.activeName ?? projectId)
+                  .replace('{environment}', () => environment)}
+                <ArrowRight aria-hidden="true" />
+              </Link>
+            </Button>
+          )}
+          {canCreate && (
+            <Button
+              data-slot="projects-new-project"
+              size="sm"
+              variant="outline"
+              ref={newProjectButton}
+              onClick={(event) => openCreation(undefined, event.currentTarget)}
+            >
+              <FolderPlus aria-hidden="true" />
+              {copy.newProject}
+            </Button>
+          )}
+        </div>
       </div>
       <ProjectsCatalog management={management} openCreation={openCreation} />
       {creation.dialog.open && (

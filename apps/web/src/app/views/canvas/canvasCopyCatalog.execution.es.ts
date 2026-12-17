@@ -94,8 +94,8 @@ export const canvasViewExecutionCopyEs = {
   planPreviewRetriesLabel: 'Reintentos',
   planPreviewConcurrencyLabel: 'Concurrencia',
   planPreviewWarehouseLabel: 'Almacén',
-  planPreviewExportJsonAction: 'Exportar JSON',
   planPreviewStartRunAction: 'Iniciar ejecución',
+  planPreviewRecoverRunAction: 'Recuperar ejecución',
   planPreviewSelectionRejectedTitle: 'No se pudo crear la vista previa de ejecución',
   planPreviewAffectedModelLabel: 'Modelo afectado',
   planPreviewReviewMaterialization: 'Revisar materialización',
@@ -129,6 +129,8 @@ export const canvasViewExecutionCopyEs = {
     'El alcance de ejecución seleccionado incluye solo una parte del grafo.',
   runStartedMessage: 'Run arrancado',
   runStartingMessage: 'Iniciando ejecución…',
+  runReceiptUnavailableMessage:
+    'No llegó el recibo. Recupera esta solicitud para encontrar su ejecución.',
   planStatusPreviewRequiredMessage: 'Se requiere un preview antes de arrancar.',
   planStatusPreviewNotAlignedMessage:
     'Execution Preview no esta alineado con la referencia de Execution Preview activa. Previsualiza la ejecucion otra vez antes de arrancar.',
@@ -141,9 +143,9 @@ export const canvasViewExecutionCopyEs = {
     '{transformName} tiene {connectedInputCount} entradas conectadas que ya no coinciden con su semántica guardada. Define la nueva composición para sustituirla.',
   operationalDrawerProblemsAriaLabel: 'Problemas del Canvas',
   operationalDrawerNoProblemsMessage: 'No hay problemas actuales en el Canvas.',
-  operationalDrawerPreviewAction: 'Crear vista previa',
+  operationalDrawerPreviewAction: 'Preparar vista previa',
   operationalDrawerDataAriaLabel: 'Muestra de datos del origen',
-  operationalDrawerDataIdleMessage: 'Usa Preview en una tarjeta para consultar sus datos.',
+  operationalDrawerDataIdleMessage: 'Pulsa «Ver muestra» en una tarjeta para consultar sus datos.',
   operationalDrawerDataLoadingTemplate: 'Cargando una muestra de datos de {nodeName}…',
   operationalDrawerDataEmptyTemplate: '{nodeName} no ha devuelto filas.',
   operationalDrawerDataConnectionNotFoundTemplate:

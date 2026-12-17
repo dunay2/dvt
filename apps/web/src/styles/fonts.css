@@ -12,7 +12,7 @@
   --text-meta: var(--text-xs);
   --text-meta-line-height: var(--text-xs--line-height);
   /* Shared application controls; content typography keeps its independent scale. */
-  --text-ui: var(--text-xs);
+  --text-ui: 0.8125rem;
   --text-ui-line-height: var(--text-xs--line-height);
   --text-ui-caption: 0.6875rem;
   --text-ui-caption-line-height: 1rem;

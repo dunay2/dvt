@@ -53,6 +53,7 @@ export function CanvasRelationalTreeGraphNode(props: RelationalGraphNodeProps): 
       <li
         role="none"
         data-slot="canvas-relational-card"
+        data-selected={selected}
         className={styles.card}
         data-removal-impact={removalImpact}
         style={{ left: placed.x, top: placed.y, width: placed.width, height: placed.height }}

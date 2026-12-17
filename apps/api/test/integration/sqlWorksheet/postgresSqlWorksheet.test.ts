@@ -8,6 +8,7 @@ import { performance } from 'node:perf_hooks';
 import {
   ExecuteWorkspaceSqlResponseSchema,
   ListWorkspaceSqlExecutionsResponseSchema,
+  type WorkspaceSqlExecution,
 } from '@dvt/contracts';
 import { randomUuidV4 } from '@dvt/crypto';
 import rateLimit from '@fastify/rate-limit';
@@ -187,6 +188,100 @@ describe.skipIf(adminUrl === undefined)('independent SQL worksheet native Postgr
     expect(ExecuteWorkspaceSqlResponseSchema.parse(response.json())).toMatchObject({
       execution: { status: 'succeeded', limit: 1, rowCount: 1, truncated: true },
       result: { rows: [{ values: ['$1'] }] },
+    });
+  });
+
+  async function runWorksheet(sql: string): Promise<WorkspaceSqlExecution> {
+    const response = await app.inject({
+      method: 'POST',
+      url: `/workspace/sql/executions?${SQL_SCOPE_QUERY}`,
+      headers: headers(),
+      payload: { connectionId: 'warehouse', sql },
+    });
+    expect(response.statusCode).toBe(200);
+    return ExecuteWorkspaceSqlResponseSchema.parse(response.json()).execution;
+  }
+
+  it('locates the qualified unknown column without leaking PostgreSQL text', async () => {
+    const sql = '/* 🐦 */ SELECT\n  s.net_centss FROM (SELECT 1 AS net_cents) AS s';
+    const startOffset = sql.indexOf('s.net_centss');
+    const failed = await runWorksheet(sql);
+    expect(failed).toMatchObject({
+      status: 'failed',
+      error: {
+        code: 'undefined_column',
+        diagnostics: [{ startOffset, endOffset: startOffset + 's.net_centss'.length }],
+      },
+    });
+    expect(await runWorksheet(sql.replace('net_centss', 'net_cents'))).toMatchObject({
+      status: 'succeeded',
+      rowCount: 1,
+    });
+  });
+
+  it('points to the original FROM token and retains the failed query after an explicit correction', async () => {
+    const sql =
+      '/* 🐦 ventas */ SELECT staged_sales_lines.id AS id\nFROM staged_sales_lines WHERE 1=1;';
+    const startOffset = sql.lastIndexOf('staged_sales_lines');
+    const endOffset = startOffset + 'staged_sales_lines'.length;
+    await pool!.query('create schema demo_sales_stage');
+    await pool!.query('create view demo_sales_stage.staged_sales_lines as select 42 as id');
+    const failed = await runWorksheet(sql);
+    expect(failed).toMatchObject({
+      status: 'failed',
+      sql,
+      error: { code: 'undefined_table', diagnostics: [{ startOffset, endOffset }] },
+    });
+    const corrected =
+      sql.slice(0, startOffset) + '"demo_sales_stage"."staged_sales_lines"' + sql.slice(endOffset);
+    expect(await runWorksheet(corrected)).toMatchObject({ status: 'succeeded', rowCount: 1 });
+    expect(await history.get(SQL_SCOPE, failed.executionId)).toEqual(failed);
+  });
+
+  it('retains the portal description for a zero-row query', async () => {
+    expect(await runWorksheet('select 1 as id where false')).toMatchObject({
+      status: 'succeeded',
+      rowCount: 0,
+      truncated: false,
+      columns: [{ name: 'id', type: 'integer' }],
+    });
+  });
+
+  it('runs the single admitted statement including escaped names and terminal comments', async () => {
+    const sql = `; /* 🐦 */ SELECT 1 AS "Orders""2026"; -- end`;
+    const result = await runWorksheet(sql);
+    expect(result).toMatchObject({ status: 'succeeded', columns: [{ name: 'Orders"2026' }], sql });
+    expect(await runWorksheet('SELECT 1 AS id -- comment')).toMatchObject({
+      status: 'succeeded',
+      rowCount: 1,
+    });
+  });
+
+  it.each(['"Orders""2026"', 'ventas_año', 'ÁREA_🦅'])(
+    'maps JOIN %s after non-ASCII text to the exact editor token',
+    async (table) => {
+      const sql = `; /* 🍀 */ SELECT '🐦' FROM pg_catalog.pg_class c JOIN ${table} AS o ON true`;
+      const startOffset = sql.indexOf(table);
+      const failed = await runWorksheet(sql);
+      expect(failed).toMatchObject({
+        status: 'failed',
+        error: {
+          code: 'undefined_table',
+          diagnostics: [{ startOffset, endOffset: startOffset + table.length }],
+        },
+      });
+    }
+  );
+
+  it.each([
+    'select missing_alias.id from pg_catalog.pg_class',
+    'select * from public.private_missing_relation',
+    'select * from missing_table a join missing_table b on true',
+  ])('does not propose an unsafe edit for %s', async (sql) => {
+    const failed = await runWorksheet(sql);
+    expect(failed).toHaveProperty('error', {
+      code: 'undefined_table',
+      message: 'A table or table alias could not be resolved.',
     });
   });
 

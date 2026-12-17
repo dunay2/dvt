@@ -22,6 +22,7 @@ import { registerProtectedDbtSelectedModelAnalysisRouteGroup } from './dbtSelect
 import { registerProtectedDbtYamlDescriptionEditRouteGroup } from './dbtYamlDescriptionEditRouteGroup.js';
 import { registerProtectedGraphDbtModelCompilationRouteGroup } from './graphDbtModelCompilationRouteGroup.js';
 import { registerProtectedGraphDbtWorkspaceArtifactPublicationRouteGroup } from './graphDbtWorkspaceArtifactPublicationRouteGroup.js';
+import { registerLocalDataRoutes } from './localDataRoutes.js';
 import { registerProjectDescriptionRoute } from './projectDescriptionRoute.js';
 import { registerProjectEnvironmentRoute } from './projectEnvironmentRoute.js';
 import { registerProjectGitHubRoutes } from './projectGitHubRoutes.js';
@@ -60,6 +61,7 @@ export async function registerProtectedRuntimeRoutes(
   };
 
   registerProtectedSessionRoutes(app, env, protectedModule);
+  registerLocalDataRoutes(app, protectedModule, protectedRateLimit);
   registerProtectedPlanRoutes(app, env, protectedModule, dependencies);
   registerProtectedWorkspaceContextRoutes(app, options, protectedRateLimit);
   registerProtectedWorkspacePluginCatalogRouteGroup(app, env, protectedModule);

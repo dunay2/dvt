@@ -1270,11 +1270,16 @@ single visible startup surface alive while the browser shell mounts, services
 compose, runtime capabilities settle, platform health resolves, and the active
 route publishes operability.
 
-The HTML shell shows compact check messages, bundle metadata and a single
-progress meter at the bottom. Its percentage comes from the checks that
-already allow startup to proceed. The timestamp uses the same compiled metadata
-as About, with a separate label for the Vite startup timestamp in development.
-The screen keeps blocking and error details visible when needed.
+During loading, the HTML shell shows the first pending check in one line.
+The next pending check replaces it in place. Bundle metadata and the progress
+meter stay below that line. The percentage comes from the checks that already
+allow startup to proceed. The timestamp uses the same compiled metadata as
+About, with a separate label for the Vite startup timestamp in development.
+The startup gate mounts before loading the application module. A fatal
+initialization error, including a failure to load that module, uses the same
+gate with a localized message, a retry button, and a disclosure for the
+technical failure detail. Recoverable readiness failures retain their
+existing degraded behavior.
 
 The component is split into a pure Presentation Model and a DOM adapter:
 

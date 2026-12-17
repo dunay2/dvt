@@ -1,4 +1,5 @@
 /** Adapt one admitted SQL proposal to the existing Model draft command. */
+import { flushSync } from 'react-dom';
 import type { ModelSqlCompilationResponse } from '@dvt/contracts';
 import type { CanonicalNode } from '../../../types/canonical';
 import { applyDvtSubstraitSemanticDocument } from '../canvasDvtTransformAuthoringAuthority';
@@ -34,7 +35,11 @@ export async function applyModelSqlProposal(
 
 /** Keep command acknowledgement independent of the query revision it changes itself. */
 export function useModelSqlApplyCommand(onApplyingChange?: (applying: boolean) => void) {
-  const lifetime = useCanvasDraftCommandLifetime(onApplyingChange);
+  const lifetime = useCanvasDraftCommandLifetime((applying) => {
+    // The graph store can publish synchronously. Reserve the previous layout before that write.
+    if (applying) flushSync(() => onApplyingChange?.(true));
+    else onApplyingChange?.(false);
+  });
   const cancel = lifetime.abort;
   return {
     applying: lifetime.applying,

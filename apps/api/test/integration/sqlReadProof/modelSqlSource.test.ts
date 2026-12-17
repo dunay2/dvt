@@ -1,7 +1,11 @@
 /** Compare real parser → canonical source compilation → SQL with an independent PostgreSQL oracle. */
 import { createRequire } from 'node:module';
 
-import { compileModelSqlSource, type ModelSqlSourceContext } from '@dvt/postgres-projection';
+import {
+  compileModelSqlSource,
+  projectSubstraitToPostgresSql,
+  type ModelSqlSourceContext,
+} from '@dvt/postgres-projection';
 import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -68,6 +72,21 @@ describe.skipIf(adminUrl === undefined)('Model SQL source native PostgreSQL equi
           differences: 0,
         });
       }
+    });
+  });
+
+  it('runs a one-row literal Model directly with the same PostgreSQL fields and values', async () => {
+    const sql = `SELECT 2 AS borrador_hoja, 'texto' AS "Etiqueta visible", false AS activo`;
+    const parsed = await parsePostgresTransformSqlStructure(sql);
+    if (parsed.status !== 'valid') throw new Error('Expected valid literal Model SQL.');
+    const { document } = compileModelSqlSource(parsed.ast, { inputs: [] });
+    const projection = await projectSubstraitToPostgresSql(document);
+    expect(projection.sql).toMatch(/^SELECT\s+2 AS borrador_hoja,/);
+    expect(projection.sql).not.toContain('FROM');
+    expect(await comparePostgresSql(client!, sql, projection.sql, false)).toEqual({
+      equivalent: true,
+      reason: 'equal',
+      differences: 0,
     });
   });
 
@@ -209,7 +228,54 @@ describe.skipIf(adminUrl === undefined)('Model SQL source native PostgreSQL equi
     }
   });
 
-  it('keeps distinct moving frames in two UNION branches and through a CTE', async () => {
+  it('counts unique non-NULL aggregate inputs before and after the editable SQL round trip', async () => {
+    await client!.query(`
+      TRUNCATE physical.revenue;
+      INSERT INTO physical.revenue VALUES
+        (1, '01', 10), (1, '02', 10), (1, '03', 20), (1, '04', NULL),
+        (2, '01', NULL), (2, '02', NULL), (3, '01', 5);
+    `);
+    const sql = `SELECT customer_id, COUNT(*) AS lineas, COUNT(DISTINCT net_cents) AS valores,
+      COUNT(DISTINCT net_cents) FILTER (WHERE day_key <> '03') AS filtrados
+      FROM revenue GROUP BY customer_id ORDER BY customer_id`;
+    for (const { sql: projected } of await physicalRoundTrip(context, { sql })) {
+      expect((await comparePostgresSql(client!, sql, projected, true)).equivalent).toBe(true);
+      const { fields, rows } = await client!.query(projected);
+      expect(fields.map(({ dataTypeID }) => dataTypeID)).toEqual([23, 20, 20, 20]);
+      expect(rows).toEqual([
+        { customer_id: 1, lineas: '4', valores: '2', filtrados: '1' },
+        { customer_id: 2, lineas: '2', valores: '0', filtrados: '0' },
+        { customer_id: 3, lineas: '1', valores: '1', filtrados: '1' },
+      ]);
+    }
+  });
+
+  it('filters grouped measurements without publishing the HAVING-only sum', async () => {
+    await client!.query(`
+      TRUNCATE physical.revenue;
+      INSERT INTO physical.revenue VALUES
+        (1, '01', 1), (1, '01', 2), (2, '01', NULL),
+        (1, '02', -2), (2, '03', NULL), (2, '04', 1), (4, '04', 1);
+    `);
+    const sql = `SELECT day_key, SUM(customer_id) AS unidades,
+      COUNT(DISTINCT customer_id) AS clientes
+      FROM revenue GROUP BY day_key HAVING SUM(net_cents) > 0
+      ORDER BY unidades DESC, day_key`;
+    for (const { sql: projected } of await physicalRoundTrip(context, { sql })) {
+      expect((await comparePostgresSql(client!, sql, projected, true)).equivalent).toBe(true);
+      const { fields, rows } = await client!.query(projected);
+      expect(fields.map(({ dataTypeID }) => dataTypeID)).toEqual([25, 20, 20]);
+      expect(rows).toEqual([
+        { day_key: '04', unidades: '6', clientes: '2' },
+        { day_key: '01', unidades: '4', clientes: '2' },
+      ]);
+    }
+  });
+
+  it.each([
+    ['2 PRECEDING', '3'],
+    ['UNBOUNDED PRECEDING', '4'],
+  ])('keeps a %s frame through UNION and a CTE', async (lowerBound, lastFrameSize) => {
     await client!.query(`
       TRUNCATE physical.revenue;
       INSERT INTO physical.revenue VALUES
@@ -220,7 +286,7 @@ describe.skipIf(adminUrl === undefined)('Model SQL source native PostgreSQL equi
       (SELECT customer_id, day_key,
         SUM(net_cents) OVER w AS moving_sum, COUNT(*) OVER w AS frame_rows
        FROM revenue WINDOW w AS (PARTITION BY customer_id ORDER BY day_key
-         ROWS BETWEEN 2 PRECEDING AND CURRENT ROW))
+         ROWS BETWEEN ${lowerBound} AND CURRENT ROW))
       UNION ALL
       (SELECT customer_id, day_key,
         SUM(net_cents) OVER w, COUNT(*) OVER w
@@ -243,7 +309,7 @@ describe.skipIf(adminUrl === undefined)('Model SQL source native PostgreSQL equi
         ['1', '1'],
         ['9223372036854775808', '3'],
         ['2', '1'],
-        ['9223372036854775810', '3'],
+        ['9223372036854775810', lastFrameSize],
         [null, '1'],
         [null, '1'],
         ['3', '1'],
@@ -255,6 +321,7 @@ describe.skipIf(adminUrl === undefined)('Model SQL source native PostgreSQL equi
   it.each([
     'ROWS BETWEEN 2 PRECEDING AND CURRENT ROW EXCLUDE CURRENT ROW',
     'ROWS BETWEEN 2 PRECEDING AND 1 FOLLOWING',
+    'ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING',
     'ROWS BETWEEN customer_id PRECEDING AND CURRENT ROW',
     'RANGE BETWEEN 2 PRECEDING AND CURRENT ROW',
     'GROUPS BETWEEN 2 PRECEDING AND CURRENT ROW',

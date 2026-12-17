@@ -30,6 +30,11 @@ If publication disagrees with the physical schema or a preview changes a
 native value, retain the input, expected descriptor and actual output as a
 regression in the [native proofs](../evidence/ED-20261207-postgres-model-type-fidelity.md).
 
+A measure filter can accidentally change the rows seen by other aggregates if it
+is lowered as a relation filter. A CASE fallback can also change the result of a
+sum for a group with no qualifying values. Keep the predicate on the aggregate
+measure and compare zero and NULL separately in the [aggregate proof](../evidence/ED-20261211-model-sql-aggregate-measures.md).
+
 Ranking windows must preserve the distinction between peer gaps and dense
 ranking. Keep the two standard Substrait function identities and compare
 their PostgreSQL output types and ordered peer results in the
@@ -44,9 +49,21 @@ aggregate path for SQL authoring and keep previously saved integer SUM semantics
 The [grouped sum proof](../evidence/ED-20261210-model-sql-monthly-sum.md) covers an
 all-NULL group, an exact sum beyond signed int64, and the monthly result.
 
+PostgreSQL sums of integer and bigint inputs produce distinct output types.
+Preserve the catalogue result for `sum:i32` and compare integer literals to
+decimal sums only through exact widenings. The
+[HAVING proof](../evidence/ED-20261212-postgres-grouped-having.md) checks native
+type IDs, filtering after aggregation and the visibility of hidden measures.
+
 Substrait profile updates can make persisted plans incompatible even when SQL
 behavior is unchanged. Check the exact spec and generated binding, retain the
 profile mismatch diagnostic and reverify the admitted SQL with PostgreSQL.
 The [0.110.0 evidence](../evidence/ED-20261211-substrait-0-110-profile.md) records
 the producer, consumer and fixture checks. Verify the shared relation
 reader's ADR-0064 reference with `pnpm traceability:adr0` before promotion.
+
+An unbounded lower `ROWS` frame must retain the current row as its upper
+bound. PostgreSQL's default `RANGE` frame can include additional peers,
+and an unbounded upper bound can include later rows. The
+[cumulative frame evidence](../evidence/ED-20261212-cumulative-postgres-rows.md)
+checks exact numeric results, partition boundaries, and ordered row parity.

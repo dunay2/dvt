@@ -10,6 +10,8 @@ import { ResizablePanelGroup } from '../../components/ui/resizable';
 import { DbtProjectImportDialog } from '../../components/dbtProjectImport/DbtProjectImportDialog';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
 import { CanvasShellMainPanel } from './CanvasShellMainPanel';
+import { CanvasShellMainPanelFrame } from './CanvasShellMainPanelFrame';
+import { resolveCanvasExplorerCopy } from './explorer/canvasExplorerCopy';
 import { CanvasOperationalDrawer } from './CanvasOperationalDrawer';
 import { CanvasSettingsDialog } from './CanvasSettingsDialog';
 import { useCanvasContextMenuPresenter } from './useCanvasContextMenuPresenter';
@@ -27,11 +29,40 @@ import { CanvasRunModelRouteEntry } from './CanvasRunModelRouteEntry';
 import { useCanvasOperationDataTab } from './useCanvasOperationDataTab';
 import { useCanvasShellSourceImport } from './useCanvasShellSourceImport';
 import { useCanvasShellGraphPresentation } from './useCanvasShellGraphPresentation';
+import { useCanvasFirstModelDraft } from './firstModelDraft/useCanvasFirstModelDraft';
+import { withCanvasFirstModelDraft } from './firstModelDraft/CanvasFirstModelDraft';
 import {
   buildCanvasModelWorkbenchLayout,
   buildCanvasProjectFilesSurface,
 } from './canvasShellWorkbenchSurfaces';
 import styles from './CanvasShell.module.css';
+
+function modelCatalogueState({
+  panels,
+  chromeState,
+}: Pick<CanvasShellProps, 'panels' | 'chromeState'>) {
+  if (panels.inspectorGraphNodes.length > 0) return 'ready';
+  switch (chromeState.routeState) {
+    case 'loading_graph':
+    case 'loading_backend':
+      return 'loading';
+    case 'blocked_backend':
+    case 'error_graph':
+      return 'unavailable';
+    default:
+      return 'ready';
+  }
+}
+
+function ModelEntryLoading({ language }: Readonly<{ language: string }>): JSX.Element {
+  return (
+    <CanvasShellMainPanelFrame defaultSize={100}>
+      <div role="status" data-slot="model-entry-loading" className={styles.modelLoading}>
+        {resolveCanvasExplorerCopy(language).projectModelsLoading}
+      </div>
+    </CanvasShellMainPanelFrame>
+  );
+}
 
 export default function CanvasShell({
   layout,
@@ -79,21 +110,26 @@ export default function CanvasShell({
         : undefined,
   });
   const operationData = useCanvasOperationDataTab(semanticCopy);
-  const catalogueUnavailable =
-    panels.inspectorGraphNodes.length === 0 &&
-    ['loading_graph', 'loading_backend', 'blocked_backend', 'error_graph'].includes(
-      chromeState.routeState
-    );
+  const firstModel = useCanvasFirstModelDraft({
+    model,
+    panels,
+    routeState: chromeState.routeState,
+    projectRoot,
+    fileCatalogueEnabled: code.available,
+    createNode: graphCommands.onCreateAuthoringNode,
+  });
+  const catalogue = modelCatalogueState({ panels, chromeState });
   const modelBrowser = useCanvasModelBrowser({
     canvasId: panels.activeCanvasId,
     workspaceScope: panels.inspectorAuthoring.workspaceScope,
     nodes: panels.inspectorGraphNodes,
     model,
     projectRoot,
-    catalogueUnavailable,
+    catalogueUnavailable: catalogue !== 'ready',
     inspectorTarget: panels.inspectorTarget,
     showCanvas: code.showCanvas,
     onInspect: graphCommands.onInspectNode,
+    openFirstModelDraft: firstModel.openDraft,
   });
   const outputInspection = useCanvasOutputExpressionInspection(
     panels.activeCanvasId,
@@ -192,9 +228,17 @@ export default function CanvasShell({
     openProjectCode,
     openDbtProjectImport: onDbtProjectImported == null ? undefined : openDbtProjectImport,
   });
+  const firstModelVisible = modelBrowser.firstModelDraftVisible && !model.active && !code.active;
+  const activeLayout = withCanvasFirstModelDraft(
+    workbenchLayout,
+    firstModel,
+    firstModelVisible,
+    sourceImport.open
+  );
   return (
     <CanvasModelBrowserProvider
       navigation={modelBrowser}
+      modelCatalogue={modelBrowser.modelCatalogue}
       selectedId={model.selected?.id}
       active={model.active && !code.active}
       projectRoot={projectRoot}
@@ -207,6 +251,7 @@ export default function CanvasShell({
         className={styles.workspace}
       >
         <CanvasRunModelRouteEntry
+          activeModelId={model.active && !code.active ? model.selected?.id : null}
           canvasId={panels.activeCanvasId}
           state={chromeState.routeState}
           nodes={panels.inspectorGraphNodes}
@@ -220,6 +265,7 @@ export default function CanvasShell({
             policy={layout.surfaceStrategy.operationalDrawer}
             panels={panels}
             chromeState={chromeState}
+            runSnapshot={runSnapshot}
             onPreviewExecutionPlan={chromeCommands.onPreviewExecutionPlan}
             onReviewPreviewOutput={() => {
               model.setActive(false);
@@ -237,13 +283,14 @@ export default function CanvasShell({
         <CanvasCodeRouteEntry
           ownerKey={code.ownerKey}
           modelOwnerKey={
-            catalogueUnavailable ? null : (modelBrowser.scopeKey ?? panels.activeCanvasId)
+            catalogue === 'ready' ? (modelBrowser.scopeKey ?? panels.activeCanvasId) : null
           }
+          modelLoading={catalogue === 'loading' ? <ModelEntryLoading language={language} /> : null}
           onOpen={onWorkbenchEntry}
         >
           <CanvasShellMainPanel
             projectFiles={projectFiles}
-            layout={workbenchLayout}
+            layout={activeLayout}
             panels={graphPresentation.panels}
             graph={graphPresentation.graph}
             chromeState={chromeState}
@@ -263,7 +310,9 @@ export default function CanvasShell({
             onOpenModelEditor={openModel}
             contextMenuPresenter={contextMenuPresenter}
             workspaceTask={sourceImport.renderTask(
-              contextMenuPresenter.restoreContextMenuOpenerFocus
+              firstModelVisible
+                ? () => focus.enter('[data-slot="canvas-first-model-add-source"]')
+                : contextMenuPresenter.restoreContextMenuOpenerFocus
             )}
           />
         </CanvasCodeRouteEntry>

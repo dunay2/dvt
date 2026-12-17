@@ -31,6 +31,7 @@ describe('buildApp protected runtime composition', () => {
           planStore: 1,
           stateStore: 1,
           intentStore: 1,
+          requestIdentity: 1,
           workspaceGraphDraftStore: 1,
           canvasAuthoringAuthorityStore: 1,
           dbtProjectImportProcessStore: 1,

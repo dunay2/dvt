@@ -102,7 +102,11 @@ describe('authorized exact LOCAL generation metadata', () => {
     const reader = vi
       .fn<(dataset: string, generation: string) => Promise<LocalDataGenerationManifestV1 | null>>()
       .mockResolvedValue(manifest);
-    const createReader = vi.fn(() => ({ readGeneration: reader, readCapture: reader }));
+    const createReader = vi.fn(() => ({
+      readGeneration: reader,
+      readCapture: reader,
+      listHeads: async () => [manifest],
+    }));
     return {
       state,
       reader,
@@ -115,17 +119,6 @@ describe('authorized exact LOCAL generation metadata', () => {
       }),
     };
   };
-
-  it('authorizes the explicit scope before a lookup and returns only the exact generation', async () => {
-    const f = make();
-    assert.deepEqual(await f.useCase.readGeneration(context, selection), manifest);
-    assert.deepEqual(f.reader.mock.calls, [[manifest.localDatasetId, manifest.generationId]]);
-    assert.deepEqual(f.createReader.mock.calls[0]?.[0], scope);
-    assert.ok(f.actions.length >= 2);
-    assert.ok(
-      f.actions.every((action) => action === AUTHORIZATION_ACTION_NAME.workspaceLocalDataView)
-    );
-  });
 
   it('does not construct a storage reader or disclose absence when access is denied', async () => {
     const f = make();
@@ -163,20 +156,6 @@ describe('authorized exact LOCAL generation metadata', () => {
     assert.notEqual(result, borrowed);
   });
 
-  it('distinguishes an absent authorized generation from storage failure', async () => {
-    const f = make();
-    f.reader.mockResolvedValue(null);
-    assert.equal(await f.useCase.readGeneration(context, selection), null);
-    f.reader.mockRejectedValue(new Error('/private/native/database'));
-    await assert.rejects(
-      f.useCase.readGeneration(context, selection),
-      (error: unknown) =>
-        error instanceof Error &&
-        error.message.includes('READ_FAILED') &&
-        !error.message.includes('/private')
-    );
-  });
-
   it('rejects LIVE and malformed selections before constructing a reader', async () => {
     const f = make();
     for (const invalid of [{ mode: 'live' }, { ...selection, generationId: 'not-a-generation' }]) {
@@ -193,10 +172,25 @@ describe('authorized exact LOCAL generation metadata', () => {
     captureId: manifest.captureId,
   };
 
-  it('resolves an exact committed capture using current view authorization', async () => {
+  const lookups = [
+    {
+      label: 'generation',
+      id: manifest.generationId,
+      read: (useCase: ReadLocalDataGenerationMetadataUseCase) =>
+        useCase.readGeneration(context, selection),
+    },
+    {
+      label: 'capture',
+      id: manifest.captureId,
+      read: (useCase: ReadLocalDataGenerationMetadataUseCase) =>
+        useCase.readCapture(context, captureSelection),
+    },
+  ];
+
+  it.each(lookups)('authorizes the scope and resolves the exact $label', async ({ id, read }) => {
     const f = make();
-    assert.deepEqual(await f.useCase.readCapture(context, captureSelection), manifest);
-    assert.deepEqual(f.reader.mock.calls, [[manifest.localDatasetId, manifest.captureId]]);
+    assert.deepEqual(await read(f.useCase), manifest);
+    assert.deepEqual(f.reader.mock.calls, [[manifest.localDatasetId, id]]);
     assert.deepEqual(f.createReader.mock.calls[0]?.[0], scope);
     assert.ok(f.actions.length >= 2);
     assert.ok(
@@ -229,13 +223,13 @@ describe('authorized exact LOCAL generation metadata', () => {
     await assert.rejects(f.useCase.readCapture(context, captureSelection), /GENERATION_MISMATCH/u);
   });
 
-  it('distinguishes authorized capture absence from a failed storage read', async () => {
+  it.each(lookups)('distinguishes $label absence from a storage failure', async ({ read }) => {
     const f = make();
     f.reader.mockResolvedValue(null);
-    assert.equal(await f.useCase.readCapture(context, captureSelection), null);
+    assert.equal(await read(f.useCase), null);
     f.reader.mockRejectedValue(new Error('/private/native/database'));
     await assert.rejects(
-      f.useCase.readCapture(context, captureSelection),
+      read(f.useCase),
       (error: unknown) =>
         error instanceof Error &&
         error.message.includes('READ_FAILED') &&

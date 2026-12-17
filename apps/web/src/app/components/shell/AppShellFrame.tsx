@@ -18,10 +18,12 @@ import {
 } from './useOperationalDrawerResize';
 
 type AppShellFrameProps = {
+  readonly navigationPending?: boolean;
   readonly topBar: ReactNode;
   readonly healthBanner?: ReactNode;
   readonly leftNavigation: ReactNode;
   readonly operationalWorkspace?: ReactNode;
+  readonly operationalBar?: ReactNode;
   readonly bottomDrawer: ReactNode;
   readonly bottomDrawerHeight: number;
   readonly onBottomDrawerHeightChange: (height: number) => void;
@@ -33,11 +35,38 @@ type AppShellFrameProps = {
 
 export const APP_SHELL_MAIN_CONTENT_ID = 'app-shell-main-content';
 
+function ShellSkipLink({ label }: Readonly<{ label: string }>): JSX.Element {
+  const focusMainContent = (): void => {
+    document.getElementById(APP_SHELL_MAIN_CONTENT_ID)?.focus({ preventScroll: true });
+  };
+  return (
+    <a
+      data-slot="app-shell-skip-link"
+      href={`#${APP_SHELL_MAIN_CONTENT_ID}`}
+      onClick={(event) => {
+        event.preventDefault();
+        focusMainContent();
+      }}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          focusMainContent();
+        }
+      }}
+      className={styles.skipLink}
+    >
+      {label}
+    </a>
+  );
+}
+
 export function AppShellFrame({
+  navigationPending,
   topBar,
   healthBanner,
   leftNavigation,
   operationalWorkspace,
+  operationalBar,
   bottomDrawer,
   bottomDrawerHeight,
   onBottomDrawerHeightChange,
@@ -46,6 +75,8 @@ export function AppShellFrame({
   showBottomDrawer,
   skipToMainContentLabel,
 }: AppShellFrameProps) {
+  // Keep the outgoing editor visible but prevent new edits after its leave guard ran.
+  const pendingContent = navigationPending ? { inert: '', 'aria-busy': true } : {};
   const showLeftNavigation = !focusMode;
   const showOperationalDrawer = !focusMode && showBottomDrawer && operationalWorkspace == null;
   const drawerResize = useOperationalDrawerResize({
@@ -53,33 +84,15 @@ export function AppShellFrame({
     visible: showOperationalDrawer,
     onHeightChange: onBottomDrawerHeightChange,
   });
-  const focusMainContent = (): void => {
-    document.getElementById(APP_SHELL_MAIN_CONTENT_ID)?.focus({ preventScroll: true });
-  };
 
   return (
     <ShellActivityRailProvider>
       <ShellTextSelectionBoundary>
         <div data-slot="app-shell-frame" className={styles.frame}>
-          <a
-            data-slot="app-shell-skip-link"
-            href={`#${APP_SHELL_MAIN_CONTENT_ID}`}
-            onClick={(event) => {
-              event.preventDefault();
-              focusMainContent();
-            }}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') {
-                event.preventDefault();
-                focusMainContent();
-              }
-            }}
-            className={styles.skipLink}
-          >
-            {skipToMainContentLabel}
-          </a>
+          <ShellSkipLink label={skipToMainContentLabel} />
           <div className={styles.column}>
             <div
+              {...pendingContent}
               data-slot="app-shell-header-host"
               data-focus-mode={focusMode}
               className={styles.headerHost}
@@ -96,6 +109,7 @@ export function AppShellFrame({
               )}
 
               <div
+                {...pendingContent}
                 data-slot="app-shell-main"
                 ref={drawerResize.groupHostRef}
                 className={styles.main}
@@ -147,6 +161,7 @@ export function AppShellFrame({
                 </ResizablePanelGroup>
               </div>
             </div>
+            {!focusMode && operationalBar}
           </div>
         </div>
       </ShellTextSelectionBoundary>

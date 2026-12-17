@@ -89,6 +89,10 @@ it('hides the historical row notice until details are opened', async () => {
 it.each([
   ['query_failed', 'PostgreSQL no ha podido ejecutar la consulta.'],
   [
+    'undefined_table',
+    'PostgreSQL no encuentra una tabla o un alias. Revisa el esquema en FROM o JOIN y los alias de la consulta.',
+  ],
+  [
     'invalid_text_representation',
     'PostgreSQL no puede convertir un valor al tipo solicitado. Revisa las conversiones de la consulta.',
   ],

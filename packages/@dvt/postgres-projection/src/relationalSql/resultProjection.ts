@@ -1,10 +1,12 @@
 /** Publish canonical root names and ordering for physical and logical SQL targets. */
+import type { ReadRel, Rel } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
 import { PostgresIdentifierV1Schema } from '@dvt/contracts';
 import { isSchemaTypeNullable, type SubstraitDocument } from '@dvt/substrait-analysis';
 
-import { pgQualifiedColumnRef } from '../postgresAst.js';
+import { pgQualifiedColumnRef, type PostgresAstNode } from '../postgresAst.js';
 import { materializePostgresOutput, postgresOutputType } from '../postgresOutputType.js';
 
+import { literalModelSelect } from './literalRow.js';
 import { sortAst } from './ordering.js';
 import type { SubstraitPostgresAstProjection } from './project.js';
 import { columnName, inputRange, selectAst, unsupported, type SqlInput } from './scope.js';
@@ -49,23 +51,7 @@ export function projectSqlResult(
     return unsupported('Root outputs require unique PostgreSQL identifiers.');
   const names =
     resultMode === 'selected-relation' ? aliasSelectedOutputNames(declaredNames) : declaredNames;
-  const ast = selectAst([], [inputRange(result, 'result')], {
-    targetList: names.map((name, ordinal) => {
-      const column = pgQualifiedColumnRef('result', columnName(ordinal));
-      const val =
-        resultMode === 'materialization'
-          ? materializePostgresOutput(column, result.fields[ordinal]!.type)
-          : column;
-      return { ResTarget: { name, val } };
-    }),
-    ...(result.orderBy.length === 0
-      ? {}
-      : {
-          sortClause: result.orderBy.map((key) =>
-            sortAst(pgQualifiedColumnRef('result', key.name), key)
-          ),
-        }),
-  });
+  const ast = projectResultAst(result, names, resultMode === 'materialization', root.value.input);
   const order = result.orderBy.map((key) => ({
     ...key,
     name: /^c\d+$/.test(key.name) ? names[Number(key.name.slice(1))] : undefined,
@@ -88,4 +74,36 @@ export function projectSqlResult(
       })),
     },
   };
+}
+
+function projectResultAst(
+  result: SqlInput,
+  names: readonly string[],
+  materializing: boolean,
+  input: Rel | undefined
+): PostgresAstNode {
+  const literal = materializing ? undefined : literalRead(input);
+  if (literal != null) return literalModelSelect(literal, names);
+  return selectAst([], [inputRange(result, 'result')], {
+    targetList: names.map((name, ordinal) => {
+      const column = pgQualifiedColumnRef('result', columnName(ordinal));
+      const val = materializing
+        ? materializePostgresOutput(column, result.fields[ordinal]!.type)
+        : column;
+      return { ResTarget: { name, val } };
+    }),
+    ...(result.orderBy.length === 0
+      ? {}
+      : {
+          sortClause: result.orderBy.map((key) =>
+            sortAst(pgQualifiedColumnRef('result', key.name), key)
+          ),
+        }),
+  });
+}
+
+function literalRead(input: Rel | undefined): ReadRel | undefined {
+  const relation = input?.relType;
+  if (relation?.case !== 'read') return undefined;
+  return relation.value.readType.case === 'virtualTable' ? relation.value : undefined;
 }

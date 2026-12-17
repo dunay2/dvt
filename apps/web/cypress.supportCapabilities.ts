@@ -21,6 +21,10 @@ const PROJECT_MANAGEMENT_CONSUMER = {
   controlledSpecs: ['apps/web/cypress/e2e/shell/project-onboarding.cy.ts'],
 } as const;
 
+const WORKBENCH_SLOTS = {
+  controlledSpecs: ['apps/web/cypress/e2e/shell/route-workbench-slots.cy.ts'],
+} as const;
+
 const CANVAS_PORT_CONSUMERS = {
   controlledSpecs: [
     'apps/web/cypress/e2e/canvas/canvas-node-ports.cy.ts',
@@ -124,7 +128,8 @@ export const SUPPORT_CAPABILITIES: Readonly<Record<string, BrowserCoverage>> = {
   'apps/web/src/app/views/sql/useSqlWorksheetProjectCatalogue.ts': WORKSHEET_CONSUMER,
   'apps/web/src/app/views/sql/useSqlWorksheetReferences.ts': WORKSHEET_CONSUMER,
   'apps/web/src/app/views/sql/sqlWorksheet.types.ts': WORKSHEET_CONSUMER,
-  'apps/web/src/app/views/sql/sqlWorksheetCatalogueQueries.ts': WORKSHEET_CONSUMER,
+  'apps/web/src/app/queries/warehouseCatalogue.ts': WORKSHEET_CONSUMER,
+  'apps/web/src/app/queries/useWarehouseCatalogue.ts': WORKSHEET_CONSUMER,
   'apps/web/src/app/views/sql/sqlWorksheetCopy.ts': WORKSHEET_CONSUMER,
   'apps/web/src/app/views/sql/sqlWorksheetState.ts': WORKSHEET_CONSUMER,
   'apps/web/src/app/views/sql/sqlWorksheetInsertions.ts': WORKSHEET_CONSUMER,
@@ -183,6 +188,19 @@ export const SUPPORT_CAPABILITIES: Readonly<Record<string, BrowserCoverage>> = {
   },
   'apps/web/cypress/support/apiAcknowledgement.ts': CAPABILITIES,
   'apps/web/cypress/support/e2eApiStub.ts': CAPABILITIES,
+  'apps/web/cypress/support/firstModelSourceImport.ts': {
+    controlledSpecs: [
+      'apps/web/cypress/e2e/canvas/canvas-connection-provenance.cy.ts',
+      'apps/web/cypress/e2e/canvas/canvas-model-session.cy.ts',
+      'apps/web/cypress/e2e/shell/shell-layout-contract.cy.ts',
+    ],
+  },
+  'apps/web/cypress/support/shellWorkbench/canvasSelectionLog.ts': {
+    controlledSpecs: ['apps/web/cypress/e2e/shell/shell-layout-contract.cy.ts'],
+  },
+  'apps/web/cypress/support/shellWorkbench/documentTabs.ts': WORKBENCH_SLOTS,
+  'apps/web/cypress/support/shellWorkbench/modelPanels.ts': WORKBENCH_SLOTS,
+  'apps/web/cypress/support/startRunReceiptReplay.ts': ['available'],
   'apps/web/cypress/support/nativeKeyboard.ts': ['controlled', 'available'],
   'apps/web/cypress/support/shellWorkbench/browserEmulation.ts': ['controlled'],
   'apps/web/cypress/support/shellWorkbench/projectCodeReadback.ts': ['controlled'],
@@ -220,6 +238,12 @@ export const SUPPORT_CAPABILITIES: Readonly<Record<string, BrowserCoverage>> = {
   'apps/web/cypress/support/canvasDraftAuthoring.ts': ['controlled', 'available', 'unavailable'],
   'apps/web/cypress/support/startupReadiness.ts': ['controlled'],
   'apps/web/cypress/support/canvasReadyAuthoring.ts': ['controlled'],
+  'apps/web/cypress/support/resolvedToken.ts': {
+    controlledSpecs: [
+      'apps/web/cypress/e2e/canvas/canvas-withdrawn-input-publication.cy.ts',
+      'apps/web/cypress/e2e/templates/templates-workbench.cy.ts',
+    ],
+  },
   'apps/web/cypress/support/relationalWorkbench/projectCodeBrowsing.ts': ['available'],
   'apps/web/cypress/support/relationalWorkbench/dbtProjectCodeBrowsing.ts': ['available'],
   'apps/web/cypress/support/relationalWorkbench/scenario.ts': ['controlled', 'available'],

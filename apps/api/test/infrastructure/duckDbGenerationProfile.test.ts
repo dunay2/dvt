@@ -24,7 +24,11 @@ describe('bounded generation physical profile', () => {
   });
   for (const localType of [
     'DOUBLE',
-    'DECIMAL(38,0)',
+    'DECIMAL(39,0)',
+    'DECIMAL(0,0)',
+    'DECIMAL(4,5)',
+    'DECIMAL(4,0); SELECT 1',
+    'DECIMAL(02,1)',
     'VARCHAR); DROP TABLE x;--',
     'bigint',
     'UNKNOWN',

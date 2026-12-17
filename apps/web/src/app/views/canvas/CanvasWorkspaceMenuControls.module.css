@@ -40,8 +40,3 @@
   font-size: var(--text-ui);
   line-height: var(--text-ui-line-height);
 }
-
-.createDocumentForm {
-  display: grid;
-  gap: calc(var(--spacing) * 2);
-}

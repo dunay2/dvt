@@ -24,10 +24,16 @@ export function sumCapability(urn: string): DvtSubstraitStandardCapabilityV1 | u
 
 export function numericSumType(
   type: Type | undefined
-): Extract<Type['kind'], { case: 'i64' | 'fp64' }> | undefined {
+): Extract<Type['kind'], { case: 'i32' | 'i64' | 'fp64' }> | undefined {
   const kind = type?.kind;
-  if (kind?.case === 'i64' || kind?.case === 'fp64') return kind;
-  return undefined;
+  switch (kind?.case) {
+    case 'i32':
+    case 'i64':
+    case 'fp64':
+      return kind;
+    default:
+      return undefined;
+  }
 }
 
 export function sumOverload(type: Type): DvtSubstraitFunctionInvocationV1 | undefined {

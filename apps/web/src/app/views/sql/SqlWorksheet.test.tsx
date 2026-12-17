@@ -55,7 +55,9 @@ it('keeps execution unavailable without a selected supported connection', () => 
   const picker = container.querySelector('[data-slot="sql-worksheet-connection"]');
   expect(picker?.getAttribute('data-missing')).toBe('true');
   expect(picker?.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
-  fireEvent.click(button);
+  act(() => {
+    fireEvent.click(button);
+  });
   expect(run).not.toHaveBeenCalled();
   expect(within(container).getByText('File actions')).toBeDefined();
 });
@@ -83,6 +85,8 @@ it('exposes Spanish connection, limit and execution controls without a Model sel
   expect(picker?.querySelector('svg')).toBeNull();
   expect(within(container).getByRole('spinbutton', { name: 'Límite de filas' })).toBeDefined();
   const button = within(container).getByRole('button', { name: 'Ejecutar consulta' });
-  fireEvent.click(button);
+  act(() => {
+    fireEvent.click(button);
+  });
   expect(run).toHaveBeenCalledOnce();
 });

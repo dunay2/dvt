@@ -8,7 +8,7 @@
  * @version 1.0.0
  */
 import { fireEvent, getByLabelText, getByRole, waitFor } from '@testing-library/dom';
-import React, { act } from 'react';
+import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -34,6 +34,8 @@ describe('OperationalDrawerDataTable', () => {
     container.remove();
     vi.unstubAllGlobals();
   });
+
+  const gridButton = (name: string): HTMLElement => getByRole(container, 'button', { name });
 
   function renderTable(): void {
     act(() => {
@@ -164,9 +166,9 @@ describe('OperationalDrawerDataTable', () => {
     );
     const grid = container.querySelector('[data-slot="bottom-operational-data-grid"]')!;
     expect(grid.getAttribute('data-density')).toBe('compact');
-    await act(() => fireEvent.click(getByRole(container, 'button', { name: 'Comfortable rows' })));
+    await act(() => fireEvent.click(gridButton('Comfortable rows')));
     expect(grid.getAttribute('data-density')).toBe('comfortable');
-    await act(() => fireEvent.click(getByRole(container, 'button', { name: 'Wrap text' })));
+    await act(() => fireEvent.click(gridButton('Wrap text')));
     expect(grid.getAttribute('data-wrap')).toBe('true');
     await act(() => fireEvent.change(search, { target: { value: 'absent' } }));
     expect(visibleRows()).toEqual([]);
@@ -177,9 +179,9 @@ describe('OperationalDrawerDataTable', () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal('navigator', { clipboard: { writeText } });
     renderTable();
-    const copy = getByRole(container, 'button', { name: 'Copy cell' });
+    const copy = gridButton('Copy cell');
     expect((copy as HTMLButtonElement).disabled).toBe(true);
-    await act(() => fireEvent.click(getByRole(container, 'button', { name: 'beta' })));
+    await act(() => fireEvent.click(gridButton('beta')));
     await act(async () => fireEvent.click(copy));
     expect(writeText).toHaveBeenCalledWith('beta');
     expect(container.textContent).toContain('Cell copied');
@@ -223,9 +225,9 @@ describe('OperationalDrawerDataTable', () => {
     await act(() => fireEvent.click(cell(1, 0), { ctrlKey: true }));
     await act(() => fireEvent.click(cell(3, 1), { ctrlKey: true }));
     expect(selected()).toEqual(['1', 'NULL']);
-    await act(async () => fireEvent.click(getByRole(container, 'button', { name: 'Copy range' })));
+    await act(async () => fireEvent.click(gridButton('Copy range')));
     expect(writeText).toHaveBeenLastCalledWith('1\t\n\t\n\t\n\tNULL');
-    await act(() => fireEvent.click(getByRole(container, 'button', { name: 'customer' })));
+    await act(() => fireEvent.click(gridButton('customer')));
     expect(selected()).toEqual(['NULL']);
   });
 
@@ -234,8 +236,8 @@ describe('OperationalDrawerDataTable', () => {
       clipboard: { writeText: vi.fn().mockRejectedValue(new Error('denied')) },
     });
     renderTable();
-    await act(() => fireEvent.click(getByRole(container, 'button', { name: 'NULL' })));
-    await act(async () => fireEvent.click(getByRole(container, 'button', { name: 'Copy cell' })));
+    await act(() => fireEvent.click(gridButton('NULL')));
+    await act(async () => fireEvent.click(gridButton('Copy cell')));
     expect(container.textContent).toContain('Could not copy the cell');
     expect(container.textContent).not.toContain('Cell copied');
   });
@@ -253,8 +255,8 @@ describe('OperationalDrawerDataTable', () => {
         />
       )
     );
-    await act(() => fireEvent.click(getByRole(container, 'button', { name: 'Empty text' })));
-    await act(async () => fireEvent.click(getByRole(container, 'button', { name: 'Copy cell' })));
+    await act(() => fireEvent.click(gridButton('Empty text')));
+    await act(async () => fireEvent.click(gridButton('Copy cell')));
     expect(writeText).toHaveBeenLastCalledWith('');
     await act(() =>
       fireEvent.change(getByRole(container, 'searchbox'), { target: { value: 'needle' } })
@@ -270,7 +272,7 @@ describe('OperationalDrawerDataTable', () => {
     expect(
       getByRole(container, 'searchbox', { name: 'Buscar en las filas cargadas' })
     ).toBeTruthy();
-    expect(getByRole(container, 'button', { name: 'Copiar celda' })).toBeTruthy();
+    expect(gridButton('Copiar celda')).toBeTruthy();
     const swatch = getByLabelText<HTMLInputElement>(container, 'Color de fondo de Datos');
     const grid = getByRole(container, 'region', { name: 'Sample' });
     expect(swatch.value).toBe('#191a1c');
@@ -286,9 +288,24 @@ describe('OperationalDrawerDataTable', () => {
     expect(summary?.textContent).toBe('4 filas · 2 columnas');
   });
 
+  it('keeps the active condition removable after hiding its column', async () => {
+    renderTable();
+    const funnel = gridButton('Filter customer');
+    await act(() => fireEvent.click(funnel));
+    const input = getByRole(document.body, 'searchbox', { name: 'Filter customer' });
+    await act(() => fireEvent.change(input, { target: { value: 'alpha' } }));
+    await act(() => fireEvent.keyDown(input, { key: 'Escape' }));
+    await waitFor(() => expect(document.activeElement).toBe(funnel));
+    await act(() => fireEvent.click(gridButton('Show or hide columns')));
+    await act(() => fireEvent.click(getByRole(document.body, 'button', { name: 'Show customer' })));
+    expect(visibleRows()).toHaveLength(2);
+    await act(() => fireEvent.click(gridButton('Remove filter customer · alpha')));
+    expect(visibleRows()).toHaveLength(4);
+  });
+
   it('combines one column filter with loaded-row search and clears the column independently', async () => {
     renderTable();
-    const funnel = getByRole(container, 'button', { name: 'Filter customer' });
+    const funnel = gridButton('Filter customer');
     await act(() => fireEvent.click(funnel));
     const columnFilter = getByRole(document.body, 'searchbox', { name: 'Filter customer' });
     const search = getByRole(container, 'searchbox', { name: 'Search loaded rows' });
@@ -310,7 +327,7 @@ describe('OperationalDrawerDataTable', () => {
     await act(() => fireEvent.change(columnFilter, { target: { value: 'alpha' } }));
     await act(() => fireEvent.click(funnel));
     await waitFor(() => expect(document.activeElement).toBe(funnel));
-    const secondFunnel = getByRole(container, 'button', { name: 'Filter id' });
+    const secondFunnel = gridButton('Filter id');
     await act(() => fireEvent.click(secondFunnel));
     const secondFilter = getByRole(document.body, 'searchbox', { name: 'Filter id' });
     await act(() => fireEvent.change(secondFilter, { target: { value: '2' } }));
@@ -332,8 +349,8 @@ describe('OperationalDrawerDataTable', () => {
 
   it('keeps the primary sort when adding a tie-breaker and filtering the ordered rows', async () => {
     renderTable();
-    const customer = getByRole(container, 'button', { name: 'customer' });
-    const id = getByRole(container, 'button', { name: 'id' });
+    const customer = gridButton('customer');
+    const id = gridButton('id');
     await act(() => fireEvent.click(customer));
     await act(() => fireEvent.click(id));
     await act(() => fireEvent.click(id));
@@ -342,7 +359,7 @@ describe('OperationalDrawerDataTable', () => {
     expect(customer.querySelector('sup')?.textContent).toBe('1');
     expect(id.querySelector('sup')?.textContent).toBe('2');
 
-    await act(() => fireEvent.click(getByRole(container, 'button', { name: 'Filter customer' })));
+    await act(() => fireEvent.click(gridButton('Filter customer')));
     const filter = getByRole(document.body, 'searchbox', { name: 'Filter customer' });
     await act(() => fireEvent.change(filter, { target: { value: 'alpha' } }));
     expect(visibleRows().map(([value]) => value)).toEqual(['3', '2']);
@@ -352,10 +369,10 @@ describe('OperationalDrawerDataTable', () => {
 
   it('hides columns with their cells and restores their position and active sort', async () => {
     renderTable();
-    const customer = getByRole(container, 'button', { name: 'customer' });
+    const customer = gridButton('customer');
     await act(() => fireEvent.click(customer));
-    await act(() => fireEvent.click(getByRole(container, 'button', { name: 'beta' })));
-    const columns = getByRole(container, 'button', { name: 'Show or hide columns' });
+    await act(() => fireEvent.click(gridButton('beta')));
+    const columns = gridButton('Show or hide columns');
     await act(() => fireEvent.click(columns));
     const dialog = getByRole(document.body, 'dialog', { name: 'Show or hide columns' });
     const toggle = getByRole(dialog, 'button', { name: 'Show customer' });
@@ -367,7 +384,7 @@ describe('OperationalDrawerDataTable', () => {
     expect(container.querySelector('[data-slot="data-sample-summary"]')?.textContent).toBe(
       '4 rows · 1 of 2 columns'
     );
-    expect(getByRole(container, 'button', { name: 'Copy cell' })).toHaveProperty('disabled', true);
+    expect(gridButton('Copy cell')).toHaveProperty('disabled', true);
 
     const toggleId = getByRole(dialog, 'button', { name: 'Show id' });
     await act(() => fireEvent.click(toggleId));
@@ -375,9 +392,6 @@ describe('OperationalDrawerDataTable', () => {
     await act(() => fireEvent.click(toggleId));
     await act(() => fireEvent.click(toggle));
     expect(visibleRows()[0]).toEqual(['2', 'alpha']);
-    expect(getByRole(container, 'button', { name: 'customer' }).closest('th')).toHaveProperty(
-      'ariaSort',
-      'ascending'
-    );
+    expect(gridButton('customer').closest('th')).toHaveProperty('ariaSort', 'ascending');
   });
 });

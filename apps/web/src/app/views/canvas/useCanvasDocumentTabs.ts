@@ -9,7 +9,7 @@ import { focusAfterCanvasNavigation } from './useCanvasWorkbenchFocus';
 export type CanvasDocumentNavigation = Pick<
   CanvasWorkspaceMenuContribution,
   'canvasDocuments' | 'onSelectCanvas'
-> & { activeId?: string };
+> & { activeId?: string; modelEntryPending?: boolean };
 
 function useHiddenDocuments(activeId: string, select: CanvasDocumentNavigation['onSelectCanvas']) {
   const [hidden, setHidden] = useState<readonly string[]>([]);
@@ -42,6 +42,25 @@ function visibleCanvasDocuments(
   return [...catalogue].filter(([id]) => id === activeId || !hidden.includes(id));
 }
 
+// A document can be mounted while the guarded Model entry is still resolving.
+function activeCanvasKey({ activeId = '', modelEntryPending }: CanvasDocumentNavigation): string {
+  return modelEntryPending ? '' : `canvas:${activeId}`;
+}
+
+function documentSelection(
+  id: string,
+  current: boolean,
+  select: CanvasDocumentNavigation['onSelectCanvas'],
+  show: () => void
+) {
+  if (current) return { select: show };
+  return {
+    unavailable: select == null,
+    select: () => select?.(id),
+    prepare: (accepted: () => void) => select?.(id, accepted),
+  };
+}
+
 export function useCanvasDocumentTabs(
   navigation: CanvasDocumentNavigation,
   title: string,
@@ -52,7 +71,7 @@ export function useCanvasDocumentTabs(
   const { hidden, close } = useHiddenDocuments(activeId, onSelectCanvas);
   const documents = visibleCanvasDocuments(navigation, title, hidden);
   return {
-    activeKey: `canvas:${activeId}`,
+    activeKey: activeCanvasKey(navigation),
     tabs: documents.map(([id, label], index) => {
       const current = id === activeId;
       const neighbour = (documents[index + 1] ?? documents[index - 1])?.[0];
@@ -64,11 +83,14 @@ export function useCanvasDocumentTabs(
           ? canvasWorkspaceTabs.canvas.tabId
           : `canvas-document-tab-${encodeURIComponent(id)}`,
         label,
-        unavailable: !current && onSelectCanvas == null,
-        select: current ? showCanvas : () => onSelectCanvas?.(id),
+        ...documentSelection(id, current, onSelectCanvas, showCanvas),
         close:
-          neighbour != null && onSelectCanvas != null
-            ? { label: `${closeLabel}: ${label}`, action: () => close(id, label, neighbour) }
+          neighbour != null
+            ? {
+                label: `${closeLabel}: ${label}`,
+                disabled: onSelectCanvas == null,
+                action: () => close(id, label, neighbour),
+              }
             : undefined,
       };
     }),

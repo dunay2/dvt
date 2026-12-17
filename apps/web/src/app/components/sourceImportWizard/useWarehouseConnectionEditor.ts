@@ -19,10 +19,11 @@ export type WarehouseConnectionEditorOptions = SourceImportSessionOptions &
   Readonly<{
     warehouseSourceImport: IWarehouseSourceImportPort;
     onConnectionRenamed?: (connection: WarehouseConnection) => void | Promise<void>;
+    onConnectionCreated?: (connection: WarehouseConnection) => void | Promise<void>;
   }>;
 
 function connectionForms(
-  { patch, setState }: SourceImportSession,
+  { patch, setState, initialWizardState }: SourceImportSession,
   selected: WarehouseConnection | undefined
 ) {
   function openRenameConnectionForm() {
@@ -58,7 +59,11 @@ function connectionForms(
         loadError: null,
       }),
     cancelCreateConnectionForm: () =>
-      patch({ createConnectionFormOpen: false, createConnectionError: null }),
+      patch({
+        createConnectionFormOpen: false,
+        createConnectionError: null,
+        createConnectionForm: initialWizardState.createConnectionForm,
+      }),
     setCreateConnectionFormField,
     openRenameConnectionForm,
     cancelRenameConnectionForm: () =>
@@ -116,13 +121,10 @@ export function useWarehouseConnectionEditor(options: WarehouseConnectionEditorO
     connectionTest,
     setSelectedConnection: (selected: string | null) => selectConnection(session, selected),
     ...connectionForms(session, selectedConnectionObject),
-    ...warehouseConnectionCommands(
-      session,
-      warehouseSourceImport,
-      copy,
-      selectedConnectionObject,
-      options.onConnectionRenamed
-    ),
+    ...warehouseConnectionCommands(session, warehouseSourceImport, copy, selectedConnectionObject, {
+      onRenamed: options.onConnectionRenamed,
+      onCreated: options.onConnectionCreated,
+    }),
   };
   return { controller, session };
 }

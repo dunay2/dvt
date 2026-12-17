@@ -6,40 +6,47 @@
 import type {
   DbtProjectFilesProvenance,
   DbtProjectGraphProjection,
-  GenericGraphNodeV1,
   GenericGraphSourceV1,
 } from '@dvt/contracts';
+import { eligibleDbtFileNodes } from '@dvt/contracts';
 
 import { compareGraphIds } from '../compareGraphIds.js';
 import { sameExecutionTarget } from '../dbtPlanExecutionBinding.js';
 import type { ExecutableSubgraphSelectionRejection } from '../resolveAuthorizedExecutableSubgraph.js';
 
-export const EXECUTABLE_RESOURCE = {
-  model: { stepKind: 'DBT_MODEL', kind: 'dbt:model', role: 'transform' },
-  snapshot: { stepKind: 'DBT_SNAPSHOT', kind: 'dbt:snapshot', role: 'transform' },
-  test: { stepKind: 'DBT_TEST', kind: 'dbt:test', role: 'check' },
-} as const;
+function sameRevision(
+  projection: DbtProjectGraphProjection,
+  provenance: DbtProjectFilesProvenance
+) {
+  const revision = projection.projectRevision;
+  if (projection.freshness !== 'fresh' || !projection.capabilities.canPreview) return false;
+  if (revision.projectRoot !== provenance.projectRoot) return false;
+  return (
+    revision.contentSetSha256 === provenance.contentSetSha256 &&
+    projection.analysisSha256 === provenance.analysisSha256 &&
+    revision.dbtVersion === provenance.dbtVersion
+  );
+}
+
+function sameAuthority(
+  { authority, canvasId }: DbtProjectGraphProjection['authorityBinding'],
+  provenance: DbtProjectFilesProvenance
+) {
+  return (
+    authority.kind === 'dbt-project-files' &&
+    authority.projectRoot === provenance.projectRoot &&
+    canvasId === provenance.canvasId
+  );
+}
 
 export function findProvenanceMismatch(
   projection: DbtProjectGraphProjection,
   provenance: DbtProjectFilesProvenance
 ): string | null {
-  const authority = projection.authorityBinding.authority;
-  if (
-    projection.authorityBinding.canvasId !== provenance.canvasId ||
-    authority.kind !== 'dbt-project-files' ||
-    authority.projectRoot !== provenance.projectRoot ||
-    projection.projectRevision.projectRoot !== provenance.projectRoot
-  ) {
+  if (!sameAuthority(projection.authorityBinding, provenance)) {
     return 'The active Canvas authority no longer matches the previewed dbt project.';
   }
-  if (
-    projection.freshness !== 'fresh' ||
-    !projection.capabilities.canPreview ||
-    projection.projectRevision.contentSetSha256 !== provenance.contentSetSha256 ||
-    projection.analysisSha256 !== provenance.analysisSha256 ||
-    projection.projectRevision.dbtVersion !== provenance.dbtVersion
-  ) {
+  if (!sameRevision(projection, provenance)) {
     return 'The analyzed dbt project revision no longer matches the preview provenance.';
   }
   if (
@@ -52,64 +59,28 @@ export function findProvenanceMismatch(
 }
 
 export function buildAuthoritativeGraph(
-  projection: DbtProjectGraphProjection,
+  graph: GenericGraphSourceV1,
   selectedUniqueIds: readonly string[]
 ): { readonly ok: true; readonly value: GenericGraphSourceV1 } | ReturnType<typeof reject> {
-  const nodeById = new Map(projection.nodes.map((node) => [node.uniqueId, node]));
-  const selectedIdSet = new Set(selectedUniqueIds);
-
-  for (const nodeId of selectedUniqueIds) {
-    const node = nodeById.get(nodeId);
-    if (node === undefined || !(node.resourceType in EXECUTABLE_RESOURCE)) {
-      return reject(
-        'dbt_project_selected_resource_not_executable',
-        `Selected dbt resource ${nodeId} is missing or is not executable.`
-      );
-    }
-  }
-
-  const graphNodes: GenericGraphNodeV1[] = [];
-  for (const nodeId of selectedUniqueIds) {
-    const node = nodeById.get(nodeId)!;
-    const presentation = EXECUTABLE_RESOURCE[node.resourceType as keyof typeof EXECUTABLE_RESOURCE];
-    const incomingExecutableIds = projection.edges
-      .filter((edge) => edge.targetUniqueId === nodeId)
-      .map((edge) => nodeById.get(edge.sourceUniqueId))
-      .filter(
-        (dependency): dependency is NonNullable<typeof dependency> =>
-          dependency !== undefined && dependency.resourceType in EXECUTABLE_RESOURCE
-      )
-      .map((dependency) => dependency.uniqueId);
-    const missingDependency = incomingExecutableIds.find(
-      (dependencyId) => !selectedIdSet.has(dependencyId)
+  const selected = new Set(selectedUniqueIds);
+  const nodes = eligibleDbtFileNodes(graph, selectedUniqueIds).filter((node) =>
+    selected.has(node.nodeId)
+  );
+  if (!nodes.length || nodes.length !== selectedUniqueIds.length) {
+    return reject(
+      'dbt_project_selected_resource_not_executable',
+      'Choose distinct executable resources in the active dbt project.'
     );
-    if (missingDependency !== undefined) {
+  }
+  for (const node of nodes) {
+    const missing = node.dependsOn.find((id) => !selected.has(id));
+    if (missing !== undefined)
       return reject(
         'dbt_project_dependency_gap',
-        `Selected dbt resource ${nodeId} is missing executable dependency ${missingDependency}.`
+        `Selected dbt resource ${node.nodeId} is missing executable dependency ${missing}.`
       );
-    }
-
-    graphNodes.push({
-      nodeId,
-      stepKind: presentation.stepKind,
-      dependsOn: [...new Set(incomingExecutableIds)].sort(compareGraphIds),
-      metadata: {
-        displayName: node.name,
-        tags: { kind: presentation.kind, pluginId: 'dbt', role: presentation.role },
-      },
-    });
   }
-
-  return {
-    ok: true,
-    value: {
-      kind: 'generic-graph-v1',
-      sourceFamily: 'dbt',
-      sourceVersion: '1.0',
-      nodes: graphNodes.sort((left, right) => compareGraphIds(left.nodeId, right.nodeId)),
-    },
-  };
+  return { ok: true, value: { ...graph, nodes } };
 }
 
 export function sameGraphSource(

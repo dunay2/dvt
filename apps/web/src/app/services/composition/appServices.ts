@@ -6,6 +6,8 @@ import type { ICanvasModelSqlQueryPort } from '../../ports/canvasModelSql';
 import type { IWorksheetCanvasModelQueryPort } from '../../ports/worksheetCanvasModel';
 import { createWorksheetCanvasModelQuery } from '../canvas/worksheetCanvasModel.api';
 import type { ISqlWorksheetPort } from '../../ports/sqlWorksheet';
+import type { ILocalDataPort } from '../../ports/localData';
+import { createApiLocalDataPort } from '../workspace/localData.api';
 import { createApiSqlWorksheetPort } from '../sql/sqlWorksheet.api';
 import { createApiCanvasModelSqlQueryPort } from '../canvas/canvasModelSql.api';
 import { createApiCanvasTransformSqlQueryPort } from '../canvas/canvasTransformSql.api';
@@ -79,6 +81,7 @@ export interface AppServices {
   readonly canvasModelSqlQuery: ICanvasModelSqlQueryPort;
   readonly worksheetCanvasModelQuery: IWorksheetCanvasModelQueryPort;
   readonly sqlWorksheet: ISqlWorksheetPort;
+  readonly localData: ILocalDataPort;
   readonly workspaceFileContentCommand: IWorkspaceFileContentCommandPort;
   readonly graphDbtWorkspaceArtifactPublicationCommand: IGraphDbtWorkspaceArtifactPublicationCommandPort;
   readonly graphDbtModelCompilationQuery: IGraphDbtModelCompilationQueryPort;
@@ -116,6 +119,7 @@ export interface AppServicesOverrides {
   readonly canvasModelSqlQuery?: ICanvasModelSqlQueryPort;
   readonly worksheetCanvasModelQuery?: IWorksheetCanvasModelQueryPort;
   readonly sqlWorksheet?: ISqlWorksheetPort;
+  readonly localData?: ILocalDataPort;
   readonly workspaceFileContentCommand?: IWorkspaceFileContentCommandPort;
   readonly graphDbtWorkspaceArtifactPublicationCommand?: IGraphDbtWorkspaceArtifactPublicationCommandPort;
   readonly graphDbtModelCompilationQuery?: IGraphDbtModelCompilationQueryPort;
@@ -133,6 +137,13 @@ export interface AppServicesOverrides {
   readonly workspaceScopeSelection?: WorkspaceScopeSelectionPort;
   readonly shellFeedback?: ShellFeedbackPort;
   readonly frontendOperabilitySink?: FrontendOperabilitySink;
+}
+
+/** Only the local-data adapter can opt in to the loopback Linux API during development. */
+export function resolveLocalDataApiClient(api: ApiClient): ApiClient {
+  if (!import.meta.env.DEV || import.meta.env.VITE_DEV_LOCAL_DATA_DOCKER !== 'true') return api;
+  if (!/^http:\/\/(?:127\.0\.0\.1|localhost):\d+$/u.test(api.baseUrl)) return api;
+  return createApiClient('http://127.0.0.1:3102');
 }
 
 function buildCanvasSqlPorts(
@@ -153,6 +164,9 @@ function buildCanvasSqlPorts(
     worksheetCanvasModelQuery:
       overrides.worksheetCanvasModelQuery ?? createWorksheetCanvasModelQuery(apiClient),
     sqlWorksheet: overrides.sqlWorksheet ?? createApiSqlWorksheetPort(apiClient),
+    localData:
+      overrides.localData ??
+      createApiLocalDataPort(overrides.apiClient ?? resolveLocalDataApiClient(apiClient)),
   };
 }
 

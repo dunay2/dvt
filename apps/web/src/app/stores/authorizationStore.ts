@@ -11,6 +11,9 @@ import { create } from 'zustand';
 export type UserPermissions = {
   canPlan: boolean;
   canRun: boolean;
+  canListRuns?: boolean;
+  canViewRun?: boolean;
+  canBrowseFiles?: boolean;
   canEditEdges: boolean;
   canPersistGraphDraft: boolean;
   canManagePlugins: boolean;
@@ -18,17 +21,22 @@ export type UserPermissions = {
   /** An unprojected legacy snapshot grants neither SQL capability. */
   canExecuteSql?: boolean;
   canViewSqlHistory?: boolean;
+  canRebindWarehouseSource?: boolean;
 };
 
 type AuthorizationState = {
   userPermissions: UserPermissions;
   principalId: string | null;
+  principalType: 'user' | 'service' | null;
   setUserPermissions: (userPermissions: UserPermissions, principalId?: string | null) => void;
 };
 
 export const DEFAULT_USER_PERMISSIONS: UserPermissions = {
   canPlan: false,
   canRun: false,
+  canListRuns: false,
+  canViewRun: false,
+  canBrowseFiles: false,
   canEditEdges: false,
   canPersistGraphDraft: false,
   canManagePlugins: false,
@@ -40,9 +48,11 @@ export const DEFAULT_USER_PERMISSIONS: UserPermissions = {
 export const useAuthorizationStore = create<AuthorizationState>()((set) => ({
   userPermissions: DEFAULT_USER_PERMISSIONS,
   principalId: null,
+  principalType: null,
   setUserPermissions: (userPermissions, principalId) =>
-    set((state) => ({
-      userPermissions,
-      principalId: principalId === undefined ? state.principalId : principalId,
-    })),
+    set(
+      principalId === undefined
+        ? { userPermissions }
+        : { userPermissions, principalId, principalType: null }
+    ),
 }));

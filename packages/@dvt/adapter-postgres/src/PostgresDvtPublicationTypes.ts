@@ -42,6 +42,7 @@ export interface PostgresDvtStableTablePublishResult {
   readonly targetSchema: string;
   readonly targetRelation: string;
   readonly rowsWritten: number;
+  readonly rowsInTarget: number;
   readonly publicationToken: string;
   readonly predecessorToken: string | null;
   readonly publicationOutcome: 'created' | 'replaced' | 'verified-existing';

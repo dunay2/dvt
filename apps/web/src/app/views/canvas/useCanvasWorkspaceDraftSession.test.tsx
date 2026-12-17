@@ -199,6 +199,7 @@ describe('useCanvasWorkspaceDraftSession', () => {
         markDraftSaving(current[1], sent);
         // Interrupt the queued save render, as a synchronous presentation update can.
         flushSync(() => rerender((value) => value + 1));
+        expect(current[0].savingWorkingSet).toBe(sent.workingSet);
         flushSync(() =>
           current[2]((session) => ({
             outcome: 'applied',

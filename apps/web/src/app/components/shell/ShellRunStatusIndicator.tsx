@@ -5,9 +5,11 @@
  */
 import { FileSearch, Play } from 'lucide-react';
 import { useState } from 'react';
+import { Link } from 'react-router';
 
 import { Button } from '../ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip';
+import { runResultsHref } from '../../views/runs/runDetailNavigation';
 import { topAppBarClasses } from './chrome';
 import type { ShellTopBarCopy } from './copy';
 import type { OperationalDrawerContribution } from './operationalDrawerContributionStore';
@@ -18,37 +20,25 @@ type ShellRunStatusIndicatorProps = Readonly<{
   copy: ShellTopBarCopy;
 }>;
 
-function resolveRunStatusLabel(
-  contribution: OperationalDrawerContribution,
+function resolveRunReadinessLabel(
+  { runs, preview }: OperationalDrawerContribution,
   copy: ShellTopBarCopy
 ): string {
-  if (contribution.runs.activeRunId != null) {
-    return copy.runningTemplate.replace('{runId}', contribution.runs.activeRunId);
+  if (runs.activeRunId != null) {
+    return copy.runningTemplate.replace('{runId}', runs.activeRunId);
   }
-
-  if (contribution.runs.status === 'ready') {
-    return copy.runReady;
-  }
-
-  if (contribution.preview.status === 'blocked') {
-    return copy.previewRequired;
-  }
-
-  return copy.runBlocked;
+  if (runs.canStartRun) return copy.runReady;
+  return preview.status === 'blocked' ? copy.previewRequired : copy.runBlocked;
 }
 
 export function ShellRunStatusIndicator({
   contribution,
   copy,
 }: ShellRunStatusIndicatorProps): JSX.Element | null {
-  const [helpOpen, setHelpOpen] = useState(false);
   if (contribution?.source !== 'canvas') {
     return null;
   }
-
-  const statusLabel = resolveRunStatusLabel(contribution, copy);
-  const runDisabled = contribution.runs.activeRunId != null || !contribution.runs.canStartRun;
-
+  const { observedRun } = contribution.runs;
   return (
     <>
       <Button
@@ -65,40 +55,88 @@ export function ShellRunStatusIndicator({
         <FileSearch aria-hidden="true" className={topAppBarClasses.menuTriggerIcon} />
         <span className={styles.runCommandLabel}>{contribution.copy.previewAction}</span>
       </Button>
-      <Tooltip open={helpOpen} onOpenChange={setHelpOpen}>
-        <TooltipTrigger asChild>
-          <div
-            data-slot="shell-run-status-indicator"
-            className={styles.runStatusControl}
-            role="group"
-            tabIndex={runDisabled ? 0 : undefined}
-            aria-label={copy.canvasRunStatusTemplate.replace('{status}', statusLabel)}
-            onClick={(event) => {
-              if (!runDisabled) return;
-              // A tap has no hover; prevent Radix's click dismissal only for blocked Run help.
-              event.preventDefault();
-              setHelpOpen(true);
-            }}
-          >
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              data-slot="shell-run-command"
-              className={topAppBarClasses.menuButton}
-              disabled={runDisabled}
-              onClick={contribution.runs.onStartRun}
-              aria-label={copy.runCommand}
-            >
-              <Play aria-hidden="true" className={topAppBarClasses.menuTriggerIcon} />
-              <span className={styles.runCommandLabel}>{copy.runCommand}</span>
-            </Button>
-          </div>
-        </TooltipTrigger>
-        <TooltipContent side="bottom" sideOffset={6} className={styles.runStatusTooltip}>
-          {statusLabel}
-        </TooltipContent>
-      </Tooltip>
+      <ShellRunCommand contribution={contribution} copy={copy} />
+      {observedRun?.status === 'completed' && (
+        <Button variant="ghost" size="sm" className={topAppBarClasses.menuButton} asChild>
+          <Link to={runResultsHref(observedRun.runId)} data-slot="shell-run-result">
+            {copy.viewRunResult}
+          </Link>
+        </Button>
+      )}
     </>
   );
+}
+
+function ShellRunCommand({
+  contribution,
+  copy,
+}: Readonly<{ contribution: OperationalDrawerContribution; copy: ShellTopBarCopy }>): JSX.Element {
+  const [helpOpen, setHelpOpen] = useState(false);
+  const { activeRunId, canStartRun } = contribution.runs;
+  const runDisabled = activeRunId != null || !canStartRun;
+  const statusLabel = resolveRunCommandHelp(contribution, copy);
+  return (
+    <Tooltip open={helpOpen} onOpenChange={setHelpOpen}>
+      <TooltipTrigger asChild>
+        <div
+          data-slot="shell-run-status-indicator"
+          className={styles.runStatusControl}
+          role="group"
+          tabIndex={runDisabled ? 0 : undefined}
+          aria-label={copy.canvasRunStatusTemplate.replace('{status}', statusLabel)}
+          onClick={(event) => {
+            if (!runDisabled) return;
+            // A tap has no hover; prevent Radix's click dismissal only for blocked Run help.
+            event.preventDefault();
+            setHelpOpen(true);
+          }}
+        >
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            data-slot="shell-run-command"
+            className={topAppBarClasses.menuButton}
+            disabled={runDisabled}
+            onClick={contribution.runs.onStartRun}
+            aria-label={copy.runCommand}
+          >
+            <Play aria-hidden="true" className={topAppBarClasses.menuTriggerIcon} />
+            <span className={styles.runCommandLabel}>{copy.runCommand}</span>
+          </Button>
+        </div>
+      </TooltipTrigger>
+      <TooltipContent side="bottom" sideOffset={6} className={styles.runStatusTooltip}>
+        {statusLabel}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
+function resolveRunCommandHelp(
+  contribution: OperationalDrawerContribution,
+  copy: ShellTopBarCopy
+): string {
+  const { activeRunId, observedRun, canStartRun } = contribution.runs;
+  const readiness = resolveRunReadinessLabel(contribution, copy);
+  if (activeRunId != null) return readiness;
+  const previousStatus = resolvePreviousRunLabel(observedRun, copy);
+  if (previousStatus == null) return readiness;
+  return canStartRun ? previousStatus : `${previousStatus}. ${readiness}`;
+}
+
+function resolvePreviousRunLabel(
+  run: OperationalDrawerContribution['runs']['observedRun'],
+  copy: ShellTopBarCopy
+): string | undefined {
+  switch (run?.status) {
+    case 'completed':
+      return copy.completedRunTemplate.replace('{runId}', run.runId);
+    case 'failed':
+      return copy.failedRunTemplate.replace('{runId}', run.runId);
+    case 'cancelled':
+      return copy.cancelledRunTemplate.replace('{runId}', run.runId);
+    default:
+      return undefined;
+  }
 }

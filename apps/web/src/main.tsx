@@ -3,11 +3,18 @@
  * Reason: HTML owns cascade registration; global overrides remain after App
  * so vendor styling keeps its existing priority.
  */
-import { createRoot } from 'react-dom/client';
-
-import App from './app/App.tsx';
-import { startBootstrapScreen } from './app/bootstrap/appBootstrapScreen.ts';
-import './styles/index.css';
+import {
+  setBootstrapStepStatus,
+  startBootstrapScreen,
+} from './app/bootstrap/appBootstrapScreen.ts';
 
 startBootstrapScreen();
-createRoot(document.getElementById('root')!).render(<App />);
+void import('./mountRaven.tsx')
+  .then(({ mountRaven }) => mountRaven())
+  .catch((error: unknown) => {
+    setBootstrapStepStatus({
+      step: 'hydrate',
+      status: 'error',
+      ...(error instanceof Error ? { detail: error.message } : {}),
+    });
+  });

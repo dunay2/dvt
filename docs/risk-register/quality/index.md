@@ -197,6 +197,7 @@ Risk records related to validation coverage, CI quality, and regression detectio
 - [Start-run boundary and runtime composition can drift across contracts and API consumers](r-20260321-planner-validation-lifecycle-semantics.md#risk-r-20260422-start-run-boundary-adoption-drift)
 - [Start-run phase decomposition could diverge from existing protocol semantics](R-20260512-WE-HX-3-START-RUN-DECOMPOSITION.yaml)
 - [start-run providerRef compensation proof could regress to boolean-only coverage](R-20260514-EA-20260429-07-START-RUN-PROVIDER-REF.yaml)
+- [StartRun receipt replay requires an upgraded API](r-20261212-start-run-replay-deployment.md)
 - [StartRun trace context advertises an unreachable local adapter](r-20260326-engine-run-maintenance-01.md#risk-r-20260409-trace-context-adapter-type-drift)
 - [State-store extraction guidance can drift from the eventual independent outbox worker implementation](r-20260311-g5-4-operability-and-fencing-residuals.md#risk-r-20260308-g5-outbox-worker-01)
 - [Status-head contract cutover across adapter engine API web surfaces](r-20260329-mvp-backend-scope-drift-01.md#risk-r-20260407-status-head-contract-cutover)

@@ -18,7 +18,9 @@ export type SqlWorksheetToolbarProps = Readonly<{
   onLimitChange: (limit: number) => void;
   onRun: () => void;
   explorerOpen?: boolean;
+  explorerToggleId?: string;
   onToggleExplorer?: () => void;
+  connectionAction?: ReactNode;
   actions?: ReactNode;
 }>;
 
@@ -74,6 +76,7 @@ export function SqlWorksheetToolbar(props: SqlWorksheetToolbarProps): JSX.Elemen
     onLimitChange,
     onRun,
     explorerOpen,
+    explorerToggleId,
     onToggleExplorer,
     actions,
   } = props;
@@ -92,7 +95,7 @@ export function SqlWorksheetToolbar(props: SqlWorksheetToolbarProps): JSX.Elemen
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
-                id="sql-worksheet-explorer-toggle"
+                id={explorerToggleId ?? 'sql-worksheet-explorer-toggle'}
                 className={styles.iconControl}
                 variant="ghost"
                 size="sm"
@@ -107,6 +110,7 @@ export function SqlWorksheetToolbar(props: SqlWorksheetToolbarProps): JSX.Elemen
           </Tooltip>
         )}
         <SqlWorksheetConnectionPicker {...props} needsConnection={needsConnection} />
+        {props.connectionAction}
         <label className={styles.toolbarField}>
           <span>{copy.rows}</span>
           <input

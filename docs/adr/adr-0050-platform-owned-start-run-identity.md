@@ -102,6 +102,9 @@ This ADR makes no claim that repeated `POST /runs/start` calls create the same
 run. Without an explicit idempotency contract, each admitted request receives a
 new platform-owned `runId`.
 
+[ADR-0072](ADR-0072-start-run-request-replay.md) specifies that explicit
+request-identity contract for keyed StartRun replays.
+
 ## Architecture
 
 ### Previous flow

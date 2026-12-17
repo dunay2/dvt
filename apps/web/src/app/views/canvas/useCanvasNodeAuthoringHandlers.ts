@@ -47,6 +47,7 @@ export function useCanvasNodeAuthoringHandlers(
     },
     effects: {
       setNodes: effects.setNodes,
+      setEdges: effects.setEdges,
       setDraftSession: effects.setDraftSession,
       setSelectedNodes: effects.setSelectedNodes,
       setInspectorNode: effects.setInspectorNode,
@@ -57,7 +58,10 @@ export function useCanvasNodeAuthoringHandlers(
       allowsCanonicalNode: policy.allowsCanonicalNode,
     },
   };
-  const nodeCreationHandlers = useCanvasAuthoringNodeCreationHandlers(nodeCreationContracts);
+  const nodeCreationHandlers = useCanvasAuthoringNodeCreationHandlers(
+    nodeCreationContracts,
+    runDraftSessionCommand
+  );
   const nodeDuplicateContracts: CanvasNodeDuplicateContracts = {
     state: {
       canonicalNodesById: state.canonicalNodesById,

@@ -22,6 +22,7 @@ import type {
 
 import { childInputs } from './canvasRelationalTraversal';
 import {
+  createFilterPresentation,
   physicalReadPresentation,
   operator,
   sortFetchSummary,
@@ -106,6 +107,7 @@ export function buildCanvasRelationalTreeRelation(
     );
   }
   const nodes = new Map<string, CanvasRelationalTreeNode>();
+  const filterPresentation = createFilterPresentation(index, plan);
   for (const entry of entries) {
     const id = entry.binding.relationId;
     const rel = entry.relation;
@@ -132,6 +134,7 @@ export function buildCanvasRelationalTreeRelation(
       displayName: sortFetchSummary(rel, index) ?? entry.binding.displayName ?? null,
       sourceRef: entry.binding.sourceRef ?? null,
       ...physicalReadPresentation(entry),
+      ...filterPresentation(entry, validity),
       output: { fields: fields.filter((field) => !unavailable.has(field.fieldId)) },
       unavailableFields: fields.filter((field) => unavailable.has(field.fieldId)),
       rowUnavailable: validity?.rowUnavailable ?? false,

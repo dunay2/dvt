@@ -48,7 +48,7 @@ function assertNarrowCanvasEntryAndReadiness(): void {
 }
 
 function assertNarrowComponentCatalog(): void {
-  openCanvasContextMenuAt(260, 260);
+  openCanvasContextMenuAt(110, 260);
   cy.get('[data-menu-action="open-add-node-catalog"]').click();
   cy.get('[data-slot="canvas-context-menu"]').should('not.exist');
   cy.get('[data-slot="canvas-context-menu-add-catalog-layout"]')
@@ -87,7 +87,7 @@ function assertNarrowComponentCatalog(): void {
 }
 
 function assertNarrowScopeSelectorAfterCreation(): void {
-  openCanvasContextMenuAt(260, 260);
+  openCanvasContextMenuAt(110, 260);
   cy.get('[data-menu-action="open-add-node-catalog"]').click();
   cy.get('[role="dialog"] input[type="search"]').type('modelo');
   cy.get('[data-slot="canvas-context-menu-add-catalog-item"]')
@@ -151,12 +151,15 @@ function assertNarrowCodeZoomGeometry(): void {
       .and(($control) => {
         expect($control[0]!.closest('[inert], [hidden], [aria-hidden="true"]')).to.equal(null);
       });
+    cy.get('[data-slot="shell-more-navigation"]').click();
     cy.get('[data-slot="left-navigation-link"][href="/admin"]')
       .scrollIntoView()
       .focus()
       .should('be.focused')
       .and('have.attr', 'aria-label', 'Administración');
-    cy.get('[role="tooltip"]').should('contain.text', 'Administración');
+    cy.get('[data-slot="shell-more-destinations"]').should('contain.text', 'Administración');
+    pressNativeKey('Escape');
+    cy.get('[data-slot="shell-more-navigation"]').should('be.focused');
     cy.get('[data-slot="shell-about-command"]').should('be.visible');
   }
 }
@@ -195,7 +198,7 @@ function assertNarrowOperationalDrawerControls(): void {
 }
 
 function assertNarrowCanvasPropertiesCancel(): void {
-  openCanvasContextMenuAt(260, 260);
+  openCanvasContextMenuAt(110, 260);
   cy.get('[data-menu-action="open-canvas-settings"]').click();
   cy.get('[data-slot="canvas-settings-dialog"]')
     .should('be.visible')
@@ -214,7 +217,7 @@ function assertNarrowCanvasPropertiesCancel(): void {
 }
 
 function assertNarrowCanvasPropertiesApply(): void {
-  openCanvasContextMenuAt(260, 260);
+  openCanvasContextMenuAt(110, 260);
   cy.get('[data-menu-action="open-canvas-settings"]').click();
   cy.get('[data-slot="canvas-properties-impact"]').should('have.attr', 'data-state', 'unchecked');
   cy.get('[data-slot="canvas-properties-background-input"]')
@@ -253,7 +256,7 @@ function assertNarrowImportAndLanguageControls(): void {
 }
 
 function assertNarrowPropertiesKeyboardAndValidation(): void {
-  openCanvasContextMenuAt(260, 260);
+  openCanvasContextMenuAt(110, 260);
   cy.get('[data-slot="canvas-context-menu"]')
     .should('contain.text', 'Add...')
     .and('contain.text', 'Canvas properties');
@@ -291,7 +294,7 @@ function assertNarrowPropertiesKeyboardAndValidation(): void {
 }
 
 function assertPropertiesAtAccessibleViewportScales(): void {
-  openCanvasContextMenuAt(260, 260);
+  openCanvasContextMenuAt(110, 260);
   cy.get('[data-menu-action="open-canvas-settings"]').click();
 
   clearBrowserEmulation();
@@ -311,7 +314,7 @@ function assertPropertiesAtAccessibleViewportScales(): void {
 }
 
 function assertEnglishCatalogAtMaximumZoom(): void {
-  openCanvasContextMenuAt(260, 260);
+  openCanvasContextMenuAt(110, 260);
   cy.get('[data-menu-action="open-add-node-catalog"]').click();
   cy.get('[role="dialog"]')
     .should('contain.text', 'Add component')

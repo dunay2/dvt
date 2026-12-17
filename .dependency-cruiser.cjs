@@ -76,6 +76,8 @@ module.exports = {
       from: { path: '^apps/' },
       to: {
         path: '^packages/@dvt/[^/]+/src/(?!index\\.ts$|runtime\\.ts$|testing\\.ts$|contracts/planner/)',
+        // ADR-0064 publishes ./substrait as a bounded entry; TypeScript resolves it to source.
+        pathNot: '^packages/@dvt/contracts/src/substrait\\.ts$',
       },
     },
     {

@@ -1,5 +1,8 @@
 /** Owned concern: prove route workbench slots render correctly in browser UX flows. */
-import { stubCanvasDraftRead } from '../../support/canvasDraftAuthoring';
+import {
+  stubCanvasDraftRead,
+  stubStatefulCanvasDraftAuthoring,
+} from '../../support/canvasDraftAuthoring';
 import {
   getE2eApiCalls,
   getLastE2eApiCall,
@@ -9,6 +12,8 @@ import {
   waitForE2eApiCall,
 } from '../../support/e2eApiStub';
 import { pressNativeKey } from '../../support/nativeKeyboard';
+import { assertMixedDocumentTabs } from '../../support/shellWorkbench/documentTabs';
+import { assertModelPanels } from '../../support/shellWorkbench/modelPanels';
 import {
   E2E_PROJECT_WORKSPACE,
   type ShellBootstrapApiOptions,
@@ -112,10 +117,40 @@ function assertPrimaryRouteWorkbench(): void {
   cy.get('[data-slot="route-workbench-primary-surface"]').should('be.visible');
 }
 
+function visitModelProject(): void {
+  stubRouteWorkbenchBootstrapApis({
+    scopes: [
+      'workspace:graph-draft:view',
+      'workspace:graph-draft:save',
+      'workspace:sql:execute',
+      'plan:preview',
+      'run:start',
+    ],
+  });
+  stubStatefulCanvasDraftAuthoring({ canvasKind: 'transformation', substraitInnerJoin: true });
+  visitLocalizedRoute('/canvas', 'es');
+}
+
 describe('Route workbench semantic slots', () => {
   beforeEach(() => {
     cy.viewport(1400, 900);
   });
+
+  it('keeps the Model and SQL reachable when the shared header shrinks', () => {
+    visitModelProject();
+    assertMixedDocumentTabs();
+  });
+
+  for (const [width, height] of [
+    [1366, 768],
+    [1920, 1080],
+  ] as const) {
+    it(`returns panel space to the Model at ${width} × ${height}`, () => {
+      cy.viewport(width, height);
+      visitModelProject();
+      assertModelPanels();
+    });
+  }
 
   it('renders Plugins and Admin through the no-legacy primary route slot', () => {
     stubRouteWorkbenchBootstrapApis();
@@ -142,6 +177,7 @@ describe('Route workbench semantic slots', () => {
       .should('have.length', 1)
       .and('have.attr', 'data-plugin-id', 'unbound');
 
+    cy.get('[data-slot="shell-more-navigation"]').click();
     cy.get('[data-slot="left-navigation-link"][href="/admin"]').click();
     cy.location('pathname').should('equal', '/admin');
 
@@ -301,10 +337,15 @@ describe('Admin workbench navigation', () => {
     const directory = '[data-slot="route-workbench-primary-surface"] nav';
     cy.get('[data-slot="app-shell-frame"]').as('frame', { type: 'static' });
     cy.get('[data-slot="left-navigation-rail"]').as('rail', { type: 'static' });
+    cy.get('[data-slot="shell-more-navigation"]').click();
     cy.get(shield).focus();
     pressNativeKey('Enter');
     cy.location('pathname').should('eq', '/admin');
+    cy.get('[data-slot="shell-more-navigation"]')
+      .should('have.attr', 'data-active', 'true')
+      .click();
     cy.get(shield).should('have.attr', 'aria-current', 'page');
+    pressNativeKey('Escape');
     cy.get('[role="menu"], [data-slot="admin-section"]').should('not.exist');
     cy.get(directory).find('a').should('have.length', 4);
     cy.get('[data-slot="shell-top-bar"] h1').should('have.text', 'Administración');
@@ -333,6 +374,7 @@ describe('Admin workbench navigation', () => {
     cy.viewport(640, 768);
     cy.get(directory).contains('a', 'Permisos').click();
     cy.get('[data-slot="admin-section"]').should('have.attr', 'data-section', 'permissions');
+    cy.get('[data-slot="shell-more-navigation"]').click();
     cy.get(shield).click();
     cy.get(directory).should('be.visible');
     cy.document().its('documentElement.scrollWidth').should('be.at.most', 640);

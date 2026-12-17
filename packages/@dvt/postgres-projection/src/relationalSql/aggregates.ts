@@ -1,67 +1,77 @@
 /** Lower admitted AggregateFunction messages without widening PostgreSQL result types. */
-import type {
-  AggregateFunction,
-  AggregateRel_Measure,
+import {
+  AggregateFunction_AggregationInvocation,
+  type AggregateFunction,
+  type AggregateRel_Measure,
 } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
-import type { Type } from '@buf/substrait_substrait.bufbuild_es/substrait/type_pb.js';
 
 import { pgCountRows, pgFunction, pgString, type PostgresAstNode } from '../postgresAst.js';
 import { isDecimalSumOperand } from '../postgresDecimal.js';
-import { countProfile } from '../substrait-profile/count.js';
+import { countProfile, countValuesProfile } from '../substrait-profile/count.js';
 import { decimalSumProfile } from '../substrait-profile/decimalSum.js';
 import { inspectFunctionProfile } from '../substrait-profile/functions.js';
 import type { FunctionProfile } from '../substrait-profile/invocation.js';
-import { sumProfiles } from '../substrait-profile/sum.js';
+import { sumOverload, sumProfiles } from '../substrait-profile/sum.js';
 
-import { expressionSql } from './expressions.js';
+import { expressionSql, predicateSql } from './expressions.js';
 import { unsupported, type ExpressionScope } from './scope.js';
 
 export function aggregateSql(
   measure: AggregateRel_Measure,
   scope: ExpressionScope
 ): PostgresAstNode {
-  if (measure.filter != null)
-    return unsupported('Filtered aggregates are outside the admitted profile.');
   const fn = measure.measure ?? unsupported('An aggregate measure is required.');
   const profile = inspectFunctionProfile(scope.plan, fn);
   if (!profile.ok) return unsupported('Aggregate function is outside the admitted profile.');
-  if (profile.value === countProfile) return pgCountRows();
-  return lowerSum(fn, profile.value, scope);
+  const filter = measure.filter == null ? undefined : predicateSql(measure.filter, scope);
+  if (profile.value === countProfile) return withAggregateModifiers(pgCountRows(), filter);
+  return lowerValueAggregate(fn, profile.value, scope, filter);
 }
 
-function lowerSum(
+function withAggregateModifiers(
+  call: PostgresAstNode,
+  filter: PostgresAstNode | undefined,
+  distinct = false
+): PostgresAstNode {
+  const modifiers = {
+    ...(filter == null ? {} : { agg_filter: filter }),
+    ...(distinct ? { agg_distinct: true } : {}),
+  };
+  return { FuncCall: { ...(call['FuncCall'] as PostgresAstNode), ...modifiers } };
+}
+
+function lowerValueAggregate(
   fn: AggregateFunction,
   profile: FunctionProfile,
-  scope: ExpressionScope
+  scope: ExpressionScope,
+  filter: PostgresAstNode | undefined
 ): PostgresAstNode {
   const argument = fn.arguments[0]?.argType;
   if (argument?.case !== 'value') return unsupported('Aggregate has no target operand.');
   const value = expressionSql(argument.value, scope);
+  if (profile === countValuesProfile) {
+    const distinct = fn.invocation === AggregateFunction_AggregationInvocation.DISTINCT;
+    return withAggregateModifiers(pgFunction('count', value.ast), filter, distinct);
+  }
+  return lowerSum(value, profile, filter);
+}
+
+function lowerSum(
+  value: ReturnType<typeof expressionSql>,
+  profile: FunctionProfile,
+  filter: PostgresAstNode | undefined
+): PostgresAstNode {
+  const sum = withAggregateModifiers(pgFunction('sum', value.ast), filter);
   if (profile === decimalSumProfile) {
     if (!isDecimalSumOperand(value.type))
       return unsupported('Decimal SUM operand is outside the admitted range.');
-    return pgFunction('sum', value.ast);
+    return sum;
   }
   if (!sumProfiles.includes(profile)) return unsupported('Aggregate has no target binding.');
-  return numericSumSql(value, fn.outputType);
-}
-
-function numericSumSql(
-  value: Readonly<{ ast: PostgresAstNode; type: Type }>,
-  result: Type | undefined
-): PostgresAstNode {
-  assertNumericSumTypes(value.type, result);
-  const sum = pgFunction('sum', value.ast);
+  if (sumOverload(value.type)?.signature !== profile.identity.name)
+    return unsupported('SUM operand and declared signature differ.');
   // PostgreSQL SUM(bigint) returns numeric; Substrait sum:i64 requires checked i64.
   return value.type.kind.case === 'i64'
     ? { TypeCast: { arg: sum, typeName: { names: [pgString('bigint')], typemod: -1 } } }
     : sum;
-}
-
-function assertNumericSumTypes(operand: Type, result: Type | undefined): void {
-  const kind = operand.kind;
-  if (kind.case !== 'i64' && kind.case !== 'fp64')
-    return unsupported('SUM requires a numeric operand.');
-  const checks = [kind.case === result?.kind.case, kind.value.typeVariationReference === 0];
-  if (!checks.every(Boolean)) return unsupported('SUM operand and result types differ.');
 }

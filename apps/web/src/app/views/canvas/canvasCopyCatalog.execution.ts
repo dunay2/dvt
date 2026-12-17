@@ -89,8 +89,8 @@ export const canvasViewExecutionCopyByKey = {
   planPreviewRetriesLabel: 'Retries',
   planPreviewConcurrencyLabel: 'Concurrency',
   planPreviewWarehouseLabel: 'Warehouse',
-  planPreviewExportJsonAction: 'Export JSON',
   planPreviewStartRunAction: 'Start Run',
+  planPreviewRecoverRunAction: 'Recover Run',
   planPreviewSelectionRejectedTitle: 'Could not create the execution preview',
   planPreviewAffectedModelLabel: 'Affected model',
   planPreviewReviewMaterialization: 'Review materialization',
@@ -122,6 +122,8 @@ export const canvasViewExecutionCopyByKey = {
     'The selected execution scope includes only part of the graph.',
   runStartedMessage: 'Run started',
   runStartingMessage: 'Starting run…',
+  runReceiptUnavailableMessage:
+    'The run receipt did not arrive. Recover this request to find its execution.',
   planStatusRunAuthorizationDeniedMessage:
     'You do not have permission to execute in this workspace.',
   planStatusDraftSavingMessage: 'Waiting for changes to finish saving before execution.',
@@ -140,9 +142,9 @@ export const canvasViewExecutionCopyByKey = {
     '{transformName} has {connectedInputCount} connected inputs that no longer match its saved semantics. Define the new composition to replace it.',
   operationalDrawerProblemsAriaLabel: 'Canvas problems',
   operationalDrawerNoProblemsMessage: 'No current Canvas problems.',
-  operationalDrawerPreviewAction: 'Create Execution Preview',
+  operationalDrawerPreviewAction: 'Prepare execution preview',
   operationalDrawerDataAriaLabel: 'Source data sample',
-  operationalDrawerDataIdleMessage: 'Use Preview on a card to inspect its data.',
+  operationalDrawerDataIdleMessage: 'Use View sample on a card to inspect its data.',
   operationalDrawerDataLoadingTemplate: 'Loading a data sample from {nodeName}…',
   operationalDrawerDataEmptyTemplate: '{nodeName} returned no rows.',
   operationalDrawerDataConnectionNotFoundTemplate:

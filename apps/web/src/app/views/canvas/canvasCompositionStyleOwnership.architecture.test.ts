@@ -14,6 +14,7 @@ import { assertComponentStyleOwnership } from '../../../testing/componentStyleOw
 describe('Canvas composition stylesheet ownership', () => {
   it.each([
     '../../plugins/graph/GraphNodeColumnPiece',
+    '../../components/canvas/CanvasNodeContextMenuView',
     'CanvasRelationalTreeJoinEditor',
     'CanvasRelationalTreeWorkbench',
     'CanvasShell',

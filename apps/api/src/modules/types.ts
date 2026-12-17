@@ -38,6 +38,7 @@ import type { ListProjectsUseCase } from '../application/services/listProjectsUs
 import type { ListWorkspacePluginsUseCase } from '../application/services/listWorkspacePluginsUseCase.js';
 import type { ProjectGitHubConfiguration } from '../application/services/ProjectGitHubConfiguration.js';
 import type { SaveWorkspaceGraphDraftUseCase } from '../application/services/saveWorkspaceGraphDraftUseCase.js';
+import type { StartRunRequestBinding } from '../application/services/startRunRequestBinding.js';
 import type { StoredPlanExecutabilityValidator } from '../application/services/StoredPlanExecutabilityValidator.js';
 import type { UpdateProjectDescriptionUseCase } from '../application/services/updateProjectDescriptionUseCase.js';
 
@@ -49,6 +50,7 @@ import type { StateStoreRoleBindings } from './stateStoreRoles.js';
 export interface ProtectedRuntimeModule {
   localData?: LocalDataCaptureRuntime;
   startRunUseCase: IStartRunUseCase;
+  startRunRequestBinding?: StartRunRequestBinding;
   startRunTelemetry: IStartRunLatencyTelemetry;
   authenticator: IAuthenticator;
   authorizer: AuthorizeCommandScopeService;

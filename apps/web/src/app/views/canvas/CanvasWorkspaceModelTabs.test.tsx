@@ -9,6 +9,34 @@ import { CanvasWorkspaceModelTabs } from './CanvasWorkspaceModelTabs';
 describe('CanvasWorkspaceModelTabs', () => {
   const ui = createShellTopBarHarness();
 
+  it('keeps the Canvas tab mounted without selecting it during Model admission', async () => {
+    const view = (modelEntryPending: boolean): JSX.Element => (
+      <CanvasWorkspaceModelTabs canvasTitle="Sales" documentNavigation={{ modelEntryPending }} />
+    );
+    await act(async () => ui.root.render(view(true)));
+    const canvas = within(ui.container).getByRole('tab', { name: 'Sales' });
+    expect(canvas.getAttribute('aria-selected')).toBe('false');
+    await act(async () => ui.root.render(view(false)));
+    expect(canvas.getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('only offers the full name when a document label overflows', async () => {
+    await act(async () => ui.root.render(<CanvasWorkspaceModelTabs canvasTitle="Sales" />));
+    const tab = within(ui.container).getByRole('tab', { name: 'Sales' });
+    const label = within(tab).getByText('Sales');
+    Object.defineProperty(label, 'scrollWidth', { value: 70 });
+    let width = 70;
+    Object.defineProperty(label, 'clientWidth', { get: () => width });
+    fireEvent.pointerOver(tab);
+    expect(tab.hasAttribute('title')).toBe(false);
+    width = 40;
+    fireEvent.pointerOver(tab);
+    expect(tab.title).toBe('Sales');
+    width = 95;
+    fireEvent.pointerOver(tab);
+    expect(tab.hasAttribute('title')).toBe(false);
+  });
+
   it('keeps Model close tabbable outside the tablist and delegates to its existing owner', async () => {
     const closeModel = vi.fn();
     const closeCode = vi.fn();

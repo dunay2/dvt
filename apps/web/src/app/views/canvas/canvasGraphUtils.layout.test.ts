@@ -13,7 +13,56 @@ function graph(): { nodes: Node[]; edges: Edge[] } {
   };
 }
 
+type MeasuredCard = Node & { measured: { width: number; height: number } };
+
+function measuredCards(): { nodes: MeasuredCard[]; edges: Edge[] } {
+  const links = [
+    ['source-a', 'model-a'],
+    ['source-b', 'model-a'],
+    ['source-c', 'model-b'],
+    ['model-a', 'model-c'],
+    ['model-b', 'model-c'],
+    ['model-c', 'model-d'],
+  ] as const;
+  const ids = new Set(links.flat());
+  const nodes = [...ids].map((id, index) => ({
+    id,
+    position: { x: 0, y: 0 },
+    data: {},
+    measured: { width: 360 + index * 7, height: 255 + index * 14 },
+  }));
+  const edges = links.map(([source, target]) => ({ id: `${source}-${target}`, source, target }));
+  return { nodes, edges };
+}
+
+function intersects(a: MeasuredCard, b: MeasuredCard): boolean {
+  return (
+    a.position.x < b.position.x + b.measured.width &&
+    a.position.x + a.measured.width > b.position.x &&
+    a.position.y < b.position.y + b.measured.height &&
+    a.position.y + a.measured.height > b.position.y
+  );
+}
+
 describe('getLayoutedElements', () => {
+  it('separates three expanded sources and four models using their measured card bounds', () => {
+    const { nodes, edges } = measuredCards();
+    const layout = getLayoutedElements(nodes, edges, { gridSize: 20, snapToGrid: true });
+    const byId = new Map(layout.nodes.map((node) => [node.id, node]));
+
+    layout.nodes.forEach((card, index) => {
+      for (const neighbor of layout.nodes.slice(index + 1)) {
+        expect(intersects(card, neighbor), `${card.id} / ${neighbor.id}`).toBe(false);
+      }
+    });
+    for (const edge of layout.edges) {
+      const source = byId.get(edge.source)!;
+      expect(source.position.x + source.measured.width).toBeLessThan(
+        byId.get(edge.target)!.position.x
+      );
+    }
+  });
+
   it('preserves the existing Canvas defaults', () => {
     const { nodes, edges } = graph();
     const layout = getLayoutedElements(nodes, edges);

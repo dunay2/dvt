@@ -5,7 +5,8 @@
  * @consequence No query, clipboard or table-state policy is owned by markup.
  * @version 1.0.0
  */
-import { Info } from 'lucide-react';
+import { Button } from '../ui/button';
+import { Info, X } from 'lucide-react';
 import type { CSSProperties, KeyboardEvent, ReactNode } from 'react';
 import { OperationalDrawerDataToolbar } from './OperationalDrawerDataToolbar';
 import { OperationalDrawerDataColumnHeader } from './OperationalDrawerDataColumnHeader';
@@ -177,6 +178,23 @@ export function OperationalDrawerDataTableTemplate({
       <OperationalDrawerDataToolbar model={model} copy={copy}>
         {toolbarActions}
       </OperationalDrawerDataToolbar>
+      {model.filters.length > 0 && (
+        <div className={styles.sampleHeading}>
+          {model.filters.map((filter) => (
+            <Button
+              type="button"
+              key={filter.id}
+              size="sm"
+              variant="outline"
+              aria-label={`${copy.removeFilter} ${filter.id} · ${filter.value}`}
+              onClick={filter.remove}
+            >
+              {filter.id} · {filter.value}
+              <X aria-hidden="true" />
+            </Button>
+          ))}
+        </div>
+      )}
       <OperationalDrawerDataRows model={model} copy={copy} />
       <footer className={styles.footer}>
         <span role="status">{selection.feedback == null ? '' : copy[selection.feedback]}</span>

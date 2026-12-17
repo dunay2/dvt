@@ -35,6 +35,7 @@ function PlanPreviewExecutionTarget({
   messages,
 }: Readonly<{ plan: PlanViewModel; messages: PlanPreviewModalMessages }>) {
   const target = projectPlanExecutionTarget(plan, messages);
+  const sinkTables = plan.preview?.summary?.sinkTables.join(', ');
   return (
     <PlanPreviewSection
       title={messages.planPreviewExecutionTargetTitle}
@@ -50,6 +51,11 @@ function PlanPreviewExecutionTarget({
         <PlanPreviewField label={messages.planPreviewTargetLabel}>
           <Badge variant="secondary">{target.target}</Badge>
         </PlanPreviewField>
+        {sinkTables && (
+          <PlanPreviewField label={messages.planPreviewSinkTablesLabel}>
+            {sinkTables}
+          </PlanPreviewField>
+        )}
         {target.details ? (
           <>
             <PlanPreviewField label={messages.planPreviewConnectionLabel}>
@@ -109,11 +115,20 @@ function projectPlanExecutionTarget(plan: PlanViewModel, messages: PlanPreviewMo
   }
   return {
     executor: summary?.executor ?? messages.planPreviewNotReportedValue,
-    adapter:
-      plan.adapter && plan.adapter !== 'unknown' ? plan.adapter : messages.planPreviewUnknownValue,
+    adapter: resolvePlanPreviewAdapter(plan.adapter, summary?.executor, messages),
     target: plan.target,
     details: null,
   };
+}
+
+function resolvePlanPreviewAdapter(
+  adapter: string,
+  executor: string | undefined,
+  messages: PlanPreviewModalMessages
+): string {
+  return adapter && adapter !== 'unknown'
+    ? adapter
+    : (executor ?? messages.planPreviewUnknownValue);
 }
 
 function buildPlanPreviewIdentityFields(plan: PlanViewModel, messages: PlanPreviewModalMessages) {
@@ -158,10 +173,6 @@ function buildPlanPreviewSummaryFields(
     {
       label: messages.planPreviewSourceTablesLabel,
       value: summary.sourceTables.join(', ') || messages.planPreviewUnavailableValue,
-    },
-    {
-      label: messages.planPreviewSinkTablesLabel,
-      value: summary.sinkTables.join(', ') || messages.planPreviewUnavailableValue,
     },
   ];
 }

@@ -2,7 +2,7 @@
 title: Independent SQL worksheet execution and history
 status: Active
 owner: API / SQL Worksheet
-last_reviewed: 2026-11-25
+last_reviewed: 2026-12-12
 ---
 
 # Independent SQL worksheet execution and history
@@ -31,11 +31,24 @@ editor buffer. A rejected or unacknowledged save keeps the confirmation flow.
 The Canvas operational drawer presents SQL, History and Metrics alongside the
 route's existing data tabs. Executing a query keeps SQL selected and shows the
 rows or error below its editor, using the shared workspace SQL port and data
-grid. The console owns its draft and transient results for the active workspace
-scope while the Canvas is mounted. Changing drawer tabs keeps the opened editor
-mounted. Restoring SQL from History or Metrics returns to the console. The
-independent `/sql` laboratory owns its own draft and provides the explorer,
-files and explicit Model conversion actions.
+grid. The browser tab retains separate SQL drafts for the console and the
+independent `/sql` laboratory in the authorized workspace. Changing routes
+preserves the drafts, and changing the signed-in principal clears them.
+Execution results remain transient. Opening a console draft in the laboratory
+asks before replacing a different worksheet query. Restoring SQL from History
+or Metrics returns to the console. The laboratory provides the explorer,
+files and explicit Model conversion actions. Both SQL editors open the shared
+connection controls in place. A confirmed PostgreSQL connection is selected in
+the originating editor while the document and its draft remain open.
+
+The laboratory shares its central area between Editor SQL, History and Metrics.
+Rows stay beneath the editor that produced them. History and Metrics can open an
+authorized recorded execution as an independent editor tab through
+`GetWorkspaceSqlExecution`. Reopening its tab retains its edits. The original
+editor remains mounted, retaining text, selection, connection, and results.
+The recovered editor and its transient results belong to the current worksheet
+visit and use the same explicit execution action. An unavailable receipt can
+be retried in its own tab.
 
 Dragging a published Canvas or dbt model from the Canvas Explorer into the
 lower SQL editor transfers its identity and workspace scope. The existing
@@ -96,19 +109,43 @@ maximum 1000; reading one additional row establishes truncation. Array-mode rows
 preserve duplicate output column names by position. Display serialization reuses
 the existing PostgreSQL cell and type projection.
 
+The adapter admits one snapshot of SQL text and row count together. The
+contract decoder supplies both values to the parser and the execution
+transaction. After admission the adapter must never read either property
+from the caller again, including after an asynchronous credential lookup.
+The SQL is a complete operator-authored statement. Do not interpolate it
+into an application query or rewrite its positions or original comments.
+
 The worksheet accepts SQL text without a prepared-statement parameter map. Its
 adapter rejects PostgreSQL `ParamRef` nodes in the validated user AST before
 credential resolution or warehouse client IO. A string literal such as `'$1'`
-remains ordinary SQL data. The wrapper binds its own row limit through `$1` and
-`values: [limit + 1]` in the extended query protocol; it does not interpolate the
-request limit into SQL. The shared structural parser policy remains unchanged.
+remains ordinary SQL data. Send only the admitted statement to a PostgreSQL
+portal using the extended query protocol. Read a single batch of at most
+`limit + 1` rows, then close the portal before reading type metadata or
+committing. The bound is a protocol count, independent of SQL text. Preserve
+the field descriptions when the result contains zero rows.
+
+```mermaid
+flowchart LR
+  Before[Outer SELECT and admitted text] --> Bind[Bind limit to outer query]
+  Admitted[Exact admitted bytes] --> Portal[Open read-only cursor]
+  Portal --> Batch[One bounded fetch]
+  Batch --> Close[Close cursor]
+  Close --> Types[Resolve column types]
+  Types --> Commit[Commit and close]
+  Batch -->|error| Rollback[Roll back and close]
+```
+
+The provider statement timeout still applies. A client deadline bounds the
+read transaction, including portal shutdown. A stalled transport is closed
+without exposing a partial result. The shared parser policy remains unchanged.
 Authorization, catalog lookup and terminal `sql_invalid` history retain their
 existing command lifecycle.
 
 `sqlWorksheetStatementPolicy.ts` owns request-field validation, shared parser
 admission, AST parameter checks and safe diagnostics. The existing
 `PostgresWorkspaceSqlExecutor` calls that policy once and owns credential
-resolution, the bound query and the read-only session lifecycle.
+resolution, bounded reading and the read-only session lifecycle.
 
 Terminal states are `succeeded` and `failed`; browser loading state is transient.
 History contains original SQL, selected public connection reference/name, actor,
@@ -122,6 +159,45 @@ The PostgreSQL adapter records SQLSTATE `22P02` as
 console localize execution errors by their contract code. The original SQL and
 terminal outcome remain available in history. Existing generic failures retain
 their stored code.
+
+### Unresolved PostgreSQL references
+
+Previously `42P01` became a generic failure. `ExecuteWorkspaceSql` now records
+`undefined_table` for an unresolved relation or missing table alias. The API
+keeps the provider message private. The adapter may include a diagnostic span
+only when the provider position identifies an unqualified range in the SQL
+actually sent and the corresponding original identifier is unambiguous. Spans
+are zero-based UTF-16 offsets into the original draft with an exclusive end.
+
+```mermaid
+flowchart LR
+  Query[Admitted SELECT] --> PG[Read-only execution]
+  PG -->|42P01| Failure[Safe history entry]
+  Failure --> Check{Verified identifier and current draft}
+  Check -->|Yes| Pick[Choose a source on this connection]
+  Pick --> Edit[Undoable editor change]
+  Check -->|No| Explain[Check the schema or alias]
+```
+
+The worksheet uses the parser's byte boundaries to send the exact admitted
+statement. Regenerating it changed escaped identifier quotes and detached
+server positions from the user's text. The range excludes statement delimiters.
+No prefix shifts diagnostic offsets and no suffix follows a terminal line
+comment. The same SELECT-only and parameter policies run before IO.
+Other callers still obtain their canonical serialization through the shared
+parser. The worksheet resolves the server character position against the
+original AST, including any leading empty statement, without parsing twice.
+The shared worksheet identifier codec reads UTF-8 PostgreSQL names in the
+diagnostic span. Quoted names retain case and escaped quotes. Unquoted names
+fold ASCII uppercase only. The PostgreSQL AST still decides whether that
+token denotes a relation.
+
+The editor offers only qualified physical names from the current project's
+connected sources. It neither changes the database search path nor runs a
+second query. Choosing a source changes the draft and keeps the original
+history record. A different connection, modified text or pending operation
+invalidates the edit. Deploy readers of the extended failure enum together
+with the writer. Existing entries keep their original diagnostics.
 
 The local adapter stores immutable records under
 `<workspaceFilesRoot>/.dvt/sql-worksheet-history/scopes/<scope-hash>/`. It reuses

@@ -8,12 +8,19 @@
 import type { CanvasModelView } from '../../../src/app/views/canvas/canvasWorkspaceMenuContributionStore';
 import { stubStatefulCanvasDraftAuthoring } from '../../support/canvasDraftAuthoring';
 import { revealOperationalDrawer } from '../../support/canvasExecutionSelection';
-import { getE2eApiCalls, installE2eApiFetchStub, stubE2eJsonApi } from '../../support/e2eApiStub';
+import {
+  getE2eApiCalls,
+  installE2eApiFetchStub,
+  stubE2eApi,
+  stubE2eJsonApi,
+} from '../../support/e2eApiStub';
+import { stubSourceCatalogue } from '../../support/firstModelSourceImport';
 import { assertModelDraftIsDurable } from '../../support/modelPersistence';
 import { pressNativeKey } from '../../support/nativeKeyboard';
 import { openWorkbenchModel } from '../../support/relationalWorkbench/navigation';
 import { workbenchOperation } from '../../support/relationalWorkbench/operationMenu';
 import { hoverWorkbenchCard } from '../../support/relationalWorkbench/pointer';
+import { assertCanvasSelectionLog } from '../../support/shellWorkbench/canvasSelectionLog';
 import {
   E2E_PROJECT_WORKSPACE,
   E2E_WORKSPACE_SESSION,
@@ -151,6 +158,13 @@ function assertSelectedNavigation(
     const selected = Array.from(rail.querySelectorAll('a, button')).filter(
       (control) => getComputedStyle(control, '::before').content !== 'none'
     );
+    if (activeSurface === 'log') {
+      expect(selected).to.have.length(0);
+      const log = rail.ownerDocument.querySelector(destination)!;
+      expect(log.getAttribute('aria-pressed')).to.equal('true');
+      expect(getComputedStyle(log).borderTopWidth).to.equal('2px');
+      return;
+    }
     expect(selected, 'one destination with a selection mark').to.have.length(1);
     expect(selected[0]).to.equal(rail.querySelector(destination));
     const marker = getComputedStyle(selected[0]!, '::before');
@@ -159,23 +173,35 @@ function assertSelectedNavigation(
   });
 }
 
+// React Flow explicitly sets visibility on measured nodes. Checking the pane alone misses them.
+function canvasCardsPainted(document: Document): boolean {
+  const cards = document.querySelectorAll(
+    '[data-slot="canvas-workspace-surface"] .react-flow__node'
+  );
+  return Array.from(cards).some((card) =>
+    card.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })
+  );
+}
+
 function enterSemanticWithoutCanvas(): void {
   const semantic = '[data-slot="shell-model-semantic-command"]';
-  const canvasPane =
-    '[data-slot="canvas-workspace-surface"][aria-hidden="false"] [data-testid="canvas-viewport"]';
-  const canvasRail = '[data-slot="left-navigation-link"][href="/canvas"][data-active="true"]';
-  const intermediate: string[] = [];
+  const canvasPane = '[data-slot="canvas-workspace-surface"][aria-hidden="false"]';
+  const canvasRail = '#shell-canvas-navigation:is(.pending, [data-active="true"])';
+  const selectedCanvasTab = '[data-slot="canvas-workspace-tab"][aria-selected="true"]';
+  const intermediate = new Set<string>();
   let observer: MutationObserver;
   cy.document().then((document) => {
     observer = new MutationObserver(() => {
-      if (document.querySelector(canvasPane)) intermediate.push('Canvas panel');
-      if (document.querySelector(canvasRail)) intermediate.push('Canvas shortcut');
+      if (canvasCardsPainted(document)) intermediate.add('Canvas cards');
+      if (document.querySelector(canvasPane)) intermediate.add('Canvas panel');
+      if (document.querySelector(canvasRail)) intermediate.add('Canvas shortcut');
+      if (document.querySelector(selectedCanvasTab)) intermediate.add('Canvas tab');
     });
     observer.observe(document.body, {
       childList: true,
       subtree: true,
       attributes: true,
-      attributeFilter: ['aria-hidden', 'data-active'],
+      attributeFilter: ['aria-hidden', 'data-active', 'aria-selected', 'class', 'style'],
     });
   });
   cy.get(semantic).click();
@@ -183,7 +209,7 @@ function enterSemanticWithoutCanvas(): void {
   cy.get(semantic).should('have.attr', 'aria-pressed', 'true');
   cy.then(() => {
     observer.disconnect();
-    expect(intermediate, 'Canvas must stay out of the foreground').to.deep.equal([]);
+    expect([...intermediate], 'Canvas must stay out of the foreground').to.deep.equal([]);
   });
 }
 function assertNavigationTargetGeometry(): void {
@@ -206,7 +232,11 @@ function assertNavigationTargetGeometry(): void {
       expect(glyph.left + glyph.width / 2).to.be.closeTo(rect.left + rect.width / 2, 0.5);
       expect(glyph.top + glyph.height / 2).to.be.closeTo(rect.top + rect.height / 2, 0.5);
       expect(icon.getAttribute('aria-hidden')).to.equal('true');
-      expect(parseFloat(getComputedStyle(icon).strokeWidth)).to.equal(2);
+      if (control.getAttribute('href') === '/local-data')
+        expect(icon.querySelector('image')?.getAttribute('href'))
+          .to.be.a('string')
+          .and.not.equal('');
+      else expect(parseFloat(getComputedStyle(icon).strokeWidth)).to.equal(2);
       expect(getComputedStyle(icon).color, 'glyph inherits the control foreground').to.equal(
         getComputedStyle(control).color
       );
@@ -222,16 +252,18 @@ function assertShellDestinationLabels(): void {
       const labels = $links.toArray().map((link) => link.getAttribute('aria-label'));
       expect(labels.map((label) => label?.replace(/\s+\(\d+\)$/, ''))).to.deep.equal([
         'Canvas',
-        'Semantic view',
+        'Model',
         'SQL',
-        'Templates',
         'Runs',
-        'Plugins',
-        'Log',
-        'Problems',
-        'Admin',
+        'Local data',
+        'More',
       ]);
     });
+  cy.get('[data-slot="shell-operational-bar"] button').should((controls) =>
+    expect(
+      Array.from(controls, (c) => c.getAttribute('aria-label')?.replace(/\s+\(\d+\)$/, ''))
+    ).to.deep.equal(['Log', 'Problems'])
+  );
   cy.get('[data-slot="left-navigation-nav"] [data-slot="shell-project-code-command"]').should(
     'not.exist'
   );
@@ -462,6 +494,7 @@ function assertPendingModelRouteRejection(modelViewport: string): void {
   cy.get('[data-pending-operation="true"]').should('exist');
   // Staging starts the existing draft presentation; a rejected route change must retain that owner.
   cy.get(modelViewport).as('pendingModel', { type: 'static' });
+  cy.get('[data-slot="shell-more-navigation"]').click();
   cy.get('[data-slot="left-navigation-link"][href="/admin"]').focus();
   pressNativeKey('Enter');
   cy.get('[role="alertdialog"]').should('be.visible');
@@ -492,11 +525,17 @@ describe('Shell layout contract', () => {
     assertRailFillsShell();
     assertNavigationTargetGeometry();
     assertSelectedNavigation('cost');
+    cy.get('[data-slot="shell-operational-bar"] #shell-operational-log svg.lucide-list').should(
+      'be.visible'
+    );
+    cy.get('[data-slot="shell-more-navigation"]').click();
+    cy.get('[href="/templates"] svg.lucide-panels-top-left').should('be.visible');
+    pressNativeKey('Escape');
     const destinationIcons = {
       '[href="/sql"]': 'code-xml',
-      '[href="/templates"]': 'panels-top-left',
+      '[data-slot="shell-more-navigation"]': 'ellipsis',
       '[href="/runs"]': 'run-history',
-      '#shell-operational-log': 'list',
+
       '[href="/projects"]': 'folder-open',
     };
     cy.get('[data-slot="left-navigation-rail"]').within(() => {
@@ -554,7 +593,7 @@ describe('Shell layout contract', () => {
   });
 
   it('retains the same shell through session revalidation and opens Code from another route', () => {
-    // Route admission may withhold right-hand content, but must not recreate the frame or its links.
+    // Hold real requests so the outgoing page must survive both mouse and keyboard navigation.
     stubStatefulCanvasDraftAuthoring({ canvasKind: 'transformation', substraitInnerJoin: true });
     stubE2eJsonApi('GET', '/workspace/files', []);
     visitShellRouteWithUiLayout('/canvas');
@@ -562,9 +601,12 @@ describe('Shell layout contract', () => {
     const { assertRetained, releaseSession, holdSession, sessionRequestCount } =
       captureSessionRevalidation();
     cy.then(holdSession);
+    cy.get('[data-slot="shell-more-navigation"]').click();
     cy.get('[data-slot="left-navigation-link"][href="/plugins"]').click();
-    cy.location('pathname').should('equal', '/plugins');
-    cy.get('[data-slot="app-shell-outlet"]').should('contain.text', 'Checking session...');
+    cy.wrap(null).should(() => expect(sessionRequestCount()).to.equal(1));
+    cy.location('pathname').should('equal', '/canvas');
+    cy.get('[data-testid="canvas-viewport"]').should('be.visible');
+    cy.get('[data-slot="canvas-workspace-tab"]').should('be.visible');
     cy.get('[data-slot="app-shell-outlet"]')
       .contains(/^Plugins$/)
       .should('not.exist');
@@ -577,8 +619,11 @@ describe('Shell layout contract', () => {
     cy.then(holdSession);
     cy.get('[data-slot="shell-project-code-command"]').focus();
     pressNativeKey('Enter');
-    cy.location('pathname').should('equal', '/canvas');
-    cy.get('[data-slot="app-shell-outlet"]').should('contain.text', 'Checking session...');
+    cy.wrap(null).should(() => expect(sessionRequestCount()).to.equal(2));
+    cy.location('pathname').should('equal', '/plugins');
+    cy.get('[data-slot="app-shell-outlet"]')
+      .contains(/^Plugins$/)
+      .should('be.visible');
     cy.get('[data-slot="canvas-code-workspace-surface"]').should('not.exist');
     assertRetained();
     releaseSession();
@@ -592,6 +637,94 @@ describe('Shell layout contract', () => {
         'consuming state does not revalidate and remount Canvas'
       ).to.equal(2);
     });
+  });
+
+  it('keeps Canvas and SQL intact until each destination is admitted', () => {
+    stubStatefulCanvasDraftAuthoring({ canvasKind: 'transformation', substraitInnerJoin: true });
+    visitShellRouteWithUiLayout('/canvas');
+    const viewport = '[data-testid="canvas-viewport"]';
+    const editor = '[data-slot="sql-worksheet-editor"]';
+    const main = '[data-slot="app-shell-main"]';
+    cy.get(viewport).should('be.visible').as('originalCanvas', { type: 'static' });
+    const { holdSession, releaseSession, assertRetained } = captureSessionRevalidation();
+    cy.then(holdSession);
+    cy.get('[data-slot="left-navigation-rail"] [href="/sql"]').click();
+    cy.get(main).should('have.attr', 'aria-busy', 'true');
+    cy.get('@originalCanvas').should('be.visible');
+    cy.get('[data-slot="canvas-workspace-tab"]').should('be.visible');
+    cy.get(editor).should('not.exist');
+    assertRetained();
+    releaseSession();
+    cy.get(editor).should('be.visible').as('originalEditor', { type: 'static' });
+    cy.get(main).should('not.have.attr', 'inert');
+    cy.then(holdSession);
+    cy.get('#shell-canvas-navigation').click();
+    cy.get(main).should('have.attr', 'inert');
+    cy.get('@originalEditor').should('be.visible');
+    cy.get('@originalCanvas').should('not.be.visible');
+    assertRetained();
+    releaseSession();
+    cy.get('@originalCanvas').should('be.visible');
+    cy.get('@originalEditor').should('not.be.visible');
+    cy.get('[data-slot="workbench-document-strip"] [role="tab"]').contains(/SQL/).click();
+    cy.get('@originalEditor').should('be.visible');
+    cy.get(main).should('not.have.attr', 'aria-busy');
+    assertRetained();
+  });
+
+  it('opens a SQL sheet from the shared plus before SQL has ever mounted', () => {
+    stubStatefulCanvasDraftAuthoring({ canvasKind: 'transformation', substraitInnerJoin: true });
+    visitShellRouteWithUiLayout('/canvas');
+    cy.get('[data-testid="canvas-viewport"]').should('be.visible');
+    const plus = '[data-slot="workbench-document-strip"] [data-slot="canvas-new"]';
+    cy.get(plus).should('have.length', 1).click();
+    cy.contains('[data-slot="document-choices"] button', /^SQL$/).click();
+    cy.location('pathname').should('equal', '/sql');
+    cy.contains('[role="tab"][aria-selected="true"]', 'Query 1').should('be.visible');
+    cy.get(plus).should('have.length', 1);
+  });
+
+  it('names a new canvas from a direct SQL session', () => {
+    stubStatefulCanvasDraftAuthoring({ canvasKind: 'transformation', substraitInnerJoin: true });
+    visitShellRouteWithUiLayout('/sql');
+    cy.get('[data-slot="sql-worksheet-editor"]').should('be.visible');
+    cy.get('[data-slot="canvas-new"]').click();
+    cy.get('[data-slot="canvas-create-document"]').click();
+    cy.get('[data-slot="canvas-document-name-form"] input').should('be.focused').type('From SQL');
+    cy.get('[data-slot="canvas-document-name-form"] button[type="submit"]')
+      .should('be.enabled')
+      .click();
+    cy.contains('[role="tab"]', /^From SQL$/).should('have.attr', 'aria-selected', 'true');
+  });
+
+  it('opens the model catalogue directly from a fresh SQL session', () => {
+    stubStatefulCanvasDraftAuthoring({ canvasKind: 'transformation', substraitInnerJoin: true });
+    visitShellRouteWithUiLayout('/sql');
+    cy.get('[data-slot="sql-worksheet-editor"]').should('be.visible');
+    cy.get('[data-slot="canvas-new"]').click();
+    cy.contains('[data-slot="document-choices"] button', /^Model$/).click();
+    cy.location('pathname').should('equal', '/canvas');
+    cy.get('[data-slot="canvas-add-node-catalog-results"]').should('be.visible');
+  });
+
+  it('activates the retained Canvas before opening its creation catalogue from SQL', () => {
+    stubStatefulCanvasDraftAuthoring({ canvasKind: 'transformation', substraitInnerJoin: true });
+    visitShellRouteWithUiLayout('/canvas');
+    const viewport = '[data-testid="canvas-viewport"]';
+    cy.get(viewport).should('be.visible');
+    cy.get('[data-slot="left-navigation-rail"] [href="/sql"]').click();
+    cy.get('[data-slot="sql-worksheet-editor"]')
+      .should('be.visible')
+      .as('keptSql', { type: 'static' });
+    cy.get(viewport).should('not.be.visible');
+    cy.get('[data-slot="canvas-new"]').click();
+    cy.contains('[data-slot="document-choices"] button', /^Model$/).click();
+    cy.location('pathname').should('equal', '/canvas');
+    cy.get(viewport).should('be.visible');
+    cy.get('[data-slot="canvas-add-node-catalog-results"]').should('be.visible');
+    cy.press(Cypress.Keyboard.Keys.ESC);
+    cy.get('[data-slot="workbench-document-strip"] [role="tab"]').contains(/SQL/).click();
+    cy.get('@keptSql').should('be.visible');
   });
 
   it('keeps the Explorer header and filter aligned when switching between Canvas and Model', () => {
@@ -618,7 +751,7 @@ describe('Shell layout contract', () => {
     cy.get(project).screenshot('explorer-project');
 
     openWorkbenchModel();
-    cy.get(explorer).find(models).should('not.exist');
+    cy.get(explorer).find(models).should('be.visible');
     cy.get(`${explorer} button[aria-label="Demo warehouse"]`).should(
       'have.attr',
       'aria-pressed',
@@ -662,65 +795,93 @@ describe('Shell layout contract', () => {
   });
 
   it('retains the Explorer and records Canvas selection in the shell Log', () => {
-    let rejectSave = false;
-    const draft = stubStatefulCanvasDraftAuthoring({
-      canvasKind: 'transformation',
-      substraitInnerJoin: true,
-      rejectSave: () => rejectSave,
-    });
-    visitShellRouteWithUiLayout('/canvas');
-    const search =
-      '[data-slot="canvas-workspace-surface"] [data-slot="canvas-explorer-catalogue-search"]';
-    const form = '[data-slot="canvas-document-name-form"]';
-    cy.get('[data-slot="canvas-create-document"]').click();
-    cy.get(form).find('input').type('Review Canvas');
-    cy.get(form).find('button[type="submit"]').click();
-    cy.contains('[role="tab"]', /^Review Canvas$/).should('have.attr', 'aria-selected', 'true');
-    cy.get(search).click().type('orders');
-    cy.get(search).then(($search) => {
-      const input = $search[0]!;
-      const { x, y, width } = input.getBoundingClientRect();
-      cy.contains('[role="tab"]', draft.canvas.title).click();
-      cy.contains('[role="tab"]', draft.canvas.title).should('have.attr', 'aria-selected', 'true');
-      cy.get(search).should(($current) => {
-        expect($current[0]).to.equal(input);
-        const bounds = $current[0]!.getBoundingClientRect();
-        expect(bounds.x).to.be.closeTo(x, 1);
-        expect(bounds.y).to.be.closeTo(y, 1);
-        expect(bounds.width).to.be.closeTo(width, 1);
-      });
-    });
-    cy.get(search).should('have.value', 'orders');
-    cy.then(() => {
-      rejectSave = true;
-    });
-    cy.contains('[role="tab"]', /^Review Canvas$/).click();
-    cy.contains('Could not open the Canvas. The current tab is still active.').should('be.visible');
-    cy.contains('[role="tab"]', draft.canvas.title).should('have.attr', 'aria-selected', 'true');
-    cy.get(search).should('have.value', 'orders');
-    cy.get('[data-slot="canvas-draft-save-status"]').should('not.exist');
-    cy.get('[data-slot="canvas-canvas-tab-close"][aria-label$=": Review Canvas"]').click();
-    cy.contains('[role="tab"]', /^Review Canvas$/).should('not.exist');
-    cy.get('#shell-operational-log').click();
-    const history = '[data-slot="shell-feedback-history"]';
-    cy.get(`${history} li[data-operation="open"][data-severity="success"]`).should(
-      'contain.text',
-      'Canvas opened'
-    );
-    cy.get(`${history} li[data-severity="error"]`).should(
-      'contain.text',
-      'Could not open the Canvas.'
-    );
-    cy.get(`${history} li[data-operation="close"]`)
-      .should('contain.text', 'Review Canvas')
-      .and('contain.text', 'e2e-principal');
-    cy.get(`${history} time`).should('have.length', 4).first().should('have.attr', 'datetime');
+    assertCanvasSelectionLog(() => visitShellRouteWithUiLayout('/canvas'));
+  });
 
+  it('identifies a LIVE view and removes stale capture controls when editing the search', () => {
+    stubSourceCatalogue();
+    stubE2eJsonApi('GET', '/workspace/local-data/datasets', []);
+    visitShellRouteWithUiLayout('/local-data');
+    cy.contains('header label', 'Connection').should('be.visible');
+    cy.contains('h2', 'Examples with DuckDB').should('be.visible');
+    cy.get('input[aria-label="Table name"]').should('not.exist');
+    cy.contains('label', 'Connection').find('select').select('Postgres QA');
+    cy.get('input[aria-label="Table name"]').type('sales{enter}');
+    cy.contains('option', 'demo_sales_stage.staged_sales_lines · View · LIVE only')
+      .parent()
+      .select(1);
+    cy.contains('button', /^Capture$/).should('be.disabled');
+    cy.contains('[role="status"]', 'ordinary table').should('be.visible');
+    cy.get('input[aria-label="Table name"]').clear().type('other');
+    cy.contains('button', /^Capture$/).should('not.exist');
+    cy.contains('option', 'staged_sales_lines').should('not.exist');
+    cy.then(() =>
+      expect(getE2eApiCalls('/workspace/local-data/captures', 'POST')).to.have.length(0)
+    );
+  });
+
+  it('recovers the DuckDB catalogue without reloading or posting a capture', () => {
+    stubSourceCatalogue();
+    const heads = '/workspace/local-data/datasets';
+    let statusCode = 404;
+    stubE2eApi('GET', heads, () => ({ statusCode, body: statusCode === 200 ? [] : {} }));
+    visitShellRouteWithUiLayout('/local-data');
+    cy.contains('[role="alert"]', 'DuckDB').should('be.visible');
+    cy.contains('h2', 'Examples with DuckDB').should('not.exist');
+    cy.get('select[aria-label="Saved datasets"]').should('not.exist');
+    cy.screenshot('duckdb-unavailable', { capture: 'viewport' });
+    cy.then(() => {
+      statusCode = 403;
+    });
+    cy.contains('button', 'Retry').click();
+    cy.get('[role="alert"]').should('contain.text', 'permission');
+    cy.then(() => {
+      statusCode = 503;
+    });
+    cy.contains('button', 'Retry').click();
+    cy.get('[role="alert"]').should('contain.text', 'Check your connection');
+    cy.then(() => {
+      statusCode = 200;
+    });
+    cy.contains('button', 'Retry').click();
+    cy.contains('header label', 'Connection').should('be.visible');
+    cy.contains('header select option', 'Postgres QA').should('exist');
+    cy.get('[role="alert"]').should('not.exist');
+    cy.contains('h2', 'Examples with DuckDB').should('be.visible');
+    cy.then(() => {
+      expect(getE2eApiCalls(heads, 'GET')).to.have.length(4);
+      expect(getE2eApiCalls('/workspace/local-data/captures', 'POST')).to.have.length(0);
+    });
+  });
+
+  it('opens Model from Runs without bringing the Canvas surface to the foreground', () => {
+    stubStatefulCanvasDraftAuthoring({ canvasKind: 'transformation', substraitInnerJoin: true });
+    stubE2eJsonApi('GET', '/runs', {
+      items: [{ runId: 'run_model', status: 'COMPLETED', environmentId: 'e2e-env' }],
+    });
+    visitShellRouteWithUiLayout('/runs');
+    cy.get('[data-slot="run-operational-table"] a[href="/runs/run_model"]').should('be.visible');
+    enterSemanticWithoutCanvas();
+    cy.document().should((doc) => expect(canvasCardsPainted(doc)).to.equal(false));
+    cy.get('#shell-canvas-navigation').click();
+    cy.document().should((doc) => expect(canvasCardsPainted(doc)).to.equal(true));
+    cy.get('[data-testid="canvas-viewport"]').should('be.visible');
+  });
+
+  it('opens Model directly from a fresh SQL session', () => {
+    stubStatefulCanvasDraftAuthoring({ canvasKind: 'transformation', substraitInnerJoin: true });
+    visitShellRouteWithUiLayout('/sql');
+    cy.get('[data-slot="sql-worksheet-editor"]').should('be.visible');
+    enterSemanticWithoutCanvas();
+  });
+
+  it('opens Model from project Code before there is a retained model tab', () => {
+    stubStatefulCanvasDraftAuthoring({ canvasKind: 'transformation', substraitInnerJoin: true });
+    stubShellRetainedFile();
     visitShellRouteWithUiLayout('/canvas');
-    cy.contains('[role="tab"]', /^Review Canvas$/).should('be.visible');
-    cy.contains('[role="tab"]', draft.canvas.title).should('have.attr', 'aria-selected', 'true');
-    cy.get('#shell-operational-log').click();
-    cy.get(`${history} li[data-operation="close"]`).should('contain.text', 'e2e-principal');
+    cy.get('[data-slot="shell-project-code-command"]').click();
+    cy.get('[data-slot="canvas-code-workspace-surface"]').should('be.visible');
+    enterSemanticWithoutCanvas();
   });
 
   it('enters Semantic directly from SQL and project Git Code', () => {

@@ -12,6 +12,7 @@ import {
 import { create } from '@bufbuild/protobuf';
 
 import { evaluateSubstraitExpression } from './expressionTraversal.js';
+import { deriveConditionalType } from './schemaConditional.js';
 import { deriveLiteralType } from './schemaLiteral.js';
 import {
   invalidSchema,
@@ -67,16 +68,13 @@ function deriveValue(
       return readField(rex.value, input);
     case 'literal':
       return { type: deriveLiteralType(rex.value), sourceFieldIds: [] };
-    case 'cast': {
-      const type = requireSchemaType(rex.value.type);
-      return withSchemaNullability(
-        { type, sourceFieldIds },
-        isSchemaTypeNullable(type) || isSchemaTypeNullable(children[0]!.type)
-      );
-    }
+    case 'cast':
+      return castSchema(rex.value.type, children[0]!, sourceFieldIds);
     case 'scalarFunction':
     case 'windowFunction':
       return { type: requireSchemaType(rex.value.outputType), sourceFieldIds };
+    case 'ifThen':
+      return { type: deriveConditionalType(children.map(({ type }) => type)), sourceFieldIds };
     case 'nested':
       return {
         type: structType(children, rex.value.nullable),
@@ -86,6 +84,18 @@ function deriveValue(
     default:
       return invalidSchema('Expression is outside the supported schema profile.');
   }
+}
+
+function castSchema(
+  target: Type | undefined,
+  operand: SchemaField,
+  sourceFieldIds: readonly string[]
+): SchemaField {
+  const type = requireSchemaType(target);
+  return withSchemaNullability(
+    { type, sourceFieldIds },
+    isSchemaTypeNullable(type) || isSchemaTypeNullable(operand.type)
+  );
 }
 
 function structType(children: readonly SchemaField[], nullable: boolean): Type {

@@ -52,6 +52,59 @@ afterEach(() => {
 });
 
 describe('Canvas explorer', () => {
+  it('switches the side panel without replacing the graph or losing a catalogue search', () => {
+    // GH-4277: reading connection details must leave the active editor mounted.
+    render(
+      <CanvasGraphExplorer catalogueScopeKey="tenant/project/dev" onInspectNode={vi.fn()}>
+        <textarea aria-label="Draft" defaultValue="select 123" />
+      </CanvasGraphExplorer>
+    );
+    const editor = screen.getByLabelText<HTMLTextAreaElement>('Draft');
+    editor.setSelectionRange(7, 9);
+    const search = screen.getByRole<HTMLInputElement>('searchbox');
+    act(() => {
+      fireEvent.change(search, { target: { value: 'orders' } });
+    });
+    const connections = screen.getByRole('button', { name: 'Explore connections' });
+    act(() => {
+      connections.click();
+    });
+    expect(connections.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    expect(screen.getByText('Connections are unavailable in this workspace.')).toBeTruthy();
+    act(() => {
+      screen.getByRole('button', { name: 'Explore models and sources' }).click();
+    });
+    expect(screen.getByRole('searchbox')).toBe(search);
+    expect(search.value).toBe('orders');
+    expect(screen.getByLabelText('Draft')).toBe(editor);
+    expect([editor.selectionStart, editor.selectionEnd]).toEqual([7, 9]);
+  });
+
+  it('resets the panel when switching workspace and omits unavailable reads', () => {
+    const view = (key: string): JSX.Element => (
+      <CanvasGraphExplorer catalogueScopeKey={key} onInspectNode={vi.fn()}>
+        <input aria-label="Graph" />
+      </CanvasGraphExplorer>
+    );
+    render(view('tenant/project/dev'));
+    const graph = screen.getByLabelText('Graph');
+    expect(screen.queryByRole('button', { name: 'Runs' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Files and Git' })).toBeNull();
+    act(() => {
+      screen.getByRole('button', { name: 'Explore connections' }).click();
+    });
+    act(() => {
+      root.render(view('tenant/project/prod'));
+    });
+    expect(
+      screen
+        .getByRole('button', { name: 'Explore models and sources' })
+        .getAttribute('aria-pressed')
+    ).toBe('true');
+    expect(screen.getByLabelText('Graph')).toBe(graph);
+  });
+
   it.each([
     { language: 'en', explorer: 'Explorer', project: 'Project', elements: 'Elements' },
     { language: 'es', explorer: 'Explorador', project: 'Proyecto', elements: 'Elementos' },
@@ -201,17 +254,15 @@ describe('Canvas explorer', () => {
     );
   });
 
-  it('offers one catalogue with category additions even before objects are registered', () => {
+  it('keeps the catalogue focused on browsing even before objects are registered', () => {
     const onImport = vi.fn();
     const onManageConnections = vi.fn();
-    const onAddModel = vi.fn();
     render(
       <CanvasGraphExplorer
         catalogue={[]}
         onInspectNode={vi.fn()}
         onImport={onImport}
         onManageConnections={onManageConnections}
-        onAddModel={onAddModel}
         canPlaceSource
       >
         <input aria-label="Graph" />
@@ -227,11 +278,7 @@ describe('Canvas explorer', () => {
     });
     expect(onManageConnections).toHaveBeenCalledExactlyOnceWith();
     expect(onImport).not.toHaveBeenCalled();
-    const addModel = screen.getByRole('button', { name: 'Add model' });
-    act(() => {
-      fireEvent.click(addModel);
-    });
-    expect(onAddModel).toHaveBeenCalledExactlyOnceWith(addModel);
+    expect(screen.queryByRole('button', { name: 'Add model' })).toBeNull();
     expect(screen.getByRole('heading', { name: 'Connections' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Models' })).toBeTruthy();
   });

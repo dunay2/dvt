@@ -8,6 +8,8 @@ import {
   validateLocalDataBatch,
   validateLocalDataColumns,
   validateLocalDataLimits,
+  validateLocalDataStoredRows,
+  type GenerationCell,
   type GenerationColumn,
   type GenerationLimits,
 } from '../../domain/localDataBatch.js';
@@ -49,6 +51,13 @@ export function validateGenerationBatch(
   input: readonly (readonly unknown[])[]
 ) {
   return translateProfileError(() => validateLocalDataBatch(columns, input));
+}
+
+export function validateGenerationStoredRows(
+  columns: readonly GenerationColumn[],
+  input: readonly (readonly unknown[])[]
+): GenerationCell[][] {
+  return translateProfileError(() => validateLocalDataStoredRows(columns, input));
 }
 
 function translateProfileError<T>(action: () => T): T {

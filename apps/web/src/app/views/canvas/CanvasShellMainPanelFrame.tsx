@@ -1,6 +1,7 @@
 /** Owned concern: render Canvas main panel frame and layout-only presentation slots. */
 import type { ReactNode } from 'react';
 
+import { WorkbenchDocumentVisibility } from '../../components/workbench/WorkbenchDocumentVisibility';
 import { ResizablePanel } from '../../components/ui/resizable';
 import { CanvasContextualWorkbenchPanel } from './CanvasContextualWorkbenchPanel';
 import { useCanvasNodeWorkbenchPosition } from './useCanvasNodeWorkbenchPosition';
@@ -13,7 +14,9 @@ const canvasShellMainPanelFrameClassNames = {
   readOnlyBanner: 'shrink-0',
   workspaceSurfaces: 'relative flex min-h-0 min-w-0 flex-1',
   workspaceSurface: 'absolute inset-0 flex min-h-0 min-w-0 flex-col',
-  workspaceSurfaceInactive: 'invisible pointer-events-none',
+  // React Flow sets visibility on each measured node. Hide the composited layer
+  // as a whole while preserving the dimensions and focus guards of retained editors.
+  workspaceSurfaceInactive: 'invisible opacity-0 pointer-events-none',
   workbenchSplit: 'relative flex min-h-0 flex-1',
   workbenchBaseSurface: 'flex min-h-0 min-w-0 flex-1',
   workbenchOverlay:
@@ -38,11 +41,10 @@ function CanvasRetainedSurface({
     kind === 'model' && modelId != null
       ? canvasModelWorkspaceTabIds(modelId)
       : canvasWorkspaceTabs[kind];
+  const hasTab = hasWorkspaceTabs && (kind !== 'model' || modelId != null);
   return (
     <div
-      {...(hasWorkspaceTabs
-        ? { id: panelId, role: 'tabpanel', 'aria-labelledby': tabId, tabIndex: 0 }
-        : {})}
+      {...(hasTab ? { id: panelId, role: 'tabpanel', 'aria-labelledby': tabId, tabIndex: 0 } : {})}
       aria-hidden={!visible}
       {...(visible ? {} : { inert: '' })}
       data-slot={canvasWorkspaceTabs[kind].panelId}
@@ -50,7 +52,9 @@ function CanvasRetainedSurface({
         visible ? '' : canvasShellMainPanelFrameClassNames.workspaceSurfaceInactive
       }`}
     >
-      {content}
+      <WorkbenchDocumentVisibility.Provider value={visible}>
+        {content}
+      </WorkbenchDocumentVisibility.Provider>
     </div>
   );
 }

@@ -32,7 +32,11 @@ export function readCanvasModelDestination(params: URLSearchParams) {
     return {
       modelId: run.modelId,
       file: params.get('authority') === 'dbt-project-files',
-      fallback: '/runs/' + encodeURIComponent(run.runId) + '?tab=models&unavailable=1',
+      fallback:
+        '/runs/' +
+        encodeURIComponent(run.runId) +
+        '?' +
+        new URLSearchParams({ tab: 'models', unavailable: '1', model: run.modelId }).toString(),
     };
   }
   const modelId = params.get('model');
@@ -58,15 +62,20 @@ export function canAdmitRunModelTarget({
   file: boolean;
 }): boolean {
   const admissionFacts = [
-    [state, 'ready'],
     [params.get('tenant'), scope.tenantId],
     [params.get('project'), scope.projectId],
     [params.get('environment'), scope.environmentId],
     [params.get('canvasId'), canvasId],
   ] as const;
+  // The graph can already own the model while React Flow still has no painted cards.
+  if (!['ready', 'empty'].includes(state)) return false;
   if (!admissionFacts.every(([actual, expected]) => actual === expected)) return false;
   const target = nodes.find((node) => node.id === modelId && node.role === 'transform');
   if (target === undefined) return false;
+  return matchesModelAuthority(target, file);
+}
+
+function matchesModelAuthority(target: CanonicalNode, file: boolean): boolean {
   if (file) {
     return (
       target.metadata?.authority === 'dbt-project-files' && target.metadata.resourceType === 'model'

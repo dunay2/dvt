@@ -10,6 +10,7 @@ import type { FastifyInstance } from 'fastify';
 import type { Logger } from 'pino';
 
 import { ProjectGitHubConfiguration } from '../application/services/ProjectGitHubConfiguration.js';
+import { StartRunRequestBinding } from '../application/services/startRunRequestBinding.js';
 import { getPgPool } from '../db/pool.js';
 import { MAX_BATCH_ROWS } from '../domain/localDataBatch.js';
 import { ArtifactBackedRunExecutionContextInheritanceWriter } from '../infrastructure/dbt/ArtifactBackedRunExecutionContextInheritanceWriter.js';
@@ -26,6 +27,7 @@ import { PostgresDbtModelOutputTypes } from '../infrastructure/postgres/Postgres
 import { GitHubAppCatalog } from '../infrastructure/projectGitHub/GitHubAppCatalog.js';
 import { readGitHubAppCredentials } from '../infrastructure/projectGitHub/githubAppCredentials.js';
 import { PostgresProjectGitHubBindingStore } from '../infrastructure/projectGitHub/PostgresProjectGitHubBindingStore.js';
+import { PostgresStartRunRequestIdentityStore } from '../infrastructure/startRun/PostgresStartRunRequestIdentityStore.js';
 import type { Env } from '../plugins/env.js';
 
 import { buildCanvasAuthoringAuthorityRuntime } from './canvasAuthoringAuthority/buildCanvasAuthoringAuthorityRuntime.js';
@@ -92,6 +94,7 @@ export async function buildProtectedRuntimeModule(
     observability,
     pool,
   });
+  const startRunRequestStore = new PostgresStartRunRequestIdentityStore(pool, env.DVT_PG_SCHEMA);
   const executionRuntime = await buildProtectedExecutionRuntime({
     appLogger,
     env,
@@ -244,6 +247,10 @@ export async function buildProtectedRuntimeModule(
   return {
     ...(localData === undefined ? {} : { localData }),
     startRunUseCase: startRunRuntime.startRunUseCase,
+    startRunRequestBinding: new StartRunRequestBinding(
+      startRunRequestStore,
+      admissionRuntime.duplicateProbe
+    ),
     startRunTelemetry: startRunRuntime.startRunTelemetry,
     authenticator: securityRuntime.authenticator,
     authorizer: securityRuntime.commandAuthorizer,
@@ -306,6 +313,7 @@ export async function buildProtectedRuntimeModule(
         startRunIntentStore: storageRuntime.intentStore,
       });
       await storageRuntime.planStore.migrate();
+      await startRunRequestStore.migrate();
       await workspaceGraphDraftRuntime.workspaceGraphDraftStore.migrate();
       await canvasAuthoringAuthorityRuntime.canvasAuthoringAuthorityStore.migrate();
       await dbtProjectImportProcessStore.migrate();

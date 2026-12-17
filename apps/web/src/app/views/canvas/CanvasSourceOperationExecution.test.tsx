@@ -86,7 +86,7 @@ it.each([
     );
     expect(onExecuteSource).not.toHaveBeenCalled();
     const play = container.querySelector<HTMLButtonElement>('[data-slot="canvas-node-execute"]')!;
-    expect(play.textContent).toContain('Preview');
+    expect(play.textContent).toContain('View sample');
     expect(play.disabled).toBe(availability !== 'available');
     act(() => play.click());
     if (availability === 'available') {
@@ -95,7 +95,7 @@ it.each([
         {
           connectionId: 'warehouse',
           objectId: 'relation/dvt/raw/employees',
-          nodeName: 'Managers alias',
+          nodeName: 'READ · Managers alias',
         },
         ['customer']
       );

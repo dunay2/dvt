@@ -15,11 +15,13 @@ import type { PlanRunReadinessBlocker, PlanRunReadinessReadModel } from './canva
 import { resolvePlanRunReadinessBlockerLabel } from './canvasReadinessPresentation';
 import { resolveReadinessProblem } from './canvasOperationalDrawerProblems';
 import { canvasViewCopy, type CanvasViewCopy } from './copy';
+import { isActiveRunStatus } from '../../queries/runsQueries';
 
 type BuildCanvasOperationalDrawerContributionArgs = Readonly<{
   allowData: boolean;
   canPlan: boolean;
   activeRunId: string | null;
+  observedRun?: OperationalDrawerContribution['runs']['observedRun'];
   canPlanGraph: boolean;
   canStartRun: boolean;
   planRunReadiness: PlanRunReadinessReadModel;
@@ -39,7 +41,7 @@ export function buildCanvasOperationalDrawerContribution(
   args: BuildCanvasOperationalDrawerContributionArgs
 ): OperationalDrawerContribution {
   const {
-    activeRunId,
+    observedRun,
     canStartRun,
     onPreviewExecutionPlan,
     onStartRun,
@@ -54,8 +56,12 @@ export function buildCanvasOperationalDrawerContribution(
   } = args;
   const labelBlocker = (blocker: PlanRunReadinessBlocker): string =>
     resolvePlanRunReadinessBlockerLabel(blocker, copy);
-  const { canPreviewExecutionPlan, problems, previewStatus, runsStatus } =
-    buildCanvasDrawerReadiness({ ...args, copy, labelBlocker });
+  const { canPreviewExecutionPlan, problems, previewStatus } = buildCanvasDrawerReadiness({
+    ...args,
+    copy,
+    labelBlocker,
+  });
+  const activeRunId = resolveActiveDrawerRunId(args);
 
   return {
     source: 'canvas',
@@ -72,9 +78,10 @@ export function buildCanvasOperationalDrawerContribution(
     },
     runs: {
       activeRunId,
+      ...(observedRun === undefined ? {} : { observedRun }),
       canStartRun,
       onStartRun,
-      status: runsStatus,
+      status: resolveDrawerRunStatus(activeRunId, canStartRun),
     },
     preview: {
       status: previewStatus,
@@ -93,10 +100,8 @@ export function buildCanvasOperationalDrawerContribution(
 }
 
 function buildCanvasDrawerReadiness({
-  activeRunId,
   canPlan,
   canPlanGraph,
-  canStartRun,
   planRunReadiness,
   copy = canvasViewCopy,
   selectionRecovery = null,
@@ -130,9 +135,17 @@ function buildCanvasDrawerReadiness({
     });
   const previewStatus: OperationalDrawerContribution['preview']['status'] =
     planRunReadiness.status === 'ready' && !selectionRecoveryBlocked ? 'ready' : 'blocked';
-  const runsStatus = resolveDrawerRunStatus(activeRunId, canStartRun);
+  return { canPreviewExecutionPlan, problems, previewStatus };
+}
 
-  return { canPreviewExecutionPlan, problems, previewStatus, runsStatus };
+function resolveActiveDrawerRunId({
+  activeRunId,
+  observedRun,
+}: Pick<BuildCanvasOperationalDrawerContributionArgs, 'activeRunId' | 'observedRun'>):
+  string | null {
+  if (observedRun == null || observedRun.status === 'unknown') return activeRunId;
+  if (activeRunId != null && activeRunId !== observedRun.runId) return activeRunId;
+  return isActiveRunStatus(observedRun.status) ? observedRun.runId : null;
 }
 
 function buildReadinessProblems({

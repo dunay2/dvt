@@ -1,7 +1,7 @@
 {
   "component": "@dvt/traceability-service",
   "version": "0.1.0",
-  "generated": "2026-12-11",
+  "generated": "2026-12-17",
   "repo": {
     "sha": "local"
   },
@@ -1211,6 +1211,7 @@
       "number": "ADR-0058",
       "decisions": [
         "Admit only FULL and FIRST N; source/schema/context changes alter the fingerprint.",
+        "Bound preview requests and keep connection secrets and storage locators private.",
         "Define warehouse connection discovery queries and source import command DTOs.",
         "Keep protected source discovery and import request/response DTOs in one canonical contract component.",
         "Keep row samples separate from source-object catalog discovery and reject client SQL.",
@@ -1228,6 +1229,7 @@
         "packages/@dvt/contracts/src/contracts/data-access/DataAccess.v1.ts",
         "packages/@dvt/contracts/src/contracts/local-data/LocalDataAcquisition.v1.ts",
         "packages/@dvt/contracts/src/contracts/local-data/LocalDataGeneration.v1.ts",
+        "packages/@dvt/contracts/src/contracts/local-data/LocalDataWorkbench.v1.ts",
         "packages/@dvt/contracts/src/contracts/source-import/ConnectedSourceRef.v1.ts",
         "packages/@dvt/contracts/src/contracts/source-import/SourceDataSample.v1.ts",
         "packages/@dvt/contracts/src/contracts/source-import/SourceImportOperations.v1.ts",
@@ -1245,6 +1247,7 @@
         "Bind byte-preserving moves to the source revision and plan identity.",
         "Compile only already-published Graph Draft artifacts through native DBT.",
         "Enforce scoped compare-and-swap before atomically replacing authoritative workspace files.",
+        "Explicit seed loads are independent of normal dependency traversal.",
         "Expose stable content revisions and compare-and-swap writes at the workspace-file port.",
         "Keep dbt file analysis in a versioned projection separate from execution and draft persistence.",
         "Native dbt analysis owns semantics; this contract exposes only",
@@ -1279,6 +1282,7 @@
         "packages/@dvt/contracts/src/contracts/dbt-project/WorksheetDbtModel.v1.ts",
         "packages/@dvt/contracts/src/contracts/dbt-project/index.ts",
         "packages/@dvt/contracts/src/contracts/planner/CanvasAuthoringAuthorityBinding.v1.ts",
+        "packages/@dvt/contracts/src/contracts/planner/DbtFileExecutionGraph.v1.ts",
         "packages/@dvt/contracts/src/contracts/planner/DbtProjectGraphProjection.v1.ts",
         "packages/@dvt/contracts/src/contracts/planner/PlanPreviewProvenance.v1.ts",
         "packages/@dvt/contracts/src/contracts/planner/WorkspaceDbtModelReference.v1.ts",
@@ -1461,6 +1465,16 @@
       ],
       "implemented_by": ["scripts/lib/component-source-responsibilities.cjs"],
       "title": "ADR-0069 - Component Family Cohesion And Architectural Boundaries"
+    },
+    {
+      "number": "ADR-0072",
+      "decisions": [
+        "Bind the key digest to the authorized actor, workspace and intent independently of the provisional Run ID."
+      ],
+      "implemented_by": [
+        "apps/api/src/application/services/startRunRequestBinding.ts"
+      ],
+      "title": "ADR-0072 - StartRun request replay"
     }
   ]
 }

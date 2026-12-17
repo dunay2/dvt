@@ -87,7 +87,38 @@ describe('PostgreSQL LOCAL primitive text batch codec', () => {
       });
     }
   }
-  for (const oid of [20, 16, 25, 1043]) {
+  it('decodes sales without a floating point or time zone conversion', () => {
+    const sales = createPostgresLocalDataBatchCodec([
+      field(23),
+      field(1082, true, 1),
+      { ...field(1700, true, 2), declaration: 'numeric(38,2)' },
+    ]);
+    const amount = '-999999999999999999999999999999999999.50';
+    assert.deepEqual(
+      sales.schema.columns.map((c) => c.localType),
+      ['BIGINT', 'DATE', 'DECIMAL(38,2)']
+    );
+    assert.deepEqual(
+      sales.decode([
+        ['-2147483648', '2024-02-29', amount],
+        ['2147483647', null, null],
+      ]).rows,
+      [
+        [-2147483648n, '2024-02-29', amount],
+        [2147483647n, null, null],
+      ]
+    );
+    for (const row of [
+      ['2147483648', null, null],
+      ['1', '2023-02-29', null],
+      ['1', 'infinity', null],
+      ['1', null, '0.123'],
+      ['1', null, 'NaN'],
+    ]) {
+      assert.throws(() => sales.decode([row]), /INVALID_POSTGRES_BATCH/u);
+    }
+  });
+  for (const oid of [20, 16, 25, 1043, 23, 1082]) {
     it(`preserves nullable OID ${oid} without conflating null and empty`, () => {
       assert.deepEqual(codec(oid, true).decode([[null]]), {
         rows: [[null]],
@@ -97,24 +128,7 @@ describe('PostgreSQL LOCAL primitive text batch codec', () => {
       assert.throws(() => codec(oid, false).decode([[null]]), /INVALID_POSTGRES_BATCH/u);
     });
   }
-  for (const oid of [
-    0,
-    17,
-    21,
-    23,
-    700,
-    701,
-    1700,
-    1082,
-    1114,
-    1184,
-    114,
-    3802,
-    2950,
-    1007,
-    999999,
-    NaN,
-  ]) {
+  for (const oid of [0, 17, 21, 700, 701, 1700, 1114, 1184, 114, 3802, 2950, 1007, 999999, NaN]) {
     it(`refuses unproven PostgreSQL OID ${oid} rather than coercing it`, () => {
       assert.throws(() => codec(oid), /UNSUPPORTED_POSTGRES_SCHEMA/u);
     });

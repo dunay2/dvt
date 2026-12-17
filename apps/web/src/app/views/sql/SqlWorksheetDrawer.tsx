@@ -1,7 +1,10 @@
 import type { ReactNode } from 'react';
+import { useNavigate } from 'react-router';
+import { Button } from '../../components/ui/button';
 import type { WorkspaceScope } from '../../ports/sessionContext';
 import type { CanonicalNode } from '../../types/canonical';
 import { useWorkspaceDbtProjectContext } from '../code/useWorkspaceDbtProjectContext';
+import { SqlWorksheetRelationRepair } from './SqlWorksheetRelationRepair';
 import { SqlWorksheetHeader } from './SqlWorksheetHeader';
 import { SqlWorksheetMonaco } from './SqlWorksheetMonaco';
 import { SqlWorksheetNotices } from './SqlWorksheetNotices';
@@ -12,6 +15,9 @@ import {
 } from './SqlWorksheetOutputContent';
 import type { useWorkspaceSqlWorksheet } from './useWorkspaceSqlWorksheet';
 import { useSqlWorksheetReferences } from './useSqlWorksheetReferences';
+import { transferSqlWorksheetDraft } from './useSqlWorksheetDraft';
+import { SqlDraftSavedTime } from './SqlDraftSavedTime';
+import { SqlWorksheetConnectionAction } from './SqlWorksheetConnectionAction';
 import styles from './SqlWorksheet.module.css';
 import outputStyles from './SqlWorksheetOutput.module.css';
 
@@ -31,21 +37,33 @@ export function SqlWorksheetDrawerConsole({
   worksheet,
   connections,
   connectionError,
+  hasConnectionSnapshot,
   retryConnections,
   copy,
+  locale,
+  savedAt,
+  principalId,
   scope,
   scopeKey,
   catalogue,
   children,
 }: ConsoleProps): JSX.Element {
   const { state } = worksheet;
+  const navigate = useNavigate();
+  const hasDraft = state.sql.trim().length > 0;
+  function openWorksheet(): void {
+    const transferred = transferSqlWorksheetDraft(scopeKey, principalId, state, () =>
+      globalThis.confirm(copy.replaceWorksheetDraft)
+    );
+    if (transferred) void navigate('/sql');
+  }
   const busy = state.pending != null;
   const showOutput = [state.pending, state.execution, state.failure].some((value) => value != null);
   const { projection: fileProject } = useWorkspaceDbtProjectContext({
     enabled: worksheet.canExecute,
     projectRoot: catalogue.projectRoot,
   });
-  const { editor, insert, pending, failed } = useSqlWorksheetReferences(
+  const { editor, insert, pending, failed, recovery } = useSqlWorksheetReferences(
     { scope, scopeKey, prepareSelectOnEmpty: true },
     worksheet,
     { ...catalogue, fileProject }
@@ -61,6 +79,14 @@ export function SqlWorksheetDrawerConsole({
           connections,
           connectionId: state.connectionId,
           onConnectionChange: worksheet.setConnection,
+          connectionAction: hasConnectionSnapshot && (
+            <SqlWorksheetConnectionAction
+              key={scopeKey}
+              addLabel={copy.addConnection.replace('{environment}', () => scope.environmentId)}
+              hasPostgres={connections.some((item) => item.type === 'postgres')}
+              onConnectionCreated={worksheet.setConnection}
+            />
+          ),
           busy,
           canRun: worksheet.canRun && !pending,
           limit: state.limit,
@@ -69,6 +95,23 @@ export function SqlWorksheetDrawerConsole({
         }}
         connectionError={connectionError}
         onRetryConnections={retryConnections}
+        actions={
+          hasDraft && (
+            <>
+              {savedAt != null && (
+                <SqlDraftSavedTime savedAt={savedAt} label={copy.draftSaved} locale={locale} />
+              )}
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={principalId == null}
+                onClick={openWorksheet}
+              >
+                {copy.openWorksheet}
+              </Button>
+            </>
+          )
+        }
       />
       <SqlWorksheetNotices
         denied={!worksheet.canExecute}
@@ -88,6 +131,7 @@ export function SqlWorksheetDrawerConsole({
         onReference={(reference) => void insert(reference)}
         copy={copy}
       />
+      <SqlWorksheetRelationRepair {...recovery} copy={copy} />
       {showOutput ? children : null}
     </div>
   );

@@ -109,6 +109,7 @@ type RouteRequestOverride = {
 
 type InvokeRouteArgs = {
   readonly request?: RouteRequestOverride;
+  readonly binding?: Parameters<typeof startRunRoute>[2]['binding'];
   readonly useCase?: UseCaseDouble;
   readonly authenticator?: { authenticateBearerToken(token: string | undefined): Promise<unknown> };
   readonly authorizer?: { authorize(...args: readonly unknown[]): Promise<unknown> };
@@ -178,6 +179,7 @@ export async function invokeStartRunRoute(args: InvokeRouteArgs = {}): Promise<{
     observability: args.observability ?? createNoopObservability(),
     telemetry: args.telemetry ?? { recordStartRunLatency() {} },
     useCase: useCase as never,
+    binding: args.binding,
     runIdGenerator: args.runIdGenerator ?? (() => VALID_GENERATED_RUN_ID),
   };
 

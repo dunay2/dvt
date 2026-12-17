@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** Preserve the current focus owner when an earlier context-menu scope retires. */
-import { act, type ComponentProps } from 'react';
+import { act, createRef, type ComponentProps } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { fireEvent, screen } from '@testing-library/dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -30,6 +30,20 @@ afterEach(() => {
   });
   container.remove();
   vi.useRealTimers();
+});
+
+it('forwards a composed popover trigger ref to the focusable button', () => {
+  const trigger = createRef<HTMLButtonElement>();
+  act(() => {
+    root.render(
+      <Popover>
+        <PopoverTrigger asChild ref={trigger}>
+          <button type="button">Operations</button>
+        </PopoverTrigger>
+      </Popover>
+    );
+  });
+  expect(trigger.current).toBe(screen.getByRole('button', { name: 'Operations' }));
 });
 
 function openMenu(

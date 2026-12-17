@@ -7,6 +7,7 @@
 import {
   DBT_STEP_SELECTOR_CUSTOM_KEY,
   DbtStepSelectorSchema,
+  isExactDbtSeedSelector,
   type DbtStepSelector,
   type GenericGraphSourceV1,
 } from '@dvt/contracts';
@@ -32,28 +33,56 @@ function indexDbtFiles(resources: readonly Resource[]): Map<string, Resource[]> 
     // Native file: selectors match the basename or the basename without its final extension.
     for (const name of new Set([file, file.replace(/\.[^.]+$/u, '')])) {
       const key = fileKey(resource, name);
-      const group = index.get(key);
-      if (group) group.push(resource);
-      else index.set(key, [resource]);
+      const group = index.get(key) ?? [];
+      group.push(resource);
+      index.set(key, group);
     }
   }
   return index;
+}
+
+function matchesVersion(fqn: readonly string[], name: string): boolean {
+  return fqn.at(-2) === name || fqn.slice(-2).join('_') === name.split('.').slice(-2).join('_');
 }
 
 function overlapsQualifiedName(other: Resource, qualifiedName: string): boolean {
   if (!other.fqn?.length) return true;
   // Native fqn: matches the full or package-less prefix, or a leaf even when it contains dots.
   if (other.fqn.at(-1) === qualifiedName) return true;
-  if (
-    other.resourceType === 'model' &&
-    (other.fqn.at(-2) === qualifiedName ||
-      other.fqn.slice(-2).join('_') === qualifiedName.split('.').slice(-2).join('_'))
-  )
-    return true;
+  if (other.resourceType === 'model' && matchesVersion(other.fqn, qualifiedName)) return true;
   return [other.fqn, other.fqn.slice(1)].some((parts) => {
     const candidate = parts.join('.');
     return candidate === qualifiedName || candidate.startsWith(qualifiedName + '.');
   });
+}
+
+function literalPart(value: string) {
+  return value.length > 0 && !/[\s,*?@+[\]]/u.test(value);
+}
+
+function hasAmbiguousName(resources: readonly Resource[], id: string, name: string): boolean {
+  return resources.some((node) => node.uniqueId !== id && overlapsQualifiedName(node, name));
+}
+
+function selectResource(
+  resource: Resource,
+  files: ReadonlyMap<string, Resource[]>
+): DbtStepSelector | undefined {
+  const { uniqueId, resourceType, packageName, fqn } = resource;
+  const file = resource.originalFilePath?.split('/').at(-1);
+  if (!file || fqn?.[0] !== packageName) return undefined;
+  if (![file, ...fqn].every(literalPart)) return undefined;
+  const qualifiedName = fqn.join('.');
+  const siblings = files.get(fileKey(resource, file))!;
+  if (hasAmbiguousName(siblings, uniqueId, qualifiedName)) return undefined;
+  const selector = `package:${packageName},resource_type:${resourceType},file:${file},fqn:${qualifiedName}`;
+  const parsed = DbtStepSelectorSchema.safeParse({ version: 'v1', uniqueId, selector });
+  return parsed.success ? checkedSelector(resourceType, parsed.data) : undefined;
+}
+
+function checkedSelector(type: Resource['resourceType'], target: DbtStepSelector) {
+  if (type === 'seed' && !isExactDbtSeedSelector(target)) return;
+  return target;
 }
 
 export function compiledDbtStepSelectors(
@@ -64,26 +93,9 @@ export function compiledDbtStepSelectors(
   const selectors = new Map<string, DbtStepSelector>();
   for (const resource of resources) {
     if (!selectedIds.has(resource.uniqueId)) continue;
-    const { uniqueId, resourceType, packageName, fqn } = resource;
-    const file = resource.originalFilePath?.split('/').at(-1);
-    if (!file || !fqn?.length || fqn[0] !== packageName) return undefined;
-    // A comma intersects selections, whitespace forms a union, and graph/glob operators expand them.
-    if (![file, ...fqn].every((value) => value.length > 0 && !/[\s,*?@+[\]]/u.test(value))) {
-      return undefined;
-    }
-    const qualifiedName = fqn.join('.');
-    const siblings = files.get(fileKey(resource, file))!;
-    if (
-      siblings.some(
-        (node) => node.uniqueId !== uniqueId && overlapsQualifiedName(node, qualifiedName)
-      )
-    ) {
-      return undefined;
-    }
-    const selector = `package:${packageName},resource_type:${resourceType},file:${file},fqn:${qualifiedName}`;
-    const parsed = DbtStepSelectorSchema.safeParse({ version: 'v1', uniqueId, selector });
-    if (!parsed.success) return undefined;
-    selectors.set(uniqueId, parsed.data);
+    const target = selectResource(resource, files);
+    if (!target) return undefined;
+    selectors.set(resource.uniqueId, target);
   }
   return selectors.size === selectedIds.size ? selectors : undefined;
 }

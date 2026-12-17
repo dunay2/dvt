@@ -30,8 +30,10 @@ export function literalRowColumns(read: ReadRel): readonly PostgresAstNode[] {
   return read.readType.value.expressions[0]!.fields.map(literalAst);
 }
 
-export function literalModelSelect(read: ReadRel): PostgresAstNode {
-  const names = read.baseSchema!.names;
+export function literalModelSelect(
+  read: ReadRel,
+  names: readonly string[] = read.baseSchema!.names
+): PostgresAstNode {
   return selectAst([], [], {
     targetList: literalRowColumns(read).map((val, ordinal) => ({
       ResTarget: { name: names[ordinal]!, val },
