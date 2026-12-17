@@ -9,6 +9,17 @@
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 
+const WINDOWS_SPECS_PER_INVOCATION = 8;
+
+function partitionCypressProofSpecs(specs, platform = process.platform) {
+  if (platform !== 'win32') return [specs];
+  const batches = [];
+  for (let start = 0; start < specs.length; start += WINDOWS_SPECS_PER_INVOCATION) {
+    batches.push(specs.slice(start, start + WINDOWS_SPECS_PER_INVOCATION));
+  }
+  return batches;
+}
+
 function validateCypressProofSpecs(specs) {
   if (
     !Array.isArray(specs) ||
@@ -138,7 +149,12 @@ async function main(argv = process.argv.slice(2), deps = {}) {
   return evidence;
 }
 
-module.exports = { validateCypressProofSpecs, validateCypressProofResult, main };
+module.exports = {
+  partitionCypressProofSpecs,
+  validateCypressProofSpecs,
+  validateCypressProofResult,
+  main,
+};
 
 if (require.main === module) {
   main().catch((error) => {

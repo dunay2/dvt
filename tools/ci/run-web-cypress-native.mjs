@@ -221,7 +221,7 @@ async function executeNativeCypress(options, deps) {
   const pnpmCommand = resolvePnpmCommand(options.platform);
   const argv = options.argv ?? process.argv.slice(2);
   const parsed = parseCypressRunnerArgs(argv);
-  const { cypress, proofPlan } = await prepareBrowserRun(parsed, deps, webDir);
+  const { cypress, proofPlan } = await prepareBrowserRun(parsed, deps, webDir, options.platform);
 
   options.signal?.throwIfAborted();
   await runOwnedCommand(
@@ -266,10 +266,10 @@ async function executeNativeCypress(options, deps) {
   return result.code;
 }
 
-async function prepareBrowserRun(parsed, deps, webDir) {
+async function prepareBrowserRun(parsed, deps, webDir, platform) {
   if (parsed.mode !== 'run') return { cypress: null, proofPlan: null };
   const cypress = deps.cypress ?? require(require.resolve('cypress', { paths: [webDir] }));
-  const proofPlan = await readNativeCypressProofPlan(cypress, parsed.extraArgs);
+  const proofPlan = await readNativeCypressProofPlan(cypress, parsed.extraArgs, platform);
   return { cypress, proofPlan };
 }
 
