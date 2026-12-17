@@ -1,13 +1,13 @@
 /** Owned concern: prove Source Inspector list ordering remains visible and local. */
 import { normalizeProjectCanvasDraft } from '../../../src/app/views/canvas/canvasProjectCanvasLifecycle';
 import { stubStatefulCanvasDraftAuthoring } from '../../support/canvasDraftAuthoring';
+import { revealCanvasElement } from '../../support/canvasNodeInteraction';
 import {
   getE2eApiCalls,
   installE2eApiFetchStub,
   stubE2eJsonApi,
   waitForE2eApiCall,
 } from '../../support/e2eApiStub';
-import { revealWorkbenchCard } from '../../support/relationalWorkbench/navigation';
 import {
   E2E_PROJECT_WORKSPACE,
   stubShellBootstrapApis,
@@ -278,8 +278,7 @@ describe('Canvas Source Inspector ordering', () => {
     cy.get(zoomOut).click();
     cy.get(columns).should('have.attr', 'aria-expanded', 'false');
 
-    revealWorkbenchCard(columns, '[data-testid="canvas-viewport"] .react-flow__pane');
-    cy.get(columns).should('be.visible').click().should('have.attr', 'aria-expanded', 'true');
+    revealCanvasElement(columns).click().should('have.attr', 'aria-expanded', 'true');
     zoomToMaximum();
     cy.get(zoomOut).click();
     cy.get(columns).should('have.attr', 'aria-expanded', 'true');

@@ -16,20 +16,16 @@ import { workbenchOperation } from './operationMenu';
 import { hoverWorkbenchCard, panWorkbenchViewport } from './pointer';
 
 /** Reveal through keyboard focus and native background pan, preserving pending inspectors. */
-export function revealWorkbenchCard(
-  selector: string,
-  viewport = '[data-slot="canvas-relational-tree-draft-viewport"], [data-slot="canvas-relational-tree-viewport"]'
-): void {
+export function revealWorkbenchCard(selector: string): void {
   cy.get(selector)
     .first()
     .then(($card) => {
       const focusable = 'button, input, select, textarea, [tabindex="0"], a[href]';
-      const child = $card.is(focusable) ? $card : $card.find(focusable).first();
-      const target = child.length > 0 ? child : $card.closest(focusable).first();
+      const target = $card.is(focusable) ? $card : $card.find(focusable).first();
       expect(target.length, 'existing keyboard target on the card').to.equal(1);
       cy.wrap(target).focus();
       cy.press(Cypress.Keyboard.Keys.TAB);
-      cy.wrap(target).focus();
+      cy.wrap(target).focus().should('be.visible');
       // Focus reveals on the next frame; visibility alone can race the caller's drag baseline.
       cy.window({ log: false }).then(
         (window) =>
@@ -45,6 +41,8 @@ export function revealWorkbenchCard(
       const y = bounds.top + bounds.height / 2;
       const hit = target.ownerDocument.elementFromPoint(x, y);
       if (hit != null && target.contains(hit)) return;
+      const viewport =
+        '[data-slot="canvas-relational-tree-draft-viewport"], [data-slot="canvas-relational-tree-viewport"]';
       cy.get(viewport).then(($viewport) => {
         const frame = $viewport[0]!.getBoundingClientRect();
         panWorkbenchViewport(
