@@ -32,6 +32,7 @@ function buildCanvasInteractionViewModel(args: CanvasControllerViewModelArgs) {
     onConnect: graphHandlers.onConnect,
     onReconnect: graphHandlers.onReconnect,
     onSetEdgeExecutionGate: graphHandlers.setExecutionGate,
+    viewport: persistence.viewport,
     handleViewportChange: persistence.handleViewportChange,
     handleNodeDragStop: persistence.handleNodeDragStop,
     handleDrop: graphHandlers.handleDrop,
@@ -129,6 +130,7 @@ function buildCanvasDraftViewModel(args: CanvasControllerViewModelArgs) {
     draftStatusState,
     canExportProjectSnapshot,
     canImportProjectSnapshot,
+    acknowledgedDraft: draftSession.baseline.record,
     persistedDraft:
       draftSession.syncState === 'editing' &&
       draftSession.draftRevision === draftSession.baseline.record?.revision

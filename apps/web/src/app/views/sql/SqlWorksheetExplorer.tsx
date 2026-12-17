@@ -5,6 +5,7 @@ import { ChevronRight } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { CanvasExplorerList } from '../canvas/explorer/CanvasExplorerList';
 import { CanvasWarehouseConnections } from '../canvas/explorer/CanvasWarehouseConnections';
+import { ExplorerResources } from '../canvas/explorer/ExplorerResources';
 import explorerStyles from '../canvas/explorer/CanvasExplorer.module.css';
 import { writeSqlWorksheetReference, type SqlWorksheetDragReference } from './sqlWorksheet.types';
 import type { SqlWorksheetCopy } from './sqlWorksheetCopy';
@@ -238,7 +239,11 @@ export function SqlWorksheetExplorer(props: Props): JSX.Element {
         onDragStart={(id, event) => writeReference(event, { scopeKey, kind: 'node', id })}
         connections={<CanvasWarehouseConnections onManage={props.onManageConnections} />}
       />
-      {enabled ? <SqlWorksheetObjects {...props} /> : null}
+      {enabled && (
+        <ExplorerResources>
+          <SqlWorksheetObjects {...props} />
+        </ExplorerResources>
+      )}
     </div>
   );
 }

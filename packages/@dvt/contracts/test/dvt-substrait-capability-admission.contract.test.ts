@@ -41,11 +41,6 @@ const COUNT_ID = buildDvtSubstraitStandardCapabilityId('aggregate-function', {
   urn: 'extension:io.substrait:functions_aggregate_generic',
   name: 'count',
 });
-const ARITHMETIC_SUM_ID = buildDvtSubstraitStandardCapabilityId('aggregate-function', {
-  sourceKind: 'simple-extension',
-  urn: 'extension:io.substrait:functions_arithmetic',
-  name: 'sum',
-});
 const rankingWindowIds = new Set(
   ['rank', 'dense_rank'].map((name) =>
     buildDvtSubstraitStandardCapabilityId('window-function', {
@@ -61,6 +56,11 @@ const lagWindowId = buildDvtSubstraitStandardCapabilityId('window-function', {
   name: 'lag',
 });
 const newMonthlyScalarIds = new Set([
+  buildDvtSubstraitStandardCapabilityId('scalar-function', {
+    sourceKind: 'simple-extension',
+    urn: 'extension:io.substrait:functions_arithmetic_decimal',
+    name: 'multiply',
+  }),
   buildDvtSubstraitStandardCapabilityId('scalar-function', {
     sourceKind: 'simple-extension',
     urn: 'extension:io.substrait:functions_string',
@@ -88,16 +88,14 @@ function lowerCapability(): DvtSubstraitStandardCapabilityV1 {
 
 type Capability = DvtSubstraitCapabilityCatalogV1['entries'][number];
 
-function beforeIntegerSum(entry: Capability): Capability {
-  if (entry.entryId !== ARITHMETIC_SUM_ID || entry.kind !== 'standard') return entry;
-  return {
-    ...entry,
-    overloads: entry.overloads?.filter(({ signature }) => signature !== 'sum:i32'),
-  };
+function beforeIntegerArithmetic(entry: Capability): Capability {
+  if (entry.kind !== 'standard' || !entry.overloads) return entry;
+  const added = new Set(['sum:i32', 'add:i32_i32', 'subtract:i32_i32', 'multiply:i32_i32']);
+  return { ...entry, overloads: entry.overloads.filter(({ signature }) => !added.has(signature)) };
 }
 
 function historicalCatalogFingerprint(catalog: DvtSubstraitCapabilityCatalogV1): string {
-  const entries = catalog.entries.map(beforeIntegerSum);
+  const entries = catalog.entries.map(beforeIntegerArithmetic);
   const canonical = canonicalizeDvtSubstraitCapabilityCatalogV1({ ...catalog, entries });
   const prior = {
     ...canonical,
@@ -149,6 +147,11 @@ describe('DVT Substrait standard-first capability admission', () => {
     ...DVT_SUBSTRAIT_CAPABILITY_CATALOG_V1,
     entries: DVT_SUBSTRAIT_CAPABILITY_CATALOG_V1.entries.flatMap((entry) => {
       const historicalOmissions = [
+        entry.entryId ===
+          buildDvtSubstraitStandardCapabilityId('relation', {
+            sourceKind: 'core',
+            message: 'substrait.ReferenceRel',
+          }),
         rankingWindowIds.has(entry.entryId),
         entry.entryId === lagWindowId,
         newMonthlyScalarIds.has(entry.entryId),

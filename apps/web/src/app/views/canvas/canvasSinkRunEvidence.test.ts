@@ -28,7 +28,7 @@ describe('Canvas Sink publication ownership', () => {
     expect(resolveCanvasSinkRunEvidence('sink-1', sink, snapshot)).toEqual({
       runId: snapshot.runId,
       nodeName: sink.name,
-      rowsWritten: publication.rowsWritten,
+      rowsInTarget: publication.rowsWritten,
       completedAt: publication.completedAt,
       durationMs: publication.durationMs,
       status: 'completed',

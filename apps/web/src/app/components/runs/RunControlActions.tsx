@@ -71,7 +71,14 @@ function RunControlActionButton({
   copy: ReturnType<typeof resolveRunControlCopy>;
   pending: boolean;
   onClick: () => void;
-}>): JSX.Element {
+}>): JSX.Element | null {
+  if (
+    !compact &&
+    action === 'cancel' &&
+    !availability.available &&
+    availability.reason === 'run_terminal'
+  )
+    return null;
   const { Icon, variant } = actionPresentation[action];
   const label = copy[action];
   const description = availability.available ? label : copy.unavailableReason[availability.reason];

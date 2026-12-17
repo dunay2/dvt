@@ -136,12 +136,18 @@ function respondWithLocalDataError(reply: FastifyReply, error: unknown): void {
     return rejectLocalData(reply, HTTP_ERROR_TYPE.forbidden, 'local_data_denied');
   }
   if (error instanceof LocalDataReadError || error instanceof LocalDataCaptureError) {
-    const status =
-      error.code === 'INVALID_INPUT' ? HTTP_ERROR_TYPE.badRequest : HTTP_ERROR_TYPE.unprocessable;
+    const status = localFailureStatus(error.code);
     const column = error instanceof LocalDataCaptureError ? error.diagnostic?.column : undefined;
     return rejectLocalData(reply, status, `local_data_${error.code.toLowerCase()}`, column);
   }
   return rejectLocalData(reply, HTTP_ERROR_TYPE.serviceUnavailable, 'local_data_unavailable');
+}
+
+function localFailureStatus(code: string) {
+  if (code === 'INVALID_INPUT') return HTTP_ERROR_TYPE.badRequest;
+  if (['SOURCE_READ', 'CLEANUP_FAILED', 'STORAGE'].includes(code))
+    return HTTP_ERROR_TYPE.serviceUnavailable;
+  return HTTP_ERROR_TYPE.unprocessable;
 }
 
 function rejectLocalData(

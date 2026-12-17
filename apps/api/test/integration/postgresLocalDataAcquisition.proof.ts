@@ -483,6 +483,42 @@ it('round trips the nine sales columns and exact values through PostgreSQL and D
   await assertSourceClosed();
 });
 
+it.each([
+  ['bigint', 77123456n, -5n],
+  ['character(10)', '77123456  ', '-5        '],
+  ['numeric(38,0)', '77123456', '-5'],
+  ['numeric(10,2)', '77123456.00', '-5.00'],
+] as const)(
+  'preserves %s and nulls on both full and partial capture',
+  async (type, first, last) => {
+    const name = 'amount_' + type.replace(/\W/gu, '_');
+    const relation = await table(name, 0, 'id integer, amount ' + type);
+    await admin.query(`INSERT INTO ${relation} VALUES (1,77123456),(2,null),(3,-5)`);
+    const f = await governed(name);
+    const rows = [
+      [1n, first],
+      [2n, null],
+      [3n, last],
+    ];
+    const partial = { kind: 'sample', method: 'first', requestedRows: '2' } as const;
+    for (const policy of [f.command.policy, partial]) {
+      const { generation } = await f.useCase.execute(
+        {
+          ...f.command,
+          policy,
+          captureId: createLocalDataCaptureIdV1(),
+          localDatasetId: createLocalDatasetIdV1(),
+        },
+        f.context
+      );
+      const { localDatasetId, generationId } = generation;
+      const page = await store.readPage({ localDatasetId, generationId, limit: 10, offset: 0 });
+      assert.deepEqual(page?.rows, policy.kind === 'sample' ? rows.slice(0, 2) : rows);
+    }
+    await assertSourceClosed();
+  }
+);
+
 it('captures 2053 actual rows through governed application ports, then reopens native DuckDB', async () => {
   const relation = await table('bulk', 2053);
   const f = await governed('bulk');

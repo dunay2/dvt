@@ -8,6 +8,7 @@ type GraphNodeCardCopy = Readonly<{
   actionsLabel: string;
   codeLabel: string;
   compactSourcesLabel: string;
+  sharedSourceTemplate: string;
   noInputsLabel: string;
   noDeclaredFieldsLabel: string;
   outputColumnsLabel: string;
@@ -126,6 +127,7 @@ const ENGLISH_GRAPH_NODE_CARD_COPY: GraphNodeCardCopy = {
   actionsLabel: 'Card actions',
   codeLabel: 'Code',
   compactSourcesLabel: 'Compact sources',
+  sharedSourceTemplate: '{name} · shared by {count} models',
   noInputsLabel: 'No resolved inputs',
   noDeclaredFieldsLabel: 'No fields declared',
   outputColumnsLabel: 'Output columns',
@@ -273,6 +275,7 @@ const SPANISH_GRAPH_NODE_CARD_COPY: GraphNodeCardCopy = {
   actionsLabel: 'Acciones de la tarjeta',
   codeLabel: 'Código',
   compactSourcesLabel: 'Compactar fuentes',
+  sharedSourceTemplate: '{name} · compartida por {count} modelos',
   noInputsLabel: 'Sin entradas resueltas',
   noDeclaredFieldsLabel: 'Sin campos declarados',
   outputColumnsLabel: 'Columnas de salida',

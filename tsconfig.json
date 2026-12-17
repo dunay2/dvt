@@ -53,7 +53,10 @@
       ],
       "@dvt/plan-interpreter/*": ["./packages/@dvt/plan-interpreter/src/*"],
       "@dvt/contracts": ["./packages/@dvt/contracts/index.ts"],
-      "@dvt/contracts/*": ["./packages/@dvt/contracts/src/*"],
+      "@dvt/contracts/*": [
+        "./packages/@dvt/contracts/public/*",
+        "./packages/@dvt/contracts/src/*"
+      ],
       "@dvt/delivery": ["./packages/@dvt/delivery/src/index.ts"],
       "@dvt/delivery/*": ["./packages/@dvt/delivery/src/*"],
       "@dvt/run-domain": ["./packages/@dvt/run-domain/src/index.ts"],

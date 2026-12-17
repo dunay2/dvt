@@ -8,6 +8,7 @@ import type { IObservability, ISpan } from '@dvt/observability';
 import type { FastifyInstance } from 'fastify';
 
 import type { IAuthenticator } from '../../application/ports/auth.js';
+import type { IWorksheetCanvasModelQuery } from '../../application/ports/worksheetCanvasModel.js';
 import {
   type IWorkspaceGraphDraftTelemetry,
   type WorkspaceGraphDraftRequestedScope,
@@ -34,6 +35,7 @@ export function registerWorkspaceGraphDraftRoutes(
     readonly authenticator: IAuthenticator;
     readonly capabilityService: AuthorizeWorkspaceGraphDraftCapabilityService;
     readonly getUseCase: GetWorkspaceGraphDraftUseCase;
+    readonly worksheetQuery?: IWorksheetCanvasModelQuery;
     readonly saveUseCase: SaveWorkspaceGraphDraftUseCase;
     readonly telemetry: IWorkspaceGraphDraftTelemetry;
     readonly observability: IObservability;
@@ -137,6 +139,9 @@ export function registerWorkspaceGraphDraftRoutes(
         );
 
         const result = await deps.saveUseCase.execute({
+          ...(parsed.value.request.worksheet && deps.worksheetQuery
+            ? { worksheetQuery: deps.worksheetQuery }
+            : {}),
           request: parsed.value.request,
           decision,
         });

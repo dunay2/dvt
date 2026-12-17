@@ -49,6 +49,7 @@ const deniedPermissions = {
   canListRuns: false,
   canViewRun: false,
   canBrowseFiles: false,
+  canSaveFiles: false,
   canRebindWarehouseSource: false,
 };
 
@@ -192,6 +193,11 @@ describe('resolveProtectedRouteSessionContext', () => {
     assertGrantedPermissions('canViewRun');
   });
 
+  it('projects file writes only from the file save scope', async () => {
+    const getJson = sessionEndpoints(scopedSession(['workspace:files:save']));
+    await resolveProtectedRouteSessionContext({ getJson } as never);
+    assertGrantedPermissions('canSaveFiles');
+  });
   it('grants explorer reads independently of execution and file writes', async () => {
     const getJson = sessionEndpoints(scopedSession(['run:list', 'workspace:files:view']));
     await resolveProtectedRouteSessionContext({ getJson } as never);
@@ -267,6 +273,32 @@ describe('resolveProtectedRouteSessionContext', () => {
       expect(useSessionStore.getState().workspaceScopePreference).toBeUndefined();
     }
   );
+
+  it('returns to project selection if the active grant disappears on retry', async () => {
+    const selected = testProject('sales', 'Sales');
+    const getJson = sessionEndpoints(scopedSession([]), workspaceContext(selected));
+    await resolveProtectedRouteSessionContext({ getJson } as never);
+    await expect(
+      resolveProtectedRouteSessionContext({
+        getJson: async () => {
+          throw new Error('offline');
+        },
+      })
+    ).rejects.toThrow('offline');
+    const retry = sessionEndpoints(
+      scopedSession([]),
+      workspaceContext(testProject('other', 'Other'))
+    );
+    const failure = await resolveProtectedRouteSessionContext({ getJson: retry } as never).catch(
+      (e: unknown) => e
+    );
+    expect(classifyProtectedRouteSessionError(failure)).toBe('workspace_context_not_granted');
+    expect(useSessionStore.getState().projectId).toBe('sales');
+    await resolveProtectedRouteSessionContext({ getJson: retry } as never, {
+      requestedScope: testProject('other', 'Other'),
+    });
+    expect(useSessionStore.getState().projectId).toBe('other');
+  });
 
   it('does not apply local or partial context when workspace context resolution fails', async () => {
     const getJson = vi.fn(async (endpoint: string) => {

@@ -320,3 +320,36 @@ describe('canvas dbt authoring model', () => {
     });
   });
 });
+
+it.each([
+  {
+    base: buildDbtModelNode(),
+    physical: { modelAlias: 'orders_current' },
+    field: 'alias',
+    value: 'orders_current',
+  },
+  {
+    base: buildDbtSourceNode(),
+    physical: { database: 'landing' },
+    field: 'database',
+    value: 'landing',
+  },
+  {
+    base: buildDbtSourceNode(),
+    physical: { tableIdentifier: 'orders_v2' },
+    field: 'identifier',
+    value: 'orders_v2',
+  },
+])(
+  'remembers a cleared $field after applying and reopening an imported node',
+  ({ base, physical, field, value }) => {
+    const node = { ...base, metadata: { ...base.metadata, ...physical } };
+    const draft = createDbtNodeAuthoringMetadata(node);
+    expect(draft).toHaveProperty(field, value);
+    const updated = applyDbtNodeAuthoringMetadata(node, { ...draft, [field]: '' });
+    const reopened = createDbtNodeAuthoringMetadata(updated);
+    expect(reopened).toHaveProperty(field, '');
+    expect(updated.metadata).toMatchObject(physical);
+    expect(reopened.tableName).toBe(draft.tableName);
+  }
+);

@@ -149,7 +149,7 @@ describe('nodePropertiesReadModel', () => {
       relation: 'Relación',
     });
     expect(sectionById(model, 'inputs-outputs').emptyState).toBe(
-      'Este origen no tiene conexiones salientes en el Canvas.'
+      'Este origen no tiene conexiones salientes en el Flow.'
     );
   });
 

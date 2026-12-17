@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import type { CanonicalEdge, CanonicalNode } from '../../types/canonical';
-import { buildDbtWorkspaceArtifacts } from './canvasDbtWorkspaceArtifacts';
+import {
+  buildDbtWorkspaceArtifacts,
+  type DbtWorkspaceArtifactsResult,
+} from './canvasDbtWorkspaceArtifacts';
 
 const sourceNode: CanonicalNode = {
   id: 'source-orders',
@@ -215,13 +218,14 @@ describe('canvas dbt workspace artifacts', () => {
       'models/orders_model.sql',
       'models/schema.yml',
     ]);
-    expect(result.artifacts[1]?.content).toContain("{{ config(materialized='table') }}");
-    expect(result.artifacts[1]?.content).toContain("{{ source('raw', 'orders') }}");
-    expect(result.artifacts[2]?.content).toContain('sources:');
-    expect(result.artifacts[2]?.content).toContain('  - name: raw');
-    expect(result.artifacts[2]?.content).toContain('      - name: orders');
-    expect(result.artifacts[2]?.content).toContain('models:');
-    expect(result.artifacts[2]?.content).toContain('  - name: orders_model');
+    const [, model, schema] = result.artifacts;
+    expect(model!.content).toContain("{{ config(materialized='table') }}");
+    expect(model!.content).toContain("{{ source('raw', 'orders') }}");
+    expect(schema!.content).toContain('sources:');
+    expect(schema!.content).toContain('  - name: raw');
+    expect(schema!.content).toContain('      - name: orders');
+    expect(schema!.content).toContain('models:');
+    expect(schema!.content).toContain('  - name: orders_model');
   });
 
   it('blocks artifact generation when a model has no connected source or model origin', () => {
@@ -344,4 +348,86 @@ describe('canvas dbt workspace artifacts', () => {
       message: 'DBT test "Orders key required" targets a model that is not connected.',
     });
   });
+});
+
+function sourceAndModel(
+  name: string,
+  tableName: string,
+  identifier: string
+): Readonly<{ source: CanonicalNode; model: CanonicalNode; edge: CanonicalEdge }> {
+  const source = {
+    ...sourceNode,
+    id: 's-' + name,
+    metadata: {
+      ...sourceNode.metadata,
+      dbt: {
+        packageName: 'analytics',
+        sourceName: 'landing',
+        schemaName: 'L1_LANDING',
+        database: 'SLEEKMART_OMS',
+        tableName,
+        identifier,
+      },
+    },
+  };
+  const model = {
+    ...modelNode,
+    id: 'm-' + name,
+    name,
+    metadata: {
+      dbt: { packageName: 'analytics', alias: name + '_physical', selectedSourceId: source.id },
+    },
+  };
+  return {
+    source,
+    model,
+    edge: { ...sourceEdge, id: 'e-' + name, sourceId: source.id, targetId: model.id },
+  };
+}
+
+function generatePair(tableName: string): DbtWorkspaceArtifactsResult {
+  const a = sourceAndModel('customers_stg', 'cust', 'customers');
+  const b = sourceAndModel('orders_stg', tableName, 'orders');
+  return buildDbtWorkspaceArtifacts({
+    nodes: [a.source, b.source, a.model, b.model],
+    edges: [a.edge, b.edge],
+    scopedNodeIds: [],
+  });
+}
+
+it('groups logical tables in one source and retains the physical names separately', () => {
+  const result = generatePair('ordr');
+  if (!result.ok) throw new Error(result.message);
+  const yaml = result.artifacts.at(-1)?.content;
+  expect(yaml?.match(/name: landing/g)).toHaveLength(1);
+  expect(yaml).toContain('database: SLEEKMART_OMS');
+  expect(yaml).toContain('schema: L1_LANDING');
+  expect(yaml).toContain('name: cust\n        identifier: customers');
+  expect(yaml).toContain('name: ordr\n        identifier: orders');
+  expect(result.artifacts[1]?.content).toContain("source('landing', 'cust')");
+  expect(result.artifacts[1]?.content).toContain("alias='customers_stg_physical'");
+});
+
+it('refuses competing bindings for one logical table', () => {
+  expect(generatePair('cust')).toMatchObject({ ok: false });
+});
+
+it('keeps ref stable when the upstream model is rebound', () => {
+  const { source, model, edge } = sourceAndModel('customers_stg', 'cust', 'customers_v2');
+  const consumer = {
+    ...modelNode,
+    id: 'report',
+    name: 'report',
+    metadata: { dbt: { packageName: 'analytics', selectedSourceId: model.id } },
+  };
+  const result = buildDbtWorkspaceArtifacts({
+    nodes: [source, model, consumer],
+    edges: [edge, { ...sourceEdge, sourceId: model.id, targetId: consumer.id }],
+    scopedNodeIds: [],
+  });
+  if (!result.ok) throw new Error(result.message);
+  const report = result.artifacts.find((file) => file.path === 'models/report.sql');
+  expect(report?.content).toContain("ref('customers_stg')");
+  expect(result.artifacts[1]?.content).toContain("source('landing', 'cust')");
+  expect(result.artifacts.at(-1)?.content).toContain('identifier: customers_v2');
 });

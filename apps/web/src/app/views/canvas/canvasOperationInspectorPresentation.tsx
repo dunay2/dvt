@@ -11,6 +11,20 @@ import {
   type SetStateAction,
 } from 'react';
 
+const BeginOperationEdit = createContext<(() => boolean) | null>(null);
+
+export function useBeginOperationEdit(relationId: string | null) {
+  const start = useContext(BeginOperationEdit);
+  const [, update, active] = useInspectorPresentation(relationId);
+  if (!start || !active) return null;
+  if (!relationId) return null;
+  return () => {
+    if (!start()) return false;
+    update({ tab: 'properties', editing: true, selectedOnly: false });
+    return true;
+  };
+}
+
 export const CanvasOperationExpressionHost = createContext<Readonly<{
   host: HTMLDivElement | null;
   openProperties: () => void;
@@ -38,8 +52,16 @@ export function useCanvasOutputPresentation() {
 export function CanvasOperationInspectorTabs({
   children,
   resetRevision = 0,
+  startEdit,
+  allowEdit = true,
   active = true,
-}: Readonly<{ children: ReactNode; resetRevision?: number; active?: boolean }>): JSX.Element {
+}: Readonly<{
+  children: ReactNode;
+  startEdit?: () => boolean;
+  allowEdit?: boolean;
+  resetRevision?: number;
+  active?: boolean;
+}>): JSX.Element {
   const [selection, setSelection] = useState<InspectorSelection | null>(null);
   useEffect(() => {
     setSelection((current) =>
@@ -47,7 +69,11 @@ export function CanvasOperationInspectorTabs({
     );
   }, [resetRevision]);
   const value = useMemo(() => [selection, setSelection, active] as const, [selection, active]);
-  return <InspectorTabs.Provider value={value}>{children}</InspectorTabs.Provider>;
+  return (
+    <BeginOperationEdit.Provider value={allowEdit && startEdit ? startEdit : null}>
+      <InspectorTabs.Provider value={value}>{children}</InspectorTabs.Provider>
+    </BeginOperationEdit.Provider>
+  );
 }
 
 function matchingSelection(selection: InspectorSelection | null, relationId: string) {

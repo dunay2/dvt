@@ -1,6 +1,7 @@
 /** Card surface, identity and layout presentation. */
 export const graphNodeCardSurfaceClasses = {
   root: 'group relative w-[24rem] min-w-[24rem] max-w-[24rem] overflow-hidden rounded-md border bg-(--surface-elevated) text-[length:var(--text-body)] leading-(--text-body-line-height) text-(--text-default) shadow-(--elevation-low) transition-[border-color,opacity] focus-within:outline-[length:var(--focus-ring-width)] focus-within:outline-(--focus-ring) focus-within:outline-offset-[var(--focus-ring-offset)]',
+  grouped: 'w-[20rem] min-w-[20rem]',
   sourceTint:
     'bg-[color:color-mix(in_srgb,var(--source-card-color)_30%,var(--surface-elevated))] [--graph-node-rail-surface:color-mix(in_srgb,var(--source-card-color)_16%,var(--surface-panel))] [--text-subtle:var(--text-muted)]',
   selected: 'ring-2 ring-(--primary)',
@@ -12,6 +13,7 @@ export const graphNodeCardSurfaceClasses = {
 
 export const graphNodeCardLayoutClasses = {
   body: 'px-4 pb-3 pt-3',
+  groupedBody: 'px-2 py-1.5',
   header: 'flex items-start justify-between gap-3',
   sourceTintedHeader:
     '-mx-4 -mt-3 px-4 pt-3 pb-[3px] bg-[linear-gradient(105deg,color-mix(in_srgb,var(--source-card-color)_38%,var(--surface-panel)),color-mix(in_srgb,var(--source-card-color)_18%,var(--surface-panel)))]',
@@ -23,6 +25,7 @@ export const graphNodeCardLayoutClasses = {
   sourceIdentityTrigger:
     'min-w-0 cursor-help rounded-sm text-left focus-visible:outline-[length:var(--focus-ring-width)] focus-visible:outline-(--focus-ring) focus-visible:outline-offset-[var(--focus-ring-offset)]',
   headerActions: 'flex shrink-0 items-center justify-end gap-2',
+  codeSlot: 'inline-grid size-6 shrink-0 place-items-center',
   codeAction:
     'nodrag nopan inline-grid size-6 place-items-center rounded text-(--text-muted) hover:bg-(--surface-selected) hover:text-(--text-strong) focus-visible:outline-(--focus-ring)',
   kind: 'mt-2 text-[length:var(--text-meta)] leading-(--text-meta-line-height) font-medium text-(--text-muted)',

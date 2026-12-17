@@ -203,6 +203,18 @@ describe('Model SQL HTTP queries', () => {
     ).toBe(400);
     expect(h.probe.previewTransformRows).not.toHaveBeenCalled();
   });
+  it('distinguishes an active canvas switch from missing model inputs', async () => {
+    const h = await createModelSqlHttpHarness();
+    const changed = { ...h.draft, canvas: { ...h.draft.canvas, id: 'another' } };
+    h.store.read.mockResolvedValueOnce({ ...h.record, draftPayload: changed });
+    const url = `${modelSqlPath}/sql-context?${modelSqlScope}`;
+    const result = await h.app.inject({ method: 'GET', url });
+    expect(result.statusCode).toBe(409);
+    expect(result.json().error.reason).toBe('canvas_changed');
+    expect(result.body).not.toContain('another');
+    expect((await h.app.inject({ method: 'GET', url })).statusCode).toBe(200);
+    expect(h.probe.previewTransformRows).not.toHaveBeenCalled();
+  });
   it('returns a conflict for an obsolete context without executing a probe', async () => {
     const h = await createModelSqlHttpHarness();
     h.record.revision = 'r2';

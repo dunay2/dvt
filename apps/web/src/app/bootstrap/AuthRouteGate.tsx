@@ -24,7 +24,10 @@ import type {
   EffectiveProjectWorkspaceContext,
 } from '../services/projectOnboarding/projectOnboardingService';
 import { activateProjectWorkspace } from '../services/projectOnboarding/activateProjectWorkspace';
-import { resolveProtectedRouteSessionContext } from '../services/session/protectedRouteSessionContext';
+import {
+  interruptedWorkspace,
+  resolveProtectedRouteSessionContext,
+} from '../services/session/protectedRouteSessionContext';
 import { SessionContextDiscardedError } from '../services/session/sessionContextPublication';
 import ProjectOnboardingView from '../views/ProjectOnboardingView';
 import { projectManagementLocation } from '../views/projects/projectManagementNavigation';
@@ -82,7 +85,10 @@ export function protectedNavigation(prepare: (url: URL) => Promise<void> | undef
       return checkSession(request.signal, prepare(new URL(request.url)));
     },
     shouldRevalidate({ currentUrl, nextUrl }: ShouldRevalidateFunctionArgs) {
-      return protectedRouteKey(currentUrl) !== protectedRouteKey(nextUrl);
+      return (
+        interruptedWorkspace() != null ||
+        protectedRouteKey(currentUrl) !== protectedRouteKey(nextUrl)
+      );
     },
   };
 }

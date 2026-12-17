@@ -87,7 +87,7 @@ describe('Run readiness help and command admission', () => {
       '[data-slot="shell-run-command"]'
     );
     expect(runStatus?.textContent).not.toContain('Vista previa obligatoria');
-    expect(runStatus?.getAttribute('aria-label')).toContain('Estado de ejecución del Canvas');
+    expect(runStatus?.getAttribute('aria-label')).toContain('Estado de ejecución del Flow');
     expect(runCommand?.textContent).toContain('Ejecutar');
     expect(runCommand?.getAttribute('aria-label')).toBe('Ejecutar');
     await act(async () => (runStatus as HTMLElement).focus());

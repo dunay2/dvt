@@ -2,7 +2,10 @@
 import { canvasNodeEmbeddedControlProps } from '../../components/canvas/canvasNodeInteractionBoundary';
 import { GraphNodeColumnSection } from './GraphNodeColumnSection';
 import type { GraphNodeInputResourceView } from './graphNodeColumnContracts';
-import type { resolveGraphNodeCardCopy } from './graphNodeCardCopyTokens';
+import { Info, GitFork } from 'lucide-react';
+import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
+import type { GroupedSource } from './graphNodeColumnContracts';
+import { resolveGraphNodeCardCopy } from './graphNodeCardCopyTokens';
 import styles from './GraphNodeColumnViews.module.css';
 
 export function GraphNodeInputResources({
@@ -39,5 +42,69 @@ export function GraphNodeInputResources({
         />
       ))}
     </div>
+  );
+}
+
+export function GraphNodeGroupedSources({
+  sources,
+}: Readonly<{ sources?: readonly GroupedSource[] }>) {
+  const language = useApplicationLanguageStore((s) => s.language);
+  if (!sources) return null;
+  const copy = resolveGraphNodeCardCopy(language);
+  return (
+    <ul
+      data-slot="graph-node-grouped-sources"
+      aria-label={copy.inputLabel}
+      className={styles.resources}
+    >
+      {sources.map((source) => (
+        <li
+          key={source.id}
+          className={`nodrag nopan nowheel ${styles.sourceInstance}`}
+          data-input-id={source.id}
+          data-source-id={source.sourceId}
+          data-model-id={source.modelId}
+        >
+          <GraphNodeColumnSection resource={source} columns={source.columns} view="input" />
+          <SourceDetails source={source} copy={copy} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function SourceDetails({
+  source,
+  copy,
+}: Readonly<{ source: GroupedSource; copy: ReturnType<typeof resolveGraphNodeCardCopy> }>) {
+  const shared = source.consumers > 1;
+  const label = shared
+    ? copy.sharedSourceTemplate
+        .replace('{name}', source.label)
+        .replace('{count}', String(source.consumers))
+    : copy.sourceIdentityAriaLabelTemplate.replace('{table}', source.label);
+  return (
+    <button
+      type="button"
+      {...canvasNodeEmbeddedControlProps}
+      className={`nodrag nopan ${styles.sourceDetails}`}
+      title={label}
+      aria-label={label}
+      disabled={!source.inspect}
+      onClick={(event) => {
+        event.stopPropagation();
+        source.inspect?.();
+      }}
+      onDoubleClick={(event) => event.stopPropagation()}
+    >
+      {shared ? (
+        <>
+          <GitFork aria-hidden="true" />
+          {source.consumers}
+        </>
+      ) : (
+        <Info aria-hidden="true" />
+      )}
+    </button>
   );
 }

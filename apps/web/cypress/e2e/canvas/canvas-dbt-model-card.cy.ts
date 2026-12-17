@@ -3,6 +3,7 @@ import { DbtProjectGraphProjectionSchema, type DbtProjectGraphProjection } from 
 import { sha256HexUtf8 } from '@dvt/crypto';
 
 import type { FileContent } from '../../../src/app/ports/workspace';
+import { revealCanvasSourceCard } from '../../support/canvasNodeInteraction';
 import { stubContextualCodeWorkbenchApis } from '../../support/codeWorkbench/bootstrap';
 import { getE2eApiCalls, stubE2eJsonApi } from '../../support/e2eApiStub';
 import { visitWithE2eWorkspaceSession } from '../../support/workspaceSession';
@@ -113,9 +114,16 @@ describe('Canvas dbt Model card', () => {
       '[data-slot="canvas-node-workbench-panel"] [data-slot="workspace-file-code-editor"]';
 
     cy.get(model).should('be.visible');
-    cy.get('.react-flow__controls-fitview').click();
-    cy.get('.react-flow__controls-zoomin').click().click();
+    // Fit the whole graph in detail mode before compacting only exclusive dbt sources.
+    cy.get(`[data-slot="graph-node-grouped-sources"] [data-source-id="${sharedId}"]`).should(
+      'have.length',
+      2
+    );
+    cy.get('[data-slot="canvas-card-density"]').should('have.attr', 'aria-pressed', 'true').click();
+    revealCanvasSourceCard(sharedId);
     cy.get('[data-testid="canvas-viewport"]:visible').should('not.have.attr', 'data-overview');
+    cy.get(compact).should('have.attr', 'aria-pressed', 'false').click();
+    cy.get(compact).should('have.attr', 'aria-pressed', 'true');
     cy.get(model)
       .find('[data-slot="graph-node-input-resources"]')
       .should('contain.text', 'card_dbt.orders');
@@ -135,7 +143,9 @@ describe('Canvas dbt Model card', () => {
     cy.get(nodeSelector(customersId)).should('exist');
     cy.get(line).should('exist');
     cy.get(compact).click();
+    cy.get(nodeSelector(sharedId)).should('be.visible');
     cy.get(nodeSelector(customersId)).should('not.exist');
+    cy.get(line).should('not.exist');
 
     cy.get(model).find('[data-slot="graph-node-card-code"]').click();
     cy.get('[data-slot="canvas-node-workbench-tab-code"]').should(

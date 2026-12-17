@@ -1,4 +1,5 @@
 /** Commands for a freely connected producer/consumer draft graph. */
+import { useCanvasConnectionInsertion } from './useCanvasConnectionInsertion';
 import type { CanvasDvtCompositionInput } from './canvasDvtCompositionInputCatalog';
 import { createSourceOccurrenceActions } from './relational-source-occurrence/sourceOccurrenceActions';
 import type { useCanvasRelationalTreeDraftState } from './useCanvasRelationalTreeDraftState';
@@ -9,13 +10,11 @@ import { createCanvasRelationalOutputActions } from './canvasRelationalOutputAct
 import type { CanvasStagedInputTarget } from './canvasStagedOperationActions';
 import { currentCanonicalJoinRoot, planCanvasJoinExtension } from './canvasJoinExtension';
 
-type DraftState = ReturnType<typeof useCanvasRelationalTreeDraftState>;
-
 export function useCanvasRelationalGraphAuthoring(
   args: Readonly<
     Parameters<typeof createCanvasCanonicalGraphEditingCommands>[0] & {
       inputs: readonly CanvasDvtCompositionInput[];
-      state: DraftState;
+      state: ReturnType<typeof useCanvasRelationalTreeDraftState>;
       outputRelationId: string | null;
     }
   >
@@ -73,6 +72,7 @@ export function useCanvasRelationalGraphAuthoring(
     return true;
   };
   return {
+    insertion: useCanvasConnectionInsertion(args),
     disconnectRelation: canonical.disconnect,
     occurrences: {
       ...occurrences,

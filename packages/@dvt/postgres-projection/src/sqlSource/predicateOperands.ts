@@ -42,6 +42,7 @@ function builtinTypeName(type: PostgresAstNode): string | undefined {
 function builtinIdentifier(names: readonly string[]): string | undefined {
   if (names.length === 1) return names[0];
   if (names.length === 2 && names[0] === 'pg_catalog') return names[1];
+  return undefined;
 }
 
 function decimalTypeName(name: string, modifiers: readonly unknown[]): string | undefined {
@@ -52,6 +53,7 @@ function decimalTypeName(name: string, modifiers: readonly unknown[]): string | 
   );
   if (values.every((value) => typeof value === 'string' && /^\d+$/.test(value)))
     return `${name}(${values.join(',')})`;
+  return undefined;
 }
 
 function bigintLiteral(node: PostgresAstNode): bigint | undefined {
@@ -62,6 +64,7 @@ function bigintLiteral(node: PostgresAstNode): bigint | undefined {
   if (typeof text !== 'string' || !/^[+-]?\d{1,19}$/u.test(text)) return;
   const value = BigInt(text);
   if (BigInt.asIntN(64, value) === value) return value;
+  return undefined;
 }
 
 function typedConstant(
@@ -121,6 +124,7 @@ export function operand(ctx: PredicateContext, node: PostgresAstNode, depth = 0)
   return sourceError(
     'unsupported_sql',
     'Predicate operands require direct fields, admitted literals or explicit scalar casts.',
-    node
+    node,
+    'predicate_operand'
   );
 }

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** Model placement survives editor lifetime without authoring or execution writes. */
-import React, { act, createRef } from 'react';
+import { act, createRef } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent } from '@testing-library/dom';
 import { jcsCanonicalize } from '@dvt/crypto';
@@ -115,6 +115,22 @@ describe('Model layout persistence through the real Workbench', () => {
     authoring.onApplyNodeDraft.mockClear();
     useCanvasInteractionStore.setState({ _hasHydrated: true, canvasLayouts: {} });
   });
+  it('remembers the density of each model without applying a draft', async () => {
+    const control = (): HTMLButtonElement =>
+      container.querySelector<HTMLButtonElement>('[data-slot="canvas-operation-density"]')!;
+    await render(firstKey);
+    const original = control().getAttribute('aria-pressed');
+    act(() => control().click());
+    const changed = control().getAttribute('aria-pressed');
+    expect(changed).not.toBe(original);
+    await render(secondKey);
+    expect(control().getAttribute('aria-pressed')).toBe(original);
+    await render(firstKey);
+    expect(control().getAttribute('aria-pressed')).toBe(changed);
+    expect(authoring.onApplyNodeDraft).not.toHaveBeenCalled();
+    act(() => control().click());
+  });
+
   it('lets automatic Output reflow after a real Filter Apply and canonical acknowledgement', async () => {
     let accepted = transform;
     const canonicalNodesById = new Map([source, transform].map((node) => [node.id, node]));

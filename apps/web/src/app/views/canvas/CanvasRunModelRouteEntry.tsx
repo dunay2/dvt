@@ -43,7 +43,7 @@ function ResolveRunModel({
     session.getWorkspaceScopeSnapshot,
     session.getWorkspaceScopeSnapshot
   );
-  const { key } = useLocation();
+  const { key, state: origin } = useLocation();
   const navigate = useNavigate();
   const attempt = useRef<RunModelAdmissionAttempt>();
   useEffect(() => {
@@ -60,7 +60,7 @@ function ResolveRunModel({
       modelId,
       file,
     });
-    const unavailable = () => navigate(fallback, { replace: true });
+    const unavailable = () => navigate(fallback, { replace: true, state: origin });
     let active = true;
     // Defer admission past StrictMode cleanup. Later effect instances observe the
     // same command promise rather than repeating it or losing its rejection.
@@ -87,7 +87,7 @@ function ResolveRunModel({
     return () => {
       active = false;
     };
-  }, [params, key, state, canvasId, nodes, scope, modelIds, openModel, inspect, navigate]);
+  }, [params, key, origin, state, canvasId, nodes, scope, modelIds, openModel, inspect, navigate]);
   return null;
 }
 function RoutedRunModel(props: Props) {

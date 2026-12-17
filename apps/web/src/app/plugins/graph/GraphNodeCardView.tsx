@@ -2,6 +2,7 @@
 
 import type { CSSProperties, ReactElement } from 'react';
 import { cn } from '../../components/ui/utils';
+import { GraphNodeGroupedSources } from './GraphNodeInputResources';
 import { GraphNodeColumnViews } from './GraphNodeColumnViews';
 import { GraphNodeMetricRow } from './GraphNodeMetricRow';
 import { GraphNodeOperationalRail } from './GraphNodeOperationalRail';
@@ -22,11 +23,13 @@ function cardClassName({
   hovered,
   dimmed,
   borderClass,
+  groupedSources,
   cardModel,
 }: GraphNodeCardViewProps) {
   const { color: sourceColor, types, nullability } = sourceCardAppearance ?? {};
   return cn(
     graphNodeCardSurfaceClasses.root,
+    groupedSources && graphNodeCardSurfaceClasses.grouped,
     sourceColor != null && graphNodeCardSurfaceClasses.sourceTint,
     borderClass,
     graphNodeHealthBorderClasses[cardModel.health.tone],
@@ -81,7 +84,13 @@ export function GraphNodeCardView(props: GraphNodeCardViewProps): ReactElement {
 
   return (
     <div data-slot="graph-node-card" className={cardClassName(props)} style={cardStyle}>
-      <div className={graphNodeCardLayoutClasses.body}>
+      <div
+        className={
+          props.groupedSources
+            ? graphNodeCardLayoutClasses.groupedBody
+            : graphNodeCardLayoutClasses.body
+        }
+      >
         <GraphNodeCardHeader
           cardModel={cardModel}
           icon={icon}
@@ -93,6 +102,7 @@ export function GraphNodeCardView(props: GraphNodeCardViewProps): ReactElement {
           onOpenCode={modelIdentity == null ? undefined : onOpenCode}
         />
 
+        <GraphNodeGroupedSources sources={props.groupedSources} />
         {cardModel.kindLabel != null && (
           <div data-slot="graph-node-card-kind" className={graphNodeCardLayoutClasses.kind}>
             {cardModel.kindLabel}

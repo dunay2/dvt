@@ -145,6 +145,7 @@ describe('RootShell chrome', () => {
       expect(links.map((link) => link.getAttribute('href'))).toEqual([
         '/canvas',
         '/runs',
+        '/entities',
         '/local-data',
         '/projects',
       ]);
@@ -319,7 +320,7 @@ describe('RootShell chrome', () => {
       expect(operationalDrawer).not.toBeNull();
       // The region stays named after removing the redundant visible heading row.
       expect(operationalDrawer?.getAttribute('role')).toBe('region');
-      expect(operationalDrawer?.getAttribute('aria-label')).toBe('Canvas operations');
+      expect(operationalDrawer?.getAttribute('aria-label')).toBe('Flow operations');
       expect(bottomDrawer?.querySelectorAll('[role="tab"]')).toHaveLength(1);
       const problems = mounted.container.querySelector<HTMLButtonElement>(
         '#shell-operational-problems'

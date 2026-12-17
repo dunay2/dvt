@@ -8,24 +8,21 @@ import type { CanvasPresentationOperation } from './canvasRelationalOperationPre
 import { canvasJoinOperationForType } from './canvasRelationalTreeJoinType';
 
 export function canvasPresentationOperationForRel(rel: Rel): CanvasPresentationOperation {
-  switch (rel.relType.case) {
-    case 'join':
-      return canvasJoinOperationForType(rel.relType.value.type);
-    case 'cross':
-      return 'cross_join';
-    case 'read':
-    case 'filter':
-    case 'aggregate':
-    case 'sort':
-    case 'fetch':
-      return rel.relType.case;
-    case 'project':
-      return 'field_transform';
-    case 'set':
-      return setPresentationOperation(rel.relType.value.op);
-    default:
-      return 'unsupported';
-  }
+  const variant = rel.relType;
+  if (variant.case === 'join') return canvasJoinOperationForType(variant.value.type);
+  if (variant.case === 'set') return setPresentationOperation(variant.value.op);
+  const direct: Partial<Record<NonNullable<Rel['relType']['case']>, CanvasPresentationOperation>> =
+    {
+      cross: 'cross_join',
+      project: 'field_transform',
+      reference: 'reference',
+      read: 'read',
+      filter: 'filter',
+      aggregate: 'aggregate',
+      sort: 'sort',
+      fetch: 'fetch',
+    };
+  return variant.case == null ? 'unsupported' : (direct[variant.case] ?? 'unsupported');
 }
 
 function setPresentationOperation(op: SetRel_SetOp): CanvasPresentationOperation {

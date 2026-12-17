@@ -67,6 +67,7 @@ export const CanvasModelSqlPanel = forwardRef<
     >
       <CanvasModelSqlPreparedSource
         host={props.inspectionHost}
+        scopeKey={props.scopeKey}
         context={model.state.context}
         canvasId={props.canvasId}
         nodeId={props.node.id}

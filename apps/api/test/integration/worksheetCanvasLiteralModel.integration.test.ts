@@ -81,9 +81,14 @@ function literalQuery(
 async function saveLiteralDraft(
   store: PostgresWorkspaceGraphDraftStore,
   decision: WorkspaceGraphDraftDecisionContext,
-  request: WorkspaceGraphDraftSaveRequest
+  request: WorkspaceGraphDraftSaveRequest,
+  worksheetQuery?: ProposeWorksheetCanvasModel
 ): Promise<string> {
-  const result = await buildSemanticSaveUseCase(store).execute({ decision, request });
+  const result = await buildSemanticSaveUseCase(store).execute({
+    decision,
+    request,
+    worksheetQuery,
+  });
   expect(result.httpStatus).toBe(200);
   if (result.response.kind !== 'saved') throw new Error('Expected a confirmed canonical save.');
   return result.response.revision;
@@ -180,10 +185,10 @@ describe.skipIf(adminUrl === undefined)('literal worksheet Canvas native Postgre
       scope: decision.scope,
       expectedRevision: revision,
       draft: proposal.draft,
-      idempotencyKey: 'literal-confirmation',
+      idempotencyKey: `worksheet-canvas-model:${proposal.proposalSha256}`,
     });
-    const savedRevision = await saveLiteralDraft(store, decision, request);
-    expect(await saveLiteralDraft(store, decision, request)).toBe(savedRevision);
+    request.worksheet = input;
+    await verifyWorksheetOrigin(store, h, query, request);
     const loaded = await buildSemanticGetUseCase(store).execute(decision);
     if (loaded.response.kind !== 'ok')
       throw new Error('Expected the actual persisted Model on reopen.');
@@ -193,3 +198,37 @@ describe.skipIf(adminUrl === undefined)('literal worksheet Canvas native Postgre
     await assertNativeLiteralRows(store, h, loaded.response.record.draft, lease);
   });
 });
+
+async function verifyWorksheetOrigin(
+  store: PostgresWorkspaceGraphDraftStore,
+  h: WorksheetCanvasHarness,
+  query: ProposeWorksheetCanvasModel,
+  request: WorkspaceGraphDraftSaveRequest
+): Promise<void> {
+  const decision = literalDecision(h);
+  const worksheet = request.worksheet!;
+  const changed = { ...request, worksheet: { ...worksheet, sql: 'SELECT 2' } };
+  const failed = await buildSemanticSaveUseCase(store).execute({
+    decision,
+    request: changed,
+    worksheetQuery: query,
+  });
+  expect(failed.httpStatus).toBe(409);
+  expect(await store.read(decision.scope)).toMatchObject({ revision: request.expectedRevision });
+  const revision = await saveLiteralDraft(store, decision, request, query);
+  expect(await saveLiteralDraft(store, decision, request, query)).toBe(revision);
+  const target = {
+    canvasId: worksheet.canvasId,
+    transformNodeId: worksheet.modelId,
+    principalId: h.context.principal.principalId,
+  };
+  const source = await store.read(decision.scope, target);
+  expect(source?.worksheetOrigin).toMatchObject({ sql: worksheet.sql, revision });
+  expect((await store.read(decision.scope))?.worksheetOrigin).toBeUndefined();
+  expect(
+    (await store.read(decision.scope, { ...target, principalId: 'another-user' }))?.worksheetOrigin
+  ).toBeUndefined();
+  expect(
+    (await store.read(decision.scope, { ...target, canvasId: 'other' }))?.worksheetOrigin
+  ).toBeUndefined();
+}

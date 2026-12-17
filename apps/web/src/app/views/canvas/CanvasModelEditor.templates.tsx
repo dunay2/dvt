@@ -1,4 +1,5 @@
 /** Passive layout: semantic canvas above the compact session footer. */
+import { WorkbenchDock } from '../../components/shell/WorkbenchDock';
 import type { ReactNode, RefObject } from 'react';
 import {
   ResizablePanelGroup,
@@ -6,6 +7,7 @@ import {
   ResizableHandle,
   type ImperativePanelHandle,
 } from '../../components/ui/resizable';
+import { ModelExecutionSlot } from './CanvasExcludedOperations';
 import styles from './model-sql/CanvasModelSqlPanel.module.css';
 
 export function CanvasModelEditorTemplate({
@@ -15,6 +17,7 @@ export function CanvasModelEditorTemplate({
   guards,
   sql,
   sqlPanelRef,
+  sqlDestination = null,
   sqlOpen = false,
   semanticBlocked = false,
 }: Readonly<{
@@ -25,9 +28,10 @@ export function CanvasModelEditorTemplate({
   sql?: ReactNode;
   sqlPanelRef?: RefObject<ImperativePanelHandle>;
   sqlOpen?: boolean;
+  sqlDestination?: HTMLDivElement | null;
   semanticBlocked?: boolean;
 }>) {
-  return (
+  const layout = (
     <section
       data-slot="canvas-model-editor"
       aria-label={label}
@@ -47,7 +51,13 @@ export function CanvasModelEditorTemplate({
         >
           {editor}
         </ResizablePanel>
-        <ResizableHandle withHandle className={styles.resize} hidden={!sqlOpen} aria-label="SQL" />
+        <ResizableHandle
+          withHandle
+          className={styles.resize}
+          hidden={!sqlOpen || sqlDestination != null}
+          disabled={!sqlOpen || sqlDestination != null}
+          aria-label="SQL"
+        />
         <ResizablePanel
           id="model-sql"
           order={1}
@@ -57,11 +67,12 @@ export function CanvasModelEditorTemplate({
           defaultSize={0}
           minSize={20}
         >
-          {sql}
+          <WorkbenchDock destination={sqlDestination}>{sql}</WorkbenchDock>
         </ResizablePanel>
       </ResizablePanelGroup>
       {guards}
       {footer}
     </section>
   );
+  return <ModelExecutionSlot>{layout}</ModelExecutionSlot>;
 }

@@ -14,6 +14,7 @@ export type RunExecutionContextPreparation = Readonly<{
   planRef: PlanRef;
   runId: string;
   targetAdapter: StartRunCommand['targetAdapter'];
+  selection: StartRunCommand['selection'];
   scope: WorkspaceStorageScope;
 }>;
 

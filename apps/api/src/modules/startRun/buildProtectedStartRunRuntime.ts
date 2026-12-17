@@ -25,6 +25,7 @@ import type { DuplicateRunProbe } from '../../application/ports/DuplicateRunProb
 import type { IAdmissionGuard } from '../../application/ports/IAdmissionGuard.js';
 import type { AdmissionMode } from '../../application/ports/IAdmissionMode.js';
 import type { IStartRunExecutionCapacityPort } from '../../application/ports/IStartRunExecutionCapacityPort.js';
+import type { IRunExecutionContextPreparer } from '../../application/ports/runExecutionContextPreparer.js';
 import type { IStartRunLatencyTelemetry } from '../../application/ports/StartRunSlaTelemetry.js';
 import type { IStartRunUseCase } from '../../application/ports/startRunUseCasePort.js';
 import type { IWarehouseConnectionCatalog } from '../../application/ports/warehouseSourceImport.js';
@@ -77,6 +78,31 @@ export type ProtectedStartRunRuntime = {
   readonly planValidator: StoredPlanExecutabilityValidator;
 };
 
+function buildRunContextPreparers(
+  deps: BuildProtectedStartRunRuntimeDeps
+): readonly IRunExecutionContextPreparer[] {
+  return [
+    new DvtPostgresRunExecutionContextPreparer({
+      workspaceGraphDraftStore: deps.workspaceGraphDraftStore,
+      catalog: deps.warehouseConnectionCatalog,
+      predecessorReader: new PostgresDvtPublicationPredecessorReader({
+        credentialResolver: deps.postgresCredentialResolver,
+      }),
+    }),
+    new DbtRunExecutionContextPreparer({
+      bundleBuilder: new DbtProjectBundleBuilder({
+        workspaceFilesRoot: deps.workspaceRoot,
+        bundleStore: deps.dbtBundleStore,
+        limits: DEFAULT_DBT_PROJECT_SOURCE_LIMITS,
+      }),
+      executionTargetResolver: deps.dbtExecutionTargetResolver,
+      executionConnectionBindingVerifier: deps.dbtExecutionConnectionBindingVerifier,
+      stepTypeRegistry: deps.stepTypeRegistry,
+      warehouseConnectionCatalog: deps.warehouseConnectionCatalog,
+    }),
+  ];
+}
+
 export function buildProtectedStartRunRuntime(
   deps: BuildProtectedStartRunRuntimeDeps
 ): ProtectedStartRunRuntime {
@@ -103,25 +129,7 @@ export function buildProtectedStartRunRuntime(
       undefined,
       deps.runExecutionContextReferenceStore
     ),
-    preparers: [
-      new DvtPostgresRunExecutionContextPreparer({
-        catalog: deps.warehouseConnectionCatalog,
-        predecessorReader: new PostgresDvtPublicationPredecessorReader({
-          credentialResolver: deps.postgresCredentialResolver,
-        }),
-      }),
-      new DbtRunExecutionContextPreparer({
-        bundleBuilder: new DbtProjectBundleBuilder({
-          workspaceFilesRoot: deps.workspaceRoot,
-          bundleStore: deps.dbtBundleStore,
-          limits: DEFAULT_DBT_PROJECT_SOURCE_LIMITS,
-        }),
-        executionTargetResolver: deps.dbtExecutionTargetResolver,
-        executionConnectionBindingVerifier: deps.dbtExecutionConnectionBindingVerifier,
-        stepTypeRegistry: deps.stepTypeRegistry,
-        warehouseConnectionCatalog: deps.warehouseConnectionCatalog,
-      }),
-    ],
+    preparers: buildRunContextPreparers(deps),
   });
   const plannerBackedUseCase = new PlannerBackedStartRunUseCase({
     planner: planCompilePlanner,

@@ -1,5 +1,5 @@
-/** Own the visual-only compact preference for resolved Model dependencies. */
-import { useCallback, useMemo, useState } from 'react';
+/** Resolve Model dependencies from the current graph and referenced dbt files. */
+import { useMemo } from 'react';
 import { readWorkspaceDbtModelReference } from '@dvt/contracts';
 import type { CanvasShellGraph, CanvasShellPanels } from './canvasShell.types';
 import type { CanonicalNode } from '../../types/canonical';
@@ -40,53 +40,37 @@ function useReferencedModelInputs(nodes: readonly CanonicalNode[], projectRoot?:
 export function useCanvasModelInputCards({
   graph,
   panels,
-  ownerKey,
   showLineage,
   projectRoot,
 }: Readonly<{
   graph: CanvasShellGraph;
   panels: CanvasShellPanels;
-  ownerKey: string | null;
   showLineage: boolean;
   projectRoot?: string;
 }>) {
   const { inspectorGraphNodes, inspectorGraphEdges, inspectorNode, importedNodeFocusIds } = panels;
-  const [expandedCanvases, setExpandedCanvases] = useState<ReadonlySet<string | null>>(
-    () => new Set()
-  );
-  const active = !expandedCanvases.has(ownerKey);
-  const toggle = useCallback(() => {
-    setExpandedCanvases((current) => {
-      const next = new Set(current);
-      if (!next.delete(ownerKey)) next.add(ownerKey);
-      return next;
-    });
-  }, [ownerKey]);
-  const { inputsByModelId, compactSourceOwner } = useMemo(
+  const index = useMemo(
     () => indexCanvasModelInputCards(inspectorGraphNodes, inspectorGraphEdges),
     [inspectorGraphNodes, inspectorGraphEdges]
   );
   const referencedInputs = useReferencedModelInputs(inspectorGraphNodes, projectRoot);
   return useMemo(() => {
-    if (inputsByModelId.size === 0 && !referencedInputs?.size) return graph.nodesWithImpact;
+    const count = index.inputsByModelId.size + index.flowSourceConsumers.size;
+    if (count === 0 && !referencedInputs?.size) return graph.nodesWithImpact;
     const protectedSources = new Set(importedNodeFocusIds);
-    if (inspectorNode != null) protectedSources.add(inspectorNode.id);
     return projectCanvasModelInputNodes(graph.nodesWithImpact, {
-      inputsByModelId,
+      ...index,
       referencedInputs,
-      compactSourceOwner,
       protectedSources,
-      compaction: showLineage ? undefined : { active, toggle },
+      inspectedId: inspectorNode?.id,
+      showLineage,
     });
   }, [
     graph.nodesWithImpact,
-    active,
-    compactSourceOwner,
+    index,
     importedNodeFocusIds,
-    inputsByModelId,
     inspectorNode,
     referencedInputs,
     showLineage,
-    toggle,
   ]);
 }

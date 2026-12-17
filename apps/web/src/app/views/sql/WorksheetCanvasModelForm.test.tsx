@@ -40,6 +40,7 @@ afterEach(() => {
 });
 
 type FormFixture = {
+  cache: QueryClient;
   props: SqlWorksheetConversionProps;
   propose: Mock<IWorksheetCanvasModelQueryPort['propose']>;
   saveGraphDraft: Mock<IWorkspaceGraphDraftAuthoringPort['saveGraphDraft']>;
@@ -124,6 +125,7 @@ function fixture(): FormFixture {
     );
   render();
   return {
+    cache,
     props,
     propose,
     saveGraphDraft,
@@ -144,7 +146,7 @@ async function prepare(): Promise<void> {
     });
   });
   await act(async () => {
-    fireEvent.click(within(container).getByRole('button', { name: 'Prepare Canvas Model' }));
+    fireEvent.click(within(container).getByRole('button', { name: 'Prepare Flow Model' }));
   });
 }
 
@@ -165,6 +167,13 @@ describe('WorksheetCanvasModelForm', () => {
     });
     await prepare();
     expect(within(container).getByRole('alert').textContent).toContain('LAG is not supported.');
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    await act(async () => {
+      within(container).getByText('Copy details').click();
+    });
+    expect(writeText).toHaveBeenCalledWith(expect.stringContaining('LAG is not supported.'));
+    expect(h.propose).toHaveBeenCalledOnce();
     expect(within(container).getByText('Canvas / dev')).toBeDefined();
     act(() => within(container).getByRole('button', { name: 'Use dbt for this SQL' }).click());
     expect(h.onUseDbt).toHaveBeenCalledOnce();
@@ -182,7 +191,7 @@ describe('WorksheetCanvasModelForm', () => {
     expect(within(container).getByText('comprobacion_editor_sql')).toBeDefined();
     expect(h.saveGraphDraft).not.toHaveBeenCalled();
     await act(async () => {
-      fireEvent.click(within(container).getByRole('button', { name: 'Confirm Canvas Model' }));
+      fireEvent.click(within(container).getByRole('button', { name: 'Confirm Flow Model' }));
     });
     expect(h.propose).toHaveBeenCalledTimes(2);
     expect(h.saveGraphDraft).toHaveBeenCalledTimes(1);
@@ -193,9 +202,10 @@ describe('WorksheetCanvasModelForm', () => {
     expect(saved.draft.nodes).toHaveLength(1);
     expect(saved.draft.edges).toEqual([]);
     expect(saved.draft.nodes[0]?.metadata?.connectionRef).toEqual(displayed.connectionRef);
+    expect(saved.worksheet).toEqual(h.propose.mock.calls[0]![0]);
     expect(saved.expectedRevision).toBe('r1');
     expect(h.propose.mock.calls[1]?.[0].verifyContextSha256).toBe(displayed.contextSha256);
-    expect(within(container).getByRole('status').textContent).toContain('Created Canvas Model');
+    expect(within(container).getByRole('status').textContent).toContain('Created Flow Model');
     expect(within(container).getByRole('status').textContent).toContain('Canvas / dev');
     const link = within(container).getByRole('link', { name: 'Open model' });
     const destination = new URL(link.getAttribute('href')!, 'http://localhost');
@@ -210,8 +220,8 @@ describe('WorksheetCanvasModelForm', () => {
     expect(h.saveGraphDraft).not.toHaveBeenCalled();
     expect(within(container).getByText('orders_id')).toBeDefined();
     await act(async () => {
-      fireEvent.click(within(container).getByRole('button', { name: 'Confirm Canvas Model' }));
-      fireEvent.click(within(container).getByRole('button', { name: 'Confirm Canvas Model' }));
+      fireEvent.click(within(container).getByRole('button', { name: 'Confirm Flow Model' }));
+      fireEvent.click(within(container).getByRole('button', { name: 'Confirm Flow Model' }));
     });
     expect(h.saveGraphDraft).toHaveBeenCalledTimes(1);
     expect(h.propose).toHaveBeenCalledTimes(2);
@@ -229,7 +239,7 @@ describe('WorksheetCanvasModelForm', () => {
       saved.draft.nodes.find((node) => node.role === 'transform')?.metadata?.['transformAuthoring']
     ).toBeDefined();
     expect(saved.draft.edges).toHaveLength(1);
-    expect(within(container).getByRole('status').textContent).toContain('Created Canvas Model');
+    expect(within(container).getByRole('status').textContent).toContain('Created Flow Model');
     expect(h.onBusyChange.mock.calls.map(([busy]) => busy)).toEqual([true, false, true, false]);
   });
   it('invalidates confirmation when SQL or revision changes', async () => {
@@ -237,7 +247,7 @@ describe('WorksheetCanvasModelForm', () => {
     await prepare();
     h.render({ sql: 'SELECT other FROM public.orders' });
     const button = within(container).getByRole('button', {
-      name: 'Confirm Canvas Model',
+      name: 'Confirm Flow Model',
     }) as HTMLButtonElement;
     expect(button.disabled).toBe(true);
     await act(async () => {
@@ -245,6 +255,29 @@ describe('WorksheetCanvasModelForm', () => {
     });
     expect(h.saveGraphDraft).not.toHaveBeenCalled();
     expect(within(container).getByRole('alert').textContent).toContain('changed');
+  });
+  it('refreshes a stale revision without changing the model name, SQL or connection', async () => {
+    const h = fixture();
+    const record = { ...h.props.record!, revision: 'r2' };
+    h.render({
+      refreshRecord: async () => {
+        h.render({ record });
+        return record;
+      },
+    });
+    h.propose.mockRejectedValueOnce(new WorksheetCanvasModelQueryError('stale'));
+    await prepare();
+    await act(async () =>
+      fireEvent.click(
+        within(container).getByRole('button', { name: 'Refresh context and prepare again' })
+      )
+    );
+    expect(h.propose.mock.calls[1]?.[0]).toEqual({
+      ...h.propose.mock.calls[0]![0],
+      expectedRevision: 'r2',
+    });
+    expect(h.saveGraphDraft).not.toHaveBeenCalled();
+    expect(within(container).getByText('orders_id')).toBeDefined();
   });
   it('rejects an authorization failure without a graph write', async () => {
     const h = fixture();
@@ -261,7 +294,7 @@ describe('WorksheetCanvasModelForm', () => {
     h.saveGraphDraft.mockResolvedValueOnce(response(h.props.scope));
     await prepare();
     await act(async () => {
-      fireEvent.click(within(container).getByRole('button', { name: 'Confirm Canvas Model' }));
+      fireEvent.click(within(container).getByRole('button', { name: 'Confirm Flow Model' }));
     });
     expect(h.saveGraphDraft).toHaveBeenCalledTimes(1);
     expect(within(container).getByRole('alert').textContent).toContain(
@@ -281,7 +314,7 @@ describe('WorksheetCanvasModelForm', () => {
     );
     await prepare();
     await act(async () => {
-      fireEvent.click(within(container).getByRole('button', { name: 'Confirm Canvas Model' }));
+      fireEvent.click(within(container).getByRole('button', { name: 'Confirm Flow Model' }));
     });
     h.render({ sql: 'SELECT changed FROM public.orders' });
     expect(h.onBusyChange).toHaveBeenLastCalledWith(true);
@@ -297,7 +330,7 @@ describe('WorksheetCanvasModelForm', () => {
     h.saveGraphDraft.mockRejectedValueOnce(new Error('connection lost'));
     await prepare();
     await act(async () => {
-      fireEvent.click(within(container).getByRole('button', { name: 'Confirm Canvas Model' }));
+      fireEvent.click(within(container).getByRole('button', { name: 'Confirm Flow Model' }));
     });
     expect(within(container).getByRole('alert').textContent).toContain('could not be confirmed');
     await act(async () => {
@@ -311,7 +344,7 @@ describe('WorksheetCanvasModelForm', () => {
     await prepare();
     h.setScope({ ...h.props.scope, projectId: 'foreign' });
     await act(async () => {
-      fireEvent.click(within(container).getByRole('button', { name: 'Confirm Canvas Model' }));
+      fireEvent.click(within(container).getByRole('button', { name: 'Confirm Flow Model' }));
     });
     expect(h.saveGraphDraft).not.toHaveBeenCalled();
     expect(within(container).getByRole('alert').textContent).toContain('changed');
@@ -323,7 +356,7 @@ describe('WorksheetCanvasModelForm', () => {
       return buildWorksheetCanvasProposal(input, h.props.scope, 'b'.repeat(64));
     });
     await act(async () => {
-      fireEvent.click(within(container).getByRole('button', { name: 'Confirm Canvas Model' }));
+      fireEvent.click(within(container).getByRole('button', { name: 'Confirm Flow Model' }));
     });
     expect(h.saveGraphDraft).not.toHaveBeenCalled();
     expect(within(container).getByRole('alert').textContent).toContain('changed');

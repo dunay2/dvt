@@ -1,3 +1,7 @@
+import {
+  projectAuthoredCardPositions,
+  projectCanvasRelationalMovableCards,
+} from './projectCanvasRelationalMovableCards';
 import { describe, expect, it } from 'vitest';
 import { projectCanvasCompactJoinLayout } from './canvasCompactJoinGroups';
 import { layoutCanvasRelationalTree } from './canvasRelationalTreeGeometry';
@@ -70,4 +74,60 @@ describe('compact JOIN geometry', () => {
     ]);
     expect(compact.groups.get('left')?.inputs.map((input) => input.relationId)).toEqual(['a', 'b']);
   });
+});
+
+function sharedQueryJoin(locator: string): CanvasRelationalTreeNode {
+  const producer = node('base', 'project');
+  const first = {
+    ...node('one', 'reference'),
+    displayName: 'base',
+    children: [{ role: 'input' as const, ordinal: 0, node: producer }],
+  };
+  const second = { ...node('two', 'reference'), displayName: 'base', sharedInputLocator: locator };
+  return {
+    ...node('pair', 'join'),
+    children: [
+      { role: 'left', ordinal: 0, node: first },
+      { role: 'right', ordinal: 1, node: second },
+    ],
+  };
+}
+
+it('folds both uses of a shared query while retaining its single producer and two JOIN ports', () => {
+  const graph = layoutCanvasRelationalTree(sharedQueryJoin('base'));
+  const compact = projectCanvasCompactJoinLayout(graph, [], new Set(['pair']));
+  expect(compact.layout.nodes.map(({ node }) => node.relationId).sort()).toEqual(['base', 'pair']);
+  expect(compact.groups.get('pair')?.inputs.map((input) => input.relationId)).toEqual([
+    'one',
+    'two',
+  ]);
+  expect(compact.layout.edges.map((edge) => [edge.parentLocator, edge.role, edge.ordinal])).toEqual(
+    [
+      ['pair', 'left', 0],
+      ['pair', 'right', 1],
+    ]
+  );
+  expect(new Set(compact.layout.edges.map((edge) => edge.toY)).size).toBe(2);
+  expect(compact.layout.width).toBeLessThan(graph.width);
+  const positions = projectAuthoredCardPositions(
+    projectCanvasRelationalMovableCards(compact.layout),
+    'base',
+    { x: 130, y: 60 }
+  );
+  expect(positions.get('pair')?.x).toBe(
+    graph.nodes.find((entry) => entry.node.relationId === 'pair')!.x
+  );
+  const x = (id: string): number =>
+    compact.layout.nodes.find((entry) => entry.node.relationId === id)!.x;
+  expect(x('pair') - x('base')).toBe(296);
+  expect(compact.layout.output!.x).toBeGreaterThan(x('pair') + 224);
+  expect(graph.nodes).toHaveLength(4);
+  expect(graph.edges).toHaveLength(4);
+  expect(projectCanvasCompactJoinLayout(graph, [], new Set()).layout).toBe(graph);
+});
+
+it('keeps an unresolved reference visible instead of hiding the missing dependency', () => {
+  const graph = layoutCanvasRelationalTree(sharedQueryJoin('absent'));
+  const compact = projectCanvasCompactJoinLayout(graph, [], new Set(['pair']));
+  expect(compact.layout.nodes.some(({ node }) => node.relationId === 'two')).toBe(true);
 });

@@ -11,6 +11,7 @@ export const RUNTIME_ROUTE_PATH = {
   projectEnvironments: '/projects/:tenantId/:projectId/environments',
   workspaceContext: '/workspace/context',
   workspacePlugins: '/workspace/plugins',
+  entities: '/workspace/entities',
   workspaceGraphDraft: '/workspace/graph/draft',
   canvasTransformDataSample:
     '/workspace/graph/canvases/:canvasId/transforms/:transformNodeId/data-sample',

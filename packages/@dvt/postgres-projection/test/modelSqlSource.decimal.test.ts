@@ -53,6 +53,21 @@ describe('exact decimal Model SQL fields', () => {
     sqlSelect([sqlTarget(sqlField('amount'))], [pgRangeVar({ table: 'orders' })], {
       whereClause: pgComparison('=', left, sqlField('budget')),
     });
+  it('rejects products that would lose fractional digits at precision 38', () => {
+    const product = {
+      A_Expr: {
+        kind: 'AEXPR_OP',
+        name: [pgString('*')],
+        lexpr: sqlField('amount'),
+        rexpr: sqlField('amount'),
+      },
+    };
+    const query = sqlSelect([sqlTarget(product, 'total')], [pgRangeVar({ table: 'orders' })]);
+    expect(() => compileModelSqlSource(query, decimalContext(20, 5))).toThrow(
+      'Arithmetic requires an admitted pair'
+    );
+  });
+
   it('requires an explicit cast between distinct decimal declarations', () => {
     expect(() => compileModelSqlSource(condition(sqlField('amount')), { inputs: amounts })).toThrow(
       /same admitted native type/

@@ -1,4 +1,5 @@
 /** Owned concern: project catalogue search and disclosure, independent of placement commands. */
+import { FlowViewExplorer } from '../flowViews/FlowViewExplorer';
 import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { useApplicationLanguageStore } from '../../../stores/applicationLanguageStore';
 import { CanvasExplorerListTemplate } from './CanvasExplorerCatalog.templates';
@@ -70,6 +71,7 @@ export function CanvasExplorerList({
   return (
     <CanvasExplorerListTemplate
       {...matchingGroups}
+      views={<FlowViewExplorer query={search} />}
       hasItems={items.length > 0}
       hasSources={items.some((item) => item.resourceKind === 'source')}
       presentation={controls}

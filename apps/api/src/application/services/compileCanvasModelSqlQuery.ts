@@ -28,39 +28,12 @@ import {
   type ICanvasModelSqlContextQuery,
   type PreparedCanvasModelSqlContext,
 } from '../ports/canvasModelSql.js';
-import type { PostgresTransformSqlValidationResult } from '../ports/postgresTransformSqlValidation.js';
 
+import { parserDiagnostic, sourceDiagnostic } from './canvasModelSqlDiagnostics.js';
 import { admitsSavedSqlBindings, missingSqlInputBindings } from './canvasModelSqlInputSelection.js';
 import { hasUnchangedSqlReadType } from './canvasModelSqlReadSchema.js';
 import { parsePostgresTransformSqlStructure } from './postgresTransformSqlPolicy.js';
 import { savedSqlBuffer } from './projectCanvasModelSqlContextQuery.js';
-
-function parserDiagnostic(
-  diagnostic: Extract<
-    PostgresTransformSqlValidationResult,
-    { status: 'invalid' }
-  >['diagnostics'][number]
-): ModelSqlDiagnostic {
-  const parsed = diagnostic.source === 'parser';
-  return {
-    ...diagnostic,
-    code: parsed ? 'syntax_error' : 'unsupported_sql',
-    source: parsed ? 'parser' : 'semantic',
-  };
-}
-
-function sourceDiagnostic(error: ModelSqlSourceError, sql: string): ModelSqlDiagnostic {
-  const start =
-    error.byteOffset == null
-      ? undefined
-      : Buffer.from(sql).subarray(0, error.byteOffset).toString('utf8').length;
-  return {
-    code: error.code,
-    source: 'binding',
-    message: error.message,
-    ...(start == null ? {} : { startOffset: start, endOffset: Math.min(start + 1, sql.length) }),
-  };
-}
 
 function modelProposal(
   proposal: ReturnType<typeof compileModelSqlSource>,
@@ -135,47 +108,54 @@ export class CompileCanvasModelSqlQuery {
 
   public async prepare(input: ModelSqlCompilationRequest, context: AuthorizedExecutionContext) {
     const prepared = await this.contextQuery.prepare(input, context);
-    requireCurrentSqlContext(input, prepared.response);
-    const identity = {
-      schemaVersion: 'canvas-model-sql-compilation.v1' as const,
-      canvasId: input.canvasId,
-      transformNodeId: input.transformNodeId,
-      draftRevision: input.draftRevision,
-      contextSha256: input.contextSha256,
-      sqlSha256: sha256HexUtf8(input.sql),
-    };
-    const invalid = (diagnostics: ModelSqlDiagnostic[], ast?: PostgresAstNode) => ({
-      prepared,
-      ast,
-      response: ModelSqlCompilationResponseSchema.parse({
-        ...identity,
-        status: 'invalid',
-        diagnostics,
-      }),
-    });
-    const parsed = await parsePostgresTransformSqlStructure(input.sql);
-    if (parsed.status === 'invalid') return invalid(parsed.diagnostics.map(parserDiagnostic));
-    if (parsed.canonicalSql.length > MODEL_SQL_MAX_LENGTH)
-      return invalid([
-        {
-          code: 'unsupported_sql',
-          source: 'semantic',
-          message: 'Normalized SQL exceeds the source buffer limit.',
-        },
-      ]);
-    const valid = (proposal: ReturnType<typeof compileModelSqlSource>) => ({
-      prepared,
-      ast: parsed.ast,
-      response: ModelSqlCompilationResponseSchema.parse({
-        ...identity,
-        ...modelProposal(proposal, parsed.canonicalSql, prepared.graph),
-      }),
-    });
-    try {
-      return valid(await proposePreparedSql(parsed.ast, prepared, input.sql));
-    } catch (error) {
-      if (!(error instanceof ModelSqlSourceError)) throw error;
-      return invalid([sourceDiagnostic(error, input.sql)], parsed.ast);
-    }
+    return compilePreparedCanvasSql(input, prepared);
+  }
+}
+
+export async function compilePreparedCanvasSql(
+  input: ModelSqlCompilationRequest,
+  prepared: PreparedCanvasModelSqlContext
+) {
+  requireCurrentSqlContext(input, prepared.response);
+  const identity = {
+    schemaVersion: 'canvas-model-sql-compilation.v1' as const,
+    canvasId: input.canvasId,
+    transformNodeId: input.transformNodeId,
+    draftRevision: input.draftRevision,
+    contextSha256: input.contextSha256,
+    sqlSha256: sha256HexUtf8(input.sql),
+  };
+  const invalid = (diagnostics: ModelSqlDiagnostic[], ast?: PostgresAstNode) => ({
+    prepared,
+    ast,
+    response: ModelSqlCompilationResponseSchema.parse({
+      ...identity,
+      status: 'invalid',
+      diagnostics,
+    }),
+  });
+  const parsed = await parsePostgresTransformSqlStructure(input.sql);
+  if (parsed.status === 'invalid') return invalid(parsed.diagnostics.map(parserDiagnostic));
+  if (parsed.canonicalSql.length > MODEL_SQL_MAX_LENGTH)
+    return invalid([
+      {
+        code: 'unsupported_sql',
+        source: 'semantic',
+        message: 'Normalized SQL exceeds the source buffer limit.',
+      },
+    ]);
+  const valid = (proposal: ReturnType<typeof compileModelSqlSource>) => ({
+    prepared,
+    ast: parsed.ast,
+    response: ModelSqlCompilationResponseSchema.parse({
+      ...identity,
+      ...modelProposal(proposal, parsed.canonicalSql, prepared.graph),
+    }),
+  });
+  try {
+    return valid(await proposePreparedSql(parsed.ast, prepared, input.sql));
+  } catch (error) {
+    if (!(error instanceof ModelSqlSourceError)) throw error;
+    return invalid([sourceDiagnostic(error, input.sql)], parsed.ast);
   }
 }

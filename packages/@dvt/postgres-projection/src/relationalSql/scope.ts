@@ -3,10 +3,16 @@ import type { Plan } from '@buf/substrait_substrait.bufbuild_es/substrait/plan_p
 import type { SchemaField } from '@dvt/substrait-analysis';
 
 import { DvtSubstraitPostgresProjectionError } from '../dvtProjection.js';
-import { pgQualifiedColumnRef, pgRangeSubselect, type PostgresAstNode } from '../postgresAst.js';
+import {
+  pgQualifiedColumnRef,
+  pgRangeSubselect,
+  pgRangeVar,
+  type PostgresAstNode,
+} from '../postgresAst.js';
 import type { DvtPostgresOrderKey } from '../sortFetchPostgresProjection.js';
 
 export type SqlInput = Readonly<{
+  sharedName?: string;
   ast: PostgresAstNode;
   fields: readonly SchemaField[];
   orderBy: readonly DvtPostgresOrderKey[];
@@ -25,6 +31,7 @@ export function inputColumns(input: SqlInput, alias: string): PostgresAstNode[] 
   return input.fields.map((_field, ordinal) => pgQualifiedColumnRef(alias, columnName(ordinal)));
 }
 export function inputRange(input: SqlInput, alias: string): PostgresAstNode {
+  if (input.sharedName) return pgRangeVar({ table: input.sharedName, alias });
   return pgRangeSubselect(input.ast, alias);
 }
 export function selectAst(

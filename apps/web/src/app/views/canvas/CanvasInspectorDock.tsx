@@ -36,6 +36,7 @@ export function CanvasInspectorDock({
     <ResizablePanelGroup
       direction="horizontal"
       id={dock.groupId}
+      data-canvas-inspector-dock=""
       className="min-h-0 min-w-0 flex-1"
     >
       <ResizablePanel id={`${id}-canvas`} order={1} className="relative flex min-w-0" minSize={55}>

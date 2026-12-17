@@ -216,15 +216,15 @@ describe('canvas copy catalog', () => {
   it('resolves Canvas workbench and autosave chrome from one locale catalog', () => {
     const spanishCopy = resolveCanvasViewCopy('es-ES');
 
-    expect(canvasViewCopy.routeNeedsCanvasTitle).toBe('Canvas');
+    expect(canvasViewCopy.routeNeedsCanvasTitle).toBe('Flow');
     expect(canvasViewCopy.routeNeedsCanvasMessage).toBe(
       'Add sources and build your transformations here.'
     );
-    expect(spanishCopy.routeNeedsCanvasTitle).toBe('Canvas');
+    expect(spanishCopy.routeNeedsCanvasTitle).toBe('Flow');
     expect(spanishCopy.routeNeedsCanvasMessage).toBe(
       'Añade fuentes y construye tus transformaciones aquí.'
     );
-    expect(spanishCopy.projectCanvasMenuLabel).toBe('Canvas');
+    expect(spanishCopy.projectCanvasMenuLabel).toBe('Flows');
     expect(spanishCopy.toolbarProjectSnapshotMenuLabel).toBe('Instantáneas del proyecto');
     expect(canvasViewCopy.canvasNodePortTargetLabel).toBe('Connect incoming port');
     expect(canvasViewCopy.canvasNodePortSourceLabel).toBe('Connect outgoing port');

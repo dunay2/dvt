@@ -14,187 +14,85 @@ import {
 } from './runs/RunStates';
 import { useExecutionStore } from '../stores/executionStore';
 import { useApplicationLanguageStore } from '../stores/applicationLanguageStore';
-import type { ExecutionStep, NodeStatus, Run } from '../types/dbt';
-import type { PlanViewModel } from '../types/plans';
+import { toFocusedRunModel } from './runs/focusedRunModel';
+import { RunBrowser } from './runs/RunBrowser';
+import { useRunListOrigin } from './runs/runListOrigin';
 import { useRunWorkspace } from './runs/useRunWorkspace';
 import {
   deriveRunsRouteBootstrapPresentation,
   RUN_DETAIL_ROUTE_ID,
   RUNS_ROUTE_ID,
 } from './runs/runsRouteBootstrap';
-import { buildRunsWorkbenchState } from './runs/runWorkbenchStateModel';
-import { useRunControlCommands } from './runs/useRunControlCommands';
+import { buildRunsWorkbenchState, type RunsWorkbenchState } from './runs/runWorkbenchStateModel';
+import {
+  useRunControlCommands,
+  type RunControlCommandController,
+} from './runs/useRunControlCommands';
 import { RunPublicationSample } from './runs/RunPublicationSample';
 
 type RunsWorkbenchSurfaceProps = Readonly<{
   resolveRouteBootstrapId: (runId: string | undefined) => string;
 }>;
 
-function toExecutionStepType(type: string): ExecutionStep['type'] {
-  switch (type) {
-    case 'DBT_COMPILE':
-    case 'DBT_RUN':
-    case 'DBT_TEST':
-    case 'CUSTOM_PLUGIN_STEP':
-      return type;
-    default:
-      return 'CUSTOM_PLUGIN_STEP';
-  }
-}
-
-function resolveStepStatus(
-  workspace: RunWorkspaceViewModel,
-  stepId: string
-): NodeStatus | undefined {
-  let latestStatus: { runSeq: number; status: NodeStatus } | null = null;
-
-  for (const event of workspace.timeline.events) {
-    if (event.stepId !== stepId) {
-      continue;
+function useFocusedRun(
+  runId: string | undefined,
+  workspace: RunWorkspaceViewModel | null | undefined
+) {
+  const setCurrentRun = useExecutionStore((state) => state.setCurrentRun);
+  const currentPlan = useExecutionStore((state) => state.currentPlan);
+  const observedRunId = useExecutionStore((state) => state.currentRun?.runId);
+  useEffect(() => {
+    if (!runId) return;
+    const focused = workspace ? toFocusedRunModel(workspace, currentPlan) : null;
+    if (focused) {
+      setCurrentRun(focused);
+      return;
     }
-
-    const status = (() => {
-      switch (event.eventType) {
-        case 'StepStarted':
-          return 'running';
-        case 'StepCompleted':
-          return 'success';
-        case 'StepFailed':
-          return 'failed';
-        case 'StepSkipped':
-          return 'skipped';
-        default:
-          return null;
-      }
-    })();
-
-    if (status && (latestStatus == null || event.runSeq > latestStatus.runSeq)) {
-      latestStatus = { runSeq: event.runSeq, status };
-    }
-  }
-
-  if (latestStatus) {
-    return latestStatus.status;
-  }
-  if (workspace.snapshot.failedStepId === stepId) {
-    return 'failed';
-  }
-  if (workspace.snapshot.status === 'completed') {
-    return 'success';
-  }
-  return undefined;
-}
-
-function restoreCurrentPlanSteps(
-  workspace: RunWorkspaceViewModel,
-  currentPlan: PlanViewModel | null
-): ExecutionStep[] | null {
-  const { snapshot } = workspace;
-  if (
-    currentPlan == null ||
-    snapshot.planId !== currentPlan.planId ||
-    (snapshot.planVersion != null && snapshot.planVersion !== currentPlan.planVersion)
-  ) {
-    return null;
-  }
-
-  return currentPlan.steps.map((step) => ({
-    id: step.id,
-    type: toExecutionStepType(step.type),
-    name: step.name,
-    nodes: [...step.nodes],
-    policies: { ...step.policies },
-    status: resolveStepStatus(workspace, step.id),
-  }));
-}
-
-function toFocusedRunModel(
-  workspace: RunWorkspaceViewModel,
-  currentPlan: PlanViewModel | null
-): Run | null {
-  const { snapshot } = workspace;
-  if (!snapshot.planId || !snapshot.environment) {
-    return null;
-  }
-
-  const restoredSteps = restoreCurrentPlanSteps(workspace, currentPlan);
-
-  const focusedRun: Run = {
-    runId: snapshot.runId,
-    planId: snapshot.planId,
-    status: snapshot.status,
-    environment: snapshot.environment,
-    gitSha: snapshot.gitSha,
-    startTime: snapshot.startedAt,
-    endTime: snapshot.completedAt,
-    duration: snapshot.durationMs === undefined ? undefined : snapshot.durationMs / 1000,
-    events: [],
-    steps: restoredSteps ?? [],
-  };
-
-  return restoredSteps == null
-    ? ({ ...focusedRun, runtimeDetail: { level: 'snapshot' } } as Run)
-    : focusedRun;
+    if (!observedRunId) return;
+    if (observedRunId !== runId || workspace !== null) setCurrentRun(null);
+  }, [runId, workspace, currentPlan, observedRunId, setCurrentRun]);
 }
 
 export function RunsWorkbenchSurface({ resolveRouteBootstrapId }: RunsWorkbenchSurfaceProps) {
   const { runId } = useParams();
   const navigate = useNavigate();
+  const origin = useRunListOrigin();
   const runControls = useRunControlCommands({
     onRecoveryAccepted: (recoveryRunId) => {
-      void navigate(`/runs/${recoveryRunId}`);
+      void navigate(`/runs/${encodeURIComponent(recoveryRunId)}`, { state: origin.state });
     },
   });
-  const setCurrentRun = useExecutionStore((state) => state.setCurrentRun);
-  const currentPlan = useExecutionStore((state) => state.currentPlan);
   const applicationLanguage = useApplicationLanguageStore((state) => state.language);
-  const observedRunId = useExecutionStore((state) => state.currentRun?.runId);
-  const {
-    runs,
-    isLoadingRuns,
-    runsError,
-    runsErrorMessage,
-    workspace,
-    isLoadingWorkspace,
-    workspaceError,
-    workspaceErrorMessage,
-    canRetryEventFeed,
-    retryEventFeed,
-  } = useRunWorkspace(runId);
-
-  const focusedRunModel = runId && workspace ? toFocusedRunModel(workspace, currentPlan) : null;
-
-  useEffect(() => {
-    if (focusedRunModel) {
-      setCurrentRun(focusedRunModel);
-      return;
-    }
-
-    if (
-      runId &&
-      observedRunId &&
-      (observedRunId !== runId || (workspace !== null && focusedRunModel === null))
-    ) {
-      setCurrentRun(null);
-    }
-  }, [focusedRunModel, observedRunId, runId, setCurrentRun, workspace]);
-
-  const state = buildRunsWorkbenchState({
-    runId,
-    runs,
-    isLoadingRuns,
-    runsError,
-    runsErrorMessage,
-    workspace,
-    isLoadingWorkspace,
-    workspaceError,
-    workspaceErrorMessage,
-  });
+  const data = useRunWorkspace(runId);
+  useFocusedRun(runId, data.workspace);
+  const state = buildRunsWorkbenchState({ runId, ...data });
   usePublishedRouteBootstrap(
     resolveRouteBootstrapId(runId),
     deriveRunsRouteBootstrapPresentation(state, applicationLanguage)
   );
 
+  const view = renderRunsState(
+    state,
+    runControls,
+    data.canRetryEventFeed ? data.retryEventFeed : undefined
+  );
+  if (!runId) return view;
+  return (
+    <RunBrowser
+      runs={data.runsError ? [] : data.runs}
+      runId={runId}
+      hasDetail={state.kind === 'run-workspace'}
+    >
+      {view}
+    </RunBrowser>
+  );
+}
+
+function renderRunsState(
+  state: RunsWorkbenchState,
+  runControls: RunControlCommandController,
+  onRetryEventFeed: (() => void) | undefined
+) {
   switch (state.kind) {
     case 'runs-error':
       return <RunsErrorState message={state.message} />;
@@ -216,7 +114,7 @@ export function RunsWorkbenchSurface({ resolveRouteBootstrapId }: RunsWorkbenchS
           workspace={state.workspace}
           runControls={runControls}
           publicationRows={<RunPublicationSample snapshot={state.workspace.snapshot} />}
-          onRetryEventFeed={canRetryEventFeed ? retryEventFeed : undefined}
+          onRetryEventFeed={onRetryEventFeed}
         />
       );
   }

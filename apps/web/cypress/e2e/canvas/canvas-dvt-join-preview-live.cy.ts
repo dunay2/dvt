@@ -26,6 +26,7 @@ import {
   selectCanvasClosure,
 } from '../../support/canvasExecutionSelection';
 import { getVisibleCanvasNodeByCardTitle } from '../../support/canvasGraphAuthoring';
+import { revealCanvasSourceCard } from '../../support/canvasNodeInteraction';
 import { resetE2eApiStubs } from '../../support/e2eApiStub';
 import { seedLiveSelectedClosureDraft } from '../../support/liveCanvasDraftAuthoring';
 import {
@@ -56,7 +57,7 @@ type Publication = { runId: string; evidence: DvtPostgresPublicationEvidence };
 type Workspace = { scope: WorkspaceGraphDraftScope; modelId: string; connectionId: string };
 const sampleTarget = 'pcv1_result';
 const joinTarget = 'joined_orders';
-const joinSources = ['source-orders', 'source-client', 'source-order_details'];
+const joinSources = ['source-orders', 'source-client', 'source-order_details'] as const;
 
 function liveTargetSchema(): string {
   const schema: unknown = Cypress.env('postgresTargetSchema');
@@ -215,6 +216,7 @@ function importJoinModel(): void {
     name: 'Orders + Client + Details',
     resultRelation: joinTarget,
   });
+  revealCanvasSourceCard(joinSources[0]);
   for (const id of joinSources) {
     getVisibleCanvasNode(id).should('exist');
   }
@@ -249,9 +251,10 @@ function previewJoin(): Cypress.Chainable<string> {
 }
 
 function verifyJoinRows(targetSchema: string): void {
-  cy.get('[data-slot="run-itinerary-card"]', { timeout: 30_000 })
+  cy.get('[data-slot="run-detail-status"]', { timeout: 30_000 })
     .should('be.visible')
-    .and('contain.text', 'Completada');
+    .and('have.text', 'Completada');
+  cy.get('[data-slot="run-itinerary-card"]').should('be.visible');
   cy.get('[data-slot="run-result-tab"]').click();
   cy.get('[data-slot="run-dvt-postgres-publication-card"]')
     .should('be.visible')

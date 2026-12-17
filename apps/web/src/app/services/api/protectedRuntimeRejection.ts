@@ -23,7 +23,7 @@ const GRAPH_SOURCE_SELECTION_MISMATCH_MESSAGE =
 const DEPENDENCY_GAP_MESSAGE =
   'Selected closure is missing required upstream dependencies. Adjust the selection and preview execution plan again.';
 const SELECTED_NODE_MISSING_MESSAGE =
-  'Selected nodes are no longer available in the authoritative draft. Refresh the canvas and preview execution plan again.';
+  'Selected nodes are no longer available in the authoritative draft. Refresh the Flow and preview execution plan again.';
 const CYCLE_DETECTED_MESSAGE =
   'Selected closure contains a cycle and cannot be executed. Remove the cycle and preview execution plan again.';
 const START_RUN_EXPIRED_COPY: Record<ApplicationLanguage, string> = {
@@ -79,7 +79,7 @@ export function normalizeProtectedRuntimeRejection(
 
   if (reason === 'capacity_signal_unavailable') {
     return new Error(
-      'Execution runtime readiness is unavailable. Canvas authoring remains available; try again later.'
+      'Execution runtime readiness is unavailable. Flow authoring remains available; try again later.'
     );
   }
 

@@ -123,7 +123,7 @@ function buildNodeTopologySection({
     emptyState:
       topology.tableRows.length === 0
         ? (copy?.sourceOutputs?.emptyState ??
-          'This source has no outgoing connections in the Canvas.')
+          'This source has no outgoing connections in the Flow.')
         : undefined,
   };
 }
