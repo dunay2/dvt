@@ -1,5 +1,5 @@
 /** Owned concern: derive displayed relational geometry and bind card movement to its layout session. */
-import { useLayoutEffect, useMemo, useRef } from 'react';
+import { useLayoutEffect, useMemo } from 'react';
 import { useRelationalLayout } from './relational-layout/RelationalLayoutSession';
 import { useRelationalCardMovement } from './relational-layout/useRelationalCardMovement';
 import {
@@ -50,9 +50,7 @@ export function useCanvasRelationalTreePlacement({
     retainPositionsAfterRemoval,
     compactJoins,
   } = session;
-  const zoomRevealsDetail = !(
-    session.compact ?? Math.round(zoom * 100) < CANVAS_RELATIONAL_DETAIL_ZOOM * 100
-  );
+  const zoomRevealsDetail = Math.round(zoom * 100) >= CANVAS_RELATIONAL_DETAIL_ZOOM * 100;
   const detachedSources = useMemo(
     () => pendingSources?.map(projectPendingSourceOccurrence) ?? [],
     [pendingSources]
@@ -81,22 +79,14 @@ export function useCanvasRelationalTreePlacement({
     () => projectLayout(root, sizes, detached),
     [root, sizes, detached, projectLayout]
   );
-  const compactFrame = useRef<typeof fullLayout.expansionFrame>();
   const { layout, groups } = useMemo(
-    () =>
-      projectCanvasCompactJoinLayout(
-        fullLayout,
-        stagedOperations,
-        compactJoins,
-        session.positions.size ? compactFrame.current : undefined
-      ),
-    [fullLayout, stagedOperations, compactJoins, session.positions]
+    () => projectCanvasCompactJoinLayout(fullLayout, stagedOperations, compactJoins),
+    [fullLayout, stagedOperations, compactJoins]
   );
   const movableCards = useMemo(() => projectCanvasRelationalMovableCards(layout), [layout]);
   useLayoutEffect(() => {
-    compactFrame.current = layout.expansionFrame;
     displayedCards.current = movableCards;
-  }, [displayedCards, movableCards, layout.expansionFrame]);
+  }, [displayedCards, movableCards]);
   const movement = useRelationalCardMovement(movableCards, zoom, session, {
     onManualLayout,
     onDrop,

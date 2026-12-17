@@ -1,7 +1,5 @@
 /** Owned concern: translate card gestures to local positions and report successful drops. */
 import { useEffect, useRef, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
-import { useContext } from 'react';
-import { CanvasConnectionIntent } from '../canvasConnectionIntent';
 import type { CardPosition } from '../canvasRelationalTreeGeometry';
 import { consumeCanvasDragClick } from '../canvasViewportInteraction';
 import {
@@ -35,7 +33,6 @@ export function useRelationalCardMovement(
   >,
   { onManualLayout, onDrop }: CardMovementOptions = {}
 ) {
-  const insert = useContext(CanvasConnectionIntent);
   const drag = useRef<Drag | null>(null);
   const suppressClick = useRef(false);
   const setPosition = (id: string, position: CardPosition, provisional = false) => {
@@ -105,7 +102,7 @@ export function useRelationalCardMovement(
     onPointerUp: (event: PointerEvent<HTMLDivElement>) => {
       const current = drag.current;
       if (current?.pointerId !== event.pointerId) return;
-      finish(acceptRelationalCardDrop(event, current, onDrop, insert));
+      finish(acceptRelationalCardDrop(event, current, onDrop));
     },
     onPointerCancel: cancelPointer,
     onLostPointerCapture: cancelPointer,

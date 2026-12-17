@@ -118,22 +118,6 @@ export function respondModelSqlError(reply: FastifyReply, error: unknown) {
       failure(422, reason, sqlState ? { sqlState } : undefined)
     );
   }
-  if (error instanceof CanvasModelSqlUnavailableError && error.contextRevision) {
-    const { canvasId, transformNodeId } = reply.request.params as {
-      canvasId: string;
-      transformNodeId: string;
-    };
-    reply.log.warn(
-      {
-        requestId: reply.request.id,
-        canvasId,
-        transformNodeId,
-        reason: error.code,
-        ...error.contextRevision,
-      },
-      'Model SQL context changed'
-    );
-  }
   const response = classifyModelSqlError(error);
   if (response.status === 500)
     reply.log.error({ requestId: reply.request.id }, 'Unexpected Model SQL query failure');

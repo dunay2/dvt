@@ -38,43 +38,6 @@ const physicalSql = 'SELECT customers.country FROM public.customers';
 type ModelSqlJourney = ReturnType<typeof stubModelSqlAuthoring> & { writesBefore: number };
 
 describe('Model SQL authoring', () => {
-  it('docks the same SQL draft beside or below its graph and restores the independent sheet', () => {
-    const { model, prefix } = stubModelSqlAuthoring(false, undefined, ['workspace:sql:execute']);
-    selectModel(model);
-    waitForE2eApiCall(`${prefix}/sql-context`, 'GET');
-    cy.get('button[aria-label="Dock Model SQL to the right"]').should('be.visible');
-    const editor = `${panel} .monaco-editor`;
-    replaceNativeEditorText(editor, physicalSql);
-    cy.get(editor).as('modelEditor', { type: 'static' });
-    cy.get('button[aria-label="Dock Model SQL to the right"]').click();
-    assertDockedSql();
-    cy.viewport(760, 700);
-    cy.get(`[data-document="canvas"] ${panel}`).should('be.visible');
-    cy.viewport(1200, 700);
-    assertDockedSql();
-    cy.get('button[aria-label="Dock Model SQL below"]').click();
-    cy.get(`[data-document="canvas"] ${panel}`).should('be.visible');
-    cy.get('@modelEditor')
-      .should('be.visible')
-      .find('.view-lines')
-      .should(($lines) => {
-        expect($lines.text().replaceAll('\u00a0', ' ').trim()).to.equal(physicalSql);
-      });
-    cy.get('[data-slot="workbench-compare"]').click();
-    cy.get(`${panel} [aria-label="Discard SQL changes"]`).click();
-    cy.get('[data-slot="workbench-document-strip"] [role="tab"]').contains(/SQL/).click();
-    cy.get('[data-slot="sql-worksheet-editor"]').should('be.visible');
-    cy.get('[data-slot="canvas-model-toolbar"] button[aria-label="Open Model SQL"]')
-      .should('have.attr', 'aria-expanded', 'false')
-      .click();
-    assertDockedSql();
-    cy.get(`${panel} ${collapseSqlButton}`).click();
-    cy.get('[data-slot="sql-worksheet-editor"]').should('be.visible');
-    cy.then(() => {
-      expect(getE2eApiCalls(`${prefix}/sql-compilation`, 'POST')).to.have.length(0);
-      expect(getE2eApiCalls(`${prefix}/data-sample`, 'POST')).to.have.length(0);
-    });
-  });
   it('explicitly validates, queries, generates and reloads a semantic Model', () => {
     const journey = { ...stubModelSqlAuthoring(), writesBefore: 0 };
     selectModel(journey.model);
@@ -465,10 +428,6 @@ function assertContextualSqlRetainsBuffer(prefix: string, expectedSql: string): 
     .should(($lines) => {
       expect($lines.text().replaceAll('\u00a0', ' ').trim()).to.equal(expectedSql);
     });
-  cy.get('[data-slot="canvas-model-prepared-source"]')
-    .should('not.be.visible')
-    .siblings('summary')
-    .click();
   cy.get('[data-slot="canvas-model-prepared-source"] .view-lines').should(($source) => {
     expect($source.text().replaceAll('\u00a0', ' ').trim()).to.equal(modelSqlSource);
   });
@@ -519,12 +478,4 @@ function openContextualModelSql(): void {
     .should('be.focused')
     .click()
     .should('have.attr', 'aria-expanded', 'true');
-}
-
-function assertDockedSql(): void {
-  cy.get(`[data-document="sql"] ${panel}`).should('be.visible');
-  cy.get('@modelEditor').should('be.visible');
-  cy.get('[data-slot="sql-worksheet-editor"]:visible').should('not.exist');
-  cy.get(`${panel} button[aria-label="Validate"]`).should('be.visible');
-  cy.get(`${panel} button[aria-label="Generate Model"]`).should('be.visible');
 }

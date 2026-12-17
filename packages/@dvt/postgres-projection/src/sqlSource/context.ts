@@ -20,8 +20,6 @@ import {
 import type { PostgresAstNode } from '../postgresAst.js';
 import { isNullTestable } from '../relationalSql/scalarArguments.js';
 
-import type { Cte } from './cteScope.js';
-
 export type ModelSqlSourceColumn = Readonly<{ id: string; name: string; type: Type }>;
 export type ModelSqlSourceInput = Readonly<{
   nodeId: string;
@@ -59,8 +57,6 @@ export type SqlNameScope = Readonly<{
   aggregateOrdinals?: ReadonlyMap<PostgresAstNode, number>;
 }>;
 export type SqlCompilationState = {
-  ctes: ReadonlyMap<PostgresAstNode, Cte>;
-  definitions: Map<Cte, { ordinal: number; input: IndexedRelation }>;
   context: ModelSqlSourceContext;
   plan: Plan;
   entries: IndexedRelation[];
@@ -127,16 +123,11 @@ export function sourceBudget(state: SqlCompilationState): void {
   if (state.remainingNodes < 0)
     sourceError('unsupported_sql', 'SQL exceeds the bounded source complexity.');
 }
-export function createSqlCompilationState(
-  context: ModelSqlSourceContext,
-  ctes: ReadonlyMap<PostgresAstNode, Cte>
-): SqlCompilationState {
+export function createSqlCompilationState(context: ModelSqlSourceContext): SqlCompilationState {
   if (new Set(context.inputs.map((input) => input.sqlName)).size !== context.inputs.length)
     sourceError('ambiguous_reference', 'The logical input namespace is ambiguous.');
   return {
     context,
-    ctes,
-    definitions: new Map(),
     plan: create(PlanSchema, {
       version: {
         ...DVT_SUBSTRAIT_PLAN_VERSION,

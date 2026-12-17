@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { fireEvent } from '@testing-library/dom';
-import { act, useState } from 'react';
+import React, { act, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -139,12 +139,6 @@ describe('DbtAuthoringFields', () => {
     expect(container.textContent).toContain('dbt export');
     expect(sourceInput.value).toBe('raw_orders');
     expect(schemaInput.value).toBe('raw');
-    expect(tableInput.value).toBe('orders');
-    const physical = container.querySelector('input[name="dbt-identifier"]') as HTMLInputElement;
-    act(() => {
-      fireEvent.input(physical, { target: { value: 'orders_current' } });
-    });
-    expect(draftJson()).toContain('"identifier":"orders_current"');
     expect(tableInput.value).toBe('orders');
 
     act(() => {

@@ -46,8 +46,6 @@ export function projectCanonicalNodeToAuthoringNode(
     id: node.id,
     ...(node.sourceDefinitionId == null ? {} : { sourceDefinitionId: node.sourceDefinitionId }),
     ...(node.definitionId == null ? {} : { definitionId: node.definitionId }),
-    ...(node.instancePublication == null ? {} : { instancePublication: node.instancePublication }),
-    ...(node.instanceSource == null ? {} : { instanceSource: node.instanceSource }),
     name: node.name,
     pluginId: node.pluginId,
     kind: toWorkspaceGraphAuthoringNodeKind(node),

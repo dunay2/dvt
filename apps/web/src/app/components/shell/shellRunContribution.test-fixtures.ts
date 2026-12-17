@@ -13,10 +13,10 @@ export function buildCanvasRunContribution(
 
   return {
     source: 'canvas',
-    title: 'Flow operations',
+    title: 'Canvas operations',
     copy: {
-      problemsAriaLabel: 'Flow problems',
-      noProblemsMessage: 'No current Flow problems.',
+      problemsAriaLabel: 'Canvas problems',
+      noProblemsMessage: 'No current Canvas problems.',
       previewAction: 'Create Execution Preview',
       dataAriaLabel: 'Source data sample',
       dataIdleMessage: 'Open a source sample.',
@@ -31,7 +31,7 @@ export function buildCanvasRunContribution(
       dataRefreshAction: 'Refresh',
       dataQueriedAtLabel: 'Queried at',
       dataBoundedLiveTemplate: 'Up to {limit} rows · First page only · No guaranteed row order.',
-      tabsAriaLabel: 'Flow operational drawer',
+      tabsAriaLabel: 'Canvas operational drawer',
       severity: { info: 'Info', warning: 'Warning', error: 'Error' },
     },
     tabs: [],

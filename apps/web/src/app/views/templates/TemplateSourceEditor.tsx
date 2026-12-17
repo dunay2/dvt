@@ -9,7 +9,6 @@ import { Input } from '../../components/ui/input';
 import { Button } from '../../components/ui/button';
 import type { TemplateAuthoring } from './useTemplateAuthoring';
 import type { TemplatesCopy } from './templatesCopy';
-import { templateLanguage } from './templateOutput';
 import styles from './templatesPresentation.module.css';
 
 export type TemplateSourceHandle = { insert: (reference: string) => void };
@@ -41,7 +40,7 @@ export const TemplateSourceEditor = forwardRef<
       <MonacoCodeEditor
         ariaLabel={copy.source}
         loadingLabel={copy.loading}
-        language={templateLanguage(author.template.exportFileName)}
+        language={author.template.exportFileName.endsWith('.yaml') ? 'yaml' : 'sql'}
         value={author.draft.source}
         onChange={(source) => author.update({ source })}
         onMount={(editor) => {

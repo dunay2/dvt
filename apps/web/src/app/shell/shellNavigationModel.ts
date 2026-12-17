@@ -1,5 +1,5 @@
 /** Owned concern: normalize shell navigation views into render-ready shell rail items. */
-import { Factory, FolderOpen, Shield, Puzzle } from 'lucide-react';
+import { FolderOpen, Shield, Puzzle } from 'lucide-react';
 
 import { resolveString, type LocalizableString } from '../plugins/contracts/PluginManifest';
 import type { ShellNavigationViewContribution } from '../plugins/registry';
@@ -32,13 +32,6 @@ const SHELL_NAV: readonly Readonly<
     headingTitle?: LocalizableString;
   }
 >[] = [
-  {
-    to: '/entities',
-    icon: Factory,
-    label: { key: 'navigation.entities', fallback: 'Entities', translations: { es: 'Entidades' } },
-    level: 'extended',
-    source: 'shell',
-  },
   {
     to: '/local-data',
     icon: DuckDbIcon,

@@ -43,5 +43,4 @@ function readLiteralOffset(offset: Expression_Literal): number | undefined {
   if (literalType.case !== 'i64') return undefined;
   const value = literalType.value;
   if (value > 0n && value <= 2147483647n) return Number(value);
-  return undefined;
 }

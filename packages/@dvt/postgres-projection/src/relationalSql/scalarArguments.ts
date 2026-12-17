@@ -9,7 +9,7 @@ export type ScalarArgumentGuard = (types: readonly Type[]) => boolean;
 export const valuesOnly = (fn: Expression_ScalarFunction): boolean =>
   fn.arguments.every((arg) => arg.argType.case === 'value');
 export const sameType =
-  (kind: 'string' | 'bool' | 'i32' | 'i64' | 'fp64'): ScalarArgumentGuard =>
+  (kind: 'string' | 'bool' | 'i64' | 'fp64'): ScalarArgumentGuard =>
   (types) =>
     types.every((type) => type.kind.case === kind);
 const orderable = [

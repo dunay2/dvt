@@ -10,7 +10,6 @@ import type { Plan } from '@buf/substrait_substrait.bufbuild_es/substrait/plan_p
 import {
   readSubstraitAuthoringGroup,
   type SubstraitRelationIndex,
-  type IndexedRelation,
   type RelationPublication,
 } from '@dvt/substrait-analysis';
 
@@ -75,17 +74,6 @@ function fieldsForRelation(
   }));
 }
 
-/** Only one consumer places the shared producer. Other uses link back to its locator. */
-function placementInputs(
-  entry: IndexedRelation,
-  index: SubstraitRelationIndex
-): ReturnType<typeof childInputs> {
-  if (entry.relation.relType.case !== 'reference') return childInputs(entry.relation);
-  const target = index.relations.get(entry.inputs[0]!)!;
-  if (target.consumers[0] !== entry.binding.relationId) return [];
-  return [{ role: 'input', ordinal: 0, rel: target.relation }];
-}
-
 export function buildCanvasRelationalTreeRelation(
   args: Readonly<{
     index: SubstraitRelationIndex;
@@ -109,7 +97,7 @@ export function buildCanvasRelationalTreeRelation(
   for (let ordinal = entries.length - 1; ordinal >= 0; ordinal -= 1) {
     const entry = entries[ordinal]!;
     const id = entry.binding.relationId;
-    const inputs = placementInputs(entry, index);
+    const inputs = childInputs(entry.relation);
     children.set(id, inputs);
     inputs.forEach((input, position) =>
       paths.set(
@@ -139,9 +127,6 @@ export function buildCanvasRelationalTreeRelation(
     const windows = projectStage?.summary.windowFieldCount ?? 0;
     nodes.set(id, {
       locator: `rel:${digest}:${paths.get(id)}`,
-      ...(rel.relType.case === 'reference' && !children.get(id)!.length
-        ? { sharedInputLocator: nodes.get(entry.inputs[0]!)!.locator }
-        : {}),
       operator: operator(rel),
       substraitKind: rel.relType.case ?? 'unknown',
       operation: projectStage?.operation ?? canvasPresentationOperationForRel(rel),

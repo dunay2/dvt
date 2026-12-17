@@ -142,9 +142,10 @@ export function runPublicationModel(
     .then((pathname) => {
       const runId = pathname.split('/').pop()!;
       expect(runId).to.equal(expectedRunId);
-      cy.get('[data-slot="run-detail-status"]', { timeout: 30_000 })
-        .should('be.visible')
-        .and('have.text', 'completed');
+      cy.get('[data-slot="run-itinerary-card"]', { timeout: 30_000 }).should(
+        'contain.text',
+        'completed'
+      );
       return cy
         .request({
           url: `${String(Cypress.env('apiBaseUrl'))}/runs/${runId}?${new URLSearchParams({ ...scope })}`,

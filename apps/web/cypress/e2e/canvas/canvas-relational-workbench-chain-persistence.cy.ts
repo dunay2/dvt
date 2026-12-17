@@ -32,45 +32,6 @@ const joinHeader = '[data-slot="canvas-relational-tree-node"][data-operator="joi
 const compactInputs = '[data-slot="canvas-join-compact-input"]';
 const compactToggle = '[data-slot="canvas-join-compact-toggle"]';
 
-function assertCardOutput({
-  input,
-  output,
-  outputColumns,
-}: Readonly<{ input: string; output: string; outputColumns: string }>): void {
-  const card = '.react-flow__node[data-id="join-transform"]';
-  cy.get('[data-testid="canvas-viewport"]:visible').then(($viewport) => {
-    if ($viewport.is('[data-overview]')) {
-      cy.wrap($viewport).find('[data-slot="canvas-card-density"]').click();
-    }
-  });
-  cy.get('[data-testid="canvas-viewport"]:visible').should('not.have.attr', 'data-overview');
-  cy.then(() => {
-    const { outputs } = savedOutputs();
-    expect(outputs, 'the four-source chain publishes eight fields').to.have.length(8);
-    const writes = getE2eApiCalls('/workspace/graph/draft', 'PUT').length;
-    const samples = getE2eApiCalls(/\/data-sample$/, 'GET').length;
-    cy.get(`${card} [role="tab"]`)
-      .contains(`${output} (${outputs.length})`)
-      .should('have.attr', 'aria-label', `${outputColumns} (${outputs.length})`)
-      .click();
-    cy.get(`${card} [data-slot="graph-node-column-toggle"]`).then(($toggle) => {
-      if ($toggle.attr('aria-expanded') === 'false') cy.wrap($toggle).click();
-    });
-    cy.get(`${card} [data-slot="graph-node-column-piece"]`).should(($fields) => {
-      expect([...$fields].map((field) => field.getAttribute('data-column-name'))).to.deep.equal(
-        outputs.slice(0, 5).map((field) => field.displayName)
-      );
-    });
-    cy.get(`${card} [data-slot="graph-node-column-output-state"]`).should('not.exist');
-    cy.get(`${card} [role="tab"]`).contains(input).click();
-    cy.get(`${card} [role="tab"]`).contains(output).click();
-    cy.then(() => {
-      expect(getE2eApiCalls('/workspace/graph/draft', 'PUT')).to.have.length(writes);
-      expect(getE2eApiCalls(/\/data-sample$/, 'GET')).to.have.length(samples);
-    });
-  });
-}
-
 function dropOriginOnJoin(name: string): void {
   const read = '[data-slot="canvas-relational-tree-node"][data-operator="read"]';
   cy.get('[data-slot="canvas-relational-tree-fit"]').click();
@@ -111,11 +72,6 @@ describe('Workbench chain-persistence', () => {
     cy.get(compactInputs).should('have.length', 2);
     cy.get(edges).should('not.exist');
     cy.get(compactToggle).should('have.attr', 'aria-pressed', 'true').click();
-    cy.get(edges).should('have.length', 2);
-    const groupToggle = '[data-slot="canvas-relational-compact-all"]';
-    cy.get(groupToggle).should('have.attr', 'aria-pressed', 'false').click();
-    cy.get(compactInputs).should('have.length', 2);
-    cy.get(groupToggle).should('have.attr', 'aria-pressed', 'true').click();
     cy.get(edges).should('have.length', 2);
     cy.get('[data-slot="canvas-staged-operation-inspector"]').should('contain.text', 'customer_id');
     cy.get('[data-slot="canvas-relational-tree-cancel"]').click();
@@ -243,6 +199,43 @@ describe('Workbench chain-persistence', () => {
     });
   }
   it('saves the complete chain before an explicit model sample and reloads it', () => {
+    const assertCardOutput = ({
+      input,
+      output,
+      outputColumns,
+    }: Readonly<{ input: string; output: string; outputColumns: string }>): void => {
+      const card = '.react-flow__node[data-id="join-transform"]';
+      cy.get('[data-testid="canvas-viewport"]:visible').then(($viewport) => {
+        if ($viewport.is('[data-overview]')) {
+          cy.wrap($viewport).find('.react-flow__controls-zoomin').click().click();
+        }
+      });
+      cy.then(() => {
+        const { outputs } = savedOutputs();
+        expect(outputs, 'the four-source chain publishes eight fields').to.have.length(8);
+        const writes = getE2eApiCalls('/workspace/graph/draft', 'PUT').length;
+        const samples = getE2eApiCalls(/\/data-sample$/, 'GET').length;
+        cy.get(`${card} [role="tab"]`)
+          .contains(`${output} (${outputs.length})`)
+          .should('have.attr', 'aria-label', `${outputColumns} (${outputs.length})`)
+          .click();
+        cy.get(`${card} [data-slot="graph-node-column-toggle"]`).then(($toggle) => {
+          if ($toggle.attr('aria-expanded') === 'false') cy.wrap($toggle).click();
+        });
+        cy.get(`${card} [data-slot="graph-node-column-piece"]`).should(($fields) => {
+          expect([...$fields].map((field) => field.getAttribute('data-column-name'))).to.deep.equal(
+            outputs.slice(0, 5).map((field) => field.displayName)
+          );
+        });
+        cy.get(`${card} [data-slot="graph-node-column-output-state"]`).should('not.exist');
+        cy.get(`${card} [role="tab"]`).contains(input).click();
+        cy.get(`${card} [role="tab"]`).contains(output).click();
+        cy.then(() => {
+          expect(getE2eApiCalls('/workspace/graph/draft', 'PUT')).to.have.length(writes);
+          expect(getE2eApiCalls(/\/data-sample$/, 'GET')).to.have.length(samples);
+        });
+      });
+    };
     authorFourSourceChain();
     cy.get('[data-slot="canvas-relational-tree-apply"]').click();
     cy.wrap(null).should(() => {

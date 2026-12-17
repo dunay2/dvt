@@ -35,7 +35,7 @@ describe('dbt external-authority Canvas projection architecture', () => {
   });
   it('adapts external dbt authority into the one shared Canvas composition and kind', () => {
     const route = readAppSource('../Canvas.tsx');
-    const authoritySurface = readAppSource('useDbtProjectFilesAuthoritySurface.ts');
+    const authoritySurface = readAppSource('useDbtProjectFilesAuthoritySurface.tsx');
 
     expect(route).toContain('function CanvasRouteSurface');
     expect(route).toContain('useDbtProjectFilesAuthoritySurface');
@@ -52,20 +52,8 @@ describe('dbt external-authority Canvas projection architecture', () => {
     expect(existsSync(appPath('DbtProjectFileCanvasView.tsx'))).toBe(false);
   });
 
-  it('keeps query decisions and JSX out of the Canvas composition hook', () => {
-    const hook = readAppSource('useDbtProjectFilesAuthoritySurface.ts');
-    const view = readAppSource('DbtProjectFileStatus.tsx');
-    const state = readAppSource('dbtProjectFileSurfaceState.ts');
-
-    expect(hook).toContain('usePublishedRouteBootstrap');
-    expect(hook).toContain('resolveDbtProjectFileState');
-    expect(hook).not.toMatch(/\.freshness|\.diagnostics|\.isPending|\.isError/);
-    expect(view).not.toMatch(/Controller|\.query|\/services\/|\/bootstrap\/|\/ports\//);
-    expect(state).not.toMatch(/Controller|from 'react'|\/services\/|CanvasStateViews/);
-  });
-
   it('uses the shared dbt Canvas surface policy instead of a file-authority Canvas species', () => {
-    const authoritySurface = readAppSource('useDbtProjectFilesAuthoritySurface.ts');
+    const authoritySurface = readAppSource('useDbtProjectFilesAuthoritySurface.tsx');
     const sharedStrategy = readAppSource('../../plugins/dbt/dbtCanvasSurfaceStrategy.ts');
 
     expect(authoritySurface).toContain("from '../../plugins/dbt/dbtCanvasSurfaceStrategy'");
@@ -77,7 +65,7 @@ describe('dbt external-authority Canvas projection architecture', () => {
   });
 
   it('keeps external dbt authority read-only without a parallel Canvas controller contract', () => {
-    const authoritySurface = readAppSource('useDbtProjectFilesAuthoritySurface.ts');
+    const authoritySurface = readAppSource('useDbtProjectFilesAuthoritySurface.tsx');
     const authorityController = readAppSource('useDbtProjectFilesAuthorityController.ts');
     const execution = readAppSource('useDbtProjectFileExecution.ts');
 

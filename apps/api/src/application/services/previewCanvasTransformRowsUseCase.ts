@@ -126,7 +126,8 @@ export class PreviewCanvasTransformRowsUseCase {
   ): Promise<TransformDataSampleResponse> {
     const connection = await this.previewConnection(context, prepared.connectionRef);
     const sample = await this.deps.probe.previewTransformRows({
-      ...connection,
+      type: connection.type,
+      credentialRef: connection.credentialRef,
       sql: prepared.sql,
       limit: input.limit,
       ...(prepared.orderBy == null ? {} : { orderBy: prepared.orderBy }),
@@ -166,10 +167,6 @@ export class PreviewCanvasTransformRowsUseCase {
       throw new CanvasTransformDataSampleUnavailableError('connection_mismatch');
     }
 
-    return {
-      type: connection.type,
-      database: connection.database,
-      credentialRef: connection.credentialRef,
-    };
+    return { type: connection.type, credentialRef: connection.credentialRef };
   }
 }

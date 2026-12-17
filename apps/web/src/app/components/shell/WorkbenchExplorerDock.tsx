@@ -1,9 +1,9 @@
-/** The shell owns placement. Keep one live editor or catalogue when changing its placement. */
+/** The shell owns placement. Preserve one live catalogue when changing comparison geometry. */
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import styles from './WorkbenchDocuments.module.css';
 
-export function WorkbenchDock({
+export function WorkbenchExplorerDock({
   destination,
   children,
 }: Readonly<{ destination: HTMLDivElement | null; children: ReactNode }>) {

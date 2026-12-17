@@ -42,14 +42,14 @@ describe('Canvas route state smoke', () => {
         isLoadingGraph: true,
       },
       surface: {
-        text: 'Loading Flow',
+        text: 'Loading canvas',
         slot: 'canvas-loading-state',
         viewportVisible: false,
       },
       bootstrap: {
         routeState: 'loading_graph',
         readinessStatus: 'pending',
-        readinessDetail: 'Loading workspace graph for Flow',
+        readinessDetail: 'Loading workspace graph for canvas',
       },
     },
     {
@@ -58,14 +58,14 @@ describe('Canvas route state smoke', () => {
         canvasDocument: null,
       },
       surface: {
-        text: 'Flow',
+        text: 'Canvas',
         slot: 'canvas-playground-empty-state',
         viewportVisible: false,
       },
       bootstrap: {
         routeState: 'needs_canvas',
         readinessStatus: 'complete',
-        readinessDetail: 'Ready to create your first Flow',
+        readinessDetail: 'Canvas playground is ready to create the first canvas',
       },
     },
   ])('$name', async ({ overrides, surface, bootstrap }) => {

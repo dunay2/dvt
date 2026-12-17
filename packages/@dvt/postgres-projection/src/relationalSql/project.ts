@@ -17,7 +17,6 @@ import { producerReadSql, type ProducerSqlBinding } from './producerRead.js';
 import { relationSql } from './relations.js';
 import { projectSqlResult } from './resultProjection.js';
 import { selectAst, unsupported, type SqlInput } from './scope.js';
-import { SharedSources } from './sharedSources.js';
 
 export type SubstraitPostgresAstProjection = Readonly<{
   ast: PostgresAstNode;
@@ -97,7 +96,6 @@ export function projectSubstraitToPostgresAst(
   const analysis = deriveSubstraitSchemas(document);
   const sources = admitSqlSources(document, analysis, producers);
   const rendered = new Map<string, SqlInput>();
-  const shared = new SharedSources();
   for (const id of analysis.index.postorder) {
     const entry = analysis.index.relations.get(id)!;
     rendered.set(
@@ -107,17 +105,16 @@ export function projectSubstraitToPostgresAst(
         : relationSql({
             plan: document.plan,
             entry,
-            inputs: shared.inputs(entry, rendered),
+            inputs: entry.inputs.map((input) => rendered.get(input)!),
             fields: analysis.schemas.get(id)!,
           })
     );
   }
-  const result = projectSqlResult(
+  return projectSqlResult(
     document,
     analysis.index.rootId,
     rendered.get(analysis.index.rootId)!,
     sources,
     resultMode
   );
-  return { ...result, ast: shared.wrap(result.ast) };
 }

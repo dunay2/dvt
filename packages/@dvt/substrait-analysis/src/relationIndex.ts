@@ -13,8 +13,8 @@ import {
   type DvtSubstraitRelationBindingV1,
 } from '@dvt/contracts';
 
-import { requirePlanRoot, SubstraitAnalysisError, type SubstraitDocument } from './document.js';
-import { indexPlan, type PlanIndex, type MutableRelation } from './relationPlan.js';
+import { SubstraitAnalysisError, type SubstraitDocument } from './document.js';
+import { readRelationStructure } from './relationStructure.js';
 
 export type IndexedRelation = Readonly<{
   relation: Rel;
@@ -30,6 +30,14 @@ export type SubstraitRelationIndex = Readonly<{
   fields: ReadonlyMap<string, DvtSubstraitFieldBindingV1>;
   postorder: readonly string[];
 }>;
+type MutableRelation = {
+  relation: Rel;
+  binding: DvtSubstraitRelationBindingV1;
+  inputs: string[];
+  consumers: string[];
+  fields: DvtSubstraitFieldBindingV1[];
+};
+
 export type RelationIndexResult =
   | Readonly<{ ok: true; index: SubstraitRelationIndex }>
   | Readonly<{ ok: false; error: SubstraitAnalysisError }>;
@@ -44,7 +52,13 @@ export function indexSubstraitRelations(document: SubstraitDocument): RelationIn
 }
 
 function buildRelationIndex(document: SubstraitDocument): SubstraitRelationIndex {
-  const root = requirePlanRoot(document.plan);
+  const root = document.plan.relations[0]?.relType;
+  if (document.plan.relations.length !== 1 || root?.case !== 'root' || root.value.input == null) {
+    throw new SubstraitAnalysisError(
+      'invalid_structure',
+      'Expected one rooted Substrait relation.'
+    );
+  }
   if (!DvtSubstraitAuthoringSidecarV1Schema.safeParse(document.sidecar).success) {
     throw new SubstraitAnalysisError(
       'invalid_binding',
@@ -56,14 +70,38 @@ function buildRelationIndex(document: SubstraitDocument): SubstraitRelationIndex
   );
   const byAnchor = new Map<number, string>();
   const relations = new Map<string, MutableRelation>();
-  const graph = { bindings, byAnchor, relations };
-  const { rootId, postorder } = indexPlan(document, root.input!, graph);
-  validateBindings(graph);
-  const fields = indexFields(document, relations);
-  return { rootId, relations, byAnchor, fields, postorder };
-}
-
-function validateBindings({ bindings, relations, byAnchor }: PlanIndex): void {
+  const preorder: string[] = [];
+  const pending: { relation: Rel; consumer?: string }[] = [{ relation: root.value.input }];
+  while (pending.length > 0) {
+    const { relation, consumer } = pending.pop()!;
+    const { common, inputs } = readRelationStructure(relation);
+    const anchor = common?.relAnchor;
+    const binding = anchor == null ? undefined : bindings.get(anchor);
+    if (binding == null || byAnchor.has(binding.relAnchor)) {
+      throw new SubstraitAnalysisError(
+        'invalid_binding',
+        'Every relation occurrence must have one unique anchor and binding.'
+      );
+    }
+    const id = binding.relationId;
+    if (binding.producerRef != null && relation.relType.case !== 'read')
+      throw new SubstraitAnalysisError(
+        'invalid_binding',
+        'Only an input Read can reference a producer.'
+      );
+    byAnchor.set(binding.relAnchor, id);
+    relations.set(id, {
+      relation,
+      binding,
+      inputs: [],
+      consumers: consumer == null ? [] : [consumer],
+      fields: [],
+    });
+    preorder.push(id);
+    if (consumer != null) relations.get(consumer)!.inputs.push(id);
+    // Right-first preorder reversed below gives left-to-right postorder.
+    for (const input of inputs) pending.push({ relation: input, consumer: id });
+  }
   if (relations.size !== bindings.size) {
     throw new SubstraitAnalysisError('invalid_binding', 'A relation binding is outside the plan.');
   }
@@ -73,12 +111,6 @@ function validateBindings({ bindings, relations, byAnchor }: PlanIndex): void {
   );
   if (groupIssue != null)
     throw new SubstraitAnalysisError('invalid_binding', groupIssue.message, groupIssue.relationId);
-}
-
-function indexFields(
-  document: SubstraitDocument,
-  relations: Map<string, MutableRelation>
-): SubstraitRelationIndex['fields'] {
   const fields = new Map<string, DvtSubstraitFieldBindingV1>();
   for (const field of document.sidecar.fields) {
     fields.set(field.fieldId, field);
@@ -88,5 +120,5 @@ function indexFields(
     entry.inputs.reverse();
     entry.fields.sort((a, b) => a.outputOrdinal - b.outputOrdinal);
   }
-  return fields;
+  return { rootId: preorder[0]!, relations, byAnchor, fields, postorder: preorder.reverse() };
 }

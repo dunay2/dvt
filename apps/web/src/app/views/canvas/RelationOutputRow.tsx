@@ -10,7 +10,7 @@ import { GripVertical } from 'lucide-react';
 import type { DragEventHandler, KeyboardEventHandler } from 'react';
 import { Input } from '../../components/ui/input';
 import type { CanvasViewCopy } from './canvasCopy.types';
-import type { PresentedSlot } from './canvasWindowAlias';
+import type { RelationOutputSlot } from './canvasRelationOutputSchema';
 import type { CanvasInspectorNodeDraftErrorCode } from './canvasInspectorAuthoringErrorCodes';
 import { formatCanvasInspectorNodeDraftError } from './canvasCopyFormatting';
 import { FieldInclusionToggle } from '../../components/inspector/FieldInclusionToggle';
@@ -40,7 +40,7 @@ export function RelationOutputRow({
   onKeyDown,
   orderingOnly = false,
 }: Readonly<{
-  field: PresentedSlot;
+  field: RelationOutputSlot;
   disabled: boolean;
   busy?: boolean;
   copy: CanvasViewCopy;
@@ -97,9 +97,7 @@ export function RelationOutputRow({
           />
         ) : null}
         {orderingOnly ? (
-          <span className="min-w-0 flex-1 truncate">
-            {field.outputAlias ? `${field.outputAlias} · ${field.name}` : field.name}
-          </span>
+          <span className="min-w-0 flex-1 truncate">{field.name}</span>
         ) : (
           <>
             <FieldInclusionToggle
@@ -130,9 +128,7 @@ export function RelationOutputRow({
                   data-slot="relation-output-expression"
                   className="block wrap-break-word text-xs text-(--text-muted)"
                 >
-                  {field.outputAlias
-                    ? `${field.outputAlias} · ${field.expression}`
-                    : field.expression}
+                  {field.expression}
                 </code>
               ) : null}
             </div>

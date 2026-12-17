@@ -8,7 +8,7 @@
 import { canvasResourceLabels } from '../canvasResourceKind';
 
 const en = {
-  navigation: 'Flow explorer',
+  navigation: 'Canvas explorer',
   panels: 'Explore workspace',
   resourcesPanel: 'Explore models and sources',
   connectionsPanel: 'Explore connections',
@@ -49,7 +49,7 @@ const en = {
   schema: 'Schema',
   type: 'Type',
   deleteEmptyModel: 'Delete empty draft',
-  deleteEmptyModelUnavailable: 'This draft has content or is still used by a Model or Flow.',
+  deleteEmptyModelUnavailable: 'This draft has content or is still used by a Model or Canvas.',
   resize: 'Resize explorer',
   collapse: 'Collapse explorer',
   close: 'Close explorer',
@@ -58,13 +58,13 @@ const en = {
   modelInputs: 'Model inputs',
   chooseModelContext: 'Choose a Model block',
   modelContextDescription:
-    'This Model appears more than once on the Flow. Choose the block whose inputs you want to use.',
+    'This Model appears more than once on the Canvas. Choose the block whose inputs you want to use.',
   projectModelsLoading: 'Loading project models…',
   modelSchemaUnavailable: 'The model output schema or execution connection is unavailable.',
-  projectModelsUnavailable: 'Project models are unavailable. Flow elements remain accessible.',
+  projectModelsUnavailable: 'Project models are unavailable. Canvas elements remain accessible.',
 };
 const es: typeof en = {
-  navigation: 'Explorador del Flow',
+  navigation: 'Explorador del Canvas',
   panels: 'Explorar espacio de trabajo',
   resourcesPanel: 'Explorar modelos y fuentes',
   connectionsPanel: 'Explorar conexiones',
@@ -105,7 +105,8 @@ const es: typeof en = {
   schema: 'Esquema',
   type: 'Tipo',
   deleteEmptyModel: 'Eliminar borrador vacío',
-  deleteEmptyModelUnavailable: 'Este borrador tiene contenido o sigue en uso por un modelo o Flow.',
+  deleteEmptyModelUnavailable:
+    'Este borrador tiene contenido o sigue en uso por un modelo o canvas.',
   resize: 'Ajustar ancho del explorador',
   collapse: 'Plegar explorador',
   close: 'Cerrar explorador',
@@ -114,12 +115,12 @@ const es: typeof en = {
   modelInputs: 'Entradas del modelo',
   chooseModelContext: 'Elegir un bloque del modelo',
   modelContextDescription:
-    'Este modelo aparece varias veces en el Flow. Elige el bloque cuyas entradas quieres utilizar.',
+    'Este modelo aparece varias veces en el canvas. Elige el bloque cuyas entradas quieres utilizar.',
   projectModelsLoading: 'Cargando modelos del proyecto…',
   modelSchemaUnavailable:
     'El esquema de salida o la conexión de ejecución del modelo no están disponibles.',
   projectModelsUnavailable:
-    'Los modelos del proyecto no están disponibles. Puedes seguir consultando los elementos del Flow.',
+    'Los modelos del proyecto no están disponibles. Puedes seguir consultando los elementos del Canvas.',
 };
 export function resolveCanvasExplorerCopy(language: string): typeof en {
   return language === 'es' ? es : en;

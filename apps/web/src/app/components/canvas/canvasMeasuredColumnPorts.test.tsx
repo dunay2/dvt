@@ -11,18 +11,14 @@ vi.mock('@xyflow/react', () => ({
   useReactFlow: () => native,
 }));
 
-function MountedRow({ id }: Readonly<{ id: string }>): null {
-  const notify = useContext(CanvasMeasuredColumnPorts);
-  useLayoutEffect(() => notify?.(id, [id + '-field']), [id, notify]);
+function MountedRow({ id }: { id: string }): null {
+  const notify = useContext(CanvasMeasuredColumnPorts)!;
+  useLayoutEffect(() => notify(id, [id + '-field']), [id, notify]);
   return null;
 }
 
-function Canvas({
-  edges,
-  showTarget,
-  compact,
-}: Readonly<{ edges: Edge[]; showTarget: boolean; compact: boolean }>): JSX.Element {
-  const ports = useMeasuredColumnEdges(edges, compact);
+function Canvas({ edges, showTarget }: { edges: Edge[]; showTarget: boolean }): JSX.Element {
+  const ports = useMeasuredColumnEdges(edges);
   return (
     <CanvasMeasuredColumnPorts.Provider value={ports.onColumnLayout}>
       <output>{ports.edges.map((edge) => edge.id).join(',')}</output>
@@ -54,29 +50,19 @@ it('admits both newly measured handles in one frame, removes the hidden row and 
       targetHandle: 'B-field',
     },
   ];
-  function render(showTarget: boolean, compact = false): void {
-    act(() => root.render(<Canvas edges={edges} showTarget={showTarget} compact={compact} />));
+  function render(showTarget: boolean): void {
+    act(() => root.render(<Canvas edges={edges} showTarget={showTarget} />));
   }
-  function measure(): void {
+  try {
+    native.getInternalNode.mockReturnValue(undefined);
+    render(true);
+    expect(container.textContent).toBe('dependency');
     native.getInternalNode.mockImplementation((id: string) => ({
       internals: { handleBounds: { [id === 'A' ? 'source' : 'target']: [{ id: id + '-field' }] } },
     }));
     act(() => {
       for (const callback of frames.values()) callback(0);
     });
-  }
-  try {
-    native.getInternalNode.mockReturnValue(undefined);
-    render(true);
-    expect(container.textContent).toBe('dependency');
-    measure();
-    expect(container.textContent).toBe('dependency,field');
-    render(true, true);
-    expect(container.textContent).toBe('dependency');
-    native.getInternalNode.mockReturnValue(undefined);
-    render(true);
-    expect(container.textContent).toBe('dependency');
-    measure();
     expect(container.textContent).toBe('dependency,field');
     render(false);
     expect(container.textContent).toBe('dependency');

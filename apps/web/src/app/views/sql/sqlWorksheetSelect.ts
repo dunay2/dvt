@@ -60,7 +60,7 @@ export function sqlWorksheetRelationColumns(
   relation: SqlWorksheetRelation,
   database: string,
   objects: readonly Pick<SourceObject, 'locator' | 'columns'>[]
-): readonly string[] | undefined {
+): readonly string[] {
   const identity = [database, relation.schema, relation.name];
   const match = objects.find(({ locator }) => {
     if (locator.kind !== 'relation') return false;
@@ -68,8 +68,7 @@ export function sqlWorksheetRelationColumns(
       (part, index) => part === identity[index]
     );
   });
-  if (!match) return undefined;
-  return match.columns?.map(({ name }) => name) ?? [];
+  return match?.columns?.map(({ name }) => name) ?? [];
 }
 
 export function filterSqlWorksheetProjections(

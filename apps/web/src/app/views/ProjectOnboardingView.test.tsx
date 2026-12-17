@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { fireEvent, getByRole } from '@testing-library/dom';
-import { act } from 'react';
+import React, { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { waitForReactQuery, withTestQueryClient } from '../../testing/reactQueryHarness';

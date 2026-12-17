@@ -262,29 +262,6 @@ describe('explicit producer/consumer SQL projection', () => {
     expect(render).toHaveBeenCalledTimes(1);
   });
 
-  it('stops before rendering when a refreshed producer no longer publishes any selected field', async () => {
-    const target = consumer(compositionalFixture('cross'), 'producer');
-    const producer = orderedProducer();
-    const before = globalThis.structuredClone(target);
-    const render = vi.spyOn(renderer, 'renderPostgresAst');
-    await expect(
-      projectSubstraitProducerGraph({
-        targetId: 'consumer',
-        sources: new Map([['physical', producer.sidecar.relations[0]!.sourceRef!]]),
-        documents: new Map([
-          ['producer', producer],
-          ['consumer', target],
-        ]),
-        edges: [
-          { sourceId: 'physical', targetId: 'producer' },
-          { sourceId: 'producer', targetId: 'consumer' },
-        ],
-      })
-    ).rejects.toThrow('Producer refresh removed every output field');
-    expect(render).not.toHaveBeenCalled();
-    expect(target).toEqual(before);
-  });
-
   it('rejects a producer reference without an authorized direct edge', async () => {
     const producer = compositionalFixture('cross');
     const render = vi.spyOn(renderer, 'renderPostgresAst');

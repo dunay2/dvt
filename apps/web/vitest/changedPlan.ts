@@ -22,7 +22,6 @@ import {
 } from './classification';
 import { composeWebVitestCommandPlan, type WebVitestCommandPlan } from './commands';
 import {
-  isWebDbtRecipe,
   normalizeWebVitestChangedPath,
   isWebVitestTestPath,
   isWebVitestGovernancePath,
@@ -106,10 +105,11 @@ export function resolveWebVitestChangedSuitePlan(
 
     if (!webPath) continue;
 
-    const dbtRecipe = isWebDbtRecipe(webPath);
-    if (dbtRecipe || isBaseRecipe(webPath)) {
+    if (
+      posix.dirname(webPath) === 'src/app/views/templates/library' &&
+      /\.(?:sql|ya?ml)$/iu.test(webPath)
+    ) {
       addExactTestPath('unit', 'src/app/views/templates/templatesViewModel.test.ts');
-      if (dbtRecipe) addExactTestPath('unit', 'src/app/views/templates/templateDbtProject.test.ts');
       continue;
     }
 
@@ -154,11 +154,4 @@ export function resolveWebVitestChangedSuitePlan(
     commandPlan: plan.commandPlan,
     requiresDependencies: plan.requiresDependencies,
   };
-}
-
-function isBaseRecipe(webPath: string): boolean {
-  return (
-    posix.dirname(webPath) === 'src/app/views/templates/library' &&
-    /\.(?:sql|ya?ml)$/iu.test(webPath)
-  );
 }

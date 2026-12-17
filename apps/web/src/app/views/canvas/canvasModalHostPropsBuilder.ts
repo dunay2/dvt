@@ -5,33 +5,30 @@ import { DVT_REJECTIONS } from '@dvt/contracts';
 import { flushSync } from 'react-dom';
 import { canvasViewCopy } from './copy';
 import type { useCanvasController } from './useCanvasController';
-import type { UseCanvasExecutionActionsResult } from './canvasExecutionActions.types';
-import type { CanvasModalHostProps, CanvasPlanPreviewModalContract } from './canvasModalHost.types';
+import type { CanvasModalHostProps } from './canvasModalHost.types';
 import { useCanvasWorkspaceMenuContributionStore } from './canvasWorkspaceMenuContributionStore';
 import { focusAfterCanvasNavigation } from './useCanvasWorkbenchFocus';
 
 type CanvasController = ReturnType<typeof useCanvasController>;
 
-type PreviewSource = Pick<
-  UseCanvasExecutionActionsResult,
-  | 'planModalOpen'
-  | 'setPlanModalOpen'
-  | 'latestPreviewOutcome'
-  | 'canStartRun'
-  | 'planRunReadiness'
-  | 'runSubmission'
-  | 'handleStartRun'
->;
-
 type CanvasModalHostBuilderSource = Readonly<
-  PreviewSource &
-    Pick<
-      CanvasController,
-      'activeCanvasId' | 'currentPlan' | 'handleInspectNode' | 'inspectorGraphNodes'
-    >
+  Pick<
+    CanvasController,
+    | 'activeCanvasId'
+    | 'planModalOpen'
+    | 'setPlanModalOpen'
+    | 'currentPlan'
+    | 'latestPreviewOutcome'
+    | 'canStartRun'
+    | 'planRunReadiness'
+    | 'runSubmission'
+    | 'handleStartRun'
+    | 'handleInspectNode'
+    | 'inspectorGraphNodes'
+  >
 >;
 
-export function openMaterializationProperties(
+function openMaterializationProperties(
   controller: CanvasModalHostBuilderSource,
   nodeId: string
 ): void {
@@ -43,10 +40,8 @@ export function openMaterializationProperties(
     return true;
   });
   if (!opened) return;
-  const model = `[data-slot="canvas-node-workbench-overlay"] [data-model-id="${CSS.escape(nodeId)}"]`;
   focusAfterCanvasNavigation(
-    `${model} [name="dvt-transform-materialization"]`,
-    `${model} [name^="dvt-transform-"][aria-invalid="true"]`
+    `[data-slot="canvas-node-workbench-overlay"] [data-model-id="${CSS.escape(nodeId)}"] [name="dvt-transform-materialization"]`
   );
 }
 
@@ -63,31 +58,22 @@ function materializationRepair(controller: CanvasModalHostBuilderSource) {
   };
 }
 
-export function buildCanvasPlanPreview(
-  execution: PreviewSource,
-  plan: CanvasPlanPreviewModalContract['plan']
-): CanvasPlanPreviewModalContract {
-  return {
-    open: execution.planModalOpen,
-    plan,
-    outcome: execution.latestPreviewOutcome,
-    canStartRun: execution.canStartRun,
-    startRunMessage: execution.planRunReadiness.summary,
-    runSubmission: execution.runSubmission,
-    onClose: () => execution.setPlanModalOpen(false),
-    onStartRun: () => {
-      void execution.handleStartRun();
-    },
-  };
-}
-
 export function buildCanvasModalHostProps(
   controller: CanvasModalHostBuilderSource
 ): CanvasModalHostProps {
   return {
     planPreview: {
-      ...buildCanvasPlanPreview(controller, controller.currentPlan),
+      open: controller.planModalOpen,
+      plan: controller.currentPlan,
+      outcome: controller.latestPreviewOutcome,
+      canStartRun: controller.canStartRun,
+      startRunMessage: controller.planRunReadiness.summary,
+      runSubmission: controller.runSubmission,
       repair: materializationRepair(controller),
+      onClose: () => controller.setPlanModalOpen(false),
+      onStartRun: () => {
+        void controller.handleStartRun();
+      },
     },
   };
 }

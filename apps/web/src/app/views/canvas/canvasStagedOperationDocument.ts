@@ -8,7 +8,7 @@
 import { indexSubstraitRelations, type SubstraitDocument } from '@dvt/substrait-analysis';
 import type { CanvasStagedOperation } from './canvasStagedOperation';
 import { decodeDvtSubstraitSemanticDocument } from './canvasDvtSubstraitSemanticDocument';
-import { createSourceDocument, projectCanvasStagedDocument } from './canvasSourceDocument';
+import { createSourceDocument } from './canvasSourceDocument';
 import type { PendingSourceOccurrence } from './relational-source-occurrence/pendingSourceOccurrence';
 import { CanvasRelationAnalysisSession } from './canvasRelationAnalysisSession';
 import type { CanvasRelationalFieldReference } from './canvasRelationalTreeDrag';
@@ -45,7 +45,26 @@ export function resolveCanvasStagedEditingDocument(
   return document;
 }
 
-export { projectCanvasStagedDocument };
+/** Project one owned subtree without changing expressions, aliases or stable field identities. */
+export function projectCanvasStagedDocument(
+  document: SubstraitDocument,
+  relationId: string
+): SubstraitDocument | null {
+  const indexed = indexSubstraitRelations(document);
+  if (!indexed.ok) return null;
+  const root = indexed.index.relations.get(relationId);
+  if (root == null) return null;
+  const reachable = new Set([relationId]);
+  for (const id of reachable)
+    for (const input of indexed.index.relations.get(id)!.inputs) reachable.add(input);
+  return createSourceDocument(
+    indexed.index.postorder
+      .filter((id) => reachable.has(id))
+      .map((id) => indexed.index.relations.get(id)!),
+    root,
+    document.plan
+  );
+}
 
 export function resolveCanvasStagedProducerDocument(args: {
   relationId: string | null;
@@ -64,28 +83,6 @@ export function resolveCanvasStagedProducerDocument(args: {
   return projectCanvasStagedDocument(args.canonical, relationId);
 }
 
-function openStagedProducer(
-  staged: CanvasStagedOperation,
-  reference: CanvasRelationalFieldReference
-) {
-  if (reference.rootId !== staged.id || reference.producerPlanSha256 == null) return null;
-  if (reference.producerPlanSha256 !== staged.semanticDocument?.semanticPlan.sha256) return null;
-  const document = decodeCanvasStagedOperation(staged);
-  if (document == null) return null;
-  const session = new CanvasRelationAnalysisSession(`${staged.id}:field-producer`);
-  try {
-    session.receive(document);
-    if (session.rootId !== staged.id) {
-      session.dispose();
-      return null;
-    }
-    return { document, session, dispose: () => session.dispose() };
-  } catch {
-    session.dispose();
-    return null;
-  }
-}
-
 /** Open the exact authority behind a field drag; staged plans carry their own revision scope. */
 export function openCanvasStagedFieldProducer(args: {
   reference: CanvasRelationalFieldReference;
@@ -98,9 +95,34 @@ export function openCanvasStagedFieldProducer(args: {
   dispose: () => void;
 }> | null {
   const staged = args.operations.find((operation) => operation.id === args.reference.relationId);
-  if (staged != null) return openStagedProducer(staged, args.reference);
-  if (args.reference.producerPlanSha256 != null) return null;
-  if (args.canonical == null || args.canonicalSession == null) return null;
+  if (staged != null) {
+    if (
+      args.reference.rootId !== staged.id ||
+      args.reference.producerPlanSha256 == null ||
+      args.reference.producerPlanSha256 !== staged.semanticDocument?.semanticPlan.sha256
+    )
+      return null;
+    const document = decodeCanvasStagedOperation(staged);
+    if (document == null) return null;
+    const session = new CanvasRelationAnalysisSession(`${staged.id}:field-producer`);
+    try {
+      session.receive(document);
+      if (session.rootId !== staged.id) {
+        session.dispose();
+        return null;
+      }
+      return { document, session, dispose: () => session.dispose() };
+    } catch {
+      session.dispose();
+      return null;
+    }
+  }
+  if (
+    args.reference.producerPlanSha256 != null ||
+    args.canonical == null ||
+    args.canonicalSession == null
+  )
+    return null;
   return {
     document: args.canonical,
     session: args.canonicalSession,

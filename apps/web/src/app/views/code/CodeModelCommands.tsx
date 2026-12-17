@@ -12,7 +12,7 @@ import type { FileContent } from '../../ports/workspace';
 import { useSessionContext } from '../../services/AppServicesContext';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
 import { useAuthorizationStore } from '../../stores/authorizationStore';
-import { resolveCodeProjectResource, codeFileResourceType } from './codeProjectResource';
+import { resolveCodeSelectedModel } from './codeInlineReferences';
 import { CodeModelCommandBar } from './CodeModelCommandBar';
 import { useCodeModelExecution } from './useCodeModelExecution';
 import { CodeRunParametersDialog } from './CodeRunParametersDialog';
@@ -33,11 +33,8 @@ export function CodeModelCommands({
     session.getWorkspaceScopeSnapshot
   );
   const permissions = useAuthorizationStore((state) => state.userPermissions);
-  const type = codeFileResourceType(file);
-  if (!type) return null;
-  const resource = resolveCodeProjectResource(project, file.path, type);
-  if (!resource || resource.materialized === 'ephemeral') return null;
-  const modelId = resource.uniqueId;
+  const modelId = resolveCodeSelectedModel(project, file.path);
+  if (file.language.toLowerCase() !== 'sql' || modelId === undefined) return null;
   const identity = JSON.stringify([
     scope.tenantId,
     scope.projectId,
@@ -78,13 +75,12 @@ function CodeModelCommandSession(
   const compileButton = useRef<HTMLButtonElement>(null);
   const executeButton = useRef<HTMLButtonElement>(null);
   const parametersButton = useRef<HTMLButtonElement>(null);
-  const resource = props.project.nodes.find((node) => node.uniqueId === props.modelId);
-  const modelName = resource?.name ?? props.modelId;
+  const modelName =
+    props.project.nodes.find((node) => node.uniqueId === props.modelId)?.name ?? props.modelId;
   return (
     <>
       <CodeModelCommandBar
         {...execution}
-        csv={resource?.resourceType === 'seed'}
         compileRef={compileButton}
         executeRef={executeButton}
         parametersRef={parametersButton}

@@ -140,7 +140,6 @@ export function ShellModelViewNavigation(props: ModelViewNavigationProps) {
         <TooltipTrigger asChild>
           <NavLink
             to="/sql"
-            state={{ singleWorksheet: true }}
             data-slot="shell-model-sql-command"
             aria-label={copy.modelSqlView}
             data-active={routeActiveOverride}

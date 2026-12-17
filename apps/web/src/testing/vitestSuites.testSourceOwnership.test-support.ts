@@ -3,14 +3,15 @@
  * @decision Reuse SourceFacts and TypeScript resolution; keep unresolved behavior as uncertainty.
  * @consequence An isolated guard gets one fresh snapshot, without runtime-query I/O or FS inference.
  */
-import { readdirSync, readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { relative, resolve } from 'node:path';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { createRequire, isBuiltin } from 'node:module';
+import { dirname, relative, resolve } from 'node:path';
 import { performance } from 'node:perf_hooks';
+import ts from 'typescript';
 
-import { createImportResolver } from './vitestSuites.testSourceOwnership.resolution.test-support';
 import { WEB_VITEST_TEST_SOURCE_OWNERS } from '../../vitest.suites';
 import {
+  moduleQueryKind,
   moduleReferences,
   type TestSourceFacts,
 } from './vitestSuites.testSourceOwnership.moduleReferences.test-support';
@@ -26,23 +27,29 @@ const architecture = /\.architecture\.test\.tsx?$/;
 const cohorts = WEB_VITEST_TEST_SOURCE_OWNERS;
 const helpers: readonly string[] = cohorts.flatMap((cohort) => [...cohort.helpers]);
 const entries: readonly string[] = cohorts.flatMap((cohort) => [...cohort.entries]);
-type Sources = ReadonlyMap<string, TestSourceFacts>;
-
-function sourcePaths(directory: string, recursive: boolean): string[] {
-  return readdirSync(directory, { recursive, withFileTypes: true }).flatMap((entry) => {
-    const source = code.test(entry.name);
-    if (!recursive && !source) return [];
-    if (entry.isSymbolicLink()) {
-      throw new Error('Unproven symbolic source inventory');
-    }
-    return entry.isFile() && source ? [resolve(entry.parentPath, entry.name)] : [];
-  });
-}
+const config = ts.readConfigFile(resolve(webRoot, 'tsconfig.json'), ts.sys.readFile);
+if (config.error) throw new Error('Cannot acquire current Web TypeScript configuration');
+const compilerOptions = ts.parseJsonConfigFileContent(config.config, ts.sys, webRoot).options;
 
 function acquireSources(): Map<string, TestSourceFacts> {
   const paths = ['src', 'vitest', 'scripts', 'cypress']
-    .flatMap((directory) => sourcePaths(resolve(webRoot, directory), true))
-    .concat(sourcePaths(webRoot, false));
+    .flatMap((directory) =>
+      readdirSync(resolve(webRoot, directory), { recursive: true, withFileTypes: true }).flatMap(
+        (entry) => {
+          if (entry.isSymbolicLink()) throw new Error('Unproven symbolic source inventory');
+          return entry.isFile() && code.test(entry.name)
+            ? [resolve(entry.parentPath, entry.name)]
+            : [];
+        }
+      )
+    )
+    .concat(
+      readdirSync(webRoot, { withFileTypes: true }).flatMap((entry) => {
+        if (entry.isSymbolicLink() && code.test(entry.name))
+          throw new Error('Unproven symbolic source inventory');
+        return entry.isFile() && code.test(entry.name) ? [resolve(webRoot, entry.name)] : [];
+      })
+    );
   return new Map(
     paths.map((path) => [
       normalized(path),
@@ -63,37 +70,79 @@ function closure(graph: ReadonlyMap<string, readonly string[]>, source: string):
   return seen;
 }
 
-function inspectImports(sources: Sources) {
+function isResolvedDataFile(importer: string, reference: string, rawTemplate = false): boolean {
+  try {
+    const target = createRequire(importer).resolve(reference);
+    if (
+      rawTemplate &&
+      (!/^\.\.?\/.+\.(?:sql|ya?ml)$/iu.test(reference) ||
+        !normalized(target).startsWith(normalized(webRoot) + '/') ||
+        target !== resolve(dirname(importer), reference))
+    )
+      return false;
+    return !code.test(target) && statSync(target).isFile();
+  } catch {
+    return false;
+  }
+}
+
+export function inspectTestSourceEvidence(sources: ReadonlyMap<string, TestSourceFacts>) {
+  const runtime = new Map<string, string[]>(),
+    conservative = new Map<string, string[]>();
   const seeds = new Set(helpers.map((helper) => normalized(resolve(webRoot, helper))));
   const uncertainties = new Set<string>();
-  const runtime = new Map<string, string[]>();
-  const conservative = new Map<string, string[]>();
-
-  const internalTarget = createImportResolver(sources, { seeds, uncertainties });
-  function collect(file: string, facts: TestSourceFacts) {
-    const refs = moduleReferences(facts);
-    const edges: string[] = [],
+  const cache = ts.createModuleResolutionCache(webRoot, normalized, compilerOptions);
+  const host: ts.ModuleResolutionHost = {
+    ...ts.sys,
+    fileExists: (file) => sources.has(normalized(resolve(file))) || ts.sys.fileExists(file),
+    readFile: (file) =>
+      sources.get(normalized(resolve(file)))?.source.text ?? ts.sys.readFile(file),
+  };
+  for (const [file, facts] of sources) {
+    const refs = moduleReferences(facts),
+      edges: string[] = [],
       live: string[] = [];
     if (refs.observation) seeds.add(file);
     if (refs.uncertain) uncertainties.add(file);
     for (const ref of refs.conservative) {
-      const target = internalTarget({ file, ref });
-      if (!target) continue;
-      edges.push(target);
-      if (facts.source.isDeclarationFile || ref.includes('?')) continue;
-      if (refs.runtime.has(ref)) live.push(target);
+      const query = moduleQueryKind(ref);
+      const reference = ref.split('?', 1)[0];
+      // A direct workspace SQL/YAML template is delivered as text by Vite.
+      if (query === 'source' && reference && isResolvedDataFile(file, reference, true)) continue;
+      if (
+        /^(?:node:)?(?:fs(?:\/promises)?|child_process|worker_threads|vm)$/.test(ref) ||
+        query === 'source' ||
+        query === 'uncertain'
+      )
+        seeds.add(file);
+      if (query === 'uncertain') uncertainties.add(file);
+      if (/^(?:node:)?module$/.test(ref)) uncertainties.add(file);
+      if (isBuiltin(ref)) continue;
+      if (!reference) {
+        uncertainties.add(file);
+        continue;
+      }
+      const resolved = ts.resolveModuleName(
+        reference,
+        file,
+        compilerOptions,
+        host,
+        cache
+      ).resolvedModule;
+      if (resolved) {
+        const target = normalized(resolve(resolved.resolvedFileName));
+        if (sources.has(target)) {
+          edges.push(target);
+          if (refs.runtime.has(ref) && !ref.includes('?') && !facts.source.isDeclarationFile)
+            live.push(target);
+        } else if (target.startsWith(normalized(webRoot) + '/') && code.test(target))
+          uncertainties.add(file);
+      } else if (!isResolvedDataFile(file, reference)) uncertainties.add(file);
     }
     runtime.set(file, live);
     conservative.set(file, edges);
   }
-
-  sources.forEach((facts, file) => collect(file, facts));
   uncertainties.forEach((file) => seeds.add(file));
-  return { runtime, conservative, seeds, uncertainties };
-}
-
-export function inspectTestSourceEvidence(sources: Sources) {
-  const { runtime, conservative, seeds, uncertainties } = inspectImports(sources);
   const roots = [...sources.keys()].filter((file) => test.test(file));
   const observers = roots
     .filter(

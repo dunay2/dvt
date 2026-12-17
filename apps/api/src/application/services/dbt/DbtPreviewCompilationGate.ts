@@ -8,9 +8,7 @@
 import type { DbtProjectGraphProjection, DbtStepSelector } from '@dvt/contracts';
 
 import type {
-  DbtProjectAnalysis,
   DbtProjectAnalysisDependency,
-  DbtProjectAnalysisResource,
   IDbtProjectAnalyzerPort,
 } from '../../ports/dbtProjectAnalysis.js';
 import type { WorkspaceStorageScope } from '../../ports/workspaceFiles.js';
@@ -38,18 +36,6 @@ type CompilationResult =
   | Readonly<{ ok: true; selectors: ReadonlyMap<string, DbtStepSelector> }>
   | Readonly<{ ok: false; reason: string }>;
 
-function matchesCompiledResource(
-  resource: CompilationInput['resources'][number],
-  result: DbtProjectAnalysisResource | undefined
-): boolean {
-  if (!result || result.resourceType !== resource.resourceType) return false;
-  if (result.resourceType !== 'seed') return Boolean(result.compiledSql?.trim());
-  return (
-    result.originalFilePath === resource.originalFilePath &&
-    result.originalFilePath?.endsWith('.csv') === true
-  );
-}
-
 export class DbtPreviewCompilationGate {
   public constructor(private readonly analyzer: IDbtProjectAnalyzerPort) {}
 
@@ -71,7 +57,54 @@ export class DbtPreviewCompilationGate {
             : { dbtVariablesJson: input.dbtVariablesJson }),
         },
       });
-      return admitCompilation(input, analysis);
+      if (
+        analysis.status !== 'valid' ||
+        analysis.adapterType !== input.adapter ||
+        analysis.projectRevision.projectRoot !== input.projectRoot ||
+        analysis.projectRevision.contentSetSha256 !== input.contentSetSha256 ||
+        analysis.projectRevision.dbtVersion !== input.dbtVersion
+      ) {
+        return {
+          ok: false,
+          reason: 'Native dbt compilation did not accept the current project revision and target.',
+        };
+      }
+      const compiled = new Map(analysis.resources.map((resource) => [resource.uniqueId, resource]));
+      if (
+        input.resources.some((resource) => {
+          const result = compiled.get(resource.uniqueId);
+          return result?.resourceType !== resource.resourceType || !result.compiledSql?.trim();
+        })
+      ) {
+        return {
+          ok: false,
+          reason: 'Native dbt compilation produced no SQL for a selected resource.',
+        };
+      }
+      const selected = new Set(input.resources.map(({ uniqueId }) => uniqueId));
+      if (input.dbtVariablesJson !== undefined) {
+        const resourceChanged = input.resources.some((resource) => {
+          const result = compiled.get(resource.uniqueId)!;
+          return (
+            result.originalFilePath !== resource.originalFilePath ||
+            result.materialized !== resource.materialized
+          );
+        });
+        if (
+          resourceChanged ||
+          !sameSelectedDependencies(selected, analysis.dependencies, input.expectedDependencies)
+        ) {
+          return {
+            ok: false,
+            reason:
+              'The compiled dbt variables changed the selected model structure or dependencies. Review the model before running.',
+          };
+        }
+      }
+      const selectors = compiledDbtStepSelectors(analysis.resources, selected);
+      return selectors
+        ? { ok: true, selectors }
+        : { ok: false, reason: 'A compiled dbt resource has no unambiguous execution selector.' };
     } catch {
       return {
         ok: false,
@@ -79,63 +112,6 @@ export class DbtPreviewCompilationGate {
       };
     }
   }
-}
-
-function sameRevision(input: CompilationInput, analysis: DbtProjectAnalysis): boolean {
-  const { projectRevision } = analysis;
-  if (analysis.status !== 'valid' || analysis.adapterType !== input.adapter) return false;
-  return (
-    projectRevision.projectRoot === input.projectRoot &&
-    projectRevision.contentSetSha256 === input.contentSetSha256 &&
-    projectRevision.dbtVersion === input.dbtVersion
-  );
-}
-
-function checkResources(
-  input: CompilationInput,
-  analysis: DbtProjectAnalysis,
-  selected: ReadonlySet<string>
-): string | undefined {
-  const compiled = new Map(analysis.resources.map((resource) => [resource.uniqueId, resource]));
-  const missing = input.resources.find(
-    (resource) => !matchesCompiledResource(resource, compiled.get(resource.uniqueId))
-  );
-  if (missing)
-    return missing.resourceType === 'seed'
-      ? 'Native dbt compilation did not confirm the selected CSV identity.'
-      : 'Native dbt compilation produced no SQL for a selected resource.';
-  if (input.dbtVariablesJson === undefined) return;
-  const changed = input.resources.some((resource) => {
-    const result = compiled.get(resource.uniqueId)!;
-    return (
-      result.originalFilePath !== resource.originalFilePath ||
-      result.materialized !== resource.materialized
-    );
-  });
-  if (
-    changed ||
-    !sameSelectedDependencies(selected, analysis.dependencies, input.expectedDependencies)
-  ) {
-    return 'The compiled dbt variables changed the selected model structure or dependencies. Review the model before running.';
-  }
-}
-
-function admitCompilation(
-  input: CompilationInput,
-  analysis: DbtProjectAnalysis
-): CompilationResult {
-  if (!sameRevision(input, analysis))
-    return {
-      ok: false,
-      reason: 'Native dbt compilation did not accept the current project revision and target.',
-    };
-  const selected = new Set(input.resources.map(({ uniqueId }) => uniqueId));
-  const reason = checkResources(input, analysis, selected);
-  if (reason) return { ok: false, reason };
-  const selectors = compiledDbtStepSelectors(analysis.resources, selected);
-  return selectors
-    ? { ok: true, selectors }
-    : { ok: false, reason: 'A compiled dbt resource has no unambiguous execution selector.' };
 }
 
 function sameSelectedDependencies(

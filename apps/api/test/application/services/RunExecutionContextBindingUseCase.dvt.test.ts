@@ -4,7 +4,6 @@ import {
   DVT_SUBSTRAIT_PROFILE_REF_V1,
   KNOWN_STEP_KINDS,
   createDvtPostgresOutputSchemaDigestV1,
-  WORKSPACE_GRAPH_DRAFT_ACTIVE_SCHEMA_VERSION,
   parseExecutionPlan,
   parseExecutionSelection,
   parsePlanRef,
@@ -19,7 +18,6 @@ import { DvtPostgresRunExecutionContextPreparer } from '../../../src/application
 import { RunExecutionContextBindingUseCase } from '../../../src/application/services/RunExecutionContextBindingUseCase.js';
 import { EnvironmentId, ProjectId, TenantId } from '../../../src/domain/auth/types.js';
 import { mapStartRunResult } from '../../../src/entrypoints/http/httpErrorMapper.js';
-import { buildWorkspaceGraphDraft } from '../../fixtures/workspaceGraphDraftFixture.js';
 
 import { buildAuthorizedContext } from './engineStartRunUseCase.test.support.js';
 
@@ -43,28 +41,6 @@ const RUN_CONTEXT_REF = parseRunExecutionContextRef({
 });
 
 describe('RunExecutionContextBindingUseCase DVT runtime binding', () => {
-  it('rejects a changed output before writing context or dispatching', async () => {
-    const delegate = makeDelegate();
-    const contextWriter = { write: vi.fn() };
-    const getConnection = vi.fn();
-    const useCase = new RunExecutionContextBindingUseCase(
-      dependencies({ delegate, contextWriter, getConnection })
-    );
-    const selection = parseExecutionSelection({ mode: 'explicit', nodeIds: ['other-model'] });
-    const result = await useCase.executeAdmitted(
-      { ...command(), selection },
-      authorizedContext(),
-      admission(buildRunWorkload())
-    );
-    expect(result).toMatchObject({
-      ok: true,
-      value: { accepted: false, cause: 'dvt_projection_stale' },
-    });
-    expect(getConnection).not.toHaveBeenCalled();
-    expect(contextWriter.write).not.toHaveBeenCalled();
-    expect(delegate.execute).not.toHaveBeenCalled();
-  });
-
   it('persists the governed PostgreSQL connection context before dispatch', async () => {
     const delegate = makeDelegate();
     const contextWriter = {
@@ -327,17 +303,6 @@ function dependencies(input: {
     contextWriter: input.contextWriter,
     preparers: [
       new DvtPostgresRunExecutionContextPreparer({
-        workspaceGraphDraftStore: {
-          read: async (scope) => ({
-            scope,
-            revision: 'revision-a',
-            schemaVersion: WORKSPACE_GRAPH_DRAFT_ACTIVE_SCHEMA_VERSION,
-            draftPayload: buildWorkspaceGraphDraft({
-              canvas: { id: 'canvas-a', kind: 'transformation', title: 'Sales' },
-            }),
-            updatedAt: '2026-12-15T00:00:00Z',
-          }),
-        },
         catalog: {
           listConnections: unexpected,
           listSourceObjects: unexpected,

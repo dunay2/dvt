@@ -70,7 +70,7 @@ describe('PostgreSQL LOCAL primitive text batch codec', () => {
       assert.throws(() => codec(16).decode([[bad]]), /INVALID_POSTGRES_BATCH/u);
     });
   }
-  for (const oid of [25, 1042, 1043]) {
+  for (const oid of [25, 1043]) {
     it(`preserves spaces, combining forms, astral Unicode and empty text for OID ${oid}`, () => {
       const input = [['  ñ 👋  '], ['e\u0301'], ['é'], [''], ['0'], ['false']];
       const result = codec(oid).decode(input);
@@ -118,7 +118,7 @@ describe('PostgreSQL LOCAL primitive text batch codec', () => {
       assert.throws(() => sales.decode([row]), /INVALID_POSTGRES_BATCH/u);
     }
   });
-  for (const oid of [20, 16, 25, 1042, 1043, 23, 1082]) {
+  for (const oid of [20, 16, 25, 1043, 23, 1082]) {
     it(`preserves nullable OID ${oid} without conflating null and empty`, () => {
       assert.deepEqual(codec(oid, true).decode([[null]]), {
         rows: [[null]],

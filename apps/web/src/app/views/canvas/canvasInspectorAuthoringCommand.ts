@@ -1,6 +1,4 @@
 /** Owned concern: apply validated route-owned Inspector drafts back into the Canvas draft aggregate. */
-import { applyCanvasModelIconPreference } from './canvasModelIdentity';
-import { localPublication } from './canvasInstancePublication';
 import { canvasDraftSession, type CanvasDraftSession } from './canvasDraftSession';
 import {
   applyCanvasInspectorNodeDraft,
@@ -29,13 +27,8 @@ export function applyCanvasInspectorNodeDraftToSession(args: {
   draft: CanvasInspectorNodeDraft;
   workspaceScope: WorkspaceScope;
 }): CanvasInspectorNodeDraftApplyResult {
-  const { canonicalNodesById, draftSession, draft, workspaceScope } = args;
+  const { canonicalNodesById, draftSession, node, draft, workspaceScope } = args;
   const nodes = resolveCanvasDraftNodes(draftSession, canonicalNodesById);
-  // Only a catalog input can be edited without being placed on the Canvas.
-  const node =
-    nodes.find((current) => current.id === args.node.id) ??
-    (args.node.role === 'input' ? args.node : undefined);
-  if (!node) return { outcome: 'rejected', reason: 'node_unavailable' };
   const edges = draftSession.workingSet.visibleEdges.map((edge, index) => ({
     id: `draft-edge-${index}`,
     sourceId: edge.sourceId,
@@ -50,12 +43,7 @@ export function applyCanvasInspectorNodeDraftToSession(args: {
   if (Object.keys(errors).length > 0)
     return { outcome: 'rejected', reason: 'invalid_draft', errors };
 
-  const updated = localPublication(
-    node,
-    draft,
-    applyCanvasInspectorNodeDraft(node, draft, workspaceScope)
-  );
-  if (!updated) return { outcome: 'rejected', reason: 'invalid_draft' };
+  const updated = applyCanvasInspectorNodeDraft(node, draft, workspaceScope);
   const dependencyRejection = modelOutputDependencyRejection({
     node,
     candidate: updated,
@@ -63,16 +51,7 @@ export function applyCanvasInspectorNodeDraftToSession(args: {
     edges,
   });
   if (dependencyRejection != null) return dependencyRejection;
-  return commitInspectorDraft(draftSession, canonicalNodesById, draft.modelIcon, updated);
-}
-
-function commitInspectorDraft(
-  draftSession: CanvasDraftSession,
-  canonicalNodesById: ReadonlyMap<string, CanonicalNode>,
-  icon: CanvasInspectorNodeDraft['modelIcon'],
-  updated: CanonicalNode
-): CanvasInspectorNodeDraftApplyResult {
-  const definitionId = workspaceNodeDefinitionId(updated);
+  const definitionId = workspaceNodeDefinitionId(node);
   const definition =
     definitionId == null
       ? null
@@ -80,11 +59,9 @@ function commitInspectorDraft(
   const nextSession =
     definition == null
       ? draftSession
-      : canvasDraftSession.workingSet.updateNodeDefinition(
-          draftSession,
-          // Identity is shared. A local Read or publication must stay on the instance.
-          icon == null ? definition : applyCanvasModelIconPreference(definition, icon)
-        );
+      : canvasDraftSession.workingSet.updateNodeDefinition(draftSession, {
+          ...definition,
+        });
   return {
     outcome: 'applied',
     draftSession: canvasDraftSession.workingSet.updateNodeDefinition(nextSession, updated),
@@ -163,10 +140,13 @@ function applyPreparedInspectorDraft(
   args: InspectorDraftWithInputs,
   candidate: CanvasDraftSession
 ): CanvasInspectorNodeDraftApplyResult {
-  if (!candidate.workingSet.visibleNodeIds.includes(args.node.id))
+  const node =
+    candidate.localNodeCatalog?.[args.node.id] ?? args.canonicalNodesById.get(args.node.id);
+  if (node == null || !candidate.workingSet.visibleNodeIds.includes(node.id))
     return { outcome: 'rejected', reason: 'node_unavailable' };
   const result = applyCanvasInspectorNodeDraftToSession({
     ...args,
+    node,
     draftSession: candidate,
   });
   return result.outcome === 'no_changes' && candidate !== args.draftSession

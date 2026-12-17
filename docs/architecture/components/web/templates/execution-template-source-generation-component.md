@@ -47,7 +47,7 @@ these commands.
 ## Project templates
 
 The design [GH-3971-PROJECT-SQL-TEMPLATES](https://github.com/dunay2/dvt/issues/3971#issuecomment-6988217523)
-extends this workbench. Built-in recipe bodies are text files in Git.
+extends this workbench. Built-in recipe bodies are SQL/YAML files in Git.
 Project variants inherit their base profile's parameter definitions. Each
 `dvt_templates/<slug>.json` file carries `version: 1`, `baseTemplateId`, `name`,
 `source` and `values`. The preview substitutes declared `[[id]]` variables in one
@@ -101,36 +101,6 @@ The merge uses one incoming row per business key as described in [Snowflake MERG
 The PostgreSQL calendar uses integer date offsets and [generate_series](https://www.postgresql.org/docs/current/functions-srf.html).
 Target replacement uses the caller's transaction and [table locking](https://www.postgresql.org/docs/current/explicit-locking.html).
 The dbt templates use [ref](https://docs.getdbt.com/reference/dbt-jinja-functions/ref) and [source](https://docs.getdbt.com/reference/dbt-jinja-functions/source).
-
-## dbt project files
-
-The dbt group in ListExecutionTemplateProfiles uses the existing preview, edit and
-create commands. Previously the route chose between models and operations. That
-placement prevents dbt from discovering a macro, seed or snapshot. The catalog
-now owns a fixed directory per resource and the extension for each editor. The
-project binding supplies the root. Without a binding the user must specify the
-destination, except when starting with the project configuration itself.
-
-```text
-profile + validated values → GenerateExecutionTemplatePreview → editable creation dialog
-bound root + directory + file name ────────────────────────────┘
-explicit create → SaveWorkspaceFileContent (absent path only) → project files
-```
-
-Generate files individually in a fresh PostgreSQL practice project. Review
-`dbt_project.yml` and configure the profile outside Git. Keep the default names
-together or update dependent references when renaming resources. Run `dbt seed`
-before `dbt build` since a logical source can read the physical table loaded by
-a seed without a dbt dependency edge. The fixed sample timestamps let an operator
-observe stale sources. Inspect the analysis with `dbt compile` and the descriptions
-with `dbt docs generate`. The browser never runs macros, hooks or provider commands.
-A preview proves substitution only. Native compilation and execution provide
-separate evidence for the generated project.
-
-ResolveWebVitestChangedSuitePlan selects both the renderer and dbt project
-tests for SQL, YAML, Markdown and CSV files directly inside the dbt recipe
-directory. Only exact, physical, relative raw imports qualify as recipe data.
-An unresolved path or an additional loader retains conservative coverage.
 
 ## Invariants
 

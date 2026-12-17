@@ -3,7 +3,6 @@ import type { TransformDataSampleResponse, WarehouseConnectionType } from '@dvt/
 
 export type CanvasTransformDataSampleProbeInput = Readonly<{
   type: WarehouseConnectionType;
-  database: string;
   credentialRef: string;
   sql: string;
   limit: number;

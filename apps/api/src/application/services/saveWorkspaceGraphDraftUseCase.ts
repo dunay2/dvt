@@ -23,7 +23,6 @@ import {
 } from '@dvt/contracts';
 import { jcsCanonicalize, sha256HexUtf8 } from '@dvt/crypto';
 
-import type { IWorksheetCanvasModelQuery } from '../ports/worksheetCanvasModel.js';
 import { WorkspaceFileRevisionConflictError } from '../ports/workspaceFiles.js';
 import type {
   IWorkspaceFileBatchMutationPort,
@@ -37,7 +36,6 @@ import type {
   WorkspaceGraphDraftSaveStoreResult,
 } from '../ports/workspaceGraphDraft.js';
 
-import { verifyWorksheetOrigin, WorksheetOriginConflict } from './verifyWorksheetOrigin.js';
 import {
   applyWarehouseSourceRemovalFilePlan,
   buildWarehouseSourceRemovalFilePlan,
@@ -51,13 +49,6 @@ export type SaveWorkspaceGraphDraftUseCaseResult = {
   readonly response: WorkspaceGraphDraftSaveResponse;
 };
 
-type SaveInput = {
-  readonly request: WorkspaceGraphDraftSaveRequest;
-  readonly worksheetQuery?: IWorksheetCanvasModelQuery | undefined;
-  readonly decision: WorkspaceGraphDraftDecisionContext;
-};
-type SaveOutcome = SaveWorkspaceGraphDraftUseCaseResult;
-
 export class SaveWorkspaceGraphDraftUseCase {
   public constructor(
     private readonly store: IWorkspaceGraphDraftStore,
@@ -69,85 +60,98 @@ export class SaveWorkspaceGraphDraftUseCase {
     }>
   ) {}
 
-  public async execute(input: SaveInput): Promise<SaveOutcome> {
+  public async execute(input: {
+    readonly request: WorkspaceGraphDraftSaveRequest;
+    readonly decision: WorkspaceGraphDraftDecisionContext;
+  }): Promise<SaveWorkspaceGraphDraftUseCaseResult> {
     const { decision, request } = input;
-    if (decision.capability.mode !== WORKSPACE_GRAPH_DRAFT_CAPABILITY_MODE.writable)
-      return this.denied(decision);
-    if (request.schemaVersion !== WORKSPACE_GRAPH_DRAFT_ACTIVE_SCHEMA_VERSION)
-      return this.unsupported(input);
-    const { saveResult, workspaceFileConflictPath } = await this.persist(input);
-    if (saveResult.kind === 'conflict')
-      return this.conflict(input, saveResult, workspaceFileConflictPath);
-    if (saveResult.kind !== 'saved') return this.rejected(input, saveResult);
-    return this.saved(input, saveResult);
-  }
+    if (decision.capability.mode !== WORKSPACE_GRAPH_DRAFT_CAPABILITY_MODE.writable) {
+      const outcome =
+        decision.capability.mode === WORKSPACE_GRAPH_DRAFT_CAPABILITY_MODE.readOnly
+          ? WORKSPACE_GRAPH_DRAFT_AUDIT_OUTCOME.readOnly
+          : WORKSPACE_GRAPH_DRAFT_AUDIT_OUTCOME.forbidden;
+      const denied = parseWorkspaceGraphDraftSaveResponse({
+        kind: 'denied',
+        capability: decision.capability,
+        auditRef: buildAuditRef(decision, outcome),
+      });
+      await this.audit.record({
+        action: WORKSPACE_GRAPH_DRAFT_AUDIT_ACTION.draftWrite,
+        outcome: denied.auditRef.outcome,
+        decision,
+      });
+      return {
+        kind: 'response',
+        httpStatus: decision.authentication === 'unauthenticated' ? 401 : 403,
+        response: denied,
+      };
+    }
 
-  private async denied(decision: WorkspaceGraphDraftDecisionContext): Promise<SaveOutcome> {
-    const outcome =
-      decision.capability.mode === WORKSPACE_GRAPH_DRAFT_CAPABILITY_MODE.readOnly
-        ? WORKSPACE_GRAPH_DRAFT_AUDIT_OUTCOME.readOnly
-        : WORKSPACE_GRAPH_DRAFT_AUDIT_OUTCOME.forbidden;
-    const denied = parseWorkspaceGraphDraftSaveResponse({
-      kind: 'denied',
-      capability: decision.capability,
-      auditRef: buildAuditRef(decision, outcome),
-    });
-    await this.audit.record({
-      action: WORKSPACE_GRAPH_DRAFT_AUDIT_ACTION.draftWrite,
-      outcome: denied.auditRef.outcome,
-      decision,
-    });
-    return {
-      kind: 'response',
-      httpStatus: decision.authentication === 'unauthenticated' ? 401 : 403,
-      response: denied,
-    };
-  }
-
-  private async unsupported({ request, decision }: SaveInput): Promise<SaveOutcome> {
-    const unsupported = parseWorkspaceGraphDraftSaveResponse({
-      kind: 'unsupported_schema_version',
-      capability: decision.capability,
-      auditRef: buildAuditRef(decision, WORKSPACE_GRAPH_DRAFT_AUDIT_OUTCOME.allowed),
-      expectedSchemaVersion: WORKSPACE_GRAPH_DRAFT_ACTIVE_SCHEMA_VERSION,
-      requestedSchemaVersion: request.schemaVersion,
-    });
-    await this.audit.record({
-      action: WORKSPACE_GRAPH_DRAFT_AUDIT_ACTION.draftWrite,
-      outcome: WORKSPACE_GRAPH_DRAFT_AUDIT_OUTCOME.allowed,
-      decision,
-      metadata: {
-        rejectionReason: 'unsupported_schema_version',
-        requestedSchemaVersion: request.schemaVersion,
+    if (request.schemaVersion !== WORKSPACE_GRAPH_DRAFT_ACTIVE_SCHEMA_VERSION) {
+      const unsupported = parseWorkspaceGraphDraftSaveResponse({
+        kind: 'unsupported_schema_version',
+        capability: decision.capability,
+        auditRef: buildAuditRef(decision, WORKSPACE_GRAPH_DRAFT_AUDIT_OUTCOME.allowed),
         expectedSchemaVersion: WORKSPACE_GRAPH_DRAFT_ACTIVE_SCHEMA_VERSION,
-      },
-    });
-    return { kind: 'response', httpStatus: 422, response: unsupported };
-  }
+        requestedSchemaVersion: request.schemaVersion,
+      });
+      await this.audit.record({
+        action: WORKSPACE_GRAPH_DRAFT_AUDIT_ACTION.draftWrite,
+        outcome: WORKSPACE_GRAPH_DRAFT_AUDIT_OUTCOME.allowed,
+        decision,
+        metadata: {
+          rejectionReason: 'unsupported_schema_version',
+          requestedSchemaVersion: request.schemaVersion,
+          expectedSchemaVersion: WORKSPACE_GRAPH_DRAFT_ACTIVE_SCHEMA_VERSION,
+        },
+      });
+      return { kind: 'response', httpStatus: 422, response: unsupported };
+    }
 
-  private async persist(input: SaveInput) {
-    const { request } = input;
     const previousRecord = await this.store.read(request.scope);
     const sourceRemovalPlan = await this.buildSourceRemovalPlan(request, previousRecord);
     let appliedSourceRemoval: WorkspaceFileBatchReceipt | null = null;
+    let workspaceFileConflictPath: string | null = null;
     let saveResult: WorkspaceGraphDraftSaveStoreResult;
     try {
-      const worksheetOrigin = await verifyWorksheetOrigin(input, previousRecord?.revision);
-      appliedSourceRemoval = await this.applySourceRemoval(request, sourceRemovalPlan);
+      if (sourceRemovalPlan) {
+        appliedSourceRemoval = await applyWarehouseSourceRemovalFilePlan({
+          scope: request.scope,
+          idempotencyKey: request.idempotencyKey,
+          plan: sourceRemovalPlan,
+          batchMutation: this.sourceRemoval.batchMutation,
+        });
+      }
       saveResult = await this.store.save({
-        ...this.storeRequest(input),
-        ...(worksheetOrigin ? { worksheetOrigin } : {}),
+        scope: request.scope,
+        schemaVersion: request.schemaVersion,
+        expectedRevision: request.expectedRevision,
+        idempotencyKey: request.idempotencyKey,
+        draft: request.draft,
+        canvasIds: resolveWorkspaceGraphDraftCanvasIds(request.draft),
+        requestHash: createSaveRequestHash(request),
+        revision: randomUUID(),
+        nowIso: this.clock().toISOString(),
       });
     } catch (error) {
-      if (!appliedSourceRemoval && isSaveConflict(error))
-        return draftConflict(previousRecord, request, error);
-      await this.rollbackSourceRemovalAfterFailure({
-        request,
-        plan: sourceRemovalPlan,
-        appliedReceipt: appliedSourceRemoval,
-        cause: error,
-      });
-      throw error;
+      if (error instanceof WorkspaceFileRevisionConflictError && !appliedSourceRemoval) {
+        workspaceFileConflictPath = error.path;
+        saveResult = {
+          kind: 'conflict' as const,
+          currentRevision: previousRecord?.revision ?? request.expectedRevision,
+          storedSchemaVersion:
+            previousRecord?.schemaVersion ?? WORKSPACE_GRAPH_DRAFT_ACTIVE_SCHEMA_VERSION,
+          updatedAt: previousRecord?.updatedAt ?? null,
+        };
+      } else {
+        await this.rollbackSourceRemovalAfterFailure({
+          request,
+          plan: sourceRemovalPlan,
+          appliedReceipt: appliedSourceRemoval,
+          cause: error,
+        });
+        throw error;
+      }
     }
 
     if (saveResult.kind !== 'saved') {
@@ -158,102 +162,77 @@ export class SaveWorkspaceGraphDraftUseCase {
         cause: new Error(`Workspace graph draft save returned ${saveResult.kind}.`),
       });
     }
-    return { saveResult, workspaceFileConflictPath: null };
-  }
 
-  private async applySourceRemoval(
-    request: WorkspaceGraphDraftSaveRequest,
-    plan: WarehouseSourceRemovalFilePlan | null
-  ) {
-    if (!plan) return null;
-    return applyWarehouseSourceRemovalFilePlan({
-      scope: request.scope,
-      idempotencyKey: request.idempotencyKey,
-      plan,
-      batchMutation: this.sourceRemoval.batchMutation,
-    });
-  }
+    if (saveResult.kind === 'authoring_authority_conflict') {
+      const authorityConflict = parseWorkspaceGraphDraftSaveResponse({
+        kind: 'authoring_authority_conflict',
+        capability: decision.capability,
+        auditRef: buildAuditRef(decision, WORKSPACE_GRAPH_DRAFT_AUDIT_OUTCOME.conflict),
+        canvasIds: saveResult.canvasIds,
+      });
+      await this.audit.record({
+        action: WORKSPACE_GRAPH_DRAFT_AUDIT_ACTION.draftWrite,
+        outcome: WORKSPACE_GRAPH_DRAFT_AUDIT_OUTCOME.conflict,
+        decision,
+        metadata: {
+          rejectionReason: 'authoring_authority_conflict',
+          canvasIds: saveResult.canvasIds,
+        },
+      });
+      return {
+        kind: 'response',
+        httpStatus: 409,
+        response: authorityConflict,
+      };
+    }
 
-  private storeRequest({ request, decision }: SaveInput) {
-    return {
-      scope: request.scope,
-      schemaVersion: request.schemaVersion,
-      expectedRevision: request.expectedRevision,
-      idempotencyKey: request.idempotencyKey,
-      draft: request.draft,
-      canvasIds: resolveWorkspaceGraphDraftCanvasIds(request.draft),
-      requestHash: createSaveRequestHash(request, decision.principal?.principalId),
-      revision: randomUUID(),
-      nowIso: this.clock().toISOString(),
-    };
-  }
+    if (saveResult.kind === 'idempotency_mismatch') {
+      const idempotencyMismatch = parseWorkspaceGraphDraftSaveResponse({
+        kind: 'idempotency_mismatch',
+        capability: decision.capability,
+        auditRef: buildAuditRef(decision, WORKSPACE_GRAPH_DRAFT_AUDIT_OUTCOME.conflict),
+      });
+      await this.audit.record({
+        action: WORKSPACE_GRAPH_DRAFT_AUDIT_ACTION.draftWrite,
+        outcome: WORKSPACE_GRAPH_DRAFT_AUDIT_OUTCOME.conflict,
+        decision,
+        metadata: {
+          rejectionReason: 'idempotency_mismatch',
+          idempotencyKey: request.idempotencyKey,
+        },
+      });
+      return { kind: 'response', httpStatus: 409, response: idempotencyMismatch };
+    }
 
-  private async rejected(
-    { decision, request }: SaveInput,
-    saveResult: Extract<
-      WorkspaceGraphDraftSaveStoreResult,
-      { kind: 'authoring_authority_conflict' | 'idempotency_mismatch' }
-    >
-  ): Promise<SaveOutcome> {
-    const kind = saveResult.kind;
-    const details =
-      kind === 'authoring_authority_conflict' ? { canvasIds: saveResult.canvasIds } : {};
-    const response = parseWorkspaceGraphDraftSaveResponse({
-      kind,
-      capability: decision.capability,
-      auditRef: buildAuditRef(decision, WORKSPACE_GRAPH_DRAFT_AUDIT_OUTCOME.conflict),
-      ...details,
-    });
-    const metadata =
-      kind === 'authoring_authority_conflict'
-        ? details
-        : { idempotencyKey: request.idempotencyKey };
-    await this.audit.record({
-      action: WORKSPACE_GRAPH_DRAFT_AUDIT_ACTION.draftWrite,
-      outcome: response.auditRef.outcome,
-      decision,
-      metadata: { rejectionReason: kind, ...metadata },
-    });
-    return { kind: 'response', httpStatus: 409, response };
-  }
+    if (saveResult.kind === 'conflict') {
+      const conflict = {
+        kind: 'conflict',
+        capability: decision.capability,
+        auditRef: buildAuditRef(decision, WORKSPACE_GRAPH_DRAFT_AUDIT_OUTCOME.conflict),
+        formatMeta: {
+          schemaVersion: WORKSPACE_GRAPH_DRAFT_ACTIVE_SCHEMA_VERSION,
+          storedSchemaVersion: saveResult.storedSchemaVersion,
+        },
+        currentRevision: saveResult.currentRevision,
+      } as const;
+      const response = parseWorkspaceGraphDraftSaveResponse(conflict);
+      await this.audit.record({
+        action: WORKSPACE_GRAPH_DRAFT_AUDIT_ACTION.draftWrite,
+        outcome: response.auditRef.outcome,
+        decision,
+        metadata: {
+          expectedRevision: request.expectedRevision,
+          currentRevision: conflict.currentRevision,
+          ...(workspaceFileConflictPath === null ? {} : { workspaceFileConflictPath }),
+        },
+      });
+      return {
+        kind: 'response',
+        httpStatus: 409,
+        response,
+      };
+    }
 
-  private async conflict(
-    { decision, request }: SaveInput,
-    saveResult: Extract<WorkspaceGraphDraftSaveStoreResult, { kind: 'conflict' }>,
-    workspaceFileConflictPath: string | null
-  ): Promise<SaveOutcome> {
-    const conflict = {
-      kind: 'conflict',
-      capability: decision.capability,
-      auditRef: buildAuditRef(decision, WORKSPACE_GRAPH_DRAFT_AUDIT_OUTCOME.conflict),
-      formatMeta: {
-        schemaVersion: WORKSPACE_GRAPH_DRAFT_ACTIVE_SCHEMA_VERSION,
-        storedSchemaVersion: saveResult.storedSchemaVersion,
-      },
-      currentRevision: saveResult.currentRevision,
-    } as const;
-    const response = parseWorkspaceGraphDraftSaveResponse(conflict);
-    await this.audit.record({
-      action: WORKSPACE_GRAPH_DRAFT_AUDIT_ACTION.draftWrite,
-      outcome: response.auditRef.outcome,
-      decision,
-      metadata: {
-        expectedRevision: request.expectedRevision,
-        currentRevision: conflict.currentRevision,
-        ...(workspaceFileConflictPath === null ? {} : { workspaceFileConflictPath }),
-      },
-    });
-    return {
-      kind: 'response',
-      httpStatus: 409,
-      response,
-    };
-  }
-
-  private async saved(
-    { decision, request }: SaveInput,
-    saveResult: Extract<WorkspaceGraphDraftSaveStoreResult, { kind: 'saved' }>
-  ): Promise<SaveOutcome> {
     const saved = {
       kind: 'saved',
       capability: decision.capability,
@@ -289,8 +268,13 @@ export class SaveWorkspaceGraphDraftUseCase {
     request: WorkspaceGraphDraftSaveRequest,
     previousRecord: Awaited<ReturnType<IWorkspaceGraphDraftStore['read']>>
   ): Promise<WarehouseSourceRemovalFilePlan | null> {
-    if (previousRecord?.revision !== request.expectedRevision) return null;
-    if (previousRecord.schemaVersion !== WORKSPACE_GRAPH_DRAFT_ACTIVE_SCHEMA_VERSION) return null;
+    if (
+      !previousRecord ||
+      previousRecord.revision !== request.expectedRevision ||
+      previousRecord.schemaVersion !== WORKSPACE_GRAPH_DRAFT_ACTIVE_SCHEMA_VERSION
+    ) {
+      return null;
+    }
     const previousDraft = WorkspaceGraphAuthoringDraftSchema.safeParse(previousRecord.draftPayload);
     if (!previousDraft.success) return null;
 
@@ -309,8 +293,7 @@ export class SaveWorkspaceGraphDraftUseCase {
     readonly appliedReceipt: WorkspaceFileBatchReceipt | null;
     readonly cause: unknown;
   }): Promise<void> {
-    if (!input.plan || !input.appliedReceipt) return;
-    if (input.appliedReceipt.deduplicated) return;
+    if (!input.plan || !input.appliedReceipt || input.appliedReceipt.deduplicated) return;
     try {
       await rollbackWarehouseSourceRemovalFilePlan({
         scope: input.request.scope,
@@ -329,13 +312,9 @@ export class SaveWorkspaceGraphDraftUseCase {
   }
 }
 
-function createSaveRequestHash(
-  request: WorkspaceGraphDraftSaveRequest,
-  principalId?: string
-): string {
+function createSaveRequestHash(request: WorkspaceGraphDraftSaveRequest): string {
   return sha256HexUtf8(
     jcsCanonicalize({
-      ...(request.worksheet ? { worksheet: request.worksheet, principalId } : {}),
       scope: request.scope,
       schemaVersion: request.schemaVersion,
       expectedRevision: request.expectedRevision,
@@ -354,27 +333,5 @@ function buildAuditRef(
     action: WORKSPACE_GRAPH_DRAFT_AUDIT_ACTION.draftWrite,
     outcome,
     recordedAt: decision.recordedAt,
-  };
-}
-
-function isSaveConflict(error: unknown) {
-  return (
-    error instanceof WorksheetOriginConflict || error instanceof WorkspaceFileRevisionConflictError
-  );
-}
-function draftConflict(
-  previous: Awaited<ReturnType<IWorkspaceGraphDraftStore['read']>>,
-  request: WorkspaceGraphDraftSaveRequest,
-  error: unknown
-) {
-  return {
-    workspaceFileConflictPath:
-      error instanceof WorkspaceFileRevisionConflictError ? error.path : null,
-    saveResult: {
-      kind: 'conflict' as const,
-      currentRevision: previous?.revision ?? request.expectedRevision,
-      storedSchemaVersion: previous?.schemaVersion ?? WORKSPACE_GRAPH_DRAFT_ACTIVE_SCHEMA_VERSION,
-      updatedAt: previous?.updatedAt ?? null,
-    },
   };
 }

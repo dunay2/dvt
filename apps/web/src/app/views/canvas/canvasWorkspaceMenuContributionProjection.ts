@@ -8,15 +8,6 @@ import type { MutableRefObject } from 'react';
 import type { CanvasWorkspaceMenuContribution } from './canvasWorkspaceMenuContributionStore';
 import { canvasViewCopy } from './copy';
 
-type CanvasIdentity = NonNullable<CanvasWorkspaceMenuContribution['activeCanvas']>;
-
-function displayDocument(document: CanvasIdentity): CanvasIdentity {
-  if (document.id === 'canvas' && document.title === 'Canvas') {
-    return { ...document, title: canvasViewCopy.canvasContextMenuCanvasGroupLabel };
-  }
-  return document;
-}
-
 function projectCanvasIdentity(
   activeCanvas: CanvasWorkspaceMenuContribution['activeCanvas']
 ): NonNullable<CanvasWorkspaceMenuContribution['activeCanvas']> | null {
@@ -24,7 +15,7 @@ function projectCanvasIdentity(
   return {
     id: activeCanvas.id,
     kind: activeCanvas.kind,
-    title: displayDocument(activeCanvas).title ?? canvasViewCopy.canvasContextMenuCanvasGroupLabel,
+    title: activeCanvas.title ?? canvasViewCopy.canvasContextMenuCanvasGroupLabel,
     environmentId: activeCanvas.environmentId,
     defaultPermission: activeCanvas.defaultPermission,
   };
@@ -74,7 +65,7 @@ export function projectWorkspaceMenuContribution(
   return {
     activeCanvas: projectCanvasIdentity(props.activeCanvas),
     canExportProjectSnapshot: props.canExportProjectSnapshot,
-    canvasDocuments: props.canvasDocuments?.map(displayDocument),
+    canvasDocuments: props.canvasDocuments,
     documentScope: props.documentScope,
     onAddCanvas: props.onAddCanvas,
     onSelectCanvas:

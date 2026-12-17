@@ -84,7 +84,7 @@ describe('Direct shell navigation', () => {
     const navigationModel: ShellNavigationModel = {
       ...model,
       primaryItems: [
-        { to: '/canvas', label: 'Flow', icon: Workflow, source: 'runtime', level: 'core' },
+        { to: '/canvas', label: 'Canvas', icon: Workflow, source: 'runtime', level: 'core' },
         ...model.primaryItems,
       ],
     };
@@ -114,7 +114,7 @@ describe('Direct shell navigation', () => {
     expect(observedLocation!.state).toEqual({ canvasWorkbench: 'code' });
     expect(container.querySelector('[data-slot="left-navigation-rail"]')).toBe(rail);
     expect(within(container).getByRole('link', { name: 'Git' })).toBe(git);
-    const canvas = within(container).getByRole('link', { name: 'Flow' });
+    const canvas = within(container).getByRole('link', { name: 'Canvas' });
     expect(canvas.getAttribute('data-active')).toBe('true');
     expect(git.getAttribute('data-active')).toBe('false');
     const onOpenProjectCode = vi.fn();
@@ -161,7 +161,7 @@ describe('Direct shell navigation', () => {
   it('preserves modified link activation and navigates from another route before opening Elements', async () => {
     const canvasModel: ShellNavigationModel = {
       primaryItems: [
-        { to: '/canvas', label: 'Flow', icon: Workflow, source: 'runtime', level: 'core' },
+        { to: '/canvas', label: 'Canvas', icon: Workflow, source: 'runtime', level: 'core' },
       ],
       footerItems: [],
     };
@@ -173,7 +173,7 @@ describe('Direct shell navigation', () => {
         </MemoryRouter>
       );
     });
-    const canvas = within(container).getByRole('link', { name: 'Flow' });
+    const canvas = within(container).getByRole('link', { name: 'Canvas' });
     await act(async () => {
       fireEvent.click(canvas);
     });
@@ -207,7 +207,7 @@ describe('Direct shell navigation', () => {
     async (mode) => {
       const canvasModel: ShellNavigationModel = {
         primaryItems: [
-          { to: '/canvas', label: 'Flow', icon: Workflow, source: 'runtime', level: 'core' },
+          { to: '/canvas', label: 'Canvas', icon: Workflow, source: 'runtime', level: 'core' },
         ],
         footerItems: [],
       };
@@ -229,7 +229,7 @@ describe('Direct shell navigation', () => {
           </MemoryRouter>
         );
       });
-      const canvas = within(container).getByRole('link', { name: 'Flow' });
+      const canvas = within(container).getByRole('link', { name: 'Canvas' });
       const graph = container.querySelector('[data-testid="retained-graph"]');
       const search = container.querySelector('input');
       await act(async () => {

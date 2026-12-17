@@ -4,7 +4,6 @@
  */
 import { etlWorkflow, scheduledTask, taskGraphs } from './templateTaskRecipes';
 import { procedureRecipes, snowflakeProcedure } from './templateProcedureRecipes';
-import { dbtRecipes } from './templateDbtRecipes';
 import { modelRecipes } from './templateModelRecipes';
 import { formatTemplateValue, templateText } from './templateParameters';
 import type {
@@ -40,7 +39,6 @@ export const EXECUTION_TEMPLATE_CATALOG: readonly ExecutionTemplateDefinition[] 
   ...taskGraphs,
   ...procedureRecipes,
   ...modelRecipes,
-  ...dbtRecipes,
 ];
 
 export function resolveExecutionTemplateSelection(
@@ -66,11 +64,12 @@ export function resolveTemplateSourceParameters(
   );
 }
 
-function prepareParameters(
+export function resolveExecutionTemplatePreview(
   template: ExecutionTemplateDefinition,
   values: ExecutionTemplateParameterValues,
-  source: string
-) {
+  sourceOverride?: string
+): ExecutionTemplatePreview {
+  const source = sourceOverride ?? template.templateSource;
   const substituted = new Map<string, string>();
   const resolved: Record<string, string> = {};
   const errors: ExecutionTemplatePreviewError[] = [];
@@ -88,38 +87,20 @@ function prepareParameters(
       });
     }
   }
-  return { substituted, resolved, errors };
-}
-
-function dateRangeError(
-  template: ExecutionTemplateDefinition,
-  substituted: ReadonlyMap<string, string>
-): ExecutionTemplatePreviewError | undefined {
   const start = substituted.get('startDate');
   const end = substituted.get('endDate');
-  if (!start || !end) return undefined;
-  if (start <= end) return undefined;
-  return {
-    parameterId: 'endDate',
-    message: templateText(
-      [
-        'The last day must be on or after the first day.',
-        'El último día debe ser igual o posterior al primero.',
-      ],
-      template.language
-    ),
-  };
-}
+  if (start && end && start > end)
+    errors.push({
+      parameterId: 'endDate',
+      message: templateText(
+        [
+          'The last day must be on or after the first day.',
+          'El último día debe ser igual o posterior al primero.',
+        ],
+        template.language
+      ),
+    });
 
-export function resolveExecutionTemplatePreview(
-  template: ExecutionTemplateDefinition,
-  values: ExecutionTemplateParameterValues,
-  sourceOverride?: string
-): ExecutionTemplatePreview {
-  const source = sourceOverride ?? template.templateSource;
-  const { substituted, resolved, errors } = prepareParameters(template, values, source);
-  const dateError = dateRangeError(template, substituted);
-  if (dateError) errors.push(dateError);
   const declared = new Set(template.parameters.map((parameter) => parameter.id));
   let sourceError = !source.trim();
   const rendered = source.replace(

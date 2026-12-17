@@ -4,13 +4,14 @@ export const canvasViewExecutionCopyByKey = {
   planPermissionDeniedMessage: 'You do not have permission to create Execution Previews',
   planUnableToCreateMessage: 'Unable to create Execution Preview',
   planGraphModelSqlDivergenceMessageTemplate:
-    'Project Code contains a newer edit for {path}. Preview stopped without overwriting it. Continue from a file-authoritative DBT project or restore the Flow-generated revision.',
+    'Project Code contains a newer edit for {path}. Preview stopped without overwriting it. Continue from a file-authoritative DBT project or restore the Canvas-generated revision.',
   planGraphAuthorityRefusedMessage:
-    'Preview stopped because this Flow does not have exclusive graph-draft authority. Open the file-authoritative project or resolve the Flow authority conflict.',
+    'Preview stopped because this Canvas does not have exclusive graph-draft authority. Open the file-authoritative project or resolve the Canvas authority conflict.',
   planGraphDbtCompilationFailedMessage:
     'Preview stopped because native DBT compilation did not validate the generated models. Review the model SQL and target configuration.',
+  previewChooseOutputMessage: 'Choose the result to run',
   previewProvenanceTransformPathRequiredMessage:
-    'To preview this Flow, select a single final model or its output and check that its input sources are connected.',
+    'To preview this Canvas, select a single final model or its output and check that its input sources are connected.',
   runNoPlanMessage: 'No Execution Preview available - preview execution first.',
   runPreviewStaleMessage: 'Execution Preview is stale. Preview execution again before starting.',
   runPlanRefUnavailableMessage: 'Execution Preview reference is unavailable for this mode',
@@ -18,7 +19,7 @@ export const canvasViewExecutionCopyByKey = {
     'Run start requires a persisted Execution Preview bound to the current Execution Preview reference. Preview execution again first.',
   runFailedMessage: 'Failed to start run',
   canvasExecutionUnavailableMessage:
-    'Execution Preview and run start are not available for this Flow kind.',
+    'Execution Preview and run start are not available for this canvas kind.',
   dbtExplicitSelectionRequiresExecutableResourceMessage:
     'Execution selection contains unavailable or non-executable resources. Open Problems to update the selection before previewing.',
   planCreatedMessage: 'Execution Preview created',
@@ -69,9 +70,9 @@ export const canvasViewExecutionCopyByKey = {
   planPreviewDbtProvenanceCaption:
     'Authoritative dbt project revision and server-owned execution target.',
   planPreviewDvtProvenanceCaption:
-    'Protected Flow authority used to derive the executable workload.',
+    'Protected Canvas authority used to derive the executable workload.',
   planPreviewRepositoryProvenanceCaption: 'Repository artifacts used to generate the preview.',
-  planPreviewCanvasLabel: 'Flow',
+  planPreviewCanvasLabel: 'Canvas',
   planPreviewProjectRootLabel: 'Project root',
   planPreviewDbtVersionLabel: 'dbt version',
   planPreviewProjectRevisionLabel: 'Project revision',
@@ -127,7 +128,7 @@ export const canvasViewExecutionCopyByKey = {
   planStatusRunAuthorizationDeniedMessage:
     'You do not have permission to execute in this workspace.',
   planStatusDraftSavingMessage: 'Waiting for changes to finish saving before execution.',
-  planStatusDraftUnavailableMessage: 'Resolve the Flow draft state before execution.',
+  planStatusDraftUnavailableMessage: 'Resolve the Canvas draft state before execution.',
   operationalDrawerDraftSavingBlocker: 'Saving changes',
   operationalDrawerDraftUnavailableBlocker: 'Draft unavailable',
   planStatusPreviewRequiredMessage: 'Preview required before running.',
@@ -136,12 +137,12 @@ export const canvasViewExecutionCopyByKey = {
   planStatusPreviewNotPersistedMessage:
     'Execution Preview is not persisted. Preview execution to create a persisted preview.',
   planStatusPreviewReadyMessage: 'Preview is current and ready to run.',
-  operationalDrawerTitle: 'Flow operations',
+  operationalDrawerTitle: 'Canvas operations',
   operationalDrawerSemanticTopologyMismatchTitle: 'Semantic composition pending',
   operationalDrawerSemanticTopologyMismatchMessage:
     '{transformName} has {connectedInputCount} connected inputs that no longer match its saved semantics. Define the new composition to replace it.',
-  operationalDrawerProblemsAriaLabel: 'Flow problems',
-  operationalDrawerNoProblemsMessage: 'No current Flow problems.',
+  operationalDrawerProblemsAriaLabel: 'Canvas problems',
+  operationalDrawerNoProblemsMessage: 'No current Canvas problems.',
   operationalDrawerPreviewAction: 'Prepare execution preview',
   operationalDrawerDataAriaLabel: 'Source data sample',
   operationalDrawerDataIdleMessage: 'Use View sample on a card to inspect its data.',
@@ -159,7 +160,7 @@ export const canvasViewExecutionCopyByKey = {
   operationalDrawerDataQueriedAtLabel: 'Queried at',
   operationalDrawerDataBoundedLiveTemplate:
     'Up to {limit} rows · First page only · No guaranteed row order. The source may have changed since this query.',
-  operationalDrawerTabsAriaLabel: 'Flow operational drawer',
+  operationalDrawerTabsAriaLabel: 'Canvas operational drawer',
   operationalDrawerInfoSeverity: 'Info',
   operationalDrawerWarningSeverity: 'Warning',
   operationalDrawerErrorSeverity: 'Error',

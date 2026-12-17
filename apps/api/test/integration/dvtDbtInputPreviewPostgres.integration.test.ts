@@ -21,7 +21,7 @@ import { TenantId, ProjectId, EnvironmentId } from '../../src/domain/auth/types.
 import { PostgresCanvasTransformDataSampleProbe } from '../../src/infrastructure/postgres/PostgresCanvasTransformDataSampleProbe.js';
 import { buildDbtInputPreviewFixture } from '../fixtures/dvtDbtInputPreviewFixture.js';
 
-type Lease = Readonly<{ name: string; url: string; dispose(): Promise<void> }>;
+type Lease = Readonly<{ url: string; dispose(): Promise<void> }>;
 const { allocateDisposablePostgresDatabase } = createRequire(import.meta.url)(
   '../../../../scripts/disposable-postgres-database.cjs'
 ) as {
@@ -73,10 +73,7 @@ describe.skipIf(adminUrl === undefined)(
       await lease?.dispose();
     });
 
-    function harness(
-      fixture: ReturnType<typeof buildDbtInputPreviewFixture>,
-      database = lease!.name
-    ): {
+    function harness(fixture: ReturnType<typeof buildDbtInputPreviewFixture>): {
       useCase: PreviewCanvasTransformRowsUseCase;
       request: TransformDataSampleRequest;
       resolveCredential: ReturnType<typeof vi.fn>;
@@ -104,7 +101,7 @@ describe.skipIf(adminUrl === undefined)(
             id: 'local-postgres-proof',
             name: 'Owned test database',
             type: 'postgres',
-            database,
+            database: 'owned-test-db',
             credentialRef: 'test:owned-db',
             sourceObjects: [],
           }),
@@ -122,14 +119,6 @@ describe.skipIf(adminUrl === undefined)(
       });
       return { useCase, request, resolveCredential };
     }
-
-    it('refuses live dbt rows when the catalog and credential databases differ', async () => {
-      const fixture = buildDbtInputPreviewFixture();
-      const h = harness(fixture, 'other_database');
-      await expect(
-        h.useCase.execute({ ...h.request, relationId: fixture.modelRelationId }, context)
-      ).rejects.toMatchObject({ reason: 'connection_mismatch' });
-    });
 
     it.each(['model', 'physical', 'join', 'whole'] as const)(
       'returns actual rows for %s without widening the selected projection',

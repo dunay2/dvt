@@ -65,8 +65,8 @@ export const dbtContributions: PluginContributions = {
         kind: 'shell-nav',
         label: {
           key: 'navigation.canvas',
-          fallback: 'Flow',
-          translations: { es: 'Flow' },
+          fallback: 'Canvas',
+          translations: { es: 'Canvas' },
         },
         icon: LayoutDashboard,
         order: 10,

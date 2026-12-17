@@ -21,7 +21,7 @@ import {
 } from '../contracts/planner/ObjectFileToPostgresStepTypeConfig.v1.js';
 import { KNOWN_STEP_KINDS } from '../contracts/planner/StepKindRegistry.v1.js';
 
-import { DbtSeedStepTypeConfigSchema, DbtStepTypeConfigSchema } from './DbtStepTypeConfig.js';
+import { DbtStepTypeConfigSchema } from './DbtStepTypeConfig.js';
 import type { StepKindContextValidator, StepKindExecutionProfile } from './StepTypeRegistry.js';
 
 type BuiltInStepTypeEntry = {
@@ -54,7 +54,6 @@ export function createBuiltInStepTypeEntries(
   );
 
   return new Map([
-    [KNOWN_STEP_KINDS.DBT_SEED, { schema: DbtSeedStepTypeConfigSchema, profile: dbtProfile }],
     [KNOWN_STEP_KINDS.DBT_MODEL, { schema: DbtStepTypeConfigSchema, profile: dbtProfile }],
     [KNOWN_STEP_KINDS.DBT_TEST, { schema: DbtStepTypeConfigSchema, profile: dbtProfile }],
     [KNOWN_STEP_KINDS.DBT_SNAPSHOT, { schema: DbtStepTypeConfigSchema, profile: dbtProfile }],

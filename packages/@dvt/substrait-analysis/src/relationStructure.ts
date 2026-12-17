@@ -24,7 +24,6 @@ const binary = (message: { left?: Rel | undefined; right?: Rel | undefined }): r
 
 const inputReaders = {
   read: () => [],
-  reference: () => [],
   project: unary,
   filter: unary,
   aggregate: unary,

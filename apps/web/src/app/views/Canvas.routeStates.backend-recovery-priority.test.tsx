@@ -30,7 +30,7 @@ describe('Canvas route backend and recovery priority', () => {
 
     expectCanvasSurfaceState({
       harness,
-      text: 'Flow unavailable',
+      text: 'Canvas unavailable',
       extraText: 'workspace graph unavailable',
       slot: 'canvas-error-state',
       viewportVisible: false,
@@ -42,15 +42,11 @@ describe('Canvas route backend and recovery priority', () => {
     });
   });
 
-  it.each([
-    ['retired-canvas-kind', 'Retired canvas'],
-    ['dbt', 'dbt canvas'],
-  ])('blocks unregistered Flow type %s', async (kind, title) => {
-    const message = `Cannot open saved Flow type "${kind}" because no runtime registration is available.`;
+  it('fails closed for unsupported canvas kind across graph, inspector, Plan, and Run', async () => {
     await renderCanvasRouteWithController(harness, {
       canvasDocument: {
-        kind,
-        title,
+        kind: 'retired-canvas-kind',
+        title: 'Retired canvas',
       },
       inspectorNode: buildInspectorFixtureNode(),
       canEditInspectorNode: true,
@@ -66,8 +62,9 @@ describe('Canvas route backend and recovery priority', () => {
 
     expectCanvasSurfaceState({
       harness,
-      text: 'Flow unavailable',
-      extraText: message,
+      text: 'Canvas unavailable',
+      extraText:
+        'Canvas cannot open persisted canvas kind "retired-canvas-kind" because no runtime registration is available.',
       slot: 'canvas-error-state',
       viewportVisible: false,
     });
@@ -77,7 +74,44 @@ describe('Canvas route backend and recovery priority', () => {
     expectCanvasBootstrapState({
       routeState: 'error_graph',
       readinessStatus: 'failed',
-      readinessDetail: message,
+      readinessDetail:
+        'Canvas cannot open persisted canvas kind "retired-canvas-kind" because no runtime registration is available.',
+    });
+  });
+
+  it('fails closed when a retired canvas kind has no runtime registration', async () => {
+    await renderCanvasRouteWithController(harness, {
+      canvasDocument: {
+        kind: 'dbt',
+        title: 'dbt canvas',
+      },
+      inspectorNode: buildInspectorFixtureNode(),
+      canEditInspectorNode: true,
+      userPermissions: {
+        canPlan: true,
+        canRun: true,
+        canEditEdges: true,
+        canPersistGraphDraft: true,
+        canManagePlugins: false,
+        canManageRBAC: false,
+      },
+    });
+
+    expectCanvasSurfaceState({
+      harness,
+      text: 'Canvas unavailable',
+      extraText:
+        'Canvas cannot open persisted canvas kind "dbt" because no runtime registration is available.',
+      slot: 'canvas-error-state',
+      viewportVisible: false,
+    });
+    expectPrimaryCanvasActionsBlocked(harness.container);
+    expectCanvasRegistryClosed();
+    expectCanvasBootstrapState({
+      routeState: 'error_graph',
+      readinessStatus: 'failed',
+      readinessDetail:
+        'Canvas cannot open persisted canvas kind "dbt" because no runtime registration is available.',
     });
   });
 

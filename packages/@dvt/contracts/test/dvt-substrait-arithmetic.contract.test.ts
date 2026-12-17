@@ -29,18 +29,11 @@ describe('bounded arithmetic signatures', () => {
       (candidate) =>
         candidate.kind === 'standard' &&
         candidate.identity.sourceKind === 'simple-extension' &&
-        candidate.identity.urn === 'extension:io.substrait:functions_arithmetic' &&
         candidate.identity.name === name
     );
     expect(entry?.profileStatus).toBe('supported-profile');
     expect(entry).toMatchObject({
       overloads: [
-        {
-          signature: `${name}:i32_i32`,
-          argumentTypes: ['i32', 'i32'],
-          outputType: 'i32',
-          options: [{ name: 'overflow', preference: ['ERROR'] }],
-        },
         {
           signature: `${name}:i64_i64`,
           outputType: 'i64',

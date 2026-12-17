@@ -13,7 +13,6 @@ type InspectionPolicy =
 
 const inspectionPolicies = {
   read: { kind: 'source' },
-  reference: { kind: 'summary' },
   project: { kind: 'expressions', slot: 'project-expression' },
   filter: { kind: 'expressions', slot: 'filter-condition' },
   join: { kind: 'join', slot: 'join-condition' },
@@ -39,27 +38,13 @@ export type RelationalInspection = InspectionIdentity &
     | Readonly<{ kind: 'cross' | 'unsupported' }>
   );
 
-import { inspectedJoinInput, joinPortLabel } from '../canvasJoinGroupTopology';
-
 export function resolveRelationalInspection(
-  node: CanvasRelationalTreeNode | null,
-  root?: CanvasRelationalTreeNode
+  node: CanvasRelationalTreeNode | null
 ): RelationalInspection | null {
   if (node == null) return null;
   const { operation } = resolveCanvasRelationalNodePresentation(node);
   const identity = { operation, relationId: node.relationId };
   if (operation === 'unsupported') return { ...identity, kind: 'unsupported' };
-  const inspection = inspectOperation(node, identity);
-  if (!root) return inspection;
-  const port = inspectedJoinInput(root, node);
-  if (port == null) return inspection;
-  return labelInput(inspection, port);
-}
-
-function inspectOperation(
-  node: CanvasRelationalTreeNode,
-  identity: InspectionIdentity
-): RelationalInspection {
   const policy = inspectionPolicies[node.operator];
   switch (policy.kind) {
     case 'source':
@@ -71,15 +56,8 @@ function inspectOperation(
     case 'join':
       if (node.relationId != null && node.expressionRefs.some((ref) => ref.slot === policy.slot))
         return { ...identity, kind: policy.kind, relationId: node.relationId };
-      break;
+      return { ...identity, kind: 'summary', text: node.displayName ?? '' };
+    case 'summary':
+      return { ...identity, kind: 'summary', text: node.displayName ?? '' };
   }
-  return { ...identity, kind: 'summary', text: node.displayName ?? '' };
-}
-
-function labelInput(inspection: RelationalInspection, port: number): RelationalInspection {
-  if (inspection.kind === 'summary' && inspection.text)
-    return { ...inspection, text: joinPortLabel(port, inspection.text) };
-  if (inspection.kind === 'source' && inspection.label)
-    return { ...inspection, label: joinPortLabel(port, inspection.label) };
-  return inspection;
 }

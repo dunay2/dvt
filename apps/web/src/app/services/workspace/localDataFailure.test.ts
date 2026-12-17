@@ -32,16 +32,3 @@ it('distinguishes an uncertain receipt from a rejected capture', () => {
   expect(rejected('unrecognized').reason).toBe('capture-failed');
   expect(rejected('local_data_unavailable', 503).reason).toBe('unavailable');
 });
-
-it('separates lost transport from an explicitly reported acquisition phase', () => {
-  const network = new ApiError({
-    message: 'private',
-    endpoint: 'capture',
-    category: 'network',
-    statusCode: null,
-  });
-  expect(errorReason(network).reason).toBe('transport');
-  expect(rejected('local_data_source_read', 503).reason).toBe('source-read');
-  expect(rejected('local_data_storage', 503).reason).toBe('storage');
-  expect(rejected('local_data_storage', 403).reason).toBe('denied');
-});

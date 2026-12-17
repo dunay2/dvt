@@ -20,7 +20,6 @@ import { literalModelSelect } from './literalRow.js';
 import { relationSql } from './relations.js';
 import { projectSqlResult } from './resultProjection.js';
 import { selectAst, unsupported, type SqlInput } from './scope.js';
-import { SharedSources } from './sharedSources.js';
 
 function logicalReads(
   analysis: SubstraitSchemas,
@@ -108,7 +107,6 @@ function logicalModelSelect(
   analysis: SubstraitSchemas,
   inputs: readonly ModelSqlSourceInput[]
 ): PostgresAstNode {
-  const shared = new SharedSources(inputs.map((i) => i.sqlName));
   const { reads: rendered, unavailable } = logicalReads(analysis, inputs);
   const publication = deriveSubstraitPublication(document, unavailable);
   const root = publication.get(analysis.index.rootId)!;
@@ -120,7 +118,7 @@ function logicalModelSelect(
     if (validity.rowUnavailable)
       return unsupported('Saved row semantics depend on unpublished logical fields.');
     const entry = analysis.index.relations.get(id)!;
-    const sources = shared.inputs(entry, rendered);
+    const sources = entry.inputs.map((input) => rendered.get(input)!);
     rendered.set(
       id,
       sourceOperation(document, entry, sources, {
@@ -129,9 +127,8 @@ function logicalModelSelect(
       })
     );
   }
-  return shared.wrap(
-    projectSqlResult(document, analysis.index.rootId, rendered.get(analysis.index.rootId)!).ast
-  );
+  return projectSqlResult(document, analysis.index.rootId, rendered.get(analysis.index.rootId)!)
+    .ast;
 }
 
 export async function projectModelSqlSource(

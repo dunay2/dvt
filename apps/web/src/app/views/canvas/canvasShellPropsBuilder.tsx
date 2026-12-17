@@ -71,7 +71,6 @@ function buildCanvasShellPanelsArgs({
         controller.canEditInspectorNode && routeViewState.effectiveUserPermissions.canEditEdges,
       applyNodeDraft: controller.applyNodeDraft,
       applyInspectorNodeDraft: controller.applyInspectorNodeDraft,
-      setInstanceSource: controller.setInstanceSource,
       activeRunId: controller.activeRunId,
       registeredPlugins: controller.registeredPlugins,
       runtimeCapabilities: controller.runtimeCapabilities,

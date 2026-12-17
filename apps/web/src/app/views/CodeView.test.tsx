@@ -40,7 +40,7 @@ describe('CodeView presentation', () => {
     await waitFor(() => getContainer().textContent?.includes('Explorer') === true);
 
     expect(getContainer().textContent).toContain('Explorer');
-    expect(getContainer().textContent).not.toContain('Generado por el Flow');
+    expect(getContainer().textContent).not.toContain('Generado por el Canvas');
   });
 
   it('uses embedded geometry without the history rail inside Canvas', async () => {

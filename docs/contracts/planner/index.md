@@ -14,7 +14,6 @@ ExecutionPlan and planner-related schemas and admission contracts.
 - `packages/@dvt/contracts/src/contracts/planner/CanvasAuthoringAuthorityBinding.v1.ts`
 - `packages/@dvt/contracts/src/contracts/planner/CanvasAuthoringFieldPolicy.v1.ts`
 - `packages/@dvt/contracts/src/contracts/planner/CustomPolicyNamespaceRegistry.v1.ts`
-- `packages/@dvt/contracts/src/contracts/planner/DbtFileExecutionGraph.v1.ts`
 - `packages/@dvt/contracts/src/contracts/planner/DbtProjectGraphProjection.v1.ts`
 - `packages/@dvt/contracts/src/contracts/planner/DbtStepSelector.v1.ts`
 - `packages/@dvt/contracts/src/contracts/planner/DvtInputBindings.v1.ts`
@@ -81,13 +80,9 @@ ExecutionPlan and planner-related schemas and admission contracts.
 - `packages/@dvt/contracts/src/contracts/planner/WorkspaceGraphAuthoringCommand.v1.ts`
 - `packages/@dvt/contracts/src/contracts/planner/WorkspaceGraphAuthoringDraft.v1.ts`
 - `packages/@dvt/contracts/src/contracts/planner/WorkspaceGraphAuthoringEdgeExecution.v1.ts`
-- `packages/@dvt/contracts/src/contracts/planner/WorkspaceGraphCardLayout.v1.ts`
 - `packages/@dvt/contracts/src/contracts/planner/WorkspaceGraphDraft.v1.ts`
 - `packages/@dvt/contracts/src/contracts/planner/WorkspaceGraphDvtNodeFieldPolicy.v1.ts`
-- `packages/@dvt/contracts/src/contracts/planner/WorkspaceInstancePublication.v1.ts`
-- `packages/@dvt/contracts/src/contracts/planner/WorkspaceInstanceSource.v1.ts`
 - `packages/@dvt/contracts/src/contracts/planner/WorkspaceNodeInstance.v1.ts`
-- `packages/@dvt/contracts/src/contracts/planner/WorkspaceNodeInstanceReference.v1.ts`
 
 ## Repository-local documents
 

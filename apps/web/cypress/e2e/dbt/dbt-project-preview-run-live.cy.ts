@@ -6,8 +6,6 @@
  * @consequence Expanded field rows and startup timing cannot substitute for admitted selection.
  * @version 1.0.1
  */
-import { DbtProjectGraphProjectionSchema, type DbtProjectGraphProjection } from '@dvt/contracts';
-
 import {
   clickButtonNatively,
   clickPreviewExecutionPlan,
@@ -21,21 +19,12 @@ import {
   type LiveRunEvents,
 } from '../../support/dbtFileProjection/observedRun';
 import {
-  previewDbtOrders,
-  previewOrderReference,
-  showDbtCard,
-} from '../../support/dbtFileProjection/orderPreview';
-import {
   adoptLiveDbtProjectFileAuthority,
   requestLiveDbtProjectGraph,
   seedLiveWorkspaceFiles,
 } from '../../support/dbtProjectLive';
 import { resetE2eApiStubs } from '../../support/e2eApiStub';
-import {
-  hasLiveProtectedRuntimeEnv,
-  readLiveRunEvents,
-  resolveLiveWorkspaceSession,
-} from '../../support/liveProtectedRuntime';
+import { hasLiveProtectedRuntimeEnv, readLiveRunEvents } from '../../support/liveProtectedRuntime';
 
 const PROJECT_ROOT = 'analytics-run';
 const CANVAS_ID = 'analytics-run-files';
@@ -43,10 +32,7 @@ const MODEL_UNIQUE_ID = 'model.analytics_run.orders';
 const SUMMARY_MODEL_UNIQUE_ID = 'model.analytics_run.order_summary';
 const SOURCE_UNIQUE_ID = 'source.analytics_run.raw.orders';
 
-const SEED_ID = 'seed.analytics_run.customer_directory';
 const PROJECT_FILES: Readonly<Record<string, string>> = {
-  [`${PROJECT_ROOT}/seeds/customer_directory.csv`]:
-    'customer_id,customer_name\n1,Ada\n2,Leo\n3,Sam\n',
   [`${PROJECT_ROOT}/dbt_project.yml`]: `
 name: analytics_run
 version: '0.1.0'
@@ -102,7 +88,9 @@ from {{ ref('orders') }}
 
 function expectSourceCannotExecute(): void {
   const model = `.react-flow__node[data-id="${MODEL_UNIQUE_ID}"]`;
-  showDbtCard(MODEL_UNIQUE_ID);
+  cy.get(model, { timeout: 60_000 }).should('be.visible');
+  cy.get('.react-flow__controls-fitview').click();
+  cy.get('.react-flow__controls-zoomin').click().click();
   cy.get(`.react-flow__node[data-id="${SOURCE_UNIQUE_ID}"]`).should('not.exist');
   cy.get(model)
     .find('[data-slot="graph-node-compact-sources"]')
@@ -116,10 +104,27 @@ function expectSourceCannotExecute(): void {
   cy.get('body').type('{esc}');
 }
 
-function expectFreshProjectRevision(): Cypress.Chainable<DbtProjectGraphProjection> {
-  return requestLiveDbtProjectGraph(PROJECT_ROOT, CANVAS_ID).then((response) => {
+function expectFreshProjectRevision(): void {
+  requestLiveDbtProjectGraph(PROJECT_ROOT, CANVAS_ID).then((response) => {
+    const projection = response.body as {
+      freshness: string;
+      projectRevision: { contentSetSha256: string; dbtVersion?: string };
+      analysisSha256: string;
+      executionTarget?: {
+        provider: string;
+        adapter: string;
+        targetName: string;
+        connectionRef: {
+          schemaVersion: string;
+          connectionId: string;
+          provider: string;
+        };
+        resolutionSource: string;
+      };
+      capabilities: { canPreview: boolean; canRun: boolean };
+    };
+
     expect(response.status).to.equal(200);
-    const projection = DbtProjectGraphProjectionSchema.parse(response.body);
     expect(projection.freshness).to.equal('fresh');
     expect(projection.projectRevision.contentSetSha256).to.match(/^[a-f0-9]{64}$/);
     expect(projection.projectRevision.dbtVersion).to.be.a('string').and.not.to.equal('');
@@ -136,7 +141,6 @@ function expectFreshProjectRevision(): Cypress.Chainable<DbtProjectGraphProjecti
       resolutionSource: 'environment-default',
     });
     expect(projection.capabilities).to.deep.include({ canPreview: true, canRun: true });
-    return projection;
   });
 }
 
@@ -165,7 +169,7 @@ function expectPreviewScope(): void {
     .should('be.visible')
     .within(() => {
       cy.contains('Execution Preview').should('be.visible');
-      cy.get('[aria-label="Flow"]').should('have.text', CANVAS_ID);
+      cy.get('[aria-label="Canvas"]').should('have.text', CANVAS_ID);
       cy.get('[aria-label="Project root"]').should('have.text', PROJECT_ROOT);
       cy.get('[aria-label="Project revision"]')
         .invoke('text')
@@ -187,7 +191,7 @@ function expectPreviewScope(): void {
     });
 }
 
-function expectCompletedProjectRun(expectedIds: string[]): void {
+function expectCompletedProjectRun(): void {
   cy.location('pathname', { timeout: 30_000 })
     .should('match', /^\/runs\/[^/]+$/)
     .then((pathname) => {
@@ -209,7 +213,10 @@ function expectCompletedProjectRun(expectedIds: string[]): void {
             'RunCompleted',
           ]);
           const completedSteps = events.filter(({ eventType }) => eventType === 'StepCompleted');
-          expect(completedSteps.map(({ stepId }) => stepId)).to.have.members(expectedIds);
+          expect(completedSteps.map(({ stepId }) => stepId)).to.include.members([
+            MODEL_UNIQUE_ID,
+            SUMMARY_MODEL_UNIQUE_ID,
+          ]);
         });
       });
     });
@@ -229,18 +236,6 @@ describe('dbt project file Preview and Run live vertical', () => {
 
   beforeEach(() => {
     resetE2eApiStubs();
-  });
-
-  it('reads the file model from a reference saved on a native Canvas', () => {
-    expectFreshProjectRevision().then((projection) =>
-      previewOrderReference(projection, MODEL_UNIQUE_ID)
-    );
-  });
-
-  it('previews and refreshes current rows from the model card while rejecting a stale revision', () => {
-    const requests: ObservedRequest[] = [];
-    visitObservedDbtProject(PROJECT_ROOT, CANVAS_ID, requests);
-    previewDbtOrders(CANVAS_ID, MODEL_UNIQUE_ID, requests);
   });
 
   it('runs the selected model from the exact analyzed project revision without regeneration', () => {
@@ -285,49 +280,11 @@ describe('dbt project file Preview and Run live vertical', () => {
 
     clickButtonNatively('Start Run');
 
-    expectCompletedProjectRun([MODEL_UNIQUE_ID, SUMMARY_MODEL_UNIQUE_ID]);
+    expectCompletedProjectRun();
 
     cy.reload();
     cy.contains('Runtime snapshot', { timeout: 30_000 }).should('be.visible');
     cy.get('body').should('not.contain.text', 'DBT_PROFILES_DIR');
-  });
-
-  it('loads one explicitly selected CSV and reads the resulting PostgreSQL rows', () => {
-    visitObservedDbtProject(PROJECT_ROOT, CANVAS_ID, []);
-    cy.get(`.react-flow__node[data-id="${SEED_ID}"]`, { timeout: 60000 }).should('exist');
-    cy.get('.react-flow__controls-fitview').click();
-    cy.get(`.react-flow__node[data-id="${SEED_ID}"]`).should('be.visible');
-    selectCanvasClosure([SEED_ID]);
-    clickPreviewExecutionPlan();
-    cy.get('[data-testid="plan-preview-modal"]', { timeout: 60000 })
-      .should('be.visible')
-      .within(() => {
-        cy.get('[aria-label="Requested resources"]').should('have.text', SEED_ID);
-        cy.get('[aria-label="Project revision"]')
-          .invoke('text')
-          .should('match', /[a-f0-9]{64}/);
-        cy.get('[aria-label="Connection"]').should('have.text', 'postgres / local-postgres-proof');
-      });
-    clickButtonNatively('Start Run');
-    expectCompletedProjectRun([SEED_ID]);
-    const query = new URLSearchParams(resolveLiveWorkspaceSession());
-    cy.request({
-      method: 'POST',
-      url: `${Cypress.env('apiBaseUrl')}/workspace/sql/executions?${query}`,
-      auth: { bearer: String(Cypress.env('apiBearerToken')) },
-      log: false,
-      body: {
-        connectionId: 'local-postgres-proof',
-        sql: `select customer_id,customer_name from "${Cypress.env('postgresTargetSchema')}".customer_directory order by customer_id`,
-        limit: 4,
-      },
-    }).then((response) => {
-      expect(response.body.result?.rows).to.deep.equal([
-        { values: ['1', 'Ada'] },
-        { values: ['2', 'Leo'] },
-        { values: ['3', 'Sam'] },
-      ]);
-    });
   });
 
   it('does not present a DBT source as an executable selection root', () => {

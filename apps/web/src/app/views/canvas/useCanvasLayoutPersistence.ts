@@ -4,8 +4,6 @@ import type { Node, ReactFlowProps } from '@xyflow/react';
 import { useCallback, useEffect, useRef } from 'react';
 import { areCanvasPositionsEqual, type CanvasPosition } from '../../types/canvasPositions';
 
-import { validCanvasViewport } from './canvasViewportBounds';
-
 type CanvasViewport = { x: number; y: number; zoom: number };
 type CanvasNodePositions = Record<string, CanvasPosition>;
 type SaveCanvasNodePositions = (positions: CanvasNodePositions) => void;
@@ -26,7 +24,6 @@ type UseCanvasLayoutPersistenceArgs = {
   hasHydrated: boolean;
   isGraphQueryPending: boolean;
   workspaceLayoutKey: string;
-  viewportLayoutKey?: string | null;
   nodes: readonly Node[];
   persistedViewport: CanvasViewport | null;
   persistedNodePositions: CanvasNodePositions;
@@ -58,29 +55,28 @@ function hasActiveDragFrame(nodes: readonly Node[]): boolean {
   return nodes.some((node) => node.dragging === true);
 }
 
-type LayoutFrame = Readonly<{
-  saved: CanvasNodePositions;
-  displayed: CanvasNodePositions;
-}>;
-
-function didNodePositionsChange(previous: LayoutFrame, current: LayoutFrame): boolean {
-  // A changed baseline is an incoming layout, never a request to publish the old frame.
+function didNodePositionsChange(
+  previousNodePositions: CanvasNodePositions | null,
+  nextNodePositions: CanvasNodePositions
+): boolean {
   return (
-    areCanvasPositionsEqual(previous.saved, current.saved) &&
-    !areCanvasPositionsEqual(previous.displayed, current.displayed)
+    previousNodePositions != null &&
+    !areCanvasPositionsEqual(previousNodePositions, nextNodePositions)
   );
 }
 
-function shouldSaveObservedNodePositions(
-  previous: LayoutFrame | null,
-  current: LayoutFrame,
-  nodes: readonly Node[]
-): boolean {
-  // React Flow may keep dragging=false long after release. Only an initial
-  // observation needs that marker. Later frames must show an actual move.
-  const moved =
-    previous == null ? hasSettledDragFrame(nodes) : didNodePositionsChange(previous, current);
-  return moved && !areCanvasPositionsEqual(current.saved, current.displayed);
+function shouldSaveObservedNodePositions(args: {
+  hasSettledDrag: boolean;
+  nodePositionsChanged: boolean;
+  persistedNodePositions: CanvasNodePositions;
+  nextNodePositions: CanvasNodePositions;
+}): boolean {
+  const hasSaveCandidate = args.hasSettledDrag || args.nodePositionsChanged;
+
+  return (
+    hasSaveCandidate &&
+    !areCanvasPositionsEqual(args.persistedNodePositions, args.nextNodePositions)
+  );
 }
 
 function usePersistSettledNodePositions({
@@ -93,7 +89,7 @@ function usePersistSettledNodePositions({
   saveNodePositions: SaveCanvasNodePositions;
 }) {
   const observedNodeDragRef = useRef(false);
-  const lastFrame = useRef<LayoutFrame | null>(null);
+  const lastNodePositionsRef = useRef<CanvasNodePositions | null>(null);
 
   useEffect(() => {
     if (hasActiveDragFrame(nodes)) {
@@ -101,18 +97,27 @@ function usePersistSettledNodePositions({
       return;
     }
 
-    const previous = lastFrame.current;
-    const current = { saved: persistedNodePositions, displayed: extractNodePositions(nodes) };
-    lastFrame.current = current;
+    const nextNodePositions = extractNodePositions(nodes);
+    const previousNodePositions = lastNodePositionsRef.current;
+    lastNodePositionsRef.current = nextNodePositions;
 
     if (observedNodeDragRef.current) {
       observedNodeDragRef.current = false;
       return;
     }
 
-    if (shouldSaveObservedNodePositions(previous, current, nodes)) {
-      saveNodePositions(current.displayed);
+    if (
+      !shouldSaveObservedNodePositions({
+        hasSettledDrag: hasSettledDragFrame(nodes),
+        nodePositionsChanged: didNodePositionsChange(previousNodePositions, nextNodePositions),
+        persistedNodePositions,
+        nextNodePositions,
+      })
+    ) {
+      return;
     }
+
+    saveNodePositions(nextNodePositions);
   }, [nodes, persistedNodePositions, saveNodePositions]);
 }
 
@@ -213,7 +218,7 @@ function useCanvasViewportPersistenceHandler({
 }) {
   return useCallback(
     (viewport: CanvasViewport) => {
-      if (!canPersistLayout || !validCanvasViewport(viewport)) {
+      if (!canPersistLayout) {
         return;
       }
 
@@ -231,7 +236,6 @@ export function useCanvasLayoutPersistence({
   hasHydrated,
   isGraphQueryPending,
   workspaceLayoutKey,
-  viewportLayoutKey = workspaceLayoutKey,
   nodes,
   persistedViewport,
   persistedNodePositions,
@@ -248,14 +252,13 @@ export function useCanvasLayoutPersistence({
     setCanvasNodePositions,
   });
   const handleViewportChange = useCanvasViewportPersistenceHandler({
-    canPersistLayout: canPersistViewport && viewportLayoutKey != null,
-    workspaceLayoutKey: viewportLayoutKey ?? workspaceLayoutKey,
+    canPersistLayout: canPersistViewport,
+    workspaceLayoutKey,
     persistedViewport,
     setCanvasViewport,
   });
 
   return {
-    viewport: validCanvasViewport(persistedViewport) ? persistedViewport : null,
     handleNodePositionsSave,
     handleNodeDragStop,
     handleViewportChange,

@@ -8,7 +8,7 @@
 import type { IPostgresCredentialBindingResolver } from '@dvt/adapter-postgres';
 
 import type {
-  ICaptureLocalDataset,
+  IRemoteDatasetReader,
   LocalDataCaptureLimits,
   LocalDataCaptureRuntime,
 } from '../../application/ports/localDataAcquisition.js';
@@ -21,13 +21,8 @@ import {
 import { PreviewLocalDataGenerationUseCase } from '../../application/services/previewLocalDataGenerationUseCase.js';
 import { ReadLocalDataGenerationMetadataUseCase } from '../../application/services/readLocalDataGenerationMetadataUseCase.js';
 import { validateLocalDataLimits } from '../../domain/localDataBatch.js';
-import { DuckDbGenerationError } from '../../infrastructure/duckdb/duckDbGenerationProfile.js';
 import { DuckDbGenerationStore } from '../../infrastructure/duckdb/DuckDbGenerationStore.js';
-import { LocalDataStorageBoundaryError } from '../../infrastructure/duckdb/duckDbLocalDataPaths.js';
-import {
-  LocalDataRuntimeError,
-  type DuckDbLocalDataRuntime,
-} from '../../infrastructure/duckdb/DuckDbLocalDataRuntime.js';
+import type { DuckDbLocalDataRuntime } from '../../infrastructure/duckdb/DuckDbLocalDataRuntime.js';
 import { PostgresLocalDataCodecError } from '../../infrastructure/postgres/postgresLocalDataBatchCodec.js';
 import { PostgresDatasetReadError } from '../../infrastructure/postgres/PostgresRemoteDatasetCursor.js';
 import { PostgresRemoteDatasetReader } from '../../infrastructure/postgres/PostgresRemoteDatasetReader.js';
@@ -48,39 +43,28 @@ type Dependencies = Readonly<{
   capture: LocalDataCaptureConfiguration;
 }>;
 
-const sourceCodes = new Map<string, LocalDataCaptureError['code']>([
-  ['UNSUPPORTED_SOURCE', 'UNSUPPORTED_SOURCE'],
-  ['CLEANUP_FAILED', 'CLEANUP_FAILED'],
-  ['READ_BUDGET', 'CAPTURE_BUDGET'],
-]);
-function sourceFailure(error: PostgresDatasetReadError): never {
-  if (error.code === 'ACCESS_REJECTED') throw error;
-  throw new LocalDataCaptureError(sourceCodes.get(error.code) ?? 'SOURCE_READ');
-}
-
-function storageFailure(error: unknown): never {
-  if (error instanceof DuckDbGenerationError) {
-    if (error.code === 'ACCESS_REJECTED') throw error;
-    throw new LocalDataCaptureError(error.code === 'HEAD_CONFLICT' ? 'HEAD_CONFLICT' : 'STORAGE');
-  }
-
-  throw error;
-}
-
-function translateCaptureError(error: unknown): never {
+function translateReadError(error: unknown): never {
   if (error instanceof PostgresLocalDataCodecError)
     throw new LocalDataCaptureError(
       error.code === 'UNSUPPORTED_POSTGRES_SCHEMA' ? 'UNSUPPORTED_SCHEMA' : 'INVALID_BATCH',
       { column: error.column }
     );
-  if (error instanceof PostgresDatasetReadError) return sourceFailure(error);
-  if (error instanceof LocalDataRuntimeError || error instanceof LocalDataStorageBoundaryError)
-    throw new LocalDataCaptureError('STORAGE');
-  return storageFailure(error);
+  if (error instanceof PostgresDatasetReadError && error.code === 'UNSUPPORTED_SOURCE')
+    throw new LocalDataCaptureError('UNSUPPORTED_SOURCE');
+  throw error;
 }
 
-function captureBoundary(command: ICaptureLocalDataset): ICaptureLocalDataset {
-  return { execute: (...args) => command.execute(...args).catch(translateCaptureError) };
+function captureReader(credentials: IPostgresCredentialBindingResolver): IRemoteDatasetReader {
+  const reader = new PostgresRemoteDatasetReader(credentials);
+  return {
+    withCursor: async (input, consume) => {
+      try {
+        return await reader.withCursor(input, consume);
+      } catch (error) {
+        return translateReadError(error);
+      }
+    },
+  };
 }
 
 export function buildLocalDataCaptureRuntime(
@@ -92,7 +76,7 @@ export function buildLocalDataCaptureRuntime(
     authorizer: deps.authorizer,
     catalog: deps.catalog,
     clock: deps.clock,
-    reader: new PostgresRemoteDatasetReader(deps.credentials),
+    reader: captureReader(deps.credentials),
     limits,
     batchRows: deps.capture.batchRows,
     timeoutMs: deps.capture.timeoutMs,
@@ -132,7 +116,7 @@ export function buildLocalDataCaptureRuntime(
     },
   });
   return Object.freeze({
-    captureLocalDataset: captureBoundary(captureLocalDataset),
+    captureLocalDataset,
     readLocalDataGenerationMetadata,
     previewLocalDataGeneration,
   });

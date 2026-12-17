@@ -1,16 +1,15 @@
 /**
  * Owned concern: prove composed input operations against real PostgreSQL rows.
  * @baseline GH-3578: placement, connection, configuration and execution are explicit gestures.
- * @decision Expand the Flow before reading JOIN outputs on import and after reopening.
+ * @decision Await canonical JOIN restoration and durable save through current Workbench commands.
  * @consequence No sample is requested before Preview; its exact persisted SHA owns the rows.
- * @version 1.0.1
+ * @version 1.0.0
  */
 import { SortField_SortDirection } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
 import type { DvtSubstraitSemanticDocumentV1 } from '@dvt/contracts';
 import { indexSubstraitRelations } from '@dvt/substrait-analysis';
 
 import { decodeDvtSubstraitSemanticDocument } from '../../../src/app/views/canvas/canvasDvtSubstraitSemanticDocument';
-import { revealCanvasSourceCard } from '../../support/canvasNodeInteraction';
 import { resetE2eApiStubs } from '../../support/e2eApiStub';
 import { seedLiveSelectedClosureDraft } from '../../support/liveCanvasDraftAuthoring';
 import { hasLiveProtectedRuntimeEnv } from '../../support/liveProtectedRuntime';
@@ -19,7 +18,6 @@ import { exteriorOutputColumns } from '../../support/relationalWorkbench/columns
 import {
   connectWorkbenchProducer,
   openWorkbenchModel,
-  revealWorkbenchCard,
 } from '../../support/relationalWorkbench/navigation';
 import { workbenchOperation } from '../../support/relationalWorkbench/operationMenu';
 import { hoverWorkbenchCard } from '../../support/relationalWorkbench/pointer';
@@ -159,7 +157,6 @@ describe('Selected input transformations through real PostgreSQL', () => {
       request.continue();
     }).as('rows');
     cy.then(() => importSemanticModel(initial));
-    revealCanvasSourceCard('source-client');
     exteriorOutputColumns(modelId).should('deep.equal', expectedColumns);
     openWorkbenchModel(modelId);
     cy.get('[data-slot="canvas-relational-tree-node"][data-operator="join"]')
@@ -188,12 +185,10 @@ describe('Selected input transformations through real PostgreSQL', () => {
     cy.then(() => expect(samples).to.equal(0));
     cy.get('[data-slot="canvas-model-tab-close"]').click();
     visitSemanticCanvas();
-    revealCanvasSourceCard('source-client');
     exteriorOutputColumns(modelId).should('deep.equal', expectedColumns);
     openWorkbenchModel(modelId);
     cy.get('[data-operator="filter"]').should('have.length', 2);
     const joinCard = '[data-slot="canvas-relational-tree-node"][data-operator="join"]';
-    revealWorkbenchCard(joinCard);
     hoverWorkbenchCard(joinCard);
     cy.get(joinCard).closest('li').find('[data-slot="canvas-node-execute"]').focus().click();
     cy.wait('@rows', { timeout: 30_000 }).then(({ request, response }) => {

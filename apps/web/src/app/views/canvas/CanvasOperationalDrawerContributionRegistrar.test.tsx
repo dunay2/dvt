@@ -233,7 +233,7 @@ describe('CanvasOperationalDrawerContributionRegistrar', () => {
     });
 
     const englishContribution = useOperationalDrawerContributionStore.getState().contribution;
-    expect(englishContribution?.title).toBe('Flow operations');
+    expect(englishContribution?.title).toBe('Canvas operations');
 
     await act(async () => {
       useApplicationLanguageStore.getState().configureApplicationLanguage('es');
@@ -242,11 +242,11 @@ describe('CanvasOperationalDrawerContributionRegistrar', () => {
     const spanishContribution = useOperationalDrawerContributionStore.getState().contribution;
     expect(spanishContribution).not.toBe(englishContribution);
     expect(spanishContribution).toMatchObject({
-      title: 'Operaciones del Flow',
+      title: 'Operaciones del Canvas',
       tabs: [],
       copy: {
         previewAction: 'Preparar vista previa',
-        tabsAriaLabel: 'Cajón operativo del Flow',
+        tabsAriaLabel: 'Cajón operativo del Canvas',
       },
     });
   });

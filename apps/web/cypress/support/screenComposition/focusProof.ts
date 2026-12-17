@@ -1,6 +1,5 @@
 import { buildCanvasAuthoringDraft } from '../canvasDrafts/buildCanvasAuthoringDraft';
 import { openCanvasContextMenuAt, openCanvasNodeOperations } from '../canvasExecutionSelection';
-import { keepCanvasSourceExpanded } from '../canvasNodeInteraction';
 import { getE2eApiCalls, waitForE2eApiCall } from '../e2eApiStub';
 import { pressNativeKey } from '../nativeKeyboard';
 import { openWorkbenchProperties } from '../relationalWorkbench/navigation';
@@ -39,7 +38,6 @@ function prepareDirectionalFocusCanvas(scenario: ScreenCompositionScenario): voi
   });
 
   waitForE2eApiCall('/workspace/graph/draft', 'GET');
-  keepCanvasSourceExpanded('src_orders');
   assertDependencyDirectionCues();
 }
 
@@ -143,15 +141,8 @@ function assertInspectorFocusReturnsToNodes(): void {
     .should('be.focused');
 }
 
-function assertProjectCodeClosePreservesCanvas(path: string, previous: string | null): void {
-  const tabs = '[data-slot="canvas-code-main-tab"]';
-  if (previous !== null) {
-    cy.get(tabs).should('have.length', 2);
-    cy.contains(tabs, previous).click().should('have.attr', 'aria-selected', 'true').focus();
-    cy.press(Cypress.Keyboard.Keys.DELETE);
-    cy.contains(tabs, previous).should('not.exist');
-  }
-  cy.get(tabs).should('have.length', 1).and('contain.text', path).click();
+function assertProjectCodeClosePreservesCanvas(): void {
+  cy.get('[data-slot="canvas-code-main-tab"]').click();
   cy.get('[data-slot="canvas-code-tab-close"]').should('be.visible').click();
   cy.get('[data-slot="canvas-code-main-tab"]').should('not.exist');
   cy.get('[data-slot="canvas-code-workspace-surface"]').should('not.exist');
@@ -173,13 +164,13 @@ function assertProjectFilesRetainCanvas({
   CLIPBOARD_EOL,
 }: ScreenCompositionFixtureInput): void {
   cy.get('[data-testid="canvas-viewport"]').as('codeLifetimeViewport', { type: 'static' });
-  for (const [path, sql, previous] of [
-    [MODEL_PATH, MODEL_SQL, null],
-    [ORPHAN_PATH, ORPHAN_SQL, MODEL_PATH],
-    [MODEL_PATH, MODEL_SQL, ORPHAN_PATH],
+  for (const [path, sql] of [
+    [MODEL_PATH, MODEL_SQL],
+    [ORPHAN_PATH, ORPHAN_SQL],
+    [MODEL_PATH, MODEL_SQL],
   ] as const) {
     cy.get('[data-slot="shell-project-code-command"]').click();
-    cy.get('[data-slot="canvas-code-main-tab"][aria-selected="true"]').should('have.length', 1);
+    cy.get('[data-slot="canvas-code-main-tab"]').should('have.attr', 'aria-selected', 'true');
     cy.get('[data-slot="canvas-code-workspace-surface"]').should('be.visible');
     cy.get(
       `[data-slot="canvas-code-workspace-surface"] [data-slot="code-workspace-file-entry"][data-workspace-path="${path}"]`
@@ -201,18 +192,13 @@ function assertProjectFilesRetainCanvas({
       .click()
       .should('have.attr', 'aria-selected', 'true')
       .and('be.focused');
-    cy.contains('[data-slot="canvas-code-main-tab"]', path).should(
-      'have.attr',
-      'aria-selected',
-      'false'
-    );
-    cy.get('[data-slot="canvas-code-main-tab"][aria-selected="true"]').should('not.exist');
+    cy.get('[data-slot="canvas-code-main-tab"]').should('have.attr', 'aria-selected', 'false');
     cy.get('[data-slot="canvas-workspace-surface"]').should('be.visible');
     cy.get('[data-slot="canvas-code-workspace-surface"]')
       .should('not.be.visible')
       .and('have.attr', 'aria-hidden', 'true')
       .and('have.attr', 'inert');
-    assertProjectCodeClosePreservesCanvas(path, previous);
+    assertProjectCodeClosePreservesCanvas();
     cy.get('[data-slot="shell-project-code-command"]').click();
     cy.get('[data-slot="canvas-code-main-tab"]')
       .should('have.length', 1)

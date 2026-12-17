@@ -64,7 +64,6 @@ describeIfPostgres('DVT SortRel/FetchRel PostgreSQL semantics', () => {
     });
     const preview = await probe.previewTransformRows({
       type: 'postgres',
-      database: databaseName,
       credentialRef: 'postgres:sort-fetch-proof',
       sql: projection.sql,
       limit: 2,

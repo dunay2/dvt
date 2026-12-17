@@ -26,34 +26,13 @@ const consumers = [
     expectedKinds: ['publication'],
     expectedUiChecks: [
       {
-        selector: '[data-slot="run-detail-status"]',
-        chainer: 'be.visible',
-        expected: undefined,
-      },
-      {
-        selector: '[data-slot="run-detail-status"]',
-        chainer: 'have.text',
+        selector: '[data-slot="run-itinerary-card"]',
+        chainer: 'contain.text',
         expected: 'completed',
       },
     ],
   },
 ] as const;
-
-type ObservedAssertion = { selector: string; chainer: string; expected: unknown };
-type CypressAssertion = (chainer: string, expected?: unknown) => { and: CypressAssertion };
-
-// Both Cypress assertion commands enqueue observations in order.
-function observeAssertions(
-  selector: string,
-  queue: Array<() => void>,
-  checks: ObservedAssertion[]
-): { should: CypressAssertion } {
-  const record: CypressAssertion = (chainer, expected) => {
-    queue.push(() => checks.push({ selector, chainer, expected }));
-    return { and: record };
-  };
-  return { should: record };
-}
 
 function isPathnameCall(call: ts.CallExpression, property: ts.PropertyAccessExpression): boolean {
   const [argument] = call.arguments;
@@ -124,13 +103,13 @@ function exerciseConsumer(
   nextPathname?: string
 ): Readonly<{
   requests: Array<{ kind: string; runId: string }>;
-  uiChecks: ObservedAssertion[];
+  uiChecks: Array<{ selector: string; chainer: string; expected: unknown }>;
   run: () => void;
 }> {
   let pathname = initialPathname;
   const queue: Array<() => void> = [];
   const requests: Array<{ kind: string; runId: string }> = [];
-  const uiChecks: ObservedAssertion[] = [];
+  const uiChecks: Array<{ selector: string; chainer: string; expected: unknown }> = [];
   const observeRequest = (kind: string) => (runId: string) => {
     requests.push({ kind, runId });
     // Observe call arguments only: no synthetic HTTP response or successful run.
@@ -150,7 +129,14 @@ function exerciseConsumer(
         key === 'apiBaseUrl' ? 'https://run-identity.invalid' : 'request-observer-only',
     },
     cy: {
-      get: (selector: string) => observeAssertions(selector, queue, uiChecks),
+      get(selector: string) {
+        return {
+          should(chainer: string, expected: unknown) {
+            // Record the assertion command; do not synthesize any completed DOM state.
+            queue.push(() => uiChecks.push({ selector, chainer, expected }));
+          },
+        };
+      },
       request({ url }: { url: string }) {
         return observeRequest('publication')(new URL(url).pathname.split('/').pop()!);
       },

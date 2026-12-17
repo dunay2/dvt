@@ -33,7 +33,6 @@ import {
   DvtTransformAuthoringAuthorityV1Schema,
 } from './DvtTransformAuthoringAuthority.v1.js';
 import { addDvtNodeFieldPolicyIssues } from './WorkspaceGraphDvtNodeFieldPolicy.v1.js';
-import { WorkspaceInstancePublicationSchema } from './WorkspaceInstancePublication.v1.js';
 import { validateWorkspaceNodeInstances } from './WorkspaceNodeInstance.v1.js';
 
 const NonBlankStringSchema = z
@@ -101,8 +100,6 @@ export interface WorkspaceGraphAuthoringNode {
   /** Same-canvas configuration owner; absent on registered source definitions. */
   sourceDefinitionId?: string | undefined;
   definitionId?: string | undefined;
-  instancePublication?: z.infer<typeof WorkspaceInstancePublicationSchema> | undefined;
-  instanceSource?: { nodeId: string; columns?: Record<string, string> | undefined } | undefined;
   name: string;
   pluginId: string;
   kind: string;
@@ -166,20 +163,12 @@ export const WorkspaceGraphAuthoringCanvasDocumentSchema = z
   })
   .strict() satisfies z.ZodType<WorkspaceGraphAuthoringCanvasDocument>;
 
-function isDvtTransformNode(node: WorkspaceGraphAuthoringNode): boolean {
-  return node.kind === 'dvt:transform' || (node.pluginId === 'dvt' && node.kind === 'transform');
-}
-function hasTransformMetadata(
-  node: WorkspaceGraphAuthoringNode
-): node is WorkspaceGraphAuthoringNode & { metadata: Record<string, unknown> } {
-  return isDvtTransformNode(node) && node.metadata != null;
-}
-
 function canonicalizeDvtTransformAuthoringAuthority<Node extends WorkspaceGraphAuthoringNode>(
   node: Node
 ): Node {
   if (
-    !hasTransformMetadata(node) ||
+    (node.kind !== 'dvt:transform' && !(node.pluginId === 'dvt' && node.kind === 'transform')) ||
+    node.metadata === undefined ||
     !Object.hasOwn(node.metadata, DVT_TRANSFORM_AUTHORING_AUTHORITY_METADATA_KEY)
   ) {
     return node;
@@ -206,14 +195,6 @@ export const WorkspaceGraphAuthoringNodeSchema = z
     id: NonBlankStringSchema,
     sourceDefinitionId: NonBlankStringSchema.optional(),
     definitionId: NonBlankStringSchema.optional(),
-    instancePublication: WorkspaceInstancePublicationSchema.optional(),
-    instanceSource: z
-      .object({
-        nodeId: NonBlankStringSchema,
-        columns: z.record(NonBlankStringSchema, NonBlankStringSchema).optional(),
-      })
-      .strict()
-      .optional(),
     name: CanvasHumanNameV1Schema,
     pluginId: NonBlankStringSchema,
     kind: NonBlankStringSchema,
@@ -286,17 +267,6 @@ function addGraphShapeIssues(
 ): void {
   validateDvtGraphInputBindings(graph, ctx, pathPrefix);
   validateWorkspaceNodeInstances(graph.nodes, ctx, pathPrefix);
-  validatePlacement(graph, ctx, pathPrefix);
-  validateTransformAuthority(graph, ctx, pathPrefix);
-  validateRelationalMetadata(graph, ctx, pathPrefix);
-  validateReferences(graph, ctx, pathPrefix);
-}
-
-function validatePlacement(
-  graph: WorkspaceGraphAuthoringGraphShape,
-  ctx: z.RefinementCtx,
-  pathPrefix: Array<string | number>
-): void {
   const visibleNodeIds = new Set<string>(graph.nodeIds);
   if (visibleNodeIds.size !== graph.nodeIds.length) {
     ctx.addIssue({
@@ -318,16 +288,20 @@ function validatePlacement(
         'WorkspaceGraphAuthoringDraft nodePositions must exist for exactly the visible nodeIds.',
     });
   }
-}
 
-function validateTransformAuthority(
-  graph: WorkspaceGraphAuthoringGraphShape,
-  ctx: z.RefinementCtx,
-  pathPrefix: Array<string | number>
-): void {
+  const semanticNodeIds = new Set(graph.nodes.map((node) => node.id));
+  if (semanticNodeIds.size !== graph.nodes.length) {
+    ctx.addIssue({
+      code: 'custom',
+      path: [...pathPrefix, 'nodes'],
+      message: 'WorkspaceGraphAuthoringDraft nodes must have unique ids.',
+    });
+  }
+
   graph.nodes.forEach((node, index) => {
     if (
-      !hasTransformMetadata(node) ||
+      (node.kind !== 'dvt:transform' && !(node.pluginId === 'dvt' && node.kind === 'transform')) ||
+      node.metadata === undefined ||
       !Object.hasOwn(node.metadata, DVT_TRANSFORM_AUTHORING_AUTHORITY_METADATA_KEY)
     ) {
       return;
@@ -350,20 +324,15 @@ function validateTransformAuthority(
       });
     }
   });
-}
 
-function validateRelationalMetadata(
-  graph: WorkspaceGraphAuthoringGraphShape,
-  ctx: z.RefinementCtx,
-  pathPrefix: Array<string | number>
-): void {
   graph.nodes.forEach((node, index) => {
     if (
       node.metadata === undefined ||
       !Object.hasOwn(node.metadata, DVT_RELATIONAL_AUTHORING_DRAFT_METADATA_KEY)
     )
       return;
-    const isDvtTransform = isDvtTransformNode(node);
+    const isDvtTransform =
+      node.kind === 'dvt:transform' || (node.pluginId === 'dvt' && node.kind === 'transform');
     if (
       !isDvtTransform ||
       !DvtRelationalAuthoringDraftV1Schema.safeParse(
@@ -382,30 +351,19 @@ function validateRelationalMetadata(
         ],
       });
   });
-}
 
-function validateReferences(
-  graph: WorkspaceGraphAuthoringGraphShape,
-  ctx: z.RefinementCtx,
-  pathPrefix: Array<string | number>
-): void {
-  const semanticNodeIds = new Set(graph.nodes.map((node) => node.id));
-  if (semanticNodeIds.size !== graph.nodes.length) {
-    ctx.addIssue({
-      code: 'custom',
-      path: [...pathPrefix, 'nodes'],
-      message: 'WorkspaceGraphAuthoringDraft nodes must have unique ids.',
-    });
+  for (const nodeId of graph.nodeIds) {
+    if (!semanticNodeIds.has(nodeId)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: [...pathPrefix, 'nodeIds'],
+        message:
+          'WorkspaceGraphAuthoringDraft visible nodeIds must reference declared semantic nodes.',
+      });
+      break;
+    }
   }
 
-  if (graph.nodeIds.some((id) => !semanticNodeIds.has(id))) {
-    ctx.addIssue({
-      code: 'custom',
-      path: [...pathPrefix, 'nodeIds'],
-      message:
-        'WorkspaceGraphAuthoringDraft visible nodeIds must reference declared semantic nodes.',
-    });
-  }
   const semanticEdgeIds = new Set(graph.edges.map((edge) => edge.id));
   if (semanticEdgeIds.size !== graph.edges.length) {
     ctx.addIssue({
@@ -415,16 +373,15 @@ function validateReferences(
     });
   }
 
-  if (
-    graph.edges.some(
-      (edge) => !semanticNodeIds.has(edge.sourceId) || !semanticNodeIds.has(edge.targetId)
-    )
-  ) {
-    ctx.addIssue({
-      code: 'custom',
-      path: [...pathPrefix, 'edges'],
-      message: 'WorkspaceGraphAuthoringDraft edges must reference declared semantic node ids.',
-    });
+  for (const edge of graph.edges) {
+    if (!semanticNodeIds.has(edge.sourceId) || !semanticNodeIds.has(edge.targetId)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: [...pathPrefix, 'edges'],
+        message: 'WorkspaceGraphAuthoringDraft edges must reference declared semantic node ids.',
+      });
+      break;
+    }
   }
 }
 

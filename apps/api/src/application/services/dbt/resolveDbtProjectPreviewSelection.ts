@@ -3,7 +3,6 @@
  * @decision Read authority, compile natively, then read authority again before admission.
  * @consequence Asynchronous source or destination changes cannot persist a runnable file plan.
  */
-import { projectDbtFileExecutionGraph } from '@dvt/contracts';
 import type {
   DbtProjectFilesProvenance,
   DbtProjectGraphProjection,
@@ -13,13 +12,14 @@ import type {
 } from '@dvt/contracts';
 
 import type { AuthorizedCommandExecutionContext } from '../../ports/authContract.js';
-import type { WorkspaceStorageScope } from '../../ports/workspaceFiles.js';
+import { compareGraphIds } from '../compareGraphIds.js';
 import type { ProjectDbtGraphFromFilesUseCase } from '../projectDbtGraphFromFilesUseCase.js';
 
 import { bindCompiledDbtStepSelectors } from './dbtCompiledStepSelectors.js';
 import type { DbtPreviewCompilationGate } from './DbtPreviewCompilationGate.js';
 import {
   buildAuthoritativeGraph,
+  EXECUTABLE_RESOURCE,
   findProvenanceMismatch,
   reject,
   sameGraphSource,
@@ -51,30 +51,67 @@ type DbtPreviewSelectionResolution =
     }>
   | ReturnType<typeof reject>;
 
-async function readCurrentProjection(
-  owner: DbtPreviewSelectionDependencies['projectGraph'],
-  scope: WorkspaceStorageScope,
-  provenance: DbtProjectFilesProvenance
-) {
+export async function resolveDbtProjectPreviewSelection(
+  input: DbtPreviewSelectionInput,
+  provenance: DbtProjectFilesProvenance,
+  context: AuthorizedCommandExecutionContext,
+  deps: DbtPreviewSelectionDependencies
+): Promise<DbtPreviewSelectionResolution> {
+  const projectId = context.scope.projectId?.value;
+  const environmentId = context.scope.environmentId?.value;
+  if (projectId === undefined || environmentId === undefined) {
+    return reject(
+      'authorized_scope_incomplete',
+      'Authorized scope is missing projectId or environmentId.'
+    );
+  }
+  if (input.selection.mode !== 'explicit') {
+    return reject(
+      'dbt_project_selection_mode_unsupported',
+      'File-authoritative dbt Preview requires an explicit resolved selection.'
+    );
+  }
+  if (!sameStringSet(input.selection.nodeIds, provenance.selectedUniqueIds)) {
+    return reject(
+      'dbt_project_selection_provenance_mismatch',
+      'Execution selection must match the resource set bound into dbt Preview provenance.'
+    );
+  }
+
+  let projection: DbtProjectGraphProjection;
   try {
-    const value = await owner.execute({ canvasId: provenance.canvasId, scope });
-    const mismatch = findProvenanceMismatch(value, provenance);
-    if (mismatch !== null) return reject('dbt_project_preview_provenance_stale', mismatch);
-    return { ok: true as const, value };
+    projection = await deps.projectGraph.execute({
+      canvasId: provenance.canvasId,
+      scope: {
+        tenantId: context.scope.tenantId.value,
+        projectId,
+        environmentId,
+      },
+    });
   } catch {
     return reject(
       'dbt_project_preview_projection_unavailable',
       'The authoritative dbt project projection could not be resolved.'
     );
   }
-}
 
-function selectedParameters(
-  input: DbtPreviewSelectionInput,
-  projection: DbtProjectGraphProjection,
-  provenance: DbtProjectFilesProvenance,
-  environmentId: string
-) {
+  const provenanceMismatch = findProvenanceMismatch(projection, provenance);
+  if (provenanceMismatch !== null) {
+    return reject('dbt_project_preview_provenance_stale', provenanceMismatch);
+  }
+
+  const canonicalGraph = buildAuthoritativeGraph(projection, provenance.selectedUniqueIds);
+  if (!canonicalGraph.ok) {
+    return canonicalGraph;
+  }
+  if (!sameGraphSource(input.graphSource, canonicalGraph.value)) {
+    return reject(
+      'dbt_project_graph_source_mismatch',
+      'Browser graph semantics do not match the current authoritative dbt project projection.'
+    );
+  }
+
+  const scope = { tenantId: context.scope.tenantId.value, projectId, environmentId };
   const selectedIds = new Set(provenance.selectedUniqueIds);
   const resources = projection.nodes.filter((node) => selectedIds.has(node.uniqueId));
   const invalid = resources.find((node) => node.runParameterError === 'invalid_declaration');
@@ -98,92 +135,6 @@ function selectedParameters(
     );
   }
 
-  return { ok: true as const, resources, dbtVariablesJson };
-}
-
-function previewRequest(
-  input: DbtPreviewSelectionInput,
-  provenance: DbtProjectFilesProvenance,
-  context: AuthorizedCommandExecutionContext
-) {
-  const projectId = context.scope.projectId?.value;
-  const environmentId = context.scope.environmentId?.value;
-  if (projectId === undefined || environmentId === undefined) {
-    return reject(
-      'authorized_scope_incomplete',
-      'Authorized scope is missing projectId or environmentId.'
-    );
-  }
-  if (input.selection.mode !== 'explicit') {
-    return reject(
-      'dbt_project_selection_mode_unsupported',
-      'File-authoritative dbt Preview requires an explicit resolved selection.'
-    );
-  }
-  if (!sameStringSet(input.selection.nodeIds, provenance.selectedUniqueIds)) {
-    return reject(
-      'dbt_project_selection_provenance_mismatch',
-      'Execution selection must match the resource set bound into dbt Preview provenance.'
-    );
-  }
-
-  const scope = { tenantId: context.scope.tenantId.value, projectId, environmentId };
-  return { ok: true as const, scope };
-}
-
-function authorizedGraph(
-  projection: DbtProjectGraphProjection,
-  submitted: GenericGraphSourceV1,
-  selected: readonly string[]
-) {
-  const graph = projectDbtFileExecutionGraph(projection);
-  const canonicalGraph = buildAuthoritativeGraph(graph, selected);
-  if (!canonicalGraph.ok) {
-    return canonicalGraph;
-  }
-  if (!sameGraphSource(submitted, canonicalGraph.value)) {
-    return reject(
-      'dbt_project_graph_source_mismatch',
-      'Browser graph semantics do not match the current authoritative dbt project projection.'
-    );
-  }
-
-  return {
-    ok: true as const,
-    selection: canonicalGraph.value,
-    scopeIds: graph.nodes.map((node) => node.nodeId),
-  };
-}
-
-async function prepareSelection(
-  input: DbtPreviewSelectionInput,
-  provenance: DbtProjectFilesProvenance,
-  context: AuthorizedCommandExecutionContext,
-  deps: DbtPreviewSelectionDependencies
-) {
-  const request = previewRequest(input, provenance, context);
-  if (!request.ok) return request;
-  const { scope } = request;
-  const authority = await readCurrentProjection(deps.projectGraph, scope, provenance);
-  if (!authority.ok) return authority;
-  const projection = authority.value;
-  const authorized = authorizedGraph(projection, input.graphSource, provenance.selectedUniqueIds);
-  if (!authorized.ok) return authorized;
-  const parameters = selectedParameters(input, projection, provenance, scope.environmentId);
-  if (!parameters.ok) return parameters;
-  return { ok: true as const, projection, scope, authorized, parameters };
-}
-
-export async function resolveDbtProjectPreviewSelection(
-  input: DbtPreviewSelectionInput,
-  provenance: DbtProjectFilesProvenance,
-  context: AuthorizedCommandExecutionContext,
-  deps: DbtPreviewSelectionDependencies
-): Promise<DbtPreviewSelectionResolution> {
-  const prepared = await prepareSelection(input, provenance, context, deps);
-  if (!prepared.ok) return prepared;
-  const { projection, scope, authorized, parameters } = prepared;
-  const { resources, dbtVariablesJson } = parameters;
   const compilation = await deps.dbtCompilation.execute({
     scope,
     projectRoot: provenance.projectRoot,
@@ -201,10 +152,21 @@ export async function resolveDbtProjectPreviewSelection(
   }
   // Compilation is asynchronous: re-use the authority owner to reject edits or
   // destination changes that occurred while dbt was working, before persisting a plan.
-  const confirmed = await readCurrentProjection(deps.projectGraph, scope, provenance);
-  if (!confirmed.ok) return confirmed;
+  try {
+    const current = await deps.projectGraph.execute({
+      canvasId: provenance.canvasId,
+      scope: { tenantId: context.scope.tenantId.value, projectId, environmentId },
+    });
+    const mismatch = findProvenanceMismatch(current, provenance);
+    if (mismatch !== null) return reject('dbt_project_preview_provenance_stale', mismatch);
+  } catch {
+    return reject(
+      'dbt_project_preview_projection_unavailable',
+      'The dbt authority could not be confirmed after compilation.'
+    );
+  }
 
-  const admittedGraph = bindCompiledDbtStepSelectors(authorized.selection, compilation.selectors);
+  const admittedGraph = bindCompiledDbtStepSelectors(canonicalGraph.value, compilation.selectors);
   return {
     ok: true,
     value: {
@@ -215,7 +177,10 @@ export async function resolveDbtProjectPreviewSelection(
       ...(dbtVariablesJson === undefined ? {} : { dbtVariablesJson }),
       nodeIds: [...provenance.selectedUniqueIds],
       requestedRootNodeIds: [...input.selection.nodeIds],
-      decisionScopeNodeIds: authorized.scopeIds,
+      decisionScopeNodeIds: projection.nodes
+        .filter((node) => node.resourceType in EXECUTABLE_RESOURCE)
+        .map((node) => node.uniqueId)
+        .sort(compareGraphIds),
     },
   };
 }

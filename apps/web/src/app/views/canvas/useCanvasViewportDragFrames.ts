@@ -1,7 +1,6 @@
 /** Render pointer coordinates at the viewport and forward settled edits to the graph owner. */
 import type { Node, NodeChange, XYPosition } from '@xyflow/react';
-import { useCallback, useEffect, useMemo } from 'react';
-import { useCanvasDocumentValue } from './useCanvasDocumentValue';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
 type DragFrame = ReadonlyMap<string, XYPosition>;
 const EMPTY_FRAME: DragFrame = new Map();
@@ -31,14 +30,13 @@ function retainVisibleFrames(frame: DragFrame, nodes: readonly Node[]): DragFram
 }
 
 export function useCanvasViewportDragFrames(
-  canvasId: string | undefined,
   nodes: Node[],
   publish: (changes: NodeChange[]) => void
 ) {
-  const [frame, setFrame, isActive] = useCanvasDocumentValue(canvasId, EMPTY_FRAME);
+  const [frame, setFrame] = useState<DragFrame>(EMPTY_FRAME);
   useEffect(() => {
     setFrame((current) => retainVisibleFrames(current, nodes));
-  }, [nodes, setFrame]);
+  }, [nodes]);
 
   const renderedNodes = useMemo(() => {
     if (frame.size === 0) return nodes;
@@ -50,14 +48,13 @@ export function useCanvasViewportDragFrames(
 
   const onNodesChange = useCallback(
     (changes: NodeChange[]) => {
-      if (!isActive()) return;
       const updates = changes.filter(
         (change) => change.type !== 'position' || change.dragging !== true
       );
       setFrame((previous) => updateFrame(previous, changes));
       if (updates.length) publish(updates);
     },
-    [isActive, publish, setFrame]
+    [publish]
   );
   return { nodes: renderedNodes, onNodesChange };
 }

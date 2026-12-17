@@ -1,8 +1,5 @@
 /** Render grouped canonical Input edges with the shared disconnect gesture. */
-import type {
-  CanvasRelationalTreeNode,
-  CanvasRelationalTreeChildRole,
-} from '../canvasRelationalTreeProjection';
+import type { CanvasRelationalTreeChildRole } from '../canvasRelationalTreeProjection';
 import type {
   CanvasRelationalTreeLayout,
   CanvasRelationalTreePlacedEdge,
@@ -55,15 +52,13 @@ export function RelationalCanonicalEdges({
   return (
     <>
       {layout.nodes
-        .filter(
-          (parent) => parent.node.children.length > 0 || parent.node.sharedInputLocator != null
-        )
+        .filter((parent) => parent.node.children.length > 0)
         .map(({ node: parent }) => (
           <g
             key={parent.locator}
             data-slot="canvas-relational-tree-children"
             data-parent-locator={parent.locator}
-            data-child-count={parent.sharedInputLocator == null ? parent.children.length : 1}
+            data-child-count={parent.children.length}
           >
             {layout.edges
               .filter((edge) => edge.parentLocator === parent.locator)
@@ -77,18 +72,13 @@ export function RelationalCanonicalEdges({
                     strokeWidth="1.5"
                   />
                   <EdgeRoleBadge edge={edge} />
-                  {parent.relationId == null || parent.sharedInputLocator != null ? null : (
+                  {onDisconnect == null || parent.relationId == null ? null : (
                     <RelationalEdgeAction
-                      connection={connectionFor(parent, edge.ordinal)}
                       slot="canvas-relational-edge-action"
                       port={edge.ordinal}
                       path={relationalEdgePath(edge)}
                       removeLabel={removeLabel}
-                      onDisconnect={
-                        onDisconnect
-                          ? () => onDisconnect(parent.relationId!, edge.ordinal)
-                          : undefined
-                      }
+                      onDisconnect={() => onDisconnect(parent.relationId!, edge.ordinal)}
                     />
                   )}
                 </g>
@@ -97,9 +87,4 @@ export function RelationalCanonicalEdges({
         ))}
     </>
   );
-}
-
-function connectionFor(parent: CanvasRelationalTreeNode, port: number) {
-  const producer = parent.children.find((child) => child.ordinal === port)?.node.relationId;
-  return producer ? { producer, consumer: parent.relationId, port } : undefined;
 }

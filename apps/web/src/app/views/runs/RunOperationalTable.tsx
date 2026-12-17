@@ -4,7 +4,7 @@
  */
 import { flexRender, getCoreRowModel, useReactTable, type ColumnDef } from '@tanstack/react-table';
 import { ArrowUpDown } from 'lucide-react';
-import { useEffect, useMemo, useRef } from 'react';
+import { useMemo } from 'react';
 import { Link } from 'react-router';
 
 import { Badge } from '../../components/ui/badge';
@@ -29,7 +29,6 @@ import {
   type RunOperationalTableSort,
 } from './runOperationalTableModel';
 import { useRunStatesCopy } from './runStatesCopy';
-import { runListOrigin, useReturningRunId } from './runListOrigin';
 import { RunTableIdentity } from './RunTableIdentity';
 import type { RunControlCommandController } from './useRunControlCommands';
 import styles from './RunOperationalTable.module.css';
@@ -75,15 +74,6 @@ export function RunOperationalTable({
   isLoading,
 }: RunOperationalTableProps) {
   const { copy } = useRunStatesCopy();
-  const returningRun = useReturningRunId();
-  const surface = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!returningRun || isLoading) return;
-    surface.current
-      ?.querySelector<HTMLAnchorElement>('[data-state="selected"] [data-slot="run-identity"] a')
-      ?.focus();
-  }, [returningRun, isLoading]);
-  const origin = useMemo(() => runListOrigin({ filters, sort }), [filters, sort]);
   const columns = useMemo<ColumnDef<RunOperationalRow>[]>(
     () => [
       {
@@ -91,7 +81,7 @@ export function RunOperationalTable({
         header: copy.runTableHeaders.runId,
         cell: ({ row }) => (
           <div className={styles.identity}>
-            <RunTableIdentity origin={origin} runId={row.original.runId} copy={copy} />
+            <RunTableIdentity runId={row.original.runId} copy={copy} />
             {runControls ? (
               <RunControlActions
                 runId={row.original.runId}
@@ -111,19 +101,11 @@ export function RunOperationalTable({
         header: copy.runTableHeaders.explore,
         cell: ({ row: { original: run } }) => (
           <div className={styles.destinations}>
-            <Link
-              state={origin}
-              to={runModelsHref(run.runId)}
-              aria-label={copy.modelLinkLabel(run.runId)}
-            >
+            <Link to={runModelsHref(run.runId)} aria-label={copy.modelLinkLabel(run.runId)}>
               {copy.modelLink}
             </Link>
             {canInspectRunResult(run.status) && (
-              <Link
-                state={origin}
-                to={runResultsHref(run.runId)}
-                aria-label={copy.resultsLinkLabel(run.runId)}
-              >
+              <Link to={runResultsHref(run.runId)} aria-label={copy.resultsLinkLabel(run.runId)}>
                 {copy.resultsLink}
               </Link>
             )}
@@ -167,7 +149,7 @@ export function RunOperationalTable({
         ),
       },
     ],
-    [copy, runControls, origin]
+    [copy, runControls]
   );
   const table = useReactTable({
     data: rows,
@@ -186,12 +168,7 @@ export function RunOperationalTable({
   };
 
   return (
-    <div
-      ref={surface}
-      data-route-document="/runs"
-      data-slot="run-operational-table"
-      className={styles.surface}
-    >
+    <div data-slot="run-operational-table" className={styles.surface}>
       <div className={styles.filters}>
         <label className={styles.search}>
           <span className="sr-only">{copy.runTableSearchLabel}</span>
@@ -225,77 +202,70 @@ export function RunOperationalTable({
         </select>
       </div>
 
-      {isLoading && rows.length === 0 ? (
-        <p role="status" className={styles.loading}>
-          {copy.loadingRuns}
-        </p>
-      ) : (
-        <Table className={styles.table} aria-busy={isLoading}>
-          <TableHeader>
-            {table.getHeaderGroups().map((headerGroup) => (
-              <TableRow key={headerGroup.id}>
-                {headerGroup.headers.map((header) => {
-                  const sortableColumn = sortableHeaders[header.column.id];
-                  return (
-                    <TableHead
-                      key={header.id}
-                      scope="col"
-                      data-column={header.column.id}
-                      className={styles.heading}
-                      aria-sort={
-                        sortableColumn === sort.columnId
-                          ? sort.direction === 'asc'
-                            ? 'ascending'
-                            : 'descending'
-                          : undefined
-                      }
-                    >
-                      {sortableColumn ? (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className={styles.sortButton}
-                          onClick={() => onSortChange(nextSort(sort, sortableColumn))}
-                        >
-                          {flexRender(header.column.columnDef.header, header.getContext())}
-                          <ArrowUpDown className={styles.sortIcon} aria-hidden="true" />
-                        </Button>
-                      ) : (
-                        flexRender(header.column.columnDef.header, header.getContext())
-                      )}
-                    </TableHead>
-                  );
-                })}
+      {isLoading ? <p className={styles.loading}>{copy.loadingRuns}</p> : null}
+
+      <Table className={styles.table}>
+        <TableHeader>
+          {table.getHeaderGroups().map((headerGroup) => (
+            <TableRow key={headerGroup.id}>
+              {headerGroup.headers.map((header) => {
+                const sortableColumn = sortableHeaders[header.column.id];
+                return (
+                  <TableHead
+                    key={header.id}
+                    scope="col"
+                    data-column={header.column.id}
+                    className={styles.heading}
+                    aria-sort={
+                      sortableColumn === sort.columnId
+                        ? sort.direction === 'asc'
+                          ? 'ascending'
+                          : 'descending'
+                        : undefined
+                    }
+                  >
+                    {sortableColumn ? (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className={styles.sortButton}
+                        onClick={() => onSortChange(nextSort(sort, sortableColumn))}
+                      >
+                        {flexRender(header.column.columnDef.header, header.getContext())}
+                        <ArrowUpDown className={styles.sortIcon} aria-hidden="true" />
+                      </Button>
+                    ) : (
+                      flexRender(header.column.columnDef.header, header.getContext())
+                    )}
+                  </TableHead>
+                );
+              })}
+            </TableRow>
+          ))}
+        </TableHeader>
+        <TableBody>
+          {table.getRowModel().rows.length > 0 ? (
+            table.getRowModel().rows.map((row) => (
+              <TableRow key={row.id}>
+                {row.getVisibleCells().map((cell) => (
+                  <TableCell key={cell.id} data-column={cell.column.id} className={styles.cell}>
+                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                  </TableCell>
+                ))}
               </TableRow>
-            ))}
-          </TableHeader>
-          <TableBody>
-            {table.getRowModel().rows.length > 0 ? (
-              table.getRowModel().rows.map((row) => (
-                <TableRow
-                  key={row.id}
-                  data-state={returningRun === row.id ? 'selected' : undefined}
-                >
-                  {row.getVisibleCells().map((cell) => (
-                    <TableCell key={cell.id} data-column={cell.column.id} className={styles.cell}>
-                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                    </TableCell>
-                  ))}
-                </TableRow>
-              ))
-            ) : (
-              <TableRow>
-                <TableCell
-                  colSpan={columns.length}
-                  className={routeWorkbenchDenseTableClasses.emptyCell}
-                >
-                  {copy.runTableEmptyFiltered}
-                </TableCell>
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
-      )}
+            ))
+          ) : !isLoading ? (
+            <TableRow>
+              <TableCell
+                colSpan={columns.length}
+                className={routeWorkbenchDenseTableClasses.emptyCell}
+              >
+                {copy.runTableEmptyFiltered}
+              </TableCell>
+            </TableRow>
+          ) : null}
+        </TableBody>
+      </Table>
     </div>
   );
 }

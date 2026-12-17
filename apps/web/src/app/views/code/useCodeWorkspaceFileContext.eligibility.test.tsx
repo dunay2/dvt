@@ -4,7 +4,7 @@ import { type DbtProjectGraphProjection } from '@dvt/contracts';
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { resolveCodeInlineReferenceCopy } from './codeViewCopy';
-import { contextFixture, seedFileFixture } from './codeWorkspaceFileContext.test-support';
+import { contextFixture } from './codeWorkspaceFileContext.test-support';
 import { createCodeContextHarness } from './useCodeWorkspaceFileContext.test-harness';
 
 describe('Code reference candidate eligibility', () => {
@@ -15,35 +15,6 @@ describe('Code reference candidate eligibility', () => {
   });
   afterEach(async () => {
     await h.cleanup();
-  });
-
-  async function expectTextOnly(reads: number): Promise<void> {
-    await h.waitFor(() => h.container.querySelector('[data-testid="code-file-viewer"]') != null);
-    expect(h.container.querySelector('[data-testid="code-file-viewer"]')?.textContent).toBe(
-      h.scenario.fixture.file.content
-    );
-    expect(h.container.querySelector('[data-phase="read_only"]')).not.toBeNull();
-    expect(h.container.querySelector('textarea')).toBeNull();
-    expect(h.container.querySelectorAll('[data-reference]')).toHaveLength(0);
-    expect(h.graph).toHaveBeenCalledTimes(reads);
-    expect(h.analysis).not.toHaveBeenCalled();
-    expect(h.save).not.toHaveBeenCalled();
-    const copy = resolveCodeInlineReferenceCopy('en-US');
-    expect(h.container.textContent).not.toContain(copy.checkingMessage);
-    expect(h.container.textContent).not.toContain(copy.unavailableMessage);
-  }
-
-  it('discovers a plaintext CSV from the file explorer without analyzing it as SQL', async () => {
-    h.scenario.fixture = seedFileFixture();
-    await h.renderEntry();
-    const execute = (): HTMLButtonElement | null =>
-      h.container.querySelector<HTMLButtonElement>('[data-slot="code-execute-model"]');
-    await h.waitFor(() => execute() != null);
-    expect(execute()?.textContent).toBe('Load CSV');
-    expect(execute()?.disabled).toBe(true);
-    expect(h.graph).toHaveBeenCalledOnce();
-    expect(h.analysis).not.toHaveBeenCalled();
-    expect(h.save).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -59,7 +30,19 @@ describe('Code reference candidate eligibility', () => {
       language,
     };
     await h.renderEntry();
-    await expectTextOnly(0);
+    await h.waitFor(() => h.container.querySelector('[data-testid="code-file-viewer"]') != null);
+    expect(h.container.querySelector('[data-testid="code-file-viewer"]')?.textContent).toBe(
+      h.scenario.fixture.file.content
+    );
+    expect(h.container.querySelector('[data-phase="read_only"]')).not.toBeNull();
+    expect(h.container.querySelector('textarea')).toBeNull();
+    expect(h.container.querySelectorAll('[data-reference]')).toHaveLength(0);
+    expect(h.graph).not.toHaveBeenCalled();
+    expect(h.analysis).not.toHaveBeenCalled();
+    expect(h.save).not.toHaveBeenCalled();
+    const copy = resolveCodeInlineReferenceCopy('en-US');
+    expect(h.container.textContent).not.toContain(copy.checkingMessage);
+    expect(h.container.textContent).not.toContain(copy.unavailableMessage);
   });
 
   it.each(['discovered', 'provided'] as const)(
@@ -68,7 +51,19 @@ describe('Code reference candidate eligibility', () => {
       h.scenario.fixture = contextFixture('select client_id, country from raw.client');
       if (context === 'provided') await h.renderFile('read-only', h.scenario.fixture.project);
       else await h.renderEntry();
-      await expectTextOnly(context === 'discovered' ? 1 : 0);
+      await h.waitFor(() => h.container.querySelector('[data-testid="code-file-viewer"]') != null);
+      expect(h.container.querySelector('[data-testid="code-file-viewer"]')?.textContent).toBe(
+        h.scenario.fixture.file.content
+      );
+      expect(h.container.querySelector('[data-phase="read_only"]')).not.toBeNull();
+      expect(h.container.querySelector('textarea')).toBeNull();
+      expect(h.container.querySelectorAll('[data-reference]')).toHaveLength(0);
+      expect(h.graph).toHaveBeenCalledTimes(context === 'discovered' ? 1 : 0);
+      expect(h.analysis).not.toHaveBeenCalled();
+      expect(h.save).not.toHaveBeenCalled();
+      const copy = resolveCodeInlineReferenceCopy('en-US');
+      expect(h.container.textContent).not.toContain(copy.checkingMessage);
+      expect(h.container.textContent).not.toContain(copy.unavailableMessage);
     }
   );
 

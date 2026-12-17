@@ -54,7 +54,8 @@ export const inspectorVisualClasses = {
     '[@media(hover:hover)_and_(pointer:fine)_and_(forced-colors:none)]:[&:not(:hover,:has(:focus-visible))]:[scrollbar-color:transparent_transparent]',
   contextPanelFlatTabsList:
     'flex h-auto min-h-10 w-full flex-wrap justify-start gap-x-3 gap-y-1 overflow-visible rounded-none border-0 border-b border-slate-700 bg-transparent p-0 pb-1',
-  contextPanelFlatTabTrigger: `${inspectorControlTypography} h-10 flex-none rounded-none border-0 border-b-2 border-transparent bg-transparent px-0 font-medium text-slate-400 shadow-none hover:bg-transparent hover:text-slate-50 data-[state=active]:border-[color:var(--focus-ring)] data-[state=active]:bg-transparent data-[state=active]:text-slate-50 data-[state=active]:shadow-none`,
+  contextPanelFlatTabTrigger:
+    'h-10 flex-none rounded-none border-0 border-b-2 border-transparent bg-transparent px-0 text-xs font-medium leading-none text-slate-400 shadow-none hover:bg-transparent hover:text-slate-50 data-[state=active]:border-[color:var(--focus-ring)] data-[state=active]:bg-transparent data-[state=active]:text-slate-50 data-[state=active]:shadow-none',
   contextPanelTabBadge:
     'ml-0.5 rounded-full border border-slate-700 bg-slate-900 px-1 py-0 text-[9px] text-slate-300',
   contextPanelDetailsSection: 'border-b border-slate-800 pb-4',

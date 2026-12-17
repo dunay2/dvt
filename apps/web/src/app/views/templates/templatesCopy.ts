@@ -3,7 +3,7 @@ import type { ApplicationLanguage } from '../../stores/applicationLanguageStore'
 const en = {
   title: 'Templates',
   catalog: 'Template catalog',
-  subtitle: 'Create SQL, dbt and workflow files from templates.',
+  subtitle: 'Create SQL and workflow files from project templates.',
   choosePosition: 'Place the cursor in the template source, then choose the model to insert.',
   inspectModel: 'Use a PostgreSQL model query',
   generated: 'Generated preview',
@@ -39,17 +39,12 @@ const en = {
   blocked: 'Preview blocked',
   insert: 'Insert',
   editing: 'Select text in the source to replace it with a model reference.',
-  groups: {
-    task: 'Tasks and workflows',
-    procedure: 'Procedures',
-    model: 'Models',
-    dbt: 'dbt project',
-  },
+  groups: { task: 'Tasks and workflows', procedure: 'Procedures', model: 'Models' },
 };
 const es: typeof en = {
   title: 'Plantillas',
   catalog: 'Catálogo de plantillas',
-  subtitle: 'Crea archivos SQL, recursos dbt y flujos de trabajo a partir de plantillas.',
+  subtitle: 'Crea archivos SQL y flujos de trabajo a partir de plantillas del proyecto.',
   choosePosition: 'Coloca el cursor en el código y elige el modelo que quieres insertar.',
   inspectModel: 'Usar una consulta de modelo PostgreSQL',
   generated: 'Vista previa generada',
@@ -85,12 +80,7 @@ const es: typeof en = {
   blocked: 'Vista previa bloqueada',
   insert: 'Insertar',
   editing: 'Selecciona texto en el código para sustituirlo por la referencia de un modelo.',
-  groups: {
-    task: 'Tareas y flujos',
-    procedure: 'Procedimientos',
-    model: 'Modelos',
-    dbt: 'Proyecto dbt',
-  },
+  groups: { task: 'Tareas y flujos', procedure: 'Procedimientos', model: 'Modelos' },
 };
 export function templatesCopy(language: ApplicationLanguage) {
   return { en, es }[language];

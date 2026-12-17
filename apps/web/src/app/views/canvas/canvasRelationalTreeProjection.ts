@@ -10,7 +10,6 @@ import type { CanvasPresentationOperation } from './canvasRelationalOperationPre
 
 export type CanvasRelationalTreeOperator =
   | 'read'
-  | 'reference'
   | 'project'
   | 'filter'
   | 'join'
@@ -45,7 +44,6 @@ export type CanvasRelationalTreeExpressionRef = Readonly<{
 
 export type CanvasRelationalTreeNode = Readonly<{
   locator: string;
-  sharedInputLocator?: string;
   operator: CanvasRelationalTreeOperator;
   substraitKind: string;
   operation?: CanvasPresentationOperation;

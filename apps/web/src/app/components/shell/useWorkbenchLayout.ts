@@ -1,4 +1,3 @@
-import { useLocation } from 'react-router';
 import { useUiLayoutStore } from '../../stores/uiLayoutStore';
 import { useOperationalDrawerContributionStore } from './operationalDrawerContributionStore';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -57,20 +56,12 @@ function useWorkbenchWidth(explorer: HTMLElement | null) {
 }
 
 const minimumEditorWidth = 360;
-
-function paneMinimum(split: boolean, available: number): number {
-  return split ? Math.max(minimumPane, (100 * minimumEditorWidth) / available) : minimumPane;
-}
-
 export function useWorkbenchLayout(storageKey: string | null, explorer: HTMLElement | null) {
   const { host, available } = useWorkbenchWidth(explorer);
   const [layout, setLayout] = useState(() => readWorkbenchLayout(storageKey));
-  useSingleWorksheet(setLayout);
   useRememberLayout(storageKey, layout);
   const canSplit = available >= 2 * minimumEditorWidth && storageKey !== null;
   const split = canSplit && layout.split;
-  const [side, setSide] = useState<HTMLDivElement | null>(null);
-  const toggle = () => setLayout((current) => ({ ...current, split: !current.split }));
   useComparisonDrawer(split);
 
   function resize([left]: number[]): void {
@@ -80,20 +71,10 @@ export function useWorkbenchLayout(storageKey: string | null, explorer: HTMLElem
   return {
     host,
     canSplit,
-    minimum: paneMinimum(split, available),
+    minimum: split ? Math.max(minimumPane, (100 * minimumEditorWidth) / available) : minimumPane,
     split,
     left: layout.left,
     resize,
-    setSide,
-    dock: canSplit ? { side: split ? side : null, toggle } : null,
-    toggle,
+    toggle: () => setLayout((current) => ({ ...current, split: !current.split })),
   };
-}
-
-function useSingleWorksheet(setLayout: React.Dispatch<React.SetStateAction<WorkbenchLayout>>) {
-  const location = useLocation();
-  useLayoutEffect(() => {
-    if (location.state?.singleWorksheet === true)
-      setLayout((current) => (current.split ? { ...current, split: false } : current));
-  }, [location.key]);
 }

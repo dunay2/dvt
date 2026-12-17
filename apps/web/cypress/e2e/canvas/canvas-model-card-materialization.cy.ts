@@ -152,8 +152,7 @@ describe('Model card materialization', () => {
       .should('have.text', 'view')
       .click();
     cy.get('[role="menuitemradio"]').contains('view').should('have.attr', 'aria-checked', 'true');
-    // Capture the runner at its own size without resizing the measured application.
-    cy.screenshot('model-materialization-menu', { capture: 'runner' });
+    cy.screenshot('model-materialization-menu');
     cy.get('[role="menuitemradio"]').contains('table').click();
     cy.get('[role="menu"]').should('not.exist');
     cy.get('[data-slot="canvas-node-workbench-panel"]').should('not.exist');

@@ -1,5 +1,4 @@
 /** Resolve the selected canonical document against connected source and producer identities once per query. */
-import { resolvePostgresWorkspaceNodeInstances } from '@dvt/postgres-projection';
 import {
   indexSubstraitRelations,
   resolveProducerGraph,
@@ -10,6 +9,7 @@ import {
 } from '@dvt/substrait-analysis';
 import {
   ConnectedSourceRefSchema,
+  resolveWorkspaceNodeInstances,
   projectWorkspaceNodeInstanceEdges,
   type ConnectedSourceRef,
   type ConnectionRef,
@@ -48,8 +48,7 @@ type CanvasProducerCatalog = {
 function canvasBindingContext(args: Args): CanvasBindingContext {
   const nodes = new Map(args.nodes.map((node) => [node.id, node]));
   nodes.set(args.node.id, args.node);
-  for (const node of resolvePostgresWorkspaceNodeInstances([...nodes.values()]))
-    nodes.set(node.id, node);
+  for (const node of resolveWorkspaceNodeInstances([...nodes.values()])) nodes.set(node.id, node);
   const edges = projectWorkspaceNodeInstanceEdges([...nodes.values()], args.edges);
   const incoming = new Map<string, Set<string>>();
   for (const edge of edges) {

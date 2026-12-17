@@ -1,6 +1,3 @@
-import { useContext } from 'react';
-import { ComparisonExplorer } from '../../components/shell/workbenchContext';
-import { useCanvasWorkspaceMenuContributionStore } from './canvasWorkspaceMenuContributionStore';
 import { useOperationalDrawerContributionStore } from '../../components/shell/operationalDrawerContributionStore';
 import type { OperationalDrawerTab } from '../../components/shell/operationalDrawerContributionStore';
 import type { WorkspaceScope } from '../../ports/sessionContext';
@@ -83,17 +80,8 @@ function CanvasOperationalDrawerWithSql({
   scopeKey,
   ...props
 }: Props & Readonly<{ scope: WorkspaceScope; scopeKey: string }>): JSX.Element {
-  const split = useContext(ComparisonExplorer) != null;
-  const editingModelSql = useCanvasWorkspaceMenuContributionStore(
-    ({ modelTab }) => modelTab?.active === true && modelTab.views?.active === 'sql'
-  );
   const sqlTabs = useCanvasSqlDrawerTabs(scope, scopeKey, props);
-  return (
-    <CanvasOperationalDrawerContributionRegistrar
-      {...props}
-      sqlTabs={split || editingModelSql ? undefined : sqlTabs}
-    />
-  );
+  return <CanvasOperationalDrawerContributionRegistrar {...props} sqlTabs={sqlTabs} />;
 }
 
 export function CanvasOperationalDrawer(props: Props): JSX.Element {

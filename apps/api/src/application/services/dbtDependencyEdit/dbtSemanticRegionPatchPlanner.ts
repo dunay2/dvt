@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto';
 
-import { isDbtRefTarget } from '../../../domain/dbtReference.js';
 import type {
   DbtProjectAnalysisIdentity,
   DbtProjectSemanticRegion,
@@ -23,14 +22,6 @@ export type DbtSemanticRegionPatchPlan =
       nextSource: string;
     }>;
 
-function verifiedSource(bytes: Buffer, region: DbtProjectSemanticRegion): string | undefined {
-  const { startByte, endByte } = region.range;
-  if (startByte < 0 || endByte > bytes.byteLength) return undefined;
-  if (endByte <= startByte) return undefined;
-  const source = bytes.subarray(startByte, endByte).toString('utf8');
-  return sha256(source) === region.sourceSha256 ? source : undefined;
-}
-
 export function planDbtSemanticRegionPatch(
   input: Readonly<{
     content: string;
@@ -44,8 +35,11 @@ export function planDbtSemanticRegionPatch(
 
   const contentBytes = Buffer.from(input.content, 'utf8');
   const { startByte, endByte } = input.region.range;
-  const previousSource = verifiedSource(contentBytes, input.region);
-  if (previousSource === undefined) {
+  if (startByte < 0 || endByte <= startByte || endByte > contentBytes.byteLength) {
+    return { kind: 'refused', reason: 'source_revision_mismatch' };
+  }
+  const previousSource = contentBytes.subarray(startByte, endByte).toString('utf8');
+  if (sha256(previousSource) !== input.region.sourceSha256) {
     return { kind: 'refused', reason: 'source_revision_mismatch' };
   }
   if (input.region.targetUniqueId === input.nextTarget.uniqueId) {
@@ -90,7 +84,7 @@ function projectRefLiteral(
 ):
   | Readonly<{ kind: 'projected'; value: string }>
   | Readonly<{ kind: 'refused'; reason: DbtSemanticRegionPatchRefusal }> {
-  if (!isDbtRefTarget(target.resourceType)) {
+  if (!['model', 'seed', 'snapshot'].includes(target.resourceType)) {
     return { kind: 'refused', reason: 'target_incompatible' };
   }
   if (!isSafeLiteral(target.name) || !isSafeLiteral(target.packageName)) {

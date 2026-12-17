@@ -30,10 +30,10 @@ describe('View language and focus recovery', () => {
     await waitFor(() => {
       expect(document.body.textContent).toContain('Panels');
       expect(document.body.textContent).toContain('Language');
-      expect(document.body.textContent).not.toContain('Flow background');
+      expect(document.body.textContent).not.toContain('Canvas background');
       expect(document.body.textContent).not.toContain('Grid size');
       expect(document.body.textContent).not.toContain('Reset grid');
-      expect(document.body.textContent).not.toContain('Flow properties');
+      expect(document.body.textContent).not.toContain('Canvas properties');
       expect(document.body.textContent).not.toContain('Layout');
     });
   });
@@ -63,7 +63,7 @@ describe('View language and focus recovery', () => {
       environmentScope: 'Entorno',
       tenantScope: 'Organización',
       canvasColorHexValue: 'Valor hexadecimal',
-      canvasColorInputLabel: 'Establecer el color hexadecimal del fondo del Flow',
+      canvasColorInputLabel: 'Establecer el color hexadecimal del fondo del Canvas',
       gridSize: 'Tamaño de rejilla',
       gridDensityDefault: 'Predeterminada',
     });

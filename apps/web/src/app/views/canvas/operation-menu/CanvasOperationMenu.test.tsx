@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** Owned concern: exercise operation discovery without granting mutation authority. */
-import { act } from 'react';
+import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, waitFor } from '@testing-library/dom';
@@ -105,9 +105,7 @@ describe('Canvas operation menu', () => {
     open();
     const item = document.querySelector<HTMLElement>('[data-operation="filter"]')!;
     expect(item.getAttribute('aria-disabled')).toBe('true');
-    const reason = document.getElementById(item.getAttribute('aria-describedby')!);
-    expect(reason?.textContent).toBe('Unavailable for this output');
-    expect(reason?.closest('[hidden]')).toBeNull();
+    expect(item.textContent).toContain('Unavailable for this output');
     act(() => item.click());
     expect(onStage).not.toHaveBeenCalled();
   });

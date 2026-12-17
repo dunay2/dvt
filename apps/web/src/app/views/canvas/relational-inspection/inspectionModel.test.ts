@@ -15,7 +15,6 @@ type Case = readonly [
 ];
 const operations = {
   read: ['read', 'source'],
-  reference: ['reference', 'summary'],
   projection: ['project', 'expressions', 'project-expression'],
   field_transform: ['project', 'expressions', 'project-expression'],
   filter: ['filter', 'expressions', 'filter-condition'],

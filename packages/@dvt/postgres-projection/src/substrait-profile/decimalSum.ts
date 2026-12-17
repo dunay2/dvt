@@ -22,8 +22,7 @@ export function isDecimalSumResult(type: Type | undefined): boolean {
   const { precision, scale, nullability, typeVariationReference } = kind.value;
   return [
     precision === 38,
-    scale >= 0,
-    scale <= precision,
+    scale === 0,
     nullability === Type_Nullability.NULLABLE,
     typeVariationReference === 0,
   ].every(Boolean);

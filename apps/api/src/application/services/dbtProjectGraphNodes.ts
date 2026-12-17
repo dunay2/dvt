@@ -48,7 +48,6 @@ export async function projectDbtGraphNodes(
         const projectedResource = projectAnalysisResource(resource, input.scope.environmentId);
         return {
           ...projectedResource,
-          ...(input.includeGovernedSourceIdentity ? projectPhysicalBinding(resource) : {}),
           ...(sourceIdentity === undefined ? {} : { sourceIdentity }),
           visualEditability: resolveVisualEditability({
             codeOnlyReasons: resource.codeOnlyReasons,
@@ -64,18 +63,6 @@ export async function projectDbtGraphNodes(
       })
     )
   ).sort((left, right) => left.uniqueId.localeCompare(right.uniqueId));
-}
-
-function projectPhysicalBinding(resource: DbtProjectAnalysisResource) {
-  if (resource.modelAlias) return { modelAlias: resource.modelAlias };
-  const source = resource.sourceTableDeclaration;
-  if (!source?.schema) return {};
-  return {
-    sourceLocation: {
-      schema: source.schema,
-      ...(source.database ? { database: source.database } : {}),
-    },
-  };
 }
 
 function projectAnalysisResource(resource: DbtProjectAnalysisResource, environmentId: string) {

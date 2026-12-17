@@ -3,10 +3,7 @@ import { useMemo } from 'react';
 
 import { buildCanvasControllerViewModel } from './canvasControllerViewModel';
 import { resolveRouteDraftRecord } from './canvasShellViewModel';
-import {
-  resolveActiveProjectCanvasId,
-  listProjectCanvasDocuments,
-} from './canvasProjectCanvasLifecycle';
+import { listProjectCanvasDocuments } from './canvasProjectCanvasLifecycle';
 import { useCanvasControllerRuntime } from './useCanvasControllerRuntime';
 import { useCanvasControllerEnvironment } from './useCanvasControllerEnvironment';
 import { useCanvasExecutionActions } from './useCanvasExecutionActions';
@@ -66,19 +63,12 @@ export function useCanvasController() {
     setInspectorNode: store.setInspectorNode,
   });
 
-  const routeDraft = resolveRouteDraftRecord(authoringRuntime)?.draft;
-  const canvasId = resolveActiveProjectCanvasId(routeDraft);
-  const viewportLayoutKey =
-    canvasId == null ? null : JSON.stringify([store.workspaceLayoutKey, canvasId]);
   const persistence = useCanvasLayoutPersistence({
     hasHydrated: store._hasHydrated,
     isGraphQueryPending: graphModel.graphAuthorityQuery.isPending,
     workspaceLayoutKey: store.workspaceLayoutKey,
     nodes: graphModel.nodes,
-    viewportLayoutKey,
-    persistedViewport: viewportLayoutKey
-      ? (store.canvasLayouts[viewportLayoutKey]?.viewport ?? null)
-      : null,
+    persistedViewport: store.persistedViewport,
     persistedNodePositions: store.persistedNodePositions,
     setCanvasViewport: store.setCanvasViewport,
     setCanvasNodePositions: store.setCanvasNodePositions,
@@ -176,6 +166,7 @@ export function useCanvasController() {
     overlayModel,
   });
 
+  const routeDraft = resolveRouteDraftRecord(authoringRuntime)?.draft;
   const canvasDocuments = useMemo(() => listProjectCanvasDocuments(routeDraft), [routeDraft]);
 
   return buildCanvasControllerViewModel({

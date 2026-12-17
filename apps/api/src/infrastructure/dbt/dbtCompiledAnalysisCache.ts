@@ -6,8 +6,6 @@ import path from 'node:path';
 
 import { sha256HexUtf8 } from '@dvt/crypto';
 
-// Recompute cached regions that could bind ref() to a source with the same name.
-const cacheKeyVersion = 2;
 const slotCount = 8;
 const maxSlotBytes = 2_000_000;
 const digestPattern = /^[a-f0-9]{64}$/u;
@@ -124,9 +122,7 @@ export class DbtCompiledAnalysisCache {
     if (launcherSha256 === undefined) return undefined;
     const root = await privateCacheDirectory(this.options);
     if (root === undefined) return undefined;
-    const key = sha256HexUtf8(
-      JSON.stringify([cacheKeyVersion, runtimeSha256, launcherSha256, reuseKey])
-    );
+    const key = sha256HexUtf8(JSON.stringify([1, runtimeSha256, launcherSha256, reuseKey]));
     const slot = Number.parseInt(key.slice(0, 8), 16) % slotCount;
     return { key, file: path.join(root, `compile-${slot}.cache`) };
   }

@@ -115,11 +115,12 @@ function upsertNode(session: CanvasDraftSession, canonicalNode: CanonicalNode): 
   return updateNodeDefinition(restoreCanvasDefinition(nextSession, nodeId), canonicalNode);
 }
 
-function referencedDefinition(
+function updateNodeDefinition(
   session: CanvasDraftSession,
-  catalog: Record<string, CanonicalNode>,
-  definitionId: string | undefined
-) {
+  node: CanonicalNode
+): CanvasDraftSession {
+  const catalog = readLocalNodeCatalog(session);
+  const definitionId = workspaceNodeDefinitionId(node);
   const savedDefinition =
     definitionId == null
       ? undefined
@@ -129,19 +130,6 @@ function referencedDefinition(
       ? undefined
       : (catalog[definitionId] ??
         (savedDefinition == null ? undefined : projectAuthoringNodeToCanonical(savedDefinition)));
-  return definition;
-}
-
-function updateNodeDefinition(
-  session: CanvasDraftSession,
-  node: CanonicalNode
-): CanvasDraftSession {
-  const catalog = readLocalNodeCatalog(session);
-  // The projected table and read bindings of an instance must never move into the shared model.
-  if (node.instanceSource || node.instancePublication)
-    return withLocalNodeCatalog(session, { ...catalog, [node.id]: node });
-  const definitionId = workspaceNodeDefinitionId(node);
-  const definition = referencedDefinition(session, catalog, definitionId);
   return withLocalNodeCatalog(session, {
     ...catalog,
     ...(definition == null

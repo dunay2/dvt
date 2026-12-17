@@ -98,10 +98,10 @@ export function registerBrowserRoutingGestures(): void {
         expect(ast.getText()).toContain('selectCanvasClosure([MODEL_UNIQUE_ID])');
         expect(ast.getText()).toContain('openCanvasNodeOperations(MODEL_UNIQUE_ID)');
         expect(ast.getText()).not.toContain('button[aria-label="Select for execution"]');
-      }
-      for (const label of ['Flow', 'Requested resources', 'Project root']) {
-        expect(ast.getText()).toContain(`[aria-label="${label}"]`);
-        expect(ast.getText()).not.toContain(`[aria-label="${label} value"]`);
+        for (const label of ['Canvas', 'Requested resources', 'Project root']) {
+          expect(ast.getText()).toContain(`[aria-label="${label}"]`);
+          expect(ast.getText()).not.toContain(`[aria-label="${label} value"]`);
+        }
       }
     });
 

@@ -280,26 +280,6 @@ describe('relational-tree mouse navigation', () => {
       beforeCamera
     );
   });
-  it('keeps the complete graph in the remaining width when SQL or the inspector opens', () => {
-    let width = 1000;
-    Object.defineProperties(viewport, {
-      clientWidth: { get: () => width },
-      clientHeight: { value: 800 },
-    });
-    Object.defineProperties(content, {
-      offsetWidth: { value: 1200 },
-      offsetHeight: { value: 300 },
-    });
-    for (const available of [1000, 620, 420, 1000]) {
-      width = available;
-      act(() => {
-        resize();
-        while (frames.length > 0) frames.shift()!(0);
-      });
-      expect(zoom()).toBeCloseTo((width - 64) / 1200);
-    }
-  });
-
   it('preserves manual zoom on panel resizing and restores complete framing on Fit', () => {
     Object.defineProperties(viewport, {
       clientWidth: { value: 800 },

@@ -1,5 +1,5 @@
 /** Owned concern: project authored dbt canvas state into deterministic workspace files. */
-import { projectDbtSourceYaml } from './dbtSourceYaml';
+import { OBJECT_FILE_POSTGRES_DBT_STAGING_SCHEMA_ENV } from '@dvt/contracts';
 
 import { normalizeDbtIdentifier } from '../../plugins/dbt/dbtIdentifier';
 import type { CanonicalEdge, CanonicalNode } from '../../types/canonical';
@@ -7,6 +7,7 @@ import { createDbtNodeAuthoringMetadata, isDbtCompatibleModel } from './canvasDb
 import {
   createDbtModelArtifactProjector,
   type DbtModelArtifactProjection,
+  type DbtModelArtifactSource,
 } from './canvasDbtModelArtifactProjection';
 import { createGraphDraftMarkedDbtModelSql } from './dbtGraphModelSqlPublicationPolicy';
 import {
@@ -35,6 +36,53 @@ type DbtModelProjection = Readonly<{
   node: CanonicalNode;
   artifact: DbtModelArtifactProjection;
 }>;
+
+function resolveScopedModelNodes(args: {
+  nodes: readonly CanonicalNode[];
+  scopedNodeIds: readonly string[];
+}): CanonicalNode[] {
+  const scopedNodeIdSet =
+    args.scopedNodeIds.length > 0
+      ? new Set(args.scopedNodeIds)
+      : new Set(args.nodes.map((node) => node.id));
+
+  return args.nodes.filter((node) => scopedNodeIdSet.has(node.id) && isDbtCompatibleModel(node));
+}
+
+function resolveScopedTestNodes(args: {
+  nodes: readonly CanonicalNode[];
+  scopedNodeIds: readonly string[];
+}): CanonicalNode[] {
+  const scopedNodeIdSet =
+    args.scopedNodeIds.length > 0
+      ? new Set(args.scopedNodeIds)
+      : new Set(args.nodes.map((node) => node.id));
+
+  return args.nodes.filter(
+    (node) => scopedNodeIdSet.has(node.id) && node.pluginId === 'dbt' && node.kind === 'dbt:test'
+  );
+}
+
+function appendSourceYaml(lines: string[], sources: readonly DbtModelArtifactSource[]): void {
+  const uniqueSources = new Map<string, DbtModelArtifactSource>();
+  for (const source of sources) {
+    uniqueSources.set(`${source.sourceName}.${source.tableName}`, source);
+  }
+
+  lines.push('sources:');
+  for (const source of [...uniqueSources.values()].sort((a, b) =>
+    `${a.sourceName}.${a.tableName}`.localeCompare(`${b.sourceName}.${b.tableName}`)
+  )) {
+    lines.push(`  - name: ${source.sourceName}`);
+    lines.push(
+      source.schemaBinding === 'object-file-postgres-scope'
+        ? `    schema: "{{ env_var('${OBJECT_FILE_POSTGRES_DBT_STAGING_SCHEMA_ENV}', '${source.schemaName}') }}"`
+        : `    schema: ${source.schemaName}`
+    );
+    lines.push('    tables:');
+    lines.push(`      - name: ${source.tableName}`);
+  }
+}
 
 function serializeYamlString(value: string): string {
   return JSON.stringify(value);
@@ -74,11 +122,18 @@ function appendModelTests(
 function buildSchemaYaml(
   models: readonly DbtModelProjection[],
   tests: readonly DbtTestArtifactProjection[]
-): string | null {
+): string {
   const lines = ['version: 2', ''];
-  const sourceLines = projectDbtSourceYaml(models.map((model) => model.artifact));
-  if (!sourceLines) return null;
-  lines.push(...sourceLines, 'models:');
+  const sources = models
+    .map((model) => model.artifact.source)
+    .filter((source): source is DbtModelArtifactSource => source !== undefined);
+
+  if (sources.length > 0) {
+    appendSourceYaml(lines, sources);
+    lines.push('');
+  }
+
+  lines.push('models:');
   for (const model of models) {
     lines.push(`  - name: ${model.artifact.name}`);
     const description = model.node.description ?? `Generated from canvas node ${model.node.id}`;
@@ -104,16 +159,20 @@ function buildDbtProjectYaml(projectName: string): string {
   ].join('\n');
 }
 
-type WorkspaceScope = Readonly<{
+export function buildDbtWorkspaceArtifacts(args: {
   nodes: readonly CanonicalNode[];
   edges: readonly CanonicalEdge[];
   scopedNodeIds: readonly string[];
-}>;
-export function buildDbtWorkspaceArtifacts(args: WorkspaceScope): DbtWorkspaceArtifactsResult {
-  const ids = new Set(args.scopedNodeIds);
-  const scoped = ids.size ? args.nodes.filter((node) => ids.has(node.id)) : args.nodes;
-  const modelNodes = scoped.filter(isDbtCompatibleModel);
-  const testNodes = scoped.filter((node) => node.pluginId === 'dbt' && node.kind === 'dbt:test');
+}): DbtWorkspaceArtifactsResult {
+  const modelNodes = resolveScopedModelNodes({
+    nodes: args.nodes,
+    scopedNodeIds: args.scopedNodeIds,
+  });
+  const testNodes = resolveScopedTestNodes({
+    nodes: args.nodes,
+    scopedNodeIds: args.scopedNodeIds,
+  });
+
   if (modelNodes.length === 0) {
     return {
       ok: false,
@@ -137,16 +196,8 @@ export function buildDbtWorkspaceArtifacts(args: WorkspaceScope): DbtWorkspaceAr
     });
   }
 
-  return attachTests(models, testNodes, args);
-}
-
-function attachTests(
-  models: readonly DbtModelProjection[],
-  testNodes: readonly CanonicalNode[],
-  args: WorkspaceScope
-): DbtWorkspaceArtifactsResult {
   const tests: DbtTestArtifactProjection[] = [];
-  const scopedModelIds = new Set(models.map((model) => model.node.id));
+  const scopedModelIds = new Set(modelNodes.map((node) => node.id));
   for (const testNode of testNodes) {
     const projection = projectDbtTestArtifact({
       testNode,
@@ -165,18 +216,7 @@ function attachTests(
     tests.push(projection.artifact);
   }
 
-  return packageArtifacts(models, tests);
-}
-
-function packageArtifacts(
-  models: readonly DbtModelProjection[],
-  tests: readonly DbtTestArtifactProjection[]
-): DbtWorkspaceArtifactsResult {
-  const schema = buildSchemaYaml(models, tests);
-  if (!schema) return { ok: false, message: 'Conflicting or invalid dbt source bindings.' };
-  if (new Set(models.map((model) => model.artifact.name)).size !== models.length)
-    return { ok: false, message: 'Duplicate logical dbt model name.' };
-  const firstPackageName = createDbtNodeAuthoringMetadata(models[0]!.node).packageName;
+  const firstPackageName = createDbtNodeAuthoringMetadata(modelNodes[0]!).packageName;
   const artifacts: DbtWorkspaceArtifact[] = [
     {
       path: 'dbt_project.yml',
@@ -193,7 +233,7 @@ function packageArtifacts(
       })),
     {
       path: 'models/schema.yml',
-      content: schema,
+      content: buildSchemaYaml(models, tests),
       language: 'yaml',
     },
   ];

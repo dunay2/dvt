@@ -40,7 +40,7 @@ function assertNarrowCanvasEntryAndReadiness(): void {
   cy.press(Cypress.Keyboard.Keys.ESC);
   cy.get('[role="tooltip"]').should('not.exist');
   cy.get('[data-slot="canvas-playground-template-choice"]')
-    .should('have.text', 'Empezar Flow')
+    .should('have.text', 'Empezar Canvas')
     .and('be.enabled')
     .click();
   waitForE2eApiCall('/workspace/graph/draft', 'PUT');
@@ -202,7 +202,7 @@ function assertNarrowCanvasPropertiesCancel(): void {
   cy.get('[data-menu-action="open-canvas-settings"]').click();
   cy.get('[data-slot="canvas-settings-dialog"]')
     .should('be.visible')
-    .and('contain.text', 'Propiedades del Flow')
+    .and('contain.text', 'Propiedades del canvas')
     .and('contain.text', 'Apariencia')
     .and('contain.text', 'Rejilla')
     .and('contain.text', 'Distribución');
@@ -246,9 +246,9 @@ function assertNarrowImportAndLanguageControls(): void {
   cy.get('[data-slot="shell-menu-trigger"]').click();
   cy.get('[data-slot="shell-language-menu"]').should('contain.text', 'Idioma');
   cy.get('[role="menu"]')
-    .should('not.contain.text', 'Fondo del Flow')
+    .should('not.contain.text', 'Fondo del canvas')
     .and('not.contain.text', 'Tamaño de rejilla')
-    .and('not.contain.text', 'Propiedades del Flow');
+    .and('not.contain.text', 'Propiedades del canvas');
   cy.get('[data-slot="shell-language-option-en"]').click();
   cy.get('[data-slot="shell-menu-trigger"]').should('contain.text', 'View');
   cy.get('html').should('have.attr', 'lang', 'en');
@@ -259,10 +259,10 @@ function assertNarrowPropertiesKeyboardAndValidation(): void {
   openCanvasContextMenuAt(110, 260);
   cy.get('[data-slot="canvas-context-menu"]')
     .should('contain.text', 'Add...')
-    .and('contain.text', 'Flow properties');
+    .and('contain.text', 'Canvas properties');
   cy.get('[data-menu-action="open-canvas-settings"]').click();
   cy.get('[data-slot="canvas-settings-dialog"]')
-    .should('contain.text', 'Flow properties')
+    .should('contain.text', 'Canvas properties')
     .and('contain.text', 'Appearance')
     .and('contain.text', 'Grid')
     .and('contain.text', 'Layout');

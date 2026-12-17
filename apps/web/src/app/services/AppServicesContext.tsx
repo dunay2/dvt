@@ -7,7 +7,6 @@ import type { ICanvasTransformSqlQueryPort } from '../ports/canvasTransformSql';
 import type { ICanvasModelSqlQueryPort } from '../ports/canvasModelSql';
 import type { IWorksheetCanvasModelQueryPort } from '../ports/worksheetCanvasModel';
 import type { ISqlWorksheetPort } from '../ports/sqlWorksheet';
-import type { EntityModelPort } from '../ports/entities';
 import type { ILocalDataPort } from '../ports/localData';
 import type { ICostAttributionSummaryPort } from '../ports/cost';
 import type { IGraphDbtWorkspaceArtifactPublicationCommandPort } from '../ports/graphDbtWorkspaceArtifactPublication';
@@ -81,7 +80,6 @@ export function AppServicesProvider({ children, overrides }: AppServicesProvider
       overrideInputs.worksheetCanvasModelQuery,
       overrideInputs.worksheetDbtModelCommand,
       overrideInputs.sqlWorksheet,
-      overrideInputs.entities,
       overrideInputs.localData,
       overrideInputs.workspaceFileContentCommand,
       overrideInputs.graphDbtWorkspaceArtifactPublicationCommand,
@@ -112,10 +110,6 @@ function useRequiredAppServicesContext(): AppServices {
 
 export function useSqlWorksheetPort(): ISqlWorksheetPort {
   return useRequiredAppServicesContext().sqlWorksheet;
-}
-
-export function useEntityModelPort(): EntityModelPort {
-  return useRequiredAppServicesContext().entities;
 }
 
 export function useLocalDataPort(): ILocalDataPort {

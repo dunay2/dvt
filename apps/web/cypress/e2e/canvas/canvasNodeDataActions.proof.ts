@@ -264,20 +264,13 @@ export function registerCanvasNodeDataActionsProof(): void {
     });
 
     for (const nodeId of ['source-1', 'dvt-transform-1', 'inner-read', 'inner-project']) {
-      it(`reveals ${nodeId} Play on hover or keyboard focus when unselected without layout or data changes`, () => {
+      it(`reveals ${nodeId} Play only on hover or keyboard focus without layout or data changes`, () => {
         if (nodeId.startsWith('inner-')) openWorkbenchModel('dvt-transform-1');
         const host = nodeId.startsWith('inner-')
           ? `li:has(> [data-slot="canvas-relational-tree-node"][data-operator="${nodeId.slice(6)}"])`
           : `.react-flow__node[data-id="${nodeId}"] [data-slot="canvas-node-shell"]`;
         const action = `${host} [data-slot="canvas-node-execute"]`;
         const outside = '[data-slot="canvas-workspace-tab"]';
-        if (nodeId === 'inner-project') {
-          hoverWorkbenchCard(outside);
-          cy.get(host).should('have.attr', 'data-selected', 'true');
-          cy.get(action).should('have.css', 'opacity', '1');
-          cy.get('[data-slot="canvas-relational-tree-node"][data-operator="read"]').click();
-          cy.get(host).should('have.attr', 'data-selected', 'false');
-        }
         hoverWorkbenchCard(outside);
         cy.get(host).then(($host) => {
           const hostElement = $host[0];
@@ -315,7 +308,7 @@ export function registerCanvasNodeDataActionsProof(): void {
       });
     }
 
-    it('keeps the selected pending operation visible and disabled without triggering a preview', () => {
+    it('reveals a disabled pending operation action only while hovered', () => {
       openWorkbenchModel('dvt-transform-1');
       workbenchOperation('inner_join').click();
       const host = '[data-pending-operation="true"]';
@@ -323,12 +316,11 @@ export function registerCanvasNodeDataActionsProof(): void {
       const outside = '[data-slot="canvas-workspace-tab"]';
       cy.get(`${host} [data-slot="canvas-relational-tree-node"]`).should('have.focus').blur();
       hoverWorkbenchCard(outside);
-      cy.get(host).should('have.attr', 'data-selected', 'true');
-      cy.get(action).should('be.disabled').and('have.css', 'opacity', '0.5');
+      cy.get(action).should('be.disabled').and('have.css', 'opacity', '0');
       hoverWorkbenchCard(host);
       cy.get(action).should('be.disabled').and('have.css', 'opacity', '0.5');
       hoverWorkbenchCard(outside);
-      cy.get(action).should('be.disabled').and('have.css', 'opacity', '0.5');
+      cy.get(action).should('have.css', 'opacity', '0');
       cy.then(() => expect(getE2eApiCalls(/data-sample|preview|runs/)).to.have.length(0));
       // Complete the authoring gesture so the next test does not navigate past an unsaved draft.
       cy.get('[data-slot="canvas-relational-tree-cancel"]').click();

@@ -225,7 +225,6 @@ describe('dbt parameters at Preview admission and Run binding', () => {
       },
     });
     const invocation = {
-      selection: input.selection,
       scope,
       plan: original,
       runId: 'run-original',

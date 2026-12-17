@@ -33,7 +33,7 @@ import {
   writableSemanticDecision,
 } from './workspaceGraphDraftSemanticPersistence.support.js';
 
-type Lease = Readonly<{ name: string; url: string; dispose(): Promise<void> }>;
+type Lease = Readonly<{ url: string; dispose(): Promise<void> }>;
 const { allocateDisposablePostgresDatabase } = createRequire(import.meta.url)(
   '../../../../scripts/disposable-postgres-database.cjs'
 ) as { allocateDisposablePostgresDatabase(url: string, label: string): Promise<Lease> };
@@ -81,14 +81,9 @@ function literalQuery(
 async function saveLiteralDraft(
   store: PostgresWorkspaceGraphDraftStore,
   decision: WorkspaceGraphDraftDecisionContext,
-  request: WorkspaceGraphDraftSaveRequest,
-  worksheetQuery?: ProposeWorksheetCanvasModel
+  request: WorkspaceGraphDraftSaveRequest
 ): Promise<string> {
-  const result = await buildSemanticSaveUseCase(store).execute({
-    decision,
-    request,
-    worksheetQuery,
-  });
+  const result = await buildSemanticSaveUseCase(store).execute({ decision, request });
   expect(result.httpStatus).toBe(200);
   if (result.response.kind !== 'saved') throw new Error('Expected a confirmed canonical save.');
   return result.response.revision;
@@ -98,13 +93,9 @@ async function assertNativeLiteralRows(
   store: PostgresWorkspaceGraphDraftStore,
   h: WorksheetCanvasHarness,
   draft: WorkspaceGraphAuthoringDraft,
-  lease: Lease
+  url: string
 ): Promise<void> {
-  const connection = {
-    ...(await h.getConnection()),
-    database: lease.name,
-    credentialRef: 'postgres:literal-proof',
-  };
+  const connection = { ...(await h.getConnection()), credentialRef: 'postgres:literal-proof' };
   const rows = new PreviewCanvasTransformRowsUseCase({
     projection: new ResolveCanvasTransformProjection({
       graphDraftResolver: new ResolveAuthorizedExecutableSubgraphService({
@@ -114,7 +105,7 @@ async function assertNativeLiteralRows(
     }),
     connectionCatalog: { getConnection: async () => connection },
     probe: new PostgresCanvasTransformDataSampleProbe({
-      credentialResolver: { resolveCredential: async () => lease.url },
+      credentialResolver: { resolveCredential: async () => url },
       now: () => new Date('2026-11-25T00:00:00.000Z'),
     }),
   });
@@ -185,50 +176,16 @@ describe.skipIf(adminUrl === undefined)('literal worksheet Canvas native Postgre
       scope: decision.scope,
       expectedRevision: revision,
       draft: proposal.draft,
-      idempotencyKey: `worksheet-canvas-model:${proposal.proposalSha256}`,
+      idempotencyKey: 'literal-confirmation',
     });
-    request.worksheet = input;
-    await verifyWorksheetOrigin(store, h, query, request);
+    const savedRevision = await saveLiteralDraft(store, decision, request);
+    expect(await saveLiteralDraft(store, decision, request)).toBe(savedRevision);
     const loaded = await buildSemanticGetUseCase(store).execute(decision);
     if (loaded.response.kind !== 'ok')
       throw new Error('Expected the actual persisted Model on reopen.');
     expect(loaded.response.record.draft.nodes).toEqual(proposal.draft.nodes);
     expect(loaded.response.record.draft.edges).toEqual([]);
     expect(h.catalog.execute).not.toHaveBeenCalled();
-    await assertNativeLiteralRows(store, h, loaded.response.record.draft, lease);
+    await assertNativeLiteralRows(store, h, loaded.response.record.draft, lease.url);
   });
 });
-
-async function verifyWorksheetOrigin(
-  store: PostgresWorkspaceGraphDraftStore,
-  h: WorksheetCanvasHarness,
-  query: ProposeWorksheetCanvasModel,
-  request: WorkspaceGraphDraftSaveRequest
-): Promise<void> {
-  const decision = literalDecision(h);
-  const worksheet = request.worksheet!;
-  const changed = { ...request, worksheet: { ...worksheet, sql: 'SELECT 2' } };
-  const failed = await buildSemanticSaveUseCase(store).execute({
-    decision,
-    request: changed,
-    worksheetQuery: query,
-  });
-  expect(failed.httpStatus).toBe(409);
-  expect(await store.read(decision.scope)).toMatchObject({ revision: request.expectedRevision });
-  const revision = await saveLiteralDraft(store, decision, request, query);
-  expect(await saveLiteralDraft(store, decision, request, query)).toBe(revision);
-  const target = {
-    canvasId: worksheet.canvasId,
-    transformNodeId: worksheet.modelId,
-    principalId: h.context.principal.principalId,
-  };
-  const source = await store.read(decision.scope, target);
-  expect(source?.worksheetOrigin).toMatchObject({ sql: worksheet.sql, revision });
-  expect((await store.read(decision.scope))?.worksheetOrigin).toBeUndefined();
-  expect(
-    (await store.read(decision.scope, { ...target, principalId: 'another-user' }))?.worksheetOrigin
-  ).toBeUndefined();
-  expect(
-    (await store.read(decision.scope, { ...target, canvasId: 'other' }))?.worksheetOrigin
-  ).toBeUndefined();
-}

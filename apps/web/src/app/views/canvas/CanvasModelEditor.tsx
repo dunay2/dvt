@@ -62,18 +62,17 @@ export function CanvasModelEditor(props: CanvasModelEditorProps): JSX.Element {
   return (
     <CanvasModelEditorTemplate
       sqlPanelRef={sql.sqlPanelRef}
-      sqlDestination={sql.sqlDestination}
       label={`${props.transformNode.name} · ${copy.editor}`}
       semanticBlocked={sql.sqlApplying}
       footer={
         <CanvasModelEditorToolbar
           modelName={props.transformNode.name}
           draftStatus={props.draftStatus}
-          sqlOpen={sql.sqlVisible}
+          sqlOpen={sql.sqlOpen}
           sqlPanelId={sql.sqlPanelId}
           copy={sqlCopy}
           onActionsHost={setActionsHost}
-          onToggleSql={() => sql.setSqlOpen(!sql.sqlVisible)}
+          onToggleSql={() => sql.setSqlOpen((open) => !open)}
         />
       }
       editor={
@@ -143,10 +142,9 @@ function useCanvasModelSqlWorkspace({
   nodes,
   edges,
   initialView = 'semantic',
-  active = true,
 }: Pick<
   CanvasModelEditorProps,
-  'canvasId' | 'workspaceScope' | 'transformNode' | 'nodes' | 'edges' | 'initialView' | 'active'
+  'canvasId' | 'workspaceScope' | 'transformNode' | 'nodes' | 'edges' | 'initialView'
 >) {
   const sqlQuery = useOptionalCanvasTransformSqlQueryPort();
   const scopeKey =
@@ -161,7 +159,7 @@ function useCanvasModelSqlWorkspace({
   const sqlWorkbench = useRef<CanvasRelationalTreeWorkbenchHandle>(null);
   const combinedWorkbench = useCanvasModelDraftHandle(workbench, sqlWorkbench);
   const [sqlOpen, setSqlOpen] = useState(initialView === 'sql');
-  const { sqlPanelRef, sqlDestination, sqlVisible } = useCanvasModelSqlPanelLayout(sqlOpen, active);
+  const sqlPanelRef = useCanvasModelSqlPanelLayout(sqlOpen);
   const [sqlApplying, setSqlApplying] = useState(false);
   const layoutKey = canvasModelLayoutKey(workspaceScope, canvasId, transformNode.id);
   const modelLayout = useCanvasModelSqlLayout({
@@ -173,8 +171,8 @@ function useCanvasModelSqlWorkspace({
   const [inspectionHost, setInspectionHost] = useState<HTMLDivElement | null>(null);
   const openSql = useCallback(() => setSqlOpen(true), []);
   const sqlEditorAction = useMemo(
-    () => ({ open: openSql, panelId: sqlPanelId, expanded: sqlVisible, setInspectionHost }),
-    [openSql, sqlPanelId, sqlVisible]
+    () => ({ open: openSql, panelId: sqlPanelId, expanded: sqlOpen, setInspectionHost }),
+    [openSql, sqlPanelId, sqlOpen]
   );
   const [dataOwner, setDataOwner] = useState<'operation' | 'sql'>('operation');
   const sqlRevision = useMemo(
@@ -190,8 +188,6 @@ function useCanvasModelSqlWorkspace({
     sqlOpen,
     setSqlOpen,
     sqlPanelRef,
-    sqlDestination,
-    sqlVisible,
     sqlApplying,
     setSqlApplying,
     layoutKey,

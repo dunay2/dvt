@@ -8,7 +8,6 @@ import { sha256HexUtf8 } from '@dvt/crypto';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 
 import { CreateWorksheetDbtModel } from '../../../src/application/services/createWorksheetDbtModel.js';
-import { readDbtLiteralReference } from '../../../src/infrastructure/dbt/dbtLiteralReference.js';
 import { resolveWorksheetDbtModelDirectory } from '../../../src/infrastructure/dbt/dbtProjectPathPolicy.js';
 import { LocalWorkspaceFileBatchMutationGateway } from '../../../src/infrastructure/workspaceFiles/LocalWorkspaceFileBatchMutationGateway.js';
 import { LocalWorkspaceFileRepository } from '../../../src/infrastructure/workspaceFiles/LocalWorkspaceFileRepository.js';
@@ -31,8 +30,7 @@ let files: LocalWorkspaceFileRepository;
 let command: CreateWorksheetDbtModel;
 let owner = canvasId;
 let resources: {
-  resourceType: 'model' | 'source';
-  sourceName?: string;
+  resourceType: 'model';
   name: string;
   originalFilePath: string;
   packageName: string;
@@ -45,7 +43,6 @@ beforeEach(async () => {
   command = new CreateWorksheetDbtModel({
     files,
     batch: new LocalWorkspaceFileBatchMutationGateway({ root: dir }),
-    readReference: readDbtLiteralReference,
     modelDirectory: resolveWorksheetDbtModelDirectory,
     projectGraph: async () => ({
       freshness: 'fresh',
@@ -131,62 +128,5 @@ it('refuses an existing dbt model name in another folder of the same package', a
     packageName: 'demo',
   });
   expect(await command.execute(scope, input)).toEqual({ kind: 'refused', reason: 'conflict' });
-  await expect(files.getFileContent(scope, target)).rejects.toThrow();
-});
-
-function addModels(...names: string[]): void {
-  for (const name of names)
-    resources.push({
-      resourceType: 'model',
-      name,
-      packageName: 'demo',
-      originalFilePath: 'warehouse/models/' + name + '.sql',
-    });
-}
-
-it('keeps three logical references and both join predicates in a file model', async () => {
-  addModels('orders_stg', 'orders_fact', 'salestargets');
-  const sql = `SELECT os.storeid, SUM(f.revenue) AS sales, SUM(t.target) AS targets
-FROM {{ ref('orders_stg') }} os
-JOIN {{ ref("orders_fact") }} f ON os.orderid = f.orderid
-JOIN {{ ref('demo', 'salestargets') }} t ON t.storeid = os.storeid
-GROUP BY 1`;
-  expect(await command.execute(scope, { ...input, sql: sql + ';' })).toMatchObject({
-    kind: 'created',
-  });
-  expect((await files.getFileContent(scope, target)).content).toBe(sql + '\n');
-});
-
-it('links the source by its logical name rather than the physical table', async () => {
-  resources.push({
-    resourceType: 'source',
-    name: 'cust',
-    sourceName: 'landing',
-    packageName: 'demo',
-    originalFilePath: 'warehouse/models/src.yml',
-  });
-  const sql = "SELECT 'España' AS país, c.* FROM {{ source('landing', 'cust') }} c";
-  expect(
-    await command.execute(scope, { ...input, sql: sql.replace('cust', 'customers') })
-  ).toMatchObject({ kind: 'refused' });
-  expect(await command.execute(scope, { ...input, sql })).toMatchObject({ kind: 'created' });
-  expect((await files.getFileContent(scope, target)).content).toBe(sql + '\n');
-});
-
-it.each([
-  "select * from {{ ref('missing') }}",
-  "select * from {{ ref('weekly_orders') }}",
-  "select * from {{ ref('duplicate') }}",
-  "select * from {{ ref(var('relation')) }}",
-  "select * from {{ ref('orders') }}; delete from customers",
-  "select 1 -- {{ ref('orders') }}",
-  "select $$ {{ ref('orders') }} $$",
-  "select * from public.{{ ref('orders') }}",
-  `select * from "{{ ref('orders') }}"`,
-  "select {{ ref('orders') }}",
-  "select * from {{ ref('orders') }} {% if true %} {% endif %}",
-])('refuses invalid model SQL without writing a file: %s', async (sql) => {
-  addModels('orders', 'duplicate', 'duplicate', 'weekly_orders');
-  expect(await command.execute(scope, { ...input, sql })).toMatchObject({ kind: 'refused' });
   await expect(files.getFileContent(scope, target)).rejects.toThrow();
 });

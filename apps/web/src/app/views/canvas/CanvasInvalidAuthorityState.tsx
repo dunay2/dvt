@@ -15,5 +15,5 @@ export function CanvasInvalidAuthorityState({
   );
   usePublishedRouteBootstrap(CANVAS_ROUTE_ID, bootstrapPresentation);
 
-  return <CanvasErrorStateView title="Flow authority unavailable" message={message} />;
+  return <CanvasErrorStateView title="Canvas authority unavailable" message={message} />;
 }

@@ -3,10 +3,7 @@ import type { CanvasExecutionStrategy } from '../../plugins/canvasExecutionStrat
 import type { CanonicalEdge, CanonicalNode } from '../../types/canonical';
 import type { CanvasExecutionSelectionIntent } from '../../types/canvasExecutionSelection';
 import { buildCanvasDbtExecutionProjection } from './canvasDbtExecutionProjection';
-import {
-  buildProtectedDvtPreviewProjection,
-  type CanvasOutputReview,
-} from './canvasDvtPreviewProjection';
+import { buildProtectedDvtPreviewProjection } from './canvasDvtPreviewProjection';
 import type { ObjectFilePostgresExecutionScope } from './objectFilePostgresAuthoringModel';
 import type { CanvasExecutableGraphFailure } from './canvasPlanReadiness';
 
@@ -33,69 +30,62 @@ export type CanvasExecutionGraphEvaluation = Readonly<{
   failure: CanvasExecutableGraphFailure | null;
   draftSignature: string | null;
   selectedNodeIds: readonly string[];
-  outputReview?: CanvasOutputReview;
 }>;
-
-function resolveExecutionProjection(args: CanvasExecutionGraphArgs) {
-  const executionStrategy = args.registeredStrategy;
-  switch (executionStrategy?.kind) {
-    case 'planner_generic_preview':
-    case 'dbt_project_file_preview':
-      return {
-        executionStrategy,
-        projection: buildCanvasDbtExecutionProjection({ ...args, strategy: executionStrategy }),
-      };
-    case 'dvt_protected_preview': {
-      const projection = buildProtectedDvtPreviewProjection({
-        ...args,
-        canvasId: args.graphDraftCanvasId,
-      });
-      if (projection.ok) return { executionStrategy, projection };
-      const dbt = buildCanvasDbtExecutionProjection({
-        ...args,
-        strategy: DBT_COMPATIBLE_PREVIEW_STRATEGY,
-      });
-      return dbt.ok
-        ? { executionStrategy: DBT_COMPATIBLE_PREVIEW_STRATEGY, projection: dbt }
-        : { executionStrategy, projection };
-    }
-    default:
-      return { executionStrategy, projection: null };
-  }
-}
-
-function projectionFailure(
-  { executionStrategy, projection }: ReturnType<typeof resolveExecutionProjection>,
-  canvasId: string | null
-): CanvasExecutableGraphFailure | null {
-  if (projection == null) return null;
-  if (executionStrategy?.kind !== 'dbt_project_file_preview' && canvasId == null) {
-    return { cause: 'graph_authority_unavailable' };
-  }
-  return projection.ok ? null : projection;
-}
-
-function selectedScope(projection: ReturnType<typeof resolveExecutionProjection>['projection']) {
-  if (!projection?.ok) return { selectedNodeIds: [] };
-  return {
-    selectedNodeIds: projection.selection.nodeIds,
-    ...('review' in projection ? { outputReview: projection.review } : {}),
-  };
-}
 
 export function evaluateCanvasExecutionGraph(
   args: CanvasExecutionGraphArgs
 ): CanvasExecutionGraphEvaluation {
-  const resolved = resolveExecutionProjection(args);
-  const { executionStrategy, projection } = resolved;
-  const failure = projectionFailure(resolved, args.graphDraftCanvasId);
-  const valid = projection?.ok ? projection : null;
+  const registered = args.registeredStrategy;
+  const protectedProjection =
+    registered?.kind === 'dvt_protected_preview'
+      ? buildProtectedDvtPreviewProjection({
+          canvasId: args.graphDraftCanvasId,
+          canonicalNodes: args.canonicalNodes,
+          canonicalEdges: args.canonicalEdges,
+          selectionIntent: args.selectionIntent,
+          workspaceNodeIds: args.workspaceNodeIds,
+        })
+      : null;
+  const dbtStrategy =
+    registered?.kind === 'planner_generic_preview' ||
+    registered?.kind === 'dbt_project_file_preview'
+      ? registered
+      : registered?.kind === 'dvt_protected_preview' && protectedProjection?.ok === false
+        ? DBT_COMPATIBLE_PREVIEW_STRATEGY
+        : null;
+  const dbtProjection =
+    dbtStrategy == null
+      ? null
+      : buildCanvasDbtExecutionProjection({
+          strategy: dbtStrategy,
+          canonicalNodes: args.canonicalNodes,
+          canonicalEdges: args.canonicalEdges,
+          selectionIntent: args.selectionIntent,
+          workspaceNodeIds: args.workspaceNodeIds,
+          executionScope: args.executionScope,
+        });
+  const usesDbt =
+    dbtStrategy != null &&
+    (registered?.kind !== 'dvt_protected_preview' || dbtProjection?.ok === true);
+  const executionStrategy = usesDbt ? dbtStrategy : registered;
+  const projection = usesDbt ? dbtProjection : protectedProjection;
+  const executionAvailable = projection != null;
+  const missingGraphAuthority =
+    executionAvailable &&
+    executionStrategy?.kind !== 'dbt_project_file_preview' &&
+    args.graphDraftCanvasId == null;
+  const canPlanGraph = executionAvailable && !missingGraphAuthority && projection?.ok === true;
+  const failure: CanvasExecutableGraphFailure | null = missingGraphAuthority
+    ? { cause: 'graph_authority_unavailable' }
+    : projection?.ok === false
+      ? projection
+      : null;
   return {
     executionStrategy,
-    executionAvailable: projection != null,
-    canPlanGraph: valid != null && failure == null,
+    executionAvailable,
+    canPlanGraph,
     failure,
-    draftSignature: failure == null ? (valid?.draftSignature ?? null) : null,
-    ...selectedScope(projection),
+    draftSignature: canPlanGraph && projection?.ok === true ? projection.draftSignature : null,
+    selectedNodeIds: projection?.ok === true ? projection.selection.nodeIds : [],
   };
 }

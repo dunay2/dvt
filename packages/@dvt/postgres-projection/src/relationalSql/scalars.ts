@@ -95,5 +95,5 @@ export function scalarSql(
     return unsupported('Scalar invocation differs from the admitted signature.');
   if (fn.outputType == null || !equals(TypeSchema, fn.outputType, scalarResultType(binding, types)))
     return unsupported('Scalar invocation differs from the admitted signature.');
-  return binding.sql(args, purpose, types);
+  return binding.sql(args, purpose);
 }

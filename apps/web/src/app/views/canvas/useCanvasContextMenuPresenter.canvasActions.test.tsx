@@ -95,7 +95,7 @@ describe('useCanvasContextMenuPresenter canvas actions', () => {
 
     expect(menuPresenter.model?.canvasActions).toEqual([
       { action: 'open-add-node-catalog', label: 'Add...' },
-      { action: 'open-canvas-settings', label: 'Flow properties' },
+      { action: 'open-canvas-settings', label: 'Canvas properties' },
     ]);
 
     await act(async () => {
@@ -217,7 +217,7 @@ describe('useCanvasContextMenuPresenter canvas actions', () => {
     await act(async () => {
       menuPresenter.handleCanvasAction({
         action: 'open-canvas-settings',
-        label: 'Flow properties',
+        label: 'Canvas properties',
       });
     });
 

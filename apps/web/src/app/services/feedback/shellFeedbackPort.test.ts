@@ -81,7 +81,7 @@ describe('Shell feedback history', () => {
 
   it('attributes a Canvas operation only to the admitted principal and isolates another principal', () => {
     const channel = feedbackFixture('operator-a');
-    channel.feedback.success('Flow tab closed', { action: 'close', title: 'Orders' });
+    channel.feedback.success('Canvas tab closed', { action: 'close', title: 'Orders' });
     expect(channel.history.getSnapshot()[0]?.operation).toEqual({
       action: 'close',
       title: 'Orders',
@@ -90,7 +90,7 @@ describe('Shell feedback history', () => {
     channel.actAs('operator-b');
     expect(channel.history.getSnapshot()).toEqual([]);
     channel.actAs(null);
-    channel.feedback.success('Flow created', { action: 'create', title: 'Sales' });
+    channel.feedback.success('Canvas created', { action: 'create', title: 'Sales' });
     expect(channel.history.getSnapshot()[0]?.operation).toBeUndefined();
   });
 });

@@ -63,7 +63,9 @@ export function registerDbtProjectGraphRoutes(
         const projection = await deps.useCase.execute({
           scope: authorized.scope,
           canvasId: parsed.value.canvasId,
-          includeGovernedSourceIdentity: parsed.value.projectionFeature !== undefined,
+          includeGovernedSourceIdentity:
+            parsed.value.projectionFeature ===
+            DBT_PROJECT_GRAPH_PROJECTION_FEATURE.governedSourceIdentity,
         });
         reply
           .code(200)
@@ -84,13 +86,10 @@ export function registerDbtProjectGraphRoutes(
   );
 }
 
-type ProjectionFeature =
-  (typeof DBT_PROJECT_GRAPH_PROJECTION_FEATURE)[keyof typeof DBT_PROJECT_GRAPH_PROJECTION_FEATURE];
-
 function parseDbtProjectGraphQuery(input: DbtProjectGraphQuery): RouteParseResult<{
   readonly accessScope: ReturnType<typeof buildEnvironmentAccessScope>;
   readonly canvasId: string;
-  readonly projectionFeature?: ProjectionFeature;
+  readonly projectionFeature?: typeof DBT_PROJECT_GRAPH_PROJECTION_FEATURE.governedSourceIdentity;
 }> {
   const accessScope = parseDbtProjectFileScope(input);
   const canvasId = input.canvasId?.trim();
@@ -99,8 +98,7 @@ function parseDbtProjectGraphQuery(input: DbtProjectGraphQuery): RouteParseResul
     !accessScope.ok ||
     !canvasId ||
     (projectionFeature !== undefined &&
-      projectionFeature !== DBT_PROJECT_GRAPH_PROJECTION_FEATURE.governedSourceIdentity &&
-      projectionFeature !== DBT_PROJECT_GRAPH_PROJECTION_FEATURE.relationBindings)
+      projectionFeature !== DBT_PROJECT_GRAPH_PROJECTION_FEATURE.governedSourceIdentity)
   ) {
     return {
       ok: false,
@@ -118,7 +116,7 @@ function parseDbtProjectGraphQuery(input: DbtProjectGraphQuery): RouteParseResul
       ...(projectionFeature === undefined
         ? {}
         : {
-            projectionFeature,
+            projectionFeature: DBT_PROJECT_GRAPH_PROJECTION_FEATURE.governedSourceIdentity,
           }),
     },
   };
@@ -126,9 +124,9 @@ function parseDbtProjectGraphQuery(input: DbtProjectGraphQuery): RouteParseResul
 
 function projectDbtGraphWireResponse(
   projection: DbtProjectGraphProjection,
-  projectionFeature: ProjectionFeature | undefined
+  projectionFeature: typeof DBT_PROJECT_GRAPH_PROJECTION_FEATURE.governedSourceIdentity | undefined
 ): DbtProjectGraphProjection {
-  if (projectionFeature === DBT_PROJECT_GRAPH_PROJECTION_FEATURE.relationBindings) {
+  if (projectionFeature === DBT_PROJECT_GRAPH_PROJECTION_FEATURE.governedSourceIdentity) {
     return projection;
   }
 
@@ -136,12 +134,8 @@ function projectDbtGraphWireResponse(
     ...projection,
     nodes: projection.nodes.map((node) => {
       const legacyNode = { ...node };
-      delete legacyNode.modelAlias;
-      delete legacyNode.sourceLocation;
-      if (projectionFeature === undefined) {
-        delete legacyNode.identifier;
-        delete legacyNode.sourceIdentity;
-      }
+      delete legacyNode.identifier;
+      delete legacyNode.sourceIdentity;
       return legacyNode;
     }),
   };

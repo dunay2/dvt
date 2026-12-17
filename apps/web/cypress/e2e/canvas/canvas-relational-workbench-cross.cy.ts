@@ -8,7 +8,6 @@ import {
   visitWorkbenchCanvas,
   revisitWorkbenchCanvas,
   openWorkbenchModel,
-  revealWorkbenchCard,
   dragWorkbenchSource,
   connectWorkbenchProducer,
 } from '../../support/relationalWorkbench/navigation';
@@ -16,8 +15,8 @@ import { workbenchOperation } from '../../support/relationalWorkbench/operationM
 import {
   semanticWrites,
   semanticDocumentFromWrite,
-  stubSavedWorkbenchSample,
 } from '../../support/relationalWorkbench/persistence';
+import { stubSavedWorkbenchSample } from '../../support/relationalWorkbench/persistence';
 import { hoverWorkbenchCard } from '../../support/relationalWorkbench/pointer';
 import { stubWorkbenchScenario } from '../../support/relationalWorkbench/scenario';
 
@@ -100,8 +99,6 @@ describe('Workbench cross', () => {
       .then((sampled) => {
         cy.get('[data-slot="canvas-relational-tree-node"][data-operator="cross"]')
           .not(`[data-relation-id="${sampled}"]`)
-          .should('have.length', 1)
-          .as('inspectedCross')
           .focus();
         pressNativeKey('Enter');
         cy.get('[data-slot="canvas-relational-inspection-branches"] dt').should(
@@ -115,8 +112,7 @@ describe('Workbench cross', () => {
       expect(call?.url.searchParams.get('relationId')).to.not.equal(null);
     });
 
-    revealWorkbenchCard('@inspectedCross');
-    cy.get('@inspectedCross').should('have.attr', 'aria-selected', 'true').rightclick();
+    cy.get('[data-slot="canvas-relational-tree-node"][data-operator="cross"]').last().rightclick();
     cy.get('[data-slot="canvas-relational-remove-source"]').should('be.visible').click();
     cy.get('[data-slot="canvas-card-removal-confirm"]').click();
     cy.get('[data-slot="canvas-relational-tree-draft"] [data-operator="cross"]').should(

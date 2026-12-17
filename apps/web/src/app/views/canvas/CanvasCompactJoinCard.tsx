@@ -1,5 +1,4 @@
 /** Render existing JOIN stages and their input occurrences inside the parent card. */
-import { joinPortLabel } from './canvasJoinGroupTopology';
 import { Maximize2, Minimize2 } from 'lucide-react';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
 import { resolveCanvasSemanticEditorCopy } from './canvasSemanticEditorCopy';
@@ -54,14 +53,11 @@ function CompactJoinMembers({
 }>) {
   return (
     <div className={styles.compactMembers} data-slot="canvas-join-compact-members">
-      {group.inputs.map((input, index) => {
-        const { title: kind } = resolveCanvasRelationalNodeCopy(input, copy);
-        const name = input.operator === 'reference' ? (input.displayName ?? kind) : kind;
-        const title =
-          group.inputs.length === 2 ? joinPortLabel(index, name) : `${index + 1} · ${name}`;
+      {group.inputs.map((input) => {
+        const { title } = resolveCanvasRelationalNodeCopy(input, copy);
         return (
           <button
-            key={`${index}:${input.locator}`}
+            key={input.locator}
             type="button"
             data-slot="canvas-join-compact-input"
             className={styles.compactInput}

@@ -109,10 +109,7 @@ export class ExecuteWorkspaceSqlCommand implements IExecuteWorkspaceSqlCommand {
         failure:
           error instanceof WorkspaceSqlQueryError
             ? error.failure
-            : {
-                code: 'connection_unavailable',
-                message: 'The SQL service did not confirm the result.',
-              },
+            : { code: 'query_failed', message: 'The SQL query could not be completed.' },
       };
     }
   }

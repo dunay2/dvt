@@ -20,7 +20,6 @@ import {
   type SqlNameBinding,
   type SqlScope,
 } from './context.js';
-import { readSharedSource } from './cteBindings.js';
 import { sourcePredicate } from './predicates.js';
 import { mergeSourceScopes, sourceAlias } from './references.js';
 import { bindSourceRange } from './sourceBinding.js';
@@ -151,11 +150,7 @@ export function sourceFromSyntax(
   sourceBudget(state);
   if (depth > 64)
     return sourceError('unsupported_sql', 'Query nesting exceeds the source profile.', node);
-  if (node['RangeVar'] != null)
-    return (
-      readSharedSource(state, node, (query) => select(query, depth + 1)) ??
-      sourceRange(state, sqlObject(node['RangeVar']))
-    );
+  if (node['RangeVar'] != null) return sourceRange(state, sqlObject(node['RangeVar']));
   if (node['JoinExpr'] != null) {
     const join = sqlObject(node['JoinExpr']);
     assertDirectJoin(join);

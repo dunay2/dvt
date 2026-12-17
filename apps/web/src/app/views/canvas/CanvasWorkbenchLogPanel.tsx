@@ -26,7 +26,7 @@ export function CanvasWorkbenchLogPanel({ logState }: CanvasWorkbenchLogPanelPro
     <section
       data-slot="canvas-workbench-log-panel"
       className="flex h-full min-h-0 flex-col bg-[var(--surface-route)] text-[var(--text-default)]"
-      aria-label="Flow workbench log"
+      aria-label="Canvas workbench log"
     >
       <header className="shrink-0 border-b border-[color:var(--border-default)] px-5 py-3">
         <h2 className="text-sm font-semibold text-[var(--text-strong)]">Log</h2>

@@ -21,7 +21,6 @@ import type {
 } from '../../src/application/ports/dbtProjectAnalysis.js';
 import { AnalyzeSelectedDbtModelQuery } from '../../src/application/services/analyzeSelectedDbtModelQuery.js';
 import type { AuthorizeCommandScopeService } from '../../src/application/services/authorizeCommandScopeService.js';
-import { PreviewSelectedDbtRows } from '../../src/application/services/previewSelectedDbtRows.js';
 import { ResolveDbtModelProducers } from '../../src/application/services/resolveDbtModelProducers.js';
 import { projectSelectedDbtModelAnalysis } from '../../src/application/services/selectedDbtModelAnalysisProjection.js';
 import {
@@ -235,29 +234,6 @@ function request(): Parameters<typeof projectSelectedDbtModelExecutionSql>[1] {
     }),
   };
 }
-
-it('samples only against the verified dbt warehouse database and credential', async () => {
-  const { analyze, deps } = fixture(true);
-  const previewTransformRows = vi.fn(async () => ({
-    queriedAt: '2026-11-25T00:00:00.000Z',
-    navigation: 'bounded-first-page' as const,
-    columns: [{ name: 'id', type: 'integer', nullable: false }],
-    rows: [{ values: ['1'] }],
-    truncated: false,
-  }));
-  const sample = new PreviewSelectedDbtRows(
-    {
-      analyzer: { analyze },
-      authorityPolicy: { resolve: async () => binding },
-      projectGraph: deps.projectGraph,
-    },
-    { previewTransformRows }
-  );
-  await sample.execute(request(), 'a'.repeat(64), 5);
-  expect(previewTransformRows).toHaveBeenCalledExactlyOnceWith(
-    expect.objectContaining({ database: 'demo', credentialRef: 'env:WAREHOUSE', limit: 5 })
-  );
-});
 
 it('attests the observed output of the authorized selected compilation', async () => {
   const verified = fixture(true);

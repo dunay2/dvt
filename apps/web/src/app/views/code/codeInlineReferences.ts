@@ -1,20 +1,27 @@
 /** Owned concern: admit revision-bound dbt reference evidence for the open Code buffer. */
 import type { DbtProjectGraphProjection, DbtSelectedModelAnalysis } from '@dvt/contracts';
-import { referenceRanges } from './codeInlineRanges';
+import { sha256Hex, sha256HexUtf8 } from '@dvt/crypto';
 
 import type { MonacoInlineReferences } from '../../components/monaco/monacoInlineReferences';
 import type { FileContent } from '../../ports/workspace';
-
-import { scopedProjectPath } from './codeProjectResource';
-import { resolveInlineBuffer, type CodeInlineIneligibilityReason } from './codeInlineBuffer';
-
-export { resolveCodeSelectedModel } from './codeProjectResource';
 
 type ProjectedNode = DbtProjectGraphProjection['nodes'][number];
 type AnalyzedFile = DbtSelectedModelAnalysis['files'][number];
 type SemanticRegion = DbtSelectedModelAnalysis['regions'][number];
 
-export type { CodeInlineIneligibilityReason } from './codeInlineBuffer';
+export type CodeInlineIneligibilityReason =
+  | 'project-unavailable'
+  | 'project-stale'
+  | 'analysis-unavailable'
+  | 'analysis-not-ready'
+  | 'authority-mismatch'
+  | 'revision-mismatch'
+  | 'model-unresolved'
+  | 'selection-mismatch'
+  | 'dirty-buffer'
+  | 'file-mismatch'
+  | 'invalid-region'
+  | 'no-supported-references';
 
 export type CodeInlineReferenceDetail = Readonly<{
   id: string;
@@ -43,6 +50,67 @@ export function isCodeInlineReferenceFile(
   );
 }
 
+function normalizedRelativePath(path: string | undefined): string | undefined {
+  if (!path || path.includes('\0') || path.includes(':')) return undefined;
+  const physical = path.replace(/\\/gu, '/');
+  if (physical.startsWith('/')) return undefined;
+  const segments = physical.split('/');
+  if (segments.includes('..')) return undefined;
+  return segments.filter((part) => part !== '' && part !== '.').join('/');
+}
+
+function scopedProjectPath(root: string, path: string | undefined): string | undefined {
+  const relative = normalizedRelativePath(path);
+  return relative ? (root ? `${root}/${relative}` : relative) : undefined;
+}
+
+export function resolveCodeSelectedModel(
+  project: DbtProjectGraphProjection | undefined,
+  path: string | undefined
+): string | undefined {
+  if (!project || project.freshness !== 'fresh') return undefined;
+  const authority = project.authorityBinding.authority;
+  if (authority.kind !== 'dbt-project-files') return undefined;
+  const root = normalizedRelativePath(authority.projectRoot);
+  const filePath = normalizedRelativePath(path);
+  if (
+    root === undefined ||
+    !filePath ||
+    normalizedRelativePath(project.projectRevision.projectRoot) !== root
+  )
+    return undefined;
+  const matches = project.nodes.filter(
+    (node) =>
+      node.resourceType === 'model' && scopedProjectPath(root, node.originalFilePath) === filePath
+  );
+  return matches.length === 1 ? matches[0]?.uniqueId : undefined;
+}
+
+function readReferenceRange(bytes: Uint8Array, region: SemanticRegion) {
+  const { startByte, endByte } = region.range;
+  if (
+    !Number.isSafeInteger(startByte) ||
+    !Number.isSafeInteger(endByte) ||
+    startByte < 0 ||
+    endByte <= startByte ||
+    endByte > bytes.length
+  )
+    return undefined;
+  const source = bytes.subarray(startByte, endByte);
+  if (sha256Hex(source) !== region.sourceSha256) return undefined;
+  try {
+    const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
+    const startOffset =
+      decoder.decode(bytes.subarray(0, startByte)).length -
+      (bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf ? 1 : 0);
+    if (startOffset < 0) return undefined;
+    const sourceText = decoder.decode(source);
+    return { startOffset, endOffset: startOffset + sourceText.length, sourceText };
+  } catch {
+    return undefined;
+  }
+}
+
 function referenceDefinition(root: string, node: ProjectedNode, files: readonly AnalyzedFile[]) {
   if (
     node.visualEditability.status !== 'editable' &&
@@ -60,53 +128,108 @@ function referenceDefinition(root: string, node: ProjectedNode, files: readonly 
     : undefined;
 }
 
-function inputNames(project: DbtProjectGraphProjection, nodes: ReadonlyMap<string, ProjectedNode>) {
-  const index = new Map<string, Set<string>>();
-  for (const edge of project.edges) {
-    if (edge.relation !== 'dependency') continue;
-    const source = nodes.get(edge.sourceUniqueId);
-    if (!source) continue;
-    const inputs = index.get(edge.targetUniqueId) ?? new Set<string>();
-    inputs.add(edge.sourceUniqueId);
-    index.set(edge.targetUniqueId, inputs);
-  }
-  return (node: ProjectedNode) =>
-    Array.from(index.get(node.uniqueId) ?? [], (id) => nodes.get(id)!.name).sort();
-}
+export function projectCodeInlineReferences({
+  project,
+  analysis,
+  file,
+  value,
+}: Readonly<{
+  project: DbtProjectGraphProjection | undefined;
+  analysis: DbtSelectedModelAnalysis | undefined;
+  file: FileContent;
+  value: string;
+}>): CodeInlineReferenceProjection {
+  const refuse = (reason: CodeInlineIneligibilityReason): CodeInlineReferenceProjection => ({
+    kind: 'text-only',
+    reason,
+  });
+  if (!project) return refuse('project-unavailable');
+  if (project.freshness !== 'fresh') return refuse('project-stale');
+  if (!analysis) return refuse('analysis-unavailable');
+  if (analysis.status !== 'ready') return refuse('analysis-not-ready');
+  const authority = project.authorityBinding.authority;
+  const analysisAuthority = analysis.authorityBinding.authority;
+  if (authority.kind !== 'dbt-project-files' || analysisAuthority.kind !== 'dbt-project-files')
+    return refuse('authority-mismatch');
+  const root = normalizedRelativePath(authority.projectRoot);
+  if (
+    root === undefined ||
+    root !== normalizedRelativePath(analysisAuthority.projectRoot) ||
+    root !== normalizedRelativePath(project.projectRevision.projectRoot) ||
+    root !== normalizedRelativePath(analysis.projectRevision.projectRoot) ||
+    project.authorityBinding.canvasId !== analysis.authorityBinding.canvasId
+  )
+    return refuse('authority-mismatch');
+  if (
+    project.analysisSha256 !== analysis.analysisSha256 ||
+    project.projectRevision.contentSetSha256 !== analysis.projectRevision.contentSetSha256
+  )
+    return refuse('revision-mismatch');
+  const selected = resolveCodeSelectedModel(project, file.path);
+  if (!selected) return refuse('model-unresolved');
+  const selectedIdentities = analysis.identities.filter(
+    (identity) => identity.relationToSelection === 'selected'
+  );
+  const filePath = normalizedRelativePath(file.path);
+  if (
+    analysis.selectedUniqueId !== selected ||
+    selectedIdentities.length !== 1 ||
+    selectedIdentities[0]?.uniqueId !== selected ||
+    selectedIdentities[0].resourceType !== 'model' ||
+    scopedProjectPath(root, selectedIdentities[0].originalFilePath) !== filePath
+  )
+    return refuse('selection-mismatch');
+  if (value !== file.content) return refuse('dirty-buffer');
+  const bytes = new TextEncoder().encode(value);
+  const currentFiles = analysis.files.filter(
+    (entry) => scopedProjectPath(root, entry.path) === filePath
+  );
+  const analyzedFile = currentFiles.length === 1 ? currentFiles[0] : undefined;
+  if (
+    !analyzedFile ||
+    analyzedFile.kind !== 'model' ||
+    sha256HexUtf8(value) !== file.contentSha256 ||
+    analyzedFile.revisionSha256 !== file.contentSha256 ||
+    analyzedFile.byteLength !== bytes.length ||
+    new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes) !== value
+  )
+    return refuse('file-mismatch');
 
-function referenceTarget(region: SemanticRegion, nodes: ReadonlyMap<string, ProjectedNode>) {
-  if (region.classification !== 'supported') return undefined;
-  const node = nodes.get(region.targetUniqueId);
-  if (region.kind === 'ref' && node?.resourceType === 'model')
-    return { node, kind: 'model' as const };
-  if (region.kind === 'source' && node?.resourceType === 'source')
-    return { node, kind: 'source' as const };
-  return undefined;
-}
-
-export function projectCodeInlineReferences(
-  input: Readonly<{
-    project: DbtProjectGraphProjection | undefined;
-    analysis: DbtSelectedModelAnalysis | undefined;
-    file: FileContent;
-    value: string;
-  }>
-): CodeInlineReferenceProjection {
-  const buffer = resolveInlineBuffer(input);
-  if (buffer.kind === 'text-only') return buffer;
-  const { project, analysis, root } = buffer;
-  const { file, value } = input;
   const nodes = new Map(project.nodes.map((node) => [node.uniqueId, node]));
-  const names = inputNames(project, nodes);
   const items: MonacoInlineReferences['items'][number][] = [];
   const details: CodeInlineReferenceDetail[] = [];
-  for (const entry of referenceRanges(buffer)) {
-    if (!entry) return { kind: 'text-only', reason: 'invalid-region' };
-    const { region, range } = entry;
-    const target = referenceTarget(region, nodes);
-    if (!target) continue;
-    const { node, kind } = target;
-    const inputs = names(node);
+  const ids = new Set<string>();
+  let previousEnd = 0;
+  for (const region of analysis.regions) {
+    if (scopedProjectPath(root, region.path) !== filePath) continue;
+    const range = readReferenceRange(bytes, region);
+    if (!range || region.range.startByte < previousEnd || ids.has(region.regionId))
+      return refuse('invalid-region');
+    previousEnd = region.range.endByte;
+    ids.add(region.regionId);
+    if (region.classification !== 'supported') continue;
+    const node = nodes.get(region.targetUniqueId);
+    if (
+      !node ||
+      !(
+        (region.kind === 'ref' && node.resourceType === 'model') ||
+        (region.kind === 'source' && node.resourceType === 'source')
+      )
+    )
+      continue;
+    const kind = node.resourceType as 'model' | 'source';
+    const inputs = [
+      ...new Set(
+        project.edges
+          .filter((edge) => edge.relation === 'dependency' && edge.targetUniqueId === node.uniqueId)
+          .map((edge) => edge.sourceUniqueId)
+      ),
+    ]
+      .flatMap((id) => {
+        const input = nodes.get(id);
+        return input ? [input.name] : [];
+      })
+      .sort();
     items.push({
       id: region.regionId,
       ...range,
@@ -137,5 +260,5 @@ export function projectCodeInlineReferences(
         },
         details,
       }
-    : { kind: 'text-only', reason: 'no-supported-references' };
+    : refuse('no-supported-references');
 }

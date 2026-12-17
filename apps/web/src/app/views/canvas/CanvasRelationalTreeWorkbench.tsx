@@ -6,7 +6,6 @@
  * @version 1.1.0
  */
 import { forwardRef, useEffect, useState } from 'react';
-import { CanvasConnectionInsertion } from './CanvasConnectionInsertion';
 import { CanvasModelLayoutSession } from './CanvasModelLayoutSession';
 import { CanvasRelationAnalysisContext } from './CanvasRelationAnalysisContext';
 import type { CanvasRelationalTreeWorkbenchProps } from './canvasRelationalTreeWorkbench.types';
@@ -49,20 +48,24 @@ const CanvasRelationalTreeWorkbenchSession = forwardRef<
   const { transformNode, copy, authoring, actionsHost, preview, layoutKey } = props;
   const focus = useCanvasWorkbenchFocusRecovery();
   const model = useCanvasRelationalTreeWorkbenchModel(props);
-  const inspector = useWorkbenchInspectors(model.session.active);
-  const { pendingCondition, modelOutput } = inspector;
+  const [pendingCondition, setPendingCondition] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const modelOutput = useCanvasModelOutputInspectorState();
   const [presentationRevision, setPresentationRevision] = useState(0);
+  useEffect(() => {
+    if (model.session.active) modelOutput.setOpen(false);
+    else setPendingCondition(false);
+  }, [model.session.active, modelOutput.setOpen]);
   const sessionHandle = useCanvasRelationalTreeWorkbenchHandle(ref, model, {
     pendingCondition,
     directEdit: { pending: modelOutput.pending, discard: () => modelOutput.setOpen(false) },
     onAppliedSelection: (relationId) => {
       model.retainAppliedSelection(relationId);
-      inspector.setExpanded(true);
+      setExpanded(true);
     },
     onSettled: () => setPresentationRevision((current) => current + 1),
   });
   const pending = pendingCondition || modelOutput.pending || sessionHandle.applying === true;
-  const allowEdit = model.authoringAvailable && !pending;
   const navigation = useCanvasRelationEditNavigation({
     modelId: transformNode.id,
     editing: model.session.active,
@@ -112,73 +115,41 @@ const CanvasRelationalTreeWorkbenchSession = forwardRef<
           className={styles.workbench}
         >
           <CanvasRelationalTreeSessionActions {...sessionActions} host={actionsHost} />
-          <CanvasConnectionInsertion
-            model={model}
-            copy={copy}
-            enabled={allowEdit}
-            openInspector={inspector.openInspector}
-            host={actionsHost}
-          >
-            <CanvasRelationalExplorer model={model} copy={copy} pending={pending}>
-              <CanvasCardRemovalContext.Provider value={model.session.removal}>
-                <CanvasRelationAnalysisContext.Provider value={model.session.analysis}>
-                  <CanvasOperationInspectorTabs
-                    allowEdit={allowEdit}
-                    startEdit={model.session.start}
-                    resetRevision={presentationRevision}
-                    active={props.active}
+          <CanvasRelationalExplorer model={model} copy={copy} pending={pending}>
+            <CanvasCardRemovalContext.Provider value={model.session.removal}>
+              <CanvasRelationAnalysisContext.Provider value={model.session.analysis}>
+                <CanvasOperationInspectorTabs
+                  resetRevision={presentationRevision}
+                  active={props.active}
+                >
+                  <CanvasModelCompositionDropSurface
+                    enabled={model.authoringAvailable && !pending}
+                    modelName={transformNode.name}
+                    onCopy={model.modelComposition.copy}
                   >
-                    <CanvasModelCompositionDropSurface
-                      enabled={allowEdit}
-                      modelName={transformNode.name}
-                      onCopy={model.modelComposition.copy}
-                    >
-                      <CanvasRelationalTreeContent
-                        model={model}
-                        authoring={authoring}
-                        transformNode={transformNode}
-                        nodes={model.nodes}
-                        edges={model.edges}
-                        copy={copy}
-                        expanded={inspector.expanded}
-                        onExpandedChange={inspector.setExpanded}
-                        onPendingConditionChange={inspector.setPendingCondition}
-                        pendingCondition={pending}
-                        onSelectRelation={navigation.select}
-                        modelOutput={modelOutput}
-                        codeProjection={props.codeProjection}
-                        sqlInspection={sessionActions.model.sqlInspection}
-                      />
-                    </CanvasModelCompositionDropSurface>
-                  </CanvasOperationInspectorTabs>
-                </CanvasRelationAnalysisContext.Provider>
-              </CanvasCardRemovalContext.Provider>
-            </CanvasRelationalExplorer>
-          </CanvasConnectionInsertion>
+                    <CanvasRelationalTreeContent
+                      model={model}
+                      authoring={authoring}
+                      transformNode={transformNode}
+                      nodes={model.nodes}
+                      edges={model.edges}
+                      copy={copy}
+                      expanded={expanded}
+                      onExpandedChange={setExpanded}
+                      onPendingConditionChange={setPendingCondition}
+                      pendingCondition={pending}
+                      onSelectRelation={navigation.select}
+                      modelOutput={modelOutput}
+                      codeProjection={props.codeProjection}
+                      sqlInspection={sessionActions.model.sqlInspection}
+                    />
+                  </CanvasModelCompositionDropSurface>
+                </CanvasOperationInspectorTabs>
+              </CanvasRelationAnalysisContext.Provider>
+            </CanvasCardRemovalContext.Provider>
+          </CanvasRelationalExplorer>
         </div>
       </CanvasModelLayoutSession>
     </CanvasOperationPreviewProvider>
   );
 });
-
-function useWorkbenchInspectors(editing: boolean) {
-  const [pendingCondition, setPendingCondition] = useState(false);
-  const [expanded, setExpanded] = useState(false);
-  const modelOutput = useCanvasModelOutputInspectorState();
-  useEffect(() => {
-    if (editing) modelOutput.setOpen(false);
-    else setPendingCondition(false);
-  }, [editing, modelOutput.setOpen]);
-  function openInspector() {
-    modelOutput.setOpen(false);
-    setExpanded(true);
-  }
-  return {
-    pendingCondition,
-    setPendingCondition,
-    expanded,
-    setExpanded,
-    modelOutput,
-    openInspector,
-  };
-}

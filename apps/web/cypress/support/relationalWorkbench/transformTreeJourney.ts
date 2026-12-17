@@ -38,12 +38,6 @@ function restoreProducerOutput(): void {
       .trigger('dragstart', { dataTransfer });
     cy.get(card)
       .closest('li')
-      .find('[data-slot="canvas-relational-card-detail"]')
-      .should('have.length', 1)
-      .as('projectionDetail');
-    // The drop token is passive. Its enclosing detail is the keyboard reveal target.
-    revealWorkbenchCard('@projectionDetail');
-    cy.get('@projectionDetail')
       .find('[data-field-target][data-kind="relation"]')
       .first()
       .trigger('dragover', { dataTransfer })
@@ -170,9 +164,7 @@ function deleteTrimDefinition(): void {
     .parent()
     .find('[data-slot="canvas-relational-expression-remove"]')
     .should('be.enabled')
-    .as('removeTrim');
-  revealWorkbenchCard('@removeTrim');
-  cy.get('@removeTrim').click();
+    .click();
   cy.get(tree)
     .closest('li')
     .find('[data-slot="canvas-relational-card-detail"]')

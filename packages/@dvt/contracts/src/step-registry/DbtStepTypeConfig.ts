@@ -7,11 +7,6 @@
  */
 import { z } from 'zod';
 
-import {
-  isExactDbtSeedSelector,
-  resolveDbtStepSelector,
-} from '../contracts/planner/DbtStepSelector.v1.js';
-
 import { CommonStepTypeConfigSchema } from './CommonStepTypeConfig.js';
 
 export { CommonStepTypeConfigSchema } from './CommonStepTypeConfig.js';
@@ -34,8 +29,3 @@ export const DbtStepTypeConfigSchema = CommonStepTypeConfigSchema.extend({
   (step) => (step.parameterSetSha256 === undefined) === (step.dbtInvocationSha256 === undefined),
   'Parameterized dbt execution requires both parameter and invocation digests.'
 );
-
-export const DbtSeedStepTypeConfigSchema = DbtStepTypeConfigSchema.refine((config) => {
-  const selector = resolveDbtStepSelector(config);
-  return selector.status === 'valid' && isExactDbtSeedSelector(selector.target);
-}, 'A CSV load requires a single manifest-bound dbt seed selector.');

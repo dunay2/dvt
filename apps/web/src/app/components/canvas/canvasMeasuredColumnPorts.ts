@@ -21,15 +21,15 @@ function updateMountedPorts(
   return updated;
 }
 
-function fieldEndpointsMounted(edge: Edge, ports: PortsByNode | null): boolean {
+function fieldEndpointsMounted(edge: Edge, ports: PortsByNode): boolean {
   if (edge.type !== 'columnLineage') return true;
   return (
-    ports?.get(edge.source)?.has(edge.sourceHandle ?? '') === true &&
+    ports.get(edge.source)?.has(edge.sourceHandle ?? '') === true &&
     ports.get(edge.target)?.has(edge.targetHandle ?? '') === true
   );
 }
 
-export function useMeasuredColumnEdges(edges: Edge[], compact: boolean) {
+export function useMeasuredColumnEdges(edges: Edge[]) {
   const { getInternalNode } = useReactFlow();
   const [mounted, setMounted] = useState<PortsByNode>(() => new Map());
   const onColumnLayout = useCallback(
@@ -54,10 +54,9 @@ export function useMeasuredColumnEdges(edges: Edge[], compact: boolean) {
     [getInternalNode]
   );
 
-  const visiblePorts = compact ? null : mounted;
   const visibleEdges = useMemo(
-    () => edges.filter((edge) => fieldEndpointsMounted(edge, visiblePorts)),
-    [edges, visiblePorts]
+    () => edges.filter((edge) => fieldEndpointsMounted(edge, mounted)),
+    [edges, mounted]
   );
-  return { edges: visibleEdges, onColumnLayout: compact ? null : onColumnLayout };
+  return { edges: visibleEdges, onColumnLayout };
 }

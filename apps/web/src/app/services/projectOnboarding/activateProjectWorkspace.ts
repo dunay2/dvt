@@ -26,10 +26,7 @@ export async function activateProjectWorkspace(
   const workspaceScopeSelection =
     dependencies.workspaceScopeSelection ?? createWorkspaceScopeSelectionPort();
 
-  const publication = await resolveSessionContext(apiClient, {
-    signal: dependencies.signal,
-    requestedScope: workspace,
-  });
+  const publication = await resolveSessionContext(apiClient, { signal: dependencies.signal });
   publication.assertCurrent();
   const result = workspaceScopeSelection.selectWorkspaceScope(workspace);
   publication.assertCurrent();

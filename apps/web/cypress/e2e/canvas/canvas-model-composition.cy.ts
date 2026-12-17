@@ -120,24 +120,6 @@ function assertIndependentModelCopy({
   return copy.id;
 }
 
-function assertPhysicalInputCatalogue(sourceId: string): void {
-  cy.get('[data-slot="canvas-model-editor"]:visible').within(() => {
-    // The active model is a navigation target, never a second draggable input.
-    cy.get('[data-slot="canvas-explorer-models"]')
-      .should('have.length', 1)
-      .within(() => {
-        cy.get(`[data-element-id="${receiver}"]`).should('have.attr', 'aria-pressed', 'true');
-        cy.get('[draggable="true"]').should('not.exist');
-      });
-    cy.get('[data-slot="canvas-model-inputs"]').within(() => {
-      cy.get('[data-slot="canvas-explorer-models"]').should('not.exist');
-      cy.get(`[data-slot="canvas-relational-tree-source"][data-node-id="${sourceId}"]`)
-        .should('have.length', 1)
-        .and('have.attr', 'draggable', 'true');
-    });
-  });
-}
-
 function assertSavedPhysicalOccurrences(
   initial: ReturnType<typeof stubWorkbenchScenario>,
   source: ReturnType<typeof stubWorkbenchScenario>['nodes'][number]
@@ -490,7 +472,9 @@ describe('Model composition inside the selected Model', () => {
     visitWorkbenchCanvas();
     openModel();
     let saved: ReturnType<typeof assertSavedPhysicalOccurrences>;
-    assertPhysicalInputCatalogue(source.id);
+    cy.get('[data-slot="canvas-model-editor"]:visible [data-slot="canvas-explorer-models"]').should(
+      'not.exist'
+    );
     dragProjectInput(source.id);
     dragWorkbenchSource(source.name);
     cy.get(pending).should('have.length', 2);

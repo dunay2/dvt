@@ -292,7 +292,6 @@ describe('PreviewCanvasTransformRowsUseCase', () => {
     expect(previewTransformRows).toHaveBeenCalledOnce();
     expect(previewTransformRows).toHaveBeenCalledWith({
       type: 'postgres',
-      database: 'dvt',
       credentialRef: 'postgres:local-postgres-proof',
       sql: expect.stringContaining('JOIN'),
       limit: 20,

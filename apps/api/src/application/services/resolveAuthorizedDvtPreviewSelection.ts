@@ -8,16 +8,13 @@ import type {
   GenericGraphSourceV1,
 } from '@dvt/contracts';
 import { DVT_REJECTIONS, type DvtOperationalRejection } from '@dvt/contracts';
-import { resolvePostgresWorkspaceNodeInstances } from '@dvt/postgres-projection';
+import { resolveWorkspaceNodeInstances } from '@dvt/contracts';
 
 import type { AuthorizedCommandExecutionContext } from '../ports/authContract.js';
 import type { IDbtModelProducerResolver } from '../ports/dbtModelProducer.js';
 
 import type { DvtOperationalWorkloadProjector } from './dvtOperationalWorkloadProjector.js';
-import type {
-  DvtPostgresTargetProjectionPublisher,
-  DvtPostgresTargetProjectionPublishInput,
-} from './dvtPostgresTargetProjectionPublisher.js';
+import type { DvtPostgresTargetProjectionPublisher } from './dvtPostgresTargetProjectionPublisher.js';
 import type {
   ExecutableSubgraphSelectionRejection,
   ResolveAuthorizedExecutableSubgraphService,
@@ -38,8 +35,6 @@ export type AuthorizedDvtPreviewSelectionResolution =
       readonly rejection: ExecutableSubgraphSelectionRejection;
     };
 
-type ProjectionPhase = 'model-producers' | 'target-projection';
-
 export class ResolveAuthorizedDvtPreviewSelectionService {
   public constructor(
     private readonly deps: {
@@ -49,33 +44,9 @@ export class ResolveAuthorizedDvtPreviewSelectionService {
       >;
       readonly targetProjectionPublisher: Pick<DvtPostgresTargetProjectionPublisher, 'publish'>;
       readonly workloadProjector: Pick<DvtOperationalWorkloadProjector, 'project'>;
-      readonly onProjectionFailure?: (event: { requestId: string; phase: ProjectionPhase }) => void;
       readonly modelProducers?: IDbtModelProducerResolver;
     }
   ) {}
-
-  private async prepareProjection(
-    input: DvtPostgresTargetProjectionPublishInput,
-    context: AuthorizedCommandExecutionContext
-  ) {
-    let phase: ProjectionPhase = 'model-producers';
-    try {
-      const externalProducers = await this.deps.modelProducers?.resolve(
-        resolvePostgresWorkspaceNodeInstances(input.draft.nodes).filter((node) =>
-          input.selectedNodeIds.includes(node.id)
-        ),
-        context
-      );
-      phase = 'target-projection';
-      const selection = externalProducers == null ? input : { ...input, externalProducers };
-      const publication = await this.deps.targetProjectionPublisher.publish(selection);
-      if (!publication.ok) return reject(publication);
-      return { ok: true as const, selection, targetProjection: publication.value };
-    } catch {
-      this.deps.onProjectionFailure?.({ requestId: context.requestId, phase });
-      return reject(DVT_REJECTIONS.previewTargetProjectionFailed);
-    }
-  }
 
   public async execute(
     input: {
@@ -84,8 +55,9 @@ export class ResolveAuthorizedDvtPreviewSelectionService {
     },
     context: AuthorizedCommandExecutionContext
   ): Promise<AuthorizedDvtPreviewSelectionResolution> {
-    const scope = previewScope(context);
-    if (!scope) {
+    const projectId = context.scope.projectId?.value;
+    const environmentId = context.scope.environmentId?.value;
+    if (projectId === undefined || environmentId === undefined) {
       return reject(DVT_REJECTIONS.previewScopeIncomplete);
     }
 
@@ -101,22 +73,43 @@ export class ResolveAuthorizedDvtPreviewSelectionService {
       return reject(DVT_REJECTIONS.previewCanvasMismatch);
     }
 
-    const prepared = await this.prepareProjection(
-      {
+    const scope = {
+      tenantId: context.scope.tenantId.value,
+      projectId,
+      environmentId,
+    };
+
+    let targetProjection;
+    let externalProducers;
+    try {
+      externalProducers = await this.deps.modelProducers?.resolve(
+        resolveWorkspaceNodeInstances(authorizedDraft.draft.nodes).filter((node) =>
+          resolved.value.nodeIds.includes(node.id)
+        ),
+        context
+      );
+      const publication = await this.deps.targetProjectionPublisher.publish({
         scope,
         draft: authorizedDraft.draft,
         selectedNodeIds: resolved.value.nodeIds,
         selectedEdgeIds: resolved.value.edgeIds,
-      },
-      context
-    );
-    if (!prepared.ok) return prepared;
+        ...(externalProducers == null ? {} : { externalProducers }),
+      });
+      if (!publication.ok) return reject(publication);
+      targetProjection = publication.value;
+    } catch {
+      return reject(DVT_REJECTIONS.previewTargetProjectionFailed);
+    }
 
     const workload = this.deps.workloadProjector.project({
-      ...prepared.selection,
+      scope,
       draftRevision: authorizedDraft.revision,
       canvasId: input.provenance.canvasId,
-      targetProjection: prepared.targetProjection,
+      draft: authorizedDraft.draft,
+      selectedNodeIds: resolved.value.nodeIds,
+      selectedEdgeIds: resolved.value.edgeIds,
+      targetProjection,
+      ...(externalProducers == null ? {} : { externalProducers }),
     });
     if (!workload.ok) {
       return reject(workload);
@@ -133,13 +126,6 @@ export class ResolveAuthorizedDvtPreviewSelectionService {
       },
     };
   }
-}
-
-function previewScope({ scope }: AuthorizedCommandExecutionContext) {
-  const projectId = scope.projectId?.value;
-  const environmentId = scope.environmentId?.value;
-  if (projectId === undefined || environmentId === undefined) return;
-  return { tenantId: scope.tenantId.value, projectId, environmentId };
 }
 
 function reject(

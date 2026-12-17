@@ -18,7 +18,6 @@ import { isCanvasJoinOperation } from './canvasRelationalTreeJoinType';
 
 const fallbackOperations = {
   read: 'read',
-  reference: 'reference',
   project: 'field_transform',
   filter: 'filter',
   join: 'unsupported',

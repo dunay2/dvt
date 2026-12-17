@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { fireEvent } from '@testing-library/dom';
-import { act } from 'react';
+import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -14,10 +14,10 @@ function buildContribution(
 ): OperationalDrawerContribution {
   return {
     source: 'canvas',
-    title: 'Flow operations',
+    title: 'Canvas operations',
     copy: {
-      problemsAriaLabel: 'Flow problems',
-      noProblemsMessage: 'No current Flow problems.',
+      problemsAriaLabel: 'Canvas problems',
+      noProblemsMessage: 'No current Canvas problems.',
       previewAction: 'Create Execution Preview',
       dataAriaLabel: 'Source data sample',
       dataIdleMessage: 'Open a source sample.',
@@ -32,7 +32,7 @@ function buildContribution(
       dataRefreshAction: 'Refresh',
       dataQueriedAtLabel: 'Queried at',
       dataBoundedLiveTemplate: 'Up to {limit} rows · First page only · No guaranteed row order.',
-      tabsAriaLabel: 'Flow operational drawer',
+      tabsAriaLabel: 'Canvas operational drawer',
       severity: { info: 'Info', warning: 'Warning', error: 'Error' },
     },
     tabs: [{ id: 'data', label: 'Data', count: null }],

@@ -724,9 +724,9 @@ describe('stepActivities', () => {
     it('does not register DBT step kinds in the core activity registry by default', async () => {
       const { acts } = setupActivities();
 
-      for (const kind of TEMPORAL_DBT_PLUGIN_EXECUTABLE_STEP_KINDS) {
-        expect(DEFAULT_STEP_ACTIVITY_REGISTRY.has(kind)).toBe(false);
-      }
+      expect(DEFAULT_STEP_ACTIVITY_REGISTRY.has('DBT_MODEL')).toBe(false);
+      expect(DEFAULT_STEP_ACTIVITY_REGISTRY.has('DBT_TEST')).toBe(false);
+      expect(DEFAULT_STEP_ACTIVITY_REGISTRY.has('DBT_SNAPSHOT')).toBe(false);
       await expect(
         acts.executeStep({
           step: { stepId: 's1', kind: 'DBT_TEST' },
@@ -752,7 +752,6 @@ describe('stepActivities', () => {
         'DBT_MODEL',
         'DBT_TEST',
         'DBT_SNAPSHOT',
-        'DBT_SEED',
       ]);
       expect([...registry.keys()]).toEqual([...TEMPORAL_DBT_PLUGIN_EXECUTABLE_STEP_KINDS]);
       expect(registry.has('DBT_RUN')).toBe(false);

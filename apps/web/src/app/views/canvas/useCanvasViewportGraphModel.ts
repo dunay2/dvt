@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { getPluginPortMap } from '../../plugins/registry';
 import type { CanonicalEdge, CanonicalNode } from '../../types/canonical';
 import { buildCanvasConnectionCompatibilityByNodeId } from './canvasConnectionCompatibilityPresenter';
-import { projectViewportNodes, reconcileViewportNodes } from './canvasViewportNodeProjection';
+import { projectViewportNodes } from './canvasViewportNodeProjection';
 import { resolveCanvasGrid } from './canvasNodePlacement';
 import { viewportNodesEqual } from './canvasViewportNodeEquality';
 import { useCanvasNodePresentations } from './useCanvasNodePresentations';
@@ -129,36 +129,37 @@ function useDocumentGraph(
   const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges);
   const [owner, setOwner] = useState(canvasId);
+  // Node ids, measurements and selection are local to the document. Reset before commit.
   if (owner !== canvasId) {
     setOwner(canvasId);
     setNodes(initialNodes);
     setEdges(initialEdges);
   }
+  const previousPersistedNodePositionsRef = useRef(persistedNodePositions);
 
-  const baseline = useRef({ canvasId, persistedNodePositions });
   useEffect(() => {
-    const previous = baseline.current;
-    baseline.current = { canvasId, persistedNodePositions };
-    if (previous.canvasId !== canvasId) return;
-    setNodes((current) => {
-      const next = reconcileViewportNodes(initialNodes, current, previous.persistedNodePositions);
-      return viewportNodesEqual(current, next) ? current : next;
+    const previousPersistedNodePositions = previousPersistedNodePositionsRef.current;
+    previousPersistedNodePositionsRef.current = persistedNodePositions;
+    setNodes((currentNodes) => {
+      const nextNodes = projectViewportNodes({
+        ...projection,
+        fallbackNodesById: new Map(currentNodes.map((node) => [node.id, node])),
+        previousPersistedNodePositions,
+      });
+
+      return viewportNodesEqual(currentNodes, nextNodes) ? currentNodes : nextNodes;
     });
-  }, [canvasId, initialNodes, persistedNodePositions, setNodes]);
+  }, [projection, persistedNodePositions, setNodes]);
 
   useEffect(() => {
-    setEdges((current) =>
-      canvasViewportEdgesEqual(current, initialEdges) ? current : initialEdges
+    setEdges((currentEdges) =>
+      canvasViewportEdgesEqual(currentEdges, initialEdges) ? currentEdges : initialEdges
     );
-  }, [initialEdges, edges, setEdges]);
-
-  // A delayed working set must supply both collections on its first frame.
-  // Never replace a live editing queue from inside render.
-  const adopting = (nodes.length === 0) !== (initialNodes.length === 0);
+  }, [initialEdges, setEdges]);
 
   return {
-    nodes: adopting ? initialNodes : nodes,
-    edges: adopting ? initialEdges : edges,
+    nodes,
+    edges,
     setNodes,
     setEdges,
     onNodesChange,

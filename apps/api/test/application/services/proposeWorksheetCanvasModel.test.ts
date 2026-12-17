@@ -5,87 +5,32 @@ import {
   WorkspaceGraphAuthoringDraftSchema,
 } from '@dvt/contracts';
 import { jcsCanonicalize, sha256HexUtf8 } from '@dvt/crypto';
-import { deriveSubstraitSchemas, type SubstraitDocument } from '@dvt/substrait-analysis';
+import { deriveSubstraitSchemas } from '@dvt/substrait-analysis';
 import { describe, expect, it, vi } from 'vitest';
 
 import { CompileCanvasModelSqlQuery } from '../../../src/application/services/compileCanvasModelSqlQuery.js';
-import { classifyDvtRelationFamily } from '../../../src/application/services/dvtRelationFamily.js';
 import { PrepareCanvasSqlDraftProjection } from '../../../src/application/services/prepareCanvasSqlDraftProjection.js';
-import { inspectWorksheetModelSql } from '../../../src/application/services/worksheetCanvasModelSql.js';
-import { worksheetSourceDiagnostic } from '../../../src/application/services/worksheetDiagnosticSource.js';
-import { matchesConfirmedProposal } from '../../../src/application/services/worksheetProposalIdentity.js';
-import { buildWorkspaceGraphDraftSaveRequest } from '../../fixtures/workspaceGraphDraftFixture.js';
 
 import {
-  fileWorksheetModelHarness,
   nativeWorksheetModelHarness,
   worksheetCanvasHarness,
 } from './worksheetCanvasModel.fixtures.js';
 
-function expectSharedDefinition(document: SubstraitDocument): void {
-  const { index } = deriveSubstraitSchemas(document);
-  const entries = [...index.relations.values()];
-  expect(entries.filter((entry) => entry.relation.relType.case === 'read')).toHaveLength(1);
-  const references = entries.filter((entry) => entry.relation.relType.case === 'reference');
-  expect(references).toHaveLength(2);
-  const variant = references[0]!.relation.relType;
-  if (variant.case !== 'reference') throw new Error('Expected reference');
-  variant.value.subtreeOrdinal = 99;
-  expect(() => classifyDvtRelationFamily([document])).toThrow(/reference/i);
-}
-
 describe('ProposeWorksheetCanvasModel', () => {
-  it.each([
-    { kind: 'native', setup: nativeWorksheetModelHarness },
-    { kind: 'dbt', setup: fileWorksheetModelHarness },
-  ])('rebinds local $kind field IDs but rejects a changed producer field', async ({ setup }) => {
-    const h = await setup();
-    const confirmed = await h.query.execute(h.input, h.context);
-    const fresh = await h.query.execute(h.input, h.context);
-    if (confirmed.status !== 'valid' || fresh.status !== 'valid')
-      throw new Error('Expected two complete proposals');
-    const request = buildWorkspaceGraphDraftSaveRequest({
-      scope: confirmed.scope,
-      draft: confirmed.draft,
-      idempotencyKey: 'worksheet-canvas-model:' + confirmed.proposalSha256,
-    });
-    expect(matchesConfirmedProposal(fresh, request)).toBe(true);
-
-    const target = fresh.draft.nodes.find((node) => node.id === fresh.modelId)!;
-    const authority = DvtTransformAuthoringAuthorityV1Schema.parse(
-      target.metadata?.transformAuthoring
-    );
-    const producer = authority.semanticDocument.sidecar.relations.find(
-      (r) => r.producerRef
-    )?.producerRef;
-    expect(producer).toBeDefined();
-    producer!.fields[0]!.producerFieldId = 'changed-external';
-    target.metadata!['transformAuthoring'] = authority;
-    expect(matchesConfirmedProposal(fresh, request)).toBe(false);
-  });
-
-  it('resolves a shared CTE once and retains both references in the proposal', async () => {
+  it('locates a reused CTE before resolving physical inputs', async () => {
     const h = worksheetCanvasHarness();
     const sql =
       'WITH c AS (SELECT order_id FROM raw.orders) SELECT a.order_id FROM c a CROSS JOIN c b';
     const result = await h.query.execute({ ...h.input, sql }, h.context);
-    expect(result.status).toBe('valid');
-    if (result.status !== 'valid') throw new Error(JSON.stringify(result));
-    const node = result.draft.nodes.find((item) => item.id === h.input.modelId)!;
-    const doc = DvtTransformAuthoringAuthorityV1Schema.parse(
-      node.metadata?.transformAuthoring
-    ).semanticDocument;
-    const plan = decodeDvtSubstraitPlanV1(doc);
-    expectSharedDefinition({ plan, sidecar: doc.sidecar });
-    expect(h.save).not.toHaveBeenCalled();
-  });
-
-  it('refuses to capture a physical table under an identically named CTE', async () => {
-    const h = worksheetCanvasHarness();
-    const sql =
-      'WITH orders AS (SELECT order_id FROM raw.orders) SELECT a.order_id FROM orders a CROSS JOIN raw.orders b';
-    await expect(h.query.execute({ ...h.input, sql }, h.context)).rejects.toMatchObject({
-      code: 'ambiguous_reference',
+    expect(result).toMatchObject({
+      status: 'invalid',
+      diagnostics: [
+        {
+          code: 'unsupported_sql',
+          construct: 'cte_reference',
+          startOffset: sql.lastIndexOf('c b'),
+        },
+      ],
     });
     expect(h.save).not.toHaveBeenCalled();
   });
@@ -180,74 +125,6 @@ describe('ProposeWorksheetCanvasModel', () => {
       columns: [{ name: 'value', dataType, nullable: true }],
     });
     expect(h.save).not.toHaveBeenCalled();
-  });
-  it.each(['centimos', 'sum(order_id)', 'SUM("order_id")'])(
-    'orders the projected bigint sum by %s without saving a draft',
-    async (expr) => {
-      const h = worksheetCanvasHarness();
-      const page = h.physical.page;
-      if (page.kind !== 'object-page') throw new Error('Expected physical relation metadata');
-      page.objects[0]!.columns = [{ name: 'order_id', type: 'bigint', nullable: false }];
-      const sql = `SELECT sum(order_id) AS centimos FROM raw.orders ORDER BY ${expr} DESC`;
-      expect(await h.query.execute({ ...h.input, sql }, h.context)).toMatchObject({
-        status: 'valid',
-      });
-      expect(h.save).not.toHaveBeenCalled();
-    }
-  );
-  it('points to the original qualified column even when the query was rebound', async () => {
-    const h = worksheetCanvasHarness();
-    const sql = '/*🦅*/ SELECT\n  s.net_centss FROM raw.orders AS s';
-    const outcome = await h.query.execute({ ...h.input, sql }, h.context);
-    expect(outcome).toMatchObject({
-      status: 'invalid',
-      diagnostics: [
-        {
-          code: 'unknown_column',
-          startOffset: sql.indexOf('s.net'),
-          endOffset: sql.indexOf(' FROM'),
-        },
-      ],
-    });
-  });
-  it.each(['count(order_id)', 'sum(distinct order_id)'])(
-    'locates unprojected measure %s without suggesting a different alias',
-    async (expr) => {
-      const h = worksheetCanvasHarness();
-      const page = h.physical.page;
-      if (page.kind !== 'object-page') throw new Error('Expected physical relation metadata');
-      page.objects[0]!.columns = [{ name: 'order_id', type: 'bigint', nullable: false }];
-      const sql = `SELECT sum(order_id) AS centimos FROM raw.orders ORDER BY ${expr} DESC`;
-      const outcome = await h.query.execute({ ...h.input, sql }, h.context);
-      expect(outcome).toMatchObject({
-        status: 'invalid',
-        diagnostics: [{ startOffset: sql.lastIndexOf(expr), endOffset: sql.lastIndexOf(' DESC') }],
-      });
-      if (outcome.status === 'invalid')
-        expect(outcome.diagnostics[0]?.orderBy?.alias).toBeUndefined();
-      expect(h.save).not.toHaveBeenCalled();
-    }
-  );
-  it('maps a binding diagnostic to the original sort expression and matching alias', async () => {
-    const sql = 'SELECT sum(order_id) AS centimos FROM raw.orders ORDER BY SUM("order_id") DESC';
-    const bound = sql.replace('raw.orders', 'orders');
-    const original = await inspectWorksheetModelSql(sql, []);
-    const rebound = await inspectWorksheetModelSql(bound, []);
-    const diagnostic = worksheetSourceDiagnostic(
-      {
-        code: 'unsupported_sql',
-        source: 'binding',
-        message: 'ORDER BY',
-        startOffset: bound.indexOf('SUM'),
-      },
-      { sql, ast: original.ast },
-      { sql: bound, ast: rebound.ast }
-    );
-    expect(diagnostic).toMatchObject({
-      startOffset: sql.indexOf('SUM'),
-      endOffset: sql.indexOf(' DESC'),
-      orderBy: { alias: 'centimos' },
-    });
   });
   it('returns the unknown-column diagnostic without publishing a draft', async () => {
     const h = worksheetCanvasHarness();

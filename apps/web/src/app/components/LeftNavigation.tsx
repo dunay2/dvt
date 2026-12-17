@@ -35,9 +35,7 @@ export function LeftNavigationRail({
   const canvas = useShellCanvasNavigation(operationalView);
   const items = [...navigationModel.primaryItems, ...navigationModel.footerItems];
   const canvasItem = items.find((item) => item.to === '/canvas');
-  const direct = items.filter((item) =>
-    ['/sql', '/runs', '/entities', '/local-data'].includes(item.to)
-  );
+  const direct = items.filter((item) => ['/sql', '/runs', '/local-data'].includes(item.to));
   const projectsItem = items.find((item) => item.to === '/projects');
   const costItem = items.find((item) => item.to === '/cost');
   const routeActiveOverride = operationalView == null ? undefined : false;

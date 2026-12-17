@@ -199,39 +199,3 @@ describe('DbtPreviewCompilationGate', () => {
     await expect(gate.execute(input)).resolves.toMatchObject({ ok: false });
   });
 });
-
-describe('CSV file admission', () => {
-  const seed = {
-    ...model,
-    uniqueId: 'seed.analytics.orders',
-    resourceType: 'seed' as const,
-    originalFilePath: 'seeds/orders.csv',
-  };
-  const request = { ...input, resources: [seed] };
-
-  it('binds an exact native CSV selector without inventing compiled SQL', async () => {
-    const { gate, analysis, analyze } = setup();
-    analyze.mockResolvedValue({ ...analysis, resources: [seed] });
-    expect(await gate.execute(request)).toMatchObject({
-      ok: true,
-      selectors: new Map([
-        [
-          seed.uniqueId,
-          {
-            version: 'v1',
-            uniqueId: seed.uniqueId,
-            selector: 'package:analytics,resource_type:seed,file:orders.csv,fqn:analytics.orders',
-          },
-        ],
-      ]),
-    });
-  });
-  it.each(['other/orders.csv', 'seeds/orders.sql', undefined])(
-    'rejects a changed or absent native path %s',
-    async (originalFilePath) => {
-      const { gate, analysis, analyze } = setup();
-      analyze.mockResolvedValue({ ...analysis, resources: [{ ...seed, originalFilePath }] });
-      expect(await gate.execute(request)).toMatchObject({ ok: false });
-    }
-  );
-});

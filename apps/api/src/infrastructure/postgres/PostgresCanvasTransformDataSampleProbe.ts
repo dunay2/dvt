@@ -10,8 +10,6 @@ import type {
   ICanvasTransformDataSampleProbe,
 } from '../../application/ports/canvasTransformDataSample.js';
 import { CanvasTransformDataSampleUnavailableError } from '../../application/ports/canvasTransformDataSample.js';
-import { WarehouseSourceDiscoveryFailedError } from '../../application/ports/warehouseSourceImport.js';
-import { assertPostgresWarehouseDatabase } from '../warehouseSourceImport/assertPostgresWarehouseDatabase.js';
 
 import { quotePostgresIdentifier } from './postgresAuthorizedSourceObject.js';
 import {
@@ -66,11 +64,6 @@ export class PostgresCanvasTransformDataSampleProbe implements ICanvasTransformD
 
 function sampleError(cause: unknown): CanvasTransformDataSampleUnavailableError {
   if (cause instanceof CanvasTransformDataSampleUnavailableError) return cause;
-  if (
-    cause instanceof WarehouseSourceDiscoveryFailedError &&
-    cause.reason === 'invalid_credentials'
-  )
-    return new CanvasTransformDataSampleUnavailableError('connection_mismatch', { cause });
   if (!(cause instanceof DatabaseError))
     return new CanvasTransformDataSampleUnavailableError('query_failed', { cause });
   const sqlState = cause.code;
@@ -110,7 +103,6 @@ async function runSampleTransaction(
   await client.query('begin transaction isolation level repeatable read read only');
   try {
     await client.query(`set local statement_timeout = '${TRANSFORM_DATA_SAMPLE_TIMEOUT_MS}ms'`);
-    await assertPostgresWarehouseDatabase(client, input.database);
     const result = await client.query<Readonly<Record<string, unknown>>>(
       sampleSql(input.sql, input.orderBy),
       [input.limit + 1]

@@ -42,11 +42,6 @@ function useWorksheetOperation(onBusyChange?: (busy: boolean) => void): Workshee
   return { phase, run, alive: () => mounted.current };
 }
 
-async function currentDestination(initial: Snapshot, refresh?: () => Promise<Snapshot | null>) {
-  if (!refresh) return initial;
-  const snapshot = await refresh();
-  return snapshot?.request.canvasId === initial.request.canvasId ? snapshot : null;
-}
 function useProposalStep(
   operation: ReturnType<typeof useWorksheetOperation>,
   current: (snapshot: Snapshot) => boolean
@@ -55,34 +50,28 @@ function useProposalStep(
   const [prepared, setPrepared] = useState<Prepared | null>(null);
   const [error, setError] = useState<Failure | null>(null);
   const [diagnostics, setDiagnostics] = useState<readonly ModelSqlDiagnostic[]>([]);
-  function accept(snapshot: Snapshot, result: Awaited<ReturnType<typeof query.propose>>) {
-    if (!current(snapshot)) {
-      setError('stale');
-      return;
-    }
-    if (result.status === 'current') {
-      setError('contract');
-      return;
-    }
-    if (result.status === 'invalid') {
-      setError('invalid');
-      setDiagnostics(result.diagnostics);
-      return;
-    }
-    setPrepared({ identity: snapshot.identity, snapshot, proposal: result });
-  }
-  const prepare = (initial: Snapshot, refresh?: () => Promise<Snapshot | null>) =>
+  const prepare = (snapshot: Snapshot) =>
     operation.run('proposing', async () => {
       setError(null);
       setDiagnostics([]);
       setPrepared(null);
       try {
-        const snapshot = await currentDestination(initial, refresh);
-        if (!operation.alive()) return;
-        if (!snapshot) return setError('stale');
         const result = await query.propose(snapshot.request);
         if (!operation.alive()) return;
-        accept(snapshot, result);
+        if (!current(snapshot)) {
+          setError('stale');
+          return;
+        }
+        if (result.status === 'current') {
+          setError('contract');
+          return;
+        }
+        if (result.status === 'invalid') {
+          setError('invalid');
+          setDiagnostics(result.diagnostics);
+          return;
+        }
+        setPrepared({ identity: snapshot.identity, snapshot, proposal: result });
       } catch (failure) {
         if (operation.alive()) setError(worksheetCanvasFailure(failure));
       }
@@ -122,16 +111,6 @@ export function useWorksheetCanvasModel(
     publication = useWorksheetCanvasPublication(operation, current);
   const fresh = snapshot != null && proposal.prepared?.identity === snapshot.identity;
   const terminal = publication.receipt?.kind === 'saved';
-  const needsRefresh =
-    publication.receipt?.kind === 'conflict' ||
-    publication.error === 'stale' ||
-    proposal.error === 'stale';
-  async function refresh() {
-    if (!props.refreshRecord) return snapshot;
-    const record = await props.refreshRecord();
-    if (!snapshot || !sameScope(snapshot)) return null;
-    return proposalSnapshot({ ...props, record }, name, modelId);
-  }
   async function prepare() {
     if (snapshot == null) return;
     if (terminal) return;
@@ -141,7 +120,7 @@ export function useWorksheetCanvasModel(
       return;
     }
     publication.clear();
-    await proposal.prepare(snapshot, needsRefresh ? refresh : undefined);
+    await proposal.prepare(snapshot);
   }
   const canRetry = canRecoverPublication(
     proposal.prepared,
@@ -164,7 +143,6 @@ export function useWorksheetCanvasModel(
   }
   return {
     prepare,
-    needsRefresh,
     confirm,
     prepared: proposal.prepared?.proposal,
     receipt: publication.receipt,

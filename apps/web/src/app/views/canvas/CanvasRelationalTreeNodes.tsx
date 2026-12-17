@@ -117,7 +117,7 @@ export function CanvasRelationalTreeNodes({
               if (relationId == null) return;
               if (stagedById.has(relationId)) actions.selectStaged?.(relationId);
               else if (pendingSourceIds.has(relationId)) occurrences?.select(relationId);
-              else (actions.expand ?? actions.select)(locator);
+              else actions.select(locator);
             }}
           />
         );

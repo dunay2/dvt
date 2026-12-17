@@ -1,5 +1,7 @@
 /** Present the saved authoring projection in the inspector using the editor's protected context. */
 import { useState } from 'react';
+import { skipToken, useQuery } from '@tanstack/react-query';
+import { principalQueryKey, queryKeys } from '../../../queries/queryKeys';
 import { useAuthorizationStore } from '../../../stores/authorizationStore';
 import { Button } from '../../../components/ui/button';
 import { createPortal } from 'react-dom';
@@ -22,7 +24,6 @@ export function CanvasModelSqlPreparedSource({
   nodeId: string;
   copy: ModelSqlCopy;
 }>) {
-  const principal = useAuthorizationStore((state) => state.principalId);
   if (host == null || context?.sql == null) return null;
   if (context.canvasId !== canvasId || context.transformNodeId !== nodeId) return null;
   const viewer = (
@@ -32,12 +33,11 @@ export function CanvasModelSqlPreparedSource({
       loadingLabel={copy.loading}
     />
   );
-  const source = context.worksheetOrigin;
-  if (!source || source.principalId !== principal) return createPortal(viewer, host);
+  if (!scopeKey) return createPortal(viewer, host);
   return createPortal(
     <CompareImportedSql
-      key={JSON.stringify([scopeKey, canvasId, nodeId, source.revision])}
-      original={source.sql}
+      key={JSON.stringify([scopeKey, canvasId, nodeId])}
+      sourceKey={queryKeys.workspace.forLayout(scopeKey).importedModelSql(canvasId, nodeId)}
       saved={context.sql}
       copy={copy}
     >
@@ -48,16 +48,21 @@ export function CanvasModelSqlPreparedSource({
 }
 
 function CompareImportedSql({
-  original,
+  sourceKey,
   saved,
   copy,
   children,
 }: Readonly<{
-  original: string;
+  sourceKey: readonly string[];
   saved: string;
   copy: ModelSqlCopy;
   children: JSX.Element;
 }>) {
+  const principal = useAuthorizationStore((state) => state.principalId);
+  const { data: original } = useQuery<string>({
+    queryKey: principalQueryKey(sourceKey, principal),
+    queryFn: skipToken,
+  });
   const [compare, setCompare] = useState(false);
   if (!original || original === saved) return children;
   return (

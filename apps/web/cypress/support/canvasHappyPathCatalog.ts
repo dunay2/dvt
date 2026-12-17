@@ -52,16 +52,10 @@ export function assertCatalogFacets(): void {
     .and('contain.text', 'Country seed');
   cy.get('[data-element-id="catalog-client"]').should('have.length', 1);
   cy.get('[data-slot="canvas-explorer-models"] [data-model-icon="model"]').should('have.length', 2);
-  cy.get('[data-slot="canvas-explorer-connections"]').should('not.exist');
-  cy.get('[data-slot="workbench-explorers"] button[aria-label="Explorar conexiones"]').focus();
+  cy.get('[data-slot="canvas-explorer-connections"] button[aria-expanded]').first().focus();
   pressNativeKey('Enter');
   cy.get('[data-slot="canvas-explorer-connection-count"]').should('have.text', '1');
   cy.get('[data-slot="canvas-explorer-connections"]').should('contain.text', 'Project warehouse');
-  cy.get(catalogSearch).should('not.be.visible');
-  cy.get(
-    '[data-slot="workbench-explorers"] button[aria-label="Explorar modelos y fuentes"]'
-  ).click();
-  cy.get(catalogSearch).should('be.visible');
 }
 
 export function inspectCatalogDisclosureAndSearch(): void {
@@ -91,7 +85,7 @@ export function inspectCatalogDisclosureAndSearch(): void {
   cy.get('[data-slot="canvas-explorer-panel"]').should('contain.text', 'No hay coincidencias.');
   cy.get(catalogSearch).clear();
   cy.get('[data-slot="canvas-explorer-model-disclosure"][data-model-id="catalog-client"]').click();
-  cy.get('[data-slot="canvas-explorer-connections"]').should('not.exist');
+  cy.get('[data-slot="canvas-explorer-connections"] button[aria-expanded]').first().click();
 }
 
 export function assertCatalogControlScale(): void {
@@ -235,11 +229,7 @@ export function manageCanvasConnections(writesBeforeManagement = 0): void {
     expect(getE2eApiCalls('/workspace/sources/import', 'POST')).to.have.length(0);
     expect(getE2eApiCalls('/workspace/graph/draft', 'PUT')).to.have.length(writesBeforeManagement);
   });
-  cy.get('[data-slot="workbench-explorers"] button[aria-label="Explore connections"]').should(
-    'have.attr',
-    'aria-pressed',
-    'true'
-  );
+  cy.get('[data-slot="canvas-explorer-connections"] button[aria-expanded]').first().click();
   cy.get('[data-slot="canvas-explorer-connections"]').should('contain.text', 'Managed warehouse');
   cy.get('@managementObjectReads.all').should('have.length', 0);
   cy.get('[data-slot="canvas-explorer"]').screenshot('project-connections--created');

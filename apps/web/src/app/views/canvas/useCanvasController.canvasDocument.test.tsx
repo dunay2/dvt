@@ -212,13 +212,13 @@ describe('useCanvasController canvas document contract', () => {
       expect(harness.getLatestResult()?.canvasDocument).toEqual(
         expect.objectContaining({
           kind: 'transformation',
-          title: 'Flow',
+          title: 'Canvas',
         })
       );
       expect(harness.state.remoteDraftRecord?.draft.canvas).toEqual(
         expect.objectContaining({
           kind: 'transformation',
-          title: 'Flow',
+          title: 'Canvas',
         })
       );
       expect(container.querySelector('[data-slot="canvas-playground-template-choice"]')).toBeNull();

@@ -97,18 +97,14 @@ function assertSetOrdering(clause: unknown): void {
 export function compileSourceSet(
   state: SqlCompilationState,
   select: PostgresAstNode,
-  compileOperand: (node: PostgresAstNode, outputNames?: readonly string[]) => SqlScope
+  compileOperand: (node: PostgresAstNode) => SqlScope
 ): SqlScope {
   const op = canonicalPostgresSetOperation(select['op'], select['all'] === true);
   if (op == null)
     return sourceError('unsupported_sql', 'Unrecognized PostgreSQL set operation.', select);
   const [left, right] = readSetOperands(select);
   const leftScope = compileOperand(left);
-  // The first arm names set outputs. The right arm may have repeated anonymous targets.
-  const rightScope = compileOperand(
-    right,
-    leftScope.bindings.map((field) => field.name)
-  );
+  const rightScope = compileOperand(right);
   let scope: SqlScope;
   try {
     scope = appendSet(state, op, leftScope, rightScope);

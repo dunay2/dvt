@@ -20,10 +20,7 @@ function CanvasModelSqlInputs({
   copy: ReturnType<typeof resolveModelSqlCopy>;
 }>): JSX.Element {
   return (
-    <details className={styles.inputs}>
-      <summary>
-        {copy.inputs} ({inputs?.length ?? 0})
-      </summary>
+    <aside aria-label={copy.inputs} className={styles.inputs}>
       {inputs?.length === 0 ? <p className={styles.meta}>{copy.noInputs}</p> : null}
       {inputs?.map((input) => (
         <details className={styles.input} key={input.sqlName}>
@@ -38,7 +35,7 @@ function CanvasModelSqlInputs({
           ))}
         </details>
       ))}
-    </details>
+    </aside>
   );
 }
 

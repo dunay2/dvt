@@ -36,10 +36,7 @@ export function sourceScalar(
   args: readonly Expression[],
   outputType: Type
 ): Expression {
-  const capability = findAdmittedDvtSubstraitScalarFunction(identity);
-  const invocation =
-    capability?.overloads?.find(({ signature }) => signature === identity.name) ??
-    capability?.invocation;
+  const invocation = findAdmittedDvtSubstraitScalarFunction(identity)?.invocation;
   if (invocation == null) return sourceError('unsupported_sql', 'Scalar function is not admitted.');
   return create(ExpressionSchema, {
     rexType: {

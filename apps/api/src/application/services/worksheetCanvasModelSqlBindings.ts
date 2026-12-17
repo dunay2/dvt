@@ -1,5 +1,4 @@
 /** Rebind verified SQL identifiers to the current prepared logical namespace. */
-import { inspectPostgresModelCtes } from '@dvt/postgres-projection';
 import { deparse } from 'pgsql-deparser';
 import { z } from 'zod';
 
@@ -76,7 +75,6 @@ export async function bindWorksheetModelSql(
   modelNames: ReadonlyMap<string, string> = new Map()
 ): Promise<string> {
   const ast = mapAst(parsed.ast, (node) => {
-    if (parsed.cteRanges.has(node)) return node;
     if (!parsed.modelRanges.has(node))
       return bindRange(node, names) ?? bindColumn(node, parsed.relations);
     const range = object(node.RangeVar)!;
@@ -89,13 +87,5 @@ export async function bindWorksheetModelSql(
       },
     };
   });
-  // Removing the schema must not turn a verified physical input into a same-name CTE.
-  if (parsed.cteRanges.size) {
-    const rebound = inspectPostgresModelCtes(object(ast)!);
-    for (const node of rebound.keys()) {
-      if (!parsed.cteRanges.has(node))
-        throw new CanvasModelSqlUnavailableError('ambiguous_reference');
-    }
-  }
   return deparse({ stmts: [{ stmt: ast }] } as Parameters<typeof deparse>[0]);
 }

@@ -3,6 +3,7 @@ import {
   ConnectedSourceRefSchema,
   WorkspaceGraphAuthoringDraftSchema,
   workspaceNodeDefinitionId,
+  resolveWorkspaceNodeInstances,
   isSourceFreeDvtSubstraitDocumentV1,
   type ConnectedSourceRef,
   type ModelSqlCompilationResponse,
@@ -11,7 +12,6 @@ import {
   type WorkspaceGraphAuthoringNode,
 } from '@dvt/contracts';
 import { jcsCanonicalize, sha256HexUtf8 } from '@dvt/crypto';
-import { resolvePostgresWorkspaceNodeInstances } from '@dvt/postgres-projection';
 
 import { CanvasModelSqlUnavailableError } from '../ports/canvasModelSql.js';
 
@@ -85,7 +85,7 @@ export function appendWorksheetSource(
 }
 
 function worksheetSourcePlacements(draft: WorkspaceGraphAuthoringDraft, ref: ConnectedSourceRef) {
-  const resolved = resolvePostgresWorkspaceNodeInstances(draft.nodes);
+  const resolved = resolveWorkspaceNodeInstances(draft.nodes);
   const matching = resolved.filter(
     (node) => jcsCanonicalize(node.metadata?.connectedSourceRef ?? null) === jcsCanonicalize(ref)
   );

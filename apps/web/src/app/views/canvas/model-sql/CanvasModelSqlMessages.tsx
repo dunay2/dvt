@@ -38,7 +38,7 @@ function SqlFailureDetails({ text, copy }: Readonly<{ text: string; copy: ModelS
   return (
     <details className={styles.failureDetails}>
       <summary>{copy.details}</summary>
-      <Button type="button" size="sm" variant="ghost" onClick={() => void copyText()}>
+      <Button size="sm" variant="ghost" onClick={() => void copyText()}>
         {copy.copyDetails}
       </Button>
       <span role="status">{notice}</span>
@@ -76,26 +76,6 @@ function diagnosticDetails({ diagnostics, sql, copy, failureDetails }: Props): s
   return [...lines, ...requestDetails(failureDetails)].filter(Boolean).join('\n');
 }
 
-function diagnosticTitle(d: ModelSqlDiagnostic, copy: ModelSqlCopy) {
-  if (d.code === 'unknown_column') return copy.unknownColumn;
-  return d.code === 'unsupported_sql'
-    ? copy.unsupportedTitle
-    : copy.failureCode.replace('{code}', d.code);
-}
-
-function diagnosticAction(d: ModelSqlDiagnostic, sql: string, copy: ModelSqlCopy) {
-  if (d.construct) return copy.constructs[d.construct];
-  if (!d.orderBy && d.code !== 'unknown_column') return d.message;
-  const token =
-    d.startOffset != null && d.endOffset != null ? sql.slice(d.startOffset, d.endOffset) : '';
-  if (!d.orderBy) return token;
-  const alias = d.orderBy.alias;
-  const hint = alias
-    ? copy.orderAlias.replace('{alias}', () => '"' + alias.replaceAll('"', '""') + '"')
-    : copy.orderField;
-  return [token, hint].filter(Boolean).join(' · ');
-}
-
 function SqlDiagnosticList({
   diagnostics,
   sql,
@@ -105,9 +85,13 @@ function SqlDiagnosticList({
     <ul aria-label={copy.diagnostics}>
       {diagnostics.map((diagnostic, index) => (
         <li key={`${diagnostic.code}:${index}`}>
-          <strong>{diagnosticTitle(diagnostic, copy)}</strong>
+          <strong>
+            {diagnostic.code === 'unsupported_sql'
+              ? copy.unsupportedTitle
+              : copy.failureCode.replace('{code}', diagnostic.code)}
+          </strong>
           <span>{diagnosticLocation(sql, diagnostic.startOffset, copy)}</span>
-          <p>{diagnosticAction(diagnostic, sql, copy)}</p>
+          <p>{diagnostic.construct ? copy.constructs[diagnostic.construct] : diagnostic.message}</p>
         </li>
       ))}
     </ul>

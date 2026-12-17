@@ -61,7 +61,7 @@ describe('ProjectCanvasModelSqlContext', () => {
     const h = modelSqlHarness();
     await expect(
       h.query.execute({ ...sqlTarget, canvasId: 'other' }, sqlAuth)
-    ).rejects.toMatchObject({ code: 'canvas_changed' });
+    ).rejects.toMatchObject({ code: 'model_unavailable' });
     h.authorityPolicy.resolveGraphDraftReadAuthority.mockResolvedValueOnce({
       kind: 'unresolved',
       reason: 'mixed_authority',

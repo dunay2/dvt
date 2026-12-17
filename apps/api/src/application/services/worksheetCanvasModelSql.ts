@@ -1,7 +1,7 @@
 /** Translate verified physical and Model SQL syntax into the existing logical input namespace. */
 import {
   ModelSqlSourceError,
-  inspectPostgresModelCtes,
+  normalizePostgresModelCtes,
   type PostgresAstNode,
 } from '@dvt/postgres-projection';
 
@@ -28,16 +28,13 @@ export type InspectedWorksheetSql = Readonly<{
   ast: PostgresAstNode;
   relations: readonly WorksheetSqlRelation[];
   modelRanges: ReadonlySet<AstObject>;
-  cteRanges: ReadonlySet<AstObject>;
 }>;
 
-async function selectAst(sql: string, cteRanges = new Set<AstObject>()): Promise<PostgresAstNode> {
+async function selectAst(sql: string): Promise<PostgresAstNode> {
   const parsed = await parsePostgresTransformSqlStructure(sql);
   if (parsed.status !== 'valid') throw new CanvasModelSqlUnavailableError('unsupported_sql');
   try {
-    const refs = inspectPostgresModelCtes(parsed.ast);
-    for (const node of refs.keys()) cteRanges.add(node);
-    return parsed.ast;
+    return normalizePostgresModelCtes(parsed.ast);
   } catch (error) {
     if (error instanceof ModelSqlSourceError)
       throw new CanvasModelSqlUnavailableError(error.code, [sourceDiagnostic(error, sql)]);
@@ -112,15 +109,9 @@ export async function inspectWorksheetModelSql(
   const seen = new Set<string>();
   const modelRanges = new Set<AstObject>();
   const state = { models: modelByAlias, seen, ranges: modelRanges };
-  const cteRanges = new Set<AstObject>();
-  const ast = mapAst(await selectAst(sql, cteRanges), (node) =>
-    cteRanges.has(node) ? node : replaceObservedModel(node, state)
+  const ast = mapAst(await selectAst(sql), (node) =>
+    replaceObservedModel(node, state)
   ) as PostgresAstNode;
   if (seen.size !== models.length) throw new CanvasModelSqlUnavailableError('stale_context');
-  return {
-    ast,
-    relations: collectWorksheetRelations(ast, new Set([...modelRanges, ...cteRanges])),
-    modelRanges,
-    cteRanges,
-  };
+  return { ast, relations: collectWorksheetRelations(ast, modelRanges), modelRanges };
 }
