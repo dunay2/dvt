@@ -1,13 +1,13 @@
 /** Owned concern: prove Source Inspector list ordering remains visible and local. */
 import { normalizeProjectCanvasDraft } from '../../../src/app/views/canvas/canvasProjectCanvasLifecycle';
 import { stubStatefulCanvasDraftAuthoring } from '../../support/canvasDraftAuthoring';
-import { revealCanvasElement } from '../../support/canvasNodeInteraction';
 import {
   getE2eApiCalls,
   installE2eApiFetchStub,
   stubE2eJsonApi,
   waitForE2eApiCall,
 } from '../../support/e2eApiStub';
+import { revealCanvasElement } from '../../support/relationalWorkbench/pointer';
 import {
   E2E_PROJECT_WORKSPACE,
   stubShellBootstrapApis,

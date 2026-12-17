@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { StartRunInput } from '../../ports/runs';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
+import { useAuthorizationStore } from '../../stores/authorizationStore';
 import { makePlanRef } from '../../testing/contractTestUtils';
 import { ApiError, type ApiClient } from '../api/createApiClient';
 
@@ -59,7 +60,47 @@ function failedThenAccepted(
 }
 
 describe('StartRun request key lifetime', () => {
-  beforeEach(() => sessionStorage.clear());
+  beforeEach(() => {
+    sessionStorage.clear();
+    useAuthorizationStore.setState({ principalId: 'original-actor', principalType: 'user' });
+  });
+
+  it.each([
+    { principalId: 'other-actor', principalType: 'user' },
+    { principalId: 'original-actor', principalType: 'service' },
+  ] as const)(
+    'keeps StartRun replay keys separate from $principalId ($principalType)',
+    async (otherActor) => {
+      const { client, postedKeys } = failedThenAccepted(
+        503,
+        'service_unavailable',
+        'start_run_receipt_pending'
+      );
+      await expect(postStartRun(client, request)).rejects.toThrow();
+
+      useAuthorizationStore.setState(otherActor);
+      await postStartRun(client, request);
+
+      useAuthorizationStore.setState({ principalId: 'original-actor', principalType: 'user' });
+      await postStartRun(client, request);
+
+      const [original, other, replay] = postedKeys();
+      expect(other).not.toBe(original);
+      expect(replay).toBe(original);
+    }
+  );
+
+  it('does not send StartRun without an authenticated actor', async () => {
+    const { client, postedKeys } = failedThenAccepted(
+      503,
+      'service_unavailable',
+      'start_run_receipt_pending'
+    );
+    useAuthorizationStore.setState({ principalId: null, principalType: null });
+    await expect(postStartRun(client, request)).rejects.toThrow();
+    expect(postedKeys()).toEqual([]);
+    expect(sessionStorage.length).toBe(0);
+  });
 
   it('waits for a new explicit submission after an expired attempt and uses a fresh key', async () => {
     useApplicationLanguageStore.getState().configureApplicationLanguage('es');

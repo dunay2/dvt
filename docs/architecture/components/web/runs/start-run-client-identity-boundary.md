@@ -53,7 +53,7 @@ It does **not** own:
 - `createApiRunsService(...).startRun(input)`
   HTTP adapter that flattens workspace scope into the `/runs/start` request and
   omits `runId`. The adapter retains the pending `Idempotency-Key` for the
-  same request in the current tab as specified in
+  same request and authenticated principal in the current tab as specified in
   [ADR-0072](../../../../adr/ADR-0072-start-run-request-replay.md).
 - `createMockRunsService(...).startRun(input)`
   Local/mock adapter that returns generated mock refs while preserving the
@@ -74,6 +74,8 @@ It does **not** own:
   and canonical execution selection only.
 - The `/runs/start` HTTP payload carries caller-owned start intent only; it
   does not carry canonical execution identity.
+- The principal scope for the retained key comes from the authenticated session
+  projection and stays in the browser storage address.
 - `workspaceScope` is caller-owned scope context, not runtime identity.
 - `selection` is derived from plan nodes and is deduplicated in plan order.
 - API response `EngineRunRef.runId` is the first authoritative run identity the

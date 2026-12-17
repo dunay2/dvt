@@ -62,12 +62,12 @@ function scopedSession(
   scopes: string[],
   permissions?: Partial<typeof deniedPermissions>
 ): {
-  principal: { principalId: string };
+  principal: { principalId: string; principalType: 'user' };
   grants: { tenantIds: string[]; projectIds: string[]; scopes: string[] };
   permissions?: Partial<typeof deniedPermissions>;
 } {
   return {
-    principal: { principalId: 'u-1' },
+    principal: { principalId: 'u-1', principalType: 'user' },
     grants: { tenantIds: ['tenant-a'], projectIds: ['project-a'], scopes },
     ...(permissions && { permissions }),
   };
@@ -164,6 +164,10 @@ describe('resolveProtectedRouteSessionContext', () => {
       workspaceScopeSelectionStatus: 'selected',
     });
     assertGrantedPermissions('canPlan', 'canRun', 'canEditEdges', 'canPersistGraphDraft');
+    expect(useAuthorizationStore.getState()).toMatchObject({
+      principalId: 'u-1',
+      principalType: 'user',
+    });
   });
 
   it('derives UI permissions from server-granted session scopes when explicit permissions are absent', async () => {
