@@ -24,6 +24,11 @@ const {
 const {
   createCurrentComponentFilesReadModelComponent,
 } = require('./planning-db/queries/current-component-files-query.cjs');
+const {
+  prepareReleaseStage,
+  readReleaseStage,
+  selectStageResponsibilities,
+} = require('./lib/feature-mechanization-release-stage.cjs');
 
 const repoRoot = path.resolve(__dirname, '..');
 const defaultScanRoot = path.join(repoRoot, 'docs', 'planning', 'proposals', 'mandatory');
@@ -763,23 +768,58 @@ async function readFeatureMechanizationManifestsFromDb(options = {}) {
   return normalizeDbFeatureMechanizationManifestRows(rows);
 }
 
+function implementationSourceHashes(reader, diff, rows) {
+  const knownSources = new Set(rows.map((row) => row.source_path));
+  const currentFiles = new Set(diff.currentFiles);
+  const hashes = new Map();
+  for (const file of diff.changedFiles) {
+    if (!currentFiles.has(file) || !file.endsWith('.md')) continue;
+    const content = reader.readSource(file);
+    if (knownSources.has(file) || hasManifestFence(file, content))
+      hashes.set(file, sha256HexUtf8(content));
+  }
+  return hashes;
+}
+
+function hasManifestFence(file, content) {
+  return isFeatureMechanizationSourcePath(file) && /```feature-mechanization\b/u.test(content);
+}
+
+async function checkStageContinuation(stage, hashes, rows, entries, client) {
+  const diff = stage.continuation.read();
+  const futureHashes = implementationSourceHashes(stage.continuation, diff, rows);
+  for (const file of hashes.keys())
+    futureHashes.set(file, sha256HexUtf8(stage.continuation.readSource(file)));
+  assertFeatureMechanizationAuthorityFresh(rows, futureHashes);
+
+  const implementation = validateFeatureImplementationManifests(entries, diff);
+  const reader = createCurrentComponentFilesReadModelComponent({ gitReader: stage.continuation });
+  const source = await reader.readCurrentComponentFiles(client);
+  const errors = [...implementation.errors, ...source.errors];
+  if (errors.length) throw new Error('Continuation failed: ' + errors.join('; '));
+
+  const checkpointFiles = new Set(stage.checkpoint.readCurrentFiles());
+  const historical = [];
+  for (const [file, hash] of hashes) {
+    if (futureHashes.get(file) === hash) continue;
+    if (!checkpointFiles.has(file) || sha256HexUtf8(stage.checkpoint.readSource(file)) !== hash)
+      throw new Error('Staged authority source differs from its reviewed checkpoint: ' + file);
+    historical.push(file);
+  }
+  return historical;
+}
+
 async function readImplementationEvidence(options = {}) {
-  const gitReader = options.gitReader || new FeatureMechanizationGitDiffReader(options);
+  if (options.releaseStage && options.requiredFeatureIds?.length)
+    throw new Error('Staged release evidence requires the complete feature scope.');
+  const reader = options.gitReader || new FeatureMechanizationGitDiffReader(options);
+  const stage = options.releaseStage && prepareReleaseStage(reader, options.releaseStage);
+  const gitReader = stage ? stage.candidate : reader;
   const diff = gitReader.read();
   return withPlanningDbClient({ ...options, readOnlySnapshot: true }, async (client) => {
     const rows = await readFeatureMechanizationManifestRowsFromDb({ client });
-    const knownSources = new Set(rows.map((row) => row.source_path));
-    const hashes = new Map();
-    for (const file of diff.changedFiles) {
-      if (!diff.currentFiles.includes(file) || !file.endsWith('.md')) continue;
-      const content = gitReader.readSource(file);
-      if (
-        knownSources.has(file) ||
-        (isFeatureMechanizationSourcePath(file) && /```feature-mechanization\b/u.test(content))
-      )
-        hashes.set(file, sha256HexUtf8(content));
-    }
-    assertFeatureMechanizationAuthorityFresh(rows, hashes);
+    const hashes = implementationSourceHashes(gitReader, diff, rows);
+    if (!stage) assertFeatureMechanizationAuthorityFresh(rows, hashes);
     const manifestEntries = normalizeDbFeatureMechanizationManifestRows(rows);
     const manifestValidation = validateFeatureMechanizationManifestEntries(manifestEntries, {
       requiredFeatureIds: options.requiredFeatureIds,
@@ -794,14 +834,19 @@ async function readImplementationEvidence(options = {}) {
     }
     if (manifestValidation.errors.length)
       return { diff, manifestEntries, manifestValidation, sourceErrors: [] };
+    const historicalSources = stage
+      ? await checkStageContinuation(stage, hashes, rows, manifestEntries, client)
+      : [];
+    const selection = stage && selectStageResponsibilities(stage.base, gitReader);
     const model = await createCurrentComponentFilesReadModelComponent({
       gitReader,
-    }).readCurrentComponentFiles(client);
+    }).readCurrentComponentFiles(client, { includeResponsibility: selection?.includes });
     return {
       diff,
       manifestEntries,
       manifestValidation,
       sourceErrors: model.errors,
+      releaseStage: stage && { ...stage.identity, historicalSources, deferred: selection.deferred },
     };
   });
 }
@@ -922,6 +967,7 @@ async function main() {
       evidence = await readImplementationEvidence({
         baseRef: args.baseRef,
         requiredFeatureIds: args.requiredFeatureIds,
+        releaseStage: readReleaseStage(),
       });
       manifestEntries = evidence.manifestEntries;
       result = evidence.manifestValidation;
@@ -970,6 +1016,11 @@ async function main() {
       return;
     }
 
+    if (evidence.releaseStage)
+      console.log(
+        '[docs:feature-mechanization] verified staged release ' +
+          JSON.stringify(evidence.releaseStage)
+      );
     console.log(`[docs:feature-mechanization] OK (${result.manifestCount} DB manifest(s))`);
     return;
   }

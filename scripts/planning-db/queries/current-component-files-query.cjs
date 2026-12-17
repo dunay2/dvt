@@ -131,14 +131,17 @@ function createCurrentComponentFilesReadModelComponent(deps = {}) {
     return projectOwnership(currentFiles, indexUnits(result.rows));
   }
 
-  async function readCurrentComponentFiles(client) {
+  async function readCurrentComponentFiles(client, options = {}) {
     const reader = deps.gitReader || new FeatureMechanizationGitDiffReader();
     const { files, units, tree } = await readCurrentComponentOwnership(client, reader);
     const authority = await readSourceResponsibilityAuthority(client);
     const { bindings: allBindings, validateReferences, descriptions } = bindingMetadata(authority);
     const paths = new Set(files.map((file) => file.path));
     const errors = [];
-    const byPath = indexBindings(authority, allBindings, paths, errors);
+    const included = options.includeResponsibility
+      ? allBindings.filter(options.includeResponsibility)
+      : allBindings;
+    const byPath = indexBindings(authority, included, paths, errors);
     if (typeof reader.readSources === 'function')
       reader.readSources([...byPath.keys()].filter((filePath) => paths.has(filePath)));
     for (const file of files) {
@@ -163,7 +166,7 @@ function createCurrentComponentFilesReadModelComponent(deps = {}) {
       files,
       units,
       errors,
-      bindings: allBindings,
+      bindings: included,
       tree,
     };
   }
