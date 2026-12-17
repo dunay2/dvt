@@ -10,7 +10,7 @@ const zoomIn = '.react-flow__controls-zoomin';
 const flowViewport = '.react-flow__viewport';
 
 /** Use the public zoom control until the model's column controls are available. */
-function leaveOverview(remaining = 10): void {
+export function leaveOverview(remaining = 10): void {
   cy.get(canvasViewport).then(($canvas) => {
     if (!$canvas.is('[data-overview]')) return;
 

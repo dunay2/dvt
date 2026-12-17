@@ -16,9 +16,9 @@
 }
 .strip .tabs [role='tab'] {
   font-family: var(--font-sans);
-  font-size: var(--text-xs);
+  font-size: var(--text-ui);
   font-weight: var(--font-weight-medium);
-  line-height: var(--text-xs--line-height);
+  line-height: var(--text-ui-line-height);
 }
 .tabs > :first-child {
   min-width: min(45%, 7.5rem);

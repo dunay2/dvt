@@ -8,6 +8,7 @@
 import { getE2eApiCalls } from '../../support/e2eApiStub';
 import { visitWorkbenchCanvas } from '../../support/relationalWorkbench/navigation';
 import { stubWorkbenchScenario } from '../../support/relationalWorkbench/scenario';
+import { resolvedToken } from '../../support/resolvedToken';
 
 describe('Withdrawn Transform inputs', () => {
   it('shows only country as Input/Output and retains the other fields as red non-draggable diagnostics', () => {
@@ -36,7 +37,11 @@ describe('Withdrawn Transform inputs', () => {
       .should('have.length', 2)
       .each(($field) => {
         cy.wrap($field).should('have.attr', 'draggable', 'false');
-        cy.wrap($field).find('span').last().should('have.css', 'color', 'rgb(239, 68, 68)');
+        const view = $field[0]!.ownerDocument.defaultView!;
+        cy.wrap($field)
+          .find('span')
+          .last()
+          .should('have.css', 'color', resolvedToken(view, 'color', '--status-danger'));
       });
     cy.get('@transform').find('[data-slot="canvas-node-execute"]').should('be.disabled');
     cy.screenshot('withdrawn-input-valid-output-and-red-references');
