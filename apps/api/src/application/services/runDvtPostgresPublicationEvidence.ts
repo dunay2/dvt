@@ -1,5 +1,5 @@
 import {
-  DvtPostgresPublicationEvidenceSchema,
+  readDvtPostgresPublicationEvidence,
   type CanonicalRunStatus,
   type DvtPostgresPublicationEvidence,
   type EventEnvelope,
@@ -14,11 +14,9 @@ export function deriveDvtPostgresPublicationEvidence(
   }
 
   for (let index = events.length - 1; index >= 0; index -= 1) {
-    const parsed = DvtPostgresPublicationEvidenceSchema.safeParse(
-      events[index]?.payload?.['resultEvidence']
-    );
-    if (parsed.success) {
-      return parsed.data;
+    const receipt = readDvtPostgresPublicationEvidence(events[index]?.payload?.['resultEvidence']);
+    if (receipt) {
+      return receipt;
     }
   }
 

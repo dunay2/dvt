@@ -93,6 +93,21 @@ function buildWorkload(): TableWorkload {
 }
 
 describe('DVT operational Run intent under the single V1 contract', () => {
+  it('binds the admitted SQL artifact to its own run scope only', () => {
+    const workload = buildWorkload();
+    const step = {
+      kind: contracts.KNOWN_STEP_KINDS.DVT_POSTGRES_OPERATIONAL_WORKLOAD,
+      stepTypeConfig: workload,
+    };
+    const resolve = contracts.resolveStepStartedPayload;
+    expect(resolve(step, workload.scope)).toEqual({
+      stepArtifactRef: workload.targetProjection.artifact,
+    });
+    expect(resolve(step, { ...workload.scope, projectId: 'other' })).toBeUndefined();
+    expect(resolve({ ...step, kind: 'DBT_MODEL' }, workload.scope)).toBeUndefined();
+    expect(resolve({ ...step, stepTypeConfig: {} }, workload.scope)).toBeUndefined();
+  });
+
   it('distinguishes a projection with zero physical Reads from omitted schema evidence', () => {
     const workload = buildWorkload();
     const { sourceSchemas, ...targetProjection } = workload.targetProjection;

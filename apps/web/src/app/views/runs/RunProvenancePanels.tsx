@@ -1,4 +1,5 @@
 /** Owned concern: present persisted authoring and step-artifact provenance. */
+import { deriveExecutionProvenance } from '../../services/runs/runExecutionProvenance';
 import { Badge } from '../../components/ui/badge';
 import { Card } from '../../components/ui/card';
 import type { RunWorkspaceViewModel } from '../../services/runs/runWorkspaceModel';
@@ -14,16 +15,6 @@ export function RunProvenancePanels({
     </>
   );
 }
-
-type ProvenanceArtifact = {
-  stepId: string;
-  emittedAt: string;
-  artifactKind: string;
-  storageUri: string;
-  sha256: string;
-  sizeBytes: number;
-  encoding?: string;
-};
 
 type AuthoringArtifact = {
   title: string;
@@ -44,55 +35,6 @@ function formatByteSize(sizeBytes: number): string {
   }
 
   return `${(sizeBytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === 'object';
-}
-
-function readArtifactFields(
-  value: unknown
-): Omit<ProvenanceArtifact, 'stepId' | 'emittedAt' | 'artifactKind'> | null {
-  if (!isRecord(value)) {
-    return null;
-  }
-
-  const storageUri = value.storageUri;
-  const sha256 = value.sha256;
-  const sizeBytes = value.sizeBytes;
-  const encoding = value.encoding;
-
-  if (typeof storageUri !== 'string') return null;
-  if (typeof sha256 !== 'string') return null;
-  if (typeof sizeBytes !== 'number') return null;
-  if (!Number.isFinite(sizeBytes)) return null;
-
-  return {
-    storageUri,
-    sha256,
-    sizeBytes,
-    ...(typeof encoding === 'string' ? { encoding } : {}),
-  };
-}
-
-function deriveExecutionProvenance(workspace: RunWorkspaceViewModel): ProvenanceArtifact[] {
-  const seen = new Set<string>();
-  const provenance: ProvenanceArtifact[] = [];
-
-  for (const event of workspace.timeline.events) {
-    const artifact = readStepArtifact(event);
-    if (artifact == null) continue;
-
-    const dedupeKey = `${artifact.stepId}|${artifact.storageUri}|${artifact.sha256}`;
-    if (seen.has(dedupeKey)) {
-      continue;
-    }
-    seen.add(dedupeKey);
-
-    provenance.push(artifact);
-  }
-
-  return provenance;
 }
 
 function deriveAuthoringArtifacts(
@@ -218,10 +160,18 @@ function RunPlanProvenance({ workspace }: Readonly<{ workspace: RunWorkspaceView
 
 function RunExecutionProvenance({ workspace }: Readonly<{ workspace: RunWorkspaceViewModel }>) {
   const { copy, language: locale } = useRunStatesCopy();
-  const executionProvenance = deriveExecutionProvenance(workspace);
+  const {
+    provenance: executionProvenance,
+    conflict,
+    missing,
+  } = deriveExecutionProvenance(workspace.runId, workspace.timeline.events);
   return (
     <Card data-slot="run-execution-provenance-card" className="border-slate-700 bg-slate-900 p-5">
       <h3 className="mb-3 text-sm font-semibold">{copy.provenanceTitle}</h3>
+      {conflict ? <p role="alert">{copy.provenanceConflict}</p> : null}
+      {!conflict && (missing || executionProvenance.length === 0) ? (
+        <p className="text-sm text-slate-400">{copy.noProvenanceEvidence}</p>
+      ) : null}
       {executionProvenance.length > 0 ? (
         <div className="space-y-3">
           {executionProvenance.map((artifact) => (
@@ -264,28 +214,7 @@ function RunExecutionProvenance({ workspace }: Readonly<{ workspace: RunWorkspac
             </div>
           ))}
         </div>
-      ) : (
-        <p className="text-sm text-slate-400">{copy.noProvenanceEvidence}</p>
-      )}
+      ) : null}
     </Card>
   );
-}
-
-function readStepArtifact(
-  event: RunWorkspaceViewModel['timeline']['events'][number]
-): ProvenanceArtifact | null {
-  if (event.eventType !== 'StepStarted') return null;
-  if (!event.stepId) return null;
-  if (!isRecord(event.payload)) return null;
-  const payload = event.payload.stepArtifactRef;
-  if (!isRecord(payload)) return null;
-  const fields = readArtifactFields(payload);
-  if (!fields) return null;
-  if (typeof payload.artifactKind !== 'string') return null;
-  return {
-    stepId: event.stepId,
-    emittedAt: event.emittedAt,
-    artifactKind: payload.artifactKind,
-    ...fields,
-  };
 }

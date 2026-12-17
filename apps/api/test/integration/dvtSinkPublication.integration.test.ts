@@ -84,7 +84,8 @@ suite('Explicit Sink PostgreSQL publication', () => {
       { order_id: '3', client_id: '30', client_client_id: '30', country: null },
     ]);
     expect(await capability.publish(request)).toMatchObject({
-      rowsWritten: 3,
+      rowsWritten: 0,
+      rowsInTarget: 3,
       publicationOutcome: 'verified-existing',
     });
     await expect(

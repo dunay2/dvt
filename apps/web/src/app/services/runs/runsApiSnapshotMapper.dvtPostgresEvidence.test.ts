@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import type { RunSnapshot } from '../../ports/runs';
 import { mapUnknownRecordToSnapshot } from './runsApiSnapshotMapper';
 
 const publication = {
@@ -52,6 +53,25 @@ describe('runsApiSnapshotMapper DVT PostgreSQL evidence', () => {
         publication,
       })?.publication
     ).toEqual(publication);
+  });
+
+  it('normalizes historical verification counts and rejects inconsistent new receipts', () => {
+    const verified = {
+      ...publication,
+      publication: { ...publication.publication, outcome: 'verified-existing' },
+    };
+    const read = (value: unknown): RunSnapshot['publication'] =>
+      mapUnknownRecordToSnapshot({
+        runId: 'run-1',
+        status: 'COMPLETED',
+        publication: value,
+      })?.publication;
+    expect(read(verified)).toMatchObject({ rowsWritten: 0, rowsInTarget: 3 });
+    expect(read({ ...verified, rowsInTarget: 3 })).toBeUndefined();
+    expect(read({ ...verified, rowsWritten: 0, rowsInTarget: 3 })).toMatchObject({
+      rowsWritten: 0,
+      rowsInTarget: 3,
+    });
   });
 
   it('omits malformed publication evidence', () => {
