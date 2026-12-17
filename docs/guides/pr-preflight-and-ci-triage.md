@@ -1,4 +1,4 @@
-﻿---
+---
 title: PR Preflight And CI Triage
 status: Active
 owner: Product / Architecture / Delivery / Docs
@@ -155,7 +155,7 @@ Unavailable DB or invalid comparison evidence blocks integration. This
 [single-team boundary](../planning/proposals/mandatory/governance-and-docs/feature-mechanization-db-first-read-model-plan-20260605.md#single-team-validation-boundary)
 is a local operator obligation, not a check independently enforced by GitHub.
 
-##### Promote an approved release in stages
+#### Promote an approved release in stages
 
 Record the authorized historical checkpoint and frozen continuation SHA on
 the release issue. The checkpoint must be in the continuation's history and
