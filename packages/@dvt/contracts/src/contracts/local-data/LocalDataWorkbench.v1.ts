@@ -1,4 +1,9 @@
-/** Public capture and bounded LOCAL preview DTOs. No connection secrets or physical locators. */
+/**
+ * Owned concern: Public capture and bounded LOCAL preview DTOs. No connection secrets or physical locators.
+ * @baseline ADR-0058: Capture through governed warehouse source references.
+ * @decision Bound preview requests and keep connection secrets and storage locators private.
+ * @version 1.0.0
+ */
 import { z } from 'zod';
 
 import { ConnectedSourceRefSchema } from '../source-import/ConnectedSourceRef.v1.js';

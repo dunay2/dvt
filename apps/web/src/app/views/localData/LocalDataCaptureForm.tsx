@@ -40,8 +40,8 @@ export function LocalDataCaptureForm({
   const connections = useWarehouseConnectionsQuery(warehouse);
   const [connectionId, selectConnection] = useState('');
   return (
-    <div className={styles.form}>
-      <label>
+    <>
+      <label className={styles.connection}>
         {copy.connection}
         <select
           className={styles.select}
@@ -64,7 +64,7 @@ export function LocalDataCaptureForm({
           {...{ copy, scope, busy, onCapture, connectionId }}
         />
       ) : null}
-    </div>
+    </>
   );
 }
 
@@ -97,7 +97,7 @@ function LocalDataTablePicker({
   return (
     <>
       <form
-        className={styles.paging}
+        className={styles.form}
         onSubmit={(event) => {
           event.preventDefault();
           setSubmitted(search.trim());

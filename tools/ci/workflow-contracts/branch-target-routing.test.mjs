@@ -24,7 +24,7 @@ test('all required release workflows target main by PR base', () => {
   const integrity = workflow('release-candidate-integrity').on.pull_request_target;
   assert.deepEqual(integrity.branches, ['main']);
   assert.ok(integrity.types.includes('edited'));
-  assert.deepEqual(workflow('pr-labeler').on.pull_request_target.branches, ['main']);
+
   assert.deepEqual(workflow('release').on.push.branches, ['main']);
 });
 

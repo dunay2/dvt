@@ -18,16 +18,24 @@ describe('Canonical relation inspection', () => {
     prepareFieldSelection(2);
     openJoinWorkbench();
     cy.get('[data-slot="canvas-node-workbench-tab-code"]').click();
-    cy.get('[data-slot="canvas-node-workbench-code-content"]').should(($section) => {
-      expect($section.find('p').text(), 'no technical document caption').not.to.match(
-        /Canonical Substrait document|Documento Substrait|SHA-256/
-      );
-    });
+    // Code opens derived SQL. Inspect the saved document independently of SQL generation.
     cy.get('[data-slot="canvas-node-workbench-code-content"]')
       .should('be.visible')
-      .find('[data-slot="canvas-open-semantic-editor"]')
-      .should('not.exist');
-    cy.get('[data-testid="monaco-code-viewer"]').should('be.visible');
+      .within(() => {
+        cy.get('[data-slot="dvt-transform-output-view-selector"]')
+          .should('have.value', 'postgres-sql')
+          .select('substrait');
+        cy.get('[data-testid="monaco-code-viewer"]')
+          .should('be.visible')
+          .find('.view-lines')
+          .should('contain.text', 'schemaVersion');
+        cy.root().should(($section) => {
+          expect($section.find('p').text(), 'no technical document caption').not.to.match(
+            /Canonical Substrait document|Documento Substrait|SHA-256/
+          );
+        });
+        cy.get('[data-slot="canvas-open-semantic-editor"]').should('not.exist');
+      });
     cy.get('[data-slot="canvas-node-workbench-close"]').click();
     openWorkbenchModel();
     let identities: unknown;
