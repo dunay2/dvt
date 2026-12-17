@@ -48,18 +48,21 @@ function showCustomerType(): void {
 }
 
 function assertColumnMenuStaysOpenAndReopens(): void {
-  modelCard()
-    .find('[data-slot="graph-node-column-piece"][data-column-name="customer"]')
-    .rightclick(20, 10);
-  cy.get('[data-slot="graph-node-column-function-menu"]').should('be.visible');
-  cy.wait(1500);
-  cy.get('[data-slot="graph-node-column-function-menu"]').should('be.visible');
-  cy.get('body').type('{esc}');
-  cy.get('[data-slot="graph-node-column-function-menu"]').should('not.exist');
-  modelCard()
-    .find('[data-slot="graph-node-column-piece"][data-column-name="customer"]')
-    .rightclick(20, 10);
-  cy.get('[data-slot="graph-node-column-function-menu"]').should('be.visible');
+  const menu = '[data-slot="graph-node-column-function-menu"]';
+  for (const gesture of ['open', 'reopen']) {
+    modelCard()
+      .find('[data-slot="graph-node-column-piece"][data-column-name="customer"]')
+      .rightclick(20, 10);
+    cy.get(menu).should('be.visible');
+    if (gesture === 'open') {
+      cy.wait(1500);
+      cy.get(menu).should('be.visible');
+    }
+    // Let the modal release the document before the next gesture or full navigation.
+    cy.get('body').type('{esc}');
+    cy.get(menu).should('not.exist');
+    cy.get('body').should('not.have.css', 'pointer-events', 'none');
+  }
 }
 
 describe('Canvas Model output toggle lifecycle', () => {

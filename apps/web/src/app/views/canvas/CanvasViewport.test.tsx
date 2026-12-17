@@ -10,6 +10,7 @@ vi.mock(
   () => import('./canvasViewportNodeTypeRegistryTestAdapter')
 );
 
+import { useCanvasInteractionStore } from '../../stores/canvasInteractionStore';
 import { buildTestNodeKind } from './canvasKindRegistration.testSupport';
 import type { CanvasProjectElementsInput } from './explorer/CanvasExplorer.types';
 import { deriveCanvasPaletteTokens, normalizeCanvasPaletteId } from './canvasPalette';
@@ -193,7 +194,7 @@ describe('CanvasViewport', () => {
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Orders' }).draggable).toBe(true);
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Revenue' }).draggable).toBe(true);
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'New' })));
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Canvas' }).disabled).toBe(true);
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Flow' }).disabled).toBe(true);
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Model' }).disabled).toBe(true);
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'SQL' }).disabled).toBe(false);
   });
@@ -277,6 +278,142 @@ describe('CanvasViewport', () => {
     }
   );
 
+  it('focuses impact on the original source when a model input is expanded', async () => {
+    const onImpactFocusNodeChange = vi.fn();
+    await renderViewport({ onImpactFocusNodeChange });
+    const card = document.createElement('div');
+    card.className = 'react-flow__node';
+    card.dataset.id = 'model';
+    const input = document.createElement('li');
+    input.dataset.inputId = 'model/lines';
+    input.dataset.sourceId = 'lines';
+    const toggle = document.createElement('button');
+    input.append(toggle);
+    card.append(input);
+    container.querySelector('[data-slot=canvas-viewport-context-surface]')!.append(card);
+    await act(async () => {
+      toggle.focus();
+    });
+    expect(onImpactFocusNodeChange).toHaveBeenLastCalledWith('lines');
+  });
+
+  it('shows Flow and a labelled compact toggle before any output is available', async () => {
+    await renderViewport({
+      sourceCatalogueCanvasId: 'control',
+      nodesWithImpact: [
+        {
+          id: 'source',
+          position: { x: 0, y: 0 },
+          data: { name: 'Orders', flowConsumers: new Set(['model']) },
+        },
+        { id: 'model', position: { x: 500, y: 0 }, data: { name: 'Sales' } },
+      ],
+      edges: [{ id: 'dependency', source: 'source', target: 'model' }],
+      viewport: { x: 12, y: 10, zoom: 1 },
+    });
+    expect(screen.getByText('Flow')).toBeTruthy();
+    const toggle = screen.getByRole('button', { name: 'Compact cards' });
+    expect(toggle.textContent).toContain('Compact cards');
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
+    xyflowState.setViewport.mockClear();
+    act(() => {
+      fireEvent.click(toggle);
+    });
+    expect(toggle.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByTestId('canvas-viewport').dataset.overview).toBe('true');
+    expect(xyflowState.lastReactFlowProps?.nodes).toMatchObject([
+      { id: 'source', hidden: true },
+      {
+        id: 'model',
+        data: { groupedSources: [{ modelId: 'model', sourceId: 'source', label: 'Orders' }] },
+      },
+    ]);
+    expect(xyflowState.lastReactFlowProps?.edges).toMatchObject([
+      { id: 'dependency', hidden: true },
+    ]);
+    expect(xyflowState.setViewport).not.toHaveBeenCalled();
+    act(() => {
+      fireEvent.click(toggle);
+    });
+    expect(screen.getByTestId('canvas-viewport').hasAttribute('data-overview')).toBe(false);
+    expect(xyflowState.lastReactFlowProps?.edges).toEqual([
+      { id: 'dependency', source: 'source', target: 'model' },
+    ]);
+  });
+
+  it('restores a file source above 70% and allows folding it again from the Model', async () => {
+    const source = {
+      id: 'src',
+      position: { x: 0, y: 0 },
+      data: { name: 'Items', flowConsumers: new Set(['sales']), compactedIntoModel: 'sales' },
+    };
+    const model = {
+      id: 'sales',
+      position: { x: 400, y: 0 },
+      data: { name: 'Sales', canCompactSources: true, inputResources: { resources: [] } },
+    };
+    const edges = [{ id: 'src-sales', source: 'src', target: 'sales' }];
+    await renderViewport({
+      sourceCatalogueCanvasId: 'files',
+      nodesWithImpact: [source, model],
+      edges,
+      viewport: { x: 0, y: 0, zoom: 1 },
+    });
+    const toggle = screen.getByRole('button', { name: 'Compact cards' });
+    const folded = [{ ...edges[0], hidden: true }];
+    expect(xyflowState.lastReactFlowProps?.edges).toEqual(folded);
+    act(() => {
+      fireEvent.click(toggle);
+    });
+    act(() => {
+      fireEvent.click(toggle);
+    });
+    expect(xyflowState.lastReactFlowProps?.edges).toEqual(edges);
+    const cards = xyflowState.lastReactFlowProps?.nodes as {
+      data: { inputResources: { compaction: { active: boolean; toggle: () => void } } };
+    }[];
+    const control = cards[1]!.data.inputResources.compaction;
+    expect(control.active).toBe(false);
+    act(() => control.toggle());
+    expect(xyflowState.lastReactFlowProps?.edges).toEqual(folded);
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('offers plan review from the output selector before a result has been selected', async () => {
+    const initial = useCanvasInteractionStore.getState().executionSelectionIntent;
+    await renderViewport({
+      canSelectNodes: true,
+      nodesWithImpact: [{ id: 'two', data: {}, position: { x: 0, y: 0 } }],
+      previewReadiness: {
+        rail: 'ObservePlanRunReadiness',
+        status: 'blocked',
+        blockers: ['plan_integrity'],
+        summary: 'Choose an output',
+        diagnostic: {
+          blocker: 'plan_integrity',
+          message: 'Choose an output',
+          outputCandidates: [
+            { id: 'one', name: 'Orders' },
+            { id: 'two', name: 'Items' },
+          ],
+        },
+      },
+    });
+    const picker = screen.getByRole('combobox', { name: 'Choose an output to view its plan' });
+    expect(picker.querySelector('option:disabled')?.textContent).toContain('View plan');
+    expect(useCanvasInteractionStore.getState().executionSelectionIntent).toEqual(initial);
+    try {
+      act(() => {
+        fireEvent.change(picker, { target: { value: 'two' } });
+      });
+      expect(useCanvasInteractionStore.getState().executionSelectionIntent.nodeIds).toEqual([
+        'two',
+      ]);
+    } finally {
+      useCanvasInteractionStore.setState({ executionSelectionIntent: initial });
+    }
+  });
+
   it('does not render fixed panel restore controls when side panels are hidden', async () => {
     await renderViewport();
 
@@ -314,6 +451,7 @@ describe('CanvasViewport', () => {
 
     expect(Array.from(viewport!.querySelectorAll('button'), (button) => button.ariaLabel)).toEqual([
       canvasViewCopy.canvasGraphFilterLabel,
+      canvasViewCopy.canvasCompactCards,
     ]);
     expect(viewportDataset?.canvasPalette).toBe(normalizedCanvasPalette);
     expect(viewportStyle.getPropertyValue('--canvas-surface')).toBe(expectedPaletteTokens.surface);
@@ -335,8 +473,8 @@ describe('CanvasViewport', () => {
       snapToGrid: false,
       snapGrid: [32, 32],
       ariaLabelConfig: {
-        'controls.ariaLabel': 'Canvas controls',
-        'minimap.ariaLabel': 'Canvas minimap',
+        'controls.ariaLabel': 'Flow controls',
+        'minimap.ariaLabel': 'Flow minimap',
       },
     });
     expect(xyflowState.controlsFitViewOptions).toEqual({ padding: 0.32, maxZoom: 0.82 });
@@ -416,6 +554,26 @@ describe('CanvasViewport', () => {
     );
   });
 
+  it('frames compact groups once, without waiting for hidden origins to be measured', async () => {
+    const source = { id: 'origin', position: { x: 0, y: 0 }, data: {}, hidden: true };
+    const model = {
+      id: 'model',
+      position: { x: 400, y: 0 },
+      data: {},
+      measured: { width: 320, height: 90 },
+    };
+    const props = { sourceCatalogueCanvasId: 'folded' };
+    await renderViewport({ ...props, nodesWithImpact: [source] });
+    expect(xyflowState.fitView).not.toHaveBeenCalled();
+    await renderViewport({ ...props, nodesWithImpact: [source, model] });
+    expect(xyflowState.fitView).toHaveBeenCalledExactlyOnceWith({ padding: 0.32, maxZoom: 0.82 });
+    await renderViewport({
+      ...props,
+      nodesWithImpact: [{ ...source, hidden: false, measured: model.measured }, model],
+    });
+    expect(xyflowState.fitView).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps the graph surface mounted and fits only the newly opened document', async () => {
     await renderViewport({ sourceCatalogueCanvasId: 'orders' });
     const surface = screen.getByTestId('canvas-viewport');
@@ -437,6 +595,84 @@ describe('CanvasViewport', () => {
     });
     expect(xyflowState.fitView).toHaveBeenCalledTimes(1);
     expect(xyflowState.setViewport).toHaveBeenCalledWith({ x: 8, y: 9, zoom: 1 }, { duration: 0 });
+  });
+
+  it.each(['onZoomIn', 'onZoomOut', 'onFitView'] as const)(
+    'remembers %s once and ignores later search moves',
+    async (control) => {
+      const viewport = { x: -240, y: 88, zoom: 1.28 };
+      const onViewportChange = vi.fn();
+      const props = { sourceCatalogueCanvasId: 'sales', onViewportChange };
+      await renderViewport(props);
+      const end = xyflowState.lastReactFlowProps?.onMoveEnd as (
+        event: null,
+        value: typeof viewport
+      ) => void;
+      xyflowState.controls[control]?.();
+      end(null, viewport);
+      end(null, { x: 10, y: 15, zoom: 1 });
+      expect(onViewportChange).toHaveBeenCalledExactlyOnceWith(viewport);
+      await renderViewport({ ...props, viewport });
+      xyflowState.setViewport.mockClear();
+      await renderViewport({ ...props, viewport });
+      expect(xyflowState.setViewport).not.toHaveBeenCalled();
+    }
+  );
+
+  it('observes the whole dock for automatic framing while Properties shares its width', async () => {
+    const observe = watchResizeTargets();
+    try {
+      await renderViewport({
+        sourceCatalogueCanvasId: 'orders',
+        wrapInspector: (surface) => (
+          <div data-testid="dock" data-canvas-inspector-dock="">
+            {surface}
+          </div>
+        ),
+        nodesWithImpact: [
+          { id: 'a', position: { x: 10, y: 20 }, data: {}, measured: { width: 320, height: 140 } },
+        ],
+      });
+      expect(observe).toHaveBeenCalledWith(screen.getByTestId('dock'));
+      expect(observe).not.toHaveBeenCalledWith(screen.getByTestId('canvas-viewport'));
+      expect(xyflowState.fitView).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  function watchResizeTargets(): ReturnType<typeof vi.fn> {
+    const observe = vi.fn();
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe = observe;
+        disconnect = vi.fn();
+      }
+    );
+    return observe;
+  }
+
+  it('does not register resize auto-fit for a deliberately clipped document', async () => {
+    const observe = watchResizeTargets();
+    try {
+      await renderViewport({
+        sourceCatalogueCanvasId: 'orders',
+        viewport: { x: -480, y: 0, zoom: 1.28 },
+        nodesWithImpact: [
+          {
+            id: 'clipped',
+            data: {},
+            position: { x: 0, y: 0 },
+            measured: { width: 320, height: 140 },
+          },
+        ],
+      });
+      expect(observe).not.toHaveBeenCalledWith(screen.getByTestId('canvas-viewport'));
+      expect(xyflowState.fitView).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('restores a persisted viewport instead of forcing fitView', async () => {
@@ -557,6 +793,39 @@ describe('CanvasViewport', () => {
       snapToGrid: true,
       nodesDraggable: true,
     });
+  });
+
+  it('targets the visible reflowed model instead of the hidden source underneath it', async () => {
+    const resolve = vi.fn(() => ['inner_join']);
+    const source = {
+      id: 'drag',
+      position: { x: 600, y: 0 },
+      measured: { width: 100, height: 72 },
+      data: {},
+    };
+    const target = {
+      ...source,
+      id: 'target',
+      position: { x: 0, y: 140 },
+      data: { groupedSources: [], resolveAlgebraicCompositionOperations: resolve },
+    };
+    const above = {
+      ...source,
+      id: 'above',
+      position: { x: 0, y: 0 },
+      measured: { width: 320, height: 248 },
+    };
+    const hidden = { ...source, id: 'hidden', position: { x: 0, y: 272 }, hidden: true };
+    await renderViewport({ nodesWithImpact: [source, above, hidden, target] });
+    const rendered = xyflowState.lastReactFlowProps
+      ?.nodes as CanvasViewportProps['nodesWithImpact'];
+    expect(rendered[3]?.position.y).toBe(272);
+    const drag = xyflowState.lastReactFlowProps?.onNodeDrag as ReactFlowNodeDragCallback;
+    const moved = { ...source, position: { x: 0, y: 272 } };
+    act(() => {
+      drag({}, moved, [moved]);
+    });
+    expect(resolve).toHaveBeenCalledWith({ sourceNodeId: 'drag', targetNodeId: 'target' });
   });
 
   it('keeps algebraic drag completion on the existing command path exactly once', async () => {

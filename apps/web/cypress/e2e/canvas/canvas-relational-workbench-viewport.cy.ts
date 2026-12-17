@@ -637,6 +637,8 @@ describe('Workbench viewport', () => {
       setWorkbenchInputsOpen(true);
       cy.get(modelSearch).type('customers');
       resizeExplorer(model, 'RIGHT', 32);
+      // Fit tracks the available width. A manual zoom must survive the next resize.
+      verifyWheelZoom(modelViewport);
       assertCollapsedModelRailKeepsCamera();
       cy.get(canvasEntry).focus();
       cy.press(Cypress.Keyboard.Keys.ENTER);

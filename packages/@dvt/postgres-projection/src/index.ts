@@ -3,7 +3,7 @@ export {
   dvtSubstraitExpressionReader,
 } from './substraitExpressionReader.js';
 export { compileModelSqlSource } from './sqlSource/compile.js';
-export { normalizePostgresModelCtes } from './sqlSource/cteScope.js';
+export { inspectPostgresModelCtes } from './sqlSource/cteScope.js';
 export {
   ModelSqlSourceError,
   type ModelSqlSourceContext,
@@ -221,3 +221,8 @@ export {
 } from './relationalSql/project.js';
 export { projectSubstraitProducerGraph } from './relationalSql/producerGraph.js';
 export { inspectPostgresFieldType } from './postgresFieldPresentation.js';
+
+export {
+  inspectPostgresInstanceSource,
+  resolvePostgresWorkspaceNodeInstances,
+} from './postgresInstanceSource.js';

@@ -77,6 +77,9 @@
   width: 100%;
   text-overflow: ellipsis;
 }
+.select[data-slot='dbt-references'] {
+  inline-size: 8ch;
+}
 .limit {
   width: 4.5rem;
 }

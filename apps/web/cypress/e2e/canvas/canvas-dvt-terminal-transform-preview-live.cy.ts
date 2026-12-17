@@ -2,11 +2,16 @@
  * Owned concern: prove one protected terminal DVT Transform from persisted
  * Canvas revision through PreviewPlan, StartRun, Temporal and PostgreSQL.
  * @baseline ADR-0044: Structural rejection causes are stable; Web owns translated copy.
- * @decision Verify V1 responses and retain this spec's exclusive data-action and recovery proofs.
+ * @decision Preview acknowledged destinations and verify completion in the Run header.
  * @consequence Unsupported output dispositions cannot expose Run or create an execution.
- * @version 1.0.0
+ * @version 1.0.1
  */
-import { DVT_REJECTIONS, KNOWN_STEP_KINDS } from '@dvt/contracts';
+import {
+  DVT_REJECTIONS,
+  KNOWN_STEP_KINDS,
+  DvtPostgresPublicationEvidenceSchema,
+  type WorkspaceGraphAuthoringDraft,
+} from '@dvt/contracts';
 import type { Interception, CyHttpMessages } from 'cypress/types/net-stubbing';
 
 import { APPLICATION_LANGUAGE_STORAGE_KEY } from '../../../src/app/stores/applicationLanguageStore';
@@ -19,6 +24,7 @@ import { resetE2eApiStubs } from '../../support/e2eApiStub';
 import { seedLiveSelectedClosureDraft } from '../../support/liveCanvasDraftAuthoring';
 import {
   hasLiveProtectedRuntimeEnv,
+  readLiveGraphDraft,
   readLiveRunEvents,
   readLiveRunSnapshot,
   visitWithLiveWorkspaceSession,
@@ -72,9 +78,10 @@ function assertRetainedDvtRunEvidence({
   cy.wait('@reloadedDvtRunSnapshot', { timeout: 30_000 })
     .its('response.statusCode')
     .should('equal', 200);
-  cy.get('[data-slot="run-itinerary-card"]', { timeout: 30_000 })
+  cy.get('[data-slot="run-detail-status"]', { timeout: 30_000 })
     .should('be.visible')
-    .and('contain.text', 'completed');
+    .and('have.text', 'completed');
+  cy.get('[data-slot="run-itinerary-card"]').should('be.visible');
   cy.get('[data-slot="run-result-tab"]').click();
   cy.get('[data-slot="run-dvt-publication-plan-sha"]').should(($value) => {
     expect($value.text()).to.equal(previewSha);
@@ -97,13 +104,7 @@ type RunEventResponse = {
     LiveRunEventIdentity & {
       readonly eventType?: string;
       readonly payload?: {
-        readonly resultEvidence?: {
-          readonly evidenceType?: string;
-          readonly plan?: { readonly sha256?: string };
-          readonly target?: { readonly schema?: string; readonly relation?: string };
-          readonly publication?: { readonly token?: string; readonly outcome?: string };
-          readonly rowsWritten?: number;
-        };
+        readonly resultEvidence?: unknown;
       };
     }
   >;
@@ -165,39 +166,45 @@ function assertAcceptedTerminalPreview(
   });
 }
 
-function correctRejectedModelMaterialization(): void {
-  cy.get('[data-testid="plan-preview-modal"]').contains('button', 'Review materialization').click();
-  cy.focused().should('have.attr', 'name', 'dvt-transform-materialization');
+function saveTerminalMaterialization(materialized: 'view' | 'table'): void {
   cy.get('[data-model-id="dvt-transform-1"] select[name="dvt-transform-materialization"]')
-    .should('have.value', 'view')
-    .select('table');
+    .should('have.value', materialized === 'view' ? 'table' : 'view')
+    .select(materialized);
   cy.contains('[data-slot="canvas-node-workbench-panel"] button', 'Apply').click();
   cy.get('[data-slot="canvas-node-workbench-close"]').click();
+  // Preview opens Properties instead of planning until the saved destination is reconciled.
+  cy.get('.react-flow__node[data-id="dvt-transform-1"]')
+    .find('[data-slot="graph-node-materialization"]')
+    .should('have.text', materialized);
+  cy.get('[data-slot="pending-destination"]').should('not.exist');
+  readLiveGraphDraft().then(({ status, body }) => {
+    expect(status).to.equal(200);
+    const { draft } = (body as { record: { draft: WorkspaceGraphAuthoringDraft } }).record;
+    const model = draft.nodes.find((node) => node.id === 'dvt-transform-1');
+    expect(model?.metadata?.config).to.include({ materialized });
+  });
 }
 
 function assertPublicationStepEvidence(
-  evidence: NonNullable<
-    NonNullable<RunEventResponse['items']>[number]['payload']
-  >['resultEvidence'],
+  evidence: unknown,
   context: { previewSha: string; targetSchema: string; targetRelation: string }
 ): string {
   const { previewSha, targetSchema, targetRelation } = context;
   expect(evidence, 'completed step publication evidence').not.to.equal(undefined);
-  const publication = evidence!;
+  const publication = DvtPostgresPublicationEvidenceSchema.parse(evidence);
   expect(publication.evidenceType).to.equal('dvt-postgres-publication');
-  expect(publication.plan?.sha256).to.equal(previewSha);
+  expect(publication.plan.sha256).to.equal(previewSha);
   expect(publication.target).to.deep.include({
     schema: targetSchema,
     relation: targetRelation,
   });
-  const publicationToken = publication.publication?.token ?? '';
+  const publicationToken = publication.publication.token;
   expect(publicationToken).to.match(/^[a-f0-9]{64}$/);
-  expect(publication.publication?.outcome).to.be.oneOf([
-    'created',
-    'replaced',
-    'verified-existing',
-  ]);
-  expect(publication.rowsWritten).to.equal(3);
+  expect(publication.publication.outcome).to.be.oneOf(['created', 'replaced', 'verified-existing']);
+  expect(publication.rowsInTarget).to.equal(3);
+  expect(publication.rowsWritten).to.equal(
+    publication.publication.outcome === 'verified-existing' ? 0 : 3
+  );
   return publicationToken;
 }
 
@@ -215,9 +222,10 @@ function assertDvtPublicationEvidence(
         completedStep?.payload?.resultEvidence,
         context
       );
-      cy.get('[data-slot="run-itinerary-card"]', { timeout: 30_000 })
+      cy.get('[data-slot="run-detail-status"]', { timeout: 30_000 })
         .should('be.visible')
-        .and('contain.text', 'completed');
+        .and('have.text', 'completed');
+      cy.get('[data-slot="run-itinerary-card"]').should('be.visible');
       assertAuthoritativeLiveRunTimeline((response.body as RunEventResponse).items ?? []);
       return cy.wrap(publicationToken);
     });
@@ -422,9 +430,7 @@ describe('DVT terminal Transform Preview and Run live', () => {
       .should('be.visible')
       .click();
     cy.get('[data-slot="canvas-node-workbench-overlay"]', { timeout: 20_000 }).should('be.visible');
-    cy.get('select[name="dvt-transform-materialization"]').select('view');
-    cy.contains('[data-slot="canvas-node-workbench-panel"] button', /^(Apply|Aplicar)$/).click();
-    cy.get('[data-slot="canvas-node-workbench-close"]').click();
+    saveTerminalMaterialization('view');
 
     selectCanvasClosure(['dvt-transform-1']);
     clickPreviewExecutionPlan();
@@ -447,7 +453,11 @@ describe('DVT terminal Transform Preview and Run live', () => {
       });
     cy.get('[data-slot="plan-preview-start-run"]').should('not.exist');
     cy.get('[data-slot="shell-run-command"]').should('be.disabled');
-    correctRejectedModelMaterialization();
+    cy.get('[data-testid="plan-preview-modal"]')
+      .contains('button', 'Review materialization')
+      .click();
+    cy.focused().should('have.attr', 'name', 'dvt-transform-materialization');
+    saveTerminalMaterialization('table');
     clickPreviewExecutionPlan();
     assertAcceptedTerminalPreview('@unsupportedDispositionPreview');
     cy.then(() => {

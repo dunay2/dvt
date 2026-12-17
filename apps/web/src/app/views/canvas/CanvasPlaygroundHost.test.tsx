@@ -60,13 +60,13 @@ describe('CanvasPlaygroundHost', () => {
   it('presents the shared Canvas entrypoint inside the active workspace context', () => {
     const { container, root } = renderHost();
 
-    expect(container.textContent).toContain('Canvas');
+    expect(container.textContent).toContain('Flow');
     expect(container.textContent).not.toContain('Active workspace');
     expect(container.textContent).not.toContain('tenant-a / project-orders / dev');
     expect(container.textContent).not.toContain('Adapter: temporal');
     expect(container.textContent).not.toContain('Choose a canvas template');
     expect(container.querySelectorAll('button')).toHaveLength(1);
-    expect(container.querySelector('button')?.textContent).toBe('Start canvas');
+    expect(container.querySelector('button')?.textContent).toBe('Start Flow');
     expect(container.textContent).not.toContain('dbt canvas');
     expect(container.textContent).not.toContain('governed canvas kind');
 
@@ -78,7 +78,7 @@ describe('CanvasPlaygroundHost', () => {
   it('dispatches the shared Canvas through the host-owned create command', async () => {
     const { container, onCreateCanvasDocument, root } = renderHost();
     const transformationButton = Array.from(container.querySelectorAll('button')).find((button) =>
-      button.textContent?.includes('Start canvas')
+      button.textContent?.includes('Start Flow')
     );
 
     expect(transformationButton).not.toBeUndefined();
@@ -90,7 +90,7 @@ describe('CanvasPlaygroundHost', () => {
     expect(onCreateCanvasDocument).toHaveBeenCalledTimes(1);
     expect(onCreateCanvasDocument).toHaveBeenCalledWith({
       kind: 'transformation',
-      title: 'Canvas',
+      title: 'Flow',
     });
 
     act(() => {

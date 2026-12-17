@@ -1,7 +1,7 @@
 /** Proves unsupported canonical selectors remain intact and cannot become an executable fallback. */
 import type { DvtSubstraitSemanticDocumentV1 } from '@dvt/contracts';
 
-import { getVisibleCanvasNode } from '../../support/canvasExecutionSelection';
+import { getVisibleCanvasNode, revealCanvasSourceCard } from '../../support/canvasNodeInteraction';
 import { resetE2eApiStubs } from '../../support/e2eApiStub';
 import { seedLiveSelectedClosureDraft } from '../../support/liveCanvasDraftAuthoring';
 import { hasLiveProtectedRuntimeEnv, readLiveRunIds } from '../../support/liveProtectedRuntime';
@@ -70,7 +70,15 @@ describe('Unsupported semantic selector on the protected runtime', () => {
       expect(saved).to.deep.equal(document);
     });
     cy.get('[data-slot="canvas-model-tab-close"]').click();
-    getVisibleCanvasNode('source-orders').click();
+    revealCanvasSourceCard('source-orders');
+    getVisibleCanvasNode('source-orders')
+      .find('[data-slot="canvas-node-shell"]')
+      .focus()
+      .should('be.focused')
+      .find('[data-slot="graph-node-card-title"], [data-slot="graph-node-source-identity-trigger"]')
+      .should('be.visible')
+      .click();
+    getVisibleCanvasNode('source-orders').should('have.class', 'selected');
     cy.get('[data-testid="canvas-viewport"]').should('be.visible');
     cy.then(() => {
       expect(starts).to.equal(0);

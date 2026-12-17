@@ -55,6 +55,8 @@ flowchart LR
    its unique common ancestor with `HEAD`. Missing or ambiguous ancestry fails
    validation. Hosted validation still requires the exact target revision as an
    ancestor of the proposed merge. A lint warning blocks integration.
+   The pre-commit hook caps lint-staged task arguments at 4,096 characters
+   to leave room for the Windows command wrapper on large commits.
 3. Open the PR with `gh pr create --base develop`, supplying its validated title
    and body. GitHub evaluates the candidate merge in one required job,
    `Develop readiness`. Superseded runs for that PR are cancelled. Resolve

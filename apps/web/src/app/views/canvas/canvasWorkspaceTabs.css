@@ -23,6 +23,7 @@
 
 .canvas-workspace-model-tabs .workspace-navigation-tab[role='tab'] {
   height: var(--shell-control-height);
+  min-width: 6rem;
 }
 
 .canvas-workspace-model-tabs .workspace-navigation-tab[data-closable] {
@@ -39,6 +40,8 @@
   }
 
   .canvas-workspace-model-tabs .workspace-navigation-tab[role='tab'] {
+    min-width: 3.75rem;
+    max-width: clamp(5rem, 16cqi, 6.5rem);
     padding-inline-start: var(--spacing);
     gap: var(--spacing);
   }

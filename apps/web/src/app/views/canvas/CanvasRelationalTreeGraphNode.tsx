@@ -98,6 +98,7 @@ function RelationalCardDetails({
   semanticGraph,
   stagedOperation,
   onToggleDetail,
+  onExpand,
   compactGroup,
   onToggleCompactJoin,
   onSelectGroupMember,
@@ -114,6 +115,7 @@ function RelationalCardDetails({
           expanded={expanded}
           stagedOperation={stagedOperation}
           onToggle={onToggleDetail}
+          onEditSort={onExpand}
         />
       )}
       {canToggle && (

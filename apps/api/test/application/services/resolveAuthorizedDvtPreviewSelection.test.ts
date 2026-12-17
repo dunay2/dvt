@@ -101,6 +101,7 @@ function dependencies(): {
   readonly executeWithAuthorizedDraft: Mock;
   readonly publish: Mock<ReturnType<typeof publicationHarness>['publisher']['publish']>;
   readonly project: Mock;
+  readonly failed: Mock;
   readonly service: ResolveAuthorizedDvtPreviewSelectionService;
 } {
   const executeWithAuthorizedDraft = vi.fn(async () => ({
@@ -120,11 +121,14 @@ function dependencies(): {
   );
   const project = vi.fn((): DvtOperationalWorkloadProjectionResult => ({ ok: true, graphSource }));
 
+  const failed = vi.fn();
   return {
+    failed,
     executeWithAuthorizedDraft,
     publish,
     project,
     service: new ResolveAuthorizedDvtPreviewSelectionService({
+      onProjectionFailure: failed,
       graphDraftResolver: { executeWithAuthorizedDraft } as never,
       targetProjectionPublisher: { publish } as never,
       workloadProjector: { project } as never,
@@ -249,6 +253,10 @@ describe('ResolveAuthorizedDvtPreviewSelectionService', () => {
     ).resolves.toEqual({
       ok: false,
       rejection: DVT_REJECTIONS.previewTargetProjectionFailed,
+    });
+    expect(deps.failed).toHaveBeenCalledExactlyOnceWith({
+      requestId: 'req-1',
+      phase: 'target-projection',
     });
     expect(deps.project).not.toHaveBeenCalled();
   });

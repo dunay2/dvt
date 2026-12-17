@@ -1,8 +1,18 @@
 /** Reuse sidecar identity/aliases for the applied scalar tree and its field ordinals. */
-import type { SubstraitDocument } from '@dvt/substrait-analysis';
+import type {
+  IndexedRelation,
+  SubstraitDocument,
+  SubstraitRelationIndex,
+} from '@dvt/substrait-analysis';
 import type { Rel } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
 import { createCanvasFieldAliasLabels } from './canvasFieldAliasLabels';
 import { relationAnchor } from './canvasRelationalTraversal';
+
+function readNames(relation: Rel, alias?: string): readonly string[] {
+  if (relation.relType.case !== 'read') return [];
+  const names = relation.relType.value.baseSchema?.names ?? [];
+  return alias ? names.map((name) => `${alias}.${name}`) : names;
+}
 
 export function createCanvasSemanticFieldNames(document: SubstraitDocument) {
   const relations = new Map(
@@ -29,9 +39,47 @@ export function createCanvasSemanticFieldNames(document: SubstraitDocument) {
     const anchor = relationAnchor(relation) ?? -1;
     const entry = names.get(anchor);
     if (entry != null) return qualified ? entry.qualified : entry.plain;
-    const physicalNames =
-      relation.relType.case === 'read' ? (relation.relType.value.baseSchema?.names ?? []) : [];
-    const alias = aliases.get(anchor);
-    return qualified && alias ? physicalNames.map((name) => `${alias}.${name}`) : physicalNames;
+    return readNames(relation, qualified ? aliases.get(anchor) : undefined);
   };
+}
+
+/** A shared definition has one origin but distinct uses. Follow the immediate JOIN ports. */
+function predicateQualifiers(input: IndexedRelation, index: SubstraitRelationIndex) {
+  const aliases = new Map<string, string>();
+  if (input.inputs.length !== 2) return aliases;
+  const [left, right] = input.inputs.map((id) => index.relations.get(id)!.binding);
+  if (!left || !right) return aliases;
+  const distinct = left.displayName !== right.displayName;
+  aliases.set(left.relationId, distinct && left.displayName ? left.displayName : 'L');
+  aliases.set(right.relationId, distinct && right.displayName ? right.displayName : 'R');
+  return aliases;
+}
+
+function repeatedNames(fields: IndexedRelation['fields']) {
+  const seen = new Set<string>();
+  const repeated = new Set<string>();
+  for (const { displayName } of fields) {
+    if (displayName == null) continue;
+    if (seen.has(displayName)) repeated.add(displayName);
+    seen.add(displayName);
+  }
+  return repeated;
+}
+
+export function predicateInputNames(
+  input: IndexedRelation,
+  index: SubstraitRelationIndex
+): string[] {
+  const fields = input.fields.filter((field) => field.parentFieldId == null);
+  const repeated = repeatedNames(fields);
+  const qualifiers = predicateQualifiers(input, index);
+  const names: string[] = [];
+  for (const field of fields) {
+    const name = field.displayName;
+    if (name == null) continue;
+    const source = index.fields.get(field.sourceFieldId ?? '');
+    const prefix = source && qualifiers.get(source.relationId);
+    names[field.outputOrdinal] = prefix && repeated.has(name) ? `${prefix}.${name}` : name;
+  }
+  return names;
 }

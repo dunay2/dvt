@@ -30,6 +30,7 @@ const IsoUtcStringSchema = NonBlankStringSchema.refine(isIsoUtcString, {
 const NonNegativeIntegerSchema = z.number().int().nonnegative();
 
 export const DBT_PROJECT_GRAPH_PROJECTION_FEATURE = {
+  relationBindings: 'dbt-relation-bindings.v1',
   governedSourceIdentity: 'governed-source-identity.v1',
 } as const;
 
@@ -106,6 +107,11 @@ const DbtProjectedNodeSchema = z
     resourceType: z.enum(['source', 'model', 'seed', 'snapshot', 'test', 'exposure', 'metric']),
     name: NonBlankStringSchema,
     identifier: NonBlankStringSchema.optional(),
+    modelAlias: NonBlankStringSchema.optional(),
+    sourceLocation: z
+      .object({ database: NonBlankStringSchema.optional(), schema: NonBlankStringSchema })
+      .strict()
+      .optional(),
     packageName: NonBlankStringSchema,
     originalFilePath: NonBlankStringSchema.optional(),
     descriptionFilePath: NonBlankStringSchema.optional(),
@@ -137,6 +143,18 @@ const DbtProjectedNodeSchema = z
       });
     }
 
+    if (node.resourceType !== 'model' && node.modelAlias !== undefined)
+      ctx.addIssue({
+        code: 'custom',
+        message: 'modelAlias requires a model',
+        path: ['modelAlias'],
+      });
+    if (node.resourceType !== 'source' && node.sourceLocation !== undefined)
+      ctx.addIssue({
+        code: 'custom',
+        message: 'sourceLocation requires a source',
+        path: ['sourceLocation'],
+      });
     if (node.resourceType !== 'source' && node.sourceIdentity !== undefined) {
       ctx.addIssue({
         code: 'custom',

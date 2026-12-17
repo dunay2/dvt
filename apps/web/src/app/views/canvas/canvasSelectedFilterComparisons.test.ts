@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { deriveSubstraitSchemas } from '@dvt/substrait-analysis';
-import { connectedNamesProjectionDraft } from './canvasProjectionCommand.test-support';
+import {
+  connectedOrdersProjectionDraft,
+  connectedNamesProjectionDraft,
+} from './canvasProjectionCommand.test-support';
 import { CanvasRelationAnalysisSession } from './canvasRelationAnalysisSession';
 import { applySelectedRelationFilter } from './canvasSelectedRelationFilter';
 import { prepareRelationRemoval } from './canvasPrepareRelationRemoval';
@@ -8,6 +11,28 @@ import { dvtSubstraitTextComparison } from './canvasDvtSubstraitTextComparison';
 import { encodeDvtSubstraitSemanticDocument } from './canvasDvtSubstraitSemanticDocument';
 
 describe('selected Filter comparison semantics', () => {
+  it('keeps integer comparisons typed and rejects a fractional order id', async () => {
+    const session = new CanvasRelationAnalysisSession('model');
+    session.receive(connectedOrdersProjectionDraft());
+    const field = (await session.query(session.rootId)).bindings[0]!;
+    const request = {
+      intent: 'insert' as const,
+      relationId: session.rootId,
+      expectedRevision: session.revision,
+      fieldId: field.fieldId,
+      capabilityId: dvtSubstraitTextComparison.capabilities[0]!.capabilityId,
+    };
+    await expect(
+      applySelectedRelationFilter(session, { ...request, value: '1.5' })
+    ).rejects.toThrow();
+    const next = await applySelectedRelationFilter(session, { ...request, value: '42' });
+    const result = session.locate(session.rootId, session.revision).relation.relType;
+    if (result.case !== 'filter') throw new Error('Expected Filter');
+    expect(
+      dvtSubstraitTextComparison.inspect(next.plan, result.value.condition, true)
+    ).toMatchObject({ value: '42', sourceOrdinal: 0 });
+  });
+
   it.each(dvtSubstraitTextComparison.capabilities)(
     'roundtrips $operator without changing input identities',
     async (comparison) => {

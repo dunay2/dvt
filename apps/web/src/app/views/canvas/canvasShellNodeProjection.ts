@@ -69,7 +69,12 @@ export function projectCanvasShellNodes(
       showOperationalMetrics: projection.visibleMetricNodeIds?.has(node.id) === true,
       sourceCardAppearance: projection.sourceAppearanceByNode?.[node.id],
       sourceMetricAvailability: sample.sourceMetricAvailability,
-      dataActionLabel: sample.canOpen ? projection.previewLabel : undefined,
+      // Connected sources publish their sample callback after column analysis.
+      dataActionLabel:
+        sample.canOpen ||
+        (data.pluginKind === 'dvt:source' && data.metadata?.connectedSourceRef != null)
+          ? projection.previewLabel
+          : undefined,
       canOpenNodeCode: hasInspectableCode(data),
       onOpenSourceDataSample: sample.onOpen,
       onInspectCanvasColumn: isNativeTransform ? projection.inspectOutput : undefined,
@@ -80,7 +85,7 @@ export function projectCanvasShellNodes(
       if (runSnapshot?.durationMs != null) projectedData.durationMs = runSnapshot.durationMs;
     }
     if (sinkEvidence != null) {
-      projectedData.rows = sinkEvidence.rowsWritten;
+      projectedData.rows = sinkEvidence.rowsInTarget;
       projectedData.durationMs = sinkEvidence.durationMs;
       projectedData.lastRunAt = sinkEvidence.completedAt;
       projectedData.runStatusByNodeId = new Map(data.runStatusByNodeId).set(

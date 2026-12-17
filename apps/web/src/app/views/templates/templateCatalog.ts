@@ -13,7 +13,9 @@ export type ExecutionTemplateDefinition = Readonly<{
   label: string;
   provider: string;
   description: string;
-  category: 'task' | 'procedure' | 'model' | 'workflow';
+  category: 'task' | 'procedure' | 'model' | 'workflow' | 'dbt';
+  directory?:
+    '.' | 'models' | 'seeds' | 'analyses' | 'tests' | 'tests/generic' | 'macros' | 'snapshots';
   referenceStyle: 'dbt' | 'postgresql' | 'snowflake' | 'none';
   exportFileName: string;
   fileNameField?: string;
@@ -28,6 +30,7 @@ export type ExecutionTemplateDefinition = Readonly<{
 type Recipe = Pick<
   ExecutionTemplateDefinition,
   | 'id'
+  | 'directory'
   | 'provider'
   | 'category'
   | 'referenceStyle'
@@ -46,7 +49,7 @@ export function defineRecipe(recipe: Recipe): ExecutionTemplateDefinition {
     label: recipe.labels[0],
     description: recipe.descriptions[0],
     templateSource: recipe.templateSource.replace(/\r\n/g, '\n').trimEnd(),
-    exportFileName: recipe.id + (suffix.endsWith('.yaml') ? '.yaml' : '.sql'),
+    exportFileName: recipe.id + suffix.slice(suffix.lastIndexOf('.')),
     resolveExportFileName: (values) => {
       const stem = recipe.fileNameField && values[recipe.fileNameField];
       return (stem?.trim().toLowerCase() || recipe.id) + suffix;

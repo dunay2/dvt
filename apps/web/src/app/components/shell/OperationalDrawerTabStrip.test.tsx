@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { fireEvent } from '@testing-library/dom';
-import React, { act } from 'react';
+import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -38,7 +38,7 @@ describe('OperationalDrawerTabStrip', () => {
       root.render(
         <OperationalDrawerTabStrip
           activeTab="data:clients"
-          ariaLabel="Operaciones del Canvas"
+          ariaLabel="Operaciones del Flow"
           closeTabLabel="Cerrar {tab}"
           hiddenTabs={hiddenTabs}
           onCloseTab={onCloseTab}
@@ -68,7 +68,7 @@ describe('OperationalDrawerTabStrip', () => {
       root.render(
         <OperationalDrawerTabStrip
           activeTab="data:clients"
-          ariaLabel="Operaciones del Canvas"
+          ariaLabel="Operaciones del Flow"
           closeTabLabel="Cerrar {tab}"
           hiddenTabs={hiddenTabs}
           onCloseTab={vi.fn()}
@@ -94,7 +94,7 @@ describe('OperationalDrawerTabStrip', () => {
       root.render(
         <OperationalDrawerTabStrip
           activeTab={null}
-          ariaLabel="Operaciones del Canvas"
+          ariaLabel="Operaciones del Flow"
           closeTabLabel="Cerrar {tab}"
           hiddenTabs={hiddenTabs}
           onCloseTab={vi.fn()}

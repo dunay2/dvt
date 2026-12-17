@@ -1,5 +1,5 @@
 /** Select a projection for one relation without executing the edited SQL. */
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { Button } from '../../components/ui/button';
@@ -35,14 +35,23 @@ function useRelationColumns({ scope, scopeKey, relation, connection }: Props) {
   const port = useWarehouseSourceImportPort();
   const connectionId = connection.id;
   const read = createWarehouseCatalogueReader({ scope, session, port, connectionId });
-  const query = useInfiniteQuery(
+  const { data, fetchNextPage, fetchStatus, isSuccess } = useInfiniteQuery(
     warehouseObjectOptions(
       { scopeKey, connectionId, open: relation.schema !== null, read },
       { connectionId, schema: null, query: relation.name }
     )
   );
-  const { objects } = projectWarehouseCataloguePages(query.data);
-  return sqlWorksheetRelationColumns(relation, connection.database, objects);
+  const { objects } = projectWarehouseCataloguePages(data);
+  const columns = sqlWorksheetRelationColumns(relation, connection.database, objects);
+  const missing = relation.schema !== null && columns === undefined;
+  useEffect(() => {
+    if (!missing) return;
+    if (!isSuccess || fetchStatus !== 'idle') return;
+    const cursor = data.pages.at(-1)?.nextCursor;
+    if (cursor == null || data.pageParams.includes(cursor)) return;
+    void fetchNextPage({ cancelRefetch: false });
+  }, [missing, isSuccess, fetchStatus, data, fetchNextPage]);
+  return columns ?? [];
 }
 
 function SqlWorksheetSelectOptions({ id, ...props }: Props & Readonly<{ id: string }>) {

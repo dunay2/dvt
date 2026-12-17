@@ -1,7 +1,10 @@
 /** Accessible selection and contextual removal shared by editable relation lines. */
+import { useEdgeGesture } from './useEdgeGesture';
+import type { CanvasConnection } from '../canvasEdgeInsertion';
 import { RelationalConnectionMenu } from './RelationalConnectionMenu';
 
 export function RelationalEdgeAction({
+  connection,
   path,
   removeLabel,
   slot,
@@ -9,18 +12,27 @@ export function RelationalEdgeAction({
   onSelect,
   onDisconnect,
 }: Readonly<{
+  connection?: CanvasConnection;
   path: string;
   removeLabel: string;
   slot: string;
   port?: number;
   onSelect?: () => void;
-  onDisconnect: () => void;
-}>): JSX.Element {
+  onDisconnect?: () => void;
+}>): JSX.Element | null {
+  const { insert, handlers } = useEdgeGesture({ connection, onSelect, onDisconnect, removeLabel });
+  if (!insert && !onDisconnect) return null;
   return (
     <g className="group/relational-edge">
-      <RelationalConnectionMenu removeLabel={removeLabel} onDisconnect={onDisconnect}>
+      <RelationalConnectionMenu
+        removeLabel={removeLabel}
+        onInsert={insert}
+        onDisconnect={onDisconnect}
+      >
         <path
           data-slot={slot}
+          data-insert-producer={insert ? connection?.producer : undefined}
+          data-insert-consumer={insert ? connection?.consumer : undefined}
           data-port={port}
           d={path}
           fill="none"
@@ -30,26 +42,7 @@ export function RelationalEdgeAction({
           className="pointer-events-auto cursor-pointer focus:outline-none"
           role="button"
           tabIndex={0}
-          aria-label={removeLabel}
-          onPointerDown={(event) => event.stopPropagation()}
-          onClick={(event) => {
-            event.stopPropagation();
-            onSelect?.();
-          }}
-          onContextMenu={(event) => {
-            event.stopPropagation();
-            onSelect?.();
-          }}
-          onKeyDown={(event) => {
-            if (event.key === 'Delete' || event.key === 'Backspace') {
-              event.preventDefault();
-              event.stopPropagation();
-              onDisconnect();
-            } else if (event.key === 'Enter' || event.key === ' ') {
-              event.preventDefault();
-              onSelect?.();
-            }
-          }}
+          {...handlers}
         />
       </RelationalConnectionMenu>
     </g>

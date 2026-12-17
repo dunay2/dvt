@@ -5,7 +5,7 @@
  */
 import { PanelsTopLeft, Workflow, GitBranch, ChevronLeft, X } from 'lucide-react';
 import { useContext, type JSX } from 'react';
-import { WorkbenchExplorerDock } from '../../../components/shell/WorkbenchExplorerDock';
+import { WorkbenchDock } from '../../../components/shell/WorkbenchDock';
 import { ComparisonExplorer } from '../../../components/shell/workbenchContext';
 import { WorkbenchDocumentVisibility } from '../../../components/workbench/WorkbenchDocumentVisibility';
 import { Tooltip, TooltipTrigger, TooltipContent } from '../../../components/ui/tooltip';
@@ -154,9 +154,9 @@ export function CanvasExplorerTemplate(props: CanvasExplorerTemplateProps): JSX.
           onCollapse={props.dock.onCollapse}
           className={docked ? styles.dock : styles.hidden}
         >
-          <WorkbenchExplorerDock destination={destination}>
+          <WorkbenchDock destination={destination}>
             <ExplorerPanel {...props} />
-          </WorkbenchExplorerDock>
+          </WorkbenchDock>
         </ResizablePanel>
         <ExplorerDivider docked={docked} dock={props.dock} copy={props.copy} />
         <ResizablePanel

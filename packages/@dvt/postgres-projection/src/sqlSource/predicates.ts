@@ -38,7 +38,8 @@ function comparison(ctx: PredicateContext, value: PostgresAstNode, negated: bool
     return sourceError(
       'unsupported_sql',
       'Only admitted comparison operators are supported.',
-      value
+      value,
+      'comparison'
     );
   const args = [operand(ctx, sqlObject(value['lexpr'])), operand(ctx, sqlObject(value['rexpr']))];
   return predicateCall(

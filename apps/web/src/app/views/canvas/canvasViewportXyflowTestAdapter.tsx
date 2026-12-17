@@ -1,6 +1,10 @@
 import React from 'react';
 import { vi } from 'vitest';
 
+const { ReactFlowProvider, useStore, getNodesBounds, getViewportForBounds } =
+  await vi.importActual<typeof import('@xyflow/react')>('@xyflow/react');
+export { useStore, getNodesBounds, getViewportForBounds };
+
 type MockReactFlowProps = Readonly<{
   children: React.ReactNode;
 }> &
@@ -16,7 +20,15 @@ type MockMiniMapProps = Readonly<{
   onNodeClick?: (event: MouseEvent, node: { id: string }) => void;
 }>;
 
+type ControlsProps = Readonly<{
+  fitViewOptions?: unknown;
+  onZoomIn?: () => void;
+  onZoomOut?: () => void;
+  onFitView?: () => void;
+}>;
+
 const xyflowState = {
+  controls: {} as ControlsProps,
   miniMapNodeColor: null as null | ((node: { data?: unknown }) => string),
   miniMapMaskColor: null as null | string,
   miniMapMaskStrokeColor: null as null | string,
@@ -26,16 +38,22 @@ const xyflowState = {
   lastReactFlowProps: null as null | Record<string, unknown>,
   setViewport: vi.fn(),
   fitView: vi.fn(),
+  getViewport: () => ({ x: 20, y: 0, zoom: 1 }),
   screenToFlowPosition: vi.fn(),
 };
 
 export function ReactFlow({ children, ...props }: MockReactFlowProps): JSX.Element {
   xyflowState.lastReactFlowProps = props;
-  return <div data-testid="react-flow">{children}</div>;
+  return (
+    <ReactFlowProvider>
+      <div data-testid="react-flow">{children}</div>
+    </ReactFlowProvider>
+  );
 }
 
-export function Controls({ fitViewOptions }: Readonly<{ fitViewOptions?: unknown }>): JSX.Element {
-  xyflowState.controlsFitViewOptions = fitViewOptions ?? null;
+export function Controls(props: ControlsProps): JSX.Element {
+  xyflowState.controls = props;
+  xyflowState.controlsFitViewOptions = props.fitViewOptions ?? null;
   return <div data-testid="controls" />;
 }
 
@@ -60,11 +78,12 @@ export function MiniMap({
 
 export function useReactFlow(): Pick<
   typeof xyflowState,
-  'setViewport' | 'fitView' | 'screenToFlowPosition'
+  'setViewport' | 'fitView' | 'getViewport' | 'screenToFlowPosition'
 > {
   return {
     setViewport: xyflowState.setViewport,
     fitView: xyflowState.fitView,
+    getViewport: xyflowState.getViewport,
     screenToFlowPosition: xyflowState.screenToFlowPosition,
   };
 }
@@ -79,6 +98,7 @@ export function resetCanvasViewportXyflowTestAdapter(): void {
   xyflowState.miniMapMaskStrokeColor = null;
   xyflowState.miniMapClassName = null;
   xyflowState.miniMapOnNodeClick = null;
+  xyflowState.controls = {};
   xyflowState.controlsFitViewOptions = null;
   xyflowState.lastReactFlowProps = null;
   xyflowState.setViewport.mockReset();

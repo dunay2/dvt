@@ -48,7 +48,7 @@ function render(language = 'en'): void {
             primaryItems: [
               {
                 to: '/canvas',
-                label: 'Canvas',
+                label: 'Flow',
                 icon: PanelsTopLeft,
                 source: 'runtime',
                 level: 'core',
@@ -111,7 +111,7 @@ it('delegates semantic browsing to the current owner and denies busy or obsolete
   const sqlAction = within(container).getByRole('link', { name: 'SQL' });
   expect(container.querySelectorAll('[data-active="true"]')).toHaveLength(1);
   expect(semanticAction.getAttribute('data-active')).toBe('true');
-  await act(() => fireEvent.click(within(container).getByRole('link', { name: 'Canvas' })));
+  await act(() => fireEvent.click(within(container).getByRole('link', { name: 'Flow' })));
   expect(canvas).toHaveBeenCalledOnce();
   await act(() => fireEvent.click(semanticAction));
   expect(browse).toHaveBeenCalledExactlyOnceWith('semantic');

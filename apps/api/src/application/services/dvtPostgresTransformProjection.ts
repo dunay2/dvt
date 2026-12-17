@@ -10,7 +10,11 @@ import {
   type PostgresAstNode,
 } from '@dvt/postgres-projection';
 
-import { requireDvtProjectedSourceCoverage, sameConnectedSource } from './dvtSourceCoverage.js';
+import {
+  requireDvtProjectedSourceCoverage,
+  sameConnectedSource,
+  verifiedSourceLocator,
+} from './dvtSourceCoverage.js';
 import { dvtSourcePublication } from './dvtSourcePublication.js';
 import { resolveDvtWorkloadPublication } from './dvtWorkloadPublication.js';
 import type { DvtTerminalTransformClosure } from './resolveDvtTerminalTransformClosure.js';
@@ -33,8 +37,9 @@ export type DvtPostgresTransformProjection = Readonly<{
 export async function projectDvtPostgresTransform(
   closure: DvtTerminalTransformClosure,
   relationId?: string,
-  publication = resolveDvtWorkloadPublication(closure)
+  resolvedPublication?: ReturnType<typeof resolveDvtWorkloadPublication>
 ): Promise<DvtPostgresTransformProjection> {
+  const publication = resolvedPublication ?? resolveDvtWorkloadPublication(closure);
   const result = await projectSubstraitProducerGraph({
     targetId: closure.transform.id,
     materializeOutput: relationId === undefined && publication.ok && publication.intent !== null,
@@ -44,17 +49,11 @@ export async function projectDvtPostgresTransform(
     externalProjections: new Map(
       [...closure.externalProducers].map(([id, producer]) => [id, producer.projection])
     ),
-    sources: new Map(closure.sources.map(({ node, ref }) => [node.id, ref])),
+    ...physicalSourceInputs(closure.sources),
     edges: closure.edges.map((edge) => {
       const inputBindings = readDvtInputBindings(edge);
       return { ...edge, ...(inputBindings == null ? {} : { inputBindings }) };
     }),
-    sourcePublications: new Map(
-      closure.sources.flatMap(({ node }) => {
-        const fields = dvtSourcePublication(node);
-        return fields == null ? [] : [[node.id, fields] as const];
-      })
-    ),
     ...(relationId == null ? {} : { relationId }),
   });
   const requireAllSources = relationId === undefined && !closure.preview;
@@ -76,5 +75,18 @@ export async function projectDvtPostgresTransform(
       columns: [...columns],
     })),
     outputs: result.projection.outputs,
+  };
+}
+
+function physicalSourceInputs(sources: DvtTerminalTransformClosure['sources']) {
+  return {
+    sources: new Map(sources.map(({ node, ref }) => [node.id, ref])),
+    resolvePhysicalSource: (ref: ConnectedSourceRef) => verifiedSourceLocator(sources, ref),
+    sourcePublications: new Map(
+      sources.flatMap(({ node }) => {
+        const fields = dvtSourcePublication(node);
+        return fields == null ? [] : [[node.id, fields] as const];
+      })
+    ),
   };
 }

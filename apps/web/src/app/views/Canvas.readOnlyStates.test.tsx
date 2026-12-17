@@ -44,7 +44,7 @@ describe('Canvas route access states', () => {
 
     expect(harness.container.querySelector('[data-slot="canvas-viewport"]')).not.toBeNull();
     expect(harness.container.querySelector('[data-slot="canvas-readonly-state"]')).not.toBeNull();
-    expect(harness.container.textContent).toContain('Read-only canvas');
+    expect(harness.container.textContent).toContain('Read-only Flow');
     expect(layoutButton).toBeUndefined();
     expect(planButton).toBeUndefined();
     expect(runButton).toBeUndefined();
@@ -83,7 +83,7 @@ describe('Canvas route access states', () => {
 
     expect(accessState).not.toBeNull();
     expect(accessState?.className).toContain('py-1.5');
-    expect(harness.container.textContent).toContain('Read-only canvas');
+    expect(harness.container.textContent).toContain('Read-only Flow');
     expect(harness.container.textContent).toContain('Use an executable workspace scope');
     expect(harness.container.textContent).toContain('Choose execution scope');
     expect(layoutButton).toBeUndefined();
@@ -126,7 +126,7 @@ describe('Canvas route access states', () => {
     expect(harness.container.querySelector('[data-slot="canvas-viewport"]')).toBeNull();
     expect(harness.container.textContent).toContain('Draft scope is forbidden');
     expect(harness.container.textContent).toContain(
-      'Canvas cannot read this workspace draft with the current tenant, project, or permission scope.'
+      'Flow cannot read this workspace draft with the current tenant, project, or permission scope.'
     );
   });
 

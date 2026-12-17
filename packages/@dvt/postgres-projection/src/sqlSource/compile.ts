@@ -24,7 +24,7 @@ import {
   type SqlCompilationState,
   type SqlScope,
 } from './context.js';
-import { normalizePostgresModelCtes } from './cteScope.js';
+import { inspectPostgresModelCtes } from './cteScope.js';
 import { filterDistinctOn } from './distinctOn.js';
 import { bindGroupedTargets } from './groupedTargets.js';
 import { preserveSqlOutputIdentity } from './identity.js';
@@ -32,6 +32,7 @@ import { compileLiteralRow } from './literalRow.js';
 import { fetchSqlSource, orderSqlSource } from './ordering.js';
 import { combineSqlSources, sourceFromSyntax } from './relations.js';
 import { prepareRetainedSourceAuthority } from './retainedReadAuthority.js';
+import { bindScalarTargets } from './scalarTargets.js';
 import { projectSourceTargets, selectSourceTargets } from './selection.js';
 import { compileSourceSet } from './setOperations.js';
 import { applySourceWhere } from './sourceWhere.js';
@@ -90,17 +91,24 @@ function admitSelectModifiers(select: PostgresAstNode): void {
 function admitSelect(node: PostgresAstNode): PostgresAstNode {
   if (Object.keys(node).length !== 1 || node['SelectStmt'] == null)
     return sourceError('unsupported_sql', 'Exactly one SELECT source is required.', node);
-  const select = sqlObject(node['SelectStmt']);
+  const { withClause: _with, ...select } = sqlObject(node['SelectStmt']);
   admitSelectModifiers(select);
   return select;
 }
-function compileSelect(state: SqlCompilationState, node: PostgresAstNode, depth: number): SqlScope {
+function compileSelect(
+  state: SqlCompilationState,
+  node: PostgresAstNode,
+  depth: number,
+  outputNames?: readonly string[]
+): SqlScope {
   sourceBudget(state);
   if (depth > 64)
     return sourceError('unsupported_sql', 'SELECT nesting exceeds the source profile.', node);
   const select = admitSelect(node);
   if (select['op'] != null && select['op'] !== 'SETOP_NONE') {
-    return compileSourceSet(state, select, (operand) => compileSelect(state, operand, depth + 1));
+    return compileSourceSet(state, select, (operand, names) =>
+      compileSelect(state, operand, depth + 1, names)
+    );
   }
   admitSelectClauses(select);
   if (select['all'] === true)
@@ -118,19 +126,29 @@ function compileSelect(state: SqlCompilationState, node: PostgresAstNode, depth:
   if (select['whereClause'] != null) {
     scope = applySourceWhere(state, scope, sqlObject(select['whereClause']), from);
   }
-  const prepared =
-    bindGroupedTargets(state, scope, select) ?? computeSourceTargets(state, scope, select);
-  const selected = selectSourceTargets(
+  const prepared = bindScalarTargets(
     state,
-    prepared.scope,
-    select['targetList'],
-    prepared.computed
+    select,
+    (remaining) => prepareTargets(state, scope, remaining),
+    (subquery) => compileSelect(state, subquery, depth + 1)
   );
+  const selected = selectSourceTargets(state, prepared.scope, select['targetList'], {
+    computed: prepared.computed,
+    outputNames: sqlList(select['sortClause']).length === 0 ? outputNames : undefined,
+  });
   scope = filterDistinctOn(state, prepared.scope, selected, select);
   scope = orderSqlSource(state, scope, selected, select['sortClause']);
   scope = projectSourceTargets(state, scope, selected);
   return fetchSqlSource(state, scope, select['limitOffset'], select['limitCount']);
 }
+function prepareTargets(
+  state: SqlCompilationState,
+  scope: SqlScope,
+  select: PostgresAstNode
+): NonNullable<ReturnType<typeof bindGroupedTargets>> {
+  return bindGroupedTargets(state, scope, select) ?? computeSourceTargets(state, scope, select);
+}
+
 export function compileModelSqlSource(
   ast: PostgresAstNode,
   context: ModelSqlSourceContext
@@ -138,9 +156,9 @@ export function compileModelSqlSource(
   document: SubstraitDocument;
   inputAdditions: readonly ModelSqlInputAddition[];
 }> {
-  const state = createSqlCompilationState(context);
+  const state = createSqlCompilationState(context, inspectPostgresModelCtes(ast));
   prepareRetainedSourceAuthority(state);
-  const root = compileSelect(state, normalizePostgresModelCtes(ast), 0);
+  const root = compileSelect(state, ast, 0);
   state.plan.relations = [
     create(PlanRelSchema, {
       relType: {
@@ -151,6 +169,7 @@ export function compileModelSqlSource(
         },
       },
     }),
+    ...state.plan.relations,
   ];
   const document = preserveSqlOutputIdentity(
     {

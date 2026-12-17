@@ -1,7 +1,7 @@
 /** Owned concern: compose semantic authoring truth from protected draft semantics and explicit route-local additions. */
+import { resolvePostgresWorkspaceNodeInstances } from '@dvt/postgres-projection';
 import type { CanvasAuthoringSemanticGraph } from '../../services/workspace/workspaceGraphDraftProjection';
 import {
-  resolveWorkspaceNodeInstances,
   workspaceNodeDefinitionId,
   withWorkspaceGraphAuthoringEdgeExecutionGate,
 } from '@dvt/contracts';
@@ -53,7 +53,9 @@ function mergeDraftSemanticNodes(args: {
     scopedNodeIds,
   });
 
-  return resolveWorkspaceNodeInstances(selectScopedMergedNodes({ mergedNodes, scopedNodeIds }));
+  return resolvePostgresWorkspaceNodeInstances(
+    selectScopedMergedNodes({ mergedNodes, scopedNodeIds })
+  );
 }
 
 function indexScopedDraftSemanticNodes(args: {
@@ -117,6 +119,36 @@ function buildVisibleFallbackCanonicalEdge(edge: CanvasAuthoringVisibleEdge): Ca
   };
 }
 
+function retainsEdge(
+  edge: CanonicalEdge,
+  visible: ReadonlySet<string>,
+  signatures: ReadonlySet<string>
+): boolean {
+  return (
+    !visible.has(edge.sourceId) ||
+    !visible.has(edge.targetId) ||
+    signatures.has(edgeSignature(edge))
+  );
+}
+
+function applyVisibleEdgeMetadata(
+  canonical: CanonicalEdge,
+  edge: CanvasAuthoringVisibleEdge
+): CanonicalEdge {
+  const metadata = withWorkspaceGraphAuthoringEdgeExecutionGate(
+    canonical.metadata,
+    edge.executionGate ?? 'open'
+  );
+  const projected = { ...canonical };
+  if (metadata == null && edge.inputBindings == null) delete projected.metadata;
+  else
+    projected.metadata = {
+      ...metadata,
+      ...(edge.inputBindings == null ? {} : { inputBindings: edge.inputBindings }),
+    };
+  return projected;
+}
+
 function mergeDraftSemanticEdges(args: {
   draftSemanticGraph: CanvasAuthoringSemanticGraph | null;
   visibleEdges: readonly CanvasAuthoringVisibleEdge[];
@@ -125,32 +157,17 @@ function mergeDraftSemanticEdges(args: {
 }): CanonicalEdge[] {
   const { draftSemanticGraph, visibleEdges, knownNodeIds, visibleNodeIds } = args;
   const visibleSignatures = new Set(visibleEdges.map(edgeSignature));
-  const mergedEdges = new Map<string, CanonicalEdge>();
-
-  for (const edge of draftSemanticGraph?.canonicalEdges ?? []) {
-    if (
+  const retained = (draftSemanticGraph?.canonicalEdges ?? []).filter(
+    (edge) =>
       hasKnownCanvasAuthoringEdgeNodes({ edge, knownNodeIds }) &&
-      (!visibleNodeIds.has(edge.sourceId) ||
-        !visibleNodeIds.has(edge.targetId) ||
-        visibleSignatures.has(edgeSignature(edge)))
-    )
-      mergedEdges.set(edgeSignature(edge), edge);
-  }
+      retainsEdge(edge, visibleNodeIds, visibleSignatures)
+  );
+  const mergedEdges = new Map(retained.map((edge) => [edgeSignature(edge), edge]));
   for (const edge of visibleEdges) {
     if (!hasKnownCanvasAuthoringEdgeNodes({ edge, knownNodeIds })) continue;
     const signature = edgeSignature(edge);
     const canonical = mergedEdges.get(signature) ?? buildVisibleFallbackCanonicalEdge(edge);
-    const metadata = withWorkspaceGraphAuthoringEdgeExecutionGate(
-      canonical.metadata,
-      edge.executionGate ?? 'open'
-    );
-    const projected = { ...canonical };
-    if (metadata == null && edge.inputBindings == null) delete projected.metadata;
-    else
-      projected.metadata = {
-        ...metadata,
-        ...(edge.inputBindings == null ? {} : { inputBindings: edge.inputBindings }),
-      };
+    const projected = applyVisibleEdgeMetadata(canonical, edge);
     mergedEdges.set(signature, projected);
   }
 

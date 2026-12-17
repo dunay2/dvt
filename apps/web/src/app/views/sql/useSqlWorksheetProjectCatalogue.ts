@@ -65,5 +65,9 @@ export function useSqlWorksheetProjectCatalogue(scopeKey: string) {
       result.set(item.id, item);
     return [...result.values()];
   }, [nodes, canvasId, project.data]);
-  return { record, nodes, canvasId, items, fileProject: project.data };
+  const refreshRecord = async () => {
+    const result = await graphDraftQuery.refetch({ throwOnError: true });
+    return result.data?.record ?? null;
+  };
+  return { record, refreshRecord, nodes, canvasId, items, fileProject: project.data };
 }

@@ -2,6 +2,7 @@
 import type { Node } from '@xyflow/react';
 
 export function viewportNodesEqual(left: Node[], right: Node[]): boolean {
+  if (left === right) return true;
   return orderedArraysEqual(left, right, viewportNodeEqual);
 }
 

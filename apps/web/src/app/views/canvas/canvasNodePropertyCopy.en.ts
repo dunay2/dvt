@@ -2,7 +2,7 @@
 export const nodePropertyCopyEn = {
   sourceOutputs: {
     label: 'Outputs',
-    emptyState: 'This source has no outgoing connections in the Canvas.',
+    emptyState: 'This source has no outgoing connections in the Flow.',
   },
   sectionLabels: {
     general: 'Overview',

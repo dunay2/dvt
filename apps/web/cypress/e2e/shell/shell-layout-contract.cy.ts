@@ -28,13 +28,14 @@ import {
   visitWithE2eWorkspaceSession,
 } from '../../support/workspaceSession';
 
-function stubShellApis(): void {
+function stubShellApis(additionalScopes: string[] = []): void {
   stubShellBootstrapApis({
     scopes: [
       'workspace:graph-draft:view',
       'workspace:graph-draft:save',
       'plan:preview',
       'run:start',
+      ...additionalScopes,
     ],
   });
   stubE2eJsonApi('GET', '/workspace/context', {
@@ -251,10 +252,11 @@ function assertShellDestinationLabels(): void {
     .should(($links) => {
       const labels = $links.toArray().map((link) => link.getAttribute('aria-label'));
       expect(labels.map((label) => label?.replace(/\s+\(\d+\)$/, ''))).to.deep.equal([
-        'Canvas',
+        'Flow',
         'Model',
         'SQL',
         'Runs',
+        'Entities',
         'Local data',
         'More',
       ]);
@@ -508,6 +510,33 @@ function assertPendingModelRouteRejection(modelViewport: string): void {
   cy.get('[data-pending-operation="true"]').should('not.exist');
 }
 
+const connection = '[data-slot="canvas-explorer-connections"]';
+const connectionsPanel = 'button[aria-label="Explore connections"]';
+const resourcesPanel = 'button[aria-label="Explore models and sources"]';
+const catalogueSearch = '[data-slot="canvas-explorer-catalogue-search"]';
+
+function openConnectionPanel(panel: string): void {
+  cy.get(`${panel} ${connection}`).should('not.exist');
+  cy.get(`${panel} ${connectionsPanel}`).click();
+  cy.get(`${panel} ${catalogueSearch}`).should('not.be.visible');
+}
+
+function assertRetainedConnection(panel: string): void {
+  openConnectionPanel(panel);
+  cy.get(`${panel} button[aria-label="Demo warehouse"]`).should(
+    'have.attr',
+    'aria-pressed',
+    'true'
+  );
+  cy.get(`${panel} button[aria-label="Details: Demo warehouse"]`).should(
+    'have.attr',
+    'aria-expanded',
+    'true'
+  );
+  cy.get(`${panel} ${resourcesPanel}`).click();
+  cy.get(`${panel} ${catalogueSearch}`).should('be.visible');
+}
+
 describe('Shell layout contract', () => {
   beforeEach(() => {
     cy.viewport(1400, 900);
@@ -694,7 +723,11 @@ describe('Shell layout contract', () => {
     cy.get('[data-slot="canvas-document-name-form"] button[type="submit"]')
       .should('be.enabled')
       .click();
-    cy.contains('[role="tab"]', /^From SQL$/).should('have.attr', 'aria-selected', 'true');
+    cy.get('[role="tab"]').should(($tabs) => {
+      const created = $tabs.filter((_, tab) => tab.textContent === 'From SQL');
+      expect(created).to.have.length(1);
+      expect(created).to.have.attr('aria-selected', 'true');
+    });
   });
 
   it('opens the model catalogue directly from a fresh SQL session', () => {
@@ -737,40 +770,30 @@ describe('Shell layout contract', () => {
     const input = '[data-slot="canvas-model-inputs"]';
     const sources = '[data-slot="canvas-relational-tree-sources"]';
     const models = '[data-slot="canvas-explorer-models"]';
-    const search = '[data-slot="canvas-explorer-catalogue-search"]';
-    const connection = '[data-slot="canvas-explorer-connections"]';
     const explorer =
       '[data-slot="canvas-model-editor"] [data-slot="canvas-explorer-panel"]:visible';
-    cy.get(`${project} ${connection} button[aria-label="Connections"]`).click();
+    openConnectionPanel(project);
     cy.get(`${project} button[aria-label="Demo warehouse"]`).click();
     cy.get(`${project} button[aria-label="Details: Demo warehouse"]`).click();
-    cy.get(`${project} ${search}`).type('orders');
-    cy.get(`${project} ${search}`)
+    cy.get(`${project} ${resourcesPanel}`).click();
+    cy.get(`${project} ${catalogueSearch}`).type('orders');
+    cy.get(`${project} ${catalogueSearch}`)
       .then(($search) => $search[0]!.getBoundingClientRect())
       .as('projectSearchBounds', { type: 'static' });
     cy.get(project).screenshot('explorer-project');
 
     openWorkbenchModel();
     cy.get(explorer).find(models).should('be.visible');
-    cy.get(`${explorer} button[aria-label="Demo warehouse"]`).should(
-      'have.attr',
-      'aria-pressed',
-      'true'
-    );
-    cy.get(`${explorer} button[aria-label="Details: Demo warehouse"]`).should(
-      'have.attr',
-      'aria-expanded',
-      'true'
-    );
+    assertRetainedConnection(explorer);
     cy.get<DOMRect>('@projectSearchBounds').then((projectBounds) => {
-      cy.get(`${explorer} ${search}`).should(($search) => {
+      cy.get(`${explorer} ${catalogueSearch}`).should(($search) => {
         const bounds = $search[0]!.getBoundingClientRect();
         expect(bounds.top, 'search vertical position').to.be.closeTo(projectBounds.top, 1);
         expect(bounds.left, 'search horizontal position').to.be.closeTo(projectBounds.left, 1);
         expect(bounds.width, 'search width').to.be.closeTo(projectBounds.width, 1);
       });
     });
-    cy.get(`${explorer} ${search}`).should('have.value', 'orders');
+    cy.get(`${explorer} ${catalogueSearch}`).should('have.value', 'orders');
     cy.get(`${explorer} ${input} ${sources}`)
       .should('contain.text', 'orders')
       .and('not.contain.text', 'customers');
@@ -780,18 +803,14 @@ describe('Shell layout contract', () => {
     pressNativeKey('Enter');
     cy.get(trigger).should('have.attr', 'aria-expanded', 'false');
     cy.get(`${explorer} ${input} ${sources}`).should('not.be.visible');
-    cy.get(`${explorer} ${search}`).clear().type('customers').should('be.visible');
+    cy.get(`${explorer} ${catalogueSearch}`).clear().type('customers').should('be.visible');
     cy.get(trigger).focus();
     pressNativeKey('Enter');
     cy.get(`${explorer} ${input} ${sources}`).should('be.visible').and('contain.text', 'customers');
     cy.get('[data-slot="canvas-workspace-tab"]').click();
     cy.get(`${project} ${models}`).should('be.visible');
-    cy.get(`${project} ${search}`).should('have.value', 'customers');
-    cy.get(`${project} button[aria-label="Details: Demo warehouse"]`).should(
-      'have.attr',
-      'aria-expanded',
-      'true'
-    );
+    cy.get(`${project} ${catalogueSearch}`).should('have.value', 'customers');
+    assertRetainedConnection(project);
   });
 
   it('retains the Explorer and records Canvas selection in the shell Log', () => {
@@ -866,6 +885,38 @@ describe('Shell layout contract', () => {
     cy.get('#shell-canvas-navigation').click();
     cy.document().should((doc) => expect(canvasCardsPainted(doc)).to.equal(true));
     cy.get('[data-testid="canvas-viewport"]').should('be.visible');
+  });
+
+  it('follows pointer and keyboard focus between visible editors before returning to one pane', () => {
+    stubShellApis(['workspace:sql:execute']);
+    stubStatefulCanvasDraftAuthoring({ canvasKind: 'transformation', substraitInnerJoin: true });
+    visitShellRouteWithUiLayout('/sql');
+    cy.viewport(1440, 850);
+    const split = '[data-slot="workbench-compare"]';
+    cy.get(split).click();
+    cy.get('[data-document="canvas"] .react-flow__pane:visible').first().click(14, 14);
+    cy.location('pathname').should('equal', '/canvas');
+    cy.get('[data-document="canvas"]').should('have.attr', 'data-route-document', '/canvas');
+    const editor = '[data-document="sql"] .monaco-editor:visible textarea.inputarea';
+    const { holdSession, releaseSession } = captureSessionRevalidation();
+    cy.then(holdSession);
+    cy.get(editor).first().as('focusedPaneEditor', { type: 'static' }).focus();
+    cy.get('[data-slot="app-shell-main"]').should('have.attr', 'inert');
+    cy.get('@focusedPaneEditor').should('not.be.focused');
+    releaseSession();
+    cy.get('[data-document="sql"]').should('have.attr', 'data-route-document', '/sql');
+    cy.get('@focusedPaneEditor').should('be.focused');
+    cy.location('pathname').should('equal', '/sql');
+    cy.contains('[role="tab"][aria-selected="true"]', 'SQL').should('be.visible');
+    cy.get(editor).first().should('be.focused');
+    cy.get('[data-slot="shell-model-sql-command"]').click();
+    cy.get(split).should('have.attr', 'aria-pressed', 'false');
+    cy.get('[data-document="canvas"]').should('not.be.visible');
+    cy.get(split).click();
+    cy.get(split).should('have.attr', 'aria-pressed', 'true');
+    cy.get(split).click();
+    cy.get('[data-slot="sql-worksheet-editor"]').should('be.visible');
+    cy.get('[data-document="canvas"]').should('not.be.visible');
   });
 
   it('opens Model directly from a fresh SQL session', () => {
@@ -972,7 +1023,7 @@ describe('Shell layout contract', () => {
     const close = '[data-slot="bottom-operational-drawer-close"]';
     cy.get(drawer)
       .should('have.attr', 'role', 'region')
-      .and('have.attr', 'aria-label', 'Canvas operations');
+      .and('have.attr', 'aria-label', 'Flow operations');
     cy.get(
       '[data-slot="bottom-operational-drawer-header"], [data-slot="bottom-operational-drawer-title"]'
     ).should('not.exist');

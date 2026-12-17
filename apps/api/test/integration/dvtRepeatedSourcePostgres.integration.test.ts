@@ -10,6 +10,7 @@ import { projectDvtPostgresTransform } from '../../src/application/services/dvtP
 import { resolveDvtTerminalTransformClosure } from '../../src/application/services/resolveDvtTerminalTransformClosure.js';
 import {
   buildDvtRepeatedSourceDraft,
+  reboundOrders,
   repeatedSourceInput,
 } from '../fixtures/dvtRepeatedSourceFixture.js';
 
@@ -70,6 +71,23 @@ describeIfPostgres('protected repeated-source PostgreSQL result semantics', () =
     await client?.end();
     if (created) await admin.query(`DROP DATABASE "${databaseName}" WITH (FORCE)`);
     await admin?.end();
+  });
+
+  it('rebinds both sides of a self-join for preview and publication', async () => {
+    await client.query('CREATE SCHEMA recovery');
+    await client.query('CREATE TABLE recovery.orders_v2 (id text, parent_id text)');
+    await client.query("INSERT INTO recovery.orders_v2 VALUES ('rebound','rebound')");
+    const draft = reboundOrders(buildDvtRepeatedSourceDraft());
+    const closure = resolveDvtTerminalTransformClosure(repeatedSourceInput(draft));
+    const root = closure.semanticDocument.sidecar.relations[2]!.relationId;
+    const preview = await projectDvtPostgresTransform(closure, root);
+    const publication = await projectDvtPostgresTransform(closure);
+    expect(preview.sql).toBe(publication.sql);
+    expect(publication.sourceSchemas).toHaveLength(2);
+    expect(publication.sql).not.toContain('raw.records');
+    expect((await client.query(publication.sql)).rows).toEqual([
+      { id: 'rebound', parent_id: 'rebound', related_id: 'rebound', related_parent_id: 'rebound' },
+    ]);
   });
 
   it.each([

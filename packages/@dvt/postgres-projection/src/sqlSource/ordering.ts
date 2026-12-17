@@ -75,6 +75,15 @@ export function sortOrdinal(
   selected: readonly SqlTargetSelection[],
   node: PostgresAstNode
 ): number {
+  if (node['FuncCall'] != null) {
+    const measure = selected.find((item) => item.orderBy?.includes(node));
+    if (measure) return measure.ordinal;
+    return sourceError(
+      'unsupported_sql',
+      'ORDER BY requires a field, output alias or projected aggregate.',
+      sqlObject(node['FuncCall'])
+    );
+  }
   if (node['A_Const'] == null) {
     const parts = sqlColumnParts(node);
     const output =

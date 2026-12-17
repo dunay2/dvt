@@ -1,4 +1,6 @@
 import { canvasModelWorkspaceTabIds } from '../../../src/app/views/canvas/canvasWorkspaceTabs';
+import { registerCanvasDocumentFrames } from '../../support/canvasDocumentFrames';
+import { revealCanvasSourceCard } from '../../support/canvasNodeInteraction';
 import { getE2eApiCalls, installE2eApiFetchStub, stubE2eJsonApi } from '../../support/e2eApiStub';
 import { registerEmptyModelDeletionJourney } from '../../support/emptyModelDeletion';
 import {
@@ -38,6 +40,7 @@ function selectModelFromCanvas(id: string): void {
 }
 
 describe('model-session', () => {
+  registerCanvasDocumentFrames();
   registerEmptyModelDeletionJourney();
   afterEach(() => {
     // A failed assertion must not leave this test's dirty Model blocking the next navigation.
@@ -112,7 +115,7 @@ describe('model-session', () => {
     cy.get('[data-slot="canvas-model-editor"]:visible')
       .should('have.attr', 'aria-label')
       .and('include', 'Ventas provisionales');
-    assertImportedModelSaved();
+    assertImportedModelSaved().as('savedSource', { type: 'static' });
     cy.get(canvasNavigation).click();
     cy.get(count).should('have.text', '1');
     cy.on('window:before:load', installE2eApiFetchStub);
@@ -122,6 +125,7 @@ describe('model-session', () => {
       'be.visible'
     );
     cy.get(canvasNavigation).click();
+    cy.get<string>('@savedSource').then((id) => revealCanvasSourceCard(id));
     cy.contains('.react-flow__node', 'staged_sales_lines').should('contain.text', 'Columnas (18)');
   });
 

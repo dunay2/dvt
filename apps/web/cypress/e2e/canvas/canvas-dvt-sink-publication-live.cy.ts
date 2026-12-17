@@ -178,13 +178,11 @@ function makeModelEphemeral(
     materialized: 'table',
     resultTarget: { relation },
   });
+  cy.get('select[name="dvt-transform-materialization"]').should('be.visible').select('ephemeral');
+  cy.contains('[data-slot="canvas-node-workbench-panel"] button', /^Apply$/).click();
+  waitForPublicationConfig(scope, modelId, { materialized: 'ephemeral' });
   cy.get('[data-slot="canvas-node-workbench-close"]').click();
   cy.get('.react-flow__controls-fitview').click();
-  getVisibleCanvasNodeByCardTitle('Model 1')
-    .find('[data-slot="graph-node-materialization"]')
-    .click();
-  cy.contains('[role="menuitemradio"]', /^ephemeral$/).click();
-  waitForPublicationConfig(scope, modelId, { materialized: 'ephemeral' });
   openWorkbenchProperties(modelId);
   cy.get('[data-slot="dvt-transform-result-target"]').should('not.exist');
   cy.get('[data-slot="canvas-node-workbench-close"]').click();

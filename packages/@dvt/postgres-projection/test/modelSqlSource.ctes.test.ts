@@ -31,7 +31,7 @@ describe('Model SQL common table expression source', () => {
     expect(document.sidecar.relations.filter(({ sourceRef }) => sourceRef != null)).toHaveLength(1);
   });
 
-  it('does not duplicate a CTE referenced more than once', () => {
+  it('rejects repeated references without distinct aliases', () => {
     const projection = [sqlTarget(sqlField('client_id'))];
     const ast = sqlSelect(
       projection,
@@ -40,8 +40,6 @@ describe('Model SQL common table expression source', () => {
         withClause: { ctes: [cte('candidate', sqlSelect(projection))] },
       }
     );
-    expect(() => compileModelSqlSource(ast, modelSqlContext())).toThrow(
-      /single ordinary reference/u
-    );
+    expect(() => compileModelSqlSource(ast, modelSqlContext())).toThrow(/aliases must be unique/u);
   });
 });

@@ -11,16 +11,27 @@ import {
   canvasRelationalInputPortOffset,
 } from '../canvasRelationalInputPorts';
 
+function connectedChildren(
+  target: CanvasRelationalTreePlacedNode,
+  byLocator: ReadonlyMap<string, CanvasRelationalTreePlacedNode>
+): CanvasRelationalTreePlacedNode['node']['children'] {
+  const { children, sharedInputLocator } = target.node;
+  if (sharedInputLocator == null) return children;
+  const source = byLocator.get(sharedInputLocator);
+  return source == null ? [] : [{ role: 'input', ordinal: 0, node: source.node }];
+}
+
 export function projectCanonicalRelationEdges(
-  nodes: readonly CanvasRelationalTreePlacedNode[]
+  nodes: readonly CanvasRelationalTreePlacedNode[],
+  redirects?: ReadonlyMap<string, string>
 ): readonly CanvasRelationalTreePlacedEdge[] {
   const byLocator = new Map(nodes.map((placed) => [placed.node.locator, placed]));
   return nodes.flatMap((target) => {
     const owner = canvasRelationalInputOwner(target.node);
-    const count =
-      owner == null ? target.node.children.length : canvasRelationalInputPortCount(owner);
-    return target.node.children.flatMap((child, index) => {
-      const source = byLocator.get(child.node.locator);
+    const children = connectedChildren(target, byLocator);
+    const count = owner == null ? children.length : canvasRelationalInputPortCount(owner);
+    return children.flatMap((child, index) => {
+      const source = byLocator.get(redirects?.get(child.node.locator) ?? child.node.locator);
       if (source == null) return [];
       return [
         {

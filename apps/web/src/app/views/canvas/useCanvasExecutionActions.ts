@@ -123,7 +123,8 @@ export function useCanvasExecutionActions({
   const { isCurrentPlanStale } = executionState;
   const planRunReadiness = presentPlanRunReadiness(
     executionState.planRunReadiness,
-    applicationLanguage
+    applicationLanguage,
+    canPlan ? graph.outputReview : undefined
   );
 
   const planAction = useCanvasPlanActionHandler({

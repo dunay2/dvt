@@ -36,7 +36,7 @@ describe('canvasInteractionCommandSurface', () => {
     });
   });
 
-  it('keeps source import out of the background root menu', () => {
+  it('offers only the add menu, keeping source import, validation and preview out of the root', () => {
     const sourceKind = buildTestNodeKind('dvt:source', 'Source');
     const model = buildCanvasContextMenuModel({
       target: {
@@ -116,22 +116,7 @@ describe('canvasInteractionCommandSurface', () => {
     expect(model).toBeNull();
   });
 
-  it('does not expose validation or preview from the background root menu', () => {
-    const model = buildCanvasContextMenuModel({
-      target: {
-        kind: 'pane',
-        screenPosition: { x: 480, y: 320 },
-        flowPosition: { x: 720, y: 180 },
-      },
-      canMutateGraph: true,
-      authoringNodeKinds: [buildTestNodeKind('dvt:source', 'Source')],
-    });
-
-    expect(model.canvasActions).toEqual([{ action: 'open-add-node-catalog', label: 'Add...' }]);
-    expect(model.createNodeActions).toEqual([]);
-  });
-
-  it('does not show add catalog when graph mutation is unavailable', () => {
+  it('offers no catalogue, node or edge action when graph mutation is unavailable', () => {
     const model = buildCanvasContextMenuModel({
       target: {
         kind: 'pane',
@@ -192,7 +177,7 @@ describe('canvasInteractionCommandSurface', () => {
 
     expect(model.canvasActions).toEqual([
       { action: 'open-add-node-catalog', label: 'Add...' },
-      { action: 'open-canvas-settings', label: 'Canvas properties' },
+      { action: 'open-canvas-settings', label: 'Flow properties' },
     ]);
     expect(model.createNodeActions).toEqual([]);
     expect(JSON.stringify(model)).not.toContain('Edit SQL');
@@ -298,22 +283,6 @@ describe('canvasInteractionCommandSurface', () => {
       authoringNodeKinds: [],
     });
 
-    expect(model.edgeActions).toEqual([]);
-  });
-
-  it('fails closed when graph mutation is not allowed', () => {
-    const model = buildCanvasContextMenuModel({
-      target: {
-        kind: 'pane',
-        screenPosition: { x: 480, y: 320 },
-        flowPosition: { x: 720, y: 180 },
-      },
-      canMutateGraph: false,
-      authoringNodeKinds: [buildTestNodeKind('dvt:source', 'Source')],
-    });
-
-    expect(model.canvasActions).toEqual([]);
-    expect(model.createNodeActions).toEqual([]);
     expect(model.edgeActions).toEqual([]);
   });
 

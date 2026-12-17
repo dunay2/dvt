@@ -109,10 +109,10 @@ export function buildCanvasShellViewModel(args: CanvasShellViewModelArgs) {
     canvasGridVisible: store.canvasGridVisible,
     canvasGridColor: store.canvasGridColor,
     canvasSnapToGrid: store.canvasSnapToGrid,
-    viewport: store.persistedViewport,
     frozenNodeIds: store.frozenNodeIds,
     canEditInspectorNode: canEditPresentedInspectorNode(args),
     applyInspectorNodeDraft: args.inspectorCommands.applyInspectorNodeDraft,
+    setInstanceSource: args.inspectorCommands.setInstanceSource,
     applyNodeDraft: args.inspectorCommands.applyNodeDraft,
   };
 }

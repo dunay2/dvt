@@ -40,6 +40,14 @@ export type GraphNodeColumn = Readonly<{
 }>;
 
 export type GraphNodeColumnPortDirection = 'source' | 'target';
+export type GroupedSource = GraphNodeInputResource &
+  Readonly<{
+    modelId: string;
+    sourceId: string;
+    consumers: number;
+    inspect?: () => void;
+  }>;
+
 export type GraphNodeInputResource = Readonly<{
   id: string;
   label: string;

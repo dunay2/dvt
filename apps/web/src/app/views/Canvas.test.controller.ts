@@ -87,6 +87,7 @@ export function buildController(overrides?: Partial<CanvasController>): CanvasCo
   const controller: CanvasController = {
     ...buildDefaultCanvasControllerState(),
     ...buildDefaultCanvasControllerCallbacks(),
+    acknowledgedDraft: null,
     persistedDraft: null,
     adoptSourceRevision: async () => {
       throw new Error('Missing source revision fixture.');

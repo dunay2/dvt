@@ -35,6 +35,7 @@ function buildWorkspaceGraphDraftSaveRequestBody(input: SaveWorkspaceGraphDraftA
     schemaVersion: WORKSPACE_GRAPH_DRAFT_ACTIVE_SCHEMA_VERSION,
     expectedRevision: input.expectedRevision ?? WORKSPACE_GRAPH_DRAFT_INITIAL_REVISION,
     idempotencyKey: input.idempotencyKey,
+    ...(input.worksheet ? { worksheet: input.worksheet } : {}),
     draft: input.draft,
   };
 }

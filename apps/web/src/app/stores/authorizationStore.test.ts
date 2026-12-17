@@ -18,6 +18,7 @@ describe('useAuthorizationStore', () => {
       canListRuns: false,
       canViewRun: false,
       canBrowseFiles: false,
+      canSaveFiles: false,
       canEditEdges: false,
       canPersistGraphDraft: false,
       canManagePlugins: false,

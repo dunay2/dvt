@@ -1,21 +1,27 @@
 /** Owned concern: prove Source Inspector list ordering remains visible and local. */
 import { normalizeProjectCanvasDraft } from '../../../src/app/views/canvas/canvasProjectCanvasLifecycle';
 import { stubStatefulCanvasDraftAuthoring } from '../../support/canvasDraftAuthoring';
+import { revealCanvasSourceCard } from '../../support/canvasNodeInteraction';
+import { getE2eApiCalls, installE2eApiFetchStub, stubE2eJsonApi } from '../../support/e2eApiStub';
 import {
-  getE2eApiCalls,
-  installE2eApiFetchStub,
-  stubE2eJsonApi,
-  waitForE2eApiCall,
-} from '../../support/e2eApiStub';
-import { revealCanvasElement } from '../../support/relationalWorkbench/pointer';
-import {
-  E2E_PROJECT_WORKSPACE,
-  stubShellBootstrapApis,
-  visitWithE2eWorkspaceSession,
-} from '../../support/workspaceSession';
+  revisitWorkbenchCanvas,
+  visitWorkbenchCanvas,
+} from '../../support/relationalWorkbench/navigation';
+import { E2E_PROJECT_WORKSPACE, stubShellBootstrapApis } from '../../support/workspaceSession';
 
 const longColumnName = 'external_customer_account_identifier_from_partner_system';
 const longColumnType = 'character varying(2048) COLLATE "en_US.utf8"';
+const ordersCard = '.react-flow__node[data-id="source-orders"]';
+const reorderedColumns = [
+  'amount',
+  'order_id',
+  'customer',
+  'status',
+  'created_at',
+  'region',
+  longColumnName,
+];
+const reorderedOutputs = ['output:edge-source-model-secondary', 'output:edge-source-model'];
 
 function stubCanvas(
   substraitInnerJoin = false
@@ -69,22 +75,12 @@ function stubCanvas(
 }
 
 function visitCanvas(): void {
-  visitWithE2eWorkspaceSession('/canvas', {
-    onBeforeLoad(window) {
-      window.localStorage.setItem(
-        'dvt-web-application-language',
-        JSON.stringify({ state: { language: 'en' }, version: 0 })
-      );
-    },
-  });
-  waitForE2eApiCall('/workspace/graph/draft', 'GET');
-  cy.get('.react-flow__node[data-id="source-orders"]').should('be.visible');
+  visitWorkbenchCanvas();
+  revealCanvasSourceCard('source-orders');
 }
 
 function openSourceSection(sectionId: 'general' | 'columns' | 'inputs-outputs'): void {
-  cy.get('.react-flow__node[data-id="source-orders"] [data-slot="canvas-node-shell"]')
-    .should('be.visible')
-    .rightclick();
+  cy.get(`${ordersCard} [data-slot="canvas-node-shell"]`).should('be.visible').rightclick();
   cy.contains('[data-slot="canvas-node-context-menu-item"]', 'Properties').click();
   cy.get(`[data-slot="canvas-node-workbench-tab-${sectionId}"]`).click();
 }
@@ -190,6 +186,8 @@ function verifySourceColumnDetailNavigation(): void {
 }
 
 function reorderSourceOutputsWithKeyboard(): void {
+  // The column review resized the viewport. Fit the source again before its next context menu.
+  revealCanvasSourceCard('source-orders');
   openSourceSection('inputs-outputs');
   cy.get('[data-slot="canvas-node-workbench-tab-inputs-outputs"]').should(
     'contain.text',
@@ -205,51 +203,37 @@ function reorderSourceOutputsWithKeyboard(): void {
   cy.get('[data-relationship-id="output:edge-source-model-secondary"]')
     .focus()
     .trigger('keydown', { key: 'ArrowUp', altKey: true });
-  expectOrder('[data-slot="source-relationship-row"]', 'relationshipId', [
-    'output:edge-source-model-secondary',
-    'output:edge-source-model',
-  ]);
+  expectOrder('[data-slot="source-relationship-row"]', 'relationshipId', reorderedOutputs);
   cy.get('[data-relationship-id="output:edge-source-model-secondary"]').should('be.focused');
   cy.get('[data-slot="canvas-node-workbench-close"]').click();
 }
 
-function assertSavedJoinVisualPreference(semantics: unknown): void {
+function assertSavedIcon(nodeId: string, expected: Record<string, unknown>): void {
   cy.wrap(null, { timeout: 20_000 }).should(() => {
     const request = getE2eApiCalls('/workspace/graph/draft', 'PUT').at(-1)?.body as
       { draft: ReturnType<typeof normalizeProjectCanvasDraft> } | undefined;
-    const saved = request?.draft.nodes.find((node) => node.id === 'join-transform');
-    expect(saved?.metadata?.modelIcon).to.equal('join');
-    expect(saved?.metadata?.transformAuthoring).to.deep.equal(semantics);
+    const saved = request?.draft.nodes.find((node) => node.id === nodeId);
+    expect(saved?.metadata).to.deep.include(expected);
   });
 }
 
+function assertNoGraphWrites(): void {
+  cy.then(() => expect(getE2eApiCalls('/workspace/graph/draft', 'PUT')).to.have.length(0));
+}
+
 function assertSourceOrderPreferencesRestored(): void {
-  cy.visit('/canvas', {
-    onBeforeLoad(window) {
-      installE2eApiFetchStub(window);
-    },
+  revisitWorkbenchCanvas(() => {
+    cy.visit('/canvas', { onBeforeLoad: installE2eApiFetchStub });
   });
-  waitForE2eApiCall('/workspace/graph/draft', 'GET');
-  cy.get('.react-flow__node[data-id="source-orders"]').should('be.visible');
+  revealCanvasSourceCard('source-orders');
 
   openSourceSection('columns');
-  expectOrder('[data-slot="source-column-row"]', 'columnName', [
-    'amount',
-    'order_id',
-    'customer',
-    'status',
-    'created_at',
-    'region',
-    longColumnName,
-  ]);
+  expectOrder('[data-slot="source-column-row"]', 'columnName', reorderedColumns);
   cy.get('[data-slot="canvas-node-workbench-close"]').click();
 
   openSourceSection('inputs-outputs');
-  expectOrder('[data-slot="source-relationship-row"]', 'relationshipId', [
-    'output:edge-source-model-secondary',
-    'output:edge-source-model',
-  ]);
-  expect(getE2eApiCalls('/workspace/graph/draft', 'PUT')).to.have.length(0);
+  expectOrder('[data-slot="source-relationship-row"]', 'relationshipId', reorderedOutputs);
+  assertNoGraphWrites();
 }
 
 describe('Canvas Source Inspector ordering', () => {
@@ -259,8 +243,7 @@ describe('Canvas Source Inspector ordering', () => {
 
   it('opens collapsed columns at maximum zoom and restores manual disclosure when leaving it', () => {
     visitCanvas();
-    const columns =
-      '.react-flow__node[data-id="source-orders"] [data-slot="graph-node-column-toggle"]';
+    const columns = `${ordersCard} [data-slot="graph-node-column-toggle"]`;
     const zoomIn = '.react-flow__controls-zoomin';
     const zoomOut = '.react-flow__controls-zoomout';
     const zoomToMaximum = (): void => {
@@ -278,14 +261,15 @@ describe('Canvas Source Inspector ordering', () => {
     cy.get(zoomOut).click();
     cy.get(columns).should('have.attr', 'aria-expanded', 'false');
 
-    revealCanvasElement(columns).click().should('have.attr', 'aria-expanded', 'true');
+    // Zoom is centered on the graph. Fit the source back into view for the manual gesture.
+    revealCanvasSourceCard('source-orders');
+    cy.get(columns).should('be.visible').click();
+    cy.get(columns).should('have.attr', 'aria-expanded', 'true');
     zoomToMaximum();
     cy.get(zoomOut).click();
     cy.get(columns).should('have.attr', 'aria-expanded', 'true');
     cy.get('[data-slot="canvas-draft-save-status"]').should('not.exist');
-    cy.then(() => {
-      expect(getE2eApiCalls('/workspace/graph/draft', 'PUT')).to.have.length(0);
-    });
+    assertNoGraphWrites();
   });
 
   it('offers the sets icon for a canonical join and saves only its visual preference', () => {
@@ -300,7 +284,7 @@ describe('Canvas Source Inspector ordering', () => {
     cy.contains('[role="option"]', /^Join$/).click();
     cy.get(`${card} [data-model-icon="join"]`).should('be.visible');
     cy.get('[data-slot="canvas-node-workbench-panel"]').should('not.exist');
-    assertSavedJoinVisualPreference(semantics);
+    assertSavedIcon('join-transform', { modelIcon: 'join', transformAuthoring: semantics });
     cy.get(`${card} [data-slot="canvas-node-shell"]`).rightclick();
     cy.contains('[data-slot="canvas-node-context-menu-item"]', 'Properties').click();
     cy.get('[data-slot="canvas-node-workbench-panel"] [data-model-icon="join"]').should(
@@ -312,32 +296,27 @@ describe('Canvas Source Inspector ordering', () => {
   it('edits directly from card and header icons without selecting, opening or moving the node', () => {
     // Icon controls must not escape into React Flow selection, drag or double-click editor commands.
     visitCanvas();
-    const card = '.react-flow__node[data-id="source-orders"]';
-    cy.get(card).invoke('attr', 'style').as('initialCardStyle');
-    cy.get('.react-flow__node').its('length').as('initialNodeCount');
-    cy.get(`${card} [data-model-icon-trigger="icon"]`).click();
+    cy.get(ordersCard).invoke('attr', 'style').as('initialCardStyle', { type: 'static' });
+    cy.get('.react-flow__node').its('length').as('initialNodeCount', { type: 'static' });
+    cy.get(`${ordersCard} [data-model-icon-trigger="icon"]`).click();
     cy.get('[role="option"]').should('have.length', 4);
     cy.contains('[role="option"]', /^SQL$/).click();
-    cy.get(`${card} [data-model-icon="sql"]`).should('be.visible');
+    cy.get(`${ordersCard} [data-model-icon="sql"]`).should('be.visible');
     cy.get('[data-slot="canvas-node-workbench-panel"]').should('not.exist');
-    cy.get('@initialCardStyle').then((style) => cy.get(card).should('have.attr', 'style', style));
+    cy.get('@initialCardStyle').then((style) =>
+      cy.get(ordersCard).should('have.attr', 'style', style)
+    );
     cy.get('@initialNodeCount').then((count) =>
       cy.get('.react-flow__node').should('have.length', count)
     );
-    cy.wrap(null, { timeout: 20_000 }).should(() => {
-      const request = getE2eApiCalls('/workspace/graph/draft', 'PUT').at(-1)?.body as
-        { draft: ReturnType<typeof normalizeProjectCanvasDraft> } | undefined;
-      expect(
-        request?.draft.nodes.find((node) => node.id === 'source-orders')?.metadata?.modelIcon
-      ).to.equal('sql');
-    });
+    assertSavedIcon('source-orders', { modelIcon: 'sql' });
     openSourceSection('general');
     cy.get('[data-slot="canvas-source-provider-icon"] [role="combobox"]').focus();
     cy.press(Cypress.Keyboard.Keys.ENTER);
     cy.contains('[role="option"]', /^Model$/).focus();
     cy.press(Cypress.Keyboard.Keys.ENTER);
     cy.get('[data-slot="canvas-source-provider-icon"] [role="combobox"]').should('be.focused');
-    cy.get(`${card} [data-model-icon="model"]`).should('be.visible');
+    cy.get(`${ordersCard} [data-model-icon="model"]`).should('be.visible');
     cy.get('[role="combobox"][aria-label="Icon"]').should('contain.text', 'Model');
   });
 
@@ -350,25 +329,15 @@ describe('Canvas Source Inspector ordering', () => {
     cy.contains('[role="option"]', /^Model$/).focus();
     cy.press(Cypress.Keyboard.Keys.ENTER);
     cy.get('[role="combobox"][aria-label="Icon"]').should('be.focused');
-    cy.get('.react-flow__node[data-id="source-orders"] [data-model-icon="model"]').should(
-      'be.visible'
-    );
+    cy.get(`${ordersCard} [data-model-icon="model"]`).should('be.visible');
     cy.get('[data-slot="canvas-source-provider-icon"] [data-model-icon="model"]').should(
       'be.visible'
     );
     // Startup may also save the draft; wait for this preference's own persisted payload.
-    cy.wrap(null, { timeout: 20_000 }).should(() => {
-      const request = getE2eApiCalls('/workspace/graph/draft', 'PUT').at(-1)?.body as
-        { draft: ReturnType<typeof normalizeProjectCanvasDraft> } | undefined;
-      expect(
-        request?.draft.nodes.find((node) => node.id === 'source-orders')?.metadata?.modelIcon
-      ).to.equal('model');
-    });
+    assertSavedIcon('source-orders', { modelIcon: 'model' });
     // Reinstall the transport fixture on the fresh page; retain its saved server record.
     visitCanvas();
-    cy.get('.react-flow__node[data-id="source-orders"] [data-model-icon="model"]').should(
-      'be.visible'
-    );
+    cy.get(`${ordersCard} [data-model-icon="model"]`).should('be.visible');
     openSourceSection('general');
     cy.get('[role="combobox"][aria-label="Icon"]').click();
     cy.contains('[role="option"]', 'Automatic').click();
@@ -402,15 +371,7 @@ describe('Canvas Source Inspector ordering', () => {
     cy.get('[data-slot="source-column-detail"]').should('not.exist');
     cy.get('[data-slot="source-column-summary"]').should('be.visible');
     dragBefore('[data-column-name="amount"]', '[data-column-name="order_id"]');
-    expectOrder('[data-slot="source-column-row"]', 'columnName', [
-      'amount',
-      'order_id',
-      'customer',
-      'status',
-      'created_at',
-      'region',
-      longColumnName,
-    ]);
+    expectOrder('[data-slot="source-column-row"]', 'columnName', reorderedColumns);
     cy.get('[data-column-name="amount"]')
       .should('be.focused')
       .and('have.attr', 'aria-selected', 'true');
@@ -420,7 +381,7 @@ describe('Canvas Source Inspector ordering', () => {
     cy.get('[data-slot="canvas-node-workbench-close"]').click();
 
     reorderSourceOutputsWithKeyboard();
-    expect(getE2eApiCalls('/workspace/graph/draft', 'PUT')).to.have.length(0);
+    assertNoGraphWrites();
     cy.window().then((window) => {
       expect(window.localStorage.getItem('dvt-web-canvas-interaction')).to.contain(
         'inspectorListOrdersByNode'

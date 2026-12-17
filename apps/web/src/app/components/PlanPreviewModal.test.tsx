@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import React, { act } from 'react';
+import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -257,7 +257,7 @@ describe('PlanPreviewModal', () => {
 
     const bodyText = document.body.textContent ?? '';
     expect(bodyText).toContain('Authoritative dbt project revision');
-    expect(document.querySelector('[aria-label="Canvas"]')?.textContent).toBe('analytics-canvas');
+    expect(document.querySelector('[aria-label="Flow"]')?.textContent).toBe('analytics-canvas');
     expect(bodyText).toContain('analytics');
     expect(bodyText).toContain('model.analytics.orders');
     expect(document.querySelector('[aria-label="Requested resources"]')?.textContent).toBe(
@@ -303,8 +303,8 @@ describe('PlanPreviewModal', () => {
       );
     });
 
-    expect(document.body.textContent).toContain('Protected Canvas authority');
-    expect(document.querySelector('[aria-label="Canvas"]')?.textContent).toBe('canvas-main');
+    expect(document.body.textContent).toContain('Protected Flow authority');
+    expect(document.querySelector('[aria-label="Flow"]')?.textContent).toBe('canvas-main');
     expect(document.body.textContent).not.toContain('Project root');
   });
 });

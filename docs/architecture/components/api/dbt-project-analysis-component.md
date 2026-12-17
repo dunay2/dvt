@@ -196,3 +196,30 @@ Adapter tests are grouped by process, identity, snapshot and diagnostics behavio
 reuse tests separate concurrency, invalidation and compilation. The same assertions
 and native process interactions remain required. Authorization, Preview selection
 and execution admission remain with their existing application owners.
+
+## Logical dbt references from the worksheet and Canvas
+
+ADR-0060 keeps file ownership separate from graph authoring. For an imported
+project, ProjectDbtGraphFromFiles reads the native manifest. A source's public
+name and source name identify it. Its declared database, schema and identifier
+describe its physical location. A model's physical alias is independent of its
+name and unique ID. These values do not confer connection access.
+
+```text
+Canvas IDs → selected origin → GenerateDbtWorkspaceArtifacts → SQL and YAML
+dbt files → native manifest → ProjectDbtGraphFromFiles → worksheet choices
+worksheet → CreateWorksheetDbtModel → structural validation → guarded file write
+```
+
+GenerateDbtWorkspaceArtifacts groups tables by logical source and rejects
+conflicting definitions. The [identifier](https://docs.getdbt.com/reference/resource-properties/identifier)
+can change without rewriting consumers. Models can configure a physical alias.
+CreateWorksheetDbtModel accepts one SELECT with literal
+[ref](https://docs.getdbt.com/reference/dbt-jinja-functions/ref) and
+[source](https://docs.getdbt.com/reference/dbt-jinja-functions/source)
+calls at relation positions. The adapter recognizes only the existing literal
+subset. The PostgreSQL AST proves each position. The application requires
+one matching resource per call in the current authorized project projection,
+rejects self references and preserves the calls in the new file. Ordinary
+worksheet execution still expects PostgreSQL. Dynamic expressions and macros
+remain with native dbt file authoring. No graph or file is written on refusal.

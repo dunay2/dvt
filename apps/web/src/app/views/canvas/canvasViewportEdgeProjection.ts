@@ -67,6 +67,7 @@ function viewportEdgeEqual(left: Edge, right: Edge): boolean {
 }
 
 export function canvasViewportEdgesEqual(left: Edge[], right: Edge[]): boolean {
+  if (left === right) return true;
   return (
     left.length === right.length &&
     left.every((edge, index) => viewportEdgeEqual(edge, right[index]!))

@@ -66,6 +66,34 @@ describe('document creation while Canvas opens', () => {
     });
   }
 
+  it('closes the choices before navigating and focuses the name only after Canvas activation', async () => {
+    let reveal: (() => void) | undefined;
+    await act(async () =>
+      ui.root.render(
+        <WorkbenchActivation.Provider
+          value={(_, select) => {
+            reveal = select;
+          }}
+        >
+          <WorkbenchNewDocument active="sql" onNewSheet={vi.fn()} />
+        </WorkbenchActivation.Provider>
+      )
+    );
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'New' })));
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Flow' })));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('textbox')).toBeNull();
+    await act(async () => {
+      show('canvas');
+      reveal?.();
+    });
+    const input = screen.getByRole('textbox', { name: 'Flow name' });
+    expect(document.activeElement).toBe(input);
+    expect(screen.getByRole('button', { name: 'Create' }).hasAttribute('disabled')).toBe(true);
+    await act(async () => fireEvent.keyDown(input, { key: 'Escape' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('waits for the draft, then opens the catalogue once', async () => {
     await requestModel();
     expect(error).not.toHaveBeenCalled();

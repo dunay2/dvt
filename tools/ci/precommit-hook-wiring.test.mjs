@@ -29,7 +29,10 @@ test('pre-commit hook wiring avoids pnpm commit lifecycle duplication', () => {
     false,
     'Do not define a root "precommit" script: pnpm commit runs it as a lifecycle script before the Git hook.'
   );
-  assert.equal(packageJson.scripts['hooks:precommit'], 'lint-staged && pnpm precommit:determinism');
+  assert.equal(
+    packageJson.scripts['hooks:precommit'],
+    'lint-staged --max-arg-length 4096 && pnpm precommit:determinism'
+  );
   assert.match(preCommitHook, /pnpm run hooks:precommit/);
   assert.doesNotMatch(preCommitHook, /pnpm run precommit(?:\s|$)/);
 });

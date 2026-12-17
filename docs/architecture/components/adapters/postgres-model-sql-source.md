@@ -251,14 +251,65 @@ named windows have the same canonical representation. Each SELECT owns its
 window bindings, including inside a CTE and on each side of a set operation.
 See [#4155](https://github.com/dunay2/dvt/issues/4155).
 
-A nonrecursive CTE with one use and default materialization compiles in the
-lexical scope of its declaration. The worksheet resolves the physical inputs
-inside that same scope before proposing the Model. Later definitions can use
-earlier ones. Schema-qualified relations still refer to published inputs.
-Explicit materialization, repeated references and column-list aliases require
-separate semantic coverage. An integer compared with a bigint is widened in the
+A nonrecursive CTE resolves in its declaration scope. A single use compiles
+as an ordinary subquery. For repeated uses the compiler stores one PlanRel
+per shared definition, after the root, in dependency order. A ReferenceRel
+per use retains its own anchor and fields. Subtree ordinals are positive
+and must refer to an earlier definition or originate in the root. Reject
+cycles, inaccessible definitions and missing targets. The SQL projector
+emits a single WITH declaration per shared subtree. Worksheet binding skips
+CTE range variables and still authorizes each underlying physical source.
+
+```mermaid
+flowchart LR
+  Inputs[Authorized inputs] --> Versions[Shared versions]
+  Versions --> Count[Scalar count]
+  Versions --> Ranked[Rank and group]
+  Ranked --> Control[Shared control]
+  Control --> Last[Ordered fetch of one row]
+  Control --> Totals[Global aggregate]
+  Count --> Output[Left joins and final projection]
+  Last --> Output
+  Totals --> Output
+```
+
+A scalar SELECT target must be uncorrelated, return one field and prove at
+most one row through a global aggregate or a constant LIMIT 1. A left join
+on true preserves the outer row and the empty-input NULL. Relation selection
+retains only reachable definitions and remaps their ordinals on a clone.
+Canvas uses the same validated relation index. One reference owns the
+placement of its definition. Other references point at that same card
+through distinct edges, so a repeated use cannot duplicate the graph.
+A localized edit may change a definition with multiple readers only if
+every reader still names that definition by its plan ordinal. Stage and
+validate the edges and affected fingerprints before advancing the session.
+Only a complete SQL compilation may reorganize the definition list.
+
+For [#4308](https://github.com/dunay2/dvt/issues/4308), reuse an input
+SELECT only when a validated Project has no expressions and emits all
+input ordinals exactly once in order. Keep the output schema, aliases,
+hidden ordering keys and the original authoring plan. Preserve the normal
+lowering path for partial publication, computations, reordering and
+shared range names.
+Explicit materialization and CTE column-list aliases remain outside the
+profile. An integer compared with a bigint is widened in the
 canonical predicate. This preserves PostgreSQL comparisons, including a literal
 bound on a ranking result. See [#4156](https://github.com/dunay2/dvt/issues/4156).
+
+For [#4156](https://github.com/dunay2/dvt/issues/4156), a target may combine
+a field with an integer literal through a typed arithmetic overload. Keep
+PostgreSQL int4 arithmetic at int4 with overflow errors. This matters before
+a UNION or SUM because widening an operand would change the aggregate type.
+A literal beside a column is an expression per input row, including when
+the input has zero rows. The source-free literal row remains separate.
+
+```mermaid
+flowchart LR
+  Target[SELECT target] --> Operands[Bound fields and literals]
+  Operands --> Catalogue[Exact admitted signature]
+  Catalogue --> Project[Canonical Project]
+  Project --> SQL[Editable and execution SQL]
+```
 
 Grouped and global `COUNT(*)` and `COUNT(field)` use the canonical `count`
 aggregate with zero or one argument respectively and a required `i64` result.
@@ -278,6 +329,11 @@ Boolean conditions and type-aligned bigint or scale-zero decimal branches.
 An absent ELSE yields NULL and an explicit integer zero remains a value.
 PostgreSQL `SUM(integer)` returns nullable `bigint`, through `sum:i32` with
 checked overflow. Bigint and admitted decimal sums return `numeric`.
+A grouped or moving decimal sum retains its input scale at precision 38.
+Mixed int4 and decimal products and differences first widen the integer to
+`decimal(10,0)`. Bind the exact Substrait result shape before constructing
+the expression. Reject an operation if it would round a fractional digit.
+Check overflow in execution SQL and the declared scale on re-entry.
 
 `DISTINCT ON` with its keys at the start of `ORDER BY` selects the first
 row per partition using the existing canonical row number and filter. The
@@ -443,6 +499,37 @@ The extracted SQL browser fixture remains a controlled-runtime support module in
 the existing browser ownership registry. Its admission is checked against the
 actual transitive scenario imports by the shared fixture-closure contract. This
 adds no scenario, runtime, wildcard or alternate routing catalog.
+
+## Conversion, revision and comparison
+
+The worksheet prepares a proposal under the active Canvas authority. A failure
+before a context exists can identify an unsupported construct and its location,
+but cannot issue a context digest or authorize confirmation. Diagnostics for
+bound SQL omit offsets when the original text differs. The comparison operator,
+including null semantics, is never substituted. The worksheet can offer a dbt
+handoff only for an authorized file and a matching configuration digest.
+
+A committed worksheet proposal invalidates the existing scoped graph query.
+A clean mounted Canvas adopts the returned revision and its canonical snapshot
+together. Local authoring continues through compare-and-swap and explicit
+recovery. Inspector changes remain local until submitted or reset. New cards
+use free slots without shifting existing coordinates. A choice between valid
+terminal graphs keeps Preview gated until selection without creating a problem.
+
+The aggregate alias belongs to the intermediate field as well as the final
+output. Earlier duplicate names are disambiguated by direct lineage or ordinal.
+The worksheet supplies its original proposal request to SaveWorkspaceGraphDraft.
+The API recompiles it under the authenticated scope and checks its digest
+against the exact submitted graph. Fresh local relation and field IDs are
+matched by declaration order, preserving references and plan bytes. A stale
+retry can only replay the same receipt or return a conflict.
+
+The PostgreSQL graph transaction binds the exact text to its creation revision,
+digest, author, environment, project, tenant, Canvas and model. Removing that
+model removes its comparison copy. ProjectCanvasModelSqlContext returns the
+verified text only to its original principal after authorized context resolution.
+It never becomes an executable substitute or part of the saved graph DTO.
+Older models and other users have no comparison unless an authentic origin exists.
 
 ## Required proof
 

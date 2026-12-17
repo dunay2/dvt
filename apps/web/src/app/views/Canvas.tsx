@@ -6,6 +6,9 @@ import { useCallback, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import type { DbtProjectImportResult, DbtProjectSourceTableDeclaration } from '@dvt/contracts';
 
+import { PendingDestinations } from '../components/canvas/PendingDestination';
+import { InspectorDestinations } from './canvas/useInspectorDestination';
+import { useCanvasDestinationRecovery } from './canvas/useCanvasDestinationRecovery';
 import { SourceBindingProvider } from './canvas/rebind/SourceBindingProvider';
 import CanvasModalHost from './canvas/CanvasModalHost';
 import CanvasShell from './canvas/CanvasShell';
@@ -61,7 +64,7 @@ function GraphDraftAuthorityContent({
   const reactFlow = useReactFlow<Node, Edge>();
   const warehouseSourceDataSampleQuery = useWarehouseSourceDataSampleQueryPort();
   const canvasTransformDataSampleQuery = useCanvasTransformDataSampleQueryPort();
-  const controller = useCanvasController();
+  const { controller, journal, notice } = useCanvasDestinationRecovery(useCanvasController());
   const effectiveRunId = referencedRunId ?? controller.activeRunId ?? undefined;
   const runSnapshotQuery = useRunSnapshotQuery(controller.workspaceLayoutKey, effectiveRunId);
   const routeViewState = deriveCanvasRouteViewState(controller);
@@ -87,12 +90,16 @@ function GraphDraftAuthorityContent({
   };
 
   return (
-    <SourceBindingProvider state={controller}>
-      <CanvasRouteSurface
-        shellProps={shellProps}
-        modalHostProps={buildCanvasModalHostProps(controller)}
-      />
-    </SourceBindingProvider>
+    <InspectorDestinations.Provider value={journal}>
+      <PendingDestinations.Provider value={notice}>
+        <SourceBindingProvider state={controller}>
+          <CanvasRouteSurface
+            shellProps={shellProps}
+            modalHostProps={buildCanvasModalHostProps(controller)}
+          />
+        </SourceBindingProvider>
+      </PendingDestinations.Provider>
+    </InspectorDestinations.Provider>
   );
 }
 

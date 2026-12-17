@@ -94,6 +94,11 @@ export * from './contracts/planner/TransformationFlowPreview.v1.js';
 export * from './contracts/planner/PlanPreviewProvenance.v1.js';
 export * from './contracts/planner/CanvasAuthoringFieldPolicy.v1.js';
 export {
+  WORKSPACE_GRAPH_CARD_PITCH,
+  vacantWorkspaceCardPosition,
+  initialWorkspaceCardPosition,
+} from './contracts/planner/WorkspaceGraphCardLayout.v1.js';
+export {
   WORKSPACE_GRAPH_AUTHORING_EDGE_RELATION,
   WORKSPACE_GRAPH_AUTHORING_NODE_ROLE,
   WORKSPACE_GRAPH_AUTHORING_NODE_STATUS,
@@ -123,6 +128,11 @@ export type {
 } from './contracts/planner/WorkspaceGraphAuthoringDraft.v1.js';
 export * from './contracts/planner/WorkspaceGraphAuthoringEdgeExecution.v1.js';
 export {
+  isWorkspaceInstanceSourcePair,
+  isWorkspaceNativeModel,
+  workspaceSourceTableIdentifier,
+} from './contracts/planner/WorkspaceInstanceSource.v1.js';
+export {
   resolveWorkspaceNodeInstances,
   workspaceNodeDefinitionId,
   projectWorkspaceNodeInstanceEdges,
@@ -144,6 +154,7 @@ export {
 } from './contracts/planner/DbtProjectGraphProjection.v1.js';
 export * from './contracts/planner/index.js';
 export * from './contracts/planner/WorkspaceGraphDraft.v1.js';
+export * from './contracts/entities/EntityModel.v1.js';
 export * from './contracts/planner/PlanCompileStepTypeConfigs.v1.js';
 export {
   ConcurrencyPolicySchema,

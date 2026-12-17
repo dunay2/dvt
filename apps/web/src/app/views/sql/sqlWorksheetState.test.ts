@@ -1,7 +1,11 @@
 /** Prove request identities cannot overwrite a newer buffer or publish old results. */
 import { expect, it } from 'vitest';
 import { buildSqlWorksheetTestResponse } from './sqlWorksheet.test-fixtures';
-import { createSqlWorksheetState, reduceSqlWorksheetState } from './sqlWorksheetState';
+import {
+  worksheetChanges,
+  createSqlWorksheetState,
+  reduceSqlWorksheetState,
+} from './sqlWorksheetState';
 
 it('starts with an empty buffer and no connection rather than executing a seeded query', () => {
   expect(createSqlWorksheetState()).toMatchObject({
@@ -99,4 +103,36 @@ it('clears connection-bound data when the selected connection changes', () => {
     result: null,
     pending: null,
   });
+});
+
+it('reports only a changed limit and keeps the last identified rows on transport failure', () => {
+  const { execution, result } = buildSqlWorksheetTestResponse();
+  const prior = {
+    ...createSqlWorksheetState(),
+    execution,
+    result: result!,
+    sql: execution.sql,
+    connectionId: execution.connectionRef.connectionId,
+    limit: 2,
+  };
+  expect(worksheetChanges(prior)).toEqual(['rowLimit']);
+  expect(worksheetChanges({ ...prior, limit: execution.limit, sql: 'SELECT 2' })).toEqual(['sql']);
+  const pending = reduceSqlWorksheetState(prior, { type: 'request-start', id: 7, kind: 'execute' });
+  const failed = reduceSqlWorksheetState(pending, {
+    type: 'request-finished',
+    id: 7,
+    outcome: { kind: 'failure', reason: 'unavailable' },
+  });
+  expect(failed.previousSample).toEqual({ execution, result });
+  expect(failed.failedAttempt).toBe(7);
+  expect(
+    reduceSqlWorksheetState(failed, { type: 'connection', id: 'other' }).previousSample
+  ).toBeUndefined();
+  expect(
+    reduceSqlWorksheetState(pending, {
+      type: 'request-finished',
+      id: 7,
+      outcome: { kind: 'failure', reason: 'denied' },
+    }).previousSample
+  ).toBeUndefined();
 });

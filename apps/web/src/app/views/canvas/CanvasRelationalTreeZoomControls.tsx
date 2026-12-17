@@ -1,6 +1,9 @@
 /** Owned concern: present zoom controls for the relational-tree viewport. */
 import { Minus, Plus, Scan } from 'lucide-react';
-import { RelationalNavigationControls } from './relational-layout/RelationalNavigationControls';
+import {
+  RelationalNavigationControls,
+  type JoinScope,
+} from './relational-layout/RelationalNavigationControls';
 
 import type { CanvasRelationalTreeWorkbenchCopy } from './canvasRelationalTreeWorkbench.types';
 import {
@@ -14,12 +17,14 @@ export function CanvasRelationalTreeZoomControls({
   minimumZoom = CANVAS_RELATIONAL_TREE_MIN_ZOOM,
   onChange,
   onFit,
+  joinScope,
 }: Readonly<{
   copy: CanvasRelationalTreeWorkbenchCopy;
   zoom: number;
   minimumZoom?: number;
   onChange: (delta: number) => void;
   onFit: () => void;
+  joinScope?: JoinScope;
 }>): JSX.Element {
   return (
     <div className="flex items-center gap-1">
@@ -57,7 +62,7 @@ export function CanvasRelationalTreeZoomControls({
       >
         <Plus className="size-4" />
       </button>
-      <RelationalNavigationControls />
+      <RelationalNavigationControls scope={joinScope} />
     </div>
   );
 }

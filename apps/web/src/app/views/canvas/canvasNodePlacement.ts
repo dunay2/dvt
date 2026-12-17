@@ -1,26 +1,44 @@
 /** Share the initial card position between the project Canvas and its saved draft. */
+import {
+  initialWorkspaceCardPosition as initialCanvasNodePosition,
+  vacantWorkspaceCardPosition,
+} from '@dvt/contracts';
+export { initialCanvasNodePosition };
 import type { CanvasPosition } from '../../types/canvasPositions';
 import type { CanvasNodePositions } from './canvasAuthoringRuntime.types';
-
-export function initialCanvasNodePosition(index: number): CanvasPosition {
-  // A collapsed card spans 24rem. Leave space for the handles and the next row.
-  return { x: (index % 3) * 448, y: Math.floor(index / 3) * 224 };
-}
 
 /** Re-space only an untouched automatic grid. One custom coordinate keeps the whole layout. */
 export function resolveCanvasGrid(
   ids: readonly string[],
   saved: CanvasNodePositions
 ): CanvasNodePositions {
-  const automatic =
+  if (isLegacyGrid(ids, saved))
+    return Object.fromEntries(ids.map((id, index) => [id, initialCanvasNodePosition(index)]));
+  if (ids.every((id) => saved[id] != null)) return saved;
+  const result = { ...saved };
+  const occupied = ids.flatMap((id) => (saved[id] ? [saved[id]!] : []));
+  ids.forEach((id, index) => {
+    if (result[id]) return;
+    const position = vacantWorkspaceCardPosition(initialCanvasNodePosition(index), occupied);
+    result[id] = position;
+    occupied.push(position);
+  });
+  return result;
+}
+
+function isLegacyGrid(ids: readonly string[], saved: CanvasNodePositions) {
+  return (
     ids.length > 1 &&
-    ids.every((id, index) => {
-      const position = saved[id];
-      return position?.x === (index % 3) * 250 && position.y === Math.floor(index / 3) * 150;
-    });
-  return automatic
-    ? Object.fromEntries(ids.map((id, index) => [id, initialCanvasNodePosition(index)]))
-    : saved;
+    [
+      { x: 250, y: 150 },
+      { x: 448, y: 224 },
+    ].some((step) =>
+      ids.every(
+        (id, index) =>
+          saved[id]?.x === (index % 3) * step.x && saved[id]?.y === Math.floor(index / 3) * step.y
+      )
+    )
+  );
 }
 
 export function readNewCanvasCardPositions(

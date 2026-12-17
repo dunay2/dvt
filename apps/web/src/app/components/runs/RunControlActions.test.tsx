@@ -60,6 +60,20 @@ describe('RunControlActions', () => {
     expect(container?.querySelector('[data-slot="run-control-actions"]')).toBeNull();
   });
 
+  it('omits a terminal cancellation in the detail while keeping the permitted recovery', async () => {
+    await renderActions({
+      compact: false,
+      availability: {
+        cancel: { available: false, reason: 'run_terminal' },
+        recover: { available: true },
+      },
+    });
+    expect(container?.querySelector('[data-slot="run-cancel-action"]')).toBeNull();
+    expect(
+      container?.querySelector<HTMLButtonElement>('[data-slot="run-recover-action"]')?.disabled
+    ).toBe(false);
+  });
+
   it('enables only backend-authorized actions and exposes the unavailable reason', async () => {
     await renderActions();
 
@@ -131,66 +145,29 @@ describe('RunControlActions', () => {
     );
   });
 
-  it('explains when recovery context integrity cannot be verified', async () => {
-    await renderActions({
-      availability: {
-        cancel: { available: false, reason: 'run_terminal' },
-        recover: { available: false, reason: 'source_context_untrusted' },
-      },
-    });
+  it.each([
+    ['source_context_untrusted', 'en', 'cannot be verified'],
+    ['source_plan_unavailable', 'en', 'execution plan is no longer available'],
+    ['source_adapter_unavailable', 'en', 'runtime adapter is not configured'],
+    ['recovery_evidence_unknown', 'es', 'Abre la ejecución'],
+  ] as const)(
+    'explains why recovery is unavailable for %s',
+    async (reason, locale, description) => {
+      await renderActions({
+        locale,
+        availability: {
+          cancel: { available: false, reason: 'run_terminal' },
+          recover: { available: false, reason },
+        },
+      });
 
-    expect(
-      container
-        ?.querySelector<HTMLButtonElement>('[data-slot="run-recover-action"]')
-        ?.getAttribute('aria-description')
-    ).toContain('cannot be verified');
-  });
-
-  it('explains when the original execution plan is unavailable', async () => {
-    await renderActions({
-      availability: {
-        cancel: { available: false, reason: 'run_terminal' },
-        recover: { available: false, reason: 'source_plan_unavailable' },
-      },
-    });
-
-    expect(
-      container
-        ?.querySelector<HTMLButtonElement>('[data-slot="run-recover-action"]')
-        ?.getAttribute('aria-description')
-    ).toContain('execution plan is no longer available');
-  });
-
-  it('explains when the original runtime adapter is unavailable', async () => {
-    await renderActions({
-      availability: {
-        cancel: { available: false, reason: 'run_terminal' },
-        recover: { available: false, reason: 'source_adapter_unavailable' },
-      },
-    });
-
-    expect(
-      container
-        ?.querySelector<HTMLButtonElement>('[data-slot="run-recover-action"]')
-        ?.getAttribute('aria-description')
-    ).toContain('runtime adapter is not configured');
-  });
-
-  it('asks the user to open the run when list recovery evidence is unknown', async () => {
-    await renderActions({
-      locale: 'es',
-      availability: {
-        cancel: { available: false, reason: 'run_terminal' },
-        recover: { available: false, reason: 'recovery_evidence_unknown' },
-      },
-    });
-
-    expect(
-      container
-        ?.querySelector<HTMLButtonElement>('[data-slot="run-recover-action"]')
-        ?.getAttribute('aria-description')
-    ).toContain('Abre la ejecución');
-  });
+      expect(
+        container
+          ?.querySelector<HTMLButtonElement>('[data-slot="run-recover-action"]')
+          ?.getAttribute('aria-description')
+      ).toContain(description);
+    }
+  );
 
   it('explains when cancellation is waiting for authoritative runtime dispatch', async () => {
     await renderActions({

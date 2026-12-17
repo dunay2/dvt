@@ -6,9 +6,6 @@
  */
 import {
   Controls,
-  useReactFlow,
-  useStore,
-  useNodesInitialized,
   ReactFlow,
   MiniMap,
   type Edge,
@@ -18,15 +15,12 @@ import {
   type ReactFlowProps,
   type AriaLabelConfig,
 } from '@xyflow/react';
-import { ComparisonExplorer } from '../../components/shell/workbenchContext';
-import {
-  useState,
-  useContext,
-  useEffect,
-  type DragEventHandler,
-  type ReactNode,
-  type RefObject,
-} from 'react';
+import { spaceFlowInputCards } from './canvasFlowSourceGroups';
+import { CanvasDocumentLayout } from './CanvasDocumentLayout';
+import { useMemo, type DragEventHandler, type RefObject } from 'react';
+import { CanvasCardDensityControl, type useCanvasCardDensity } from './CanvasCardDensity';
+import { CanvasPreviewOutputChoices } from './CanvasPreviewOutputChoices';
+import type { PlanRunReadinessReadModel } from './canvasPlanReadiness';
 import { Button } from '../../components/ui/button';
 
 import {
@@ -53,12 +47,12 @@ import type { CanvasGraphFilterControlBinding } from './canvasGraphFilterControl
 import { CanvasColumnLineageEdge } from './CanvasColumnLineageEdge';
 import { CanvasDependencyEdge } from './CanvasDependencyEdge';
 import { useCanvasViewportDragFrames } from './useCanvasViewportDragFrames';
+import { MIN_CANVAS_ZOOM, MAX_CANVAS_ZOOM } from './canvasViewportBounds';
 import { CANVAS_FIT_VIEW_OPTIONS, useCanvasDocumentFraming } from './useCanvasViewportLifecycle';
 import { useCanvasAlgebraicDrop } from './useCanvasAlgebraicDrop';
 import styles from './CanvasViewportSurfaceView.module.css';
 import interactionStyles from './canvasViewportInteraction.module.css';
 
-const overviewZoom = 0.7;
 const CANVAS_EDGE_TYPES = {
   dependency: CanvasDependencyEdge,
   columnLineage: CanvasColumnLineageEdge,
@@ -66,8 +60,10 @@ const CANVAS_EDGE_TYPES = {
 
 type CanvasViewportSurfaceViewProps = Readonly<{
   canvasId?: string;
+  density: ReturnType<typeof useCanvasCardDensity>;
   inspectOutput?: () => void;
-  previewChoices?: ReactNode;
+  previewReadiness?: PlanRunReadinessReadModel;
+  onFocusOutput?: (id: string) => void;
   viewportRef: RefObject<HTMLDivElement>;
   resolvedCanvasPalette: CanvasHexColor;
   canEditEdges: boolean;
@@ -126,6 +122,14 @@ export function buildCanvasReactFlowAriaLabelConfig(
   };
 }
 
+function resolveCanvasImpactFocus(target: EventTarget | null): string | null {
+  if (!(target instanceof Element)) return null;
+  const input = target.closest<HTMLElement>('[data-input-id][data-source-id]');
+  return (
+    input?.dataset.sourceId ?? target.closest<HTMLElement>('.react-flow__node')?.dataset.id ?? null
+  );
+}
+
 function resolveMiniMapNodeColor(node: { data?: unknown }): string {
   const pluginKind = (node.data as { pluginKind?: string }).pluginKind ?? 'dvt:unknown';
   return resolveNodeKindRegistration(pluginKind).minimapColor;
@@ -139,22 +143,9 @@ type CanvasReactFlowSurfaceProps = Omit<
   | 'nodeHealthPopoverModel'
   | 'graphFilterController'
   | 'inspectOutput'
-  | 'previewChoices'
-> & { onCloseGraphFilter: () => void; onOverviewChange: (overview: boolean) => void };
-
-/** Follow measured pane geometry until the user positions the graph. */
-function FitComparison({ manual }: Readonly<{ manual: RefObject<boolean> }>) {
-  const flow = useReactFlow();
-  const measured = useNodesInitialized();
-  const width = useStore((state) => state.width);
-  const height = useStore((state) => state.height);
-  useEffect(() => {
-    if (!measured || !width || !height) return;
-    if (manual.current) return;
-    void flow.fitView(CANVAS_FIT_VIEW_OPTIONS);
-  }, [flow, measured, width, height, manual]);
-  return null;
-}
+  | 'previewReadiness'
+  | 'onFocusOutput'
+> & { onCloseGraphFilter: () => void };
 
 function CanvasViewportReactFlowSurface({
   canvasId,
@@ -183,20 +174,20 @@ function CanvasViewportReactFlowSurface({
   onMiniMapNodeClick,
   graphSearchController,
   onCloseGraphFilter,
-  onOverviewChange,
+  density,
   copy,
 }: CanvasReactFlowSurfaceProps): JSX.Element {
-  const comparison = useContext(ComparisonExplorer);
-  const manual = useCanvasDocumentFraming(canvasId, viewport, nodesWithImpact);
-  const markManual = () => {
-    manual.current = true;
-  };
-  const trackMovement: NonNullable<ReactFlowProps['onMoveStart']> = (event) => {
-    if (event != null) markManual();
-  };
-  const columnPorts = useMeasuredColumnEdges(edges);
-  const algebraicDrop = useCanvasAlgebraicDrop(nodesWithImpact, canEditEdges);
-  const dragFrames = useCanvasViewportDragFrames(algebraicDrop.nodes, onNodesChange);
+  const spaced = useMemo(() => spaceFlowInputCards(nodesWithImpact), [nodesWithImpact]);
+  const framing = useCanvasDocumentFraming({
+    canvasId,
+    viewport,
+    nodes: spaced,
+    viewportRef: contextMenuPresenter.contextSurfaceRef,
+    onViewportChange,
+  });
+  const columnPorts = useMeasuredColumnEdges(edges, density.compact);
+  const algebraicDrop = useCanvasAlgebraicDrop(spaced, canEditEdges, canvasId);
+  const dragFrames = useCanvasViewportDragFrames(canvasId, algebraicDrop.nodes, onNodesChange);
   const interaction = resolveCanvasViewportInteraction(canDeleteWithKeyboard);
   const backgroundAdd = useCanvasBackgroundAddMenuGesture();
   const handlePaneClick: NonNullable<ReactFlowProps<Node, Edge>['onPaneClick']> =
@@ -240,11 +231,7 @@ function CanvasViewportReactFlowSurface({
           contextMenuPresenter.handleViewportDoubleClick(event);
       }}
       onFocusCapture={function onFocusCaptureHandler(event) {
-        onImpactFocusNodeChange?.(
-          event.target instanceof Element
-            ? (event.target.closest<HTMLElement>('.react-flow__node')?.dataset.id ?? null)
-            : null
-        );
+        onImpactFocusNodeChange?.(resolveCanvasImpactFocus(event.target));
       }}
       onKeyDownCapture={function onKeyDownCaptureHandler(event) {
         activateFocusedCanvasNodeFromKeyboard(event);
@@ -262,7 +249,7 @@ function CanvasViewportReactFlowSurface({
       <CanvasMeasuredColumnPorts.Provider value={columnPorts.onColumnLayout}>
         <ReactFlow
           {...interaction.flow}
-          onMoveStart={trackMovement}
+          onMoveStart={framing.onMoveStart}
           nodes={dragFrames.nodes}
           edges={columnPorts.edges}
           onNodesChange={canMoveNodes ? dragFrames.onNodesChange : undefined}
@@ -286,26 +273,27 @@ function CanvasViewportReactFlowSurface({
           disableKeyboardA11y={!canSelectNodes}
           fitView={viewport == null}
           fitViewOptions={CANVAS_FIT_VIEW_OPTIONS}
-          minZoom={0.35}
+          minZoom={MIN_CANVAS_ZOOM}
+          maxZoom={MAX_CANVAS_ZOOM}
           defaultViewport={viewport ?? undefined}
-          onMove={(_event, nextViewport) => onOverviewChange(nextViewport.zoom < overviewZoom)}
-          onMoveEnd={function onMoveEndHandler(event, nextViewport) {
-            if (event != null) {
-              onViewportChange(nextViewport);
-            }
-          }}
+          onMove={(_event, nextViewport) => density.onZoom(nextViewport.zoom)}
+          onMoveEnd={framing.onMoveEnd}
           onDrop={onDrop}
           onDragOver={onDragOver}
           onEdgeContextMenu={handleEdgeContextMenu}
           className={`${styles.flow} ${interactionStyles.surface}`}
           ariaLabelConfig={buildCanvasReactFlowAriaLabelConfig(copy)}
         >
-          {comparison && viewport == null && <FitComparison manual={manual} />}
+          <CanvasDocumentLayout
+            key={canvasId}
+            nodes={dragFrames.nodes}
+            fitInitial={framing.fitInitial}
+          />
           <Controls
             {...interaction.controls}
-            onZoomIn={markManual}
-            onZoomOut={markManual}
-            onFitView={markManual}
+            onZoomIn={framing.onControl}
+            onZoomOut={framing.onControl}
+            onFitView={framing.onControl}
             fitViewOptions={CANVAS_FIT_VIEW_OPTIONS}
           />
           <MiniMap
@@ -336,13 +324,13 @@ export function CanvasViewportSurfaceView({
   graphSearchController,
   graphFilterController,
   inspectOutput,
-  previewChoices,
+  previewReadiness,
+  onFocusOutput,
   copy,
+  density,
   ...reactFlowSurfaceProps
 }: CanvasViewportSurfaceViewProps): JSX.Element {
-  const [overview, setOverview] = useState(
-    (reactFlowSurfaceProps.viewport?.zoom ?? 1) < overviewZoom
-  );
+  const overview = density.compact;
   return (
     <CanvasContextMenuView
       ariaLabel={contextMenuLabel}
@@ -363,20 +351,27 @@ export function CanvasViewportSurfaceView({
         className={styles.viewport}
         onContextMenuCapture={contextMenuPresenter.handleViewportContextMenu}
       >
-        <CanvasViewportReactFlowSurface
-          {...reactFlowSurfaceProps}
-          contextMenuPresenter={contextMenuPresenter}
-          contextSurfaceLabel={contextSurfaceLabel}
-          onCloseNodeHealthPopover={onCloseNodeHealthPopover}
-          onCloseGraphFilter={() => graphFilterController.setOpen(false)}
-          onOverviewChange={setOverview}
-          graphSearchController={graphSearchController}
+        <CanvasPreviewOutputChoices
+          cardControl={<CanvasCardDensityControl density={density} copy={copy} />}
+          readiness={previewReadiness}
+          canSelect={reactFlowSurfaceProps.canSelectNodes}
+          onFocusOutput={onFocusOutput}
           copy={copy}
-        />
-        <CanvasGraphSearchControl binding={graphSearchController} copy={copy} />
-        <CanvasGraphFilterControl binding={graphFilterController} copy={copy} />
-        {previewChoices}
-        {overview && inspectOutput != null && previewChoices == null ? (
+        >
+          <CanvasViewportReactFlowSurface
+            {...reactFlowSurfaceProps}
+            contextMenuPresenter={contextMenuPresenter}
+            contextSurfaceLabel={contextSurfaceLabel}
+            onCloseNodeHealthPopover={onCloseNodeHealthPopover}
+            onCloseGraphFilter={() => graphFilterController.setOpen(false)}
+            density={density}
+            graphSearchController={graphSearchController}
+            copy={copy}
+          />
+          <CanvasGraphSearchControl binding={graphSearchController} copy={copy} />
+          <CanvasGraphFilterControl binding={graphFilterController} copy={copy} />
+        </CanvasPreviewOutputChoices>
+        {overview && inspectOutput != null ? (
           <Button
             type="button"
             className={styles.overviewOutput}

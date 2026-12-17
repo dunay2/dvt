@@ -21,6 +21,7 @@ export function SortKeyFields({
       {keys.map((key, index) => (
         <div key={index} className="grid grid-cols-[minmax(0,1fr)_minmax(10rem,auto)_auto] gap-2">
           <select
+            autoFocus={index === 0}
             aria-label={`${copy.field} ${index + 1}`}
             value={key.fieldId}
             onChange={(event) =>

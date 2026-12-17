@@ -65,7 +65,7 @@ describe('dbtProjectGraph api query port', () => {
       projection
     );
     expect(requestRaw).toHaveBeenCalledWith(
-      `/workspace/dbt/graph?tenantId=${scope.tenantId}&projectId=${scope.projectId}&environmentId=${scope.environmentId}&canvasId=analytics-canvas&projectRoot=.&projectionFeature=governed-source-identity.v1`,
+      `/workspace/dbt/graph?tenantId=${scope.tenantId}&projectId=${scope.projectId}&environmentId=${scope.environmentId}&canvasId=analytics-canvas&projectRoot=.&projectionFeature=dbt-relation-bindings.v1`,
       { method: 'GET' }
     );
   });
