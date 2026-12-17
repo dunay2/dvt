@@ -8,6 +8,7 @@ import { OperationalDrawerDataTable } from '../../components/shell/OperationalDr
 import { Button } from '../../components/ui/button';
 import { LocalDataQueryError, type ILocalDataPort } from '../../ports/localData';
 
+import { sourceLabel } from './localDataChoice';
 import type { LocalDataCopy } from './localDataCopy';
 import styles from './LocalDataView.module.css';
 
@@ -57,15 +58,16 @@ export function LocalDataPreview({
       </p>
     );
   const { generation, rows } = page.data;
+  const source = sourceLabel(generation.request.sourceRef);
   const date = new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeStyle: 'medium' });
   return (
     <div className={styles.grid}>
       <div className={styles.facts}>
-        <strong>DuckDB · LOCAL</strong>
+        <strong>
+          DuckDB · LOCAL · <bdi>{source}</bdi>
+        </strong>
         <span>{generation.coverage.kind === 'full' ? copy.full : copy.sample}</span>
-        <span>
-          {new Intl.NumberFormat(language).format(BigInt(generation.rowCount))} {copy.rows}
-        </span>
+        <span>{copy.rows(generation.rowCount)}</span>
         <span>
           {copy.captured}{' '}
           <time dateTime={generation.createdAt}>{date.format(new Date(generation.createdAt))}</time>
@@ -101,7 +103,7 @@ export function LocalDataPreview({
         </div>
       </div>
       <OperationalDrawerDataTable
-        caption={copy.title}
+        caption={source}
         columns={generation.request.schema.columns.map((column) => ({
           name: column.name,
           type: column.localType,

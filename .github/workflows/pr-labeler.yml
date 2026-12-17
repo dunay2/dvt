@@ -1,12 +1,14 @@
 name: PR Labeler
 
 on:
-  pull_request_target:
-    branches: [main]
-    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_run:
+    workflows: [PR Quality Gate]
+    types: [completed]
 
 concurrency:
-  group: pr-labeler-${{ github.event.pull_request.number }}
+  group:
+    pr-labeler-${{ github.event.workflow_run.head_repository.id }}-${{
+    github.event.workflow_run.head_sha }}
   cancel-in-progress: true
 
 permissions:
@@ -16,11 +18,42 @@ permissions:
 jobs:
   label_pull_request:
     name: Apply pull-request file labels
+    if: github.event.workflow_run.event == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - name: Find the current main pull request
+        id: current_pr
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const { workflow_run: run, repository } = context.payload;
+            const source = run.head_repository;
+            if (repository.default_branch !== 'main' || !source?.owner?.login || !run.head_branch) {
+              return;
+            }
+
+            const pulls = await github.paginate(github.rest.pulls.list, {
+              ...context.repo,
+              base: 'main',
+              head: `${source.owner.login}:${run.head_branch}`,
+              state: 'open',
+              per_page: 100,
+            });
+            const candidates = pulls.filter((pull) =>
+              pull.base.ref === 'main' &&
+              pull.base.repo.id === repository.id &&
+              pull.head.repo?.id === source.id &&
+              pull.head.sha === run.head_sha
+            );
+            if (candidates.length === 1) {
+              core.setOutput('number', candidates[0].number);
+            }
+
       - name: Apply labels from trusted base policy
+        if: steps.current_pr.outputs.number != ''
         uses: actions/labeler@b8dd2d9be0f68b860e7dae5dae7d772984eacd6d # v6
         with:
           repo-token: ${{ github.token }}
           configuration-path: .github/labeler.yml
+          pr-number: ${{ steps.current_pr.outputs.number }}

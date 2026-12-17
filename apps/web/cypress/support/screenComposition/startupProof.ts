@@ -218,7 +218,7 @@ function assertCreatedCanvasCodeSurface({
   cy.get('[data-slot="canvas-code-main-tab"]')
     .should('be.visible')
     .and('have.attr', 'aria-selected', 'true')
-    .and('contain.text', 'Código');
+    .and('have.text', MODEL_PATH);
   cy.get('[data-slot="canvas-code-workspace-surface"]').should('be.visible');
   waitForE2eApiCall('/workspace/files', 'GET');
   for (const path of ['dbt_project.yml', 'models', 'models/analytics', MODEL_PATH]) {

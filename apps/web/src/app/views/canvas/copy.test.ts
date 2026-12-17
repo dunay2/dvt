@@ -135,8 +135,8 @@ describe('canvas copy catalog', () => {
   });
 
   it('localizes data Preview without confusing it with Run', () => {
-    expect(resolveCanvasSemanticEditorCopy('es').previewAction).toBe('Vista previa');
-    expect(resolveCanvasSemanticEditorCopy('en').previewAction).toBe('Preview');
+    expect(resolveCanvasSemanticEditorCopy('es').previewAction).toBe('Ver muestra');
+    expect(resolveCanvasSemanticEditorCopy('en').previewAction).toBe('View sample');
   });
   it.each(['en-US', 'es-ES'])(
     'resolves instance copy through the canonical locale catalogs (%s)',
