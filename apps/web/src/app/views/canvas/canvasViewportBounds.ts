@@ -14,7 +14,8 @@ export function outsideFrame(
   return x < 8 * zoom || y < 0 || right > element.clientWidth || bottom > element.clientHeight;
 }
 
-export const MIN_CANVAS_ZOOM = 0.35;
+// A Flow can contain widely separated groups even after cards become compact.
+export const MIN_CANVAS_ZOOM = 0.1;
 export const MAX_CANVAS_ZOOM = 2;
 
 export function validCanvasViewport(viewport: Viewport | null | undefined): viewport is Viewport {

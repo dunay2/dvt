@@ -26,10 +26,17 @@
 
 .flow {
   background-color: var(--canvas-surface);
+  container: flow-viewport / size;
 }
 
 .minimap {
   border-radius: var(--radius-lg);
+}
+
+@container flow-viewport (width < 34rem) or (height < 24rem) {
+  .flow .minimap {
+    display: none;
+  }
 }
 .viewport[data-overview] [data-slot='graph-node-card'] {
   min-block-size: 0;

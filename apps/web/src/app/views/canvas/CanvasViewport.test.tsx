@@ -467,7 +467,7 @@ describe('CanvasViewport', () => {
     expect(xyflowState.lastReactFlowProps).toMatchObject({
       fitView: true,
       fitViewOptions: { padding: 0.32, maxZoom: 0.82 },
-      minZoom: 0.35,
+      minZoom: 0.1,
       nodesDraggable: true,
       nodesConnectable: true,
       snapToGrid: false,
