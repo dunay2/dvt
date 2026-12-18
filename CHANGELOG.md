@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.25.1 (2026-12-18)
+
+## What's Changed
+* fix(web): Promote the verified Raven workbench changes by @dunay2 in https://github.com/dunay2/dvt/pull/4416
+
+
+**Full Changelog**: https://github.com/dunay2/dvt/compare/v0.25.0...v0.25.1
+
 ## 0.25.0 (2026-12-16)
 
 ### Raven highlights
