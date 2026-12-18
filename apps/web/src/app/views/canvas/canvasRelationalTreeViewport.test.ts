@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { calculateCanvasRelationalTreeFit } from './canvasRelationalTreeViewport';
+import {
+  CANVAS_RELATIONAL_TREE_MIN_ZOOM,
+  calculateCanvasRelationalTreeFit,
+} from './canvasRelationalTreeViewport';
 
 describe('relational-tree viewport fit', () => {
   it('keeps small trees at their natural size', () => {
@@ -24,6 +27,18 @@ describe('relational-tree viewport fit', () => {
         padding: 32,
       })
     ).toBeCloseTo(0.42, 2);
+  });
+
+  it('keeps the automatic framing readable when a divided viewport cannot fit the whole tree', () => {
+    expect(
+      calculateCanvasRelationalTreeFit({
+        viewportWidth: 480,
+        viewportHeight: 420,
+        contentWidth: 2_500,
+        contentHeight: 960,
+        minimumZoom: CANVAS_RELATIONAL_TREE_MIN_ZOOM,
+      })
+    ).toBe(CANVAS_RELATIONAL_TREE_MIN_ZOOM);
   });
 
   it('frames every node of a large tree even below the manual zoom minimum', () => {

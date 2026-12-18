@@ -296,7 +296,7 @@ describe('relational-tree mouse navigation', () => {
         resize();
         while (frames.length > 0) frames.shift()!(0);
       });
-      expect(zoom()).toBeCloseTo((width - 64) / 1200);
+      expect(zoom()).toBeCloseTo(Math.max(0.35, (width - 64) / 1200));
     }
   });
 

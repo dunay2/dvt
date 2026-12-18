@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import React, { act } from 'react';
+import { act } from 'react';
 import { fireEvent } from '@testing-library/dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -77,16 +77,18 @@ const readModel: NodePropertiesReadModel = {
 function Harness({
   onApply,
   canEdit = true,
+  source = node,
 }: Readonly<{
   onApply: (draft: CanvasInspectorNodeDraft) => void;
   canEdit?: boolean;
+  source?: CanonicalNode;
 }>): JSX.Element {
-  const draftController = useCanvasNodeWorkbenchDraftController(node);
+  const draftController = useCanvasNodeWorkbenchDraftController(source);
 
   return (
     <SourceOverviewPanel
-      node={node}
-      nodes={[node]}
+      node={source}
+      nodes={[source]}
       edges={[]}
       readModel={readModel}
       authoring={{ canEditNode: canEdit, onApplyNodeDraft: onApply }}
@@ -127,6 +129,19 @@ describe('SourceOverviewPanel', () => {
     expect(container.textContent).not.toContain('Apply');
     expect(container.textContent).not.toContain('Save');
     expect(container.textContent).not.toContain('Autosaved');
+  });
+
+  it.each([
+    ['table', 'Table'],
+    ['view', 'View'],
+    ['materialized-view', 'Materialized view'],
+    [undefined, 'Unknown'],
+    ['unsupported', 'Unknown'],
+  ])('reports %s from persisted relation metadata', (relationType, label) => {
+    const source = { ...node, metadata: { ...node.metadata, relationType } };
+    act(() => root.render(<Harness source={source} onApply={vi.fn()} />));
+    expect(container.querySelector('dt')?.textContent).toBe('Kind');
+    expect(container.querySelector('dd')?.textContent).toBe(label);
   });
 
   it('does not relabel generic node comments as external database metadata', () => {

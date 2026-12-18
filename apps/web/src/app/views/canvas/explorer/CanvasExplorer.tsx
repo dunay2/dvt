@@ -7,7 +7,11 @@
  * @consequence Main and semantic views share interaction without sharing domain commands.
  * @version 1.0.0
  */
-import { ComparisonExplorer, DocumentForeground } from '../../../components/shell/workbenchContext';
+import {
+  ComparisonExplorer,
+  ComparisonExplorerFallback,
+  DocumentForeground,
+} from '../../../components/shell/workbenchContext';
 import { WorkbenchDocumentVisibility } from '../../../components/workbench/WorkbenchDocumentVisibility';
 import {
   useContext,
@@ -57,8 +61,10 @@ export function CanvasExplorer({
   const dispatch = useUiLayoutStore((state) => state.dispatchCanvasExplorer);
   const admitted = useContext(DocumentForeground);
   const sharedDock = useContext(ComparisonExplorer);
+  const comparisonFallback = useContext(ComparisonExplorerFallback);
+  const ownsDock = admitted || (sharedDock != null && comparisonFallback);
   // Keep the private dock's width while the inactive Canvas measures its next graph.
-  const expanded = mode === 'expanded' && (admitted || sharedDock == null);
+  const expanded = mode === 'expanded' && (ownsDock || sharedDock == null);
   const visible = mode !== 'closed';
   const hasProjectFiles = projectFiles != null;
   const id = useId();
@@ -101,7 +107,7 @@ export function CanvasExplorer({
   };
   const foreground = useContext(WorkbenchDocumentVisibility);
   const browsing =
-    admitted &&
+    ownsDock &&
     expanded &&
     foreground &&
     activityRail?.codeVisible !== true &&

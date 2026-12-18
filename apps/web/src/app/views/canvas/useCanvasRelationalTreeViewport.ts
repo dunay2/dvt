@@ -47,7 +47,8 @@ export function useCanvasRelationalTreeViewport(fitPadding = 32): Readonly<{
     minimumZoom,
     panBy
   );
-  const fit = useCallback(() => {
+  const fitMode = useRef<'readable' | 'overview'>('readable');
+  const frameGraph = useCallback(() => {
     const viewport = viewportRef.current;
     const content = contentRef.current;
     if (viewport == null || content == null) return;
@@ -64,6 +65,7 @@ export function useCanvasRelationalTreeViewport(fitPadding = 32): Readonly<{
       contentWidth: contentSize.current?.width ?? content.offsetWidth,
       contentHeight: contentSize.current?.height ?? content.offsetHeight,
       padding: fitPadding,
+      minimumZoom: fitMode.current === 'readable' ? CANVAS_RELATIONAL_TREE_MIN_ZOOM : 0,
     });
     autoFit.current = true;
     setExtent(null);
@@ -73,10 +75,14 @@ export function useCanvasRelationalTreeViewport(fitPadding = 32): Readonly<{
       if (autoFit.current) center(nextZoom);
     });
   }, [autoFit, center, contentSize, fitPadding, setExtent, setMinimumZoom, setZoom]);
+  const fit = useCallback(() => {
+    fitMode.current = 'overview';
+    frameGraph();
+  }, [frameGraph]);
 
   useLayoutEffect(() => {
     const refresh = (): void => {
-      if (autoFit.current) fit();
+      if (autoFit.current) frameGraph();
     };
     const frame = requestAnimationFrame(refresh);
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(refresh);
@@ -86,7 +92,7 @@ export function useCanvasRelationalTreeViewport(fitPadding = 32): Readonly<{
       cancelAnimationFrame(frame);
       observer?.disconnect();
     };
-  }, [autoFit, fit]);
+  }, [autoFit, frameGraph]);
 
   const changeZoom = useCallback(
     (delta: number) => {

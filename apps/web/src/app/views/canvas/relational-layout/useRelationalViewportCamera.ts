@@ -82,8 +82,9 @@ function centeredRelationalCamera(
   const leftPadding = viewport.ownerDocument.defaultView?.getComputedStyle(viewport).paddingLeft;
   const padding = Number.parseFloat(leftPadding ?? '0') || 0;
   const width = size?.width ?? content.offsetWidth;
+  const centeredX = (viewport.clientWidth - width * zoom) / 2 - padding;
   return {
-    x: (viewport.clientWidth - width * zoom) / 2 - padding - (size?.origin.x ?? 0) * zoom,
+    x: Math.max(0, centeredX) - (size?.origin.x ?? 0) * zoom,
     y: -(size?.origin.y ?? 0) * zoom,
   };
 }
