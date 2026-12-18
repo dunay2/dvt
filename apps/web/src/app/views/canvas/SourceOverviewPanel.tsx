@@ -5,8 +5,8 @@
  * @consequence Layout is independent of permissions, draft validation and commit semantics.
  * @version 1.0.0
  */
-import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { SourceObjectSchema } from '@dvt/contracts';
+import type { ReactNode } from 'react';
+import { RelationalSourceObjectLocatorSchema, SourceObjectSchema } from '@dvt/contracts';
 
 import { Badge } from '../../components/ui/badge';
 import { Input } from '../../components/ui/input';
@@ -19,23 +19,28 @@ import type {
   NodePropertiesReadModel,
   NodePropertyRowId,
 } from '../../components/inspector/nodePropertiesContracts';
-import type { CanonicalEdge, CanonicalNode } from '../../types/canonical';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
 import {
-  hasCanvasInspectorNodeDraftChanges,
-  validateCanvasInspectorNodeDraft,
-} from './canvasInspectorAuthoringModel';
-import type { CanvasInspectorAuthoringContract } from './canvasInspectorAuthoring.types';
-import type { CanvasNodeWorkbenchDraftController } from './useCanvasNodeWorkbenchDraftController';
+  useSourceOverviewDraft,
+  type SourceOverviewDraftProps,
+  type SourceOverviewEditableField,
+} from './useSourceOverviewDraft';
 
 const SOURCE_OVERVIEW_COPY = {
   en: {
     sourceMetadata: 'Source metadata',
     readOnly: 'read-only',
     kind: 'Kind',
-    tableKind: 'Table',
+    relationTypes: {
+      table: 'Table',
+      'partitioned-table': 'Partitioned table',
+      view: 'View',
+      'materialized-view': 'Materialized view',
+      'foreign-table': 'Foreign table',
+    },
+    unknownKind: 'Unknown',
     schema: 'Schema',
-    table: 'Table',
+    relation: 'Relation',
     columns: 'Columns',
     sourceComment: 'Database comment',
     dvtMetadata: 'DVT metadata',
@@ -53,9 +58,16 @@ const SOURCE_OVERVIEW_COPY = {
     sourceMetadata: 'Metadatos del origen',
     readOnly: 'solo lectura',
     kind: 'Tipo',
-    tableKind: 'Tabla',
+    relationTypes: {
+      table: 'Tabla',
+      'partitioned-table': 'Tabla particionada',
+      view: 'Vista',
+      'materialized-view': 'Vista materializada',
+      'foreign-table': 'Tabla externa',
+    },
+    unknownKind: 'Desconocido',
     schema: 'Esquema',
-    table: 'Tabla',
+    relation: 'Relación',
     columns: 'Columnas',
     sourceComment: 'Comentario de la base de datos',
     dvtMetadata: 'Metadatos DVT',
@@ -71,16 +83,10 @@ const SOURCE_OVERVIEW_COPY = {
   },
 } as const;
 
-type EditableField = 'name' | 'tags' | 'description' | null;
-
-type SourceOverviewPanelProps = Readonly<{
-  node: CanonicalNode;
-  nodes: readonly CanonicalNode[];
-  edges: readonly CanonicalEdge[];
-  readModel: NodePropertiesReadModel;
-  authoring: CanvasInspectorAuthoringContract;
-  draftController: CanvasNodeWorkbenchDraftController;
-}>;
+type SourceOverviewPanelProps = SourceOverviewDraftProps &
+  Readonly<{
+    readModel: NodePropertiesReadModel;
+  }>;
 
 function readRowValue(
   model: NodePropertiesReadModel,
@@ -100,245 +106,228 @@ function visibleBusinessTags(tagsText: string): readonly string[] {
     .filter((tag) => tag.length > 0);
 }
 
+type SourceOverviewCopy = (typeof SOURCE_OVERVIEW_COPY)[keyof typeof SOURCE_OVERVIEW_COPY];
+
 export function SourceOverviewPanel({
-  node,
-  nodes,
-  edges,
   readModel,
-  authoring,
-  draftController,
+  ...editing
 }: SourceOverviewPanelProps): JSX.Element {
   const applicationLanguage = useApplicationLanguageStore((state) => state.language);
   const copy = applicationLanguage.trim().toLowerCase().startsWith('es')
     ? SOURCE_OVERVIEW_COPY.es
     : SOURCE_OVERVIEW_COPY.en;
-  const [editingField, setEditingField] = useState<EditableField>(null);
-  const skipNextBlurCommit = useRef(false);
-  const draft = draftController.draft;
-  const generalSection = readModel.sections.find((section) => section.id === 'general');
-  const columnsSection = readModel.sections.find((section) => section.id === 'columns');
-  const schema = readRowValue(readModel, 'general', 'schema') ?? copy.empty;
-  const table = readRowValue(readModel, 'general', 'table') ?? copy.empty;
-  const kind = table === copy.empty ? node.kind : copy.tableKind;
-  const columnCount = String(columnsSection?.tableRows.length ?? 0);
-  const alias = draft.dvt?.kind === 'source' ? draft.dvt.alias : '';
-  const businessTags = visibleBusinessTags(draftController.tagsText);
-  const errors = useMemo(
-    () =>
-      validateCanvasInspectorNodeDraft(draft, {
-        node,
-        nodes,
-        edges,
-        workspaceScope: authoring.workspaceScope,
-      }),
-    [authoring.workspaceScope, draft, edges, node, nodes]
-  );
-
-  const commitCurrentDraft = (): void => {
-    if (skipNextBlurCommit.current) {
-      skipNextBlurCommit.current = false;
-      return;
-    }
-    if (!authoring.canEditNode) {
-      setEditingField(null);
-      return;
-    }
-    if (!hasCanvasInspectorNodeDraftChanges(node, draft)) {
-      setEditingField(null);
-      return;
-    }
-    if (Object.keys(errors).length > 0) return;
-    authoring.onApplyNodeDraft(draft);
-    draftController.onDraftSubmitted(draft);
-    setEditingField(null);
-  };
-
-  const cancelFieldEdit = (field: Exclude<EditableField, null>): void => {
-    skipNextBlurCommit.current = true;
-    if (field === 'name') {
-      draftController.onDraftChange((current) => ({ ...current, name: node.name }));
-    } else if (field === 'description') {
-      draftController.onDraftChange((current) => ({
-        ...current,
-        description: node.description ?? '',
-      }));
-    } else {
-      draftController.onResetDraft();
-    }
-    setEditingField(null);
-  };
-
-  const handleSingleLineKeyDown = (
-    event: KeyboardEvent<HTMLInputElement>,
-    field: 'name' | 'tags'
-  ): void => {
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      cancelFieldEdit(field);
-      event.currentTarget.blur();
-      return;
-    }
-    if (event.key === 'Enter') {
-      event.preventDefault();
-      event.currentTarget.blur();
-    }
-  };
-
-  const hasGeneralFacts = generalSection != null;
-  const sourceComment = SourceObjectSchema.shape.comment.safeParse(node.metadata?.sourceComment);
-
   return (
     <div
       data-slot="canvas-source-overview"
       className={`${inspectorVisualClasses.inspectorForm} ${styles.panel}`}
     >
-      <section data-slot="canvas-source-overview-external" className={styles.section}>
-        <div className={styles.header}>
-          <h3 className={inspectorVisualClasses.contextPanelSectionTitle}>{copy.sourceMetadata}</h3>
-          <span className={styles.readOnly}>{copy.readOnly}</span>
-        </div>
-
-        <NodePropertyFacts
-          layout="compact"
-          rows={[
-            { label: copy.kind, value: kind },
-            { label: copy.schema, value: schema },
-            { label: copy.table, value: table },
-            { label: copy.columns, value: columnCount },
-          ]}
-        />
-        <div className={styles.comment}>
-          <h4 className={inspectorVisualClasses.inspectorLabel}>{copy.sourceComment}</h4>
-          <p data-slot="source-table-comment" className={styles.text}>
-            {sourceComment.success ? (sourceComment.data ?? copy.empty) : copy.empty}
-          </p>
-        </div>
-
-        {!hasGeneralFacts ? (
-          <p className={inspectorVisualClasses.inspectorSubtle}>{copy.empty}</p>
-        ) : null}
-      </section>
-
-      <section data-slot="canvas-source-overview-dvt" className={styles.section}>
-        <h3 className={inspectorVisualClasses.contextPanelSectionTitle}>{copy.dvtMetadata}</h3>
-
-        <InspectorPropertyField
-          slot="source-dvt-name"
-          label={copy.name}
-          action={
-            authoring.canEditNode && editingField !== 'name'
-              ? { label: copy.edit, onSelect: () => setEditingField('name') }
-              : null
-          }
-        >
-          {editingField === 'name' ? (
-            <Input
-              autoFocus
-              aria-label={copy.name}
-              value={draft.name}
-              aria-invalid={errors.name ? 'true' : undefined}
-              onChange={(event) =>
-                draftController.onDraftChange((current) => ({
-                  ...current,
-                  name: event.target.value,
-                }))
-              }
-              onKeyDown={(event) => handleSingleLineKeyDown(event, 'name')}
-              onBlur={commitCurrentDraft}
-            />
-          ) : (
-            <p className={styles.name}>{draft.name}</p>
-          )}
-        </InspectorPropertyField>
-
-        <InspectorPropertyField
-          label={copy.tags}
-          action={
-            authoring.canEditNode && editingField !== 'tags'
-              ? { label: copy.addTag, onSelect: () => setEditingField('tags') }
-              : null
-          }
-        >
-          {editingField === 'tags' ? (
-            <Input
-              autoFocus
-              aria-label={copy.tags}
-              value={draftController.tagsText}
-              onChange={(event) => draftController.onTagsTextChange(event.target.value)}
-              onKeyDown={(event) => handleSingleLineKeyDown(event, 'tags')}
-              onBlur={commitCurrentDraft}
-            />
-          ) : (
-            <div className={styles.tags}>
-              {businessTags.length > 0 ? (
-                businessTags.map((tag) => (
-                  <Badge key={tag} variant="secondary">
-                    {tag}
-                  </Badge>
-                ))
-              ) : (
-                <span className={inspectorVisualClasses.inspectorSubtle}>{copy.empty}</span>
-              )}
-            </div>
-          )}
-        </InspectorPropertyField>
-
-        <InspectorPropertyField
-          label={copy.description}
-          layout="block"
-          action={
-            authoring.canEditNode && editingField !== 'description'
-              ? { label: copy.edit, onSelect: () => setEditingField('description') }
-              : null
-          }
-        >
-          {editingField === 'description' ? (
-            <Textarea
-              autoFocus
-              aria-label={copy.description}
-              value={draft.description}
-              onChange={(event) =>
-                draftController.onDraftChange((current) => ({
-                  ...current,
-                  description: event.target.value,
-                }))
-              }
-              onKeyDown={(event) => {
-                if (event.key === 'Escape') {
-                  event.preventDefault();
-                  cancelFieldEdit('description');
-                  event.currentTarget.blur();
-                }
-              }}
-              onBlur={commitCurrentDraft}
-            />
-          ) : (
-            <p className={styles.text}>{draft.description || copy.empty}</p>
-          )}
-        </InspectorPropertyField>
-
-        {alias ? (
-          <details className={styles.disclosure}>
-            <summary className={styles.summary}>{copy.systemMetadata}</summary>
-            <NodePropertyFacts
-              layout="compact"
-              rows={[
-                {
-                  label: copy.alias,
-                  value: (
-                    <span className={styles.identifier}>
-                      {alias}{' '}
-                      <span className={inspectorVisualClasses.inspectorSubtle}>
-                        · {copy.derived}
-                      </span>
-                    </span>
-                  ),
-                },
-              ]}
-            />
-          </details>
-        ) : null}
-      </section>
+      <SourceRelationFacts node={editing.node} readModel={readModel} copy={copy} />
+      <SourceDvtMetadata {...editing} copy={copy} />
     </div>
+  );
+}
+
+function SourceRelationFacts({
+  node,
+  readModel,
+  copy,
+}: Pick<SourceOverviewPanelProps, 'node' | 'readModel'> &
+  Readonly<{ copy: SourceOverviewCopy }>): JSX.Element {
+  const generalSection = readModel.sections.find((section) => section.id === 'general');
+  const columnsSection = readModel.sections.find((section) => section.id === 'columns');
+  const schema = readRowValue(readModel, 'general', 'schema') ?? copy.empty;
+  const table = readRowValue(readModel, 'general', 'table') ?? copy.empty;
+  const relationType = RelationalSourceObjectLocatorSchema.shape.relationType.safeParse(
+    node.metadata?.relationType
+  );
+  const columnCount = String(columnsSection?.tableRows.length ?? 0);
+  const hasGeneralFacts = generalSection != null;
+  const sourceComment = SourceObjectSchema.shape.comment.safeParse(node.metadata?.sourceComment);
+
+  return (
+    <section data-slot="canvas-source-overview-external" className={styles.section}>
+      <div className={styles.header}>
+        <h3 className={inspectorVisualClasses.contextPanelSectionTitle}>{copy.sourceMetadata}</h3>
+        <span className={styles.readOnly}>{copy.readOnly}</span>
+      </div>
+
+      <NodePropertyFacts
+        layout="compact"
+        rows={[
+          {
+            label: copy.kind,
+            value: relationType.success ? copy.relationTypes[relationType.data] : copy.unknownKind,
+          },
+          { label: copy.schema, value: schema },
+          { label: copy.relation, value: table },
+          { label: copy.columns, value: columnCount },
+        ]}
+      />
+      <div className={styles.comment}>
+        <h4 className={inspectorVisualClasses.inspectorLabel}>{copy.sourceComment}</h4>
+        <p data-slot="source-table-comment" className={styles.text}>
+          {sourceComment.success ? (sourceComment.data ?? copy.empty) : copy.empty}
+        </p>
+      </div>
+
+      {!hasGeneralFacts ? (
+        <p className={inspectorVisualClasses.inspectorSubtle}>{copy.empty}</p>
+      ) : null}
+    </section>
+  );
+}
+
+type SourceDraftEditing = ReturnType<typeof useSourceOverviewDraft>;
+
+function SourceDraftField({
+  layout,
+  slot,
+  field,
+  label,
+  editLabel,
+  canEdit,
+  editing,
+  editor,
+  children,
+}: Readonly<{
+  layout?: 'block';
+  slot?: string;
+  field: SourceOverviewEditableField;
+  label: string;
+  editLabel: string;
+  canEdit: boolean;
+  editing: SourceDraftEditing;
+  editor: ReactNode;
+  children: ReactNode;
+}>): JSX.Element {
+  const active = editing.editingField === field;
+  const action =
+    canEdit && !active
+      ? { label: editLabel, onSelect: () => editing.setEditingField(field) }
+      : null;
+  return (
+    <InspectorPropertyField label={label} slot={slot} layout={layout} action={action}>
+      {active ? editor : children}
+    </InspectorPropertyField>
+  );
+}
+
+function SourceTagList({ text, empty }: Readonly<{ text: string; empty: string }>): JSX.Element {
+  const tags = visibleBusinessTags(text);
+  return (
+    <div className={styles.tags}>
+      {tags.length > 0 ? (
+        tags.map((tag) => (
+          <Badge key={tag} variant="secondary">
+            {tag}
+          </Badge>
+        ))
+      ) : (
+        <span className={inspectorVisualClasses.inspectorSubtle}>{empty}</span>
+      )}
+    </div>
+  );
+}
+
+function SourceAlias({
+  alias,
+  copy,
+}: Readonly<{ alias: string; copy: SourceOverviewCopy }>): JSX.Element | null {
+  if (!alias) return null;
+  return (
+    <details className={styles.disclosure}>
+      <summary className={styles.summary}>{copy.systemMetadata}</summary>
+      <NodePropertyFacts
+        layout="compact"
+        rows={[
+          {
+            label: copy.alias,
+            value: (
+              <span className={styles.identifier}>
+                {alias}{' '}
+                <span className={inspectorVisualClasses.inspectorSubtle}>· {copy.derived}</span>
+              </span>
+            ),
+          },
+        ]}
+      />
+    </details>
+  );
+}
+
+function SourceDvtMetadata({
+  copy,
+  ...props
+}: SourceOverviewDraftProps & Readonly<{ copy: SourceOverviewCopy }>): JSX.Element {
+  const { authoring, draftController } = props;
+  const { draft, tagsText, onDraftChange, onTagsTextChange } = draftController;
+  const editing = useSourceOverviewDraft(props);
+  const fields = { editing, canEdit: authoring.canEditNode };
+  return (
+    <section data-slot="canvas-source-overview-dvt" className={styles.section}>
+      <h3 className={inspectorVisualClasses.contextPanelSectionTitle}>{copy.dvtMetadata}</h3>
+      <SourceDraftField
+        {...fields}
+        slot="source-dvt-name"
+        field="name"
+        label={copy.name}
+        editLabel={copy.edit}
+        editor={
+          <Input
+            autoFocus
+            aria-label={copy.name}
+            value={draft.name}
+            aria-invalid={editing.errors.name ? true : undefined}
+            onChange={(event) =>
+              onDraftChange((current) => ({ ...current, name: event.target.value }))
+            }
+            onKeyDown={(event) => editing.handleKeyDown(event, 'name')}
+            onBlur={editing.commitCurrentDraft}
+          />
+        }
+      >
+        <p className={styles.name}>{draft.name}</p>
+      </SourceDraftField>
+      <SourceDraftField
+        {...fields}
+        field="tags"
+        label={copy.tags}
+        editLabel={copy.addTag}
+        editor={
+          <Input
+            autoFocus
+            aria-label={copy.tags}
+            value={tagsText}
+            onChange={(event) => onTagsTextChange(event.target.value)}
+            onKeyDown={(event) => editing.handleKeyDown(event, 'tags')}
+            onBlur={editing.commitCurrentDraft}
+          />
+        }
+      >
+        <SourceTagList text={tagsText} empty={copy.empty} />
+      </SourceDraftField>
+      <SourceDraftField
+        {...fields}
+        field="description"
+        label={copy.description}
+        layout="block"
+        editLabel={copy.edit}
+        editor={
+          <Textarea
+            autoFocus
+            aria-label={copy.description}
+            value={draft.description}
+            onChange={(event) =>
+              onDraftChange((current) => ({ ...current, description: event.target.value }))
+            }
+            onKeyDown={(event) => editing.handleKeyDown(event, 'description')}
+            onBlur={editing.commitCurrentDraft}
+          />
+        }
+      >
+        <p className={styles.text}>{draft.description || copy.empty}</p>
+      </SourceDraftField>
+      <SourceAlias copy={copy} alias={draft.dvt?.kind === 'source' ? draft.dvt.alias : ''} />
+    </section>
   );
 }
