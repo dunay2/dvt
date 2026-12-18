@@ -70,11 +70,11 @@ function render(language = 'en'): void {
   );
 }
 
-it('prepares the registered Model route on focus without opening it', async () => {
+it('prepares the registered Model route on focus without opening it', () => {
   const view = getRouteViews().find(({ path }) => path === '/canvas')!;
   const prepare = vi.mocked(prepareView);
   const onActivate = vi.fn();
-  await act(() =>
+  act(() =>
     root.render(
       <MemoryRouter initialEntries={['/runs']}>
         <ShellModelViewNavigation
