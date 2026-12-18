@@ -4,10 +4,20 @@ import {
   TypeSchema,
 } from '@buf/substrait_substrait.bufbuild_es/substrait/type_pb.js';
 import { create } from '@bufbuild/protobuf';
+import {
+  DVT_SUBSTRAIT_PROFILE_REF_V1,
+  DVT_SUBSTRAIT_SEMANTIC_DOCUMENT_SCHEMA_VERSION,
+  DvtTransformAuthoringAuthorityV1Schema,
+  decodeDvtSubstraitPlanV1,
+  encodeDvtSubstraitPlanV1,
+  type WorkspaceGraphAuthoringNode,
+} from '@dvt/contracts';
 import { deriveSubstraitSchemas } from '@dvt/substrait-analysis';
 import { describe, expect, it } from 'vitest';
 
 import { sourceFieldType } from '../src/postgresInputType.js';
+import { inspectPostgresInstanceSource } from '../src/postgresInstanceSource.js';
+import { projectSubstraitToPostgresSql } from '../src/relationalSql/project.js';
 import { compileModelSqlSource } from '../src/sqlSource/compile.js';
 
 import {
@@ -19,6 +29,79 @@ import {
   sqlStar,
   sqlTarget,
 } from './modelSqlSource.fixture.js';
+
+function inspectClientInstance(
+  metadata: Record<string, unknown>
+): ReturnType<typeof inspectPostgresInstanceSource> {
+  const { document } = compileModelSqlSource(sqlSelect([sqlTarget(sqlStar())]), modelSqlContext());
+  const semanticDocument = {
+    schemaVersion: DVT_SUBSTRAIT_SEMANTIC_DOCUMENT_SCHEMA_VERSION,
+    profile: DVT_SUBSTRAIT_PROFILE_REF_V1,
+    semanticPlan: encodeDvtSubstraitPlanV1(document.plan),
+    sidecar: document.sidecar,
+  };
+  const model: WorkspaceGraphAuthoringNode = {
+    id: 'model',
+    name: 'clients',
+    pluginId: 'dvt',
+    kind: 'dvt:transform',
+    role: 'transform',
+    status: 'idle',
+    tags: [],
+    metadata: { transformAuthoring: { version: 'v1', mode: 'substrait', semanticDocument } },
+  };
+  const source: WorkspaceGraphAuthoringNode = {
+    id: 'source',
+    name: 'customers',
+    pluginId: 'dvt.warehouse-source',
+    kind: 'dvt:source',
+    role: 'input',
+    status: 'idle',
+    tags: [],
+    metadata: {
+      schema: 'sales',
+      tableName: 'customers',
+      connectedSourceRef: {
+        ...firstRead(document).binding.sourceRef,
+        sourceObjectId: 'selected-table',
+      },
+      columns: [
+        { name: 'client_id', type: 'text', nullable: false },
+        { name: 'country', type: 'text', nullable: true },
+      ],
+      ...metadata,
+    },
+  };
+  return inspectPostgresInstanceSource(model, source, { nodeId: source.id });
+}
+
+describe('Instance source publication', () => {
+  it.each([
+    [{ tableIdentifier: 'ClientLedger' }, 'sales."ClientLedger"'],
+    [{}, 'sales.customers'],
+  ] as const)('reads %j from the registered physical table', async (metadata, expected) => {
+    const review = inspectClientInstance(metadata);
+    expect(review.problem).toBeUndefined();
+    const { semanticDocument } = DvtTransformAuthoringAuthorityV1Schema.parse(
+      review.metadata?.['transformAuthoring']
+    );
+    const { sql, projection } = await projectSubstraitToPostgresSql({
+      plan: decodeDvtSubstraitPlanV1(semanticDocument),
+      sidecar: semanticDocument.sidecar,
+    });
+    expect(sql).toContain(`FROM ${expected}`);
+    expect(projection.inputs[0]?.sourceRef.sourceObjectId).toBe('selected-table');
+  });
+
+  it.each(['', null])(
+    'rejects invalid identifier %j instead of reading the alias',
+    (tableIdentifier) => {
+      const review = inspectClientInstance({ tableIdentifier });
+      expect(review.problem).toBe('contract');
+      expect(review.metadata).toBeUndefined();
+    }
+  );
+});
 
 describe('Model SQL source publication', () => {
   it('recovers the exact int4 type of a saved physical field', () => {

@@ -42,13 +42,13 @@ describe('canvasContextMenuViewModel', () => {
       },
       {
         id: 'canvas',
-        title: 'Canvas',
+        title: 'Flow',
         items: [
           {
             id: 'canvas:open-canvas-settings',
-            label: 'Canvas properties',
+            label: 'Flow properties',
             kind: 'canvas',
-            action: { action: 'open-canvas-settings', label: 'Canvas properties' },
+            action: { action: 'open-canvas-settings', label: 'Flow properties' },
           },
         ],
       },

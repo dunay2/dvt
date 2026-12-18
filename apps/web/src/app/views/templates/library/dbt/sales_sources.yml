@@ -1,0 +1,13 @@
+version: 2
+sources:
+  - name: '[[sourceName]]'
+    database: '{{ target.database }}'
+    schema: '{{ target.schema }}'
+    tables:
+      - name: '[[tableName]]'
+        identifier: '[[physicalTable]]'
+        config:
+          loaded_at_field: 'cast(updated_at as timestamp)'
+          freshness:
+            warn_after: { count: 24, period: hour }
+            error_after: { count: 48, period: hour }

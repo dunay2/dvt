@@ -1,7 +1,7 @@
 {
   "component": "@dvt/traceability-service",
   "version": "0.1.0",
-  "generated": "2026-12-17",
+  "generated": "2026-12-16",
   "repo": {
     "sha": "local"
   },
@@ -918,10 +918,13 @@
         "Publish plan-compile request and response schemas as a bounded planner contract pack",
         "Publish selected executable closure as a derived read model separate from editable authoring truth.",
         "Re-export only the execution-selection component contracts through this local barrel.",
+        "Resolve definitions in the same workspace and reject unsupported overrides.",
         "Reuse governed connection and identifier value objects for an explicit destination.",
+        "Share the same structural eligibility rules between draft validation and projection.",
         "Terminal attempts cannot restart; dataset WorkingDataState remains owned by DataAccess.v1.",
         "Validate canonical plan-admission findings through one focused strict schema pack.",
-        "Validate recognized DVT metadata through one shared policy."
+        "Validate recognized DVT metadata through one shared policy.",
+        "Validate the publication target independently of the model's source binding."
       ],
       "implemented_by": [
         "packages/@dvt/contracts/src/contracts/local-data/LocalDataCapture.v1.ts",
@@ -943,7 +946,10 @@
         "packages/@dvt/contracts/src/contracts/planner/WorkspaceGraphAuthoringDraft.v1.ts",
         "packages/@dvt/contracts/src/contracts/planner/WorkspaceGraphAuthoringEdgeExecution.v1.ts",
         "packages/@dvt/contracts/src/contracts/planner/WorkspaceGraphDvtNodeFieldPolicy.v1.ts",
+        "packages/@dvt/contracts/src/contracts/planner/WorkspaceInstancePublication.v1.ts",
+        "packages/@dvt/contracts/src/contracts/planner/WorkspaceInstanceSource.v1.ts",
         "packages/@dvt/contracts/src/contracts/planner/WorkspaceNodeInstance.v1.ts",
+        "packages/@dvt/contracts/src/contracts/planner/WorkspaceNodeInstanceReference.v1.ts",
         "packages/@dvt/contracts/src/contracts/planner/index.ts",
         "packages/@dvt/contracts/src/schema-packs/execution-selection.ts",
         "packages/@dvt/contracts/src/schema-packs/plan-admission-finding.ts",
@@ -1018,6 +1024,18 @@
         "packages/@dvt/engine/src/state/InMemoryRunStateAdminSupport.ts"
       ],
       "title": "ADR-0040 - Retry Ownership and Attempt Authority"
+    },
+    {
+      "number": "ADR-0041",
+      "decisions": [
+        "Bind each logical input to the observed revision and alias before conversion.",
+        "Record explicit business keys separately from the source bindings that supply them."
+      ],
+      "implemented_by": [
+        "packages/@dvt/contracts/src/contracts/canvas/WorksheetCanvasModelRequest.v1.ts",
+        "packages/@dvt/contracts/src/contracts/entities/EntityModel.v1.ts"
+      ],
+      "title": "ADR-0041 - Global Domain State Model and Boundary Contracts"
     },
     {
       "number": "ADR-0042",
@@ -1329,6 +1347,7 @@
       "decisions": [
         "Admit Substrait as the sole DVT transform authoring authority.",
         "Admit only current dialect profiles; keep cardinality and durable output rules here.",
+        "Allocate a free row including room for ports and actions.",
         "Assign new relation and field identities through the shared UUIDv7 primitive.",
         "Attach typed evidence from one admission-group collection.",
         "Bind catalog entries to exact core or official extension identities.",
@@ -1406,6 +1425,7 @@
         "packages/@dvt/contracts/src/contracts/planner/DvtTransformAuthoringAuthority.v1.ts",
         "packages/@dvt/contracts/src/contracts/planner/ExecutionPlan.v1.ts",
         "packages/@dvt/contracts/src/contracts/planner/WorkspaceDbtModelReference.v1.ts",
+        "packages/@dvt/contracts/src/contracts/planner/WorkspaceGraphCardLayout.v1.ts",
         "packages/@dvt/contracts/src/contracts/planner/postgres/DvtPostgresPublicationBoundary.v1.ts",
         "packages/@dvt/contracts/src/contracts/planner/postgres/DvtPostgresWorkloadConstraints.ts",
         "packages/@dvt/contracts/src/contracts/source-import/ConnectedSourceRef.v1.ts",

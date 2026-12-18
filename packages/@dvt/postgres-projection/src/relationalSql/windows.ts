@@ -4,7 +4,7 @@ import { TypeSchema, type Type } from '@buf/substrait_substrait.bufbuild_es/subs
 import { equals } from '@bufbuild/protobuf';
 
 import { pgString, type PostgresAstNode } from '../postgresAst.js';
-import { isWholeDecimal38, isWindowDecimalSumOperand } from '../postgresDecimal.js';
+import { decimalSumScale } from '../postgresDecimal.js';
 import { checkedPostgresDecimal38 } from '../postgresOutputType.js';
 import { pgRowsFrame } from '../postgresWindowFrame.js';
 import { lagResultType } from '../postgresWindowTypes.js';
@@ -38,8 +38,6 @@ function assertLagOutput(fn: Expression_WindowFunction, operand: Type): void {
 function windowCallAst(profile: FunctionProfile, args: readonly WindowOperand[]): PostgresAstNode {
   if (profile === movingCountProfile) return { funcname: [pgString('count')], agg_star: true };
   if (profile === movingDecimalSumProfile) {
-    if (!isWindowDecimalSumOperand(args[0]!.type))
-      return unsupported('Decimal SUM operand is outside the admitted range.');
     return { funcname: [pgString('sum')], args: [args[0]!.ast] };
   }
   if (!analyticProfiles.has(profile))
@@ -79,7 +77,7 @@ export function lowerWindow(
   };
   return {
     type: fn.outputType!,
-    ast: guardWindowSumResult(ast, profile.value, args, scope.purpose),
+    ast: guardWindowSumResult(ast, profile.value, args, scope.purpose, fn.outputType!),
   };
 }
 
@@ -87,9 +85,12 @@ function guardWindowSumResult(
   ast: PostgresAstNode,
   profile: FunctionProfile,
   args: readonly WindowOperand[],
-  purpose: ExpressionScope['purpose']
+  purpose: ExpressionScope['purpose'],
+  result: Type
 ): PostgresAstNode {
-  if (purpose === 'editable') return ast;
-  if (profile !== movingDecimalSumProfile || !isWholeDecimal38(args[0]!.type)) return ast;
-  return checkedPostgresDecimal38(ast);
+  if (profile !== movingDecimalSumProfile) return ast;
+  const scale = decimalSumScale(args[0]!.type);
+  if (scale === undefined || scale !== decimalSumScale(result))
+    return unsupported('Decimal window SUM requires the input scale on its result.');
+  return purpose === 'editable' ? ast : checkedPostgresDecimal38(ast, scale);
 }

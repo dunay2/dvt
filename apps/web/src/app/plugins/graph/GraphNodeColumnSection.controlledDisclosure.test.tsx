@@ -25,6 +25,32 @@ describe('GraphNodeColumnSection controlled disclosure', () => {
     runtime.IS_REACT_ACT_ENVIRONMENT = previousActEnvironment;
   });
 
+  it('measures the first and last visible port without remeasuring a collapsed mount', () => {
+    const onColumnLayoutChange = vi.fn();
+    act(() =>
+      root.render(
+        <ReactFlowProvider>
+          <GraphNodeColumnSection
+            nodeId="client"
+            portDirections={['source']}
+            onColumnLayoutChange={onColumnLayoutChange}
+            columns={[{ name: 'id', type: 'integer', sourceHandleId: 'client-id' }]}
+          />
+        </ReactFlowProvider>
+      )
+    );
+    const toggle = container.querySelector('[data-slot="graph-node-column-toggle"]')!;
+    expect(onColumnLayoutChange).not.toHaveBeenCalled();
+    act(() => {
+      fireEvent.click(toggle);
+    });
+    expect(onColumnLayoutChange).toHaveBeenCalledOnce();
+    act(() => {
+      fireEvent.click(toggle);
+    });
+    expect(onColumnLayoutChange).toHaveBeenCalledTimes(2);
+  });
+
   it('remeasures replaced handles when a disclosed card retains its row count', () => {
     const onColumnLayoutChange = vi.fn();
     function renderFields(ids: readonly string[]): void {

@@ -107,7 +107,6 @@ type CanvasStoreFacade = {
 export type CanvasStoreView = CanvasStoreFacade & {
   selectedNodeIds: string[];
   workspaceLayoutKey: string;
-  persistedViewport: { x: number; y: number; zoom: number } | null;
   persistedNodePositions: Record<string, { x: number; y: number }>;
   frozenNodeIds: ReadonlySet<string>;
   hideInspectorPanel: () => void;
@@ -129,40 +128,10 @@ export function useCanvasStoreFacade(): CanvasStoreView {
   const setExecutionSelectionIntent = useCanvasInteractionStore(
     (state) => state.setExecutionSelectionIntent
   );
-  const storedInspectorTarget = useCanvasInteractionStore((state) => state.inspectorTarget);
-  const workspaceScope = {
-    tenantId: selectedTenant,
-    projectId: selectedProject,
-    environmentId: selectedEnvironment,
-  };
-  const inspectorTarget = isCanvasInspectorScopeCurrent(
-    storedInspectorTarget?.workspaceScope,
-    workspaceScope
-  )
-    ? storedInspectorTarget
-    : null;
-  const inspectorNodeId =
-    inspectorTarget?.kind === 'canonical-node' ? inspectorTarget.nodeId : null;
-  const inspectorPreferredTabId = useCanvasInteractionStore(
-    (state) => state.inspectorPreferredTabId
-  );
-  const inspectorPreferredTabRequestId = useCanvasInteractionStore(
-    (state) => state.inspectorPreferredTabRequestId
-  );
-  const setInspectorTarget = useCanvasInteractionStore((state) => state.setInspectorTarget);
-  const setInspectorNode = useCallback(
-    (request: CanvasInspectorRequest | null, preferredTabId?: string | null) =>
-      setScopedCanvasInspectorNode(
-        setInspectorTarget,
-        {
-          tenantId: selectedTenant,
-          projectId: selectedProject,
-          environmentId: selectedEnvironment,
-        },
-        request,
-        preferredTabId
-      ),
-    [selectedTenant, selectedProject, selectedEnvironment, setInspectorTarget]
+  const selection = useCanvasInspectorSelection(
+    selectedTenant,
+    selectedProject,
+    selectedEnvironment
   );
   const impactOverlayEnabled = useCanvasInteractionStore((state) => state.impactOverlayEnabled);
   const toggleImpactOverlay = useCanvasInteractionStore((state) => state.toggleImpactOverlay);
@@ -181,10 +150,53 @@ export function useCanvasStoreFacade(): CanvasStoreView {
   );
   const userPermissions = useAuthorizationStore((state) => state.userPermissions);
   const showBottomDrawer = useUiLayoutStore((state) => state.showBottomDrawer);
-  const showInspectorPanelStore = useUiLayoutStore((state) => state.showInspectorPanel);
-  const hideInspectorPanelStore = useUiLayoutStore((state) => state.hideInspectorPanel);
-  const toggleInspectorPanel = useUiLayoutStore((state) => state.toggleInspectorPanel);
-  const inspectorPanelVisible = useUiLayoutStore((state) => state.inspectorPanelVisible);
+  const workspaceLayoutKey = `${selectedTenant}::${selectedProject}::${selectedEnvironment}`;
+  const inspector = useCanvasInspectorPanel();
+  const appearance = useCanvasAppearance();
+  const layout = useCanvasWorkspaceLayout(workspaceLayoutKey);
+
+  return {
+    _hasHydrated,
+    focusMode,
+    selectedTenant,
+    selectedProject,
+    selectedEnvironment,
+    selectedNodes,
+    executionSelectionIntent,
+    setSelectedNodes,
+    setExecutionSelectionIntent,
+    ...selection,
+    impactOverlayEnabled,
+    toggleImpactOverlay,
+    columnLevelLineageEnabled,
+    toggleColumnLevelLineage,
+    setCurrentPlan,
+    setCurrentRun,
+    currentPlan,
+    currentRun,
+    closeContextualWorkbench,
+    userPermissions,
+    showBottomDrawer,
+    selectedNodeIds: selectedNodes,
+    ...inspector,
+    ...appearance,
+    ...layout,
+  };
+}
+
+function useCanvasAppearance(): Pick<
+  CanvasStoreView,
+  | 'gridSize'
+  | 'canvasPalette'
+  | 'setGridSize'
+  | 'setCanvasPalette'
+  | 'canvasGridVisible'
+  | 'canvasGridColor'
+  | 'canvasSnapToGrid'
+  | 'setCanvasGridVisible'
+  | 'setCanvasGridColor'
+  | 'setCanvasSnapToGrid'
+> {
   const gridSize = useUiLayoutStore((state) => state.gridSize);
   const canvasPalette = useUiLayoutStore((state) => state.canvasPalette);
   const setGridSize = useUiLayoutStore((state) => state.setGridSize);
@@ -195,16 +207,28 @@ export function useCanvasStoreFacade(): CanvasStoreView {
   const setCanvasGridVisible = useUiLayoutStore((state) => state.setCanvasGridVisible);
   const setCanvasGridColor = useUiLayoutStore((state) => state.setCanvasGridColor);
   const setCanvasSnapToGrid = useUiLayoutStore((state) => state.setCanvasSnapToGrid);
-  const canvasLayouts = useCanvasInteractionStore((state) => state.canvasLayouts);
-  const setCanvasViewport = useCanvasInteractionStore((state) => state.setCanvasViewport);
-  const setCanvasNodePositions = useCanvasInteractionStore((state) => state.setCanvasNodePositions);
-  const toggleFrozenCanvasNode = useCanvasInteractionStore((state) => state.toggleFrozenCanvasNode);
+  return {
+    gridSize,
+    canvasPalette,
+    setGridSize,
+    setCanvasPalette,
+    canvasGridVisible,
+    canvasGridColor,
+    canvasSnapToGrid,
+    setCanvasGridVisible,
+    setCanvasGridColor,
+    setCanvasSnapToGrid,
+  };
+}
 
-  const workspaceLayoutKey = `${selectedTenant}::${selectedProject}::${selectedEnvironment}`;
-  const workspaceCanvasLayout = canvasLayouts[workspaceLayoutKey];
-  const frozenNodeIdsSource = workspaceCanvasLayout?.frozenNodeIds ?? EMPTY_FROZEN_NODE_IDS;
-  const frozenNodeIds = useMemo(() => new Set(frozenNodeIdsSource), [frozenNodeIdsSource]);
-
+function useCanvasInspectorPanel(): Pick<
+  CanvasStoreView,
+  'inspectorPanelVisible' | 'hideInspectorPanel' | 'showInspectorPanel' | 'toggleInspectorPanel'
+> {
+  const showInspectorPanelStore = useUiLayoutStore((state) => state.showInspectorPanel);
+  const hideInspectorPanelStore = useUiLayoutStore((state) => state.hideInspectorPanel);
+  const toggleInspectorPanel = useUiLayoutStore((state) => state.toggleInspectorPanel);
+  const inspectorPanelVisible = useUiLayoutStore((state) => state.inspectorPanelVisible);
   const hideInspectorPanel = useCallback(() => {
     if (inspectorPanelVisible) {
       hideInspectorPanelStore();
@@ -217,54 +241,87 @@ export function useCanvasStoreFacade(): CanvasStoreView {
     }
   }, [inspectorPanelVisible, showInspectorPanelStore]);
 
+  return { inspectorPanelVisible, hideInspectorPanel, showInspectorPanel, toggleInspectorPanel };
+}
+
+function useCanvasWorkspaceLayout(
+  workspaceLayoutKey: string
+): Pick<
+  CanvasStoreView,
+  | 'canvasLayouts'
+  | 'setCanvasViewport'
+  | 'setCanvasNodePositions'
+  | 'toggleFrozenCanvasNode'
+  | 'workspaceLayoutKey'
+  | 'persistedNodePositions'
+  | 'frozenNodeIds'
+> {
+  const canvasLayouts = useCanvasInteractionStore((state) => state.canvasLayouts);
+  const setCanvasViewport = useCanvasInteractionStore((state) => state.setCanvasViewport);
+  const setCanvasNodePositions = useCanvasInteractionStore((state) => state.setCanvasNodePositions);
+  const toggleFrozenCanvasNode = useCanvasInteractionStore((state) => state.toggleFrozenCanvasNode);
+
+  const workspaceCanvasLayout = canvasLayouts[workspaceLayoutKey];
+  const frozenNodeIdsSource = workspaceCanvasLayout?.frozenNodeIds ?? EMPTY_FROZEN_NODE_IDS;
+  const frozenNodeIds = useMemo(() => new Set(frozenNodeIdsSource), [frozenNodeIdsSource]);
+
   return {
-    _hasHydrated,
-    focusMode,
-    selectedTenant,
-    selectedProject,
-    selectedEnvironment,
-    selectedNodes,
-    executionSelectionIntent,
-    setSelectedNodes,
-    setExecutionSelectionIntent,
+    canvasLayouts,
+    setCanvasViewport,
+    setCanvasNodePositions,
+    toggleFrozenCanvasNode,
+    workspaceLayoutKey,
+    persistedNodePositions: workspaceCanvasLayout?.nodePositions ?? EMPTY_PERSISTED_NODE_POSITIONS,
+    frozenNodeIds,
+  };
+}
+
+function useCanvasInspectorSelection(
+  selectedTenant: string,
+  selectedProject: string,
+  selectedEnvironment: string
+): Pick<
+  CanvasStoreView,
+  | 'inspectorNodeId'
+  | 'inspectorTarget'
+  | 'inspectorPreferredTabId'
+  | 'inspectorPreferredTabRequestId'
+  | 'setInspectorNode'
+> {
+  const storedInspectorTarget = useCanvasInteractionStore((state) => state.inspectorTarget);
+  const workspaceScope = useMemo(
+    () => ({
+      tenantId: selectedTenant,
+      projectId: selectedProject,
+      environmentId: selectedEnvironment,
+    }),
+    [selectedTenant, selectedProject, selectedEnvironment]
+  );
+  const inspectorTarget = isCanvasInspectorScopeCurrent(
+    storedInspectorTarget?.workspaceScope,
+    workspaceScope
+  )
+    ? storedInspectorTarget
+    : null;
+  const inspectorNodeId =
+    inspectorTarget?.kind === 'canonical-node' ? inspectorTarget.nodeId : null;
+  const inspectorPreferredTabId = useCanvasInteractionStore(
+    (state) => state.inspectorPreferredTabId
+  );
+  const inspectorPreferredTabRequestId = useCanvasInteractionStore(
+    (state) => state.inspectorPreferredTabRequestId
+  );
+  const setInspectorTarget = useCanvasInteractionStore((state) => state.setInspectorTarget);
+  const setInspectorNode = useCallback(
+    (request: CanvasInspectorRequest | null, preferredTabId?: string | null) =>
+      setScopedCanvasInspectorNode(setInspectorTarget, workspaceScope, request, preferredTabId),
+    [workspaceScope, setInspectorTarget]
+  );
+  return {
     inspectorNodeId,
     inspectorTarget,
     inspectorPreferredTabId,
     inspectorPreferredTabRequestId,
     setInspectorNode,
-    impactOverlayEnabled,
-    toggleImpactOverlay,
-    columnLevelLineageEnabled,
-    toggleColumnLevelLineage,
-    setCurrentPlan,
-    setCurrentRun,
-    currentPlan,
-    currentRun,
-    closeContextualWorkbench,
-    userPermissions,
-    showBottomDrawer,
-    inspectorPanelVisible,
-    gridSize,
-    canvasPalette,
-    setGridSize,
-    setCanvasPalette,
-    canvasGridVisible,
-    canvasGridColor,
-    canvasSnapToGrid,
-    setCanvasGridVisible,
-    setCanvasGridColor,
-    setCanvasSnapToGrid,
-    canvasLayouts,
-    setCanvasViewport,
-    setCanvasNodePositions,
-    toggleFrozenCanvasNode,
-    selectedNodeIds: selectedNodes,
-    workspaceLayoutKey,
-    persistedViewport: workspaceCanvasLayout?.viewport ?? null,
-    persistedNodePositions: workspaceCanvasLayout?.nodePositions ?? EMPTY_PERSISTED_NODE_POSITIONS,
-    frozenNodeIds,
-    hideInspectorPanel,
-    showInspectorPanel,
-    toggleInspectorPanel,
   };
 }

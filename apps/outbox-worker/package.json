@@ -24,11 +24,11 @@
     "zod": "^3.0.0"
   },
   "devDependencies": {
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "@types/pg": "^8.11.10",
     "dependency-cruiser": "^17.3.9",
     "tsx": "^4.0.0",
     "typescript": "^5.0.0",
-    "vitest": "5.1.1"
+    "vitest": "5.1.2"
   }
 }

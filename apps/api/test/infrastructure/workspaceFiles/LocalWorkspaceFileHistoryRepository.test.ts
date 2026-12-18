@@ -1,11 +1,15 @@
 /** Prove Git versions belong to one admitted workspace file. */
+import { createHash } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { afterEach, beforeEach, expect, it } from 'vitest';
 
-import type { WorkspaceFileVersionCommitResult } from '../../../src/application/ports/workspaceFileHistory.js';
+import type {
+  NativeRevision,
+  WorkspaceFileVersionCommitResult,
+} from '../../../src/application/ports/workspaceFileHistory.js';
 import { LocalWorkspaceFileHistoryRepository } from '../../../src/infrastructure/workspaceFiles/LocalWorkspaceFileHistoryRepository.js';
 import { LocalWorkspaceFileRepository } from '../../../src/infrastructure/workspaceFiles/LocalWorkspaceFileRepository.js';
 
@@ -73,4 +77,158 @@ it('records real Git snapshots, pages older commits and replays an unchanged ver
   expect(
     await history.getFileVersionContent({ ...scope, projectId: 'other' }, file, first.commitSha)
   ).toBeNull();
+});
+
+it('commits only named Flow views and restores the exact scoped revision', async () => {
+  const name = 'views/Ventas Norte.flow.json';
+  const content = JSON.stringify({ version: 1, canvasId: 'north' });
+  const saved = await files.saveFileContent(scope, {
+    path: name,
+    content,
+    expectedRevision: { kind: 'absent' },
+  });
+  if (saved.kind === 'conflict') throw new Error('Expected a new view');
+  const input = { path: name, expectedContentSha256: saved.contentSha256, author: 'editor' };
+  const first = await history.commitFileVersion(scope, input);
+  if (first.kind !== 'committed') throw new Error('Expected a Git revision');
+  expect(await history.getFileVersionContent(scope, name, first.commitSha)).toBe(content);
+  expect(
+    await history.getFileVersionContent({ ...scope, environmentId: 'prod' }, name, first.commitSha)
+  ).toBeNull();
+  await files.saveFileContent(scope, {
+    path: name,
+    content: '{}',
+    expectedRevision: { kind: 'content_sha256', value: saved.contentSha256 },
+  });
+  expect(await history.commitFileVersion(scope, input)).toEqual({ kind: 'conflict' });
+});
+it.each([
+  'views/unsafe.json',
+  'views/sales/north.flow.json',
+  'other/sales.flow.json',
+  'views/.flow.json',
+  'views/../sales.flow.json',
+])('rejects non-view version paths %s', async (path) => {
+  await expect(async () =>
+    history.commitFileVersion(scope, {
+      path,
+      expectedContentSha256: '0'.repeat(64),
+      author: 'editor',
+    })
+  ).rejects.toThrow('Workspace path is invalid');
+});
+
+const project = 'raven/project.json';
+const view = 'views/Ventas Canarias.flow.json';
+const hash = (value: string): string => createHash('sha256').update(value).digest('hex');
+const model = 'raven/models/' + hash(JSON.stringify(['flow', 'one'])) + '.model.json';
+function record(name: string, kind = 'transform'): NativeRevision {
+  const node = {
+    id: 'one',
+    name,
+    role: 'transform',
+    kind,
+    pluginId: 'dvt',
+    status: 'idle',
+    tags: [],
+  } as const;
+  const source = { ...node, id: 'src', role: 'input' as const, kind: 'dvt:source', name: 'sales' };
+  const draft = {
+    canvas: { kind: 'graph', id: 'flow', title: 'Sales' },
+    nodeIds: ['one', 'src'],
+    nodePositions: { one: { x: 0, y: 1 }, src: { x: 0, y: 2 } },
+    nodes: [
+      { ...node, tags: [] },
+      { ...source, tags: [] },
+    ],
+    edges: [{ id: 'e', sourceId: 'src', targetId: 'one', relation: 'lineage' as const }],
+  };
+  return { revision: name, draft, scope };
+}
+function commitNative(
+  file: string,
+  name: string,
+  kind = 'transform'
+): ReturnType<typeof history.commitFileVersion> {
+  return history.commitFileVersion(scope, {
+    path: file,
+    author: 'qa',
+    expectedContentSha256: hash(name),
+    readNative: () => Promise.resolve(record(name, kind)),
+    message: 'Versión ' + name,
+  });
+}
+it('versions a worksheet model directly and keeps its path in a project checkpoint', async () => {
+  const first = await commitNative(model, 'worksheet', 'dvt:transform');
+  if (first.kind !== 'committed') throw new Error('Missing worksheet model');
+  const second = await commitNative(project, 'edited', 'dvt:transform');
+  if (second.kind !== 'committed') throw new Error('Missing checkpoint');
+  for (const [revision, name] of [
+    [first.commitSha, 'worksheet'],
+    [second.commitSha, 'edited'],
+  ] as const) {
+    const saved = await history.getFileVersionContent(scope, model, revision);
+    expect(JSON.parse(saved!)).toMatchObject({
+      node: { id: 'one', name, kind: 'dvt:transform' },
+      inputs: [{ sourceId: 'src', targetId: 'one' }],
+    });
+  }
+});
+it('pins the project, views and native models together and only changes the selected model later', async () => {
+  await files.saveFileContent(scope, {
+    path: view,
+    content: '{"format":"saved"}',
+    expectedRevision: { kind: 'absent' },
+  });
+  const first = await commitNative(project, 'ventas');
+  if (first.kind !== 'committed') throw new Error('Missing checkpoint');
+  expect(await history.listFileHistory(scope, model)).toMatchObject([
+    { commitSha: first.commitSha },
+  ]);
+  const snapshot = JSON.parse(
+    (await history.getFileVersionContent(scope, project, first.commitSha))!
+  );
+  expect(snapshot.views[view]).toBe('{"format":"saved"}');
+  expect(snapshot.draft.nodes).toHaveLength(2);
+  expect(await commitNative(project, 'ventas')).toMatchObject({ ...first, deduplicated: true });
+  const second = await commitNative(model, 'neto');
+  if (second.kind !== 'committed') throw new Error('Missing model');
+  expect(await history.listFileHistory(scope, project)).toMatchObject([
+    { commitSha: first.commitSha },
+  ]);
+  expect(await history.listFileHistory(scope, model, second.commitSha)).toMatchObject([
+    { commitSha: first.commitSha },
+  ]);
+  const saved = JSON.parse((await history.getFileVersionContent(scope, model, second.commitSha))!);
+  expect(saved.node.name).toBe('neto');
+  expect(saved.inputs).toMatchObject([{ sourceId: 'src' }]);
+  expect(
+    await history.getFileVersionContent(
+      { ...scope, environmentId: 'prod' },
+      model,
+      second.commitSha
+    )
+  ).toBeNull();
+});
+it('rejects invented paths, unrelated scopes and stale graph revisions', async () => {
+  const input = { path: project, author: 'a', expectedContentSha256: hash('old') };
+  await expect(history.commitFileVersion(scope, input)).rejects.toThrow();
+  expect(
+    await history.commitFileVersion(scope, {
+      ...input,
+      readNative: () => Promise.resolve(record('new')),
+    })
+  ).toEqual({ kind: 'conflict' });
+  await expect(
+    history.commitFileVersion(
+      { ...scope, projectId: 'other' },
+      { ...input, readNative: () => Promise.resolve(record('old')) }
+    )
+  ).rejects.toThrow();
+  await expect(
+    commitNative('raven/models/' + hash('unknown') + '.model.json', 'old')
+  ).rejects.toThrow();
+  const sourceAsModel = 'raven/models/' + hash(JSON.stringify(['flow', 'src'])) + '.model.json';
+  await expect(commitNative(sourceAsModel, 'old')).rejects.toThrow('Workspace path is invalid');
+  expect(await history.listFileHistory(scope, project)).toEqual([]);
 });

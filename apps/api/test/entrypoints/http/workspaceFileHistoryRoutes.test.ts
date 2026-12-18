@@ -83,6 +83,20 @@ describe('workspaceFileHistoryRoutes', () => {
     return { app, authorize };
   }
 
+  it('fails closed for native reads and commits without graph authority', async () => {
+    const commitFileVersion = vi.fn();
+    const { app } = buildApp({ commitFileVersion });
+    const url = '/workspace/file-history/raven%2Fproject.json?' + SCOPE_QUERY;
+    expect((await app.inject({ method: 'GET', url })).statusCode).toBe(404);
+    const response = await app.inject({
+      method: 'POST',
+      url,
+      payload: { expectedContentSha256: 'a'.repeat(64) },
+    });
+    expect(response.statusCode).toBe(404);
+    expect(commitFileVersion).not.toHaveBeenCalled();
+  });
+
   it('returns scoped file history for a selected workspace file', async () => {
     const { app, authorize } = buildApp();
 

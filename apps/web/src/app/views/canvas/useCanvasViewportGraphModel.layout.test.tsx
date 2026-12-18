@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
 
-import { act } from 'react';
-import { describe, expect, it } from 'vitest';
+import { act, useLayoutEffect } from 'react';
+import { withTestQueryClient } from '../../../testing/reactQueryHarness';
+import { useCanvasViewportGraphModel } from './useCanvasViewportGraphModel';
+import { describe, expect, it, vi } from 'vitest';
+import { useCanvasLayoutPersistence } from './useCanvasLayoutPersistence';
 
 import {
   buildCanonicalNode,
@@ -104,6 +107,13 @@ describe('useCanvasViewportGraphModel layout', () => {
       });
 
       expect(mounted.readState()?.nodes[0]?.position).toEqual({ x: 225, y: 210 });
+      await mounted.rerender({
+        ...args,
+        persistedNodePositions: { 'source-node': { x: 225, y: 210 } },
+      });
+      // Once the drop is acknowledged, opening a saved layout must move that same card.
+      await mounted.rerender(args);
+      expect(mounted.readState()?.nodes[0]?.position).toEqual({ x: 40, y: 140 });
     } finally {
       await mounted.cleanup();
     }
@@ -182,4 +192,158 @@ describe('useCanvasViewportGraphModel layout', () => {
       await mounted.cleanup();
     }
   });
+});
+
+it('keeps a view restored during a Flow switch and still accepts later layout changes', async () => {
+  const graph = buildViewportGraphModelArgs({
+    visibleNodeIds: ['shared'],
+    visibleEdges: [],
+    draftSemanticGraph: {
+      canonicalNodes: [buildCanonicalNode('shared', 'dvt:source', 'input')],
+      canonicalEdges: [],
+    },
+  });
+  const restored = { x: 810, y: 77 };
+  let position: { x: number; y: number } | undefined;
+  function Probe({ canvasId, x }: Readonly<{ canvasId: string; x: number }>): null {
+    const { nodes, onNodesChange } = useCanvasViewportGraphModel({
+      ...graph,
+      canvasId,
+      persistedNodePositions: { shared: { x, y: 10 } },
+    });
+    position = nodes[0]?.position;
+    useLayoutEffect(() => {
+      if (canvasId === 'target')
+        onNodesChange([{ id: 'shared', type: 'position', position: restored }]);
+    }, [canvasId, onNodesChange]);
+    return null;
+  }
+  const mounted = await withTestQueryClient(<Probe canvasId="first" x={21} />);
+  try {
+    await mounted.render(<Probe canvasId="target" x={37} />);
+    expect(position).toEqual(restored);
+    await mounted.render(<Probe canvasId="target" x={520} />);
+    expect(position).toEqual({ x: 520, y: 10 });
+  } finally {
+    await mounted.cleanup();
+  }
+});
+
+it('retains the command position when a new card first joins the projection', async () => {
+  const model = buildCanonicalNode('model', 'dvt:transform', 'transform');
+  const graph = buildViewportGraphModelArgs({
+    visibleNodeIds: [],
+    visibleEdges: [],
+    draftSemanticGraph: { canonicalNodes: [model], canonicalEdges: [] },
+  });
+  const mounted = await renderViewportGraphModel(graph);
+  try {
+    const position = { x: 1780, y: 430 };
+    await act(async () => {
+      mounted.readState()!.setNodes([{ id: model.id, position, data: {} }]);
+    });
+    const admitted = { ...graph, visibleNodeIds: [model.id] };
+    await mounted.rerender(admitted);
+    expect(mounted.readState()!.nodes[0]?.position).toEqual(position);
+    const restored = { x: 391, y: 81 };
+    await mounted.rerender({ ...admitted, persistedNodePositions: { model: restored } });
+    expect(mounted.readState()!.nodes[0]?.position).toEqual(restored);
+  } finally {
+    await mounted.cleanup();
+  }
+});
+
+it('does not publish the previous drag while adopting a saved layout', async () => {
+  const graph = buildViewportGraphModelArgs({
+    visibleNodeIds: ['model'],
+    visibleEdges: [],
+    draftSemanticGraph: {
+      canonicalNodes: [buildCanonicalNode('model', 'dvt:transform', 'transform')],
+      canonicalEdges: [],
+    },
+  });
+  const save = vi.fn();
+  const drop = { x: 340, y: 180 };
+  const restored = { x: 810, y: 77 };
+  let move: ReturnType<typeof useCanvasViewportGraphModel>['onNodesChange'];
+  let displayed: typeof drop | undefined;
+  function Probe({ position }: Readonly<{ position: typeof drop }>): null {
+    const persistedNodePositions = { model: position };
+    const { nodes, onNodesChange } = useCanvasViewportGraphModel({
+      ...graph,
+      persistedNodePositions,
+    });
+    move = onNodesChange;
+    displayed = nodes[0]?.position;
+    useCanvasLayoutPersistence({
+      nodes,
+      persistedNodePositions,
+      hasHydrated: true,
+      isGraphQueryPending: false,
+      workspaceLayoutKey: 'scope',
+      persistedViewport: null,
+      setCanvasViewport: vi.fn(),
+      setCanvasNodePositions: save,
+    });
+    return null;
+  }
+
+  const mounted = await withTestQueryClient(<Probe position={{ x: 0, y: 0 }} />);
+  try {
+    await act(async () =>
+      move([{ type: 'position', id: 'model', position: drop, dragging: false }])
+    );
+    expect(save).toHaveBeenCalledExactlyOnceWith('scope', { model: drop });
+    await mounted.render(<Probe position={drop} />);
+    await mounted.render(<Probe position={restored} />);
+    expect(displayed).toEqual(restored);
+    expect(save).toHaveBeenCalledTimes(1);
+    const next = { x: 520, y: 120 };
+    await act(async () =>
+      move([{ type: 'position', id: 'model', position: next, dragging: false }])
+    );
+    expect(save).toHaveBeenLastCalledWith('scope', { model: next });
+  } finally {
+    await mounted.cleanup();
+  }
+});
+
+it('commits a delayed working set and its connections together, including an empty view', async () => {
+  const source = buildCanonicalNode('source', 'dvt:source', 'input');
+  const model = buildCanonicalNode('model', 'dvt:transform', 'transform');
+  const draftSemanticGraph = { canonicalNodes: [source, model], canonicalEdges: [] };
+  const full = buildViewportGraphModelArgs({
+    draftSemanticGraph,
+    visibleNodeIds: [source.id, model.id],
+    visibleEdges: [{ sourceId: source.id, targetId: model.id }],
+  });
+  const empty = buildViewportGraphModelArgs({
+    draftSemanticGraph,
+    visibleNodeIds: [],
+    visibleEdges: [],
+  });
+  const frames: number[][] = [];
+  function Probe({ populated }: Readonly<{ populated: boolean }>): null {
+    const { nodes, edges } = useCanvasViewportGraphModel({
+      ...(populated ? full : empty),
+      canvasId: 'flow',
+    });
+    useLayoutEffect(() => {
+      frames.push([nodes.length, edges.length]);
+    });
+    return null;
+  }
+
+  const mounted = await withTestQueryClient(<Probe populated={false} />);
+  try {
+    expect(frames[0]).toEqual([0, 0]);
+    frames.length = 0;
+    await mounted.render(<Probe populated />);
+    expect(frames[0]).toEqual([2, 1]);
+    frames.length = 0;
+    await mounted.render(<Probe populated={false} />);
+    expect(frames[0]).toEqual([0, 0]);
+  } finally {
+    await mounted.cleanup();
+  }
 });

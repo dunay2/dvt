@@ -33,6 +33,32 @@ describe('buildCanvasOperationalDrawerContribution', () => {
     expect(runs).toMatchObject({ activeRunId, observedRun, status: posture });
   });
 
+  it('keeps a neutral output choice out of Problems without hiding other blockers', () => {
+    const contribution = buildCanvasOperationalDrawerContribution({
+      allowData: true,
+      canPlan: true,
+      canPlanGraph: false,
+      canStartRun: false,
+      activeRunId: null,
+      onPreviewExecutionPlan: vi.fn(),
+      onStartRun: vi.fn(),
+      planRunReadiness: {
+        ...buildPlanRunReadiness(),
+        status: 'blocked',
+        blockers: ['plan_integrity', 'draft_saving'],
+        diagnostic: {
+          blocker: 'plan_integrity',
+          message: 'Choose an output',
+          outputCandidates: [
+            { id: 'one', name: 'Orders' },
+            { id: 'two', name: 'Categories' },
+          ],
+        },
+      },
+    });
+    expect(contribution.problems.items.map((problem) => problem.id)).toEqual(['draft_saving']);
+  });
+
   it('keeps SQL, History and Metrics alongside the current Data tab', () => {
     const props = buildCanvasShellProps();
     const operationDataTab: OperationalDrawerTab = {
@@ -328,12 +354,12 @@ describe('buildCanvasOperationalDrawerContribution', () => {
     });
 
     expect(contribution).toMatchObject({
-      title: 'Operaciones del Canvas',
+      title: 'Operaciones del Flow',
       copy: {
-        problemsAriaLabel: 'Problemas del Canvas',
-        noProblemsMessage: 'No hay problemas actuales en el Canvas.',
+        problemsAriaLabel: 'Problemas del Flow',
+        noProblemsMessage: 'No hay problemas actuales en el Flow.',
         previewAction: 'Preparar vista previa',
-        tabsAriaLabel: 'Cajón operativo del Canvas',
+        tabsAriaLabel: 'Cajón operativo del Flow',
         severity: { info: 'Información', warning: 'Advertencia', error: 'Error' },
       },
       tabs: [],

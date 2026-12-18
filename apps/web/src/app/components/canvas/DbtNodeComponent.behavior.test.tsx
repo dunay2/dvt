@@ -3,7 +3,7 @@
 
 import { ReactFlowProvider } from '@xyflow/react';
 import { fireEvent } from '@testing-library/dom';
-import React, { act, type ComponentProps } from 'react';
+import { act, type ComponentProps } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -206,6 +206,54 @@ describe('DbtNodeComponent behavior', () => {
     expect(onOpenNode).not.toHaveBeenCalled();
     expect(onToggleNodeSelection).not.toHaveBeenCalled();
   });
+
+  function renderSampleNode(
+    role: DbtNodeData['role'],
+    onOpenSourceDataSample?: () => void,
+    hasSample = true
+  ): Element | null {
+    const props = {
+      id: 'orders',
+      selected: false,
+      data: {
+        name: 'Orders',
+        role,
+        status: 'idle',
+        dataActionLabel: hasSample ? 'Run' : undefined,
+        onOpenSourceDataSample,
+      },
+    } as unknown as ComponentProps<typeof DbtNodeComponent>;
+    act(() => {
+      root.render(
+        <ReactFlowProvider>
+          <DbtNodeComponent {...props} />
+        </ReactFlowProvider>
+      );
+    });
+    return container.querySelector('[data-slot="canvas-node-action-row"]');
+  }
+
+  it.each(['input', 'transform'] as const)(
+    'retains the %s action row as the publication becomes available and is revoked',
+    (role) => {
+      const row = renderSampleNode(role);
+      expect(row).not.toBeNull();
+      expect(row?.childElementCount).toBe(0);
+      const execute = vi.fn();
+      expect(renderSampleNode(role, execute)).toBe(row);
+      expect(row?.querySelector('[data-slot="canvas-node-execute"]')).not.toBeNull();
+      expect(renderSampleNode(role)).toBe(row);
+      expect(row?.childElementCount).toBe(0);
+      expect(execute).not.toHaveBeenCalled();
+    }
+  );
+
+  it.each(['control', 'input', 'transform'] as const)(
+    'does not allocate a row for %s without a sample target',
+    (role) => {
+      expect(renderSampleNode(role, undefined, false)).toBeNull();
+    }
+  );
 
   it('retrieves source data only through the explicit Preview action', () => {
     const onInspectNode = vi.fn();

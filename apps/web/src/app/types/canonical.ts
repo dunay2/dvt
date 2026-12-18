@@ -83,6 +83,12 @@ export interface CanonicalNode {
   sourceDefinitionId?: string;
   /** Independent instance referencing a registered Source or Model definition. */
   definitionId?: string;
+  instancePublication?: NonNullable<
+    import('@dvt/contracts').WorkspaceGraphAuthoringNode['instancePublication']
+  >;
+  instanceSource?: NonNullable<
+    import('@dvt/contracts').WorkspaceGraphAuthoringNode['instanceSource']
+  >;
   name: string;
   pluginId: string;
   kind: PluginNodeKind;

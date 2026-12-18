@@ -86,10 +86,10 @@ export function materializePostgresOutput(value: PostgresAstNode, type: Type): P
 }
 
 /** Enforce decimal38 precision while preserving PostgreSQL's unmodified numeric result metadata. */
-export function checkedPostgresDecimal38(value: PostgresAstNode): PostgresAstNode {
+export function checkedPostgresDecimal38(value: PostgresAstNode, scale = 0): PostgresAstNode {
   return {
     TypeCast: {
-      arg: materializePostgresOutput(value, postgresDecimalType(38, 0, true)),
+      arg: materializePostgresOutput(value, postgresDecimalType(38, scale, true)),
       typeName: { names: [pgString('pg_catalog'), pgString('numeric')], typemod: -1 },
     },
   };

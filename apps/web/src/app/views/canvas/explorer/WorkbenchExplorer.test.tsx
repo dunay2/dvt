@@ -16,6 +16,8 @@ import {
 } from '../../../stores/authorizationStore';
 import { useApplicationLanguageStore } from '../../../stores/applicationLanguageStore';
 import { resolveCanvasExplorerCopy } from './canvasExplorerCopy';
+import { CanvasWarehouseConnections } from './CanvasWarehouseConnections';
+import { ExplorerResources } from './ExplorerResources';
 import { WorkbenchExplorer } from './WorkbenchExplorer';
 
 const original = useAuthorizationStore.getState();
@@ -118,4 +120,57 @@ it('does not show the previous account run while revalidating the same workspace
     finish();
   });
   await waitForReactQuery(() => screen.queryByText('new-account') != null);
+});
+
+it('keeps connections exclusive to their panel and retains details without reading hidden panels', async () => {
+  const services = createAppServicesTestOverrides();
+  const listWarehouseConnections = vi.fn(async () => [
+    { id: 'local', name: 'Almacén norte', type: 'postgres' as const, database: 'demo' },
+  ]);
+  const onManage = vi.fn();
+  const overrides = {
+    ...services,
+    warehouseSourceImport: { ...services.warehouseSourceImport!, listWarehouseConnections },
+  };
+  useApplicationLanguageStore.setState({ language: 'es' });
+  grantReads(true);
+  mounted = await withTestQueryClient(
+    <AppServicesProvider overrides={overrides}>
+      <WorkbenchExplorer visible copy={copy}>
+        <CanvasWarehouseConnections onManage={onManage} />
+        <ExplorerResources>
+          <input aria-label="Recursos" />
+        </ExplorerResources>
+      </WorkbenchExplorer>
+    </AppServicesProvider>
+  );
+
+  const resources = screen.getByLabelText('Recursos');
+  expect(screen.queryByRole('heading', { name: copy.connections })).toBeNull();
+  expect(screen.queryByRole('button', { name: copy.manageConnections })).toBeNull();
+  expect(listWarehouseConnections).not.toHaveBeenCalled();
+
+  await press(copy.connectionsPanel);
+  await waitForReactQuery(() => screen.queryByText('Almacén norte') != null);
+  expect(listWarehouseConnections).toHaveBeenCalledTimes(1);
+  const heading = screen.getByRole('heading', { name: copy.connections });
+  expect(heading.querySelector('[data-slot="canvas-explorer-connection-count"]')?.textContent).toBe(
+    '1'
+  );
+  expect(screen.queryByRole('textbox')).toBeNull();
+  await press('Almacén norte');
+  await press('Detalles: Almacén norte');
+  await press(copy.manageConnections);
+  expect(onManage).toHaveBeenCalledOnce();
+
+  await press(copy.resourcesPanel);
+  expect(screen.getByRole('textbox')).toBe(resources);
+  expect(screen.queryByText('Almacén norte')).toBeNull();
+  await press(copy.connectionsPanel);
+  expect(screen.getByRole('button', { name: 'Almacén norte' }).getAttribute('aria-pressed')).toBe(
+    'true'
+  );
+  expect(
+    screen.getByRole('button', { name: 'Detalles: Almacén norte' }).getAttribute('aria-expanded')
+  ).toBe('true');
 });

@@ -11,7 +11,7 @@ import {
 import { clone, create } from '@bufbuild/protobuf';
 
 import { pgString, pgStringLiteral, type PostgresAstNode } from '../postgresAst.js';
-import { isWholeDecimal38 } from '../postgresDecimal.js';
+import { decimalArithmeticType, decimalSumScale } from '../postgresDecimal.js';
 import { checkedPostgresDecimal38 } from '../postgresOutputType.js';
 import { pgAnd, pgOr, pgComparison, pgNullTest } from '../postgresPredicateAst.js';
 
@@ -30,10 +30,15 @@ type Binding = Readonly<{
   minimum: number;
   maximum?: number;
   accepts: ScalarArgumentGuard;
-  output: 'string' | 'bool' | 'i64' | 'fp64' | 'operand';
+  output: 'string' | 'bool' | 'i32' | 'i64' | 'fp64' | 'operand';
+  decimal?: 'subtract' | 'multiply';
   arguments?: (fn: Expression_ScalarFunction) => boolean;
   required?: boolean;
-  sql: (args: readonly PostgresAstNode[], purpose: ExpressionScope['purpose']) => PostgresAstNode;
+  sql: (
+    args: readonly PostgresAstNode[],
+    purpose: ExpressionScope['purpose'],
+    types: readonly Type[]
+  ) => PostgresAstNode;
 }>;
 const call = (name: string, args: readonly PostgresAstNode[]): PostgresAstNode => ({
   FuncCall: { funcname: [pgString(name)], args, funcformat: 'COERCE_EXPLICIT_CALL' },
@@ -88,6 +93,63 @@ function isNonnegativeInteger({ rexType }: Expression): boolean {
   return literal.case === 'i32' && literal.value >= 0;
 }
 
+function decimalBinding(name: 'subtract' | 'multiply'): Binding {
+  return {
+    family: 'functions_arithmetic_decimal',
+    signature: name + ':dec_dec',
+    minimum: 2,
+    maximum: 2,
+    accepts: (types) => decimalArithmeticType(name, types) != null,
+    output: 'operand',
+    decimal: name,
+    sql: ([left, right], purpose, types) => {
+      const operation = {
+        A_Expr: {
+          kind: 'AEXPR_OP',
+          name: [pgString(name === 'subtract' ? '-' : '*')],
+          lexpr: left,
+          rexpr: right,
+        },
+      };
+      const result = decimalArithmeticType(name, types)!;
+      return purpose === 'editable'
+        ? operation
+        : checkedPostgresDecimal38(operation, decimalSumScale(result));
+    },
+  };
+}
+
+function numericBinding(name: string, type: 'i32' | 'i64' | 'fp64'): Binding {
+  const operator = name === 'add' ? '+' : name === 'subtract' ? '-' : '*';
+  return {
+    family: 'functions_arithmetic',
+    signature: name + ':' + type + '_' + type,
+    minimum: 2,
+    maximum: 2,
+    accepts: sameType(type),
+    output: type,
+    sql: (args) => {
+      const operands =
+        type === 'i32'
+          ? args
+          : args.map((arg) => ({
+              TypeCast: {
+                arg,
+                typeName: { names: [pgString(type === 'i64' ? 'bigint' : 'float8')], typemod: -1 },
+              },
+            }));
+      return {
+        A_Expr: {
+          kind: 'AEXPR_OP',
+          name: [pgString(operator)],
+          lexpr: operands[0],
+          rexpr: operands[1],
+        },
+      };
+    },
+  };
+}
+
 export const scalarBindings: Readonly<Record<string, Binding>> = {
   left: {
     family: 'functions_string',
@@ -99,48 +161,13 @@ export const scalarBindings: Readonly<Record<string, Binding>> = {
     output: 'string',
     sql: (args) => call('left', args),
   },
-  'subtract:dec_dec': {
-    family: 'functions_arithmetic_decimal',
-    signature: 'subtract:dec_dec',
-    minimum: 2,
-    maximum: 2,
-    accepts: (types) => types.every(isWholeDecimal38),
-    output: 'operand',
-    sql: ([left, right], purpose) => {
-      const difference = {
-        A_Expr: { kind: 'AEXPR_OP', name: [pgString('-')], lexpr: left, rexpr: right },
-      };
-      return purpose === 'editable' ? difference : checkedPostgresDecimal38(difference);
-    },
-  },
+  'subtract:dec_dec': decimalBinding('subtract'),
+  'multiply:dec_dec': decimalBinding('multiply'),
   ...Object.fromEntries(
     ['add', 'subtract', 'multiply'].flatMap((name) =>
-      ['i64', 'fp64'].map((type) => [
-        `${name}:${type}_${type}`,
-        {
-          family: 'functions_arithmetic',
-          signature: `${name}:${type}_${type}`,
-          minimum: 2,
-          maximum: 2,
-          accepts: sameType(type as 'i64' | 'fp64'),
-          output: type as 'i64' | 'fp64',
-          sql: (args: readonly PostgresAstNode[]) => {
-            const operands = args.map((arg) => ({
-              TypeCast: {
-                arg,
-                typeName: { names: [pgString(type === 'i64' ? 'bigint' : 'float8')], typemod: -1 },
-              },
-            }));
-            return {
-              A_Expr: {
-                kind: 'AEXPR_OP',
-                name: [pgString(name === 'add' ? '+' : name === 'subtract' ? '-' : '*')],
-                lexpr: operands[0],
-                rexpr: operands[1],
-              },
-            };
-          },
-        },
+      (['i32', 'i64', 'fp64'] as const).map((type) => [
+        name + ':' + type + '_' + type,
+        numericBinding(name, type),
       ])
     )
   ),
@@ -232,6 +259,7 @@ export const scalarBindings: Readonly<Record<string, Binding>> = {
 
 /** Canonical result type shared by authoring admission and executable lowering. */
 export function scalarResultType(binding: Binding, types: readonly Type[]): Type {
+  if (binding.decimal) return decimalArithmeticType(binding.decimal, types)!;
   const nullability = binding.required ? Type_Nullability.REQUIRED : Type_Nullability.NULLABLE;
   const type =
     binding.output === 'operand'

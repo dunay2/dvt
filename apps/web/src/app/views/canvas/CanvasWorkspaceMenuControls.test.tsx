@@ -78,6 +78,8 @@ describe('CanvasWorkspaceMenuControls', () => {
     const documents = [
       { id: 'sales', title: 'Sales', kind: 'transformation' },
       { id: 'orders', title: 'Orders', kind: 'transformation' },
+      { id: 'canvas', title: 'Canvas', kind: 'transformation' },
+      { id: 'custom', title: 'Canvas', kind: 'transformation' },
     ];
     await act(async () =>
       ui.root.render(
@@ -97,7 +99,7 @@ describe('CanvasWorkspaceMenuControls', () => {
         </DropdownMenu>
       )
     );
-    const trigger = within(document.body).getByRole('menuitem', { name: 'Canvases' });
+    const trigger = within(document.body).getByRole('menuitem', { name: 'Flows' });
     await act(async () => {
       trigger.focus();
       fireEvent.keyDown(trigger, { key: 'ArrowRight' });
@@ -105,6 +107,8 @@ describe('CanvasWorkspaceMenuControls', () => {
     const orders = await waitFor(() =>
       within(document.body).getByRole('menuitemradio', { name: 'Orders' })
     );
+    expect(within(document.body).getByRole('menuitemradio', { name: 'Flow' })).toBeTruthy();
+    expect(within(document.body).getByRole('menuitemradio', { name: 'Canvas' })).toBeTruthy();
     expect(
       within(document.body)
         .getByRole('menuitemradio', { name: 'Sales' })
@@ -149,7 +153,7 @@ describe('CanvasWorkspaceMenuControls', () => {
       document.body
         .querySelector('[data-slot="shell-active-canvas-identity"]')
         ?.getAttribute('aria-label')
-    ).toBe('Canvas activo: Ventas');
+    ).toBe('Flow activo: Ventas');
     expect(
       document.body.querySelector('[data-slot="shell-active-canvas-identity"] [role="tab"]')
         ?.textContent

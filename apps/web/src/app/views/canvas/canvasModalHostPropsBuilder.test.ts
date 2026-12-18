@@ -36,6 +36,9 @@ describe('buildCanvasModalHostProps', () => {
 
     expect(props.planPreview.outcome).toBe(outcome);
     expect(props.planPreview.repair).toBeUndefined();
+    props.planPreview.onClose();
+    expect(source.setPlanModalOpen).toHaveBeenCalledExactlyOnceWith(false);
+    expect(source.handleStartRun).not.toHaveBeenCalled();
   });
 
   it('opens the rejected Model on its Canvas and focuses its materialization control', () => {
@@ -66,7 +69,10 @@ describe('buildCanvasModalHostProps', () => {
         vi.mocked(focusAfterCanvasNavigation).mock.invocationCallOrder[0]!
       );
       expect(focusAfterCanvasNavigation).toHaveBeenCalledWith(
-        expect.stringContaining('[data-model-id="orders"] [name="dvt-transform-materialization"]')
+        expect.stringContaining('[data-model-id="orders"] [name="dvt-transform-materialization"]'),
+        expect.stringContaining(
+          '[data-model-id="orders"] [name^="dvt-transform-"][aria-invalid="true"]'
+        )
       );
       expect(
         buildCanvasModalHostProps({ ...controller, inspectorGraphNodes: [] }).planPreview.repair

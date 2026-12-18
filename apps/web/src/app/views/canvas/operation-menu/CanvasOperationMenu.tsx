@@ -230,7 +230,7 @@ function OperationTile({
         <small className={styles.operationDescription}>{description}</small>
       )}
       {reason == null ? null : (
-        <span id={reasonId} hidden>
+        <span id={reasonId} hidden={draggable} className={styles.operationDescription}>
           {reason}
         </span>
       )}

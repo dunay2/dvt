@@ -3,6 +3,7 @@ import { useId, useRef, useState } from 'react';
 import type { WorkspaceScope } from '../../ports/sessionContext';
 import { useUiLayoutStore } from '../../stores/uiLayoutStore';
 import { SqlWorksheetFiles } from '../code/SqlWorksheetFiles';
+import { SqlWorksheetDbtReferences } from './SqlWorksheetDbtReferences';
 import { SqlWorksheetHeader } from './SqlWorksheetHeader';
 import { SqlWorksheetActions } from './SqlWorksheetActions';
 import { SqlWorksheetWorkbench } from './SqlWorksheetWorkbench';
@@ -144,18 +145,25 @@ export function SqlWorksheetEditorPane({
           onToggleExplorer: () => dispatchExplorer({ type: 'toggle' }),
         }}
         actions={
-          <SqlWorksheetActions
-            draftSavedAt={workspace.savedAt}
-            locale={locale}
-            conversion={{
-              scope,
-              sql: state.sql,
-              connection,
-              record: catalogue.record,
-              insertions: state.insertions,
-            }}
-            copy={copy}
-          />
+          <>
+            <SqlWorksheetDbtReferences
+              project={catalogue.fileProject}
+              insert={(sql) => references.editor.current?.insert(sql)}
+            />
+            <SqlWorksheetActions
+              draftSavedAt={workspace.savedAt}
+              locale={locale}
+              conversion={{
+                scope,
+                sql: state.sql,
+                connection,
+                record: catalogue.record,
+                refreshRecord: catalogue.refreshRecord,
+                insertions: state.insertions,
+              }}
+              copy={copy}
+            />
+          </>
         }
         connectionError={workspace.connectionError}
         onRetryConnections={workspace.retryConnections}

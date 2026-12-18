@@ -16,6 +16,7 @@ import { ShellOperationalWorkspace } from './components/shell/ShellOperationalWo
 import { useOperationalDrawerContributionStore } from './components/shell/operationalDrawerContributionStore';
 import type { ShellOperationalView } from './components/shell/types';
 import { ShellRouteHeadingProvider } from './components/shell/ShellRouteHeading';
+import { WorkspaceScopeGuardProvider } from './components/shell/WorkspaceScopeGuard';
 import { WorkbenchHeaderProvider } from './components/shell/WorkbenchHeader';
 import { AuthRouteSurface } from './bootstrap/AuthRouteGate';
 import { resolveShellTopBarCopy } from './components/shell/copy';
@@ -59,6 +60,12 @@ import { usePlatformConnectionStore } from './stores/platformConnectionStore';
 import { useUiLayoutStore } from './stores/uiLayoutStore';
 import { useApplicationLanguageStore } from './stores/applicationLanguageStore';
 import '@xyflow/react/dist/style.css';
+
+function focusRoute(pathname: string): void {
+  const pane = document.activeElement?.closest('[data-route-document]');
+  if (pane?.getAttribute('data-route-document') === pathname) return;
+  document.getElementById(APP_SHELL_MAIN_CONTENT_ID)?.focus({ preventScroll: true });
+}
 
 type RootShellProps = {
   readonly navigationPending?: boolean;
@@ -112,7 +119,7 @@ export function RootShell({ platformHealthCapability, navigationPending }: RootS
 
     previousPathnameRef.current = location.pathname;
     setOperationalView(null);
-    document.getElementById(APP_SHELL_MAIN_CONTENT_ID)?.focus({ preventScroll: true });
+    focusRoute(location.pathname);
   }, [location.pathname]);
   const getRouteBootstrapSnapshot = () =>
     readRootRouteBootstrapSnapshot(activeRouteBootstrapRegistration, bootstrapLocale);
@@ -366,7 +373,9 @@ export default function Root() {
   const navigation = useNavigation();
   return (
     <WorkbenchHeaderProvider>
-      <RootShell navigationPending={navigation.state === 'loading'} />
+      <WorkspaceScopeGuardProvider>
+        <RootShell navigationPending={navigation.state === 'loading'} />
+      </WorkspaceScopeGuardProvider>
     </WorkbenchHeaderProvider>
   );
 }

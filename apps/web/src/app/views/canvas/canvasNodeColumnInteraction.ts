@@ -13,7 +13,10 @@ import {
 } from './canvasColumnProjectionAuthority';
 import { isDbtCompatibleModel } from './canvasDbtAuthoringModel';
 import { isDvtSourceOutputProjectionNode } from './canvasDvtSourceSemanticAuthoring';
-import { isCanvasNodePresentationTruth } from '../../components/canvas/canvasNodePresentationTruth.contract';
+import {
+  isCanvasNodePresentationTruth,
+  type CanvasNodePresentationTruth,
+} from '../../components/canvas/canvasNodePresentationTruth.contract';
 import {
   projectInteractiveCanvasColumns,
   projectGraphNodeCardInputs,
@@ -25,111 +28,119 @@ type ColumnInteractionContext = {
   columnFunctionEdges: readonly Pick<CanonicalEdge, 'sourceId' | 'targetId'>[] | undefined;
   readOnlyColumnLineageNodeIds: ReadonlySet<string>;
 };
-export function projectCanvasNodeColumnInteraction(
-  node: Node,
-  {
-    canonicalNodesById,
-    columnFunctionEdges,
-    readOnlyColumnLineageNodeIds,
-  }: ColumnInteractionContext
-): Node {
-  const canonicalNode = canonicalNodesById.get(node.id);
-  const presentation = isCanvasNodePresentationTruth(node.data.presentationTruth)
-    ? node.data.presentationTruth
-    : undefined;
-  const columnsCurrent =
-    presentation != null &&
-    presentation.columns.state !== 'pending' &&
-    presentation.columns.state !== 'unavailable';
-  if (
-    canonicalNode?.pluginId === 'dvt' &&
-    canonicalNode.kind === 'dvt:transform' &&
-    !isDbtCompatibleModel(canonicalNode)
-  ) {
-    const posture = presentation?.inputBindingPosture;
-    const inputsCurrent = posture === 'current' || posture === 'repair-only';
-    return {
-      ...node,
-      data: {
-        ...node.data,
-        columns: projectInteractiveCanvasColumns(node, canonicalNodesById),
-        inputColumns: presentation == null ? [] : projectGraphNodeCardInputs(presentation, node.id),
-        columnPortDirections: inputsCurrent
-          ? posture === 'current'
-            ? ['target', 'source']
-            : ['target']
-          : [],
-        expressionInputColumns: [],
-        onMapCanvasInput: inputsCurrent ? node.data.onMapCanvasInput : undefined,
-        onRemoveCanvasInput: inputsCurrent ? node.data.onRemoveCanvasInput : undefined,
-        onColumnPortActivate: inputsCurrent ? node.data.onColumnPortActivate : undefined,
-        onAutomapColumns: undefined,
-        onApplyCanvasStructuredField: undefined,
-        onAddCanvasCalculatedColumn: undefined,
-        onToggleCanvasColumnOutput: undefined,
-        onReorderCanvasColumnOutput: undefined,
-      },
-    };
-  }
-  const canAuthorColumnMappings =
-    columnsCurrent &&
-    (canonicalNode?.role !== 'transform' || canAuthorCanvasColumnMappings(canonicalNode));
-  const canAuthorDbtModelColumns =
-    columnsCurrent && canonicalNode != null && isDbtCompatibleModel(canonicalNode);
-  const canProjectSourceOutputs =
-    columnsCurrent && canonicalNode != null && isDvtSourceOutputProjectionNode(canonicalNode);
-  const hasReadOnlyColumnLineage =
-    canonicalNode?.role === 'transform' &&
-    !canAuthorColumnMappings &&
-    readOnlyColumnLineageNodeIds.has(canonicalNode.id);
-  const interactiveColumns = projectInteractiveCanvasColumns(node, canonicalNodesById);
-  const hasMaterializableMappingInput =
-    canAuthorColumnMappings &&
-    canonicalNode != null &&
-    columnFunctionEdges != null &&
-    columnFunctionEdges.some((edge) => {
-      if (edge.targetId !== canonicalNode.id) return false;
-      const sourceNode = canonicalNodesById.get(edge.sourceId);
-      return (
-        sourceNode != null &&
-        readCanvasColumnMappingInputFields({
-          sourceNode,
-          edges: columnFunctionEdges,
-          resolveNode: (nodeId) => canonicalNodesById.get(nodeId),
-        }).length > 0
-      );
-    });
 
-  const projectedNodeData = {
-    ...node.data,
-    onColumnPortActivate: canAuthorColumnMappings ? node.data.onColumnPortActivate : undefined,
+function hasMappingInput(
+  target: CanonicalNode,
+  { canonicalNodesById, columnFunctionEdges: edges }: ColumnInteractionContext
+): boolean {
+  if (!edges) return false;
+  const resolveNode = (id: string) => canonicalNodesById.get(id);
+  return edges.some(({ sourceId, targetId }) => {
+    if (targetId !== target.id) return false;
+    const sourceNode = resolveNode(sourceId);
+    if (!sourceNode) return false;
+    return readCanvasColumnMappingInputFields({ sourceNode, edges, resolveNode }).length > 0;
+  });
+}
+
+const portsByPosture = {
+  current: ['target', 'source'],
+  'repair-only': ['target'],
+  unavailable: [],
+} as const;
+
+function modelColumnInteraction(
+  node: Node,
+  model: CanonicalNode,
+  presentation?: CanvasNodePresentationTruth
+) {
+  const ports = portsByPosture[presentation?.inputBindingPosture ?? 'unavailable'];
+  const actions: Node['data'] = ports.length > 0 ? node.data : {};
+  return {
+    // Reserve the tabs for a configured model while its schema resolves.
+    showColumns: node.data.showColumns === true || model.metadata?.transformAuthoring != null,
+    inputColumns: presentation == null ? [] : projectGraphNodeCardInputs(presentation, node.id),
+    columnPortDirections: ports,
+    onMapCanvasInput: actions.onMapCanvasInput,
+    onRemoveCanvasInput: actions.onRemoveCanvasInput,
+    onColumnPortActivate: actions.onColumnPortActivate,
+    onAutomapColumns: undefined,
+    onToggleCanvasColumnOutput: undefined,
+    onReorderCanvasColumnOutput: undefined,
+  };
+}
+
+function resourceColumnPorts(
+  node: CanonicalNode,
+  context: ColumnInteractionContext,
+  editable: boolean
+) {
+  if (editable || context.readOnlyColumnLineageNodeIds.has(node.id)) {
+    return resolveCanvasColumnPortDirections(node.role);
+  }
+  return [];
+}
+
+function resourceColumnAccess(
+  canonical: CanonicalNode | undefined,
+  context: ColumnInteractionContext
+) {
+  if (!canonical) return { mapping: true, reorder: false, toggle: false, ports: [] };
+  const mapping = canonical.role !== 'transform' || canAuthorCanvasColumnMappings(canonical);
+  const dbt = isDbtCompatibleModel(canonical);
+  const reorder = dbt || isDvtSourceOutputProjectionNode(canonical);
+  const toggle = reorder || (mapping && hasMappingInput(canonical, context));
+  const ports = resourceColumnPorts(canonical, context, mapping || dbt);
+  return { mapping, reorder, toggle, ports };
+}
+
+function resourceColumnInteraction(
+  node: Node,
+  canonical: CanonicalNode | undefined,
+  truth: CanvasNodePresentationTruth | undefined,
+  context: ColumnInteractionContext
+) {
+  const unavailable =
+    !truth || truth.columns.state === 'pending' || truth.columns.state === 'unavailable';
+  const access = unavailable
+    ? { mapping: false, reorder: false, toggle: false, ports: [] }
+    : resourceColumnAccess(canonical, context);
+  return {
+    inputColumns: undefined,
+    columnPortDirections: access.ports,
     onMapCanvasInput: undefined,
     onRemoveCanvasInput: undefined,
-    onApplyCanvasStructuredField: undefined,
-    onAddCanvasCalculatedColumn: undefined,
-    expressionInputColumns: [],
-    onToggleCanvasColumnOutput:
-      (canAuthorColumnMappings && hasMaterializableMappingInput) ||
-      canAuthorDbtModelColumns ||
-      canProjectSourceOutputs
-        ? node.data.onToggleCanvasColumnOutput
-        : undefined,
-    onReorderCanvasColumnOutput:
-      canAuthorDbtModelColumns || canProjectSourceOutputs
-        ? node.data.onReorderCanvasColumnOutput
-        : undefined,
-    onAutomapColumns: canAuthorColumnMappings ? node.data.onAutomapColumns : undefined,
-    columns: interactiveColumns,
-    inputColumns: undefined,
-    columnPortDirections:
-      columnsCurrent && canonicalNode != null
-        ? canonicalNode.role === 'transform' &&
-          !canAuthorColumnMappings &&
-          !hasReadOnlyColumnLineage &&
-          !canAuthorDbtModelColumns
-          ? []
-          : resolveCanvasColumnPortDirections(canonicalNode.role)
-        : [],
+    onColumnPortActivate: access.mapping ? node.data.onColumnPortActivate : undefined,
+    onAutomapColumns: access.mapping ? node.data.onAutomapColumns : undefined,
+    onToggleCanvasColumnOutput: access.toggle ? node.data.onToggleCanvasColumnOutput : undefined,
+    onReorderCanvasColumnOutput: access.reorder ? node.data.onReorderCanvasColumnOutput : undefined,
   };
-  return { ...node, data: projectedNodeData };
+}
+
+export function projectCanvasNodeColumnInteraction(
+  node: Node,
+  context: ColumnInteractionContext
+): Node {
+  const canonical = context.canonicalNodesById.get(node.id);
+  const truth = isCanvasNodePresentationTruth(node.data.presentationTruth)
+    ? node.data.presentationTruth
+    : undefined;
+  const nativeModel =
+    canonical?.pluginId === 'dvt' &&
+    canonical.kind === 'dvt:transform' &&
+    !isDbtCompatibleModel(canonical);
+  const interaction = nativeModel
+    ? modelColumnInteraction(node, canonical, truth)
+    : resourceColumnInteraction(node, canonical, truth, context);
+  return {
+    ...node,
+    data: {
+      ...node.data,
+      columns: projectInteractiveCanvasColumns(node, context.canonicalNodesById),
+      expressionInputColumns: [],
+      onApplyCanvasStructuredField: undefined,
+      onAddCanvasCalculatedColumn: undefined,
+      ...interaction,
+    },
+  };
 }

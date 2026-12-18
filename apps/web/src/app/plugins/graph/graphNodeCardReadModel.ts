@@ -146,6 +146,7 @@ export function projectGraphNodeCardViewProps(
         : undefined,
     materializationControl: readGraphNodeMaterializationControl(data.materializationControl),
     tags,
+    groupedSources: data.groupedSources as GraphNodeCardViewProps['groupedSources'],
     columnSection: projectCardColumnSection(props, kindMeta.supportsColumns),
     icon: kindMeta.icon,
     modelIdentity: resolveCanvasModelIdentity(node) ?? undefined,

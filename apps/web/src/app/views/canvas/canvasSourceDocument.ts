@@ -11,6 +11,9 @@ import {
 } from '@dvt/contracts';
 import {
   deriveSubstraitSchemas,
+  indexSubstraitRelations,
+  selectDvtSubstraitRelation,
+  SubstraitAnalysisError,
   type RelationChangeSet,
   type SubstraitDocument,
 } from '@dvt/substrait-analysis';
@@ -26,6 +29,43 @@ export function createSourcePlan(): Plan {
   return create(PlanSchema, {
     version: { majorNumber, minorNumber, patchNumber, producer: 'dvt-canvas' },
   });
+}
+
+/** Rebase shared definitions before attaching the draft root. Single trees have no ordinals. */
+function selectCanvasSourceTree(
+  document: SubstraitDocument,
+  relationId: string
+): SubstraitDocument | null {
+  if (document.plan.relations.length === 1) return document;
+  try {
+    return selectDvtSubstraitRelation(document, relationId);
+  } catch (error) {
+    if (error instanceof SubstraitAnalysisError) return null;
+    throw error;
+  }
+}
+
+/** Project one owned subtree without changing expressions, aliases or stable field identities. */
+export function projectCanvasStagedDocument(
+  document: SubstraitDocument,
+  relationId: string
+): SubstraitDocument | null {
+  const tree = selectCanvasSourceTree(document, relationId);
+  if (tree == null) return null;
+  const indexed = indexSubstraitRelations(tree);
+  if (!indexed.ok) return null;
+  const root = indexed.index.relations.get(relationId);
+  if (root == null) return null;
+  const reachable = new Set([relationId]);
+  for (const id of reachable)
+    for (const input of indexed.index.relations.get(id)!.inputs) reachable.add(input);
+  return createSourceDocument(
+    indexed.index.postorder
+      .filter((id) => reachable.has(id))
+      .map((id) => indexed.index.relations.get(id)!),
+    root,
+    tree.plan
+  );
 }
 
 export function createSourceDocument(
@@ -52,6 +92,7 @@ export function createSourceDocument(
         create(PlanRelSchema, {
           relType: { case: 'root', value: { input: root.relation, names } },
         }),
+        ...plan.relations.slice(1),
       ],
     },
     sidecar: {

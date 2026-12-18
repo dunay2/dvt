@@ -6,7 +6,8 @@ import {
 } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
 
 import { pgCountRows, pgFunction, pgString, type PostgresAstNode } from '../postgresAst.js';
-import { isDecimalSumOperand } from '../postgresDecimal.js';
+import { decimalSumScale } from '../postgresDecimal.js';
+import { checkedPostgresDecimal38 } from '../postgresOutputType.js';
 import { countProfile, countValuesProfile } from '../substrait-profile/count.js';
 import { decimalSumProfile } from '../substrait-profile/decimalSum.js';
 import { inspectFunctionProfile } from '../substrait-profile/functions.js';
@@ -53,7 +54,22 @@ function lowerValueAggregate(
     const distinct = fn.invocation === AggregateFunction_AggregationInvocation.DISTINCT;
     return withAggregateModifiers(pgFunction('count', value.ast), filter, distinct);
   }
+  if (profile === decimalSumProfile) return lowerDecimalSum(value, fn, scope, filter);
   return lowerSum(value, profile, filter);
+}
+
+function lowerDecimalSum(
+  value: ReturnType<typeof expressionSql>,
+  fn: AggregateFunction,
+  scope: ExpressionScope,
+  filter: PostgresAstNode | undefined
+): PostgresAstNode {
+  const scale = decimalSumScale(value.type);
+  if (scale === undefined || scale !== decimalSumScale(fn.outputType!))
+    return unsupported('Decimal SUM requires the input scale on its result.');
+  const sum = withAggregateModifiers(pgFunction('sum', value.ast), filter);
+  if (scope.purpose === 'editable') return sum;
+  return checkedPostgresDecimal38(sum, scale);
 }
 
 function lowerSum(
@@ -62,11 +78,7 @@ function lowerSum(
   filter: PostgresAstNode | undefined
 ): PostgresAstNode {
   const sum = withAggregateModifiers(pgFunction('sum', value.ast), filter);
-  if (profile === decimalSumProfile) {
-    if (!isDecimalSumOperand(value.type))
-      return unsupported('Decimal SUM operand is outside the admitted range.');
-    return sum;
-  }
+
   if (!sumProfiles.includes(profile)) return unsupported('Aggregate has no target binding.');
   if (sumOverload(value.type)?.signature !== profile.identity.name)
     return unsupported('SUM operand and declared signature differ.');

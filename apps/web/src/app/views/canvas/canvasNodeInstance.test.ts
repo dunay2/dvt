@@ -1,5 +1,6 @@
 /** Owned concern: prove source identity, shared configuration and persisted placement semantics. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { inspectPostgresInstanceSource } from '@dvt/postgres-projection';
 import { WorkspaceGraphAuthoringDraftSchema } from '@dvt/contracts';
 import type { CanonicalNode } from '../../types/canonical';
 import { createCanvasNodeInstance } from './canvasNodeInstance';
@@ -25,6 +26,61 @@ const source: CanonicalNode = {
 };
 describe('Canvas node instances', () => {
   afterEach(() => vi.unstubAllGlobals());
+
+  it('reopens two instances with independent physical tables and a single shared definition', async () => {
+    const columns = [
+      { name: 'id_tienda', type: 'integer', nullable: false },
+      { name: 'fecha', type: 'date', nullable: false },
+      { name: 'importe', type: 'numeric(12,2)', nullable: true },
+    ];
+    const original = sourceNode('ventas_gc', columns);
+    const chosen = sourceNode('ventas_tf', columns);
+    const definition = projectedModel(original, ['id_tienda', 'importe']);
+    const tf = {
+      ...createCanvasNodeInstance(definition, new Set(), 'tf'),
+      instanceSource: { nodeId: chosen.id },
+    };
+    const binding = inspectPostgresInstanceSource(definition, chosen, tf.instanceSource);
+    expect(binding.fields.filter((field) => field.problem)).toEqual([]);
+    expect(binding.problem).toBeUndefined();
+    const gc = createCanvasNodeInstance(definition, new Set(), 'gc');
+    const nodes = [original, chosen, definition, tf, gc];
+    const edges = [
+      {
+        id: 'origin',
+        sourceId: original.id,
+        targetId: definition.id,
+        relation: 'lineage' as const,
+      },
+    ];
+    const before = JSON.stringify(nodes);
+    const draft = buildCanvasAuthoringDraft({
+      canvas: { kind: 'dvt', title: 'Flow' },
+      nodeIds: nodes.map((n) => n.id),
+      nodePositions: Object.fromEntries(nodes.map((n, i) => [n.id, { x: i * 250, y: 100 }])),
+      visibleEdges: edges,
+      canonicalNodes: nodes,
+      canonicalEdges: edges,
+    });
+    const saved = WorkspaceGraphAuthoringDraftSchema.parse(JSON.parse(JSON.stringify(draft)));
+    expect(saved.nodes.find((node) => node.id === 'tf')).toMatchObject({
+      definitionId: definition.id,
+      instanceSource: { nodeId: chosen.id },
+    });
+    expect(saved.nodes.find((node) => node.id === 'tf')?.metadata).toBeUndefined();
+    const graph = projectWorkspaceGraphAuthoringDraftSemanticGraph(saved);
+    const sql = (id: string): Promise<string> =>
+      projectCanvasFixtureToPostgresSql({
+        transformNode: graph.canonicalNodes.find((node) => node.id === id)!,
+        nodes: graph.canonicalNodes,
+        edges: graph.canonicalEdges,
+      });
+    expect(await sql(tf.id)).toContain('ventas_tf');
+    expect(await sql(tf.id)).not.toContain('ventas_gc');
+    expect(await sql(gc.id)).toBe(await sql(definition.id));
+    expect(await sql(gc.id)).toContain('ventas_gc');
+    expect(JSON.stringify(nodes)).toBe(before);
+  });
 
   it('reuses a model definition and its inputs without creating a consumer or a diagram edge', async () => {
     const input = sourceNode();
@@ -119,14 +175,7 @@ describe('Canvas node instances', () => {
         saved.edges.some((edge) => edge.sourceId === definition.id && edge.targetId === instance.id)
       ).toBe(false);
       expect(saved.edges[0]?.metadata?.executionGate).toBe(closed ? 'closed' : undefined);
-      const persisted = canvasDraftSession.machine.applySaveSuccess(
-        canvasDraftSession.machine.markSaving(draftSession),
-        { draft: saved, revision: 'saved', savedAt: '2026-11-03T22:00:00Z' }
-      );
-      expect(persisted.localDefinitionEdges).toBeUndefined();
-      const afterRemoval = canvasDraftSessionWorkingSet.removeNode(draftSession, instance.id);
-      expect(afterRemoval.localNodeCatalog?.[definition.id]).toBe(definition);
-      expect(afterRemoval.localNodeCatalog?.[instance.id]).toBeUndefined();
+      expectDefinitionRetained(draftSession, saved, definition, instance);
     }
   );
 
@@ -210,3 +259,19 @@ describe('Canvas node instances', () => {
     expect(removed.canonicalNodes.map((n) => n.id)).toEqual(['second', 'source']);
   });
 });
+
+function expectDefinitionRetained(
+  draftSession: ReturnType<typeof outputFixture>['draftSession'],
+  saved: ReturnType<typeof buildCanvasAuthoringDraft>,
+  definition: CanonicalNode,
+  instance: CanonicalNode
+): void {
+  const persisted = canvasDraftSession.machine.applySaveSuccess(
+    canvasDraftSession.machine.markSaving(draftSession),
+    { draft: saved, revision: 'saved', savedAt: '2026-11-03T22:00:00Z' }
+  );
+  expect(persisted.localDefinitionEdges).toBeUndefined();
+  const afterRemoval = canvasDraftSessionWorkingSet.removeNode(draftSession, instance.id);
+  expect(afterRemoval.localNodeCatalog?.[definition.id]).toBe(definition);
+  expect(afterRemoval.localNodeCatalog?.[instance.id]).toBeUndefined();
+}

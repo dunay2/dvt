@@ -44,11 +44,14 @@ describe('worksheet SELECT assistance', () => {
       columns: [{ name: `${schema}_id`, type: 'integer', nullable: false }],
     });
     const objects = [object('other', 'raw', 'orders'), object('db', 'public', 'orders')];
-    expect(sqlWorksheetRelationColumns(relation, 'db', objects)).toEqual([]);
+    expect(sqlWorksheetRelationColumns(relation, 'db', objects)).toBeUndefined();
+    const empty = { ...object('db', 'raw', 'orders'), columns: [] };
+    expect(sqlWorksheetRelationColumns(relation, 'db', [empty])).toEqual([]);
+    expect(sqlWorksheetRelationColumns(relation, 'db', [{ locator: empty.locator }])).toEqual([]);
     expect(
       sqlWorksheetRelationColumns(relation, 'db', [...objects, object('db', 'raw', 'orders')])
     ).toEqual(['raw_id']);
     const unqualified = readSqlWorksheetRelation('"orders"')!;
-    expect(sqlWorksheetRelationColumns(unqualified, 'db', objects)).toEqual([]);
+    expect(sqlWorksheetRelationColumns(unqualified, 'db', objects)).toBeUndefined();
   });
 });

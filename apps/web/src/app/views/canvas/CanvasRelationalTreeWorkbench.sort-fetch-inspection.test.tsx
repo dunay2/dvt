@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** Owned concern: inspect applied ordering and limits without routing them to JOIN predicates. */
-import React, { act } from 'react';
-import { fireEvent, getByLabelText, waitFor } from '@testing-library/dom';
+import { act } from 'react';
+import { fireEvent, getByLabelText, getByRole, waitFor } from '@testing-library/dom';
 import { describe, expect, it, vi } from 'vitest';
 import { SortField_SortDirection } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
 import { createCustomerOrdersJoin } from './canvasJoin.test-support';
@@ -203,11 +203,31 @@ describe('applied Sort/Fetch inspection', () => {
       );
       expect(edit != null).toBe(editable);
       if (editable) {
+        edit!.focus();
         await act(async () => edit!.click());
         expect(
           container.querySelector('[data-slot="canvas-relational-tree-inline-editor"] form')
         ).not.toBeNull();
+        if (operation === 'sort') await cancelSortEdit(onApplyNodeDraft);
       }
     }
   );
 });
+
+async function cancelSortEdit(apply: ReturnType<typeof vi.fn>): Promise<void> {
+  const field = getByLabelText(container, 'Field 1');
+  expect(document.activeElement).toBe(field);
+  const form = field.closest('form')!;
+  const direction = form.querySelectorAll('select')[1]!;
+  await act(async () =>
+    fireEvent.change(direction, {
+      target: { value: String(SortField_SortDirection.ASC_NULLS_LAST) },
+    })
+  );
+  await act(async () => getByRole(form, 'button', { name: 'Cancel' }).click());
+  expect(document.activeElement).toBe(
+    container.querySelector('[data-slot="canvas-relational-tree-node"][data-operator="sort"]')
+  );
+  expect(container.textContent).toContain('DESC NULLS LAST');
+  expect(apply).not.toHaveBeenCalled();
+}

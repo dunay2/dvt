@@ -77,12 +77,6 @@ function buildCanonicalEdgeIdMap(edges: readonly CanonicalEdge[]): ReadonlyMap<s
   return new Map(edges.map((edge) => [`${edge.sourceId}::${edge.targetId}`, edge.id]));
 }
 
-function buildProjectionErrorMessage(error: unknown): string {
-  return error instanceof Error && error.message.trim().length > 0
-    ? error.message
-    : 'The dbt project graph could not be loaded.';
-}
-
 export function resolveDbtProjectFileSourceImportFocus(
   authorityBinding: DbtProjectFilesAuthorityBinding,
   result: ImportSourcesResult
@@ -413,7 +407,6 @@ export function useDbtProjectFilesAuthorityController(
     workspaceLayoutKey,
     query,
     projection,
-    projectionErrorMessage: query.isError ? buildProjectionErrorMessage(query.error) : null,
     layoutKey,
     refreshProjectGraphAfterMutation,
     reconcileCodeFilePersistence,

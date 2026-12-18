@@ -34,6 +34,7 @@ const typesByOid = new Map([
   [1082, { sourceType: 'date', localType: 'DATE' }],
   [16, { sourceType: 'bool', localType: 'BOOLEAN' }],
   [25, { sourceType: 'text', localType: 'VARCHAR' }],
+  [1042, { sourceType: 'bpchar', localType: 'VARCHAR' }],
   [1043, { sourceType: 'varchar', localType: 'VARCHAR' }],
 ]);
 

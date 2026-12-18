@@ -18,10 +18,10 @@ import {
 } from '@dvt/substrait-analysis';
 import { canvasCanonicalProducerIdentity } from './canvasCanonicalProducerIdentity';
 import { projectCanvasStagedDocument } from './canvasStagedOperationDocument';
+import { fetchValue } from './canvasUnaryLiteral';
 import { selectedSortDirections } from './canvasSelectedRelationSortFetch';
 import { dvtSubstraitExpression } from './canvasDvtSubstraitExpression';
-import { dvtSubstraitTextComparison } from './canvasDvtSubstraitTextComparison';
-import { resolveDvtSubstraitFilterCapabilities } from './canvasFilterCapabilities';
+import { inspectFilterPredicate } from './canvasFilterCapabilities';
 
 export type RetainedInputWrapper = Readonly<{
   entry: IndexedRelation;
@@ -35,86 +35,119 @@ function filterFunctionIdentity(
 ): ReturnType<typeof comparisonFunctionIdentity> | null {
   const variant = wrapper.relation.relType;
   if (variant.case !== 'filter') return null;
-  const predicate = dvtSubstraitTextComparison.inspect(plan, variant.value.condition);
-  if (predicate == null) return null;
-  const capabilities = resolveDvtSubstraitFilterCapabilities({
-    dataType: schema[predicate.sourceOrdinal]?.type.kind.case ?? '',
-  });
-  return capabilities.some((capability) => capability.capabilityId === predicate.capabilityId)
-    ? comparisonFunctionIdentity(predicate.operator)
-    : null;
+  const predicate = inspectFilterPredicate(plan, variant.value.condition, schema);
+  return predicate ? comparisonFunctionIdentity(predicate.operator) : null;
 }
 
-function hasAdmittedParameters(wrapper: IndexedRelation, width: number): boolean {
-  const variant = wrapper.relation.relType;
-  if (variant.case === 'sort') {
-    const ordinals = variant.value.sorts.map((sort) =>
-      dvtSubstraitExpression.fieldOrdinal(sort.expr)
-    );
-    return (
-      ordinals.length > 0 &&
-      new Set(ordinals).size === ordinals.length &&
-      ordinals.every((ordinal) => ordinal != null && ordinal >= 0 && ordinal < width) &&
-      variant.value.sorts.every(
-        (sort) =>
-          sort.sortKind.case === 'direction' && selectedSortDirections.has(sort.sortKind.value)
-      )
-    );
-  }
-  if (variant.case !== 'fetch') return false;
-  return [variant.value.offsetExpr, variant.value.countExpr].every((expr) => {
-    if (expr == null) return true;
-    const literal = expr.rexType;
-    if (literal.case !== 'literal' || literal.value.literalType.case !== 'i64') return false;
-    const value = literal.value.literalType.value;
-    return value >= 0n && BigInt.asIntN(64, value) === value;
-  });
-}
+type RelationType = IndexedRelation['relation']['relType'];
+type Sort = Extract<RelationType, { case: 'sort' }>['value']['sorts'][number];
+type Fetch = Extract<RelationType, { case: 'fetch' }>['value'];
 
-function preservesBindings(input: IndexedRelation, wrapper: IndexedRelation): boolean {
-  const outputs = new Map(wrapper.fields.map((field) => [field.sourceFieldId, field]));
+function validSort(sort: Sort) {
+  return sort.sortKind.case === 'direction' && selectedSortDirections.has(sort.sortKind.value);
+}
+function sortOrdinal(sort: Sort) {
+  return dvtSubstraitExpression.fieldOrdinal(sort.expr);
+}
+function validKeys(sorts: Sort[], width: number) {
+  const ordinals = sorts.map(sortOrdinal);
+  if (!ordinals.length || new Set(ordinals).size !== ordinals.length) return false;
   return (
-    outputs.size === input.fields.length &&
-    wrapper.fields.length === input.fields.length &&
-    input.fields.every((field) => {
-      const output = outputs.get(field.fieldId);
-      return (
-        output != null &&
-        output.fieldId !== field.fieldId &&
-        output.outputOrdinal === field.outputOrdinal &&
-        output.displayName === field.displayName &&
-        output.description === field.description &&
-        output.operandFieldIds == null &&
-        output.parentFieldId ===
-          (field.parentFieldId == null ? undefined : outputs.get(field.parentFieldId)?.fieldId)
-      );
-    })
+    ordinals.every((ordinal) => ordinal != null && ordinal >= 0 && ordinal < width) &&
+    sorts.every(validSort)
   );
 }
+function validFetch(expr: Fetch['countExpr']) {
+  return expr == null || typeof fetchValue(expr) === 'bigint';
+}
+function validRange(fetch: Fetch) {
+  return validFetch(fetch.offsetExpr) && validFetch(fetch.countExpr);
+}
+function transparentParameters(variant: RelationType, width: number) {
+  switch (variant.case) {
+    case 'filter':
+      return !variant.value.advancedExtension;
+    case 'sort':
+      return !variant.value.advancedExtension && validKeys(variant.value.sorts, width);
+    case 'fetch':
+      return !variant.value.advancedExtension && validRange(variant.value);
+    default:
+      return false;
+  }
+}
 
-function isTransparent(wrapper: IndexedRelation, input: IndexedRelation): boolean {
-  const variant = wrapper.relation.relType;
-  if (variant.case !== 'sort' && variant.case !== 'fetch' && variant.case !== 'filter')
-    return false;
-  const common = readRelationStructure(wrapper.relation).common;
-  if (
-    common?.hint != null ||
-    common?.advancedExtension != null ||
-    variant.value.advancedExtension != null
-  )
-    return false;
-  const emit = common?.emitKind;
-  const width = input.fields.filter((field) => field.parentFieldId == null).length;
-  if (
-    emit?.case === 'emit' &&
-    (emit.value.outputMapping.length !== width ||
-      emit.value.outputMapping.some((ordinal, index) => ordinal !== index))
-  )
-    return false;
+type Field = IndexedRelation['fields'][number];
+function preservesPresentation(field: Field, output: Field) {
   return (
-    (variant.case === 'filter' || hasAdmittedParameters(wrapper, width)) &&
+    output.outputOrdinal === field.outputOrdinal &&
+    output.displayName === field.displayName &&
+    output.description === field.description
+  );
+}
+function matchesField(field: Field, output: Field | undefined, parentId: string | undefined) {
+  if (!output) return false;
+  if (output.fieldId === field.fieldId || output.operandFieldIds != null) return false;
+  return output.parentFieldId === parentId && preservesPresentation(field, output);
+}
+function preservesBindings(input: IndexedRelation, wrapper: IndexedRelation) {
+  const outputs = new Map(wrapper.fields.map((field) => [field.sourceFieldId, field]));
+  if (outputs.size !== input.fields.length || wrapper.fields.length !== input.fields.length)
+    return false;
+  return input.fields.every((field) => {
+    const parent =
+      field.parentFieldId == null ? undefined : outputs.get(field.parentFieldId)?.fieldId;
+    return matchesField(field, outputs.get(field.fieldId), parent);
+  });
+}
+function sequential(mapping: readonly number[], width: number) {
+  return mapping.length === width && mapping.every((ordinal, index) => ordinal === index);
+}
+function identityMapping(wrapper: IndexedRelation, width: number) {
+  const common = readRelationStructure(wrapper.relation).common;
+  if (!common) return true;
+  if (common.hint != null || common.advancedExtension != null) return false;
+  const emit = common.emitKind;
+  if (emit.case !== 'emit') return true;
+  return sequential(emit.value.outputMapping, width);
+}
+function isTransparent(wrapper: IndexedRelation, input: IndexedRelation) {
+  const width = input.fields.filter((field) => field.parentFieldId == null).length;
+  return (
+    transparentParameters(wrapper.relation.relType, width) &&
+    identityMapping(wrapper, width) &&
     preservesBindings(input, wrapper)
   );
+}
+function retainedProducer(saved: SubstraitDocument, producer: SubstraitDocument, id: string) {
+  const original = projectCanvasStagedDocument(saved, id);
+  const retained = projectCanvasStagedDocument(producer, id);
+  if (!original || !retained) return false;
+  const identity = canvasCanonicalProducerIdentity(original);
+  return identity != null && identity === canvasCanonicalProducerIdentity(retained);
+}
+
+type Chain = ReturnType<typeof deriveSubstraitSchemas>;
+function preservesTypes(before: readonly SchemaField[], after: readonly SchemaField[]) {
+  return (
+    before.length === after.length &&
+    before.every((field, i) => equals(TypeSchema, field.type, after[i]!.type))
+  );
+}
+function inspectWrapper(
+  chain: Chain,
+  wrapper: IndexedRelation,
+  plan: SubstraitDocument['plan']
+): RetainedInputWrapper | null {
+  const input = chain.index.relations.get(wrapper.inputs[0]!)!;
+  if (!isTransparent(wrapper, input)) return null;
+  const before = chain.schemas.get(input.binding.relationId)!;
+  const after = chain.schemas.get(wrapper.binding.relationId)!;
+  if (!preservesTypes(before, after)) return null;
+  const filterFunction =
+    wrapper.relation.relType.case === 'filter'
+      ? filterFunctionIdentity(wrapper, plan, before)
+      : undefined;
+  return filterFunction === null ? null : { entry: wrapper, filterFunction };
 }
 
 export function admitCanvasRetainedInputWrappers(
@@ -123,40 +156,29 @@ export function admitCanvasRetainedInputWrappers(
   producer: SubstraitDocument,
   producerId: string
 ): readonly RetainedInputWrapper[] | null {
-  const original = projectCanvasStagedDocument(saved, originalId);
-  const retained = projectCanvasStagedDocument(producer, originalId);
-  const identity = original == null ? null : canvasCanonicalProducerIdentity(original);
-  if (
-    identity == null ||
-    retained == null ||
-    identity !== canvasCanonicalProducerIdentity(retained)
-  )
-    return null;
+  if (!retainedProducer(saved, producer, originalId)) return null;
   const previous = indexSubstraitRelations(saved);
   if (!previous.ok) return null;
-  const { index, schemas } = deriveSubstraitSchemas(producer);
-  if (index.rootId !== producerId) return null;
+  const current = deriveSubstraitSchemas(producer);
+  if (current.index.rootId !== producerId) return null;
+  return collectWrappers(current, previous.index.relations, producer.plan, originalId);
+}
+
+function collectWrappers(
+  current: Chain,
+  existing: Chain['index']['relations'],
+  plan: SubstraitDocument['plan'],
+  originalId: string
+) {
   const chain: RetainedInputWrapper[] = [];
-  let id = producerId;
+  let id = current.index.rootId;
   while (id !== originalId) {
-    const wrapper = index.relations.get(id)!;
-    if (previous.index.relations.has(id) || wrapper.inputs.length !== 1) return null;
-    const input = index.relations.get(wrapper.inputs[0]!)!;
-    if (!isTransparent(wrapper, input)) return null;
-    const before = schemas.get(input.binding.relationId)!;
-    const after = schemas.get(id)!;
-    if (
-      before.length !== after.length ||
-      before.some((field, ordinal) => !equals(TypeSchema, field.type, after[ordinal]!.type))
-    )
-      return null;
-    const filterFunction =
-      wrapper.relation.relType.case === 'filter'
-        ? filterFunctionIdentity(wrapper, producer.plan, before)
-        : undefined;
-    if (filterFunction === null) return null;
-    chain.unshift({ entry: wrapper, filterFunction });
-    id = input.binding.relationId;
+    const wrapper = current.index.relations.get(id)!;
+    if (existing.has(id) || wrapper.inputs.length !== 1) return null;
+    const step = inspectWrapper(current, wrapper, plan);
+    if (!step) return null;
+    chain.unshift(step);
+    id = wrapper.inputs[0]!;
   }
   return chain;
 }

@@ -1,11 +1,9 @@
 /** Owned concern: recognize the existing literal dbt reference expression subset. */
+import type { DbtLiteralReference } from '../../domain/dbtReference.js';
+
 const REF_LITERAL_PATTERN = /^\s*ref\s*\(\s*(['"])([^'"]+)\1(?:\s*,\s*(['"])([^'"]+)\3)?\s*\)\s*$/u;
 const SOURCE_LITERAL_PATTERN =
   /^\s*source\s*\(\s*(['"])([^'"]+)\1\s*,\s*(['"])([^'"]+)\3\s*\)\s*$/u;
-
-type DbtLiteralReference =
-  | Readonly<{ kind: 'ref'; name: string; packageName?: string }>
-  | Readonly<{ kind: 'source'; sourceName: string; name: string }>;
 
 export function readDbtLiteralReference(expression: string): DbtLiteralReference | null {
   const refMatch = REF_LITERAL_PATTERN.exec(expression);

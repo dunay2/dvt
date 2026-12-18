@@ -41,6 +41,7 @@ export function registerBrowserRoutingFixtureClosure(): void {
     });
     it.each([
       'apps/web/cypress/support/canvasExecutionSelection.ts',
+      'apps/web/cypress/support/canvasComputedAppearance.ts',
       'apps/web/cypress/support/canvasNodeInteraction.ts',
       'apps/web/cypress/support/canvasFirstAuthoring.ts',
       'apps/web/cypress/support/codeWorkbench/bootstrap.ts',
@@ -48,6 +49,7 @@ export function registerBrowserRoutingFixtureClosure(): void {
       'apps/web/cypress/support/dbtProjectLive.ts',
       'apps/web/cypress/support/dbtFileProjection/observedRun.ts',
       'apps/web/cypress/support/e2eApiStub.ts',
+      'apps/web/cypress/support/resolvedToken.ts',
       'apps/web/cypress/support/relationalWorkbench/geometry.ts',
       'apps/web/cypress/support/relationalWorkbench/operationMenu.ts',
       'apps/web/cypress/support/relationalWorkbench/pointer.ts',

@@ -5,6 +5,7 @@ import { buildProtectedDraftRecord } from '../../../src/app/services/workspace/w
 import { buildDraftReadOkResponse } from '../../../src/app/services/workspace/workspaceGraphDraftProtocol.test.fixtures';
 import { buildCanvasAuthoringDraft } from '../../support/canvasDrafts/buildCanvasAuthoringDraft';
 import { buildScenarioDraft } from '../../support/canvasDrafts/scenario';
+import { revealCanvasSourceCard } from '../../support/canvasNodeInteraction';
 import {
   getE2eApiCalls,
   stubE2eApi,
@@ -254,6 +255,7 @@ describe('Canvas fan-in connection provenance', () => {
         );
         if (!conflicting && !reversed) {
           cy.get('[data-slot="canvas-node-workbench-close"]').click();
+          revealCanvasSourceCard(firstSource.id);
           openProperties('join-transform');
           cy.get('[data-slot="canvas-node-workbench-tab-inputs-outputs"]').click();
           cy.contains('[data-slot="node-property-relationship-record"]', firstSource.name)
@@ -267,7 +269,8 @@ describe('Canvas fan-in connection provenance', () => {
           cy.get(target)
             .should('have.class', 'selected')
             .and(($node) => {
-              const viewport = $node[0]!.closest('[data-testid="canvas-viewport"]')!;
+              // Only the graph is pannable. The Flow plan bar is outside the camera.
+              const viewport = $node[0]!.closest('.react-flow')!;
               const view = viewport.getBoundingClientRect();
               const node = $node[0]!.getBoundingClientRect();
               const dx = node.left + node.width / 2 - view.left - view.width / 2;

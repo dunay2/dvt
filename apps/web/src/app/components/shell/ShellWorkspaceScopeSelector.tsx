@@ -10,6 +10,7 @@ import { sameWorkspaceScopeIdentity } from '../../services/session/workspaceScop
 import { Button } from '../ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover';
 import type { ShellTopBarCopy } from './copy';
+import { useCanSwitchWorkspace } from './WorkspaceScopeGuard';
 import styles from './ShellWorkspaceContext.module.css';
 
 type ScopeChoice = Readonly<{ id: string; label: string }>;
@@ -66,6 +67,7 @@ function ScopeForm({
   copy: ShellTopBarCopy;
   onOpen: (scope: WorkspaceScopeIdentity) => boolean;
 }>): JSX.Element {
+  const canSwitch = useCanSwitchWorkspace();
   const [target, setTarget] = useState(
     () => scopes.find((scope) => sameWorkspaceScopeIdentity(scope, active)) ?? scopes[0] ?? active
   );
@@ -89,7 +91,7 @@ function ScopeForm({
       className={styles.scopeSelector}
       onSubmit={(event) => {
         event.preventDefault();
-        if (canOpen) setRejected(!onOpen(candidate));
+        if (canOpen && canSwitch()) setRejected(!onOpen(candidate));
       }}
     >
       <ScopeField

@@ -1,4 +1,5 @@
 import { openCanvasContextMenuAt, openCanvasNodeOperations } from '../canvasExecutionSelection';
+import { keepCanvasSourceExpanded } from '../canvasNodeInteraction';
 import { getE2eApiCalls, waitForE2eApiCall } from '../e2eApiStub';
 import { pressNativeKey } from '../nativeKeyboard';
 import { assertNoSeriousAccessibilityViolations } from '../shellWorkbench/accessibilityAssertions';
@@ -46,10 +47,10 @@ function assertRouteLocalStartupChrome(): void {
   cy.get('@topBar').should('not.contain.text', 'Importar');
 
   cy.get('[data-slot="canvas-playground-empty-state"]').should('be.visible');
-  cy.get('[data-slot="canvas-playground-empty-state"] h2').contains('Canvas').should('be.visible');
+  cy.get('[data-slot="canvas-playground-empty-state"] h2').contains('Flow').should('be.visible');
   cy.get('[data-slot="canvas-playground-template-choice"]')
     .should('have.length', 1)
-    .and('have.text', 'Empezar Canvas')
+    .and('have.text', 'Empezar Flow')
     .and('be.visible')
     .and('be.enabled');
   cy.contains('Canvas dbt').should('not.exist');
@@ -82,6 +83,7 @@ function assertContextSelectorAndDirectNavigation(): void {
     expect([...$links].map((link) => link.getAttribute('href'))).to.deep.equal([
       '/canvas',
       '/runs',
+      '/entities',
       '/local-data',
       '/projects',
     ]);
@@ -193,9 +195,9 @@ function assertCreatedCanvasCodeSurface({
   waitForE2eApiCall('/workspace/graph/draft', 'PUT');
   cy.get('@topBar')
     .find('[data-slot="shell-active-canvas-identity"]')
-    .should('contain.text', 'Canvas')
+    .should('contain.text', 'Flow')
     .and('have.attr', 'data-kind', 'transformation')
-    .and('have.attr', 'data-canvas-id', 'canvas');
+    .and('have.attr', 'data-canvas-id', 'flow');
   cy.get('[data-slot="canvas-active-canvas-identity"]').should('not.exist');
   cy.get('[data-slot="canvas-draft-save-status"]').should('not.exist');
   cy.contains('Borrador sincronizado').should('not.exist');
@@ -203,7 +205,7 @@ function assertCreatedCanvasCodeSurface({
   openCanvasContextMenuAt(520, 300);
   cy.get('[data-slot="canvas-context-menu"]')
     .should('be.visible')
-    .and('contain.text', 'Propiedades del canvas')
+    .and('contain.text', 'Propiedades del Flow')
     .and('not.contain.text', 'Explorar proyecto')
     .and('not.contain.text', 'Abrir código del proyecto');
   cy.get('body').type('{esc}');
@@ -259,7 +261,7 @@ function assertAlternateWorkspaceModelAndContextActions(): void {
   cy.get('[data-slot="shell-active-canvas-identity"]')
     .should('contain.text', 'Alternate staging canvas')
     .and('have.attr', 'data-canvas-id', 'main-canvas');
-  cy.get('.react-flow__node[data-id="source-1"]', { timeout: 20_000 }).should('be.visible');
+  keepCanvasSourceExpanded('source-1');
   cy.get('[data-slot="canvas-draft-save-status"]').should('not.exist');
   cy.get('[data-slot="shell-run-command"]').should('be.disabled');
   cy.get('[data-slot="shell-run-status-indicator"]')
@@ -339,8 +341,8 @@ function assertWorkspaceRunIsolation({
   cy.get('[data-slot="left-navigation-link"][href="/canvas"]').click();
   cy.location('pathname').should('eq', '/canvas');
   cy.get('[data-slot="shell-active-canvas-identity"]')
-    .should('contain.text', 'Canvas')
-    .and('have.attr', 'data-canvas-id', 'canvas');
+    .should('contain.text', 'Flow')
+    .and('have.attr', 'data-canvas-id', 'flow');
   cy.get('.react-flow__node[data-id="source-1"]').should('not.exist');
   cy.get('[data-slot="shell-run-command"]').should('be.disabled');
   cy.get('[data-slot="shell-run-status-indicator"]')

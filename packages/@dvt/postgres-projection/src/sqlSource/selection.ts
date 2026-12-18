@@ -19,7 +19,11 @@ import {
 } from './context.js';
 import { matchesSqlQualifier, resolveSourceOrdinal, sqlIdentifier } from './references.js';
 
-export type SqlTargetSelection = Readonly<{ name: string; ordinal: number }>;
+export type SqlTargetSelection = Readonly<{
+  name: string;
+  ordinal: number;
+  orderBy?: readonly PostgresAstNode[];
+}>;
 
 type StarTarget = Readonly<{ reference: PostgresAstNode; parts: readonly unknown[] }>;
 
@@ -51,7 +55,7 @@ function selectStarTarget(
   });
 }
 
-function readOutputAlias(item: PostgresAstNode): string | null {
+export function readOutputAlias(item: PostgresAstNode): string | null {
   const alias = item['name'];
   if (alias == null) return null;
   if (typeof alias !== 'string' || alias.length === 0)
@@ -70,7 +74,13 @@ export function selectSourceTargets(
   state: SqlCompilationState,
   scope: SqlScope,
   targets: unknown,
-  computed?: ReadonlyMap<number, SqlTargetSelection>
+  {
+    computed,
+    outputNames,
+  }: Readonly<{
+    computed: ReadonlyMap<number, SqlTargetSelection> | undefined;
+    outputNames: readonly string[] | undefined;
+  }>
 ): readonly SqlTargetSelection[] {
   const names = sourceNameScope(state, scope);
   const selected = sqlList(targets).flatMap((target, index) => {
@@ -78,8 +88,7 @@ export function selectSourceTargets(
     if (sqlList(item['indirection']).length > 0)
       sourceError('unsupported_sql', 'Target indirection is outside the source profile.', item);
     const derived = computed?.get(index);
-    if (derived != null)
-      return [{ ordinal: derived.ordinal, name: readOutputAlias(item) ?? derived.name }];
+    if (derived != null) return [{ ...derived, name: readOutputAlias(item) ?? derived.name }];
     const node = sqlObject(item['val']);
     const star = readStarTarget(node);
     if (star != null) return selectStarTarget(state, names, item, star);
@@ -87,6 +96,8 @@ export function selectSourceTargets(
     const name = readOutputAlias(item) ?? scope.entry.fields[ordinal]!.displayName!;
     return [{ name, ordinal }];
   });
+  if (outputNames?.length === selected.length)
+    return selected.map(({ ordinal }, i) => ({ ordinal, name: outputNames[i]! }));
   assertOutputNames(selected);
   return selected;
 }

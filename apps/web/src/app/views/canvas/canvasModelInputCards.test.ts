@@ -1,11 +1,8 @@
+import { projectCanvasCompactedSources } from './canvasFlowSourceGroups';
 import type { Edge, Node } from '@xyflow/react';
 import { describe, expect, it } from 'vitest';
 import type { CanonicalEdge, CanonicalNode } from '../../types/canonical';
-import {
-  indexCanvasModelInputCards,
-  projectCanvasCompactedSources,
-  projectCanvasModelInputNodes,
-} from './canvasModelInputCards';
+import { indexCanvasModelInputCards, projectCanvasModelInputNodes } from './canvasModelInputCards';
 
 const node = (id: string, role: 'input' | 'transform'): CanonicalNode => ({
   id,
@@ -87,7 +84,7 @@ describe('dbt Model input cards', () => {
     const projection = {
       ...inputs,
       protectedSources: new Set<string>(),
-      compaction: { active: true, toggle: () => undefined },
+      showLineage: false,
     };
     const compacted = projectCanvasCompactedSources({
       nodes: projectCanvasModelInputNodes(placements, projection),
@@ -98,6 +95,16 @@ describe('dbt Model input cards', () => {
     expect(placements[0]?.hidden).toBeUndefined();
     expect(edges[0]?.hidden).toBeUndefined();
 
+    const inspected = projectCanvasModelInputNodes(placements, {
+      ...projection,
+      inspectedId: 'customer',
+    });
+    expect(
+      projectCanvasCompactedSources({ nodes: inspected, edges }).nodes[0]?.hidden
+    ).toBeUndefined();
+    expect(
+      projectCanvasCompactedSources({ nodes: inspected, edges }, 'group').nodes[0]?.hidden
+    ).toBe(true);
     const protectedNodes = projectCanvasModelInputNodes(placements, {
       ...projection,
       protectedSources: new Set(['customer']),

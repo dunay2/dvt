@@ -227,6 +227,10 @@
   transform: rotate(180deg);
 }
 
+.card:has(.compactToggle) .identity {
+  padding-inline-end: 3.5rem;
+}
+
 .compactToggle {
   composes: expand;
   inset-inline-end: calc(var(--spacing) * 8);

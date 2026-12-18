@@ -93,6 +93,7 @@ describe('buildShellNavigationModel', () => {
     expect(model.primaryItems.map((item) => item.label)).toEqual(['Code', 'Diff']);
     expect(model.primaryItems.every((item) => item.source === 'runtime')).toBe(true);
     expect(model.footerItems.map((item) => item.to)).toEqual([
+      '/entities',
       '/local-data',
       '/plugins',
       '/projects',
@@ -132,6 +133,7 @@ describe('buildShellNavigationModel', () => {
 
     expect(model.primaryItems.map((item) => item.label)).toEqual(['Ejecuciones']);
     expect(model.footerItems.map((item) => item.label)).toEqual([
+      'Entidades',
       'Datos locales',
       'Plugins',
       'Gestionar proyectos',

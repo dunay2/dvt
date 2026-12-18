@@ -250,6 +250,7 @@ function buildCanvasQueries(protectedModule: ProtectedRuntimeModule, warehouse: 
 
 function buildPreviewQuery(
   protectedModule: ProtectedRuntimeModule,
+  observability: IObservability,
   previewGraphDraftResolver: ResolveAuthorizedExecutableSubgraphService
 ) {
   const cas = protectedModule.contentAddressedArtifactRuntime;
@@ -257,6 +258,13 @@ function buildPreviewQuery(
     cas === undefined
       ? undefined
       : new ResolveAuthorizedDvtPreviewSelectionService({
+          onProjectionFailure: (attributes) => {
+            try {
+              observability.logs.warn({ msg: 'dvt.preview_projection_failed', attributes });
+            } catch {
+              // Telemetry must not replace the original rejection.
+            }
+          },
           modelProducers: protectedModule.dbtProjectImport.modelProducerResolver,
           graphDraftResolver: previewGraphDraftResolver,
           targetProjectionPublisher: new DvtPostgresTargetProjectionPublisher({
@@ -299,7 +307,11 @@ export function buildProtectedRuntimeRouteDependencies(
     importPlanUseCase: new ImportPlanUseCase({
       planResolver: protectedModule.executablePlanResolver,
     }),
-    previewPlanUseCase: buildPreviewQuery(protectedModule, canvas.previewGraphDraftResolver),
+    previewPlanUseCase: buildPreviewQuery(
+      protectedModule,
+      observability,
+      canvas.previewGraphDraftResolver
+    ),
     observability,
     runtimeAuth: {
       authenticator: protectedModule.authenticator,

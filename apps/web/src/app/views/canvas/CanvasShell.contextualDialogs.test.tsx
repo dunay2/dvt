@@ -52,12 +52,14 @@ describe('CanvasShell contextual dialogs', () => {
       openCanvasSettings?.();
     });
 
-    const settingsDialog = document.body.querySelector('[data-slot="canvas-settings-dialog"]');
+    const settingsDialog = document.body.querySelector<HTMLElement>(
+      '[data-slot="canvas-settings-dialog"]'
+    )!;
     expect(settingsDialog).not.toBeNull();
-    expect(settingsDialog?.textContent).toContain('Canvas properties');
+    expect(settingsDialog.textContent).toContain('Flow properties');
 
     const gridTab = Array.from(
-      settingsDialog?.querySelectorAll<HTMLButtonElement>('[role="tab"]') ?? []
+      settingsDialog.querySelectorAll<HTMLButtonElement>('[role="tab"]')
     ).find((tab) => tab.textContent === 'Grid');
     expect(gridTab).toBeDefined();
 
@@ -65,10 +67,10 @@ describe('CanvasShell contextual dialogs', () => {
       fireEvent.mouseDown(gridTab!, { button: 0, ctrlKey: false });
     });
 
-    const gridSwitch = settingsDialog?.querySelector<HTMLButtonElement>(
+    const gridSwitch = settingsDialog.querySelector<HTMLButtonElement>(
       '[data-slot="canvas-properties-grid-visible"]'
     );
-    const snapSwitch = settingsDialog?.querySelector<HTMLButtonElement>(
+    const snapSwitch = settingsDialog.querySelector<HTMLButtonElement>(
       '[data-slot="canvas-properties-snap"]'
     );
     expect(gridSwitch).not.toBeNull();
@@ -84,7 +86,7 @@ describe('CanvasShell contextual dialogs', () => {
 
     await act(async () => {
       settingsDialog
-        ?.querySelector<HTMLButtonElement>('[data-slot="workbench-properties-apply"]')
+        .querySelector<HTMLButtonElement>('[data-slot="workbench-properties-apply"]')
         ?.click();
     });
 

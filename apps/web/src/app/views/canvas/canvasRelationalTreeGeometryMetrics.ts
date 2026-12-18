@@ -34,6 +34,7 @@ export type CanvasRelationalTreePlacedEdge = Readonly<{
 const DEFAULT_SIZE: CanvasRelationalTreeNodeSize = { width: 224, height: 76 };
 const GAP = 48;
 export const HORIZONTAL_PADDING = 36;
+export const COLUMN_GAP = 72;
 export const BOTTOM_PADDING = 36;
 
 export function measureCanvasRelationalBounds(
@@ -82,7 +83,7 @@ export function measureCanvasRelationalTree(
   const rootDepth = measure(root);
   const columnLeft: number[] = [36];
   for (let depth = 1; depth <= rootDepth; depth += 1) {
-    columnLeft.push(columnLeft[depth - 1]! + widths.get(depth - 1)! + 72);
+    columnLeft.push(columnLeft[depth - 1]! + widths.get(depth - 1)! + COLUMN_GAP);
   }
   const placeRows = (node: CanvasRelationalTreeNode, top: number): void => {
     const span = spans.get(node.locator)!;

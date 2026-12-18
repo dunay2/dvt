@@ -1,5 +1,19 @@
 /** Present explicit SQL actions on one compact workbench rail. */
-import { CheckCheck, Play, Workflow, RefreshCw, X, Square, Code2, Undo2 } from 'lucide-react';
+import { ModelExecutionNotice } from '../CanvasExcludedOperations';
+import { useContext } from 'react';
+import { ModelSqlDock } from '../../../components/shell/workbenchContext';
+import {
+  PanelBottom,
+  PanelRight,
+  CheckCheck,
+  Play,
+  Workflow,
+  RefreshCw,
+  X,
+  Square,
+  Code2,
+  Undo2,
+} from 'lucide-react';
 import { Button } from '../../../components/ui/button';
 import type { ModelSqlCopy } from './modelSqlCopy';
 import type { ModelSqlAction } from './modelSqlDraftState';
@@ -37,6 +51,25 @@ type ToolbarProps = Readonly<{
   }>;
 }>;
 
+function SqlPlacement({ copy }: Pick<ToolbarProps, 'copy'>) {
+  const dock = useContext(ModelSqlDock);
+  if (!dock) return null;
+  const label = dock.side ? copy.dockBelow : copy.dockRight;
+  const Icon = dock.side ? PanelBottom : PanelRight;
+  return (
+    <Button
+      className={styles.action}
+      variant="ghost"
+      size="sm"
+      title={label}
+      aria-label={label}
+      onClick={dock.toggle}
+    >
+      <Icon className={styles.icon} aria-hidden="true" />
+    </Button>
+  );
+}
+
 export function CanvasModelSqlToolbar(props: ToolbarProps) {
   const { copy, pending, ready, hasContext, dirty, editable, actions } = props;
   return (
@@ -48,6 +81,7 @@ export function CanvasModelSqlToolbar(props: ToolbarProps) {
           {sqlStatus(props)}
         </span>
       </div>
+      <ModelExecutionNotice />
       <Button
         className={styles.action}
         variant="ghost"
@@ -116,6 +150,7 @@ export function CanvasModelSqlToolbar(props: ToolbarProps) {
           <Undo2 className={styles.icon} aria-hidden="true" />
         </Button>
       ) : null}
+      <SqlPlacement copy={copy} />
       <Button
         className={styles.action}
         variant="ghost"

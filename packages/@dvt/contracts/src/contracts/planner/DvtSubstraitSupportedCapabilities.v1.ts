@@ -65,6 +65,11 @@ const DIVIDE_ID = functionId('scalar-function', 'functions_arithmetic', 'divide'
 const SUM_ID = functionId('aggregate-function', 'functions_arithmetic', 'sum');
 const COUNT_ID = functionId('aggregate-function', 'functions_aggregate_generic', 'count');
 const DECIMAL_SUM_ID = functionId('aggregate-function', 'functions_arithmetic_decimal', 'sum');
+const DECIMAL_MULTIPLY_ID = functionId(
+  'scalar-function',
+  'functions_arithmetic_decimal',
+  'multiply'
+);
 const DECIMAL_SUBTRACT_ID = functionId(
   'scalar-function',
   'functions_arithmetic_decimal',
@@ -73,6 +78,16 @@ const DECIMAL_SUBTRACT_ID = functionId(
 const LEFT_ID = functionId('scalar-function', 'functions_string', 'left');
 const SUPPORTED_CAPABILITY_GROUPS: readonly SupportedCapabilityGroup[] = [
   {
+    entryIds: [standardId('relation', 'substrait.ReferenceRel')],
+    useCaseRefs: ['dvt:#4156'],
+    proofRef: 'apps/api/test/integration/sqlReadProof/modelSqlSharedSources.test.ts',
+    targetConformance: [{ targetId: 'postgres', status: 'mapped' }],
+    visualExposure: {
+      status: 'not-exposed',
+      rationale: 'Compiled from shared nonrecursive SQL subqueries.',
+    },
+  },
+  {
     entryIds: [standardId('expression-form', 'substrait.Expression', 'rex_type.if_then')],
     useCaseRefs: ['dvt:#4156'],
     proofRef: 'docs/evidence/ED-20261211-model-sql-aggregate-measures.md',
@@ -80,9 +95,9 @@ const SUPPORTED_CAPABILITY_GROUPS: readonly SupportedCapabilityGroup[] = [
     visualExposure: { status: 'not-exposed', rationale: 'Authored as a Model SQL sum argument.' },
   },
   {
-    entryIds: [DECIMAL_SUM_ID, DECIMAL_SUBTRACT_ID, LEFT_ID],
+    entryIds: [DECIMAL_SUM_ID, DECIMAL_SUBTRACT_ID, DECIMAL_MULTIPLY_ID, LEFT_ID],
     useCaseRefs: ['dvt:#4156'],
-    proofRef: 'docs/evidence/ED-20261210-model-sql-monthly-sum.md',
+    proofRef: 'docs/evidence/ED-20261214-raven-etl-qa.md',
     targetConformance: [{ targetId: 'postgres', status: 'mapped' }],
     visualExposure: { status: 'not-exposed', rationale: 'Authored as Model SQL targets.' },
     invocationByEntryId: {
@@ -91,6 +106,14 @@ const SUPPORTED_CAPABILITY_GROUPS: readonly SupportedCapabilityGroup[] = [
         argumentTypes: ['dec'],
         minimumArgumentCount: 1,
         maximumArgumentCount: 1,
+        outputType: 'dec',
+        options: [{ name: 'overflow', preference: ['ERROR'] }],
+      },
+      [DECIMAL_MULTIPLY_ID]: {
+        signature: 'multiply:dec_dec',
+        argumentTypes: ['dec', 'dec'],
+        minimumArgumentCount: 2,
+        maximumArgumentCount: 2,
         outputType: 'dec',
         options: [{ name: 'overflow', preference: ['ERROR'] }],
       },
@@ -197,7 +220,7 @@ const SUPPORTED_CAPABILITY_GROUPS: readonly SupportedCapabilityGroup[] = [
     targetConformance: [{ targetId: 'postgres', status: 'mapped' }],
     visualExposure: { status: 'exposed' },
     overloadsByEntryId: {
-      [functionId('scalar-function', 'functions_arithmetic', name)]: ['i64', 'fp64'].map(
+      [functionId('scalar-function', 'functions_arithmetic', name)]: ['i32', 'i64', 'fp64'].map(
         (type) => ({
           signature: `${name}:${type}_${type}`,
           argumentTypes: [type, type],
@@ -205,7 +228,7 @@ const SUPPORTED_CAPABILITY_GROUPS: readonly SupportedCapabilityGroup[] = [
           maximumArgumentCount: 2,
           outputType: type,
           options:
-            type === 'i64'
+            type !== 'fp64'
               ? [{ name: 'overflow', preference: ['ERROR'] }]
               : [{ name: 'rounding', preference: ['TIE_TO_EVEN'] }],
         })

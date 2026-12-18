@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import React, { act } from 'react';
+import { act } from 'react';
 import { fireEvent } from '@testing-library/dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -17,7 +17,7 @@ const section: NodePropertySection = {
   id: 'inputs-outputs',
   label: 'Outputs',
   rows: [],
-  emptyState: 'This source has no outgoing connections in the Canvas.',
+  emptyState: 'This source has no outgoing connections in the Flow.',
   tableRows: [
     {
       id: 'input:edge-upstream',

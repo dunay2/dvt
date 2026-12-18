@@ -1,5 +1,6 @@
 import { buildCanvasAuthoringDraft } from '../canvasDrafts/buildCanvasAuthoringDraft';
 import { openCanvasContextMenuAt, openCanvasNodeOperations } from '../canvasExecutionSelection';
+import { keepCanvasSourceExpanded } from '../canvasNodeInteraction';
 import { getE2eApiCalls, waitForE2eApiCall } from '../e2eApiStub';
 import { pressNativeKey } from '../nativeKeyboard';
 import { openWorkbenchProperties } from '../relationalWorkbench/navigation';
@@ -38,6 +39,7 @@ function prepareDirectionalFocusCanvas(scenario: ScreenCompositionScenario): voi
   });
 
   waitForE2eApiCall('/workspace/graph/draft', 'GET');
+  keepCanvasSourceExpanded('src_orders');
   assertDependencyDirectionCues();
 }
 

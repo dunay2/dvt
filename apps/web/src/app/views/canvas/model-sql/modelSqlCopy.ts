@@ -4,8 +4,12 @@ import type { ApplicationLanguage } from '../../../stores/applicationLanguageSto
 const en = {
   title: 'SQL',
   open: 'Open Model SQL',
+  dockBelow: 'Dock Model SQL below',
+  dockRight: 'Dock Model SQL to the right',
   edit: 'Edit SQL',
   executionSql: 'Database execution SQL',
+  importedSql: 'Imported SQL',
+  compareSql: 'Compare with imported SQL',
   savedSql: 'Saved Model SQL',
   close: 'Collapse SQL panel',
   editor: 'Model SQL source',
@@ -13,7 +17,7 @@ const en = {
   execute: 'Execute',
   generate: 'Generate Model',
   refresh: 'Refresh inputs',
-  validateHint: 'Validate syntax, names and supported semantic operations',
+  validateHint: 'Review and compile SQL without changing the model',
   executeHint: 'Query rows without changing the Model (Ctrl+Enter)',
   generateHint: 'Apply this SQL to the semantic Model through the existing draft command',
   loading: 'Preparing SQL editor…',
@@ -23,7 +27,7 @@ const en = {
   modified: 'SQL draft',
   valid: 'Valid',
   inputs: 'Inputs',
-  noInputs: 'Connect a Source or Model on the canvas to prepare SQL inputs.',
+  noInputs: 'Connect a Source or Model on the Flow to prepare SQL inputs.',
   tooLong:
     'SQL exceeds the supported source length. Your text is kept; shorten it before continuing.',
   conflict: 'Apply or discard the pending semantic edits before generating a Model from SQL.',
@@ -33,6 +37,18 @@ const en = {
   cancel: 'Cancel request',
   unknown: 'Unknown',
   diagnostics: 'SQL diagnostics',
+  unknownColumn: 'Unknown column. Check its name and table alias.',
+  orderField: 'Use a field or an output alias in ORDER BY.',
+  orderAlias: 'Use ORDER BY {alias} for this expression.',
+  unsupportedTitle: 'Conversion unavailable in Flow',
+  constructs: {
+    cte_reference:
+      'Flow currently supports one reference to each CTE. Check where this CTE is used again.',
+    comparison:
+      'This comparison is not supported in Flow. Keep the original operator to preserve NULL handling.',
+    predicate_operand:
+      'Flow supports direct fields, literals or casts in this comparison. Calculate the expression in an earlier step.',
+  },
   details: 'Technical details',
   copyDetails: 'Copy details',
   copied: 'Copied',
@@ -53,7 +69,7 @@ const en = {
     projection_unsupported:
       'An operation in the Model cannot be executed by the selected database.',
     stale_context: 'The Model or its inputs changed. Refresh inputs and retry.',
-    canvas_changed: 'The Canvas changed after this query was prepared. Refresh inputs and retry.',
+    canvas_changed: 'The Flow changed after this query was prepared. Refresh inputs and retry.',
   },
   unavailableInput: {
     source_connection:
@@ -80,16 +96,20 @@ export type ModelSqlCopy = typeof en;
 const es: ModelSqlCopy = {
   title: 'SQL',
   open: 'Abrir SQL del modelo',
+  dockBelow: 'Acoplar SQL del modelo debajo',
+  dockRight: 'Acoplar SQL del modelo a la derecha',
   edit: 'Editar SQL',
   executionSql: 'SQL de ejecución en la base de datos',
+  importedSql: 'SQL importado',
+  compareSql: 'Comparar con el SQL importado',
   savedSql: 'SQL guardado del modelo',
   close: 'Plegar panel SQL',
   editor: 'SQL del modelo',
-  validate: 'Validar',
+  validate: 'Compilar',
   execute: 'Ejecutar',
   generate: 'Generar modelo',
   refresh: 'Actualizar entradas',
-  validateHint: 'Validar sintaxis, nombres y operaciones semánticas admitidas',
+  validateHint: 'Revisar y compilar el SQL sin cambiar el modelo',
   executeHint: 'Consultar filas sin cambiar el modelo (Ctrl+Intro)',
   generateHint: 'Aplicar este SQL al modelo semántico mediante el comando de borrador existente',
   loading: 'Preparando editor SQL…',
@@ -99,7 +119,7 @@ const es: ModelSqlCopy = {
   modified: 'Borrador SQL',
   valid: 'Válido',
   inputs: 'Entradas',
-  noInputs: 'Conecta una fuente o un modelo en el canvas para preparar las entradas SQL.',
+  noInputs: 'Conecta una fuente o un modelo en el Flow para preparar las entradas SQL.',
   tooLong: 'El SQL supera la longitud admitida. Se conserva tu texto; redúcelo antes de continuar.',
   conflict:
     'Aplica o descarta los cambios semánticos pendientes antes de generar el modelo desde SQL.',
@@ -109,6 +129,17 @@ const es: ModelSqlCopy = {
   cancel: 'Cancelar solicitud',
   unknown: 'Desconocido',
   diagnostics: 'Diagnósticos SQL',
+  unknownColumn: 'Columna desconocida. Revisa el nombre y el alias de la tabla.',
+  orderField: 'Usa un campo o un alias de salida en ORDER BY.',
+  orderAlias: 'Para esta expresión puedes usar ORDER BY {alias}.',
+  unsupportedTitle: 'Conversión no disponible en Flow',
+  constructs: {
+    cte_reference: 'Flow admite una referencia por CTE. Revisa dónde se vuelve a usar esta CTE.',
+    comparison:
+      'Flow no admite esta comparación. Conserva el operador original para respetar los valores nulos.',
+    predicate_operand:
+      'Flow admite campos directos, literales o conversiones de tipo en esta comparación. Calcula la expresión en un paso anterior.',
+  },
   details: 'Detalles técnicos',
   copyDetails: 'Copiar detalles',
   copied: 'Copiado',
@@ -132,7 +163,7 @@ const es: ModelSqlCopy = {
     stale_context:
       'Han cambiado el modelo o sus entradas. Actualiza las entradas y vuelve a intentarlo.',
     canvas_changed:
-      'El Canvas cambió después de preparar la consulta. Actualiza las entradas y vuelve a intentarlo.',
+      'El Flow cambió después de preparar la consulta. Actualiza las entradas y vuelve a intentarlo.',
   },
   unavailableInput: {
     source_connection:

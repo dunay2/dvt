@@ -9,11 +9,9 @@ import { WorkbenchStateFrame } from '../../components/workbench/state/WorkbenchS
 import type { RunSummaryItem } from '../../ports/runs';
 import { RunOperationalTable } from './RunOperationalTable';
 import {
-  buildRunOperationalRows,
-  filterRunOperationalRows,
+  projectRunCollection,
   parseRunOperationalTableSearchParams,
   serializeRunOperationalTableSearchParams,
-  sortRunOperationalRows,
   type RunOperationalTableFilters,
   type RunOperationalTableSort,
 } from './runOperationalTableModel';
@@ -34,11 +32,10 @@ export function RunListStateView({ runs, isLoading, runControls }: RunListStateP
     () => parseRunOperationalTableSearchParams(searchParams),
     [searchParams]
   );
-  const rows = useMemo(() => {
-    const builtRows = buildRunOperationalRows(runs, language);
-    const filteredRows = filterRunOperationalRows(builtRows, tableState.filters);
-    return sortRunOperationalRows(filteredRows, tableState.sort);
-  }, [language, runs, tableState.filters, tableState.sort]);
+  const rows = useMemo(
+    () => projectRunCollection(runs, language, tableState),
+    [runs, language, tableState]
+  );
   const updateTableState = (filters: RunOperationalTableFilters, sort: RunOperationalTableSort) => {
     setSearchParams(serializeRunOperationalTableSearchParams({ filters, sort }));
   };

@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 
-import React from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { RunWorkspaceState } from './RunStates';
@@ -34,6 +33,30 @@ describe('RunStates DVT PostgreSQL publication evidence', () => {
     expect(text).toContain('Published target');
     expect(text).not.toContain('Persisted execution scope');
     expect(text).not.toContain('Source tables');
+  });
+
+  it('shows the outcome once, groups repeated reads and keeps navigation on every tab', async () => {
+    const snapshot = createRunPublicationSnapshot({
+      planId: 'plan-1',
+      durationMs: 120,
+      planSummary: {
+        executor: 'postgres',
+        nodeCount: 3,
+        stepCount: 1,
+        sourceTables: ['raw.orders', 'raw.orders'],
+        sinkTables: ['planned.destination'],
+      },
+    });
+    await harness.render(<RunWorkspaceState workspace={buildWorkspace({ snapshot })} />);
+    const summary = harness.container.querySelector('[role="tabpanel"][data-state="active"]')!;
+    expect(summary.textContent?.match(/raw\.orders/g)).toHaveLength(1);
+    expect(summary.textContent).toContain('×2');
+    expect(summary.textContent).toContain('120 ms');
+    expect(summary.querySelector('details:not([open])')?.textContent).toContain('plan-1');
+    expect(harness.container.querySelectorAll('[data-slot="run-detail-status"]')).toHaveLength(1);
+    await selectRunDetailTab(harness.container, 'Result');
+    expect(harness.container.querySelector('a[href="/runs"]')).toBeTruthy();
+    expect(harness.container.querySelector('a[href="/canvas?runId=run-123"]')).toBeTruthy();
   });
 
   it('distinguishes intended tables from the actual publication', async () => {
