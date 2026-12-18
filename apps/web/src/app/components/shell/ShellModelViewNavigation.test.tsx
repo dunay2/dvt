@@ -90,7 +90,9 @@ it('prepares the registered Model route on focus without opening it', async () =
     )
   );
   expect(prepare).not.toHaveBeenCalled();
-  await act(() => fireEvent.focusIn(within(container).getByRole('link', { name: 'Model' })));
+  act(() => {
+    fireEvent.focusIn(within(container).getByRole('link', { name: 'Model' }));
+  });
   expect(prepare).toHaveBeenCalledExactlyOnceWith(view.component);
   expect(onActivate).not.toHaveBeenCalled();
 });
