@@ -57,7 +57,7 @@ describe('native dbt analysis reuse retention, independent query authority and n
       authorityPolicy,
       executionTargetResolver: { resolve: () => null },
       executionConnectionBindingVerifier: { verify: vi.fn() },
-      connectionCatalog: { getConnection: vi.fn() },
+      connectionCatalog: { getConnection: vi.fn(), listConnections: vi.fn() },
     });
     const selected = new AnalyzeSelectedDbtModelQuery(
       new SelectedDbtModelAnalysisResolver({ analyzer, authorityPolicy }),

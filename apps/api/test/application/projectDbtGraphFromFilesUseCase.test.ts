@@ -1,6 +1,7 @@
-import type { CanvasAuthoringAuthorityBinding } from '@dvt/contracts';
+import type { CanvasAuthoringAuthorityBinding, DbtExecutionTargetIdentity } from '@dvt/contracts';
 import { describe, expect, it, vi } from 'vitest';
 
+import type { IDbtExecutionConnectionBindingVerifier } from '../../src/application/ports/dbtExecutionTarget.js';
 import type {
   DbtProjectAnalysis,
   IDbtProjectAnalyzerPort,
@@ -113,37 +114,29 @@ function analyzerResult(status: 'valid' | 'invalid' | 'unavailable' = 'valid'): 
   };
 }
 
+const EXECUTION_TARGET: DbtExecutionTargetIdentity = {
+  provider: 'temporal',
+  adapter: 'postgres',
+  targetName: 'production',
+  connectionRef: {
+    schemaVersion: 'connection-ref.v1',
+    connectionId: 'execution-warehouse',
+    provider: 'postgres',
+  },
+  resolutionSource: 'environment-default',
+  credentialRef: 'env:DBT_PROFILES_DIR',
+};
+
 function buildUseCase(
   analyze: IDbtProjectAnalyzerPort['analyze'],
   binding = FILE_AUTHORITY,
-  executionTarget: {
-    readonly provider: string;
-    readonly adapter: string;
-    readonly targetName: string;
-    readonly connectionRef: {
-      readonly schemaVersion: 'connection-ref.v1';
-      readonly connectionId: string;
-      readonly provider: string;
-    };
-    readonly resolutionSource: 'environment-default';
-    readonly credentialRef: string;
-  } | null = {
-    provider: 'temporal',
-    adapter: 'postgres',
-    targetName: 'production',
-    connectionRef: {
-      schemaVersion: 'connection-ref.v1',
-      connectionId: 'execution-warehouse',
-      provider: 'postgres',
-    },
-    resolutionSource: 'environment-default',
-    credentialRef: 'env:DBT_PROFILES_DIR',
-  },
-  verifyExecutionBinding: () => Promise<boolean> = async () => true
+  executionTarget: DbtExecutionTargetIdentity | null = EXECUTION_TARGET,
+  verifyExecutionBinding: IDbtExecutionConnectionBindingVerifier['verify'] = async () => true
 ): {
   readonly useCase: ProjectDbtGraphFromFilesUseCase;
   readonly resolve: ReturnType<typeof vi.fn>;
   readonly getConnection: ReturnType<typeof vi.fn>;
+  readonly listConnections: ReturnType<typeof vi.fn>;
   readonly readSourceRevision: ReturnType<typeof vi.fn>;
 } {
   const resolve = vi.fn().mockResolvedValue(binding);
@@ -158,6 +151,7 @@ function buildUseCase(
     credentialRef: 'env:DBT_PROFILES_DIR',
     sourceObjects: [],
   }));
+  const listConnections = vi.fn().mockResolvedValue([]);
   const readSourceRevision = vi.fn().mockResolvedValue('a'.repeat(64));
   return {
     useCase: new ProjectDbtGraphFromFilesUseCase({
@@ -166,10 +160,11 @@ function buildUseCase(
       authorityPolicy: { resolve },
       executionConnectionBindingVerifier: { verify: vi.fn(verifyExecutionBinding) },
       executionTargetResolver: { resolve: () => executionTarget },
-      connectionCatalog: { getConnection },
+      connectionCatalog: { getConnection, listConnections },
     }),
     resolve,
     getConnection,
+    listConnections,
     readSourceRevision,
   };
 }
@@ -194,34 +189,28 @@ describe('ProjectDbtGraphFromFilesUseCase', () => {
     expect(readSourceRevision).toHaveBeenCalledWith({ scope: SCOPE, projectRoot: 'analytics' });
   });
 
-  it.each(['tenantId', 'projectId', 'environmentId'] as const)(
-    'rejects validated analysis from another %s before reading its files',
-    async (dimension) => {
+  it.each([
+    { reason: 'another tenant', scope: { ...SCOPE, tenantId: 'another' }, status: 'valid' },
+    { reason: 'another project', scope: { ...SCOPE, projectId: 'another' }, status: 'valid' },
+    {
+      reason: 'another environment',
+      scope: { ...SCOPE, environmentId: 'another' },
+      status: 'valid',
+    },
+    { reason: 'invalid analysis', scope: SCOPE, status: 'invalid' },
+    { reason: 'unavailable analysis', scope: SCOPE, status: 'unavailable' },
+  ] as const)(
+    'rejects $reason before resolving authority or reading files',
+    async ({ scope, status }) => {
       const analyze = vi.fn();
       const { useCase, readSourceRevision, resolve } = buildUseCase(analyze);
       await expect(
         useCase.projectValidatedAnalysis(
           { scope: SCOPE, canvasId: FILE_AUTHORITY.canvasId },
-          { scope: { ...SCOPE, [dimension]: 'another' }, analysis: analyzerResult() }
+          { scope, analysis: analyzerResult(status) }
         )
       ).rejects.toThrow('fresh projection');
       expect(resolve).not.toHaveBeenCalled();
-      expect(readSourceRevision).not.toHaveBeenCalled();
-      expect(analyze).not.toHaveBeenCalled();
-    }
-  );
-
-  it.each(['invalid', 'unavailable'] as const)(
-    'refuses a %s analysis without a fallback parse',
-    async (status) => {
-      const analyze = vi.fn();
-      const { useCase, readSourceRevision } = buildUseCase(analyze);
-      await expect(
-        useCase.projectValidatedAnalysis(
-          { scope: SCOPE, canvasId: FILE_AUTHORITY.canvasId },
-          { scope: SCOPE, analysis: analyzerResult(status) }
-        )
-      ).rejects.toThrow('fresh projection');
       expect(readSourceRevision).not.toHaveBeenCalled();
       expect(analyze).not.toHaveBeenCalled();
     }
@@ -282,12 +271,26 @@ describe('ProjectDbtGraphFromFilesUseCase', () => {
 
     expect(analyze).toHaveBeenCalledWith({ scope: SCOPE, projectRoot: 'analytics' });
     expect(resolve).toHaveBeenCalledWith({ ...SCOPE, canvasId: FILE_AUTHORITY.canvasId });
-    expect(projection.nodes.map((node) => node.uniqueId)).toEqual([
-      'model.analytics.orders',
-      'source.analytics.raw.orders',
-    ]);
-    expect(projection.nodes[0]?.runParameters).toEqual([
-      { name: 'minimum', type: 'integer', environmentDefaults: { 'env-a': 2 } },
+    expect(projection.nodes).toMatchObject([
+      {
+        uniqueId: 'model.analytics.orders',
+        runParameters: [{ name: 'minimum', type: 'integer', environmentDefaults: { 'env-a': 2 } }],
+        visualEditability: { status: 'partially_editable', operations: ['yaml_description'] },
+      },
+      {
+        uniqueId: 'source.analytics.raw.orders',
+        resourceType: 'source',
+        name: 'orders',
+        sourceName: 'raw',
+        originalFilePath: 'models/sources.yml',
+        sourceIdentity: {
+          database: 'analytics',
+          connectionName: 'Current production warehouse',
+          schema: 'raw',
+          databaseUser: 'warehouse_reader',
+        },
+        visualEditability: { status: 'partially_editable', operations: ['yaml_description'] },
+      },
     ]);
     expect(projection.edges).toEqual([
       {
@@ -297,54 +300,13 @@ describe('ProjectDbtGraphFromFilesUseCase', () => {
         relation: 'dependency',
       },
     ]);
-    expect(projection.nodes).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          uniqueId: 'model.analytics.orders',
-          visualEditability: expect.objectContaining({
-            status: 'partially_editable',
-            operations: ['yaml_description'],
-          }),
-        }),
-        expect.objectContaining({
-          uniqueId: 'source.analytics.raw.orders',
-          sourceIdentity: {
-            database: 'analytics',
-            connectionName: 'Current production warehouse',
-            schema: 'raw',
-            databaseUser: 'warehouse_reader',
-          },
-          visualEditability: expect.objectContaining({
-            status: 'partially_editable',
-            operations: ['yaml_description'],
-          }),
-        }),
-      ])
-    );
-    expect(projection.nodes.find((node) => node.resourceType === 'source')).toMatchObject({
-      uniqueId: 'source.analytics.raw.orders',
-      name: 'orders',
-      sourceName: 'raw',
-      originalFilePath: 'models/sources.yml',
-    });
     expect(projection.capabilities).toEqual({
       canPreview: true,
       canRun: true,
       codeOnlyResourceCount: 0,
     });
     expect(projection.adapterType).toBe('postgres');
-    expect(projection.executionTarget).toEqual({
-      provider: 'temporal',
-      adapter: 'postgres',
-      targetName: 'production',
-      connectionRef: {
-        schemaVersion: 'connection-ref.v1',
-        connectionId: 'execution-warehouse',
-        provider: 'postgres',
-      },
-      resolutionSource: 'environment-default',
-      credentialRef: 'env:DBT_PROFILES_DIR',
-    });
+    expect(projection.executionTarget).toEqual(EXECUTION_TARGET);
   });
 
   it('resolves each stable source connection once per projection', async () => {
@@ -438,37 +400,89 @@ describe('ProjectDbtGraphFromFilesUseCase', () => {
     }
   );
 
-  it('fails closed when the configured execution connection is absent from the workspace', async () => {
-    const { useCase, getConnection } = buildUseCase(vi.fn().mockResolvedValue(analyzerResult()));
-    getConnection.mockRejectedValue(new WarehouseConnectionNotFoundError('execution-warehouse'));
-
-    const projection = await useCase.execute({ scope: SCOPE, canvasId: FILE_AUTHORITY.canvasId });
-
-    expect(projection.capabilities).toMatchObject({ canPreview: false, canRun: false });
-    expect(projection.diagnostics).toContainEqual(
-      expect.objectContaining({
-        code: 'dbt_execution_connection_missing',
-        severity: 'error',
-      })
-    );
-  });
-
-  it('fails closed when the dbt profile does not resolve to the governed connection', async () => {
-    const { useCase } = buildUseCase(
+  it('projects a uniquely verified workspace connection when the configured ID is absent', async () => {
+    const { useCase, getConnection, listConnections } = buildUseCase(
       vi.fn().mockResolvedValue(analyzerResult()),
       FILE_AUTHORITY,
       undefined,
-      async () => false
+      vi.fn(async ({ connectionCredentialRef }) => connectionCredentialRef === 'postgres:approved')
     );
+    getConnection
+      .mockRejectedValueOnce(new WarehouseConnectionNotFoundError('execution-warehouse'))
+      .mockResolvedValueOnce({
+        id: 'qa-warehouse',
+        type: 'postgres',
+        database: 'analytics',
+        credentialRef: 'postgres:approved',
+      })
+      .mockResolvedValueOnce({
+        id: 'unrelated-warehouse',
+        type: 'postgres',
+        database: 'elsewhere',
+        credentialRef: 'postgres:other',
+      });
+    listConnections.mockResolvedValue([
+      { id: 'qa-warehouse', type: 'postgres' },
+      { id: 'unrelated-warehouse', type: 'postgres' },
+    ]);
+    const onVerifiedTarget = vi.fn();
+
+    const projection = await useCase.execute({
+      scope: SCOPE,
+      canvasId: FILE_AUTHORITY.canvasId,
+      onVerifiedTarget,
+    });
+
+    expect(listConnections).toHaveBeenCalledWith(SCOPE);
+    expect(projection.executionTarget?.connectionRef.connectionId).toBe('qa-warehouse');
+    expect(projection.capabilities).toMatchObject({ canPreview: true, canRun: true });
+    expect(projection.diagnostics).toEqual([]);
+    expect(onVerifiedTarget).toHaveBeenCalledWith({
+      database: 'analytics',
+      credentialRef: 'postgres:approved',
+    });
+  });
+
+  it('blocks execution when there are two verified workspace connections for the profile', async () => {
+    const { useCase, getConnection, listConnections } = buildUseCase(
+      vi.fn().mockResolvedValue(analyzerResult())
+    );
+    getConnection.mockRejectedValueOnce(
+      new WarehouseConnectionNotFoundError('execution-warehouse')
+    );
+    listConnections.mockResolvedValue([
+      { id: 'warehouse-one', type: 'postgres' },
+      { id: 'warehouse-two', type: 'postgres' },
+    ]);
 
     const projection = await useCase.execute({ scope: SCOPE, canvasId: FILE_AUTHORITY.canvasId });
 
     expect(projection.capabilities).toMatchObject({ canPreview: false, canRun: false });
     expect(projection.diagnostics).toContainEqual(
-      expect.objectContaining({
-        code: 'dbt_execution_connection_binding_invalid',
-        severity: 'error',
-      })
+      expect.objectContaining({ code: 'dbt_execution_connection_ambiguous' })
+    );
+  });
+
+  it.each([
+    { missing: true, code: 'dbt_execution_connection_missing' },
+    { missing: false, code: 'dbt_execution_connection_binding_invalid' },
+  ])('blocks execution with $code', async ({ missing, code }) => {
+    const { useCase, getConnection, listConnections } = buildUseCase(
+      vi.fn().mockResolvedValue(analyzerResult()),
+      FILE_AUTHORITY,
+      EXECUTION_TARGET,
+      async () => false
+    );
+    if (missing) {
+      getConnection.mockRejectedValue(new WarehouseConnectionNotFoundError('execution-warehouse'));
+    }
+
+    const projection = await useCase.execute({ scope: SCOPE, canvasId: FILE_AUTHORITY.canvasId });
+
+    expect(listConnections).toHaveBeenCalledTimes(missing ? 1 : 0);
+    expect(projection.capabilities).toMatchObject({ canPreview: false, canRun: false });
+    expect(projection.diagnostics).toContainEqual(
+      expect.objectContaining({ code, severity: 'error' })
     );
   });
 

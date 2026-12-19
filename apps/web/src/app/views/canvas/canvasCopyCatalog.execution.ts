@@ -33,6 +33,12 @@ export const canvasViewExecutionCopyByKey = {
   planPreviewRefLabel: 'Preview Ref',
   planPreviewGeneratedLabel: 'Generated',
   planPreviewEstimatedCostLabel: 'Estimated cost',
+  dbtExecutionConnectionMissing:
+    'No connection in this workspace matches dbt target {target}. Register the PostgreSQL connection for this profile in Connections.',
+  dbtExecutionConnectionAmbiguous:
+    'Several connections match dbt target {target}. Ask the environment administrator to select the connection for this profile.',
+  dbtExecutionConnectionInvalid:
+    'Connection {connection} cannot be verified for dbt target {target}. Check the profile and connection in this environment.',
   planPreviewExecutionTargetTitle: 'Execution target',
   planPreviewExecutionTargetCaption: 'Runtime posture that will be used when the run starts.',
   planPreviewExecutorLabel: 'Executor',
