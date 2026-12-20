@@ -70,6 +70,46 @@ describe('Model Output SQL inspection', () => {
     expect(output?.querySelector('[data-slot="canvas-model-prepared-source"]')).not.toBeNull();
   });
 
+  it('only requests plans on demand and keeps a stale result out of the inspector', async () => {
+    const presentation = {
+      status: 'rewritten',
+      sql: 'SELECT id FROM places',
+      steps: [{ rule: 'SQLREAD1.PROJECTION_FUSION', path: '$' }],
+    };
+    const projectTransformSql = vi
+      .fn()
+      .mockResolvedValueOnce({ ...response, presentation })
+      .mockResolvedValueOnce({
+        ...response,
+        draftRevision: 'newer',
+        presentation: {
+          ...presentation,
+          comparison: { connectionRef: { connectionId: 'stale-data' } },
+        },
+      });
+    const binding = { canvasId: response.canvasId, query: { projectTransformSql } };
+    render(binding, { relationId: 'join-1' });
+    selectSqlTab();
+    await generate();
+    expect(projectTransformSql).toHaveBeenCalledOnce();
+    await act(async () =>
+      container.querySelector<HTMLButtonElement>('[data-slot="canvas-sql-compare"]')!.click()
+    );
+    expect(projectTransformSql).toHaveBeenLastCalledWith({
+      canvasId: response.canvasId,
+      transformNodeId: graph.targetNode.id,
+      semanticPlanSha256: digest,
+      relationId: 'join-1',
+      presentation: 'compare',
+    });
+    const panel = document.querySelector('[data-slot="canvas-sql-plans"]');
+    expect(panel?.querySelector('[role="alert"]')).not.toBeNull();
+    expect(panel?.textContent).not.toContain('stale-data');
+    expect(container.querySelector('pre')?.textContent).toBe(presentation.sql);
+    render(binding, { editing: true });
+    expect(document.querySelector('[data-slot="canvas-sql-plans"]')).toBeNull();
+  });
+
   it('opens logical authoring even when the protected SQL projection fails', async () => {
     const query = { projectTransformSql: vi.fn().mockRejectedValue(new Error('Denied')) };
     const edit = vi.fn();

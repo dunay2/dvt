@@ -2,6 +2,9 @@
 import {
   TransformSqlProjectionRequestSchema,
   TransformSqlProjectionResponseSchema,
+  type TransformSqlProjectionRequest,
+  type TransformSqlProjectionResponse,
+  type WorkspaceGraphDraftScope,
 } from '@dvt/contracts';
 import {
   CanvasTransformSqlQueryError,
@@ -14,6 +17,38 @@ import {
   recordFrontendOperabilityEvent,
 } from '../operability/frontendOperabilityRecorder';
 import { readWorkspaceGraphDraftScope } from '../workspace/workspaceGraphDraftHttp';
+
+function matchesInspection(
+  input: TransformSqlProjectionRequest,
+  result: TransformSqlProjectionResponse,
+  scope: WorkspaceGraphDraftScope
+): boolean {
+  const { presentation } = result;
+  if (result.canvasId !== input.canvasId || result.transformNodeId !== input.transformNodeId)
+    return false;
+  if (
+    result.semanticPlanSha256 !== input.semanticPlanSha256 ||
+    result.relationId !== input.relationId
+  )
+    return false;
+  return matchesPresentation(input.presentation, presentation, scope);
+}
+
+function matchesPresentation(
+  mode: TransformSqlProjectionRequest['presentation'],
+  presentation: TransformSqlProjectionResponse['presentation'],
+  scope: WorkspaceGraphDraftScope
+): boolean {
+  if (mode === undefined) return presentation === undefined;
+  if (presentation?.status !== 'rewritten') return presentation !== undefined;
+  if (mode === 'readable') return !presentation.comparison;
+  const observed = presentation.comparison?.scope;
+  return (
+    observed?.tenantId === scope.tenantId &&
+    observed.projectId === scope.projectId &&
+    observed.environmentId === scope.environmentId
+  );
+}
 
 export function createApiCanvasTransformSqlQueryPort(
   apiClient: ApiClient,
@@ -33,15 +68,7 @@ export function createApiCanvasTransformSqlQueryPort(
         const endpoint = `/workspace/graph/canvases/${encodeURIComponent(input.canvasId)}/transforms/${encodeURIComponent(input.transformNodeId)}/sql?${params}`;
         const response = await apiClient.getJson(endpoint);
         const parsed = TransformSqlProjectionResponseSchema.safeParse(response);
-        if (
-          !parsed.success ||
-          parsed.data.canvasId !== input.canvasId ||
-          parsed.data.transformNodeId !== input.transformNodeId ||
-          parsed.data.semanticPlanSha256 !== input.semanticPlanSha256 ||
-          parsed.data.relationId !== input.relationId ||
-          (input.presentation === 'readable' && parsed.data.presentation === undefined) ||
-          (input.presentation === undefined && parsed.data.presentation !== undefined)
-        ) {
+        if (!parsed.success || !matchesInspection(input, parsed.data, scope)) {
           recordFrontendOperabilityEvent(
             frontendOperabilitySink,
             createContractFailureEvent('ProjectCanvasTransformSql', 'response-contract-rejected')

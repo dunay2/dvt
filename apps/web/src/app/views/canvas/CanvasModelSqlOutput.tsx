@@ -113,6 +113,7 @@ function CanvasModelSqlResult({
     return (
       <CanvasSqlOutputViewer
         result={projection.result}
+        compare={projection.compare}
         label={copy.inspectorTransformOutputPostgresSqlLabel}
         loadingLabel={copy.inspectorTransformOutputLoadingMessage}
       />

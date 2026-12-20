@@ -7,10 +7,14 @@ import {
 } from '../ports/postgresTransformSqlValidation.js';
 import {
   type IWarehouseConnectionCatalog,
+  type WarehouseConnectionCatalogEntry,
   WarehouseConnectionNotFoundError,
 } from '../ports/warehouseSourceImport.js';
 
-import { validatePostgresTransformSqlStructure } from './postgresTransformSqlPolicy.js';
+import {
+  parsePostgresSelect,
+  validatePostgresTransformSqlStructure,
+} from './postgresTransformSqlPolicy.js';
 
 export class ValidatePostgresTransformSqlUseCase {
   public constructor(
@@ -23,7 +27,7 @@ export class ValidatePostgresTransformSqlUseCase {
   public async execute(
     input: ValidatePostgresTransformSqlInput
   ): Promise<PostgresTransformSqlValidationResult> {
-    const structural = await validatePostgresTransformSqlStructure(input.sql);
+    const structural = await validateProjectionStatements(input);
     if (structural.status !== 'valid') {
       return structural;
     }
@@ -45,15 +49,46 @@ export class ValidatePostgresTransformSqlUseCase {
       throw error;
     }
 
-    if (connection.type !== 'postgres' || connection.credentialRef === undefined) {
+    const credentialRef = boundCredential(connection, input);
+    if (!credentialRef) {
       return connectionUnavailable('The governed PostgreSQL credential binding is unavailable.');
     }
 
     return this.deps.semanticValidator.validate({
-      credentialRef: connection.credentialRef,
-      sql: structural.canonicalSql,
+      credentialRef,
+      ...structural.statements,
     });
   }
+}
+
+async function validateProjectionStatements({
+  sql,
+  comparison,
+}: ValidatePostgresTransformSqlInput) {
+  if (!comparison) {
+    const original = await validatePostgresTransformSqlStructure(sql);
+    if (original.status === 'invalid') return original;
+    return { status: 'valid' as const, statements: { sql: original.canonicalSql } };
+  }
+  for (const statement of [sql, comparison.sql]) {
+    const parsed = await parsePostgresSelect(statement);
+    if (parsed.status === 'invalid') return parsed;
+  }
+  return { status: 'valid' as const, statements: { sql, comparisonSql: comparison.sql } };
+}
+
+function boundCredential(
+  connection: WarehouseConnectionCatalogEntry,
+  input: ValidatePostgresTransformSqlInput
+): string | undefined {
+  if (connection.id !== input.connectionRef.connectionId || connection.type !== 'postgres')
+    return undefined;
+  const { comparison } = input;
+  if (!comparison) return connection.credentialRef;
+  if (comparison.database !== connection.database) return undefined;
+  return comparison.credentialRef === connection.credentialRef
+    ? connection.credentialRef
+    : undefined;
 }
 
 function connectionUnavailable(message: string): PostgresTransformSqlValidationResult {

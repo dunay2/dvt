@@ -1,5 +1,9 @@
 /** Owned concern: define the single PostgreSQL transform SQL readiness rail. */
-import type { ConnectionRef, WorkspaceGraphDraftScope } from '@dvt/contracts';
+import type {
+  ConnectionRef,
+  PostgresPlanObservation,
+  WorkspaceGraphDraftScope,
+} from '@dvt/contracts';
 
 export const POSTGRES_TRANSFORM_SQL_DIAGNOSTIC_CODE = {
   sqlRequired: 'sql_required',
@@ -24,7 +28,7 @@ export type PostgresTransformSqlDiagnostic = Readonly<{
 }>;
 
 export type PostgresTransformSqlValidationResult =
-  | Readonly<{ status: 'valid' }>
+  | Readonly<{ status: 'valid'; observation?: PostgresPlanObservation }>
   | Readonly<{
       status: 'invalid';
       diagnostics: readonly PostgresTransformSqlDiagnostic[];
@@ -38,11 +42,15 @@ export type ValidatePostgresTransformSqlInput = Readonly<{
   scope: WorkspaceGraphDraftScope;
   connectionRef: ConnectionRef;
   sql: string;
+  comparison?: Readonly<{ sql: string; credentialRef: string; database: string }>;
+}>;
+
+export type PostgresValidationRequest = Readonly<{
+  credentialRef: string;
+  sql: string;
+  comparisonSql?: string;
 }>;
 
 export interface IPostgresTransformSqlSemanticValidator {
-  validate(input: {
-    credentialRef: string;
-    sql: string;
-  }): Promise<PostgresTransformSqlValidationResult>;
+  validate(input: PostgresValidationRequest): Promise<PostgresTransformSqlValidationResult>;
 }

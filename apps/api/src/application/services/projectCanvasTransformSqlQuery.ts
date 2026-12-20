@@ -40,7 +40,7 @@ export class ProjectCanvasTransformSqlQuery {
       ...(presentation === undefined
         ? {}
         : {
-            presentation: await this.present(resolved, context, literalModel),
+            presentation: await this.present(resolved, context, literalModel, presentation),
           }),
       provenance: {
         sourceRefs: projection.sourceRefs,
@@ -66,7 +66,8 @@ export class ProjectCanvasTransformSqlQuery {
   private async present(
     { scope, closure, projection }: ResolvedProjection,
     context: AuthorizedExecutionContext,
-    literalModel: boolean
+    literalModel: boolean,
+    mode: NonNullable<TransformSqlProjectionRequest['presentation']>
   ): Promise<TransformSqlPresentation> {
     if (literalModel) return { status: 'unchanged', sql: projection.sql, steps: [] };
     return this.deps.presentation.execute(
@@ -75,6 +76,7 @@ export class ProjectCanvasTransformSqlQuery {
         connectionRef: closure.connectionRef,
         ast: projection.ast,
         sql: projection.sql,
+        ...(mode === 'compare' ? { comparePlans: true } : {}),
         generatedFromSubstrait: closure.externalProducers.size === 0,
       },
       context

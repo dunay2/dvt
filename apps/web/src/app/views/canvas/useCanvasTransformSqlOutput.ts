@@ -3,9 +3,10 @@
  * Reason: Code and Model Output share request currentness without sharing selection state.
  * Corner invariant: an obsolete completion cannot cross graph, Canvas, scope or port identity.
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { TransformSqlProjectionResponse } from '@dvt/contracts';
 import {
+  compareCanvasProjectionPlans,
   projectDvtSubstraitTransformOutputToPostgresSql,
   type DvtSubstraitTransformOutputProjectionArgs,
 } from './canvasDvtSubstraitOutputProjection';
@@ -15,7 +16,8 @@ type DerivedSqlState =
   | Readonly<{ status: 'loading' | 'error'; input: DvtSubstraitTransformOutputProjectionArgs }>
   | Readonly<{
       status: 'ready';
-      result: Pick<TransformSqlProjectionResponse, 'sql' | 'presentation'>;
+      result: TransformSqlProjectionResponse;
+      compare: () => ReturnType<typeof compareCanvasProjectionPlans>;
       input: DvtSubstraitTransformOutputProjectionArgs;
     }>;
 
@@ -28,43 +30,46 @@ export function useCanvasTransformSqlOutput({
 }: DvtSubstraitTransformOutputProjectionArgs) {
   const [state, setState] = useState<DerivedSqlState>({ status: 'idle' });
   const requestId = useRef(0);
-  const isCurrent =
-    state.status !== 'idle' &&
-    state.input.transformNode === transformNode &&
-    state.input.nodes === nodes &&
-    state.input.edges === edges &&
-    state.input.codeProjection === codeProjection &&
-    state.input.relationId === relationId;
-
-  useEffect(
-    () => () => {
-      requestId.current += 1;
-    },
-    [transformNode, nodes, edges, codeProjection, relationId]
-  );
-
-  const request = useCallback((): void => {
-    const currentRequestId = ++requestId.current;
-    const input = {
+  const input = useMemo(
+    () => ({
       transformNode,
       nodes,
       edges,
       codeProjection,
       ...(relationId === undefined ? {} : { relationId }),
-    };
+    }),
+    [transformNode, nodes, edges, codeProjection, relationId]
+  );
+  const isCurrent = state.status !== 'idle' && state.input === input;
+
+  useEffect(
+    () => () => {
+      requestId.current += 1;
+    },
+    [input]
+  );
+
+  const request = useCallback((): void => {
+    const currentRequestId = ++requestId.current;
     setState({ status: 'loading', input });
     void projectDvtSubstraitTransformOutputToPostgresSql({
       ...input,
       presentation: 'readable',
     }).then(
       (result) => {
-        if (requestId.current === currentRequestId) setState({ status: 'ready', result, input });
+        if (requestId.current === currentRequestId)
+          setState({
+            status: 'ready',
+            result,
+            input,
+            compare: () => compareCanvasProjectionPlans(input, result),
+          });
       },
       () => {
         if (requestId.current === currentRequestId) setState({ status: 'error', input });
       }
     );
-  }, [transformNode, nodes, edges, codeProjection, relationId]);
+  }, [input]);
 
   return { state, isCurrent, request };
 }

@@ -14,21 +14,25 @@ import { Popover, PopoverContent, PopoverTrigger } from '../../components/ui/pop
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
 import { resolveCanvasViewCopy } from './canvasCopyCatalog';
 
+import { CanvasSqlPlanComparison, type CompareSqlPlans } from './CanvasSqlPlanComparison';
+
 type SqlPresentation = Pick<TransformSqlProjectionResponse, 'sql' | 'presentation'>;
 
 export function CanvasSqlOutputViewer({
   result,
+  compare,
   label,
   loadingLabel = label,
   fill = false,
 }: Readonly<{
   result: SqlPresentation;
+  compare?: CompareSqlPlans;
   label: string;
   loadingLabel?: string;
   fill?: boolean;
 }>): JSX.Element {
   return (
-    <CanvasSqlPresentationResult result={result}>
+    <CanvasSqlPresentationResult result={result} compare={compare}>
       {(sql) => (
         <MonacoCodeViewer
           ariaLabel={label}
@@ -44,9 +48,11 @@ export function CanvasSqlOutputViewer({
 
 export function CanvasSqlPresentationResult({
   result,
+  compare,
   children,
 }: Readonly<{
   result: SqlPresentation;
+  compare?: CompareSqlPlans | undefined;
   children: (sql: string) => ReactNode;
 }>): JSX.Element {
   const [original, setOriginal] = useState(false);
@@ -79,7 +85,14 @@ export function CanvasSqlPresentationResult({
       <p role="status" className={inspectorVisualClasses.contextPanelSectionDescription}>
         {sqlPresentationMessage(presentation, copy)}
       </p>
-      <CanvasSqlTrace presentation={presentation} copy={copy} />
+      {rewritten && compare ? (
+        <div className="flex flex-wrap items-center justify-between gap-1">
+          <CanvasSqlTrace presentation={presentation} copy={copy} />
+          <CanvasSqlPlanComparison compare={compare} copy={copy} language={language} />
+        </div>
+      ) : (
+        <CanvasSqlTrace presentation={presentation} copy={copy} />
+      )}
       {children(rewritten && !original ? presentation.sql : result.sql)}
     </div>
   );

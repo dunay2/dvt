@@ -192,7 +192,7 @@ an upstream file as the selected Model's own source.
 
 The request contains the selected Canvas and Transform identities, the expected
 canonical semantic-plan digest, an optional saved-plan `relationId` and optional
-`presentation: readable`. The response names the protected draft
+`presentation: readable` or `presentation: compare`. The response names the protected draft
 revision, semantic digest, projected SQL and exact physical/model provenance.
 It contains no credentials, rows or publication command. The shared preparation
 owner resolves the protected draft and the existing producer/AST pipeline for
@@ -201,6 +201,23 @@ no warehouse I/O. Readable inspection additionally requires the existing
 `workspaceSourceImportView` permission before scoped catalog/credential access;
 it reads bounded metadata and preflights the original without executing rows.
 Row Preview alone continues to its bounded row probe.
+
+An explicit `compare` request repeats the same authorization and admission.
+Only a complete rewrite qualifies. The server validates both SELECT statements
+and asks PostgreSQL for `EXPLAIN (FORMAT JSON)` on their exact bytes in one
+read-only repeatable-read transaction with a statement timeout and rollback.
+The caller supplies neither SQL nor plan options. A changed connection binding,
+unavailable provider, unsupported plan or incomplete pair yields no comparison.
+The original and readable modes keep their existing I/O budgets.
+
+The rewritten projection may carry a comparison bound to the same draft,
+semantic digest, selected relation, producer provenance, scope and connection.
+It includes the server version, observation time, cost settings, SQL and plan
+digests and at most 128 ordered operators per plan. Only known operator names,
+depths and estimated costs and rows leave the adapter. Exclude plan text,
+filters, literals and relation names. Discard a stale pair before display.
+Estimates cannot establish equivalent results or elapsed time. The observation
+is transient. Historical retrieval remains tracked by [#3116](https://github.com/dunay2/dvt/issues/3116).
 
 When refreshing producer references removes every previously published field of
 a result, PostgreSQL projection must stop before generating SQL. Keep the saved

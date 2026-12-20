@@ -44,6 +44,68 @@ describe('WorkspacePostgresTransformSqlValidator', () => {
     expect(client.end).toHaveBeenCalledTimes(1);
   });
 
+  it.each(['rejection', 'unsupported', 'oversized'])(
+    'discards the entire pair on %s and rolls back',
+    async (cause) => {
+      const node = {
+        'Node Type': 'Seq Scan',
+        'Plan Rows': 1,
+        'Total Cost': 2,
+        Filter: 'private filter',
+      };
+      const original = { rows: [{ 'QUERY PLAN': [{ Plan: node }] }] };
+      const query = vi
+        .fn()
+        .mockResolvedValue({ rows: [] })
+        .mockResolvedValueOnce({ rows: [] })
+        .mockResolvedValueOnce({ rows: [] })
+        .mockResolvedValueOnce({
+          rows: [
+            { version: '160002', observed_at: new Date(), random_page_cost: 4, seq_page_cost: 1 },
+          ],
+        })
+        .mockResolvedValueOnce(original);
+      if (cause === 'rejection') query.mockRejectedValueOnce(new Error('private credential'));
+      else
+        query.mockResolvedValueOnce({
+          rows: [
+            {
+              'QUERY PLAN': [
+                {
+                  Plan:
+                    cause === 'unsupported'
+                      ? { ...node, 'Node Type': 'private' }
+                      : { ...node, Plans: Array(128).fill(node) },
+                },
+              ],
+            },
+          ],
+        });
+      const client = buildClient(query);
+      const validator = new WorkspacePostgresTransformSqlValidator({
+        credentialResolver: { resolveCredential: async () => 'postgresql://resolved' },
+        clientFactory: vi.fn().mockReturnValue(client),
+      });
+      const result = await validator.validate({
+        credentialRef: 'binding',
+        sql: 'SELECT  1',
+        comparisonSql: 'SELECT 1',
+      });
+      expect(result.status).toBe('unavailable');
+      expect(JSON.stringify(result)).not.toContain('private');
+      expect(result).not.toHaveProperty('observation');
+      expect(query.mock.calls.map(([sql]) => sql)).toEqual([
+        'begin transaction isolation level repeatable read read only',
+        "set local statement_timeout = '3000ms'",
+        expect.stringContaining('server_version_num'),
+        'explain (format json) SELECT  1',
+        'explain (format json) SELECT 1',
+        'rollback',
+      ]);
+      expect(client.end).toHaveBeenCalledOnce();
+    }
+  );
+
   it('returns a positioned PostgreSQL column diagnostic and rolls back', async () => {
     const postgresError = Object.assign(new Error('column "missing" does not exist'), {
       code: '42703',
