@@ -1,15 +1,22 @@
-/** Prove a failed native dbt data test remains diagnosable after reloading Runs. */
+/** Prove a native dbt data test is diagnosable and both revisions remain in Runs. */
 import {
   clickButtonNatively,
   clickPreviewExecutionPlan,
   selectCanvasClosure,
 } from '../../support/canvasExecutionSelection';
-import { visitObservedDbtProject } from '../../support/dbtFileProjection/observedRun';
+import {
+  visitObservedDbtProject,
+  waitForCompletedDbtRun,
+} from '../../support/dbtFileProjection/observedRun';
 import {
   adoptLiveDbtProjectFileAuthority,
+  replaceLiveWorkspaceFile,
   seedLiveWorkspaceFiles,
 } from '../../support/dbtProjectLive';
-import { hasLiveProtectedRuntimeEnv } from '../../support/liveProtectedRuntime';
+import {
+  hasLiveProtectedRuntimeEnv,
+  visitWithLiveWorkspaceSession,
+} from '../../support/liveProtectedRuntime';
 
 const PROJECT_ROOT = 'dbt-data-test';
 const CANVAS_ID = 'dbt-data-test-files';
@@ -31,7 +38,7 @@ profile: dvt_live_proof
     "select order_id, amount from {{ ref('orders') }} where amount < 0",
 };
 
-function runSelectedTest(): void {
+function runSelectedTest(): Cypress.Chainable<string> {
   visitObservedDbtProject(PROJECT_ROOT, CANVAS_ID, []);
   cy.get(`.react-flow__node[data-id="${TEST_ID}"]`, { timeout: 90_000 }).should('exist');
   selectCanvasClosure([TEST_ID]);
@@ -43,7 +50,7 @@ function runSelectedTest(): void {
       cy.get('[aria-label="Included dependencies"]').should('have.text', MODEL_ID);
     });
   clickButtonNatively('Start Run');
-  cy.location('pathname', { timeout: 30_000 }).should('match', RUN_PATH);
+  return cy.location('pathname', { timeout: 30_000 }).should('match', RUN_PATH);
 }
 
 function expectFailedTestInRuns(): void {
@@ -70,10 +77,20 @@ describe('dbt data test diagnostics live vertical', () => {
     );
   });
 
-  it('explains a failed test and retains the diagnosis when the run is reloaded', () => {
-    runSelectedTest();
-    expectFailedTestInRuns();
-    cy.reload();
-    expectFailedTestInRuns();
+  it('explains a failed test and preserves it when a corrected revision passes', () => {
+    runSelectedTest().then((failedRunPath) => {
+      expectFailedTestInRuns();
+      cy.reload();
+      expectFailedTestInRuns();
+      replaceLiveWorkspaceFile(MODEL_PATH, 'select 1 as order_id, 10 as amount');
+      runSelectedTest().then((passingRunPath) => {
+        expect(passingRunPath).not.to.equal(failedRunPath);
+        const runId = passingRunPath.slice('/runs/'.length);
+        waitForCompletedDbtRun(runId);
+      });
+
+      visitWithLiveWorkspaceSession(failedRunPath);
+      expectFailedTestInRuns();
+    });
   });
 });

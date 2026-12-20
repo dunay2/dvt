@@ -636,6 +636,11 @@ resolves the binding again and checks it against the persisted Preview before
 building a bundle or dispatching a run. A different connection requires a new
 Preview. Problems shows why the current profile could not be bound.
 
+The admitted project revision and target participate in Preview plan identity
+even when the models declare no public run parameters. StartRun verifies
+the recorded binding before resolving the bundle. A revision without parameter
+values uses dbt's native defaults, and existing plans remain readable.
+
 ## Explicit Non-Goals
 
 - ZIP, Git, and dbt Cloud import adapters.
