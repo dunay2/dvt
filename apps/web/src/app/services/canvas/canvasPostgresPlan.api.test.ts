@@ -2,6 +2,7 @@
 /** Only exact scoped target identities may cross the Canvas plan endpoint. */
 import { CanvasPostgresPlanSubjectSchema } from '@dvt/contracts';
 import { describe, expect, it, vi } from 'vitest';
+import type { ICanvasPostgresPlanPort } from '../../ports/canvasTransformSql';
 import { createApiClientHarness } from '../workspace/workspaceApiClient.test.harness';
 import {
   buildWorkspaceScope,
@@ -39,11 +40,10 @@ const receipt = {
   },
 };
 
-function build(
-  value: unknown
-): ReturnType<typeof createApiClientHarness> & {
-  plans: NonNullable<ReturnType<typeof createApiCanvasTransformSqlQueryPort>['plans']>;
-} {
+type PlanHarness = ReturnType<typeof createApiClientHarness> &
+  Readonly<{ plans: ICanvasPostgresPlanPort }>;
+
+function build(value: unknown): PlanHarness {
   setWorkspaceScope(buildWorkspaceScope());
   const h = createApiClientHarness({
     getJson: async <T>() => [value] as T,
