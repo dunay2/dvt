@@ -27,6 +27,23 @@ attempt and lead to an incorrect diagnosis.
 - Keep diagnostic storage optional for step semantics. Historical reads fail
   closed if the object is absent. Never repeat warehouse work to obtain logs.
 
+## Stored test rows
+
+An audit table is mutable and can contain sensitive values. A current row
+can misrepresent an earlier failure. Restrict capture to an opted-in
+PostgreSQL test, approved fields and types, matching invocation markers and
+a bounded read. Numeric identifiers can still be sensitive. Project owners
+must select appropriate fields. Retain the private sample under the same
+artifact storage policy. Do not copy it to the terminal event or ordinary
+diagnostics. Reauthorize data and log access on each explicit read and
+reject changed workspace connections. Credential rotation behind a stable
+alias remains an operator responsibility.
+
+If a binding is suspect, revoke its data access and suspend capture before
+reviewing exposed identifiers. Never regenerate history from a live table.
+Repeat the [historical row proof](../evidence/ED-20261220-dbt-failed-test-rows.md)
+after remediation.
+
 ## Response
 
 Suspend publishing through the affected worker deployment, keep compatible

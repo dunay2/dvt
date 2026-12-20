@@ -47,24 +47,7 @@ export function registerProtectedRunRoutes(
       useCase: dependencies.getRunStatusUseCase,
     })
   );
-  app.get(RUNTIME_ROUTE_PATH.events, { config: { rateLimit } }, async (request, reply) =>
-    getRunEventsRoute(request as never, reply, {
-      ...runtimeAuth,
-      useCase: dependencies.getRunEventsUseCase,
-    })
-  );
-  app.get(RUNTIME_ROUTE_PATH.dbtFailureSample, { config: { rateLimit } }, async (request, reply) =>
-    readDbtTestFailureSampleRoute(request as never, reply, {
-      ...runtimeAuth,
-      useCase: dependencies.readDbtTestFailureSample,
-    })
-  );
-  app.get(RUNTIME_ROUTE_PATH.dbtEvidence, { config: { rateLimit } }, async (request, reply) =>
-    readDbtStepEvidenceRoute(request as never, reply, {
-      ...runtimeAuth,
-      useCase: dependencies.readDbtStepEvidence,
-    })
-  );
+  registerEventReads(app, rateLimit, dependencies);
   app.get(
     RUNTIME_ROUTE_PATH.costAttributionSummary,
     { config: { rateLimit } },
@@ -94,9 +77,35 @@ export function registerProtectedRunRoutes(
   );
 }
 
+type RateLimit = Readonly<{ max: number; timeWindow: number }>;
+function registerEventReads(
+  app: FastifyInstance,
+  rateLimit: RateLimit,
+  dependencies: ProtectedRuntimeRouteDependencies
+): void {
+  const { runtimeAuth } = dependencies;
+  app.get(RUNTIME_ROUTE_PATH.events, { config: { rateLimit } }, async (request, reply) =>
+    getRunEventsRoute(request as never, reply, {
+      ...runtimeAuth,
+      useCase: dependencies.getRunEventsUseCase,
+    })
+  );
+  app.get(RUNTIME_ROUTE_PATH.dbtFailureSample, { config: { rateLimit } }, async (request, reply) =>
+    readDbtTestFailureSampleRoute(request as never, reply, {
+      ...runtimeAuth,
+      useCase: dependencies.readDbtTestFailureSample,
+    })
+  );
+  app.get(RUNTIME_ROUTE_PATH.dbtEvidence, { config: { rateLimit } }, async (request, reply) =>
+    readDbtStepEvidenceRoute(request as never, reply, {
+      ...runtimeAuth,
+      useCase: dependencies.readDbtStepEvidence,
+    })
+  );
+}
 function registerStartRun(
   app: FastifyInstance,
-  rateLimit: { max: number; timeWindow: number },
+  rateLimit: RateLimit,
   {
     startRunTargetAdapterRegistry,
     startRunTelemetry,
