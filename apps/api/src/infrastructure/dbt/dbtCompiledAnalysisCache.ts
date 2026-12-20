@@ -7,7 +7,7 @@ import path from 'node:path';
 import { sha256HexUtf8 } from '@dvt/crypto';
 
 // Recompute cached regions that could bind ref() to a source with the same name.
-const cacheKeyVersion = 2;
+const cacheKeyVersion = 3;
 const slotCount = 8;
 const maxSlotBytes = 2_000_000;
 const digestPattern = /^[a-f0-9]{64}$/u;

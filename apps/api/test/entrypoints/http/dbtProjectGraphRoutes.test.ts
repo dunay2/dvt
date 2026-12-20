@@ -107,6 +107,28 @@ describe('dbtProjectGraphRoutes', () => {
     }
   );
 
+  it.each(['governed-source-identity.v1', 'dbt-relation-bindings.v1', 'dbt-analysis-files.v1'])(
+    'limits analysis file metadata to the matching client %s',
+    async (feature) => {
+      const analysisFiles = [
+        {
+          uniqueId: 'analysis.analytics.review',
+          name: 'review',
+          originalFilePath: 'analyses/review.sql',
+          dependencyUniqueIds: [],
+        },
+      ];
+      const execute = vi.fn().mockResolvedValue({ ...projection(), analysisFiles });
+      const response = await buildAuthorizedApp(execute).inject({
+        method: 'GET',
+        url: '/workspace/dbt/graph?' + VALID_QUERY + '&projectionFeature=' + feature,
+      });
+      expect(response.statusCode).toBe(200);
+      expect(response.json().analysisFiles).toEqual(
+        feature === 'dbt-analysis-files.v1' ? analysisFiles : undefined
+      );
+    }
+  );
   it('rejects unknown projection features before invoking the query', async () => {
     const execute = vi.fn();
     const app = buildAuthorizedApp(execute);

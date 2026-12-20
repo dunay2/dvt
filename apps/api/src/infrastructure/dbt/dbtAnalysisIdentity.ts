@@ -15,6 +15,7 @@ export type DbtAnalysisIdentityInput = Readonly<{
   analyzerVersion: string;
   dbtVersion?: string;
   adapterType?: string;
+  analysisFiles?: DbtProjectAnalysis['analysisFiles'];
   resources: readonly DbtProjectAnalysisResource[];
   dependencies: readonly DbtProjectAnalysisDependency[];
   diagnostics: DbtProjectAnalysis['diagnostics'];
@@ -30,6 +31,7 @@ export function deriveDbtAnalysisSha256(input: DbtAnalysisIdentityInput): string
       analyzerVersion: input.analyzerVersion,
       dbtVersion: input.dbtVersion,
       adapterType: input.adapterType,
+      ...(input.analysisFiles ? { analysisFiles: input.analysisFiles } : {}),
       resources: input.resources,
       dependencies: input.dependencies,
       diagnostics: input.diagnostics,

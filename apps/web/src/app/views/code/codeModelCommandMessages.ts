@@ -1,6 +1,16 @@
 /** Owned concern: declare compile and materialization action message translations. */
 export const CODE_MODEL_COMMAND_MESSAGES = {
   en: {
+    compileAnalysis: 'Compile analysis',
+    compiledAnalysis: 'Compiled SQL',
+    analysisHint: 'Compile the saved file without publishing a table.',
+    analysisInputs: 'Dependencies',
+    analysisStale:
+      'The file, project or target changed. Reopen this file to compile the current revision.',
+    analysisUnavailable: 'Check the active dbt profile and connection before retrying.',
+    analysisDenied: 'You need access to the project and its files.',
+    analysisInvalid:
+      'The analysis could not be compiled. Check its references, variables and macros.',
     parameters: 'Run parameters',
     parametersAction: 'Parameters',
     parameterDescription: 'Choose the values to compile and run this model.',
@@ -39,6 +49,16 @@ export const CODE_MODEL_COMMAND_MESSAGES = {
     scope: 'Compiles and materializes the current model and its required model dependencies.',
   },
   es: {
+    compileAnalysis: 'Compilar análisis',
+    compiledAnalysis: 'SQL compilado',
+    analysisHint: 'Compila el archivo guardado sin publicar una tabla.',
+    analysisInputs: 'Dependencias',
+    analysisStale:
+      'Ha cambiado el archivo, el proyecto o el destino. Vuelve a abrir el archivo para compilar la revisión actual.',
+    analysisUnavailable: 'Comprueba el perfil dbt activo y su conexión antes de reintentar.',
+    analysisDenied: 'Necesitas acceso al proyecto y a sus archivos.',
+    analysisInvalid:
+      'No se pudo compilar el análisis. Revisa las referencias, las variables y las macros.',
     parameters: 'Parámetros de ejecución',
     parametersAction: 'Parámetros',
     parameterDescription: 'Elige los valores para compilar y ejecutar el modelo.',

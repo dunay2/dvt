@@ -880,6 +880,41 @@ again before importing. If a lock or installed file differs, review
 the project files in version control. The installer will not overwrite
 either or remove unlisted files.
 
+## Compile a standalone SQL analysis
+
+[The file analysis decision](https://github.com/dunay2/dvt/issues/4313#issuecomment-7890859031)
+adds the `CompileDbtAnalysis` query. An analysis is a SQL file identified
+by the native manifest for the active project. Its name, file path and
+dependencies belong to the file catalog. The execution graph continues
+to contain only resources eligible for the existing planning workflow.
+
+```mermaid
+flowchart LR
+  Files[Saved project files] --> Parse[Native manifest]
+  Parse --> Graph[Existing executable resources]
+  Parse --> Catalog[Analysis files]
+  Catalog --> Code[Open file in Code]
+  Code --> Check[Verify scope, file revision and target]
+  Check --> Analyze[Compile exact manifest selection]
+  Analyze --> Receipt[Compiled SQL and dependencies]
+  Receipt --> Code
+```
+
+Open an analysis in the file editor and choose **Compile analysis**.
+Save local changes first. The query requires scoped graph and file read
+permissions, an accepted file authority and a verified target. The
+server derives the selector from the manifest, verifies the selected
+file bytes and checks the project revision again after compilation.
+A successful process that selected nothing cannot produce a receipt.
+The result shows the compiled SQL, its source file and the referenced
+resources. Changing the file, project, authorization or saved revision
+retires the result.
+
+The query uses the managed dbt analyzer. It never submits a plan,
+materializes the analysis or executes the returned SQL. Native dbt
+compilation evaluates project macros with the configured profile.
+Use reviewed projects and least-privilege profiles.
+
 ## Explicit Non-Goals
 
 - ZIP, Git, and dbt Cloud import adapters.

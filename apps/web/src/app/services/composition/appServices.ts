@@ -36,6 +36,7 @@ import type {
   IWorkspacePluginCatalogQueryPort,
 } from '../../ports/workspace';
 import type { IWorkspaceGraphDraftAuthoringPort } from '../../ports/workspaceGraphDraftAuthoring';
+import type { IDbtAnalysisQueryPort } from '../../ports/dbtAnalysis';
 import type { IDbtProjectGraphQueryPort } from '../../ports/dbtProjectGraph';
 import type { IDbtSelectedModelAnalysisQueryPort } from '../../ports/dbtSelectedModelAnalysis';
 import type { IDbtProjectImportPort } from '../../ports/dbtProjectImport';
@@ -57,6 +58,7 @@ import { createRunsService } from '../runs/runsService';
 import { createSessionContextPort } from '../session/sessionContextPort';
 import { createWorkspaceScopeSelectionPort } from '../session/workspaceScopeSelectionPort';
 import { createApiWorkspaceGraphDraftAuthoringPort } from '../workspace/workspaceGraphDraftAuthoring.api';
+import { createApiDbtAnalysisQueryPort } from '../dbtProject/dbtAnalysis.api';
 import { createApiDbtProjectGraphQueryPort } from '../dbtProject/dbtProjectGraph.api';
 import { createApiDbtSelectedModelAnalysisQueryPort } from '../dbtProject/dbtSelectedModelAnalysis.api';
 import { createApiDbtProjectImportPort } from '../dbtProject/dbtProjectImport.api';
@@ -89,6 +91,7 @@ export interface AppServices {
   readonly graphDbtWorkspaceArtifactPublicationCommand: IGraphDbtWorkspaceArtifactPublicationCommandPort;
   readonly graphDbtModelCompilationQuery: IGraphDbtModelCompilationQueryPort;
   readonly workspaceGraphDraftAuthoringPort: IWorkspaceGraphDraftAuthoringPort;
+  readonly dbtAnalysisQueryPort: IDbtAnalysisQueryPort;
   readonly dbtProjectGraphQueryPort: IDbtProjectGraphQueryPort;
   readonly dbtSelectedModelAnalysisQueryPort: IDbtSelectedModelAnalysisQueryPort;
   readonly dbtProjectImportPort: IDbtProjectImportPort;
@@ -128,6 +131,7 @@ export interface AppServicesOverrides {
   readonly graphDbtWorkspaceArtifactPublicationCommand?: IGraphDbtWorkspaceArtifactPublicationCommandPort;
   readonly graphDbtModelCompilationQuery?: IGraphDbtModelCompilationQueryPort;
   readonly workspaceGraphDraftAuthoringPort?: IWorkspaceGraphDraftAuthoringPort;
+  readonly dbtAnalysisQueryPort?: IDbtAnalysisQueryPort;
   readonly dbtProjectGraphQueryPort?: IDbtProjectGraphQueryPort;
   readonly dbtSelectedModelAnalysisQueryPort?: IDbtSelectedModelAnalysisQueryPort;
   readonly dbtProjectImportPort?: IDbtProjectImportPort;
@@ -171,6 +175,24 @@ function buildCanvasSqlPorts(
     localData:
       overrides.localData ??
       createApiLocalDataPort(overrides.apiClient ?? resolveLocalDataApiClient(apiClient)),
+  };
+}
+
+function buildDbtFilePorts(overrides: AppServicesOverrides, apiClient: ApiClient) {
+  return {
+    dbtAnalysisQueryPort:
+      overrides.dbtAnalysisQueryPort ?? createApiDbtAnalysisQueryPort(apiClient),
+    dbtProjectGraphQueryPort:
+      overrides.dbtProjectGraphQueryPort ?? createApiDbtProjectGraphQueryPort(apiClient),
+    dbtSelectedModelAnalysisQueryPort:
+      overrides.dbtSelectedModelAnalysisQueryPort ??
+      createApiDbtSelectedModelAnalysisQueryPort(apiClient),
+    dbtProjectImportPort:
+      overrides.dbtProjectImportPort ?? createApiDbtProjectImportPort(apiClient),
+    worksheetDbtModelCommand:
+      overrides.worksheetDbtModelCommand ?? createWorksheetDbtModelCommand(apiClient),
+    dbtYamlDescriptionEditPort:
+      overrides.dbtYamlDescriptionEditPort ?? createApiDbtYamlDescriptionEditPort(apiClient),
   };
 }
 
@@ -220,17 +242,7 @@ export function buildAppServices(overrides: AppServicesOverrides = {}): AppServi
     workspaceGraphDraftAuthoringPort:
       overrides.workspaceGraphDraftAuthoringPort ??
       createApiWorkspaceGraphDraftAuthoringPort(apiClient),
-    dbtProjectGraphQueryPort:
-      overrides.dbtProjectGraphQueryPort ?? createApiDbtProjectGraphQueryPort(apiClient),
-    dbtSelectedModelAnalysisQueryPort:
-      overrides.dbtSelectedModelAnalysisQueryPort ??
-      createApiDbtSelectedModelAnalysisQueryPort(apiClient),
-    dbtProjectImportPort:
-      overrides.dbtProjectImportPort ?? createApiDbtProjectImportPort(apiClient),
-    worksheetDbtModelCommand:
-      overrides.worksheetDbtModelCommand ?? createWorksheetDbtModelCommand(apiClient),
-    dbtYamlDescriptionEditPort:
-      overrides.dbtYamlDescriptionEditPort ?? createApiDbtYamlDescriptionEditPort(apiClient),
+    ...buildDbtFilePorts(overrides, apiClient),
     runsService: overrides.runsService ?? createRunsService(apiClient, { sessionContext }),
     plansService: overrides.plansService ?? createPlansService(apiClient),
     costAttributionSummaryPort:

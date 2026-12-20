@@ -14,9 +14,12 @@ import {
   type GenericGraphSourceV1,
 } from '@dvt/contracts';
 
-import type { DbtProjectAnalysisResource } from '../../ports/dbtProjectAnalysis.js';
+import type {
+  DbtNativeAnalysisFile,
+  DbtProjectAnalysisResource,
+} from '../../ports/dbtProjectAnalysis.js';
 
-type Resource = DbtProjectAnalysisResource;
+type Resource = DbtProjectAnalysisResource | DbtNativeAnalysisFile;
 
 function fileKey(resource: Resource, file: string): string {
   // Native dbt filename and package globs can be case-insensitive on the worker OS.
@@ -62,7 +65,12 @@ function literalPart(value: string) {
   return value.length > 0 && !/[\s,*?@+[\]]/u.test(value);
 }
 
-function hasAmbiguousName(resources: readonly Resource[], id: string, name: string): boolean {
+function hasAmbiguousName(
+  resources: readonly Resource[] | undefined,
+  id: string,
+  name: string
+): boolean {
+  if (!resources) return true;
   return resources.some((node) => node.uniqueId !== id && overlapsQualifiedName(node, name));
 }
 
@@ -81,7 +89,7 @@ function selectResource(
   if (!file || fqn?.[0] !== packageName) return undefined;
   if (![file, ...fqn].every(literalPart)) return undefined;
   const qualifiedName = fqn.join('.');
-  const siblings = files.get(fileKey(resource, file))!;
+  const siblings = files.get(fileKey(resource, file));
   if (hasAmbiguousName(siblings, uniqueId, qualifiedName)) return undefined;
   const identity = selectorIdentity(resource, qualifiedName);
   const selector = `package:${packageName},resource_type:${resourceType},file:${file},${identity}`;
@@ -94,6 +102,14 @@ function checkedSelector(type: Resource['resourceType'], target: DbtStepSelector
   if (type === 'unit_test' && !isExactDbtUnitTestSelector(target)) return;
   if (type === 'seed' && !isExactDbtSeedSelector(target)) return;
   return target;
+}
+
+export function exactDbtAnalysisSelector(
+  file: DbtNativeAnalysisFile,
+  peers: readonly DbtNativeAnalysisFile[]
+): string | undefined {
+  if (file.fqn.at(-1) !== file.name || file.fqn.length < 2) return;
+  return selectResource(file, indexDbtFiles(peers))?.selector;
 }
 
 export function compiledDbtStepSelectors(

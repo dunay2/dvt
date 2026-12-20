@@ -3,6 +3,51 @@ import { describe, expect, it } from 'vitest';
 import { projectDbtManifest } from '../../../src/infrastructure/dbt/dbtManifestProjection.js';
 
 describe('projectDbtManifest', () => {
+  it('keeps a native analysis outside the graph and only reads compiled SQL when requested', () => {
+    const file = {
+      resource_type: 'analysis',
+      name: 'review',
+      package_name: 'analytics',
+      unique_id: 'analysis.analytics.review',
+      original_file_path: 'analyses\\review.sql',
+      depends_on: { nodes: ['model.analytics.orders'] },
+      fqn: ['analytics', 'analysis', 'review'],
+      compiled_code: 'select 42',
+      compiled: true,
+    };
+    const manifest = {
+      metadata: { dbt_version: '1.12.8', project_name: 'analytics' },
+      nodes: { [file.unique_id]: file },
+      sources: {},
+    };
+    const parsed = projectDbtManifest(manifest);
+    expect(parsed.resources).toEqual([]);
+    expect(parsed.dependencies).toEqual([]);
+    expect(parsed.diagnostics).toEqual([]);
+    expect(parsed.analysisFiles).toEqual([
+      {
+        uniqueId: file.unique_id,
+        resourceType: 'analysis',
+        packageName: 'analytics',
+        name: 'review',
+        originalFilePath: 'analyses/review.sql',
+        fqn: file.fqn,
+        dependencyUniqueIds: ['model.analytics.orders'],
+      },
+    ]);
+    expect(projectDbtManifest(manifest, 'compile').analysisFiles?.[0]?.compiledSql).toBe(
+      'select 42'
+    );
+    const foreign = {
+      ...file,
+      package_name: 'other',
+      unique_id: 'analysis.other.review',
+      fqn: ['other', 'analysis', 'review'],
+    };
+    const excluded = projectDbtManifest({ ...manifest, nodes: { [foreign.unique_id]: foreign } });
+    expect(excluded.analysisFiles ?? []).toEqual([]);
+  });
+
   it.each([
     ['placed_at', { warn_after: { count: 1, period: 'hour' } }, true],
     ['placed_at', { error_after: { count: 2, period: 'day' } }, true],

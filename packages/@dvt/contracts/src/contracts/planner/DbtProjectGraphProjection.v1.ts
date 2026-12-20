@@ -15,6 +15,7 @@ import {
   SHA256_HEX_STRING_MESSAGE,
   STRICT_ISO_UTC_STRING_MESSAGE,
 } from '../../utils/contractPrimitives.js';
+import { DbtAnalysisCatalogSchema } from '../dbt-project/CompiledDbtAnalysis.v1.js';
 import { RunParameterDefinitionsSchema } from '../dbt-project/RunParameters.v1.js';
 
 import { CanvasAuthoringAuthorityBindingSchema } from './CanvasAuthoringAuthorityBinding.v1.js';
@@ -30,6 +31,7 @@ const IsoUtcStringSchema = NonBlankStringSchema.refine(isIsoUtcString, {
 const NonNegativeIntegerSchema = z.number().int().nonnegative();
 
 export const DBT_PROJECT_GRAPH_PROJECTION_FEATURE = {
+  analysisFiles: 'dbt-analysis-files.v1',
   relationBindings: 'dbt-relation-bindings.v1',
   governedSourceIdentity: 'governed-source-identity.v1',
 } as const;
@@ -221,6 +223,7 @@ export const DbtProjectGraphProjectionSchema = z
     projectRevision: DbtProjectRevisionSchema,
     analysisSha256: Sha256HexStringSchema,
     adapterType: NonBlankStringSchema.optional(),
+    analysisFiles: DbtAnalysisCatalogSchema.optional(),
     nodes: z.array(DbtProjectedNodeSchema),
     edges: z.array(DbtProjectedEdgeSchema),
     diagnostics: z.array(DbtDiagnosticSchema),

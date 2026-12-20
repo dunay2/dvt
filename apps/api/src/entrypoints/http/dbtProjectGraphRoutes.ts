@@ -61,6 +61,9 @@ export function registerDbtProjectGraphRoutes(
           scope: authorized.scope,
           canvasId: parsed.value.canvasId,
           includeGovernedSourceIdentity: parsed.value.projectionFeature !== undefined,
+          ...(parsed.value.projectionFeature === DBT_PROJECT_GRAPH_PROJECTION_FEATURE.analysisFiles
+            ? { includeAnalysisFiles: true }
+            : {}),
         });
         reply
           .code(200)
@@ -97,6 +100,7 @@ function parseDbtProjectGraphQuery(input: DbtProjectGraphQuery): RouteParseResul
     !canvasId ||
     (projectionFeature !== undefined &&
       projectionFeature !== DBT_PROJECT_GRAPH_PROJECTION_FEATURE.governedSourceIdentity &&
+      projectionFeature !== DBT_PROJECT_GRAPH_PROJECTION_FEATURE.analysisFiles &&
       projectionFeature !== DBT_PROJECT_GRAPH_PROJECTION_FEATURE.relationBindings)
   ) {
     return {
@@ -125,12 +129,15 @@ function projectDbtGraphWireResponse(
   projection: DbtProjectGraphProjection,
   projectionFeature: ProjectionFeature | undefined
 ): DbtProjectGraphProjection {
+  if (projectionFeature === DBT_PROJECT_GRAPH_PROJECTION_FEATURE.analysisFiles) return projection;
+  const legacy = { ...projection };
+  delete legacy.analysisFiles;
   if (projectionFeature === DBT_PROJECT_GRAPH_PROJECTION_FEATURE.relationBindings) {
-    return projection;
+    return legacy;
   }
 
   return {
-    ...projection,
+    ...legacy,
     nodes: projection.nodes.map((node) => {
       const legacyNode = { ...node };
       delete legacyNode.modelAlias;

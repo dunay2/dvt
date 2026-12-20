@@ -93,6 +93,7 @@ export function buildDbtAnalysisResult(
         ? {}
         : { dbtVersion: result.projectRevision.dbtVersion }),
       ...(result.adapterType === undefined ? {} : { adapterType: result.adapterType }),
+      ...(result.analysisFiles ? { analysisFiles: result.analysisFiles } : {}),
       resources: result.resources,
       dependencies: result.dependencies,
       diagnostics: result.diagnostics,

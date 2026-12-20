@@ -23,6 +23,7 @@ export const RUNTIME_ROUTE_PATH = {
     '/workspace/graph/canvases/:canvasId/transforms/:transformNodeId/sql-context',
   canvasModelSqlCompilation:
     '/workspace/graph/canvases/:canvasId/transforms/:transformNodeId/sql-compilation',
+  dbtCompileAnalysis: '/workspace/dbt/analysis/compile',
   dbtProjectGraph: '/workspace/dbt/graph',
   worksheetDbtModel: '/workspace/dbt/worksheet-model',
   dbtSelectedModelAnalysis: '/workspace/dbt/analysis/selected-model',

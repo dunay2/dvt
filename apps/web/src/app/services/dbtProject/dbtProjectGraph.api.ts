@@ -41,7 +41,7 @@ function buildDbtProjectGraphEndpoint(binding: DbtProjectFilesAuthorityBinding):
     environmentId,
     canvasId: parsedBinding.canvasId,
     projectRoot: parsedBinding.authority.projectRoot,
-    projectionFeature: DBT_PROJECT_GRAPH_PROJECTION_FEATURE.relationBindings,
+    projectionFeature: DBT_PROJECT_GRAPH_PROJECTION_FEATURE.analysisFiles,
   });
   return `${DBT_PROJECT_GRAPH_ENDPOINT}?${query.toString()}`;
 }
