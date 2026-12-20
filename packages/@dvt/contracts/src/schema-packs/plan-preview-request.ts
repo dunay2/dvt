@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { DbtModelSqlSelectionSchema } from '../contracts/dbt-project/DbtModelPreviewSql.v1.js';
 import { RunParameterOverridesSchema } from '../contracts/dbt-project/RunParameters.v1.js';
 import { ExecutionSelectionSchema } from '../contracts/planner/ExecutionSelection.v1.js';
 import {
@@ -33,6 +34,7 @@ const ExternalGraphPreviewRequestSchema = z
     graphSource: GenericGraphSourceV1Schema,
     provenance: NonDvtPlanPreviewProvenanceSchema.optional(),
     parameterOverrides: RunParameterOverridesSchema.optional(),
+    inspectDbtModel: DbtModelSqlSelectionSchema.optional(),
   })
   .strict()
   .refine(
@@ -41,6 +43,21 @@ const ExternalGraphPreviewRequestSchema = z
     {
       path: ['parameterOverrides'],
       message: 'Run parameter overrides require dbt file authority.',
+    }
+  )
+  .refine(
+    ({ inspectDbtModel, provenance, selection }) => {
+      if (!inspectDbtModel) return true;
+      if (provenance?.kind !== 'dbt-project-files' || provenance.operation) return false;
+      return (
+        selection.mode === 'explicit' &&
+        selection.nodeIds.some((id) => id === inspectDbtModel.uniqueId) &&
+        provenance.selectedUniqueIds.includes(inspectDbtModel.uniqueId)
+      );
+    },
+    {
+      path: ['inspectDbtModel'],
+      message: 'SQL inspection requires an explicitly selected dbt file model.',
     }
   );
 

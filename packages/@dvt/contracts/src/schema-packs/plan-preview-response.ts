@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { DbtModelPreviewSqlSchema } from '../contracts/dbt-project/DbtModelPreviewSql.v1.js';
 import {
   EXECUTABILITY_REJECTION_CODES,
   type ExecutabilityValidationResult,
@@ -55,7 +56,25 @@ const PlanPreviewIdentityPayloadSchema = z.object({
 
 export const PlanPreviewPersistResponseSchema = PlanPreviewIdentityPayloadSchema.extend({
   validation: PlanPreviewValidationSchema,
-}).strict();
+  dbtModelSql: DbtModelPreviewSqlSchema.optional(),
+})
+  .strict()
+  .refine(
+    ({ dbtModelSql, provenance, plan }) => {
+      if (!dbtModelSql) return true;
+      if (provenance?.kind !== 'dbt-project-files' || provenance.operation) return false;
+      return (
+        provenance.selectedUniqueIds.includes(dbtModelSql.uniqueId) &&
+        plan.steps.some(
+          ({ stepId, kind }) => stepId === dbtModelSql.uniqueId && kind === 'DBT_MODEL'
+        )
+      );
+    },
+    {
+      path: ['dbtModelSql'],
+      message: 'The dbt SQL must belong to a selected step in the accepted preview.',
+    }
+  );
 
 const PlanPreviewSelectionRejectedOutcomeSchema = z
   .object({

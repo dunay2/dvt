@@ -13,6 +13,7 @@ export * from './DbtTestFailureSample.v1.js';
 export * from './dbtStepBinding.js';
 export * from './DbtProjectImport.v1.js';
 export * from './CompiledDbtAnalysis.v1.js';
+export * from './DbtModelPreviewSql.v1.js';
 export * from './DbtProjectPackages.v1.js';
 export * from './DbtSelectedModelAnalysis.v1.js';
 export * from './DbtDependencyEdit.v1.js';

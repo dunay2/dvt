@@ -1,17 +1,12 @@
 /** Bind a standalone analysis read to one saved project, file and execution target. */
 import { z } from 'zod';
 
-import { isSha256HexString, SHA256_HEX_STRING_MESSAGE } from '../../utils/contractPrimitives.js';
 import { WorkspaceRelativeProjectRootSchema } from '../planner/CanvasAuthoringAuthorityBinding.v1.js';
 
-const digest = z.string().refine(isSha256HexString, SHA256_HEX_STRING_MESSAGE);
-const literal = z.string().trim().min(1).max(512);
-const dependencies = z.array(literal).refine((ids) => new Set(ids).size === ids.length);
+import { compiledSql, dependencies, digest, literal, sqlPath } from './dbtSqlFields.js';
 const selection = {
   uniqueId: literal.regex(/^analysis\.[^.\s]+\.\S+$/u),
-  originalFilePath: WorkspaceRelativeProjectRootSchema.refine(
-    (path) => path.endsWith('.sql') && !path.includes('\0')
-  ),
+  originalFilePath: sqlPath,
 };
 
 export const DbtAnalysisFileSchema = z
@@ -46,10 +41,7 @@ export const CompiledDbtAnalysisSchema = z
     schemaVersion: z.literal('dbt-compiled-analysis.v1'),
     request: DbtCompileAnalysisRequestSchema,
     dependencyUniqueIds: dependencies,
-    compiledSql: z
-      .string()
-      .max(1024 * 1024)
-      .refine((sql) => sql.trim().length > 0),
+    compiledSql,
   })
   .strict();
 

@@ -4,6 +4,7 @@
  * @consequence A successful parse or missing compiled SQL cannot admit a file plan.
  */
 import type { DbtStepSelector } from '@dvt/contracts';
+import { asSha256HexString } from '@dvt/contracts';
 import { describe, expect, it, vi, type Mock } from 'vitest';
 
 import type {
@@ -50,6 +51,51 @@ function setup(): {
   const analyze = vi.fn<IDbtProjectAnalyzerPort['analyze']>().mockResolvedValue(analysis);
   return { analysis, analyze, gate: new DbtPreviewCompilationGate({ analyze }) };
 }
+
+describe('Authorized SQL readback', () => {
+  const inspectDbtModel = {
+    uniqueId: model.uniqueId,
+    fileSha256: asSha256HexString('a'.repeat(64)),
+  };
+  it('returns the original SQL and immediate dependencies from the single compilation', async () => {
+    const { gate, analyze } = setup();
+    const result = await gate.execute({ ...input, inspectDbtModel });
+    expect(analyze).toHaveBeenCalledOnce();
+    expect(result).toMatchObject({
+      ok: true,
+      dbtModelSql: {
+        ...inspectDbtModel,
+        originalFilePath: model.originalFilePath,
+        compiledSql: 'select 1 as order_id',
+        dependencyUniqueIds: ['source.analytics.raw.orders'],
+      },
+    });
+  });
+  it('keeps native text out of ordinary decisions', async () => {
+    const { gate } = setup();
+    expect(await gate.execute(input)).not.toHaveProperty('dbtModelSql');
+  });
+  it.each([
+    { fileSha256: asSha256HexString('b'.repeat(64)) },
+    { uniqueId: 'model.analytics.other' },
+  ])('rejects a stale or unselected file before returning evidence %#', async (patch) => {
+    const { gate } = setup();
+    expect(
+      await gate.execute({ ...input, inspectDbtModel: { ...inspectDbtModel, ...patch } })
+    ).toMatchObject({ ok: false });
+  });
+  it.each(['duplicate', 'oversize', 'relocated'] as const)('rejects %s output', async (reason) => {
+    const { gate, analyze, analysis } = setup();
+    const [item] = analysis.resources;
+    const alternatives = {
+      duplicate: [item!, item!],
+      oversize: [{ ...item!, compiledSql: 'a'.repeat(1024 * 1024 + 1) }],
+      relocated: [{ ...item!, originalFilePath: 'models/renamed.sql' }],
+    };
+    analyze.mockResolvedValue({ ...analysis, resources: alternatives[reason] });
+    expect(await gate.execute({ ...input, inspectDbtModel })).toMatchObject({ ok: false });
+  });
+});
 
 describe('DbtPreviewCompilationGate', () => {
   const unit = {

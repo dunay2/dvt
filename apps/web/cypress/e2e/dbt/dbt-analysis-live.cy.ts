@@ -1,7 +1,7 @@
 /** Compile saved, independent analyses in Code against the real protected dbt workspace. */
 import { CompiledDbtAnalysisSchema } from '@dvt/contracts';
 
-import { visitObservedDbtProject } from '../../support/dbtFileProjection/observedRun';
+import { openDbtCodeFile } from '../../support/dbtFileProjection/observedRun';
 import { verifyWarehouse } from '../../support/dbtFileProjection/verifyWarehouse';
 import {
   adoptLiveDbtProjectFileAuthority,
@@ -40,22 +40,7 @@ const files = {
 };
 
 function openFile(): void {
-  visitObservedDbtProject(root, canvas, []);
-  cy.get('#app-loading-screen', { timeout: 90_000 }).should('not.exist');
-  cy.get('[data-slot="shell-project-code-command"]', { timeout: 90_000 })
-    .should('be.visible')
-    .should('not.have.attr', 'aria-disabled', 'true')
-    .click();
-  cy.get('[data-slot="canvas-code-workspace-surface"]', { timeout: 90_000 })
-    .should('be.visible')
-    .within(() => {
-      cy.get('[data-slot="code-workspace-file-entry"][data-workspace-path="' + file + '"]', {
-        timeout: 60_000,
-      })
-        .scrollIntoView()
-        .should('be.visible')
-        .click();
-    });
+  openDbtCodeFile(root, canvas, file);
   cy.get('[data-slot="code-compile-analysis"]', { timeout: 90_000 }).should('be.enabled');
   cy.get('[data-slot="code-execute-model"]').should('not.exist');
 }

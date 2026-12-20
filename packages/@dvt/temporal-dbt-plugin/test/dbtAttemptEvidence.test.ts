@@ -29,6 +29,56 @@ const reference = {
   sizeBytes: 500,
 };
 
+it.each([
+  ['FAILED', 'error'],
+  ['COMPLETED', 'info'],
+] as const)(
+  'keeps bounded native events for parameterized attempts, outcome=%s',
+  async (outcome, level) => {
+    const publish = vi.fn(async (_item: DbtStepEvidence) => reference);
+    const vars = '{"include_fee":false,"market":"private-parameter"}';
+    const invocation = vi.fn();
+    const runner = new DbtCliPluginRunner({
+      bundleReader: { read: vi.fn() },
+      materializeProject: async () => ({ projectDir: '/private', cleanup: async () => undefined }),
+      materializeRuntimeProfile: createRuntimeProfileMaterializer(),
+      runCommand: async (_file, args, options) => {
+        invocation(args);
+        options.diagnostics?.write(
+          JSON.stringify({
+            info: {
+              level,
+              ts: '2026-12-20T13:41:54.292930Z',
+              code: 'Q012',
+              name: 'LogModelResult',
+              msg: vars,
+            },
+            data: { sql: 'select sensitive', password: 'credential', vars },
+          }) + '\n'
+        );
+        if (outcome === 'FAILED') throw new Error('private command ' + vars);
+        return { stdout: '', stderr: '' };
+      },
+      diagnostics: { publish, activityAttempt: () => 1 },
+    });
+    const result = await runner.execute({
+      ...INPUT,
+      pluginContext: { ...INPUT.pluginContext, dbtVariablesJson: vars },
+    });
+    const args = invocation.mock.calls[0]?.[0] as readonly string[];
+    expect(args[args.indexOf('--log-level') + 1]).toBe('info');
+    expect(args[args.indexOf('--log-level-file') + 1]).toBe('none');
+    expect(args).toContain('--no-print');
+    expect(args[args.indexOf('--vars') + 1]).toBe(vars);
+    const receipt = publish.mock.calls[0]?.[0];
+    expect(receipt?.outcome).toBe(outcome);
+    expect(receipt?.observations.events).toMatchObject([{ name: 'LogModelResult' }]);
+    expect(JSON.stringify({ receipt, result })).not.toMatch(
+      /include_fee|private|select sensitive|credential|password/iu
+    );
+  }
+);
+
 function makeRunner(
   publish: (evidence: DbtStepEvidence) => Promise<StepArtifactRef>,
   fail = false

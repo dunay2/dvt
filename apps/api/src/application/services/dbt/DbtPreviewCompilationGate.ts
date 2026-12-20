@@ -5,7 +5,12 @@
  * @consequence Parse results, missing SQL and stale compilations cannot enable Run.
  * @version 1.0.0
  */
-import type { DbtProjectGraphProjection, DbtStepSelector } from '@dvt/contracts';
+import type {
+  DbtModelPreviewSql,
+  DbtModelSqlSelection,
+  DbtProjectGraphProjection,
+  DbtStepSelector,
+} from '@dvt/contracts';
 
 import type {
   DbtProjectAnalysis,
@@ -17,6 +22,7 @@ import type { WorkspaceStorageScope } from '../../ports/workspaceFiles.js';
 
 import { compiledDbtStepSelectors } from './dbtCompiledStepSelectors.js';
 import { matchesFreshnessTarget } from './dbtFreshnessTarget.js';
+import { dbtModelPreviewSql } from './dbtModelPreviewSql.js';
 import { confirmedModels, matchesUnitTest } from './dbtUnitTestTargets.js';
 
 type CompilationResource = Pick<
@@ -40,6 +46,7 @@ type CompilationInput = Readonly<{
   adapter: string;
   targetName: string;
   resources: readonly CompilationResource[];
+  inspectDbtModel?: DbtModelSqlSelection;
   unitTargets?: readonly CompilationResource[];
 }> &
   (
@@ -48,7 +55,11 @@ type CompilationInput = Readonly<{
   );
 
 type CompilationResult =
-  | Readonly<{ ok: true; selectors: ReadonlyMap<string, DbtStepSelector> }>
+  | Readonly<{
+      ok: true;
+      dbtModelSql?: DbtModelPreviewSql;
+      selectors: ReadonlyMap<string, DbtStepSelector>;
+    }>
   | Readonly<{ ok: false; reason: string }>;
 
 function matchesCompiledResource(
@@ -80,6 +91,7 @@ export class DbtPreviewCompilationGate {
       const analysis = await this.analyzer.analyze({
         scope: input.scope,
         projectRoot: input.projectRoot,
+        ...(input.inspectDbtModel ? { expectedContentSetSha256: input.contentSetSha256 } : {}),
         operation: {
           kind: 'compile',
           selectors: [...new Set(paths.map((path) => `path:${path}`))].sort(),
@@ -166,9 +178,13 @@ function admitCompilation(
   const reason = checkResources(input, analysis, selected);
   if (reason) return { ok: false, reason };
   const selectors = compiledDbtStepSelectors(analysis.resources, selected);
-  return selectors
-    ? { ok: true, selectors }
-    : { ok: false, reason: 'A compiled dbt resource has no unambiguous execution selector.' };
+  if (!selectors)
+    return { ok: false, reason: 'A compiled dbt resource has no unambiguous execution selector.' };
+  if (!input.inspectDbtModel) return { ok: true, selectors };
+  const dbtModelSql = dbtModelPreviewSql(input.inspectDbtModel, input.resources, analysis);
+  return dbtModelSql
+    ? { ok: true, selectors, dbtModelSql }
+    : { ok: false, reason: 'Native dbt compilation could not confirm the requested model file.' };
 }
 
 function sameSelectedDependencies(

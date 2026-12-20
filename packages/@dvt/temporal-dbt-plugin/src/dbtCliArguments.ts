@@ -15,6 +15,7 @@ type DbtInvocation = Readonly<{
   profilesDir: string;
   targetProfile: string | undefined;
   dbtVariablesJson: string | undefined;
+  captureEvents: boolean;
 }>;
 
 export function buildDbtCliArgs({
@@ -23,6 +24,7 @@ export function buildDbtCliArgs({
   targetProfile,
   profilesDir,
   dbtVariablesJson,
+  captureEvents,
 }: DbtInvocation): readonly string[] {
   const subcommand = resolveDbtCliSubcommand(stepKind);
   return [
@@ -39,7 +41,7 @@ export function buildDbtCliArgs({
       ? []
       : [
           '--log-level',
-          'none',
+          captureEvents ? 'info' : 'none',
           '--log-level-file',
           'none',
           '--no-print',

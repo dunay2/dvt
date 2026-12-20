@@ -8,6 +8,8 @@
  */
 import { isDbtFileOperationStepKind } from '@dvt/contracts';
 import type {
+  DbtModelPreviewSql,
+  DbtModelSqlSelection,
   ExecutionSelection,
   GenericGraphSourceV1,
   PlanPreviewProvenance,
@@ -39,6 +41,7 @@ type PreviewSelectionResolution =
         readonly nodeIds: readonly string[];
         readonly decisionScopeNodeIds: readonly string[];
         readonly requestedRootNodeIds: readonly string[];
+        readonly dbtModelSql?: DbtModelPreviewSql;
         readonly dbtVariablesJson?: string;
       };
     }
@@ -48,12 +51,32 @@ type PreviewSelectionInput = {
   readonly selection: ExecutionSelection;
   readonly graphSource?: GenericGraphSourceV1;
   readonly provenance?: PlanPreviewProvenance;
+  readonly inspectDbtModel?: DbtModelSqlSelection;
   readonly parameterOverrides?: readonly RunParameterOverride[];
 };
 
 type ExternalPreviewSelectionInput = PreviewSelectionInput & {
   readonly graphSource: GenericGraphSourceV1;
 };
+
+function unsupportedFileInputs(
+  input: PreviewSelectionInput
+): PreviewSelectionRejection | undefined {
+  const { provenance } = input;
+  if (provenance?.kind !== 'dbt-project-files' && input.parameterOverrides !== undefined) {
+    return reject(
+      'dbt_project_parameters_invalid',
+      'Run parameters require a file-authoritative dbt selection.'
+    );
+  }
+  if (!input.inspectDbtModel) return;
+  if (provenance?.kind !== 'dbt-project-files' || provenance.operation) {
+    return reject(
+      'dbt_project_selection_provenance_mismatch',
+      'Inspecting SQL requires a dbt file model.'
+    );
+  }
+}
 
 export class ResolveAuthorizedPreviewSelectionService {
   public constructor(
@@ -73,13 +96,8 @@ export class ResolveAuthorizedPreviewSelectionService {
     context: AuthorizedCommandExecutionContext
   ): Promise<PreviewSelectionResolution> {
     const { provenance } = input;
-    const useProjectFiles = provenance?.kind === 'dbt-project-files';
-    if (input.parameterOverrides !== undefined && !useProjectFiles) {
-      return reject(
-        'dbt_project_parameters_invalid',
-        'Run parameters require a file-authoritative dbt selection.'
-      );
-    }
+    const unsupported = unsupportedFileInputs(input);
+    if (unsupported) return unsupported;
     if (provenance?.kind === 'dvt-protected-workspace-graph') {
       return this.resolveProtectedDvt(input.selection, provenance, context);
     }
@@ -94,7 +112,7 @@ export class ResolveAuthorizedPreviewSelectionService {
       ...input,
       graphSource: input.graphSource,
     };
-    if (useProjectFiles) {
+    if (provenance?.kind === 'dbt-project-files') {
       return resolveDbtProjectPreviewSelection(externalInput, provenance, context, this.deps);
     }
 

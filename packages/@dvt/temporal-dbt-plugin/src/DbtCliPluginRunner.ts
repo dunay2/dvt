@@ -174,6 +174,7 @@ export class DbtCliPluginRunner implements DbtPluginRunner {
       targetProfile: input.pluginContext.targetProfile,
       profilesDir: profile.profilesDir,
       dbtVariablesJson: input.pluginContext.dbtVariablesJson,
+      captureEvents: capture !== undefined,
     });
     const commandEnvironment = this.resolveCommandEnvironment(input);
     await this.runCommand(this.dbtBin, args, {
