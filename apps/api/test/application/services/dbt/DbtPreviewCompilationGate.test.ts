@@ -3,6 +3,7 @@
  * @decision Exercise compiler outcomes through the existing analyzer port.
  * @consequence A successful parse or missing compiled SQL cannot admit a file plan.
  */
+import type { DbtStepSelector } from '@dvt/contracts';
 import { describe, expect, it, vi, type Mock } from 'vitest';
 
 import type {
@@ -251,6 +252,10 @@ describe('DbtPreviewCompilationGate', () => {
   });
 });
 
+function singleSelector(uniqueId: string, selector: string): Map<string, DbtStepSelector> {
+  return new Map([[uniqueId, { version: 'v1', uniqueId, selector }]]);
+}
+
 describe('native source freshness admission', () => {
   const source = {
     ...model,
@@ -280,16 +285,10 @@ describe('native source freshness admission', () => {
     analyze.mockResolvedValue({ ...analysis, resources: [compiledSource] });
     expect(await gate.execute(request)).toMatchObject({
       ok: true,
-      selectors: new Map([
-        [
-          source.uniqueId,
-          {
-            version: 'v1',
-            uniqueId: source.uniqueId,
-            selector: 'package:analytics,resource_type:source,file:checks.yml,source:raw.orders',
-          },
-        ],
-      ]),
+      selectors: singleSelector(
+        source.uniqueId,
+        'package:analytics,resource_type:source,file:checks.yml,source:raw.orders'
+      ),
     });
   });
   it.each([
@@ -319,16 +318,10 @@ describe('CSV file admission', () => {
     analyze.mockResolvedValue({ ...analysis, resources: [seed] });
     expect(await gate.execute(request)).toMatchObject({
       ok: true,
-      selectors: new Map([
-        [
-          seed.uniqueId,
-          {
-            version: 'v1',
-            uniqueId: seed.uniqueId,
-            selector: 'package:analytics,resource_type:seed,file:orders.csv,fqn:analytics.orders',
-          },
-        ],
-      ]),
+      selectors: singleSelector(
+        seed.uniqueId,
+        'package:analytics,resource_type:seed,file:orders.csv,fqn:analytics.orders'
+      ),
     });
   });
   it.each(['other/orders.csv', 'seeds/orders.sql', undefined])(
