@@ -3,6 +3,7 @@ export const CODE_MODEL_COMMAND_MESSAGES = {
   en: {
     compileAnalysis: 'Compile analysis',
     compiledAnalysis: 'Compiled SQL',
+    inspectSql: 'View compiled SQL',
     analysisHint: 'Compile the saved file without publishing a table.',
     analysisInputs: 'Dependencies',
     analysisStale:
@@ -51,6 +52,7 @@ export const CODE_MODEL_COMMAND_MESSAGES = {
   es: {
     compileAnalysis: 'Compilar análisis',
     compiledAnalysis: 'SQL compilado',
+    inspectSql: 'Ver SQL compilado',
     analysisHint: 'Compila el archivo guardado sin publicar una tabla.',
     analysisInputs: 'Dependencias',
     analysisStale:

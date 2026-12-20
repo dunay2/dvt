@@ -8,7 +8,13 @@
 import { DVT_REJECTIONS, parsePlanPreviewRejectedOutcome } from '@dvt/contracts';
 import { describe, expect, it, vi, type Mock } from 'vitest';
 
+import { AUTHORIZATION_ACTION } from '../../../src/application/ports/accessDecision.js';
 import { previewPlanRoute } from '../../../src/entrypoints/http/previewPlanRoute.js';
+import {
+  GRAPH_SOURCE,
+  MODEL_ID,
+  PROVENANCE,
+} from '../../application/services/resolveAuthorizedPreviewSelection.fixtures.js';
 
 import {
   PREVIEW_PROFILE_GENERIC,
@@ -62,6 +68,91 @@ async function executePreviewRequest(
 ): Promise<void> {
   await previewPlanRoute(createPreviewRequest(request) as never, reply as never, deps as never);
 }
+
+describe('Inspect a saved dbt model during preview', () => {
+  const inspectDbtModel = { uniqueId: MODEL_ID, fileSha256: 'c'.repeat(64) };
+  const body = buildPreviewBody({
+    inspectDbtModel,
+    provenance: PROVENANCE,
+    graphSource: GRAPH_SOURCE,
+    selection: { mode: 'explicit', nodeIds: [MODEL_ID] },
+  });
+  const command = { id: 'req-compile-dbt', body };
+  const grants = [
+    AUTHORIZATION_ACTION.workspaceGraphDraftView,
+    AUTHORIZATION_ACTION.workspaceFilesView,
+  ];
+  it.each([0, 1])('denies access before compiling if read grant %i is absent', async (i) => {
+    const deps = createPreviewDeps();
+    const authorizeMany = vi
+      .fn()
+      .mockResolvedValue(
+        grants.map((_, n) => (i === n ? { ok: false, reason: 'ACTION_NOT_GRANTED' } : { ok: true }))
+      );
+    Object.assign(deps.authorizer, { authorizeMany });
+    const reply = createReply();
+    await executePreviewRequest(reply, deps, command);
+    expect(reply.statusCode).toBe(403);
+    expect(authorizeMany).toHaveBeenCalledWith(
+      { principalId: 'principal-1' },
+      grants.map((action) =>
+        expect.objectContaining({
+          resource: 'environment',
+          tenantId: { value: 'tenant-1' },
+          projectId: { value: 'project-1' },
+          environmentId: { value: 'env-1' },
+          action,
+        })
+      ),
+      command.id
+    );
+    expect(deps.previewSelectionResolver.execute).not.toHaveBeenCalled();
+    expect(deps.planner.buildPlan).not.toHaveBeenCalled();
+  });
+  it('keeps the compiled SQL out of the stored artifact and the planner', async () => {
+    const plan = {
+      ...buildStoredPlan(),
+      steps: [{ stepId: MODEL_ID, kind: 'DBT_MODEL', dependsOn: [] }],
+    };
+    const buildPlan = vi
+      .fn()
+      .mockResolvedValue({ plan, executionPolicy: {}, canonicalPlanCoreJson: '{}' });
+    const deps = createAcceptedPreviewDeps(buildPlan);
+    Object.assign(deps.authorizer, {
+      authorizeMany: vi.fn().mockResolvedValue([{ ok: true }, { ok: true }]),
+    });
+    const reply = createReply();
+    const dbtModelSql = {
+      ...inspectDbtModel,
+      originalFilePath: 'models/orders.sql',
+      dependencyUniqueIds: [],
+      compiledSql: 'select 42 as authorized_only',
+    };
+    deps.previewSelectionResolver.execute.mockResolvedValue({
+      ok: true,
+      value: {
+        graphSource: GRAPH_SOURCE,
+        nodeIds: [MODEL_ID],
+        requestedRootNodeIds: [MODEL_ID],
+        decisionScopeNodeIds: [MODEL_ID],
+        dbtModelSql,
+      },
+    });
+    await executePreviewRequest(reply, deps, command);
+    expect(deps.previewSelectionResolver.execute).toHaveBeenCalledWith(
+      expect.objectContaining({ inspectDbtModel }),
+      expect.anything()
+    );
+    expect(reply.statusCode).toBe(200);
+    expect(reply.payload).toMatchObject({ dbtModelSql });
+    expect(reply.headers['Cache-Control']).toBe('no-store');
+    expect(buildPlan).toHaveBeenCalledOnce();
+    expect(deps.planStore.storePlanArtifact).toHaveBeenCalledOnce();
+    expect(
+      JSON.stringify([...buildPlan.mock.calls, ...deps.planStore.storePlanArtifact.mock.calls])
+    ).not.toContain('authorized_only');
+  });
+});
 
 describe('previewPlanRoute outcomes', () => {
   it('returns plan and planRef for a generic preview', async () => {

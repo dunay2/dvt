@@ -10,6 +10,7 @@ import { PreviewPlanUseCase } from '../../../src/application/services/PreviewPla
 import type { ResolveAuthorizedPreviewSelectionService } from '../../../src/application/services/resolveAuthorizedPreviewSelection.js';
 
 import {
+  COMPILED_MODEL_SELECTOR,
   MODEL_ID,
   GRAPH_SOURCE,
   PROVENANCE,
@@ -83,6 +84,34 @@ describe('ResolveAuthorizedPreviewSelectionService file admission', () => {
       expect(graphDraftResolver.execute).not.toHaveBeenCalled();
     }
   );
+
+  it('discards the requested SQL when the revision changes during compilation', async () => {
+    const project = buildProjection();
+    const { service, dbtCompilation, projectGraph } = buildService(project);
+    projectGraph.execute
+      .mockResolvedValueOnce(project)
+      .mockResolvedValueOnce({ ...project, analysisSha256: asSha256HexString('2'.repeat(64)) });
+    const inspectDbtModel = { uniqueId: MODEL_ID, fileSha256: asSha256HexString('a'.repeat(64)) };
+    dbtCompilation.execute.mockResolvedValueOnce({
+      ok: true,
+      selectors: new Map([[MODEL_ID, COMPILED_MODEL_SELECTOR]]),
+      dbtModelSql: {
+        ...inspectDbtModel,
+        originalFilePath: 'models/orders.sql',
+        dependencyUniqueIds: [],
+        compiledSql: 'select 42 as authorized_only',
+      },
+    });
+    const result = await service.execute({ ...FILE_INPUT, inspectDbtModel }, buildContext());
+    expect(dbtCompilation.execute).toHaveBeenCalledWith(
+      expect.objectContaining({ inspectDbtModel })
+    );
+    expect(result).toMatchObject({
+      ok: false,
+      rejection: { cause: 'dbt_project_preview_provenance_stale' },
+    });
+    expect(JSON.stringify(result)).not.toContain('authorized_only');
+  });
 
   it('uses the physical source on both sides of compilation', async () => {
     const projection = buildProjection();

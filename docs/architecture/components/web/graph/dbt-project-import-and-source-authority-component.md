@@ -915,6 +915,60 @@ materializes the analysis or executes the returned SQL. Native dbt
 compilation evaluates project macros with the configured profile.
 Use reviewed projects and least-privilege profiles.
 
+## Inspect a model compiled for a preview
+
+[The preview decision](https://github.com/dunay2/dvt/issues/4313#issuecomment-7892251828)
+keeps the existing `PreviewExecutionPlan` command as the owner of the
+model compilation. In Code, **Compile** requests the SQL of the open
+model. An authorized reader can inspect it, close the dialog and reopen
+it for the same accepted preview. `AnalyzeSelectedDbtModel` continues to
+own file references and the separate query for reading a model output.
+
+```mermaid
+flowchart LR
+  Code[Saved file and confirmed values] --> Request[PreviewExecutionPlan]
+  Request --> Auth[Run plus graph and file read grants]
+  Auth --> Gate[Native dbt compilation]
+  Gate --> Verified[Recheck project, target and file identity]
+  Verified --> Persist[Admit the existing execution plan]
+  Persist --> Accepted[Accepted preview]
+  Verified --> SQL[Selected model SQL in memory]
+  SQL --> Accepted
+  Accepted --> Dialog[Code inspection]
+  Persist --> Start[Separate StartRun action]
+```
+
+The optional request names one explicitly selected file model and its
+saved digest. It carries no SQL or selector expression. The server
+binds the native result to the file, the project revision and the same
+typed values used to admit the preview. It returns bounded SQL and
+dependency identities only with the accepted response. Denials, invalid
+plans, other authority modes, ambiguous selections and stale inputs
+produce no SQL. The SQL stays out of graph nodes, the plan, Run inputs
+and the operation log.
+
+Code discards the result when its authority, scope, revision, file,
+grants or confirmed parameters change. A parameterized Run continues to
+obtain a fresh preview on submission. A standalone analysis follows
+the separate read-only action described above.
+
+### Parameterized step diagnostics
+
+[An end-to-end parameterized Run](https://github.com/dunay2/dvt/issues/4313#issuecomment-7892668199)
+identified a silent diagnostic stream. `StartRun` already owns the
+invocation values. The Temporal dbt plugin chooses the log level at the
+point where a private structured capture is available. Without that
+capture a parameterized invocation keeps console output suppressed.
+
+With capture, dbt writes JSON events to the child pipe. The worker
+keeps `--no-print` and disables log files. The classifier accepts only
+bounded event identities, times, codes and levels. It discards messages,
+SQL, parameters and credentials, drains stdout and ignores stderr.
+`ReadDbtStepEvidence` reads the published attempt under its existing
+scope. A parameterized model and its dependencies retain native events on
+success and failure. Empty event collections are never filled with
+synthetic messages.
+
 ## Explicit Non-Goals
 
 - ZIP, Git, and dbt Cloud import adapters.

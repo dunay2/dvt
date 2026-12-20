@@ -1,6 +1,7 @@
 /** Owned concern: derive Code compilation and admission from the selected dbt file's actual execution closure. */
 import {
   mergeRunParameterDefinitions,
+  DbtModelSqlSelectionSchema,
   type DbtProjectGraphProjection,
   type RunParameterOverride,
 } from '@dvt/contracts';
@@ -98,6 +99,7 @@ export function compileCodeFilePlan(args: {
   canPlan: boolean;
   verify: () => Promise<void>;
   overrides: RunParameterOverride[];
+  inspectDbtModel?: Readonly<{ uniqueId: string; fileSha256: string }>;
 }) {
   return executeCanvasPlanAction({
     ...args.model.context,
@@ -109,6 +111,9 @@ export function compileCodeFilePlan(args: {
         await args.verify();
         const result = await args.plansService.previewPlan({
           ...input,
+          ...(args.inspectDbtModel && {
+            inspectDbtModel: DbtModelSqlSelectionSchema.parse(args.inspectDbtModel),
+          }),
           ...(args.overrides.length ? { parameterOverrides: args.overrides } : {}),
         });
         await args.verify();

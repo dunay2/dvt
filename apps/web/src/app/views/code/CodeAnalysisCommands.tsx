@@ -3,7 +3,7 @@ import { FileCode2 } from 'lucide-react';
 import { useRef } from 'react';
 
 import { Button } from '../../components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../../components/ui/dialog';
+import { CodeCompiledSqlDialog } from './CodeCompiledSqlDialog';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
 
 import { resolveCodeModelCommandCopy } from './codeViewCopy';
@@ -35,37 +35,17 @@ export function CodeAnalysisCommands(session: AnalysisSession) {
         </span>
       </div>
       {receipt && (
-        <Dialog
-          open
-          onOpenChange={(open) => {
-            if (!open) dismiss();
-          }}
-        >
-          <DialogContent
-            className={styles.analysisDialog}
-            closeLabel={copy.close}
-            onCloseAutoFocus={(event) => {
-              event.preventDefault();
-              button.current?.focus();
-            }}
-          >
-            <DialogTitle className={styles.title}>
-              {copy.compiledAnalysis} · {session.file.name}
-            </DialogTitle>
-            <DialogDescription className={styles.description}>
-              {receipt.request.originalFilePath} · {receipt.request.targetName} ·{' '}
-              {receipt.request.contentSetSha256.slice(0, 12)}
-            </DialogDescription>
-            {receipt.dependencyUniqueIds.length > 0 && (
-              <div className={styles.status}>
-                {copy.analysisInputs} · {receipt.dependencyUniqueIds.join(', ')}
-              </div>
-            )}
-            <pre data-slot="dbt-compiled-analysis" className={styles.analysisSql} tabIndex={0}>
-              <code>{receipt.compiledSql}</code>
-            </pre>
-          </DialogContent>
-        </Dialog>
+        <CodeCompiledSqlDialog
+          kind="analysis"
+          trigger={button}
+          dismiss={dismiss}
+          fileName={session.file.name}
+          originalFilePath={receipt.request.originalFilePath}
+          targetName={receipt.request.targetName}
+          contentSetSha256={receipt.request.contentSetSha256}
+          dependencyUniqueIds={receipt.dependencyUniqueIds}
+          compiledSql={receipt.compiledSql}
+        />
       )}
     </>
   );

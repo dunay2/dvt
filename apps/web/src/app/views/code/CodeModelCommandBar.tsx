@@ -1,6 +1,6 @@
 /** Owned concern: present compact, accessible model commands using shared visual tokens. */
 import { Hammer, LoaderCircle, Play, SlidersHorizontal } from 'lucide-react';
-import { useId, type Ref } from 'react';
+import { useId, type Ref, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import { Button } from '../../components/ui/button';
@@ -14,6 +14,7 @@ export type CodeModelCommandBarProps = Readonly<{
   synchronized: boolean;
   compiled: boolean;
   parameterized?: boolean;
+  children?: ReactNode;
   compileRef?: Ref<HTMLButtonElement>;
   executeRef?: Ref<HTMLButtonElement>;
   parametersRef?: Ref<HTMLButtonElement>;
@@ -73,6 +74,7 @@ export function CodeModelCommandBar(props: CodeModelCommandBarProps) {
           )}
           {copy.compile}
         </Button>
+        {props.children}
         <Button
           ref={props.executeRef}
           type="button"

@@ -79,6 +79,10 @@ export function useCodeModelExecution({
     phase,
   });
   const parameterized = Boolean(model.parameters?.length);
+  const inspectDbtModel =
+    permissions.canBrowseFiles && modelId.startsWith('model.')
+      ? { uniqueId: modelId, fileSha256: file.contentSha256 }
+      : undefined;
   const canExecute = parameterized
     ? canCompile && runAdmission().allowed
     : synchronized && phase === 'idle' && readiness.status === 'ready';
@@ -97,6 +101,7 @@ export function useCodeModelExecution({
       sessionContext,
       plansService,
       canPlan: canCompile,
+      ...(command === 'compile' && inspectDbtModel && { inspectDbtModel }),
       overrides: values,
       verify,
     });
@@ -207,6 +212,8 @@ export function useCodeModelExecution({
     phase,
     runId,
     compiled: readiness.status === 'ready',
+    canInspectSql: Boolean(inspectDbtModel),
+    modelSql: accepted?.outcome.kind === 'accepted' ? accepted.outcome.dbtModelSql : undefined,
     parameterized,
     unavailable:
       !permissions.canPlan ||

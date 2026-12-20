@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 /** Prove Code materializes only the preview accepted for the parameters confirmed in this dialog. */
+import { asSha256HexString } from '@dvt/contracts';
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { withTestQueryClient } from '../../../testing/reactQueryHarness';
@@ -71,6 +72,70 @@ describe('Code model run parameters', () => {
       (button) => button.textContent === 'Cancel'
     )!;
 
+  const reveal = (): HTMLButtonElement | null =>
+    document.querySelector('[data-slot="code-inspect-model-sql"]');
+  it('inspects SQL for the confirmed parameters without another compile or Run, then invalidates it on change', async () => {
+    useAuthorizationStore.setState((s) => ({
+      userPermissions: { ...s.userPermissions, canBrowseFiles: true },
+    }));
+    const selected = {
+      uniqueId: 'model.demo.ventas',
+      fileSha256: asSha256HexString(h.fixture.file.contentSha256),
+    };
+    h.preview.mockImplementationOnce(async (input) => ({
+      ...acceptedPlan(input),
+      dbtModelSql: {
+        ...selected,
+        originalFilePath: 'models/ventas.sql',
+        dependencyUniqueIds: ['model.demo.clientes'],
+        compiledSql: 'select 42 as total',
+      },
+    }));
+    h.ui = await withTestQueryClient(h.render());
+    expect(reveal()?.disabled).toBe(true);
+    await h.click('compile');
+    await act(async () => {
+      confirm().click();
+    });
+    expect(h.preview.mock.calls[0]?.[0]).toMatchObject({ inspectDbtModel: selected });
+    for (const n of [1, 2]) {
+      await act(async () => {
+        reveal()!.click();
+      });
+      expect(dialog().textContent).toContain('model.demo.clientes');
+      expect(dialog().textContent).toContain('models/ventas.sql');
+      expect(dialog().textContent).toContain('select 42 as total');
+      expect(dialog().textContent).toContain(
+        h.fixture.project.projectRevision.contentSetSha256.slice(0, 12)
+      );
+      await act(async () => {
+        dialog().querySelector<HTMLButtonElement>('button')!.click();
+      });
+      expect(h.preview, n.toString()).toHaveBeenCalledOnce();
+    }
+    await act(async () => {
+      document
+        .querySelector<HTMLButtonElement>('[data-slot="code-configure-model-parameters"]')!
+        .click();
+    });
+    await act(async () => {
+      dialog().querySelector<HTMLButtonElement>('[role="switch"]')!.click();
+    });
+    await act(async () => {
+      confirm().click();
+    });
+    expect(reveal()?.disabled).toBe(true);
+    expect(h.startRun).not.toHaveBeenCalled();
+  });
+  it('does not request model text without file access', async () => {
+    h.ui = await withTestQueryClient(h.render());
+    await h.click('compile');
+    await act(async () => {
+      confirm().click();
+    });
+    expect(h.preview.mock.calls[0]?.[0]).not.toHaveProperty('inspectDbtModel');
+    expect(reveal()).toBeNull();
+  });
   it('shows inherited declarations, effective environment and explicit zero, then executes the accepted reference', async () => {
     // A malformed sibling outside this model's dependency closure cannot block it.
     h.fixture.project.nodes[2]!.runParameterError = 'invalid_declaration';
@@ -94,6 +159,7 @@ describe('Code model run parameters', () => {
     expect(h.preview.mock.calls[0]?.[0]).toMatchObject({
       parameterOverrides: [{ name: 'minimum', enabled: true }],
     });
+    expect(h.preview.mock.calls[0]?.[0]).not.toHaveProperty('inspectDbtModel');
     expect(h.startRun).toHaveBeenCalledOnce();
     const expected = acceptedPlan(h.preview.mock.calls[0]![0]);
     expect(expected.kind === 'accepted' && expected.plan.planRef).toEqual(

@@ -5,6 +5,8 @@
  */
 import { projectDbtFileExecutionGraph } from '@dvt/contracts';
 import type {
+  DbtModelPreviewSql,
+  DbtModelSqlSelection,
   DbtProjectFilesProvenance,
   DbtProjectGraphProjection,
   ExecutionSelection,
@@ -36,6 +38,7 @@ type DbtPreviewSelectionDependencies = Readonly<{
 type DbtPreviewSelectionInput = Readonly<{
   selection: ExecutionSelection;
   graphSource: GenericGraphSourceV1;
+  inspectDbtModel?: DbtModelSqlSelection;
   parameterOverrides?: readonly RunParameterOverride[];
 }>;
 
@@ -47,6 +50,7 @@ type DbtPreviewSelectionResolution =
         readonly nodeIds: readonly string[];
         readonly requestedRootNodeIds: readonly string[];
         readonly decisionScopeNodeIds: readonly string[];
+        readonly dbtModelSql?: DbtModelPreviewSql;
         readonly dbtVariablesJson?: string;
       };
     }>
@@ -212,6 +216,7 @@ export async function resolveDbtProjectPreviewSelection(
     adapter: provenance.executionTarget.adapter,
     targetName: provenance.executionTarget.targetName,
     resources,
+    ...(input.inspectDbtModel && { inspectDbtModel: input.inspectDbtModel }),
     ...unitTestTargets(resources, projection.nodes),
     ...(dbtVariablesJson === undefined
       ? {}
@@ -230,6 +235,7 @@ export async function resolveDbtProjectPreviewSelection(
     ok: true,
     value: {
       graphSource: bindDbtInvocationGraph(admittedGraph, scope, provenance, dbtVariablesJson),
+      ...(compilation.dbtModelSql && { dbtModelSql: compilation.dbtModelSql }),
       ...(dbtVariablesJson === undefined ? {} : { dbtVariablesJson }),
       nodeIds: [...provenance.selectedUniqueIds],
       requestedRootNodeIds: [...input.selection.nodeIds],

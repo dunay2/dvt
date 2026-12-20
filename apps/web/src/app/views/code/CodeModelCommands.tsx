@@ -13,6 +13,7 @@ import { useSessionContext } from '../../services/AppServicesContext';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
 import { useAuthorizationStore } from '../../stores/authorizationStore';
 import { CodeAnalysisCommands } from './CodeAnalysisCommands';
+import { CodeModelSqlButton } from './CodeCompiledSqlDialog';
 import { codeCommandResource } from './codeProjectResource';
 import { CodeModelCommandBar } from './CodeModelCommandBar';
 import { useCodeModelExecution } from './useCodeModelExecution';
@@ -78,6 +79,27 @@ export function CodeModelCommands({
   );
 }
 
+function ModelSqlAction({
+  project,
+  file,
+  execution,
+}: Readonly<{
+  project: DbtProjectGraphProjection;
+  file: FileContent;
+  execution: Pick<ReturnType<typeof useCodeModelExecution>, 'canInspectSql' | 'modelSql'>;
+}>) {
+  if (!execution.canInspectSql || !project.executionTarget) return null;
+  return (
+    <CodeModelSqlButton
+      key={execution.modelSql ? 'ready' : 'pending'}
+      receipt={execution.modelSql}
+      targetName={project.executionTarget.targetName}
+      fileName={file.name}
+      contentSetSha256={project.projectRevision.contentSetSha256}
+    />
+  );
+}
+
 function CodeModelCommandSession(
   props: Readonly<{
     file: FileContent;
@@ -104,7 +126,9 @@ function CodeModelCommandSession(
         language={language}
         modelName={modelName}
         synchronized={props.synchronized}
-      />
+      >
+        <ModelSqlAction project={props.project} file={props.file} execution={execution} />
+      </CodeModelCommandBar>
       {execution.dialog && execution.parameters && (
         <CodeRunParametersDialog
           command={execution.dialog}

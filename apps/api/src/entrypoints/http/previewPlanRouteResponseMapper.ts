@@ -6,8 +6,10 @@
  * @version 1.0.0
  */
 import {
+  matchesDbtModelSql,
   PLAN_PREVIEW_REJECTED_OUTCOME_CONTRACT_VERSION,
   PLAN_PREVIEW_REJECTED_OUTCOME_KIND,
+  type DbtModelPreviewSql,
   type ExecutionPlan,
   type PlanPreviewProvenance,
   type PlanPreviewRejectedOutcome,
@@ -41,12 +43,14 @@ export type PreviewRouteResponse = {
   };
   provenance?: PlanPreviewProvenance;
   planSummary?: PlanPreviewSummary;
+  dbtModelSql?: DbtModelPreviewSql;
 };
 
 export type PreviewPlanRouteResultResponse =
   | {
       readonly kind: 'accepted';
       readonly payload: PreviewRouteResponse;
+      readonly noStore?: boolean;
     }
   | {
       readonly kind: 'rejected';
@@ -69,10 +73,15 @@ export function mapPreviewPlanUseCaseResult(
     };
   }
 
-  return {
-    kind: 'accepted',
-    payload: buildPreviewResponse(result, parsedRequest),
-  };
+  const payload = buildPreviewResponse(result, parsedRequest);
+  const { contractRequest } = parsedRequest;
+  const requested = contractRequest.graphSource && contractRequest.inspectDbtModel;
+  if (!requested) return { kind: 'accepted', payload };
+  const { dbtModelSql } = result;
+  if (!matchesDbtModelSql(requested, dbtModelSql)) {
+    throw new Error('Invalid dbt compilation identity.');
+  }
+  return { kind: 'accepted', payload: { ...payload, dbtModelSql }, noStore: true };
 }
 
 function buildRejectedOutcome(
