@@ -5,10 +5,13 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, expect, it } from 'vitest';
 
+import { DbtTestAssertionFailure, classifyDbtCliFailure } from '../src/dbtCliFailures.js';
 import { runDbtCommand } from '../src/dbtCliProcess.js';
 
 const uniqueId = 'model.analytics.orders';
 const accepted = { unique_id: uniqueId, status: 'success' };
+const testId = 'test.analytics.positive_orders';
+const failed = { unique_id: testId, status: 'fail', failures: 7 };
 let cwd: string;
 
 beforeEach(async () => {
@@ -20,7 +23,8 @@ afterEach(() => rm(cwd, { recursive: true, force: true }));
 
 function runWithResults(
   results?: unknown,
-  expectation: { expectedUniqueId?: string } = { expectedUniqueId: uniqueId }
+  expectation: { expectedUniqueId?: string } = { expectedUniqueId: uniqueId },
+  exitCode = 0
 ): ReturnType<typeof runDbtCommand> {
   const program = `
     const args = process.argv.slice(1);
@@ -28,11 +32,15 @@ function runWithResults(
     if (target && process.env.RESULTS) {
       require('fs').writeFileSync(require('path').join(target, 'run_results.json'), process.env.RESULTS);
     }
+    process.exitCode = Number(process.env.EXIT_CODE);
   `;
   return runDbtCommand(process.execPath, ['-e', program, '--'], {
     cwd,
     ...expectation,
-    env: { RESULTS: results === undefined ? '' : JSON.stringify({ results }) },
+    env: {
+      RESULTS: results === undefined ? '' : JSON.stringify({ results }),
+      EXIT_CODE: String(exitCode),
+    },
   });
 }
 
@@ -58,4 +66,30 @@ it.each([
   ['arbitrary payload', [null]],
 ])('rejects a zero exit with %s', async (_reason, results) => {
   await expect(runWithResults(results)).rejects.toThrow('DBT_STEP_RESULT_UNCONFIRMED');
+});
+
+it('retains the confirmed failure count without retaining the native message', async () => {
+  const result = runWithResults(
+    [{ ...failed, message: 'private dbt payload' }],
+    { expectedUniqueId: testId },
+    1
+  );
+  await expect(result).rejects.toBeInstanceOf(DbtTestAssertionFailure);
+  await expect(result).rejects.toThrow(/^dbt test failure count: 7$/u);
+});
+
+it.each([
+  ['missing fresh artifact', undefined, testId, 1],
+  ['another test', [{ ...failed, unique_id: 'test.analytics.other' }], testId, 1],
+  ['an unexpected sibling', [failed, accepted], testId, 1],
+  ['a dbt execution error', [{ ...failed, status: 'error' }], testId, 1],
+  ['invalid failure count', [{ ...failed, failures: -1 }], testId, 1],
+  ['an unknown selector', [failed], undefined, 1],
+  ['an unhandled exit', [failed], testId, 2],
+])('keeps the original nonzero exit for %s', async (_reason, results, expectedUniqueId, code) => {
+  const result = runWithResults(results, expectedUniqueId ? { expectedUniqueId } : {}, code);
+  await expect(result).rejects.toHaveProperty('code', code);
+  await result.catch((error: unknown) =>
+    expect(classifyDbtCliFailure(error)).toBe('DBT_CLI_EXIT_NON_ZERO')
+  );
 });

@@ -9,6 +9,14 @@
  */
 import type { StepResult } from '@dvt/adapter-temporal';
 
+export class DbtTestAssertionFailure extends Error {
+  static readonly reason = 'DBT_TEST_ASSERTION_FAILED';
+
+  constructor(count: number) {
+    super(`dbt test failure count: ${count}`);
+  }
+}
+
 interface DbtCliProcessError extends Error {
   readonly code?: unknown;
   readonly stdout: string;
@@ -29,6 +37,10 @@ export function buildFailedStepResult(
 }
 
 export function classifyDbtCliFailure(error: unknown): string {
+  if (error instanceof DbtTestAssertionFailure) {
+    return DbtTestAssertionFailure.reason;
+  }
+
   if (isMissingBinaryError(error)) {
     return 'DBT_CLI_NOT_FOUND';
   }
@@ -38,35 +50,38 @@ export function classifyDbtCliFailure(error: unknown): string {
   }
 
   const message = toErrorMessage(error);
-  if (message === 'DBT_STEP_SELECTOR_INVALID' || message === 'DBT_STEP_RESULT_UNCONFIRMED') {
-    return message;
-  }
-  if (message === 'DBT_PROJECT_DIRECTORY_NOT_FOUND') {
-    return message;
-  }
-
-  if (message.startsWith('DBT_CLI_STEP_KIND_UNSUPPORTED:')) {
+  if (message === 'DBT_STEP_RESULT_UNCONFIRMED' || isDbtDiagnosticCode(message)) {
     return message;
   }
 
   return 'DBT_CLI_EXECUTION_FAILED';
 }
 
-export function toDbtCliFailureMessage(failureReason: string): string {
+export function toDbtCliFailureMessage(failureReason: string, error: unknown): string {
+  if (error instanceof DbtTestAssertionFailure) {
+    return error.message;
+  }
+
   if (failureReason === 'DBT_STEP_RESULT_UNCONFIRMED') {
     return 'dbt did not confirm execution of the selected resource.';
   }
   if (failureReason === 'DBT_CLI_NOT_FOUND') {
     return 'DBT CLI executable is unavailable.';
   }
-  if (
-    failureReason === 'DBT_STEP_SELECTOR_INVALID' ||
-    failureReason === 'DBT_PROJECT_DIRECTORY_NOT_FOUND' ||
-    failureReason.startsWith('DBT_CLI_STEP_KIND_UNSUPPORTED:')
-  ) {
+  if (isDbtDiagnosticCode(failureReason)) {
     return failureReason;
   }
   return 'DBT CLI execution failed.';
+}
+
+function isDbtDiagnosticCode(reason: string): boolean {
+  switch (reason) {
+    case 'DBT_STEP_SELECTOR_INVALID':
+    case 'DBT_PROJECT_DIRECTORY_NOT_FOUND':
+      return true;
+    default:
+      return reason.startsWith('DBT_CLI_STEP_KIND_UNSUPPORTED:');
+  }
 }
 
 export function toErrorMessage(error: unknown): string {
