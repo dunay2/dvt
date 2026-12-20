@@ -15,6 +15,7 @@ import { useApplicationLanguageStore } from '../../stores/applicationLanguageSto
 import { resolveCanvasViewCopy } from './canvasCopyCatalog';
 
 import type { CanvasPlanActions } from './canvasDvtSubstraitOutputProjection';
+import { CanvasPostgresExperiment } from './experiment/CanvasPostgresExperiment';
 import { CanvasSqlPlanComparison } from './CanvasSqlPlanComparison';
 
 type SqlPresentation = Pick<TransformSqlProjectionResponse, 'sql' | 'presentation'>;
@@ -95,6 +96,9 @@ export function CanvasSqlPresentationResult({
             copy={copy}
             language={language}
           />
+          {plans.experiments && (
+            <CanvasPostgresExperiment actions={plans.experiments} language={language} />
+          )}
         </div>
       ) : (
         <CanvasSqlTrace presentation={presentation} copy={copy} />

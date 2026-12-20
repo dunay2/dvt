@@ -18,6 +18,7 @@ import {
 } from '../operability/frontendOperabilityRecorder';
 import { readWorkspaceGraphDraftScope } from '../workspace/workspaceGraphDraftHttp';
 
+import { createApiPostgresExperimentPort } from './canvasPostgresExperiment.api';
 import { createApiCanvasPostgresPlanPort, transformSqlPath } from './canvasPostgresPlan.api';
 
 function matchesInspection(
@@ -58,6 +59,7 @@ export function createApiCanvasTransformSqlQueryPort(
 ): ICanvasTransformSqlQueryPort {
   return {
     plans: createApiCanvasPostgresPlanPort(apiClient),
+    experiments: createApiPostgresExperimentPort(apiClient),
     async projectTransformSql(input) {
       try {
         TransformSqlProjectionRequestSchema.parse(input);

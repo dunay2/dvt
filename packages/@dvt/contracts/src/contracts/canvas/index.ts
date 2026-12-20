@@ -8,6 +8,7 @@
 export * from './TransformDataSample.v1.js';
 export * from './PostgresPlanComparison.v1.js';
 export * from './CanvasPostgresPlanEvidence.v1.js';
+export * from './CanvasPostgresExperiment.v1.js';
 export * from './TransformSqlProjection.v1.js';
 export * from './ModelSqlContext.v1.js';
 export * from './ModelSqlCompilation.v1.js';

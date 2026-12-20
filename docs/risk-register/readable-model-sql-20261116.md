@@ -89,3 +89,25 @@ recording is allowed only after an explicit inspection with empty history.
 Rollback retains this additive table for future recovery.
 
 See [recovery evidence](../evidence/ED-20261220-postgres-plan-history.md).
+
+## Bounded measurements, artifact integrity and statistical scope
+
+An instrumented Preview can consume more database resources than its row
+limit suggests. Require explicit measurement and current graph, metadata
+and SQL authorization. Admit only simple physical two-input equality JOINs
+with a direct composable projection. Use the same read-only snapshot for full
+equivalence and both variants, with a 3 s statement timeout and a 30 s
+measurement budget. Stop on mismatch or failure.
+
+Store hashes and typed summaries in application storage. Keep statements
+and semantic documents behind verified scoped artifact reads. A unique
+reservation and a protected journal preserve each measured attempt and
+prevent replay after response loss. A storage outage can leave a partial
+receipt. Avoid automatic restart, which would measure a different snapshot.
+
+Retain paired measurements and use empirical ranges only within supported
+volumes. A small or absent difference in a bounded preview cannot justify
+changing the production model. Observations from another context, engine
+configuration or limit must stay out of the comparison.
+
+See [measured Preview evidence](../evidence/ED-20261220-postgres-preview-experiment.md).

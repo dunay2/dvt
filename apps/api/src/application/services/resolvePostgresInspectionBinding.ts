@@ -32,11 +32,14 @@ export async function resolvePostgresInspectionBinding(
 export async function canReadPostgresInspection(
   authorizer: Pick<AuthorizeCommandScopeService, 'authorize'>,
   scope: WorkspaceGraphDraftScope,
-  context: AuthorizedExecutionContext
+  context: AuthorizedExecutionContext,
+  action:
+    | typeof AUTHORIZATION_ACTION.workspaceSourceImportView
+    | typeof AUTHORIZATION_ACTION.workspaceSqlExecute = AUTHORIZATION_ACTION.workspaceSourceImportView
 ): Promise<boolean> {
   const permission = await authorizer.authorize(
     context.principal,
-    { ...context.scope, action: AUTHORIZATION_ACTION.workspaceSourceImportView },
+    { ...context.scope, action },
     context.requestId
   );
   if (!permission.ok) return false;

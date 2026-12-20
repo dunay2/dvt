@@ -40,32 +40,8 @@ export type BuildProtectedRuntimeStorageDeps = {
 };
 
 export function buildProtectedRuntimeStorage(deps: BuildProtectedRuntimeStorageDeps) {
-  const stateStore = new deps.PostgresStateStoreAdapter({
-    connectionString: deps.databaseUrl,
-    schema: deps.env.DVT_PG_SCHEMA,
-    statementTimeoutMs: deps.env.DVT_PG_STATEMENT_TIMEOUT_MS,
-    queryTimeoutMs: deps.env.DVT_PG_QUERY_TIMEOUT_MS,
-  });
+  const { stateStore, intentStore, planStore } = createPostgresStores(deps);
   const stateStoreRoles = bindStateStoreRoles(stateStore);
-  const intentStore = new deps.PostgresStartRunIntentStore({
-    connectionString: deps.databaseUrl,
-    schema: deps.env.DVT_PG_SCHEMA,
-    statementTimeoutMs: deps.env.DVT_PG_STATEMENT_TIMEOUT_MS,
-    queryTimeoutMs: deps.env.DVT_PG_QUERY_TIMEOUT_MS,
-  });
-  const planStore = new deps.PostgresPlanStore({
-    pool: deps.pool,
-    schema: deps.env.DVT_PG_SCHEMA,
-    statementTimeoutMs: deps.env.DVT_PG_STATEMENT_TIMEOUT_MS,
-    queryTimeoutMs: deps.env.DVT_PG_QUERY_TIMEOUT_MS,
-    toExecutablePlan: (buildResult) => {
-      const plan: ExecutionPlan = buildResult.plan;
-      return {
-        schemaVersion: plan.metadata.schemaVersion,
-        text: JSON.stringify(plan),
-      };
-    },
-  });
   const projector = new deps.SnapshotProjector();
   const stepTypeRegistry = createDefaultStepTypeRegistry();
   const executablePlanResolver = new StoredExecutablePlanResolver({
@@ -121,6 +97,35 @@ export function buildProtectedRuntimeStorage(deps: BuildProtectedRuntimeStorageD
   };
 }
 
+function createPostgresStores(deps: BuildProtectedRuntimeStorageDeps) {
+  const postgres = {
+    schema: deps.env.DVT_PG_SCHEMA,
+    statementTimeoutMs: deps.env.DVT_PG_STATEMENT_TIMEOUT_MS,
+    queryTimeoutMs: deps.env.DVT_PG_QUERY_TIMEOUT_MS,
+  };
+  const stateStore = new deps.PostgresStateStoreAdapter({
+    ...postgres,
+    connectionString: deps.databaseUrl,
+  });
+
+  const intentStore = new deps.PostgresStartRunIntentStore({
+    ...postgres,
+    connectionString: deps.databaseUrl,
+  });
+  const planStore = new deps.PostgresPlanStore({
+    ...postgres,
+    pool: deps.pool,
+    toExecutablePlan: (buildResult) => {
+      const plan: ExecutionPlan = buildResult.plan;
+      return {
+        schemaVersion: plan.metadata.schemaVersion,
+        text: JSON.stringify(plan),
+      };
+    },
+  });
+  return { stateStore, intentStore, planStore };
+}
+
 export type ProtectedRuntimeStorage = ReturnType<typeof buildProtectedRuntimeStorage>;
 
 export function resolveRunExecutionContextArtifactStore(env: Env): DbtProjectBundleArtifactStore {
@@ -152,6 +157,7 @@ function resolveDbtBundleArtifactStore(env: Env) {
 }
 
 export type ContentAddressedArtifactRuntime = {
+  readonly fileReadRoot?: string;
   readonly artifactStore: IContentAddressedArtifactStore;
   readonly locateArtifact: (identity: {
     readonly tenantId: string;
@@ -184,6 +190,7 @@ export function resolveContentAddressedArtifactRuntime(
   );
   return {
     artifactStore: new FileContentAddressedArtifactStore({ rootPath }),
+    fileReadRoot: rootPath,
     locateArtifact: ({ tenantId, sha256 }) =>
       locateFileContentAddressedArtifact({ rootPath, tenantId, sha256 }),
   };

@@ -2,7 +2,7 @@
 title: System Governance Plan-Store Navigation
 status: Review
 owner: Architecture / Docs / Delivery
-last_reviewed: 2026-12-17
+last_reviewed: 2026-12-20
 planning_type: status
 ---
 

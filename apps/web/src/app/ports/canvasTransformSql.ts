@@ -7,12 +7,15 @@ import type {
   TransformSqlProjectionResponse,
 } from '@dvt/contracts';
 
+import type { ICanvasExperimentPort } from './canvasPostgresExperiment';
+
 export interface ICanvasPostgresPlanPort {
   list(subject: CanvasPostgresPlanSubject): Promise<readonly CanvasPostgresPlanEvidence[]>;
   record(request: RecordCanvasPostgresPlanRequest): Promise<CanvasPostgresPlanEvidence>;
 }
 
 export interface ICanvasTransformSqlQueryPort {
+  readonly experiments?: ICanvasExperimentPort;
   readonly plans?: ICanvasPostgresPlanPort;
   projectTransformSql(
     input: TransformSqlProjectionRequest

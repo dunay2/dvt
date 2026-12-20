@@ -12,6 +12,8 @@ import type {
   ICanvasPostgresPlanPort,
 } from '../../ports/canvasTransformSql';
 import { CanvasTransformSqlQueryError } from '../../ports/canvasTransformSql';
+import type { ICanvasExperimentPort } from '../../ports/canvasPostgresExperiment';
+import { bindExperiments, type ExperimentActions } from './experiment/bindExperiments';
 import { readDvtTransformAuthoringAuthority } from './canvasDvtTransformAuthoringAuthority';
 
 export type DvtSubstraitTransformOutputProjectionArgs = Readonly<{
@@ -40,13 +42,15 @@ export async function projectDvtSubstraitTransformOutputToPostgresSql(
 }
 
 export type CanvasPlanActions = Readonly<{
+  experiments?: ExperimentActions | undefined;
   list(): Promise<readonly CanvasPostgresPlanEvidence[]>;
   record(requestId: string): Promise<CanvasPostgresPlanEvidence>;
 }>;
 
 export function bindCanvasPlans(
   port: ICanvasPostgresPlanPort | undefined,
-  projection: TransformSqlProjectionResponse
+  projection: TransformSqlProjectionResponse,
+  experiments?: ICanvasExperimentPort
 ): CanvasPlanActions | undefined {
   if (!port) return undefined;
   const subject = canvasPostgresPlanSubject(projection);
@@ -59,6 +63,9 @@ export function bindCanvasPlans(
     return value;
   }
   return {
+    ...(experiments
+      ? { experiments: bindExperiments(experiments, subject, projection.provenance) }
+      : {}),
     list: async () => (await port.list(subject)).map(verify),
     record: async (requestId) => verify(await port.record({ ...subject, requestId })),
   };

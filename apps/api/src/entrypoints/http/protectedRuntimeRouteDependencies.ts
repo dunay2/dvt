@@ -7,6 +7,7 @@ import { IdempotencyKeyBuilder } from '@dvt/engine/runtime';
 import type { IObservability } from '@dvt/observability';
 
 import { CancelRunUseCase } from '../../application/services/cancelRunUseCase.js';
+import { CanvasPostgresExperimentService } from '../../application/services/canvasPostgresExperiment.js';
 import { CanvasPostgresPlanEvidenceService } from '../../application/services/canvasPostgresPlanEvidence.js';
 import { CompileCanvasModelSqlQuery } from '../../application/services/compileCanvasModelSqlQuery.js';
 import { CompilePlanUseCase } from '../../application/services/CompilePlanUseCase.js';
@@ -38,6 +39,8 @@ import { SignalRunUseCase } from '../../application/services/signalRunUseCase.js
 import { StoredPlanRunExecutionContextRequirementResolver } from '../../application/services/StoredPlanRunExecutionContextRequirementResolver.js';
 import { ValidatePostgresTransformSqlUseCase } from '../../application/services/validatePostgresTransformSqlUseCase.js';
 import { WarehouseConnectionSourceObjectReader } from '../../application/services/WarehouseConnectionSourceObjectReader.js';
+import { PostgresExperimentProbe } from '../../infrastructure/postgres/experiment/PostgresExperimentProbe.js';
+import { PreviewArtifactRepository } from '../../infrastructure/postgres/experiment/PreviewArtifactRepository.js';
 import { PostgresCanvasTransformDataSampleProbe } from '../../infrastructure/postgres/PostgresCanvasTransformDataSampleProbe.js';
 import { RunEventCancellationReceiptStore } from '../../infrastructure/runControl/RunEventCancellationReceiptStore.js';
 import { ObservabilityRunStatusStalenessTelemetry } from '../../infrastructure/telemetry/ObservabilityRunStatusStalenessTelemetry.js';
@@ -229,14 +232,27 @@ function buildCanvasQueries(protectedModule: ProtectedRuntimeModule, warehouse: 
     }),
     validator: validatePostgresTransformSqlUseCase,
   });
-  const shared = { projection: canvasTransformProjection, presentation };
+  const shared = {
+    projection: canvasTransformProjection,
+    presentation,
+    catalog: protectedModule.warehouseConnectionCatalog,
+  };
   const projectCanvasTransformSqlQuery = new ProjectCanvasTransformSqlQuery(shared);
   const canvasPostgresPlanEvidence = new CanvasPostgresPlanEvidenceService({
     ...shared,
-    catalog: protectedModule.warehouseConnectionCatalog,
     validator: validatePostgresTransformSqlUseCase,
     store: protectedModule.canvasPostgresPlans,
   });
+  const cas = protectedModule.contentAddressedArtifactRuntime;
+  const canvasPostgresExperiments =
+    cas &&
+    new CanvasPostgresExperimentService({
+      ...shared,
+      authorizer: protectedModule.authorizer,
+      store: protectedModule.canvasPostgresExperiments,
+      artifacts: new PreviewArtifactRepository(cas),
+      probe: new PostgresExperimentProbe(protectedModule.postgresCredentialResolver),
+    });
   const model = buildCanvasModelQueries(protectedModule, warehouse, canvasTransformProjection);
   const { modelSqlCompilation } = model;
   const previewCanvasTransformRowsUseCase = new PreviewCanvasTransformRowsUseCase({
@@ -255,6 +271,7 @@ function buildCanvasQueries(protectedModule: ProtectedRuntimeModule, warehouse: 
       previewCanvasTransformRowsUseCase,
       projectCanvasTransformSqlQuery,
       canvasPostgresPlanEvidence,
+      canvasPostgresExperiments,
     },
   };
 }

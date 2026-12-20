@@ -220,6 +220,11 @@ export {
   type SubstraitPostgresAstProjection,
 } from './relationalSql/project.js';
 export { projectSubstraitProducerGraph } from './relationalSql/producerGraph.js';
+export {
+  postgresJoinVariant,
+  type PostgresJoinKey,
+  type PostgresJoinVariant,
+} from './postgresJoinVariant.js';
 export { inspectPostgresFieldType } from './postgresFieldPresentation.js';
 
 export {
