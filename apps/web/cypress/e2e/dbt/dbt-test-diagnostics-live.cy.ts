@@ -65,6 +65,34 @@ function expectFailedTestInRuns(): void {
   cy.contains('DBT_TEST_ASSERTION_FAILED').should('be.visible');
 }
 
+function inspectFailedModel(runPath: string): void {
+  cy.get(`a[href="${runPath}?tab=models"]`)
+    .should('be.visible')
+    .and('have.attr', 'aria-label', 'Open model for run ' + runPath.slice('/runs/'.length));
+  cy.get(`a[href="${runPath}?tab=models"]`).click();
+  cy.location('pathname', { timeout: 30_000 }).should('equal', '/canvas');
+  cy.location('search').should((search) => {
+    const params = new URLSearchParams(search);
+    expect(params.get('model')).to.equal(MODEL_ID);
+    expect(params.get('projectRoot')).to.equal(PROJECT_ROOT);
+    expect(params.get('canvasId')).to.equal(CANVAS_ID);
+    expect(params.get('fromRun')).to.equal(runPath.slice('/runs/'.length));
+  });
+  cy.get('[data-slot="workspace-file-code-editor"]', { timeout: 45_000 })
+    .should('be.visible')
+    .and('have.attr', 'data-file-path', MODEL_PATH);
+  cy.get('[data-slot="model-origin-result"]')
+    .should('be.visible')
+    .and('have.attr', 'href', runPath + '?tab=diagnostics');
+  cy.get('[data-slot="model-origin-result"]').click();
+  cy.location('pathname').should('equal', runPath);
+  cy.location('search').should('equal', '?tab=diagnostics');
+  cy.contains('[data-slot="run-event-timeline-table"] tr', FAILURE_MESSAGE).should(
+    'contain.text',
+    TEST_ID
+  );
+}
+
 describe('dbt data test diagnostics live vertical', () => {
   before(function () {
     if (!hasLiveProtectedRuntimeEnv()) {
@@ -82,6 +110,7 @@ describe('dbt data test diagnostics live vertical', () => {
       expectFailedTestInRuns();
       cy.reload();
       expectFailedTestInRuns();
+      inspectFailedModel(failedRunPath);
       replaceLiveWorkspaceFile(MODEL_PATH, 'select 1 as order_id, 10 as amount');
       runSelectedTest().then((passingRunPath) => {
         expect(passingRunPath).not.to.equal(failedRunPath);

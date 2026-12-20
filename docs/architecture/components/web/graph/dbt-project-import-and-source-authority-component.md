@@ -641,6 +641,13 @@ even when the models declare no public run parameters. StartRun verifies
 the recorded binding before resolving the bundle. A revision without parameter
 values uses dbt's native defaults, and existing plans remain readable.
 
+The Model link in Runs resolves the recorded selection against the active
+workspace and opens the current file in the dbt inspector. The inspector
+offers a return to the original diagnostics after a failure or to the result
+after a successful run. This link requires permission to view the run and a
+match between the visible model, the stored binding and the route. Editing
+the current file never changes the historical diagnostic.
+
 ## Explicit Non-Goals
 
 - ZIP, Git, and dbt Cloud import adapters.

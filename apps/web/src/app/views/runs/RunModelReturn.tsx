@@ -1,4 +1,4 @@
-/** Link back to the admitted run. This does not mark the current model as executed. */
+/** Link back to the result or diagnostics of the recorded run. */
 import { useContext } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router';
@@ -25,10 +25,11 @@ export function RunModelReturn({ params }: Readonly<{ params: URLSearchParams }>
   const time = Number.isFinite(started)
     ? new Intl.DateTimeFormat(language, { timeStyle: 'medium' }).format(started)
     : snapshot.runId;
+  const label = snapshot.status === 'failed' ? copy.returnToDiagnostics : copy.returnToResult;
   return createPortal(
     <Button variant="ghost" size="sm" asChild>
       <Link state={state} to={href} title={snapshot.runId} data-slot="model-origin-result">
-        {copy.returnToResult} · {time}
+        {label} · {time}
       </Link>
     </Button>,
     header
