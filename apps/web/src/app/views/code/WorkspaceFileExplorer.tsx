@@ -11,6 +11,7 @@ import type { WorkspaceFileEntry } from '../../ports/workspace';
 import type { WorkspaceScope } from '../../ports/sessionContext';
 import { useSessionContext } from '../../services/AppServicesContext';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
+import { resolveFileCreationFolder } from './workspaceFileCreationModel';
 import FileTreePanel from './FileTreePanel';
 import { resolveCodeFileCreationCopy } from './codeViewCopy';
 import { useWorkspaceFileCreation } from './useWorkspaceFileCreation';
@@ -44,11 +45,6 @@ export function WorkspaceFileExplorer(props: Props) {
   return <FileExplorerSession key={lifetime.identity} {...props} scope={scope} />;
 }
 
-function relativeFolder(root: string, path: string) {
-  const relative = root === '.' ? path : path.slice(root.length + 1);
-  return relative ? relative.replace(/\/$/, '') + '/' : '';
-}
-
 function useExplorerSelection({ rootPath, onOpenFile }: Props) {
   const active = useContext(ProjectFiles)?.active;
   const [directory, setDirectory] = useState<{ path: string; active?: string }>();
@@ -62,7 +58,7 @@ function useExplorerSelection({ rootPath, onOpenFile }: Props) {
     onOpenFile(path);
   }
   return {
-    folder: relativeFolder(rootPath, currentDirectory ?? parent),
+    folder: resolveFileCreationFolder(rootPath, currentDirectory ?? parent),
     selectedPath: currentDirectory ?? selectedPath,
     chooseFolder: (path: string) => setDirectory({ path, active }),
     openFile,
