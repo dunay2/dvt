@@ -40,6 +40,7 @@ profile: dvt_live_proof
 
 function runSelectedTest(): Cypress.Chainable<string> {
   visitObservedDbtProject(PROJECT_ROOT, CANVAS_ID, []);
+  cy.get(`.react-flow__node[data-id="${TEST_ID}"]`, { timeout: 90_000 }).should('exist');
   selectCanvasClosure([TEST_ID]);
   clickPreviewExecutionPlan();
   cy.get('[data-testid="plan-preview-modal"]', { timeout: 90_000 })
