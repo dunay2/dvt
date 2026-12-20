@@ -1,8 +1,8 @@
 /**
- * Owned concern: bound and validate a transient PostgreSQL planner observation.
+ * Owned concern: validate bounded PostgreSQL operator estimates without raw plan details.
  * @baseline ADR-0064: Substrait remains the semantic authority.
  * @decision Return only typed estimates and fingerprints for a pair of authorized SQL projections.
- * @consequence Raw plans, literals, relation names and executable options never enter the read model.
+ * @consequence Only public source labels and typed estimates can accompany the scoped fingerprints.
  * @version 1.0.0
  */
 import { z } from 'zod';
@@ -13,6 +13,7 @@ import { ConnectionRefSchema } from '../source-import/ConnectedSourceRef.v1.js';
 
 export const POSTGRES_PLAN_OPERATOR_LIMIT = 128;
 const digest = z.string().refine(isSha256HexString);
+export const PostgresPlanSourceSchema = z.string().regex(/^[A-Za-z_][A-Za-z0-9_$]{0,62}$/);
 const operator = z
   .object({
     kind: z.enum([
@@ -56,6 +57,7 @@ const operator = z
       'SetOp',
       'Limit',
     ]),
+    source: PostgresPlanSourceSchema.optional(),
     depth: z.number().int().nonnegative().lt(POSTGRES_PLAN_OPERATOR_LIMIT),
     estimatedRows: z.number().int().nonnegative(),
     totalCost: z.number().nonnegative(),
@@ -91,6 +93,9 @@ export const PostgresPlanObservationSchema = z
     readable: plan,
   })
   .strict();
+
+export const PostgresTargetPlanSchema = PostgresPlanObservationSchema.partial({ readable: true });
+export type PostgresTargetPlan = z.infer<typeof PostgresTargetPlanSchema>;
 
 export const PostgresPlanComparisonSchema = PostgresPlanObservationSchema.extend({
   scope: WorkspaceGraphDraftScopeSchema,

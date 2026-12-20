@@ -61,7 +61,7 @@ export class WorkspacePostgresTransformSqlValidator implements IPostgresTransfor
       await client.connect();
       connected = true;
       await client.query(
-        input.comparisonSql === undefined
+        !observing(input)
           ? 'begin transaction read only'
           : 'begin transaction isolation level repeatable read read only'
       );
@@ -79,12 +79,16 @@ export class WorkspacePostgresTransformSqlValidator implements IPostgresTransfor
   }
 }
 
+function observing(input: PostgresValidationRequest): boolean {
+  return input.plan !== undefined || input.comparisonSql !== undefined;
+}
+
 function planningFailure(
   error: unknown,
   input: PostgresValidationRequest,
   connected: boolean
 ): PostgresTransformSqlValidationResult {
-  if (!connected || input.comparisonSql !== undefined) return unavailable();
+  if (!connected || observing(input)) return unavailable();
   return isConnectionFailure(error) ? unavailable() : invalidPostgresSql(error, input.sql);
 }
 
@@ -92,10 +96,10 @@ async function explain(
   client: PostgresValidationClient,
   input: PostgresValidationRequest
 ): Promise<PostgresTransformSqlValidationResult> {
-  if (input.comparisonSql !== undefined)
+  if (observing(input))
     return {
       status: 'valid',
-      observation: await observePostgresPlans(client, input.sql, input.comparisonSql),
+      observation: await observePostgresPlans(client, input),
     };
   await client.query(`${POSTGRES_EXPLAIN_PREFIX}${input.sql}`);
   return { status: 'valid' };

@@ -66,6 +66,8 @@ export const HTTP_ERROR_REASON = Object.freeze({
   transformDataSampleInvalidText: 'transform_data_sample_invalid_text_representation',
   transformDataSampleOutsideOutputPlan: 'transform_data_sample_relation_outside_output_plan',
   transformDataSampleStale: 'transform_data_sample_stale',
+  postgresPlanUnavailable: 'postgres_plan_unavailable',
+  postgresPlanHistoryUnavailable: 'postgres_plan_history_unavailable',
   transformSqlProjectionStale: 'transform_sql_projection_stale',
   transformSqlProjectionFailed: 'transform_sql_projection_failed',
   transformSqlProjectionAccessDenied: 'transform_sql_projection_access_denied',

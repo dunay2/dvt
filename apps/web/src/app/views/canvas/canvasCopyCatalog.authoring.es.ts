@@ -165,6 +165,11 @@ export const canvasViewAuthoringCopyEs = {
   inspectorSqlRewrittenMessage: 'Pasos de simplificación: {count}.',
   inspectorSqlRetainedMessage:
     'Se conserva la SQL original. Este candidato no se ha podido simplificar con seguridad.',
+  inspectorPlanSingle: 'Plan PostgreSQL',
+  inspectorPlanRefresh: 'Actualizar',
+  inspectorPlanHistory: 'Estimaciones guardadas',
+  inspectorPlanRetry: 'Reintentar',
+  inspectorPlanRevision: 'Revisión',
   inspectorPlanCompare: 'Comparar planes',
   inspectorPlanLoading: 'Consultando estimaciones de PostgreSQL…',
   inspectorPlanUnavailable:

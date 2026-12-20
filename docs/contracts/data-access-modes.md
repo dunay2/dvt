@@ -216,8 +216,39 @@ It includes the server version, observation time, cost settings, SQL and plan
 digests and at most 128 ordered operators per plan. Only known operator names,
 depths and estimated costs and rows leave the adapter. Exclude plan text,
 filters, literals and relation names. Discard a stale pair before display.
-Estimates cannot establish equivalent results or elapsed time. The observation
-is transient. Historical retrieval remains tracked by [#3116](https://github.com/dunay2/dvt/issues/3116).
+Estimates cannot establish equivalent results or elapsed time. GET compare
+remains transient for compatibility.
+
+#### Target plan receipts
+
+[GH-3116](https://github.com/dunay2/dvt/issues/3116#issuecomment-7886389138)
+governs the Canvas model inspection boundary. Its application ports
+`RecordCanvasPostgresPlan` (command) and `ListCanvasPostgresPlans` (query)
+share the protected Transform resolution and the `CanvasPostgresPlanEvidence`
+read model. POST and GET on the existing Transform SQL path plus `/plans`
+require workspace graph and source metadata access in the same tenant, project
+and environment. The producer resolver also requires file access for dbt.
+The SQL projection and data sample queries retain their own responsibilities.
+
+The caller supplies the target, expected draft and semantic identity, optional
+relation and fingerprints for the displayed provenance and SQL. The command
+also requires a UUID request key. It derives the original and any requested
+simplification server-side. Inspecting the original alone remains available
+when the simplifier retains the complete candidate. The same SELECT-only
+policy, timeout and native read-only observation apply in both cases.
+Only a complete, validated observation is admitted. No rows are executed.
+
+The application PostgreSQL repository appends an immutable receipt, keyed
+by scope and request. The binding covers the exact projection, source
+provenance and current connection binding. Replaying a request for the same
+subject returns its recorded facts. Reuse for another target is rejected.
+GET returns recent receipts newest first for that binding without repeating
+EXPLAIN. A changed revision, changed authority, missing permission or storage
+failure must not disclose a previous receipt. Missing history and unavailable
+history are distinct. Receipt fields include fingerprints, version, settings,
+timestamp and allowed operator estimates. Exclude raw statements, parameters,
+credentials, provider messages and rows. The inspector separates PostgreSQL
+estimates from data samples and the DVT execution plan.
 
 When refreshing producer references removes every previously published field of
 a result, PostgreSQL projection must stop before generating SQL. Keep the saved

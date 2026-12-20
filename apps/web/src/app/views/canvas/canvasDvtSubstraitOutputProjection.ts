@@ -4,9 +4,13 @@ import {
   TransformSqlProjectionRequestSchema,
   type TransformSqlProjectionResponse,
   type TransformSqlProjectionRequest,
-  type PostgresPlanComparison,
+  canvasPostgresPlanSubject,
+  type CanvasPostgresPlanEvidence,
 } from '@dvt/contracts';
-import type { CanvasTransformSqlQueryBinding } from '../../ports/canvasTransformSql';
+import type {
+  CanvasTransformSqlQueryBinding,
+  ICanvasPostgresPlanPort,
+} from '../../ports/canvasTransformSql';
 import { CanvasTransformSqlQueryError } from '../../ports/canvasTransformSql';
 import { readDvtTransformAuthoringAuthority } from './canvasDvtTransformAuthoringAuthority';
 
@@ -35,30 +39,27 @@ export async function projectDvtSubstraitTransformOutputToPostgresSql(
   return binding.query.projectTransformSql(request);
 }
 
-export async function compareCanvasProjectionPlans(
-  args: DvtSubstraitTransformOutputProjectionArgs,
-  displayed: TransformSqlProjectionResponse
-): Promise<PostgresPlanComparison> {
-  const updated = await projectDvtSubstraitTransformOutputToPostgresSql({
-    ...args,
-    presentation: 'compare',
-  });
-  const readable = updated.presentation;
-  if (readable?.status !== 'rewritten' || !readable.comparison)
-    throw new CanvasTransformSqlQueryError();
-  if (!sameProjection(updated, displayed)) throw new CanvasTransformSqlQueryError();
-  return readable.comparison;
-}
+export type CanvasPlanActions = Readonly<{
+  list(): Promise<readonly CanvasPostgresPlanEvidence[]>;
+  record(requestId: string): Promise<CanvasPostgresPlanEvidence>;
+}>;
 
-function sameProjection(
-  a: TransformSqlProjectionResponse,
-  b: TransformSqlProjectionResponse
-): boolean {
-  if (a.presentation?.status !== 'rewritten' || b.presentation?.status !== 'rewritten')
-    return false;
-  if (a.presentation.sql !== b.presentation.sql || a.sql !== b.sql) return false;
-  return (
-    a.draftRevision === b.draftRevision &&
-    JSON.stringify(a.provenance) === JSON.stringify(b.provenance)
-  );
+export function bindCanvasPlans(
+  port: ICanvasPostgresPlanPort | undefined,
+  projection: TransformSqlProjectionResponse
+): CanvasPlanActions | undefined {
+  if (!port) return undefined;
+  const subject = canvasPostgresPlanSubject(projection);
+  const expected =
+    projection.provenance.literalModel?.connectionRef ??
+    projection.provenance.sourceRefs[0]?.connectionRef;
+  function verify(value: CanvasPostgresPlanEvidence) {
+    if (expected && value.connectionRef.connectionId !== expected.connectionId)
+      throw new CanvasTransformSqlQueryError();
+    return value;
+  }
+  return {
+    list: async () => (await port.list(subject)).map(verify),
+    record: async (requestId) => verify(await port.record({ ...subject, requestId })),
+  };
 }

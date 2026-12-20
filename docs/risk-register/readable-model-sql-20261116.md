@@ -72,3 +72,20 @@ during simplification could also change the published column type.
   requires no data migration.
 
 See [comparison evidence](../evidence/ED-20261220-postgres-plan-comparison.md).
+
+## Historical observations for a changed target
+
+A stored estimate might outlive the permission or binding that admitted it.
+Recover receipts only after current graph, producer and metadata authorization.
+Bind the exact SQL, revision, scope, connection and private credential reference
+through a digest. Validate the stored content hash before rendering. Exclude
+provider expressions, rows and SQL text. Use a unique scoped request key so a
+lost response cannot produce duplicate history. Reject a key used for a
+different target. Display the observation time and allow explicit refresh.
+
+The history query reads at most 20 observations for the active binding.
+Failure to read the application table must surface as unavailable. Automatic
+recording is allowed only after an explicit inspection with empty history.
+Rollback retains this additive table for future recovery.
+
+See [recovery evidence](../evidence/ED-20261220-postgres-plan-history.md).

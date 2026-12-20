@@ -18,6 +18,8 @@ import {
 } from '../operability/frontendOperabilityRecorder';
 import { readWorkspaceGraphDraftScope } from '../workspace/workspaceGraphDraftHttp';
 
+import { createApiCanvasPostgresPlanPort, transformSqlPath } from './canvasPostgresPlan.api';
+
 function matchesInspection(
   input: TransformSqlProjectionRequest,
   result: TransformSqlProjectionResponse,
@@ -55,6 +57,7 @@ export function createApiCanvasTransformSqlQueryPort(
   frontendOperabilitySink: FrontendOperabilitySink
 ): ICanvasTransformSqlQueryPort {
   return {
+    plans: createApiCanvasPostgresPlanPort(apiClient),
     async projectTransformSql(input) {
       try {
         TransformSqlProjectionRequestSchema.parse(input);
@@ -65,7 +68,7 @@ export function createApiCanvasTransformSqlQueryPort(
           ...(input.relationId === undefined ? {} : { relationId: input.relationId }),
           ...(input.presentation === undefined ? {} : { presentation: input.presentation }),
         });
-        const endpoint = `/workspace/graph/canvases/${encodeURIComponent(input.canvasId)}/transforms/${encodeURIComponent(input.transformNodeId)}/sql?${params}`;
+        const endpoint = `${transformSqlPath(input)}?${params}`;
         const response = await apiClient.getJson(endpoint);
         const parsed = TransformSqlProjectionResponseSchema.safeParse(response);
         if (!parsed.success || !matchesInspection(input, parsed.data, scope)) {

@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { TransformSqlProjectionResponse } from '@dvt/contracts';
 import {
-  compareCanvasProjectionPlans,
+  bindCanvasPlans,
   projectDvtSubstraitTransformOutputToPostgresSql,
   type DvtSubstraitTransformOutputProjectionArgs,
 } from './canvasDvtSubstraitOutputProjection';
@@ -17,7 +17,7 @@ type DerivedSqlState =
   | Readonly<{
       status: 'ready';
       result: TransformSqlProjectionResponse;
-      compare: () => ReturnType<typeof compareCanvasProjectionPlans>;
+      plans: ReturnType<typeof bindCanvasPlans>;
       input: DvtSubstraitTransformOutputProjectionArgs;
     }>;
 
@@ -62,7 +62,7 @@ export function useCanvasTransformSqlOutput({
             status: 'ready',
             result,
             input,
-            compare: () => compareCanvasProjectionPlans(input, result),
+            plans: bindCanvasPlans(input.codeProjection?.query.plans, result),
           });
       },
       () => {

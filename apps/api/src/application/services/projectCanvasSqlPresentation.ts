@@ -7,6 +7,7 @@ import { PostgresPlanComparisonSchema } from '@dvt/contracts';
 import type {
   ConnectionRef,
   TransformSqlPresentation,
+  PostgresTargetPlan,
   WorkspaceGraphDraftScope,
 } from '@dvt/contracts';
 import {
@@ -17,17 +18,18 @@ import {
   type PostgresSqlSimplificationResult,
 } from '@dvt/postgres-projection';
 
-import { AUTHORIZATION_ACTION } from '../ports/accessDecision.js';
 import type { AuthorizedExecutionContext } from '../ports/authContract.js';
 import type { IPostgresSqlPresentationEvidenceReader } from '../ports/postgresSqlPresentationEvidence.js';
-import {
-  WarehouseConnectionNotFoundError,
-  type IWarehouseConnectionCatalog,
-} from '../ports/warehouseSourceImport.js';
+import type { IWarehouseConnectionCatalog } from '../ports/warehouseSourceImport.js';
 
 import { admitPostgresSqlPresentationViews } from './admitPostgresSqlPresentationViews.js';
 import type { AuthorizeCommandScopeService } from './authorizeCommandScopeService.js';
 import { collectPostgresSqlPresentationRelations } from './collectPostgresSqlPresentationRelations.js';
+import {
+  canReadPostgresInspection,
+  resolvePostgresInspectionBinding,
+  type PostgresInspectionBinding,
+} from './resolvePostgresInspectionBinding.js';
 import type { ValidatePostgresTransformSqlUseCase } from './validatePostgresTransformSqlUseCase.js';
 
 type PresentationInput = Readonly<{
@@ -39,7 +41,12 @@ type PresentationInput = Readonly<{
   comparePlans?: boolean;
 }>;
 type Evidence = NonNullable<Awaited<ReturnType<IPostgresSqlPresentationEvidenceReader['read']>>>;
-type NativeEvidence = { evidence: Evidence; credentialRef: string; database: string };
+type NativeEvidence = PostgresInspectionBinding & { evidence: Evidence };
+type PreparedSql = Readonly<{
+  observed: PostgresInspectionBinding;
+  steps: PostgresSqlSimplificationResult['steps'];
+  readable: string | undefined;
+}>;
 type EvidenceResult = NativeEvidence | { code: string };
 type Retained = Extract<TransformSqlPresentation, { status: 'retained' }>;
 
@@ -57,6 +64,15 @@ export class ProjectCanvasSqlPresentation {
     input: PresentationInput,
     context: AuthorizedExecutionContext
   ): Promise<TransformSqlPresentation> {
+    const prepared = await this.prepare(input, context);
+    if ('status' in prepared) return prepared;
+    return this.preflight(input, prepared);
+  }
+
+  async prepare(
+    input: PresentationInput,
+    context: AuthorizedExecutionContext
+  ): Promise<PreparedSql | Retained> {
     if (!(await this.canReadEvidence(input.scope, context)))
       return retained('metadata_permission_denied');
     const observed = await this.readEvidence(input);
@@ -66,23 +82,18 @@ export class ProjectCanvasSqlPresentation {
     const result = rewrite(input, observed.evidence);
     if ('status' in result) return result;
     const readable = result.steps.length ? await renderPostgresAst(result.ast) : undefined;
-    return this.preflight(input, observed, result.steps, readable);
+    return {
+      observed: { credentialRef: observed.credentialRef, database: observed.database },
+      steps: result.steps,
+      readable,
+    };
   }
 
   private async preflight(
     input: PresentationInput,
-    observed: NativeEvidence,
-    steps: PostgresSqlSimplificationResult['steps'],
-    readable: string | undefined
+    { observed, steps, readable }: PreparedSql
   ): Promise<TransformSqlPresentation> {
-    const comparison =
-      input.comparePlans && readable
-        ? {
-            sql: readable,
-            credentialRef: observed.credentialRef,
-            database: observed.database,
-          }
-        : undefined;
+    const comparison = planComparison(input, observed, readable);
     const validation = await this.deps.validator.execute({
       ...(comparison ? { comparison } : {}),
       scope: input.scope,
@@ -93,60 +104,36 @@ export class ProjectCanvasSqlPresentation {
     if (readable === undefined) return { status: 'unchanged', sql: input.sql, steps: [] };
     const rewritten = { status: 'rewritten' as const, sql: readable, steps: [...steps] };
     if (!comparison) return rewritten;
-    if (!validation.observation) return retained('native_validation_failed');
-    return {
-      ...rewritten,
-      comparison: PostgresPlanComparisonSchema.parse({
-        ...validation.observation,
-        scope: input.scope,
-        connectionRef: input.connectionRef,
-      }),
-    };
+    return attachObservedComparison(input, rewritten, validation.observation);
   }
 
-  private async canReadEvidence(
+  async canReadEvidence(
     scope: WorkspaceGraphDraftScope,
     context: AuthorizedExecutionContext
   ): Promise<boolean> {
-    const permission = await this.deps.authorizer.authorize(
-      context.principal,
-      { ...context.scope, action: AUTHORIZATION_ACTION.workspaceSourceImportView },
-      context.requestId
-    );
-    if (!permission.ok) return false;
-    const granted = permission.context.scope;
-    if (granted.tenantId.value !== scope.tenantId) return false;
-    if (granted.projectId?.value !== scope.projectId) return false;
-    return granted.environmentId?.value === scope.environmentId;
+    return canReadPostgresInspection(this.deps.authorizer, scope, context);
   }
 
   private async readEvidence(input: PresentationInput): Promise<EvidenceResult> {
     const relations = collectPostgresSqlPresentationRelations(input.ast);
     if (relations === null) return { code: 'relation_resolution_unavailable' };
-    if (input.connectionRef.provider !== 'postgres') return { code: 'metadata_unavailable' };
-    const connection = await this.findConnection(input.scope, input.connectionRef.connectionId);
-    if (connection?.id !== input.connectionRef.connectionId)
-      return { code: 'metadata_unavailable' };
-    if (connection.type !== 'postgres' || !connection.credentialRef)
-      return { code: 'metadata_unavailable' };
-    const evidence = await this.deps.reader.read({
-      credentialRef: connection.credentialRef,
-      database: connection.database,
-      relations,
-    });
-    return evidence === null
-      ? { code: 'metadata_unavailable' }
-      : { evidence, credentialRef: connection.credentialRef, database: connection.database };
+    const binding = await resolvePostgresInspectionBinding(
+      this.deps.catalog,
+      input.scope,
+      input.connectionRef
+    );
+    if (!binding) return { code: 'metadata_unavailable' };
+    const evidence = await this.deps.reader.read({ ...binding, relations });
+    return evidence === null ? { code: 'metadata_unavailable' } : { evidence, ...binding };
   }
+}
 
-  private async findConnection(scope: WorkspaceGraphDraftScope, connectionId: string) {
-    try {
-      return await this.deps.catalog.getConnection(scope, connectionId);
-    } catch (error) {
-      if (error instanceof WarehouseConnectionNotFoundError) return undefined;
-      throw error;
-    }
-  }
+function planComparison(
+  input: PresentationInput,
+  binding: PreparedSql['observed'],
+  readable: string | undefined
+) {
+  return input.comparePlans && readable ? { ...binding, sql: readable } : undefined;
 }
 
 function rewrite(
@@ -169,4 +156,20 @@ function rewrite(
 
 function retained(code: string, path = '$'): Retained {
   return { status: 'retained', diagnostic: { code, path } };
+}
+
+function attachObservedComparison(
+  input: PresentationInput,
+  rewritten: Extract<TransformSqlPresentation, { status: 'rewritten' }>,
+  observation: PostgresTargetPlan | undefined
+): TransformSqlPresentation {
+  if (!observation?.readable) return retained('native_validation_failed');
+  return {
+    ...rewritten,
+    comparison: PostgresPlanComparisonSchema.parse({
+      ...observation,
+      scope: input.scope,
+      connectionRef: input.connectionRef,
+    }),
+  };
 }

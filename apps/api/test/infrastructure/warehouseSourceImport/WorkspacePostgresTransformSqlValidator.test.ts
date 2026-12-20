@@ -44,6 +44,55 @@ describe('WorkspacePostgresTransformSqlValidator', () => {
     expect(client.end).toHaveBeenCalledTimes(1);
   });
 
+  it.each(['sales', 'hidden', 'untrusted-name'])(
+    'includes only known public names in original plan for %s',
+    async (name) => {
+      const context = {
+        database: 'proof',
+        version: '160002',
+        observed_at: new Date(),
+        random_page_cost: 4,
+        seq_page_cost: 1,
+      };
+      const plan = {
+        'Node Type': 'Seq Scan',
+        'Plan Rows': 1,
+        'Total Cost': 2,
+        'Relation Name': name,
+        Filter: 'private filter',
+      };
+      const query = vi.fn(async (sql: string) => {
+        if (sql.includes('server_version_num')) return { rows: [context] };
+        if (sql.startsWith('explain')) return { rows: [{ 'QUERY PLAN': [{ Plan: plan }] }] };
+        return { rows: [] };
+      });
+      const validator = new WorkspacePostgresTransformSqlValidator({
+        credentialResolver: { resolveCredential: async () => 'postgresql://resolved' },
+        clientFactory: vi.fn().mockReturnValue(buildClient(query)),
+      });
+      const target = {
+        sql: 'SELECT  1',
+        credentialRef: 'binding',
+        plan: { database: 'proof', sources: ['sales', 'untrusted-name'] },
+      };
+      const result = await validator.validate(target);
+      expect(result).toMatchObject({
+        status: 'valid',
+        observation: { original: { operators: [{ kind: 'Seq Scan' }] } },
+      });
+      const json = JSON.stringify(result);
+      expect(json).not.toContain('private');
+      expect(json.includes(name)).toBe(name === 'sales');
+      expect(json).not.toContain('readable');
+      expect(query).toHaveBeenLastCalledWith('rollback');
+      context.database = 'wrong';
+      await expect(validator.validate(target)).resolves.toMatchObject({ status: 'unavailable' });
+      expect(query.mock.calls.filter(([sql]) => sql.startsWith('explain'))).toEqual([
+        ['explain (format json) SELECT  1'],
+      ]);
+    }
+  );
+
   it.each(['rejection', 'unsupported', 'oversized'])(
     'discards the entire pair on %s and rolls back',
     async (cause) => {

@@ -108,7 +108,7 @@ function DvtTransformOutputContent({
     return (
       <CanvasSqlOutputViewer
         result={derivedSql.result}
-        compare={derivedSql.compare}
+        plans={derivedSql.plans}
         label={copy.inspectorTransformOutputPostgresSqlLabel}
         fill
       />
