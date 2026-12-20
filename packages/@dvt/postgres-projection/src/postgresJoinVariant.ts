@@ -42,9 +42,8 @@ function canCompose(
 
 function priorOutput(common: RelCommon | undefined, input: IndexedRelation): readonly number[] {
   const prior = common?.emitKind;
-  return prior?.case === 'emit'
-    ? prior.value.outputMapping
-    : input.fields.map((field) => field.outputOrdinal);
+  if (prior?.case === 'emit') return prior.value.outputMapping;
+  return input.fields.map((field) => field.outputOrdinal);
 }
 
 function fuseEmission(input: IndexedRelation, outer: RelCommon, ordinals: readonly number[]): void {
@@ -70,6 +69,15 @@ function sameOutput(first: SubstraitSchemas, next: SubstraitSchemas): boolean {
   );
 }
 
+function rebindFields(source: DvtSubstraitSemanticDocumentV1, input: IndexedRelation) {
+  const replacements = new Map(input.fields.map((field) => [field.fieldId, field.sourceFieldId]));
+  return source.sidecar.fields
+    .filter((field) => field.relationId !== input.binding.relationId)
+    .map((field) => {
+      const original = field.sourceFieldId && replacements.get(field.sourceFieldId);
+      return original ? { ...field, sourceFieldId: original } : field;
+    });
+}
 function rebindDocument(
   source: DvtSubstraitSemanticDocumentV1,
   plan: Plan,
@@ -77,13 +85,7 @@ function rebindDocument(
 ): DvtSubstraitSemanticDocumentV1 {
   const semanticPlan = encodeDvtSubstraitPlanV1(plan);
   const removed = input.binding.relationId;
-  const replacements = new Map(input.fields.map((field) => [field.fieldId, field.sourceFieldId]));
-  const fields = source.sidecar.fields
-    .filter((field) => field.relationId !== removed)
-    .map((field) => {
-      const original = field.sourceFieldId && replacements.get(field.sourceFieldId);
-      return original ? { ...field, sourceFieldId: original } : field;
-    });
+  const fields = rebindFields(source, input);
   const relations = source.sidecar.relations.filter((entry) => entry.relationId !== removed);
   return DvtSubstraitSemanticDocumentV1Schema.parse({
     ...source,
@@ -115,6 +117,13 @@ function projectEmission(
   return { common, ordinals: common.emitKind.value.outputMapping };
 }
 
+function acceptComposition(
+  input: IndexedRelation,
+  output: IndexedRelation,
+  direct: NonNullable<ReturnType<typeof projectEmission>>
+) {
+  return canCompose(input, output, direct.ordinals) ? { input, ...direct } : null;
+}
 function directProjection(
   first: SubstraitSchemas
 ): { common: RelCommon; input: IndexedRelation; ordinals: readonly number[] } | null {
@@ -122,9 +131,8 @@ function directProjection(
   const output = relations.get(rootId)!;
   const direct = projectEmission(output);
   if (!direct) return null;
-  const { common, ordinals } = direct;
   const input = relations.get(output.inputs[0]!)!;
-  return canCompose(input, output, ordinals) ? { input, common, ordinals } : null;
+  return acceptComposition(input, output, direct);
 }
 
 export function postgresJoinVariant(

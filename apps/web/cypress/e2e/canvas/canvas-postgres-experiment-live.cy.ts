@@ -107,6 +107,25 @@ function importModel(): DvtSubstraitSemanticDocumentV1 {
   return model;
 }
 
+function verifyRecovered(data: unknown, requestId: string): void {
+  const history = CanvasPostgresExperimentHistorySchema.parse(data);
+  expect(history.experiments.map((item) => item.request.requestId)).to.deep.equal([requestId]);
+  expect(history.experiments[0]?.attempts).to.have.length(10);
+  expect(history.statements?.A).not.to.equal(history.statements?.B);
+  cy.get('[data-slot="canvas-experiment-history"]').should('have.value', requestId);
+  cy.get('[data-slot="canvas-experiment-provenance"] summary').click();
+  for (const key of ['A', 'B'] as const) {
+    cy.get('[data-slot="canvas-experiment-' + key + '"] pre').should(
+      'have.text',
+      history.statements![key]
+    );
+    cy.get('[data-slot="canvas-experiment-' + key + '"]').should(
+      'contain.text',
+      history.experiments[0]!.variants[key].semanticPlanSha256
+    );
+  }
+}
+
 describe('PostgreSQL model measurements', () => {
   beforeEach(function () {
     if (!hasLiveProtectedRuntimeEnv()) this.skip();
@@ -148,28 +167,17 @@ describe('PostgreSQL model measurements', () => {
     );
     cy.get('[data-slot="canvas-experiment-attempts"] summary').click();
     cy.get('[data-slot="canvas-experiment-attempts"] tbody tr').should('have.length', 10);
+    cy.get('[data-slot="canvas-experiment-dialog"]')
+      .invoke('text')
+      .should('match', /PostgreSQL \d+\.\d+/);
+    cy.get('[data-slot="canvas-experiment-attempts"]').scrollIntoView();
     cy.screenshot('postgres-experiment-attempts');
     cy.press(Cypress.Keyboard.Keys.ESC);
     cy.get('[data-slot="canvas-experiment-open"]').should('be.focused');
     cy.reload();
     openMeasurement();
     cy.wait('@history').then(({ response }) => {
-      const history = CanvasPostgresExperimentHistorySchema.parse(response?.body);
-      expect(history.experiments.map((item) => item.request.requestId)).to.deep.equal([requestId]);
-      expect(history.experiments[0]?.attempts).to.have.length(10);
-      expect(history.statements?.A).not.to.equal(history.statements?.B);
-      cy.get('[data-slot="canvas-experiment-history"]').should('have.value', requestId);
-      cy.get('[data-slot="canvas-experiment-provenance"] summary').click();
-      for (const key of ['A', 'B'] as const) {
-        cy.get('[data-slot="canvas-experiment-' + key + '"] pre').should(
-          'have.text',
-          history.statements![key]
-        );
-        cy.get('[data-slot="canvas-experiment-' + key + '"]').should(
-          'contain.text',
-          history.experiments[0]!.variants[key].semanticPlanSha256
-        );
-      }
+      verifyRecovered(response?.body, requestId);
     });
     cy.get('@measure.all').should('have.length', 1);
     cy.get('@run.all').should('have.length', 0);

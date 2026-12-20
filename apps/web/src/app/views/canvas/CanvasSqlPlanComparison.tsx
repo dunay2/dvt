@@ -6,6 +6,7 @@ import { Button } from '../../components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '../../components/ui/popover';
 import type { CanvasViewCopy } from './canvasCopy.types';
 import type { CanvasPlanActions } from './canvasDvtSubstraitOutputProjection';
+import { postgresInspectionVersion } from './postgresInspectionVersion';
 import { useCanvasPlanHistory } from './useCanvasPlanHistory';
 
 type Labels = Readonly<{ copy: CanvasViewCopy; language: string }>;
@@ -93,7 +94,7 @@ function Estimate({
 }: Labels & Readonly<{ receipt: CanvasPostgresPlanEvidence }>) {
   const { observation, connectionRef, scope, subject } = receipt;
   const number = new Intl.NumberFormat(language, { maximumFractionDigits: 2 });
-  const version = Number(observation.serverVersion);
+  const version = postgresInspectionVersion(observation.serverVersion);
   return (
     <>
       <p className="leading-5 text-(--text-muted)">{copy.inspectorPlanNotice}</p>
@@ -116,8 +117,7 @@ function Estimate({
       <details className="break-words border-t border-(--border-subtle) pt-2 text-(--text-muted)">
         <summary className="cursor-pointer">{copy.inspectorPlanObserved}</summary>
         <p className="my-1">
-          PostgreSQL {Math.floor(version / 10000)}.{version % 10000} · {scope.environmentId} ·{' '}
-          {connectionRef.connectionId}
+          PostgreSQL {version} · {scope.environmentId} · {connectionRef.connectionId}
         </p>
         <p>
           {copy.inspectorPlanRevision} <code>{subject.draftRevision}</code>

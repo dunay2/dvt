@@ -53,6 +53,34 @@ describe('Measured Preview', () => {
     expect(actions.measure.mock.calls[0]).toEqual(actions.measure.mock.calls[1]);
     expect(actions.list).toHaveBeenCalledTimes(2);
   });
+  it('does not resubmit a confirmed command when the next history read fails', async () => {
+    const actions = {
+      list: vi
+        .fn()
+        .mockResolvedValueOnce(empty)
+        .mockRejectedValueOnce(new Error('gone'))
+        .mockResolvedValue(empty),
+      measure: vi.fn().mockResolvedValue(undefined),
+    };
+    mount(actions);
+    await click('open');
+    act(() => fireEvent.change(slot('limit'), { target: { value: '51' } }));
+    expect(slot('execute').disabled).toBe(true);
+    act(() => fireEvent.change(slot('limit'), { target: { value: '50' } }));
+    act(() => fireEvent.change(slot('volume'), { target: { value: '-1' } }));
+    expect(slot('execute').disabled).toBe(true);
+    act(() => fireEvent.change(slot('volume'), { target: { value: '' } }));
+    await act(async () => {
+      slot('execute').click();
+      slot('execute').click();
+    });
+    expect(actions.measure).toHaveBeenCalledTimes(1);
+    expect(document.querySelector('[data-slot="canvas-experiment-retry"]')).toBeNull();
+    await click('refresh');
+    expect(actions.list).toHaveBeenCalledTimes(3);
+    expect(actions.measure).toHaveBeenCalledTimes(1);
+  });
+
   it('offers no execution for a denied or incompatible JOIN', async () => {
     const actions = {
       list: vi.fn().mockRejectedValue(new CanvasExperimentError('unsupported')),

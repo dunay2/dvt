@@ -71,9 +71,9 @@ function MeasurementControls({ model, copy }: Controls): JSX.Element {
   return (
     <div className="flex flex-wrap items-end gap-3 border-y border-(--border-subtle) py-3">
       <label className="grid gap-1">
-        {copy.limit}
+        {copy.limit} · 1–{TRANSFORM_DATA_SAMPLE_MAX_LIMIT}
         <Input
-          className="h-8 w-24"
+          className="h-8 w-full"
           type="number"
           min={1}
           max={TRANSFORM_DATA_SAMPLE_MAX_LIMIT}
@@ -86,7 +86,7 @@ function MeasurementControls({ model, copy }: Controls): JSX.Element {
       <label className="grid gap-1">
         {copy.volume}
         <Input
-          className="h-8 w-40"
+          className="h-8 w-full"
           type="number"
           min={1}
           disabled={disabled}

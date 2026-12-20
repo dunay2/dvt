@@ -7,6 +7,7 @@ import type {
   PostgresExperimentVolume,
 } from '@dvt/contracts';
 import type { ReactNode } from 'react';
+import { postgresInspectionVersion } from '../postgresInspectionVersion';
 import { ExperimentProvenance } from './ExperimentProvenance';
 import type { ExperimentCopy } from './canvasExperimentCopy';
 
@@ -52,11 +53,11 @@ function Summary({
         <strong data-slot="canvas-experiment-status">{copy.status[receipt.status]}</strong>
         {receipt.elapsedMs !== undefined && (
           <span>
-            {copy.duration} · {format(receipt.elapsedMs)} ms
+            {copy.duration} · {format(Math.round(receipt.elapsedMs * 100) / 100)} ms
           </span>
         )}
         <span>
-          {copy.compile} · {format(receipt.compilationMs)} ms
+          {copy.compile} · {format(Math.round(receipt.compilationMs * 100) / 100)} ms
         </span>
         <span>
           {copy.limit} · {receipt.request.limit}
@@ -64,7 +65,8 @@ function Summary({
       </div>
       {snapshot && (
         <p className="text-(--text-muted)">
-          PostgreSQL {snapshot.version} · {copy.equivalent[snapshot.equivalence]}
+          PostgreSQL {postgresInspectionVersion(snapshot.version)} ·{' '}
+          {copy.equivalent[snapshot.equivalence]}
           {snapshot.orderChecked && snapshot.equivalence === 'equal' && ' · ' + copy.ordered} ·{' '}
           {copy.output} · {format(snapshot.outputRows)}
         </p>

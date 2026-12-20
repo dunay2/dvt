@@ -1,5 +1,9 @@
 /** Identify the two physical keys admitted for a direct, measurable equality JOIN. */
-import type { Rel } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
+import type {
+  Rel,
+  ReadRel,
+  JoinRel,
+} from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
 import type { Plan } from '@buf/substrait_substrait.bufbuild_es/substrait/plan_pb.js';
 
 import {
@@ -11,11 +15,9 @@ import { isSupportedJoinType, dvtSubstraitJoinRetainedSide } from './substraitJo
 
 export type PostgresJoinKey = Readonly<{ schema: string; table: string; column: string }>;
 export type PostgresJoinKeys = readonly [PostgresJoinKey, PostgresJoinKey];
-function joinKey(read: Rel, ordinal: number): PostgresJoinKey | null {
-  const input = read.relType;
-  if (input.case !== 'read') return null;
-  const name = readTableName(input.value);
-  const column = input.value.baseSchema?.names[ordinal];
+function joinKey(read: ReadRel, ordinal: number): PostgresJoinKey | null {
+  const name = readTableName(read);
+  const column = read.baseSchema?.names[ordinal];
   return name && column ? { ...name, column } : null;
 }
 
@@ -30,20 +32,42 @@ function equalityOrdinals(
   return [Math.min(left.ordinal, right.ordinal), Math.max(left.ordinal, right.ordinal)];
 }
 
-export function readKeys(plan: Plan, rel: Rel): PostgresJoinKeys | null {
+function plainJoinPolicy({ type, postJoinFilter, advancedExtension, common }: JoinRel): boolean {
+  if (hasCommonMetadata(common)) return false;
+  if (postJoinFilter || advancedExtension) return false;
+  return isSupportedJoinType(type) && dvtSubstraitJoinRetainedSide(type) === 'both';
+}
+
+function plainJoin(rel: Rel): JoinRel | null {
   const input = joinInput(rel)?.relType;
   if (input?.case !== 'join') return null;
-  const { left, right, expression, type, postJoinFilter, advancedExtension, common } = input.value;
-  if (hasCommonMetadata(common) || postJoinFilter || advancedExtension) return null;
-  if (!isSupportedJoinType(type) || dvtSubstraitJoinRetainedSide(type) !== 'both') return null;
-  if (left?.relType.case !== 'read' || right?.relType.case !== 'read') return null;
-  const ordinals = equalityOrdinals(inspectJoinConditionChain(plan, expression));
-  if (!ordinals) return null;
-  const width = left.relType.value.baseSchema?.names.length;
+  return plainJoinPolicy(input.value) ? input.value : null;
+}
+
+function readPair({ left, right }: JoinRel): readonly [ReadRel, ReadRel] | null {
+  if (left?.relType.case !== 'read') return null;
+  if (right?.relType.case !== 'read') return null;
+  return [left.relType.value, right.relType.value];
+}
+
+function resolveKeys(
+  [left, right]: readonly [ReadRel, ReadRel],
+  ordinals: readonly [number, number]
+): PostgresJoinKeys | null {
+  const width = left.baseSchema?.names.length;
   if (width === undefined) return null;
   const a = joinKey(left, ordinals[0]);
   const b = joinKey(right, ordinals[1] - width);
   return a && b ? [a, b] : null;
+}
+
+export function readKeys(plan: Plan, rel: Rel): PostgresJoinKeys | null {
+  const join = plainJoin(rel);
+  if (!join) return null;
+  const reads = readPair(join);
+  if (!reads) return null;
+  const ordinals = equalityOrdinals(inspectJoinConditionChain(plan, join.expression));
+  return ordinals ? resolveKeys(reads, ordinals) : null;
 }
 
 function joinInput(rel: Rel): Rel | undefined {

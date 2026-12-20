@@ -5,6 +5,7 @@ import {
   CanvasPostgresExperimentHistorySchema,
   MeasureCanvasPostgresVariantsSchema,
   type CanvasPostgresExperiment,
+  type CanvasPostgresExperimentHistory,
   type CanvasPostgresExperimentSubject,
 } from '@dvt/contracts';
 import { jcsCanonicalize, sha256HexUtf8 } from '@dvt/crypto';
@@ -52,6 +53,15 @@ function route(input: CanvasPostgresExperimentSubject) {
   };
 }
 
+function verifyStatements({ experiments, statements }: CanvasPostgresExperimentHistory): void {
+  if (!experiments.length) return;
+  if (!statements) throw new CanvasExperimentError('artifact');
+  for (const key of ['A', 'B'] as const) {
+    const digest = sha256HexUtf8(statements[key]);
+    if (experiments.some((row) => digest !== row.variants[key].statement.sha256))
+      throw new CanvasExperimentError('artifact');
+  }
+}
 export function createApiPostgresExperimentPort(client: ApiClient): ICanvasExperimentPort {
   return {
     async list(input) {
@@ -61,13 +71,7 @@ export function createApiPostgresExperimentPort(client: ApiClient): ICanvasExper
       });
       const result = CanvasPostgresExperimentHistorySchema.parse(data);
       target.verify(result.experiments);
-      for (const row of result.experiments) {
-        for (const key of ['A', 'B'] as const) {
-          const statement = result.statements?.[key];
-          if (!statement || sha256HexUtf8(statement) !== row.variants[key].statement.sha256)
-            throw new CanvasExperimentError('artifact');
-        }
-      }
+      verifyStatements(result);
       return result;
     },
     async measure(input) {
