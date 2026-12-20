@@ -11,6 +11,7 @@ import {
   createDvtPostgresOutputSchemaDigestV1,
   parseExecutionPlan,
   type DvtOperationalRunWorkloadV1,
+  DvtOperationalRunWorkloadV1Schema,
   type DvtPostgresOutputSchemaV1,
   type ExecutionPlan,
 } from '@dvt/contracts';
@@ -25,6 +26,34 @@ export interface DvtPostgresPlanFixtureInput {
 }
 
 export function createDvtPostgresExecutionPlan(input: DvtPostgresPlanFixtureInput): ExecutionPlan {
+  const steps = postgresSteps(input);
+  const inputHashSha256 = digest(`dvt-postgres:${input.sqlArtifact.sha256}:${input.relation}`);
+  const planId = digest(
+    jcsCanonicalize({
+      metadata: { planVersion: CURRENT_EXECUTION_PLAN_VERSION, inputHashSha256 },
+      steps,
+    })
+  );
+
+  return parseExecutionPlan({
+    metadata: {
+      planId,
+      planVersion: CURRENT_EXECUTION_PLAN_VERSION,
+      schemaVersion: CURRENT_EXECUTION_PLAN_SCHEMA_VERSION,
+      contractVersion: CURRENT_EXECUTION_PLAN_CONTRACT_VERSION,
+      inputHashSha256,
+      createdAtIso: '2026-09-15T12:00:00.000Z',
+      ownership: {
+        tenantId: input.tenantId,
+        projectId: input.projectId,
+        environmentId: input.environmentId,
+      },
+    },
+    steps,
+  });
+}
+
+function postgresSteps(input: DvtPostgresPlanFixtureInput): ExecutionPlan['steps'] {
   const semanticPlanSha256 = digest('semantic:select-order');
   const schemaDigestSha256 = createDvtPostgresOutputSchemaDigestV1({
     schemaVersion: 'dvt-postgres-output-schema.v1',
@@ -32,12 +61,12 @@ export function createDvtPostgresExecutionPlan(input: DvtPostgresPlanFixtureInpu
     constraints: [],
     indexes: [],
   });
-  const steps = [
+  return [
     {
       stepId: 'transform-orders',
       kind: KNOWN_STEP_KINDS.DVT_POSTGRES_OPERATIONAL_WORKLOAD,
       dependsOn: [],
-      stepTypeConfig: {
+      stepTypeConfig: DvtOperationalRunWorkloadV1Schema.parse({
         schemaVersion: 'dvt-operational-workload.v1',
         executionIntent: 'run',
         scope: {
@@ -63,6 +92,7 @@ export function createDvtPostgresExecutionPlan(input: DvtPostgresPlanFixtureInpu
           toolIdentity: DVT_POSTGRES_PROJECT_REL_TOOL_IDENTITY,
           semanticPlanSha256,
           schemaDigestSha256,
+          sourceSchemas: [],
           artifact: {
             artifactKind: 'compiled-sql',
             ...input.sqlArtifact,
@@ -83,33 +113,9 @@ export function createDvtPostgresExecutionPlan(input: DvtPostgresPlanFixtureInpu
           publicationPolicy: 'postgres-stable-table-publication.v1',
         },
         publicationBoundaries: [],
-      },
+      }),
     },
   ];
-  const inputHashSha256 = digest(`dvt-postgres:${input.sqlArtifact.sha256}:${input.relation}`);
-  const planId = digest(
-    jcsCanonicalize({
-      metadata: { planVersion: CURRENT_EXECUTION_PLAN_VERSION, inputHashSha256 },
-      steps,
-    })
-  );
-
-  return parseExecutionPlan({
-    metadata: {
-      planId,
-      planVersion: CURRENT_EXECUTION_PLAN_VERSION,
-      schemaVersion: CURRENT_EXECUTION_PLAN_SCHEMA_VERSION,
-      contractVersion: CURRENT_EXECUTION_PLAN_CONTRACT_VERSION,
-      inputHashSha256,
-      createdAtIso: '2026-09-15T12:00:00.000Z',
-      ownership: {
-        tenantId: input.tenantId,
-        projectId: input.projectId,
-        environmentId: input.environmentId,
-      },
-    },
-    steps,
-  });
 }
 
 export function digest(value: Uint8Array | string): string {

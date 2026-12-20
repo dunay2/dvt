@@ -1,7 +1,12 @@
 /**
  * @ownedConcern Define plugin-free Temporal activity contracts and dispatch types.
  */
-import type { PlanRef, ResolvedRunContext, StepResultEvidence } from '@dvt/contracts';
+import type {
+  PlanRef,
+  ResolvedRunContext,
+  StepDiagnostic,
+  StepResultEvidence,
+} from '@dvt/contracts';
 
 import type {
   EventType,
@@ -48,6 +53,7 @@ export interface StepResult {
   status: 'COMPLETED' | 'FAILED';
   gatewayDecision?: boolean;
   resultEvidence?: StepResultEvidence;
+  diagnostic?: StepDiagnostic;
   failureReason?: string;
   retriable?: boolean;
   error?: string;

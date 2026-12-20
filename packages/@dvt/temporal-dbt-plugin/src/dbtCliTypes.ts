@@ -28,6 +28,7 @@ export type DbtRuntimeProfileMaterializer = (
 ) => Promise<MaterializedDbtRuntimeProfile>;
 
 export interface DbtCliCommandOptions {
+  readonly diagnostics?: import('./diagnostics/DbtDiagnosticCapture.js').DbtDiagnosticCapture;
   readonly cwd: string;
   readonly expectedUniqueId?: string;
   readonly signal?: globalThis.AbortSignal;

@@ -6,6 +6,7 @@
  * from a single location.
  */
 
+import { runQueryKeys } from './runQueryKeys';
 import type { WorkspaceScope } from '../ports/sessionContext';
 
 type ProjectScope = Pick<WorkspaceScope, 'tenantId' | 'projectId'>;
@@ -149,14 +150,7 @@ export const queryKeys = {
   // -------------------------------------------------------------------------
   // Runs
   // -------------------------------------------------------------------------
-  runs: {
-    root: () => ['runs'] as const,
-    summaries: (workspaceLayoutKey: string) => ['runs', 'summaries', workspaceLayoutKey] as const,
-    snapshot: (workspaceLayoutKey: string, runId: string | undefined) =>
-      ['runs', 'snapshot', workspaceLayoutKey, runId] as const,
-    eventFeed: (workspaceLayoutKey: string, runId: string | undefined) =>
-      ['runs', 'event-feed', workspaceLayoutKey, runId] as const,
-  },
+  runs: runQueryKeys,
 
   // -------------------------------------------------------------------------
   // Cost attribution

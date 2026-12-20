@@ -18,6 +18,7 @@ import { Context } from '@temporalio/activity';
 
 import type { Env } from '../plugins/env.js';
 
+import { createDbtDiagnosticPublisher } from './dbtDiagnosticPublisher.js';
 import { EnvironmentDbtRuntimeProfileResolver } from './EnvironmentDbtRuntimeProfileResolver.js';
 import { resolveObjectFilePostgresDbtCommandEnvironment } from './objectFilePostgresDbtCommandEnvironment.js';
 import type { CreateTemporalWorkerRuntimeOptions } from './runtimeTypes.js';
@@ -52,6 +53,7 @@ export function createTemporalWorkerDbtProfile(
     new DbtCliPluginRunner({
       bundleReader,
       dbtBin: env.DVT_DBT_BIN,
+      diagnostics: createDbtDiagnosticPublisher(env, () => Context.current().info.attempt),
       workdirRoot: env.DVT_DBT_WORKDIR_ROOT,
       getCancellationSignal: () => Context.current().cancellationSignal,
       resolveCommandEnvironment: resolveObjectFilePostgresDbtCommandEnvironment,

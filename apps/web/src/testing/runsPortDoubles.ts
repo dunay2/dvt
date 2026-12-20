@@ -47,19 +47,22 @@ function mapMockEventType(eventType: DbtRunEvent['type']): RunEvent['eventType']
   }
 }
 
+function runMaterialization(run: Run): RunSnapshot['materialization'] {
+  return run.status === 'completed' && run.startTime && run.endTime && run.environment
+    ? {
+        executor: 'postgres' as const,
+        environmentId: run.environment,
+        sinkTable: 'analytics.fct_sales',
+        rowsWritten: 1284,
+        startedAt: run.startTime,
+        completedAt: run.endTime,
+        durationMs: Math.max(0, Date.parse(run.endTime) - Date.parse(run.startTime)),
+      }
+    : undefined;
+}
+
 function mapDbtRunToSnapshot(run: Run): RunSnapshot {
-  const materialization =
-    run.status === 'completed' && run.startTime && run.endTime && run.environment
-      ? {
-          executor: 'postgres' as const,
-          environmentId: run.environment,
-          sinkTable: 'analytics.fct_sales',
-          rowsWritten: 1284,
-          startedAt: run.startTime,
-          completedAt: run.endTime,
-          durationMs: Math.max(0, Date.parse(run.endTime) - Date.parse(run.startTime)),
-        }
-      : undefined;
+  const materialization = runMaterialization(run);
 
   return {
     runId: run.runId,
@@ -195,6 +198,9 @@ export function createMockRunsService(
       recoveryRunId: createMockRunId(),
       accepted: true,
     }),
+    readDbtStepEvidence: async () => {
+      throw new Error('No dbt evidence in this fixture');
+    },
     listRunEvents: async (runId) => buildMockRunEvents(sessionContext, runId),
   };
 }

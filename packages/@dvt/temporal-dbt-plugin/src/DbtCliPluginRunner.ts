@@ -19,7 +19,6 @@ import {
   buildFailedStepResult,
   classifyDbtCliFailure,
   toDbtCliFailureMessage,
-  toErrorMessage,
 } from './dbtCliFailures.js';
 import { runDbtCommand } from './dbtCliProcess.js';
 import { createDbtProjectMaterializer } from './dbtCliProjectMaterializer.js';
@@ -32,10 +31,16 @@ import type {
   MaterializedDbtRuntimeProfile,
 } from './dbtCliTypes.js';
 import type { DbtPluginExecutionInput, DbtPluginRunner } from './dbtPluginTypes.js';
+import {
+  executeWithDbtEvidence,
+  type DbtDiagnosticPublisher,
+} from './diagnostics/dbtAttemptEvidence.js';
+import type { DbtDiagnosticCapture } from './diagnostics/DbtDiagnosticCapture.js';
 
 export { assertDbtCliAvailable } from './dbtCliProcess.js';
 
 export interface DbtCliPluginRunnerOptions {
+  diagnostics?: DbtDiagnosticPublisher;
   bundleReader: IDbtProjectBundleReader;
   dbtBin?: string;
   workdirRoot?: string;
@@ -46,11 +51,17 @@ export interface DbtCliPluginRunnerOptions {
   resolveCommandEnvironment?: DbtCommandEnvironmentResolver;
 }
 
+type DbtResources = Readonly<{
+  project: MaterializedDbtProject;
+  profile: MaterializedDbtRuntimeProfile;
+}>;
+
 type DbtCommandOutcome =
   | { readonly kind: 'result'; readonly value: StepResult }
   | { readonly kind: 'cancellation'; readonly error: unknown };
 
 export class DbtCliPluginRunner implements DbtPluginRunner {
+  private readonly diagnostics: DbtDiagnosticPublisher | undefined;
   private readonly dbtBin: string;
   private readonly materializeProject: DbtProjectMaterializer;
   private readonly materializeRuntimeProfile: DbtRuntimeProfileMaterializer;
@@ -61,6 +72,7 @@ export class DbtCliPluginRunner implements DbtPluginRunner {
   public constructor(options: DbtCliPluginRunnerOptions) {
     const workdirRoot = options.workdirRoot ?? join(tmpdir(), 'dvt', 'temporal-worker');
 
+    this.diagnostics = options.diagnostics;
     this.dbtBin = options.dbtBin ?? 'dbt';
     this.materializeProject =
       options.materializeProject ??
@@ -81,6 +93,16 @@ export class DbtCliPluginRunner implements DbtPluginRunner {
       return this.completeCancellation(input.step.stepId, initialCancellation, []);
     }
 
+    return executeWithDbtEvidence(input, this.diagnostics, (capture) =>
+      this.executeProject(input, cancellationSignal, capture)
+    );
+  }
+
+  private async executeProject(
+    input: DbtPluginExecutionInput,
+    cancellationSignal: globalThis.AbortSignal | undefined,
+    capture?: DbtDiagnosticCapture
+  ): Promise<StepResult> {
     const project = await this.materialize(input);
     if ('failure' in project) {
       return project.failure;
@@ -95,7 +117,12 @@ export class DbtCliPluginRunner implements DbtPluginRunner {
       return this.completeWithCleanup(input.step.stepId, profile.failure, [project.resource]);
     }
 
-    return this.runWithResources(input, project.resource, profile.resource, cancellationSignal);
+    return this.runWithResources(
+      input,
+      { project: project.resource, profile: profile.resource },
+      cancellationSignal,
+      capture
+    );
   }
 
   private async materialize(
@@ -105,12 +132,12 @@ export class DbtCliPluginRunner implements DbtPluginRunner {
       return {
         resource: await this.materializeProject(input),
       };
-    } catch (error) {
+    } catch {
       return {
         failure: buildFailedStepResult(
           input.step.stepId,
           'DBT_PROJECT_BUNDLE_READ_FAILED',
-          toErrorMessage(error)
+          'DBT project files could not be loaded.'
         ),
       };
     }
@@ -136,9 +163,9 @@ export class DbtCliPluginRunner implements DbtPluginRunner {
 
   private async invokeDbt(
     input: DbtPluginExecutionInput,
-    project: MaterializedDbtProject,
-    profile: MaterializedDbtRuntimeProfile,
-    cancellationSignal: globalThis.AbortSignal | undefined
+    { project, profile }: DbtResources,
+    cancellationSignal: globalThis.AbortSignal | undefined,
+    capture?: DbtDiagnosticCapture
   ): Promise<void> {
     const resource = resolveDbtCommandSelector(input.step);
     const args = buildDbtCliArgs(
@@ -151,6 +178,7 @@ export class DbtCliPluginRunner implements DbtPluginRunner {
     const commandEnvironment = this.resolveCommandEnvironment(input);
     await this.runCommand(this.dbtBin, args, {
       cwd: project.projectDir,
+      ...(capture ? { diagnostics: capture } : {}),
       ...(resource.uniqueId === undefined ? {} : { expectedUniqueId: resource.uniqueId }),
       ...(Object.keys(commandEnvironment).length === 0 ? {} : { env: commandEnvironment }),
       ...(cancellationSignal === undefined ? {} : { signal: cancellationSignal }),
@@ -162,13 +190,13 @@ export class DbtCliPluginRunner implements DbtPluginRunner {
 
   private async runWithResources(
     input: DbtPluginExecutionInput,
-    project: MaterializedDbtProject,
-    profile: MaterializedDbtRuntimeProfile,
-    cancellationSignal: globalThis.AbortSignal | undefined
+    resources: DbtResources,
+    cancellationSignal: globalThis.AbortSignal | undefined,
+    capture?: DbtDiagnosticCapture
   ): Promise<StepResult> {
     let outcome: DbtCommandOutcome;
     try {
-      await this.invokeDbt(input, project, profile, cancellationSignal);
+      await this.invokeDbt(input, resources, cancellationSignal, capture);
       outcome = {
         kind: 'result',
         value: {
@@ -192,7 +220,10 @@ export class DbtCliPluginRunner implements DbtPluginRunner {
       }
     }
 
-    const cleanupFailure = await this.cleanupResources(input.step.stepId, [profile, project]);
+    const cleanupFailure = await this.cleanupResources(input.step.stepId, [
+      resources.profile,
+      resources.project,
+    ]);
     if (cleanupFailure !== undefined) {
       return cleanupFailure;
     }

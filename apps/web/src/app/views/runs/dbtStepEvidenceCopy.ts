@@ -1,0 +1,43 @@
+/** Owned concern: localize dbt diagnostic controls without translating native codes. */
+export const dbtEvidenceCopy = {
+  en: {
+    trigger: 'View dbt diagnostics',
+    title: 'dbt diagnostics',
+    unavailable: 'dbt diagnostics unavailable',
+    loading: 'Reading diagnostics…',
+    close: 'Close',
+    attempt: 'Run attempt',
+    activity: 'Worker attempt',
+    version: 'dbt version',
+    result: 'Native result',
+    duration: 'Duration',
+    rows: 'Affected rows',
+    failures: 'Failures',
+    plan: 'Plan SHA-256',
+    truncated: 'The event list was truncated.',
+    malformed: 'Omitted lines',
+    events: 'Recorded events',
+    empty: 'No structured events were recorded.',
+  },
+  es: {
+    trigger: 'Ver diagnóstico de dbt',
+    title: 'Diagnóstico de dbt',
+    unavailable: 'Diagnóstico de dbt no disponible',
+    loading: 'Leyendo el diagnóstico…',
+    close: 'Cerrar',
+    attempt: 'Intento de ejecución',
+    activity: 'Intento del worker',
+    version: 'Versión de dbt',
+    result: 'Resultado de dbt',
+    duration: 'Duración',
+    rows: 'Filas afectadas',
+    failures: 'Fallos',
+    plan: 'SHA-256 del plan',
+    truncated: 'Se ha recortado la lista de eventos.',
+    malformed: 'Líneas omitidas',
+    events: 'Eventos registrados',
+    empty: 'No se registraron eventos estructurados.',
+  },
+};
+
+export type DbtEvidenceCopy = typeof dbtEvidenceCopy.en;

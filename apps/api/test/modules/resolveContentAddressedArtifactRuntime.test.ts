@@ -1,9 +1,9 @@
 import path from 'node:path';
 
 import { locateFileContentAddressedArtifact } from '@dvt/artifacts';
+import { resolveContentAddressedArtifactRuntime } from '@dvt/artifacts';
 import { describe, expect, it } from 'vitest';
 
-import { resolveContentAddressedArtifactRuntime } from '../../src/modules/protectedRuntime/buildProtectedRuntimeStorage.js';
 import { loadEnv } from '../../src/plugins/env.js';
 
 describe('resolveContentAddressedArtifactRuntime', () => {
