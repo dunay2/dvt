@@ -3,6 +3,7 @@
  * @decision Exercise compiler outcomes through the existing analyzer port.
  * @consequence A successful parse or missing compiled SQL cannot admit a file plan.
  */
+import type { DbtStepSelector } from '@dvt/contracts';
 import { describe, expect, it, vi, type Mock } from 'vitest';
 
 import type {
@@ -251,6 +252,64 @@ describe('DbtPreviewCompilationGate', () => {
   });
 });
 
+async function expectNativeSelector(
+  resource: DbtProjectAnalysis['resources'][number],
+  compiled: DbtProjectAnalysis['resources'][number],
+  selector: string
+): Promise<void> {
+  const { gate, analysis, analyze } = setup();
+  analyze.mockResolvedValue({ ...analysis, resources: [compiled] });
+  const expected: DbtStepSelector = { version: 'v1', uniqueId: resource.uniqueId, selector };
+  expect(await gate.execute({ ...input, resources: [resource] })).toMatchObject({
+    ok: true,
+    selectors: new Map([[resource.uniqueId, expected]]),
+  });
+}
+
+describe('native source freshness admission', () => {
+  const source = {
+    ...model,
+    uniqueId: 'source.analytics.raw.orders',
+    resourceType: 'source' as const,
+    originalFilePath: 'models/checks.yml',
+    fqn: ['analytics', 'raw', 'orders'],
+    sourceName: 'raw',
+    identifier: 'physical_orders',
+    sourceLocation: { schema: 'raw' },
+    freshnessEnabled: true as const,
+  };
+  const compiledSource = {
+    ...source,
+    sourceTableDeclaration: {
+      uniqueId: source.uniqueId,
+      filePath: source.originalFilePath,
+      sourceName: 'raw',
+      tableName: 'orders',
+      schema: 'raw',
+      identifier: 'physical_orders',
+    },
+  };
+  const request = { ...input, resources: [source] };
+  it('binds the logical source even when it uses a physical alias', async () => {
+    await expectNativeSelector(
+      source,
+      compiledSource,
+      'package:analytics,resource_type:source,file:checks.yml,source:raw.orders'
+    );
+  });
+  it.each([
+    { originalFilePath: 'other/checks.yml' },
+    { freshnessEnabled: undefined },
+    { identifier: 'changed' },
+    { sourceTableDeclaration: { ...compiledSource.sourceTableDeclaration, schema: 'elsewhere' } },
+    { sourceName: 'different' },
+  ])('rejects a changed or ineligible source %j', async (change) => {
+    const { gate, analysis, analyze } = setup();
+    analyze.mockResolvedValue({ ...analysis, resources: [{ ...compiledSource, ...change }] });
+    expect(await gate.execute(request)).toMatchObject({ ok: false });
+  });
+});
+
 describe('CSV file admission', () => {
   const seed = {
     ...model,
@@ -261,21 +320,11 @@ describe('CSV file admission', () => {
   const request = { ...input, resources: [seed] };
 
   it('binds an exact native CSV selector without inventing compiled SQL', async () => {
-    const { gate, analysis, analyze } = setup();
-    analyze.mockResolvedValue({ ...analysis, resources: [seed] });
-    expect(await gate.execute(request)).toMatchObject({
-      ok: true,
-      selectors: new Map([
-        [
-          seed.uniqueId,
-          {
-            version: 'v1',
-            uniqueId: seed.uniqueId,
-            selector: 'package:analytics,resource_type:seed,file:orders.csv,fqn:analytics.orders',
-          },
-        ],
-      ]),
-    });
+    await expectNativeSelector(
+      seed,
+      seed,
+      'package:analytics,resource_type:seed,file:orders.csv,fqn:analytics.orders'
+    );
   });
   it.each(['other/orders.csv', 'seeds/orders.sql', undefined])(
     'rejects a changed or absent native path %s',

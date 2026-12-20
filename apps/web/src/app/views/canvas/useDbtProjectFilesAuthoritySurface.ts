@@ -131,7 +131,10 @@ export function useDbtProjectFilesAuthoritySurface({
       canSelectNodes: true,
       surfaceStrategy: dbtCanvasSurfaceStrategy,
       contextualWorkbench,
-      ...renderDbtProjectFileStatus(state),
+      ...renderDbtProjectFileStatus(
+        state,
+        controller.execution.commandBar ? { bar: controller.execution.commandBar, copy } : undefined
+      ),
     },
     panels: {
       authoringNodeKinds: FILE_AUTHORITY_SOURCE_IMPORT_KINDS,

@@ -16,11 +16,20 @@ import type {
 import type { WorkspaceStorageScope } from '../../ports/workspaceFiles.js';
 
 import { compiledDbtStepSelectors } from './dbtCompiledStepSelectors.js';
+import { matchesFreshnessTarget } from './dbtFreshnessTarget.js';
 import { confirmedModels, matchesUnitTest } from './dbtUnitTestTargets.js';
 
 type CompilationResource = Pick<
   DbtProjectGraphProjection['nodes'][number],
-  'uniqueId' | 'resourceType' | 'originalFilePath' | 'materialized' | 'testMetadata'
+  | 'uniqueId'
+  | 'resourceType'
+  | 'originalFilePath'
+  | 'materialized'
+  | 'testMetadata'
+  | 'sourceLocation'
+  | 'identifier'
+  | 'sourceName'
+  | 'freshnessEnabled'
 >;
 
 type CompilationInput = Readonly<{
@@ -48,6 +57,7 @@ function matchesCompiledResource(
   models: ReadonlySet<string>
 ): boolean {
   if (!result || result.resourceType !== resource.resourceType) return false;
+  if (result.resourceType === 'source') return matchesFreshnessTarget(resource, result);
   if (result.resourceType === 'unit_test') return matchesUnitTest(resource, result, models);
   if (result.resourceType !== 'seed') return Boolean(result.compiledSql?.trim());
   return (
@@ -100,6 +110,8 @@ function sameRevision(input: CompilationInput, analysis: DbtProjectAnalysis): bo
 }
 
 function missingResourceReason(type: CompilationResource['resourceType']): string {
+  if (type === 'source')
+    return 'Native dbt compilation did not confirm the selected source and freshness policy.';
   if (type === 'unit_test') return 'Native dbt compilation did not confirm the model under test.';
   if (type === 'seed') return 'Native dbt compilation did not confirm the selected CSV identity.';
   return 'Native dbt compilation produced no SQL for a selected resource.';

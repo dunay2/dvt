@@ -1,6 +1,16 @@
 /** Owned concern: localize dbt diagnostic controls without translating native codes. */
 export const dbtEvidenceCopy = {
   en: {
+    age: 'Source age',
+    loaded: 'Latest load',
+    checked: 'Checked at',
+    documented: 'Documented model',
+    undocumented: 'Model without description',
+    coverage: 'Documented columns',
+    omitted: 'Columns omitted',
+    columns: 'Physical columns',
+    invocation: 'dbt invocation',
+
     unit: 'Unit test',
     trigger: 'View dbt diagnostics',
     viewSample: 'View failed rows',
@@ -31,6 +41,16 @@ export const dbtEvidenceCopy = {
     empty: 'No structured events were recorded.',
   },
   es: {
+    age: 'Antigüedad de la fuente',
+    loaded: 'Última carga',
+    checked: 'Fecha de comprobación',
+    documented: 'Modelo documentado',
+    undocumented: 'Modelo sin descripción',
+    coverage: 'Columnas documentadas',
+    omitted: 'Columnas omitidas',
+    columns: 'Columnas físicas',
+    invocation: 'Invocación de dbt',
+
     unit: 'Prueba unitaria',
     trigger: 'Ver diagnóstico de dbt',
     viewSample: 'Ver filas con fallos',

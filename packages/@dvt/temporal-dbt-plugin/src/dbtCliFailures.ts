@@ -71,6 +71,9 @@ export function toDbtCliFailureMessage(failureReason: string, error: unknown): s
   if (failureReason === 'DBT_STEP_RESULT_UNCONFIRMED') {
     return 'dbt did not confirm execution of the selected resource.';
   }
+  if (failureReason === 'DBT_SOURCE_EXPIRED') return 'The source exceeds its configured age limit.';
+  if (failureReason === 'DBT_CATALOG_MISSING')
+    return 'dbt did not confirm the physical model in this catalog. Check the target or build the model first.';
   if (failureReason === 'DBT_CLI_NOT_FOUND') {
     return 'DBT CLI executable is unavailable.';
   }
@@ -82,6 +85,8 @@ export function toDbtCliFailureMessage(failureReason: string, error: unknown): s
 
 function isDbtDiagnosticCode(reason: string): boolean {
   switch (reason) {
+    case 'DBT_SOURCE_EXPIRED':
+    case 'DBT_CATALOG_MISSING':
     case 'DBT_STEP_SELECTOR_INVALID':
     case 'DBT_PROJECT_DIRECTORY_NOT_FOUND':
       return true;

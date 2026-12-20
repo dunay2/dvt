@@ -55,6 +55,17 @@ route fixtures to the data-test sample reader. On a selection mismatch,
 stop admitting the affected plan and repeat the [publication check](../evidence/ED-20261220-dbt-unit-tests.md)
 before restarting.
 
+## Explicit dbt commands
+
+A selector broader than the compiled file or a stale receipt could
+publish another model or incorrectly certify a source. Bind the command,
+resource and revision at preview and recheck the selected identities on
+Run. Restrict native selectors and reject a generic graph for these
+operations. Check the invocation, exact physical relation and bounded
+native facts. On divergence suspend new selections, retain the evidence
+reader, and run the [native command proof](../evidence/ED-20261220-dbt-native-commands.md)
+before reopening admission.
+
 ## Response
 
 Suspend publishing through the affected worker deployment, keep compatible

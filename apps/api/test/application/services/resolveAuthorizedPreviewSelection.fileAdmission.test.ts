@@ -1,5 +1,9 @@
 /** Owned concern: prove current file authority and compilation precede planner and persistence admission. */
-import { asSha256HexString, parseExecutionSelection } from '@dvt/contracts';
+import {
+  asSha256HexString,
+  parseExecutionSelection,
+  projectDbtFileExecutionGraph,
+} from '@dvt/contracts';
 import { describe, expect, it, vi, type Mock } from 'vitest';
 
 import { PreviewPlanUseCase } from '../../../src/application/services/PreviewPlanUseCase.js';
@@ -62,6 +66,85 @@ async function expectNoAdmission(
 }
 
 describe('ResolveAuthorizedPreviewSelectionService file admission', () => {
+  it.each(['DBT_BUILD', 'DBT_DOCS', 'DBT_SOURCE_FRESHNESS'])(
+    'keeps %s off the generic graph route',
+    async (stepKind) => {
+      const { service, graphDraftResolver } = buildService();
+      const graphSource = {
+        ...GRAPH_SOURCE,
+        nodes: GRAPH_SOURCE.nodes.map((n) => ({ ...n, stepKind })),
+      };
+      await expect(
+        service.execute({ selection: FILE_INPUT.selection, graphSource }, buildContext())
+      ).resolves.toMatchObject({
+        ok: false,
+        rejection: { cause: 'dbt_project_selection_provenance_mismatch' },
+      });
+      expect(graphDraftResolver.execute).not.toHaveBeenCalled();
+    }
+  );
+
+  it('uses the physical source on both sides of compilation', async () => {
+    const projection = buildProjection();
+    const source = {
+      ...projection.nodes[0]!,
+      originalFilePath: 'models/checks.yml',
+      identifier: 'physical_orders',
+      sourceLocation: { schema: 'raw' },
+      freshnessEnabled: true as const,
+    };
+    const current = { ...projection, nodes: [source], edges: [] };
+    const { service, projectGraph } = buildService(current);
+    projectGraph.execute.mockImplementation(async (request) =>
+      request.includeGovernedSourceIdentity ? current : projection
+    );
+    const operation = { command: 'source freshness' as const, resourceId: source.uniqueId };
+    const request = {
+      selection: parseExecutionSelection({ mode: 'explicit', nodeIds: [source.uniqueId] }),
+      graphSource: projectDbtFileExecutionGraph(current, operation),
+      provenance: { ...PROVENANCE, selectedUniqueIds: [source.uniqueId], operation },
+    };
+    await expect(service.execute(request, buildContext())).resolves.toMatchObject({ ok: true });
+    expect(projectGraph.execute).toHaveBeenCalledTimes(2);
+    for (const [request] of projectGraph.execute.mock.calls)
+      expect(request.includeGovernedSourceIdentity).toBe(true);
+  });
+
+  it('rejects a build that attempts to select just a parent and omit the root', async () => {
+    const projection = buildProjection();
+    const model = projection.nodes.find((node) => node.uniqueId === MODEL_ID)!;
+    const report = {
+      ...model,
+      uniqueId: 'model.analytics.report',
+      name: 'report',
+      originalFilePath: 'models/report.sql',
+    };
+    const project = {
+      ...projection,
+      nodes: [model, report],
+      edges: [
+        { ...projection.edges[0]!, sourceUniqueId: MODEL_ID, targetUniqueId: report.uniqueId },
+      ],
+    };
+    const { service, dbtCompilation } = buildService(project);
+    const operation = { command: 'build' as const, resourceId: report.uniqueId };
+    const graph = projectDbtFileExecutionGraph(project, operation);
+    await expect(
+      service.execute(
+        {
+          ...FILE_INPUT,
+          provenance: { ...PROVENANCE, operation },
+          graphSource: { ...graph, nodes: graph.nodes.filter((n) => n.nodeId === MODEL_ID) },
+        },
+        buildContext()
+      )
+    ).resolves.toMatchObject({
+      ok: false,
+      rejection: { cause: 'dbt_project_selection_provenance_mismatch' },
+    });
+    expect(dbtCompilation.execute).not.toHaveBeenCalled();
+  });
+
   it('does not admit a file plan when native compilation fails', async () => {
     const { service, dbtCompilation } = buildService();
     dbtCompilation.execute.mockResolvedValue({ ok: false, reason: 'Compilation failed.' });

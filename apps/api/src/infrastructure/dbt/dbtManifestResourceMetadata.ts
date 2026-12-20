@@ -3,6 +3,8 @@
  * @decision Resolve descriptions, source declarations and test metadata at the adapter boundary.
  * @consequence Cross-package declaration paths and incomplete physical identities stay absent.
  */
+import { z } from 'zod';
+
 import type {
   DbtProjectAnalysisResource,
   DbtProjectSourceIdentityRef,
@@ -14,6 +16,23 @@ import {
   stringArray,
   normalizeManifestPath,
 } from './dbtManifestValueReaders.js';
+
+const nativeThreshold = z.object({
+  count: z.number().int().safe().nonnegative(),
+  period: z.enum(['minute', 'hour', 'day']),
+});
+const checkableSource = z.object({
+  resource_type: z.literal('source'),
+  loaded_at_field: z.string().trim().min(1),
+  freshness: z.union([
+    z.object({ warn_after: nativeThreshold }),
+    z.object({ error_after: nativeThreshold }),
+  ]),
+});
+
+export function admitsFreshnessCheck(resource: Record<string, unknown>): boolean {
+  return checkableSource.safeParse(resource).success;
+}
 
 export function projectSourceTableDeclaration(
   input: Readonly<{

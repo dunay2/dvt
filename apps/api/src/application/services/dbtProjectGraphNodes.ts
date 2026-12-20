@@ -17,6 +17,7 @@ import type { ProjectDbtGraphFromFilesInput } from './projectDbtGraphFromFilesUs
 
 const publishedMetadata = [
   'identifier',
+  'freshnessEnabled',
   'originalFilePath',
   'descriptionFilePath',
   'sourceName',

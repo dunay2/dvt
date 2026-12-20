@@ -12,15 +12,6 @@ import { join } from 'node:path';
 
 import type { StepResult } from '@dvt/adapter-temporal';
 import type { IDbtProjectBundleReader } from '@dvt/artifacts';
-import {
-  DBT_SEED,
-  DBT_TEST,
-  isExactDbtSeedSelector,
-  isDbtUnitTestId,
-  isExactDbtUnitTestSelector,
-  resolveDbtStepSelector,
-  type DbtStepSelector,
-} from '@dvt/contracts';
 
 import { buildDbtCliArgs } from './dbtCliArguments.js';
 import {
@@ -38,6 +29,7 @@ import type {
   MaterializedDbtProject,
   MaterializedDbtRuntimeProfile,
 } from './dbtCliTypes.js';
+import { resolveDbtCommandSelector } from './dbtCommandSelector.js';
 import type { DbtPluginExecutionInput, DbtPluginRunner } from './dbtPluginTypes.js';
 import {
   executeWithDbtEvidence,
@@ -176,13 +168,13 @@ export class DbtCliPluginRunner implements DbtPluginRunner {
     capture?: DbtDiagnosticCapture
   ): Promise<void> {
     const resource = resolveDbtCommandSelector(input.step);
-    const args = buildDbtCliArgs(
-      input.step.kind,
-      resource.selector,
-      input.pluginContext.targetProfile,
-      profile.profilesDir,
-      input.pluginContext.dbtVariablesJson
-    );
+    const args = buildDbtCliArgs({
+      stepKind: input.step.kind,
+      selector: resource.selector,
+      targetProfile: input.pluginContext.targetProfile,
+      profilesDir: profile.profilesDir,
+      dbtVariablesJson: input.pluginContext.dbtVariablesJson,
+    });
     const commandEnvironment = this.resolveCommandEnvironment(input);
     await this.runCommand(this.dbtBin, args, {
       cwd: project.projectDir,
@@ -274,33 +266,6 @@ export class DbtCliPluginRunner implements DbtPluginRunner {
         )
       : undefined;
   }
-}
-
-function requiresUnitBinding(stepId: string, target: DbtStepSelector): boolean {
-  return isDbtUnitTestId(stepId) || isDbtUnitTestId(target.uniqueId ?? '');
-}
-
-function validUnitSelection(stepId: string, kind: string, target: DbtStepSelector): boolean {
-  return kind === DBT_TEST && stepId === target.uniqueId && isExactDbtUnitTestSelector(target);
-}
-
-function validSelection(stepId: string, kind: string, target: DbtStepSelector): boolean {
-  if (requiresUnitBinding(stepId, target)) return validUnitSelection(stepId, kind, target);
-  if (kind !== DBT_SEED) return true;
-  return stepId === target.uniqueId && isExactDbtSeedSelector(target);
-}
-
-function resolveDbtCommandSelector({
-  stepId,
-  kind,
-  stepTypeConfig,
-}: DbtPluginExecutionInput['step']): { selector: string; uniqueId?: string | undefined } {
-  const resolution = resolveDbtStepSelector(stepTypeConfig);
-  if (resolution.status === 'invalid') throw new Error('DBT_STEP_SELECTOR_INVALID');
-  const target: DbtStepSelector =
-    resolution.status === 'valid' ? resolution.target : { version: 'v1', selector: stepId };
-  if (!validSelection(stepId, kind, target)) throw new Error('DBT_STEP_SELECTOR_INVALID');
-  return target;
 }
 
 function asAbortedSignal(

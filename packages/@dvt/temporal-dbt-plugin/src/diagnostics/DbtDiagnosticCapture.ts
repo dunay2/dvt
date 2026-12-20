@@ -66,6 +66,10 @@ export class DbtDiagnosticCapture {
     this.summary = observedDbtResult(document, expectedId);
   }
 
+  recordMetadata(facts: Partial<DbtObservations>): void {
+    this.summary = facts;
+  }
+
   finish(): DbtObservations {
     if (this.unavailable) throw new Error('DBT_DIAGNOSTIC_UNAVAILABLE');
     if (this.pending) this.consume();

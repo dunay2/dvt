@@ -6,6 +6,7 @@
  * @consequence Reordered equivalent graphs match; different identities still reject.
  * @version 1.0.0
  */
+import { isDbtFileOperationStepKind } from '@dvt/contracts';
 import type {
   ExecutionSelection,
   GenericGraphSourceV1,
@@ -71,24 +72,16 @@ export class ResolveAuthorizedPreviewSelectionService {
     input: PreviewSelectionInput,
     context: AuthorizedCommandExecutionContext
   ): Promise<PreviewSelectionResolution> {
-    if (input.parameterOverrides !== undefined && input.provenance?.kind !== 'dbt-project-files') {
+    const { provenance } = input;
+    const useProjectFiles = provenance?.kind === 'dbt-project-files';
+    if (input.parameterOverrides !== undefined && !useProjectFiles) {
       return reject(
         'dbt_project_parameters_invalid',
         'Run parameters require a file-authoritative dbt selection.'
       );
     }
-    if (input.provenance?.kind === 'dvt-protected-workspace-graph') {
-      const resolver = this.deps.dvtPreviewSelectionResolver;
-      if (resolver === undefined) {
-        return reject(
-          'dvt_preview_artifact_store_unavailable',
-          'DVT Preview requires a configured content-addressed artifact store.'
-        );
-      }
-      return resolver.execute(
-        { selection: input.selection, provenance: input.provenance },
-        context
-      );
+    if (provenance?.kind === 'dvt-protected-workspace-graph') {
+      return this.resolveProtectedDvt(input.selection, provenance, context);
     }
     if (input.graphSource === undefined) {
       return reject(
@@ -101,10 +94,38 @@ export class ResolveAuthorizedPreviewSelectionService {
       ...input,
       graphSource: input.graphSource,
     };
-    if (input.provenance?.kind === 'dbt-project-files') {
-      return resolveDbtProjectPreviewSelection(externalInput, input.provenance, context, this.deps);
+    if (useProjectFiles) {
+      return resolveDbtProjectPreviewSelection(externalInput, provenance, context, this.deps);
     }
 
+    return this.resolveDraft(externalInput, context);
+  }
+
+  private async resolveProtectedDvt(
+    selection: ExecutionSelection,
+    provenance: Extract<PlanPreviewProvenance, { kind: 'dvt-protected-workspace-graph' }>,
+    context: AuthorizedCommandExecutionContext
+  ): Promise<PreviewSelectionResolution> {
+    const resolver = this.deps.dvtPreviewSelectionResolver;
+    if (resolver === undefined) {
+      return reject(
+        'dvt_preview_artifact_store_unavailable',
+        'DVT Preview requires a configured content-addressed artifact store.'
+      );
+    }
+    return resolver.execute({ selection, provenance }, context);
+  }
+
+  private async resolveDraft(
+    externalInput: ExternalPreviewSelectionInput,
+    context: AuthorizedCommandExecutionContext
+  ): Promise<PreviewSelectionResolution> {
+    if (externalInput.graphSource.nodes.some((node) => isDbtFileOperationStepKind(node.stepKind))) {
+      return reject(
+        'dbt_project_selection_provenance_mismatch',
+        'This command requires a current file-backed dbt project.'
+      );
+    }
     const graphDraftResult = await this.deps.graphDraftResolver.execute(externalInput, context);
     return graphDraftResult.ok
       ? {
@@ -113,7 +134,7 @@ export class ResolveAuthorizedPreviewSelectionService {
             graphSource: externalInput.graphSource,
             nodeIds: graphDraftResult.value.nodeIds,
             decisionScopeNodeIds: graphDraftResult.value.decisionScopeNodeIds,
-            requestedRootNodeIds: [...input.selection.nodeIds],
+            requestedRootNodeIds: [...externalInput.selection.nodeIds],
           },
         }
       : graphDraftResult;

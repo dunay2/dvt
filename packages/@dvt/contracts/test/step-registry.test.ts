@@ -198,6 +198,28 @@ describe('StepTypeRegistry constructor', () => {
   });
 });
 
+describe('manifest-bound operation kinds', () => {
+  const selector =
+    'package:analytics,resource_type:model,file:orders.sql,fqn:analytics.sales.orders';
+  const source = 'package:analytics,resource_type:source,file:tables.yml,source:raw.orders';
+  it.each([
+    ['DBT_BUILD', 'model.analytics.orders', selector],
+    ['DBT_DOCS', 'model.analytics.orders', selector],
+    ['DBT_SOURCE_FRESHNESS', 'source.analytics.raw.orders', source],
+  ])('requires an exact selector and dbt executor for %s', (kind, uniqueId, text) => {
+    const registry = createDefaultStepTypeRegistry();
+    expect(registry.getExecutionProfile?.(kind)?.requiredCapabilities).toContain('executor.dbt');
+    expect(registry.validate(kind, {}).success).toBe(false);
+    const dbtStepSelector = { version: 'v1', uniqueId, selector: text };
+    expect(registry.validate(kind, { custom: { dbtStepSelector } }).success).toBe(true);
+    expect(
+      registry.validate(kind, {
+        custom: { dbtStepSelector: { ...dbtStepSelector, selector: text + ',*' } },
+      }).success
+    ).toBe(false);
+  });
+});
+
 describe('file-backed dbt seed registration', () => {
   it('requires the dbt executor and a bounded seed selector', () => {
     const registry = createDefaultStepTypeRegistry();

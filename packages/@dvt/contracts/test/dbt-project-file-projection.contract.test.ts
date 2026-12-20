@@ -111,6 +111,86 @@ const SOURCE_AND_MODEL = [
   },
 ];
 
+describe('file command projection', () => {
+  const model = 'model.analytics.orders';
+  const base = 'model.analytics.base';
+  const inline = 'model.analytics.inline';
+  const source = 'source.analytics.raw.orders';
+  function parent(sourceUniqueId: string, targetUniqueId: string): Record<string, string> {
+    return { id: sourceUniqueId, sourceUniqueId, targetUniqueId, relation: 'dependency' };
+  }
+  const projection = DbtProjectGraphProjectionSchema.parse({
+    schemaVersion: 'dbt-project-graph-projection.v1',
+    authorityBinding: FILE_AUTHORITY,
+    freshness: 'fresh',
+    projectRevision: PROJECT_REVISION,
+    analysisSha256: 'c'.repeat(64),
+    adapterType: 'postgres',
+    nodes: [
+      { ...SOURCE_AND_MODEL[0], freshnessEnabled: true },
+      SOURCE_AND_MODEL[1],
+      { ...SOURCE_AND_MODEL[1], uniqueId: base, name: 'base', originalFilePath: 'models/base.sql' },
+      {
+        ...SOURCE_AND_MODEL[1],
+        uniqueId: inline,
+        name: 'inline',
+        materialized: 'ephemeral',
+        originalFilePath: 'models/inline.sql',
+      },
+      {
+        ...SOURCE_AND_MODEL[1],
+        uniqueId: 'model.analytics.unrelated',
+        name: 'unrelated',
+        originalFilePath: 'models/unrelated.sql',
+      },
+    ],
+    edges: [parent(source, base), parent(base, inline), parent(inline, model)],
+    diagnostics: [],
+    capabilities: { canPreview: false, canRun: false, codeOnlyResourceCount: 5 },
+  });
+  it('builds just the model closure and passes through ephemeral models', () => {
+    const graph = projectDbtFileExecutionGraph(projection, { command: 'build', resourceId: model });
+    expect(graph.nodes).toMatchObject([
+      { nodeId: base, stepKind: 'DBT_BUILD', dependsOn: [] },
+      { nodeId: model, stepKind: 'DBT_BUILD', dependsOn: [base] },
+    ]);
+  });
+  it('limits freshness and docs to one resource without scheduling parents', () => {
+    expect(
+      projectDbtFileExecutionGraph(projection, { command: 'source freshness', resourceId: source })
+        .nodes
+    ).toMatchObject([{ nodeId: source, stepKind: 'DBT_SOURCE_FRESHNESS', dependsOn: [] }]);
+    expect(
+      projectDbtFileExecutionGraph(projection, { command: 'docs generate', resourceId: model })
+        .nodes
+    ).toMatchObject([{ nodeId: model, stepKind: 'DBT_DOCS', dependsOn: [] }]);
+  });
+  it.each([
+    ['build', source],
+    ['build', inline],
+    ['docs generate', source],
+    ['docs generate', inline],
+    ['source freshness', model],
+    ['build', 'model.other.wrong'],
+  ] as const)('denies invalid command targets %s %s', (command, resourceId) => {
+    expect(projectDbtFileExecutionGraph(projection, { command, resourceId }).nodes).toEqual([]);
+  });
+  it('requires explicit eligibility for freshness', () => {
+    const plain = {
+      ...projection,
+      nodes: projection.nodes.map((node) => ({ ...node, freshnessEnabled: undefined })),
+    };
+    expect(
+      projectDbtFileExecutionGraph(plain, { command: 'source freshness', resourceId: source }).nodes
+    ).toEqual([]);
+    expect(projectDbtFileExecutionGraph(projection).nodes.map((node) => node.stepKind)).toEqual([
+      'DBT_MODEL',
+      'DBT_MODEL',
+      'DBT_MODEL',
+    ]);
+  });
+});
+
 describe('DbtProjectGraphProjection.v1', () => {
   it('keeps test lineage without materializing the model in an explicit unit-test plan', () => {
     const unit = 'unit_test.analytics.orders.cents';

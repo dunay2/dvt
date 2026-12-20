@@ -64,7 +64,9 @@ export {
 export * from './contracts/planner/HttpJsonArtifactStepTypeConfig.v1.js';
 export * from './contracts/planner/ObjectFilePostgresDbtBridge.v1.js';
 export * from './contracts/planner/DbtStepSelector.v1.js';
+export * from './contracts/planner/DbtFileResourceSelector.v1.js';
 export * from './contracts/planner/DbtFileExecutionGraph.v1.js';
+export * from './contracts/planner/DbtFileOperation.v1.js';
 export {
   CURRENT_EXECUTION_PLAN_VERSION,
   EXECUTION_PLAN_VERSION_REGISTRY,

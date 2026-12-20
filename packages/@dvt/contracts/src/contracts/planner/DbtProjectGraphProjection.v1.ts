@@ -128,6 +128,7 @@ const DbtProjectedNodeSchema = z
     descriptionFilePath: NonBlankStringSchema.optional(),
     sourceName: NonBlankStringSchema.optional(),
     sourceIdentity: DbtProjectedSourceIdentitySchema.optional(),
+    freshnessEnabled: z.literal(true).optional(),
     description: z.string().optional(),
     materialized: NonBlankStringSchema.optional(),
     runParameters: RunParameterDefinitionsSchema.optional(),
@@ -146,6 +147,12 @@ const DbtProjectedNodeSchema = z
       'Column names must be unique within a projected resource'
     );
 
+    if (node.freshnessEnabled && node.resourceType !== 'source')
+      ctx.addIssue({
+        code: 'custom',
+        path: ['freshnessEnabled'],
+        message: 'Only sources declare freshness.',
+      });
     if (node.resourceType === 'source' && node.sourceName === undefined) {
       ctx.addIssue({
         code: 'custom',

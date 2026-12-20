@@ -222,7 +222,6 @@ export function useDbtProjectFilesAuthorityController(
       ),
     [executionScope.requestedNodeIds, executionScope.selectionMode]
   );
-  const selectedNodeIds = executionScope.selectedNodeIds;
   const visibleEdges = useMemo(
     () =>
       canonicalEdges.map((edge) => ({
@@ -259,6 +258,7 @@ export function useDbtProjectFilesAuthorityController(
     store,
     refetchProjectGraph: query.refetch,
   });
+  const selectedNodeIds = execution.commandSelection ?? executionScope.selectedNodeIds;
   const { executionSelectableNodeIds, executionSelectionRecovery } = execution;
   const refetchProjectGraph = query.refetch;
   const refreshProjectGraphSource = useCallback(async () => {

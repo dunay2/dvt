@@ -1,6 +1,12 @@
 import type { CanvasViewCopy } from './canvasCopy.types';
 
 export const canvasViewRouteCopyByKey = {
+  dbtCommand: 'dbt command',
+  dbtGraphSelection: 'Graph selection',
+  dbtResource: 'Target resource',
+  dbtChooseResource: 'Choose a resource',
+  dbtNoTarget: 'No eligible resources',
+  dbtNeedsFreshness: 'Define a loaded-at field and a freshness threshold in the source YAML.',
   dbtFileProject: 'File-authoritative dbt project',
   dbtFileLoading: 'Analyzing dbt project',
   dbtFileLoadingMessage: 'Reading project files and building the dbt graph.',

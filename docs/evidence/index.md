@@ -81,6 +81,7 @@ Evidence documents that justify or validate relevant changes.
 - [Read the rows associated with a failed test](ED-20261220-dbt-failed-test-rows.md)
 - [Readable Model SQL](ED-20261116-readable-model-sql.md)
 - [RIGHT and FULL OUTER JOIN end to end](ED-20260919-right-full-join-end-to-end.md)
+- [Run a native dbt command on a selected resource](ED-20261220-dbt-native-commands.md)
 - [Scope](ed-20260924-historical-document-test-consumers.md)
 - [Scoped project administration and repository binding](ED-20261129-project-administration.md)
 - [Select a native dbt unit test](ED-20261220-dbt-unit-tests.md)

@@ -8,6 +8,7 @@ import { RunParameterDefinitionsSchema } from '@dvt/contracts';
 import type { DbtProjectAnalysisResource } from '../../application/ports/dbtProjectAnalysis.js';
 
 import {
+  admitsFreshnessCheck,
   projectTestMetadata,
   projectSourceIdentityRef,
   projectSourceTableDeclaration,
@@ -112,6 +113,7 @@ export function projectResource(
     ...(parameters?.success === false ? { runParameterError: 'invalid_declaration' as const } : {}),
     name,
     ...(modelAlias === undefined || modelAlias === name ? {} : { modelAlias }),
+    ...(admitsFreshnessCheck(resource) ? { freshnessEnabled: true as const } : {}),
     ...(identifier === undefined ? {} : { identifier }),
     packageName,
     ...(normalizedOriginalFilePath === undefined
