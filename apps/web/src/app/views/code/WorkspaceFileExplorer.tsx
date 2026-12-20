@@ -11,7 +11,7 @@ import type { WorkspaceFileEntry } from '../../ports/workspace';
 import type { WorkspaceScope } from '../../ports/sessionContext';
 import { useSessionContext } from '../../services/AppServicesContext';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
-import { resolveFileCreationFolder } from './workspaceFileCreationModel';
+import { resolveFileCreationFolder } from './workspaceFileCreationPath';
 import FileTreePanel from './FileTreePanel';
 import { resolveCodeFileCreationCopy } from './codeViewCopy';
 import { useWorkspaceFileCreation } from './useWorkspaceFileCreation';

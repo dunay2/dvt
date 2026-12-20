@@ -30,83 +30,66 @@ type FileCreationEvent =
   | { type: 'observed' }
   | { type: 'close' };
 
+type Session<K extends FileCreationState['kind']> = Extract<FileCreationState, { kind: K }>;
+
+function beginSession(state: Session<'closed'>, event: FileCreationEvent): FileCreationState {
+  if (event.type === 'begin') return { kind: 'editing', draft: event.draft };
+  if (event.type === 'read') return { kind: 'reading', draft: event.draft };
+  return state;
+}
+
+function editDraft(state: Session<'editing'>, event: FileCreationEvent): FileCreationState {
+  if (event.type === 'save') return { kind: 'saving', draft: state.draft };
+  if (event.type !== 'edit') return state;
+  const needsContent = state.error === 'invalidText' || state.error === 'importTooLarge';
+  return {
+    kind: 'editing',
+    draft: { ...state.draft, [event.field]: event.value },
+    error: needsContent && event.field !== 'content' ? state.error : undefined,
+  };
+}
+
+function acceptReceipt(state: Session<'saving'>, event: FileCreationEvent): FileCreationState {
+  if (event.type === 'publish') return { kind: 'published', draft: state.draft, path: event.path };
+  if (event.type === 'unconfirmed')
+    return { kind: 'unconfirmed', draft: state.draft, error: 'receiptMismatch' };
+  return state;
+}
+
+function observeFile(state: Session<'published'>, event: FileCreationEvent): FileCreationState {
+  switch (event.type) {
+    case 'refreshFailed':
+      return { ...state, error: 'refreshFailed' };
+    case 'refresh':
+      return { ...state, error: undefined };
+    case 'observed':
+      return { kind: 'closed' };
+    case 'close':
+      return state.error ? { kind: 'closed' } : state;
+    default:
+      return state;
+  }
+}
+
 export function transitionFileCreation(
   state: FileCreationState,
   event: FileCreationEvent
 ): FileCreationState {
-  switch (event.type) {
-    case 'begin':
-      return state.kind === 'closed' ? { kind: 'editing', draft: event.draft } : state;
-    case 'read':
-      return state.kind === 'closed' ? { kind: 'reading', draft: event.draft } : state;
-    case 'decoded':
-      return state.kind === 'reading'
-        ? { kind: 'editing', draft: { ...state.draft, content: event.content } }
-        : state;
-    case 'edit':
-      return state.kind === 'editing'
-        ? {
-            kind: 'editing',
-            draft: { ...state.draft, [event.field]: event.value },
-            error:
-              (state.error === 'invalidText' || state.error === 'importTooLarge') &&
-              event.field !== 'content'
-                ? state.error
-                : undefined,
-          }
-        : state;
-    case 'save':
-      return state.kind === 'editing' ? { kind: 'saving', draft: state.draft } : state;
-    case 'reject':
-      return state.kind === 'closed' || state.kind === 'published' || state.kind === 'unconfirmed'
-        ? state
-        : { kind: 'editing', draft: state.draft, error: event.error };
-    case 'publish':
-      return state.kind === 'saving'
-        ? { kind: 'published', draft: state.draft, path: event.path }
-        : state;
-    case 'unconfirmed':
-      return state.kind === 'saving'
-        ? { kind: 'unconfirmed', draft: state.draft, error: 'receiptMismatch' }
-        : state;
-    case 'refreshFailed':
-      return state.kind === 'published' ? { ...state, error: 'refreshFailed' } : state;
-    case 'refresh':
-      return state.kind === 'published' ? { ...state, error: undefined } : state;
-    case 'observed':
-      return state.kind === 'published' ? { kind: 'closed' } : state;
-    case 'close':
-      return state.kind === 'saving' || (state.kind === 'published' && !state.error)
-        ? state
-        : { kind: 'closed' };
-  }
+  if (state.kind === 'published') return observeFile(state, event);
+  if (event.type === 'close') return state.kind === 'saving' ? state : { kind: 'closed' };
+  if (state.kind === 'closed') return beginSession(state, event);
+  if (state.kind === 'unconfirmed') return state;
+  return transitionDraft(state, event);
 }
 
-function creationRoot(rootPath: string): string {
-  return rootPath === '.' ? '' : rootPath.replaceAll('\\', '/').replace(/\/$/, '');
-}
-
-/** Prefill both create-only commands from the same directory inside the active root. */
-export function resolveFileCreationFolder(rootPath: string, directory: string): string {
-  const root = creationRoot(rootPath);
-  const prefix = root ? root + '/' : '';
-  const path = directory.replaceAll('\\', '/');
-  if (!path.startsWith(prefix)) return '';
-  const relative = path.slice(prefix.length).replace(/\/$/, '');
-  return relative ? relative + '/' : '';
-}
-
-/** Relative paths remain inside the displayed root; server policy is still authoritative. */
-export function resolveFileCreationPath(rootPath: string, relativePath: string): string | null {
-  const root = creationRoot(rootPath);
-  const relative = relativePath.trim().replaceAll('\\', '/');
-  const path = root ? `${root}/${relative}` : relative;
-  if (
-    !relative ||
-    /[%:]/.test(path) ||
-    Array.from(path).some((character) => character.charCodeAt(0) < 32) ||
-    path.split('/').some((segment) => !segment || segment === '.' || segment === '..')
-  )
-    return null;
-  return path;
+function transitionDraft(
+  state: Session<'editing' | 'saving' | 'reading'>,
+  event: FileCreationEvent
+): FileCreationState {
+  if (event.type === 'reject') return { kind: 'editing', draft: state.draft, error: event.error };
+  if (state.kind === 'saving') return acceptReceipt(state, event);
+  if (state.kind === 'editing') return editDraft(state, event);
+  if (event.type === 'decoded')
+    return { kind: 'editing', draft: { ...state.draft, content: event.content } };
+  return state;
 }

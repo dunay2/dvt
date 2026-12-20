@@ -170,9 +170,11 @@ flowchart LR
   Context[Actual scope snapshot or root changes] --> Retire[Retire prior session and late replies]
 ```
 
-The selected directory supplies the relative draft path. A resolved dbt root is
-prepended once; without one, the destination is the displayed authorized workspace
-root. Successful empty queries permit an explicit creation attempt. Pending or
+The selected directory supplies the relative draft path. Both an empty root
+and `.` keep every segment of the workspace path. For a nested root, strip
+only the exact parent prefix on selection and prepend it once on submission.
+New and Import share this path policy, independent of the receipt state
+machine that enforces a single publication. Successful empty queries permit an explicit creation attempt. Pending or
 failed queries disable the two file actions; the independent **Import dbt
 project** action keeps its existing availability. Query success grants no write
 permission: the server still authorizes `workspaceFilesSave` and enforces its
