@@ -102,22 +102,6 @@ export async function analyzeDbtProjectRequest(
     };
 
     projectRevision = buildDbtAnalysisRevision(input.projectRoot, contentSetSha256, analyzedAt);
-    if (
-      input.expectedContentSetSha256 !== undefined &&
-      input.expectedContentSetSha256 !== contentSetSha256
-    ) {
-      return unavailableDbtAnalysis(
-        projectRevision,
-        'dbt_project_changed_during_analysis',
-        'The saved project changed before dbt compilation.',
-        snapshotSemanticEvidence
-      );
-    }
-    const pathPolicy = await evaluateDbtProjectSnapshotPathPolicy(snapshotDirectory);
-    if (!pathPolicy.ok) {
-      return invalidDbtAnalysis(projectRevision, snapshotSemanticEvidence, operation.kind);
-    }
-
     return await analyzePreparedSnapshot(runtime, projectDirectory, {
       input,
       analysisRoot,
@@ -181,6 +165,27 @@ async function analyzePreparedSnapshot(
   projectDirectory: string,
   prepared: Omit<DbtSnapshotAnalysisInput, 'profilesDirectory'>
 ): Promise<DbtProjectAnalysis> {
+  const { input, snapshotDirectory, projectRevision, snapshotSemanticEvidence } = prepared;
+  const contentSetSha256 = prepared.contentRevision.sha256;
+  if (
+    input.expectedContentSetSha256 !== undefined &&
+    input.expectedContentSetSha256 !== contentSetSha256
+  ) {
+    return unavailableDbtAnalysis(
+      projectRevision,
+      'dbt_project_changed_during_analysis',
+      'The saved project changed before dbt compilation.',
+      snapshotSemanticEvidence
+    );
+  }
+  const pathPolicy = await evaluateDbtProjectSnapshotPathPolicy(snapshotDirectory);
+  if (!pathPolicy.ok) {
+    return invalidDbtAnalysis(
+      projectRevision,
+      snapshotSemanticEvidence,
+      input.operation?.kind ?? 'parse'
+    );
+  }
   const profilesDirectory = await resolveDbtProfilesDirectory(
     runtime.workspaceFilesRoot,
     runtime.profilesDirectory

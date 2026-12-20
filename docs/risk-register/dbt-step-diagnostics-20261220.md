@@ -75,6 +75,15 @@ again when publishing. Conflicting locks or files require review. Removing
 an approval stops subsequent installations. Existing imports retain their
 own execution controls. See the [package installation proof](../evidence/ED-20261220-dbt-approved-packages.md).
 
+## Compiled standalone analyses
+
+An empty successful selection can mislead readers, and a delayed response
+can expose SQL from a retired scope. Match one literal manifest selector,
+the current project and file revision, dependencies and the verified
+target. Retire results on authority changes. Native macros still evaluate
+with the configured profile. Restrict its privileges and use reviewed
+projects. See the [protected analysis read proof](../evidence/ED-20261220-dbt-standalone-analysis.md).
+
 ## Response
 
 Suspend publishing through the affected worker deployment, keep compatible

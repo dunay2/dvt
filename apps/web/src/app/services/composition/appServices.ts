@@ -178,6 +178,24 @@ function buildCanvasSqlPorts(
   };
 }
 
+function buildDbtFilePorts(overrides: AppServicesOverrides, apiClient: ApiClient) {
+  return {
+    dbtAnalysisQueryPort:
+      overrides.dbtAnalysisQueryPort ?? createApiDbtAnalysisQueryPort(apiClient),
+    dbtProjectGraphQueryPort:
+      overrides.dbtProjectGraphQueryPort ?? createApiDbtProjectGraphQueryPort(apiClient),
+    dbtSelectedModelAnalysisQueryPort:
+      overrides.dbtSelectedModelAnalysisQueryPort ??
+      createApiDbtSelectedModelAnalysisQueryPort(apiClient),
+    dbtProjectImportPort:
+      overrides.dbtProjectImportPort ?? createApiDbtProjectImportPort(apiClient),
+    worksheetDbtModelCommand:
+      overrides.worksheetDbtModelCommand ?? createWorksheetDbtModelCommand(apiClient),
+    dbtYamlDescriptionEditPort:
+      overrides.dbtYamlDescriptionEditPort ?? createApiDbtYamlDescriptionEditPort(apiClient),
+  };
+}
+
 export function buildAppServices(overrides: AppServicesOverrides = {}): AppServices {
   const apiClient = overrides.apiClient ?? createApiClient();
   const frontendOperabilitySink =
@@ -224,19 +242,7 @@ export function buildAppServices(overrides: AppServicesOverrides = {}): AppServi
     workspaceGraphDraftAuthoringPort:
       overrides.workspaceGraphDraftAuthoringPort ??
       createApiWorkspaceGraphDraftAuthoringPort(apiClient),
-    dbtAnalysisQueryPort:
-      overrides.dbtAnalysisQueryPort ?? createApiDbtAnalysisQueryPort(apiClient),
-    dbtProjectGraphQueryPort:
-      overrides.dbtProjectGraphQueryPort ?? createApiDbtProjectGraphQueryPort(apiClient),
-    dbtSelectedModelAnalysisQueryPort:
-      overrides.dbtSelectedModelAnalysisQueryPort ??
-      createApiDbtSelectedModelAnalysisQueryPort(apiClient),
-    dbtProjectImportPort:
-      overrides.dbtProjectImportPort ?? createApiDbtProjectImportPort(apiClient),
-    worksheetDbtModelCommand:
-      overrides.worksheetDbtModelCommand ?? createWorksheetDbtModelCommand(apiClient),
-    dbtYamlDescriptionEditPort:
-      overrides.dbtYamlDescriptionEditPort ?? createApiDbtYamlDescriptionEditPort(apiClient),
+    ...buildDbtFilePorts(overrides, apiClient),
     runsService: overrides.runsService ?? createRunsService(apiClient, { sessionContext }),
     plansService: overrides.plansService ?? createPlansService(apiClient),
     costAttributionSummaryPort:
