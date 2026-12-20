@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+import { resolveContentAddressedArtifactRuntime } from '@dvt/artifacts';
 import {
   DVT_POSTGRES_OPERATIONAL_WORKLOAD_REQUIRED_CAPABILITY,
   DvtPostgresPublicationEvidenceSchema,
@@ -50,18 +51,31 @@ export async function executeDvtPostgresServiceVertical(): Promise<DvtPostgresSe
   let temporal: TestWorkflowEnvironment | undefined;
   let workerRun: Promise<void> | undefined;
 
+  let connected = false;
   try {
     await mkdir(artifactRoot, { recursive: true });
     const sqlBytes = Buffer.from("SELECT 7::bigint AS order_id, 'ready'::text AS status", 'utf8');
-    const sqlPath = join(artifactRoot, 'compiled.sql');
-    await writeFile(sqlPath, sqlBytes);
+    const store = resolveContentAddressedArtifactRuntime(
+      { NODE_ENV: 'development' },
+      workspaceRoot
+    );
+    if (!store) throw new Error('DVT_SQL_ARTIFACT_RUNTIME_MISSING');
+    const identity = { tenantId: 'tenant-dvt-service', sha256: digest(sqlBytes) };
+    const storageUri = store.locateArtifact(identity);
+    await store.artifactStore.publish({
+      ...identity,
+      storageUri,
+      mediaType: 'text/plain',
+      sizeBytes: sqlBytes.byteLength,
+      bytes: sqlBytes,
+    });
     const plan = createDvtPostgresExecutionPlan({
       tenantId: 'tenant-dvt-service',
       projectId: 'project-dvt-service',
       environmentId: 'test',
       relation,
       sqlArtifact: {
-        storageUri: pathToFileURL(sqlPath).href,
+        storageUri,
         sha256: digest(sqlBytes),
         sizeBytes: sqlBytes.byteLength,
       },
@@ -132,6 +146,7 @@ export async function executeDvtPostgresServiceVertical(): Promise<DvtPostgresSe
     await waitUntilReady(env.DVT_TEMPORAL_ADMIN_PORT);
 
     await postgres.connect();
+    connected = true;
     const evidence = await executeWorkflow({
       temporal,
       connectionString,
@@ -148,7 +163,8 @@ export async function executeDvtPostgresServiceVertical(): Promise<DvtPostgresSe
     shutdown.abort();
     await workerRun;
     await temporal?.teardown();
-    await postgres.query(`DROP TABLE IF EXISTS public."${relation}"`).catch(() => undefined);
+    if (connected)
+      await postgres.query(`DROP TABLE IF EXISTS public."${relation}"`).catch(() => undefined);
     await postgres.end().catch(() => undefined);
     await rm(workspaceRoot, { recursive: true, force: true });
   }

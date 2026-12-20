@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { getRunEventsRoute } from '../../../src/entrypoints/http/getRunEventsRoute.js';
+import { readDbtStepEvidenceRoute } from '../../../src/entrypoints/http/readDbtStepEvidenceRoute.js';
 
 function createReply(): {
   code: ReturnType<typeof vi.fn>;
@@ -67,6 +68,66 @@ function createDeps(): {
     },
   };
 }
+
+describe('readDbtStepEvidenceRoute', () => {
+  const request = {
+    id: 'req',
+    params: { runId: 'run-1', runSeq: '2' },
+    query: { tenantId: 'tenant-a', projectId: 'p1', environmentId: 'dev' },
+    headers: {},
+  };
+  it('requires an environment grant and never accepts a client location', async () => {
+    const deps = createDeps();
+    const reply = createReply();
+    await readDbtStepEvidenceRoute(
+      { ...request, query: { ...request.query, storageUri: 'file:///private' } } as never,
+      reply as never,
+      deps as never
+    );
+    expect(reply.header).toHaveBeenCalledWith('Cache-Control', 'private, no-store');
+    expect(deps.authorizer.authorize).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        resource: 'environment',
+        action: { kind: 'query', name: 'run:logs:view' },
+      }),
+      'req'
+    );
+    expect(deps.useCase.execute).toHaveBeenCalledWith(
+      { runId: 'run-1', runSeq: 2 },
+      expect.anything()
+    );
+  });
+  it('does not serve content after a denial', async () => {
+    const deps = createDeps();
+    deps.authenticator.authenticateBearerToken.mockResolvedValue({
+      ok: false,
+      code: 'MISSING_TOKEN',
+    });
+    const reply = createReply();
+    await readDbtStepEvidenceRoute(request as never, reply as never, deps as never);
+    expect(reply.code).toHaveBeenCalledWith(401);
+    expect(deps.useCase.execute).not.toHaveBeenCalled();
+  });
+  it.each(['0', '2.1', '-1', '9007199254740992'])('rejects sequence %s', async (runSeq) => {
+    const deps = createDeps();
+    const reply = createReply();
+    await readDbtStepEvidenceRoute(
+      { ...request, params: { ...request.params, runSeq } } as never,
+      reply as never,
+      deps as never
+    );
+    expect(reply.code).toHaveBeenCalledWith(400);
+    expect(deps.useCase.execute).not.toHaveBeenCalled();
+  });
+  it('collapses missing and unverifiable evidence into one safe response', async () => {
+    const deps = createDeps();
+    const reply = createReply();
+    deps.useCase.execute.mockResolvedValue(null);
+    await readDbtStepEvidenceRoute(request as never, reply as never, deps as never);
+    expect(reply.code).toHaveBeenCalledWith(404);
+  });
+});
 
 describe('getRunEventsRoute', () => {
   it('returns 200 with tenant-scoped run events', async () => {
@@ -157,75 +218,50 @@ describe('getRunEventsRoute', () => {
     });
   });
 
-  it('returns 400 when runId is missing', async () => {
-    const deps = createDeps();
-    const reply = createReply();
-
-    await getRunEventsRoute(
-      { id: 'req-2', headers: {}, params: {}, query: { tenantId: 'tenant-a' } } as never,
-      reply as never,
-      deps as never
-    );
-
-    expect(reply.code).toHaveBeenCalledWith(400);
-    expect(reply.send).toHaveBeenCalledWith(httpError('bad_request', 'invalid_run_id', 'runId'));
-  });
-
-  it('returns 403 when tenantId is missing', async () => {
-    const deps = createDeps();
-    const reply = createReply();
-
-    await getRunEventsRoute(
-      { id: 'req-3', headers: {}, params: { runId: 'run-1' }, query: {} } as never,
-      reply as never,
-      deps as never
-    );
-
-    expect(reply.code).toHaveBeenCalledWith(403);
-    expect(reply.send).toHaveBeenCalledWith(
-      httpError('forbidden', 'missing_tenant_scope', 'tenantId')
-    );
-  });
-
-  it('returns 400 when tenantId is present but invalid', async () => {
-    const deps = createDeps();
-    const reply = createReply();
-
-    await getRunEventsRoute(
-      {
-        id: 'req-3b',
-        headers: {},
-        params: { runId: 'run-1' },
-        query: { tenantId: '   ' },
-      } as never,
-      reply as never,
-      deps as never
-    );
-
-    expect(reply.code).toHaveBeenCalledWith(400);
-    expect(reply.send).toHaveBeenCalledWith(
-      httpError('bad_request', 'invalid_tenant_id', 'tenantId')
-    );
-  });
-
-  it('returns 400 when afterSeq is not numeric', async () => {
-    const deps = createDeps();
-    const reply = createReply();
-
-    await getRunEventsRoute(
-      {
-        id: 'req-4',
-        headers: {},
-        params: { runId: 'run-1' },
-        query: { tenantId: 'tenant-a', afterSeq: 'abc' },
-      } as never,
-      reply as never,
-      deps as never
-    );
-
-    expect(reply.code).toHaveBeenCalledWith(400);
-    expect(reply.send).toHaveBeenCalledWith(
-      httpError('bad_request', 'invalid_after_seq', 'afterSeq')
-    );
-  });
+  it.each([
+    {
+      field: 'runId',
+      params: {},
+      query: { tenantId: 'tenant-a' },
+      status: 400,
+      reason: 'invalid_run_id',
+    },
+    {
+      field: 'tenantId',
+      params: { runId: 'run-1' },
+      query: {},
+      status: 403,
+      reason: 'missing_tenant_scope',
+    },
+    {
+      field: 'tenantId',
+      params: { runId: 'run-1' },
+      query: { tenantId: '   ' },
+      status: 400,
+      reason: 'invalid_tenant_id',
+    },
+    {
+      field: 'afterSeq',
+      params: { runId: 'run-1' },
+      query: { tenantId: 'tenant-a', afterSeq: 'abc' },
+      status: 400,
+      reason: 'invalid_after_seq',
+    },
+  ] as const)(
+    'rejects $reason with status $status',
+    async ({ field, params, query, status, reason }) => {
+      const deps = createDeps();
+      const reply = createReply();
+      await getRunEventsRoute(
+        { id: 'invalid', headers: {}, params, query } as never,
+        reply as never,
+        deps as never
+      );
+      expect(reply.code).toHaveBeenCalledWith(status);
+      expect(reply.send).toHaveBeenCalledWith(
+        httpError(status === 403 ? 'forbidden' : 'bad_request', reason, field)
+      );
+      expect(deps.useCase.execute).not.toHaveBeenCalled();
+    }
+  );
 });

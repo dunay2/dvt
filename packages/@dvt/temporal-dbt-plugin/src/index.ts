@@ -7,6 +7,7 @@
  * @consequence Worker and API composition consume DBT semantics from the DBT plugin package
  * @version 1.0.0
  */
+export type { DbtDiagnosticPublisher } from './diagnostics/dbtAttemptEvidence.js';
 export type {
   DbtPluginExecutionInput,
   DbtPluginRunner,

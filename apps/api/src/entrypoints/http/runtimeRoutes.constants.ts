@@ -61,6 +61,7 @@ export const RUNTIME_ROUTE_PATH = {
   list: '/runs',
   get: '/runs/:runId',
   events: '/runs/:runId/events',
+  dbtEvidence: '/runs/:runId/events/:runSeq/dbt-evidence',
   signal: '/runs/:runId/signal',
   cancel: '/runs/:runId/cancel',
   recover: '/runs/:runId/recover',

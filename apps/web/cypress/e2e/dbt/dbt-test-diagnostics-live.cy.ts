@@ -53,6 +53,41 @@ function runSelectedTest(): Cypress.Chainable<string> {
   return cy.location('pathname', { timeout: 30_000 }).should('match', RUN_PATH);
 }
 
+function readNativeResult(
+  step: string,
+  command: 'test' | 'run',
+  result: 'pass' | 'fail' | 'success'
+): Cypress.Chainable<string> {
+  const type = result === 'fail' ? 'StepFailed' : 'StepCompleted';
+  cy.get('[data-slot="run-event-timeline-table"] tr')
+    .filter(':contains("' + type + '")')
+    .filter(':contains("' + step + '")')
+    .find('[data-slot="open-dbt-evidence"]')
+    .should('have.length', 1)
+    .click();
+  cy.get('[role="dialog"]').should('contain.text', step);
+  cy.get('[data-slot="dbt-step-evidence"]')
+    .should('be.visible')
+    .and('contain.text', 'dbt ' + command)
+    .and('contain.text', result)
+    .and('contain.text', command === 'run' ? 'LogModelResult' : 'LogTestResult');
+  cy.press(Cypress.Keyboard.Keys.ESC);
+  cy.get('[role="dialog"]').should('not.exist');
+  return cy.wait('@stepEvidence').then(({ request, response }) => {
+    expect(response?.statusCode).to.equal(200);
+    expect(request.url).not.to.contain('sha256');
+    const body = response?.body;
+    expect(body.stepId).to.equal(step);
+    expect(body.command).to.equal(command);
+    expect(body.observations.result.status).to.equal(result);
+    expect(body.observations.invocationId).to.match(/^[a-f0-9-]{36}$/u);
+    expect(JSON.stringify(body)).not.to.match(
+      /postgres:\/\/|profiles\.yml|select 1 as order_id|storageUri|password|\.dvt-run-/iu
+    );
+    return JSON.stringify(body);
+  });
+}
+
 function expectFailedTestInRuns(): void {
   cy.contains('[data-slot="run-detail-status"]', /^(failed|fallida)$/iu, {
     timeout: 90_000,
@@ -67,6 +102,7 @@ function expectFailedTestInRuns(): void {
 
 function inspectFailedModel(runPath: string): void {
   cy.get(`a[href="${runPath}?tab=models"]`)
+    .scrollIntoView()
     .should('be.visible')
     .and('have.attr', 'aria-label', 'Open model for run ' + runPath.slice('/runs/'.length));
   cy.get(`a[href="${runPath}?tab=models"]`).click();
@@ -106,20 +142,31 @@ describe('dbt data test diagnostics live vertical', () => {
   });
 
   it('explains a failed test and preserves it when a corrected revision passes', () => {
+    cy.intercept('GET', '**/events/*/dbt-evidence*').as('stepEvidence');
     runSelectedTest().then((failedRunPath) => {
       expectFailedTestInRuns();
+      readNativeResult(MODEL_ID, 'run', 'success');
+      readNativeResult(TEST_ID, 'test', 'fail').as('firstFailure', { type: 'static' });
       cy.reload();
       expectFailedTestInRuns();
+      cy.get('@firstFailure').then((original) => {
+        readNativeResult(TEST_ID, 'test', 'fail').should('equal', original);
+      });
       inspectFailedModel(failedRunPath);
       replaceLiveWorkspaceFile(MODEL_PATH, 'select 1 as order_id, 10 as amount');
       runSelectedTest().then((passingRunPath) => {
         expect(passingRunPath).not.to.equal(failedRunPath);
         const runId = passingRunPath.slice('/runs/'.length);
         waitForCompletedDbtRun(runId);
+        cy.get('[data-slot="run-detail-diagnostics-tab"]').should('be.visible').click();
+        readNativeResult(TEST_ID, 'test', 'pass');
       });
 
       visitWithLiveWorkspaceSession(failedRunPath);
       expectFailedTestInRuns();
+      cy.get('@firstFailure').then((original) => {
+        readNativeResult(TEST_ID, 'test', 'fail').should('equal', original);
+      });
     });
   });
 });

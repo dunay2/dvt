@@ -6,6 +6,7 @@ import type {
   CancelRunReceipt,
   CanvasAuthoringAuthorityBinding,
   DvtPostgresPublicationEvidence,
+  DbtStepEvidence,
   ExecutionSelection,
   RecoverRunReceipt,
   RunControlAvailability,
@@ -195,5 +196,6 @@ export interface IRunsPort {
   startRun: (input: StartRunInput) => Promise<RunStartReceipt>;
   cancelRun: (runId: string) => Promise<CancelRunReceipt>;
   recoverRun: (runId: string) => Promise<RecoverRunReceipt>;
+  readDbtStepEvidence: (event: RunEvent) => Promise<DbtStepEvidence>;
   listRunEvents: (runId: string, afterSeq?: number) => Promise<RunEventTimelinePage>;
 }

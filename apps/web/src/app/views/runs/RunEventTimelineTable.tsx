@@ -21,6 +21,7 @@ import {
 } from '../../components/workbench/routeWorkbenchTableTokens';
 import type { RunEvent } from '../../types/engine';
 import { buildRunEventTableRows, type RunEventTableRow } from './runEventTableModel';
+import { DbtStepEvidenceDialog } from './DbtStepEvidenceDialog';
 import { useRunStatesCopy } from './runStatesCopy';
 
 type RunEventTimelineTableProps = {
@@ -75,6 +76,9 @@ export function RunEventTimelineTable({ events }: RunEventTimelineTableProps) {
                 {row.original.detail}
               </div>
             ) : null}
+            {row.original.diagnostic && (
+              <DbtStepEvidenceDialog {...row.original.diagnostic} language={language} />
+            )}
           </div>
         ),
       },
@@ -94,7 +98,7 @@ export function RunEventTimelineTable({ events }: RunEventTimelineTableProps) {
         cell: ({ row }) => <span className="font-mono text-xs">{row.original.eventType}</span>,
       },
     ],
-    [copy]
+    [copy, language]
   );
   const table = useReactTable({
     data: rows,

@@ -17,6 +17,12 @@ export class DbtTestAssertionFailure extends Error {
   }
 }
 
+export class DbtProcessExit extends Error {
+  constructor(readonly code: number | null) {
+    super('DBT_CLI_EXIT_NON_ZERO');
+  }
+}
+
 interface DbtCliProcessError extends Error {
   readonly code?: unknown;
   readonly stdout: string;
@@ -45,7 +51,7 @@ export function classifyDbtCliFailure(error: unknown): string {
     return 'DBT_CLI_NOT_FOUND';
   }
 
-  if (isNonZeroExitError(error)) {
+  if (error instanceof DbtProcessExit || isNonZeroExitError(error)) {
     return 'DBT_CLI_EXIT_NON_ZERO';
   }
 
@@ -84,7 +90,7 @@ function isDbtDiagnosticCode(reason: string): boolean {
   }
 }
 
-export function toErrorMessage(error: unknown): string {
+function toErrorMessage(error: unknown): string {
   if (error instanceof Error && error.message.length > 0) {
     return error.message;
   }

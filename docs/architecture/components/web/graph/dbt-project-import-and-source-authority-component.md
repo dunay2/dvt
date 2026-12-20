@@ -648,6 +648,38 @@ after a successful run. This link requires permission to view the run and a
 match between the visible model, the stored binding and the route. Editing
 the current file never changes the historical diagnostic.
 
+### Historical dbt attempt diagnostics
+
+[GH-2474](https://github.com/dunay2/dvt/issues/2474#issuecomment-7887759562)
+adds one explicit query to the existing Run timeline for file-backed projects.
+The terminal Step owns its outcome. Reopening historical evidence reads neither
+the current project nor the warehouse.
+
+```mermaid
+flowchart LR
+  Run[StartRun] --> P[Temporal dbt plugin]
+  P -->|current result| S[Terminal Step]
+  P -->|bounded native classification| C[Existing artifact store]
+  C -->|diagnostic reference| S
+  S --> T[GetRunEvents]
+  T -->|open detail| Q[ReadDbtStepEvidence]
+  Q -->|server-selected reference| C
+```
+
+| Responsibility  | Decision                                                                                            | Constraint                                                                                                                                                     | Proof                                                                                            |
+| --------------- | --------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Process adapter | Consume dbt JSON lines as the process runs. Keep the native status and run results checks.          | 8 KiB per line, up to 100 classified events and 64 KiB per artifact. Drain excess and signal truncation.                                                       | Stream boundaries, Unicode, cancellation, oversized output and invalid records.                  |
+| Step adapter    | Attach an optional diagnostic reference to the existing terminal Step, independently of its result. | Preserve the execution activity attempt and the logical attempt. Keep the emitter attempt separate. Diagnostics unavailable on capture or publication failure. | Success, test warnings, failures, retries and failed persistence.                                |
+| Run read model  | ReadDbtStepEvidence through the protected Run events API.                                           | Authorize the Run and verify tenant, project, environment, event, Step, plan, outcome, attempts and digest. Reject forged locations and stale scope.           | Authorization refusal, substituted or incomplete artifacts, reload and explicit keyboard access. |
+
+The browser requests one event by Run ID and sequence. The server derives all
+artifact identity from the admitted event. Only typed diagnostic categories,
+times, counts and reviewed native codes are visible. Discard command arguments,
+arbitrary messages, SQL, file paths, rows, variables, credentials and provider
+error text. When the run parameter policy suppresses native output, preserve
+that policy and expose only permitted result metadata. Telemetry has no role
+in the result. There is no new event feed or diagnostic database.
+
 ## Explicit Non-Goals
 
 - ZIP, Git, and dbt Cloud import adapters.

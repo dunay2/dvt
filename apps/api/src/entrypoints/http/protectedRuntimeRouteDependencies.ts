@@ -27,6 +27,7 @@ import { ProjectCanvasModelSqlContextQuery } from '../../application/services/pr
 import { ProjectCanvasSqlPresentation } from '../../application/services/projectCanvasSqlPresentation.js';
 import { ProjectCanvasTransformSqlQuery } from '../../application/services/projectCanvasTransformSqlQuery.js';
 import { ProposeWorksheetCanvasModel } from '../../application/services/proposeWorksheetCanvasModel.js';
+import { ReadDbtStepEvidence } from '../../application/services/readDbtStepEvidence.js';
 import { RecoverRunUseCase } from '../../application/services/recoverRunUseCase.js';
 import { ResolveAuthorizedDvtPreviewSelectionService } from '../../application/services/resolveAuthorizedDvtPreviewSelection.js';
 import { ResolveAuthorizedExecutableSubgraphService } from '../../application/services/resolveAuthorizedExecutableSubgraph.js';
@@ -39,6 +40,7 @@ import { SignalRunUseCase } from '../../application/services/signalRunUseCase.js
 import { StoredPlanRunExecutionContextRequirementResolver } from '../../application/services/StoredPlanRunExecutionContextRequirementResolver.js';
 import { ValidatePostgresTransformSqlUseCase } from '../../application/services/validatePostgresTransformSqlUseCase.js';
 import { WarehouseConnectionSourceObjectReader } from '../../application/services/WarehouseConnectionSourceObjectReader.js';
+import { DbtStepEvidenceReader } from '../../infrastructure/dbt/DbtStepEvidenceReader.js';
 import { PostgresExperimentProbe } from '../../infrastructure/postgres/experiment/PostgresExperimentProbe.js';
 import { PreviewArtifactRepository } from '../../infrastructure/postgres/experiment/PreviewArtifactRepository.js';
 import { PostgresCanvasTransformDataSampleProbe } from '../../infrastructure/postgres/PostgresCanvasTransformDataSampleProbe.js';
@@ -113,9 +115,15 @@ function buildRunQueries(
     cancellationReceipts,
     protectedModule.planValidator
   );
+  const getRunEventsUseCase = new GetRunEventsUseCase(protectedModule.stateStore.read);
+  const cas = protectedModule.contentAddressedArtifactRuntime;
   return {
     getRunStatusUseCase,
-    getRunEventsUseCase: new GetRunEventsUseCase(protectedModule.stateStore.read),
+    getRunEventsUseCase,
+    readDbtStepEvidence: new ReadDbtStepEvidence(
+      getRunEventsUseCase,
+      cas ? new DbtStepEvidenceReader(cas) : undefined
+    ),
     listRunsUseCase: new ListRunsUseCase(protectedModule.stateStore.read, protectedModule.engine),
   };
 }

@@ -57,6 +57,8 @@ export const HTTP_ERROR_REASON = Object.freeze({
   runAlreadyExists: 'run_already_exists',
   runControlUnavailable: 'run_control_unavailable',
   runRecoveryUnavailable: 'run_recovery_unavailable',
+  invalidRunSequence: 'invalid_run_sequence',
+  dbtStepEvidenceUnavailable: 'dbt_step_evidence_unavailable',
   runNotFound: 'run_not_found',
   sourceRunNotTerminal: 'source_run_not_terminal',
   tenantAccessDenied: 'tenant_access_denied',

@@ -32,6 +32,7 @@ Open technical and delivery risks that still need mitigation or explicit accepta
 - [LOCAL storage pathname and native-creation verification limits](local-storage-native-proof-20261017.md)
 - [Logical dbt names and physical targets](dbt-logical-bindings-20261214.md)
 - [Model SQL source and Apply admission](model-sql-authoring-20261117.md)
+- [Native dbt diagnostic exposure](dbt-step-diagnostics-20261220.md)
 - [Native Source Comment Risks](native-source-comments-20261023.md)
 - [Parameter drift between dbt compilation and materialization](code-model-run-parameters-20261118.md)
 - [Pending Source Output Risks](pending-source-output-selection-20261026.md)
