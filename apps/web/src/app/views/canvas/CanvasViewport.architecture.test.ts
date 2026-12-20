@@ -82,7 +82,16 @@ describe('CanvasViewport architecture', () => {
 
   it('keeps presentation, styling, and lifecycle responsibilities in named components', () => {
     expect(CANVAS_VIEWPORT_SURFACE_VIEW_SOURCE).toContain('function CanvasViewportSurfaceView');
-    expect(CANVAS_VIEWPORT_SURFACE_VIEW_SOURCE).toContain('<ReactFlow');
+    const graphBase = readArchitectureSiblingSource(import.meta.dirname, 'CanvasGraphSurface.tsx');
+    const inspection = readArchitectureSiblingSource(
+      import.meta.dirname,
+      'DbtDependencyViewport.tsx'
+    );
+    expect(graphBase.match(/<ReactFlow(?:\s|>)/g)).toHaveLength(1);
+    for (const source of [CANVAS_VIEWPORT_SURFACE_VIEW_SOURCE, inspection]) {
+      expect(source).toContain('<CanvasGraphSurface');
+      expect(source).not.toMatch(/<ReactFlow(?:\s|>)/);
+    }
     expect(CANVAS_VIEWPORT_SURFACE_VIEW_SOURCE).toContain('CanvasContextMenuView');
     expect(CANVAS_VIEWPORT_SURFACE_VIEW_SOURCE).toContain('resolveMiniMapNodeColor');
 

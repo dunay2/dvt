@@ -9,8 +9,8 @@ export function outsideFrame(
   const { zoom } = viewport;
   const x = node.position.x * zoom + viewport.x;
   const y = node.position.y * zoom + viewport.y;
-  const right = x + ((node.measured?.width ?? 0) + 8) * zoom;
-  const bottom = y + ((node.measured?.height ?? 0) + 44) * zoom;
+  const right = x + ((node.measured?.width ?? node.width ?? 0) + 8) * zoom;
+  const bottom = y + ((node.measured?.height ?? node.height ?? 0) + 44) * zoom;
   return x < 8 * zoom || y < 0 || right > element.clientWidth || bottom > element.clientHeight;
 }
 

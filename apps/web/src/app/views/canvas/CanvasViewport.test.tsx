@@ -15,7 +15,7 @@ import { buildTestNodeKind } from './canvasKindRegistration.testSupport';
 import type { CanvasProjectElementsInput } from './explorer/CanvasExplorer.types';
 import { deriveCanvasPaletteTokens, normalizeCanvasPaletteId } from './canvasPalette';
 import { canvasViewCopy, resolveCanvasViewCopy } from './canvasCopyCatalog';
-import { buildCanvasReactFlowAriaLabelConfig } from './CanvasViewportSurfaceView';
+import { buildCanvasReactFlowAriaLabelConfig } from './CanvasGraphSurface';
 import {
   buildCanvasViewportProps,
   createCanvasViewportHarness,

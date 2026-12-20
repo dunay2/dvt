@@ -15,6 +15,41 @@ afterEach(async () => {
   mounted = undefined;
 });
 
+it.each([
+  ['', 'models'],
+  ['.', 'models'],
+  ['demo/', 'demo/models'],
+  ['demo\\sales', 'demo/sales/models'],
+])('keeps the complete selected folder for creation at root %j', async (root, path) => {
+  h = createFileExplorerHarness(path);
+  mounted = await h.mount(root);
+  act(() => {
+    fireEvent.click(screen.getByRole('button', { name: 'models' }));
+  });
+  act(() => {
+    fireEvent.click(screen.getByRole('button', { name: 'New file' }));
+  });
+  expect(screen.getByLabelText('File path')).toHaveProperty('value', 'models/');
+  expect(h.save).not.toHaveBeenCalled();
+});
+
+it('imports into the selected folder when the workspace has no project root', async () => {
+  h = createFileExplorerHarness('models');
+  mounted = await h.mount('');
+  act(() => {
+    fireEvent.click(screen.getByRole('button', { name: 'models' }));
+  });
+  const bytes = new TextEncoder().encode('select 1');
+  const file = new File([bytes], 'new.sql');
+  Object.defineProperty(file, 'arrayBuffer', { value: async () => bytes.buffer });
+  const input = mounted.container.querySelector('input[type="file"]')!;
+  await act(async () => {
+    fireEvent.change(input, { target: { files: [file] } });
+  });
+  expect(screen.getByLabelText('File path')).toHaveProperty('value', 'models/new.sql');
+  expect(h.save).not.toHaveBeenCalled();
+});
+
 async function begin(): Promise<void> {
   mounted = await h.mount();
   act(() => {

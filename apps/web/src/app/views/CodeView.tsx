@@ -251,6 +251,7 @@ function CodeViewWorkbench(
         ) : undefined,
         primarySurface: (
           <WorkspaceFileCodeEditor
+            approvedPaths={isProjectWorkspace ? props.files.approvedPaths : undefined}
             access={isProjectWorkspace ? 'operation-sql' : 'read-only'}
             fileHistoryHost={fileHistoryHost}
             ref={workspaceFileEditorRef}
