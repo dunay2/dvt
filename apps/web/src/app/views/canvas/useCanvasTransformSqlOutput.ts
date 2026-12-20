@@ -62,7 +62,11 @@ export function useCanvasTransformSqlOutput({
             status: 'ready',
             result,
             input,
-            plans: bindCanvasPlans(input.codeProjection?.query.plans, result),
+            plans: bindCanvasPlans(
+              input.codeProjection?.query.plans,
+              result,
+              input.codeProjection?.query.experiments
+            ),
           });
       },
       () => {
