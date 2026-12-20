@@ -49,7 +49,7 @@ export function inspectCommandRun(path: string, steps: readonly string[], failur
   cy.get('[data-slot="run-event-timeline-table"] [data-slot="open-dbt-evidence"]', {
     timeout: 20_000,
   }).should('have.length', steps.length);
-  if (failure) cy.contains(failure).should('be.visible');
+  if (failure) cy.contains(failure).scrollIntoView().should('be.visible');
 }
 
 type Receipt = Readonly<{
