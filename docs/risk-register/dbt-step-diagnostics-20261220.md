@@ -44,6 +44,17 @@ reviewing exposed identifiers. Never regenerate history from a live table.
 Repeat the [historical row proof](../evidence/ED-20261220-dbt-failed-test-rows.md)
 after remediation.
 
+## Native unit tests
+
+A dependency that identifies the model under test could turn a fixture
+assertion into a warehouse write. Keep that edge for lineage only.
+Require an explicit unit-test selection, match both the model and YAML
+against the compiled revision and validate the native test identity again
+on the worker. Return counts without input or expected values. Do not
+route fixtures to the data-test sample reader. On a selection mismatch,
+stop admitting the affected plan and repeat the [publication check](../evidence/ED-20261220-dbt-unit-tests.md)
+before restarting.
+
 ## Response
 
 Suspend publishing through the affected worker deployment, keep compatible
