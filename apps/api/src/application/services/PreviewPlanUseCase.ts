@@ -50,6 +50,20 @@ export type PreviewPlanCommand =
       readonly parameterOverrides?: readonly RunParameterOverride[];
     });
 
+function previewSelectionInput(command: PreviewPlanCommand) {
+  if (command.graphSource === undefined) {
+    return { selection: command.selection, provenance: command.provenance };
+  }
+  return {
+    selection: command.selection,
+    graphSource: command.graphSource,
+    ...(command.provenance === undefined ? {} : { provenance: command.provenance }),
+    ...(command.parameterOverrides === undefined
+      ? {}
+      : { parameterOverrides: command.parameterOverrides }),
+  };
+}
+
 export const PREVIEW_PLAN_RESULT_KIND = {
   accepted: 'accepted',
   selectionRejected: 'selection-rejected',
@@ -111,19 +125,8 @@ export class PreviewPlanUseCase {
         },
       };
     }
-    const selectionInput =
-      command.graphSource === undefined
-        ? { selection: command.selection, provenance: command.provenance }
-        : {
-            selection: command.selection,
-            graphSource: command.graphSource,
-            ...(command.provenance === undefined ? {} : { provenance: command.provenance }),
-            ...(command.parameterOverrides === undefined
-              ? {}
-              : { parameterOverrides: command.parameterOverrides }),
-          };
     const previewSelection = await this.deps.previewSelectionResolver.execute(
-      selectionInput,
+      previewSelectionInput(command),
       context
     );
     if (!previewSelection.ok) {
@@ -150,7 +153,7 @@ export class PreviewPlanUseCase {
     const buildResult = await this.deps.planner.buildPlan(plannerInput);
     const variables = previewSelection.value.dbtVariablesJson;
     const compiled =
-      variables !== undefined && command.provenance?.kind === 'dbt-project-files'
+      command.provenance?.kind === 'dbt-project-files'
         ? {
             ...buildResult,
             plan: bindDbtInvocationPlan(buildResult.plan, command.provenance, variables),
