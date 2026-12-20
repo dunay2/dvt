@@ -24,6 +24,12 @@ async function click(name: string): Promise<void> {
   await act(async () => slot(name).click());
 }
 
+async function change(name: 'limit' | 'volume', value: string): Promise<void> {
+  await act(async () => {
+    fireEvent.change(slot(name), { target: { value } });
+  });
+}
+
 const empty = { experiments: [], volumes: [] };
 describe('Measured Preview', () => {
   setupWorkbenchTest();
@@ -38,10 +44,10 @@ describe('Measured Preview', () => {
     expect(actions.list).toHaveBeenCalledTimes(1);
     expect(slot('dialog').textContent).toContain('EXPLAIN ANALYZE');
     expect(actions.measure).not.toHaveBeenCalled();
-    act(() => fireEvent.change(slot('limit'), { target: { value: '0' } }));
+    await change('limit', '0');
     expect(slot('execute').disabled).toBe(true);
-    act(() => fireEvent.change(slot('limit'), { target: { value: '10' } }));
-    act(() => fireEvent.change(slot('volume'), { target: { value: '200' } }));
+    await change('limit', '10');
+    await change('volume', '200');
     await click('execute');
     expect(slot('dialog').textContent).not.toContain('lost');
     expect(actions.measure).toHaveBeenCalledWith({
@@ -64,12 +70,12 @@ describe('Measured Preview', () => {
     };
     mount(actions);
     await click('open');
-    act(() => fireEvent.change(slot('limit'), { target: { value: '51' } }));
+    await change('limit', '51');
     expect(slot('execute').disabled).toBe(true);
-    act(() => fireEvent.change(slot('limit'), { target: { value: '50' } }));
-    act(() => fireEvent.change(slot('volume'), { target: { value: '-1' } }));
+    await change('limit', '50');
+    await change('volume', '-1');
     expect(slot('execute').disabled).toBe(true);
-    act(() => fireEvent.change(slot('volume'), { target: { value: '' } }));
+    await change('volume', '');
     await act(async () => {
       slot('execute').click();
       slot('execute').click();

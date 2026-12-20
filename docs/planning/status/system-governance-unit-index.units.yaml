@@ -574,6 +574,12 @@ units:
       - apps/api/test/application/services/authorizeCommandScopeService.test.ts
       - apps/api/test/application/services/authorizeWorkspaceGraphDraftCapabilityService.test.ts
       - apps/api/test/application/services/cancelRunUseCase.test.ts
+      - apps/api/test/application/services/canvasPostgresExperiment.test.ts
+      - apps/api/test/application/services/canvasPostgresPlanEvidence.test.ts
+      - apps/api/test/application/services/postgresExperimentStatistics.test.ts
+      - apps/api/test/integration/sqlReadProof/experiment.fixture.ts
+      - apps/api/test/integration/sqlReadProof/experiment.test.ts
+      - apps/api/test/integration/sqlReadProof/planEvidence.test.ts
       - apps/api/test/application/services/captureLocalDatasetUseCase.test.ts
       - apps/api/test/application/services/createProjectUseCase.test.ts
       - >-
@@ -869,30 +875,41 @@ units:
     status: review
     childrenRequired: false
     ownedConcern: >-
-      Authenticate, validate and translate one protected Transform SQL query without compiling or
-      executing rows.
+      Translate scoped Transform SQL inspection requests and evidence responses at the HTTP
+      boundary.
     dddOwner: CanvasTransformSqlProjection
-    cqRails: ProjectCanvasTransformSql
+    cqRails: >-
+      ProjectCanvasTransformSql; RecordCanvasPostgresPlan; ListCanvasPostgresPlans;
+      MeasureCanvasPostgresVariants; ListCanvasPostgresExperiments
     responsibilities:
-      - >-
-        Authenticate, validate and translate one protected Transform SQL query without compiling or
-        executing rows.
+      - Authenticate and validate the model selection, request identity and protected scope.
+      - Dispatch evidence commands and history queries through their separate application ports.
     nonGoals:
       - >-
         No row execution, graph mutation, artifact publication, compiler reimplementation or
         permission grants.
     reasonsToChange:
-      - Versioned authorized Canvas Transform SQL read contract changes.
+      - Authorized Canvas Transform SQL inspection and evidence transport contracts change.
     publicApi:
       - ProjectCanvasTransformSql
+      - RecordCanvasPostgresPlan
+      - ListCanvasPostgresPlans
+      - MeasureCanvasPostgresVariants
+      - ListCanvasPostgresExperiments
     owns:
       - apps/api/src/entrypoints/http/canvasTransformSqlRoutes.ts
+      - apps/api/src/entrypoints/http/canvasPostgresExperimentRoutes.ts
+      - apps/api/src/entrypoints/http/canvasPostgresPlanRoutes.ts
+      - apps/api/src/entrypoints/http/postgresEvidenceRoute.ts
+      - apps/api/test/entrypoints/http/canvasPostgresExperimentRoutes.test.ts
+      - apps/api/test/entrypoints/http/canvasPostgresPlanRoutes.test.ts
       - apps/api/test/entrypoints/http/canvasTransformSqlRoutes.test.ts
     invariants:
       - Current scoped identities and exact canonical revision are mandatory.
     consumers:
-      - Protected Canvas Transform SQL inspection query
+      - Canvas model SQL inspector
     governance:
+      - docs/contracts/data-access-modes.md
       - https://github.com/dunay2/dvt/issues/3765#issuecomment-6726641930
   - id: SYS-API-DBT-ANALYZER
     name: Native dbt project analyzer
