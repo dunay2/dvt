@@ -49,42 +49,94 @@ function invalidDbtProjectFileScope(reason: HttpErrorReason): RouteParseResult<n
   return { ok: false, issue: badRequestIssue(reason, { target: 'query' }) };
 }
 
-export async function authorizeDbtProjectFileRequest(
+type DbtFileAction =
+  typeof AUTHORIZATION_ACTION.workspaceFilesView | typeof AUTHORIZATION_ACTION.workspaceFilesSave;
+export type DbtImportActions =
+  | readonly [DbtFileAction]
+  | readonly [
+      typeof AUTHORIZATION_ACTION.workspaceFilesView,
+      typeof AUTHORIZATION_ACTION.workspaceFilesSave,
+    ];
+
+type DbtAccess = Promise<
+  { readonly scope: WorkspaceStorageScope; readonly context: AuthorizedExecutionContext } | false
+>;
+
+/** File operations whose query consists solely of the environment scope. */
+export function authorizeScopedDbtProjectFiles(
+  request: FastifyRequest<{ Querystring: DbtProjectFileScopeQuery }>,
+  reply: FastifyReply,
+  deps: DbtProjectFileRouteAuthDeps,
+  fileAction: DbtFileAction
+): DbtAccess {
+  const parsed = parseDbtProjectFileScope(request.query);
+  if (!parsed.ok) {
+    httpErrorTranslation.respond(reply, httpErrorTranslation.parse.issue(parsed.issue));
+    return Promise.resolve(false);
+  }
+  return authorizeDbtProjectFileRequest(request, reply, deps, {
+    accessScope: parsed.value,
+    fileAction,
+  });
+}
+
+export function authorizeDbtProjectFileRequest(
   request: FastifyRequest,
   reply: FastifyReply,
   deps: DbtProjectFileRouteAuthDeps,
-  accessScope: ReturnType<typeof buildEnvironmentAccessScope>,
-  fileAction:
-    typeof AUTHORIZATION_ACTION.workspaceFilesView | typeof AUTHORIZATION_ACTION.workspaceFilesSave
-): Promise<
-  { readonly scope: WorkspaceStorageScope; readonly context: AuthorizedExecutionContext } | false
-> {
+  {
+    accessScope,
+    fileAction,
+  }: Readonly<{
+    accessScope: ReturnType<typeof buildEnvironmentAccessScope>;
+    fileAction: DbtFileAction;
+  }>
+): DbtAccess {
+  return authorizeDbtProjectActions(request, reply, deps, {
+    accessScope,
+    actions: [AUTHORIZATION_ACTION.workspaceGraphDraftView, fileAction],
+  });
+}
+
+export async function authorizeDbtProjectActions(
+  request: FastifyRequest,
+  reply: FastifyReply,
+  deps: DbtProjectFileRouteAuthDeps,
+  {
+    accessScope,
+    actions: [action, additional],
+  }: Readonly<{
+    accessScope: ReturnType<typeof buildEnvironmentAccessScope>;
+    actions:
+      | DbtImportActions
+      | readonly [typeof AUTHORIZATION_ACTION.workspaceGraphDraftView, DbtFileAction];
+  }>
+): DbtAccess {
   const auth = await authorizeExecutionScope({
     authenticator: deps.authenticator,
     authorizer: deps.authorizer,
     token: extractBearerToken(request.headers.authorization),
     requestId: request.id,
-    requestedScope: {
-      ...accessScope,
-      action: AUTHORIZATION_ACTION.workspaceGraphDraftView,
-    },
+    requestedScope: { ...accessScope, action },
   });
   if (!auth.ok) {
     httpErrorTranslation.respond(reply, auth.response);
     return false;
   }
 
-  const fileAuthorization = await deps.authorizer.authorize(
-    auth.context.principal,
-    { ...accessScope, action: fileAction },
-    request.id
-  );
-  if (!fileAuthorization.ok) {
-    httpErrorTranslation.respond(
-      reply,
-      httpErrorTranslation.auth.unauthorized(fileAuthorization.reason)
+  if (additional) {
+    const fileAuthorization = await deps.authorizer.authorize(
+      auth.context.principal,
+      { ...accessScope, action: additional },
+      request.id
     );
-    return false;
+    if (!fileAuthorization.ok) {
+      httpErrorTranslation.respond(
+        reply,
+        httpErrorTranslation.auth.unauthorized(fileAuthorization.reason)
+      );
+      return false;
+    }
   }
 
   return {

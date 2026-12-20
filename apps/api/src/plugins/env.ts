@@ -15,6 +15,7 @@ const projectWorkspaceSettings = {
   DVT_GITHUB_APP_CLIENT_ID: optionalSetting,
   DVT_GITHUB_APP_PRIVATE_KEY_FILE: optionalSetting,
   DVT_GITHUB_APP_TENANT_INSTALLATIONS: optionalSetting,
+  DVT_DBT_APPROVED_LOCAL_PACKAGES: optionalSetting,
   DVT_DBT_ANALYZER_BIN: z.string().trim().min(1).default('dbt'),
   DVT_DBT_ANALYZER_PROFILES_DIR: optionalSetting,
   DVT_DBT_ANALYZER_CACHE_DIR: optionalSetting,

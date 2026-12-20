@@ -177,7 +177,11 @@ describe('AppServicesProvider', () => {
     const shellFeedback = { success: vi.fn(), error: vi.fn() };
     const overrides = {
       ...createAppServicesTestOverrides(),
-      dbtProjectImportPort: { validateProject: vi.fn(), importProject: vi.fn() },
+      dbtProjectImportPort: {
+        installPackages: vi.fn(),
+        validateProject: vi.fn(),
+        importProject: vi.fn(),
+      },
       capabilitiesPort: { loadCapabilities: vi.fn() },
       shellFeedback,
     };

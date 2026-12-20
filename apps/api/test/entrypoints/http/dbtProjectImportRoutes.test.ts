@@ -3,6 +3,7 @@ import {
   DbtProjectImportCommandSchema,
   DbtProjectImportValidationReportSchema,
 } from '@dvt/contracts';
+import { DbtProjectPackagesReceiptSchema } from '@dvt/contracts';
 import Fastify from 'fastify';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -15,12 +16,88 @@ import {
   DbtProjectImportRejectedError,
   DbtProjectImportStaleReceiptError,
 } from '../../../src/application/ports/dbtProjectImport.js';
+import { DbtPackageInstallationError } from '../../../src/application/ports/dbtProjectPackages.js';
+import type { InstallDbtProjectPackages } from '../../../src/application/services/dbt/InstallDbtProjectPackages.js';
 import { registerDbtProjectImportRoutes } from '../../../src/entrypoints/http/dbtProjectImportRoutes.js';
 
+type Install = InstallDbtProjectPackages['execute'];
 const SCOPE_QUERY = 'tenantId=tenant-a&projectId=project-a&environmentId=env-a';
 const SCOPE = { tenantId: 'tenant-a', projectId: 'project-a', environmentId: 'env-a' };
 
 describe('dbtProjectImportRoutes', () => {
+  const packages = {
+    schemaVersion: 'install-dbt-project-packages-command.v1',
+    projectRoot: 'analytics',
+  };
+  const url = '/workspace/dbt/import/packages?' + SCOPE_QUERY;
+
+  it('authorizes both scoped actions before resolving dependencies', async () => {
+    const install = vi
+      .fn<Install>()
+      .mockResolvedValue(
+        DbtProjectPackagesReceiptSchema.parse({
+          schemaVersion: 'dbt-project-packages-receipt.v1',
+          projectRoot: 'analytics',
+          packages: [
+            {
+              name: 'raven_metrics',
+              version: '1.0.0',
+              sha256: '88ef2ff3ab87f17103effeea788a3218b3893a141a591deb3399fc1b038fb001',
+            },
+          ],
+          lockSha256: '0'.repeat(64),
+          disposition: 'unchanged',
+        })
+      );
+    const { app, authorize } = buildApp({ install });
+    const response = await app.inject({ method: 'POST', url, payload: packages });
+    expect(response.statusCode).toBe(200);
+    expect(authorize.mock.calls.map(([, request]) => request.action.name)).toEqual([
+      'workspace:files:view',
+      'workspace:files:save',
+    ]);
+    expect(install).toHaveBeenCalledWith(SCOPE, packages);
+  });
+
+  it.each(['workspace:files:view', 'workspace:files:save'])(
+    'rejects packages without %s',
+    async (deny) => {
+      const install = vi.fn<Install>();
+      const { app } = buildApp({ install, deny });
+      const response = await app.inject({ method: 'POST', url, payload: packages });
+      expect(response.statusCode).toBe(403);
+      expect(install).not.toHaveBeenCalled();
+    }
+  );
+
+  it.each([
+    { projectRoot: '../other' },
+    { approved: true },
+    { args: ['--upgrade'] },
+    { projectId: 'elsewhere' },
+  ])('never accepts authority or command arguments from the client %#', async (change) => {
+    const install = vi.fn<Install>();
+    const { app } = buildApp({ install });
+    const response = await app.inject({ method: 'POST', url, payload: { ...packages, ...change } });
+    expect(response.statusCode).toBe(400);
+    expect(install).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['conflict', 409],
+    ['invalid', 422],
+    ['unapproved', 422],
+    ['unavailable', 503],
+  ] as const)('reports a bounded package rejection %s', async (reason, status) => {
+    const install = vi.fn<Install>().mockRejectedValue(new DbtPackageInstallationError(reason));
+    const { app } = buildApp({ install });
+    const response = await app.inject({ method: 'POST', url, payload: packages });
+    expect(response.statusCode).toBe(status);
+    expect(response.json()).toMatchObject({
+      error: { reason: 'dbt_package_installation_' + reason },
+    });
+  });
+
   it('validates an existing project with file-read authority', async () => {
     const validate = vi.fn().mockResolvedValue(validationReport());
     const { app, authorize } = buildApp({ validate });
@@ -145,6 +222,8 @@ function buildApp(
     readonly validate?: ReturnType<typeof vi.fn>;
     readonly executeImport?: ReturnType<typeof vi.fn>;
     readonly authorized?: boolean;
+    readonly deny?: string;
+    readonly install?: Install;
   } = {}
 ): {
   readonly app: ReturnType<typeof Fastify>;
@@ -152,7 +231,7 @@ function buildApp(
 } {
   const app = Fastify({ logger: false });
   const authorize = vi.fn().mockImplementation((_principal, requestedScope) =>
-    input.authorized === false
+    input.authorized === false || requestedScope.action.name === input.deny
       ? { ok: false, reason: 'ACTION_NOT_GRANTED' }
       : {
           ok: true,
@@ -170,6 +249,7 @@ function buildApp(
       authenticateBearerToken: vi.fn().mockResolvedValue({ ok: true, principal: principal() }),
     } as never,
     authorizer: { authorize } as never,
+    installPackages: { execute: input.install ?? vi.fn<Install>() },
     validateUseCase: { execute: input.validate ?? vi.fn() } as never,
     importUseCase: { execute: input.executeImport ?? vi.fn() } as never,
     rateLimit: { max: 100, timeWindow: 60_000 },

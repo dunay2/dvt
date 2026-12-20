@@ -36,6 +36,7 @@ export function DbtProjectImportDialog({
       onProjectRootChange={controller.setProjectRoot}
       onCanvasIdChange={controller.setCanvasId}
       onRestoreFocus={onRestoreFocus}
+      onInstallPackages={() => void controller.installPackages()}
       onValidate={() => void controller.validateProject()}
       onImport={() => void controller.importProject()}
     />

@@ -1,12 +1,23 @@
 /** Owned concern: project dbt import interaction state into presentation-only values. */
 import type {
   DbtProjectImportDiagnostic,
+  DbtProjectPackagesReceipt,
   DbtProjectImportResult,
   DbtProjectImportValidationReport,
 } from '@dvt/contracts';
 
+import type { DbtProjectImportProblem } from '../../ports/dbtProjectImport';
+
 export type DbtProjectImportPhase =
-  'idle' | 'validating' | 'accepted' | 'rejected' | 'importing' | 'imported' | 'failed';
+  | 'idle'
+  | 'installing'
+  | 'installed'
+  | 'validating'
+  | 'accepted'
+  | 'rejected'
+  | 'importing'
+  | 'imported'
+  | 'failed';
 
 export type DbtProjectImportInteractionState = Readonly<{
   phase: DbtProjectImportPhase;
@@ -14,7 +25,8 @@ export type DbtProjectImportInteractionState = Readonly<{
   canvasId: string;
   report: DbtProjectImportValidationReport | null;
   result: DbtProjectImportResult | null;
-  failureMessage: string | null;
+  problem: DbtProjectImportProblem | null;
+  installation?: DbtProjectPackagesReceipt;
 }>;
 
 type PresentationTone = 'neutral' | 'info' | 'success' | 'warning' | 'danger';
@@ -34,27 +46,47 @@ function formatByteCount(byteCount: number): string {
   return `${value.toFixed(value >= 10 ? 1 : 2).replace(/\.0+$|(?<=\.[0-9])0$/, '')} ${units[unitIndex]}`;
 }
 
-function resolveStatus(phase: DbtProjectImportPhase): {
-  readonly label: string;
-  readonly tone: PresentationTone;
-  readonly busy: boolean;
-} {
-  switch (phase) {
-    case 'validating':
-      return { label: 'Validating project', tone: 'info', busy: true };
-    case 'accepted':
-      return { label: 'Ready to import', tone: 'success', busy: false };
-    case 'rejected':
-      return { label: 'Validation rejected', tone: 'danger', busy: false };
-    case 'importing':
-      return { label: 'Importing project', tone: 'info', busy: true };
-    case 'imported':
-      return { label: 'Imported', tone: 'success', busy: false };
-    case 'failed':
-      return { label: 'Operation failed', tone: 'danger', busy: false };
-    case 'idle':
-      return { label: 'Not validated', tone: 'neutral', busy: false };
-  }
+type Status = Readonly<{ busy: boolean; tone: PresentationTone }>;
+
+const byPhase: Readonly<Record<DbtProjectImportPhase, Status>> = {
+  idle: { tone: 'neutral', busy: false },
+  installing: { tone: 'info', busy: true },
+  installed: { tone: 'success', busy: false },
+  validating: { tone: 'info', busy: true },
+  accepted: { tone: 'success', busy: false },
+  rejected: { tone: 'danger', busy: false },
+  importing: { tone: 'info', busy: true },
+  imported: { tone: 'success', busy: false },
+  failed: { tone: 'danger', busy: false },
+};
+
+function presentInventory(report: DbtProjectImportValidationReport | null) {
+  return report == null
+    ? null
+    : {
+        fileCount: report.inventory.fileCount,
+        includedFileCount: report.inventory.includedFileCount,
+        excludedFileCount: report.inventory.excludedFileCount,
+        totalBytesLabel: formatByteCount(report.inventory.totalBytes),
+        files: report.inventory.files.map((file) => ({
+          path: file.path,
+          classification: file.classification,
+          byteSizeLabel: formatByteCount(file.byteSize),
+          decisionLabel: file.decision === 'included' ? 'Included' : 'Excluded',
+          reason: file.decision === 'included' ? null : file.reason,
+        })),
+      };
+}
+
+function actionsFor(state: DbtProjectImportInteractionState, busy: boolean) {
+  const canInstall = !busy && state.phase !== 'imported' && state.projectRoot.trim().length > 0;
+  const canValidate = canInstall && state.canvasId.trim().length > 0;
+  const ready = state.phase === 'accepted' || state.phase === 'failed';
+  return {
+    canInstall,
+    canValidate,
+    canImport: canValidate && ready && state.report?.status === 'accepted',
+  };
 }
 
 function presentDiagnostic(diagnostic: DbtProjectImportDiagnostic) {
@@ -74,37 +106,14 @@ function presentDiagnostic(diagnostic: DbtProjectImportDiagnostic) {
 
 export function buildDbtProjectImportPresentationModel(state: DbtProjectImportInteractionState) {
   const report = state.report;
-  const acceptedReport = report?.status === 'accepted' ? report : null;
-  const identityComplete = state.projectRoot.trim().length > 0 && state.canvasId.trim().length > 0;
-  const status = resolveStatus(state.phase);
-  const inventory =
-    report == null
-      ? null
-      : {
-          fileCount: report.inventory.fileCount,
-          includedFileCount: report.inventory.includedFileCount,
-          excludedFileCount: report.inventory.excludedFileCount,
-          totalBytesLabel: formatByteCount(report.inventory.totalBytes),
-          files: report.inventory.files.map((file) => ({
-            path: file.path,
-            classification: file.classification,
-            byteSizeLabel: formatByteCount(file.byteSize),
-            decisionLabel: file.decision === 'included' ? 'Included' : 'Excluded',
-            reason: file.decision === 'included' ? null : file.reason,
-          })),
-        };
-
+  const status = byPhase[state.phase];
   return {
     phase: state.phase,
     projectRoot: state.projectRoot,
     canvasId: state.canvasId,
     status,
-    canValidate: identityComplete && !status.busy && state.phase !== 'imported',
-    canImport:
-      identityComplete &&
-      (state.phase === 'accepted' || state.phase === 'failed') &&
-      acceptedReport != null &&
-      !status.busy,
+    installation: state.installation,
+    ...actionsFor(state, status.busy),
     project:
       report == null
         ? null
@@ -112,9 +121,9 @@ export function buildDbtProjectImportPresentationModel(state: DbtProjectImportIn
             name: report.projectName ?? 'Not reported',
             adapter: report.adapterType ?? 'Not reported',
           },
-    inventory,
+    inventory: presentInventory(report),
     diagnostics: report?.diagnostics.map(presentDiagnostic) ?? [],
-    failureMessage: state.failureMessage,
+    problem: state.problem,
     receipt:
       state.result == null
         ? null

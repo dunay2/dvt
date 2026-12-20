@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { fireEvent, waitFor } from '@testing-library/dom';
-import React, { act, useState } from 'react';
+import { act, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -16,7 +16,9 @@ function buildModel(
     phase: 'accepted',
     projectRoot: 'analytics',
     canvasId: 'warehouse-analytics',
-    status: { label: 'Ready to import', tone: 'success', busy: false },
+    status: { tone: 'success', busy: false },
+    canInstall: true,
+    installation: undefined,
     canValidate: true,
     canImport: true,
     project: { name: 'warehouse_analytics', adapter: 'postgres' },
@@ -50,7 +52,7 @@ function buildModel(
         location: null,
       },
     ],
-    failureMessage: null,
+    problem: null,
     receipt: null,
     ...overrides,
   };
@@ -89,6 +91,7 @@ describe('DbtProjectImportDialogView', () => {
           onOpenChange={vi.fn()}
           onProjectRootChange={vi.fn()}
           onCanvasIdChange={vi.fn()}
+          onInstallPackages={vi.fn()}
           onValidate={onValidate}
           onImport={onImport}
         />
@@ -117,7 +120,7 @@ describe('DbtProjectImportDialogView', () => {
       phase: 'idle',
       projectRoot: '',
       canvasId: '',
-      status: { label: 'Not validated', tone: 'neutral', busy: false },
+      status: { tone: 'neutral', busy: false },
       canValidate: false,
       canImport: false,
       project: null,
@@ -134,6 +137,7 @@ describe('DbtProjectImportDialogView', () => {
             onOpenChange={vi.fn()}
             onProjectRootChange={onProjectRootChange}
             onCanvasIdChange={vi.fn()}
+            onInstallPackages={vi.fn()}
             onValidate={vi.fn()}
             onImport={vi.fn()}
           />
@@ -165,7 +169,7 @@ describe('DbtProjectImportDialogView', () => {
           open
           model={buildModel({
             phase: 'rejected',
-            status: { label: 'Validation rejected', tone: 'danger', busy: false },
+            status: { tone: 'danger', busy: false },
             canImport: false,
             diagnostics: [
               {
@@ -179,6 +183,7 @@ describe('DbtProjectImportDialogView', () => {
           onOpenChange={vi.fn()}
           onProjectRootChange={vi.fn()}
           onCanvasIdChange={vi.fn()}
+          onInstallPackages={vi.fn()}
           onValidate={vi.fn()}
           onImport={vi.fn()}
         />
@@ -199,7 +204,7 @@ describe('DbtProjectImportDialogView', () => {
           open
           model={buildModel({
             phase: 'imported',
-            status: { label: 'Imported', tone: 'success', busy: false },
+            status: { tone: 'success', busy: false },
             canImport: false,
             receipt: {
               canvasId: 'warehouse-analytics',
@@ -211,6 +216,7 @@ describe('DbtProjectImportDialogView', () => {
           onOpenChange={vi.fn()}
           onProjectRootChange={vi.fn()}
           onCanvasIdChange={vi.fn()}
+          onInstallPackages={vi.fn()}
           onValidate={vi.fn()}
           onImport={vi.fn()}
         />
@@ -235,6 +241,7 @@ describe('DbtProjectImportDialogView', () => {
           onOpenChange={onOpenChange}
           onProjectRootChange={vi.fn()}
           onCanvasIdChange={vi.fn()}
+          onInstallPackages={vi.fn()}
           onValidate={vi.fn()}
           onImport={vi.fn()}
         />
@@ -242,15 +249,16 @@ describe('DbtProjectImportDialogView', () => {
     });
 
     const dialog = document.body.querySelector('[data-slot="dbt-project-import-dialog"]');
-    expect(dialog?.textContent).toContain('Importar proyecto dbt');
-    expect(dialog?.textContent).toContain('Raíz del proyecto');
-    expect(dialog?.textContent).toContain('Listo para importar');
-    expect(dialog?.textContent).toContain('Cancelar');
-    expect(dialog?.textContent).not.toContain('Validate project');
-    expect(dialog?.querySelector('[data-slot="dialog-footer"]')?.className).toContain('flex-col');
-    expect(dialog?.querySelector('[data-slot="dialog-footer"]')?.className).not.toContain(
-      'flex-col-reverse'
-    );
+    const content = dialog!.textContent;
+    expect(content).toContain('Importar proyecto dbt');
+    expect(content).toContain('Raíz del proyecto');
+    expect(content).toContain('Listo para importar');
+    expect(content).toContain('Instalar paquetes');
+    expect(content).toContain('Cancelar');
+    expect(content).not.toContain('Validate project');
+    const footer = dialog!.querySelector('[data-slot="dialog-footer"]')!;
+    expect(footer.className).toContain('flex-col');
+    expect(footer.className).not.toContain('flex-col-reverse');
 
     fireEvent.click(document.body.querySelector('[data-slot="dbt-project-cancel-command"]')!);
     expect(onOpenChange).toHaveBeenCalledWith(false);
@@ -265,13 +273,14 @@ describe('DbtProjectImportDialogView', () => {
           open
           model={buildModel({
             phase: 'importing',
-            status: { label: 'Importing project', tone: 'info', busy: true },
+            status: { tone: 'info', busy: true },
             canValidate: false,
             canImport: false,
           })}
           onOpenChange={onOpenChange}
           onProjectRootChange={vi.fn()}
           onCanvasIdChange={vi.fn()}
+          onInstallPackages={vi.fn()}
           onValidate={vi.fn()}
           onImport={vi.fn()}
         />
@@ -299,6 +308,7 @@ describe('DbtProjectImportDialogView', () => {
           onProjectRootChange={vi.fn()}
           onCanvasIdChange={vi.fn()}
           onRestoreFocus={onRestoreFocus}
+          onInstallPackages={vi.fn()}
           onValidate={vi.fn()}
           onImport={vi.fn()}
         />

@@ -35,6 +35,7 @@ import { PostgresStartRunRequestIdentityStore } from '../infrastructure/startRun
 import type { Env } from '../plugins/env.js';
 
 import { buildCanvasAuthoringAuthorityRuntime } from './canvasAuthoringAuthority/buildCanvasAuthoringAuthorityRuntime.js';
+import { buildDbtPackageInstaller } from './dbtProjectImport/buildDbtPackageInstaller.js';
 import { buildDbtProjectImportRuntime } from './dbtProjectImport/buildDbtProjectImportRuntime.js';
 import { buildDbtProjectRootRelocationRuntime } from './dbtProjectRootRelocation/buildDbtProjectRootRelocationRuntime.js';
 import { buildLocalDataCaptureRuntime } from './localData/buildLocalDataCaptureRuntime.js';
@@ -185,6 +186,7 @@ export async function buildProtectedRuntimeModule(
     }
   );
   const dbtProjectImport = buildDbtProjectImportRuntime({
+    installPackages: buildDbtPackageInstaller(env, storageRuntime.workspaceFilesRoot),
     dataSampleProbe: new PostgresCanvasTransformDataSampleProbe({
       credentialResolver: storageRuntime.postgresCredentialResolver,
       now: () => new Date(),

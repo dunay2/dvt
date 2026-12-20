@@ -17,6 +17,7 @@ export function registerProtectedDbtProjectImportRouteGroup(
 ): void {
   registerDbtProjectImportRoutes(app, {
     ...options.runtimeAuth,
+    installPackages: options.protectedModule.dbtProjectImport.installPackages,
     validateUseCase: options.protectedModule.dbtProjectImport.validateUseCase,
     importUseCase: options.protectedModule.dbtProjectImport.importUseCase,
     rateLimit: {

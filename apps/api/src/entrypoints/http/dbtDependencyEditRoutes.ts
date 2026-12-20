@@ -12,8 +12,7 @@ import { WorkspaceFileBatchIdempotencyConflictError } from '../../application/po
 import type { AuthorizeCommandScopeService } from '../../application/services/authorizeCommandScopeService.js';
 
 import {
-  authorizeDbtProjectFileRequest,
-  parseDbtProjectFileScope,
+  authorizeScopedDbtProjectFiles,
   type DbtProjectFileScopeQuery,
 } from './dbtProjectFileRouteAuthorization.js';
 import { HTTP_ERROR_REASON } from './httpErrorReasonCatalog.js';
@@ -41,16 +40,10 @@ export function registerDbtDependencyEditRoutes(
         respondInvalidRequest(reply);
         return;
       }
-      const parsedScope = parseDbtProjectFileScope(request.query);
-      if (!parsedScope.ok) {
-        httpErrorTranslation.respond(reply, httpErrorTranslation.parse.issue(parsedScope.issue));
-        return;
-      }
-      const authorized = await authorizeDbtProjectFileRequest(
+      const authorized = await authorizeScopedDbtProjectFiles(
         request,
         reply,
         deps,
-        parsedScope.value,
         AUTHORIZATION_ACTION.workspaceFilesSave
       );
       if (!authorized) return;

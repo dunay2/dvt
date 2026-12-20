@@ -797,6 +797,89 @@ Freshness eligibility travels with the negotiated physical relation binding.
 The server requests that binding both before and after compilation.
 Earlier graph clients retain their original wire shape.
 
+## Install approved local macro packages
+
+[The installation decision](https://github.com/dunay2/dvt/issues/4313#issuecomment-7889898921)
+adds the explicit `InstallDbtProjectPackages` action before validation.
+The caller needs both file read and file write access to this tenant,
+project and environment. Opening an existing graph or importing a project
+does not run the installer. Existing projects with dependencies already
+installed retain their original file-authority checks.
+
+```mermaid
+flowchart LR
+  Project[Project files] --> Install[Explicit install]
+  Install --> Scope[Scope, inventory and operator approval]
+  Scope --> CLI[Isolated native dbt deps]
+  CLI --> Lock[Verify lock and package identity]
+  Lock --> Publish[Workspace file batch]
+  Publish --> Check[ValidateDbtProjectImport]
+  Check --> Import[ImportDbtProject]
+  Project --> Check
+```
+
+The supported declaration is a local macro package under
+`vendor/<package>` with a version in its `dbt_project.yml`. The operator
+approves the package name, version and content outside the project.
+The server rejects unsupported installation paths, secret files, linked
+files, external sources, transitive dependencies and packages that do
+not match the approved content. A native lock pins the local declaration.
+The separate operator approval pins the version and actual bytes.
+
+Run dbt in a disposable, profile-free directory with only the validated
+package inputs and fixed installer configuration. Verify that native
+resolution selected exactly the approved packages. Publish verified
+regular files into `dbt_packages` and the lock through the existing
+batch mutation port with expected inventory and file revisions.
+A changed input or conflicting installed file requires review. A repeat
+with identical inputs must leave the same files and lock. A later
+import analyzes these installed bytes with the normal project and
+execution permissions.
+
+### Configure the operator allowlist
+
+Use `DVT_DBT_APPROVED_LOCAL_PACKAGES` on the API. Supply a JSON array
+of exact `name`, `version` and lowercase `sha256` records. An empty
+list or missing setting denies installation. Never accept these values
+from a browser request or from project YAML. Review the macro code
+before adding an approval. Remove the approval to stop new installs.
+Already imported revisions retain their execution policy.
+
+Supported packages use lowercase names, an explicit semantic version,
+`config-version: 2` and one or more UTF-8 SQL files in `macros/`.
+Use `packages.yml` at the project root and the default installation
+directory. For example, declare one approved package as follows.
+
+```yaml
+packages:
+  - local: vendor/raven_metrics
+```
+
+From the reviewed package directory, this example computes the digest
+over its relative paths and exact UTF-8 bytes. The sorted array uses
+forward slashes and compact JSON. A changed line ending changes the
+approval. Resolve only regular files in a clean tree.
+
+```python
+from hashlib import sha256
+from pathlib import Path
+import json
+
+root = Path(".")
+paths = sorted(root.rglob("*"), key=lambda path: path.as_posix())
+if any(path.is_symlink() for path in paths):
+    raise ValueError("Review regular package files only")
+entries = [[path.as_posix(), sha256(path.read_bytes()).hexdigest()]
+           for path in paths if path.is_file()]
+print(sha256(json.dumps(entries, separators=(",", ":")).encode()).hexdigest())
+```
+
+Open **Import dbt project**, enter the root and choose **Install packages**.
+Check the resolved versions and lock fingerprint. Validate the project
+again before importing. If a lock or installed file differs, review
+the project files in version control. The installer will not overwrite
+either or remove unlisted files.
+
 ## Explicit Non-Goals
 
 - ZIP, Git, and dbt Cloud import adapters.

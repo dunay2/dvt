@@ -5,7 +5,7 @@ import {
   DbtProjectImportValidationReportSchema,
 } from '@dvt/contracts';
 import { fireEvent, waitFor } from '@testing-library/dom';
-import React, { act } from 'react';
+import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -102,10 +102,79 @@ describe('DbtProjectImportDialog', () => {
     vi.clearAllMocks();
   });
 
+  it('installs only on request, invalidates the accepted receipt, and keeps the selected root', async () => {
+    const validateProject = vi.fn(async () => VALIDATION_REPORT);
+    const installPackages = vi
+      .fn()
+      .mockResolvedValue({
+        schemaVersion: 'dbt-project-packages-receipt.v1',
+        projectRoot: 'analytics',
+        disposition: 'installed',
+        packages: [
+          {
+            name: 'raven_metrics',
+            version: '1.0.0',
+            sha256: '88ef2ff3ab87f17103effeea788a3218b3893a141a591deb3399fc1b038fb001',
+          },
+        ],
+        lockSha256: '0'.repeat(64),
+      });
+    const importProject = vi.fn();
+    const onImported = vi.fn();
+    await act(async () => {
+      root.render(
+        <AppServicesProvider
+          overrides={{ dbtProjectImportPort: { validateProject, installPackages, importProject } }}
+        >
+          <DbtProjectImportDialog open onClose={vi.fn()} onImported={onImported} />
+        </AppServicesProvider>
+      );
+    });
+    const button = (name: string): HTMLButtonElement =>
+      document.body.querySelector<HTMLButtonElement>(
+        '[data-slot="dbt-project-' + name + '-command"]'
+      )!;
+    const change = (name: string, value: string): void => {
+      fireEvent.change(
+        document.body.querySelector('[data-slot="dbt-project-import-' + name + '"]')!,
+        { target: { value } }
+      );
+    };
+    expect(button('packages').disabled).toBe(true);
+    await act(async () => {
+      change('root', 'analytics');
+      change('canvas-id', 'qa');
+      fireEvent.click(button('validate'));
+    });
+    await waitFor(() => expect(button('import').disabled).toBe(false));
+    expect(installPackages).not.toHaveBeenCalled();
+    await act(async () => {
+      fireEvent.click(button('packages'));
+    });
+    expect(installPackages).toHaveBeenCalledWith({
+      schemaVersion: 'install-dbt-project-packages-command.v1',
+      projectRoot: 'analytics',
+    });
+    expect(document.body.textContent).toContain('raven_metrics');
+    expect(document.body.textContent).toContain('1.0.0');
+    expect(button('import').disabled).toBe(true);
+    expect(button('validate').disabled).toBe(false);
+    expect(validateProject).toHaveBeenCalledOnce();
+    expect(importProject).not.toHaveBeenCalled();
+    await act(async () => {
+      change('root', 'changed');
+    });
+    expect(document.body.textContent).not.toContain('raven_metrics');
+  });
+
   it('invalidates accepted validation after identity changes and imports from the real receipt', async () => {
     const validateProject = vi.fn(async () => VALIDATION_REPORT);
     const importProject = vi.fn(async () => IMPORT_RESULT);
-    const port: IDbtProjectImportPort = { validateProject, importProject };
+    const port: IDbtProjectImportPort = {
+      validateProject,
+      importProject,
+      installPackages: vi.fn(),
+    };
     const onImported = vi.fn();
 
     await act(async () => {
