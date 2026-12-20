@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  pgString,
   pgColumnRef,
   pgQualifiedColumnRef,
   pgRangeSubselect,
@@ -35,6 +36,59 @@ function retained(ast: PostgresAstNode, options = sqlResolution): void {
 }
 
 describe('SQLREAD complete admission and lexical resolution', () => {
+  it('only preserves a generated materialization cast at the outer boundary', () => {
+    const cast = (name: string, modifiers: number[] = [], schema = 'pg_catalog') => ({
+      TypeCast: {
+        arg: pgQualifiedColumnRef('result', 'c0'),
+        typeName: {
+          names: [pgString(schema), pgString(name)],
+          typemod: -1,
+          typmods: modifiers.map((ival) => ({ A_Const: { ival: { ival } } })),
+        },
+      },
+    });
+    const output = (val: PostgresAstNode) =>
+      sqlWith(nestedSql(), { targetList: [{ ResTarget: { name: 'value', val } }] });
+    for (const value of [cast('text'), cast('numeric', [38, 0]), cast('numeric', [12, 2])]) {
+      const ast = output(value);
+      const rewritten = simplifyGeneratedPostgresSqlAst(ast, sqlResolution);
+      expect(rewritten.retained).toBeUndefined();
+      expect(rewritten.steps.length).toBeGreaterThan(0);
+      expect(sqlBody(rewritten.ast).targetList).toEqual([
+        {
+          ResTarget: {
+            name: 'value',
+            val: { TypeCast: { ...value.TypeCast, arg: pgQualifiedColumnRef('c', 'country') } },
+          },
+        },
+      ]);
+      retained(ast);
+      const nested = sqlSelect(
+        [{ name: 'value', column: 'value', from: 'q' }],
+        [pgRangeSubselect(ast, 'q')]
+      );
+      expect(simplifyGeneratedPostgresSqlAst(nested, sqlResolution).retained?.code).toBe(
+        'unsupported_shape'
+      );
+    }
+    for (const value of [
+      cast('text', [1]),
+      cast('text', [], 'custom'),
+      cast('numeric', [0, 0]),
+      cast('numeric', [6, 7]),
+      cast('numeric', [38]),
+      cast('int4'),
+    ]) {
+      expect(simplifyGeneratedPostgresSqlAst(output(value), sqlResolution).retained?.code).toBe(
+        'unsupported_shape'
+      );
+    }
+    const withoutScalars = { resolvedColumns: sqlResolution.resolvedColumns };
+    expect(
+      simplifyGeneratedPostgresSqlAst(output(cast('text')), withoutScalars).retained
+    ).toBeDefined();
+  });
+
   it('rejects operator tokens that only become valid names through coercion', () => {
     const column = pgQualifiedColumnRef('result', 'c1');
     const nullTest = { arg: column, nulltesttype: 'IS_NULL' };

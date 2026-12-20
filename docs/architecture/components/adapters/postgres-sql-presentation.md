@@ -177,6 +177,15 @@ predicates. A filtered input to an outer join retains its filter inside the
 input. The stricter profile applies to manual syntax, external producers and
 native view definitions.
 
+The outer SELECT of an authorized physical projection can include the
+materializer's explicit `pg_catalog.text` or `pg_catalog.numeric(p, s)` cast
+on a direct column. Require native scalar evidence and the existing decimal
+bounds. Bind the operand inside the cast. The reference mapper preserves the
+outer conversion, its precision, scale and output label throughout fusion.
+A cast inside a derived table could be discarded by column pruning or fusion,
+so nested casts in output lists retain the entire candidate. This rule
+never admits casts in manual, logical or external-producer projections.
+
 The [same-database/opaque-view continuation](https://github.com/dunay2/dvt/issues/3786#issuecomment-6920704890)
 handles compiled dbt references to views. The reader collects only the selected
 view dependency closure in the same native catalog snapshot, bounded to 128

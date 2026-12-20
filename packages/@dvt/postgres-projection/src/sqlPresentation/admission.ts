@@ -19,6 +19,7 @@ import {
   type SqlTarget,
 } from './bindings.js';
 import { inputAlias, joinPayload, physicalInput } from './inputs.js';
+import { bindMaterializedOutput } from './materializedOutput.js';
 import { SqlPredicateAdmission } from './predicates.js';
 import type { SqlResolution } from './resolution.js';
 import {
@@ -85,7 +86,7 @@ class SqlAdmission {
     const outputs = new Map<string, SqlTarget>();
     arrayAt(value, position.path).forEach((value, index) => {
       const field = childPosition(position, 'SelectStmt', 'targetList', index);
-      const target = this.target(value, scope, field);
+      const target = this.target(value, scope, field, position.depth === 0);
       if (outputs.has(target.name)) reject('duplicate_binding', field.path);
       outputs.set(target.name, target);
     });
@@ -93,12 +94,20 @@ class SqlAdmission {
     return outputs;
   }
 
-  private target(value: unknown, scope: SqlScope, { path, depth }: SqlPosition): SqlTarget {
+  private target(
+    value: unknown,
+    scope: SqlScope,
+    { path, depth }: SqlPosition,
+    outermost: boolean
+  ): SqlTarget {
     const target = payload(objectAt(value, path), 'ResTarget', ['name', 'val', 'location'], path);
     const valuePath = [...path, 'ResTarget', 'val'];
-    const reference = this.traversal.visit(target['val'], { path: valuePath, depth }, (node) =>
-      bindColumn(node, scope, valuePath)
-    );
+    const materializing = outermost && this.resolution.generated && this.resolution.scalarSemantics;
+    const reference = this.traversal.visit(target['val'], { path: valuePath, depth }, (node) => {
+      if (materializing && node['TypeCast'] !== undefined)
+        return bindMaterializedOutput(node, scope, valuePath);
+      return bindColumn(node, scope, valuePath);
+    });
     if (!this.resolution.generated) requireScalar(reference, valuePath);
     const name = target['name'] === undefined ? reference.column : nameAt(target['name'], path);
     return { name, target, value: objectAt(target['val'], path), reference };

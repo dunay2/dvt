@@ -70,10 +70,10 @@ async function validateProjectionStatements({
     if (original.status === 'invalid') return original;
     return { status: 'valid' as const, statements: { sql: original.canonicalSql } };
   }
-  for (const statement of [sql, comparison.sql]) {
-    const parsed = await parsePostgresSelect(statement);
-    if (parsed.status === 'invalid') return parsed;
-  }
+  const original = await parsePostgresSelect(sql);
+  if (original.status === 'invalid') return original;
+  const readable = await parsePostgresSelect(comparison.sql);
+  if (readable.status === 'invalid') return readable;
   return { status: 'valid' as const, statements: { sql, comparisonSql: comparison.sql } };
 }
 

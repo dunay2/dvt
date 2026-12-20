@@ -125,7 +125,7 @@ function nativePresentation(
   return { reader, presentation };
 }
 
-function fixtureProjection(
+export function fixtureProjection(
   draft: DraftFixture['draft'],
   producers: DraftFixture['externalProducers']
 ): ResolveCanvasTransformProjection {
