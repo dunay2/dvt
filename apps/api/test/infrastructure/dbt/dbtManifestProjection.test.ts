@@ -3,6 +3,37 @@ import { describe, expect, it } from 'vitest';
 import { projectDbtManifest } from '../../../src/infrastructure/dbt/dbtManifestProjection.js';
 
 describe('projectDbtManifest', () => {
+  it.each([
+    ['placed_at', { warn_after: { count: 1, period: 'hour' } }, true],
+    ['placed_at', { error_after: { count: 2, period: 'day' } }, true],
+    ['placed_at', { error_after: { count: -1, period: 'hour' } }, false],
+    ['placed_at', { error_after: { count: 1, period: 'month' } }, false],
+    ['placed_at', { error_after: null, warn_after: null }, false],
+    ['', { warn_after: { count: 1, period: 'minute' } }, false],
+  ] as const)('projects only freshness eligibility for %s and %j', (field, freshness, eligible) => {
+    const id = 'source.analytics.raw.orders';
+    const projection = projectDbtManifest({
+      metadata: { dbt_version: '1.12.8', project_name: 'analytics' },
+      nodes: {},
+      sources: {
+        [id]: {
+          unique_id: id,
+          resource_type: 'source',
+          name: 'orders',
+          schema: 'raw',
+          source_name: 'raw',
+          package_name: 'analytics',
+          identifier: 'physical_orders',
+          original_file_path: 'models/sources.yml',
+          loaded_at_field: field,
+          freshness,
+        },
+      },
+    });
+    const target = projection.resources.find((resource) => resource.uniqueId === id);
+    expect(target?.freshnessEnabled).toBe(eligible ? true : undefined);
+    expect(JSON.stringify(target)).not.toContain('placed_at');
+  });
   it('keeps unit identities, model edges and fixture counts without fixture rows', () => {
     const id = 'unit_test.demo.amounts.cents_from_price';
     const target = 'model.demo.amounts';

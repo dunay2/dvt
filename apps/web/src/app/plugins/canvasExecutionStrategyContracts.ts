@@ -1,5 +1,9 @@
 /** Owned concern: declare execution posture for registered Canvas runtimes. */
-import type { DbtExecutionTargetIdentity, GenericGraphSourceV1 } from '@dvt/contracts';
+import type {
+  DbtFileOperation,
+  DbtExecutionTargetIdentity,
+  GenericGraphSourceV1,
+} from '@dvt/contracts';
 
 export type CanvasExecutionStrategy =
   | {
@@ -22,6 +26,7 @@ export type CanvasExecutionStrategy =
       analysisSha256: string;
       dbtVersion: string;
       plannerGraphSource: GenericGraphSourceV1;
+      operation?: DbtFileOperation | undefined;
       executionTarget: DbtExecutionTargetIdentity;
     }
   | {

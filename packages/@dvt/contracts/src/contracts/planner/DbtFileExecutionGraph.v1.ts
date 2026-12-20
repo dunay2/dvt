@@ -5,6 +5,11 @@
  * @consequence The target of a unit test remains visible without scheduling a write.
  * @version 1.0.0
  */
+import {
+  projectDbtFileOperation,
+  type DbtFileOperation,
+  type DbtFileOperationStepKind,
+} from './DbtFileOperation.v1.js';
 import type { DbtProjectGraphProjection } from './DbtProjectGraphProjection.v1.js';
 import { isDbtUnitTestId } from './DbtStepSelector.v1.js';
 import type { GenericGraphNodeV1, GenericGraphSourceV1 } from './ExecutionPlan.v1.js';
@@ -18,7 +23,8 @@ const resources = {
   seed: { stepKind: KNOWN_STEP_KINDS.DBT_SEED, role: 'input' },
 } as const;
 
-export type DbtFileStepKind = (typeof resources)[keyof typeof resources]['stepKind'];
+export type DbtFileStepKind =
+  DbtFileOperationStepKind | (typeof resources)[keyof typeof resources]['stepKind'];
 
 function fileNode(
   resource: DbtProjectGraphProjection['nodes'][number]
@@ -54,9 +60,9 @@ function executableParents(
   return result.sort();
 }
 
-export function projectDbtFileExecutionGraph(
+function fileSteps(
   projection: Pick<DbtProjectGraphProjection, 'nodes' | 'edges'>
-): GenericGraphSourceV1 {
+): GenericGraphNodeV1[] {
   const inline = new Set(
     projection.nodes
       .filter((node) => node.resourceType === 'model' && node.materialized === 'ephemeral')
@@ -75,14 +81,22 @@ export function projectDbtFileExecutionGraph(
     incoming.add(sourceUniqueId);
     parents.set(targetUniqueId, incoming);
   }
+  return [...nodes.keys()]
+    .filter((id) => !inline.has(id))
+    .sort()
+    .map((id) => ({ ...nodes.get(id)!, dependsOn: executableParents(id, parents, inline) }));
+}
+
+export function projectDbtFileExecutionGraph(
+  projection: Pick<DbtProjectGraphProjection, 'nodes' | 'edges'>,
+  operation?: DbtFileOperation
+): GenericGraphSourceV1 {
+  const steps = fileSteps(projection);
   return {
     kind: 'generic-graph-v1',
     sourceFamily: 'dbt',
     sourceVersion: '1.0',
-    nodes: [...nodes.keys()]
-      .filter((id) => !inline.has(id))
-      .sort()
-      .map((id) => ({ ...nodes.get(id)!, dependsOn: executableParents(id, parents, inline) })),
+    nodes: operation ? projectDbtFileOperation(projection.nodes, steps, operation) : steps,
   };
 }
 

@@ -138,6 +138,7 @@ function projectDbtGraphWireResponse(
       const legacyNode = { ...node };
       delete legacyNode.modelAlias;
       delete legacyNode.sourceLocation;
+      delete legacyNode.freshnessEnabled;
       if (projectionFeature === undefined) {
         delete legacyNode.identifier;
         delete legacyNode.sourceIdentity;

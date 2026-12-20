@@ -2,16 +2,17 @@
 import { sha256HexUtf8 } from '@dvt/crypto';
 import { z } from 'zod';
 
-import { DbtStepEvidenceSchema } from './DbtStepEvidence.v1.js';
+import {
+  DbtStepEvidenceSchema,
+  DbtStepIdentitySchema,
+  isPublicDbtIdentifier,
+} from './DbtStepEvidence.v1.js';
 
 export const DBT_SAMPLE_MAX_BYTES = 16 * 1024;
 export const DBT_SAMPLE_MAX_ROWS = 10;
 export const DBT_SAMPLE_MARKER = '_raven_invocation_id';
 export const DbtAuditIdentifierSchema = z.string().regex(/^[a-z][a-z0-9_]{0,62}$/u);
-const column = DbtAuditIdentifierSchema.refine(
-  (name) =>
-    !/(password|secret|token|credential|private_key|api_key|passwd|authorization)/u.test(name)
-);
+const column = DbtAuditIdentifierSchema.refine(isPublicDbtIdentifier);
 export const DbtSampleColumnsSchema = z
   .array(column)
   .min(1)
@@ -33,25 +34,14 @@ export const DbtTestFailureSampleSchema = z
   .refine((input) => input.rows.every((row) => row.length === input.columns.length));
 
 const digest = DbtStepEvidenceSchema.shape.planSha256;
-export const StoredDbtStepEvidenceSchema = DbtStepEvidenceSchema.extend({
+export const StoredDbtStepEvidenceSchema = DbtStepEvidenceSchema.safeExtend({
   failureSampleRef: z
     .object({ sha256: digest, sizeBytes: z.number().int().positive().max(DBT_SAMPLE_MAX_BYTES) })
     .strict()
     .optional(),
 });
 
-export const DbtSampleIdentitySchema = DbtStepEvidenceSchema.pick({
-  tenantId: true,
-  projectId: true,
-  environmentId: true,
-  runId: true,
-  planId: true,
-  planVersion: true,
-  planSha256: true,
-  stepId: true,
-  logicalAttemptId: true,
-  activityAttempt: true,
-});
+export const DbtSampleIdentitySchema = DbtStepIdentitySchema;
 
 export const StoredDbtTestFailureSampleSchema = z
   .object({

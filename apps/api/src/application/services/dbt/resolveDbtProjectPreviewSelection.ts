@@ -58,7 +58,13 @@ async function readCurrentProjection(
   provenance: DbtProjectFilesProvenance
 ) {
   try {
-    const value = await owner.execute({ canvasId: provenance.canvasId, scope });
+    const value = await owner.execute({
+      canvasId: provenance.canvasId,
+      scope,
+      ...(provenance.operation?.command === 'source freshness'
+        ? { includeGovernedSourceIdentity: true }
+        : {}),
+    });
     const mismatch = findProvenanceMismatch(value, provenance);
     if (mismatch !== null) return reject('dbt_project_preview_provenance_stale', mismatch);
     return { ok: true as const, value };
@@ -135,9 +141,22 @@ function previewRequest(
 function authorizedGraph(
   projection: DbtProjectGraphProjection,
   submitted: GenericGraphSourceV1,
-  selected: readonly string[]
+  provenance: DbtProjectFilesProvenance
 ) {
-  const graph = projectDbtFileExecutionGraph(projection);
+  const selected = provenance.selectedUniqueIds;
+  const graph = projectDbtFileExecutionGraph(projection, provenance.operation);
+  if (
+    provenance.operation &&
+    !sameStringSet(
+      selected,
+      graph.nodes.map((node) => node.nodeId)
+    )
+  ) {
+    return reject(
+      'dbt_project_selection_provenance_mismatch',
+      'The command requires exactly the selected resource and its authorized dependencies.'
+    );
+  }
   const canonicalGraph = buildAuthoritativeGraph(graph, selected);
   if (!canonicalGraph.ok) {
     return canonicalGraph;
@@ -168,7 +187,7 @@ async function prepareSelection(
   const authority = await readCurrentProjection(deps.projectGraph, scope, provenance);
   if (!authority.ok) return authority;
   const projection = authority.value;
-  const authorized = authorizedGraph(projection, input.graphSource, provenance.selectedUniqueIds);
+  const authorized = authorizedGraph(projection, input.graphSource, provenance);
   if (!authorized.ok) return authorized;
   const parameters = selectedParameters(input, projection, provenance, scope.environmentId);
   if (!parameters.ok) return parameters;

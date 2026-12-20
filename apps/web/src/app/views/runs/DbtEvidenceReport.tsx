@@ -1,5 +1,6 @@
 /** Owned concern: present bounded native dbt observations alongside the plan and attempt. */
 import { isDbtUnitTestId, type DbtStepEvidence } from '@dvt/contracts';
+import { DbtResourceEvidence } from './DbtResourceEvidence';
 import type { DbtEvidenceCopy } from './dbtStepEvidenceCopy';
 
 function Fact({
@@ -50,6 +51,7 @@ export function DbtEvidenceReport({
         <Fact label={copy.activity} value={activityAttempt} />
         <Fact label={copy.version} value={observations.dbtVersion} />
       </dl>
+      <DbtResourceEvidence observations={observations} copy={copy} />
       {children}
       <details>
         <summary className="cursor-pointer text-xs">{copy.identity}</summary>
@@ -57,6 +59,7 @@ export function DbtEvidenceReport({
           <Fact label={copy.outcome} value={evidence.outcome} />
           <Fact label={copy.started} value={evidence.startedAt} />
           <Fact label={copy.finished} value={evidence.finishedAt} />
+          <Fact label={copy.invocation} value={observations.invocationId} />
           <Fact label={copy.plan} value={planSha256} />
           <Fact label={copy.artifact} value={digest} />
         </dl>

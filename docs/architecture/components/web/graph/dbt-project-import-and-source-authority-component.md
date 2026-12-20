@@ -747,6 +747,56 @@ flowchart LR
 cover the negative tests and scope. The same workspace, preview, Run and
 diagnostic permissions apply throughout the journey.
 
+## Native commands for one selected resource
+
+[The command matrix](https://github.com/dunay2/dvt/issues/4313#issuecomment-7889510452)
+extends the file-backed preview. Flow asks for the operation and a named
+target. The ordinary graph selection remains available when the user
+returns to the default mode. This choice is scoped to the current
+projection. A missing target, changed revision or unavailable profile
+blocks admission.
+
+```mermaid
+flowchart LR
+  Files[Versioned files] --> Manifest[Native manifest]
+  Manifest --> Default[Existing resource selection]
+  Manifest --> One[Explicit command and one root]
+  Default --> Plan[PreviewExecutionPlan]
+  One --> Plan
+  Plan --> Check[Recompute authorized closure and compile]
+  Check --> Run[StartRun]
+  Run --> CLI[Temporal dbt plugin]
+  CLI --> Artifacts[Invocation-local native artifacts]
+  Artifacts --> Report[ReadDbtStepEvidence]
+```
+
+| Command                   | Scope admitted from the manifest                                                                                                                                                                                             | Receipt                                                                                                                                                                           |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BuildDbtResource`        | One materialized model and its materialized model ancestors. Each step uses `dbt build` with an exact selector and `--indirect-selection empty`. Ephemeral models compile inline. Seeds and tests retain explicit selection. | The matching model result from `run_results.json`.                                                                                                                                |
+| `CheckDbtSourceFreshness` | One physical source with a loaded-at field and at least one native freshness threshold. The selected file and source identity must survive compilation.                                                                      | The matching `sources.json` result, age, check time and maximum loaded timestamp. An expired source with status `error` fails the Run.                                            |
+| `GenerateDbtResourceDocs` | One materialized model. The command can inspect an existing relation without building it.                                                                                                                                    | A selected model in `catalog.json` matching the native manifest for the same invocation, including physical columns and types. Compile results alone cannot satisfy this request. |
+
+The browser can only name the command and resource. It cannot provide
+a CLI program, flags, paths or selector text. Preview binds the command
+and target to the revision and execution environment. The API derives
+the authorized graph again, checks its closure and binds the literal
+selectors. The worker verifies the selected identity before dispatch.
+The existing plan, Run and log permissions apply in the same tenant,
+project and environment.
+
+The attempt diagnostics contain only bounded facts. Render project
+descriptions and doc blocks through the authorized manifest projection.
+Keep raw artifacts, SQL, database credentials and worker output private.
+No command is triggered by displaying or refreshing Flow.
+
+The new operation kinds are reserved for a file-backed request with
+an exact selector. Generic graph topology alone cannot admit them.
+Run recovery checks the command, all step identities and the invocation
+digests bound to the selected revision.
+Freshness eligibility travels with the negotiated physical relation binding.
+The server requests that binding both before and after compilation.
+Earlier graph clients retain their original wire shape.
+
 ## Explicit Non-Goals
 
 - ZIP, Git, and dbt Cloud import adapters.

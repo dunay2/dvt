@@ -251,6 +251,60 @@ describe('DbtPreviewCompilationGate', () => {
   });
 });
 
+describe('native source freshness admission', () => {
+  const source = {
+    ...model,
+    uniqueId: 'source.analytics.raw.orders',
+    resourceType: 'source' as const,
+    originalFilePath: 'models/checks.yml',
+    fqn: ['analytics', 'raw', 'orders'],
+    sourceName: 'raw',
+    identifier: 'physical_orders',
+    sourceLocation: { schema: 'raw' },
+    freshnessEnabled: true as const,
+  };
+  const compiledSource = {
+    ...source,
+    sourceTableDeclaration: {
+      uniqueId: source.uniqueId,
+      filePath: source.originalFilePath,
+      sourceName: 'raw',
+      tableName: 'orders',
+      schema: 'raw',
+      identifier: 'physical_orders',
+    },
+  };
+  const request = { ...input, resources: [source] };
+  it('binds the logical source even when it uses a physical alias', async () => {
+    const { gate, analysis, analyze } = setup();
+    analyze.mockResolvedValue({ ...analysis, resources: [compiledSource] });
+    expect(await gate.execute(request)).toMatchObject({
+      ok: true,
+      selectors: new Map([
+        [
+          source.uniqueId,
+          {
+            version: 'v1',
+            uniqueId: source.uniqueId,
+            selector: 'package:analytics,resource_type:source,file:checks.yml,source:raw.orders',
+          },
+        ],
+      ]),
+    });
+  });
+  it.each([
+    { originalFilePath: 'other/checks.yml' },
+    { freshnessEnabled: undefined },
+    { identifier: 'changed' },
+    { sourceTableDeclaration: { ...compiledSource.sourceTableDeclaration, schema: 'elsewhere' } },
+    { sourceName: 'different' },
+  ])('rejects a changed or ineligible source %j', async (change) => {
+    const { gate, analysis, analyze } = setup();
+    analyze.mockResolvedValue({ ...analysis, resources: [{ ...compiledSource, ...change }] });
+    expect(await gate.execute(request)).toMatchObject({ ok: false });
+  });
+});
+
 describe('CSV file admission', () => {
   const seed = {
     ...model,

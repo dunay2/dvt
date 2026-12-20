@@ -4,6 +4,8 @@
  * revision, selection and destination before reusing the native compiler's arguments.
  */
 import {
+  DBT_FILE_OPERATION_STEP_KINDS,
+  isDbtFileOperationStepKind,
   DbtVariablesJsonSchema,
   mergeRunParameterDefinitions,
   projectDbtRunVariables,
@@ -97,11 +99,26 @@ export function hasSubmittedDbtInvocation(input: {
   );
 }
 
+function matchesFileCommand(
+  steps: ExecutionPlan['steps'],
+  provenance?: DbtProjectFilesProvenance
+): boolean {
+  if (!provenance?.operation) return !steps.some((step) => isDbtFileOperationStepKind(step.kind));
+  const kind = DBT_FILE_OPERATION_STEP_KINDS[provenance.operation.command];
+  const ids = new Set(provenance.selectedUniqueIds);
+  if (steps.length !== ids.size) return false;
+  return steps.every(
+    (step) =>
+      step.kind === kind && ids.delete(step.stepId) && hasInvocationDigests(step.stepTypeConfig)
+  );
+}
+
 export function readDbtInvocationVariables(
   plan: ExecutionPlan,
   provenance?: DbtProjectFilesProvenance,
   dbtVariablesJson?: string
 ): { ok: true; dbtVariablesJson?: string } | { ok: false } {
+  if (!matchesFileCommand(plan.steps, provenance)) return { ok: false };
   if (
     dbtVariablesJson === undefined &&
     !plan.steps.some((step) => hasInvocationDigests(step.stepTypeConfig))

@@ -8,6 +8,7 @@ import {
   DBT_STEP_SELECTOR_CUSTOM_KEY,
   DbtStepSelectorSchema,
   isExactDbtSeedSelector,
+  isExactDbtSourceSelector,
   isExactDbtUnitTestSelector,
   type DbtStepSelector,
   type GenericGraphSourceV1,
@@ -65,6 +66,12 @@ function hasAmbiguousName(resources: readonly Resource[], id: string, name: stri
   return resources.some((node) => node.uniqueId !== id && overlapsQualifiedName(node, name));
 }
 
+function selectorIdentity(resource: Resource, qualifiedName: string): string {
+  return resource.resourceType === 'source'
+    ? `source:${resource.sourceName}.${resource.name}`
+    : `fqn:${qualifiedName}`;
+}
+
 function selectResource(
   resource: Resource,
   files: ReadonlyMap<string, Resource[]>
@@ -76,12 +83,14 @@ function selectResource(
   const qualifiedName = fqn.join('.');
   const siblings = files.get(fileKey(resource, file))!;
   if (hasAmbiguousName(siblings, uniqueId, qualifiedName)) return undefined;
-  const selector = `package:${packageName},resource_type:${resourceType},file:${file},fqn:${qualifiedName}`;
+  const identity = selectorIdentity(resource, qualifiedName);
+  const selector = `package:${packageName},resource_type:${resourceType},file:${file},${identity}`;
   const parsed = DbtStepSelectorSchema.safeParse({ version: 'v1', uniqueId, selector });
   return parsed.success ? checkedSelector(resourceType, parsed.data) : undefined;
 }
 
 function checkedSelector(type: Resource['resourceType'], target: DbtStepSelector) {
+  if (type === 'source' && !isExactDbtSourceSelector(target)) return;
   if (type === 'unit_test' && !isExactDbtUnitTestSelector(target)) return;
   if (type === 'seed' && !isExactDbtSeedSelector(target)) return;
   return target;

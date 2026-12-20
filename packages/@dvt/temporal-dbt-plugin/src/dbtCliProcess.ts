@@ -14,6 +14,7 @@ import { promisify } from 'node:util';
 
 import { DbtTestAssertionFailure } from './dbtCliFailures.js';
 import type { DbtCliCommandRunner } from './dbtCliTypes.js';
+import { confirmDbtMetadataCommand } from './dbtCommandReceipt.js';
 import { assertDbtRunResult, dbtTestFailureCount } from './dbtRunResult.js';
 import { readFailureSampleRequest } from './diagnostics/dbtFailureSample.js';
 import { streamDbtEvents } from './diagnostics/streamDbtEvents.js';
@@ -30,18 +31,38 @@ export const runDbtCommand: DbtCliCommandRunner = async (dbtBin, args, options) 
   // The project's normal cleanup also removes these invocation-local artifacts.
   const target = await mkdtemp(join(options.cwd, '.dvt-run-'));
   const format = options.diagnostics ? diagnosticFlags(args) : [];
+  const [command] = args;
   const result = await executeDbtProcess(
     dbtBin,
     [...args, ...format, '--target-path', target, '--write-json'],
     options
-  ).catch(async (error: unknown) => {
-    await classifyDbtFailure(error, target, options);
-    throw error;
-  });
+  ).catch((error: unknown) => handleCommandFailure(error, { command, target, options }));
+  if (command === 'docs' || command === 'source') {
+    await confirmDbtMetadataCommand(command, target, options);
+    return result;
+  }
   const { results } = await readDbtInvocationResults(target, options);
   assertDbtRunResult(results, options.expectedUniqueId);
   return result;
 };
+
+async function handleCommandFailure(
+  error: unknown,
+  {
+    command,
+    target,
+    options,
+  }: Readonly<{
+    command: string | undefined;
+    target: string;
+    options: Parameters<DbtCliCommandRunner>[2];
+  }>
+): Promise<never> {
+  if (command === 'source') {
+    if (isDbtHandledError(error)) await confirmDbtMetadataCommand(command, target, options);
+  } else if (command !== 'docs') await classifyDbtFailure(error, target, options);
+  throw error;
+}
 
 async function classifyDbtFailure(
   error: unknown,

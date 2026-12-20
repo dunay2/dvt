@@ -32,6 +32,12 @@ export type CanvasViewCopy = {
   readonly operationReferenceLabel: string;
   readonly operationFetchLabel: string;
   readonly operationUnsupportedLabel: string;
+  readonly dbtCommand: string;
+  readonly dbtGraphSelection: string;
+  readonly dbtResource: string;
+  readonly dbtChooseResource: string;
+  readonly dbtNoTarget: string;
+  readonly dbtNeedsFreshness: string;
   readonly dbtFileProject: string;
   readonly dbtFileLoading: string;
   readonly dbtFileLoadingMessage: string;

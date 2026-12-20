@@ -8,6 +8,7 @@ import {
   createDefaultStepTypeRegistry,
   parseExecutionSelection,
   parsePlanRef,
+  projectDbtFileExecutionGraph,
   type ExecutionPlan,
   type RunParameterOverride,
 } from '@dvt/contracts';
@@ -94,7 +95,12 @@ function createPreview(
       const context = buildContext();
       await expect(
         preview.execute(
-          { ...input, provenance, parameterOverrides },
+          {
+            ...input,
+            graphSource: projectDbtFileExecutionGraph(project, provenance.operation),
+            provenance,
+            parameterOverrides,
+          },
           {
             ...context,
             scope: buildEnvironmentAccessScope(
@@ -111,6 +117,59 @@ function createPreview(
 }
 
 describe('dbt parameters at Preview admission and Run binding', () => {
+  it('distinguishes explicit model commands and refuses a forged step kind', async () => {
+    const build = { command: 'build' as const, resourceId: MODEL_ID };
+    const docs = { command: 'docs generate' as const, resourceId: MODEL_ID };
+    const built = await createPreview(projection, { ...PROVENANCE, operation: build }).compile([]);
+    const catalogued = await createPreview(projection, { ...PROVENANCE, operation: docs }).compile(
+      []
+    );
+    expect(built.steps[0]?.kind).toBe('DBT_BUILD');
+    expect(catalogued.steps[0]?.kind).toBe('DBT_DOCS');
+    expect(built.metadata.planId).not.toBe(catalogued.metadata.planId);
+    expect(runBinding(built)).toMatchObject({ ok: true });
+    expect(runBinding(catalogued)).toMatchObject({ ok: true });
+    const { preview, compiler } = createPreview(projection);
+    await expect(
+      preview.execute(
+        {
+          ...input,
+          provenance: { ...PROVENANCE, operation: docs },
+          graphSource: projectDbtFileExecutionGraph(projection, build),
+        },
+        buildContext()
+      )
+    ).resolves.toMatchObject({
+      kind: 'selection-rejected',
+      rejection: { cause: 'dbt_project_graph_source_mismatch' },
+    });
+    expect(compiler.execute).not.toHaveBeenCalled();
+  });
+
+  it('refuses incomplete or substituted operation bindings on replay', async () => {
+    const operation = { command: 'build' as const, resourceId: MODEL_ID };
+    const plan = await createPreview(projection, { ...PROVENANCE, operation }).compile([]);
+    const unbound = plan.steps.map((step) => ({
+      ...step,
+      stepTypeConfig: { custom: step.stepTypeConfig?.custom },
+    }));
+    const cases = [
+      { ...plan, steps: unbound },
+      { ...plan, steps: plan.steps.map((step) => ({ ...step, kind: 'DBT_DOCS' })) },
+      {
+        ...plan,
+        steps: plan.steps.map((step) => ({ ...step, stepId: 'model.analytics.unrelated' })),
+      },
+      { ...plan, steps: unbound, observability: {} },
+    ];
+    for (const invalid of cases) {
+      expect(runBinding(invalid)).toMatchObject({
+        ok: false,
+        ...RUN_REJECTIONS.dbtProvenanceInvalid,
+      });
+    }
+  });
+
   it('distinguishes edited revisions with identical topology and native defaults', async () => {
     const original = createPreview(projection);
     const contentSetSha256 = asSha256HexString('e'.repeat(64));

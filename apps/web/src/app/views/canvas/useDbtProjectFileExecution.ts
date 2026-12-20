@@ -13,6 +13,7 @@ import {
 } from '../../services/AppServicesContext';
 import type { CanonicalEdge, CanonicalNode } from '../../types/canonical';
 import { buildDbtProjectFileExecutionStrategy } from './dbtProjectFileExecutionStrategy';
+import { useDbtFileCommand } from './useDbtFileCommand';
 import { useCanvasExecutionActions } from './useCanvasExecutionActions';
 import { resolveCanvasRunAdmission } from './canvasRuntimePolicy';
 import { useCanvasNavigationActions } from './useCanvasNavigationActions';
@@ -56,15 +57,21 @@ export function useDbtProjectFileExecution(args: {
     useGraphDbtWorkspaceArtifactPublicationCommandPort();
   const graphDbtModelCompilationQuery = useGraphDbtModelCompilationQueryPort();
   const navigation = useCanvasNavigationActions();
+  const command = useDbtFileCommand({ ...args, environment: args.store.selectedEnvironment });
   const executionStrategy = useMemo(
-    () => (args.projection == null ? null : buildDbtProjectFileExecutionStrategy(args.projection)),
-    [args.projection]
+    () =>
+      args.projection == null || command.blocked
+        ? null
+        : buildDbtProjectFileExecutionStrategy(args.projection, command.operation),
+    [args.projection, command.blocked, command.operation]
   );
   const canPlan =
-    args.store.userPermissions.canPlan && args.projection?.capabilities.canPreview === true;
+    !command.blocked &&
+    args.store.userPermissions.canPlan &&
+    args.projection?.capabilities.canPreview === true;
   const runAdmission = resolveCanvasRunAdmission({
     permissionGranted: args.store.userPermissions.canRun,
-    executionAvailable: args.projection?.capabilities.canRun === true,
+    executionAvailable: !command.blocked && args.projection?.capabilities.canRun === true,
     draftBarrier: null,
   });
   const canRun = runAdmission.allowed;
@@ -78,7 +85,7 @@ export function useDbtProjectFileExecution(args: {
     executionStrategy,
     canonicalNodes: args.canonicalNodes,
     canonicalEdges: args.canonicalEdges,
-    selectionIntent: args.selectionIntent,
+    selectionIntent: command.intent,
     workspaceNodeIds: args.workspaceNodeIds,
     canPlan,
     runAdmission,
@@ -121,7 +128,7 @@ export function useDbtProjectFileExecution(args: {
     [args.refetchProjectGraph]
   );
   const executionSelectionRecovery = useCanvasExecutionSelectionRecovery({
-    enabled: true,
+    enabled: !command.explicit,
     selectionIntent: args.selectionIntent,
     workspaceNodeIds: args.workspaceNodeIds,
     executableNodeIds: recoveryGraph.executableNodeIds,
@@ -136,7 +143,12 @@ export function useDbtProjectFileExecution(args: {
     ...actions,
     canPlan,
     canRun,
-    canSelectExecution: canPlan || canRun,
+    canSelectExecution: !command.explicit && (canPlan || canRun),
+    commandBar:
+      args.projection?.capabilities.canPreview && args.store.userPermissions.canPlan
+        ? command.bar
+        : undefined,
+    commandSelection: command.explicit ? command.intent.nodeIds : undefined,
     executionStrategy,
     executionSelectableNodeIds,
     executionSelectionRecovery,
