@@ -13,6 +13,7 @@ import type { ProtectedRuntimeModule } from '../../modules/types.js';
 import type { Env } from '../../plugins/env.js';
 
 import { registerCanvasModelSqlRoutes } from './canvasModelSqlRoutes.js';
+import { registerCanvasPostgresExperimentRoutes } from './canvasPostgresExperimentRoutes.js';
 import { registerCanvasPostgresPlanRoutes } from './canvasPostgresPlanRoutes.js';
 import { registerCanvasTransformDataSampleRoutes } from './canvasTransformDataSampleRoutes.js';
 import { registerCanvasTransformSqlRoutes } from './canvasTransformSqlRoutes.js';
@@ -204,6 +205,11 @@ function registerProtectedCanvasRoutes(
   registerCanvasTransformDataSampleRoutes(app, {
     ...dependencies.runtimeAuth,
     query: dependencies.previewCanvasTransformRowsUseCase,
+    rateLimit: protectedRateLimit,
+  });
+  registerCanvasPostgresExperimentRoutes(app, {
+    ...dependencies.runtimeAuth,
+    experiments: dependencies.canvasPostgresExperiments,
     rateLimit: protectedRateLimit,
   });
   registerCanvasPostgresPlanRoutes(app, {

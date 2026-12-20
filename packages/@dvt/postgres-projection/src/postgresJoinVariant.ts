@@ -43,8 +43,8 @@ function equalityOrdinals(
   if (keys?.length !== 1) return null;
   const [key] = keys;
   if (key?.kind === 'group' || key?.operator !== 'equal') return null;
-  if (key.left.kind !== 'field' || key.right.kind !== 'field') return null;
   const { left, right } = key;
+  if (left.kind !== 'field' || right.kind !== 'field') return null;
   return [Math.min(left.ordinal, right.ordinal), Math.max(left.ordinal, right.ordinal)];
 }
 
@@ -138,18 +138,31 @@ function rebindDocument(
   });
 }
 
+function ownsAllRelations(sidecar: DvtSubstraitSemanticDocumentV1['sidecar']): boolean {
+  return sidecar.relations.every((entry) => !entry.authoringOwnerRelationId && !entry.producerRef);
+}
+
+function projectEmission(
+  output: IndexedRelation
+): { common: RelCommon; ordinals: readonly number[] } | null {
+  const project = output.relation.relType;
+  if (project.case !== 'project') return null;
+  const { common, advancedExtension, expressions } = project.value;
+  if (expressions.length || advancedExtension) return null;
+  if (common?.emitKind.case !== 'emit') return null;
+  if (hasCommonMetadata(common)) return null;
+  return { common, ordinals: common.emitKind.value.outputMapping };
+}
+
 function directProjection(
   first: SubstraitSchemas
 ): { common: RelCommon; input: IndexedRelation; ordinals: readonly number[] } | null {
   const { relations, rootId } = first.index;
   const output = relations.get(rootId)!;
-  const project = output.relation.relType;
-  if (project.case !== 'project') return null;
-  const { common, advancedExtension, expressions } = project.value;
-  if (expressions.length || advancedExtension) return null;
-  if (common?.emitKind.case !== 'emit' || hasCommonMetadata(common)) return null;
+  const direct = projectEmission(output);
+  if (!direct) return null;
+  const { common, ordinals } = direct;
   const input = relations.get(output.inputs[0]!)!;
-  const ordinals = common.emitKind.value.outputMapping;
   return canCompose(input, output, ordinals) ? { input, common, ordinals } : null;
 }
 
@@ -157,8 +170,7 @@ export function postgresJoinVariant(
   source: DvtSubstraitSemanticDocumentV1
 ): PostgresJoinVariant | null {
   const { sidecar } = DvtSubstraitSemanticDocumentV1Schema.parse(source);
-  if (sidecar.relations.some((entry) => entry.authoringOwnerRelationId || entry.producerRef))
-    return null;
+  if (!ownsAllRelations(sidecar)) return null;
   const plan = decodeDvtSubstraitPlanV1(source);
   const root = plan.relations[0]!.relType;
   if (plan.relations.length !== 1 || root.case !== 'root') return null;

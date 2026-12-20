@@ -152,6 +152,7 @@ function resolveDbtBundleArtifactStore(env: Env) {
 }
 
 export type ContentAddressedArtifactRuntime = {
+  readonly fileReadRoot?: string;
   readonly artifactStore: IContentAddressedArtifactStore;
   readonly locateArtifact: (identity: {
     readonly tenantId: string;
@@ -184,6 +185,7 @@ export function resolveContentAddressedArtifactRuntime(
   );
   return {
     artifactStore: new FileContentAddressedArtifactStore({ rootPath }),
+    fileReadRoot: rootPath,
     locateArtifact: ({ tenantId, sha256 }) =>
       locateFileContentAddressedArtifact({ rootPath, tenantId, sha256 }),
   };

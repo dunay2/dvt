@@ -115,13 +115,20 @@ const forecast = z.strictObject({
 });
 export type PostgresExperimentForecast = z.infer<typeof forecast>;
 
+export const POSTGRES_PREVIEW_PROTOCOL = {
+  instrumentation: 'EXPLAIN (ANALYZE, FORMAT JSON, TIMING OFF, SUMMARY ON)',
+  statementTimeoutMs: 3000,
+  budgetMs: 30000,
+  rule: 'direct-join-emission.v1',
+} as const;
+
 const experiment = z.strictObject({
   schemaVersion: z.literal('canvas-postgres-experiment.v1'),
   mode: z.literal('preview'),
-  instrumentation: z.literal('EXPLAIN (ANALYZE, FORMAT JSON, TIMING OFF, SUMMARY ON)'),
-  statementTimeoutMs: z.literal(3000),
-  budgetMs: z.literal(30000),
-  rule: z.literal('direct-join-emission.v1'),
+  instrumentation: z.literal(POSTGRES_PREVIEW_PROTOCOL.instrumentation),
+  statementTimeoutMs: z.literal(POSTGRES_PREVIEW_PROTOCOL.statementTimeoutMs),
+  budgetMs: z.literal(POSTGRES_PREVIEW_PROTOCOL.budgetMs),
+  rule: z.literal(POSTGRES_PREVIEW_PROTOCOL.rule),
   profile: DvtSubstraitProfileRefV1Schema,
   request: MeasureCanvasPostgresVariantsSchema,
   scope: WorkspaceGraphDraftScopeSchema,
