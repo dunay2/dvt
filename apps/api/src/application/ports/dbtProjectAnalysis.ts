@@ -46,7 +46,7 @@ export type DbtProjectAnalysisDependency = Omit<ProjectedEdge, 'id'>;
 
 export type DbtProjectAnalysisIdentity = Readonly<{
   uniqueId: string;
-  resourceType: 'model' | 'source' | 'test' | 'snapshot' | 'seed' | 'macro';
+  resourceType: 'model' | 'source' | 'test' | 'unit_test' | 'snapshot' | 'seed' | 'macro';
   name: string;
   packageName: string;
   sourceName?: string;

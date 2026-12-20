@@ -44,6 +44,22 @@ function runWithResults(
   });
 }
 
+it('requires a receipt for the selected unit test and recovers its native failures', async () => {
+  const id = 'unit_test.analytics.orders.cents_from_price';
+  const unit = { unique_id: id, status: 'pass', failures: 0 };
+  const expected = { expectedUniqueId: id };
+  await runWithResults([unit], expected);
+  await expect(
+    runWithResults([{ ...unit, status: 'fail', failures: 1 }], expected, 1)
+  ).rejects.toThrow(/^dbt test failure count: 1$/u);
+  await expect(runWithResults([unit, accepted], expected)).rejects.toThrow(
+    'DBT_STEP_RESULT_UNCONFIRMED'
+  );
+  await expect(runWithResults([unit], { expectedUniqueId: testId })).rejects.toThrow(
+    'DBT_STEP_RESULT_UNCONFIRMED'
+  );
+});
+
 it('accepts the model and native project hooks from the same invocation', async () => {
   await expect(
     runWithResults([{ unique_id: 'operation.analytics.start', status: 'success' }, accepted])

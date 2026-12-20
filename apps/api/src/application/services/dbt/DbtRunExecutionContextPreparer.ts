@@ -11,6 +11,7 @@ import {
   PostgresCredentialRefSchema,
   RUN_REJECTIONS,
   collectRequiredCapabilitiesForSteps,
+  isDbtUnitTestId,
   type ExecutionPlan,
   type IStepTypeRegistry,
   type RunExecutionRejection,
@@ -37,16 +38,16 @@ import {
 } from '../dbtPlanExecutionBinding.js';
 
 type BoundTarget = DbtPlanExecutionBinding & { sampleCredentialRef?: string };
+function isDataTest(step: ExecutionPlan['steps'][number]): boolean {
+  return step.kind === KNOWN_STEP_KINDS.DBT_TEST && !isDbtUnitTestId(step.stepId);
+}
+
 function bindTestConnection(
   source: Extract<DbtPlanExecutionBinding, { ok: true }>,
   plan: ExecutionPlan,
   credentialRef: string
 ): BoundTarget {
-  if (
-    !source.expectedContentSetSha256 ||
-    !plan.steps.some((step) => step.kind === KNOWN_STEP_KINDS.DBT_TEST)
-  )
-    return source;
+  if (!source.expectedContentSetSha256 || !plan.steps.some(isDataTest)) return source;
   const alias = PostgresCredentialRefSchema.safeParse(credentialRef);
   return alias.success ? { ...source, sampleCredentialRef: alias.data } : source;
 }

@@ -53,7 +53,7 @@ async function classifyDbtFailure(
   if (!isDbtHandledError(error) || id === undefined) return;
   const count = dbtTestFailureCount(results, id);
   if (count === undefined) return;
-  if (options.diagnostics)
+  if (options.diagnostics && id.startsWith('test.'))
     options.diagnostics.failureTable = await readFailureSampleRequest(target, artifact, id);
   throw new DbtTestAssertionFailure(count);
 }

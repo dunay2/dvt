@@ -26,6 +26,7 @@ import {
   sameStringSet,
 } from './dbtPreviewSelectionPolicy.js';
 import { bindDbtInvocationGraph, resolveDbtCompileVariables } from './dbtRunParameterBinding.js';
+import { unitTestTargets } from './dbtUnitTestTargets.js';
 
 type DbtPreviewSelectionDependencies = Readonly<{
   projectGraph: Pick<ProjectDbtGraphFromFilesUseCase, 'execute'>;
@@ -192,6 +193,7 @@ export async function resolveDbtProjectPreviewSelection(
     adapter: provenance.executionTarget.adapter,
     targetName: provenance.executionTarget.targetName,
     resources,
+    ...unitTestTargets(resources, projection.nodes),
     ...(dbtVariablesJson === undefined
       ? {}
       : { dbtVariablesJson, expectedDependencies: projection.edges }),

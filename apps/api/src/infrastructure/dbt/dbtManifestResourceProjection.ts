@@ -27,6 +27,7 @@ export const SUPPORTED_RESOURCE_TYPES = new Set([
   'seed',
   'snapshot',
   'test',
+  'unit_test',
   'exposure',
   'metric',
 ]);
@@ -84,7 +85,7 @@ export function projectResource(
     })
     .filter((column): column is NonNullable<typeof column> => column !== null)
     .sort((left, right) => left.name.localeCompare(right.name));
-  const testMetadata = projectedType === 'test' ? projectTestMetadata(resource) : undefined;
+  const testMetadata = projectTestMetadata(resource);
   const compiledSql =
     projectedType === 'model' || projectedType === 'test' || projectedType === 'snapshot'
       ? stringValue(resource.compiled_code)

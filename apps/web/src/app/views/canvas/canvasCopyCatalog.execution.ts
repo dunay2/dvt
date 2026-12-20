@@ -39,6 +39,10 @@ export const canvasViewExecutionCopyByKey = {
     'Several connections match dbt target {target}. Ask the environment administrator to select the connection for this profile.',
   dbtExecutionConnectionInvalid:
     'Connection {connection} cannot be verified for dbt target {target}. Check the profile and connection in this environment.',
+  dbtUnitTestTitle: 'Unit test',
+  dbtUnitInputs: 'Inputs',
+  dbtUnitExpectedRows: 'Expected rows',
+  dbtUnitPreview: 'Run this test alone to check the model with example data without publishing it.',
   planPreviewExecutionTargetTitle: 'Execution target',
   planPreviewExecutionTargetCaption: 'Runtime posture that will be used when the run starts.',
   planPreviewExecutorLabel: 'Executor',

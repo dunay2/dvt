@@ -3,6 +3,49 @@ import { describe, expect, it } from 'vitest';
 import { projectDbtManifest } from '../../../src/infrastructure/dbt/dbtManifestProjection.js';
 
 describe('projectDbtManifest', () => {
+  it('keeps unit identities, model edges and fixture counts without fixture rows', () => {
+    const id = 'unit_test.demo.amounts.cents_from_price';
+    const target = 'model.demo.amounts';
+    const projection = projectDbtManifest({
+      metadata: { dbt_version: '1.12.8', project_name: 'demo' },
+      nodes: {
+        [target]: {
+          unique_id: target,
+          resource_type: 'model',
+          name: 'amounts',
+          package_name: 'demo',
+          original_file_path: 'models/amounts.sql',
+        },
+      },
+      sources: {},
+      unit_tests: {
+        [id]: {
+          unique_id: id,
+          resource_type: 'unit_test',
+          name: 'cents_from_price',
+          model: 'amounts',
+          package_name: 'demo',
+          original_file_path: 'models\\amounts.yml',
+          fqn: ['demo', 'amounts', 'cents_from_price'],
+          depends_on: { nodes: [target] },
+          given: [{ input: "source('raw','orders')", rows: [{ amount: 'private-value' }] }],
+          expect: { rows: [{ cents: 1000 }, { cents: 1250 }] },
+        },
+      },
+    });
+    expect(projection.resources.find((r) => r.uniqueId === id)).toMatchObject({
+      resourceType: 'unit_test',
+      originalFilePath: 'models/amounts.yml',
+      testMetadata: { targetUniqueId: target, inputCount: 1, expectedRowCount: 2 },
+    });
+    expect(projection.identities.map((i) => i.uniqueId)).toContain(id);
+    expect(projection.dependencies).toContainEqual({
+      sourceUniqueId: target,
+      targetUniqueId: id,
+      relation: 'test_target',
+    });
+    expect(JSON.stringify(projection)).not.toContain('private-value');
+  });
   it('exposes invalid parameter metadata on its model while keeping its siblings available', () => {
     const model = { resource_type: 'model', name: 'orders', package_name: 'demo' };
     const manifest = projectDbtManifest({
@@ -24,57 +67,58 @@ describe('projectDbtManifest', () => {
       manifest.resources.find((item) => item.name === 'customers')?.runParameterError
     ).toBeUndefined();
   });
-  it('projects supported resources and reports unsupported graph resources', () => {
+  describe('mixed dbt graph', () => {
+    const mixedResources = {
+      'model.analytics.orders': {
+        unique_id: 'model.analytics.orders',
+        resource_type: 'model',
+        name: 'orders',
+        package_name: 'analytics',
+        original_file_path: 'models\\orders.sql',
+        patch_path: 'analytics://models/schema.yml',
+        description: 'Curated customer orders',
+        config: {
+          meta: {
+            dvt: {
+              run_parameters: [
+                { name: 'minimum_amount', type: 'integer', enabledBy: 'apply_minimum' },
+              ],
+            },
+          },
+        },
+        depends_on: {
+          nodes: ['source.analytics.raw.orders'],
+          macros: ['macro.analytics.normalize_order'],
+        },
+        columns: {},
+        tags: [],
+      },
+      'analysis.analytics.audit': {
+        unique_id: 'analysis.analytics.audit',
+        resource_type: 'analysis',
+        name: 'audit',
+        package_name: 'analytics',
+        depends_on: { nodes: ['model.analytics.orders'] },
+      },
+      'model.dbt_utils.orders': {
+        unique_id: 'model.dbt_utils.orders',
+        resource_type: 'model',
+        name: 'orders',
+        package_name: 'dbt_utils',
+        original_file_path: 'models/orders.sql',
+        patch_path: 'dbt_utils://models/schema.yml',
+        depends_on: { nodes: [] },
+        columns: {},
+        tags: [],
+      },
+    };
     const projection = projectDbtManifest({
       metadata: {
         dbt_version: '1.10.0',
         adapter_type: 'postgres',
         project_name: 'analytics',
       },
-      nodes: {
-        'model.analytics.orders': {
-          unique_id: 'model.analytics.orders',
-          resource_type: 'model',
-          name: 'orders',
-          package_name: 'analytics',
-          original_file_path: 'models\\orders.sql',
-          patch_path: 'analytics://models/schema.yml',
-          description: 'Curated customer orders',
-          config: {
-            meta: {
-              dvt: {
-                run_parameters: [
-                  { name: 'minimum_amount', type: 'integer', enabledBy: 'apply_minimum' },
-                ],
-              },
-            },
-          },
-          depends_on: {
-            nodes: ['source.analytics.raw.orders'],
-            macros: ['macro.analytics.normalize_order'],
-          },
-          columns: {},
-          tags: [],
-        },
-        'analysis.analytics.audit': {
-          unique_id: 'analysis.analytics.audit',
-          resource_type: 'analysis',
-          name: 'audit',
-          package_name: 'analytics',
-          depends_on: { nodes: ['model.analytics.orders'] },
-        },
-        'model.dbt_utils.orders': {
-          unique_id: 'model.dbt_utils.orders',
-          resource_type: 'model',
-          name: 'orders',
-          package_name: 'dbt_utils',
-          original_file_path: 'models/orders.sql',
-          patch_path: 'dbt_utils://models/schema.yml',
-          depends_on: { nodes: [] },
-          columns: {},
-          tags: [],
-        },
-      },
+      nodes: mixedResources,
       sources: {
         'source.analytics.raw.orders': {
           unique_id: 'source.analytics.raw.orders',
@@ -111,75 +155,83 @@ describe('projectDbtManifest', () => {
       },
     });
 
-    expect(projection.resources.map((resource) => resource.uniqueId)).toEqual(
-      ['model.dbt_utils.orders', 'model.analytics.orders', 'source.analytics.raw.orders'].sort()
-    );
-    expect(projection.adapterType).toBe('postgres');
-    expect(projection.projectName).toBe('analytics');
-    expect(projection.resources).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          uniqueId: 'model.analytics.orders',
-          originalFilePath: 'models/orders.sql',
-          descriptionFilePath: 'models/schema.yml',
-          description: 'Curated customer orders',
-          runParameters: [{ name: 'minimum_amount', type: 'integer', enabledBy: 'apply_minimum' }],
-        }),
-        expect.objectContaining({
-          uniqueId: 'source.analytics.raw.orders',
-          identifier: 'orders-physical',
-          originalFilePath: 'models/sources/src_raw.yml',
-          descriptionFilePath: 'models/sources/src_raw.yml',
-          sourceTableDeclaration: {
+    it('projects supported resources including declared source identity', () => {
+      expect(projection.resources.map((resource) => resource.uniqueId)).toEqual(
+        ['model.dbt_utils.orders', 'model.analytics.orders', 'source.analytics.raw.orders'].sort()
+      );
+      expect(projection.adapterType).toBe('postgres');
+      expect(projection.projectName).toBe('analytics');
+      expect(projection.resources).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            uniqueId: 'model.analytics.orders',
+            originalFilePath: 'models/orders.sql',
+            descriptionFilePath: 'models/schema.yml',
+            description: 'Curated customer orders',
+            runParameters: [
+              { name: 'minimum_amount', type: 'integer', enabledBy: 'apply_minimum' },
+            ],
+          }),
+          expect.objectContaining({
             uniqueId: 'source.analytics.raw.orders',
-            filePath: 'models/sources/src_raw.yml',
-            sourceName: 'raw',
-            tableName: 'orders',
-            database: 'analytics',
-            schema: 'raw',
             identifier: 'orders-physical',
-          },
-          sourceIdentityRef: {
-            database: 'analytics',
-            connectionId: 'warehouse-prod',
-            schema: 'raw',
-            databaseUser: 'warehouse_reader',
-          },
-        }),
-      ])
-    );
-    expect(
-      projection.resources.find((resource) => resource.uniqueId === 'model.dbt_utils.orders')
-    ).not.toHaveProperty('descriptionFilePath');
-    expect(projection.dependencies).toEqual([
-      {
-        sourceUniqueId: 'source.analytics.raw.orders',
-        targetUniqueId: 'model.analytics.orders',
-        relation: 'dependency',
-      },
-    ]);
-    expect(projection.identities).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          uniqueId: 'model.analytics.orders',
-          dependencyUniqueIds: ['source.analytics.raw.orders'],
-          macroUniqueIds: ['macro.analytics.normalize_order'],
-        }),
-        expect.objectContaining({
-          uniqueId: 'macro.analytics.normalize_order',
-          resourceType: 'macro',
-          originalFilePath: 'macros/normalize_order.sql',
-        }),
-      ])
-    );
-    expect(projection.identities.map((identity) => identity.uniqueId)).toEqual(
-      [...projection.identities.map((identity) => identity.uniqueId)].sort()
-    );
-    expect(projection.diagnostics).toContainEqual({
-      code: 'dbt_resource_not_projected',
-      severity: 'warning',
-      message:
-        'analysis.analytics.audit uses unsupported dbt resource type analysis and is not represented on the Canvas.',
+            originalFilePath: 'models/sources/src_raw.yml',
+            descriptionFilePath: 'models/sources/src_raw.yml',
+            sourceTableDeclaration: {
+              uniqueId: 'source.analytics.raw.orders',
+              filePath: 'models/sources/src_raw.yml',
+              sourceName: 'raw',
+              tableName: 'orders',
+              database: 'analytics',
+              schema: 'raw',
+              identifier: 'orders-physical',
+            },
+            sourceIdentityRef: {
+              database: 'analytics',
+              connectionId: 'warehouse-prod',
+              schema: 'raw',
+              databaseUser: 'warehouse_reader',
+            },
+          }),
+        ])
+      );
+      expect(
+        projection.resources.find((resource) => resource.uniqueId === 'model.dbt_utils.orders')
+      ).not.toHaveProperty('descriptionFilePath');
+    });
+    it('relates models to their physical inputs and macros', () => {
+      expect(projection.dependencies).toEqual([
+        {
+          sourceUniqueId: 'source.analytics.raw.orders',
+          targetUniqueId: 'model.analytics.orders',
+          relation: 'dependency',
+        },
+      ]);
+      expect(projection.identities).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            uniqueId: 'model.analytics.orders',
+            dependencyUniqueIds: ['source.analytics.raw.orders'],
+            macroUniqueIds: ['macro.analytics.normalize_order'],
+          }),
+          expect.objectContaining({
+            uniqueId: 'macro.analytics.normalize_order',
+            resourceType: 'macro',
+            originalFilePath: 'macros/normalize_order.sql',
+          }),
+        ])
+      );
+      expect(projection.identities.map((identity) => identity.uniqueId)).toEqual(
+        [...projection.identities.map((identity) => identity.uniqueId)].sort()
+      );
+    });
+    it('reports unsupported graph resources', () => {
+      expect(projection.diagnostics).toContainEqual({
+        code: 'dbt_resource_not_projected',
+        severity: 'warning',
+        message:
+          'analysis.analytics.audit uses unsupported dbt resource type analysis and is not represented on the Canvas.',
+      });
     });
   });
 

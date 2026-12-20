@@ -1,11 +1,12 @@
 /**
  * Owned concern: map native dbt resource identities and edges to the planner's shared vocabulary.
  * @baseline ADR-0060: the project manifest owns semantics, never the projected Canvas cards.
- * @decision Explicit seed loads are independent of normal dependency traversal.
- * @consequence Only a requested CSV contributes a write and ordering edges to that plan.
+ * @decision Only explicitly selected seeds and unit tests participate in the execution graph.
+ * @consequence The target of a unit test remains visible without scheduling a write.
  * @version 1.0.0
  */
 import type { DbtProjectGraphProjection } from './DbtProjectGraphProjection.v1.js';
+import { isDbtUnitTestId } from './DbtStepSelector.v1.js';
 import type { GenericGraphNodeV1, GenericGraphSourceV1 } from './ExecutionPlan.v1.js';
 import { KNOWN_STEP_KINDS } from './StepKindRegistry.v1.js';
 
@@ -13,6 +14,7 @@ const resources = {
   model: { stepKind: KNOWN_STEP_KINDS.DBT_MODEL, role: 'transform' },
   snapshot: { stepKind: KNOWN_STEP_KINDS.DBT_SNAPSHOT, role: 'transform' },
   test: { stepKind: KNOWN_STEP_KINDS.DBT_TEST, role: 'check' },
+  unit_test: { stepKind: KNOWN_STEP_KINDS.DBT_TEST, role: 'check' },
   seed: { stepKind: KNOWN_STEP_KINDS.DBT_SEED, role: 'input' },
 } as const;
 
@@ -67,6 +69,7 @@ export function projectDbtFileExecutionGraph(
     if (node) nodes.set(node.nodeId, node);
   }
   for (const { sourceUniqueId, targetUniqueId } of projection.edges) {
+    if (isDbtUnitTestId(targetUniqueId)) continue;
     if (!nodes.has(sourceUniqueId) || !nodes.has(targetUniqueId)) continue;
     const incoming = parents.get(targetUniqueId) ?? new Set<string>();
     incoming.add(sourceUniqueId);
@@ -83,6 +86,10 @@ export function projectDbtFileExecutionGraph(
   };
 }
 
+function needsExplicitSelection(node: GenericGraphNodeV1): boolean {
+  return node.stepKind === KNOWN_STEP_KINDS.DBT_SEED || isDbtUnitTestId(node.nodeId);
+}
+
 export function eligibleDbtFileNodes(
   graph: GenericGraphSourceV1,
   requestedIds: readonly string[]
@@ -90,7 +97,7 @@ export function eligibleDbtFileNodes(
   const requested = new Set(requestedIds);
   const excluded = new Set(
     graph.nodes
-      .filter((node) => node.stepKind === KNOWN_STEP_KINDS.DBT_SEED && !requested.has(node.nodeId))
+      .filter((node) => needsExplicitSelection(node) && !requested.has(node.nodeId))
       .map((node) => node.nodeId)
   );
   if (!excluded.size) return graph.nodes;

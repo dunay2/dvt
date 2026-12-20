@@ -16,6 +16,12 @@ import type {
 import type { WorkspaceStorageScope } from '../../ports/workspaceFiles.js';
 
 import { compiledDbtStepSelectors } from './dbtCompiledStepSelectors.js';
+import { confirmedModels, matchesUnitTest } from './dbtUnitTestTargets.js';
+
+type CompilationResource = Pick<
+  DbtProjectGraphProjection['nodes'][number],
+  'uniqueId' | 'resourceType' | 'originalFilePath' | 'materialized' | 'testMetadata'
+>;
 
 type CompilationInput = Readonly<{
   scope: WorkspaceStorageScope;
@@ -24,10 +30,8 @@ type CompilationInput = Readonly<{
   dbtVersion: string;
   adapter: string;
   targetName: string;
-  resources: readonly Pick<
-    DbtProjectGraphProjection['nodes'][number],
-    'uniqueId' | 'resourceType' | 'originalFilePath' | 'materialized'
-  >[];
+  resources: readonly CompilationResource[];
+  unitTargets?: readonly CompilationResource[];
 }> &
   (
     | { dbtVariablesJson: string; expectedDependencies: readonly DbtProjectAnalysisDependency[] }
@@ -40,9 +44,11 @@ type CompilationResult =
 
 function matchesCompiledResource(
   resource: CompilationInput['resources'][number],
-  result: DbtProjectAnalysisResource | undefined
+  result: DbtProjectAnalysisResource | undefined,
+  models: ReadonlySet<string>
 ): boolean {
   if (!result || result.resourceType !== resource.resourceType) return false;
+  if (result.resourceType === 'unit_test') return matchesUnitTest(resource, result, models);
   if (result.resourceType !== 'seed') return Boolean(result.compiledSql?.trim());
   return (
     result.originalFilePath === resource.originalFilePath &&
@@ -54,7 +60,9 @@ export class DbtPreviewCompilationGate {
   public constructor(private readonly analyzer: IDbtProjectAnalyzerPort) {}
 
   public async execute(input: CompilationInput): Promise<CompilationResult> {
-    const paths = input.resources.map((resource) => resource.originalFilePath);
+    const paths = [...input.resources, ...(input.unitTargets ?? [])].map(
+      (resource) => resource.originalFilePath
+    );
     if (paths.length === 0 || paths.some((path) => !path?.trim())) {
       return { ok: false, reason: 'The selected dbt resources have no compilable file identity.' };
     }
@@ -91,19 +99,32 @@ function sameRevision(input: CompilationInput, analysis: DbtProjectAnalysis): bo
   );
 }
 
+function missingResourceReason(type: CompilationResource['resourceType']): string {
+  if (type === 'unit_test') return 'Native dbt compilation did not confirm the model under test.';
+  if (type === 'seed') return 'Native dbt compilation did not confirm the selected CSV identity.';
+  return 'Native dbt compilation produced no SQL for a selected resource.';
+}
+
 function checkResources(
   input: CompilationInput,
   analysis: DbtProjectAnalysis,
   selected: ReadonlySet<string>
 ): string | undefined {
   const compiled = new Map(analysis.resources.map((resource) => [resource.uniqueId, resource]));
+  const targets = confirmedModels(input.unitTargets ?? [], compiled);
   const missing = input.resources.find(
-    (resource) => !matchesCompiledResource(resource, compiled.get(resource.uniqueId))
+    (resource) => !matchesCompiledResource(resource, compiled.get(resource.uniqueId), targets)
   );
-  if (missing)
-    return missing.resourceType === 'seed'
-      ? 'Native dbt compilation did not confirm the selected CSV identity.'
-      : 'Native dbt compilation produced no SQL for a selected resource.';
+  if (missing) return missingResourceReason(missing.resourceType);
+  return variableChange(input, analysis, selected, compiled);
+}
+
+function variableChange(
+  input: CompilationInput,
+  analysis: DbtProjectAnalysis,
+  selected: ReadonlySet<string>,
+  compiled: ReadonlyMap<string, DbtProjectAnalysisResource>
+): string | undefined {
   if (input.dbtVariablesJson === undefined) return;
   const changed = input.resources.some((resource) => {
     const result = compiled.get(resource.uniqueId)!;

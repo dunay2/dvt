@@ -1,5 +1,5 @@
 /** Owned concern: present bounded native dbt observations alongside the plan and attempt. */
-import type { DbtStepEvidence } from '@dvt/contracts';
+import { isDbtUnitTestId, type DbtStepEvidence } from '@dvt/contracts';
 import type { DbtEvidenceCopy } from './dbtStepEvidenceCopy';
 
 function Fact({
@@ -15,6 +15,11 @@ function Fact({
   );
 }
 
+function commandTitle(evidence: DbtStepEvidence, copy: DbtEvidenceCopy): string {
+  const command = 'dbt ' + evidence.command;
+  return isDbtUnitTestId(evidence.stepId) ? command + ' · ' + copy.unit : command;
+}
+
 export function DbtEvidenceReport({
   evidence,
   digest,
@@ -26,11 +31,11 @@ export function DbtEvidenceReport({
   digest: string;
   copy: DbtEvidenceCopy;
 }>): JSX.Element {
-  const { observations, command, logicalAttemptId, activityAttempt, planSha256 } = evidence;
+  const { observations, logicalAttemptId, activityAttempt, planSha256 } = evidence;
   const { result, events } = observations;
   return (
     <section data-slot="dbt-step-evidence" className="flex min-h-0 flex-col gap-3 text-sm">
-      <h3 className="font-mono font-semibold">dbt {command}</h3>
+      <h3 className="font-mono font-semibold">{commandTitle(evidence, copy)}</h3>
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <Fact label={copy.result} value={result?.status} />
         <Fact label={copy.failures} value={result?.failures} />

@@ -58,7 +58,7 @@ const DbtAnalyzedFileSchema = z
 const DbtSelectedIdentitySchema = z
   .object({
     uniqueId: NonBlankStringSchema,
-    resourceType: z.enum(['model', 'source', 'test', 'snapshot', 'seed', 'macro']),
+    resourceType: z.enum(['model', 'source', 'test', 'unit_test', 'snapshot', 'seed', 'macro']),
     name: NonBlankStringSchema,
     packageName: NonBlankStringSchema,
     originalFilePath: NonBlankStringSchema.optional(),

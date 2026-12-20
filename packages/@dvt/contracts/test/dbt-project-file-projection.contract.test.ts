@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  eligibleDbtFileNodes,
+  projectDbtFileExecutionGraph,
   CanvasAuthoringAuthorityBindingSchema,
   DbtProjectGraphProjectionSchema,
 } from '../src/index.js';
@@ -110,6 +112,44 @@ const SOURCE_AND_MODEL = [
 ];
 
 describe('DbtProjectGraphProjection.v1', () => {
+  it('keeps test lineage without materializing the model in an explicit unit-test plan', () => {
+    const unit = 'unit_test.analytics.orders.cents';
+    const model = 'model.analytics.orders';
+    const projection = DbtProjectGraphProjectionSchema.parse({
+      schemaVersion: 'dbt-project-graph-projection.v1',
+      authorityBinding: FILE_AUTHORITY,
+      freshness: 'fresh',
+      projectRevision: PROJECT_REVISION,
+      analysisSha256: 'b'.repeat(64),
+      adapterType: 'postgres',
+      nodes: [
+        ...SOURCE_AND_MODEL,
+        {
+          uniqueId: unit,
+          resourceType: 'unit_test',
+          name: 'cents',
+          packageName: 'analytics',
+          originalFilePath: 'models/checks.yml',
+          columns: [],
+          tags: [],
+          visualEditability: SOURCE_AND_MODEL[1]!.visualEditability,
+          testMetadata: { targetUniqueId: model, inputCount: 1, expectedRowCount: 0 },
+        },
+      ],
+      edges: [
+        { id: 'checks', sourceUniqueId: model, targetUniqueId: unit, relation: 'test_target' },
+      ],
+      diagnostics: [],
+      capabilities: { canPreview: false, canRun: false, codeOnlyResourceCount: 3 },
+    });
+    const graph = projectDbtFileExecutionGraph(projection);
+    expect(eligibleDbtFileNodes(graph, []).map((n) => n.nodeId)).toEqual([model]);
+    expect(eligibleDbtFileNodes(graph, [unit]).find((n) => n.nodeId === unit)).toMatchObject({
+      stepKind: 'DBT_TEST',
+      dependsOn: [],
+    });
+    expect(projection.edges[0]?.sourceUniqueId).toBe(model);
+  });
   it('accepts a deterministic read-only source-to-model projection', () => {
     const projection = {
       schemaVersion: 'dbt-project-graph-projection.v1',

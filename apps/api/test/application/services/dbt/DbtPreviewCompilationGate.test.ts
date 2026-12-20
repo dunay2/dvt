@@ -51,6 +51,57 @@ function setup(): {
 }
 
 describe('DbtPreviewCompilationGate', () => {
+  const unit = {
+    ...model,
+    resourceType: 'unit_test' as const,
+    uniqueId: 'unit_test.analytics.orders.cents',
+    originalFilePath: 'models/checks.yml',
+    fqn: ['analytics', 'orders', 'cents'],
+    name: 'cents',
+    testMetadata: { targetUniqueId: model.uniqueId },
+  };
+  const unitInput = { ...input, resources: [unit], unitTargets: [model] };
+  it('compiles the model and binds just the unit selector to the Run', async () => {
+    const { gate, analyze, analysis } = setup();
+    analyze.mockResolvedValue({ ...analysis, resources: [...analysis.resources, unit] });
+    expect(await gate.execute(unitInput)).toEqual({
+      ok: true,
+      selectors: new Map([
+        [
+          unit.uniqueId,
+          {
+            version: 'v1',
+            uniqueId: unit.uniqueId,
+            selector:
+              'package:analytics,resource_type:unit_test,file:checks.yml,fqn:analytics.orders.cents',
+          },
+        ],
+      ]),
+    });
+    expect(analyze.mock.calls[0]?.[0].operation).toMatchObject({
+      selectors: ['path:models/checks.yml', 'path:models/orders.sql'],
+    });
+  });
+  it.each([
+    { ...unit, testMetadata: { targetUniqueId: 'model.analytics.other' } },
+    { ...unit, originalFilePath: 'models/changed.yml' },
+    { ...unit, fqn: ['analytics', 'orders', '*'] },
+  ])('refuses another unit identity or file', async (other) => {
+    const { gate, analyze, analysis } = setup();
+    analyze.mockResolvedValue({ ...analysis, resources: [...analysis.resources, other] });
+    await expect(gate.execute(unitInput)).resolves.toMatchObject({ ok: false });
+  });
+  it('never accepts a unit test with an uncompiled, moved or ambiguous model', async () => {
+    const { gate, analyze, analysis } = setup();
+    for (const resources of [
+      [model, unit],
+      [{ ...model, compiledSql: 'select 1', originalFilePath: 'models/moved.sql' }, unit],
+      [...analysis.resources, unit, { ...unit, uniqueId: 'unit_test.analytics.orders.other' }],
+    ]) {
+      analyze.mockResolvedValue({ ...analysis, resources });
+      await expect(gate.execute(unitInput)).resolves.toMatchObject({ ok: false });
+    }
+  });
   // Parse success is not compilation evidence, even for SQL without Jinja.
   it('requires native compilation against the accepted execution target', async () => {
     const { gate, analyze } = setup();
