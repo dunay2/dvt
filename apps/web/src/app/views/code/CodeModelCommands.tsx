@@ -12,7 +12,8 @@ import type { FileContent } from '../../ports/workspace';
 import { useSessionContext } from '../../services/AppServicesContext';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
 import { useAuthorizationStore } from '../../stores/authorizationStore';
-import { resolveCodeProjectResource, codeFileResourceType } from './codeProjectResource';
+import { CodeAnalysisCommands } from './CodeAnalysisCommands';
+import { codeCommandResource } from './codeProjectResource';
 import { CodeModelCommandBar } from './CodeModelCommandBar';
 import { useCodeModelExecution } from './useCodeModelExecution';
 import { CodeRunParametersDialog } from './CodeRunParametersDialog';
@@ -33,10 +34,8 @@ export function CodeModelCommands({
     session.getWorkspaceScopeSnapshot
   );
   const permissions = useAuthorizationStore((state) => state.userPermissions);
-  const type = codeFileResourceType(file);
-  if (!type) return null;
-  const resource = resolveCodeProjectResource(project, file.path, type);
-  if (!resource || resource.materialized === 'ephemeral') return null;
+  const resource = codeCommandResource(project, file);
+  if (!resource) return null;
   const modelId = resource.uniqueId;
   const identity = JSON.stringify([
     scope.tenantId,
@@ -51,9 +50,23 @@ export function CodeModelCommands({
     file.contentSha256,
     modelId,
     synchronized,
+    permissions.canBrowseFiles,
     permissions.canPlan,
     permissions.canRun,
   ]);
+  if (resource.resourceType === 'analysis') {
+    return (
+      <CodeAnalysisCommands
+        key={identity}
+        project={project}
+        file={file}
+        entry={resource}
+        synchronized={synchronized}
+        allowed={permissions.canBrowseFiles === true}
+      />
+    );
+  }
+  if (resource.materialized === 'ephemeral') return null;
   return (
     <CodeModelCommandSession
       key={identity}

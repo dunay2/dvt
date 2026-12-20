@@ -22,6 +22,7 @@ import { AnalyzeSelectedDbtModelQuery } from '../../application/services/analyze
 import type { AuthorizeCommandScopeService } from '../../application/services/authorizeCommandScopeService.js';
 import type { CanvasAuthoringAuthorityPolicy } from '../../application/services/canvasAuthoringAuthorityPolicy.js';
 import { CompileGraphDbtModelsQuery } from '../../application/services/compileGraphDbtModelsQuery.js';
+import { CompileDbtAnalysis } from '../../application/services/dbt/CompileDbtAnalysis.js';
 import { DbtPreviewCompilationGate } from '../../application/services/dbt/DbtPreviewCompilationGate.js';
 import type { InstallDbtProjectPackages } from '../../application/services/dbt/InstallDbtProjectPackages.js';
 import { ImportDbtProjectUseCase } from '../../application/services/importDbtProjectUseCase.js';
@@ -99,6 +100,7 @@ export function buildDbtProjectImportRuntime(deps: BuildDbtProjectImportRuntimeD
     previewCompilation: new DbtPreviewCompilationGate(deps.analyzer),
     modelProducerResolver,
     projectGraphUseCase,
+    compileDbtAnalysis: new CompileDbtAnalysis(fileCompilation),
     selectedModelAnalysisQuery,
     selectedModelAnalysisResolver,
     graphModelCompilationQuery,

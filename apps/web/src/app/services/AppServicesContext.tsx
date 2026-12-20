@@ -31,6 +31,7 @@ import type {
   IWorkspacePluginCatalogQueryPort,
 } from '../ports/workspace';
 import type { IWorkspaceGraphDraftAuthoringPort } from '../ports/workspaceGraphDraftAuthoring';
+import type { IDbtAnalysisQueryPort } from '../ports/dbtAnalysis';
 import type { IDbtProjectGraphQueryPort } from '../ports/dbtProjectGraph';
 import type { IDbtSelectedModelAnalysisQueryPort } from '../ports/dbtSelectedModelAnalysis';
 import type { IDbtProjectImportPort } from '../ports/dbtProjectImport';
@@ -87,6 +88,7 @@ export function AppServicesProvider({ children, overrides }: AppServicesProvider
       overrideInputs.graphDbtWorkspaceArtifactPublicationCommand,
       overrideInputs.graphDbtModelCompilationQuery,
       overrideInputs.workspaceGraphDraftAuthoringPort,
+      overrideInputs.dbtAnalysisQueryPort,
       overrideInputs.dbtProjectGraphQueryPort,
       overrideInputs.dbtSelectedModelAnalysisQueryPort,
       overrideInputs.dbtProjectImportPort,
@@ -200,6 +202,10 @@ export function useGraphDbtModelCompilationQueryPort(): IGraphDbtModelCompilatio
 
 export function useWorkspaceGraphDraftAuthoringPort(): IWorkspaceGraphDraftAuthoringPort {
   return useRequiredAppServicesContext().workspaceGraphDraftAuthoringPort;
+}
+
+export function useDbtAnalysisQueryPort(): IDbtAnalysisQueryPort {
+  return useRequiredAppServicesContext().dbtAnalysisQueryPort;
 }
 
 export function useDbtProjectGraphQueryPort(): IDbtProjectGraphQueryPort {

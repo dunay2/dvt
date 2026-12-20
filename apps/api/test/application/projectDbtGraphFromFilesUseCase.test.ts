@@ -170,6 +170,35 @@ function buildUseCase(
 }
 
 describe('ProjectDbtGraphFromFilesUseCase', () => {
+  it('keeps standalone SQL files apart from executable nodes and the stored graph', async () => {
+    const file = {
+      uniqueId: 'analysis.analytics.review',
+      name: 'review',
+      originalFilePath: 'analyses/review.sql',
+      dependencyUniqueIds: ['model.analytics.orders'],
+    };
+    const analysis = {
+      ...analyzerResult(),
+      analysisFiles: [
+        {
+          ...file,
+          resourceType: 'analysis',
+          packageName: 'analytics',
+          fqn: ['analytics', 'analysis', 'review'],
+          compiledSql: 'select private from internal',
+        },
+      ],
+    };
+    const { useCase } = buildUseCase(vi.fn().mockResolvedValue(analysis));
+    const input = { scope: SCOPE, canvasId: FILE_AUTHORITY.canvasId };
+    const legacy = await useCase.execute(input);
+    expect(legacy.analysisFiles).toBeUndefined();
+    const catalog = await useCase.execute({ ...input, includeAnalysisFiles: true });
+    expect(catalog.analysisFiles).toEqual([file]);
+    expect(catalog.nodes).toEqual(legacy.nodes);
+    expect(catalog.edges).toEqual(legacy.edges);
+    expect(JSON.stringify(catalog)).not.toContain('private');
+  });
   it('projects the same graph from scoped validated analysis without reanalyzing', async () => {
     const analysis = analyzerResult();
     const analyze = vi.fn().mockResolvedValue(analysis);

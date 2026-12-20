@@ -32,6 +32,7 @@ export type ProjectDbtGraphFromFilesInput = Readonly<{
   scope: WorkspaceStorageScope;
   canvasId: string;
   includeGovernedSourceIdentity?: boolean;
+  includeAnalysisFiles?: boolean;
   onVerifiedTarget?: (target: DbtModelOutputTarget) => void;
 }>;
 
@@ -39,6 +40,17 @@ type FileAuthorityBinding = CanvasAuthoringAuthorityBinding &
   Readonly<{
     authority: Extract<CanvasAuthoringAuthorityBinding['authority'], { kind: 'dbt-project-files' }>;
   }>;
+
+function projectAnalysisFiles(analysis: DbtProjectAnalysis) {
+  return analysis.analysisFiles?.map(
+    ({ uniqueId, originalFilePath, name, dependencyUniqueIds }) => ({
+      uniqueId,
+      originalFilePath,
+      name,
+      dependencyUniqueIds,
+    })
+  );
+}
 
 export class ProjectDbtGraphFromFilesUseCase {
   public constructor(
@@ -56,12 +68,18 @@ export class ProjectDbtGraphFromFilesUseCase {
   ) {}
 
   public async execute(input: ProjectDbtGraphFromFilesInput): Promise<DbtProjectGraphProjection> {
+    return (await this.resolveProject(input)).projection;
+  }
+
+  public async resolveProject(
+    input: ProjectDbtGraphFromFilesInput
+  ): Promise<Readonly<{ projection: DbtProjectGraphProjection; analysis: DbtProjectAnalysis }>> {
     const authorityBinding = await this.resolveFileAuthority(input);
     const analysis = await this.deps.analyzer.analyze({
       scope: input.scope,
       projectRoot: authorityBinding.authority.projectRoot,
     });
-    return this.projectAnalysis(input, authorityBinding, analysis);
+    return { projection: await this.projectAnalysis(input, authorityBinding, analysis), analysis };
   }
 
   public async projectValidatedAnalysis(
@@ -145,6 +163,9 @@ export class ProjectDbtGraphFromFilesUseCase {
       projectRevision: analysis.projectRevision,
       analysisSha256: analysis.analysisSha256,
       ...(analysis.adapterType === undefined ? {} : { adapterType: analysis.adapterType }),
+      ...(input.includeAnalysisFiles && analysis.analysisFiles
+        ? { analysisFiles: projectAnalysisFiles(analysis) }
+        : {}),
       nodes,
       edges,
       diagnostics: [...analysis.diagnostics, ...executionDiagnostics],

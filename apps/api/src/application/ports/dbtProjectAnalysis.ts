@@ -3,7 +3,11 @@
  * @decision Keep scoped request/evidence contracts independent of native execution.
  * @consequence Analysis evidence cannot grant execution authority.
  */
-import type { DbtProjectGraphProjection, DbtProjectSourceTableDeclaration } from '@dvt/contracts';
+import type {
+  DbtAnalysisFile,
+  DbtProjectGraphProjection,
+  DbtProjectSourceTableDeclaration,
+} from '@dvt/contracts';
 
 import type { WorkspaceStorageScope } from './workspaceFiles.js';
 
@@ -20,6 +24,7 @@ export type DbtProjectSourceIdentityRef = Readonly<{
 export type AnalyzeDbtProjectInput = Readonly<{
   scope: WorkspaceStorageScope;
   projectRoot: string;
+  expectedContentSetSha256?: string;
   operation?:
     | Readonly<{ kind: 'parse' }>
     | Readonly<{
@@ -41,6 +46,16 @@ export type DbtProjectAnalysisResource = Omit<
     compiledSql?: string;
     fqn?: readonly string[];
   }>;
+
+export type DbtNativeAnalysisFile = Readonly<
+  Omit<DbtAnalysisFile, 'dependencyUniqueIds'> & {
+    resourceType: 'analysis';
+    packageName: string;
+    fqn: readonly string[];
+    dependencyUniqueIds: readonly string[];
+    compiledSql?: string;
+  }
+>;
 
 export type DbtProjectAnalysisDependency = Omit<ProjectedEdge, 'id'>;
 
@@ -121,6 +136,7 @@ export type DbtProjectAnalysis = Readonly<{
     dbtVersion?: string;
   }>;
   analysisSha256: string;
+  analysisFiles?: readonly DbtNativeAnalysisFile[];
   resources: readonly DbtProjectAnalysisResource[];
   dependencies: readonly DbtProjectAnalysisDependency[];
   diagnostics: DbtProjectGraphProjection['diagnostics'];

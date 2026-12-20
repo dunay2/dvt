@@ -88,6 +88,24 @@ export async function prepareDbtAnalysisSnapshot(input: {
   }
 }
 
+function selectionArgs(operation: NonNullable<AnalyzeDbtProjectInput['operation']>): string[] {
+  if (operation.kind !== 'compile') return [];
+  const args = ['--select', ...operation.selectors];
+  if (operation.targetName !== undefined) args.push('--target', operation.targetName);
+  if (operation.dbtVariablesJson !== undefined) {
+    args.push(
+      '--log-level',
+      'none',
+      '--log-level-file',
+      'none',
+      '--no-print',
+      '--vars',
+      operation.dbtVariablesJson
+    );
+  }
+  return args;
+}
+
 export async function analyzeDbtSnapshot(
   snapshot: DbtSnapshotAnalysisInput,
   execution: NativeExecution
@@ -97,7 +115,6 @@ export async function analyzeDbtSnapshot(
     analysisRoot,
     snapshotDirectory,
     profilesDirectory,
-    contentRevision,
     projectRevision,
     snapshotSemanticEvidence,
     environment,
@@ -123,21 +140,7 @@ export async function analyzeDbtSnapshot(
       targetPath,
       '--log-path',
       logPath,
-      ...(operation.kind === 'compile' ? ['--select', ...operation.selectors] : []),
-      ...(operation.kind === 'compile' && operation.targetName !== undefined
-        ? ['--target', operation.targetName]
-        : []),
-      ...(operation.kind === 'compile' && operation.dbtVariablesJson !== undefined
-        ? [
-            '--log-level',
-            'none',
-            '--log-level-file',
-            'none',
-            '--no-print',
-            '--vars',
-            operation.dbtVariablesJson,
-          ]
-        : []),
+      ...selectionArgs(operation),
     ],
     cwd: snapshotDirectory,
     env: buildSanitizedProcessEnvironment(environment, analysisRoot),
@@ -157,11 +160,20 @@ export async function analyzeDbtSnapshot(
     return invalidDbtAnalysis(projectRevision, snapshotSemanticEvidence, operation.kind);
   }
 
+  return readSnapshotManifest(snapshot, targetPath, operation.kind);
+}
+
+async function readSnapshotManifest(
+  snapshot: DbtSnapshotAnalysisInput,
+  targetPath: string,
+  kind: NonNullable<AnalyzeDbtProjectInput['operation']>['kind']
+): Promise<DbtProjectAnalysis> {
+  const { snapshotDirectory, contentRevision, projectRevision, work } = snapshot;
   const projectionStart = performance.now();
   const manifest = JSON.parse(
     await readFile(path.join(targetPath, 'manifest.json'), 'utf8')
   ) as unknown;
-  const projection = projectDbtManifest(manifest, operation.kind);
+  const projection = projectDbtManifest(manifest, kind);
   const semanticEvidence = await buildDbtProjectSemanticEvidence({
     snapshotDirectory,
     contentRevision,
@@ -175,6 +187,7 @@ export async function analyzeDbtSnapshot(
       projectName: projection.projectName,
       ...(projection.dbtVersion === undefined ? {} : { dbtVersion: projection.dbtVersion }),
     },
+    ...(projection.analysisFiles ? { analysisFiles: projection.analysisFiles } : {}),
     resources: projection.resources,
     dependencies: projection.dependencies,
     diagnostics: projection.diagnostics,

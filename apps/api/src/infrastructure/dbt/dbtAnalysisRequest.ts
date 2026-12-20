@@ -102,6 +102,17 @@ export async function analyzeDbtProjectRequest(
     };
 
     projectRevision = buildDbtAnalysisRevision(input.projectRoot, contentSetSha256, analyzedAt);
+    if (
+      input.expectedContentSetSha256 !== undefined &&
+      input.expectedContentSetSha256 !== contentSetSha256
+    ) {
+      return unavailableDbtAnalysis(
+        projectRevision,
+        'dbt_project_changed_during_analysis',
+        'The saved project changed before dbt compilation.',
+        snapshotSemanticEvidence
+      );
+    }
     const pathPolicy = await evaluateDbtProjectSnapshotPathPolicy(snapshotDirectory);
     if (!pathPolicy.ok) {
       return invalidDbtAnalysis(projectRevision, snapshotSemanticEvidence, operation.kind);

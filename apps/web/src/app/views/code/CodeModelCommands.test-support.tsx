@@ -8,6 +8,7 @@ import {
   createMockRunsService,
   createMockSessionContextPort,
 } from '../../../testing/runsPortDoubles';
+import type { IDbtAnalysisQueryPort } from '../../ports/dbtAnalysis';
 import type { IPlansPort, PlanPreviewInput, PlanPreviewOutcome } from '../../ports/plans';
 import type { FileContent } from '../../ports/workspace';
 import { AppServicesProvider } from '../../services/AppServicesContext';
@@ -68,9 +69,11 @@ export function createCodeModelCommandsHarness() {
     getWorkspaceScope: () => state.scope,
     getWorkspaceScopeSnapshot: () => state.scope,
   };
+  const compileAnalysis = vi.fn<IDbtAnalysisQueryPort['compile']>();
   const services = {
     ...createAppServicesTestOverrides(),
     sessionContext: session,
+    dbtAnalysisQueryPort: { compile: compileAnalysis },
     shellFeedback: feedback,
     workspaceFilesQuery: {
       listFiles: async () => [],
@@ -121,6 +124,7 @@ export function createCodeModelCommandsHarness() {
 
   return Object.assign(state, {
     preview,
+    compileAnalysis,
     runs,
     startRun,
     feedback,
