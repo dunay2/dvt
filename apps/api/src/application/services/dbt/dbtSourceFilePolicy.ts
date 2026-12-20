@@ -34,3 +34,15 @@ function installationInput(relative: string): boolean {
 export function packageInputPaths(paths: readonly string[], prefix: string): readonly string[] {
   return paths.map((path) => relativeInput(path, prefix)).filter(installationInput);
 }
+
+export function isMacroPath(path: string): boolean {
+  if (!path.startsWith('macros/') || !path.endsWith('.sql')) return false;
+  return path
+    .slice(0, -4)
+    .split('/')
+    .every(
+      (part) =>
+        /^[A-Za-z_][A-Za-z0-9_]*$/u.test(part) &&
+        !/^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])$/iu.test(part)
+    );
+}

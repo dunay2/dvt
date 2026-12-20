@@ -104,17 +104,9 @@ function useImportValidation(open: boolean, port: IDbtProjectImportPort) {
   const operationRevision = useRef(0);
   const idempotencyKey = useRef<string | null>(null);
 
-  const invalidateAcceptedValidation = useValidationReset(open, {
-    operationRevision,
-    idempotencyKey,
-    setState,
-  });
-
-  const installPackages = useInstallPackages(port, state, {
-    operationRevision,
-    idempotencyKey,
-    setState,
-  });
+  const session = { operationRevision, idempotencyKey, setState };
+  const invalidateAcceptedValidation = useValidationReset(open, session);
+  const installPackages = useInstallPackages(port, state, session);
   const validateProject = useCallback(async () => {
     const projectRoot = state.projectRoot.trim();
     const canvasId = state.canvasId.trim();
@@ -122,18 +114,17 @@ function useImportValidation(open: boolean, port: IDbtProjectImportPort) {
       return;
     }
 
-    const revision = operationRevision.current + 1;
-    operationRevision.current = revision;
+    const revision = ++operationRevision.current;
     idempotencyKey.current = null;
-    setState((current) => ({
-      ...current,
+    const validating = {
+      ...state,
       projectRoot,
       canvasId,
-      phase: 'validating',
       report: null,
       result: null,
       problem: null,
-    }));
+    };
+    setState({ ...validating, phase: 'validating' });
 
     try {
       const report = await port.validateProject({
@@ -146,26 +137,14 @@ function useImportValidation(open: boolean, port: IDbtProjectImportPort) {
       if (report.status === 'accepted') {
         idempotencyKey.current = createIdempotencyKey(canvasId);
       }
-      setState((current) => ({
-        ...current,
-        phase: report.status,
-        report,
-        result: null,
-        problem: null,
-      }));
+      setState({ ...validating, phase: report.status, report });
     } catch (error) {
       if (operationRevision.current !== revision) {
         return;
       }
-      setState((current) => ({
-        ...current,
-        phase: 'failed',
-        report: null,
-        result: null,
-        problem: classifyFailure(error),
-      }));
+      setState({ ...validating, phase: 'failed', problem: classifyFailure(error) });
     }
-  }, [port, state.canvasId, state.projectRoot]);
+  }, [port, state]);
 
   return {
     state,

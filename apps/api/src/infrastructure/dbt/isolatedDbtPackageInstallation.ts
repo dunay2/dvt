@@ -19,13 +19,11 @@ import {
   type DbtLocalPackage,
   type IDbtPackageResolverPort,
 } from '../../application/ports/dbtProjectPackages.js';
+import { isMacroPath } from '../../application/services/dbt/dbtSourceFilePolicy.js';
 
 import { buildSanitizedProcessEnvironment, type DbtProcessRunner } from './dbtAnalyzerProcess.js';
-import {
-  inspectLocalDbtPackages,
-  isMacroPath,
-  verifyPackageLock,
-} from './dbtPackageDeclarations.js';
+import { inspectLocalDbtPackages } from './dbtPackageDeclarations.js';
+import { verifyPackageLock } from './dbtPackageLock.js';
 
 type StagingProject = Readonly<{ root: string; packages: readonly DbtLocalPackage[] }>;
 
