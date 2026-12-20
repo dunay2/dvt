@@ -84,6 +84,15 @@ target. Retire results on authority changes. Native macros still evaluate
 with the configured profile. Restrict its privileges and use reviewed
 projects. See the [protected analysis read proof](../evidence/ED-20261220-dbt-standalone-analysis.md).
 
+## SQL from a model preview
+
+A stale preview can display SQL for a different file or parameter set.
+Match the selected identity, the saved revision, the execution target
+and the current file read grants. The preview carries SQL in memory
+only. A parameterized step needs a private structured capture to retain
+event identifiers. Keep file logging and printing disabled and discard
+provider text. See the [protected model preview exercise](../evidence/ED-20261220-dbt-model-preview-sql.md).
+
 ## Response
 
 Suspend publishing through the affected worker deployment, keep compatible
