@@ -6,6 +6,9 @@
  * @version 1.0.0
  */
 import {
+  CanvasPostgresPlanEvidenceSchema,
+  CanvasPostgresPlanHistorySchema,
+  canvasPostgresPlanSubject,
   DVT_POSTGRES_JOIN_PROFILE_ID,
   TransformSqlProjectionResponseSchema,
   DvtOperationalRunWorkloadV1Schema,
@@ -225,13 +228,10 @@ function importJoinModel(): void {
 }
 
 function assertComparedPlans(original: TransformSqlProjectionResponse, body: unknown): void {
-  const projection = TransformSqlProjectionResponseSchema.parse(body);
-  if (projection.presentation?.status !== 'rewritten')
-    throw new Error('Expected PostgreSQL estimates');
-  const { comparison, ...readable } = projection.presentation;
-  expect({ ...projection, presentation: readable }).to.deep.equal(original);
-  expect(comparison?.original.operators.length).to.be.greaterThan(2);
-  expect(comparison?.readable.operators.length).to.be.greaterThan(2);
+  const receipt = CanvasPostgresPlanEvidenceSchema.parse(body);
+  expect(receipt.subject).to.deep.equal(canvasPostgresPlanSubject(original));
+  expect(receipt.observation.original.operators.length).to.be.greaterThan(2);
+  expect(receipt.observation.readable?.operators.length).to.be.greaterThan(2);
 }
 
 function previewJoin(): Cypress.Chainable<string> {
@@ -332,6 +332,9 @@ describe('N-input DVT Run live', () => {
     importJoinModel();
     cy.intercept('POST', '**/runs/start').as('unexpectedStart');
     cy.intercept('GET', '**/transforms/*/sql?*').as('sqlProjection');
+    cy.intercept('GET', '**/transforms/*/sql/plans?*').as('history');
+    cy.intercept('POST', '**/transforms/*/sql/plans?*').as('observe');
+    let firstRequest: string;
     openWorkbenchProperties(joinModelId);
     cy.get('[data-slot="canvas-node-workbench-tab-code"]').click();
     cy.wait('@sqlProjection').then(({ request, response }) => {
@@ -343,9 +346,14 @@ describe('N-input DVT Run live', () => {
         .should('be.visible')
         .and('contain.text', 'Comparar planes')
         .click();
-      cy.wait('@sqlProjection').then(({ request: next, response: observed }) => {
-        expect(next.query).to.deep.equal({ ...request.query, presentation: 'compare' });
+      cy.wait('@history').then(({ response: previous }) =>
+        expect(previous?.body).to.deep.equal([])
+      );
+      cy.wait('@observe').then(({ request: next, response: observed }) => {
+        expect(next.body).not.to.have.property('sql');
         assertComparedPlans(original, observed?.body);
+        firstRequest = CanvasPostgresPlanEvidenceSchema.parse(observed?.body).requestId;
+        expect(firstRequest).to.equal(next.body.requestId);
       });
     });
     cy.get('[data-slot="canvas-sql-plans"]')
@@ -358,6 +366,30 @@ describe('N-input DVT Run live', () => {
     cy.press(Cypress.Keyboard.Keys.ESC);
     cy.get('[data-slot="canvas-sql-plans"]').should('not.exist');
     cy.get('[data-slot="canvas-sql-compare"]').should('be.focused');
+    cy.reload();
+    cy.get('#app-loading-screen', { timeout: 30000 }).should('not.exist');
+    openWorkbenchProperties(joinModelId);
+    cy.get('[data-slot="canvas-node-workbench-tab-code"]').click();
+    cy.get('[data-slot="canvas-sql-compare"]').should('be.visible').click();
+    cy.wait('@history').then(({ response }) => {
+      const history = CanvasPostgresPlanHistorySchema.parse(response?.body);
+      expect(history.map((item) => item.requestId)).to.deep.equal([firstRequest]);
+    });
+    cy.get('[data-slot="canvas-plan-history"]')
+      .should('be.visible')
+      .then((select) => expect(select.val()).to.equal(firstRequest));
+    cy.get('@observe.all').should('have.length', 1);
+    cy.get('[data-slot="canvas-plan-refresh"]').click();
+    cy.wait('@observe').then(({ response }) => {
+      expect(CanvasPostgresPlanEvidenceSchema.parse(response?.body).requestId).not.to.equal(
+        firstRequest
+      );
+    });
+    cy.get('[data-slot="canvas-plan-history"] option').should('have.length', 2);
+    cy.then(() => {
+      cy.get('[data-slot="canvas-plan-history"]').select(firstRequest);
+    });
+    cy.get('@observe.all').should('have.length', 2);
     cy.get('@unexpectedStart.all').should('have.length', 0);
   });
 

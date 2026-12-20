@@ -16,6 +16,7 @@ export const RUNTIME_ROUTE_PATH = {
   canvasTransformDataSample:
     '/workspace/graph/canvases/:canvasId/transforms/:transformNodeId/data-sample',
   canvasTransformSql: '/workspace/graph/canvases/:canvasId/transforms/:transformNodeId/sql',
+  canvasPostgresPlans: '/workspace/graph/canvases/:canvasId/transforms/:transformNodeId/sql/plans',
   canvasModelSqlContext:
     '/workspace/graph/canvases/:canvasId/transforms/:transformNodeId/sql-context',
   canvasModelSqlCompilation:

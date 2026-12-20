@@ -70,11 +70,29 @@ async function validateProjectionStatements({
     if (original.status === 'invalid') return original;
     return { status: 'valid' as const, statements: { sql: original.canonicalSql } };
   }
+  return prepareObservedStatements(sql, comparison);
+}
+
+async function prepareObservedStatements(
+  sql: string,
+  comparison: NonNullable<ValidatePostgresTransformSqlInput['comparison']>
+) {
   const original = await parsePostgresSelect(sql);
   if (original.status === 'invalid') return original;
-  const readable = await parsePostgresSelect(comparison.sql);
-  if (readable.status === 'invalid') return readable;
-  return { status: 'valid' as const, statements: { sql, comparisonSql: comparison.sql } };
+  if (comparison.sql !== undefined) {
+    const readable = await parsePostgresSelect(comparison.sql);
+    if (readable.status === 'invalid') return readable;
+  }
+  return {
+    status: 'valid' as const,
+    statements: {
+      sql,
+      ...(comparison.sql === undefined ? {} : { comparisonSql: comparison.sql }),
+      ...(comparison.sources === undefined
+        ? {}
+        : { plan: { database: comparison.database, sources: comparison.sources } }),
+    },
+  };
 }
 
 function boundCredential(

@@ -19,6 +19,7 @@ import type { IRunExecutionContextBindingPolicy } from '@dvt/engine';
 
 import type { IAuthenticator } from '../application/ports/auth.js';
 import type { ICanvasAuthoringAuthorityStore } from '../application/ports/canvasAuthoringAuthority.js';
+import type { ICanvasPostgresPlanStore } from '../application/ports/canvasPostgresPlanStore.js';
 import type { IStartRunTargetAdapterRegistry } from '../application/ports/IStartRunTargetAdapterRegistry.js';
 import type { LocalDataCaptureRuntime } from '../application/ports/localDataAcquisition.js';
 import type { IRunExecutionContextInheritanceWriter } from '../application/ports/runExecutionContextInheritanceWriter.js';
@@ -98,6 +99,7 @@ export interface ProtectedRuntimeModule {
   postgresCredentialResolver: IPostgresCredentialBindingResolver;
   workspaceGraphDraftCapabilityService: AuthorizeWorkspaceGraphDraftCapabilityService;
   entityModel: EntityModelService;
+  canvasPostgresPlans: ICanvasPostgresPlanStore;
   getWorkspaceGraphDraftUseCase: GetWorkspaceGraphDraftUseCase;
   saveWorkspaceGraphDraftUseCase: SaveWorkspaceGraphDraftUseCase;
   migrate: () => Promise<void>;

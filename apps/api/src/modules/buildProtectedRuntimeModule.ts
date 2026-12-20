@@ -23,6 +23,7 @@ import { LocalDbtProjectImportInspector } from '../infrastructure/dbt/LocalDbtPr
 import { PostgresDbtProjectImportProcessStore } from '../infrastructure/dbt/PostgresDbtProjectImportProcessStore.js';
 import { validateDuckDbLocalDataRoots } from '../infrastructure/duckdb/duckDbLocalDataPaths.js';
 import { DuckDbLocalDataRuntime } from '../infrastructure/duckdb/DuckDbLocalDataRuntime.js';
+import { PostgresCanvasPlanStore } from '../infrastructure/postgres/PostgresCanvasPlanStore.js';
 import { PostgresCanvasTransformDataSampleProbe } from '../infrastructure/postgres/PostgresCanvasTransformDataSampleProbe.js';
 import { PostgresDbtModelOutputTypes } from '../infrastructure/postgres/PostgresDbtModelOutputTypes.js';
 import { PostgresEntityModelStore } from '../infrastructure/postgres/PostgresEntityModelStore.js';
@@ -115,6 +116,7 @@ export async function buildProtectedRuntimeModule(
     securityRuntime.listProjectsUseCase,
     securityRuntime.accessDecisionService
   );
+  const canvasPostgresPlans = new PostgresCanvasPlanStore(pool, env.DVT_PG_SCHEMA);
   const entities = new PostgresEntityModelStore(pool, env.DVT_PG_SCHEMA);
   const workspaceGraphDraftRuntime = buildWorkspaceGraphDraftRuntime({
     appLogger,
@@ -303,6 +305,7 @@ export async function buildProtectedRuntimeModule(
     postgresCredentialResolver: storageRuntime.postgresCredentialResolver,
     workspaceGraphDraftCapabilityService:
       workspaceGraphDraftRuntime.workspaceGraphDraftCapabilityService,
+    canvasPostgresPlans,
     entityModel: new EntityModelService(
       entities,
       workspaceGraphDraftRuntime.getWorkspaceGraphDraftUseCase
@@ -323,6 +326,7 @@ export async function buildProtectedRuntimeModule(
       await startRunRequestStore.migrate();
       await workspaceGraphDraftRuntime.workspaceGraphDraftStore.migrate();
       await entities.migrate();
+      await canvasPostgresPlans.migrate();
       await canvasAuthoringAuthorityRuntime.canvasAuthoringAuthorityStore.migrate();
       await dbtProjectImportProcessStore.migrate();
     },

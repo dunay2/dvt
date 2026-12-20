@@ -7,6 +7,7 @@ import { IdempotencyKeyBuilder } from '@dvt/engine/runtime';
 import type { IObservability } from '@dvt/observability';
 
 import { CancelRunUseCase } from '../../application/services/cancelRunUseCase.js';
+import { CanvasPostgresPlanEvidenceService } from '../../application/services/canvasPostgresPlanEvidence.js';
 import { CompileCanvasModelSqlQuery } from '../../application/services/compileCanvasModelSqlQuery.js';
 import { CompilePlanUseCase } from '../../application/services/CompilePlanUseCase.js';
 import { DvtOperationalWorkloadProjector } from '../../application/services/dvtOperationalWorkloadProjector.js';
@@ -220,16 +221,21 @@ function buildCanvasQueries(protectedModule: ProtectedRuntimeModule, warehouse: 
     graphDraftResolver: previewGraphDraftResolver,
     modelProducers: protectedModule.dbtProjectImport.modelProducerResolver,
   });
-  const projectCanvasTransformSqlQuery = new ProjectCanvasTransformSqlQuery({
-    projection: canvasTransformProjection,
-    presentation: new ProjectCanvasSqlPresentation({
-      authorizer: protectedModule.authorizer,
-      catalog: protectedModule.warehouseConnectionCatalog,
-      reader: new PostgresSqlPresentationEvidenceReader({
-        credentialResolver: protectedModule.postgresCredentialResolver,
-      }),
-      validator: validatePostgresTransformSqlUseCase,
+  const presentation = new ProjectCanvasSqlPresentation({
+    authorizer: protectedModule.authorizer,
+    catalog: protectedModule.warehouseConnectionCatalog,
+    reader: new PostgresSqlPresentationEvidenceReader({
+      credentialResolver: protectedModule.postgresCredentialResolver,
     }),
+    validator: validatePostgresTransformSqlUseCase,
+  });
+  const shared = { projection: canvasTransformProjection, presentation };
+  const projectCanvasTransformSqlQuery = new ProjectCanvasTransformSqlQuery(shared);
+  const canvasPostgresPlanEvidence = new CanvasPostgresPlanEvidenceService({
+    ...shared,
+    catalog: protectedModule.warehouseConnectionCatalog,
+    validator: validatePostgresTransformSqlUseCase,
+    store: protectedModule.canvasPostgresPlans,
   });
   const model = buildCanvasModelQueries(protectedModule, warehouse, canvasTransformProjection);
   const { modelSqlCompilation } = model;
@@ -244,7 +250,12 @@ function buildCanvasQueries(protectedModule: ProtectedRuntimeModule, warehouse: 
   });
   return {
     previewGraphDraftResolver,
-    queries: { ...model, previewCanvasTransformRowsUseCase, projectCanvasTransformSqlQuery },
+    queries: {
+      ...model,
+      previewCanvasTransformRowsUseCase,
+      projectCanvasTransformSqlQuery,
+      canvasPostgresPlanEvidence,
+    },
   };
 }
 

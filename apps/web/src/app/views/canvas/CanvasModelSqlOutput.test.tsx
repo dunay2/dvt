@@ -78,30 +78,28 @@ describe('Model Output SQL inspection', () => {
     };
     const projectTransformSql = vi
       .fn()
-      .mockResolvedValueOnce({ ...response, presentation })
-      .mockResolvedValueOnce({
-        ...response,
-        draftRevision: 'newer',
-        presentation: {
-          ...presentation,
-          comparison: { connectionRef: { connectionId: 'stale-data' } },
-        },
-      });
-    const binding = { canvasId: response.canvasId, query: { projectTransformSql } };
+      .mockResolvedValue({ ...response, relationId: 'join-1', presentation });
+    const plans = { list: vi.fn().mockRejectedValue(new Error('stale-data')), record: vi.fn() };
+    const binding = { canvasId: response.canvasId, query: { projectTransformSql, plans } };
     render(binding, { relationId: 'join-1' });
     selectSqlTab();
     await generate();
-    expect(projectTransformSql).toHaveBeenCalledOnce();
+    expect(plans.list).not.toHaveBeenCalled();
     await act(async () =>
       container.querySelector<HTMLButtonElement>('[data-slot="canvas-sql-compare"]')!.click()
     );
-    expect(projectTransformSql).toHaveBeenLastCalledWith({
-      canvasId: response.canvasId,
-      transformNodeId: graph.targetNode.id,
-      semanticPlanSha256: digest,
-      relationId: 'join-1',
-      presentation: 'compare',
-    });
+    expect(projectTransformSql).toHaveBeenCalledOnce();
+    expect(plans.record).not.toHaveBeenCalled();
+    expect(plans.list).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        canvasId: response.canvasId,
+        transformNodeId: graph.targetNode.id,
+        semanticPlanSha256: digest,
+        relationId: 'join-1',
+        draftRevision: response.draftRevision,
+        readableSqlSha256: expect.stringMatching(/^[a-f0-9]{64}$/),
+      })
+    );
     const panel = document.querySelector('[data-slot="canvas-sql-plans"]');
     expect(panel?.querySelector('[role="alert"]')).not.toBeNull();
     expect(panel?.textContent).not.toContain('stale-data');

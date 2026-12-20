@@ -155,6 +155,11 @@ export const canvasViewAuthoringCopyByKey = {
   inspectorSqlRewrittenMessage: 'Simplification steps: {count}.',
   inspectorSqlRetainedMessage:
     'Original SQL retained. This candidate could not be simplified safely.',
+  inspectorPlanSingle: 'PostgreSQL plan',
+  inspectorPlanRefresh: 'Refresh',
+  inspectorPlanHistory: 'Saved estimates',
+  inspectorPlanRetry: 'Retry',
+  inspectorPlanRevision: 'Revision',
   inspectorPlanCompare: 'Compare plans',
   inspectorPlanLoading: 'Requesting PostgreSQL estimates…',
   inspectorPlanUnavailable:

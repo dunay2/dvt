@@ -14,25 +14,26 @@ import { Popover, PopoverContent, PopoverTrigger } from '../../components/ui/pop
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
 import { resolveCanvasViewCopy } from './canvasCopyCatalog';
 
-import { CanvasSqlPlanComparison, type CompareSqlPlans } from './CanvasSqlPlanComparison';
+import type { CanvasPlanActions } from './canvasDvtSubstraitOutputProjection';
+import { CanvasSqlPlanComparison } from './CanvasSqlPlanComparison';
 
 type SqlPresentation = Pick<TransformSqlProjectionResponse, 'sql' | 'presentation'>;
 
 export function CanvasSqlOutputViewer({
   result,
-  compare,
+  plans,
   label,
   loadingLabel = label,
   fill = false,
 }: Readonly<{
   result: SqlPresentation;
-  compare?: CompareSqlPlans;
+  plans?: CanvasPlanActions | undefined;
   label: string;
   loadingLabel?: string;
   fill?: boolean;
 }>): JSX.Element {
   return (
-    <CanvasSqlPresentationResult result={result} compare={compare}>
+    <CanvasSqlPresentationResult result={result} plans={plans}>
       {(sql) => (
         <MonacoCodeViewer
           ariaLabel={label}
@@ -48,11 +49,11 @@ export function CanvasSqlOutputViewer({
 
 export function CanvasSqlPresentationResult({
   result,
-  compare,
+  plans,
   children,
 }: Readonly<{
   result: SqlPresentation;
-  compare?: CompareSqlPlans | undefined;
+  plans?: CanvasPlanActions | undefined;
   children: (sql: string) => ReactNode;
 }>): JSX.Element {
   const [original, setOriginal] = useState(false);
@@ -85,10 +86,15 @@ export function CanvasSqlPresentationResult({
       <p role="status" className={inspectorVisualClasses.contextPanelSectionDescription}>
         {sqlPresentationMessage(presentation, copy)}
       </p>
-      {rewritten && compare ? (
+      {plans ? (
         <div className="flex flex-wrap items-center justify-between gap-1">
           <CanvasSqlTrace presentation={presentation} copy={copy} />
-          <CanvasSqlPlanComparison compare={compare} copy={copy} language={language} />
+          <CanvasSqlPlanComparison
+            plans={plans}
+            paired={rewritten}
+            copy={copy}
+            language={language}
+          />
         </div>
       ) : (
         <CanvasSqlTrace presentation={presentation} copy={copy} />

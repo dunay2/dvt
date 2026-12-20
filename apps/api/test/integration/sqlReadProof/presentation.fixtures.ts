@@ -14,6 +14,7 @@ import {
   AUTHORIZATION_ACTION,
 } from '../../../src/application/ports/accessDecision.js';
 import type { AuthorizedExecutionContext } from '../../../src/application/ports/authContract.js';
+import type { IWarehouseConnectionCatalog } from '../../../src/application/ports/warehouseSourceImport.js';
 import { ProjectCanvasSqlPresentation } from '../../../src/application/services/projectCanvasSqlPresentation.js';
 import { ProjectCanvasTransformSqlQuery } from '../../../src/application/services/projectCanvasTransformSqlQuery.js';
 import { ResolveAuthorizedExecutableSubgraphService } from '../../../src/application/services/resolveAuthorizedExecutableSubgraph.js';
@@ -34,13 +35,15 @@ export function presentationFixture(
     query: ProjectCanvasTransformSqlQuery;
     presentation: ProjectCanvasSqlPresentation;
     reader: PostgresSqlPresentationEvidenceReader;
+    catalog: Pick<IWarehouseConnectionCatalog, 'getConnection'>;
+    validator: ValidatePostgresTransformSqlUseCase;
     context: AuthorizedExecutionContext;
     request: TransformSqlProjectionRequest;
   }> {
   const fixture = buildDbtInputPreviewFixture();
   const producers = externalProducers(fixture.externalProducers, compiledAst);
   const context = presentationContext();
-  const { reader, presentation } = nativePresentation(databaseUrl, context);
+  const { reader, presentation, catalog, validator } = nativePresentation(databaseUrl, context);
   const query = new ProjectCanvasTransformSqlQuery({
     presentation,
     projection: fixtureProjection(fixture.draft, producers),
@@ -51,6 +54,8 @@ export function presentationFixture(
     query,
     presentation,
     reader,
+    catalog,
+    validator,
     context,
     request: TransformSqlProjectionRequestSchema.parse({
       canvasId: fixture.draft.activeCanvasId ?? fixture.draft.canvas.id,
@@ -92,6 +97,8 @@ function nativePresentation(
   context: AuthorizedExecutionContext
 ): {
   reader: PostgresSqlPresentationEvidenceReader;
+  catalog: Pick<IWarehouseConnectionCatalog, 'getConnection'>;
+  validator: ValidatePostgresTransformSqlUseCase;
   presentation: ProjectCanvasSqlPresentation;
 } {
   const credentialResolver = {
@@ -108,6 +115,10 @@ function nativePresentation(
     }),
   };
   const reader = new PostgresSqlPresentationEvidenceReader({ credentialResolver });
+  const validator = new ValidatePostgresTransformSqlUseCase({
+    catalog,
+    semanticValidator: new WorkspacePostgresTransformSqlValidator({ credentialResolver }),
+  });
   const presentation = new ProjectCanvasSqlPresentation({
     catalog,
     reader,
@@ -117,12 +128,9 @@ function nativePresentation(
         context: { ...context, action: requested.action },
       }),
     },
-    validator: new ValidatePostgresTransformSqlUseCase({
-      catalog,
-      semanticValidator: new WorkspacePostgresTransformSqlValidator({ credentialResolver }),
-    }),
+    validator,
   });
-  return { reader, presentation };
+  return { reader, presentation, catalog, validator };
 }
 
 export function fixtureProjection(

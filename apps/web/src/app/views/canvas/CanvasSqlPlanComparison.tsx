@@ -1,36 +1,22 @@
-/** Display estimates only while the user is inspecting this exact SQL pair. */
-import type { PostgresPlanComparison } from '@dvt/contracts';
-import { GitCompareArrows } from 'lucide-react';
-import { useState } from 'react';
+/** Display authorized PostgreSQL estimates and their exact saved context. */
+import type { CanvasPostgresPlanEvidence } from '@dvt/contracts';
+import { GitCompareArrows, RefreshCw } from 'lucide-react';
 import { inspectorPropertyClasses } from '../../components/inspector/inspectorVisualTokens';
 import { Button } from '../../components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '../../components/ui/popover';
 import type { CanvasViewCopy } from './canvasCopy.types';
+import type { CanvasPlanActions } from './canvasDvtSubstraitOutputProjection';
+import { useCanvasPlanHistory } from './useCanvasPlanHistory';
 
-export type CompareSqlPlans = () => Promise<PostgresPlanComparison>;
-type Props = Readonly<{ compare: CompareSqlPlans; copy: CanvasViewCopy; language: string }>;
-type Inspection = Readonly<{ compare: CompareSqlPlans; result?: PostgresPlanComparison | null }>;
+type Labels = Readonly<{ copy: CanvasViewCopy; language: string }>;
+type Props = Labels & Readonly<{ plans: CanvasPlanActions; paired: boolean }>;
+type History = ReturnType<typeof useCanvasPlanHistory>;
 
-function useInspection(compare: CompareSqlPlans) {
-  const [inspection, setInspection] = useState<Inspection>();
-  function onOpenChange(open: boolean) {
-    if (!open) {
-      setInspection(undefined);
-      return;
-    }
-    const pending = { compare };
-    setInspection(pending);
-    const complete = (result: PostgresPlanComparison | null) =>
-      setInspection((current) => (current === pending ? { compare, result } : current));
-    void compare().then(complete, () => complete(null));
-  }
-  return { onOpenChange, open: inspection?.compare === compare, result: inspection?.result };
-}
-
-export function CanvasSqlPlanComparison({ compare, copy, language }: Props): JSX.Element {
-  const { open, onOpenChange, result } = useInspection(compare);
+export function CanvasSqlPlanComparison({ plans, paired, copy, language }: Props): JSX.Element {
+  const history = useCanvasPlanHistory(plans);
+  const title = paired ? copy.inspectorPlanCompare : copy.inspectorPlanSingle;
   return (
-    <Popover open={open} onOpenChange={onOpenChange}>
+    <Popover open={history.open} onOpenChange={history.onOpenChange}>
       <PopoverTrigger asChild>
         <Button
           type="button"
@@ -40,58 +26,108 @@ export function CanvasSqlPlanComparison({ compare, copy, language }: Props): JSX
           data-slot="canvas-sql-compare"
         >
           <GitCompareArrows aria-hidden="true" className="size-3.5" />
-          {copy.inspectorPlanCompare}
+          {title}
         </Button>
       </PopoverTrigger>
       <PopoverContent
         data-slot="canvas-sql-plans"
-        aria-label={copy.inspectorPlanCompare}
+        aria-label={title}
         align="end"
         collisionPadding={12}
         className="w-[min(42rem,calc(100vw-2rem))] max-h-[min(75vh,var(--radix-popover-content-available-height))] space-y-3 overflow-auto border-(--border-subtle) bg-(--surface-panel) text-xs text-(--text-default)"
       >
-        {result === undefined && <p role="status">{copy.inspectorPlanLoading}</p>}
-        {result === null && <p role="alert">{copy.inspectorPlanUnavailable}</p>}
-        {result && <PlanPair pair={result} copy={copy} language={language} />}
+        <HistoryToolbar history={history} copy={copy} language={language} />
+        {history.pending && <p role="status">{copy.inspectorPlanLoading}</p>}
+        {history.failed && <p role="alert">{copy.inspectorPlanUnavailable}</p>}
+        {history.selected && (
+          <Estimate receipt={history.selected} copy={copy} language={language} />
+        )}
       </PopoverContent>
     </Popover>
   );
 }
 
-function PlanPair({
-  pair,
+function HistoryToolbar({ history, copy, language }: Labels & Readonly<{ history: History }>) {
+  const { selected, failed } = history;
+  if (!selected && !failed) return null;
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      {selected && (
+        <label className="flex min-w-0 flex-wrap items-center gap-2">
+          <span>{copy.inspectorPlanHistory}</span>
+          <select
+            className="min-w-0 rounded border border-(--border-subtle) bg-(--surface-panel) px-2 py-1 tabular-nums"
+            data-slot="canvas-plan-history"
+            value={selected.requestId}
+            disabled={history.pending}
+            onChange={(event) => history.select(event.currentTarget.value)}
+          >
+            {history.rows.map((row, index) => (
+              <option key={row.requestId} value={row.requestId}>
+                {new Date(row.observation.observedAt).toLocaleString(language)} ·{' '}
+                {history.rows.length - index}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        disabled={history.pending}
+        onClick={failed ? history.retry : history.refresh}
+        data-slot={failed ? 'canvas-plan-retry' : 'canvas-plan-refresh'}
+      >
+        <RefreshCw aria-hidden="true" className="size-3.5" />
+        {failed ? copy.inspectorPlanRetry : copy.inspectorPlanRefresh}
+      </Button>
+    </div>
+  );
+}
+
+function Estimate({
+  receipt,
   copy,
   language,
-}: Readonly<{ pair: PostgresPlanComparison; copy: CanvasViewCopy; language: string }>) {
+}: Labels & Readonly<{ receipt: CanvasPostgresPlanEvidence }>) {
+  const { observation, connectionRef, scope, subject } = receipt;
   const number = new Intl.NumberFormat(language, { maximumFractionDigits: 2 });
-  const version = Number(pair.serverVersion);
+  const version = Number(observation.serverVersion);
   return (
     <>
       <p className="leading-5 text-(--text-muted)">{copy.inspectorPlanNotice}</p>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className={observation.readable ? 'grid gap-4 sm:grid-cols-2' : 'grid gap-4'}>
         <PlanTable
-          plan={pair.original}
+          plan={observation.original}
           label={copy.inspectorSqlOriginalLabel}
           copy={copy}
           number={number}
         />
-        <PlanTable
-          plan={pair.readable}
-          label={copy.inspectorSqlReadableLabel}
-          copy={copy}
-          number={number}
-        />
+        {observation.readable && (
+          <PlanTable
+            plan={observation.readable}
+            label={copy.inspectorSqlReadableLabel}
+            copy={copy}
+            number={number}
+          />
+        )}
       </div>
       <details className="break-words border-t border-(--border-subtle) pt-2 text-(--text-muted)">
         <summary className="cursor-pointer">{copy.inspectorPlanObserved}</summary>
         <p className="my-1">
-          PostgreSQL {Math.floor(version / 10000)}.{version % 10000} · {pair.scope.environmentId} ·{' '}
-          {pair.connectionRef.connectionId}
+          PostgreSQL {Math.floor(version / 10000)}.{version % 10000} · {scope.environmentId} ·{' '}
+          {connectionRef.connectionId}
         </p>
-        <time dateTime={pair.observedAt}>{new Date(pair.observedAt).toLocaleString(language)}</time>
+        <p>
+          {copy.inspectorPlanRevision} <code>{subject.draftRevision}</code>
+        </p>
+        <time dateTime={observation.observedAt}>
+          {new Date(observation.observedAt).toLocaleString(language)}
+        </time>
         <p className="mt-1 font-mono">
-          seq_page_cost {number.format(pair.settings.seqPageCost)} · random_page_cost{' '}
-          {number.format(pair.settings.randomPageCost)}
+          seq_page_cost {number.format(observation.settings.seqPageCost)} · random_page_cost{' '}
+          {number.format(observation.settings.randomPageCost)}
         </p>
       </details>
     </>
@@ -104,7 +140,7 @@ function PlanTable({
   copy,
   number,
 }: Readonly<{
-  plan: PostgresPlanComparison['original'];
+  plan: CanvasPostgresPlanEvidence['observation']['original'];
   label: string;
   copy: CanvasViewCopy;
   number: Intl.NumberFormat;
@@ -133,7 +169,7 @@ function PlanTable({
                 <span aria-hidden="true" className="whitespace-pre text-(--text-muted)">
                   {op.depth ? '  '.repeat(op.depth - 1) + '└ ' : ''}
                 </span>
-                {op.kind}
+                {op.kind} {op.source && <span className="text-(--text-muted)">{op.source}</span>}
               </th>
               <td className="px-2">{number.format(op.estimatedRows)}</td>
               <td>{number.format(op.totalCost)}</td>
