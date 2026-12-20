@@ -252,8 +252,18 @@ describe('DbtPreviewCompilationGate', () => {
   });
 });
 
-function singleSelector(uniqueId: string, selector: string): Map<string, DbtStepSelector> {
-  return new Map([[uniqueId, { version: 'v1', uniqueId, selector }]]);
+async function expectNativeSelector(
+  resource: DbtProjectAnalysis['resources'][number],
+  compiled: DbtProjectAnalysis['resources'][number],
+  selector: string
+): Promise<void> {
+  const { gate, analysis, analyze } = setup();
+  analyze.mockResolvedValue({ ...analysis, resources: [compiled] });
+  const expected: DbtStepSelector = { version: 'v1', uniqueId: resource.uniqueId, selector };
+  expect(await gate.execute({ ...input, resources: [resource] })).toMatchObject({
+    ok: true,
+    selectors: new Map([[resource.uniqueId, expected]]),
+  });
 }
 
 describe('native source freshness admission', () => {
@@ -281,15 +291,11 @@ describe('native source freshness admission', () => {
   };
   const request = { ...input, resources: [source] };
   it('binds the logical source even when it uses a physical alias', async () => {
-    const { gate, analysis, analyze } = setup();
-    analyze.mockResolvedValue({ ...analysis, resources: [compiledSource] });
-    expect(await gate.execute(request)).toMatchObject({
-      ok: true,
-      selectors: singleSelector(
-        source.uniqueId,
-        'package:analytics,resource_type:source,file:checks.yml,source:raw.orders'
-      ),
-    });
+    await expectNativeSelector(
+      source,
+      compiledSource,
+      'package:analytics,resource_type:source,file:checks.yml,source:raw.orders'
+    );
   });
   it.each([
     { originalFilePath: 'other/checks.yml' },
@@ -314,15 +320,11 @@ describe('CSV file admission', () => {
   const request = { ...input, resources: [seed] };
 
   it('binds an exact native CSV selector without inventing compiled SQL', async () => {
-    const { gate, analysis, analyze } = setup();
-    analyze.mockResolvedValue({ ...analysis, resources: [seed] });
-    expect(await gate.execute(request)).toMatchObject({
-      ok: true,
-      selectors: singleSelector(
-        seed.uniqueId,
-        'package:analytics,resource_type:seed,file:orders.csv,fqn:analytics.orders'
-      ),
-    });
+    await expectNativeSelector(
+      seed,
+      seed,
+      'package:analytics,resource_type:seed,file:orders.csv,fqn:analytics.orders'
+    );
   });
   it.each(['other/orders.csv', 'seeds/orders.sql', undefined])(
     'rejects a changed or absent native path %s',
