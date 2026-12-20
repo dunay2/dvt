@@ -806,8 +806,9 @@ describe('CanvasNodeWorkbenchPanel', () => {
     expect(applyButton?.disabled).toBe(true);
     expect(onApplyNodeDraft).not.toHaveBeenCalled();
   });
-  it('keeps the read-only Source Overview factual without disabled authoring controls', async () => {
-    await renderNodePanel(root, SOURCE_NODE, 'general', {
+  it('presents the warehouse relation type in the read-only Source Overview', async () => {
+    const source = { ...SOURCE_NODE, metadata: { ...SOURCE_NODE.metadata, relationType: 'view' } };
+    await renderNodePanel(root, source, 'general', {
       canEditNode: false,
       onApplyNodeDraft: vi.fn(),
     });
@@ -823,7 +824,8 @@ describe('CanvasNodeWorkbenchPanel', () => {
     expect(container.querySelector('[data-slot="canvas-node-workbench-authoring"]')).toBeNull();
     expect(generalSection?.querySelector('input')).toBeNull();
     expect(generalSection?.querySelector('textarea')).toBeNull();
-    expect(readonlyLabels).toEqual(expect.arrayContaining(['Kind', 'Schema', 'Table', 'Columns']));
+    expect(readonlyLabels).toEqual(['Kind', 'Schema', 'Relation', 'Columns']);
+    expect(external?.querySelector('dd')?.textContent).toBe('View');
     expect(generalSection?.textContent).toContain('read-only');
   });
 

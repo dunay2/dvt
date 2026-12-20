@@ -7,6 +7,8 @@
  */
 import { CodeXml, Workflow } from 'lucide-react';
 import { Link, NavLink } from 'react-router';
+import { prepareView } from '../../plugins/createDeferredView';
+import { getRouteViews } from '../../plugins/registry';
 import type {
   CanvasModelWorkspaceTabContribution,
   CanvasModelBrowserContribution,
@@ -67,6 +69,12 @@ function resolveModelViewNavigation({
   return { kind: 'browse', onBrowse: browser.onBrowse, selected };
 }
 
+function prepareModelDestination(path: string): void {
+  const view = getRouteViews().find((candidate) => candidate.path === path);
+  // Only warm the registered module. The route loader still owns scoped data and admission.
+  if (view) void prepareView(view.component);
+}
+
 function ModelViewShortcut({
   id,
   label,
@@ -94,12 +102,20 @@ function ModelViewShortcut({
   const blocked = navigation.kind === 'blocked';
   const tooltip = blocked ? `${label} · ${navigation.reason}` : label;
   const selected = navigation.kind !== 'route' && navigation.selected === id;
+  const prepare =
+    navigation.kind === 'route' ? () => prepareModelDestination(navigation.path) : undefined;
 
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         {navigation.kind === 'route' ? (
-          <Link {...attributes} to={navigation.path} state={{ canvasWorkbench: id }}>
+          <Link
+            {...attributes}
+            to={navigation.path}
+            state={{ canvasWorkbench: id }}
+            onPointerEnter={prepare}
+            onFocus={prepare}
+          >
             {caption}
           </Link>
         ) : (

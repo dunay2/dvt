@@ -919,6 +919,46 @@ describe('Shell layout contract', () => {
     cy.get('[data-document="canvas"]').should('not.be.visible');
   });
 
+  for (const width of [1024, 1440]) {
+    it(`keeps the Flow frame while comparing SQL activity at ${width}px`, () => {
+      stubShellApis(['workspace:sql:execute', 'workspace:sql-history:view']);
+      stubStatefulCanvasDraftAuthoring({ canvasKind: 'transformation', substraitInnerJoin: true });
+      cy.viewport(width, 850);
+      visitShellRouteWithUiLayout('/canvas');
+      const canvas = '[data-document="canvas"] [data-testid="canvas-viewport"]';
+      cy.get(canvas).find('.react-flow__node').should('be.visible');
+      cy.get('[data-slot="workbench-compare"]').click().should('have.attr', 'aria-pressed', 'true');
+      cy.contains('[role="tab"]', 'SQL editor').click();
+      cy.location('pathname').should('equal', '/sql');
+      const explorer = '[data-slot="comparison-explorer"] [data-slot="canvas-explorer-panel"]';
+      cy.get(explorer).should('be.visible');
+      cy.get(canvas)
+        .should('be.visible')
+        .then(($graph) => {
+          const { left, width: graphWidth } = $graph[0]!.getBoundingClientRect();
+          for (const [label, panel] of [
+            ['History', 'history'],
+            ['Metrics', 'metrics'],
+          ]) {
+            cy.get(`button[aria-label="${label}"]`).click();
+            cy.get(`[data-slot="sql-worksheet-output"][data-panel="${panel}"]`).should(
+              'be.visible'
+            );
+            cy.get(explorer).should('have.length', 1).and('be.visible');
+            cy.get(canvas).should(($current) => {
+              const frame = $current[0]!.getBoundingClientRect();
+              expect($current[0]).to.equal($graph[0]);
+              expect(frame.left, 'Flow origin').to.be.closeTo(left, 1);
+              expect(frame.width, 'Flow width').to.be.closeTo(graphWidth, 1);
+            });
+          }
+          cy.contains('[role="tab"]', 'SQL editor').click();
+          cy.get('[data-slot="sql-worksheet-editor"] .monaco-editor:visible').should('be.visible');
+        });
+      cy.location('pathname').should('equal', '/sql');
+    });
+  }
+
   it('opens Model directly from a fresh SQL session', () => {
     stubStatefulCanvasDraftAuthoring({ canvasKind: 'transformation', substraitInnerJoin: true });
     visitShellRouteWithUiLayout('/sql');

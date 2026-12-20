@@ -34,6 +34,12 @@ export const canvasViewExecutionCopyEs = {
   planPreviewRefLabel: 'Referencia de vista previa',
   planPreviewGeneratedLabel: 'Generada',
   planPreviewEstimatedCostLabel: 'Coste estimado',
+  dbtExecutionConnectionMissing:
+    'Ninguna conexión de este espacio coincide con el destino dbt {target}. Registra la conexión PostgreSQL de ese perfil en Conexiones.',
+  dbtExecutionConnectionAmbiguous:
+    'Varias conexiones coinciden con el destino dbt {target}. Pide al administrador del entorno que indique la conexión de ese perfil.',
+  dbtExecutionConnectionInvalid:
+    'No se pudo verificar la conexión {connection} para el destino dbt {target}. Revisa el perfil y la conexión de este entorno.',
   planPreviewExecutionTargetTitle: 'Destino de ejecución',
   planPreviewExecutionTargetCaption: 'Configuración de ejecución que se usará al iniciar.',
   planPreviewExecutorLabel: 'Ejecutor',

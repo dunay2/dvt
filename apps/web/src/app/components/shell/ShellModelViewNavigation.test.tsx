@@ -7,9 +7,17 @@ import { MemoryRouter } from 'react-router';
 import { PanelsTopLeft } from 'lucide-react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { LeftNavigationRail } from '../LeftNavigation';
+import { ShellModelViewNavigation } from './ShellModelViewNavigation';
+import { prepareView } from '../../plugins/createDeferredView';
+import { getRouteViews } from '../../plugins/registry';
 import { resolveShellTopBarCopy } from './copy';
 import { buildShellNavigationModel } from '../../shell/shellNavigationModel';
 import { useCanvasWorkspaceMenuContributionStore } from '../../views/canvas/canvasWorkspaceMenuContributionStore';
+
+vi.mock(import('../../plugins/createDeferredView'), async (load) => ({
+  ...(await load()),
+  prepareView: vi.fn(),
+}));
 
 let container: HTMLDivElement;
 let root: Root;
@@ -61,6 +69,33 @@ function render(language = 'en'): void {
     )
   );
 }
+
+it('prepares the registered Model route on focus without opening it', () => {
+  const view = getRouteViews().find(({ path }) => path === '/canvas')!;
+  const prepare = vi.mocked(prepareView);
+  const onActivate = vi.fn();
+  act(() =>
+    root.render(
+      <MemoryRouter initialEntries={['/runs']}>
+        <ShellModelViewNavigation
+          available={false}
+          entryPath="/canvas"
+          foreground={false}
+          browser={null}
+          tab={null}
+          onActivate={onActivate}
+          copy={resolveShellTopBarCopy('en')}
+        />
+      </MemoryRouter>
+    )
+  );
+  expect(prepare).not.toHaveBeenCalled();
+  act(() => {
+    fireEvent.focusIn(within(container).getByRole('link', { name: 'Model' }));
+  });
+  expect(prepare).toHaveBeenCalledExactlyOnceWith(view.component);
+  expect(onActivate).not.toHaveBeenCalled();
+});
 
 it('keeps localized semantic admission and independent SQL navigation without inventing a Model', async () => {
   render('es');

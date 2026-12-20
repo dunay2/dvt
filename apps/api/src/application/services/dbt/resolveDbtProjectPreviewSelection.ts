@@ -208,10 +208,7 @@ export async function resolveDbtProjectPreviewSelection(
   return {
     ok: true,
     value: {
-      graphSource:
-        dbtVariablesJson === undefined
-          ? admittedGraph
-          : bindDbtInvocationGraph(admittedGraph, scope, provenance, dbtVariablesJson),
+      graphSource: bindDbtInvocationGraph(admittedGraph, scope, provenance, dbtVariablesJson),
       ...(dbtVariablesJson === undefined ? {} : { dbtVariablesJson }),
       nodeIds: [...provenance.selectedUniqueIds],
       requestedRootNodeIds: [...input.selection.nodeIds],

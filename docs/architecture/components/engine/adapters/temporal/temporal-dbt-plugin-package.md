@@ -69,6 +69,13 @@ It does **not** own:
   `DVT_TEMPORAL_DBT_ENABLED=false`.
 - DBT CLI runner responsibilities remain split across manifest, arguments,
   process, materialization, failure mapping, and helper-contract modules.
+- A handled dbt data-test failure is classified from the current invocation's
+  run results when exactly one selected test reports `fail` with a
+  nonnegative safe-integer failure count. The existing `StepFailed` event
+  carries the stable code and a generated count message. The dbt count can
+  reflect `fail_calc`. Missing or mismatched results retain the subprocess
+  error classification. Raw result content stays in the worker's temporary
+  project.
 
 ## Transitions
 

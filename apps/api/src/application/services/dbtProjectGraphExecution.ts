@@ -6,13 +6,18 @@ import type {
   IDbtExecutionTargetResolver,
 } from '../ports/dbtExecutionTarget.js';
 import type { DbtModelOutputTarget } from '../ports/dbtModelOutputTypes.js';
-import {
-  WarehouseConnectionNotFoundError,
-  type IWarehouseConnectionCatalog,
-} from '../ports/warehouseSourceImport.js';
+import type { IWarehouseConnectionCatalog } from '../ports/warehouseSourceImport.js';
 import type { WorkspaceStorageScope } from '../ports/workspaceFiles.js';
 
-export async function resolveExecutionDiagnostics({
+import {
+  resolveDbtExecutionConnectionBinding,
+  type DbtExecutionConnectionBinding,
+} from './dbtExecutionConnectionBinding.js';
+
+type ExecutionTarget = ReturnType<IDbtExecutionTargetResolver['resolve']>;
+type Diagnostic = DbtProjectGraphProjection['diagnostics'][number];
+
+export async function resolveProjectExecution({
   analysisStatus,
   adapterType,
   dbtVersion,
@@ -29,112 +34,93 @@ export async function resolveExecutionDiagnostics({
   executionTarget: ReturnType<IDbtExecutionTargetResolver['resolve']>;
   executionConnectionBindingVerifier: IDbtExecutionConnectionBindingVerifier;
   scope: WorkspaceStorageScope;
-  connectionCatalog: Pick<IWarehouseConnectionCatalog, 'getConnection'>;
+  connectionCatalog: Pick<IWarehouseConnectionCatalog, 'getConnection' | 'listConnections'>;
   connectionLookups: Map<string, ReturnType<IWarehouseConnectionCatalog['getConnection']>>;
   onVerifiedTarget?: ((target: DbtModelOutputTarget) => void) | undefined;
-}>): Promise<DbtProjectGraphProjection['diagnostics']> {
-  if (analysisStatus !== 'valid') return [];
+}>): Promise<{ target: ExecutionTarget; diagnostics: readonly Diagnostic[] }> {
+  if (analysisStatus !== 'valid') return { target: executionTarget, diagnostics: [] };
+  const profile = validateExecutionProfile(adapterType, dbtVersion, executionTarget);
+  if ('diagnostic' in profile)
+    return { target: executionTarget, diagnostics: [profile.diagnostic] };
 
+  const binding = await resolveDbtExecutionConnectionBinding({
+    catalog: connectionCatalog,
+    verifier: executionConnectionBindingVerifier,
+    scope,
+    target: profile.target,
+    connectionLookups,
+  });
+  if (binding.kind !== 'verified') {
+    return { target: executionTarget, diagnostics: [bindingDiagnostics[binding.kind]] };
+  }
+  onVerifiedTarget?.({ database: binding.database, credentialRef: binding.credentialRef });
+  return { target: binding.target, diagnostics: [] };
+}
+
+function validateExecutionProfile(
+  adapterType: string | undefined,
+  dbtVersion: string | undefined,
+  target: ExecutionTarget
+): { target: NonNullable<ExecutionTarget> } | { diagnostic: Diagnostic } {
   if (adapterType === undefined) {
-    return [
-      {
+    return {
+      diagnostic: {
         code: 'dbt_analysis_adapter_unknown',
         severity: 'error',
         message: 'The analyzed dbt project does not identify its adapter.',
       },
-    ];
+    };
   }
   if (dbtVersion === undefined) {
-    return [
-      {
+    return {
+      diagnostic: {
         code: 'dbt_analysis_version_unknown',
         severity: 'error',
         message: 'The analyzed dbt project does not identify its dbt version.',
       },
-    ];
+    };
   }
-  if (executionTarget === null) {
-    return [
-      {
+  if (target === null) {
+    return {
+      diagnostic: {
         code: 'dbt_execution_target_unavailable',
         severity: 'error',
         message: 'No server-owned dbt execution target is configured for this environment.',
       },
-    ];
+    };
   }
-  if (executionTarget.adapter !== adapterType) {
-    return [
-      {
+  if (target.adapter !== adapterType) {
+    return {
+      diagnostic: {
         code: 'dbt_execution_target_adapter_mismatch',
         severity: 'error',
-        message: `The configured ${executionTarget.adapter} target cannot execute this ${adapterType} project.`,
+        message: `The configured ${target.adapter} target cannot execute this ${adapterType} project.`,
       },
-    ];
+    };
   }
-
-  try {
-    const connection = await getCatalogConnection(
-      executionTarget.connectionRef.connectionId,
-      scope,
-      connectionCatalog,
-      connectionLookups
-    );
-    if (
-      connection.id !== executionTarget.connectionRef.connectionId ||
-      connection.type !== executionTarget.connectionRef.provider
-    ) {
-      return [
-        {
-          code: 'dbt_execution_connection_invalid',
-          severity: 'error',
-          message:
-            'The configured dbt execution connection does not match its workspace catalog entry.',
-        },
-      ];
-    }
-    if (
-      connection.credentialRef === undefined ||
-      !(await executionConnectionBindingVerifier.verify({
-        runtimeCredentialRef: executionTarget.credentialRef,
-        targetProfile: executionTarget.targetName,
-        connectionCredentialRef: connection.credentialRef,
-      }))
-    ) {
-      return [
-        {
-          code: 'dbt_execution_connection_binding_invalid',
-          severity: 'error',
-          message:
-            'The configured dbt profile does not resolve to its governed workspace connection.',
-        },
-      ];
-    }
-    onVerifiedTarget?.({ database: connection.database, credentialRef: connection.credentialRef });
-  } catch (error) {
-    if (error instanceof WarehouseConnectionNotFoundError) {
-      return [
-        {
-          code: 'dbt_execution_connection_missing',
-          severity: 'error',
-          message: 'The configured dbt execution connection is not available in this workspace.',
-        },
-      ];
-    }
-    throw error;
-  }
-  return [];
+  return { target };
 }
 
-export async function getCatalogConnection(
-  connectionId: string,
-  scope: WorkspaceStorageScope,
-  connectionCatalog: Pick<IWarehouseConnectionCatalog, 'getConnection'>,
-  connectionLookups?: Map<string, ReturnType<IWarehouseConnectionCatalog['getConnection']>>
-): ReturnType<IWarehouseConnectionCatalog['getConnection']> {
-  let connectionLookup = connectionLookups?.get(connectionId);
-  if (connectionLookup === undefined) {
-    connectionLookup = connectionCatalog.getConnection(scope, connectionId);
-    connectionLookups?.set(connectionId, connectionLookup);
-  }
-  return connectionLookup;
-}
+const bindingDiagnostics = {
+  missing: {
+    code: 'dbt_execution_connection_missing',
+    severity: 'error',
+    message: 'No warehouse connection in this workspace matches the configured dbt profile.',
+  },
+  invalid: {
+    code: 'dbt_execution_connection_invalid',
+    severity: 'error',
+    message: 'The configured dbt execution connection does not match its workspace catalog entry.',
+  },
+  profile_mismatch: {
+    code: 'dbt_execution_connection_binding_invalid',
+    severity: 'error',
+    message: 'The configured dbt profile does not resolve to its governed workspace connection.',
+  },
+  ambiguous: {
+    code: 'dbt_execution_connection_ambiguous',
+    severity: 'error',
+    message:
+      'Multiple warehouse connections match the dbt profile. Configure which connection dbt should use.',
+  },
+} satisfies Record<Exclude<DbtExecutionConnectionBinding['kind'], 'verified'>, Diagnostic>;

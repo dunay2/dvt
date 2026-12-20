@@ -13,7 +13,10 @@ import { CANVAS_ROUTE_ID } from './canvasDraftPresentationStore';
 import type { CanvasShellProps } from './canvasShell.types';
 import { buildCanvasPlanPreview } from './canvasModalHostPropsBuilder';
 import { renderDbtProjectFileStatus } from './DbtProjectFileStatus';
-import { resolveDbtProjectFileState } from './dbtProjectFileSurfaceState';
+import {
+  presentDbtExecutionConnectionReadiness,
+  resolveDbtProjectFileState,
+} from './dbtProjectFileSurfaceState';
 import { resolveCanvasViewCopy } from './canvasCopyCatalog';
 import { buildDbtExecutionTargetWorkbenchContributions } from './dbtExecutionTargetWorkbenchContribution';
 import { buildDbtProjectFileCodeWorkbench } from './dbtProjectFileCodeWorkbench';
@@ -182,7 +185,11 @@ export function useDbtProjectFilesAuthoritySurface({
       canStartRun: controller.execution.canStartRun,
       canExportProjectSnapshot: false,
       canImportProjectSnapshot: false,
-      planRunReadiness: controller.execution.planRunReadiness,
+      planRunReadiness: presentDbtExecutionConnectionReadiness(
+        controller.execution.planRunReadiness,
+        controller.query.data,
+        copy
+      ),
       executionSelectionRecovery: controller.executionSelectionRecovery,
       exclusiveOverlayMode: 'runtime',
       canUseCostOverlay: false,

@@ -272,6 +272,9 @@ export type CanvasViewCopy = {
   readonly planPreviewRefLabel: string;
   readonly planPreviewGeneratedLabel: string;
   readonly planPreviewEstimatedCostLabel: string;
+  readonly dbtExecutionConnectionMissing: string;
+  readonly dbtExecutionConnectionAmbiguous: string;
+  readonly dbtExecutionConnectionInvalid: string;
   readonly planPreviewExecutionTargetTitle: string;
   readonly planPreviewExecutionTargetCaption: string;
   readonly planPreviewExecutorLabel: string;

@@ -12,19 +12,24 @@ export function calculateCanvasRelationalTreeFit({
   contentWidth,
   contentHeight,
   padding = 32,
+  minimumZoom = 0,
 }: Readonly<{
   viewportWidth: number;
   viewportHeight: number;
   contentWidth: number;
   contentHeight: number;
   padding?: number;
+  minimumZoom?: number;
 }>): number {
-  if (viewportWidth <= 0 || viewportHeight <= 0 || contentWidth <= 0 || contentHeight <= 0) {
+  if ([viewportWidth, viewportHeight, contentWidth, contentHeight].some((size) => size <= 0)) {
     return 1;
   }
   const availableWidth = Math.max(1, viewportWidth - padding * 2);
   const availableHeight = Math.max(1, viewportHeight - padding * 2);
-  return Math.min(1, availableWidth / contentWidth, availableHeight / contentHeight);
+  return Math.max(
+    minimumZoom,
+    Math.min(1, availableWidth / contentWidth, availableHeight / contentHeight)
+  );
 }
 
 export function changeCanvasRelationalTreeZoom(

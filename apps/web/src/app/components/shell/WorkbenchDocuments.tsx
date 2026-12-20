@@ -5,6 +5,7 @@ import { Columns2 } from 'lucide-react';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
 import { ProjectFileTabsProvider } from '../../views/code/ProjectFileTabs';
 import { useSqlWorksheetTabs, WorksheetTabsContext } from '../../views/sql/useSqlWorksheetTabs';
+import { hasActiveSqlWorksheetEditor } from '../../views/sql/sqlWorksheetLayout';
 import { WorkbenchNewDocument } from './WorkbenchNewDocument';
 import { CanvasWorkspaceTopBarIdentity } from '../../views/canvas/CanvasWorkspaceTopBarIdentity';
 import { Button } from '../ui/button';
@@ -15,6 +16,7 @@ import {
   ExplorerSession,
   useExplorerSelection,
   ComparisonExplorer,
+  ComparisonExplorerFallback,
   DocumentForeground,
   DocumentVisible,
   SqlTabHost,
@@ -143,7 +145,11 @@ function DocumentFrame({
                   visible={isCanvas || layout.split}
                   size={layout.left}
                 >
-                  <ModelSqlDock.Provider value={layout.dock}>{canvas}</ModelSqlDock.Provider>
+                  <ComparisonExplorerFallback.Provider
+                    value={!hasActiveSqlWorksheetEditor(worksheet.layout)}
+                  >
+                    <ModelSqlDock.Provider value={layout.dock}>{canvas}</ModelSqlDock.Provider>
+                  </ComparisonExplorerFallback.Provider>
                 </EditorPane>
                 <ResizableHandle
                   id="workbench-divider"

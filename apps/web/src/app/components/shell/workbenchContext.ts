@@ -10,6 +10,8 @@ export function useExplorerSelection() {
 export const ExplorerSession = createContext<ReturnType<typeof useExplorerSelection> | null>(null);
 
 export const ComparisonExplorer = createContext<HTMLDivElement | null>(null);
+// An activity view can own keyboard focus without supplying the shared explorer.
+export const ComparisonExplorerFallback = createContext(false);
 export const ModelSqlDock = createContext<Readonly<{
   side: HTMLDivElement | null;
   toggle: () => void;
