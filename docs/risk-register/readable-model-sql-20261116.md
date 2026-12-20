@@ -52,3 +52,23 @@ server rejects the explicit new option rather than inventing a fallback.
 
 See the [ARC evidence](../evidence/ED-20261116-readable-model-sql.md) and governing
 issue/PR for exact candidate validation and integration evidence.
+
+## PostgreSQL plan comparison (#3116)
+
+A comparison could associate two different model revisions, surface provider
+literals or imply that a lower estimate proves a faster run. A final cast lost
+during simplification could also change the published column type.
+
+- Accept the comparison mode on the protected SQL projection query only.
+  Recheck scope, connection, credential binding and database. Admit both SELECTs
+  before planning in one timed, read-only transaction. Always roll back.
+- Keep supported materializer casts in the outer target list. Require native
+  scalar evidence and retain the whole candidate for unsupported shapes.
+- Validate both SQL digests and the current model binding. Invalidate outdated
+  requests. Bound the operator list and return only allowlisted estimates,
+  fingerprints and context. If either plan fails, show unavailability.
+- Label costs as estimates. Preserve the authoritative SQL and keep comparisons
+  on demand. A rollback to the previous client stops comparison requests and
+  requires no data migration.
+
+See [comparison evidence](../evidence/ED-20261220-postgres-plan-comparison.md).
