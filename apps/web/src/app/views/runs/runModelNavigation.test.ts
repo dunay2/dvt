@@ -32,17 +32,14 @@ it('links to the recorded model and preserves special characters in its authorit
     environment: 'dev',
   });
 });
-it('returns to the recorded result or diagnostics for this model and scope', () => {
+it('returns only to the recorded completed result for this model and scope', () => {
   const params = new URLSearchParams(projectRunModelLinks(snapshot, scope)[0]!.href.split('?')[1]);
   expect(resolveModelOrigin(snapshot, scope, params)).toBe('/runs/run?tab=result');
-  const failed = { ...snapshot, status: 'failed' } as const;
-  expect(resolveModelOrigin(failed, scope, params)).toBe('/runs/run?tab=diagnostics');
-  expect(resolveModelOrigin({ ...snapshot, status: 'running' }, scope, params)).toBeNull();
+  expect(resolveModelOrigin({ ...snapshot, status: 'failed' }, scope, params)).toBeNull();
   expect(resolveModelOrigin({ ...snapshot, runId: 'other' }, scope, params)).toBeNull();
   expect(resolveModelOrigin(snapshot, { ...scope, environmentId: 'prod' }, params)).toBeNull();
   params.set('model', 'another');
   expect(resolveModelOrigin(snapshot, scope, params)).toBeNull();
-  expect(resolveModelOrigin(failed, scope, params)).toBeNull();
 });
 
 it('does not substitute a model from another project or a legacy run', () => {

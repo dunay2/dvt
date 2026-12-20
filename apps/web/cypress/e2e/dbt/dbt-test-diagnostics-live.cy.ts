@@ -53,29 +53,15 @@ function runSelectedTest(): Cypress.Chainable<string> {
 }
 
 function expectFailedTestInRuns(): void {
-  cy.contains('[data-slot="run-detail-status"]', /^failed$/iu, { timeout: 90_000 }).should(
-    'be.visible'
-  );
+  cy.contains('[data-slot="run-detail-status"]', /^(failed|fallida)$/iu, {
+    timeout: 90_000,
+  }).should('be.visible');
   cy.get('[data-slot="run-detail-diagnostics-tab"]').should('be.visible').click();
   cy.get('[data-slot="run-event-timeline-table"]')
     .contains('tr', FAILURE_MESSAGE, { timeout: 15_000 })
     .should('contain.text', TEST_ID)
     .and('contain.text', 'StepFailed');
   cy.contains('DBT_TEST_ASSERTION_FAILED').should('be.visible');
-}
-
-function inspectModelFromFailedRun(): void {
-  cy.contains('a', /^Model$/u).click();
-  cy.location('pathname').should('equal', '/canvas');
-  cy.location('search').should((search) => {
-    const params = new URLSearchParams(search);
-    expect(params.get('model')).to.equal(MODEL_ID);
-    expect(params.get('projectRoot')).to.equal(PROJECT_ROOT);
-  });
-  cy.contains('[data-slot="model-origin-result"]', 'Back to diagnostics', {
-    timeout: 30_000,
-  }).click();
-  cy.location('search').should('include', 'tab=diagnostics');
 }
 
 describe('dbt data test diagnostics live vertical', () => {
@@ -95,7 +81,6 @@ describe('dbt data test diagnostics live vertical', () => {
       expectFailedTestInRuns();
       cy.reload();
       expectFailedTestInRuns();
-      inspectModelFromFailedRun();
       replaceLiveWorkspaceFile(MODEL_PATH, 'select 1 as order_id, 10 as amount');
       runSelectedTest().then((passingRunPath) => {
         expect(passingRunPath).not.to.equal(failedRunPath);

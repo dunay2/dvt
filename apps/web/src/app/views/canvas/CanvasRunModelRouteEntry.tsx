@@ -21,7 +21,6 @@ const WAITING_FOR_CANVAS = new Set<CanvasRouteState>(['loading_backend', 'loadin
 
 type Props = Readonly<{
   activeModelId?: string | null | undefined;
-  inspectedNodeId?: string | undefined;
   canvasId: string | null;
   state: CanvasRouteState;
   nodes: readonly CanonicalNode[];
@@ -96,8 +95,7 @@ function RoutedRunModel(props: Props) {
   const canViewRun = useAuthorizationStore((state) => state.userPermissions.canViewRun);
   const target = readCanvasModelDestination(params);
   if (!target) return null;
-  const activeModelId = target.file ? props.inspectedNodeId : props.activeModelId;
-  const origin = canViewRun && params.has('fromRun') && activeModelId === target.modelId;
+  const origin = canViewRun && params.has('fromRun') && props.activeModelId === target.modelId;
   return (
     <>
       <ResolveRunModel {...props} params={params} />

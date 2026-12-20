@@ -17,10 +17,6 @@ export function runResultsHref(runId: string): string {
   return runDetailHref(runId, 'result');
 }
 
-export function runDiagnosticsHref(runId: string): string {
-  return runDetailHref(runId, 'diagnostics');
-}
-
 export function runModelsHref(runId: string): string {
   return runDetailHref(runId, 'models');
 }
