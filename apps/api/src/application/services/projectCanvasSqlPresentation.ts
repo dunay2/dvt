@@ -7,6 +7,7 @@ import { PostgresPlanComparisonSchema } from '@dvt/contracts';
 import type {
   ConnectionRef,
   TransformSqlPresentation,
+  PostgresTargetPlan,
   WorkspaceGraphDraftScope,
 } from '@dvt/contracts';
 import {
@@ -17,7 +18,6 @@ import {
   type PostgresSqlSimplificationResult,
 } from '@dvt/postgres-projection';
 
-import { AUTHORIZATION_ACTION } from '../ports/accessDecision.js';
 import type { AuthorizedExecutionContext } from '../ports/authContract.js';
 import type { IPostgresSqlPresentationEvidenceReader } from '../ports/postgresSqlPresentationEvidence.js';
 import type { IWarehouseConnectionCatalog } from '../ports/warehouseSourceImport.js';
@@ -26,6 +26,7 @@ import { admitPostgresSqlPresentationViews } from './admitPostgresSqlPresentatio
 import type { AuthorizeCommandScopeService } from './authorizeCommandScopeService.js';
 import { collectPostgresSqlPresentationRelations } from './collectPostgresSqlPresentationRelations.js';
 import {
+  canReadPostgresInspection,
   resolvePostgresInspectionBinding,
   type PostgresInspectionBinding,
 } from './resolvePostgresInspectionBinding.js';
@@ -103,31 +104,14 @@ export class ProjectCanvasSqlPresentation {
     if (readable === undefined) return { status: 'unchanged', sql: input.sql, steps: [] };
     const rewritten = { status: 'rewritten' as const, sql: readable, steps: [...steps] };
     if (!comparison) return rewritten;
-    if (!validation.observation?.readable) return retained('native_validation_failed');
-    return {
-      ...rewritten,
-      comparison: PostgresPlanComparisonSchema.parse({
-        ...validation.observation,
-        scope: input.scope,
-        connectionRef: input.connectionRef,
-      }),
-    };
+    return attachObservedComparison(input, rewritten, validation.observation);
   }
 
   async canReadEvidence(
     scope: WorkspaceGraphDraftScope,
     context: AuthorizedExecutionContext
   ): Promise<boolean> {
-    const permission = await this.deps.authorizer.authorize(
-      context.principal,
-      { ...context.scope, action: AUTHORIZATION_ACTION.workspaceSourceImportView },
-      context.requestId
-    );
-    if (!permission.ok) return false;
-    const granted = permission.context.scope;
-    if (granted.tenantId.value !== scope.tenantId) return false;
-    if (granted.projectId?.value !== scope.projectId) return false;
-    return granted.environmentId?.value === scope.environmentId;
+    return canReadPostgresInspection(this.deps.authorizer, scope, context);
   }
 
   private async readEvidence(input: PresentationInput): Promise<EvidenceResult> {
@@ -172,4 +156,20 @@ function rewrite(
 
 function retained(code: string, path = '$'): Retained {
   return { status: 'retained', diagnostic: { code, path } };
+}
+
+function attachObservedComparison(
+  input: PresentationInput,
+  rewritten: Extract<TransformSqlPresentation, { status: 'rewritten' }>,
+  observation: PostgresTargetPlan | undefined
+): TransformSqlPresentation {
+  if (!observation?.readable) return retained('native_validation_failed');
+  return {
+    ...rewritten,
+    comparison: PostgresPlanComparisonSchema.parse({
+      ...observation,
+      scope: input.scope,
+      connectionRef: input.connectionRef,
+    }),
+  };
 }
