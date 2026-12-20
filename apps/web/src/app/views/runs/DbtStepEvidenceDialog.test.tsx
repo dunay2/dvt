@@ -59,7 +59,7 @@ const evidence: DbtStepEvidence = {
   command: 'test',
   outcome: 'FAILED',
   startedAt: at,
-  finishedAt: at,
+  finishedAt: '2026-12-20T13:42:00.202Z',
   observations: {
     events: [{ at, code: 'Q007', level: 'warn', name: 'LogTestResult' }],
     result: { status: 'fail', failures: 2, durationMs: 202, rowsAffected: 0 },
@@ -115,7 +115,17 @@ it.each([
       '/runs/run-1/events/4/dbt-evidence?tenantId=tenant-1&projectId=project-1&environmentId=env-1'
     );
     const detail = screen.getByRole('dialog').textContent;
-    for (const value of ['dbt test', 'Q007', 'LogTestResult', 'test.qa.one', evidence.planSha256])
+    for (const value of [
+      'dbt test',
+      'Q007',
+      'LogTestResult',
+      'test.qa.one',
+      evidence.planSha256,
+      sha256,
+      evidence.startedAt,
+      evidence.finishedAt,
+      evidence.outcome,
+    ])
       expect(detail).toContain(value);
     expect(detail).not.toContain('cas:');
     await act(async () => {

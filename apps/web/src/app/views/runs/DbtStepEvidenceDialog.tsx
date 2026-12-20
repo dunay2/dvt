@@ -22,7 +22,7 @@ function Diagnostic({
   const query = useDbtStepEvidence(event, digest);
   if (query?.isPending) return <p role="status">{copy.loading}</p>;
   if (!query?.data) return <p role="alert">{copy.unavailable}</p>;
-  return <DbtEvidenceReport evidence={query.data} copy={copy} />;
+  return <DbtEvidenceReport digest={digest} evidence={query.data} copy={copy} />;
 }
 
 export function DbtStepEvidenceDialog({

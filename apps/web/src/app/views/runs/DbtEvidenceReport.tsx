@@ -17,8 +17,9 @@ function Fact({
 
 export function DbtEvidenceReport({
   evidence,
+  digest,
   copy,
-}: Readonly<{ evidence: DbtStepEvidence; copy: DbtEvidenceCopy }>): JSX.Element {
+}: Readonly<{ evidence: DbtStepEvidence; digest: string; copy: DbtEvidenceCopy }>): JSX.Element {
   const { observations, command, logicalAttemptId, activityAttempt, planSha256 } = evidence;
   const { result, events } = observations;
   return (
@@ -39,8 +40,14 @@ export function DbtEvidenceReport({
         <Fact label={copy.version} value={observations.dbtVersion} />
       </dl>
       <details>
-        <summary className="cursor-pointer text-xs">{copy.plan}</summary>
-        <code className="break-all text-xs">{planSha256}</code>
+        <summary className="cursor-pointer text-xs">{copy.identity}</summary>
+        <dl className="mt-1 grid gap-2 break-all text-xs">
+          <Fact label={copy.outcome} value={evidence.outcome} />
+          <Fact label={copy.started} value={evidence.startedAt} />
+          <Fact label={copy.finished} value={evidence.finishedAt} />
+          <Fact label={copy.plan} value={planSha256} />
+          <Fact label={copy.artifact} value={digest} />
+        </dl>
       </details>
       {observations.truncated && <p>{copy.truncated}</p>}
       {observations.malformed > 0 && (
