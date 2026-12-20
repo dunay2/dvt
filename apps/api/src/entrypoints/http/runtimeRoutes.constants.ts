@@ -32,6 +32,7 @@ export const RUNTIME_ROUTE_PATH = {
   dbtYamlDescriptionEditProposals: '/workspace/dbt/description-edits/proposals',
   dbtYamlDescriptionEditApplications: '/workspace/dbt/description-edits/applications',
   dbtYamlDescriptionEditReverts: '/workspace/dbt/description-edits/reverts',
+  dbtProjectPackages: '/workspace/dbt/import/packages',
   dbtProjectImportValidate: '/workspace/dbt/import/validate',
   dbtProjectImport: '/workspace/dbt/import',
   dbtProjectRootRelocationPreview: '/workspace/dbt/root-relocation/preview',

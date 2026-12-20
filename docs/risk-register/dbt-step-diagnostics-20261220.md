@@ -66,6 +66,15 @@ native facts. On divergence suspend new selections, retain the evidence
 reader, and run the [native command proof](../evidence/ED-20261220-dbt-native-commands.md)
 before reopening admission.
 
+## Approved local package installation
+
+A matching local path in a dbt lock cannot attest to the current macro
+bytes. Verify operator approval of the name, version and content, resolve
+only validated local declarations in isolation and compare the inventory
+again when publishing. Conflicting locks or files require review. Removing
+an approval stops subsequent installations. Existing imports retain their
+own execution controls. See the [package installation proof](../evidence/ED-20261220-dbt-approved-packages.md).
+
 ## Response
 
 Suspend publishing through the affected worker deployment, keep compatible

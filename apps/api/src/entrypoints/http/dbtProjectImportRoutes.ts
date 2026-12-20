@@ -1,18 +1,12 @@
-/** Owned concern: adapt ValidateDbtProjectImport and ImportDbtProject to protected HTTP. */
+/** Govern project validation, package installation and import on scoped file routes. */
 import {
   DbtProjectImportCommandSchema,
   ValidateDbtProjectImportRequestSchema,
-  type DbtProjectImportCommand,
-  type ValidateDbtProjectImportRequest,
+  InstallDbtProjectPackagesCommandSchema,
 } from '@dvt/contracts';
-import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { FastifyInstance, FastifyReply } from 'fastify';
 
-import {
-  AUTHORIZATION_ACTION,
-  buildEnvironmentAccessScope,
-} from '../../application/ports/accessDecision.js';
-import type { AuthorizationAction } from '../../application/ports/accessDecision.js';
-import type { IAuthenticator } from '../../application/ports/auth.js';
+import { AUTHORIZATION_ACTION } from '../../application/ports/accessDecision.js';
 import {
   DbtProjectImportAuthorityConflictError,
   DbtProjectImportCanvasOccupiedError,
@@ -22,143 +16,108 @@ import {
   DbtProjectImportRejectedError,
   DbtProjectImportStaleReceiptError,
 } from '../../application/ports/dbtProjectImport.js';
+import { DbtPackageInstallationError } from '../../application/ports/dbtProjectPackages.js';
 import type { WorkspaceStorageScope } from '../../application/ports/workspaceFiles.js';
-import type { AuthorizeCommandScopeService } from '../../application/services/authorizeCommandScopeService.js';
+import type { InstallDbtProjectPackages } from '../../application/services/dbt/InstallDbtProjectPackages.js';
 import type { ImportDbtProjectUseCase } from '../../application/services/importDbtProjectUseCase.js';
 import type { ValidateDbtProjectImportUseCase } from '../../application/services/validateDbtProjectImportUseCase.js';
-import { EnvironmentId, ProjectId, TenantId } from '../../domain/auth/types.js';
 
-import { authorizeExecutionScope } from './authorizeExecutionScope.js';
-import { extractBearerToken } from './extractBearerToken.js';
+import {
+  authorizeDbtProjectActions,
+  parseDbtProjectFileScope,
+  type DbtProjectFileRouteAuthDeps,
+  type DbtProjectFileScopeQuery,
+  type DbtImportActions,
+} from './dbtProjectFileRouteAuthorization.js';
 import { HTTP_ERROR_REASON } from './httpErrorReasonCatalog.js';
 import { httpErrorTranslation } from './httpErrorTranslation.js';
-import { badRequestIssue, type RouteParseResult } from './routeParseIssue.js';
+import { badRequestIssue } from './routeParseIssue.js';
 import { RUNTIME_ROUTE_PATH } from './runtimeRoutes.constants.js';
 
-type DbtProjectImportQuery = {
-  readonly tenantId?: string;
-  readonly projectId?: string;
-  readonly environmentId?: string;
-};
-
-type DbtProjectImportRouteDeps = {
-  readonly authenticator: IAuthenticator;
-  readonly authorizer: AuthorizeCommandScopeService;
+type DbtProjectImportRouteDeps = DbtProjectFileRouteAuthDeps & {
+  readonly installPackages: Pick<InstallDbtProjectPackages, 'execute'>;
   readonly validateUseCase: Pick<ValidateDbtProjectImportUseCase, 'execute'>;
   readonly importUseCase: Pick<ImportDbtProjectUseCase, 'execute'>;
   readonly rateLimit: { readonly max: number; readonly timeWindow: number };
 };
 
+type ScopedAction<Input> = Readonly<{
+  path: string;
+  actions: DbtImportActions;
+  schema: { safeParse: (body: unknown) => { success: false } | { success: true; data: Input } };
+  service: { execute: (scope: WorkspaceStorageScope, command: Input) => Promise<unknown> };
+}>;
+
 export function registerDbtProjectImportRoutes(
   app: FastifyInstance,
   deps: DbtProjectImportRouteDeps
 ): void {
-  app.post<{ Querystring: DbtProjectImportQuery; Body: ValidateDbtProjectImportRequest }>(
-    RUNTIME_ROUTE_PATH.dbtProjectImportValidate,
-    { config: { rateLimit: deps.rateLimit } },
-    async (request, reply) => {
-      const authorized = await authorizeImportRequest(
-        request,
-        reply,
-        deps,
-        AUTHORIZATION_ACTION.workspaceFilesView
-      );
-      if (!authorized) return;
-
-      const parsed = ValidateDbtProjectImportRequestSchema.safeParse(request.body);
-      if (!parsed.success) {
-        respondInvalidRequest(reply);
-        return;
-      }
-      reply.code(200).send(await deps.validateUseCase.execute(authorized.scope, parsed.data));
-    }
-  );
-
-  app.post<{ Querystring: DbtProjectImportQuery; Body: DbtProjectImportCommand }>(
-    RUNTIME_ROUTE_PATH.dbtProjectImport,
-    { config: { rateLimit: deps.rateLimit } },
-    async (request, reply) => {
-      const authorized = await authorizeImportRequest(
-        request,
-        reply,
-        deps,
-        AUTHORIZATION_ACTION.workspaceFilesSave
-      );
-      if (!authorized) return;
-
-      const parsed = DbtProjectImportCommandSchema.safeParse(request.body);
-      if (!parsed.success) {
-        respondInvalidRequest(reply);
-        return;
-      }
-
-      try {
-        reply.code(200).send(await deps.importUseCase.execute(authorized.scope, parsed.data));
-      } catch (error) {
-        if (respondImportError(reply, error)) return;
-        throw error;
-      }
-    }
-  );
-}
-
-async function authorizeImportRequest(
-  request: FastifyRequest<{ Querystring: DbtProjectImportQuery }>,
-  reply: FastifyReply,
-  deps: Pick<DbtProjectImportRouteDeps, 'authenticator' | 'authorizer'>,
-  action: AuthorizationAction
-): Promise<{ readonly scope: WorkspaceStorageScope } | false> {
-  const parsed = parseScope(request.query);
-  if (!parsed.ok) {
-    httpErrorTranslation.respond(reply, httpErrorTranslation.parse.issue(parsed.issue));
-    return false;
-  }
-  const auth = await authorizeExecutionScope({
-    authenticator: deps.authenticator,
-    authorizer: deps.authorizer,
-    token: extractBearerToken(request.headers.authorization),
-    requestId: request.id,
-    requestedScope: { ...parsed.value.accessScope, action },
+  const { workspaceFilesView, workspaceFilesSave } = AUTHORIZATION_ACTION;
+  registerAction(app, deps, {
+    path: RUNTIME_ROUTE_PATH.dbtProjectImportValidate,
+    actions: [workspaceFilesView],
+    schema: ValidateDbtProjectImportRequestSchema,
+    service: deps.validateUseCase,
   });
-  if (!auth.ok) {
-    httpErrorTranslation.respond(reply, auth.response);
-    return false;
-  }
-  return { scope: parsed.value.scope };
+  registerAction(app, deps, {
+    path: RUNTIME_ROUTE_PATH.dbtProjectPackages,
+    actions: [workspaceFilesView, workspaceFilesSave],
+    schema: InstallDbtProjectPackagesCommandSchema,
+    service: deps.installPackages,
+  });
+  registerAction(app, deps, {
+    path: RUNTIME_ROUTE_PATH.dbtProjectImport,
+    actions: [workspaceFilesSave],
+    schema: DbtProjectImportCommandSchema,
+    service: deps.importUseCase,
+  });
 }
 
-function parseScope(input: DbtProjectImportQuery): RouteParseResult<{
-  readonly accessScope: ReturnType<typeof buildEnvironmentAccessScope>;
-  readonly scope: WorkspaceStorageScope;
-}> {
-  const tenantId = TenantId.parse(input.tenantId ?? '');
-  const projectId = ProjectId.parse(input.projectId ?? '');
-  const environmentId = EnvironmentId.parse(input.environmentId ?? '');
-  if (!tenantId.ok || !projectId.ok || !environmentId.ok) {
-    return {
-      ok: false,
-      issue: badRequestIssue(HTTP_ERROR_REASON.invalidDbtProjectImportRequest, {
-        target: 'query',
-      }),
-    };
-  }
-  const scope = {
-    tenantId: tenantId.value.value,
-    projectId: projectId.value.value,
-    environmentId: environmentId.value.value,
-  };
-  return {
-    ok: true,
-    value: {
-      accessScope: buildEnvironmentAccessScope(
-        tenantId.value,
-        projectId.value,
-        environmentId.value
-      ),
-      scope,
-    },
-  };
+function registerAction<Input>(
+  app: FastifyInstance,
+  deps: DbtProjectImportRouteDeps,
+  action: ScopedAction<Input>
+): void {
+  app.post<{ Querystring: DbtProjectFileScopeQuery }>(
+    action.path,
+    { config: { rateLimit: deps.rateLimit } },
+    async (request, reply) => {
+      const query = parseDbtProjectFileScope(
+        request.query,
+        HTTP_ERROR_REASON.invalidDbtProjectImportRequest
+      );
+      if (!query.ok) {
+        httpErrorTranslation.respond(reply, httpErrorTranslation.parse.issue(query.issue));
+        return;
+      }
+      const access = await authorizeDbtProjectActions(request, reply, deps, {
+        accessScope: query.value,
+        actions: action.actions,
+      });
+      if (!access) return;
+      const parsed = action.schema.safeParse(request.body);
+      if (!parsed.success) return respondInvalidRequest(reply);
+      try {
+        reply.code(200).send(await action.service.execute(access.scope, parsed.data));
+      } catch (error) {
+        if (!respondImportError(reply, error)) throw error;
+      }
+    }
+  );
 }
+
+const packageErrors = {
+  conflict: { status: 409, reason: HTTP_ERROR_REASON.dbtPackagesConflict },
+  unapproved: { status: 422, reason: HTTP_ERROR_REASON.dbtPackagesUnapproved },
+  invalid: { status: 422, reason: HTTP_ERROR_REASON.dbtPackagesInvalid },
+  unavailable: { status: 503, reason: HTTP_ERROR_REASON.dbtPackagesUnavailable },
+} as const;
+
+const errorTypes = {
+  409: 'conflict',
+  422: 'unprocessable_entity',
+  503: 'service_unavailable',
+} as const;
 
 function respondInvalidRequest(reply: FastifyReply): void {
   httpErrorTranslation.respond(
@@ -170,11 +129,14 @@ function respondInvalidRequest(reply: FastifyReply): void {
 }
 
 function respondImportError(reply: FastifyReply, error: unknown): boolean {
-  const mapped = mapImportError(error);
+  const mapped =
+    error instanceof DbtPackageInstallationError
+      ? packageErrors[error.reason]
+      : mapImportError(error);
   if (!mapped) return false;
   reply.code(mapped.status).send({
     error: {
-      type: mapped.status === 409 ? 'conflict' : 'unprocessable_entity',
+      type: errorTypes[mapped.status],
       reason: mapped.reason,
     },
   });

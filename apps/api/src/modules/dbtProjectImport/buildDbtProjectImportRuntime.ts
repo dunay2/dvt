@@ -23,6 +23,7 @@ import type { AuthorizeCommandScopeService } from '../../application/services/au
 import type { CanvasAuthoringAuthorityPolicy } from '../../application/services/canvasAuthoringAuthorityPolicy.js';
 import { CompileGraphDbtModelsQuery } from '../../application/services/compileGraphDbtModelsQuery.js';
 import { DbtPreviewCompilationGate } from '../../application/services/dbt/DbtPreviewCompilationGate.js';
+import type { InstallDbtProjectPackages } from '../../application/services/dbt/InstallDbtProjectPackages.js';
 import { ImportDbtProjectUseCase } from '../../application/services/importDbtProjectUseCase.js';
 import { PreviewSelectedDbtRows } from '../../application/services/previewSelectedDbtRows.js';
 import { ProjectDbtGraphFromFilesUseCase } from '../../application/services/projectDbtGraphFromFilesUseCase.js';
@@ -38,6 +39,7 @@ export type BuildDbtProjectImportRuntimeDeps = {
   readonly sourceRevisionReader: IDbtProjectSourceRevisionReader;
   readonly executionConnectionBindingVerifier: IDbtExecutionConnectionBindingVerifier;
   readonly executionTargetResolver: IDbtExecutionTargetResolver;
+  readonly installPackages: Pick<InstallDbtProjectPackages, 'execute'>;
   readonly inspector: IDbtProjectImportInspectorPort;
   readonly processStore: IDbtProjectImportProcessStore;
   readonly authorityPolicy: CanvasAuthoringAuthorityPolicy;
@@ -100,6 +102,7 @@ export function buildDbtProjectImportRuntime(deps: BuildDbtProjectImportRuntimeD
     selectedModelAnalysisQuery,
     selectedModelAnalysisResolver,
     graphModelCompilationQuery,
+    installPackages: deps.installPackages,
     validateUseCase,
     importUseCase,
   };

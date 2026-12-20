@@ -20,6 +20,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '.
 import { cn } from '../ui/utils';
 import type { DbtProjectImportPresentationModel } from './dbtProjectImportPresentationModel';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
+import { DbtPackageInstallation } from './DbtPackageInstallation';
 import { resolveDbtProjectImportCopy, type DbtProjectImportCopy } from './dbtProjectImportCopy';
 
 type DbtProjectImportDialogViewProps = Readonly<{
@@ -29,6 +30,7 @@ type DbtProjectImportDialogViewProps = Readonly<{
   onProjectRootChange: (value: string) => void;
   onCanvasIdChange: (value: string) => void;
   onRestoreFocus?: () => void;
+  onInstallPackages: () => void;
   onValidate: () => void;
   onImport: () => void;
 }>;
@@ -154,7 +156,7 @@ function ProjectDiagnostics({
   model,
   copy,
 }: Readonly<{ model: DbtProjectImportPresentationModel; copy: DbtProjectImportCopy }>) {
-  if (model.diagnostics.length === 0 && model.failureMessage == null) {
+  if (model.diagnostics.length === 0 && model.problem == null) {
     return null;
   }
 
@@ -167,11 +169,11 @@ function ProjectDiagnostics({
         {copy.diagnosticsTitle}
       </h3>
       <div className="grid gap-2">
-        {model.failureMessage == null ? null : (
+        {model.problem == null ? null : (
           <Alert variant="destructive">
             <AlertCircle />
             <AlertTitle>{copy.requestFailedTitle}</AlertTitle>
-            <AlertDescription>{model.failureMessage}</AlertDescription>
+            <AlertDescription>{copy.failures[model.problem]}</AlertDescription>
           </Alert>
         )}
         {model.diagnostics.map((diagnostic, index) => (
@@ -237,6 +239,7 @@ export function DbtProjectImportDialogView({
   onProjectRootChange,
   onCanvasIdChange,
   onRestoreFocus,
+  onInstallPackages,
   onValidate,
   onImport,
 }: DbtProjectImportDialogViewProps): JSX.Element {
@@ -301,6 +304,7 @@ export function DbtProjectImportDialogView({
             </div>
           </div>
 
+          <DbtPackageInstallation model={model} copy={copy} onInstall={onInstallPackages} />
           <div className="mt-5 grid gap-5">
             <ProjectSummary model={model} copy={copy} />
             <ProjectInventory model={model} copy={copy} />

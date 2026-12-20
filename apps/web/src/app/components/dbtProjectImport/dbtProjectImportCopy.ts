@@ -2,7 +2,13 @@
 import type { ApplicationLanguage } from '../../stores/applicationLanguageStore';
 import type { DbtProjectImportPhase } from './dbtProjectImportPresentationModel';
 
+import { dbtImportFailures } from './dbtProjectImportFailures';
 export type DbtProjectImportCopy = Readonly<{
+  failures: typeof dbtImportFailures.en;
+  install: string;
+  installHelp: string;
+  installed: string;
+  unchanged: string;
   title: string;
   description: string;
   closeLabel: string;
@@ -36,6 +42,11 @@ export type DbtProjectImportCopy = Readonly<{
 
 const COPY_BY_LANGUAGE: Record<ApplicationLanguage, DbtProjectImportCopy> = {
   en: {
+    failures: dbtImportFailures.en,
+    install: 'Install packages',
+    installHelp: 'For projects with approved local macros in packages.yml.',
+    installed: 'Installed',
+    unchanged: 'Already installed',
     title: 'Import dbt project',
     description: 'Validate a workspace project before establishing file-backed Flow authority.',
     closeLabel: 'Close dbt project import',
@@ -66,6 +77,8 @@ const COPY_BY_LANGUAGE: Record<ApplicationLanguage, DbtProjectImportCopy> = {
     importLabel: 'Import project',
     statusByPhase: {
       idle: 'Not validated',
+      installing: 'Installing packages',
+      installed: 'Packages ready',
       validating: 'Validating project',
       accepted: 'Ready to import',
       rejected: 'Validation rejected',
@@ -75,6 +88,11 @@ const COPY_BY_LANGUAGE: Record<ApplicationLanguage, DbtProjectImportCopy> = {
     },
   },
   es: {
+    failures: dbtImportFailures.es,
+    install: 'Instalar paquetes',
+    installHelp: 'Para proyectos con macros locales autorizadas en packages.yml.',
+    installed: 'Instalados',
+    unchanged: 'Ya instalados',
     title: 'Importar proyecto dbt',
     description: 'Valida un proyecto del workspace antes de establecer la autoridad de Flow.',
     closeLabel: 'Cerrar importación de proyecto dbt',
@@ -105,6 +123,8 @@ const COPY_BY_LANGUAGE: Record<ApplicationLanguage, DbtProjectImportCopy> = {
     importLabel: 'Importar proyecto',
     statusByPhase: {
       idle: 'Sin validar',
+      installing: 'Instalando paquetes',
+      installed: 'Paquetes preparados',
       validating: 'Validando proyecto',
       accepted: 'Listo para importar',
       rejected: 'Validación rechazada',

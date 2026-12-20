@@ -50,13 +50,10 @@ export function registerDbtProjectGraphRoutes(
         return;
       }
 
-      const authorized = await authorizeDbtProjectFileRequest(
-        request,
-        reply,
-        deps,
-        parsed.value.accessScope,
-        AUTHORIZATION_ACTION.workspaceFilesView
-      );
+      const authorized = await authorizeDbtProjectFileRequest(request, reply, deps, {
+        accessScope: parsed.value.accessScope,
+        fileAction: AUTHORIZATION_ACTION.workspaceFilesView,
+      });
       if (!authorized) return;
 
       try {

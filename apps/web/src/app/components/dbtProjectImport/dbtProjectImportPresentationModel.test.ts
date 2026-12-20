@@ -4,6 +4,7 @@ import {
 } from '@dvt/contracts';
 import { describe, expect, it } from 'vitest';
 
+import { resolveDbtProjectImportCopy } from './dbtProjectImportCopy';
 import { buildDbtProjectImportPresentationModel } from './dbtProjectImportPresentationModel';
 
 const ACCEPTED_REPORT = DbtProjectImportValidationReportSchema.parse({
@@ -80,13 +81,14 @@ describe('dbt project import presentation model', () => {
       canvasId: '',
       report: null,
       result: null,
-      failureMessage: null,
+      problem: null,
     });
 
     expect(model.canValidate).toBe(false);
     expect(model.canImport).toBe(false);
     expect(model.inventory).toBeNull();
-    expect(model.status).toMatchObject({ label: 'Not validated', tone: 'neutral' });
+    expect(resolveDbtProjectImportCopy('en').statusByPhase[model.phase]).toBe('Not validated');
+    expect(model.status).toEqual({ tone: 'neutral', busy: false });
   });
 
   it('presents accepted inventory, exclusions, diagnostics, and import readiness', () => {
@@ -96,12 +98,13 @@ describe('dbt project import presentation model', () => {
       canvasId: 'warehouse-analytics',
       report: ACCEPTED_REPORT,
       result: null,
-      failureMessage: null,
+      problem: null,
     });
 
     expect(model.canValidate).toBe(true);
     expect(model.canImport).toBe(true);
-    expect(model.status).toMatchObject({ label: 'Ready to import', tone: 'success' });
+    expect(resolveDbtProjectImportCopy('en').statusByPhase[model.phase]).toBe('Ready to import');
+    expect(model.status).toEqual({ tone: 'success', busy: false });
     expect(model.project).toEqual({
       name: 'warehouse_analytics',
       adapter: 'postgres',
@@ -151,7 +154,7 @@ describe('dbt project import presentation model', () => {
         canvasId: 'warehouse-analytics',
         report: rejected,
         result: null,
-        failureMessage: null,
+        problem: null,
       }).canImport
     ).toBe(false);
     expect(
@@ -161,7 +164,7 @@ describe('dbt project import presentation model', () => {
         canvasId: 'warehouse-analytics',
         report: ACCEPTED_REPORT,
         result: null,
-        failureMessage: null,
+        problem: null,
       }).canImport
     ).toBe(false);
   });
@@ -173,7 +176,7 @@ describe('dbt project import presentation model', () => {
       canvasId: 'warehouse-analytics',
       report: ACCEPTED_REPORT,
       result: null,
-      failureMessage: 'The API could not be reached.',
+      problem: 'network',
     });
 
     expect(model.canImport).toBe(true);
@@ -187,10 +190,11 @@ describe('dbt project import presentation model', () => {
       canvasId: 'warehouse-analytics',
       report: ACCEPTED_REPORT,
       result: IMPORT_RESULT,
-      failureMessage: null,
+      problem: null,
     });
 
-    expect(model.status).toMatchObject({ label: 'Imported', tone: 'success' });
+    expect(resolveDbtProjectImportCopy('en').statusByPhase[model.phase]).toBe('Imported');
+    expect(model.status).toEqual({ tone: 'success', busy: false });
     expect(model.canValidate).toBe(false);
     expect(model.canImport).toBe(false);
     expect(model.receipt).toEqual({
