@@ -408,6 +408,40 @@ a cross-request cache, client-supplied analysis or relaxed request deadline.
 The revision check observes current file content; it does not lock the filesystem
 or establish stability of external profiles and credentials.
 
+### Opening registered sources with dbt
+
+The [protected source journey](https://github.com/dunay2/dvt/issues/2994#issuecomment-7895478476)
+uses the workspace files already produced by `ImportWarehouseSources`.
+In a graph draft the source definition is registered once per physical
+identity. Placing it twice does not add a second table to the source file.
+
+```mermaid
+flowchart LR
+  Register[Register PostgreSQL sources] --> Draft[Graph draft]
+  Draft --> Preview[Reopen and preview an instance]
+  Register --> YAML[Source declarations]
+  Config[Project configuration] --> Validate[Validate from Code]
+  YAML --> Validate
+  Validate --> Import[Explicit import in a separate Canvas]
+  Import --> Projection[Read the native manifest]
+```
+
+A user can supply a missing `dbt_project.yml` at the workspace root through
+Templates. Code validates that root and imports it into a separate file-backed
+Canvas. The manifest must name the registered sources and their physical
+tables. Neither validating nor inspecting these files adopts the original
+draft or changes its occurrences. Another granted project keeps its own
+files, connections and draft. A bounded source sample belongs to the project
+and connection selected for that instance.
+
+This is the file integration in the
+[dbt round-trip contract](../../../../planning/proposals/mandatory/frontend-and-ux/dbt-project-roundtrip-product-plan-20260527.md).
+There is no second export command or automatic model execution.
+
+The live source-import proof uses the shared compiled Web runtime. A single
+client build covers both projects, reloads and the native dbt inspection.
+The server owns a disposable profile for the leased database.
+
 ## File-Backed Source Import Sequence
 
 ```mermaid

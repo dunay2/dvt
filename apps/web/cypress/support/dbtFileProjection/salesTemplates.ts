@@ -1,4 +1,5 @@
 /** Create the course files through Templates. Keep the rendered text for post-import comparisons. */
+import { resolveDbtProjectWorkspaceFilePath } from '../../../src/app/views/code/codeViewFileSelection';
 import { readLiveWorkspaceFile, waitForLiveWorkspaceFileContent } from '../liveProtectedRuntime';
 
 import { visitDbtSurface } from './projectImport';
@@ -27,7 +28,7 @@ export const salesProfile = 'dvt_live_proof';
 export type SalesFile = (typeof salesFiles)[keyof typeof salesFiles];
 
 function createFile(root: string, relative: SalesFile, contents: Map<SalesFile, string>): void {
-  const path = root + '/' + relative;
+  const path = resolveDbtProjectWorkspaceFilePath(root, relative);
   cy.get('input[aria-label="Find templates"]').clear().type(relative, { delay: 0 });
   cy.contains('[data-slot="templates-catalog"] button', relative).click();
   cy.contains('[data-slot="templates-catalog"] button', relative).should(
@@ -69,7 +70,7 @@ export function createSalesFiles(
 export function expectOriginalFiles(root: string, contents: ReadonlyMap<SalesFile, string>): void {
   cy.then(() => {
     for (const [path, text] of contents) {
-      readLiveWorkspaceFile(root + '/' + path)
+      readLiveWorkspaceFile(resolveDbtProjectWorkspaceFilePath(root, path))
         .its('body')
         .should('have.property', 'content', text);
     }
