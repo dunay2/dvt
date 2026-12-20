@@ -12,6 +12,7 @@ import {
 import {
   deriveSubstraitSchemas,
   type IndexedRelation,
+  type SchemaField,
   type SubstraitSchemas,
 } from '@dvt/substrait-analysis';
 
@@ -24,6 +25,10 @@ export type PostgresJoinVariant = Readonly<{
   keys: PostgresJoinKeys;
 }>;
 
+function isDirectBinding(field: IndexedRelation['fields'][number]): boolean {
+  return !field.parentFieldId && !field.operandFieldIds;
+}
+
 function canCompose(
   input: IndexedRelation,
   output: IndexedRelation,
@@ -32,10 +37,7 @@ function canCompose(
   return output.fields.every((field, i) => {
     const from = input.fields[ordinals[i]!];
     return (
-      from?.sourceFieldId != null &&
-      field.sourceFieldId === from.fieldId &&
-      !field.parentFieldId &&
-      !field.operandFieldIds
+      from?.sourceFieldId != null && field.sourceFieldId === from.fieldId && isDirectBinding(field)
     );
   });
 }
@@ -60,9 +62,12 @@ function fuseEmission(input: IndexedRelation, outer: RelCommon, ordinals: readon
   node.value.common = outer;
 }
 
+function rootSchema(analysis: SubstraitSchemas): readonly SchemaField[] {
+  return analysis.schemas.get(analysis.index.rootId)!;
+}
 function sameOutput(first: SubstraitSchemas, next: SubstraitSchemas): boolean {
-  const before = first.schemas.get(first.index.rootId)!;
-  const after = next.schemas.get(next.index.rootId)!;
+  const before = rootSchema(first);
+  const after = rootSchema(next);
   return (
     before.length === after.length &&
     before.every((field, i) => equals(TypeSchema, field.type, after[i]!.type))
