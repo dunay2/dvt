@@ -154,6 +154,10 @@ function coherentRun(value: CanvasPostgresExperiment): boolean {
   const last = attempts.at(-1);
   if (last && observation?.snapshot.equivalence !== 'equal') return false;
   if (last && last.status !== 'ok') return last.status === status;
+  return validPhase(value);
+}
+
+function validPhase({ status, attempts, observation }: CanvasPostgresExperiment): boolean {
   switch (status) {
     case 'reserved':
       return !observation;

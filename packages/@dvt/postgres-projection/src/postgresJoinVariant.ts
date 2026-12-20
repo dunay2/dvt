@@ -16,7 +16,10 @@ import {
 } from '@dvt/substrait-analysis';
 
 import { composeOrdinals } from './composeOrdinals.js';
-import { inspectJoinConditionChain } from './substraitJoinConditionInspection.js';
+import {
+  inspectJoinConditionChain,
+  type InspectedJoinCondition,
+} from './substraitJoinConditionInspection.js';
 import { hasCommonMetadata, readTableName } from './substraitJoinIdentity.js';
 import { isSupportedJoinType, dvtSubstraitJoinRetainedSide } from './substraitJoinReadModel.js';
 
@@ -34,6 +37,17 @@ function joinKey(read: Rel, ordinal: number): PostgresJoinKey | null {
   return name && column ? { ...name, column } : null;
 }
 
+function equalityOrdinals(
+  keys: readonly InspectedJoinCondition[] | null
+): readonly [number, number] | null {
+  if (keys?.length !== 1) return null;
+  const [key] = keys;
+  if (key?.kind === 'group' || key?.operator !== 'equal') return null;
+  if (key.left.kind !== 'field' || key.right.kind !== 'field') return null;
+  const { left, right } = key;
+  return [Math.min(left.ordinal, right.ordinal), Math.max(left.ordinal, right.ordinal)];
+}
+
 function readKeys(plan: Plan, rel: Rel): PostgresJoinVariant['keys'] | null {
   const input = rel.relType;
   if (input.case !== 'join') return null;
@@ -41,14 +55,11 @@ function readKeys(plan: Plan, rel: Rel): PostgresJoinVariant['keys'] | null {
   if (hasCommonMetadata(common) || postJoinFilter || advancedExtension) return null;
   if (!isSupportedJoinType(type) || dvtSubstraitJoinRetainedSide(type) !== 'both') return null;
   if (left?.relType.case !== 'read' || right?.relType.case !== 'read') return null;
-  const keys = inspectJoinConditionChain(plan, expression);
-  if (keys?.length !== 1) return null;
-  const [key] = keys;
-  if (key?.kind === 'group' || key?.operator !== 'equal') return null;
-  if (key.left.kind !== 'field' || key.right.kind !== 'field') return null;
+  const ordinals = equalityOrdinals(inspectJoinConditionChain(plan, expression));
+  if (!ordinals) return null;
   const width = left.relType.value.baseSchema!.names.length;
-  const a = joinKey(left, Math.min(key.left.ordinal, key.right.ordinal));
-  const b = joinKey(right, Math.max(key.left.ordinal, key.right.ordinal) - width);
+  const a = joinKey(left, ordinals[0]);
+  const b = joinKey(right, ordinals[1] - width);
   return a && b ? [a, b] : null;
 }
 
@@ -75,14 +86,17 @@ function canCompose(
   });
 }
 
+function priorOutput(common: RelCommon | undefined, input: IndexedRelation): readonly number[] {
+  const prior = common?.emitKind;
+  return prior?.case === 'emit'
+    ? prior.value.outputMapping
+    : input.fields.map((field) => field.outputOrdinal);
+}
+
 function fuseEmission(input: IndexedRelation, outer: RelCommon, ordinals: readonly number[]): void {
   const node = input.relation.relType;
   if (node.case !== 'sort' && node.case !== 'join') throw new Error('Unsupported emission.');
-  const prior = node.value.common?.emitKind;
-  const mapping =
-    prior?.case === 'emit'
-      ? prior.value.outputMapping
-      : input.fields.map((field) => field.outputOrdinal);
+  const mapping = priorOutput(node.value.common, input);
   outer.emitKind = {
     case: 'emit',
     value: {
@@ -124,6 +138,21 @@ function rebindDocument(
   });
 }
 
+function directProjection(
+  first: SubstraitSchemas
+): { common: RelCommon; input: IndexedRelation; ordinals: readonly number[] } | null {
+  const { relations, rootId } = first.index;
+  const output = relations.get(rootId)!;
+  const project = output.relation.relType;
+  if (project.case !== 'project') return null;
+  const { common, advancedExtension, expressions } = project.value;
+  if (expressions.length || advancedExtension) return null;
+  if (common?.emitKind.case !== 'emit' || hasCommonMetadata(common)) return null;
+  const input = relations.get(output.inputs[0]!)!;
+  const ordinals = common.emitKind.value.outputMapping;
+  return canCompose(input, output, ordinals) ? { input, common, ordinals } : null;
+}
+
 export function postgresJoinVariant(
   source: DvtSubstraitSemanticDocumentV1
 ): PostgresJoinVariant | null {
@@ -134,22 +163,12 @@ export function postgresJoinVariant(
   const root = plan.relations[0]!.relType;
   if (plan.relations.length !== 1 || root.case !== 'root') return null;
   const first = deriveSubstraitSchemas({ plan, sidecar });
-  const output = first.index.relations.get(first.index.rootId)!;
-  const project = output.relation.relType;
-  if (
-    project.case !== 'project' ||
-    project.value.expressions.length ||
-    project.value.advancedExtension
-  )
-    return null;
-  const { common } = project.value;
-  if (common?.emitKind.case !== 'emit' || hasCommonMetadata(common)) return null;
-  const input = first.index.relations.get(output.inputs[0]!)!;
+  const direct = directProjection(first);
+  if (!direct) return null;
+  const { input, common, ordinals } = direct;
   const join = joinInput(input.relation);
   const keys = join && readKeys(plan, join);
   if (!keys) return null;
-  const ordinals = common.emitKind.value.outputMapping;
-  if (!canCompose(input, output, ordinals)) return null;
   fuseEmission(input, common, ordinals);
   root.value.input = input.relation;
   const document = rebindDocument(source, plan, input);
