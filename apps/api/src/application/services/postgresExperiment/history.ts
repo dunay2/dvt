@@ -17,7 +17,7 @@ import {
 import { CanvasPlanUnavailable } from '../../ports/canvasPostgresPlanStore.js';
 import type { CanvasPostgresTarget } from '../resolveCanvasPostgresTarget.js';
 
-import { previewVolumes, timedPreviews } from './statistics.js';
+import { forecastContrasts, previewVolumes, timedPreviews } from './statistics.js';
 
 export function boundReceipt(
   target: CanvasPostgresTarget,
@@ -70,6 +70,7 @@ export async function verifiedHistory(
   return CanvasPostgresExperimentHistorySchema.parse({
     experiments,
     volumes: previewVolumes(timedPreviews(experiments)),
+    contrasts: forecastContrasts(experiments),
     ...(experiments.length ? { statements: { A: pair.A.statement, B: pair.B.statement } } : {}),
   });
 }

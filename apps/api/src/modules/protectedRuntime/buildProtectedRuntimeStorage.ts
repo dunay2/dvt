@@ -40,31 +40,8 @@ export type BuildProtectedRuntimeStorageDeps = {
 };
 
 export function buildProtectedRuntimeStorage(deps: BuildProtectedRuntimeStorageDeps) {
-  const postgres = {
-    schema: deps.env.DVT_PG_SCHEMA,
-    statementTimeoutMs: deps.env.DVT_PG_STATEMENT_TIMEOUT_MS,
-    queryTimeoutMs: deps.env.DVT_PG_QUERY_TIMEOUT_MS,
-  };
-  const stateStore = new deps.PostgresStateStoreAdapter({
-    ...postgres,
-    connectionString: deps.databaseUrl,
-  });
+  const { stateStore, intentStore, planStore } = createPostgresStores(deps);
   const stateStoreRoles = bindStateStoreRoles(stateStore);
-  const intentStore = new deps.PostgresStartRunIntentStore({
-    ...postgres,
-    connectionString: deps.databaseUrl,
-  });
-  const planStore = new deps.PostgresPlanStore({
-    ...postgres,
-    pool: deps.pool,
-    toExecutablePlan: (buildResult) => {
-      const plan: ExecutionPlan = buildResult.plan;
-      return {
-        schemaVersion: plan.metadata.schemaVersion,
-        text: JSON.stringify(plan),
-      };
-    },
-  });
   const projector = new deps.SnapshotProjector();
   const stepTypeRegistry = createDefaultStepTypeRegistry();
   const executablePlanResolver = new StoredExecutablePlanResolver({
@@ -118,6 +95,35 @@ export function buildProtectedRuntimeStorage(deps: BuildProtectedRuntimeStorageD
     runExecutionContextResolver,
     runExecutionContextBindingPolicy,
   };
+}
+
+function createPostgresStores(deps: BuildProtectedRuntimeStorageDeps) {
+  const postgres = {
+    schema: deps.env.DVT_PG_SCHEMA,
+    statementTimeoutMs: deps.env.DVT_PG_STATEMENT_TIMEOUT_MS,
+    queryTimeoutMs: deps.env.DVT_PG_QUERY_TIMEOUT_MS,
+  };
+  const stateStore = new deps.PostgresStateStoreAdapter({
+    ...postgres,
+    connectionString: deps.databaseUrl,
+  });
+
+  const intentStore = new deps.PostgresStartRunIntentStore({
+    ...postgres,
+    connectionString: deps.databaseUrl,
+  });
+  const planStore = new deps.PostgresPlanStore({
+    ...postgres,
+    pool: deps.pool,
+    toExecutablePlan: (buildResult) => {
+      const plan: ExecutionPlan = buildResult.plan;
+      return {
+        schemaVersion: plan.metadata.schemaVersion,
+        text: JSON.stringify(plan),
+      };
+    },
+  });
+  return { stateStore, intentStore, planStore };
 }
 
 export type ProtectedRuntimeStorage = ReturnType<typeof buildProtectedRuntimeStorage>;

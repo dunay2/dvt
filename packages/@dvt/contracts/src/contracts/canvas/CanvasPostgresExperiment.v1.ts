@@ -207,5 +207,15 @@ export const CanvasPostgresExperimentHistorySchema = z.strictObject({
   experiments: z.array(CanvasPostgresExperimentSchema).max(POSTGRES_EXPERIMENT_HISTORY_LIMIT),
   statements: z.strictObject({ A: z.string().min(1), B: z.string().min(1) }).optional(),
   volumes: z.array(volume).max(POSTGRES_EXPERIMENT_HISTORY_LIMIT),
+  contrasts: z
+    .array(
+      z.strictObject({
+        requestId: z.uuid(),
+        observedRequestId: z.uuid(),
+        measured: volume,
+      })
+    )
+    .max(POSTGRES_EXPERIMENT_HISTORY_LIMIT)
+    .optional(),
 });
 export type CanvasPostgresExperimentHistory = z.infer<typeof CanvasPostgresExperimentHistorySchema>;

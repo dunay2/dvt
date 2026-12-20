@@ -32,6 +32,7 @@ async function runPreview(
   }
   await client.query('BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
   await client.query('SET LOCAL search_path = pg_catalog');
+  await client.query(`SET LOCAL statement_timeout = ${statementTimeoutMs}`);
   await assertPostgresWarehouseDatabase(client, input.database);
   const snapshot = await inspectSnapshot(client, input, requireTime);
   await observer.observe(snapshot);
@@ -61,6 +62,11 @@ export class PostgresExperimentProbe implements IPostgresExperimentProbe {
       statement_timeout: statementTimeoutMs,
       connectionTimeoutMillis: statementTimeoutMs,
       query_timeout: statementTimeoutMs + 1000,
+    });
+    // An idle client can emit an error while the journal is being persisted.
+    // Close it so the next attempt records a failed query on this same snapshot.
+    client.on('error', () => {
+      void client.end().catch(() => undefined);
     });
     try {
       await client.connect();

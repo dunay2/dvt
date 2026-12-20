@@ -31,17 +31,20 @@ function prepareArtifact(
   };
 }
 
+function admittedJoin(closure: CanvasPostgresTarget['resolved']['closure']) {
+  if (closure.documents.size !== 1 || closure.externalProducers.size > 0)
+    throw new ExperimentUnavailable('variant_unavailable');
+  const candidate = postgresJoinVariant(closure.semanticDocument);
+  if (!candidate) throw new ExperimentUnavailable('variant_unavailable');
+  return candidate;
+}
 export async function previewVariants(
   target: CanvasPostgresTarget,
   limit: number,
   probe: IPostgresExperimentProbe
 ): Promise<PreviewMeasurementInput> {
   const { closure, projection } = target.resolved;
-  if (closure.documents.size !== 1 || closure.externalProducers.size > 0)
-    throw new ExperimentUnavailable('variant_unavailable');
-  const candidate = postgresJoinVariant(closure.semanticDocument);
-  if (!candidate) throw new ExperimentUnavailable('variant_unavailable');
-  const { document, keys } = candidate;
+  const { document, keys } = admittedJoin(closure);
   const documents = new Map(closure.documents);
   documents.set(closure.transform.id, {
     plan: decodeDvtSubstraitPlanV1(document),

@@ -4,7 +4,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, URL } from 'node:url';
 
 import {
   FileContentAddressedArtifactStore,
@@ -36,7 +36,7 @@ describe.skipIf(!adminUrl)('PostgreSQL model measurements', () => {
   const locateArtifact = ({ tenantId, sha256 }: { tenantId: string; sha256: string }): string =>
     locateFileContentAddressedArtifact({ rootPath, tenantId, sha256 });
 
-  function services(): {
+  function services(url?: string): {
     service: CanvasPostgresExperimentService;
     probe: PostgresExperimentProbe;
     store: PostgresCanvasExperimentStore;
@@ -47,7 +47,7 @@ describe.skipIf(!adminUrl)('PostgreSQL model measurements', () => {
       locateArtifact,
     });
     const probe = new PostgresExperimentProbe({
-      resolveCredential: async (ref) => (ref === 'proof-credential' ? lease.url : null),
+      resolveCredential: async (ref) => (ref === 'proof-credential' ? (url ?? lease.url) : null),
     });
     const service = new CanvasPostgresExperimentService({
       ...f,
@@ -173,11 +173,53 @@ describe.skipIf(!adminUrl)('PostgreSQL model measurements', () => {
       (row) => row.request.requestId === forecast.request.requestId
     );
     expect(recovered).toEqual(forecast);
+    expect(history.contrasts).toContainEqual(
+      expect.objectContaining({
+        requestId: forecast.request.requestId,
+        observedRequestId: later.request.requestId,
+        measured: expect.objectContaining({
+          volume: 15,
+          pairs: 4,
+          contextSha256: later.observation!.contextSha256,
+        }),
+      })
+    );
     expect(
       history.volumes
         .filter((row) => row.contextSha256 === later.observation!.contextSha256)
         .map((row) => row.volume)
     ).toEqual([10, 15, 20]);
+  });
+
+  it('persists the failed second attempt if the measured connection is lost', async () => {
+    const connection = new URL(lease.url);
+    const name = 'preview_' + randomUUID();
+    connection.searchParams.set('application_name', name);
+    const { service, store } = services(connection.href);
+    const advance = store.advance.bind(store);
+    vi.spyOn(store, 'advance').mockImplementation(async (previous, next) => {
+      await advance(previous, next);
+      if (next.attempts.length === 1 && next.status === 'measuring') {
+        const terminated = await pool.query(
+          'select pg_terminate_backend(pid,2000) as done from pg_catalog.pg_stat_activity where datname=current_database() and application_name=$1',
+          [name]
+        );
+        expect(terminated.rows).toEqual([{ done: true }]);
+      }
+    });
+    const input = { ...f.request, requestId: randomUUID() };
+    const result = await service.measure(input, f.context);
+    expect(result.status).toBe('failed');
+    expect(result.attempts).toMatchObject([
+      { variant: 'A', status: 'ok' },
+      { variant: 'B', status: 'failed' },
+    ]);
+    const reopened = services();
+    const executed = vi.spyOn(reopened.probe, 'measure');
+    expect(await reopened.service.measure(input, f.context)).toEqual(result);
+    expect(executed).not.toHaveBeenCalled();
+    const history = await reopened.service.list(input.subject, f.context);
+    expect(history.volumes).toContainEqual(expect.objectContaining({ failures: 1 }));
   });
 
   it('records a real lock timeout and never repeats it on replay', async () => {

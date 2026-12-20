@@ -2,6 +2,7 @@
 import { asSha256HexString } from '@dvt/contracts';
 import type {
   CanvasPostgresExperiment,
+  CanvasPostgresExperimentHistory,
   PostgresExperimentAttempt,
   PostgresExperimentVolume,
   PostgresExperimentForecast,
@@ -94,6 +95,35 @@ export function previewVolumes(records: readonly TimedPreview[]): PostgresExperi
     A: A.length ? quartiles(A) : null,
     B: B.length ? quartiles(B) : null,
   }));
+}
+
+/** Match only the first later, independently completed campaign under that exact context. */
+export function forecastContrasts(
+  records: readonly CanvasPostgresExperiment[]
+): NonNullable<CanvasPostgresExperimentHistory['contrasts']> {
+  const completed = records
+    .filter((e) => e.status === 'completed')
+    .sort((a, b) => a.startedAt.localeCompare(b.startedAt));
+  const observed = timedPreviews(completed);
+  return records.flatMap(({ request, observation, endedAt }) => {
+    const forecast = observation?.forecast;
+    if (!forecast || !endedAt) return [];
+    const index = observed.findIndex(
+      (run, i) =>
+        completed[i]!.startedAt > endedAt &&
+        run.contextSha256 === observation.contextSha256 &&
+        run.volume === forecast.volume
+    );
+    if (index < 0) return [];
+    const later = observed[index]!;
+    return [
+      {
+        requestId: request.requestId,
+        observedRequestId: later.id,
+        measured: previewVolumes([later])[0]!,
+      },
+    ];
+  });
 }
 
 function predict(first: number[], second: number[], fraction: number): PostgresExperimentRange {
