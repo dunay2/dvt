@@ -21,9 +21,9 @@ import { RunDiagnosticsTab } from './RunDiagnosticsTab';
 import { RunProvenancePanels } from './RunProvenancePanels';
 import { RunItineraryCard } from './RunItineraryCard';
 import { RunResultPanel } from './RunResultPanel';
-import { RunExecutedModels } from './RunExecutedModels';
+import { RunExecutedModels, RunModelAction } from './RunExecutedModels';
 import { useRunListOrigin } from './runListOrigin';
-import { runModelsHref, useRunDetailTabPosition } from './runDetailNavigation';
+import { useRunDetailTabPosition } from './runDetailNavigation';
 import { useRunStatesCopy } from './runStatesCopy';
 import { formatRunDuration, getRunStatusTone, isKnownRunField } from './runStatesModel';
 import type { RunControlCommandController } from './useRunControlCommands';
@@ -162,13 +162,7 @@ function RunDetailHeader({
       </Badge>
       {snapshot.substatus ? <Badge variant="outline">{snapshot.substatus}</Badge> : null}
       <div className={styles.canvas}>
-        {!choosingModel && snapshot.modelSelection?.modelIds.length ? (
-          <Button asChild size="sm" variant="ghost">
-            <Link to={runModelsHref(snapshot.runId)} state={origin.state}>
-              {copy.modelLink}
-            </Link>
-          </Button>
-        ) : null}
+        {!choosingModel && snapshot.modelSelection && <RunModelAction snapshot={snapshot} />}
         <Button asChild size="sm" variant="ghost">
           <Link to={`/canvas?runId=${encodeURIComponent(snapshot.runId)}`}>
             <LayoutDashboard aria-hidden="true" />
