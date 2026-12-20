@@ -69,7 +69,10 @@ function sameOutput(first: SubstraitSchemas, next: SubstraitSchemas): boolean {
   );
 }
 
-function rebindFields(source: DvtSubstraitSemanticDocumentV1, input: IndexedRelation) {
+function rebindFields(
+  source: DvtSubstraitSemanticDocumentV1,
+  input: IndexedRelation
+): DvtSubstraitSemanticDocumentV1['sidecar']['fields'] {
   const replacements = new Map(input.fields.map((field) => [field.fieldId, field.sourceFieldId]));
   return source.sidecar.fields
     .filter((field) => field.relationId !== input.binding.relationId)
@@ -117,16 +120,18 @@ function projectEmission(
   return { common, ordinals: common.emitKind.value.outputMapping };
 }
 
+type DirectProjection = NonNullable<ReturnType<typeof projectEmission>> & {
+  input: IndexedRelation;
+};
+
 function acceptComposition(
   input: IndexedRelation,
   output: IndexedRelation,
   direct: NonNullable<ReturnType<typeof projectEmission>>
-) {
+): DirectProjection | null {
   return canCompose(input, output, direct.ordinals) ? { input, ...direct } : null;
 }
-function directProjection(
-  first: SubstraitSchemas
-): { common: RelCommon; input: IndexedRelation; ordinals: readonly number[] } | null {
+function directProjection(first: SubstraitSchemas): DirectProjection | null {
   const { relations, rootId } = first.index;
   const output = relations.get(rootId)!;
   const direct = projectEmission(output);
