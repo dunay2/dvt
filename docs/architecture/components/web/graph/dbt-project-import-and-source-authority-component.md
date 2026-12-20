@@ -500,11 +500,31 @@ sequenceDiagram
   changes affect project revision while generated output changes do not.
 - Browser components consume typed ports and presentation models; they do not
   parse dbt, mutate files directly, or synthesize success.
-- A dbt import source-binding continuation is session-scoped route-composition
-  state keyed by Canvas id and project root. Its versioned `sessionStorage`
-  projection carries declarations but no credential, survives route remount and
-  browser reload, and is consumed only after file-authoritative Source Import
-  succeeds. Cancelling or a failed import therefore preserves the exact retry.
+- The [dbt source-binding continuation](https://github.com/dunay2/dvt/issues/4313#issuecomment-7893444326)
+  belongs to the current session, tenant, project, environment, Canvas and
+  project root. Session storage holds the declarations and prompt state without
+  credentials. The declaration set is the retry payload. Whether to offer it
+  automatically is a separate presentation decision.
+
+  ```mermaid
+  stateDiagram-v2
+    [*] --> Prompt: ImportDbtProject with source declarations
+    Prompt --> Prompt: reload before dismissal
+    Prompt --> Manual: close without completing
+    Manual --> Manual: reload or visit Code
+    Manual --> PromptedByUser: Add source
+    PromptedByUser --> Manual: close without completing
+    Prompt --> [*]: successful file binding
+    PromptedByUser --> [*]: successful file binding
+  ```
+
+  Only the matching request may dismiss or consume its continuation. After
+  Cancel, the next explicit Add source uses exactly the same declarations.
+  Failed submissions preserve the retry. Only successful file-authoritative
+  Source Import consumes the declarations. A new import creates an independent
+  prompt. Legacy continuations without a workspace identity cannot be
+  attributed safely and have to be started again in the selected workspace.
+
 - Exact binding requires complete and unique coverage of the validation report.
   Missing, ambiguous, duplicate, cross-database, stale, or userless connection
   matches fail closed before file mutation.

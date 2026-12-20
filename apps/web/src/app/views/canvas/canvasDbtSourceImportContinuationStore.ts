@@ -1,4 +1,4 @@
-/** Owned concern: carry one dbt source-binding continuation across Canvas authority remounts. */
+/** Persist the declarations and prompt choice for a single scoped dbt source import. */
 import type { DbtProjectSourceTableDeclaration } from '@dvt/contracts';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
@@ -9,31 +9,33 @@ import type { DbtProjectFilesAuthorityBinding } from '../../ports/dbtProjectGrap
 type DbtSourceImportContinuation = Readonly<{
   authorityKey: string;
   initialSelection: SourceImportInitialSelection;
+  autoOpen: boolean;
 }>;
 
 type CanvasDbtSourceImportContinuationState = Readonly<{
   pending: DbtSourceImportContinuation | null;
   enqueue: (
-    authorityBinding: DbtProjectFilesAuthorityBinding,
-    sourceTableDeclarations: readonly DbtProjectSourceTableDeclaration[]
+    scope: string,
+    binding: DbtProjectFilesAuthorityBinding,
+    declarations: readonly DbtProjectSourceTableDeclaration[]
   ) => void;
-  consume: (authorityBinding: DbtProjectFilesAuthorityBinding) => void;
+  dismiss: (selection: SourceImportInitialSelection) => void;
+  consume: (selection: SourceImportInitialSelection) => void;
 }>;
 
 export const CANVAS_DBT_SOURCE_IMPORT_CONTINUATION_STORAGE_KEY =
-  'dvt:canvas:dbt-source-import-continuation:v1';
+  'dvt:canvas:dbt-source-import-continuation:v2';
 
-function authorityKey(authorityBinding: DbtProjectFilesAuthorityBinding): string {
-  return `${authorityBinding.canvasId}::${authorityBinding.authority.projectRoot}`;
+function authorityKey(scope: string, binding: DbtProjectFilesAuthorityBinding): string {
+  return JSON.stringify([scope, binding.canvasId, binding.authority.projectRoot]);
 }
 
 export function resolveDbtSourceImportContinuation(
   pending: DbtSourceImportContinuation | null,
-  authorityBinding: DbtProjectFilesAuthorityBinding
-): SourceImportInitialSelection | undefined {
-  return pending?.authorityKey === authorityKey(authorityBinding)
-    ? pending.initialSelection
-    : undefined;
+  scope: string,
+  binding: DbtProjectFilesAuthorityBinding
+): DbtSourceImportContinuation | undefined {
+  return pending?.authorityKey === authorityKey(scope, binding) ? pending : undefined;
 }
 
 export const useCanvasDbtSourceImportContinuationStore =
@@ -41,27 +43,29 @@ export const useCanvasDbtSourceImportContinuationStore =
     persist(
       (set) => ({
         pending: null,
-        enqueue: (authorityBinding, sourceTableDeclarations) => {
+        enqueue: (scope, binding, sourceTableDeclarations) => {
           set({
             pending:
               sourceTableDeclarations.length === 0
                 ? null
                 : {
-                    authorityKey: authorityKey(authorityBinding),
-                    initialSelection: {
-                      kind: 'dbt-source-binding',
-                      sourceTableDeclarations,
-                    },
+                    authorityKey: authorityKey(scope, binding),
+                    autoOpen: true,
+                    initialSelection: { kind: 'dbt-source-binding', sourceTableDeclarations },
                   },
           });
         },
-        consume: (authorityBinding) => {
+        // A later import can have the same scope and declarations but owns a new selection.
+        dismiss: (selection) =>
           set((state) =>
-            state.pending?.authorityKey === authorityKey(authorityBinding)
-              ? { pending: null }
+            state.pending?.initialSelection === selection && state.pending.autoOpen
+              ? { pending: { ...state.pending, autoOpen: false } }
               : state
-          );
-        },
+          ),
+        consume: (selection) =>
+          set((state) =>
+            state.pending?.initialSelection === selection ? { pending: null } : state
+          ),
       }),
       {
         name: CANVAS_DBT_SOURCE_IMPORT_CONTINUATION_STORAGE_KEY,

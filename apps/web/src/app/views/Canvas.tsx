@@ -6,6 +6,7 @@ import { useCallback, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import type { DbtProjectImportResult, DbtProjectSourceTableDeclaration } from '@dvt/contracts';
 
+import { useWorkbenchScope } from '../components/shell/useWorkbenchScope';
 import { PendingDestinations } from '../components/canvas/PendingDestination';
 import { InspectorDestinations } from './canvas/useInspectorDestination';
 import { useCanvasDestinationRecovery } from './canvas/useCanvasDestinationRecovery';
@@ -32,10 +33,7 @@ import {
 } from '../services/AppServicesContext';
 import type { DbtProjectFilesAuthorityBinding } from '../ports/dbtProjectGraph';
 import type { CanvasShellProps } from './canvas/canvasShell.types';
-import {
-  resolveDbtSourceImportContinuation,
-  useCanvasDbtSourceImportContinuationStore,
-} from './canvas/canvasDbtSourceImportContinuationStore';
+import { useCanvasDbtSourceImportContinuationStore } from './canvas/canvasDbtSourceImportContinuationStore';
 import { useDbtProjectFilesAuthoritySurface } from './canvas/useDbtProjectFilesAuthoritySurface';
 import { useRunSnapshotQuery } from '../queries/runsQueries';
 
@@ -106,21 +104,15 @@ function GraphDraftAuthorityContent({
 function DbtProjectFilesAuthorityContent({
   authorityBinding,
   onDbtProjectImported,
-  sourceImportInitialSelection,
-  onSourceImportInitialSelectionConsumed,
 }: Readonly<{
   authorityBinding: DbtProjectFilesAuthorityBinding;
   onDbtProjectImported: NonNullable<CanvasShellProps['onDbtProjectImported']>;
-  sourceImportInitialSelection?: CanvasShellProps['sourceImportInitialSelection'];
-  onSourceImportInitialSelectionConsumed?: CanvasShellProps['onSourceImportInitialSelectionConsumed'];
 }>): JSX.Element {
   const reactFlow = useReactFlow<Node, Edge>();
   const surface = useDbtProjectFilesAuthoritySurface({
     authorityBinding,
     onDbtProjectImported,
     screenToFlowPosition: (screenPosition) => reactFlow.screenToFlowPosition(screenPosition),
-    sourceImportInitialSelection,
-    onSourceImportInitialSelectionConsumed,
   });
 
   return <CanvasRouteSurface {...surface} />;
@@ -129,9 +121,8 @@ function DbtProjectFilesAuthorityContent({
 function CanvasContent(): JSX.Element {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const pendingSourceImport = useCanvasDbtSourceImportContinuationStore((state) => state.pending);
+  const { instanceKey } = useWorkbenchScope();
   const enqueueSourceImport = useCanvasDbtSourceImportContinuationStore((state) => state.enqueue);
-  const consumeSourceImport = useCanvasDbtSourceImportContinuationStore((state) => state.consume);
   const authorityResolution = useMemo(
     () => resolveCanvasRouteAuthority(searchParams),
     [searchParams]
@@ -143,6 +134,7 @@ function CanvasContent(): JSX.Element {
     ) => {
       if (result.authorityBinding.authority.kind === 'dbt-project-files') {
         enqueueSourceImport(
+          instanceKey,
           {
             ...result.authorityBinding,
             authority: result.authorityBinding.authority,
@@ -152,7 +144,7 @@ function CanvasContent(): JSX.Element {
       }
       void navigate(buildDbtProjectFileCanvasPath(result.authorityBinding));
     },
-    [enqueueSourceImport, navigate]
+    [instanceKey, enqueueSourceImport, navigate]
   );
   const referencedRunId = searchParams.get('runId')?.trim() || undefined;
 
@@ -164,22 +156,13 @@ function CanvasContent(): JSX.Element {
           referencedRunId={referencedRunId}
         />
       );
-    case 'dbt-project-files': {
-      const sourceImportInitialSelection = resolveDbtSourceImportContinuation(
-        pendingSourceImport,
-        authorityResolution.binding
-      );
+    case 'dbt-project-files':
       return (
         <DbtProjectFilesAuthorityContent
           authorityBinding={authorityResolution.binding}
           onDbtProjectImported={onDbtProjectImported}
-          sourceImportInitialSelection={sourceImportInitialSelection}
-          onSourceImportInitialSelectionConsumed={() =>
-            consumeSourceImport(authorityResolution.binding)
-          }
         />
       );
-    }
     case 'invalid':
       return <CanvasInvalidAuthorityState message={authorityResolution.message} />;
   }
