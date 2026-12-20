@@ -622,6 +622,25 @@ This is a presentation/session correction, with no backend migration or duplicat
 connection configuration.
 [Entry rationale](https://github.com/dunay2/dvt/issues/3765#issuecomment-6729712973).
 
+### Resolve A dbt Profile In The Active Environment
+
+The server supplies the dbt profile and verifies its connection in the
+authorized environment's catalog. The configured connection ID takes
+precedence. If that ID is absent, a single connection verified against the
+same profile can provide the workspace binding. Several matching connections
+require an explicit configuration decision. An existing configured connection
+with an invalid binding blocks execution.
+
+The projected connection ID is captured in Preview provenance. StartRun
+resolves the binding again and checks it against the persisted Preview before
+building a bundle or dispatching a run. A different connection requires a new
+Preview. Problems shows why the current profile could not be bound.
+
+The admitted project revision and target participate in Preview plan identity
+even when the models declare no public run parameters. StartRun verifies
+the recorded binding before resolving the bundle. A revision without parameter
+values uses dbt's native defaults, and existing plans remain readable.
+
 ## Explicit Non-Goals
 
 - ZIP, Git, and dbt Cloud import adapters.

@@ -3,6 +3,7 @@
  * agree at the file Preview boundary. Storage captures the actual planner output.
  */
 import {
+  asSha256HexString,
   RUN_REJECTIONS,
   createDefaultStepTypeRegistry,
   parseExecutionSelection,
@@ -61,12 +62,15 @@ const runBinding = (plan: ExecutionPlan): ReturnType<typeof resolveDbtPlanExecut
     executionTarget: PROVENANCE.executionTarget,
   });
 
-function createPreview(): {
+function createPreview(
+  project: typeof projection = parameterized,
+  provenance = PROVENANCE
+): {
   compile(overrides: RunParameterOverride[], environment?: string): Promise<ExecutionPlan>;
   preview: PreviewPlanUseCase;
   compiler: ReturnType<typeof buildService>['dbtCompilation'];
 } {
-  const { service, dbtCompilation } = buildService(parameterized);
+  const { service, dbtCompilation } = buildService(project);
   const capturedAtStorage = new Error('Captured at persistence boundary.');
   const storePlanArtifact = vi
     .fn<ConstructorParameters<typeof PreviewPlanUseCase>[0]['planStore']['storePlanArtifact']>()
@@ -90,7 +94,7 @@ function createPreview(): {
       const context = buildContext();
       await expect(
         preview.execute(
-          { ...input, parameterOverrides },
+          { ...input, provenance, parameterOverrides },
           {
             ...context,
             scope: buildEnvironmentAccessScope(
@@ -107,6 +111,33 @@ function createPreview(): {
 }
 
 describe('dbt parameters at Preview admission and Run binding', () => {
+  it('distinguishes edited revisions with identical topology and native defaults', async () => {
+    const original = createPreview(projection);
+    const contentSetSha256 = asSha256HexString('e'.repeat(64));
+    const revision = { ...projection.projectRevision, contentSetSha256 };
+    const updated = createPreview(
+      { ...projection, projectRevision: revision },
+      { ...PROVENANCE, contentSetSha256 }
+    );
+
+    const initialPlan = await original.compile([]);
+    const repeatedPlan = await original.compile([]);
+    const updatedPlan = await updated.compile([]);
+
+    expect(repeatedPlan.metadata.planId).toBe(initialPlan.metadata.planId);
+    expect(updatedPlan.metadata.planId).not.toBe(initialPlan.metadata.planId);
+    expect(updated.compiler.execute.mock.lastCall?.[0].dbtVariablesJson).toBeUndefined();
+    expect(runBinding(updatedPlan)).toMatchObject({
+      ok: true,
+      expectedContentSetSha256: contentSetSha256,
+    });
+    expect(runBinding(updatedPlan)).not.toHaveProperty('dbtVariablesJson');
+    expect(runBinding({ ...initialPlan, observability: updatedPlan.observability! })).toEqual({
+      ok: false,
+      ...RUN_REJECTIONS.dbtProvenanceInvalid,
+    });
+  });
+
   it('identifies a malformed declaration on a selected model before native compilation', async () => {
     const { service, dbtCompilation } = buildService({
       ...projection,

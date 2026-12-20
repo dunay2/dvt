@@ -186,7 +186,7 @@ export class DbtCliPluginRunner implements DbtPluginRunner {
           value: buildFailedStepResult(
             input.step.stepId,
             failureReason,
-            toDbtCliFailureMessage(failureReason)
+            toDbtCliFailureMessage(failureReason, error)
           ),
         };
       }
