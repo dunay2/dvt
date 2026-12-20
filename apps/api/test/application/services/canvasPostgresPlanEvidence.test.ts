@@ -7,21 +7,33 @@ import {
   canvasPostgresPlanSubject,
   type CanvasPostgresPlanEvidence,
 } from '@dvt/contracts';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi, type Mock, type Mocked } from 'vitest';
 
 import type { ICanvasPostgresPlanStore } from '../../../src/application/ports/canvasPostgresPlanStore.js';
+import type { WarehouseConnectionCatalogEntry } from '../../../src/application/ports/warehouseSourceImport.js';
 import { CanvasPostgresPlanEvidenceService } from '../../../src/application/services/canvasPostgresPlanEvidence.js';
 import {
   fixtureProjection,
   presentationFixture,
 } from '../../integration/sqlReadProof/presentation.fixtures.js';
 
-async function exercise() {
+type Exercise = Pick<ReturnType<typeof presentationFixture>, 'context' | 'presentation'> &
+  Readonly<{
+    store: Mocked<ICanvasPostgresPlanStore>;
+    catalog: { getConnection: Mock<() => Promise<WarehouseConnectionCatalogEntry>> };
+    validator: { execute: Mock };
+    service: CanvasPostgresPlanEvidenceService;
+    subject: ReturnType<typeof canvasPostgresPlanSubject>;
+    request: Parameters<CanvasPostgresPlanEvidenceService['record']>[0];
+    observation: CanvasPostgresPlanEvidence['observation'];
+  }>;
+
+async function exercise(): Promise<Exercise> {
   const f = presentationFixture('postgres://localhost/proof');
   const subject = canvasPostgresPlanSubject(await f.query.execute(f.request, f.context));
   const request = { ...subject, requestId: randomUUID() };
   const catalog = {
-    getConnection: vi.fn(async () => ({
+    getConnection: vi.fn(async (): Promise<WarehouseConnectionCatalogEntry> => ({
       id: 'local-postgres-proof',
       type: 'postgres' as const,
       name: 'Proof',
@@ -56,7 +68,17 @@ async function exercise() {
     validator,
     store,
   });
-  return { ...f, store, catalog, validator, service, subject, request, observation };
+  return {
+    context: f.context,
+    presentation: f.presentation,
+    store,
+    catalog,
+    validator,
+    service,
+    subject,
+    request,
+    observation,
+  };
 }
 
 describe('protected PostgreSQL plan receipts', () => {

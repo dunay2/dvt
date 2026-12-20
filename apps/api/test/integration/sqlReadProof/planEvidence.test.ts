@@ -46,7 +46,9 @@ describe.skipIf(adminUrl === undefined)('PostgreSQL plan history', () => {
     }
   });
 
-  function build() {
+  function build(): ReturnType<typeof presentationFixture> & {
+    service: CanvasPostgresPlanEvidenceService;
+  } {
     const f = presentationFixture(lease.url);
     const projection = fixtureProjection(f.draft, f.externalProducers);
     return {

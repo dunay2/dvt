@@ -2,8 +2,8 @@
 import { randomUUID } from 'node:crypto';
 import { URLSearchParams } from 'node:url';
 
-import Fastify from 'fastify';
-import { describe, it, expect, vi } from 'vitest';
+import Fastify, { type FastifyInstance } from 'fastify';
+import { describe, it, expect, vi, type Mock } from 'vitest';
 
 import { AUTHORIZATION_ACTION } from '../../../src/application/ports/accessDecision.js';
 import { CanvasPlanUnavailable } from '../../../src/application/ports/canvasPostgresPlanStore.js';
@@ -22,7 +22,9 @@ const target = {
 const request = { ...target, requestId: randomUUID() };
 const read = url + '&' + new URLSearchParams(target);
 
-function setup(allowed = true) {
+function setup(
+  allowed = true
+): Readonly<{ app: FastifyInstance; authorize: Mock; list: Mock; record: Mock }> {
   const app = Fastify({ logger: false });
   const principal = { principalId: 'reader' };
   const authorize = vi.fn(async (_user, scope) =>

@@ -39,7 +39,11 @@ const receipt = {
   },
 };
 
-function build(value: unknown) {
+function build(
+  value: unknown
+): ReturnType<typeof createApiClientHarness> & {
+  plans: NonNullable<ReturnType<typeof createApiCanvasTransformSqlQueryPort>['plans']>;
+} {
   setWorkspaceScope(buildWorkspaceScope());
   const h = createApiClientHarness({
     getJson: async <T>() => [value] as T,

@@ -36,7 +36,10 @@ function saved(
     },
   });
 }
-function mount() {
+function mount(): Readonly<{
+  list: ReturnType<typeof vi.fn>;
+  record: ReturnType<typeof vi.fn<(id: string) => Promise<CanvasPostgresPlanEvidence>>>;
+}> {
   const plans = {
     list: vi.fn().mockResolvedValue([]),
     record: vi.fn(async (id: string) => saved('places', id)),
@@ -50,12 +53,12 @@ function mount() {
   );
   return plans;
 }
-async function click(slot: string) {
+async function click(slot: string): Promise<void> {
   const button = document.querySelector<HTMLButtonElement>('[data-slot="' + slot + '"]');
   expect(button).not.toBeNull();
   await act(async () => button!.click());
 }
-const panel = () => document.querySelector('[data-slot="canvas-sql-plans"]');
+const panel = (): Element | null => document.querySelector('[data-slot="canvas-sql-plans"]');
 
 describe('PostgreSQL plan inspection', () => {
   setupWorkbenchTest();
