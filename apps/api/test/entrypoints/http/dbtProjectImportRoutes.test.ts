@@ -32,23 +32,20 @@ describe('dbtProjectImportRoutes', () => {
   const url = '/workspace/dbt/import/packages?' + SCOPE_QUERY;
 
   it('authorizes both scoped actions before resolving dependencies', async () => {
-    const install = vi
-      .fn<Install>()
-      .mockResolvedValue(
-        DbtProjectPackagesReceiptSchema.parse({
-          schemaVersion: 'dbt-project-packages-receipt.v1',
-          projectRoot: 'analytics',
-          packages: [
-            {
-              name: 'raven_metrics',
-              version: '1.0.0',
-              sha256: '88ef2ff3ab87f17103effeea788a3218b3893a141a591deb3399fc1b038fb001',
-            },
-          ],
-          lockSha256: '0'.repeat(64),
-          disposition: 'unchanged',
-        })
-      );
+    const receipt = DbtProjectPackagesReceiptSchema.parse({
+      schemaVersion: 'dbt-project-packages-receipt.v1',
+      projectRoot: 'analytics',
+      packages: [
+        {
+          name: 'raven_metrics',
+          version: '1.0.0',
+          sha256: '88ef2ff3ab87f17103effeea788a3218b3893a141a591deb3399fc1b038fb001',
+        },
+      ],
+      lockSha256: '0'.repeat(64),
+      disposition: 'unchanged',
+    });
+    const install = vi.fn<Install>().mockResolvedValue(receipt);
     const { app, authorize } = buildApp({ install });
     const response = await app.inject({ method: 'POST', url, payload: packages });
     expect(response.statusCode).toBe(200);

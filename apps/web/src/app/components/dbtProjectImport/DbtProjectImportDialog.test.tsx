@@ -104,21 +104,20 @@ describe('DbtProjectImportDialog', () => {
 
   it('installs only on request, invalidates the accepted receipt, and keeps the selected root', async () => {
     const validateProject = vi.fn(async () => VALIDATION_REPORT);
-    const installPackages = vi
-      .fn()
-      .mockResolvedValue({
-        schemaVersion: 'dbt-project-packages-receipt.v1',
-        projectRoot: 'analytics',
-        disposition: 'installed',
-        packages: [
-          {
-            name: 'raven_metrics',
-            version: '1.0.0',
-            sha256: '88ef2ff3ab87f17103effeea788a3218b3893a141a591deb3399fc1b038fb001',
-          },
-        ],
-        lockSha256: '0'.repeat(64),
-      });
+    const receipt = {
+      schemaVersion: 'dbt-project-packages-receipt.v1',
+      projectRoot: 'analytics',
+      disposition: 'installed',
+      packages: [
+        {
+          name: 'raven_metrics',
+          version: '1.0.0',
+          sha256: '88ef2ff3ab87f17103effeea788a3218b3893a141a591deb3399fc1b038fb001',
+        },
+      ],
+      lockSha256: '0'.repeat(64),
+    };
+    const installPackages = vi.fn().mockResolvedValue(receipt);
     const importProject = vi.fn();
     const onImported = vi.fn();
     await act(async () => {
