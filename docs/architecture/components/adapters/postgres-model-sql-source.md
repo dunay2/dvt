@@ -133,6 +133,25 @@ An empty or incomplete Model has an honest empty source state. Unknown published
 types are not silently converted to strings. File producers remain external
 publications with their existing file permission and compilation checks.
 
+### Preview-only JOIN variant
+
+[GH-4045](https://github.com/dunay2/dvt/issues/4045#issuecomment-7886829365)
+needs two immutable plans for a measured Preview. The compiler has already
+consumed any adjacent target projections. Recompiling the source cannot
+recover a second plan. For a saved direct projection above a two-read
+equijoin, the experiment composes the projected ordinals with the JOIN
+emission on a private decoded copy. The predicate, read occurrences and
+input fields stay fixed. A final sort may still wrap the same output. The
+retained output relation keeps its anchor, field identities, names, order,
+types and nullability, with direct lineage to the JOIN inputs. The pinned
+codec and shared schema analysis independently validate the result.
+
+Reject computed targets, other operators, unsupported metadata, external
+producers, changed schemas and indistinguishable artifacts. The rule is
+versioned separately from SQL presentation. It neither edits the applied
+model nor changes compiler admission. The [Preview experiment contract](../../../contracts/data-access-modes.md#explicit-postgresql-preview-experiments)
+owns authorization, comparison, measurement and recovery.
+
 ### Editing inspector SQL and diagnosing a failed preview
 
 The [round-trip defect](https://github.com/dunay2/dvt/issues/4032) reproduced
