@@ -4,12 +4,13 @@ import {
   executeSale,
   salesOrders,
 } from '../../support/dbtFileProjection/salesExecution';
-import { schema, startExercise } from '../../support/dbtFileProjection/salesProject';
+import { exerciseSchema, startExercise } from '../../support/dbtFileProjection/salesProject';
 import { salesFiles as files } from '../../support/dbtFileProjection/salesTemplates';
 import { verifyWarehouse } from '../../support/dbtFileProjection/verifyWarehouse';
 import { hasLiveProtectedRuntimeEnv } from '../../support/liveProtectedRuntime';
 
 const root = 'sales_models';
+const schema = exerciseSchema(root);
 const report = 'model.raven_sales.customer_sales';
 const incremental = 'model.raven_sales.orders_incremental';
 

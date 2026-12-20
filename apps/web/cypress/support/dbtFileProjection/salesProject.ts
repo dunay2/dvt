@@ -8,15 +8,29 @@ import {
   type SalesFile,
 } from './salesTemplates';
 
-export const schema = String(Cypress.env('postgresTargetSchema'));
+type SalesExercise = 'sales_models' | 'sales_history' | 'sales_controls' | 'sales_quality';
+
+export function exerciseSchema(root: SalesExercise): string {
+  return String(Cypress.env('postgresTargetSchema')) + '_' + root;
+}
+
+function configureWarehouse(root: SalesExercise, files: readonly SalesFile[]): string {
+  const groups = ['models', 'seeds'];
+  if (files.includes(salesFiles.history)) groups.push('snapshots');
+  return groups
+    .map((group) => '\n' + group + ':\n  raven_sales:\n    +schema: ' + root + '\n')
+    .join('');
+}
+
 export type SalesProject = Readonly<{
   change: (file: SalesFile, edit: (source: string) => string) => void;
   restore: (file: SalesFile) => void;
   verify: () => void;
 }>;
 
-export function startExercise(root: string, others: readonly SalesFile[]): SalesProject {
-  expect(schema).to.match(/^[a-zA-Z0-9_]+$/u);
+export function startExercise(root: SalesExercise, others: readonly SalesFile[]): SalesProject {
+  expect(Cypress.env('postgresTargetSchema')).to.match(/^[a-z][a-z0-9_]+$/u);
+  expect(exerciseSchema(root).length).to.be.at.most(63);
   cy.intercept('GET', '**/events/*/dbt-evidence*').as('stepEvidence');
   const files = [
     salesFiles.project,
@@ -26,7 +40,6 @@ export function startExercise(root: string, others: readonly SalesFile[]): Sales
     ...others,
   ];
   const contents = createSalesFiles(root, files);
-  adoptLiveDbtProjectFileAuthority(root, root);
   function replace(file: SalesFile, edit?: (source: string) => string): void {
     cy.then(() => {
       const original = contents.get(file);
@@ -36,9 +49,18 @@ export function startExercise(root: string, others: readonly SalesFile[]): Sales
       return replaceLiveWorkspaceFile(root + '/' + file, updated);
     });
   }
+  replace(salesFiles.project, (source) => source + configureWarehouse(root, files));
+  replace(salesFiles.source, (source) =>
+    source.replace('{{ target.schema }}', '{{ target.schema }}_' + root)
+  );
+  adoptLiveDbtProjectFileAuthority(root, root);
   return {
     change: replace,
     restore: (file) => replace(file),
-    verify: () => expectOriginalFiles(root, contents),
+    verify: () => {
+      replace(salesFiles.source);
+      replace(salesFiles.project);
+      expectOriginalFiles(root, contents);
+    },
   };
 }

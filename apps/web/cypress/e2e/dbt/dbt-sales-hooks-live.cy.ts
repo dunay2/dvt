@@ -1,11 +1,12 @@
 /** Observe the session setting, native statistics and post-hook rollback in PostgreSQL. */
 import { executeSale, salesOrders } from '../../support/dbtFileProjection/salesExecution';
-import { schema, startExercise } from '../../support/dbtFileProjection/salesProject';
+import { exerciseSchema, startExercise } from '../../support/dbtFileProjection/salesProject';
 import { salesFiles as files } from '../../support/dbtFileProjection/salesTemplates';
 import { verifyWarehouse } from '../../support/dbtFileProjection/verifyWarehouse';
 import { hasLiveProtectedRuntimeEnv } from '../../support/liveProtectedRuntime';
 
 const root = 'sales_controls';
+const schema = exerciseSchema(root);
 const control = 'model.raven_sales.order_controls';
 
 function exposeTimeout(source: string, seconds: number): string {

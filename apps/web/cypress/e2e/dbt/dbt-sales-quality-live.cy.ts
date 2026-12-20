@@ -14,13 +14,14 @@ import {
   salesOrders,
   staging,
 } from '../../support/dbtFileProjection/salesExecution';
-import { schema, startExercise } from '../../support/dbtFileProjection/salesProject';
+import { exerciseSchema, startExercise } from '../../support/dbtFileProjection/salesProject';
 import { salesFiles as files } from '../../support/dbtFileProjection/salesTemplates';
 import { verifyWarehouse } from '../../support/dbtFileProjection/verifyWarehouse';
 import { requestLiveDbtProjectGraph } from '../../support/dbtProjectLive';
 import { hasLiveProtectedRuntimeEnv } from '../../support/liveProtectedRuntime';
 
 const root = 'sales_quality';
+const schema = exerciseSchema(root);
 
 function checkTests(fails: boolean): void {
   requestLiveDbtProjectGraph(root, root).then(({ body }) => {

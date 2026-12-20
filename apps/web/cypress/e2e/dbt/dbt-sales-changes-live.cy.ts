@@ -1,11 +1,12 @@
 /** Check an incremental watermark and timestamp history against the same physical orders. */
 import { executeSale, salesOrders } from '../../support/dbtFileProjection/salesExecution';
-import { schema, startExercise } from '../../support/dbtFileProjection/salesProject';
+import { exerciseSchema, startExercise } from '../../support/dbtFileProjection/salesProject';
 import { salesFiles as files } from '../../support/dbtFileProjection/salesTemplates';
 import { verifyWarehouse } from '../../support/dbtFileProjection/verifyWarehouse';
 import { hasLiveProtectedRuntimeEnv } from '../../support/liveProtectedRuntime';
 
 const root = 'sales_history';
+const schema = exerciseSchema(root);
 const snapshot = 'snapshot.raven_sales.orders_history';
 const incremental = 'model.raven_sales.orders_incremental';
 
