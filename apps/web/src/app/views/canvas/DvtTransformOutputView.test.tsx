@@ -1,6 +1,9 @@
 // @vitest-environment jsdom
 
-import { TransformSqlProjectionResponseSchema } from '@dvt/contracts';
+import {
+  TransformSqlProjectionResponseSchema,
+  type TransformSqlProjectionResponse,
+} from '@dvt/contracts';
 import { SOURCE } from './canvasOutputProjection.test-support';
 import { act } from 'react';
 import { fireEvent, getByRole } from '@testing-library/dom';
@@ -42,7 +45,7 @@ const PROPS: DvtTransformOutputViewProps = {
   },
 };
 
-function projectedSql(sql: string) {
+function projectedSql(sql: string): TransformSqlProjectionResponse {
   return TransformSqlProjectionResponseSchema.parse({
     schemaVersion: 'canvas-transform-sql-projection.v1',
     canvasId: 'canvas',
@@ -55,11 +58,11 @@ function projectedSql(sql: string) {
 }
 
 function pendingProjection(): Readonly<{
-  promise: Promise<ReturnType<typeof projectedSql>>;
+  promise: Promise<TransformSqlProjectionResponse>;
   resolve: (value: string) => void;
 }> {
   let resolve!: (value: string) => void;
-  const promise = new Promise<ReturnType<typeof projectedSql>>((accept) => {
+  const promise = new Promise<TransformSqlProjectionResponse>((accept) => {
     resolve = (sql) => accept(projectedSql(sql));
   });
   return { promise, resolve };

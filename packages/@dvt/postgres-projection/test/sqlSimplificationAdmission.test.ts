@@ -37,7 +37,11 @@ function retained(ast: PostgresAstNode, options = sqlResolution): void {
 
 describe('SQLREAD complete admission and lexical resolution', () => {
   it('only preserves a generated materialization cast at the outer boundary', () => {
-    const cast = (name: string, modifiers: number[] = [], schema = 'pg_catalog') => ({
+    const cast = (
+      name: string,
+      modifiers: number[] = [],
+      schema = 'pg_catalog'
+    ): Readonly<{ TypeCast: PostgresAstNode }> => ({
       TypeCast: {
         arg: pgQualifiedColumnRef('result', 'c0'),
         typeName: {
@@ -47,7 +51,7 @@ describe('SQLREAD complete admission and lexical resolution', () => {
         },
       },
     });
-    const output = (val: PostgresAstNode) =>
+    const output = (val: PostgresAstNode): PostgresAstNode =>
       sqlWith(nestedSql(), { targetList: [{ ResTarget: { name: 'value', val } }] });
     for (const value of [cast('text'), cast('numeric', [38, 0]), cast('numeric', [12, 2])]) {
       const ast = output(value);
