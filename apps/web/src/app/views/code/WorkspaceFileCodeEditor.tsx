@@ -16,6 +16,7 @@ import { useSessionContext } from '../../services/AppServicesContext';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
 import { resolveCodeViewCopy, resolveCodeInlineReferenceCopy } from './codeViewCopy';
 import { resolveCodeWorkbenchErrorPresentation } from './codeWorkbenchErrorModel';
+import { CodeDependencyCommand } from './CodeDependencyCommands';
 import { useCodeInlineReferences } from './useCodeInlineReferences';
 import type { CodeInlineReferenceDetail } from './codeInlineReferences';
 import {
@@ -39,6 +40,7 @@ export type WorkspaceFileCodeEditorProps = WorkspaceFileSessionInput &
     className?: string;
     fillAvailableSpace?: boolean;
     headerActions?: ReactNode;
+    approvedPaths?: ReadonlySet<string>;
     fileHistoryHost?: HTMLElement | null;
     onInspectReference?: (reference: CodeInlineReferenceDetail | undefined) => void;
   }>;
@@ -125,7 +127,17 @@ const WorkspaceFileCodeEditorSession = forwardRef<
     inlineMessage,
     changeValue,
     fileHistoryHost: props.fileHistoryHost,
-    headerActions: props.headerActions,
+    headerActions: (
+      <>
+        <CodeDependencyCommand
+          files={props.approvedPaths}
+          session={fileSession}
+          state={inlineState}
+          label={inlineCopy.inspectDependencies}
+        />
+        {props.headerActions}
+      </>
+    ),
     onInspectReference,
   });
   return (

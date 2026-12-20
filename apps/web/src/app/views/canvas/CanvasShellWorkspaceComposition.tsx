@@ -1,4 +1,8 @@
 /** Owned concern: compose existing Canvas, Model and Code workspace surfaces without changing their DOM or lifetime. */
+import {
+  CodeDependencyNavigation,
+  type CodeDependencyNavigationPort,
+} from '../code/CodeDependencyNavigation';
 import type { ReactNode } from 'react';
 import { RouteWorkbenchFrame } from '../../components/workbench/RouteWorkbenchFrame';
 import { CanvasShellWorkspaceSurfaces } from './CanvasShellMainPanelFrame';
@@ -8,6 +12,8 @@ import type { CanvasShellLayout, CanvasShellPanels } from './canvasShell.types';
 type CanvasShellSurfaceInput = Readonly<{
   layout: CanvasShellLayout;
   panels: CanvasShellPanels;
+  inspectionActive?: boolean;
+  navigation?: CodeDependencyNavigationPort;
   projectFiles?: Readonly<{ active: boolean; panel?: ReactNode; tree: ReactNode }>;
   workspaceTask?: ReactNode;
   modelEntryPending?: boolean;
@@ -32,8 +38,23 @@ function isExternalCanvasSurfaceActive(
   );
 }
 
+export function inspectionSuspended({
+  layout,
+  projectFiles,
+  workspaceTask,
+  modelEntryPending,
+}: CanvasShellSurfaceInput) {
+  return (
+    projectFiles?.panel == null ||
+    workspaceTask != null ||
+    modelEntryPending === true ||
+    layout.centerSurfaceVisible === true
+  );
+}
+
 export function projectCanvasShellSurfacePolicy(input: CanvasShellSurfaceInput) {
   const { layout, projectFiles, workspaceTask } = input;
+  const suspended = input.modelEntryPending === true || input.inspectionActive === true;
   const contextualWorkbench =
     projectFiles != null && layout.contextualWorkbench?.id === 'project-code'
       ? undefined
@@ -41,23 +62,30 @@ export function projectCanvasShellSurfacePolicy(input: CanvasShellSurfaceInput) 
   return {
     contextualWorkbench,
     inspectorInViewport: layout.centerSurface == null || layout.centerSurfaceVisible === false,
-    hideNodeInspector:
-      input.modelEntryPending === true || workspaceTask != null || contextualWorkbench != null,
+    hideNodeInspector: suspended || workspaceTask != null || contextualWorkbench != null,
     externalNodeSurfaceActive:
-      input.modelEntryPending === true || isExternalCanvasSurfaceActive(input, contextualWorkbench),
+      suspended || isExternalCanvasSurfaceActive(input, contextualWorkbench),
   };
 }
 
 function renderCanvasShellProjectCodeSurface({
   projectFiles,
-}: Pick<CanvasShellSurfaceInput, 'projectFiles'>): JSX.Element | undefined {
+  navigation,
+}: Pick<CanvasShellSurfaceInput, 'projectFiles' | 'navigation'>): JSX.Element | undefined {
   if (projectFiles?.panel == null) return undefined;
   return (
     <RouteWorkbenchFrame
       scroll={false}
       presentationMode="embedded"
       bodyClassName="flex"
-      slots={{ leftPanel: projectFiles.tree, primarySurface: projectFiles.panel }}
+      slots={{
+        leftPanel: projectFiles.tree,
+        primarySurface: (
+          <CodeDependencyNavigation.Provider value={navigation ?? null}>
+            {projectFiles.panel}
+          </CodeDependencyNavigation.Provider>
+        ),
+      }}
     />
   );
 }
@@ -69,6 +97,7 @@ export function CanvasShellWorkspaceBody({
   workspaceTask,
   viewport,
   codeVisible,
+  navigation,
   modelEntryPending = false,
 }: CanvasShellSurfaceInput & { viewport: ReactNode; codeVisible: boolean }): JSX.Element {
   const modelWorkspaceOpen = layout.centerSurfaceVisible != null;
@@ -82,7 +111,7 @@ export function CanvasShellWorkspaceBody({
       editorVisible={workspaceTask == null && layout.centerSurfaceVisible === true}
       canvasSuspended={modelEntryPending}
       hasWorkspaceTabs={panels.activeCanvas != null || projectFiles?.panel != null}
-      code={renderCanvasShellProjectCodeSurface({ projectFiles })}
+      code={renderCanvasShellProjectCodeSurface({ projectFiles, navigation })}
       codeVisible={codeVisible}
     />
   );
