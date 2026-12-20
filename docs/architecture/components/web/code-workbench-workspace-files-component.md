@@ -466,6 +466,52 @@ defines the negative paths and full reload proof.
 Preview remains its existing explicit protected sampling query, sharing native
 compilation evidence. See the [prospective rationale and negative test matrix](https://github.com/dunay2/dvt/issues/3747#issuecomment-6657808041).
 
+### Inspect a dbt model in Flow
+
+[Issue 3789](https://github.com/dunay2/dvt/issues/3789#issuecomment-7893964781)
+uses the accepted Code file as its origin. Before this change, the placement
+projection and the inline detail could both describe an input, but switching
+tabs could only reveal the entire editable layout. A placement may be absent
+or there may be several instances of one definition. Reusing an instance as
+the selected resource would give the wrong answer in either case.
+
+```mermaid
+flowchart LR
+  Code[Accepted project SQL file] --> Origin[Scoped model identity]
+  Analysis[AnalyzeSelectedDbtModel on request] --> Reference[Verified inline reference]
+  Reference --> Focus[Optional focus ID]
+  Manifest[ProjectDbtGraphFromFiles] --> Origin
+  Origin --> Dependencies[Direct dependency edges and their endpoints]
+  Focus --> Dependencies
+  Dependencies --> Flow[Read-only Flow]
+  Flow --> Admission[Current project file tree and existing file guard]
+  Admission --> Code
+```
+
+- **Read.** The current file, project root and fresh dbt projection must
+  agree. Resolve the file to exactly one model. Filter the native dependency
+  edges by that target before projecting the source IDs and the model through
+  the canonical Canvas adapter. Zero edges means a single model with an empty
+  inputs message. Missing or contradictory identities block the inspection.
+  Inspecting an inline reference additionally requires current region evidence.
+  A stale analysis or broken reference cannot reveal a guessed node.
+- **Navigate.** `SelectCanvasWorkbenchTab` activates Flow for inspection.
+  `RenderCanvasGraphBase` and the existing layout algorithm display the
+  dependency projection. `FocusCanvasGraphNode` reveals the requested resource
+  in that frame. Keyboard and pointer share the file opener. The retained Code
+  surface owns the buffer, tree and pending navigation guard throughout.
+- **Return.** Only a current project file admitted by `ListWorkspaceFiles`
+  and `GetWorkspaceFileContent` can be a destination. An external package,
+  missing definition or inaccessible file cannot turn into a workspace path.
+  Preserve the session's read-only posture and restore focus on return.
+  Revision or workspace changes invalidate the inspection. The normal Flow
+  camera, placement, draft and execution selection remain independent.
+- **Verify.** The native project exercise uses the relocated
+  `models/ventas_por_cliente.sql` and the two inputs `clientes` and `pedidos`.
+  It checks the three identities, two edges, keyboard focus, a return to the
+  original file and a model without inputs. Navigation sends no file or
+  graph write, preview or Run. Editing inline components belongs to #3750.
+
 ### Current-file compilation and materialization
 
 The [typed run parameter proposal](../../../adr/ADR-0071-typed-parameters-for-model-execution.md)

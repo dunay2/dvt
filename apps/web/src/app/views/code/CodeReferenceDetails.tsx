@@ -1,5 +1,6 @@
 /** Inspect an identity-bound definition through the existing scoped file query. */
 import { sha256HexUtf8 } from '@dvt/crypto';
+import { CodeReferenceCommand } from './CodeDependencyCommands';
 import { X } from 'lucide-react';
 
 import {
@@ -10,6 +11,7 @@ import { NodePropertyFacts } from '../../components/inspector/NodePropertyFacts'
 import { Button } from '../../components/ui/button';
 import { routeWorkbenchPanelHeaderClassName } from '../../components/workbench/RouteWorkbenchFrame';
 import { useWorkspaceFileContentQuery } from '../../queries/workspaceQueries';
+import type { FileContent } from '../../ports/workspace';
 import type { CodeInlineReferenceDetail } from './codeInlineReferences';
 import type { CodeInlineReferenceCopy } from './codeViewCopy';
 
@@ -24,18 +26,6 @@ export function CodeReferenceDetails({
   onClose: () => void;
   overlay?: boolean;
 }>): JSX.Element {
-  const query = useWorkspaceFileContentQuery(reference.definition?.path);
-  const file = query.data;
-  const definition = reference.definition;
-  const verified =
-    query.isSuccess &&
-    !query.isFetching &&
-    definition != null &&
-    file != null &&
-    file.path === definition.path &&
-    file.contentSha256 === definition.revisionSha256 &&
-    sha256HexUtf8(file.content) === definition.revisionSha256;
-
   return (
     <section
       aria-label={reference.name}
@@ -58,6 +48,7 @@ export function CodeReferenceDetails({
         </Button>
       </div>
       <div className="min-h-0 flex-1 space-y-3 overflow-auto p-3 text-xs">
+        <CodeReferenceCommand reference={reference} label={copy.revealReference} />
         {reference.inputs.length === 0 ? null : (
           <NodePropertyFacts
             rows={[{ label: copy.inputsLabel, value: reference.inputs.join(', ') }]}
@@ -83,20 +74,50 @@ export function CodeReferenceDetails({
           </div>
         )}
         <h3 className="font-medium">{copy.definitionLabel}</h3>
-        {definition != null && (query.isPending || query.isFetching) ? (
-          <p role="status" className={inspectorVisualClasses.inspectorArtifactDetail}>
-            {copy.checkingMessage}
-          </p>
-        ) : verified && file != null ? (
-          <pre className={inspectorVisualClasses.inspectorCodeBlock}>
-            <code>{file.content}</code>
-          </pre>
-        ) : (
-          <p role="status" className={inspectorVisualClasses.inspectorArtifactDetail}>
-            {copy.missingDefinitionMessage}
-          </p>
-        )}
+        <Definition reference={reference} copy={copy} />
       </div>
     </section>
+  );
+}
+
+function Definition({
+  reference,
+  copy,
+}: Readonly<{ reference: CodeInlineReferenceDetail; copy: CodeInlineReferenceCopy }>): JSX.Element {
+  const definition = reference.definition;
+  const query = useWorkspaceFileContentQuery(definition?.path);
+  const unavailable = (
+    <p role="status" className={inspectorVisualClasses.inspectorArtifactDetail}>
+      {copy.missingDefinitionMessage}
+    </p>
+  );
+  if (!definition) return unavailable;
+  if (query.isPending || query.isFetching) {
+    return (
+      <p role="status" className={inspectorVisualClasses.inspectorArtifactDetail}>
+        {copy.checkingMessage}
+      </p>
+    );
+  }
+  if (!query.isSuccess) return unavailable;
+  const file = query.data;
+  if (file && verifiedDefinition(file, definition)) {
+    return (
+      <pre className={inspectorVisualClasses.inspectorCodeBlock}>
+        <code>{file.content}</code>
+      </pre>
+    );
+  }
+  return unavailable;
+}
+
+function verifiedDefinition(
+  file: FileContent,
+  definition: NonNullable<CodeInlineReferenceDetail['definition']>
+) {
+  return (
+    file.path === definition.path &&
+    file.contentSha256 === definition.revisionSha256 &&
+    sha256HexUtf8(file.content) === definition.revisionSha256
   );
 }

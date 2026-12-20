@@ -1,4 +1,6 @@
 /** Owned concern: compose Canvas chrome state, viewport, and center-surface overlay inside the main shell panel. */
+import { useCanvasCodeInspection } from './useCanvasCodeInspection';
+import { CanvasDocumentInspection } from './CanvasDocumentInspection';
 import { ModelVersions } from './modelVersions/ModelVersions';
 import { FlowViewProject } from './flowViews/FlowViewProject';
 import { CanvasGraphStatusOverlay } from './CanvasGraphStatusOverlay';
@@ -19,6 +21,7 @@ import { CanvasNodeWorkbenchOverlay } from './CanvasNodeWorkbenchOverlay';
 import {
   CanvasShellWorkspaceBody,
   projectCanvasShellSurfacePolicy,
+  inspectionSuspended,
 } from './CanvasShellWorkspaceComposition';
 import { useCanvasModelRouteEntryPending } from './CanvasCodeRouteEntry';
 import { useCanvasNativeNodeEntry } from './useCanvasNativeNodeEntry';
@@ -252,15 +255,16 @@ function CanvasShellMainSurface({
   modelEntryPending: boolean;
   previewReadiness?: PlanRunReadinessReadModel;
 }): JSX.Element {
+  const input = { layout, panels, projectFiles, workspaceTask, modelEntryPending };
+  const owner = JSON.stringify([
+    panels.inspectorAuthoring.workspaceScope,
+    panels.activeCanvasId,
+    projectFiles?.projectRoot,
+  ]);
+  const inspection = useCanvasCodeInspection(owner, projectFiles, inspectionSuspended(input));
   const codeVisible = workspaceTask == null && projectFiles?.active === true;
   const { inspectorInViewport, contextualWorkbench, externalNodeSurfaceActive, hideNodeInspector } =
-    projectCanvasShellSurfacePolicy({
-      layout,
-      panels,
-      projectFiles,
-      workspaceTask,
-      modelEntryPending,
-    });
+    projectCanvasShellSurfacePolicy({ ...input, inspectionActive: inspection.active });
   // Suspend transient node surfaces and global Delete while another surface is active.
   const viewport = (
     <CanvasShellViewport
@@ -269,7 +273,12 @@ function CanvasShellMainSurface({
       activityRail={{ codeVisible }}
       externalNodeSurfaceActive={externalNodeSurfaceActive}
       previewReadiness={previewReadiness}
-      wrapInspector={(surface) => wrapInspector(surface, hideNodeInspector || !inspectorInViewport)}
+      wrapInspector={(surface) =>
+        wrapInspector(
+          <CanvasDocumentInspection view={inspection.view}>{surface}</CanvasDocumentInspection>,
+          hideNodeInspector || !inspectorInViewport
+        )
+      }
       layout={layout}
       panels={panels}
       graph={graph}
@@ -282,6 +291,7 @@ function CanvasShellMainSurface({
 
   const baseSurface = (
     <CanvasShellWorkspaceBody
+      navigation={inspection.port}
       layout={layout}
       panels={panels}
       projectFiles={projectFiles}

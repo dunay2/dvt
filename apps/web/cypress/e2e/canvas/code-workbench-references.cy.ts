@@ -13,38 +13,106 @@ import {
   stubE2eJsonApi,
   waitForE2eApiCall,
 } from '../../support/e2eApiStub';
+import { pressNativeKey } from '../../support/nativeKeyboard';
 import { visitWithE2eWorkspaceSession } from '../../support/workspaceSession';
+
+function stubFileAuthority(file: FileContent): FileContent {
+  const plainFile: FileContent = {
+    ...file,
+    path: 'inline_code_demo/models/clientes.sql',
+    name: 'clientes.sql',
+    content: 'select 1',
+    contentSha256: sha256HexUtf8('select 1'),
+  };
+  const config = "name: demo\nversion: '1.0'\nconfig-version: 2\nprofile: default\n";
+  const projectFile: FileContent = {
+    ...file,
+    path: 'inline_code_demo/dbt_project.yml',
+    name: 'dbt_project.yml',
+    language: 'yaml',
+    content: config,
+    contentSha256: sha256HexUtf8(config),
+  };
+  stubContextualCodeWorkbenchApis([file, plainFile, projectFile]);
+  return plainFile;
+}
+
+function checkDependencyFocus(surface: string, editor: string): void {
+  cy.get(`${editor} [data-reference-id][aria-label="clientes"] button`)
+    .should('be.visible')
+    .focus();
+  pressNativeKey('Enter');
+  const reference = surface + ' [data-slot="code-reveal-reference"]';
+  cy.get(reference).should('be.visible').focus();
+  pressNativeKey('Enter');
+  const flow = '[data-slot="dbt-dependency-inspection"]';
+  cy.get(flow + ' [data-resource-id="model.demo.clientes"]').should('be.focused');
+  cy.get(flow + ' .react-flow__node').should('have.length', 3);
+  cy.get(flow + ' .react-flow__edge').should('have.length', 2);
+  cy.get(flow + ' [data-resource-id="model.demo.pedidos"]').should(
+    'have.attr',
+    'aria-disabled',
+    'true'
+  );
+  pressNativeKey('Escape');
+  cy.get(reference).should('be.focused');
+}
+
+function assertReusedAnalysis(editor: string, path: string, message: string): void {
+  cy.get(editor).should('have.attr', 'data-file-path', path);
+  cy.get(editor).should('contain.text', message);
+  cy.get(`${editor} [data-reference-id]`).should('have.length', 2);
+  cy.then(() => {
+    expect(getE2eApiCalls('/workspace/dbt/analysis/selected-model', 'GET')).to.have.length(1);
+    expect(getE2eApiCalls(/\/workspace\/files\/.+/, 'POST')).to.have.length(0);
+  });
+}
+
+function arrangeProjectAnalysis(): Readonly<{
+  file: FileContent;
+  plainFile: FileContent;
+  checkRequest: () => void;
+}> {
+  const { file, project, analysis } = contextFixture();
+  const plainFile = stubFileAuthority(file);
+  const edges = ['clientes', 'pedidos'].map((name) => ({
+    sourceUniqueId: 'model.demo.' + name,
+    targetUniqueId: 'model.demo.ventas',
+    id: name + '-ventas',
+    relation: 'dependency',
+  }));
+  stubE2eJsonApi('GET', '/workspace/dbt/graph', { ...project, edges });
+  let completeAnalysis: (() => void) | undefined;
+  stubE2eApi(
+    'GET',
+    '/workspace/dbt/analysis/selected-model',
+    () =>
+      new Promise((resolve) => {
+        completeAnalysis = () => resolve({ body: analysis });
+      })
+  );
+  function checkRequest(): void {
+    waitForE2eApiCall('/workspace/dbt/analysis/selected-model', 'GET');
+    cy.then(() => {
+      const requests = getE2eApiCalls('/workspace/dbt/analysis/selected-model', 'GET');
+      expect(requests).to.have.length(1);
+      const params = requests[0]!.url.searchParams;
+      expect(params.get('tenantId')).to.equal('e2e-tenant');
+      expect(params.get('projectId')).to.equal('e2e-project');
+      expect(params.get('environmentId')).to.equal('e2e-env');
+      expect(params.get('canvasId')).to.equal(project.authorityBinding.canvasId);
+      expect(params.get('projectRoot')).to.equal(project.projectRevision.projectRoot);
+      expect(params.get('selectedUniqueId')).to.equal(analysis.selectedUniqueId);
+      expect(completeAnalysis).to.be.a('function');
+      completeAnalysis!();
+    });
+  }
+  return { file, plainFile, checkRequest };
+}
 
 describe('Canvas Project Code explicit reference analysis and navigation reuse', () => {
   it('analyzes references once and retains them across navigation and full reload', () => {
-    const { file, project, analysis } = contextFixture();
-    const plainFile: FileContent = {
-      ...file,
-      path: 'inline_code_demo/models/clientes.sql',
-      name: 'clientes.sql',
-      content: 'select 1',
-      contentSha256: sha256HexUtf8('select 1'),
-    };
-    const config = "name: demo\nversion: '1.0'\nconfig-version: 2\nprofile: default\n";
-    const projectFile: FileContent = {
-      ...file,
-      path: 'inline_code_demo/dbt_project.yml',
-      name: 'dbt_project.yml',
-      language: 'yaml',
-      content: config,
-      contentSha256: sha256HexUtf8(config),
-    };
-    stubContextualCodeWorkbenchApis([file, plainFile, projectFile]);
-    stubE2eJsonApi('GET', '/workspace/dbt/graph', project);
-    let completeAnalysis: (() => void) | undefined;
-    stubE2eApi(
-      'GET',
-      '/workspace/dbt/analysis/selected-model',
-      () =>
-        new Promise((resolve) => {
-          completeAnalysis = () => resolve({ body: analysis });
-        })
-    );
+    const { file, plainFile, checkRequest } = arrangeProjectAnalysis();
 
     visitWithE2eWorkspaceSession('/canvas');
     cy.get(
@@ -74,43 +142,20 @@ describe('Canvas Project Code explicit reference analysis and navigation reuse',
         'contain.text',
         copy.analyzingMessage
       );
-      waitForE2eApiCall('/workspace/dbt/analysis/selected-model', 'GET');
-      cy.then(() => {
-        const requests = getE2eApiCalls('/workspace/dbt/analysis/selected-model', 'GET');
-        expect(requests).to.have.length(1);
-        const params = requests[0]!.url.searchParams;
-        expect(params.get('tenantId')).to.equal('e2e-tenant');
-        expect(params.get('projectId')).to.equal('e2e-project');
-        expect(params.get('environmentId')).to.equal('e2e-env');
-        expect(params.get('canvasId')).to.equal(project.authorityBinding.canvasId);
-        expect(params.get('projectRoot')).to.equal(project.projectRevision.projectRoot);
-        expect(params.get('selectedUniqueId')).to.equal(analysis.selectedUniqueId);
-        expect(completeAnalysis).to.be.a('function');
-        completeAnalysis!();
-      });
+      checkRequest();
       cy.get(editor).should('contain.text', copy.analyzedMessage);
       cy.get(`${editor} [data-reference-id]`).should('have.length', 2);
+      checkDependencyFocus(surface, editor);
       cy.get(`${surface} [data-workspace-path="${plainFile.path}"]`).click();
       cy.get(editor).should('have.attr', 'data-file-path', plainFile.path);
       cy.get(analyze).should('not.exist');
       cy.get(`${surface} [data-workspace-path="${file.path}"]`).click();
-      cy.get(editor).should('have.attr', 'data-file-path', file.path);
-      cy.get(editor).should('contain.text', copy.analyzedMessage);
-      cy.get(`${editor} [data-reference-id]`).should('have.length', 2);
-      cy.then(() => {
-        expect(getE2eApiCalls('/workspace/dbt/analysis/selected-model', 'GET')).to.have.length(1);
-        expect(getE2eApiCalls(/\/workspace\/files\/.+/, 'POST')).to.have.length(0);
-      });
+      assertReusedAnalysis(editor, file.path, copy.analyzedMessage);
       cy.on('window:before:load', installE2eApiFetchStub);
       cy.reload();
       cy.get('[data-slot="shell-project-code-command"]').click();
       cy.get(`${surface} [data-workspace-path="${file.path}"]`).click();
-      cy.get(editor).should('contain.text', copy.analyzedMessage);
-      cy.get(`${editor} [data-reference-id]`).should('have.length', 2);
-      cy.then(() => {
-        expect(getE2eApiCalls('/workspace/dbt/analysis/selected-model', 'GET')).to.have.length(1);
-        expect(getE2eApiCalls(/\/workspace\/files\/.+/, 'POST')).to.have.length(0);
-      });
+      assertReusedAnalysis(editor, file.path, copy.analyzedMessage);
     });
   });
 });
