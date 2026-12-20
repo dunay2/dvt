@@ -55,6 +55,36 @@ describe('ValidatePostgresTransformSqlUseCase', () => {
     expect(harness.semanticValidator.validate).not.toHaveBeenCalled();
   });
 
+  it('checks both statements before catalog access and rejects binding drift', async () => {
+    const h = buildHarness();
+    const pair = { sql: 'SELECT 1', database: 'dvt', credentialRef: 'postgres:warehouse-a' };
+    for (const sql of [
+      'select 1; select 2',
+      'delete from secret',
+      'select * from public.source_1 for update',
+    ]) {
+      expect(
+        (await h.useCase.execute({ ...input('select 1'), comparison: { ...pair, sql } })).status
+      ).toBe('invalid');
+    }
+    expect(h.catalog.getConnection).not.toHaveBeenCalled();
+    for (const comparison of [
+      { ...pair, database: 'other' },
+      { ...pair, credentialRef: 'rotated' },
+    ]) {
+      expect((await h.useCase.execute({ ...input('select 1'), comparison })).status).toBe(
+        'unavailable'
+      );
+    }
+    expect(h.semanticValidator.validate).not.toHaveBeenCalled();
+    await h.useCase.execute({ ...input('select  1'), comparison: pair });
+    expect(h.semanticValidator.validate).toHaveBeenCalledExactlyOnceWith({
+      credentialRef: pair.credentialRef,
+      sql: 'select  1',
+      comparisonSql: pair.sql,
+    });
+  });
+
   it('validates one SELECT through the governed connection credential reference', async () => {
     const harness = buildHarness();
 

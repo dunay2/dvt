@@ -68,6 +68,8 @@ export function registerCanvasTransformSqlRoutes(
         return;
       }
       try {
+        if (input.data.presentation === 'compare')
+          reply.header('Cache-Control', 'private, no-store');
         reply.code(200).send(await deps.query.execute(input.data, authorized.context));
       } catch (error) {
         if (!(error instanceof CanvasTransformProjectionUnavailableError)) throw error;

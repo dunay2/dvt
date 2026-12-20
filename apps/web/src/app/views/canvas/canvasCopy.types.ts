@@ -495,6 +495,14 @@ export type CanvasViewCopy = {
   readonly inspectorSqlUnchangedMessage: string;
   readonly inspectorSqlRewrittenMessage: string;
   readonly inspectorSqlRetainedMessage: string;
+  readonly inspectorPlanCompare: string;
+  readonly inspectorPlanLoading: string;
+  readonly inspectorPlanUnavailable: string;
+  readonly inspectorPlanNotice: string;
+  readonly inspectorPlanCost: string;
+  readonly inspectorPlanRows: string;
+  readonly inspectorPlanOperator: string;
+  readonly inspectorPlanObserved: string;
   readonly inspectorSqlTraceLabel: string;
   readonly inspectorSqlProjectionFusionLabel: string;
   readonly inspectorSqlPredicatePushdownLabel: string;

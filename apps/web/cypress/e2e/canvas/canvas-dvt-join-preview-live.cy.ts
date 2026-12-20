@@ -7,12 +7,14 @@
  */
 import {
   DVT_POSTGRES_JOIN_PROFILE_ID,
+  TransformSqlProjectionResponseSchema,
   DvtOperationalRunWorkloadV1Schema,
   DvtSubstraitSemanticDocumentV1Schema,
   SourceDataSampleResponseSchema,
   DvtPostgresPublicationEvidenceSchema,
   KNOWN_STEP_KINDS,
   WorkspaceGraphAuthoringDraftSchema,
+  type TransformSqlProjectionResponse,
   type DvtPostgresPublicationEvidence,
   type WorkspaceGraphDraftScope,
 } from '@dvt/contracts';
@@ -222,6 +224,16 @@ function importJoinModel(): void {
   }
 }
 
+function assertComparedPlans(original: TransformSqlProjectionResponse, body: unknown): void {
+  const projection = TransformSqlProjectionResponseSchema.parse(body);
+  if (projection.presentation?.status !== 'rewritten')
+    throw new Error('Expected PostgreSQL estimates');
+  const { comparison, ...readable } = projection.presentation;
+  expect({ ...projection, presentation: readable }).to.deep.equal(original);
+  expect(comparison?.original.operators.length).to.be.greaterThan(2);
+  expect(comparison?.readable.operators.length).to.be.greaterThan(2);
+}
+
 function previewJoin(): Cypress.Chainable<string> {
   cy.intercept('POST', '**/plans/preview', (request) => {
     expect(request.body).not.to.have.property('graphSource');
@@ -313,6 +325,40 @@ describe('N-input DVT Run live', () => {
         verifyReopenedPublication(first, sampleCount);
       });
     });
+  });
+
+  it('compares both PostgreSQL estimates for an imported JOIN without starting a Run', () => {
+    cy.viewport(1280, 720);
+    importJoinModel();
+    cy.intercept('POST', '**/runs/start').as('unexpectedStart');
+    cy.intercept('GET', '**/transforms/*/sql?*').as('sqlProjection');
+    openWorkbenchProperties(joinModelId);
+    cy.get('[data-slot="canvas-node-workbench-tab-code"]').click();
+    cy.wait('@sqlProjection').then(({ request, response }) => {
+      expect(request.query.presentation).to.equal('readable');
+      const original = TransformSqlProjectionResponseSchema.parse(response?.body);
+      expect(original.presentation?.status).to.equal('rewritten');
+      expect(original.presentation).not.to.have.property('comparison');
+      cy.get('[data-slot="canvas-sql-compare"]')
+        .should('be.visible')
+        .and('contain.text', 'Comparar planes')
+        .click();
+      cy.wait('@sqlProjection').then(({ request: next, response: observed }) => {
+        expect(next.query).to.deep.equal({ ...request.query, presentation: 'compare' });
+        assertComparedPlans(original, observed?.body);
+      });
+    });
+    cy.get('[data-slot="canvas-sql-plans"]')
+      .should('be.visible')
+      .and('contain.text', 'Coste total')
+      .and('contain.text', 'Filas estimadas')
+      .find('table')
+      .should('have.length', 2);
+    cy.screenshot('postgres-join-plan-comparison');
+    cy.press(Cypress.Keyboard.Keys.ESC);
+    cy.get('[data-slot="canvas-sql-plans"]').should('not.exist');
+    cy.get('[data-slot="canvas-sql-compare"]').should('be.focused');
+    cy.get('@unexpectedStart.all').should('have.length', 0);
   });
 
   it('executes three semantic inputs as one workload and publishes the expected JOIN', () => {

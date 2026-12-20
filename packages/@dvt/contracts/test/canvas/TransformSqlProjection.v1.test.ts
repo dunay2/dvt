@@ -1,3 +1,4 @@
+import { sha256HexUtf8 } from '@dvt/crypto';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -42,6 +43,64 @@ describe('Transform SQL inspection contract', () => {
     expect(
       TransformSqlProjectionRequestSchema.safeParse({ ...selected, relationId: '' }).success
     ).toBe(false);
+  });
+
+  it('only admits scoped estimates for the exact pair of derived statements', () => {
+    const compare = { ...request, presentation: 'compare' };
+    expect(TransformSqlProjectionRequestSchema.parse(compare)).toEqual(compare);
+    for (const field of ['sql', 'comparisonSql', 'analyze', 'credentialRef']) {
+      expect(
+        TransformSqlProjectionRequestSchema.safeParse({ ...compare, [field]: 'client' }).success
+      ).toBe(false);
+    }
+    const sql = 'SELECT amount FROM raw.orders';
+    const root = { kind: 'Seq Scan', depth: 0, estimatedRows: 20, totalCost: 12.3 };
+    const original = {
+      sqlSha256: sha256HexUtf8(response.sql),
+      planSha256: 'd'.repeat(64),
+      operators: [root],
+    };
+    const comparison = {
+      scope: { tenantId: 'tenant', projectId: 'project', environmentId: 'dev' },
+      connectionRef: {
+        schemaVersion: 'connection-ref.v1',
+        provider: 'postgres',
+        connectionId: 'warehouse',
+      },
+      serverVersion: '160002',
+      observedAt: '2026-12-20T08:00:00.000Z',
+      settings: { randomPageCost: 4, seqPageCost: 1 },
+      original,
+      readable: { ...original, sqlSha256: sha256HexUtf8(sql) },
+    };
+    const presentation = {
+      status: 'rewritten',
+      sql,
+      steps: [{ rule: 'SQLREAD1.PROJECTION_FUSION', path: '$' }],
+      comparison,
+    };
+    const projected = { ...response, presentation };
+    expect(TransformSqlProjectionResponseSchema.parse(projected)).toEqual(projected);
+    expect(
+      TransformSqlProjectionResponseSchema.safeParse({ ...projected, sql: 'changed' }).success
+    ).toBe(false);
+    for (const invalid of [
+      { ...original, operators: [] },
+      { ...original, operators: Array(129).fill(root) },
+      { ...original, operators: [{ ...root, depth: 1 }] },
+      { ...original, operators: [root, { ...root, depth: 2 }] },
+      { ...original, operators: [{ ...root, kind: 'sensitive text' }] },
+      { ...original, operators: [{ ...root, filter: 'sensitive' }] },
+      { ...original, operators: [{ ...root, totalCost: -1 }] },
+      comparison.readable,
+    ]) {
+      expect(
+        TransformSqlProjectionResponseSchema.safeParse({
+          ...response,
+          presentation: { ...presentation, comparison: { ...comparison, original: invalid } },
+        }).success
+      ).toBe(false);
+    }
   });
 
   it('keeps original SQL and exposes only an actual ordered presentation result', () => {

@@ -95,17 +95,20 @@ describe('Readable Canvas SQL policy', () => {
     });
   });
 
-  it('does not resolve credentials, metadata or native SQL after permission denial', async () => {
-    const h = await harness();
-    h.authorize.mockResolvedValue({ ok: false, reason: 'tenant_access_denied' });
-    expect(await h.policy.execute(h.input, context)).toEqual({
-      status: 'retained',
-      diagnostic: { code: 'metadata_permission_denied', path: '$' },
-    });
-    expect(h.getConnection).not.toHaveBeenCalled();
-    expect(h.read).not.toHaveBeenCalled();
-    expect(h.execute).not.toHaveBeenCalled();
-  });
+  it.each([false, true])(
+    'denied metadata stops all native IO with comparePlans=%s',
+    async (comparePlans) => {
+      const h = await harness();
+      h.authorize.mockResolvedValue({ ok: false, reason: 'tenant_access_denied' });
+      expect(await h.policy.execute({ ...h.input, comparePlans }, context)).toEqual({
+        status: 'retained',
+        diagnostic: { code: 'metadata_permission_denied', path: '$' },
+      });
+      expect(h.getConnection).not.toHaveBeenCalled();
+      expect(h.read).not.toHaveBeenCalled();
+      expect(h.execute).not.toHaveBeenCalled();
+    }
+  );
 
   it.each(['wrong-connection', 'metadata', 'unknown-column', 'native-validation'] as const)(
     'retains the whole original for %s',

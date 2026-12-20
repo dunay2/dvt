@@ -6,13 +6,15 @@ import {
   POSTGRES_TRANSFORM_SQL_DIAGNOSTIC_CODE,
   type IPostgresTransformSqlSemanticValidator,
   type PostgresTransformSqlDiagnosticCode,
+  type PostgresValidationRequest,
   type PostgresTransformSqlValidationResult,
 } from '../../application/ports/postgresTransformSqlValidation.js';
+
+import { observePostgresPlans, POSTGRES_EXPLAIN_PREFIX } from './postgresPlanObservation.js';
 
 type PostgresValidationClient = Pick<Client, 'connect' | 'query' | 'end'>;
 
 const POSTGRES_SQL_VALIDATION_TIMEOUT_MS = 3000;
-const POSTGRES_EXPLAIN_PREFIX = 'explain (format json) ';
 
 export class WorkspacePostgresTransformSqlValidator implements IPostgresTransformSqlSemanticValidator {
   private readonly clientFactory: (config: ClientConfig) => PostgresValidationClient;
@@ -26,10 +28,9 @@ export class WorkspacePostgresTransformSqlValidator implements IPostgresTransfor
     this.clientFactory = options.clientFactory ?? ((config) => new Client(config));
   }
 
-  public async validate(input: {
-    credentialRef: string;
-    sql: string;
-  }): Promise<PostgresTransformSqlValidationResult> {
+  public async validate(
+    input: PostgresValidationRequest
+  ): Promise<PostgresTransformSqlValidationResult> {
     let connectionString: string | null;
     try {
       connectionString = await this.options.credentialResolver.resolveCredential(
@@ -47,20 +48,28 @@ export class WorkspacePostgresTransformSqlValidator implements IPostgresTransfor
       connectionTimeoutMillis: POSTGRES_SQL_VALIDATION_TIMEOUT_MS,
       query_timeout: POSTGRES_SQL_VALIDATION_TIMEOUT_MS,
     });
+    return this.plan(client, input);
+  }
+
+  private async plan(
+    client: PostgresValidationClient,
+    input: PostgresValidationRequest
+  ): Promise<PostgresTransformSqlValidationResult> {
     let connected = false;
     let transactionStarted = false;
     try {
       await client.connect();
       connected = true;
-      await client.query('begin transaction read only');
+      await client.query(
+        input.comparisonSql === undefined
+          ? 'begin transaction read only'
+          : 'begin transaction isolation level repeatable read read only'
+      );
       transactionStarted = true;
       await client.query(`set local statement_timeout = '${POSTGRES_SQL_VALIDATION_TIMEOUT_MS}ms'`);
-      await client.query(`${POSTGRES_EXPLAIN_PREFIX}${input.sql}`);
-      return { status: 'valid' };
+      return await explain(client, input);
     } catch (error) {
-      return !connected || isConnectionFailure(error)
-        ? unavailable()
-        : invalidPostgresSql(error, input.sql);
+      return planningFailure(error, input, connected);
     } finally {
       if (transactionStarted) {
         await client.query('rollback').catch(() => undefined);
@@ -68,6 +77,28 @@ export class WorkspacePostgresTransformSqlValidator implements IPostgresTransfor
       await client.end().catch(() => undefined);
     }
   }
+}
+
+function planningFailure(
+  error: unknown,
+  input: PostgresValidationRequest,
+  connected: boolean
+): PostgresTransformSqlValidationResult {
+  if (!connected || input.comparisonSql !== undefined) return unavailable();
+  return isConnectionFailure(error) ? unavailable() : invalidPostgresSql(error, input.sql);
+}
+
+async function explain(
+  client: PostgresValidationClient,
+  input: PostgresValidationRequest
+): Promise<PostgresTransformSqlValidationResult> {
+  if (input.comparisonSql !== undefined)
+    return {
+      status: 'valid',
+      observation: await observePostgresPlans(client, input.sql, input.comparisonSql),
+    };
+  await client.query(`${POSTGRES_EXPLAIN_PREFIX}${input.sql}`);
+  return { status: 'valid' };
 }
 
 function invalidPostgresSql(error: unknown, sql: string): PostgresTransformSqlValidationResult {
@@ -114,10 +145,7 @@ function postgresErrorOffset(
   sql: string,
   prefixLength: number
 ): number | undefined {
-  if (typeof error !== 'object' || error === null || !('position' in error)) {
-    return undefined;
-  }
-  const position = Number((error as { position?: unknown }).position);
+  const position = Number(diagnosticField(error, 'position'));
   if (!Number.isSafeInteger(position) || position <= 0) {
     return undefined;
   }
@@ -134,10 +162,12 @@ function isConnectionFailure(error: unknown): boolean {
   );
 }
 
+function diagnosticField(error: unknown, key: 'code' | 'position'): unknown {
+  if (typeof error !== 'object' || error === null) return undefined;
+  return Reflect.get(error, key);
+}
+
 function errorCode(error: unknown): string | undefined {
-  if (typeof error !== 'object' || error === null || !('code' in error)) {
-    return undefined;
-  }
-  const code = (error as { code?: unknown }).code;
+  const code = diagnosticField(error, 'code');
   return typeof code === 'string' ? code : undefined;
 }

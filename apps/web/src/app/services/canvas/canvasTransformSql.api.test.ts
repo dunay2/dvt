@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 /** Prove SQL inspection stays a scoped identity query and rejects mismatched server output. */
+import { sha256HexUtf8 } from '@dvt/crypto';
 import { describe, expect, it, vi } from 'vitest';
 import {
   TransformSqlProjectionRequestSchema,
@@ -54,6 +55,52 @@ describe('Canvas Transform authorized SQL adapter', () => {
     await expect(port.projectTransformSql(selected)).resolves.toEqual(response);
     expect(getJson.mock.calls[0]?.[0]).toContain('&relationId=join%2Fone&presentation=readable');
     response.relationId = 'join/two';
+    await expect(port.projectTransformSql(selected)).rejects.toBeInstanceOf(
+      CanvasTransformSqlQueryError
+    );
+  });
+
+  it('only admits a comparison requested for the active workspace and matching SQL bytes', async () => {
+    const scope = buildWorkspaceScope();
+    setWorkspaceScope(scope);
+    const sql = 'SELECT 1';
+    const original = {
+      sqlSha256: sha256HexUtf8(result.sql),
+      planSha256: 'd'.repeat(64),
+      operators: [{ kind: 'Result', depth: 0, estimatedRows: 1, totalCost: 0.01 }],
+    };
+    const comparison = {
+      scope,
+      connectionRef: {
+        schemaVersion: 'connection-ref.v1',
+        provider: 'postgres',
+        connectionId: 'warehouse',
+      },
+      serverVersion: '160002',
+      observedAt: '2026-12-20T08:00:00.000Z',
+      settings: { randomPageCost: 4, seqPageCost: 1 },
+      original,
+      readable: { ...original, sqlSha256: sha256HexUtf8(sql) },
+    };
+    const presentation = {
+      status: 'rewritten',
+      sql,
+      steps: [{ rule: 'SQLREAD1.PROJECTION_FUSION', path: '$' }],
+    };
+    const pair = { ...result, presentation: { ...presentation, comparison } };
+    const { apiClient, getJson } = createApiClientHarness({ getJson: async <T>() => pair as T });
+    const port = createApiCanvasTransformSqlQueryPort(apiClient, { record: vi.fn() });
+    const selected = { ...request, presentation: 'compare' as const };
+    await expect(port.projectTransformSql(selected)).resolves.toEqual(pair);
+    expect(getJson.mock.calls[0]?.[0]).toContain('&presentation=compare');
+    await expect(
+      port.projectTransformSql({ ...request, presentation: 'readable' })
+    ).rejects.toBeInstanceOf(CanvasTransformSqlQueryError);
+    setWorkspaceScope(buildWorkspaceScope({ projectId: 'elsewhere' }));
+    await expect(port.projectTransformSql(selected)).rejects.toBeInstanceOf(
+      CanvasTransformSqlQueryError
+    );
+    getJson.mockResolvedValueOnce({ ...result, presentation });
     await expect(port.projectTransformSql(selected)).rejects.toBeInstanceOf(
       CanvasTransformSqlQueryError
     );

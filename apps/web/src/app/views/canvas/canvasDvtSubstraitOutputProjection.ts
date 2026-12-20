@@ -3,6 +3,8 @@ import type { CanonicalEdge, CanonicalNode } from '../../types/canonical';
 import {
   TransformSqlProjectionRequestSchema,
   type TransformSqlProjectionResponse,
+  type TransformSqlProjectionRequest,
+  type PostgresPlanComparison,
 } from '@dvt/contracts';
 import type { CanvasTransformSqlQueryBinding } from '../../ports/canvasTransformSql';
 import { CanvasTransformSqlQueryError } from '../../ports/canvasTransformSql';
@@ -14,12 +16,12 @@ export type DvtSubstraitTransformOutputProjectionArgs = Readonly<{
   edges: readonly CanonicalEdge[];
   codeProjection?: CanvasTransformSqlQueryBinding;
   relationId?: string;
-  presentation?: 'readable';
+  presentation?: TransformSqlProjectionRequest['presentation'];
 }>;
 
 export async function projectDvtSubstraitTransformOutputToPostgresSql(
   args: DvtSubstraitTransformOutputProjectionArgs
-): Promise<Pick<TransformSqlProjectionResponse, 'sql' | 'presentation'>> {
+): Promise<TransformSqlProjectionResponse> {
   const binding = args.codeProjection;
   const authority = readDvtTransformAuthoringAuthority(args.transformNode);
   if (binding == null || authority == null) throw new CanvasTransformSqlQueryError();
@@ -30,6 +32,33 @@ export async function projectDvtSubstraitTransformOutputToPostgresSql(
     ...(args.relationId === undefined ? {} : { relationId: args.relationId }),
     ...(args.presentation === undefined ? {} : { presentation: args.presentation }),
   });
-  const projection = await binding.query.projectTransformSql(request);
-  return projection;
+  return binding.query.projectTransformSql(request);
+}
+
+export async function compareCanvasProjectionPlans(
+  args: DvtSubstraitTransformOutputProjectionArgs,
+  displayed: TransformSqlProjectionResponse
+): Promise<PostgresPlanComparison> {
+  const updated = await projectDvtSubstraitTransformOutputToPostgresSql({
+    ...args,
+    presentation: 'compare',
+  });
+  const readable = updated.presentation;
+  if (readable?.status !== 'rewritten' || !readable.comparison)
+    throw new CanvasTransformSqlQueryError();
+  if (!sameProjection(updated, displayed)) throw new CanvasTransformSqlQueryError();
+  return readable.comparison;
+}
+
+function sameProjection(
+  a: TransformSqlProjectionResponse,
+  b: TransformSqlProjectionResponse
+): boolean {
+  if (a.presentation?.status !== 'rewritten' || b.presentation?.status !== 'rewritten')
+    return false;
+  if (a.presentation.sql !== b.presentation.sql || a.sql !== b.sql) return false;
+  return (
+    a.draftRevision === b.draftRevision &&
+    JSON.stringify(a.provenance) === JSON.stringify(b.provenance)
+  );
 }

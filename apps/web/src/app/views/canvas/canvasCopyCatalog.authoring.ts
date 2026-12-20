@@ -155,6 +155,16 @@ export const canvasViewAuthoringCopyByKey = {
   inspectorSqlRewrittenMessage: 'Simplification steps: {count}.',
   inspectorSqlRetainedMessage:
     'Original SQL retained. This candidate could not be simplified safely.',
+  inspectorPlanCompare: 'Compare plans',
+  inspectorPlanLoading: 'Requesting PostgreSQL estimates…',
+  inspectorPlanUnavailable:
+    'These plans are unavailable for the displayed SQL. Generate SQL again or check the connection.',
+  inspectorPlanNotice:
+    'PostgreSQL estimates only. EXPLAIN does not run the query or measure duration.',
+  inspectorPlanCost: 'Total cost',
+  inspectorPlanRows: 'Estimated rows',
+  inspectorPlanOperator: 'Operator',
+  inspectorPlanObserved: 'Planning context',
   inspectorSqlTraceLabel: 'Simplification details',
   inspectorSqlProjectionFusionLabel: 'Fuse projections',
   inspectorSqlPredicatePushdownLabel: 'Move predicate to its input',

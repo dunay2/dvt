@@ -3,6 +3,7 @@
  * Reason: inspection must not change shared projection, publication bytes or execution semantics.
  * Corner cases: denied/incomplete evidence and whole-candidate barriers retain the original.
  */
+import { PostgresPlanComparisonSchema } from '@dvt/contracts';
 import type {
   ConnectionRef,
   TransformSqlPresentation,
@@ -35,9 +36,11 @@ type PresentationInput = Readonly<{
   ast: PostgresAstNode;
   sql: string;
   generatedFromSubstrait?: boolean;
+  comparePlans?: boolean;
 }>;
 type Evidence = NonNullable<Awaited<ReturnType<IPostgresSqlPresentationEvidenceReader['read']>>>;
-type EvidenceResult = { evidence: Evidence } | { code: string };
+type NativeEvidence = { evidence: Evidence; credentialRef: string; database: string };
+type EvidenceResult = NativeEvidence | { code: string };
 type Retained = Extract<TransformSqlPresentation, { status: 'retained' }>;
 
 export class ProjectCanvasSqlPresentation {
@@ -62,15 +65,43 @@ export class ProjectCanvasSqlPresentation {
       return retained('unsupported_shape');
     const result = rewrite(input, observed.evidence);
     if ('status' in result) return result;
+    const readable = result.steps.length ? await renderPostgresAst(result.ast) : undefined;
+    return this.preflight(input, observed, result.steps, readable);
+  }
+
+  private async preflight(
+    input: PresentationInput,
+    observed: NativeEvidence,
+    steps: PostgresSqlSimplificationResult['steps'],
+    readable: string | undefined
+  ): Promise<TransformSqlPresentation> {
+    const comparison =
+      input.comparePlans && readable
+        ? {
+            sql: readable,
+            credentialRef: observed.credentialRef,
+            database: observed.database,
+          }
+        : undefined;
     const validation = await this.deps.validator.execute({
+      ...(comparison ? { comparison } : {}),
       scope: input.scope,
       connectionRef: input.connectionRef,
       sql: input.sql,
     });
     if (validation.status !== 'valid') return retained('native_validation_failed');
-    return result.steps.length === 0
-      ? { status: 'unchanged', sql: input.sql, steps: [] }
-      : { status: 'rewritten', sql: await renderPostgresAst(result.ast), steps: [...result.steps] };
+    if (readable === undefined) return { status: 'unchanged', sql: input.sql, steps: [] };
+    const rewritten = { status: 'rewritten' as const, sql: readable, steps: [...steps] };
+    if (!comparison) return rewritten;
+    if (!validation.observation) return retained('native_validation_failed');
+    return {
+      ...rewritten,
+      comparison: PostgresPlanComparisonSchema.parse({
+        ...validation.observation,
+        scope: input.scope,
+        connectionRef: input.connectionRef,
+      }),
+    };
   }
 
   private async canReadEvidence(
@@ -103,7 +134,9 @@ export class ProjectCanvasSqlPresentation {
       database: connection.database,
       relations,
     });
-    return evidence === null ? { code: 'metadata_unavailable' } : { evidence };
+    return evidence === null
+      ? { code: 'metadata_unavailable' }
+      : { evidence, credentialRef: connection.credentialRef, database: connection.database };
   }
 
   private async findConnection(scope: WorkspaceGraphDraftScope, connectionId: string) {
