@@ -19,6 +19,18 @@ function outputIdentity(value: DvtPostgresTransformProjection): string {
   return jcsCanonicalize([value.outputs, value.orderBy, value.sourceRefs, value.sourceSchemas]);
 }
 
+function prepareArtifact(
+  probe: IPostgresExperimentProbe,
+  model: DvtSubstraitSemanticDocumentV1,
+  view: DvtPostgresTransformProjection
+): PreviewArtifact {
+  return {
+    document: model,
+    sql: view.sql,
+    statement: probe.statement(view.sql, view.orderBy ?? undefined),
+  };
+}
+
 export async function previewVariants(
   target: CanvasPostgresTarget,
   limit: number,
@@ -42,16 +54,8 @@ export async function previewVariants(
   });
   if (outputIdentity(projection) !== outputIdentity(reduced) || projection.sql === reduced.sql)
     throw new ExperimentUnavailable('variant_unavailable');
-  const artifact = (
-    model: DvtSubstraitSemanticDocumentV1,
-    view: DvtPostgresTransformProjection
-  ): PreviewArtifact => ({
-    document: model,
-    sql: view.sql,
-    statement: probe.statement(view.sql, view.orderBy ?? undefined),
-  });
-  const A = artifact(closure.semanticDocument, projection);
-  const B = artifact(document, reduced);
+  const A = prepareArtifact(probe, closure.semanticDocument, projection);
+  const B = prepareArtifact(probe, document, reduced);
   return {
     ...target.binding,
     keys,

@@ -40,24 +40,23 @@ export type BuildProtectedRuntimeStorageDeps = {
 };
 
 export function buildProtectedRuntimeStorage(deps: BuildProtectedRuntimeStorageDeps) {
-  const stateStore = new deps.PostgresStateStoreAdapter({
-    connectionString: deps.databaseUrl,
+  const postgres = {
     schema: deps.env.DVT_PG_SCHEMA,
     statementTimeoutMs: deps.env.DVT_PG_STATEMENT_TIMEOUT_MS,
     queryTimeoutMs: deps.env.DVT_PG_QUERY_TIMEOUT_MS,
+  };
+  const stateStore = new deps.PostgresStateStoreAdapter({
+    ...postgres,
+    connectionString: deps.databaseUrl,
   });
   const stateStoreRoles = bindStateStoreRoles(stateStore);
   const intentStore = new deps.PostgresStartRunIntentStore({
+    ...postgres,
     connectionString: deps.databaseUrl,
-    schema: deps.env.DVT_PG_SCHEMA,
-    statementTimeoutMs: deps.env.DVT_PG_STATEMENT_TIMEOUT_MS,
-    queryTimeoutMs: deps.env.DVT_PG_QUERY_TIMEOUT_MS,
   });
   const planStore = new deps.PostgresPlanStore({
+    ...postgres,
     pool: deps.pool,
-    schema: deps.env.DVT_PG_SCHEMA,
-    statementTimeoutMs: deps.env.DVT_PG_STATEMENT_TIMEOUT_MS,
-    queryTimeoutMs: deps.env.DVT_PG_QUERY_TIMEOUT_MS,
     toExecutablePlan: (buildResult) => {
       const plan: ExecutionPlan = buildResult.plan;
       return {

@@ -62,11 +62,8 @@ export class PreviewArtifactRepository implements IPreviewArtifacts {
       sizeBytes,
       bytes,
     });
-    if (
-      receipt.sha256 !== sha256 ||
-      receipt.storageUri !== storageUri ||
-      receipt.sizeBytes !== sizeBytes
-    )
+    if (receipt.storageUri !== storageUri) throw new Error('Unexpected artifact destination.');
+    if (receipt.sha256 !== sha256 || receipt.sizeBytes !== sizeBytes)
       throw new Error('Invalid artifact receipt.');
     return { sha256, sizeBytes };
   }

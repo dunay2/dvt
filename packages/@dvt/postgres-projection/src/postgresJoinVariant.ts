@@ -49,8 +49,8 @@ function equalityOrdinals(
 }
 
 function readKeys(plan: Plan, rel: Rel): PostgresJoinVariant['keys'] | null {
-  const input = rel.relType;
-  if (input.case !== 'join') return null;
+  const input = joinInput(rel)?.relType;
+  if (input?.case !== 'join') return null;
   const { left, right, expression, type, postJoinFilter, advancedExtension, common } = input.value;
   if (hasCommonMetadata(common) || postJoinFilter || advancedExtension) return null;
   if (!isSupportedJoinType(type) || dvtSubstraitJoinRetainedSide(type) !== 'both') return null;
@@ -142,15 +142,22 @@ function ownsAllRelations(sidecar: DvtSubstraitSemanticDocumentV1['sidecar']): b
   return sidecar.relations.every((entry) => !entry.authoringOwnerRelationId && !entry.producerRef);
 }
 
+function hasModifiers(
+  expressions: readonly unknown[],
+  advancedExtension: unknown,
+  common: RelCommon | undefined
+): boolean {
+  return expressions.length > 0 || advancedExtension != null || hasCommonMetadata(common);
+}
+
 function projectEmission(
   output: IndexedRelation
 ): { common: RelCommon; ordinals: readonly number[] } | null {
   const project = output.relation.relType;
   if (project.case !== 'project') return null;
   const { common, advancedExtension, expressions } = project.value;
-  if (expressions.length || advancedExtension) return null;
+  if (hasModifiers(expressions, advancedExtension, common)) return null;
   if (common?.emitKind.case !== 'emit') return null;
-  if (hasCommonMetadata(common)) return null;
   return { common, ordinals: common.emitKind.value.outputMapping };
 }
 
@@ -170,16 +177,15 @@ export function postgresJoinVariant(
   source: DvtSubstraitSemanticDocumentV1
 ): PostgresJoinVariant | null {
   const { sidecar } = DvtSubstraitSemanticDocumentV1Schema.parse(source);
-  if (!ownsAllRelations(sidecar)) return null;
   const plan = decodeDvtSubstraitPlanV1(source);
+  if (!ownsAllRelations(sidecar) || plan.relations.length !== 1) return null;
   const root = plan.relations[0]!.relType;
-  if (plan.relations.length !== 1 || root.case !== 'root') return null;
+  if (root.case !== 'root') return null;
   const first = deriveSubstraitSchemas({ plan, sidecar });
   const direct = directProjection(first);
   if (!direct) return null;
   const { input, common, ordinals } = direct;
-  const join = joinInput(input.relation);
-  const keys = join && readKeys(plan, join);
+  const keys = readKeys(plan, input.relation);
   if (!keys) return null;
   fuseEmission(input, common, ordinals);
   root.value.input = input.relation;
