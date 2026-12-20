@@ -12,6 +12,14 @@ const session = vi.hoisted(() => {
   return { subscribeWorkspaceScope: () => () => {}, getWorkspaceScopeSnapshot: () => scope };
 });
 vi.mock('../../services/AppServicesContext', () => ({ useSessionContext: () => session }));
+vi.mock('../../stores/authorizationStore', () => ({
+  useAuthorizationStore: (
+    select: (state: { userPermissions: { canViewRun: boolean } }) => boolean
+  ) => select({ userPermissions: { canViewRun: true } }),
+}));
+vi.mock('../runs/RunModelReturn', () => ({
+  RunModelReturn: () => <span>Return to run</span>,
+}));
 let root: Root | undefined;
 let container: HTMLDivElement;
 afterEach(async () => {
@@ -25,6 +33,7 @@ async function open({
   inspect = vi.fn(async () => true),
   query = new URLSearchParams(),
   draft = false,
+  inspectedNodeId = undefined as string | undefined,
 } = {}): Promise<{
   router: ReturnType<typeof createMemoryRouter>;
   inspect: Mock<() => Promise<boolean>>;
@@ -64,6 +73,7 @@ async function open({
         path: '/canvas',
         element: (
           <CanvasRunModelRouteEntry
+            inspectedNodeId={inspectedNodeId}
             canvasId="analytics"
             state={draft ? 'empty' : 'ready'}
             nodes={[node]}
@@ -116,6 +126,14 @@ it('admits the exact model once and never substitutes the active model', async (
   const mounted = await open();
   expect(mounted.inspect).toHaveBeenCalledExactlyOnceWith('model.orders', 'code');
   expect(mounted.openModel).not.toHaveBeenCalled();
+});
+
+it.each([
+  ['model.orders', true],
+  ['model.another', false],
+])('uses the inspected file model %s to show its Run origin', async (inspectedNodeId, visible) => {
+  await open({ inspectedNodeId });
+  expect(container.textContent?.includes('Return to run')).toBe(visible);
 });
 
 it('rejects a cross-project destination before any model command', async () => {

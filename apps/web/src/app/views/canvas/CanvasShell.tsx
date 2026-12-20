@@ -254,6 +254,7 @@ export default function CanvasShell({
         >
           <CanvasRunModelRouteEntry
             activeModelId={model.active && !code.active ? model.selected?.id : null}
+            inspectedNodeId={layout.inspectorPanelVisible ? panels.inspectorNode?.id : undefined}
             canvasId={panels.activeCanvasId}
             state={chromeState.routeState}
             nodes={panels.inspectorGraphNodes}
