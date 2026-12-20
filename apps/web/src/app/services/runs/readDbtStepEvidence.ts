@@ -2,6 +2,8 @@
 import {
   dbtEventDiagnostic,
   DbtStepEvidenceSchema,
+  DbtTestFailureSampleSchema,
+  type DbtTestFailureSample,
   matchesDbtStepEvidence,
   type DbtStepEvidence,
 } from '@dvt/contracts';
@@ -26,11 +28,12 @@ function parseEvidence(event: RunEvent, payload: unknown): DbtStepEvidence {
   return evidence;
 }
 
-export async function readDbtStepEvidence(
+async function readEventDetail(
   client: ApiClient,
   session: SessionContextPort,
-  event: RunEvent
-): Promise<DbtStepEvidence> {
+  event: RunEvent,
+  resource: 'dbt-evidence' | 'dbt-failure-sample'
+): Promise<unknown> {
   if (
     dbtEventDiagnostic(event)?.status !== 'available' ||
     !inEventScope(event, session.getWorkspaceScope())
@@ -43,9 +46,30 @@ export async function readDbtStepEvidence(
     encodeURIComponent(event.runId) +
     '/events/' +
     event.runSeq +
-    '/dbt-evidence?' +
+    '/' +
+    resource +
+    '?' +
     query;
   const payload = await client.getJson<unknown>(path);
   if (!inEventScope(event, session.getWorkspaceScope())) throw new Error('DBT_EVENT_UNAVAILABLE');
-  return parseEvidence(event, payload);
+  return payload;
+}
+
+export async function readDbtStepEvidence(
+  client: ApiClient,
+  session: SessionContextPort,
+  event: RunEvent
+): Promise<DbtStepEvidence> {
+  return parseEvidence(event, await readEventDetail(client, session, event, 'dbt-evidence'));
+}
+export async function readDbtTestFailureSample(
+  client: ApiClient,
+  session: SessionContextPort,
+  event: RunEvent,
+  invocationId: string
+): Promise<DbtTestFailureSample> {
+  const raw = await readEventDetail(client, session, event, 'dbt-failure-sample');
+  const sample = DbtTestFailureSampleSchema.safeParse(raw).data;
+  if (sample?.invocationId !== invocationId) throw new Error('DBT_SAMPLE_UNAVAILABLE');
+  return sample;
 }

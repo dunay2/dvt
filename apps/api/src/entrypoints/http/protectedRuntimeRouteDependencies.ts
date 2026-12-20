@@ -28,6 +28,7 @@ import { ProjectCanvasSqlPresentation } from '../../application/services/project
 import { ProjectCanvasTransformSqlQuery } from '../../application/services/projectCanvasTransformSqlQuery.js';
 import { ProposeWorksheetCanvasModel } from '../../application/services/proposeWorksheetCanvasModel.js';
 import { ReadDbtStepEvidence } from '../../application/services/readDbtStepEvidence.js';
+import { ReadDbtTestFailureSample } from '../../application/services/readDbtTestFailureSample.js';
 import { RecoverRunUseCase } from '../../application/services/recoverRunUseCase.js';
 import { ResolveAuthorizedDvtPreviewSelectionService } from '../../application/services/resolveAuthorizedDvtPreviewSelection.js';
 import { ResolveAuthorizedExecutableSubgraphService } from '../../application/services/resolveAuthorizedExecutableSubgraph.js';
@@ -117,12 +118,16 @@ function buildRunQueries(
   );
   const getRunEventsUseCase = new GetRunEventsUseCase(protectedModule.stateStore.read);
   const cas = protectedModule.contentAddressedArtifactRuntime;
+  const artifacts = cas ? new DbtStepEvidenceReader(cas) : undefined;
+  const readDbtStepEvidence = new ReadDbtStepEvidence(getRunEventsUseCase, artifacts);
   return {
     getRunStatusUseCase,
     getRunEventsUseCase,
-    readDbtStepEvidence: new ReadDbtStepEvidence(
-      getRunEventsUseCase,
-      cas ? new DbtStepEvidenceReader(cas) : undefined
+    readDbtStepEvidence,
+    readDbtTestFailureSample: new ReadDbtTestFailureSample(
+      readDbtStepEvidence,
+      artifacts,
+      protectedModule.warehouseConnectionCatalog
     ),
     listRunsUseCase: new ListRunsUseCase(protectedModule.stateStore.read, protectedModule.engine),
   };

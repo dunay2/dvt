@@ -19,7 +19,7 @@ import {
   buildTenantScopeQuery,
 } from './runsApiPayloads';
 import { mapSnapshotToSummary, mapUnknownRecordToSnapshot } from './runsApiSnapshotMapper';
-import { readDbtStepEvidence } from './readDbtStepEvidence';
+import { readDbtStepEvidence, readDbtTestFailureSample } from './readDbtStepEvidence';
 import { postStartRun } from './startRunRequest';
 
 export function createApiRunsService(
@@ -85,6 +85,7 @@ export function createApiRunsService(
       }
     },
     startRun: postStartRun.bind(undefined, apiClient),
+    readDbtTestFailureSample: readDbtTestFailureSample.bind(undefined, apiClient, sessionContext),
     readDbtStepEvidence: readDbtStepEvidence.bind(undefined, apiClient, sessionContext),
     listRunEvents: async (runId, afterSeq): Promise<RunEventTimelinePage> => {
       const query = new URLSearchParams(buildTenantScopeQuery(sessionContext, false));

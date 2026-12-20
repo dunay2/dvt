@@ -12,7 +12,10 @@ import { getRunEventsRoute } from './getRunEventsRoute.js';
 import { getRunRoute } from './getRunRoute.js';
 import { listRunsRoute } from './listRunsRoute.js';
 import type { ProtectedRuntimeRouteDependencies } from './protectedRuntimeRouteDependencies.js';
-import { readDbtStepEvidenceRoute } from './readDbtStepEvidenceRoute.js';
+import {
+  readDbtStepEvidenceRoute,
+  readDbtTestFailureSampleRoute,
+} from './readDbtStepEvidenceRoute.js';
 import { recoverRunRoute } from './recoverRunRoute.js';
 import { RUNTIME_ROUTE_PATH } from './runtimeRoutes.constants.js';
 import { signalRunRoute } from './signalRunRoute.js';
@@ -48,6 +51,12 @@ export function registerProtectedRunRoutes(
     getRunEventsRoute(request as never, reply, {
       ...runtimeAuth,
       useCase: dependencies.getRunEventsUseCase,
+    })
+  );
+  app.get(RUNTIME_ROUTE_PATH.dbtFailureSample, { config: { rateLimit } }, async (request, reply) =>
+    readDbtTestFailureSampleRoute(request as never, reply, {
+      ...runtimeAuth,
+      useCase: dependencies.readDbtTestFailureSample,
     })
   );
   app.get(RUNTIME_ROUTE_PATH.dbtEvidence, { config: { rateLimit } }, async (request, reply) =>

@@ -12,6 +12,7 @@ import { useDbtStepEvidence } from '../../queries/dbtStepEvidenceQuery';
 import type { ApplicationLanguage } from '../../stores/applicationLanguageStore';
 import type { RunEvent } from '../../types/engine';
 import { dbtEvidenceCopy, type DbtEvidenceCopy } from './dbtStepEvidenceCopy';
+import { DbtFailureSample } from './DbtFailureSample';
 import { DbtEvidenceReport } from './DbtEvidenceReport';
 
 function Diagnostic({
@@ -22,7 +23,17 @@ function Diagnostic({
   const query = useDbtStepEvidence(event, digest);
   if (query?.isPending) return <p role="status">{copy.loading}</p>;
   if (!query?.data) return <p role="alert">{copy.unavailable}</p>;
-  return <DbtEvidenceReport digest={digest} evidence={query.data} copy={copy} />;
+  return (
+    <DbtEvidenceReport digest={digest} evidence={query.data} copy={copy}>
+      <DbtFailureSample
+        key={digest}
+        event={event}
+        digest={digest}
+        evidence={query.data}
+        copy={copy}
+      />
+    </DbtEvidenceReport>
+  );
 }
 
 export function DbtStepEvidenceDialog({

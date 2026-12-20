@@ -169,3 +169,76 @@ it('does not read stale scope and refuses a late response from a previous worksp
   await expect(runsService.readDbtStepEvidence(event)).rejects.toThrow();
   expect(getJson).toHaveBeenCalledTimes(1);
 });
+const invocationId = '2d8e929a-1283-4f20-a2a8-07ee765b1bec';
+const sample = {
+  invocationId,
+  columns: ['order_id', 'amount'],
+  rows: [
+    ['2', '-100.00000000001'],
+    ['4', null],
+  ],
+  truncated: true,
+};
+async function openFailure(available: boolean): Promise<void> {
+  getJson.mockResolvedValueOnce({
+    ...evidence,
+    failureSampleAvailable: available,
+    observations: { ...evidence.observations, invocationId },
+  });
+  await renderTimeline();
+  await act(async () => screen.getByRole('button').click());
+  await waitForReactQuery(() => screen.queryByText('Failures') !== null);
+}
+async function requestSample(): Promise<void> {
+  await act(async () => screen.getByRole('button', { name: 'View failed rows' }).click());
+}
+
+it('reads the private sample only on demand and drops it on close', async () => {
+  await openFailure(true);
+  expect(getJson).toHaveBeenCalledTimes(1);
+  expect(screen.queryByText('amount')).toBeNull();
+  getJson.mockResolvedValueOnce(sample);
+  await requestSample();
+  await waitForReactQuery(() => screen.queryByText('amount') !== null);
+  expect(getJson).toHaveBeenLastCalledWith(
+    '/runs/run-1/events/4/dbt-failure-sample?tenantId=tenant-1&projectId=project-1&environmentId=env-1'
+  );
+  const table = screen.getByRole('table', { name: 'Failed rows' });
+  expect(table.textContent).toContain('-100.00000000001');
+  expect(table.textContent).toContain('NULL');
+  expect(screen.getByText('The sample contains only the first 10 rows.')).toBeTruthy();
+  await act(async () => {
+    fireEvent.keyDown(document, { key: 'Escape' });
+  });
+  await waitForReactQuery(() => screen.queryByRole('dialog') === null);
+  expect(screen.queryByText('amount')).toBeNull();
+  expect(getJson).toHaveBeenCalledTimes(2);
+});
+it('marks a capture failure without making a second request', async () => {
+  await openFailure(false);
+  expect(screen.getByText('Failed rows unavailable')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'View failed rows' })).toBeNull();
+  expect(getJson).toHaveBeenCalledTimes(1);
+});
+it.each([
+  { ...sample, invocationId: '2d8e929a-1283-4f20-a2a8-07ee765b1bed' },
+  { ...sample, columns: ['first', 'password'] },
+])('ignores a mismatched sample %#', async (foreign) => {
+  await openFailure(true);
+  getJson.mockResolvedValueOnce(foreign);
+  await requestSample();
+  await waitForReactQuery(() => screen.queryByText('Failed rows unavailable') !== null);
+  expect(screen.queryByText('amount')).toBeNull();
+  expect(getJson).toHaveBeenCalledTimes(2);
+});
+it('does not present a sample that arrived after a scope switch', async () => {
+  await openFailure(true);
+  const active = sessionContext.getWorkspaceScope();
+  getJson.mockImplementationOnce(async () => {
+    vi.spyOn(sessionContext, 'getWorkspaceScope').mockReturnValue({ ...active, tenantId: 'other' });
+    return sample;
+  });
+  await requestSample();
+  await waitForReactQuery(() => screen.queryByText('Failed rows unavailable') !== null);
+  expect(screen.queryByText('amount')).toBeNull();
+});

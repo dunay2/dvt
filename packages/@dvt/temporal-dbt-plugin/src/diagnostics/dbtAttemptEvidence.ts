@@ -12,10 +12,24 @@ import { resolveDbtCliSubcommand } from '../dbtPluginManifest.js';
 import type { DbtPluginExecutionInput } from '../dbtPluginTypes.js';
 
 import { DbtDiagnosticCapture } from './DbtDiagnosticCapture.js';
+import type { DbtFailureSampleSource, DbtFailureSampleRequest } from './dbtFailureSample.js';
 
 export interface DbtDiagnosticPublisher {
   activityAttempt(): number;
-  publish(evidence: DbtStepEvidence): Promise<StepArtifactRef>;
+  publish(evidence: DbtStepEvidence, source?: DbtFailureSampleSource): Promise<StepArtifactRef>;
+}
+
+function sampleSource(
+  input: DbtPluginExecutionInput,
+  result: StepResult,
+  request?: DbtFailureSampleRequest
+): DbtFailureSampleSource | undefined {
+  if (!request) return undefined;
+  if (input.step.kind !== 'DBT_TEST' || result.failureReason !== 'DBT_TEST_ASSERTION_FAILED')
+    return undefined;
+  const { sampleConnectionId, sampleCredentialRef } = input.pluginContext;
+  if (!sampleConnectionId || !sampleCredentialRef) return undefined;
+  return { connectionId: sampleConnectionId, credentialRef: sampleCredentialRef, request };
 }
 
 export async function executeWithDbtEvidence(
@@ -49,7 +63,8 @@ export async function executeWithDbtEvidence(
         finishedAt: new Date().toISOString(),
         outcome: result.status,
         observations: capture.finish(),
-      })
+      }),
+      sampleSource(input, result, capture.failureTable)
     );
     const diagnostic = StepDiagnosticSchema.parse({
       status: 'available',

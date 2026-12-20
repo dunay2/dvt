@@ -370,6 +370,9 @@ importers:
       '@dvt/contracts':
         specifier: workspace:*
         version: link:../../packages/@dvt/contracts
+      '@dvt/crypto':
+        specifier: workspace:*
+        version: link:../../packages/@dvt/crypto
       '@dvt/engine':
         specifier: workspace:*
         version: link:../../packages/@dvt/engine
@@ -398,9 +401,6 @@ importers:
         specifier: ^3.0.0
         version: 3.25.76
     devDependencies:
-      '@dvt/crypto':
-        specifier: workspace:*
-        version: link:../../packages/@dvt/crypto
       '@temporalio/testing':
         specifier: 1.27.0
         version: 1.27.0(esbuild@0.27.7)(long@5.3.2)(protobufjs@8.8.0)

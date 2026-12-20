@@ -7,6 +7,8 @@
  */
 import {
   DBT_STEP_REQUIRED_CAPABILITY,
+  KNOWN_STEP_KINDS,
+  PostgresCredentialRefSchema,
   RUN_REJECTIONS,
   collectRequiredCapabilitiesForSteps,
   type ExecutionPlan,
@@ -34,6 +36,20 @@ import {
   type DbtPlanExecutionBinding,
 } from '../dbtPlanExecutionBinding.js';
 
+type BoundTarget = DbtPlanExecutionBinding & { sampleCredentialRef?: string };
+function bindTestConnection(
+  source: Extract<DbtPlanExecutionBinding, { ok: true }>,
+  plan: ExecutionPlan,
+  credentialRef: string
+): BoundTarget {
+  if (
+    !source.expectedContentSetSha256 ||
+    !plan.steps.some((step) => step.kind === KNOWN_STEP_KINDS.DBT_TEST)
+  )
+    return source;
+  const alias = PostgresCredentialRefSchema.safeParse(credentialRef);
+  return alias.success ? { ...source, sampleCredentialRef: alias.data } : source;
+}
 export class DbtRunExecutionContextPreparer implements IRunExecutionContextPreparer {
   public readonly contextKey = 'dbt';
 
@@ -70,6 +86,12 @@ export class DbtRunExecutionContextPreparer implements IRunExecutionContextPrepa
         projectBundleRef: bundle.projectBundleRef,
         targetProfile: source.targetProfile,
         credentialRef: source.credentialRef,
+        ...(source.sampleCredentialRef === undefined
+          ? {}
+          : {
+              sampleCredentialRef: source.sampleCredentialRef,
+              sampleConnectionId: source.connectionRef.connectionId,
+            }),
         ...(source.dbtVariablesJson === undefined
           ? {}
           : { dbtVariablesJson: source.dbtVariablesJson }),
@@ -77,9 +99,7 @@ export class DbtRunExecutionContextPreparer implements IRunExecutionContextPrepa
     };
   }
 
-  private async resolvePlanBinding(
-    input: RunExecutionContextPreparation
-  ): Promise<DbtPlanExecutionBinding> {
+  private async resolvePlanBinding(input: RunExecutionContextPreparation): Promise<BoundTarget> {
     const target = this.deps.executionTargetResolver.resolve();
     const plan = { plan: input.plan, targetAdapter: input.targetAdapter };
     if (target?.provider !== input.targetAdapter) {
@@ -96,9 +116,9 @@ export class DbtRunExecutionContextPreparer implements IRunExecutionContextPrepa
       ...plan,
       executionTarget: binding.kind === 'verified' ? binding.target : target,
     });
-    return !source.ok || binding.kind === 'verified'
-      ? source
-      : { ok: false, ...CONNECTION_REJECTIONS[binding.kind] };
+    if (!source.ok) return source;
+    if (binding.kind !== 'verified') return { ok: false, ...CONNECTION_REJECTIONS[binding.kind] };
+    return bindTestConnection(source, input.plan, binding.credentialRef);
   }
 }
 

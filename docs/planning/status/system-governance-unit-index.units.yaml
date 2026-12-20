@@ -643,6 +643,8 @@ units:
       - apps/api/test/integration/sqlReadProof/experiment.test.ts
       - apps/api/test/integration/sqlReadProof/planEvidence.test.ts
       - apps/api/test/application/services/readDbtStepEvidence.test.ts
+      - apps/api/test/application/services/dbtEvidenceFixture.ts
+      - apps/api/test/application/services/readDbtTestFailureSample.test.ts
     excludes:
       - apps/api/src/application/services/StoredExecutablePlanResolver.ts
       - apps/api/src/application/services/StoredPlanExecutabilityValidator.ts
@@ -10959,4 +10961,4 @@ units:
     governance:
       - https://github.com/dunay2/dvt/issues/3951#issuecomment-7138257485
       - docs/runbooks/temporal-worker-dbt-plugin-runtime-20260414.md
-projectionSha256: e47d82b84b69aa467ef5beb260fad37aa74ff5a25eeedcea3aa99ebf8ccdbb1d
+projectionSha256: 126d3457d2fecc4080962555d18d90ba5d5731b5f0913df8dac74cf6f82bc4b3
