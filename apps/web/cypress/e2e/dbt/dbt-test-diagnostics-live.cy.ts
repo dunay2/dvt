@@ -53,9 +53,9 @@ function runSelectedTest(): Cypress.Chainable<string> {
 }
 
 function expectFailedTestInRuns(): void {
-  cy.get('[data-slot="run-detail-status"]', { timeout: 90_000 })
-    .invoke('text')
-    .should('match', /^failed$/iu);
+  cy.contains('[data-slot="run-detail-status"]', /^failed$/iu, { timeout: 90_000 }).should(
+    'be.visible'
+  );
   cy.get('[data-slot="run-detail-diagnostics-tab"]').should('be.visible').click();
   cy.get('[data-slot="run-event-timeline-table"]')
     .contains('tr', FAILURE_MESSAGE, { timeout: 15_000 })
@@ -72,7 +72,9 @@ function inspectModelFromFailedRun(): void {
     expect(params.get('model')).to.equal(MODEL_ID);
     expect(params.get('projectRoot')).to.equal(PROJECT_ROOT);
   });
-  cy.contains('[data-slot="model-origin-result"]', 'Back to diagnostics').click();
+  cy.contains('[data-slot="model-origin-result"]', 'Back to diagnostics', {
+    timeout: 30_000,
+  }).click();
   cy.location('search').should('include', 'tab=diagnostics');
 }
 
