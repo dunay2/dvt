@@ -13,6 +13,7 @@ import {
 } from '../../utils/contractPrimitives.js';
 import { DbtVariablesJsonSchema } from '../dbt-project/RunParameters.v1.js';
 import { ConnectionRefSchema } from '../source-import/ConnectedSourceRef.v1.js';
+import { PostgresCredentialRefSchema } from '../source-import/SourceImportOperations.v1.js';
 
 const NonBlankStringSchema = z
   .string()
@@ -69,10 +70,16 @@ export const DbtPluginContextSchema = z
   .object({
     projectBundleRef: DbtProjectBundleRefSchema,
     dbtVariablesJson: DbtVariablesJsonSchema.optional(),
+    sampleConnectionId: NonBlankStringSchema.optional(),
+    sampleCredentialRef: PostgresCredentialRefSchema.optional(),
     targetProfile: NonBlankStringSchema.optional(),
     credentialRef: CredentialReferenceSchema,
   })
-  .strict();
+  .strict()
+  .refine(
+    (ctx) => Boolean(ctx.sampleConnectionId) === Boolean(ctx.sampleCredentialRef),
+    'Incomplete dbt sample connection'
+  );
 export type DbtPluginContextSchemaT = z.infer<typeof DbtPluginContextSchema>;
 export const DVT_POSTGRES_PLUGIN_CONTEXT_KEY = 'dvt-postgres' as const;
 export const DvtPostgresPluginContextSchema = z
@@ -157,27 +164,18 @@ export function getDbtProjectBundleLocatorValidationError(
   }
 
   const scheme = parsedUri.protocol.replace(/:$/, '').toLowerCase();
+  const expectedKey = buildCanonicalDbtProjectBundleRelativePath(tenantId, sha256);
   if (scheme === 's3') {
     const actualKey = decodeURIComponent(parsedUri.pathname.replace(/^\/+/, ''));
-    const expectedKey = buildCanonicalDbtProjectBundleRelativePath(tenantId, sha256);
-    if (actualKey !== expectedKey) {
-      return `DBT project bundle URI must resolve to s3://${parsedUri.hostname}/${expectedKey}`;
-    }
-    return undefined;
+    return actualKey === expectedKey
+      ? undefined
+      : `DBT project bundle URI must resolve to s3://${parsedUri.hostname}/${expectedKey}`;
   }
-
-  if (scheme === 'file') {
-    const actualPath = normalizePath(decodedPathname(parsedUri));
-    const expectedSuffix = normalizePath(
-      buildCanonicalDbtProjectBundleRelativePath(tenantId, sha256)
-    );
-    if (!actualPath.endsWith(expectedSuffix)) {
-      return `DBT project bundle file URI must end with /${expectedSuffix}`;
-    }
-    return undefined;
-  }
-
-  return 'DBT project bundle URI must use file:// or s3://';
+  if (scheme !== 'file') return 'DBT project bundle URI must use file:// or s3://';
+  const actualPath = normalizePath(decodedPathname(parsedUri));
+  const expectedSuffix = normalizePath(expectedKey);
+  if (actualPath.endsWith(expectedSuffix)) return undefined;
+  return `DBT project bundle file URI must end with /${expectedSuffix}`;
 }
 
 function decodedPathname(uri: globalThis.URL): string {

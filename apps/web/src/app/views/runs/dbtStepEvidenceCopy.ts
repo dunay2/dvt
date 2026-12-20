@@ -2,6 +2,11 @@
 export const dbtEvidenceCopy = {
   en: {
     trigger: 'View dbt diagnostics',
+    viewSample: 'View failed rows',
+    sample: 'Failed rows',
+    moreRows: 'The sample contains only the first 10 rows.',
+    sampleUnavailable: 'Failed rows unavailable',
+    readingRows: 'Reading failed rows…',
     title: 'dbt diagnostics',
     unavailable: 'dbt diagnostics unavailable',
     loading: 'Reading diagnostics…',
@@ -26,6 +31,11 @@ export const dbtEvidenceCopy = {
   },
   es: {
     trigger: 'Ver diagnóstico de dbt',
+    viewSample: 'Ver filas con fallos',
+    sample: 'Filas con fallos',
+    moreRows: 'La muestra contiene solo las primeras 10 filas.',
+    sampleUnavailable: 'Filas con fallos no disponibles',
+    readingRows: 'Leyendo las filas con fallos…',
     title: 'Diagnóstico de dbt',
     unavailable: 'Diagnóstico de dbt no disponible',
     loading: 'Leyendo el diagnóstico…',

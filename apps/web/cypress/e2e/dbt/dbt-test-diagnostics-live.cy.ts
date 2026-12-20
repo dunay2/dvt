@@ -35,7 +35,8 @@ profile: dvt_live_proof
 `,
   [MODEL_PATH]: 'select 1 as order_id, -10 as amount',
   [`${PROJECT_ROOT}/tests/positive_amount.sql`]:
-    "select order_id, amount from {{ ref('orders') }} where amount < 0",
+    "{{ config(store_failures=true, meta={'raven_sample_columns':['order_id','amount']}) }} " +
+    "select '{{ invocation_id }}' as _raven_invocation_id, order_id, amount from {{ ref('orders') }} where amount < 0",
 };
 
 function runSelectedTest(): Cypress.Chainable<string> {
@@ -51,6 +52,26 @@ function runSelectedTest(): Cypress.Chainable<string> {
     });
   clickButtonNatively('Start Run');
   return cy.location('pathname', { timeout: 30_000 }).should('match', RUN_PATH);
+}
+
+function verifyHistoricalRows(): void {
+  cy.get('[data-slot="dbt-failure-sample"]').should('not.exist');
+  cy.get('[data-slot="open-dbt-failure-sample"]').should('be.visible').click();
+  cy.wait('@sample').then(({ request, response }) => {
+    expect(request.url).not.to.contain('sha256');
+    expect(response?.statusCode).to.equal(200);
+    expect(response?.body).to.include.keys('invocationId', 'rows', 'columns');
+    expect(response?.body.rows).to.deep.equal([['1', '-10']]);
+    expect(response?.body.columns).to.deep.equal(['order_id', 'amount']);
+    expect(JSON.stringify(response?.body)).not.to.match(
+      /credentialRef|storageUri|dbt_test__audit/iu
+    );
+  });
+  cy.get('[data-slot="dbt-failure-sample"] tbody tr')
+    .should('have.length', 1)
+    .find('td')
+    .last()
+    .should('have.text', '-10');
 }
 
 function readNativeResult(
@@ -71,6 +92,8 @@ function readNativeResult(
     .and('contain.text', 'dbt ' + command)
     .and('contain.text', result)
     .and('contain.text', command === 'run' ? 'LogModelResult' : 'LogTestResult');
+  if (result === 'fail') verifyHistoricalRows();
+  else cy.get('[data-slot="open-dbt-failure-sample"]').should('not.exist');
   cy.press(Cypress.Keyboard.Keys.ESC);
   cy.get('[role="dialog"]').should('not.exist');
   return cy.wait('@stepEvidence').then(({ request, response }) => {
@@ -78,6 +101,9 @@ function readNativeResult(
     expect(request.url).not.to.contain('sha256');
     const body = response?.body;
     expect(body.stepId).to.equal(step);
+    expect(body).not.to.have.property('failureSampleRef');
+    expect(body).not.to.have.property('sample');
+    if (result === 'fail') expect(body.failureSampleAvailable).to.equal(true);
     expect(body.command).to.equal(command);
     expect(body.observations.result.status).to.equal(result);
     expect(body.observations.invocationId).to.match(/^[a-f0-9-]{36}$/u);
@@ -142,6 +168,7 @@ describe('dbt data test diagnostics live vertical', () => {
   });
 
   it('explains a failed test and preserves it when a corrected revision passes', () => {
+    cy.intercept('GET', '**/events/*/dbt-failure-sample*').as('sample');
     cy.intercept('GET', '**/events/*/dbt-evidence*').as('stepEvidence');
     runSelectedTest().then((failedRunPath) => {
       expectFailedTestInRuns();
@@ -168,5 +195,6 @@ describe('dbt data test diagnostics live vertical', () => {
         readNativeResult(TEST_ID, 'test', 'fail').should('equal', original);
       });
     });
+    cy.get('@sample.all').should('have.length', 3);
   });
 });

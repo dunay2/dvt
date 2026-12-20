@@ -8,6 +8,7 @@ import {
   type DbtObservations,
 } from '@dvt/contracts';
 
+import type { DbtFailureSampleRequest } from './dbtFailureSample.js';
 import { observedDbtResult } from './dbtNativeResult.js';
 
 function eventOf(line: string): DbtNativeEvent | undefined {
@@ -28,6 +29,7 @@ function eventOf(line: string): DbtNativeEvent | undefined {
 }
 
 export class DbtDiagnosticCapture {
+  failureTable: DbtFailureSampleRequest | undefined;
   private readonly events: DbtNativeEvent[] = [];
   private pending = '';
   private discarding = false;

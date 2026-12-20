@@ -126,6 +126,14 @@ uses a logical digest URI for this kind. Only the server can choose the physical
 locator. ReadDbtStepEvidence verifies the recorded identity and bytes, as
 specified by the [dbt Run contract](../web/graph/dbt-project-import-and-source-authority-component.md#historical-dbt-attempt-diagnostics).
 
+### Restricted test samples
+
+A failed PostgreSQL data test may opt into a separate immutable row sample.
+Only the internal attempt artifact can point to it. Run event and lineage
+consumers receive neither the data nor its reference. The scoped
+[historical test query](../web/graph/dbt-project-import-and-source-authority-component.md#historical-test-rows)
+verifies both artifact identities and both authorizations.
+
 ### Traceability
 
 - Contract authority: `@dvt/contracts::StepArtifactRef`

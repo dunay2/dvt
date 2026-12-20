@@ -3,6 +3,8 @@ import {
   dbtEventDiagnostic,
   matchesDbtStepEvidence,
   DbtStepEvidenceSchema,
+  StoredDbtStepEvidenceSchema,
+  type StoredDbtStepEvidence,
   type DbtStepEvidence,
   type EventEnvelope,
   type StepDiagnostic,
@@ -48,6 +50,14 @@ export class ReadDbtStepEvidence implements IReadDbtStepEvidence {
     query: DbtEvidenceQuery,
     context: DbtEvidenceAccess
   ): Promise<DbtStepEvidence | null> {
+    const stored = await this.readStored(query, context);
+    return stored ? DbtStepEvidenceSchema.strip().parse(stored) : null;
+  }
+
+  async readStored(
+    query: DbtEvidenceQuery,
+    context: DbtEvidenceAccess
+  ): Promise<StoredDbtStepEvidence | null> {
     const { items } = await this.events.execute(
       { runId: query.runId, afterSeq: query.runSeq - 1, limit: 1 },
       context
@@ -59,7 +69,7 @@ export class ReadDbtStepEvidence implements IReadDbtStepEvidence {
     const { sha256, sizeBytes } = link.artifactRef;
     try {
       const stored = await this.artifacts.read(event.tenantId, { sha256, sizeBytes });
-      const evidence = DbtStepEvidenceSchema.parse(stored);
+      const evidence = StoredDbtStepEvidenceSchema.parse(stored);
       return matchesDbtStepEvidence(event, evidence) ? evidence : null;
     } catch {
       return null;

@@ -19,7 +19,13 @@ export function DbtEvidenceReport({
   evidence,
   digest,
   copy,
-}: Readonly<{ evidence: DbtStepEvidence; digest: string; copy: DbtEvidenceCopy }>): JSX.Element {
+  children,
+}: Readonly<{
+  children?: import('react').ReactNode;
+  evidence: DbtStepEvidence;
+  digest: string;
+  copy: DbtEvidenceCopy;
+}>): JSX.Element {
   const { observations, command, logicalAttemptId, activityAttempt, planSha256 } = evidence;
   const { result, events } = observations;
   return (
@@ -39,6 +45,7 @@ export function DbtEvidenceReport({
         <Fact label={copy.activity} value={activityAttempt} />
         <Fact label={copy.version} value={observations.dbtVersion} />
       </dl>
+      {children}
       <details>
         <summary className="cursor-pointer text-xs">{copy.identity}</summary>
         <dl className="mt-1 grid gap-2 break-all text-xs">

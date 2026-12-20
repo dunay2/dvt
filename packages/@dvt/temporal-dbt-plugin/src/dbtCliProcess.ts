@@ -15,6 +15,7 @@ import { promisify } from 'node:util';
 import { DbtTestAssertionFailure } from './dbtCliFailures.js';
 import type { DbtCliCommandRunner } from './dbtCliTypes.js';
 import { assertDbtRunResult, dbtTestFailureCount } from './dbtRunResult.js';
+import { readFailureSampleRequest } from './diagnostics/dbtFailureSample.js';
 import { streamDbtEvents } from './diagnostics/streamDbtEvents.js';
 
 const execFileAsync = promisify(execFile);
@@ -34,29 +35,41 @@ export const runDbtCommand: DbtCliCommandRunner = async (dbtBin, args, options) 
     [...args, ...format, '--target-path', target, '--write-json'],
     options
   ).catch(async (error: unknown) => {
-    const results = await readDbtInvocationResults(target, options);
-    if (isDbtHandledError(error) && options.expectedUniqueId !== undefined) {
-      const count = dbtTestFailureCount(results, options.expectedUniqueId);
-      if (count !== undefined) throw new DbtTestAssertionFailure(count);
-    }
+    await classifyDbtFailure(error, target, options);
     throw error;
   });
-  assertDbtRunResult(await readDbtInvocationResults(target, options), options.expectedUniqueId);
+  const { results } = await readDbtInvocationResults(target, options);
+  assertDbtRunResult(results, options.expectedUniqueId);
   return result;
 };
+
+async function classifyDbtFailure(
+  error: unknown,
+  target: string,
+  options: Parameters<DbtCliCommandRunner>[2]
+): Promise<void> {
+  const { artifact, results } = await readDbtInvocationResults(target, options);
+  const id = options.expectedUniqueId;
+  if (!isDbtHandledError(error) || id === undefined) return;
+  const count = dbtTestFailureCount(results, id);
+  if (count === undefined) return;
+  if (options.diagnostics)
+    options.diagnostics.failureTable = await readFailureSampleRequest(target, artifact, id);
+  throw new DbtTestAssertionFailure(count);
+}
 
 async function readDbtInvocationResults(
   target: string,
   options: Parameters<DbtCliCommandRunner>[2]
-): Promise<readonly unknown[]> {
+): Promise<{ artifact?: unknown; results: readonly unknown[] }> {
   try {
     const bytes = await readFile(join(target, 'run_results.json'), 'utf8');
     const artifact = JSON.parse(bytes) as { results?: unknown } | null;
     const capture = options.diagnostics;
     capture?.observe(() => capture.record(artifact, options.expectedUniqueId));
-    return Array.isArray(artifact?.results) ? artifact.results : [];
+    return { artifact, results: Array.isArray(artifact?.results) ? artifact.results : [] };
   } catch {
-    return [];
+    return { results: [] };
   }
 }
 

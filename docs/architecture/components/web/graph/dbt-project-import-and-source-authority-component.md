@@ -680,6 +680,43 @@ error text. When the run parameter policy suppresses native output, preserve
 that policy and expose only permitted result metadata. Telemetry has no role
 in the result. There is no new event feed or diagnostic database.
 
+### Historical test rows
+
+[GH-4313](https://github.com/dunay2/dvt/issues/4313#issuecomment-7888571756)
+separates the permission to read an event from the permission to read data.
+A project opts in per PostgreSQL data test. For example, a singular test can
+select a stable key and the numeric discrepancy for this invocation.
+
+```sql
+{{ config(store_failures=true, meta={'raven_sample_columns':['order_id','amount']}) }}
+select '{{ invocation_id }}' as _raven_invocation_id, order_id, amount
+from {{ ref('orders') }} where amount < 0
+```
+
+```mermaid
+flowchart LR
+  P[Authorized StartRun] --> T[Native dbt test]
+  T -->|single confirmed failure| V[Match manifest, result and invocation]
+  V -->|bounded read of stored table| S[Protected sample artifact]
+  S -->|private reference| E[Existing attempt evidence]
+  R[Run detail] -->|explicit read| A[Run event grant and data grant]
+  A -->|current scoped connection| E
+  E -->|matched digest and attempt| S
+```
+
+| Responsibility | DDD owner and boundary                                                                                                                                                     | Controls and proof                                                                                                                                                                                                                                                 |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Capture        | dbt plugin and worker, within the admitted StartRun. Use the existing verified PostgreSQL target and artifact publisher.                                                   | Only a failed test with an exact native identity, table storage and the current invocation marker. A later test replacing the table cannot become the prior sample.                                                                                                |
+| Read           | `ReadDbtTestFailureSample` in Runs through `IReadDbtTestFailureSample` and `GET /runs/:runId/events/:runSeq/dbt-failure-sample`. The read model is `DbtTestFailureSample`. | Authorize runLogsView and workspaceSourceImportView for one principal in the same tenant, project and environment. Verify the current catalogue connection and immutable plan, step, invocation and attempt. Reject mismatched scope, grants, bytes or identities. |
+| Present        | Explicit action in the existing diagnostic.                                                                                                                                | Never poll, re-run SQL or read the current table on reopen. Report unavailable evidence honestly. Reopen after correction and compare with the original rows.                                                                                                      |
+
+Choose up to eight named numeric, date or boolean columns. The captured
+sample contains at most ten rows and its artifact fits in 16 KiB. Preserve
+decimal values as strings. Free text and arbitrary SQL are excluded.
+The failure count may use a custom dbt calculation and can differ from
+the number of sampled rows. A failed or unsupported sample cannot affect
+the dbt result. Ordinary logs contain neither row data nor a locator.
+
 ## Explicit Non-Goals
 
 - ZIP, Git, and dbt Cloud import adapters.

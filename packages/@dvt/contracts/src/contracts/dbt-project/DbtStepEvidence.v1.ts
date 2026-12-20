@@ -80,6 +80,7 @@ export const DbtStepEvidenceSchema = z
     startedAt: z.string().datetime(),
     finishedAt: z.string().datetime(),
     observations: DbtObservationsSchema,
+    failureSampleAvailable: z.boolean().optional(),
   })
   .strict();
 

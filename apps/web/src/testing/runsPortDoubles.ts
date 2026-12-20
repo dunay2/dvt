@@ -198,6 +198,9 @@ export function createMockRunsService(
       recoveryRunId: createMockRunId(),
       accepted: true,
     }),
+    readDbtTestFailureSample: async () => {
+      throw new Error('No dbt sample in this fixture');
+    },
     readDbtStepEvidence: async () => {
       throw new Error('No dbt evidence in this fixture');
     },

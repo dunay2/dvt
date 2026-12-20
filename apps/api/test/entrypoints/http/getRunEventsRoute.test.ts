@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { getRunEventsRoute } from '../../../src/entrypoints/http/getRunEventsRoute.js';
-import { readDbtStepEvidenceRoute } from '../../../src/entrypoints/http/readDbtStepEvidenceRoute.js';
+import {
+  readDbtStepEvidenceRoute,
+  readDbtTestFailureSampleRoute,
+} from '../../../src/entrypoints/http/readDbtStepEvidenceRoute.js';
 
 function createReply(): {
   code: ReturnType<typeof vi.fn>;
@@ -76,6 +79,32 @@ describe('readDbtStepEvidenceRoute', () => {
     query: { tenantId: 'tenant-a', projectId: 'p1', environmentId: 'dev' },
     headers: {},
   };
+  it('authenticates once then requires independent data access before reading any sample', async () => {
+    const deps = createDeps();
+    const reply = createReply();
+    await readDbtTestFailureSampleRoute(request as never, reply as never, deps as never);
+    expect(reply.header).toHaveBeenCalledWith('Cache-Control', 'private, no-store');
+    expect(deps.authenticator.authenticateBearerToken).toHaveBeenCalledTimes(1);
+    expect(deps.authorizer.authorize).toHaveBeenCalledTimes(2);
+    expect(deps.authorizer.authorize.mock.calls[1]?.[1]).toMatchObject({
+      action: { kind: 'query', name: 'workspace:source-import:view' },
+    });
+    expect(deps.useCase.execute).toHaveBeenCalledWith(
+      { runId: 'run-1', runSeq: 2 },
+      expect.anything(),
+      expect.anything()
+    );
+  });
+  it('refuses a logs-only grant before resolving a sample', async () => {
+    const deps = createDeps();
+    const reply = createReply();
+    deps.authorizer.authorize
+      .mockResolvedValueOnce({ ok: true, context: { principal: {}, scope: {} } })
+      .mockResolvedValueOnce({ ok: false, reason: 'ACTION_NOT_GRANTED' });
+    await readDbtTestFailureSampleRoute(request as never, reply as never, deps as never);
+    expect(reply.code).toHaveBeenCalledWith(403);
+    expect(deps.useCase.execute).not.toHaveBeenCalled();
+  });
   it('requires an environment grant and never accepts a client location', async () => {
     const deps = createDeps();
     const reply = createReply();
