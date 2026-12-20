@@ -275,6 +275,10 @@ export type CanvasViewCopy = {
   readonly dbtExecutionConnectionMissing: string;
   readonly dbtExecutionConnectionAmbiguous: string;
   readonly dbtExecutionConnectionInvalid: string;
+  readonly dbtUnitTestTitle: string;
+  readonly dbtUnitInputs: string;
+  readonly dbtUnitExpectedRows: string;
+  readonly dbtUnitPreview: string;
   readonly planPreviewExecutionTargetTitle: string;
   readonly planPreviewExecutionTargetCaption: string;
   readonly planPreviewExecutorLabel: string;

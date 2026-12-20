@@ -12,7 +12,15 @@ import { join } from 'node:path';
 
 import type { StepResult } from '@dvt/adapter-temporal';
 import type { IDbtProjectBundleReader } from '@dvt/artifacts';
-import { DBT_SEED, isExactDbtSeedSelector, resolveDbtStepSelector } from '@dvt/contracts';
+import {
+  DBT_SEED,
+  DBT_TEST,
+  isExactDbtSeedSelector,
+  isDbtUnitTestId,
+  isExactDbtUnitTestSelector,
+  resolveDbtStepSelector,
+  type DbtStepSelector,
+} from '@dvt/contracts';
 
 import { buildDbtCliArgs } from './dbtCliArguments.js';
 import {
@@ -268,24 +276,31 @@ export class DbtCliPluginRunner implements DbtPluginRunner {
   }
 }
 
+function requiresUnitBinding(stepId: string, target: DbtStepSelector): boolean {
+  return isDbtUnitTestId(stepId) || isDbtUnitTestId(target.uniqueId ?? '');
+}
+
+function validUnitSelection(stepId: string, kind: string, target: DbtStepSelector): boolean {
+  return kind === DBT_TEST && stepId === target.uniqueId && isExactDbtUnitTestSelector(target);
+}
+
+function validSelection(stepId: string, kind: string, target: DbtStepSelector): boolean {
+  if (requiresUnitBinding(stepId, target)) return validUnitSelection(stepId, kind, target);
+  if (kind !== DBT_SEED) return true;
+  return stepId === target.uniqueId && isExactDbtSeedSelector(target);
+}
+
 function resolveDbtCommandSelector({
   stepId,
   kind,
   stepTypeConfig,
 }: DbtPluginExecutionInput['step']): { selector: string; uniqueId?: string | undefined } {
   const resolution = resolveDbtStepSelector(stepTypeConfig);
-  if (
-    kind === DBT_SEED &&
-    (resolution.status !== 'valid' ||
-      resolution.target.uniqueId !== stepId ||
-      !isExactDbtSeedSelector(resolution.target))
-  ) {
-    throw new Error('DBT_STEP_SELECTOR_INVALID');
-  }
-  if (resolution.status === 'invalid') {
-    throw new Error('DBT_STEP_SELECTOR_INVALID');
-  }
-  return resolution.status === 'valid' ? resolution.target : { selector: stepId };
+  if (resolution.status === 'invalid') throw new Error('DBT_STEP_SELECTOR_INVALID');
+  const target: DbtStepSelector =
+    resolution.status === 'valid' ? resolution.target : { version: 'v1', selector: stepId };
+  if (!validSelection(stepId, kind, target)) throw new Error('DBT_STEP_SELECTOR_INVALID');
+  return target;
 }
 
 function asAbortedSignal(

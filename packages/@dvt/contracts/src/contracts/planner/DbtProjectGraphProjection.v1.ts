@@ -83,12 +83,14 @@ const DbtProjectedColumnSchema = z
   })
   .strict();
 
-const DbtProjectedTestMetadataSchema = z
+export const DbtProjectedTestMetadataSchema = z
   .object({
     name: NonBlankStringSchema.optional(),
     targetUniqueId: NonBlankStringSchema.optional(),
     columnName: NonBlankStringSchema.optional(),
     severity: NonBlankStringSchema.optional(),
+    inputCount: z.number().int().safe().nonnegative().optional(),
+    expectedRowCount: z.number().int().safe().nonnegative().optional(),
   })
   .strict();
 
@@ -104,7 +106,16 @@ export const DbtProjectedSourceIdentitySchema = z
 const DbtProjectedNodeSchema = z
   .object({
     uniqueId: NonBlankStringSchema,
-    resourceType: z.enum(['source', 'model', 'seed', 'snapshot', 'test', 'exposure', 'metric']),
+    resourceType: z.enum([
+      'source',
+      'model',
+      'seed',
+      'snapshot',
+      'test',
+      'unit_test',
+      'exposure',
+      'metric',
+    ]),
     name: NonBlankStringSchema,
     identifier: NonBlankStringSchema.optional(),
     modelAlias: NonBlankStringSchema.optional(),

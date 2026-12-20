@@ -40,6 +40,11 @@ export const canvasViewExecutionCopyEs = {
     'Varias conexiones coinciden con el destino dbt {target}. Pide al administrador del entorno que indique la conexión de ese perfil.',
   dbtExecutionConnectionInvalid:
     'No se pudo verificar la conexión {connection} para el destino dbt {target}. Revisa el perfil y la conexión de este entorno.',
+  dbtUnitTestTitle: 'Prueba unitaria',
+  dbtUnitInputs: 'Entradas',
+  dbtUnitExpectedRows: 'Filas esperadas',
+  dbtUnitPreview:
+    'Ejecuta solo esta prueba para comprobar el modelo con datos de ejemplo sin publicarlo.',
   planPreviewExecutionTargetTitle: 'Destino de ejecución',
   planPreviewExecutionTargetCaption: 'Configuración de ejecución que se usará al iniciar.',
   planPreviewExecutorLabel: 'Ejecutor',

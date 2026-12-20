@@ -23,6 +23,48 @@ function setupCommand(): {
   return { runCommand, runner };
 }
 
+async function expectSelectorRefusal(
+  identity: Readonly<{ stepId: string; kind: string }>,
+  dbtStepSelector: unknown
+): Promise<void> {
+  const { runner, runCommand } = setupCommand();
+  const step = { ...identity, dependsOn: [], stepTypeConfig: { custom: { dbtStepSelector } } };
+  await expect(runner.execute({ ...INPUT, step })).resolves.toMatchObject({
+    status: 'FAILED',
+    failureReason: 'DBT_STEP_SELECTOR_INVALID',
+  });
+  expect(runCommand).not.toHaveBeenCalled();
+}
+
+describe('native unit test selection', () => {
+  const stepId = 'unit_test.analytics.orders.cents';
+  const selector =
+    'package:analytics,resource_type:unit_test,file:checks.yml,fqn:analytics.orders.cents';
+  const target = { version: 'v1', uniqueId: stepId, selector };
+  const unit = { stepId, kind: 'DBT_TEST', dependsOn: [] };
+  it('uses the exact unit selector', async () => {
+    const { runner, runCommand } = setupCommand();
+    const step = { ...unit, stepTypeConfig: { custom: { dbtStepSelector: target } } };
+    await expect(runner.execute({ ...INPUT, step })).resolves.toMatchObject({
+      status: 'COMPLETED',
+    });
+    expect(runCommand).toHaveBeenCalledWith(
+      'dbt',
+      expect.arrayContaining(['test', '--select', selector]),
+      expect.objectContaining({ expectedUniqueId: stepId })
+    );
+  });
+  it.each([
+    undefined,
+    { ...target, selector: '*' },
+    { ...target, uniqueId: 'unit_test.analytics.orders.other' },
+    { ...target, selector: selector.replace('resource_type:unit_test', 'resource_type:test') },
+    { ...target, selector: selector.replace('fqn:analytics', 'fqn:*') },
+  ])('refuses a broad or mismatched unit selector', (candidate) =>
+    expectSelectorRefusal(unit, candidate)
+  );
+});
+
 describe('dbt command selection', () => {
   it('maps DBT_TEST to dbt test', async () => {
     const { runner, runCommand } = setupCommand();
@@ -161,16 +203,7 @@ describe('dbt command selection', () => {
     undefined,
     { ...target, selector: '*' },
     { ...target, uniqueId: 'seed.other.customers' },
-  ])(
-    'rejects a missing, broad or conflicting CSV selector before writing',
-    async (dbtStepSelector) => {
-      const { runner, runCommand } = setupCommand();
-      const step = { ...seed, stepTypeConfig: { custom: { dbtStepSelector } } };
-      expect(await runner.execute({ ...INPUT, step })).toMatchObject({
-        status: 'FAILED',
-        failureReason: 'DBT_STEP_SELECTOR_INVALID',
-      });
-      expect(runCommand).not.toHaveBeenCalled();
-    }
+  ])('rejects a missing, broad or conflicting CSV selector before writing', (candidate) =>
+    expectSelectorRefusal(seed, candidate)
   );
 });

@@ -8,6 +8,7 @@ import {
   DBT_STEP_SELECTOR_CUSTOM_KEY,
   DbtStepSelectorSchema,
   isExactDbtSeedSelector,
+  isExactDbtUnitTestSelector,
   type DbtStepSelector,
   type GenericGraphSourceV1,
 } from '@dvt/contracts';
@@ -81,6 +82,7 @@ function selectResource(
 }
 
 function checkedSelector(type: Resource['resourceType'], target: DbtStepSelector) {
+  if (type === 'unit_test' && !isExactDbtUnitTestSelector(target)) return;
   if (type === 'seed' && !isExactDbtSeedSelector(target)) return;
   return target;
 }

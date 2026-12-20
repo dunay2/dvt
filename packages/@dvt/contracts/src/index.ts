@@ -148,6 +148,7 @@ export * from './contracts/planner/CanvasAuthoringAuthorityBinding.v1.js';
 export {
   DBT_PROJECT_GRAPH_PROJECTION_FEATURE,
   DbtProjectGraphProjectionSchema,
+  DbtProjectedTestMetadataSchema,
   DbtProjectRevisionSchema,
   type DbtProjectGraphProjection,
   type DbtProjectRevision,

@@ -1,6 +1,7 @@
 /** Owned concern: localize dbt diagnostic controls without translating native codes. */
 export const dbtEvidenceCopy = {
   en: {
+    unit: 'Unit test',
     trigger: 'View dbt diagnostics',
     viewSample: 'View failed rows',
     sample: 'Failed rows',
@@ -30,6 +31,7 @@ export const dbtEvidenceCopy = {
     empty: 'No structured events were recorded.',
   },
   es: {
+    unit: 'Prueba unitaria',
     trigger: 'Ver diagnóstico de dbt',
     viewSample: 'Ver filas con fallos',
     sample: 'Filas con fallos',

@@ -20,6 +20,7 @@ const RESOURCE_PRESENTATION: Record<
   seed: { kind: 'dbt:seed', role: 'input' },
   snapshot: { kind: 'dbt:snapshot', role: 'transform' },
   test: { kind: 'dbt:test', role: 'check' },
+  unit_test: { kind: 'dbt:test', role: 'check' },
   exposure: { kind: 'dbt:exposure', role: 'output' },
   metric: { kind: 'dbt:metric', role: 'output' },
 };

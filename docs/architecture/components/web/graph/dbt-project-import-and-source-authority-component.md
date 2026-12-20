@@ -717,6 +717,36 @@ The failure count may use a custom dbt calculation and can differ from
 the number of sampled rows. A failed or unsupported sample cannot affect
 the dbt result. Ordinary logs contain neither row data nor a locator.
 
+## Native unit tests
+
+`ProjectDbtGraphFromFiles` projects a manifest's `unit_tests` separately
+from data tests. The model under test and the fixture definition stay in
+the versioned project. The inspector can display the number of inputs and
+the number of expected rows when declared as lists. These counts describe
+the fixture. The adapter reports its own row count on execution.
+
+```mermaid
+flowchart LR
+  YAML[Project files] --> Manifest
+  Manifest -->|unit_tests| Test[Unit test]
+  Test -->|test_target| Model[Model under test]
+  Test -->|explicit selection| Preview[PreviewExecutionPlan]
+  Model -->|verify compiled model| Preview
+  Preview -->|one DBT_TEST| StartRun
+  StartRun -->|dbt test| Receipt[ReadDbtStepEvidence]
+```
+
+| Boundary        | Responsibility                                                                                                                                                  |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| File projection | Preserve the unit identity, path and model edge. Exclude fixture values from the read model.                                                                    |
+| Planner input   | Select a unit test explicitly. Its target edge conveys lineage only. A unit test on its own must never schedule the model or write its output.                  |
+| Preview         | Verify the admitted revision, the same native test, the compiled model and a unique intersection of package, resource type, file and FQN.                       |
+| Run             | Reuse the authorized connection, the test operation, the native result identity and the attempt evidence. Keep stored failure sampling exclusive to data tests. |
+
+[Design and alternatives](https://github.com/dunay2/dvt/issues/4313#issuecomment-7889098523)
+cover the negative tests and scope. The same workspace, preview, Run and
+diagnostic permissions apply throughout the journey.
+
 ## Explicit Non-Goals
 
 - ZIP, Git, and dbt Cloud import adapters.
