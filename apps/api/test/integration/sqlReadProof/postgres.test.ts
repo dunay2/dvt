@@ -9,7 +9,7 @@ import {
   type PostgresSqlSimplificationOptions,
   type PostgresSqlSimplificationStep,
 } from '@dvt/postgres-projection';
-import { Client } from 'pg';
+import { Client, DatabaseError } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { parsePostgresTransformSqlStructure } from '../../../src/application/services/postgresTransformSqlPolicy.js';
@@ -125,6 +125,61 @@ describe.skipIf(adminUrl === undefined)('SQL presentation native PostgreSQL diff
     expect(ast).toEqual(original);
   }
 
+  it('resolves case-sensitive alias scopes before fusing manual projections', async () => {
+    await seedSqlReadDataset(client, sqlReadDatasets[1]!);
+    const sql = `SELECT "Order"."Client" AS "Client ID"
+      FROM (SELECT "Order".client_id AS "Client", "Order".country AS "Region"
+            FROM raw.client AS "Order") AS "Order"`;
+    const ast = await parsed(sql);
+    const result = simplifyPostgresSqlAst(ast, options);
+    expect(result.steps.length).toBeGreaterThan(0);
+    const compact = await renderPostgresAst(result.ast);
+    expect(compact).toContain('"Client ID"');
+    expect(compact.match(/SELECT/gi)).toHaveLength(1);
+    expect(await comparePostgresSql(client, sql, compact)).toEqual({
+      equivalent: true,
+      reason: 'equal',
+      differences: 0,
+    });
+  });
+
+  it('keeps positional bindings and quoted dollar names intact through manual SQL presentation', async () => {
+    await seedSqlReadDataset(client, sqlReadDatasets[1]!);
+    const sql = `select t.id as "ID $3" from (select client_id as id, country from raw.client) t
+      where t.country = $2 and (t.id = $1 or t.id = $1)`;
+    const ast = await parsed(sql);
+    const before = globalThis.structuredClone(ast);
+    const result = simplifyPostgresSqlAst(ast, options);
+    expect(result.retained?.code).toBe('unsupported_shape');
+    expect(result.steps).toEqual([]);
+    expect(result.ast).toEqual(before);
+    const rendered = await renderPostgresAst(result.ast);
+    expect(rendered.match(/\$\d+/g)).toEqual(['$3', '$2', '$1', '$1']);
+    const values = ['C-002', 'US'];
+    const expected = await client.query(sql, values);
+    expect(expected.rows).toEqual([{ 'ID $3': 'C-002' }, { 'ID $3': 'C-002' }]);
+    expect((await client.query(rendered, values)).rows).toEqual(expected.rows);
+  });
+
+  it.each([
+    'select c.client_id from raw.client c where exists (select 1 from raw.orders o where o.client_id=c.client_id)',
+    'select (select o.order_id from raw.orders o where o.client_id=c.client_id limit 1) from raw.client c',
+    'select c.client_id, random() as sample from raw.client c',
+  ])(
+    'retains the complete manual query when it contains an unsupported expression %s',
+    async (sql) => {
+      const ast = await parsed(sql);
+      const before = globalThis.structuredClone(ast);
+      const result = simplifyPostgresSqlAst(ast, options);
+      expect(result.retained).toMatchObject({
+        code: 'unsupported_shape',
+        path: expect.stringMatching(/^\$\./),
+      });
+      expect(result.steps).toEqual([]);
+      expect(result.ast).toEqual(before);
+    }
+  );
+
   for (const dataset of sqlReadDatasets) {
     describe(dataset.name, () => {
       for (const scenario of sqlReadScenarios) {
@@ -219,13 +274,7 @@ describe.skipIf(adminUrl === undefined)('SQL presentation native PostgreSQL diff
       await client.query(sql);
       throw new Error('Expected PostgreSQL rejection.');
     } catch (error) {
-      if (
-        error === null ||
-        typeof error !== 'object' ||
-        !('code' in error) ||
-        typeof error.code !== 'string'
-      )
-        throw error;
+      if (!(error instanceof DatabaseError) || typeof error.code !== 'string') throw error;
       return error.code;
     } finally {
       await client.query('ROLLBACK TO SAVEPOINT invalid_query; RELEASE SAVEPOINT invalid_query');
