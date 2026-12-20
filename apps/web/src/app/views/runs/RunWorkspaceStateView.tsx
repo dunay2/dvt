@@ -164,7 +164,11 @@ function RunDetailHeader({
       <div className={styles.canvas}>
         {!choosingModel && snapshot.modelSelection?.modelIds.length ? (
           <Button asChild size="sm" variant="ghost">
-            <Link to={runModelsHref(snapshot.runId)} state={origin.state}>
+            <Link
+              to={runModelsHref(snapshot.runId)}
+              state={origin.state}
+              aria-label={copy.modelLinkLabel(snapshot.runId)}
+            >
               {copy.modelLink}
             </Link>
           </Button>
