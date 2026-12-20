@@ -12,7 +12,7 @@ import {
 } from '../ports/warehouseSourceImport.js';
 import type { WorkspaceStorageScope } from '../ports/workspaceFiles.js';
 
-import { getCatalogConnection } from './dbtProjectGraphExecution.js';
+import { getCatalogConnection } from './dbtExecutionConnectionBinding.js';
 import type { ProjectDbtGraphFromFilesInput } from './projectDbtGraphFromFilesUseCase.js';
 
 const publishedMetadata = [

@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import { resolveCanvasViewCopy } from './canvasCopyCatalog';
-import { resolveDbtProjectFileState } from './dbtProjectFileSurfaceState';
+import {
+  presentDbtExecutionConnectionReadiness,
+  resolveDbtProjectFileState,
+} from './dbtProjectFileSurfaceState';
 
 const es = resolveCanvasViewCopy('es');
 const en = resolveCanvasViewCopy('en');
@@ -91,5 +94,56 @@ describe('dbt project file surface', () => {
       warning: false,
       label: 'Some resources require code: 2 · Diagnostics: 1',
     });
+  });
+});
+
+describe('dbt execution connection readiness', () => {
+  const readiness = {
+    rail: 'ObservePlanRunReadiness',
+    status: 'blocked',
+    blockers: ['capability_mismatch'],
+    summary: 'Execution is unavailable',
+  } as const;
+  const executionTarget = {
+    provider: 'temporal',
+    adapter: 'postgres',
+    targetName: 'dev',
+    connectionRef: {
+      schemaVersion: 'connection-ref.v1',
+      connectionId: 'target-warehouse',
+      provider: 'postgres',
+    },
+    resolutionSource: 'environment-default',
+    credentialRef: 'env:DBT_PROFILES_DIR',
+  } as const;
+
+  it.each([
+    ['dbt_execution_connection_missing', 'Registra la conexión PostgreSQL'],
+    ['dbt_execution_connection_ambiguous', 'Varias conexiones coinciden'],
+    ['dbt_execution_connection_binding_invalid', 'target-warehouse'],
+  ])('explains %s in the existing Problems drawer', (code, expected) => {
+    const resolved = presentDbtExecutionConnectionReadiness(
+      readiness,
+      { executionTarget, diagnostics: [{ ...diagnostic, code }] },
+      es
+    );
+
+    expect(resolved.summary).toContain(expected);
+    expect(resolved.summary).toContain('dev');
+    expect(resolved.summary).not.toContain(executionTarget.credentialRef);
+    expect(resolved.diagnostic).toEqual({
+      blocker: 'capability_mismatch',
+      message: resolved.summary,
+    });
+  });
+
+  it('retains the existing explanation for an unrelated diagnostic', () => {
+    expect(
+      presentDbtExecutionConnectionReadiness(
+        readiness,
+        { executionTarget, diagnostics: [diagnostic] },
+        es
+      )
+    ).toBe(readiness);
   });
 });

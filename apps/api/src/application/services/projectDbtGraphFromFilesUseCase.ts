@@ -23,7 +23,7 @@ import type { IWarehouseConnectionCatalog } from '../ports/warehouseSourceImport
 import type { WorkspaceStorageScope } from '../ports/workspaceFiles.js';
 
 import type { CanvasAuthoringAuthorityPolicy } from './canvasAuthoringAuthorityPolicy.js';
-import { resolveExecutionDiagnostics } from './dbtProjectGraphExecution.js';
+import { resolveProjectExecution } from './dbtProjectGraphExecution.js';
 import { projectDbtGraphNodes } from './dbtProjectGraphNodes.js';
 
 export { resolveSourceIdentity } from './dbtProjectGraphNodes.js';
@@ -48,7 +48,10 @@ export class ProjectDbtGraphFromFilesUseCase {
       readonly authorityPolicy: Pick<CanvasAuthoringAuthorityPolicy, 'resolve'>;
       readonly executionTargetResolver: IDbtExecutionTargetResolver;
       readonly executionConnectionBindingVerifier: IDbtExecutionConnectionBindingVerifier;
-      readonly connectionCatalog: Pick<IWarehouseConnectionCatalog, 'getConnection'>;
+      readonly connectionCatalog: Pick<
+        IWarehouseConnectionCatalog,
+        'getConnection' | 'listConnections'
+      >;
     }
   ) {}
 
@@ -121,18 +124,18 @@ export class ProjectDbtGraphFromFilesUseCase {
         ...dependency,
       }))
       .sort((left, right) => left.id.localeCompare(right.id));
-    const executionTarget = this.deps.executionTargetResolver.resolve();
-    const executionDiagnostics = await resolveExecutionDiagnostics({
-      analysisStatus: analysis.status,
-      adapterType: analysis.adapterType,
-      dbtVersion: analysis.projectRevision.dbtVersion,
-      executionTarget,
-      executionConnectionBindingVerifier: this.deps.executionConnectionBindingVerifier,
-      scope: input.scope,
-      connectionCatalog: this.deps.connectionCatalog,
-      connectionLookups,
-      onVerifiedTarget: input.onVerifiedTarget,
-    });
+    const { target: executionTarget, diagnostics: executionDiagnostics } =
+      await resolveProjectExecution({
+        analysisStatus: analysis.status,
+        adapterType: analysis.adapterType,
+        dbtVersion: analysis.projectRevision.dbtVersion,
+        executionTarget: this.deps.executionTargetResolver.resolve(),
+        executionConnectionBindingVerifier: this.deps.executionConnectionBindingVerifier,
+        scope: input.scope,
+        connectionCatalog: this.deps.connectionCatalog,
+        connectionLookups,
+        onVerifiedTarget: input.onVerifiedTarget,
+      });
     const executable = analysis.status === 'valid' && executionDiagnostics.length === 0;
 
     return DbtProjectGraphProjectionSchema.parse({

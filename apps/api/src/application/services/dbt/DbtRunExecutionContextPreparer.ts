@@ -29,7 +29,10 @@ import type {
 } from '../../ports/runExecutionContextPreparer.js';
 import type { IWarehouseConnectionCatalog } from '../../ports/warehouseSourceImport.js';
 import { resolveDbtExecutionConnectionBinding } from '../dbtExecutionConnectionBinding.js';
-import { resolveDbtPlanExecutionBinding } from '../dbtPlanExecutionBinding.js';
+import {
+  resolveDbtPlanExecutionBinding,
+  type DbtPlanExecutionBinding,
+} from '../dbtPlanExecutionBinding.js';
 
 export class DbtRunExecutionContextPreparer implements IRunExecutionContextPreparer {
   public readonly contextKey = 'dbt';
@@ -51,21 +54,8 @@ export class DbtRunExecutionContextPreparer implements IRunExecutionContextPrepa
   }
 
   public async prepare(input: RunExecutionContextPreparation): Promise<PreparedRunPluginContext> {
-    const source = resolveDbtPlanExecutionBinding({
-      plan: input.plan,
-      targetAdapter: input.targetAdapter,
-      executionTarget: this.deps.executionTargetResolver.resolve(),
-    });
+    const source = await this.resolvePlanBinding(input);
     if (!source.ok) return source;
-    const connection = await resolveDbtExecutionConnectionBinding({
-      catalog: this.deps.warehouseConnectionCatalog,
-      verifier: this.deps.executionConnectionBindingVerifier,
-      scope: input.scope,
-      connectionRef: source.connectionRef,
-      targetProfile: source.targetProfile,
-      runtimeCredentialRef: source.credentialRef,
-    });
-    if (!connection.ok) return connection;
     const bundle = await this.deps.bundleBuilder.build({
       scope: input.scope,
       projectRoot: source.projectRoot,
@@ -86,7 +76,38 @@ export class DbtRunExecutionContextPreparer implements IRunExecutionContextPrepa
       },
     };
   }
+
+  private async resolvePlanBinding(
+    input: RunExecutionContextPreparation
+  ): Promise<DbtPlanExecutionBinding> {
+    const target = this.deps.executionTargetResolver.resolve();
+    const plan = { plan: input.plan, targetAdapter: input.targetAdapter };
+    if (target?.provider !== input.targetAdapter) {
+      return resolveDbtPlanExecutionBinding({ ...plan, executionTarget: target });
+    }
+
+    const binding = await resolveDbtExecutionConnectionBinding({
+      catalog: this.deps.warehouseConnectionCatalog,
+      verifier: this.deps.executionConnectionBindingVerifier,
+      scope: input.scope,
+      target,
+    });
+    const source = resolveDbtPlanExecutionBinding({
+      ...plan,
+      executionTarget: binding.kind === 'verified' ? binding.target : target,
+    });
+    return !source.ok || binding.kind === 'verified'
+      ? source
+      : { ok: false, ...CONNECTION_REJECTIONS[binding.kind] };
+  }
 }
+
+const CONNECTION_REJECTIONS = {
+  missing: RUN_REJECTIONS.dbtConnectionNotFound,
+  invalid: RUN_REJECTIONS.dbtConnectionInvalid,
+  profile_mismatch: RUN_REJECTIONS.dbtProfileMismatch,
+  ambiguous: RUN_REJECTIONS.dbtTargetChanged,
+} as const;
 
 const BUNDLE_REJECTIONS = {
   artifact_store_unavailable: RUN_REJECTIONS.bundleStoreUnavailable,
