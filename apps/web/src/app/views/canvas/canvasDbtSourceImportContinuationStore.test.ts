@@ -27,54 +27,64 @@ const DECLARATIONS = [
   },
 ] as const;
 
+const scope = 'principal/tenant/sales/dev';
+const store = useCanvasDbtSourceImportContinuationStore;
+
+function current(
+  binding = AUTHORITY,
+  owner = scope
+): ReturnType<typeof resolveDbtSourceImportContinuation> {
+  return resolveDbtSourceImportContinuation(store.getState().pending, owner, binding);
+}
+
+async function reload(): Promise<void> {
+  const key = CANVAS_DBT_SOURCE_IMPORT_CONTINUATION_STORAGE_KEY;
+  const persisted = window.sessionStorage.getItem(key);
+  expect(persisted).not.toBeNull();
+  store.setState({ pending: null });
+  window.sessionStorage.setItem(key, persisted!);
+  await store.persist.rehydrate();
+}
+
 describe('Canvas dbt source import continuation store', () => {
   beforeEach(() => {
     window.sessionStorage.clear();
-    useCanvasDbtSourceImportContinuationStore.setState({ pending: null });
+    store.setState({ pending: null });
+    store.getState().enqueue(scope, AUTHORITY, DECLARATIONS);
   });
 
-  it('survives a route composition remount and is consumed only by its exact authority', () => {
-    useCanvasDbtSourceImportContinuationStore.getState().enqueue(AUTHORITY, DECLARATIONS);
-    const pending = useCanvasDbtSourceImportContinuationStore.getState().pending;
-
+  it('offers unfinished declarations after a remount or reload, only to the same authority', async () => {
+    await reload();
+    expect(current({ ...AUTHORITY, canvasId: 'other' })).toBeUndefined();
     expect(
-      resolveDbtSourceImportContinuation(pending, {
-        ...AUTHORITY,
-        canvasId: 'another-canvas',
-      })
+      current({ ...AUTHORITY, authority: { kind: 'dbt-project-files', projectRoot: 'another' } })
     ).toBeUndefined();
-    expect(resolveDbtSourceImportContinuation(pending, AUTHORITY)).toEqual({
-      kind: 'dbt-source-binding',
-      sourceTableDeclarations: DECLARATIONS,
+    expect(current(AUTHORITY, 'principal/tenant/sales/prod')).toBeUndefined();
+    expect(current()).toMatchObject({
+      autoOpen: true,
+      initialSelection: { kind: 'dbt-source-binding', sourceTableDeclarations: DECLARATIONS },
     });
-
-    useCanvasDbtSourceImportContinuationStore.getState().consume(AUTHORITY);
-
-    expect(useCanvasDbtSourceImportContinuationStore.getState().pending).toBeNull();
   });
 
-  it('rehydrates an unfinished continuation after a browser reload', async () => {
-    useCanvasDbtSourceImportContinuationStore.getState().enqueue(AUTHORITY, DECLARATIONS);
-    const persisted = window.sessionStorage.getItem(
-      CANVAS_DBT_SOURCE_IMPORT_CONTINUATION_STORAGE_KEY
-    );
-    expect(persisted).not.toBeNull();
+  it('preserves an explicitly dismissed selection for a manual retry on reload', async () => {
+    const before = current()!;
+    store.getState().dismiss(before.initialSelection);
+    await reload();
+    const after = current()!;
+    expect(after.autoOpen).toBe(false);
+    expect(after.initialSelection).toEqual(before.initialSelection);
+    store.getState().consume(after.initialSelection);
+    await reload();
+    expect(store.getState().pending).toBeNull();
+  });
 
-    useCanvasDbtSourceImportContinuationStore.setState({ pending: null });
-    window.sessionStorage.setItem(
-      CANVAS_DBT_SOURCE_IMPORT_CONTINUATION_STORAGE_KEY,
-      persisted ?? ''
-    );
-    await useCanvasDbtSourceImportContinuationStore.persist.rehydrate();
-
-    expect(
-      resolveDbtSourceImportContinuation(
-        useCanvasDbtSourceImportContinuationStore.getState().pending,
-        AUTHORITY
-      )
-    ).toEqual({
-      kind: 'dbt-source-binding',
-      sourceTableDeclarations: DECLARATIONS,
-    });
+  it('rejects late callbacks after the same authority imports a fresh declaration set', () => {
+    const earlier = current()!;
+    store.getState().enqueue(scope, AUTHORITY, DECLARATIONS);
+    store.getState().dismiss(earlier.initialSelection);
+    store.getState().consume(earlier.initialSelection);
+    expect(current()?.autoOpen).toBe(true);
+    store.getState().enqueue(scope, AUTHORITY, []);
+    expect(current()).toBeUndefined();
   });
 });

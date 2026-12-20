@@ -1,18 +1,17 @@
 /** Install reviewed local macros twice and run the actual file revision on PostgreSQL. */
 import { DbtProjectPackagesReceiptSchema } from '@dvt/contracts';
 
-import { APPLICATION_LANGUAGE_STORAGE_KEY } from '../../../src/app/stores/applicationLanguageStore';
 import {
   inspectCommandRun,
   readCommandReceipt,
   submitDbtCommand,
 } from '../../support/dbtFileProjection/commandRun';
+import { openDbtImport, validateAndImport } from '../../support/dbtFileProjection/projectImport';
 import { verifyWarehouse } from '../../support/dbtFileProjection/verifyWarehouse';
 import { replaceLiveWorkspaceFile, seedLiveWorkspaceFiles } from '../../support/dbtProjectLive';
 import {
   hasLiveProtectedRuntimeEnv,
   readLiveWorkspaceFile,
-  visitWithLiveWorkspaceSession,
   waitForLiveWorkspaceFileContent,
 } from '../../support/liveProtectedRuntime';
 
@@ -59,28 +58,6 @@ select order_id
 {% endfor %}
 from {{ ref('stg_orders') }}`,
 };
-
-function openImport(): void {
-  visitWithLiveWorkspaceSession('/canvas', {
-    onBeforeLoad(window) {
-      window.localStorage.setItem(
-        APPLICATION_LANGUAGE_STORAGE_KEY,
-        JSON.stringify({ state: { language: 'en' }, version: 0 })
-      );
-    },
-  });
-  cy.get('#app-loading-screen', { timeout: 60_000 }).should('not.exist');
-  cy.get('[data-slot="shell-project-code-command"]', { timeout: 60_000 })
-    .should('be.visible')
-    .should('not.have.attr', 'aria-disabled', 'true')
-    .click();
-  cy.get('[data-slot="canvas-workspace-import-dbt-project-command"]')
-    .scrollIntoView()
-    .should('be.visible')
-    .click();
-  cy.get('[data-slot="dbt-project-import-root"]').clear().type(root);
-  cy.get('[data-slot="dbt-project-import-canvas-id"]').clear().type(canvas);
-}
 
 function install(expected: 'unapproved' | 'installed' | 'unchanged'): void {
   cy.get('[data-slot="dbt-project-packages-command"]').should('be.enabled').click();
@@ -162,19 +139,12 @@ describe('approved local dbt packages in a file-backed project', () => {
   it('rejects changed bytes, installs, validates and reopens without another implicit install', () => {
     cy.intercept('POST', '**/workspace/dbt/import/packages*').as('packages');
     cy.intercept('GET', '**/events/*/dbt-evidence*').as('stepEvidence');
-    openImport();
+    openDbtImport(root, canvas);
     install('unapproved');
     replaceLiveWorkspaceFile(original, macro);
     install('installed');
     install('unchanged');
-    cy.get('[data-slot="dbt-project-validate-command"]').should('be.enabled').click();
-    cy.get('[data-slot="dbt-project-import-command"]', { timeout: 120_000 })
-      .should('be.enabled')
-      .click();
-    cy.location('search', { timeout: 120_000 })
-      .should('contain', 'authority=dbt-project-files')
-      .and('contain', 'canvasId=' + canvas)
-      .and('contain', 'projectRoot=' + root);
+    validateAndImport(root, canvas);
     build(beforePublication);
     build(checkRows);
     cy.get('@packages.all').should('have.length', 3);

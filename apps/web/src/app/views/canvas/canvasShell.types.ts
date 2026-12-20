@@ -200,8 +200,12 @@ export type CanvasShellProps = Readonly<{
   canvasContextScreenToFlowPosition?: (
     screenPosition: CanvasContextMenuPosition
   ) => CanvasContextMenuPosition;
-  sourceImportInitialSelection?: SourceImportInitialSelection;
-  onSourceImportInitialSelectionConsumed?: () => void;
+  sourceImportContinuation?: Readonly<{
+    initialSelection: SourceImportInitialSelection;
+    autoOpen: boolean;
+    onDismiss: () => void;
+    onComplete: (result: ImportSourcesResult) => void;
+  }>;
   onDbtProjectImported?: (
     result: DbtProjectImportResult,
     sourceTableDeclarations: readonly DbtProjectSourceTableDeclaration[]

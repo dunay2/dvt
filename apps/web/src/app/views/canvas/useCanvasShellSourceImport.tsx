@@ -15,16 +15,14 @@ export function useCanvasShellSourceImport({
   scope,
   runtimeCapabilities,
   canOpenSourceImport,
-  initialSelection,
-  onInitialSelectionConsumed,
+  continuation,
   onComplete,
 }: Readonly<{
   activeCanvasId: CanvasShellProps['panels']['activeCanvasId'];
   scope: CanvasShellProps['panels']['inspectorAuthoring']['workspaceScope'];
   runtimeCapabilities: CanvasShellProps['panels']['runtimeCapabilities'];
   canOpenSourceImport: CanvasShellProps['layout']['canOpenSourceImport'];
-  initialSelection: CanvasShellProps['sourceImportInitialSelection'];
-  onInitialSelectionConsumed: CanvasShellProps['onSourceImportInitialSelectionConsumed'];
+  continuation: CanvasShellProps['sourceImportContinuation'];
   onComplete: CanvasShellProps['graphCommands']['onSourceImportComplete'];
 }>) {
   const options = useMemo(() => getSourceImportOptions(runtimeCapabilities), [runtimeCapabilities]);
@@ -40,6 +38,8 @@ export function useCanvasShellSourceImport({
     activeCanvasId,
   ]);
   const dialog = useCanvasSourceImportDialogState(available, ownerKey);
+  const initialSelection = continuation?.initialSelection;
+  const autoOpen = continuation?.autoOpen;
   const retainedOwner = useRef({ selection: initialSelection, ownerKey });
   if (retainedOwner.current.selection !== initialSelection) {
     retainedOwner.current = { selection: initialSelection, ownerKey };
@@ -49,10 +49,10 @@ export function useCanvasShellSourceImport({
   const openRequest = dialog.openCommand;
 
   useEffect(() => {
-    if (retainedSelection != null) {
+    if (autoOpen && retainedSelection != null) {
       openRequest?.({ intent: 'import-sources', initialSelection: retainedSelection });
     }
-  }, [openRequest, retainedSelection]);
+  }, [autoOpen, openRequest, retainedSelection]);
 
   const open = useMemo<CanvasShellOpenDataRegistryCommand | undefined>(() => {
     if (openRequest == null) return undefined;
@@ -83,6 +83,13 @@ export function useCanvasShellSourceImport({
             ...(position == null ? {} : { placement: { canvasPosition: position } }),
           });
 
+  function continuationFor(
+    request: NonNullable<typeof dialog.request>
+  ): CanvasShellProps['sourceImportContinuation'] {
+    if (request.intent !== 'import-sources' || retainedSelection == null) return;
+    return request.initialSelection === retainedSelection ? continuation : undefined;
+  }
+
   function completeImport(
     request: NonNullable<typeof dialog.request>,
     ...args: Parameters<typeof onComplete>
@@ -91,7 +98,13 @@ export function useCanvasShellSourceImport({
     onComplete(...args);
     const [{ outcome }] = args;
     if (outcome.kind === 'graph-draft') request.onGraphSourcesImported?.(outcome.importedNodeIds);
-    if (request.initialSelection?.kind === 'dbt-source-binding') onInitialSelectionConsumed?.();
+    if (outcome.kind === 'dbt-project-files') continuationFor(request)?.onComplete(args[0]);
+  }
+
+  function dismiss(request: NonNullable<typeof dialog.request>): void {
+    if (!dialog.isCurrent(request)) return;
+    continuationFor(request)?.onDismiss();
+    dialog.close();
   }
 
   function renderTask(restoreContextFocus: () => void): JSX.Element | null {
@@ -102,9 +115,7 @@ export function useCanvasShellSourceImport({
       <CanvasSourceImportDialogHost
         open
         canvasId={activeCanvasId}
-        onClose={() => {
-          if (dialog.isCurrent(request)) dialog.close();
-        }}
+        onClose={() => dismiss(request)}
         onRestoreFocus={isImport ? restoreContextFocus : () => dialog.restoreFocus(request)}
         onComplete={(result, placement) => completeImport(request, result, placement)}
         sourceImportOptions={options}
