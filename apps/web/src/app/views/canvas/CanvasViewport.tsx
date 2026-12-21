@@ -46,6 +46,7 @@ import type {
   CanvasExplorerProjectWorkspace,
 } from './explorer/CanvasExplorer.types';
 import { focusCanvasViewportNode } from './canvasViewportNodeFocus';
+import { InspectorRelationshipHighlight } from '../../components/inspector/InspectorRelationshipHighlight';
 import { InspectorRelationshipFocusContext } from '../../components/inspector/inspectorRelationshipFocusContext';
 import { resolveCanvasViewportStyle } from './canvasViewportStyle';
 import {
@@ -597,7 +598,17 @@ function CanvasViewportWithPresenter({
         onManageConnections={props.canOpenSourceImport ? props.onManageConnections : undefined}
       >
         <InspectorRelationshipFocusContext.Provider value={focusRenderedNode}>
-          {props.wrapInspector?.(surface) ?? surface}
+          <InspectorRelationshipHighlight
+            documentKey={JSON.stringify([props.catalogueScopeKey, props.sourceCatalogueCanvasId])}
+            inspectedId={
+              props.inspectorTarget?.kind === 'canonical-node'
+                ? (props.inspectorTarget.placementId ?? props.inspectorTarget.nodeId)
+                : undefined
+            }
+            edges={props.edges}
+          >
+            {props.wrapInspector?.(surface) ?? surface}
+          </InspectorRelationshipHighlight>
         </InspectorRelationshipFocusContext.Provider>
       </CanvasGraphExplorer>
     </FlowViewDensityContext.Provider>

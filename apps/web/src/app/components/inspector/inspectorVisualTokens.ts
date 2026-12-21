@@ -48,10 +48,7 @@ export const inspectorVisualClasses = {
   contextPanelTabsTrigger:
     'text-slate-200 data-[state=active]:bg-slate-900 data-[state=active]:text-white',
   contextPanelWorkbenchTabs: 'gap-3',
-  // Keep the track size constant so revealing the thumb does not shift the tabs.
-  contextPanelWorkbenchTabScroll:
-    'min-w-0 flex-1 flex-nowrap overflow-x-auto [scrollbar-width:thin] [scrollbar-color:var(--text-muted)_transparent] ' +
-    '[@media(hover:hover)_and_(pointer:fine)_and_(forced-colors:none)]:[&:not(:hover,:has(:focus-visible))]:[scrollbar-color:transparent_transparent]',
+  contextPanelWorkbenchTabList: 'min-w-0 flex-1 flex-wrap gap-x-2 gap-y-1',
   contextPanelFlatTabsList:
     'flex h-auto min-h-10 w-full flex-wrap justify-start gap-x-3 gap-y-1 overflow-visible rounded-none border-0 border-b border-slate-700 bg-transparent p-0 pb-1',
   contextPanelFlatTabTrigger: `${inspectorControlTypography} h-10 flex-none rounded-none border-0 border-b-2 border-transparent bg-transparent px-0 font-medium text-slate-400 shadow-none hover:bg-transparent hover:text-slate-50 data-[state=active]:border-[color:var(--focus-ring)] data-[state=active]:bg-transparent data-[state=active]:text-slate-50 data-[state=active]:shadow-none`,
