@@ -123,6 +123,13 @@ describe('DVT Substrait standard-first capability admission', () => {
     ...DVT_SUBSTRAIT_CAPABILITY_CATALOG_V1,
     entries: DVT_SUBSTRAIT_CAPABILITY_CATALOG_V1.entries.flatMap((entry) => {
       const historicalOmissions = [
+        entry.entryId === 'dvt/postgres-numeric/v1/scalar-function/round_scaled_ratio',
+        entry.entryId ===
+          buildDvtSubstraitStandardCapabilityId('scalar-function', {
+            sourceKind: 'simple-extension',
+            urn: 'extension:io.substrait:functions_comparison',
+            name: 'nullif',
+          }),
         entry.entryId === 'dvt/postgres-numeric/v1/window-function/round_avg',
         entry.entryId ===
           buildDvtSubstraitStandardCapabilityId('relation', {

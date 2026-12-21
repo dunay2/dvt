@@ -47,6 +47,7 @@ Evidence documents that justify or validate relevant changes.
 - [Explicit Model SQL authoring](ED-20261117-model-sql-authoring.md)
 - [Explicit project workspace selection and environment creation](ED-20261205-project-workspace-context.md)
 - [GH-2173 bounded lazy source catalog evidence](ED-20260907-gh-2173-lazy-source-catalog.md)
+- [Guarded PostgreSQL shares with exact decimal factors](ED-20261221-postgres-rounded-share.md)
 - [Inspect compiled dbt model SQL from a saved Code preview](ED-20261220-dbt-model-preview-sql.md)
 - [Install approved local dbt packages before import](ED-20261220-dbt-approved-packages.md)
 - [Internally composed LOCAL capture and exact generation reads](ED-20261018-local-capture-integration.md)

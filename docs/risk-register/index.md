@@ -40,6 +40,7 @@ Open technical and delivery risks that still need mitigation or explicit accepta
 - [Pending work and confirmed data](raven-qa04-20261214.md)
 - [Per-Plan Admission Changes Temporal Command Ordering](temporal-plan-concurrency-20261015.md)
 - [PostgreSQL type modifiers and preview values](postgres-model-type-fidelity-20261207.md)
+- [Precision and peer groups in percentage calculations](postgres-rounded-share-20261221.md)
 - [Precision and version compatibility for moving averages](postgres-rounded-window-20261221.md)
 - [Project edits can target an unauthorized or superseded scope](project-administration-20261129.md)
 - [Readable SQL inspection](readable-model-sql-20261116.md)

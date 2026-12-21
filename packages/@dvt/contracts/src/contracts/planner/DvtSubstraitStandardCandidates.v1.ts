@@ -12,6 +12,7 @@ import {
   buildDvtSubstraitStandardCapabilityId,
   type DvtSubstraitCapabilityCategory,
 } from './DvtSubstraitCapabilityIdentity.v1.js';
+import { DVT_SUBSTRAIT_SPEC_TAG } from './DvtSubstraitProfile.v1.js';
 
 const STUDY = 'dvt:#2640';
 const ALGEBRA = [STUDY, 'substrait:v0.101.0:proto/substrait/algebra.proto'];
@@ -41,7 +42,8 @@ function coreCandidate(
 function extensionCandidate(
   category: 'scalar-function' | 'aggregate-function' | 'window-function',
   family: string,
-  name: string
+  name: string,
+  evidenceRefs = extensionEvidence(family)
 ): DvtSubstraitStandardCapabilityV1 {
   const urn = `extension:io.substrait:${family}`;
   const identity = { sourceKind: 'simple-extension' as const, urn, name };
@@ -51,7 +53,7 @@ function extensionCandidate(
     category,
     identity,
     profileStatus: 'candidate-standard',
-    evidenceRefs: extensionEvidence(family),
+    evidenceRefs,
   });
 }
 
@@ -123,6 +125,10 @@ export const DVT_SUBSTRAIT_STANDARD_CANDIDATES_V1: readonly DvtSubstraitStandard
   ...['add', 'subtract', 'multiply', 'divide'].map((name) =>
     extensionCandidate('scalar-function', 'functions_arithmetic', name)
   ),
+  extensionCandidate('scalar-function', 'functions_comparison', 'nullif', [
+    'dvt:#4156',
+    `substrait:${DVT_SUBSTRAIT_SPEC_TAG}:extensions/functions_comparison.yaml`,
+  ]),
   ...['coalesce', 'equal', 'not_equal', 'gt', 'gte', 'lt', 'lte', 'is_null', 'is_not_null'].map(
     (name) => extensionCandidate('scalar-function', 'functions_comparison', name)
   ),

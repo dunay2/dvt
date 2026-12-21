@@ -16,6 +16,7 @@ import {
   ensureSourceFunction,
 } from './functionBindings.js';
 import { resolveSourceOrdinal, sourceFieldExpression } from './references.js';
+import { bindRoundedShare } from './roundedRatio.js';
 import { readLiteral } from './scalarLiteral.js';
 import { resolveWindow, type WindowScope, type WindowBinding } from './windowBindings.js';
 import { movingWindowExpression } from './windowInvocation.js';
@@ -72,5 +73,8 @@ export function bindRoundedTarget(
   const scale = readLiteral(sqlObject(args[1]));
   if (scale.case !== 'i32')
     return sourceError('unsupported_sql', 'ROUND requires a constant integer scale.', call);
-  return bindAverage(scope, windows, sqlObject(args[0]), scale.value);
+  const operand = sqlObject(args[0]);
+  return operand['A_Expr'] == null
+    ? bindAverage(scope, windows, operand, scale.value)
+    : bindRoundedShare(scope, windows, operand, scale.value);
 }

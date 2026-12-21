@@ -3,6 +3,8 @@ import type { ModelSqlSourceContext } from '@dvt/postgres-projection';
 import { resolvePostgresFieldType } from '@dvt/postgres-projection';
 import type { Client } from 'pg';
 
+import { modelSqlAnalyticsCases } from './modelSqlSource.analytics.js';
+
 export async function createModelSqlSourceFixtures(client: Client): Promise<ModelSqlSourceContext> {
   await client.query(`
     CREATE SCHEMA physical;
@@ -104,6 +106,15 @@ export const modelSqlSourceDatasets = [
       [6, '2025-06-01', '0'],
       [6, '2025-06-02', '0'],
       [6, '2025-06-03', '-1'],
+      [7, '2025-07-01', '10049999'],
+      [7, '2025-07-02', '10050000'],
+      [7, '2025-07-03', '10050001'],
+      [7, '2025-07-04', '-10049999'],
+      [7, '2025-07-05', '-10050000'],
+      [7, '2025-07-06', '-10050001'],
+      [7, '2025-07-07', '1000000000'],
+      [8, '2025-08-01', '10'],
+      [8, '2025-08-02', '-10'],
     ],
     prices: [
       ['99999999.99', '99999999.99'],
@@ -133,25 +144,7 @@ export async function seedModelSqlSourceFixtures(
 }
 
 export const modelSqlSourceCases = [
-  {
-    sql: `SELECT customer_id, net_cents,
-       ROUND(AVG(net_cents) OVER ultimas, 2) AS media_cent,
-       COUNT(*) OVER ultimas AS n_marco
-       FROM revenue
-       WINDOW ultimas AS (ORDER BY customer_id, day_key ROWS BETWEEN 2 PRECEDING AND CURRENT ROW)
-       ORDER BY customer_id, n_marco LIMIT 5`,
-    ordered: true,
-  },
-  {
-    sql: `SELECT customer_id,
-      ROUND(AVG(net_cents) OVER (PARTITION BY customer_id ORDER BY day_key
-       ROWS UNBOUNDED PRECEDING), 19) AS cumulative,
-      ROUND(AVG(net_cents) OVER (ORDER BY customer_id, day_key
-       ROWS BETWEEN CURRENT ROW AND CURRENT ROW), 0) AS rounded
-       FROM revenue ORDER BY customer_id, cumulative, rounded`,
-    ordered: true,
-  },
-
+  ...modelSqlAnalyticsCases,
   {
     sql: `SELECT c.country, GROUPING(c.country) AS es_total, SUM(o.order_id) AS neto_cent
       FROM orders AS o JOIN client AS c ON c.client_id = o.client_id

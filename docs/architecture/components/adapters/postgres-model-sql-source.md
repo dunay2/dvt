@@ -327,6 +327,45 @@ before emitting SQL. Reject foreign signatures, modifiers, other input types,
 bare averages and unsupported frames. This does not admit unconstrained
 numeric fields or add a new operation to the editor palette.
 
+#### PostgreSQL category shares
+
+[Design and precision proof](https://github.com/dunay2/dvt/issues/4156#issuecomment-7908081710)
+for the existing conversion, SQL projection and preview rails. A category
+subtotal is a scale-zero decimal. A share must retain the user's zero guard
+and PostgreSQL's native intermediate precision.
+
+```text
+Before   SUM over an unordered partition / NULLIF → unsupported target
+After    typed subtotal → SUM OVER (...) → standard NULLIF(total, 0)
+                   └─────────────────────→ ROUND(factor × subtotal / divisor, S)
+                                          → editable SQL → same typed projection
+```
+
+SUM and COUNT(*) over an unordered partition span all rows. Use explicit
+unbounded ROWS in both directions. An ordered default uses the peer-aware
+RANGE through the current row. Reusing the cumulative ROWS frame for that
+case would split ties. Keep rejecting frame exclusions, distance-based RANGE
+and GROUPS. [Frame decision](https://github.com/dunay2/dvt/issues/4155#issuecomment-7908088192).
+
+The standard comparison function `nullif:any1_any1` returns the nullable
+first type. Promote the zero to the first operand's type only when exact.
+For a share, require an explicit NULLIF with integer zero over the decimal
+window SUM. A fixed-scale decimal literal (at most 38 digits) stores its
+unscaled signed integer as 16 little-endian bytes. Preserve fractional
+trailing zeros. No floating-point conversion takes place.
+
+For `ROUND(factor * subtotal / NULLIF(total, 0), S)`, the pinned standard
+decimal divide can round to six places before ROUND. A share of 1.0049999
+would become 1.01 rather than 1.00. The existing PostgreSQL numeric extension
+adds `round_scaled_ratio:dec_dec_dec_dec` with three value arguments and a
+required `decimal<38,S>` type argument. Validate the literal, both
+scale-zero decimal operands, their invocation identities and the nullable
+result before lowering. S is a literal integer from 0 to 38. Keep the
+product and quotient in PostgreSQL numeric until ROUND and reject precision
+overflow at the result boundary. The scalar is private to the SQL compiler.
+Its three value arguments supply lineage. Unsupported formulas retain their
+SQL diagnostic. The same authorization and project scope apply on reopen.
+
 #### Common table expressions
 
 A nonrecursive CTE resolves in its declaration scope. A single use compiles

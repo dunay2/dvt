@@ -5,6 +5,7 @@ import type { PostgresAstNode } from '../postgresAst.js';
 
 import { bindCoalesce } from './coalesceTarget.js';
 import { sqlObject } from './context.js';
+import { bindNullIf } from './nullIfTarget.js';
 import { operand, type PredicateContext } from './predicateOperands.js';
 import { bindPrefixTarget } from './prefixTarget.js';
 import { bindArithmetic } from './sourceArithmetic.js';
@@ -19,7 +20,11 @@ export function bindCalculatedTarget(
     return { name: 'coalesce', expression: bindCoalesce(context, sqlObject(node['CoalesceExpr'])) };
   if (node['FuncCall'] != null) return bindPrefixTarget(context, sqlObject(node['FuncCall']));
   if (node['A_Const'] != null) return { name: '?column?', expression: operand(context, node) };
-  if (node['A_Expr'] != null)
+  if (node['A_Expr'] != null) {
+    const comparison = sqlObject(node['A_Expr']);
+    if (comparison['kind'] === 'AEXPR_NULLIF')
+      return { name: 'nullif', expression: bindNullIf(context, comparison) };
     return { name: '?column?', expression: bindArithmetic(context, node) };
+  }
   return null;
 }

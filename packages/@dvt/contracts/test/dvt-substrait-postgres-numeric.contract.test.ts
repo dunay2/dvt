@@ -57,6 +57,64 @@ function average(): Extract<
 }
 
 describe('PostgreSQL numeric extensions', () => {
+  it('admits only the pinned NULLIF and the separate scaled ratio with an explicit scale', () => {
+    const nullif = catalog.entries.find(
+      (e) =>
+        e.kind === 'standard' &&
+        e.identity.sourceKind === 'simple-extension' &&
+        e.identity.name === 'nullif'
+    );
+    expect(nullif).toMatchObject({
+      category: 'scalar-function',
+      profileStatus: 'supported-profile',
+      identity: { urn: 'extension:io.substrait:functions_comparison' },
+      invocation: {
+        signature: 'nullif:any1_any1',
+        argumentTypes: ['any1', 'any1'],
+        outputType: 'any1',
+        minimumArgumentCount: 2,
+        maximumArgumentCount: 2,
+        options: [],
+      },
+      admission: { visualExposure: { status: 'not-exposed' } },
+    });
+    const ratio = catalog.entries.find(
+      (e) => e.kind === 'dvt-extension' && e.identity.name === 'round_scaled_ratio'
+    );
+    expect(ratio).toMatchObject({
+      category: 'scalar-function',
+      profileStatus: 'supported-profile',
+      identity: { urn: 'extension:io.github.dunay2.dvt:postgres_numeric_v1' },
+      invocation: {
+        signature: 'round_scaled_ratio:dec_dec_dec_dec',
+        argumentTypes: ['dec', 'dec', 'dec', 'dec'],
+        minimumArgumentCount: 4,
+        maximumArgumentCount: 4,
+        outputType: 'dec',
+        options: [],
+      },
+      admission: {
+        boundedVersion: '1.0.0',
+        productUseCaseRef: 'dvt:#4156',
+        targetConformance: { targetId: 'postgres', status: 'provider-accepted' },
+        visualExposure: { status: 'not-exposed' },
+      },
+    });
+    const window = average();
+    for (const mismatched of [
+      { admission: window.admission },
+      { invocation: window.invocation },
+      { category: window.category },
+      { identity: window.identity },
+    ]) {
+      expect(
+        DvtSubstraitCapabilityCatalogV1Schema.safeParse({
+          ...catalog,
+          entries: [{ ...ratio, ...mismatched }],
+        }).success
+      ).toBe(false);
+    }
+  });
   it('binds only the bounded average to its exact profile and target', () => {
     expect(average()).toMatchObject({
       category: 'window-function',
