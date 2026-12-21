@@ -203,6 +203,36 @@ function assertComparedPlans(original: TransformSqlProjectionResponse, body: unk
   expect(receipt.observation.readable?.operators.length).to.be.greaterThan(2);
 }
 
+function dialogBounds(element: HTMLElement): number[] {
+  return [element.offsetLeft, element.offsetTop, element.offsetWidth, element.offsetHeight];
+}
+
+function openPlanComparison(): void {
+  let release!: () => void;
+  const ready = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  cy.intercept('POST', '**/transforms/*/sql/plans?*', () => ready).as('observe');
+  cy.get('[data-slot="canvas-sql-compare"]')
+    .should('be.visible')
+    .and('contain.text', 'Comparar planes')
+    .click();
+  const panel = '[data-slot="canvas-sql-plans"]';
+  cy.get(panel)
+    .should('be.visible')
+    .then(([dialog]) => {
+      const pending = dialogBounds(dialog!);
+      release();
+      cy.get(panel).find('table').should('have.length', 2);
+      cy.get(panel).should(([loaded]) => {
+        expect(loaded).to.equal(dialog);
+        expect(dialogBounds(loaded!), 'Plan arrival keeps the dialog in place').to.deep.equal(
+          pending
+        );
+      });
+    });
+}
+
 function previewJoin(): Cypress.Chainable<string> {
   cy.intercept('POST', '**/plans/preview', (request) => {
     expect(request.body).not.to.have.property('graphSource');
@@ -302,7 +332,6 @@ describe('N-input DVT Run live', () => {
     cy.intercept('POST', '**/runs/start').as('unexpectedStart');
     cy.intercept('GET', '**/transforms/*/sql?*').as('sqlProjection');
     cy.intercept('GET', '**/transforms/*/sql/plans?*').as('history');
-    cy.intercept('POST', '**/transforms/*/sql/plans?*').as('observe');
     let firstRequest: string;
     openWorkbenchProperties(joinModelId);
     cy.get('[data-slot="canvas-node-workbench-tab-code"]').click();
@@ -311,10 +340,7 @@ describe('N-input DVT Run live', () => {
       const original = TransformSqlProjectionResponseSchema.parse(response?.body);
       expect(original.presentation?.status).to.equal('rewritten');
       expect(original.presentation).not.to.have.property('comparison');
-      cy.get('[data-slot="canvas-sql-compare"]')
-        .should('be.visible')
-        .and('contain.text', 'Comparar planes')
-        .click();
+      openPlanComparison();
       cy.wait('@history').then(({ response: previous }) =>
         expect(previous?.body).to.deep.equal([])
       );
@@ -328,9 +354,7 @@ describe('N-input DVT Run live', () => {
     cy.get('[data-slot="canvas-sql-plans"]')
       .should('be.visible')
       .and('contain.text', 'Coste total')
-      .and('contain.text', 'Filas estimadas')
-      .find('table')
-      .should('have.length', 2);
+      .and('contain.text', 'Filas estimadas');
     cy.screenshot('postgres-join-plan-comparison');
     cy.press(Cypress.Keyboard.Keys.ESC);
     cy.get('[data-slot="canvas-sql-plans"]').should('not.exist');
