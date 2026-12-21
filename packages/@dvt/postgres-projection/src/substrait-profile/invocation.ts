@@ -33,6 +33,13 @@ export function inspectValueInvocation(
     fn.arguments.some(({ argType }) => argType.case !== 'value')
   )
     return unsupportedProfile('unsupported-function-arguments');
+  return inspectInvocationMode(fn, expectedInvocation);
+}
+
+export function inspectInvocationMode(
+  fn: ProfileFunction,
+  expectedInvocation = AggregateFunction_AggregationInvocation.ALL
+): ProfileCheck {
   if (fn.options.length !== 0) return unsupportedProfile('unsupported-function-options');
   if (fn.phase !== AggregationPhase.INITIAL_TO_RESULT)
     return unsupportedProfile('unsupported-aggregation-phase');

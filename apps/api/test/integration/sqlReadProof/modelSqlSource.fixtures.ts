@@ -99,6 +99,11 @@ export const modelSqlSourceDatasets = [
       [2, '2025-02-13', null],
       [3, '2025-03-01', '-9223372036854775808'],
       [4, '2025-04-04', '0'],
+      [5, '2025-05-01', '9223372036854775807'],
+      [5, '2025-05-02', '9223372036854775806'],
+      [6, '2025-06-01', '0'],
+      [6, '2025-06-02', '0'],
+      [6, '2025-06-03', '-1'],
     ],
     prices: [
       ['99999999.99', '99999999.99'],
@@ -128,6 +133,25 @@ export async function seedModelSqlSourceFixtures(
 }
 
 export const modelSqlSourceCases = [
+  {
+    sql: `SELECT customer_id, net_cents,
+       ROUND(AVG(net_cents) OVER ultimas, 2) AS media_cent,
+       COUNT(*) OVER ultimas AS n_marco
+       FROM revenue
+       WINDOW ultimas AS (ORDER BY customer_id, day_key ROWS BETWEEN 2 PRECEDING AND CURRENT ROW)
+       ORDER BY customer_id, n_marco LIMIT 5`,
+    ordered: true,
+  },
+  {
+    sql: `SELECT customer_id,
+      ROUND(AVG(net_cents) OVER (PARTITION BY customer_id ORDER BY day_key
+       ROWS UNBOUNDED PRECEDING), 19) AS cumulative,
+      ROUND(AVG(net_cents) OVER (ORDER BY customer_id, day_key
+       ROWS BETWEEN CURRENT ROW AND CURRENT ROW), 0) AS rounded
+       FROM revenue ORDER BY customer_id, cumulative, rounded`,
+    ordered: true,
+  },
+
   {
     sql: `SELECT c.country, GROUPING(c.country) AS es_total, SUM(o.order_id) AS neto_cent
       FROM orders AS o JOIN client AS c ON c.client_id = o.client_id

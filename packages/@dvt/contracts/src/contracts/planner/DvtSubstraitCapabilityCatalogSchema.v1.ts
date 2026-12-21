@@ -7,6 +7,9 @@
 import { z } from 'zod';
 
 import {
+  DvtSubstraitExtensionProposalV1Schema,
+  DvtSubstraitTargetConformanceV1Schema,
+  DvtSubstraitVisualExposureV1Schema,
   DvtSubstraitStandardAdmissionEvidenceV1Schema,
   type DvtSubstraitStandardAdmissionEvidenceV1,
 } from './DvtSubstraitCapabilityAdmission.v1.js';
@@ -18,6 +21,8 @@ import {
   buildDvtSubstraitProductNeedCapabilityId,
   buildDvtSubstraitStandardCapabilityId,
 } from './DvtSubstraitCapabilityIdentity.v1.js';
+import { DvtSubstraitFunctionInvocationV1Schema } from './DvtSubstraitFunctionInvocation.v1.js';
+import { DVT_SUBSTRAIT_ROUNDED_AVERAGE_V1 } from './DvtSubstraitPostgresNumeric.v1.js';
 import { DvtSubstraitProfileRefV1Schema } from './DvtSubstraitProfile.v1.js';
 const NonBlankStringSchema = z
   .string()
@@ -31,68 +36,7 @@ const compareStrings = (left: string, right: string): number =>
 export const DVT_SUBSTRAIT_CAPABILITY_CATALOG_SCHEMA_VERSION =
   'dvt-substrait-capability-catalog.v1' as const;
 
-export const DvtSubstraitFunctionInvocationOptionV1Schema = z
-  .object({
-    name: NonBlankStringSchema,
-    preference: z.array(NonBlankStringSchema).min(1),
-  })
-  .strict()
-  .superRefine((option, context) => {
-    if (new Set(option.preference).size !== option.preference.length) {
-      context.addIssue({
-        code: 'custom',
-        message: `Invocation option ${option.name} contains duplicate preferences.`,
-        path: ['preference'],
-      });
-    }
-  });
-
-export const DvtSubstraitFunctionInvocationV1Schema = z
-  .object({
-    signature: NonBlankStringSchema,
-    argumentTypes: z.array(NonBlankStringSchema),
-    minimumArgumentCount: z.number().int().nonnegative(),
-    maximumArgumentCount: z.number().int().nonnegative().optional(),
-    outputType: NonBlankStringSchema,
-    options: z.array(DvtSubstraitFunctionInvocationOptionV1Schema),
-  })
-  .strict()
-  .superRefine((invocation, context) => {
-    const separator = invocation.signature.indexOf(':');
-    const signatureArguments = separator < 0 ? null : invocation.signature.slice(separator + 1);
-    if (signatureArguments !== invocation.argumentTypes.join('_')) {
-      context.addIssue({
-        code: 'custom',
-        message: 'Invocation signature arguments must match argumentTypes in order.',
-        path: ['signature'],
-      });
-    }
-    if (invocation.minimumArgumentCount < invocation.argumentTypes.length) {
-      context.addIssue({
-        code: 'custom',
-        message: 'Invocation minimumArgumentCount cannot be smaller than its signature arity.',
-        path: ['minimumArgumentCount'],
-      });
-    }
-    if (
-      invocation.maximumArgumentCount !== undefined &&
-      invocation.maximumArgumentCount < invocation.minimumArgumentCount
-    ) {
-      context.addIssue({
-        code: 'custom',
-        message: 'Invocation maximumArgumentCount cannot be smaller than its minimum.',
-        path: ['maximumArgumentCount'],
-      });
-    }
-    const optionNames = invocation.options.map((option) => option.name);
-    if (new Set(optionNames).size !== optionNames.length) {
-      context.addIssue({
-        code: 'custom',
-        message: 'Invocation option names must be unique.',
-        path: ['options'],
-      });
-    }
-  });
+export * from './DvtSubstraitFunctionInvocation.v1.js';
 
 export const DvtSubstraitStandardCapabilityV1Schema = z
   .object({
@@ -276,7 +220,44 @@ export const DvtSubstraitProductNeedCapabilityV1Schema = z
       });
     }
   });
+/** DVT-owned functions require a reviewed gap and a versioned, exact provider binding. */
+const average = DVT_SUBSTRAIT_ROUNDED_AVERAGE_V1;
+export const DvtSubstraitBoundedExtensionV1Schema = z.strictObject({
+  kind: z.literal(average.kind),
+  entryId: z.literal(average.entryId),
+  category: z.literal(average.category),
+  profileStatus: z.literal(average.profileStatus),
+  identity: z.strictObject({
+    sourceKind: z.literal(average.identity.sourceKind),
+    urn: z.literal(average.identity.urn),
+    name: z.literal(average.identity.name),
+  }),
+  invocation: DvtSubstraitFunctionInvocationV1Schema.refine(
+    (call) =>
+      call.signature === average.invocation.signature &&
+      call.argumentTypes.length === 2 &&
+      call.minimumArgumentCount === average.invocation.minimumArgumentCount &&
+      call.maximumArgumentCount === average.invocation.maximumArgumentCount &&
+      call.outputType === average.invocation.outputType &&
+      call.options.length === 0
+  ),
+  admission: DvtSubstraitExtensionProposalV1Schema.extend({
+    extensionId: z.literal(average.admission.extensionId),
+    boundedVersion: z.literal(average.admission.boundedVersion),
+    reviewedStandardEntryIds: z.tuple([]),
+    productUseCaseRef: z.literal(average.admission.productUseCaseRef),
+    upstreamGapRef: z.literal(average.admission.upstreamGapRef),
+    targetConformance: DvtSubstraitTargetConformanceV1Schema.extend({
+      targetId: z.literal(average.admission.targetConformance.targetId),
+      status: z.literal(average.admission.targetConformance.status),
+    }),
+    visualExposure: DvtSubstraitVisualExposureV1Schema.refine((v) => v.status === 'not-exposed'),
+  }),
+  evidenceRefs: EvidenceRefsSchema,
+});
+
 export const DvtSubstraitCapabilityEntryV1Schema = z.discriminatedUnion('kind', [
+  DvtSubstraitBoundedExtensionV1Schema,
   DvtSubstraitStandardCapabilityV1Schema,
   DvtSubstraitProductNeedCapabilityV1Schema,
 ]);
@@ -304,12 +285,7 @@ export const DvtSubstraitCapabilityCatalogV1Schema = z
 export type DvtSubstraitStandardCapabilityV1 = z.infer<
   typeof DvtSubstraitStandardCapabilityV1Schema
 >;
-export type DvtSubstraitFunctionInvocationOptionV1 = z.infer<
-  typeof DvtSubstraitFunctionInvocationOptionV1Schema
->;
-export type DvtSubstraitFunctionInvocationV1 = z.infer<
-  typeof DvtSubstraitFunctionInvocationV1Schema
->;
+
 export type DvtSubstraitProductNeedCapabilityV1 = z.infer<
   typeof DvtSubstraitProductNeedCapabilityV1Schema
 >;
@@ -347,13 +323,12 @@ export function canonicalizeDvtSubstraitCapabilityCatalogV1(
   return {
     ...parsed,
     entries: parsed.entries
-      .map((entry) => ({
-        ...entry,
-        evidenceRefs: [...entry.evidenceRefs].sort(compareStrings),
-        ...(entry.kind === 'standard' && entry.admission
-          ? { admission: canonicalAdmission(entry.admission) }
-          : {}),
-      }))
+      .map((entry) => {
+        const evidenceRefs = [...entry.evidenceRefs].sort(compareStrings);
+        if (entry.kind === 'standard' && entry.admission)
+          return { ...entry, evidenceRefs, admission: canonicalAdmission(entry.admission) };
+        return { ...entry, evidenceRefs };
+      })
       .sort((left, right) => compareStrings(left.entryId, right.entryId)),
   };
 }
