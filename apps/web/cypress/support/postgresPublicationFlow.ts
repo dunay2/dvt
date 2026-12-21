@@ -5,6 +5,7 @@ import {
   WarehouseConnectionSchema,
   WorkspaceGraphAuthoringDraftSchema,
   type DvtPostgresPublicationEvidence,
+  type SourceDataSampleResponse,
   type WorkspaceGraphDraftScope,
 } from '@dvt/contracts';
 
@@ -28,9 +29,19 @@ import {
   connectWorkbenchProducer,
   dragWorkbenchSource,
   openWorkbenchModel,
+  openWorkbenchProperties,
 } from './relationalWorkbench/navigation';
 import { workbenchOperation } from './relationalWorkbench/operationMenu';
 import { submitPublicationRun } from './startRunReceiptReplay';
+
+export type PublicationWorkspace = Readonly<{
+  scope: WorkspaceGraphDraftScope;
+  modelId: string;
+  connectionId: string;
+}>;
+type SourcePair = readonly [string, string];
+type PublicationRequest = Pick<PublicationWorkspace, 'modelId' | 'scope'> &
+  Readonly<{ loseReceipt?: boolean; rowsWritten: number }>;
 
 const publicationColumns = [
   'customer_id',
@@ -55,7 +66,7 @@ export function writePublicationFormula(formula: string): void {
   cy.get(derivedForm).should('not.exist');
 }
 
-export function createPublicationSources(): Cypress.Chainable<string> {
+function createPublicationSources(tables: SourcePair): Cypress.Chainable<string> {
   openCanvasContextMenuAt(350, 250);
   clickCanvasContextMenuAction('open-add-node-catalog');
   clickCanvasAddCatalogAction('open-source-import', 'dvt:source');
@@ -72,7 +83,7 @@ export function createPublicationSources(): Cypress.Chainable<string> {
   cy.contains('[role="dialog"] button', 'Test connection').click();
   cy.contains('[role="dialog"]', 'Connection passed', { timeout: 30_000 }).should('be.visible');
   cy.contains('[role="tab"]', 'Browse').click();
-  for (const table of ['customers', 'orders']) {
+  for (const table of tables) {
     const objectId = `relation/${livePostgresDatabaseName()}/pcv1/${table}`;
     cy.get('[data-slot="source-import-object-search"]').clear().type(table);
     cy.get(`[data-source-import-object="${objectId}"]`, { timeout: 20_000 })
@@ -93,7 +104,7 @@ export function createPublicationSources(): Cypress.Chainable<string> {
     .then(({ response }) => WarehouseConnectionSchema.parse(response?.body).id);
 }
 
-export function composePublicationModel(modelId: string): void {
+function composePublicationModel(modelId: string): void {
   openWorkbenchModel(modelId);
   dragWorkbenchSource('customers');
   cy.contains('[data-operator="read"]', 'customers').closest('li').as('customerProducer');
@@ -116,11 +127,52 @@ export function composePublicationModel(modelId: string): void {
   cy.get('[data-slot="canvas-model-tab-close"]').click();
 }
 
-export function runPublicationModel(
-  modelId: string,
-  scope: WorkspaceGraphDraftScope,
-  loseReceipt = false
-): Cypress.Chainable<{ runId: string; evidence: DvtPostgresPublicationEvidence }> {
+export function liveTargetSchema(): string {
+  const schema: unknown = Cypress.env('postgresTargetSchema');
+  if (typeof schema !== 'string' || !schema.trim())
+    throw new Error('Cypress env postgresTargetSchema is required for publication proof.');
+  return schema.trim();
+}
+
+export function configurePublicationTable(
+  { scope, modelId, connectionId }: PublicationWorkspace,
+  { schema: targetSchema, relation }: Readonly<{ schema: string; relation: string }>
+): void {
+  openWorkbenchProperties(modelId);
+  cy.get('select[name="dvt-transform-materialization"]').select('table');
+  cy.get('select[name="dvt-transform-result-connection"]').select(connectionId);
+  cy.get('input[name="dvt-transform-result-schema"]').clear().type(targetSchema);
+  cy.get('input[name="dvt-transform-result-relation"]').clear().type(relation);
+  cy.contains('[data-slot="canvas-node-workbench-panel"] button', /^Apply$/).click();
+  cy.get('[data-slot="canvas-node-workbench-close"]').click();
+  openWorkbenchModel(modelId);
+  assertModelDraftIsDurable();
+  readLiveGraphDraft(scope).then(({ status, body }) => {
+    expect(status).to.equal(200);
+    const draft = WorkspaceGraphAuthoringDraftSchema.parse(
+      (body as { record: { draft: unknown } }).record.draft
+    );
+    expect(draft.nodes.find((node) => node.id === modelId)?.metadata?.config).to.deep.include({
+      materialized: 'table',
+      resultTarget: {
+        schemaVersion: 'dvt-transform-result-target.v1',
+        connectionRef: { schemaVersion: 'connection-ref.v1', connectionId, provider: 'postgres' },
+        schema: targetSchema,
+        relation,
+      },
+    });
+  });
+}
+
+export function runPublicationModel({
+  modelId,
+  scope,
+  rowsWritten,
+  loseReceipt = false,
+}: PublicationRequest): Cypress.Chainable<{
+  runId: string;
+  evidence: DvtPostgresPublicationEvidence;
+}> {
   let planSha = '';
   cy.intercept('POST', '**/plans/preview').as('publicationPreview');
   selectCanvasClosure([modelId]);
@@ -155,7 +207,7 @@ export function runPublicationModel(
           const evidence = DvtPostgresPublicationEvidenceSchema.parse(body.publication);
           expect(evidence.plan.sha256).to.equal(planSha);
           expect(evidence.environmentId).to.equal(scope.environmentId);
-          expect(evidence.rowsWritten).to.equal(3);
+          expect(evidence.rowsWritten).to.equal(rowsWritten);
           return { runId, evidence };
         });
     });
@@ -187,18 +239,19 @@ export function waitForPublicationConfig(
 
 export function loadPublicationRows(
   token: string,
-  rows: readonly (readonly (string | null)[])[]
-): void {
+  rows: readonly (readonly (string | null)[])[],
+  expectedColumns: readonly string[] = publicationColumns
+): Cypress.Chainable<SourceDataSampleResponse> {
+  let sample: SourceDataSampleResponse;
   cy.get('[data-slot="run-result-tab"]').click();
   cy.get('[data-slot="run-publication-sample-load"]').should('be.enabled').click();
   cy.wait('@publicationSample', { timeout: 30_000 }).then(({ request, response }) => {
     expect(new URL(request.url).searchParams.get('expectedPublicationToken')).to.equal(token);
     expect(response?.statusCode).to.equal(200);
-    const sample = SourceDataSampleResponseSchema.parse(response!.body);
-    expect(sample.columns.map((column) => column.name)).to.deep.equal(publicationColumns);
-    expect(
-      sample.rows.map((row) => row.values).sort((a, b) => Number(a[3]) - Number(b[3]))
-    ).to.deep.equal(rows);
+    sample = SourceDataSampleResponseSchema.parse(response!.body);
+    expect(sample.truncated).to.equal(false);
+    expect(sample.columns.map((column) => column.name)).to.deep.equal(expectedColumns);
+    expect(sample.rows.map((row) => row.values)).to.have.deep.members(rows);
   });
   cy.get('[data-slot="run-publication-sample"] table')
     .should('be.visible')
@@ -209,13 +262,23 @@ export function loadPublicationRows(
           cell.getAttribute('data-null') === 'true' ? null : cell.textContent
         )
       );
-      expect(rendered.sort((a, b) => Number(a[3]) - Number(b[3]))).to.deep.equal(rows);
+      expect(rendered).to.have.deep.members(rows);
     });
+  return cy.then(() => sample);
 }
 
-export function createPublicationWorkspace(
-  label: string
-): Cypress.Chainable<{ scope: WorkspaceGraphDraftScope; modelId: string; connectionId: string }> {
+export function createPublicationWorkspace(label: string): Cypress.Chainable<PublicationWorkspace> {
+  const workspace = createPublicationInputs(label, ['customers', 'orders']);
+  return workspace.then((model) => {
+    composePublicationModel(model.modelId);
+    return cy.wrap(model, { log: false });
+  });
+}
+
+export function createPublicationInputs(
+  label: string,
+  tables: SourcePair
+): Cypress.Chainable<PublicationWorkspace> {
   let scope: WorkspaceGraphDraftScope;
   let connectionId = '';
   let modelId = '';
@@ -239,7 +302,7 @@ export function createPublicationWorkspace(
   });
   cy.get('[data-slot="canvas-playground-template-choice"]').should('be.enabled').click();
   cy.get('[data-testid="canvas-viewport"]').should('be.visible');
-  createPublicationSources().then((id) => {
+  createPublicationSources(tables).then((id) => {
     connectionId = id;
   });
   cy.then(() => readLiveGraphDraft(scope)).then(({ status, body }) => {
@@ -248,10 +311,7 @@ export function createPublicationWorkspace(
     const draft = WorkspaceGraphAuthoringDraftSchema.parse(
       (body as { record: { draft: unknown } }).record.draft
     );
-    expect(draft.nodes.map((node) => node.name).sort((a, b) => a.localeCompare(b))).to.deep.equal([
-      'customers',
-      'orders',
-    ]);
+    expect(draft.nodes.map((node) => node.name)).to.have.members(tables);
     draft.nodes.forEach((node, index) => {
       placeRegisteredSource(node.id, scope, { position: { x: 220, y: 140 + index * 240 } });
     });
@@ -265,12 +325,11 @@ export function createPublicationWorkspace(
       modelId = id!;
     });
   cy.get('[data-slot="canvas-draft-save-status"]').should('not.exist');
-  connectCanvasNodes('customers', 'Model 1');
+  connectCanvasNodes(tables[0], 'Model 1');
   cy.get('.react-flow__edge').should('have.length', 1);
   cy.get('[data-slot="canvas-draft-save-status"]').should('not.exist');
-  connectCanvasNodes('orders', 'Model 1');
+  connectCanvasNodes(tables[1], 'Model 1');
   cy.get('.react-flow__edge').should('have.length', 2);
   cy.get('[data-slot="canvas-draft-save-status"]').should('not.exist');
-  cy.then(() => composePublicationModel(modelId));
   return cy.then(() => ({ scope, modelId, connectionId }));
 }

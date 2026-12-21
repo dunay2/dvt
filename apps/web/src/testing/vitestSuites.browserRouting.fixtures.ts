@@ -32,6 +32,7 @@ export const treeJourney = 'apps/web/cypress/support/relationalWorkbench/transfo
 export const liveWorkloadConsumers = [
   'apps/web/cypress/e2e/canvas/canvas-dvt-join-preview-live.cy.ts',
   'apps/web/cypress/e2e/canvas/canvas-dvt-sink-publication-live.cy.ts',
+  'apps/web/cypress/e2e/canvas/canvas-postgres-typed-join-live.cy.ts',
   'apps/web/cypress/e2e/canvas/canvas-semantic-persistence-run-live.cy.ts',
   'apps/web/cypress/e2e/canvas/canvas-sql-progressive-live.cy.ts',
 ];

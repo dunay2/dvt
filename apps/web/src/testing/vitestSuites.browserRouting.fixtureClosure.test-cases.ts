@@ -141,6 +141,7 @@ export function registerBrowserRoutingFixtureClosure(): void {
           'canvas-dvt-join-preview-live',
           'canvas-dvt-sink-publication-live',
           'canvas-first-authoring-live',
+          'canvas-postgres-typed-join-live',
           'canvas-relation-identity-live',
         ],
       };

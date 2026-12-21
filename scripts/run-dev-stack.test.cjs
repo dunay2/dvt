@@ -551,6 +551,13 @@ for (const queryFails of [false, true]) {
     assert.match(sql, /CREATE TABLE pcv1\.customers/);
     assert.match(sql, /\(10, ' Ana '\),\s*\(20, ' Luis '\),\s*\(30, NULL\)/);
     assert.match(sql, /CREATE TABLE pcv1\.orders/);
+    assert.match(sql, /CREATE TABLE pcv1\.demo_sales_customers \(\s*customer_id integer NOT NULL/);
+    assert.match(sql, /CREATE TABLE pcv1\.demo_sales_lines \(\s*customer_id int4,/);
+    assert.match(sql, /\(-2147483648\), \(7\), \(7\), \(2147483647\), \(1\)/);
+    assert.match(
+      sql,
+      /numeric\(10,2\)[\s\S]*timestamp\(6\) without time zone[\s\S]*timestamp\(6\) with time zone/
+    );
     assert.match(sql, /\(1, 10, 100\),\s*\(2, 20, 200\),\s*\(3, 30, 300\),\s*\(4, 99, 400\)/);
     assert.doesNotMatch(
       sql,
