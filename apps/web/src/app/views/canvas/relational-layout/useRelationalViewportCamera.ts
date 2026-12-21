@@ -11,6 +11,11 @@ import {
 import { isCanvasElement } from '../../../components/canvas/canvasNodeInteractionBoundary';
 import { useRelationalLayout } from './RelationalLayoutSession';
 
+import {
+  SELECTED_RELATIONAL_NODE,
+  useRelationalSelectionCenter,
+} from './useRelationalSelectionCenter';
+
 function revealOffset(start: number, end: number, low: number, high: number): number {
   if (start < low || end - start > high - low) return low - start;
   return end > high ? high - end : 0;
@@ -42,9 +47,7 @@ function useSelectedRelationalCardReveal(
       const current = viewport.clientWidth;
       const narrower = current > 0 && current < width;
       if (!autoFit.current && narrower) {
-        const selected = viewport.querySelector(
-          '[data-slot="canvas-relational-tree-node"][aria-selected="true"]'
-        );
+        const selected = viewport.querySelector(SELECTED_RELATIONAL_NODE);
         if (selected != null) revealRelationalAnchor(viewport, selected, latestPan.current);
       }
       width = current;
@@ -136,6 +139,7 @@ export function useRelationalViewportCamera(
     [camera, contentRef, contentSize, projectCamera, viewportRef]
   );
 
+  const centerSelection = useRelationalSelectionCenter(viewportRef, panBy);
   const latestPan = useRef(panBy);
   useLayoutEffect(() => {
     latestPan.current = panBy;
@@ -149,5 +153,6 @@ export function useRelationalViewportCamera(
     onFocusCapture,
     projectPointer,
     center,
+    centerSelection,
   };
 }

@@ -1,10 +1,8 @@
 /** Bind card Preview to its existing source or selected-relation query. */
 import { useContext, type ContextType } from 'react';
-import { CanvasOperationPreviewContext } from './CanvasOperationDataPreview';
+import { CanvasOperationPreviewContext } from './canvasOperationSample';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
 import { resolveCanvasSemanticEditorCopy } from './canvasSemanticEditorCopy';
-import { resolveCanvasViewCopy } from './canvasCopyCatalog';
-import { resolveCanvasRelationalNodeCopy } from './canvasRelationalNodePresentation';
 import type { CanvasRelationalTreeNode } from './canvasRelationalTreeProjection';
 import { resolveCanvasConnectedSourceDataSampleTarget } from './canvasSourceDataSample';
 
@@ -48,7 +46,7 @@ function canPreview(context: Preview, id: string) {
   return (context.dataHost ?? context.onOpenData) != null;
 }
 
-function operationPreview(context: Preview, id: string, label: string, copy: Copy) {
+function operationPreview(context: Preview, id: string, copy: Copy) {
   if (!context.outputPlanRelationIds.has(id)) {
     return unavailable(
       copy,
@@ -66,7 +64,7 @@ function operationPreview(context: Preview, id: string, label: string, copy: Cop
     disabled: false,
     disabledReason: undefined,
     title: copy.previewAction,
-    onExecute: () => context.execute(id, label),
+    onExecute: () => context.execute(id),
   };
 }
 
@@ -79,6 +77,5 @@ export function useCanvasRelationalOperationExecution(node: CanvasRelationalTree
   if (!context || node.operator === 'unsupported') return unavailable(copy);
   if (node.operator === 'read' && !context.connectedModelRelationIds?.includes(id))
     return sourcePreview(context, node, id, copy);
-  const { title } = resolveCanvasRelationalNodeCopy(node, resolveCanvasViewCopy(language));
-  return operationPreview(context, id, title, copy);
+  return operationPreview(context, id, copy);
 }

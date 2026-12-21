@@ -1,7 +1,7 @@
 /** Owned concern: expose arrange and fold cards in the same model layout session. */
 import { useMemo } from 'react';
 import { RelationalDetailControls } from './RelationalDetailControls';
-import { LayoutGrid, Maximize2, Minimize2 } from 'lucide-react';
+import { LocateFixed, LayoutGrid, Maximize2, Minimize2 } from 'lucide-react';
 import { useApplicationLanguageStore } from '../../../stores/applicationLanguageStore';
 import { useRelationalLayout } from './RelationalLayoutSession';
 import { resolveCanvasSemanticEditorCopy } from '../canvasSemanticEditorCopy';
@@ -39,12 +39,27 @@ function CompactJoinControl({ root, stagedOperations }: JoinScope) {
   );
 }
 
-export function RelationalNavigationControls({ scope }: Readonly<{ scope?: JoinScope }>) {
+export function RelationalNavigationControls({
+  scope,
+  onCenter,
+}: Readonly<{ scope?: JoinScope; onCenter?: () => void }>) {
   const { arrange } = useRelationalLayout();
   const language = useApplicationLanguageStore((state) => state.language);
-  const label = language === 'es' ? 'Reorganizar tarjetas' : 'Arrange cards';
+  const { centerSelection, arrangeCards: label } = resolveCanvasSemanticEditorCopy(language);
   return (
     <>
+      {onCenter && (
+        <button
+          type="button"
+          data-slot="canvas-relational-tree-center"
+          aria-label={centerSelection}
+          title={centerSelection}
+          onClick={onCenter}
+          className="rounded p-1 hover:bg-(--surface-subtle)"
+        >
+          <LocateFixed className="size-4" aria-hidden="true" />
+        </button>
+      )}
       <button
         type="button"
         data-slot="canvas-relational-tree-arrange"

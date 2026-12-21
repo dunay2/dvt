@@ -6,6 +6,8 @@ import {
 } from './TransformDependencyError';
 
 const en = {
+  centerSelection: 'Center selection',
+  arrangeCards: 'Arrange cards',
   connections: {
     insert: 'Insert operation',
     confirm: 'Insert',
@@ -245,6 +247,8 @@ const en = {
   },
 };
 const es: typeof en = {
+  centerSelection: 'Centrar selección',
+  arrangeCards: 'Reorganizar tarjetas',
   connections: {
     insert: 'Insertar operación',
     confirm: 'Insertar',

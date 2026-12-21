@@ -107,10 +107,7 @@ function DraftViewport({
             stagedOperations: data.stagedOperations,
           }}
           copy={copy}
-          zoom={viewport.zoom}
-          minimumZoom={viewport.minimumZoom}
-          onChange={viewport.changeZoom}
-          onFit={viewport.fit}
+          viewport={viewport}
         />
       </div>
     </div>

@@ -121,10 +121,7 @@ function TreeView({
           <CanvasRelationalTreeZoomControls
             joinScope={{ root, onExpand }}
             copy={copy}
-            zoom={viewport.zoom}
-            minimumZoom={viewport.minimumZoom}
-            onChange={viewport.changeZoom}
-            onFit={viewport.fit}
+            viewport={viewport}
           />
         </div>
       </div>

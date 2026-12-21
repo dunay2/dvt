@@ -58,7 +58,7 @@
   overflow: hidden;
 }
 
-[data-slot='canvas-operation-data-host']:has([data-slot='canvas-model-data']) > p {
+[data-slot='canvas-operation-data-host']:has(.canvas-operation-data-preview) > p {
   display: none;
 }
 

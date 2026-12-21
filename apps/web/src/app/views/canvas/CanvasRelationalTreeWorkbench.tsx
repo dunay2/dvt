@@ -82,17 +82,7 @@ const CanvasRelationalTreeWorkbenchSession = forwardRef<
   return (
     <CanvasOperationPreviewProvider
       ports={preview}
-      scope={{
-        sourceOutputFieldsByRelationId: model.sourceOutputFieldsByRelationId,
-        connectedModelRelationIds: model.connectedModelRelationIds,
-        inputRevision: model.inputRevision,
-        unavailableRelationIds: model.unavailableRelationIds,
-      }}
-      nodeId={transformNode.id}
-      semanticDigest={model.projection?.semanticDigest ?? null}
-      outputPlanRelationIds={model.outputPlanRelationIds}
-      canEditModel={model.authoringAvailable}
-      unapplied={pending || model.session.hasOutputChanges}
+      {...operationPreviewProps(model, transformNode, navigation.select, pending)}
     >
       <CanvasModelLayoutSession
         layoutKey={layoutKey}
@@ -160,6 +150,38 @@ const CanvasRelationalTreeWorkbenchSession = forwardRef<
     </CanvasOperationPreviewProvider>
   );
 });
+
+function operationPreviewProps(
+  model: ReturnType<typeof useCanvasRelationalTreeWorkbenchModel>,
+  transformNode: CanvasRelationalTreeWorkbenchProps['transformNode'],
+  select: (id: string) => void,
+  pending: boolean
+) {
+  const pendingId = model.session.staged.selectedId ?? model.session.occurrences.selectedId;
+  return {
+    selection: {
+      modelName: transformNode.name,
+      pendingId,
+      node:
+        pendingId == null && model.selectedNode?.relationId === model.selectedRelationId
+          ? model.selectedNode
+          : null,
+      ordinal: model.selectedOrdinal,
+      select,
+    },
+    scope: {
+      sourceOutputFieldsByRelationId: model.sourceOutputFieldsByRelationId,
+      connectedModelRelationIds: model.connectedModelRelationIds,
+      inputRevision: model.inputRevision,
+      unavailableRelationIds: model.unavailableRelationIds,
+    },
+    nodeId: transformNode.id,
+    semanticDigest: model.projection?.semanticDigest ?? null,
+    outputPlanRelationIds: model.outputPlanRelationIds,
+    canEditModel: model.authoringAvailable,
+    unapplied: pending || model.session.hasOutputChanges,
+  };
+}
 
 function useWorkbenchInspectors(editing: boolean) {
   const [pendingCondition, setPendingCondition] = useState(false);

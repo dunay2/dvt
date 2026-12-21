@@ -7,12 +7,29 @@ import {
   TransformDataSampleResponseSchema,
   type TransformDataSampleResponse,
 } from '@dvt/contracts';
-import {
-  CanvasOperationPreviewContext,
-  CanvasOperationPreviewProvider,
-} from './CanvasOperationDataPreview';
+import { CanvasOperationPreviewProvider } from './CanvasOperationDataPreview';
+import { CanvasOperationPreviewContext, type OperationSelection } from './canvasOperationSample';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
 import { CanvasTransformDataSampleOutsideOutputPlanError } from '../../ports/canvasDataSample';
+
+import type { CanvasRelationalTreeNode } from './canvasRelationalTreeProjection';
+
+function selection(relationId: string): OperationSelection {
+  const node: CanvasRelationalTreeNode = {
+    locator: 'rel:' + relationId,
+    relationId,
+    operator: 'join',
+    substraitKind: 'join',
+    operation: 'inner_join',
+    displayName: 'Join',
+    sourceRef: null,
+    output: { fields: [] },
+    expressionRefs: [],
+    decorations: [],
+    children: [],
+  };
+  return { node, modelName: 'Orders', ordinal: relationId === 'join-1' ? 1 : 6, select: vi.fn() };
+}
 
 function Execute({ relationId }: Readonly<{ relationId: string }>): JSX.Element {
   const context = useContext(CanvasOperationPreviewContext);
@@ -20,7 +37,7 @@ function Execute({ relationId }: Readonly<{ relationId: string }>): JSX.Element 
     <button
       data-slot="test-execute"
       disabled={context?.unapplied}
-      onClick={() => context?.execute(relationId, 'INNER JOIN')}
+      onClick={() => context?.execute(relationId)}
     >
       Execute
     </button>
@@ -90,6 +107,7 @@ describe('selected operation data preview', () => {
     act(() =>
       root.render(
         <CanvasOperationPreviewProvider
+          selection={selection(relationId)}
           ports={{
             canvasId: 'canvas-test',
             query,
@@ -117,7 +135,11 @@ describe('selected operation data preview', () => {
     render('detached', false);
     await preview();
     expect(query.previewTransformRows).not.toHaveBeenCalled();
-    expect(container.childElementCount).toBe(0);
+    expect(container.querySelector('table')).toBeNull();
+    expect(
+      container.querySelector<HTMLButtonElement>('[data-slot="canvas-selected-operation-sample"]')
+        ?.disabled
+    ).toBe(true);
   });
   it.each([
     ['en', 'This operation is not part of the model’s output plan.'],
@@ -166,7 +188,7 @@ describe('selected operation data preview', () => {
     render('join-1');
     await preview();
     render('join-2', false, '', undefined, new Set(['join-2']));
-    expect(container.childElementCount).toBe(0);
+    expect(container.querySelector('table')).toBeNull();
     query.previewTransformRows.mockResolvedValue(sample('join-2'));
     await preview();
     await act(async () =>
@@ -223,7 +245,7 @@ describe('selected operation data preview', () => {
       await preview();
       const heading = container.querySelector('header');
       const title = language === 'es' ? 'Datos de INNER JOIN' : 'Data from INNER JOIN';
-      expect(heading?.querySelector('h2')?.textContent).toBe(title);
+      expect(heading?.querySelector('h2')?.textContent).toBe(title + ' · #1 · Orders');
       const recordCount = container.querySelector('[data-slot="data-sample-summary"]')!;
       expect(recordCount.textContent).toBe(expected);
       const facts = container.querySelector('[data-slot="live-preview-facts"]')!;
@@ -243,14 +265,14 @@ describe('selected operation data preview', () => {
       );
       expect(details).toBeTruthy();
       expect(details?.open).toBe(false);
-      render('join-2');
+      render('join-1');
       expect(container.querySelector('[data-slot="data-sample-summary"]')?.textContent).toBe(
         expected
       );
       expect(query.previewTransformRows).toHaveBeenCalledOnce();
     }
   );
-  it('requests a bounded relation and retains its sample when another card is selected', async () => {
+  it('refreshes only the explicitly sampled selection, including identical card titles', async () => {
     query.previewTransformRows.mockResolvedValue(sample('join-1'));
     render('join-1');
     expect(query.previewTransformRows).not.toHaveBeenCalled();
@@ -264,7 +286,41 @@ describe('selected operation data preview', () => {
     });
     expect(container.querySelector('table')?.textContent).toContain('intermediate-result');
     render('join-2');
-    expect(container.querySelector('table')?.textContent).toContain('intermediate-result');
+    expect(container.querySelector('table')).toBeNull();
+    expect(container.querySelector('[data-slot="canvas-model-preview"]')).toBeNull();
+    expect(query.previewTransformRows).toHaveBeenCalledOnce();
+    expect(container.textContent).toContain('INNER JOIN · #6 · Orders');
+    query.previewTransformRows.mockResolvedValue(sample('join-2'));
+    await act(async () =>
+      container
+        .querySelector<HTMLButtonElement>('[data-slot="canvas-selected-operation-sample"]')!
+        .click()
+    );
+    const refresh = container.querySelector<HTMLButtonElement>(
+      '[data-slot="canvas-model-preview"]'
+    )!;
+    expect(refresh.getAttribute('aria-label')).toContain('INNER JOIN · #6 · Orders');
+    await act(async () => refresh.click());
+    expect(query.previewTransformRows.mock.calls.map(([request]) => request.relationId)).toEqual([
+      'join-1',
+      'join-2',
+      'join-2',
+    ]);
+  });
+  it('discards a delayed result even after switching back to the original relation', async () => {
+    let complete!: (result: TransformDataSampleResponse) => void;
+    query.previewTransformRows.mockReturnValueOnce(
+      new Promise((done) => {
+        complete = done;
+      })
+    );
+    render('join-1');
+    await preview();
+    render('join-2');
+    render('join-1');
+    await act(async () => complete(sample('join-1')));
+    expect(container.querySelector('table')).toBeNull();
+    expect(container.textContent).toContain('INNER JOIN · #1 · Orders');
     expect(query.previewTransformRows).toHaveBeenCalledOnce();
   });
   it('ignores a response arriving after another operation is executed', async () => {
