@@ -18,9 +18,6 @@ import type {
   IWorkspaceAdminReadPort,
   IWorkspaceDiffQueryPort,
   IWorkspaceFileContentCommandPort,
-  IWorkspaceFileHistoryQueryPort,
-  IWorkspaceFileVersionCommandPort,
-  WorkspaceFileVersionScope,
   IWorkspaceFileDirectoryQueryPort,
   IWorkspaceFilesQueryPort,
   IWorkspaceGraphSnapshotQueryPort,
@@ -56,7 +53,6 @@ import {
   readWorkspaceFilesScope,
   WORKSPACE_FILES_HTTP_ERROR_REASON,
 } from './workspaceFilesHttp';
-import { buildWorkspaceFileHistoryEndpoint } from './workspaceFileHistoryHttp';
 import {
   buildWorkspaceGraphDraftEndpoint,
   createRequestFailedApiError,
@@ -135,44 +131,6 @@ export function createApiWorkspaceDiffQueryPort(apiClient: ApiClient): IWorkspac
         buildWorkspaceDiffChangesEndpoint(readWorkspaceDiffChangesScope())
       ),
   };
-}
-
-export function createApiWorkspaceFileHistoryQueryPort(
-  apiClient: ApiClient
-): IWorkspaceFileHistoryQueryPort {
-  return {
-    getFileHistory: async (path, before, scope) =>
-      apiClient.getJson(
-        buildWorkspaceFileHistoryEndpoint(path, requireFileHistoryScope(scope), { before })
-      ),
-    getFileVersionContent: async (path, revision, scope) =>
-      apiClient.getJson(
-        buildWorkspaceFileHistoryEndpoint(path, requireFileHistoryScope(scope), { revision })
-      ),
-  };
-}
-
-export function createApiWorkspaceFileVersionCommandPort(
-  apiClient: ApiClient
-): IWorkspaceFileVersionCommandPort {
-  return {
-    commitFileVersion: async ({ path, scope, ...request }) =>
-      apiClient.postJson(
-        buildWorkspaceFileHistoryEndpoint(path, requireFileHistoryScope(scope)),
-        request
-      ),
-  };
-}
-
-function requireFileHistoryScope(expected?: WorkspaceFileVersionScope): WorkspaceFileVersionScope {
-  const actual = readWorkspaceFilesScope();
-  if (!expected) return actual;
-  for (const key of ['tenantId', 'projectId', 'environmentId'] as const) {
-    if (expected[key] !== actual[key]) {
-      throw new Error('Workspace file version request belongs to a retired scope');
-    }
-  }
-  return actual;
 }
 
 export function createApiWorkspaceAdminReadPort(): IWorkspaceAdminReadPort {

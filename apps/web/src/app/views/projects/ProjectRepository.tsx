@@ -4,6 +4,7 @@ import { Button } from '../../components/ui/button';
 import {
   useWorkspaceFileContentQuery,
   useWorkspaceFileTreeQuery,
+  useWorkspaceQueryContext,
 } from '../../queries/workspaceQueries';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
 import { CodeFileVersionHistory } from '../code/CodeFileVersionHistory';
@@ -11,6 +12,9 @@ import { resolveCodeViewCopy } from '../code/codeViewCopy';
 import { flattenCodeWorkspaceFiles } from '../code/codeViewFileSelection';
 import { isWorkspaceOperationSqlPath } from '../code/codeWorkspaceFileEditPosture';
 import { findProjectConfiguration } from '../code/workspaceDbtProjectConfiguration';
+import { useAuthorizationStore } from '../../stores/authorizationStore';
+import { projectGitTarget } from './dbtProjectGitModel';
+import { DbtProjectGitPanel } from './DbtProjectGitPanel';
 import type { ProjectManagementCopy } from './projectManagementCopy';
 import styles from './ProjectsView.module.css';
 
@@ -27,7 +31,11 @@ function RepositoryReadError({ copy, retry }: RepositoryProps & { retry: () => v
   );
 }
 
-function RepositoryFile({ path, copy }: RepositoryProps & { path: string }) {
+function RepositoryFile({
+  path,
+  copy,
+  dbtProjectRoot,
+}: RepositoryProps & Readonly<{ path: string; dbtProjectRoot: string | undefined }>) {
   const content = useWorkspaceFileContentQuery(path);
   const language = useApplicationLanguageStore((state) => state.language);
   if (content.isPending) return <p role="status">{copy.loadingRepository}</p>;
@@ -43,6 +51,7 @@ function RepositoryFile({ path, copy }: RepositoryProps & { path: string }) {
       <CodeFileVersionHistory
         copy={resolveCodeViewCopy(language)}
         path={path}
+        dbtProjectRoot={dbtProjectRoot}
         value={file.content}
         language={file.language}
         synchronized={isWorkspaceOperationSqlPath(path) || undefined}
@@ -53,17 +62,21 @@ function RepositoryFile({ path, copy }: RepositoryProps & { path: string }) {
 
 export function ProjectRepository({ copy }: RepositoryProps) {
   const tree = useWorkspaceFileTreeQuery();
+  const { layoutKey } = useWorkspaceQueryContext();
+  const principal = useAuthorizationStore((s) => s.principalId);
+  const canReview = useAuthorizationStore((s) => s.userPermissions.canBrowseFiles);
   const [selected, select] = useState<string>();
   if (tree.isPending) return <p role="status">{copy.loadingRepository}</p>;
   if (tree.isError) return <RepositoryReadError copy={copy} retry={() => void tree.refetch()} />;
   const files = flattenCodeWorkspaceFiles(tree.data);
   const configuration = findProjectConfiguration(files, true);
   const path = files.some((file) => file.path === selected) ? selected : configuration.path;
+  const target = projectGitTarget(files, path);
   return (
     <div className={styles.resource}>
       <h3>{copy.repositoryIdentity}</h3>
       <p className={styles.muted}>{copy.repositoryVersionScope}</p>
-      {!configuration.path && (
+      {!path && (
         <p>{configuration.count > 1 ? copy.ambiguousConfiguration : copy.noConfiguration}</p>
       )}
       {files.length > 0 && (
@@ -81,7 +94,15 @@ export function ProjectRepository({ copy }: RepositoryProps) {
           </select>
         </label>
       )}
-      {path && <RepositoryFile key={path} path={path} copy={copy} />}
+      {principal && canReview && target && (
+        <DbtProjectGitPanel
+          key={JSON.stringify([layoutKey, principal, target.configuration])}
+          target={target}
+        />
+      )}
+      {path && (
+        <RepositoryFile key={path} path={path} copy={copy} dbtProjectRoot={target?.projectRoot} />
+      )}
     </div>
   );
 }

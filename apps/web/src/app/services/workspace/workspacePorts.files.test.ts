@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { createMockWorkspacePorts } from '../../../testing/workspacePortDoubles';
+import { DbtProjectGitConflict } from '../../ports/dbtProjectGit';
 import { ApiError } from '../api/createApiClient';
 import { flattenWorkspaceEntries } from './workspaceFileTree.test.fixtures';
 import { createApiWorkspacePortHarness } from './workspacePortsApi.test.harness';
@@ -17,6 +18,73 @@ import {
 describe('workspace ports files', () => {
   installWorkspaceScopeHarness();
 
+  it('addresses Git status and both file reads by the granted project and dbt root', async () => {
+    const scope = buildWorkspaceScope();
+    setWorkspaceScope(scope);
+    const review = {
+      branch: 'main',
+      head: null,
+      contentSha256: 'a'.repeat(64),
+      files: 1,
+      changes: [{ path: 'dbt_project.yml', kind: 'added' }],
+    };
+    const { getJson, workspaceFileHistoryQuery } = createApiWorkspacePortHarness({
+      getJson: async <T>() => review as T,
+    });
+    const path = 'sales/dbt_project.yml';
+    const gitScope = { ...scope, dbtProjectRoot: 'sales' };
+    await expect(workspaceFileHistoryQuery.getDbtProjectGitStatus(path, scope)).resolves.toEqual(
+      review
+    );
+    expect(getJson).toHaveBeenLastCalledWith(
+      expect.stringMatching(
+        /^\/workspace\/dbt-project-git\/status\?.*path=sales%2Fdbt_project.yml$/
+      )
+    );
+    await workspaceFileHistoryQuery.getFileHistory(path, undefined, gitScope);
+    expect(getJson).toHaveBeenLastCalledWith(expect.stringContaining('&dbtProjectRoot=sales'));
+    await workspaceFileHistoryQuery.getFileVersionContent(path, 'b'.repeat(40), gitScope);
+    expect(getJson).toHaveBeenLastCalledWith(expect.stringContaining('&dbtProjectRoot=sales'));
+    await expect(
+      workspaceFileHistoryQuery.getDbtProjectGitStatus(path, { ...scope, projectId: 'retired' })
+    ).rejects.toThrow('retired scope');
+    expect(getJson).toHaveBeenCalledTimes(3);
+  });
+  it('translates a stale project review without reclassifying single-file HTTP failures', async () => {
+    const scope = buildWorkspaceScope();
+    setWorkspaceScope(scope);
+    const conflict = new ApiError({
+      message: 'changed',
+      endpoint: '/workspace/file-history',
+      statusCode: 409,
+      category: 'client',
+    });
+    const { workspaceFileVersionCommand, postJson } = createApiWorkspacePortHarness({
+      postJson: async () => {
+        throw conflict;
+      },
+    });
+    const request = {
+      path: 'dbt_project.yml',
+      scope,
+      expectedContentSha256: 'd'.repeat(64),
+      dbtProject: { expectedHead: null },
+    };
+    await expect(workspaceFileVersionCommand.commitFileVersion(request)).rejects.toBeInstanceOf(
+      DbtProjectGitConflict
+    );
+    expect(postJson).toHaveBeenLastCalledWith(
+      expect.stringContaining('/workspace/file-history/dbt_project.yml?'),
+      { dbtProject: { expectedHead: null }, expectedContentSha256: request.expectedContentSha256 }
+    );
+    await expect(
+      workspaceFileVersionCommand.commitFileVersion({
+        scope,
+        path: 'operations/report.sql',
+        expectedContentSha256: 'a'.repeat(64),
+      })
+    ).rejects.toBe(conflict);
+  });
   it('keeps file-content edits local to each default mock service instance', async () => {
     const firstPorts = createMockWorkspacePorts();
     const secondPorts = createMockWorkspacePorts();

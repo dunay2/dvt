@@ -2,7 +2,7 @@
 import { useMutation, useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { sha256HexUtf8 } from '@dvt/crypto';
 import { GitCommitHorizontal } from 'lucide-react';
-import { useRef, useState, type FormEvent, type RefObject } from 'react';
+import { useRef, useState, type RefObject } from 'react';
 import { MonacoDiffViewer } from '../../components/monaco/MonacoDiffViewer';
 import { Button } from '../../components/ui/button';
 import {
@@ -13,7 +13,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '../../components/ui/dialog';
-import { Input } from '../../components/ui/input';
+import { WorkspaceCommitForm } from './WorkspaceCommitForm';
 import type { WorkspaceFileVersionScope } from '../../ports/workspace';
 import { useWorkspaceFileVersionQueries } from '../../queries/workspaceQueries';
 import { useWorkspaceFileVersionCommandPort } from '../../services/AppServicesContext';
@@ -52,6 +52,7 @@ export function CodeFileVersionHistory({
   language,
   value,
   synchronized,
+  dbtProjectRoot,
   onRestore,
 }: Readonly<{
   copy: CodeViewCopy;
@@ -59,12 +60,17 @@ export function CodeFileVersionHistory({
   language: string;
   value: string;
   synchronized?: boolean;
+  dbtProjectRoot?: string | undefined;
   onRestore?: (value: string) => void;
 }>): JSX.Element {
   const [selected, setSelected] = useState<string>();
   const opener = useRef<HTMLButtonElement | null>(null);
   const locale = useApplicationLanguageStore((state) => state.language);
-  const { pages, version, historyKey, scope } = useWorkspaceFileVersionQueries(path, selected);
+  const { pages, version, historyKey, scope } = useWorkspaceFileVersionQueries(
+    path,
+    selected,
+    dbtProjectRoot
+  );
   const commit = useFileVersionCommit({ path, value, scope, historyKey });
   const comparison = version.data;
   const canSaveVersion = synchronized === true && !commit.isPending;
@@ -120,37 +126,22 @@ function FileVersionSave({
   synchronized: boolean;
   commit: ReturnType<typeof useFileVersionCommit>;
 }>): JSX.Element {
-  const [message, setMessage] = useState('');
-  const canSubmit = synchronized && !commit.isPending;
   const success = commit.data?.deduplicated ? copy.versionAlreadyCurrent : copy.versionSaved;
-
-  function submit(event: FormEvent<HTMLFormElement>): void {
-    event.preventDefault();
-    if (!canSubmit) return;
-    commit.mutate(message.trim(), {
-      onSuccess: (result) => {
-        if (!result.deduplicated) setMessage('');
-      },
-    });
-  }
 
   return (
     <>
-      <form className={styles.commitForm} onSubmit={submit}>
-        <label className={styles.messageField}>
-          {copy.versionMessage}
-          <Input
-            value={message}
-            maxLength={200}
-            disabled={!canSubmit}
-            onChange={(event) => setMessage(event.target.value)}
-          />
-        </label>
-        <Button type="submit" size="sm" disabled={!canSubmit}>
-          <GitCommitHorizontal aria-hidden="true" />
-          {commit.isPending ? copy.versionSaving : copy.versionSave}
-        </Button>
-      </form>
+      <WorkspaceCommitForm
+        copy={copy}
+        enabled={synchronized}
+        pending={commit.isPending}
+        onCommit={(message, confirmed) =>
+          commit.mutate(message, {
+            onSuccess: (result) => {
+              if (!result.deduplicated) confirmed();
+            },
+          })
+        }
+      />
       {!synchronized && <p className={styles.status}>{copy.versionNeedsSave}</p>}
       {commit.isError && (
         <p role="alert" className={styles.status}>
