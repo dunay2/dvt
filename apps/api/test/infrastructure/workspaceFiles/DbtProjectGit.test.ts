@@ -11,6 +11,7 @@ import type { DbtProjectGitStatus } from '../../../src/application/ports/dbtProj
 import type { CommitWorkspaceFileVersionInput } from '../../../src/application/ports/workspaceFileHistory.js';
 import { InvalidWorkspacePathError } from '../../../src/application/ports/workspaceFiles.js';
 import { LocalWorkspaceFileHistoryRepository } from '../../../src/infrastructure/workspaceFiles/LocalWorkspaceFileHistoryRepository.js';
+import { LocalWorkspaceFileRepository } from '../../../src/infrastructure/workspaceFiles/LocalWorkspaceFileRepository.js';
 import { resolveWorkspaceScopeStorageRoot } from '../../../src/infrastructure/workspaceFiles/workspaceScopeStoragePath.js';
 
 const scope = { tenantId: 'tenant', projectId: 'dbt', environmentId: 'dev' };
@@ -157,6 +158,15 @@ it('selects the whole project beyond a listing page and keeps parallel confirmat
       )
     );
   }
+  const [project] = await new LocalWorkspaceFileRepository({ root, maxListedFiles: 3 }).listFiles(
+    scope
+  );
+  expect(project?.children?.map((entry) => entry.path)).toEqual([
+    'sales/models',
+    'sales/seeds',
+    config,
+  ]);
+  expect(project?.children?.[1]?.children).toHaveLength(1);
   const status = await review();
   expect(status.files).toBe(512);
   const versions = await Promise.all([commit(status), commit(status)]);

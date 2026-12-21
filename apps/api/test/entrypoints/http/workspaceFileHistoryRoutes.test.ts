@@ -92,21 +92,19 @@ describe('workspaceFileHistoryRoutes', () => {
   const versionScope = { tenantId: 'tenant-a', projectId: 'project-a', environmentId: 'env-a' };
   function projectHistory(): IWorkspaceFileHistoryRepository {
     return {
-      getDbtProjectGitStatus: vi
-        .fn()
-        .mockResolvedValue({
-          branch: 'main',
-          head: null,
-          contentSha256: expectedContentSha256,
-          files: 1,
-          changes: [{ path: 'dbt_project.yml', kind: 'added' }],
-        }),
+      getDbtProjectGitStatus: vi.fn().mockResolvedValue({
+        branch: 'main',
+        head: null,
+        contentSha256: expectedContentSha256,
+        files: 1,
+        changes: [{ path: 'dbt_project.yml', kind: 'added' }],
+      }),
       listFileHistory: vi.fn().mockResolvedValue([]),
       getFileVersionContent: vi.fn().mockResolvedValue('name: sales'),
     } satisfies IWorkspaceFileHistoryRepository;
   }
 
-  it('returns the project review and keeps the selected root on both history requests', async () => {
+  it('preserves the reviewed dbt root across history and version content reads', async () => {
     const repository = projectHistory();
     const { app } = buildApp({ repository });
     const result = await app.inject(gitStatus + '&path=sales%2Fdbt_project.yml');

@@ -290,7 +290,11 @@ flowchart LR
   dbt source policy and compare it with the branch tip. Report the file count,
   content revision and added, modified and deleted paths. Reading must not
   initialize a repository or write objects. Never infer the tree from a page
-  of file listings.
+  of file listings. The existing `ListWorkspaceFiles` query reserves one
+  of its bounded slots for the regular `dbt_project.yml` file of each
+  directory reached. This keeps project review accessible even if a large
+  child directory would consume the remaining slots. Keep the existing
+  directories-first display order and the same scope and read permission.
 - **Command** · Project administration submits the reviewed scope, configuration
   path, content digest, expected HEAD (null on first use) and optional message
   to the existing commit endpoint. Require both view and save. Derive the
