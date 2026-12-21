@@ -106,7 +106,22 @@
     "apps/web/cypress/e2e/dbt/dbt-project-preview-run-live.cy.ts",
     "apps/web/cypress/e2e/dbt/dbt-project-file-projection-live.cy.ts",
     "apps/web/cypress/e2e/dbt/dbt-project-yaml-description-edit-live.cy.ts",
-    "apps/web/cypress/e2e/shell/active-project-creation-live.cy.ts"
+    "apps/web/cypress/e2e/shell/active-project-creation-live.cy.ts",
+    "apps/web/cypress/e2e/dbt/dbt-sales-quality-live.cy.ts",
+    "apps/web/cypress/e2e/dbt/dbt-sales-models-live.cy.ts",
+    "apps/web/cypress/e2e/dbt/dbt-native-commands-live.cy.ts",
+    "apps/web/cypress/e2e/dbt/dbt-sales-hooks-live.cy.ts",
+    "apps/web/cypress/e2e/dbt/dbt-model-sql-live.cy.ts",
+    "apps/web/cypress/e2e/dbt/dbt-sales-changes-live.cy.ts",
+    "apps/web/cypress/e2e/canvas/canvas-draft-save-diagnostics-live.cy.ts",
+    "apps/web/cypress/e2e/canvas/canvas-relation-identity-live.cy.ts",
+    "apps/web/cypress/e2e/dbt/dbt-unit-tests-live.cy.ts",
+    "apps/web/cypress/e2e/dbt/dbt-packages-live.cy.ts",
+    "apps/web/cypress/e2e/dbt/dbt-test-diagnostics-live.cy.ts",
+    "apps/web/cypress/e2e/dbt/dbt-model-navigation-live.cy.ts",
+    "apps/web/cypress/e2e/dbt/dbt-analysis-live.cy.ts",
+    "apps/web/cypress/e2e/dbt/dbt-model-sql-reapplication-live.cy.ts",
+    "apps/web/cypress/e2e/dbt/dbt-sales-templates-live.cy.ts"
   ],
   "unavailable": [
     "apps/web/cypress/e2e/canvas/canvas-dvt-runtime-unavailable-live.cy.ts"

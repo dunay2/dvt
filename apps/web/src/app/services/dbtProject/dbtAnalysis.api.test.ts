@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import { DbtCompileAnalysisRequestSchema } from '@dvt/contracts';
 import { beforeEach, describe, it, expect } from 'vitest';
 
