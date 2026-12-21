@@ -22,13 +22,18 @@ export function isExternalReadRelation(entry: IndexedRelation): boolean {
   );
 }
 
-function isLocalInput(entry: IndexedRelation, local: ReadonlySet<string>): boolean {
+function permitsLocalInputs(entry: IndexedRelation): boolean {
   const { relType } = entry.relation;
-  if (relType.case === 'read') return !isExternalReadRelation(entry);
-  if (!entry.inputs.length || !entry.inputs.every((id) => local.has(id))) return false;
-  if (relType.case === 'set')
+  if (relType.case === 'set') {
     return relType.value.op === SetRel_SetOp.UNION_ALL && entry.inputs.length >= 2;
+  }
+  if (entry.inputs.length !== 1) return false;
   return relType.case === 'reference' || relType.case === 'project';
+}
+
+function isLocalInput(entry: IndexedRelation, local: ReadonlySet<string>): boolean {
+  if (entry.relation.relType.case === 'read') return !isExternalReadRelation(entry);
+  return permitsLocalInputs(entry) && entry.inputs.every((id) => local.has(id));
 }
 
 /** Identify local value branches without deleting their set, field or reference identities. */
