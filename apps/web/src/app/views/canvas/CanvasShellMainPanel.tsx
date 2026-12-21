@@ -178,6 +178,9 @@ function CanvasShellViewport({
       previewReadiness={panels.userPermissions.canPlan ? previewReadiness : undefined}
       onRemoveEmptyModel={graphCommands.onRemoveEmptyModel}
       inspectorTarget={panels.inspectorTarget}
+      inspectionRequest={
+        layout.inspectorPanelVisible ? panels.inspectorPreferredTabRequestId : undefined
+      }
       catalogueScopeKey={catalogueScopeKey}
       sqlReferenceScopeKey={resolveSqlReferenceScope(panels, canExecuteSql)}
       edges={graph.edges}
