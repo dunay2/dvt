@@ -9,8 +9,8 @@ import type { IndexedRelation, SchemaField } from '@dvt/substrait-analysis';
 
 import { pgColumnRef, pgRangeVar, type PostgresAstNode } from '../postgresAst.js';
 
-import { aggregateSql } from './aggregates.js';
 import { expressionSql, predicateSql } from './expressions.js';
+import { groupingSql } from './grouping.js';
 import { joinSql } from './joins.js';
 import { literalRowColumns } from './literalRow.js';
 import { sortDirection } from './ordering.js';
@@ -83,17 +83,7 @@ const handlers = {
     const result = setSql(set, inputs);
     return { columns: inputColumns(result, 's'), from: [inputRange(result, 's')] };
   },
-  aggregate: (aggregate, { inputs, scope }) => {
-    const groups = aggregate.groupingExpressions.map(
-      (expression) => expressionSql(expression, scope).ast
-    );
-    const measures = aggregate.measures.map((measure) => aggregateSql(measure, scope));
-    return {
-      columns: [...groups, ...measures],
-      from: [inputRange(inputs[0]!, 'i0')],
-      clauses: groups.length === 0 ? {} : { groupClause: groups },
-    };
-  },
+  aggregate: (aggregate, { inputs, scope }) => groupingSql(aggregate, scope, inputs[0]!),
   sort: (sort, { inputs, scope }) => {
     if (sort.sorts.length === 0) return unsupported('Sort must declare its ordering.');
     return {

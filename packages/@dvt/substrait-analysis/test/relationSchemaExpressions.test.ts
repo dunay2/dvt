@@ -134,6 +134,40 @@ describe('expression schema and field dependencies', () => {
     }
   );
 
+  function schemaForGroups(sets: number[][]): ReturnType<typeof deriveSubstraitSchemas> {
+    const f = relationsFixture();
+    const aggregate = f.unary('aggregate', f.read(), [0, 1]);
+    if (aggregate.relType.case !== 'aggregate') throw new Error('Expected aggregate');
+    const value = aggregate.relType.value;
+    value.groupingExpressions = [field(0)];
+    value.groupings = sets.map((expressionReferences) => ({
+      $typeName: 'substrait.AggregateRel.Grouping',
+      expressionReferences,
+    }));
+    return deriveSubstraitSchemas(f.document(aggregate));
+  }
+
+  it('distinguishes a nullable detail from the required group index', () => {
+    const result = schemaForGroups([[0], []]);
+    const [group, index] = result.schemas.get(result.index.rootId)!;
+    expect(group!.type.kind.value).toMatchObject({ nullability: Type_Nullability.NULLABLE });
+    expect(index!.type.kind).toMatchObject({
+      case: 'i32',
+      value: { nullability: Type_Nullability.REQUIRED },
+    });
+    expect(index!.sourceFieldIds).toEqual(['f1']);
+  });
+
+  it.each([
+    [[], [0]],
+    [[0], [0]],
+    [[0, 0], []],
+    [[0], [], []],
+    [[1], []],
+  ])('rejects noncanonical grouping references %j', (...sets: number[][]) =>
+    expect(() => schemaForGroups(sets)).toThrow(/grouping/i)
+  );
+
   it('derives grouping and measure schemas without requiring a particular input operator', () => {
     const f = relationsFixture();
     const aggregate = f.unary('aggregate', f.unary('filter', f.read()), [0, 1]);

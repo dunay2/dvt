@@ -10,7 +10,11 @@ import {
 } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
 import { PlanSchema } from '@buf/substrait_substrait.bufbuild_es/substrait/plan_pb.js';
 import { allocateDvtFieldId, DvtSemanticFieldNameV1Schema } from '@dvt/contracts';
-import { cloneLocalRelation, SubstraitAnalysisError } from '@dvt/substrait-analysis';
+import {
+  aggregateGrouping,
+  cloneLocalRelation,
+  SubstraitAnalysisError,
+} from '@dvt/substrait-analysis';
 import type { CanvasRelationAnalysisSession } from './canvasRelationAnalysisSession';
 import {
   prepareSelectedRelationUnary,
@@ -81,6 +85,7 @@ export async function applySelectedRelationAggregate(
     throw new SubstraitAnalysisError('invalid_binding', 'Expected selected AggregateRel.');
   const aggregate = relation.relType.value;
   if (
+    aggregateGrouping(aggregate) !== 'single' ||
     aggregate.groupingExpressions.length !== 1 ||
     aggregate.measures.length !== 1 ||
     (!countFunction.matches(plan, aggregate) && !sumFunction.matches(plan, aggregate))

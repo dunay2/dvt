@@ -129,6 +129,29 @@ export async function seedModelSqlSourceFixtures(
 
 export const modelSqlSourceCases = [
   {
+    sql: `SELECT c.country, GROUPING(c.country) AS es_total, SUM(o.order_id) AS neto_cent
+      FROM orders AS o JOIN client AS c ON c.client_id = o.client_id
+      GROUP BY GROUPING SETS ((c.country), ())
+      ORDER BY es_total, c.country`,
+    ordered: true,
+  },
+  {
+    sql: `SELECT country, COUNT(*) AS n FROM client
+      GROUP BY GROUPING SETS ((), (country)) ORDER BY n, country`,
+    ordered: true,
+  },
+  {
+    sql: `SELECT client_id, GROUPING(client_id) FROM orders
+      GROUP BY GROUPING SETS ((client_id), ()) HAVING COUNT(*) > 1
+      ORDER BY 2, client_id`,
+    ordered: true,
+  },
+  {
+    sql: `SELECT client_id, GROUPING(client_id) FROM orders
+      GROUP BY GROUPING SETS ((client_id), ()) ORDER BY 2, client_id`,
+    ordered: true,
+  },
+  {
     sql: `WITH calendario(mes) AS (
     SELECT '2025-01' UNION ALL SELECT '2025-02' UNION ALL SELECT '2025-03'
     UNION ALL SELECT '2025-04' UNION ALL SELECT '2025-05'

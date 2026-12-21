@@ -1,22 +1,34 @@
-/** Schema for the existing single-grouping profile; no aggregate function catalogue. */
+/** Derive canonical grouping keys, aggregate results and the optional set index. */
 import type { AggregateRel } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
+import {
+  Type_Nullability,
+  TypeSchema,
+} from '@buf/substrait_substrait.bufbuild_es/substrait/type_pb.js';
+import { create } from '@bufbuild/protobuf';
 
+import { aggregateGrouping } from './aggregateGrouping.js';
 import { argumentExpressions, deriveExpressionSchema } from './schemaExpression.js';
-import { invalidSchema, requireSchemaType, type SchemaField } from './schemaTypes.js';
+import {
+  invalidSchema,
+  requireSchemaType,
+  withSchemaNullability,
+  type SchemaField,
+} from './schemaTypes.js';
+
+function groupingIndex(key: SchemaField): SchemaField {
+  return {
+    type: create(TypeSchema, {
+      kind: { case: 'i32', value: { nullability: Type_Nullability.REQUIRED } },
+    }),
+    sourceFieldIds: key.sourceFieldIds,
+  };
+}
 
 export function deriveAggregateSchema(
   aggregate: AggregateRel,
   input: readonly SchemaField[]
 ): readonly SchemaField[] {
-  if (aggregate.groupings.length > 1)
-    return invalidSchema('Multiple grouping sets are outside the supported schema profile.');
-  const references = aggregate.groupings[0]?.expressionReferences ?? [];
-  if (
-    new Set(references).size !== aggregate.groupingExpressions.length ||
-    references.some((ordinal) => aggregate.groupingExpressions[ordinal] == null)
-  ) {
-    return invalidSchema('Aggregate grouping references do not cover its grouping expressions.');
-  }
+  const grouping = aggregateGrouping(aggregate);
   const groups = aggregate.groupingExpressions.map((expression) =>
     deriveExpressionSchema(expression, input)
   );
@@ -32,5 +44,7 @@ export function deriveAggregateSchema(
       sourceFieldIds: [...new Set(dependencies)],
     };
   });
-  return [...groups, ...measures];
+  if (grouping === 'single') return [...groups, ...measures];
+  const key = groups[0]!;
+  return [withSchemaNullability(key, true), ...measures, groupingIndex(key)];
 }

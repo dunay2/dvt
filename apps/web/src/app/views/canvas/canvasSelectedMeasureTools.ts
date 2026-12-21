@@ -2,6 +2,7 @@ import type {
   AggregateRel,
   Expression_WindowFunction,
 } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
+import { aggregateGrouping } from '@dvt/substrait-analysis';
 import { windowSelection, selectedWindow } from './canvasSelectedWindow';
 import { countFunction, sumFunction } from './canvasMeasureFunctions';
 import { sumOverload } from '@dvt/postgres-projection';
@@ -21,6 +22,7 @@ function aggregateSelection(input: SelectedRelationInput, aggregate: AggregateRe
   const supported =
     countFunction.matches(input.target.plan, aggregate) || (isSum && measureOrdinal != null);
   const editable =
+    aggregateGrouping(aggregate) === 'single' &&
     aggregate.groupingExpressions.length === 1 &&
     aggregate.measures.length === 1 &&
     supported &&
