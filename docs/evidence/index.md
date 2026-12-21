@@ -18,6 +18,7 @@ Evidence documents that justify or validate relevant changes.
 - [Authoritative Transform output sample](ED-20260915-authoritative-transform-output-sample.md)
 - [Authorized Canvas Transform SQL Inspection](ED-20261108-canvas-transform-sql-query.md)
 - [Bounded Execution Index Reuse And Final SQL Serialization](ED-20261022-redundant-runtime-work.md)
+- [Bounded rounding for PostgreSQL bigint moving averages](ED-20261221-postgres-rounded-window.md)
 - [Canvas calculated-column Substrait authoring evidence](ED-20260902-canvas-calculated-column-authoring.md)
 - [Canvas Instances And Lossless dbt Project Navigation](ED-20261102-dbt-project-root-relocation.md)
 - [Canvas Save And Readiness](ED-20261023-canvas-save-readiness.md)
