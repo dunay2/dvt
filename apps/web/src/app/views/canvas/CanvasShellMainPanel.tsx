@@ -26,6 +26,7 @@ import {
 import { useCanvasModelRouteEntryPending } from './CanvasCodeRouteEntry';
 import { useCanvasNativeNodeEntry } from './useCanvasNativeNodeEntry';
 import CanvasViewport from './CanvasViewport';
+import { resolveFlowFrameTarget } from './canvasFlowFrameTarget';
 import { CanvasWorkspaceMenuContributionRegistrar } from './CanvasWorkspaceMenuContributionRegistrar';
 import type { CanvasWorkspaceMenuContribution } from './canvasWorkspaceMenuContributionStore';
 import type { PlanRunReadinessReadModel } from './canvasPlanReadiness';
@@ -178,9 +179,7 @@ function CanvasShellViewport({
       previewReadiness={panels.userPermissions.canPlan ? previewReadiness : undefined}
       onRemoveEmptyModel={graphCommands.onRemoveEmptyModel}
       inspectorTarget={panels.inspectorTarget}
-      inspectionRequest={
-        layout.inspectorPanelVisible ? panels.inspectorPreferredTabRequestId : undefined
-      }
+      frameTarget={resolveFlowFrameTarget(layout, panels, externalNodeSurfaceActive)}
       catalogueScopeKey={catalogueScopeKey}
       sqlReferenceScopeKey={resolveSqlReferenceScope(panels, canExecuteSql)}
       edges={graph.edges}

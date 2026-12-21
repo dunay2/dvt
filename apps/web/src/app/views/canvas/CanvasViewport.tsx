@@ -57,6 +57,7 @@ import { useCanvasGraphSearchActivation } from './useCanvasGraphSearchActivation
 import { useCanvasGraphFilterController } from './useCanvasGraphFilterController';
 import { useCanvasGraphSearchController } from './useCanvasGraphSearchController';
 import { useCanvasViewportLifecycle } from './useCanvasViewportLifecycle';
+import type { CameraFrame } from './canvasViewportBounds';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
 import type { CanvasEdgeCommandRunner } from './useCanvasEdgeCommandRunner';
 import type { CanonicalNode } from '../../types/canonical';
@@ -75,7 +76,7 @@ type CanvasViewportProps = {
   readonly onInspectNode: CanvasInspectorCommand;
   readonly onRemoveEmptyModel?: (nodeId: string) => void;
   readonly inspectorTarget?: CanvasInspectorResource | null;
-  readonly inspectionRequest?: number;
+  readonly frameTarget?: CameraFrame['inspection'];
   readonly catalogueScopeKey?: string;
   readonly sqlReferenceScopeKey?: string;
   readonly edges: Edge[];
@@ -553,7 +554,7 @@ function CanvasViewportWithPresenter({
       gridSize={props.gridSize}
       canvasSnapToGrid={props.canvasSnapToGrid}
       inspectOutput={selectedOutputInspection(props)}
-      inspection={inspectedPlacement(props)}
+      inspection={props.frameTarget}
       previewReadiness={props.previewReadiness}
       onFocusOutput={focusOutput}
       viewport={props.viewport}
@@ -613,11 +614,6 @@ function CanvasViewportWithPresenter({
       </CanvasGraphExplorer>
     </FlowViewDensityContext.Provider>
   );
-}
-
-function inspectedPlacement({ inspectorTarget, inspectionRequest }: CanvasViewportProps) {
-  if (inspectorTarget?.kind !== 'canonical-node' || inspectionRequest == null) return undefined;
-  return { id: inspectorTarget.placementId ?? inspectorTarget.nodeId, request: inspectionRequest };
 }
 
 function selectedOutputInspection({

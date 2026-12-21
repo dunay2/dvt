@@ -18,11 +18,13 @@ import {
   type CameraFrame,
   frameChanged,
   cameraForFrame,
+  cardResized,
   hasCardArea,
   recheckCanvasReveal,
   sameCamera,
   type CanvasReveal,
 } from './canvasViewportBounds';
+import { measureCanvasFrame } from './measureCanvasFrame';
 import { applyCanvasViewportStyle } from './canvasViewportStyle';
 
 type CanvasViewportPosition = Readonly<{ x: number; y: number; zoom: number }>;
@@ -128,9 +130,10 @@ function useMeasuredReveal(
     const element = viewportRef.current;
     const before = reveal.current;
     if (!enabled || !element || !card || !before) return;
-    if (before.node.id !== card.id || !hasArea(element)) return;
+    if (before.node.id !== card.id || !cardResized(before.node, card)) return;
+    if (!hasArea(element)) return;
     const current = getViewport();
-    const next = recheckCanvasReveal(before, card, current, element);
+    const next = recheckCanvasReveal(before, card, current, measureCanvasFrame(element));
     if (next === current) return;
     reveal.current = { node: card, camera: next };
     void setViewport(next, { duration: 0 });
@@ -186,7 +189,7 @@ function useRestoreVisibleCards({
       const next = cameraForFrame(
         frame,
         cards.current,
-        element,
+        measureCanvasFrame(element),
         !!saved || movement.current !== 'automatic'
       );
       const node = target && cards.current.find((card) => card.id === target.id);

@@ -37,6 +37,54 @@ const card = {
 const camera = { x: 24, y: -34, zoom: 0.64 };
 const narrow = { clientWidth: 282, clientHeight: 710 };
 
+const lowerCorners = {
+  clientWidth: 1000,
+  clientHeight: 600,
+  controls: [
+    { left: 10, right: 48, top: 460 },
+    { left: 780, right: 990, top: 430 },
+  ],
+};
+
+it('moves a card up when only its action is behind the minimap', () => {
+  const view = { x: 0, y: -20, zoom: 1 };
+  const next = revealCanvasCard(card, view, lowerCorners);
+  expect(next.zoom).toBe(1);
+  expect(next.y + 320 + 125 + 44).toBeLessThanOrEqual(430);
+  expect(next.x + 650 + 386 + 8).toBeLessThanOrEqual(1000);
+});
+
+it('slides beside the controls when that keeps more of the manual frame', () => {
+  const view = { x: -609, y: 92, zoom: 1 };
+  const next = revealCanvasCard(card, view, lowerCorners);
+  expect(next.zoom).toBe(1);
+  expect(next.x + 650 - 8).toBeGreaterThanOrEqual(48);
+  expect(next.y).toBe(92);
+  expect(revealCanvasCard(card, view, { ...lowerCorners, controls: [] })).toEqual(view);
+});
+
+it('preserves the zoom beside a minimap when the space above would require shrinking', () => {
+  const view = { x: -98, y: -120, zoom: 1 };
+  const pane = {
+    ...lowerCorners,
+    clientHeight: 380,
+    controls: [{ left: 780, right: 990, top: 150 }],
+  };
+  const next = revealCanvasCard(card, view, pane);
+  expect(next.zoom).toBe(1);
+  expect(next.x + 650 + 386 + 8).toBeLessThanOrEqual(780);
+  expect(next.y).toBe(view.y);
+});
+
+it('rechecks the pointer area if a compact card expands over the minimap', () => {
+  const compact = { ...card, measured: { width: 300, height: 50 } };
+  const view = { x: 0, y: -12, zoom: 1 };
+  const expanded = { ...compact, measured: { width: 300, height: 125 } };
+  const next = recheckCanvasReveal({ node: compact, camera: view }, expanded, view, lowerCorners);
+  expect(next.y + 320 + 125 + 44).toBeLessThanOrEqual(430);
+  expect(next.zoom).toBe(view.zoom);
+});
+
 it('reveals an inspected card with both ports and its action reachable, preserving a usable zoom', () => {
   expect(isCardOnScreen(card, camera, narrow)).toBe(false);
   const next = revealCanvasCard(card, camera, narrow);
