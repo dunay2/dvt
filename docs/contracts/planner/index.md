@@ -15,6 +15,7 @@ ExecutionPlan and planner-related schemas and admission contracts.
 - `packages/@dvt/contracts/src/contracts/planner/CanvasAuthoringFieldPolicy.v1.ts`
 - `packages/@dvt/contracts/src/contracts/planner/CustomPolicyNamespaceRegistry.v1.ts`
 - `packages/@dvt/contracts/src/contracts/planner/DbtFileExecutionGraph.v1.ts`
+- `packages/@dvt/contracts/src/contracts/planner/DbtFileModelCompatibility.v1.ts`
 - `packages/@dvt/contracts/src/contracts/planner/DbtFileOperation.v1.ts`
 - `packages/@dvt/contracts/src/contracts/planner/DbtFileResourceSelector.v1.ts`
 - `packages/@dvt/contracts/src/contracts/planner/DbtProjectGraphProjection.v1.ts`

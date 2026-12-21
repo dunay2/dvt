@@ -93,6 +93,17 @@ only. A parameterized step needs a private structured capture to retain
 event identifiers. Keep file logging and printing disabled and discard
 provider text. See the [protected model preview exercise](../evidence/ED-20261220-dbt-model-preview-sql.md).
 
+## Python dependencies in a PostgreSQL selection
+
+A native parse can accept a Python model on the PostgreSQL profile.
+The compiled code could then leak into SQL diagnostics.
+Treating parse success as execution readiness would allow a dependent
+build to begin materializing data before it fails. Check the original
+manifest lineage before compilation and keep independent SQL available.
+Suppress Python content in compiled SQL. Reproduce the
+[protected admission exercise](../evidence/ED-20261221-dbt-python-postgres-admission.md)
+after changes to imports, projections or selection.
+
 ## Response
 
 Suspend publishing through the affected worker deployment, keep compatible
