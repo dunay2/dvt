@@ -636,6 +636,31 @@ localized error path. Validate the response schema and matching Canvas and
 project root before exposing a graph. The API remains responsible for checking
 the workspace and `workspace:files:view` against the authenticated principal.
 
+### Model field order
+
+For [#4039](https://github.com/dunay2/dvt/issues/4039#issuecomment-7903211459),
+`ProjectDbtGraphFromFiles` and `AnalyzeSelectedDbtModel` read the model
+columns in the sequence supplied by the native dbt manifest. The same
+sequence participates in analysis identity and placement compatibility.
+A reordered file contract requires review before reuse of its field IDs.
+PostgreSQL may return the compiled SELECT in another order. Match that
+descriptor by name and emit the fields in declaration order.
+
+```mermaid
+flowchart LR
+   M[Model declaration] --> D[Ordered fields and identity]
+   S[Compiled SELECT] --> P[PostgreSQL descriptor by name]
+   D --> B[Bind current fields]
+   P --> B
+   B --> F[Preview and publish the same plan]
+```
+
+The previous adapter sorted model fields alphabetically. Exclude its
+persisted compilations through the private cache key version on rollout.
+A saved placement with an incompatible sequence stays unchanged and must
+be reviewed against the current declaration. Existing source selection,
+authorization, field comparison and result-type checks still apply.
+
 ## Catalogue File Inspection
 
 Clicking a file-backed model in the project catalogue uses the existing

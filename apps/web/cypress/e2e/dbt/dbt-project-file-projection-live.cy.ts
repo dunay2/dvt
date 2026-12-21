@@ -223,17 +223,18 @@ describe('dbt project file projection live vertical', () => {
       'true'
     );
     cy.get('[data-slot="shell-project-code-command"]').click();
-    cy.get(
-      `[data-slot="canvas-code-workspace-surface"] [data-workspace-path="${PROJECT_ROOT}/models/orders.sql"]`
-    )
+    const path = `${PROJECT_ROOT}/models/orders.sql`;
+    cy.get(`[data-slot="canvas-code-workspace-surface"] [data-workspace-path="${path}"]`)
       .should('be.visible')
       .and('have.length', 1)
       .click();
     cy.location('search').should('eq', '');
-    cy.get('[data-slot="canvas-code-main-tab"]').should('have.attr', 'aria-selected', 'true');
+    cy.get('[data-slot="canvas-code-main-tab"][aria-selected="true"]')
+      .should('have.length', 1)
+      .and('have.text', path);
     cy.get(
       '[data-slot="canvas-code-workspace-surface"] [data-slot="workspace-file-code-editor"]'
-    ).should('have.attr', 'data-file-path', `${PROJECT_ROOT}/models/orders.sql`);
+    ).should('have.attr', 'data-file-path', path);
     cy.get('[data-slot="canvas-workspace-tab"]').click();
     cy.get('a[data-slot="left-navigation-link"][href="/canvas"]').should(
       'have.attr',

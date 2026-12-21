@@ -17,12 +17,15 @@ import {
 import { resetE2eApiStubs } from '../../support/e2eApiStub';
 import { hasLiveProtectedRuntimeEnv, readLiveGraphDraft } from '../../support/liveProtectedRuntime';
 import {
-  createPublicationWorkspace,
   loadPublicationRows,
-  publicationRows,
   runPublicationModel,
   waitForPublicationConfig,
 } from '../../support/postgresPublicationFlow';
+import {
+  createPublicationWorkspace,
+  publicationColumns,
+  publicationRows,
+} from '../../support/postgresPublicationInputs';
 import { openWorkbenchProperties } from '../../support/relationalWorkbench/navigation';
 
 describe('Explicit PostgreSQL Sink live', () => {
@@ -93,7 +96,7 @@ describe('Explicit PostgreSQL Sink live', () => {
       expect(evidence.target).to.deep.include({ schema, relation });
       expect(evidence.publication.nodeId).to.equal(sinkId);
       expect(evidence.publication.outcome).to.equal('created');
-      loadPublicationRows(evidence.publication.token, publicationRows);
+      loadPublicationRows(evidence.publication.token, publicationRows, publicationColumns);
       assertPublicationReturn(runId, sinkId, evidence);
     });
   });

@@ -45,6 +45,29 @@ function readCompiledSql(
   return stringValue(resource.compiled_code);
 }
 
+function projectColumns(value: unknown, resourceType: DbtProjectAnalysisResource['resourceType']) {
+  const columns = collectionValues(value)
+    .map((columnValue) => {
+      const column = record(columnValue);
+      const columnName = stringValue(column.name);
+      if (columnName === undefined) return null;
+      return {
+        name: columnName,
+        ...(stringValue(column.data_type) === undefined
+          ? {}
+          : { dataType: stringValue(column.data_type) }),
+        ...(stringValue(column.description) === undefined
+          ? {}
+          : { description: stringValue(column.description) }),
+      };
+    })
+    .filter((column): column is NonNullable<typeof column> => column !== null);
+  // Model declarations bind by ordinal. Keep the existing canonical order for other resources.
+  return resourceType === 'model'
+    ? columns
+    : columns.sort((left, right) => left.name.localeCompare(right.name));
+}
+
 export function projectResource(
   value: unknown,
   rootProjectName: string,
@@ -81,23 +104,7 @@ export function projectResource(
     rootProjectName,
   });
   const description = typeof resource.description === 'string' ? resource.description : undefined;
-  const columns = collectionValues(resource.columns)
-    .map((columnValue) => {
-      const column = record(columnValue);
-      const columnName = stringValue(column.name);
-      if (columnName === undefined) return null;
-      return {
-        name: columnName,
-        ...(stringValue(column.data_type) === undefined
-          ? {}
-          : { dataType: stringValue(column.data_type) }),
-        ...(stringValue(column.description) === undefined
-          ? {}
-          : { description: stringValue(column.description) }),
-      };
-    })
-    .filter((column): column is NonNullable<typeof column> => column !== null)
-    .sort((left, right) => left.name.localeCompare(right.name));
+  const columns = projectColumns(resource.columns, projectedType);
   const testMetadata = projectTestMetadata(resource);
   const compiledSql = readCompiledSql(resource, projectedType, normalizedOriginalFilePath);
   const fqn = operation === 'compile' ? resource.fqn : undefined;
