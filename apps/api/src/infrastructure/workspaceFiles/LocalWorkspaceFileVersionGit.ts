@@ -5,6 +5,8 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 
 const exec = promisify(execFile);
+// The managed archive can sit below a long scoped runtime directory on Windows.
+const gitOptions = process.platform === 'win32' ? ['-c', 'core.longpaths=true'] : [];
 const options = { windowsHide: true, maxBuffer: 2_000_000, timeout: 15_000 };
 
 function gitEnvironment(directory: string): NodeJS.ProcessEnv {
@@ -46,6 +48,7 @@ export class LocalWorkspaceFileVersionGit {
     await exec(
       'git',
       [
+        ...gitOptions,
         'init',
         '--bare',
         '--template=',
@@ -72,8 +75,8 @@ export class LocalWorkspaceFileVersionGit {
     return new Promise<string>((resolve, reject) => {
       const subprocess = execFile(
         'git',
-        [`--git-dir=${this.directory}`, ...args],
-        { ...options, env: environment },
+        [...gitOptions, '--git-dir=.', ...args],
+        { ...options, cwd: this.directory, env: environment },
         (error, stdout) => (error == null ? resolve(stdout) : reject(error))
       );
       if (input !== undefined) {

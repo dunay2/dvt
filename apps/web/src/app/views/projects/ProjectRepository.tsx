@@ -112,9 +112,16 @@ function ProjectFiles({
           </select>
         </label>
       )}
-      {canReview && target && <DbtProjectGitPanel key={target.configuration} target={target} />}
+      {canReview && target && (
+        <DbtProjectGitPanel key={'dbt:' + target.configuration} target={target} />
+      )}
       {path && (
-        <RepositoryFile key={path} path={path} copy={copy} dbtProjectRoot={target?.projectRoot} />
+        <RepositoryFile
+          key={'file:' + path}
+          path={path}
+          copy={copy}
+          dbtProjectRoot={target?.projectRoot}
+        />
       )}
     </div>
   );

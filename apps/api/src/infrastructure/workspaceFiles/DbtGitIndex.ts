@@ -12,16 +12,10 @@ async function hashFiles(
   write: boolean
 ): Promise<Blobs> {
   const { entries } = source.revision;
-  const paths = entries.map((file) => './' + file.path + '\n').join('');
+  const prefix = source.directory.replaceAll('\\', '/') + '/';
+  const paths = entries.map((file) => prefix + file.path + '\n').join('');
   const hashes = await git.run(
-    [
-      '-C',
-      source.directory,
-      'hash-object',
-      '--no-filters',
-      '--stdin-paths',
-      ...(write ? ['-w'] : []),
-    ],
+    ['hash-object', '--no-filters', '--stdin-paths', ...(write ? ['-w'] : [])],
     paths
   );
   const ids = hashes.trim().split(/\r?\n/);

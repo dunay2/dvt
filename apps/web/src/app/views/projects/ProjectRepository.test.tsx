@@ -144,6 +144,8 @@ it('reviews the saved project on demand, confirms the exact tree and refreshes f
       () => getFileHistory.mock.calls.at(-1)?.[0] === 'sales/models/orders.sql'
     );
     expect(getFileHistory.mock.calls.at(-1)?.[2]).toMatchObject({ dbtProjectRoot: 'sales' });
+    expect(screen.getAllByRole('region', { name: config })).toHaveLength(1);
+    expect(screen.getByText('No saved changes to commit.')).toBeDefined();
     await select('other/macros/round.sql');
     await waitForReactQuery(
       () => getFileHistory.mock.calls.at(-1)?.[2]?.dbtProjectRoot === 'other'

@@ -108,6 +108,17 @@ it('reviews only the saved authored project and creates one real root-relative m
   expect(await repo.listFileHistory(scope, model)).toEqual([]);
 });
 
+it('supports Git objects below a long scoped runtime path', async () => {
+  const nested = path.join(root, 'selected-closure-'.repeat(6));
+  work = resolveWorkspaceScopeStorageRoot(nested, scope);
+  repo = new LocalWorkspaceFileHistoryRepository({ root: nested });
+  await save(config, 'name: sales');
+  await save(model, contents);
+  const sha = await commit(await review());
+  expect(await repo.getFileVersionContent(sales, model, sha)).toBe(contents);
+  expect((await review()).changes).toEqual([]);
+});
+
 it('tracks edits, deletion and pagination for the selected file without mixing project changes', async () => {
   const first = await commit(await review());
   await save('sales/models/stock.sql', 'select 2');
