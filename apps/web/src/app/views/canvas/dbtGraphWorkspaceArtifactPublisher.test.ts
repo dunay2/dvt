@@ -24,8 +24,9 @@ function file(path: string, content: string, revision: string): FileContent {
 }
 
 function applied(
-  request: Parameters<IGraphDbtWorkspaceArtifactPublicationCommandPort['publish']>[0]
+  input: Parameters<IGraphDbtWorkspaceArtifactPublicationCommandPort['publish']>[0]
 ): Awaited<ReturnType<IGraphDbtWorkspaceArtifactPublicationCommandPort['publish']>> {
+  const request = PublishGraphDbtWorkspaceArtifactsRequestSchema.parse(input);
   return {
     schemaVersion: 'graph-dbt-workspace-artifact-publication.v1' as const,
     kind: 'applied' as const,
@@ -220,7 +221,7 @@ describe('DBT graph workspace artifact publisher', () => {
       writtenArtifactPaths: ['dbt_project.yml', 'models/orders.sql', 'models/schema.yml'],
     });
     expect(publish).toHaveBeenCalledTimes(1);
-    const request = publish.mock.calls[0]![0];
+    const request = PublishGraphDbtWorkspaceArtifactsRequestSchema.parse(publish.mock.calls[0]![0]);
     expect(request.artifacts.every((artifact) => artifact.expectedRevision.kind === 'absent')).toBe(
       true
     );

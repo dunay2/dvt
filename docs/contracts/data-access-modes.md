@@ -219,6 +219,16 @@ filters, literals and relation names. Discard a stale pair before display.
 Estimates cannot establish equivalent results or elapsed time. GET compare
 remains transient for compatibility.
 
+#### Publish the inspected native model to dbt
+
+`GenerateDbtWorkspaceArtifacts` uses the existing protected
+`POST /workspace/dbt/graph-artifacts/publications` command. The native variant
+requires graph read, file read and file write in the same scope. The server
+resolves the full Transform and verifies the reviewed executable SQL and
+provenance under graph-draft authorization. It admits a dbt identifier and
+projection identity only. Display SQL, arbitrary file contents, paths and
+partial relations are ineligible. See the [generation and conflict policy](../architecture/components/web/graph/dbt-project-import-and-source-authority-component.md#publish-a-saved-native-model-to-dbt).
+
 #### Target plan receipts
 
 [GH-3116](https://github.com/dunay2/dvt/issues/3116#issuecomment-7886389138)

@@ -3,7 +3,6 @@ import {
   GRAPH_DBT_MODEL_DIVERGENCE_MARKER_PREFIX,
   parseGraphDbtModelDivergenceMarker,
 } from '@dvt/contracts';
-import { sha256HexUtf8 } from '@dvt/crypto';
 
 import type { ExpectedWorkspaceFileRevision } from '../../ports/workspace';
 
@@ -35,9 +34,7 @@ function contentRevision(file: CurrentWorkspaceSqlFile): ExpectedWorkspaceFileRe
   return { kind: 'content_sha256', value: file.contentSha256 };
 }
 
-export function createGraphDraftMarkedDbtModelSql(payload: string): string {
-  return `${GRAPH_DBT_MODEL_DIVERGENCE_MARKER_PREFIX}${sha256HexUtf8(payload)}\n${payload}`;
-}
+export { createGraphDraftMarkedDbtModelSql } from '@dvt/contracts';
 
 export function classifyGraphModelSqlPublication(args: {
   proposedContent: string;

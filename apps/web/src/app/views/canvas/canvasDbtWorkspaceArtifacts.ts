@@ -9,7 +9,7 @@ import {
   createDbtModelArtifactProjector,
   type DbtModelArtifactProjection,
 } from './canvasDbtModelArtifactProjection';
-import { createGraphDraftMarkedDbtModelSql } from './dbtGraphModelSqlPublicationPolicy';
+import { buildDbtProjectYaml, createGraphDraftMarkedDbtModelSql } from '@dvt/contracts';
 import {
   projectDbtTestArtifact,
   type DbtTestArtifactProjection,
@@ -89,20 +89,6 @@ function buildSchemaYaml(
   lines.push('');
 
   return lines.join('\n');
-}
-
-function buildDbtProjectYaml(projectName: string): string {
-  return [
-    `name: ${projectName}`,
-    "version: '1.0.0'",
-    'config-version: 2',
-    '',
-    'profile: default',
-    '',
-    'model-paths:',
-    '  - models',
-    '',
-  ].join('\n');
 }
 
 type WorkspaceScope = Readonly<{

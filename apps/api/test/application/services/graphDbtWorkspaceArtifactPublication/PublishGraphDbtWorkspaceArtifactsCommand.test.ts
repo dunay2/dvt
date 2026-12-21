@@ -144,7 +144,8 @@ describe('PublishGraphDbtWorkspaceArtifactsCommand', () => {
           ])
         )
       ),
-      { apply }
+      { apply },
+      { prepare: vi.fn() }
     );
 
     await expect(command.execute({ scope: SCOPE, ...request })).resolves.toMatchObject({
@@ -181,7 +182,8 @@ describe('PublishGraphDbtWorkspaceArtifactsCommand', () => {
     const command = new PublishGraphDbtWorkspaceArtifactsCommand(
       allowedAuthorityPolicy(),
       workspaceFiles(),
-      { apply }
+      { apply },
+      { prepare: vi.fn() }
     );
 
     await expect(command.execute({ scope: SCOPE, ...REQUEST })).resolves.toMatchObject({
@@ -221,7 +223,8 @@ describe('PublishGraphDbtWorkspaceArtifactsCommand', () => {
     const command = new PublishGraphDbtWorkspaceArtifactsCommand(
       allowedAuthorityPolicy(),
       workspaceFiles(),
-      { apply }
+      { apply },
+      { prepare: vi.fn() }
     );
 
     await expect(command.execute({ scope: SCOPE, ...REQUEST })).resolves.toEqual({
@@ -245,7 +248,8 @@ describe('PublishGraphDbtWorkspaceArtifactsCommand', () => {
         })
       ),
       workspaceFiles(),
-      { apply }
+      { apply },
+      { prepare: vi.fn() }
     );
 
     await expect(command.execute({ scope: SCOPE, ...REQUEST })).resolves.toEqual({
@@ -267,7 +271,8 @@ describe('PublishGraphDbtWorkspaceArtifactsCommand', () => {
         })
       ),
       workspaceFiles(),
-      { apply }
+      { apply },
+      { prepare: vi.fn() }
     );
 
     await expect(command.execute({ scope: SCOPE, ...REQUEST })).resolves.toEqual({
@@ -289,7 +294,8 @@ describe('PublishGraphDbtWorkspaceArtifactsCommand', () => {
         })
       ),
       workspaceFiles(),
-      { apply }
+      { apply },
+      { prepare: vi.fn() }
     );
 
     await expect(command.execute({ scope: SCOPE, ...REQUEST })).resolves.toEqual({
@@ -336,7 +342,8 @@ describe('PublishGraphDbtWorkspaceArtifactsCommand', () => {
           currentContentSha256
         ),
       }),
-      { apply }
+      { apply },
+      { prepare: vi.fn() }
     );
 
     await expect(command.execute({ scope: SCOPE, ...request })).resolves.toEqual({

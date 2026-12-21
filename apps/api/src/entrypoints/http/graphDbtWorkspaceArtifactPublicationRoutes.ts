@@ -1,5 +1,5 @@
 /** Owned concern: adapt graph-derived dbt artifact publication to protected HTTP. */
-import { PublishGraphDbtWorkspaceArtifactsRequestSchema } from '@dvt/contracts';
+import { GraphDbtWorkspacePublicationInputSchema } from '@dvt/contracts';
 import type { FastifyInstance, FastifyReply } from 'fastify';
 
 import { AUTHORIZATION_ACTION } from '../../application/ports/accessDecision.js';
@@ -12,6 +12,7 @@ import {
 } from '../../application/ports/workspaceFiles.js';
 import type { AuthorizeCommandScopeService } from '../../application/services/authorizeCommandScopeService.js';
 
+import { respondTransformProjectionFailure } from './canvasTransformSqlRoutes.js';
 import {
   authorizeScopedDbtProjectFiles,
   type DbtProjectFileScopeQuery,
@@ -36,21 +37,27 @@ export function registerGraphDbtWorkspaceArtifactPublicationRoutes(
     RUNTIME_ROUTE_PATH.graphDbtWorkspaceArtifactPublications,
     { config: { rateLimit: deps.rateLimit } },
     async (request, reply) => {
-      const parsed = PublishGraphDbtWorkspaceArtifactsRequestSchema.safeParse(request.body);
+      const parsed = GraphDbtWorkspacePublicationInputSchema.safeParse(request.body);
       if (!parsed.success) return respondInvalidRequest(reply);
 
       const authorized = await authorizeScopedDbtProjectFiles(
         request,
         reply,
         deps,
-        AUTHORIZATION_ACTION.workspaceFilesSave
+        'nativeModel' in parsed.data ? 'read-and-save' : AUTHORIZATION_ACTION.workspaceFilesSave
       );
       if (!authorized) return;
 
       try {
         reply
           .code(200)
-          .send(await deps.command.execute({ scope: authorized.scope, ...parsed.data }));
+          .send(
+            await deps.command.execute(
+              'nativeModel' in parsed.data
+                ? { ...authorized, ...parsed.data }
+                : { scope: authorized.scope, ...parsed.data }
+            )
+          );
       } catch (error) {
         if (error instanceof WorkspaceFileBatchIdempotencyConflictError) {
           reply.code(409).send({
@@ -68,7 +75,7 @@ export function registerGraphDbtWorkspaceArtifactPublicationRoutes(
           respondInvalidRequest(reply);
           return;
         }
-        throw error;
+        respondTransformProjectionFailure(reply, error);
       }
     }
   );
