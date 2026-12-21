@@ -1,24 +1,31 @@
-/** Lose the response after real admission and recover the same Run through the Preview dialog. */
+/** Verify one admitted Run through both Code and Flow after discarding its real response. */
 import type { WorkspaceGraphDraftScope } from '@dvt/contracts';
+
+import { readLiveRunIds } from './liveProtectedRuntime';
+
+const previewButton = '[data-slot="plan-preview-start-run"]';
 
 export function submitPublicationRun(
   scope: WorkspaceGraphDraftScope,
   loseReceipt: boolean
 ): Cypress.Chainable<string> {
-  if (loseReceipt) return startRunWithLostReceipt(scope);
+  if (loseReceipt) return startRunWithLostReceipt(scope, previewButton);
   cy.intercept('POST', '**/runs/start').as('publicationStart');
-  clickStartRun();
+  clickStartRun(previewButton);
   return cy.wait('@publicationStart').then(({ response }) => {
     expect(response?.statusCode, response?.body?.error?.reason).to.equal(202);
     return response!.body.runId as string;
   });
 }
 
-function clickStartRun(): void {
-  cy.get('[data-slot="plan-preview-start-run"]').should('be.enabled').click();
+function clickStartRun(selector: string): void {
+  cy.get(selector).should('be.enabled').click();
 }
 
-function startRunWithLostReceipt(scope: WorkspaceGraphDraftScope): Cypress.Chainable<string> {
+export function startRunWithLostReceipt(
+  scope: WorkspaceGraphDraftScope,
+  selector: string
+): Cypress.Chainable<string> {
   let admittedRunId: string;
   let originalKey: string | string[] | undefined;
   let originalBody: unknown;
@@ -32,10 +39,12 @@ function startRunWithLostReceipt(scope: WorkspaceGraphDraftScope): Cypress.Chain
       response.send({ statusCode: 502, body: 'Gateway lost the Run receipt' });
     });
   }).as('lostRunReceipt');
-  clickStartRun();
-  cy.wait('@lostRunReceipt').its('response.statusCode').should('equal', 502);
+  clickStartRun(selector);
+  cy.wait('@lostRunReceipt', { requestTimeout: 120_000 })
+    .its('response.statusCode')
+    .should('equal', 502);
   cy.intercept('POST', '**/runs/start').as('replayedRunReceipt');
-  cy.get('[data-slot="plan-preview-start-run"]').should('have.text', 'Recover Run').click();
+  cy.get(selector).should('have.text', 'Recover Run').and('be.enabled').click();
   cy.wait('@replayedRunReceipt').then(({ request, response }) => {
     expect(originalKey).to.match(/^start-run:/);
     expect(request.headers['idempotency-key']).to.equal(originalKey);
@@ -43,22 +52,8 @@ function startRunWithLostReceipt(scope: WorkspaceGraphDraftScope): Cypress.Chain
     expect(response?.statusCode).to.equal(202);
     expect(response?.body).to.include({ runId: admittedRunId, duplicate: true });
   });
-  return cy.then(() => assertOnlyRun(scope, admittedRunId));
-}
-
-function assertOnlyRun(
-  { tenantId, projectId, environmentId }: WorkspaceGraphDraftScope,
-  runId: string
-): Cypress.Chainable<string> {
-  const query = new URLSearchParams({ tenantId, projectId, environmentId });
-  return cy
-    .request({
-      url: `${String(Cypress.env('apiBaseUrl'))}/runs?${query}`,
-      auth: { bearer: String(Cypress.env('apiBearerToken')) },
-    })
-    .then(({ body }) => {
-      expect(body.items).to.have.length(1);
-      expect(body.items[0].runId).to.equal(runId);
-      return runId;
-    });
+  return readLiveRunIds(scope).then((ids) => {
+    expect(ids).to.deep.equal([admittedRunId]);
+    return admittedRunId;
+  });
 }

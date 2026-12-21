@@ -7,7 +7,7 @@ import type { PlanPreviewOutcome } from '../../ports/plans';
 import type { FileContent } from '../../ports/workspace';
 import { DEFAULT_USER_PERMISSIONS, useAuthorizationStore } from '../../stores/authorizationStore';
 import { useUiLayoutStore } from '../../stores/uiLayoutStore';
-import type { RunStartReceipt } from '../../ports/runs';
+import { RunStartReceiptUnavailableError, type RunStartReceipt } from '../../ports/runs';
 import { executableContextFixture, seedFileFixture } from './codeWorkspaceFileContext.test-support';
 import { acceptedPlan, createCodeModelCommandsHarness } from './CodeModelCommands.test-support';
 
@@ -31,6 +31,55 @@ describe('Code model compilation and materialization', () => {
     await h.click('execute');
     expect(h.startRun).toHaveBeenCalledOnce();
     expect(h.ui.container.textContent).toContain('View run');
+  });
+
+  it('announces recovery while waiting for the original receipt', async () => {
+    h.ui = await withTestQueryClient(h.render());
+    await h.click('compile');
+    h.startRun.mockRejectedValueOnce(new RunStartReceiptUnavailableError('pending-file-run'));
+    await h.click('execute');
+    let finish!: (receipt: RunStartReceipt) => void;
+    h.startRun.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        })
+    );
+    await h.click('execute');
+    const status = h.ui.container.querySelector('[role="status"]');
+    expect(status?.textContent).toBe('Recovering run…');
+    expect(h.button('execute').disabled).toBe(true);
+    await act(async () => {
+      finish({ accepted: true, runId: 'original-run' });
+    });
+    expect(h.ui.container.querySelector('a')?.getAttribute('href')).toBe('/runs/original-run');
+  });
+
+  it('keeps recovery on an uncertain receipt and retires it when the principal changes', async () => {
+    const { principalId, principalType } = useAuthorizationStore.getState();
+    try {
+      useAuthorizationStore.setState({ principalId: 'owner', principalType: 'user' });
+      h.ui = await withTestQueryClient(h.render());
+      await h.click('compile');
+      await h.click('execute');
+      expect(h.ui.container.textContent).toContain('View run');
+      h.startRun.mockRejectedValue(new RunStartReceiptUnavailableError('pending-file-run'));
+      await h.click('execute');
+      expect(h.ui.container.textContent).not.toContain('View run');
+      await h.click('execute');
+      expect(h.startRun.mock.calls[2]?.[0]).toHaveProperty('retryOf', 'pending-file-run');
+      expect(h.button('execute').textContent).toBe('Recover Run');
+      await act(async () => {
+        useAuthorizationStore.setState({ principalId: 'another-user' });
+      });
+      expect(h.button('execute').disabled).toBe(true);
+      expect(h.button('execute').textContent).toBe('Execute');
+      expect(h.button('compile').disabled).toBe(false);
+    } finally {
+      await act(async () => {
+        useAuthorizationStore.setState({ principalId, principalType });
+      });
+    }
   });
 
   // A prior success must not survive any invalidating editor/session transition.

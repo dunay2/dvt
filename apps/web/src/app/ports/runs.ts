@@ -24,6 +24,8 @@ export type StartRunInput = {
   planRef: PlanRef;
   workspaceScope: WorkspaceScope;
   selection: ExecutionSelection;
+  /** Local proof of a pending attempt. It never forms part of the StartRun payload. */
+  readonly retryOf?: string;
 };
 
 export type RunStartReceipt = {
@@ -34,8 +36,14 @@ export type RunStartReceipt = {
 };
 
 export class RunStartReceiptUnavailableError extends Error {
-  constructor(cause: unknown) {
-    super('Run receipt unavailable. Retry the same plan to recover this request.', { cause });
+  constructor(
+    readonly attemptId: string,
+    options: Readonly<ErrorOptions & { message?: string | undefined }> = {}
+  ) {
+    super(
+      options.message ?? 'Run receipt unavailable. Retry the same plan to recover this request.',
+      options
+    );
     this.name = 'RunStartReceiptUnavailableError';
   }
 }

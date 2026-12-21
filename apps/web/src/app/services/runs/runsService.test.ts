@@ -3,7 +3,7 @@
 import { parseExecutionSelection } from '@dvt/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { StartRunInput } from '../../ports/runs';
+import { RunStartReceiptUnavailableError, type StartRunInput } from '../../ports/runs';
 import { useAuthorizationStore } from '../../stores/authorizationStore';
 import { useSessionStore } from '../../stores/sessionStore';
 import { makePlanRef } from '../../testing/contractTestUtils';
@@ -692,7 +692,21 @@ describe('runsService runtime contract', () => {
     );
   });
 
-  it.each([401, 403, 404, 409, 422, 500])(
+  it.each([408, 500, 502, 503, 504])(
+    'retains the original transport error and pending StartRun after an inconclusive HTTP %s',
+    async (statusCode) => {
+      const apiClient = createApiClientMock();
+      const error = createApiError(statusCode);
+      vi.mocked(apiClient.postJson).mockRejectedValueOnce(error);
+      const submission = createRunsService(apiClient).startRun(createStartRunInput());
+      await expect(submission).rejects.toBeInstanceOf(RunStartReceiptUnavailableError);
+      await expect(submission).rejects.toHaveProperty('cause', error);
+      expect(sessionStorage.length).toBe(1);
+      expect(apiClient.postJson).toHaveBeenCalledOnce();
+    }
+  );
+
+  it.each([401, 403, 404, 409, 422])(
     'propagates runtime API error for startRun (%s)',
     async (statusCode) => {
       const apiClient = createApiClientMock();

@@ -43,11 +43,18 @@ export function useCanvasRunStartHandler({
     };
   }, [scopeKey]);
 
+  const currentSubmission = submission?.scopeKey === scopeKey ? submission : null;
+
   function showFailure(failure: CanvasRunStartFailure) {
     const rejection = presentCanvasRunStartFailure(failure);
     shellFeedback.error(rejection.message);
     if (failure.kind === 'receipt-unavailable') {
-      setSubmission({ scopeKey, status: failure.kind, message: rejection.message });
+      setSubmission({
+        scopeKey,
+        status: failure.kind,
+        message: rejection.message,
+        attemptId: failure.attemptId,
+      });
       setPlanModalOpen(true);
       return;
     }
@@ -68,6 +75,9 @@ export function useCanvasRunStartHandler({
       observeReadiness,
       runsService,
       sessionContext,
+      ...(currentSubmission?.status === 'receipt-unavailable' && {
+        retryOf: currentSubmission.attemptId,
+      }),
     });
 
     inFlight.current = null;
@@ -92,6 +102,6 @@ export function useCanvasRunStartHandler({
   return {
     handleStartRun,
     isRunPending: submission?.status === 'pending',
-    runSubmission: submission?.scopeKey === scopeKey ? submission : null,
+    runSubmission: currentSubmission,
   };
 }

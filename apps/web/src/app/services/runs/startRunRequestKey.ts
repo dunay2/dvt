@@ -20,13 +20,34 @@ function startRunStorageAddress(request: Readonly<Record<string, unknown>>): str
   return `dvt:start-run:v2:${fingerprint}`;
 }
 
-export function retainStartRunRequestKey(request: Readonly<Record<string, unknown>>) {
+function attemptIdentity(address: string, key: string): string {
+  return sha256HexUtf8(jcsCanonicalize([address, key]));
+}
+
+function requirePendingKey(address: string, key: string | null, retryOf: string): string {
+  if (key && attemptIdentity(address, key) === retryOf) return key;
+  throw new Error(
+    getApplicationLanguage() === 'es'
+      ? 'El intento ya no está disponible en esta pestaña. Revisa Ejecuciones antes de iniciar otro.'
+      : 'This attempt is no longer available in this tab. Check Runs before starting another.'
+  );
+}
+
+export function retainStartRunRequestKey(
+  request: Readonly<Record<string, unknown>>,
+  retryOf?: string
+) {
   const address = startRunStorageAddress(request);
   const storage = globalThis.sessionStorage;
-  const key = storage.getItem(address) ?? createBrowserIdempotencyKey('start-run');
-  storage.setItem(address, key);
+  const stored = storage.getItem(address);
+  const key =
+    retryOf === undefined
+      ? (stored ?? createBrowserIdempotencyKey('start-run'))
+      : requirePendingKey(address, stored, retryOf);
+  if (stored === null) storage.setItem(address, key);
   return {
     key,
+    attemptId: retryOf ?? attemptIdentity(address, key),
     release: () => {
       if (storage.getItem(address) === key) storage.removeItem(address);
     },

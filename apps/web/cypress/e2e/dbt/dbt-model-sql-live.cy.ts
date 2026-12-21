@@ -13,8 +13,10 @@ import {
   hasLiveProtectedRuntimeEnv,
   readLiveRunIds,
   readLiveWorkspaceFile,
+  resolveLiveWorkspaceSession,
   waitForLiveWorkspaceFileContent,
 } from '../../support/liveProtectedRuntime';
+import { startRunWithLostReceipt } from '../../support/startRunReceiptReplay';
 
 const root = 'sales_preview';
 const canvas = 'sales-preview';
@@ -89,8 +91,18 @@ function preview(fee: boolean): void {
   checkSql(fee);
 }
 
-function execute(failed = false): void {
-  cy.get('[data-slot="code-execute-model"]').should('be.enabled').click();
+function execute(outcome: 'recover' | 'success' | 'failed' = 'success'): void {
+  const failed = outcome === 'failed';
+  const selector = '[data-slot="code-execute-model"]';
+  if (outcome === 'recover') {
+    startRunWithLostReceipt(resolveLiveWorkspaceSession(), selector).then((id) => {
+      cy.get('[data-slot="code-model-commands"] a[href^="/runs/"]').should(
+        'have.attr',
+        'href',
+        '/runs/' + id
+      );
+    });
+  } else cy.get(selector).should('be.enabled').click();
   cy.wait('@preview', { responseTimeout: 120_000 }).then(({ request, response }) => {
     expect(response?.statusCode).to.equal(200);
     expect(request.body).not.to.have.property('inspectDbtModel');
@@ -161,7 +173,8 @@ describe('Model SQL from Code and the active dbt profile', () => {
         "' and table_name in ('stg_orders','costs')",
       []
     );
-    execute();
+    execute('recover');
+    cy.get('@preview.all').should('have.length', 2);
     published(true);
     preview(false);
     published(true);
@@ -174,7 +187,7 @@ describe('Model SQL from Code and the active dbt profile', () => {
     replaceLiveWorkspaceFile(file, broken);
     preview(true);
     published(false);
-    execute(true);
+    execute('failed');
     published(false);
     replaceLiveWorkspaceFile(file, model);
     open();
