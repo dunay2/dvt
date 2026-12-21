@@ -77,6 +77,7 @@ ExecutionPlan and planner-related schemas and admission contracts.
 - `packages/@dvt/contracts/src/contracts/planner/postgres/DvtPostgresPublicationBoundary.v1.ts`
 - `packages/@dvt/contracts/src/contracts/planner/postgres/DvtPostgresRelationTarget.v1.ts`
 - `packages/@dvt/contracts/src/contracts/planner/postgres/DvtPostgresWorkloadConstraints.ts`
+- `packages/@dvt/contracts/src/contracts/planner/RunPlanProvenance.v1.ts`
 - `packages/@dvt/contracts/src/contracts/planner/StepKindRegistry.v1.ts`
 - `packages/@dvt/contracts/src/contracts/planner/StoredPlanArtifactValidation.v1.ts`
 - `packages/@dvt/contracts/src/contracts/planner/TransformationFlowPreview.v1.ts`
