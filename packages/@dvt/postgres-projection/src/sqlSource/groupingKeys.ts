@@ -48,14 +48,10 @@ export function bindGroupKeys(context: PredicateContext, nodes: readonly unknown
     return { keys: values.map((node) => bindGroupKey(context, node)), withTotal: false };
   const set = sqlObject(grouping['GroupingSet']);
   const items = sqlList(set['content']).map(sqlObject);
+  const singleSet = values.length === 1 && set['kind'] === 'GROUPING_SET_SETS';
+  const pair = items.length === 2 && items.some(isEmptyGroup);
   const field = items.find((item) => item['ColumnRef'] != null);
-  if (
-    values.length !== 1 ||
-    set['kind'] !== 'GROUPING_SET_SETS' ||
-    items.length !== 2 ||
-    !field ||
-    !items.some(isEmptyGroup)
-  )
+  if (!singleSet || !pair || !field)
     return sourceError(
       'unsupported_sql',
       'Expected a single grouping key and its grand total.',
