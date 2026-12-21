@@ -27,6 +27,7 @@ Open technical and delivery risks that still need mitigation or explicit accepta
 - [Explicit Sink Identity Across Authoring And Publication Admission](explicit-postgres-sink-20261015.md)
 - [Incompatible runtime and tooling versions in Raven 0.25.0](release-dependencies-20261216.md)
 - [JOIN operand conversion](explicit-join-cast-20261203.md)
+- [Literal CTE inputs in connected models](postgres-literal-cte-20261221.md)
 - [LOCAL generation persistence admission risks](local-generation-persistence-20261017.md)
 - [LOCAL metadata is not authorization or runtime proof](local-metadata-not-runtime-proof-20261016.md)
 - [LOCAL storage pathname and native-creation verification limits](local-storage-native-proof-20261017.md)

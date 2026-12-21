@@ -1,10 +1,10 @@
 {
   "summary": {
     "adrs": 67,
-    "evidenceDocs": 105,
+    "evidenceDocs": 106,
     "normativeDocs": 242,
     "statusDocs": 11,
-    "total": 425
+    "total": 426
   },
   "catalogs": [
     {
@@ -14,8 +14,8 @@
     },
     {
       "name": "evidenceDocs",
-      "count": 105,
-      "contentSha256": "ba0dad5c24b8b2f7e9ec03d11172eb043d1b05029cfe52b1c39dd4b44f32882c"
+      "count": 106,
+      "contentSha256": "8b25557c712134ca2d83dfe8fe0ba0a4952ad137a5adec1fbacc578c1bb27fcf"
     },
     {
       "name": "normativeDocs",
