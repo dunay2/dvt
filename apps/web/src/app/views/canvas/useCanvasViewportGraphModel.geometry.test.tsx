@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 
-import { act } from 'react';
+import { act, useLayoutEffect } from 'react';
+import { withTestQueryClient } from '../../../testing/reactQueryHarness';
+import { useCanvasViewportGraphModel } from './useCanvasViewportGraphModel';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import * as projection from './canvasViewportNodeProjection';
 import * as presentation from './canvasNodePresentationProjection';
@@ -29,6 +31,55 @@ import {
 } from './useCanvasViewportGraphModel.test.support';
 
 describe('useCanvasViewportGraphModel geometry invalidation', () => {
+  it('commits only current cards and connections after a saved Flow loses or replaces a model', async () => {
+    const source = buildCanonicalNode('source', 'dvt:source', 'input');
+    const original = buildCanonicalNode('original', 'dvt:transform', 'transform');
+    const other = buildCanonicalNode('other', 'dvt:transform', 'transform');
+    const input = (
+      target: typeof original | null
+    ): ReturnType<typeof buildViewportGraphModelArgs> =>
+      buildViewportGraphModelArgs({
+        draftSemanticGraph: { canonicalNodes: [source, original, other], canonicalEdges: [] },
+        visibleNodeIds: target ? [source.id, target.id] : [source.id],
+        visibleEdges: target ? [{ sourceId: source.id, targetId: target.id }] : [],
+      });
+    const frames: { cards: string[]; targets: string[]; selected: string[] }[] = [];
+    function Viewport({ graph }: Readonly<{ graph: ReturnType<typeof input> }>): null {
+      const { nodes, edges, onNodesChange } = useCanvasViewportGraphModel(graph);
+      useLayoutEffect(() => {
+        frames.push({
+          cards: nodes.map((node) => node.id),
+          targets: edges.map((edge) => edge.target),
+          selected: nodes.filter((node) => node.selected).map((node) => node.id),
+        });
+      });
+      useLayoutEffect(() => {
+        onNodesChange([{ id: original.id, type: 'select', selected: true }]);
+      }, [onNodesChange]);
+      useLayoutEffect(() => {
+        if (graph.visibleNodeIds.length === 1) {
+          onNodesChange([
+            { id: other.id, type: 'dimensions', dimensions: { width: 384, height: 179 } },
+          ]);
+        }
+      }, [graph, onNodesChange]);
+      return null;
+    }
+    const mounted = await withTestQueryClient(<Viewport graph={input(original)} />);
+    onTestFinished(mounted.cleanup);
+    expect(frames.at(-1)?.selected).toEqual([original.id]);
+    for (const model of [other, null, original]) {
+      frames.length = 0;
+      await mounted.render(<Viewport graph={input(model)} />);
+      expect(frames.length).toBeGreaterThan(0);
+      for (const frame of frames) {
+        expect(frame.cards).toEqual(model ? [source.id, model.id] : [source.id]);
+        expect(frame.targets).toEqual(model ? [model.id] : []);
+        expect(frame.selected).toEqual([]);
+      }
+    }
+  });
+
   it.each([false, true])(
     'projects only changed inputs with strict mode set to %s',
     async (strict) => {
