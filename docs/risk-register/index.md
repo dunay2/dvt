@@ -43,6 +43,7 @@ Open technical and delivery risks that still need mitigation or explicit accepta
 - [Precision and peer groups in percentage calculations](postgres-rounded-share-20261221.md)
 - [Precision and version compatibility for moving averages](postgres-rounded-window-20261221.md)
 - [Project edits can target an unauthorized or superseded scope](project-administration-20261129.md)
+- [Protect the reviewed model and its files](canvas-native-dbt-publication-20261221.md)
 - [Readable SQL inspection](readable-model-sql-20261116.md)
 - [Retained Model configuration can appear operational](incomplete-model-draft-execution-20261127.md)
 - [Scoped directory discovery](workspace-directory-pages-20261118.md)
