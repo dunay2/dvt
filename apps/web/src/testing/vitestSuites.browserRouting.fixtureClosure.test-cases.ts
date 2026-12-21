@@ -129,31 +129,32 @@ export function registerBrowserRoutingFixtureClosure(): void {
         .sort((left, right) => left.localeCompare(right));
       const expected = {
         controlled: [
-          'canvas-calculated-column-authoring',
-          'canvas-card-field-lifecycle',
-          'canvas-geometry-performance',
-          'canvas-happy-path-draggable',
-          'canvas-model-composition',
-          'canvas-ready-node-authoring',
+          'canvas/canvas-calculated-column-authoring',
+          'canvas/canvas-card-field-lifecycle',
+          'canvas/canvas-geometry-performance',
+          'canvas/canvas-happy-path-draggable',
+          'canvas/canvas-model-composition',
+          'canvas/canvas-ready-node-authoring',
         ],
         available: [
-          'canvas-column-lineage-mapping',
-          'canvas-dvt-join-preview-live',
-          'canvas-dvt-sink-publication-live',
-          'canvas-first-authoring-live',
-          'canvas-postgres-typed-join-live',
-          'canvas-relation-identity-live',
+          'canvas/canvas-column-lineage-mapping',
+          'canvas/canvas-dvt-join-preview-live',
+          'canvas/canvas-dvt-sink-publication-live',
+          'canvas/canvas-first-authoring-live',
+          'canvas/canvas-postgres-typed-join-live',
+          'canvas/canvas-relation-identity-live',
+          'sql/sql-worksheet-analytics-live',
         ],
       };
       expect(consumers).toEqual(
         Object.values(expected)
           .flat()
-          .map((name) => resolve(`cypress/e2e/canvas/${name}.cy.ts`))
+          .map((name) => resolve(`cypress/e2e/${name}.cy.ts`))
           .sort((left, right) => left.localeCompare(right))
       );
       for (const [capability, names] of Object.entries(expected)) {
         for (const name of names) {
-          const path = `apps/web/cypress/e2e/canvas/${name}.cy.ts`;
+          const path = `apps/web/cypress/e2e/${name}.cy.ts`;
           expect(
             resolveWebVitestChangedSuitePlan([path]).browserCommands.map(
               (entry) => entry.capability

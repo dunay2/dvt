@@ -928,6 +928,47 @@ test('seedSelectedClosureLocalWarehouseProof explicitly seeds both external fixt
   ]);
 });
 
+test('only the analytical worksheet selection seeds sales in its existing lease', async () => {
+  const url = 'postgresql://proof@127.0.0.1/claimed-lease';
+  const target = '/repo/apps/web/cypress/e2e/sql/sql-worksheet-analytics-live.cy.ts';
+  const calls = [];
+  const options = {
+    log: () => {},
+    seedLocalPostgresProofData: async (db) => calls.push(['postgres', db]),
+    seedPcv1PostgresProofData: async (db) => calls.push(['pcv1', db]),
+    seedAnalyticalWorksheet: async (db) => calls.push(['sales', db]),
+  };
+  const base = [
+    ['postgres', url],
+    ['pcv1', url],
+  ];
+  await seedSelectedClosureLocalWarehouseProof(
+    { DATABASE_URL: url },
+    { ...options, specPaths: [target + '.other'] }
+  );
+  assert.deepEqual(calls, base);
+  calls.length = 0;
+  const selection = {
+    ...options,
+    specPaths: ['/repo/apps/web/cypress/e2e/canvas/canvas-dvt-join-preview-live.cy.ts', target],
+  };
+  await seedSelectedClosureLocalWarehouseProof({ DATABASE_URL: url }, selection);
+  assert.deepEqual(calls, [...base, ['sales', url]]);
+  const failure = new Error('The worksheet sales view could not be created');
+  await assert.rejects(
+    seedSelectedClosureLocalWarehouseProof(
+      { DATABASE_URL: url },
+      {
+        ...selection,
+        seedAnalyticalWorksheet: async () => {
+          throw failure;
+        },
+      }
+    ),
+    (error) => error === failure
+  );
+});
+
 test('PCV1 source preparation failure rejects the LIVE bootstrap without a fallback', async () => {
   const failure = new Error('External source preparation failed');
   await assert.rejects(

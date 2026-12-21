@@ -157,6 +157,23 @@ another suite catalog, runner or command/query rail.
   worker. The shared frame sampler also has a controlled consumer. Validate
   the physical helper closure and the independent keyboard and graph
   consumer lists when admitting a new proof.
+- [The analytical worksheet bank](https://github.com/dunay2/dvt/issues/4153#issuecomment-7909384267)
+  runs in native Chrome with
+  `node scripts/run-selected-closure-live-proof.cjs --spec apps/web/cypress/e2e/sql/sql-worksheet-analytics-live.cy.ts`.
+  Only this selection adds the synthetic sales view and dimensions to the
+  disposable database. Use the existing protected session, an empty Flow
+  and a real connection. Run the original SELECT in the worksheet, prepare
+  and confirm it, then open the saved model and compare its sample with the
+  execution receipt. When the worksheet becomes hidden, its [detached tooltip](https://github.com/dunay2/dvt/issues/4153#issuecomment-7909950549)
+  must leave Flow tabs usable by ordinary clicks. Match the persisted revision, semantic plan and field
+  identities. Both calls run against the same immutable data, including a
+  customer with no sales. Leave the guarded lab database intact.
+  Persist every confirmed model and compare its authorized preview with
+  the matching prefix of the worksheet output at its reported cap. For
+  complete equivalence, execute the model's PostgreSQL projection through
+  the same worksheet command and compare all columns, types, ordered rows
+  and multiplicities with the original statement, with a limit above both
+  result sizes. A truncated full execution fails the proof.
 - The typed PostgreSQL JOIN proof creates two source tables only in the
   selected closure's disposable database. Use native Chrome with
   `node scripts/run-selected-closure-live-proof.cjs --spec apps/web/cypress/e2e/canvas/canvas-postgres-typed-join-live.cy.ts`.

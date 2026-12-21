@@ -54,6 +54,7 @@ export function registerBrowserRoutingOwnership(): void {
         ['controlled', 'apps/web/cypress/e2e/shell/route-workbench-slots.cy.ts'],
         ['controlled', 'apps/web/cypress/e2e/shell/shell-context-menu.cy.ts'],
         ['controlled', 'apps/web/cypress/e2e/shell/shell-layout-contract.cy.ts'],
+        ['available', 'apps/web/cypress/e2e/sql/sql-worksheet-analytics-live.cy.ts'],
         ['controlled', 'apps/web/cypress/e2e/sql/sql-worksheet.cy.ts'],
       ] as const;
       expect(consumers).toEqual(expectedConsumers.map(([, consumer]) => consumer).sort());
@@ -134,7 +135,10 @@ export function registerBrowserRoutingOwnership(): void {
         'canvas-source-identity-live',
         'canvas-source-import-live-clean',
       ].map((name) => `apps/web/cypress/e2e/canvas/${name}.cy.ts`);
-      expected.push('apps/web/cypress/e2e/shell/active-project-creation-live.cy.ts');
+      expected.push(
+        'apps/web/cypress/e2e/shell/active-project-creation-live.cy.ts',
+        'apps/web/cypress/e2e/sql/sql-worksheet-analytics-live.cy.ts'
+      );
       expect(consumers).toEqual(
         expected.map((path) => resolve(path.replace('apps/web/', ''))).sort()
       );
