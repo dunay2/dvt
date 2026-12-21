@@ -41,17 +41,27 @@ function isEmptyGroup(node: PostgresAstNode): boolean {
   return set['kind'] === 'GROUPING_SET_EMPTY' && sqlList(set['content']).length === 0;
 }
 
+function detailOfPair(set: PostgresAstNode): PostgresAstNode | undefined {
+  const items = sqlList(set['content']).map(sqlObject);
+  if (items.length !== 2) return undefined;
+  if (!items.some(isEmptyGroup)) return undefined;
+  return items.find((item) => item['ColumnRef'] != null);
+}
+
 export function bindGroupKeys(context: PredicateContext, nodes: readonly unknown[]): GroupKeys {
   const values = nodes.map(sqlObject);
   const grouping = values.find((node) => node['GroupingSet'] != null);
   if (!grouping)
     return { keys: values.map((node) => bindGroupKey(context, node)), withTotal: false };
   const set = sqlObject(grouping['GroupingSet']);
-  const items = sqlList(set['content']).map(sqlObject);
-  const singleSet = values.length === 1 && set['kind'] === 'GROUPING_SET_SETS';
-  const pair = items.length === 2 && items.some(isEmptyGroup);
-  const field = items.find((item) => item['ColumnRef'] != null);
-  if (!singleSet || !pair || !field)
+  if (values.length !== 1 || set['kind'] !== 'GROUPING_SET_SETS')
+    return sourceError(
+      'unsupported_sql',
+      'Only a single GROUPING SETS clause is supported.',
+      grouping
+    );
+  const field = detailOfPair(set);
+  if (!field)
     return sourceError(
       'unsupported_sql',
       'Expected a single grouping key and its grand total.',

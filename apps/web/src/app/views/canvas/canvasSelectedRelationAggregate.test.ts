@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { deriveSubstraitSchemas, indexSubstraitRelations } from '@dvt/substrait-analysis';
 import { connectedNamesProjectionDraft } from './canvasProjectionCommand.test-support';
 import { CanvasRelationAnalysisSession } from './canvasRelationAnalysisSession';
-import { aggregateSelection } from './canvasMeasureFunctions';
+import { aggregateSelection } from './canvasAggregateSelection';
 import { applySelectedRelationAggregate } from './canvasSelectedRelationAggregate';
 import { applySelectedRelationDerivedOutput } from './canvasSelectedRelationDerivedOutput';
 import {

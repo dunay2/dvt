@@ -3,7 +3,7 @@ import type {
   Expression_WindowFunction,
 } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
 import { windowSelection, selectedWindow } from './canvasSelectedWindow';
-import { aggregateSelection } from './canvasMeasureFunctions';
+import { aggregateSelection } from './canvasAggregateSelection';
 import { sumOverload } from '@dvt/postgres-projection';
 /** Presentation of selected aggregate/window messages; inputs come from shared analysis. */
 import type { SelectedRelationInput } from './useSelectedRelationInput';

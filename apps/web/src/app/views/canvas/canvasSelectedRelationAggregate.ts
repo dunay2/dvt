@@ -1,4 +1,5 @@
-import { aggregateSelection, countFunction, sumFunction } from './canvasMeasureFunctions';
+import { aggregateSelection } from './canvasAggregateSelection';
+import { countFunction, sumFunction } from './canvasMeasureFunctions';
 import { dvtSubstraitExpression } from './canvasDvtSubstraitExpression';
 /** Grouping is a local AggregateRel edit, independent of the operand's relation kind. */
 import { clone, create } from '@bufbuild/protobuf';
