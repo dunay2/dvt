@@ -82,30 +82,24 @@ export function respondTransformProjectionFailure(reply: FastifyReply, error: un
   if (!(error instanceof CanvasTransformProjectionUnavailableError)) throw error;
   switch (error.reason) {
     case 'file_access_denied':
-      reply
-        .code(403)
-        .send({
-          error: {
-            type: 'forbidden',
-            reason: HTTP_ERROR_REASON.transformSqlProjectionAccessDenied,
-          },
-        });
+      reply.code(403).send({
+        error: {
+          type: 'forbidden',
+          reason: HTTP_ERROR_REASON.transformSqlProjectionAccessDenied,
+        },
+      });
       return;
     case 'canvas_changed':
-      reply
-        .code(409)
-        .send({
-          error: { type: 'conflict', reason: HTTP_ERROR_REASON.transformSqlProjectionStale },
-        });
+      reply.code(409).send({
+        error: { type: 'conflict', reason: HTTP_ERROR_REASON.transformSqlProjectionStale },
+      });
       return;
     default:
-      reply
-        .code(422)
-        .send({
-          error: {
-            type: 'unprocessable_entity',
-            reason: HTTP_ERROR_REASON.transformSqlProjectionFailed,
-          },
-        });
+      reply.code(422).send({
+        error: {
+          type: 'unprocessable_entity',
+          reason: HTTP_ERROR_REASON.transformSqlProjectionFailed,
+        },
+      });
   }
 }
