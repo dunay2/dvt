@@ -3,7 +3,11 @@ import { RelSchema } from '@buf/substrait_substrait.bufbuild_es/substrait/algebr
 import type { Type } from '@buf/substrait_substrait.bufbuild_es/substrait/type_pb.js';
 import { equals } from '@bufbuild/protobuf';
 import { jcsCanonicalize } from '@dvt/crypto';
-import type { IndexedRelation, SubstraitDocument } from '@dvt/substrait-analysis';
+import type {
+  IndexedRelation,
+  SubstraitDocument,
+  SubstraitRelationIndex,
+} from '@dvt/substrait-analysis';
 
 import { sourceError, type ModelSqlSourceInput, type SqlCompilationState } from './context.js';
 import { checkedSourceAnalysis } from './provenance.js';
@@ -16,6 +20,18 @@ function sameOccurrence(left: IndexedRelation, right: IndexedRelation): boolean 
     equals(RelSchema, left.relation, right.relation) &&
     jcsCanonicalize([left.binding, left.fields]) === jcsCanonicalize([right.binding, right.fields])
   );
+}
+
+export function sameReadOccurrences(
+  before: SubstraitRelationIndex,
+  after: SubstraitRelationIndex
+): boolean {
+  for (const entry of before.relations.values()) {
+    if (entry.relation.relType.case !== 'read') continue;
+    const retained = after.relations.get(entry.binding.relationId);
+    if (!retained || !sameOccurrence(entry, retained)) return false;
+  }
+  return true;
 }
 
 function collectDocumentReads(state: SqlCompilationState, document: SubstraitDocument): void {

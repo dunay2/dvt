@@ -108,6 +108,8 @@ function requestLiveDbtModelOutput(
     .request<unknown>({
       method: 'GET',
       url: `${readRequiredEnv('apiBaseUrl')}/workspace/dbt/analysis/selected-model?${query}`,
+      // A fresh project parse and a native compile share one protected request.
+      timeout: 90_000,
       headers: buildAuthorizationHeaders(),
       auth: buildBearerAuth(),
     })

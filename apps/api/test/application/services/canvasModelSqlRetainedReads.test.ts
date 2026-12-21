@@ -1,3 +1,4 @@
+import type { Expression } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
 import {
   decodeDvtSubstraitPlanV1,
   encodeDvtSubstraitPlanV1,
@@ -119,6 +120,96 @@ function withOpaqueCountry(
     sidecar: { ...sidecar, semanticPlanSha256: semanticPlan.sha256 },
   };
 }
+
+describe('reapplying a saved SQL join', () => {
+  const join =
+    'SELECT c.country, o.order_id FROM client c JOIN orders o ON c.client_id = o.client_id';
+
+  async function saved(
+    sql = join
+  ): Promise<{
+    harness: ReturnType<typeof modelSqlHarness>;
+    document: DvtSubstraitSemanticDocumentV1;
+  }> {
+    const harness = modelSqlHarness();
+    const document = await proposeSql(harness, sql);
+    const target = harness.draft.nodes.find((node) => node.id === sqlTarget.transformNodeId)!;
+    retainModel(target, document);
+    return { harness, document };
+  }
+
+  it('keeps the entire current document for a reformatted authorized projection', async () => {
+    const { harness, document } = await saved();
+    const { sql } = await harness.query.execute(sqlTarget, sqlAuth);
+    expect(sql).toContain('JOIN');
+    const before = JSON.stringify(harness.record.draftPayload);
+    const formatted = '/* ventas */\n' + sql!.replace('JOIN', '\njoin  ') + '  -- listo';
+    expect(await proposeSql(harness, formatted)).toEqual(document);
+    expect(JSON.stringify(harness.record.draftPayload)).toEqual(before);
+  });
+
+  it.each([
+    [
+      'local aliases',
+      'SELECT a.country, b.order_id FROM client a JOIN orders b ON a.client_id = b.client_id',
+    ],
+    ['adjacent direct projection', 'SELECT q.country, q.order_id FROM (' + join + ') AS q'],
+  ])('preserves canonical identities for %s', async (_name, sql) => {
+    const { harness, document } = await saved();
+    const candidate = await proposeSql(harness, sql);
+    expect(candidate.semanticPlan).toEqual(document.semanticPlan);
+    expect(candidate.sidecar).toEqual(document.sidecar);
+  });
+
+  it('retains the two direct output ids in a new order without discarding the JOIN', async () => {
+    const { harness, document } = await saved();
+    const edited = await proposeSql(
+      harness,
+      join.replace('c.country, o.order_id', 'o.order_id, c.country')
+    );
+    expect(edited.semanticPlan.sha256).not.toEqual(document.semanticPlan.sha256);
+    const outputs = (doc: DvtSubstraitSemanticDocumentV1): string[] =>
+      doc.sidecar.fields.slice(-2).map((field) => field.fieldId);
+    expect(outputs(edited)).toEqual(outputs(document).reverse());
+    const condition = (doc: DvtSubstraitSemanticDocumentV1): Expression | undefined => {
+      const { index } = deriveSubstraitSchemas({
+        plan: decodeDvtSubstraitPlanV1(doc),
+        sidecar: doc.sidecar,
+      });
+      const joinRel = [...index.relations.values()]
+        .map((item) => item.relation.relType)
+        .find((type) => type.case === 'join');
+      if (!joinRel || joinRel.case !== 'join') throw new Error('Missing JOIN');
+      return joinRel.value.expression;
+    };
+    expect(condition(edited)).toBeDefined();
+    expect(condition(edited)).toEqual(condition(document));
+  });
+
+  it('keeps new filter literals and output labels even with matching column types', async () => {
+    const predicate = join + " WHERE c.country = 'ES'";
+    const { harness, document } = await saved(predicate);
+    for (const sql of [
+      predicate.replace("'ES'", "'FR'"),
+      predicate.replace('c.country,', 'c.country AS pais,'),
+    ]) {
+      const edited = await proposeSql(harness, sql);
+      expect(edited.semanticPlan.sha256).not.toEqual(document.semanticPlan.sha256);
+    }
+  });
+
+  it('does not infer unchanged direct outputs from ambiguous origins', async () => {
+    const duplicated =
+      'SELECT a.country AS first_country, a.country AS second_country FROM client a';
+    const { harness, document } = await saved(duplicated);
+    const edited = await proposeSql(
+      harness,
+      duplicated.replaceAll('a.', 'b.').replace('client a', 'client b')
+    );
+    expect(edited.semanticPlan).toEqual(document.semanticPlan);
+    expect(edited.sidecar).not.toEqual(document.sidecar);
+  });
+});
 
 describe('saved physical Read in the Model SQL context', () => {
   it('reapplies the emitted JOIN with its exact saved document and no new bindings', async () => {

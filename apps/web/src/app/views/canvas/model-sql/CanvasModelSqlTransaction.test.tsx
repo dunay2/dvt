@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 /** Prove the owning workspace excludes concurrent visual commands and refreshes namespace facts. */
 import React, { act, forwardRef, useImperativeHandle, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { fireEvent, getByRole, waitFor } from '@testing-library/dom';
@@ -182,6 +183,46 @@ describe('SQL transaction in the Model workspace', () => {
       );
     }
   );
+  it('reloads the namespace once after each graph publication batched inside Apply', async () => {
+    const h = await mount();
+    const readsWithinApply: number[] = [];
+    h.query.compile.mockImplementation(async (input) => {
+      const result = proposal(input);
+      h.query.context.mockResolvedValueOnce(
+        ModelSqlContextResponseSchema.parse({
+          ...modelSqlContext,
+          sql: input.sql,
+          semanticPlanSha256: result.semanticDocument.semanticPlan.sha256,
+        })
+      );
+      return result;
+    });
+    for (const [index, name] of ['Ordered', 'Filtered'].entries()) {
+      h.onApplyNodeDraft.mockImplementationOnce(() => {
+        flushSync(() => h.update({ name }));
+        readsWithinApply.push(h.query.context.mock.calls.length);
+        return { outcome: 'no_changes' };
+      });
+      await act(async () =>
+        fireEvent.click(getByRole(container, 'button', { name: 'Generate Model' }))
+      );
+      await waitFor(() => expect(h.query.context).toHaveBeenCalledTimes(index + 2));
+      expect(getByRole(container, 'button', { name: 'Generate Model' })).toHaveProperty(
+        'disabled',
+        false
+      );
+    }
+    expect(readsWithinApply).toEqual([1, 2]);
+    expect(h.onApplyNodeDraft).toHaveBeenCalledTimes(2);
+  });
+  it('does not re-read a stable context after an unchanged Apply', async () => {
+    const h = await mount();
+    await act(async () =>
+      fireEvent.click(getByRole(container, 'button', { name: 'Generate Model' }))
+    );
+    expect(h.onApplyNodeDraft).toHaveBeenCalledOnce();
+    expect(h.query.context).toHaveBeenCalledOnce();
+  });
   it.each<Partial<CanonicalNode>>([
     { name: 'Renamed input' },
     { definitionId: 'another-definition' },

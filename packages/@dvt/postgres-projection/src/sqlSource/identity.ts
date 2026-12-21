@@ -3,9 +3,68 @@ import { TypeSchema } from '@buf/substrait_substrait.bufbuild_es/substrait/type_
 import { toJson } from '@bufbuild/protobuf';
 import { allocateDvtFieldId } from '@dvt/contracts';
 import { jcsCanonicalize } from '@dvt/crypto';
-import { deriveSubstraitSchemas, type SubstraitDocument } from '@dvt/substrait-analysis';
+import {
+  deriveSubstraitSchemas,
+  type SubstraitDocument,
+  type SubstraitSchemas,
+  type IndexedRelation,
+} from '@dvt/substrait-analysis';
 
 import { checkedSourceAnalysis, directReadOrigin } from './provenance.js';
+import { sameReadOccurrences } from './retainedReadAuthority.js';
+
+function directValueKey(analysis: SubstraitSchemas, ordinal: number): string | null {
+  const { rootId } = analysis.index;
+  const origin = directReadOrigin(analysis, rootId, ordinal);
+  const type = analysis.schemas.get(rootId)?.[ordinal]?.type;
+  return origin == null || type == null
+    ? null
+    : jcsCanonicalize([origin, toJson(TypeSchema, type)]);
+}
+
+type OutputIdentities = Readonly<{
+  fields: IndexedRelation['fields'];
+  keys: readonly (string | null)[];
+  unique: ReadonlyMap<string, string | null>;
+}>;
+
+function outputIdentities(analysis: SubstraitSchemas): OutputIdentities {
+  const fields = analysis.index.relations.get(analysis.index.rootId)!.fields;
+  const unique = new Map<string, string | null>();
+  const keys = fields.map((field) => {
+    const key = directValueKey(analysis, field.outputOrdinal);
+    if (key != null) unique.set(key, unique.has(key) ? null : field.fieldId);
+    return key;
+  });
+  return { fields, keys, unique };
+}
+
+function sameDirectOutputs(before: OutputIdentities, after: OutputIdentities): boolean {
+  if (before.keys.length === 0 || before.keys.length !== after.keys.length) return false;
+  return after.keys.every(
+    (key, index) =>
+      key != null &&
+      key === before.keys[index] &&
+      before.unique.get(key) != null &&
+      before.fields[index]!.displayName === after.fields[index]!.displayName
+  );
+}
+
+function outputReplacements(
+  next: SubstraitSchemas,
+  before: OutputIdentities,
+  after: OutputIdentities
+): ReadonlyMap<string, string> {
+  const replacements = new Map<string, string>();
+  for (const [key, newId] of after.unique) {
+    if (newId == null) continue;
+    const target = before.unique.get(key);
+    if (target == null || target === newId) continue;
+    if (next.index.fields.has(target)) replacements.set(target, allocateDvtFieldId());
+    replacements.set(newId, target);
+  }
+  return replacements;
+}
 
 export function preserveSqlOutputIdentity(
   document: SubstraitDocument,
@@ -14,32 +73,21 @@ export function preserveSqlOutputIdentity(
   if (current == null) return document;
   const old = checkedSourceAnalysis(current);
   const next = deriveSubstraitSchemas(document);
-  const key = (analysis: typeof next, ordinal: number): string | null => {
-    const origin = directReadOrigin(analysis, analysis.index.rootId, ordinal);
-    const type = analysis.schemas.get(analysis.index.rootId)?.[ordinal]?.type;
-    return origin == null || type == null
-      ? null
-      : jcsCanonicalize([origin, toJson(TypeSchema, type)]);
-  };
-  const oldIds = new Map<string, string | null>();
-  for (const field of old.index.relations.get(old.index.rootId)!.fields) {
-    const identity = key(old, field.outputOrdinal);
-    if (identity != null) oldIds.set(identity, oldIds.has(identity) ? null : field.fieldId);
-  }
-  const rootFields = next.index.relations.get(next.index.rootId)!.fields;
-  const counts = new Map<string, number>();
-  for (const field of rootFields) {
-    const identity = key(next, field.outputOrdinal);
-    if (identity != null) counts.set(identity, (counts.get(identity) ?? 0) + 1);
-  }
-  const replacements = new Map<string, string>();
-  for (const field of rootFields) {
-    const identity = key(next, field.outputOrdinal);
-    const target = identity == null || counts.get(identity) !== 1 ? null : oldIds.get(identity);
-    if (target == null || target === field.fieldId) continue;
-    if (next.index.fields.has(target)) replacements.set(target, allocateDvtFieldId());
-    replacements.set(field.fieldId, target);
-  }
+  const before = outputIdentities(old);
+  const after = outputIdentities(next);
+  // compileModelSqlSource has just encoded the candidate. A matching plan alone
+  // cannot identify two same-shaped Read occurrences or the selected outputs.
+  const samePlan = current.sidecar.semanticPlanSha256 === document.sidecar.semanticPlanSha256;
+  const identicalOutputs = samePlan && sameDirectOutputs(before, after);
+  if (identicalOutputs && sameReadOccurrences(old.index, next.index)) return current;
+  return remapOutputIds(document, outputReplacements(next, before, after));
+}
+
+function remapOutputIds(
+  document: SubstraitDocument,
+  replacements: ReadonlyMap<string, string>
+): SubstraitDocument {
+  if (replacements.size === 0) return document;
   const local = (id: string): string => replacements.get(id) ?? id;
   return {
     ...document,

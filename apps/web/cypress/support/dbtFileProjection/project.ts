@@ -1,5 +1,7 @@
 /** A real dbt project shared by the file-authoritative Canvas journeys. */
-import { visitWithLiveWorkspaceSession } from '../liveProtectedRuntime';
+import { adoptLiveDbtProjectFileAuthority, seedLiveWorkspaceFiles } from '../dbtProjectLive';
+import { seedLiveSelectedClosureDraft } from '../liveCanvasDraftAuthoring';
+import { hasLiveProtectedRuntimeEnv, visitWithLiveWorkspaceSession } from '../liveProtectedRuntime';
 
 export const PROJECT_ROOT = 'analytics-file-projection';
 export const INVALID_PROJECT_ROOT = 'analytics-invalid';
@@ -80,6 +82,22 @@ select * from {{ ref('orders') }}
 {% endsnapshot %}
 `,
 };
+
+/** Establish one protected project with both dbt files and a writable main Flow. */
+export function prepareFileProjectionProject(): Cypress.Chainable<unknown> {
+  if (!hasLiveProtectedRuntimeEnv()) {
+    throw new Error('The file-project proof requires its real protected runtime.');
+  }
+  const environmentId = Cypress.env('projectFilesEnvironmentId');
+  if (typeof environmentId !== 'string' || environmentId.trim().length === 0) {
+    throw new Error('The file-project proof requires its dedicated fixture environment.');
+  }
+  Cypress.env('workspaceEnvironmentId', environmentId);
+
+  return seedLiveSelectedClosureDraft()
+    .then(() => seedLiveWorkspaceFiles(PROJECT_FILES))
+    .then(() => adoptLiveDbtProjectFileAuthority(PROJECT_ROOT, CANVAS_ID));
+}
 
 export function visitProjectCanvas(
   url = `/canvas?authority=dbt-project-files&canvasId=${CANVAS_ID}&projectRoot=${PROJECT_ROOT}`
