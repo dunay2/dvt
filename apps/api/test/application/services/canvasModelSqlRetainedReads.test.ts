@@ -125,9 +125,7 @@ describe('reapplying a saved SQL join', () => {
   const join =
     'SELECT c.country, o.order_id FROM client c JOIN orders o ON c.client_id = o.client_id';
 
-  async function saved(
-    sql = join
-  ): Promise<{
+  async function saved(sql = join): Promise<{
     harness: ReturnType<typeof modelSqlHarness>;
     document: DvtSubstraitSemanticDocumentV1;
   }> {
