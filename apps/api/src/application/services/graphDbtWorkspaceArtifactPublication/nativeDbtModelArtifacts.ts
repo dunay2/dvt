@@ -12,7 +12,7 @@ import { stringify } from 'yaml';
 import type { WorkspaceFileContent, WorkspaceStorageScope } from '../../ports/workspaceFiles.js';
 import type { DvtPostgresTransformProjection } from '../dvtPostgresTransformProjection.js';
 
-import type { DbtPhysicalBinding } from './nativeDbtSourceCatalog.js';
+import type { DbtSourceBindings } from './nativeDbtSourceBinding.js';
 import { renderNativeDbtSources, requirePlainDbtText } from './nativeDbtSourceReferences.js';
 
 type Artifact = Readonly<{ path: string; content: string }>;
@@ -31,7 +31,7 @@ export async function nativeDbtModelArtifacts(
   scope: WorkspaceStorageScope,
   reviewed: GraphDbtNativeModel,
   projection: DvtPostgresTransformProjection,
-  bindings: readonly DbtPhysicalBinding[]
+  bindings: DbtSourceBindings
 ): Promise<NativeDbtArtifacts> {
   const { name, canvasId, transformNodeId, semanticPlanSha256 } = reviewed;
   const paths = nativeDbtArtifactPaths(name);

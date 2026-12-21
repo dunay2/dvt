@@ -5,7 +5,11 @@ import { renderPostgresAst } from '@dvt/postgres-projection';
 import { CanvasTransformProjectionUnavailableError } from '../../ports/canvasTransformSql.js';
 import type { DvtPostgresTransformProjection } from '../dvtPostgresTransformProjection.js';
 
-import type { DbtPhysicalBinding } from './nativeDbtSourceCatalog.js';
+import {
+  sourceBindingKey,
+  type DbtPhysicalBinding,
+  type DbtSourceBindings,
+} from './nativeDbtSourceBinding.js';
 
 type DbtSource = {
   name: string;
@@ -17,10 +21,6 @@ type Binding = { variable: string; expression: string; reads: number };
 
 function unsupported(): never {
   throw new CanvasTransformProjectionUnavailableError('projection_unsupported');
-}
-
-function key(schema: string, table: string): string {
-  return JSON.stringify([schema, table]);
 }
 
 function declareSource(
@@ -46,15 +46,14 @@ function declareSource(
 function bindingsFor(
   name: string,
   projection: DvtPostgresTransformProjection,
-  available: readonly DbtPhysicalBinding[]
+  declared: DbtSourceBindings
 ) {
-  const declared = new Map(available.map((alias) => [key(alias.schema, alias.table), alias]));
   const sources = new Map<string, DbtSource>();
   const bindings = new Map<string, Binding>();
   const prefix = 'dvt_source_' + sha256HexUtf8(projection.sql).slice(0, 24) + '_';
   if (projection.sql.includes(prefix)) unsupported();
   for (const { schema, table } of projection.sourceSchemas) {
-    const id = key(schema, table);
+    const id = sourceBindingKey(schema, table);
     if (bindings.has(id)) continue;
     const alias = declared.get(id) ?? declareSource(sources, name, { schema, table });
     bindings.set(id, {
@@ -75,7 +74,7 @@ function bindLeaf(leaf: unknown, bindings: ReadonlyMap<string, Binding>): void {
   const { schemaname, relname, catalogname } = leaf;
   if (catalogname != null) unsupported();
   if (typeof schemaname !== 'string' || typeof relname !== 'string') unsupported();
-  const binding = bindings.get(key(schemaname, relname));
+  const binding = bindings.get(sourceBindingKey(schemaname, relname));
   if (!binding) unsupported();
   delete leaf.schemaname;
   leaf.relname = binding.variable;
@@ -99,7 +98,7 @@ export function requirePlainDbtText(value: string): void {
 export async function renderNativeDbtSources(
   name: string,
   projection: DvtPostgresTransformProjection,
-  available: readonly DbtPhysicalBinding[] = []
+  available: DbtSourceBindings = new Map()
 ): Promise<{
   sql: string;
   sources: readonly DbtSource[];

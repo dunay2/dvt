@@ -49,6 +49,7 @@ export function registerBrowserRoutingOwnership(): void {
         ['available', 'apps/web/cypress/e2e/dbt/dbt-model-navigation-live.cy.ts'],
         ['available', 'apps/web/cypress/e2e/dbt/dbt-model-sql-reapplication-live.cy.ts'],
         ['available', 'apps/web/cypress/e2e/dbt/dbt-project-file-projection-live.cy.ts'],
+        ['available', 'apps/web/cypress/e2e/dbt/native-model-publication-live.cy.ts'],
         ['controlled', 'apps/web/cypress/e2e/runs/runs-runtime-contract.cy.ts'],
         ['controlled', 'apps/web/cypress/e2e/shell/canvas-workbench-screen-composition.cy.ts'],
         ['controlled', 'apps/web/cypress/e2e/shell/route-workbench-slots.cy.ts'],
@@ -136,6 +137,7 @@ export function registerBrowserRoutingOwnership(): void {
         'canvas-source-import-live-clean',
       ].map((name) => `apps/web/cypress/e2e/canvas/${name}.cy.ts`);
       expected.push(
+        'apps/web/cypress/e2e/dbt/native-model-publication-live.cy.ts',
         'apps/web/cypress/e2e/shell/active-project-creation-live.cy.ts',
         'apps/web/cypress/e2e/sql/sql-worksheet-analytics-live.cy.ts'
       );

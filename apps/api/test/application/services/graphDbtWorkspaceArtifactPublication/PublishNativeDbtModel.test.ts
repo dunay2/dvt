@@ -231,9 +231,27 @@ describe('Project source declarations', () => {
     );
     expect(read).toHaveBeenCalledExactlyOnceWith(path);
     expect(bindings.files).toEqual([sourceFile(yaml)]);
-    expect(bindings.bindings).toEqual([
+    expect([...bindings.bindings.values()]).toEqual([
       { schema: 'raw', table: 'customers', sourceName: 'landing', tableName: 'cust' },
     ]);
+  });
+  it('refuses different aliases for the same relation in a single publication', async () => {
+    const alias = { ...node, metadata: { ...node.metadata, tableName: 'customer_copy' } };
+    const read = vi
+      .fn()
+      .mockResolvedValue(
+        sourceFile(yaml + '      - name: customer_copy\n        identifier: customers\n')
+      );
+    await expect(
+      verifiedDbtSources(
+        [
+          { ref, node },
+          { ref, node: alias },
+        ],
+        read
+      )
+    ).rejects.toMatchObject({ reason: 'projection_unsupported' });
+    expect(read).toHaveBeenCalledTimes(1);
   });
   it.each([
     null,
