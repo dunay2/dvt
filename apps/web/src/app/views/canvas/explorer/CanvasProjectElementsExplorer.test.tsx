@@ -6,6 +6,7 @@ import { fireEvent, screen } from '@testing-library/dom';
 import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createAppServicesTestOverrides } from '../../../../testing/appServicesTestDoubles';
+import { installDbtGraphReader } from '../../../../testing/dbtGraphReader';
 import { createMockSessionContextPort } from '../../../../testing/runsPortDoubles';
 import { waitForReactQuery, withTestQueryClient } from '../../../../testing/reactQueryHarness';
 import { AppServicesProvider } from '../../../services/AppServicesContext';
@@ -102,6 +103,7 @@ async function render(
   if (mounted) await mounted.render(view);
   else mounted = await withTestQueryClient(view);
 }
+installDbtGraphReader();
 beforeEach(() => {
   vi.resetAllMocks();
   useApplicationLanguageStore.setState({ language: 'en' });
@@ -269,7 +271,10 @@ it('inspects native and actual file definitions without instance admission, navi
     },
   ]);
   expect(screen.getByLabelText('Location').textContent).toBe('/canvas');
-  expect(getProjectGraph).toHaveBeenCalledExactlyOnceWith(binding);
+  expect(getProjectGraph).toHaveBeenCalledExactlyOnceWith(binding, {
+    scope: createMockSessionContextPort().getWorkspaceScopeSnapshot(),
+    signal: expect.any(AbortSignal),
+  });
   expect(saveFileContent).not.toHaveBeenCalled();
   expect(createDefinition).not.toHaveBeenCalled();
 });

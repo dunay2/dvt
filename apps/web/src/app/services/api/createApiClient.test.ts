@@ -2,6 +2,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { resolveApiBearerTokenForRequest } from './apiAuthConfig';
 import { useSessionStore } from '../../stores/sessionStore';
 import { ApiError, createApiClient, resolveApiBaseUrl } from './createApiClient';
 
@@ -69,68 +70,85 @@ describe('createApiClient', () => {
     vi.unstubAllGlobals();
   });
 
-  it('adds Authorization when a governed bearer token is configured', async () => {
-    vi.stubEnv('VITE_API_BEARER_TOKEN', 'dev-bearer-token');
-    const fetchMock = vi.fn(async () => new Response(null, { status: 204 }));
-    vi.stubGlobal('fetch', fetchMock);
-    const apiClient = createApiClient('http://api.example');
-
-    await apiClient.requestRaw('/workspace/graph/draft', { method: 'GET' });
-
-    expect(fetchMock).toHaveBeenCalledWith('http://api.example/workspace/graph/draft', {
-      method: 'GET',
-      headers: {
-        Accept: 'application/json',
-        Authorization: 'Bearer dev-bearer-token',
-        'X-Environment-Id': 'env-test',
-        'X-Project-Id': 'project-test',
-        'X-Target-Adapter': 'temporal',
-        'X-Tenant-Id': 'tenant-test',
-      },
-      body: undefined,
-    });
+  it('refuses a stale explicit workspace before a credential or graph request', async () => {
+    vi.stubEnv('VITE_API_BEARER_TOKEN_REFRESH_URL', 'http://auth.example/stale-scope');
+    vi.stubEnv('VITE_API_BEARER_TOKEN', '');
+    const transport = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+    vi.stubGlobal('fetch', transport);
+    await expect(
+      createApiClient('http://api.example').requestRaw('/workspace/dbt/graph', {
+        method: 'GET',
+        workspaceScope: {
+          tenantId: 'tenant-test',
+          projectId: 'other',
+          environmentId: 'env-test',
+          targetAdapter: 'temporal',
+        },
+      })
+    ).rejects.toMatchObject({ name: 'SessionContextDiscardedError' });
+    expect(transport).not.toHaveBeenCalled();
   });
 
-  it('omits Authorization when no bearer token is configured', async () => {
-    const fetchMock = vi.fn(async () => new Response(null, { status: 204 }));
-    vi.stubGlobal('fetch', fetchMock);
-    const apiClient = createApiClient('http://api.example');
-
-    await apiClient.requestRaw('/workspace/graph/draft', { method: 'GET' });
-
-    expect(fetchMock).toHaveBeenCalledWith('http://api.example/workspace/graph/draft', {
-      method: 'GET',
-      headers: {
-        Accept: 'application/json',
-        'X-Environment-Id': 'env-test',
-        'X-Project-Id': 'project-test',
-        'X-Target-Adapter': 'temporal',
-        'X-Tenant-Id': 'tenant-test',
-      },
-      body: undefined,
+  it('rechecks the workspace grant when a credential refresh cannot be interrupted', async () => {
+    const refreshUrl = 'http://auth.example/lost-grant';
+    vi.stubEnv('VITE_API_BEARER_TOKEN_REFRESH_URL', refreshUrl);
+    vi.stubEnv('VITE_API_BEARER_TOKEN', '');
+    const transport = vi.fn(async () => {
+      useSessionStore.setState({ availableWorkspaces: [] });
+      return Response.json({ bearerToken: 'fresh-token' });
     });
+    vi.stubGlobal('fetch', transport);
+    await expect(
+      createApiClient('http://api.example').requestRaw('/workspace/dbt/graph', {
+        method: 'GET',
+        workspaceScope: {
+          tenantId: 'tenant-test',
+          projectId: 'project-test',
+          environmentId: 'env-test',
+          targetAdapter: 'temporal',
+        },
+      })
+    ).rejects.toMatchObject({ name: 'SessionContextDiscardedError' });
+    expect(transport).toHaveBeenCalledTimes(1);
+    expect(transport).toHaveBeenCalledWith(refreshUrl, expect.objectContaining({ method: 'POST' }));
+    const refresh = vi.fn(async () => new Response(null, { status: 401 }));
+    expect(
+      await resolveApiBearerTokenForRequest(import.meta.env, { fetcher: refresh })
+    ).toBeUndefined();
+    expect(refresh).toHaveBeenCalledTimes(1);
   });
 
-  it('omits an expired configured bearer token when no refresh endpoint is configured', async () => {
-    vi.stubEnv('VITE_API_BEARER_TOKEN', buildJwtWithExpiration(1));
-    const fetchMock = vi.fn(async () => new Response(null, { status: 204 }));
-    vi.stubGlobal('fetch', fetchMock);
-    const apiClient = createApiClient('http://api.example');
-
-    await apiClient.requestRaw('/workspace/graph/draft', { method: 'GET' });
-
-    expect(fetchMock).toHaveBeenCalledWith('http://api.example/workspace/graph/draft', {
-      method: 'GET',
-      headers: {
-        Accept: 'application/json',
-        'X-Environment-Id': 'env-test',
-        'X-Project-Id': 'project-test',
-        'X-Target-Adapter': 'temporal',
-        'X-Tenant-Id': 'tenant-test',
-      },
-      body: undefined,
-    });
-  });
+  it.each([
+    ['configured', 'dev-bearer-token', { Authorization: 'Bearer dev-bearer-token' }],
+    ['missing', '', {}],
+    ['expired', buildJwtWithExpiration(1), {}],
+  ] as const)(
+    'sends the expected headers for a %s bearer without a refresh endpoint',
+    async (_, token, authorization) => {
+      vi.stubEnv('VITE_API_BEARER_TOKEN', token);
+      vi.stubEnv('VITE_API_BEARER_TOKEN_REFRESH_URL', '');
+      const fetchMock = vi.fn(async () => new Response(null, { status: 204 }));
+      vi.stubGlobal('fetch', fetchMock);
+      await createApiClient('http://api.example').requestRaw('/workspace/graph/draft', {
+        method: 'GET',
+      });
+      expect(fetchMock).toHaveBeenCalledExactlyOnceWith(
+        'http://api.example/workspace/graph/draft',
+        {
+          method: 'GET',
+          headers: {
+            Accept: 'application/json',
+            ...authorization,
+            'X-Environment-Id': 'env-test',
+            'X-Project-Id': 'project-test',
+            'X-Target-Adapter': 'temporal',
+            'X-Tenant-Id': 'tenant-test',
+          },
+          body: undefined,
+        }
+      );
+    }
+  );
 
   it('refreshes an expired configured bearer token before sending a protected request', async () => {
     const refreshUrl = 'http://auth.example/__dvt/local-protected-runtime/token';

@@ -6,6 +6,7 @@ import { QueryClient } from '@tanstack/react-query';
 import { act } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAppServicesTestOverrides } from '../../../testing/appServicesTestDoubles';
+import { installDbtGraphReader, dbtGraphReader } from '../../../testing/dbtGraphReader';
 import { waitForReactQuery, withTestQueryClient } from '../../../testing/reactQueryHarness';
 import { AppServicesProvider } from '../../services/AppServicesContext';
 import { useCodeWorkspaceFileContext } from './useCodeWorkspaceFileContext';
@@ -13,6 +14,7 @@ import { useDbtProjectGraphQuery } from '../../queries/dbtProjectQueries';
 import { queryKeys } from '../../queries/queryKeys';
 import { contextFixture } from './codeWorkspaceFileContext.test-support';
 
+installDbtGraphReader();
 beforeEach(() => localStorage.clear());
 
 describe('Code graph query request lifetime', () => {
@@ -153,6 +155,8 @@ describe('Code graph query request lifetime', () => {
       expect(getProjectGraph).not.toHaveBeenCalled();
       expect(
         queryKeys.workspace.dbtProjectGraph({
+          targetAdapter: 'temporal',
+          reader: dbtGraphReader,
           tenantId: 't',
           projectId: 'p',
           environmentId: 'dev',
@@ -162,6 +166,8 @@ describe('Code graph query request lifetime', () => {
         })
       ).not.toEqual(
         queryKeys.workspace.dbtProjectGraph({
+          targetAdapter: 'temporal',
+          reader: dbtGraphReader,
           tenantId: 't',
           projectId: 'p',
           environmentId: 'dev',

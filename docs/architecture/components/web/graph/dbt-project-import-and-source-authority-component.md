@@ -619,6 +619,23 @@ preserves missing versus invalid reasons and tenant-first error precedence.
 Each route retains its own authorization action and application port. The dbt
 project parser keeps its distinct combined-query error contract.
 
+## Project graph request identity
+
+Flow, Code and SQL use the same `ProjectDbtGraphFromFiles` query. Read the
+workspace selection, adapter, file authority and active reader once per query
+identity. A different principal, file access, target or revision must not
+reuse another identity's data. Preserve existing file invalidation prefixes
+and the bounded cache for a still admitted reader.
+
+The query port conveys the captured workspace and cancellation signal to the
+HTTP adapter. The URL, workspace headers and the single allowed authentication
+retry must name the same workspace. Cancellation applies to credential refresh
+and response handling too. Discard stale responses even if a transport ignores
+cancellation. A real failure for the current reader still follows the
+localized error path. Validate the response schema and matching Canvas and
+project root before exposing a graph. The API remains responsible for checking
+the workspace and `workspace:files:view` against the authenticated principal.
+
 ## Catalogue File Inspection
 
 Clicking a file-backed model in the project catalogue uses the existing

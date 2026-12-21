@@ -4,6 +4,7 @@ import { DbtProjectGraphProjectionSchema } from '@dvt/contracts';
 import { act } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createAppServicesTestOverrides } from '../../../testing/appServicesTestDoubles';
+import { installDbtGraphReader } from '../../../testing/dbtGraphReader';
 import { waitForReactQuery, withTestQueryClient } from '../../../testing/reactQueryHarness';
 import { createMockSessionContextPort } from '../../../testing/runsPortDoubles';
 import { AppServicesProvider } from '../../services/AppServicesContext';
@@ -114,6 +115,7 @@ async function render(
   if (mounted) await mounted.render(view);
   else mounted = await withTestQueryClient(view);
 }
+installDbtGraphReader();
 beforeEach(() => {
   vi.resetAllMocks();
   state.props = null;
@@ -140,22 +142,27 @@ it('opens the existing Properties panel for an unbound actual file Model with fi
   // Inspectability does not require a provider connection or executable definition.
   await render();
   await waitForReactQuery(() => state.props?.node.id === target.uniqueId);
-  expect(state.props?.node).toMatchObject({
+  const props = state.props;
+  if (!props) throw new Error('Expected the model inspector.');
+  expect(props.node).toMatchObject({
     id: target.uniqueId,
     path: 'models/orders.sql',
     metadata: { authority: 'dbt-project-files' },
   });
-  expect(state.props?.authoring?.canEditNode).toBe(false);
-  expect(state.props?.codeProjection).toBeUndefined();
-  expect(state.props?.onOpenSemanticEditor).toBeUndefined();
-  expect(state.props?.contributions).toHaveLength(1);
-  const content = state.props?.contributions?.[0]?.content as { props: Record<string, unknown> };
+  expect(props.authoring?.canEditNode).toBe(false);
+  expect(props.codeProjection).toBeUndefined();
+  expect(props.onOpenSemanticEditor).toBeUndefined();
+  expect(props.contributions).toHaveLength(1);
+  const content = props.contributions?.[0]?.content as { props: Record<string, unknown> };
   expect(content.props).toMatchObject({
     path: 'project/models/orders.sql',
     authority: 'dbt-project-files',
     access: 'read-only',
   });
-  expect(getProjectGraph).toHaveBeenCalledExactlyOnceWith(binding);
+  expect(getProjectGraph).toHaveBeenCalledExactlyOnceWith(binding, {
+    scope,
+    signal: expect.any(AbortSignal),
+  });
   expect(save).not.toHaveBeenCalled();
 });
 
