@@ -30,8 +30,10 @@ export function decimalCastRisk(
   const prior = exactDecimal(source);
   if (!prior) return null;
   const before = prior.precision - prior.scale;
-  if (before === whole && prior.scale === result.scale) return null;
-  return { mayRejectValue: whole < before || (whole === before && result.scale < prior.scale) };
+  if (before !== whole) return { mayRejectValue: whole < before };
+  if (prior.scale === result.scale) return null;
+  // Rounding can add a carry when the available whole digits stay fixed.
+  return { mayRejectValue: result.scale < prior.scale };
 }
 
 export function postgresDecimalType(precision: number, scale: number, nullable: boolean): Type {

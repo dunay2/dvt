@@ -522,6 +522,8 @@ retains its checked bigint result.
 uses the largest whole part plus the largest scale required by any result.
 [The cast boundary](https://github.com/dunay2/dvt/issues/4156#issuecomment-7911419231)
 keeps the built-in type name and modifier grammar in the source adapter.
+Precision and scale must be separate modifiers in the parser output. A
+quoted identifier containing parentheses cannot stand in for them.
 The numeric policy works on the resolved types, independent of the SQL AST.
 Integer widths come from the provider cast catalog. If the combination
 cannot fit within precision 38, or the provider cannot widen without loss,

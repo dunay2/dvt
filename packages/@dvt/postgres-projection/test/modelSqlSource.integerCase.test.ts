@@ -62,6 +62,7 @@ describe('Typed NULL in a saved conditional', () => {
     nullCast('int4', 'foreign_schema'),
     nullCast('float8'),
     nullCast('numeric'),
+    nullCast('numeric(12,2)'),
     nullCast('i32'),
   ])('rejects a foreign, imprecise or internal type %j', (cast) =>
     expect(() => total(cast, one)).toThrow()

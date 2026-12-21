@@ -9,7 +9,8 @@ export function builtinTypeName(type: PostgresAstNode): string | undefined {
   if (type['setof'] === true || type['pct_type'] === true) return;
   const names = sqlList(type['names']).map(sqlIdentifier);
   const name = builtinIdentifier(names);
-  if (!name) return;
+  // A quoted type name cannot supply the parser's precision and scale modifiers.
+  if (!name || name.includes('(')) return;
   const modifiers = sqlList(type['typmods']);
   if (!modifiers.length) return name;
   return decimalTypeName(name, modifiers);
