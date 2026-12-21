@@ -19,7 +19,7 @@ export { aggregateGrouping } from './aggregateGrouping.js';
 export { decimalLiteralFromText, decimalLiteralText } from './decimalLiteral.js';
 export { deriveExpressionSchema } from './schemaExpression.js';
 export { deriveConditionalType } from './schemaConditional.js';
-export { evaluateSubstraitExpression } from './expressionTraversal.js';
+export { evaluateSubstraitExpression, type AggregateOperandScope } from './expressionTraversal.js';
 export { deriveOperatorSchema } from './schemaOperators.js';
 export { RelationAnalysisSession, type RelationAnalysisResult } from './relationAnalysisSession.js';
 export { MemoryRelationAnalysisCache } from './memoryAnalysisCache.js';

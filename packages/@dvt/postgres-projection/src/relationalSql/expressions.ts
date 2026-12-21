@@ -5,6 +5,7 @@ import {
   deriveConditionalType,
   deriveExpressionSchema,
   evaluateSubstraitExpression,
+  type AggregateOperandScope,
 } from '@dvt/substrait-analysis';
 
 import type { PostgresAstNode } from '../postgresAst.js';
@@ -86,21 +87,27 @@ function lower(
   }
 }
 
+export const aggregateOperandScope = { rejectWindow: unsupported } as const;
+
 export function expressionSql(
   expression: Expression | undefined,
-  scope: ExpressionScope
+  scope: ExpressionScope,
+  aggregate?: AggregateOperandScope
 ): SqlValue {
   if (expression == null) return unsupported('Required expression is missing.');
-  return evaluateSubstraitExpression<SqlValue>(expression, (node, operands) =>
-    lower(node, scope, operands)
+  return evaluateSubstraitExpression<SqlValue>(
+    expression,
+    (node, operands) => lower(node, scope, operands),
+    aggregate
   );
 }
 
 export function predicateSql(
   expression: Expression | undefined,
-  scope: ExpressionScope
+  scope: ExpressionScope,
+  aggregate?: AggregateOperandScope
 ): PostgresAstNode {
-  const result = expressionSql(expression, scope);
+  const result = expressionSql(expression, scope, aggregate);
   if (result.type.kind.case !== 'bool') return unsupported('Predicate must return a boolean.');
   return result.ast;
 }

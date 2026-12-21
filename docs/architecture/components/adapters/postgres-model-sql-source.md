@@ -512,6 +512,18 @@ anti join. The inner `SELECT 1` binds through one source and an explicit
 predicate. The output retains the outer scope and its field identities.
 Nested set, grouping, limit and correlation within an OR are outside this profile.
 
+### Expression scope inside an aggregate
+
+An `AggregateRel` can group or aggregate fields computed by a previous
+relation, including a projected window result. It cannot evaluate a window
+inside its own grouping key, measure argument or filter. The shared iterative
+expression evaluator enforces the same-level boundary, including under casts,
+scalar calls and conditional branches. Schema analysis reports an invalid
+schema and the PostgreSQL adapter independently rejects unsupported shapes
+before emitting SQL. A field reference ends the walk at the input relation.
+See [#3475](https://github.com/dunay2/dvt/issues/3475#issuecomment-7909086512)
+and [PostgreSQL aggregate expressions](https://www.postgresql.org/docs/16/sql-expressions.html#SYNTAX-AGGREGATES).
+
 ### A detail key and its grand total
 
 For [Q13](https://github.com/dunay2/dvt/issues/4157#issuecomment-7905699173),

@@ -15,6 +15,8 @@ import {
   type SchemaField,
 } from './schemaTypes.js';
 
+const operandScope = { rejectWindow: invalidSchema };
+
 function groupingIndex(key: SchemaField): SchemaField {
   return {
     type: create(TypeSchema, {
@@ -30,14 +32,14 @@ export function deriveAggregateSchema(
 ): readonly SchemaField[] {
   const grouping = aggregateGrouping(aggregate);
   const groups = aggregate.groupingExpressions.map((expression) =>
-    deriveExpressionSchema(expression, input)
+    deriveExpressionSchema(expression, input, operandScope)
   );
   const measures = aggregate.measures.map(({ measure, filter }) => {
     if (measure == null) return invalidSchema('Aggregate measure is absent.');
     const expressions = argumentExpressions(measure.arguments);
     if (filter != null) expressions.push(filter);
     const dependencies = expressions.flatMap(
-      (expression) => deriveExpressionSchema(expression, input).sourceFieldIds
+      (expression) => deriveExpressionSchema(expression, input, operandScope).sourceFieldIds
     );
     return {
       type: requireSchemaType(measure.outputType),
