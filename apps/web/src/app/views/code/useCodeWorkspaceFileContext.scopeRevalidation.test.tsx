@@ -6,6 +6,7 @@ import { act } from 'react';
 import { within } from '@testing-library/dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAppServicesTestOverrides } from '../../../testing/appServicesTestDoubles';
+import { dbtGraphReader } from '../../../testing/dbtGraphReader';
 import { waitForReactQuery, withTestQueryClient } from '../../../testing/reactQueryHarness';
 import { AppServicesProvider } from '../../services/AppServicesContext';
 import { useCodeWorkspaceFileContext } from './useCodeWorkspaceFileContext';
@@ -156,6 +157,8 @@ describe('Code file and workspace revalidation', () => {
       ).toEqual(
         expect.arrayContaining([
           queryKeys.workspace.dbtProjectGraph({
+            targetAdapter: 'temporal',
+            reader: dbtGraphReader,
             tenantId: 'tenant-a',
             projectId: 'project-a',
             environmentId: 'dev',
@@ -164,6 +167,8 @@ describe('Code file and workspace revalidation', () => {
             revisionToken: fixture.file.contentSha256,
           }),
           queryKeys.workspace.dbtProjectGraph({
+            targetAdapter: 'temporal',
+            reader: dbtGraphReader,
             tenantId: 'tenant-a',
             projectId: 'project-b',
             environmentId: 'dev',

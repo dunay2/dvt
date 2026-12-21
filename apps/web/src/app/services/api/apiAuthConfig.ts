@@ -167,11 +167,17 @@ export function canRecoverLocalApiBearerSession(env: EnvSource = import.meta.env
   return canRefreshApiBearerToken(env);
 }
 
+function usableToken(token: string | undefined): string | undefined {
+  return token !== undefined && !isExpiredOrExpiring(token) ? token : undefined;
+}
+
 async function refreshApiBearerToken(
   refreshUrl: string,
-  fetcher: FetchLike
+  fetcher: FetchLike = globalThis.fetch.bind(globalThis),
+  signal?: AbortSignal | null
 ): Promise<string | undefined> {
   const response = await fetcher(refreshUrl, {
+    ...(signal ? { signal } : {}),
     method: 'POST',
     headers: { Accept: 'application/json' },
   });
@@ -181,20 +187,29 @@ async function refreshApiBearerToken(
   }
 
   try {
-    const refreshedToken = readBearerTokenRefreshPayload(await response.json());
-
-    return refreshedToken !== undefined && !isExpiredOrExpiring(refreshedToken)
-      ? refreshedToken
-      : undefined;
+    return usableToken(readBearerTokenRefreshPayload(await response.json()));
   } catch {
     return undefined;
   }
 }
 
+type BearerRequestOptions = Readonly<{
+  fetcher?: FetchLike;
+  forceRefresh?: boolean;
+  signal?: AbortSignal | null;
+  assertCurrent?: () => void;
+}>;
+
+function requireActiveRequest({ signal, assertCurrent }: BearerRequestOptions): void {
+  signal?.throwIfAborted();
+  assertCurrent?.();
+}
+
 export async function resolveApiBearerTokenForRequest(
   env: EnvSource = import.meta.env,
-  options: { fetcher?: FetchLike; forceRefresh?: boolean } = {}
+  options: BearerRequestOptions = {}
 ): Promise<string | undefined> {
+  requireActiveRequest(options);
   const configuredToken = resolveApiBearerToken(env);
   const refreshUrl = resolveApiBearerTokenRefreshUrl(env);
   const cachedToken = readCachedApiBearerToken(configuredToken, refreshUrl);
@@ -206,10 +221,8 @@ export async function resolveApiBearerTokenForRequest(
   const shouldRefresh = shouldRefreshApiBearerToken(configuredToken, options.forceRefresh);
 
   if (shouldRefresh && canUseApiBearerTokenRefreshEndpoint(refreshUrl)) {
-    const refreshedToken = await refreshApiBearerToken(
-      refreshUrl,
-      options.fetcher ?? globalThis.fetch.bind(globalThis)
-    );
+    const refreshedToken = await refreshApiBearerToken(refreshUrl, options.fetcher, options.signal);
+    requireActiveRequest(options);
 
     if (refreshedToken !== undefined) {
       cacheApiBearerToken(configuredToken, refreshUrl, refreshedToken);
@@ -217,11 +230,7 @@ export async function resolveApiBearerTokenForRequest(
     }
   }
 
-  if (configuredToken !== undefined && isExpiredOrExpiring(configuredToken)) {
-    return undefined;
-  }
-
-  return configuredToken;
+  return usableToken(configuredToken);
 }
 
 export async function recoverLocalApiBearerSession(

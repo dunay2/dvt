@@ -8,9 +8,9 @@ import {
 import type {
   DbtProjectFilesAuthorityBinding,
   IDbtProjectGraphQueryPort,
+  DbtProjectGraphRead,
 } from '../../ports/dbtProjectGraph';
 import { readApiJsonResponse, unreadableApiResponse, type ApiClient } from '../api/createApiClient';
-import { readGrantedWorkspaceScope } from '../session/workspaceScopeSelectionPort';
 
 const DBT_PROJECT_GRAPH_ENDPOINT = '/workspace/dbt/graph';
 
@@ -28,13 +28,16 @@ function assertProjectionMatchesAuthority(
   }
 }
 
-function buildDbtProjectGraphEndpoint(binding: DbtProjectFilesAuthorityBinding): string {
+function buildDbtProjectGraphEndpoint(
+  binding: DbtProjectFilesAuthorityBinding,
+  scope: DbtProjectGraphRead['scope']
+): string {
   const parsedBinding = CanvasAuthoringAuthorityBindingSchema.parse(binding);
   if (parsedBinding.authority.kind !== 'dbt-project-files') {
     throw new Error('ProjectDbtGraphFromFiles requires dbt-project-files authority.');
   }
 
-  const { tenantId, projectId, environmentId } = readGrantedWorkspaceScope();
+  const { tenantId, projectId, environmentId } = scope;
   const query = new URLSearchParams({
     tenantId,
     projectId,
@@ -48,10 +51,15 @@ function buildDbtProjectGraphEndpoint(binding: DbtProjectFilesAuthorityBinding):
 
 export function createApiDbtProjectGraphQueryPort(apiClient: ApiClient): IDbtProjectGraphQueryPort {
   return {
-    async getProjectGraph(authorityBinding) {
-      const endpoint = buildDbtProjectGraphEndpoint(authorityBinding);
-      const response = await apiClient.requestRaw(endpoint, { method: 'GET' });
+    async getProjectGraph(authorityBinding, { scope, signal }) {
+      const endpoint = buildDbtProjectGraphEndpoint(authorityBinding, scope);
+      const response = await apiClient.requestRaw(endpoint, {
+        method: 'GET',
+        workspaceScope: scope,
+        signal,
+      });
       const payload = await readApiJsonResponse(endpoint, response);
+      signal.throwIfAborted();
       const decoded = DbtProjectGraphProjectionSchema.safeParse(payload);
       if (!decoded.success) throw unreadableApiResponse(endpoint, response.status);
       const projection = decoded.data;
