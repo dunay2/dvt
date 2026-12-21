@@ -271,6 +271,7 @@ export type CanvasViewCopy = {
   readonly runPersistedPreviewRequiredMessage: string;
   readonly runFailedMessage: string;
   readonly canvasExecutionUnavailableMessage: string;
+  readonly dbtPythonUnsupportedMessageTemplate: string;
   readonly dbtExplicitSelectionRequiresExecutableResourceMessage: string;
   readonly planCreatedMessage: string;
   readonly planPreviewTitle: string;

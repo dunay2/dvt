@@ -39,7 +39,7 @@ type DbtProjectFileExecutionStore = Pick<
   | 'setExecutionSelectionIntent'
 >;
 
-export function useDbtProjectFileExecution(args: {
+type FileExecutionInput = {
   projection: DbtProjectGraphProjection | null;
   canonicalNodes: CanonicalNode[];
   canonicalEdges: CanonicalEdge[];
@@ -47,7 +47,58 @@ export function useDbtProjectFileExecution(args: {
   workspaceNodeIds: string[];
   store: DbtProjectFileExecutionStore;
   refetchProjectGraph: () => Promise<CanvasAuthorityRefreshResult<DbtProjectGraphProjection>>;
-}) {
+};
+
+function useFileSelectionRecovery(
+  args: FileExecutionInput,
+  executionStrategy: ReturnType<typeof buildDbtProjectFileExecutionStrategy> | null,
+  explicit: boolean
+) {
+  const executionSelectableNodeIds = useMemo(
+    () =>
+      new Set(
+        executionStrategy?.kind === 'dbt_project_file_preview'
+          ? executionStrategy.plannerGraphSource.nodes.map((node) => node.nodeId)
+          : []
+      ),
+    [executionStrategy]
+  );
+  const recoveryGraph = useMemo(
+    () =>
+      buildCanvasExecutionSelectionRecoveryGraph({
+        canonicalNodes: args.canonicalNodes,
+        canonicalEdges: args.canonicalEdges,
+        workspaceNodeIds: args.workspaceNodeIds,
+        plannerGraphSource:
+          executionStrategy?.kind === 'dbt_project_file_preview'
+            ? executionStrategy.plannerGraphSource
+            : null,
+      }),
+    [args.canonicalNodes, args.canonicalEdges, args.workspaceNodeIds, executionStrategy]
+  );
+  const refreshAnalysis = useCallback(
+    () =>
+      refreshCanvasExecutionSelectionAuthority(
+        args.refetchProjectGraph,
+        (projection) => projection?.freshness === 'fresh'
+      ),
+    [args.refetchProjectGraph]
+  );
+  const executionSelectionRecovery = useCanvasExecutionSelectionRecovery({
+    enabled: !explicit,
+    selectionIntent: args.selectionIntent,
+    workspaceNodeIds: args.workspaceNodeIds,
+    executableNodeIds: recoveryGraph.executableNodeIds,
+    dependencyIdsByNodeId: recoveryGraph.dependencyIdsByNodeId,
+    lastPreviewRevision: resolveCanvasExecutionSelectionLastPreviewRevision(args.store.currentPlan),
+    canRefreshAnalysis: true,
+    setSelectionIntent: args.store.setExecutionSelectionIntent,
+    refreshAnalysis,
+  });
+  return { executionSelectableNodeIds, executionSelectionRecovery };
+}
+
+export function useDbtProjectFileExecution(args: FileExecutionInput) {
   const plansService = usePlansService();
   const runsService = useRunsService();
   const sessionContext = useSessionContext();
@@ -97,48 +148,9 @@ export function useDbtProjectFileExecution(args: {
     showBottomDrawer: args.store.showBottomDrawer,
     onRunStarted: navigation.handleRunStarted,
   });
-  const executionSelectableNodeIds = useMemo(
-    () =>
-      new Set(
-        executionStrategy?.kind === 'dbt_project_file_preview'
-          ? executionStrategy.plannerGraphSource.nodes.map((node) => node.nodeId)
-          : []
-      ),
-    [executionStrategy]
-  );
-  const recoveryGraph = useMemo(
-    () =>
-      buildCanvasExecutionSelectionRecoveryGraph({
-        canonicalNodes: args.canonicalNodes,
-        canonicalEdges: args.canonicalEdges,
-        workspaceNodeIds: args.workspaceNodeIds,
-        plannerGraphSource:
-          executionStrategy?.kind === 'dbt_project_file_preview'
-            ? executionStrategy.plannerGraphSource
-            : null,
-      }),
-    [args.canonicalNodes, args.canonicalEdges, args.workspaceNodeIds, executionStrategy]
-  );
-  const refreshAnalysis = useCallback(
-    () =>
-      refreshCanvasExecutionSelectionAuthority(
-        args.refetchProjectGraph,
-        (projection) => projection?.freshness === 'fresh'
-      ),
-    [args.refetchProjectGraph]
-  );
-  const executionSelectionRecovery = useCanvasExecutionSelectionRecovery({
-    enabled: !command.explicit,
-    selectionIntent: args.selectionIntent,
-    workspaceNodeIds: args.workspaceNodeIds,
-    executableNodeIds: recoveryGraph.executableNodeIds,
-    dependencyIdsByNodeId: recoveryGraph.dependencyIdsByNodeId,
-    lastPreviewRevision: resolveCanvasExecutionSelectionLastPreviewRevision(args.store.currentPlan),
-    canRefreshAnalysis: true,
-    setSelectionIntent: args.store.setExecutionSelectionIntent,
-    refreshAnalysis,
-  });
-
+  const selection = useFileSelectionRecovery(args, executionStrategy, command.explicit);
+  const blockedReason =
+    canPlan && !actions.canPlanGraph ? actions.planRunReadiness.summary : undefined;
   return {
     ...actions,
     canPlan,
@@ -146,11 +158,10 @@ export function useDbtProjectFileExecution(args: {
     canSelectExecution: !command.explicit && (canPlan || canRun),
     commandBar:
       args.projection?.capabilities.canPreview && args.store.userPermissions.canPlan
-        ? command.bar
+        ? { ...command.bar, blockedReason }
         : undefined,
     commandSelection: command.explicit ? command.intent.nodeIds : undefined,
     executionStrategy,
-    executionSelectableNodeIds,
-    executionSelectionRecovery,
+    ...selection,
   };
 }

@@ -129,17 +129,21 @@ function ProjectInventory({
                 <TableCell className="max-w-80 whitespace-normal font-mono text-xs">
                   <span>{file.path}</span>
                   {file.reason == null ? null : (
-                    <span className="mt-1 block font-sans text-(--text-muted)">{file.reason}</span>
+                    <span className="mt-1 block font-sans text-(--text-muted)">
+                      {file.copyKey ? copy[file.copyKey] : file.reason}
+                    </span>
                   )}
                 </TableCell>
                 <TableCell>{file.classification}</TableCell>
                 <TableCell>
                   <Badge variant="outline">
-                    {file.decisionLabel === 'Included'
-                      ? copy.includedLabel
-                      : file.decisionLabel === 'Excluded'
-                        ? copy.excludedLabel
-                        : file.decisionLabel}
+                    {
+                      {
+                        Included: copy.includedLabel,
+                        Excluded: copy.excludedLabel,
+                        Rejected: copy.rejectedLabel,
+                      }[file.decisionLabel]
+                    }
                   </Badge>
                 </TableCell>
                 <TableCell className="text-right font-mono text-xs">{file.byteSizeLabel}</TableCell>
@@ -188,7 +192,7 @@ function ProjectDiagnostics({
             <AlertCircle />
             <AlertTitle>{diagnostic.code}</AlertTitle>
             <AlertDescription>
-              <span>{diagnostic.message}</span>
+              <span>{diagnostic.copyKey ? copy[diagnostic.copyKey] : diagnostic.message}</span>
               {diagnostic.location == null ? null : (
                 <span className="font-mono text-xs">{diagnostic.location}</span>
               )}

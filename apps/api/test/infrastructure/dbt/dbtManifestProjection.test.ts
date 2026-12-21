@@ -3,6 +3,33 @@ import { describe, expect, it } from 'vitest';
 import { projectDbtManifest } from '../../../src/infrastructure/dbt/dbtManifestProjection.js';
 
 describe('projectDbtManifest', () => {
+  it.each([
+    ['python', 'models/orders.py'],
+    ['python', 'models/orders.sql'],
+    [undefined, 'models/orders.PY'],
+  ])('never presents %s content at %s as compiled SQL', (language, original_file_path) => {
+    const model = {
+      resource_type: 'model',
+      name: 'orders',
+      package_name: 'demo',
+      unique_id: 'model.demo.orders',
+      fqn: ['demo', 'orders'],
+      language,
+      original_file_path,
+      compiled_code: 'def model(dbt, session): pass',
+    };
+    const manifest = {
+      metadata: { dbt_version: '1.12.8', project_name: 'demo' },
+      nodes: { orders: model },
+      sources: {},
+    };
+    const projected = projectDbtManifest(manifest, 'compile');
+    expect(projected.resources).toMatchObject([
+      { uniqueId: model.unique_id, originalFilePath: original_file_path },
+    ]);
+    expect(JSON.stringify(projected)).not.toContain('def model');
+  });
+
   it('keeps a native analysis outside the graph and only reads compiled SQL when requested', () => {
     const file = {
       resource_type: 'analysis',

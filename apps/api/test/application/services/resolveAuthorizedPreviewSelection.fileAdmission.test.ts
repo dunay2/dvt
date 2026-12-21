@@ -85,6 +85,55 @@ describe('ResolveAuthorizedPreviewSelectionService file admission', () => {
     }
   );
 
+  it('refuses a Python model on the authorized target before invoking dbt', async () => {
+    const current = buildProjection();
+    const nodes = current.nodes.map((node) =>
+      node.uniqueId === MODEL_ID ? { ...node, originalFilePath: 'models/orders.py' } : node
+    );
+    const { service, dbtCompilation } = buildService({ ...current, nodes });
+    await expect(service.execute(FILE_INPUT, buildContext())).resolves.toMatchObject({
+      ok: false,
+      rejection: {
+        cause: 'dbt_project_selected_resource_not_executable',
+        reason: expect.stringMatching(/PostgreSQL.*Python.*model\.analytics\.orders/),
+      },
+    });
+    expect(dbtCompilation.execute).not.toHaveBeenCalled();
+  });
+
+  it('rechecks Python ancestry when a docs command schedules only the SQL descendant', async () => {
+    const current = buildProjection();
+    const report = current.nodes.find((node) => node.uniqueId === MODEL_ID)!;
+    const python = {
+      ...report,
+      uniqueId: 'model.analytics.base',
+      name: 'base',
+      originalFilePath: 'models/base.py',
+    };
+    const project = {
+      ...current,
+      nodes: [python, report],
+      edges: [{ ...current.edges[0]!, sourceUniqueId: python.uniqueId }],
+    };
+    const operation = { command: 'docs generate' as const, resourceId: MODEL_ID };
+    const graphSource = projectDbtFileExecutionGraph(project, operation);
+    expect(graphSource.nodes.map((node) => node.nodeId)).toEqual([MODEL_ID]);
+    const { service, dbtCompilation } = buildService(project);
+    await expect(
+      service.execute(
+        { ...FILE_INPUT, provenance: { ...PROVENANCE, operation }, graphSource },
+        buildContext()
+      )
+    ).resolves.toMatchObject({
+      ok: false,
+      rejection: {
+        cause: 'dbt_project_selected_resource_not_executable',
+        reason: expect.stringContaining(python.uniqueId),
+      },
+    });
+    expect(dbtCompilation.execute).not.toHaveBeenCalled();
+  });
+
   it('discards the requested SQL when the revision changes during compilation', async () => {
     const project = buildProjection();
     const { service, dbtCompilation, projectGraph } = buildService(project);

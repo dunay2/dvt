@@ -26,6 +26,7 @@ export type CanvasExecutionStrategy =
       analysisSha256: string;
       dbtVersion: string;
       plannerGraphSource: GenericGraphSourceV1;
+      pythonBlockers?: ReadonlyMap<string, string>;
       operation?: DbtFileOperation | undefined;
       executionTarget: DbtExecutionTargetIdentity;
     }

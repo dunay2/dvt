@@ -154,6 +154,7 @@ export const SUPPORT_CAPABILITIES: Readonly<Record<string, BrowserCoverage>> = {
   'apps/web/src/app/services/sql/sqlWorksheet.api.ts': WORKSHEET_CONSUMER,
   'apps/web/src/app/services/sql/sqlWorksheetResponses.ts': WORKSHEET_CONSUMER,
   'apps/web/cypress.config.ts': ['controlled', 'available', 'unavailable'],
+  'apps/web/cypress/node/dbtProjectRevision.ts': ['available'],
   'apps/web/cypress/node/chromiumNetworkDiagnostics.ts': ['controlled', 'available', 'unavailable'],
   'apps/web/cypress/node/chromiumNetworkProjection.ts': ['controlled', 'available', 'unavailable'],
   'apps/web/cypress/node/chromiumCaptureSyntax.ts': ['controlled', 'available', 'unavailable'],

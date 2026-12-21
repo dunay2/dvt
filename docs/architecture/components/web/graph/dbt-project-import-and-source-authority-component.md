@@ -1040,6 +1040,38 @@ scope. A parameterized model and its dependencies retain native events on
 success and failure. Empty event collections are never filled with
 synthetic messages.
 
+## PostgreSQL and Python models
+
+[Admission decision for the PostgreSQL profile](https://github.com/dunay2/dvt/issues/4314#issuecomment-7899573676)
+covers the negative case in the [dbt Python exercise](https://github.com/dunay2/dvt/issues/4314).
+The [dbt Python model guide](https://docs.getdbt.com/docs/build/python-models)
+makes support dependent on the platform. A successful parse establishes
+dependencies. It cannot grant an execution capability.
+
+- **Initial import.** ValidateDbtProjectImport and ImportDbtProject keep their
+  existing inventory rules. A Python file rejected as `dbt_project_file_unsupported`
+  keeps its workspace path and an actionable diagnostic. Binary and secret file
+  diagnostics keep precedence. The inventory never exposes or executes the Python source.
+- **Existing authority.** A synchronized project can acquire a Python model
+  after adoption. ProjectDbtGraphFromFiles preserves the model, native identity
+  and edges. A Python payload is never presented as compiled SQL.
+- **Selection.** For a PostgreSQL target, the execution graph identifies each
+  Python model and its downstream dependencies by native ID, before ephemeral
+  nodes are folded or a single-resource command narrows the graph.
+  BuildDbtPlannerGraphSource and ObservePlanRunReadiness explain blocked
+  selections in Flow and Code. A separate SQL branch remains selectable.
+- **Admission.** PreviewExecutionPlan recomputes compatibility from the
+  authorized revision and target, including BuildDbtResource and
+  GenerateDbtResourceDocs. A blocked selection fails before native compilation
+  and plan persistence, even when submitted directly. Browser hints confer
+  no authority. The v1 wire contracts, StartRun and workspace file grants are
+  unchanged.
+
+Acceptance covers initial rejection, independent SQL, direct and indirect
+consumers, tests, ephemeral nodes, a shared ancestor and a submitted selection
+that attempts to omit its dependency. A local rejection does not certify
+Snowpark execution.
+
 ## Explicit Non-Goals
 
 - ZIP, Git, and dbt Cloud import adapters.

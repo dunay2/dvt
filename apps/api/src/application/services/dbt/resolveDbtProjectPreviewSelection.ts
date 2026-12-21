@@ -3,7 +3,11 @@
  * @decision Read authority, compile natively, then read authority again before admission.
  * @consequence Asynchronous source or destination changes cannot persist a runnable file plan.
  */
-import { projectDbtFileExecutionGraph } from '@dvt/contracts';
+import {
+  findDbtPythonBlocker,
+  postgresDbtPythonBlockers,
+  projectDbtFileExecutionGraph,
+} from '@dvt/contracts';
 import type {
   DbtModelPreviewSql,
   DbtModelSqlSelection,
@@ -193,6 +197,16 @@ async function prepareSelection(
   const projection = authority.value;
   const authorized = authorizedGraph(projection, input.graphSource, provenance);
   if (!authorized.ok) return authorized;
+  const python = findDbtPythonBlocker(
+    postgresDbtPythonBlockers(projection),
+    provenance.selectedUniqueIds
+  );
+  if (python !== undefined) {
+    return reject(
+      'dbt_project_selected_resource_not_executable',
+      `PostgreSQL cannot run the Python model ${python}. Select an independent SQL branch or convert the model to SQL.`
+    );
+  }
   const parameters = selectedParameters(input, projection, provenance, scope.environmentId);
   if (!parameters.ok) return parameters;
   return { ok: true as const, projection, scope, authorized, parameters };

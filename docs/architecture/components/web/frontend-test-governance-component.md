@@ -144,6 +144,14 @@ another suite catalog, runner or command/query rail.
   longer consumes the browser lifecycle's deadline. The CI worker cap still
   trades parallelism for memory and process-exit stability; ordinary PRs remain
   on changed-suite routing. This is not a timeout increase or evidence waiver.
+- [Post-import Python revisions](https://github.com/dunay2/dvt/issues/4314#issuecomment-7899795502)
+  use the available protected runtime. A Node fixture writes one fixed Python
+  example to an existing model folder in the runner's disposable workspace.
+  It accepts neither file names nor content from the browser, refuses links,
+  ambiguous projects and overwrites, and grants no additional product file
+  access. The runner owns disposal. The proof checks a new import and an
+  adopted project against the same physical files before running independent
+  SQL on PostgreSQL.
 - Each Cypress Flow and dbt exercise is owned by its real runtime. The
   protected graph, source, save and file exercises need the available
   worker. The shared frame sampler also has a controlled consumer. Validate
