@@ -125,6 +125,25 @@ describe('source occurrence reopening', () => {
     });
   });
 
+  it('does not merge separate producers referring to one physical relation', () => {
+    const graph = occurrenceGraph();
+    const result = projectCanvasRelationalTree({ ...graph, node: graph.targetNode });
+    if (!result.ok) throw new Error('Expected an admitted tree');
+    const nodes = ['node-0123', 'node-9876'].map((id) => ({ ...graph.source, id }));
+    const inputs = result.projection.inputs.map((input, i) => ({
+      ...input,
+      sourceNodeId: nodes[i]!.id,
+    }));
+    const applied = projectCanvasRelationalTreeCatalogue({
+      root: result.projection.root,
+      nodes,
+      inputs,
+    });
+    expect(applied.map((row) => row.sourceNodeId)).toEqual(nodes.map((node) => node.id));
+    expect(new Set(applied.map((row) => row.key)).size).toBe(2);
+    expect(applied.every((row) => row.treeLocator === null)).toBe(true);
+  });
+
   it('retains occurrence order on reopen without duplicating the physical source catalogue', () => {
     const graph = occurrenceGraph();
     const result = projectCanvasRelationalTree({ ...graph, node: graph.targetNode });

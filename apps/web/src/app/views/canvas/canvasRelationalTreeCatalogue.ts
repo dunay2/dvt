@@ -1,4 +1,5 @@
 /** Project source catalogue labels, availability and selection without React state. */
+import { distinguishRelationLabels } from './canvasRelationLabels';
 import type { ConnectedSourceRef } from '@dvt/contracts';
 import type { CanonicalNode } from '../../types/canonical';
 import type { CanvasDvtCompositionInput } from './canvasDvtCompositionInputCatalog';
@@ -71,8 +72,10 @@ export function projectCanvasRelationalTreeCatalogue(
   }>
 ): readonly CanvasRelationalTreeCatalogueItem[] {
   const locatorBySource = readLocatorBySource(args.root);
-  const inputKey = (input: CanvasRelationalTreeInput): string =>
-    input.sourceRef == null ? `producer:${input.sourceNodeId}` : sourceKey(input.sourceRef);
+  const inputKey = (input: CanvasRelationalTreeInput): string => {
+    if (input.sourceNodeId != null) return 'producer:' + input.sourceNodeId;
+    return input.sourceRef == null ? 'missing:' + input.relationId : sourceKey(input.sourceRef);
+  };
   const sources = new Map(args.inputs.map((input) => [inputKey(input), input]));
   return [...sources.values()].map((input) => ({
     key: inputKey(input),
@@ -94,7 +97,7 @@ export function projectPendingCanvasRelationalTreeCatalogue(
   nodes: readonly CanonicalNode[]
 ): readonly CanvasRelationalTreeCatalogueItem[] {
   return inputs.map((input) => ({
-    key: input.sourceRef == null ? `producer:${input.nodeId}` : sourceKey(input.sourceRef),
+    key: `producer:${input.nodeId}`,
     label: sourceLabel(input.nodeId, input.sourceRef, nodes),
     sourceNodeId: input.nodeId,
     state: 'pending',
@@ -113,8 +116,9 @@ export function projectCanvasRelationalCatalogueSelection(
     operations: readonly CanvasStagedOperation[];
   }>
 ): readonly CanvasRelationalTreeCatalogueItem[] {
+  const catalogue = distinguishRelationLabels(args.catalogue, (item) => item.sourceNodeId);
   if (!args.authoringAvailable) {
-    return args.catalogue.map((item) => ({
+    return catalogue.map((item) => ({
       ...item,
       selected: item.treeLocator != null && item.treeLocator === args.selectedLocator,
     }));
@@ -126,7 +130,7 @@ export function projectCanvasRelationalCatalogueSelection(
         : operation.inputs.filter((input): input is string => input != null)
     )
   );
-  return args.catalogue.map((item) => {
+  return catalogue.map((item) => {
     const occurrences = args.pending.filter(
       (occurrence) => occurrence.sourceNodeId === item.sourceNodeId
     );

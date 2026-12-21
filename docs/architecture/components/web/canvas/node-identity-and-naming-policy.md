@@ -121,11 +121,7 @@ Sink (1)
 
 ```ts
 export type CanvasNodeOrigin =
-  | 'manual'
-  | 'dbt_manifest'
-  | 'artifact_import'
-  | 'template'
-  | 'generated';
+  'manual' | 'dbt_manifest' | 'artifact_import' | 'template' | 'generated';
 
 export type CanvasNodeKind = 'source' | 'sql_transform' | 'sink';
 
@@ -441,3 +437,83 @@ Final rule:
 3. `semanticRef` is the real data object or logical reference.
 4. Duplicates are allowed only when visually disambiguated.
 5. Edges, plans, lineage and run history never depend on `displayName`.
+
+## 21. Relation selection and dbt references
+
+[GH-3117](https://github.com/dunay2/dvt/issues/3117#issuecomment-7896250200)
+uses the existing graph editing commands and the file and planner projections.
+The inspector, connection reconciliation, artifact emitter and planner used
+to traverse the same edges independently. An editor caption could change a
+downstream reference and an implicit first match could conceal ambiguity.
+
+```mermaid
+flowchart LR
+  Draft[Scoped nodes and connected edges] --> Origins[Selectable relations]
+  Origins --> Options[Disambiguated inspector labels]
+  Origins --> Selection[Resolve connected node ID]
+  Selection --> DraftEdit[Explicit authoring command]
+  Selection --> DbT[Governed model or source reference]
+  DbT --> Artifact[Artifact and test target]
+  DbT --> Selector[Planner selector]
+  Alias[Physical binding or alias] --> Artifact
+  Published[Native published relation and field identities] --> Consumer[Downstream read]
+```
+
+Derive the selectable origins from the authorized draft. Repeated edges to
+one resource yield one option. Distinct resources with the same caption
+remain distinct choices. Use the connected ID, or the sole eligible origin
+when the model permits implicit selection. Multiple origins without a valid
+selection require a decision. Reconciliation may recover a single connected
+origin when redundant metadata is stale. An explicit edit that supplies a
+detached ID is rejected. A name match never chooses an origin.
+
+Show duplicate captions with a short ID derived from the connected node.
+If two suffixes coincide, use the complete IDs for those entries. Limit that
+decoration to the selector and the visible input rows. A caption cannot
+change a SQL identifier, search binding, saved name, or drag payload.
+A bound native input uses the graph node as its option key even when
+another instance reads the same physical table. Repeated reads of one
+producer can still share one option. Missing bindings remain disabled.
+A generic test selects only a connected model. Use the same graph index for
+both projections. Test edges may be explicit validation links or authored
+lineage links. Consumption, metric and custom links do not establish a test
+target. An omitted test target may
+default to its sole connected model. A stale explicit test target and an
+ambiguous set of targets both require a new selection.
+
+A graph draft keeps node IDs on edges and stores the selected node ID on
+the consuming dbt model. Native composition continues to use the published
+`RelationId` and `FieldId` in the consumer document. A display edit preserves
+the existing dbt resource name. Legacy authored models first derive that name
+from their previous title. Only the explicit dbt model name field changes
+the logical resource of an existing authored model. It accepts a nonempty,
+already normalized dbt identifier, so a save cannot silently pick a new
+spelling. The artifact path, `ref()`, tests and planner
+selector use that same resource name. `source()` uses its logical source and
+table names. Aliases and physical identifiers belong to the binding. A
+conflicting generated path remains a blocking error. An imported file keeps
+its manifest authority.
+
+Before planning or writing the bundle, reject malformed explicit model
+names and duplicate dbt model names within that execution scope. Use the
+same validation for both projections. Selection determines which producer
+supplies a reference. Dependency order still comes from the executable
+graph, with one dependency per distinct upstream step. A selection does
+not remove executable prerequisites.
+
+The inspector compares editor metadata separately from authored semantics.
+The former consists of the normalized title, description, tags and icon.
+Its validation runs before any semantic validation. A metadata-only edit
+may keep an incomplete draft, including its published identities. A change
+to the authored data must pass the corresponding existing plugin rules.
+Treat protocol bytes and 64-bit integers as exact values during comparison.
+
+The Code file tree and generated SQL viewer use this same logical name
+for a graph-authored model file. An existing snapshot path is still an
+explicit file path. The current display title does not introduce a second
+generated filename when a logical name is present.
+
+The projection owns no storage and parses no templates. Selecting or
+renaming a resource uses the existing validation, edit and save commands.
+Opening an inspector writes nothing. Reopening must preserve the selected
+producer, the published fields and the generated references.

@@ -1,35 +1,29 @@
 /** Owned concern: project one provenance-preserving DBT model artifact from canonical graph state. */
-import { ConnectedSourceRefSchema, WAREHOUSE_CONNECTION_TYPE } from '@dvt/contracts';
 
 import { buildCanvasNodePresentationTruth } from '../../components/canvas/canvasNodePresentationTruth';
-import { normalizeDbtIdentifier } from '../../plugins/dbt/dbtIdentifier';
+import { dbtModelSqlPath } from '../../plugins/dbt/dbtIdentifier';
+import {
+  indexDbtOrigins,
+  dbtModelReferenceName,
+  isValidDbtModelName,
+} from './canvasDbtRelationCatalog';
 import type { CanonicalEdge, CanonicalNode } from '../../types/canonical';
 import {
   createDbtNodeAuthoringMetadata,
   isDbtCompatibleModel,
-  isDbtCompatibleSource,
-  resolveDbtModelConnectedOrigin,
   type DbtNodeAuthoringMetadata,
 } from './canvasDbtAuthoringModel';
 import {
   resolveDbtModelProjectionColumns,
   validateDbtModelProjectionColumns,
 } from './canvasDbtModelColumnAuthoring';
-import { createDvtNodeAuthoringMetadata } from './canvasDvtAuthoringModel';
 import {
-  isObjectFilePostgresNode,
-  resolveObjectFilePostgresAuthoringMetadata,
-} from './objectFilePostgresAuthoringModel';
+  projectSourceOrigin,
+  type DbtModelArtifactSource,
+  type DbtModelOriginProjection,
+} from './canvasDbtArtifactSource';
+export type { DbtModelArtifactSource } from './canvasDbtArtifactSource';
 import { quoteSqlIdentifier } from './canvasSqlIdentifier';
-
-export type DbtModelArtifactSource = Readonly<{
-  sourceName: string;
-  schemaName: string;
-  tableName: string;
-  database?: string;
-  identifier?: string;
-  schemaBinding?: 'object-file-postgres-scope';
-}>;
 
 export type DbtModelArtifactProjection = Readonly<{
   modelNodeId: string;
@@ -66,6 +60,7 @@ export type DbtModelArtifactProjectionResult =
 
 type ProjectDbtModelArtifactArgs = Readonly<{
   modelNode: CanonicalNode;
+  originFor: ReturnType<typeof indexDbtOrigins>;
   nodes: readonly CanonicalNode[];
   edges: readonly Pick<CanonicalEdge, 'sourceId' | 'targetId'>[];
   authoringMetadata?: DbtNodeAuthoringMetadata;
@@ -76,121 +71,7 @@ type CompletedModelProjections = Map<
   Extract<DbtModelArtifactProjectionResult, { ok: true }>
 >;
 
-type DbtModelOriginProjection = Readonly<{
-  nodeId: string;
-  nodeName: string;
-  sql: string;
-  columnNames: readonly string[];
-  source?: DbtModelArtifactSource;
-}>;
-
-function isWarehouseSource(node: CanonicalNode): boolean {
-  return node.pluginId === 'dvt.warehouse-source' && node.kind === 'dvt:source';
-}
-
-function isCompatibleOrigin(node: CanonicalNode): boolean {
-  return (
-    isDbtCompatibleSource(node) ||
-    isWarehouseSource(node) ||
-    isObjectFilePostgresNode(node) ||
-    isDbtCompatibleModel(node)
-  );
-}
-
-export function resolveCompatibleDbtModelOrigins(
-  args: Pick<ProjectDbtModelArtifactArgs, 'modelNode' | 'nodes' | 'edges'>
-): readonly CanonicalNode[] {
-  const nodeById = new Map(args.nodes.map((node) => [node.id, node]));
-  return args.edges
-    .filter((edge) => edge.targetId === args.modelNode.id)
-    .map((edge) => nodeById.get(edge.sourceId))
-    .filter((node): node is CanonicalNode => node != null && isCompatibleOrigin(node));
-}
-
 type OriginResult = DbtModelOriginProjection | DbtModelArtifactProjectionResult;
-
-function sourceProjection(
-  origin: CanonicalNode,
-  source: DbtModelArtifactSource,
-  columnNames: readonly string[] = []
-): DbtModelOriginProjection {
-  return {
-    nodeId: origin.id,
-    nodeName: origin.name,
-    sql: `{{ source('${source.sourceName}', '${source.tableName}') }}`,
-    columnNames,
-    source,
-  };
-}
-
-function projectWarehouseOrigin(origin: CanonicalNode): OriginResult {
-  const connectedSourceRef = ConnectedSourceRefSchema.safeParse(
-    origin.metadata?.connectedSourceRef
-  );
-  if (!connectedSourceRef.success || origin.metadata?.sourceObjectId !== undefined) {
-    return {
-      ok: false,
-      reason: 'origin_metadata_unavailable',
-      message: `DBT source origin "${origin.name}" does not expose a valid connected source binding.`,
-    };
-  }
-  const provider = connectedSourceRef.data.connectionRef.provider;
-  if (!WAREHOUSE_CONNECTION_TYPE.some((supportedProvider) => supportedProvider === provider)) {
-    return {
-      ok: false,
-      reason: 'origin_metadata_unavailable',
-      message: `DBT source origin "${origin.name}" uses unsupported connection provider "${provider}".`,
-    };
-  }
-
-  const metadata = createDvtNodeAuthoringMetadata(origin);
-  if (metadata?.kind !== 'source') {
-    return {
-      ok: false,
-      reason: 'origin_metadata_unavailable',
-      message: `DBT source origin "${origin.name}" does not expose warehouse source metadata.`,
-    };
-  }
-
-  return sourceProjection(origin, {
-    sourceName: metadata.alias,
-    schemaName: metadata.schema,
-    tableName: metadata.table,
-  });
-}
-
-function projectSourceOrigin(origin: CanonicalNode): OriginResult {
-  if (isDbtCompatibleSource(origin)) {
-    const { database, identifier, sourceName, schemaName, tableName } =
-      createDbtNodeAuthoringMetadata(origin);
-    return sourceProjection(origin, {
-      sourceName,
-      schemaName,
-      tableName,
-      ...(database ? { database } : {}),
-      ...(identifier ? { identifier } : {}),
-    });
-  }
-  if (!isObjectFilePostgresNode(origin)) return projectWarehouseOrigin(origin);
-  const metadata = resolveObjectFilePostgresAuthoringMetadata(origin);
-  if (metadata == null)
-    return {
-      ok: false,
-      reason: 'origin_metadata_unavailable',
-      message: `DBT source origin "${origin.name}" has incomplete object-file staging metadata.`,
-    };
-  const { schema, relation } = metadata.target;
-  return sourceProjection(
-    origin,
-    {
-      sourceName: schema,
-      schemaName: schema,
-      tableName: relation,
-      schemaBinding: 'object-file-postgres-scope',
-    },
-    metadata.columns.map((column) => column.targetColumn)
-  );
-}
 
 function resolveOriginProjection(
   args: ProjectDbtModelArtifactArgs,
@@ -198,9 +79,7 @@ function resolveOriginProjection(
   ancestorModelIds: ReadonlySet<string>,
   completed: CompletedModelProjections
 ): DbtModelOriginProjection | DbtModelArtifactProjectionResult {
-  const compatibleOrigins = resolveCompatibleDbtModelOrigins(args);
-  const origin = resolveDbtModelConnectedOrigin(compatibleOrigins, metadata.selectedSourceId);
-
+  const { selected: origin } = args.originFor(args.modelNode, metadata.selectedSourceId);
   if (origin == null) {
     return {
       ok: false,
@@ -238,7 +117,7 @@ function projectUpstreamModel(
   }).columns.declared.map((column) => column.name);
   if (!authoredOriginColumns.length) {
     const upstream = projectDbtModelArtifactInternal(
-      { modelNode: origin, nodes: args.nodes, edges: args.edges },
+      { modelNode: origin, nodes: args.nodes, edges: args.edges, originFor: args.originFor },
       ancestorModelIds,
       completed
     );
@@ -273,7 +152,7 @@ function modelReference(origin: CanonicalNode, columnNames: readonly string[]): 
   return {
     nodeId: origin.id,
     nodeName: origin.name,
-    sql: `{{ ref('${normalizeDbtIdentifier(origin.name, origin.id)}') }}`,
+    sql: `{{ ref('${dbtModelReferenceName(origin)}') }}`,
     columnNames,
   };
 }
@@ -290,6 +169,20 @@ function buildGeneratedBody(origin: DbtModelOriginProjection): string {
 function buildArtifactContent(metadata: DbtNodeAuthoringMetadata, body: string): string {
   const alias = metadata.alias ? ", alias='" + metadata.alias + "'" : '';
   return [`{{ config(materialized='${metadata.materialized}'${alias}) }}`, '', body, ''].join('\n');
+}
+
+function checkModelSettings(
+  metadata: DbtNodeAuthoringMetadata
+): Extract<DbtModelArtifactProjectionResult, { ok: false }> | null {
+  if (!isValidDbtModelName(metadata.modelName))
+    return { ok: false, reason: 'origin_metadata_unavailable', message: 'Invalid dbt model name.' };
+  if (metadata.alias && !/^[a-zA-Z_][a-zA-Z0-9_-]*$/u.test(metadata.alias))
+    return {
+      ok: false,
+      reason: 'origin_metadata_unavailable',
+      message: 'Invalid dbt model alias.',
+    };
+  return null;
 }
 
 function projectDbtModelArtifactInternal(
@@ -315,12 +208,8 @@ function projectDbtModelArtifactInternal(
   if (existing != null) return existing;
 
   const metadata = args.authoringMetadata ?? createDbtNodeAuthoringMetadata(args.modelNode);
-  if (metadata.alias && !/^[a-zA-Z_][a-zA-Z0-9_-]*$/u.test(metadata.alias))
-    return {
-      ok: false,
-      reason: 'origin_metadata_unavailable',
-      message: 'Invalid dbt model alias.',
-    };
+  const rejected = checkModelSettings(metadata);
+  if (rejected) return rejected;
   const nextAncestorModelIds = new Set(ancestorModelIds);
   nextAncestorModelIds.add(args.modelNode.id);
   const origin = resolveOriginProjection(args, metadata, nextAncestorModelIds, completed);
@@ -363,14 +252,14 @@ function generateModel(
     .filter((column) => column.output)
     .map((column) => column.name);
   const body = buildGeneratedBody({ ...origin, columnNames: generatedColumnNames });
-  const name = normalizeDbtIdentifier(modelNode.name, modelNode.id);
+  const name = metadata.modelName ?? dbtModelReferenceName(modelNode);
 
   const result: Extract<DbtModelArtifactProjectionResult, { ok: true }> = {
     ok: true,
     artifact: {
       modelNodeId: modelNode.id,
       name,
-      path: `models/${name}.sql`,
+      path: dbtModelSqlPath(name),
       language: 'sql',
       materialized: metadata.materialized,
       provenance: 'generated',
@@ -393,9 +282,10 @@ export function createDbtModelArtifactProjector(
   query: Pick<ProjectDbtModelArtifactArgs, 'modelNode' | 'authoringMetadata'>
 ) => DbtModelArtifactProjectionResult {
   const completed: CompletedModelProjections = new Map();
+  const originFor = indexDbtOrigins(graph);
   return (query) =>
     projectDbtModelArtifactInternal(
-      { ...graph, ...query },
+      { ...graph, ...query, originFor },
       new Set(),
       query.authoringMetadata == null && graph.nodes.includes(query.modelNode)
         ? completed

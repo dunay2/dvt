@@ -1,6 +1,7 @@
 /** Owned concern: render dbt model authoring fields. */
 import type { Dispatch, SetStateAction } from 'react';
 
+import { dbtModelReferenceName } from './canvasDbtRelationCatalog';
 import { DbtBindingField } from './DbtBindingField';
 import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
@@ -74,6 +75,20 @@ export function DbtModelAuthoringSection({
       </div>
 
       <div className="grid grid-cols-1 gap-3">
+        <DbtBindingField
+          field="modelName"
+          label={canvasViewCopy.inspectorDbtModelNameLabel}
+          nodeId={node.id}
+          value={draft.modelName ?? dbtModelReferenceName(node)}
+          error={
+            errors?.modelName
+              ? formatCanvasInspectorNodeDraftError(errors.modelName, canvasViewCopy)
+              : undefined
+          }
+          disabled={disabled}
+          onChange={onChange}
+          onBlur={() => onCommitChange(draft)}
+        />
         <DbtBindingField
           field="alias"
           label={canvasViewCopy.inspectorDbtAliasLabel}

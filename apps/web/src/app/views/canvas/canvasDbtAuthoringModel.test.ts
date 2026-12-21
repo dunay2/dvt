@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
+import { resolveDbtModelConnectedOrigin } from './canvasDbtRelationCatalog';
 import type { CanonicalEdge, CanonicalNode } from '../../types/canonical';
 import {
   applyDbtNodeAuthoringMetadata,
   createDbtNodeAuthoringMetadata,
   reconcileDbtModelConnectedOrigin,
-  resolveDbtModelConnectedOrigin,
   resolveDbtSourceRelationshipSelection,
 } from './canvasDbtAuthoringModel';
 
@@ -305,6 +305,25 @@ describe('canvas dbt authoring model', () => {
       sourceName: 'raw',
       tableName: 'orders',
     });
+  });
+
+  it('never promotes the first connected source when the choice is ambiguous', () => {
+    const model = buildDbtModelNode();
+    const node = applyDbtNodeAuthoringMetadata(model, {
+      ...createDbtNodeAuthoringMetadata(model),
+      selectedSourceId: '',
+    });
+    const first = buildDbtSourceNode();
+    const next = { ...first, id: 'next' };
+    const edges = [buildSourceEdge(), { ...buildSourceEdge(), id: 'two', sourceId: next.id }];
+    const args = { node, nodes: [first, next, node], edges };
+    expect(resolveDbtSourceRelationshipSelection(args)).toEqual({
+      status: 'blocked',
+      reason: 'source_required',
+    });
+    expect(resolveDbtSourceRelationshipSelection({ ...args, edges: [...edges].reverse() })).toEqual(
+      { status: 'blocked', reason: 'source_required' }
+    );
   });
 
   it('fails closed when a dbt model selects a source that is not connected in the graph', () => {

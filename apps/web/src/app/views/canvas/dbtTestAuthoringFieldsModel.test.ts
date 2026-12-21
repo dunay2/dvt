@@ -38,6 +38,62 @@ const edge: CanonicalEdge = {
 };
 
 describe('DBT test authoring fields model', () => {
+  it.each(['consumption', 'metric', 'custom'] as const)(
+    'does not use a %s edge to infer the target of a dbt test',
+    (relation) => {
+      const result = buildDbtTestAuthoringFieldsModel({
+        node: testNode,
+        nodes: [modelNode, testNode],
+        edges: [{ ...edge, relation }],
+        targetModelId: '',
+      });
+      expect(result).toEqual({ targetOptions: [], selectedTargetModelId: '', columnOptions: [] });
+    }
+  );
+
+  it('offers the same model once through authored lineage and validation links', () => {
+    const args = { node: testNode, nodes: [modelNode, testNode], targetModelId: '' };
+    const lineage = { ...edge, relation: 'lineage' as const, id: 'authored' };
+    const expected = buildDbtTestAuthoringFieldsModel({ ...args, edges: [edge] });
+    expect(expected.selectedTargetModelId).toBe(modelNode.id);
+    expect(buildDbtTestAuthoringFieldsModel({ ...args, edges: [lineage] })).toEqual(expected);
+    expect(buildDbtTestAuthoringFieldsModel({ ...args, edges: [lineage, edge] })).toEqual(expected);
+  });
+  it.each(['', 'disconnected'])(
+    'requires a decision for repeated model titles with target "%s"',
+    (targetModelId) => {
+      const alt = { ...modelNode, id: 'dbt-model-2' };
+      const args = {
+        node: testNode,
+        nodes: [alt, modelNode, testNode],
+        edges: [edge, { ...edge, id: 'alt-test', sourceId: alt.id }],
+        targetModelId,
+      };
+      expect(buildDbtTestAuthoringFieldsModel(args)).toEqual({
+        targetOptions: [
+          { value: modelNode.id, label: 'Orders Model · #el-1' },
+          { value: alt.id, label: 'Orders Model · #el-2' },
+        ],
+        selectedTargetModelId: '',
+        columnOptions: [],
+      });
+      expect(
+        buildDbtTestAuthoringFieldsModel({ ...args, targetModelId: alt.id }).selectedTargetModelId
+      ).toBe(alt.id);
+    }
+  );
+
+  it('does not silently replace a disconnected explicit test target', () => {
+    const result = buildDbtTestAuthoringFieldsModel({
+      node: testNode,
+      nodes: [modelNode, testNode],
+      edges: [edge],
+      targetModelId: 'old-model',
+    });
+    expect(result.selectedTargetModelId).toBe('');
+    expect(result.columnOptions).toEqual([]);
+  });
+
   it('projects only connected DBT models and their declared columns', () => {
     expect(
       buildDbtTestAuthoringFieldsModel({

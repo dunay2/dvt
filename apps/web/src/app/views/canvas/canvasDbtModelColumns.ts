@@ -1,11 +1,8 @@
 /** Resolve DBT column candidates independently of SQL artifact readiness. */
 import type { CanonicalEdge, CanonicalNode } from '../../types/canonical';
 import { buildCanvasNodePresentationTruth } from '../../components/canvas/canvasNodePresentationTruth';
-import {
-  createDbtNodeAuthoringMetadata,
-  isDbtCompatibleModel,
-  resolveDbtModelConnectedOrigin,
-} from './canvasDbtAuthoringModel';
+import { createDbtNodeAuthoringMetadata, isDbtCompatibleModel } from './canvasDbtAuthoringModel';
+import { indexDbtOrigins } from './canvasDbtRelationCatalog';
 import { resolveDbtModelProjectionColumns } from './canvasDbtModelColumnAuthoring';
 import {
   isObjectFilePostgresNode,
@@ -20,15 +17,7 @@ export function readDbtModelAvailableColumnNames(
   }>
 ): readonly string[] {
   if (!isDbtCompatibleModel(args.modelNode)) return [];
-  const nodes = new Map(args.nodes.map((node) => [node.id, node]));
-  const inputs = new Map<string, CanonicalNode[]>();
-  for (const edge of args.edges) {
-    const source = nodes.get(edge.sourceId);
-    if (source == null) continue;
-    const connected = inputs.get(edge.targetId) ?? [];
-    connected.push(source);
-    inputs.set(edge.targetId, connected);
-  }
+  const connected = indexDbtOrigins(args);
   const visited = new Set<string>();
   const upstreamModels: CanonicalNode[] = [];
   let current: CanonicalNode | null = args.modelNode;
@@ -47,10 +36,7 @@ export function readDbtModelAvailableColumnNames(
         }).columns.declared.map((column) => column.name);
     if (names.length > 0 || !isDbtCompatibleModel(current)) break;
     current =
-      resolveDbtModelConnectedOrigin(
-        inputs.get(current.id) ?? [],
-        createDbtNodeAuthoringMetadata(current).selectedSourceId
-      ) ?? null;
+      connected(current, createDbtNodeAuthoringMetadata(current).selectedSourceId).selected ?? null;
     if (current != null && isDbtCompatibleModel(current)) upstreamModels.push(current);
   }
   for (const model of upstreamModels.reverse()) {

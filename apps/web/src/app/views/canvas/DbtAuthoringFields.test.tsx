@@ -154,6 +154,23 @@ describe('DbtAuthoringFields', () => {
     expect(draftJson()).toContain('"tableName":"orders_archive"');
   });
 
+  it('presents the governed dbt resource independently of the physical alias', () => {
+    const model = buildDbtModelNode();
+    renderFields(model, [model], []);
+    const resource = container.querySelector<HTMLInputElement>('input[name="dbt-model-name"]')!;
+    const alias = container.querySelector<HTMLInputElement>('input[name="dbt-alias"]')!;
+    expect(resource.value).toBe('orders_model');
+    act(() => {
+      fireEvent.input(alias, { target: { value: 'orders_current' } });
+    });
+    expect(resource.value).toBe('orders_model');
+    act(() => {
+      fireEvent.input(resource, { target: { value: 'sales' } });
+    });
+    expect(draftJson()).toContain('"modelName":"sales"');
+    expect(alias.value).toBe('orders_current');
+  });
+
   it('lets a dbt-compatible Model choose origins and materialization without Inspector coupling', () => {
     const sourceA = buildDbtSourceNode('source-a', 'Raw Orders', 'raw');
     const sourceB = buildDbtSourceNode('source-b', 'Staging Orders', 'staging');
@@ -261,6 +278,9 @@ describe('DbtAuthoringFields', () => {
       'input[name="dbt-test-column"]'
     ) as HTMLInputElement;
 
+    expect(targetSelect.value).toBe('');
+    expect(targetSelect.selectedOptions[0]?.textContent).toBe('Select a connected model');
+    expect(container.querySelector('option[value="amount"]')).toBeNull();
     act(() => {
       fireEvent.input(columnInput, { target: { value: 'amount' } });
       fireEvent.change(targetSelect, { target: { value: customersModel.id } });
