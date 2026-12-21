@@ -1,6 +1,6 @@
 /** Owned concern: project semantic authoring truth into React Flow viewport state only. */
 import { useEdgesState, useNodesState, type Edge } from '@xyflow/react';
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useState } from 'react';
 
 import { getPluginPortMap } from '../../plugins/registry';
 import type { CanonicalEdge, CanonicalNode } from '../../types/canonical';
@@ -126,37 +126,34 @@ function useDocumentGraph(
   const { persistedNodePositions } = projection;
   const initialNodes = useMemo(() => projectViewportNodes(projection), [projection]);
   const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
-  const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges);
-  // A saved working set can arrive after the document opens. Adopt both
-  // collections before React Flow measures them, without resetting live edits.
-  const populated = initialNodes.length > 0;
-  const [owner, setOwner] = useState({ canvasId, populated });
-  if (owner.canvasId !== canvasId || owner.populated !== populated) {
-    setOwner({ canvasId, populated });
-    // A create command may have queued the first card at its drop position.
-    const pending = owner.canvasId === canvasId && nodes.length > 0;
-    setNodes(pending ? reconcileViewportNodes(initialNodes, nodes, {}) : initialNodes);
-    setEdges(initialEdges);
-  }
-
-  // React Flow publishes dimensions during layout. Reconcile in the same phase
-  // so a pending passive update cannot replay the first measurement.
-  const baseline = useRef({ canvasId, persistedNodePositions });
-  useLayoutEffect(() => {
-    const previous = baseline.current;
-    baseline.current = { canvasId, persistedNodePositions };
-    if (previous.canvasId !== canvasId) return;
-    setNodes((current) => {
-      const next = reconcileViewportNodes(initialNodes, current, previous.persistedNodePositions);
-      return viewportNodesEqual(current, next) ? current : next;
-    });
-  }, [canvasId, initialNodes, persistedNodePositions, setNodes]);
-
-  useLayoutEffect(() => {
-    setEdges((current) =>
-      canvasViewportEdgesEqual(current, initialEdges) ? current : initialEdges
+  const [localEdges, setEdges, onEdgesChange] = useEdgesState(initialEdges);
+  // React Flow measures its controlled list during layout. Adopt each document
+  // revision before that layout, including edits that keep the same card count.
+  const [revision, setRevision] = useState({ canvasId, initialNodes, persistedNodePositions });
+  const switched = revision.canvasId !== canvasId;
+  const sameNodes = useMemo(
+    () => viewportNodesEqual(revision.initialNodes, initialNodes),
+    [revision.initialNodes, initialNodes]
+  );
+  if (switched || !sameNodes) {
+    setRevision({ canvasId, initialNodes, persistedNodePositions });
+    if (switched) setEdges(initialEdges);
+    // A command may have already placed a new card at the drop point.
+    setNodes(
+      switched
+        ? initialNodes
+        : reconcileViewportNodes(initialNodes, nodes, revision.persistedNodePositions)
     );
-  }, [initialEdges, edges, setEdges]);
+  }
+  // Connection commands and React Flow selection can arrive in either order.
+  // Show only the document's edges and align the local buffer before the next gesture.
+  const edges = useMemo(
+    () => (canvasViewportEdgesEqual(localEdges, initialEdges) ? localEdges : initialEdges),
+    [localEdges, initialEdges]
+  );
+  useLayoutEffect(() => {
+    if (localEdges !== edges) setEdges(edges);
+  }, [localEdges, edges, setEdges]);
 
   return {
     nodes,
