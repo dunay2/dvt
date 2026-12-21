@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 
 import { act } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import * as projection from './canvasViewportNodeProjection';
+import * as presentation from './canvasNodePresentationProjection';
 
 const { createCanvasDirectionalEdgeCall } = vi.hoisted(() => ({
   createCanvasDirectionalEdgeCall: vi.fn(),
@@ -27,6 +29,55 @@ import {
 } from './useCanvasViewportGraphModel.test.support';
 
 describe('useCanvasViewportGraphModel geometry invalidation', () => {
+  it.each([false, true])(
+    'projects only changed inputs with strict mode set to %s',
+    async (strict) => {
+      const project = vi.spyOn(projection, 'projectViewportNodes');
+      const present = vi.spyOn(presentation, 'projectCanvasGraphPresentation');
+      onTestFinished(() => {
+        project.mockRestore();
+        present.mockRestore();
+      });
+      const source = buildCanonicalNode('source', 'dvt:source', 'input');
+      const graph = buildViewportGraphModelArgs({
+        visibleNodeIds: [source.id],
+        visibleEdges: [],
+        draftSemanticGraph: { canonicalNodes: [source], canonicalEdges: [] },
+      });
+      const args = { ...graph };
+      delete args.canonicalEdgeBySignature;
+      const mounted = await renderViewportGraphModel(args, strict);
+      onTestFinished(mounted.cleanup);
+      // The card is first available synchronously and then with its resolved presentation.
+      const counts = (): [number, number] => [project.mock.calls.length, present.mock.calls.length];
+      const mountedCounts = counts();
+      expect(mounted.readState()?.nodes.map(({ id }) => id)).toEqual([source.id]);
+      project.mockClear();
+      present.mockClear();
+
+      await mounted.rerender({ ...args });
+      await act(async () => {
+        mounted
+          .readState()
+          ?.onNodesChange([
+            { id: source.id, type: 'position', position: { x: 81, y: 29 }, dragging: true },
+          ]);
+      });
+      const geometry = counts();
+      expect(geometry).toEqual([0, 0]);
+
+      await mounted.rerender({
+        ...args,
+        canonicalNodesById: new Map([[source.id, { ...source, name: 'edited' }]]),
+      });
+      const updated = counts();
+      expect(mounted.readState()?.nodes[0]?.data.name).toBe('edited');
+      expect(mounted.readState()?.nodes[0]?.position).toEqual({ x: 81, y: 29 });
+      expect(mountedCounts).toEqual(strict ? [4, 2] : [2, 1]);
+      expect(updated).toEqual(strict ? [4, 1] : [2, 1]);
+    }
+  );
+
   it('retains measurements across semantic edits and accepts subsequent resize measurements', async () => {
     const source = buildCanonicalNode('source-node', 'dvt:source', 'input');
     const model = buildCanonicalNode('transform-node', 'dvt:transform', 'transform');

@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 
-import { act, createElement } from 'react';
-import { createRoot } from 'react-dom/client';
+import { act, createElement, type ReactElement } from 'react';
 import type { Node } from '@xyflow/react';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
+import { withTestQueryClient } from '../../../testing/reactQueryHarness';
 
 import { resolveCanvasAlgebraicDropHover, useCanvasAlgebraicDrop } from './useCanvasAlgebraicDrop';
 import {
@@ -34,6 +34,46 @@ function node(
     data: {
       resolveAlgebraicCompositionOperations: vi.fn(() => [...operations]),
     },
+  };
+}
+
+type DropHarness = Readonly<{
+  api: () => ReturnType<typeof useCanvasAlgebraicDrop>;
+  compose: ReturnType<typeof vi.fn>;
+  source: Node;
+  target: Node;
+  moved: Node;
+  update: (cards?: Node[], enabled?: boolean, id?: string) => Promise<void>;
+  drag: (card?: Node) => void;
+  stop: (card?: Node, cards?: Node[]) => void;
+}>;
+
+async function mountDrop(): Promise<DropHarness> {
+  const source = node('source', 0, []);
+  const compose = vi.fn();
+  const target = node('transform', 200, ['inner_join', 'union_all']);
+  target.data.onComposeCanvasNodes = compose;
+  const nodes = [source, target];
+  const moved = { ...source, position: { x: 180, y: 0 } };
+  let api!: ReturnType<typeof useCanvasAlgebraicDrop>;
+  function Probe(props: Readonly<{ cards: Node[]; enabled: boolean; id: string }>): null {
+    api = useCanvasAlgebraicDrop(props.cards, props.enabled, props.id);
+    return null;
+  }
+
+  const render = (cards = nodes, enabled = true, id = 'original'): ReactElement =>
+    createElement(Probe, { cards, enabled, id });
+  const host = await withTestQueryClient(render());
+  onTestFinished(host.cleanup);
+  return {
+    api: () => api,
+    compose,
+    source,
+    target,
+    moved,
+    update: (...args: Parameters<typeof render>) => host.render(render(...args)),
+    drag: (card = moved) => act(() => api.handleNodeDrag(card, [card])),
+    stop: (card = moved, cards = [card]) => act(() => api.handleNodeDragStop(card, cards)),
   };
 }
 
@@ -102,52 +142,145 @@ describe('Canvas algebraic drop', () => {
     ).toEqual(Array.from({ length: operationCount }, (_, index) => index));
   });
 
-  it('uses live drag geometry and emits the admitted command exactly once', () => {
-    const source = node('source', 0, []);
-    const composeNodes = vi.fn();
-    const targetBase = node('transform', 200, ['union_all']);
-    const target: Node = {
-      ...targetBase,
-      data: { ...targetBase.data, onComposeCanvasNodes: composeNodes },
-    };
-    const movedSource: Node = { ...source, position: { x: 180, y: 0 } };
-    let latest: ReturnType<typeof useCanvasAlgebraicDrop> | null = null;
-    const container = document.createElement('div');
-    const root = createRoot(container);
-    const actEnvironment = globalThis as typeof globalThis & {
-      IS_REACT_ACT_ENVIRONMENT?: boolean;
-    };
-    const previousActEnvironment = actEnvironment.IS_REACT_ACT_ENVIRONMENT;
-    actEnvironment.IS_REACT_ACT_ENVIRONMENT = true;
+  it.each([
+    [16, 16, 0],
+    [48, 48, 0],
+    [52, 16, 1],
+    [16, 84, 2],
+    [15, 20, null],
+    [50, 20, null],
+    [20, 50, null],
+    [70, 70, null],
+    [20, 85, null],
+  ] as const)('hits the visible choice at %i, %i', (x, y, expected) => {
+    expect(
+      resolveCanvasAlgebraicDropIndex({ operationCount: 3, width: 100, height: 100, x, y })
+    ).toBe(expected);
+  });
 
-    function HookHost({ canvasId }: Readonly<{ canvasId: string }>): null {
-      latest = useCanvasAlgebraicDrop([source, target], true, canvasId);
-      return null;
+  it('uses the last measured size and refuses a cell with no room', async () => {
+    const h = await mountDrop();
+    const right = { ...h.moved, position: { x: 230, y: 0 } };
+    h.drag(right);
+    const resized = { ...h.target, width: 100, measured: { width: 220, height: 100 } };
+    await h.update([h.source, resized]);
+    h.stop(right);
+    expect(h.compose).not.toHaveBeenCalled();
+    h.drag(right);
+    expect(h.api().nodes[1]?.data.algebraicDrop).toMatchObject({ activeOperation: 'inner_join' });
+    await h.update([h.source, { ...resized, measured: { width: 36, height: 100 } }]);
+    h.stop(right);
+    expect(h.compose).not.toHaveBeenCalled();
+    expect(
+      resolveCanvasAlgebraicDropIndex({ operationCount: 2, width: 36, height: 100, x: 16, y: 20 })
+    ).toBeNull();
+  });
+
+  it('uses the current handler after a valid release and cancels a removed source', async () => {
+    const h = await mountDrop();
+    h.drag();
+    const latest = vi.fn();
+    const target = { ...h.target, data: { ...h.target.data, onComposeCanvasNodes: latest } };
+    await h.update([h.source, target]);
+    h.stop();
+    expect(latest).toHaveBeenCalledOnce();
+    expect(h.compose).not.toHaveBeenCalled();
+    h.drag();
+    await h.update([target]);
+    h.stop();
+    expect(latest).toHaveBeenCalledOnce();
+  });
+
+  it('retains the list and the target across repeated movements inside one cell', async () => {
+    const h = await mountDrop();
+    h.drag();
+    const first = h.api().nodes;
+    const published = new Set([first]);
+    for (let step = 1; step <= 10; step++) {
+      h.drag({ ...h.moved, position: { x: 180 + step, y: 0 } });
+      published.add(h.api().nodes);
     }
-
-    act(() => {
-      root.render(createElement(HookHost, { canvasId: 'original' }));
-    });
-    act(() => {
-      latest?.handleNodeDrag(movedSource, [movedSource]);
-    });
-    act(() => root.render(createElement(HookHost, { canvasId: 'sibling' })));
-    act(() => latest?.handleNodeDragStop(movedSource, [movedSource]));
-    expect(composeNodes).not.toHaveBeenCalled();
-    act(() => latest?.handleNodeDrag(movedSource, [movedSource]));
-    act(() => {
-      latest?.handleNodeDragStop(movedSource, [movedSource]);
-      latest?.handleNodeDragStop(movedSource, [movedSource, target]);
-    });
-
-    expect(composeNodes).toHaveBeenCalledTimes(1);
-    expect(composeNodes).toHaveBeenCalledWith({
-      sourceNodeId: 'source',
-      targetNodeId: 'transform',
+    expect(published.size).toBe(1);
+    expect(h.api().nodes[1]).toBe(first[1]);
+    expect(first[0]).toBe(h.source);
+    expect(first[1]?.data.algebraicDrop).toMatchObject({ activeOperation: 'inner_join' });
+    const right = { ...h.moved, position: { x: 230, y: 0 } };
+    h.drag(right);
+    expect(h.api().nodes[1]?.data.algebraicDrop).toMatchObject({ activeOperation: 'union_all' });
+    expect(h.api().nodes[0]).toBe(h.source);
+    h.stop(right);
+    h.stop(right);
+    expect(h.compose).toHaveBeenCalledExactlyOnceWith({
+      sourceNodeId: h.source.id,
+      targetNodeId: h.target.id,
       operation: 'union_all',
     });
+    expect(h.api().nodes[1]).toBe(h.target);
+  });
 
-    act(() => root.unmount());
-    actEnvironment.IS_REACT_ACT_ENVIRONMENT = previousActEnvironment;
+  it('republishes changed choices even when the highlighted operation is the same', async () => {
+    const h = await mountDrop();
+    h.drag();
+    const next = node(h.target.id, 200, ['inner_join', 'left_join']);
+    await h.update([h.source, next]);
+    h.drag();
+    expect(h.api().nodes[1]?.data.algebraicDrop).toEqual({
+      activeOperation: 'inner_join',
+      operations: ['inner_join', 'left_join'],
+    });
+  });
+
+  it('discards the previous gesture when the document or editing permission changes', async () => {
+    const h = await mountDrop();
+    h.drag();
+    const prior = h.api();
+    await h.update(undefined, true, 'sibling');
+    act(() => prior.handleNodeDragStop(h.moved, [h.moved]));
+    h.stop();
+    h.drag();
+    await h.update(undefined, false, 'sibling');
+    expect(h.api().nodes[1]).toBe(h.target);
+    await h.update(undefined, true, 'sibling');
+    h.stop();
+    expect(h.compose).not.toHaveBeenCalled();
+  });
+
+  it('blocks a stale offer after the target denies the operation or moves', async () => {
+    const h = await mountDrop();
+    h.drag();
+    const changed = node(h.target.id, 200, ['union_all']);
+    changed.data.onComposeCanvasNodes = h.compose;
+    await h.update([h.source, changed]);
+    h.stop();
+    expect(h.compose).not.toHaveBeenCalled();
+    h.drag();
+    await h.update([h.source, { ...changed, position: { x: 400, y: 0 } }]);
+    h.stop();
+    expect(h.compose).not.toHaveBeenCalled();
+  });
+
+  it('ignores a hidden, removed or newly covered target', async () => {
+    const h = await mountDrop();
+    h.drag();
+    await h.update([h.source, { ...h.target, hidden: true }]);
+    h.stop();
+    await h.update();
+    h.drag();
+    await h.update([h.source]);
+    h.stop();
+    await h.update();
+    h.drag();
+    await h.update([h.source, node('cover', 200, ['inner_join']), h.target]);
+    h.stop();
+    expect(h.compose).not.toHaveBeenCalled();
+  });
+
+  it('rejects a multi-card release or a different source from the one that hovered', async () => {
+    const h = await mountDrop();
+    h.drag();
+    h.stop(h.moved, [h.moved, h.target]);
+    h.drag();
+    h.stop({ ...h.moved, id: 'other' });
+    expect(h.compose).not.toHaveBeenCalled();
   });
 });
