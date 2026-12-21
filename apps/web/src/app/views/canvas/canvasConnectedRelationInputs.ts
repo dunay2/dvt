@@ -3,6 +3,7 @@ import type { Type } from '@buf/substrait_substrait.bufbuild_es/substrait/type_p
 import { hasSameConnectionRef, joinDataType, postgresOutputType } from '@dvt/postgres-projection';
 import {
   deriveSubstraitSchemas,
+  isExternalReadRelation,
   resolveProducerInput,
   type SubstraitDocument,
   type IndexedRelation,
@@ -78,9 +79,7 @@ function matchesRelations<T extends ConnectedSource>(
   physical: (read: IndexedRelation, source: T) => boolean
 ): boolean {
   const { index } = deriveSubstraitSchemas(document);
-  const reads = [...index.relations.values()].filter(
-    (entry) => entry.relation.relType.case === 'read'
-  );
+  const reads = [...index.relations.values()].filter(isExternalReadRelation);
   const matches = (read: IndexedRelation, source: T) =>
     source.producer ? matchesProducerRead(read, source.producer) : physical(read, source);
   return (

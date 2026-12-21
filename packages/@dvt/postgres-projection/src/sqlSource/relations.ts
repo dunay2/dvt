@@ -25,7 +25,7 @@ import { sourcePredicate } from './predicates.js';
 import { mergeSourceScopes, sourceAlias } from './references.js';
 import { bindSourceRange } from './sourceBinding.js';
 
-type SelectSource = (node: PostgresAstNode, depth: number) => SqlScope;
+type SelectSource = (node: PostgresAstNode, depth: number, columns?: readonly string[]) => SqlScope;
 type SourceJoin = Readonly<{ type: JoinRel_JoinType; predicate: PostgresAstNode }>;
 const joinTypes: Readonly<Record<string, JoinRel_JoinType>> = {
   JOIN_INNER: JoinRel_JoinType.INNER,
@@ -153,7 +153,7 @@ export function sourceFromSyntax(
     return sourceError('unsupported_sql', 'Query nesting exceeds the source profile.', node);
   if (node['RangeVar'] != null)
     return (
-      readSharedSource(state, node, (query) => select(query, depth + 1)) ??
+      readSharedSource(state, node, (query, columns) => select(query, depth + 1, columns)) ??
       sourceRange(state, sqlObject(node['RangeVar']))
     );
   if (node['JoinExpr'] != null) {

@@ -74,6 +74,7 @@ export const modelSqlSourceDatasets = [
     name: 'empty',
     client: [] as readonly (readonly unknown[])[],
     orders: [] as readonly (readonly unknown[])[],
+    revenue: [] as readonly (readonly unknown[])[],
     prices: [] as readonly (readonly unknown[])[],
   },
   {
@@ -92,6 +93,13 @@ export const modelSqlSourceDatasets = [
       ['b', '3', -0],
       ['x', '9007199254740993', 42.25],
     ],
+    revenue: [
+      [1, '2025-01-03', '9223372036854775807'],
+      [1, '2025-01-03', '9223372036854775807'],
+      [2, '2025-02-13', null],
+      [3, '2025-03-01', '-9223372036854775808'],
+      [4, '2025-04-04', '0'],
+    ],
     prices: [
       ['99999999.99', '99999999.99'],
       ['-99999999.99', '-99999999.99'],
@@ -106,7 +114,11 @@ export async function seedModelSqlSourceFixtures(
   client: Client,
   dataset: (typeof modelSqlSourceDatasets)[number]
 ): Promise<void> {
-  await client.query('TRUNCATE physical.client, physical.orders, physical.prices');
+  await client.query(
+    'TRUNCATE physical.client, physical.orders, physical.prices, physical.revenue'
+  );
+  for (const row of dataset.revenue)
+    await client.query('INSERT INTO physical.revenue VALUES ($1,$2,$3)', [...row]);
   for (const row of dataset.client)
     await client.query('INSERT INTO physical.client VALUES ($1,$2,$3)', [...row]);
   for (const row of dataset.orders)
@@ -116,6 +128,50 @@ export async function seedModelSqlSourceFixtures(
 }
 
 export const modelSqlSourceCases = [
+  {
+    sql: `WITH calendario(mes) AS (
+    SELECT '2025-01' UNION ALL SELECT '2025-02' UNION ALL SELECT '2025-03'
+    UNION ALL SELECT '2025-04' UNION ALL SELECT '2025-05'
+), ventas AS (
+    SELECT substr(day_key, 1, 7) AS mes, SUM(net_cents) AS neto_cent
+    FROM revenue GROUP BY substr(day_key, 1, 7)
+)
+SELECT c.mes, COALESCE(v.neto_cent, 0) AS neto_cent
+FROM calendario AS c LEFT JOIN ventas AS v ON c.mes = v.mes
+ORDER BY c.mes`,
+    ordered: true,
+  },
+  {
+    sql: 'SELECT client_id, COALESCE(country, "Display Name", \'none\') AS name FROM client ORDER BY client_id, name',
+    ordered: true,
+  },
+  { sql: 'SELECT COALESCE(0, order_id) AS first_integer FROM orders' },
+  {
+    sql: `WITH versions(client, label, starts, ends) AS (
+        SELECT 'a','before', 0, 2 UNION ALL SELECT 'a','after', 2, 3
+      )
+      SELECT o.client_id, o.order_id, v.label
+      FROM orders AS o
+      LEFT JOIN versions v ON v.client=o.client_id AND o.order_id >= v.starts AND o.order_id < v.ends
+      ORDER BY o.order_id`,
+    ordered: true,
+  },
+  {
+    sql: `WITH codes(key, label) AS (
+        SELECT 'a','north' UNION ALL SELECT 'a','north' UNION ALL SELECT 'b','south'
+      )
+      SELECT c.client_id, l.label AS old_label, r.label AS new_label
+      FROM client c JOIN codes l ON c.client_id=l.key JOIN codes r ON l.key=r.key
+      ORDER BY c.client_id`,
+    ordered: true,
+  },
+  {
+    sql: `WITH by_customer(customer) AS (
+        SELECT client_id, order_id FROM orders ORDER BY order_id LIMIT 2
+      )
+      SELECT customer, order_id FROM by_customer ORDER BY order_id`,
+    ordered: true,
+  },
   { sql: 'SELECT count(*) AS rows, count(country) AS known_country FROM client' },
   {
     sql: `SELECT country, count(*) AS rows, count("Display Name") AS known_names
