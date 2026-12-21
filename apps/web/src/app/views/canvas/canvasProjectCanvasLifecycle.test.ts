@@ -80,12 +80,13 @@ describe('canvasProjectCanvasLifecycle', () => {
   it.each([
     ['confirmed', 'server', 'idle'],
     ['confirmed', 'network', 'idle'],
+    ['position-only', 'server', 'idle'],
     ['edited', 'server', 'server'],
     ['unknown', 'server', 'server'],
     ['confirmed', 'conflict', 'conflict'],
     ['confirmed', 'forbidden', 'forbidden'],
   ] as const)(
-    'keeps the correct draft status for a %s document after a %s failure opening a tab',
+    'preserves draft status (%s) after a %s failure opening a tab',
     async (baseline, reason, status) => {
       const draft = buildDraft();
       const record = buildRecord({ draft });
@@ -93,6 +94,10 @@ describe('canvasProjectCanvasLifecycle', () => {
       const signatures = {
         confirmed: signature,
         edited: serializeCanvasDraftAuthoringSignature({
+          ...draft,
+          nodes: draft.nodes.map((node) => ({ ...node, name: 'previous_name' })),
+        }),
+        'position-only': serializeCanvasDraftAuthoringSignature({
           ...draft,
           nodePositions: { model_orders: { x: 1, y: 2 } },
         }),
