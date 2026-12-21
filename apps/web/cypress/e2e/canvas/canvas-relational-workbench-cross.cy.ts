@@ -108,12 +108,29 @@ describe('Workbench cross', () => {
           'have.length.at.least',
           2
         );
-        cy.get(preview).should('have.attr', 'data-relation-id', sampled);
+        cy.get(preview).should('not.exist');
+        cy.get('@inspectedCross')
+          .invoke('attr', 'data-relation-id')
+          .then((inspected) => {
+            const requests = () =>
+              getE2eApiCalls(/\/data-sample/, 'GET').map((call) =>
+                call.url.searchParams.get('relationId')
+              );
+            expect(requests()).to.deep.equal([sampled]);
+            cy.get('[data-slot="canvas-operation-data-selection"]').should(
+              'have.attr',
+              'data-relation-id',
+              inspected
+            );
+            cy.get('[data-slot="canvas-selected-operation-sample"]').click();
+            cy.get(preview).should('have.attr', 'data-relation-id', inspected);
+            cy.get(preview + ' table')
+              .should('contain.text', 'C-001')
+              .then(() => {
+                expect(requests()).to.deep.equal([sampled, inspected]);
+              });
+          });
       });
-    cy.then(() => {
-      const call = getE2eApiCalls(/\/data-sample/, 'GET').at(-1);
-      expect(call?.url.searchParams.get('relationId')).to.not.equal(null);
-    });
 
     revealWorkbenchCard('@inspectedCross');
     cy.get('@inspectedCross').should('have.attr', 'aria-selected', 'true').rightclick();

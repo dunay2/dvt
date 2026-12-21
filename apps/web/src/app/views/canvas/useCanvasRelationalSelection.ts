@@ -1,7 +1,23 @@
 /** Owned concern: keep Model-local relation identity independent of revision-bound locators. */
 import { useState } from 'react';
-import type { CanvasRelationalTreeProjection } from './canvasRelationalTreeProjection';
+import type {
+  CanvasRelationalTreeProjection,
+  CanvasRelationalTreeNode,
+} from './canvasRelationalTreeProjection';
 import { flattenCanvasRelationalTree } from './canvasRelationalTreeWorkbenchModel';
+
+function selectedRelation(
+  nodes: readonly CanvasRelationalTreeNode[],
+  current: Readonly<{ relationId: string | null; locator: string | null }> | null
+) {
+  const index = nodes.findIndex((node) =>
+    current?.relationId != null
+      ? node.relationId === current.relationId
+      : node.locator === current?.locator
+  );
+  const position = Math.max(0, index);
+  return { selectedNode: nodes[position] ?? null, selectedOrdinal: position + 1 };
+}
 
 export function useCanvasRelationalSelection(
   modelId: string,
@@ -14,14 +30,7 @@ export function useCanvasRelationalSelection(
   } | null>(null);
   const current = selection?.modelId === modelId ? selection : null;
   const nodes = projection == null ? [] : flattenCanvasRelationalTree(projection.root);
-  const selectedNode =
-    nodes.find((node) =>
-      current?.relationId != null
-        ? node.relationId === current.relationId
-        : node.locator === current?.locator
-    ) ??
-    projection?.root ??
-    null;
+  const { selectedNode, selectedOrdinal } = selectedRelation(nodes, current);
   const selectRelation = (relationId: string | null) =>
     setSelection({ modelId, relationId, locator: null });
   const selectTreeNode = (locator: string) => {
@@ -35,6 +44,7 @@ export function useCanvasRelationalSelection(
   };
   return {
     selectedNode,
+    selectedOrdinal,
     selectedLocator: selectedNode?.locator ?? '',
     // A newly authored relation need not exist in the applied projection yet.
     selectedRelationId: current?.relationId ?? selectedNode?.relationId ?? null,

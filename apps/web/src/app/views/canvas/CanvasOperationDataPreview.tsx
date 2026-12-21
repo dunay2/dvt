@@ -1,52 +1,27 @@
-/** Owned concern: bind the selected operation panel to the existing protected data query. */
+/** Bind the selected relation to the existing protected sample query. */
 import './canvasSemanticEditor.css';
-import { createContext, useEffect, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import type { ICanvasTransformDataSampleQueryPort } from '../../ports/canvasDataSample';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
-import type { CanvasModelPreviewPreparation } from './canvasDraftLifecycle.types';
-import { CanvasModelDataPanel } from './CanvasModelDataPanel';
+import { CanvasSelectedOperationData } from './CanvasSelectedOperationData';
 import { useCanvasModelDataQuery } from './useCanvasModelDataQuery';
 import { resolveCanvasSemanticEditorCopy } from './canvasSemanticEditorCopy';
-import type { CanvasSourceDataSampleTarget } from './canvasSourceDataSample';
-
-export type CanvasOperationPreviewPorts = Readonly<{
-  canvasId: string;
-  query?: ICanvasTransformDataSampleQueryPort;
-  preparePreview?: CanvasModelPreviewPreparation;
-  dataHost?: HTMLDivElement | null;
-  onOpenData?: () => void;
-  onExecuteSource?: (
-    nodeId: string,
-    target: CanvasSourceDataSampleTarget,
-    selectedFieldNames?: readonly string[]
-  ) => void;
-  sourceOutputFieldsByRelationId?: ReadonlyMap<string, readonly string[]>;
-  connectedModelRelationIds?: readonly string[];
-  inputRevision?: string;
-  unavailableRelationIds?: ReadonlySet<string>;
-}>;
-
-export const CanvasOperationPreviewContext = createContext<
-  | (CanvasOperationPreviewPorts &
-      Readonly<{
-        nodeId: string;
-        semanticDigest: string | null;
-        outputPlanRelationIds: ReadonlySet<string>;
-        canEditModel: boolean;
-        unapplied: boolean;
-        execute: (relationId: string, label: string) => void;
-      }>)
-  | null
->(null);
+import {
+  CanvasOperationPreviewContext,
+  type CanvasOperationPreviewPorts,
+  type OperationSelection,
+} from './canvasOperationSample';
+export type { CanvasOperationPreviewPorts } from './canvasOperationSample';
 
 export function CanvasOperationPreviewProvider({
   ports: transport,
   scope,
+  selection,
   children,
   ...state
 }: Readonly<{
   ports?: CanvasOperationPreviewPorts;
+  selection: OperationSelection;
   scope?: Pick<
     CanvasOperationPreviewPorts,
     | 'sourceOutputFieldsByRelationId'
@@ -62,11 +37,7 @@ export function CanvasOperationPreviewProvider({
   children: ReactNode;
 }>): JSX.Element {
   const ports = transport == null ? undefined : { ...transport, ...scope };
-  const [requested, setRequested] = useState<{
-    nodeId: string;
-    relationId: string;
-    label: string;
-  } | null>(null);
+  const [requested, setRequested] = useState<string | null>(null);
   const language = useApplicationLanguageStore((value) => value.language);
   const copy = resolveCanvasSemanticEditorCopy(language);
   const previewCopy = {
@@ -74,78 +45,55 @@ export function CanvasOperationPreviewProvider({
     previewEmpty: copy.operationPreviewEmpty,
     failed: copy.operationPreviewFailed,
   };
-  const requestedOutsideOutputPlan =
-    requested != null && !state.outputPlanRelationIds.has(requested.relationId);
+  const selected = selection.node;
+  const admitted = (id: string) =>
+    state.outputPlanRelationIds.has(id) && !ports?.unavailableRelationIds?.has(id);
   const data = useCanvasModelDataQuery({
     ...state,
     canvasId: ports?.canvasId ?? '',
     query: ports?.query,
     preparePreview: ports?.preparePreview,
-    relationId: requested?.relationId,
+    relationId: selected?.relationId ?? undefined,
     copy: previewCopy,
-    blocked:
-      state.unapplied ||
-      requestedOutsideOutputPlan ||
-      (requested != null && ports?.unavailableRelationIds?.has(requested.relationId) === true),
+    blocked: state.unapplied,
     inputRevision: ports?.inputRevision,
   });
   const { reset } = data;
-  useEffect(() => {
-    if (!requestedOutsideOutputPlan) return;
+  const invalid =
+    requested != null &&
+    (requested !== selected?.relationId || !data.available || !admitted(requested));
+  useLayoutEffect(() => {
+    if (!invalid) return;
     setRequested(null);
     reset();
-  }, [requestedOutsideOutputPlan, reset]);
-  useEffect(() => {
+  }, [invalid, reset]);
+  useLayoutEffect(() => {
     setRequested(null);
     reset();
-  }, [
-    ports?.canvasId,
-    state.nodeId,
-    state.semanticDigest,
-    state.unapplied,
-    ports?.inputRevision,
-    reset,
-  ]);
-  const execute = (relationId: string, label: string): void => {
-    if (
-      !data.available ||
-      !state.outputPlanRelationIds.has(relationId) ||
-      ports?.unavailableRelationIds?.has(relationId)
-    )
-      return;
+  }, [ports?.canvasId, state.nodeId, state.semanticDigest, ports?.inputRevision, reset]);
+
+  function execute(relationId: string): void {
+    if (!data.available || !admitted(relationId)) return;
+    if (selected?.relationId !== relationId) selection.select(relationId);
     ports?.onOpenData?.();
-    setRequested({
-      nodeId: state.nodeId,
-      relationId,
-      label,
-    });
+    setRequested(relationId);
     void data.load(relationId);
-  };
+  }
+  const current =
+    requested != null && !invalid
+      ? {
+          ...data,
+          stale: data.sample != null && data.sample.semanticPlanSha256 !== state.semanticDigest,
+        }
+      : null;
   return (
     <CanvasOperationPreviewContext.Provider
       value={ports == null ? null : { ...ports, ...state, execute }}
     >
       {children}
-      {requested?.nodeId === state.nodeId && ports?.dataHost != null
+      {ports?.dataHost != null
         ? createPortal(
-            <aside
-              data-slot="canvas-operation-data-preview"
-              data-relation-id={requested.relationId}
-              className="canvas-operation-data-preview"
-            >
-              <CanvasModelDataPanel
-                data={{
-                  ...data,
-                  stale:
-                    data.sample != null && data.sample.semanticPlanSha256 !== state.semanticDigest,
-                }}
-                actions={{ load: data.load }}
-                nodeName={requested.label}
-                compact
-                copy={previewCopy}
-                disabledReason={state.unapplied ? copy.operationPreviewUnapplied : undefined}
-              />
-            </aside>,
+            <CanvasSelectedOperationData selection={selection} data={current} copy={previewCopy} />,
             ports.dataHost
           )
         : null}

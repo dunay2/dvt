@@ -17,6 +17,7 @@ export function useCanvasRelationalTreeViewport(fitPadding = 32): Readonly<{
   minimumZoom: number;
   changeZoom: (delta: number) => void;
   fit: () => void;
+  centerSelection: () => void;
   stopAutoFit: () => void;
   projectPointer: ReturnType<typeof useRelationalViewportCamera>['projectPointer'];
   onFocusCapture: FocusEventHandler<HTMLDivElement>;
@@ -26,11 +27,8 @@ export function useCanvasRelationalTreeViewport(fitPadding = 32): Readonly<{
   const contentRef = useRef<HTMLDivElement>(null);
   const { autoFit, zoom, setZoom, minimumZoom, setMinimumZoom, contentSize, setExtent } =
     useRelationalLayout();
-  const { panBy, onFocusCapture, projectPointer, center } = useRelationalViewportCamera(
-    viewportRef,
-    contentRef,
-    zoom
-  );
+  const { panBy, onFocusCapture, projectPointer, center, centerSelection } =
+    useRelationalViewportCamera(viewportRef, contentRef, zoom);
   const pan = useRelationalViewportPan(panBy);
   const setManualZoom = useCallback(
     (value: number) => {
@@ -109,6 +107,7 @@ export function useCanvasRelationalTreeViewport(fitPadding = 32): Readonly<{
     minimumZoom,
     changeZoom,
     fit,
+    centerSelection,
     stopAutoFit: () => {
       autoFit.current = false;
     },
