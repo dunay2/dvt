@@ -71,10 +71,13 @@ function argument(fn: Expression_ScalarFunction, i: number): Expression['rexType
   if (arg?.case !== 'value') throw new Error('Expected a value at ' + i);
   return arg.value.rexType;
 }
-function guardedTotal(fn: Expression_ScalarFunction): Expression['rexType'] {
+function shareGuard(fn: Expression_ScalarFunction): Expression_ScalarFunction {
   const guard = argument(fn, 2);
   if (guard.case !== 'scalarFunction') throw new Error('Expected NULLIF.');
-  return argument(guard.value, 0);
+  return guard.value;
+}
+function guardedTotal(fn: Expression_ScalarFunction): Expression['rexType'] {
+  return argument(shareGuard(fn), 0);
 }
 
 type Change = (fn: Expression_ScalarFunction, document: SubstraitDocument) => void;
@@ -117,9 +120,7 @@ const mutations: Record<string, Change> = {
     window.value.upperBound = undefined;
   },
   zero: (fn) => {
-    const guard = argument(fn, 2);
-    if (guard.case !== 'scalarFunction') throw new Error('Expected NULLIF.');
-    const cast = argument(guard.value, 1);
+    const cast = argument(shareGuard(fn), 1);
     if (cast.case !== 'cast') throw new Error('Expected integer promotion.');
     const input = cast.value.input!.rexType;
     if (input.case !== 'literal') throw new Error('Expected a constant.');
