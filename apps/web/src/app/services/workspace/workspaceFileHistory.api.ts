@@ -16,7 +16,7 @@ export function createApiWorkspaceFileHistoryQueryPort(
   apiClient: ApiClient
 ): IWorkspaceFileHistoryQueryPort {
   return {
-    getDbtProjectGitStatus: async (path, scope) =>
+    getDbtProjectGitStatus: async ({ path, scope }) =>
       apiClient.getJson(buildDbtProjectStatusEndpoint(path, requireFileHistoryScope(scope))),
     getFileHistory: async (path, before, scope) =>
       apiClient.getJson(
@@ -38,7 +38,8 @@ export function createApiWorkspaceFileVersionCommandPort(
       try {
         return await apiClient.postJson(endpoint, request);
       } catch (error) {
-        if (request.dbtProject && error instanceof ApiError && error.statusCode === 409)
+        if (!request.dbtProject) throw error;
+        if (error instanceof ApiError && error.statusCode === 409)
           throw new DbtProjectGitConflict();
         throw error;
       }

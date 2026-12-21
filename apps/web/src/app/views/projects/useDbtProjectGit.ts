@@ -21,7 +21,7 @@ export function useDbtProjectGit({ configuration, projectRoot }: ProjectGitTarge
   const keys = queryKeys.workspace.forLayout(layoutKey);
   const review = useQuery({
     queryKey: principalQueryKey(keys.dbtGitStatus(configuration), principal),
-    queryFn: () => history.getDbtProjectGitStatus(configuration, scope),
+    queryFn: () => history.getDbtProjectGitStatus({ path: configuration, scope }),
     enabled: false,
     gcTime: 0,
     retry: false,
@@ -30,8 +30,8 @@ export function useDbtProjectGit({ configuration, projectRoot }: ProjectGitTarge
   const writable = permissions.canSaveFiles === true;
   const command = useMutation({
     mutationFn: async (message: string) => {
-      if (!writable || !status?.changes.length || review.isFetching)
-        throw new DbtProjectGitConflict();
+      if (!writable || review.isFetching) throw new DbtProjectGitConflict();
+      if (!status?.changes.length) throw new DbtProjectGitConflict();
       return versions.commitFileVersion({
         path: configuration,
         scope,

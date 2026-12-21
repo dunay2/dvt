@@ -25,7 +25,8 @@ const macro = root + '/macros/region.sql';
 const model = root + '/models/' + table + '.sql';
 const schema = String(Cypress.env('postgresTargetSchema'));
 const panel = '[data-slot="dbt-project-git"]';
-const changes = 'Review Git changes';
+const changes = /^(Review Git changes|Revisar cambios en Git)$/u;
+const commitLabel = /^(Commit project|Hacer commit del proyecto)$/u;
 const message = 'Review shipping regions';
 const updated = '{% macro region(value) %} upper({{ value }}) {% endmacro %}\n';
 const files = {
@@ -73,20 +74,25 @@ function commitReviewedProject(): void {
   reviewProject();
   cy.get(panel).find('input').type(message);
   replaceLiveWorkspaceFile(macro, updated);
-  cy.get(panel).contains('button', 'Commit project').click();
+  cy.get(panel).contains('button', commitLabel).click();
   cy.wait('@commit').its('response.statusCode').should('equal', 409);
-  cy.get(panel).find('[role="alert"]').should('contain.text', 'Review the changes again');
-  cy.get(panel).contains('button', 'Commit project').should('be.disabled');
+  cy.get(panel)
+    .find('[role="alert"]')
+    .contains(/Review the changes again|Vuelve a revisar los cambios/u)
+    .should('be.visible');
+  cy.get(panel).contains('button', commitLabel).should('be.disabled');
   reviewProject();
   cy.get(panel).find('input').should('have.value', message);
-  cy.get(panel).contains('button', 'Commit project').click();
+  cy.get(panel).contains('button', commitLabel).click();
   cy.wait('@commit').then(({ request, response }) => {
     expect(request.body.dbtProject).to.deep.equal({ expectedHead: null });
     expect(response?.statusCode).to.equal(200);
     expect(response?.body.commitSha).to.match(/^[a-f0-9]{40,64}$/u);
     cy.get(panel).should('contain.text', response?.body.commitSha.slice(0, 12));
   });
-  cy.get(panel).should('contain.text', 'No saved changes to commit.');
+  cy.get(panel)
+    .contains(/No saved changes to commit|No hay cambios guardados pendientes de commit/u)
+    .should('be.visible');
   cy.get('@commit.all').should('have.length', 2);
 }
 

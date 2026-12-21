@@ -65,10 +65,28 @@ export function ProjectRepository({ copy }: RepositoryProps) {
   const { layoutKey } = useWorkspaceQueryContext();
   const principal = useAuthorizationStore((s) => s.principalId);
   const canReview = useAuthorizationStore((s) => s.userPermissions.canBrowseFiles);
-  const [selected, select] = useState<string>();
   if (tree.isPending) return <p role="status">{copy.loadingRepository}</p>;
   if (tree.isError) return <RepositoryReadError copy={copy} retry={() => void tree.refetch()} />;
-  const files = flattenCodeWorkspaceFiles(tree.data);
+  return (
+    <ProjectFiles
+      key={JSON.stringify([layoutKey, principal])}
+      canReview={!!(principal && canReview)}
+      copy={copy}
+      files={flattenCodeWorkspaceFiles(tree.data)}
+    />
+  );
+}
+
+function ProjectFiles({
+  files,
+  copy,
+  canReview,
+}: RepositoryProps &
+  Readonly<{
+    files: ReturnType<typeof flattenCodeWorkspaceFiles>;
+    canReview: boolean;
+  }>): JSX.Element {
+  const [selected, select] = useState<string>();
   const configuration = findProjectConfiguration(files, true);
   const path = files.some((file) => file.path === selected) ? selected : configuration.path;
   const target = projectGitTarget(files, path);
@@ -94,12 +112,7 @@ export function ProjectRepository({ copy }: RepositoryProps) {
           </select>
         </label>
       )}
-      {principal && canReview && target && (
-        <DbtProjectGitPanel
-          key={JSON.stringify([layoutKey, principal, target.configuration])}
-          target={target}
-        />
-      )}
+      {canReview && target && <DbtProjectGitPanel key={target.configuration} target={target} />}
       {path && (
         <RepositoryFile key={path} path={path} copy={copy} dbtProjectRoot={target?.projectRoot} />
       )}

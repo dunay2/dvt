@@ -850,7 +850,7 @@ export function createMockWorkspaceFileHistoryQueryPort(
   state: MockWorkspaceState = createMockWorkspaceState()
 ): IWorkspaceFileHistoryQueryPort {
   return {
-    getDbtProjectGitStatus: async (path) => {
+    getDbtProjectGitStatus: async ({ path }) => {
       const review = state.dbtProjectGit?.[path];
       if (!review) throw new Error('Missing dbt Git review for ' + path);
       return review;

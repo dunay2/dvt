@@ -46,13 +46,11 @@ function projectServices(): ProjectServices {
         .mockResolvedValue(
           files.map((path) => ({ path, name: path.split('/').pop(), kind: 'file' }))
         ),
-      getFileContent: vi
-        .fn()
-        .mockImplementation(async (path: string) => ({
-          path,
-          language: 'text',
-          content: 'name: sales',
-        })),
+      getFileContent: vi.fn().mockImplementation(async (path: string) => ({
+        path,
+        language: 'text',
+        content: 'name: sales',
+      })),
     },
     workspaceFileHistoryQuery: {
       getDbtProjectGitStatus: vi
@@ -119,7 +117,10 @@ it('reviews the saved project on demand, confirms the exact tree and refreshes f
     await waitForReactQuery(() =>
       Boolean(screen.queryByRole('button', { name: 'Commit project' }))
     );
-    expect(getDbtProjectGitStatus).toHaveBeenCalledWith(config, expect.any(Object));
+    expect(getDbtProjectGitStatus).toHaveBeenCalledWith({
+      path: config,
+      scope: expect.any(Object),
+    });
     expect(screen.getByText('models/orders.sql')).toBeDefined();
     expect(commitFileVersion).not.toHaveBeenCalled();
     await act(() =>

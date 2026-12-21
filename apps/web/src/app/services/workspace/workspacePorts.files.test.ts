@@ -33,9 +33,9 @@ describe('workspace ports files', () => {
     });
     const path = 'sales/dbt_project.yml';
     const gitScope = { ...scope, dbtProjectRoot: 'sales' };
-    await expect(workspaceFileHistoryQuery.getDbtProjectGitStatus(path, scope)).resolves.toEqual(
-      review
-    );
+    await expect(
+      workspaceFileHistoryQuery.getDbtProjectGitStatus({ path, scope })
+    ).resolves.toEqual(review);
     expect(getJson).toHaveBeenLastCalledWith(
       expect.stringMatching(
         /^\/workspace\/dbt-project-git\/status\?.*path=sales%2Fdbt_project.yml$/
@@ -46,7 +46,10 @@ describe('workspace ports files', () => {
     await workspaceFileHistoryQuery.getFileVersionContent(path, 'b'.repeat(40), gitScope);
     expect(getJson).toHaveBeenLastCalledWith(expect.stringContaining('&dbtProjectRoot=sales'));
     await expect(
-      workspaceFileHistoryQuery.getDbtProjectGitStatus(path, { ...scope, projectId: 'retired' })
+      workspaceFileHistoryQuery.getDbtProjectGitStatus({
+        path,
+        scope: { ...scope, projectId: 'retired' },
+      })
     ).rejects.toThrow('retired scope');
     expect(getJson).toHaveBeenCalledTimes(3);
   });

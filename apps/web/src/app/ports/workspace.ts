@@ -185,8 +185,7 @@ export interface IWorkspaceFileDirectoryQueryPort {
 /** Owns read-only, file-scoped Git history access for workspace files. */
 export interface IWorkspaceFileHistoryQueryPort {
   getDbtProjectGitStatus: (
-    path: string,
-    scope: WorkspaceFileVersionScope
+    project: Readonly<{ path: string; scope: WorkspaceFileVersionScope }>
   ) => Promise<DbtProjectGitStatus>;
   getFileHistory: (
     path: string,
