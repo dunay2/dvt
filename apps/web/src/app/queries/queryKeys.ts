@@ -16,6 +16,8 @@ export function principalQueryKey(key: readonly unknown[], principalId: string |
   return principalId == null ? key : ([...key, { principalId }] as const);
 }
 
+const dbtHistoryRoot = (key: string, projectRoot: string) =>
+  ['workspace', 'file-history', key, 'dbt', projectRoot] as const;
 const bindWorkspaceQueryKeys = (workspaceLayoutKey: string) =>
   ({
     graphDraft: () => ['workspace', 'graph-draft', workspaceLayoutKey] as const,
@@ -28,10 +30,17 @@ const bindWorkspaceQueryKeys = (workspaceLayoutKey: string) =>
     fileContentRoot: () => ['workspace', 'file-content', workspaceLayoutKey] as const,
     fileContent: (path: string) => ['workspace', 'file-content', workspaceLayoutKey, path] as const,
     fileHistoryRoot: () => ['workspace', 'file-history', workspaceLayoutKey] as const,
+    dbtGitStatus: (configuration: string) =>
+      ['workspace', 'dbt-git-status', workspaceLayoutKey, configuration] as const,
+    dbtHistoryRoot: (projectRoot: string) => dbtHistoryRoot(workspaceLayoutKey, projectRoot),
     fileHistory: (
       path: string,
-      selection: readonly [] | readonly ['pages'] | readonly ['version', string | undefined] = []
-    ) => ['workspace', 'file-history', workspaceLayoutKey, path, ...selection] as const,
+      selection: readonly [] | readonly ['pages'] | readonly ['version', string | undefined] = [],
+      projectRoot?: string
+    ) =>
+      projectRoot === undefined
+        ? (['workspace', 'file-history', workspaceLayoutKey, path, ...selection] as const)
+        : ([...dbtHistoryRoot(workspaceLayoutKey, projectRoot), path, ...selection] as const),
     artifacts: () => ['workspace', 'artifacts', workspaceLayoutKey] as const,
   }) as const;
 

@@ -144,6 +144,7 @@ describe('CodeView presentation', () => {
     await renderCodeView(undefined, true, undefined, {
       workspaceFilesQuery: buildWorkspaceFilesQueryPort(),
       workspaceFileHistoryQuery: {
+        getDbtProjectGitStatus: vi.fn(),
         getFileVersionContent: async (path, commitSha) => ({ path, commitSha, content: '' }),
         getFileHistory: async (path) => [
           {

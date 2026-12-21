@@ -344,6 +344,51 @@
   background: var(--surface-app);
   border: 1px solid var(--border-subtle);
 }
+.gitProject {
+  display: grid;
+  min-width: 0;
+  gap: calc(2 * var(--spacing));
+  border-block: 1px solid var(--border-subtle);
+  padding-block: calc(3 * var(--spacing));
+}
+.gitProject code {
+  overflow-wrap: anywhere;
+}
+.gitProject details code {
+  display: block;
+  user-select: all;
+}
+.gitProject [role='alert'] {
+  color: var(--destructive);
+}
+.gitFacts,
+.gitFacts > span {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--spacing);
+}
+.gitFacts {
+  column-gap: calc(4 * var(--spacing));
+}
+.gitChanges {
+  margin: 0;
+  padding: 0;
+  max-height: min(14rem, 30vh);
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+.gitChanges li {
+  display: grid;
+  grid-template-columns: minmax(6.5rem, auto) minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--spacing);
+  padding: var(--spacing) 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.gitChanges span {
+  color: var(--text-subtle);
+}
 .editDialog {
   width: min(44rem, calc(100vw - 2rem));
   max-width: none;

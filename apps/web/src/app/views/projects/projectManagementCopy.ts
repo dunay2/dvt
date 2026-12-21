@@ -73,7 +73,7 @@ const english = {
   githubMore: 'Load more repositories',
   repositoryIdentity: 'Local Git history',
   repositoryVersionScope:
-    'Each file has its own history in this environment. You can save versions of SQL files in operations/.',
+    'Choose a file to see its history. Review dbt sources together or commit an operations/ query separately.',
   fileContents: 'File contents',
   loadingConnections: 'Loading connections…',
   unavailableConnections: 'Connections could not be loaded.',
@@ -162,7 +162,7 @@ const spanish: ProjectManagementCopy = {
   githubMore: 'Cargar más repositorios',
   repositoryIdentity: 'Historial Git local',
   repositoryVersionScope:
-    'Cada archivo tiene su propio historial en este entorno. Puedes guardar versiones de los archivos SQL de operations/.',
+    'Elige un archivo para ver su historial. Puedes revisar el proyecto dbt completo o guardar una consulta de operations/ por separado.',
   fileContents: 'Contenido del archivo',
   loadingConnections: 'Cargando conexiones…',
   unavailableConnections: 'No se pudieron cargar las conexiones.',

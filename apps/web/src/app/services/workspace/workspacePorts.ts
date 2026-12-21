@@ -22,11 +22,13 @@ import {
   createApiWorkspaceDiffQueryPort,
   createApiWorkspaceFileContentCommandPort,
   createApiWorkspaceFileDirectoryQueryPort,
-  createApiWorkspaceFileHistoryQueryPort,
-  createApiWorkspaceFileVersionCommandPort,
   createApiWorkspaceFilesQueryPort,
   createApiWorkspaceGraphSnapshotQueryPort,
 } from './workspacePorts.api';
+import {
+  createApiWorkspaceFileHistoryQueryPort,
+  createApiWorkspaceFileVersionCommandPort,
+} from './workspaceFileHistory.api';
 
 export type {
   WorkspaceGraphSnapshot,

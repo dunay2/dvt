@@ -1,6 +1,7 @@
 /** Owned concern: persist and project version history for one scoped workspace file. */
 import path from 'node:path';
 
+import type { DbtProjectGitStatus } from '../../application/ports/dbtProjectGit.js';
 import { isNativeVersionPath } from '../../application/ports/workspaceFileHistory.js';
 import type {
   CommitWorkspaceFileVersionInput,
@@ -8,6 +9,7 @@ import type {
   IWorkspaceFileVersionCommandPort,
   WorkspaceFileHistoryEntry,
   WorkspaceFileVersionCommitResult,
+  WorkspaceVersionScope,
 } from '../../application/ports/workspaceFileHistory.js';
 import {
   InvalidWorkspacePathError,
@@ -15,6 +17,7 @@ import {
 } from '../../application/ports/workspaceFiles.js';
 
 import { commitWorkspaceFileBlob, type FileVersionAddress } from './commitWorkspaceFileBlob.js';
+import { DbtProjectGit } from './DbtProjectGit.js';
 import { sharedLocalWorkspaceFileMutationCoordinator } from './LocalWorkspaceFileMutationCoordinator.js';
 import { LocalWorkspaceFileRepository } from './LocalWorkspaceFileRepository.js';
 import type { LocalWorkspaceFileVersionGit } from './LocalWorkspaceFileVersionGit.js';
@@ -39,8 +42,15 @@ export class LocalWorkspaceFileHistoryRepository
     this.files = new LocalWorkspaceFileRepository({ root: options.root });
   }
 
-  public async listFileHistory(
+  public async getDbtProjectGitStatus(
     scope: WorkspaceStorageScope,
+    config: string
+  ): Promise<DbtProjectGitStatus> {
+    return new DbtProjectGit(this.options.root, scope, config).status();
+  }
+
+  public async listFileHistory(
+    scope: WorkspaceVersionScope,
     requestPath: string,
     before?: string
   ): Promise<readonly WorkspaceFileHistoryEntry[]> {
@@ -53,15 +63,19 @@ export class LocalWorkspaceFileHistoryRepository
   }
 
   public async getFileVersionContent(
-    scope: WorkspaceStorageScope,
+    scope: WorkspaceVersionScope,
     requestPath: string,
     revision: string
   ): Promise<string | null> {
-    const { git, ref } = workspaceFileVersionAddress(this.options.root, scope, requestPath);
+    const { git, ref, treePath } = workspaceFileVersionAddress(
+      this.options.root,
+      scope,
+      requestPath
+    );
     if (!COMMIT_ID.test(revision)) throw new InvalidWorkspacePathError(requestPath);
     const tip = (await git.exists()) ? await git.readRef(ref) : null;
     if (!tip || !(await git.contains(tip, revision))) return null;
-    const key = isNativeVersionPath(requestPath) ? requestPath.slice(6) : 'content';
+    const key = treePath ?? 'content';
     if (!(await git.readRef(revision + ':' + key))) return null;
     return git.run(['cat-file', 'blob', revision + ':' + key]);
   }
@@ -70,6 +84,13 @@ export class LocalWorkspaceFileHistoryRepository
     scope: WorkspaceStorageScope,
     input: CommitWorkspaceFileVersionInput
   ): Promise<WorkspaceFileVersionCommitResult> {
+    if (input.dbtProject) {
+      const dbt = new DbtProjectGit(this.options.root, scope, input.path);
+      return sharedLocalWorkspaceFileMutationCoordinator.runExclusive(
+        resolveWorkspaceScopeMutationLockKey(this.options.root, scope),
+        () => dbt.commit(input)
+      );
+    }
     const address = workspaceFileVersionAddress(this.options.root, scope, input.path);
     if (!isVersionedWorkspaceFile(address)) {
       throw new InvalidWorkspacePathError(input.path);
