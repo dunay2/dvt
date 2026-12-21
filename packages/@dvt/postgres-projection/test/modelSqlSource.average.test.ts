@@ -41,9 +41,7 @@ function compile(target: PostgresAstNode): ReturnType<typeof compileModelSqlSour
   ).document;
 }
 
-function readAverage(
-  scale: number
-): Readonly<{
+function readAverage(scale: number): Readonly<{
   plan: SubstraitDocument['plan'];
   window: Expression_WindowFunction;
   output: SchemaField;
