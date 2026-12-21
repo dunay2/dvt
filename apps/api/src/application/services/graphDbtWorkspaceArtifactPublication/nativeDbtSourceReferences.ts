@@ -1,9 +1,16 @@
 /** Map only authorized PostgreSQL RangeVar leaves to named dbt sources. */
 import { sha256HexUtf8 } from '@dvt/crypto';
-import { renderPostgresAst } from '@dvt/postgres-projection';
+import {
+  inspectPostgresModelCtes,
+  ModelSqlSourceError,
+  renderPostgresAst,
+  type PostgresAstNode,
+} from '@dvt/postgres-projection';
 
+import { CanvasModelSqlUnavailableError } from '../../ports/canvasModelSql.js';
 import { CanvasTransformProjectionUnavailableError } from '../../ports/canvasTransformSql.js';
 import type { DvtPostgresTransformProjection } from '../dvtPostgresTransformProjection.js';
+import { mapWorksheetAst, worksheetAstObject } from '../worksheetCanvasModelAst.js';
 
 import {
   sourceBindingKey,
@@ -65,30 +72,33 @@ function bindingsFor(
   return { bindings, sources: [...sources.values()] };
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
-
-function bindLeaf(leaf: unknown, bindings: ReadonlyMap<string, Binding>): void {
-  if (!isRecord(leaf)) unsupported();
-  const { schemaname, relname, catalogname } = leaf;
-  if (catalogname != null) unsupported();
+function bindLeaf(value: unknown, bindings: ReadonlyMap<string, Binding>): PostgresAstNode {
+  const leaf = worksheetAstObject(value);
+  if (!leaf || leaf.catalogname != null) unsupported();
+  const { schemaname, relname, ...range } = leaf;
   if (typeof schemaname !== 'string' || typeof relname !== 'string') unsupported();
   const binding = bindings.get(sourceBindingKey(schemaname, relname));
   if (!binding) unsupported();
-  delete leaf.schemaname;
-  leaf.relname = binding.variable;
   binding.reads += 1;
+  return { RangeVar: { ...range, relname: binding.variable } };
 }
 
-function bindRelations(value: unknown, bindings: ReadonlyMap<string, Binding>): void {
-  if (Array.isArray(value)) {
-    for (const child of value) bindRelations(child, bindings);
-    return;
+function bindRelations(
+  ast: PostgresAstNode,
+  bindings: ReadonlyMap<string, Binding>
+): PostgresAstNode {
+  try {
+    const references = inspectPostgresModelCtes(ast);
+    const mapped = mapWorksheetAst(ast, (node) => {
+      if (references.has(node)) return node;
+      return 'RangeVar' in node ? bindLeaf(node.RangeVar, bindings) : undefined;
+    });
+    return worksheetAstObject(mapped) ?? unsupported();
+  } catch (error) {
+    if (error instanceof ModelSqlSourceError || error instanceof CanvasModelSqlUnavailableError)
+      unsupported();
+    throw error;
   }
-  if (!isRecord(value)) return;
-  if ('RangeVar' in value) bindLeaf(value.RangeVar, bindings);
-  else for (const child of Object.values(value)) bindRelations(child, bindings);
 }
 
 export function requirePlainDbtText(value: string): void {
@@ -105,8 +115,7 @@ export async function renderNativeDbtSources(
 }> {
   requirePlainDbtText(projection.sql);
   const { bindings, sources } = bindingsFor(name, projection, available);
-  const ast = globalThis.structuredClone(projection.ast);
-  bindRelations(ast, bindings);
+  const ast = bindRelations(projection.ast, bindings);
   let sql = await renderPostgresAst(ast);
   requirePlainDbtText(sql);
   for (const { variable, expression, reads } of bindings.values()) {

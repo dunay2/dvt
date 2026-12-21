@@ -19,10 +19,12 @@ import { NativeDbtPublication } from '../../../../src/application/services/graph
 import { verifiedDbtSources } from '../../../../src/application/services/graphDbtWorkspaceArtifactPublication/nativeDbtSourceCatalog.js';
 import { renderNativeDbtSources } from '../../../../src/application/services/graphDbtWorkspaceArtifactPublication/nativeDbtSourceReferences.js';
 import { PublishGraphDbtWorkspaceArtifactsCommand } from '../../../../src/application/services/graphDbtWorkspaceArtifactPublication/PublishGraphDbtWorkspaceArtifactsCommand.js';
+import { parsePostgresTransformSqlStructure } from '../../../../src/application/services/postgresTransformSqlPolicy.js';
 import { LocalWorkspaceFileBatchMutationGateway } from '../../../../src/infrastructure/workspaceFiles/LocalWorkspaceFileBatchMutationGateway.js';
 import { LocalWorkspaceFileRepository } from '../../../../src/infrastructure/workspaceFiles/LocalWorkspaceFileRepository.js';
 import { LocalWorkspaceRootInventory } from '../../../../src/infrastructure/workspaceFiles/LocalWorkspaceRootInventory.js';
 import { context, draftFixture, harness } from '../../../fixtures/authorizedCanvasProjection.js';
+import { worksheetCanvasHarness } from '../worksheetCanvasModel.fixtures.js';
 
 const scope = { tenantId: 'tenant', projectId: 'project', environmentId: 'dev' };
 const modelPath = 'models/ventas/ventas.sql';
@@ -299,6 +301,37 @@ describe('Project source declarations', () => {
 });
 
 describe('Source reference safety', () => {
+  it('binds the physical input once and preserves both references to the projected CTE', async () => {
+    const worksheet = worksheetCanvasHarness();
+    const sql =
+      'WITH c AS (SELECT order_id FROM raw.orders) SELECT a.order_id FROM c a CROSS JOIN c b';
+    const result = await worksheet.query.execute({ ...worksheet.input, sql }, worksheet.context);
+    if (result.status !== 'valid') throw new Error(JSON.stringify(result));
+    const saved = harness(result.draft, undefined, worksheet.input.modelId);
+    const { projection } = await saved.projection.execute(saved.request, context);
+    expect(projection.sql).toContain('raven_cte_');
+    const rendered = await renderNativeDbtSources('ventas', projection);
+    expect(rendered.sql.match(/\{\{ source\(/gu)).toHaveLength(1);
+    expect(rendered.sql.replace(/\{\{ source\([^)]+\) \}\}/u, 'raw.orders')).toBe(projection.sql);
+  });
+
+  it('does not trust an unqualified range just because its name looks generated', async () => {
+    const saved = harness(draftFixture());
+    const { projection } = await saved.projection.execute(saved.request, context);
+    const parsed = await parsePostgresTransformSqlStructure(
+      'WITH raven_cte_0 AS (SELECT * FROM raw.orders) SELECT * FROM raven_cte_0 a CROSS JOIN raven_cte_1 b'
+    );
+    if (parsed.status !== 'valid') throw new Error('Expected valid SQL syntax');
+    const source = { ...projection.sourceSchemas[0]!, schema: 'raw', table: 'orders' };
+    await expect(
+      renderNativeDbtSources('ventas', {
+        ...projection,
+        sourceSchemas: [source],
+        sql: parsed.canonicalSql,
+        ast: parsed.ast,
+      })
+    ).rejects.toMatchObject({ reason: 'projection_unsupported' });
+  });
   it('retains the qualified name in a literal, deduplicates reads and leaves the plan intact', async (t) => {
     const { h } = await setup(t);
     const { projection } = await h.projection.execute(h.request, context);
