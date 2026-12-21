@@ -17,7 +17,7 @@ import {
 } from '../../support/dbtFileProjection/mixedModelSql';
 import {
   assertFileAuthority,
-  CANVAS_ID,
+  prepareFileProjectionProject,
   INVALID_CANVAS_ID,
   INVALID_PROJECT_CONFIG,
   INVALID_PROJECT_ROOT,
@@ -36,11 +36,7 @@ import {
   replaceLiveWorkspaceFile,
   seedLiveWorkspaceFiles,
 } from '../../support/dbtProjectLive';
-import { seedLiveSelectedClosureDraft } from '../../support/liveCanvasDraftAuthoring';
-import {
-  hasLiveProtectedRuntimeEnv,
-  readLiveWorkspaceFile,
-} from '../../support/liveProtectedRuntime';
+import { readLiveWorkspaceFile } from '../../support/liveProtectedRuntime';
 type DragPoint = Readonly<{ x: number; y: number }>;
 
 function buildMouseEvent(
@@ -156,20 +152,7 @@ function assertModelPositionSurvivesReload(): void {
 }
 
 describe('dbt project file projection live vertical', () => {
-  before(() => {
-    if (!hasLiveProtectedRuntimeEnv()) {
-      throw new Error('The file-project proof requires its real protected runtime.');
-    }
-    const environmentId = Cypress.env('projectFilesEnvironmentId');
-    if (typeof environmentId !== 'string' || environmentId.trim().length === 0) {
-      throw new Error('The file-project proof requires its dedicated fixture environment.');
-    }
-    Cypress.env('workspaceEnvironmentId', environmentId);
-
-    return seedLiveSelectedClosureDraft()
-      .then(() => seedLiveWorkspaceFiles(PROJECT_FILES))
-      .then(() => adoptLiveDbtProjectFileAuthority(PROJECT_ROOT, CANVAS_ID));
-  });
+  before(prepareFileProjectionProject);
 
   it('projects real dbt files without draft semantics and remains inspectable', () => {
     const observedRequests: string[] = [];

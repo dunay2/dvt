@@ -1,6 +1,7 @@
 import {
   ConnectedSourceRefSchema,
   DvtTransformAuthoringAuthorityV1Schema,
+  ModelSqlCompilationRequestSchema,
   ModelSqlCompilationResponseSchema,
   ModelSqlContextResponseSchema,
   TransformSqlProjectionResponseSchema,
@@ -8,6 +9,7 @@ import {
   type ModelSqlCompilationResponse,
   type WorkspaceGraphDraftReadSuccess,
 } from '@dvt/contracts';
+import { sha256HexUtf8 } from '@dvt/crypto';
 import type { Interception } from 'cypress/types/net-stubbing';
 
 import { seedLiveSelectedClosureDraft } from '../liveCanvasDraftAuthoring';
@@ -33,7 +35,9 @@ type MixedModelEvidence = Readonly<{
   persistedDraftRecord: WorkspaceGraphDraftReadSuccess['record'];
 }>;
 
-function readMixedDraft(): Cypress.Chainable<Cypress.Response<WorkspaceGraphDraftReadSuccess>> {
+export function readMixedDraft(): Cypress.Chainable<
+  Cypress.Response<WorkspaceGraphDraftReadSuccess>
+> {
   return cy.request<WorkspaceGraphDraftReadSuccess>({
     method: 'GET',
     url: buildDraftReadUrl(resolveLiveWorkspaceSession()),
@@ -180,22 +184,26 @@ export function inspectMixedModel(evidence: MixedModelEvidence): void {
   });
 }
 
-const sqlPanel = '[data-slot="canvas-model-sql"]';
+export const sqlPanel = '[data-slot="canvas-model-sql"]';
 
-function generateMixedModel(): Cypress.Chainable<
-  Extract<ModelSqlCompilationResponse, { status: 'valid' }>
-> {
+export function generateMixedModel(
+  expectedSql?: string
+): Cypress.Chainable<Extract<ModelSqlCompilationResponse, { status: 'valid' }>> {
   cy.contains(`${sqlPanel} button`, 'Generate Model').should('be.enabled').click();
-  return cy.wait('@compileMixedModel', { timeout: 60_000 }).then(({ response }) => {
+  return cy.wait('@compileMixedModel', { timeout: 60_000 }).then(({ request, response }) => {
+    const submitted = ModelSqlCompilationRequestSchema.parse(request.body);
+    if (expectedSql !== undefined)
+      expect(submitted.sql.replaceAll('\r\n', '\n')).to.equal(expectedSql.replaceAll('\r\n', '\n'));
     expect(response?.statusCode).to.equal(200);
     const result = ModelSqlCompilationResponseSchema.parse(response?.body);
+    expect(result.sqlSha256).to.equal(sha256HexUtf8(submitted.sql));
     if (result.status !== 'valid') throw new Error(JSON.stringify(result.diagnostics));
     cy.get(sqlPanel).find('[role="alert"]').should('not.exist');
     return cy.wrap(result, { log: false });
   });
 }
 
-function waitForEditedSqlContext(semanticSha: string): void {
+export function waitForEditedSqlContext(semanticSha: string): void {
   cy.get<Interception[]>('@mixedSqlContext.all', { timeout: 60_000 }).should((requests) => {
     const refreshed = requests.some(({ response }) => {
       const context = ModelSqlContextResponseSchema.safeParse(response?.body);
@@ -205,20 +213,28 @@ function waitForEditedSqlContext(semanticSha: string): void {
   });
 }
 
-export function regenerateMixedModel(evidence: MixedModelEvidence): void {
+export function observeMixedModelSql(): void {
   const target = `**/workspace/graph/canvases/main-canvas/transforms/${MIXED_MODEL_ID}`;
   cy.intercept('GET', `${target}/sql-context?*`).as('mixedSqlContext');
   cy.intercept({ method: 'POST', pathname: `${target}/sql-compilation` }).as('compileMixedModel');
-  visitProjectCanvas('/canvas');
-  openWorkbenchModel(MIXED_MODEL_ID);
+}
+
+export function openMixedModelSql(): Cypress.Chainable<string> {
   cy.get('[data-slot="canvas-model-toolbar"] button[aria-label="Open Model SQL"]').click();
-  cy.wait('@mixedSqlContext', { timeout: 60_000 }).then(({ response }) => {
+  return cy.wait('@mixedSqlContext', { timeout: 60_000 }).then(({ response }) => {
     const context = ModelSqlContextResponseSchema.parse(response?.body);
     const seed = context.sql;
     if (seed == null) throw new Error(JSON.stringify(context.diagnostics));
     expect(seed).to.match(/\bJOIN\b/i);
-    regenerateMixedModelSql(evidence, seed);
+    return seed;
   });
+}
+
+export function regenerateMixedModel(evidence: MixedModelEvidence): void {
+  visitProjectCanvas('/canvas');
+  openWorkbenchModel(MIXED_MODEL_ID);
+  observeMixedModelSql();
+  openMixedModelSql().then((seed) => regenerateMixedModelSql(evidence, seed));
 }
 
 function regenerateMixedModelSql(evidence: MixedModelEvidence, seed: string): void {
