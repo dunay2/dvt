@@ -10,7 +10,10 @@ const control =
 export function DbtFileCommandBar({
   bar,
   copy,
-}: Readonly<{ bar: DbtCommandBarModel; copy: CanvasViewCopy }>): JSX.Element {
+}: Readonly<{
+  bar: DbtCommandBarModel & { readonly blockedReason?: string | undefined };
+  copy: CanvasViewCopy;
+}>): JSX.Element {
   const { mode, targets, resourceId } = bar;
   return (
     <div
@@ -50,6 +53,11 @@ export function DbtFileCommandBar({
             </option>
           ))}
         </select>
+      )}
+      {bar.blockedReason && (
+        <span role="status" className="min-w-0 flex-1 text-(--text-muted) [overflow-wrap:anywhere]">
+          {bar.blockedReason}
+        </span>
       )}
       {mode === 'source freshness' && !targets.length && (
         <span role="status" className="text-(--text-muted)">

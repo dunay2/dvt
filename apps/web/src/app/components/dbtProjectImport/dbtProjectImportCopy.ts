@@ -25,6 +25,8 @@ export type DbtProjectImportCopy = Readonly<{
   decisionLabel: string;
   sizeLabel: string;
   diagnosticsTitle: string;
+  rejectedLabel: string;
+  pythonImportUnsupported: string;
   requestFailedTitle: string;
   authorityEstablishedTitle: string;
   projectedResourcesTemplate: string;
@@ -63,6 +65,9 @@ const COPY_BY_LANGUAGE: Record<ApplicationLanguage, DbtProjectImportCopy> = {
     decisionLabel: 'Decision',
     sizeLabel: 'Size',
     diagnosticsTitle: 'Diagnostics',
+    rejectedLabel: 'Rejected',
+    pythonImportUnsupported:
+      'This import does not support Python files. Convert the model to SQL and update its references before validating again.',
     requestFailedTitle: 'Import request failed',
     authorityEstablishedTitle: 'Project authority established',
     projectedResourcesTemplate: '{count} projected resources',
@@ -109,6 +114,9 @@ const COPY_BY_LANGUAGE: Record<ApplicationLanguage, DbtProjectImportCopy> = {
     decisionLabel: 'Decisión',
     sizeLabel: 'Tamaño',
     diagnosticsTitle: 'Diagnósticos',
+    rejectedLabel: 'Rechazado',
+    pythonImportUnsupported:
+      'Esta importación no admite archivos Python. Convierte el modelo a SQL y actualiza sus referencias antes de volver a validar.',
     requestFailedTitle: 'Falló la solicitud de importación',
     authorityEstablishedTitle: 'Autoridad del proyecto establecida',
     projectedResourcesTemplate: '{count} recursos proyectados',

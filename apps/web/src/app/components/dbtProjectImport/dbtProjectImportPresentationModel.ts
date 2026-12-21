@@ -6,6 +6,8 @@ import type {
   DbtProjectImportValidationReport,
 } from '@dvt/contracts';
 
+import { isDbtPythonFile } from '@dvt/contracts';
+
 import type { DbtProjectImportProblem } from '../../ports/dbtProjectImport';
 
 export type DbtProjectImportPhase =
@@ -60,22 +62,39 @@ const byPhase: Readonly<Record<DbtProjectImportPhase, Status>> = {
   failed: { tone: 'danger', busy: false },
 };
 
+function pythonRemedy(unsupported: boolean, path: string | undefined) {
+  return unsupported && isDbtPythonFile(path)
+    ? { copyKey: 'pythonImportUnsupported' as const }
+    : {};
+}
+
+const decisionLabels = {
+  included: 'Included',
+  'excluded-runtime-artifact': 'Excluded',
+  rejected: 'Rejected',
+} as const;
+
 function presentInventory(report: DbtProjectImportValidationReport | null) {
-  return report == null
-    ? null
-    : {
-        fileCount: report.inventory.fileCount,
-        includedFileCount: report.inventory.includedFileCount,
-        excludedFileCount: report.inventory.excludedFileCount,
-        totalBytesLabel: formatByteCount(report.inventory.totalBytes),
-        files: report.inventory.files.map((file) => ({
-          path: file.path,
-          classification: file.classification,
-          byteSizeLabel: formatByteCount(file.byteSize),
-          decisionLabel: file.decision === 'included' ? 'Included' : 'Excluded',
-          reason: file.decision === 'included' ? null : file.reason,
-        })),
-      };
+  if (report === null) return null;
+  const unsupported = new Set(
+    report.diagnostics
+      .filter(({ code }) => code === 'dbt_project_file_unsupported')
+      .map(({ path }) => path)
+  );
+  return {
+    fileCount: report.inventory.fileCount,
+    includedFileCount: report.inventory.includedFileCount,
+    excludedFileCount: report.inventory.excludedFileCount,
+    totalBytesLabel: formatByteCount(report.inventory.totalBytes),
+    files: report.inventory.files.map((file) => ({
+      path: file.path,
+      classification: file.classification,
+      byteSizeLabel: formatByteCount(file.byteSize),
+      decisionLabel: decisionLabels[file.decision],
+      ...pythonRemedy(file.decision === 'rejected' && unsupported.has(file.path), file.path),
+      reason: file.decision === 'included' ? null : file.reason,
+    })),
+  };
 }
 
 function actionsFor(state: DbtProjectImportInteractionState, busy: boolean) {
@@ -98,6 +117,7 @@ function presentDiagnostic(diagnostic: DbtProjectImportDiagnostic) {
 
   return {
     code: diagnostic.code,
+    ...pythonRemedy(diagnostic.code === 'dbt_project_file_unsupported', diagnostic.path),
     severity: diagnostic.severity,
     message: diagnostic.message,
     location: locationParts.length === 0 ? null : locationParts.join(', '),

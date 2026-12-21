@@ -5,12 +5,14 @@
  * @consequence Focus tests exercise actual CSS media branches without changing product styles.
  */
 import { configureChromiumNetworkDiagnostics } from './cypress/node/chromiumNetworkDiagnostics';
+import { syncDbtPythonModel } from './cypress/node/dbtProjectRevision';
 
 function prepareDesktopBrowser(
   browser: Cypress.Browser,
   launch: Cypress.BeforeBrowserLaunchOptions
 ): Cypress.BeforeBrowserLaunchOptions {
-  if (browser.family !== 'chromium' || browser.isHeadless !== true || browser.name === 'electron') {
+  if (browser.isHeadless !== true) return launch;
+  if (browser.family !== 'chromium' || browser.name === 'electron') {
     return launch;
   }
   const prefix = '--blink-settings=';
@@ -40,6 +42,12 @@ export default {
   screenshotOnRunFailure: true,
   e2e: {
     setupNodeEvents(on: Cypress.PluginEvents, config: Cypress.PluginConfigOptions) {
+      if (config.env.postgresTargetSchema) {
+        on('task', {
+          syncDbtPythonModel: () =>
+            syncDbtPythonModel(config.projectRoot, config.env.postgresTargetSchema),
+        });
+      }
       return configureChromiumNetworkDiagnostics(on, config, prepareDesktopBrowser);
     },
     baseUrl: 'http://127.0.0.1:4173',

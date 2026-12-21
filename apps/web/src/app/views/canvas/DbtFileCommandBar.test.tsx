@@ -103,6 +103,26 @@ it('keeps command targets scoped, prevents implicit writes and restores graph se
   }
 });
 
+it('shows a selection blocker next to the file command, including the affected resource', () => {
+  const reason = 'PostgreSQL no puede ejecutar el modelo Python «model.demo.score».';
+  const markup = renderToStaticMarkup(
+    <DbtFileCommandBar
+      bar={{
+        mode: 'build',
+        targets: [id],
+        resourceId: id,
+        changeMode: () => undefined,
+        chooseResource: () => undefined,
+        blockedReason: reason,
+      }}
+      copy={copy}
+    />
+  );
+  const host = document.createElement('div');
+  host.innerHTML = markup;
+  expect(host.querySelector('[role="status"]')?.textContent).toBe(reason);
+});
+
 it('binds the command to preview identity even with the same model and revision', () => {
   const build = buildDbtProjectFileExecutionStrategy(project, { command: 'build', resourceId: id });
   const docs = buildDbtProjectFileExecutionStrategy(project, {

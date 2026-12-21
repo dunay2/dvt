@@ -1,9 +1,9 @@
 /**
  * Owned concern: project supported native dbt resources and their compilation evidence.
- * @decision Preserve compiled_code for every existing executable resource kind.
+ * @decision Keep native language and file boundaries when reading compiled SQL.
  * @consequence Parse-only, blank or absent SQL is never synthesized into compilation evidence.
  */
-import { RunParameterDefinitionsSchema } from '@dvt/contracts';
+import { isDbtPythonFile, RunParameterDefinitionsSchema } from '@dvt/contracts';
 
 import type { DbtProjectAnalysisResource } from '../../application/ports/dbtProjectAnalysis.js';
 
@@ -32,6 +32,18 @@ export const SUPPORTED_RESOURCE_TYPES = new Set([
   'exposure',
   'metric',
 ]);
+
+function readCompiledSql(
+  resource: Record<string, unknown>,
+  type: string,
+  filePath: string | undefined
+) {
+  if (!['model', 'test', 'snapshot'].includes(type)) return;
+  if (isDbtPythonFile(filePath)) return;
+  const language = stringValue(resource.language);
+  if ((language ?? 'sql').toLowerCase() !== 'sql') return;
+  return stringValue(resource.compiled_code);
+}
 
 export function projectResource(
   value: unknown,
@@ -87,10 +99,7 @@ export function projectResource(
     .filter((column): column is NonNullable<typeof column> => column !== null)
     .sort((left, right) => left.name.localeCompare(right.name));
   const testMetadata = projectTestMetadata(resource);
-  const compiledSql =
-    projectedType === 'model' || projectedType === 'test' || projectedType === 'snapshot'
-      ? stringValue(resource.compiled_code)
-      : undefined;
+  const compiledSql = readCompiledSql(resource, projectedType, normalizedOriginalFilePath);
   const fqn = operation === 'compile' ? resource.fqn : undefined;
   const modelAlias = projectedType === 'model' ? stringValue(resource.alias) : undefined;
   const sourceIdentityRef = projectSourceIdentityRef(resource, projectedType);

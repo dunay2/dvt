@@ -128,6 +128,91 @@ describe('dbt project import presentation model', () => {
     ]);
   });
 
+  it('offers the Python remedy only for unsupported files, never for secret or binary input', () => {
+    const diagnostic = {
+      severity: 'error',
+      message: 'unsupported',
+      path: 'analytics/models/score.PY',
+    };
+    const report = DbtProjectImportValidationReportSchema.parse({
+      schemaVersion: 'dbt-project-import-validation-report.v1',
+      status: 'rejected',
+      projectRoot: 'analytics',
+      inventory: {
+        ...ACCEPTED_REPORT.inventory,
+        files: [
+          ACCEPTED_REPORT.inventory.files[0],
+          {
+            ...ACCEPTED_REPORT.inventory.files[1],
+            classification: 'unsupported',
+            decision: 'rejected',
+            path: diagnostic.path,
+          },
+        ],
+      },
+      diagnostics: [
+        { ...diagnostic, code: 'dbt_project_file_unsupported' },
+        { ...diagnostic, code: 'dbt_project_secret_material' },
+        { ...diagnostic, code: 'dbt_project_binary_file' },
+        { ...diagnostic, code: 'dbt_project_file_unsupported', path: 'analytics/data.py.json' },
+      ],
+    });
+    const model = buildDbtProjectImportPresentationModel({
+      phase: 'rejected',
+      projectRoot: 'analytics',
+      canvasId: 'warehouse-analytics',
+      report,
+      result: null,
+      problem: null,
+    });
+    expect(model.canImport).toBe(false);
+    expect(model.diagnostics.map(({ copyKey }) => copyKey)).toEqual([
+      'pythonImportUnsupported',
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    expect(model.diagnostics[0]?.location).toBe(diagnostic.path);
+    expect(model.inventory?.files[1]).toMatchObject({
+      copyKey: 'pythonImportUnsupported',
+      decisionLabel: 'Rejected',
+    });
+    expect(resolveDbtProjectImportCopy('es').pythonImportUnsupported).toMatch(/Python.*SQL/);
+    expect(resolveDbtProjectImportCopy('en').pythonImportUnsupported).toMatch(/Python.*SQL/);
+  });
+
+  it('keeps the symlink diagnostic in both the inventory and the list for a Python-looking path', () => {
+    const path = 'analytics/models/link.py';
+    const reason = 'Symbolic links are not accepted in imported dbt projects.';
+    const report = DbtProjectImportValidationReportSchema.parse({
+      schemaVersion: 'dbt-project-import-validation-report.v1',
+      status: 'rejected',
+      projectRoot: 'analytics',
+      inventory: {
+        ...ACCEPTED_REPORT.inventory,
+        totalBytes: 256,
+        files: [
+          ACCEPTED_REPORT.inventory.files[0],
+          { path, classification: 'unsupported', decision: 'rejected', byteSize: 0, reason },
+        ],
+      },
+      diagnostics: [
+        { path, code: 'dbt_project_symlink_unsupported', severity: 'error', message: reason },
+      ],
+    });
+    const model = buildDbtProjectImportPresentationModel({
+      phase: 'rejected',
+      projectRoot: 'analytics',
+      canvasId: 'warehouse-analytics',
+      report,
+      result: null,
+      problem: null,
+    });
+    expect(model.diagnostics[0]?.copyKey).toBeUndefined();
+    expect(model.inventory?.files[1]?.copyKey).toBeUndefined();
+    expect(model.inventory?.files[1]?.reason).toBe(reason);
+  });
+
   it('keeps rejected and in-flight states non-importable', () => {
     const rejected = DbtProjectImportValidationReportSchema.parse({
       schemaVersion: 'dbt-project-import-validation-report.v1',

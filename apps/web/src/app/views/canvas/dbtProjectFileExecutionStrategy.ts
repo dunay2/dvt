@@ -13,6 +13,8 @@ import type {
 } from '@dvt/contracts';
 import {
   eligibleDbtFileNodes,
+  findDbtPythonBlocker,
+  postgresDbtPythonBlockers,
   projectDbtFileExecutionGraph,
   parseExecutionSelection,
   PlanPreviewProvenanceSchema,
@@ -47,8 +49,10 @@ export function buildDbtProjectFileExecutionStrategy(
     return { kind: 'not_executable' };
   }
 
+  const pythonBlockers = postgresDbtPythonBlockers(projection);
   return {
     kind: 'dbt_project_file_preview',
+    ...(pythonBlockers.size ? { pythonBlockers } : {}),
     previewProfile: 'planner-generic-v1',
     sourceFamily: 'dbt',
     canvasId: projection.authorityBinding.canvasId,
@@ -87,6 +91,10 @@ export function buildDbtProjectFilePlannerProjection(
       cause: 'no_executable_workspace_resources' as const,
       invalidNodeIds: [],
     };
+  const resourceId = findDbtPythonBlocker(strategy.pythonBlockers, executionScope.nodeIds);
+  if (resourceId !== undefined) {
+    return { ok: false as const, cause: 'dbt_python_unsupported' as const, resourceId };
+  }
   const scopedIds = new Set(executionScope.nodeIds);
 
   const graphSource: GenericGraphSourceV1 = {

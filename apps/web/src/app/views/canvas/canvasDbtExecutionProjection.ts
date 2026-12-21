@@ -20,38 +20,52 @@ type DbtPreviewExecutionStrategy = Extract<
   { kind: 'planner_generic_preview' | 'dbt_project_file_preview' }
 >;
 
-export function buildCanvasDbtExecutionProjection(args: {
+type ProjectionInput = {
   readonly strategy: DbtPreviewExecutionStrategy;
   readonly canonicalNodes: readonly CanonicalNode[];
   readonly canonicalEdges: readonly CanonicalEdge[];
   readonly selectionIntent: CanvasExecutionSelectionIntent;
   readonly workspaceNodeIds: readonly string[];
   readonly executionScope?: ObjectFilePostgresExecutionScope;
-}) {
-  if (args.strategy.kind === 'dbt_project_file_preview') {
-    const projection = buildDbtProjectFilePlannerProjection({
-      strategy: args.strategy,
-      selectionIntent: args.selectionIntent,
-      workspaceNodeIds: args.workspaceNodeIds,
-    });
-    if (!projection.ok) {
-      return {
-        ok: false as const,
-        cause: 'execution_selection_unavailable' as const,
-      };
-    }
+};
 
+export function buildCanvasDbtExecutionProjection(args: ProjectionInput) {
+  if (args.strategy.kind === 'dbt_project_file_preview') {
+    return projectFileSelection({ ...args, strategy: args.strategy });
+  }
+  return projectWorkspaceSelection(args);
+}
+
+function projectFileSelection(
+  args: ProjectionInput & {
+    strategy: Extract<DbtPreviewExecutionStrategy, { kind: 'dbt_project_file_preview' }>;
+  }
+) {
+  const projection = buildDbtProjectFilePlannerProjection({
+    strategy: args.strategy,
+    selectionIntent: args.selectionIntent,
+    workspaceNodeIds: args.workspaceNodeIds,
+  });
+  if (!projection.ok) {
+    if (projection.cause === 'dbt_python_unsupported') return projection;
     return {
-      ...projection,
-      kind: 'dbt_project_file_preview' as const,
-      scopedNodeIds: projection.selection.nodeIds,
-      draftSignature: buildDbtProjectFileExecutionDraftSignature(
-        args.strategy,
-        projection.draftSignature
-      ),
+      ok: false as const,
+      cause: 'execution_selection_unavailable' as const,
     };
   }
 
+  return {
+    ...projection,
+    kind: 'dbt_project_file_preview' as const,
+    scopedNodeIds: projection.selection.nodeIds,
+    draftSignature: buildDbtProjectFileExecutionDraftSignature(
+      args.strategy,
+      projection.draftSignature
+    ),
+  };
+}
+
+function projectWorkspaceSelection(args: ProjectionInput) {
   const executionScope = resolveDbtExecutionScopeNodeIds({
     nodes: args.canonicalNodes,
     edges: args.canonicalEdges,

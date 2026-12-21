@@ -20,6 +20,8 @@ export const canvasViewExecutionCopyEs = {
   runFailedMessage: 'No se ha podido arrancar el run',
   canvasExecutionUnavailableMessage:
     'Execution Preview y el arranque de run no estan disponibles para este tipo de Flow.',
+  dbtPythonUnsupportedMessageTemplate:
+    'PostgreSQL no puede ejecutar el modelo Python «{model}». Elige una rama que no dependa de él o convierte el modelo a SQL.',
   dbtExplicitSelectionRequiresExecutableResourceMessage:
     'La selección incluye elementos que no se pueden ejecutar. Abre Problemas para revisar la selección antes de crear la vista previa.',
   planCreatedMessage: 'Vista previa de ejecución creada',
