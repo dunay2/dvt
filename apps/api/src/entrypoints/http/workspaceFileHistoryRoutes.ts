@@ -42,12 +42,6 @@ type WorkspaceFileHistoryRouteDeps = WorkspaceFilesAuthorizationDeps &
 
 type HistoryPath = Readonly<{ path: string }>;
 type HistoryQuery = WorkspaceFilesQuery & Readonly<{ before?: string; dbtProjectRoot?: string }>;
-type VersionCommitBody = Readonly<{
-  expectedContentSha256?: unknown;
-  message?: unknown;
-  dbtProject?: unknown;
-}>;
-
 const INVALID_HISTORY_PATH_PARTS = new Set(['', '.', '..']);
 const projectReview = z
   .object({
@@ -58,53 +52,43 @@ const projectReview = z
   })
   .strict()
   .optional();
-const MAX_COMMIT_MESSAGE_LENGTH = 200;
+const commitSchema = z.object({
+  expectedContentSha256: z.string().regex(/^[a-f0-9]{64}$/),
+  dbtProject: projectReview,
+  message: z
+    .string()
+    .max(200)
+    .regex(/^[^\p{Cc}\p{Zl}\p{Zp}]*$/u)
+    .trim()
+    .optional(),
+});
 
-function parseCommitMessage(value: unknown): string | undefined | null {
-  if (value === undefined) return undefined;
-  if (typeof value !== 'string') return null;
-  if (value.length > MAX_COMMIT_MESSAGE_LENGTH || /[\p{Cc}\p{Zl}\p{Zp}]/u.test(value)) return null;
-  return value.trim() || undefined;
-}
-
-function invalidRevision(
-  reply: FastifyReply,
-  target: 'dbtProject' | 'expectedContentSha256'
-): null {
-  httpErrorTranslation.respond(
-    reply,
-    httpErrorTranslation.parse.issue(
-      badRequestIssue(HTTP_ERROR_REASON.invalidWorkspaceFileRevision, { target })
-    )
-  );
-  return null;
-}
 function parseVersionCommitBody(
-  body: VersionCommitBody | undefined,
+  body: unknown,
   reply: FastifyReply
 ): Pick<
   CommitWorkspaceFileVersionInput,
   'expectedContentSha256' | 'message' | 'dbtProject'
 > | null {
-  const expectedContentSha256 = body?.expectedContentSha256;
-  const dbt = projectReview.safeParse(body?.dbtProject);
-  if (!dbt.success) return invalidRevision(reply, 'dbtProject');
-  if (typeof expectedContentSha256 !== 'string' || !/^[a-f0-9]{64}$/.test(expectedContentSha256))
-    return invalidRevision(reply, 'expectedContentSha256');
-  const message = parseCommitMessage(body?.message);
-  if (message === null) {
+  const review = commitSchema.safeParse(body);
+  if (!review.success) {
+    const field = review.error.issues[0]?.path[0];
+    const target = field === 'message' || field === 'dbtProject' ? field : 'expectedContentSha256';
+    const reason =
+      target === 'message'
+        ? HTTP_ERROR_REASON.invalidWorkspaceFileCommitMessage
+        : HTTP_ERROR_REASON.invalidWorkspaceFileRevision;
     httpErrorTranslation.respond(
       reply,
-      httpErrorTranslation.parse.issue(
-        badRequestIssue(HTTP_ERROR_REASON.invalidWorkspaceFileCommitMessage, { target: 'message' })
-      )
+      httpErrorTranslation.parse.issue(badRequestIssue(reason, { target }))
     );
     return null;
   }
+  const { expectedContentSha256, message, dbtProject } = review.data;
   return {
     expectedContentSha256,
-    ...(message === undefined ? {} : { message }),
-    ...(dbt.data ? { dbtProject: dbt.data } : {}),
+    ...(message ? { message } : {}),
+    ...(dbtProject ? { dbtProject } : {}),
   };
 }
 
@@ -190,7 +174,7 @@ function registerWorkspaceFileVersionCommand(
   app.post<{
     Params: HistoryPath;
     Querystring: WorkspaceFilesQuery;
-    Body: VersionCommitBody;
+    Body: unknown;
   }>(RUNTIME_ROUTE_PATH.workspaceFileHistory, routeOptions, async (request, reply) => {
     const authorized = await authorizeVersion(request, reply, deps);
     if (!authorized) return;

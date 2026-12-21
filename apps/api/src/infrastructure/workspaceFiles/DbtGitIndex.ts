@@ -45,15 +45,21 @@ async function treeBlobs(git: LocalWorkspaceFileVersionGit, head: string): Promi
   }
   return files;
 }
+function changeKind(
+  saved: string | undefined,
+  committed: string | undefined
+): DbtProjectChange['kind'] | null {
+  if (saved === committed) return null;
+  if (!saved) return 'deleted';
+  return committed ? 'modified' : 'added';
+}
+
 function changedFiles(saved: Blobs, committed: Blobs): DbtProjectChange[] {
   const changes: DbtProjectChange[] = [];
-  for (const [path, id] of saved) {
-    const old = committed.get(path);
-    if (old === id) continue;
-    changes.push({ path, kind: old ? 'modified' : 'added' });
-  }
-  for (const path of committed.keys()) {
-    if (!saved.has(path)) changes.push({ path, kind: 'deleted' });
+  const files = new Set([...saved.keys(), ...committed.keys()]);
+  for (const path of files) {
+    const kind = changeKind(saved.get(path), committed.get(path));
+    if (kind) changes.push({ path, kind });
   }
   return changes.sort((a, b) => a.path.localeCompare(b.path));
 }

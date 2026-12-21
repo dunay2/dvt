@@ -75,6 +75,21 @@ export function resolveWorkspaceScopeMutationLockKey(
   return resolveWorkspaceScopeStorageRoot(namespaceRoot, scope);
 }
 
+const invalidSegments = new Set(['', '.', '..']);
+function normalizedWorkspacePath(requestPath: string): string {
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(requestPath).replaceAll('\\', '/').trim();
+  } catch {
+    throw new InvalidWorkspacePathError(requestPath);
+  }
+  if (decoded.split('/').some((segment) => invalidSegments.has(segment)))
+    throw new InvalidWorkspacePathError(requestPath);
+  if (!isAllowedWorkspaceFileName(path.basename(decoded)))
+    throw new InvalidWorkspacePathError(requestPath);
+  return decoded;
+}
+
 export function resolveWorkspaceFileStoragePath(
   namespaceRoot: string,
   scope: WorkspaceStorageScope,
@@ -84,22 +99,7 @@ export function resolveWorkspaceFileStoragePath(
   workspacePath: string;
 }> {
   const scopeRoot = resolveWorkspaceScopeStorageRoot(namespaceRoot, scope);
-  let workspacePath: string;
-  try {
-    workspacePath = decodeURIComponent(requestPath).replaceAll('\\', '/').trim();
-  } catch {
-    throw new InvalidWorkspacePathError(requestPath);
-  }
-  const segments = workspacePath.split('/');
-  if (
-    workspacePath.length === 0 ||
-    workspacePath.startsWith('/') ||
-    segments.some((segment) => segment.length === 0 || segment === '.' || segment === '..') ||
-    !isAllowedWorkspaceFileName(path.basename(workspacePath))
-  ) {
-    throw new InvalidWorkspacePathError(requestPath);
-  }
-
+  const workspacePath = normalizedWorkspacePath(requestPath);
   const absolutePath = path.resolve(scopeRoot, workspacePath);
   const relativePath = path.relative(scopeRoot, absolutePath);
   if (relativePath.startsWith('..') || path.isAbsolute(relativePath)) {

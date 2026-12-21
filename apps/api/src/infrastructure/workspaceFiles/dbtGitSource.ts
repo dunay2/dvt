@@ -32,13 +32,13 @@ export type DbtGitRequest = Readonly<{
   projectRoot: string;
 }>;
 
-function translateSourceFailure(error: unknown, config: string): never {
+function sourceFailure(error: unknown, config: string): Error {
   if (error instanceof DbtProjectBoundaryError && error.reason === 'not_found')
-    throw new WorkspaceFileNotFoundError(config);
-  if (error instanceof InvalidWorkspacePathError) throw error;
-  if (error instanceof Error && 'code' in error) throw error;
-  throw new InvalidWorkspacePathError(config);
+    return new WorkspaceFileNotFoundError(config);
+  if (error instanceof Error && 'code' in error) return error;
+  return new InvalidWorkspacePathError(config);
 }
+
 async function capture(
   { root, scope, projectRoot }: DbtGitRequest,
   directory: string
@@ -62,7 +62,7 @@ async function capture(
     }
     return revision;
   } catch (error) {
-    return translateSourceFailure(error, config);
+    throw sourceFailure(error, config);
   }
 }
 export async function withAuthoredDbtProject<T>(
