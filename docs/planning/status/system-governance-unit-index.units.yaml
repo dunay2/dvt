@@ -9464,6 +9464,7 @@ units:
       - apps/web/src/app/views/canvas/explorer/CanvasExplorerResourceRows.tsx
       - apps/web/src/app/components/canvas/canvasNodeFlowActions.ts
       - apps/web/cypress/support/canvasComputedAppearance.ts
+      - apps/web/src/app/views/canvas/CanvasGraphSurface.tsx
     invariants:
       - >-
         Preserve existing typed authority, scope and accepted-state guards; no new product API or
@@ -9697,6 +9698,7 @@ units:
       - apps/web/src/app/views/code/operationSqlSyntax.ts
       - apps/web/src/app/views/code/useOperationSqlCompilation.ts
       - apps/web/src/app/views/code/workspaceDbtProjectConfiguration.ts
+      - apps/web/src/app/views/code/workspaceFileCreationPath.ts
     invariants:
       - >-
         Preserve existing typed authority, scope and accepted-state guards; no new product API or
@@ -9743,6 +9745,9 @@ units:
       - apps/web/src/app/plugins/dbt/dbtIdentifier.ts
       - apps/web/src/app/plugins/dbt/dbtIdentifier.test.ts
       - apps/web/src/app/views/canvas/dbtSourceYaml.ts
+      - apps/web/src/app/views/canvas/canvasDbtRelationCatalog.ts
+      - apps/web/src/app/views/canvas/canvasDbtArtifactSource.ts
+      - apps/web/src/app/views/canvas/canvasDbtRelationCatalog.test.ts
     invariants:
       - Projection has no persistence effects or authorization decisions.
       - Evaluation-local reuse preserves typed failures and isolates authoring overrides.
@@ -10966,4 +10971,4 @@ units:
     governance:
       - https://github.com/dunay2/dvt/issues/3951#issuecomment-7138257485
       - docs/runbooks/temporal-worker-dbt-plugin-runtime-20260414.md
-projectionSha256: 0c93ba4cecb7016d1edf1a35c67068a733b2c085010fdc5765e711303318ee14
+projectionSha256: b1c8178c47633119f853f8c98b029c309f8a46905665a17a23670129453fcd6b
