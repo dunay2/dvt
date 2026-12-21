@@ -119,13 +119,15 @@ export function readLiveRunEvents(runId: string): Cypress.Chainable<Cypress.Resp
 
 export function readLiveWorkspaceFile(
   path: string,
-  session: E2eWorkspaceSession = resolveLiveWorkspaceSession()
+  session: E2eWorkspaceSession = resolveLiveWorkspaceSession(),
+  options: { failOnStatusCode?: boolean } = {}
 ): Cypress.Chainable<Cypress.Response<unknown>> {
   const query = new URLSearchParams(session);
 
   return cy.request({
     method: 'GET',
     url: `${readRequiredEnv('apiBaseUrl')}/workspace/files/${encodeURIComponent(path)}?${query.toString()}`,
+    failOnStatusCode: options.failOnStatusCode,
     headers: buildAuthorizationHeaders(),
     auth: buildBearerAuth(),
   });

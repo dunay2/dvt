@@ -3,15 +3,19 @@
  * Owned concern: boot a live protected-runtime browser proof lane for
  * contextual Canvas source import.
  */
-const { spawn, spawnSync } = require('node:child_process');
-const { once } = require('node:events');
-const http = require('node:http');
-const https = require('node:https');
+const { spawnSync } = require('node:child_process');
+const { spawnLiveProofProcess, terminateLiveProofProcess } = require('./live-proof-process.cjs');
+const { mkdtemp, rm } = require('node:fs/promises');
+const { tmpdir } = require('node:os');
 const path = require('node:path');
-const { pipePrefixedOutput } = require('./prefixed-process-output.cjs');
+const {
+  prepareLiveProofDbtAnalyzerProfile,
+  resolveLiveProofDbtExecutable,
+} = require('./run-selected-closure-live-proof.cjs');
 const { pathToFileURL } = require('node:url');
 
 const { defaultPgUrl } = require('./run-local-postgres.cjs');
+const { startCompiledLiveProofWeb } = require('./live-proof-web-runtime.cjs');
 const { buildLiveCypressInvocation } = require('./live-cypress-invocation.cjs');
 const { seedInitialTenantGrant, createGovernedProject } = require('./live-governed-project.cjs');
 const {
@@ -20,6 +24,7 @@ const {
 } = require('./disposable-postgres-database.cjs');
 const {
   buildLocalDbtArtifactEnv,
+  waitForUrlOrProcessExit,
   resolvePostgresCredentialBindings,
   seedLocalPostgresProofData,
 } = require('./run-dev-stack.cjs');
@@ -29,13 +34,38 @@ const {
   startLocalProtectedRuntimeAuth,
 } = require('./run-dev-stack.auth.cjs');
 
+function spawnProcess(name, args, environment) {
+  const windows = process.platform === 'win32';
+  return spawnLiveProofProcess(name, windows ? 'pnpm.cmd' : 'pnpm', args, {
+    stdio: ['ignore', 'inherit', 'inherit'],
+    env: { ...process.env, ...environment },
+    shell: windows,
+  });
+}
+
+async function prepareSourceWorkspace(root, databaseUrl, schema, env) {
+  const profile = {
+    DATABASE_URL: databaseUrl,
+    DVT_PG_SCHEMA: schema,
+    DVT_DBT_ANALYZER_PROFILES_DIR: path.join(root, 'profiles'),
+  };
+  await prepareLiveProofDbtAnalyzerProfile(profile);
+  return {
+    ...profile,
+    DVT_DBT_ANALYZER_BIN: resolveLiveProofDbtExecutable(env),
+    ...buildLocalDbtArtifactEnv({
+      DVT_DBT_BUNDLE_FILE_ROOT: path.join(root, 'bundles'),
+      DVT_WORKSPACE_FILES_ROOT: path.join(root, 'workspace-files'),
+    }),
+  };
+}
+
 class CanvasSourceImportLiveProofRunner {
   constructor(
     env = process.env,
     specFiles = ['canvas-source-identity-live.cy.ts', 'canvas-source-import-live-clean.cy.ts']
   ) {
     this.env = env;
-    this.pnpmCommand = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm';
     this.apiPort = 3300;
     this.webPort = 4174;
     this.readyTimeoutMs = 240_000;
@@ -75,65 +105,14 @@ class CanvasSourceImportLiveProofRunner {
     return ['--filter', 'dvt-api', 'exec', 'tsx', 'watch', 'src/server.ts'];
   }
 
-  spawnProcess(name, args, envOverrides = {}) {
-    const child = spawn(this.pnpmCommand, args, {
-      stdio: ['ignore', 'pipe', 'pipe'],
-      env: { ...this.env, ...envOverrides },
-      shell: process.platform === 'win32',
-      windowsHide: true,
-    });
-
-    return {
-      name,
-      child,
-      stdoutReader: pipePrefixedOutput(child.stdout, `[${name}]`),
-      stderrReader: pipePrefixedOutput(child.stderr, `[${name}]`),
-    };
-  }
-
-  request(url) {
-    const transport = url.startsWith('https:') ? https : http;
-
-    return new Promise((resolve, reject) => {
-      const req = transport.get(
-        url,
-        {
-          timeout: 5_000,
-          headers: { Accept: 'application/json,text/html,*/*' },
-        },
-        (response) => {
-          response.resume();
-          resolve(response);
-        }
-      );
-
-      req.on('timeout', () => req.destroy(new Error(`Timeout while requesting ${url}`)));
-      req.on('error', reject);
-    });
-  }
-
-  async waitForUrl(url, validator, label) {
-    const startedAt = Date.now();
-    let lastError = null;
-
-    while (Date.now() - startedAt < this.readyTimeoutMs) {
-      try {
-        const response = await this.request(url);
-        if (validator(response)) {
-          return;
-        }
-        lastError = new Error(`${label} responded with ${response.statusCode}`);
-      } catch (error) {
-        lastError = error;
-      }
-
-      await new Promise((resolve) => setTimeout(resolve, this.pollIntervalMs));
-    }
-
-    throw new Error(
-      `${label} did not become ready within ${this.readyTimeoutMs}ms. Last error: ${
-        lastError?.message ?? 'unknown'
-      }`
+  waitForUrl(handle, url, validator, label) {
+    return waitForUrlOrProcessExit(
+      url,
+      validator,
+      this.readyTimeoutMs,
+      this.pollIntervalMs,
+      label,
+      handle
     );
   }
 
@@ -205,31 +184,6 @@ class CanvasSourceImportLiveProofRunner {
     }
   }
 
-  async terminateProcess(processHandle) {
-    if (processHandle.child.killed || processHandle.child.exitCode !== null) {
-      return;
-    }
-
-    if (process.platform === 'win32') {
-      await new Promise((resolve) => {
-        const killer = spawn('taskkill', ['/pid', String(processHandle.child.pid), '/t', '/f'], {
-          stdio: 'ignore',
-          windowsHide: true,
-        });
-        killer.on('exit', () => resolve());
-        killer.on('error', () => resolve());
-      });
-      return;
-    }
-
-    processHandle.child.kill('SIGTERM');
-  }
-
-  async closeReaders(processHandle) {
-    processHandle.stdoutReader.close();
-    processHandle.stderrReader.close();
-  }
-
   buildCypressInvocation(args, platform = process.platform) {
     const host = platform === 'win32' ? '127.0.0.1' : 'host.docker.internal';
     return buildLiveCypressInvocation({
@@ -260,20 +214,32 @@ class CanvasSourceImportLiveProofRunner {
 
   async runCypress(args) {
     const invocation = this.buildCypressInvocation(args);
-    const child = spawn(invocation.command, invocation.args, invocation.options);
-
-    const [exitCode] = await once(child, 'exit');
-
+    const cypress = spawnLiveProofProcess(
+      'source-import-browser',
+      invocation.command,
+      invocation.args,
+      invocation.options
+    );
+    this.processHandles.push(cypress);
+    const { code: exitCode } = await cypress.completion;
     if (typeof exitCode !== 'number' || exitCode !== 0) {
       throw new Error(`Cypress live source-import proof failed with exit code ${exitCode}`);
     }
   }
 
   async shutdown(processContext) {
-    await Promise.all(this.processHandles.map((handle) => this.terminateProcess(handle)));
-    await Promise.all(this.processHandles.map((handle) => this.closeReaders(handle)));
-    await processContext.localProtectedRuntimeAuth?.close();
-    await processContext.temporalEnv?.teardown();
+    const results = await Promise.allSettled(
+      this.processHandles.map((handle) => terminateLiveProofProcess(handle))
+    );
+    const cleanup = await Promise.allSettled([
+      processContext.localProtectedRuntimeAuth?.close(),
+      processContext.temporalEnv?.teardown(),
+      processContext.disposeWorkspace?.(),
+    ]);
+    const failures = [...results, ...cleanup]
+      .filter((result) => result.status === 'rejected')
+      .map((result) => result.reason);
+    if (failures.length) throw new AggregateError(failures, 'Source proof cleanup failed');
   }
 
   async run() {
@@ -287,15 +253,15 @@ class CanvasSourceImportLiveProofRunner {
     const liveProofSchema = this.allocateLiveProofSchema();
     const sourceImportRunId = this.allocateSourceImportRunId();
     const baseWorkspaceScope = resolveDevWorkspaceScope(this.env);
-    const workspaceFilesRoot = path.resolve(
-      __dirname,
-      `../.dvt/live-proofs/source-import/${liveProofSchema}/workspace-files`
-    );
     const removeInterruptCleanup = installDisposablePostgresInterruptCleanup(lease, () =>
       this.shutdown(processContext)
     );
 
     try {
+      const root = await mkdtemp(path.join(tmpdir(), 'dvt-live-source-'));
+      processContext.disposeWorkspace = () =>
+        rm(root, { recursive: true, force: true, maxRetries: 3 });
+      const workspace = await prepareSourceWorkspace(root, databaseUrl, liveProofSchema, this.env);
       const { TestWorkflowEnvironment } = await this.loadTemporalTesting();
       await seedLocalPostgresProofData(databaseUrl);
 
@@ -306,12 +272,12 @@ class CanvasSourceImportLiveProofRunner {
         assertedProjectIds: [],
       });
 
-      const apiHandle = this.spawnProcess('api-source-import-proof', this.buildApiProcessArgs(), {
+      const apiHandle = spawnProcess('api-source-import-proof', this.buildApiProcessArgs(), {
+        ...this.env,
+        ...workspace,
         HOST: this.apiBindHost,
         PORT: String(this.apiPort),
-        DATABASE_URL: databaseUrl,
         DVT_POSTGRES_CREDENTIAL_BINDINGS: resolvePostgresCredentialBindings(databaseUrl, this.env),
-        DVT_PG_SCHEMA: liveProofSchema,
         DVT_READYZ_ENABLED: 'true',
         DVT_VERSION_ENABLED: 'true',
         DVT_DB_READY_ENABLED: 'true',
@@ -319,34 +285,18 @@ class CanvasSourceImportLiveProofRunner {
         TEMPORAL_ADDRESS: processContext.temporalEnv.connection.options.address,
         TEMPORAL_NAMESPACE: processContext.temporalEnv.namespace,
         TEMPORAL_TASK_QUEUE: 'dvt-temporal',
-        ...buildLocalDbtArtifactEnv({
-          ...this.env,
-          DVT_WORKSPACE_FILES_ROOT: workspaceFilesRoot,
-        }),
         ...processContext.localProtectedRuntimeAuth.oidcEnv,
       });
       this.processHandles.push(apiHandle);
 
-      await this.waitForUrl(
-        `http://127.0.0.1:${this.apiPort}/healthz`,
-        (response) => response.statusCode === 200,
-        'API healthz'
-      );
-      await this.waitForUrl(
-        `http://127.0.0.1:${this.apiPort}/db/ready`,
-        (response) => response.statusCode === 200,
-        'API db/ready'
-      );
-      await this.waitForUrl(
-        `http://127.0.0.1:${this.apiPort}/readyz`,
-        (response) => response.statusCode === 200,
-        'API readyz'
-      );
-      await this.waitForUrl(
-        `http://127.0.0.1:${this.apiPort}/version`,
-        (response) => response.statusCode === 200,
-        'API version'
-      );
+      for (const endpoint of ['healthz', 'db/ready', 'readyz', 'version']) {
+        await this.waitForUrl(
+          apiHandle,
+          `http://127.0.0.1:${this.apiPort}/${endpoint}`,
+          (response) => response.statusCode === 200,
+          `API ${endpoint}`
+        );
+      }
 
       await seedInitialTenantGrant({
         databaseUrl,
@@ -374,43 +324,33 @@ class CanvasSourceImportLiveProofRunner {
       });
       const workspaceScopes = [sourceImportWorkspaceScope, secondaryWorkspaceScope];
 
-      const webHandle = this.spawnProcess(
-        'web-source-import-proof',
-        [
-          '--filter',
-          '@dvt/web',
-          'exec',
-          'vite',
-          '--host',
-          this.webBindHost,
-          '--port',
-          String(this.webPort),
-          '--strictPort',
-        ],
+      await startCompiledLiveProofWeb(
         {
-          VITE_API_BASE_URL: `http://${
-            process.platform === 'win32' ? '127.0.0.1' : 'host.docker.internal'
-          }:${this.apiPort}`,
-          ...processContext.localProtectedRuntimeAuth.webEnv,
-          VITE_DEFAULT_TENANT_ID: sourceImportWorkspaceScope.tenantId,
-          VITE_DEFAULT_PROJECT_ID: sourceImportWorkspaceScope.projectId,
-          VITE_DEFAULT_ENVIRONMENT_ID: sourceImportWorkspaceScope.environmentId,
-          VITE_TENANT_OPTIONS: this.formatWorkspaceOptions(workspaceScopes, 'tenantId'),
-          VITE_PROJECT_OPTIONS: this.formatWorkspaceOptions(workspaceScopes, 'projectId'),
-          VITE_ENVIRONMENT_OPTIONS: this.formatWorkspaceOptions(workspaceScopes, 'environmentId'),
-          VITE_GIT_BRANCH: 'main',
-          VITE_GIT_SHA: 'local',
-          VITE_GIT_REPO: 'dunay2/dvt',
-          VITE_GRAPH_ARTIFACT_PATH: 'pipelines/sales_pipeline.yaml',
-          VITE_PLATFORM_HEALTH_OPTIONAL_PROBES: '',
-        }
-      );
-      this.processHandles.push(webHandle);
-
-      await this.waitForUrl(
-        `http://127.0.0.1:${this.webPort}/`,
-        (response) => (response.statusCode ?? 500) < 500,
-        'Web dev server'
+          host: this.webBindHost,
+          port: this.webPort,
+          timeout: this.readyTimeoutMs,
+          interval: this.pollIntervalMs,
+          environment: {
+            ...this.env,
+            VITE_API_BASE_URL: `http://${
+              process.platform === 'win32' ? '127.0.0.1' : 'host.docker.internal'
+            }:${this.apiPort}`,
+            ...processContext.localProtectedRuntimeAuth.webEnv,
+            VITE_DEFAULT_TENANT_ID: sourceImportWorkspaceScope.tenantId,
+            VITE_DEFAULT_PROJECT_ID: sourceImportWorkspaceScope.projectId,
+            VITE_DEFAULT_ENVIRONMENT_ID: sourceImportWorkspaceScope.environmentId,
+            VITE_TENANT_OPTIONS: this.formatWorkspaceOptions(workspaceScopes, 'tenantId'),
+            VITE_PROJECT_OPTIONS: this.formatWorkspaceOptions(workspaceScopes, 'projectId'),
+            VITE_ENVIRONMENT_OPTIONS: this.formatWorkspaceOptions(workspaceScopes, 'environmentId'),
+            VITE_GIT_BRANCH: 'main',
+            VITE_GIT_SHA: 'local',
+            VITE_GIT_REPO: 'dunay2/dvt',
+            VITE_GRAPH_ARTIFACT_PATH: 'pipelines/sales_pipeline.yaml',
+            VITE_PLATFORM_HEALTH_OPTIONAL_PROBES: '',
+          },
+        },
+        this.processHandles,
+        { spawnProcess, waitForUrlOrProcessExit }
       );
 
       await this.runCypress({
