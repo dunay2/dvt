@@ -520,6 +520,9 @@ empty FILTER. Preserve the integer type through the conditional so the
 retains its checked bigint result.
 [Widening branches](https://github.com/dunay2/dvt/issues/4156#issuecomment-7911316844)
 uses the largest whole part plus the largest scale required by any result.
+[The cast boundary](https://github.com/dunay2/dvt/issues/4156#issuecomment-7911419231)
+keeps the built-in type name and modifier grammar in the source adapter.
+The numeric policy works on the resolved types, independent of the SQL AST.
 Integer widths come from the provider cast catalog. If the combination
 cannot fit within precision 38, or the provider cannot widen without loss,
 reject the expression. Keep every admitted fractional digit before and

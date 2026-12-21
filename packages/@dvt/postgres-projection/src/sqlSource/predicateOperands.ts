@@ -14,48 +14,20 @@ import {
   resolvePostgresScalarCast,
 } from '../postgresScalarCast.js';
 
+import { builtinTypeName } from './castTypeName.js';
 import {
   integerText,
   sourceBudget,
   sourceError,
-  sqlList,
   sqlObject,
   type SqlCompilationState,
   type SqlNameScope,
 } from './context.js';
 import { predicateLiteral } from './predicateExpressions.js';
-import { resolveSourceOrdinal, sourceFieldExpression, sqlIdentifier } from './references.js';
+import { resolveSourceOrdinal, sourceFieldExpression } from './references.js';
 import { readLiteral } from './scalarLiteral.js';
 
 export type PredicateContext = Readonly<{ state: SqlCompilationState; scope: SqlNameScope }>;
-
-function builtinTypeName(type: PostgresAstNode): string | undefined {
-  if (sqlList(type['arrayBounds']).length > 0) return;
-  if (type['setof'] === true || type['pct_type'] === true) return;
-  const names = sqlList(type['names']).map(sqlIdentifier);
-  const name = builtinIdentifier(names);
-  if (!name) return;
-  const modifiers = sqlList(type['typmods']);
-  if (!modifiers.length) return name;
-  return decimalTypeName(name, modifiers);
-}
-
-function builtinIdentifier(names: readonly string[]): string | undefined {
-  if (names.length === 1) return names[0];
-  if (names.length === 2 && names[0] === 'pg_catalog') return names[1];
-  return undefined;
-}
-
-function decimalTypeName(name: string, modifiers: readonly unknown[]): string | undefined {
-  if (name !== 'numeric' && name !== 'decimal') return;
-  if (modifiers.length > 2) return;
-  const values = modifiers.map((modifier) =>
-    integerText(sqlObject(sqlObject(modifier)['A_Const']))
-  );
-  if (values.every((value) => typeof value === 'string' && /^\d+$/.test(value)))
-    return `${name}(${values.join(',')})`;
-  return undefined;
-}
 
 function bigintLiteral(node: PostgresAstNode): bigint | undefined {
   if (node['A_Const'] == null) return;

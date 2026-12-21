@@ -11,6 +11,7 @@ import {
 import { create } from '@bufbuild/protobuf';
 
 import { pgString, type PostgresAstNode } from './postgresAst.js';
+import { decimalCastRisk } from './postgresDecimal.js';
 import { resolvePostgresFieldType, sourceFieldType } from './postgresInputType.js';
 import { materializePostgresOutput, postgresOutputType } from './postgresOutputType.js';
 
@@ -26,15 +27,6 @@ const typeAliases = new Map<string, CastKind>([
   ['int8', 'i64'],
   ['bigint', 'i64'],
 ]);
-const integerDigits = new Map([
-  ['i32', 10],
-  ['i64', 19],
-]);
-
-export function postgresIntegerDigits(type: Type): number | undefined {
-  return integerDigits.get(type.kind.case ?? '');
-}
-
 export function postgresCastTypeName(type: Type | undefined): string | undefined {
   const kind = type?.kind;
   switch (kind?.case) {
@@ -53,19 +45,21 @@ export function resolvePostgresScalarCast(
   source: string,
   target: string
 ): Readonly<{ type: Type; sqlType: string; mayRejectValue: boolean }> | null {
-  const sourceType = resolvePostgresFieldType(source, true);
-  if (sourceType.kind.case === 'decimal') return decimalCast(sourceType.kind.value, target);
-  const digits = postgresIntegerDigits(sourceType);
-  const decimal = digits == null ? null : widenIntegerToDecimal(target, digits);
-  return decimal ?? primitiveCast(source, target);
+  const type = resolvePostgresFieldType(target, true);
+  if (type.kind.case === 'decimal') {
+    const risk = decimalCastRisk(resolvePostgresFieldType(source, true), type);
+    return risk && { type, sqlType: postgresOutputType(type)!, ...risk };
+  }
+  return primitiveCast(
+    typeAliases.get(source.trim().toLowerCase()),
+    typeAliases.get(target.trim().toLowerCase())
+  );
 }
 
 function primitiveCast(
-  source: string,
-  target: string
+  from: CastKind | undefined,
+  to: CastKind | undefined
 ): ReturnType<typeof resolvePostgresScalarCast> {
-  const from = typeAliases.get(source.trim().toLowerCase());
-  const to = typeAliases.get(target.trim().toLowerCase());
   if (from == null || to == null) return null;
   if (from === to) return null;
   return {
@@ -73,32 +67,6 @@ function primitiveCast(
     sqlType: names[to],
     mayRejectValue: to !== 'string' && from !== 'i32',
   };
-}
-
-function widenIntegerToDecimal(
-  target: string,
-  digits: number
-): ReturnType<typeof resolvePostgresScalarCast> {
-  const type = resolvePostgresFieldType(target, true);
-  if (type.kind.case !== 'decimal') return null;
-  const { precision, scale } = type.kind.value;
-  if (precision - scale < digits) return null;
-  return { type, sqlType: postgresOutputType(type)!, mayRejectValue: false };
-}
-
-function decimalCast(
-  source: { precision: number; scale: number },
-  target: string
-): ReturnType<typeof resolvePostgresScalarCast> {
-  const type = resolvePostgresFieldType(target, true);
-  if (type.kind.case !== 'decimal') return null;
-  const { precision, scale } = type.kind.value;
-  if (source.precision === precision && source.scale === scale) return null;
-  const wholeDigits = precision - scale;
-  const sourceWholeDigits = source.precision - source.scale;
-  const mayRejectValue =
-    wholeDigits < sourceWholeDigits || (wholeDigits === sourceWholeDigits && scale < source.scale);
-  return { type, sqlType: postgresOutputType(type)!, mayRejectValue };
 }
 
 export function buildPostgresScalarCast(input: Expression, type: Type): Expression {

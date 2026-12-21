@@ -8,6 +8,32 @@ import { isAdmittedPostgresDecimal } from '@dvt/contracts';
 
 export { isAdmittedPostgresDecimal };
 
+const integerDigits = new Map([
+  ['i32', 10],
+  ['i64', 19],
+]);
+
+export function postgresIntegerDigits(type: Type): number | undefined {
+  return integerDigits.get(type.kind.case ?? '');
+}
+
+/** Numeric casts preserve integer domains and flag any possible overflow on decimal narrowing. */
+export function decimalCastRisk(
+  source: Type,
+  target: Type
+): Readonly<{ mayRejectValue: boolean }> | null {
+  const result = exactDecimal(target);
+  if (!result) return null;
+  const whole = result.precision - result.scale;
+  const digits = postgresIntegerDigits(source);
+  if (digits != null) return whole >= digits ? { mayRejectValue: false } : null;
+  const prior = exactDecimal(source);
+  if (!prior) return null;
+  const before = prior.precision - prior.scale;
+  if (before === whole && prior.scale === result.scale) return null;
+  return { mayRejectValue: whole < before || (whole === before && result.scale < prior.scale) };
+}
+
 export function postgresDecimalType(precision: number, scale: number, nullable: boolean): Type {
   if (!isAdmittedPostgresDecimal(precision, scale))
     throw new Error('Unsupported PostgreSQL decimal shape.');

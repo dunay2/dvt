@@ -10,13 +10,13 @@ import { deriveExpressionSchema } from '@dvt/substrait-analysis';
 import type { PostgresAstNode } from '../postgresAst.js';
 import {
   exactDecimal,
+  postgresIntegerDigits,
   isAdmittedPostgresDecimal,
   postgresDecimalType,
 } from '../postgresDecimal.js';
 import { sourceFieldType } from '../postgresInputType.js';
 import {
   buildPostgresScalarCast,
-  postgresIntegerDigits,
   postgresCastTypeName,
   resolvePostgresScalarCast,
 } from '../postgresScalarCast.js';

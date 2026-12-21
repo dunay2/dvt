@@ -43,11 +43,13 @@ const literalRenderers = {
   precisionTimestampTz: pgTimestampTzLiteral,
 };
 
-function lowerNull(type: Type): PostgresAstNode {
+function isNullable(type: Type): boolean {
   const shape = type.kind.value;
-  const nullable =
-    shape && 'nullability' in shape && shape.nullability === Type_Nullability.NULLABLE;
-  if (!nullable || postgresOutputType(type) == null)
+  return shape != null && 'nullability' in shape && shape.nullability === Type_Nullability.NULLABLE;
+}
+
+function lowerNull(type: Type): PostgresAstNode {
+  if (!isNullable(type) || postgresOutputType(type) == null)
     return unsupported('NULL requires a nullable PostgreSQL type with the standard variation.');
   const value = { A_Const: { isnull: true } };
   if (type.kind.case === 'decimal') return materializePostgresOutput(value, type);
