@@ -157,6 +157,18 @@ another suite catalog, runner or command/query rail.
   worker. The shared frame sampler also has a controlled consumer. Validate
   the physical helper closure and the independent keyboard and graph
   consumer lists when admitting a new proof.
+- The [Airflow exercise](graph/dbt-project-import-and-source-authority-component.md#orchestrate-an-admitted-run-with-apache-airflow)
+  uses the available Temporal worker and native Chrome. Run
+  `node scripts/run-selected-closure-live-proof.cjs --spec apps/web/cypress/e2e/dbt/dbt-airflow-live.cy.ts`
+  with `DVT_SELECTED_CLOSURE_CYPRESS_RUNTIME=native` and a Linux Docker
+  engine. Only that selected spec can request the fixed Airflow proof.
+  The launcher owns the disposable identity and the API address.
+  The Docker client uses a pinned official image with a read-only root
+  filesystem, a read-only DAG file and memory-backed state. Pass the
+  temporary proof credentials over standard input. Never forward a user
+  profile or Docker socket. Reject an unknown origin, invalid lease or
+  unexpected result before reporting acceptance. Keep the public receipt
+  decoder independent of the process that handles the disposable token.
 - The ephemeral API started by the selected-closure proof has an empty
   local dbt package approval list unless the selected specs include the
   exact package exercise. That exercise pins the reviewed name, version and

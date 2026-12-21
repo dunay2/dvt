@@ -753,6 +753,14 @@ in the result. There is no new event feed or diagnostic database.
 
 ### Historical project revision
 
+The [model link in Runs](https://github.com/dunay2/dvt/issues/4314#issuecomment-7901847544)
+uses the selected IDs, step types and file binding in the retained plan.
+A normal model run records `DBT_MODEL`. A named build changes its selected
+model closure to `DBT_BUILD`. Accept the latter only for a matching build
+with its target present. Preserve the plan order, including on failure.
+Metadata operations, unselected steps and a foreign scope cannot provide a
+model link. Opening a model never submits the plan again.
+
 The [file revision exercise](https://github.com/dunay2/dvt/issues/4314#issuecomment-7900825005)
 uses GetRunSnapshot, GetRunStatus and GetPlanRecord. Run history used to
 project only the canonical plan digest and Git evidence. Model navigation
@@ -791,6 +799,37 @@ status, materialization and summary schemas as the other adapters. A negative
 row count, an invalid diagnostic pointer or a partial control pair cannot
 hide a valid revision. Previous Git-only records may omit either artifact.
 A record that mixes two authorities never contributes an authoring identity.
+
+### Orchestrate an admitted Run with Apache Airflow
+
+[Lesson 13](https://github.com/dunay2/dvt/issues/4314#issuecomment-7901499852)
+separates the provider's DAG run, its task attempts and Raven's Run.
+Today Flow can submit the plan directly. The optional native exercise
+hands the same admitted plan reference and selection to an isolated DAG.
+The provider calls StartRun and reads GetRunStatus. It has no database
+credentials or access to the project directory.
+
+```mermaid
+flowchart LR
+  Flow --> PreviewPlan
+  PreviewPlan --> Direct[Existing Flow submission]
+  PreviewPlan --> Task[Airflow task with a fixed request]
+  Task -->|First 202 discarded| Retry[Retry same task]
+  Retry -->|Same principal, body and key| StartRun
+  StartRun --> R[Single Run]
+  R --> Read[Status and file evidence]
+  Read --> UI[Reopen from Runs]
+  Read --> DAG[Airflow terminal state]
+```
+
+A fresh logical submission gets a fresh idempotency key before any attempt.
+Keep the key and request unchanged across retries. A transport retry that
+recovers a receipt must return the original Run. A terminal dbt failure
+must fail the DAG without retrying publication. Compare the approved file
+and plan digests with the Run, then inspect its receipt and physical table
+in Raven. The exercise runs the real DAG locally with
+[dag.test](https://airflow.apache.org/docs/apache-airflow/stable/core-concepts/debug.html).
+It does not deploy a scheduler or configure an operator account.
 
 ### Historical test rows
 

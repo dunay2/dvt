@@ -63,6 +63,49 @@ describe('run model selection', () => {
       ).modelSelection?.modelIds
     ).toEqual(selectedUniqueIds);
   });
+  it('retains the build closure in plan order and excludes unselected or unrelated steps', () => {
+    const build = { command: 'build', resourceId: model };
+    const planPreviewProvenance = { ...provenance, operation: build };
+    const snapshot: ExecutionPlan = {
+      ...plan,
+      observability: { extra: { planPreviewProvenance } },
+      steps: [
+        { stepId: 'model.demo.sales', kind: 'DBT_BUILD', dependsOn: [] },
+        { stepId: 'model.demo.other', kind: 'DBT_BUILD', dependsOn: [] },
+        { stepId: model, kind: 'DBT_BUILD', dependsOn: ['model.demo.sales'] },
+      ],
+    };
+    const source = projectRunPlanSource(snapshot, scope);
+    expect(source.modelSelection?.modelIds).toEqual(['model.demo.sales', model]);
+    expect(source.modelSelection?.binding.authority).toEqual({
+      kind: 'dbt-project-files',
+      projectRoot: 'analytics',
+    });
+    expect(
+      projectRunPlanSource(snapshot, { ...scope, projectId: 'other' }).modelSelection
+    ).toBeUndefined();
+    const missing = { ...snapshot, steps: snapshot.steps.slice(0, 1) };
+    expect(projectRunPlanSource(missing, scope).modelSelection).toBeUndefined();
+  });
+
+  it.each([
+    ['build', 'DBT_MODEL'],
+    ['build', 'DBT_TEST'],
+    ['docs generate', 'DBT_DOCS'],
+    ['source freshness', 'DBT_SOURCE_FRESHNESS'],
+    ['docs generate', 'DBT_BUILD'],
+    ['docs generate', 'DBT_MODEL'],
+    [undefined, 'DBT_BUILD'],
+  ] as const)('does not navigate a %s declaration as a %s model', (command, kind) => {
+    const operation = command ? { command, resourceId: model } : undefined;
+    const planPreviewProvenance = { ...provenance, operation };
+    const snapshot: ExecutionPlan = {
+      ...plan,
+      observability: { extra: { planPreviewProvenance } },
+      steps: [{ stepId: model, kind, dependsOn: [] }],
+    };
+    expect(projectRunPlanSource(snapshot, scope).modelSelection).toBeUndefined();
+  });
   it('rejects scope changes, unavailable history and malformed protected workloads', () => {
     expect(
       projectRunPlanSource(plan, { ...scope, tenantId: 'other' }).modelSelection
