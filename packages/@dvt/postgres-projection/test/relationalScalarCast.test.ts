@@ -33,6 +33,32 @@ const inputs = [
 
 describe('canonical CAST PostgreSQL projection', () => {
   it.each([
+    ['integer', 'numeric(12,2)', false],
+    ['int8', 'numeric(21,2)', false],
+    ['numeric(12,2)', 'numeric(14,3)', false],
+    ['numeric(12,2)', 'numeric(11,2)', true],
+    ['numeric(12,2)', 'numeric(11,1)', true],
+  ] as const)(
+    'checks the declared digit capacity from %s to %s',
+    (source, target, mayRejectValue) => {
+      expect(resolvePostgresScalarCast(source, target)).toMatchObject({
+        sqlType: target,
+        mayRejectValue,
+      });
+    }
+  );
+
+  it.each([
+    ['integer', 'numeric(11,2)'],
+    ['bigint', 'numeric(20,2)'],
+    ['numeric(10,2)', 'numeric(10,2)'],
+    ['integer', 'numeric'],
+    ['numeric(12,2)', 'bigint'],
+  ])('refuses unsupported or identical %s to %s', (source, target) => {
+    expect(resolvePostgresScalarCast(source, target)).toBeNull();
+  });
+
+  it.each([
     { source: 'integer', target: 'text', side: 0, mayRejectValue: false },
     { source: 'text', target: 'integer', side: 1, mayRejectValue: true },
   ])('projects $source to $target with exact lineage and failure behaviour', async (scenario) => {

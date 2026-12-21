@@ -177,6 +177,10 @@ another suite catalog, runner or command/query rail.
   [The lateral companion](https://github.com/dunay2/dvt/issues/4157#issuecomment-7910285832)
   also checks the best sale per customer. A customer with no sales survives
   only the LEFT variant, with a NULL sales key and amount.
+  [The integer CASE companion](https://github.com/dunay2/dvt/issues/4156#issuecomment-7910969064)
+  compares a conditional count of sales, a missing ELSE, explicit zero and NULL
+  branches, and a bigint amount in the same model. Match the names, types
+  and rows before preparation and after reopening.
 - The typed PostgreSQL JOIN proof creates two source tables only in the
   selected closure's disposable database. Use native Chrome with
   `node scripts/run-selected-closure-live-proof.cjs --spec apps/web/cypress/e2e/canvas/canvas-postgres-typed-join-live.cy.ts`.

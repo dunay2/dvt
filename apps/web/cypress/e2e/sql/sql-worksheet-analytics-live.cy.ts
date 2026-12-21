@@ -22,6 +22,22 @@ describe('PostgreSQL analytical worksheet to saved Flow models', () => {
       });
     });
   }
+  it('retains the integer conditional sum, nulls and the wider amount after reopening', () => {
+    const sql = `SELECT s.customer_id,
+ SUM(CASE WHEN s.net_cents>=10000 THEN 1 ELSE 0 END) AS n,
+ SUM(CASE WHEN s.net_cents>=10000000 THEN 1 END) AS missing,
+ SUM(CASE WHEN s.net_cents>=10000000 THEN 1 ELSE 0 END) AS zero,
+ SUM(CASE WHEN s.net_cents<10000000 THEN NULL ELSE 0 END) AS null_branch,
+ SUM(CASE WHEN s.net_cents>=10000 THEN s.net_cents ELSE 0 END) AS amount
+FROM demo_sales_stage.staged_sales_lines s GROUP BY s.customer_id ORDER BY s.customer_id`;
+    openWorksheetProject('Conditional sales').then((connectionId) => {
+      proveWorksheetExample({ id: 'conditional_sales', sql }, connectionId, (rows) => {
+        expect(rows.map((row) => row.values[1])).to.deep.equal(['4', '1', '3', '4', '3', '6']);
+        for (const row of rows) expect(row.values.slice(2, 5)).to.deep.equal([null, '0', null]);
+        expect(rows[0]!.values[5]).to.equal('55550');
+      });
+    });
+  });
   it('keeps the unsold customer only in the outer lateral selection', () => {
     openWorksheetProject('Lateral sales').then((connectionId) => {
       for (const outer of [false, true]) {

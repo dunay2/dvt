@@ -8,6 +8,34 @@ import { isAdmittedPostgresDecimal } from '@dvt/contracts';
 
 export { isAdmittedPostgresDecimal };
 
+const integerDigits = new Map([
+  ['i32', 10],
+  ['i64', 19],
+]);
+
+export function postgresIntegerDigits(type: Type): number | undefined {
+  return integerDigits.get(type.kind.case ?? '');
+}
+
+/** Numeric casts preserve integer domains and flag any possible overflow on decimal narrowing. */
+export function decimalCastRisk(
+  source: Type,
+  target: Type
+): Readonly<{ mayRejectValue: boolean }> | null {
+  const result = exactDecimal(target);
+  if (!result) return null;
+  const whole = result.precision - result.scale;
+  const digits = postgresIntegerDigits(source);
+  if (digits != null) return whole >= digits ? { mayRejectValue: false } : null;
+  const prior = exactDecimal(source);
+  if (!prior) return null;
+  const before = prior.precision - prior.scale;
+  if (before !== whole) return { mayRejectValue: whole < before };
+  if (prior.scale === result.scale) return null;
+  // Rounding can add a carry when the available whole digits stay fixed.
+  return { mayRejectValue: result.scale < prior.scale };
+}
+
 export function postgresDecimalType(precision: number, scale: number, nullable: boolean): Type {
   if (!isAdmittedPostgresDecimal(precision, scale))
     throw new Error('Unsupported PostgreSQL decimal shape.');
@@ -17,7 +45,7 @@ export function postgresDecimalType(precision: number, scale: number, nullable: 
   });
 }
 
-function exactDecimal(
+export function exactDecimal(
   type: Type | undefined
 ): Readonly<{ precision: number; scale: number }> | undefined {
   if (type?.kind.case !== 'decimal') return;
@@ -42,10 +70,4 @@ export function decimalArithmeticType(name: string, types: readonly Type[]): Typ
     : scale + Math.max(a.precision - a.scale, b.precision - b.scale) + 1;
   if (precision > 38 && scale > 6) return null;
   return postgresDecimalType(Math.min(precision, 38), scale, true);
-}
-
-export function isDecimalSumOperand(type: Type): boolean {
-  if (type.kind.case !== 'decimal') return false;
-  const { precision, scale, typeVariationReference } = type.kind.value;
-  return [precision > 0, precision <= 19, scale === 0, typeVariationReference === 0].every(Boolean);
 }
