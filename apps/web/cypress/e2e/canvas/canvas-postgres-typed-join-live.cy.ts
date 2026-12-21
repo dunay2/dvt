@@ -6,7 +6,11 @@ import {
   WorkspaceGraphDraftReadSuccessSchema,
   type DvtSubstraitSemanticDocumentV1,
 } from '@dvt/contracts';
-import { deriveSubstraitSchemas, isSchemaTypeNullable } from '@dvt/substrait-analysis';
+import {
+  deriveSubstraitSchemas,
+  isSchemaTypeNullable,
+  type SchemaField,
+} from '@dvt/substrait-analysis';
 
 import { decodeDvtSubstraitSemanticDocument } from '../../../src/app/views/canvas/canvasDvtSubstraitSemanticDocument';
 import { resetE2eApiStubs } from '../../support/e2eApiStub';
@@ -78,6 +82,18 @@ function authorJoin({ modelId }: PublicationWorkspace): void {
   cy.get('[data-slot="canvas-model-tab-close"]').click();
 }
 
+function checkSalesLineTypes(types: readonly SchemaField['type'][]): void {
+  expect(types.slice(1).map((t) => t.kind.case)).to.deep.equal([
+    'date',
+    'decimal',
+    'precisionTimestamp',
+    'precisionTimestampTz',
+  ]);
+  expect(types[2]!.kind.value).to.deep.include({ precision: 10, scale: 2 });
+  for (const temporal of types.slice(3))
+    expect(temporal.kind.value).to.deep.include({ precision: 6 });
+}
+
 function checkReads(document: DvtSubstraitSemanticDocumentV1, connectionId: string): void {
   const { index, schemas } = deriveSubstraitSchemas(decodeDvtSubstraitSemanticDocument(document));
   const reads = [...index.relations.values()].filter((r) => r.binding.sourceRef);
@@ -90,17 +106,7 @@ function checkReads(document: DvtSubstraitSemanticDocumentV1, connectionId: stri
     const types = schemas.get(read.binding.relationId)!.map((f) => f.type);
     expect(types[0]!.kind.case).to.equal('i32');
     expect(isSchemaTypeNullable(types[0]!)).to.equal(ordinal === 1);
-    if (ordinal === 1) {
-      expect(types.slice(1).map((t) => t.kind.case)).to.deep.equal([
-        'date',
-        'decimal',
-        'precisionTimestamp',
-        'precisionTimestampTz',
-      ]);
-      expect(types[2]!.kind.value).to.deep.include({ precision: 10, scale: 2 });
-      for (const temporal of types.slice(3))
-        expect(temporal.kind.value).to.deep.include({ precision: 6 });
-    }
+    if (ordinal === 1) checkSalesLineTypes(types);
   }
   const root = index.relations.get(index.rootId)!.relation.relType;
   expect(root.case).to.equal('join');
@@ -129,20 +135,31 @@ function savedModel({
   });
 }
 
+function cardPositions(
+  cards: JQuery<HTMLElement>
+): Record<string, ReturnType<typeof readWorkbenchCardPosition>> {
+  const placed = [...cards].map((card) => {
+    const id = card.dataset.relationId;
+    if (!id) throw new Error('Expected a persisted relation identity for every card.');
+    return [id, readWorkbenchCardPosition(card)] as const;
+  });
+  const positions = Object.fromEntries(placed);
+  expect(Object.keys(positions)).to.have.length(3);
+  return positions;
+}
+
 function reloadModel(workspace: PublicationWorkspace): void {
   const placed = readCard + ',' + joinCard;
   cy.get(placed)
     .should('have.length', 3)
     .then((cards) => {
-      const positions = [...cards].map(readWorkbenchCardPosition);
+      const positions = cardPositions(cards);
       savedModel(workspace).then((saved) => {
         cy.get('[data-slot="canvas-model-tab-close"]').click();
         cy.reload();
         openWorkbenchModel(workspace.modelId);
         cy.get(readCard).should('have.length', 2);
-        cy.get(placed).should((current) =>
-          expect([...current].map(readWorkbenchCardPosition)).to.deep.equal(positions)
-        );
+        cy.get(placed).should((current) => expect(cardPositions(current)).to.deep.equal(positions));
         cy.get(joinCard).click();
         cy.get('[data-slot="semantic-workbench-join-condition-row"]:visible')
           .should('have.length', 1)
