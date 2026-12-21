@@ -17,7 +17,7 @@ export function postgresDecimalType(precision: number, scale: number, nullable: 
   });
 }
 
-function exactDecimal(
+export function exactDecimal(
   type: Type | undefined
 ): Readonly<{ precision: number; scale: number }> | undefined {
   if (type?.kind.case !== 'decimal') return;
@@ -42,10 +42,4 @@ export function decimalArithmeticType(name: string, types: readonly Type[]): Typ
     : scale + Math.max(a.precision - a.scale, b.precision - b.scale) + 1;
   if (precision > 38 && scale > 6) return null;
   return postgresDecimalType(Math.min(precision, 38), scale, true);
-}
-
-export function isDecimalSumOperand(type: Type): boolean {
-  if (type.kind.case !== 'decimal') return false;
-  const { precision, scale, typeVariationReference } = type.kind.value;
-  return [precision > 0, precision <= 19, scale === 0, typeVariationReference === 0].every(Boolean);
 }

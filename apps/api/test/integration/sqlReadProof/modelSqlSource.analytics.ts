@@ -1,4 +1,4 @@
-/** PostgreSQL window proof includes peer groups, zero totals and both sides of a rounding tie. */
+/** PostgreSQL analytical oracle for exact conditional sums, windows, peers and rounding ties. */
 const groups = `WITH grouped AS (
   SELECT customer_id, day_key, SUM(net_cents) AS n FROM revenue GROUP BY customer_id, day_key
 )`;
@@ -7,6 +7,38 @@ const shares = `WITH shares AS (
 )`;
 
 export const modelSqlAnalyticsCases = [
+  {
+    sql: `SELECT sum(CASE WHEN net_cents IS NOT NULL THEN CAST(NULL AS integer) END) AS null_int,
+      sum(CASE WHEN net_cents IS NULL THEN CAST(NULL AS bigint) ELSE 1 END) AS mixed,
+      sum(CASE WHEN customer_id > 0 THEN CAST(NULL AS numeric(12,2)) END) AS null_money
+      FROM revenue`,
+    ordered: true,
+  },
+  {
+    sql: `SELECT customer_id,
+      sum(CASE WHEN net_cents >= 10000 THEN 1 ELSE 0 END) AS selected,
+      sum(CASE WHEN net_cents > 0 THEN 1 END) AS without_else,
+      sum(CASE WHEN net_cents > 0 THEN NULL ELSE customer_id END) AS explicit_null,
+      sum(CASE WHEN net_cents > 0 THEN customer_id ELSE NULL END) AS nullable_column
+      FROM revenue GROUP BY customer_id ORDER BY customer_id`,
+    ordered: true,
+  },
+  {
+    sql: `SELECT sum(CASE WHEN net_cents IS NULL THEN 0
+            WHEN net_cents > 0 THEN 2147483647 ELSE -2147483648 END) AS balance,
+      sum(CASE WHEN net_cents > 0 THEN customer_id ELSE 0 END)
+        FILTER (WHERE customer_id IS NULL) AS filtered,
+      sum(CASE WHEN net_cents <= 0 THEN NULL ELSE net_cents END) AS wider
+      FROM revenue`,
+    ordered: true,
+  },
+  {
+    sql: `SELECT sum(CASE WHEN amount IS NOT NULL THEN amount ELSE 0 END) AS with_zero,
+      sum(CASE WHEN total IS NOT NULL THEN amount ELSE total END) AS with_total,
+      sum(CASE WHEN total IS NULL THEN CAST(NULL AS numeric(12,3)) ELSE amount END) AS extra_scale
+      FROM prices`,
+    ordered: true,
+  },
   {
     sql: `SELECT customer_id, net_cents,
        ROUND(AVG(net_cents) OVER ultimas, 2) AS media_cent,

@@ -7,6 +7,7 @@ import { deriveExpressionSchema } from '@dvt/substrait-analysis';
 
 import type { PostgresAstNode } from '../postgresAst.js';
 import { isoDateEpochDay } from '../postgresDateLiteral.js';
+import { resolvePostgresFieldType } from '../postgresInputType.js';
 import {
   buildPostgresScalarCast,
   postgresCastTypeName,
@@ -67,10 +68,32 @@ function bigintLiteral(node: PostgresAstNode): bigint | undefined {
   return undefined;
 }
 
+export function isSqlNullConstant(node: PostgresAstNode): boolean {
+  if (node['A_Const'] == null) return false;
+  const constant = sqlObject(node['A_Const']);
+  if (constant['isnull'] !== true) return false;
+  const otherFact = Object.keys(constant).some((key) => key !== 'isnull' && key !== 'location');
+  if (otherFact || Object.keys(node).length !== 1)
+    return sourceError('unsupported_sql', 'A NULL literal cannot contain another value.', node);
+  return true;
+}
+
+const integerNames = new Set(['int4', 'integer', 'int8', 'bigint']);
+function exactNull(name: string, node: PostgresAstNode): Expression_Literal['literalType'] {
+  const type = resolvePostgresFieldType(name, true);
+  if (integerNames.has(name) || type.kind.case === 'decimal') return { case: 'null', value: type };
+  return sourceError(
+    'unsupported_sql',
+    'A numeric NULL requires a built-in integer or fixed precision decimal type.',
+    node
+  );
+}
+
 function typedConstant(
   name: string,
   arg: PostgresAstNode
 ): Expression_Literal['literalType'] | undefined {
+  if (isSqlNullConstant(arg)) return exactNull(name, arg);
   if (name === 'bigint' || name === 'int8') {
     const value = bigintLiteral(arg);
     if (value !== undefined) return { case: 'i64', value };

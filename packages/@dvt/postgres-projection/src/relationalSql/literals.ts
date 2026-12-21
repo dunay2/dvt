@@ -3,7 +3,10 @@ import type {
   Expression,
   Expression_Literal_Decimal,
 } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
-import type { Type } from '@buf/substrait_substrait.bufbuild_es/substrait/type_pb.js';
+import {
+  Type_Nullability,
+  type Type,
+} from '@buf/substrait_substrait.bufbuild_es/substrait/type_pb.js';
 import { decimalLiteralText } from '@dvt/substrait-analysis';
 
 import {
@@ -14,7 +17,7 @@ import {
 } from '../postgresAst.js';
 import { isoDateForEpochDay } from '../postgresDateLiteral.js';
 import { postgresDecimalType } from '../postgresDecimal.js';
-import { materializePostgresOutput } from '../postgresOutputType.js';
+import { materializePostgresOutput, postgresOutputType } from '../postgresOutputType.js';
 import {
   pgBooleanLiteral,
   pgI32Literal,
@@ -27,6 +30,7 @@ import { unsupported } from './scope.js';
 
 const nullNames = new Map([
   ['string', 'text'],
+  ['i32', 'integer'],
   ['i64', 'bigint'],
   ['fp64', 'float8'],
   ['bool', 'boolean'],
@@ -39,11 +43,15 @@ const literalRenderers = {
   precisionTimestampTz: pgTimestampTzLiteral,
 };
 
-function lowerNull(expression: Expression, declaredType: Type): PostgresAstNode {
+function lowerNull(type: Type): PostgresAstNode {
+  const shape = type.kind.value;
+  const nullable =
+    shape && 'nullability' in shape && shape.nullability === Type_Nullability.NULLABLE;
+  if (!nullable || postgresOutputType(type) == null)
+    return unsupported('NULL requires a nullable PostgreSQL type with the standard variation.');
   const value = { A_Const: { isnull: true } };
-  if (declaredType.kind.case === 'decimal') return materializePostgresOutput(value, declaredType);
-  const type = dvtSubstraitExpressionReader.nullType(expression);
-  const name = nullNames.get(type?.kind.case ?? '');
+  if (type.kind.case === 'decimal') return materializePostgresOutput(value, type);
+  const name = nullNames.get(type.kind.case ?? '');
   if (name == null) return unsupported('NULL type is outside the admitted PostgreSQL profile.');
   return {
     TypeCast: {
@@ -87,7 +95,7 @@ export function lowerLiteral(expression: Expression): PostgresAstNode {
   const literal = rex.value.literalType;
   switch (literal.case) {
     case 'null':
-      return lowerNull(expression, literal.value);
+      return lowerNull(literal.value);
     case 'i32':
       return pgI32Literal(literal.value);
     case 'decimal':

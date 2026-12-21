@@ -58,6 +58,13 @@ matrix. The existing PostgreSQL expression lowering produces the SQL projection
 from the Cast, with errors on invalid values as declared in the plan.
 Explicit PostgreSQL bigint literals emitted as CAST expressions compile back
 to the canonical i64 literal when their integer values fit its signed range.
+[Typed numeric NULLs](https://github.com/dunay2/dvt/issues/4156#issuecomment-7911208860)
+also round-trip. Check the nullable declaration and supported type variation
+before emitting the physical cast. A saved integer or fixed-precision
+decimal NULL must reopen with the declared type, including precision and
+scale. Refuse unbounded numeric declarations, foreign type qualifiers and
+unsupported casts. Use the PostgreSQL projection profile independently of
+the formula editor's set of editable literal types.
 
 `CompileCanvasModelSql` reauthorizes and resolves the expected context, parses one
 SELECT with the existing PostgreSQL parser, and proposes a complete canonical
@@ -492,11 +499,31 @@ Grouped `HAVING` binds group keys and aggregate calls in the same scope as
 the SELECT. The predicate reads the canonical Aggregate outputs. Measures
 used only by the predicate remain internal to the plan. Typed integer
 operands can widen to an admitted decimal comparison without rounding.
-`SUM(CASE WHEN ... THEN ... [ELSE ...] END)` uses canonical `IfThen` with
-Boolean conditions and type-aligned bigint or scale-zero decimal branches.
-An absent ELSE yields NULL and an explicit integer zero remains a value.
-PostgreSQL `SUM(integer)` returns nullable `bigint`, through `sum:i32` with
-checked overflow. Bigint and admitted decimal sums return `numeric`.
+[A conditional sum](https://github.com/dunay2/dvt/issues/4156#issuecomment-7910969064)
+uses the same overload selection as a sum over a field. Resolve the common
+type of a searched CASE before constructing its canonical `IfThen`.
+Keep the first true condition, the source fields read by each predicate and
+the difference between a missing ELSE, an explicit NULL and a zero.
+
+```text
+WHEN predicates and result arms → bind the typed arms and infer NULL
+  integer arms                  → IfThen i32     → sum:i32 → nullable bigint
+  aligned bigint or decimal     → IfThen decimal → SUM     → nullable numeric
+  unsupported or only NULL      → reject before saving
+```
+
+[PostgreSQL CASE resolution](https://www.postgresql.org/docs/16/typeconv-union-case.html)
+ignores untyped NULLs when choosing a concrete numeric type. A group with
+no qualifying non-null values yields NULL, including a measure with an
+empty FILTER. Preserve the integer type through the conditional so the
+[aggregate](https://www.postgresql.org/docs/16/functions-aggregate.html)
+retains its checked bigint result.
+[Widening branches](https://github.com/dunay2/dvt/issues/4156#issuecomment-7911316844)
+uses the largest whole part plus the largest scale required by any result.
+Integer widths come from the provider cast catalog. If the combination
+cannot fit within precision 38, or the provider cannot widen without loss,
+reject the expression. Keep every admitted fractional digit before and
+after reprojecting the sum.
 A grouped or moving decimal sum retains its input scale at precision 38.
 Mixed int4 and decimal products and differences first widen the integer to
 `decimal(10,0)`. Bind the exact Substrait result shape before constructing

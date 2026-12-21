@@ -31,6 +31,10 @@ const integerDigits = new Map([
   ['i64', 19],
 ]);
 
+export function postgresIntegerDigits(type: Type): number | undefined {
+  return integerDigits.get(type.kind.case ?? '');
+}
+
 export function postgresCastTypeName(type: Type | undefined): string | undefined {
   const kind = type?.kind;
   switch (kind?.case) {
@@ -51,7 +55,7 @@ export function resolvePostgresScalarCast(
 ): Readonly<{ type: Type; sqlType: string; mayRejectValue: boolean }> | null {
   const sourceType = resolvePostgresFieldType(source, true);
   if (sourceType.kind.case === 'decimal') return decimalCast(sourceType.kind.value, target);
-  const digits = integerDigits.get(sourceType.kind.case ?? '');
+  const digits = postgresIntegerDigits(sourceType);
   const decimal = digits == null ? null : widenIntegerToDecimal(target, digits);
   return decimal ?? primitiveCast(source, target);
 }
