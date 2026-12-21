@@ -56,11 +56,7 @@ INSERT INTO raw.order_details (order_id, product) VALUES
 ANALYZE raw.order_details;
 `.trim();
 
-async function seedPcv1PostgresProofData(databaseUrl, { Client = require('pg').Client } = {}) {
-  const client = new Client({ connectionString: databaseUrl });
-  try {
-    await client.connect();
-    await client.query(`
+const pcv1Sql = `
 BEGIN;
 CREATE SCHEMA pcv1;
 CREATE TABLE pcv1.customers (
@@ -103,10 +99,53 @@ INSERT INTO pcv1.demo_sales_lines VALUES
 ANALYZE pcv1.customers;
 ANALYZE pcv1.orders;
 COMMIT;
-`);
+`;
+
+// The worksheet bank uses the lab's public names, with an unsold customer and a genuine NULL
+// region. Both the original and the model read this immutable view in the same disposable lease.
+const analyticalWorksheetSql = `
+BEGIN;
+CREATE SCHEMA demo_sales_stage;
+CREATE TABLE raw.demo_sales_customers(customer_id integer PRIMARY KEY, region_name text);
+INSERT INTO raw.demo_sales_customers VALUES
+ (1,'Europa'),(2,'Europa'),(3,'América'),(4,'Europa'),(5,'América'),(6,NULL),(7,'América');
+CREATE TABLE raw.demo_sales_products(product_id integer PRIMARY KEY, category_name text, subcategory_name text);
+INSERT INTO raw.demo_sales_products VALUES
+ (1,'Casa','Café'),(2,'Casa','Café'),(3,'Casa','Agua'),
+ (4,'Tienda','Papel'),(5,'Tienda','Papel'),(6,'Tienda','Tinta');
+CREATE VIEW demo_sales_stage.staged_sales_lines AS
+WITH sales AS (
+ SELECT n AS sales_line_id, (n - 1) / 3 AS order_index,
+        1 + (n - 1) % 3 AS order_line_number,
+        1 + (n - 1) % 4 AS quantity, (8.50 + ((7 * n) % 23) * 2)::numeric(10,2) AS unit_price,
+        (CASE WHEN n % 5 = 0 THEN 2.50 ELSE 0 END)::numeric(10,2) AS discount_amount
+ FROM generate_series(1,72) s(n)
+), lines AS (
+ SELECT sales_line_id, 1000 + order_index AS order_id, order_line_number,
+        date '2025-01-03' + 5 * order_index AS order_date,
+        1 + order_index % 6 AS customer_id, 1 + (sales_line_id - 1 + order_index) % 6 AS product_id,
+        quantity, unit_price, discount_amount, (quantity * unit_price)::numeric(14,2) AS gross_amount,
+        (quantity * unit_price - discount_amount)::numeric(14,2) AS net_amount
+ FROM sales
+)
+SELECT lines.*, sales_line_id::bigint AS sales_line_key, order_id::bigint AS order_key,
+       to_char(order_date, 'YYYY-MM-DD') AS day_key, customer_id::bigint AS customer_key,
+       product_id::bigint AS product_key, quantity::bigint AS units, (net_amount * 100)::bigint AS net_cents
+FROM lines;
+COMMIT;
+`;
+
+async function executeLiveFixture(databaseUrl, sql, { Client = require('pg').Client } = {}) {
+  const client = new Client({ connectionString: databaseUrl });
+  try {
+    await client.connect();
+    await client.query(sql);
   } finally {
     await client.end();
   }
 }
 
-module.exports.seedPcv1PostgresProofData = seedPcv1PostgresProofData;
+module.exports.seedPcv1PostgresProofData = (url, options) =>
+  executeLiveFixture(url, pcv1Sql, options);
+module.exports.seedAnalyticalWorksheet = (url, options) =>
+  executeLiveFixture(url, analyticalWorksheetSql, options);
