@@ -45,6 +45,21 @@ import {
 
 const MAX_LISTED_FILES = 500;
 
+async function readVisibleEntries(directory: string): Promise<{
+  entries: Dirent[];
+  project: Dirent | undefined;
+}> {
+  const children = await readdir(directory, { withFileTypes: true }).catch(() => []);
+  const entries = children.filter((entry) => !excludedWorkspaceNames.has(entry.name));
+  entries.sort(
+    (left, right) =>
+      Number(right.isDirectory()) - Number(left.isDirectory()) ||
+      left.name.localeCompare(right.name)
+  );
+  const project = entries.find((entry) => entry.name === 'dbt_project.yml' && entry.isFile());
+  return { entries, project };
+}
+
 export type LocalWorkspaceFileRepositoryOptions = Readonly<{
   root: string;
   maxListedFiles?: number;
@@ -181,19 +196,14 @@ export class LocalWorkspaceFileRepository
       return [];
     }
 
-    const entries = await readdir(absoluteDirectoryPath, { withFileTypes: true }).catch(() => []);
+    const { entries, project } = await readVisibleEntries(absoluteDirectoryPath);
     const result: WorkspaceFileEntry[] = [];
     // Reserve a slot while walking child directories, then charge the file in display order.
-    const project = entries.find((entry) => entry.name === 'dbt_project.yml' && entry.isFile());
     if (project) counter.value += 1;
 
-    for (const entry of entries.sort(
-      (left, right) =>
-        Number(right.isDirectory()) - Number(left.isDirectory()) ||
-        left.name.localeCompare(right.name)
-    )) {
+    for (const entry of entries) {
       if (entry === project) counter.value -= 1;
-      if (counter.value >= this.maxListedFiles || excludedWorkspaceNames.has(entry.name)) {
+      if (counter.value >= this.maxListedFiles) {
         continue;
       }
 
