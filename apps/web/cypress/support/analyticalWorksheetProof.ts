@@ -12,11 +12,13 @@ import {
   type WorkspaceSqlResult,
 } from '@dvt/contracts';
 
+import { worksheetControls } from './analyticalWorksheetControls';
 import type { WorksheetCase } from './analyticalWorksheetExamples';
 import { buildAuthorizationHeaders, readRequiredEnv } from './liveProtectedRequest';
 import { readLiveGraphDraft } from './liveProtectedRuntime';
 
 export type SavedCase = Readonly<{
+  id: string;
   proposal: ValidWorksheetCanvasModelProposal;
   original: WorkspaceSqlResult;
   revision: string;
@@ -39,7 +41,17 @@ export function readOriginal(
 ): Cypress.Chainable<WorkspaceSqlResult> {
   return cy.wait('@worksheetQuery', { timeout: 30000 }).then(({ response }) => {
     const result = completeResult(response?.body, example.sql, connectionId);
-    expect(result.rows.length, example.id + ' must be exercised').to.be.greaterThan(0);
+    const check = worksheetControls.find((item) => item.id === example.id);
+    if (check) {
+      expect(example.sql).to.equal(check.sql);
+      expect(result.columns.map((col) => col.name)).to.deep.equal(check.columns);
+      expect(
+        result.rows.map((row) => row.values),
+        example.id + ' reference rows'
+      ).to.deep.equal(check.expected);
+    }
+    if (check?.id !== 'Q11_demo')
+      expect(result.rows.length, example.id + ' must be exercised').to.be.greaterThan(0);
     return result;
   });
 }
@@ -70,6 +82,7 @@ function documentOf(
 }
 
 export function readPersisted(
+  id: string,
   proposal: ValidWorksheetCanvasModelProposal,
   original: WorkspaceSqlResult
 ): Cypress.Chainable<SavedCase> {
@@ -78,7 +91,7 @@ export function readPersisted(
     expect(revision).not.to.equal(proposal.expectedRevision);
     const saved = documentOf(draft, proposal.modelId);
     expect(saved).to.deep.equal(documentOf(proposal.draft, proposal.modelId));
-    return { proposal, original, revision, digest: saved.semanticPlan.sha256 };
+    return { id, proposal, original, revision, digest: saved.semanticPlan.sha256 };
   });
 }
 
@@ -112,5 +125,12 @@ export function checkFullProjection(saved: SavedCase, body: unknown): void {
       rows.columns.map(({ name, type }) => ({ name, type }));
     expect(fields(full)).to.deep.equal(fields(saved.original));
     expect(full.rows).to.deep.equal(saved.original.rows);
+    cy.writeFile(`${Cypress.config('downloadsFolder')}/analytical-worksheet/${saved.id}.json`, {
+      id: saved.id,
+      revision: saved.revision,
+      plan: saved.digest,
+      columns: fields(full),
+      rows: full.rows.map((row) => row.values),
+    });
   });
 }

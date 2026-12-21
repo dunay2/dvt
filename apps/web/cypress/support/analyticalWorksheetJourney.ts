@@ -115,7 +115,7 @@ export function proveWorksheetExample(
     readProposal(example, original).then((proposal) => {
       expect(proposal.connectionRef.connectionId).to.equal(connectionId);
       confirmAndOpen(proposal);
-      readPersisted(proposal, original).then(inspectSavedCase);
+      readPersisted(example.id, proposal, original).then(inspectSavedCase);
     });
   });
 }

@@ -132,14 +132,53 @@ SELECT lines.*, sales_line_id::bigint AS sales_line_key, order_id::bigint AS ord
        to_char(order_date, 'YYYY-MM-DD') AS day_key, customer_id::bigint AS customer_key,
        product_id::bigint AS product_key, quantity::bigint AS units, (net_amount * 100)::bigint AS net_cents
 FROM lines;
+
+-- Restore the six lab customers separately. Customer 7 and the NULL region stay in the bank.
+CREATE VIEW demo_sales_stage.demo_customers AS
+ SELECT customer_id, COALESCE(region_name,'América') AS region_name
+ FROM raw.demo_sales_customers WHERE customer_id <= 6;
+
+-- Equal sales and returns in América. Keep the two positive groups, including the NULL key.
+CREATE VIEW demo_sales_stage.zero_region AS
+ SELECT customer_id, order_key, units,
+        CASE customer_id WHEN 3 THEN 1 WHEN 5 THEN -1 ELSE net_cents END AS net_cents
+ FROM demo_sales_stage.staged_sales_lines;
+
+-- Raise Café from 38,150 to 54,300 cents, tying Agua just above Papel.
+CREATE VIEW demo_sales_stage.january_tie AS
+ SELECT product_id, day_key,
+        CASE WHEN sales_line_key = 1 THEN net_cents + 16150 ELSE net_cents END AS net_cents
+ FROM demo_sales_stage.staged_sales_lines WHERE day_key < '2025-02-01';
+
+-- Reverse the entire 554,100 cents against Casa so both categories stay nonzero.
+CREATE VIEW demo_sales_stage.zero_total AS
+ SELECT product_id,
+        CASE WHEN sales_line_key = 1 THEN net_cents - 554100 ELSE net_cents END AS net_cents
+ FROM demo_sales_stage.staged_sales_lines;
+
+CREATE VIEW demo_sales_stage.reversed_days AS
+ SELECT customer_id, order_key, order_line_number,
+        CASE order_key WHEN 1000 THEN '2025-02-02' WHEN 1006 THEN '2025-01-03' ELSE day_key END AS day_key
+ FROM demo_sales_stage.staged_sales_lines;
+
+CREATE VIEW demo_sales_stage.fifth_tie AS
+ SELECT customer_id, sales_line_key,
+        CASE WHEN sales_line_key = 38 THEN 7300 ELSE net_cents END AS net_cents
+ FROM demo_sales_stage.staged_sales_lines;
 COMMIT;
 `;
 
-async function executeLiveFixture(databaseUrl, sql, { Client = require('pg').Client } = {}) {
+async function executeLiveFixture(
+  databaseUrl,
+  sql,
+  { Client = require('pg').Client } = {},
+  verify
+) {
   const client = new Client({ connectionString: databaseUrl });
   try {
     await client.connect();
     await client.query(sql);
+    await verify?.(client);
   } finally {
     await client.end();
   }
@@ -147,5 +186,7 @@ async function executeLiveFixture(databaseUrl, sql, { Client = require('pg').Cli
 
 module.exports.seedPcv1PostgresProofData = (url, options) =>
   executeLiveFixture(url, pcv1Sql, options);
-module.exports.seedAnalyticalWorksheet = (url, options) =>
-  executeLiveFixture(url, analyticalWorksheetSql, options);
+module.exports.seedAnalyticalWorksheet = (url, options) => {
+  const { verifyAnalyticalWorksheet } = require('./verify-analytical-worksheet.cjs');
+  return executeLiveFixture(url, analyticalWorksheetSql, options, verifyAnalyticalWorksheet);
+};

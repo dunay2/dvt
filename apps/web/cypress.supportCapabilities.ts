@@ -315,6 +315,7 @@ export const SUPPORT_CAPABILITIES: Readonly<Record<string, BrowserCoverage>> = {
   'apps/web/cypress/support/typedPostgresJoin.ts': ['available'],
   'apps/web/cypress/support/liveModelSql.ts': ['available'],
   'apps/web/cypress/support/postgresPublicationInputs.ts': ['available'],
+  'apps/web/cypress/support/analyticalWorksheetControls.ts': ['available'],
   'apps/web/cypress/support/analyticalWorksheetExamples.ts': ['available'],
   'apps/web/cypress/support/analyticalWorksheetProof.ts': ['available'],
   'apps/web/cypress/support/analyticalWorksheetJourney.ts': ['available'],

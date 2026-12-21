@@ -7,12 +7,17 @@
  */
 import { CreateProjectResponseSchema, type WorkspaceGraphDraftScope } from '@dvt/contracts';
 
+import { API_ACKNOWLEDGEMENT_TIMEOUT_MS } from './apiAcknowledgement';
+
 export function createLiveProjectThroughUi(
   projectName: string
 ): Cypress.Chainable<WorkspaceGraphDraftScope> {
   cy.intercept('POST', '**/projects').as('createdLiveProject');
   cy.get('[data-slot="left-navigation-rail"] a[href="/projects"]').click();
-  cy.get('[data-slot="projects-new-project"]').click();
+  cy.get('[data-slot="projects-screen"]', { timeout: API_ACKNOWLEDGEMENT_TIMEOUT_MS }).should(
+    'be.visible'
+  );
+  cy.get('[data-slot="projects-new-project"]').should('be.enabled').click();
   cy.get('[data-slot="project-creation-dialog"]').within(() => {
     cy.get('input[name="projectName"]').type(projectName);
     cy.get('input[name="initialEnvironmentId"]').should('have.value', 'dev');

@@ -3,7 +3,10 @@ import { getNodesBounds, getViewportForBounds, type Node, type Viewport } from '
 
 export const CANVAS_FIT_VIEW_OPTIONS = { padding: 0.32, maxZoom: 0.82 } as const;
 
-type Frame = Pick<HTMLElement, 'clientWidth' | 'clientHeight'>;
+type LowerControl = Readonly<{ left: number; right: number; top: number }>;
+export type CanvasFrameBounds = Pick<HTMLElement, 'clientWidth' | 'clientHeight'> &
+  Readonly<{ controls?: readonly LowerControl[] }>;
+type Frame = CanvasFrameBounds;
 const port = 8;
 const actions = 44;
 
@@ -12,6 +15,12 @@ function cardSize(node: Node) {
     width: node.measured?.width ?? node.width ?? 0,
     height: node.measured?.height ?? node.height ?? 0,
   };
+}
+
+export function cardResized(previous: Node, node: Node): boolean {
+  const before = cardSize(previous);
+  const after = cardSize(node);
+  return before.height !== after.height || before.width !== after.width;
 }
 
 export function hasCardArea(node: Node): boolean {
@@ -36,9 +45,54 @@ export function isCardOnScreen(node: Node, viewport: Viewport, frame: Frame): bo
 export function revealCanvasCard(node: Node, camera: Viewport, frame: Frame): Viewport {
   if (!hasCardArea(node)) return camera;
   if (Math.min(frame.clientWidth, frame.clientHeight) <= 0) return camera;
-  if (!isCardOnScreen(node, camera, frame))
-    return centerCard(node, Math.max(camera.zoom, 0.55), frame);
-  return revealClippedCard(node, camera, frame);
+  const revealed = isCardOnScreen(node, camera, frame)
+    ? revealClippedCard(node, camera, frame)
+    : centerCard(node, Math.max(camera.zoom, 0.55), frame);
+  return clearControls(node, revealed, frame);
+}
+
+function overlapsControls(node: Node, viewport: Viewport, frame: Frame): boolean {
+  const { x, y, zoom } = viewport;
+  const { width, height } = cardSize(node);
+  const left = x + (node.position.x - port) * zoom;
+  const right = left + (width + 2 * port) * zoom;
+  const bottom = y + (node.position.y + height + actions) * zoom;
+  return (
+    frame.controls?.some(
+      (control) => bottom > control.top && left < control.right && right > control.left
+    ) ?? false
+  );
+}
+
+function besideControls(node: Node, camera: Viewport, frame: Frame): Viewport {
+  const center = frame.clientWidth / 2;
+  let start = 0;
+  let end = frame.clientWidth;
+  for (const control of frame.controls ?? []) {
+    if (control.left < center) start = Math.max(start, control.right);
+    else end = Math.min(end, control.left);
+  }
+  const next = revealClippedCard(
+    node,
+    { ...camera, x: camera.x - start },
+    { clientWidth: end - start, clientHeight: frame.clientHeight }
+  );
+  return { ...next, x: next.x + start };
+}
+
+/** The minimap and camera controls occupy the lower corners of this pane only. */
+function clearControls(node: Node, camera: Viewport, frame: Frame): Viewport {
+  const controls = frame.controls;
+  if (!controls?.length || !overlapsControls(node, camera, frame)) return camera;
+  const top = Math.min(...controls.map((control) => control.top));
+  const above = revealClippedCard(node, camera, {
+    clientHeight: top,
+    clientWidth: frame.clientWidth,
+  });
+  const beside = besideControls(node, camera, frame);
+  if (above.zoom !== beside.zoom) return above.zoom > beside.zoom ? above : beside;
+  const shift = (next: Viewport) => Math.hypot(next.x - camera.x, next.y - camera.y);
+  return shift(above) <= shift(beside) ? above : beside;
 }
 
 /** A dock can clip a port without hiding the selection. Only correct the affected axis. */
@@ -86,11 +140,9 @@ export function recheckCanvasReveal(
   frame: Frame
 ) {
   if (!sameCamera(previous.camera, current)) return current;
-  const before = cardSize(previous.node);
-  const after = cardSize(node);
-  if (before.height === after.height && before.width === after.width) return current;
+  if (!cardResized(previous.node, node)) return current;
   if (!outsideFrame(node, current, frame)) return current;
-  return revealClippedCard(node, current, frame);
+  return clearControls(node, revealClippedCard(node, current, frame), frame);
 }
 
 export function outsideFrame(node: Node, viewport: Viewport, element: Frame) {
@@ -100,7 +152,13 @@ export function outsideFrame(node: Node, viewport: Viewport, element: Frame) {
   const { width, height } = cardSize(node);
   const right = x + (width + port) * zoom;
   const bottom = y + (height + actions) * zoom;
-  return x < port * zoom || y < 0 || right > element.clientWidth || bottom > element.clientHeight;
+  return (
+    x < port * zoom ||
+    y < 0 ||
+    right > element.clientWidth ||
+    bottom > element.clientHeight ||
+    overlapsControls(node, viewport, element)
+  );
 }
 
 export type CameraFrame = Readonly<{

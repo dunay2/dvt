@@ -191,13 +191,36 @@ export function revisitWorkbenchCanvas(navigate: () => void = visitWorkbenchCanv
   });
 }
 
+function expectPointerAccess(card: HTMLElement): void {
+  const bounds = card.getBoundingClientRect();
+  const target = card.ownerDocument.elementFromPoint(
+    bounds.left + bounds.width / 2,
+    bounds.top + bounds.height / 2
+  );
+  expect(card.contains(target), 'card receives pointer at center').to.be.true;
+}
+
+function checkSampleButton($action: JQuery<HTMLElement>): void {
+  const action = $action[0]!;
+  const bounds = action.getBoundingClientRect();
+  const surface = action.closest('.react-flow')!.getBoundingClientRect();
+  expect(bounds.left, 'sample left').to.be.at.least(surface.left);
+  expect(bounds.right, 'sample right').to.be.at.most(surface.right);
+  expect(bounds.top, 'sample top').to.be.at.least(surface.top);
+  expect(bounds.bottom, 'sample bottom').to.be.at.most(surface.bottom);
+  expectPointerAccess(action);
+}
+
 /** Request the model sample through the existing card action, not editor navigation. */
 export function previewWorkbenchModel(nodeId = 'join-transform'): void {
   cy.get('[data-slot="canvas-workspace-tab"]').click();
   expectWorkbenchCardInFrame(nodeId);
-  hoverWorkbenchCard(`.react-flow__node[data-id="${nodeId}"] [data-slot="canvas-node-shell"]`);
+  const card = `.react-flow__node[data-id="${nodeId}"] [data-slot="canvas-node-shell"]`;
+  cy.get(card).should(($shell) => expectPointerAccess($shell[0]!));
+  hoverWorkbenchCard(card);
   cy.get(`.react-flow__node[data-id="${nodeId}"] [data-slot="canvas-node-execute"]`)
     .should('be.visible')
+    .should(checkSampleButton)
     .click({ scrollBehavior: false });
   cy.get(`[data-slot="bottom-operational-drawer-tab"][data-tab="data:${nodeId}"]`).should(
     'have.attr',
