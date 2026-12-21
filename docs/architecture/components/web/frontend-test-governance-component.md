@@ -144,6 +144,16 @@ another suite catalog, runner or command/query rail.
   longer consumes the browser lifecycle's deadline. The CI worker cap still
   trades parallelism for memory and process-exit stability; ordinary PRs remain
   on changed-suite routing. This is not a timeout increase or evidence waiver.
+- Each Cypress Flow and dbt exercise is owned by its real runtime. The
+  protected graph, source, save and file exercises need the available
+  worker. The shared frame sampler also has a controlled consumer. Validate
+  the physical helper closure and the independent keyboard and graph
+  consumer lists when admitting a new proof.
+- The ephemeral API started by the selected-closure proof has an empty
+  local dbt package approval list unless the selected specs include the
+  exact package exercise. That exercise pins the reviewed name, version and
+  digest independently of the files submitted by the browser. The proof
+  never inherits operator approvals or changes the application default.
 - Test support under `apps/web/src/testing/**` remains test-only and must not
   become a production adapter surface.
 - `vitest*.config.ts` files are adapters over the suite catalog. They do not own

@@ -32,7 +32,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-const focusCounts = { monaco: 17, shellSession: 23 } as const;
+const focusCounts = { monaco: 18, shellSession: 23 } as const;
 const primaryCommands = WEB_VITEST_PRIMARY_SUITE_NAMES.map(
   (suite) => WEB_VITEST_CHANGED_SUITE_COMMANDS[suite]
 );
@@ -233,6 +233,7 @@ describe('global Web styles evidence routing', () => {
     const filesToRun = residual.flatMap((entry) => entry.filePaths);
     expect(filesToRun).toHaveLength(focusCounts.monaco + focusCounts.shellSession);
     expect(filesToRun).toContain('src/app/components/shell/workbenchLayout.test.ts');
+    expect(filesToRun).toContain('src/app/views/code/workspaceFileCreationModel.test.ts');
     expect(plan.commands).toEqual(
       expect.arrayContaining([
         ...primaryCommands,

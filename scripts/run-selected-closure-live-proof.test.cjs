@@ -739,6 +739,30 @@ test('resolveLiveProofDbtExecutable discovers dbt or fails before stack startup'
   );
 });
 
+test('the isolated API limits local dbt approvals to the explicitly selected package exercise', () => {
+  const spec = 'apps/web/cypress/e2e/dbt/dbt-packages-live.cy.ts';
+  const other = 'apps/web/cypress/e2e/dbt/dbt-analysis-live.cy.ts';
+  const approvals = (selected) => {
+    const env = buildLiveProofApiEnv({
+      databaseUrl: defaultPgUrl,
+      liveProofSchema: 'dvt_live_selected_closure_packages',
+      temporalAddress: '127.0.0.1:7233',
+      temporalNamespace: 'default',
+      specPaths: resolveLiveProofSpecPaths(['--spec', selected]),
+      sourceEnv: { DVT_DBT_APPROVED_LOCAL_PACKAGES: '["unrelated approval"]' },
+    });
+    return JSON.parse(env.DVT_DBT_APPROVED_LOCAL_PACKAGES);
+  };
+  assert.deepEqual(approvals(other), []);
+  assert.deepEqual(approvals(spec.replace('dbt-packages', 'dbt-packages-other')), []);
+  const approved = approvals(spec);
+  assert.equal(approved.length, 1);
+  assert.equal(approved[0].name, 'raven_metrics');
+  assert.equal(approved[0].version, '1.0.0');
+  assert.match(approved[0].sha256, /^[a-f0-9]{64}$/u);
+  assert.deepEqual(approvals(other + ',' + spec), approved);
+});
+
 test('buildLiveProofApiEnv exposes workspace file roots for live warehouse catalog discovery', () => {
   const apiEnv = buildLiveProofApiEnv({
     databaseUrl: defaultPgUrl,

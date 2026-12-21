@@ -1,5 +1,5 @@
 /** Owned concern: centralize workspace graph draft HTTP endpoint, scope, and error-envelope semantics. */
-import { ApiError } from '../api/createApiClient';
+import { toApiError, type ApiError } from '../api/createApiClient';
 import { readGrantedWorkspaceHttpScope } from './workspaceHttpScope';
 
 export const WORKSPACE_GRAPH_DRAFT_ENDPOINT = '/workspace/graph/draft';
@@ -45,20 +45,10 @@ export async function parseJsonResponse(response: Response): Promise<unknown> {
   return await response.json().catch(() => null);
 }
 
-function buildApiErrorCategory(statusCode: number): 'client' | 'server' {
-  return statusCode >= 500 ? 'server' : 'client';
-}
-
 export function createRequestFailedApiError(
   endpoint: string,
   statusCode: number,
   responseBody: unknown
 ): ApiError {
-  return new ApiError({
-    message: `Request to ${endpoint} failed (${statusCode})`,
-    endpoint,
-    statusCode,
-    category: buildApiErrorCategory(statusCode),
-    responseBody,
-  });
+  return toApiError({ endpoint, statusCode, responseBody });
 }

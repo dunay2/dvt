@@ -56,28 +56,54 @@ function buildAuthoringSaveInput(
   };
 }
 
-async function expectPreservedSaveEnvelope(args: {
-  scope: WorkspaceScope;
-  requestRaw: NonNullable<Parameters<typeof createApiClientHarness>[0]>['requestRaw'];
-  expectedResponse:
-    | ReturnType<typeof buildDraftSaveConflictResponse>
-    | ReturnType<typeof buildDraftSaveDeniedResponse>;
-  inputOverrides: Partial<{
-    expectedRevision: string | null;
-    idempotencyKey: string;
-  }>;
-}): Promise<void> {
-  setWorkspaceScope(args.scope);
-  const { port } = createAuthoringPortHarness({
-    requestRaw: args.requestRaw,
+describe('workspaceGraphDraftAuthoring api port', () => {
+  it.each([
+    [401, 'unauthorized'],
+    [403, 'forbidden'],
+    [409, 'client'],
+    [500, 'server'],
+    [200, 'response'],
+    [204, 'response'],
+  ] as const)('classifies a broken save response for HTTP %s', async (status, category) => {
+    const scope = buildWorkspaceScope();
+    setWorkspaceScope(scope);
+    const { port } = createAuthoringPortHarness({
+      requestRaw: async () =>
+        new Response(status === 204 ? null : '{broken', {
+          status,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+    });
+    await expect(port.saveGraphDraft(buildAuthoringSaveInput(scope))).rejects.toMatchObject({
+      name: 'ApiError',
+      category,
+      statusCode: status,
+    });
   });
 
-  await expect(
-    port.saveGraphDraft(buildAuthoringSaveInput(args.scope, args.inputOverrides))
-  ).resolves.toEqual(args.expectedResponse);
-}
+  it.each([403, 409, 422])('never accepts a saved envelope carried by HTTP %s', async (status) => {
+    const scope = buildWorkspaceScope();
+    setWorkspaceScope(scope);
+    const { port } = createAuthoringPortHarness({
+      requestRaw: async () => jsonResponse(buildDraftSaveSavedResponse(scope), status),
+    });
+    await expect(port.saveGraphDraft(buildAuthoringSaveInput(scope))).rejects.toMatchObject({
+      statusCode: status,
+    });
+  });
 
-describe('workspaceGraphDraftAuthoring api port', () => {
+  it('does not acknowledge an invalid saved envelope', async () => {
+    const scope = buildWorkspaceScope();
+    setWorkspaceScope(scope);
+    const { port } = createAuthoringPortHarness({
+      requestRaw: async () => jsonResponse({ kind: 'saved', private: 'do not display' }),
+    });
+    await expect(port.saveGraphDraft(buildAuthoringSaveInput(scope))).rejects.toMatchObject({
+      category: 'response',
+      statusCode: 200,
+    });
+  });
+
   it('preserves canonical read envelopes for successful reads', async () => {
     const scope = buildWorkspaceScope();
     setWorkspaceScope(scope);
@@ -105,22 +131,29 @@ describe('workspaceGraphDraftAuthoring api port', () => {
     await expect(port.readGraphDraft()).resolves.toEqual(responseBody);
   });
 
-  it('rejects generic authentication envelopes outside the governed read contract', async () => {
-    const scope = buildWorkspaceScope();
-    setWorkspaceScope(scope);
-    const responseBody = {
-      error: { type: 'unauthorized', reason: 'authentication_failed' },
-    };
-    const { port } = createAuthoringPortHarness({
-      requestRaw: async () => jsonResponse(responseBody, 401),
-    });
-
-    await expect(port.readGraphDraft()).rejects.toMatchObject({
-      name: 'ApiError',
-      statusCode: 401,
-      responseBody,
-    });
-  });
+  it.each(['read', 'save'])(
+    'rejects generic authentication envelopes outside the governed %s contract',
+    async (operation) => {
+      const scope = buildWorkspaceScope();
+      setWorkspaceScope(scope);
+      const responseBody = {
+        error: { type: 'unauthorized', reason: 'authentication_failed' },
+      };
+      const { port } = createAuthoringPortHarness({
+        requestRaw: async () => jsonResponse(responseBody, 401),
+      });
+      const request =
+        operation === 'read'
+          ? port.readGraphDraft()
+          : port.saveGraphDraft(buildAuthoringSaveInput(scope));
+      await expect(request).rejects.toMatchObject({
+        name: 'ApiError',
+        statusCode: 401,
+        category: 'unauthorized',
+        responseBody,
+      });
+    }
+  );
 
   it('maps governed 404 not-found into an explicit authoring outcome', async () => {
     const scope = buildWorkspaceScope();
@@ -157,71 +190,22 @@ describe('workspaceGraphDraftAuthoring api port', () => {
     });
   });
 
-  it('preserves conflict save envelopes from the protected boundary', async () => {
-    const scope = buildWorkspaceScope();
-    const responseBody = buildDraftSaveConflictResponse(scope);
-    await expectPreservedSaveEnvelope({
-      scope,
-      requestRaw: async () => jsonResponse(responseBody, 409),
-      expectedResponse: responseBody,
-      inputOverrides: {
-        expectedRevision: 'rev-stale',
-        idempotencyKey: 'idem-authoring-2',
-      },
-    });
-  });
-
-  it('preserves denied write posture instead of collapsing it into a generic error', async () => {
-    const scope = buildWorkspaceScope();
-    const responseBody = buildDraftSaveDeniedResponse(scope);
-    await expectPreservedSaveEnvelope({
-      scope,
-      requestRaw: async () => jsonResponse(responseBody, 403),
-      expectedResponse: responseBody,
-      inputOverrides: {
-        idempotencyKey: 'idem-authoring-3',
-      },
-    });
-  });
-
-  it('rejects generic authentication envelopes outside the governed save contract', async () => {
-    const scope = buildWorkspaceScope();
-    setWorkspaceScope(scope);
-    const responseBody = {
-      error: { type: 'unauthorized', reason: 'authentication_failed' },
-    };
-    const { port } = createAuthoringPortHarness({
-      requestRaw: async () => jsonResponse(responseBody, 401),
-    });
-
-    await expect(port.saveGraphDraft(buildAuthoringSaveInput(scope))).rejects.toMatchObject({
-      name: 'ApiError',
-      statusCode: 401,
-      responseBody,
-    });
-  });
-
-  it('maps unsupported schema failures into an explicit port outcome', async () => {
-    const scope = buildWorkspaceScope();
-    setWorkspaceScope(scope);
-    const responseBody = buildDraftSaveUnsupportedSchemaResponse(scope);
-    const { port } = createAuthoringPortHarness({
-      requestRaw: async () => jsonResponse(responseBody, 422),
-    });
-    await expect(
-      port.saveGraphDraft(buildAuthoringSaveInput(scope, { idempotencyKey: 'idem-authoring-4' }))
-    ).resolves.toEqual(responseBody);
-  });
-
-  it('maps idempotency mismatches into an explicit port outcome', async () => {
-    const scope = buildWorkspaceScope();
-    setWorkspaceScope(scope);
-    const responseBody = buildDraftSaveIdempotencyMismatchResponse(scope);
-    const { port } = createAuthoringPortHarness({
-      requestRaw: async () => jsonResponse(responseBody, 409),
-    });
-    await expect(
-      port.saveGraphDraft(buildAuthoringSaveInput(scope, { idempotencyKey: 'idem-authoring-5' }))
-    ).resolves.toEqual(responseBody);
-  });
+  it.each([
+    ['conflict', 409, buildDraftSaveConflictResponse, 'rev-stale'],
+    ['denied', 403, buildDraftSaveDeniedResponse, 'rev-1'],
+    ['unsupported schema', 422, buildDraftSaveUnsupportedSchemaResponse, 'rev-1'],
+    ['idempotency mismatch', 409, buildDraftSaveIdempotencyMismatchResponse, 'rev-1'],
+  ] as const)(
+    'preserves a governed %s save response',
+    async (_, status, buildResponse, expectedRevision) => {
+      const scope = buildWorkspaceScope();
+      setWorkspaceScope(scope);
+      const responseBody = buildResponse(scope);
+      const { port } = createAuthoringPortHarness({
+        requestRaw: async () => jsonResponse(responseBody, status),
+      });
+      const input = buildAuthoringSaveInput(scope, { expectedRevision });
+      await expect(port.saveGraphDraft(input)).resolves.toEqual(responseBody);
+    }
+  );
 });

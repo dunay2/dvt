@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import { workspaceFailureReason } from '../../services/workspace/workspaceFailure';
+import { ApiError } from '../../services/api/createApiClient';
 import { resolveCanvasViewCopy } from './canvasCopyCatalog';
 import {
   presentDbtExecutionConnectionReadiness,
@@ -34,12 +36,42 @@ describe('dbt project file surface', () => {
   });
 
   it.each([
-    [new Error('Permission denied'), 'Permission denied'],
+    [es, 'unauthorized', 401, /sesión/i],
+    [en, 'unauthorized', 401, /sign in/i],
+    [es, 'forbidden', 403, /permis/i],
+    [en, 'forbidden', 403, /permission/i],
+    [es, 'response', 200, /respuesta/i],
+    [en, 'response', 200, /response/i],
+    [es, 'network', null, /conexión/i],
+    [en, 'network', null, /connection/i],
+  ] as const)('reports safe translated dbt failures %#', (copy, category, statusCode, expected) => {
+    const error = new ApiError({
+      category,
+      statusCode,
+      message: 'private text',
+      endpoint: '/private-token',
+    });
+    const state = resolveDbtProjectFileState(
+      { status: 'error', reason: workspaceFailureReason(error) },
+      true,
+      copy
+    );
+    expect(state.center?.message).toMatch(expected);
+    expect(state.center?.message).not.toContain('private');
+    expect(state.bootstrap.detail).toBe(state.center?.message);
+  });
+
+  it.each([
+    [new Error('Permission denied'), es.dbtFileErrorMessage],
     [new Error('  '), 'No se pudo cargar el grafo del proyecto dbt.'],
   ] as const)(
     'uses the same failure for bootstrap and the center panel with %s',
     (error, message) => {
-      const state = resolveDbtProjectFileState({ status: 'error', error }, true, es);
+      const state = resolveDbtProjectFileState(
+        { status: 'error', reason: workspaceFailureReason(error) },
+        true,
+        es
+      );
       expect(state.routeState).toBe('error_graph');
       expect(state.bootstrap).toEqual({ status: 'error', detail: message });
       expect(state.center).toMatchObject({ kind: 'error', message });

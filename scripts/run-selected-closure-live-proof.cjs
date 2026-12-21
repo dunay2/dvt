@@ -56,6 +56,13 @@ const WORKSPACE_RUNTIME_BUILD_SCRIPT = path.resolve(__dirname, 'build-workspace-
 const TEMPORAL_PACKAGE_ROOT = path.resolve(__dirname, '../packages/@dvt/adapter-temporal');
 const DEFAULT_SPEC_RELATIVE_PATH =
   'apps/web/cypress/e2e/canvas/canvas-dvt-terminal-transform-preview-live.cy.ts';
+// Only the isolated package exercise uses this reviewed local macro.
+const PACKAGE_PROOF_SPEC = '/repo/apps/web/cypress/e2e/dbt/dbt-packages-live.cy.ts';
+const REVIEWED_TEST_PACKAGE = {
+  name: 'raven_metrics',
+  version: '1.0.0',
+  sha256: '88ef2ff3ab87f17103effeea788a3218b3893a141a591deb3399fc1b038fb001',
+};
 const CYPRESS_IMAGE = 'cypress/included:15.21.2';
 const LOCAL_AUTH_HOST = '127.0.0.1';
 const API_BIND_HOST = '0.0.0.0';
@@ -452,6 +459,7 @@ function buildLiveProofApiEnv({
   temporalNamespace,
   oidcEnv = {},
   sourceEnv = process.env,
+  specPaths = [],
 }) {
   const profilesDirectory = resolveLiveProofDbtAnalyzerProfilesDirectory(
     liveProofSchema,
@@ -464,6 +472,9 @@ function buildLiveProofApiEnv({
     DVT_TEMPORAL_DBT_ENABLED: readNonEmptyEnv(sourceEnv.DVT_TEMPORAL_DBT_ENABLED) ?? 'true',
     DVT_TEMPORAL_DVT_POSTGRES_ENABLED:
       readNonEmptyEnv(sourceEnv.DVT_TEMPORAL_DVT_POSTGRES_ENABLED) ?? 'true',
+    DVT_DBT_APPROVED_LOCAL_PACKAGES: JSON.stringify(
+      specPaths.includes(PACKAGE_PROOF_SPEC) ? [REVIEWED_TEST_PACKAGE] : []
+    ),
     DVT_DBT_ANALYZER_BIN: dbtExecutable,
     DVT_DBT_BIN: dbtExecutable,
     DVT_DBT_EXECUTION_ADAPTER: 'postgres',
@@ -730,6 +741,7 @@ async function main() {
       temporalWorkerAdminPort: await allocateFreePort(LOCAL_AUTH_HOST),
       temporalAddress: temporalEnv.connection.options.address,
       temporalNamespace: temporalEnv.namespace,
+      specPaths,
       oidcEnv: localProtectedRuntimeAuth.oidcEnv,
     });
     if (!hasExternallyManagedAnalyzerProfile) {
