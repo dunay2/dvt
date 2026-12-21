@@ -7,7 +7,7 @@ import {
   pgString,
   resolvePostgresFieldType,
 } from '@dvt/postgres-projection';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import type { CanonicalNode } from '../../types/canonical';
 import { encodeDvtSubstraitSemanticDocument } from './canvasDvtSubstraitSemanticDocument';
@@ -15,6 +15,7 @@ import { applyDvtSubstraitSemanticDocument } from './canvasDvtTransformAuthoring
 import {
   readCanvasModelCompositionPublication,
   resolveCanvasModelCompositionInput,
+  type CanvasModelCompositionPublication,
 } from './canvasModelCompositionInput';
 import {
   EDGE,
@@ -71,6 +72,25 @@ function producer(): CanonicalNode {
 }
 
 describe('Canvas literal CTE publication', () => {
+  it('skips upstream metadata while the producer has no document and reads it after editing', () => {
+    const read = vi.fn(() => SOURCE.metadata);
+    const upstream = {
+      ...SOURCE,
+      get metadata() {
+        return read();
+      },
+    };
+    const publication = (model: CanonicalNode): CanvasModelCompositionPublication | null =>
+      readCanvasModelCompositionPublication(model, [upstream, model], [EDGE]);
+    expect(publication(TRANSFORM)).toBeNull();
+    expect(read).not.toHaveBeenCalled();
+    expect(publication(producer())?.fields.map(({ name }) => name)).toEqual([
+      'order_id',
+      'version',
+    ]);
+    expect(read).toHaveBeenCalled();
+  });
+
   it('offers the saved physical and local outputs to the next model on the physical connection', async () => {
     const node = producer();
     const nodes = [SOURCE, node, { ...TRANSFORM, id: 'consumer' }];

@@ -1,5 +1,6 @@
 /** @ownedConcern Prove interaction operability on the canonical 1000-node graph in the nightly controlled runtime. */
 import { stubStatefulCanvasDraftAuthoring } from '../../support/canvasDraftAuthoring';
+import { revealCanvasSourceCard } from '../../support/canvasNodeInteraction';
 import {
   openNodeProperties,
   stubRuntimeCapabilities,
@@ -11,6 +12,16 @@ describe('Canvas large-graph nightly', () => {
     stubRuntimeCapabilities();
   });
 
+  it('only lays out the compatibility list of a focused port', () => {
+    stubStatefulCanvasDraftAuthoring({});
+    visitReadyCanvas();
+    const port = '[data-slot="canvas-node-port-handle"][aria-describedby]';
+    const hint = '[data-slot="canvas-node-port-compatibility-hint"]';
+    cy.get(port).first().next(hint).should('have.css', 'display', 'none');
+    cy.get(port).first().focus().next(hint).should('be.visible');
+    cy.get(port).first().blur().next(hint).should('have.css', 'display', 'none');
+  });
+
   it(
     'keeps critical Canvas interactions operable on the canonical 1,000-node graph',
     { defaultCommandTimeout: 30_000 },
@@ -19,7 +30,16 @@ describe('Canvas large-graph nightly', () => {
 
       visitReadyCanvas();
 
-      cy.contains('Large Canvas regression fixture').should('be.visible');
+      cy.contains('[data-slot="canvas-workspace-tab"]', 'Large Canvas regression fixture').should(
+        'be.visible'
+      );
+      // Fitting this graph groups each shared source into its two consuming models.
+      cy.get('[data-slot="graph-node-grouped-sources"] [data-source-id="large-node-00-00"]').should(
+        'have.length',
+        2
+      );
+      revealCanvasSourceCard('large-node-00-00');
+      cy.get('.react-flow__node').should('have.length', 1000);
       cy.get('.react-flow__node[data-id="large-node-00-00"]')
         .should('exist')
         .click({ force: true });

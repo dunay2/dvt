@@ -13,6 +13,31 @@ import {
 } from './useCanvasViewportGraphModel.test.support';
 
 describe('useCanvasViewportGraphModel layout', () => {
+  it('reuses the semantic edge projection across geometry updates only', async () => {
+    const graph = buildViewportGraphModelArgs({
+      visibleNodeIds: ['orders'],
+      visibleEdges: [],
+      draftSemanticGraph: {
+        canonicalNodes: [buildCanonicalNode('orders', 'dvt:source', 'input')],
+        canonicalEdges: [],
+      },
+    });
+    const canonicalEdgeBySignature = new Map(graph.canonicalEdgeBySignature);
+    const reads = vi.spyOn(canonicalEdgeBySignature, 'values');
+    const args = { ...graph, canonicalEdgeBySignature };
+    const mounted = await renderViewportGraphModel(args);
+    try {
+      reads.mockClear();
+      await mounted.rerender({ ...args, persistedNodePositions: { orders: { x: 510, y: 120 } } });
+      expect(reads).not.toHaveBeenCalled();
+      await mounted.rerender({ ...args, visibleNodeIds: [] });
+      expect(reads).toHaveBeenCalled();
+      expect(mounted.readState()!.nodes).toHaveLength(0);
+    } finally {
+      await mounted.cleanup();
+    }
+  });
+
   it('spaces the original automatic grid without moving a manually arranged graph', async () => {
     const ids = ['one', 'two', 'three', 'four'];
     const graph = buildViewportGraphModelArgs({

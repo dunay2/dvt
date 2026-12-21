@@ -1,6 +1,6 @@
 /** Owned concern: render a graph node port handle with Canvas-owned presentation tokens. */
 import { Handle, Position, useNodeConnections } from '@xyflow/react';
-import { useId, type KeyboardEvent } from 'react';
+import { useId, useState, type KeyboardEvent } from 'react';
 
 import { canvasNodeEmbeddedControlProps } from './canvasNodeInteractionBoundary';
 import styles from './CanvasNodePortHandle.module.css';
@@ -33,6 +33,34 @@ function activatePort(event: KeyboardEvent<HTMLDivElement>, onActivate?: () => v
   else event.currentTarget.click();
 }
 
+const idleNameLimit = 3;
+
+function useCompatibilityHint(compatibility?: CanvasNodePortCompatibilityView) {
+  const [focused, setFocused] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  if (!compatibility) return undefined;
+  const names = compatibility.compatibleNodeNames;
+  const remaining = names.length - idleNameLimit;
+  // An idle graph can have a compatible name for nearly every pair of ports.
+  const summary =
+    remaining > 0 && !focused && !hovered
+      ? names.slice(0, idleNameLimit).join(', ') + ' (+' + remaining + ')'
+      : undefined;
+  return {
+    title: summary ?? compatibility.description,
+    text: summary ?? (names.join(', ') || compatibility.description),
+    events:
+      remaining > 0
+        ? {
+            onFocus: () => setFocused(true),
+            onBlur: () => setFocused(false),
+            onPointerEnter: () => setHovered(true),
+            onPointerLeave: () => setHovered(false),
+          }
+        : undefined,
+  };
+}
+
 export function CanvasNodePortHandle({
   nodeId,
   kind,
@@ -46,6 +74,7 @@ export function CanvasNodePortHandle({
 }: CanvasNodePortHandleProps): JSX.Element {
   const connections = useNodeConnections({ id: nodeId, handleId: id, handleType: kind });
   const generatedHintId = useId();
+  const hint = useCompatibilityHint(compatibility);
 
   return (
     <>
@@ -65,7 +94,8 @@ export function CanvasNodePortHandle({
         aria-describedby={compatibility && generatedHintId}
         aria-pressed={variant === 'column' ? active : undefined}
         tabIndex={0}
-        title={compatibility?.description}
+        title={hint?.title}
+        {...hint?.events}
         onKeyDown={(event) => activatePort(event, onActivate)}
         className={styles.portHandle}
       />
@@ -77,7 +107,7 @@ export function CanvasNodePortHandle({
           data-port-compatibility={compatibility.state}
           className={styles.portCompatibilityHint}
         >
-          {compatibility.compatibleNodeNames.join(', ') || compatibility.description}
+          {hint?.text}
         </span>
       )}
     </>
