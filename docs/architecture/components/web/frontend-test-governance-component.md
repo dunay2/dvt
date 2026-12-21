@@ -188,6 +188,18 @@ another suite catalog, runner or command/query rail.
   reload, preview and publish the same model. Match the exact result bag
   and the destination column types against the scoped publication token.
   A controlled editor response cannot establish database fidelity.
+- For the [formula comparison](https://github.com/dunay2/dvt/issues/3124#issuecomment-7911882615), use
+  `node scripts/run-selected-closure-live-proof.cjs --spec apps/web/cypress/e2e/canvas/canvas-formula-lineage-live.cy.ts,apps/web/cypress/e2e/dbt/dbt-formula-equivalence-live.cy.ts`
+  with native Chrome and the isolated PostgreSQL and dbt profile. The Canvas
+  proof creates and reopens `COALESCE(TRIM(client_id), country)`, checks
+  both field identities and reads rows without a Run. The dbt proof builds
+  a model with a local macro on the same client data and additional rows for
+  missing, padded, blank and duplicate values. Compare its text column with
+  the PostgreSQL projection of the reopened Canvas expression using only
+  those two input fields. Check both against independent expected rows.
+  A match is evidence for this expression and provider only. Keep the macro
+  under dbt file authority and the typed expression in the Substrait plan.
+  Never expand arbitrary Jinja in the formula editor.
 - The [Airflow exercise](graph/dbt-project-import-and-source-authority-component.md#orchestrate-an-admitted-run-with-apache-airflow)
   uses the available Temporal worker and native Chrome. Run
   `node scripts/run-selected-closure-live-proof.cjs --spec apps/web/cypress/e2e/dbt/dbt-airflow-live.cy.ts`

@@ -114,6 +114,7 @@
     "apps/web/cypress/e2e/dbt/dbt-native-commands-live.cy.ts",
     "apps/web/cypress/e2e/dbt/dbt-sales-hooks-live.cy.ts",
     "apps/web/cypress/e2e/dbt/dbt-model-sql-live.cy.ts",
+    "apps/web/cypress/e2e/dbt/dbt-formula-equivalence-live.cy.ts",
     "apps/web/cypress/e2e/dbt/dbt-airflow-live.cy.ts",
     "apps/web/cypress/e2e/dbt/dbt-python-admission-live.cy.ts",
     "apps/web/cypress/e2e/dbt/dbt-sales-changes-live.cy.ts",
