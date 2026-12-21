@@ -151,6 +151,35 @@ describe('Publish a reviewed Canvas model', () => {
     expect(apply).not.toHaveBeenCalled();
   });
 
+  it('shares the project root without overwriting an earlier model', async (t) => {
+    const { command, input, publish, read, apply } = await setup(t);
+    await publish();
+    const before = (await read(modelPath)).content;
+    const second = { ...input, nativeModel: { ...input.nativeModel, name: 'compras' } };
+    await expect(command.execute(second)).resolves.toMatchObject({ kind: 'applied' });
+    expect(apply.mock.calls[1]![1].writes.map((entry) => entry.path).sort()).toEqual([
+      'models/compras/compras.sql',
+      'models/compras/schema.yml',
+    ]);
+    expect((await read(modelPath)).content).toBe(before);
+    await expect(publish()).resolves.toMatchObject({ kind: 'applied', writes: [] });
+  });
+
+  it.for([modelPath, schemaPath])(
+    'refuses to take over a partial pair after deleting %s',
+    async (path, t) => {
+      const { publish, files, read, apply } = await setup(t);
+      await publish();
+      const file = await read(path);
+      await files.deleteFileContent(scope, {
+        path,
+        expectedRevision: { kind: 'content_sha256', value: file.contentSha256 },
+      });
+      await expect(publish()).resolves.toMatchObject({ kind: 'conflict' });
+      expect(apply).toHaveBeenCalledTimes(1);
+    }
+  );
+
   it('blocks a duplicate dbt model in another directory', async (t) => {
     const { publish, files, apply } = await setup(t);
     const path = 'models/legacy/ventas.sql';

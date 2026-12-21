@@ -53,7 +53,9 @@ export function registerDbtSource(
   const next = verifiedBinding(item, document);
   const id = sourceBindingKey(next.schema, next.table);
   const current = bindings.get(id);
-  if (current && (current.sourceName !== next.sourceName || current.tableName !== next.tableName))
-    invalid();
-  bindings.set(id, next);
+  if (!current) {
+    bindings.set(id, next);
+    return;
+  }
+  if (current.sourceName !== next.sourceName || current.tableName !== next.tableName) invalid();
 }
