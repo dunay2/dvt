@@ -81,6 +81,25 @@ INSERT INTO pcv1.orders (order_id, customer_id, amount) VALUES
   (2, 20, 200),
   (3, 30, 300),
   (4, 99, 400);
+CREATE TABLE pcv1.demo_sales_customers (
+  customer_id integer NOT NULL
+);
+INSERT INTO pcv1.demo_sales_customers VALUES
+  (-2147483648), (7), (7), (2147483647), (1);
+CREATE TABLE pcv1.demo_sales_lines (
+  customer_id int4,
+  sale_day date,
+  price numeric(10,2),
+  recorded timestamp(6) without time zone,
+  observed timestamp(6) with time zone
+);
+INSERT INTO pcv1.demo_sales_lines VALUES
+  (-2147483648, '2000-01-01', -99999999.99, '2000-01-01 00:00:00.000001', '2000-01-01 01:00:00.000001+01'),
+  (7, NULL, 0.00, NULL, NULL),
+  (7, '2024-01-01', NULL, NULL, NULL),
+  (2147483647, '2024-02-29', 99999999.99, '2024-02-29 23:59:59.123456', '2024-02-29 19:59:59.123456-04'),
+  (NULL, NULL, 1, NULL, NULL),
+  (-1, NULL, 2, NULL, NULL);
 ANALYZE pcv1.customers;
 ANALYZE pcv1.orders;
 COMMIT;

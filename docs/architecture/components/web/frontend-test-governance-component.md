@@ -157,6 +157,13 @@ another suite catalog, runner or command/query rail.
   worker. The shared frame sampler also has a controlled consumer. Validate
   the physical helper closure and the independent keyboard and graph
   consumer lists when admitting a new proof.
+- The typed PostgreSQL JOIN proof creates two source tables only in the
+  selected closure's disposable database. Use native Chrome with
+  `node scripts/run-selected-closure-live-proof.cjs --spec apps/web/cypress/e2e/canvas/canvas-postgres-typed-join-live.cy.ts`.
+  Import both inputs through the authenticated dialog, connect the Reads,
+  reload, preview and publish the same model. Match the exact result bag
+  and the destination column types against the scoped publication token.
+  A controlled editor response cannot establish database fidelity.
 - The [Airflow exercise](graph/dbt-project-import-and-source-authority-component.md#orchestrate-an-admitted-run-with-apache-airflow)
   uses the available Temporal worker and native Chrome. Run
   `node scripts/run-selected-closure-live-proof.cjs --spec apps/web/cypress/e2e/dbt/dbt-airflow-live.cy.ts`

@@ -82,7 +82,14 @@ describe('Explicit PostgreSQL Sink live', () => {
       assertReloadedSink({ sinkId, connectionId, relation });
     });
     cy.intercept('GET', '**/source-data-sample?*').as('publicationSample');
-    cy.then(() => runPublicationModel(sinkId, scope, true)).then(({ runId, evidence }) => {
+    cy.then(() =>
+      runPublicationModel({
+        modelId: sinkId,
+        scope,
+        loseReceipt: true,
+        rowsWritten: publicationRows.length,
+      })
+    ).then(({ runId, evidence }) => {
       expect(evidence.target).to.deep.include({ schema, relation });
       expect(evidence.publication.nodeId).to.equal(sinkId);
       expect(evidence.publication.outcome).to.equal('created');

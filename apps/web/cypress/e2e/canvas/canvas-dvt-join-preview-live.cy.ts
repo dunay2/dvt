@@ -16,7 +16,6 @@ import {
   SourceDataSampleResponseSchema,
   DvtPostgresPublicationEvidenceSchema,
   KNOWN_STEP_KINDS,
-  WorkspaceGraphAuthoringDraftSchema,
   type TransformSqlProjectionResponse,
   type DvtPostgresPublicationEvidence,
   type WorkspaceGraphDraftScope,
@@ -36,7 +35,6 @@ import { resetE2eApiStubs } from '../../support/e2eApiStub';
 import { seedLiveSelectedClosureDraft } from '../../support/liveCanvasDraftAuthoring';
 import {
   hasLiveProtectedRuntimeEnv,
-  readLiveGraphDraft,
   resolveLiveWorkspaceSession,
   visitWithLiveWorkspaceSession,
 } from '../../support/liveProtectedRuntime';
@@ -44,6 +42,8 @@ import { livePostgresDatabaseName } from '../../support/liveWarehouseSourceImpor
 import { assertModelDraftIsDurable } from '../../support/modelPersistence';
 import {
   createPublicationWorkspace,
+  configurePublicationTable,
+  liveTargetSchema,
   runPublicationModel,
   loadPublicationRows,
   publicationRows,
@@ -59,47 +59,9 @@ import { startRunAndVerifyPublication } from '../../support/semanticLive/executi
 import { importSemanticModel, modelId as joinModelId } from '../../support/semanticLive/fixture';
 
 type Publication = { runId: string; evidence: DvtPostgresPublicationEvidence };
-type Workspace = { scope: WorkspaceGraphDraftScope; modelId: string; connectionId: string };
 const sampleTarget = 'pcv1_result';
 const joinTarget = 'joined_orders';
 const joinSources = ['source-orders', 'source-client', 'source-order_details'] as const;
-
-function liveTargetSchema(): string {
-  const schema: unknown = Cypress.env('postgresTargetSchema');
-  if (typeof schema !== 'string' || !schema.trim())
-    throw new Error('Cypress env postgresTargetSchema is required for publication proof.');
-  return schema.trim();
-}
-
-function configurePublication(
-  { scope, modelId, connectionId }: Workspace,
-  targetSchema: string
-): void {
-  openWorkbenchProperties(modelId);
-  cy.get('select[name="dvt-transform-materialization"]').select('table');
-  cy.get('select[name="dvt-transform-result-connection"]').select(connectionId);
-  cy.get('input[name="dvt-transform-result-schema"]').clear().type(targetSchema);
-  cy.get('input[name="dvt-transform-result-relation"]').clear().type(sampleTarget);
-  cy.contains('[data-slot="canvas-node-workbench-panel"] button', /^Apply$/).click();
-  cy.get('[data-slot="canvas-node-workbench-close"]').click();
-  openWorkbenchModel(modelId);
-  assertModelDraftIsDurable();
-  readLiveGraphDraft(scope).then(({ status, body }) => {
-    expect(status).to.equal(200);
-    const draft = WorkspaceGraphAuthoringDraftSchema.parse(
-      (body as { record: { draft: unknown } }).record.draft
-    );
-    expect(draft.nodes.find((node) => node.id === modelId)?.metadata?.config).to.deep.include({
-      materialized: 'table',
-      resultTarget: {
-        schemaVersion: 'dvt-transform-result-target.v1',
-        connectionRef: { schemaVersion: 'connection-ref.v1', connectionId, provider: 'postgres' },
-        schema: targetSchema,
-        relation: sampleTarget,
-      },
-    });
-  });
-}
 
 function reopenModel(modelId: string): void {
   getVisibleCanvasNodeByCardTitle('Model 1').should('have.attr', 'data-id', modelId);
@@ -311,15 +273,15 @@ describe('N-input DVT Run live', () => {
   it('authors two inputs, publishes A then B, and never presents B rows as reopened A', () => {
     const schema = liveTargetSchema();
     createPublicationWorkspace('PCV1 publication').then((workspace) => {
-      configurePublication(workspace, schema);
+      configurePublicationTable(workspace, { schema, relation: sampleTarget });
       verifyPersistedExpression(workspace.modelId);
       const sampleCount = observePublicationSamples(workspace.scope);
-      runPublicationModel(workspace.modelId, workspace.scope).then((first) => {
+      runPublicationModel({ ...workspace, rowsWritten: publicationRows.length }).then((first) => {
         expect(first.evidence.target).to.deep.include({ schema, relation: sampleTarget });
         expect(sampleCount(), 'Opening a Run does not acquire rows').to.equal(0);
         loadPublicationRows(first.evidence.publication.token, publicationRows);
         changePublicationExpression(workspace.modelId);
-        runPublicationModel(workspace.modelId, workspace.scope).then((second) =>
+        runPublicationModel({ ...workspace, rowsWritten: publicationRows.length }).then((second) =>
           verifySuccessor(first, second)
         );
         verifyReopenedPublication(first, sampleCount);

@@ -35,6 +35,7 @@ export function registerBrowserRoutingOwnership(): void {
         ['controlled', 'apps/web/cypress/e2e/canvas/canvas-model-composition.cy.ts'],
         ['controlled', 'apps/web/cypress/e2e/canvas/canvas-model-output-toggle.cy.ts'],
         ['controlled', 'apps/web/cypress/e2e/canvas/canvas-model-sql-authoring.cy.ts'],
+        ['available', 'apps/web/cypress/e2e/canvas/canvas-postgres-typed-join-live.cy.ts'],
         ['controlled', 'apps/web/cypress/e2e/canvas/canvas-project-snapshot-roundtrip.cy.ts'],
         ['available', 'apps/web/cypress/e2e/canvas/canvas-relational-workbench-cross.cy.ts'],
         ['available', 'apps/web/cypress/e2e/canvas/canvas-relational-workbench-output-code.cy.ts'],
@@ -129,6 +130,7 @@ export function registerBrowserRoutingOwnership(): void {
         'canvas-first-authoring-live',
         'canvas-graph-search-filter-live',
         'canvas-minimap-focus-live',
+        'canvas-postgres-typed-join-live',
         'canvas-source-identity-live',
         'canvas-source-import-live-clean',
       ].map((name) => `apps/web/cypress/e2e/canvas/${name}.cy.ts`);
