@@ -1,4 +1,4 @@
-import { createElement } from 'react';
+import { createElement, StrictMode } from 'react';
 
 import { withTestQueryClient } from '../../../testing/reactQueryHarness';
 import type { CanonicalNode } from '../../types/canonical';
@@ -54,7 +54,10 @@ export function buildViewportGraphModelArgs(
   };
 }
 
-export async function renderViewportGraphModel(args: ViewportGraphModelArgs): Promise<{
+export async function renderViewportGraphModel(
+  args: ViewportGraphModelArgs,
+  strict = false
+): Promise<{
   readState: () => ViewportGraphModelState | undefined;
   rerender: (nextArgs: ViewportGraphModelArgs) => Promise<void>;
   cleanup: () => Promise<void>;
@@ -67,13 +70,17 @@ export async function renderViewportGraphModel(args: ViewportGraphModelArgs): Pr
     return null;
   }
 
-  const mounted = await withTestQueryClient(createElement(ViewportGraphModelProbe));
+  function element() {
+    const probe = createElement(ViewportGraphModelProbe);
+    return strict ? createElement(StrictMode, null, probe) : probe;
+  }
+  const mounted = await withTestQueryClient(element());
 
   return {
     readState: () => observedState,
     rerender: async (nextArgs) => {
       currentArgs = nextArgs;
-      await mounted.render(createElement(ViewportGraphModelProbe));
+      await mounted.render(element());
     },
     cleanup: mounted.cleanup,
   };
