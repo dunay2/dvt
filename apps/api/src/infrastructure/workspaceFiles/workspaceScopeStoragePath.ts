@@ -16,22 +16,26 @@ export const excludedWorkspaceNames = new Set([
   'dist',
   'node_modules',
 ]);
-const ALLOWED_WORKSPACE_FILE_EXTENSIONS = new Set([
-  '.cjs',
-  '.csv',
-  '.css',
-  '.html',
-  '.js',
-  '.json',
-  '.md',
-  '.mjs',
-  '.sql',
-  '.ts',
-  '.tsx',
-  '.txt',
-  '.yaml',
-  '.yml',
+export const MAX_FILE_BYTES = 1_000_000;
+const workspaceLanguages = new Map([
+  ['.cjs', 'javascript'],
+  ['.csv', 'csv'],
+  ['.css', 'css'],
+  ['.html', 'html'],
+  ['.js', 'javascript'],
+  ['.json', 'json'],
+  ['.md', 'markdown'],
+  ['.mjs', 'javascript'],
+  ['.sql', 'sql'],
+  ['.ts', 'typescript'],
+  ['.tsx', 'typescript'],
+  ['.txt', 'text'],
+  ['.yaml', 'yaml'],
+  ['.yml', 'yaml'],
 ]);
+export function workspaceFileLanguage(file: string): string {
+  return workspaceLanguages.get(path.extname(file).toLowerCase()) ?? 'text';
+}
 
 export function buildWorkspaceScopeStorageKey(scope: WorkspaceStorageScope): string {
   const identity = [scope.tenantId, scope.projectId, scope.environmentId]
@@ -106,5 +110,5 @@ export function resolveWorkspaceFileStoragePath(
 }
 
 export function isAllowedWorkspaceFileName(fileName: string): boolean {
-  return ALLOWED_WORKSPACE_FILE_EXTENSIONS.has(path.extname(fileName).toLowerCase());
+  return workspaceLanguages.has(path.extname(fileName).toLowerCase());
 }

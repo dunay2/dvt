@@ -49,7 +49,8 @@ function changedFiles(saved: Blobs, committed: Blobs): DbtProjectChange[] {
   const changes: DbtProjectChange[] = [];
   for (const [path, id] of saved) {
     const old = committed.get(path);
-    if (old !== id) changes.push({ path, kind: old ? 'modified' : 'added' });
+    if (old === id) continue;
+    changes.push({ path, kind: old ? 'modified' : 'added' });
   }
   for (const path of committed.keys()) {
     if (!saved.has(path)) changes.push({ path, kind: 'deleted' });

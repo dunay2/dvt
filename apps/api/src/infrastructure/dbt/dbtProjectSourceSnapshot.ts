@@ -58,51 +58,40 @@ export class DbtProjectSourcePolicyError extends Error {
   }
 }
 
-type SourceSelection = 'execution' | 'authored';
-
-type SourceRevisionInput = Readonly<{ projectDirectory: string; limits: ProjectContentLimits }>;
+type SourceRevisionInput = Readonly<{
+  projectDirectory: string;
+  limits: ProjectContentLimits;
+  purpose?: 'execution' | 'authored';
+}>;
 
 async function withStableSource(
-  projectDirectory: string,
-  capture: (selection: ProjectContentSelection) => Promise<ProjectContentRevision>,
-  purpose: SourceSelection = 'execution'
+  source: SourceRevisionInput,
+  capture: (selection: ProjectContentSelection) => Promise<ProjectContentRevision>
 ): Promise<ProjectContentRevision> {
-  const policy = await loadDbtProjectSourcePolicy(projectDirectory, purpose);
+  const policy = await loadDbtProjectSourcePolicy(source);
   const revision = await capture(policy.selection);
-  await verifyDbtProjectConfigUnchanged(projectDirectory, policy.projectConfig);
+  await verifyDbtProjectConfigUnchanged(source.projectDirectory, policy.projectConfig);
   return revision;
 }
 
-export function snapshotDbtProjectSource({
-  projectDirectory,
-  snapshotDirectory,
-  limits,
-  purpose,
-}: SourceRevisionInput &
-  Readonly<{
-    snapshotDirectory: string;
-    purpose?: SourceSelection;
-  }>): Promise<ProjectContentRevision> {
-  return withStableSource(
-    projectDirectory,
-    (selection) => snapshotProjectContent(projectDirectory, snapshotDirectory, limits, selection),
-    purpose
+export function snapshotDbtProjectSource(
+  input: SourceRevisionInput & Readonly<{ snapshotDirectory: string }>
+): Promise<ProjectContentRevision> {
+  return withStableSource(input, (selection) =>
+    snapshotProjectContent(input.projectDirectory, input.snapshotDirectory, input.limits, selection)
   );
 }
 
-export function hashDbtProjectSource({
-  projectDirectory,
-  limits,
-}: SourceRevisionInput): Promise<ProjectContentRevision> {
-  return withStableSource(projectDirectory, (selection) =>
-    hashProjectContent(projectDirectory, limits, selection)
+export function hashDbtProjectSource(input: SourceRevisionInput): Promise<ProjectContentRevision> {
+  return withStableSource(input, (selection) =>
+    hashProjectContent(input.projectDirectory, input.limits, selection)
   );
 }
 
-async function loadDbtProjectSourcePolicy(
-  projectDirectory: string,
-  purpose: SourceSelection
-): Promise<
+async function loadDbtProjectSourcePolicy({
+  projectDirectory,
+  purpose = 'execution',
+}: SourceRevisionInput): Promise<
   Readonly<{
     projectConfig: string;
     selection: ProjectContentSelection;

@@ -8,6 +8,7 @@
  * @version 1.0.0
  */
 import { createHash } from 'node:crypto';
+import type { Dirent } from 'node:fs';
 import { mkdir, readdir, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -35,13 +36,14 @@ import { readWorkspaceDirectoryPage } from './workspaceDirectoryPage.js';
 import {
   excludedWorkspaceNames,
   isAllowedWorkspaceFileName,
+  workspaceFileLanguage,
+  MAX_FILE_BYTES,
   resolveWorkspaceFileStoragePath,
   resolveWorkspaceScopeMutationLockKey,
   resolveWorkspaceScopeStorageRoot,
 } from './workspaceScopeStoragePath.js';
 
 const MAX_LISTED_FILES = 500;
-export const MAX_FILE_BYTES = 1_000_000;
 
 export type LocalWorkspaceFileRepositoryOptions = Readonly<{
   root: string;
@@ -91,7 +93,7 @@ export class LocalWorkspaceFileRepository
     return {
       path: resolved.workspacePath,
       name: path.basename(resolved.workspacePath),
-      language: inferLanguage(resolved.workspacePath),
+      language: workspaceFileLanguage(resolved.workspacePath),
       content,
       contentSha256: createHash('sha256').update(content, 'utf8').digest('hex'),
       lastModified: fileStat.mtime.toISOString(),
@@ -109,39 +111,45 @@ export class LocalWorkspaceFileRepository
 
     return this.mutationCoordinator.runExclusiveMany(
       [resolveWorkspaceScopeMutationLockKey(this.root, scope), resolved.absolutePath],
-      async () => {
-        await mkdir(path.dirname(resolved.absolutePath), { recursive: true });
-        const current = await this.readOptionalFileContent(scope, resolved.workspacePath);
-        const requestedContentSha256 = contentSha256(input.content);
-        if (!matchesExpectedRevision(input.expectedRevision, current?.contentSha256 ?? null)) {
-          return {
-            kind: 'conflict',
-            currentContentSha256: current?.contentSha256 ?? null,
-          };
-        }
-        if (current?.contentSha256 === requestedContentSha256) {
-          return {
-            kind: 'unchanged',
-            disposition: null,
-            path: current.path,
-            contentSha256: current.contentSha256,
-            lastModified: current.lastModified,
-          };
-        }
-
-        await this.mutationCoordinator.replaceFileAtomically(resolved.absolutePath, input.content);
-        const saved = await this.getFileContent(scope, resolved.workspacePath);
-        return {
-          kind: 'saved',
-          disposition: current ? 'updated' : 'created',
-          path: saved.path,
-          contentSha256: saved.contentSha256,
-          lastModified: saved.lastModified,
-        };
-      }
+      () => this.saveLocked(scope, input, resolved)
     );
   }
 
+  private async saveLocked(
+    scope: WorkspaceStorageScope,
+    input: SaveWorkspaceFileContentInput,
+    resolved: ReturnType<typeof resolveWorkspaceFileStoragePath>
+  ): Promise<WorkspaceFileSaveResult> {
+    await mkdir(path.dirname(resolved.absolutePath), { recursive: true });
+    const current = await this.readOptionalFileContent(scope, resolved.workspacePath);
+    const currentContentSha256 = current?.contentSha256 ?? null;
+    const requestedContentSha256 = contentSha256(input.content);
+    if (!matchesExpectedRevision(input.expectedRevision, currentContentSha256)) {
+      return {
+        kind: 'conflict',
+        currentContentSha256,
+      };
+    }
+    if (current?.contentSha256 === requestedContentSha256) {
+      return {
+        kind: 'unchanged',
+        disposition: null,
+        path: current.path,
+        contentSha256: current.contentSha256,
+        lastModified: current.lastModified,
+      };
+    }
+
+    await this.mutationCoordinator.replaceFileAtomically(resolved.absolutePath, input.content);
+    const saved = await this.getFileContent(scope, resolved.workspacePath);
+    return {
+      kind: 'saved',
+      disposition: current ? 'updated' : 'created',
+      path: saved.path,
+      contentSha256: saved.contentSha256,
+      lastModified: saved.lastModified,
+    };
+  }
   public async deleteFileContent(
     scope: WorkspaceStorageScope,
     input: DeleteWorkspaceFileContentInput
@@ -185,35 +193,38 @@ export class LocalWorkspaceFileRepository
         continue;
       }
 
-      const workspacePath = joinWorkspacePath(workspaceDirectoryPath, entry.name);
-      const absolutePath = path.join(absoluteDirectoryPath, entry.name);
-
-      if (entry.isDirectory()) {
-        const children = await this.listDirectory(absolutePath, workspacePath, counter);
-        if (children.length > 0) {
-          result.push({
-            path: workspacePath,
-            name: entry.name,
-            kind: 'directory',
-            children,
-          });
-        }
-        continue;
-      }
-
-      if (!entry.isFile() || !isAllowedWorkspaceFileName(entry.name)) {
-        continue;
-      }
-
-      counter.value += 1;
-      result.push({
-        path: workspacePath,
-        name: entry.name,
-        kind: 'file',
-      });
+      const item = await this.listEntry(
+        entry,
+        { absoluteDirectoryPath, workspaceDirectoryPath },
+        counter
+      );
+      if (item) result.push(item);
     }
 
     return result;
+  }
+
+  private async listEntry(
+    entry: Dirent,
+    {
+      absoluteDirectoryPath,
+      workspaceDirectoryPath,
+    }: Readonly<{ absoluteDirectoryPath: string; workspaceDirectoryPath: string }>,
+    counter: { value: number }
+  ): Promise<WorkspaceFileEntry | null> {
+    const workspacePath = joinWorkspacePath(workspaceDirectoryPath, entry.name);
+    const item = { path: workspacePath, name: entry.name };
+    if (entry.isDirectory()) {
+      const children = await this.listDirectory(
+        path.join(absoluteDirectoryPath, entry.name),
+        workspacePath,
+        counter
+      );
+      return children.length ? { ...item, kind: 'directory', children } : null;
+    }
+    if (!entry.isFile() || !isAllowedWorkspaceFileName(entry.name)) return null;
+    counter.value += 1;
+    return { ...item, kind: 'file' };
   }
 
   private resolveWorkspacePath(
@@ -268,18 +279,4 @@ function matchesExpectedRevision(
 
 function joinWorkspacePath(directoryPath: string, name: string): string {
   return directoryPath.length === 0 ? name : `${directoryPath}/${name}`;
-}
-
-function inferLanguage(filePath: string): string {
-  const extension = path.extname(filePath).toLowerCase();
-  if (extension === '.csv') return 'csv';
-  if (extension === '.sql') return 'sql';
-  if (extension === '.md') return 'markdown';
-  if (extension === '.json') return 'json';
-  if (extension === '.yaml' || extension === '.yml') return 'yaml';
-  if (extension === '.tsx' || extension === '.ts') return 'typescript';
-  if (extension === '.js' || extension === '.mjs' || extension === '.cjs') return 'javascript';
-  if (extension === '.css') return 'css';
-  if (extension === '.html') return 'html';
-  return 'text';
 }

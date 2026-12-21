@@ -31,26 +31,12 @@ export async function resolveDbtProjectDirectory(input: {
   assertContained(scopeRoot, requestedDirectory);
 
   try {
-    let current = scopeRoot;
-    if ((await lstat(current)).isSymbolicLink())
-      throw new DbtProjectBoundaryError('symlink_unsupported');
-    for (const segment of segments) {
-      current = path.join(current, segment);
-      if ((await lstat(current)).isSymbolicLink()) {
-        throw new DbtProjectBoundaryError('symlink_unsupported');
-      }
-    }
-
+    await verifyProjectPath(scopeRoot, segments);
     const [realScopeRoot, realProjectDirectory] = await Promise.all([
       realpath(scopeRoot),
       realpath(requestedDirectory),
     ]);
     assertContained(realScopeRoot, realProjectDirectory);
-    const config = await lstat(path.join(realProjectDirectory, 'dbt_project.yml'));
-    if (config.isSymbolicLink()) throw new DbtProjectBoundaryError('symlink_unsupported');
-    if (!config.isFile()) {
-      throw new DbtProjectBoundaryError('not_found');
-    }
     return realProjectDirectory;
   } catch (error) {
     if (error instanceof DbtProjectBoundaryError) throw error;
@@ -58,6 +44,17 @@ export async function resolveDbtProjectDirectory(input: {
   }
 }
 
+async function verifyProjectPath(scopeRoot: string, segments: readonly string[]): Promise<void> {
+  let current = scopeRoot;
+  for (const name of ['', ...segments]) {
+    current = path.join(current, name);
+    if ((await lstat(current)).isSymbolicLink())
+      throw new DbtProjectBoundaryError('symlink_unsupported');
+  }
+  const config = await lstat(path.join(current, 'dbt_project.yml'));
+  if (config.isSymbolicLink()) throw new DbtProjectBoundaryError('symlink_unsupported');
+  if (!config.isFile()) throw new DbtProjectBoundaryError('not_found');
+}
 function assertContained(root: string, candidate: string): void {
   const relative = path.relative(root, candidate);
   if (relative.startsWith('..') || path.isAbsolute(relative)) {

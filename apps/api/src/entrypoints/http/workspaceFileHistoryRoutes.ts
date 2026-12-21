@@ -67,6 +67,18 @@ function parseCommitMessage(value: unknown): string | undefined | null {
   return value.trim() || undefined;
 }
 
+function invalidRevision(
+  reply: FastifyReply,
+  target: 'dbtProject' | 'expectedContentSha256'
+): null {
+  httpErrorTranslation.respond(
+    reply,
+    httpErrorTranslation.parse.issue(
+      badRequestIssue(HTTP_ERROR_REASON.invalidWorkspaceFileRevision, { target })
+    )
+  );
+  return null;
+}
 function parseVersionCommitBody(
   body: VersionCommitBody | undefined,
   reply: FastifyReply
@@ -76,21 +88,9 @@ function parseVersionCommitBody(
 > | null {
   const expectedContentSha256 = body?.expectedContentSha256;
   const dbt = projectReview.safeParse(body?.dbtProject);
-  if (
-    !dbt.success ||
-    typeof expectedContentSha256 !== 'string' ||
-    !/^[a-f0-9]{64}$/.test(expectedContentSha256)
-  ) {
-    httpErrorTranslation.respond(
-      reply,
-      httpErrorTranslation.parse.issue(
-        badRequestIssue(HTTP_ERROR_REASON.invalidWorkspaceFileRevision, {
-          target: dbt.success ? 'expectedContentSha256' : 'dbtProject',
-        })
-      )
-    );
-    return null;
-  }
+  if (!dbt.success) return invalidRevision(reply, 'dbtProject');
+  if (typeof expectedContentSha256 !== 'string' || !/^[a-f0-9]{64}$/.test(expectedContentSha256))
+    return invalidRevision(reply, 'expectedContentSha256');
   const message = parseCommitMessage(body?.message);
   if (message === null) {
     httpErrorTranslation.respond(

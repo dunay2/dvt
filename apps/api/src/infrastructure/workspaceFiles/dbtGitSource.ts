@@ -19,7 +19,7 @@ import {
 } from '../dbt/dbtProjectWorkspaceBoundary.js';
 
 import { validateDbtGitPath } from './dbtProjectGitAddress.js';
-import { MAX_FILE_BYTES } from './LocalWorkspaceFileRepository.js';
+import { MAX_FILE_BYTES } from './workspaceScopeStoragePath.js';
 
 export type DbtGitSource = Readonly<{
   revision: ProjectContentRevision;
@@ -32,6 +32,13 @@ export type DbtGitRequest = Readonly<{
   projectRoot: string;
 }>;
 
+function translateSourceFailure(error: unknown, config: string): never {
+  if (error instanceof DbtProjectBoundaryError && error.reason === 'not_found')
+    throw new WorkspaceFileNotFoundError(config);
+  if (error instanceof InvalidWorkspacePathError) throw error;
+  if (error instanceof Error && 'code' in error) throw error;
+  throw new InvalidWorkspacePathError(config);
+}
 async function capture(
   { root, scope, projectRoot }: DbtGitRequest,
   directory: string
@@ -55,11 +62,7 @@ async function capture(
     }
     return revision;
   } catch (error) {
-    if (error instanceof DbtProjectBoundaryError && error.reason === 'not_found')
-      throw new WorkspaceFileNotFoundError(config);
-    if (error instanceof InvalidWorkspacePathError) throw error;
-    if (error instanceof Error && 'code' in error) throw error;
-    throw new InvalidWorkspacePathError(config);
+    return translateSourceFailure(error, config);
   }
 }
 export async function withAuthoredDbtProject<T>(

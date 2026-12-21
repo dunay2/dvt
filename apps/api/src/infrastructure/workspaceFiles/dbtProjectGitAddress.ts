@@ -35,8 +35,8 @@ export function dbtProjectGitAddress(
   validateDbtGitPath(root, scope, file);
   const parsed = WorkspaceRelativeProjectRootSchema.safeParse(projectRoot);
   const prefix = projectRoot === '.' ? '' : projectRoot + '/';
-  if (!parsed.success || parsed.data !== projectRoot || !file.startsWith(prefix))
-    throw new InvalidWorkspacePathError(file);
+  if (!parsed.success || parsed.data !== projectRoot) throw new InvalidWorkspacePathError(file);
+  if (!file.startsWith(prefix)) throw new InvalidWorkspacePathError(file);
   const storageKey = buildWorkspaceScopeStorageKey(scope);
   const identity = createHash('sha256')
     .update(storageKey)
