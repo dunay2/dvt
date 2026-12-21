@@ -45,11 +45,10 @@ import {
 
 const MAX_LISTED_FILES = 500;
 
-async function readVisibleEntries(directory: string): Promise<{
+function visibleWorkspaceEntries(children: readonly Dirent[]): {
   entries: Dirent[];
   project: Dirent | undefined;
-}> {
-  const children = await readdir(directory, { withFileTypes: true }).catch(() => []);
+} {
   const entries = children.filter((entry) => !excludedWorkspaceNames.has(entry.name));
   entries.sort(
     (left, right) =>
@@ -196,7 +195,8 @@ export class LocalWorkspaceFileRepository
       return [];
     }
 
-    const { entries, project } = await readVisibleEntries(absoluteDirectoryPath);
+    const children = await readdir(absoluteDirectoryPath, { withFileTypes: true }).catch(() => []);
+    const { entries, project } = visibleWorkspaceEntries(children);
     const result: WorkspaceFileEntry[] = [];
     // Reserve a slot while walking child directories, then charge the file in display order.
     if (project) counter.value += 1;
