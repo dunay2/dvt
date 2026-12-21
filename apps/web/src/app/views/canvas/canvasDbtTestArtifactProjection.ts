@@ -7,6 +7,7 @@ import {
   validateDbtTestAuthoringMetadata,
 } from './canvasDbtTestAuthoringModel';
 import { normalizeDbtIdentifier } from '../../plugins/dbt/dbtIdentifier';
+import { dbtModelReferenceName, selectConnectedDbtResource } from './canvasDbtRelationCatalog';
 import { resolveConnectedDbtTestTargets } from './canvasDbtTestTargetPolicy';
 
 export type DbtTestArtifactProjection = Readonly<{
@@ -39,23 +40,12 @@ export function projectDbtTestArtifact(args: {
     edges: args.edges,
   });
   const configuredTargetId = metadata.targetModelId.trim();
-  if (configuredTargetId && !connectedModels.some((model) => model.id === configuredTargetId)) {
-    return {
-      ok: false,
-      message: `DBT test "${args.testNode.name}" targets a model that is not connected.`,
-    };
-  }
-
-  const targetModel = configuredTargetId
-    ? connectedModels.find((model) => model.id === configuredTargetId)
-    : connectedModels.length === 1
-      ? connectedModels[0]
-      : undefined;
+  const targetModel = selectConnectedDbtResource(connectedModels, configuredTargetId);
   if (!targetModel) {
-    return {
-      ok: false,
-      message: `DBT test "${args.testNode.name}" requires exactly one connected target model.`,
-    };
+    const reason = configuredTargetId
+      ? 'targets a model that is not connected.'
+      : 'requires exactly one connected target model.';
+    return { ok: false, message: `DBT test "${args.testNode.name}" ${reason}` };
   }
 
   const errors = validateDbtTestAuthoringMetadata({
@@ -86,7 +76,7 @@ export function projectDbtTestArtifact(args: {
     artifact: {
       testNodeId: args.testNode.id,
       targetModelId: targetModel.id,
-      modelName: normalizeDbtIdentifier(targetModel.name, targetModel.id),
+      modelName: dbtModelReferenceName(targetModel),
       columnName: metadata.targetColumn.trim(),
       testType: metadata.testType as DbtTestType,
       severity: metadata.severity as DbtTestSeverity,

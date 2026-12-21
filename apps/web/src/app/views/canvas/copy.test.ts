@@ -55,6 +55,7 @@ const INSPECTOR_DRAFT_ERROR_COPY_KEYS = [
   ['dbt_source_required', 'inspectorErrorDbtSourceRequired'],
   ['dbt_schema_required', 'inspectorErrorDbtSchemaRequired'],
   ['dbt_table_required', 'inspectorErrorDbtTableRequired'],
+  ['dbt_model_name_invalid', 'inspectorErrorDbtModelNameInvalid'],
   ['dbt_materialization_invalid', 'inspectorErrorDbtMaterializationInvalid'],
   ['dbt_test_column_not_declared', 'inspectorErrorDbtTestColumnNotDeclared'],
   ['dvt_schema_required', 'inspectorErrorDvtSchemaRequired'],

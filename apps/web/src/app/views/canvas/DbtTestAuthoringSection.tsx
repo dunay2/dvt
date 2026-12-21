@@ -12,7 +12,11 @@ import type {
   CanvasInspectorNodeDraftErrors,
 } from './canvasInspectorAuthoring.types';
 import { canvasViewCopy } from './copy';
-import type { DbtTestAuthoringFieldsModel } from './dbtTestAuthoringFieldsModel';
+import type { CanvasInspectorNodeDraftErrorCode } from './canvasInspectorAuthoringErrorCodes';
+import type {
+  DbtTestTargetOption,
+  DbtTestAuthoringFieldsModel,
+} from './dbtTestAuthoringFieldsModel';
 
 type DbtTestAuthoringSectionProps = Readonly<{
   node: CanonicalNode;
@@ -22,6 +26,71 @@ type DbtTestAuthoringSectionProps = Readonly<{
   projection: DbtTestAuthoringFieldsModel;
   onChange: Dispatch<SetStateAction<CanvasInspectorNodeDraft>>;
 }>;
+type FieldProblem = CanvasInspectorNodeDraftErrorCode | undefined;
+
+function TestFieldError({ error }: Readonly<{ error: FieldProblem }>) {
+  if (!error) return null;
+  return (
+    <p className={inspectorVisualClasses.inspectorErrorText}>
+      {formatCanvasInspectorNodeDraftError(error, canvasViewCopy)}
+    </p>
+  );
+}
+
+function TestSelect({
+  field,
+  node,
+  label,
+  value,
+  disabled,
+  options,
+  error,
+  onChange,
+}: Readonly<{
+  field: 'type' | 'target' | 'severity';
+  node: CanonicalNode;
+  label: string;
+  value: string;
+  disabled: boolean;
+  options: readonly DbtTestTargetOption[];
+  error: FieldProblem;
+  onChange: (value: string) => void;
+}>) {
+  const name = 'dbt-test-' + field;
+  const id = 'inspector-' + name + '-' + node.id;
+  return (
+    <div className="space-y-2">
+      <Label htmlFor={id}>{label}</Label>
+      {options.length === 0 ? (
+        <p className={inspectorVisualClasses.inspectorBody}>
+          {canvasViewCopy.inspectorDbtTestNoConnectedTargetMessage}
+        </p>
+      ) : (
+        <select
+          id={id}
+          name={name}
+          value={value}
+          disabled={disabled}
+          className={inspectorVisualClasses.inspectorSelectInput}
+          aria-invalid={error ? 'true' : undefined}
+          onChange={(event) => onChange(event.target.value)}
+        >
+          {field === 'target' && !value ? (
+            <option value="" disabled>
+              {canvasViewCopy.inspectorDbtTestTargetPlaceholder}
+            </option>
+          ) : null}
+          {options.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+      )}
+      <TestFieldError error={error} />
+    </div>
+  );
+}
 
 export function DbtTestAuthoringSection({
   node,
@@ -47,7 +116,6 @@ export function DbtTestAuthoringSection({
       };
     });
   };
-  const selectClassName = inspectorVisualClasses.inspectorSelectInput;
   const columnListId = `inspector-dbt-test-columns-${node.id}`;
 
   return (
@@ -56,61 +124,29 @@ export function DbtTestAuthoringSection({
         {canvasViewCopy.inspectorDbtTestTitle}
       </h3>
 
-      <div className="space-y-2">
-        <Label htmlFor={`inspector-dbt-test-type-${node.id}`}>
-          {canvasViewCopy.inspectorDbtTestTypeLabel}
-        </Label>
-        <select
-          id={`inspector-dbt-test-type-${node.id}`}
-          name="dbt-test-type"
-          value={draft.testType}
-          disabled={disabled}
-          className={selectClassName}
-          aria-invalid={errors?.testType ? 'true' : undefined}
-          onChange={(event) => updateDraft({ testType: event.target.value })}
-        >
-          <option value="not_null">{canvasViewCopy.inspectorDbtTestNotNullLabel}</option>
-          <option value="unique">{canvasViewCopy.inspectorDbtTestUniqueLabel}</option>
-        </select>
-        {errors?.testType ? (
-          <p className={inspectorVisualClasses.inspectorErrorText}>
-            {formatCanvasInspectorNodeDraftError(errors.testType, canvasViewCopy)}
-          </p>
-        ) : null}
-      </div>
-
-      <div className="space-y-2">
-        <Label htmlFor={`inspector-dbt-test-target-${node.id}`}>
-          {canvasViewCopy.inspectorDbtTestTargetLabel}
-        </Label>
-        {projection.targetOptions.length > 0 ? (
-          <select
-            id={`inspector-dbt-test-target-${node.id}`}
-            name="dbt-test-target"
-            value={projection.selectedTargetModelId}
-            disabled={disabled}
-            className={selectClassName}
-            aria-invalid={errors?.targetModelId ? 'true' : undefined}
-            onChange={(event) => updateDraft({ targetModelId: event.target.value })}
-          >
-            {projection.targetOptions.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        ) : (
-          <p className={inspectorVisualClasses.inspectorBody}>
-            {canvasViewCopy.inspectorDbtTestNoConnectedTargetMessage}
-          </p>
-        )}
-        {errors?.targetModelId ? (
-          <p className={inspectorVisualClasses.inspectorErrorText}>
-            {formatCanvasInspectorNodeDraftError(errors.targetModelId, canvasViewCopy)}
-          </p>
-        ) : null}
-      </div>
-
+      <TestSelect
+        field="type"
+        node={node}
+        label={canvasViewCopy.inspectorDbtTestTypeLabel}
+        value={draft.testType}
+        disabled={disabled}
+        error={errors?.testType}
+        onChange={(testType) => updateDraft({ testType })}
+        options={[
+          { value: 'not_null', label: canvasViewCopy.inspectorDbtTestNotNullLabel },
+          { value: 'unique', label: canvasViewCopy.inspectorDbtTestUniqueLabel },
+        ]}
+      />
+      <TestSelect
+        field="target"
+        node={node}
+        label={canvasViewCopy.inspectorDbtTestTargetLabel}
+        value={projection.selectedTargetModelId}
+        disabled={disabled}
+        error={errors?.targetModelId}
+        onChange={(targetModelId) => updateDraft({ targetModelId })}
+        options={projection.targetOptions}
+      />
       <div className="space-y-2">
         <Label htmlFor={`inspector-dbt-test-column-${node.id}`}>
           {canvasViewCopy.inspectorDbtTestColumnLabel}
@@ -129,35 +165,21 @@ export function DbtTestAuthoringSection({
             <option key={columnName} value={columnName} />
           ))}
         </datalist>
-        {errors?.targetColumn ? (
-          <p className={inspectorVisualClasses.inspectorErrorText}>
-            {formatCanvasInspectorNodeDraftError(errors.targetColumn, canvasViewCopy)}
-          </p>
-        ) : null}
+        <TestFieldError error={errors?.targetColumn} />
       </div>
-
-      <div className="space-y-2">
-        <Label htmlFor={`inspector-dbt-test-severity-${node.id}`}>
-          {canvasViewCopy.inspectorDbtTestSeverityLabel}
-        </Label>
-        <select
-          id={`inspector-dbt-test-severity-${node.id}`}
-          name="dbt-test-severity"
-          value={draft.severity}
-          disabled={disabled}
-          className={selectClassName}
-          aria-invalid={errors?.severity ? 'true' : undefined}
-          onChange={(event) => updateDraft({ severity: event.target.value })}
-        >
-          <option value="error">{canvasViewCopy.inspectorDbtTestSeverityErrorLabel}</option>
-          <option value="warn">{canvasViewCopy.inspectorDbtTestSeverityWarnLabel}</option>
-        </select>
-        {errors?.severity ? (
-          <p className={inspectorVisualClasses.inspectorErrorText}>
-            {formatCanvasInspectorNodeDraftError(errors.severity, canvasViewCopy)}
-          </p>
-        ) : null}
-      </div>
+      <TestSelect
+        field="severity"
+        node={node}
+        label={canvasViewCopy.inspectorDbtTestSeverityLabel}
+        value={draft.severity}
+        disabled={disabled}
+        error={errors?.severity}
+        onChange={(severity) => updateDraft({ severity })}
+        options={[
+          { value: 'error', label: canvasViewCopy.inspectorDbtTestSeverityErrorLabel },
+          { value: 'warn', label: canvasViewCopy.inspectorDbtTestSeverityWarnLabel },
+        ]}
+      />
     </div>
   );
 }

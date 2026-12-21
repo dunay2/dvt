@@ -11,6 +11,7 @@ export type CanvasInspectorNodeDraftErrorCode =
   | 'dbt_source_required'
   | 'dbt_schema_required'
   | 'dbt_table_required'
+  | 'dbt_model_name_invalid'
   | 'dbt_materialization_invalid'
   | 'dbt_test_type_invalid'
   | 'dbt_test_target_required'

@@ -1,4 +1,5 @@
-/** A physical dbt binding can be cleared without renaming its logical relation. */
+/** Edit a single dbt property without affecting the other names on this resource. */
+import { inspectorVisualClasses } from '../../components/inspector/inspectorVisualTokens';
 import type { Dispatch, SetStateAction } from 'react';
 import { Input } from '../../components/ui/input';
 import { Label } from '../../components/ui/label';
@@ -6,7 +7,8 @@ import type { CanvasInspectorNodeDraft } from './canvasInspectorAuthoring.types'
 
 type Props = Readonly<{
   nodeId: string;
-  field: 'database' | 'identifier' | 'alias';
+  field: 'database' | 'identifier' | 'alias' | 'modelName';
+  error?: string | undefined;
   value: string | undefined;
   label: string;
   disabled: boolean;
@@ -17,19 +19,23 @@ type Props = Readonly<{
 export function DbtBindingField({
   nodeId,
   field,
+  error,
   value,
   label,
   disabled,
   onChange,
   onBlur,
 }: Props): JSX.Element {
-  const id = 'inspector-dbt-' + field + '-' + nodeId;
+  const name = field === 'modelName' ? 'dbt-model-name' : 'dbt-' + field;
+  const id = 'inspector-' + name + '-' + nodeId;
   return (
     <div className="space-y-2">
       <Label htmlFor={id}>{label}</Label>
       <Input
         id={id}
-        name={'dbt-' + field}
+        name={name}
+        aria-invalid={error ? 'true' : undefined}
+        aria-describedby={error ? id + '-error' : undefined}
         value={value ?? ''}
         disabled={disabled}
         onBlur={onBlur}
@@ -40,6 +46,11 @@ export function DbtBindingField({
           );
         }}
       />
+      {error ? (
+        <p id={id + '-error'} className={inspectorVisualClasses.inspectorErrorText}>
+          {error}
+        </p>
+      ) : null}
     </div>
   );
 }

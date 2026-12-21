@@ -78,129 +78,92 @@ export function formatCanvasLimitedAccessMessage(
   return `${copy.limitedAccessMessagePrefix}${capabilityList}${suffix}`;
 }
 
-export function formatCanvasNodeAddedMessage(nodeName: string, locale?: string): string {
-  const copy = resolveCanvasViewCopy(locale);
-  return `${copy.nodeAddedPrefix} ${nodeName} ${copy.nodeAddedSuffix}`.trim();
+function localizedCanvasMessage(format: (copy: CanvasViewCopy, value: string) => string) {
+  return (value: string, locale?: string) => format(resolveCanvasViewCopy(locale), value);
 }
 
-export function formatCanvasNodeRemovedMessage(nodeName: string, locale?: string): string {
-  const copy = resolveCanvasViewCopy(locale);
-  return `${copy.nodeRemovedPrefix} ${nodeName} ${copy.nodeRemovedSuffix}`.trim();
-}
+export const formatCanvasNodeAddedMessage = localizedCanvasMessage((copy, name) =>
+  `${copy.nodeAddedPrefix} ${name} ${copy.nodeAddedSuffix}`.trim()
+);
+export const formatCanvasNodeRemovedMessage = localizedCanvasMessage((copy, name) =>
+  `${copy.nodeRemovedPrefix} ${name} ${copy.nodeRemovedSuffix}`.trim()
+);
+export const formatUnsupportedCanvasKindMessage = localizedCanvasMessage(
+  (copy, kind) =>
+    `${copy.unsupportedCanvasKindMessagePrefix}"${kind}"${copy.unsupportedCanvasKindMessageSuffix}`
+);
+export const formatDisabledCanvasPluginMessage = localizedCanvasMessage(
+  (copy, kind) =>
+    `${copy.disabledCanvasPluginMessagePrefix}"${kind}"${copy.disabledCanvasPluginMessageSuffix}`
+);
+
+const inspectorErrorMessages = {
+  node_name_required: 'inspectorErrorNodeNameRequired',
+  node_name_invalid: 'inspectorErrorNodeNameInvalid',
+  node_name_too_long: 'inspectorErrorNodeNameTooLong',
+  node_description_invalid: 'inspectorErrorNodeDescriptionInvalid',
+  node_description_too_long: 'inspectorErrorNodeDescriptionTooLong',
+  node_tag_too_long: 'inspectorErrorNodeTagTooLong',
+  node_tags_invalid: 'inspectorErrorNodeTagsInvalid',
+  dbt_package_required: 'inspectorErrorDbtPackageRequired',
+  dbt_source_required: 'inspectorErrorDbtSourceRequired',
+  dbt_schema_required: 'inspectorErrorDbtSchemaRequired',
+  dbt_table_required: 'inspectorErrorDbtTableRequired',
+  dbt_model_name_invalid: 'inspectorErrorDbtModelNameInvalid',
+  dbt_materialization_invalid: 'inspectorErrorDbtMaterializationInvalid',
+  dbt_test_type_invalid: 'inspectorErrorDbtTestTypeInvalid',
+  dbt_test_target_required: 'inspectorErrorDbtTestTargetRequired',
+  dbt_test_column_invalid: 'inspectorErrorDbtTestColumnInvalid',
+  dbt_test_column_not_declared: 'inspectorErrorDbtTestColumnNotDeclared',
+  dbt_test_severity_invalid: 'inspectorErrorDbtTestSeverityInvalid',
+  dvt_schema_required: 'inspectorErrorDvtSchemaRequired',
+  dvt_table_required: 'inspectorErrorDvtTableRequired',
+  dvt_alias_required: 'inspectorErrorDvtAliasRequired',
+  dvt_alias_duplicate: 'inspectorErrorDvtAliasDuplicate',
+  dvt_semantic_field_invalid: 'inspectorErrorDvtSemanticFieldInvalid',
+  dvt_identifier_invalid: 'inspectorErrorDvtIdentifierInvalid',
+  dvt_identifier_too_long: 'inspectorErrorDvtIdentifierTooLong',
+  dvt_identifier_whitespace: 'inspectorErrorDvtIdentifierWhitespace',
+  dvt_connection_required: 'inspectorErrorDvtConnectionRequired',
+  dvt_visual_recipe_invalid: 'inspectorErrorDvtVisualRecipeInvalid',
+  dvt_materialization_invalid: 'inspectorErrorDvtMaterializationInvalid',
+  dvt_write_mode_invalid: 'inspectorErrorDvtWriteModeInvalid',
+  dvt_relational_authoring_draft_invalid: 'inspectorErrorDvtVisualRecipeInvalid',
+  object_file_storage_uri_invalid: 'inspectorErrorObjectFileStorageUriInvalid',
+  object_file_sha256_invalid: 'inspectorErrorObjectFileSha256Invalid',
+  object_file_size_invalid: 'inspectorErrorObjectFileSizeInvalid',
+  object_file_max_bytes_invalid: 'inspectorErrorObjectFileMaxBytesInvalid',
+  object_file_source_credential_ref_invalid: 'inspectorErrorObjectFileSourceCredentialInvalid',
+  object_file_target_relation_invalid: 'inspectorErrorObjectFileTargetRelationInvalid',
+  object_file_target_credential_ref_invalid: 'inspectorErrorObjectFileTargetCredentialInvalid',
+  object_file_column_mapping_invalid: 'inspectorErrorObjectFileColumnMappingInvalid',
+  http_json_endpoint_ref_invalid: 'inspectorErrorHttpJsonEndpointRefInvalid',
+  http_json_auth_credential_ref_invalid: 'inspectorErrorHttpJsonAuthCredentialRefInvalid',
+  http_json_sha256_invalid: 'inspectorErrorHttpJsonSha256Invalid',
+  http_json_size_invalid: 'inspectorErrorHttpJsonSizeInvalid',
+  http_json_max_bytes_invalid: 'inspectorErrorHttpJsonMaxBytesInvalid',
+  http_json_storage_uri_invalid: 'inspectorErrorHttpJsonStorageUriInvalid',
+  http_json_artifact_credential_ref_invalid: 'inspectorErrorHttpJsonArtifactCredentialRefInvalid',
+  http_json_connect_timeout_invalid: 'inspectorErrorHttpJsonConnectTimeoutInvalid',
+  http_json_request_timeout_invalid: 'inspectorErrorHttpJsonRequestTimeoutInvalid',
+  http_json_redirect_limit_invalid: 'inspectorErrorHttpJsonRedirectLimitInvalid',
+} as const satisfies Record<CanvasInspectorNodeDraftErrorCode, keyof CanvasViewCopy>;
 
 export function formatCanvasInspectorNodeDraftError(
   errorCode: CanvasInspectorNodeDraftErrorCode,
   copy: CanvasViewCopy
 ): string {
-  switch (errorCode) {
-    case 'node_name_required':
-      return copy.inspectorErrorNodeNameRequired;
-    case 'node_name_invalid':
-      return copy.inspectorErrorNodeNameInvalid;
-    case 'node_name_too_long':
-      return copy.inspectorErrorNodeNameTooLong;
-    case 'node_description_invalid':
-      return copy.inspectorErrorNodeDescriptionInvalid;
-    case 'node_description_too_long':
-      return copy.inspectorErrorNodeDescriptionTooLong;
-    case 'node_tag_too_long':
-      return copy.inspectorErrorNodeTagTooLong;
-    case 'node_tags_invalid':
-      return copy.inspectorErrorNodeTagsInvalid;
-    case 'dbt_package_required':
-      return copy.inspectorErrorDbtPackageRequired;
-    case 'dbt_source_required':
-      return copy.inspectorErrorDbtSourceRequired;
-    case 'dbt_schema_required':
-      return copy.inspectorErrorDbtSchemaRequired;
-    case 'dbt_table_required':
-      return copy.inspectorErrorDbtTableRequired;
-    case 'dbt_materialization_invalid':
-      return copy.inspectorErrorDbtMaterializationInvalid;
-    case 'dbt_test_type_invalid':
-      return copy.inspectorErrorDbtTestTypeInvalid;
-    case 'dbt_test_target_required':
-      return copy.inspectorErrorDbtTestTargetRequired;
-    case 'dbt_test_column_invalid':
-      return copy.inspectorErrorDbtTestColumnInvalid;
-    case 'dbt_test_column_not_declared':
-      return copy.inspectorErrorDbtTestColumnNotDeclared;
-    case 'dbt_test_severity_invalid':
-      return copy.inspectorErrorDbtTestSeverityInvalid;
-    case 'dvt_schema_required':
-      return copy.inspectorErrorDvtSchemaRequired;
-    case 'dvt_table_required':
-      return copy.inspectorErrorDvtTableRequired;
-    case 'dvt_alias_required':
-      return copy.inspectorErrorDvtAliasRequired;
-    case 'dvt_alias_duplicate':
-      return copy.inspectorErrorDvtAliasDuplicate;
-    case 'dvt_semantic_field_invalid':
-      return copy.inspectorErrorDvtSemanticFieldInvalid;
-    case 'dvt_identifier_invalid':
-      return copy.inspectorErrorDvtIdentifierInvalid;
-    case 'dvt_identifier_too_long':
-      return copy.inspectorErrorDvtIdentifierTooLong;
-    case 'dvt_identifier_whitespace':
-      return copy.inspectorErrorDvtIdentifierWhitespace;
-    case 'dvt_connection_required':
-      return copy.inspectorErrorDvtConnectionRequired;
-    case 'dvt_visual_recipe_invalid':
-      return copy.inspectorErrorDvtVisualRecipeInvalid;
-    case 'dvt_materialization_invalid':
-      return copy.inspectorErrorDvtMaterializationInvalid;
-    case 'dvt_write_mode_invalid':
-      return copy.inspectorErrorDvtWriteModeInvalid;
-    case 'dvt_relational_authoring_draft_invalid':
-      return copy.inspectorErrorDvtVisualRecipeInvalid;
-    case 'object_file_storage_uri_invalid':
-      return copy.inspectorErrorObjectFileStorageUriInvalid;
-    case 'object_file_sha256_invalid':
-      return copy.inspectorErrorObjectFileSha256Invalid;
-    case 'object_file_size_invalid':
-      return copy.inspectorErrorObjectFileSizeInvalid;
-    case 'object_file_max_bytes_invalid':
-      return copy.inspectorErrorObjectFileMaxBytesInvalid;
-    case 'object_file_source_credential_ref_invalid':
-      return copy.inspectorErrorObjectFileSourceCredentialInvalid;
-    case 'object_file_target_relation_invalid':
-      return copy.inspectorErrorObjectFileTargetRelationInvalid;
-    case 'object_file_target_credential_ref_invalid':
-      return copy.inspectorErrorObjectFileTargetCredentialInvalid;
-    case 'object_file_column_mapping_invalid':
-      return copy.inspectorErrorObjectFileColumnMappingInvalid;
-    case 'http_json_endpoint_ref_invalid':
-      return copy.inspectorErrorHttpJsonEndpointRefInvalid;
-    case 'http_json_auth_credential_ref_invalid':
-      return copy.inspectorErrorHttpJsonAuthCredentialRefInvalid;
-    case 'http_json_sha256_invalid':
-      return copy.inspectorErrorHttpJsonSha256Invalid;
-    case 'http_json_size_invalid':
-      return copy.inspectorErrorHttpJsonSizeInvalid;
-    case 'http_json_max_bytes_invalid':
-      return copy.inspectorErrorHttpJsonMaxBytesInvalid;
-    case 'http_json_storage_uri_invalid':
-      return copy.inspectorErrorHttpJsonStorageUriInvalid;
-    case 'http_json_artifact_credential_ref_invalid':
-      return copy.inspectorErrorHttpJsonArtifactCredentialRefInvalid;
-    case 'http_json_connect_timeout_invalid':
-      return copy.inspectorErrorHttpJsonConnectTimeoutInvalid;
-    case 'http_json_request_timeout_invalid':
-      return copy.inspectorErrorHttpJsonRequestTimeoutInvalid;
-    case 'http_json_redirect_limit_invalid':
-      return copy.inspectorErrorHttpJsonRedirectLimitInvalid;
-  }
+  return copy[inspectorErrorMessages[errorCode]];
 }
 
-export function formatUnsupportedCanvasKindMessage(canvasKind: string, locale?: string): string {
-  const copy = resolveCanvasViewCopy(locale);
-  return `${copy.unsupportedCanvasKindMessagePrefix}"${canvasKind}"${copy.unsupportedCanvasKindMessageSuffix}`;
-}
-
-export function formatDisabledCanvasPluginMessage(canvasKind: string, locale?: string): string {
-  const copy = resolveCanvasViewCopy(locale);
-  return `${copy.disabledCanvasPluginMessagePrefix}"${canvasKind}"${copy.disabledCanvasPluginMessageSuffix}`;
-}
+const connectionMessages = {
+  graph_changed: 'connectionGraphChangedMessage',
+  connection_incomplete: 'connectionIncompleteMessage',
+  node_not_found_in_graph: 'nodeNotFoundInGraphMessage',
+  self_connection: 'connectionSelfNotAllowedMessage',
+  duplicate_edge: 'connectionAlreadyExistsMessage',
+  cycle_detected: 'connectionCycleDetectedMessage',
+} as const satisfies Partial<Record<CanvasConnectionRejection['code'], keyof CanvasViewCopy>>;
 
 export function formatCanvasConnectionRejection(
   rejection: CanvasConnectionRejection,
@@ -209,25 +172,15 @@ export function formatCanvasConnectionRejection(
   const copy = resolveCanvasViewCopy(locale);
 
   switch (rejection.code) {
-    case 'graph_changed':
-      return copy.connectionGraphChangedMessage;
-    case 'connection_incomplete':
-      return copy.connectionIncompleteMessage;
-    case 'node_not_found_in_graph':
-      return copy.nodeNotFoundInGraphMessage;
     case 'plugin_policy_missing':
       return formatCanvasCopyTemplate(copy.connectionPluginPolicyUnavailableTemplate, {
         plugin: rejection.pluginId,
       });
-    case 'self_connection':
-      return copy.connectionSelfNotAllowedMessage;
-    case 'duplicate_edge':
-      return copy.connectionAlreadyExistsMessage;
-    case 'cycle_detected':
-      return copy.connectionCycleDetectedMessage;
     case 'plugin_rule_blocked':
       return rejection.reason ?? copy.connectionPluginRuleBlockedFallbackMessage;
     case 'cross_plugin_bridge_missing':
       return `${copy.connectionCrossPluginBridgeMissingPrefix} ${rejection.sourcePluginId} (${rejection.sourceRole}) ${copy.conjunctionAnd} ${rejection.targetPluginId} (${rejection.targetRole}).`;
+    default:
+      return copy[connectionMessages[rejection.code]];
   }
 }

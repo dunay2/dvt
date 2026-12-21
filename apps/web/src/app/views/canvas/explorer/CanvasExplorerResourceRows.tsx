@@ -1,4 +1,5 @@
 /** Render existing catalogue identities with independent activation and metadata disclosure. */
+import { distinguishRelationLabels } from '../canvasRelationLabels';
 import { Box, ChevronRight, Table2 } from 'lucide-react';
 import { useId, type DragEvent } from 'react';
 import { useCanvasNodeActivation } from '../../../components/canvas/useCanvasNodeActivation';
@@ -165,7 +166,7 @@ export function CanvasExplorerResourceRows({
   }>): JSX.Element {
   return (
     <ul className={styles.list}>
-      {items.map((item) => (
+      {distinguishRelationLabels(items, (item) => item.id).map((item) => (
         <CanvasExplorerResourceRow
           key={item.id}
           item={item}

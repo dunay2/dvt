@@ -199,6 +199,7 @@ export const canvasViewAuthoringCopyByKey = {
   inspectorDbtTableLabel: 'Logical table',
   inspectorDbtDatabaseLabel: 'Database',
   inspectorDbtIdentifierLabel: 'Physical table (identifier)',
+  inspectorDbtModelNameLabel: 'dbt model name',
   inspectorDbtAliasLabel: 'Physical model alias',
   inspectorDbtMaterializedLabel: 'Materialized',
   inspectorDbtOriginLabel: 'Origin',
@@ -215,6 +216,7 @@ export const canvasViewAuthoringCopyByKey = {
   inspectorDbtMaterializedEphemeralLabel: 'ephemeral',
   inspectorDbtTestTitle: 'DBT validation',
   inspectorDbtTestTypeLabel: 'Validation rule',
+  inspectorDbtTestTargetPlaceholder: 'Select a connected model',
   inspectorDbtTestTargetLabel: 'Connected model',
   inspectorDbtTestColumnLabel: 'Target column',
   inspectorDbtTestSeverityLabel: 'Severity',
@@ -326,6 +328,8 @@ export const canvasViewAuthoringCopyByKey = {
   inspectorErrorDbtSourceRequired: 'Source is required.',
   inspectorErrorDbtSchemaRequired: 'Schema is required.',
   inspectorErrorDbtTableRequired: 'Table is required.',
+  inspectorErrorDbtModelNameInvalid:
+    'Use lowercase letters, digits and a single underscore between words. For example, sales_orders.',
   inspectorErrorDbtMaterializationInvalid:
     'Materialization must be view, table, incremental, or ephemeral.',
   inspectorErrorDbtTestTypeInvalid: 'Choose a supported DBT validation rule.',

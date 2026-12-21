@@ -546,6 +546,7 @@ export type CanvasViewCopy = {
   readonly inspectorDbtTableLabel: string;
   readonly inspectorDbtDatabaseLabel: string;
   readonly inspectorDbtIdentifierLabel: string;
+  readonly inspectorDbtModelNameLabel: string;
   readonly inspectorDbtAliasLabel: string;
   readonly inspectorDbtMaterializedLabel: string;
   readonly inspectorDbtOriginLabel: string;
@@ -561,6 +562,7 @@ export type CanvasViewCopy = {
   readonly inspectorDbtMaterializedEphemeralLabel: string;
   readonly inspectorDbtTestTitle: string;
   readonly inspectorDbtTestTypeLabel: string;
+  readonly inspectorDbtTestTargetPlaceholder: string;
   readonly inspectorDbtTestTargetLabel: string;
   readonly inspectorDbtTestColumnLabel: string;
   readonly inspectorDbtTestSeverityLabel: string;
@@ -665,6 +667,7 @@ export type CanvasViewCopy = {
   readonly inspectorErrorDbtSourceRequired: string;
   readonly inspectorErrorDbtSchemaRequired: string;
   readonly inspectorErrorDbtTableRequired: string;
+  readonly inspectorErrorDbtModelNameInvalid: string;
   readonly inspectorErrorDbtMaterializationInvalid: string;
   readonly inspectorErrorDbtTestTypeInvalid: string;
   readonly inspectorErrorDbtTestTargetRequired: string;

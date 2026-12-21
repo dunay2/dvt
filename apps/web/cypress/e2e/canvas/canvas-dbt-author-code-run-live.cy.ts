@@ -152,6 +152,8 @@ function configurePaymentSource(): void {
 function configurePaymentModel(): void {
   openNodeWorkbench('orders_model');
   replaceInput('node-name', 'payments model');
+  cy.get('input[name="dbt-model-name"]').should('have.value', 'orders_model');
+  replaceInput('dbt-model-name', 'payments_model');
   replaceInput('dbt-package', 'finance analytics');
   cy.get('select[name="dbt-materialized"]').should('be.enabled').select('table');
   cy.get('select[name="dbt-origin"]').should('be.enabled').select('warehouse_payments');
@@ -162,6 +164,7 @@ function configurePaymentModel(): void {
     metadata: {
       dbt: {
         materialized: 'table',
+        modelName: 'payments_model',
         selectedSourceId: 'warehouse_payments',
         packageName: 'finance analytics',
       },

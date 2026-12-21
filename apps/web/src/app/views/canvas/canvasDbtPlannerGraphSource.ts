@@ -4,7 +4,6 @@ import {
   DBT_STEP_SELECTOR_CUSTOM_KEY,
   OBJECT_FILE_POSTGRES_DBT_BRIDGE_CUSTOM_KEY,
   parseExecutionSelection,
-  isWorkspaceGraphAuthoringEdgeEffectivelyExecutable,
 } from '@dvt/contracts';
 
 import type { CanonicalEdge, CanonicalNode } from '../../types/canonical';
@@ -13,19 +12,18 @@ import {
   resolveDbtExecutableStepKind,
   resolveDbtExecutionScope,
 } from './dbtExecutionScopePolicy';
-import {
-  createDbtNodeAuthoringMetadata,
-  isDbtCompatibleModel,
-  resolveDbtModelConnectedOrigin,
-} from './canvasDbtAuthoringModel';
+import { createDbtNodeAuthoringMetadata, isDbtCompatibleModel } from './canvasDbtAuthoringModel';
 import {
   isObjectFilePostgresNode,
   projectObjectFilePostgresStepTypeConfig,
   type ObjectFilePostgresExecutionScope,
 } from './objectFilePostgresAuthoringModel';
 import type { CanvasExecutionSelectionIntent } from '../../types/canvasExecutionSelection';
-import { normalizeDbtIdentifier } from '../../plugins/dbt/dbtIdentifier';
-import { resolveCompatibleDbtModelOrigins } from './canvasDbtModelArtifactProjection';
+import {
+  indexDbtOrigins,
+  dbtModelReferenceName,
+  validateDbtRelationNames,
+} from './canvasDbtRelationCatalog';
 import { projectDbtTestArtifact } from './canvasDbtTestArtifactProjection';
 import {
   isHttpJsonArtifactNode,
@@ -80,128 +78,76 @@ function resolveExecutableDbtNodes(args: {
   );
 }
 
-function resolveExecutableDependencies(args: {
+type StepInput = Readonly<{
   node: CanonicalNode;
+  nodes: readonly CanonicalNode[];
   edges: readonly CanonicalEdge[];
-  executableNodeIdSet: ReadonlySet<string>;
-}): string[] {
-  return args.edges
-    .filter(isWorkspaceGraphAuthoringEdgeEffectivelyExecutable)
-    .filter(
-      (edge) =>
-        edge.targetId === args.node.id &&
-        args.executableNodeIdSet.has(edge.sourceId) &&
-        args.executableNodeIdSet.has(edge.targetId)
-    )
-    .map((edge) => edge.sourceId)
-    .sort();
+  executionScope: ObjectFilePostgresExecutionScope | undefined;
+  usesObjectFilePostgresStaging: boolean;
+}>;
+
+type StepConfig =
+  | Readonly<{ ok: true; stepTypeConfig?: GenericGraphNodeV1['stepTypeConfig'] }>
+  | Readonly<{ ok: false; message: string }>;
+
+function selectorConfig(selector: string, staging: boolean): StepConfig {
+  return {
+    ok: true,
+    stepTypeConfig: {
+      custom: {
+        ...(staging ? { [OBJECT_FILE_POSTGRES_DBT_BRIDGE_CUSTOM_KEY]: { version: 'v1' } } : {}),
+        [DBT_STEP_SELECTOR_CUSTOM_KEY]: { version: 'v1', selector },
+      },
+    },
+  };
+}
+
+function projectStepConfig(
+  args: StepInput,
+  stepKind: NonNullable<ReturnType<typeof resolveDbtExecutableStepKind>>
+): StepConfig {
+  const { node, executionScope, usesObjectFilePostgresStaging } = args;
+  if (isObjectFilePostgresNode(node))
+    return projectObjectFilePostgresStepTypeConfig({ node, executionScope });
+  if (isHttpJsonArtifactNode(node))
+    return projectHttpJsonArtifactStepTypeConfig({ node, executionScope });
+  if (stepKind === 'DBT_TEST') {
+    const test = projectDbtTestArtifact({ testNode: node, nodes: args.nodes, edges: args.edges });
+    if (!test.ok) return test;
+    return selectorConfig(test.artifact.selector, usesObjectFilePostgresStaging);
+  }
+  return selectorConfig(dbtModelReferenceName(node), usesObjectFilePostgresStaging);
 }
 
 type GenericGraphNodeProjection =
   Readonly<{ ok: true; node: GenericGraphNodeV1 }> | Readonly<{ ok: false; message: string }>;
 
-function buildGenericGraphNode(args: {
-  node: CanonicalNode;
-  nodes: readonly CanonicalNode[];
-  edges: readonly CanonicalEdge[];
-  executableNodeIdSet: ReadonlySet<string>;
-  executionScope: ObjectFilePostgresExecutionScope | undefined;
-  usesObjectFilePostgresStaging: boolean;
-}): GenericGraphNodeProjection {
-  const stepKind = resolveDbtExecutableStepKind(args.node);
-  if (stepKind == null) {
-    return { ok: false, message: `Node ${args.node.id} is not executable.` };
-  }
-
-  const objectFileProjection = isObjectFilePostgresNode(args.node)
-    ? projectObjectFilePostgresStepTypeConfig({
-        node: args.node,
-        executionScope: args.executionScope,
-      })
-    : null;
-  if (objectFileProjection?.ok === false) {
-    return objectFileProjection;
-  }
-  const httpJsonProjection = isHttpJsonArtifactNode(args.node)
-    ? projectHttpJsonArtifactStepTypeConfig({
-        node: args.node,
-        executionScope: args.executionScope,
-      })
-    : null;
-  if (httpJsonProjection?.ok === false) {
-    return httpJsonProjection;
-  }
-
-  const testProjection =
-    args.node.pluginId === 'dbt' && args.node.kind === 'dbt:test'
-      ? projectDbtTestArtifact({
-          testNode: args.node,
-          nodes: args.nodes,
-          edges: args.edges,
-        })
-      : null;
-  if (testProjection?.ok === false) {
-    return testProjection;
-  }
-
-  const selector =
-    testProjection?.ok === true
-      ? testProjection.artifact.selector
-      : isDbtCompatibleModel(args.node) ||
-          (args.node.pluginId === 'dbt' && args.node.kind === 'dbt:snapshot')
-        ? normalizeDbtIdentifier(args.node.name, args.node.id)
-        : null;
-  const dbtStepTypeConfig =
-    selector !== null
-      ? {
-          custom: {
-            ...(args.usesObjectFilePostgresStaging
-              ? { [OBJECT_FILE_POSTGRES_DBT_BRIDGE_CUSTOM_KEY]: { version: 'v1' } }
-              : {}),
-            [DBT_STEP_SELECTOR_CUSTOM_KEY]: { version: 'v1', selector },
-          },
-        }
-      : undefined;
-
-  const nodeMetadata = isDbtCompatibleModel(args.node)
-    ? createDbtNodeAuthoringMetadata(args.node)
-    : null;
-  const connectedOrigin =
-    nodeMetadata == null
-      ? undefined
-      : resolveDbtModelConnectedOrigin(
-          resolveCompatibleDbtModelOrigins({
-            modelNode: args.node,
-            nodes: args.nodes,
-            edges: args.edges,
-          }),
-          nodeMetadata.selectedSourceId
-        );
+function buildGenericGraphNode(
+  args: StepInput &
+    Readonly<{
+      dependsOn: readonly string[];
+      originFor: ReturnType<typeof indexDbtOrigins>;
+    }>
+): GenericGraphNodeProjection {
+  const { node, dependsOn, originFor } = args;
+  const stepKind = resolveDbtExecutableStepKind(node);
+  if (!stepKind) return { ok: false, message: `Node ${node.id} is not executable.` };
+  const config = projectStepConfig(args, stepKind);
+  if (!config.ok) return config;
+  const origin = isDbtCompatibleModel(node)
+    ? originFor(node, createDbtNodeAuthoringMetadata(node).selectedSourceId).selected
+    : undefined;
   return {
     ok: true,
     node: {
-      nodeId: args.node.id,
+      nodeId: node.id,
       stepKind,
-      dependsOn: resolveExecutableDependencies(args),
-      ...(objectFileProjection?.ok === true
-        ? { stepTypeConfig: objectFileProjection.stepTypeConfig }
-        : httpJsonProjection?.ok === true
-          ? { stepTypeConfig: httpJsonProjection.stepTypeConfig }
-          : dbtStepTypeConfig
-            ? { stepTypeConfig: dbtStepTypeConfig }
-            : {}),
+      dependsOn: [...dependsOn],
+      ...(config.stepTypeConfig ? { stepTypeConfig: config.stepTypeConfig } : {}),
       metadata: {
-        displayName: args.node.name,
-        ...(connectedOrigin
-          ? {
-              sourceRef: connectedOrigin.id,
-            }
-          : {}),
-        tags: {
-          kind: args.node.kind,
-          pluginId: args.node.pluginId,
-          role: args.node.role,
-        },
+        displayName: node.name,
+        ...(origin ? { sourceRef: origin.id } : {}),
+        tags: { kind: node.kind, pluginId: node.pluginId, role: node.role },
       },
     },
   };
@@ -225,14 +171,22 @@ export function buildDbtPlannerGraphSource(args: {
     };
   }
 
-  const executableNodeIdSet = new Set(executableNodes.map((node) => node.id));
+  const invalid = validateDbtRelationNames(executableNodes);
+  if (invalid) return { ok: false, message: invalid };
+  const originFor = indexDbtOrigins(args);
+  const { dependencyIdsByNodeId } = buildDbtExecutionScopeGraph({
+    nodes: executableNodes,
+    edges: args.edges,
+    workspaceNodeIds: executableNodes.map((node) => node.id),
+  });
   const usesObjectFilePostgresStaging = executableNodes.some(isObjectFilePostgresNode);
   const graphNodeProjections = executableNodes.map((node) =>
     buildGenericGraphNode({
       node,
       nodes: args.nodes,
       edges: args.edges,
-      executableNodeIdSet,
+      originFor,
+      dependsOn: dependencyIdsByNodeId.get(node.id) ?? [],
       executionScope: args.executionScope,
       usesObjectFilePostgresStaging,
     })
