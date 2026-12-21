@@ -8,6 +8,7 @@ import {
   Workflow,
   TriangleAlert,
 } from 'lucide-react';
+import { CanvasOutputPicker } from './CanvasOutputPicker';
 import { CanvasNodeHeaderAction } from '../../components/canvas/CanvasNodeMenuTrigger';
 import { canvasNodeEmbeddedControlProps } from '../../components/canvas/canvasNodeInteractionBoundary';
 import { Button } from '../../components/ui/button';
@@ -279,6 +280,7 @@ export function CanvasPreviewOutputChoices({
   return (
     <>
       <CanvasNodeHeaderAction.Provider value={action}>{children}</CanvasNodeHeaderAction.Provider>
+      <CanvasOutputPicker outputs={choice.outputs} choose={locate} copy={copy} />
       <PlanBar
         cardControl={cardControl}
         visible={visible}

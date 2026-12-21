@@ -263,6 +263,10 @@ export type CanvasViewCopy = {
   readonly previewPendingTarget: string;
   readonly previewNoSources: string;
   readonly previewReviewConfirmed: string;
+  readonly previewReviewInputs: string;
+  readonly previewChooseOutputAction: string;
+  readonly previewReviewDestination: string;
+  readonly previewDifferentModel: string;
   readonly previewChooseOutputMessage: string;
   readonly previewProvenanceTransformPathRequiredMessage: string;
   readonly runNoPlanMessage: string;

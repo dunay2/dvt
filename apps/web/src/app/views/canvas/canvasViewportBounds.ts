@@ -36,7 +36,27 @@ export function isCardOnScreen(node: Node, viewport: Viewport, frame: Frame): bo
 export function revealCanvasCard(node: Node, camera: Viewport, frame: Frame): Viewport {
   if (!hasCardArea(node)) return camera;
   if (Math.min(frame.clientWidth, frame.clientHeight) <= 0) return camera;
-  return centerCard(node, Math.max(camera.zoom, 0.55), frame);
+  if (!isCardOnScreen(node, camera, frame))
+    return centerCard(node, Math.max(camera.zoom, 0.55), frame);
+  return revealClippedCard(node, camera, frame);
+}
+
+/** A dock can clip a port without hiding the selection. Only correct the affected axis. */
+function revealClippedCard(node: Node, camera: Viewport, frame: Frame): Viewport {
+  const { width, height } = cardSize(node);
+  const { zoom } = camera;
+  const left = node.position.x * zoom;
+  const top = node.position.y * zoom;
+  const minX = port * zoom - left;
+  const maxX = frame.clientWidth - (width + port) * zoom - left;
+  const minY = -top;
+  const maxY = frame.clientHeight - (height + actions) * zoom - top;
+  if (maxX < minX || maxY < minY) return centerCard(node, zoom, frame);
+  return {
+    x: Math.min(maxX, Math.max(minX, camera.x)),
+    y: Math.min(maxY, Math.max(minY, camera.y)),
+    zoom,
+  };
 }
 
 function centerCard(node: Node, preferredZoom: number, frame: Frame): Viewport {
@@ -70,7 +90,7 @@ export function recheckCanvasReveal(
   const after = cardSize(node);
   if (before.height === after.height && before.width === after.width) return current;
   if (!outsideFrame(node, current, frame)) return current;
-  return centerCard(node, current.zoom, frame);
+  return revealClippedCard(node, current, frame);
 }
 
 export function outsideFrame(node: Node, viewport: Viewport, element: Frame) {

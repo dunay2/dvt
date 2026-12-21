@@ -56,6 +56,25 @@ it('distinguishes partial clipping from total disappearance and bounds a deliber
   expect(outsideFrame(card, next, short)).toBe(false);
 });
 
+it('keeps the visible axis and shifts only clipped pixels when the inspector opens', () => {
+  const view = { x: -310, y: -214, zoom: 0.75 };
+  const frame = { clientWidth: 464, clientHeight: 438 };
+  const next = revealCanvasCard(card, view, frame);
+  expect(next).toEqual({ ...view, x: -319 });
+  expect(outsideFrame(card, next, frame)).toBe(false);
+  expect(revealCanvasCard(card, next, frame)).toEqual(next);
+});
+
+it('retains a deliberately small zoom when only the bottom of the card is clipped', () => {
+  const view = { x: -110, y: -20, zoom: 0.4 };
+  const frame = { clientWidth: 570, clientHeight: 160 };
+  const next = revealCanvasCard(card, view, frame);
+  expect(next.zoom).toBe(view.zoom);
+  expect(next.x).toBe(view.x);
+  expect(next.y).toBeCloseTo(-35.6);
+  expect(outsideFrame(card, next, frame)).toBe(false);
+});
+
 it('rechecks the expanded card after crossing the automatic density boundary', () => {
   const compact = { ...card, measured: { width: 386, height: 50 } };
   const pane = { clientWidth: 516, clientHeight: 265 };

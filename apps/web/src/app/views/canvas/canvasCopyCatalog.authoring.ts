@@ -3,6 +3,11 @@ import type { CanvasViewCopy } from './canvasCopy.types';
 export const canvasViewAuthoringCopyByKey = {
   // Flow selection and review precede an explicit Execution Preview.
   previewOutputLabel: 'Output',
+  previewReviewInputs: 'Review inputs',
+  previewChooseOutputAction: 'Choose output',
+  previewReviewDestination: 'Review output · {output}',
+  previewDifferentModel:
+    'The plan targets {output}. Review that output or choose another before continuing.',
   previewReviewPlan: 'View plan',
   previewHidePlan: 'Hide plan',
   previewScopeTitle: 'Selected scope',

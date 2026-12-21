@@ -17,6 +17,82 @@ const viewport = '[data-testid="canvas-viewport"]:visible';
 const candidates = '[data-slot="canvas-preview-output-choices"]';
 const modelCard = '.react-flow__node[data-id="join-transform"]';
 
+function visitTwoOutputs(): void {
+  const draft = stubWorkbenchScenario('saved-join', { allowPreview: true, allowSql: true });
+  const first = draft.nodes.find((node) => node.id === 'join-transform')!;
+  const second = { ...first, id: 'other-model', name: 'Other orders' };
+  const membership = {
+    nodeIds: [...draft.nodeIds, second.id],
+    nodePositions: { ...draft.nodePositions, [second.id]: { x: 445, y: 595 } },
+    nodes: [...draft.nodes, second],
+    edges: [
+      ...draft.edges,
+      ...draft.edges.map((edge) => ({ ...edge, id: 'other-' + edge.id, targetId: second.id })),
+    ],
+  };
+  Object.assign(draft, membership, {
+    canvases: draft.canvases?.map((doc) =>
+      doc.canvas.id === draft.activeCanvasId ? { ...doc, ...membership } : doc
+    ),
+  });
+  visitWorkbenchCanvas();
+}
+
+describe('Flow command context', () => {
+  it('reveals model inputs when there is no selectable output', () => {
+    cy.viewport(1280, 800);
+    stubWorkbenchScenario('pending-join', { allowPreview: true });
+    visitWorkbenchCanvas();
+    cy.get('#shell-operational-problems').click();
+    cy.get('[data-slot="shell-review-output"]').should('not.exist');
+    cy.get('[data-view="problems"]').contains('button', 'Review inputs').focus();
+    pressNativeKey('Enter');
+    cy.get('[data-view="problems"]').should('not.exist');
+    cy.get('[data-slot="canvas-node-workbench-panel"] [aria-selected="true"]').should(
+      'contain.text',
+      'Inputs'
+    );
+    cy.get('[role="dialog"]').should('not.exist');
+    cy.then(() => expect(getE2eApiCalls(/\/preview|\/runs$/, 'POST')).to.have.length(0));
+  });
+  it('resolves an ambiguous output from Problems and requires review when inspection departs from that target', () => {
+    cy.viewport(1440, 900);
+    visitTwoOutputs();
+    const choose = '[data-slot="shell-review-output"]';
+    const preview = '[data-slot="shell-preview-command"]';
+    const run = '[data-slot="shell-run-command"]';
+    cy.get(choose).should('be.visible').and('contain.text', 'Choose output');
+    cy.get(preview).should('not.exist');
+    cy.get('#shell-operational-problems').click();
+    cy.contains('button', 'Review Flow outputs').click();
+    cy.get('[role="dialog"]').within(() => {
+      cy.contains('button', 'Customer orders').should('be.visible');
+      cy.contains('button', 'Other orders').click();
+    });
+    cy.get('[role="dialog"]').should('not.exist');
+    cy.get(candidates).find('select').should('have.value', 'other-model');
+    cy.get(preview).should('be.enabled');
+    cy.get('[data-slot="shell-plan-destination"]')
+      .should('be.visible')
+      .and('contain.text', 'Other orders →');
+    cy.get(
+      '[data-slot="canvas-explorer-panel"]:visible [data-element-id="join-transform"]'
+    ).click();
+    cy.get(choose).should('contain.text', 'Other orders');
+    cy.get(candidates).find('select').should('have.value', 'other-model');
+    cy.get(preview).should('not.exist');
+    cy.get(run).should('not.exist');
+    cy.get(choose).click();
+    cy.get('[data-slot="canvas-explorer-panel"]:visible [data-element-id="other-model"]').should(
+      'have.attr',
+      'aria-pressed',
+      'true'
+    );
+    cy.get(preview).should('be.enabled');
+    cy.then(() => expect(getE2eApiCalls(/\/preview|\/runs$/, 'POST')).to.have.length(0));
+  });
+});
+
 describe('Canvas visual audit', () => {
   beforeEach(() => {
     cy.viewport(1223, 637);
@@ -26,7 +102,6 @@ describe('Canvas visual audit', () => {
   });
 
   it('offers a stable output target while the graph details are compact', () => {
-    cy.get(`${viewport} .react-flow__controls-fitview`).click();
     cy.get(`${modelCard} [data-slot="graph-node-card-title"]`).click();
     cy.get(`${viewport} .react-flow__controls-zoomout`).click().click();
     cy.get(viewport).should('have.attr', 'data-overview', 'true');
@@ -47,7 +122,6 @@ describe('Canvas visual audit', () => {
   });
 
   it('returns to the same Canvas and selects an admitted output without creating a Preview', () => {
-    cy.get(`${viewport} .react-flow__controls-fitview`).click();
     cy.get<string>('@previewInput').then((id) => {
       cy.get(`.react-flow__node[data-id="${id}"] [data-slot="graph-node-card-title"]`).rightclick();
     });

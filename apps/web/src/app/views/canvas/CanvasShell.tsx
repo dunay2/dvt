@@ -30,6 +30,7 @@ import { CanvasRunModelRouteEntry } from './CanvasRunModelRouteEntry';
 import { useCanvasOperationDataTab } from './useCanvasOperationDataTab';
 import { useCanvasShellSourceImport } from './useCanvasShellSourceImport';
 import { useCanvasShellGraphPresentation } from './useCanvasShellGraphPresentation';
+import { FlowOutputPickerContext, useFlowOutputReview } from './useFlowOutputReview';
 import { useCanvasFirstModelDraft } from './firstModelDraft/useCanvasFirstModelDraft';
 import { withCanvasFirstModelDraft } from './firstModelDraft/CanvasFirstModelDraft';
 import {
@@ -228,6 +229,19 @@ export default function CanvasShell({
     openDbtProjectImport: onDbtProjectImported == null ? undefined : openDbtProjectImport,
   });
   const firstModelVisible = modelBrowser.firstModelDraftVisible && !model.active && !code.active;
+  const activeModelId = model.active && !code.active ? model.selected?.id : null;
+  const inspected = layout.inspectorPanelVisible ? panels.inspectorNode : null;
+  const flowOutput = useFlowOutputReview({
+    canvasId: panels.activeCanvasId,
+    readiness: chromeState.planRunReadiness,
+    models: model.modelIds,
+    activeModelId: activeModelId ?? inspected?.id,
+    inspect: graphCommands.onInspectNode,
+    showCanvas: () => {
+      model.setActive(false);
+      code.showCanvas();
+    },
+  });
   const activeLayout = withCanvasFirstModelDraft(
     workbenchLayout,
     firstModel,
@@ -251,8 +265,8 @@ export default function CanvasShell({
           className={styles.workspace}
         >
           <CanvasRunModelRouteEntry
-            activeModelId={model.active && !code.active ? model.selected?.id : null}
-            inspectedNodeId={layout.inspectorPanelVisible ? panels.inspectorNode?.id : undefined}
+            activeModelId={activeModelId}
+            inspectedNodeId={inspected?.id}
             canvasId={panels.activeCanvasId}
             state={chromeState.routeState}
             nodes={panels.inspectorGraphNodes}
@@ -268,57 +282,60 @@ export default function CanvasShell({
               chromeState={chromeState}
               runSnapshot={runSnapshot}
               onPreviewExecutionPlan={chromeCommands.onPreviewExecutionPlan}
-              onReviewPreviewOutput={() => {
-                model.setActive(false);
-                code.showCanvas();
-                focus.enter(
-                  '[data-slot="canvas-preview-output-choices"] :is(button, select), [data-slot="canvas-preview-output-choices"][tabindex]'
-                );
-              }}
+              activeModelId={
+                activeModelId ?? (inspected?.role === 'transform' ? inspected.id : undefined)
+              }
+              onReviewPreviewOutput={
+                (layout.canSelectNodes ?? panels.userPermissions.canEditEdges)
+                  ? flowOutput.review
+                  : undefined
+              }
               onStartRun={chromeCommands.onRun}
               selectionRecoveryCommands={chromeCommands.executionSelectionRecovery}
               dataSampleTabs={graphPresentation.dataSampleTabs}
               operationDataTab={model.selected == null ? undefined : operationData.tab}
             />
           )}
-          <CanvasCodeRouteEntry
-            ownerKey={code.ownerKey}
-            modelOwnerKey={
-              catalogue === 'ready' ? (modelBrowser.scopeKey ?? panels.activeCanvasId) : null
-            }
-            modelLoading={
-              catalogue === 'loading' ? <ModelEntryLoading language={language} /> : null
-            }
-            onOpen={onWorkbenchEntry}
-          >
-            <CanvasShellMainPanel
-              projectFiles={projectFiles}
-              layout={activeLayout}
-              panels={graphPresentation.panels}
-              graph={graphPresentation.graph}
-              chromeState={chromeState}
-              graphCommands={graphCommands}
-              chromeCommands={chromeCommands}
-              onSelectCanvas={model.selectCanvas}
-              onAddCanvas={model.addCanvas}
-              onOpenSourceImport={sourceImport.open}
-              onOpenProjectCode={
-                code.available
-                  ? () => {
-                      void openProjectCode();
-                    }
-                  : undefined
+          <FlowOutputPickerContext.Provider value={flowOutput.picker}>
+            <CanvasCodeRouteEntry
+              ownerKey={code.ownerKey}
+              modelOwnerKey={
+                catalogue === 'ready' ? (modelBrowser.scopeKey ?? panels.activeCanvasId) : null
               }
-              onOpenCanvasSettings={openCanvasSettings}
-              onOpenModelEditor={openModel}
-              contextMenuPresenter={contextMenuPresenter}
-              workspaceTask={sourceImport.renderTask(
-                firstModelVisible
-                  ? () => focus.enter('[data-slot="canvas-first-model-add-source"]')
-                  : contextMenuPresenter.restoreContextMenuOpenerFocus
-              )}
-            />
-          </CanvasCodeRouteEntry>
+              modelLoading={
+                catalogue === 'loading' ? <ModelEntryLoading language={language} /> : null
+              }
+              onOpen={onWorkbenchEntry}
+            >
+              <CanvasShellMainPanel
+                projectFiles={projectFiles}
+                layout={activeLayout}
+                panels={graphPresentation.panels}
+                graph={graphPresentation.graph}
+                chromeState={chromeState}
+                graphCommands={graphCommands}
+                chromeCommands={chromeCommands}
+                onSelectCanvas={model.selectCanvas}
+                onAddCanvas={model.addCanvas}
+                onOpenSourceImport={sourceImport.open}
+                onOpenProjectCode={
+                  code.available
+                    ? () => {
+                        void openProjectCode();
+                      }
+                    : undefined
+                }
+                onOpenCanvasSettings={openCanvasSettings}
+                onOpenModelEditor={openModel}
+                contextMenuPresenter={contextMenuPresenter}
+                workspaceTask={sourceImport.renderTask(
+                  firstModelVisible
+                    ? () => focus.enter('[data-slot="canvas-first-model-add-source"]')
+                    : contextMenuPresenter.restoreContextMenuOpenerFocus
+                )}
+              />
+            </CanvasCodeRouteEntry>
+          </FlowOutputPickerContext.Provider>
           <CanvasSettingsDialog
             open={canvasSettingsOpen}
             impactOverlayEnabled={chromeState.impactOverlayEnabled}

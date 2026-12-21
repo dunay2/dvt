@@ -3,7 +3,7 @@
  * @decision Keep status in the shared tooltip instead of occupying header space.
  * @consequence A disabled command retains native gating and a focusable help target.
  */
-import { FileSearch, Play } from 'lucide-react';
+import { FileSearch, ListTree, Play } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
 
@@ -39,8 +39,35 @@ export function ShellRunStatusIndicator({
     return null;
   }
   const { observedRun } = contribution.runs;
+  const { review, destination } = contribution.preview;
+  if (review) {
+    return (
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        data-slot="shell-review-output"
+        className={styles.reviewOutput}
+        title={destination ? review.detail + ' · ' + destination : review.detail}
+        aria-label={review.label}
+        onClick={review.onReview}
+      >
+        <ListTree aria-hidden="true" className={topAppBarClasses.menuTriggerIcon} />
+        <span className="truncate">{destination ?? review.label}</span>
+      </Button>
+    );
+  }
   return (
     <>
+      {destination && (
+        <span
+          className={styles.runDestination}
+          data-slot="shell-plan-destination"
+          title={destination}
+        >
+          {destination}
+        </span>
+      )}
       <Button
         type="button"
         variant="ghost"

@@ -48,10 +48,12 @@ export function ShellTopBar({
   const effectiveConnectionStatus = connectionStateOverride ?? connectionStatus;
   const copy = resolveShellTopBarCopy(applicationLanguage);
   const navigationDisposition = resolveShellNavigationDisposition(location.pathname);
-  const showCanvasIdentity =
+  const identity =
     routeHeading == null &&
     navigationDisposition.reason === 'workbench_route' &&
-    showCanvasWorkspaceIdentity;
+    showCanvasWorkspaceIdentity ? (
+      <CanvasWorkspaceTopBarIdentity modelEntryPending={isCanvasModelRouteEntry(location.state)} />
+    ) : null;
   const shellViewControls = resolveShellViewControls(navigationDisposition);
 
   return (
@@ -67,13 +69,9 @@ export function ShellTopBar({
             <AppBrandMark className={styles.appBrandMark} />
           </span>
 
-          {location.pathname === '/sql' || location.pathname === '/canvas' ? (
+          {['/sql', '/canvas'].includes(location.pathname) ? (
             <WorkbenchHeaderSlot hidden={!showCanvasWorkspaceIdentity}>
-              {showCanvasIdentity && (
-                <CanvasWorkspaceTopBarIdentity
-                  modelEntryPending={isCanvasModelRouteEntry(location.state)}
-                />
-              )}
+              {identity}
             </WorkbenchHeaderSlot>
           ) : (
             <>
@@ -83,17 +81,15 @@ export function ShellTopBar({
                   <h1 className={styles.routeHeadingTitle}>{routeHeading.title}</h1>
                 </div>
               )}
-              {showCanvasIdentity && (
-                <CanvasWorkspaceTopBarIdentity
-                  modelEntryPending={isCanvasModelRouteEntry(location.state)}
-                />
-              )}
+              {identity}
             </>
           )}
         </div>
 
         <div className={styles.runActions}>
-          <ShellRunStatusIndicator contribution={operationalDrawerContribution} copy={copy} />
+          {identity && location.pathname === '/canvas' && (
+            <ShellRunStatusIndicator contribution={operationalDrawerContribution} copy={copy} />
+          )}
         </div>
         <div data-slot="shell-top-bar-command-cluster" className={topAppBarClasses.commandCluster}>
           <ShellWorkspaceBreadcrumb copy={copy} />
