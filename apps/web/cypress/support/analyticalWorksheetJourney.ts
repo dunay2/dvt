@@ -102,10 +102,15 @@ function inspectSavedCase(saved: SavedCase): void {
   cy.get('[data-slot="canvas-node-workbench-close"]').click();
 }
 
-export function proveWorksheetExample(example: WorksheetCase, connectionId: string): void {
+export function proveWorksheetExample(
+  example: WorksheetCase,
+  connectionId: string,
+  checkRows?: (rows: SavedCase['original']['rows']) => void
+): void {
   cy.log(example.id);
   executeOriginal(example, connectionId);
   readOriginal(example, connectionId).then((original) => {
+    checkRows?.(original.rows);
     prepareExample(example);
     readProposal(example, original).then((proposal) => {
       expect(proposal.connectionRef.connectionId).to.equal(connectionId);

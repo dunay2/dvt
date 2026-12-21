@@ -553,10 +553,58 @@ must reject a rewrite that would drop the total. Check identity, field types,
 multiplicity and ordered results on empty input and on nullable joined data
 after reopening the model.
 
-Reject unsupported syntax as a whole: other grouping sets, other windows, ordinary DISTINCT,
-function calls, casts/coercions, correlated/lateral/USING/NATURAL/aliased joins,
-parameters, writes and locking. Unsupported literal/native type meanings must
-be diagnosed, not widened. Syntax validity does not imply representability.
+### Lateral selections per input occurrence
+
+[PostgreSQL evaluates a lateral subquery for each row on its left](https://www.postgresql.org/docs/16/queries-table-expressions.html#QUERIES-LATERAL).
+The [correlation decision](https://github.com/dunay2/dvt/issues/4157#issuecomment-7909744809)
+uses the same authorized source bindings, expression catalog and PostgreSQL
+projector as a direct JOIN. Preserve duplicate outer rows even if every visible
+value compares equal. A customer key alone cannot distinguish occurrences,
+including two rows with different thresholds for the same customer.
+
+```text
+outer relation → number each occurrence ─┐
+right relation ─────────────────────────┴→ join on the local predicate
+ → rank within occurrence by the local order → keep the requested range
+ → project outer fields and selected fields under their SQL aliases
+ → apply remaining outer qualifications and the enclosing SELECT
+```
+
+For CROSS JOIN LATERAL, the corresponding comma form and inner joins, bind
+the lateral SELECT against one local FROM item and the visible outer
+bindings. Resolve local names before outer names. Expand an unqualified
+star inside the lateral projection from the local item alone. Keep direct
+right fields and their aliases, including fields omitted from the local
+projection when they are needed for ordering. A bounded selection needs
+its own order. Keep explicit directions and NULL placement. Reuse the
+nonnegative i64 fetch bounds. Reject an unrepresentable bound. With no
+range, the predicate alone determines membership and the enclosing ORDER BY
+remains the only promised output order.
+
+For LEFT JOIN LATERAL ... ON TRUE with a positive count or no count and zero
+offset, apply the predicate as a left join before ranking. A missing match
+then supplies a single null-extended row. Reject forms where a later
+filter could discard that row. Reject unsupported modifiers, correlations outside the visible
+scope, indirect output expressions, shadowed relation aliases
+and missing inputs before saving. Keep the two helper ordinals private to
+the plan. Reopen using the supplied read occurrences and compare names,
+types, row multiplicity, nulls and any promised output order in PostgreSQL.
+
+### Provenance at the boundary of a view
+
+Bind an admitted PostgreSQL view such as `demo_sales_stage.staged_sales_lines`
+to its authorized SourceRef and the observed field identities. The worksheet
+and semantic editor can follow those fields through the generated model.
+The exposed view is the read boundary. Its definition and underlying tables
+require separately authorized lineage evidence under [#2945](https://github.com/dunay2/dvt/issues/2945).
+Never fabricate base-table fields, read a definition on the user's behalf
+or expand the connection scope during conversion.
+
+Reject unsupported syntax as a whole, including other grouping sets, other
+windows, ordinary DISTINCT, unregistered functions, unadmitted casts or
+coercions, other correlated subqueries, USING, NATURAL and aliased joins,
+parameters, writes and locking. Diagnose unsupported literal or native types
+before admitting an executable projection.
 
 ## Worksheet proposals without physical inputs
 

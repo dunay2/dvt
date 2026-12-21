@@ -4,6 +4,7 @@ import { resolvePostgresFieldType } from '@dvt/postgres-projection';
 import type { Client } from 'pg';
 
 import { modelSqlAnalyticsCases } from './modelSqlSource.analytics.js';
+import { lateralCases } from './modelSqlSource.lateral.js';
 
 export async function createModelSqlSourceFixtures(client: Client): Promise<ModelSqlSourceContext> {
   await client.query(`
@@ -145,6 +146,7 @@ export async function seedModelSqlSourceFixtures(
 
 export const modelSqlSourceCases = [
   ...modelSqlAnalyticsCases,
+  ...lateralCases,
   {
     sql: `SELECT c.country, GROUPING(c.country) AS es_total, SUM(o.order_id) AS neto_cent
       FROM orders AS o JOIN client AS c ON c.client_id = o.client_id

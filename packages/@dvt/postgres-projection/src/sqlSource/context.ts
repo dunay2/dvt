@@ -46,6 +46,8 @@ export type SqlNameBinding = Readonly<{
   name: string;
   qualifier: string | null;
   physicalPath?: readonly string[];
+  /** A nearer SQL name scope also declares this column. */
+  qualifiedOnly?: boolean;
   ordinal: number;
 }>;
 export type SqlScope = Readonly<{

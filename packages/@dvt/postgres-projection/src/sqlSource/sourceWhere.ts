@@ -11,8 +11,8 @@ import {
   type SqlScope,
 } from './context.js';
 import { filterSourceRows } from './filterRelation.js';
+import { combineSqlSources } from './joins.js';
 import { sourcePredicate } from './predicates.js';
-import { combineSqlSources } from './relations.js';
 
 function conjuncts(node: PostgresAstNode): readonly PostgresAstNode[] {
   if (node['BoolExpr'] == null) return [node];

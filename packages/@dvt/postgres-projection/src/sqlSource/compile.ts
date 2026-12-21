@@ -34,71 +34,14 @@ import { bindGroupedTargets } from './groupedTargets.js';
 import { preserveSqlOutputIdentity } from './identity.js';
 import { compileLiteralRow } from './literalRow.js';
 import { fetchSqlSource, orderSqlSource } from './ordering.js';
-import { combineSqlSources, sourceFromSyntax } from './relations.js';
+import { appendSourceItem, sourceFromSyntax } from './relations.js';
 import { prepareRetainedSourceAuthority } from './retainedReadAuthority.js';
 import { bindScalarTargets } from './scalarTargets.js';
+import { admitSelect, admitSelectClauses } from './selectClauses.js';
 import { projectSourceTargets, selectSourceTargets } from './selection.js';
 import { compileSourceSet } from './setOperations.js';
 import { applySourceWhere } from './sourceWhere.js';
 
-const selectFields = new Set([
-  'distinctClause',
-  'intoClause',
-  'targetList',
-  'fromClause',
-  'whereClause',
-  'groupClause',
-  'groupDistinct',
-  'havingClause',
-  'windowClause',
-  'valuesLists',
-  'sortClause',
-  'limitOffset',
-  'limitCount',
-  'limitOption',
-  'lockingClause',
-  'withClause',
-  'op',
-  'all',
-  'larg',
-  'rarg',
-]);
-function admitSelectClauses(select: PostgresAstNode): void {
-  const rejected = [
-    Object.keys(select).some((key) => !selectFields.has(key)),
-    ['valuesLists', 'lockingClause'].some((key) => sqlList(select[key]).length > 0),
-    ['intoClause', 'withClause', 'larg', 'rarg'].some((key) => select[key] != null),
-  ];
-  if (rejected.some(Boolean))
-    sourceError(
-      'unsupported_sql',
-      'SELECT contains a construct outside the admitted Model source profile.',
-      select
-    );
-}
-
-function admitSelectModifiers(select: PostgresAstNode): void {
-  const rejected = [
-    select['groupDistinct'] === true,
-    ![undefined, 'LIMIT_OPTION_DEFAULT', 'LIMIT_OPTION_COUNT'].includes(
-      select['limitOption'] as string | undefined
-    ),
-  ];
-  if (rejected.some(Boolean))
-    sourceError(
-      'unsupported_sql',
-      'SELECT contains a construct outside the admitted Model source profile.',
-      select
-    );
-}
-
-function admitSelect(node: PostgresAstNode): PostgresAstNode {
-  if (Object.keys(node).length !== 1 || node['SelectStmt'] == null)
-    return sourceError('unsupported_sql', 'Exactly one SELECT source is required.', node);
-  const { withClause: _with, ...select } = sqlObject(node['SelectStmt']);
-  admitSelectModifiers(select);
-  return select;
-}
 function compileSelect(
   state: SqlCompilationState,
   node: PostgresAstNode,
@@ -128,7 +71,10 @@ function compileSelect(
       (query, nested, columns) => compileSelect(state, query, nested, columns),
       depth + 1
     );
-  let scope = sources.map(from).reduce((left, right) => combineSqlSources(state, left, right));
+  let scope = from(sources[0]);
+  for (const item of sources.slice(1)) {
+    scope = appendSourceItem(state, scope, sqlObject(item), from);
+  }
   if (select['whereClause'] != null) {
     scope = applySourceWhere(state, scope, sqlObject(select['whereClause']), from);
   }

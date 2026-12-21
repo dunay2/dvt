@@ -174,6 +174,9 @@ another suite catalog, runner or command/query rail.
   the same worksheet command and compare all columns, types, ordered rows
   and multiplicities with the original statement, with a limit above both
   result sizes. A truncated full execution fails the proof.
+  [The lateral companion](https://github.com/dunay2/dvt/issues/4157#issuecomment-7910285832)
+  also checks the best sale per customer. A customer with no sales survives
+  only the LEFT variant, with a NULL sales key and amount.
 - The typed PostgreSQL JOIN proof creates two source tables only in the
   selected closure's disposable database. Use native Chrome with
   `node scripts/run-selected-closure-live-proof.cjs --spec apps/web/cypress/e2e/canvas/canvas-postgres-typed-join-live.cy.ts`.

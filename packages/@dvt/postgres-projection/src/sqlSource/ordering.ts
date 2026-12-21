@@ -27,7 +27,9 @@ import {
 import { resolveSourceOrdinal, sourceFieldExpression, sqlColumnParts } from './references.js';
 import type { SqlTargetSelection } from './selection.js';
 
-function exactFetchBound(value: unknown): bigint | null {
+export const MAX_FETCH_BOUND = 9_223_372_036_854_775_807n;
+
+export function exactFetchBound(value: unknown): bigint | null {
   if (value == null) return null;
   const node = sqlObject(sqlObject(value)['A_Const']);
   if (node['isnull'] === true) return null;
@@ -39,7 +41,7 @@ function exactFetchBound(value: unknown): bigint | null {
       node
     );
   const bound = BigInt(text);
-  if (bound > 9_223_372_036_854_775_807n)
+  if (bound > MAX_FETCH_BOUND)
     return sourceError('unsupported_sql', 'Fetch bound exceeds signed i64.', node);
   return bound;
 }
