@@ -1,5 +1,9 @@
 // @vitest-environment jsdom
 
+import type {
+  WorkspaceGraphDraftReadResponse,
+  WorkspaceGraphDraftSaveResponse,
+} from '@dvt/contracts';
 import { describe, expect, it } from 'vitest';
 
 import { createApiWorkspaceGraphDraftAuthoringPort } from './workspaceGraphDraftAuthoring.api';
@@ -117,6 +121,59 @@ describe('workspaceGraphDraftAuthoring api port', () => {
     await expect(port.readGraphDraft()).resolves.toEqual(responseBody);
     expect(requestRaw).toHaveBeenCalledWith(buildWorkspaceGraphDraftEndpoint(scope), {
       method: 'GET',
+    });
+  });
+
+  describe.each(['read', 'save'] as const)('typed denial on %s', (operation) => {
+    function challenge(
+      reason: 'unauthenticated' | 'workspace_scope_denied',
+      status: number
+    ): Promise<WorkspaceGraphDraftReadResponse | WorkspaceGraphDraftSaveResponse> {
+      const scope = buildWorkspaceScope();
+      setWorkspaceScope(scope);
+      const capability = {
+        scope,
+        mode: 'forbidden',
+        canRead: false,
+        canWrite: false,
+        reason,
+      } as const;
+      const read = buildDraftReadDeniedResponse(scope, { capability });
+      const denial =
+        operation === 'read'
+          ? read
+          : buildDraftSaveDeniedResponse(scope, {
+              capability,
+              auditRef: { ...read.auditRef, action: 'draft_write' },
+            });
+      const { port } = createAuthoringPortHarness({
+        requestRaw: async () => jsonResponse(denial, status),
+      });
+      return operation === 'read'
+        ? port.readGraphDraft()
+        : port.saveGraphDraft(buildAuthoringSaveInput(scope));
+    }
+
+    it.each([
+      ['unauthenticated', 401],
+      ['workspace_scope_denied', 403],
+    ] as const)('keeps %s on HTTP %s', async (reason, status) => {
+      await expect(challenge(reason, status)).resolves.toMatchObject({
+        kind: 'denied',
+        capability: { reason, canRead: false, canWrite: false },
+      });
+    });
+
+    it.each([
+      ['unauthenticated', 200],
+      ['workspace_scope_denied', 200],
+      ['unauthenticated', 403],
+      ['workspace_scope_denied', 401],
+    ] as const)('rejects %s on HTTP %s', async (reason, status) => {
+      await expect(challenge(reason, status)).rejects.toMatchObject({
+        name: 'ApiError',
+        statusCode: status,
+      });
     });
   });
 
