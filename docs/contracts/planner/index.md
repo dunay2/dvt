@@ -34,10 +34,12 @@ ExecutionPlan and planner-related schemas and admission contracts.
 - `packages/@dvt/contracts/src/contracts/planner/DvtSubstraitCapabilityCatalogSchema.v1.ts`
 - `packages/@dvt/contracts/src/contracts/planner/DvtSubstraitCapabilityIdentity.v1.ts`
 - `packages/@dvt/contracts/src/contracts/planner/DvtSubstraitFieldBindingHierarchy.v1.ts`
+- `packages/@dvt/contracts/src/contracts/planner/DvtSubstraitFunctionInvocation.v1.ts`
 - `packages/@dvt/contracts/src/contracts/planner/DvtSubstraitLiteralRow.v1.ts`
 - `packages/@dvt/contracts/src/contracts/planner/DvtSubstraitLiteralRowValues.v1.ts`
 - `packages/@dvt/contracts/src/contracts/planner/DvtSubstraitPlanBinary.v1.ts`
 - `packages/@dvt/contracts/src/contracts/planner/DvtSubstraitPlanFieldPolicy.v1.ts`
+- `packages/@dvt/contracts/src/contracts/planner/DvtSubstraitPostgresNumeric.v1.ts`
 - `packages/@dvt/contracts/src/contracts/planner/DvtSubstraitProducerReference.v1.ts`
 - `packages/@dvt/contracts/src/contracts/planner/DvtSubstraitProductNeeds.v1.ts`
 - `packages/@dvt/contracts/src/contracts/planner/DvtSubstraitProfile.v1.ts`

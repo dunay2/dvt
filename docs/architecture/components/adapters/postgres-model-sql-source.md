@@ -300,6 +300,35 @@ named windows have the same canonical representation. Each SELECT owns its
 window bindings, including inside a CTE and on each side of a set operation.
 See [#4155](https://github.com/dunay2/dvt/issues/4155).
 
+#### PostgreSQL numeric operations with a bounded result
+
+```text
+SQL AST -> window binding -> WindowFunction(value i64, type decimal<38,S>)
+        -> typed profile -> round(avg(field) OVER frame, S) -> decimal38 check
+        -> editable SQL -> original input type, order and frame
+```
+
+[Q08 and the measured upstream gap](https://github.com/dunay2/dvt/issues/4155#issuecomment-7907545827)
+use the existing model compilation, projection and preview rails. A standard
+integer average discards the fraction. A decimal average retains its input
+scale. Increasing the input scale can change PostgreSQL rounding near the
+bigint limits. Keep PostgreSQL's native intermediate inside a versioned
+[Substrait simple extension](https://substrait.io/extensions/) in the same
+capability catalogue. The extension URN is
+`extension:io.github.dunay2.dvt:postgres_numeric_v1`. Support is specific to PostgreSQL.
+
+`round_avg:i64_dec` takes the original bigint value and a required type
+argument `decimal<38,S>`. It returns nullable `decimal<38,S>`, with S from
+0 through 19 to accommodate the full bigint range. Only an explicit integer
+scale on `ROUND(AVG(field) OVER window, S)` and the ordered ROWS frames above
+qualify. AVG ignores nulls and returns null for an all-null frame. The type
+argument contributes no field reference. Validate it against the result
+before emitting SQL. Reject foreign signatures, modifiers, other input types,
+bare averages and unsupported frames. This does not admit unconstrained
+numeric fields or add a new operation to the editor palette.
+
+#### Common table expressions
+
 A nonrecursive CTE resolves in its declaration scope. A single use compiles
 as an ordinary subquery. For repeated uses the compiler stores one PlanRel
 per shared definition, after the root, in dependency order. A ReferenceRel

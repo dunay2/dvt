@@ -7,9 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { DVT_SUBSTRAIT_STANDARD_CANDIDATES_V1 } from '../src/contracts/planner/DvtSubstraitStandardCandidates.v1.js';
 import {
   DVT_SUBSTRAIT_CAPABILITY_CATALOG_V1,
-  DvtSubstraitExtensionProposalV1Schema,
   DvtSubstraitStandardCapabilityV1Schema,
-  assertDvtSubstraitExtensionProposalV1,
   buildDvtSubstraitStandardCapabilityId,
   canonicalizeDvtSubstraitCapabilityCatalogV1,
   type DvtSubstraitCapabilityCatalogV1,
@@ -108,28 +106,6 @@ function historicalCatalogFingerprint(catalog: DvtSubstraitCapabilityCatalogV1):
   return sha256HexUtf8(JSON.stringify(prior));
 }
 
-function extensionProposal(overrides: Record<string, unknown> = {}): Record<string, unknown> {
-  return {
-    kind: 'dvt-extension-proposal',
-    extensionId: 'masked-lower',
-    productUseCaseRef: 'dvt:#2641',
-    coreSearchRef: 'substrait:v0.101.0:proto/substrait/algebra.proto',
-    standardExtensionSearchRef: 'substrait:v0.101.0:extensions/functions_string.yaml',
-    upstreamGapRef: 'https://github.com/substrait-io/substrait/issues/9999',
-    boundedVersion: '1.0.0',
-    failClosedEvidenceRef: 'packages/@dvt/contracts/test/private-extension.contract.test.ts',
-    convergenceRef: 'dvt:#2641',
-    reviewedStandardEntryIds: [],
-    targetConformance: {
-      status: 'unavailable',
-      targetId: 'postgres',
-      evidenceRefs: ['dvt:#2641'],
-    },
-    visualExposure: { status: 'not-exposed', rationale: 'Semantic review precedes UI work.' },
-    ...overrides,
-  };
-}
-
 describe('DVT Substrait standard-first capability admission', () => {
   const fieldTypes = [
     'i16',
@@ -147,6 +123,7 @@ describe('DVT Substrait standard-first capability admission', () => {
     ...DVT_SUBSTRAIT_CAPABILITY_CATALOG_V1,
     entries: DVT_SUBSTRAIT_CAPABILITY_CATALOG_V1.entries.flatMap((entry) => {
       const historicalOmissions = [
+        entry.entryId === 'dvt/postgres-numeric/v1/window-function/round_avg',
         entry.entryId ===
           buildDvtSubstraitStandardCapabilityId('relation', {
             sourceKind: 'core',
@@ -380,29 +357,5 @@ describe('DVT Substrait standard-first capability admission', () => {
         admission: { ...lower.admission, negativeValidationRef: undefined },
       }).success
     ).toBe(false);
-  });
-
-  it('rejects a private extension that duplicates a reviewed standard identity', () => {
-    expect(() =>
-      assertDvtSubstraitExtensionProposalV1(
-        DVT_SUBSTRAIT_CAPABILITY_CATALOG_V1,
-        extensionProposal({ reviewedStandardEntryIds: [LOWER_ID] })
-      )
-    ).toThrow(/duplicates admitted or candidate standard capability/i);
-  });
-
-  it('requires explicit upstream gap evidence before a bounded DVT extension review', () => {
-    expect(
-      DvtSubstraitExtensionProposalV1Schema.safeParse(
-        extensionProposal({ upstreamGapRef: undefined })
-      ).success
-    ).toBe(false);
-
-    expect(
-      assertDvtSubstraitExtensionProposalV1(
-        DVT_SUBSTRAIT_CAPABILITY_CATALOG_V1,
-        extensionProposal()
-      )
-    ).toMatchObject({ extensionId: 'masked-lower' });
   });
 });

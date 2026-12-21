@@ -17,7 +17,8 @@ import {
   type SqlCompilationState,
   type SqlScope,
 } from './context.js';
-import { bindNamedWindows, bindWindowTarget } from './windowTargets.js';
+import { bindNamedWindows } from './windowBindings.js';
+import { bindWindowTarget } from './windowTargets.js';
 
 type ComputedTarget = Readonly<{ name: string; expression: Expression }>;
 type ComputedSelection = ComputedTarget & Readonly<{ ordinal: number }>;

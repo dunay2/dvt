@@ -8,6 +8,7 @@ import { unsupportedProfile, type ProfileInspection } from './inspection.js';
 import type { FunctionProfile, ProfileFunction } from './invocation.js';
 import { lagProfile } from './lag.js';
 import { movingCountProfile, movingDecimalSumProfile } from './movingAggregates.js';
+import { roundedAverageProfile } from './roundedAverage.js';
 import { rankingWindowProfiles, rowNumberProfile } from './rowNumber.js';
 import { sumProfiles } from './sum.js';
 
@@ -18,6 +19,7 @@ export const functionProfiles = [
   rowNumberProfile,
   ...rankingWindowProfiles,
   lagProfile,
+  roundedAverageProfile,
   ...sumProfiles,
   decimalSumProfile,
   movingCountProfile,
@@ -42,13 +44,25 @@ function matchesFunctionOverload(entry: StandardCatalogFunction, name: string): 
 }
 
 function matchesCatalogFunction(entry: CatalogFunction, profile: FunctionProfile): boolean {
-  if (entry.kind !== 'standard' || entry.category !== profile.category) return false;
+  if (entry.category !== profile.category) return false;
+  if (entry.kind === 'dvt-extension')
+    return (
+      entry.identity.urn === profile.identity.urn &&
+      entry.invocation.signature === profile.identity.name
+    );
+  if (entry.kind !== 'standard') return false;
+  return matchesStandardIdentity(entry, profile.identity);
+}
+
+function matchesStandardIdentity(
+  entry: StandardCatalogFunction,
+  { name, urn }: FunctionIdentity
+): boolean {
   if (entry.profileStatus !== 'supported-profile') return false;
   const identity = entry.identity;
-  if (identity.sourceKind !== 'simple-extension' || identity.urn !== profile.identity.urn) {
+  if (identity.sourceKind !== 'simple-extension' || identity.urn !== urn) {
     return false;
   }
-  const name = profile.identity.name;
   if (identity.name !== name.split(':')[0]) return false;
   return matchesFunctionOverload(entry, name);
 }
