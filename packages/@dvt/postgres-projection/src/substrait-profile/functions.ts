@@ -51,12 +51,18 @@ function matchesCatalogFunction(entry: CatalogFunction, profile: FunctionProfile
       entry.invocation.signature === profile.identity.name
     );
   if (entry.kind !== 'standard') return false;
+  return matchesStandardIdentity(entry, profile.identity);
+}
+
+function matchesStandardIdentity(
+  entry: StandardCatalogFunction,
+  { name, urn }: FunctionIdentity
+): boolean {
   if (entry.profileStatus !== 'supported-profile') return false;
   const identity = entry.identity;
-  if (identity.sourceKind !== 'simple-extension' || identity.urn !== profile.identity.urn) {
+  if (identity.sourceKind !== 'simple-extension' || identity.urn !== urn) {
     return false;
   }
-  const name = profile.identity.name;
   if (identity.name !== name.split(':')[0]) return false;
   return matchesFunctionOverload(entry, name);
 }

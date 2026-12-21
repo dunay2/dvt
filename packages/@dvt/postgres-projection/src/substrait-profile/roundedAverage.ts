@@ -1,4 +1,5 @@
 /** Validate the bounded PostgreSQL combination of ROUND, AVG(bigint) and a ROWS frame. */
+import type { Expression_WindowFunction } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
 import {
   Type_Nullability,
   type Type,
@@ -25,12 +26,9 @@ export function acceptsAverageInput(type: Type): boolean {
 function scaleOf(type: Type | undefined, nullability: Type_Nullability): number | undefined {
   if (type?.kind.case !== 'decimal') return undefined;
   const value = type.kind.value;
-  if (
-    value.precision !== 38 ||
-    value.typeVariationReference !== 0 ||
-    value.nullability !== nullability
-  )
-    return undefined;
+  if (value.precision !== 38) return undefined;
+  if (value.typeVariationReference !== 0) return undefined;
+  if (value.nullability !== nullability) return undefined;
   return value.scale;
 }
 function consistentTypes(input: Type, result: Type | undefined): boolean {
@@ -42,6 +40,14 @@ function consistentTypes(input: Type, result: Type | undefined): boolean {
   );
 }
 
+function readAverageType(fn: Expression_WindowFunction): Type | undefined {
+  if (fn.arguments.length !== 2) return undefined;
+  const field = fn.arguments[0]!.argType;
+  if (field.case !== 'value' || field.value.rexType.case !== 'selection') return undefined;
+  const precision = fn.arguments[1]!.argType;
+  return precision.case === 'type' ? precision.value : undefined;
+}
+
 export const roundedAverageProfile = {
   kind: 'substrait.Expression.WindowFunction',
   category: average.category,
@@ -50,15 +56,9 @@ export const roundedAverageProfile = {
     if (fn.$typeName !== 'substrait.Expression.WindowFunction')
       return unsupportedProfile('unsupported-function-kind');
     if (readRowsFrame(fn) === undefined) return unsupportedProfile('unsupported-window-frame');
-    const [field, precision] = fn.arguments.map((a) => a.argType);
-    if (
-      fn.arguments.length !== 2 ||
-      field?.case !== 'value' ||
-      field.value.rexType.case !== 'selection' ||
-      precision?.case !== 'type'
-    )
-      return unsupportedProfile('unsupported-function-arguments');
-    if (!consistentTypes(precision.value, fn.outputType))
+    const precision = readAverageType(fn);
+    if (!precision) return unsupportedProfile('unsupported-function-arguments');
+    if (!consistentTypes(precision, fn.outputType))
       return unsupportedProfile('unsupported-function-result');
     return inspectInvocationMode(fn);
   },
