@@ -12,6 +12,38 @@ import {
 import { buildDbtAuthoringModelProjection } from './dbtAuthoringFieldsModel';
 import { buildDbtModelNode, buildDbtSourceNode } from './dbtAuthoringFields.test-support';
 
+type ModelChain = Readonly<{
+  restored: CanonicalNode;
+  node: CanonicalNode;
+  graph: Pick<
+    Parameters<typeof buildDbtAuthoringModelProjection>[0],
+    'nodes' | 'edges' | 'kindLabels'
+  >;
+}>;
+
+function renamedModelChain(): ModelChain {
+  const producer = buildDbtModelNode('latest', 'Last Orders');
+  const draft = createCanvasInspectorNodeDraft(producer);
+  const edited = applyCanvasInspectorNodeDraft(producer, {
+    ...draft,
+    name: 'Ventas',
+    dbt: { ...draft.dbt!, modelName: 'stg_orders', alias: 'raw_current' },
+  });
+  const restored = JSON.parse(JSON.stringify(edited)) as CanonicalNode;
+  const source = buildDbtSourceNode('raw', 'Raw orders', 'raw');
+  const node = buildDbtModelNode();
+  const graph = {
+    nodes: [source, restored, node],
+    edges: [
+      { id: 'one', sourceId: source.id, targetId: restored.id, relation: 'lineage' as const },
+      { id: 'two', sourceId: restored.id, targetId: node.id, relation: 'lineage' as const },
+    ],
+    kindLabels: { 'dvt:source': 'Source', 'dvt:transform': 'Model' },
+  };
+
+  return { restored, node, graph };
+}
+
 describe('connected dbt relations', () => {
   it('distinguishes repeated resource titles, collapses duplicate edges and selects by ID', () => {
     const first = buildDbtSourceNode('source-a', 'Ventas', 'iberia');
@@ -64,28 +96,11 @@ describe('connected dbt relations', () => {
   });
 
   it('changes the logical reference only through an explicit name edit', () => {
-    const producer = buildDbtModelNode('latest', 'Last Orders');
-    const draft = createCanvasInspectorNodeDraft(producer);
-    const edited = applyCanvasInspectorNodeDraft(producer, {
-      ...draft,
-      name: 'Ventas',
-      dbt: { ...draft.dbt!, modelName: 'stg_orders', alias: 'raw_current' },
-    });
-    const restored = JSON.parse(JSON.stringify(edited)) as CanonicalNode;
+    const { restored, node, graph } = renamedModelChain();
     expect(createDbtNodeAuthoringMetadata(restored)).toMatchObject({
       modelName: 'stg_orders',
       alias: 'raw_current',
     });
-    const source = buildDbtSourceNode('raw', 'Raw orders', 'raw');
-    const node = buildDbtModelNode();
-    const graph = {
-      nodes: [source, restored, node],
-      edges: [
-        { id: 'one', sourceId: source.id, targetId: restored.id, relation: 'lineage' as const },
-        { id: 'two', sourceId: restored.id, targetId: node.id, relation: 'lineage' as const },
-      ],
-      kindLabels: { 'dvt:source': 'Source', 'dvt:transform': 'Model' },
-    };
     const generated = buildDbtAuthoringModelProjection({
       ...graph,
       node: restored,
@@ -99,7 +114,11 @@ describe('connected dbt relations', () => {
       authoringMetadata: createDbtNodeAuthoringMetadata(node),
     });
     expect(dependency.modelArtifact?.body).toContain("ref('stg_orders')");
-    expect(dependency.selectedOriginId).toBe(producer.id);
+    expect(dependency.selectedOriginId).toBe('latest');
+  });
+
+  it('uses the same dbt selectors and references in the plan and the generated files', () => {
+    const { restored, node, graph } = renamedModelChain();
     const candidate = {
       ...graph,
       edges: [...graph.edges, { ...graph.edges[1]!, id: 'three' }],
