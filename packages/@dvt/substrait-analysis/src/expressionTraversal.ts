@@ -12,7 +12,13 @@ export function argumentExpressions(args: readonly FunctionArgument[]): Expressi
   );
 }
 
-function childrenOf({ rexType }: Expression): readonly Expression[] {
+/** An aggregate evaluates its own inputs before any window at this query level. */
+export type AggregateOperandScope = Readonly<{ rejectWindow: (reason: string) => never }>;
+
+function childrenOf(
+  { rexType }: Expression,
+  aggregate?: AggregateOperandScope
+): readonly Expression[] {
   switch (rexType.case) {
     case 'cast':
       return [rexType.value.input ?? invalidSchema('Cast operand is missing.')];
@@ -27,6 +33,9 @@ function childrenOf({ rexType }: Expression): readonly Expression[] {
         rexType.value.else ?? invalidSchema('Conditional fallback is missing.'),
       ];
     case 'windowFunction':
+      aggregate?.rejectWindow(
+        'Window functions cannot occur inside a same-level aggregate expression.'
+      );
       return [
         ...argumentExpressions(rexType.value.arguments),
         ...rexType.value.partitions,
@@ -44,7 +53,8 @@ function childrenOf({ rexType }: Expression): readonly Expression[] {
 
 export function evaluateSubstraitExpression<T>(
   root: Expression,
-  evaluate: (node: Expression, childValues: readonly T[]) => T
+  evaluate: (node: Expression, childValues: readonly T[]) => T,
+  aggregate?: AggregateOperandScope
 ): T {
   const results = new Map<Expression, T>();
   const pending: Array<{ node: Expression; children?: readonly Expression[] }> = [{ node: root }];
@@ -61,7 +71,7 @@ export function evaluateSubstraitExpression<T>(
       );
       continue;
     }
-    const operands = childrenOf(node);
+    const operands = childrenOf(node, aggregate);
     pending.push({ node, children: operands });
     for (const child of [...operands].reverse()) pending.push({ node: child });
   }

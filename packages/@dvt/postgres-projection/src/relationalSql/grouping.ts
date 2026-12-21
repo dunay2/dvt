@@ -3,7 +3,7 @@ import type { AggregateRel } from '@buf/substrait_substrait.bufbuild_es/substrai
 import { aggregateGrouping } from '@dvt/substrait-analysis';
 
 import { aggregateSql } from './aggregates.js';
-import { expressionSql } from './expressions.js';
+import { aggregateOperandScope, expressionSql } from './expressions.js';
 import type { RelationBody } from './relationTargetList.js';
 import { inputRange, type ExpressionScope, type SqlInput } from './scope.js';
 
@@ -14,7 +14,7 @@ export function groupingSql(
 ): RelationBody {
   const grouping = aggregateGrouping(aggregate);
   const groups = aggregate.groupingExpressions.map(
-    (expression) => expressionSql(expression, scope).ast
+    (expression) => expressionSql(expression, scope, aggregateOperandScope).ast
   );
   const measures = aggregate.measures.map((measure) => aggregateSql(measure, scope));
   const columns = [...groups, ...measures];

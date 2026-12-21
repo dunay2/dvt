@@ -14,7 +14,7 @@ import { inspectFunctionProfile } from '../substrait-profile/functions.js';
 import type { FunctionProfile } from '../substrait-profile/invocation.js';
 import { sumOverload, sumProfiles } from '../substrait-profile/sum.js';
 
-import { expressionSql, predicateSql } from './expressions.js';
+import { aggregateOperandScope, expressionSql, predicateSql } from './expressions.js';
 import { unsupported, type ExpressionScope } from './scope.js';
 
 export function aggregateSql(
@@ -24,7 +24,8 @@ export function aggregateSql(
   const fn = measure.measure ?? unsupported('An aggregate measure is required.');
   const profile = inspectFunctionProfile(scope.plan, fn);
   if (!profile.ok) return unsupported('Aggregate function is outside the admitted profile.');
-  const filter = measure.filter == null ? undefined : predicateSql(measure.filter, scope);
+  const filter =
+    measure.filter == null ? undefined : predicateSql(measure.filter, scope, aggregateOperandScope);
   if (profile.value === countProfile) return withAggregateModifiers(pgCountRows(), filter);
   return lowerValueAggregate(fn, profile.value, scope, filter);
 }
@@ -49,7 +50,7 @@ function lowerValueAggregate(
 ): PostgresAstNode {
   const argument = fn.arguments[0]?.argType;
   if (argument?.case !== 'value') return unsupported('Aggregate has no target operand.');
-  const value = expressionSql(argument.value, scope);
+  const value = expressionSql(argument.value, scope, aggregateOperandScope);
   if (profile === countValuesProfile) {
     const distinct = fn.invocation === AggregateFunction_AggregationInvocation.DISTINCT;
     return withAggregateModifiers(pgFunction('count', value.ast), filter, distinct);
