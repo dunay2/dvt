@@ -5,6 +5,7 @@
 import {
   CanvasAuthoringAuthorityBindingSchema,
   readDvtPostgresPublicationEvidence,
+  readRunProvenance,
 } from '@dvt/contracts';
 import { z } from 'zod';
 import type { RunSnapshot, RunSummaryItem } from '../../ports/runs';
@@ -21,7 +22,6 @@ import {
   parseRunControlAvailability,
   parseRunDiagnostics,
   parseRunExecutor,
-  parseRunProvenance,
   parseSnapshotStaleness,
 } from './runsApiDecoders';
 
@@ -83,7 +83,7 @@ export function mapUnknownRecordToSnapshot(record: unknown): RunSnapshot | null 
     snapshotStaleness: parseSnapshotStaleness(candidate.snapshotStaleness),
     ...projectRunSnapshotEvidence(candidate),
 
-    provenance: parseRunProvenance(candidate.provenance),
+    provenance: readRunProvenance(candidate.provenance),
     execution: parseExecutionEvidence(candidate.execution),
     planSummary: parsePlanExecutionSummary(candidate.planSummary),
     diagnostics: parseRunDiagnostics(candidate.diagnostics),

@@ -6,7 +6,6 @@
 import {
   DvtOperationalRunWorkloadV1Schema,
   KNOWN_STEP_KINDS,
-  PlanPreviewProvenanceSchema,
   type ExecutionPlan,
   type DbtProjectFilesProvenance,
   type PlanOwnership,
@@ -14,7 +13,7 @@ import {
 
 import type { RunModelSelection } from '../ports/runtime.js';
 
-function sameScope(scope: PlanOwnership, recorded?: PlanOwnership): boolean {
+export function sameScope(scope: PlanOwnership, recorded?: PlanOwnership): boolean {
   return (
     scope.tenantId === recorded?.tenantId &&
     scope.projectId === recorded.projectId &&
@@ -22,23 +21,7 @@ function sameScope(scope: PlanOwnership, recorded?: PlanOwnership): boolean {
   );
 }
 
-export function projectRunModelSelection(
-  plan: ExecutionPlan,
-  scope: PlanOwnership
-): RunModelSelection | undefined {
-  if (!sameScope(scope, plan.metadata.ownership)) return undefined;
-  const parsed = PlanPreviewProvenanceSchema.safeParse(
-    plan.observability?.extra?.['planPreviewProvenance']
-  );
-  if (!parsed.success || parsed.data.kind === 'transformation-git-artifacts') return undefined;
-  const provenance = parsed.data;
-  if (provenance.kind === 'dbt-project-files') {
-    return projectDbtRunModels(plan, provenance);
-  }
-  return projectDraftRunModels(plan, scope, provenance.canvasId);
-}
-
-function projectDbtRunModels(
+export function projectDbtRunModels(
   plan: ExecutionPlan,
   provenance: DbtProjectFilesProvenance
 ): RunModelSelection | undefined {
@@ -57,7 +40,7 @@ function projectDbtRunModels(
   };
 }
 
-function projectDraftRunModels(
+export function projectDraftRunModels(
   plan: ExecutionPlan,
   scope: PlanOwnership,
   canvasId: string

@@ -1,6 +1,7 @@
 /** Compile and inspect a saved model, reusing native parameters across real PostgreSQL Runs. */
 import { parsePlanPreviewPersistResponse } from '@dvt/contracts';
 
+import { APPLICATION_LANGUAGE_STORAGE_KEY } from '../../../src/app/stores/applicationLanguageStore';
 import { inspectCommandRun, readCommandReceipt } from '../../support/dbtFileProjection/commandRun';
 import { openDbtCodeFile } from '../../support/dbtFileProjection/observedRun';
 import { verifyWarehouse } from '../../support/dbtFileProjection/verifyWarehouse';
@@ -12,6 +13,8 @@ import {
 import {
   hasLiveProtectedRuntimeEnv,
   readLiveRunIds,
+  readLiveRunSnapshot,
+  visitWithLiveWorkspaceSession,
   readLiveWorkspaceFile,
   resolveLiveWorkspaceSession,
   waitForLiveWorkspaceFileContent,
@@ -91,8 +94,56 @@ function preview(fee: boolean): void {
   checkSql(fee);
 }
 
-function execute(outcome: 'recover' | 'success' | 'failed' = 'success'): void {
-  const failed = outcome === 'failed';
+type Attempt = 'recover' | 'success' | 'failed';
+
+function checkRecordedRevision(path: string, outcome: Attempt, tab = 'Provenance'): void {
+  cy.contains('[data-slot="run-detail-tabs"] [role="tab"]', tab).click();
+  cy.get<string>(`@${outcome}Revision`).then((revision) => {
+    cy.get('[data-slot="run-dbt-file-revision"]')
+      .scrollIntoView()
+      .should('be.visible')
+      .and('have.text', revision);
+    readLiveRunSnapshot(path.slice('/runs/'.length)).then(({ status, body }) => {
+      expect(status).to.equal(200);
+      expect(body)
+        .to.have.nested.property('provenance.authoring')
+        .that.deep.equals({ dbtProjectContentSetSha256: revision });
+      expect(body).to.have.nested.property('modelSelection.modelIds').that.includes(report);
+      expect(body)
+        .to.have.nested.property('provenance.persistedPlan.canonicalPlanSha256')
+        .that.does.not.equal(revision);
+      expect(JSON.stringify(body)).not.to.match(
+        /dbtVariablesJson|include_fee|credentialRef|vault:|executionTarget/iu
+      );
+    });
+  });
+}
+
+function revisitFailedRun(): void {
+  cy.get<string>('@failedPath').then((path) => {
+    visitWithLiveWorkspaceSession(path, {
+      onBeforeLoad(window) {
+        window.localStorage.setItem(
+          APPLICATION_LANGUAGE_STORAGE_KEY,
+          JSON.stringify({ state: { language: 'es' }, version: 0 })
+        );
+      },
+    });
+    cy.contains('[data-slot="run-detail-status"]', /^Fallida$/iu, { timeout: 30_000 }).should(
+      'be.visible'
+    );
+    checkRecordedRevision(path, 'failed', 'Procedencia');
+  });
+  cy.get<string>('@recoverRevision').then((first) => {
+    cy.get('@successRevision').should('equal', first);
+    cy.get('@failedRevision').should('not.equal', first);
+  });
+  cy.get<string[]>('@initialRuns').then((initial) =>
+    readLiveRunIds().should('have.length', initial.length + 3)
+  );
+}
+
+function requestRun(outcome: Attempt): void {
   const selector = '[data-slot="code-execute-model"]';
   if (outcome === 'recover') {
     startRunWithLostReceipt(resolveLiveWorkspaceSession(), selector).then((id) => {
@@ -103,33 +154,52 @@ function execute(outcome: 'recover' | 'success' | 'failed' = 'success'): void {
       );
     });
   } else cy.get(selector).should('be.enabled').click();
-  cy.wait('@preview', { responseTimeout: 120_000 }).then(({ request, response }) => {
-    expect(response?.statusCode).to.equal(200);
-    expect(request.body).not.to.have.property('inspectDbtModel');
-    expect(response?.body).not.to.have.property('dbtModelSql');
+}
+
+function recordAcceptedRevision(outcome: Attempt): void {
+  cy.wait('@preview', { responseTimeout: 120_000 })
+    .then(({ request, response }) => {
+      expect(response?.statusCode).to.equal(200);
+      expect(request.body).not.to.have.property('inspectDbtModel');
+      expect(response?.body).not.to.have.property('dbtModelSql');
+      const { provenance } = parsePlanPreviewPersistResponse(response?.body);
+      if (provenance?.kind !== 'dbt-project-files')
+        throw new Error('Expected file authority on accepted plan');
+      return provenance.contentSetSha256;
+    })
+    .as(outcome + 'Revision', { type: 'static' });
+}
+
+function checkModelReceipt(failed: boolean): void {
+  readCommandReceipt({
+    step: report,
+    command: 'run',
+    failed,
+    check: (evidence) => {
+      expect(evidence.observations.result?.status).to.equal(failed ? 'error' : 'success');
+      expect(evidence.observations.events.map((item) => item.name)).to.include('LogModelResult');
+      expect(JSON.stringify(evidence)).not.to.match(/include_fee|fee_cents|amount_cents|oops/iu);
+      if (!failed) expect(evidence.observations.result?.rowsAffected).to.equal(3);
+    },
   });
+}
+
+function inspectModelRun(path: string, outcome: Attempt): void {
+  const failed = outcome === 'failed';
+  inspectCommandRun(path, [parent, report], failed ? 'DBT_CLI_EXIT_NON_ZERO' : undefined);
+  readCommandReceipt({ step: parent, command: 'run' });
+  checkModelReceipt(failed);
+  if (failed) cy.wrap(path).as('failedPath', { type: 'static' });
+  checkRecordedRevision(path, outcome);
+}
+
+function execute(outcome: Attempt = 'success'): void {
+  requestRun(outcome);
+  recordAcceptedRevision(outcome);
   cy.get('[data-slot="code-model-commands"] a[href^="/runs/"]', { timeout: 90_000 }).click();
   cy.location('pathname', { timeout: 30_000 })
     .should('match', /^\/runs\/[^/]+$/u)
-    .then((path) => {
-      inspectCommandRun(path, [parent, report], failed ? 'DBT_CLI_EXIT_NON_ZERO' : undefined);
-      readCommandReceipt({ step: parent, command: 'run' });
-      readCommandReceipt({
-        step: report,
-        command: 'run',
-        failed,
-        check: (evidence) => {
-          expect(evidence.observations.result?.status).to.equal(failed ? 'error' : 'success');
-          expect(evidence.observations.events.map((item) => item.name)).to.include(
-            'LogModelResult'
-          );
-          expect(JSON.stringify(evidence)).not.to.match(
-            /include_fee|fee_cents|amount_cents|oops/iu
-          );
-          if (!failed) expect(evidence.observations.result?.rowsAffected).to.equal(3);
-        },
-      });
-    });
+    .then((path) => inspectModelRun(path, outcome));
 }
 
 function published(fee: boolean): void {
@@ -192,6 +262,7 @@ describe('Model SQL from Code and the active dbt profile', () => {
     replaceLiveWorkspaceFile(file, model);
     open();
     waitForLiveWorkspaceFileContent(file, model);
+    revisitFailedRun();
     cy.get('@preview.all').should('have.length', 6);
   });
 });

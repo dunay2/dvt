@@ -104,6 +104,17 @@ Suppress Python content in compiled SQL. Reproduce the
 [protected admission exercise](../evidence/ED-20261221-dbt-python-postgres-admission.md)
 after changes to imports, projections or selection.
 
+## Historical project identity
+
+Using current project files to label an earlier Run can attribute a failure
+to the corrected model. Applying the request schema to the retained plan
+also loses parameterized selections. Keep the requested and stored
+declarations distinct. Reject mixed authoring evidence, foreign ownership
+and plan substitution. Expose only the selected binding and the approved
+file fingerprint. Repeat the
+[bilingual Run exercise](../evidence/ED-20261221-dbt-run-file-revision.md)
+after changes to the status reader or its public projection.
+
 ## Response
 
 Suspend publishing through the affected worker deployment, keep compatible

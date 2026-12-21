@@ -751,6 +751,47 @@ error text. When the run parameter policy suppresses native output, preserve
 that policy and expose only permitted result metadata. Telemetry has no role
 in the result. There is no new event feed or diagnostic database.
 
+### Historical project revision
+
+The [file revision exercise](https://github.com/dunay2/dvt/issues/4314#issuecomment-7900825005)
+uses GetRunSnapshot, GetRunStatus and GetPlanRecord. Run history used to
+project only the canonical plan digest and Git evidence. Model navigation
+separately decoded stored inputs with the request schema. That lost the
+selection when the server had bound private dbt variables.
+
+```mermaid
+flowchart LR
+  Run[Authorized Run metadata] --> P[Scoped PlanRecord]
+  P --> S[Validate stored provenance]
+  S --> M[Selected model steps]
+  S --> A[Public file digest or Git evidence]
+  M --> R[GetRunSnapshot]
+  A --> R
+  R --> H[Runs and Provenance]
+```
+
+The retained plan owns this answer. Validate ownership and the stored
+declaration once in the application projection. Keep the public Preview
+input strict. A dbt file declaration contributes only
+`provenance.authoring.dbtProjectContentSetSha256`. The selection uses
+the existing model binding and the intersection with actual model steps.
+Effective variables, analysis inputs, connection references and credentials
+stay private. Legacy Git artifacts retain their own paths and revisions.
+Missing or incompatible authoring evidence leaves the plan identity
+available without inventing a revision.
+
+Two runs of the same files may use different parameters and different plans.
+A changed project may have a different file digest even after restoring the
+original model. Compare each displayed value with the admitted content set
+for that Run. Reopening historical evidence requires no Git checkout, file
+read, Preview, Run or warehouse query.
+
+The Runs client checks optional evidence independently. It uses the same
+status, materialization and summary schemas as the other adapters. A negative
+row count, an invalid diagnostic pointer or a partial control pair cannot
+hide a valid revision. Previous Git-only records may omit either artifact.
+A record that mixes two authorities never contributes an authoring identity.
+
 ### Historical test rows
 
 [GH-4313](https://github.com/dunay2/dvt/issues/4313#issuecomment-7888571756)
