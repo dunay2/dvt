@@ -309,6 +309,34 @@
   color: var(--text-subtle);
   font: inherit;
 }
+.search[data-filtered] {
+  border-color: var(--focus-ring);
+}
+.search[data-filtered] input::-webkit-search-cancel-button {
+  appearance: none;
+}
+.search[data-empty] {
+  flex-wrap: wrap;
+}
+.search[data-empty] input {
+  flex: 1;
+}
+.clearFilter {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--spacing);
+  min-inline-size: 1.25rem;
+  color: var(--text-default);
+  cursor: pointer;
+}
+.clearFilter:is(:hover, :focus-visible) {
+  color: var(--focus-ring);
+}
+.search[data-empty] .clearFilter {
+  flex-basis: 100%;
+  justify-content: flex-start;
+}
 .search:focus-within {
   border-color: var(--focus-ring);
 }

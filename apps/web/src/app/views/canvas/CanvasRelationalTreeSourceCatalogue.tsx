@@ -13,7 +13,7 @@ import type {
 } from './canvasRelationalTreeWorkbench.types';
 import type { createSourceOccurrenceActions } from './relational-source-occurrence/sourceOccurrenceActions';
 import { CanvasRelationalSourceCatalogueTemplate } from './CanvasRelationalTreeSourceCatalogue.templates';
-import { normalizeCanvasExplorerQuery } from './explorer/canvasExplorerSearch';
+import { catalogueIdentifierText, normalizeCatalogueQuery } from './explorer/canvasExplorerSearch';
 
 export function CanvasRelationalTreeSourceCatalogue({
   items,
@@ -33,8 +33,10 @@ export function CanvasRelationalTreeSourceCatalogue({
   const editorCopy = resolveCanvasSemanticEditorCopy(
     useApplicationLanguageStore((state) => state.language)
   );
-  const search = normalizeCanvasExplorerQuery(query);
-  const visibleItems = items.filter((item) => item.label.toLocaleLowerCase().includes(search));
+  const search = normalizeCatalogueQuery(query);
+  const visibleItems = items.filter(
+    (item) => !search || catalogueIdentifierText(item.label).includes(search)
+  );
   return (
     <CanvasRelationalSourceCatalogueTemplate
       items={visibleItems}

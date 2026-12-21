@@ -18,7 +18,7 @@ import { CanvasWarehouseConnections } from './CanvasWarehouseConnections';
 import { useApplicationLanguageStore } from '../../../stores/applicationLanguageStore';
 import { resolveCanvasExplorerCopy } from './canvasExplorerCopy';
 import { useCanvasExplorerCatalogPresentation } from './useCanvasExplorerCatalogPresentation';
-import { canvasExplorerSearchText, normalizeCanvasExplorerQuery } from './canvasExplorerSearch';
+import { canvasExplorerSearchText, normalizeCatalogueQuery } from './canvasExplorerSearch';
 import styles from './CanvasExplorer.module.css';
 
 type Props = Readonly<{
@@ -37,7 +37,7 @@ function CanvasRelationalExplorerModels({
 }>): JSX.Element | null {
   const { models, cataloguePresentation: presentation, onSelect } = browser;
   if (!models?.length) return null;
-  const search = normalizeCanvasExplorerQuery(presentation.query);
+  const search = normalizeCatalogueQuery(presentation.query);
   const matching = models.filter((item) => canvasExplorerSearchText(item, copy).includes(search));
   return (
     <CanvasExplorerSection
@@ -93,6 +93,7 @@ export function CanvasRelationalExplorer({ model, copy, pending, children }: Pro
           <ExplorerResources>
             <CanvasExplorerSearch
               label={explorerCopy.search}
+              clearLabel={explorerCopy.clearFilter}
               value={presentation.query}
               onChange={presentation.onQuery}
             />
