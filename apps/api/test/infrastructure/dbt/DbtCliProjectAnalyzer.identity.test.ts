@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { deriveDbtAnalysisSha256 } from '../../../src/infrastructure/dbt/dbtAnalysisIdentity.js';
 import { DbtCliProjectAnalyzer } from '../../../src/infrastructure/dbt/DbtCliProjectAnalyzer.js';
+import { projectDbtManifest } from '../../../src/infrastructure/dbt/dbtManifestProjection.js';
 
 import {
   createDbtAnalyzerFixture,
@@ -129,22 +130,59 @@ describe('DbtCliProjectAnalyzer deterministic source and semantic identity', () 
     }
   );
 
-  it('changes analysis identity when semantic evidence changes', () => {
-    const identityInput = {
-      status: 'valid' as const,
-      contentSetSha256: 'content-sha',
-      analyzerVersion: 'dvt-dbt-analyzer.v2',
-      resources: [],
-      dependencies: [],
+  const identityInput = {
+    status: 'valid' as const,
+    contentSetSha256: 'content-sha',
+    analyzerVersion: 'dvt-dbt-analyzer.v2',
+    resources: [],
+    dependencies: [],
+    diagnostics: [],
+    semanticEvidence: {
+      files: [],
+      identities: [],
+      regions: [],
       diagnostics: [],
-      semanticEvidence: {
-        files: [],
-        identities: [],
-        regions: [],
-        diagnostics: [],
-      },
-    };
+    },
+  };
 
+  it.each(['parse', 'compile'] as const)(
+    'keeps declared model order in %s identity independently of physical SELECT order',
+    (operation) => {
+      const orderId = { name: 'order_id', data_type: 'integer' };
+      const customer = { name: 'customer_id', data_type: 'text' };
+      const project = (
+        columns: Record<string, typeof customer>
+      ): ReturnType<typeof projectDbtManifest>['resources'] =>
+        projectDbtManifest(
+          {
+            metadata: { dbt_version: '1.10.0', project_name: 'analytics' },
+            nodes: {
+              orders: {
+                unique_id: 'model.analytics.orders',
+                resource_type: 'model',
+                name: 'orders',
+                package_name: 'analytics',
+                columns,
+                compiled_code: 'select customer_id, order_id from orders',
+              },
+            },
+            sources: {},
+          },
+          operation
+        ).resources;
+      const declared = project({ order_id: orderId, customer_id: customer });
+      const reordered = project({ customer_id: customer, order_id: orderId });
+      expect(declared[0]?.columns).toEqual([
+        { name: 'order_id', dataType: 'integer' },
+        { name: 'customer_id', dataType: 'text' },
+      ]);
+      expect(deriveDbtAnalysisSha256({ ...identityInput, resources: declared })).not.toBe(
+        deriveDbtAnalysisSha256({ ...identityInput, resources: reordered })
+      );
+    }
+  );
+
+  it('changes analysis identity when semantic evidence changes', () => {
     const baseline = deriveDbtAnalysisSha256(identityInput);
     const changed = deriveDbtAnalysisSha256({
       ...identityInput,

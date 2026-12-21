@@ -3,9 +3,10 @@ import { adoptLiveDbtProjectFileAuthority, seedLiveWorkspaceFiles } from '../dbt
 import { seedLiveSelectedClosureDraft } from '../liveCanvasDraftAuthoring';
 import { hasLiveProtectedRuntimeEnv, visitWithLiveWorkspaceSession } from '../liveProtectedRuntime';
 
-export const PROJECT_ROOT = 'analytics-file-projection';
+// Each spec owns the files and authority it mutates within the shared proof environment.
+export const PROJECT_ROOT = Cypress.spec.name.replace(/\.cy\.ts$/, '');
 export const INVALID_PROJECT_ROOT = 'analytics-invalid';
-export const CANVAS_ID = 'analytics-file-projection-files';
+export const CANVAS_ID = `${PROJECT_ROOT}-files`;
 export const INVALID_CANVAS_ID = 'analytics-invalid-files';
 
 export const INVALID_PROJECT_CONFIG = `

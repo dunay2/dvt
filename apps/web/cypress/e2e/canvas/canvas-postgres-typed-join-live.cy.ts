@@ -19,12 +19,12 @@ import { livePostgresDatabaseName } from '../../support/liveWarehouseSourceImpor
 import { assertModelDraftIsDurable } from '../../support/modelPersistence';
 import {
   configurePublicationTable,
-  createPublicationInputs,
   liveTargetSchema,
   loadPublicationRows,
   runPublicationModel,
   type PublicationWorkspace,
 } from '../../support/postgresPublicationFlow';
+import { createPublicationInputs } from '../../support/postgresPublicationInputs';
 import { readWorkbenchCardPosition } from '../../support/relationalWorkbench/geometry';
 import { joinWorkbenchProducers } from '../../support/relationalWorkbench/joinChain';
 import {

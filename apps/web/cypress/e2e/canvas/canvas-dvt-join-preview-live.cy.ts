@@ -41,15 +41,18 @@ import {
 import { livePostgresDatabaseName } from '../../support/liveWarehouseSourceImport';
 import { assertModelDraftIsDurable } from '../../support/modelPersistence';
 import {
-  createPublicationWorkspace,
   configurePublicationTable,
   liveTargetSchema,
   runPublicationModel,
   loadPublicationRows,
+} from '../../support/postgresPublicationFlow';
+import {
+  createPublicationWorkspace,
+  publicationColumns,
   publicationRows,
   transformInspector,
   writePublicationFormula,
-} from '../../support/postgresPublicationFlow';
+} from '../../support/postgresPublicationInputs';
 import {
   editWorkbenchInspector,
   openWorkbenchModel,
@@ -117,11 +120,15 @@ function verifySuccessor(first: Publication, second: Publication): void {
   expect(second.evidence.publication.token).not.to.equal(first.evidence.publication.token);
   expect(second.evidence.publication.predecessorToken).to.equal(first.evidence.publication.token);
   expect(second.evidence.target).to.deep.equal(first.evidence.target);
-  loadPublicationRows(second.evidence.publication.token, [
-    ['10', ' Ana ', 'ANA', '1', '10', '100'],
-    ['20', ' Luis ', 'LUIS', '2', '20', '200'],
-    ['30', null, null, '3', '30', '300'],
-  ]);
+  loadPublicationRows(
+    second.evidence.publication.token,
+    [
+      ['10', ' Ana ', 'ANA', '1', '10', '100'],
+      ['20', ' Luis ', 'LUIS', '2', '20', '200'],
+      ['30', null, null, '3', '30', '300'],
+    ],
+    publicationColumns
+  );
 }
 
 function verifyReopenedPublication(first: Publication, sampleCount: () => number): void {
@@ -279,7 +286,7 @@ describe('N-input DVT Run live', () => {
       runPublicationModel({ ...workspace, rowsWritten: publicationRows.length }).then((first) => {
         expect(first.evidence.target).to.deep.include({ schema, relation: sampleTarget });
         expect(sampleCount(), 'Opening a Run does not acquire rows').to.equal(0);
-        loadPublicationRows(first.evidence.publication.token, publicationRows);
+        loadPublicationRows(first.evidence.publication.token, publicationRows, publicationColumns);
         changePublicationExpression(workspace.modelId);
         runPublicationModel({ ...workspace, rowsWritten: publicationRows.length }).then((second) =>
           verifySuccessor(first, second)

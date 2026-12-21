@@ -86,6 +86,12 @@ function readSqlProjection(
   });
 }
 
+type ExpectedOrdersFile = Readonly<{ contents: string; visibleSql: string }>;
+const initialOrders: ExpectedOrdersFile = {
+  contents: PROJECT_FILES[`${PROJECT_ROOT}/models/orders.sql`]!,
+  visibleSql: 'customer-1',
+};
+
 function assertCompiledModel(
   sql: ReturnType<typeof TransformSqlProjectionResponseSchema.parse>,
   {
@@ -94,7 +100,8 @@ function assertCompiledModel(
     sourceRef,
     projection,
     compiledAnalysisSha256,
-  }: MixedModelEvidence
+  }: MixedModelEvidence,
+  expected: ExpectedOrdersFile
 ): void {
   expect(sql.presentation, 'explicit readable presentation envelope').not.to.be.undefined;
   expect(sql).to.include({
@@ -119,17 +126,17 @@ function assertCompiledModel(
   ).not.to.equal(projection.analysisSha256);
   expect(sql.sql)
     .to.match(/\bjoin\b/i)
-    .and.contain('customer-1');
+    .and.contain(expected.visibleSql);
   expect(sql.sql)
     .to.match(/raw"?\."?orders/)
     .and.match(/public"?\."?source_1/);
 }
 
-function assertDisplayedSql(): void {
+function assertDisplayedSql(expected: ExpectedOrdersFile): void {
   cy.get('[data-slot="canvas-node-workbench-code-content"] .view-lines .view-line', {
     timeout: 20_000,
   })
-    .should('contain.text', 'customer-1')
+    .should('contain.text', expected.visibleSql)
     .and(($lines) => {
       // Monaco stores each display line separately; concatenation would turn "i0" + "JOIN" into "i0JOIN".
       const displayedSql = $lines
@@ -140,7 +147,7 @@ function assertDisplayedSql(): void {
     });
 }
 
-export function inspectMixedModel(evidence: MixedModelEvidence): void {
+export function inspectMixedModel(evidence: MixedModelEvidence, expected = initialOrders): void {
   const fileWrites: string[] = [];
   const rowReads: string[] = [];
   cy.intercept(
@@ -159,8 +166,8 @@ export function inspectMixedModel(evidence: MixedModelEvidence): void {
   cy.get('[data-slot="canvas-node-workbench-tab-code"]').click();
   cy.get('[data-slot="dvt-transform-output-view-selector"]').select('postgres-sql');
   readSqlProjection(evidence.semanticPlanSha256).then((original) => {
-    assertCompiledModel(original, evidence);
-    assertDisplayedSql();
+    assertCompiledModel(original, evidence, expected);
+    assertDisplayedSql(expected);
     cy.get('[data-slot="dvt-transform-output-view-selector"]').select('substrait');
     cy.get('[data-slot="dvt-transform-output-view-selector"]').select('postgres-sql');
     readSqlProjection(evidence.semanticPlanSha256).should('deep.equal', original);
@@ -177,10 +184,7 @@ export function inspectMixedModel(evidence: MixedModelEvidence): void {
     ).to.deep.equal(evidence.persistedDraftRecord);
   });
   readLiveWorkspaceFile(`${PROJECT_ROOT}/models/orders.sql`).then((response) => {
-    expect(response.body).to.have.property(
-      'content',
-      PROJECT_FILES[`${PROJECT_ROOT}/models/orders.sql`]
-    );
+    expect(response.body).to.have.property('content', expected.contents);
   });
 }
 

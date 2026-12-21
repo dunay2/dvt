@@ -2,9 +2,11 @@
 import { mkdir, readdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
+import { sha256HexUtf8 } from '@dvt/crypto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import type { DbtProjectAnalysis } from '../../../src/application/ports/dbtProjectAnalysis.js';
+import { DbtCompiledAnalysisCache } from '../../../src/infrastructure/dbt/dbtCompiledAnalysisCache.js';
 
 import {
   createDbtAnalysisReuseFixture,
@@ -53,6 +55,35 @@ describe('native dbt analysis reuse compile operation, selection and target isol
     await fixture.writeSource('models/clients.sql', 'select 2 as client_id');
     await compile('b'.repeat(64));
     expect(fixture.run).toHaveBeenCalledTimes(4);
+  });
+
+  it('discards version 3 evidence from the alphabetic column projection and accepts a fresh entry', async () => {
+    const directory = path.join(fixture.root, 'cache');
+    const dbtExecutable = path.join(fixture.root, 'dbt');
+    const launcher = 'native launcher fixture';
+    const runtimeSha256 = 'a'.repeat(64);
+    const reuseKey = 'order-declaration';
+    await mkdir(directory, { mode: 0o700 });
+    await writeFile(dbtExecutable, launcher);
+    const oldKey = sha256HexUtf8(
+      JSON.stringify([3, runtimeSha256, sha256HexUtf8(launcher), reuseKey])
+    );
+    const slot = Number.parseInt(oldKey.slice(0, 8), 16) % 8;
+    const payload = JSON.stringify(['customer_id', 'order_id']);
+    await writeFile(
+      path.join(directory, `compile-${slot}.cache`),
+      `${oldKey}\n${sha256HexUtf8(payload)}\n${payload}`
+    );
+    const cache = new DbtCompiledAnalysisCache({
+      directory,
+      dbtExecutable,
+      runtimeSha256,
+      workspaceFilesRoot: fixture.workspaceFilesRoot,
+    });
+    expect(await cache.read(reuseKey)).toBeUndefined();
+    const current = JSON.stringify(['order_id', 'customer_id']);
+    await cache.write({ reuseKey, payload: current });
+    expect(await cache.read(reuseKey)).toBe(current);
   });
 
   it('partitions native compilation reuse by execution target', async () => {
