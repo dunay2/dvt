@@ -1,4 +1,5 @@
 /** Match the exact twenty analytical queries to newly prepared and reopened models in Chrome. */
+import { supplementalControls } from '../../support/analyticalWorksheetControls';
 import { analyticalExamples } from '../../support/analyticalWorksheetExamples';
 import {
   openWorksheetProject,
@@ -12,15 +13,19 @@ describe('PostgreSQL analytical worksheet to saved Flow models', () => {
     if (!hasLiveProtectedRuntimeEnv()) this.skip();
     resetE2eApiStubs();
   });
-  for (let offset = 0; offset < 20; offset += 4) {
-    const cases = analyticalExamples.slice(offset, offset + 4);
-    const title = cases.map((example) => example.id).join(' ');
-    it('checks original data, prepared columns and stored models for ' + title, () => {
-      expect(cases).to.have.length(4);
-      openWorksheetProject('Analytics ' + cases[0]!.id).then((connectionId) => {
-        for (const example of cases) cy.then(() => proveWorksheetExample(example, connectionId));
+  for (const bank of [analyticalExamples, supplementalControls]) {
+    const count = bank === analyticalExamples ? 20 : 11;
+    for (let offset = 0; offset < count; offset += 4) {
+      const cases = bank.slice(offset, offset + 4);
+      const title = cases.map((example) => example.id).join(' ');
+      it('checks original data, prepared columns and stored models for ' + title, () => {
+        expect(bank).to.have.length(count);
+        expect(cases).to.have.length(Math.min(4, count - offset));
+        openWorksheetProject('Analytics ' + cases[0]!.id).then((connectionId) => {
+          for (const example of cases) cy.then(() => proveWorksheetExample(example, connectionId));
+        });
       });
-    });
+    }
   }
   it('retains the integer conditional sum, nulls and the wider amount after reopening', () => {
     const sql = `SELECT s.customer_id,

@@ -174,6 +174,16 @@ another suite catalog, runner or command/query rail.
   the same worksheet command and compare all columns, types, ordered rows
   and multiplicities with the original statement, with a limit above both
   result sizes. A truncated full execution fails the proof.
+  [The contrast cases](https://github.com/dunay2/dvt/issues/4480#issuecomment-7929510422)
+  keep the twenty originals intact. During setup, a read-only PostgreSQL session
+  checks fixed results for six contrasting inputs and their faulty variants.
+  Only the unguarded division may raise SQLSTATE 22012. The browser checks the
+  positive cases against the same expectations and records one receipt per model.
+  The demo variant of Q11 alone permits an empty result with its declared column.
+  Q03, Q13, Q16 and Q19 also exercise both customer populations.
+  [On return to Flow](https://github.com/dunay2/dvt/issues/3766#issuecomment-7930258023),
+  the pointer must reach the requested card and its sample action without a
+  test-driven camera adjustment.
   [The lateral companion](https://github.com/dunay2/dvt/issues/4157#issuecomment-7910285832)
   also checks the best sale per customer. A customer with no sales survives
   only the LEFT variant, with a NULL sales key and amount.
