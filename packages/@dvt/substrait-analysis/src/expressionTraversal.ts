@@ -1,6 +1,7 @@
 /** Evaluate canonical expression children before their parent without recursive stack growth. */
 import type {
   Expression,
+  Expression_WindowFunction,
   FunctionArgument,
 } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
 
@@ -14,6 +15,20 @@ export function argumentExpressions(args: readonly FunctionArgument[]): Expressi
 
 /** An aggregate evaluates its own inputs before any window at this query level. */
 export type AggregateOperandScope = Readonly<{ rejectWindow: (reason: string) => never }>;
+
+function windowOperands(
+  fn: Expression_WindowFunction,
+  aggregate?: AggregateOperandScope
+): readonly Expression[] {
+  aggregate?.rejectWindow(
+    'Window functions cannot occur inside a same-level aggregate expression.'
+  );
+  return [
+    ...argumentExpressions(fn.arguments),
+    ...fn.partitions,
+    ...fn.sorts.map((sort) => sort.expr ?? invalidSchema('Window sort expression is missing.')),
+  ];
+}
 
 function childrenOf(
   { rexType }: Expression,
@@ -33,16 +48,7 @@ function childrenOf(
         rexType.value.else ?? invalidSchema('Conditional fallback is missing.'),
       ];
     case 'windowFunction':
-      aggregate?.rejectWindow(
-        'Window functions cannot occur inside a same-level aggregate expression.'
-      );
-      return [
-        ...argumentExpressions(rexType.value.arguments),
-        ...rexType.value.partitions,
-        ...rexType.value.sorts.map(
-          (sort) => sort.expr ?? invalidSchema('Window sort expression is missing.')
-        ),
-      ];
+      return windowOperands(rexType.value, aggregate);
     case 'nested':
       if (rexType.value.nestedType.case === 'struct') return rexType.value.nestedType.value.fields;
       return invalidSchema('Nested constructor is outside the schema profile.');
