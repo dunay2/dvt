@@ -59,18 +59,73 @@ function share(settings: Settings = {}): SubstraitDocument {
 
 function readRatio(document: SubstraitDocument): Expression_ScalarFunction {
   const { index } = deriveSubstraitSchemas(document);
-  for (const { relation } of index.relations.values()) {
-    if (relation.relType.case !== 'project') continue;
-    const call = relation.relType.value.expressions[0]?.rexType;
-    if (call?.case === 'scalarFunction') return call.value;
-  }
-  throw new Error('Expected the projected share.');
+  const expressions = [...index.relations.values()].flatMap(({ relation }) =>
+    relation.relType.case === 'project' ? relation.relType.value.expressions : []
+  );
+  const call = expressions[0]?.rexType;
+  if (call?.case !== 'scalarFunction') throw new Error('Expected the projected share.');
+  return call.value;
 }
 function argument(fn: Expression_ScalarFunction, i: number): Expression['rexType'] {
   const arg = fn.arguments[i]?.argType;
   if (arg?.case !== 'value') throw new Error('Expected a value at ' + i);
   return arg.value.rexType;
 }
+function guardedTotal(fn: Expression_ScalarFunction): Expression['rexType'] {
+  const guard = argument(fn, 2);
+  if (guard.case !== 'scalarFunction') throw new Error('Expected NULLIF.');
+  return argument(guard.value, 0);
+}
+
+type Change = (fn: Expression_ScalarFunction, document: SubstraitDocument) => void;
+const mutations: Record<string, Change> = {
+  scale: (fn) => {
+    fn.outputType = postgresDecimalType(38, 1, true);
+  },
+  type: (fn) => {
+    fn.arguments.pop();
+  },
+  modifier: (fn) => {
+    fn.options.push({
+      $typeName: 'substrait.FunctionOption',
+      name: 'mode',
+      preference: ['truncate'],
+    });
+  },
+  divisor: (fn) => {
+    fn.arguments[2] = fn.arguments[1]!;
+  },
+  factor: (fn) => {
+    fn.arguments[0] = fn.arguments[1]!;
+  },
+  signature: (fn, document) => {
+    const declaration = document.plan.extensions.find(
+      (d) =>
+        d.mappingType.case === 'extensionFunction' &&
+        d.mappingType.value.functionAnchor === fn.functionReference
+    )?.mappingType;
+    if (declaration?.case !== 'extensionFunction') throw new Error('Missing function identity.');
+    declaration.value.name = 'round_scaled_ratio:dec_dec_dec';
+  },
+  provider: (_fn, document) => {
+    document.plan.extensionUrns.find((item) => item.urn.endsWith('postgres_numeric_v1'))!.urn =
+      'extension:example:other';
+  },
+  frame: (fn) => {
+    const window = guardedTotal(fn);
+    if (window.case !== 'windowFunction') throw new Error('Expected SUM window.');
+    window.value.upperBound = undefined;
+  },
+  zero: (fn) => {
+    const guard = argument(fn, 2);
+    if (guard.case !== 'scalarFunction') throw new Error('Expected NULLIF.');
+    const cast = argument(guard.value, 1);
+    if (cast.case !== 'cast') throw new Error('Expected integer promotion.');
+    const input = cast.value.input!.rexType;
+    if (input.case !== 'literal') throw new Error('Expected a constant.');
+    input.value.literalType = { case: 'i32', value: 1 };
+  },
+};
 describe('PostgreSQL category shares', () => {
   it.each([0, 2, 38])('retains the source field, nullable result and scale %i', (scale) => {
     const document = share({ scale, factor: '0.00500' });
@@ -83,13 +138,7 @@ describe('PostgreSQL category shares', () => {
       case: 'type',
       value: postgresDecimalType(38, scale, false),
     });
-    const first = argument(fn, 0);
-    if (first.case !== 'literal' || first.value.literalType.case !== 'decimal')
-      throw new Error('Expected a decimal factor.');
-    expect(decimalLiteralText(first.value.literalType.value)).toBe('0.00500');
-    const guard = argument(fn, 2);
-    if (guard.case !== 'scalarFunction') throw new Error('Expected NULLIF.');
-    expect(argument(guard.value, 0)).toMatchObject({
+    expect(guardedTotal(fn)).toMatchObject({
       case: 'windowFunction',
       value: {
         sorts: [],
@@ -119,34 +168,18 @@ describe('PostgreSQL category shares', () => {
     expect(names).not.toContain('nullif');
     expect(names).not.toContain('round_scaled_ratio');
   });
-  it.each(['scale', 'type', 'modifier', 'divisor', 'factor', 'signature', 'provider'])(
+  it('retains the trailing zeros of the factor', () => {
+    const fn = readRatio(share({ factor: '0.00500' }));
+    const first = argument(fn, 0);
+    if (first.case !== 'literal' || first.value.literalType.case !== 'decimal')
+      throw new Error('Expected a decimal factor.');
+    expect(decimalLiteralText(first.value.literalType.value)).toBe('0.00500');
+  });
+  it.each(Object.entries(mutations))(
     'refuses a changed %s in stored evidence',
-    async (damage) => {
+    async (_name, mutate) => {
       const document = share();
-      const fn = readRatio(document);
-      if (damage === 'scale') fn.outputType = postgresDecimalType(38, 1, true);
-      if (damage === 'type') fn.arguments.pop();
-      if (damage === 'modifier')
-        fn.options.push({
-          $typeName: 'substrait.FunctionOption',
-          name: 'mode',
-          preference: ['truncate'],
-        });
-      if (damage === 'divisor') fn.arguments[2] = fn.arguments[1]!;
-      if (damage === 'factor') fn.arguments[0] = fn.arguments[1]!;
-      if (damage === 'signature') {
-        const declaration = document.plan.extensions.find(
-          (d) =>
-            d.mappingType.case === 'extensionFunction' &&
-            d.mappingType.value.functionAnchor === fn.functionReference
-        )?.mappingType;
-        if (declaration?.case !== 'extensionFunction')
-          throw new Error('Missing function identity.');
-        declaration.value.name = 'round_scaled_ratio:dec_dec_dec';
-      }
-      if (damage === 'provider')
-        document.plan.extensionUrns.find((item) => item.urn.endsWith('postgres_numeric_v1'))!.urn =
-          'extension:example:other';
+      mutate(readRatio(document), document);
       await expect(projectSubstraitToPostgresSql(document)).rejects.toThrow();
     }
   );

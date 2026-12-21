@@ -22,14 +22,15 @@ export const fullPartitionBounds = {
   upperBound: unboundedRowBound,
 } as const;
 
+function coversPartition(fn: Expression_WindowFunction): boolean {
+  return [
+    fn.boundsType === fullPartitionBounds.boundsType,
+    fn.lowerBound?.kind.case === 'unbounded',
+    fn.upperBound?.kind.case === 'unbounded',
+  ].every(Boolean);
+}
 export function isAggregateFrame(fn: Expression_WindowFunction): boolean {
-  if (fn.sorts.length === 0) {
-    return (
-      fn.boundsType === fullPartitionBounds.boundsType &&
-      fn.lowerBound?.kind.case === 'unbounded' &&
-      fn.upperBound?.kind.case === 'unbounded'
-    );
-  }
+  if (fn.sorts.length === 0) return coversPartition(fn);
   if (fn.boundsType === postgresDefaultWindowBounds.boundsType) {
     return fn.lowerBound == null && fn.upperBound?.kind.case === 'currentRow';
   }

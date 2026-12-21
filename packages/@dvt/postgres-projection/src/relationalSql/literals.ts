@@ -1,5 +1,8 @@
 /** Lower scalar literals for the PostgreSQL expression projection. */
-import type { Expression } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
+import type {
+  Expression,
+  Expression_Literal_Decimal,
+} from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
 import type { Type } from '@buf/substrait_substrait.bufbuild_es/substrait/type_pb.js';
 import { decimalLiteralText } from '@dvt/substrait-analysis';
 
@@ -10,6 +13,7 @@ import {
   type PostgresAstNode,
 } from '../postgresAst.js';
 import { isoDateForEpochDay } from '../postgresDateLiteral.js';
+import { postgresDecimalType } from '../postgresDecimal.js';
 import { materializePostgresOutput } from '../postgresOutputType.js';
 import {
   pgBooleanLiteral,
@@ -67,6 +71,14 @@ function renderScalar(expression: Expression): PostgresAstNode {
   return renderer(value.value);
 }
 
+function lowerDecimal(literal: Expression_Literal_Decimal): PostgresAstNode {
+  const text = decimalLiteralText(literal);
+  if (literal.scale === 0) {
+    const type = postgresDecimalType(literal.precision, 0, false);
+    return materializePostgresOutput(pgStringLiteral(text), type);
+  }
+  return { A_Const: { fval: { fval: text } } };
+}
 export function lowerLiteral(expression: Expression): PostgresAstNode {
   const rex = expression.rexType;
   if (rex.case !== 'literal') return unsupported('Expected a literal.');
@@ -78,11 +90,8 @@ export function lowerLiteral(expression: Expression): PostgresAstNode {
       return lowerNull(expression, literal.value);
     case 'i32':
       return pgI32Literal(literal.value);
-    case 'decimal': {
-      const decimal = decimalLiteralText(literal.value);
-      const fval = literal.value.scale === 0 ? decimal + '.0' : decimal;
-      return { A_Const: { fval: { fval } } };
-    }
+    case 'decimal':
+      return lowerDecimal(literal.value);
     case 'date':
       return lowerDate(literal.value);
     default:

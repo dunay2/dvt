@@ -13,6 +13,7 @@ function scaleOf(type: Type | undefined, nullability: Type_Nullability): number 
 }
 export function roundedScale(input: Type, result: Type | undefined): number | undefined {
   const scale = scaleOf(input, Type_Nullability.REQUIRED);
-  if (scale === undefined || !Number.isInteger(scale) || scale < 0 || scale > 38) return;
+  if (scale === undefined) return;
+  if (![Number.isInteger(scale), scale >= 0, scale <= 38].every(Boolean)) return;
   return scale === scaleOf(result, Type_Nullability.NULLABLE) ? scale : undefined;
 }

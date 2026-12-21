@@ -103,16 +103,11 @@ describe('DVT Substrait capability catalog V1', () => {
     );
   });
 
-  it('admits LEFT JOIN through the canonical capability catalog', () => {
-    expectPostgresExposure(
-      'relation',
-      {
-        sourceKind: 'core',
-        message: 'substrait.JoinRel',
-        selector: 'JoinType.JOIN_TYPE_LEFT',
-      },
-      'dvt:#3307'
-    );
+  it.each([
+    ['substrait.JoinRel', 'JoinType.JOIN_TYPE_LEFT', 'dvt:#3307'],
+    ['substrait.SetRel', 'SetOp.SET_OP_UNION_DISTINCT', 'dvt:#3317'],
+  ] as const)('admits %s using the exact %s selector', (message, selector, issue) => {
+    expectPostgresExposure('relation', { sourceKind: 'core', message, selector }, issue);
   });
 
   it.each([
@@ -160,18 +155,6 @@ describe('DVT Substrait capability catalog V1', () => {
       },
     });
     expect(cross?.identity).not.toHaveProperty('selector');
-  });
-
-  it('admits UNION DISTINCT as its exact canonical SetRel selector', () => {
-    expectPostgresExposure(
-      'relation',
-      {
-        sourceKind: 'core',
-        message: 'substrait.SetRel',
-        selector: 'SetOp.SET_OP_UNION_DISTINCT',
-      },
-      'dvt:#3317'
-    );
   });
 
   it.each([
