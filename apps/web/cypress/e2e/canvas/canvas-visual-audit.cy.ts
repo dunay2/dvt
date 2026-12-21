@@ -39,6 +39,14 @@ function visitTwoOutputs(): void {
 }
 
 describe('Flow command context', () => {
+  for (const size of [1400, 1024, 1440]) {
+    it('opens the model on the first double click with the inspector closed at ' + size, () => {
+      cy.viewport(size, 900);
+      stubWorkbenchScenario('saved-join', { allowPreview: true });
+      visitWorkbenchCanvas();
+      openWorkbenchModel();
+    });
+  }
   it('reveals model inputs when there is no selectable output', () => {
     cy.viewport(1280, 800);
     stubWorkbenchScenario('pending-join', { allowPreview: true });
