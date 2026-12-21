@@ -523,6 +523,38 @@ Compile forwards the overrides for server-side validation. Confirming Run
 compiles and proceeds only on the resulting accepted plan. The existing
 unparameterized command flow remains available for other models.
 
+The [file Run recovery exercise](https://github.com/dunay2/dvt/issues/4314#issuecomment-7900272601)
+follows [ADR-0072](../../../adr/ADR-0072-start-run-request-replay.md). A lost
+receipt was previously followed by another parameterized Preview. This could
+select a different PlanRef and therefore create a second Run.
+
+```mermaid
+flowchart LR
+  A[Run an accepted file plan] --> B{Receipt}
+  B -->|Accepted| C[Open the returned Run]
+  B -->|Uncertain| D[Retain the plan and the pending attempt]
+  D --> E[Explicit recovery with fresh admission]
+  E --> F{Same actor, request and stored attempt}
+  F -->|Yes| G[StartRun with the original key]
+  G --> B
+  F -->|No| H[Stop without sending a command]
+  B -->|Expired| I[Require a new intentional Run]
+```
+
+Only a new intentional parameterized Run requires a fresh Preview. Within
+the current accepted file session, receipt recovery keeps the plan fixed,
+rechecks the file revision and uses the existing Run action. The button and
+status describe recovery until it settles. A different principal, workspace,
+file, revision, target or grant retires that session. The adapter checks an
+opaque reference against the pending key for this actor and exact request.
+A missing or replaced key cannot turn recovery into a new submission.
+An HTTP timeout or unclassified server failure does not establish that the
+command was rejected. Keep its original error as the cause and offer the
+same recovery as for an unreadable receipt. Recognized domain rejections
+and explicit expiration retain their own messages.
+The request body and stored tab data remain unchanged. No automatic retry
+or parameter persistence is introduced.
+
 The model command bar has a different intent from reference inspection.
 **Compile** prepares the selected SQL model through existing `PreviewPlan`
 (`IPlansPort.previewPlan` to `POST /plans/preview`). The protected server requires

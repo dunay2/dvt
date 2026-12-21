@@ -13,6 +13,7 @@ export async function executeCanvasRunStartAction(
     observeReadiness: () => PlanRunReadinessEvaluation;
     runsService: IRunsPort;
     sessionContext: SessionContextPort;
+    retryOf?: string;
   }>
 ): Promise<CanvasRunStartActionResult> {
   try {
@@ -24,11 +25,12 @@ export async function executeCanvasRunStartAction(
       planRef,
       workspaceScope: args.sessionContext.getWorkspaceScopeSnapshot(),
       selection: collectPlanSelection(plan),
+      ...(args.retryOf !== undefined && { retryOf: args.retryOf }),
     });
     return { ok: true, runId: receipt.runId };
   } catch (error) {
     if (error instanceof RunStartReceiptUnavailableError) {
-      return { ok: false, failure: { kind: 'receipt-unavailable' } };
+      return { ok: false, failure: { kind: 'receipt-unavailable', attemptId: error.attemptId } };
     }
     return {
       ok: false,

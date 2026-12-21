@@ -249,10 +249,15 @@ describe('Runs domain boundary', () => {
   });
 
   it('guards platform-owned start-run identity with executable service coverage', () => {
-    const startRunSource = readAppSource('services/runs/startRunRequest.ts');
-    expect(startRunSource).toContain('readReceiptText(runId,');
-    expect(startRunSource).not.toContain('clientRunId');
-    expect(startRunSource).not.toContain('client_run_id');
+    const transport = readAppSource('services/runs/startRunRequest.ts');
+    const receipt = readAppSource('services/runs/startRunReceipt.ts');
+    expect(transport).toContain("import { requireStartRunReceipt } from './startRunReceipt'");
+    expect(transport).toContain('requireStartRunReceipt(response, attemptId)');
+    expect(receipt).toContain('readReceiptText(runId,');
+    for (const source of [transport, receipt]) {
+      expect(source).not.toContain('clientRunId');
+      expect(source).not.toContain('client_run_id');
+    }
 
     const serviceTestSource = readAppSource('services/runs/runsService.test.ts');
     expect(serviceTestSource).toContain('does not send client-authored run identity for startRun');

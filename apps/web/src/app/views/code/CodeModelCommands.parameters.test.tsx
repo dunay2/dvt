@@ -4,6 +4,7 @@ import { asSha256HexString } from '@dvt/contracts';
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { withTestQueryClient } from '../../../testing/reactQueryHarness';
+import { RunStartReceiptUnavailableError } from '../../ports/runs';
 import type { PlanPreviewOutcome } from '../../ports/plans';
 import { acceptedPlan, createCodeModelCommandsHarness } from './CodeModelCommands.test-support';
 import { useAuthorizationStore } from '../../stores/authorizationStore';
@@ -165,6 +166,54 @@ describe('Code model run parameters', () => {
     expect(expected.kind === 'accepted' && expected.plan.planRef).toEqual(
       h.startRun.mock.calls[0]?.[0].planRef
     );
+  });
+
+  it('recovers the exact pending attempt without another parameter confirmation or preview', async () => {
+    h.startRun.mockRejectedValueOnce(new RunStartReceiptUnavailableError('pending-file-run'));
+    h.ui = await withTestQueryClient(h.render());
+    await h.click('execute');
+    await act(async () => {
+      confirm().click();
+    });
+    expect(h.startRun).toHaveBeenCalledOnce();
+    expect(h.button('execute').textContent).toBe('Recover Run');
+    expect(h.button('compile').disabled).toBe(true);
+    expect(
+      document.querySelector<HTMLButtonElement>('[data-slot="code-configure-model-parameters"]')
+        ?.disabled
+    ).toBe(true);
+    expect(
+      document.querySelector('[data-slot="code-model-commands"] [role="status"]')?.textContent
+    ).toMatch(/receipt/i);
+    await act(async () => {
+      h.button('execute').click();
+      h.button('execute').click();
+    });
+    expect(h.preview).toHaveBeenCalledOnce();
+    expect(h.startRun).toHaveBeenCalledTimes(2);
+    expect(h.startRun.mock.calls[1]?.[0]).toEqual({
+      ...h.startRun.mock.calls[0]?.[0],
+      retryOf: 'pending-file-run',
+    });
+    expect(h.button('compile').disabled).toBe(false);
+    expect(h.button('execute').textContent).toBe('Execute');
+    await h.click('execute');
+    expect(h.preview).toHaveBeenCalledTimes(2);
+    expect(h.startRun.mock.calls[2]?.[0]).not.toHaveProperty('retryOf');
+  });
+
+  it('checks for external file edits before recovering a parameterized attempt', async () => {
+    h.startRun.mockRejectedValueOnce(new RunStartReceiptUnavailableError('pending-file-run'));
+    h.ui = await withTestQueryClient(h.render());
+    await h.click('execute');
+    await act(async () => {
+      confirm().click();
+    });
+    h.serverFile = executableContextFixture('select 99 as changed').file;
+    await h.click('execute');
+    expect(h.preview).toHaveBeenCalledOnce();
+    expect(h.startRun).toHaveBeenCalledOnce();
+    expect(h.feedback.error).toHaveBeenCalledTimes(2);
   });
 
   it('keeps compile separate and never uses its earlier successful plan after a rejected recompile', async () => {

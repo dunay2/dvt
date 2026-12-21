@@ -3,7 +3,7 @@
 import { parseExecutionSelection } from '@dvt/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { StartRunInput } from '../../ports/runs';
+import { RunStartReceiptUnavailableError, type StartRunInput } from '../../ports/runs';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
 import { useAuthorizationStore } from '../../stores/authorizationStore';
 import { makePlanRef } from '../../testing/contractTestUtils';
@@ -65,6 +65,65 @@ describe('StartRun request key lifetime', () => {
     useAuthorizationStore.setState({ principalId: 'original-actor', principalType: 'user' });
   });
 
+  async function loseReceipt(client: ApiClient): Promise<string> {
+    try {
+      await postStartRun(client, request);
+      throw new Error('Expected to lose the receipt');
+    } catch (error) {
+      expect(error).toBeInstanceOf(RunStartReceiptUnavailableError);
+      const attempt = (error as RunStartReceiptUnavailableError).attemptId;
+      expect(attempt).toEqual(expect.any(String));
+      return attempt;
+    }
+  }
+
+  it('confines explicit recovery to a pending attempt without changing its transport body', async () => {
+    const { client, postedKeys } = failedThenAccepted(502, 'bad_gateway', 'unavailable');
+    const retryOf = await loseReceipt(client);
+    expect(retryOf).not.toEqual(postedKeys()[0]);
+    await postStartRun(client, { ...request, retryOf });
+    expect(postedKeys()).toHaveLength(2);
+    expect(postedKeys()[1]).toBe(postedKeys()[0]);
+    const calls = vi.mocked(client.postJson).mock.calls;
+    expect(calls[1]?.[1]).toEqual(calls[0]?.[1]);
+    expect(calls[1]?.[1]).not.toHaveProperty('retryOf');
+    await expect(postStartRun(client, { ...request, retryOf })).rejects.toThrow();
+    expect(postedKeys()).toHaveLength(2);
+    expect(sessionStorage.length).toBe(0);
+  });
+
+  it('does not create another attempt for a missing key, different actor or changed request', async () => {
+    const { client, postedKeys } = failedThenAccepted(502, 'bad_gateway', 'unavailable');
+    const retryOf = await loseReceipt(client);
+    const changed = {
+      ...request,
+      planRef: makePlanRef({ ...request.planRef, planId: 'other' }),
+      retryOf,
+    };
+    await expect(postStartRun(client, changed)).rejects.toThrow();
+    useAuthorizationStore.setState({ principalId: 'different' });
+    await expect(postStartRun(client, { ...request, retryOf })).rejects.toThrow();
+    expect(sessionStorage.length).toBe(1);
+    useAuthorizationStore.setState({ principalId: 'original-actor' });
+    sessionStorage.clear();
+    await expect(postStartRun(client, { ...request, retryOf })).rejects.toThrow();
+    expect(sessionStorage.length).toBe(0);
+    expect(postedKeys()).toHaveLength(1);
+  });
+
+  it('never sends a stale recovery against a newer pending attempt for the same plan', async () => {
+    const { client, postedKeys } = failedThenAccepted(502, 'bad_gateway', 'unavailable');
+    const first = await loseReceipt(client);
+    await postStartRun(client, { ...request, retryOf: first });
+    vi.mocked(client.postJson).mockResolvedValueOnce({ accepted: true });
+    const second = await loseReceipt(client);
+    expect(first).not.toBe(second);
+    await expect(postStartRun(client, { ...request, retryOf: first })).rejects.toThrow();
+    expect(postedKeys()).toHaveLength(3);
+    await postStartRun(client, { ...request, retryOf: second });
+    expect(postedKeys()[3]).toBe(postedKeys()[2]);
+  });
+
   it.each([
     { principalId: 'other-actor', principalType: 'user' },
     { principalId: 'original-actor', principalType: 'service' },
@@ -90,6 +149,43 @@ describe('StartRun request key lifetime', () => {
     }
   );
 
+  it('replays the original request following two different inconclusive responses', async () => {
+    const { client, postedKeys } = failedThenAccepted(
+      503,
+      'service_unavailable',
+      'start_run_receipt_pending'
+    );
+    const retryOf = await loseReceipt(client);
+    vi.mocked(client.postJson).mockRejectedValueOnce(
+      new ApiError({
+        category: 'server',
+        statusCode: 500,
+        endpoint: '/runs/start',
+        message: 'HTTP 500',
+      })
+    );
+    await expect(postStartRun(client, { ...request, retryOf })).rejects.toMatchObject({
+      attemptId: retryOf,
+    });
+    await expect(postStartRun(client, { ...request, retryOf })).resolves.toMatchObject({
+      runId: 'run_next',
+    });
+    expect(postedKeys()).toHaveLength(3);
+    expect(new Set(postedKeys()).size).toBe(1);
+    expect(sessionStorage.length).toBe(0);
+  });
+
+  it('preserves explicit capacity rejection guidance even under HTTP 503', async () => {
+    const { client } = failedThenAccepted(
+      503,
+      'service_unavailable',
+      'capacity_signal_unavailable'
+    );
+    await expect(postStartRun(client, request)).rejects.toThrow(
+      'Execution runtime readiness is unavailable'
+    );
+  });
+
   it('does not send StartRun without an authenticated actor', async () => {
     const { client, postedKeys } = failedThenAccepted(
       503,
@@ -100,6 +196,28 @@ describe('StartRun request key lifetime', () => {
     await expect(postStartRun(client, request)).rejects.toThrow();
     expect(postedKeys()).toEqual([]);
     expect(sessionStorage.length).toBe(0);
+  });
+
+  it('releases a recovery only on a terminal expiration and waits for another user command', async () => {
+    const { client, postedKeys } = failedThenAccepted(504, 'timeout', 'gateway_timeout');
+    const retryOf = await loseReceipt(client);
+    vi.mocked(client.postJson).mockRejectedValueOnce(
+      new ApiError({
+        endpoint: '/runs/start',
+        statusCode: 409,
+        category: 'client',
+        message: 'HTTP 409',
+        responseBody: { error: { type: 'conflict', reason: 'start_run_intent_expired' } },
+      })
+    );
+    await expect(postStartRun(client, { ...request, retryOf })).rejects.toThrow();
+    expect(sessionStorage.length).toBe(0);
+    await expect(postStartRun(client, { ...request, retryOf })).rejects.toThrow();
+    const [original, recovery] = postedKeys();
+    expect(recovery).toBe(original);
+    expect(postedKeys()).toHaveLength(2);
+    await postStartRun(client, request);
+    expect(postedKeys()[2]).not.toBe(recovery);
   });
 
   it('waits for a new explicit submission after an expired attempt and uses a fresh key', async () => {

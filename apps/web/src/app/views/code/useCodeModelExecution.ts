@@ -30,9 +30,13 @@ import {
   prepareCodeFileModel,
   verifyCodeFilePlanRevision,
 } from './codeFileModelPlan';
+import { codeModelCommandPolicy } from './codeModelCommandPolicy';
 import { resolveCodeModelCommandCopy } from './codeViewCopy';
 
 type Command = 'compile' | 'execute';
+type RunOutcome =
+  Readonly<{ runId: string; retryOf?: never }> | Readonly<{ runId?: never; retryOf: string }>;
+
 export function useCodeModelExecution({
   file,
   project,
@@ -47,7 +51,9 @@ export function useCodeModelExecution({
   const model = useMemo(() => prepareCodeFileModel(project, modelId), [project, modelId]);
   const [accepted, setAccepted] = useState<CanvasPreviewAttempt | null>(null);
   const [phase, setPhase] = useState<'idle' | 'compiling' | 'running'>('idle');
-  const [runId, setRunId] = useState<string>();
+  const [receipt, setReceipt] = useState<RunOutcome>();
+  const retryOf = receipt?.retryOf;
+  const recovering = retryOf !== undefined;
   const [dialog, setDialog] = useState<Command | 'parameters' | null>(null);
   const [overrides, setOverrides] = useState<RunParameterOverride[]>();
   const generation = useRef(0);
@@ -71,21 +77,22 @@ export function useCodeModelExecution({
       executionAvailable: project.capabilities.canRun,
       draftBarrier: synchronized ? null : 'saving',
     });
-  const readiness = observeCodeFilePlan(model, runAdmission(), accepted);
-  const canCompile = canCompileCodeModel({
-    synchronized,
-    canPlan: permissions.canPlan,
-    model,
-    phase,
-  });
-  const parameterized = Boolean(model.parameters?.length);
+  const admission = runAdmission();
+  const readiness = observeCodeFilePlan(model, admission, accepted);
+  const { available, parameterized, canCompile, compileForExecution, canExecute } =
+    codeModelCommandPolicy({
+      model,
+      admission,
+      readiness,
+      synchronized,
+      canPlan: permissions.canPlan,
+      idle: phase === 'idle',
+      recovering,
+    });
   const inspectDbtModel =
     permissions.canBrowseFiles && modelId.startsWith('model.')
       ? { uniqueId: modelId, fileSha256: file.contentSha256 }
       : undefined;
-  const canExecute = parameterized
-    ? canCompile && runAdmission().allowed
-    : synchronized && phase === 'idle' && readiness.status === 'ready';
 
   async function compileAttempt(
     command: Command,
@@ -93,7 +100,7 @@ export function useCodeModelExecution({
     verify: () => ReturnType<typeof verifyCodeFilePlanRevision>,
     current: () => boolean
   ): Promise<CanvasPreviewAttempt | null> {
-    if (parameterized) setRunId(undefined);
+    setReceipt(undefined);
     setAccepted(null);
     setPhase('compiling');
     const result = await compileCodeFilePlan({
@@ -132,28 +139,37 @@ export function useCodeModelExecution({
     current: () => boolean
   ): Promise<void> {
     // Parameterized Preview already re-read the file after receiving this exact plan.
-    if (!parameterized) await verify();
+    if (!compileForExecution) await verify();
     if (!current()) return;
     setPhase('running');
+    if (!recovering) setReceipt(undefined);
     setDialog(null);
     const result = await executeCanvasRunStartAction({
       observeReadiness: () => observeCodeFilePlan(model, runAdmission(), attempt),
       runsService,
       sessionContext,
+      ...(retryOf !== undefined && { retryOf }),
     });
     if (!current()) return;
     if (!result.ok) {
+      setReceipt(
+        result.failure.kind === 'receipt-unavailable'
+          ? { retryOf: result.failure.attemptId }
+          : undefined
+      );
       feedback.error(presentCanvasRunStartFailure(result.failure).message);
       return;
     }
     useUiLayoutStore.getState().showBottomDrawer();
     feedback.success(canvasViewCopy.runStartedMessage);
-    setRunId(result.runId);
+    setReceipt({ runId: result.runId });
   }
 
+  const canSubmit = (command: Command) =>
+    !busy.current && { compile: canCompile, execute: canExecute }[command];
+
   async function submit(command: Command, values: RunParameterOverride[]) {
-    if (busy.current) return;
-    if (!{ compile: canCompile, execute: canExecute }[command]) return;
+    if (!canSubmit(command)) return;
     busy.current = true;
     const token = ++generation.current;
     const current = () => token === generation.current;
@@ -167,21 +183,22 @@ export function useCodeModelExecution({
         isCurrent: current,
       });
     try {
-      let attempt = accepted;
-      if (command === 'compile' || parameterized) {
-        attempt = await compileAttempt(command, values, verify, current);
-        if (attempt == null) return;
-      }
-      await runAttempt(attempt, verify, current);
+      const attempt =
+        command === 'compile' || compileForExecution
+          ? await compileAttempt(command, values, verify, current)
+          : accepted;
+      if (attempt) await runAttempt(attempt, verify, current);
     } catch (error) {
-      if (current()) {
-        setAccepted(null);
-        feedback.error(resolveCodeModelCommandError(error));
-      }
+      if (current()) reportFailure(error);
     } finally {
       finishAttempt(current);
     }
   }
+  function reportFailure(error: unknown): void {
+    if (!recovering) setAccepted(null);
+    feedback.error(resolveCodeModelCommandError(error));
+  }
+
   function finishAttempt(current?: () => boolean): void {
     if (current && !current()) return;
     busy.current = false;
@@ -193,8 +210,7 @@ export function useCodeModelExecution({
     setDialog(null);
   }
   async function request(command: Command) {
-    if (busy.current) return;
-    if (!{ compile: canCompile, execute: canExecute }[command]) return;
+    if (!canSubmit(command)) return;
     if (parameterized && overrides === undefined) setDialog(command);
     else await submit(command, overrides ?? []);
   }
@@ -202,24 +218,18 @@ export function useCodeModelExecution({
     compile: () => request('compile'),
     execute: () => request('execute'),
     configureParameters: () => {
-      if (!parameterized) return;
-      if (!canCompile) return;
-      if (busy.current) return;
-      setDialog('parameters');
+      if (parameterized && canSubmit('compile')) setDialog('parameters');
     },
     canCompile,
     canExecute,
     phase,
-    runId,
+    runId: receipt?.runId,
+    recovering,
     compiled: readiness.status === 'ready',
     canInspectSql: Boolean(inspectDbtModel),
     modelSql: accepted?.outcome.kind === 'accepted' ? accepted.outcome.dbtModelSql : undefined,
     parameterized,
-    unavailable:
-      !permissions.canPlan ||
-      !permissions.canRun ||
-      !model.graph.canPlanGraph ||
-      model.parameters === null,
+    unavailable: !available || !permissions.canRun,
     blockedReason:
       model.parameters === null
         ? resolveCodeModelCommandCopy(getApplicationLanguage()).conflict
@@ -237,26 +247,6 @@ export function useCodeModelExecution({
       setDialog(null);
     },
   };
-}
-
-function canCompileCodeModel({
-  synchronized,
-  canPlan,
-  model,
-  phase,
-}: Readonly<{
-  synchronized: boolean;
-  canPlan: boolean;
-  model: ReturnType<typeof prepareCodeFileModel>;
-  phase: string;
-}>): boolean {
-  return (
-    synchronized &&
-    canPlan &&
-    model.graph.canPlanGraph &&
-    model.parameters !== null &&
-    phase === 'idle'
-  );
 }
 
 function resolveCodeModelCommandError(error: unknown): string {

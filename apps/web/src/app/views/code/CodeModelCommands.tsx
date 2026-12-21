@@ -35,10 +35,14 @@ export function CodeModelCommands({
     session.getWorkspaceScopeSnapshot
   );
   const permissions = useAuthorizationStore((state) => state.userPermissions);
+  const principalId = useAuthorizationStore((state) => state.principalId);
+  const principalType = useAuthorizationStore((state) => state.principalType);
   const resource = codeCommandResource(project, file);
   if (!resource) return null;
   const modelId = resource.uniqueId;
   const identity = JSON.stringify([
+    principalType,
+    principalId,
     scope.tenantId,
     scope.projectId,
     scope.environmentId,
