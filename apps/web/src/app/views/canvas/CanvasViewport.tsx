@@ -74,6 +74,7 @@ type CanvasViewportProps = {
   readonly onInspectNode: CanvasInspectorCommand;
   readonly onRemoveEmptyModel?: (nodeId: string) => void;
   readonly inspectorTarget?: CanvasInspectorResource | null;
+  readonly inspectionRequest?: number;
   readonly catalogueScopeKey?: string;
   readonly sqlReferenceScopeKey?: string;
   readonly edges: Edge[];
@@ -516,12 +517,7 @@ function CanvasViewportWithPresenter({
     port: graphSearchActivationPort,
   });
 
-  useCanvasViewportLifecycle({
-    viewportRef,
-    canvasStyle,
-    viewport: props.viewport,
-    reactFlow,
-  });
+  useCanvasViewportLifecycle({ viewportRef, canvasStyle });
 
   const focusOutput = useCallback(
     (id: string) => {
@@ -556,6 +552,7 @@ function CanvasViewportWithPresenter({
       gridSize={props.gridSize}
       canvasSnapToGrid={props.canvasSnapToGrid}
       inspectOutput={selectedOutputInspection(props)}
+      inspection={inspectedPlacement(props)}
       previewReadiness={props.previewReadiness}
       onFocusOutput={focusOutput}
       viewport={props.viewport}
@@ -605,6 +602,11 @@ function CanvasViewportWithPresenter({
       </CanvasGraphExplorer>
     </FlowViewDensityContext.Provider>
   );
+}
+
+function inspectedPlacement({ inspectorTarget, inspectionRequest }: CanvasViewportProps) {
+  if (inspectorTarget?.kind !== 'canonical-node' || inspectionRequest == null) return undefined;
+  return { id: inspectorTarget.placementId ?? inspectorTarget.nodeId, request: inspectionRequest };
 }
 
 function selectedOutputInspection({

@@ -3,7 +3,7 @@ import { normalizeProjectCanvasDraft } from '../../src/app/views/canvas/canvasPr
 
 import { sampleFrames } from './canvasFrameSampler';
 import { stubE2eJsonApi } from './e2eApiStub';
-import { visitWorkbenchCanvas } from './relationalWorkbench/navigation';
+import { expectWorkbenchCardInFrame, visitWorkbenchCanvas } from './relationalWorkbench/navigation';
 import { stubWorkbenchScenario } from './relationalWorkbench/scenario';
 import { visitWithE2eWorkspaceSession } from './workspaceSession';
 
@@ -55,7 +55,88 @@ function verifyActivation(destination: string, model: string, state = 'aria-sele
   });
 }
 
+function inspectFlowModel(id: string): void {
+  cy.get(`[data-slot="canvas-explorer-panel"]:visible [data-element-id="${id}"]`)
+    .click()
+    .should('have.attr', 'aria-pressed', 'true');
+}
+
+function checkRenderedModel(id: string): void {
+  expectWorkbenchCardInFrame(id);
+  cy.get(card + '[data-id="' + id + '"]').should(($card) => {
+    const node = $card[0]!;
+    const graph = node.closest('.react-flow')!.getBoundingClientRect();
+    const box = node.getBoundingClientRect();
+    expect(box.left, 'card left').to.be.at.least(graph.left);
+    expect(box.top, 'card top').to.be.at.least(graph.top);
+    expect(box.right, 'card right').to.be.at.most(graph.right);
+    expect(box.bottom, 'card bottom').to.be.at.most(graph.bottom);
+    const hit = node.ownerDocument.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+    expect(node.contains(hit), 'card receives a real pointer').to.equal(true);
+  });
+}
+
+function trackEmptyGraphWarnings(): string[] {
+  const warnings: string[] = [];
+  cy.on('window:before:load', (win) => {
+    const warn = win.console.warn.bind(win.console);
+    win.console.warn = (...args: unknown[]) => {
+      const message = args.join(' ');
+      if (/error#004|parent container needs a width/i.test(message)) warnings.push(message);
+      warn(...args);
+    };
+  });
+  return warnings;
+}
+
 export function registerCanvasDocumentFrames(): void {
+  it('reveals the inspected card across comparison and restores manual framing without selecting a plan', () => {
+    const warnings = trackEmptyGraphWarnings();
+    const split = '[data-slot="workbench-compare"]';
+    const model = 'orphan-transform-1';
+    const graph = '[data-testid="canvas-viewport"] .react-flow__viewport';
+    cy.viewport(1360, 935);
+    stubWorkbenchScenario('generated', {
+      includeLooseNode: true,
+      allowSql: true,
+      allowPreview: true,
+    });
+    visitWorkbenchCanvas();
+    cy.get(card + '[data-id="' + model + '"]').should('be.visible');
+    // A real user zoom is deliberately different from the first automatic fit.
+    cy.get('.react-flow__controls-zoomout').click();
+    inspectFlowModel(model);
+    checkRenderedModel(model);
+    cy.get(graph)
+      .invoke('css', 'transform')
+      .then((before) => {
+        cy.get(split).click().should('have.attr', 'aria-pressed', 'true');
+        checkRenderedModel(model);
+        cy.get('[data-slot="sql-worksheet-editor"] .monaco-editor').should('be.visible');
+        cy.get(split).click().should('have.attr', 'aria-pressed', 'false');
+        cy.get(graph).should('have.css', 'transform', before);
+      });
+    cy.get(split).click();
+    for (const id of ['dvt-transform-1', model]) {
+      inspectFlowModel(id);
+      checkRenderedModel(id);
+    }
+    cy.viewport(1024, 768);
+    checkRenderedModel(model);
+    cy.get('.react-flow__controls-zoomin').click();
+    inspectFlowModel(model);
+    checkRenderedModel(model);
+    cy.viewport(1440, 900);
+    checkRenderedModel(model);
+    cy.get('[data-slot="canvas-preview-output-choices"]').should('contain.text', 'Sink 1');
+    cy.contains('[role="tab"]', 'SQL editor').click();
+    cy.get(split).click();
+    cy.get('[data-document="canvas"]').should('not.be.visible');
+    cy.get(tab).first().click();
+    checkRenderedModel(model);
+    cy.then(() => expect(warnings, 'visible React Flow roots always have size').to.deep.equal([]));
+  });
+
   it('keeps project context anchored when route actions arrive and fits narrower headers', () => {
     cy.viewport(1440, 850);
     twoDocuments();

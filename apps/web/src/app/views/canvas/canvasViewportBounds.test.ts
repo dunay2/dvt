@@ -1,5 +1,10 @@
 import { it, expect } from 'vitest';
-import { outsideFrame } from './canvasViewportBounds';
+import {
+  outsideFrame,
+  revealCanvasCard,
+  isCardOnScreen,
+  recheckCanvasReveal,
+} from './canvasViewportBounds';
 it('detects partial clipping of a footer or port after resizing the explorer', () => {
   const card = {
     id: 'a',
@@ -21,4 +26,54 @@ it('uses fixed card size for resize recovery before a renderer has measured the 
   const panel = { clientWidth: 250, clientHeight: 165 };
   expect(outsideFrame(card, view, panel)).toBe(true);
   expect(outsideFrame({ ...card, measured: { width: 205, height: 60 } }, view, panel)).toBe(false);
+});
+
+const card = {
+  id: 'model',
+  data: {},
+  position: { x: 650, y: 320 },
+  measured: { width: 386, height: 125 },
+};
+const camera = { x: 24, y: -34, zoom: 0.64 };
+const narrow = { clientWidth: 282, clientHeight: 710 };
+
+it('reveals an inspected card with both ports and its action reachable, preserving a usable zoom', () => {
+  expect(isCardOnScreen(card, camera, narrow)).toBe(false);
+  const next = revealCanvasCard(card, camera, narrow);
+  expect(next.zoom).toBe(camera.zoom);
+  expect(next.x + (650 + 193) * next.zoom).toBeCloseTo(narrow.clientWidth / 2);
+  expect(outsideFrame(card, next, narrow)).toBe(false);
+  expect(isCardOnScreen(card, next, narrow)).toBe(true);
+});
+
+it('distinguishes partial clipping from total disappearance and bounds a deliberate reveal', () => {
+  const shifted = { x: -400, y: -200, zoom: 1 };
+  expect(isCardOnScreen(card, shifted, narrow)).toBe(true);
+  expect(outsideFrame(card, shifted, narrow)).toBe(true);
+  const short = { ...narrow, clientHeight: 99 };
+  const next = revealCanvasCard(card, shifted, short);
+  expect(next.zoom).toBeLessThan(1);
+  expect(outsideFrame(card, next, short)).toBe(false);
+});
+
+it('rechecks the expanded card after crossing the automatic density boundary', () => {
+  const compact = { ...card, measured: { width: 386, height: 50 } };
+  const pane = { clientWidth: 516, clientHeight: 265 };
+  const restored = { x: -430, y: -116, zoom: 0.8 };
+  expect(outsideFrame(compact, restored, pane)).toBe(false);
+  expect(outsideFrame(card, restored, pane)).toBe(true);
+  const reveal = { node: compact, camera: restored };
+  const next = recheckCanvasReveal(reveal, card, restored, pane);
+  expect(next.zoom).toBe(restored.zoom);
+  expect(outsideFrame(card, next, pane)).toBe(false);
+  const panned = { ...restored, x: -800 };
+  expect(recheckCanvasReveal(reveal, card, panned, pane)).toBe(panned);
+  expect(
+    recheckCanvasReveal(reveal, { ...compact, position: { x: 1200, y: 0 } }, restored, pane)
+  ).toBe(restored);
+});
+
+it('keeps an unmeasured or zero-area pane from inventing a camera', () => {
+  expect(revealCanvasCard(card, camera, { ...narrow, clientWidth: 0 })).toBe(camera);
+  expect(revealCanvasCard({ ...card, measured: {} }, camera, narrow)).toBe(camera);
 });
