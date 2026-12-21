@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 
 import { DbtProjectGraphProjectionSchema, type DbtProjectGraphProjection } from '@dvt/contracts';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { createApiClient } from '../api/createApiClient';
 import { createApiDbtProjectGraphQueryPort } from './dbtProjectGraph.api';
 import type { DbtProjectFilesAuthorityBinding } from '../../ports/dbtProjectGraph';
 import { createApiClientHarness, jsonResponse } from '../workspace/workspaceApiClient.test.harness';
@@ -50,6 +51,49 @@ function readFileAuthorityBinding(
 describe('dbtProjectGraph api query port', () => {
   beforeEach(() => {
     setWorkspaceScope(buildWorkspaceScope());
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it.each([
+    [401, 'unauthorized'],
+    [403, 'forbidden'],
+    [500, 'server'],
+    [204, 'response'],
+    [200, 'response'],
+  ] as const)(
+    'preserves the protected graph failure on unreadable HTTP %s',
+    async (status, category) => {
+      const fetch = vi.fn(
+        async () =>
+          new Response(status === 204 ? null : '{invalid', {
+            status,
+            headers: { 'Content-Type': 'application/json' },
+          })
+      );
+      vi.stubGlobal('fetch', fetch);
+      const port = createApiDbtProjectGraphQueryPort(createApiClient('/api'));
+      await expect(
+        port.getProjectGraph(readFileAuthorityBinding(buildProjection()))
+      ).rejects.toMatchObject({
+        category,
+        statusCode: status,
+      });
+      expect(fetch).toHaveBeenCalledTimes(1);
+    }
+  );
+
+  it('preserves a graph transport failure', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('private network route')));
+    const port = createApiDbtProjectGraphQueryPort(createApiClient('/api'));
+    await expect(
+      port.getProjectGraph(readFileAuthorityBinding(buildProjection()))
+    ).rejects.toMatchObject({
+      category: 'network',
+      statusCode: null,
+    });
   });
 
   it('queries the protected file projection with granted scope and explicit authority', async () => {

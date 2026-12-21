@@ -1,4 +1,6 @@
 /** Derive route readiness and visible status from the same dbt analysis snapshot. */
+import type { WorkspaceFailureReason } from '../../ports/workspaceFailure';
+import { workspaceFailureMessage } from './canvasWorkspaceFailureCopy';
 import type { DbtProjectGraphProjection } from '@dvt/contracts';
 
 import {
@@ -21,7 +23,7 @@ type Analysis = Readonly<{
 }>;
 type GraphQuery =
   | { status: 'pending' }
-  | { status: 'error'; error: unknown }
+  | { status: 'error'; reason: WorkspaceFailureReason | undefined }
   | { status: 'success'; data: Analysis };
 
 export type DbtProjectFileNotice = Readonly<{
@@ -88,10 +90,7 @@ export function resolveDbtProjectFileState(
     };
   }
   if (query.status === 'error') {
-    const message =
-      query.error instanceof Error && query.error.message.trim()
-        ? query.error.message
-        : copy.dbtFileErrorMessage;
+    const message = workspaceFailureMessage(copy, copy.dbtFileErrorMessage, query.reason);
     return {
       routeState: 'error_graph',
       bootstrap: createErrorRouteBootstrapPresentation(message),

@@ -9,7 +9,7 @@ import type {
   DbtProjectFilesAuthorityBinding,
   IDbtProjectGraphQueryPort,
 } from '../../ports/dbtProjectGraph';
-import { ApiError, type ApiClient } from '../api/createApiClient';
+import { readApiJsonResponse, unreadableApiResponse, type ApiClient } from '../api/createApiClient';
 import { readGrantedWorkspaceScope } from '../session/workspaceScopeSelectionPort';
 
 const DBT_PROJECT_GRAPH_ENDPOINT = '/workspace/dbt/graph';
@@ -51,18 +51,10 @@ export function createApiDbtProjectGraphQueryPort(apiClient: ApiClient): IDbtPro
     async getProjectGraph(authorityBinding) {
       const endpoint = buildDbtProjectGraphEndpoint(authorityBinding);
       const response = await apiClient.requestRaw(endpoint, { method: 'GET' });
-      const payload = await response.json().catch(() => null);
-      if (!response.ok) {
-        throw new ApiError({
-          message: `Request to ${endpoint} failed (${response.status})`,
-          endpoint,
-          statusCode: response.status,
-          category: response.status >= 500 ? 'server' : 'client',
-          responseBody: payload,
-        });
-      }
-
-      const projection = DbtProjectGraphProjectionSchema.parse(payload);
+      const payload = await readApiJsonResponse(endpoint, response);
+      const decoded = DbtProjectGraphProjectionSchema.safeParse(payload);
+      if (!decoded.success) throw unreadableApiResponse(endpoint, response.status);
+      const projection = decoded.data;
       assertProjectionMatchesAuthority(authorityBinding, projection);
       return projection;
     },

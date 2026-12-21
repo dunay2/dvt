@@ -123,7 +123,7 @@ async function parseBody(response: Response): Promise<unknown> {
   return textBody.length > 0 ? textBody : null;
 }
 
-function toApiError(params: {
+export function toApiError(params: {
   endpoint: string;
   statusCode: number | null;
   responseBody?: unknown;
@@ -140,6 +140,46 @@ function toApiError(params: {
     responseBody: params.responseBody,
     cause: params.cause,
   });
+}
+
+export function unreadableApiResponse(
+  endpoint: string,
+  statusCode: number,
+  cause?: unknown
+): ApiError {
+  return new ApiError({
+    message: `Response from ${endpoint} could not be read (${statusCode})`,
+    endpoint,
+    statusCode,
+    category: 'response',
+    cause,
+  });
+}
+
+export async function readApiJsonResponse(endpoint: string, response: Response): Promise<unknown> {
+  if (response.status === 204) {
+    return undefined;
+  }
+
+  let parsedBody: unknown;
+  try {
+    parsedBody = await parseBody(response);
+  } catch (cause) {
+    if (!response.ok) {
+      throw toApiError({ endpoint, statusCode: response.status, cause });
+    }
+    throw unreadableApiResponse(endpoint, response.status, cause);
+  }
+
+  if (!response.ok) {
+    throw toApiError({
+      endpoint,
+      statusCode: response.status,
+      responseBody: parsedBody,
+    });
+  }
+
+  return parsedBody;
 }
 
 async function buildHeaders(
@@ -194,6 +234,10 @@ function canRetryRequestBody(body: BodyInit | null | undefined): boolean {
   return body == null || typeof body === 'string';
 }
 
+function shouldRefreshBearer(response: Response, body: BodyInit | null | undefined): boolean {
+  return response.status === 401 && canRefreshApiBearerToken() && canRetryRequestBody(body);
+}
+
 export function createApiClient(baseUrl = resolveApiBaseUrl()): ApiClient {
   const normalizedBaseUrl = apiBaseUrlRuntime.normalize(baseUrl);
 
@@ -223,7 +267,7 @@ export function createApiClient(baseUrl = resolveApiBaseUrl()): ApiClient {
 
     try {
       const response = await dispatchRequest();
-      if (response.status !== 401 || !canRefreshApiBearerToken() || !canRetryRequestBody(body)) {
+      if (!shouldRefreshBearer(response, body)) {
         return response;
       }
 
@@ -243,35 +287,7 @@ export function createApiClient(baseUrl = resolveApiBaseUrl()): ApiClient {
   ): Promise<TResponse> {
     const response = await requestRaw(endpoint, init);
 
-    if (response.status === 204) {
-      return undefined as TResponse;
-    }
-
-    let parsedBody: unknown;
-    try {
-      parsedBody = await parseBody(response);
-    } catch (cause) {
-      if (!response.ok) {
-        throw toApiError({ endpoint, statusCode: response.status, cause });
-      }
-      throw new ApiError({
-        message: `Response from ${endpoint} could not be read (${response.status})`,
-        endpoint,
-        statusCode: response.status,
-        category: 'response',
-        cause,
-      });
-    }
-
-    if (!response.ok) {
-      throw toApiError({
-        endpoint,
-        statusCode: response.status,
-        responseBody: parsedBody,
-      });
-    }
-
-    return parsedBody as TResponse;
+    return (await readApiJsonResponse(endpoint, response)) as TResponse;
   }
 
   return {

@@ -1,4 +1,6 @@
 /** Owned concern: flush the current Canvas draft through the draft-save rail before execution. */
+import { isDraftSaveFailure } from './canvasDraftSaveFailure';
+import { draftSaveFailureLabel } from './canvasDraftStatusState';
 import { useCallback, useRef, type Dispatch, type SetStateAction } from 'react';
 import type { WorkspaceGraphAuthoringDraft } from '@dvt/contracts';
 
@@ -130,7 +132,7 @@ export function useCanvasExecutionDraftFlush({
             ok: false,
             message:
               result.outcome === 'failed'
-                ? canvasViewCopy.draftSaveFailedLabel
+                ? draftSaveFailureLabel(result.reason)
                 : canvasViewCopy.staleDraftMessage,
           };
         }
@@ -161,9 +163,9 @@ export function useCanvasExecutionDraftFlush({
       }
       if (
         latest.currentDraftPayloadSignature === refs.lastFailedSignatureRef.current ||
-        (latest.draftSaveStatus === 'failed' && confirmed == null)
+        (isDraftSaveFailure(latest.draftSaveStatus) && confirmed == null)
       ) {
-        return { ok: false, message: canvasViewCopy.draftSaveFailedLabel };
+        return { ok: false, message: draftSaveFailureLabel(latest.draftSaveStatus) };
       }
       if (
         latest.currentDraftPayloadSignature === refs.lastSavedSignatureRef.current &&

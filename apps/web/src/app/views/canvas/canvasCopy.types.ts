@@ -227,6 +227,12 @@ export type CanvasViewCopy = {
   readonly canvasCreationFailed: string;
   readonly canvasTabClosed: string;
   readonly draftSavedLabel: string;
+  readonly workspaceSignInHint: string;
+  readonly workspacePermissionHint: string;
+  readonly workspaceConnectionHint: string;
+  readonly workspaceInvalidResponseHint: string;
+  readonly workspaceUnavailableHint: string;
+  readonly workspaceConflictHint: string;
   readonly draftSaveFailedLabel: string;
   readonly staleVersionLabel: string;
   readonly draftMissingLabel: string;

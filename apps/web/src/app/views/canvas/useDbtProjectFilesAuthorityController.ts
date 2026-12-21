@@ -17,6 +17,7 @@ import { getGraphNodeCardStrategies } from '../../plugins/graphStrategyRegistry'
 import type { CanonicalEdge, CanonicalNode } from '../../types/canonical';
 import type { ImportSourcesResult, WorkspaceFileSaveReceipt } from '../../ports/workspace';
 import { createCanvasExecutionSelectionIntent } from '../../types/canvasExecutionSelection';
+import { workspaceFailureReason } from '../../services/workspace/workspaceFailure';
 import { useDbtProjectGraphQuery } from '../../queries/dbtProjectQueries';
 import { useCapabilitiesQuery } from '../../queries/useCapabilitiesQuery';
 import {
@@ -406,6 +407,10 @@ export function useDbtProjectFilesAuthorityController(
     authorityBinding,
     workspaceLayoutKey,
     query,
+    graphRead:
+      query.status === 'error'
+        ? { status: 'error' as const, reason: workspaceFailureReason(query.error) }
+        : query,
     projection,
     layoutKey,
     refreshProjectGraphAfterMutation,

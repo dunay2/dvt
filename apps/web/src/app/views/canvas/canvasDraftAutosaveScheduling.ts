@@ -1,3 +1,4 @@
+import { isDraftSaveFailure } from './canvasDraftSaveFailure';
 import type { Dispatch, SetStateAction } from 'react';
 import type { WorkspaceGraphAuthoringDraft } from '@dvt/contracts';
 
@@ -112,7 +113,7 @@ function applyAutosaveNonSchedulingOutcome(
 
   if (outcome.kind === 'hold_failed_signature') {
     clearSaveDebounce(args.refs);
-    args.setDraftSaveStatus('failed');
+    args.setDraftSaveStatus((current) => (isDraftSaveFailure(current) ? current : 'failed'));
     return;
   }
 

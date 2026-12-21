@@ -1,4 +1,5 @@
 /** Owned concern: persist project-canvas selection through protected draft CAS semantics. */
+import { failedDraftStatus } from './canvasDraftSaveFailure';
 import { createBrowserIdempotencyKey } from '../../services/idempotency/createBrowserIdempotencyKey';
 
 import type { CanvasProjectCanvasLifecycleCommandDto } from './canvasDraftLifecycle.types';
@@ -54,8 +55,8 @@ async function executeProjectCanvasDraftSave(
       setDraftSession: args.setDraftSession,
       setDraftSaveStatus: args.setDraftSaveStatus,
     });
-  } catch {
-    args.setDraftSaveStatus('idle');
+  } catch (error) {
+    args.setDraftSaveStatus(failedDraftStatus(error));
   }
   return false;
 }

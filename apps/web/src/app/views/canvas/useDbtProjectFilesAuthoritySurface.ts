@@ -127,7 +127,7 @@ export function useDbtProjectFilesAuthoritySurface({
   const applicationLanguage = useApplicationLanguageStore((state) => state.language);
   const copy = resolveCanvasViewCopy(applicationLanguage);
   const state = resolveDbtProjectFileState(
-    controller.query,
+    controller.graphRead,
     controller.canonicalNodes.length > 0,
     copy
   );

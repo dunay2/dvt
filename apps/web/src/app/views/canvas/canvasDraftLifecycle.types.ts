@@ -1,4 +1,5 @@
 /** Owned concern: declare the lifecycle vocabulary for Canvas draft bootstrapping, persistence, and save-attempt coordination. */
+import type { WorkspaceFailureReason } from '../../ports/workspaceFailure';
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import type { WorkspaceGraphAuthoringDraft } from '@dvt/contracts';
 
@@ -26,9 +27,13 @@ export type GraphDraftQueryState = {
   isError: boolean;
 };
 
-export type DraftSaveStatus = 'idle' | 'saving' | 'saved' | 'failed';
+export type DraftSaveFailureStatus = 'failed' | WorkspaceFailureReason;
+export type DraftSaveStatus = 'idle' | 'saving' | 'saved' | DraftSaveFailureStatus;
 
-export type DraftSaveCompletion = CanvasDraftSaveResult | { outcome: 'failed' | 'stale' };
+export type DraftSaveCompletion =
+  | CanvasDraftSaveResult
+  | { outcome: 'stale' }
+  | { outcome: 'failed'; reason?: WorkspaceFailureReason };
 
 export type DraftAttemptRefs = {
   saveDebounceTimerRef: MutableRefObject<ReturnType<typeof globalThis.setTimeout> | null>;

@@ -1,4 +1,5 @@
 /** Owned concern: resolve protected Canvas draft access into one route-visible posture. */
+import { isDraftSaveFailure } from './canvasDraftSaveFailure';
 import type {
   WorkspaceGraphDraftCapabilityReason,
   WorkspaceGraphDraftFormatError,
@@ -123,7 +124,7 @@ function createCanvasDraftAccessPosture({
 function resolveWritablePostureKind(
   draftSaveStatus: DraftSaveStatus
 ): Extract<CanvasDraftAccessPostureKind, 'writable' | 'saving' | 'saved' | 'save_failed'> {
-  if (draftSaveStatus === 'failed') {
+  if (isDraftSaveFailure(draftSaveStatus)) {
     return 'save_failed';
   }
 

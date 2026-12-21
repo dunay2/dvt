@@ -1,4 +1,6 @@
 /** Owned concern: resolve Canvas draft recovery reasons and status labels from draft state. */
+import { isDraftSaveFailure } from './canvasDraftSaveFailure';
+import { workspaceFailureMessage } from './canvasWorkspaceFailureCopy';
 import { canvasViewCopy } from './copy';
 import type { DraftSaveStatus } from './canvasDraftLifecycle.types';
 
@@ -54,6 +56,11 @@ export function resolveCanvasDraftRecoveryBootstrapDetail(
   }
 }
 
+export function draftSaveFailureLabel(status: DraftSaveStatus = 'failed'): string {
+  const reason = isDraftSaveFailure(status) && status !== 'failed' ? status : undefined;
+  return workspaceFailureMessage(canvasViewCopy, canvasViewCopy.draftSaveFailedLabel, reason);
+}
+
 function resolveNeutralDraftStatusLabel(
   draftSaveStatus: CanvasDraftStatusStateArgs['draftSaveStatus']
 ): string {
@@ -62,10 +69,10 @@ function resolveNeutralDraftStatusLabel(
       return canvasViewCopy.savingDraftLabel;
     case 'saved':
       return canvasViewCopy.draftSavedLabel;
-    case 'failed':
-      return canvasViewCopy.draftSaveFailedLabel;
-    default:
+    case 'idle':
       return canvasViewCopy.draftSyncedLabel;
+    default:
+      return draftSaveFailureLabel(draftSaveStatus);
   }
 }
 
@@ -98,12 +105,12 @@ export function deriveCanvasDraftStatusState({
     default:
       return {
         label: resolveNeutralDraftStatusLabel(draftSaveStatus),
-        tone: draftSaveStatus === 'failed' ? 'danger' : 'neutral',
+        tone: isDraftSaveFailure(draftSaveStatus) ? 'danger' : 'neutral',
         showReloadAction: false,
         persistence:
           draftSaveStatus === 'saving'
             ? 'pending'
-            : draftSaveStatus === 'failed'
+            : isDraftSaveFailure(draftSaveStatus)
               ? 'failed'
               : 'durable',
       };
