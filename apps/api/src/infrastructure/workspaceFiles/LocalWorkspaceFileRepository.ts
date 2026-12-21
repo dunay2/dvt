@@ -41,7 +41,7 @@ import {
 } from './workspaceScopeStoragePath.js';
 
 const MAX_LISTED_FILES = 500;
-const MAX_FILE_BYTES = 1_000_000;
+export const MAX_FILE_BYTES = 1_000_000;
 
 export type LocalWorkspaceFileRepositoryOptions = Readonly<{
   root: string;

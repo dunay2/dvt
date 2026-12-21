@@ -188,6 +188,11 @@ another suite catalog, runner or command/query rail.
   reload, preview and publish the same model. Match the exact result bag
   and the destination column types against the scoped publication token.
   A controlled editor response cannot establish database fidelity.
+- For [managed local dbt Git](https://github.com/dunay2/dvt/issues/3747#issuecomment-7912322772), use
+  `node scripts/run-selected-closure-live-proof.cjs --spec apps/web/cypress/e2e/dbt/dbt-project-git-live.cy.ts`
+  against an isolated development scope. Review the saved sources, commit in
+  the project, verify file history and run dbt Core on the saved project.
+  This proof requires Git and establishes no external Git remote.
 - For the [formula comparison](https://github.com/dunay2/dvt/issues/3124#issuecomment-7911882615), use
   `node scripts/run-selected-closure-live-proof.cjs --spec apps/web/cypress/e2e/canvas/canvas-formula-lineage-live.cy.ts,apps/web/cypress/e2e/dbt/dbt-formula-equivalence-live.cy.ts`
   with native Chrome and the isolated PostgreSQL and dbt profile. The Canvas

@@ -1,4 +1,4 @@
-import { lstat, realpath, stat } from 'node:fs/promises';
+import { lstat, realpath } from 'node:fs/promises';
 import path from 'node:path';
 
 import { WorkspaceRelativeProjectRootSchema } from '@dvt/contracts';
@@ -32,6 +32,8 @@ export async function resolveDbtProjectDirectory(input: {
 
   try {
     let current = scopeRoot;
+    if ((await lstat(current)).isSymbolicLink())
+      throw new DbtProjectBoundaryError('symlink_unsupported');
     for (const segment of segments) {
       current = path.join(current, segment);
       if ((await lstat(current)).isSymbolicLink()) {
@@ -44,7 +46,9 @@ export async function resolveDbtProjectDirectory(input: {
       realpath(requestedDirectory),
     ]);
     assertContained(realScopeRoot, realProjectDirectory);
-    if (!(await stat(path.join(realProjectDirectory, 'dbt_project.yml'))).isFile()) {
+    const config = await lstat(path.join(realProjectDirectory, 'dbt_project.yml'));
+    if (config.isSymbolicLink()) throw new DbtProjectBoundaryError('symlink_unsupported');
+    if (!config.isFile()) {
       throw new DbtProjectBoundaryError('not_found');
     }
     return realProjectDirectory;

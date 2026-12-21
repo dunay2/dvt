@@ -58,13 +58,16 @@ export class DbtProjectSourcePolicyError extends Error {
   }
 }
 
+type SourceSelection = 'execution' | 'authored';
+
 type SourceRevisionInput = Readonly<{ projectDirectory: string; limits: ProjectContentLimits }>;
 
 async function withStableSource(
   projectDirectory: string,
-  capture: (selection: ProjectContentSelection) => Promise<ProjectContentRevision>
+  capture: (selection: ProjectContentSelection) => Promise<ProjectContentRevision>,
+  purpose: SourceSelection = 'execution'
 ): Promise<ProjectContentRevision> {
-  const policy = await loadDbtProjectSourcePolicy(projectDirectory);
+  const policy = await loadDbtProjectSourcePolicy(projectDirectory, purpose);
   const revision = await capture(policy.selection);
   await verifyDbtProjectConfigUnchanged(projectDirectory, policy.projectConfig);
   return revision;
@@ -74,9 +77,16 @@ export function snapshotDbtProjectSource({
   projectDirectory,
   snapshotDirectory,
   limits,
-}: SourceRevisionInput & Readonly<{ snapshotDirectory: string }>): Promise<ProjectContentRevision> {
-  return withStableSource(projectDirectory, (selection) =>
-    snapshotProjectContent(projectDirectory, snapshotDirectory, limits, selection)
+  purpose,
+}: SourceRevisionInput &
+  Readonly<{
+    snapshotDirectory: string;
+    purpose?: SourceSelection;
+  }>): Promise<ProjectContentRevision> {
+  return withStableSource(
+    projectDirectory,
+    (selection) => snapshotProjectContent(projectDirectory, snapshotDirectory, limits, selection),
+    purpose
   );
 }
 
@@ -89,7 +99,10 @@ export function hashDbtProjectSource({
   );
 }
 
-async function loadDbtProjectSourcePolicy(projectDirectory: string): Promise<
+async function loadDbtProjectSourcePolicy(
+  projectDirectory: string,
+  purpose: SourceSelection
+): Promise<
   Readonly<{
     projectConfig: string;
     selection: ProjectContentSelection;
@@ -102,14 +115,18 @@ async function loadDbtProjectSourcePolicy(projectDirectory: string): Promise<
   }
 
   const partition = resolveDbtProjectDirectoryPartition(projectConfig);
-  const includedDirectories = [
-    ...partition.sourceDirectories,
-    ...partition.installedDependencyDirectories,
-  ];
+  const installed = partition.installedDependencyDirectories;
+  const includedDirectories =
+    purpose === 'execution'
+      ? [...partition.sourceDirectories, ...installed]
+      : partition.sourceDirectories;
   return {
     projectConfig,
     selection: {
-      excludedDirectoryPaths: partition.generatedArtifactDirectories,
+      excludedDirectoryPaths:
+        purpose === 'authored'
+          ? [...partition.generatedArtifactDirectories, ...installed]
+          : partition.generatedArtifactDirectories,
       excludedDirectoryNames: EXCLUDED_DIRECTORY_NAMES,
       shouldIncludeFile: (relativePath) =>
         isCanonicalDbtProjectSourceFile(relativePath, includedDirectories),

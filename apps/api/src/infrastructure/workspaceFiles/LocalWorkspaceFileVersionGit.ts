@@ -22,7 +22,14 @@ function hasErrorCode(error: unknown, code: string | number): boolean {
 }
 
 export class LocalWorkspaceFileVersionGit {
-  public constructor(private readonly directory: string) {}
+  public constructor(
+    private readonly directory: string,
+    private readonly indexFile?: string
+  ) {}
+
+  public usingIndex(indexFile: string): LocalWorkspaceFileVersionGit {
+    return new LocalWorkspaceFileVersionGit(this.directory, indexFile);
+  }
 
   public async exists(): Promise<boolean> {
     try {
@@ -33,19 +40,30 @@ export class LocalWorkspaceFileVersionGit {
     }
   }
 
-  public async initialize(): Promise<void> {
+  public async initialize(branch?: 'main'): Promise<void> {
     if (await this.exists()) return;
     await mkdir(path.dirname(this.directory), { recursive: true });
-    await exec('git', ['init', '--bare', '--template=', this.directory], {
-      ...options,
-      env: gitEnvironment(this.directory),
-    });
+    await exec(
+      'git',
+      [
+        'init',
+        '--bare',
+        '--template=',
+        ...(branch ? ['--initial-branch=' + branch] : []),
+        this.directory,
+      ],
+      {
+        ...options,
+        env: gitEnvironment(this.directory),
+      }
+    );
   }
 
   public run(args: readonly string[], input?: string, author?: string): Promise<string> {
     const label = author?.replace(/[\p{Cc}<>]/gu, ' ').trim() || 'DVT';
     const environment = {
       ...gitEnvironment(this.directory),
+      ...(this.indexFile ? { GIT_INDEX_FILE: this.indexFile } : {}),
       GIT_AUTHOR_NAME: label,
       GIT_AUTHOR_EMAIL: 'workspace@dvt.local',
       GIT_COMMITTER_NAME: 'DVT',

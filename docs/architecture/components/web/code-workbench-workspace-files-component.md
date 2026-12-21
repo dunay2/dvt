@@ -264,6 +264,52 @@ flowchart LR
   commit attempts from a pending or failed draft. File-authoritative dbt
   editing retains its existing owner.
 
+### Review and commit an authored dbt project (#3747)
+
+[Decision and port catalogue](https://github.com/dunay2/dvt/issues/3747#issuecomment-7912322772).
+The source authority remains the saved project (ADR-0060). Each root in one
+tenant, project and environment gets its own managed local Git repository.
+Its initial branch is `main` and it has no remote. A Git commit is neither a
+runtime bundle nor a deployment. Browser drafts stay outside the snapshot.
+
+```mermaid
+flowchart LR
+  A[Select dbt_project.yml] --> B[GetDbtProjectGitStatus]
+  B --> C[Review branch, HEAD, revision and path changes]
+  C --> D[CommitWorkspaceFileVersion]
+  D --> E[Verify saved sources and expected HEAD]
+  E --> F[Private index and atomic branch update]
+  F --> G[GetWorkspaceFileHistory]
+  G --> H[GetWorkspaceFileVersionContent]
+```
+
+- **Query** · Workspace Version Control owns `DbtProjectGitStatus`.
+  `IWorkspaceFileHistoryRepository.getDbtProjectGitStatus` backs
+  `GET /workspace/dbt-project-git/status`. Require `workspaceFilesView` for the
+  active scope. Resolve the canonical configuration path, apply the managed
+  dbt source policy and compare it with the branch tip. Report the file count,
+  content revision and added, modified and deleted paths. Reading must not
+  initialize a repository or write objects. Never infer the tree from a page
+  of file listings.
+- **Command** · Project administration submits the reviewed scope, configuration
+  path, content digest, expected HEAD (null on first use) and optional message
+  to the existing commit endpoint. Require both view and save. Derive the
+  principal server-side. Under the workspace mutation coordinator, snapshot
+  the authored sources and reject drift, unsafe paths and unsupported files.
+  Include declared packages and lock files. Omit installed packages, generated
+  artifacts and sensitive filenames. A private Git index builds the full tree
+  with project-relative paths. Compare and swap the reviewed branch tip.
+  Replaying an identical tree returns the existing commit. A conflict asks the
+  user to review again.
+- **History** · Pass the explicit project root through both file queries and
+  their cache keys. Require containment and a revision reachable from the
+  selected branch. Existing operation SQL and native Flow histories keep their
+  original addresses. A saved file remains available when Git is unavailable.
+- **Proof** · Exercise read-only access, invalid scope, symlinks, paged lists,
+  stale HEAD and content, deletion, retry, independent roots and real per-file
+  Git reads. The browser walkthrough opens an authored project, reviews and
+  commits its files and checks the same saved project with dbt Core.
+
 ### Version operation SQL in Git
 
 The SQL worksheet can start without a file. Opening a saved query reads its

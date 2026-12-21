@@ -56,6 +56,7 @@ export const RUNTIME_ROUTE_PATH = {
     '/workspace/local-data/datasets/:localDatasetId/generations/:generationId/rows',
   warehouseSourceRebind: '/workspace/sources/:nodeId/binding',
   workspaceFiles: '/workspace/files',
+  dbtProjectGitStatus: '/workspace/dbt-project-git/status',
   workspaceFileHistory: '/workspace/file-history/:path',
   workspaceFileVersion: '/workspace/file-history/:path/:revision',
   workspaceFileContent: '/workspace/files/:path',

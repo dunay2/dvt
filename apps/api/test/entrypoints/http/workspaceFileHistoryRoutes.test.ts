@@ -35,6 +35,7 @@ describe('workspaceFileHistoryRoutes', () => {
     const repository =
       options.repository ??
       ({
+        getDbtProjectGitStatus: vi.fn(),
         listFileHistory: vi.fn().mockResolvedValue([
           {
             commitSha: '0123456789abcdef',
@@ -82,6 +83,104 @@ describe('workspaceFileHistoryRoutes', () => {
 
     return { app, authorize };
   }
+
+  const gitStatus = '/workspace/dbt-project-git/status?' + SCOPE_QUERY;
+  const config = 'sales/dbt_project.yml';
+  const commitUrl = '/workspace/file-history/sales%2Fdbt_project.yml?' + SCOPE_QUERY;
+  const expectedContentSha256 = 'f'.repeat(64);
+  const review = { expectedHead: null };
+  const versionScope = { tenantId: 'tenant-a', projectId: 'project-a', environmentId: 'env-a' };
+  function projectHistory(): IWorkspaceFileHistoryRepository {
+    return {
+      getDbtProjectGitStatus: vi
+        .fn()
+        .mockResolvedValue({
+          branch: 'main',
+          head: null,
+          contentSha256: expectedContentSha256,
+          files: 1,
+          changes: [{ path: 'dbt_project.yml', kind: 'added' }],
+        }),
+      listFileHistory: vi.fn().mockResolvedValue([]),
+      getFileVersionContent: vi.fn().mockResolvedValue('name: sales'),
+    } satisfies IWorkspaceFileHistoryRepository;
+  }
+
+  it('returns the project review and keeps the selected root on both history requests', async () => {
+    const repository = projectHistory();
+    const { app } = buildApp({ repository });
+    const result = await app.inject(gitStatus + '&path=sales%2Fdbt_project.yml');
+    expect(result.statusCode).toBe(200);
+    expect(result.json()).toMatchObject({ head: null, branch: 'main' });
+    expect(repository.getDbtProjectGitStatus).toHaveBeenCalledWith(versionScope, config);
+    const sha = 'a'.repeat(40);
+    const url = '/workspace/file-history/sales%2Fmodels%2Fx.sql';
+    const query = '?' + SCOPE_QUERY + '&dbtProjectRoot=sales';
+    expect((await app.inject(url + query)).statusCode).toBe(200);
+    expect((await app.inject(url + '/' + sha + query)).statusCode).toBe(200);
+    const scoped = { ...versionScope, dbtProjectRoot: 'sales' };
+    expect(repository.listFileHistory).toHaveBeenCalledWith(
+      scoped,
+      'sales/models/x.sql',
+      undefined
+    );
+    expect(repository.getFileVersionContent).toHaveBeenCalledWith(
+      scoped,
+      'sales/models/x.sql',
+      sha
+    );
+    expect((await app.inject(gitStatus)).statusCode).toBe(400);
+    expect((await app.inject(url + query + '&dbtProjectRoot=b')).statusCode).toBe(400);
+    await app.close();
+  });
+
+  it('enforces read permission before queries and both save and view for reviewed project commits', async () => {
+    const repository = projectHistory();
+    const commitFileVersion = vi
+      .fn()
+      .mockResolvedValue({ kind: 'committed', commitSha: 'a'.repeat(40) });
+    const { app, authorize } = buildApp({ repository, commitFileVersion });
+    authorize.mockResolvedValueOnce({ ok: false, reason: 'ACTION_NOT_GRANTED' });
+    expect((await app.inject(gitStatus + '&path=' + config)).statusCode).toBe(403);
+    expect(repository.getDbtProjectGitStatus).not.toHaveBeenCalled();
+    const payload = { expectedContentSha256, dbtProject: review, author: 'untrusted' };
+    const request = { method: 'POST' as const, url: commitUrl, payload };
+    authorize
+      .mockResolvedValueOnce({ ok: true, context: { principal: principal() } })
+      .mockResolvedValueOnce({ ok: false, reason: 'ACTION_NOT_GRANTED' });
+    expect((await app.inject(request)).statusCode).toBe(403);
+    expect(commitFileVersion).not.toHaveBeenCalled();
+    expect((await app.inject(request)).statusCode).toBe(200);
+    expect(authorize.mock.calls.slice(-2).map((call) => call[1].action.name)).toEqual([
+      'workspace:files:save',
+      'workspace:files:view',
+    ]);
+    expect(commitFileVersion).toHaveBeenCalledWith(versionScope, {
+      ...payload,
+      path: config,
+      author: 'user-1',
+    });
+    await app.close();
+  });
+  it.each([
+    null,
+    {},
+    'main',
+    { expectedHead: 'refs/heads/main' },
+    { expectedHead: '' },
+    { expectedHead: null, another: true },
+  ])('rejects invalid review %j before writing', async (dbtProject) => {
+    const commitFileVersion = vi.fn();
+    const { app } = buildApp({ commitFileVersion });
+    const result = await app.inject({
+      method: 'POST',
+      url: commitUrl,
+      payload: { expectedContentSha256, dbtProject },
+    });
+    expect(result.statusCode).toBe(400);
+    expect(commitFileVersion).not.toHaveBeenCalled();
+    await app.close();
+  });
 
   it('fails closed for native reads and commits without graph authority', async () => {
     const commitFileVersion = vi.fn();
@@ -160,6 +259,7 @@ describe('workspaceFileHistoryRoutes', () => {
 
   it('rejects invalid file-history paths before querying history', async () => {
     const repository = {
+      getDbtProjectGitStatus: vi.fn(),
       listFileHistory: vi.fn(),
       getFileVersionContent: vi.fn(),
     } satisfies IWorkspaceFileHistoryRepository;
