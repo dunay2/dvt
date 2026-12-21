@@ -14,7 +14,7 @@ type Request = Readonly<{
   checkPreview?: () => void;
 }>;
 
-export function submitDbtCommand(input: Request): Cypress.Chainable<string> {
+export function previewDbtCommand(input: Request): void {
   const { command, resourceId } = input.operation;
   visitObservedDbtProject(input.root, input.canvas, []);
   cy.get('[data-slot="dbt-file-command"]', { timeout: 90_000 })
@@ -34,6 +34,10 @@ export function submitDbtCommand(input: Request): Cypress.Chainable<string> {
       cy.contains('dbt ' + command).should('exist');
     });
   input.checkPreview?.();
+}
+
+export function submitDbtCommand(input: Request): Cypress.Chainable<string> {
+  previewDbtCommand(input);
   clickButtonNatively('Start Run');
   return cy.location('pathname', { timeout: 30_000 }).should('match', /^\/runs\/[^/]+$/u);
 }

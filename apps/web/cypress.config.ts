@@ -5,6 +5,7 @@
  * @consequence Focus tests exercise actual CSS media branches without changing product styles.
  */
 import { configureChromiumNetworkDiagnostics } from './cypress/node/chromiumNetworkDiagnostics';
+import { registerAirflowProof } from './cypress/node/dbtAirflow';
 import { syncDbtPythonModel } from './cypress/node/dbtProjectRevision';
 
 function prepareDesktopBrowser(
@@ -43,6 +44,7 @@ export default {
   e2e: {
     setupNodeEvents(on: Cypress.PluginEvents, config: Cypress.PluginConfigOptions) {
       if (config.env.postgresTargetSchema) {
+        registerAirflowProof(on, config.projectRoot);
         on('task', {
           syncDbtPythonModel: () =>
             syncDbtPythonModel(config.projectRoot, config.env.postgresTargetSchema),
