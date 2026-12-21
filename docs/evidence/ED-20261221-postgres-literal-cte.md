@@ -18,6 +18,8 @@ code_refs:
   - packages/@dvt/substrait-analysis/src/producerGraph.ts
   - packages/@dvt/substrait-analysis/src/producerPublication.ts
   - apps/web/src/app/views/canvas/canvasConnectedRelationInputs.ts
+  - apps/web/src/app/views/canvas/canvasSubstraitGraphBindings.ts
+  - apps/web/src/app/views/canvas/canvasLiteralCtePublication.test.ts
   - apps/api/src/application/services/canvasModelSqlReadInputs.ts
   - packages/@dvt/postgres-projection/src/relationalSql/admission.ts
   - packages/@dvt/postgres-projection/src/relationalSql/modelSource.ts
@@ -61,7 +63,7 @@ evidence:
     - pnpm exec vitest run packages/@dvt/postgres-projection/test/modelSqlSource.coalesce.test.ts packages/@dvt/postgres-projection/test/modelSqlSource.ctes.test.ts
     - pnpm --filter dvt-api lint
     - pnpm --filter dvt-api test:integration:ci test/integration/sqlReadProof/modelSqlSource.test.ts
-    - pnpm --filter @dvt/web test:unit:run src/app/views/canvas/canvasConnectedRelationInputs src/app/views/canvas/canvasCanonicalGraphEditing src/app/views/canvas/canvasProducerInputRecovery src/app/views/canvas/canvasDvtConnectionProvenance src/app/views/canvas/canvasDbtModelCompositionDiscovery
+    - pnpm --filter @dvt/web test:unit:run src/app/views/canvas/canvasConnectedRelationInputs src/app/views/canvas/canvasCanonicalGraphEditing src/app/views/canvas/canvasProducerInputRecovery src/app/views/canvas/canvasDvtConnectionProvenance src/app/views/canvas/canvasDbtModelCompositionDiscovery src/app/views/canvas/canvasLiteralCtePublication src/app/views/canvas/canvasSubstraitGraphBindings src/app/views/canvas/canvasModelComposition src/app/views/canvas/canvasModelProducerComposition
     - pnpm --filter @dvt/web typecheck
     - pnpm --filter @dvt/web lint
     - pnpm --filter @dvt/web test:architecture:run
@@ -107,10 +109,15 @@ semantic digest. Four copies of the key on the boundary selected the second
 version. Two unmatched rows retained NULL. The same SQL editor gestures
 use the explicit canvas and model identifiers for the dbt exercises.
 
+The [downstream publication check](https://github.com/dunay2/dvt/issues/4156#issuecomment-7906527947)
+initially returned no input for a saved producer with a named local row.
+The next model can now consume both fields on the original connection.
+A missing edge and an unrelated physical table both fail admission.
+
 The contract suite passed 1201 cases. Schema verification and contract
 validation passed 25 checks each. Five golden cases passed and one remains
 excluded by the existing issue #10. Substrait analysis passed 139 cases,
-PostgreSQL projection 509, API unit coverage 114, Web unit coverage 63 and
+PostgreSQL projection 509, API unit coverage 114, Web unit coverage 89 and
 Web architecture 1427. Run the package lint and type checks, review changed
 files with the pre-commit rules and run `pnpm verify:prepush -- --base develop`.
 The GitHub issue carries the accepted candidate and final browser results.

@@ -2,6 +2,7 @@
 import { resolvePostgresWorkspaceNodeInstances } from '@dvt/postgres-projection';
 import {
   indexSubstraitRelations,
+  isExternalReadRelation,
   resolveProducerGraph,
   type SubstraitDocument,
   type SubstraitRelationIndex,
@@ -84,7 +85,7 @@ function assertCanvasPhysicalReadBindings(
   sources: readonly CanvasDvtCompositionInput[]
 ): void {
   for (const entry of index.relations.values()) {
-    if (entry.relation.relType.case !== 'read') continue;
+    if (!isExternalReadRelation(entry)) continue;
     if (entry.binding.producerRef != null) continue;
     if (sources.filter((source) => physicalReadMatches(entry, source)).length !== 1)
       throw new Error('Substrait source identities do not match the connected graph.');

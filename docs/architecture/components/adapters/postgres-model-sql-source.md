@@ -367,7 +367,10 @@ A literal cannot name an external source, use another producer's
 identity, claim its lineage or supply authorization. Invalid row shapes
 fail validation. A plan with no external input still requires the exact
 single-row profile described below. An otherwise unused connection cannot
-authorize an arbitrary derived query over constants.
+authorize an arbitrary derived query over constants. Apply the same
+[classification when reopening a producer](https://github.com/dunay2/dvt/issues/4156#issuecomment-7906527947)
+for downstream composition. Each external physical Read must still match
+exactly one connected publication, including its relation identity and schema.
 
 The [protected selection](https://github.com/dunay2/dvt/issues/4156#issuecomment-7905284422)
 counts external dependency families. A UNION ALL assembled solely from
