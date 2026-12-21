@@ -304,6 +304,38 @@ describe('codeViewFileSelection', () => {
     expect([...filePaths]).toContain('models/schema.yml');
   });
 
+  it('keeps the logical SQL file visible with an old path, new title and matching schema', () => {
+    const entries = [
+      'orders_model.sql',
+      'payments_model.sql',
+      'payments_overview.sql',
+      'schema.yml',
+    ].map((name) => ({ kind: 'file' as const, name, path: `models/${name}` }));
+    const tree = resolveGraphScopedCodeWorkspaceFileTree({
+      entries,
+      graph: {
+        authoringAuthority: mockGraphDraftAuthoringAuthority,
+        nodes: [
+          {
+            id: 'orders_model',
+            name: 'Payments overview',
+            type: 'MODEL',
+            package: 'dbt',
+            path: 'models/orders_model.sql',
+            tags: [],
+            status: 'idle',
+            dependencies: [],
+            metadata: { dbt: { modelName: 'payments_model', alias: 'current_payments' } },
+          },
+        ],
+        edges: [],
+      },
+    });
+    expect(hasCodeWorkspaceFilePath(tree, 'models/schema.yml')).toBe(true);
+    expect(hasCodeWorkspaceFilePath(tree, 'models/payments_model.sql')).toBe(true);
+    expect(hasCodeWorkspaceFilePath(tree, 'models/payments_overview.sql')).toBe(false);
+  });
+
   it('filters stale dbt files when the active graph is a Transformation canvas', () => {
     const tree: WorkspaceFileEntry[] = [
       {

@@ -151,7 +151,7 @@ function configurePaymentSource(): void {
 
 function configurePaymentModel(): void {
   openNodeWorkbench('orders_model');
-  replaceInput('node-name', 'payments model');
+  replaceInput('node-name', 'payments overview');
   cy.get('input[name="dbt-model-name"]').should('have.value', 'orders_model');
   replaceInput('dbt-model-name', 'payments_model');
   replaceInput('dbt-package', 'finance analytics');
@@ -160,7 +160,7 @@ function configurePaymentModel(): void {
   closeNodeWorkbench();
   waitForPersistedNode({
     id: 'orders_model',
-    name: 'payments model',
+    name: 'payments overview',
     metadata: {
       dbt: {
         materialized: 'table',
@@ -170,12 +170,12 @@ function configurePaymentModel(): void {
       },
     },
   });
-  cy.get('.react-flow__node[data-id="orders_model"]').should('contain.text', 'Payments Model');
+  cy.get('.react-flow__node[data-id="orders_model"]').should('contain.text', 'Payments Overview');
 
   openNodeCodeWorkbench('orders_model');
   expectGeneratedModelSql();
   closeNodeWorkbench();
-  cy.get('.react-flow__node[data-id="orders_model"]').should('contain.text', 'Payments Model');
+  cy.get('.react-flow__node[data-id="orders_model"]').should('contain.text', 'Payments Overview');
 }
 
 function verifyPlanAndPersistedSql(): void {
@@ -257,7 +257,7 @@ function verifyGeneratedFileIsReadOnly(): void {
 
   visitWithLiveWorkspaceSession('/canvas');
   cy.contains('dbt authoring live', { timeout: 20_000 }).should('be.visible');
-  cy.get('.react-flow__node[data-id="orders_model"]').should('contain.text', 'Payments Model');
+  cy.get('.react-flow__node[data-id="orders_model"]').should('contain.text', 'Payments Overview');
   openNodeCodeWorkbench('orders_model');
   cy.get('[data-slot="canvas-node-workbench-tab-code"]').should(
     'have.attr',

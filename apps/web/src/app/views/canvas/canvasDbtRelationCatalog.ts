@@ -1,6 +1,10 @@
 /** Derive eligible upstream resources from one authorized graph. No second identity registry. */
-import { isRecord } from '../../types/canonicalGuards';
-import { normalizeDbtIdentifier } from '../../plugins/dbt/dbtIdentifier';
+import {
+  dbtProperties,
+  dbtModelReferenceName,
+  normalizeDbtIdentifier,
+} from '../../plugins/dbt/dbtIdentifier';
+export { dbtProperties, dbtModelReferenceName };
 import type { CanonicalEdge, CanonicalNode } from '../../types/canonical';
 import { isObjectFilePostgresNode } from './objectFilePostgresAuthoringModel';
 
@@ -10,11 +14,6 @@ type Graph = Readonly<{
   edges: readonly (Pick<CanonicalEdge, 'sourceId' | 'targetId'> &
     Partial<Pick<CanonicalEdge, 'relation'>>)[];
 }>;
-
-export function dbtProperties(node: Resource): Record<string, unknown> | undefined {
-  const value = node.metadata?.dbt;
-  return isRecord(value) ? value : undefined;
-}
 
 export function hasDbtCompatibilityMetadata(node: Resource): boolean {
   return dbtProperties(node) != null || node.metadata?.authority === 'dbt-project-files';
@@ -33,11 +32,6 @@ export function isValidDbtModelName(name: unknown): boolean {
     name === undefined ||
     (typeof name === 'string' && name.length > 0 && normalizeDbtIdentifier(name, '') === name)
   );
-}
-
-export function dbtModelReferenceName(node: CanonicalNode): string {
-  const name = dbtProperties(node)?.modelName;
-  return normalizeDbtIdentifier(typeof name === 'string' ? name : node.name, node.id);
 }
 
 /** A single dbt package cannot contain two resources at the same model path. */

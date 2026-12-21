@@ -508,6 +508,11 @@ may keep an incomplete draft, including its published identities. A change
 to the authored data must pass the corresponding existing plugin rules.
 Treat protocol bytes and 64-bit integers as exact values during comparison.
 
+The Code file tree and generated SQL viewer use this same logical name
+for a graph-authored model file. An existing snapshot path is still an
+explicit file path. The current display title does not introduce a second
+generated filename when a logical name is present.
+
 The projection owns no storage and parses no templates. Selecting or
 renaming a resource uses the existing validation, edit and save commands.
 Opening an inspector writes nothing. Reopening must preserve the selected

@@ -1,6 +1,7 @@
 /** Owned concern: project one provenance-preserving DBT model artifact from canonical graph state. */
 
 import { buildCanvasNodePresentationTruth } from '../../components/canvas/canvasNodePresentationTruth';
+import { dbtModelSqlPath } from '../../plugins/dbt/dbtIdentifier';
 import {
   indexDbtOrigins,
   dbtModelReferenceName,
@@ -258,7 +259,7 @@ function generateModel(
     artifact: {
       modelNodeId: modelNode.id,
       name,
-      path: `models/${name}.sql`,
+      path: dbtModelSqlPath(name),
       language: 'sql',
       materialized: metadata.materialized,
       provenance: 'generated',
