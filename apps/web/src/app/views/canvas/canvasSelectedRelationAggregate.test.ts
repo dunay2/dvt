@@ -2,11 +2,90 @@ import { describe, expect, it } from 'vitest';
 import { deriveSubstraitSchemas, indexSubstraitRelations } from '@dvt/substrait-analysis';
 import { connectedNamesProjectionDraft } from './canvasProjectionCommand.test-support';
 import { CanvasRelationAnalysisSession } from './canvasRelationAnalysisSession';
+import { aggregateSelection } from './canvasAggregateSelection';
 import { applySelectedRelationAggregate } from './canvasSelectedRelationAggregate';
 import { applySelectedRelationDerivedOutput } from './canvasSelectedRelationDerivedOutput';
-import { projectSubstraitToPostgresSql } from '@dvt/postgres-projection';
+import {
+  compileModelSqlSource,
+  pgColumnRef,
+  pgRangeVar,
+  pgString,
+  sourceFieldType,
+  projectSubstraitToPostgresSql,
+} from '@dvt/postgres-projection';
 
 describe('selected Aggregate authoring', () => {
+  it.each([true, false])(
+    'refuses a single-group edit that would discard the grouping index (projected %s)',
+    async (projected) => {
+      const field = pgColumnRef('region');
+      const count = { FuncCall: { funcname: [pgString('count')], agg_star: true } };
+      const ast = {
+        SelectStmt: {
+          targetList: [
+            field,
+            count,
+            ...(projected ? [{ GroupingFunc: { args: [field] } }] : []),
+          ].map((val) => ({
+            ResTarget: { val },
+          })),
+          fromClause: [pgRangeVar({ table: 'sales' })],
+          groupClause: [
+            {
+              GroupingSet: {
+                kind: 'GROUPING_SET_SETS',
+                content: [field, { GroupingSet: { kind: 'GROUPING_SET_EMPTY' } }],
+              },
+            },
+          ],
+        },
+      };
+      const { document } = compileModelSqlSource(ast, {
+        inputs: [
+          {
+            nodeId: 'sales',
+            sqlName: 'sales',
+            columns: [{ id: 'region', name: 'region', type: sourceFieldType('string', true) }],
+            source: {
+              names: ['public', 'sales'],
+              sourceRef: {
+                schemaVersion: 'connected-source-ref.v1',
+                sourceObjectId: 'public.sales',
+                connectionRef: {
+                  schemaVersion: 'connection-ref.v1',
+                  provider: 'postgres',
+                  connectionId: 'warehouse',
+                },
+              },
+            },
+          },
+        ],
+      });
+      const { index } = deriveSubstraitSchemas(document);
+      const aggregate = [...index.relations.values()].find(
+        (entry) => entry.relation.relType.case === 'aggregate'
+      )!;
+      const relation = aggregate.relation.relType;
+      if (relation.case !== 'aggregate') throw new Error('Expected the grouping operation');
+      expect(aggregateSelection(document.plan, relation.value).editable).toBe(false);
+      const session = new CanvasRelationAnalysisSession('grouping-total');
+      session.receive(document);
+      const input = await session.query(aggregate.inputs[0]!);
+      const revision = session.revision;
+      await expect(
+        applySelectedRelationAggregate(session, {
+          intent: 'edit',
+          relationId: aggregate.binding.relationId,
+          expectedRevision: revision,
+          fieldId: input.bindings[0]!.fieldId,
+          alias: 'population',
+        })
+      ).rejects.toMatchObject({ code: 'unsupported_relation' });
+      expect(session.revision).toBe(revision);
+      expect((await session.query(aggregate.binding.relationId)).fields).toHaveLength(3);
+    }
+  );
+
   it.each(['2', '2.5'])(
     'sums the numeric expression %s and preserves its identity when edited',
     async (formula) => {

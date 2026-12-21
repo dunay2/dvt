@@ -3,9 +3,8 @@ import type {
   Expression_WindowFunction,
 } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
 import { windowSelection, selectedWindow } from './canvasSelectedWindow';
-import { countFunction, sumFunction } from './canvasMeasureFunctions';
+import { aggregateSelection } from './canvasAggregateSelection';
 import { sumOverload } from '@dvt/postgres-projection';
-import { dvtSubstraitExpression } from './canvasDvtSubstraitExpression';
 /** Presentation of selected aggregate/window messages; inputs come from shared analysis. */
 import type { SelectedRelationInput } from './useSelectedRelationInput';
 import type { CanvasRelationalOperatorTool } from './relational-operator-form/OperatorTool';
@@ -13,29 +12,9 @@ import { selectedInputFields } from './canvasInputFieldLabels';
 export { selectedInputFields } from './canvasInputFieldLabels';
 import { relationOutputField } from './canvasRelationOutputBindings';
 
-function aggregateSelection(input: SelectedRelationInput, aggregate: AggregateRel | null) {
-  if (!aggregate) return { ordinal: null, measureOrdinal: null, isSum: false, editable: false };
-  const ordinal = dvtSubstraitExpression.fieldOrdinal(aggregate.groupingExpressions[0]);
-  const isSum = sumFunction.matches(input.target.plan, aggregate);
-  const measureOrdinal = measureOperand(aggregate);
-  const supported =
-    countFunction.matches(input.target.plan, aggregate) || (isSum && measureOrdinal != null);
-  const editable =
-    aggregate.groupingExpressions.length === 1 &&
-    aggregate.measures.length === 1 &&
-    supported &&
-    ordinal != null;
-  return { ordinal, measureOrdinal, isSum, editable };
-}
-
 function editingAggregate(input: SelectedRelationInput) {
   const message = input.target.relation.relType;
   return input.intent === 'edit' && message.case === 'aggregate' ? message.value : null;
-}
-
-function measureOperand(aggregate: AggregateRel) {
-  const operand = aggregate.measures[0]?.measure?.arguments[0]?.argType;
-  return operand?.case === 'value' ? dvtSubstraitExpression.fieldOrdinal(operand.value) : null;
 }
 
 function measureAlias(
@@ -51,7 +30,10 @@ function measureAlias(
 export function aggregateTool(input: SelectedRelationInput): CanvasRelationalOperatorTool {
   const fields = selectedInputFields(input);
   const aggregate = editingAggregate(input);
-  const { ordinal, measureOrdinal, isSum, editable } = aggregateSelection(input, aggregate);
+  const { ordinal, measureOrdinal, isSum, editable } = aggregateSelection(
+    input.target.plan,
+    aggregate
+  );
   return {
     id: 'aggregate',
     active: input.intent === 'edit',

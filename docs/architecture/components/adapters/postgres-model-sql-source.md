@@ -444,7 +444,36 @@ anti join. The inner `SELECT 1` binds through one source and an explicit
 predicate. The output retains the outer scope and its field identities.
 Nested set, grouping, limit and correlation within an OR are outside this profile.
 
-Reject unsupported syntax as a whole: multiple grouping sets, other windows, ordinary DISTINCT,
+### A detail key and its grand total
+
+For [Q13](https://github.com/dunay2/dvt/issues/4157#issuecomment-7905699173),
+bind `GROUP BY GROUPING SETS ((k), ())` with a single input field in either
+declaration order. Normalize the [AggregateRel groupings](https://substrait.io/relations/logical_relations/#aggregate-operation)
+to `[0]` and `[]`. The detail key can be null even when its input is required.
+The required i32 group index follows the measures, including hidden measures
+used in HAVING. A SELECT may reference it as `GROUPING(k)`. It stays internal
+when omitted from the target list.
+
+```mermaid
+flowchart LR
+  K[Field k] --> A[Detail and grand total]
+  A --> G[Nullable k]
+  A --> M[Measures]
+  A --> I[Required group index]
+  G --> P[Project selected fields]
+  M --> P
+  I --> P
+```
+
+[PostgreSQL GROUPING](https://www.postgresql.org/docs/16/functions-aggregate.html#FUNCTIONS-GROUPING-TABLE)
+returns zero for the detail rows and one for the grand total in this shape.
+Derive it from group membership so that a real NULL key retains its own row.
+Validate the canonical order again for supplied plans. The single-group editor
+must reject a rewrite that would drop the total. Check identity, field types,
+multiplicity and ordered results on empty input and on nullable joined data
+after reopening the model.
+
+Reject unsupported syntax as a whole: other grouping sets, other windows, ordinary DISTINCT,
 function calls, casts/coercions, correlated/lateral/USING/NATURAL/aliased joins,
 parameters, writes and locking. Unsupported literal/native type meanings must
 be diagnosed, not widened. Syntax validity does not imply representability.
