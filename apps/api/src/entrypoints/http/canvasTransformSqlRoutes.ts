@@ -1,6 +1,6 @@
 /** Expose the protected, revision-bound Transform SQL read model without executing rows. */
 import { TransformSqlProjectionRequestSchema } from '@dvt/contracts';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyReply } from 'fastify';
 
 import { AUTHORIZATION_ACTION } from '../../application/ports/accessDecision.js';
 import type { IAuthenticator } from '../../application/ports/auth.js';
@@ -72,20 +72,34 @@ export function registerCanvasTransformSqlRoutes(
           reply.header('Cache-Control', 'private, no-store');
         reply.code(200).send(await deps.query.execute(input.data, authorized.context));
       } catch (error) {
-        if (!(error instanceof CanvasTransformProjectionUnavailableError)) throw error;
-        const stale = error.reason === 'canvas_changed';
-        const denied = error.reason === 'file_access_denied';
-        reply.code(denied ? 403 : stale ? 409 : 422).send({
-          error: {
-            type: denied ? 'forbidden' : stale ? 'conflict' : 'unprocessable_entity',
-            reason: denied
-              ? HTTP_ERROR_REASON.transformSqlProjectionAccessDenied
-              : stale
-                ? HTTP_ERROR_REASON.transformSqlProjectionStale
-                : HTTP_ERROR_REASON.transformSqlProjectionFailed,
-          },
-        });
+        respondTransformProjectionFailure(reply, error);
       }
     }
   );
+}
+
+export function respondTransformProjectionFailure(reply: FastifyReply, error: unknown): void {
+  if (!(error instanceof CanvasTransformProjectionUnavailableError)) throw error;
+  switch (error.reason) {
+    case 'file_access_denied':
+      reply.code(403).send({
+        error: {
+          type: 'forbidden',
+          reason: HTTP_ERROR_REASON.transformSqlProjectionAccessDenied,
+        },
+      });
+      return;
+    case 'canvas_changed':
+      reply.code(409).send({
+        error: { type: 'conflict', reason: HTTP_ERROR_REASON.transformSqlProjectionStale },
+      });
+      return;
+    default:
+      reply.code(422).send({
+        error: {
+          type: 'unprocessable_entity',
+          reason: HTTP_ERROR_REASON.transformSqlProjectionFailed,
+        },
+      });
+  }
 }

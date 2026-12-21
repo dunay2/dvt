@@ -143,6 +143,7 @@ export function registerBrowserRoutingFixtureClosure(): void {
           'canvas/canvas-first-authoring-live',
           'canvas/canvas-postgres-typed-join-live',
           'canvas/canvas-relation-identity-live',
+          'dbt/native-model-publication-live',
           'sql/sql-worksheet-analytics-live',
         ],
       };

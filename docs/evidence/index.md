@@ -87,6 +87,7 @@ Evidence documents that justify or validate relevant changes.
 - [Raven QA04](ED-20261214-raven-qa04.md)
 - [Read the rows associated with a failed test](ED-20261220-dbt-failed-test-rows.md)
 - [Readable Model SQL](ED-20261116-readable-model-sql.md)
+- [Reproducing a native model in dbt](ED-20261221-canvas-native-dbt-publication.md)
 - [Retained dbt project revision in Run history](ED-20261221-dbt-run-file-revision.md)
 - [RIGHT and FULL OUTER JOIN end to end](ED-20260919-right-full-join-end-to-end.md)
 - [Run a native dbt command on a selected resource](ED-20261220-dbt-native-commands.md)

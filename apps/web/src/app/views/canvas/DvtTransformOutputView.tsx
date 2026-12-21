@@ -8,6 +8,7 @@ import { cn } from '../../components/ui/utils';
 import type { CanvasViewCopy } from './canvasCopy.types';
 import type { DvtSubstraitTransformOutputProjectionArgs } from './canvasDvtSubstraitOutputProjection';
 import { useCanvasTransformSqlOutput } from './useCanvasTransformSqlOutput';
+import { ProjectedModelPublication } from './CanvasDbtPublication';
 import { CanvasSqlOutputViewer } from './CanvasSqlPresentationResult';
 
 type TransformOutputViewId = 'substrait' | 'postgres-sql';
@@ -49,6 +50,7 @@ export function DvtTransformOutputView({
         </select>
       </label>
 
+      {selectedView === 'postgres-sql' && <ProjectedModelPublication projection={derivedSql} />}
       <DvtTransformOutputContent
         view={selectedView}
         derivedSql={derivedSql}

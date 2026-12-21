@@ -1,5 +1,9 @@
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
-import { asSha256HexString, GraphDbtModelCompilationResultSchema } from '@dvt/contracts';
+import {
+  PublishGraphDbtWorkspaceArtifactsRequestSchema,
+  asSha256HexString,
+  GraphDbtModelCompilationResultSchema,
+} from '@dvt/contracts';
 import { sha256HexUtf8 } from '@dvt/crypto';
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -349,8 +353,9 @@ export function createWorkspaceFilesQueryMock(
 
 export function createGraphDbtWorkspaceArtifactPublicationCommandMock(): IGraphDbtWorkspaceArtifactPublicationCommandPort {
   return {
-    publish: vi.fn<IGraphDbtWorkspaceArtifactPublicationCommandPort['publish']>(
-      async (request) => ({
+    publish: vi.fn<IGraphDbtWorkspaceArtifactPublicationCommandPort['publish']>(async (input) => {
+      const request = PublishGraphDbtWorkspaceArtifactsRequestSchema.parse(input);
+      return {
         schemaVersion: 'graph-dbt-workspace-artifact-publication.v1' as const,
         kind: 'applied' as const,
         idempotencyKey: request.idempotencyKey,
@@ -362,8 +367,8 @@ export function createGraphDbtWorkspaceArtifactPublicationCommandMock(): IGraphD
             path: artifact.path,
             contentSha256: sha256HexUtf8(artifact.content),
           })),
-      })
-    ),
+      };
+    }),
   };
 }
 

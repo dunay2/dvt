@@ -1,12 +1,8 @@
 import {
-  DvtTransformAuthoringAuthorityV1Schema,
   TransformSqlProjectionRequestSchema,
   readWorkspaceDbtModelReference,
-  WORKSPACE_GRAPH_DRAFT_ACTIVE_SCHEMA_VERSION,
-  type TransformSqlProjectionRequest,
   type WorkspaceGraphAuthoringDraft,
 } from '@dvt/contracts';
-import { PlannerFacade } from '@dvt/planner';
 import { projectExternalProducerAst } from '@dvt/postgres-projection';
 import {
   createExternalProducerSignature,
@@ -16,106 +12,18 @@ import {
 import { describe, expect, it, vi, type Mock } from 'vitest';
 
 import {
-  AUTHORIZATION_ACTION,
-  buildEnvironmentAccessScope,
-} from '../../../src/application/ports/accessDecision.js';
-import type { AuthorizedExecutionContext } from '../../../src/application/ports/authContract.js';
-import {
   DbtModelProducerAccessDeniedError,
   type IDbtModelProducerResolver,
 } from '../../../src/application/ports/dbtModelProducer.js';
 import { parsePostgresTransformSqlStructure } from '../../../src/application/services/postgresTransformSqlPolicy.js';
-import { ProjectCanvasTransformSqlQuery } from '../../../src/application/services/projectCanvasTransformSqlQuery.js';
-import { ResolveAuthorizedExecutableSubgraphService } from '../../../src/application/services/resolveAuthorizedExecutableSubgraph.js';
-import { ResolveCanvasTransformProjection } from '../../../src/application/services/resolveCanvasTransformProjection.js';
-import { TenantId, ProjectId, EnvironmentId } from '../../../src/domain/auth/types.js';
+import { context, draftFixture, harness } from '../../fixtures/authorizedCanvasProjection.js';
 import { buildDbtInputPreviewFixture } from '../../fixtures/dvtDbtInputPreviewFixture.js';
-import { buildDvtJoinPreviewDraft } from '../../fixtures/dvtJoinPreviewFixture.js';
 import {
   consumerNode,
   producerDocument,
   withProducerDocument,
 } from '../../fixtures/dvtProducerPreviewFixture.js';
 import { buildDvtTerminalTransformPreviewDraft } from '../../fixtures/workspaceGraphDraftFixture.js';
-
-const context: AuthorizedExecutionContext = {
-  principal: {
-    principalId: 'user',
-    subjectId: 'user',
-    issuer: 'test',
-    audience: 'test',
-    principalType: 'user',
-    expiresAt: new Date('2030-01-01T00:00:00Z'),
-    rawScopes: [],
-    assertedTenantIds: ['tenant'],
-    assertedProjectIds: ['project'],
-  },
-  scope: buildEnvironmentAccessScope(
-    TenantId.unsafe('tenant'),
-    ProjectId.unsafe('project'),
-    EnvironmentId.unsafe('dev')
-  ),
-  action: AUTHORIZATION_ACTION.workspaceGraphDraftView,
-  requestId: 'sql-request',
-  authorizedAt: new Date('2026-11-08T00:00:00Z'),
-};
-
-function harness(
-  draft: WorkspaceGraphAuthoringDraft,
-  modelProducers?: IDbtModelProducerResolver,
-  targetId = 'transform-orders'
-): Readonly<{
-  query: ProjectCanvasTransformSqlQuery;
-  read: Mock<
-    () => Promise<{
-      schemaVersion: typeof WORKSPACE_GRAPH_DRAFT_ACTIVE_SCHEMA_VERSION;
-      revision: string;
-      draftPayload: WorkspaceGraphAuthoringDraft;
-    }>
-  >;
-  request: TransformSqlProjectionRequest;
-}> {
-  const read = vi.fn(
-    async () =>
-      ({
-        schemaVersion: WORKSPACE_GRAPH_DRAFT_ACTIVE_SCHEMA_VERSION,
-        revision: 'saved-revision',
-        draftPayload: draft,
-      }) as const
-  );
-  const graphDraftResolver = new ResolveAuthorizedExecutableSubgraphService({
-    planner: new PlannerFacade(),
-    workspaceGraphDraftStore: { read } as never,
-  });
-  const projection = new ResolveCanvasTransformProjection({
-    graphDraftResolver,
-    ...(modelProducers == null ? {} : { modelProducers }),
-  });
-  const query = new ProjectCanvasTransformSqlQuery({
-    projection,
-    presentation: { execute: vi.fn() },
-  });
-  const transform = draft.nodes.find((node) => node.id === targetId)!;
-  const semanticPlanSha256 = DvtTransformAuthoringAuthorityV1Schema.parse(
-    transform.metadata?.transformAuthoring
-  ).semanticDocument.semanticPlan.sha256;
-  return {
-    query,
-    read,
-    request: TransformSqlProjectionRequestSchema.parse({
-      canvasId: draft.activeCanvasId ?? draft.canvas.id,
-      transformNodeId: transform.id,
-      semanticPlanSha256,
-    }),
-  };
-}
-
-function draftFixture(): WorkspaceGraphAuthoringDraft {
-  return {
-    ...buildDvtJoinPreviewDraft(2),
-    canvas: { id: 'canvas-joins', kind: 'transformation', title: 'Joins' },
-  };
-}
 
 async function withFileProducer(): Promise<
   Readonly<{

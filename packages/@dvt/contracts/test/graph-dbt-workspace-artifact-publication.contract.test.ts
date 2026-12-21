@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 
 import {
   GraphDbtWorkspaceArtifactPublicationResultSchema,
+  GraphDbtWorkspacePublicationInputSchema,
+  createGraphDraftMarkedDbtModelSql,
   PublishGraphDbtWorkspaceArtifactsRequestSchema,
   type PublishGraphDbtWorkspaceArtifactsRequest,
 } from '../src/index.js';
@@ -39,6 +41,43 @@ function request(): PublishGraphDbtWorkspaceArtifactsRequest {
     idempotencyKey: 'graph-dbt:' + 'c'.repeat(64),
   };
 }
+
+describe('native model publication', () => {
+  const nativeModel = {
+    name: 'ventas',
+    canvasId: 'orders-canvas',
+    transformNodeId: 'm1',
+    draftRevision: 'rev-2',
+    semanticPlanSha256: 'a'.repeat(64),
+    sqlSha256: 'b'.repeat(64),
+    provenanceSha256: 'c'.repeat(64),
+  };
+  const parse = (input: unknown): boolean =>
+    GraphDbtWorkspacePublicationInputSchema.safeParse(input).success;
+  it('accepts only a complete bound model or the original plugin publication', () => {
+    expect(parse({ nativeModel })).toBe(true);
+    expect(parse(request())).toBe(true);
+    expect(parse({ ...request(), nativeModel })).toBe(false);
+    expect(createGraphDraftMarkedDbtModelSql(SQL_PAYLOAD)).toBe(MANAGED_SQL);
+  });
+  it.each([
+    { name: '../ventas' },
+    { name: 'Ventas' },
+    { name: 'ventas.sql' },
+    { name: 'x'.repeat(64) },
+    { name: 'con' },
+    { name: 'schema' },
+    { relationId: 'partial' },
+    { sql: 'select 2' },
+    { semanticPlanSha256: 'unbound' },
+    { draftRevision: '' },
+    { provenanceSha256: undefined },
+    { readableSqlSha256: 'd'.repeat(64) },
+    { path: 'models/ventas.sql' },
+  ])('rejects unsafe names, missing identity and caller SQL %j', (overrides) => {
+    expect(parse({ nativeModel: { ...nativeModel, ...overrides } })).toBe(false);
+  });
+});
 
 describe('graph DBT workspace artifact publication contract', () => {
   it('accepts one complete, revision-bound graph project publication', () => {

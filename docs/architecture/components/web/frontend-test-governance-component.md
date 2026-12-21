@@ -188,6 +188,11 @@ another suite catalog, runner or command/query rail.
   reload, preview and publish the same model. Match the exact result bag
   and the destination column types against the scoped publication token.
   A controlled editor response cannot establish database fidelity.
+- [Publish a saved native model](https://github.com/dunay2/dvt/issues/3747#issuecomment-7914200605)
+  with `node scripts/run-selected-closure-live-proof.cjs --spec apps/web/cypress/e2e/dbt/native-model-publication-live.cy.ts`.
+  From a complete SQL inspection, create the derived project, check its
+  physical source and exact decimal result in PostgreSQL with dbt Core,
+  then verify the model identity and project files again after reload.
 - For [managed local dbt Git](https://github.com/dunay2/dvt/issues/3747#issuecomment-7912322772), use
   `node scripts/run-selected-closure-live-proof.cjs --spec apps/web/cypress/e2e/dbt/dbt-project-git-live.cy.ts`
   against an isolated development scope. Review the saved sources, commit in
