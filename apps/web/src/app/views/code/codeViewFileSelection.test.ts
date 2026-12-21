@@ -13,6 +13,14 @@ import {
   resolveProjectRootScopedCodeWorkspaceFileTree,
 } from './codeViewFileSelection';
 
+function file(path: string): WorkspaceFileEntry {
+  return { kind: 'file', path, name: path.slice(path.lastIndexOf('/') + 1) };
+}
+
+function directory(path: string, children: WorkspaceFileEntry[]): WorkspaceFileEntry {
+  return { ...file(path), kind: 'directory', children };
+}
+
 describe('codeViewFileSelection', () => {
   it.each([false, true])(
     'exempts only valid file-model references from graph file ownership (malformed=%s)',
@@ -98,35 +106,13 @@ describe('codeViewFileSelection', () => {
 
   it('scopes file-backed Code to one dbt project root and prefers the requested resource path', () => {
     const tree: WorkspaceFileEntry[] = [
-      {
-        path: 'analytics',
-        name: 'analytics',
-        kind: 'directory',
-        children: [
-          {
-            path: 'analytics/dbt',
-            name: 'dbt',
-            kind: 'directory',
-            children: [
-              {
-                path: 'analytics/dbt/dbt_project.yml',
-                name: 'dbt_project.yml',
-                kind: 'file',
-              },
-              {
-                path: 'analytics/dbt/models/orders.sql',
-                name: 'orders.sql',
-                kind: 'file',
-              },
-            ],
-          },
-          {
-            path: 'analytics/other.sql',
-            name: 'other.sql',
-            kind: 'file',
-          },
-        ],
-      },
+      directory('analytics', [
+        directory('analytics/dbt', [
+          file('analytics/dbt/dbt_project.yml'),
+          file('analytics/dbt/models/orders.sql'),
+        ]),
+        file('analytics/other.sql'),
+      ]),
     ];
 
     const scopedTree = resolveProjectRootScopedCodeWorkspaceFileTree(tree, 'analytics/dbt');
@@ -143,9 +129,9 @@ describe('codeViewFileSelection', () => {
 
   it('preserves an authorized workspace preference when a project-relative namesake also exists', () => {
     const tree: WorkspaceFileEntry[] = [
-      { path: 'models/dbt_project.yml', name: 'dbt_project.yml', kind: 'file' },
-      { path: 'models/orders.sql', name: 'orders.sql', kind: 'file' },
-      { path: 'models/models/orders.sql', name: 'orders.sql', kind: 'file' },
+      file('models/dbt_project.yml'),
+      file('models/orders.sql'),
+      file('models/models/orders.sql'),
     ];
 
     expect(
@@ -157,10 +143,7 @@ describe('codeViewFileSelection', () => {
   });
 
   it('opens dbt_project.yml when a file-backed resource has no original path', () => {
-    const tree: WorkspaceFileEntry[] = [
-      { path: 'dbt_project.yml', name: 'dbt_project.yml', kind: 'file' },
-      { path: 'models/orders.sql', name: 'orders.sql', kind: 'file' },
-    ];
+    const tree: WorkspaceFileEntry[] = [file('dbt_project.yml'), file('models/orders.sql')];
 
     expect(
       resolveInitialDbtProjectFilePath(resolveProjectRootScopedCodeWorkspaceFileTree(tree, '.'), {
@@ -171,30 +154,10 @@ describe('codeViewFileSelection', () => {
 
   it('selects the first reachable file from a nested workspace tree', () => {
     const tree: WorkspaceFileEntry[] = [
-      {
-        path: 'models',
-        name: 'models',
-        kind: 'directory',
-        children: [
-          {
-            path: 'models/staging',
-            name: 'staging',
-            kind: 'directory',
-            children: [
-              {
-                path: 'models/staging/stg_orders.sql',
-                name: 'stg_orders.sql',
-                kind: 'file',
-              },
-            ],
-          },
-          {
-            path: 'models/marts/orders.sql',
-            name: 'orders.sql',
-            kind: 'file',
-          },
-        ],
-      },
+      directory('models', [
+        directory('models/staging', [file('models/staging/stg_orders.sql')]),
+        file('models/marts/orders.sql'),
+      ]),
     ];
 
     expect(resolveInitialCodeFilePath(tree)).toBe('models/staging/stg_orders.sql');
@@ -203,35 +166,9 @@ describe('codeViewFileSelection', () => {
 
   it('prefers the graph workflow artifact over project config files', () => {
     const tree: WorkspaceFileEntry[] = [
-      {
-        path: 'dbt_project.yml',
-        name: 'dbt_project.yml',
-        kind: 'file',
-      },
-      {
-        path: 'models',
-        name: 'models',
-        kind: 'directory',
-        children: [
-          {
-            path: 'models/dvt-transform-1.sql',
-            name: 'dvt-transform-1.sql',
-            kind: 'file',
-          },
-        ],
-      },
-      {
-        path: 'pipelines',
-        name: 'pipelines',
-        kind: 'directory',
-        children: [
-          {
-            path: 'pipelines/project-transformation-preview.yaml',
-            name: 'project-transformation-preview.yaml',
-            kind: 'file',
-          },
-        ],
-      },
+      file('dbt_project.yml'),
+      directory('models', [file('models/dvt-transform-1.sql')]),
+      directory('pipelines', [file('pipelines/project-transformation-preview.yaml')]),
     ];
 
     expect(resolveInitialCodeFilePath(tree)).toBe('pipelines/project-transformation-preview.yaml');
@@ -239,28 +176,8 @@ describe('codeViewFileSelection', () => {
 
   it('prefers graph model code over dbt project configuration when no workflow artifact exists', () => {
     const tree: WorkspaceFileEntry[] = [
-      {
-        path: 'dbt_project.yml',
-        name: 'dbt_project.yml',
-        kind: 'file',
-      },
-      {
-        path: 'models',
-        name: 'models',
-        kind: 'directory',
-        children: [
-          {
-            path: 'models/payments_model.sql',
-            name: 'payments_model.sql',
-            kind: 'file',
-          },
-          {
-            path: 'models/schema.yml',
-            name: 'schema.yml',
-            kind: 'file',
-          },
-        ],
-      },
+      file('dbt_project.yml'),
+      directory('models', [file('models/payments_model.sql'), file('models/schema.yml')]),
     ];
 
     expect(resolveInitialCodeFilePath(tree)).toBe('models/payments_model.sql');
@@ -310,7 +227,7 @@ describe('codeViewFileSelection', () => {
       'payments_model.sql',
       'payments_overview.sql',
       'schema.yml',
-    ].map((name) => ({ kind: 'file' as const, name, path: `models/${name}` }));
+    ].map((name) => file(`models/${name}`));
     const tree = resolveGraphScopedCodeWorkspaceFileTree({
       entries,
       graph: {
@@ -338,52 +255,13 @@ describe('codeViewFileSelection', () => {
 
   it('filters stale dbt files when the active graph is a Transformation canvas', () => {
     const tree: WorkspaceFileEntry[] = [
-      {
-        path: 'dbt_project.yml',
-        name: 'dbt_project.yml',
-        kind: 'file',
-      },
-      {
-        path: 'models',
-        name: 'models',
-        kind: 'directory',
-        children: [
-          {
-            path: 'models/dvt-transform-1.sql',
-            name: 'dvt-transform-1.sql',
-            kind: 'file',
-          },
-          {
-            path: 'models/payments_model.sql',
-            name: 'payments_model.sql',
-            kind: 'file',
-          },
-          {
-            path: 'models/sources',
-            name: 'sources',
-            kind: 'directory',
-            children: [
-              {
-                path: 'models/sources/src_raw.yml',
-                name: 'src_raw.yml',
-                kind: 'file',
-              },
-            ],
-          },
-        ],
-      },
-      {
-        path: 'pipelines',
-        name: 'pipelines',
-        kind: 'directory',
-        children: [
-          {
-            path: 'pipelines/project-transformation-preview.yaml',
-            name: 'project-transformation-preview.yaml',
-            kind: 'file',
-          },
-        ],
-      },
+      file('dbt_project.yml'),
+      directory('models', [
+        file('models/dvt-transform-1.sql'),
+        file('models/payments_model.sql'),
+        directory('models/sources', [file('models/sources/src_raw.yml')]),
+      ]),
+      directory('pipelines', [file('pipelines/project-transformation-preview.yaml')]),
     ];
 
     const scopedTree = resolveGraphScopedCodeWorkspaceFileTree({
@@ -426,13 +304,7 @@ describe('codeViewFileSelection', () => {
   });
 
   it('falls back to the full tree when graph scope has no matching workspace files yet', () => {
-    const tree: WorkspaceFileEntry[] = [
-      {
-        path: 'README.md',
-        name: 'README.md',
-        kind: 'file',
-      },
-    ];
+    const tree: WorkspaceFileEntry[] = [file('README.md')];
 
     const scopedTree = resolveGraphScopedCodeWorkspaceFileTree({
       entries: tree,
