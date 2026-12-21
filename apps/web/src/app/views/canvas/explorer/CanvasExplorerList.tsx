@@ -9,7 +9,7 @@ import { CanvasExplorerConnections } from './CanvasExplorerConnections';
 import styles from './CanvasExplorer.module.css';
 import type { CanvasExplorerCatalogPresentation } from './CanvasExplorer.types';
 import { useCanvasExplorerCatalogPresentation } from './useCanvasExplorerCatalogPresentation';
-import { canvasExplorerSearchText, normalizeCanvasExplorerQuery } from './canvasExplorerSearch';
+import { canvasExplorerSearchText, normalizeCatalogueQuery } from './canvasExplorerSearch';
 
 export function CanvasExplorerList({
   items,
@@ -49,7 +49,7 @@ export function CanvasExplorerList({
     []
   );
   const copy = resolveCanvasExplorerCopy(useApplicationLanguageStore((state) => state.language));
-  const search = normalizeCanvasExplorerQuery(query);
+  const search = normalizeCatalogueQuery(query);
   const searchIndex = useMemo(
     () =>
       items.map((item) => ({

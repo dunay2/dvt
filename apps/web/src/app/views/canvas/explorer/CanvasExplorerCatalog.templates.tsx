@@ -3,8 +3,8 @@
  * Reason: catalogue rows and metadata disclosure evolve independently of retained docking.
  * Corner invariant: disclosure never selects or places a model; click inspection and drag retain their owners.
  */
-import { Search, ChevronDown } from 'lucide-react';
-import { useId, type DragEvent, type JSX, type ReactNode } from 'react';
+import { Search, ChevronDown, X } from 'lucide-react';
+import { useId, useRef, type DragEvent, type JSX, type ReactNode } from 'react';
 import {
   Collapsible,
   CollapsibleTrigger,
@@ -85,11 +85,26 @@ export function CanvasExplorerSearch({
   label,
   value,
   onChange,
-}: Readonly<{ label: string; value: string; onChange: (value: string) => void }>): JSX.Element {
+  clearLabel,
+  empty = false,
+}: Readonly<{
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  clearLabel?: string;
+  empty?: boolean;
+}>): JSX.Element {
+  const input = useRef<HTMLInputElement>(null);
+  const filtered = clearLabel != null && value.trim() !== '';
   return (
-    <label className={styles.search}>
+    <div
+      className={styles.search}
+      data-filtered={filtered || undefined}
+      data-empty={empty || undefined}
+    >
       <Search aria-hidden="true" />
       <input
+        ref={input}
         type="search"
         data-slot="canvas-explorer-catalogue-search"
         value={value}
@@ -97,7 +112,23 @@ export function CanvasExplorerSearch({
         aria-label={label}
         placeholder={label}
       />
-    </label>
+      {filtered && (
+        <button
+          type="button"
+          className={styles.clearFilter}
+          data-slot="canvas-explorer-clear-filter"
+          aria-label={clearLabel}
+          title={clearLabel}
+          onClick={() => {
+            onChange('');
+            input.current?.focus();
+          }}
+        >
+          <X aria-hidden="true" />
+          {empty ? clearLabel : null}
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -140,7 +171,13 @@ export function CanvasExplorerListTemplate({
     <>
       {connections}
       <ExplorerResources>
-        <CanvasExplorerSearch label={copy.search} value={query} onChange={onQuery} />
+        <CanvasExplorerSearch
+          label={copy.search}
+          value={query}
+          onChange={onQuery}
+          clearLabel={copy.clearFilter}
+          empty={showEmpty}
+        />
         {hasSources ? (
           <CanvasExplorerSection
             title={copy.sources}

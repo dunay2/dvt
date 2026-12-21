@@ -21,7 +21,7 @@ export type GraphNodeTitlePresentation = Readonly<{
   technicalName: string | null;
 }>;
 
-function titleCaseIdentifier(value: string): string {
+export function titleCaseIdentifier(value: string): string {
   return value
     .split(/[_\s.-]+/u)
     .filter((part) => part.length > 0)
@@ -39,71 +39,48 @@ function displayIdentifier(value: string, uppercaseHint?: string | null): string
   return hint ?? titleCaseIdentifier(value);
 }
 
-export function buildGraphNodeTitlePresentation({
-  nodeName,
-  pluginId,
-  kind,
-  metadata,
-  data = {},
-}: GraphNodeTitlePresentationInput): GraphNodeTitlePresentation {
-  const dbtMetadata = recordValue(metadata.dbt);
-  const configMetadata = recordValue(metadata.config);
-  const dbtData = recordValue(data.dbt);
-  const configData = recordValue(data.config);
-  const { database, schema, table: tableName } = resolveGraphNodeRelationParts(metadata, data);
-  const physicalTableIdentifier =
-    stringValue(metadata.tableIdentifier) ?? stringValue(data.tableIdentifier);
-  const connectedSourceRef = ConnectedSourceRefSchema.safeParse(metadata.connectedSourceRef);
-  const connectionProvider = connectedSourceRef.success
-    ? connectedSourceRef.data.connectionRef.provider
-    : undefined;
-  const sourceName =
-    stringValue(metadata.sourceName) ??
-    stringValue(dbtMetadata.sourceName) ??
-    stringValue(configMetadata.sourceName) ??
+function sourceGroup(data: Record<string, unknown>): string | null {
+  return (
     stringValue(data.sourceName) ??
-    stringValue(dbtData.sourceName) ??
-    stringValue(configData.sourceName);
-  if (kind === 'dvt:source' && physicalTableIdentifier) {
-    return {
-      title: physicalTableIdentifier,
-      technicalName: nodeName,
-    };
-  }
-  if (pluginId === 'dvt.warehouse-source' && kind === 'dvt:source') {
-    const warehouseTableTitle = physicalTableIdentifier ?? tableName;
-    if (warehouseTableTitle) {
-      return {
-        title: warehouseTableTitle,
-        technicalName: nodeName,
-      };
-    }
+    stringValue(recordValue(data.dbt).sourceName) ??
+    stringValue(recordValue(data.config).sourceName)
+  );
+}
 
-    if (database && schema) {
-      return {
-        title: `${titleCaseIdentifier(connectionProvider ?? database)} · ${schema}`,
-        technicalName: nodeName,
-      };
-    }
-  }
+function warehouseTitle(
+  metadata: Record<string, unknown>,
+  { table, database, schema }: ReturnType<typeof resolveGraphNodeRelationParts>
+): string | undefined {
+  if (table) return table;
+  if (!database || !schema) return undefined;
+  const ref = ConnectedSourceRefSchema.safeParse(metadata.connectedSourceRef);
+  const provider = ref.success ? ref.data.connectionRef.provider : database;
+  return `${titleCaseIdentifier(provider)} · ${schema}`;
+}
 
-  if (kind === 'dvt:source' && sourceName && tableName) {
-    return {
-      title: `${displayIdentifier(sourceName, schema)} ${titleCaseIdentifier(tableName)}`,
-      technicalName: nodeName,
-    };
-  }
+function sourceTitle({
+  metadata,
+  pluginId,
+  data = {},
+}: GraphNodeTitlePresentationInput): string | undefined {
+  const physical = stringValue(metadata.tableIdentifier) ?? stringValue(data.tableIdentifier);
+  if (physical) return physical;
 
-  if (kind === 'dvt:source' && database && schema) {
-    return {
-      title: `${titleCaseIdentifier(database)} · ${schema}`,
-      technicalName: nodeName,
-    };
-  }
+  const relation = resolveGraphNodeRelationParts(metadata, data);
+  if (pluginId === 'dvt.warehouse-source') return warehouseTitle(metadata, relation);
+  const { database, schema, table } = relation;
+  const group = sourceGroup(metadata) ?? sourceGroup(data);
+  if (group && table) return `${displayIdentifier(group, schema)} ${titleCaseIdentifier(table)}`;
+  if (database && schema) return `${titleCaseIdentifier(database)} · ${schema}`;
+  return undefined;
+}
 
-  const humanTitle = titleCaseIdentifier(nodeName);
+export function buildGraphNodeTitlePresentation(
+  input: GraphNodeTitlePresentationInput
+): GraphNodeTitlePresentation {
+  const source = input.kind === 'dvt:source' ? sourceTitle(input) : undefined;
   return {
-    title: humanTitle,
-    technicalName: nodeName,
+    title: source ?? titleCaseIdentifier(input.nodeName),
+    technicalName: input.nodeName,
   };
 }

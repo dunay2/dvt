@@ -1,8 +1,10 @@
 /** Inspect painted document changes, including frames that a final visibility assertion misses. */
+import { parseWorkspaceGraphDraftSaveRequest } from '@dvt/contracts';
+
 import { normalizeProjectCanvasDraft } from '../../src/app/views/canvas/canvasProjectCanvasLifecycle';
 
 import { sampleFrames } from './canvasFrameSampler';
-import { stubE2eJsonApi } from './e2eApiStub';
+import { getE2eApiCalls, stubE2eJsonApi } from './e2eApiStub';
 import { expectWorkbenchCardInFrame, visitWorkbenchCanvas } from './relationalWorkbench/navigation';
 import { stubWorkbenchScenario } from './relationalWorkbench/scenario';
 import { visitWithE2eWorkspaceSession } from './workspaceSession';
@@ -10,12 +12,12 @@ import { visitWithE2eWorkspaceSession } from './workspaceSession';
 const tab = '[data-slot="canvas-workspace-tab"]';
 const card = '.react-flow__node';
 
-function twoDocuments(): void {
+function twoDocuments(modelName = 'Alternate'): void {
   const draft = stubWorkbenchScenario('generated', { includeLooseNode: true });
   stubE2eJsonApi('GET', '/workspace/files', []);
   const empty = draft.nodes.find((node) => node.id === 'orphan-transform-1');
   if (!empty) throw new Error('Missing second document model');
-  const model = { ...empty, id: 'alternate-model', name: 'Alternate' };
+  const model = { ...empty, id: 'alternate-model', name: modelName };
   const other = {
     canvas: { ...draft.canvas, id: 'alternate-flow', title: 'Alternate flow' },
     nodeIds: [model.id],
@@ -90,6 +92,40 @@ function trackEmptyGraphWarnings(): string[] {
 }
 
 export function registerCanvasDocumentFrames(): void {
+  it('finds the visible card title without losing a shared filter or changing the plan', () => {
+    cy.viewport(1360, 935);
+    twoDocuments('qa_lider_1412_1344');
+    visitWorkbenchCanvas('es');
+    const search = '[data-slot="canvas-explorer-catalogue-search"]:visible';
+    const clear = '[data-slot="canvas-explorer-clear-filter"]';
+    const draftWrites = (): ReturnType<typeof getE2eApiCalls> =>
+      getE2eApiCalls('/workspace/graph/draft', 'PUT');
+    cy.get(search).type('Qa Top5 1312');
+    cy.then(() => expect(draftWrites(), 'filtering').to.have.length(0));
+    cy.contains(tab, 'Alternate flow').click();
+    cy.get(search).should('have.value', 'Qa Top5 1312');
+    cy.contains('No hay coincidencias.').should('be.visible');
+    // The tab command persists the active document. Only that command may write.
+    cy.wrap(null).should(() => {
+      const writes = draftWrites();
+      expect(writes, 'switching Flow').to.have.length(1);
+      expect(parseWorkspaceGraphDraftSaveRequest(writes[0]!.body).draft.activeCanvasId).to.equal(
+        'alternate-flow'
+      );
+    });
+    cy.get(clear).should('be.visible').click();
+    cy.get(search).should('be.focused').and('have.value', '');
+    cy.get(card + '[data-id="alternate-model"]').should('contain.text', 'Qa Lider 1412 1344');
+    cy.get(search).type('Qa Lider 1412 1344');
+    inspectFlowModel('alternate-model');
+    checkRenderedModel('alternate-model');
+    cy.get('[data-slot="canvas-node-workbench-panel"] h2').should(
+      'contain.text',
+      'qa_lider_1412_1344'
+    );
+    cy.then(() => expect(draftWrites(), 'clearing, filtering and inspecting').to.have.length(1));
+  });
+
   it('reveals the inspected card across comparison and restores manual framing without selecting a plan', () => {
     const warnings = trackEmptyGraphWarnings();
     const split = '[data-slot="workbench-compare"]';
