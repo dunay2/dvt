@@ -64,6 +64,37 @@ describe('ProposeWorksheetCanvasModel', () => {
     expect(matchesConfirmedProposal(fresh, request)).toBe(false);
   });
 
+  it('only proposes one authorized source for a join with a named literal union', async () => {
+    const h = worksheetCanvasHarness();
+    const sql = `WITH versions(client,tag) AS (SELECT '1', 'A' UNION ALL SELECT '2','B')
+    SELECT o.order_id,v.tag FROM raw.orders o JOIN versions v ON v.client=o.order_id`;
+    const result = await h.query.execute({ ...h.input, sql }, h.context);
+    if (result.status !== 'valid') throw new Error(JSON.stringify(result));
+    const node = result.draft.nodes.find((item) => item.id === h.input.modelId)!;
+    const doc = DvtTransformAuthoringAuthorityV1Schema.parse(
+      node.metadata?.transformAuthoring
+    ).semanticDocument;
+    expect(doc.sidecar.relations.filter((r) => r.sourceRef != null)).toHaveLength(1);
+    const document = { plan: decodeDvtSubstraitPlanV1(doc), sidecar: doc.sidecar };
+    expect(classifyDvtRelationFamily([document])).toEqual({ hasJoin: true, hasSet: false });
+    expect(result.draft.edges.filter((edge) => edge.targetId === node.id)).toHaveLength(1);
+    expect(h.save).not.toHaveBeenCalled();
+  });
+
+  it('keeps a physical UNION under a JOIN subject to the mixed workload rejection', async () => {
+    const h = worksheetCanvasHarness();
+    const sql = `WITH combined AS (SELECT order_id FROM raw.orders UNION ALL SELECT order_id FROM raw.orders)
+      SELECT o.order_id FROM raw.orders o JOIN combined v ON v.order_id=o.order_id`;
+    const result = await h.query.execute({ ...h.input, sql }, h.context);
+    if (result.status !== 'valid') throw new Error(JSON.stringify(result));
+    const node = result.draft.nodes.find((item) => item.id === h.input.modelId)!;
+    const doc = DvtTransformAuthoringAuthorityV1Schema.parse(
+      node.metadata?.transformAuthoring
+    ).semanticDocument;
+    const document = { plan: decodeDvtSubstraitPlanV1(doc), sidecar: doc.sidecar };
+    expect(classifyDvtRelationFamily([document])).toEqual({ hasJoin: true, hasSet: true });
+  });
+
   it('resolves a shared CTE once and retains both references in the proposal', async () => {
     const h = worksheetCanvasHarness();
     const sql =

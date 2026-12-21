@@ -340,8 +340,59 @@ input ordinals exactly once in order. Keep the output schema, aliases,
 hidden ordering keys and the original authoring plan. Preserve the normal
 lowering path for partial publication, computations, reordering and
 shared range names.
-Explicit materialization and CTE column-list aliases remain outside the
-profile. An integer compared with a bigint is widened in the
+Explicit materialization remains outside the profile. A nonrecursive CTE
+can rename a prefix of its columns by position. Names take effect at the
+definition boundary, after internal ordering has resolved. Reject more
+names than fields, repeated effective names and misaligned set operands.
+PostgreSQL documents the [WITH scope](https://www.postgresql.org/docs/16/sql-select.html#SQL-WITH).
+See [the connected literal design](https://github.com/dunay2/dvt/issues/4156#issuecomment-7903719783)
+for the validity interval and calendar cases.
+
+```mermaid
+flowchart LR
+   Rows[Typed literal Reads] --> Set[Set with aligned fields]
+   Set --> CTE[CTE output names]
+   CTE --> Join[Interval join]
+   Source[Authorized Read] --> Join
+   Join --> Model[Substrait plan and field identities]
+   Model --> SQL[Editable and execution SQL]
+```
+
+A literal branch owns one typed, required row with matching schema and
+field ordinals. When a connected plan combines these rows with warehouse
+data, only physical and producer Reads require publications, input edges
+and connection authority. The compiler preserves duplications across
+`UNION ALL` and resolves the JOIN predicates before ordering the result.
+A literal cannot name an external source, use another producer's
+identity, claim its lineage or supply authorization. Invalid row shapes
+fail validation. A plan with no external input still requires the exact
+single-row profile described below. An otherwise unused connection cannot
+authorize an arbitrary derived query over constants. Apply the same
+[classification when reopening a producer](https://github.com/dunay2/dvt/issues/4156#issuecomment-7906527947)
+for downstream composition. Each external physical Read must still match
+exactly one connected publication, including its relation identity and schema.
+
+The [protected selection](https://github.com/dunay2/dvt/issues/4156#issuecomment-7905284422)
+counts external dependency families. A UNION ALL assembled solely from
+validated local rows remains part of its enclosing JOIN. Keep it in the
+plan and SQL. Check the transitive inputs in postorder, including CTE
+references. A branch with physical or producer data, a non-union set, or
+an unrecognized shape retains the existing set profile. A JOIN mixed
+with that external set still fails admission. The workload cardinality
+and connection rules are unchanged.
+
+For [the Q17 calendar](https://github.com/dunay2/dvt/issues/4156#issuecomment-7905190305),
+apply [COALESCE](https://www.postgresql.org/docs/16/functions-conditional.html#FUNCTIONS-COALESCE-NVL-IFNULL)
+as an ordered scalar projection after the outer JOIN. Keep the existing
+`coalesce:any1` binding and result rule. Resolve a common representable type
+for the operands before creating the invocation. A fallback integer can
+widen to bigint or to a decimal when the whole input range fits. Require
+the same physical type for other arguments and reject unknown types,
+narrowing and implicit text conversions. An absent month and a month
+containing only NULL inputs therefore yield numeric zero, while a genuine
+negative total keeps its sign and precision.
+
+An integer compared with a bigint is widened in the
 canonical predicate. This preserves PostgreSQL comparisons, including a literal
 bound on a ranking result. See [#4156](https://github.com/dunay2/dvt/issues/4156).
 

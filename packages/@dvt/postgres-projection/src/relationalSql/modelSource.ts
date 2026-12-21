@@ -4,6 +4,7 @@ import { isDvtSubstraitLiteralRowPlanV1 } from '@dvt/contracts';
 import {
   deriveSubstraitPublication,
   deriveSubstraitSchemas,
+  isExternalReadRelation,
   type IndexedRelation,
   type SchemaField,
   type SubstraitSchemas,
@@ -29,7 +30,7 @@ function logicalReads(
   const reads = new Map<string, SqlInput>();
   const unavailable = new Set<string>();
   for (const [id, entry] of analysis.index.relations) {
-    if (entry.relation.relType.case !== 'read') continue;
+    if (!isExternalReadRelation(entry)) continue;
     const input = inputs.find((candidate) => candidate.retainedRead?.binding.relationId === id);
     if (!input) return unsupported('Saved Read has no current logical input.');
     const ordinals = sourcePublicationOrdinals(entry, input);

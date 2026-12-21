@@ -9,7 +9,11 @@ import {
   type ModelSqlInputAddition,
 } from '@dvt/contracts';
 import { sha256Hex } from '@dvt/crypto';
-import { deriveSubstraitSchemas, type SubstraitDocument } from '@dvt/substrait-analysis';
+import {
+  deriveSubstraitSchemas,
+  isExternalReadRelation,
+  type SubstraitDocument,
+} from '@dvt/substrait-analysis';
 
 import type { PostgresAstNode } from '../postgresAst.js';
 
@@ -105,21 +109,23 @@ function compileSelect(
   if (depth > 64)
     return sourceError('unsupported_sql', 'SELECT nesting exceeds the source profile.', node);
   const select = admitSelect(node);
+  // A local ORDER BY must resolve against this SELECT before applying outer names.
+  const projectedNames = sqlList(select['sortClause']).length === 0 ? outputNames : undefined;
   if (select['op'] != null && select['op'] !== 'SETOP_NONE') {
     return compileSourceSet(state, select, (operand, names) =>
-      compileSelect(state, operand, depth + 1, names)
+      compileSelect(state, operand, depth + 1, names ?? projectedNames)
     );
   }
   admitSelectClauses(select);
   if (select['all'] === true)
     return sourceError('unsupported_sql', 'Unexpected ALL on SELECT.', select);
   const sources = sqlList(select['fromClause']);
-  if (sources.length === 0) return compileLiteralRow(state, select, depth);
+  if (sources.length === 0) return compileLiteralRow(state, select, projectedNames);
   const from = (value: unknown): SqlScope =>
     sourceFromSyntax(
       state,
       sqlObject(value),
-      (query, nested) => compileSelect(state, query, nested),
+      (query, nested, columns) => compileSelect(state, query, nested, columns),
       depth + 1
     );
   let scope = sources.map(from).reduce((left, right) => combineSqlSources(state, left, right));
@@ -134,7 +140,7 @@ function compileSelect(
   );
   const selected = selectSourceTargets(state, prepared.scope, select['targetList'], {
     computed: prepared.computed,
-    outputNames: sqlList(select['sortClause']).length === 0 ? outputNames : undefined,
+    outputNames: projectedNames,
   });
   scope = filterDistinctOn(state, prepared.scope, selected, select);
   scope = orderSqlSource(state, scope, selected, select['sortClause']);
@@ -159,6 +165,12 @@ export function compileModelSqlSource(
   const state = createSqlCompilationState(context, inspectPostgresModelCtes(ast));
   prepareRetainedSourceAuthority(state);
   const root = compileSelect(state, ast, 0);
+  if (state.entries.length > 1 && !state.entries.some(isExternalReadRelation))
+    return sourceError(
+      'unsupported_sql',
+      'Models without an external input require one literal row.',
+      ast
+    );
   state.plan.relations = [
     create(PlanRelSchema, {
       relType: {

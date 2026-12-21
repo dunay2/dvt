@@ -3,6 +3,7 @@ import { isDvtSubstraitLiteralRowPlanV1 } from '@dvt/contracts';
 import { jcsCanonicalize } from '@dvt/crypto';
 import {
   deriveSubstraitSchemas,
+  isExternalReadRelation,
   type IndexedRelation,
   type SubstraitDocument,
 } from '@dvt/substrait-analysis';
@@ -98,8 +99,7 @@ function bindDocumentReads(
   if (isDvtSubstraitLiteralRowPlanV1(document.plan, document.sidecar)) return;
   const { index } = deriveSubstraitSchemas(document);
   for (const entry of index.relations.values()) {
-    if (entry.relation.relType.case !== 'read' || state.retained.has(entry.binding.relationId))
-      continue;
+    if (!isExternalReadRelation(entry) || state.retained.has(entry.binding.relationId)) continue;
     const publication = bindReadOccurrence(publications, entry);
     state.retained.add(entry.binding.relationId);
     state.result.push(publication);

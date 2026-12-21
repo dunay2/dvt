@@ -5,6 +5,7 @@ export {
   type IndexedRelation,
   type RelationIndexResult,
 } from './relationIndex.js';
+export { isExternalReadRelation, literalInputRelationIds } from './relationInput.js';
 export { readRelationStructure } from './relationStructure.js';
 export { readSubstraitAuthoringGroup, type SubstraitAuthoringGroup } from './authoringGroup.js';
 export { selectDvtSubstraitRelation } from './relationSelection.js';
