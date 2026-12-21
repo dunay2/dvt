@@ -1,5 +1,10 @@
 import { it, expect } from 'vitest';
-import { outsideFrame, revealCanvasCard, isCardOnScreen } from './canvasViewportBounds';
+import {
+  outsideFrame,
+  revealCanvasCard,
+  isCardOnScreen,
+  recheckCanvasReveal,
+} from './canvasViewportBounds';
 it('detects partial clipping of a footer or port after resizing the explorer', () => {
   const card = {
     id: 'a',
@@ -49,6 +54,23 @@ it('distinguishes partial clipping from total disappearance and bounds a deliber
   const next = revealCanvasCard(card, shifted, short);
   expect(next.zoom).toBeLessThan(1);
   expect(outsideFrame(card, next, short)).toBe(false);
+});
+
+it('rechecks the expanded card after crossing the automatic density boundary', () => {
+  const compact = { ...card, measured: { width: 386, height: 50 } };
+  const pane = { clientWidth: 516, clientHeight: 265 };
+  const restored = { x: -430, y: -116, zoom: 0.8 };
+  expect(outsideFrame(compact, restored, pane)).toBe(false);
+  expect(outsideFrame(card, restored, pane)).toBe(true);
+  const reveal = { node: compact, camera: restored };
+  const next = recheckCanvasReveal(reveal, card, restored, pane);
+  expect(next.zoom).toBe(restored.zoom);
+  expect(outsideFrame(card, next, pane)).toBe(false);
+  const panned = { ...restored, x: -800 };
+  expect(recheckCanvasReveal(reveal, card, panned, pane)).toBe(panned);
+  expect(
+    recheckCanvasReveal(reveal, { ...compact, position: { x: 1200, y: 0 } }, restored, pane)
+  ).toBe(restored);
 });
 
 it('keeps an unmeasured or zero-area pane from inventing a camera', () => {
