@@ -1,32 +1,23 @@
 /** Bind FROM and JOIN syntax to prepared input occurrences. */
-import {
-  JoinRel_JoinType,
-  RelSchema,
-  type Rel,
-} from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
-import { create } from '@bufbuild/protobuf';
+import { JoinRel_JoinType } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
 
 import type { PostgresAstNode } from '../postgresAst.js';
 
 import {
-  appendSourceRelation,
-  nextSourceRelation,
   sourceBudget,
   sourceError,
-  sourceOutputFields,
   sqlList,
   sqlObject,
   type SqlCompilationState,
-  type SqlNameBinding,
   type SqlScope,
 } from './context.js';
 import { readSharedSource } from './cteBindings.js';
-import { sourcePredicate } from './predicates.js';
-import { mergeSourceScopes, sourceAlias } from './references.js';
+import { combineSqlSources, type SourceJoin } from './joins.js';
+import { bindLateralSource } from './lateral.js';
+import { sourceAlias } from './references.js';
 import { bindSourceRange } from './sourceBinding.js';
 
 type SelectSource = (node: PostgresAstNode, depth: number, columns?: readonly string[]) => SqlScope;
-type SourceJoin = Readonly<{ type: JoinRel_JoinType; predicate: PostgresAstNode }>;
 const joinTypes: Readonly<Record<string, JoinRel_JoinType>> = {
   JOIN_INNER: JoinRel_JoinType.INNER,
   JOIN_LEFT: JoinRel_JoinType.LEFT,
@@ -49,61 +40,25 @@ function sourceJoinType(join: PostgresAstNode | undefined): JoinRel_JoinType | n
   );
 }
 
-function buildSourceJoin(
-  state: SqlCompilationState,
-  input: Readonly<{
-    left: SqlScope;
-    right: SqlScope;
-    bindings: readonly SqlNameBinding[];
-    relAnchor: number;
-  }>,
-  join?: SourceJoin
-): Rel {
-  const { left, right, bindings, relAnchor } = input;
-  const operands = {
-    common: { relAnchor },
-    left: left.entry.relation,
-    right: right.entry.relation,
-  };
-  if (join == null) return create(RelSchema, { relType: { case: 'cross', value: operands } });
-
-  // ON sees both input schemas before the outer join applies its NULL extension.
-  const schema = [
-    ...state.schemas.get(left.entry.binding.relationId)!,
-    ...state.schemas.get(right.entry.binding.relationId)!,
-  ];
-  const expression = sourcePredicate(state, { bindings, schema }, join.predicate);
-  return create(RelSchema, {
-    relType: { case: 'join', value: { ...operands, type: join.type, expression } },
-  });
-}
-
-export function combineSqlSources(
+/** Both comma lists and explicit joins bind each new item against the preceding scope. */
+export function appendSourceItem(
   state: SqlCompilationState,
   left: SqlScope,
-  right: SqlScope,
-  join?: SourceJoin
+  node: PostgresAstNode,
+  {
+    bind,
+    join,
+  }: Readonly<{
+    bind: (source: PostgresAstNode) => SqlScope;
+    join?: SourceJoin | undefined;
+  }>
 ): SqlScope {
-  const bindings = mergeSourceScopes(left, right);
-  const identity = nextSourceRelation(state);
-  const leftOnly = join?.type === JoinRel_JoinType.LEFT_ANTI;
-  const fields = leftOnly ? left.entry.fields : [...left.entry.fields, ...right.entry.fields];
-  const relation = buildSourceJoin(
-    state,
-    { left, right, bindings, relAnchor: identity.relAnchor },
-    join
-  );
-  const entry = appendSourceRelation(state, {
-    relation,
-    binding: identity,
-    inputs: [left.entry.binding.relationId, right.entry.binding.relationId],
-    fields: sourceOutputFields(
-      identity.relationId,
-      fields.map((field) => field.displayName!),
-      fields.map((field) => field.fieldId)
-    ),
-  });
-  return { entry, bindings: leftOnly ? left.bindings : bindings };
+  const range = node['RangeSubselect'];
+  if (range != null && sqlObject(range)['lateral'] === true) {
+    sourceBudget(state);
+    return bindLateralSource(state, { left, range: sqlObject(range), bind, join });
+  }
+  return combineSqlSources(state, left, bind(node), join);
 }
 
 function sourceRange(state: SqlCompilationState, range: PostgresAstNode): SqlScope {
@@ -129,7 +84,11 @@ function assertDirectJoin(join: PostgresAstNode): void {
 
 function sourceSubquery(subquery: PostgresAstNode, select: SelectSource, depth: number): SqlScope {
   if (subquery['lateral'] === true)
-    return sourceError('unsupported_sql', 'LATERAL is outside the source profile.', subquery);
+    return sourceError(
+      'unsupported_sql',
+      'A lateral SELECT requires a preceding input in this scope.',
+      subquery
+    );
   const scope = select(sqlObject(subquery['subquery']), depth);
   const qualifier = sourceAlias(subquery['alias']);
   return {
@@ -160,18 +119,18 @@ export function sourceFromSyntax(
     const join = sqlObject(node['JoinExpr']);
     assertDirectJoin(join);
     const type = sourceJoinType(join);
-    return combineSqlSources(
-      state,
-      sourceFromSyntax(state, sqlObject(join['larg']), select, depth + 1),
-      sourceFromSyntax(state, sqlObject(join['rarg']), select, depth + 1),
-      type == null ? undefined : { type, predicate: sqlObject(join['quals']) }
-    );
+    const bind = (item: PostgresAstNode): SqlScope =>
+      sourceFromSyntax(state, item, select, depth + 1);
+    return appendSourceItem(state, bind(sqlObject(join['larg'])), sqlObject(join['rarg']), {
+      bind,
+      join: type == null ? undefined : { type, predicate: sqlObject(join['quals']) },
+    });
   }
   if (node['RangeSubselect'] != null)
     return sourceSubquery(sqlObject(node['RangeSubselect']), select, depth + 1);
   return sourceError(
     'unsupported_sql',
-    'FROM requires a prepared input, admitted JOIN or uncorrelated SELECT.',
+    'FROM requires a prepared input, admitted JOIN or supported SELECT.',
     node
   );
 }

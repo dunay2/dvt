@@ -22,4 +22,28 @@ describe('PostgreSQL analytical worksheet to saved Flow models', () => {
       });
     });
   }
+  it('keeps the unsold customer only in the outer lateral selection', () => {
+    openWorksheetProject('Lateral sales').then((connectionId) => {
+      for (const outer of [false, true]) {
+        const id = outer ? 'lateral_left' : 'lateral_cross';
+        const sql = `SELECT c.customer_id, best.sales_line_key, best.net_cents
+FROM raw.demo_sales_customers c
+${outer ? 'LEFT' : 'CROSS'} JOIN LATERAL (
+  SELECT s.sales_line_key, s.net_cents
+  FROM demo_sales_stage.staged_sales_lines s
+  WHERE s.customer_id = c.customer_id
+  ORDER BY s.net_cents DESC, s.sales_line_key
+  LIMIT 1
+) best${outer ? ' ON TRUE' : ''}
+ORDER BY c.customer_id`;
+        cy.then(() =>
+          proveWorksheetExample({ id, sql }, connectionId, (rows) => {
+            const sold = ['1', '2', '3', '4', '5', '6'];
+            expect(rows.map((row) => row.values[0])).to.deep.equal(outer ? [...sold, '7'] : sold);
+            if (outer) expect(rows.at(-1)?.values.slice(1)).to.deep.equal([null, null]);
+          })
+        );
+      }
+    });
+  });
 });
