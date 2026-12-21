@@ -12,6 +12,7 @@ import type {
   RecoverRunReceipt,
   RunControlAvailability,
   RunControlUnavailableReason,
+  RunProvenanceChain,
 } from '@dvt/contracts';
 import type { PlanRef, RunEvent } from '../types/engine';
 import type { WorkspaceScope } from './sessionContext';
@@ -90,31 +91,6 @@ export type RunPlanExecutionSummary = {
   stepCount: number;
   sourceTables: readonly string[];
   sinkTables: readonly string[];
-};
-
-export type RunGitArtifactRef = {
-  repo: string;
-  path: string;
-  ref?: string;
-  commitSha?: string;
-  contentSha256?: string;
-};
-
-export type RunPersistedPlanProvenance = {
-  planRecordId: string;
-  planVersion: string;
-  sourceRef: string;
-  canonicalPlanSha256: string;
-};
-
-export type RunAuthoringProvenance = {
-  graphArtifact?: RunGitArtifactRef;
-  sqlArtifact?: RunGitArtifactRef;
-};
-
-export type RunProvenanceChain = {
-  persistedPlan: RunPersistedPlanProvenance;
-  authoring?: RunAuthoringProvenance;
 };
 
 export type RunDiagnosticPointer = {

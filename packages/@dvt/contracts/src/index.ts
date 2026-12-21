@@ -95,6 +95,7 @@ export type {
 export * from './contracts/planner/PlanExecutionDecision.v1.js';
 export * from './contracts/planner/TransformationFlowPreview.v1.js';
 export * from './contracts/planner/PlanPreviewProvenance.v1.js';
+export * from './contracts/planner/RunPlanProvenance.v1.js';
 export * from './contracts/planner/CanvasAuthoringFieldPolicy.v1.js';
 export {
   WORKSPACE_GRAPH_CARD_PITCH,
