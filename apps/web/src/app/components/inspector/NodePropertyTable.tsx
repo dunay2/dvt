@@ -1,6 +1,7 @@
 /** Shared property cells, rendered as an Inspector table or workbench records. */
 import { useContext, type ReactNode } from 'react';
 import { ChevronRight } from 'lucide-react';
+import { InspectorRelationshipAction } from './InspectorRelationshipHighlight';
 import { cn } from '../ui/utils';
 import { InspectorRelationshipFocusContext } from './inspectorRelationshipFocusContext';
 import metadataStyles from './InspectorMetadata.module.css';
@@ -116,19 +117,9 @@ function RelationshipRecord({
       {activate == null ? (
         content
       ) : (
-        <button
-          type="button"
-          className={cn(
-            styles.records.relationshipCard,
-            'block w-full cursor-pointer text-left hover:bg-(--surface-selected) focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-(--focus-ring)'
-          )}
-          onDoubleClick={activate}
-          onClick={(event) => {
-            if (event.detail === 0) activate();
-          }}
-        >
+        <InspectorRelationshipAction rowId={row.id} nodeId={nodeId} activate={activate}>
           {content}
-        </button>
+        </InspectorRelationshipAction>
       )}
     </li>
   );

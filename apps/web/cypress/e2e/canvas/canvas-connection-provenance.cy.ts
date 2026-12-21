@@ -5,6 +5,7 @@ import { buildProtectedDraftRecord } from '../../../src/app/services/workspace/w
 import { buildDraftReadOkResponse } from '../../../src/app/services/workspace/workspaceGraphDraftProtocol.test.fixtures';
 import { buildCanvasAuthoringDraft } from '../../support/canvasDrafts/buildCanvasAuthoringDraft';
 import { buildScenarioDraft } from '../../support/canvasDrafts/scenario';
+import { registerInspectorNavigation } from '../../support/canvasInspectorNavigation';
 import { revealCanvasSourceCard } from '../../support/canvasNodeInteraction';
 import {
   getE2eApiCalls,
@@ -137,6 +138,7 @@ function openProperties(id: string): void {
 }
 
 describe('Canvas fan-in connection provenance', () => {
+  registerInspectorNavigation();
   for (const conflicting of [false, true]) {
     for (const reversed of [false, true]) {
       it(`shows only proven common authority (conflict ${conflicting}, reversed ${reversed})`, () => {
