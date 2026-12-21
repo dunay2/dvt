@@ -27,7 +27,7 @@ evidence:
     - pnpm --filter @dvt/contracts schema:verify
     - pnpm validate:contracts
     - pnpm golden:validate
-    - pnpm --filter dvt-api test:unit test/application/services/graphDbtWorkspaceArtifactPublication test/application/services/projectCanvasTransformSqlQuery.test.ts test/entrypoints/http/graphDbtWorkspaceArtifactPublicationRoutes.test.ts test/entrypoints/http/canvasTransformSqlRoutes.test.ts test/application/services/canvasAuthoringAuthorityPolicy.test.ts test/entrypoints/http/dbtProjectFileRouteAuthorization.test.ts test/application/services/warehouseSourceYaml.test.ts
+    - pnpm --filter dvt-api test:unit test/application/services/graphDbtWorkspaceArtifactPublication test/application/services/projectCanvasTransformSqlQuery.test.ts test/entrypoints/http/graphDbtWorkspaceArtifactPublicationRoutes.test.ts test/entrypoints/http/canvasTransformSqlRoutes.test.ts test/application/services/canvasAuthoringAuthorityPolicy.test.ts test/entrypoints/http/dbtProjectFileRouteAuthorization.test.ts test/application/services/warehouseSourceYaml.test.ts test/application/services/proposeWorksheetCanvasModel.test.ts
     - pnpm --filter @dvt/web test:unit:run src/app/services/dbtProject/graphDbtWorkspaceArtifactPublication.api.test.ts src/app/views/canvas/canvasPlanAction.graphDraftSqlAuthority.test.ts src/app/views/canvas/dbtGraphWorkspaceArtifactPublisher.test.ts src/app/views/canvas/canvasDbtWorkspaceArtifacts.test.ts src/app/views/canvas/dbtGraphModelSqlPublicationPolicy.test.ts
     - pnpm --filter @dvt/web test:presentation:run src/app/views/canvas/CanvasDbtPublication.test.tsx src/app/views/canvas/CanvasModelSqlOutput.test.tsx src/app/views/canvas/DvtTransformOutputView.test.tsx src/app/views/canvas/useCanvasExecutionActions.dbtDraftFlush.test.tsx
     - node scripts/run-selected-closure-live-proof.cjs --spec apps/web/cypress/e2e/dbt/native-model-publication-live.cy.ts
@@ -52,6 +52,34 @@ different project scope, an unauthorized relation, a template delimiter,
 a duplicate model name, conflicting aliases, a conflicting configuration,
 manual file edits and the loss of either member of a generated pair.
 Publishing a second model reuses the project root and preserves the first.
+
+## Shared CTE regression
+
+[Review #4469](https://github.com/dunay2/dvt/pull/4469#discussion_r5002902171)
+identified a valid saved model that returned `projection_unsupported`.
+The original SQL was equivalent to the following query.
+
+```sql
+WITH c AS (SELECT order_id FROM orders)
+SELECT a.order_id FROM c a CROSS JOIN c b
+```
+
+The regression first failed with 26 tests passing. All 27 passed after
+using the existing PostgreSQL lexical CTE resolver. The SQL has one
+`source()` inside the definition and two references to the CTE.
+A generated-looking name without a visible declaration is still refused.
+
+A separate integration check created a disposable PostgreSQL database,
+compiled the query through Substrait, generated the three project files
+with `nativeDbtModelArtifacts` and ran `dbt build` with dbt Core 1.12.8.
+The input `public.orders` used bigint order IDs 7, 7, 8 and 2147483648.
+The original, the projection and `analytics.cte_orders` each returned
+16 rows after sorting by the output, including eight 7s. Column name,
+PostgreSQL bigint type and type modifier agreed. The check released the
+database in its cleanup step.
+
+## Project and browser evidence
+
 The original artifact-list contract remains independently validated.
 
 A first live attempt found an existing source file in the project Git

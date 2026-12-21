@@ -116,6 +116,9 @@ identifies the reviewed projection. The server alone determines its files.
    the approved expression tree and inlined dependencies. Emit source calls
    only at exact physical relation nodes. Reject unbound relations and
    template delimiters in graph inputs. Never supply arbitrary Jinja.
+   Resolve lexical CTE scope with `inspectPostgresModelCtes` on the same
+   tree. Keep references to visible CTEs and bind physical inputs inside
+   each definition. An unqualified name outside this scope is not a source.
    For an imported source, follow its recorded YAML binding and verify the
    logical name, physical identifier, schema and database against the same
    protected input. Treat its file digest as a read precondition of the batch.
