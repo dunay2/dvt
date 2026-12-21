@@ -45,8 +45,13 @@ export function appendSourceItem(
   state: SqlCompilationState,
   left: SqlScope,
   node: PostgresAstNode,
-  bind: (source: PostgresAstNode) => SqlScope,
-  join?: SourceJoin
+  {
+    bind,
+    join,
+  }: Readonly<{
+    bind: (source: PostgresAstNode) => SqlScope;
+    join?: SourceJoin | undefined;
+  }>
 ): SqlScope {
   const range = node['RangeSubselect'];
   if (range != null && sqlObject(range)['lateral'] === true) {
@@ -116,19 +121,16 @@ export function sourceFromSyntax(
     const type = sourceJoinType(join);
     const bind = (item: PostgresAstNode): SqlScope =>
       sourceFromSyntax(state, item, select, depth + 1);
-    return appendSourceItem(
-      state,
-      bind(sqlObject(join['larg'])),
-      sqlObject(join['rarg']),
+    return appendSourceItem(state, bind(sqlObject(join['larg'])), sqlObject(join['rarg']), {
       bind,
-      type == null ? undefined : { type, predicate: sqlObject(join['quals']) }
-    );
+      join: type == null ? undefined : { type, predicate: sqlObject(join['quals']) },
+    });
   }
   if (node['RangeSubselect'] != null)
     return sourceSubquery(sqlObject(node['RangeSubselect']), select, depth + 1);
   return sourceError(
     'unsupported_sql',
-    'FROM requires a prepared input, admitted JOIN or uncorrelated SELECT.',
+    'FROM requires a prepared input, admitted JOIN or supported SELECT.',
     node
   );
 }

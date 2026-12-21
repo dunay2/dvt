@@ -60,8 +60,6 @@ function compileSelect(
     );
   }
   admitSelectClauses(select);
-  if (select['all'] === true)
-    return sourceError('unsupported_sql', 'Unexpected ALL on SELECT.', select);
   const sources = sqlList(select['fromClause']);
   if (sources.length === 0) return compileLiteralRow(state, select, projectedNames);
   const from = (value: unknown): SqlScope =>
@@ -71,10 +69,12 @@ function compileSelect(
       (query, nested, columns) => compileSelect(state, query, nested, columns),
       depth + 1
     );
-  let scope = from(sources[0]);
-  for (const item of sources.slice(1)) {
-    scope = appendSourceItem(state, scope, sqlObject(item), from);
-  }
+  let scope = sources
+    .slice(1)
+    .reduce<SqlScope>(
+      (left, item) => appendSourceItem(state, left, sqlObject(item), { bind: from }),
+      from(sources[0])
+    );
   if (select['whereClause'] != null) {
     scope = applySourceWhere(state, scope, sqlObject(select['whereClause']), from);
   }

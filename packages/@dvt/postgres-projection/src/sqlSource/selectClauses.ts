@@ -26,6 +26,7 @@ const selectFields = new Set([
   'rarg',
 ]);
 export function admitSelectClauses(select: PostgresAstNode): void {
+  if (select['all'] === true) sourceError('unsupported_sql', 'Unexpected ALL on SELECT.', select);
   const rejected = [
     Object.keys(select).some((key) => !selectFields.has(key)),
     ['valuesLists', 'lockingClause'].some((key) => sqlList(select[key]).length > 0),

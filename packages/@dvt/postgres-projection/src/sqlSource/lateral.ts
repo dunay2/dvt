@@ -31,15 +31,14 @@ function lateralSelect(range: PostgresAstNode): PostgresAstNode {
   const select = admitSelect(query);
   // Top-level WITH scope is resolved by the compilation state. Do not lose a local clause.
   admitSelectClauses(sqlObject(query['SelectStmt']));
-  const unsupported = ['distinctClause', 'groupClause', 'windowClause'].some(
-    (key) => sqlList(select[key]).length
-  );
-  if (
-    unsupported ||
-    select['havingClause'] != null ||
-    select['all'] === true ||
-    sqlList(select['fromClause']).length !== 1
-  )
+  const rejected = [
+    ['distinctClause', 'groupClause', 'windowClause'].some(
+      (key) => sqlList(select[key]).length > 0
+    ),
+    select['havingClause'] != null,
+    sqlList(select['fromClause']).length !== 1,
+  ];
+  if (rejected.some(Boolean))
     return sourceError(
       'unsupported_sql',
       'A lateral SELECT requires a single source and direct columns.',
@@ -63,7 +62,8 @@ function requiresOuterRow(
       'unsupported_sql',
       'Only ON TRUE can preserve a missing row in an outer lateral join.'
     );
-  if (bounds && (bounds.offset !== 0n || bounds.end === 0n))
+  if (bounds === null) return true;
+  if (bounds.offset !== 0n || bounds.end === 0n)
     return sourceError('unsupported_sql', 'An outer lateral range must retain the first row.');
   return true;
 }
