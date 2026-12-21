@@ -10,7 +10,7 @@ export const canvasViewExecutionCopyByKey = {
   planGraphDbtCompilationFailedMessage:
     'Preview stopped because native DBT compilation did not validate the generated models. Review the model SQL and target configuration.',
   previewProvenanceTransformPathRequiredMessage:
-    'To preview this Flow, select a single final model or its output and check that its input sources are connected.',
+    'Check the final model’s inputs. Connect its sources and check the output before preparing a preview.',
   runNoPlanMessage: 'No Execution Preview available - preview execution first.',
   runPreviewStaleMessage: 'Execution Preview is stale. Preview execution again before starting.',
   runPlanRefUnavailableMessage: 'Execution Preview reference is unavailable for this mode',

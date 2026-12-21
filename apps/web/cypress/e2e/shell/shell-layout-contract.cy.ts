@@ -897,6 +897,8 @@ describe('Shell layout contract', () => {
     cy.get('[data-document="canvas"] .react-flow__pane:visible').first().click(14, 14);
     cy.location('pathname').should('equal', '/canvas');
     cy.get('[data-document="canvas"]').should('have.attr', 'data-route-document', '/canvas');
+    const flowCommands = '[data-slot="shell-preview-command"],[data-slot="shell-run-command"]';
+    cy.get(flowCommands).should('have.length', 2);
     const editor = '[data-document="sql"] .monaco-editor:visible textarea.inputarea';
     const { holdSession, releaseSession } = captureSessionRevalidation();
     cy.then(holdSession);
@@ -907,6 +909,7 @@ describe('Shell layout contract', () => {
     cy.get('[data-document="sql"]').should('have.attr', 'data-route-document', '/sql');
     cy.get('@focusedPaneEditor').should('be.focused');
     cy.location('pathname').should('equal', '/sql');
+    cy.get(flowCommands).should('not.exist');
     cy.contains('[role="tab"][aria-selected="true"]', 'SQL').should('be.visible');
     cy.get(editor).first().should('be.focused');
     cy.get('[data-slot="shell-model-sql-command"]').click();

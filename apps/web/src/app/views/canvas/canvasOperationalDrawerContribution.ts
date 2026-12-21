@@ -11,6 +11,7 @@ import type {
 } from '../../types/canvasExecutionSelectionRecovery';
 import type { OperationalDrawerSelectionRecoveryMessages } from '../../components/shell/operationalDrawerSelectionRecoveryMessages';
 import type { PlanRunReadinessBlocker, PlanRunReadinessReadModel } from './canvasPlanReadiness';
+import { resolveFlowExecutionReview } from './canvasFlowExecutionAction';
 import { resolvePlanRunReadinessBlockerLabel } from './canvasReadinessPresentation';
 import {
   resolveDrawerReadinessBlockers,
@@ -25,6 +26,7 @@ type BuildCanvasOperationalDrawerContributionArgs = Readonly<{
   activeRunId: string | null;
   observedRun?: OperationalDrawerContribution['runs']['observedRun'];
   canPlanGraph: boolean;
+  activeModelId?: string;
   canStartRun: boolean;
   planRunReadiness: PlanRunReadinessReadModel;
   selectionRecovery?: CanvasExecutionSelectionRecoveryReadModel | null;
@@ -44,7 +46,6 @@ export function buildCanvasOperationalDrawerContribution(
 ): OperationalDrawerContribution {
   const {
     observedRun,
-    canStartRun,
     onPreviewExecutionPlan,
     onStartRun,
     allowData,
@@ -58,11 +59,15 @@ export function buildCanvasOperationalDrawerContribution(
   } = args;
   const labelBlocker = (blocker: PlanRunReadinessBlocker): string =>
     resolvePlanRunReadinessBlockerLabel(blocker, copy);
+  const { destination, review, mismatch, blocked } = resolveFlowExecutionReview(args, copy);
+  const canStartRun = args.canStartRun && !blocked;
   const { canPreviewExecutionPlan, problems, previewStatus } = buildCanvasDrawerReadiness({
     ...args,
+    canPlanGraph: args.canPlanGraph && !blocked,
     copy,
     labelBlocker,
   });
+  if (mismatch) problems.unshift(mismatch);
   const activeRunId = resolveActiveDrawerRunId(args);
 
   return {
@@ -86,7 +91,9 @@ export function buildCanvasOperationalDrawerContribution(
       status: resolveDrawerRunStatus(activeRunId, canStartRun),
     },
     preview: {
-      status: previewStatus,
+      status: blocked ? 'blocked' : previewStatus,
+      destination,
+      review,
       canPreview: canPreviewExecutionPlan,
       onPreviewExecutionPlan,
       selectionRecovery:
@@ -115,7 +122,7 @@ function buildCanvasDrawerReadiness({
   Readonly<{ labelBlocker: (blocker: PlanRunReadinessBlocker) => string }>) {
   const selectionRecoveryBlocked = selectionRecovery?.status === 'blocked';
   const canPreviewExecutionPlan = canPlan && canPlanGraph && !selectionRecoveryBlocked;
-  const readinessBlockers = resolveDrawerReadinessBlockers(planRunReadiness, canPlan);
+  const readinessBlockers = resolveDrawerReadinessBlockers(planRunReadiness);
   const readinessProblems = buildReadinessProblems({
     blockers: readinessBlockers,
     canPreviewExecutionPlan,

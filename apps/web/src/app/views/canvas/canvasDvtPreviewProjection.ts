@@ -213,6 +213,7 @@ function describeTerminalProjection(closure: TerminalProjectionClosure) {
   return {
     id: closure.root.id,
     name: closure.root.name,
+    modelId: closure.transform.id,
     model: closure.transform.name,
     sources: closure.sources.map((source) => source.name),
     target: configuredTarget(closure),
