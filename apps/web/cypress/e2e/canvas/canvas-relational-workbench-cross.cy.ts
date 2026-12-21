@@ -56,6 +56,48 @@ function authorWorkbenchCrossChain(): void {
   cy.get('[data-slot="canvas-relational-tree-apply"]').should('be.enabled').click();
 }
 
+function sampledRelations(): (string | null)[] {
+  return getE2eApiCalls(/\/data-sample/, 'GET').map((call) =>
+    call.url.searchParams.get('relationId')
+  );
+}
+
+function sampleOtherCross(): void {
+  const preview = '[data-slot="canvas-operation-data-preview"]';
+  cy.get(preview)
+    .invoke('attr', 'data-relation-id')
+    .then((sampled) => {
+      cy.get('[data-slot="canvas-relational-tree-node"][data-operator="cross"]')
+        .not(`[data-relation-id="${sampled}"]`)
+        .should('have.length', 1)
+        .as('inspectedCross')
+        .focus();
+      pressNativeKey('Enter');
+      cy.get('[data-slot="canvas-relational-inspection-branches"] dt').should(
+        'have.length.at.least',
+        2
+      );
+      cy.get(preview).should('not.exist');
+      cy.get('@inspectedCross')
+        .invoke('attr', 'data-relation-id')
+        .then((inspected) => {
+          expect(sampledRelations()).to.deep.equal([sampled]);
+          cy.get('[data-slot="canvas-operation-data-selection"]').should(
+            'have.attr',
+            'data-relation-id',
+            inspected
+          );
+          cy.get('[data-slot="canvas-selected-operation-sample"]').click();
+          cy.get(preview).should('have.attr', 'data-relation-id', inspected);
+          cy.get(preview + ' table')
+            .should('contain.text', 'C-001')
+            .then(() => {
+              expect(sampledRelations()).to.deep.equal([sampled, inspected]);
+            });
+        });
+    });
+}
+
 describe('Workbench cross', () => {
   beforeEach(() => {
     stubWorkbenchScenario('pending-chain');
@@ -94,43 +136,7 @@ describe('Workbench cross', () => {
     cy.get(
       '[data-slot="canvas-operation-data-preview"] header [data-slot="live-preview-facts"]'
     ).should('contain.text', 'LIVE');
-    const preview = '[data-slot="canvas-operation-data-preview"]';
-    cy.get(preview)
-      .invoke('attr', 'data-relation-id')
-      .then((sampled) => {
-        cy.get('[data-slot="canvas-relational-tree-node"][data-operator="cross"]')
-          .not(`[data-relation-id="${sampled}"]`)
-          .should('have.length', 1)
-          .as('inspectedCross')
-          .focus();
-        pressNativeKey('Enter');
-        cy.get('[data-slot="canvas-relational-inspection-branches"] dt').should(
-          'have.length.at.least',
-          2
-        );
-        cy.get(preview).should('not.exist');
-        cy.get('@inspectedCross')
-          .invoke('attr', 'data-relation-id')
-          .then((inspected) => {
-            const requests = () =>
-              getE2eApiCalls(/\/data-sample/, 'GET').map((call) =>
-                call.url.searchParams.get('relationId')
-              );
-            expect(requests()).to.deep.equal([sampled]);
-            cy.get('[data-slot="canvas-operation-data-selection"]').should(
-              'have.attr',
-              'data-relation-id',
-              inspected
-            );
-            cy.get('[data-slot="canvas-selected-operation-sample"]').click();
-            cy.get(preview).should('have.attr', 'data-relation-id', inspected);
-            cy.get(preview + ' table')
-              .should('contain.text', 'C-001')
-              .then(() => {
-                expect(requests()).to.deep.equal([sampled, inspected]);
-              });
-          });
-      });
+    sampleOtherCross();
 
     revealWorkbenchCard('@inspectedCross');
     cy.get('@inspectedCross').should('have.attr', 'aria-selected', 'true').rightclick();
