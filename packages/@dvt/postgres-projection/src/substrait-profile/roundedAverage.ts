@@ -8,6 +8,7 @@ import { DVT_SUBSTRAIT_ROUNDED_AVERAGE_V1 as average } from '@dvt/contracts';
 
 import { unsupportedProfile } from './inspection.js';
 import { inspectInvocationMode, type FunctionProfile } from './invocation.js';
+import { roundedScale } from './roundedOutput.js';
 import { readRowsFrame } from './windowFrame.js';
 
 export function isRoundedAverageScale(scale: number): boolean {
@@ -23,21 +24,9 @@ export function acceptsAverageInput(type: Type): boolean {
   );
 }
 
-function scaleOf(type: Type | undefined, nullability: Type_Nullability): number | undefined {
-  if (type?.kind.case !== 'decimal') return undefined;
-  const value = type.kind.value;
-  if (value.precision !== 38) return undefined;
-  if (value.typeVariationReference !== 0) return undefined;
-  if (value.nullability !== nullability) return undefined;
-  return value.scale;
-}
 function consistentTypes(input: Type, result: Type | undefined): boolean {
-  const scale = scaleOf(input, Type_Nullability.REQUIRED);
-  return (
-    scale != null &&
-    isRoundedAverageScale(scale) &&
-    scale === scaleOf(result, Type_Nullability.NULLABLE)
-  );
+  const scale = roundedScale(input, result);
+  return scale !== undefined && isRoundedAverageScale(scale);
 }
 
 function readAverageType(fn: Expression_WindowFunction): Type | undefined {

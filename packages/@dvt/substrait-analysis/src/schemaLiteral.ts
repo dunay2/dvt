@@ -7,6 +7,7 @@ import {
 } from '@buf/substrait_substrait.bufbuild_es/substrait/type_pb.js';
 import { create } from '@bufbuild/protobuf';
 
+import { decimalLiteralText } from './decimalLiteral.js';
 import { invalidSchema, isSchemaTypeNullable, requireSchemaType } from './schemaTypes.js';
 
 type ScalarKind = 'string' | 'bool' | 'i32' | 'i64' | 'fp64' | 'date';
@@ -29,6 +30,13 @@ export function deriveLiteralType(literal: Expression_Literal): Type {
   if (scalar !== undefined)
     return create(TypeSchema, { kind: { case: scalar, value: attributes } });
   switch (value.case) {
+    case 'decimal': {
+      decimalLiteralText(value.value);
+      const { precision, scale } = value.value;
+      return create(TypeSchema, {
+        kind: { case: 'decimal', value: { ...attributes, precision, scale } },
+      });
+    }
     case 'precisionTimestampTz':
       return create(TypeSchema, {
         kind: { case: value.case, value: { ...attributes, precision: value.value.precision } },

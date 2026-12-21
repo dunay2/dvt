@@ -16,6 +16,11 @@ import {
   reopenRepeatedModelInputs,
 } from './modelSqlPublishedInputs.fixtures.js';
 import {
+  assertRoundedShares,
+  assertShareOverflow,
+  assertMonthlySeries,
+} from './modelSqlSource.analytics.proof.js';
+import {
   createModelSqlSourceFixtures,
   modelSqlSourceCases,
   modelSqlSourceDatasets,
@@ -375,30 +380,12 @@ describe.skipIf(adminUrl === undefined)('Model SQL source native PostgreSQL equi
   });
 
   it('compiles and reopens the monthly CTE, decimal sum, LAG and difference', async () => {
-    await client!.query(`
-      TRUNCATE physical.revenue;
-      INSERT INTO physical.revenue VALUES
-        (1, '2025-01-03', 20000), (1, '2025-01-08', 30000),
-        (2, '2025-02-01', 40000), (2, '2025-03-01', 23450),
-        (2, '2025-04-04', 44400);
-    `);
-    const sql = `WITH meses AS (
-      SELECT substr(day_key, 1, 7) AS mes, SUM(net_cents) AS neto_cent
-      FROM revenue GROUP BY substr(day_key, 1, 7)
-    ), comparacion AS (
-      SELECT mes, neto_cent, LAG(neto_cent) OVER (ORDER BY mes) AS previo_cent FROM meses
-    )
-    SELECT mes, neto_cent, previo_cent, neto_cent - previo_cent AS diferencia_cent
-    FROM comparacion ORDER BY mes`;
-    for (const projected of await physicalRoundTrip(context, { sql })) {
-      const { fields, rows } = await client!.query(projected.sql);
-      expect(fields.map(({ dataTypeID }) => dataTypeID)).toEqual([25, 1700, 1700, 1700]);
-      expect(rows).toEqual([
-        { mes: '2025-01', neto_cent: '50000', previo_cent: null, diferencia_cent: null },
-        { mes: '2025-02', neto_cent: '40000', previo_cent: '50000', diferencia_cent: '-10000' },
-        { mes: '2025-03', neto_cent: '23450', previo_cent: '40000', diferencia_cent: '-16550' },
-        { mes: '2025-04', neto_cent: '44400', previo_cent: '23450', diferencia_cent: '20950' },
-      ]);
-    }
+    await assertMonthlySeries(client!, context);
+  });
+  it('rounds each guarded share once and preserves its field metadata', async () => {
+    await assertRoundedShares(client!, context);
+  });
+  it('fails on overflow at the declared share precision', async () => {
+    await assertShareOverflow(client!, context);
   });
 });

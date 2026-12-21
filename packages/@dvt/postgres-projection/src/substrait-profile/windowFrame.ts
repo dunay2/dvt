@@ -1,4 +1,4 @@
-/** Admit canonical ordered ROWS frames through the current row. */
+/** Distinguish ordered ROWS, whole partitions and PostgreSQL peer-aware defaults. */
 import {
   Expression_WindowFunction_BoundsType,
   type Expression_Literal,
@@ -15,6 +15,26 @@ export const postgresDefaultWindowBounds = {
   boundsType: Expression_WindowFunction_BoundsType.RANGE,
   upperBound: currentRowBound,
 } as const;
+
+export const fullPartitionBounds = {
+  boundsType: Expression_WindowFunction_BoundsType.ROWS,
+  lowerBound: unboundedRowBound,
+  upperBound: unboundedRowBound,
+} as const;
+
+export function isAggregateFrame(fn: Expression_WindowFunction): boolean {
+  if (fn.sorts.length === 0) {
+    return (
+      fn.boundsType === fullPartitionBounds.boundsType &&
+      fn.lowerBound?.kind.case === 'unbounded' &&
+      fn.upperBound?.kind.case === 'unbounded'
+    );
+  }
+  if (fn.boundsType === postgresDefaultWindowBounds.boundsType) {
+    return fn.lowerBound == null && fn.upperBound?.kind.case === 'currentRow';
+  }
+  return readRowsFrame(fn) !== undefined;
+}
 
 export function readRowsFrame(fn: Expression_WindowFunction): RowsFrameStart | undefined {
   if (fn.boundsType !== Expression_WindowFunction_BoundsType.ROWS) return undefined;

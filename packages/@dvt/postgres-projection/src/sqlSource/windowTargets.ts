@@ -6,7 +6,6 @@ import type { Type } from '@buf/substrait_substrait.bufbuild_es/substrait/type_p
 import type { PostgresAstNode } from '../postgresAst.js';
 import { sourceFieldType } from '../postgresInputType.js';
 import { lagResultType } from '../postgresWindowTypes.js';
-import { countProfile } from '../substrait-profile/count.js';
 import type { FunctionIdentity } from '../substrait-profile/functionReference.js';
 import { lagProfile } from '../substrait-profile/lag.js';
 import { rankingWindowProfiles, rowNumberProfile } from '../substrait-profile/rowNumber.js';
@@ -16,17 +15,13 @@ import { sourceError, sqlList, sqlObject } from './context.js';
 import { builtinSqlCallName, ensureSourceFunction } from './functionBindings.js';
 import { resolveSourceOrdinal, sourceFieldExpression } from './references.js';
 import { bindRoundedTarget } from './roundedTargets.js';
-import { sourceDecimalSum } from './sourceDecimalSum.js';
+import { bindMovingAggregate } from './windowAggregates.js';
 import { resolveWindow, type WindowScope, type WindowBinding } from './windowBindings.js';
-import {
-  movingWindowExpression,
-  sourceWindowExpression,
-  type WindowInvocation,
-} from './windowInvocation.js';
+import { sourceWindowExpression } from './windowInvocation.js';
 
 const callFields = new Set(['funcname', 'over', 'funcformat', 'location']);
 const lagCallFields = new Set([...callFields, 'args']);
-const countCallFields = new Set([...callFields, 'agg_star']);
+
 const { identity } = rowNumberProfile;
 
 function isRowNumber(name: string | undefined): boolean {
@@ -96,37 +91,6 @@ function bindAnalyticWindow(
     name: profile.identity.name,
     expression: sourceRanking(scope.state.plan, window, profile.identity),
   };
-}
-
-function bindMovingAggregate(
-  scope: WindowScope,
-  call: PostgresAstNode,
-  window: WindowBinding,
-  name: 'count' | 'sum'
-): Expression {
-  const invocation =
-    name === 'count' ? bindWindowCount(scope.state.plan, call) : bindWindowSum(scope, call);
-  return movingWindowExpression(window, invocation, call);
-}
-
-function bindWindowCount(plan: Plan, call: PostgresAstNode): WindowInvocation {
-  if (call['agg_star'] !== true || Object.keys(call).some((key) => !countCallFields.has(key)))
-    return sourceError('unsupported_sql', 'Moving COUNT requires COUNT(*).', call);
-  return {
-    functionReference: ensureSourceFunction(plan, countProfile.identity),
-    outputType: sourceFieldType('i64', false),
-  };
-}
-
-function bindWindowSum({ state, names }: WindowScope, call: PostgresAstNode): WindowInvocation {
-  const { over: _over, ...aggregateCall } = call;
-  const {
-    functionReference,
-    outputType,
-    arguments: args,
-    options,
-  } = sourceDecimalSum({ state, scope: names }, aggregateCall);
-  return { functionReference, outputType, arguments: args, options };
 }
 
 export function sourceRowNumber(plan: Plan, window: WindowBinding): Expression {

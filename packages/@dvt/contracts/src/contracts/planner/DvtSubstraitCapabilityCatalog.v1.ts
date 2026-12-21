@@ -10,7 +10,10 @@ import {
   type DvtSubstraitCapabilityCatalogV1,
   type DvtSubstraitStandardCapabilityV1,
 } from './DvtSubstraitCapabilityCatalogSchema.v1.js';
-import { DVT_SUBSTRAIT_ROUNDED_AVERAGE_V1 } from './DvtSubstraitPostgresNumeric.v1.js';
+import {
+  DVT_SUBSTRAIT_ROUNDED_AVERAGE_V1,
+  DVT_SUBSTRAIT_ROUNDED_SHARE_V1,
+} from './DvtSubstraitPostgresNumeric.v1.js';
 import { DVT_SUBSTRAIT_PRODUCT_NEEDS_V1 } from './DvtSubstraitProductNeeds.v1.js';
 import { DVT_SUBSTRAIT_PROFILE_REF_V1 } from './DvtSubstraitProfile.v1.js';
 import { DVT_SUBSTRAIT_STANDARD_CANDIDATES_V1 } from './DvtSubstraitStandardCandidates.v1.js';
@@ -26,6 +29,7 @@ export const DVT_SUBSTRAIT_CAPABILITY_CATALOG_V1 = canonicalizeDvtSubstraitCapab
     ...admitDvtSubstraitStandardCandidatesV1(DVT_SUBSTRAIT_STANDARD_CANDIDATES_V1),
     ...DVT_SUBSTRAIT_PRODUCT_NEEDS_V1,
     DVT_SUBSTRAIT_ROUNDED_AVERAGE_V1,
+    DVT_SUBSTRAIT_ROUNDED_SHARE_V1,
   ],
 });
 

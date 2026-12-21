@@ -212,6 +212,21 @@ export const scalarBindings: Readonly<Record<string, Binding>> = {
       A_Expr: { kind: 'AEXPR_OP', name: [pgString('||')], lexpr: args[0], rexpr: args[1] },
     }),
   },
+  nullif: {
+    family: 'functions_comparison',
+    signature: 'nullif:any1_any1',
+    minimum: 2,
+    maximum: 2,
+    accepts: comparable,
+    arguments: (fn) =>
+      fn.arguments.every(
+        ({ argType }) => argType.case === 'value' && argType.value.rexType.case !== undefined
+      ),
+    output: 'operand',
+    sql: (args) => ({
+      A_Expr: { kind: 'AEXPR_NULLIF', name: [pgString('=')], lexpr: args[0], rexpr: args[1] },
+    }),
+  },
   coalesce: {
     family: 'functions_comparison',
     signature: 'coalesce:any1',

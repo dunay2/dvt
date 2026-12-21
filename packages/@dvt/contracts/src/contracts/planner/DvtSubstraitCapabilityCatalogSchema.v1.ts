@@ -6,10 +6,8 @@
  */
 import { z } from 'zod';
 
+import { DvtSubstraitBoundedExtensionV1Schema } from './DvtSubstraitBoundedExtension.v1.js';
 import {
-  DvtSubstraitExtensionProposalV1Schema,
-  DvtSubstraitTargetConformanceV1Schema,
-  DvtSubstraitVisualExposureV1Schema,
   DvtSubstraitStandardAdmissionEvidenceV1Schema,
   type DvtSubstraitStandardAdmissionEvidenceV1,
 } from './DvtSubstraitCapabilityAdmission.v1.js';
@@ -22,7 +20,6 @@ import {
   buildDvtSubstraitStandardCapabilityId,
 } from './DvtSubstraitCapabilityIdentity.v1.js';
 import { DvtSubstraitFunctionInvocationV1Schema } from './DvtSubstraitFunctionInvocation.v1.js';
-import { DVT_SUBSTRAIT_ROUNDED_AVERAGE_V1 } from './DvtSubstraitPostgresNumeric.v1.js';
 import { DvtSubstraitProfileRefV1Schema } from './DvtSubstraitProfile.v1.js';
 const NonBlankStringSchema = z
   .string()
@@ -220,41 +217,7 @@ export const DvtSubstraitProductNeedCapabilityV1Schema = z
       });
     }
   });
-/** DVT-owned functions require a reviewed gap and a versioned, exact provider binding. */
-const average = DVT_SUBSTRAIT_ROUNDED_AVERAGE_V1;
-export const DvtSubstraitBoundedExtensionV1Schema = z.strictObject({
-  kind: z.literal(average.kind),
-  entryId: z.literal(average.entryId),
-  category: z.literal(average.category),
-  profileStatus: z.literal(average.profileStatus),
-  identity: z.strictObject({
-    sourceKind: z.literal(average.identity.sourceKind),
-    urn: z.literal(average.identity.urn),
-    name: z.literal(average.identity.name),
-  }),
-  invocation: DvtSubstraitFunctionInvocationV1Schema.refine(
-    (call) =>
-      call.signature === average.invocation.signature &&
-      call.argumentTypes.length === 2 &&
-      call.minimumArgumentCount === average.invocation.minimumArgumentCount &&
-      call.maximumArgumentCount === average.invocation.maximumArgumentCount &&
-      call.outputType === average.invocation.outputType &&
-      call.options.length === 0
-  ),
-  admission: DvtSubstraitExtensionProposalV1Schema.extend({
-    extensionId: z.literal(average.admission.extensionId),
-    boundedVersion: z.literal(average.admission.boundedVersion),
-    reviewedStandardEntryIds: z.tuple([]),
-    productUseCaseRef: z.literal(average.admission.productUseCaseRef),
-    upstreamGapRef: z.literal(average.admission.upstreamGapRef),
-    targetConformance: DvtSubstraitTargetConformanceV1Schema.extend({
-      targetId: z.literal(average.admission.targetConformance.targetId),
-      status: z.literal(average.admission.targetConformance.status),
-    }),
-    visualExposure: DvtSubstraitVisualExposureV1Schema.refine((v) => v.status === 'not-exposed'),
-  }),
-  evidenceRefs: EvidenceRefsSchema,
-});
+export { DvtSubstraitBoundedExtensionV1Schema };
 
 export const DvtSubstraitCapabilityEntryV1Schema = z.discriminatedUnion('kind', [
   DvtSubstraitBoundedExtensionV1Schema,
