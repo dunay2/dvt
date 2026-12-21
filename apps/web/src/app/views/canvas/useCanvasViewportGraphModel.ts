@@ -73,15 +73,14 @@ function useNodeProjection({
   frozenNodeIds = emptyFrozenIds,
 }: UseCanvasViewportGraphModelArgs) {
   const applicationLanguage = useApplicationLanguageStore((state) => state.language);
-  const presentationByNodeId = useCanvasNodePresentations({
-    nodes: [...canonicalNodesById.values()],
-    edges: [
-      ...[...canonicalEdgeBySignature.values()].filter(
-        (edge) => !visibleNodeIds.includes(edge.sourceId) || !visibleNodeIds.includes(edge.targetId)
-      ),
-      ...visibleEdges,
-    ],
-  });
+  const graph = useMemo(() => {
+    const visible = new Set(visibleNodeIds);
+    const hiddenEdges = [...canonicalEdgeBySignature.values()].filter(
+      (edge) => !visible.has(edge.sourceId) || !visible.has(edge.targetId)
+    );
+    return { nodes: [...canonicalNodesById.values()], edges: [...hiddenEdges, ...visibleEdges] };
+  }, [canonicalNodesById, canonicalEdgeBySignature, visibleNodeIds, visibleEdges]);
+  const presentationByNodeId = useCanvasNodePresentations(graph);
   const portCompatibilityByNodeId = useMemo(
     () =>
       buildCanvasConnectionCompatibilityByNodeId({

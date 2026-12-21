@@ -13,7 +13,13 @@ import {
   type SubstraitRelationIndex,
   type RelationPublication,
 } from '@dvt/substrait-analysis';
-import { projectWorkspaceNodeInstanceEdges, type ConnectionRef } from '@dvt/contracts';
+import {
+  DVT_TRANSFORM_AUTHORING_AUTHORITY_METADATA_KEY,
+  isWorkspaceNativeModel,
+  projectWorkspaceNodeInstanceEdges,
+  workspaceNodeDefinitionId,
+  type ConnectionRef,
+} from '@dvt/contracts';
 import type { CanonicalNode } from '../../types/canonical';
 import type { CanvasDvtCompositionInput } from './canvasDvtCompositionInputCatalog';
 import { resolveCanvasSubstraitGraphBindings } from './canvasSubstraitGraphBindings';
@@ -33,8 +39,13 @@ export type CanvasModelCompositionPublication = Readonly<{
   rootPublication: RelationPublication;
 }>;
 
-function hasNativeModelAuthority(node: CanonicalNode): boolean {
-  return node.pluginId === 'dvt' && node.kind === 'dvt:transform' && node.role === 'transform';
+function canPublishNativeModel(node: CanonicalNode): boolean {
+  if (!isWorkspaceNativeModel(node)) return false;
+  // An instance can inherit its document even when it stores no local metadata.
+  return (
+    workspaceNodeDefinitionId(node) != null ||
+    node.metadata?.[DVT_TRANSFORM_AUTHORING_AUTHORITY_METADATA_KEY] != null
+  );
 }
 
 export function readCanvasModelCompositionPublication(
@@ -44,7 +55,7 @@ export function readCanvasModelCompositionPublication(
 ): CanvasModelCompositionPublication | null {
   try {
     const external = resolveCanvasDbtModelSignature(node);
-    if (external == null && !hasNativeModelAuthority(node)) return null;
+    if (external == null && !canPublishNativeModel(node)) return null;
     const contextEdges = projectWorkspaceNodeInstanceEdges(nodes, edges);
     const { document, connection, index } =
       external ??
