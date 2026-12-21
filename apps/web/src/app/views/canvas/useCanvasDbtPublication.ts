@@ -69,19 +69,23 @@ export function useCanvasDbtPublication(
     action.error instanceof GraphDbtPublicationError ? action.error.reason : 'unavailable';
   const failure = action.isError ? problem : undefined;
   const saved = receipt?.kind === 'applied';
+  const locked = action.isPending || saved;
+  const canSubmit = parsed.success && !locked && failure !== 'stale';
   return {
     name,
+    locked,
+    canSubmit,
     paths,
     saved,
     pending: action.isPending,
     failure,
     receipt,
     change: (value: string) => {
-      action.reset();
+      if (failure !== 'stale') action.reset();
       setName(value);
     },
     submit: () => {
-      if (parsed.success && !action.isPending && !saved) action.mutate(parsed.data);
+      if (canSubmit) action.mutate(name);
     },
   };
 }

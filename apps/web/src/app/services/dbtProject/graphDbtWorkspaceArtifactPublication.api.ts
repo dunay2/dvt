@@ -31,17 +31,24 @@ function publicationFailure(error: unknown): GraphDbtPublicationError {
   return new GraphDbtPublicationError('unavailable');
 }
 
+function scopedCommand(
+  request: Parameters<IGraphDbtWorkspaceArtifactPublicationCommandPort['publish']>[0]
+) {
+  const scope = readWorkspaceFilesScope();
+  if ('nativeModel' in request && !sameWorkspaceScopeIdentity(scope, request.scope))
+    throw new GraphDbtPublicationError('stale');
+  const command = GraphDbtWorkspacePublicationInputSchema.parse(
+    'nativeModel' in request ? { nativeModel: request.nativeModel } : request
+  );
+  return { scope, command };
+}
+
 export function createApiGraphDbtWorkspaceArtifactPublicationCommandPort(
   apiClient: ApiClient
 ): IGraphDbtWorkspaceArtifactPublicationCommandPort {
   return {
     async publish(request) {
-      const scope = readWorkspaceFilesScope();
-      if ('nativeModel' in request && !sameWorkspaceScopeIdentity(scope, request.scope))
-        throw new GraphDbtPublicationError('stale');
-      const command = GraphDbtWorkspacePublicationInputSchema.parse(
-        'nativeModel' in request ? { nativeModel: request.nativeModel } : request
-      );
+      const { scope, command } = scopedCommand(request);
       try {
         const payload = await apiClient.postJson(
           GRAPH_DBT_WORKSPACE_ARTIFACT_PUBLICATION_ENDPOINT + '?' + new URLSearchParams(scope),

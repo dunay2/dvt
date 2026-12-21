@@ -72,14 +72,9 @@ export function nativeArtifactConflicts(
   if (project && project.content !== next.configuration.content) conflicts.push(project);
   const model = current.get(next.model.path);
   const schema = current.get(next.schema.path);
-  if (!model || !schema) {
-    if (model) conflicts.push(model);
-    if (schema) conflicts.push(schema);
-    return conflicts;
-  }
+  if (!model || !schema) return [...conflicts, ...[model, schema].filter((file) => file != null)];
   const marker = parseGraphDbtModelDivergenceMarker(model.content);
-  if (!marker?.valid || !marker.payload.startsWith(provenance(next.owner, schema.contentSha256))) {
-    conflicts.push(model, schema);
-  }
+  const proof = provenance(next.owner, schema.contentSha256);
+  if (!marker?.valid || !marker.payload.startsWith(proof)) conflicts.push(model, schema);
   return conflicts;
 }

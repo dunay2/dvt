@@ -16,6 +16,7 @@ import { Input } from '../../components/ui/input';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
 import { useAuthorizationStore } from '../../stores/authorizationStore';
 import { canvasDbtPublicationCopy } from './canvasDbtPublicationCopy';
+import type { useCanvasTransformSqlOutput } from './useCanvasTransformSqlOutput';
 import { useCanvasDbtPublication } from './useCanvasDbtPublication';
 
 type PublicationProps = Readonly<{
@@ -25,17 +26,26 @@ type PublicationProps = Readonly<{
 type Publication = ReturnType<typeof useCanvasDbtPublication>;
 type Copy = (typeof canvasDbtPublicationCopy)[keyof typeof canvasDbtPublicationCopy];
 
+export function ProjectedModelPublication({
+  projection,
+}: Readonly<{
+  projection: ReturnType<typeof useCanvasTransformSqlOutput>['state'] | undefined;
+}>): JSX.Element | null {
+  if (projection?.status !== 'ready' || projection.input.relationId != null) return null;
+  return (
+    <CanvasDbtPublication
+      result={projection.result}
+      modelName={projection.input.transformNode.name}
+    />
+  );
+}
+
 export function CanvasDbtPublication(props: PublicationProps): JSX.Element | null {
   const principal = useAuthorizationStore((s) => s.principalId);
   const permissions = useAuthorizationStore((s) => s.userPermissions);
   const { result } = props;
-  if (
-    !principal ||
-    !permissions.canBrowseFiles ||
-    !permissions.canSaveFiles ||
-    result.relationId != null
-  )
-    return null;
+  if (!principal || result.relationId != null) return null;
+  if (!permissions.canBrowseFiles || !permissions.canSaveFiles) return null;
   const key = JSON.stringify([
     principal,
     result.canvasId,
@@ -90,7 +100,7 @@ function PublicationForm({
             id={field}
             value={action.name}
             onChange={(event) => action.change(event.target.value)}
-            disabled={action.pending || action.saved}
+            disabled={action.locked}
             aria-invalid={invalid}
             aria-describedby={invalid ? field + '-hint' : undefined}
             autoComplete="off"
@@ -111,21 +121,28 @@ function PublicationForm({
           </ul>
         )}
         <Feedback action={action} copy={copy} />
-        <DialogFooter>
-          <Button type="button" variant="ghost" onClick={close}>
-            {action.saved || action.pending ? copy.close : copy.cancel}
-          </Button>
-          {!action.saved && (
-            <Button
-              type="submit"
-              disabled={invalid || action.pending || action.failure === 'stale'}
-            >
-              {action.pending ? copy.saving : copy.submit}
-            </Button>
-          )}
-        </DialogFooter>
+        <PublicationActions action={action} copy={copy} close={close} />
       </form>
     </DialogContent>
+  );
+}
+
+function PublicationActions({
+  action,
+  copy,
+  close,
+}: Readonly<{ action: Publication; copy: Copy; close: () => void }>): JSX.Element {
+  return (
+    <DialogFooter>
+      <Button type="button" variant="ghost" onClick={close}>
+        {action.locked ? copy.close : copy.cancel}
+      </Button>
+      {!action.saved && (
+        <Button type="submit" disabled={!action.canSubmit}>
+          {action.pending ? copy.saving : copy.submit}
+        </Button>
+      )}
+    </DialogFooter>
   );
 }
 

@@ -37,24 +37,22 @@ function declaration(file: WorkspaceFileContent | null): Declaration {
   }
 }
 
+function uniqueNamed<T extends { readonly name: string }>(entries: readonly T[], name: string): T {
+  const matches = entries.filter((entry) => entry.name === name);
+  if (matches.length !== 1) invalid();
+  return matches[0]!;
+}
+
 function verifiedBinding(item: Sources[number], document: SourceYamlDocument): DbtPhysicalBinding {
   const { node, ref } = item;
   const locator = verifiedSourceLocator([item], ref);
   if (!locator) invalid();
   const sourceName = declaredName(node.metadata?.['sourceName']);
   const tableName = declaredName(node.metadata?.['tableName']);
-  const sources = document.sources.filter((source) => source.name === sourceName);
-  const source = sources[0];
-  if (
-    sources.length !== 1 ||
-    !source ||
-    source.schema !== locator.schema ||
-    source.database !== locator.catalog
-  )
-    invalid();
-  const tables = source.tables.filter((table) => table.name === tableName);
-  const table = tables[0];
-  if (tables.length !== 1 || !table || (table.identifier ?? table.name) !== locator.name) invalid();
+  const source = uniqueNamed(document.sources, sourceName);
+  if (source.schema !== locator.schema || source.database !== locator.catalog) invalid();
+  const table = uniqueNamed(source.tables, tableName);
+  if ((table.identifier ?? table.name) !== locator.name) invalid();
   return { sourceName, tableName, schema: locator.schema, table: locator.name };
 }
 

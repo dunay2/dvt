@@ -129,29 +129,18 @@ describe('graphDbtWorkspaceArtifactPublicationRoutes', () => {
     expect(execute).not.toHaveBeenCalled();
   });
 
-  it('does not execute without a bearer token', async () => {
-    const { app, execute } = buildApp({ authenticated: false });
-
+  it.each([
+    { missing: 'a bearer token', options: { authenticated: false }, status: 401 },
+    { missing: 'file-save authority', options: { authorized: false }, status: 403 },
+  ])('does not execute without $missing', async ({ options, status }) => {
+    const { app, execute } = buildApp(options);
     const response = await app.inject({
       method: 'POST',
       url: `/workspace/dbt/graph-artifacts/publications?${SCOPE_QUERY}`,
       payload: REQUEST,
     });
 
-    expect(response.statusCode).toBe(401);
-    expect(execute).not.toHaveBeenCalled();
-  });
-
-  it('does not execute without file-save authority', async () => {
-    const { app, execute } = buildApp({ authorized: false });
-
-    const response = await app.inject({
-      method: 'POST',
-      url: `/workspace/dbt/graph-artifacts/publications?${SCOPE_QUERY}`,
-      payload: REQUEST,
-    });
-
-    expect(response.statusCode).toBe(403);
+    expect(response.statusCode).toBe(status);
     expect(execute).not.toHaveBeenCalled();
   });
 

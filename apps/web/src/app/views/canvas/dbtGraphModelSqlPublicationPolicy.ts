@@ -36,14 +36,17 @@ function contentRevision(file: CurrentWorkspaceSqlFile): ExpectedWorkspaceFileRe
 
 export { createGraphDraftMarkedDbtModelSql } from '@dvt/contracts';
 
+function requireGraphMarker(content: string): void {
+  if (!parseGraphDbtModelDivergenceMarker(content)?.valid) {
+    throw new Error('Proposed graph-draft DBT model SQL must contain a valid divergence marker.');
+  }
+}
+
 export function classifyGraphModelSqlPublication(args: {
   proposedContent: string;
   currentFile: CurrentWorkspaceSqlFile | undefined;
 }): GraphModelSqlPublicationDecision {
-  const proposed = parseGraphDbtModelDivergenceMarker(args.proposedContent);
-  if (!proposed?.valid) {
-    throw new Error('Proposed graph-draft DBT model SQL must contain a valid divergence marker.');
-  }
+  requireGraphMarker(args.proposedContent);
 
   if (!args.currentFile) {
     return {

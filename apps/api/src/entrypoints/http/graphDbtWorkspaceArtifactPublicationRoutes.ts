@@ -59,26 +59,30 @@ export function registerGraphDbtWorkspaceArtifactPublicationRoutes(
             )
           );
       } catch (error) {
-        if (error instanceof WorkspaceFileBatchIdempotencyConflictError) {
-          reply.code(409).send({
-            error: {
-              type: 'conflict',
-              reason: HTTP_ERROR_REASON.graphDbtWorkspaceArtifactPublicationIdempotencyConflict,
-            },
-          });
-          return;
-        }
-        if (
-          error instanceof InvalidWorkspaceFileBatchMutationError ||
-          error instanceof InvalidWorkspacePathError
-        ) {
-          respondInvalidRequest(reply);
-          return;
-        }
-        respondTransformProjectionFailure(reply, error);
+        respondPublicationFailure(reply, error);
       }
     }
   );
+}
+
+function respondPublicationFailure(reply: FastifyReply, error: unknown): void {
+  if (error instanceof WorkspaceFileBatchIdempotencyConflictError) {
+    reply.code(409).send({
+      error: {
+        type: 'conflict',
+        reason: HTTP_ERROR_REASON.graphDbtWorkspaceArtifactPublicationIdempotencyConflict,
+      },
+    });
+    return;
+  }
+  if (
+    error instanceof InvalidWorkspaceFileBatchMutationError ||
+    error instanceof InvalidWorkspacePathError
+  ) {
+    respondInvalidRequest(reply);
+    return;
+  }
+  respondTransformProjectionFailure(reply, error);
 }
 
 function respondInvalidRequest(reply: FastifyReply): void {

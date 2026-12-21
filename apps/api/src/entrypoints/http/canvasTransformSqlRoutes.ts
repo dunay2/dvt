@@ -80,16 +80,32 @@ export function registerCanvasTransformSqlRoutes(
 
 export function respondTransformProjectionFailure(reply: FastifyReply, error: unknown): void {
   if (!(error instanceof CanvasTransformProjectionUnavailableError)) throw error;
-  const stale = error.reason === 'canvas_changed';
-  const denied = error.reason === 'file_access_denied';
-  reply.code(denied ? 403 : stale ? 409 : 422).send({
-    error: {
-      type: denied ? 'forbidden' : stale ? 'conflict' : 'unprocessable_entity',
-      reason: denied
-        ? HTTP_ERROR_REASON.transformSqlProjectionAccessDenied
-        : stale
-          ? HTTP_ERROR_REASON.transformSqlProjectionStale
-          : HTTP_ERROR_REASON.transformSqlProjectionFailed,
-    },
-  });
+  switch (error.reason) {
+    case 'file_access_denied':
+      reply
+        .code(403)
+        .send({
+          error: {
+            type: 'forbidden',
+            reason: HTTP_ERROR_REASON.transformSqlProjectionAccessDenied,
+          },
+        });
+      return;
+    case 'canvas_changed':
+      reply
+        .code(409)
+        .send({
+          error: { type: 'conflict', reason: HTTP_ERROR_REASON.transformSqlProjectionStale },
+        });
+      return;
+    default:
+      reply
+        .code(422)
+        .send({
+          error: {
+            type: 'unprocessable_entity',
+            reason: HTTP_ERROR_REASON.transformSqlProjectionFailed,
+          },
+        });
+  }
 }

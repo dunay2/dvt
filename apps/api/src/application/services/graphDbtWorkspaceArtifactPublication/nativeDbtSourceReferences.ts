@@ -26,8 +26,7 @@ function key(schema: string, table: string): string {
 function declareSource(
   sources: Map<string, DbtSource>,
   name: string,
-  schema: string,
-  table: string
+  { schema, table }: Pick<DbtPhysicalBinding, 'schema' | 'table'>
 ): DbtPhysicalBinding {
   const source: DbtSource = sources.get(schema) ?? {
     name: 'raven_' + name + '_s' + sources.size,
@@ -57,7 +56,7 @@ function bindingsFor(
   for (const { schema, table } of projection.sourceSchemas) {
     const id = key(schema, table);
     if (bindings.has(id)) continue;
-    const alias = declared.get(id) ?? declareSource(sources, name, schema, table);
+    const alias = declared.get(id) ?? declareSource(sources, name, { schema, table });
     bindings.set(id, {
       variable: prefix + bindings.size + '_leaf',
       expression: `{{ source('${alias.sourceName}', '${alias.tableName}') }}`,
@@ -74,8 +73,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function bindLeaf(leaf: unknown, bindings: ReadonlyMap<string, Binding>): void {
   if (!isRecord(leaf)) unsupported();
   const { schemaname, relname, catalogname } = leaf;
-  if (typeof schemaname !== 'string' || typeof relname !== 'string' || catalogname != null)
-    unsupported();
+  if (catalogname != null) unsupported();
+  if (typeof schemaname !== 'string' || typeof relname !== 'string') unsupported();
   const binding = bindings.get(key(schemaname, relname));
   if (!binding) unsupported();
   delete leaf.schemaname;
