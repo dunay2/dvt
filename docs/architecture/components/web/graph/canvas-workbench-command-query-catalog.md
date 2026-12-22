@@ -129,6 +129,26 @@ directly. Controls retain their own keys.
 This changes no execution selection, file authority or command permission and
 adds no rail, navigation store or data-acquisition path.
 
+## Explicit removal in the project explorer
+
+Use DeleteProjectCanvas on the active Flow. Closing its tab is a navigation
+gesture. Removal requires the named Flow to remain active, edit access,
+a writable and synchronized project draft and a second Flow. The preview
+names the successor and counts the definitions in the selected document.
+Use the next sibling, or the preceding one for the final tab, in project
+order independent of filters or closed tabs. No other workspace is edited.
+The deletion must be refused if a remaining workspace would lose a producer
+or if the current inspector has uncommitted changes. A closed document or
+a stale confirmation cannot act on a different document.
+
+SaveWorkspaceGraphDraft owns the conditional write, including its existing
+warehouse source reconciliation. Explain the effect on generated source
+declarations when those are present. Previously committed files in Git
+and physical database relations remain untouched. Replace the local draft,
+activate the successor and restore its positions only upon acknowledgement.
+Report the outcome through the existing scoped operation history. A
+conflict, failed write or cancellation cannot acknowledge a removal.
+
 ## Single project catalogue
 
 The single Elements activity presents independently collapsible Connections and

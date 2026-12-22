@@ -68,7 +68,7 @@ function cloneGraphWorkspace(
   };
 }
 
-function workspaceToDraft(
+export function workspaceToDraft(
   workspace: WorkspaceGraphAuthoringCanvasWorkspace,
   canvases: WorkspaceGraphAuthoringCanvasWorkspace[]
 ): WorkspaceGraphAuthoringDraft {

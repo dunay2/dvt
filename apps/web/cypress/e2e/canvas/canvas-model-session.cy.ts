@@ -9,6 +9,7 @@ import {
   importFirstModelSource,
   stubFirstModelSourceImport,
 } from '../../support/firstModelSourceImport';
+import { registerProjectFlowRemoval } from '../../support/projectFlowRemoval';
 import {
   connectWorkbenchProducer,
   stageWorkbenchUnary,
@@ -40,6 +41,7 @@ function selectModelFromCanvas(id: string): void {
 }
 
 describe('model-session', () => {
+  registerProjectFlowRemoval();
   registerCanvasDocumentFrames();
   registerEmptyModelDeletionJourney();
   afterEach(() => {

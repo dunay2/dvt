@@ -213,6 +213,10 @@
   color: var(--text-muted);
   cursor: pointer;
 }
+.headerAction:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
 .headerAction:not(:disabled):hover {
   background: var(--surface-elevated);
   color: var(--text-strong);

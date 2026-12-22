@@ -22,6 +22,7 @@ import { useCanvasOutputExpressionInspection } from './useCanvasOutputExpression
 import { useCanvasWorkbenchFocus } from './useCanvasWorkbenchFocus';
 import { useCanvasModelSelection } from './useCanvasModelSelection';
 import { useCanvasModelBrowser } from './useCanvasModelBrowser';
+import { ProjectFlowRemoval } from './explorer/ProjectFlowRemoval';
 import { CanvasInspectorDrafts } from './CanvasInspectorDrafts';
 import { CanvasModelBrowserProvider } from './CanvasModelBrowser';
 import { useCanvasCodeWorkbench } from './useCanvasCodeWorkbench';
@@ -250,135 +251,142 @@ export default function CanvasShell({
   );
   return (
     <CanvasInspectorDrafts scopeKey={modelBrowser.scopeKey}>
-      <CanvasModelBrowserProvider
-        navigation={modelBrowser}
-        modelCatalogue={modelBrowser.modelCatalogue}
-        selectedId={model.selected?.id}
-        active={model.active && !code.active}
-        projectRoot={projectRoot}
-        onManageConnections={sourceImport.manageConnections}
+      <ProjectFlowRemoval
+        scopeKey={modelBrowser.scopeKey}
+        removal={
+          activeLayout.centerSurfaceVisible || code.active ? undefined : canvasCommands.flowRemoval
+        }
       >
-        <ResizablePanelGroup
-          data-slot="canvas-shell-panel-group"
-          id="canvas-shell-horizontal-panels"
-          direction="horizontal"
-          className={styles.workspace}
+        <CanvasModelBrowserProvider
+          navigation={modelBrowser}
+          modelCatalogue={modelBrowser.modelCatalogue}
+          selectedId={model.selected?.id}
+          active={model.active && !code.active}
+          projectRoot={projectRoot}
+          onManageConnections={sourceImport.manageConnections}
         >
-          <CanvasRunModelRouteEntry
-            activeModelId={activeModelId}
-            inspectedNodeId={inspected?.id}
-            documents={panels.canvasDocuments}
-            selectCanvas={canvasCommands.onSelectCanvas && model.selectCanvas}
-            canSelectCanvas={
-              panels.userPermissions.canEditEdges &&
-              chromeState.draftStatusState.persistence !== 'blocked'
-            }
-            saving={canvasCommands.documentPending}
-            documentMembers={canvasCommands.documentMembers}
-            canvasId={panels.activeCanvasId}
-            state={chromeState.routeState}
-            nodes={panels.inspectorGraphNodes}
-            modelIds={model.modelIds}
-            openModel={openModel}
-            inspect={graphCommands.onInspectNode}
-          />
-          {layout.surfaceStrategy?.operationalDrawer == null ? null : (
-            <CanvasOperationalDrawer
-              projectRoot={projectRoot}
-              policy={layout.surfaceStrategy.operationalDrawer}
-              panels={panels}
-              chromeState={chromeState}
-              runSnapshot={runSnapshot}
-              onPreviewExecutionPlan={chromeCommands.onPreviewExecutionPlan}
-              activeModelId={
-                activeModelId ?? (inspected?.role === 'transform' ? inspected.id : undefined)
+          <ResizablePanelGroup
+            data-slot="canvas-shell-panel-group"
+            id="canvas-shell-horizontal-panels"
+            direction="horizontal"
+            className={styles.workspace}
+          >
+            <CanvasRunModelRouteEntry
+              activeModelId={activeModelId}
+              inspectedNodeId={inspected?.id}
+              documents={panels.canvasDocuments}
+              selectCanvas={canvasCommands.onSelectCanvas && model.selectCanvas}
+              canSelectCanvas={
+                panels.userPermissions.canEditEdges &&
+                chromeState.draftStatusState.persistence !== 'blocked'
               }
-              onReviewPreviewOutput={
-                (layout.canSelectNodes ?? panels.userPermissions.canEditEdges)
-                  ? flowOutput.review
-                  : undefined
-              }
-              onStartRun={chromeCommands.onRun}
-              selectionRecoveryCommands={chromeCommands.executionSelectionRecovery}
-              dataSampleTabs={graphPresentation.dataSampleTabs}
-              operationDataTab={model.selected == null ? undefined : operationData.tab}
+              saving={canvasCommands.documentPending}
+              documentMembers={canvasCommands.documentMembers}
+              canvasId={panels.activeCanvasId}
+              state={chromeState.routeState}
+              nodes={panels.inspectorGraphNodes}
+              modelIds={model.modelIds}
+              openModel={openModel}
+              inspect={graphCommands.onInspectNode}
             />
-          )}
-          <FlowOutputPickerContext.Provider value={flowOutput.picker}>
-            <CanvasCodeRouteEntry
-              ownerKey={code.ownerKey}
-              modelOwnerKey={
-                catalogue === 'ready' ? (modelBrowser.scopeKey ?? panels.activeCanvasId) : null
-              }
-              modelLoading={
-                catalogue === 'loading' ? <ModelEntryLoading language={language} /> : null
-              }
-              onOpen={onWorkbenchEntry}
-            >
-              <CanvasShellMainPanel
-                projectFiles={projectFiles}
-                layout={activeLayout}
-                panels={graphPresentation.panels}
-                graph={graphPresentation.graph}
+            {layout.surfaceStrategy?.operationalDrawer == null ? null : (
+              <CanvasOperationalDrawer
+                projectRoot={projectRoot}
+                policy={layout.surfaceStrategy.operationalDrawer}
+                panels={panels}
                 chromeState={chromeState}
-                graphCommands={graphCommands}
-                chromeCommands={chromeCommands}
-                onSelectCanvas={model.selectCanvas}
-                onAddCanvas={model.addCanvas}
-                onOpenSourceImport={sourceImport.open}
-                onOpenProjectCode={
-                  code.available
-                    ? () => {
-                        void openProjectCode();
-                      }
+                runSnapshot={runSnapshot}
+                onPreviewExecutionPlan={chromeCommands.onPreviewExecutionPlan}
+                activeModelId={
+                  activeModelId ?? (inspected?.role === 'transform' ? inspected.id : undefined)
+                }
+                onReviewPreviewOutput={
+                  (layout.canSelectNodes ?? panels.userPermissions.canEditEdges)
+                    ? flowOutput.review
                     : undefined
                 }
-                onOpenCanvasSettings={openCanvasSettings}
-                onOpenModelEditor={openModel}
-                contextMenuPresenter={contextMenuPresenter}
-                workspaceTask={sourceImport.renderTask(
-                  firstModelVisible
-                    ? () => focus.enter('[data-slot="canvas-first-model-add-source"]')
-                    : contextMenuPresenter.restoreContextMenuOpenerFocus
-                )}
+                onStartRun={chromeCommands.onRun}
+                selectionRecoveryCommands={chromeCommands.executionSelectionRecovery}
+                dataSampleTabs={graphPresentation.dataSampleTabs}
+                operationDataTab={model.selected == null ? undefined : operationData.tab}
               />
-            </CanvasCodeRouteEntry>
-          </FlowOutputPickerContext.Provider>
-          <CanvasSettingsDialog
-            open={canvasSettingsOpen}
-            impactOverlayEnabled={chromeState.impactOverlayEnabled}
-            columnLevelLineageEnabled={chromeState.columnLevelLineageEnabled}
-            canUseCostOverlay={chromeState.canUseCostOverlay}
-            costOverlayEnabled={chromeState.exclusiveOverlayMode === 'cost'}
-            gridSize={graph.gridSize}
-            canvasPalette={graph.canvasPalette}
-            canvasGridVisible={graph.canvasGridVisible}
-            canvasGridColor={graph.canvasGridColor}
-            canvasSnapToGrid={graph.canvasSnapToGrid}
-            canAutoLayout={panels.userPermissions.canEditEdges}
-            onToggleImpact={chromeCommands.onToggleImpact}
-            onToggleColumns={chromeCommands.onToggleColumns}
-            onToggleCostOverlay={chromeCommands.onToggleCostOverlay}
-            onGridSizeChange={chromeCommands.onGridSizeChange}
-            onCanvasPaletteChange={chromeCommands.onCanvasPaletteChange}
-            onToggleGridVisible={chromeCommands.onToggleGridVisible}
-            onGridColorChange={chromeCommands.onGridColorChange}
-            onToggleSnapToGrid={chromeCommands.onToggleSnapToGrid}
-            onAutoLayout={chromeCommands.onAutoLayout}
-            onRestoreFocus={contextMenuPresenter.restoreContextMenuOpenerFocus}
-            onClose={() => setCanvasSettingsOpen(false)}
-          />
-          <DbtProjectImportDialog
-            open={dbtProjectImportOpen}
-            onClose={() => setDbtProjectImportOpen(false)}
-            onRestoreFocus={restoreDbtImportFocus}
-            onImported={(result, declarations) => {
-              setDbtProjectImportOpen(false);
-              onDbtProjectImported?.(result, declarations);
-            }}
-          />
-        </ResizablePanelGroup>
-      </CanvasModelBrowserProvider>
+            )}
+            <FlowOutputPickerContext.Provider value={flowOutput.picker}>
+              <CanvasCodeRouteEntry
+                ownerKey={code.ownerKey}
+                modelOwnerKey={
+                  catalogue === 'ready' ? (modelBrowser.scopeKey ?? panels.activeCanvasId) : null
+                }
+                modelLoading={
+                  catalogue === 'loading' ? <ModelEntryLoading language={language} /> : null
+                }
+                onOpen={onWorkbenchEntry}
+              >
+                <CanvasShellMainPanel
+                  projectFiles={projectFiles}
+                  layout={activeLayout}
+                  panels={graphPresentation.panels}
+                  graph={graphPresentation.graph}
+                  chromeState={chromeState}
+                  graphCommands={graphCommands}
+                  chromeCommands={chromeCommands}
+                  onSelectCanvas={model.selectCanvas}
+                  onAddCanvas={model.addCanvas}
+                  onOpenSourceImport={sourceImport.open}
+                  onOpenProjectCode={
+                    code.available
+                      ? () => {
+                          void openProjectCode();
+                        }
+                      : undefined
+                  }
+                  onOpenCanvasSettings={openCanvasSettings}
+                  onOpenModelEditor={openModel}
+                  contextMenuPresenter={contextMenuPresenter}
+                  workspaceTask={sourceImport.renderTask(
+                    firstModelVisible
+                      ? () => focus.enter('[data-slot="canvas-first-model-add-source"]')
+                      : contextMenuPresenter.restoreContextMenuOpenerFocus
+                  )}
+                />
+              </CanvasCodeRouteEntry>
+            </FlowOutputPickerContext.Provider>
+            <CanvasSettingsDialog
+              open={canvasSettingsOpen}
+              impactOverlayEnabled={chromeState.impactOverlayEnabled}
+              columnLevelLineageEnabled={chromeState.columnLevelLineageEnabled}
+              canUseCostOverlay={chromeState.canUseCostOverlay}
+              costOverlayEnabled={chromeState.exclusiveOverlayMode === 'cost'}
+              gridSize={graph.gridSize}
+              canvasPalette={graph.canvasPalette}
+              canvasGridVisible={graph.canvasGridVisible}
+              canvasGridColor={graph.canvasGridColor}
+              canvasSnapToGrid={graph.canvasSnapToGrid}
+              canAutoLayout={panels.userPermissions.canEditEdges}
+              onToggleImpact={chromeCommands.onToggleImpact}
+              onToggleColumns={chromeCommands.onToggleColumns}
+              onToggleCostOverlay={chromeCommands.onToggleCostOverlay}
+              onGridSizeChange={chromeCommands.onGridSizeChange}
+              onCanvasPaletteChange={chromeCommands.onCanvasPaletteChange}
+              onToggleGridVisible={chromeCommands.onToggleGridVisible}
+              onGridColorChange={chromeCommands.onGridColorChange}
+              onToggleSnapToGrid={chromeCommands.onToggleSnapToGrid}
+              onAutoLayout={chromeCommands.onAutoLayout}
+              onRestoreFocus={contextMenuPresenter.restoreContextMenuOpenerFocus}
+              onClose={() => setCanvasSettingsOpen(false)}
+            />
+            <DbtProjectImportDialog
+              open={dbtProjectImportOpen}
+              onClose={() => setDbtProjectImportOpen(false)}
+              onRestoreFocus={restoreDbtImportFocus}
+              onImported={(result, declarations) => {
+                setDbtProjectImportOpen(false);
+                onDbtProjectImported?.(result, declarations);
+              }}
+            />
+          </ResizablePanelGroup>
+        </CanvasModelBrowserProvider>
+      </ProjectFlowRemoval>
     </CanvasInspectorDrafts>
   );
 }

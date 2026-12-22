@@ -8,6 +8,7 @@ import {
   applyCanvasDocumentSaveConflict,
   applyCanvasDocumentSaveSuccess,
 } from './canvasCreateCanvasDocumentSaveResult';
+import { removeConfirmedFlow, type FlowRemovalDetails } from './canvasProjectFlowRemoval';
 import { buildDraftWithSelectedProjectCanvas } from './canvasProjectCanvasLifecycle';
 
 type SaveGraphDraftInput = Parameters<
@@ -36,7 +37,8 @@ function statusAfterSelectionFailure(args: CanvasProjectCanvasLifecycleCommandDt
 
 async function executeProjectCanvasDraftSave(
   args: CanvasProjectCanvasLifecycleCommandDto,
-  input: SaveGraphDraftInput | null
+  input: SaveGraphDraftInput | null,
+  stillCurrent?: () => boolean
 ): Promise<boolean> {
   if (input == null) {
     return false;
@@ -47,6 +49,7 @@ async function executeProjectCanvasDraftSave(
 
   try {
     const result = await args.draftRepository.saveGraphDraft(input);
+    if (stillCurrent && !stillCurrent()) return false;
     if (result.outcome === 'saved') {
       applyCanvasDocumentSaveSuccess({
         result,
@@ -66,7 +69,8 @@ async function executeProjectCanvasDraftSave(
       setDraftSaveStatus: args.setDraftSaveStatus,
     });
   } catch (error) {
-    args.setDraftSaveStatus(statusAfterSelectionFailure(args, error));
+    if (!stillCurrent || stillCurrent())
+      args.setDraftSaveStatus(statusAfterSelectionFailure(args, error));
   }
   return false;
 }
@@ -97,4 +101,41 @@ export async function executeSelectCanvasDocumentCommand(
           draft,
         }
   );
+}
+
+function confirmedRemoval(
+  args: CanvasProjectCanvasLifecycleCommandDto,
+  confirmation: FlowRemovalDetails
+): SaveGraphDraftInput | null {
+  const data = args.graphDraftQuery.data;
+  if (data?.accessMode !== 'writable' || !data.record) return null;
+  if (resolveExpectedRevision(args) !== confirmation.revision) return null;
+  if (args.currentDraftPayload.activeCanvasId !== confirmation.id) return null;
+  const signature = serializeCanvasDraftAuthoringSignature(args.currentDraftPayload);
+  if (signature !== args.lastSavedSignatureRef.current) return null;
+  const draft = removeConfirmedFlow(data.record, confirmation);
+  if (!draft) return null;
+  return {
+    draft,
+    expectedRevision: confirmation.revision,
+    idempotencyKey: createBrowserIdempotencyKey('canvas-draft'),
+  };
+}
+
+export async function executeDeleteCanvasDocumentCommand(
+  args: CanvasProjectCanvasLifecycleCommandDto & {
+    confirmation: FlowRemovalDetails;
+    stillCurrent: () => boolean;
+  }
+): Promise<boolean> {
+  if (!args.stillCurrent()) return false;
+  const saved = await executeProjectCanvasDraftSave(
+    args,
+    confirmedRemoval(args, args.confirmation),
+    args.stillCurrent
+  );
+  if (saved && args.confirmation.warehouseSources) {
+    await args.draftQueryCache.refreshWorkspaceFilesAfterSourceRemoval();
+  }
+  return saved;
 }

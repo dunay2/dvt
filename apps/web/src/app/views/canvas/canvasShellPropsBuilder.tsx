@@ -223,6 +223,7 @@ export function useCanvasShellCanvasCommands({
   return {
     onAddCanvas,
     onSelectCanvas: available ? onSelectCanvas : undefined,
+    flowRemoval: available ? controller.flowRemoval : undefined,
     documentPending: saving && !routeViewState.draftAccessPosture.mutationBlocked,
     documentMembers: draft?.nodeIds,
   };

@@ -40,6 +40,7 @@ import type {
 } from '../../types/canvasExecutionSelectionRecovery';
 import type { RunSnapshot } from '../../ports/runs';
 import type { CanvasEdgeCommandRunner } from './useCanvasEdgeCommandRunner';
+import type { FlowRemoval } from './canvasProjectFlowRemoval';
 import type { CanvasModelPreviewPreparation } from './canvasDraftLifecycle.types';
 
 export type UserPermissions = {
@@ -175,6 +176,7 @@ export type CanvasShellChromeCommands = {
 };
 
 export type CanvasShellCanvasCommands = {
+  flowRemoval?: FlowRemoval | undefined;
   onAddCanvas?: (title: string) => Promise<void>;
   onSelectCanvas?: SelectProjectCanvas;
   documentPending?: boolean;

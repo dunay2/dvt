@@ -1,5 +1,8 @@
 /** Owned concern: read all live placements, dependencies and sibling-Canvas uses before definition disposal. */
-import { workspaceNodeDefinitionId } from '@dvt/contracts';
+import {
+  workspaceNodeDefinitionId,
+  type WorkspaceGraphAuthoringCanvasWorkspace as Flow,
+} from '@dvt/contracts';
 import { projectAuthoringNodeToCanonical } from '../../services/workspace/workspaceGraphDraftProjection';
 import type { CanonicalNode } from '../../types/canonical';
 import type { CanvasDraftSession } from './canvasDraftSession.types';
@@ -14,13 +17,16 @@ export function readCanvasModelDefinitions(session: CanvasDraftSession): Canonic
   ];
 }
 
-function hasSemanticConsumer(nodes: readonly CanonicalNode[], id: string): boolean {
+function hasSemanticConsumer(nodes: readonly CanonicalNode[], ids: ReadonlySet<string>): boolean {
   return nodes.some((node) => {
-    if (node.id === id || !['dvt:source', 'dvt:transform'].includes(node.kind)) return false;
+    if (!['dvt:source', 'dvt:transform'].includes(node.kind)) return false;
     try {
       return (
         readDvtTransformAuthoringAuthority(node)?.semanticDocument.sidecar.relations.some(
-          (relation) => relation.producerRef?.nodeId === id
+          (relation) =>
+            relation.producerRef != null &&
+            relation.producerRef.nodeId !== node.id &&
+            ids.has(relation.producerRef.nodeId)
         ) === true
       );
     } catch {
@@ -28,6 +34,19 @@ function hasSemanticConsumer(nodes: readonly CanonicalNode[], id: string): boole
       return true;
     }
   });
+}
+
+function referencesRemovedNode(flow: Flow, lost: ReadonlySet<string>): boolean {
+  if (flow.nodeIds.some((id) => lost.has(id))) return true;
+  if (flow.edges.some((edge) => lost.has(edge.sourceId) || lost.has(edge.targetId))) return true;
+  if (flow.nodes.some((node) => lost.has(workspaceNodeDefinitionId(node) ?? ''))) return true;
+  return hasSemanticConsumer(flow.nodes.map(projectAuthoringNodeToCanonical), lost);
+}
+
+export function losesProducer(active: Flow, remaining: Flow[]): boolean {
+  const lost = new Set(active.nodes.map((node) => node.id));
+  for (const flow of remaining) for (const node of flow.nodes) lost.delete(node.id);
+  return lost.size > 0 && remaining.some((flow) => referencesRemovedNode(flow, lost));
 }
 
 function usedInAnotherCanvas(session: CanvasDraftSession, id: string): boolean {
@@ -62,5 +81,5 @@ export function hasCanvasModelDefinitionUses(
   ];
   if (edges.some((edge) => identities.has(edge.sourceId) || identities.has(edge.targetId)))
     return true;
-  return [...identities].some((identity) => hasSemanticConsumer(nodes, identity));
+  return hasSemanticConsumer(nodes, identities);
 }

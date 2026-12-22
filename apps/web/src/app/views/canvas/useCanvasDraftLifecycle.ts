@@ -118,6 +118,7 @@ export function useCanvasDraftLifecycle({
     [setCanvasNodePositions, workspaceLayoutKey]
   );
   const projectCanvasCommands = useCanvasProjectCanvasCommands({
+    workspaceScope,
     restoreLayout,
     currentDraftPayload,
     draftRepository,
@@ -168,6 +169,12 @@ export function useCanvasDraftLifecycle({
     reloadLatestDraft,
     handleCreateCanvasDocument: projectCanvasCommands.handleCreateCanvasDocument,
     handleSelectCanvasDocument: projectCanvasCommands.handleSelectCanvasDocument,
+    flowRemoval:
+      canPersistCurrentDraft &&
+      draftSession.syncState === 'editing' &&
+      currentDraftPayloadSignature === refs.lastSavedSignatureRef.current
+        ? projectCanvasCommands.flowRemoval
+        : undefined,
     canCreateCanvasDocument,
     canExportProjectSnapshot: snapshotCommands.canExportProjectSnapshot,
     canImportProjectSnapshot: snapshotCommands.canImportProjectSnapshot,
