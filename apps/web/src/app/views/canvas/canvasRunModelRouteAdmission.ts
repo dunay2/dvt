@@ -39,9 +39,7 @@ export function readCanvasModelDestination(params: URLSearchParams) {
         new URLSearchParams({ tab: 'models', unavailable: '1', model: run.modelId }).toString(),
     };
   }
-  const modelId = params.get('model');
-  if (!modelId || params.get('fromWorksheet') !== '1') return null;
-  return { modelId, file: false, fallback: '/canvas' };
+  return null;
 }
 
 export function canAdmitRunModelTarget({

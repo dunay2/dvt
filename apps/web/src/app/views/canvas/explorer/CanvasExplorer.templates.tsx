@@ -4,12 +4,9 @@
  * Corner invariant: toggling navigation or an inline task cannot replace graph or catalogue DOM.
  */
 import { PanelsTopLeft, Workflow, GitBranch, ChevronLeft, X } from 'lucide-react';
-import { useContext, useLayoutEffect, type JSX } from 'react';
+import { useContext, type JSX } from 'react';
 import { WorkbenchDock } from '../../../components/shell/WorkbenchDock';
-import {
-  ExplorerCollapse,
-  WorkbenchExplorerHost,
-} from '../../../components/shell/workbenchContext';
+import { WorkbenchExplorerHost } from '../../../components/shell/workbenchContext';
 import { WorkbenchDocumentVisibility } from '../../../components/workbench/WorkbenchDocumentVisibility';
 import { Tooltip, TooltipTrigger, TooltipContent } from '../../../components/ui/tooltip';
 import { ExplorerLayout } from './ExplorerLayout';
@@ -136,25 +133,10 @@ function ExplorerSurface(props: CanvasExplorerTemplateProps) {
   );
 }
 
-function useExplorerCollapse(
-  onCollapse: CanvasExplorerTemplateProps['onCollapse'],
-  visible: boolean
-) {
-  const collapse = useContext(ExplorerCollapse);
-  useLayoutEffect(() => {
-    if (!collapse || !visible) return;
-    collapse.current = onCollapse;
-    return () => {
-      if (collapse.current === onCollapse) collapse.current = null;
-    };
-  }, [collapse, visible, onCollapse]);
-}
-
 export function CanvasExplorerTemplate(props: CanvasExplorerTemplateProps): JSX.Element {
   const shared = useContext(WorkbenchExplorerHost);
   const foreground = useContext(WorkbenchDocumentVisibility);
   const visible = props.active != null && foreground;
-  useExplorerCollapse(props.onCollapse, visible);
   const panel = <ExplorerPanel {...props} />;
   if (shared !== undefined) {
     return (

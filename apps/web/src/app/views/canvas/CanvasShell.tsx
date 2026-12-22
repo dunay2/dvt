@@ -267,6 +267,14 @@ export default function CanvasShell({
           <CanvasRunModelRouteEntry
             activeModelId={activeModelId}
             inspectedNodeId={inspected?.id}
+            documents={panels.canvasDocuments}
+            selectCanvas={canvasCommands.onSelectCanvas && model.selectCanvas}
+            canSelectCanvas={
+              panels.userPermissions.canEditEdges &&
+              chromeState.draftStatusState.persistence !== 'blocked'
+            }
+            saving={canvasCommands.documentPending}
+            documentMembers={canvasCommands.documentMembers}
             canvasId={panels.activeCanvasId}
             state={chromeState.routeState}
             nodes={panels.inspectorGraphNodes}

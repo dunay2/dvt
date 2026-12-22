@@ -1,5 +1,5 @@
 /** Owned concern: project catalogue search and disclosure, independent of placement commands. */
-import { ProjectFlowExplorer, useMatchingFlows } from './ProjectFlowExplorer';
+import { ProjectFlowExplorer, useMatchingFlows, type FlowEntries } from './ProjectFlowExplorer';
 import { FlowViewExplorer } from '../flowViews/FlowViewExplorer';
 import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { useApplicationLanguageStore } from '../../../stores/applicationLanguageStore';
@@ -24,6 +24,7 @@ export function CanvasExplorerList({
   countKnown = true,
   pending = false,
   presentation,
+  directFlows,
 }: Readonly<{
   items: readonly CanvasExplorerItem[];
   /** Observe completion/failure without interpreting the caller-owned admission result. */
@@ -37,6 +38,7 @@ export function CanvasExplorerList({
   countKnown?: boolean;
   pending?: boolean;
   presentation?: CanvasExplorerCatalogPresentation;
+  directFlows?: FlowEntries | undefined;
 }>): JSX.Element {
   const localPresentation = useCanvasExplorerCatalogPresentation();
   const controls = presentation ?? localPresentation;
@@ -51,7 +53,7 @@ export function CanvasExplorerList({
   );
   const copy = resolveCanvasExplorerCopy(useApplicationLanguageStore((state) => state.language));
   const search = normalizeCatalogueQuery(query);
-  const flows = useMatchingFlows(search);
+  const flows = useMatchingFlows(search, directFlows);
   const searchIndex = useMemo(
     () =>
       items.map((item) => ({

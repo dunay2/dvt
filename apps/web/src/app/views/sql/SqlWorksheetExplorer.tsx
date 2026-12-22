@@ -233,6 +233,7 @@ export function SqlWorksheetExplorer(props: Props): JSX.Element {
     <div className={explorerStyles.listPanel}>
       <CanvasExplorerList
         items={items}
+        directFlows={catalogue.directFlows}
         disabled={!enabled || busy}
         pending={catalogue.schemas.isFetching}
         onSelect={(id) => onReference({ scopeKey, kind: 'node', id })}

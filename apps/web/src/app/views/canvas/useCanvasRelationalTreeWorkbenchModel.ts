@@ -6,10 +6,7 @@
  * @version 1.1.0
  */
 import { useMemo } from 'react';
-import { readWorkspaceDbtModelReference } from '@dvt/contracts';
 import { useCanvasRelationalSelection } from './useCanvasRelationalSelection';
-
-import type { CanonicalNode } from '../../types/canonical';
 
 import { useCanvasRelationalTreeAnalysis } from './useCanvasRelationalTreeAnalysis';
 import { useCanvasRelationalTreeCatalogue } from './useCanvasRelationalTreeCatalogue';
@@ -30,15 +27,6 @@ import { getPluginPortMap } from '../../plugins/registry';
 import { useCanvasModelBrowserPresentation } from './CanvasModelBrowser';
 import { discoverCanvasDbtModels } from './canvasDbtModelCompositionDiscovery';
 import { guardDiscoveredDbtCompositionApply } from './canvasDiscoveredDbtCompositionApply';
-
-export function canOpenCanvasRelationalTreeWorkbench(node: CanonicalNode): boolean {
-  return (
-    node.pluginId === 'dvt' &&
-    node.kind === 'dvt:transform' &&
-    node.role === 'transform' &&
-    readWorkspaceDbtModelReference(node) == null
-  );
-}
 
 export function useCanvasRelationalTreeWorkbenchModel(
   inputArgs: Pick<

@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import type { CanonicalNode } from '../../types/canonical';
 import type { WorkspaceScope } from '../../ports/sessionContext';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
-import { canOpenCanvasRelationalTreeWorkbench } from './useCanvasRelationalTreeWorkbenchModel';
+import { canOpenCanvasRelationalTreeWorkbench } from './canvasModelEligibility';
 import {
   useCanvasWorkspaceMenuContributionStore,
   type CanvasModelView,

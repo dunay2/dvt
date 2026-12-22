@@ -1,4 +1,5 @@
 /** Owned concern: declare the lifecycle vocabulary for Canvas draft bootstrapping, persistence, and save-attempt coordination. */
+import type { SelectProjectCanvas } from './canvasProjectCanvasLifecycle';
 import type { WorkspaceFailureReason } from '../../ports/workspaceFailure';
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import type { WorkspaceGraphAuthoringDraft } from '@dvt/contracts';
@@ -158,7 +159,7 @@ export type CanvasDraftLifecycle = {
   >;
   reloadLatestDraft: () => void;
   handleCreateCanvasDocument: (command: CanvasCreateCanvasDocumentCommand) => Promise<void>;
-  handleSelectCanvasDocument: (canvasId: string, onSelected?: () => void) => Promise<void>;
+  handleSelectCanvasDocument: SelectProjectCanvas<Promise<void>>;
   canCreateCanvasDocument: boolean;
   canExportProjectSnapshot: boolean;
   canImportProjectSnapshot: boolean;

@@ -1,5 +1,5 @@
 /** Own the Explorer width once for the full height of the workspace. */
-import { useId, useRef, type ReactNode } from 'react';
+import { useContext, useLayoutEffect, useId, useRef, type ReactNode } from 'react';
 import { ExplorerCollapse } from '../../../components/shell/workbenchContext';
 import {
   ResizablePanelGroup,
@@ -11,6 +11,17 @@ import { useApplicationLanguageStore } from '../../../stores/applicationLanguage
 import { resolveCanvasExplorerCopy } from './canvasExplorerCopy';
 import { useCanvasExplorerResize } from './useCanvasExplorerResize';
 import styles from './CanvasExplorer.module.css';
+
+export function useExplorerCollapse(onCollapse: () => void, visible: boolean) {
+  const collapse = useContext(ExplorerCollapse);
+  useLayoutEffect(() => {
+    if (!collapse || !visible) return;
+    collapse.current = onCollapse;
+    return () => {
+      if (collapse.current === onCollapse) collapse.current = null;
+    };
+  }, [collapse, visible, onCollapse]);
+}
 
 type LayoutProps = Readonly<{
   panel: ReactNode;
