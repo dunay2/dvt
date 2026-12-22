@@ -137,29 +137,30 @@ function ExplorerSurface(props: CanvasExplorerTemplateProps) {
 }
 
 function useExplorerCollapse(
-  { active, onCollapse }: CanvasExplorerTemplateProps,
-  foreground: boolean
+  onCollapse: CanvasExplorerTemplateProps['onCollapse'],
+  visible: boolean
 ) {
   const collapse = useContext(ExplorerCollapse);
   useLayoutEffect(() => {
-    if (!collapse || !foreground || !active) return;
+    if (!collapse || !visible) return;
     collapse.current = onCollapse;
     return () => {
       if (collapse.current === onCollapse) collapse.current = null;
     };
-  }, [collapse, foreground, active, onCollapse]);
+  }, [collapse, visible, onCollapse]);
 }
 
 export function CanvasExplorerTemplate(props: CanvasExplorerTemplateProps): JSX.Element {
   const shared = useContext(WorkbenchExplorerHost);
   const foreground = useContext(WorkbenchDocumentVisibility);
-  useExplorerCollapse(props, foreground);
+  const visible = props.active != null && foreground;
+  useExplorerCollapse(props.onCollapse, visible);
   const panel = <ExplorerPanel {...props} />;
   if (shared !== undefined) {
     return (
       <div className={styles.layout} data-slot="canvas-explorer">
         <div className={styles.hidden}>
-          <WorkbenchDock destination={props.active != null && foreground ? shared : null}>
+          <WorkbenchDock destination={visible ? shared : null}>
             <div ref={props.rootRef} className={styles.panel}>
               {panel}
             </div>
