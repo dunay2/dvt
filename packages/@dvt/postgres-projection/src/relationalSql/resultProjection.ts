@@ -9,7 +9,16 @@ import { materializePostgresOutput, postgresOutputType } from '../postgresOutput
 import { literalModelSelect } from './literalRow.js';
 import { sortAst } from './ordering.js';
 import type { SubstraitPostgresAstProjection } from './project.js';
-import { columnName, inputRange, selectAst, unsupported, type SqlInput } from './scope.js';
+import {
+  inputColumns,
+  inputRange,
+  selectAst,
+  unsupported,
+  type SqlBinding,
+  type SqlInput,
+} from './scope.js';
+
+type ResultInput = SqlBinding & Pick<SqlInput, 'fields' | 'orderBy'>;
 
 function aliasSelectedOutputNames(names: readonly string[]): readonly string[] {
   const reserved = new Set(names);
@@ -37,7 +46,7 @@ function aliasSelectedOutputNames(names: readonly string[]): readonly string[] {
 export function projectSqlResult(
   document: SubstraitDocument,
   rootId: string,
-  result: SqlInput,
+  result: ResultInput,
   inputs: SubstraitPostgresAstProjection['projection']['inputs'] = [],
   resultMode: 'publication' | 'selected-relation' | 'materialization' = 'publication'
 ): SubstraitPostgresAstProjection {
@@ -77,16 +86,18 @@ export function projectSqlResult(
 }
 
 function projectResultAst(
-  result: SqlInput,
+  result: ResultInput,
   names: readonly string[],
   materializing: boolean,
   input: Rel | undefined
 ): PostgresAstNode {
   const literal = materializing ? undefined : literalRead(input);
   if (literal != null) return literalModelSelect(literal, names);
+  const columns = inputColumns(result, 'result');
   return selectAst([], [inputRange(result, 'result')], {
+    ...('range' in result ? result.clauses : {}),
     targetList: names.map((name, ordinal) => {
-      const column = pgQualifiedColumnRef('result', columnName(ordinal));
+      const column = columns[ordinal]!;
       const val = materializing
         ? materializePostgresOutput(column, result.fields[ordinal]!.type)
         : column;
@@ -95,11 +106,14 @@ function projectResultAst(
     ...(result.orderBy.length === 0
       ? {}
       : {
-          sortClause: result.orderBy.map((key) =>
-            sortAst(pgQualifiedColumnRef('result', key.name), key)
-          ),
+          sortClause: result.orderBy.map((key) => sortAst(orderValue(result, key.name), key)),
         }),
   });
+}
+
+function orderValue(result: ResultInput, name: string): PostgresAstNode {
+  if ('range' in result) return result.columns[Number(name.slice(1))]!;
+  return pgQualifiedColumnRef('result', name);
 }
 
 function literalRead(input: Rel | undefined): ReadRel | undefined {
