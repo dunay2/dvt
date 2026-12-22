@@ -35,9 +35,10 @@ export function windowOf(document: SubstraitDocument) {
   for (const entry of index.relations.values()) {
     const project = entry.relation.relType;
     if (project.case !== 'project') continue;
-    const fn = project.value.expressions[0]?.rexType;
-    if (fn?.case === 'windowFunction')
-      return { window: fn.value, relationId: entry.binding.relationId, entry };
+    for (const { rexType } of project.value.expressions) {
+      if (rexType.case === 'windowFunction')
+        return { window: rexType.value, relationId: entry.binding.relationId, entry };
+    }
   }
   throw new Error('Expected a window operation');
 }

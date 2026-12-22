@@ -8,6 +8,7 @@ import {
   SortFieldSchema,
   SortField_SortDirection,
   type Expression,
+  type Expression_WindowFunction,
 } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
 import type { Plan } from '@buf/substrait_substrait.bufbuild_es/substrait/plan_pb.js';
 import {
@@ -119,7 +120,10 @@ export function inspectDvtSubstraitCalculatedExpression(
 ): CalculatedBinding | null {
   if (expression.rexType.case === 'literal') return inspectLiteral(expression);
   if (expression.rexType.case !== 'windowFunction') return null;
-  const window = expression.rexType.value;
+  return inspectRowNumber(plan, expression.rexType.value);
+}
+
+function inspectRowNumber(plan: Plan, window: Expression_WindowFunction): CalculatedBinding | null {
   if (window.partitions.length !== 0) return null;
   const order = readWindowOrder(window);
   if (order?.direction !== SortField_SortDirection.ASC_NULLS_LAST) return null;

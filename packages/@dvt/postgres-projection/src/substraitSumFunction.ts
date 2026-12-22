@@ -55,12 +55,17 @@ export function resolveArithmeticSum(type: Type): SumBinding | undefined {
 /** Resolve eligibility and construction together. The adapter supplies the plan-local anchor. */
 export function resolvePostgresSum(type: Type): SumBinding | undefined {
   const { kind } = type;
-  if (kind.case !== 'i64' && kind.case !== 'decimal') return resolveArithmeticSum(type);
-  if (kind.value.typeVariationReference !== 0) return;
-  const widen = kind.case === 'i64';
-  const scale = widen ? 0 : decimalSumScale(type);
+  if (kind.case === 'i64') {
+    return kind.value.typeVariationReference === 0 ? decimalBinding(0, true) : undefined;
+  }
+  if (kind.case !== 'decimal') return resolveArithmeticSum(type);
+  const scale = decimalSumScale(type);
+  return scale === undefined ? undefined : decimalBinding(scale, false);
+}
+
+function decimalBinding(scale: number, widen: boolean): SumBinding | undefined {
   const invocation = decimalSumInvocation();
-  if (scale === undefined || !invocation) return;
+  if (!invocation) return;
   return {
     identity: decimalSumProfile.identity,
     create: (reference, operand) =>

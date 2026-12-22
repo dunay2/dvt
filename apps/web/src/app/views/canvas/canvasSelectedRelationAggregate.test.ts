@@ -14,53 +14,55 @@ import {
   projectSubstraitToPostgresSql,
 } from '@dvt/postgres-projection';
 
+function compileGroupingSet(projected: boolean): ReturnType<typeof compileModelSqlSource> {
+  const field = pgColumnRef('region');
+  const count = { FuncCall: { funcname: [pgString('count')], agg_star: true } };
+  const ast = {
+    SelectStmt: {
+      targetList: [field, count, ...(projected ? [{ GroupingFunc: { args: [field] } }] : [])].map(
+        (val) => ({
+          ResTarget: { val },
+        })
+      ),
+      fromClause: [pgRangeVar({ table: 'sales' })],
+      groupClause: [
+        {
+          GroupingSet: {
+            kind: 'GROUPING_SET_SETS',
+            content: [field, { GroupingSet: { kind: 'GROUPING_SET_EMPTY' } }],
+          },
+        },
+      ],
+    },
+  };
+  return compileModelSqlSource(ast, {
+    inputs: [
+      {
+        nodeId: 'sales',
+        sqlName: 'sales',
+        columns: [{ id: 'region', name: 'region', type: sourceFieldType('string', true) }],
+        source: {
+          names: ['public', 'sales'],
+          sourceRef: {
+            schemaVersion: 'connected-source-ref.v1',
+            sourceObjectId: 'public.sales',
+            connectionRef: {
+              schemaVersion: 'connection-ref.v1',
+              provider: 'postgres',
+              connectionId: 'warehouse',
+            },
+          },
+        },
+      },
+    ],
+  });
+}
+
 describe('selected Aggregate authoring', () => {
   it.each([true, false])(
     'refuses a single-group edit that would discard the grouping index (projected %s)',
     async (projected) => {
-      const field = pgColumnRef('region');
-      const count = { FuncCall: { funcname: [pgString('count')], agg_star: true } };
-      const ast = {
-        SelectStmt: {
-          targetList: [
-            field,
-            count,
-            ...(projected ? [{ GroupingFunc: { args: [field] } }] : []),
-          ].map((val) => ({
-            ResTarget: { val },
-          })),
-          fromClause: [pgRangeVar({ table: 'sales' })],
-          groupClause: [
-            {
-              GroupingSet: {
-                kind: 'GROUPING_SET_SETS',
-                content: [field, { GroupingSet: { kind: 'GROUPING_SET_EMPTY' } }],
-              },
-            },
-          ],
-        },
-      };
-      const { document } = compileModelSqlSource(ast, {
-        inputs: [
-          {
-            nodeId: 'sales',
-            sqlName: 'sales',
-            columns: [{ id: 'region', name: 'region', type: sourceFieldType('string', true) }],
-            source: {
-              names: ['public', 'sales'],
-              sourceRef: {
-                schemaVersion: 'connected-source-ref.v1',
-                sourceObjectId: 'public.sales',
-                connectionRef: {
-                  schemaVersion: 'connection-ref.v1',
-                  provider: 'postgres',
-                  connectionId: 'warehouse',
-                },
-              },
-            },
-          },
-        ],
-      });
+      const { document } = compileGroupingSet(projected);
       const { index, schemas } = deriveSubstraitSchemas(document);
       const aggregate = [...index.relations.values()].find(
         (entry) => entry.relation.relType.case === 'aggregate'

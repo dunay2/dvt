@@ -8,8 +8,8 @@ import { aggregateGrouping, type RelationAnalysisResult } from '@dvt/substrait-a
 import { dvtSubstraitExpression } from './canvasDvtSubstraitExpression';
 import { countFunction, sumFunction } from './canvasMeasureFunctions';
 
-function sumInput(aggregate: AggregateRel): Expression | undefined {
-  const operand = aggregate.measures[0]?.measure?.arguments[0]?.argType;
+function sumInput(measure: AggregateRel['measures'][number]): Expression | undefined {
+  const operand = measure.measure?.arguments[0]?.argType;
   if (operand?.case !== 'value') return;
   const term = operand.value.rexType;
   return term.case === 'cast' ? term.value.input : operand.value;
@@ -22,7 +22,7 @@ function readMeasure(
 ) {
   if (aggregate.measures.length !== 1) return;
   if (countFunction.matches(plan, aggregate)) return { kind: 'count' as const };
-  const ordinal = dvtSubstraitExpression.fieldOrdinal(sumInput(aggregate));
+  const ordinal = dvtSubstraitExpression.fieldOrdinal(sumInput(aggregate.measures[0]!));
   if (ordinal == null) return;
   const type = fields[ordinal]?.type;
   if (type && sumFunction.matches(plan, aggregate, type, ordinal))
