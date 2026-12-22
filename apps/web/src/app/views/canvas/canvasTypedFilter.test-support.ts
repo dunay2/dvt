@@ -1,4 +1,5 @@
 /** Build typed input and persisted imported predicates using the real semantic codec. */
+import { assert } from 'vitest';
 import { create } from '@bufbuild/protobuf';
 import {
   ExpressionSchema,
@@ -56,11 +57,11 @@ export async function prepare(dataType: string) {
 
 export function read(session: CanvasRelationAnalysisSession) {
   const { relation, plan } = session.locate(session.rootId, session.revision);
-  if (relation.relType.case !== 'filter') throw new Error('Expected FilterRel');
+  assert(relation.relType.case === 'filter', 'Expected FilterRel');
   const condition = relation.relType.value.condition!;
-  if (condition.rexType.case !== 'scalarFunction') throw new Error('Expected comparison');
+  assert(condition.rexType.case === 'scalarFunction', 'Expected comparison');
   const rhs = condition.rexType.value.arguments[1]!.argType;
-  if (rhs.case !== 'value') throw new Error('Expected literal argument');
+  assert(rhs.case === 'value', 'Expected literal argument');
   return { plan, condition, rhs };
 }
 

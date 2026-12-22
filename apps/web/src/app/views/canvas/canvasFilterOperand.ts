@@ -37,9 +37,12 @@ function readDecimal(decimal: Parameters<typeof decimalLiteralText>[0]) {
 }
 type Threshold = Readonly<{ dataType: string; value: string; precision?: number; scale?: number }>;
 export function filterValue(expression: Expression | undefined): Threshold | undefined {
-  if (!expression) return;
-  if (expression.rexType.case === 'cast') return readCast(expression.rexType.value);
-  const literal = supportedLiteral(expression);
+  const rex = expression?.rexType;
+  if (rex?.case === 'cast') return readCast(rex.value);
+  return readLiteral(supportedLiteral(expression));
+}
+
+function readLiteral(literal: ReturnType<typeof supportedLiteral>): Threshold | undefined {
   switch (literal?.case) {
     case 'string':
     case 'i32':
