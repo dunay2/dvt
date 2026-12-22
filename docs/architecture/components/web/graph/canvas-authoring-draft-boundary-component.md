@@ -34,8 +34,13 @@ a read-only edge.
 For an internal connection in the canonical tree, configure Filter, Sort,
 Fetch or a passthrough Transform through the selected-relation transaction
 against the full draft. Check that the original consumer and opposite ports
-survive. For a staged connection, validate against its producer and retain
-the existing consumer configuration for rebinding. Transform exposes its
+survive. When configured operations consume the canonical root, edit their
+complete document and project the validated result back to both the root and
+its configured consumers atomically. Reject an inconsistent chain. For example,
+after adding Aggregate and Window to a saved Join, inserting a Filter on its
+left input must retain the Filter through Apply and reopen. A staged connection
+must validate against its producer and retain the existing consumer
+configuration for rebinding. Transform exposes its
 input columns through the existing projection editor. No input data query,
 graph write or implicit fitting belongs to this gesture.
 

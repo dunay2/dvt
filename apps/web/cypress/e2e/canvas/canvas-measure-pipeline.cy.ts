@@ -112,6 +112,17 @@ function insertAtOutput(kind: 'aggregate' | 'window'): void {
   cy.get(dialog).find(form).should('be.visible');
 }
 
+function insertAfterMeasures(): void {
+  cy.get('[data-slot="canvas-relational-edge-action"][data-port="0"]').focus();
+  cy.press(Cypress.Keyboard.Keys.TAB);
+  cy.focused().should('have.attr', 'data-slot', 'canvas-insert-point');
+  cy.press(Cypress.Keyboard.Keys.ENTER);
+  const filter = '[data-slot="canvas-insert-confirm"] ' + form;
+  cy.get(filter).find('input').type('active');
+  cy.get(filter).find('button[type="submit"]').click();
+  cy.get('[data-operator="filter"]').should('have.length', 1);
+}
+
 function configureConnectedOutput(): void {
   cy.get('[data-slot="canvas-relational-tree-node"][data-operator="join"]').click();
   cy.get('[data-slot="canvas-relational-edit"]').click();
@@ -135,6 +146,7 @@ function configureConnectedOutput(): void {
   cy.get(insertion).find('input').clear().type('ranked_customer');
   cy.get(insertion).find('button[type="submit"]').click();
   cy.get('[data-presentation="window"]').should('have.length', 1);
+  insertAfterMeasures();
   cy.then(() => expect(semanticWrites('join-transform')).to.have.length(0));
 }
 
@@ -172,7 +184,15 @@ describe('measure-pipeline', () => {
         expect(root.relation.relType.value.expressions[0]!.rexType.case).to.equal('windowFunction');
         expect(root.fields.at(-1)?.displayName).to.equal('ranked_customer');
         expect(schemas.get(index.rootId)?.at(-1)?.type.kind.case).to.equal('i64');
-        expect(index.relations.get(root.inputs[0]!)?.relation.relType.case).to.equal('aggregate');
+        const group = index.relations.get(root.inputs[0]!)!;
+        expect(group.relation.relType.case).to.equal('aggregate');
+        if (scenario === 'connected') {
+          const join = index.relations.get(group.inputs[0]!)!;
+          expect(join.relation.relType.case).to.equal('join');
+          expect(
+            join.inputs.map((id) => index.relations.get(id)!.relation.relType.case)
+          ).to.deep.equal(['filter', 'read']);
+        }
       });
       assertModelDraftIsDurable();
       let savedWriteCount = 0;
@@ -201,6 +221,7 @@ describe('measure-pipeline', () => {
       revisitWorkbenchCanvas(() => visitWorkbenchCanvas('es'));
       openWorkbenchModel(union ? 'union-transform' : 'join-transform');
       cy.then(() => inspectSavedWindow(savedRootId, 'es'));
+      if (scenario === 'connected') cy.get('[data-operator="filter"]').should('have.length', 1);
       cy.then(() =>
         expect(getE2eApiCalls('/workspace/graph/draft', 'PUT')).to.have.length(savedWriteCount)
       );

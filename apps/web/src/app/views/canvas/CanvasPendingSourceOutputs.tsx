@@ -20,9 +20,9 @@ import { PendingSourceOccurrenceProperties } from './relational-source-occurrenc
 import { sourceOccurrenceAliases } from './relational-source-occurrence/sourceOccurrenceAlias';
 import {
   decodeCanvasStagedOperation,
-  resolveCanvasStagedEditingDocument,
   resolveCanvasStagedProducerDocument,
 } from './canvasStagedOperationDocument';
+import { resolveCanvasStagedEditingDocument } from './canvasConfiguredConsumers';
 import { encodeDvtSubstraitSemanticDocument } from './canvasDvtSubstraitSemanticDocument';
 import { rootFields } from './canvasDerivedOutputExpression';
 
@@ -115,6 +115,12 @@ export function CanvasPendingSourceInspector({
   );
 }
 
+function canSelectOutputs(occurrence: PendingSourceOccurrence, document: SubstraitDocument | null) {
+  if (occurrence.initialOutputFieldIds != null || !document) return false;
+  const indexed = indexSubstraitRelations(document);
+  return indexed.ok && indexed.index.relations.has(occurrence.read.binding.relationId);
+}
+
 export function CanvasPendingSourceOutputs(
   args: Readonly<{
     occurrence: PendingSourceOccurrence;
@@ -129,12 +135,7 @@ export function CanvasPendingSourceOutputs(
 ): JSX.Element {
   const { occurrence, input, editing, document } = args;
   const relationId = occurrence.read.binding.relationId;
-  const indexed = document == null ? null : indexSubstraitRelations(document);
-  if (
-    occurrence.initialOutputFieldIds == null &&
-    indexed?.ok &&
-    indexed.index.relations.has(relationId)
-  )
+  if (canSelectOutputs(occurrence, document))
     return (
       <CanvasStagedAnalysisProvider
         binding={args.binding}
@@ -149,6 +150,17 @@ export function CanvasPendingSourceOutputs(
         />
       </CanvasStagedAnalysisProvider>
     );
+  return (
+    <CanvasSourceOccurrenceOutputs
+      editing={editing}
+      disabled={input == null || occurrence.initialOutputFieldIds == null}
+      fields={pendingFields(occurrence, input)}
+      onChange={args.onChange}
+    />
+  );
+}
+
+function pendingFields(occurrence: PendingSourceOccurrence, input?: CanvasDvtCompositionInput) {
   const available = new Set(
     input == null ? [] : pendingSourceOccurrencePublishedFieldIds(occurrence, input)
   );
@@ -162,22 +174,15 @@ export function CanvasPendingSourceOutputs(
   const dataTypes = new Map(
     input?.fields.map((field) => [input.sourceRef == null ? field.id : field.name, field.dataType])
   );
-  return (
-    <CanvasSourceOccurrenceOutputs
-      editing={editing}
-      disabled={input == null || occurrence.initialOutputFieldIds == null}
-      fields={rootFields(occurrence.read.fields)
-        .filter((field) => available.has(field.fieldId))
-        .map((field) => ({
-          id: field.fieldId,
-          name: field.displayName ?? field.fieldId,
-          dataType: dataTypes.get(
-            input?.sourceRef == null ? producerIds.get(field.fieldId) : field.displayName
-          ),
-          included: selected.has(field.fieldId),
-          available: occurrence.initialOutputFieldIds != null,
-        }))}
-      onChange={args.onChange}
-    />
-  );
+  return rootFields(occurrence.read.fields)
+    .filter((field) => available.has(field.fieldId))
+    .map((field) => ({
+      id: field.fieldId,
+      name: field.displayName ?? field.fieldId,
+      dataType: dataTypes.get(
+        input?.sourceRef == null ? producerIds.get(field.fieldId) : field.displayName
+      ),
+      included: selected.has(field.fieldId),
+      available: occurrence.initialOutputFieldIds != null,
+    }));
 }

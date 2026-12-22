@@ -63,7 +63,7 @@ export function useCanvasConnectionInsertion(scope: Scope) {
   const snapshot = state.graphSnapshot;
   const restore = () => {
     if (!state.active) state.reset();
-    else state.replaceTopology(snapshot, state.selectedStagedOperationId, state.operation);
+    else state.replaceTopology(snapshot, state.selectedStagedOperationId);
     setPrevious(null);
   };
   function insert(request: Insertion, select: (id: string) => void) {
@@ -71,11 +71,7 @@ export function useCanvasConnectionInsertion(scope: Scope) {
     const change = prepareInsertion(scope, request);
     if (change == null || !start()) return false;
     setPrevious({ after: change.after, restore });
-    state.replaceTopology(
-      change.after,
-      change.id,
-      change.after.joinDraft == null ? null : state.operation
-    );
+    state.replaceTopology(change.after, change.id);
     if (change.relationId) select(change.relationId);
     return true;
   }

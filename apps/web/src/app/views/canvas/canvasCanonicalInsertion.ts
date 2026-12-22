@@ -1,9 +1,14 @@
 /** Keep a canonical insertion on the revisioned selected-relation transaction. */
 import { indexSubstraitRelations, type SubstraitDocument } from '@dvt/substrait-analysis';
-import { acceptsCanvasInsertion, type CanvasConnection } from './canvasEdgeInsertion';
+import { availableOperation, type CanvasConnection } from './canvasEdgeInsertion';
 import { changesOutputShape, matchesInsertionKind } from './canvasOutputConfiguration';
 import type { GraphSnapshot } from './canvasRelationalTreeDraftGraph';
 import type { CanvasStagedOperation } from './canvasStagedOperation';
+import {
+  projectCanonicalRoot,
+  projectConfiguredOperation,
+  resolveCanonicalEditingDocument,
+} from './canvasConfiguredConsumers';
 
 export function canonicalConsumer(graph: GraphSnapshot, edge: CanvasConnection): string | null {
   const id = edge.consumer;
@@ -52,14 +57,18 @@ export function acceptCanonicalInsertion(
 ) {
   const { id, operation: kind } = operation;
   if (!graph.joinDraft || changesOutputShape(kind)) return null;
-  if (!acceptsCanvasInsertion(operation)) return null;
-  if (graph.outputRelationId === id) return null;
-  if (graph.stagedOperations.some((op) => op.inputs.includes(id))) return null;
-  const input = insertedInput(graph.joinDraft, document, edge);
+  if (!availableOperation(graph, operation)) return null;
+  const before = resolveCanonicalEditingDocument(graph.joinDraft, graph.stagedOperations);
+  if (!before) return null;
+  const input = insertedInput(before, document, edge);
   if (!input || !matchesInsertionKind(input, kind, edge.producer)) return null;
-  const stagedOperations = graph.stagedOperations.filter((op) => op.id !== id);
+  const joinDraft = projectCanonicalRoot(graph.joinDraft, before, document);
+  if (!joinDraft) return null;
+  const stagedOperations = graph.stagedOperations
+    .filter((op) => op.id !== id)
+    .map((op) => projectConfiguredOperation(document, op));
   return {
-    after: { ...graph, joinDraft: document, stagedOperations },
+    after: { ...graph, joinDraft, stagedOperations },
     id: null,
     relationId: input.binding.relationId,
   };

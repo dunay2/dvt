@@ -1,5 +1,6 @@
 /** Bind the output form to a producer snapshot, never to the mutable workbench session. */
 import { canonicalConsumer } from './canvasCanonicalInsertion';
+import { resolveCanonicalEditingDocument } from './canvasConfiguredConsumers';
 import type { CanvasConnection } from './canvasEdgeInsertion';
 import { CanvasEdgeTransformAction } from './CanvasEdgeTransformAction';
 import { useMemo } from 'react';
@@ -28,7 +29,7 @@ function useProducerDocument(model: Model, edge: CanvasConnection) {
   return useMemo(
     () =>
       internal
-        ? canonical
+        ? resolveCanonicalEditingDocument(canonical, stagedOperations)
         : resolveCanvasStagedProducerDocument({
             relationId: producer,
             canonical,

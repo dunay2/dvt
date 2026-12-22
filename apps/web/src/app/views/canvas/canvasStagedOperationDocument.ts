@@ -24,27 +24,6 @@ export function decodeCanvasStagedOperation(
   }
 }
 
-/** Edit an ancestor in its complete configured tree so the canonical command rebinds consumers. */
-export function resolveCanvasStagedEditingDocument(
-  operation: CanvasStagedOperation,
-  operations: readonly CanvasStagedOperation[]
-): SubstraitDocument | null {
-  let document = decodeCanvasStagedOperation(operation);
-  let id = operation.id;
-  const visited = new Set<string>();
-  while (!visited.has(id)) {
-    visited.add(id);
-    const consumer = operations.find((candidate) => candidate.inputs.includes(id));
-    const next = decodeCanvasStagedOperation(consumer);
-    if (consumer == null || next == null) break;
-    const indexed = indexSubstraitRelations(next);
-    if (!indexed.ok || !indexed.index.relations.has(operation.id)) break;
-    document = next;
-    id = consumer.id;
-  }
-  return document;
-}
-
 export { projectCanvasStagedDocument };
 
 export function resolveCanvasStagedProducerDocument(args: {
