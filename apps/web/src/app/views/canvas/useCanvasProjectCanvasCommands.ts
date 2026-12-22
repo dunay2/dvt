@@ -11,7 +11,8 @@ import type {
 } from './canvasDraftLifecycle.types';
 import { executeCreateCanvasDocumentCommand } from './canvasCreateCanvasDocumentCommand';
 import { useProjectDeletionCopy } from './explorer/projectDeletionCopy';
-import { describeFlowRemoval, type FlowRemoval } from './canvasProjectFlowRemoval';
+import { describeProjectRemoval, type ProjectRemoval } from './canvasProjectRemoval';
+import type { CanvasDraftSession } from './canvasDraftSession.types';
 import {
   executeDeleteCanvasDocumentCommand,
   executeSelectCanvasDocumentCommand,
@@ -113,35 +114,38 @@ function matchesDeletionOwner(
   );
 }
 
-function useRemoveFlow(
+function useProjectRemoval(
   commandDto: CanvasProjectCanvasLifecycleCommandDto,
   workspaceScope: WorkspaceScope,
+  session: CanvasDraftSession,
   report: ReturnType<typeof useReportCanvasOperation>
-): FlowRemoval | undefined {
+): ProjectRemoval | undefined {
   const principal = useAuthorizationStore((state) => state.principalId);
-  const session = useSessionContext();
-  const copy = useProjectDeletionCopy().flow;
+  const context = useSessionContext();
+  const copy = useProjectDeletionCopy();
   const data = commandDto.graphDraftQuery.data;
   const record = data?.accessMode === 'writable' ? data.record : null;
-  const details = useMemo(() => (record ? describeFlowRemoval(record) : null), [record]);
+  const view = useMemo(() => describeProjectRemoval(record), [record]);
   return useMemo(() => {
-    if (!details || !principal) return undefined;
-    const stillCurrent = () => matchesDeletionOwner(workspaceScope, session, principal);
+    if (!view || !principal) return undefined;
+    const stillCurrent = () => matchesDeletionOwner(workspaceScope, context, principal);
     return {
+      ...view,
       ownerId: principal,
-      details,
       execute: async (confirmation) => {
         if (!stillCurrent()) return false;
-        return report({ action: 'delete', title: details.title }, copy, () =>
-          executeDeleteCanvasDocumentCommand({ ...commandDto, confirmation, stillCurrent })
+        const messages = 'flowId' in confirmation ? copy.definition : copy.flow;
+        return report({ action: 'delete', title: confirmation.title }, messages, () =>
+          executeDeleteCanvasDocumentCommand({ ...commandDto, confirmation, session, stillCurrent })
         );
       },
     };
-  }, [commandDto, details, workspaceScope, principal, session, copy, report]);
+  }, [commandDto, workspaceScope, session, copy, context, principal, report, view]);
 }
 
 export function useCanvasProjectCanvasCommands({
   workspaceScope,
+  draftSession,
   restoreLayout,
   currentDraftPayload,
   draftRepository,
@@ -152,9 +156,12 @@ export function useCanvasProjectCanvasCommands({
   setDraftSaveStatus,
   lastSavedSignatureRef,
   invalidateInFlightSaveAttempt,
-}: CanvasProjectCanvasLifecycleCommandDto & { workspaceScope: WorkspaceScope }): Pick<
+}: CanvasProjectCanvasLifecycleCommandDto & {
+  workspaceScope: WorkspaceScope;
+  draftSession: CanvasDraftSession;
+}): Pick<
   CanvasDraftLifecycle,
-  'handleCreateCanvasDocument' | 'handleSelectCanvasDocument' | 'flowRemoval'
+  'handleCreateCanvasDocument' | 'handleSelectCanvasDocument' | 'projectRemoval'
 > {
   const commandDto = useMemo(
     () => ({
@@ -191,6 +198,6 @@ export function useCanvasProjectCanvasCommands({
   const report = useReportCanvasOperation();
   const handleCreateCanvasDocument = useCreateCanvasDocument(commandDto, report);
   const handleSelectCanvasDocument = useSelectCanvasDocument(commandDto, report);
-  const flowRemoval = useRemoveFlow(commandDto, workspaceScope, report);
-  return { handleCreateCanvasDocument, handleSelectCanvasDocument, flowRemoval };
+  const projectRemoval = useProjectRemoval(commandDto, workspaceScope, draftSession, report);
+  return { handleCreateCanvasDocument, handleSelectCanvasDocument, projectRemoval };
 }

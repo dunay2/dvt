@@ -22,6 +22,20 @@ const es = {
     success: 'Flow eliminado del proyecto.',
     error: 'No se ha podido confirmar la eliminación del Flow.',
   },
+  definition: {
+    model: (name: string) => 'Eliminar el modelo «' + name + '»',
+    source: (name: string) => 'Eliminar la fuente «' + name + '»',
+    description: (flow: string) =>
+      'Se eliminará este objeto del proyecto en el Flow «' + flow + '».',
+    connections: (count: number) =>
+      count === 1
+        ? 'Se quitará 1 conexión de entrada.'
+        : 'Se quitarán ' + count + ' conexiones de entrada.',
+    dependency: (name: string) => 'En uso por «' + name + '».',
+    unreadable: 'No se han podido comprobar las dependencias del proyecto.',
+    success: 'Objeto eliminado del proyecto.',
+    error: 'No se ha podido confirmar la eliminación del objeto.',
+  },
   preserved: 'Se conservan las tablas de la base de datos y el historial de Git.',
 };
 const en: typeof es = {
@@ -44,6 +58,19 @@ const en: typeof es = {
     warehouse: 'Generated source declarations that are no longer used will be removed.',
     success: 'Flow removed from the project.',
     error: 'Could not confirm Flow deletion.',
+  },
+  definition: {
+    model: (name) => 'Delete model “' + name + '”',
+    source: (name) => 'Delete source “' + name + '”',
+    description: (flow) => 'This object will be deleted from the project in Flow “' + flow + '”.',
+    connections: (count) =>
+      count === 1
+        ? '1 incoming connection will be removed.'
+        : count + ' incoming connections will be removed.',
+    dependency: (name) => 'Used by “' + name + '”.',
+    unreadable: 'Project dependencies could not be verified.',
+    success: 'Object deleted from the project.',
+    error: 'Could not confirm project object deletion.',
   },
   preserved: 'Database tables and Git history are preserved.',
 };

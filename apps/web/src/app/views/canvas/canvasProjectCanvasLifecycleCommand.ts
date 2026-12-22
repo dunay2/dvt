@@ -8,7 +8,7 @@ import {
   applyCanvasDocumentSaveConflict,
   applyCanvasDocumentSaveSuccess,
 } from './canvasCreateCanvasDocumentSaveResult';
-import { removeConfirmedFlow, type FlowRemovalDetails } from './canvasProjectFlowRemoval';
+import { projectRemovalDraft, type RemovalRequest } from './canvasProjectRemoval';
 import { buildDraftWithSelectedProjectCanvas } from './canvasProjectCanvasLifecycle';
 
 type SaveGraphDraftInput = Parameters<
@@ -104,16 +104,15 @@ export async function executeSelectCanvasDocumentCommand(
 }
 
 function confirmedRemoval(
-  args: CanvasProjectCanvasLifecycleCommandDto,
-  confirmation: FlowRemovalDetails
+  args: CanvasProjectCanvasLifecycleCommandDto & RemovalRequest
 ): SaveGraphDraftInput | null {
+  const { confirmation } = args;
   const data = args.graphDraftQuery.data;
   if (data?.accessMode !== 'writable' || !data.record) return null;
   if (resolveExpectedRevision(args) !== confirmation.revision) return null;
-  if (args.currentDraftPayload.activeCanvasId !== confirmation.id) return null;
   const signature = serializeCanvasDraftAuthoringSignature(args.currentDraftPayload);
   if (signature !== args.lastSavedSignatureRef.current) return null;
-  const draft = removeConfirmedFlow(data.record, confirmation);
+  const draft = projectRemovalDraft(data.record, args.currentDraftPayload, args);
   if (!draft) return null;
   return {
     draft,
@@ -123,15 +122,15 @@ function confirmedRemoval(
 }
 
 export async function executeDeleteCanvasDocumentCommand(
-  args: CanvasProjectCanvasLifecycleCommandDto & {
-    confirmation: FlowRemovalDetails;
-    stillCurrent: () => boolean;
-  }
+  args: CanvasProjectCanvasLifecycleCommandDto &
+    RemovalRequest & {
+      stillCurrent: () => boolean;
+    }
 ): Promise<boolean> {
   if (!args.stillCurrent()) return false;
   const saved = await executeProjectCanvasDraftSave(
     args,
-    confirmedRemoval(args, args.confirmation),
+    confirmedRemoval(args),
     args.stillCurrent
   );
   if (saved && args.confirmation.warehouseSources) {

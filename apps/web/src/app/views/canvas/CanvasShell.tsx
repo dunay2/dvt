@@ -254,7 +254,9 @@ export default function CanvasShell({
       <ProjectFlowRemoval
         scopeKey={modelBrowser.scopeKey}
         removal={
-          activeLayout.centerSurfaceVisible || code.active ? undefined : canvasCommands.flowRemoval
+          activeLayout.centerSurfaceVisible || code.active
+            ? undefined
+            : canvasCommands.projectRemoval
         }
       >
         <CanvasModelBrowserProvider

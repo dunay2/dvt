@@ -99,7 +99,8 @@ describe('project Flow removal policy', () => {
     { ...fixture(), activeCanvasId: 'A' },
   ])('does not offer an unsafe removal', (draft) => {
     const record = buildRecord({ draft });
-    expect(removeConfirmedFlow(record, command().request.confirmation)).toBeNull();
+    const current = describeFlowRemoval(buildRecord({ draft: fixture() }))!;
+    expect(removeConfirmedFlow(record, current)).toBeNull();
   });
 
   it('rejects a remaining instance that loses its producer, including an unplaced one', () => {

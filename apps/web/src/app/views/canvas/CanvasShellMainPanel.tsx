@@ -177,7 +177,6 @@ function CanvasShellViewport({
       sourceCatalogueCanvasId={panels.activeCanvasId ?? undefined}
       onInspectNode={graphCommands.onInspectNode}
       previewReadiness={panels.userPermissions.canPlan ? previewReadiness : undefined}
-      onRemoveEmptyModel={graphCommands.onRemoveEmptyModel}
       inspectorTarget={panels.inspectorTarget}
       frameTarget={resolveFlowFrameTarget(layout, panels, externalNodeSurfaceActive)}
       catalogueScopeKey={catalogueScopeKey}

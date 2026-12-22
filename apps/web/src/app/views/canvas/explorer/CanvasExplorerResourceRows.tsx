@@ -7,7 +7,7 @@ import type { CanvasExplorerCopy } from './CanvasExplorer.types';
 import type { CanvasExplorerItem } from './canvasExplorerItems';
 import styles from './CanvasExplorer.module.css';
 import { ModelVersionButton } from '../modelVersions/ModelVersions';
-import { CanvasExplorerRemoveEmptyModelAction } from './CanvasExplorerRemoveEmptyModelAction';
+import { ProjectDefinitionAction } from './ProjectDefinitionAction';
 
 type RowControls = Readonly<{
   copy: CanvasExplorerCopy;
@@ -15,7 +15,6 @@ type RowControls = Readonly<{
   onSelect: (id: string) => void;
   onToggleDetails: (id: string) => void;
   onDragStart?: (id: string, event: DragEvent<HTMLButtonElement>) => void;
-  onRemoveEmptyModel?: (id: string) => void;
 }>;
 
 function rowFacets(item: CanvasExplorerItem, copy: CanvasExplorerCopy, id: string) {
@@ -107,12 +106,11 @@ function CanvasExplorerResourceRow({
   item,
   expanded,
   onToggleDetails,
-  onRemoveEmptyModel,
   ...button
 }: RowControls & Readonly<{ item: CanvasExplorerItem; expanded: boolean }>): JSX.Element {
   const detailsId = useId();
   const details = item.details ?? [];
-  const { copy, disabled } = button;
+  const { copy } = button;
   return (
     <li data-slot="canvas-explorer-model-row" data-model-id={item.id} data-workbench-navigation="">
       <div className={styles.itemRow} data-selected={item.selected === true}>
@@ -120,12 +118,7 @@ function CanvasExplorerResourceRow({
         {item.resourceKind === 'model' && !item.definitionIdentity && (
           <ModelVersionButton id={item.id} label={item.label} />
         )}
-        <CanvasExplorerRemoveEmptyModelAction
-          item={item}
-          copy={copy}
-          disabled={disabled}
-          onRemove={onRemoveEmptyModel}
-        />
+        <ProjectDefinitionAction id={item.id} />
         {details.length === 0 ? null : (
           <button
             type="button"

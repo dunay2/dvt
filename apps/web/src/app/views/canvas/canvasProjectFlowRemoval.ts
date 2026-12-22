@@ -16,12 +16,6 @@ export type FlowRemovalDetails = Readonly<{
   blocked: 'last' | 'dependency' | null;
 }>;
 
-export type FlowRemoval = Readonly<{
-  ownerId: string;
-  details: FlowRemovalDetails;
-  execute: (confirmation: FlowRemovalDetails) => Promise<boolean>;
-}>;
-
 function neighbours(draft: WorkspaceGraphAuthoringDraft) {
   const { activeCanvasId, canvases = [] } = draft;
   if (!activeCanvasId || activeCanvasId !== draft.canvas.id) return null;

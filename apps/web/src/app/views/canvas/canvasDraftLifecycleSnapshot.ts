@@ -150,6 +150,29 @@ function projectDraftCanonicalNodes(
   ];
 }
 
+function endpointKey({ sourceId, targetId }: CanvasDraftEdge): string {
+  return JSON.stringify([sourceId, targetId]);
+}
+
+function projectsWorkingSetEdges(
+  draft: WorkspaceGraphAuthoringDraft,
+  session: CanvasDraftSession,
+  visible: ReadonlySet<string>
+): boolean {
+  const required = new Set(session.workingSet.visibleEdges.map(endpointKey));
+  const retained = new Set(
+    [...(session.baseline.record?.draft.edges ?? []), ...(session.localDefinitionEdges ?? [])].map(
+      endpointKey
+    )
+  );
+  for (const edge of draft.edges) {
+    const key = endpointKey(edge);
+    const placed = visible.has(edge.sourceId) && visible.has(edge.targetId);
+    if (placed ? !required.delete(key) : !retained.delete(key)) return false;
+  }
+  return required.size === 0;
+}
+
 export function isCurrentDraftProjectable(
   currentDraftPayload: WorkspaceGraphAuthoringDraft,
   draftSession: CanvasDraftSession
@@ -172,7 +195,7 @@ export function isCurrentDraftProjectable(
         referencedDefinitionIds.has(node.id) ||
         (isRegisteredModelDefinition(node) && registeredModelDefinitions.has(node.id))
     ) &&
-    currentDraftPayload.edges.length === draftSession.workingSet.visibleEdges.length
+    projectsWorkingSetEdges(currentDraftPayload, draftSession, visibleNodeIds)
   );
 }
 

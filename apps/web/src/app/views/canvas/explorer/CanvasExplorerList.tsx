@@ -17,7 +17,6 @@ export function CanvasExplorerList({
   onSelect,
   disabled,
   onDragStart,
-  onRemoveEmptyModel,
   onImport,
   connections,
   status,
@@ -31,7 +30,6 @@ export function CanvasExplorerList({
   onSelect: (id: string) => unknown;
   disabled?: boolean;
   onDragStart?: (id: string, event: DragEvent<HTMLButtonElement>) => void;
-  onRemoveEmptyModel?: (id: string) => void;
   onImport?: () => void;
   connections?: ReactNode;
   status?: ReactNode;
@@ -95,7 +93,6 @@ export function CanvasExplorerList({
       }}
       disabled={disabled}
       onDragStart={onDragStart}
-      onRemoveEmptyModel={onRemoveEmptyModel}
       status={
         inspectionFailed ? (
           <>
