@@ -10,6 +10,10 @@ const en = {
   arrangeCards: 'Arrange cards',
   connections: {
     insert: 'Insert operation',
+    outputOnly:
+      'Aggregate and Window change the result columns. Insert them on the connection to Output.',
+    missingFields:
+      'The producer has no usable fields. Check its configuration and connection before inserting this operation.',
     confirm: 'Insert',
     undo: 'Undo insertion',
     cancel: 'Cancel',
@@ -266,6 +270,10 @@ const es: typeof en = {
   arrangeCards: 'Reorganizar tarjetas',
   connections: {
     insert: 'Insertar operación',
+    outputOnly:
+      'Agrupar y Ventana cambian las columnas del resultado. Insértalas en la conexión a Salida.',
+    missingFields:
+      'La entrada no tiene campos disponibles. Revisa su configuración y conexión antes de insertar esta operación.',
     confirm: 'Insertar',
     undo: 'Deshacer inserción',
     cancel: 'Cancelar',

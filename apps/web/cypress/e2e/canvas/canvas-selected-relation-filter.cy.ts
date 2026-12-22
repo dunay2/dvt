@@ -11,6 +11,7 @@ import { decodeDvtSubstraitSemanticDocument } from '../../../src/app/views/canva
 import { canvasFilterComparison } from '../../../src/app/views/canvas/canvasFilterComparison';
 import { getE2eApiCalls } from '../../support/e2eApiStub';
 import { assertModelDraftIsDurable } from '../../support/modelPersistence';
+import { browserPoint, moveBrowserPointer } from '../../support/relationalWorkbench/browserPointer';
 import { exteriorOutputColumns } from '../../support/relationalWorkbench/columns';
 import {
   openWorkbenchModel,
@@ -26,6 +27,63 @@ import {
 import { stubWorkbenchScenario } from '../../support/relationalWorkbench/scenario';
 
 describe('Filter on selected input (controlled API boundary)', () => {
+  it('inserts a Transform on the left input by hovering, keeping the right input and the original JOIN', () => {
+    stubWorkbenchScenario('saved-join');
+    cy.viewport(1440, 1000);
+    visitWorkbenchCanvas();
+    openWorkbenchModel();
+    const join = '[data-slot="canvas-relational-tree-node"][data-operator="join"]';
+    const edge = '[data-slot="canvas-relational-edge-action"]';
+    const left = edge + '[data-port="0"]';
+    let inputs: string[] = [];
+    let parent = '';
+    let transform = '';
+    cy.get(join)
+      .then((node) => {
+        parent = node.attr('data-relation-id')!;
+      })
+      .click();
+    cy.get('[data-slot="canvas-relational-edit"]').click();
+    cy.get(edge)
+      .should('have.length', 2)
+      .then((lines) => {
+        inputs = Array.from(lines, (line) => line.dataset.insertProducer!);
+      });
+    cy.get(left).then((line) => moveBrowserPointer(browserPoint(line[0])));
+    cy.get(left)
+      .parent()
+      .find('[data-slot="canvas-insert-point"]')
+      .should('be.visible')
+      .click({ scrollBehavior: false });
+    const dialog = '[data-slot="canvas-insert-confirm"]';
+    cy.get(dialog).find('select[aria-label="Insert operation"]').select('field_transform');
+    cy.get(dialog).find('[data-slot="canvas-insert-accept"]').click();
+    cy.get(dialog).should('not.exist');
+    cy.then(() => expect(semanticWrites('join-transform')).to.have.length(0));
+    cy.get('[data-slot="canvas-relational-tree-apply"]').click();
+    cy.wrap(null).should(() => {
+      const document = decodeDvtSubstraitSemanticDocument(
+        semanticDocumentFromWrite(semanticWrites('join-transform').at(-1)!)
+      );
+      const indexed = indexSubstraitRelations(document);
+      if (!indexed.ok) throw indexed.error;
+      expect(indexed.index.rootId).to.equal(parent);
+      const connected = indexed.index.relations.get(parent)!.inputs;
+      expect(connected[1]).to.equal(inputs[1]);
+      transform = connected[0]!;
+      const inserted = indexed.index.relations.get(transform)!;
+      expect(inserted.relation.relType.case).to.equal('project');
+      expect(inserted.inputs).to.deep.equal([inputs[0]]);
+    });
+    assertModelDraftIsDurable();
+    revisitWorkbenchCanvas();
+    openWorkbenchModel();
+    cy.then(() =>
+      cy
+        .get('[data-operator="project"][data-relation-id="' + transform + '"]')
+        .should('have.length', 1)
+    );
+  });
   for (const mode of ['insert', 'manual'])
     for (const operand of [0, 1])
       it(`${mode} persists a filter on operand ${operand} without querying data implicitly`, () => {
@@ -52,11 +110,13 @@ describe('Filter on selected input (controlled API boundary)', () => {
           .click();
         cy.get('[data-slot="canvas-relational-edit"]').click();
         if (mode === 'insert') {
-          cy.get(`[data-slot="canvas-relational-edge-action"][data-port="${operand}"]`).rightclick({
-            force: true,
-          });
-          cy.get('[data-slot="canvas-insert-connection"]').click();
-          cy.get('[data-slot="canvas-insert-accept"]').click();
+          cy.get(`[data-slot="canvas-relational-edge-action"][data-port="${operand}"]`).focus();
+          cy.press(Cypress.Keyboard.Keys.TAB);
+          cy.focused().should('have.attr', 'data-slot', 'canvas-insert-point');
+          cy.press(Cypress.Keyboard.Keys.ENTER);
+          cy.get('[data-slot="canvas-insert-confirm"]')
+            .should('be.visible')
+            .and('contain.text', 'Transform');
         } else {
           cy.get(`[data-slot="canvas-relational-edge-action"][data-port="${operand}"]`)
             .focus()

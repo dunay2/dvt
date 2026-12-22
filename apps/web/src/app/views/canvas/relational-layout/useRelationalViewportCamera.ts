@@ -13,6 +13,7 @@ import { useRelationalLayout } from './RelationalLayoutSession';
 
 import {
   SELECTED_RELATIONAL_NODE,
+  relationalAnchorBounds,
   useRelationalSelectionCenter,
 } from './useRelationalSelectionCenter';
 
@@ -27,7 +28,7 @@ function revealRelationalAnchor(
   pan: (x: number, y: number) => void
 ): void {
   const frame = viewport.getBoundingClientRect();
-  const bounds = anchor.getBoundingClientRect();
+  const bounds = relationalAnchorBounds(viewport, anchor, frame);
   if (Math.min(frame.width, frame.height, bounds.width, bounds.height) <= 0) return;
   const x = revealOffset(bounds.left, bounds.right, frame.left, frame.right);
   const y = revealOffset(bounds.top, bounds.bottom, frame.top, frame.bottom);

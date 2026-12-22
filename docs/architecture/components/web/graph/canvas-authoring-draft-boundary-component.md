@@ -7,6 +7,55 @@ planning_type: architecture
 task_id: TF-E2-A
 ---
 
+## Inserting a unary operation at Output (#3269)
+
+[GH-3269](https://github.com/dunay2/dvt/issues/3269#issuecomment-7932841289)
+covers the occupied Output connection. ProjectCanvasRelationalTree supplies the
+producer, the selected port and its typed schema. ConfigureCanvasDvtNode owns
+the edit. SaveWorkspaceGraphDraft remains the only persistence boundary.
+
+Opening the menu, changing the requested operation or editing a parameter
+leaves Output connected to the previous producer. Use the existing staging
+analysis boundary and the selected unary command to build a configured
+operation in isolation. Recheck the input revision, current output, connection
+port and draft identity before applying a single local substitution. Undo
+restores the complete previous topology. Cancel, Escape, missing inputs or a
+stale producer leave the previous topology intact. An aggregate or ranking
+window changes the shape of the result. Limit such insertions to Output until
+a downstream consumer can explicitly validate the new shape.
+
+The [edge insertion gesture](https://github.com/dunay2/dvt/issues/3269#issuecomment-7933413587)
+exposes one action on hover and keyboard focus at the midpoint of each editable
+connection. The action and context menu share the same producer and port. Use
+the measured region of the active editor for keyboard reveal, including a
+horizontal edge with a zero-height SVG path. Render no creation control on
+a read-only edge.
+
+For an internal connection in the canonical tree, configure Filter, Sort,
+Fetch or a passthrough Transform through the selected-relation transaction
+against the full draft. Check that the original consumer and opposite ports
+survive. When configured operations consume the canonical root, edit their
+complete document and project the validated result back to both the root and
+its configured consumers atomically. Reject an inconsistent chain. For example,
+after adding Aggregate and Window to a saved Join, inserting a Filter on its
+left input must retain the Filter through Apply and reopen. A staged connection
+must validate against its producer and retain the existing consumer
+configuration for rebinding. Transform exposes its
+input columns through the existing projection editor. No input data query,
+graph write or implicit fitting belongs to this gesture.
+
+```mermaid
+flowchart LR
+  A[Occupied output] --> B[Scoped producer analysis]
+  B --> C[Unary operation form]
+  C -->|Cancel| A
+  C -->|Done| D[Validate revision and connected result]
+  D -->|Rejected| A
+  D -->|Admitted| E[Replace private output once]
+  E -->|Undo| A
+  E -->|Apply| F[Save accepted draft]
+```
+
 # Canvas Authoring Draft Boundary Component
 
 ## Purpose

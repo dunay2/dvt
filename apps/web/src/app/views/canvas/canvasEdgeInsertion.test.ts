@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { configureConnectedOperation } from './canvasOutputConfiguration';
 import { emptyGraph } from './canvasRelationalTreeDraftGraph';
 import { insertOnCanvasEdge, excludedCanvasOperations } from './canvasEdgeInsertion';
 import type { CanvasStagedOperation } from './canvasStagedOperation';
@@ -22,6 +23,19 @@ describe('inserting on an occupied input', () => {
     expect(excludedCanvasOperations(graph.stagedOperations, 'join')).toEqual([filter]);
     expect(join.inputs).toEqual(['a', 'b']);
   });
+  it.each(['aggregate', 'window'] as const)(
+    'rejects an unconfigured %s or a changed internal schema',
+    (operation) => {
+      const incoming = { ...filter, operation };
+      const output = { producer: 'join', consumer: null, port: 0 };
+      const input = { producer: 'a', consumer: 'join', port: 0 };
+      expect(configureConnectedOperation(graph, output, incoming)).toBeNull();
+      expect(configureConnectedOperation(graph, input, incoming)).toBeNull();
+      expect(configureConnectedOperation(graph, input, filter)).toBeNull();
+      expect(graph.outputRelationId).toBe(join.id);
+      expect(join.inputs).toEqual(['a', 'b']);
+    }
+  );
   it('rejects a stale edge or an already occupied operation', () => {
     expect(
       insertOnCanvasEdge(graph, { producer: 'b', consumer: 'join', port: 0 }, filter)

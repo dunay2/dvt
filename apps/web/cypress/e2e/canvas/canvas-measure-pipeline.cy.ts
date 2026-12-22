@@ -14,6 +14,7 @@ import { resolveCanvasSemanticEditorCopy } from '../../../src/app/views/canvas/c
 import { operatorFormCopy } from '../../../src/app/views/canvas/relational-operator-form/operatorFormCopy';
 import { getE2eApiCalls } from '../../support/e2eApiStub';
 import { assertModelDraftIsDurable } from '../../support/modelPersistence';
+import { browserPoint, moveBrowserPointer } from '../../support/relationalWorkbench/browserPointer';
 import {
   connectWorkbenchProducer,
   dragWorkbenchSource,
@@ -67,39 +68,95 @@ function inspectSavedWindow(relationId: string, language: 'en' | 'es'): void {
   cy.get(form).should('not.exist');
 }
 
+function stageMeasurements(union: boolean): void {
+  if (union) {
+    dragWorkbenchSource('customers_north');
+    dragWorkbenchSource('customers_south');
+    workbenchOperation('union_all').click();
+    cy.get('[data-pending-operation="true"]').as('union');
+    for (const port of [0, 1]) {
+      cy.get('[data-operator="read"]').eq(port).closest('li').as('input');
+      connectWorkbenchProducer({ producer: '@input', consumer: '@union', port: port });
+    }
+  }
+  stageWorkbenchUnary({
+    operation: 'aggregate',
+    producer: `[data-operator="${union ? 'set' : 'join'}"]`,
+    disconnectOutput: !union,
+  });
+  cy.get(form).find('input').clear().type('customer_count');
+  cy.get(form).find('button[type="submit"]').click();
+  cy.get('[data-operator="aggregate"]').should('have.length', 1);
+  stageWorkbenchUnary({ operation: 'window', producer: '[data-operator="aggregate"]' });
+  cy.get(form).contains('label', 'ORDER BY').find('select').select('customer_count');
+  cy.get(form).find('input').clear().type('ranked_customer');
+  cy.get(form).find('button[type="submit"]').click();
+  cy.get('[data-slot="canvas-relational-node-title"]').should('contain.text', 'Window');
+  cy.get('[data-presentation="window"]').closest('li').as('window');
+  connectWorkbenchProducer({
+    producer: '@window',
+    consumer: '[data-slot="canvas-relational-output-input-port"]',
+    port: null,
+  });
+}
+function insertAtOutput(kind: 'aggregate' | 'window'): void {
+  const dialog = '[data-slot="canvas-insert-confirm"]';
+  const line = '[data-slot="canvas-relational-output-edge-action"]';
+  cy.get(line).then(($line) => moveBrowserPointer(browserPoint($line[0])));
+  cy.get(line)
+    .parent()
+    .find('[data-slot="canvas-insert-point"]')
+    .should('be.visible')
+    .click({ scrollBehavior: false });
+  cy.get(dialog).find('select[aria-label="Insert operation"]').select(kind);
+  cy.get(dialog).find(form).should('be.visible');
+}
+
+function insertAfterMeasures(): void {
+  cy.get('[data-slot="canvas-relational-edge-action"][data-port="0"]').focus();
+  cy.press(Cypress.Keyboard.Keys.TAB);
+  cy.focused().should('have.attr', 'data-slot', 'canvas-insert-point');
+  cy.press(Cypress.Keyboard.Keys.ENTER);
+  const filter = '[data-slot="canvas-insert-confirm"] ' + form;
+  cy.get(filter).find('input').type('active');
+  cy.get(filter).find('button[type="submit"]').click();
+  cy.get('[data-operator="filter"]').should('have.length', 1);
+}
+
+function configureConnectedOutput(): void {
+  cy.get('[data-slot="canvas-relational-tree-node"][data-operator="join"]').click();
+  cy.get('[data-slot="canvas-relational-edit"]').click();
+  const insertion = '[data-slot="canvas-insert-confirm"] ' + form;
+  const edge = '[data-slot="canvas-relational-output-edge-action"]';
+  cy.get(edge)
+    .invoke('attr', 'data-insert-producer')
+    .then((previous) => {
+      expect(previous).to.be.a('string');
+      insertAtOutput('aggregate');
+      cy.contains(insertion + ' button', 'Cancel').click();
+      cy.get(edge).should('have.attr', 'data-insert-producer', previous);
+      cy.get('[data-slot="canvas-insert-undo"]').should('not.exist');
+    });
+  insertAtOutput('aggregate');
+  cy.get(insertion).find('input').clear().type('customer_count');
+  cy.get(insertion).find('button[type="submit"]').click();
+  cy.get('[data-operator="aggregate"]').should('have.length', 1);
+  insertAtOutput('window');
+  cy.get(insertion).contains('label', 'ORDER BY').find('select').select('customer_count');
+  cy.get(insertion).find('input').clear().type('ranked_customer');
+  cy.get(insertion).find('button[type="submit"]').click();
+  cy.get('[data-presentation="window"]').should('have.length', 1);
+  insertAfterMeasures();
+  cy.then(() => expect(semanticWrites('join-transform')).to.have.length(0));
+}
+
 describe('measure-pipeline', () => {
-  for (const union of [false, true]) {
-    it(`${union ? 'UNION ALL' : 'INNER JOIN'} → COUNT → ROW_NUMBER survives save and reopen`, () => {
+  for (const scenario of ['join', 'union', 'connected']) {
+    const union = scenario === 'union';
+    it(`${scenario} · ${union ? 'UNION ALL' : 'INNER JOIN'} → COUNT → ROW_NUMBER survives save and reopen`, () => {
       openEditor(union);
-      if (union) {
-        dragWorkbenchSource('customers_north');
-        dragWorkbenchSource('customers_south');
-        workbenchOperation('union_all').click();
-        cy.get('[data-pending-operation="true"]').as('union');
-        for (const port of [0, 1]) {
-          cy.get('[data-operator="read"]').eq(port).closest('li').as('input');
-          connectWorkbenchProducer({ producer: '@input', consumer: '@union', port: port });
-        }
-      }
-      stageWorkbenchUnary({
-        operation: 'aggregate',
-        producer: `[data-operator="${union ? 'set' : 'join'}"]`,
-        disconnectOutput: !union,
-      });
-      cy.get(form).find('input').clear().type('customer_count');
-      cy.get(form).find('button[type="submit"]').click();
-      cy.get('[data-operator="aggregate"]').should('have.length', 1);
-      stageWorkbenchUnary({ operation: 'window', producer: '[data-operator="aggregate"]' });
-      cy.get(form).contains('label', 'ORDER BY').find('select').select('customer_count');
-      cy.get(form).find('input').clear().type('ranked_customer');
-      cy.get(form).find('button[type="submit"]').click();
-      cy.get('[data-slot="canvas-relational-node-title"]').should('contain.text', 'Window');
-      cy.get('[data-presentation="window"]').closest('li').as('window');
-      connectWorkbenchProducer({
-        producer: '@window',
-        consumer: '[data-slot="canvas-relational-output-input-port"]',
-        port: null,
-      });
+      if (scenario === 'connected') configureConnectedOutput();
+      else stageMeasurements(union);
       let savedRootId = '';
       cy.get('[data-slot="canvas-relational-tree-apply"]').click();
       cy.wrap(null).should(() => {
@@ -127,14 +184,22 @@ describe('measure-pipeline', () => {
         expect(root.relation.relType.value.expressions[0]!.rexType.case).to.equal('windowFunction');
         expect(root.fields.at(-1)?.displayName).to.equal('ranked_customer');
         expect(schemas.get(index.rootId)?.at(-1)?.type.kind.case).to.equal('i64');
-        expect(index.relations.get(root.inputs[0]!)?.relation.relType.case).to.equal('aggregate');
+        const group = index.relations.get(root.inputs[0]!)!;
+        expect(group.relation.relType.case).to.equal('aggregate');
+        if (scenario === 'connected') {
+          const join = index.relations.get(group.inputs[0]!)!;
+          expect(join.relation.relType.case).to.equal('join');
+          expect(
+            join.inputs.map((id) => index.relations.get(id)!.relation.relType.case)
+          ).to.deep.equal(['filter', 'read']);
+        }
       });
       assertModelDraftIsDurable();
       let savedWriteCount = 0;
       cy.then(() => {
         savedWriteCount = getE2eApiCalls('/workspace/graph/draft', 'PUT').length;
       });
-      cy.screenshot(`operators-${union ? 'union' : 'join'}-count-window`);
+      cy.screenshot(`operators-${scenario}-count-window`);
       cy.then(() => inspectSavedWindow(savedRootId, 'en'));
       cy.then(() =>
         revealWorkbenchCard(`[data-operator="project"][data-relation-id="${savedRootId}"]`)
@@ -156,6 +221,7 @@ describe('measure-pipeline', () => {
       revisitWorkbenchCanvas(() => visitWorkbenchCanvas('es'));
       openWorkbenchModel(union ? 'union-transform' : 'join-transform');
       cy.then(() => inspectSavedWindow(savedRootId, 'es'));
+      if (scenario === 'connected') cy.get('[data-operator="filter"]').should('have.length', 1);
       cy.then(() =>
         expect(getE2eApiCalls('/workspace/graph/draft', 'PUT')).to.have.length(savedWriteCount)
       );
