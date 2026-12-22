@@ -514,6 +514,8 @@ export type CanvasViewCopy = {
   readonly inspectorSqlOriginalLabel: string;
   readonly inspectorSqlReadableLabel: string;
   readonly inspectorSqlUnchangedMessage: string;
+  readonly inspectorSqlViewDirectMessage: string;
+  readonly inspectorSqlViewFusionMessage: string;
   readonly inspectorSqlViewReferenceMessage: string;
   readonly inspectorSqlViewDefinitionMessage: string;
   readonly inspectorSqlRewrittenMessage: string;

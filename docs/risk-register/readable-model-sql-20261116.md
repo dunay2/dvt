@@ -29,9 +29,16 @@ Controls:
   unrelated field cannot remove known names from ambiguity checks.
 - Certify native comparison, conversion and primitive I/O meaning on the original
   effective path. A provider-name flag or successful EXPLAIN alone is insufficient.
-- Require exact database qualification. Admit entire opaque view definitions
-  through the same profile, retaining cycles, unknown dependencies, security
-  options, RLS, FDW and uncertified inheritance. Do not inline view definitions.
+- Require exact database qualification and an acyclic catalog closure. Reject
+  unknown dependencies, security options, RLS, FDW and uncertified inheritance.
+  Never inline a view. Require complete definition admission for native plans.
+- A [display-only projection](https://github.com/dunay2/dvt/issues/4510#issuecomment-7961781179)
+  could be mistaken for a validated query. Limit it to direct columns of one
+  physical view and bijective alias layers. Bind all references before fusion.
+  Preserve only the admitted final materializer casts on direct columns.
+  Reject filters, other expressions and external producers. Keep its explicit status
+  out of preflight, paired plan identity and experiments. Verify zero planner
+  calls, original bytes and native multiset, field and type equivalence.
 - Preflight original SQL only after complete admission. Bounds and unsupported
   shapes return a typed retained result; no partial rewrite is published.
 - Verify target, digest, relation and requested response mode in the Web adapter.

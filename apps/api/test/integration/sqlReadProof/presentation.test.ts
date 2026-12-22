@@ -213,32 +213,6 @@ describe.skipIf(adminUrl === undefined)('Native readable SQL inspection', () => 
     );
   });
 
-  it('projects an opaque view by name without certifying or expanding its definition', async () => {
-    await client.query('alter table raw.client rename to client_base');
-    try {
-      await client.query(`create view raw.client as with active as (select client_id, country from raw.client_base)
-        select client_id, country from active where country is not null`);
-      const f = presentationFixture(lease.url);
-      const validate = vi.spyOn(f.validator, 'execute');
-      const result = await f.query.execute(
-        { ...f.request, relationId: f.physicalRelationId, presentation: 'readable' },
-        f.context
-      );
-      expect(result.sql.replace(/\s+/g, ' ').trim()).toBe(
-        'SELECT client_id, country FROM raw.client'
-      );
-      expect(result.presentation).toMatchObject({
-        status: 'retained',
-        diagnostic: { code: 'view_definition_unsupported' },
-      });
-      expect(validate).not.toHaveBeenCalled();
-    } finally {
-      await client.query(
-        'drop view if exists raw.client; alter table raw.client_base rename to client'
-      );
-    }
-  });
-
   it('does not certify a custom comparison operator on the effective search path', async () => {
     await client.query(
       "create schema custom; create function custom.eq(text,text) returns boolean language sql immutable as 'select true'; create operator custom.= (leftarg=text,rightarg=text,function=custom.eq)"

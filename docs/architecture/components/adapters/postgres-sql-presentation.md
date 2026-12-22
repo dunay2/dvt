@@ -49,7 +49,7 @@ scope before any rewrite. Callers supply `resolvedColumns` for known scalar
 columns of each resolved schema/table. Comparisons and literal builtin casts
 also require `scalarSemantics: 'pg_catalog'`, reflecting the caller's native or
 canonical resolution for that scope. These inputs do not validate permissions,
-types, operators or execution readiness. The original candidate still needs the
+types, operators or execution readiness. Native plan eligibility still needs the
 existing governed provider preflight. Missing, duplicate, unknown, ambiguous,
 external and whole-row bindings retain the entire original AST, including
 otherwise simplifiable siblings. Repeated alias spelling in distinct scopes is
@@ -193,19 +193,52 @@ relations, 10,000 columns and 262,144 definition characters. Each definition is
 parsed by the existing parser and checked as a complete candidate through the
 same R1 admission before original-SQL preflight. A view needs no rewrite steps
 to pass admission. Views remain opaque references in the returned SQL; their
-definitions are never inlined or persisted. Cycles, functions, per-row casts and
-other R1 barriers retain the complete original. FDW, RLS, view options and
-uncertified inheritance trees also retain it; a parent-only observation cannot
-certify its children. No user warehouse objects are created or changed.
+definitions are never inlined or persisted. The catalog records each view's
+dependencies in the same snapshot. Invalid closures, cycles, FDW, RLS, view
+options and uncertified inheritance always retain the original. No user
+warehouse objects are created or changed.
+
+### Direct columns of an opaque view
 
 [Direct source projections](https://github.com/dunay2/dvt/issues/4506#issuecomment-7950833142)
-can already have a single SELECT before presentation. Keep the two decisions
-separate. A failed view-definition admission retains the complete original
-with `view_definition_unsupported`. Canvas identifies the referenced view as
-the boundary. An unsupported candidate expression keeps `unsupported_shape`.
-Neither result permits a rewrite, native preflight or a paired plan. An
-admitted fixed point still requires successful native validation and reports
-`unchanged`. No warehouse definition is sent to the browser.
+can already have a single SELECT before presentation. A native fixed point
+still requires successful preflight and reports `unchanged`. Functions,
+casts or other R1 barriers inside a view block native preflight and paired
+plans. The [outer projection decision](https://github.com/dunay2/dvt/issues/4510#issuecomment-7961781179)
+allows a narrower, display-only proof when the definition is outside R1.
+
+```mermaid
+flowchart LR
+  A[Authorized catalog snapshot] --> B{Complete acyclic closure}
+  B -->|No| C[Keep original]
+  B -->|Yes| D{All definitions admitted}
+  D -->|Yes| E[Existing simplification and native preflight]
+  D -->|No| F{Generated direct view columns for display}
+  F -->|No| C
+  F -->|Yes| G[Bind and fuse only transparent alias layers]
+  G -->|Rejected| C
+  G -->|Accepted| H[View projection without native evidence]
+```
+
+Only `ProjectCanvasTransformSql` with `presentation=readable` and a physical
+projection generated entirely from the canonical plan can use this proof.
+Bind the complete candidate to one observed view in the selected database.
+Each SELECT must read direct columns from a single input. Each wrapper must
+use every child output exactly once. Preserve the materializer's
+[already admitted final conversions](https://github.com/dunay2/dvt/issues/4510#issuecomment-7962456103)
+of individual columns with their scalar evidence, precision and labels.
+Predicates, inner casts, joins, wildcards, ordering and other expressions
+fail closed. On an unaliased view, omit redundant qualifiers and natural
+output labels when fusing. Use the existing
+`SimplifyPostgresSqlPresentation` admission, scheduler and renderer. Only
+`SQLREAD1.PROJECTION_FUSION` can fire. The returned `view_projection` has the
+original bytes with zero steps or the derived text with its actual ordered
+steps. Canvas offers the original alongside a changed projection.
+
+This result cannot provide a comparison or readable plan digest. Unsupported
+outer shapes over an opaque view retain `view_definition_unsupported`.
+The original SQL, plan identity, Preview and Run remain untouched. No view
+definition, dependency list or credentials reach the browser.
 
 The manual client/orders input and the canonical producer composition are paired
 in the existing disposable PostgreSQL proof. Both use this same simplifier and

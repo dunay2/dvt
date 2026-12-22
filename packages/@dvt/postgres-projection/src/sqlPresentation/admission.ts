@@ -191,6 +191,21 @@ function selectPayload(ast: PostgresAstNode, path: SqlPath): SqlObject {
   return statement;
 }
 
+function isColumnOutput({ value }: SqlTarget): boolean {
+  return value['ColumnRef'] !== undefined || value['TypeCast'] !== undefined;
+}
+
+/** A wrapper may rename or reorder every child field. Inner casts never pass target admission. */
+export function isDirectViewProjection(select: SqlSelect): boolean {
+  if (select.inputs.length !== 1 || select.where !== undefined) return false;
+  const child = select.inputs[0]?.select;
+  if (child && child.outputs.size !== select.targets.length) return false;
+  // Admission has already bound each direct column or the materializer's final scalar cast.
+  if (!select.targets.every(isColumnOutput)) return false;
+  const used = new Set(select.targets.map(({ reference }) => reference.column));
+  return used.size === select.targets.length;
+}
+
 export function admitSqlAst(ast: PostgresAstNode, resolution: SqlResolution): readonly SqlSelect[] {
   const admission = new SqlAdmission(resolution);
   admission.select(ast, { path: [], depth: 0 });

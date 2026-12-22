@@ -85,6 +85,7 @@ Evidence documents that justify or validate relevant changes.
 - [Raven 0.25.0 dependency integration](ED-20261216-release-dependencies.md)
 - [Raven Flow source selection for a single model instance](ED-20261215-flow-instance-source.md)
 - [Raven QA04](ED-20261214-raven-qa04.md)
+- [Read the public columns of an opaque PostgreSQL view](ED-20261222-opaque-view-projection.md)
 - [Read the rows associated with a failed test](ED-20261220-dbt-failed-test-rows.md)
 - [Readable Model SQL](ED-20261116-readable-model-sql.md)
 - [Remove a confirmed project Flow view](ED-20261222-flow-view-removal.md)

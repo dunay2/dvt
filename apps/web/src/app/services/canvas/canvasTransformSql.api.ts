@@ -43,6 +43,7 @@ function matchesPresentation(
   scope: WorkspaceGraphDraftScope
 ): boolean {
   if (mode === undefined) return presentation === undefined;
+  if (presentation?.status === 'view_projection') return mode === 'readable';
   if (presentation?.status !== 'rewritten') return presentation !== undefined;
   if (mode === 'readable') return !presentation.comparison;
   const observed = presentation.comparison?.scope;

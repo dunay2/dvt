@@ -199,7 +199,8 @@ owner resolves the protected draft and the existing producer/AST pipeline for
 both this query and `PreviewCanvasTransformRows`. Original SQL inspection adds
 no warehouse I/O. Readable inspection additionally requires the existing
 `workspaceSourceImportView` permission before scoped catalog/credential access;
-it reads bounded metadata and preflights the original without executing rows.
+it reads bounded metadata and only preflights the original after complete
+native admission. A display-only view projection never invokes the planner.
 Row Preview alone continues to its bounded row probe.
 
 An explicit `compare` request repeats the same authorization and admission.
@@ -268,8 +269,10 @@ compatible fields remains eligible. See [#4371](https://github.com/dunay2/dvt/is
 
 Top-level `sql` always retains the original projection bytes. The optional
 `presentation` result distinguishes `rewritten` (derived SQL and actual ordered
-rule/path steps), `unchanged` (a completed fixed point with no steps), and
-`retained` (a diagnostic code/path, without partial SQL). Incomplete or denied
+rule/path steps), `unchanged` (a completed fixed point with no steps),
+`view_projection` (direct columns of one opaque view, with zero or more
+alias fusions for display only) and `retained` (a diagnostic code/path,
+without partial SQL). Incomplete or denied
 metadata cannot become resolution authority or block access to the already
 authorized original SQL. These derived inspection facts do not change Substrait,
 Preview, publication hashes, compiled dbt results or Run SQL.
@@ -278,9 +281,17 @@ Catalog-qualified dbt inputs require the exact database observed on that scoped
 connection. Native view definitions and their dependency metadata form a bounded
 read-only snapshot; complete R1 admission certifies their supported shape before
 preflight. The derived SQL keeps view references opaque. Missing evidence,
-foreign catalogs, cycles, unsupported definitions, security options, RLS, FDW and
-uncertified inheritance retain the original. The browser cannot supply any of
-this resolution evidence.
+foreign catalogs, cycles, security options, RLS, FDW and uncertified inheritance
+retain the original. The browser cannot supply any of this resolution evidence.
+
+When only the view definition falls outside R1, a generated projection can
+still [read the view's published columns](../architecture/components/adapters/postgres-sql-presentation.md#direct-columns-of-an-opaque-view)
+in `readable` mode. This requires a single physical view and no file or
+literal producer. Zero steps preserve the original bytes. Every step must be
+a one-to-one projection fusion. The output retains the exact final conversions
+already admitted for materialization. The server neither preflights this result
+nor issues a readable variant for plan evidence or experiments. Comparison
+requests keep the complete native admission requirement.
 
 Protected graph admission and semantic producer consumption are distinct. The
 complete upstream graph retains its scope authorization, topology and direct-edge
@@ -314,9 +325,11 @@ flowchart LR
   Producers --> Projection[Existing PostgreSQL AST projection]
   Projection --> CodeResult[SQL and revision provenance]
   Projection --> Readable[Explicit readable inspection]
-  Readable --> Evidence[Authorized native metadata and original preflight]
+  Readable --> Evidence[Authorized native metadata]
   Evidence --> Rules[Existing whole-candidate simplifier]
-  Rules --> CodeResult
+  Rules -->|Native admission| Preflight[Original preflight]
+  Preflight --> CodeResult
+  Rules -->|Opaque view columns only| CodeResult
   Projection --> Rows
   Rows --> Probe[Bounded row probe]
 ```

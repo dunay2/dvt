@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 /** Server-derived variants share one local selector, with actual rules and explicit retention. */
 import React from 'react';
+import { getByRole } from '@testing-library/dom';
 import { describe, expect, it } from 'vitest';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
 import { CanvasSqlPresentationResult } from './CanvasSqlPresentationResult';
@@ -100,6 +101,67 @@ describe('SQL presentation result', () => {
       React.act(() => configureApplicationLanguage('es'));
       expect(trace.textContent).toContain('Se repite un alias de entrada o un nombre de salida.');
       expect(trace.querySelector('code')?.textContent).toBe('duplicate_binding · ' + path);
+    } finally {
+      React.act(() => configureApplicationLanguage(language));
+    }
+  });
+
+  it('distinguishes a direct view read from an alias fusion without offering a derived plan', () => {
+    const { language, configureApplicationLanguage } = useApplicationLanguageStore.getState();
+    const sql = 'SELECT id FROM raw.client';
+    const original = 'SELECT r.c0 AS id FROM (SELECT id AS c0 FROM raw.client) r';
+    const plans = {
+      list: async () => [],
+      record: async () => {
+        throw new Error('No plan expected');
+      },
+    };
+    function render(fused: boolean): void {
+      React.act(() =>
+        root.render(
+          <CanvasSqlPresentationResult
+            result={{
+              sql: fused ? original : sql,
+              presentation: {
+                status: 'view_projection',
+                sql,
+                steps: fused ? [{ rule: 'SQLREAD1.PROJECTION_FUSION', path: '$' }] : [],
+              },
+            }}
+            plans={plans}
+          >
+            {(value) => <pre>{value}</pre>}
+          </CanvasSqlPresentationResult>
+        )
+      );
+    }
+    try {
+      React.act(() => configureApplicationLanguage('es'));
+      render(false);
+      expect(getByRole(container, 'status').textContent).toBe(
+        'La consulta ya lee directamente las columnas de la vista.'
+      );
+      expect(container.querySelector('select')).toBeNull();
+      expect(container.querySelector('[data-slot="canvas-sql-trace-trigger"]')).toBeNull();
+      expect(container.querySelector('pre')?.textContent).toBe(sql);
+      render(true);
+      expect(getByRole(container, 'status').textContent).toContain(
+        'Se simplificó la consulta exterior'
+      );
+      expect(container.querySelector('[data-slot="canvas-sql-compare"]')).toBeNull();
+      expect(container.querySelector('pre')?.textContent).toBe(sql);
+      expect(openTrace().querySelectorAll('ol li')).toHaveLength(1);
+      const select = container.querySelector('select')!;
+      React.act(() => {
+        select.value = 'original';
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      expect(container.querySelector('pre')?.textContent).toBe(original);
+      expect(getByRole(container, 'button', { name: 'Plan PostgreSQL' })).toBeDefined();
+      React.act(() => configureApplicationLanguage('en'));
+      expect(getByRole(container, 'status').textContent).toContain(
+        'The outer query was simplified'
+      );
     } finally {
       React.act(() => configureApplicationLanguage(language));
     }

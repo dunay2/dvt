@@ -22,26 +22,31 @@ export const presentationColumnsSql = `
   with wanted as (
     select * from jsonb_to_recordset($1::jsonb) as x(schema text, "table" text)
   )
-  select w.schema, w."table", c.relkind as relation_kind, c.relrowsecurity as row_security,
-         c.oid as relation_id, c.relhassubclass as has_subclasses, c.reloptions is null as options_clear,
-         case when c.relkind = 'v' then pg_get_viewdef(c.oid, true) end as view_sql,
-         has_table_privilege(c.oid, 'SELECT') as select_access, a.attname as column,
+  select w.schema, w."table", c.relkind as relation_kind, c.oid as relation_id,
+         case when c.relkind = 'v' and row_number() over (partition by c.oid order by a.attnum) = 1
+              then pg_get_viewdef(c.oid, true) end as view_sql,
+         a.attname as column,
          (tn.nspname = 'pg_catalog' and t.typtype = 'b' and t.typname = any($2::text[])) as scalar
   from wanted w
-  left join pg_namespace n on n.nspname = w.schema
-  left join pg_class c on c.relnamespace = n.oid and c.relname = w."table"
-  left join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
+  join pg_namespace n on n.nspname = w.schema
+  join pg_class c on c.relnamespace = n.oid and c.relname = w."table"
+  join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
   left join pg_type t on t.oid = a.atttypid
   left join pg_namespace tn on tn.oid = t.typnamespace
+  where has_table_privilege(c.oid, 'SELECT') and not c.relrowsecurity and not c.relhassubclass
+    and (c.relkind in ('r', 'p', 'm') or (c.relkind = 'v' and c.reloptions is null))
   order by w.schema, w."table", a.attnum
   limit 10001`;
 
 const presentationViewDependenciesSql = `
-  select distinct n.nspname as schema, c.relname as "table"
+  select n.nspname as schema, c.relname as "table",
+         json_agg(distinct r.ev_class::bigint) as view_ids
   from pg_rewrite r join pg_depend d on d.classid = 'pg_rewrite'::regclass and d.objid = r.oid
   join pg_class c on c.oid = d.refobjid join pg_namespace n on n.oid = c.relnamespace
   where r.ev_class = any($1::oid[]) and r.rulename = '_RETURN'
-    and d.refclassid = 'pg_class'::regclass and d.refobjid <> r.ev_class
+    and d.refclassid = 'pg_class'::regclass
+    and (d.refobjid <> r.ev_class or d.deptype <> 'i')
+  group by n.nspname, c.relname
   limit 129`;
 
 // original_path is captured BEFORE setting the metadata transaction's trusted search_path.
@@ -97,17 +102,111 @@ type CatalogColumn = {
   schema: string;
   table: string;
   column: string | null;
-  relation_kind: string | null;
-  row_security: boolean | null;
-  select_access: boolean | null;
+  relation_kind: 'r' | 'p' | 'm' | 'v';
   scalar: boolean | null;
   relation_id: number;
-  has_subclasses: boolean;
-  options_clear: boolean;
   view_sql: string | null;
 };
 const addressKey = (relation: SqlPresentationRelation): string =>
   JSON.stringify([relation.schema, relation.table]);
+
+type Address = Pick<SqlPresentationRelation, 'schema' | 'table'>;
+type Columns = Address & { columns: string[]; scalarColumns: string[] };
+type CatalogView = Address & { sql: string; dependencies: Address[] };
+type Dependency = Address & { view_ids: number[] };
+type Catalog = {
+  resolved: Map<string, Columns>;
+  views: Map<number, CatalogView>;
+  columnCount: number;
+  definitionSize: number;
+};
+
+function recordView(catalog: Catalog, row: CatalogColumn): boolean {
+  const { relation_id, schema, table, view_sql } = row;
+  if (catalog.views.has(relation_id)) return true;
+  if (!view_sql || view_sql.length > 65536) return false;
+  catalog.definitionSize += view_sql.length;
+  if (catalog.definitionSize > 262144) return false;
+  catalog.views.set(relation_id, { schema, table, sql: view_sql, dependencies: [] });
+  return true;
+}
+
+function recordColumn(catalog: Catalog, relation: Columns, row: CatalogColumn): boolean {
+  if (!row.column || typeof row.scalar !== 'boolean') return false;
+  if (relation.columns.includes(row.column)) return false;
+  relation.columns.push(row.column);
+  if (row.scalar) relation.scalarColumns.push(row.column);
+  return row.relation_kind !== 'v' || recordView(catalog, row);
+}
+
+async function observeRelations(
+  client: Pick<Client, 'query'>,
+  catalog: Catalog,
+  pending: readonly Address[]
+): Promise<Set<number> | null> {
+  const batch = new Map<string, Columns>(
+    pending.map((relation) => [
+      addressKey(relation),
+      { ...relation, columns: [], scalarColumns: [] },
+    ])
+  );
+  const { rows } = await client.query<CatalogColumn>(presentationColumnsSql, [
+    JSON.stringify(pending),
+    presentationScalarTypes,
+  ]);
+  catalog.columnCount += rows.length;
+  if (catalog.columnCount > 10000) return null;
+  const viewIds = new Set<number>();
+  for (const row of rows) {
+    const relation = batch.get(addressKey(row));
+    if (!relation || !recordColumn(catalog, relation, row)) return null;
+    if (row.relation_kind === 'v') viewIds.add(row.relation_id);
+  }
+  // A missing or unauthorized relation leaves its requested batch entry empty.
+  for (const [key, relation] of batch) {
+    if (relation.columns.length === 0) return null;
+    catalog.resolved.set(key, relation);
+  }
+  return viewIds;
+}
+
+/** Record every edge, including back edges to an address observed in a previous batch. */
+async function observeDependencies(
+  client: Pick<Client, 'query'>,
+  catalog: Catalog,
+  viewIds: ReadonlySet<number>
+): Promise<Address[] | null> {
+  if (viewIds.size === 0) return [];
+  const { rows } = await client.query<Dependency>(presentationViewDependenciesSql, [[...viewIds]]);
+  if (rows.length > 128) return null;
+  const pending: Address[] = [];
+  for (const { schema, table, view_ids } of rows) {
+    const relation = { schema, table };
+    for (const id of view_ids) {
+      const view = catalog.views.get(id);
+      if (!view) return null;
+      view.dependencies.push(relation);
+    }
+    if (!catalog.resolved.has(addressKey(relation))) pending.push(relation);
+  }
+  return pending;
+}
+
+function snapshot(
+  { resolved, views }: Catalog,
+  currentDatabase: string,
+  scalarSemantics: boolean
+): PostgresSqlPresentationEvidence {
+  return {
+    currentDatabase,
+    resolvedColumns: [...resolved.values()].map(({ scalarColumns, ...relation }) => ({
+      ...relation,
+      ...(scalarColumns.length === relation.columns.length ? {} : { scalarColumns }),
+    })),
+    ...(views.size === 0 ? {} : { viewDefinitions: [...views.values()] }),
+    ...(scalarSemantics ? { scalarSemantics: 'pg_catalog' as const } : {}),
+  };
+}
 
 /** Read only the selected closure, retaining view boundaries and never sampling data. */
 export async function readPostgresSqlPresentationCatalog(
@@ -118,90 +217,32 @@ export async function readPostgresSqlPresentationCatalog(
     originalPath: readonly string[];
   }>
 ): Promise<PostgresSqlPresentationEvidence | null> {
-  const resolved = new Map<
-    string,
-    { schema: string; table: string; columns: string[]; scalarColumns: string[] }
-  >();
-  const views = new Map<string, { schema: string; table: string; sql: string }>();
+  const catalog: Catalog = {
+    resolved: new Map(),
+    views: new Map(),
+    columnCount: 0,
+    definitionSize: 0,
+  };
   let pending = [
     ...new Map(
       input.relations.map(({ schema, table }) => [addressKey({ schema, table }), { schema, table }])
     ).values(),
   ];
-  let columnCount = 0,
-    definitionSize = 0;
   while (pending.length > 0) {
-    if (resolved.size + pending.length > 128) return null;
-    const batch = new Map(
-      pending.map((relation) => [
-        addressKey(relation),
-        { ...relation, columns: [] as string[], scalarColumns: [] as string[] },
-      ])
-    );
-    const rows = await client.query<CatalogColumn>(presentationColumnsSql, [
-      JSON.stringify(pending),
-      presentationScalarTypes,
-    ]);
-    if ((columnCount += rows.rows.length) > 10000) return null;
-    const viewIds = new Set<number>();
-    for (const row of rows.rows) {
-      const key = addressKey(row),
-        relation = batch.get(key);
-      if (
-        relation === undefined ||
-        !row.column ||
-        typeof row.scalar !== 'boolean' ||
-        !row.select_access ||
-        row.row_security !== false ||
-        row.has_subclasses !== false ||
-        !['r', 'p', 'm', 'v'].includes(row.relation_kind ?? '') ||
-        relation.columns.includes(row.column)
-      )
-        return null;
-      relation.columns.push(row.column);
-      if (row.scalar) relation.scalarColumns.push(row.column);
-      if (row.relation_kind === 'v') {
-        if (!row.options_clear || !row.view_sql || row.view_sql.length > 65536) return null;
-        viewIds.add(row.relation_id);
-        if (!views.has(key)) {
-          definitionSize += row.view_sql.length;
-          if (definitionSize > 262144) return null;
-          views.set(key, { schema: row.schema, table: row.table, sql: row.view_sql });
-        }
-      }
-    }
-    if ([...batch.values()].some((relation) => relation.columns.length === 0)) return null;
-    for (const [key, relation] of batch) resolved.set(key, relation);
-    const dependencies =
-      viewIds.size === 0
-        ? []
-        : (
-            await client.query<{ schema: string; table: string }>(presentationViewDependenciesSql, [
-              [...viewIds],
-            ])
-          ).rows;
-    if (dependencies.length > 128) return null;
-    pending = [
-      ...new Map(
-        dependencies
-          .filter((relation) => !resolved.has(addressKey(relation)))
-          .map((relation) => [addressKey(relation), relation])
-      ).values(),
-    ];
+    if (catalog.resolved.size + pending.length > 128) return null;
+    const viewIds = await observeRelations(client, catalog, pending);
+    if (!viewIds) return null;
+    const dependencies = await observeDependencies(client, catalog, viewIds);
+    if (!dependencies) return null;
+    pending = dependencies;
   }
   const semantics = await client.query<{ scalar_semantics: boolean }>(
     presentationScalarSemanticsSql,
     [input.originalPath, presentationScalarTypes]
   );
-  return {
-    currentDatabase: input.currentDatabase,
-    resolvedColumns: [...resolved.values()].map(({ scalarColumns, ...relation }) => ({
-      ...relation,
-      ...(scalarColumns.length === relation.columns.length ? {} : { scalarColumns }),
-    })),
-    ...(views.size === 0 ? {} : { viewDefinitions: [...views.values()] }),
-    ...(semantics.rows.length === 1 && semantics.rows[0]?.scalar_semantics === true
-      ? { scalarSemantics: 'pg_catalog' as const }
-      : {}),
-  };
+  return snapshot(
+    catalog,
+    input.currentDatabase,
+    semantics.rows.length === 1 && semantics.rows[0]?.scalar_semantics === true
+  );
 }

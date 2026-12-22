@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   pgQualifiedColumnRef,
+  pgString,
   pgRangeSubselect,
   pgRangeVar,
   pgStringLiteral,
@@ -10,7 +11,11 @@ import {
 import { pgAnd, pgComparison, pgNullTest, pgOr } from '../src/postgresPredicateAst.js';
 import { projectSubstraitToPostgresAst } from '../src/relationalSql/project.js';
 import { renderPostgresAst } from '../src/renderPostgresAst.js';
-import { rewritePostgresSqlOnce, simplifyPostgresSqlAst } from '../src/sqlPresentation/simplify.js';
+import {
+  rewritePostgresSqlOnce,
+  simplifyGeneratedPostgresSqlAst,
+  simplifyPostgresSqlAst,
+} from '../src/sqlPresentation/simplify.js';
 
 import { compositionalFixture } from './relationalSqlFixture.js';
 import {
@@ -28,6 +33,107 @@ function joinBody(ast: PostgresAstNode): Record<string, unknown> {
     unknown
   >;
 }
+
+describe('Opaque view projection profile', () => {
+  function project(ast: PostgresAstNode): ReturnType<typeof simplifyGeneratedPostgresSqlAst> {
+    return simplifyGeneratedPostgresSqlAst(ast, sqlResolution, 'view_projection');
+  }
+
+  it('elides only natural labels on an unaliased physical view', async () => {
+    const source = sqlSelect(
+      [
+        { column: 'client_id', name: 'c0' },
+        { column: 'country', name: 'c1' },
+      ],
+      [pgRangeVar({ schema: 'raw', table: 'client' })]
+    );
+    const ast = sqlSelect(
+      [
+        { column: 'c0', name: 'client_id' },
+        { column: 'c1', name: 'Country Label' },
+      ],
+      [pgRangeSubselect(source, 'result')]
+    );
+    const result = project(ast);
+    const sql = (await renderPostgresAst(result.ast)).replace(/\s+/g, ' ').trim();
+    expect(sql).toBe('SELECT client_id, country AS "Country Label" FROM raw.client');
+    expect(project(result.ast)).toEqual({ ast: result.ast, steps: [] });
+  });
+
+  it('preserves an admitted outer numeric conversion on its rebound column', async () => {
+    const source = sqlSelect(
+      [{ column: 'amount', name: 'c0' }],
+      [pgRangeVar({ schema: 'raw', table: 'orders' })]
+    );
+    const value = {
+      TypeCast: {
+        arg: pgQualifiedColumnRef('result', 'c0'),
+        typeName: {
+          names: [pgString('pg_catalog'), pgString('numeric')],
+          typemod: -1,
+          typmods: [14, 2].map((ival) => ({ A_Const: { ival: { ival } } })),
+        },
+      },
+    };
+    const ast = sqlSelect([], [pgRangeSubselect(source, 'result')], {
+      targetList: [{ ResTarget: { name: 'amount', val: value } }],
+    });
+    const result = project(ast);
+    const sql = (await renderPostgresAst(result.ast)).replace(/\s+/g, ' ').trim();
+    expect(sql).toBe('SELECT CAST(amount AS numeric(14, 2)) AS amount FROM raw.orders');
+    const unverified = { resolvedColumns: sqlResolution.resolvedColumns };
+    expect(
+      simplifyGeneratedPostgresSqlAst(ast, unverified, 'view_projection').retained
+    ).toBeDefined();
+    const innerCast = sqlSelect([{ column: 'amount' }], [pgRangeSubselect(ast, 'q')]);
+    expect(project(innerCast).retained).toBeDefined();
+  });
+
+  it('binds a direct read and fuses only bijective wrappers with their actual aliases', async () => {
+    const ast = nestedSql();
+    const before = globalThis.structuredClone(ast);
+    const result = project(ast);
+    expect(result.retained).toBeUndefined();
+    expect(result.steps.map(({ rule }) => rule)).toEqual([
+      'SQLREAD1.PROJECTION_FUSION',
+      'SQLREAD1.PROJECTION_FUSION',
+    ]);
+    const rendered = (await renderPostgresAst(result.ast)).replace(/\s+/g, ' ').trim();
+    expect(rendered).toMatch(
+      /^SELECT c\.country(?: AS country)?, c\.client_id AS "client_id 2" FROM raw\.client AS c$/i
+    );
+    expect(project(result.ast)).toEqual({ ast: result.ast, steps: [] });
+    expect(ast).toEqual(before);
+  });
+
+  it.each([
+    ['join', joinedSql()],
+    ['predicate', clientSqlWithFilter()],
+    ['pruned child', wrapper(['id'])],
+    ['duplicated child column', wrapper(['id', 'id'])],
+    ['extra child reference', wrapper(['id', 'country', 'country'])],
+    ['unknown column', wrapper(['country', 'absent'])],
+  ] as const)('rejects the entire %s candidate before any rewrite', (_name, ast) => {
+    expect(project(ast)).toMatchObject({ ast, steps: [], retained: expect.anything() });
+  });
+
+  function wrapper(columns: string[]): PostgresAstNode {
+    return sqlSelect(
+      columns.map((column, i) => ({ column, name: 'field_' + i })),
+      [pgRangeSubselect(clientSql(), 'q')]
+    );
+  }
+
+  function clientSqlWithFilter(): PostgresAstNode {
+    return sqlSelect(
+      [{ column: 'country' }],
+      [pgRangeVar({ schema: 'raw', table: 'client', alias: 'c' })],
+      {
+        whereClause: pgComparison('=', pgQualifiedColumnRef('c', 'country'), pgStringLiteral('ES')),
+      }
+    );
+  }
+});
 
 describe('SQLREAD ordered immutable rules', () => {
   it.each([
