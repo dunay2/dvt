@@ -53,7 +53,19 @@ function DestinationDialog({
   const navigate = useNavigate();
   const copy = worksheetFlowEntryCopy[language];
   const back = () => void navigate('/canvas', { replace: true });
-  const pending = phase === 'pending';
+  if (phase === 'pending') {
+    return (
+      <div
+        data-slot="worksheet-flow-pending"
+        className="absolute top-2 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-md border bg-(--surface-panel) px-3 text-sm"
+      >
+        <span role="status">{target?.modelId === null ? copy.openingFlow : copy.pending}</span>
+        <Button type="button" size="sm" variant="ghost" onClick={back}>
+          {copy.back}
+        </Button>
+      </div>
+    );
+  }
   return (
     <Dialog
       open
@@ -61,11 +73,9 @@ function DestinationDialog({
         if (!open) back();
       }}
     >
-      <DialogContent data-slot={pending ? 'worksheet-flow-pending' : 'worksheet-flow-unavailable'}>
+      <DialogContent data-slot="worksheet-flow-unavailable">
         <DialogTitle>{copy.title}</DialogTitle>
-        <DialogDescription>
-          {pending && target?.modelId === null ? copy.openingFlow : copy[phase]}
-        </DialogDescription>
+        <DialogDescription>{copy[phase]}</DialogDescription>
         {target && (
           <p className="break-all text-xs">
             {[target.canvasId, target.modelId].filter(Boolean).join(' · ')}
@@ -75,11 +85,9 @@ function DestinationDialog({
           <Button type="button" variant="outline" onClick={back}>
             {copy.back}
           </Button>
-          {!pending && (
-            <Button type="button" data-slot="worksheet-flow-retry" onClick={retry}>
-              {copy.retry}
-            </Button>
-          )}
+          <Button type="button" data-slot="worksheet-flow-retry" onClick={retry}>
+            {copy.retry}
+          </Button>
         </div>
       </DialogContent>
     </Dialog>

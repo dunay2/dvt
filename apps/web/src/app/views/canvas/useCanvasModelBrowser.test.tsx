@@ -45,11 +45,15 @@ function Harness({
   nodes = [first, second, source],
   projectId = 'project',
   target,
+  onSelectCanvas,
+  closeCode,
   unavailable,
 }: {
   canvasId?: string;
   projectId?: string;
   unavailable?: boolean;
+  onSelectCanvas?: NonNullable<Parameters<typeof useCanvasModelSelection>[0]['onSelectCanvas']>;
+  closeCode?: NonNullable<Parameters<typeof useCanvasModelSelection>[0]['closeCode']>;
   nodes?: readonly CanonicalNode[];
   target?: CanvasInspectorResource;
 }): null {
@@ -65,6 +69,8 @@ function Harness({
     },
     projectRoot: 'root',
     onActivate: onModelActivated,
+    ...(onSelectCanvas && { onSelectCanvas }),
+    ...(closeCode && { closeCode }),
   });
   browser = useCanvasModelBrowser({
     canvasId,
@@ -129,6 +135,33 @@ it.each(['semantic', 'sql'] as const)(
     expect(browser.mode).toBe(view);
     expect(useUiLayoutStore.getState().canvasExplorer.mode).toBe('expanded');
     expect(inspect).not.toHaveBeenCalled();
+  }
+);
+
+it.each(['model', 'code', 'failed-code'] as const)(
+  'settles a cancelled %s departure before switching Flow',
+  async (step) => {
+    const closeCode =
+      step === 'failed-code'
+        ? vi.fn().mockRejectedValue(new Error('save failed'))
+        : vi.fn().mockResolvedValue(false);
+    const onSelectCanvas = vi.fn();
+    const onRejected = vi.fn();
+    const onSelected = vi.fn();
+    render({ onSelectCanvas, closeCode });
+    act(() => model.open(first.id));
+    const onClose = vi.fn<CanvasModelWorkspaceTabContribution['onClose']>();
+    registerTab({ onClose });
+    await act(async () =>
+      model.selectCanvas?.('other', onSelected, { stillCurrent: () => true, onRejected })
+    );
+    expect(onRejected).not.toHaveBeenCalled();
+    await act(async () => onClose.mock.calls[0]![step === 'model' ? 1 : 0]?.());
+    expect(onRejected).toHaveBeenCalledOnce();
+    expect(onSelected).not.toHaveBeenCalled();
+    expect(onSelectCanvas).not.toHaveBeenCalled();
+    expect(model.selected?.id).toBe(first.id);
+    expect(closeCode).toHaveBeenCalledTimes(step === 'model' ? 0 : 1);
   }
 );
 

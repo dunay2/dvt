@@ -1,5 +1,5 @@
 /** Own the scoped list of open Model tabs and the current guarded editor. */
-import { useCallback, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import type { CanonicalNode } from '../../types/canonical';
 import type { WorkspaceScope } from '../../ports/sessionContext';
@@ -24,14 +24,14 @@ import {
 import { resolveCanvasSemanticEditorCopy } from './canvasSemanticEditorCopy';
 import { useCanvasModelTabList } from './useCanvasModelTabList';
 import { syncCanvasInspectedModel } from './useCanvasStoreFacade';
-import type {
-  CanvasShellCanvasCommands,
-  CanvasShellContextualWorkbench,
-} from './canvasShell.types';
-
-type DocumentNavigation = CanvasShellCanvasCommands & {
-  closeCode?: CanvasShellContextualWorkbench['requestClose'];
-};
+import type { CanvasShellCanvasCommands } from './canvasShell.types';
+import type { ProjectCanvasSelectionGuard } from './canvasProjectCanvasLifecycle';
+import {
+  guardModelDeparture,
+  type Departure,
+  type DocumentNavigation,
+  type CurrentModelSelection,
+} from './canvasModelDeparture';
 
 type Selection = Readonly<{
   owner: object;
@@ -39,53 +39,9 @@ type Selection = Readonly<{
   opened: readonly OpenModel[];
 }>;
 
-type CurrentModelSelection = DocumentNavigation & {
-  owner: object;
-  modelIds: ReadonlySet<string>;
-  opened: readonly OpenModel[];
-  selectedId: string | null;
-  workspaceScope?: WorkspaceScope;
-};
-
 function matchingPublishedModel(canvasId: string | null, nodeId: string | null) {
   const { modelTab } = useCanvasWorkspaceMenuContributionStore.getState();
   return modelTab?.canvasId === canvasId && modelTab.nodeId === nodeId ? modelTab : null;
-}
-
-function selectionGuard(
-  current: RefObject<CurrentModelSelection>,
-  { owner, selectedId }: CurrentModelSelection
-) {
-  return () => current.current?.owner === owner && current.current.selectedId === selectedId;
-}
-
-function guardModelDeparture(
-  current: RefObject<CurrentModelSelection>,
-  state: CurrentModelSelection,
-  tab: CanvasModelWorkspaceTabContribution | null,
-  depart: (latest: CurrentModelSelection) => void
-): void {
-  const isCurrent = selectionGuard(current, state);
-  const resume = () => {
-    const latest = current.current;
-    if (latest != null && isCurrent()) depart(latest);
-  };
-  if (tab == null) resume();
-  else tab.onClose(resume);
-}
-
-function guardCodeDeparture(
-  current: RefObject<CurrentModelSelection>,
-  state: CurrentModelSelection,
-  depart: (latest: CurrentModelSelection) => void
-) {
-  if (!state.closeCode) return depart(state);
-  const isCurrent = selectionGuard(current, state);
-  void state.closeCode(isCurrent).then((closed) => {
-    if (!closed) return;
-    const latest = current.current;
-    if (latest != null && isCurrent()) depart(latest);
-  });
 }
 
 function selectPublishedModel(
@@ -197,34 +153,40 @@ export function useCanvasModelSelection({
         }
         return;
       }
-      guardModelDeparture(current, state, currentTab, (latest) => {
-        if (!latest.modelIds.has(nodeId)) return;
-        const tabs = planModelTabSelection(latest.opened, nodeId, view, currentTab);
-        if (tabs == null) return;
-        if (!fromTab) capture(undefined, nodeId);
-        if (!commit(nodeId, tabs)) return;
-        activate(nodeId);
-        if (!fromTab) enter('[data-slot="canvas-model-editor"]');
+      guardModelDeparture(current, state, currentTab, {
+        depart: (latest) => {
+          if (!latest.modelIds.has(nodeId)) return;
+          const tabs = planModelTabSelection(latest.opened, nodeId, view, currentTab);
+          if (tabs == null) return;
+          if (!fromTab) capture(undefined, nodeId);
+          if (!commit(nodeId, tabs)) return;
+          activate(nodeId);
+          if (!fromTab) enter('[data-slot="canvas-model-editor"]');
+        },
       });
     },
     [owner, canvasId, capture, enter, activate, commit]
   );
   const leaveModel = useCallback(
-    (depart: (latest: CurrentModelSelection) => void) => {
+    (depart: Departure, guard?: ProjectCanvasSelectionGuard) => {
       const state = current.current;
-      if (state?.owner !== owner) return;
-      guardModelDeparture(
-        current,
-        state,
-        matchingPublishedModel(canvasId, state.selectedId),
-        (latest) => guardCodeDeparture(current, latest, depart)
-      );
+      if (state?.owner !== owner) return guard?.onRejected();
+      guardModelDeparture(current, state, matchingPublishedModel(canvasId, state.selectedId), {
+        depart,
+        guard,
+        closeCode: true,
+      });
     },
     [canvasId, owner]
   );
   const selectCanvas = useCallback<NonNullable<CanvasShellCanvasCommands['onSelectCanvas']>>(
     (...args) => {
-      if (args[0] !== canvasId) leaveModel((latest) => latest.onSelectCanvas?.(...args));
+      if (args[0] === canvasId) return;
+      const guard = args[2];
+      leaveModel((latest) => {
+        if (latest.onSelectCanvas) latest.onSelectCanvas(...args);
+        else guard?.onRejected();
+      }, guard);
     },
     [canvasId, leaveModel]
   );

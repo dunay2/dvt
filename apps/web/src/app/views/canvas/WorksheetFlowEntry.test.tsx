@@ -118,6 +118,9 @@ it('keeps the explicit URL and waits for the matching document before opening on
   expect(journey.selectCanvas).toHaveBeenCalledOnce();
   const [canvas, , guard] = journey.selectCanvas.mock.calls[0]!;
   expect(canvas).toBe('b');
+  expect(
+    document.querySelector('[data-slot="worksheet-flow-pending"]')?.closest('[role="dialog"]')
+  ).toBeNull();
   expect(guard?.requiredModelId).toBe('orders');
   expect(journey.openModel).not.toHaveBeenCalled();
   await journey.accept();
