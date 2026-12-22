@@ -230,6 +230,15 @@ flowchart LR
   Semantic --> Preview[Derived Preview / SQL]
 ```
 
+### Typed comparison input
+
+Keep the localized **Value** label independent of the comparison field.
+Present the selected field's type beside it as a description of its input.
+The association belongs to the mounted form. Replacing the field updates
+the description without changing the accessible name or rebinding another
+open form. Use the same input when inserting and editing a filter.
+See [filter value accessibility](https://github.com/dunay2/dvt/issues/3263#issuecomment-7947683415).
+
 ### Grouping and measure selection
 
 A single grouping set with one or more distinct direct input keys and one
