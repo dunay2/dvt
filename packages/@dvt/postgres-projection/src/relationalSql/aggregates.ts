@@ -6,14 +6,13 @@ import {
 } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
 
 import { pgCountRows, pgFunction, pgString, type PostgresAstNode } from '../postgresAst.js';
-import { decimalSumScale } from '../postgresDecimal.js';
-import { checkedPostgresDecimal38 } from '../postgresOutputType.js';
 import { countProfile, countValuesProfile } from '../substrait-profile/count.js';
 import { decimalSumProfile } from '../substrait-profile/decimalSum.js';
 import { inspectFunctionProfile } from '../substrait-profile/functions.js';
 import type { FunctionProfile } from '../substrait-profile/invocation.js';
 import { sumOverload, sumProfiles } from '../substrait-profile/sum.js';
 
+import { decimalSumOperand, decimalSumResult } from './decimalSum.js';
 import { aggregateOperandScope, expressionSql, predicateSql } from './expressions.js';
 import { unsupported, type ExpressionScope } from './scope.js';
 
@@ -55,22 +54,12 @@ function lowerValueAggregate(
     const distinct = fn.invocation === AggregateFunction_AggregationInvocation.DISTINCT;
     return withAggregateModifiers(pgFunction('count', value.ast), filter, distinct);
   }
-  if (profile === decimalSumProfile) return lowerDecimalSum(value, fn, scope, filter);
+  if (profile === decimalSumProfile) {
+    const operand = decimalSumOperand(argument.value, value, scope);
+    const sum = withAggregateModifiers(pgFunction('sum', operand), filter);
+    return decimalSumResult(sum, value.type, fn.outputType!, scope);
+  }
   return lowerSum(value, profile, filter);
-}
-
-function lowerDecimalSum(
-  value: ReturnType<typeof expressionSql>,
-  fn: AggregateFunction,
-  scope: ExpressionScope,
-  filter: PostgresAstNode | undefined
-): PostgresAstNode {
-  const scale = decimalSumScale(value.type);
-  if (scale === undefined || scale !== decimalSumScale(fn.outputType!))
-    return unsupported('Decimal SUM requires the input scale on its result.');
-  const sum = withAggregateModifiers(pgFunction('sum', value.ast), filter);
-  if (scope.purpose === 'editable') return sum;
-  return checkedPostgresDecimal38(sum, scale);
 }
 
 function lowerSum(

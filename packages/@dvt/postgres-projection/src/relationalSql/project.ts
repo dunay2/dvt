@@ -12,6 +12,7 @@ import { renderPostgresAst } from '../renderPostgresAst.js';
 import type { DvtPostgresOrderKey } from '../sortFetchPostgresProjection.js';
 
 import { admitSqlSources } from './admission.js';
+import { groupedSelect } from './groupedSelect.js';
 import type { SqlSource } from './physicalSource.js';
 import { producerReadSql, type ProducerSqlBinding } from './producerRead.js';
 import { relationSql } from './relations.js';
@@ -96,6 +97,11 @@ export function projectSubstraitToPostgresAst(
 ): SubstraitPostgresAstProjection {
   const analysis = deriveSubstraitSchemas(document);
   const sources = admitSqlSources(document, analysis, producers);
+  const grouped = groupedSelect(document, analysis, {
+    materializing: resultMode === 'materialization',
+  });
+  if (grouped)
+    return projectSqlResult(document, analysis.index.rootId, grouped, sources, resultMode);
   const rendered = new Map<string, SqlInput>();
   const shared = new SharedSources();
   for (const id of analysis.index.postorder) {

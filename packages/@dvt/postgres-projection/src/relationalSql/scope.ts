@@ -17,20 +17,30 @@ export type SqlInput = Readonly<{
   fields: readonly SchemaField[];
   orderBy: readonly DvtPostgresOrderKey[];
 }>;
+/** A FROM item already bound in the current SELECT scope. */
+export type BoundRange = Readonly<{
+  range: PostgresAstNode;
+  columns: readonly PostgresAstNode[];
+  clauses?: PostgresAstNode | undefined;
+}>;
+export type SqlBinding = SqlInput | BoundRange;
 export type ExpressionScope = Readonly<{
   plan: Plan;
   fields: readonly SchemaField[];
   columns: readonly PostgresAstNode[];
   purpose?: 'editable' | undefined;
+  grouped?: Readonly<{ materializing: boolean }>;
 }>;
 export const columnName = (ordinal: number): string => `c${ordinal}`;
 export function unsupported(message: string): never {
   throw new DvtSubstraitPostgresProjectionError('unsupported_shape', message);
 }
-export function inputColumns(input: SqlInput, alias: string): PostgresAstNode[] {
+export function inputColumns(input: SqlBinding, alias: string): readonly PostgresAstNode[] {
+  if ('range' in input) return input.columns;
   return input.fields.map((_field, ordinal) => pgQualifiedColumnRef(alias, columnName(ordinal)));
 }
-export function inputRange(input: SqlInput, alias: string): PostgresAstNode {
+export function inputRange(input: SqlBinding, alias: string): PostgresAstNode {
+  if ('range' in input) return input.range;
   if (input.sharedName) return pgRangeVar({ table: input.sharedName, alias });
   return pgRangeSubselect(input.ast, alias);
 }

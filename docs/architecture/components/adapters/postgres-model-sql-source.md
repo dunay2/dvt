@@ -2,7 +2,7 @@
 title: PostgreSQL Model SQL Source
 status: Review
 owner: Adapters / Canvas Model Authoring
-last_reviewed: 2026-12-07
+last_reviewed: 2026-12-22
 planning_type: architecture
 ---
 
@@ -759,6 +759,51 @@ digest and ordered field contract allow it to renew the existing definition.
 All placements keep their assigned relation and field identities. Changed field
 names, order or types, stale selection evidence, a missing descriptor or revoked
 access reject the proposal. Only confirmation persists the renewed definition.
+
+### Projecting a grouped physical join
+
+[The grouped SELECT design](https://github.com/dunay2/dvt/issues/4504#issuecomment-7949287661)
+applies in `SYS-ADAPTERS-POSTGRES-PROJECTION` after shared schema and source
+admission. `ProjectCanvasTransformSql`, `PreviewCanvasTransformRows` and the
+PostgreSQL projection for `PreviewPlan` and `StartRun` share this decision.
+The saved plan, field identities, editable SQL and the opt-in
+[SQL presentation rules](postgres-sql-presentation.md) stay independent of it.
+
+```mermaid
+flowchart LR
+    Plan[Admitted Substrait and sources] --> Shape{One grouped join block}
+    Shape -->|No| Nested[Existing SELECT boundaries]
+    Shape -->|Yes| Bind[Bind physical columns by occurrence and ordinal]
+    Bind --> Group[Join predicate, groups, measures and final order]
+    Nested --> Output[Public names and output types]
+    Group --> Output
+    Output --> AST[PostgreSQL AST and existing renderer]
+```
+
+For two physical reads, an inner join, direct grouping keys and an optional
+final ordering, the adapter can bind references in one SELECT. The SELECT
+only mentions columns used by the join, groups, measures or final order.
+The projection still reports the complete protected input schemas. Order by
+the original bound key, preserving direction and NULL placement even when the
+published expression has an output cast. Keep separate boundaries for shared
+or external inputs, filtering, row limits, windows and grouping sets.
+
+The editable route may use the same SELECT layout after
+`ProjectCanvasModelSqlContext` resolves every logical occurrence and published
+column. It binds only the logical names for the current model. A partial
+publication follows the regular visibility rules. `CompileCanvasModelSql`
+can bind that text again without adding layers. The layout may look through
+a project forwarding all ordinals unchanged, or an adjacent identical sort
+including direction and NULL placement. It never removes nodes from the plan.
+
+For a decimal SUM over an exact widening of a physical bigint to
+`numeric(19,0)`, PostgreSQL's native `sum(bigint)` already returns numeric.
+The output retains the precision-38 check. A materialized column takes its
+declared typmod once. An ordinary query must also retain PostgreSQL's
+unconstrained numeric result metadata. A Substrait `sum:i64`, narrowing casts
+and scale changes keep their own checks. Compare the original and emitted SQL
+with an independent native query, including NULLs, duplicates, overflow,
+ordered values, PostgreSQL type identifiers and modifiers, and stored schema.
 
 ## Presentation and currentness
 
