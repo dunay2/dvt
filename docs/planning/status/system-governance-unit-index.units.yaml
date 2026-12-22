@@ -176,6 +176,9 @@ units:
       - apps/api/test/integration/sqlReadProof/oracle.ts
       - apps/api/test/integration/sqlReadProof/postgres.test.ts
       - apps/api/test/integration/sqlReadProof/postgresSourceTypeDiscovery.test.ts
+      - apps/api/test/integration/sqlReadProof/directRead.test.ts
+      - apps/api/test/integration/sqlReadProof/groupedSelect.fixtures.ts
+      - apps/api/test/integration/sqlReadProof/groupedSelect.test.ts
     governance:
       - >-
         docs/planning/proposals/mandatory/runtime-and-contracts/vtx2-generic-execution-workload-projection-plan-20260903.md
@@ -11017,4 +11020,4 @@ units:
     governance:
       - https://github.com/dunay2/dvt/issues/3951#issuecomment-7138257485
       - docs/runbooks/temporal-worker-dbt-plugin-runtime-20260414.md
-projectionSha256: d1a1f5b33a07b602f801613a51927bd5d40134f1dc602a24e1864b8fa39aec45
+projectionSha256: 37b934145cbaa0752a161b92f67185a28ec868ab6d78fe6c682ff0f3d35a4539
