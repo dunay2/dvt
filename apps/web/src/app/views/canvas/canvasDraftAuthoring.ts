@@ -233,6 +233,7 @@ export function buildCanvasAuthoringDraft(
       kind: input.canvas.kind,
       title: input.canvas.title,
       ...(input.canvas.environmentId == null ? {} : { environmentId: input.canvas.environmentId }),
+      ...(input.canvas.layout == null ? {} : { layout: input.canvas.layout }),
       ...(input.canvas.defaultPermission == null
         ? {}
         : { defaultPermission: input.canvas.defaultPermission }),

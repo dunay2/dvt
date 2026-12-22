@@ -9,7 +9,6 @@ import {
   createApiWorkspaceGraphSnapshotQueryPort,
 } from './workspacePorts.api';
 import {
-  createApiFlowViewRemovalCommandPort,
   createApiWorkspaceFileContentCommandPort,
   createApiWorkspaceFilesQueryPort,
 } from './workspaceFiles.api';
@@ -43,7 +42,6 @@ export function createApiWorkspacePortHarness(
       apiClient,
       frontendOperabilitySink
     ),
-    flowViewRemovalCommand: createApiFlowViewRemovalCommandPort(apiClient),
     workspaceFileContentCommand: createApiWorkspaceFileContentCommandPort(apiClient),
   };
 }

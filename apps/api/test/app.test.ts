@@ -69,7 +69,6 @@ describe('buildApp composition root smoke', () => {
   it.each([
     ['PUT', '/workspace/graph/draft', 'http://localhost:4174'],
     ['PATCH', '/workspace/warehouse/connections/local-postgres-proof', 'http://localhost:5173'],
-    ['DELETE', '/workspace/files/views%2FOrders.flow.json', 'http://localhost:5173'],
   ])('allows browser preflight for %s on %s', async (method, url, origin) => {
     await withAppEnv(BASE_APP_ENV, async ({ app }) => {
       const headers = ['authorization', 'content-type', 'x-tenant-id', 'x-project-id'];

@@ -225,6 +225,27 @@ current document. Returning to the current Flow from a Model or SQL document
 does not author a second project revision. Closing a tab only changes the
 visible list. Removing a Flow is an explicit `DeleteProjectCanvas` command.
 
+The same Flows collection owns **Save Flow** and **Git versions** (#4507).
+The protected Workspace Graph Draft is the only project working copy.
+The project canvas lifecycle reads `GetWorkspaceGraphDraft` and submits a
+document change through the existing graph authoring port and
+`SaveWorkspaceGraphDraft`. Saving captures the selected document's durable
+graph, node positions and explicit layout. Ordinary pan, zoom and tab changes
+remain session actions. A confirmed save can request a separate
+`CommitWorkspaceFileVersion` for exactly that revision. Report Git failure
+separately if the project save succeeded.
+
+[Workspace Version Control](../code-workbench-workspace-files-component.md)
+owns history, immutable content and publication. History and preview use
+file and graph read grants for the same tenant, project and environment.
+Opening a version cannot select, save, execute or publish a graph. To replace a
+Flow, first show its read-only graph and request confirmation. Require graph
+write access and a clean, still-current draft revision. Reject foreign
+identities, missing or stale references, dirty working sets and loss of a
+producer used by another Flow. Preserve all unrelated documents. Cancelling
+has no write effect. `DeleteProjectCanvas` remains the only Flow deletion
+command. The separate Views collection and view-file deletion rail are retired.
+
 The explicit Semantic/SQL browsing mode is a separate navigation intent through
 `SelectCanvasWorkbenchTab`. Its icon reveals the existing project list and opens
 the requested surface for the current eligible Model, the last accepted Model

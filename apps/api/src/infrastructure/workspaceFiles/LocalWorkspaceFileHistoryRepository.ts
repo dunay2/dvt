@@ -1,8 +1,6 @@
 /** Owned concern: persist and project version history for one scoped workspace file. */
 import path from 'node:path';
 
-import { flowViewName } from '@dvt/contracts';
-
 import type { DbtProjectGitStatus } from '../../application/ports/dbtProjectGit.js';
 import { isNativeVersionPath } from '../../application/ports/workspaceFileHistory.js';
 import type {
@@ -32,7 +30,7 @@ const COMMIT_ID = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/;
 
 function isVersionedWorkspaceFile({ workspacePath: file }: FileVersionAddress): boolean {
   if (file.startsWith('operations/')) return path.posix.extname(file).toLowerCase() === '.sql';
-  return flowViewName(file) !== null || isNativeVersionPath(file);
+  return isNativeVersionPath(file);
 }
 
 export class LocalWorkspaceFileHistoryRepository
@@ -108,8 +106,7 @@ export class LocalWorkspaceFileHistoryRepository
     input: CommitWorkspaceFileVersionInput,
     address: FileVersionAddress
   ): Promise<WorkspaceFileVersionCommitResult> {
-    if (isNativeVersionPath(input.path))
-      return commitNativeFlow({ address, input, scope, files: this.files });
+    if (isNativeVersionPath(input.path)) return commitNativeFlow({ address, input, scope });
     const file = await this.files.getFileContent(scope, input.path);
     if (file.contentSha256 !== input.expectedContentSha256) return { kind: 'conflict' };
 

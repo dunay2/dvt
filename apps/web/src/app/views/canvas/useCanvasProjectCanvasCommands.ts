@@ -1,5 +1,6 @@
 /** Owned concern: adapt project Canvas create/select actions to the current guarded draft command DTO. */
 import { useCallback, useMemo } from 'react';
+import { executeFlowRevision, type FlowRevisionCommand } from './canvasFlowRevisionCommand';
 import { useSessionContext, useShellFeedback } from '../../services/AppServicesContext';
 import type { SessionContextPort, WorkspaceScope } from '../../ports/sessionContext';
 import type { ShellCanvasOperation } from '../../ports/shellFeedback';
@@ -101,7 +102,7 @@ function useCreateCanvasDocument(
   );
 }
 
-function matchesDeletionOwner(
+function matchesCommandOwner(
   workspace: WorkspaceScope,
   session: SessionContextPort,
   principal: string | null
@@ -111,6 +112,21 @@ function matchesDeletionOwner(
   return (
     sameWorkspaceScopeIdentity(workspace, current) &&
     principal === useAuthorizationStore.getState().principalId
+  );
+}
+
+function useFlowRevision(
+  commandDto: CanvasProjectCanvasLifecycleCommandDto,
+  scope: WorkspaceScope
+): FlowRevisionCommand {
+  const principal = useAuthorizationStore((state) => state.principalId);
+  const context = useSessionContext();
+  return useCallback(
+    (request) =>
+      executeFlowRevision(commandDto, request, () =>
+        matchesCommandOwner(scope, context, principal)
+      ),
+    [commandDto, scope, context, principal]
   );
 }
 
@@ -128,7 +144,7 @@ function useProjectRemoval(
   const view = useMemo(() => describeProjectRemoval(record), [record]);
   return useMemo(() => {
     if (!view || !principal) return undefined;
-    const stillCurrent = () => matchesDeletionOwner(workspaceScope, context, principal);
+    const stillCurrent = () => matchesCommandOwner(workspaceScope, context, principal);
     return {
       ...view,
       ownerId: principal,
@@ -161,7 +177,7 @@ export function useCanvasProjectCanvasCommands({
   draftSession: CanvasDraftSession;
 }): Pick<
   CanvasDraftLifecycle,
-  'handleCreateCanvasDocument' | 'handleSelectCanvasDocument' | 'projectRemoval'
+  'handleCreateCanvasDocument' | 'handleSelectCanvasDocument' | 'projectRemoval' | 'flowRevision'
 > {
   const commandDto = useMemo(
     () => ({
@@ -199,5 +215,6 @@ export function useCanvasProjectCanvasCommands({
   const handleCreateCanvasDocument = useCreateCanvasDocument(commandDto, report);
   const handleSelectCanvasDocument = useSelectCanvasDocument(commandDto, report);
   const projectRemoval = useProjectRemoval(commandDto, workspaceScope, draftSession, report);
-  return { handleCreateCanvasDocument, handleSelectCanvasDocument, projectRemoval };
+  const flowRevision = useFlowRevision(commandDto, workspaceScope);
+  return { handleCreateCanvasDocument, handleSelectCanvasDocument, projectRemoval, flowRevision };
 }

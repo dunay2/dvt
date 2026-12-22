@@ -8,24 +8,21 @@ import {
   WorkspaceGraphAuthoringEdgeSchema,
   type WorkspaceGraphAuthoringDraft as Draft,
 } from '@dvt/contracts';
-import { flowViewName } from '@dvt/contracts';
 
 const scopeSchema = z
   .object({ tenantId: z.string(), projectId: z.string(), environmentId: z.string() })
   .strict();
-const header = z.object({ version: z.literal(1), scope: scopeSchema });
+const header = z.object({ scope: scopeSchema });
 const project = header
   .extend({
+    version: z.literal(2),
     revision: z.string().min(1),
     draft: WorkspaceGraphAuthoringDraftSchema,
-    views: z.record(
-      z.string().refine((path) => !!flowViewName(path)),
-      z.string()
-    ),
   })
   .strict();
 const model = header
   .extend({
+    version: z.literal(1),
     canvasId: z.string().min(1),
     node: WorkspaceGraphAuthoringNodeSchema,
     inputs: z.array(WorkspaceGraphAuthoringEdgeSchema),
@@ -70,7 +67,6 @@ function replaceModel(draft: Draft, archive: Model, path: string) {
     draft: WorkspaceGraphAuthoringDraftSchema.parse({ ...next, canvases }),
     current,
     original: { node, inputs: archive.inputs },
-    views: {},
   };
 }
 type Read = Readonly<{
@@ -88,5 +84,5 @@ export function readNativeVersion({ scope, draft, path, content }: Read) {
     throw new Error('Project mismatch');
   if (path !== projectPath) return replaceModel(draft, model.parse(raw), path);
   const archive = project.parse(raw);
-  return { draft: archive.draft, current: draft, original: archive.draft, views: archive.views };
+  return { draft: archive.draft, current: draft, original: archive.draft };
 }

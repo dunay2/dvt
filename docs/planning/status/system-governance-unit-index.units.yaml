@@ -176,6 +176,9 @@ units:
       - apps/api/test/integration/sqlReadProof/oracle.ts
       - apps/api/test/integration/sqlReadProof/postgres.test.ts
       - apps/api/test/integration/sqlReadProof/postgresSourceTypeDiscovery.test.ts
+      - apps/api/test/integration/sqlReadProof/directRead.test.ts
+      - apps/api/test/integration/sqlReadProof/groupedSelect.fixtures.ts
+      - apps/api/test/integration/sqlReadProof/groupedSelect.test.ts
     governance:
       - >-
         docs/planning/proposals/mandatory/runtime-and-contracts/vtx2-generic-execution-workload-projection-plan-20260903.md
@@ -1364,13 +1367,13 @@ units:
     name: Named Flow view removal
     parent: SYS-API-APPLICATION-SERVICES
     level: component
-    status: review
+    status: superseded
     childrenRequired: false
-    ownedConcern: >-
-      Authorize the working copy identity and prepare the scoped conditional removal after access
-      checks.
+    ownedConcern:
+      Named layouts retired. The current Flow owns its project lifecycle and full Git revision.
     dddOwner: Workspace Files / named Flow view working copy
-    cqRails: DeleteFlowView
+    cqRails:
+      none - named Flow view removal superseded by project Flow lifecycle and Git file history
     responsibilities:
       - >-
         Validate the canonical named view, its stored project scope and the observed revision before
@@ -1379,12 +1382,7 @@ units:
       - Graph editing, git history mutation, physical warehouse changes and authentication.
     reasonsToChange:
       - View identity, file scope or compare-and-swap receipt requirements change.
-    publicApi:
-      - DeleteFlowViewUseCase.execute
-    owns:
-      - apps/api/src/application/services/deleteFlowViewUseCase.ts
-      - apps/api/test/application/services/deleteFlowViewUseCase.test.ts
-      - apps/api/test/fixtures/namedFlowView.ts
+    owns: []
     invariants:
       - No successful receipt without validation and a confirmed conditional repository delete.
     transitions:
@@ -2322,7 +2320,7 @@ units:
     cqRails: >-
       ListWorkspaceFiles; GetWorkspaceFileContent; SaveWorkspaceFileContent;
       GetWorkspaceFileHistory; CommitWorkspaceFileVersion; GetWorkspaceFileVersionContent;
-      GetDbtProjectGitStatus; DeleteFlowView
+      GetDbtProjectGitStatus
     responsibilities:
       - >-
         Adapt the existing scoped workspace file tree/content/save and history/version ports,
@@ -2345,7 +2343,6 @@ units:
       - apps/api/test/entrypoints/http/workspaceFilesRoutes.test.ts
       - apps/api/src/entrypoints/http/workspaceFileVersionCommitBody.ts
       - apps/api/src/entrypoints/http/workspaceFileRevisionInput.ts
-      - apps/api/test/entrypoints/http/deleteFlowViewRoutes.test.ts
       - apps/api/test/entrypoints/http/workspaceFilesRoutes.fixture.ts
     invariants:
       - >-
@@ -2522,7 +2519,7 @@ units:
       Implement the existing scoped filesystem file-tree, content and CAS repository port without
       owning UI state or semantic authoring.
     dddOwner: WorkspaceFileTree / WorkspaceFileContent
-    cqRails: ListWorkspaceFiles,GetWorkspaceFileContent,SaveWorkspaceFileContent,DeleteFlowView
+    cqRails: ListWorkspaceFiles,GetWorkspaceFileContent,SaveWorkspaceFileContent
     responsibilities:
       - >-
         Read and mutate authorized scoped workspace text through the existing filesystem repository
@@ -9629,7 +9626,7 @@ units:
       metadata and explicit default/project-workspace presentation.
     dddOwner: CodeViewProps / FileContent / WorkspaceFileSaveReceipt
     cqRails: >-
-      ListWorkspaceFiles;GetWorkspaceFileContent;SaveWorkspaceFileContent;GetWorkspaceFileHistory;AnalyzeSelectedDbtModel;ProjectDbtGraphFromFiles;PreviewPlan;StartRun;DeleteFlowView
+      ListWorkspaceFiles;GetWorkspaceFileContent;SaveWorkspaceFileContent;GetWorkspaceFileHistory;AnalyzeSelectedDbtModel;ProjectDbtGraphFromFiles;PreviewPlan;StartRun
     responsibilities:
       - >-
         Coordinate accepted scoped file selection and passive metadata through the existing query
@@ -11023,4 +11020,4 @@ units:
     governance:
       - https://github.com/dunay2/dvt/issues/3951#issuecomment-7138257485
       - docs/runbooks/temporal-worker-dbt-plugin-runtime-20260414.md
-projectionSha256: e3ec3836689a61016fa1916a9b5c31a1bcfb0de92761b6b97b5e3b11c4500cda
+projectionSha256: 37b934145cbaa0752a161b92f67185a28ec868ab6d78fe6c682ff0f3d35a4539

@@ -3,7 +3,6 @@
  */
 import type { FastifyInstance } from 'fastify';
 
-import { DeleteFlowViewUseCase } from '../../application/services/deleteFlowViewUseCase.js';
 import { GetWorkspaceFileContentUseCase } from '../../application/services/getWorkspaceFileContentUseCase.js';
 import { ListWorkspaceFilesUseCase } from '../../application/services/listWorkspaceFilesUseCase.js';
 import { SaveWorkspaceFileContentUseCase } from '../../application/services/saveWorkspaceFileContentUseCase.js';
@@ -51,7 +50,6 @@ export function registerProtectedWorkspaceFilesRouteGroup(
     ),
     listUseCase: new ListWorkspaceFilesUseCase(repository),
     saveUseCase: new SaveWorkspaceFileContentUseCase(repository),
-    deleteFlowView: new DeleteFlowViewUseCase(repository),
     rateLimit: {
       max: options.env.DVT_PROTECTED_RUNTIME_RATE_LIMIT_MAX,
       timeWindow: options.env.DVT_PROTECTED_RUNTIME_RATE_LIMIT_TIME_WINDOW_MS,

@@ -223,46 +223,53 @@ flowchart LR
   Save -->|Stale digest or denied access| Recovery[Existing synchronization recovery]
 ```
 
-### Native Flow model and project versions (#4378)
+### Native Flow, model and project versions (#4378, #4507)
 
-The existing Workspace Version Control rails own native revisions. The
-protected authoring draft remains the working copy. A user can commit a model
-or the complete confirmed project. A Flow view alone stores only presentation.
+The working copy is the protected authoring draft. The user can commit a single
+Flow, a model or the whole project. Each native object is projected by the
+server from the confirmed revision. A project commit captures the graph and its
+Flow, source and model projections atomically.
 
 ```mermaid
 flowchart LR
   Draft[GetWorkspaceGraphDraft] --> Revision[Check confirmed revision]
   Revision --> Model[One native model and incoming bindings]
-  Revision --> Project[Confirmed graph and saved view files]
+  Revision --> Project[Confirmed project]
+  Revision --> Flow[One complete Flow and layout]
   Model --> Tree[Scoped Git tree]
   Project --> Tree
+  Flow --> Tree
   Tree --> CAS[CommitWorkspaceFileVersion]
-  CAS --> Review[History and version comparison]
+  CAS --> Review[History and read-only review]
   Review --> Candidate[Local candidate]
   Candidate -->|Confirm expected revision| Save[SaveWorkspaceGraphDraft]
 ```
 
 - **CommitWorkspaceFileVersion** (command, Workspace Version Control).
   The HTTP workspace history adapter and IWorkspaceFileVersionCommandPort
-  also accept virtual paths under `raven/`. These reference a confirmed
-  graph revision (SHA-256 of its opaque revision token), never bytes from
-  a similarly named workspace file. Require file save and view plus protected
-  graph read in the identical tenant, project and environment. Derive the
-  author from the principal. Reject unavailable or stale drafts. Preserve
-  regular SQL and presentation file history.
+  accept virtual paths under `raven/`. These reference a confirmed graph
+  revision by the SHA-256 of its opaque token. Authorize file save and view
+  plus protected graph read in the identical tenant, project and environment.
+  Derive the author from the principal. Reject unavailable or stale drafts.
+  Use one guarded Git ref update. A single-document commit changes one path.
+  Preserve normal operation SQL history.
 - **GetWorkspaceFileHistory** and **GetWorkspaceFileVersionContent** (queries,
   same context, IWorkspaceFileHistoryRepository). Require file and graph
-  read. Address a model by the digest of its Flow and node IDs. Use one
-  native Git branch per scoped repository. A model commit changes one path.
-  A project commit captures the confirmed graph and saved views, with model,
-  source and view projections for path history. The project record is the
-  consistent restore point. Projections are derived from that record at
-  commit time. Never reconstruct an old project from the latest models.
-  Publish by a single guarded ref update, avoiding a loop of file commits.
-- Negative cases include missing graph authorization, stale revisions,
+  read. Address a model by the digest of its Flow and node IDs. Address a Flow
+  by `raven/flows/<sha256(canvasId)>.flow.json` on the native project branch.
+  Its immutable contents carry scope and one complete authoring workspace,
+  including all nodes, edges, visible node IDs, positions and saved layout.
+  Renaming a Flow preserves its history. The project envelope is version 2,
+  storing the complete draft without a separate collection of layouts. The
+  single-Flow and model envelopes are version 1. Never reconstruct a project
+  revision from the latest projected objects.
+- Reject missing graph authorization, stale revisions, noncanonical paths,
   invalid scope or identities, absent paths, conflicting dependencies and
   commit attempts from a pending or failed draft. File-authoritative dbt
   editing retains its existing owner.
+- Named presentation files and their deletion endpoint are retired. Existing
+  file bytes and Git objects stay untouched. There is no migration or implicit
+  conversion of a presentation file into a graph.
 
 ### Review and commit an authored dbt project (#3747)
 
@@ -364,51 +371,12 @@ flowchart LR
   CAS --> Sync
 ```
 
-| Rail                                   | Owner and domain object                              | Application port and adapter                                                               | Admission and negative evidence                                                                                                                                                            |
-| -------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `GetWorkspaceFileHistory` query        | Workspace Version Control, file history projection   | `IWorkspaceFileHistoryRepository`, protected `GET /workspace/file-history/:path`           | `workspaceFilesView` on the exact workspace and canonical file path. Missing repository returns empty, while invalid cursor or unavailable Git rejects.                                    |
-| `GetWorkspaceFileVersionContent` query | Workspace Version Control, immutable file revision   | `IWorkspaceFileHistoryRepository`, protected `GET /workspace/file-history/:path/:revision` | Same read scope. Invalid SHA, a commit outside the selected file history, or a different scope rejects.                                                                                    |
-| `CommitWorkspaceFileVersion` command   | Workspace Version Control, scoped Git file reference | `IWorkspaceFileVersionCommandPort`, protected `POST /workspace/file-history/:path`         | `workspaceFilesSave` on the exact workspace, published operation SQL or a named Flow view, and required synchronized SHA. Stale digest, scope mismatch, or conflicting ref update rejects. |
-| `SaveWorkspaceFileContent` command     | Workspace Files, working-tree content                | Existing file command and protected `POST /workspace/files/:path`                          | Restoration uses existing scope, CAS and editability. A stale working copy or retired editor cannot overwrite another file.                                                                |
-
-### Named Flow view files
-
-`views/<name>.flow.json` is an additional flat versionable workspace path.
-`ListWorkspaceFiles` and `GetWorkspaceFileContent` use the existing scoped
-file query port. `SaveWorkspaceFileContent` uses absence on creation and
-the last observed content digest on update via the existing command port.
-The version command above accepts the same restricted filename in this
-directory only. Neither arbitrary JSON nor nested paths become versionable.
-The Flow reader validates the versioned payload before applying it.
-Test duplicate names, concurrent changes, invalid paths, wrong projects,
-unreachable revisions and a failure after the working copy was saved.
-
-The `FlowView.v1` contract owns the flat canonical NFC path and scoped view
-document. Web layout projection and the conditional removal command validate
-the presentation payload, including unique positioned node identifiers and
-bounded zoom. Git uses the same path predicate and retains the original bytes.
-It does not interpret presentation settings.
-
-#### Remove a named Flow view
-
-`DeleteFlowView` is a Workspace Files command. Its object is the named view's
-working copy and the content revision inspected by the caller. The Explorer
-reads the exact project file, displays its name for confirmation and sends
-the observed digest through `IFlowViewRemovalCommandPort`. The protected
-`DeleteFlowViewUseCase` checks the canonical path, revision, full view document
-and stored tenant, project and environment against the authorized scope.
-Both `workspace:files:view` and `workspace:files:save` are required for that
-scope. Only `IWorkspaceFileRepository.deleteFileContent` can remove the file,
-using its existing content precondition under the workspace lock.
-
-The application preflight advertises DELETE to the browser alongside the other
-workspace mutations, using the existing origin policy. Authorization and the
-content SHA revision are checked on the actual request. A matching receipt
-invalidates the file tree and current working-copy selection. Closing or
-cancelling leaves the file and graph untouched. No removal changes a model,
-Flow, viewport, physical relation or Git commit. Negative tests cover invalid
-paths, malformed or foreign content, missing grants, stale revisions before
-confirmation or at the repository, and responses after an authority change.
+| Rail                                   | Owner and domain object                              | Application port and adapter                                                               | Admission and negative evidence                                                                                                                                                                 |
+| -------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GetWorkspaceFileHistory` query        | Workspace Version Control, file history projection   | `IWorkspaceFileHistoryRepository`, protected `GET /workspace/file-history/:path`           | `workspaceFilesView` on the exact workspace and canonical file path. Missing repository returns empty, while invalid cursor or unavailable Git rejects.                                         |
+| `GetWorkspaceFileVersionContent` query | Workspace Version Control, immutable file revision   | `IWorkspaceFileHistoryRepository`, protected `GET /workspace/file-history/:path/:revision` | Same read scope. Invalid SHA, a commit outside the selected file history, or a different scope rejects.                                                                                         |
+| `CommitWorkspaceFileVersion` command   | Workspace Version Control, scoped Git file reference | `IWorkspaceFileVersionCommandPort`, protected `POST /workspace/file-history/:path`         | `workspaceFilesSave` on the exact workspace, a published operation or authorized native object, and required synchronized SHA. Stale digest, scope mismatch, or conflicting ref update rejects. |
+| `SaveWorkspaceFileContent` command     | Workspace Files, working-tree content                | Existing file command and protected `POST /workspace/files/:path`                          | Restoration uses existing scope, CAS and editability. A stale working copy or retired editor cannot overwrite another file.                                                                     |
 
 ## Public API
 
@@ -450,12 +418,11 @@ a second semantic graph.
 
 ### HTTP Adapter
 
-| Route                         | Rail                     |
-| ----------------------------- | ------------------------ |
-| GET /workspace/files          | ListWorkspaceFiles       |
-| GET /workspace/files/:path    | GetWorkspaceFileContent  |
-| POST /workspace/files/:path   | SaveWorkspaceFileContent |
-| DELETE /workspace/files/:path | DeleteFlowView           |
+| Route                       | Rail                     |
+| --------------------------- | ------------------------ |
+| GET /workspace/files        | ListWorkspaceFiles       |
+| GET /workspace/files/:path  | GetWorkspaceFileContent  |
+| POST /workspace/files/:path | SaveWorkspaceFileContent |
 
 Every route requires tenant/project/environment scope and the protected runtime
 authorization boundary. Query reads do not grant write authority. Canonical
@@ -467,7 +434,6 @@ The existing capability-specific ports in `app/ports/workspace.ts` remain:
 
 - IWorkspaceFilesQueryPort: listFiles and getFileContent.
 - IWorkspaceFileContentCommandPort: saveFileContent with expectedRevision.
-- IFlowViewRemovalCommandPort deletes a named working copy at its observed digest.
 - IWorkspaceFileHistoryQueryPort: scoped file history.
 
 The API adapters build endpoints from the current session scope. A mock adapter

@@ -10,7 +10,6 @@ import {
   WorkspaceFileNotFoundError,
 } from '../../application/ports/workspaceFiles.js';
 import type { AuthorizeCommandScopeService } from '../../application/services/authorizeCommandScopeService.js';
-import type { DeleteFlowViewUseCase } from '../../application/services/deleteFlowViewUseCase.js';
 import type { GetWorkspaceFileContentUseCase } from '../../application/services/getWorkspaceFileContentUseCase.js';
 import type { ListWorkspaceFilesUseCase } from '../../application/services/listWorkspaceFilesUseCase.js';
 import type { SaveWorkspaceFileContentUseCase } from '../../application/services/saveWorkspaceFileContentUseCase.js';
@@ -19,12 +18,8 @@ import { HTTP_ERROR_REASON } from './httpErrorReasonCatalog.js';
 import { httpErrorTranslation } from './httpErrorTranslation.js';
 import { badRequestIssue, type RouteParseResult } from './routeParseIssue.js';
 import { RUNTIME_ROUTE_PATH } from './runtimeRoutes.constants.js';
+import { parseSaveWorkspaceFileContentBody } from './workspaceFileRevisionInput.js';
 import {
-  parseSaveWorkspaceFileContentBody,
-  parseViewRemoval,
-} from './workspaceFileRevisionInput.js';
-import {
-  authorizeFlowViewRemoval,
   authorizeWorkspaceFilesRequest,
   type WorkspaceFilesQuery,
 } from './workspaceFilesRequestScope.js';
@@ -43,7 +38,6 @@ type WorkspaceFilesRouteDeps = {
   readonly authorizer: AuthorizeCommandScopeService;
   readonly listUseCase: ListWorkspaceFilesUseCase;
   readonly getUseCase: GetWorkspaceFileContentUseCase;
-  readonly deleteFlowView: DeleteFlowViewUseCase;
   readonly saveUseCase: SaveWorkspaceFileContentUseCase;
   readonly rateLimit: { readonly max: number; readonly timeWindow: number };
 };
@@ -55,7 +49,6 @@ export function registerWorkspaceFilesRoutes(
   registerList(app, deps);
   registerFileQuery(app, deps);
   registerSave(app, deps);
-  registerViewRemoval(app, deps);
 }
 
 type DirectoryQuery = { directory?: string; cursor?: string };
@@ -123,20 +116,6 @@ function registerSave(app: FastifyInstance, deps: WorkspaceFilesRouteDeps): void
 
       await handleMutation(reply, parseSaveWorkspaceFileContentBody(request.body), (input) =>
         deps.saveUseCase.execute(authorized.scope, { path: request.params.path, ...input })
-      );
-    }
-  );
-}
-
-function registerViewRemoval(app: FastifyInstance, deps: WorkspaceFilesRouteDeps): void {
-  app.delete<{ Params: WorkspaceFilePathParams; Querystring: WorkspaceFilesQuery; Body: unknown }>(
-    RUNTIME_ROUTE_PATH.workspaceFileContent,
-    { config: { rateLimit: deps.rateLimit } },
-    async (request, reply) => {
-      const authorized = await authorizeFlowViewRemoval(request, reply, deps);
-      if (!authorized) return;
-      await handleMutation(reply, parseViewRemoval(request.body), (input) =>
-        deps.deleteFlowView.execute(authorized.scope, { path: request.params.path, ...input })
       );
     }
   );

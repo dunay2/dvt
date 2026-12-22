@@ -5,7 +5,6 @@ import type { FieldChange } from './modelVersionDiff';
 import { projectPath } from './modelVersionTargets';
 import type { VersionCopy } from './modelVersionCopy';
 import type { ModelVersionsState, ReviewTarget } from './useModelVersions';
-import { ArchivedViews } from './ArchivedViews';
 import styles from './ModelVersions.module.css';
 
 type Props = Readonly<{ copy: VersionCopy; target: ReviewTarget; version: ModelVersionsState }>;
@@ -33,18 +32,11 @@ export function VersionComparison(props: Props) {
 }
 function ReviewActions({ copy, version, target }: Props) {
   const { review, status } = version;
-  if (!review) return null;
+  if (!review?.changed || !target.apply) return null;
   return (
-    <>
-      {target.apply && review.changed && (
-        <Button disabled={status.busy || !target.durable} onClick={version.prepare}>
-          {copy.prepare}
-        </Button>
-      )}
-      {target.writable && Object.keys(review.views).length > 0 && (
-        <ArchivedViews key={version.revision} views={review.views} copy={copy} />
-      )}
-    </>
+    <Button disabled={status.busy || !target.durable} onClick={version.prepare}>
+      {copy.prepare}
+    </Button>
   );
 }
 function Confirmation({ copy, version, target }: Props) {

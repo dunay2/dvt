@@ -283,8 +283,9 @@ See [QA10 output selection](https://github.com/dunay2/dvt/issues/3824#issuecomme
 
 ### Inputs in the model inspector
 
-The project Explorer lists resources, Flows, models and saved views. Its
-filter belongs to the project. The right side of the model workbench
+The project Explorer lists Flows, sources and models. Flow rows expose
+[project saves and Git history](../code-workbench-workspace-files-component.md#native-flow-model-and-project-versions-4378-4507).
+The filter belongs to the project. The right side of the model workbench
 contains the single Model inputs disclosure, a local filter and the
 inspector for the active selection. Entering a model exposes its inputs.
 The model background and the model title return to the model inspector.
