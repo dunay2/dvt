@@ -334,6 +334,21 @@ describe('Workbench pending binary operations', () => {
       cy.get('[data-slot="canvas-card-removal-confirm"]').click();
       dragWorkbenchSource('orders');
       cy.contains(read, 'orders').closest('li').as('replacement', { type: 'static' });
+      cy.get('@join').then(($join) => {
+        const card = $join[0]!.getBoundingClientRect();
+        cy.get('@replacement').should(($replacement) => {
+          const input = $replacement[0]!.getBoundingClientRect();
+          expect(
+            Math.min(
+              card.right - input.left,
+              input.right - card.left,
+              card.bottom - input.top,
+              input.bottom - card.top
+            ),
+            'replacement does not cover the JOIN'
+          ).to.be.at.most(0);
+        });
+      });
       connectWorkbenchProducer({ producer: '@replacement', consumer: '@join', port: 1 });
       cy.get('[data-slot="canvas-staged-operation-reconfigure"]').should('be.enabled');
       cy.get('[data-slot="canvas-relational-tree-apply"]').click();

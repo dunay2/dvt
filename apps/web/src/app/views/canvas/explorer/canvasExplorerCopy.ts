@@ -58,6 +58,10 @@ const en = {
   models: 'Models',
   sources: 'Sources',
   modelInputs: 'Model inputs',
+  instanceCount: 'Instances',
+  searchInputs: 'Filter inputs',
+  clearInputs: 'Clear input filter',
+  modelProperties: 'Model properties',
   chooseModelContext: 'Choose a Model block',
   modelContextDescription:
     'This Model appears more than once on the Flow. Choose the block whose inputs you want to use.',
@@ -116,6 +120,10 @@ const es: typeof en = {
   models: 'Modelos',
   sources: 'Fuentes',
   modelInputs: 'Entradas del modelo',
+  instanceCount: 'Instancias',
+  searchInputs: 'Filtrar entradas',
+  clearInputs: 'Quitar filtro de entradas',
+  modelProperties: 'Propiedades del modelo',
   chooseModelContext: 'Elegir un bloque del modelo',
   modelContextDescription:
     'Este modelo aparece varias veces en el Flow. Elige el bloque cuyas entradas quieres utilizar.',

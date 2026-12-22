@@ -4,6 +4,8 @@ import type {
   CanvasRelationalTreeCatalogueItem,
   CanvasRelationalTreeWorkbenchCopy,
 } from './canvasRelationalTreeWorkbench.types';
+import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
+import { resolveCanvasExplorerCopy } from './explorer/canvasExplorerCopy';
 import { writeCanvasRelationalSourceDrag } from './canvasRelationalTreeDrag';
 
 const stateClass = {
@@ -14,37 +16,44 @@ const stateClass = {
 
 export function CanvasRelationalTreeSourceCard({
   item,
+  count,
   copy,
   draggable,
   onSelect,
 }: Readonly<{
   item: CanvasRelationalTreeCatalogueItem;
+  count: number;
   copy: CanvasRelationalTreeWorkbenchCopy;
   draggable: boolean;
   onSelect: (item: CanvasRelationalTreeCatalogueItem) => void;
 }>): JSX.Element {
+  const labels = resolveCanvasExplorerCopy(useApplicationLanguageStore((state) => state.language));
   const stateLabel = {
     participating: copy.relationalTreeParticipatingLabel,
     pending: copy.relationalTreePendingLabel,
     missing: copy.relationalTreeMissingLabel,
   } as const;
   const StatusIcon = { participating: Check, pending: Circle, missing: TriangleAlert }[item.state];
+  const missing = item.state === 'missing' || !item.sourceNodeId;
+  const canDrag = draggable && !missing;
+  const hint = draggable ? copy.relationalTreeSourceActionHint : null;
+  const title = [item.label, stateLabel[item.state], item.reason, hint].filter(Boolean).join(' · ');
   return (
     <button
       type="button"
-      title={`${item.label} · ${stateLabel[item.state]}${item.reason == null ? '' : ` · ${item.reason}`}${draggable ? ` · ${copy.relationalTreeSourceActionHint}` : ''}`}
+      title={title}
       data-slot="canvas-relational-tree-source"
       data-node-id={item.sourceNodeId ?? undefined}
       aria-pressed={item.selected === true}
-      draggable={draggable && item.sourceNodeId != null && item.state !== 'missing'}
+      draggable={canDrag}
       onDragStart={(event) => {
-        if (!draggable || item.sourceNodeId == null || item.state === 'missing') {
+        if (!canDrag || !item.sourceNodeId) {
           event.preventDefault();
           return;
         }
         writeCanvasRelationalSourceDrag(event.dataTransfer, item.sourceNodeId);
       }}
-      disabled={item.state === 'missing' || item.sourceNodeId == null}
+      disabled={missing}
       onClick={() => {
         if (item.selectable !== false) onSelect(item);
       }}
@@ -64,6 +73,13 @@ export function CanvasRelationalTreeSourceCard({
       >
         <StatusIcon aria-hidden="true" className="size-3" />
         <span className="sr-only">{stateLabel[item.state]}</span>
+      </span>
+      <span
+        className="shrink-0 rounded bg-(--surface-selected) px-1.5 font-mono text-xs tabular-nums text-(--text-strong)"
+        title={labels.instanceCount}
+      >
+        <span className="sr-only">{labels.instanceCount} </span>
+        <span data-slot="model-input-count">{count}</span>
       </span>
       {item.reason == null ? null : <span className="sr-only">{item.reason}</span>}
     </button>

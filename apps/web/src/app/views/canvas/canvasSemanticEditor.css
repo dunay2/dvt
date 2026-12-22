@@ -14,37 +14,10 @@
   container-type: inline-size;
 }
 
-.canvas-operation-properties {
-  --canvas-inspector-width: clamp(340px, 38%, 480px);
-  container-type: inline-size;
-  width: var(--canvas-inspector-width);
-  height: 100%;
-}
-
+.canvas-operation-properties,
 [data-slot='canvas-staged-operation-inspector'] {
-  --canvas-inspector-width: min(20rem, 100%);
   container-type: inline-size;
-}
-
-.canvas-operation-workspace
-  :is(.canvas-operation-properties, [data-slot='canvas-staged-operation-inspector']):has(
-    [data-slot='join-predicate-formula'] [data-formula-expanded='true']
-  ):not([data-state='inactive'] *, [hidden] *) {
-  position: relative;
-  z-index: 20;
-  width: 100%;
-  margin-inline-start: calc(var(--canvas-inspector-width) - 100%);
-}
-
-@container (max-width: 600px) {
-  .canvas-operation-workspace
-    :is(.canvas-operation-properties, [data-slot='canvas-staged-operation-inspector']):has(
-      [data-slot='join-predicate-formula'] [data-formula-expanded='true']
-    ):not([data-state='inactive'] *, [hidden] *) {
-    position: absolute;
-    inset: 0;
-    margin-inline-start: 0;
-  }
+  height: 100%;
 }
 
 .canvas-operation-editors {
@@ -75,22 +48,6 @@
   .canvas-operation-workspace {
     flex-direction: column;
   }
-
-  .canvas-operation-workspace > .canvas-operation-properties {
-    width: 100%;
-    height: 52%;
-    border-left: 0;
-    border-top: 1px solid var(--border-subtle);
-  }
-}
-
-:is(.canvas-operation-properties, [data-slot='canvas-staged-operation-inspector']):has(
-  :where([data-formula-expanded='true'], [data-slot='join-pair-fields'][open]):not(
-    [data-state='inactive'] *,
-    [hidden] *
-  )
-) {
-  width: min(44rem, max(26rem, 72%), 100%);
 }
 
 @container (min-width: 36rem) {

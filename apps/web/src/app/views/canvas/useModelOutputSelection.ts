@@ -29,7 +29,7 @@ function operationTarget(model: Model) {
 }
 
 export function useModelOutputSelection(model: Model, conditionPending: boolean) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(model.projection != null && !model.session.active);
   const [pending, setPending] = useState(false);
   function inspect() {
     // A pending form owns its working selection until Apply or Cancel.

@@ -272,11 +272,37 @@ Returning to an operation restores the operation inspector and does not
 reuse the previous result. Preserve the edit decision for pending changes.
 See [QA10 output selection](https://github.com/dunay2/dvt/issues/3824#issuecomment-7935091732).
 
+### Inputs in the model inspector
+
+The project Explorer lists resources, Flows, models and saved views. Its
+filter belongs to the project. The right side of the model workbench
+contains the single Model inputs disclosure, a local filter and the
+inspector for the active selection. Entering a model exposes its inputs.
+The model background and the model title return to the model inspector.
+Opening the green card continues to select the final relation. Editing,
+connection gestures, menus and background panning take precedence over a
+background click. Selecting an operation still exposes that operation.
+
+ProjectCanvasRelationalTree supplies one row per producer. Its badge counts
+distinct relation identities, including pending occurrences exactly once.
+A producer that is available but has not been placed starts at zero.
+Selecting an existing input inspects it. An explicit add or a drag requests
+a fresh occurrence through ConfigureCanvasDvtNode in the existing editing
+session. Pending form guards, permission checks, Apply and Cancel remain
+authoritative. No layout or catalogue gesture writes the graph. Filtering
+and collapsing either side leave the other side and the selection intact.
+See the [QA10 model inspector](https://github.com/dunay2/dvt/issues/3824#issuecomment-7935091732).
+
 ### Placement when changing a connection
 
 The presentation owns the model camera and card coordinates. Removing an
 edge preserves the positions of all surviving identities, including the
 output. Reconnecting uses those positions until an explicit rearrangement.
+When adding an input or operation, place only the new card at the closest
+free edge of an occupied rectangle if the requested point is already taken.
+Retain existing measurements and anchors. Dragging an existing card remains
+a deliberate manual positioning gesture. Keyboard deletion targets the
+focused edge even while its insertion button is visible.
 When an inspector narrows the viewport, reveal the selected card, its
 insertion point and the adjacent output together when they fit. Respect
 the user's zoom. A reduced space still needs an accessible control to

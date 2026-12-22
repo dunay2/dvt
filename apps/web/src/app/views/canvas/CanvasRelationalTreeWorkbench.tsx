@@ -121,7 +121,7 @@ const CanvasRelationalTreeWorkbenchSession = forwardRef<
             openInspector={inspector.openInspector}
             host={actionsHost}
           >
-            <CanvasRelationalExplorer model={model} copy={copy} pending={pending}>
+            <CanvasRelationalExplorer>
               <CanvasCardRemovalContext.Provider value={model.session.removal}>
                 <CanvasRelationAnalysisContext.Provider value={model.session.analysis}>
                   <CanvasOperationInspectorTabs

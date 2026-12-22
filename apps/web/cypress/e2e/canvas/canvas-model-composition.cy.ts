@@ -129,6 +129,9 @@ function assertPhysicalInputCatalogue(sourceId: string): void {
         cy.get(`[data-element-id="${receiver}"]`).should('have.attr', 'aria-pressed', 'true');
         cy.get('[draggable="true"]').should('not.exist');
       });
+    cy.get('[data-slot="canvas-model-inputs"]').should('not.exist');
+  });
+  cy.get('[data-slot="canvas-model-inspector-dock"]').within(() => {
     cy.get('[data-slot="canvas-model-inputs"]').within(() => {
       cy.get('[data-slot="canvas-explorer-models"]').should('not.exist');
       cy.get(`[data-slot="canvas-relational-tree-source"][data-node-id="${sourceId}"]`)

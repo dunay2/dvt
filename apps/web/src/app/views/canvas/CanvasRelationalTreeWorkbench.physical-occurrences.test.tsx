@@ -192,7 +192,9 @@ describe('Explorer physical Input occurrences', () => {
     expect(graph.edges).toHaveLength(1);
     expect(graph.source).toEqual(before.source);
     await scenario.render('reopened');
-    expect(container.querySelectorAll('[data-operator="read"]')).toHaveLength(2);
+    expect(container.querySelectorAll('[role="treeitem"][data-operator="read"]')).toHaveLength(2);
+    expect(container.querySelectorAll('[data-slot="model-input-count"]')).toHaveLength(1);
+    expect(container.querySelector('[data-slot="model-input-count"]')?.textContent).toBe('2');
     expect(scenario.apply).toHaveBeenCalledTimes(1);
   });
 

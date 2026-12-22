@@ -98,7 +98,9 @@ describe('Canvas explorer ownership', () => {
     expect(graph).not.toContain('useReactFlow');
     expect(viewport).toContain('<CanvasGraphExplorer');
     expect(viewport).toContain('focusCanvasViewportNode');
-    expect(relational).toContain('CanvasRelationalTreeSourceCatalogue');
+    expect(relational).not.toMatch(
+      /CanvasRelationalTreeSourceCatalogue|\.occurrences|canvas-model-inputs/
+    );
     expect(catalogue).not.toMatch(/PanelLeftClose|PanelLeftOpen|collapsed|onToggle/);
   });
 
@@ -121,7 +123,9 @@ describe('Canvas explorer ownership', () => {
       );
       expect(source).not.toMatch(/localStorage|sessionStorage|createJSONStorage/);
     }
-    expect(relational).toContain('CanvasRelationalTreeSourceCatalogue');
+    const dock = readFileSync(new URL('../CanvasModelInspectorDock.tsx', import.meta.url), 'utf8');
+    expect(dock.match(/<CanvasRelationalTreeSourceCatalogue\b/g)).toHaveLength(1);
+    expect(dock).not.toMatch(/fetch\(|useMutation\(|setNodes|setEdges/);
     expect(relational).not.toContain('CanvasExplorerList');
   });
 

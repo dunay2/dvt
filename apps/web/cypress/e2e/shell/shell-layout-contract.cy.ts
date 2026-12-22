@@ -795,19 +795,30 @@ describe('Shell layout contract', () => {
       });
     });
     cy.get(`${explorer} ${catalogueSearch}`).should('have.value', 'orders');
-    cy.get(`${explorer} ${input} ${sources}`)
+    const dock = '[data-slot="canvas-model-inspector-dock"]:visible';
+    cy.get(`${explorer} ${input}`).should('not.exist');
+    cy.get(`${dock} ${input} ${sources}`)
+      .should('contain.text', 'orders')
+      .and('contain.text', 'customers');
+    cy.get(`${dock} [data-slot="canvas-model-input-search"]`).type('orders');
+    cy.get(`${dock} ${input} ${sources}`)
       .should('contain.text', 'orders')
       .and('not.contain.text', 'customers');
     cy.get(explorer).screenshot('explorer-model');
-    const trigger = `${explorer} ${input} button[aria-expanded]`;
+    const trigger = `${dock} ${input} button[aria-expanded]`;
     cy.get(trigger).should('have.attr', 'aria-expanded', 'true').focus();
     pressNativeKey('Enter');
     cy.get(trigger).should('have.attr', 'aria-expanded', 'false');
-    cy.get(`${explorer} ${input} ${sources}`).should('not.be.visible');
+    cy.get(`${dock} ${input} ${sources}`).should('not.be.visible');
     cy.get(`${explorer} ${catalogueSearch}`).clear().type('customers').should('be.visible');
     cy.get(trigger).focus();
     pressNativeKey('Enter');
-    cy.get(`${explorer} ${input} ${sources}`).should('be.visible').and('contain.text', 'customers');
+    cy.get(`${dock} ${input} ${sources}`)
+      .should('be.visible')
+      .and('contain.text', 'orders')
+      .and('not.contain.text', 'customers');
+    cy.get(`${dock} [data-slot="canvas-model-input-search"]`).clear();
+    cy.get(`${dock} ${input} ${sources}`).should('contain.text', 'customers');
     cy.get('[data-slot="canvas-workspace-tab"]').click();
     cy.get(`${project} ${models}`).should('be.visible');
     cy.get(`${project} ${catalogueSearch}`).should('have.value', 'customers');
@@ -1144,6 +1155,8 @@ describe('Shell layout contract', () => {
     const expression =
       '[data-slot="canvas-relational-tree-inline-editor"] [data-slot="canvas-relational-expression-tree"]';
     cy.get(expression).find('[data-slot="canvas-relational-expression-node"]').first().click();
+    // An explicit zoom must survive every resize along with the expression identity.
+    cy.get(expression).find('button[aria-label="Zoom in"]').click();
     revealOperationalDrawer();
     cy.get('[data-slot="bottom-operational-drawer-tab"][data-tab="data:operation"]').click();
 
