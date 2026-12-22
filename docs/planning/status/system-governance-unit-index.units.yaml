@@ -1360,6 +1360,37 @@ units:
       - PreviewPlanUseCase
     governance:
       - docs/architecture/components/api/execution-selection-admission-component.md
+  - id: SYS-API-FLOW-VIEW-REMOVAL
+    name: Named Flow view removal
+    parent: SYS-API-APPLICATION-SERVICES
+    level: component
+    status: superseded
+    childrenRequired: false
+    ownedConcern:
+      Named layouts retired. The current Flow owns its project lifecycle and full Git revision.
+    dddOwner: Workspace Files / named Flow view working copy
+    cqRails:
+      none - named Flow view removal superseded by project Flow lifecycle and Git file history
+    responsibilities:
+      - >-
+        Validate the canonical named view, its stored project scope and the observed revision before
+        invoking the file delete precondition.
+    nonGoals:
+      - Graph editing, git history mutation, physical warehouse changes and authentication.
+    reasonsToChange:
+      - View identity, file scope or compare-and-swap receipt requirements change.
+    owns: []
+    invariants:
+      - No successful receipt without validation and a confirmed conditional repository delete.
+    transitions:
+      - Observed revision to deleted working copy or rejected request.
+    consumers:
+      - Protected Workspace Files HTTP routes.
+    governance:
+      - docs/architecture/components/web/code-workbench-workspace-files-component.md
+      - https://github.com/dunay2/dvt/issues/4490#issuecomment-7943643138
+    fowlerSignals:
+      - boundary_drift
   - id: SYS-API-HTTP-ACCESS
     name: HTTP bearer and requested-scope adaptation
     parent: SYS-API-ROOT
@@ -10986,4 +11017,4 @@ units:
     governance:
       - https://github.com/dunay2/dvt/issues/3951#issuecomment-7138257485
       - docs/runbooks/temporal-worker-dbt-plugin-runtime-20260414.md
-projectionSha256: e3ec3836689a61016fa1916a9b5c31a1bcfb0de92761b6b97b5e3b11c4500cda
+projectionSha256: d1a1f5b33a07b602f801613a51927bd5d40134f1dc602a24e1864b8fa39aec45
