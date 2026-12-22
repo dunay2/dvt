@@ -1,0 +1,79 @@
+/* Proportion the chrome to the inspector itself, including split documents. */
+.frame {
+  container: node-inspector / size;
+}
+
+@container node-inspector (max-height: 34rem) {
+  .frame .header {
+    align-items: center;
+    flex-wrap: nowrap;
+    padding: 0.25rem 0.5rem;
+  }
+
+  .frame .identity {
+    flex-basis: 0;
+  }
+
+  .frame .title {
+    -webkit-line-clamp: 1;
+  }
+
+  .frame .document {
+    padding: 0.25rem 0.5rem;
+  }
+
+  .document [data-slot='canvas-node-workbench-tabs'] {
+    gap: 0.25rem;
+  }
+
+  .document [data-slot='canvas-sql-presentation-result'] {
+    gap: 0.25rem;
+  }
+
+  .document [data-slot='canvas-sql-presentation-result'] > label {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .document [data-slot='canvas-sql-presentation-selector'] {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .document [data-slot='canvas-sql-presentation-result'] button {
+    height: 1.75rem;
+    padding: 0.125rem 0.25rem;
+  }
+
+  .document [data-slot='dvt-transform-output-view'] {
+    gap: 0.25rem;
+  }
+
+  .document [data-slot='dvt-transform-output-view'] select {
+    height: 1.875rem;
+  }
+}
+
+@container node-inspector (max-height: 34rem) and (max-width: 22rem) {
+  .frame .document [role='tablist'] {
+    column-gap: 0.25rem;
+    row-gap: 0;
+  }
+
+  .frame .document [role='tab'] {
+    min-height: 1.75rem;
+  }
+
+  .frame .kind {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .frame .summary {
+    gap: 0.25rem;
+  }
+}

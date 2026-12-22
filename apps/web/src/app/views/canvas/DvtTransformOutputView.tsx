@@ -37,14 +37,16 @@ export function DvtTransformOutputView({
       data-slot="dvt-transform-output-view"
       className={cn('flex min-h-0 flex-1 flex-col gap-2', inspectorVisualClasses.inspectorForm)}
     >
-      <label className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-(--text-muted)">
-        <span className="shrink-0">{copy.inspectorTransformOutputViewLabel}</span>
+      <label className="flex min-w-0 shrink-0 items-center gap-2 text-xs text-(--text-muted)">
+        <span
+          className="max-w-[45%] shrink-0 truncate"
+          title={copy.inspectorTransformOutputViewLabel}
+        >
+          {copy.inspectorTransformOutputViewLabel}
+        </span>
         <select
           data-slot="dvt-transform-output-view-selector"
-          className={cn(
-            inspectorVisualClasses.inspectorSelectInput,
-            'min-w-0 flex-[1_1_12rem] px-2'
-          )}
+          className={cn(inspectorVisualClasses.inspectorSelectInput, 'min-w-0 flex-1 px-2')}
           value={selectedView}
           onChange={selectOutputView}
         >

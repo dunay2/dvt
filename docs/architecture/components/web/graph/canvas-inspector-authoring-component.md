@@ -293,6 +293,45 @@ authoritative. No layout or catalogue gesture writes the graph. Filtering
 and collapsing either side leave the other side and the selection intact.
 See the [QA10 model inspector](https://github.com/dunay2/dvt/issues/3824#issuecomment-7935091732).
 
+### Short inspector frames
+
+InspectCanvasNode keeps the same mounted header actions, primary tabs,
+labelled output selector and editor as the inspector changes size. The
+available panel dimensions govern compact spacing. At 640 × 450 with
+the Explorer visible, the Code viewer retains at least 80 px of usable
+height and displays the start of the actual document. At desktop sizes
+from 1,024 × 720 the minimum is 160 px. Neither size permits horizontal
+clipping of the panel controls.
+
+### Inspecting model values and their origins
+
+The **Output** tab owns one list of published fields for the current model
+revision. It exposes a sample action and field lineage in inspection mode.
+The **SQL** tab retains ProjectCanvasTransformSql for that same applied
+model. A free worksheet remains an independent document.
+
+PreviewCanvasTransformRows belongs to the current operation selection,
+including the root when the model or its output is selected. The inspector
+and the Data drawer share one request, result and refresh action. Asking
+for rows in the inspector keeps the drawer in its current state. Opening
+an existing result, changing tabs and inspecting a field do not issue a
+query. A saved Read used as the model root requests its **model output**.
+A source card retains its distinct source preview. Unapplied changes,
+blocked inputs and missing authority prevent a model preview. Navigating
+to another relation, document, revision or binding withdraws the previous
+result from both surfaces, including late completions.
+
+ProjectCanvasRelationalTree and InspectCanvasNode consume the output slot
+schema from the current analysis session. Use the field dependency IDs
+from Substrait analysis to identify the participating Read occurrences in
+the displayed tree. Include the producer and column name. Repeated inputs
+remain distinct even when their labels coincide. A field without value
+dependencies and an unresolved dependency have different explanations.
+Never infer dependencies from matching names, the SQL text or JOIN row
+conditions. Mark the matching inputs while inspecting the field. Following
+an origin uses the existing relation selection and camera. No highlighting
+or sampling gesture edits the plan.
+
 ### Placement when changing a connection
 
 The presentation owns the model camera and card coordinates. Removing an

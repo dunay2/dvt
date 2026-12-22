@@ -1,5 +1,6 @@
 /** Model input actions and the selected inspector occupy one measured column. */
 import { createContext, useContext, useState, type MouseEvent, type ReactNode } from 'react';
+import { ModelLineageHighlight } from './ModelLineageHighlight';
 import { isCanvasElement } from '../../components/canvas/canvasNodeInteractionBoundary';
 import { isCanvasBackgroundTarget } from './canvasViewportInteraction';
 import { useInspectorPresentation } from './canvasOperationInspectorPresentation';
@@ -69,10 +70,21 @@ export function CanvasModelInputProvider({
         data-inspecting-output={inspection.modelOutput.open || undefined}
         className={styles.surface}
       >
-        {children}
+        <ModelLineageHighlight>{children}</ModelLineageHighlight>
       </div>
     </Inputs.Provider>
   );
+}
+
+export function useInspectModelInput() {
+  const actions = useContext(Inputs);
+  if (!actions) return null;
+  const { model, pendingCondition, modelOutput } = actions.inspection;
+  if (pendingCondition || modelOutput.pending) return null;
+  return (id: string) => {
+    model.selectRelation(id);
+    actions.showInput();
+  };
 }
 
 function ModelInputs({

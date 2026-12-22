@@ -7,6 +7,7 @@ import {
   TransformDataSampleResponseSchema,
   type TransformDataSampleResponse,
 } from '@dvt/contracts';
+import { CanvasModelOutputSample } from './CanvasModelOutputSample';
 import { CanvasOperationPreviewProvider } from './CanvasOperationDataPreview';
 import { CanvasOperationPreviewContext, type OperationSelection } from './canvasOperationSample';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
@@ -49,6 +50,7 @@ describe('selected operation data preview', () => {
   let controls: HTMLDivElement;
   let root: Root;
   const digest = 'a'.repeat(64);
+  const openData = vi.fn();
   const query = { previewTransformRows: vi.fn() };
   const sample = (relationId: string): TransformDataSampleResponse =>
     TransformDataSampleResponseSchema.parse({
@@ -88,6 +90,7 @@ describe('selected operation data preview', () => {
     controls = document.createElement('div');
     document.body.append(container, controls);
     root = createRoot(controls);
+    openData.mockClear();
     query.previewTransformRows.mockReset();
     useApplicationLanguageStore.setState({ language: 'en' });
   });
@@ -112,6 +115,7 @@ describe('selected operation data preview', () => {
             canvasId: 'canvas-test',
             query,
             dataHost: container,
+            onOpenData: openData,
             inputRevision,
             unavailableRelationIds,
           }}
@@ -122,6 +126,7 @@ describe('selected operation data preview', () => {
           unapplied={unapplied}
         >
           <Execute relationId={relationId} />
+          <CanvasModelOutputSample root={selection(relationId).node!} modelName="Orders" />
         </CanvasOperationPreviewProvider>
       )
     );
@@ -131,6 +136,30 @@ describe('selected operation data preview', () => {
       controls.querySelector<HTMLButtonElement>('[data-slot="test-execute"]')!.click();
     });
   }
+  it('shares one sample in the inspector and drawer without opening or reloading the drawer', async () => {
+    query.previewTransformRows.mockResolvedValue(sample('join-1'));
+    render('join-1');
+    const toggle = (): HTMLButtonElement =>
+      controls.querySelector<HTMLButtonElement>('[data-slot="model-values-toggle"]')!;
+    expect(query.previewTransformRows).not.toHaveBeenCalled();
+    await act(async () => toggle().click());
+    expect(openData).not.toHaveBeenCalled();
+    expect(query.previewTransformRows).toHaveBeenCalledOnce();
+    expect(controls.querySelector('table')?.textContent).toContain('intermediate-result');
+    expect(container.querySelector('table')?.textContent).toContain('intermediate-result');
+    await act(async () => toggle().click());
+    expect(controls.querySelector('table')).toBeNull();
+    await act(async () => toggle().click());
+    expect(query.previewTransformRows).toHaveBeenCalledOnce();
+    await act(async () =>
+      controls.querySelector<HTMLButtonElement>('[data-slot="canvas-model-preview"]')!.click()
+    );
+    expect(query.previewTransformRows).toHaveBeenCalledTimes(2);
+    expect(openData).not.toHaveBeenCalled();
+    render('join-2');
+    expect(controls.querySelector('table')).toBeNull();
+    expect(container.querySelector('table')).toBeNull();
+  });
   it('rejects a detached operation even when a caller invokes the context directly', async () => {
     render('detached', false);
     await preview();

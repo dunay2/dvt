@@ -10,6 +10,7 @@ import { Database } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
+import { CanvasModelOutputSample } from './CanvasModelOutputSample';
 import { CanvasRelationOutputs } from './CanvasRelationOutputs';
 import { projectCanvasModelComposition } from './canvasModelCompositionProjection';
 import { resolveCanvasSemanticEditorCopy } from './canvasSemanticEditorCopy';
@@ -52,12 +53,18 @@ export function CanvasModelOutputInspector({
     relationId == null ? (
       <output>{copy.relationalTreeUnavailableMessage}</output>
     ) : (
-      <CanvasRelationOutputs
-        relationId={relationId}
-        disabled={!editable}
-        onChange={onOutputChange}
-        onPendingChange={onPendingOutputChange}
-      />
+      <>
+        {root != null && !editing && (
+          <CanvasModelOutputSample key={relationId} root={root} modelName={modelName} />
+        )}
+        <CanvasRelationOutputs
+          modelRoot={root}
+          relationId={relationId}
+          disabled={!editable}
+          onChange={onOutputChange}
+          onPendingChange={onPendingOutputChange}
+        />
+      </>
     );
 
   return (

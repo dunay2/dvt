@@ -6,16 +6,13 @@ import { resolveCanvasViewCopy } from './canvasCopyCatalog';
 import { resolveCanvasRelationalNodeCopy } from './canvasRelationalNodePresentation';
 import { useCanvasRelationalOperationExecution } from './useCanvasRelationalOperationExecution';
 import { CanvasModelDataPanel } from './CanvasModelDataPanel';
-import type { OperationSelection } from './canvasOperationSample';
+import type { OperationSelection, OperationSample } from './canvasOperationSample';
 import type { CanvasRelationalTreeNode } from './canvasRelationalTreeProjection';
 import type { CanvasSemanticEditorCopy } from './canvasSemanticEditorCopy';
-import type { useCanvasModelDataQuery } from './useCanvasModelDataQuery';
-
-type DataQuery = ReturnType<typeof useCanvasModelDataQuery>;
 
 type PanelProps = Readonly<{
   selection: OperationSelection;
-  data: (DataQuery & { stale: boolean }) | null;
+  data: OperationSample | null;
   copy: CanvasSemanticEditorCopy;
 }>;
 

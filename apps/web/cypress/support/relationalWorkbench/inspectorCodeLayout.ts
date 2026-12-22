@@ -35,8 +35,7 @@ function assertEditorLayout(editor: HTMLElement, width: number): void {
   const panelBounds = panel.getBoundingClientRect();
   const viewport = editor.ownerDocument.defaultView!;
   assertHeaderControls(panel, panelBounds, viewport);
-  expect(bounds.height, 'usable code editor height').to.be.greaterThan(0);
-  if (width >= 1024) expect(bounds.height).to.be.at.least(160);
+  expect(bounds.height, 'usable code editor height').to.be.at.least(width >= 1024 ? 160 : 80);
   expect(bounds.bottom, 'editor fills remaining Code height').to.be.closeTo(
     content.getBoundingClientRect().bottom,
     2

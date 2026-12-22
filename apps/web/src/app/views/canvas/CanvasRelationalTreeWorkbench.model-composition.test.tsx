@@ -54,6 +54,60 @@ async function editOutputAlias(inspector: Element, value: string): Promise<HTMLI
 describe('Model composition Workbench', () => {
   setupWorkbenchTest();
 
+  it('traces an output to the correct occurrence and releases the highlight on tab change', async () => {
+    const graph = occurrenceGraph();
+    const draft = createSourceJoin({
+      left: occurrenceInput,
+      right: occurrenceInput,
+      targetNodeId: graph.targetNode.id,
+      leftFieldName: 'parent_id',
+      rightFieldName: 'id',
+      joinType: JoinRel_JoinType.INNER,
+    });
+    const node = applyDvtSubstraitSemanticDocument(
+      graph.targetNode,
+      encodeDvtSubstraitSemanticDocument(draft)
+    );
+    const onApplyNodeDraft = vi.fn(() => ({ outcome: 'no_changes' as const }));
+    await act(async () =>
+      root.render(
+        <CanvasRelationalTreeWorkbench
+          transformNode={node}
+          nodes={[graph.source, node]}
+          edges={graph.edges}
+          copy={COPY}
+          authoring={{ canEditNode: true, onApplyNodeDraft }}
+        />
+      )
+    );
+    await clickControl(container, outputCard);
+    const inspector = container.querySelector(modelInspector)!;
+    await selectTab(inspector, 'output');
+    const field = inspector.querySelector<HTMLSelectElement>('[data-slot="model-lineage-field"]')!;
+    expect(field).not.toBeNull();
+    const marked = '[data-lineage-active="true"][data-operator="read"]';
+    expect(container.querySelector(marked)).toBeNull();
+    await act(async () => fireEvent.change(field, { target: { value: field.options[1]!.value } }));
+    expect(container.querySelectorAll(marked)).toHaveLength(1);
+    const first = container.querySelector<HTMLElement>(marked)!.dataset.relationId;
+    await act(async () =>
+      fireEvent.change(field, { target: { value: field.options[field.length - 1]!.value } })
+    );
+    const current = container.querySelector<HTMLElement>(marked)!.dataset.relationId;
+    expect(current).not.toBe(first);
+    await selectTab(inspector, 'properties');
+    expect(container.querySelector(marked)).toBeNull();
+    await selectTab(inspector, 'output');
+    await clickControl(inspector, '[data-slot="model-lineage-follow"]');
+    expect(
+      container
+        .querySelector('[aria-selected="true"][data-operator="read"]')
+        ?.getAttribute('data-relation-id')
+    ).toBe(current);
+    expect(container.querySelector(marked)).toBeNull();
+    expect(onApplyNodeDraft).not.toHaveBeenCalled();
+  });
+
   it.each(['en', 'es'])(
     'keeps stale type codes out of the Model summary in %s without writes',
     async (locale) => {
