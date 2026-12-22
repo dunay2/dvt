@@ -1,14 +1,11 @@
 /** Read workspace files and translate conditional mutation failures at the HTTP boundary. */
 import {
   CanvasAuthoringAuthorityResolutionSchema,
-  flowViewName,
   WorkspaceDirectoryPageSchema,
 } from '@dvt/contracts';
-import { z } from 'zod';
 
 import type {
   FileContent,
-  IFlowViewRemovalCommandPort,
   IWorkspaceFileContentCommandPort,
   IWorkspaceFileDirectoryQueryPort,
   IWorkspaceFilesQueryPort,
@@ -16,7 +13,7 @@ import type {
   WorkspaceFileEntry,
   WorkspaceFileSaveReceipt,
 } from '../../ports/workspace';
-import { ApiError, readApiJsonResponse, type ApiClient } from '../api/createApiClient';
+import { ApiError, type ApiClient } from '../api/createApiClient';
 import { WorkspaceFileLoadError, WorkspaceFileRevisionConflictError } from './workspaceErrors';
 import {
   buildWorkspaceFileContentEndpoint,
@@ -104,41 +101,6 @@ export function createApiWorkspaceFileContentCommandPort(
           Omit<SaveWorkspaceFileContentInput, 'path'>,
           WorkspaceFileSaveReceipt
         >(buildWorkspaceFileContentEndpoint(path, readWorkspaceFilesScope()), request);
-      } catch (error) {
-        return failMutation(path, error);
-      }
-    },
-  };
-}
-
-const deletionReceipt = z
-  .object({
-    kind: z.literal('deleted'),
-    path: z.string(),
-    contentSha256: z.string(),
-  })
-  .strict();
-
-function assertDeleted(value: unknown, path: string, digest: string): void {
-  const receipt = deletionReceipt.safeParse(value);
-  if (!receipt.success) throw new Error('Unconfirmed Flow view removal');
-  if (receipt.data.path !== path || receipt.data.contentSha256 !== digest)
-    throw new Error('Unconfirmed Flow view removal');
-}
-
-export function createApiFlowViewRemovalCommandPort(
-  apiClient: ApiClient
-): IFlowViewRemovalCommandPort {
-  return {
-    deleteFlowView: async ({ path, scope, digest }) => {
-      if (!flowViewName(path)) throw new Error('Invalid Flow view name');
-      const endpoint = buildWorkspaceFileContentEndpoint(path, readWorkspaceFilesScope(scope));
-      try {
-        const response = await apiClient.requestRaw(endpoint, {
-          method: 'DELETE',
-          jsonBody: { expectedRevision: { kind: 'content_sha256', value: digest } },
-        });
-        assertDeleted(await readApiJsonResponse(endpoint, response), path, digest);
       } catch (error) {
         return failMutation(path, error);
       }

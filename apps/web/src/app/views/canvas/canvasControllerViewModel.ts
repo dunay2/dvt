@@ -47,6 +47,7 @@ function buildCanvasInteractionViewModel(args: CanvasControllerViewModelArgs) {
     handleRemoveNode: graphHandlers.handleRemoveNode,
     handleCreateCanvasDocument,
     handleSelectCanvasDocument: args.authoringRuntime.handleSelectCanvasDocument,
+    ...(args.authoringRuntime.flowRevision && { flowRevision: args.authoringRuntime.flowRevision }),
     ...(args.authoringRuntime.projectRemoval && {
       projectRemoval: args.authoringRuntime.projectRemoval,
     }),

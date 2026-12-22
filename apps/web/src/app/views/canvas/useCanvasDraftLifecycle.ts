@@ -163,6 +163,10 @@ export function useCanvasDraftLifecycle({
     invalidateInFlightSaveAttempt,
   });
 
+  const projectReady =
+    canPersistCurrentDraft &&
+    draftSession.syncState === 'editing' &&
+    currentDraftPayloadSignature === refs.lastSavedSignatureRef.current;
   return {
     draftSaveStatus: effectiveDraftSaveStatus,
     invalidateInFlightSaveAttempt,
@@ -170,12 +174,8 @@ export function useCanvasDraftLifecycle({
     reloadLatestDraft,
     handleCreateCanvasDocument: projectCanvasCommands.handleCreateCanvasDocument,
     handleSelectCanvasDocument: projectCanvasCommands.handleSelectCanvasDocument,
-    projectRemoval:
-      canPersistCurrentDraft &&
-      draftSession.syncState === 'editing' &&
-      currentDraftPayloadSignature === refs.lastSavedSignatureRef.current
-        ? projectCanvasCommands.projectRemoval
-        : undefined,
+    projectRemoval: projectReady ? projectCanvasCommands.projectRemoval : undefined,
+    flowRevision: projectReady ? projectCanvasCommands.flowRevision : undefined,
     canCreateCanvasDocument,
     canExportProjectSnapshot: snapshotCommands.canExportProjectSnapshot,
     canImportProjectSnapshot: snapshotCommands.canImportProjectSnapshot,

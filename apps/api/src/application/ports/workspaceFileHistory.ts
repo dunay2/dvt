@@ -2,7 +2,7 @@
  * Owned concern: define protected workspace file-history read models and the
  * outbound repository port for file-scoped Git history queries.
  */
-import type { WorkspaceGraphDraftRecord } from '@dvt/contracts';
+import { isNativeFlowPath, type WorkspaceGraphDraftRecord } from '@dvt/contracts';
 
 import type { DbtProjectCommitReview, DbtProjectGitStatus } from './dbtProjectGit.js';
 import type { WorkspaceStorageScope } from './workspaceFiles.js';
@@ -35,7 +35,11 @@ export interface IWorkspaceFileHistoryRepository {
 export type NativeRevision = Pick<WorkspaceGraphDraftRecord, 'revision' | 'scope' | 'draft'>;
 
 export function isNativeVersionPath(path: string): boolean {
-  return path === 'raven/project.json' || /^raven\/models\/[a-f0-9]{64}\.model\.json$/.test(path);
+  return (
+    path === 'raven/project.json' ||
+    isNativeFlowPath(path) ||
+    /^raven\/models\/[a-f0-9]{64}\.model\.json$/.test(path)
+  );
 }
 
 export type CommitWorkspaceFileVersionInput = Readonly<{

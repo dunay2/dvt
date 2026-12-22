@@ -1,4 +1,4 @@
-/** Labels for native model review, independent of presentation-only Flow views. */
+/** Labels for reviewing models and complete projects. */
 import type { ApplicationLanguage } from '../../../stores/applicationLanguageStore';
 const labels = {
   es: {
@@ -7,7 +7,7 @@ const labels = {
     project: 'Proyecto completo',
     target: 'Qué quieres versionar',
     projectInfo:
-      'Todos los Flows, sus modelos, fuentes y vistas guardadas. El SQL generado se deriva del modelo.',
+      'Todos los Flows, sus modelos, fuentes y disposición guardada. El SQL generado se deriva del modelo.',
     modelInfo: 'Solo la definición del modelo y sus entradas en este Flow.',
     message: 'Mensaje del commit (opcional)',
     commit: 'Crear commit',
@@ -32,11 +32,7 @@ const labels = {
     apply: 'Aplicar al proyecto',
     cancel: 'Descartar borrador',
     one: 'El borrador sustituirá este modelo y sus entradas. Se conservan las salidas y la posición.',
-    all: 'El borrador reemplazará los grafos de todos los Flows. Puedes recuperar las vistas por separado como copias.',
-    views: 'Vistas de esta versión',
-    save: 'Guardar copia',
-    saved: 'Copia guardada',
-    name: 'Nombre de la copia',
+    all: 'El borrador reemplazará los grafos de todos los Flows.',
     missing: 'Este modelo aún no está guardado en el Flow seleccionado.',
     back: 'Volver al historial',
     review: 'Borrador en revisión',
@@ -47,7 +43,7 @@ const labels = {
     project: 'Entire project',
     target: 'What to version',
     projectInfo:
-      'All Flows with their models, sources and saved views. Generated SQL is derived from each model.',
+      'All Flows with their models, sources and saved layouts. Generated SQL is derived from each model.',
     modelInfo: 'Only the model definition and its inputs in this Flow.',
     message: 'Commit message (optional)',
     commit: 'Create commit',
@@ -72,11 +68,7 @@ const labels = {
     apply: 'Apply to project',
     cancel: 'Discard draft',
     one: 'This draft will replace the model and its inputs, retaining its outputs and position.',
-    all: 'This draft will replace the graphs of all Flows. You can recover each view separately as a copy.',
-    views: 'Views in this version',
-    save: 'Save copy',
-    saved: 'Copy saved',
-    name: 'Copy name',
+    all: 'This draft will replace the graphs of all Flows.',
     missing: 'This model has not been saved in the selected Flow.',
     back: 'Back to history',
     review: 'Review draft',

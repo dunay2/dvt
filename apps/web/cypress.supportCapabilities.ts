@@ -207,7 +207,7 @@ export const SUPPORT_CAPABILITIES: Readonly<Record<string, BrowserCoverage>> = {
   'apps/web/cypress/support/canvasDocumentFrames.ts': MODEL_SESSION_CONSUMER,
   'apps/web/cypress/support/projectFlowRemoval.ts': MODEL_SESSION_CONSUMER,
   'apps/web/cypress/support/projectDefinitionRemoval.ts': MODEL_SESSION_CONSUMER,
-  'apps/web/cypress/support/projectViewRemoval.ts': MODEL_SESSION_CONSUMER,
+  'apps/web/cypress/support/projectFlowVersion.ts': MODEL_SESSION_CONSUMER,
   'apps/web/cypress/support/apiAcknowledgement.ts': CAPABILITIES,
   'apps/web/cypress/support/e2eApiStub.ts': CAPABILITIES,
   'apps/web/cypress/support/firstModelSourceImport.ts': {

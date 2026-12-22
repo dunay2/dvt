@@ -1360,42 +1360,6 @@ units:
       - PreviewPlanUseCase
     governance:
       - docs/architecture/components/api/execution-selection-admission-component.md
-  - id: SYS-API-FLOW-VIEW-REMOVAL
-    name: Named Flow view removal
-    parent: SYS-API-APPLICATION-SERVICES
-    level: component
-    status: review
-    childrenRequired: false
-    ownedConcern: >-
-      Authorize the working copy identity and prepare the scoped conditional removal after access
-      checks.
-    dddOwner: Workspace Files / named Flow view working copy
-    cqRails: DeleteFlowView
-    responsibilities:
-      - >-
-        Validate the canonical named view, its stored project scope and the observed revision before
-        invoking the file delete precondition.
-    nonGoals:
-      - Graph editing, git history mutation, physical warehouse changes and authentication.
-    reasonsToChange:
-      - View identity, file scope or compare-and-swap receipt requirements change.
-    publicApi:
-      - DeleteFlowViewUseCase.execute
-    owns:
-      - apps/api/src/application/services/deleteFlowViewUseCase.ts
-      - apps/api/test/application/services/deleteFlowViewUseCase.test.ts
-      - apps/api/test/fixtures/namedFlowView.ts
-    invariants:
-      - No successful receipt without validation and a confirmed conditional repository delete.
-    transitions:
-      - Observed revision to deleted working copy or rejected request.
-    consumers:
-      - Protected Workspace Files HTTP routes.
-    governance:
-      - docs/architecture/components/web/code-workbench-workspace-files-component.md
-      - https://github.com/dunay2/dvt/issues/4490#issuecomment-7943643138
-    fowlerSignals:
-      - boundary_drift
   - id: SYS-API-HTTP-ACCESS
     name: HTTP bearer and requested-scope adaptation
     parent: SYS-API-ROOT
@@ -2322,7 +2286,7 @@ units:
     cqRails: >-
       ListWorkspaceFiles; GetWorkspaceFileContent; SaveWorkspaceFileContent;
       GetWorkspaceFileHistory; CommitWorkspaceFileVersion; GetWorkspaceFileVersionContent;
-      GetDbtProjectGitStatus; DeleteFlowView
+      GetDbtProjectGitStatus
     responsibilities:
       - >-
         Adapt the existing scoped workspace file tree/content/save and history/version ports,
@@ -2345,7 +2309,6 @@ units:
       - apps/api/test/entrypoints/http/workspaceFilesRoutes.test.ts
       - apps/api/src/entrypoints/http/workspaceFileVersionCommitBody.ts
       - apps/api/src/entrypoints/http/workspaceFileRevisionInput.ts
-      - apps/api/test/entrypoints/http/deleteFlowViewRoutes.test.ts
       - apps/api/test/entrypoints/http/workspaceFilesRoutes.fixture.ts
     invariants:
       - >-
@@ -2522,7 +2485,7 @@ units:
       Implement the existing scoped filesystem file-tree, content and CAS repository port without
       owning UI state or semantic authoring.
     dddOwner: WorkspaceFileTree / WorkspaceFileContent
-    cqRails: ListWorkspaceFiles,GetWorkspaceFileContent,SaveWorkspaceFileContent,DeleteFlowView
+    cqRails: ListWorkspaceFiles,GetWorkspaceFileContent,SaveWorkspaceFileContent
     responsibilities:
       - >-
         Read and mutate authorized scoped workspace text through the existing filesystem repository
@@ -9629,7 +9592,7 @@ units:
       metadata and explicit default/project-workspace presentation.
     dddOwner: CodeViewProps / FileContent / WorkspaceFileSaveReceipt
     cqRails: >-
-      ListWorkspaceFiles;GetWorkspaceFileContent;SaveWorkspaceFileContent;GetWorkspaceFileHistory;AnalyzeSelectedDbtModel;ProjectDbtGraphFromFiles;PreviewPlan;StartRun;DeleteFlowView
+      ListWorkspaceFiles;GetWorkspaceFileContent;SaveWorkspaceFileContent;GetWorkspaceFileHistory;AnalyzeSelectedDbtModel;ProjectDbtGraphFromFiles;PreviewPlan;StartRun
     responsibilities:
       - >-
         Coordinate accepted scoped file selection and passive metadata through the existing query

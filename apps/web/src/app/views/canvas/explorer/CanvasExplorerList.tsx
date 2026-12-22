@@ -1,6 +1,5 @@
 /** Owned concern: project catalogue search and disclosure, independent of placement commands. */
 import { ProjectFlowExplorer, useMatchingFlows, type FlowEntries } from './ProjectFlowExplorer';
-import { FlowViewExplorer } from '../flowViews/FlowViewExplorer';
 import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { useApplicationLanguageStore } from '../../../stores/applicationLanguageStore';
 import { CanvasExplorerListTemplate } from './CanvasExplorerCatalog.templates';
@@ -75,7 +74,6 @@ export function CanvasExplorerList({
       {...matchingGroups}
       flows={<ProjectFlowExplorer title={copy.flows} entries={flows} />}
       matchesFlow={!!search && !!flows?.length}
-      views={<FlowViewExplorer query={search} />}
       hasItems={items.length > 0}
       hasSources={items.some((item) => item.resourceKind === 'source')}
       presentation={controls}

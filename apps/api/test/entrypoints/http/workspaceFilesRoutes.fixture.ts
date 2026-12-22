@@ -6,7 +6,6 @@ import Fastify from 'fastify';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, vi } from 'vitest';
 
-import { DeleteFlowViewUseCase } from '../../../src/application/services/deleteFlowViewUseCase.js';
 import { GetWorkspaceFileContentUseCase } from '../../../src/application/services/getWorkspaceFileContentUseCase.js';
 import { ListWorkspaceFilesUseCase } from '../../../src/application/services/listWorkspaceFilesUseCase.js';
 import { SaveWorkspaceFileContentUseCase } from '../../../src/application/services/saveWorkspaceFileContentUseCase.js';
@@ -117,7 +116,6 @@ export function useWorkspaceFilesFixture(): Readonly<{
       getUseCase: new GetWorkspaceFileContentUseCase(repository, { resolveFileContext }),
       listUseCase: new ListWorkspaceFilesUseCase(repository),
       saveUseCase: new SaveWorkspaceFileContentUseCase(repository),
-      deleteFlowView: new DeleteFlowViewUseCase(repository),
       rateLimit: { max: 100, timeWindow: 60_000 },
     });
 

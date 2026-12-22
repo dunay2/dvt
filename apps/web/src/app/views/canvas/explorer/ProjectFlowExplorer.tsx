@@ -1,6 +1,7 @@
 /** Present project Flow documents, including those closed in the current tab strip. */
 import { useContext, useState } from 'react';
 import { Workflow } from 'lucide-react';
+import { FlowDocumentActions } from '../flowVersions/FlowDocumentActions';
 import { RemoveFlowAction } from './ProjectFlowRemoval';
 import { ProjectFlows } from '../useCanvasDocumentTabs';
 import { CanvasExplorerSection } from './CanvasExplorerCatalog.templates';
@@ -51,6 +52,7 @@ export function ProjectFlowExplorer({ title, entries }: Props) {
                 <span className={styles.name}>{flow.title}</span>
               </span>
             </button>
+            <FlowDocumentActions flow={flow} />
             {flow.current && <RemoveFlowAction id={flow.id} />}
           </li>
         ))}

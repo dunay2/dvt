@@ -211,16 +211,6 @@ export type WorkspaceFileVersionContent = Readonly<{
   content: string;
 }>;
 
-export interface IFlowViewRemovalCommandPort {
-  deleteFlowView: (
-    input: Readonly<{
-      path: string;
-      scope: WorkspaceFileVersionScope;
-      digest: string;
-    }>
-  ) => Promise<void>;
-}
-
 export interface IWorkspaceFileVersionCommandPort {
   commitFileVersion: (
     input: Readonly<{

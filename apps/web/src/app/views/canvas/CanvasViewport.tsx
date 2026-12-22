@@ -39,7 +39,7 @@ import {
 } from './canvasNodeContextSurfaceModel';
 import { CanvasViewportSurfaceView } from './CanvasViewportSurfaceView';
 import { resolveCanvasKeyboardAction } from './canvasViewportInteraction';
-import { FlowViewDensityContext } from './flowViews/FlowViewProject';
+import { FlowPresentation } from './flowVersions/FlowDocumentActions';
 import { CanvasGraphExplorer } from './explorer/CanvasGraphExplorer';
 import type {
   CanvasExplorerActivityRail,
@@ -578,7 +578,7 @@ function CanvasViewportWithPresenter({
     />
   );
   return (
-    <FlowViewDensityContext.Provider value={density}>
+    <FlowPresentation density={density}>
       <CanvasGraphExplorer
         workspaceTask={props.workspaceTask}
         projectFiles={props.projectFiles}
@@ -610,7 +610,7 @@ function CanvasViewportWithPresenter({
           </InspectorRelationshipHighlight>
         </InspectorRelationshipFocusContext.Provider>
       </CanvasGraphExplorer>
-    </FlowViewDensityContext.Provider>
+    </FlowPresentation>
   );
 }
 

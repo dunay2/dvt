@@ -1,0 +1,72 @@
+.saveDialog,
+.reviewDialog {
+  max-height: 88dvh;
+  overflow: auto;
+  font-size: var(--text-ui);
+  color: var(--text-strong);
+}
+.reviewDialog {
+  width: min(94vw, 56rem);
+  max-width: min(94vw, 56rem);
+  grid-template-columns: minmax(0, 1fr);
+}
+.title {
+  overflow-wrap: anywhere;
+  padding-inline-end: 1.3rem;
+}
+.form,
+.preview {
+  display: grid;
+  gap: 0.85rem;
+  min-width: 0;
+}
+.actions,
+.meta,
+.check {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+.actions {
+  justify-content: flex-end;
+}
+.check input {
+  accent-color: var(--primary);
+}
+.meta {
+  font-size: var(--text-ui-caption);
+  overflow-wrap: anywhere;
+}
+.viewport {
+  width: 100%;
+  height: clamp(12rem, 38dvh, 30rem);
+  background: var(--surface-base);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+.viewport :global(.react-flow__node-default) {
+  background: var(--surface-panel);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--text-strong);
+  font-size: var(--text-ui);
+  width: 210px;
+  overflow-wrap: anywhere;
+}
+.details {
+  max-height: 22dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.details summary {
+  cursor: pointer;
+}
+.details ul {
+  padding-block: 0.4rem;
+}
+.saveDialog [role='alert'],
+.reviewDialog [role='alert'] {
+  color: var(--destructive);
+}

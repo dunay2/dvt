@@ -296,7 +296,7 @@ a specific saved definition, including an unplaced or empty draft. The
 confirmation names the kind, object, owning Flow and number of incoming
 connections that will be removed. It names the effect on generated warehouse
 source declarations. Physical tables, connections, hand-authored dbt files,
-saved views and Git history have independent owners.
+project files and Git history have independent owners.
 
 `RemoveCanvasNode` evaluates the selected definition on the writable,
 synchronized `CanvasDraftSession`. Never infer disposal authority from an
@@ -995,19 +995,27 @@ flowchart TD
 
 > Section status: Active. Owner: Frontend / Architecture. Colocation does not merge component responsibilities.
 
-## Reviewing a native Git revision (#4378)
+## Reviewing a native Git revision (#4378, #4507)
 
-From Models, compare the selected saved model or project with one immutable
-[Git revision](../code-workbench-workspace-files-component.md). A local draft
-candidate has no write effect. Explicit confirmation reuses the guarded
-ImportProjectSnapshot adapter and SaveWorkspaceGraphDraft command with the
-reviewed baseline revision and existing authorization. For a single model
-replace only its definition and incoming edges inside the owning Flow. Keep
-the other models, other Flows and current positions. Reject missing inputs
-and mismatched ownership before saving. For a project, review the entire
-graph replacement separately from the captured view files. Restore view
-files explicitly under the workspace file revision check. The project Git
-commit is atomic. Graph and view recovery are distinct user decisions.
+Models and Flows share the protected [Git history](../code-workbench-workspace-files-component.md)
+queries. A model or project goes through the guarded ImportProjectSnapshot
+adapter. A model replacement changes its definition and incoming edges,
+preserving outgoing consumers and current positions.
+
+A Flow revision contains a single complete authoring workspace. Its optional
+document layout records an explicitly saved camera, card disclosure and
+display options. These fields are presentation data. They cannot change
+admission, compilation or execution. The active document and its workspace
+must agree. Node positions have a single owner in the workspace.
+
+Opening a Flow revision displays the saved graph read-only. Exiting leaves
+the live working set untouched. Explicit confirmation reuses the project
+canvas lifecycle and SaveWorkspaceGraphDraft with the reviewed base revision.
+Replace only the selected document and its active mirror when applicable.
+Preserve the other documents. Reject a change of identity or authority, an
+unconfirmed local draft and a replacement that would strand another Flow.
+The new graph and layout take effect only after a successful save. Selecting
+the Flow again loads the saved layout. A Git commit is a separate user choice.
 
 ## Feedback from a draft save and dbt graph read (#3773)
 

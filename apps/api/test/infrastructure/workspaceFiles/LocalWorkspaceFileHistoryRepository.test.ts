@@ -79,30 +79,9 @@ it('records real Git snapshots, pages older commits and replays an unchanged ver
   ).toBeNull();
 });
 
-it('commits only named Flow views and restores the exact scoped revision', async () => {
-  const name = 'views/Ventas Norte.flow.json';
-  const content = JSON.stringify({ version: 1, canvasId: 'north' });
-  const saved = await files.saveFileContent(scope, {
-    path: name,
-    content,
-    expectedRevision: { kind: 'absent' },
-  });
-  if (saved.kind === 'conflict') throw new Error('Expected a new view');
-  const input = { path: name, expectedContentSha256: saved.contentSha256, author: 'editor' };
-  const first = await history.commitFileVersion(scope, input);
-  if (first.kind !== 'committed') throw new Error('Expected a Git revision');
-  expect(await history.getFileVersionContent(scope, name, first.commitSha)).toBe(content);
-  expect(
-    await history.getFileVersionContent({ ...scope, environmentId: 'prod' }, name, first.commitSha)
-  ).toBeNull();
-  await files.saveFileContent(scope, {
-    path: name,
-    content: '{}',
-    expectedRevision: { kind: 'content_sha256', value: saved.contentSha256 },
-  });
-  expect(await history.commitFileVersion(scope, input)).toEqual({ kind: 'conflict' });
-});
 it.each([
+  'views/Ventas.flow.json',
+  'raven/flows/sales.flow.json',
   'views/unsafe.json',
   'views/sales/north.flow.json',
   'other/sales.flow.json',
@@ -111,7 +90,7 @@ it.each([
   'views/Cafe\u0301.flow.json',
   'views/Sales .flow.json',
   'views/../sales.flow.json',
-])('rejects non-view version paths %s', async (path) => {
+])('rejects noncanonical version paths %s', async (path) => {
   await expect(async () =>
     history.commitFileVersion(scope, {
       path,
@@ -122,8 +101,8 @@ it.each([
 });
 
 const project = 'raven/project.json';
-const view = 'views/Ventas Canarias.flow.json';
 const hash = (value: string): string => createHash('sha256').update(value).digest('hex');
+const flow = 'raven/flows/' + hash('flow') + '.flow.json';
 const model = 'raven/models/' + hash(JSON.stringify(['flow', 'one'])) + '.model.json';
 function record(name: string, kind = 'transform'): NativeRevision {
   const node = {
@@ -177,12 +156,56 @@ it('versions a worksheet model directly and keeps its path in a project checkpoi
     });
   }
 });
-it('pins the project, views and native models together and only changes the selected model later', async () => {
-  await files.saveFileContent(scope, {
-    path: view,
-    content: '{"format":"saved"}',
-    expectedRevision: { kind: 'absent' },
+it('commits only the requested Flow with a complete graph, layout and stable identity across renames', async () => {
+  const base = record('ventas');
+  const layout = {
+    viewport: { x: 3, y: -5, zoom: 0.6 },
+    compact: true,
+    files: false,
+    settings: {
+      palette: '#224466',
+      gridColor: '#020304',
+      gridSize: 16,
+      gridVisible: true,
+      snap: false,
+      impact: false,
+      columns: false,
+    },
+  } as const;
+  const canvas = { ...base.draft.canvas, id: 'flow', title: 'Ventas', layout };
+  const next = { ...base.draft, canvas };
+  const other = { ...next, canvas: { ...canvas, id: 'second', title: 'Costs' } };
+  const draft = { ...other, activeCanvasId: 'second', canvases: [next, other] };
+  const result = await history.commitFileVersion(scope, {
+    path: flow,
+    author: 'owner',
+    message: 'Cierre mensual',
+    expectedContentSha256: hash(base.revision),
+    readNative: () => Promise.resolve({ ...base, draft }),
   });
+  if (result.kind !== 'committed') throw new Error('Missing Flow commit');
+  const saved = await history.getFileVersionContent(scope, flow, result.commitSha);
+  expect(JSON.parse(saved!)).toEqual({ version: 1, scope, flow: next });
+  expect(await history.listFileHistory(scope, project)).toEqual([]);
+  expect(await history.listFileHistory(scope, model)).toEqual([]);
+  const renamed = await commitNative(flow, 'ventas dos');
+  if (renamed.kind !== 'committed') throw new Error('Missing renamed Flow commit');
+  expect(await history.listFileHistory(scope, flow)).toMatchObject([
+    { commitSha: renamed.commitSha },
+  ]);
+  expect(await history.listFileHistory(scope, flow, renamed.commitSha)).toMatchObject([
+    { commitSha: result.commitSha, subject: 'Cierre mensual' },
+  ]);
+  expect(await history.getFileVersionContent(scope, flow, result.commitSha)).toBe(saved);
+  expect(
+    await history.getFileVersionContent({ ...scope, environmentId: 'prod' }, flow, result.commitSha)
+  ).toBeNull();
+  await expect(commitNative('raven/flows/' + hash('unknown') + '.flow.json', 'x')).rejects.toThrow(
+    'Workspace path is invalid'
+  );
+});
+
+it('pins complete Flows and native models together and only changes the selected model later', async () => {
   const first = await commitNative(project, 'ventas');
   if (first.kind !== 'committed') throw new Error('Missing checkpoint');
   expect(await history.listFileHistory(scope, model)).toMatchObject([
@@ -191,7 +214,13 @@ it('pins the project, views and native models together and only changes the sele
   const snapshot = JSON.parse(
     (await history.getFileVersionContent(scope, project, first.commitSha))!
   );
-  expect(snapshot.views[view]).toBe('{"format":"saved"}');
+  expect(snapshot).not.toHaveProperty('views');
+  expect(
+    JSON.parse((await history.getFileVersionContent(scope, flow, first.commitSha))!)
+  ).toMatchObject({
+    scope,
+    flow: record('ventas').draft,
+  });
   expect(snapshot.draft.nodes).toHaveLength(2);
   expect(await commitNative(project, 'ventas')).toMatchObject({ ...first, deduplicated: true });
   const second = await commitNative(model, 'neto');

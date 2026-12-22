@@ -4,7 +4,7 @@ import { GitCommitHorizontal } from 'lucide-react';
 import { useAuthorizationStore } from '../../../stores/authorizationStore';
 import { useApplicationLanguageStore } from '../../../stores/applicationLanguageStore';
 import type { CanvasShellChromeCommands, CanvasShellChromeState } from '../canvasShell.types';
-import styles from '../flowViews/FlowViewExplorer.module.css';
+import styles from './ModelVersions.module.css';
 import { modelVersionCopy } from './modelVersionCopy';
 import { ModelVersionDialog } from './ModelVersionDialog';
 

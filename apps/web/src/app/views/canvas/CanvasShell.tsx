@@ -333,6 +333,11 @@ export default function CanvasShell({
                   graphCommands={graphCommands}
                   chromeCommands={chromeCommands}
                   onSelectCanvas={model.selectCanvas}
+                  flowRevision={
+                    activeLayout.centerSurfaceVisible || code.active
+                      ? undefined
+                      : canvasCommands.flowRevision
+                  }
                   onAddCanvas={model.addCanvas}
                   onOpenSourceImport={sourceImport.open}
                   onOpenProjectCode={

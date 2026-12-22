@@ -141,7 +141,6 @@ export function CanvasExplorerListTemplate({
   connections,
   flows,
   matchesFlow,
-  views,
   status,
   countKnown,
   pending,
@@ -159,7 +158,6 @@ export function CanvasExplorerListTemplate({
   connections?: ReactNode;
   flows?: ReactNode;
   matchesFlow?: boolean;
-  views?: ReactNode;
   status?: ReactNode;
   countKnown: boolean;
   pending: boolean;
@@ -217,7 +215,6 @@ export function CanvasExplorerListTemplate({
         >
           <CanvasExplorerResourceRows items={models} {...rows} />
         </CanvasExplorerSection>
-        {views}
         {hasItems ? null : status}
         {showEmpty ? <p className={styles.empty}>{emptyLabel}</p> : null}
       </ExplorerResources>

@@ -1,10 +1,7 @@
 /** Decode workspace mutation preconditions before handing them to the application. */
 import { z } from 'zod';
 
-import type {
-  DeleteWorkspaceFileContentInput,
-  SaveWorkspaceFileContentInput,
-} from '../../application/ports/workspaceFiles.js';
+import type { SaveWorkspaceFileContentInput } from '../../application/ports/workspaceFiles.js';
 
 import { HTTP_ERROR_REASON } from './httpErrorReasonCatalog.js';
 import { badRequestIssue, type RouteParseResult } from './routeParseIssue.js';
@@ -14,10 +11,8 @@ const contentRevision = z.object({
   value: z.string().regex(/^[a-f0-9]{64}$/),
 });
 const savePrecondition = z.union([z.object({ kind: z.literal('absent') }), contentRevision]);
-const removePrecondition = z.object({ expectedRevision: contentRevision.strict() }).strict();
 
 type SaveBody = Omit<SaveWorkspaceFileContentInput, 'path'>;
-type RemoveBody = Omit<DeleteWorkspaceFileContentInput, 'path'>;
 
 function invalidRevision(): RouteParseResult<never> {
   return {
@@ -26,11 +21,6 @@ function invalidRevision(): RouteParseResult<never> {
       target: 'expectedRevision',
     }),
   };
-}
-
-export function parseViewRemoval(body: unknown): RouteParseResult<RemoveBody> {
-  const parsed = removePrecondition.safeParse(body);
-  return parsed.success ? { ok: true, value: parsed.data } : invalidRevision();
 }
 
 export function parseSaveWorkspaceFileContentBody(

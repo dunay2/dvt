@@ -1,6 +1,5 @@
 /** Project navigation remains independent of the model's occurrence editor. */
 import type { ReactNode } from 'react';
-import { FlowViewExplorer } from '../flowViews/FlowViewExplorer';
 import { ProjectFlowExplorer, useMatchingFlows } from './ProjectFlowExplorer';
 import { ExplorerResources } from './ExplorerResources';
 import { CanvasExplorer } from './CanvasExplorer';
@@ -76,7 +75,6 @@ export function CanvasRelationalExplorer({
             {browser != null && (
               <CanvasRelationalExplorerModels browser={browser} copy={explorerCopy} />
             )}
-            <FlowViewExplorer query={normalizeCatalogueQuery(presentation.query)} />
           </ExplorerResources>
         </div>
       }

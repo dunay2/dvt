@@ -76,28 +76,6 @@ export async function authorizeWorkspaceFilesRequest(
   };
 }
 
-export async function authorizeFlowViewRemoval(
-  request: FastifyRequest<{ Querystring: WorkspaceFilesQuery }>,
-  reply: FastifyReply,
-  deps: WorkspaceFilesAuthorizationDeps
-): Promise<WorkspaceFilesAccess | false> {
-  const write = await authorizeWorkspaceFilesRequest(request, reply, deps, {
-    action: AUTHORIZATION_ACTION.workspaceFilesSave,
-  });
-  if (!write) return false;
-  const read = await deps.authorizer.authorize(
-    write.context.principal,
-    {
-      ...write.requestedScope,
-      action: AUTHORIZATION_ACTION.workspaceFilesView,
-    },
-    request.id
-  );
-  if (read.ok) return write;
-  httpErrorTranslation.respond(reply, httpErrorTranslation.auth.unauthorized(read.reason));
-  return false;
-}
-
 export type GraphAccess = Readonly<{
   capability: Pick<AuthorizeWorkspaceGraphDraftCapabilityService, 'authorize'>;
   reader: Pick<GetWorkspaceGraphDraftUseCase, 'execute'>;

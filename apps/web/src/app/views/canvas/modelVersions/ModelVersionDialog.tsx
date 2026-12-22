@@ -1,6 +1,5 @@
 /** Choose a saved model or the project before comparing Git revisions. */
 import { useState } from 'react';
-import { skipToken, useQuery } from '@tanstack/react-query';
 import {
   Dialog,
   DialogContent,
@@ -9,30 +8,20 @@ import {
 } from '../../../components/ui/dialog';
 import { Button } from '../../../components/ui/button';
 import { Input } from '../../../components/ui/input';
-import { queryKeys } from '../../../queries/queryKeys';
-import { useWorkspaceQueryContext } from '../../../queries/workspaceQueries';
 import { useApplicationLanguageStore } from '../../../stores/applicationLanguageStore';
-import {
-  resolveGraphDraftAuthoringCanvasId,
-  type CanvasAuthoringDraftReadModel,
-} from '../canvasDraftReadModel';
+import { NativeHistory } from './NativeHistory';
+import { useNativeVersionRecord } from './useNativeVersions';
 import { modelVersionCopy, type VersionCopy } from './modelVersionCopy';
 import { projectPath, versionTargets } from './modelVersionTargets';
-import { useModelVersions, type ModelVersionsState, type ReviewTarget } from './useModelVersions';
+import { useModelVersions, type ReviewTarget } from './useModelVersions';
 import { VersionComparison } from './VersionComparison';
 import styles from './ModelVersions.module.css';
 
 type Props = Omit<ReviewTarget, 'path' | 'record'> &
   Readonly<{ initialId?: string; canvasId: string }>;
 export function ModelVersionDialog(props: Props) {
-  const { layoutKey } = useWorkspaceQueryContext();
-  const { data } = useQuery<CanvasAuthoringDraftReadModel>({
-    queryKey: queryKeys.workspace.forLayout(layoutKey).graphDraft(),
-    queryFn: skipToken,
-    enabled: false,
-  });
+  const { layoutKey, record } = useNativeVersionRecord();
   const copy = modelVersionCopy(useApplicationLanguageStore((state) => state.language));
-  const record = resolveGraphDraftAuthoringCanvasId(data) ? data?.record : null;
   return (
     <Dialog
       open
@@ -120,44 +109,9 @@ function GitVersions({ copy, ...target }: ReviewTarget & Copy) {
       )}
       {status.message && <p role="status">{copy[status.message]}</p>}
       <div className={prepared ? undefined : styles.columns}>
-        {!prepared && <History version={version} copy={copy} />}
+        {!prepared && <NativeHistory version={version} copy={copy} />}
         <VersionComparison target={target} version={version} copy={copy} />
       </div>
     </>
-  );
-}
-
-function History({ version, copy }: Copy & Readonly<{ version: ModelVersionsState }>) {
-  const { pages, revision, setSelected } = version;
-  const entries = pages.data?.pages.flat() ?? [];
-  return (
-    <div className={styles.history}>
-      <strong>{copy.history}</strong>
-      {pages.isPending && <p>{copy.loading}</p>}
-      {pages.isSuccess && !entries.length && <p>{copy.empty}</p>}
-      {pages.isError && <p role="alert">{copy.unavailable}</p>}
-      {entries.map((item) => (
-        <button
-          type="button"
-          key={item.commitSha}
-          aria-pressed={revision === item.commitSha}
-          onClick={() => setSelected(item.commitSha)}
-        >
-          <strong>{item.subject}</strong>
-          <small>
-            {item.shortSha} · {item.authorName} · {new Date(item.authoredAt).toLocaleString()}
-          </small>
-        </button>
-      ))}
-      {pages.hasNextPage && (
-        <Button
-          variant="ghost"
-          disabled={pages.isFetching}
-          onClick={() => void pages.fetchNextPage()}
-        >
-          {copy.more}
-        </Button>
-      )}
-    </div>
   );
 }
