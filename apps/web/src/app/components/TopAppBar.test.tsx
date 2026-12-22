@@ -72,7 +72,7 @@ describe('shell header composition', () => {
     expect(connectionStatus.getAttribute('tabindex')).toBe('0');
   });
 
-  it('renders active Canvas identity as workbench context without restoring legacy top-bar canvas controls', async () => {
+  it('keeps editor tabs in the document area and project commands in the global bar', async () => {
     useCanvasWorkspaceMenuContributionStore.setState({
       contribution: {
         activeCanvas: {
@@ -96,15 +96,9 @@ describe('shell header composition', () => {
       '[data-slot="shell-active-canvas-identity"]'
     )!;
 
-    expect(activeCanvasIdentity).not.toBeNull();
     expect(topBar.tagName).toBe('HEADER');
-    expect(activeCanvasIdentity.textContent).toContain('Transformation canvas');
-    const canvasTab = activeCanvasIdentity.querySelector('[role="tab"]')!;
-    expect(canvasTab.textContent).toBe('Transformation canvas');
-    expect(canvasTab.getAttribute('aria-selected')).toBe('true');
-    expect(canvasTab.classList.contains('workspace-navigation-tab')).toBe(true);
-    expect(activeCanvasIdentity.getAttribute('data-kind')).toBe('transformation');
-    expect(activeCanvasIdentity.getAttribute('data-canvas-id')).toBe('transformation-canvas');
+    expect(activeCanvasIdentity).toBeNull();
+    expect(topBar.querySelector('[data-slot="workbench-document-strip"]')).toBeNull();
     expect(topBar.querySelector('[data-slot="shell-top-bar-canvas-controls"]')).toBeNull();
     expect(topBar.querySelector('[data-slot="shell-project-identity-badge"]')).toBeNull();
     const contextCluster = topBar.querySelector('[data-slot="shell-top-bar-context-cluster"]');

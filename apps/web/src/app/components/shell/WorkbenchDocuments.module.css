@@ -1,4 +1,4 @@
-.strip:not([hidden]),
+.strip,
 .tabs {
   display: flex;
   align-items: center;
@@ -7,11 +7,12 @@
   flex: 1;
   gap: var(--spacing);
 }
-.strip:not([hidden]) {
-  align-self: center;
-  height: var(--shell-control-height);
+.strip {
+  flex: none;
+  height: var(--shell-header-height);
+  border-bottom: 1px solid var(--border-default);
+  background: var(--surface-panel);
   container: documents / inline-size;
-  min-width: min(70%, 43vw, 30rem);
 }
 .tabs {
   flex: 0 1 auto;
@@ -44,18 +45,9 @@
   height: 100%;
   min-width: 0;
 }
-.explorer {
-  width: clamp(224px, 20vw, 320px);
-  flex: none;
-  border-inline-end: 1px solid var(--border-default);
-  background: var(--surface-panel);
-}
-.explorer:empty {
-  position: absolute;
-  visibility: hidden;
-}
 .host {
   position: relative;
+  flex-direction: column;
   display: flex;
   align-items: stretch;
   width: 100%;

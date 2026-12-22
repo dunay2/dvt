@@ -25,7 +25,7 @@ function inspectProperties(nodeId: string | null): void {
     .and(($panel) => {
       expect($panel[0]!.tagName).to.equal('ASIDE');
       const bounds = $panel[0]!.getBoundingClientRect();
-      expect(bounds.right).to.be.closeTo(1280, 30);
+      expect(bounds.right).to.be.closeTo($panel[0]!.ownerDocument.documentElement.clientWidth, 30);
       expect(bounds.width).to.be.at.most(450);
     });
   cy.get(overview).should('have.attr', 'aria-selected', 'true');
@@ -45,6 +45,7 @@ function inspectProperties(nodeId: string | null): void {
 function measureCanvasLayout(viewport: HTMLElement): Readonly<{
   viewport: HTMLElement;
   transform: string | null;
+  zoom: number;
   host: DOMRect;
   dockWidth: number;
   cards: readonly Readonly<{ nodeId: string; x: number; y: number }>[];
@@ -52,11 +53,12 @@ function measureCanvasLayout(viewport: HTMLElement): Readonly<{
   const document = viewport.ownerDocument;
   const host = document.querySelector('[data-testid="canvas-viewport"]')!;
   const dock = document.querySelector(
-    '[data-slot="canvas-workspace-surface"] [data-slot="canvas-explorer-panel"]'
+    '[data-slot="comparison-explorer"] [data-slot="canvas-explorer-panel"]'
   )!;
   return {
     viewport,
     transform: viewport.getAttribute('style'),
+    zoom: new DOMMatrix(viewport.style.transform).a,
     host: host.getBoundingClientRect(),
     dockWidth: dock.getBoundingClientRect().width,
     cards: cards.map((nodeId) => {
@@ -70,11 +72,30 @@ function measureCanvasLayout(viewport: HTMLElement): Readonly<{
   };
 }
 
-function assertCanvasLayout(before: ReturnType<typeof measureCanvasLayout>, phase: string): void {
+type InspectionFrame = ReturnType<typeof measureCanvasLayout>;
+
+// Only a card that would be obscured by the newly opened inspector may move the
+// camera. Its right port must end flush with the available edge, without zoom.
+function revealOffset(before: InspectionFrame, after: InspectionFrame, id: string | null): number {
+  if (!id) return 0;
+  const previous = before.cards.find((card) => card.nodeId === id)!;
+  const card = after.viewport.querySelector(canvasNode(id))!.getBoundingClientRect();
+  const camera = new DOMMatrix(after.viewport.style.transform);
+  const originalRight = previous.x + card.width / 2 + 8 * camera.a;
+  const shift = Math.min(0, after.host.right - originalRight);
+  expect(card.left, 'card is inside pane').to.be.at.least(after.host.left);
+  expect(card.right, 'port is reachable').to.be.at.most(after.host.right - 4);
+  return shift;
+}
+
+function assertCanvasLayout(before: InspectionFrame, phase: string, id: string | null): void {
   cy.get<HTMLElement>('.react-flow__viewport').should(($viewport) => {
     const after = measureCanvasLayout($viewport[0]!);
     expect(after.viewport, `${phase}: viewport identity`).to.equal(before.viewport);
-    expect(after.transform, `${phase}: viewport transform`).to.equal(before.transform);
+    const offset = revealOffset(before, after, id);
+    if (offset === 0)
+      expect(after.transform, `${phase}: viewport transform`).to.equal(before.transform);
+    expect(new DOMMatrix(after.viewport.style.transform).a, `${phase}: zoom`).to.equal(before.zoom);
     expect(after.dockWidth, `${phase}: visible Explorer width`).to.be.greaterThan(0);
     expect(after.dockWidth, `${phase}: Explorer width`).to.be.closeTo(before.dockWidth, 1);
     expect(after.host.left, `${phase}: Canvas host screen origin x`).to.be.closeTo(
@@ -87,7 +108,7 @@ function assertCanvasLayout(before: ReturnType<typeof measureCanvasLayout>, phas
     );
     after.cards.forEach(({ nodeId, x, y }, index) => {
       const previous = before.cards[index]!;
-      expect(x, `${phase}: ${nodeId} screen center x`).to.be.closeTo(previous.x, 1);
+      expect(x, `${phase}: ${nodeId} screen center x`).to.be.closeTo(previous.x + offset, 1);
       expect(y, `${phase}: ${nodeId} screen center y`).to.be.closeTo(previous.y, 1);
     });
   });
@@ -125,8 +146,25 @@ describe('Canvas Properties layout', () => {
     stubWorkbenchScenario('saved-join');
   });
 
+  it('keeps the original camera when every selected card fits beside Properties', () => {
+    cy.viewport(1920, 900);
+    visitWorkbenchCanvas();
+    cy.get<HTMLElement>('.react-flow__viewport')
+      .should(($viewport) => expect($viewport[0]!.style.transform).to.contain('scale(0.82)'))
+      .then(($viewport) => {
+        const before = measureCanvasLayout($viewport[0]!);
+        for (const id of [...cards, null]) {
+          inspectProperties(id);
+          cy.get<HTMLElement>('.react-flow__viewport').should(($current) => {
+            expect($current[0]!.getAttribute('style')).to.equal(before.transform);
+          });
+          assertCanvasLayout(before, 'unobstructed card', id);
+        }
+      });
+  });
+
   for (const scenario of ['initial fit', 'zoomed out'] as const) {
-    it(`keeps Canvas cards and zoom stationary while inspecting Properties (${scenario})`, () => {
+    it(`keeps cards stationary unless Properties would cover the selected card (${scenario})`, () => {
       cy.viewport(1280, 720);
       visitWorkbenchCanvas();
       // Observe the fixture's initial fit before inspecting or zooming.
@@ -158,7 +196,7 @@ describe('Canvas Properties layout', () => {
         steps.forEach((nodeId, index) => {
           inspectProperties(nodeId);
           cy.get('[data-slot="canvas-model-editor"]').should('not.exist');
-          assertCanvasLayout(before, `${scenario} step ${index + 1} ${nodeId ?? 'close'}`);
+          assertCanvasLayout(before, `${scenario} step ${index + 1} ${nodeId ?? 'close'}`, nodeId);
           cy.then(() => {
             expect(getE2eApiCalls('/workspace/graph/draft', 'PUT')).to.have.length(0);
           });

@@ -169,12 +169,41 @@ which identities are available. Placing an existing definition remains a
 separate instance action and preserves the registered definition.
 
 Catalogue activation requests the existing `InspectCanvasNode` command and opens
-right Properties; it never creates an instance, focuses the camera or changes
-execution selection. Enter/Space has the same inspection intent. Only catalogue
+right Properties. When its occurrence is outside the visible frame, reveal it
+without changing the execution selection or creating an instance. Enter/Space
+has the same inspection intent. Only catalogue
 drag/drop uses the dropped graph position and existing guarded instance admission.
 Disclosure and menus remain independent. The shared gesture arbiter inspects the
 first click immediately; subsequent native clicks do not duplicate inspection.
 Drag, replacement and unmount leave no delayed inspection to dispatch.
+
+The [shared workbench frame](https://github.com/dunay2/dvt/issues/4490#issuecomment-7934058486)
+places one strip of open documents immediately above the editors, beside the
+resizable project Explorer. The application header keeps project context and
+route commands. Splitting the workbench, changing the active pane or opening an
+activity preserves the document controls and the mounted editors. The Explorer
+and strip share one layout. Neither calculates an offset from the other.
+Inspector disclosure keeps the camera still while the selected card and its
+actions fit. When the available space would hide a port, the camera reveals
+the card with the smallest necessary correction, then restores the anchor on
+close. In narrow panes the minimap yields to the card and its action rail.
+The measured node includes the sample row reserved by `CanvasNodeShell`.
+The frame adds horizontal port clearance only, with no second action row.
+
+After Generate Model, `GetCanvasLayout` and `PersistCanvasLayout` retain the
+position of a unique projection across a display-only SQL alias change. This
+correspondence applies to the diagram only. Keep source identity, input order,
+expressions and field types in the comparison. Never resolve ambiguous matches
+by index, or modify semantic identities for layout.
+
+The Flows section reads `ListProjectCanvases` for the granted workspace,
+including project documents hidden by `CloseProjectCanvasTab`. Filter by title
+without changing selection. Opening a Flow follows the same `SelectProjectCanvas`
+and `SelectCanvasWorkbenchTab` activation as its tab. Use the document id to
+deduplicate tabs. If a save, permission check or scope check fails, keep the
+current document. Returning to the current Flow from a Model or SQL document
+does not author a second project revision. Closing a tab only changes the
+visible list. Removing a Flow is an explicit `DeleteProjectCanvas` command.
 
 The explicit Semantic/SQL browsing mode is a separate navigation intent through
 `SelectCanvasWorkbenchTab`. Its icon reveals the existing project list and opens

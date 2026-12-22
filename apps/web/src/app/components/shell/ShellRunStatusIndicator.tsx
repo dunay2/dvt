@@ -53,7 +53,7 @@ export function ShellRunStatusIndicator({
         onClick={review.onReview}
       >
         <ListTree aria-hidden="true" className={topAppBarClasses.menuTriggerIcon} />
-        <span className="truncate">{destination ?? review.label}</span>
+        <span>{destination ?? review.label}</span>
       </Button>
     );
   }

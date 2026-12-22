@@ -33,6 +33,19 @@ export function assertMixedDocumentTabs(): void {
     expectReachableTab($x[0]!)
   );
   cy.contains(strip + ' [aria-selected="true"]', 'Consulta 2').should('be.visible');
+  cy.get(model).trigger('pointerover').should('not.have.attr', 'title');
+  cy.get(strip + ' button[aria-label="Acciones de consulta"]').should('not.be.visible');
+  for (const activity of ['Historial', 'Métricas']) {
+    cy.get(strip + ` button[aria-label="${activity}"]`).should(($button) =>
+      expectReachableTab($button[0]!)
+    );
+  }
+  cy.get(strip).screenshot('workbench-mixed-tabs');
+  cy.viewport(820, 720);
+  cy.get(strip).should(($strip) => {
+    const width = $strip[0]!.getBoundingClientRect().width;
+    expect(width, 'compact document column').to.be.lessThan(704);
+  });
   cy.get(model).trigger('pointerover').should('have.attr', 'title', 'Customer orders');
   const actions = strip + ' button[aria-label="Acciones de consulta"]';
   cy.get(actions).should('be.visible').focus();
@@ -40,13 +53,6 @@ export function assertMixedDocumentTabs(): void {
   cy.get('[role="menuitem"]').should('have.length', 4);
   pressNativeKey('Escape');
   cy.get(actions).should('be.focused');
-  for (const activity of ['Historial', 'Métricas']) {
-    cy.get(strip + ` button[aria-label="${activity}"]`).should(($button) =>
-      expectReachableTab($button[0]!)
-    );
-  }
-  cy.get('[data-slot="shell-top-bar"]').screenshot('workbench-mixed-tabs');
-  cy.viewport(820, 720);
   cy.get('[data-slot="shell-workspace-project-context"]').should(($project) => {
     const name = $project[0]!;
     expect(name.clientWidth, 'readable project name').to.be.greaterThan(name.scrollWidth / 2);
@@ -57,7 +63,8 @@ export function assertMixedDocumentTabs(): void {
   cy.get(strip + ' [data-slot="canvas-model-tab-close"]').should(($x) =>
     expectReachableTab($x[0]!)
   );
-  cy.get('[data-slot="shell-top-bar"]').screenshot('workbench-compact-tabs');
+  cy.get(strip + ' [role="tab"]').should(($tabs) => $tabs.toArray().forEach(expectReachableTab));
+  cy.get(strip).screenshot('workbench-compact-tabs');
   cy.get(model).click();
   cy.get('[data-slot="canvas-model-editor"]').should('be.visible');
   cy.contains(strip + ' [role="tab"]', 'Consulta 2').focus();

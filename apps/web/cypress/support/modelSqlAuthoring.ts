@@ -12,21 +12,11 @@ import {
   type WorkspaceGraphAuthoringNode,
 } from '@dvt/contracts';
 import { sha256HexUtf8 } from '@dvt/crypto';
-import {
-  compileModelSqlSource,
-  pgColumnRef,
-  pgNullTest,
-  pgRangeVar,
-  sourceFieldType,
-} from '@dvt/postgres-projection';
 import { deriveSubstraitSchemas, type SubstraitDocument } from '@dvt/substrait-analysis';
 
 import { projectAuthoringNodeToCanonical } from '../../src/app/services/workspace/workspaceGraphDraftProjection';
 import { createDvtSubstraitProjectionDraft } from '../../src/app/views/canvas/canvasDvtSubstraitProjection';
-import {
-  decodeDvtSubstraitSemanticDocument,
-  encodeDvtSubstraitSemanticDocument,
-} from '../../src/app/views/canvas/canvasDvtSubstraitSemanticDocument';
+import { encodeDvtSubstraitSemanticDocument } from '../../src/app/views/canvas/canvasDvtSubstraitSemanticDocument';
 import {
   applyDvtSubstraitSemanticDocument,
   readDvtTransformAuthoringAuthority,
@@ -34,10 +24,8 @@ import {
 
 import { stubStatefulCanvasDraftAuthoring } from './canvasDraftAuthoring';
 import { getE2eApiCalls, stubE2eApi, stubE2eJsonApi } from './e2eApiStub';
+import { sourceForDocument, compileJourneyModelSql } from './modelSqlProjection';
 import { E2E_PROJECT_WORKSPACE, stubShellBootstrapApis } from './workspaceSession';
-
-export const modelSqlSource = 'SELECT country FROM customers';
-export const filteredModelSqlSource = `${modelSqlSource} WHERE country IS NOT NULL`;
 
 type ModelSqlScenario = Readonly<{
   model: WorkspaceGraphAuthoringNode;
@@ -98,7 +86,9 @@ function prepareModelSqlJourney(regenerate: boolean, additionalScopes: string[])
     if (canonical == null) throw new Error('Expected a native Model fixture.');
     model.metadata = applyDvtSubstraitSemanticDocument(
       canonical,
-      encodeDvtSubstraitSemanticDocument(compileJourneyModelSql(model, sourceRef).document)
+      encodeDvtSubstraitSemanticDocument(
+        compileJourneyModelSql(readJourneySemanticEnvelope(model), sourceRef).document
+      )
     ).metadata;
   }
   const canvasId = draft.canvas.id;
@@ -120,7 +110,7 @@ function stubModelSqlContext({ model, source, sourceRef, target, prefix }: Model
         contextSha256: sha256HexUtf8(JSON.stringify([semanticSha, sourceRef])),
         semanticPlanSha256: semanticSha,
         connectionRef: sourceRef.connectionRef,
-        sql: semanticSha == null ? null : modelSqlSource,
+        sql: document == null ? null : sourceForDocument(document),
         inputs: [
           {
             nodeId: source.id,
@@ -147,10 +137,10 @@ function stubModelSqlCompilation(
   stubE2eApi('POST', `${prefix}/sql-compilation`, ({ body }) => {
     const input = ModelSqlCompilationRequestSchema.parse(body);
     const { document, inputAdditions } = regenerate
-      ? compileJourneyModelSql(model, sourceRef, input.sql)
+      ? compileJourneyModelSql(readJourneySemanticEnvelope(model), sourceRef, input.sql)
       : { document: semantic, inputAdditions: [{ nodeId: source.id, columnId: 'country' }] };
     const compiled = deriveSubstraitSchemas(document);
-    const outputFieldId = compiled.index.relations.get(compiled.index.rootId)!.fields[0]!.fieldId;
+    const field = compiled.index.relations.get(compiled.index.rootId)!.fields[0]!;
     return {
       body: ModelSqlCompilationResponseSchema.parse({
         schemaVersion: 'canvas-model-sql-compilation.v1',
@@ -161,7 +151,9 @@ function stubModelSqlCompilation(
         status: 'valid',
         normalizedSql: input.sql,
         semanticDocument: encodeDvtSubstraitSemanticDocument(document),
-        columns: [{ id: outputFieldId, name: 'country', dataType: 'string', nullable: true }],
+        columns: [
+          { id: field.fieldId, name: field.displayName, dataType: 'string', nullable: true },
+        ],
         inputAdditions,
         diagnostics: [],
       }),
@@ -197,51 +189,6 @@ function stubModelSqlPreview({ sourceRef, semantic, target, prefix }: ModelSqlSc
       }),
     };
   });
-}
-
-function compileJourneyModelSql(
-  model: WorkspaceGraphAuthoringNode,
-  sourceRef: ReturnType<typeof ConnectedSourceRefSchema.parse>,
-  sql = modelSqlSource
-): ReturnType<typeof compileModelSqlSource> {
-  if (sql !== modelSqlSource && sql !== filteredModelSqlSource)
-    throw new Error(`Unexpected Model SQL layout fixture query: ${sql}`);
-  const semantic = readJourneySemanticEnvelope(model);
-  const currentDocument = semantic == null ? null : decodeDvtSubstraitSemanticDocument(semantic);
-  const retainedRead =
-    currentDocument == null
-      ? undefined
-      : [...deriveSubstraitSchemas(currentDocument).index.relations.values()].find(
-          (entry) => entry.relation.relType.case === 'read'
-        );
-  return compileModelSqlSource(
-    {
-      SelectStmt: {
-        op: 'SETOP_NONE',
-        targetList: [{ ResTarget: { val: pgColumnRef('country') } }],
-        fromClause: [pgRangeVar({ table: 'customers' })],
-        ...(sql === filteredModelSqlSource
-          ? { whereClause: pgNullTest(pgColumnRef('country'), true) }
-          : {}),
-      },
-    },
-    {
-      currentDocument,
-      inputs: [
-        {
-          nodeId: 'source-customers',
-          sqlName: 'customers',
-          columns: ['name', 'email', 'country'].map((name) => ({
-            id: name,
-            name,
-            type: sourceFieldType('string', true),
-          })),
-          source: { sourceRef, names: ['public', 'customers'] },
-          retainedRead,
-        },
-      ],
-    }
-  );
 }
 
 function readJourneySemanticEnvelope(

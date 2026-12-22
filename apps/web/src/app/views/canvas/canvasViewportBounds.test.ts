@@ -10,7 +10,7 @@ it('detects partial clipping of a footer or port after resizing the explorer', (
     id: 'a',
     data: {},
     position: { x: 12, y: 10 },
-    measured: { width: 384, height: 230 },
+    measured: { width: 384, height: 230 + 44 },
   };
   const frame = { clientWidth: 410, clientHeight: 290 };
   const view = { x: 0, y: 0, zoom: 1 };
@@ -32,7 +32,7 @@ const card = {
   id: 'model',
   data: {},
   position: { x: 650, y: 320 },
-  measured: { width: 386, height: 125 },
+  measured: { width: 386, height: 125 + 44 },
 };
 const camera = { x: 24, y: -34, zoom: 0.64 };
 const narrow = { clientWidth: 282, clientHeight: 710 };
@@ -45,6 +45,18 @@ const lowerCorners = {
     { left: 780, right: 990, top: 430 },
   ],
 };
+
+it('does not count the measured action row twice at the edge of the minimap', () => {
+  const view = { x: -90, y: -16, zoom: 1 };
+  const rendered = { ...card, measured: { width: 386, height: 125 } };
+  expect(outsideFrame(rendered, view, lowerCorners)).toBe(false);
+  expect(revealCanvasCard(rendered, view, lowerCorners)).toEqual(view);
+  expect(outsideFrame(rendered, { ...view, y: -14 }, lowerCorners)).toBe(true);
+  expect(revealCanvasCard(rendered, { ...view, y: -14 }, lowerCorners)).toEqual({
+    ...view,
+    y: -15,
+  });
+});
 
 it('moves a card up when only its action is behind the minimap', () => {
   const view = { x: 0, y: -20, zoom: 1 };
@@ -79,7 +91,7 @@ it('preserves the zoom beside a minimap when the space above would require shrin
 it('rechecks the pointer area if a compact card expands over the minimap', () => {
   const compact = { ...card, measured: { width: 300, height: 50 } };
   const view = { x: 0, y: -12, zoom: 1 };
-  const expanded = { ...compact, measured: { width: 300, height: 125 } };
+  const expanded = { ...compact, measured: { width: 300, height: 125 + 44 } };
   const next = recheckCanvasReveal({ node: compact, camera: view }, expanded, view, lowerCorners);
   expect(next.y + 320 + 125 + 44).toBeLessThanOrEqual(430);
   expect(next.zoom).toBe(view.zoom);
@@ -124,7 +136,7 @@ it('retains a deliberately small zoom when only the bottom of the card is clippe
 });
 
 it('rechecks the expanded card after crossing the automatic density boundary', () => {
-  const compact = { ...card, measured: { width: 386, height: 50 } };
+  const compact = { ...card, measured: { width: 386, height: 50 + 44 } };
   const pane = { clientWidth: 516, clientHeight: 265 };
   const restored = { x: -430, y: -116, zoom: 0.8 };
   expect(outsideFrame(compact, restored, pane)).toBe(false);

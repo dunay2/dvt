@@ -7,11 +7,12 @@ import {
   waitForE2eApiCall,
 } from '../../support/e2eApiStub';
 import { assertModelDraftIsDurable } from '../../support/modelPersistence';
+import { stubModelSqlAuthoring } from '../../support/modelSqlAuthoring';
 import {
   filteredModelSqlSource,
   modelSqlSource,
-  stubModelSqlAuthoring,
-} from '../../support/modelSqlAuthoring';
+  renamedModelSqlSource,
+} from '../../support/modelSqlProjection';
 import { replaceNativeEditorText } from '../../support/nativeKeyboard';
 import {
   readWorkbenchCardPosition,
@@ -101,8 +102,9 @@ describe('Model SQL authoring', () => {
         positions.set(selector, readWorkbenchCardPosition($card[0]))
       );
     }
-    regenerateWithoutMoving(journey, positions);
-    regenerateWithoutMoving(journey, positions);
+    verifyIdenticalProjection(journey, positions);
+    regenerateWithoutMoving(journey, positions, renamedModelSqlSource);
+    regenerateWithoutMoving(journey, positions, modelSqlSource);
     cy.get('[data-slot="canvas-model-tab-close"]').click();
     cy.get(
       `.react-flow__node[data-id="${journey.model.id}"] [data-slot="canvas-node-shell"]`
@@ -165,9 +167,31 @@ function assertGeneratedFilterLayout(
   });
 }
 
-function regenerateWithoutMoving(
+function verifyIdenticalProjection(
   journey: ModelSqlJourney,
   positions: ReadonlyMap<string, { x: number; y: number }>
+): void {
+  openContextualModelSql();
+  cy.get(`${panel} .monaco-editor .view-lines`).should('contain.text', 'country');
+  cy.get(projectCard)
+    .invoke('attr', 'data-relation-id')
+    .then((id) => {
+      const writes = getE2eApiCalls('/workspace/graph/draft', 'PUT').length;
+      cy.contains(`${panel} button`, 'Generate Model').should('be.enabled').click();
+      waitForE2eApiCall(`${journey.prefix}/sql-compilation`, 'POST');
+      cy.contains(`${panel} [role="status"]`, 'Valid').should('be.visible');
+      assertModelDraftIsDurable();
+      cy.get(collapseSqlButton).last().click();
+      cy.get(projectCard).should('have.attr', 'data-relation-id', id);
+      cy.then(() => expect(getE2eApiCalls('/workspace/graph/draft', 'PUT')).to.have.length(writes));
+    });
+  assertModelWorldPositions(positions);
+}
+
+function regenerateWithoutMoving(
+  journey: ModelSqlJourney,
+  positions: ReadonlyMap<string, { x: number; y: number }>,
+  nextSql: string
 ): void {
   let previousOperation = '';
   cy.get(projectCard)
@@ -179,7 +203,14 @@ function regenerateWithoutMoving(
     journey.writesBefore = getE2eApiCalls('/workspace/graph/draft', 'PUT').length;
   });
   openContextualModelSql();
+  cy.get(`${panel} .monaco-editor .view-lines`).should('contain.text', 'country');
+  replaceModelSql(nextSql);
   cy.contains(`${panel} button`, 'Generate Model').should('be.enabled').click();
+  cy.wrap(null).should(() =>
+    expect(
+      getE2eApiCalls(`${journey.prefix}/sql-compilation`, 'POST').at(-1)?.body
+    ).to.have.property('sql', nextSql)
+  );
   assertModelDraftIsDurable();
   cy.wrap(null).should(() =>
     expect(getE2eApiCalls('/workspace/graph/draft', 'PUT')).to.have.length(journey.writesBefore + 1)
@@ -246,9 +277,10 @@ function assertSqlViewRetainsSelection(model: ModelSqlJourney['model']): void {
   );
   cy.get('[data-slot="left-navigation-nav"] [data-active="true"]').should('have.length', 1);
   cy.get(panel).should('be.visible');
-  cy.get(
-    '[data-slot="canvas-workspace-surface"] [data-slot="canvas-explorer-catalogue-search"]'
-  ).should('have.value', model.name);
+  cy.get('[data-slot="comparison-explorer"] [data-slot="canvas-explorer-catalogue-search"]').should(
+    'have.value',
+    model.name
+  );
   cy.get('[data-slot="canvas-model-main-tab"][aria-selected="true"]').should(
     'have.text',
     model.name

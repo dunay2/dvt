@@ -221,6 +221,14 @@
   width: calc(var(--spacing) * 3.5);
   height: calc(var(--spacing) * 3.5);
 }
+.dock:has([data-slot='comparison-explorer']:empty),
+.dock:has([data-slot='comparison-explorer']:empty) + [data-panel-resize-handle-id] {
+  display: none;
+}
+.sharedSurface {
+  flex: 1;
+}
+.sharedSurface,
 .surface {
   position: relative;
   display: flex;

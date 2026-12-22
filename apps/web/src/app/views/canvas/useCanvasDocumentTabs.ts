@@ -1,5 +1,6 @@
 /** Project the saved catalogue and apply explicit close gestures to the mounted tab strip. */
-import { useLayoutEffect, useState } from 'react';
+import { WorkbenchActivation } from '../../components/shell/workbenchContext';
+import { createContext, useContext, useLayoutEffect, useState } from 'react';
 import { useCanvasTabSwitch, type CanvasDocumentNavigation } from './useCanvasTabSwitch';
 export type { CanvasDocumentNavigation } from './useCanvasTabSwitch';
 import { useOptionalShellFeedback } from '../../services/AppServicesContext';
@@ -58,6 +59,38 @@ function documentSelection(
   };
 }
 
+type FlowTarget = Readonly<{
+  select: () => void;
+  prepare?: (accepted: () => void) => void;
+}>;
+
+export function useDocumentEntry(foreground: boolean) {
+  const activate = useContext(WorkbenchActivation);
+  return ({ select, prepare }: FlowTarget): void => {
+    if (!foreground && prepare) activate('canvas', undefined, prepare);
+    else activate('canvas', select);
+  };
+}
+
+export function useProjectFlowSession(
+  navigation: CanvasDocumentNavigation,
+  show: () => void,
+  foreground: boolean
+) {
+  const selection = useCanvasTabSwitch(navigation, foreground);
+  const enter = useDocumentEntry(foreground);
+  const { activeId, canvasDocuments } = navigation;
+  const entries =
+    canvasDocuments?.map(({ id, title }) => {
+      const current = id === activeId;
+      const target = documentSelection(id, current, selection, show);
+      return { id, title, current, disabled: target.unavailable, open: () => enter(target) };
+    }) ?? [];
+  return { activeId, selection, entries };
+}
+
+export const ProjectFlows = createContext<ReturnType<typeof useProjectFlowSession> | null>(null);
+
 export function useCanvasDocumentTabs(
   navigation: CanvasDocumentNavigation,
   title: string,
@@ -66,7 +99,9 @@ export function useCanvasDocumentTabs(
 ) {
   const { activeId = '', onSelectCanvas } = navigation;
   const { hidden, close } = useHiddenDocuments(activeId, onSelectCanvas);
-  const selection = useCanvasTabSwitch(navigation);
+  const shared = useContext(ProjectFlows);
+  const local = useCanvasTabSwitch(navigation);
+  const selection = shared?.activeId === activeId ? shared.selection : local;
   const documents = visibleCanvasDocuments(navigation, title, hidden);
   return {
     activeKey: activeCanvasKey(navigation),

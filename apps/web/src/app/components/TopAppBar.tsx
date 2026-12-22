@@ -5,15 +5,12 @@
  * @consequence Navigating routes cannot create a second project menu or scope owner.
  * @version 1.1.0
  */
-import { WorkbenchHeaderSlot } from './shell/WorkbenchHeader';
 import { useLocation } from 'react-router';
 
 import { resolveShellNavigationDisposition } from '../shell/shellNavigationDisposition';
 import { usePlatformConnectionStore } from '../stores/platformConnectionStore';
 import { useUiLayoutStore } from '../stores/uiLayoutStore';
 import { useApplicationLanguageStore } from '../stores/applicationLanguageStore';
-import { isCanvasModelRouteEntry } from '../views/canvas/CanvasCodeRouteEntry';
-import { CanvasWorkspaceTopBarIdentity } from '../views/canvas/CanvasWorkspaceTopBarIdentity';
 import { topAppBarClasses } from './shell/chrome';
 import { resolveShellTopBarCopy } from './shell/copy';
 import { useOperationalDrawerContributionStore } from './shell/operationalDrawerContributionStore';
@@ -48,12 +45,11 @@ export function ShellTopBar({
   const effectiveConnectionStatus = connectionStateOverride ?? connectionStatus;
   const copy = resolveShellTopBarCopy(applicationLanguage);
   const navigationDisposition = resolveShellNavigationDisposition(location.pathname);
-  const identity =
+  const showFlowCommands =
     routeHeading == null &&
     navigationDisposition.reason === 'workbench_route' &&
-    showCanvasWorkspaceIdentity ? (
-      <CanvasWorkspaceTopBarIdentity modelEntryPending={isCanvasModelRouteEntry(location.state)} />
-    ) : null;
+    showCanvasWorkspaceIdentity &&
+    location.pathname === '/canvas';
   const shellViewControls = resolveShellViewControls(navigationDisposition);
 
   return (
@@ -69,25 +65,16 @@ export function ShellTopBar({
             <AppBrandMark className={styles.appBrandMark} />
           </span>
 
-          {['/sql', '/canvas'].includes(location.pathname) ? (
-            <WorkbenchHeaderSlot hidden={!showCanvasWorkspaceIdentity}>
-              {identity}
-            </WorkbenchHeaderSlot>
-          ) : (
-            <>
-              {routeHeading != null && (
-                <div className={styles.routeHeading} data-slot="shell-route-heading">
-                  <routeHeading.icon aria-hidden="true" className={styles.routeHeadingIcon} />
-                  <h1 className={styles.routeHeadingTitle}>{routeHeading.title}</h1>
-                </div>
-              )}
-              {identity}
-            </>
+          {routeHeading != null && (
+            <div className={styles.routeHeading} data-slot="shell-route-heading">
+              <routeHeading.icon aria-hidden="true" className={styles.routeHeadingIcon} />
+              <h1 className={styles.routeHeadingTitle}>{routeHeading.title}</h1>
+            </div>
           )}
         </div>
 
         <div className={styles.runActions}>
-          {identity && location.pathname === '/canvas' && (
+          {showFlowCommands && (
             <ShellRunStatusIndicator contribution={operationalDrawerContribution} copy={copy} />
           )}
         </div>

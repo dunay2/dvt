@@ -51,7 +51,11 @@ const input: ModelSqlSourceContext['inputs'][number] = {
   },
 };
 
-function generate(column: string, currentDocument?: SubstraitDocument): SubstraitDocument {
+function generate(
+  column: string,
+  currentDocument?: SubstraitDocument,
+  alias?: string
+): SubstraitDocument {
   const retainedRead =
     currentDocument == null
       ? undefined
@@ -61,7 +65,7 @@ function generate(column: string, currentDocument?: SubstraitDocument): Substrai
   const ast: PostgresAstNode = {
     SelectStmt: {
       op: 'SETOP_NONE',
-      targetList: [{ ResTarget: { val: pgColumnRef(column) } }],
+      targetList: [{ ResTarget: { val: pgColumnRef(column), ...(alias ? { name: alias } : {}) } }],
       fromClause: [pgRangeVar({ table: 'orders' })],
     },
   };
@@ -132,6 +136,7 @@ describe('canonical Model layout correspondence', () => {
   it('captures compact placement explicitly for an accepted SQL-generated document', () => {
     const old = generate('id');
     const next = generate('id', old);
+    expect(next).toBe(old);
     const captured = captureCanvasModelLayout(old, new Map());
     const result = reconcileCanvasModelLayout(old, next, captured);
     expect(captured.size).toBe(3);
@@ -146,7 +151,7 @@ describe('canonical Model layout correspondence', () => {
 
   it('keeps exact input, regenerated operation and Output world coordinates without rewriting either document', () => {
     const old = generate('id');
-    const next = generate('id', old);
+    const next = generate('id', old, 'order_id');
     const oldIndex = deriveSubstraitSchemas(old).index;
     const nextIndex = deriveSubstraitSchemas(next).index;
     expect(nextIndex.rootId).not.toBe(oldIndex.rootId);
@@ -171,6 +176,22 @@ describe('canonical Model layout correspondence', () => {
     expect(repeated.has(nextIndex.rootId)).toBe(false);
     expect(repeated.size).toBe(result.size);
     expect({ old, next, positions }).toEqual(before);
+  });
+
+  it('retains the unique projection when only a SQL display alias changes', () => {
+    const initial = generate('country');
+    const changed = generate('country', initial, 'region');
+    const previous = deriveSubstraitSchemas(initial).index;
+    const target = deriveSubstraitSchemas(changed).index;
+    expect(target.rootId).not.toEqual(previous.rootId);
+    expect(target.relations.get(target.rootId)?.fields[0]?.displayName).toBe('region');
+    const position = { x: 362, y: 81 };
+    const layout = reconcileCanvasModelLayout(
+      initial,
+      changed,
+      new Map([[previous.rootId, position]])
+    );
+    expect(layout.get(target.rootId)).toEqual(position);
   });
 
   it('does not give a changed operation the prior operation coordinates by class, label or ordinal', () => {

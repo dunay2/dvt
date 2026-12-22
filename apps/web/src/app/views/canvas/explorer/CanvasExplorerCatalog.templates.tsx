@@ -137,6 +137,8 @@ export function CanvasExplorerListTemplate({
   sources,
   presentation,
   connections,
+  flows,
+  matchesFlow,
   views,
   status,
   countKnown,
@@ -154,6 +156,8 @@ export function CanvasExplorerListTemplate({
   onDragStart?: (id: string, event: DragEvent<HTMLButtonElement>) => void;
   onRemoveEmptyModel?: (id: string) => void;
   connections?: ReactNode;
+  flows?: ReactNode;
+  matchesFlow?: boolean;
   views?: ReactNode;
   status?: ReactNode;
   countKnown: boolean;
@@ -166,7 +170,7 @@ export function CanvasExplorerListTemplate({
   const rows = { ...rowControls, expandedIds, onToggleDetails };
   const modelCount = countKnown ? models.length : undefined;
   const emptyLabel = query.trim() ? copy.noMatches : copy.empty;
-  const showEmpty = countKnown && sources.length === 0 && models.length === 0;
+  const showEmpty = countKnown && !matchesFlow && sources.length === 0 && models.length === 0;
   return (
     <>
       {connections}
@@ -178,6 +182,7 @@ export function CanvasExplorerListTemplate({
           clearLabel={copy.clearFilter}
           empty={showEmpty}
         />
+        {flows}
         {hasSources ? (
           <CanvasExplorerSection
             title={copy.sources}

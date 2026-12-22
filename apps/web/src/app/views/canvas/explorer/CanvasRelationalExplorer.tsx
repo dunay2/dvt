@@ -9,6 +9,7 @@ import { useState, type ReactNode } from 'react';
 import type { useCanvasRelationalTreeWorkbenchModel } from '../useCanvasRelationalTreeWorkbenchModel';
 import type { CanvasRelationalTreeWorkbenchCopy } from '../canvasRelationalTreeWorkbench.types';
 import { CanvasRelationalTreeSourceCatalogue } from '../CanvasRelationalTreeSourceCatalogue';
+import { ProjectFlowExplorer, useMatchingFlows } from './ProjectFlowExplorer';
 import { ExplorerResources } from './ExplorerResources';
 import { CanvasExplorer } from './CanvasExplorer';
 import { useCanvasModelBrowserPresentation } from '../CanvasModelBrowser';
@@ -65,6 +66,7 @@ export function CanvasRelationalExplorer({ model, copy, pending, children }: Pro
   const browser = useCanvasModelBrowserPresentation();
   const localPresentation = useCanvasExplorerCatalogPresentation();
   const presentation = browser?.cataloguePresentation ?? localPresentation;
+  const flows = useMatchingFlows(presentation.query);
   const [inputsOpen, setInputsOpen] = useState(true);
   const language = useApplicationLanguageStore((state) => state.language);
   const explorerCopy = resolveCanvasExplorerCopy(language);
@@ -97,6 +99,7 @@ export function CanvasRelationalExplorer({ model, copy, pending, children }: Pro
               value={presentation.query}
               onChange={presentation.onQuery}
             />
+            <ProjectFlowExplorer title={explorerCopy.flows} entries={flows} />
             <CanvasExplorerSection
               title={explorerCopy.modelInputs}
               slot="canvas-model-inputs"

@@ -193,7 +193,7 @@ function assertCreatedCanvasCodeSurface({
 }: ScreenCompositionFixtureInput): void {
   cy.get('[data-slot="canvas-playground-template-choice"]').click();
   waitForE2eApiCall('/workspace/graph/draft', 'PUT');
-  cy.get('@topBar')
+  cy.get('[data-slot="workbench-document-strip"]')
     .find('[data-slot="shell-active-canvas-identity"]')
     .should('contain.text', 'Flow')
     .and('have.attr', 'data-kind', 'transformation')

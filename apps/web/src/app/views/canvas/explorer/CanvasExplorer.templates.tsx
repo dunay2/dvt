@@ -4,16 +4,15 @@
  * Corner invariant: toggling navigation or an inline task cannot replace graph or catalogue DOM.
  */
 import { PanelsTopLeft, Workflow, GitBranch, ChevronLeft, X } from 'lucide-react';
-import { useContext, type JSX } from 'react';
+import { useContext, useLayoutEffect, type JSX } from 'react';
 import { WorkbenchDock } from '../../../components/shell/WorkbenchDock';
-import { ComparisonExplorer } from '../../../components/shell/workbenchContext';
+import {
+  ExplorerCollapse,
+  WorkbenchExplorerHost,
+} from '../../../components/shell/workbenchContext';
 import { WorkbenchDocumentVisibility } from '../../../components/workbench/WorkbenchDocumentVisibility';
 import { Tooltip, TooltipTrigger, TooltipContent } from '../../../components/ui/tooltip';
-import {
-  ResizablePanelGroup,
-  ResizablePanel,
-  ResizableHandle,
-} from '../../../components/ui/resizable';
+import { ExplorerLayout } from './ExplorerLayout';
 import type {
   CanvasExplorerNavigationAction,
   CanvasExplorerTemplateProps,
@@ -116,71 +115,69 @@ function ExplorerRail(props: CanvasExplorerTemplateProps) {
     </nav>
   );
 }
-function ExplorerDivider(
-  props: Pick<CanvasExplorerTemplateProps, 'dock' | 'copy'> & { docked: boolean }
-) {
-  const { docked } = props;
+
+function ExplorerSurface(props: CanvasExplorerTemplateProps) {
   return (
-    <ResizableHandle
-      aria-label={props.copy.resize}
-      title={props.copy.resize}
-      aria-orientation="vertical"
-      disabled={!docked}
-      tabIndex={docked ? 0 : -1}
-      {...props.dock.handle}
-      className={docked ? props.dock.handle.className : styles.hidden}
-    />
+    <>
+      <div
+        className={styles.retainedSurface}
+        data-slot="canvas-explorer-retained-surface"
+        aria-hidden={props.workspaceTask != null}
+        {...(props.workspaceTask != null ? { inert: '' } : {})}
+      >
+        {props.children}
+      </div>
+      {props.workspaceTask == null ? null : (
+        <div className={styles.workspaceTask} data-slot="canvas-explorer-workspace-task">
+          {props.workspaceTask}
+        </div>
+      )}
+    </>
   );
 }
 
+function useExplorerCollapse(
+  onCollapse: CanvasExplorerTemplateProps['onCollapse'],
+  visible: boolean
+) {
+  const collapse = useContext(ExplorerCollapse);
+  useLayoutEffect(() => {
+    if (!collapse || !visible) return;
+    collapse.current = onCollapse;
+    return () => {
+      if (collapse.current === onCollapse) collapse.current = null;
+    };
+  }, [collapse, visible, onCollapse]);
+}
+
 export function CanvasExplorerTemplate(props: CanvasExplorerTemplateProps): JSX.Element {
-  const shared = useContext(ComparisonExplorer);
+  const shared = useContext(WorkbenchExplorerHost);
   const foreground = useContext(WorkbenchDocumentVisibility);
-  const destination = props.active != null && foreground ? shared : null;
-  const docked = props.active != null && shared == null;
+  const visible = props.active != null && foreground;
+  useExplorerCollapse(props.onCollapse, visible);
+  const panel = <ExplorerPanel {...props} />;
+  if (shared !== undefined) {
+    return (
+      <div className={styles.layout} data-slot="canvas-explorer">
+        <div className={styles.hidden}>
+          <WorkbenchDock destination={visible ? shared : null}>
+            <div ref={props.rootRef} className={styles.panel}>
+              {panel}
+            </div>
+          </WorkbenchDock>
+        </div>
+        <div className={styles.sharedSurface}>
+          <ExplorerSurface {...props} />
+        </div>
+      </div>
+    );
+  }
   return (
     <div ref={props.rootRef} className={styles.layout} data-slot="canvas-explorer">
       {props.shellOwned ? null : <ExplorerRail {...props} />}
-      <ResizablePanelGroup direction="horizontal" id={props.dock.groupId}>
-        <ResizablePanel
-          ref={props.dock.panelRef}
-          id={`${props.id}-dock`}
-          order={1}
-          defaultSize={props.dock.size}
-          minSize={props.dock.minSize}
-          maxSize={props.dock.maxSize}
-          collapsible
-          onResize={props.dock.onResize}
-          onCollapse={props.dock.onCollapse}
-          className={docked ? styles.dock : styles.hidden}
-        >
-          <WorkbenchDock destination={destination}>
-            <ExplorerPanel {...props} />
-          </WorkbenchDock>
-        </ResizablePanel>
-        <ExplorerDivider docked={docked} dock={props.dock} copy={props.copy} />
-        <ResizablePanel
-          id={`${props.id}-surface`}
-          order={2}
-          defaultSize={100 - props.dock.size}
-          minSize={40}
-          className={styles.surface}
-        >
-          <div
-            className={styles.retainedSurface}
-            data-slot="canvas-explorer-retained-surface"
-            aria-hidden={props.workspaceTask != null}
-            {...(props.workspaceTask != null ? { inert: '' } : {})}
-          >
-            {props.children}
-          </div>
-          {props.workspaceTask == null ? null : (
-            <div className={styles.workspaceTask} data-slot="canvas-explorer-workspace-task">
-              {props.workspaceTask}
-            </div>
-          )}
-        </ResizablePanel>
-      </ResizablePanelGroup>
+      <ExplorerLayout panel={panel} onCollapse={props.onCollapse}>
+        <ExplorerSurface {...props} />
+      </ExplorerLayout>
     </div>
   );
 }

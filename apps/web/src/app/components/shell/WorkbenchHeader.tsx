@@ -1,28 +1,64 @@
-/** The persistent shell hosts the admitted editors' tab controls. */
-import { createContext, useState, useContext, type ReactNode } from 'react';
+/** Document controls and the return link belong to the editor column. */
+import { createContext, type RefCallback } from 'react';
+import { Columns2 } from 'lucide-react';
+import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
+import { CanvasWorkspaceTopBarIdentity } from '../../views/canvas/CanvasWorkspaceTopBarIdentity';
+import { Button } from '../ui/button';
+import { WorkbenchNewDocument } from './WorkbenchNewDocument';
+import { DocumentForeground, type DocumentFamily } from './workbenchContext';
+import type { useWorkbenchLayout } from './useWorkbenchLayout';
+import { workbenchCopy } from './workbenchCopy';
 import styles from './WorkbenchDocuments.module.css';
 
 export const WorkbenchHeader = createContext<HTMLDivElement | null>(null);
-const HeaderRef = createContext<((node: HTMLDivElement | null) => void) | null>(null);
 
-export function WorkbenchHeaderProvider({
-  children,
-}: Readonly<{ children: ReactNode }>): JSX.Element {
-  const [header, setHeader] = useState<HTMLDivElement | null>(null);
-  return (
-    <HeaderRef.Provider value={setHeader}>
-      <WorkbenchHeader.Provider value={header}>{children}</WorkbenchHeader.Provider>
-    </HeaderRef.Provider>
-  );
-}
+type StripProps = Readonly<{
+  active: DocumentFamily;
+  modelEntryPending: boolean;
+  onNewSheet: () => void;
+  setSqlTools: RefCallback<HTMLDivElement>;
+  setSqlHost: RefCallback<HTMLDivElement>;
+  setHeader: RefCallback<HTMLDivElement>;
+  layout: Pick<ReturnType<typeof useWorkbenchLayout>, 'canSplit' | 'split' | 'toggle'>;
+}>;
 
-export function WorkbenchHeaderSlot({
-  hidden,
-  children,
-}: Readonly<{ hidden: boolean; children: ReactNode }>): JSX.Element {
-  const ref = useContext(HeaderRef);
-  if (!ref) return <>{children}</>;
+export function WorkbenchDocumentStrip({
+  active,
+  modelEntryPending,
+  onNewSheet,
+  setSqlTools,
+  setSqlHost,
+  setHeader,
+  layout,
+}: StripProps): JSX.Element {
+  const copy = workbenchCopy[useApplicationLanguageStore((state) => state.language)];
+  const label = layout.split ? copy.single : copy.compare;
+  const isCanvas = active === 'canvas';
   return (
-    <div ref={ref} data-slot="workbench-document-strip" hidden={hidden} className={styles.strip} />
+    <div data-slot="workbench-document-strip" className={styles.strip}>
+      <div className={styles.tabs}>
+        <DocumentForeground.Provider value={isCanvas}>
+          <CanvasWorkspaceTopBarIdentity modelEntryPending={modelEntryPending} />
+        </DocumentForeground.Provider>
+        <div ref={setSqlHost} data-background={isCanvas} />
+      </div>
+      <WorkbenchNewDocument active={active} onNewSheet={onNewSheet} />
+      <div ref={setSqlTools} className={styles.tools} />
+      {layout.canSplit && (
+        <Button
+          variant="ghost"
+          size="icon"
+          className={styles.compare}
+          data-slot="workbench-compare"
+          aria-label={label}
+          title={label}
+          aria-pressed={layout.split}
+          onClick={layout.toggle}
+        >
+          <Columns2 aria-hidden="true" />
+        </Button>
+      )}
+      <div ref={setHeader} className={styles.tools} />
+    </div>
   );
 }

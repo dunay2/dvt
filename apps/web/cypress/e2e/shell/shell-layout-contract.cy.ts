@@ -766,12 +766,12 @@ describe('Shell layout contract', () => {
       { id: 'warehouse-a', name: 'Demo warehouse', type: 'postgres', database: 'dvt' },
     ]);
     visitShellRouteWithUiLayout('/canvas');
-    const project = '[data-slot="canvas-workspace-surface"] [data-slot="canvas-explorer-panel"]';
+    cy.get('[data-slot="canvas-workspace-surface"]').should('be.visible');
+    const project = '[data-slot="comparison-explorer"] [data-slot="canvas-explorer-panel"]:visible';
     const input = '[data-slot="canvas-model-inputs"]';
     const sources = '[data-slot="canvas-relational-tree-sources"]';
     const models = '[data-slot="canvas-explorer-models"]';
-    const explorer =
-      '[data-slot="canvas-model-editor"] [data-slot="canvas-explorer-panel"]:visible';
+    const explorer = project;
     openConnectionPanel(project);
     cy.get(`${project} button[aria-label="Demo warehouse"]`).click();
     cy.get(`${project} button[aria-label="Details: Demo warehouse"]`).click();
@@ -783,6 +783,7 @@ describe('Shell layout contract', () => {
     cy.get(project).screenshot('explorer-project');
 
     openWorkbenchModel();
+    cy.get('[data-slot="canvas-model-editor"]').should('be.visible');
     cy.get(explorer).find(models).should('be.visible');
     assertRetainedConnection(explorer);
     cy.get<DOMRect>('@projectSearchBounds').then((projectBounds) => {
@@ -1018,7 +1019,10 @@ describe('Shell layout contract', () => {
     cy.get('a[data-slot="left-navigation-link"][href="/canvas"]')
       .click()
       .should('have.attr', 'aria-expanded', 'true');
-    cy.get(`${canvas} [data-slot="canvas-explorer-panel"]:visible`).should('have.length', 1);
+    cy.get(`[data-slot="comparison-explorer"] [data-slot="canvas-explorer-panel"]:visible`).should(
+      'have.length',
+      1
+    );
     openWorkbenchModel();
     assertModelDraftIsDurable();
     cy.get(modelViewport).as('retainedModel', { type: 'static' });

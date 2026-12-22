@@ -1,4 +1,5 @@
 /** Owned concern: project catalogue search and disclosure, independent of placement commands. */
+import { ProjectFlowExplorer, useMatchingFlows } from './ProjectFlowExplorer';
 import { FlowViewExplorer } from '../flowViews/FlowViewExplorer';
 import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { useApplicationLanguageStore } from '../../../stores/applicationLanguageStore';
@@ -50,6 +51,7 @@ export function CanvasExplorerList({
   );
   const copy = resolveCanvasExplorerCopy(useApplicationLanguageStore((state) => state.language));
   const search = normalizeCatalogueQuery(query);
+  const flows = useMatchingFlows(search);
   const searchIndex = useMemo(
     () =>
       items.map((item) => ({
@@ -71,6 +73,8 @@ export function CanvasExplorerList({
   return (
     <CanvasExplorerListTemplate
       {...matchingGroups}
+      flows={<ProjectFlowExplorer title={copy.flows} entries={flows} />}
+      matchesFlow={!!search && !!flows?.length}
       views={<FlowViewExplorer query={search} />}
       hasItems={items.length > 0}
       hasSources={items.some((item) => item.resourceKind === 'source')}
