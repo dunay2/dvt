@@ -74,7 +74,7 @@ export function CanvasRelationalTreeLayout({
     expanded,
     zoomRevealsDetail,
     toggleDetail,
-    retainPositionsAfterRemoval,
+    retainPositions,
   } = useCanvasRelationalTreePlacement({
     root,
     semanticContext,
@@ -162,7 +162,7 @@ export function CanvasRelationalTreeLayout({
         actions={{
           select: onSelect,
           expand: onExpand,
-          remove: onRemove == null ? undefined : (id) => onRemove(id, retainPositionsAfterRemoval),
+          remove: onRemove == null ? undefined : (id) => onRemove(id, retainPositions),
           selectStaged: onSelectStagedOperation,
           selectConnectionSource:
             onConnectStagedOperation == null ? undefined : setSelectedConnectionSource,

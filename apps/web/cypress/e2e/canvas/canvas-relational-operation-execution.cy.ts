@@ -1,6 +1,4 @@
 /** Own the real card gesture boundary: Properties on click, data only on explicit Play. */
-import { deriveSubstraitSchemas } from '@dvt/substrait-analysis';
-
 import { decodeDvtSubstraitSemanticDocument } from '../../../src/app/views/canvas/canvasDvtSubstraitSemanticDocument';
 import { getE2eApiCalls, stubE2eJsonApi } from '../../support/e2eApiStub';
 import { assertModelDraftIsDurable } from '../../support/modelPersistence';
@@ -16,6 +14,7 @@ import { workbenchOperation } from '../../support/relationalWorkbench/operationM
 import {
   semanticWrites,
   semanticDocumentFromWrite,
+  savedJoin,
   stubSavedWorkbenchSample,
 } from '../../support/relationalWorkbench/persistence';
 import { hoverWorkbenchCard } from '../../support/relationalWorkbench/pointer';
@@ -24,6 +23,48 @@ import { stubWorkbenchScenario } from '../../support/relationalWorkbench/scenari
 const card = '[data-slot="canvas-relational-tree-node"][data-operator="join"]';
 const properties = '[data-slot="canvas-relational-tree-inline-editor"]:visible';
 const data = '[data-slot="canvas-operation-data-preview"]';
+
+function sampleRelationIds(): (string | null)[] {
+  return getE2eApiCalls(/\/data-sample/, 'GET').map((call) =>
+    call.url.searchParams.get('relationId')
+  );
+}
+
+function checkFinalOutputSelection(): void {
+  const request = '[data-slot="canvas-operation-data-selection"]';
+  const fetch = '[data-slot="canvas-relational-tree-node"][data-operator="fetch"]';
+  cy.get(fetch).then(($root) => {
+    const rootId = $root.attr('data-relation-id');
+    expect(rootId, 'saved terminal relation').to.be.a('string').and.not.to.be.empty;
+    const before = sampleRelationIds();
+    expect(before).not.to.include(rootId);
+    const terminal = '[data-slot="canvas-relational-tree-output-open"]';
+    cy.get(card).click({ scrollBehavior: false });
+    cy.press(Cypress.Keyboard.Keys.END);
+    cy.get(terminal).should('be.focused');
+    cy.get(data).should('contain.text', '#2');
+    cy.get(terminal).click({ scrollBehavior: false });
+    cy.get('[data-slot="canvas-model-output-inspector"]').should('be.visible');
+    cy.get(data).should('not.exist');
+    cy.get(request).should('have.attr', 'data-relation-id', rootId);
+    cy.get(request).should('contain.text', '#1');
+    cy.then(() => expect(sampleRelationIds()).to.deep.equal(before));
+    cy.get('[data-slot="canvas-selected-operation-sample"]').click();
+    cy.get(`${data} table`).should('contain.text', 'C-001');
+    cy.get(`${data} [data-slot="canvas-model-preview"]`).click();
+    cy.wrap(null).should(() =>
+      expect(sampleRelationIds()).to.deep.equal([...before, rootId, rootId])
+    );
+    cy.get(card).click({ scrollBehavior: false });
+    cy.get(data).should('not.exist');
+    cy.get(request).should('contain.text', '#2');
+    cy.get('[data-slot="canvas-selected-operation-sample"]').click();
+    cy.get(`${data} table`).should('contain.text', 'C-001');
+    cy.then(() =>
+      expect(sampleRelationIds()).to.deep.equal([...before, rootId, rootId, before[0]])
+    );
+  });
+}
 
 function stubOperationCardScenario(): ReturnType<typeof stubWorkbenchScenario> {
   const draft = stubWorkbenchScenario('saved-join');
@@ -117,16 +158,7 @@ describe('Internal operation card execution', () => {
           }
         ).semanticDocument
       );
-      const { index } = deriveSubstraitSchemas(original);
-      const originalJoin = index.relations.get(index.rootId)!;
-      if (originalJoin.relation.relType.case !== 'join') throw new Error('Expected saved JOIN');
-      const originalCondition = originalJoin.relation.relType.value.expression;
-      const originalReads = [...index.relations.values()]
-        .filter((relation) => relation.relation.relType.case === 'read')
-        .map(({ binding, relation }) => ({ relationId: binding.relationId, relation }));
-      const originalOutputs = original.sidecar.fields
-        .filter((field) => field.relationId === index.rootId && field.parentFieldId == null)
-        .sort((left, right) => left.outputOrdinal - right.outputOrdinal);
+      const { id: rootId, outputs: originalOutputs, structure } = savedJoin(original);
       stubSavedWorkbenchSample();
       cy.viewport(1440, 900);
       visitWorkbenchCanvas();
@@ -164,7 +196,7 @@ describe('Internal operation card execution', () => {
         .invoke('attr', 'data-relation-id')
         .then((id) => {
           relationId = id!;
-          expect(relationId).to.equal(index.rootId);
+          expect(relationId).to.equal(rootId);
         });
       cy.get(card).click();
       cy.get(`${properties} [data-slot="canvas-operation-properties-tab"]`).should(
@@ -251,23 +283,9 @@ describe('Internal operation card execution', () => {
           const document = decodeDvtSubstraitSemanticDocument(
             semanticDocumentFromWrite(semanticWrites('join-transform').at(-1)!)
           );
-          expect(
-            document.sidecar.fields
-              .filter((field) => field.relationId === relationId && field.parentFieldId == null)
-              .sort((a, b) => a.outputOrdinal - b.outputOrdinal)
-              .map((field) => field.fieldId)
-          ).to.deep.equal(expected);
-          const saved = deriveSubstraitSchemas(document).index;
-          const savedJoin = saved.relations.get(relationId)!;
-          expect(savedJoin.inputs).to.deep.equal(originalJoin.inputs);
-          expect(savedJoin.relation.relType.case).to.equal('join');
-          if (savedJoin.relation.relType.case !== 'join') throw new Error('Expected saved JOIN');
-          expect(savedJoin.relation.relType.value.expression).to.deep.equal(originalCondition);
-          expect(
-            [...saved.relations.values()]
-              .filter((relation) => relation.relation.relType.case === 'read')
-              .map(({ binding, relation }) => ({ relationId: binding.relationId, relation }))
-          ).to.deep.equal(originalReads);
+          const saved = savedJoin(document, relationId);
+          expect(saved.outputs.map((field) => field.fieldId)).to.deep.equal(expected);
+          expect(saved.structure).to.deep.equal(structure);
         });
         cy.get(`${properties} [data-slot="canvas-relational-edit"]`).should(
           'have.attr',
@@ -333,6 +351,8 @@ describe('Internal operation card execution', () => {
       cy.get('[data-slot="canvas-relational-execute-operation"]').click();
       cy.wrap(null).should(() => expect(getE2eApiCalls(/\/data-sample/, 'GET')).to.have.length(2));
       cy.then(() => expect(semanticWrites('join-transform')).not.to.have.length(0));
+      if (wrapped) checkFinalOutputSelection();
+      const requestCount = wrapped ? 5 : 2;
       cy.get(`${data} table`)
         .should('contain.text', 'C-001')
         .then(() => {
@@ -345,7 +365,7 @@ describe('Internal operation card execution', () => {
             .should('be.visible')
             .and('contain.text', 'Customer orders');
           cy.then(() => {
-            expect(getE2eApiCalls(/\/data-sample/, 'GET')).to.have.length(2);
+            expect(getE2eApiCalls(/\/data-sample/, 'GET')).to.have.length(requestCount);
             expect(semanticWrites('join-transform')).to.have.length(writesBefore);
           });
           cy.get('[data-slot="canvas-relational-output-input-port"]').focus().trigger('keydown', {
@@ -358,7 +378,7 @@ describe('Internal operation card execution', () => {
             .should('be.disabled');
           cy.get(`${data} table`).should('not.exist');
           cy.then(() => {
-            expect(getE2eApiCalls(/\/data-sample/, 'GET')).to.have.length(2);
+            expect(getE2eApiCalls(/\/data-sample/, 'GET')).to.have.length(requestCount);
             expect(semanticWrites('join-transform')).to.have.length(writesBefore);
           });
           cy.get('[data-slot="canvas-relational-tree-cancel"]').should('be.visible').click();

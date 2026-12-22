@@ -140,7 +140,7 @@ export function CanvasRelationalTreeNodeButton({
       aria-posinset={placed.ordinal + 1}
       aria-setsize={placed.siblingCount}
       aria-selected={selected}
-      aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight"
+      aria-keyshortcuts="Home End Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight"
       {...relationalCardAccessibility(node, title, roleLabel, detail && detailId)}
       data-slot="canvas-relational-tree-node"
       data-locator={node.locator}

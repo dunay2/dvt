@@ -10,29 +10,24 @@ import {
 } from 'react';
 import { isCanvasElement } from '../../../components/canvas/canvasNodeInteractionBoundary';
 import { useRelationalLayout } from './RelationalLayoutSession';
+import { revealRelationalAnchor, revealSelection } from './relationalConnectionFrame';
 
-import {
-  SELECTED_RELATIONAL_NODE,
-  relationalAnchorBounds,
-  useRelationalSelectionCenter,
-} from './useRelationalSelectionCenter';
+import { useRelationalSelectionCenter } from './useRelationalSelectionCenter';
 
-function revealOffset(start: number, end: number, low: number, high: number): number {
-  if (start < low || end - start > high - low) return low - start;
-  return end > high ? high - end : 0;
-}
-
-function revealRelationalAnchor(
-  viewport: HTMLDivElement,
-  anchor: Element,
-  pan: (x: number, y: number) => void
-): void {
-  const frame = viewport.getBoundingClientRect();
-  const bounds = relationalAnchorBounds(viewport, anchor, frame);
-  if (Math.min(frame.width, frame.height, bounds.width, bounds.height) <= 0) return;
-  const x = revealOffset(bounds.left, bounds.right, frame.left, frame.right);
-  const y = revealOffset(bounds.top, bounds.bottom, frame.top, frame.bottom);
-  if (x !== 0 || y !== 0) pan(x, y);
+function usePointerProjection(
+  viewportRef: RefObject<HTMLDivElement>,
+  contentRef: RefObject<HTMLDivElement>,
+  zoom: number
+) {
+  return useCallback(
+    (point: Pick<MouseEvent, 'clientX' | 'clientY'>) => {
+      const surface = contentRef.current ?? viewportRef.current;
+      if (surface == null) return undefined;
+      const bounds = surface.getBoundingClientRect();
+      return { x: (point.clientX - bounds.left) / zoom, y: (point.clientY - bounds.top) / zoom };
+    },
+    [contentRef, viewportRef, zoom]
+  );
 }
 
 function useSelectedRelationalCardReveal(
@@ -47,10 +42,7 @@ function useSelectedRelationalCardReveal(
     const observer = new ResizeObserver(() => {
       const current = viewport.clientWidth;
       const narrower = current > 0 && current < width;
-      if (!autoFit.current && narrower) {
-        const selected = viewport.querySelector(SELECTED_RELATIONAL_NODE);
-        if (selected != null) revealRelationalAnchor(viewport, selected, latestPan.current);
-      }
+      if (!autoFit.current && narrower) revealSelection(viewport, latestPan.current, true);
       width = current;
     });
     observer.observe(viewport);
@@ -106,29 +98,26 @@ export function useRelationalViewportCamera(
     },
     [camera, contentRef]
   );
-  const panBy = useCallback(
-    (dx: number, dy: number, scale = zoom) => {
-      autoFit.current = false;
+  const offset = useCallback(
+    (dx: number, dy: number, scale: number) => {
       camera.current = { x: camera.current.x + dx, y: camera.current.y + dy };
       projectCamera(scale);
     },
-    [autoFit, camera, projectCamera, zoom]
+    [camera, projectCamera]
+  );
+  const panBy = useCallback(
+    (dx: number, dy: number, scale = zoom) => {
+      autoFit.current = false;
+      offset(dx, dy, scale);
+    },
+    [autoFit, offset, zoom]
   );
   // Restore before wheel anchoring measures the new scale; React owns zoom only.
   useLayoutEffect(() => {
     projectCamera(zoom);
   }, [projectCamera, zoom]);
 
-  const projectPointer = useCallback(
-    (point: Pick<MouseEvent, 'clientX' | 'clientY'>) => {
-      const surface = contentRef.current ?? viewportRef.current;
-      if (surface == null) return undefined;
-      const bounds = surface.getBoundingClientRect();
-      return { x: (point.clientX - bounds.left) / zoom, y: (point.clientY - bounds.top) / zoom };
-    },
-    [contentRef, viewportRef, zoom]
-  );
-
+  const projectPointer = usePointerProjection(viewportRef, contentRef, zoom);
   const center = useCallback(
     (nextZoom: number) => {
       const viewport = viewportRef.current;
@@ -136,8 +125,12 @@ export function useRelationalViewportCamera(
       if (viewport == null || content == null) return;
       camera.current = centeredRelationalCamera(viewport, content, contentSize.current, nextZoom);
       projectCamera(nextZoom);
+      const width = contentSize.current?.width ?? content.offsetWidth;
+      if (width * nextZoom > viewport.clientWidth) {
+        revealSelection(viewport, (x, y) => offset(x, y, nextZoom));
+      }
     },
-    [camera, contentRef, contentSize, projectCamera, viewportRef]
+    [camera, contentRef, contentSize, offset, projectCamera, viewportRef]
   );
 
   const centerSelection = useRelationalSelectionCenter(viewportRef, panBy);
