@@ -12,7 +12,7 @@ import { E2E_WORKSPACE_SESSION, visitWithE2eWorkspaceSession } from './workspace
 const tab = '[data-slot="canvas-workspace-tab"]';
 const card = '.react-flow__node';
 
-function twoDocuments(modelName = 'Alternate'): string {
+export function twoDocuments(modelName = 'Alternate'): string {
   const draft = stubWorkbenchScenario('generated', { includeLooseNode: true });
   stubE2eJsonApi('GET', '/workspace/files', []);
   stubE2eJsonApi('POST', '/runs/start', {}, { statusCode: 409 });

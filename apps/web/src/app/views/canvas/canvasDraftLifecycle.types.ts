@@ -1,4 +1,5 @@
 /** Owned concern: declare the lifecycle vocabulary for Canvas draft bootstrapping, persistence, and save-attempt coordination. */
+import type { FlowRemoval } from './canvasProjectFlowRemoval';
 import type { SelectProjectCanvas } from './canvasProjectCanvasLifecycle';
 import type { WorkspaceFailureReason } from '../../ports/workspaceFailure';
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
@@ -160,6 +161,7 @@ export type CanvasDraftLifecycle = {
   reloadLatestDraft: () => void;
   handleCreateCanvasDocument: (command: CanvasCreateCanvasDocumentCommand) => Promise<void>;
   handleSelectCanvasDocument: SelectProjectCanvas<Promise<void>>;
+  flowRemoval?: FlowRemoval | undefined;
   canCreateCanvasDocument: boolean;
   canExportProjectSnapshot: boolean;
   canImportProjectSnapshot: boolean;

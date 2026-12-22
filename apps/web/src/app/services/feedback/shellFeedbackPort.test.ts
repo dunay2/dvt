@@ -79,6 +79,18 @@ describe('Shell feedback history', () => {
     expect(channel.history.getSnapshot()).toEqual([]);
   });
 
+  it.each(['success', 'error'] as const)(
+    'records %s when a Flow removal is confirmed by its owner',
+    (status) => {
+      const channel = feedbackFixture('operator-a');
+      channel.feedback[status]('Removing Orders', { action: 'delete', title: 'Orders' });
+      expect(channel.history.getSnapshot()[0]).toMatchObject({
+        severity: status,
+        operation: { action: 'delete', title: 'Orders', principalId: 'operator-a' },
+      });
+    }
+  );
+
   it('attributes a Canvas operation only to the admitted principal and isolates another principal', () => {
     const channel = feedbackFixture('operator-a');
     channel.feedback.success('Flow tab closed', { action: 'close', title: 'Orders' });
