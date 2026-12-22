@@ -1,5 +1,5 @@
 /** Keep an explicit worksheet destination visible while the requested Flow is being resolved. */
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { Button } from '../../components/ui/button';
 import { Dialog, DialogTitle, DialogDescription, DialogContent } from '../../components/ui/dialog';
@@ -11,18 +11,20 @@ import { worksheetFlowEntryCopy } from './worksheetFlowEntryCopy';
 
 function useReleaseWorksheetLink(
   context: WorksheetFlowContext,
-  target: WorksheetDestination | null,
-  admitted: boolean
+  target: WorksheetDestination | null
 ) {
   const navigate = useNavigate();
-  const displayed = useRef(false);
+  const link = useRef<'opening' | 'displayed' | 'released'>('opening');
+  const { canvasId, activeModelId } = context;
   useEffect(() => {
-    if (!admitted || !target) return;
-    const { canvasId, activeModelId } = context;
-    if (target.modelId === activeModelId) displayed.current = true;
-    const leftModel = displayed.current && target.modelId !== activeModelId;
-    if (canvasId !== target.canvasId || leftModel) void navigate('/canvas', { replace: true });
-  }, [context, target, admitted, navigate]);
+    if (!target || link.current === 'released') return;
+    if (target.modelId === activeModelId) link.current = 'displayed';
+    const leftModel = link.current === 'displayed' && target.modelId !== activeModelId;
+    if (canvasId === target.canvasId && !leftModel) return;
+    // A protected loader can re-render this same entry before the replacement commits.
+    link.current = 'released';
+    void navigate('/canvas', { replace: true });
+  }, [canvasId, activeModelId, target, navigate]);
 }
 
 function Request({
@@ -35,7 +37,7 @@ function Request({
   retry: () => void;
 }>) {
   const phase = useWorksheetFlowEntry(context, target);
-  useReleaseWorksheetLink(context, target, phase === 'accepted');
+  useReleaseWorksheetLink(context, phase === 'accepted' ? target : null);
   if (phase === 'accepted' || phase === 'opening') return null;
   return <DestinationDialog phase={phase} target={target} retry={retry} />;
 }
@@ -103,7 +105,10 @@ export function WorksheetFlowEntry(context: WorksheetFlowContext) {
     session.getWorkspaceScopeSnapshot,
     session.getWorkspaceScopeSnapshot
   );
-  const target = readWorksheetDestination(new URLSearchParams(search), scope);
+  const target = useMemo(
+    () => readWorksheetDestination(new URLSearchParams(search), scope),
+    [search, scope]
+  );
   const identity = JSON.stringify([
     key,
     search,

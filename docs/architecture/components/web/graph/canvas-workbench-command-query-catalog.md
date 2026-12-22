@@ -317,6 +317,13 @@ checks the current scope and revision again. No link may prepare a preview or
 start a Run. Tests cover both navigation directions, same-Flow reload, rejection
 before a write, failed persistence, stale completion and StrictMode replay.
 
+After the destination has been displayed, leaving it consumes the worksheet
+link once per admitted navigation identity. Mark that departure before replacing
+the URL. A pending session or context loader may cause the editor to render
+again, but must never restart the same replacement or reselect the old model.
+A later link receives its own admission. The browser proof must exercise the
+real return from a saved model to Flow and SQL.
+
 ## C&Q Summary
 
 ### Existing transform preview projection boundary

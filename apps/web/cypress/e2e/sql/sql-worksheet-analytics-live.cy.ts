@@ -5,6 +5,11 @@ import {
   openWorksheetProject,
   proveWorksheetExample,
 } from '../../support/analyticalWorksheetJourney';
+import {
+  verifyRankingTies,
+  verifyRankingTools,
+  verifyFilterSelection,
+} from '../../support/analyticalWorksheetRanking';
 import { resetE2eApiStubs } from '../../support/e2eApiStub';
 import { hasLiveProtectedRuntimeEnv } from '../../support/liveProtectedRuntime';
 
@@ -13,6 +18,9 @@ describe('PostgreSQL analytical worksheet to saved Flow models', () => {
     if (!hasLiveProtectedRuntimeEnv()) this.skip();
     resetE2eApiStubs();
   });
+  it('binds filter and output samples to the saved selection', verifyFilterSelection);
+  it('opens the saved grouping and dense rank for editing', verifyRankingTools);
+  it('preserves both CASE forms and the next rank after a tie', verifyRankingTies);
   for (const bank of [analyticalExamples, supplementalControls]) {
     const count = bank === analyticalExamples ? 20 : 11;
     for (let offset = 0; offset < count; offset += 4) {

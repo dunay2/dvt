@@ -94,6 +94,7 @@ function inspectSavedCase(saved: SavedCase): void {
   cy.wait('@worksheetSample', { timeout: 30000 }).then(({ response }) =>
     checkSample(saved, response?.body)
   );
+  cy.location('search').should('not.include', 'fromWorksheet');
   openWorkbenchProperties(modelId);
   cy.get('[data-slot="canvas-node-workbench-tab-code"]').click();
   cy.wait('@worksheetSql', { timeout: 30000 }).then(({ response }) =>
@@ -102,10 +103,22 @@ function inspectSavedCase(saved: SavedCase): void {
   cy.get('[data-slot="canvas-node-workbench-close"]').click();
 }
 
+function inspectReloadedModel(
+  saved: SavedCase,
+  inspect: 'reload' | ((saved: SavedCase) => void)
+): void {
+  cy.reload();
+  cy.get('[data-slot="canvas-model-editor"]', { timeout: 30000 })
+    .should('have.attr', 'aria-label')
+    .and('contain', saved.proposal.name);
+  if (typeof inspect === 'function') inspect(saved);
+}
+
 export function proveWorksheetExample(
   example: WorksheetCase,
   connectionId: string,
-  checkRows?: (rows: SavedCase['original']['rows']) => void
+  checkRows?: (rows: SavedCase['original']['rows']) => void,
+  reopen?: 'reload' | ((saved: SavedCase) => void)
 ): void {
   cy.log(example.id);
   executeOriginal(example, connectionId);
@@ -115,7 +128,10 @@ export function proveWorksheetExample(
     readProposal(example, original).then((proposal) => {
       expect(proposal.connectionRef.connectionId).to.equal(connectionId);
       confirmAndOpen(proposal);
-      readPersisted(example.id, proposal, original).then(inspectSavedCase);
+      readPersisted(example.id, proposal, original).then((saved) => {
+        if (reopen) inspectReloadedModel(saved, reopen);
+        inspectSavedCase(saved);
+      });
     });
   });
 }
