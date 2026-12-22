@@ -25,7 +25,7 @@ import { E2E_PROJECT_WORKSPACE, stubShellBootstrapApis } from '../../support/wor
 
 const canvasNavigation = '#shell-canvas-navigation';
 const projectRow = (id: string): string =>
-  `[data-slot="canvas-workspace-surface"] [data-element-id="${id}"]`;
+  `[data-slot="comparison-explorer"] [data-element-id="${id}"]`;
 
 function enterSemantic(): void {
   cy.get('[data-slot="shell-model-semantic-command"]')
@@ -173,12 +173,12 @@ describe('model-session', () => {
     cy.reload();
     enterSemantic();
     assertModel('orphan-transform-1', 'Orphan transform');
-    const models = '[data-slot="canvas-model-editor"]:visible [data-slot="canvas-explorer-models"]';
+    const models = '[data-slot="comparison-explorer"] [data-slot="canvas-explorer-models"]';
     cy.get(models)
       .find('[data-element-id="orphan-transform-1"]')
       .should('have.attr', 'aria-pressed', 'true');
     const search =
-      '[data-slot="canvas-model-editor"]:visible [data-slot="canvas-explorer-catalogue-search"]';
+      '[data-slot="comparison-explorer"] [data-slot="canvas-explorer-catalogue-search"]';
     cy.get(search).type('Transform 1');
     cy.get(models).find('[data-element-id="orphan-transform-1"]').should('not.exist');
     cy.get(models).find('[data-element-id="dvt-transform-1"]').click();

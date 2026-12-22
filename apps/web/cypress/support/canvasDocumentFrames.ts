@@ -91,7 +91,53 @@ function trackEmptyGraphWarnings(): string[] {
   return warnings;
 }
 
+function assertEditorColumn(): void {
+  cy.get('[data-slot="workbench-document-strip"]').should(($strip) => {
+    const node = $strip[0]!;
+    const bar = node.getBoundingClientRect();
+    const explorer = node.ownerDocument
+      .querySelector('[data-slot="comparison-explorer"]')!
+      .getBoundingClientRect();
+    const area = node.ownerDocument
+      .querySelector('[data-document="canvas"]')!
+      .getBoundingClientRect();
+    expect(bar.left, 'Explorer is beside the tabs').to.be.closeTo(explorer.right, 3);
+    expect(bar.left, 'Tabs start with the graph').to.be.closeTo(area.left, 1);
+    expect(bar.top, 'Explorer and strip share a top edge').to.be.closeTo(explorer.top, 1);
+    expect(bar.bottom, 'Tabs sit immediately above the graph').to.be.closeTo(area.top, 1);
+  });
+}
+
 export function registerCanvasDocumentFrames(): void {
+  it('reopens a closed Flow from the project tree under one retained strip', () => {
+    cy.viewport(1360, 900);
+    twoDocuments('Sales');
+    visitWorkbenchCanvas('es');
+    const strip = '[data-slot="workbench-document-strip"]';
+    const tree = '[data-slot="canvas-explorer-panel"]:visible';
+    const flow = tree + ' [data-slot="project-flow"][data-flow-id="alternate-flow"]';
+    cy.get('[data-slot="shell-top-bar"]').find(strip).should('not.exist');
+    assertEditorColumn();
+    cy.get(tree).find('[data-slot="project-flow"]').should('have.length', 2);
+    cy.get(strip + ' [data-slot="canvas-canvas-tab-close"]')
+      .last()
+      .click();
+    cy.contains(tab, 'Alternate flow').should('not.exist');
+    cy.get('[data-slot="canvas-explorer-catalogue-search"]:visible').type('alternate   flow');
+    cy.contains('No hay coincidencias.').should('not.exist');
+    cy.get(tree).find('[data-slot="project-flow"]').should('have.length', 1);
+    cy.then(() => expect(getE2eApiCalls('/workspace/graph/draft', 'PUT')).to.have.length(0));
+    cy.get(flow).click();
+    cy.get(flow).should('have.attr', 'aria-current', 'page');
+    cy.contains(tab, 'Alternate flow').should('have.attr', 'aria-selected', 'true');
+    checkRenderedModel('alternate-model');
+    cy.then(() => {
+      const writes = getE2eApiCalls('/workspace/graph/draft', 'PUT');
+      expect(writes).to.have.length(1);
+      expect(parseWorkspaceGraphDraftSaveRequest(writes[0]!.body).draft.canvases).to.have.length(2);
+    });
+  });
+
   it('finds the visible card title without losing a shared filter or changing the plan', () => {
     cy.viewport(1360, 935);
     twoDocuments('qa_lider_1412_1344');
@@ -147,6 +193,7 @@ export function registerCanvasDocumentFrames(): void {
       .invoke('css', 'transform')
       .then((before) => {
         cy.get(split).click().should('have.attr', 'aria-pressed', 'true');
+        assertEditorColumn();
         checkRenderedModel(model);
         cy.get('[data-slot="sql-worksheet-editor"] .monaco-editor').should('be.visible');
         cy.get(split).click().should('have.attr', 'aria-pressed', 'false');
@@ -158,6 +205,7 @@ export function registerCanvasDocumentFrames(): void {
       checkRenderedModel(id);
     }
     cy.viewport(1024, 768);
+    assertEditorColumn();
     checkRenderedModel(model);
     cy.get('.react-flow__controls-zoomin').click();
     inspectFlowModel(model);

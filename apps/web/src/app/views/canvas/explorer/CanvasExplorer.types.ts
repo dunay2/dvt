@@ -4,7 +4,6 @@
  * Corner invariant: the Elements body and the Elements/Git actions remain distinct from catalogue commands.
  */
 import type { DragEvent, KeyboardEvent, ReactNode, RefObject } from 'react';
-import type { useCanvasExplorerResize } from './useCanvasExplorerResize';
 import type {
   CanvasInspectorCommand,
   CanvasInspectorResource,
@@ -64,7 +63,6 @@ export type CanvasExplorerTemplateProps = Readonly<{
   id: string;
   active: 'elements' | null;
   visible: boolean;
-  dock: ReturnType<typeof useCanvasExplorerResize>;
   copy: CanvasExplorerCopy;
   heading?: CanvasExplorerHeading;
   rootRef?: RefObject<HTMLDivElement>;

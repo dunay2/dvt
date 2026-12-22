@@ -5,7 +5,7 @@ import { useAuthorizationStore } from '../../../stores/authorizationStore';
 import { useApplicationLanguageStore } from '../../../stores/applicationLanguageStore';
 import { useWorkspaceQueryContext } from '../../../queries/workspaceQueries';
 import { flattenCodeWorkspaceFiles } from '../../code/codeViewFileSelection';
-import { normalizeCanvasExplorerQuery } from '../explorer/canvasExplorerSearch';
+import { normalizeCatalogueQuery } from '../explorer/canvasExplorerSearch';
 import { CanvasExplorerSection } from '../explorer/CanvasExplorerCatalog.templates';
 import { FlowViewProjectContext, FlowViewDensityContext } from './FlowViewProject';
 import { flowViewName } from './flowView';
@@ -51,7 +51,7 @@ function ViewSection(props: SectionProps) {
   const copy = resolveViewCopy(useApplicationLanguageStore((state) => state.language));
   const entries = flattenCodeWorkspaceFiles(views.tree.data ?? []).flatMap(({ path }) => {
     const name = flowViewName(path);
-    return name && normalizeCanvasExplorerQuery(name).includes(props.query) ? [{ path, name }] : [];
+    return name && normalizeCatalogueQuery(name).includes(props.query) ? [{ path, name }] : [];
   });
   const action = props.writable ? (
     <button

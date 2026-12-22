@@ -33,7 +33,8 @@
   border-radius: var(--radius-lg);
 }
 
-@container flow-viewport (width < 34rem) or (height < 24rem) {
+/* A card and its ports, the minimap and camera controls must fit side by side. */
+@container flow-viewport (width < 42rem) or (height < 24rem) {
   .flow .minimap {
     display: none;
   }

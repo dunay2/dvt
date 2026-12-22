@@ -8,8 +8,8 @@ export type CanvasFrameBounds = Pick<HTMLElement, 'clientWidth' | 'clientHeight'
   Readonly<{ controls?: readonly LowerControl[] }>;
 type Frame = CanvasFrameBounds;
 const port = 8;
-const actions = 44;
 
+// The wrapper reserves the entire action row before a sample is available.
 function cardSize(node: Node) {
   return {
     width: node.measured?.width ?? node.width ?? 0,
@@ -56,7 +56,7 @@ function overlapsControls(node: Node, viewport: Viewport, frame: Frame): boolean
   const { width, height } = cardSize(node);
   const left = x + (node.position.x - port) * zoom;
   const right = left + (width + 2 * port) * zoom;
-  const bottom = y + (node.position.y + height + actions) * zoom;
+  const bottom = y + (node.position.y + height) * zoom;
   return (
     frame.controls?.some(
       (control) => bottom > control.top && left < control.right && right > control.left
@@ -104,7 +104,7 @@ function revealClippedCard(node: Node, camera: Viewport, frame: Frame): Viewport
   const minX = port * zoom - left;
   const maxX = frame.clientWidth - (width + port) * zoom - left;
   const minY = -top;
-  const maxY = frame.clientHeight - (height + actions) * zoom - top;
+  const maxY = frame.clientHeight - height * zoom - top;
   if (maxX < minX || maxY < minY) return centerCard(node, zoom, frame);
   return {
     x: Math.min(maxX, Math.max(minX, camera.x)),
@@ -116,12 +116,12 @@ function revealClippedCard(node: Node, camera: Viewport, frame: Frame): Viewport
 function centerCard(node: Node, preferredZoom: number, frame: Frame): Viewport {
   const { width, height } = cardSize(node);
   const widthLimit = frame.clientWidth / (width + 4 * port);
-  const heightLimit = frame.clientHeight / (height + actions + 2 * port);
+  const heightLimit = frame.clientHeight / (height + 2 * port);
   const zoom = Math.max(MIN_CANVAS_ZOOM, Math.min(preferredZoom, widthLimit, heightLimit));
   return {
     zoom,
     x: frame.clientWidth / 2 - (node.position.x + width / 2) * zoom,
-    y: frame.clientHeight / 2 - (node.position.y + (height + actions) / 2) * zoom,
+    y: frame.clientHeight / 2 - (node.position.y + height / 2) * zoom,
   };
 }
 
@@ -151,7 +151,7 @@ export function outsideFrame(node: Node, viewport: Viewport, element: Frame) {
   const y = node.position.y * zoom + viewport.y;
   const { width, height } = cardSize(node);
   const right = x + (width + port) * zoom;
-  const bottom = y + (height + actions) * zoom;
+  const bottom = y + height * zoom;
   return (
     x < port * zoom ||
     y < 0 ||

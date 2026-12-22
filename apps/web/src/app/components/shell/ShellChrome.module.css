@@ -153,7 +153,15 @@ Owned concern: own shell top-bar and application-menu appearance without route o
   max-width: clamp(7.5rem, 19vw, 20rem);
   min-width: 0;
 }
+.reviewOutput span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 @media (width < 48rem) {
+  .contextCluster:has(.brandIdentity:only-child) {
+    max-width: max-content;
+  }
   .runDestination,
   .reviewOutput span {
     display: none;
@@ -207,7 +215,6 @@ Owned concern: own shell top-bar and application-menu appearance without route o
   }
 }
 
-/* Below this width the shared document strip needs the space for tab controls. */
 @media (min-width: 80rem) {
   .runCommandLabel {
     display: inline;
