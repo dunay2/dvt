@@ -37,7 +37,8 @@ async function follow(
   url = path,
   selected = 'a',
   bootstrapping = false,
-  access: Readonly<{ canSelectCanvas?: boolean; documentMembers?: readonly string[] }> = {}
+  access: Readonly<{ canSelectCanvas?: boolean; documentMembers?: readonly string[] }> = {},
+  onRelease?: () => Promise<null>
 ): Promise<{
   router: ReturnType<typeof createMemoryRouter>;
   inspect: Mock<() => Promise<boolean>>;
@@ -45,7 +46,7 @@ async function follow(
   openModel: Mock;
   accept: () => Promise<void>;
   ready: () => Promise<void>;
-  leave: () => Promise<void>;
+  leave: (id?: string) => Promise<void>;
 }> {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   container = document.createElement('div');
@@ -78,9 +79,19 @@ async function follow(
       />
     );
   }
-  const router = createMemoryRouter([{ path: '/canvas', Component: Entry }], {
-    initialEntries: [url],
-  });
+  const router = createMemoryRouter(
+    [
+      {
+        path: '/canvas',
+        Component: Entry,
+        ...(onRelease ? { loader: onRelease } : {}),
+      },
+    ],
+    {
+      initialEntries: [url],
+      hydrationData: { loaderData: { 0: null } },
+    }
+  );
   const render = async (): Promise<void> => {
     await act(async () =>
       root!.render(
@@ -97,8 +108,8 @@ async function follow(
       selectCanvas.mock.calls[0]![1]?.();
     });
   };
-  const leave = async (): Promise<void> => {
-    await act(async () => switchCanvas('a'));
+  const leave = async (id = 'a'): Promise<void> => {
+    await act(async () => switchCanvas(id));
   };
   return {
     router,
@@ -150,6 +161,28 @@ it('consumes a previous URL when the user explicitly changes Flow after admissio
   expect(journey.router.state.location.search).toBe('');
   expect(journey.selectCanvas).not.toHaveBeenCalled();
   expect(journey.openModel).toHaveBeenCalledOnce();
+});
+
+it('keeps one replacement in flight when the workbench changes during route admission', async () => {
+  let complete!: (value: null) => void;
+  const waiting = new Promise<null>((resolve) => {
+    complete = resolve;
+  });
+  const journey = await follow(path, 'b', false, {}, () => waiting);
+  // Let the first loader stay in flight. Record duplicate dispatches without restarting the router.
+  const replace = journey.router.navigate.bind(journey.router);
+  const dispatch = vi
+    .spyOn(journey.router, 'navigate')
+    .mockResolvedValue(undefined)
+    .mockImplementationOnce(replace);
+  await journey.leave();
+  expect(journey.router.state.navigation.state).toBe('loading');
+  await journey.leave('c');
+  await act(async () => complete(null));
+  expect(dispatch).toHaveBeenCalledOnce();
+  expect(journey.router.state.location.search).toBe('');
+  expect(journey.openModel).toHaveBeenCalledOnce();
+  expect(journey.selectCanvas).not.toHaveBeenCalled();
 });
 
 it('does not open a definition registered in the project but missing from the requested Flow', async () => {

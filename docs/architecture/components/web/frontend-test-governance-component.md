@@ -184,6 +184,19 @@ another suite catalog, runner or command/query rail.
   [On return to Flow](https://github.com/dunay2/dvt/issues/3766#issuecomment-7930258023),
   the pointer must reach the requested card and its sample action without a
   test-driven camera adjustment.
+  [Protected model inspection](https://github.com/dunay2/dvt/issues/4481#issuecomment-7945530456)
+  reuses that journey. For each of the two Q05 conditionals, require both
+  tied January winners, second place and the six remaining rows, then compare
+  the stored projection with the worksheet. Verify the selected operation by
+  relation identity, model, plan digest, revision and complete values. Change
+  between two filters with identical headers. Selection alone withdraws stale
+  rows without requesting new data. Refresh repeats the selected request.
+  Opening the green output binds the root and shares its sample with the
+  inspector. Check input origins and cancel an edit of an imported grouping
+  and window before comparing the unchanged projection.
+  The [Spanish pane proof](https://github.com/dunay2/dvt/issues/4481#issuecomment-7946516072)
+  also records the project tree, comparison, model inputs and field provenance
+  in a short viewport. Inspecting a field must not write or request data.
   [The lateral companion](https://github.com/dunay2/dvt/issues/4157#issuecomment-7910285832)
   also checks the best sale per customer. A customer with no sales survives
   only the LEFT variant, with a NULL sales key and amount.

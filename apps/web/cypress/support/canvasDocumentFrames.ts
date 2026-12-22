@@ -5,7 +5,11 @@ import { normalizeProjectCanvasDraft } from '../../src/app/views/canvas/canvasPr
 
 import { sampleFrames } from './canvasFrameSampler';
 import { getE2eApiCalls, stubE2eJsonApi } from './e2eApiStub';
-import { expectWorkbenchCardInFrame, visitWorkbenchCanvas } from './relationalWorkbench/navigation';
+import {
+  expectWorkbenchCardInFrame,
+  openWorkbenchModel,
+  visitWorkbenchCanvas,
+} from './relationalWorkbench/navigation';
 import { stubWorkbenchScenario } from './relationalWorkbench/scenario';
 import { E2E_WORKSPACE_SESSION, visitWithE2eWorkspaceSession } from './workspaceSession';
 
@@ -310,6 +314,48 @@ export function registerCanvasDocumentFrames(): void {
       cy.get('[data-slot="shell-preview-command"]').should('be.visible');
       cy.get('[data-slot="shell-menu-trigger"]').should('be.visible');
     }
+  });
+
+  it('keeps Spanish model inspection and lineage in their own panes without querying rows', () => {
+    const model = 'join-transform';
+    const split = '[data-slot="workbench-compare"]';
+    const dock = '[data-slot="canvas-model-inspector-dock"]';
+    const inputs = '[data-slot="canvas-relational-tree-source"]';
+    const picture = { capture: 'viewport', overwrite: true } as const;
+    cy.viewport(1200, 600);
+    stubWorkbenchScenario('saved-join', { allowSql: true, allowPreview: true });
+    visitWorkbenchCanvas('es');
+    inspectFlowModel(model);
+    checkRenderedModel(model);
+    cy.get('[data-slot="canvas-node-workbench-tab-code"]').should('contain.text', 'Código').click();
+    cy.get('[data-slot="canvas-node-workbench-panel"]').should('be.visible');
+    cy.get('[data-slot="canvas-node-workbench-tab-code"]').should(
+      'have.attr',
+      'aria-selected',
+      'true'
+    );
+    cy.get('[data-slot="canvas-node-workbench-close"]').click();
+    cy.get('[data-slot="canvas-node-workbench-panel"]').should('not.exist');
+    cy.get(split).click().should('have.attr', 'aria-pressed', 'true');
+    cy.get('[data-slot="sql-worksheet-editor"] .monaco-editor').should('be.visible');
+    assertEditorColumn();
+    checkRenderedModel(model);
+    cy.screenshot('guia-comparar', picture);
+    cy.get(split).click().should('have.attr', 'aria-pressed', 'false');
+    checkRenderedModel(model);
+    openWorkbenchModel(model);
+    cy.get('[data-slot="comparison-explorer"]').find(inputs).should('not.exist');
+    cy.get(dock).find(inputs).should('have.length', 2);
+    cy.get(dock + ' [data-slot="canvas-operation-output-tab"]').click();
+    cy.get(dock + ' [data-slot="model-lineage-field"]').select(1);
+    cy.get(dock + ' [data-slot="model-lineage-follow"]').should('be.visible');
+    cy.get('[data-lineage-active="true"][data-operator="read"]').should('be.visible');
+    cy.screenshot('guia-linaje', picture);
+    cy.then(() => {
+      expect(getE2eApiCalls(/\/data-sample$/, 'GET')).to.have.length(0);
+      expect(getE2eApiCalls('/workspace/sql/executions', 'POST')).to.have.length(0);
+      expect(getE2eApiCalls('/workspace/graph/draft', 'PUT')).to.have.length(0);
+    });
   });
 
   it('fits Flow on the first frame of comparison before measuring the narrower cards', () => {
