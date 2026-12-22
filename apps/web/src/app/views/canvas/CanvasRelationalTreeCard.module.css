@@ -59,6 +59,12 @@
   border-color: var(--primary);
 }
 
+.nodeButton[data-lineage-active='true'] {
+  border-color: var(--status-info);
+  box-shadow: 0 0 0 3px var(--status-info);
+  background: var(--surface-selected);
+}
+
 .nodeButton[aria-selected='true'] {
   background: var(--surface-selected);
   box-shadow:

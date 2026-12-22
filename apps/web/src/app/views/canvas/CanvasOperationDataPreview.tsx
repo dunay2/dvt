@@ -10,6 +10,7 @@ import {
   CanvasOperationPreviewContext,
   type CanvasOperationPreviewPorts,
   type OperationSelection,
+  type SampleSurface,
 } from './canvasOperationSample';
 export type { CanvasOperationPreviewPorts } from './canvasOperationSample';
 
@@ -72,10 +73,10 @@ export function CanvasOperationPreviewProvider({
     reset();
   }, [ports?.canvasId, state.nodeId, state.semanticDigest, ports?.inputRevision, reset]);
 
-  function execute(relationId: string): void {
+  function execute(relationId: string, surface: SampleSurface = 'drawer'): void {
     if (!data.available || !admitted(relationId)) return;
     if (selected?.relationId !== relationId) selection.select(relationId);
-    ports?.onOpenData?.();
+    if (surface === 'drawer') ports?.onOpenData?.();
     setRequested(relationId);
     void data.load(relationId);
   }
@@ -86,9 +87,15 @@ export function CanvasOperationPreviewProvider({
           stale: data.sample != null && data.sample.semanticPlanSha256 !== state.semanticDigest,
         }
       : null;
+  const result =
+    current != null && requested != null ? { relationId: requested, data: current } : null;
   return (
     <CanvasOperationPreviewContext.Provider
-      value={ports == null ? null : { ...ports, ...state, execute }}
+      value={
+        ports == null
+          ? null
+          : { ...ports, ...state, execute, available: data.available, current: result }
+      }
     >
       {children}
       {ports?.dataHost != null

@@ -1,9 +1,14 @@
-/** Active Model sample contract shared by the card and the Data drawer. */
+/** One selected sample shared by card, inspector and Data drawer. */
+import type { useCanvasModelDataQuery } from './useCanvasModelDataQuery';
 import { createContext } from 'react';
 import type { ICanvasTransformDataSampleQueryPort } from '../../ports/canvasDataSample';
 import type { CanvasModelPreviewPreparation } from './canvasDraftLifecycle.types';
 import type { CanvasSourceDataSampleTarget } from './canvasSourceDataSample';
 import type { CanvasRelationalTreeNode } from './canvasRelationalTreeProjection';
+
+export type OperationSample = ReturnType<typeof useCanvasModelDataQuery> &
+  Readonly<{ stale: boolean }>;
+export type SampleSurface = 'drawer' | 'inspector';
 
 export type OperationSelection = Readonly<{
   modelName: string;
@@ -38,7 +43,9 @@ export const CanvasOperationPreviewContext = createContext<
         outputPlanRelationIds: ReadonlySet<string>;
         canEditModel: boolean;
         unapplied: boolean;
-        execute: (relationId: string) => void;
+        available: boolean;
+        current: Readonly<{ relationId: string; data: OperationSample }> | null;
+        execute: (relationId: string, surface?: SampleSurface) => void;
       }>)
   | null
 >(null);

@@ -271,6 +271,7 @@ export const SUPPORT_CAPABILITIES: Readonly<Record<string, BrowserCoverage>> = {
   'apps/web/cypress/support/relationalWorkbench/scenario.ts': ['controlled', 'available'],
   'apps/web/cypress/support/relationalWorkbench/operatorEditor.ts': ['controlled', 'available'],
   'apps/web/cypress/support/relationalWorkbench/navigation.ts': ['controlled', 'available'],
+  'apps/web/cypress/support/relationalWorkbench/outputDetails.ts': ['controlled', 'available'],
   'apps/web/cypress/support/relationalWorkbench/joinChain.ts': ['controlled', 'available'],
   'apps/web/cypress/support/relationalWorkbench/operationMenu.ts': ['controlled', 'available'],
   'apps/web/cypress/support/modelPersistence.ts': ['controlled', 'available'],

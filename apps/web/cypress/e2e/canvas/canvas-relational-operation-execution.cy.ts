@@ -11,6 +11,7 @@ import {
   stageWorkbenchUnary,
 } from '../../support/relationalWorkbench/navigation';
 import { workbenchOperation } from '../../support/relationalWorkbench/operationMenu';
+import { checkFinalOutputSelection } from '../../support/relationalWorkbench/outputDetails';
 import {
   semanticWrites,
   semanticDocumentFromWrite,
@@ -23,48 +24,6 @@ import { stubWorkbenchScenario } from '../../support/relationalWorkbench/scenari
 const card = '[data-slot="canvas-relational-tree-node"][data-operator="join"]';
 const properties = '[data-slot="canvas-relational-tree-inline-editor"]:visible';
 const data = '[data-slot="canvas-operation-data-preview"]';
-
-function sampleRelationIds(): (string | null)[] {
-  return getE2eApiCalls(/\/data-sample/, 'GET').map((call) =>
-    call.url.searchParams.get('relationId')
-  );
-}
-
-function checkFinalOutputSelection(): void {
-  const request = '[data-slot="canvas-operation-data-selection"]';
-  const fetch = '[data-slot="canvas-relational-tree-node"][data-operator="fetch"]';
-  cy.get(fetch).then(($root) => {
-    const rootId = $root.attr('data-relation-id');
-    expect(rootId, 'saved terminal relation').to.be.a('string').and.not.to.be.empty;
-    const before = sampleRelationIds();
-    expect(before).not.to.include(rootId);
-    const terminal = '[data-slot="canvas-relational-tree-output-open"]';
-    cy.get(card).click({ scrollBehavior: false });
-    cy.press(Cypress.Keyboard.Keys.END);
-    cy.get(terminal).should('be.focused');
-    cy.get(data).should('contain.text', '#2');
-    cy.get(terminal).click({ scrollBehavior: false });
-    cy.get('[data-slot="canvas-model-output-inspector"]').should('be.visible');
-    cy.get(data).should('not.exist');
-    cy.get(request).should('have.attr', 'data-relation-id', rootId);
-    cy.get(request).should('contain.text', '#1');
-    cy.then(() => expect(sampleRelationIds()).to.deep.equal(before));
-    cy.get('[data-slot="canvas-selected-operation-sample"]').click();
-    cy.get(`${data} table`).should('contain.text', 'C-001');
-    cy.get(`${data} [data-slot="canvas-model-preview"]`).click();
-    cy.wrap(null).should(() =>
-      expect(sampleRelationIds()).to.deep.equal([...before, rootId, rootId])
-    );
-    cy.get(card).click({ scrollBehavior: false });
-    cy.get(data).should('not.exist');
-    cy.get(request).should('contain.text', '#2');
-    cy.get('[data-slot="canvas-selected-operation-sample"]').click();
-    cy.get(`${data} table`).should('contain.text', 'C-001');
-    cy.then(() =>
-      expect(sampleRelationIds()).to.deep.equal([...before, rootId, rootId, before[0]])
-    );
-  });
-}
 
 function stubOperationCardScenario(): ReturnType<typeof stubWorkbenchScenario> {
   const draft = stubWorkbenchScenario('saved-join');
