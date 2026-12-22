@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** Owned concern: relational workbench inspection shell behavior. */
-import React, { act } from 'react';
+import { act } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { buildSemanticWorkbenchFixture } from '../../labs/semanticWorkbenchFixture';
 import * as analysis from './canvasRelationalAnalysis';
