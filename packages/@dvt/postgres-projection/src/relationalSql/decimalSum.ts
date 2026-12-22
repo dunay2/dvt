@@ -10,9 +10,13 @@ import { dvtSubstraitExpressionReader } from '../substraitExpressionReader.js';
 import type { expressionSql } from './expressions.js';
 import { unsupported, type ExpressionScope } from './scope.js';
 
-function isBigintWidening(value: ReturnType<typeof expressionSql>): boolean {
-  const target = exactDecimal(value.type);
-  return target?.precision === 19 && target.scale === 0;
+function bigintColumn(
+  input: Expression | undefined,
+  scope: ExpressionScope
+): PostgresAstNode | undefined {
+  const ordinal = dvtSubstraitExpressionReader.fieldOrdinal(input);
+  if (ordinal == null || scope.fields[ordinal]?.type.kind.case !== 'i64') return undefined;
+  return scope.columns[ordinal];
 }
 
 /** Only an admitted bigint → decimal(19,0) can use PostgreSQL's native numeric SUM. */
@@ -23,10 +27,9 @@ export function decimalSumOperand(
 ): PostgresAstNode {
   const { rexType } = input;
   if (!scope.grouped || rexType.case !== 'cast') return value.ast;
-  if (!isBigintWidening(value)) return value.ast;
-  const ordinal = dvtSubstraitExpressionReader.fieldOrdinal(rexType.value.input);
-  if (ordinal == null || scope.fields[ordinal]?.type.kind.case !== 'i64') return value.ast;
-  return scope.columns[ordinal]!;
+  const target = exactDecimal(value.type);
+  if (target?.precision !== 19 || target.scale !== 0) return value.ast;
+  return bigintColumn(rexType.value.input, scope) ?? value.ast;
 }
 
 export function decimalSumResult(
