@@ -14,7 +14,6 @@ import { resolveCanvasSemanticEditorCopy } from '../../../src/app/views/canvas/c
 import { operatorFormCopy } from '../../../src/app/views/canvas/relational-operator-form/operatorFormCopy';
 import { getE2eApiCalls } from '../../support/e2eApiStub';
 import { assertModelDraftIsDurable } from '../../support/modelPersistence';
-import { browserPoint, moveBrowserPointer } from '../../support/relationalWorkbench/browserPointer';
 import {
   connectWorkbenchProducer,
   dragWorkbenchSource,
@@ -26,7 +25,12 @@ import {
   visitWorkbenchCanvas,
 } from '../../support/relationalWorkbench/navigation';
 import { workbenchOperation } from '../../support/relationalWorkbench/operationMenu';
-import { form, openEditor, activateMenu } from '../../support/relationalWorkbench/operatorEditor';
+import {
+  form,
+  openEditor,
+  activateMenu,
+  insertAtOutput,
+} from '../../support/relationalWorkbench/operatorEditor';
 import {
   semanticDocumentFromWrite,
   semanticWrites,
@@ -99,19 +103,6 @@ function stageMeasurements(union: boolean): void {
     port: null,
   });
 }
-function insertAtOutput(kind: 'aggregate' | 'window'): void {
-  const dialog = '[data-slot="canvas-insert-confirm"]';
-  const line = '[data-slot="canvas-relational-output-edge-action"]';
-  cy.get(line).then(($line) => moveBrowserPointer(browserPoint($line[0])));
-  cy.get(line)
-    .parent()
-    .find('[data-slot="canvas-insert-point"]')
-    .should('be.visible')
-    .click({ scrollBehavior: false });
-  cy.get(dialog).find('select[aria-label="Insert operation"]').select(kind);
-  cy.get(dialog).find(form).should('be.visible');
-}
-
 function insertAfterMeasures(): void {
   cy.get('[data-slot="canvas-relational-edge-action"][data-port="0"]').focus();
   cy.press(Cypress.Keyboard.Keys.TAB);

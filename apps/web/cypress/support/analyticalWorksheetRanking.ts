@@ -71,8 +71,8 @@ ORDER BY mes, puesto, subcategoria`;
   });
 }
 
-export function verifyRankingTools(): void {
-  const sql = `WITH catalogo AS (
+export function rankingByLine(join: 'INNER' | 'LEFT'): string {
+  return `WITH catalogo AS (
     SELECT product_id, category_name, subcategory_name
     FROM raw.demo_sales_products
     WHERE product_id <= 5
@@ -80,13 +80,17 @@ export function verifyRankingTools(): void {
     SELECT s.order_line_number AS linea, p.subcategory_name AS familia,
            SUM(s.net_cents) AS importe
     FROM demo_sales_stage.staged_sales_lines AS s
-    INNER JOIN catalogo AS p ON s.product_id = p.product_id
+    ${join} JOIN catalogo AS p ON s.product_id = p.product_id
     GROUP BY s.order_line_number, p.subcategory_name
 )
 SELECT linea, familia, importe,
        DENSE_RANK() OVER (PARTITION BY linea ORDER BY importe DESC) AS puesto
 FROM ventas
 ORDER BY linea, familia`;
+}
+
+export function verifyRankingTools(): void {
+  const sql = rankingByLine('INNER');
   openWorksheetProject('Ranking tools').then((connectionId) => {
     proveWorksheetExample(
       { id: 'qa09_dense', sql },

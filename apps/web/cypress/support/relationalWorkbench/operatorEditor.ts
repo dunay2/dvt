@@ -7,7 +7,22 @@ import {
   visitWithE2eWorkspaceSession,
 } from '../workspaceSession';
 
+import { browserPoint, moveBrowserPointer } from './browserPointer';
+
 export const form = '[data-slot="canvas-relational-operator-form"]';
+export function insertAtOutput(kind: 'aggregate' | 'window'): void {
+  const dialog = '[data-slot="canvas-insert-confirm"]';
+  const line = '[data-slot="canvas-relational-output-edge-action"]';
+  cy.get(line).then(($line) => moveBrowserPointer(browserPoint($line[0])));
+  cy.get(line)
+    .parent()
+    .find('[data-slot="canvas-insert-point"]')
+    .should('be.visible')
+    .click({ scrollBehavior: false });
+  cy.get(dialog).find('select[aria-label="Insert operation"]').select(kind);
+  cy.get(dialog).find(form).should('be.visible');
+}
+
 export function openEditor(union = false, readOnly = false, nInput = false): void {
   stubShellBootstrapApis({
     scopes: readOnly

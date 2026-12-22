@@ -194,6 +194,16 @@ another suite catalog, runner or command/query rail.
   Opening the green output binds the root and shares its sample with the
   inspector. Check input origins and cancel an edit of an imported grouping
   and window before comparing the unchanged projection.
+  [The two-window proof](https://github.com/dunay2/dvt/issues/3824#issuecomment-7947414359)
+  extends a reopened LEFT JOIN model through the occupied output port. Use
+  the same pointer and form as the connected pipeline proof, then read the
+  acknowledged draft and reload it. Require two different saved window IDs.
+  Compare the nine intermediate rows and four final rows as multisets with
+  their respective schemas. Check the nullable family, ranks and exact amounts.
+  Request and refresh each selection, return to the first, and reject reads
+  caused by navigation. Keep the inspector and the lower sample on the same
+  receipt. Neither a camera reset nor a test-only draft write can establish
+  this proof.
   The [Spanish pane proof](https://github.com/dunay2/dvt/issues/4481#issuecomment-7946516072)
   also records the project tree, comparison, model inputs and field provenance
   in a short viewport. Inspecting a field must not write or request data.

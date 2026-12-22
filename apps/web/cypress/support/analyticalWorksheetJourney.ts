@@ -103,7 +103,7 @@ function inspectSavedCase(saved: SavedCase): void {
   cy.get('[data-slot="canvas-node-workbench-close"]').click();
 }
 
-function inspectReloadedModel(
+export function inspectReloadedModel(
   saved: SavedCase,
   inspect: 'reload' | ((saved: SavedCase) => void)
 ): void {
@@ -114,11 +114,11 @@ function inspectReloadedModel(
   if (typeof inspect === 'function') inspect(saved);
 }
 
-export function proveWorksheetExample(
+export function createWorksheetModel(
   example: WorksheetCase,
   connectionId: string,
-  checkRows?: (rows: SavedCase['original']['rows']) => void,
-  reopen?: 'reload' | ((saved: SavedCase) => void)
+  checkRows: ((rows: SavedCase['original']['rows']) => void) | undefined,
+  onSaved: (saved: SavedCase) => void
 ): void {
   cy.log(example.id);
   executeOriginal(example, connectionId);
@@ -128,10 +128,19 @@ export function proveWorksheetExample(
     readProposal(example, original).then((proposal) => {
       expect(proposal.connectionRef.connectionId).to.equal(connectionId);
       confirmAndOpen(proposal);
-      readPersisted(example.id, proposal, original).then((saved) => {
-        if (reopen) inspectReloadedModel(saved, reopen);
-        inspectSavedCase(saved);
-      });
+      readPersisted(example.id, proposal, original).then(onSaved);
     });
+  });
+}
+
+export function proveWorksheetExample(
+  example: WorksheetCase,
+  connectionId: string,
+  checkRows?: (rows: SavedCase['original']['rows']) => void,
+  reopen?: 'reload' | ((saved: SavedCase) => void)
+): void {
+  createWorksheetModel(example, connectionId, checkRows, (saved) => {
+    if (reopen) inspectReloadedModel(saved, reopen);
+    inspectSavedCase(saved);
   });
 }
