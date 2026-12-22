@@ -14,6 +14,29 @@ import { Button } from '../../../components/ui/button';
 import { useProjectDeletionCopy } from './projectDeletionCopy';
 import styles from './CanvasExplorer.module.css';
 
+type Submission<T> = Readonly<{ ownerId: string; details: T }>;
+type Offer<T> = Submission<T> & Readonly<{ execute: (value: T) => Promise<boolean> }>;
+
+/** Retain the identity and description while saving. Only the current offer can initiate a request. */
+export function useDeletionSubmission<T>(
+  scopeKey: string | null | undefined,
+  live: Offer<T> | undefined
+) {
+  const [submitted, setSubmitted] = useState<(Submission<T> & { scopeKey: string }) | null>(null);
+  async function submit(): Promise<boolean> {
+    if (!scopeKey || !live) return false;
+    if (submitted) return false;
+    setSubmitted({ scopeKey, details: live.details, ownerId: live.ownerId });
+    try {
+      return await live.execute(live.details);
+    } finally {
+      setSubmitted(null);
+    }
+  }
+  const offer = submitted && submitted.scopeKey === scopeKey ? submitted : live;
+  return { offer, submit };
+}
+
 type Props = Readonly<{
   slot: string;
   title: string;
@@ -23,14 +46,11 @@ type Props = Readonly<{
   onConfirm: () => Promise<boolean>;
 }>;
 
-export function ProjectDeletionAction({
-  slot,
-  title,
-  description,
-  blocked,
+function useDeletionDialog({
   canSubmit,
   onConfirm,
-}: Props): JSX.Element {
+  blocked,
+}: Pick<Props, 'canSubmit' | 'onConfirm' | 'blocked'>) {
   const copy = useProjectDeletionCopy();
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
@@ -60,6 +80,18 @@ export function ProjectDeletionAction({
       setPending(false);
     }
   }
+  return { open, pending, toggle, error, submit };
+}
+
+export function ProjectDeletionAction({
+  slot,
+  title,
+  description,
+  blocked,
+  ...intent
+}: Props): JSX.Element {
+  const copy = useProjectDeletionCopy();
+  const { open, pending, toggle, error, submit } = useDeletionDialog({ ...intent, blocked });
   return (
     <AlertDialog open={open} onOpenChange={toggle}>
       <AlertDialogTrigger
@@ -67,7 +99,7 @@ export function ProjectDeletionAction({
         data-slot={slot}
         title={blocked ?? title}
         aria-label={blocked ? title + ' · ' + blocked : title}
-        disabled={Boolean(blocked)}
+        disabled={pending || Boolean(blocked)}
       >
         <Trash2 aria-hidden="true" />
       </AlertDialogTrigger>

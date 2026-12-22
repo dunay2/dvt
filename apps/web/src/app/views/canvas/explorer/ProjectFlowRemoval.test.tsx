@@ -103,6 +103,30 @@ describe('project explorer removal of the current Flow', () => {
     expect(host.querySelector('button')).toBeNull();
     expect(execute).not.toHaveBeenCalled();
   });
+  it('keeps focus inside one dialog when the command is temporarily unavailable during a delayed save', async () => {
+    let settle!: (saved: boolean) => void;
+    execute.mockImplementationOnce(
+      () =>
+        new Promise<boolean>((resolve) => {
+          settle = resolve;
+        })
+    );
+    render();
+    open();
+    const modal = document.querySelector('[role="alertdialog"]');
+    act(() => button('confirm-deletion').click());
+    render({}, 'dev', false);
+    expect(document.querySelector('[role="alertdialog"]')).toBe(modal);
+    expect(button('cancel-deletion').disabled).toBe(true);
+    expect(button('confirm-deletion').disabled).toBe(true);
+    act(() => button('confirm-deletion').click());
+    expect(execute).toHaveBeenCalledTimes(1);
+    render();
+    await act(async () => settle(false));
+    expect(document.querySelector('[role="alertdialog"]')).toBe(modal);
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain('eliminar');
+    expect(button('cancel-deletion').disabled).toBe(false);
+  });
   it.each(['last', 'dependency'] as const)('explains why removal is blocked for %s', (blocked) => {
     render({ blocked });
     expect(button('delete-flow').disabled).toBe(true);

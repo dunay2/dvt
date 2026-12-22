@@ -34,6 +34,33 @@ function checkWrites(id: string): void {
   });
 }
 
+function confirmPendingDeletion(): void {
+  let release!: () => void;
+  const wait = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  cy.window().then((win) => {
+    const send = win.fetch.bind(win);
+    win.fetch = async (...args) => {
+      const response = await send(...args);
+      const input = args[0];
+      const url = typeof input === 'string' ? input : 'url' in input ? input.url : input.href;
+      if (args[1]?.method === 'PUT' && url.includes('/workspace/graph/draft')) await wait;
+      return response;
+    };
+  });
+  cy.get('[data-slot="confirm-deletion"]').click();
+  cy.wrap(null).should(() =>
+    expect(getE2eApiCalls('/workspace/graph/draft', 'PUT')).to.have.length(2)
+  );
+  cy.get(alert).should('be.visible').and('contain', 'Eliminando');
+  cy.get('[data-slot="cancel-deletion"]').should('be.disabled');
+  cy.get('[data-slot="confirm-deletion"]').should('be.disabled');
+  cy.press(Cypress.Keyboard.Keys.ESC);
+  cy.get(alert).should('be.visible');
+  cy.then(() => release());
+}
+
 export function registerProjectFlowRemoval(): void {
   it('cancels, removes just the current Flow, then reopens its saved neighbour', () => {
     cy.viewport(1024, 720);
@@ -49,7 +76,7 @@ export function registerProjectFlowRemoval(): void {
     cy.then(() => expect(getE2eApiCalls('/workspace/graph/draft', 'PUT')).to.have.length(1));
     cy.get(remove).click();
     cy.get(alert).should('be.visible').screenshot('project-flow-deletion');
-    cy.get('[data-slot="confirm-deletion"]').click();
+    confirmPendingDeletion();
     assertSurvivor(id);
     checkWrites(id);
     cy.on('window:before:load', installE2eApiFetchStub);
