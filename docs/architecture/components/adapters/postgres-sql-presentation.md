@@ -2,7 +2,7 @@
 title: PostgreSQL SQL Presentation
 status: Active
 owner: Adapters / PostgreSQL semantic projection
-last_reviewed: 2026-11-16
+last_reviewed: 2026-12-22
 planning_type: architecture
 ---
 
@@ -197,6 +197,15 @@ definitions are never inlined or persisted. Cycles, functions, per-row casts and
 other R1 barriers retain the complete original. FDW, RLS, view options and
 uncertified inheritance trees also retain it; a parent-only observation cannot
 certify its children. No user warehouse objects are created or changed.
+
+[Direct source projections](https://github.com/dunay2/dvt/issues/4506#issuecomment-7950833142)
+can already have a single SELECT before presentation. Keep the two decisions
+separate. A failed view-definition admission retains the complete original
+with `view_definition_unsupported`. Canvas identifies the referenced view as
+the boundary. An unsupported candidate expression keeps `unsupported_shape`.
+Neither result permits a rewrite, native preflight or a paired plan. An
+admitted fixed point still requires successful native validation and reports
+`unchanged`. No warehouse definition is sent to the browser.
 
 The manual client/orders input and the canonical producer composition are paired
 in the existing disposable PostgreSQL proof. Both use this same simplifier and

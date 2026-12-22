@@ -166,7 +166,10 @@ export const canvasViewAuthoringCopyEs = {
   inspectorModelSqlGenerateAction: 'Generar SQL',
   inspectorSqlOriginalLabel: 'SQL original',
   inspectorSqlReadableLabel: 'SQL simplificada',
-  inspectorSqlUnchangedMessage: 'La SQL ya está en el punto fijo del perfil admitido.',
+  inspectorSqlUnchangedMessage: 'La consulta ya está simplificada.',
+  inspectorSqlViewReferenceMessage: 'Se conserva la referencia a la vista de origen.',
+  inspectorSqlViewDefinitionMessage:
+    'La definición interna de una vista queda fuera del análisis. Raven conserva la consulta generada.',
   inspectorSqlRewrittenMessage: 'Pasos de simplificación: {count}.',
   inspectorSqlRetainedMessage:
     'Se conserva la SQL original. Este candidato no se ha podido simplificar con seguridad.',

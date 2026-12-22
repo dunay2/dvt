@@ -23,6 +23,11 @@ export type BoundRange = Readonly<{
   columns: readonly PostgresAstNode[];
   clauses?: PostgresAstNode | undefined;
 }>;
+export type BoundSelect = BoundRange &
+  Pick<SqlInput, 'fields' | 'orderBy'> &
+  Readonly<{
+    naturalNames?: readonly string[];
+  }>;
 export type SqlBinding = SqlInput | BoundRange;
 export type ExpressionScope = Readonly<{
   plan: Plan;

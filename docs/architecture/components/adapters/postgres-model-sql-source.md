@@ -760,6 +760,34 @@ All placements keep their assigned relation and field identities. Changed field
 names, order or types, stale selection evidence, a missing descriptor or revoked
 access reject the proposal. Only confirmation persists the renewed definition.
 
+### Direct source projection
+
+[One direct SELECT](https://github.com/dunay2/dvt/issues/4506#issuecomment-7950833142)
+shares the authorized result boundary with grouped joins. The physical result
+and the editable Model use the same ordinal selection over a single named Read
+and direct field Projects. Resolve the names from the admitted physical schema
+or the complete logical publication respectively. Retain the protected input
+inventory even for a subset of columns. A selected Read inside a larger plan
+uses only its own resolved subtree.
+
+```mermaid
+flowchart LR
+    Read[Admitted Read and direct Projects] --> Map[Map output ordinals to source columns]
+    Map --> Target[Apply final names and materialization casts]
+    Target --> SQL[One explicit SELECT]
+    Other[Computed or nonlocal inputs] --> Existing[Existing operator boundaries]
+```
+
+Name every selected column explicitly, in output order. Omit an output alias
+only when the direct reference supplies the exact public name without a cast.
+Keep changed names, repeated references, duplicate-name disambiguation for
+inspection and all materialization checks. Never replace the list with a star.
+Preserve operator boundaries for producers, computed expressions, filters,
+sorts and limits. Keep partial publications on the visibility-aware path.
+The SQL emitter treats a view as a named relation. The optional
+[inspection](postgres-sql-presentation.md) can retain the complete SQL when
+the view definition falls outside the native evidence profile.
+
 ### Projecting a grouped physical join
 
 [The grouped SELECT design](https://github.com/dunay2/dvt/issues/4504#issuecomment-7949287661)

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** Server-derived variants share one local selector, with actual rules and explicit retention. */
-import React, { act } from 'react';
+import React from 'react';
 import { describe, expect, it } from 'vitest';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
 import { CanvasSqlPresentationResult } from './CanvasSqlPresentationResult';
@@ -11,7 +11,7 @@ function openTrace(): Element {
   const trigger = container.querySelector<HTMLButtonElement>(
     '[data-slot="canvas-sql-trace-trigger"]'
   )!;
-  act(() => trigger.click());
+  React.act(() => trigger.click());
   const trace = document.querySelector('[data-slot="canvas-sql-trace-content"]');
   expect(trace).not.toBeNull();
   return trace!;
@@ -20,7 +20,7 @@ function openTrace(): Element {
 describe('SQL presentation result', () => {
   setupWorkbenchTest();
   it('defaults to the derived SQL, retains original bytes and displays the actual ordered trace', () => {
-    act(() =>
+    React.act(() =>
       root.render(
         <ShellTextSelectionBoundary>
           <div>
@@ -48,7 +48,7 @@ describe('SQL presentation result', () => {
     expect(document.querySelector('[data-slot="canvas-sql-trace-content"]')).toBeNull();
     expect(openTrace().querySelectorAll('ol li')).toHaveLength(2);
     const select = container.querySelector('select')!;
-    act(() => {
+    React.act(() => {
       select.value = 'original';
       select.dispatchEvent(new Event('change', { bubbles: true }));
     });
@@ -60,7 +60,7 @@ describe('SQL presentation result', () => {
   it.each(['unsupported_shape', 'metadata_permission_denied', 'unknown-future-diagnostic'])(
     'renders %s without claiming a rewrite or exposing a partial variant',
     (code) => {
-      act(() =>
+      React.act(() =>
         root.render(
           <CanvasSqlPresentationResult
             result={{
@@ -82,7 +82,7 @@ describe('SQL presentation result', () => {
     const { language, configureApplicationLanguage } = useApplicationLanguageStore.getState();
     const path = '$.SelectStmt.fromClause';
     try {
-      act(() => {
+      React.act(() => {
         configureApplicationLanguage('en');
         root.render(
           <CanvasSqlPresentationResult
@@ -97,16 +97,53 @@ describe('SQL presentation result', () => {
       });
       const trace = openTrace();
       expect(trace.textContent).toContain('An input alias or output name is duplicated.');
-      act(() => configureApplicationLanguage('es'));
+      React.act(() => configureApplicationLanguage('es'));
       expect(trace.textContent).toContain('Se repite un alias de entrada o un nombre de salida.');
       expect(trace.querySelector('code')?.textContent).toBe('duplicate_binding · ' + path);
     } finally {
-      act(() => configureApplicationLanguage(language));
+      React.act(() => configureApplicationLanguage(language));
+    }
+  });
+
+  it('identifies an opaque source view without suggesting that its SELECT failed', () => {
+    const { language, configureApplicationLanguage } = useApplicationLanguageStore.getState();
+    const sql = 'SELECT id FROM raw.client';
+    try {
+      React.act(() => {
+        configureApplicationLanguage('es');
+        root.render(
+          <CanvasSqlPresentationResult
+            result={{
+              sql,
+              presentation: {
+                status: 'retained',
+                diagnostic: { code: 'view_definition_unsupported', path: '$' },
+              },
+            }}
+          >
+            {(value) => <pre>{value}</pre>}
+          </CanvasSqlPresentationResult>
+        );
+      });
+      expect(container.querySelector('p')?.textContent).toBe(
+        'Se conserva la referencia a la vista de origen.'
+      );
+      const trace = openTrace();
+      expect(trace.textContent).toContain(
+        'La definición interna de una vista queda fuera del análisis.'
+      );
+      React.act(() => configureApplicationLanguage('en'));
+      expect(trace.textContent).toContain(
+        'The internal definition of a view is outside the analysis.'
+      );
+      expect(container.querySelector('pre')?.textContent).toBe(sql);
+    } finally {
+      React.act(() => configureApplicationLanguage(language));
     }
   });
 
   it('distinguishes a true fixed point from a retained candidate', () => {
-    act(() =>
+    React.act(() =>
       root.render(
         <CanvasSqlPresentationResult
           result={{
@@ -118,7 +155,7 @@ describe('SQL presentation result', () => {
         </CanvasSqlPresentationResult>
       )
     );
-    expect(container.querySelector('p')?.textContent).toContain('fixed point');
+    expect(container.querySelector('p')?.textContent).toContain('already simplified');
     expect(container.querySelector('[data-slot="canvas-sql-trace-trigger"]')).toBeNull();
   });
 });

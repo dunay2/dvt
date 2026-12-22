@@ -14,11 +14,11 @@ import {
   inputRange,
   selectAst,
   unsupported,
-  type SqlBinding,
+  type BoundSelect,
   type SqlInput,
 } from './scope.js';
 
-type ResultInput = SqlBinding & Pick<SqlInput, 'fields' | 'orderBy'>;
+type ResultInput = SqlInput | BoundSelect;
 
 function aliasSelectedOutputNames(names: readonly string[]): readonly string[] {
   const reserved = new Set(names);
@@ -93,21 +93,31 @@ function projectResultAst(
 ): PostgresAstNode {
   const literal = materializing ? undefined : literalRead(input);
   if (literal != null) return literalModelSelect(literal, names);
-  const columns = inputColumns(result, 'result');
   return selectAst([], [inputRange(result, 'result')], {
     ...('range' in result ? result.clauses : {}),
-    targetList: names.map((name, ordinal) => {
-      const column = columns[ordinal]!;
-      const val = materializing
-        ? materializePostgresOutput(column, result.fields[ordinal]!.type)
-        : column;
-      return { ResTarget: { name, val } };
-    }),
+    targetList: resultTargets(result, names, materializing),
     ...(result.orderBy.length === 0
       ? {}
       : {
           sortClause: result.orderBy.map((key) => sortAst(orderValue(result, key.name), key)),
         }),
+  });
+}
+
+function resultTargets(
+  result: ResultInput,
+  names: readonly string[],
+  materializing: boolean
+): readonly PostgresAstNode[] {
+  const columns = inputColumns(result, 'result');
+  const naturalNames = 'range' in result ? result.naturalNames : undefined;
+  return names.map((name, ordinal) => {
+    const column = columns[ordinal]!;
+    const val = materializing
+      ? materializePostgresOutput(column, result.fields[ordinal]!.type)
+      : column;
+    if (column === val && naturalNames?.[ordinal] === name) return { ResTarget: { val } };
+    return { ResTarget: { name, val } };
   });
 }
 
