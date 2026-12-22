@@ -1,6 +1,5 @@
 import { filterProjectionInputFixture } from './canvasFilterProjection.test-support';
-import { resolveDvtSubstraitFilterCapabilities } from './canvasFilterCapabilities';
-import { RelSchema } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
+import { RelSchema, type Rel } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
 import { PlanSchema } from '@buf/substrait_substrait.bufbuild_es/substrait/plan_pb.js';
 import { create } from '@bufbuild/protobuf';
 import { createProducerInput, deriveSubstraitSchemas } from '@dvt/substrait-analysis';
@@ -26,60 +25,195 @@ import {
   EDGE,
   buildCanonicalTransform,
 } from './canvasOutputProjection.test-support';
+import type { SubstraitDocument } from '@dvt/substrait-analysis';
+import type { CanonicalNode } from '../../types/canonical';
+
+function calculatedField(
+  draft: SubstraitDocument,
+  name: string,
+  operands: readonly [string, ...string[]]
+): SubstraitDocument {
+  const inspection = inspectDvtSubstraitProjectionDraft(draft);
+  if (!inspection.ok) throw new Error('Expected admitted calculation input.');
+  const fieldId = (operand: string): string =>
+    inspection.projection.outputs.find((output) => output.name === operand)!.fieldId;
+  const capability = resolveDvtSubstraitColumnFunctions({
+    dataTypes: operands.map(() => 'text'),
+    provider: 'postgres',
+  }).find((entry) => entry.name === name)!;
+  const result = createDvtSubstraitProjectionOutput(
+    draft,
+    {
+      alias: name,
+      expression: {
+        kind: 'scalar-function',
+        capabilityId: capability.capabilityId,
+        operandFieldIds: [fieldId(operands[0]), ...operands.slice(1).map(fieldId)],
+      },
+    },
+    { inputDataTypes: operands.map(() => 'text'), provider: 'postgres' }
+  );
+  if (result.outcome !== 'applied') throw new Error('Expected admitted calculation.');
+  return result.draft;
+}
+
+function calculatedDraft(withLiteral: boolean): SubstraitDocument {
+  const source = resolveDvtSubstraitProjectionSource(SOURCE)!;
+  let draft = createDvtSubstraitProjectionDraft({
+    source,
+    targetNodeId: TRANSFORM.id,
+    outputs: [{ fieldId: 'customer', name: 'customer', sourceFieldName: 'customer' }],
+  });
+  draft = calculatedField(draft, 'upper', ['customer']);
+  draft = calculatedField(draft, 'concat', ['customer', 'upper']);
+  if (withLiteral) {
+    const literal = createDvtSubstraitProjectionOutput(draft, {
+      alias: 'channel',
+      expression: { kind: 'string-literal', value: "web's" },
+    });
+    if (literal.outcome !== 'applied') throw new Error('Expected admitted literal.');
+    draft = literal.draft;
+  }
+  return draft;
+}
+
+function mappedInput(
+  input: ReturnType<typeof createProducerInput>,
+  mapped: readonly string[]
+): Rel {
+  return create(RelSchema, {
+    relType: {
+      case: 'project',
+      value: {
+        common: {
+          relAnchor: 2,
+          emitKind: {
+            case: 'emit',
+            value: {
+              outputMapping: mapped.map(
+                (fieldId) => input.fields.find((field) => field.fieldId === fieldId)!.outputOrdinal
+              ),
+            },
+          },
+        },
+        input: input.relation,
+      },
+    },
+  });
+}
+
+function projectNextLevel(
+  draft: SubstraitDocument,
+  upstream: CanonicalNode,
+  level: string
+): Readonly<{
+  target: CanonicalNode;
+  mapped: readonly string[];
+  document: ReturnType<typeof encodeDvtSubstraitSemanticDocument>;
+}> {
+  const index = deriveSubstraitSchemas(draft).index;
+  const selected = index.relations
+    .get(index.rootId)!
+    .fields.filter((output) => output.displayName !== 'customer')
+    .slice()
+    .reverse();
+  const target = { ...TRANSFORM, id: `transform-${level}` };
+  const input = createProducerInput(
+    { nodeId: upstream.id, name: upstream.name, document: draft },
+    1
+  );
+  const mapped = selected.map(
+    (output) =>
+      input.binding.producerRef!.fields.find((field) => field.producerFieldId === output.fieldId)!
+        .fieldId
+  );
+  const projection: SubstraitDocument = {
+    plan: create(PlanSchema, {
+      version: draft.plan.version,
+      relations: [
+        {
+          relType: {
+            case: 'root',
+            value: {
+              names: selected.map((_, ordinal) => `${level} ${ordinal}`),
+              input: mappedInput(input, mapped),
+            },
+          },
+        },
+      ],
+    }),
+    sidecar: {
+      ...draft.sidecar,
+      relations: [input.binding, { relationId: target.id, relAnchor: 2 }],
+      fields: [
+        ...input.fields,
+        ...mapped.map((sourceFieldId, outputOrdinal) => ({
+          fieldId: `${level}:${outputOrdinal}`,
+          relationId: target.id,
+          sourceFieldId,
+          outputOrdinal,
+          displayName: `${level} ${outputOrdinal}`,
+        })),
+      ],
+    },
+  };
+  return { target, mapped, document: encodeDvtSubstraitSemanticDocument(projection) };
+}
+
+function replaceUpperWithLower(originalProducer: CanonicalNode): CanonicalNode {
+  const authority = readDvtTransformAuthoringAuthority(originalProducer)!;
+  const changed = decodeDvtSubstraitProjectionDocument(authority.semanticDocument);
+  const functionDeclaration = changed.plan.extensions.find(
+    (entry) =>
+      entry.mappingType.case === 'extensionFunction' && entry.mappingType.value.name === 'upper:str'
+  );
+  if (functionDeclaration?.mappingType.case !== 'extensionFunction')
+    throw new Error('Expected UPPER declaration');
+  functionDeclaration.mappingType.value.name = 'lower:str';
+  const changedProducer = applyDvtSubstraitSemanticDocument(
+    originalProducer,
+    encodeDvtSubstraitSemanticDocument(changed)
+  );
+  return changedProducer;
+}
+async function rejectBrokenGraph(
+  {
+    transformNode: transform,
+    nodes,
+    edges,
+  }: Parameters<typeof projectCanvasFixtureToPostgresSql>[0],
+  upstreamId: string
+): Promise<void> {
+  await expect(
+    projectCanvasFixtureToPostgresSql({
+      transformNode: transform,
+      nodes,
+      edges: edges.slice(0, -1),
+    })
+  ).rejects.toThrow();
+  await expect(
+    projectCanvasFixtureToPostgresSql({
+      transformNode: transform,
+      nodes: nodes.map((node) => (node.id === upstreamId ? { ...node, metadata: {} } : node)),
+      edges,
+    })
+  ).rejects.toThrow();
+  await expect(
+    projectCanvasFixtureToPostgresSql({
+      transformNode: transform,
+      nodes: nodes.map((node) =>
+        node.id === upstreamId ? { ...buildCanonicalTransform(), id: upstreamId } : node
+      ),
+      edges,
+    })
+  ).rejects.toThrow();
+}
 
 describe('Canonical output projection', () => {
   it.each([false, true])(
     'preserves calculated inputs through B and C (literal: %s)',
     async (withLiteral) => {
-      const source = resolveDvtSubstraitProjectionSource(SOURCE)!;
-      let draft = createDvtSubstraitProjectionDraft({
-        source,
-        targetNodeId: TRANSFORM.id,
-        outputs: [{ fieldId: 'customer', name: 'customer', sourceFieldName: 'customer' }],
-      });
-      for (const [name, operands] of [
-        ['upper', ['customer']],
-        ['concat', ['customer', 'upper']],
-      ] as const) {
-        const inspection = inspectDvtSubstraitProjectionDraft(draft);
-        if (!inspection.ok) throw new Error('Expected admitted calculation input.');
-        const capability = resolveDvtSubstraitColumnFunctions({
-          dataTypes: operands.map(() => 'text'),
-          provider: 'postgres',
-        }).find((entry) => entry.name === name)!;
-        const result = createDvtSubstraitProjectionOutput(
-          draft,
-          {
-            alias: name,
-            expression: {
-              kind: 'scalar-function',
-              capabilityId: capability.capabilityId,
-              operandFieldIds: [
-                inspection.projection.outputs.find((output) => output.name === operands[0])!
-                  .fieldId,
-                ...operands
-                  .slice(1)
-                  .map(
-                    (operand) =>
-                      inspection.projection.outputs.find((output) => output.name === operand)!
-                        .fieldId
-                  ),
-              ],
-            },
-          },
-          { inputDataTypes: operands.map(() => 'text'), provider: 'postgres' }
-        );
-        if (result.outcome !== 'applied') throw new Error('Expected admitted calculation.');
-        draft = result.draft;
-      }
-      if (withLiteral) {
-        const literal = createDvtSubstraitProjectionOutput(draft, {
-          alias: 'channel',
-          expression: { kind: 'string-literal', value: "web's" },
-        });
-        if (literal.outcome !== 'applied') throw new Error('Expected admitted literal.');
-        draft = literal.draft;
-      }
+      let draft = calculatedDraft(withLiteral);
       let upstream = applyDvtSubstraitSemanticDocument(
         TRANSFORM,
         encodeDvtSubstraitProjectionDocument(draft)
@@ -87,75 +221,7 @@ describe('Canonical output projection', () => {
       const nodes = [SOURCE, upstream];
       const edges = [EDGE];
       for (const level of ['B', 'C']) {
-        const index = deriveSubstraitSchemas(draft).index;
-        const selected = index.relations
-          .get(index.rootId)!
-          .fields.filter((output) => output.displayName !== 'customer')
-          .slice()
-          .reverse();
-        const target = { ...TRANSFORM, id: `transform-${level}` };
-        const input = createProducerInput(
-          { nodeId: upstream.id, name: upstream.name, document: draft },
-          1
-        );
-        const mapped = selected.map(
-          (output) =>
-            input.binding.producerRef!.fields.find(
-              (field) => field.producerFieldId === output.fieldId
-            )!.fieldId
-        );
-        draft = {
-          plan: create(PlanSchema, {
-            version: draft.plan.version,
-            relations: [
-              {
-                relType: {
-                  case: 'root',
-                  value: {
-                    names: selected.map((_, ordinal) => `${level} ${ordinal}`),
-                    input: create(RelSchema, {
-                      relType: {
-                        case: 'project',
-                        value: {
-                          common: {
-                            relAnchor: 2,
-                            emitKind: {
-                              case: 'emit',
-                              value: {
-                                outputMapping: mapped.map(
-                                  (fieldId) =>
-                                    input.fields.find((field) => field.fieldId === fieldId)!
-                                      .outputOrdinal
-                                ),
-                              },
-                            },
-                          },
-                          input: input.relation,
-                        },
-                      },
-                    }),
-                  },
-                },
-              },
-            ],
-          }),
-          sidecar: {
-            ...draft.sidecar,
-            relations: [input.binding, { relationId: target.id, relAnchor: 2 }],
-            fields: [
-              ...input.fields,
-              ...mapped.map((sourceFieldId, outputOrdinal) => ({
-                fieldId: `${level}:${outputOrdinal}`,
-                relationId: target.id,
-                sourceFieldId,
-                outputOrdinal,
-                displayName: `${level} ${outputOrdinal}`,
-              })),
-            ],
-          },
-        };
-        // The query consumes a serialized/reopened canonical document, not a separate SQL model.
-        const document = encodeDvtSubstraitSemanticDocument(draft);
+        const { document, target, mapped } = projectNextLevel(draft, upstream, level);
         draft = decodeDvtSubstraitSemanticDocument(document);
         const transform = applyDvtSubstraitSemanticDocument(target, document);
         edges.push({ ...EDGE, id: `${level}-edge`, sourceId: upstream.id, targetId: target.id });
@@ -178,23 +244,10 @@ describe('Canonical output projection', () => {
         expect(
           bound.index.relations.get(bound.index.rootId)!.fields.map((field) => field.sourceFieldId)
         ).toEqual(mapped);
-        expect(schemas.schemas.get(bound.index.rootId)).toHaveLength(selected.length);
+        expect(schemas.schemas.get(bound.index.rootId)).toHaveLength(mapped.length);
         expect(JSON.stringify(nodes)).toBe(before);
         const originalProducer = nodes.find((node) => node.id === TRANSFORM.id)!;
-        const authority = readDvtTransformAuthoringAuthority(originalProducer)!;
-        const changed = decodeDvtSubstraitProjectionDocument(authority.semanticDocument);
-        const functionDeclaration = changed.plan.extensions.find(
-          (entry) =>
-            entry.mappingType.case === 'extensionFunction' &&
-            entry.mappingType.value.name === 'upper:str'
-        );
-        if (functionDeclaration?.mappingType.case !== 'extensionFunction')
-          throw new Error('Expected UPPER declaration');
-        functionDeclaration.mappingType.value.name = 'lower:str';
-        const changedProducer = applyDvtSubstraitSemanticDocument(
-          originalProducer,
-          encodeDvtSubstraitSemanticDocument(changed)
-        );
+        const changedProducer = replaceUpperWithLower(originalProducer);
         const changedSql = await projectCanvasFixtureToPostgresSql({
           transformNode: transform,
           nodes: nodes.map((node) => (node.id === originalProducer.id ? changedProducer : node)),
@@ -203,31 +256,7 @@ describe('Canonical output projection', () => {
         expect(changedSql).toMatch(/lower\s*\(/i);
         expect(changedSql).not.toMatch(/upper\s*\(/i);
         expect(JSON.stringify(nodes)).toBe(before);
-        await expect(
-          projectCanvasFixtureToPostgresSql({
-            transformNode: transform,
-            nodes,
-            edges: edges.slice(0, -1),
-          })
-        ).rejects.toThrow();
-        await expect(
-          projectCanvasFixtureToPostgresSql({
-            transformNode: transform,
-            nodes: nodes.map((node) =>
-              node.id === upstream.id ? { ...node, metadata: {} } : node
-            ),
-            edges,
-          })
-        ).rejects.toThrow();
-        await expect(
-          projectCanvasFixtureToPostgresSql({
-            transformNode: transform,
-            nodes: nodes.map((node) =>
-              node.id === upstream.id ? { ...buildCanonicalTransform(), id: upstream.id } : node
-            ),
-            edges,
-          })
-        ).rejects.toThrow();
+        await rejectBrokenGraph({ transformNode: transform, nodes, edges }, upstream.id);
         upstream = transform;
       }
     }
@@ -273,8 +302,8 @@ describe('Canonical output projection fixture boundaries', () => {
   });
   it('projects a connected FilterRel from the exact canonical revision', async () => {
     const source = resolveDvtSubstraitProjectionSource(SOURCE);
-    const capability = resolveDvtSubstraitFilterCapabilities({ dataType: 'text' })[0];
-    if (source == null || capability == null) throw new Error('Expected admitted filter fixtures.');
+
+    if (source == null) throw new Error('Expected admitted filter fixtures.');
     const filtered = await filterProjectionInputFixture(
       createDvtSubstraitProjectionDraft({
         source,
@@ -286,8 +315,7 @@ describe('Canonical output projection fixture boundaries', () => {
       }),
       {
         fieldId: 'output:customer',
-        dataType: 'text',
-        capabilityId: capability.capabilityId,
+
         value: 'Ada',
       }
     );

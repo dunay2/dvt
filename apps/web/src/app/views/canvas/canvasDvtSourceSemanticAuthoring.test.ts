@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest';
 
 import type { CanonicalNode } from '../../types/canonical';
 import { buildCanvasAuthoringGraphProjection } from './canvasAuthoringGraphProjection';
-import { resolveDvtSubstraitFilterCapabilities } from './canvasFilterCapabilities';
 
 import {
   createDvtSubstraitProjectionDraft,
@@ -70,15 +69,20 @@ function semanticSource(): CanonicalNode {
 async function legacyFilteredSource(): Promise<CanonicalNode> {
   const semantic = semanticSource();
   const draft = createDvtSourceSemanticDraft(semantic);
-  const capability = resolveDvtSubstraitFilterCapabilities({ dataType: 'text' })[0];
-  if (draft == null || capability == null) throw new Error('Invalid Source fixture.');
+
+  if (draft == null) throw new Error('Invalid Source fixture.');
   const filtered = await filterProjectionInputFixture(draft, {
     fieldId: FIELD_IDS[1],
-    dataType: 'text',
-    capabilityId: capability.capabilityId,
+
     value: 'Ada',
   });
   return applyDvtSubstraitSemanticDocument(source, encodeDvtSubstraitSemanticDocument(filtered));
+}
+
+function sourceColumns(node: CanonicalNode): readonly unknown[] {
+  const columns = node.metadata?.columns;
+  if (!Array.isArray(columns)) throw new Error('Expected Source columns.');
+  return columns;
 }
 
 describe('DVT Source semantic authority', () => {
@@ -91,8 +95,7 @@ describe('DVT Source semantic authority', () => {
 
   it('does not repair persisted semantic order from physical column names during projection', () => {
     const semantic = semanticSource();
-    const columns = semantic.metadata?.columns;
-    if (!Array.isArray(columns)) throw new Error('Expected Source columns.');
+    const columns = sourceColumns(semantic);
     const divergent: CanonicalNode = {
       ...semantic,
       metadata: { ...semantic.metadata, columns: [...columns].reverse() },

@@ -1,22 +1,15 @@
 import { encodeDvtSubstraitSemanticDocument } from './canvasDvtSubstraitSemanticDocument';
 import { filterProjectionInputFixture } from './canvasFilterProjection.test-support';
-import type { ConnectedSourceRef } from '@dvt/contracts';
 import { describe, expect, it } from 'vitest';
 import { selectGraphNodeCardColumns } from './canvasGraphNodeColumnProjection';
 import { Type_Nullability } from '@buf/substrait_substrait.bufbuild_es/substrait/type_pb.js';
-
 import type { CanonicalEdge, CanonicalNode } from '../../types/canonical';
 import {
-  applyDvtSubstraitProjectionFunction,
   createDvtSubstraitProjectionDraft,
   encodeDvtSubstraitProjectionDocument,
-  resolveDvtSubstraitColumnFunctions,
   resolveDvtSubstraitProjectionSource,
 } from './canvasDvtSubstraitProjection';
-import { createDvtSubstraitProjectionOutput } from './canvasLegacyProjectionOutput.test-support';
 import { applyDvtSubstraitSemanticDocument } from './canvasDvtTransformAuthoringAuthority';
-import { resolveDvtSubstraitFilterCapabilities } from './canvasFilterCapabilities';
-
 import { projectCanvasNodePresentationTruth } from './canvasNodePresentationProjection';
 import { createProducerInput } from '@dvt/substrait-analysis';
 import { createSourceDocument } from './canvasSourceDocument';
@@ -25,80 +18,14 @@ import {
   createIncompatibleRetainedModelFixture,
   selectModelDependencyOutputs,
 } from './canvasModelOutputDependency.test-support';
-
-const SOURCE_REF: ConnectedSourceRef = {
-  schemaVersion: 'connected-source-ref.v1',
-  connectionRef: {
-    schemaVersion: 'connection-ref.v1',
-    connectionId: 'warehouse-main',
-    provider: 'postgres',
-  },
-  sourceObjectId: 'raw.orders',
-};
-
-const SOURCE: CanonicalNode = {
-  id: 'source-orders',
-  name: 'orders',
-  pluginId: 'dvt',
-  kind: 'dvt:source',
-  role: 'input',
-  status: 'idle',
-  tags: [],
-  metadata: {
-    schema: 'raw',
-    tableName: 'orders',
-    connectedSourceRef: SOURCE_REF,
-    columns: [
-      { name: 'order_id', type: 'integer' },
-      { name: 'customer', type: 'text', nullable: false },
-      { name: 'amount', type: 'numeric' },
-    ],
-  },
-};
-
-function buildCanonicalTransform(): CanonicalNode {
-  const draft = createDvtSubstraitProjectionDraft({
-    source: {
-      nodeId: SOURCE.id,
-      schema: 'raw',
-      table: 'orders',
-      sourceRef: SOURCE_REF,
-      fields: [
-        { name: 'order_id', dataType: 'integer' },
-        { name: 'customer', dataType: 'text' },
-        { name: 'amount', dataType: 'numeric' },
-      ],
-    },
-    targetNodeId: 'transform-orders',
-    outputs: [{ fieldId: 'output:order_id', name: 'order_id', sourceFieldName: 'customer' }],
-  });
-  const trim = resolveDvtSubstraitColumnFunctions({ dataType: 'text', provider: 'postgres' }).find(
-    (entry) => entry.name === 'trim'
-  );
-  if (trim == null) throw new Error('Expected admitted trim capability.');
-  const document = encodeDvtSubstraitProjectionDocument(
-    applyDvtSubstraitProjectionFunction(draft, {
-      fieldId: 'output:order_id',
-      capabilityId: trim.capabilityId,
-      alias: 'customer_clean',
-      dataType: 'text',
-      provider: 'postgres',
-    })
-  );
-  return applyDvtSubstraitSemanticDocument(
-    {
-      id: 'transform-orders',
-      name: 'Transform orders',
-      pluginId: 'dvt',
-      kind: 'dvt:transform',
-      role: 'transform',
-      status: 'idle',
-      tags: [],
-      metadata: {},
-    },
-    document
-  );
-}
+import {
+  SOURCE,
+  SOURCE_REF,
+  buildSource,
+  buildTransform,
+  windowFixture,
+  buildCanonicalTransform,
+} from './canvasNodePresentationProjection.test-support';
 
 describe('projectCanvasNodePresentationTruth', () => {
   it('preserves current Input columns but grants no Output or field-repair capability for a disconnected producer', async () => {
@@ -177,8 +104,8 @@ describe('projectCanvasNodePresentationTruth', () => {
 
   it('exposes canonical filter code while preserving the Source column presentation', async () => {
     const source = resolveDvtSubstraitProjectionSource(SOURCE);
-    const capability = resolveDvtSubstraitFilterCapabilities({ dataType: 'text' })[0];
-    if (source == null || capability == null) throw new Error('Expected admitted fixtures.');
+
+    if (source == null) throw new Error('Expected admitted fixtures.');
     const filtered = await filterProjectionInputFixture(
       createDvtSubstraitProjectionDraft({
         source,
@@ -191,8 +118,7 @@ describe('projectCanvasNodePresentationTruth', () => {
       }),
       {
         fieldId: 'output:customer',
-        dataType: 'text',
-        capabilityId: capability.capabilityId,
+
         value: 'Ada',
       }
     );
@@ -238,36 +164,6 @@ describe('projectCanvasNodePresentationTruth', () => {
   });
 
   it('scopes chained FieldId matches to the immediate upstream Model', async () => {
-    const buildSource = (id: string, nullable: boolean): CanonicalNode => ({
-      ...SOURCE,
-      id,
-      name: id,
-      metadata: {
-        ...SOURCE.metadata,
-        connectedSourceRef: {
-          ...SOURCE_REF,
-          sourceObjectId: 'raw.' + id,
-        },
-        columns: [{ name: 'customer', type: 'text', nullable }],
-      },
-    });
-    const buildTransform = (
-      id: string,
-      semanticDocument: ReturnType<typeof encodeDvtSubstraitProjectionDocument>
-    ): CanonicalNode =>
-      applyDvtSubstraitSemanticDocument(
-        {
-          id,
-          name: id,
-          pluginId: 'dvt',
-          kind: 'dvt:transform',
-          role: 'transform',
-          status: 'idle',
-          tags: [],
-          metadata: {},
-        },
-        semanticDocument
-      );
     const sourceA = buildSource('source-a', false);
     const sourceB = buildSource('source-b', true);
     const sourceProjectionA = resolveDvtSubstraitProjectionSource(sourceA);
@@ -325,60 +221,7 @@ describe('projectCanvasNodePresentationTruth', () => {
   it.each([Type_Nullability.REQUIRED, Type_Nullability.NULLABLE])(
     'preserves the canonical window result nullability %s independently of its ordering column',
     async (nullability) => {
-      const nullableSource: CanonicalNode = {
-        ...SOURCE,
-        metadata: {
-          ...SOURCE.metadata,
-          columns: [
-            { name: 'order_id', type: 'integer' },
-            { name: 'customer', type: 'text', nullable: false },
-            { name: 'amount', type: 'numeric', nullable: true },
-          ],
-        },
-      };
-      const draft = createDvtSubstraitProjectionDraft({
-        source: {
-          nodeId: nullableSource.id,
-          schema: 'raw',
-          table: 'orders',
-          sourceRef: SOURCE_REF,
-          fields: [
-            { name: 'order_id', dataType: 'integer' },
-            { name: 'customer', dataType: 'text' },
-            { name: 'amount', dataType: 'numeric' },
-          ],
-        },
-        targetNodeId: 'transform-row-number',
-        outputs: [{ fieldId: 'output:amount', name: 'amount', sourceFieldName: 'amount' }],
-      });
-      const created = createDvtSubstraitProjectionOutput(draft, {
-        alias: 'row_id',
-        expression: { kind: 'row-number', orderFieldId: 'output:amount' },
-      });
-      if (created.outcome !== 'applied') throw new Error('Expected row-number output.');
-      const root = created.draft.plan.relations[0]!.relType;
-      if (root.case !== 'root' || root.value.input?.relType.case !== 'project')
-        throw new Error('Expected Project.');
-      const window = root.value.input.relType.value.expressions.find(
-        (expression) => expression.rexType.case === 'windowFunction'
-      )?.rexType;
-      if (window?.case !== 'windowFunction' || window.value.outputType?.kind.case !== 'i64')
-        throw new Error('Expected window result.');
-      window.value.outputType.kind.value.nullability = nullability;
-      const transform = applyDvtSubstraitSemanticDocument(
-        {
-          id: 'transform-row-number',
-          name: 'Transform row number',
-          pluginId: 'dvt',
-          kind: 'dvt:transform',
-          role: 'transform',
-          status: 'idle',
-          tags: [],
-          metadata: {},
-        },
-        encodeDvtSubstraitSemanticDocument(created.draft)
-      );
-
+      const { nullableSource, transform } = windowFixture(nullability);
       const truth = await projectCanvasNodePresentationTruth({
         node: transform,
         nodes: [nullableSource, transform],
