@@ -3,7 +3,7 @@ import { indexSubstraitRelations, RelationAnalysisSession } from '@dvt/substrait
 import { selectedUnaryScenario } from './canvasSelectedUnary.test-support';
 import { applySelectedRelationFilter } from './canvasSelectedRelationFilter';
 import { applySelectedRelationSortFetch } from './canvasSelectedRelationSortFetch';
-import { dvtSubstraitTextComparison } from './canvasDvtSubstraitTextComparison';
+import { canvasFilterComparison } from './canvasFilterComparison';
 import { presentCanvasFilterSummary } from './canvasPresentationFilterSummary';
 
 describe('output-path filter summary', () => {
@@ -21,7 +21,7 @@ describe('output-path filter summary', () => {
           relationId,
           expectedRevision: session.revision,
           fieldId: field.fieldId,
-          capabilityId: dvtSubstraitTextComparison.capabilities[0]!.capabilityId,
+          capabilityId: canvasFilterComparison.capabilities[0]!.capabilityId,
           value: 'active',
         });
         const document = await applySelectedRelationSortFetch(session, {

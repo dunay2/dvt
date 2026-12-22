@@ -90,6 +90,11 @@ const en = {
   reorderOutput: 'Reorder output field',
   reorderOutputHint: 'Drag or press Alt+Up/Down to reorder output fields.',
   inspectionOnly: 'Read-only inspection.',
+  operatorRestrictions: {
+    filterPredicate:
+      'To edit a filter here, compare a single field with a literal of the same type or a lossless integer cast. Edit other conditions in the model SQL.',
+    noComparableField: 'This input has no available text, integer or decimal fields to compare.',
+  },
   operationData: 'Data',
   selectOperation: 'Open an operation to preview its output.',
   viewData: 'View data',
@@ -333,6 +338,12 @@ const es: typeof en = {
   reorderOutput: 'Reordenar campo de salida',
   reorderOutputHint: 'Arrastra o pulsa Alt+Arriba/Abajo para reordenar los campos de salida.',
   inspectionOnly: 'Inspección de solo lectura.',
+  operatorRestrictions: {
+    filterPredicate:
+      'Para editar aquí, compara un campo con un literal del mismo tipo o una conversión exacta de un entero. Edita las demás condiciones en el SQL del modelo.',
+    noComparableField:
+      'Esta entrada no tiene campos disponibles de texto, enteros o decimales para comparar.',
+  },
   operationData: 'Datos',
   selectOperation: 'Abre una operación para previsualizar su salida.',
   viewData: 'Ver datos',

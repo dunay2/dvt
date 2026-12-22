@@ -17,6 +17,7 @@ type Props = Readonly<{
   hasExpression: boolean;
   setExpressionHost: RefCallback<HTMLDivElement>;
   showInspectionHint: boolean;
+  restriction?: keyof CanvasSemanticEditorCopy['operatorRestrictions'];
   sqlBlockedHint?: string;
   children: ReactNode;
   output?: ReactNode;
@@ -90,7 +91,11 @@ export function CanvasOperationInspectorPanels(props: Props): JSX.Element {
       >
         <div className="canvas-operation-controls min-h-0 min-w-0">{props.children}</div>
         {props.showInspectionHint ? (
-          <p className="text-xs text-(--text-muted)">{props.copy.inspectionOnly}</p>
+          <p data-slot="canvas-operation-restriction" className="text-xs text-(--text-muted)">
+            {props.restriction
+              ? props.copy.operatorRestrictions[props.restriction]
+              : props.copy.inspectionOnly}
+          </p>
         ) : null}
       </TabsContent>
       <OutputPanel {...props} />

@@ -1,13 +1,19 @@
-/** Own the shared binary comparison shape. Legacy text callers default to string literals. */
-import { filterLiteral, filterValue } from './canvasUnaryLiteral';
+/** Encode and inspect a single scalar comparison against a typed threshold. */
+import { decimalThreshold, integerThreshold } from './canvasUnaryLiteral';
+import { filterValue } from './canvasFilterOperand';
 import { create } from '@bufbuild/protobuf';
-import type { Expression } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
+import {
+  ExpressionSchema,
+  type Expression,
+} from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
 import type { Plan } from '@buf/substrait_substrait.bufbuild_es/substrait/plan_pb.js';
 import {
+  type Type,
   TypeSchema,
   Type_BooleanSchema,
   Type_Nullability,
 } from '@buf/substrait_substrait.bufbuild_es/substrait/type_pb.js';
+import { SubstraitAnalysisError } from '@dvt/substrait-analysis';
 import { buildDvtSubstraitStandardCapabilityId } from '@dvt/contracts';
 import {
   DVT_SUBSTRAIT_JOIN_COMPARISON_OPERATORS,
@@ -17,19 +23,43 @@ import {
 
 import { dvtSubstraitExpression } from './canvasDvtSubstraitExpression';
 
-export type DvtSubstraitTextComparisonOperator = DvtSubstraitJoinComparisonOperator;
+export type FilterComparisonOperator = DvtSubstraitJoinComparisonOperator;
 
-type TextComparisonInspection = Readonly<{
-  operator: DvtSubstraitTextComparisonOperator;
+type FilterComparisonInspection = Readonly<{
+  operator: FilterComparisonOperator;
   capabilityId: string;
   sourceOrdinal: number;
   value: string;
   dataType: string;
-  functionAnchor: number;
-  urnAnchor: number;
+  precision?: number;
+  scale?: number;
 }>;
 
-function capabilityId(operator: DvtSubstraitTextComparisonOperator): string {
+function filterLiteral(type: Type, text: string): Expression {
+  switch (type.kind.case) {
+    case 'decimal': {
+      const value = decimalThreshold(text, type.kind.value);
+      return create(ExpressionSchema, {
+        rexType: { case: 'literal', value: { literalType: { case: 'decimal', value } } },
+      });
+    }
+    case 'string':
+      return dvtSubstraitExpression.literal({ dataType: 'string', value: text });
+    case 'i64':
+      return dvtSubstraitExpression.literal({ dataType: 'i64', value: integerThreshold(text, 64) });
+    case 'i32':
+      return create(ExpressionSchema, {
+        rexType: {
+          case: 'literal',
+          value: { literalType: { case: 'i32', value: Number(integerThreshold(text, 32)) } },
+        },
+      });
+    default:
+      throw new SubstraitAnalysisError('invalid_binding', 'Unsupported filter type.');
+  }
+}
+
+function capabilityId(operator: FilterComparisonOperator): string {
   const identity = comparisonFunctionIdentity(operator);
   return buildDvtSubstraitStandardCapabilityId('scalar-function', {
     sourceKind: 'simple-extension',
@@ -38,7 +68,7 @@ function capabilityId(operator: DvtSubstraitTextComparisonOperator): string {
   });
 }
 
-export const dvtSubstraitTextComparison = {
+export const canvasFilterComparison = {
   capabilities: DVT_SUBSTRAIT_JOIN_COMPARISON_OPERATORS.map((operator) => ({
     operator,
     capabilityId: capabilityId(operator),
@@ -46,9 +76,9 @@ export const dvtSubstraitTextComparison = {
 
   create(
     plan: Plan,
-    operator: DvtSubstraitTextComparisonOperator,
+    operator: FilterComparisonOperator,
     sourceOrdinal: number,
-    value: string | Readonly<{ dataType: string; text: string }>
+    value: Readonly<{ type: Type; text: string }>
   ): Expression {
     const { functionAnchor } = dvtSubstraitExpression.ensureScalarFunction(
       plan,
@@ -58,9 +88,7 @@ export const dvtSubstraitTextComparison = {
       functionReference: functionAnchor,
       arguments: [
         dvtSubstraitExpression.field(sourceOrdinal),
-        typeof value === 'string'
-          ? filterLiteral('string', value)
-          : filterLiteral(value.dataType, value.text),
+        filterLiteral(value.type, value.text),
       ],
       outputType: create(TypeSchema, {
         kind: {
@@ -71,45 +99,33 @@ export const dvtSubstraitTextComparison = {
     });
   },
 
-  inspect(
-    plan: Plan,
-    expression: Expression | undefined,
-    allowIntegers = false
-  ): TextComparisonInspection | null {
+  inspect(plan: Plan, expression: Expression | undefined): FilterComparisonInspection | null {
     for (const operator of DVT_SUBSTRAIT_JOIN_COMPARISON_OPERATORS) {
       const scalar = dvtSubstraitExpression.inspectScalarFunction(
         plan,
         expression,
         comparisonFunctionIdentity(operator)
       );
-      const result = inspectComparison(scalar, operator, allowIntegers);
+      const result = inspectComparison(scalar, operator);
       if (result) return result;
     }
     return null;
-  },
-
-  removeDeclaration(plan: Plan, comparison: TextComparisonInspection): void {
-    dvtSubstraitExpression.removeScalarFunctionDeclaration(plan, comparison);
   },
 };
 
 function inspectComparison(
   scalar: ReturnType<typeof dvtSubstraitExpression.inspectScalarFunction>,
-  operator: DvtSubstraitTextComparisonOperator,
-  allowIntegers: boolean
-): TextComparisonInspection | null {
+  operator: FilterComparisonOperator
+): FilterComparisonInspection | null {
   if (scalar == null || scalar.arguments.length !== 2) return null;
   if (scalar.outputType?.kind.case !== 'bool') return null;
   const sourceOrdinal = dvtSubstraitExpression.fieldOrdinal(scalar.arguments[0]);
-  const value = filterValue(scalar.arguments[1], allowIntegers);
+  const value = filterValue(scalar.arguments[1]);
   if (sourceOrdinal == null || value == null) return null;
-  const { functionAnchor, urnAnchor } = scalar;
   return {
     operator,
     capabilityId: capabilityId(operator),
     sourceOrdinal,
     ...value,
-    functionAnchor,
-    urnAnchor,
   };
 }

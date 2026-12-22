@@ -5,8 +5,14 @@ import type { resolveDvtSubstraitFilterCapabilities } from '../canvasFilterCapab
 export type CanvasRelationalOperatorTool = Readonly<{
   id: 'filter' | 'aggregate' | 'window' | 'sort' | 'fetch';
   enabled: boolean;
+  restriction?: 'filterPredicate' | 'noComparableField';
   active: boolean;
-  fields: readonly Readonly<{ fieldId: string; name: string; dataType?: string }>[];
+  fields: readonly Readonly<{
+    fieldId: string;
+    name: string;
+    dataType?: string;
+    typeLabel?: string;
+  }>[];
   alias?: string;
   fieldId?: string;
   aggregateFunction?: 'count' | 'sum';

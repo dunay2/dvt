@@ -182,27 +182,29 @@ reset, second selection store, renamed section ID, or SQL controller change is
 needed. Handler, read-model, Panel request-identity, architecture, and native
 ready-Canvas tests cover these boundaries.
 
-| Module                                      | One reason to change                            |
-| ------------------------------------------- | ----------------------------------------------- |
-| `canvasInspectorAuthoringModel.ts`          | Inspector draft projection and validation       |
-| `canvasDvtAuthoringModel.ts`                | dispatch authoring by DVT node kind             |
-| `canvasDvtSourceAuthoring.ts`               | source identity and connection authority        |
-| `canvasDvtSourceSemanticAuthoring.ts`       | stable Source relation normalization            |
-| `canvasDvtTransformAuthoring.ts`            | canonical Transform shape decode/encode         |
-| `canvasDvtSinkAuthoring.ts`                 | sink materialization and write policy           |
-| `canvasDvtTransformAuthoringAuthority.ts`   | strict authority envelope                       |
-| `canvasColumnMappingModel.ts`               | typed mapping contracts and node-column reads   |
-| `canvasColumnProjectionAuthority.ts`        | resolve editable projection for Canvas nodes    |
-| `canvasDvtSubstraitProjectionInspection.ts` | map shared schema facts to the editable shape   |
-| `canvasDvtSubstraitProjectionEdit.ts`       | apply a function to one output and its bindings |
-| `canvasDvtSubstraitProjectionOrder.ts`      | reorder emitted FieldIds and names together     |
-| `canvasDvtSubstraitProjection.ts`           | resolve source and model occurrences in Canvas  |
-| `canvasColumnMappingAuthoring.ts`           | one field mapping or removal                    |
-| `canvasColumnAutomap.ts`                    | deterministic compatible automapping            |
-| `canvasColumnOutputAuthoring.ts`            | output inclusion and order                      |
-| `canvasColumnLineageProjection.ts`          | field-handle and lineage read model             |
-| `canvasDvtSubstraitFilter.ts`               | strict Transform FilterRel mutation             |
-| `DvtAuthoringFields.tsx`                    | route DVT authoring to focused views            |
+| Module                                      | One reason to change                               |
+| ------------------------------------------- | -------------------------------------------------- |
+| `canvasInspectorAuthoringModel.ts`          | Inspector draft projection and validation          |
+| `canvasDvtAuthoringModel.ts`                | dispatch authoring by DVT node kind                |
+| `canvasDvtSourceAuthoring.ts`               | source identity and connection authority           |
+| `canvasDvtSourceSemanticAuthoring.ts`       | stable Source relation normalization               |
+| `canvasDvtTransformAuthoring.ts`            | canonical Transform shape decode/encode            |
+| `canvasDvtSinkAuthoring.ts`                 | sink materialization and write policy              |
+| `canvasDvtTransformAuthoringAuthority.ts`   | strict authority envelope                          |
+| `canvasColumnMappingModel.ts`               | typed mapping contracts and node-column reads      |
+| `canvasColumnProjectionAuthority.ts`        | resolve editable projection for Canvas nodes       |
+| `canvasDvtSubstraitProjectionInspection.ts` | map shared schema facts to the editable shape      |
+| `canvasDvtSubstraitProjectionEdit.ts`       | apply a function to one output and its bindings    |
+| `canvasDvtSubstraitProjectionOrder.ts`      | reorder emitted FieldIds and names together        |
+| `canvasDvtSubstraitProjection.ts`           | resolve source and model occurrences in Canvas     |
+| `canvasColumnMappingAuthoring.ts`           | one field mapping or removal                       |
+| `canvasColumnAutomap.ts`                    | deterministic compatible automapping               |
+| `canvasColumnOutputAuthoring.ts`            | output inclusion and order                         |
+| `canvasColumnLineageProjection.ts`          | field-handle and lineage read model                |
+| `canvasSelectedRelationFilter.ts`           | revisioned Transform FilterRel mutation            |
+| `canvasFilterCapabilities.ts`               | typed comparison admission for reading and editing |
+| `canvasFilterOperand.ts`                    | lossless literal and widening-cast thresholds      |
+| `DvtAuthoringFields.tsx`                    | route DVT authoring to focused views               |
 
 ## Flow
 
@@ -253,7 +255,8 @@ The command rejects or fails closed for:
 - `canvasSelectedRelationDerivedOutput.test.ts`
 - `canvasAlgebraicComposition.test.ts`
 - `canvasDvtSubstraitPilot.test.ts`
-- `canvasDvtSubstraitFilter.test.ts`
+- `canvasFilterOperand.test.ts`
+- `canvasSelectedRelationFilter.test.ts`
 - `DvtAuthoringFields.test.tsx`
 - `canvas-source-filter-authoring.cy.ts` (Source/Transform ownership boundary)
 - `dvt-transform-authoring-authority.contract.test.ts`

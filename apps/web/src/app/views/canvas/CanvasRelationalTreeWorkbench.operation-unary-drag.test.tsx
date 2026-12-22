@@ -6,7 +6,7 @@ import { createCanvasRelationalTreeNodeDraft } from './canvasRelationalTreeAutho
 import { createDvtTransformAuthoringMetadata } from './canvasDvtTransformAuthoring';
 import { CanvasRelationAnalysisSession } from './canvasRelationAnalysisSession';
 import { applySelectedRelationFilter } from './canvasSelectedRelationFilter';
-import { dvtSubstraitTextComparison } from './canvasDvtSubstraitTextComparison';
+import { canvasFilterComparison } from './canvasFilterComparison';
 import {
   container,
   setupWorkbenchTest,
@@ -54,7 +54,7 @@ describe('Canvas relational-tree unary operation drag', () => {
         relationId: transformId,
         expectedRevision: session.revision,
         fieldId: fields.bindings[0]!.fieldId,
-        capabilityId: dvtSubstraitTextComparison.capabilities[0]!.capabilityId,
+        capabilityId: canvasFilterComparison.capabilities[0]!.capabilityId,
         value: 'C-001',
       });
       const saved = applyCanvasInspectorNodeDraft(
