@@ -6,6 +6,18 @@ import { expect } from 'vitest';
 import { modelSqlSourceDatasets, seedModelSqlSourceFixtures } from './modelSqlSource.fixtures.js';
 import { physicalRoundTrip } from './modelSqlSourceEquivalence.fixtures.js';
 
+export async function assertConditionalOverflow(
+  client: Client,
+  context: ModelSqlSourceContext
+): Promise<void> {
+  await seedModelSqlSourceFixtures(client, modelSqlSourceDatasets[1]);
+  const sql = `SELECT SUM(CASE WHEN customer_id = 1 THEN net_cents + 1 ELSE 0 END) AS total FROM revenue`;
+  const projections = await physicalRoundTrip(context, { sql });
+  for (const statement of [{ sql }, ...projections]) {
+    await expect(client.query(statement.sql)).rejects.toMatchObject({ code: '22003' });
+  }
+}
+
 export async function assertMonthlySeries(
   client: Client,
   context: ModelSqlSourceContext

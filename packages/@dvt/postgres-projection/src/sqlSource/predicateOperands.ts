@@ -50,7 +50,8 @@ export function isSqlNullConstant(node: PostgresAstNode): boolean {
   return true;
 }
 
-const integerNames = new Set(['int4', 'integer', 'int8', 'bigint']);
+const bigintNames = new Set(['int8', 'bigint']);
+const integerNames = new Set(['int4', 'integer', ...bigintNames]);
 function exactNull(name: string, node: PostgresAstNode): Expression_Literal['literalType'] {
   const type = resolvePostgresFieldType(name, true);
   if (integerNames.has(name) || type.kind.case === 'decimal') return { case: 'null', value: type };
@@ -66,7 +67,7 @@ function typedConstant(
   arg: PostgresAstNode
 ): Expression_Literal['literalType'] | undefined {
   if (isSqlNullConstant(arg)) return exactNull(name, arg);
-  if (name === 'bigint' || name === 'int8') {
+  if (bigintNames.has(name)) {
     const value = bigintLiteral(arg);
     if (value !== undefined) return { case: 'i64', value };
   }
@@ -82,7 +83,14 @@ function typedConstant(
   return { case: 'date', value: day };
 }
 
-function castOperand(ctx: PredicateContext, node: PostgresAstNode, depth: number): Expression {
+type OperandReader = (ctx: PredicateContext, node: PostgresAstNode, depth: number) => Expression;
+
+function castOperand(
+  ctx: PredicateContext,
+  node: PostgresAstNode,
+  depth: number,
+  read: OperandReader
+): Expression {
   const cast = sqlObject(node['TypeCast']);
   const name = builtinTypeName(sqlObject(cast['typeName']));
   if (name == null)
@@ -93,8 +101,18 @@ function castOperand(ctx: PredicateContext, node: PostgresAstNode, depth: number
     sourceBudget(ctx.state);
     return predicateLiteral(constant);
   }
-  const input = operand(ctx, arg, depth + 1);
+  const input = read(ctx, arg, depth + 1);
   const from = postgresCastTypeName(deriveExpressionSchema(input, ctx.scope.schema).type);
+  return applyOperandCast(input, from, name, node);
+}
+
+function applyOperandCast(
+  input: Expression,
+  from: string | undefined,
+  name: string,
+  node: PostgresAstNode
+): Expression {
+  if (from === 'bigint' && bigintNames.has(name)) return input;
   const target = from == null ? null : resolvePostgresScalarCast(from, name);
   if (target == null)
     return sourceError(
@@ -105,14 +123,19 @@ function castOperand(ctx: PredicateContext, node: PostgresAstNode, depth: number
   return buildPostgresScalarCast(input, target.type);
 }
 
-export function operand(ctx: PredicateContext, node: PostgresAstNode, depth = 0): Expression {
+export function operand(
+  ctx: PredicateContext,
+  node: PostgresAstNode,
+  depth = 0,
+  readCastArg: OperandReader = operand
+): Expression {
   const { state, scope } = ctx;
   sourceBudget(state);
   if (depth > 64)
     return sourceError('unsupported_sql', 'Cast nesting exceeds the source profile.', node);
-  const aggregateOrdinal = scope.aggregateOrdinals?.get(node);
-  if (aggregateOrdinal != null) return sourceFieldExpression(aggregateOrdinal);
-  if (Object.hasOwn(node, 'TypeCast')) return castOperand(ctx, node, depth);
+  const groupedOrdinal = scope.groupedOrdinals?.get(node);
+  if (groupedOrdinal != null) return sourceFieldExpression(groupedOrdinal);
+  if (Object.hasOwn(node, 'TypeCast')) return castOperand(ctx, node, depth, readCastArg);
   if (Object.hasOwn(node, 'ColumnRef'))
     return sourceFieldExpression(resolveSourceOrdinal(state, scope, node));
   if (Object.hasOwn(node, 'A_Const')) return predicateLiteral(readLiteral(node));

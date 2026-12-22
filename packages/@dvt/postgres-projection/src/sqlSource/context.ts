@@ -58,7 +58,7 @@ export type SqlScope = Readonly<{
 export type SqlNameScope = Readonly<{
   bindings: readonly SqlNameBinding[];
   schema: readonly SchemaField[];
-  aggregateOrdinals?: ReadonlyMap<PostgresAstNode, number>;
+  groupedOrdinals?: ReadonlyMap<PostgresAstNode, number>;
 }>;
 export type SqlCompilationState = {
   ctes: ReadonlyMap<PostgresAstNode, Cte>;

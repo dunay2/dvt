@@ -19,16 +19,23 @@ const operatorNames = new Map([
   ['*', 'multiply'],
 ]);
 
+function integerWidth(types: readonly Type[]): 'i32' | 'i64' | null {
+  const width = types[0]!.kind.case;
+  if (width !== 'i32' && width !== 'i64') return null;
+  return types[1]!.kind.case === width ? width : null;
+}
+
 function arithmeticSignature(
   name: string,
   types: readonly Type[],
   syntax: PostgresAstNode
 ): Readonly<{ name: string; urn: string; result: Type }> {
-  if (types.every((type) => type.kind.case === 'i32'))
+  const width = integerWidth(types);
+  if (width)
     return {
       urn: 'extension:io.substrait:functions_arithmetic',
-      name: name + ':i32_i32',
-      result: sourceFieldType('i32', true),
+      name: name + ':' + width + '_' + width,
+      result: sourceFieldType(width, true),
     };
   const result = decimalArithmeticType(name, types);
   if (result != null)
@@ -44,10 +51,9 @@ function arithmeticSignature(
   );
 }
 
-function decimalOperand(arg: Expression, type: Type): Expression {
-  return type.kind.case === 'i32'
-    ? buildPostgresScalarCast(arg, postgresDecimalType(10, 0, true))
-    : arg;
+function promotedInteger(types: readonly Type[]): Type | null {
+  if (types.some((t) => t.kind.case === 'decimal')) return postgresDecimalType(10, 0, true);
+  return types.some((t) => t.kind.case === 'i64') ? sourceFieldType('i64', true) : null;
 }
 
 export function bindArithmetic(
@@ -55,7 +61,7 @@ export function bindArithmetic(
   node: PostgresAstNode,
   depth = 0
 ): Expression {
-  if (node['A_Expr'] == null) return operand(context, node, depth);
+  if (node['A_Expr'] == null) return operand(context, node, depth, bindArithmetic);
   sourceBudget(context.state);
   if (depth >= 64)
     return sourceError('unsupported_sql', 'Arithmetic nesting exceeds the source profile.', node);
@@ -68,9 +74,10 @@ export function bindArithmetic(
   );
   const typeOf = (arg: Expression): Type => deriveExpressionSchema(arg, context.scope.schema).type;
   const types = args.map(typeOf);
-  const aligned = types.some((t) => t.kind.case === 'decimal')
-    ? args.map((arg, i) => decimalOperand(arg, types[i]!))
-    : args;
+  const promotion = promotedInteger(types);
+  const aligned = args.map((arg, i) =>
+    promotion && types[i]!.kind.case === 'i32' ? buildPostgresScalarCast(arg, promotion) : arg
+  );
   const signature = arithmeticSignature(name, aligned.map(typeOf), syntax);
   return sourceScalar(context.state.plan, signature, aligned, signature.result);
 }

@@ -16,6 +16,7 @@ import {
   reopenRepeatedModelInputs,
 } from './modelSqlPublishedInputs.fixtures.js';
 import {
+  assertConditionalOverflow,
   assertRoundedShares,
   assertShareOverflow,
   assertMonthlySeries,
@@ -384,6 +385,9 @@ describe.skipIf(adminUrl === undefined)('Model SQL source native PostgreSQL equi
   });
   it('rounds each guarded share once and preserves its field metadata', async () => {
     await assertRoundedShares(client!, context);
+  });
+  it('checks bigint overflow on the selected CASE arm before SUM', async () => {
+    await assertConditionalOverflow(client!, context);
   });
   it('fails on overflow at the declared share precision', async () => {
     await assertShareOverflow(client!, context);
