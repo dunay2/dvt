@@ -4,6 +4,7 @@ import type {
   IWarehouseSourceDataSampleQueryPort,
   IWorkspaceAdminReadPort,
   IWorkspaceDiffQueryPort,
+  IFlowViewRemovalCommandPort,
   IWorkspaceFileContentCommandPort,
   IWorkspaceFileHistoryQueryPort,
   IWorkspaceFileVersionCommandPort,
@@ -20,11 +21,14 @@ import {
   createApiWarehouseSourceDataSampleQueryPort,
   createApiWorkspaceAdminReadPort,
   createApiWorkspaceDiffQueryPort,
+  createApiWorkspaceGraphSnapshotQueryPort,
+} from './workspacePorts.api';
+import {
+  createApiFlowViewRemovalCommandPort,
   createApiWorkspaceFileContentCommandPort,
   createApiWorkspaceFileDirectoryQueryPort,
   createApiWorkspaceFilesQueryPort,
-  createApiWorkspaceGraphSnapshotQueryPort,
-} from './workspacePorts.api';
+} from './workspaceFiles.api';
 import {
   createApiWorkspaceFileHistoryQueryPort,
   createApiWorkspaceFileVersionCommandPort,
@@ -55,6 +59,7 @@ export type WorkspacePorts = {
   readonly workspaceAdminRead: IWorkspaceAdminReadPort;
   readonly warehouseSourceImport: IWarehouseSourceImportPort;
   readonly warehouseSourceDataSampleQuery: IWarehouseSourceDataSampleQueryPort;
+  readonly flowViewRemovalCommand: IFlowViewRemovalCommandPort;
   readonly workspaceFileContentCommand: IWorkspaceFileContentCommandPort;
 };
 
@@ -76,6 +81,7 @@ export function createWorkspacePorts(
       apiClient,
       frontendOperabilitySink
     ),
+    flowViewRemovalCommand: createApiFlowViewRemovalCommandPort(apiClient),
     workspaceFileContentCommand: createApiWorkspaceFileContentCommandPort(apiClient),
   };
 }

@@ -7,11 +7,13 @@ import {
   DialogDescription,
   DialogFooter,
 } from '../../../components/ui/dialog';
+import { AlertDialog } from '../../../components/ui/alert-dialog';
+import { ProjectDeletionPrompt } from '../explorer/ProjectDeletionAction';
 import { Input } from '../../../components/ui/input';
 import { Button } from '../../../components/ui/button';
 import { useWorkspaceFileVersionQueries } from '../../../queries/workspaceQueries';
 import type { FlowViews } from './useFlowViews';
-import { flowViewName, flowViewPath } from './flowView';
+import { flowViewName, flowViewPath } from '@dvt/contracts';
 import type { ViewCopy } from './flowViewCopy';
 import styles from './FlowViewExplorer.module.css';
 
@@ -20,6 +22,7 @@ type Props = Readonly<{ views: FlowViews; copy: ViewCopy }>;
 export function FlowViewDialogs({ views, copy }: Props) {
   const { dialog, display, message } = views;
   if (!dialog) return null;
+  if (dialog.kind === 'remove') return <RemoveView views={views} copy={copy} path={dialog.path} />;
   return (
     <Dialog
       open
@@ -36,6 +39,28 @@ export function FlowViewDialogs({ views, copy }: Props) {
         {message && <p role="alert">{copy[message]}</p>}
       </DialogContent>
     </Dialog>
+  );
+}
+
+function RemoveView({ views, copy, path }: Props & Readonly<{ path: string }>) {
+  const { message } = views;
+  const error = message === 'conflict' ? copy.changed : message ? copy[message] : null;
+  return (
+    <AlertDialog
+      open
+      onOpenChange={(open) => {
+        if (!open) views.display();
+      }}
+    >
+      <ProjectDeletionPrompt
+        title={copy.remove + ' · ' + flowViewName(path)}
+        description={copy.removeDetail}
+        pending={views.busy}
+        submit={views.remove}
+        error={error}
+        blocked={message === 'conflict' || message === 'forbidden'}
+      />
+    </AlertDialog>
   );
 }
 

@@ -3,6 +3,11 @@ import type { ApplicationLanguage } from '../../../stores/applicationLanguageSto
 const flowViewCopy = {
   es: {
     title: 'Vistas',
+    remove: 'Eliminar vista',
+    removeDetail:
+      'Se eliminará la vista guardada del proyecto. El Flow, sus modelos y las versiones de Git se conservarán.',
+    removed: 'Vista eliminada del proyecto.',
+    changed: 'La vista ha cambiado. Ábrela para revisar la última versión antes de eliminarla.',
     save: 'Guardar vista',
     empty: 'Guarda el encuadre actual del Flow.',
     name: 'Nombre de la vista',
@@ -23,7 +28,7 @@ const flowViewCopy = {
       'Vista guardada en el proyecto. Git no confirmó el commit. Vuelve a guardar para reintentarlo.',
     conflict: 'La vista ya existe o ha cambiado. Ábrela antes de actualizarla o elige otro nombre.',
     forbidden: 'Sin permiso para acceder a la vista.',
-    unavailable: 'No se pudo leer o guardar la vista.',
+    unavailable: 'No se pudo completar la operación con la vista.',
     missing: 'El Flow de esta vista ya no está disponible.',
     loaded: 'Vista abierta',
     noHistory: 'Esta vista aún no tiene commits.',
@@ -33,6 +38,11 @@ const flowViewCopy = {
   },
   en: {
     title: 'Views',
+    remove: 'Delete view',
+    removeDetail:
+      'This will delete the saved view from the project. The Flow, its models and Git versions will be kept.',
+    removed: 'View deleted from the project.',
+    changed: 'The view has changed. Open the latest version before deleting it.',
     save: 'Save view',
     empty: 'Save the current Flow layout.',
     name: 'View name',
@@ -52,7 +62,7 @@ const flowViewCopy = {
     conflict:
       'The view already exists or has changed. Open it before updating or choose another name.',
     forbidden: 'No permission to access this view.',
-    unavailable: 'Could not read or save this view.',
+    unavailable: 'Could not complete the view operation.',
     missing: 'The Flow for this view is no longer available.',
     loaded: 'Opened view',
     noHistory: 'This view has no commits yet.',

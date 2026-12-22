@@ -23,6 +23,7 @@ import { FlowViewExplorer } from './FlowViewExplorer';
 import { encodeFlowView } from './flowView';
 
 const path = 'views/Sales.flow.json';
+const deleteView = 'Delete view · Sales';
 let mounted: Awaited<ReturnType<typeof withTestQueryClient>> | undefined;
 afterEach(async () => {
   await mounted?.cleanup();
@@ -74,6 +75,7 @@ type Fixtures = Readonly<{
   read: ReturnType<typeof vi.fn>;
   list: ReturnType<typeof vi.fn>;
   save: ReturnType<typeof vi.fn>;
+  remove: ReturnType<typeof vi.fn>;
   overrides: NonNullable<AppServicesProviderProps['overrides']>;
   content: string;
 }>;
@@ -108,13 +110,15 @@ function files(canvasId: string): Fixtures {
     { kind: 'file', path: 'operations/no.sql', name: 'no.sql' },
   ]);
   const save = vi.fn().mockRejectedValue(new Error('offline'));
+  const remove = vi.fn().mockResolvedValue(undefined);
   const overrides = {
     ...createAppServicesTestOverrides(),
     sessionContext,
     workspaceFilesQuery: { getFileContent: read, listFiles: list },
     workspaceFileContentCommand: { saveFileContent: save },
+    flowViewRemovalCommand: { deleteFlowView: remove },
   };
-  return { read, list, save, overrides, content };
+  return { read, list, save, remove, overrides, content };
 }
 
 async function mount(canvasId: string, write = false): Promise<Fixtures & { project: ViewOwner }> {
@@ -143,6 +147,7 @@ async function click(name: string): Promise<void> {
 it('opens a read-only view without modifying the project or recreating a removed model', async () => {
   const { project, read, save } = await mount('a');
   expect(read).not.toHaveBeenCalled();
+  expect(screen.queryByRole('button', { name: deleteView })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Save view' })).toBeNull();
   await click('Sales');
   expect(project.graphCommands.onNodesChange).toHaveBeenCalledWith([
@@ -191,4 +196,61 @@ it('refuses obsolete documents and unconfirmed content without disturbing the cu
   expect(screen.getByRole('status').textContent).toContain('Could not');
   expect(project.onSelectCanvas).not.toHaveBeenCalled();
   expect(project.graphCommands.onViewportChange).not.toHaveBeenCalled();
+});
+
+it('reads the scoped copy before consent and removes exactly that revision on confirmation', async () => {
+  const { project, list, read, content, remove } = await mount('b', true);
+  await click(deleteView);
+  expect(read).toHaveBeenCalledWith(path);
+  expect(screen.getByRole('alertdialog').textContent).toContain('Git');
+  await click('Cancel');
+  expect(remove).not.toHaveBeenCalled();
+  await click(deleteView);
+  list.mockResolvedValue([]);
+  await click('Delete');
+  expect(remove).toHaveBeenCalledExactlyOnceWith({
+    path,
+    digest: sha256HexUtf8(content),
+    scope: expect.anything(),
+  });
+  await waitForReactQuery(() => screen.queryByRole('button', { name: 'Sales' }) === null);
+  expect(project.onSelectCanvas).not.toHaveBeenCalled();
+  expect(project.graphCommands.onViewportChange).not.toHaveBeenCalled();
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+});
+it('refuses to delete an unseen change to the open copy', async () => {
+  const { content, read, remove } = await mount('a', true);
+  await click('Sales');
+  const next = content + ' ';
+  read.mockResolvedValue({ path, content: next, contentSha256: sha256HexUtf8(next) });
+  await click(deleteView);
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+  expect(screen.getByRole('status').textContent).toContain('changed');
+  expect(remove).not.toHaveBeenCalled();
+});
+it('revokes consent when the writer loses access', async () => {
+  const { remove } = await mount('a', true);
+  await click(deleteView);
+  const old = screen.getByRole('button', { name: 'Delete' });
+  await act(async () =>
+    useAuthorizationStore
+      .getState()
+      .setUserPermissions(
+        { ...DEFAULT_USER_PERMISSIONS, canBrowseFiles: true, canSaveFiles: false },
+        'test'
+      )
+  );
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+  old.click();
+  expect(remove).not.toHaveBeenCalled();
+});
+it('leaves the view available and the dialog actionable on a failed receipt', async () => {
+  const { remove, list } = await mount('a', true);
+  remove.mockRejectedValue(new Error('network'));
+  await click(deleteView);
+  await click('Delete');
+  expect(screen.getByRole('alert').textContent).toContain('Could not');
+  expect(list).toHaveBeenCalledTimes(1);
+  await click('Cancel');
+  expect(screen.getByRole('button', { name: 'Sales' })).toBeTruthy();
 });

@@ -12,8 +12,15 @@ export const WORKSPACE_FILES_HTTP_ERROR_REASON = Object.freeze({
 
 export type WorkspaceFilesScope = WorkspaceHttpScope;
 
-export function readWorkspaceFilesScope(): WorkspaceFilesScope {
-  return readGrantedWorkspaceHttpScope();
+export function readWorkspaceFilesScope(expected?: WorkspaceFilesScope): WorkspaceFilesScope {
+  const actual = readGrantedWorkspaceHttpScope();
+  if (!expected) return actual;
+  for (const key of ['tenantId', 'projectId', 'environmentId'] as const) {
+    if (expected[key] !== actual[key]) {
+      throw new Error('Workspace file request belongs to a retired scope');
+    }
+  }
+  return actual;
 }
 
 export function buildWorkspaceFilesEndpoint(

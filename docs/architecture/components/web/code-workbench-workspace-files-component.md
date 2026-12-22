@@ -383,6 +383,33 @@ The Flow reader validates the versioned payload before applying it.
 Test duplicate names, concurrent changes, invalid paths, wrong projects,
 unreachable revisions and a failure after the working copy was saved.
 
+The `FlowView.v1` contract owns the flat canonical NFC path and scoped view
+document. Web layout projection and the conditional removal command validate
+the presentation payload, including unique positioned node identifiers and
+bounded zoom. Git uses the same path predicate and retains the original bytes.
+It does not interpret presentation settings.
+
+#### Remove a named Flow view
+
+`DeleteFlowView` is a Workspace Files command. Its object is the named view's
+working copy and the content revision inspected by the caller. The Explorer
+reads the exact project file, displays its name for confirmation and sends
+the observed digest through `IFlowViewRemovalCommandPort`. The protected
+`DeleteFlowViewUseCase` checks the canonical path, revision, full view document
+and stored tenant, project and environment against the authorized scope.
+Both `workspace:files:view` and `workspace:files:save` are required for that
+scope. Only `IWorkspaceFileRepository.deleteFileContent` can remove the file,
+using its existing content precondition under the workspace lock.
+
+The application preflight advertises DELETE to the browser alongside the other
+workspace mutations, using the existing origin policy. Authorization and the
+content SHA revision are checked on the actual request. A matching receipt
+invalidates the file tree and current working-copy selection. Closing or
+cancelling leaves the file and graph untouched. No removal changes a model,
+Flow, viewport, physical relation or Git commit. Negative tests cover invalid
+paths, malformed or foreign content, missing grants, stale revisions before
+confirmation or at the repository, and responses after an authority change.
+
 ## Public API
 
 ### Queries
@@ -423,11 +450,12 @@ a second semantic graph.
 
 ### HTTP Adapter
 
-| Route                       | Rail                     |
-| --------------------------- | ------------------------ |
-| GET /workspace/files        | ListWorkspaceFiles       |
-| GET /workspace/files/:path  | GetWorkspaceFileContent  |
-| POST /workspace/files/:path | SaveWorkspaceFileContent |
+| Route                         | Rail                     |
+| ----------------------------- | ------------------------ |
+| GET /workspace/files          | ListWorkspaceFiles       |
+| GET /workspace/files/:path    | GetWorkspaceFileContent  |
+| POST /workspace/files/:path   | SaveWorkspaceFileContent |
+| DELETE /workspace/files/:path | DeleteFlowView           |
 
 Every route requires tenant/project/environment scope and the protected runtime
 authorization boundary. Query reads do not grant write authority. Canonical
@@ -439,6 +467,7 @@ The existing capability-specific ports in `app/ports/workspace.ts` remain:
 
 - IWorkspaceFilesQueryPort: listFiles and getFileContent.
 - IWorkspaceFileContentCommandPort: saveFileContent with expectedRevision.
+- IFlowViewRemovalCommandPort deletes a named working copy at its observed digest.
 - IWorkspaceFileHistoryQueryPort: scoped file history.
 
 The API adapters build endpoints from the current session scope. A mock adapter

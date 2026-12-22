@@ -27,6 +27,7 @@ import type {
   IWarehouseSourceDataSampleQueryPort,
   IWorkspaceAdminReadPort,
   IWorkspaceDiffQueryPort,
+  IFlowViewRemovalCommandPort,
   IWorkspaceFileContentCommandPort,
   IWorkspaceFileHistoryQueryPort,
   IWorkspaceFileVersionCommandPort,
@@ -87,6 +88,7 @@ export interface AppServices {
   readonly sqlWorksheet: ISqlWorksheetPort;
   readonly entities: EntityModelPort;
   readonly localData: ILocalDataPort;
+  readonly flowViewRemovalCommand: IFlowViewRemovalCommandPort;
   readonly workspaceFileContentCommand: IWorkspaceFileContentCommandPort;
   readonly graphDbtWorkspaceArtifactPublicationCommand: IGraphDbtWorkspaceArtifactPublicationCommandPort;
   readonly graphDbtModelCompilationQuery: IGraphDbtModelCompilationQueryPort;
@@ -127,6 +129,7 @@ export interface AppServicesOverrides {
   readonly sqlWorksheet?: ISqlWorksheetPort;
   readonly entities?: EntityModelPort;
   readonly localData?: ILocalDataPort;
+  readonly flowViewRemovalCommand?: IFlowViewRemovalCommandPort;
   readonly workspaceFileContentCommand?: IWorkspaceFileContentCommandPort;
   readonly graphDbtWorkspaceArtifactPublicationCommand?: IGraphDbtWorkspaceArtifactPublicationCommandPort;
   readonly graphDbtModelCompilationQuery?: IGraphDbtModelCompilationQueryPort;
@@ -231,6 +234,8 @@ export function buildAppServices(overrides: AppServicesOverrides = {}): AppServi
       overrides.warehouseSourceDataSampleQuery ?? workspacePorts.warehouseSourceDataSampleQuery,
     entities: overrides.entities ?? createEntityModelPort(apiClient),
     ...buildCanvasSqlPorts(overrides, apiClient, frontendOperabilitySink),
+    flowViewRemovalCommand:
+      overrides.flowViewRemovalCommand ?? workspacePorts.flowViewRemovalCommand,
     workspaceFileContentCommand:
       overrides.workspaceFileContentCommand ?? workspacePorts.workspaceFileContentCommand,
     graphDbtWorkspaceArtifactPublicationCommand:

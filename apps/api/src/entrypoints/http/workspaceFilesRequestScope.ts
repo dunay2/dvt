@@ -2,7 +2,10 @@
 import { WORKSPACE_GRAPH_DRAFT_CAPABILITY_MODE } from '@dvt/contracts';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
-import { AUTHORIZATION_ACTION } from '../../application/ports/accessDecision.js';
+import {
+  AUTHORIZATION_ACTION,
+  type EnvironmentAccessScope,
+} from '../../application/ports/accessDecision.js';
 import type { AuthorizedExecutionContext, IAuthenticator } from '../../application/ports/auth.js';
 import {
   isNativeVersionPath,
@@ -12,7 +15,6 @@ import {
   WorkspaceFileNotFoundError,
   type WorkspaceStorageScope,
 } from '../../application/ports/workspaceFiles.js';
-import type { WorkspaceGraphDraftRequestedScope } from '../../application/ports/workspaceGraphDraft.js';
 import type { AuthorizeCommandScopeService } from '../../application/services/authorizeCommandScopeService.js';
 import type { AuthorizeWorkspaceGraphDraftCapabilityService } from '../../application/services/authorizeWorkspaceGraphDraftCapabilityService.js';
 import type { GetWorkspaceGraphDraftUseCase } from '../../application/services/getWorkspaceGraphDraftUseCase.js';
@@ -33,7 +35,7 @@ export type WorkspaceFilesAuthorizationDeps = {
 };
 export type WorkspaceFilesAccess = Readonly<{
   scope: WorkspaceStorageScope;
-  requestedScope: WorkspaceGraphDraftRequestedScope;
+  requestedScope: EnvironmentAccessScope;
   context: AuthorizedExecutionContext<WorkspaceFilesAction>;
 }>;
 export async function authorizeWorkspaceFilesRequest(
@@ -72,6 +74,28 @@ export async function authorizeWorkspaceFilesRequest(
       environmentId: parsed.value.environmentId.value,
     },
   };
+}
+
+export async function authorizeFlowViewRemoval(
+  request: FastifyRequest<{ Querystring: WorkspaceFilesQuery }>,
+  reply: FastifyReply,
+  deps: WorkspaceFilesAuthorizationDeps
+): Promise<WorkspaceFilesAccess | false> {
+  const write = await authorizeWorkspaceFilesRequest(request, reply, deps, {
+    action: AUTHORIZATION_ACTION.workspaceFilesSave,
+  });
+  if (!write) return false;
+  const read = await deps.authorizer.authorize(
+    write.context.principal,
+    {
+      ...write.requestedScope,
+      action: AUTHORIZATION_ACTION.workspaceFilesView,
+    },
+    request.id
+  );
+  if (read.ok) return write;
+  httpErrorTranslation.respond(reply, httpErrorTranslation.auth.unauthorized(read.reason));
+  return false;
 }
 
 export type GraphAccess = Readonly<{

@@ -22,6 +22,7 @@ import type {
   IWarehouseSourceDataSampleQueryPort,
   IWorkspaceAdminReadPort,
   IWorkspaceDiffQueryPort,
+  IFlowViewRemovalCommandPort,
   IWorkspaceFileContentCommandPort,
   IWorkspaceFileHistoryQueryPort,
   IWorkspaceFileVersionCommandPort,
@@ -84,6 +85,7 @@ export function AppServicesProvider({ children, overrides }: AppServicesProvider
       overrideInputs.sqlWorksheet,
       overrideInputs.entities,
       overrideInputs.localData,
+      overrideInputs.flowViewRemovalCommand,
       overrideInputs.workspaceFileContentCommand,
       overrideInputs.graphDbtWorkspaceArtifactPublicationCommand,
       overrideInputs.graphDbtModelCompilationQuery,
@@ -186,6 +188,10 @@ export function useOptionalCanvasModelSqlQueryPort(): ICanvasModelSqlQueryPort |
 
 export function useOptionalWarehouseSourceImportPort(): IWarehouseSourceImportPort | undefined {
   return useContext(AppServicesContext)?.warehouseSourceImport;
+}
+
+export function useFlowViewRemovalCommandPort(): IFlowViewRemovalCommandPort {
+  return useRequiredAppServicesContext().flowViewRemovalCommand;
 }
 
 export function useWorkspaceFileContentCommandPort(): IWorkspaceFileContentCommandPort {

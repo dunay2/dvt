@@ -9,7 +9,7 @@ import type {
   CanvasShellPanels,
 } from '../canvasShell.types';
 import type { useCanvasCardDensity } from '../CanvasCardDensity';
-import type { FlowView } from './flowView';
+import type { FlowView } from '@dvt/contracts';
 
 export type FlowRecall = Readonly<{
   principal: string;

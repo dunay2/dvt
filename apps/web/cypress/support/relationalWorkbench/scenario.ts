@@ -23,9 +23,10 @@ export function stubWorkbenchScenario(
     allowPreview?: boolean;
     allowSql?: boolean;
     allowFiles?: boolean;
+    saveFiles?: boolean;
   }> = {}
 ): WorkspaceGraphAuthoringDraft {
-  const { allowFiles, ...draftOptions } = options;
+  const { allowFiles, saveFiles, ...draftOptions } = options;
   stubShellBootstrapApis({
     scopes: [
       'workspace:graph-draft:view',
@@ -33,6 +34,7 @@ export function stubWorkbenchScenario(
       ...(options.allowPreview ? ['plan:preview'] : []),
       ...(options.allowSql ? ['workspace:sql:execute'] : []),
       ...(allowFiles ? ['workspace:files:view'] : []),
+      ...(saveFiles ? ['workspace:files:save'] : []),
     ],
   });
   stubE2eJsonApi('GET', '/workspace/context', {

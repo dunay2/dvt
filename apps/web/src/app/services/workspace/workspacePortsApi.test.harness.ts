@@ -6,10 +6,13 @@ import {
   createApiWarehouseSourceDataSampleQueryPort,
   createApiWorkspaceAdminReadPort,
   createApiWorkspaceDiffQueryPort,
-  createApiWorkspaceFileContentCommandPort,
-  createApiWorkspaceFilesQueryPort,
   createApiWorkspaceGraphSnapshotQueryPort,
 } from './workspacePorts.api';
+import {
+  createApiFlowViewRemovalCommandPort,
+  createApiWorkspaceFileContentCommandPort,
+  createApiWorkspaceFilesQueryPort,
+} from './workspaceFiles.api';
 import {
   createApiWorkspaceFileHistoryQueryPort,
   createApiWorkspaceFileVersionCommandPort,
@@ -40,6 +43,7 @@ export function createApiWorkspacePortHarness(
       apiClient,
       frontendOperabilitySink
     ),
+    flowViewRemovalCommand: createApiFlowViewRemovalCommandPort(apiClient),
     workspaceFileContentCommand: createApiWorkspaceFileContentCommandPort(apiClient),
   };
 }

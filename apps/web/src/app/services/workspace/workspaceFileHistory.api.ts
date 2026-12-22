@@ -48,14 +48,8 @@ export function createApiWorkspaceFileVersionCommandPort(
 }
 
 function requireFileHistoryScope(expected?: WorkspaceFileVersionScope): WorkspaceFileVersionScope {
-  const actual = readWorkspaceFilesScope();
-  if (!expected) return actual;
-  for (const key of ['tenantId', 'projectId', 'environmentId'] as const) {
-    if (expected[key] !== actual[key]) {
-      throw new Error('Workspace file version request belongs to a retired scope');
-    }
-  }
-  return expected.dbtProjectRoot === undefined
+  const actual = readWorkspaceFilesScope(expected);
+  return expected?.dbtProjectRoot === undefined
     ? actual
     : { ...actual, dbtProjectRoot: expected.dbtProjectRoot };
 }
