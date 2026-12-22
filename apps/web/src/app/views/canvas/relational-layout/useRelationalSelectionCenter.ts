@@ -6,6 +6,30 @@ import { relationalSelectionFrame } from './relationalSelectionFrame';
 export const SELECTED_RELATIONAL_NODE =
   '[data-slot="canvas-relational-tree-node"][aria-selected="true"]';
 
+/** Reveal the operation and its outgoing action together when both fit. */
+export function relationalAnchorBounds(viewport: HTMLDivElement, anchor: Element, frame: DOMRect) {
+  const box = anchor.getBoundingClientRect();
+  const id = anchor.matches('[data-relation-id]')
+    ? (anchor as HTMLElement).dataset.relationId
+    : null;
+  if (!id) return box;
+  const paths = viewport.querySelectorAll<SVGPathElement>('[data-insert-producer]');
+  const owner = Array.from(paths).find((path) => path.dataset.insertProducer === id);
+  const control = owner?.parentElement?.querySelector('[data-slot="canvas-insert-point"]');
+  if (!control) return box;
+  const action = control.getBoundingClientRect();
+  const right = Math.max(box.right, action.right + 4);
+  if (right - box.left > frame.width) return box;
+  return {
+    left: box.left,
+    right,
+    top: box.top,
+    bottom: box.bottom,
+    width: box.width,
+    height: box.height,
+  };
+}
+
 function frameSelected(viewport: HTMLDivElement, zoom: number) {
   const node = viewport.querySelector(SELECTED_RELATIONAL_NODE);
   if (!node) return null;

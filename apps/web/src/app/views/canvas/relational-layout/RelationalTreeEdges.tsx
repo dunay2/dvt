@@ -69,7 +69,7 @@ export function RelationalTreeEdges({
               }}
               slot="canvas-relational-pending-edge-action"
               port={edge.ordinal}
-              path={relationalEdgePath(edge)}
+              edge={edge}
               removeLabel={removeConnectionLabel}
               onSelect={() => onSelectStagedOperation?.(edge.parentLocator)}
               onDisconnect={() => onDisconnectStagedOperation(edge.parentLocator, edge.ordinal)}

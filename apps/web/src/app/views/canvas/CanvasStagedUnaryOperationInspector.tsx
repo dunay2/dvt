@@ -1,4 +1,6 @@
 /** Configure a staged unary operation without removing it from the graph. */
+import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
+import { resolveCanvasSemanticEditorCopy } from './canvasSemanticEditorCopy';
 import type { SubstraitDocument } from '@dvt/substrait-analysis';
 import { CanvasRelationalTreeOperatorForm } from './CanvasRelationalTreeOperatorForm';
 import type { CanvasStagedOperation } from './canvasStagedOperation';
@@ -39,6 +41,7 @@ export function CanvasStagedUnaryOperationInspector({
   const document = configured ?? producerDocument;
   const targetRelationId = configured == null ? (staged.inputs[0] ?? null) : staged.id;
   if (document == null || targetRelationId == null) return null;
+  const title = copy[resolveCanvasRelationalOperationPresentation(operation).labelKey];
   return (
     <>
       {configured != null ? (
@@ -52,58 +55,60 @@ export function CanvasStagedUnaryOperationInspector({
           onChange={(next) => onChange(encodeDvtSubstraitSemanticDocument(next))}
         />
       ) : (
-        <StagedUnaryForm
-          operation={operation}
-          staged={staged}
-          document={document}
-          targetRelationId={targetRelationId}
-          copy={copy}
-          onChange={onChange}
-          onClose={onClose}
-          onPendingChange={onPendingChange}
-        />
+        <aside data-slot="canvas-staged-operation-inspector" className={styles.inspector}>
+          <h2 className={styles.title}>{title}</h2>
+          <StagedUnaryForm
+            operation={operation}
+            targetRelationId={targetRelationId}
+            title={title}
+            onChange={(next) =>
+              onChange(encodeDvtSubstraitSemanticDocument(assignCanvasStagedRoot(next, staged.id)))
+            }
+            onClose={onClose}
+            onPendingChange={onPendingChange}
+          />
+        </aside>
       )}
     </>
   );
 }
 
-function StagedUnaryForm({
+export function StagedUnaryForm({
   operation,
-  staged,
-  document,
   targetRelationId,
-  copy,
+  title,
   onChange,
   onClose,
   onPendingChange,
 }: Readonly<{
   operation: ConfigurableStagedOperation;
-  staged: CanvasStagedOperation;
-  document: SubstraitDocument;
   targetRelationId: string;
-  copy: CanvasRelationalTreeWorkbenchCopy;
-  onChange: (semanticDocument: CanvasStagedOperation['semanticDocument']) => void | boolean;
+  title: string;
+  onChange: (next: SubstraitDocument) => void | boolean;
   onClose: () => void;
-  onPendingChange: (pending: boolean) => void;
+  onPendingChange?: (pending: boolean) => void;
 }>): JSX.Element | null {
   const selected = useSelectedRelationTool(targetRelationId, operation, 'insert');
-  if (selected == null) return null;
-  const title = copy[resolveCanvasRelationalOperationPresentation(operation).labelKey];
+  const language = useApplicationLanguageStore((s) => s.language);
+  const copy = resolveCanvasSemanticEditorCopy(language);
+  if (!selected?.tool.enabled)
+    return (
+      <p role="status" className="text-sm">
+        {selected?.tool.restriction
+          ? copy.operatorRestrictions[selected.tool.restriction]
+          : copy.connections.missingFields}
+      </p>
+    );
   return (
-    <aside data-slot="canvas-staged-operation-inspector" className={styles.inspector}>
-      <h2 className={styles.title}>{title}</h2>
-      <CanvasRelationalTreeOperatorForm
-        tool={selected.tool}
-        draft={document}
-        title={title}
-        targetRelationId={targetRelationId}
-        inline
-        onPendingChange={onPendingChange}
-        onClose={onClose}
-        onChange={(next) =>
-          onChange(encodeDvtSubstraitSemanticDocument(assignCanvasStagedRoot(next, staged.id)))
-        }
-      />
-    </aside>
+    <CanvasRelationalTreeOperatorForm
+      tool={selected.tool}
+      draft={selected.analysis.document!}
+      title={title}
+      targetRelationId={targetRelationId}
+      inline
+      onPendingChange={onPendingChange}
+      onClose={onClose}
+      onChange={onChange}
+    />
   );
 }

@@ -18,7 +18,7 @@ export function useOperatorForm({
 }: Readonly<{
   tool: CanvasRelationalOperatorTool;
   draft: DvtSubstraitProjectionDraft;
-  onChange: (draft: DvtSubstraitProjectionDraft) => void;
+  onChange: (draft: DvtSubstraitProjectionDraft) => void | boolean;
   onClose: () => void;
   targetRelationId?: string;
   onPendingChange?: (pending: boolean) => void;
@@ -36,11 +36,15 @@ export function useOperatorForm({
   const language = useApplicationLanguageStore((state) => state.language);
   const [values, setValues] = useState(() => initialValues(tool));
   const [error, setError] = useState(false);
-  const removal = useRelationRemoval((next) => {
+  function accept(next: DvtSubstraitProjectionDraft) {
+    if (onChange(next) === false) {
+      setError(true);
+      return;
+    }
     onPendingChange?.(false);
-    onChange(next);
     onClose();
-  }, !busy);
+  }
+  const removal = useRelationRemoval(accept, !busy);
   const incomplete = missingOperand(tool, values);
   const intent = tool.active ? 'edit' : 'insert';
   const canSubmit = !busy && !incomplete;
@@ -61,9 +65,7 @@ export function useOperatorForm({
         signal,
       });
       signal.throwIfAborted();
-      onPendingChange?.(false);
-      onChange(next);
-      onClose();
+      accept(next);
     } catch {
       if (!signal.aborted) setError(true);
     } finally {

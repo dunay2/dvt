@@ -1,0 +1,33 @@
+.point {
+  opacity: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+.edge:hover .point,
+.edge:focus-within .point {
+  opacity: 1;
+  pointer-events: auto;
+}
+.action {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  place-items: center;
+  cursor: pointer;
+  border: 1px solid var(--status-info);
+  border-radius: 50%;
+  color: var(--status-info);
+  background: var(--surface-panel);
+}
+.action:hover,
+.action:focus-visible {
+  outline: 2px solid var(--status-info);
+  outline-offset: 2px;
+  color: var(--text-strong);
+}
+@media (hover: none) and (pointer: coarse) {
+  .point {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}

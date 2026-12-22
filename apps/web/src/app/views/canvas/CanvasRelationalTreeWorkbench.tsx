@@ -6,6 +6,7 @@
  * @version 1.1.0
  */
 import { forwardRef, useEffect, useState } from 'react';
+import { stagedAnalysisBinding } from './canvasRelationalTreeAuthoringView';
 import { CanvasConnectionInsertion } from './CanvasConnectionInsertion';
 import { CanvasModelLayoutSession } from './CanvasModelLayoutSession';
 import { CanvasRelationAnalysisContext } from './CanvasRelationAnalysisContext';
@@ -103,6 +104,7 @@ const CanvasRelationalTreeWorkbenchSession = forwardRef<
         >
           <CanvasRelationalTreeSessionActions {...sessionActions} host={actionsHost} />
           <CanvasConnectionInsertion
+            analysisBinding={stagedAnalysisBinding({ model, transformNode, nodes: model.nodes })}
             model={model}
             copy={copy}
             enabled={allowEdit}
