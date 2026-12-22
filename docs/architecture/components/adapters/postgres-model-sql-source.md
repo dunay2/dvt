@@ -512,6 +512,34 @@ WHEN predicates and result arms → bind the typed arms and infer NULL
   unsupported or only NULL      → reject before saving
 ```
 
+[A grouped CASE](https://github.com/dunay2/dvt/issues/4480#issuecomment-7932920487)
+has two distinct evaluation points. Both use the same searched conditional
+and numeric branch alignment. A conditional inside SUM reads each input
+row. For addition, subtraction and multiplication with a bigint operand,
+promote the integer operand to bigint before computing the result. Keep
+the arithmetic checked at that width before widening for the aggregate.
+Two integer operands retain integer arithmetic.
+
+A conditional in the grouped SELECT reads the grouped output after HAVING.
+Resolve calls against the original input and share identical measures with
+SELECT and HAVING, including DISTINCT and FILTER. A calculated key such as
+the first seven characters of a date key must match a grouped expression.
+Bind references by ordinal in the grouped schema. Preserve the final column
+order, aliases, null branches and source field identities. Reject ungrouped
+fields, nested aggregates, unsupported result expressions and out-of-budget
+trees before saving. Display the failing expression's diagnostic.
+On reopening, the projected query can place the conditional in a SELECT
+over grouped rows. Treat these rows as the current input when the SELECT
+has no grouping or aggregate of its own. Preserve the checked expression
+inside an explicit numeric cast. Repeated casts to the same built-in bigint
+type have no effect. Reuse the same cast validation and depth budget for
+this path.
+
+```text
+SUM(CASE ... THEN amount + delta ...) → row expression → aggregate
+CASE ... ELSE SUM(amount) END         → aggregate → HAVING → projection
+```
+
 [PostgreSQL CASE resolution](https://www.postgresql.org/docs/16/typeconv-union-case.html)
 ignores untyped NULLs when choosing a concrete numeric type. A group with
 no qualifying non-null values yields NULL, including a measure with an

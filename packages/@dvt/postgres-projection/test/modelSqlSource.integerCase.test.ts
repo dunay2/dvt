@@ -47,6 +47,30 @@ function total(
   return { type: output.type, names: fields.map((f) => f.displayName!).sort() };
 }
 
+function arithmetic(name: string, left: PostgresAstNode, right: PostgresAstNode): PostgresAstNode {
+  return { A_Expr: { kind: 'AEXPR_OP', name: [pgString(name)], lexpr: left, rexpr: right } };
+}
+
+describe('Checked arithmetic in a SUM branch', () => {
+  it.each([
+    ['+', order, one],
+    ['-', one, order],
+    ['*', order, order],
+  ] as const)('binds %s at the widest integer width before SUM', (op, left, right) => {
+    const { type, names } = total(arithmetic(op, left, right), order);
+    expect(type.kind).toMatchObject({ case: 'decimal', value: { precision: 38, scale: 0 } });
+    expect(names).toEqual(['amount', 'order_id']);
+  });
+
+  it('retains the integer SUM overload for two integer operands', () => {
+    expect(total(arithmetic('+', one, one), zero).type.kind.case).toBe('i64');
+  });
+
+  it('diagnoses an unsupported arithmetic branch at the operator', () => {
+    expect(() => total(arithmetic('/', order, one), order)).toThrow('arithmetic operator');
+  });
+});
+
 function nullCast(name: string, schema = 'pg_catalog'): PostgresAstNode {
   return { TypeCast: { arg: sqlNull, typeName: { names: [pgString(schema), pgString(name)] } } };
 }

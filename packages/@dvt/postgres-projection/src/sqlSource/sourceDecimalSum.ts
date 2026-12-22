@@ -9,19 +9,23 @@ import type { PostgresAstNode } from '../postgresAst.js';
 import { resolvePostgresSum } from '../substraitSumFunction.js';
 
 import { sourceError, sqlList, sqlObject } from './context.js';
+import { bindExactCase, readExactCase } from './exactCase.js';
 import { assertOrdinarySqlCall, ensureSourceFunction } from './functionBindings.js';
-import type { PredicateContext } from './predicateOperands.js';
+import { operand, type PredicateContext } from './predicateOperands.js';
 import { bindArithmetic } from './sourceArithmetic.js';
-import { bindSumCase } from './sumCaseOperand.js';
+
+function readSumValue(context: PredicateContext, arg: PostgresAstNode, depth = 0): Expression {
+  if (arg['TypeCast'] != null) return operand(context, arg, depth, readSumValue);
+  if (arg['CaseExpr'] != null)
+    return bindExactCase(context, readExactCase(sqlObject(arg['CaseExpr'])));
+  return bindArithmetic(context, arg, depth);
+}
 
 function sumArgument(context: PredicateContext, call: PostgresAstNode): Expression {
   assertOrdinarySqlCall(call);
   const args = sqlList(call['args']);
   if (args.length !== 1) return sourceError('unsupported_sql', 'SUM requires one argument.', call);
-  const arg = sqlObject(args[0]);
-  return arg['CaseExpr'] == null
-    ? bindArithmetic(context, arg)
-    : bindSumCase(context, sqlObject(arg['CaseExpr']));
+  return readSumValue(context, sqlObject(args[0]));
 }
 
 function bindSourceSum(

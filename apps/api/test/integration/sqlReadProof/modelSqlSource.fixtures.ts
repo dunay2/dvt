@@ -148,6 +148,26 @@ export const modelSqlSourceCases = [
   ...modelSqlAnalyticsCases,
   ...lateralCases,
   {
+    sql: `SELECT substr(day_key, 1, 7) AS mes, customer_id,
+      CASE WHEN substr(day_key, 1, 7) = '2025-01' AND customer_id = 1 THEN 54300
+           ELSE SUM(net_cents) END AS total
+      FROM revenue
+      GROUP BY substr(day_key, 1, 7), customer_id
+      HAVING count(*) > 0 ORDER BY mes, customer_id`,
+    ordered: true,
+  },
+  {
+    sql: `SELECT customer_id,
+      SUM(CASE WHEN customer_id = 4 THEN net_cents + 16150 ELSE net_cents END) AS total,
+      SUM(CASE WHEN customer_id = 4 THEN 16150 + net_cents ELSE NULL END) AS adjusted
+      FROM revenue GROUP BY customer_id ORDER BY customer_id`,
+    ordered: true,
+  },
+  {
+    sql: `SELECT CASE WHEN count(*) > 0 THEN SUM(net_cents) ELSE 0 END AS total
+      FROM revenue HAVING COUNT(*) > 0`,
+  },
+  {
     sql: `SELECT c.country, GROUPING(c.country) AS es_total, SUM(o.order_id) AS neto_cent
       FROM orders AS o JOIN client AS c ON c.client_id = o.client_id
       GROUP BY GROUPING SETS ((c.country), ())

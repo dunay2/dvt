@@ -18,7 +18,13 @@ import {
   type SqlCompilationState,
   type SqlScope,
 } from './context.js';
-import { applyGroupedHaving, prepareGroupedHaving, type GroupMeasure } from './groupedHaving.js';
+import { readGroupedCases, projectGroupedCases } from './groupedCases.js';
+import {
+  applyGroupedHaving,
+  bindGroupReferences,
+  groupCalls,
+  type GroupMeasure,
+} from './groupedHaving.js';
 import { bindGroupedMeasure, readGroupedMeasure } from './groupedMeasure.js';
 import {
   assertGroupingTarget,
@@ -97,6 +103,45 @@ function groupedOrderCalls(
   });
 }
 
+type PreparedGrouping = Readonly<{
+  computed: Map<number, SqlTargetSelection>;
+  measures: GroupMeasure[];
+  groupingTargets: readonly number[];
+}>;
+
+function prepareGrouping(
+  context: PredicateContext,
+  grouping: GroupKeys,
+  outputs: readonly PostgresAstNode[],
+  orderCalls: ReturnType<typeof groupedOrderCalls>
+): PreparedGrouping {
+  const { keys } = grouping;
+  const groupingTargets: number[] = [];
+  const computed = new Map<number, SqlTargetSelection>();
+  const measures: GroupMeasure[] = [];
+  for (const [index, item] of outputs.entries()) {
+    const node = sqlObject(item['val']);
+    if (node['GroupingFunc'] != null) {
+      assertGroupingTarget(context, grouping, node);
+      groupingTargets.push(index);
+      continue;
+    }
+    if (node['CaseExpr'] != null) continue;
+    const call = readGroupedMeasure(node);
+    if (call == null) {
+      computed.set(index, selectedGroup(context, keys, node));
+      continue;
+    }
+    const value = bindGroupedMeasure(context, call);
+    const orderBy = orderCalls
+      .filter((sort) => equals(AggregateRel_MeasureSchema, sort.value, value))
+      .map((sort) => sort.node);
+    computed.set(index, { name: call.name, ordinal: keys.length + measures.length, orderBy });
+    measures.push({ name: readOutputAlias(item) ?? call.name, value });
+  }
+  return { computed, measures, groupingTargets };
+}
+
 export function bindGroupedTargets(
   state: SqlCompilationState,
   scope: SqlScope,
@@ -107,11 +152,15 @@ export function bindGroupedTargets(
     sqlObject(sqlObject(item)['ResTarget'])
   );
   const targets = outputs.map((item) => sqlObject(item['val']));
-  const calls = targets.map(readGroupedMeasure);
+  const { cases, inputs } = readGroupedCases(targets);
+  const having = select['havingClause'] == null ? undefined : sqlObject(select['havingClause']);
+  if (having) inputs.push(having);
+  const calls = groupCalls(state, inputs);
   if (
-    groupNodes.length === 0 &&
-    calls.every((call) => call == null) &&
-    select['havingClause'] == null
+    !groupNodes.length &&
+    !having &&
+    !targets.some(readGroupedMeasure) &&
+    !calls.some((ref) => ref.measure)
   )
     return null;
   if (sqlList(select['windowClause']).length > 0)
@@ -123,34 +172,16 @@ export function bindGroupedTargets(
   const context = { state, scope: sourceNameScope(state, scope) };
   const grouping = bindGroupKeys(context, groupNodes);
   const { keys } = grouping;
-  const groupingTargets: number[] = [];
-  const computed = new Map<number, SqlTargetSelection>();
-  const measures: GroupMeasure[] = [];
-  const orderCalls = groupedOrderCalls(context, select['sortClause']);
-  for (const [index, node] of targets.entries()) {
-    if (node['GroupingFunc'] != null) {
-      assertGroupingTarget(context, grouping, node);
-      groupingTargets.push(index);
-      continue;
-    }
-    const call = calls[index];
-    if (call == null) {
-      computed.set(index, selectedGroup(context, keys, node));
-      continue;
-    }
-    const value = bindGroupedMeasure(context, call);
-    const orderBy = orderCalls
-      .filter((sort) => equals(AggregateRel_MeasureSchema, sort.value, value))
-      .map((sort) => sort.node);
-    computed.set(index, { name: call.name, ordinal: keys.length + measures.length, orderBy });
-    measures.push({
-      name: readOutputAlias(outputs[index]!) ?? call.name,
-      value,
-    });
-  }
-  const having = prepareGroupedHaving(context, keys.length, measures, select['havingClause']);
+  const { computed, measures, groupingTargets } = prepareGrouping(
+    context,
+    grouping,
+    outputs,
+    groupedOrderCalls(context, select['sortClause'])
+  );
+  const ordinals = bindGroupReferences(context, keys, measures, calls);
   for (const index of groupingTargets)
     computed.set(index, { name: 'grouping', ordinal: keys.length + measures.length });
   const grouped = groupScope(state, scope, grouping, measures);
-  return { scope: applyGroupedHaving(state, grouped, having), computed };
+  const filtered = applyGroupedHaving(state, grouped, having, ordinals);
+  return projectGroupedCases(state, filtered, { cases, computed }, ordinals);
 }
