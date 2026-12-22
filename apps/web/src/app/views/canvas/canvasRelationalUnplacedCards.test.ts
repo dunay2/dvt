@@ -10,6 +10,10 @@ describe('placing the next relational card', () => {
     const p = { x: -150, y: 210 };
     expect(placeNewRelationalCard(p, size, [join])).toEqual(p);
   });
+  it('keeps the deliberate background point when only the automatic margins overlap', () => {
+    const point = { x: 196, y: 116.5 };
+    expect(placeNewRelationalCard(point, size, [join])).toEqual(point);
+  });
   it('keeps the existing JOIN accessible after replacing a detached input', () => {
     expect(placeNewRelationalCard({ x: 220, y: 229 }, size, [source, join])).toEqual({
       x: 220,

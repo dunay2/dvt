@@ -300,7 +300,9 @@ edge preserves the positions of all surviving identities, including the
 output. Reconnecting uses those positions until an explicit rearrangement.
 When adding an input or operation, place only the new card at the closest
 free edge of an occupied rectangle if the requested point is already taken.
-Retain existing measurements and anchors. Dragging an existing card remains
+Keep exact pointer coordinates for non-overlapping cards, including drops
+inside the automatic layout margin. Retain existing measurements and anchors.
+Dragging an existing card remains
 a deliberate manual positioning gesture. Keyboard deletion targets the
 focused edge even while its insertion button is visible.
 When an inspector narrows the viewport, reveal the selected card, its

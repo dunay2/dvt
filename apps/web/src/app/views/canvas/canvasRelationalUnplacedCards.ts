@@ -14,7 +14,8 @@ export function placeNewRelationalCard(
     const bounds = { ...candidate, ...size };
     return !occupied.some((card) => intersects(card, bounds));
   };
-  if (available(point)) return point;
+  const requested = { ...point, ...size };
+  if (!occupied.some((card) => intersects(card, requested, 0))) return point;
   const distance = (other: Point) => Math.abs(point.x - other.x) + Math.abs(point.y - other.y);
   // One of the four outermost edges is always free. Prefer the shortest move.
   return occupied
@@ -47,12 +48,12 @@ export function placeCanvasCardInViewport(
   );
 }
 
-function intersects(first: Rectangle, second: Rectangle): boolean {
+function intersects(first: Rectangle, second: Rectangle, gap = GAP): boolean {
   return (
-    first.x < second.x + second.width + GAP &&
-    second.x < first.x + first.width + GAP &&
-    first.y < second.y + second.height + GAP &&
-    second.y < first.y + first.height + GAP
+    first.x < second.x + second.width + gap &&
+    second.x < first.x + first.width + gap &&
+    first.y < second.y + second.height + gap &&
+    second.y < first.y + first.height + gap
   );
 }
 
