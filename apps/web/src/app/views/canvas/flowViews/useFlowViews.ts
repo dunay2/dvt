@@ -9,13 +9,15 @@ import {
 import { queryKeys } from '../../../queries/queryKeys';
 import {
   useWorkspaceFilesQueryPort,
+  useFlowViewRemovalCommandPort,
   useWorkspaceFileContentCommandPort,
   useWorkspaceFileVersionCommandPort,
 } from '../../../services/AppServicesContext';
 import { useScopedFileOperation } from '../../code/useScopedFileOperation';
 import type { FlowRecall, Target, FlowViewDensityContext } from './FlowViewProject';
 import { captureView, applyView } from './flowViewLayout';
-import { assertViewScope, encodeFlowView, readFlowView } from './flowView';
+import { assertViewScope, readFlowView } from '@dvt/contracts';
+import { encodeFlowView } from './flowView';
 import { readProjectView, publishFlowView, type ViewPublication } from './flowViewFiles';
 
 export type ViewSession = Readonly<{
@@ -24,12 +26,17 @@ export type ViewSession = Readonly<{
   density: NonNullable<ContextType<typeof FlowViewDensityContext>>;
 }>;
 type Selection = Pick<FlowRecall, 'path' | 'digest' | 'revision'>;
-type Dialog = { kind: 'save' } | { kind: 'history'; path: string };
-type Feedback = 'saved' | 'committed' | 'partial' | 'missing' | 'loaded' | 'version';
+type Dialog =
+  | { kind: 'save' }
+  | { kind: 'history'; path: string }
+  | { kind: 'remove'; path: string; digest: string };
+type Feedback =
+  'saved' | 'committed' | 'partial' | 'missing' | 'loaded' | 'version' | 'removed' | 'changed';
 
 function useViewFiles() {
   const reader = useWorkspaceFilesQueryPort();
   const writer = useWorkspaceFileContentCommandPort();
+  const removal = useFlowViewRemovalCommandPort();
   const git = useWorkspaceFileVersionCommandPort();
   const { scope, layoutKey } = useWorkspaceQueryContext();
   const cache = useQueryClient();
@@ -43,7 +50,7 @@ function useViewFiles() {
     ])
       void cache.invalidateQueries({ queryKey });
   }
-  return { reader, writer, git, scope, refresh, tree };
+  return { reader, writer, removal, git, scope, refresh, tree };
 }
 
 export function useFlowViews({ target, density, principal }: ViewSession) {
@@ -107,12 +114,47 @@ export function useFlowViews({ target, density, principal }: ViewSession) {
       setDialog(undefined);
     });
   }
-  function display(next?: Dialog): void {
+  function prepareRemoval(path: string): Promise<void> {
+    return perform(async () => {
+      const { digest } = await readProjectView(files.reader, path, scope);
+      if (!current()) return;
+      const opened = selected?.path === path ? selected.digest : undefined;
+      if (opened && opened !== digest) {
+        setMessage('changed');
+        return;
+      }
+      setDialog({ kind: 'remove', path, digest });
+    });
+  }
+  async function remove(): Promise<void> {
+    if (dialog?.kind !== 'remove') return;
+    const { path, digest } = dialog;
+    await perform(async () => {
+      await files.removal.deleteFlowView({ scope, path, digest });
+      if (!current()) return;
+      files.refresh(path);
+      setSelected((value) => (value?.path === path ? undefined : value));
+      setDialog(undefined);
+      setMessage('removed');
+    });
+  }
+  function display(next?: Exclude<Dialog, { kind: 'remove' }>): void {
     if (busy) return;
     setMessage(undefined);
     setDialog(next);
   }
-  return { tree: files.tree, selected, dialog, display, busy, message, open, save };
+  return {
+    tree: files.tree,
+    selected,
+    dialog,
+    display,
+    busy,
+    message,
+    open,
+    save,
+    prepareRemoval,
+    remove,
+  };
 }
 function commitStatus(commit?: string | null): Feedback {
   return commit ? 'committed' : 'partial';

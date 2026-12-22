@@ -8,7 +8,7 @@ import {
   WorkspaceGraphAuthoringEdgeSchema,
   type WorkspaceGraphAuthoringDraft as Draft,
 } from '@dvt/contracts';
-import { flowViewName } from '../flowViews/flowView';
+import { flowViewName } from '@dvt/contracts';
 
 const scopeSchema = z
   .object({ tenantId: z.string(), projectId: z.string(), environmentId: z.string() })

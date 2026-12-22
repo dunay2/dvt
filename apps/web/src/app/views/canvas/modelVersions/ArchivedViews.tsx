@@ -10,7 +10,7 @@ import {
   useWorkspaceFileVersionCommandPort,
 } from '../../../services/AppServicesContext';
 import { useScopedFileOperation } from '../../code/useScopedFileOperation';
-import { flowViewName, flowViewPath } from '../flowViews/flowView';
+import { flowViewName, flowViewPath } from '@dvt/contracts';
 import { publishFlowView } from '../flowViews/flowViewFiles';
 import type { VersionCopy } from './modelVersionCopy';
 import styles from './ModelVersions.module.css';

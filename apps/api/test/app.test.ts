@@ -66,45 +66,26 @@ describe('buildApp composition root smoke', () => {
     });
   });
 
-  it('allows browser preflight for workspace graph draft writes', async () => {
+  it.each([
+    ['PUT', '/workspace/graph/draft', 'http://localhost:4174'],
+    ['PATCH', '/workspace/warehouse/connections/local-postgres-proof', 'http://localhost:5173'],
+    ['DELETE', '/workspace/files/views%2FOrders.flow.json', 'http://localhost:5173'],
+  ])('allows browser preflight for %s on %s', async (method, url, origin) => {
     await withAppEnv(BASE_APP_ENV, async ({ app }) => {
+      const headers = ['authorization', 'content-type', 'x-tenant-id', 'x-project-id'];
       const res = await app.inject({
         method: 'OPTIONS',
-        url: '/workspace/graph/draft',
+        url,
         headers: {
-          origin: 'http://localhost:4174',
-          'access-control-request-method': 'PUT',
-          'access-control-request-headers': 'authorization,content-type,x-tenant-id,x-project-id',
+          origin,
+          'access-control-request-method': method,
+          'access-control-request-headers': headers.join(','),
         },
       });
-
       expect(res.statusCode).toBe(204);
-      expect(res.headers['access-control-allow-methods']).toContain('PUT');
-      expect(res.headers['access-control-allow-headers']).toContain('authorization');
-      expect(res.headers['access-control-allow-headers']).toContain('content-type');
-      expect(res.headers['access-control-allow-headers']).toContain('x-tenant-id');
-      expect(res.headers['access-control-allow-headers']).toContain('x-project-id');
-    });
-  });
-
-  it('allows browser preflight for governed warehouse connection renames', async () => {
-    await withAppEnv(BASE_APP_ENV, async ({ app }) => {
-      const res = await app.inject({
-        method: 'OPTIONS',
-        url: '/workspace/warehouse/connections/local-postgres-proof',
-        headers: {
-          origin: 'http://localhost:5173',
-          'access-control-request-method': 'PATCH',
-          'access-control-request-headers': 'authorization,content-type,x-tenant-id,x-project-id',
-        },
-      });
-
-      expect(res.statusCode).toBe(204);
-      expect(res.headers['access-control-allow-methods']).toContain('PATCH');
-      expect(res.headers['access-control-allow-headers']).toContain('authorization');
-      expect(res.headers['access-control-allow-headers']).toContain('content-type');
-      expect(res.headers['access-control-allow-headers']).toContain('x-tenant-id');
-      expect(res.headers['access-control-allow-headers']).toContain('x-project-id');
+      expect(res.headers['access-control-allow-methods']).toContain(method);
+      for (const header of headers)
+        expect(res.headers['access-control-allow-headers']).toContain(header);
     });
   });
 

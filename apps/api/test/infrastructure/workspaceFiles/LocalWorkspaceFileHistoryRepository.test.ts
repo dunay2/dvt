@@ -107,6 +107,9 @@ it.each([
   'views/sales/north.flow.json',
   'other/sales.flow.json',
   'views/.flow.json',
+  'views/CON.flow.json',
+  'views/Cafe\u0301.flow.json',
+  'views/Sales .flow.json',
   'views/../sales.flow.json',
 ])('rejects non-view version paths %s', async (path) => {
   await expect(async () =>

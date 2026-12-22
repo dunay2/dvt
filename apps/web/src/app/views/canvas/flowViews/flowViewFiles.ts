@@ -6,7 +6,7 @@ import type {
   IWorkspaceFileVersionCommandPort,
   WorkspaceFileVersionScope,
 } from '../../../ports/workspace';
-import { flowViewName, readFlowView } from './flowView';
+import { flowViewName, readFlowView } from '@dvt/contracts';
 
 type PublishPorts = IWorkspaceFileContentCommandPort & IWorkspaceFileVersionCommandPort;
 export type ViewPublication = Readonly<{

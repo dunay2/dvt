@@ -11,6 +11,7 @@ import {
 } from '../../support/firstModelSourceImport';
 import { registerProjectDefinitionRemoval } from '../../support/projectDefinitionRemoval';
 import { registerProjectFlowRemoval } from '../../support/projectFlowRemoval';
+import { registerProjectViewRemoval } from '../../support/projectViewRemoval';
 import {
   connectWorkbenchProducer,
   stageWorkbenchUnary,
@@ -44,6 +45,7 @@ function selectModelFromCanvas(id: string): void {
 describe('model-session', () => {
   registerProjectFlowRemoval();
   registerProjectDefinitionRemoval();
+  registerProjectViewRemoval();
   registerCanvasDocumentFrames();
   registerEmptyModelDeletionJourney();
   afterEach(() => {

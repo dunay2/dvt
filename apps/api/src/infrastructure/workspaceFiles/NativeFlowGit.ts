@@ -1,7 +1,7 @@
 /** Publish a scoped native tree with one Git compare-and-swap. */
 import { createHash } from 'node:crypto';
 
-import { isWorkspaceNativeModel } from '@dvt/contracts';
+import { flowViewName, isWorkspaceNativeModel } from '@dvt/contracts';
 
 import type {
   CommitWorkspaceFileVersionInput,
@@ -21,7 +21,6 @@ import { buildWorkspaceScopeStorageKey } from './workspaceScopeStoragePath.js';
 type Entries = Map<string, string>;
 
 const sha = (value: string): string => createHash('sha256').update(value, 'utf8').digest('hex');
-export const viewPath = /^views\/[\p{L}\p{N}][\p{L}\p{M}\p{N} _-]{0,79}\.flow\.json$/u;
 
 async function readViews(
   files: LocalWorkspaceFileRepository,
@@ -32,7 +31,8 @@ async function readViews(
   do {
     const page = await files.listDirectoryPage(scope, { directory: 'views', cursor });
     for (const path of page.entries) {
-      if (viewPath.test(path)) views[path] = (await files.getFileContent(scope, path)).content;
+      if (flowViewName(path) !== null)
+        views[path] = (await files.getFileContent(scope, path)).content;
     }
     cursor = page.nextCursor;
   } while (cursor);

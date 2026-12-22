@@ -90,7 +90,6 @@ export function ProjectDeletionAction({
   blocked,
   ...intent
 }: Props): JSX.Element {
-  const copy = useProjectDeletionCopy();
   const { open, pending, toggle, error, submit } = useDeletionDialog({ ...intent, blocked });
   return (
     <AlertDialog open={open} onOpenChange={toggle}>
@@ -103,29 +102,56 @@ export function ProjectDeletionAction({
       >
         <Trash2 aria-hidden="true" />
       </AlertDialogTrigger>
-      <AlertDialogContent className="max-w-md break-words">
-        <AlertDialogTitle>{title}</AlertDialogTitle>
-        <AlertDialogDescription>{description}</AlertDialogDescription>
-        {error && (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        )}
-        <AlertDialogFooter>
-          <AlertDialogCancel data-slot="cancel-deletion" disabled={pending}>
-            {copy.cancel}
-          </AlertDialogCancel>
-          <Button
-            data-slot="confirm-deletion"
-            type="button"
-            variant="destructive"
-            disabled={pending}
-            onClick={() => void submit()}
-          >
-            {pending ? copy.removing : copy.confirm}
-          </Button>
-        </AlertDialogFooter>
-      </AlertDialogContent>
+      <ProjectDeletionPrompt
+        title={title}
+        description={description}
+        pending={pending}
+        error={error}
+        submit={submit}
+      />
     </AlertDialog>
+  );
+}
+
+type Prompt = Pick<Props, 'title' | 'description'> &
+  Readonly<{
+    pending: boolean;
+    error: string | null;
+    submit: () => Promise<void>;
+    blocked?: boolean;
+  }>;
+export function ProjectDeletionPrompt({
+  title,
+  description,
+  pending,
+  error,
+  submit,
+  blocked,
+}: Prompt): JSX.Element {
+  const copy = useProjectDeletionCopy();
+  return (
+    <AlertDialogContent className="max-w-md break-words">
+      <AlertDialogTitle>{title}</AlertDialogTitle>
+      <AlertDialogDescription>{description}</AlertDialogDescription>
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+      <AlertDialogFooter>
+        <AlertDialogCancel data-slot="cancel-deletion" disabled={pending}>
+          {copy.cancel}
+        </AlertDialogCancel>
+        <Button
+          data-slot="confirm-deletion"
+          type="button"
+          variant="destructive"
+          disabled={pending || blocked}
+          onClick={() => void submit()}
+        >
+          {pending ? copy.removing : copy.confirm}
+        </Button>
+      </AlertDialogFooter>
+    </AlertDialogContent>
   );
 }

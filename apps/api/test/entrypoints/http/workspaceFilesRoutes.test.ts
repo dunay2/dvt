@@ -1,118 +1,16 @@
-import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
-import Fastify from 'fastify';
-import type { FastifyInstance } from 'fastify';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-import { GetWorkspaceFileContentUseCase } from '../../../src/application/services/getWorkspaceFileContentUseCase.js';
-import { ListWorkspaceFilesUseCase } from '../../../src/application/services/listWorkspaceFilesUseCase.js';
-import { SaveWorkspaceFileContentUseCase } from '../../../src/application/services/saveWorkspaceFileContentUseCase.js';
-import { registerWorkspaceFilesRoutes } from '../../../src/entrypoints/http/workspaceFilesRoutes.js';
-import { LocalWorkspaceFileRepository } from '../../../src/infrastructure/workspaceFiles/LocalWorkspaceFileRepository.js';
-import { resolveWorkspaceScopeStorageRoot } from '../../../src/infrastructure/workspaceFiles/workspaceScopeStoragePath.js';
-
-const SCOPE_QUERY = 'tenantId=tenant-a&projectId=project-a&environmentId=env-a';
-const ROUTE_SCOPE = {
-  tenantId: 'tenant-a',
-  projectId: 'project-a',
-  environmentId: 'env-a',
-} as const;
-
-function principal(): Record<string, unknown> {
-  return {
-    principalId: 'user-1',
-    subjectId: 'user-1',
-    issuer: 'issuer',
-    audience: 'audience',
-    principalType: 'user',
-    expiresAt: new Date('2030-01-01T00:00:00Z'),
-    rawScopes: [],
-    assertedTenantIds: ['tenant-a'],
-    assertedProjectIds: ['project-a'],
-  };
-}
+import {
+  ROUTE_SCOPE,
+  SCOPE_QUERY,
+  useWorkspaceFilesFixture,
+} from './workspaceFilesRoutes.fixture.js';
 
 describe('workspaceFilesRoutes', () => {
-  let root: string;
-  let scopeRoot: string;
-
-  beforeEach(async () => {
-    root = await mkdtemp(path.join(tmpdir(), 'dvt-workspace-files-'));
-    scopeRoot = resolveWorkspaceScopeStorageRoot(root, ROUTE_SCOPE);
-    await mkdir(path.join(scopeRoot, 'models', 'staging'), { recursive: true });
-    await writeFile(path.join(scopeRoot, 'README.md'), '# Workspace', 'utf8');
-    await writeFile(
-      path.join(scopeRoot, 'models', 'staging', 'stg_orders.sql'),
-      'select * from orders',
-      'utf8'
-    );
-  });
-
-  afterEach(async () => {
-    await rm(root, { recursive: true, force: true });
-  });
-
-  function buildApp(
-    options: {
-      readonly authenticated?: boolean;
-      readonly authorized?: boolean;
-      readonly maxFileBytes?: number;
-    } = {}
-  ): {
-    readonly app: FastifyInstance;
-    readonly authorize: ReturnType<typeof vi.fn>;
-    readonly resolveFileContext: ReturnType<typeof vi.fn>;
-  } {
-    const app = Fastify({ logger: false });
-    const repository = new LocalWorkspaceFileRepository({
-      root,
-      ...(options.maxFileBytes === undefined ? {} : { maxFileBytes: options.maxFileBytes }),
-    });
-    const authorize = vi.fn().mockResolvedValue(
-      options.authorized === false
-        ? { ok: false, reason: 'ACTION_NOT_GRANTED' }
-        : {
-            ok: true,
-            context: {
-              principal: principal(),
-              scope: { resource: 'environment', tenantId: { value: 'tenant-a' } },
-              action: { kind: 'query', name: 'workspace:files:view' },
-              requestId: 'req-1',
-              authorizedAt: new Date('2026-05-04T00:00:00Z'),
-            },
-          }
-    );
-    const resolveFileContext = vi.fn().mockResolvedValue({
-      kind: 'resolved',
-      binding: {
-        schemaVersion: 'canvas-authoring-authority-binding.v1',
-        canvasId: 'orders-canvas',
-        authority: { kind: 'dbt-project-files', projectRoot: '.' },
-      },
-    });
-
-    registerWorkspaceFilesRoutes(app, {
-      authenticator: {
-        authenticateBearerToken: vi.fn().mockResolvedValue(
-          options.authenticated === false
-            ? { ok: false, code: 'missing_token' }
-            : {
-                ok: true,
-                principal: principal(),
-              }
-        ),
-      } as never,
-      authorizer: { authorize } as never,
-      getUseCase: new GetWorkspaceFileContentUseCase(repository, { resolveFileContext }),
-      listUseCase: new ListWorkspaceFilesUseCase(repository),
-      saveUseCase: new SaveWorkspaceFileContentUseCase(repository),
-      rateLimit: { max: 100, timeWindow: 60_000 },
-    });
-
-    return { app, authorize, resolveFileContext };
-  }
+  const { buildApp, getScopeRoot } = useWorkspaceFilesFixture();
 
   it('lists direct files only for an admitted directory and authorized workspace', async () => {
     const { app } = buildApp();
@@ -303,13 +201,10 @@ describe('workspaceFilesRoutes', () => {
       payload: { content: 'select * from raw.orders' },
     });
 
-    expect(response.statusCode).toBe(400);
-    expect(response.json()).toEqual({
-      error: {
-        type: 'bad_request',
-        reason: 'invalid_workspace_file_revision',
-        target: 'expectedRevision',
-      },
+    expectFileFailure(response, 400, {
+      type: 'bad_request',
+      reason: 'invalid_workspace_file_revision',
+      target: 'expectedRevision',
     });
   });
 
@@ -322,13 +217,10 @@ describe('workspaceFilesRoutes', () => {
       payload: { content: null },
     });
 
-    expect(response.statusCode).toBe(400);
-    expect(response.json()).toEqual({
-      error: {
-        type: 'bad_request',
-        reason: 'invalid_workspace_path',
-        target: 'content',
-      },
+    expectFileFailure(response, 400, {
+      type: 'bad_request',
+      reason: 'invalid_workspace_path',
+      target: 'content',
     });
   });
 
@@ -340,13 +232,7 @@ describe('workspaceFilesRoutes', () => {
       url: `/workspace/files/models%2Fmissing.sql?${SCOPE_QUERY}`,
     });
 
-    expect(response.statusCode).toBe(404);
-    expect(response.json()).toEqual({
-      error: {
-        type: 'not_found',
-        reason: 'workspace_file_not_found',
-      },
-    });
+    expectFileFailure(response, 404, { type: 'not_found', reason: 'workspace_file_not_found' });
   });
 
   it('rejects path traversal before reading from the repository', async () => {
@@ -357,32 +243,26 @@ describe('workspaceFilesRoutes', () => {
       url: `/workspace/files/..%2Fpackage.json?${SCOPE_QUERY}`,
     });
 
-    expect(response.statusCode).toBe(400);
-    expect(response.json()).toEqual({
-      error: {
-        type: 'bad_request',
-        reason: 'invalid_workspace_path',
-        target: 'path',
-      },
+    expectFileFailure(response, 400, {
+      type: 'bad_request',
+      reason: 'invalid_workspace_path',
+      target: 'path',
     });
   });
 
   it('rejects unsupported workspace file types before reading content', async () => {
     const { app } = buildApp();
-    await writeFile(path.join(scopeRoot, 'image.png'), 'not a text source file', 'utf8');
+    await writeFile(path.join(getScopeRoot(), 'image.png'), 'not a text source file', 'utf8');
 
     const response = await app.inject({
       method: 'GET',
       url: `/workspace/files/image.png?${SCOPE_QUERY}`,
     });
 
-    expect(response.statusCode).toBe(400);
-    expect(response.json()).toEqual({
-      error: {
-        type: 'bad_request',
-        reason: 'invalid_workspace_path',
-        target: 'path',
-      },
+    expectFileFailure(response, 400, {
+      type: 'bad_request',
+      reason: 'invalid_workspace_path',
+      target: 'path',
     });
   });
 
@@ -394,13 +274,10 @@ describe('workspaceFilesRoutes', () => {
       url: `/workspace/files/models%2Fstaging%2Fstg_orders.sql?${SCOPE_QUERY}`,
     });
 
-    expect(response.statusCode).toBe(400);
-    expect(response.json()).toEqual({
-      error: {
-        type: 'bad_request',
-        reason: 'invalid_workspace_path',
-        target: 'path',
-      },
+    expectFileFailure(response, 400, {
+      type: 'bad_request',
+      reason: 'invalid_workspace_path',
+      target: 'path',
     });
   });
 
@@ -412,13 +289,7 @@ describe('workspaceFilesRoutes', () => {
       url: `/workspace/files?${SCOPE_QUERY}`,
     });
 
-    expect(response.statusCode).toBe(403);
-    expect(response.json()).toEqual({
-      error: {
-        type: 'forbidden',
-        reason: 'action_not_granted',
-      },
-    });
+    expectFileFailure(response, 403, { type: 'forbidden', reason: 'action_not_granted' });
   });
 
   it('fails closed when the bearer token is missing', async () => {
@@ -429,13 +300,7 @@ describe('workspaceFilesRoutes', () => {
       url: `/workspace/files?${SCOPE_QUERY}`,
     });
 
-    expect(response.statusCode).toBe(401);
-    expect(response.json()).toEqual({
-      error: {
-        type: 'unauthorized',
-        reason: 'missing_token',
-      },
-    });
+    expectFileFailure(response, 401, { type: 'unauthorized', reason: 'missing_token' });
   });
 
   it.each([
@@ -469,3 +334,11 @@ describe('workspaceFilesRoutes', () => {
     expect(authorize).not.toHaveBeenCalled();
   });
 });
+function expectFileFailure(
+  response: Readonly<{ statusCode: number; json(): unknown }>,
+  status: number,
+  error: Readonly<{ type: string; reason: string; target?: string }>
+): void {
+  expect(response.statusCode).toBe(status);
+  expect(response.json()).toStrictEqual({ error });
+}

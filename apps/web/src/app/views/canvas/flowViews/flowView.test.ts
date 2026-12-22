@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { flowViewPath, readFlowView, encodeFlowView, restorePositions } from './flowView';
+import { flowViewPath, readFlowView } from '@dvt/contracts';
+import { encodeFlowView, restorePositions } from './flowView';
 import { publishFlowView } from './flowViewFiles';
 import { sha256HexUtf8 } from '@dvt/crypto';
 

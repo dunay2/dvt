@@ -1,6 +1,8 @@
 /** Owned concern: persist and project version history for one scoped workspace file. */
 import path from 'node:path';
 
+import { flowViewName } from '@dvt/contracts';
+
 import type { DbtProjectGitStatus } from '../../application/ports/dbtProjectGit.js';
 import { isNativeVersionPath } from '../../application/ports/workspaceFileHistory.js';
 import type {
@@ -21,7 +23,7 @@ import { DbtProjectGit } from './DbtProjectGit.js';
 import { sharedLocalWorkspaceFileMutationCoordinator } from './LocalWorkspaceFileMutationCoordinator.js';
 import { LocalWorkspaceFileRepository } from './LocalWorkspaceFileRepository.js';
 import type { LocalWorkspaceFileVersionGit } from './LocalWorkspaceFileVersionGit.js';
-import { commitNativeFlow, viewPath } from './NativeFlowGit.js';
+import { commitNativeFlow } from './NativeFlowGit.js';
 import { readWorkspaceVersionLog } from './readWorkspaceVersionLog.js';
 import { workspaceFileVersionAddress } from './workspaceFileVersionAddress.js';
 import { resolveWorkspaceScopeMutationLockKey } from './workspaceScopeStoragePath.js';
@@ -30,7 +32,7 @@ const COMMIT_ID = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/;
 
 function isVersionedWorkspaceFile({ workspacePath: file }: FileVersionAddress): boolean {
   if (file.startsWith('operations/')) return path.posix.extname(file).toLowerCase() === '.sql';
-  return viewPath.test(file) || isNativeVersionPath(file);
+  return flowViewName(file) !== null || isNativeVersionPath(file);
 }
 
 export class LocalWorkspaceFileHistoryRepository

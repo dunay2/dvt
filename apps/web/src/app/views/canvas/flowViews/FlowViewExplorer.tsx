@@ -1,6 +1,6 @@
 /** Project views belong to the Flow explorer, directly below Models. */
 import { useContext, useState } from 'react';
-import { History, PanelsTopLeft, Save } from 'lucide-react';
+import { History, PanelsTopLeft, Save, Trash2 } from 'lucide-react';
 import { useAuthorizationStore } from '../../../stores/authorizationStore';
 import { useApplicationLanguageStore } from '../../../stores/applicationLanguageStore';
 import { useWorkspaceQueryContext } from '../../../queries/workspaceQueries';
@@ -8,7 +8,7 @@ import { flattenCodeWorkspaceFiles } from '../../code/codeViewFileSelection';
 import { normalizeCatalogueQuery } from '../explorer/canvasExplorerSearch';
 import { CanvasExplorerSection } from '../explorer/CanvasExplorerCatalog.templates';
 import { FlowViewProjectContext, FlowViewDensityContext } from './FlowViewProject';
-import { flowViewName } from './flowView';
+import { flowViewName } from '@dvt/contracts';
 import { resolveViewCopy, type ViewCopy } from './flowViewCopy';
 import { useFlowViews, type ViewSession, type FlowViews } from './useFlowViews';
 import { FlowViewDialogs } from './FlowViewDialogs';
@@ -80,7 +80,13 @@ function ViewSection(props: SectionProps) {
         busy={views.busy}
       >
         {entries.map((entry) => (
-          <ViewRow key={entry.path} {...entry} views={views} copy={copy} />
+          <ViewRow
+            key={entry.path}
+            {...entry}
+            views={views}
+            copy={copy}
+            writable={props.writable}
+          />
         ))}
         <ViewStatus
           views={views}
@@ -92,9 +98,16 @@ function ViewSection(props: SectionProps) {
     </>
   );
 }
-type RowProps = Readonly<{ views: FlowViews; copy: ViewCopy; path: string; name: string }>;
-function ViewRow({ views, copy, name, path }: RowProps) {
+type RowProps = Readonly<{
+  writable: boolean;
+  views: FlowViews;
+  copy: ViewCopy;
+  path: string;
+  name: string;
+}>;
+function ViewRow({ views, copy, name, path, writable }: RowProps) {
   const label = copy.history + ' · ' + name;
+  const removeTitle = copy.remove + ' · ' + name;
   return (
     <div className={styles.row}>
       <button
@@ -115,6 +128,19 @@ function ViewRow({ views, copy, name, path }: RowProps) {
       >
         <History size={15} />
       </button>
+      {writable && (
+        <button
+          type="button"
+          className={styles.remove}
+          title={removeTitle}
+          data-slot="delete-flow-view"
+          aria-label={removeTitle}
+          disabled={views.busy}
+          onClick={() => void views.prepareRemoval(path)}
+        >
+          <Trash2 size={15} aria-hidden="true" />
+        </button>
+      )}
     </div>
   );
 }

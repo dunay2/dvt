@@ -1,6 +1,6 @@
 /** Translate between the Flow document and existing layout commands. */
 import type { Viewport } from '@xyflow/react';
-import type { FlowPresentation, FlowView } from './flowView';
+import type { FlowPresentation, FlowView } from '@dvt/contracts';
 import type { ViewOwner } from './FlowViewProject';
 import type { useCanvasCardDensity } from '../CanvasCardDensity';
 import { restorePositions } from './flowView';
