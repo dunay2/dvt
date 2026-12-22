@@ -1,6 +1,8 @@
 /** Owned concern: compose controlled inputs for each admitted operator. */
 import type { CanvasRelationalOperatorTool } from './OperatorTool';
 import type { OperatorFormModel } from './useOperatorForm';
+import { WindowFields } from './WindowFields';
+import { AggregateFields } from './AggregateFields';
 import { SortKeyFields } from './SortKeyFields';
 
 export function OperatorFormFields({
@@ -62,29 +64,7 @@ export function OperatorFormFields({
           </select>
         </label>
       )}
-      {tool.id === 'window' ? (
-        <label className="block">
-          PARTITION BY
-          <select
-            multiple
-            value={[...values.partitionFieldIds]}
-            onChange={(event) =>
-              change({
-                partitionFieldIds: Array.from(
-                  event.currentTarget.selectedOptions,
-                  (option) => option.value
-                ),
-              })
-            }
-          >
-            {tool.fields.map((field) => (
-              <option key={field.fieldId} value={field.fieldId}>
-                {field.name}
-              </option>
-            ))}
-          </select>
-        </label>
-      ) : null}
+      {tool.id === 'window' ? <WindowFields tool={tool} form={form} /> : null}
       {tool.id === 'filter' ? (
         <>
           <label className="block">
@@ -121,40 +101,7 @@ export function OperatorFormFields({
           />
         </label>
       )}
-      {tool.id === 'aggregate' ? (
-        <>
-          <label className="block">
-            {copy.measure}
-            <select
-              value={values.aggregateFunction}
-              onChange={(event) =>
-                change({ aggregateFunction: event.target.value === 'sum' ? 'sum' : 'count' })
-              }
-            >
-              <option value="count">COUNT(*)</option>
-              <option value="sum" disabled={!tool.measureFields?.length}>
-                SUM
-              </option>
-            </select>
-          </label>
-          {values.aggregateFunction === 'sum' ? (
-            <label className="block">
-              {copy.measureField}
-              <select
-                required
-                value={values.measureFieldId}
-                onChange={(event) => change({ measureFieldId: event.target.value })}
-              >
-                {tool.measureFields?.map((field) => (
-                  <option key={field.fieldId} value={field.fieldId}>
-                    {field.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ) : null}
-        </>
-      ) : null}
+      {tool.id === 'aggregate' ? <AggregateFields tool={tool} form={form} /> : null}
     </>
   );
 }

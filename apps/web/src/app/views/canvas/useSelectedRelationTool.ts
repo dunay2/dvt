@@ -28,7 +28,7 @@ export function useInspectedOperator(
   inspection: Readonly<{ operation: CanvasPresentationOperation; relationId: string | null }> | null
 ) {
   const operation = inspection?.operation;
-  const bound = operation === 'filter';
+  const bound = operation === 'filter' || operation === 'aggregate';
   const input = useSelectedRelationInput(bound ? (inspection?.relationId ?? null) : null, 'edit');
   return bound ? projectSelectedRelationTool(input, operation) : null;
 }

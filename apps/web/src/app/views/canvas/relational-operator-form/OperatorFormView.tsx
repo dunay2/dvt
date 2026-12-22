@@ -56,7 +56,7 @@ export function OperatorFormView({
         </button>
         <button
           type="submit"
-          disabled={form.busy}
+          disabled={form.busy || form.incomplete}
           className="rounded bg-blue-600 px-3 py-2 text-white"
         >
           {copy.done}

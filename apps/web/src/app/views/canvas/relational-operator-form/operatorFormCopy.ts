@@ -1,8 +1,12 @@
 /** Owned concern: localized copy for the operator form component. */
 export const operatorFormCopy = {
   en: {
+    windowFunction: 'Window function',
     measure: 'Aggregate function',
     measureField: 'Measure field',
+    chooseMeasure: 'Choose a numeric field',
+    sumUnavailable: 'SUM requires an admitted numeric field. None is available.',
+    sumExcluded: 'SUM excludes fields without an admitted numeric type',
     field: 'Field',
     textField: 'Field',
     priority: 'Keys in priority order',
@@ -24,8 +28,12 @@ export const operatorFormCopy = {
     description: 'On the current model output. Changes remain in the draft.',
   },
   es: {
+    windowFunction: 'Función de ventana',
     measure: 'Función de agregado',
     measureField: 'Campo de la medida',
+    chooseMeasure: 'Elige un campo numérico',
+    sumUnavailable: 'SUM requiere un campo numérico compatible. No hay ninguno disponible.',
+    sumExcluded: 'SUM omite los campos sin un tipo numérico compatible',
     field: 'Campo',
     textField: 'Campo',
     priority: 'Claves en orden de prioridad',

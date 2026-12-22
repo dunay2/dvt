@@ -61,13 +61,16 @@ describe('selected Aggregate authoring', () => {
           },
         ],
       });
-      const { index } = deriveSubstraitSchemas(document);
+      const { index, schemas } = deriveSubstraitSchemas(document);
       const aggregate = [...index.relations.values()].find(
         (entry) => entry.relation.relType.case === 'aggregate'
       )!;
       const relation = aggregate.relation.relType;
       if (relation.case !== 'aggregate') throw new Error('Expected the grouping operation');
-      expect(aggregateSelection(document.plan, relation.value).editable).toBe(false);
+      expect(
+        aggregateSelection(document.plan, relation.value, schemas.get(aggregate.inputs[0]!)!)
+          .editable
+      ).toBe(false);
       const session = new CanvasRelationAnalysisSession('grouping-total');
       session.receive(document);
       const input = await session.query(aggregate.inputs[0]!);
@@ -113,9 +116,17 @@ describe('selected Aggregate authoring', () => {
       expect(projected.sql).toContain('sum(');
       expect(projected.projection.outputs.at(-1)).toMatchObject({
         name: 'total',
-        dataType: formula === '2' ? 'i64' : 'fp64',
+        dataType: formula === '2' ? 'decimal' : 'fp64',
         nullable: true,
       });
+      if (formula === '2') {
+        expect(input.fields.at(-1)?.type.kind.case).toBe('i64');
+        expect(projected.sql).toContain('numeric(19, 0)');
+        expect((await session.query(session.rootId)).fields.at(-1)?.type.kind.value).toMatchObject({
+          precision: 38,
+          scale: 0,
+        });
+      }
       const before = (await session.query(session.rootId)).bindings.map((field) => field.fieldId);
       await applySelectedRelationAggregate(session, {
         ...request,

@@ -1,21 +1,12 @@
-/** Bind PostgreSQL SUM with the exact result for its input type. */
-import {
-  AggregateFunctionSchema,
-  AggregateFunction_AggregationInvocation,
-  AggregationPhase,
-  type AggregateFunction,
-  type Expression,
+/** Bind PostgreSQL SUM after checking the SQL context and typed argument. */
+import type {
+  AggregateFunction,
+  Expression,
 } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
-import type { Type } from '@buf/substrait_substrait.bufbuild_es/substrait/type_pb.js';
-import { create } from '@bufbuild/protobuf';
 import { deriveExpressionSchema } from '@dvt/substrait-analysis';
 
 import type { PostgresAstNode } from '../postgresAst.js';
-import { decimalSumScale, postgresDecimalType } from '../postgresDecimal.js';
-import { buildPostgresScalarCast } from '../postgresScalarCast.js';
-import { decimalSumInvocation, decimalSumProfile } from '../substrait-profile/decimalSum.js';
-import { arithmeticSumUrn, sumOverload } from '../substrait-profile/sumCapabilities.js';
-import { createSumFunction } from '../substraitSumFunction.js';
+import { resolvePostgresSum } from '../substraitSumFunction.js';
 
 import { sourceError, sqlList, sqlObject } from './context.js';
 import { assertOrdinarySqlCall, ensureSourceFunction } from './functionBindings.js';
@@ -33,63 +24,32 @@ function sumArgument(context: PredicateContext, call: PostgresAstNode): Expressi
     : bindSumCase(context, sqlObject(arg['CaseExpr']));
 }
 
-function decimalOperand(
-  input: Expression,
-  type: Type,
-  call: PostgresAstNode
-): Readonly<{ value: Expression; scale: number }> {
-  if (type.kind.case === 'i64')
-    return { value: buildPostgresScalarCast(input, postgresDecimalType(19, 0, true)), scale: 0 };
-  const scale = decimalSumScale(type);
-  if (scale !== undefined) return { value: input, scale };
-  return sourceError('unknown_type', 'SUM requires bigint or an admitted decimal operand.', call);
-}
-
-function decimalMeasure(
+function bindSourceSum(
   context: PredicateContext,
-  { value, scale }: ReturnType<typeof decimalOperand>,
-  call: PostgresAstNode
+  call: PostgresAstNode,
+  scope: 'grouped' | 'decimal'
 ): AggregateFunction {
-  const identity = decimalSumProfile.identity;
-  const invocation = decimalSumInvocation();
-  if (invocation == null)
-    return sourceError('unsupported_sql', 'Decimal SUM is not admitted.', call);
-  return create(AggregateFunctionSchema, {
-    functionReference: ensureSourceFunction(context.state.plan, identity),
-    outputType: postgresDecimalType(38, scale, true),
-    arguments: [{ argType: { case: 'value', value } }],
-    options: invocation.options.map(({ name, preference }) => ({
-      name,
-      preference: [...preference],
-    })),
-    phase: AggregationPhase.INITIAL_TO_RESULT,
-    invocation: AggregateFunction_AggregationInvocation.ALL,
-  });
+  const input = sumArgument(context, call);
+  const { type } = deriveExpressionSchema(input, context.scope.schema);
+  const kind = type.kind.case;
+  const admitted = kind === 'decimal' || kind === 'i64' || (scope === 'grouped' && kind === 'i32');
+  const binding = admitted ? resolvePostgresSum(type) : undefined;
+  if (!binding)
+    return sourceError('unknown_type', 'SUM requires bigint or an admitted decimal operand.', call);
+  const anchor = ensureSourceFunction(context.state.plan, binding.identity);
+  return binding.create(anchor, input);
 }
 
 export function sourceDecimalSum(
   context: PredicateContext,
   call: PostgresAstNode
 ): AggregateFunction {
-  const input = sumArgument(context, call);
-  const { type } = deriveExpressionSchema(input, context.scope.schema);
-  return decimalMeasure(context, decimalOperand(input, type, call), call);
+  return bindSourceSum(context, call, 'decimal');
 }
 
 export function sourceGroupedSum(
   context: PredicateContext,
   call: PostgresAstNode
 ): AggregateFunction {
-  const input = sumArgument(context, call);
-  const { type } = deriveExpressionSchema(input, context.scope.schema);
-  if (type.kind.case !== 'i32')
-    return decimalMeasure(context, decimalOperand(input, type, call), call);
-  const overload = sumOverload(type);
-  if (overload == null)
-    return sourceError('unknown_type', 'Integer SUM has no admitted overload.', call);
-  const reference = ensureSourceFunction(context.state.plan, {
-    urn: arithmeticSumUrn,
-    name: overload.signature,
-  });
-  return createSumFunction(reference, input, type);
+  return bindSourceSum(context, call, 'grouped');
 }

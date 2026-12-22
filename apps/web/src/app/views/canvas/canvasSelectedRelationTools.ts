@@ -1,7 +1,7 @@
 import { dvtSubstraitExpression } from './canvasDvtSubstraitExpression';
 /** Project unary controls from typed Substrait input facts, never from a SQL profile reader. */
 import { DVT_SUBSTRAIT_CAPABILITY_CATALOG_V1 } from '@dvt/contracts';
-import { postgresOutputType, type DvtSubstraitSortDirection } from '@dvt/postgres-projection';
+import type { DvtSubstraitSortDirection } from '@dvt/postgres-projection';
 import type { SelectedRelationInput } from './useSelectedRelationInput';
 import type { CanvasRelationalOperatorTool } from './relational-operator-form/OperatorTool';
 import {
@@ -27,11 +27,7 @@ function textFirst(a: Fields[number], b: Fields[number]) {
 function filterFields(input: SelectedRelationInput) {
   return inputFields(input)
     .filter((field) => canFilterField(input.schema.fields[field.ordinal]?.type))
-    .sort(textFirst)
-    .map((field) => ({
-      ...field,
-      typeLabel: postgresOutputType(input.schema.fields[field.ordinal]!.type) ?? field.dataType,
-    }));
+    .sort(textFirst);
 }
 function editedPredicate(input: SelectedRelationInput) {
   const filter = input.target.relation.relType;

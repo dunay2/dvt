@@ -3,6 +3,9 @@ import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import containerSource from '../CanvasRelationalTreeOperatorForm.tsx?raw';
 import viewSource from './OperatorFormView.tsx?raw';
+import directionSource from './SortDirectionSelect.tsx?raw';
+import windowSource from './WindowFields.tsx?raw';
+import aggregateSource from './AggregateFields.tsx?raw';
 import fieldsSource from './OperatorFormFields.tsx?raw';
 import sortSource from './SortKeyFields.tsx?raw';
 import controllerSource from './useOperatorForm.ts?raw';
@@ -13,6 +16,9 @@ describe('operator form component boundary', () => {
     ['OperatorFormView.tsx', viewSource],
     ['OperatorFormFields.tsx', fieldsSource],
     ['SortKeyFields.tsx', sortSource],
+    ['AggregateFields.tsx', aggregateSource],
+    ['WindowFields.tsx', windowSource],
+    ['SortDirectionSelect.tsx', directionSource],
   ])('%s is a bounded view without semantic commands or data access', (file, text) => {
     const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
     const runtimeImports = source.statements

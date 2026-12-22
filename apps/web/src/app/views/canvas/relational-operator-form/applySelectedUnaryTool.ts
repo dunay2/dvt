@@ -1,6 +1,6 @@
 /** Translate form values into the existing selected-relation commands. */
 import type { SubstraitDocument } from '@dvt/substrait-analysis';
-import type { DvtSubstraitSortKey } from '@dvt/postgres-projection';
+import type { OperatorFormValues } from './operatorFormValues';
 import type { CanvasRelationAnalysisSession } from '../canvasRelationAnalysisSession';
 import type { SelectedUnaryRequest } from '../canvasSelectedRelationUnary';
 import { applySelectedRelationFilter } from '../canvasSelectedRelationFilter';
@@ -9,19 +9,22 @@ import { applySelectedRelationAggregate } from '../canvasSelectedRelationAggrega
 import { applySelectedRelationWindow } from '../canvasSelectedRelationWindow';
 
 type UnaryFormRequest = SelectedUnaryRequest &
-  Readonly<{
-    tool: 'filter' | 'sort' | 'fetch' | 'aggregate' | 'window';
-    alias: string;
-    fieldId: string;
-    aggregateFunction?: 'count' | 'sum';
-    measureFieldId?: string;
-    partitionFieldIds?: readonly string[];
-    value: string;
-    capabilityId: string;
-    sortKeys: readonly DvtSubstraitSortKey[];
-    offset: string;
-    count: string;
-  }>;
+  Pick<
+    OperatorFormValues,
+    'fieldId' | 'value' | 'alias' | 'capabilityId' | 'sortKeys' | 'offset' | 'count'
+  > &
+  Partial<
+    Pick<
+      OperatorFormValues,
+      | 'aggregateFunction'
+      | 'measureFieldId'
+      | 'additionalGroupFieldIds'
+      | 'windowFunction'
+      | 'direction'
+      | 'partitionFieldIds'
+    >
+  > &
+  Readonly<{ tool: 'filter' | 'sort' | 'fetch' | 'aggregate' | 'window' }>;
 
 const apply: Record<
   UnaryFormRequest['tool'],

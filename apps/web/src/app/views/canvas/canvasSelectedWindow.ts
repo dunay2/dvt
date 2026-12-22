@@ -1,33 +1,36 @@
-/** Map a saved window to the fields supported by the row-number editor. */
-import type { Expression_WindowFunction } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
-import { rowNumberFunction } from './canvasMeasureFunctions';
-import { dvtSubstraitExpression } from './canvasDvtSubstraitExpression';
+/** Map the shared ranking admission to available, scoped fields and the actual output. */
+import { rankingNames } from './canvasMeasureFunctions';
+import { windowBinding } from './canvasWindowBinding';
+import { relationOutputField } from './canvasRelationOutputBindings';
+import { selectedInputFields } from './canvasInputFieldLabels';
 import type { SelectedRelationInput } from './useSelectedRelationInput';
-import type { selectedInputFields } from './canvasInputFieldLabels';
-export function windowSelection(
-  input: SelectedRelationInput,
-  window: Expression_WindowFunction | null,
-  fields: ReturnType<typeof selectedInputFields>
-) {
-  if (!window) return { ordinal: null, partitions: [], editable: false };
-  const ordinal = dvtSubstraitExpression.fieldOrdinal(window.sorts[0]?.expr);
-  const partitions = window.partitions.map((expression) =>
-    fields.find((field) => field.ordinal === dvtSubstraitExpression.fieldOrdinal(expression))
-  );
-  const editable =
-    window.sorts.length === 1 &&
-    partitions.every((field) => field != null) &&
-    ordinal != null &&
-    rowNumberFunction.matches(input.target.plan, window);
-  return { ordinal, partitions, editable };
-}
+import type { CanvasRelationalOperatorTool } from './relational-operator-form/OperatorTool';
 
-export function selectedWindow(input: SelectedRelationInput) {
-  const message = input.target.relation.relType;
-  if (input.intent !== 'edit' || message.case !== 'project') return { window: null, single: false };
-  const project = message.value;
-  const expression = project.expressions[0]?.rexType;
-  const window = expression?.case === 'windowFunction' ? expression.value : null;
-
-  return { window, single: project.expressions.length === 1 };
+export function windowTool(input: SelectedRelationInput): CanvasRelationalOperatorTool {
+  const fields = selectedInputFields(input);
+  const base = {
+    id: 'window',
+    active: input.intent === 'edit',
+    fields,
+    windowFunctions: rankingNames,
+  } as const;
+  if (!base.active) return { ...base, enabled: fields.length > 0, windowFunction: 'row_number' };
+  const { target, schema } = input;
+  const shape = windowBinding(target.plan, target.relation);
+  const width = schema.fields.length;
+  const measure = relationOutputField(target.relation, target.fields, width, width + 1);
+  const result = {
+    ...base,
+    windowFunction: shape.name,
+    alias: measure?.displayName,
+    windowFieldId: measure?.fieldId,
+  };
+  if (shape.restriction) return { ...result, enabled: false, restriction: shape.restriction };
+  const id = (ordinal: number) => fields.find((f) => f.ordinal === ordinal)?.fieldId;
+  const fieldId = id(shape.ordinal);
+  const partitionFieldIds = shape.partitions.map(id);
+  if (!fieldId) return { ...result, enabled: false, restriction: 'windowOrder' };
+  if (!partitionFieldIds.every((key): key is string => key != null))
+    return { ...result, enabled: false, restriction: 'windowPartitions' };
+  return { ...result, enabled: true, fieldId, partitionFieldIds, direction: shape.direction };
 }

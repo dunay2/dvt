@@ -556,6 +556,28 @@ before emitting SQL. A field reference ends the walk at the input relation.
 See [#3475](https://github.com/dunay2/dvt/issues/3475#issuecomment-7909086512)
 and [PostgreSQL aggregate expressions](https://www.postgresql.org/docs/16/sql-expressions.html#SYNTAX-AGGREGATES).
 
+### One SUM binding for SQL and visual authoring
+
+[QA09](https://github.com/dunay2/dvt/issues/4135#issuecomment-7931933071)
+uses the result of a first aggregation as the operand of the second.
+Resolve the operand against its immediate input schema. The PostgreSQL
+projection owns the admitted invocation, result type and any required cast.
+The caller supplies the declaration anchor and the bound expression.
+
+| Operand                              | Bound operand | Result                    |
+| ------------------------------------ | ------------- | ------------------------- |
+| integer                              | direct        | nullable bigint           |
+| bigint                               | numeric(19,0) | nullable numeric(38,0)    |
+| numeric(p,s)                         | direct        | nullable numeric(38,s)    |
+| double precision in visual authoring | direct        | nullable double precision |
+
+A string, unsupported type variation or inadmissible decimal has no binding.
+The caller must not substitute a different field. SQL grouping and windowing
+retain their own scope rules. A grouped measure uses this binding only after
+its argument has been validated. Decimal window sums require a decimal result.
+Changing a projection must not replace a checked integer sum with a decimal
+one, discard a measure filter or narrow a decimal operand.
+
 ### A detail key and its grand total
 
 For [Q13](https://github.com/dunay2/dvt/issues/4157#issuecomment-7905699173),
