@@ -11,19 +11,18 @@ import {
   TypeSchema,
   Type_Nullability,
 } from '@buf/substrait_substrait.bufbuild_es/substrait/type_pb.js';
-import { SortField_SortDirection } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
 import {
-  indexSubstraitRelations,
-  type IndexedRelation,
-  type SubstraitDocument,
-  type SubstraitRelationIndex,
-} from '@dvt/substrait-analysis';
+  index,
+  wrap,
+  scenario,
+  expectAnchorCollision,
+  filterScalar,
+  type Scenario,
+} from './canvasRetainedInputWrappers.test-support';
+import type { SubstraitDocument, SubstraitRelationIndex } from '@dvt/substrait-analysis';
+import { resolveFunctionReference } from '@dvt/postgres-projection';
 import type { CanvasStagedOperation } from './canvasStagedOperation';
-import { graphJoin } from './canvasRelationGraph.test-support';
-import { CanvasRelationAnalysisSession } from './canvasRelationAnalysisSession';
-import { applySelectedRelationSortFetch } from './canvasSelectedRelationSortFetch';
 import {
-  projectCanvasStagedDocument,
   decodeCanvasStagedOperation,
   resolveCanvasStagedProducerDocument,
 } from './canvasStagedOperationDocument';
@@ -32,102 +31,47 @@ import {
   encodeDvtSubstraitSemanticDocument,
 } from './canvasDvtSubstraitSemanticDocument';
 import { restoreCanvasRetainedInputWrappers } from './canvasRetainedInputWrappers';
-import { applySelectedRelationFilter } from './canvasSelectedRelationFilter';
-import {
-  dvtSubstraitTextComparison,
-  type DvtSubstraitTextComparisonOperator,
-} from './canvasDvtSubstraitTextComparison';
+import { canvasFilterComparison } from './canvasFilterComparison';
 import { dvtSubstraitExpression } from './canvasDvtSubstraitExpression';
-import { resolveFunctionReference } from '@dvt/postgres-projection';
 import { projectCanvasCanonicalGraphEditing } from './canvasCanonicalGraphEditing';
 import { canvasCanonicalProducerIdentity } from './canvasCanonicalProducerIdentity';
 import documents from '../../../../../../packages/@dvt/postgres-projection/test/fixtures/inner-join-documents.json';
 
-type WrapperOperation = 'sort' | 'fetch' | DvtSubstraitTextComparisonOperator;
-
-function index(document: SubstraitDocument): SubstraitRelationIndex {
-  const result = indexSubstraitRelations(document);
-  if (!result.ok) throw result.error;
-  return result.index;
-}
-
-async function wrap(
-  document: SubstraitDocument,
-  operations: readonly WrapperOperation[]
-): Promise<SubstraitDocument> {
-  const session = new CanvasRelationAnalysisSession('retained-input');
-  // These fixture operands are raw Reads: drop unused JOIN declarations to exercise anchor collisions.
-  const source = {
-    ...document,
-    plan: { ...document.plan, extensions: [], extensionUrns: [] },
-  };
-  session.receive(source);
-  try {
-    let result: SubstraitDocument = source;
-    for (const operation of operations) {
-      const schema = await session.query(session.rootId);
-      const request = {
-        intent: 'insert' as const,
-        relationId: session.rootId,
-        expectedRevision: session.revision,
-      };
-      if (operation !== 'sort' && operation !== 'fetch') {
-        result = await applySelectedRelationFilter(session, {
-          ...request,
-          fieldId: schema.bindings[1]!.fieldId,
-          capabilityId: dvtSubstraitTextComparison.capabilities.find(
-            (capability) => capability.operator === operation
-          )!.capabilityId,
-          value: 'Selected only',
-        });
-        continue;
-      }
-      result = await applySelectedRelationSortFetch(session, {
-        ...request,
-        ...(operation === 'sort'
-          ? ({
-              operation: 'sort',
-              keys: [
-                {
-                  fieldId: schema.bindings[0]!.fieldId,
-                  direction: SortField_SortDirection.DESC_NULLS_FIRST,
-                },
-              ],
-            } as const)
-          : ({ operation: 'fetch', offset: 1n, count: 9n } as const)),
-      });
-    }
-    return result;
-  } finally {
-    session.dispose();
+function expectUnchangedJoin(sample: Scenario, result: SubstraitRelationIndex): void {
+  const root = result.relations.get(result.rootId)!;
+  expect(result.rootId).toBe(sample.root.binding.relationId);
+  expect(root.inputs).toEqual(sample.operation.inputs);
+  expect(root.fields.map(({ sourceFieldId: _, ...field }) => field)).toEqual(
+    sample.root.fields.map(({ sourceFieldId: _, ...field }) => field)
+  );
+  expect(root.relation.relType.case).toBe('join');
+  if (root.relation.relType.case === 'join' && sample.root.relation.relType.case === 'join') {
+    expect(root.relation.relType.value.expression).toEqual(
+      sample.root.relation.relType.value.expression
+    );
+    expect(root.relation.relType.value.type).toBe(sample.root.relation.relType.value.type);
   }
 }
 
-async function scenario(
-  port: number,
-  operations: readonly WrapperOperation[] = ['sort', 'fetch']
-): Promise<{
-  document: SubstraitDocument;
-  root: IndexedRelation;
-  producers: SubstraitDocument[];
-  operation: CanvasStagedOperation;
-}> {
-  const { document, session } = graphJoin();
-  const root = session.locate(session.rootId, session.revision);
-  session.dispose();
-  const producers = root.inputs.map((id) => projectCanvasStagedDocument(document, id)!);
-  producers[port] = await wrap(producers[port]!, operations);
-  return {
-    document,
-    root,
-    producers,
-    operation: {
-      id: root.binding.relationId,
-      operation: 'inner_join' as const,
-      inputs: producers.map((producer) => index(producer).rootId),
-      configurationDocument: encodeDvtSubstraitSemanticDocument(document),
-    },
-  };
+function expectReplayedInput(producer: SubstraitDocument, document: SubstraitDocument): void {
+  const result = index(document);
+  for (const entry of index(producer).relations.values()) {
+    const replayed = result.relations.get(entry.binding.relationId)!;
+    expect(replayed.relation.relType.case).toBe(entry.relation.relType.case);
+    expect(replayed.fields).toEqual(entry.fields);
+    expect(replayed.binding).toEqual({
+      ...entry.binding,
+      relAnchor: replayed.binding.relAnchor,
+    });
+    if (entry.relation.relType.case !== 'filter') continue;
+    const expected = filterScalar(entry);
+    const actual = filterScalar(replayed);
+    expect({ ...actual, functionReference: expected.functionReference }).toEqual(expected);
+    expect(resolveFunctionReference(document.plan, actual.functionReference)).toMatchObject({
+      ok: true,
+      value: { name: 'not_equal' },
+    });
+  }
 }
 
 describe('retained input wrapper restoration', () => {
@@ -188,76 +132,19 @@ describe('retained input wrapper restoration', () => {
     'retains JOIN identity and output contract on port $port through $operations',
     async ({ port, operations }) => {
       const sample = await scenario(port, operations);
-      const filter = [...index(sample.producers[port]!).relations.values()].find(
-        (entry) => entry.relation.relType.case === 'filter'
-      );
-      if (filter?.relation.relType.case === 'filter') {
-        const scalar = filter.relation.relType.value.condition!.rexType;
-        if (scalar.case !== 'scalarFunction') throw new Error('Expected scalar Filter');
-        const output = scalar.value.outputType;
-        if (output?.kind.case !== 'bool') throw new Error('Expected boolean comparison');
-        output.kind.value.nullability = Type_Nullability.REQUIRED;
-        const join = sample.root.relation.relType;
-        if (join.case !== 'join' || join.value.expression?.rexType.case !== 'scalarFunction')
-          throw new Error('Expected scalar JOIN');
-        expect(scalar.value.functionReference).toBe(
-          join.value.expression.rexType.value.functionReference
-        );
-        expect(
-          resolveFunctionReference(sample.producers[port]!.plan, scalar.value.functionReference)
-        ).not.toEqual(
-          resolveFunctionReference(sample.document.plan, scalar.value.functionReference)
-        );
-      }
+      const filtered = expectAnchorCollision(sample, port);
       const before = encodeDvtSubstraitSemanticDocument(sample.document);
       const producerSnapshots = structuredClone(sample.producers);
       const restored = await restoreCanvasRetainedInputWrappers(sample.operation, sample.producers);
       const document = decodeCanvasStagedOperation(restored)!;
       expect(document).not.toBeNull();
       const result = index(document);
-      const root = result.relations.get(result.rootId)!;
-      expect(result.rootId).toBe(sample.root.binding.relationId);
-      expect(root.inputs).toEqual(sample.operation.inputs);
-      expect(root.fields.map(({ sourceFieldId: _, ...field }) => field)).toEqual(
-        sample.root.fields.map(({ sourceFieldId: _, ...field }) => field)
-      );
-      expect(root.relation.relType.case).toBe('join');
-      if (root.relation.relType.case === 'join' && sample.root.relation.relType.case === 'join') {
-        expect(root.relation.relType.value.expression).toEqual(
-          sample.root.relation.relType.value.expression
-        );
-        expect(root.relation.relType.value.type).toBe(sample.root.relation.relType.value.type);
-      }
-      if (filter == null) {
+      expectUnchangedJoin(sample, result);
+      if (!filtered) {
         expect(document.plan.extensions).toEqual(sample.document.plan.extensions);
         expect(document.plan.extensionUrns).toEqual(sample.document.plan.extensionUrns);
       }
-      for (const entry of index(sample.producers[port]!).relations.values()) {
-        const replayed = result.relations.get(entry.binding.relationId)!;
-        expect(replayed.fields).toEqual(entry.fields);
-        expect(replayed.binding).toEqual({
-          ...entry.binding,
-          relAnchor: replayed.binding.relAnchor,
-        });
-        if (
-          entry.relation.relType.case === 'filter' &&
-          replayed.relation.relType.case === 'filter'
-        ) {
-          const expected = entry.relation.relType.value.condition!.rexType;
-          const actual = replayed.relation.relType.value.condition!.rexType;
-          if (expected.case !== 'scalarFunction' || actual.case !== 'scalarFunction')
-            throw new Error('Expected scalar Filter');
-          expect({ ...actual.value, functionReference: expected.value.functionReference }).toEqual(
-            expected.value
-          );
-          expect(
-            resolveFunctionReference(document.plan, actual.value.functionReference)
-          ).toMatchObject({
-            ok: true,
-            value: { name: 'not_equal' },
-          });
-        }
-      }
+      expectReplayedInput(sample.producers[port]!, document);
       expect(result.relations.get(sample.root.inputs[1 - port]!)!.relation).toEqual(
         index(sample.document).relations.get(sample.root.inputs[1 - port]!)!.relation
       );
@@ -290,9 +177,7 @@ describe('retained input wrapper restoration', () => {
     for (const [port, operator] of ['not_equal', 'gt'].entries()) {
       const filter = result.relations.get(operation.inputs[port]!)!.relation.relType;
       if (filter.case !== 'filter') throw new Error('Expected Filter on each port');
-      expect(
-        dvtSubstraitTextComparison.inspect(document.plan, filter.value.condition)
-      ).toMatchObject({
+      expect(canvasFilterComparison.inspect(document.plan, filter.value.condition)).toMatchObject({
         operator,
         sourceOrdinal: 1,
         value: 'Selected only',

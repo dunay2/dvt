@@ -102,6 +102,9 @@ export function OperatorFormFields({
           </label>
           <label className="block">
             {copy.value}
+            <small className="ml-2 font-mono text-(--text-muted)">
+              {tool.fields.find((field) => field.fieldId === values.fieldId)?.typeLabel}
+            </small>
             <input
               value={values.value}
               onChange={(event) => change({ value: event.target.value })}

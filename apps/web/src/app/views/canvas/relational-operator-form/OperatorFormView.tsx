@@ -33,7 +33,7 @@ export function OperatorFormView({
       />
       {form.error ? (
         <p role="alert" className="text-amber-400">
-          {copy.invalid}
+          {tool.id === 'filter' ? copy.invalidFilter : copy.invalid}
         </p>
       ) : null}
       <div className="flex items-center justify-end gap-2">

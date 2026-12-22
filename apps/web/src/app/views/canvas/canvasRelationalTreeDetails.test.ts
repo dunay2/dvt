@@ -17,7 +17,6 @@ import type { CanvasRelationalTreeNode } from './canvasRelationalTreeProjection'
 import { CanvasRelationAnalysisSession } from './canvasRelationAnalysisSession';
 import { applySelectedRelationAggregate } from './canvasSelectedRelationAggregate';
 import { filterProjectionInputFixture } from './canvasFilterProjection.test-support';
-import { resolveDvtSubstraitFilterCapabilities } from './canvasFilterCapabilities';
 import { createSourceCross } from './canvasSourceCross';
 import { createSourceSet } from './canvasSourceSet';
 import { source } from './canvasRelationalOperator.test-support';
@@ -49,9 +48,8 @@ describe('relational card detail projection', () => {
   it('shows Filter conditions and Aggregate grouping/measures through the same projection', async () => {
     const filtered = await filterProjectionInputFixture(expressionStageDraft(), {
       fieldId: 'output:country',
-      dataType: 'string',
+
       value: 'ES',
-      capabilityId: resolveDvtSubstraitFilterCapabilities({ dataType: 'string' })[0]!.capabilityId,
     });
     const filterDetails = projectDetails(filtered);
     const filter = filterDetails.root.children[0]!.node;

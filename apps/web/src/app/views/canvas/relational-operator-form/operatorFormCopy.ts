@@ -12,6 +12,8 @@ export const operatorFormCopy = {
     unlimited: 'Unlimited',
     fetchOrderHint: 'To select a predictable subset, sort the input with keys that break ties.',
     comparison: 'Comparison',
+    invalidFilter:
+      'Check the value against the selected field type. For decimal values use a dot and keep the field precision and scale.',
     value: 'Value',
     result: 'Result name',
     invalid:
@@ -34,6 +36,8 @@ export const operatorFormCopy = {
     fetchOrderHint:
       'Para elegir un subconjunto predecible, ordena la entrada con claves que deshagan los empates.',
     comparison: 'Comparación',
+    invalidFilter:
+      'Comprueba el tipo del campo. Si usas un decimal, escribe un punto y respeta su precisión y escala.',
     value: 'Valor',
     result: 'Nombre del resultado',
     invalid:

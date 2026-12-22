@@ -7,7 +7,7 @@ import {
 import { CanvasRelationAnalysisSession } from './canvasRelationAnalysisSession';
 import { applySelectedRelationFilter } from './canvasSelectedRelationFilter';
 import { prepareRelationRemoval } from './canvasPrepareRelationRemoval';
-import { dvtSubstraitTextComparison } from './canvasDvtSubstraitTextComparison';
+import { canvasFilterComparison } from './canvasFilterComparison';
 import { encodeDvtSubstraitSemanticDocument } from './canvasDvtSubstraitSemanticDocument';
 
 describe('selected Filter comparison semantics', () => {
@@ -20,7 +20,7 @@ describe('selected Filter comparison semantics', () => {
       relationId: session.rootId,
       expectedRevision: session.revision,
       fieldId: field.fieldId,
-      capabilityId: dvtSubstraitTextComparison.capabilities[0]!.capabilityId,
+      capabilityId: canvasFilterComparison.capabilities[0]!.capabilityId,
     };
     await expect(
       applySelectedRelationFilter(session, { ...request, value: '1.5' })
@@ -28,12 +28,13 @@ describe('selected Filter comparison semantics', () => {
     const next = await applySelectedRelationFilter(session, { ...request, value: '42' });
     const result = session.locate(session.rootId, session.revision).relation.relType;
     if (result.case !== 'filter') throw new Error('Expected Filter');
-    expect(
-      dvtSubstraitTextComparison.inspect(next.plan, result.value.condition, true)
-    ).toMatchObject({ value: '42', sourceOrdinal: 0 });
+    expect(canvasFilterComparison.inspect(next.plan, result.value.condition)).toMatchObject({
+      value: '42',
+      sourceOrdinal: 0,
+    });
   });
 
-  it.each(dvtSubstraitTextComparison.capabilities)(
+  it.each(canvasFilterComparison.capabilities)(
     'roundtrips $operator without changing input identities',
     async (comparison) => {
       const draft = connectedNamesProjectionDraft();
@@ -52,9 +53,7 @@ describe('selected Filter comparison semantics', () => {
         });
         const relation = session.locate(session.rootId, session.revision).relation.relType;
         if (relation.case !== 'filter') throw new Error('Expected Filter');
-        expect(
-          dvtSubstraitTextComparison.inspect(next.plan, relation.value.condition)
-        ).toMatchObject({
+        expect(canvasFilterComparison.inspect(next.plan, relation.value.condition)).toMatchObject({
           operator: comparison.operator,
           sourceOrdinal: field.outputOrdinal,
           value: "O'Reilly",

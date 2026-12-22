@@ -5,6 +5,7 @@ import {
   selectedUnaryToolIds,
   type selectedUnaryTools,
 } from './canvasSelectedRelationTools';
+import type { CanvasPresentationOperation } from './canvasRelationalOperationPresentation';
 import type { SubstraitDocument } from '@dvt/substrait-analysis';
 
 export function useSelectedRelationTools(
@@ -20,6 +21,16 @@ export function useSelectedRelationTools(
     targetId: input?.targetId,
     tools: document == null ? [] : unary,
   };
+}
+
+/** Only ask for operand facts when the selected properties use a typed unary form. */
+export function useInspectedOperator(
+  inspection: Readonly<{ operation: CanvasPresentationOperation; relationId: string | null }> | null
+) {
+  const operation = inspection?.operation;
+  const bound = operation === 'filter';
+  const input = useSelectedRelationInput(bound ? (inspection?.relationId ?? null) : null, 'edit');
+  return bound ? projectSelectedRelationTool(input, operation) : null;
 }
 
 export function useSelectedRelationTool(

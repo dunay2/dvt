@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { indexSubstraitRelations, deriveSubstraitSchemas } from '@dvt/substrait-analysis';
 import { CanvasRelationAnalysisSession } from './canvasRelationAnalysisSession';
 import { createCustomerOrdersJoin } from './canvasJoin.test-support';
-import { dvtSubstraitTextComparison } from './canvasDvtSubstraitTextComparison';
+import { canvasFilterComparison } from './canvasFilterComparison';
 import { applySelectedRelationFilter } from './canvasSelectedRelationFilter';
 import { prepareRelationRemoval } from './canvasPrepareRelationRemoval';
 import { transformNode } from './CanvasRelationalTreeWorkbench.test-support';
@@ -43,6 +43,61 @@ function scenario(): {
   return { document, session, index: index.index };
 }
 
+async function expectReopenedCard({
+  filtered,
+  session,
+  index,
+  width,
+}: Readonly<
+  Pick<ReturnType<typeof scenario>, 'index' | 'session'> & {
+    filtered: Awaited<ReturnType<typeof applySelectedRelationFilter>>;
+    width: number;
+  }
+>): Promise<void> {
+  const saved = applyCanvasInspectorNodeDraft(
+    transformNode(),
+    createCanvasRelationalTreeNodeDraft(transformNode(), 'inner_join', filtered)
+  );
+  const reopened = resolveDvtTransformAuthoringMetadata(saved);
+  expect(reopened.outcome).toBe('resolved');
+  if (reopened.outcome !== 'resolved' || reopened.metadata.mode === 'uninitialized')
+    throw new Error('Canonical document did not reopen');
+  expect(reopened.metadata.plan).toEqual(filtered.plan);
+  expect(reopened.metadata.sidecar).toEqual(filtered.sidecar);
+  const sources = [...index.relations.values()]
+    .filter((entry) => entry.binding.sourceRef != null)
+    .map((entry) => ({
+      ...saved,
+      id: entry.binding.relationId,
+      name: entry.binding.displayName!,
+      kind: 'dvt:source' as const,
+      role: 'input' as const,
+      metadata: {
+        schema: 'raw',
+        tableName: entry.binding.displayName!,
+        connectedSourceRef: entry.binding.sourceRef,
+        columns: entry.fields.map((field) => ({ name: field.displayName!, type: 'text' })),
+      },
+    }));
+  const card = await projectCanvasNodePresentationTruth({
+    node: saved,
+    nodes: [...sources, saved],
+    edges: sources.map((source) => ({
+      id: `${source.id}-model`,
+      sourceId: source.id,
+      targetId: saved.id,
+      relation: 'lineage' as const,
+    })),
+  });
+  expect(card.columns.state).toBe('ready');
+  expect(card.columns.declared).toHaveLength(width);
+  expect(card.columns.declared.map((field) => field.reference)).toEqual(
+    (await session.query(session.rootId)).bindings
+      .filter((field) => field.parentFieldId == null)
+      .map((field) => field.fieldId)
+  );
+}
+
 describe('selected relation Filter command', () => {
   it.each([0, 1, 'result'] as const)(
     'filters %s and survives editing and removal',
@@ -57,7 +112,7 @@ describe('selected relation Filter command', () => {
         relationId: targetId,
         expectedRevision: session.revision,
         fieldId: fields.bindings[0]!.fieldId,
-        capabilityId: dvtSubstraitTextComparison.capabilities[0]!.capabilityId,
+        capabilityId: canvasFilterComparison.capabilities[0]!.capabilityId,
         value: 'Selected only',
       };
       const filtered = await applySelectedRelationFilter(session, request);
@@ -67,48 +122,7 @@ describe('selected relation Filter command', () => {
         (entry) => entry.relation.relType.case === 'filter'
       )!;
       expect(filter.inputs).toEqual([targetId]);
-      const saved = applyCanvasInspectorNodeDraft(
-        transformNode(),
-        createCanvasRelationalTreeNodeDraft(transformNode(), 'inner_join', filtered)
-      );
-      const reopened = resolveDvtTransformAuthoringMetadata(saved);
-      expect(reopened.outcome).toBe('resolved');
-      if (reopened.outcome !== 'resolved' || reopened.metadata.mode === 'uninitialized')
-        throw new Error('Canonical document did not reopen');
-      expect(reopened.metadata.plan).toEqual(filtered.plan);
-      expect(reopened.metadata.sidecar).toEqual(filtered.sidecar);
-      const sources = [...index.relations.values()]
-        .filter((entry) => entry.binding.sourceRef != null)
-        .map((entry) => ({
-          ...saved,
-          id: entry.binding.relationId,
-          name: entry.binding.displayName!,
-          kind: 'dvt:source' as const,
-          role: 'input' as const,
-          metadata: {
-            schema: 'raw',
-            tableName: entry.binding.displayName!,
-            connectedSourceRef: entry.binding.sourceRef,
-            columns: entry.fields.map((field) => ({ name: field.displayName!, type: 'text' })),
-          },
-        }));
-      const card = await projectCanvasNodePresentationTruth({
-        node: saved,
-        nodes: [...sources, saved],
-        edges: sources.map((source) => ({
-          id: `${source.id}-model`,
-          sourceId: source.id,
-          targetId: saved.id,
-          relation: 'lineage' as const,
-        })),
-      });
-      expect(card.columns.state).toBe('ready');
-      expect(card.columns.declared).toHaveLength(baseline.fields.length);
-      expect(card.columns.declared.map((field) => field.reference)).toEqual(
-        (await session.query(session.rootId)).bindings
-          .filter((field) => field.parentFieldId == null)
-          .map((field) => field.fieldId)
-      );
+      await expectReopenedCard({ filtered, session, index, width: baseline.fields.length });
       expect(deriveSubstraitSchemas(filtered).schemas.get(next.index.rootId)).toEqual(
         baseline.fields
       );
@@ -129,7 +143,7 @@ describe('selected relation Filter command', () => {
         .relType;
       if (editedRelation.case !== 'filter') throw new Error('Expected Filter');
       expect(
-        dvtSubstraitTextComparison.inspect(edited.plan, editedRelation.value.condition)
+        canvasFilterComparison.inspect(edited.plan, editedRelation.value.condition)
       ).toMatchObject({ sourceOrdinal: fields.bindings[0]!.outputOrdinal, value: 'Updated' });
       const removed = session.apply(
         (
@@ -156,7 +170,7 @@ describe('selected relation Filter command', () => {
       relationId: inputs[0]!,
       expectedRevision: 0,
       fieldId: document.sidecar.fields.find((field) => field.relationId === inputs[1])!.fieldId,
-      capabilityId: dvtSubstraitTextComparison.capabilities[0]!.capabilityId,
+      capabilityId: canvasFilterComparison.capabilities[0]!.capabilityId,
       value: 'wrong scope',
     };
     await expect(applySelectedRelationFilter(session, request)).rejects.toThrow();
@@ -177,7 +191,7 @@ describe('selected relation Filter command', () => {
       relationId: index.rootId,
       expectedRevision: 0,
       fieldId: (await session.query(index.rootId)).bindings[0]!.fieldId,
-      capabilityId: dvtSubstraitTextComparison.capabilities[0]!.capabilityId,
+      capabilityId: canvasFilterComparison.capabilities[0]!.capabilityId,
       value: 'one',
     };
     await applySelectedRelationFilter(session, request);

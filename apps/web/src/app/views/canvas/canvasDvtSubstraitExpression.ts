@@ -1,6 +1,5 @@
 import {
   dvtSubstraitExpressionReader,
-  resolveFunctionReference,
   type DvtSubstraitLiteralValue,
 } from '@dvt/postgres-projection';
 export type { DvtSubstraitLiteralValue } from '@dvt/postgres-projection';
@@ -10,30 +9,22 @@ import {
   ExpressionSchema,
   type Expression,
 } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
-import type { Plan } from '@buf/substrait_substrait.bufbuild_es/substrait/plan_pb.js';
-import {
-  SimpleExtensionDeclarationSchema,
-  SimpleExtensionURNSchema,
-} from '@buf/substrait_substrait.bufbuild_es/substrait/extensions/extensions_pb.js';
+import { ensureScalarFunction } from './canvasExpressionDeclaration';
 import type { Type } from '@buf/substrait_substrait.bufbuild_es/substrait/type_pb.js';
 
-type ScalarFunctionIdentity = Readonly<{ urn: string; name: string }>;
-
-function nextUrnAnchor(plan: Plan): number {
-  return Math.max(0, ...plan.extensionUrns.map((entry) => entry.extensionUrnAnchor)) + 1;
-}
-
-function nextFunctionAnchor(plan: Plan): number {
-  return (
-    Math.max(
-      0,
-      ...plan.extensions.flatMap((entry) =>
-        entry.mappingType.case === 'extensionFunction'
-          ? [entry.mappingType.value.functionAnchor]
-          : []
-      )
-    ) + 1
-  );
+function literalKind(
+  literal: Exclude<DvtSubstraitLiteralValue, { dataType: 'precisionTimestampTz' }>
+) {
+  switch (literal.dataType) {
+    case 'bool':
+      return { case: 'boolean', value: literal.value } as const;
+    case 'string':
+      return { case: 'string', value: literal.value } as const;
+    case 'i64':
+      return { case: 'i64', value: literal.value } as const;
+    case 'fp64':
+      return { case: 'fp64', value: literal.value } as const;
+  }
 }
 
 export const dvtSubstraitExpression = {
@@ -78,14 +69,7 @@ export const dvtSubstraitExpression = {
         },
       });
     }
-    const literalType =
-      literal.dataType === 'bool'
-        ? ({ case: 'boolean', value: literal.value } as const)
-        : literal.dataType === 'string'
-          ? ({ case: 'string', value: literal.value } as const)
-          : literal.dataType === 'i64'
-            ? ({ case: 'i64', value: literal.value } as const)
-            : ({ case: 'fp64', value: literal.value } as const);
+    const literalType = literalKind(literal);
     return create(ExpressionSchema, {
       rexType: {
         case: 'literal',
@@ -96,55 +80,7 @@ export const dvtSubstraitExpression = {
   literalValue: dvtSubstraitExpressionReader.literalValue,
   nullType: dvtSubstraitExpressionReader.nullType,
 
-  ensureScalarFunction(
-    plan: Plan,
-    identity: ScalarFunctionIdentity
-  ): Readonly<{ functionAnchor: number; urnAnchor: number }> {
-    if (
-      identity.urn.length === 0 ||
-      identity.urn !== identity.urn.trim() ||
-      identity.name.length === 0 ||
-      identity.name !== identity.name.trim()
-    ) {
-      throw new Error('Substrait scalar function identity must be non-empty and trimmed.');
-    }
-    const existing = plan.extensions.find((entry) => {
-      if (entry.mappingType.case !== 'extensionFunction') return false;
-      const resolved = resolveFunctionReference(plan, entry.mappingType.value.functionAnchor);
-      if (!resolved.ok)
-        throw new Error(`Cannot author an ambiguous or dangling function: ${resolved.reason}`);
-      return resolved.value.urn === identity.urn && resolved.value.name === identity.name;
-    });
-    if (existing?.mappingType.case === 'extensionFunction') {
-      return {
-        functionAnchor: existing.mappingType.value.functionAnchor,
-        urnAnchor: existing.mappingType.value.extensionUrnReference,
-      };
-    }
-
-    let urn = plan.extensionUrns.find((entry) => entry.urn === identity.urn);
-    if (urn == null) {
-      urn = create(SimpleExtensionURNSchema, {
-        extensionUrnAnchor: nextUrnAnchor(plan),
-        urn: identity.urn,
-      });
-      plan.extensionUrns.push(urn);
-    }
-    const functionAnchor = nextFunctionAnchor(plan);
-    plan.extensions.push(
-      create(SimpleExtensionDeclarationSchema, {
-        mappingType: {
-          case: 'extensionFunction',
-          value: {
-            extensionUrnReference: urn.extensionUrnAnchor,
-            functionAnchor,
-            name: identity.name,
-          },
-        },
-      })
-    );
-    return { functionAnchor, urnAnchor: urn.extensionUrnAnchor };
-  },
+  ensureScalarFunction,
 
   scalarFunction(args: {
     functionReference: number;
@@ -174,26 +110,4 @@ export const dvtSubstraitExpression = {
     });
   },
   inspectScalarFunction: dvtSubstraitExpressionReader.inspectScalarFunction,
-
-  removeScalarFunctionDeclaration(
-    plan: Plan,
-    declaration: Readonly<{ functionAnchor: number; urnAnchor: number }>
-  ): void {
-    plan.extensions = plan.extensions.filter(
-      (entry) =>
-        entry.mappingType.case !== 'extensionFunction' ||
-        entry.mappingType.value.functionAnchor !== declaration.functionAnchor
-    );
-    if (
-      !plan.extensions.some(
-        (entry) =>
-          entry.mappingType.case === 'extensionFunction' &&
-          entry.mappingType.value.extensionUrnReference === declaration.urnAnchor
-      )
-    ) {
-      plan.extensionUrns = plan.extensionUrns.filter(
-        (entry) => entry.extensionUrnAnchor !== declaration.urnAnchor
-      );
-    }
-  },
 };

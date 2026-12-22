@@ -16,7 +16,7 @@ import {
   resolveCanvasStagedProducerDocument,
 } from './canvasStagedOperationDocument';
 import { encodeDvtSubstraitSemanticDocument } from './canvasDvtSubstraitSemanticDocument';
-import { dvtSubstraitTextComparison } from './canvasDvtSubstraitTextComparison';
+import { canvasFilterComparison } from './canvasFilterComparison';
 import { insertSelectedRelationTransform } from './canvasSelectedRelationTransform';
 import { applySelectedRelationDerivedOutput } from './canvasSelectedRelationDerivedOutput';
 import { applySelectedUnaryTool } from './relational-operator-form/applySelectedUnaryTool';
@@ -97,7 +97,7 @@ async function configureManualSample(
     fieldId,
     alias: 'metric',
     value: 'C-001',
-    capabilityId: dvtSubstraitTextComparison.capabilities[0]!.capabilityId,
+    capabilityId: canvasFilterComparison.capabilities[0]!.capabilityId,
     sortKeys: [{ fieldId, direction: SortField_SortDirection.DESC_NULLS_LAST }],
     offset: '1',
     count: '7',

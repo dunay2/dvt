@@ -8,7 +8,7 @@
 import { indexSubstraitRelations } from '@dvt/substrait-analysis';
 
 import { decodeDvtSubstraitSemanticDocument } from '../../../src/app/views/canvas/canvasDvtSubstraitSemanticDocument';
-import { dvtSubstraitTextComparison } from '../../../src/app/views/canvas/canvasDvtSubstraitTextComparison';
+import { canvasFilterComparison } from '../../../src/app/views/canvas/canvasFilterComparison';
 import { getE2eApiCalls } from '../../support/e2eApiStub';
 import { assertModelDraftIsDurable } from '../../support/modelPersistence';
 import { exteriorOutputColumns } from '../../support/relationalWorkbench/columns';
@@ -126,7 +126,7 @@ describe('Filter on selected input (controlled API boundary)', () => {
           expect(filter.case).to.equal('filter');
           if (filter.case === 'filter')
             expect(
-              dvtSubstraitTextComparison.inspect(document.plan, filter.value.condition)?.value
+              canvasFilterComparison.inspect(document.plan, filter.value.condition)?.value
             ).to.equal('updated');
         });
         cy.get('[data-operator="filter"]').click();
