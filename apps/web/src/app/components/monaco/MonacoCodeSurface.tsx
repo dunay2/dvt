@@ -1,6 +1,6 @@
 /** Owned concern: bind Monaco Editor as the shared code surface for viewer and local editor modes. */
 import Editor, { useMonaco } from '@monaco-editor/react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { editor } from 'monaco-editor';
 
 import type { MonacoCodeDiagnostic, MonacoCodeEditorMount } from './MonacoCodeEditor';
@@ -33,6 +33,38 @@ export type MonacoCodeSurfaceProps = Readonly<{
 configureMonacoLocalWorkers();
 const EMPTY_DIAGNOSTICS: readonly MonacoCodeDiagnostic[] = [];
 
+type MountedEditor = Readonly<{
+  instance: editor.IStandaloneCodeEditor;
+  api: typeof import('monaco-editor');
+}>;
+
+function emptyModelForPath(
+  { instance, api }: MountedEditor,
+  path: string | undefined
+): editor.ITextModel | null {
+  const model = instance.getModel();
+  if (!model || model.getValueLength() !== 0) return null;
+  if (model.canUndo() || model.canRedo()) return null;
+  if (path && model.uri.toString() !== api.Uri.parse(path).toString()) return null;
+  return model;
+}
+
+/** React's Monaco binding inserts late content with executeEdits, using the initially empty model's EOL. */
+function useInitialLineEnding(
+  mounted: MountedEditor | null,
+  path: string | undefined,
+  value: string
+): void {
+  const eol = /\r?\n/.exec(value)?.[0];
+  useLayoutEffect(() => {
+    if (!mounted || !eol) return;
+    const model = emptyModelForPath(mounted, path);
+    if (!model || model.getEOL() === eol) return;
+    const sequence = mounted.api.editor.EndOfLineSequence;
+    model.setEOL(eol === '\n' ? sequence.LF : sequence.CRLF);
+  }, [mounted, path, eol]);
+}
+
 export default function MonacoCodeSurface({
   ariaLabel,
   containerClassName = DEFAULT_MONACO_CONTAINER_CLASS_NAME,
@@ -48,10 +80,8 @@ export default function MonacoCodeSurface({
 }: MonacoCodeSurfaceProps) {
   const isReadOnly = readOnly;
   const monaco = useMonaco();
-  const [mounted, setMounted] = useState<Readonly<{
-    instance: editor.IStandaloneCodeEditor;
-    api: typeof import('monaco-editor');
-  }> | null>(null);
+  const [mounted, setMounted] = useState<MountedEditor | null>(null);
+  useInitialLineEnding(mounted, path, isReadOnly ? '' : value);
   const inspectRef = useRef(onInspectReference);
   useEffect(() => {
     inspectRef.current = onInspectReference;
@@ -128,7 +158,8 @@ export default function MonacoCodeSurface({
         onChange={
           isReadOnly
             ? undefined
-            : (nextValue) => {
+            : (nextValue, event) => {
+                if (event?.isEolChange && nextValue === '') return;
                 onChange?.(
                   value.startsWith('\uFEFF') && !nextValue?.startsWith('\uFEFF')
                     ? `\uFEFF${nextValue ?? ''}`

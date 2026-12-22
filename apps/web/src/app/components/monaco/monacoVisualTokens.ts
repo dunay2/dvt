@@ -25,21 +25,21 @@ export const monacoVisualClasses = {
 
 export const monacoTheme = 'dvt-dark' as const;
 
+function tokenPixels(value: string, rootSize: number): number | undefined {
+  const match = /^(\d+(?:\.\d+)?)(px|rem)$/.exec(value.trim());
+  if (!match) return undefined;
+  const size = Number(match[1]) * (match[2] === 'rem' ? rootSize : 1);
+  return Number.isFinite(size) && size > 0 ? size : undefined;
+}
+
 /** Monaco accepts numeric pixels; the scale itself stays owned by common CSS tokens. */
 function commonMonacoTypography() {
   if (typeof document === 'undefined' || typeof getComputedStyle !== 'function') return {};
   const style = getComputedStyle(document.documentElement);
   const rootSize = Number.parseFloat(style.fontSize);
-  const pixels = (name: string) => {
-    const value = style.getPropertyValue(name).trim();
-    const match = /^(\d+(?:\.\d+)?)(px|rem)$/.exec(value);
-    if (match == null) return undefined;
-    const size = Number(match[1]) * (match[2] === 'rem' ? rootSize : 1);
-    return Number.isFinite(size) && size > 0 ? size : undefined;
-  };
   const fontFamily = style.getPropertyValue('--font-mono').trim();
-  const fontSize = pixels('--text-mono');
-  const lineHeight = pixels('--text-mono-line-height');
+  const fontSize = tokenPixels(style.getPropertyValue('--text-mono'), rootSize);
+  const lineHeight = tokenPixels(style.getPropertyValue('--text-mono-line-height'), rootSize);
   return {
     ...(fontFamily ? { fontFamily } : {}),
     ...(fontSize == null ? {} : { fontSize }),
@@ -47,9 +47,31 @@ function commonMonacoTypography() {
   };
 }
 
-export function configureMonacoVisualTheme(
-  monaco: Readonly<{ editor: Pick<typeof editor, 'defineTheme'> }>
-): void {
+type MonacoVisualApi = Pick<typeof editor, 'defineTheme' | 'remeasureFonts'>;
+const pendingFonts = new WeakSet<FontFaceSet>();
+
+/** Monaco caches fallback glyph widths. Refresh the shared cache once when the code font arrives. */
+async function measureCodeFont(api: MonacoVisualApi): Promise<void> {
+  const fonts = globalThis.document?.fonts;
+  if (!fonts || pendingFonts.has(fonts)) return;
+  const { fontSize, fontFamily } = commonMonacoTypography();
+  if (!fontSize || !fontFamily) return;
+  const font = `${fontSize}px ${fontFamily}`;
+  if (fonts.check(font)) return;
+  pendingFonts.add(fonts);
+  try {
+    await fonts.load(font);
+  } catch {
+    // The fallback is still the rendered font. A later mount can retry.
+    return;
+  } finally {
+    pendingFonts.delete(fonts);
+  }
+  api.remeasureFonts();
+}
+
+export function configureMonacoVisualTheme(monaco: Readonly<{ editor: MonacoVisualApi }>): void {
+  void measureCodeFont(monaco.editor);
   monaco.editor.defineTheme(monacoTheme, {
     base: 'vs-dark',
     inherit: true,
