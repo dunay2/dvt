@@ -7,6 +7,7 @@
  */
 import type { ComponentProps } from 'react';
 import styles from './CanvasRelationalTreeInspection.module.css';
+import { CanvasModelInspectorDock } from './CanvasModelInspectorDock';
 import { CanvasRelationalTreeOperationShelf } from './CanvasRelationalTreeOperationShelf';
 import { CanvasRelationalTreeSideInspector } from './CanvasRelationalTreeSideInspector';
 import { CanvasRelationalTreeView } from './CanvasRelationalTreeView';
@@ -63,7 +64,9 @@ export function CanvasRelationalTreeInspection(
             modelOutput.inspect();
           }}
         />
-        <CanvasRelationalTreeSideInspector {...props} />
+        <CanvasModelInspectorDock projection={model.projection}>
+          <CanvasRelationalTreeSideInspector {...props} />
+        </CanvasModelInspectorDock>
       </div>
     </div>
   );

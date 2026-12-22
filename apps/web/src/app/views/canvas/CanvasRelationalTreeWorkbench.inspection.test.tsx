@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** Owned concern: relational workbench inspection behavior. */
-import React, { act } from 'react';
+import { act } from 'react';
 import { assert, beforeEach, describe, expect, it } from 'vitest';
 import { createCustomerOrdersJoin } from './canvasJoin.test-support';
 import { encodeDvtSubstraitSemanticDocument } from './canvasDvtSubstraitSemanticDocument';
@@ -27,12 +27,8 @@ function requireElement<T extends Element>(selector: string): T {
   return element;
 }
 
-function sourceExplorer(): Element {
-  const panel = requireElement('[data-slot="canvas-relational-tree-source-list"]').closest(
-    '[data-slot="canvas-explorer-panel"]'
-  );
-  assert(panel, 'The Source list must belong to the Explorer panel');
-  return panel;
+function inputList(): Element {
+  return requireElement('[data-slot="canvas-relational-tree-source-list"]');
 }
 
 async function renderJoin(): Promise<void> {
@@ -90,7 +86,7 @@ describe('Canvas relational-tree Workbench inspection', () => {
     expect(requireElement(SOURCE).textContent).not.toContain('Columns: 1');
   });
 
-  it('toggles the Source Explorer without remounting the tree and ignores repeated Enter', async () => {
+  it('keeps inputs on the right when the project Explorer closes and ignores repeated Enter', async () => {
     const tree = requireElement(TREE);
     const toggle = requireElement<HTMLButtonElement>(
       '[data-slot="canvas-explorer-elements-toggle"]'
@@ -98,7 +94,10 @@ describe('Canvas relational-tree Workbench inspection', () => {
 
     await act(async () => toggle.click());
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
-    expect(sourceExplorer().hasAttribute('hidden')).toBe(true);
+    expect(requireElement('[data-slot="canvas-explorer-panel"]').hasAttribute('hidden')).toBe(true);
+    expect(inputList().closest('[data-slot="canvas-explorer-panel"]')).toBeNull();
+    expect(inputList().closest('[data-slot="canvas-model-inspector-dock"]')).not.toBeNull();
+    expect(inputList().closest('[hidden]')).toBeNull();
     expect(container.querySelector(TREE)).toBe(tree);
 
     await act(async () => toggle.click());
@@ -114,9 +113,35 @@ describe('Canvas relational-tree Workbench inspection', () => {
       );
     });
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
-    expect(sourceExplorer().hasAttribute('hidden')).toBe(false);
+    expect(requireElement('[data-slot="canvas-explorer-panel"]').hasAttribute('hidden')).toBe(
+      false
+    );
+    expect(inputList().closest('[hidden]')).toBeNull();
     expect(container.querySelector(TREE)).toBe(tree);
     expect(container.querySelector(DETAIL)).toBeNull();
+  });
+
+  it('shows one instance per saved Read and exposes the model again from the background', async () => {
+    const dock = requireElement('[data-slot="canvas-model-inspector-dock"]');
+    expect(container.querySelectorAll('[data-slot="canvas-model-inputs"]')).toHaveLength(1);
+    expect(
+      [...dock.querySelectorAll('[data-slot="model-input-count"]')].map(
+        (count) => count.textContent
+      )
+    ).toEqual(['1', '1']);
+    expect(dock.querySelector('[data-slot="source-occurrence-add"]')).toBeNull();
+    const join = requireElement<HTMLButtonElement>('[role="treeitem"][data-operator="join"]');
+    await act(async () => join.click());
+    expect(dock.querySelector('[data-slot="canvas-relational-tree-inline-editor"]')).not.toBeNull();
+    const background = requireElement<HTMLElement>('[data-slot="canvas-relational-tree-viewport"]');
+    await act(async () => background.click());
+    expect(dock.querySelector('[data-slot="canvas-model-output-inspector"]')).not.toBeNull();
+    expect(
+      dock
+        .querySelector('[data-slot="canvas-operation-properties-tab"]')
+        ?.getAttribute('aria-selected')
+    ).toBe('true');
+    expect(container.querySelectorAll('[data-canvas-inspector="true"]')).toHaveLength(1);
   });
 
   it('shows JOIN conditions in Properties and keeps Source selection interactive', async () => {

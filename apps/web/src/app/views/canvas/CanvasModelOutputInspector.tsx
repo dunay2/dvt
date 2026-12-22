@@ -108,7 +108,7 @@ function ModelOutputComposition({
           <li
             key={step.locator}
             data-kind={step.kind}
-            data-operator={step.node.operator}
+            data-step-operator={step.node.operator}
             className="flex items-start gap-3 rounded-md border border-(--border-subtle) bg-(--surface-elevated) px-3 py-2.5"
           >
             <span className="grid size-6 shrink-0 place-items-center rounded-full border border-(--border-default) text-[10px] text-(--text-muted)">

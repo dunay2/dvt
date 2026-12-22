@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import React, { act, useState } from 'react';
+import { act, createRef, useState } from 'react';
 import {
   TransformSqlProjectionResponseSchema,
   type TransformSqlProjectionRequest,
@@ -86,7 +86,7 @@ describe('Model composition Workbench', () => {
       );
       await clickControl(container, outputCard);
       const step = container.querySelector(
-        '[data-slot="canvas-model-composition-steps"] [data-operator="join"]'
+        '[data-slot="canvas-model-composition-steps"] [data-step-operator="join"]'
       )!;
       expect(step.textContent).toContain('INNER JOIN');
       expect(step.textContent).not.toContain('left_join');
@@ -217,9 +217,9 @@ describe('Model composition Workbench', () => {
         ?.getAttribute('aria-selected')
     ).toBe('true');
     expect(container.querySelectorAll('[data-canvas-inspector="true"]')).toHaveLength(1);
-    expect(panel.parentElement?.parentElement?.dataset.slot).toBe(
-      'canvas-relational-tree-inspection'
-    );
+    const dock = panel.closest('[data-slot="canvas-model-inspector-dock"]');
+    expect(dock?.closest('[data-slot="canvas-relational-tree-inspection"]')).toBeTruthy();
+    expect(dock?.querySelector('[data-slot="canvas-model-inputs"]')).toBeTruthy();
     expect(
       container.querySelector('[data-slot="canvas-contextual-workbench-drag-handle"]')
     ).toBeNull();
@@ -294,7 +294,7 @@ describe('Model composition Workbench', () => {
     const projectTransformSql = vi
       .fn()
       .mockRejectedValue(new Error('Unexpected SQL query while editing'));
-    const handle = React.createRef<CanvasRelationalTreeWorkbenchHandle>();
+    const handle = createRef<CanvasRelationalTreeWorkbenchHandle>();
     await act(async () =>
       root.render(
         <CanvasRelationalTreeWorkbench

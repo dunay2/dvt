@@ -19,6 +19,9 @@ import {
   transformNode,
 } from './CanvasRelationalTreeWorkbench.test-support';
 
+function expectInstanceCount(expected: string): void {
+  expect(container.querySelector('[data-slot="model-input-count"]')?.textContent).toBe(expected);
+}
 describe('Canvas relational-tree source removal', () => {
   setupWorkbenchTest();
 
@@ -81,6 +84,10 @@ describe('Canvas relational-tree source removal', () => {
         );
       }
       expect(container.querySelectorAll('[data-operator="read"]')).toHaveLength(0);
+      expectInstanceCount('0');
+      expect(
+        container.querySelector('[data-slot="canvas-relational-tree-source"]')?.textContent
+      ).toContain('Pending');
       expect(container.querySelector('[data-slot="canvas-relational-tree-output"]')).not.toBeNull();
       expect(container.querySelector('[data-slot="canvas-relational-output-edge"]')).toBeNull();
       expect(container.querySelector('[data-slot="canvas-relational-pending-edge"]')).toBeNull();
@@ -90,6 +97,7 @@ describe('Canvas relational-tree source removal', () => {
       await dropWorkbenchSource(source.id);
       await act(async () => handle.current!.cancel());
       expect(handle.current!.hasUnappliedChanges).toBe(false);
+      expectInstanceCount(state === 'saved' ? '1' : '0');
       if (state === 'saved')
         expect(
           container.querySelector('[data-operator="read"]')?.getAttribute('data-relation-id')

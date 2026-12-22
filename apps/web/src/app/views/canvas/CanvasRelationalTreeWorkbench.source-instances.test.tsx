@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /** Source drops create independent, discardable relation occurrences. */
-import React, { act } from 'react';
+import { act } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { CanvasRelationalTreeWorkbench } from './CanvasRelationalTreeWorkbench';
 import { dropWorkbenchSource } from './CanvasRelationalTreeWorkbench.gestures.test-support';
@@ -66,6 +66,9 @@ describe('Canvas relational-tree source instances', () => {
     const original = Array.from(container.querySelectorAll('[data-operator="read"]'), (node) =>
       node.getAttribute('data-relation-id')
     );
+    const count = (): string | null | undefined =>
+      container.querySelector('[data-slot="model-input-count"]')?.textContent;
+    expect(count()).toBe(String(original.length));
     for (let ordinal = 0; ordinal < 3; ordinal++)
       await dropWorkbenchSource(graph.source.id, 400 + ordinal * 40);
 
@@ -73,6 +76,7 @@ describe('Canvas relational-tree source instances', () => {
     const ids = reads.map((node) => node.getAttribute('data-relation-id'));
     expect(new Set(ids).size).toBe(original.length + 3);
     expect(ids).toEqual(expect.arrayContaining(original));
+    expect(count()).toBe(String(original.length + 3));
     await act(async () =>
       container
         .querySelector<HTMLButtonElement>('[data-slot="canvas-relational-tree-cancel"]')!
@@ -80,6 +84,7 @@ describe('Canvas relational-tree source instances', () => {
     );
     expect(container.querySelectorAll('[data-pending="true"]')).toHaveLength(0);
     expect(container.querySelectorAll('[data-operator="read"]')).toHaveLength(original.length);
+    expect(count()).toBe(String(original.length));
     expect(apply).not.toHaveBeenCalled();
   });
 });

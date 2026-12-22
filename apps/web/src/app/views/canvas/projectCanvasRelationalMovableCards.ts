@@ -34,6 +34,8 @@ export function projectCanvasRelationalMovableCards(layout: CanvasRelationalTree
       id: placed.node.relationId ?? placed.node.locator,
       x: placed.x,
       y: placed.y,
+      width: placed.width,
+      height: placed.height,
       offset: layout.expansionFrame?.offsets.get(placed.node.relationId ?? placed.node.locator),
     })),
     ...(layout.output == null
@@ -43,6 +45,8 @@ export function projectCanvasRelationalMovableCards(layout: CanvasRelationalTree
             id: CANVAS_RELATIONAL_OUTPUT_POSITION_ID,
             x: layout.output.x,
             y: layout.output.y,
+            width: layout.output.width,
+            height: layout.output.height,
             offset: layout.expansionFrame?.offsets.get(CANVAS_RELATIONAL_OUTPUT_POSITION_ID),
           },
         ]),

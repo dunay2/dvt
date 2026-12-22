@@ -302,10 +302,17 @@ describe('model-session', () => {
     cy.get('[data-operator="join"]').click();
     cy.get('[data-slot="canvas-relational-tree-inline-editor"]:visible').then(($editor) => {
       const properties = $editor[0]!.getBoundingClientRect();
+      const dock = $editor.closest('[data-slot="canvas-model-inspector-dock"]');
+      const panel = dock[0]!.getBoundingClientRect();
+      const inputs = dock.find('[data-slot="canvas-model-inputs"]')[0]!.getBoundingClientRect();
+      expect(properties.top).to.be.at.least(inputs.bottom - 1);
+      expect(properties.left).to.be.closeTo(panel.left, 2);
+      expect(dock.find('[data-slot="source-occurrence-add"]')).to.have.length(0);
       cy.get('[data-slot="canvas-relational-tree-viewport"]').should(($viewport) => {
         const tree = $viewport[0]!.getBoundingClientRect();
         expect(properties.left).to.be.at.least(tree.right - 1);
-        expect(Math.abs(properties.top - tree.top)).to.be.lessThan(2);
+        expect(Math.abs(panel.top - tree.top)).to.be.lessThan(2);
+        expect(Math.abs(panel.bottom - tree.bottom)).to.be.lessThan(2);
       });
     });
     setWorkbenchInputsOpen(true);

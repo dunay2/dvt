@@ -6,7 +6,11 @@ import {
   type CanvasRelationalTreeLayout,
 } from '../canvasRelationalTreeGeometry';
 import type { CanvasRelationalTreeNode } from '../canvasRelationalTreeProjection';
-import type { CanvasRelationalTreeNodeSize } from '../canvasRelationalTreeGeometryMetrics';
+import { placeNewRelationalCard } from '../canvasRelationalUnplacedCards';
+import {
+  RELATIONAL_CARD_SIZE,
+  type CanvasRelationalTreeNodeSize,
+} from '../canvasRelationalTreeGeometryMetrics';
 import type { projectCanvasRelationalMovableCards } from '../projectCanvasRelationalMovableCards';
 
 type Positions = ReadonlyMap<string, CardPosition>;
@@ -83,7 +87,11 @@ export function createRelationalMovementCommands(
     finishMovement: (cancel: boolean) =>
       finishRelationalMovement(context, cancel, onPositionsChange),
     setPosition(id: string, position: CardPosition) {
-      const next = placeRelationalCard(context, id, position, emptyPositions);
+      const cards = context.displayedCards.current;
+      const location = cards.some((card) => card.id === id)
+        ? position
+        : placeNewRelationalCard(position, RELATIONAL_CARD_SIZE, cards);
+      const next = placeRelationalCard(context, id, location, emptyPositions);
       onPositionsChange?.(next);
     },
     retainPositions: (id?: string) => retainRelationalPositions(context, id, onPositionsChange),

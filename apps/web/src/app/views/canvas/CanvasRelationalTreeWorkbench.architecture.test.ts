@@ -80,7 +80,16 @@ describe('Canvas relational Workbench composition boundaries', () => {
     expect(CatalogueMemoSource).not.toMatch(
       /\b(?:useState|useEffect|useQuery|useMutation|useSyncExternalStore|fetch)\s*\(|\.(?:subscribe|apply)\s*\(/
     );
-    expect(WorkbenchModelSource).toContain('useCanvasRelationalTreeCatalogue(');
+    const dock = readSource('CanvasModelInspectorDock.tsx');
+    expect(dock.match(/\buseCanvasRelationalTreeCatalogue\s*\(/g)).toHaveLength(1);
+    expect(dock).toContain('projection');
+    expect(WorkbenchModelSource).not.toContain('useCanvasRelationalTreeCatalogue(');
+    expect(readSource('CanvasRelationalTreeAuthoring.tsx')).toContain(
+      'projection={projection.projection}'
+    );
+    expect(readSource('CanvasRelationalTreeInspection.tsx')).toContain(
+      'projection={model.projection}'
+    );
   });
   it('routes Models to one editor owner', () => {
     expect(CanvasShellSource).toContain('buildCanvasModelWorkbenchLayout(');

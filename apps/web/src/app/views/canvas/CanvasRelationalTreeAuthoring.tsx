@@ -1,4 +1,5 @@
 /** Own the authoring toolbar, viewport and inspector against the existing workbench session. */
+import { CanvasModelInspectorDock } from './CanvasModelInspectorDock';
 import { CanvasRelationalTreeDraftViewport } from './CanvasRelationalTreeDraftViewport';
 import { CanvasRelationalTreeOperationShelf } from './CanvasRelationalTreeOperationShelf';
 import { CanvasRelationalTreeAuthoringTemplate } from './CanvasRelationalTreeAuthoring.templates';
@@ -88,7 +89,7 @@ export function CanvasRelationalTreeAuthoring({
         />
       }
       inspector={
-        <>
+        <CanvasModelInspectorDock projection={projection.projection}>
           <CanvasRelationalOperationDraftInspector
             data={data}
             actions={actions}
@@ -110,7 +111,7 @@ export function CanvasRelationalTreeAuthoring({
               onClose={closeOutput}
             />
           ) : null}
-        </>
+        </CanvasModelInspectorDock>
       }
     />
   );

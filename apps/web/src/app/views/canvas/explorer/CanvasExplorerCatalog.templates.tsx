@@ -82,6 +82,7 @@ export function CanvasExplorerSection({
 }
 
 export function CanvasExplorerSearch({
+  slot = 'canvas-explorer-catalogue-search',
   label,
   value,
   onChange,
@@ -89,6 +90,7 @@ export function CanvasExplorerSearch({
   empty = false,
 }: Readonly<{
   label: string;
+  slot?: 'canvas-explorer-catalogue-search' | 'canvas-model-input-search';
   value: string;
   onChange: (value: string) => void;
   clearLabel?: string;
@@ -106,7 +108,7 @@ export function CanvasExplorerSearch({
       <input
         ref={input}
         type="search"
-        data-slot="canvas-explorer-catalogue-search"
+        data-slot={slot}
         value={value}
         onChange={(event) => onChange(event.currentTarget.value)}
         aria-label={label}
