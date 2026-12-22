@@ -7,14 +7,16 @@ import { sampleFrames } from './canvasFrameSampler';
 import { getE2eApiCalls, stubE2eJsonApi } from './e2eApiStub';
 import { expectWorkbenchCardInFrame, visitWorkbenchCanvas } from './relationalWorkbench/navigation';
 import { stubWorkbenchScenario } from './relationalWorkbench/scenario';
-import { visitWithE2eWorkspaceSession } from './workspaceSession';
+import { E2E_WORKSPACE_SESSION, visitWithE2eWorkspaceSession } from './workspaceSession';
 
 const tab = '[data-slot="canvas-workspace-tab"]';
 const card = '.react-flow__node';
 
-function twoDocuments(modelName = 'Alternate'): void {
+function twoDocuments(modelName = 'Alternate'): string {
   const draft = stubWorkbenchScenario('generated', { includeLooseNode: true });
   stubE2eJsonApi('GET', '/workspace/files', []);
+  stubE2eJsonApi('POST', '/runs/start', {}, { statusCode: 409 });
+  stubE2eJsonApi('POST', '/plans/preview', {}, { statusCode: 409 });
   const empty = draft.nodes.find((node) => node.id === 'orphan-transform-1');
   if (!empty) throw new Error('Missing second document model');
   const model = { ...empty, id: 'alternate-model', name: modelName };
@@ -33,6 +35,7 @@ function twoDocuments(modelName = 'Alternate'): void {
       canvases: [...(draft.canvases ?? []), other],
     })
   );
+  return draft.canvas.id!;
 }
 
 function verifyActivation(destination: string, model: string, state = 'aria-selected'): void {
@@ -108,7 +111,64 @@ function assertEditorColumn(): void {
   });
 }
 
+function visitWorksheetLink(canvasId: string, model: string, label: string, writes: number): void {
+  const {
+    tenantId: tenant,
+    projectId: project,
+    environmentId: environment,
+  } = E2E_WORKSPACE_SESSION;
+  const search =
+    '?' +
+    new URLSearchParams({ fromWorksheet: '1', model, canvasId, tenant, project, environment });
+  visitWithE2eWorkspaceSession('/canvas' + search);
+  cy.contains('[data-slot="canvas-model-main-tab"]', label).should(
+    'have.attr',
+    'aria-selected',
+    'true'
+  );
+  cy.get('[data-slot="project-flow"][data-flow-id="' + canvasId + '"]:visible').should(
+    'have.attr',
+    'aria-current',
+    'page'
+  );
+  cy.location('search').should('equal', search);
+  cy.then(() => {
+    const changes = getE2eApiCalls('/workspace/graph/draft', 'PUT');
+    expect(changes).to.have.length(writes);
+    const prior = parseWorkspaceGraphDraftSaveRequest(changes[0]!.body).draft.canvases?.find(
+      (doc) => doc.canvas.id !== 'alternate-flow'
+    );
+    expect(prior?.nodeIds).to.include.members([
+      'orphan-transform-1',
+      'dvt-transform-1',
+      'source-1',
+    ]);
+    expect(getE2eApiCalls('/runs/start', 'POST')).to.have.length(0);
+    expect(getE2eApiCalls('/plans/preview', 'POST')).to.have.length(0);
+  });
+}
+
 export function registerCanvasDocumentFrames(): void {
+  it('lists project Flows before the first Canvas mount from SQL, then opens the requested Flow', () => {
+    twoDocuments('Sales');
+    visitWithE2eWorkspaceSession('/sql');
+    const flow = '[data-slot="project-flow"][data-flow-id="alternate-flow"]:visible';
+    cy.get(flow).should('be.enabled').click();
+    cy.location('pathname').should('equal', '/canvas');
+    cy.get('[data-slot="shell-active-canvas-identity"][data-canvas-id="alternate-flow"]').should(
+      'be.visible'
+    );
+    cy.get(flow).should('have.attr', 'aria-current', 'page');
+    checkRenderedModel('alternate-model');
+    cy.then(() => expect(getE2eApiCalls('/workspace/graph/draft', 'PUT')).to.have.length(1));
+  });
+  it('opens the exact saved worksheet model in either Flow without executing or resaving on reload', () => {
+    const first = twoDocuments();
+    visitWorksheetLink('alternate-flow', 'alternate-model', 'Alternate', 1);
+    visitWorksheetLink('alternate-flow', 'alternate-model', 'Alternate', 1);
+    visitWorksheetLink(first, 'dvt-transform-1', 'Transform 1', 2);
+    visitWorksheetLink(first, 'dvt-transform-1', 'Transform 1', 2);
+  });
   it('reopens a closed Flow from the project tree under one retained strip', () => {
     cy.viewport(1360, 900);
     twoDocuments('Sales');

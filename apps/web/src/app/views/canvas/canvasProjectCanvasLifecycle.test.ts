@@ -77,6 +77,63 @@ function buildDraft(): WorkspaceGraphAuthoringDraft {
 }
 
 describe('canvasProjectCanvasLifecycle', () => {
+  it('refuses another Flow’s model before issuing the selection write', async () => {
+    const draft = buildDraft();
+    const { args, draftRepository, setDraftSaveStatus } = buildCommandArgs({
+      currentDraftPayload: draft,
+      graphDraftQuery: {
+        data: createWritableCanvasAuthoringDraftReadModel(
+          buildRecord({ draft }),
+          buildGraphDraftAuthority(null)
+        ),
+        isPending: false,
+        isError: false,
+      },
+    });
+    const saved = await executeSelectCanvasDocumentCommand({
+      ...args,
+      restoreLayout: vi.fn(),
+      canvasId: 'canvas-ingest',
+      requiredModelId: 'model_orders',
+    });
+    expect(saved).toBe(false);
+    expect(draftRepository.saveGraphDraft).not.toHaveBeenCalled();
+    expect(setDraftSaveStatus).not.toHaveBeenCalled();
+  });
+
+  it('requires both membership and an authoritative model node in the destination', () => {
+    const draft = buildDraft();
+    const active = buildDraftWithSelectedProjectCanvas({
+      currentDraft: draft,
+      canvasId: 'canvas-ingest',
+    })!;
+    const select = (
+      currentDraft: WorkspaceGraphAuthoringDraft
+    ): WorkspaceGraphAuthoringDraft | null =>
+      buildDraftWithSelectedProjectCanvas({
+        currentDraft,
+        canvasId: 'canvas-modeling',
+        requiredModelId: 'model_orders',
+      });
+    expect(select(active)?.canvas.id).toBe('canvas-modeling');
+    for (const patch of [
+      { nodeIds: [] },
+      { nodes: [] },
+      { nodes: draft.nodes.map((node) => ({ ...node, role: 'input' as const })) },
+      {
+        nodes: draft.nodes.map((node) => ({
+          ...node,
+          metadata: { authority: 'dbt-project-files' },
+        })),
+      },
+    ]) {
+      const canvases = active.canvases?.map((c) =>
+        c.canvas.id === 'canvas-modeling' ? { ...c, ...patch } : c
+      );
+      expect(select({ ...active, canvases })).toBeNull();
+    }
+  });
+
   it.each([
     ['confirmed', 'server', 'idle'],
     ['confirmed', 'network', 'idle'],

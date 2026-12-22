@@ -72,7 +72,10 @@ async function executeProjectCanvasDraftSave(
 }
 
 export async function executeSelectCanvasDocumentCommand(
-  args: CanvasProjectCanvasLifecycleCommandDto & { canvasId: string }
+  args: CanvasProjectCanvasLifecycleCommandDto & {
+    canvasId: string;
+    requiredModelId?: string | undefined;
+  }
 ): Promise<boolean> {
   const expectedRevision = resolveExpectedRevision(args);
   const draft =
@@ -81,6 +84,7 @@ export async function executeSelectCanvasDocumentCommand(
       : buildDraftWithSelectedProjectCanvas({
           currentDraft: args.currentDraftPayload,
           canvasId: args.canvasId,
+          requiredModelId: args.requiredModelId,
         });
 
   return executeProjectCanvasDraftSave(

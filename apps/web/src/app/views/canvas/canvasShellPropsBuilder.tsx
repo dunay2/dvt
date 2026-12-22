@@ -2,6 +2,7 @@
  * Owned concern: build the route-owned CanvasShell contract from controller and route posture.
  */
 import { useCallback, useMemo } from 'react';
+import { resolveActiveProjectCanvasId } from './canvasProjectCanvasLifecycle';
 import { buildCanvasShellChromeCommands } from './canvasShellChromeCommandsBuilder';
 import { buildCanvasShellGraphCommands } from './canvasShellGraphCommandsBuilder';
 import { buildCanvasShellGraph } from './canvasShellGraphBuilder';
@@ -199,7 +200,11 @@ export function useCanvasShellCanvasCommands({
 }: CanvasShellRouteComposerArgs): CanvasShellProps['canvasCommands'] {
   const { handleCreateCanvasDocument, handleSelectCanvasDocument } = controller;
   const kind = routeViewState.canvasDocument?.kind;
-  const saving = routeViewState.draftSaveStatus === 'saving';
+  const draft = controller.persistedDraft?.draft;
+  const synchronizing =
+    controller.canAddCanvasDocument &&
+    resolveActiveProjectCanvasId(draft) !== routeViewState.activeCanvasId;
+  const saving = routeViewState.draftSaveStatus === 'saving' || synchronizing;
   const available =
     controller.canAddCanvasDocument &&
     routeViewState.effectiveUserPermissions.canEditEdges &&
@@ -215,7 +220,12 @@ export function useCanvasShellCanvasCommands({
     },
     [handleSelectCanvasDocument]
   );
-  return { onAddCanvas, onSelectCanvas: saving ? undefined : onSelectCanvas };
+  return {
+    onAddCanvas,
+    onSelectCanvas: available ? onSelectCanvas : undefined,
+    documentPending: saving && !routeViewState.draftAccessPosture.mutationBlocked,
+    documentMembers: draft?.nodeIds,
+  };
 }
 
 export function buildCanvasShellProps(

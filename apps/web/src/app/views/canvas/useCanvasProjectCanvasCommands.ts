@@ -52,7 +52,8 @@ function useSelectCanvasDocument(
   report: ReturnType<typeof useReportCanvasOperation>
 ): CanvasDraftLifecycle['handleSelectCanvasDocument'] {
   return useCallback(
-    async (canvasId, onSelected) => {
+    async (canvasId, onSelected, guard) => {
+      if (guard && !guard.stillCurrent()) return;
       const title =
         listProjectCanvasDocuments(commandDto.currentDraftPayload).find(
           (canvas) => canvas.id === canvasId
@@ -63,9 +64,16 @@ function useSelectCanvasDocument(
           success: canvasViewCopy.canvasSelectionSaved,
           error: canvasViewCopy.canvasSelectionFailed,
         },
-        () => executeSelectCanvasDocumentCommand({ ...commandDto, canvasId })
+        () =>
+          executeSelectCanvasDocumentCommand({
+            ...commandDto,
+            canvasId,
+            requiredModelId: guard?.requiredModelId,
+          })
       );
+      if (guard && !guard.stillCurrent()) return;
       if (saved) onSelected?.();
+      else guard?.onRejected();
     },
     [commandDto, report]
   );

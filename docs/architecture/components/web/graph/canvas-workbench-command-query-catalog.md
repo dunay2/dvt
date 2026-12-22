@@ -277,6 +277,26 @@ and confirmed membership revocation fail closed. Existing explicit tab requests
 and Overview request epochs remain authoritative.
 [Inspection intent and boundaries](https://github.com/dunay2/dvt/issues/3765#issuecomment-6729355692).
 
+### Worksheet links to a saved Flow
+
+`SelectProjectCanvas` admits a worksheet link only for the current tenant, project
+and environment. A unique Flow id and a model belonging to that Flow are required.
+A direct SQL session may request just the Flow with an explicit `open=flow`
+discriminator and no model. It reads the same authorized draft catalogue until
+the retained workbench publishes the project session. A link omitting the model
+without this discriminator is invalid.
+The route performs no write when it already owns the destination. Otherwise the
+selection command verifies the model against the destination workspace before
+the guarded revision write. The workbench waits for that Flow's graph, then
+dispatches the existing model selection once. A new navigation supersedes a
+pending continuation. The Run return path keeps its own authority checks.
+
+An invalid scope, foreign model, read-only switch or failed save retains the
+request and offers retry or an explicit return to the current Flow. A retry
+checks the current scope and revision again. No link may prepare a preview or
+start a Run. Tests cover both navigation directions, same-Flow reload, rejection
+before a write, failed persistence, stale completion and StrictMode replay.
+
 ## C&Q Summary
 
 ### Existing transform preview projection boundary

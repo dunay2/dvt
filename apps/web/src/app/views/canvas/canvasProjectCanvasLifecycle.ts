@@ -7,6 +7,9 @@ import type {
 
 import type { CanvasCreateCanvasDocumentCommand } from './canvasDraftLifecycle.types';
 
+import { projectAuthoringNodeToCanonical } from '../../services/workspace/workspaceGraphDraftProjection';
+import { canOpenCanvasRelationalTreeWorkbench } from './canvasModelEligibility';
+
 export type ProjectCanvasDocument = WorkspaceGraphAuthoringCanvasDocument & { id: string };
 
 function slugifyCanvasIdPart(value: string): string {
@@ -134,27 +137,25 @@ export function normalizeProjectCanvasDraft(
   return workspaceToDraft(selectedWorkspace, canvases);
 }
 
+function hasProjectIdentity(draft: WorkspaceGraphAuthoringDraft): boolean {
+  return draft.canvases != null || draft.activeCanvasId != null || draft.canvas.id != null;
+}
+
 export function preserveProjectCanvasWorkspaces(args: {
   currentDraft: WorkspaceGraphAuthoringDraft;
   baselineDraft: WorkspaceGraphAuthoringDraft | null | undefined;
 }): WorkspaceGraphAuthoringDraft {
   const { currentDraft, baselineDraft } = args;
-  if (
-    baselineDraft?.canvases == null &&
-    baselineDraft?.activeCanvasId == null &&
-    baselineDraft?.canvas.id == null
-  ) {
-    return currentDraft;
-  }
+  if (!baselineDraft || !hasProjectIdentity(baselineDraft)) return currentDraft;
 
   return normalizeProjectCanvasDraft({
     ...currentDraft,
     canvas: {
-      ...(baselineDraft?.canvas ?? {}),
+      ...baselineDraft.canvas,
       ...currentDraft.canvas,
     },
-    activeCanvasId: baselineDraft?.activeCanvasId ?? currentDraft.canvas.id,
-    canvases: baselineDraft?.canvases,
+    activeCanvasId: baselineDraft.activeCanvasId ?? currentDraft.canvas.id,
+    canvases: baselineDraft.canvases,
   });
 }
 
@@ -195,16 +196,36 @@ export function buildDraftWithCreatedProjectCanvas(args: {
   return workspaceToDraft(nextWorkspace, [...(normalizedDraft.canvases ?? []), nextWorkspace]);
 }
 
+export type ProjectCanvasSelectionGuard = Readonly<{
+  requiredModelId?: string | undefined;
+  stillCurrent: () => boolean;
+  onRejected: () => void;
+}>;
+
+export type SelectProjectCanvas<Result = void> = (
+  canvasId: string,
+  onSelected?: () => void,
+  guard?: ProjectCanvasSelectionGuard
+) => Result;
+
+function ownsModel(workspace: WorkspaceGraphAuthoringCanvasWorkspace, id: string): boolean {
+  if (!workspace.nodeIds.includes(id)) return false;
+  const nodes = workspace.nodes.filter((node) => node.id === id);
+  return (
+    nodes.length === 1 &&
+    canOpenCanvasRelationalTreeWorkbench(projectAuthoringNodeToCanonical(nodes[0]!))
+  );
+}
+
 export function buildDraftWithSelectedProjectCanvas(args: {
   currentDraft: WorkspaceGraphAuthoringDraft;
   canvasId: string;
+  requiredModelId?: string | undefined;
 }): WorkspaceGraphAuthoringDraft | null {
-  const normalizedDraft = normalizeProjectCanvasDraft(args.currentDraft);
-  const targetWorkspace = normalizedDraft.canvases?.find(
-    (workspace) => workspace.canvas.id === args.canvasId
-  );
-
-  return targetWorkspace == null
-    ? null
-    : workspaceToDraft(targetWorkspace, normalizedDraft.canvases ?? []);
+  const { canvases = [] } = normalizeProjectCanvasDraft(args.currentDraft);
+  const matching = canvases.filter((workspace) => workspace.canvas.id === args.canvasId);
+  if (matching.length !== 1) return null;
+  const target = matching[0]!;
+  if (args.requiredModelId != null && !ownsModel(target, args.requiredModelId)) return null;
+  return workspaceToDraft(target, canvases);
 }

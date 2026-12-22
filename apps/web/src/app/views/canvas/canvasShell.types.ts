@@ -23,7 +23,7 @@ import type { CanvasDraftStatusState } from './canvasDraftStatusState';
 import type { CanvasInspectorAuthoringContract } from './canvasInspectorAuthoring.types';
 import type { CanvasRelationalTreeAuthoringContract } from './canvasRelationalTreeWorkbench.types';
 import type { CanvasNodeWorkbenchContribution } from './canvasNodeWorkbenchContribution';
-import type { ProjectCanvasDocument } from './canvasProjectCanvasLifecycle';
+import type { ProjectCanvasDocument, SelectProjectCanvas } from './canvasProjectCanvasLifecycle';
 import type { WorkspaceOption } from '../../services/config/workspaceConfig';
 import type { RuntimeCapabilities } from '../../plugins/registry';
 import type { PlanRunReadinessReadModel } from './canvasPlanReadiness';
@@ -176,7 +176,9 @@ export type CanvasShellChromeCommands = {
 
 export type CanvasShellCanvasCommands = {
   onAddCanvas?: (title: string) => Promise<void>;
-  onSelectCanvas?: (canvasId: string, onSelected?: () => void) => void;
+  onSelectCanvas?: SelectProjectCanvas;
+  documentPending?: boolean;
+  documentMembers?: readonly string[] | undefined;
 };
 
 export type CanvasShellWorkspaceCommands = Readonly<{

@@ -6,8 +6,11 @@ import { CanvasExplorerSection } from './CanvasExplorerCatalog.templates';
 import { normalizeCatalogueQuery } from './canvasExplorerSearch';
 import styles from './CanvasExplorer.module.css';
 
-export function useMatchingFlows(query: string) {
-  const catalogue = useContext(ProjectFlows)?.entries;
+export type FlowEntries = NonNullable<React.ContextType<typeof ProjectFlows>>['entries'];
+
+export function useMatchingFlows(query: string, direct?: FlowEntries) {
+  const entries = useContext(ProjectFlows)?.entries;
+  const catalogue = entries?.length ? entries : direct;
   const search = normalizeCatalogueQuery(query);
   if (!catalogue?.length) return null;
   return catalogue.filter(({ title }) => normalizeCatalogueQuery(title).includes(search));

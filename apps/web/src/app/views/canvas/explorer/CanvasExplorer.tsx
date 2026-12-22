@@ -25,6 +25,7 @@ import { useShellActivityRail } from '../../../components/shell/ShellActivityRai
 import { useApplicationLanguageStore } from '../../../stores/applicationLanguageStore';
 import { useUiLayoutStore } from '../../../stores/uiLayoutStore';
 import { WorkbenchExplorer } from './WorkbenchExplorer';
+import { useExplorerCollapse } from './ExplorerLayout';
 import { CanvasExplorerTemplate } from './CanvasExplorer.templates';
 import type {
   CanvasExplorerActivityRail,
@@ -97,6 +98,7 @@ export function CanvasExplorer({
     if (!event.repeat) toggle(key);
   };
   const foreground = useContext(WorkbenchDocumentVisibility);
+  useExplorerCollapse(collapse, visible && expanded && foreground);
   const browsing =
     ownsDock &&
     expanded &&
