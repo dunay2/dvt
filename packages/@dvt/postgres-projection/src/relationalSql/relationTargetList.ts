@@ -29,10 +29,10 @@ export function inheritRelationOrder(
   }));
 }
 
-function emittedColumns(
-  columns: RelationBody['columns'],
+export function emittedColumns<T>(
+  columns: readonly T[],
   common: RelCommon | undefined
-): RelationBody['columns'] {
+): readonly T[] {
   if (common?.emitKind.case !== 'emit') return columns;
   return common.emitKind.value.outputMapping.map(
     (ordinal) => columns[ordinal] ?? unsupported('Emit ordinal is outside the SQL input.')

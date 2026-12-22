@@ -121,7 +121,9 @@ function sqlPresentationMessage(
     case 'unchanged':
       return copy.inspectorSqlUnchangedMessage;
     case 'retained':
-      return copy.inspectorSqlRetainedMessage;
+      return presentation.diagnostic?.code === 'view_definition_unsupported'
+        ? copy.inspectorSqlViewReferenceMessage
+        : copy.inspectorSqlRetainedMessage;
     default:
       return copy.inspectorSqlOriginalLabel;
   }
@@ -192,6 +194,7 @@ function sqlTraceContent(
     native_validation_failed: copy.inspectorSqlNativeValidationMessage,
     missing_resolution: copy.inspectorSqlMissingResolutionMessage,
     unsupported_shape: copy.inspectorSqlUnsupportedShapeMessage,
+    view_definition_unsupported: copy.inspectorSqlViewDefinitionMessage,
     unknown_reference: copy.inspectorSqlUnknownReferenceMessage,
     ambiguous_reference: copy.inspectorSqlAmbiguousReferenceMessage,
     duplicate_binding: copy.inspectorSqlDuplicateBindingMessage,

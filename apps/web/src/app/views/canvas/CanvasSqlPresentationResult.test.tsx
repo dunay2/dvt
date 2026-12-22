@@ -105,6 +105,43 @@ describe('SQL presentation result', () => {
     }
   });
 
+  it('identifies an opaque source view without suggesting that its SELECT failed', () => {
+    const { language, configureApplicationLanguage } = useApplicationLanguageStore.getState();
+    const sql = 'SELECT id FROM raw.client';
+    try {
+      act(() => {
+        configureApplicationLanguage('es');
+        root.render(
+          <CanvasSqlPresentationResult
+            result={{
+              sql,
+              presentation: {
+                status: 'retained',
+                diagnostic: { code: 'view_definition_unsupported', path: '$' },
+              },
+            }}
+          >
+            {(value) => <pre>{value}</pre>}
+          </CanvasSqlPresentationResult>
+        );
+      });
+      expect(container.querySelector('p')?.textContent).toBe(
+        'Se conserva la referencia a la vista de origen.'
+      );
+      const trace = openTrace();
+      expect(trace.textContent).toContain(
+        'La definición interna de una vista queda fuera del análisis.'
+      );
+      act(() => configureApplicationLanguage('en'));
+      expect(trace.textContent).toContain(
+        'The internal definition of a view is outside the analysis.'
+      );
+      expect(container.querySelector('pre')?.textContent).toBe(sql);
+    } finally {
+      act(() => configureApplicationLanguage(language));
+    }
+  });
+
   it('distinguishes a true fixed point from a retained candidate', () => {
     act(() =>
       root.render(
@@ -118,7 +155,7 @@ describe('SQL presentation result', () => {
         </CanvasSqlPresentationResult>
       )
     );
-    expect(container.querySelector('p')?.textContent).toContain('fixed point');
+    expect(container.querySelector('p')?.textContent).toContain('already simplified');
     expect(container.querySelector('[data-slot="canvas-sql-trace-trigger"]')).toBeNull();
   });
 });

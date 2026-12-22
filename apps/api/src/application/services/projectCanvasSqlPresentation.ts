@@ -78,7 +78,7 @@ export class ProjectCanvasSqlPresentation {
     const observed = await this.readEvidence(input);
     if ('code' in observed) return retained(observed.code);
     if (!(await admitPostgresSqlPresentationViews(observed.evidence)))
-      return retained('unsupported_shape');
+      return retained('view_definition_unsupported');
     const result = rewrite(input, observed.evidence);
     if ('status' in result) return result;
     const readable = result.steps.length ? await renderPostgresAst(result.ast) : undefined;

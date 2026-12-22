@@ -17,18 +17,19 @@ import { simplifyLogicalModelSqlAst } from '../sqlPresentation/simplify.js';
 import type { ModelSqlSourceInput } from '../sqlSource/context.js';
 import { sourcePublicationOrdinals } from '../sqlSource/publication.js';
 
-import { groupedSelect, type GroupedSource } from './groupedSelect.js';
 import { literalModelSelect } from './literalRow.js';
 import { relationSql } from './relations.js';
 import { projectSqlResult } from './resultProjection.js';
 import { selectAst, unsupported, type SqlInput } from './scope.js';
+import type { SelectSource } from './selectSource.js';
 import { SharedSources } from './sharedSources.js';
+import { singleSelect } from './singleSelect.js';
 
 function logicalReads(
   analysis: SubstraitSchemas,
   inputs: readonly ModelSqlSourceInput[]
-): { reads: Map<string, SqlInput>; unavailable: Set<string>; logical: Map<string, GroupedSource> } {
-  const logical = new Map<string, GroupedSource>();
+): { reads: Map<string, SqlInput>; unavailable: Set<string>; logical: Map<string, SelectSource> } {
+  const logical = new Map<string, SelectSource>();
   const reads = new Map<string, SqlInput>();
   const unavailable = new Set<string>();
   for (const [id, entry] of analysis.index.relations) {
@@ -122,9 +123,8 @@ function logicalModelSelect(
   const root = publication.get(analysis.index.rootId)!;
   if (root.rowUnavailable || root.unavailableFieldIds.length > 0)
     return unsupported('The saved output depends on unpublished logical input fields.');
-  const grouped =
-    unavailable.size === 0 ? groupedSelect(document, analysis, { logical }) : undefined;
-  if (grouped) return projectSqlResult(document, analysis.index.rootId, grouped).ast;
+  const bound = unavailable.size === 0 ? singleSelect(document, analysis, { logical }) : undefined;
+  if (bound) return projectSqlResult(document, analysis.index.rootId, bound).ast;
   for (const id of analysis.index.postorder) {
     if (rendered.has(id)) continue;
     const validity = publication.get(id)!;

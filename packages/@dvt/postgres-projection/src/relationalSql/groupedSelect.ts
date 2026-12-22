@@ -7,9 +7,8 @@ import { pgQualifiedColumnRef, pgRangeVar } from '../postgresAst.js';
 import { groupedSelectLayout, type GroupedSelectLayout } from './groupedSelectLayout.js';
 import { groupingSql } from './grouping.js';
 import { joinSql } from './joins.js';
-import { unsupported, type BoundRange, type SqlInput } from './scope.js';
-
-type GroupedResult = BoundRange & Pick<SqlInput, 'fields' | 'orderBy'>;
+import type { BoundRange, BoundSelect } from './scope.js';
+import { sourceFor, type SelectTarget } from './selectSource.js';
 
 function aliasesFor(reads: readonly IndexedRelation[]): readonly string[] {
   const names = reads.map(({ binding }) => binding.displayName);
@@ -18,24 +17,7 @@ function aliasesFor(reads: readonly IndexedRelation[]): readonly string[] {
   return aliases.success ? aliases.data : ['l', 'r'];
 }
 
-export type GroupedSource = Readonly<{ table: string; schema?: string; names: readonly string[] }>;
-type Target =
-  Readonly<{ materializing: boolean }> | Readonly<{ logical: ReadonlyMap<string, GroupedSource> }>;
-
-function sourceFor(entry: IndexedRelation, target: Target): GroupedSource {
-  if ('logical' in target) {
-    return (
-      target.logical.get(entry.binding.relationId) ?? unsupported('Missing logical grouped input.')
-    );
-  }
-  const read = entry.relation.relType;
-  if (read.case !== 'read' || read.value.readType.case !== 'namedTable')
-    return unsupported('Expected a physical input.');
-  const [schema, table] = read.value.readType.value.names;
-  return { schema: schema!, table: table!, names: read.value.baseSchema!.names };
-}
-
-function bindRead(entry: IndexedRelation, alias: string, target: Target): BoundRange {
+function bindRead(entry: IndexedRelation, alias: string, target: SelectTarget): BoundRange {
   const { names, ...source } = sourceFor(entry, target);
   return {
     range: pgRangeVar({ ...source, alias }),
@@ -47,7 +29,7 @@ function bindJoin(
   { plan }: SubstraitDocument,
   analysis: SubstraitSchemas,
   layout: GroupedSelectLayout,
-  target: Target
+  target: SelectTarget
 ): BoundRange {
   const { reads } = layout;
   const names = aliasesFor(reads);
@@ -61,9 +43,8 @@ function bindJoin(
 export function groupedSelect(
   document: SubstraitDocument,
   analysis: SubstraitSchemas,
-  target: Target
-): GroupedResult | undefined {
-  if (document.plan.relations.length !== 1) return;
+  target: SelectTarget
+): BoundSelect | undefined {
   const layout = groupedSelectLayout(analysis);
   if (!layout) return;
   const joined = bindJoin(document, analysis, layout, target);

@@ -12,13 +12,13 @@ import { renderPostgresAst } from '../renderPostgresAst.js';
 import type { DvtPostgresOrderKey } from '../sortFetchPostgresProjection.js';
 
 import { admitSqlSources } from './admission.js';
-import { groupedSelect } from './groupedSelect.js';
 import type { SqlSource } from './physicalSource.js';
 import { producerReadSql, type ProducerSqlBinding } from './producerRead.js';
 import { relationSql } from './relations.js';
 import { projectSqlResult } from './resultProjection.js';
 import { selectAst, unsupported, type SqlInput } from './scope.js';
 import { SharedSources } from './sharedSources.js';
+import { singleSelect } from './singleSelect.js';
 
 export type SubstraitPostgresAstProjection = Readonly<{
   ast: PostgresAstNode;
@@ -97,11 +97,10 @@ export function projectSubstraitToPostgresAst(
 ): SubstraitPostgresAstProjection {
   const analysis = deriveSubstraitSchemas(document);
   const sources = admitSqlSources(document, analysis, producers);
-  const grouped = groupedSelect(document, analysis, {
+  const bound = singleSelect(document, analysis, {
     materializing: resultMode === 'materialization',
   });
-  if (grouped)
-    return projectSqlResult(document, analysis.index.rootId, grouped, sources, resultMode);
+  if (bound) return projectSqlResult(document, analysis.index.rootId, bound, sources, resultMode);
   const rendered = new Map<string, SqlInput>();
   const shared = new SharedSources();
   for (const id of analysis.index.postorder) {

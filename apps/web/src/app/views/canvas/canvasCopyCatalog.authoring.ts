@@ -156,7 +156,10 @@ export const canvasViewAuthoringCopyByKey = {
   inspectorModelSqlGenerateAction: 'Generate SQL',
   inspectorSqlOriginalLabel: 'Original SQL',
   inspectorSqlReadableLabel: 'Simplified SQL',
-  inspectorSqlUnchangedMessage: 'SQL is already at the admitted fixed point.',
+  inspectorSqlUnchangedMessage: 'The query is already simplified.',
+  inspectorSqlViewReferenceMessage: 'The source view reference is preserved.',
+  inspectorSqlViewDefinitionMessage:
+    'The internal definition of a view is outside the analysis. Raven keeps the generated query.',
   inspectorSqlRewrittenMessage: 'Simplification steps: {count}.',
   inspectorSqlRetainedMessage:
     'Original SQL retained. This candidate could not be simplified safely.',
