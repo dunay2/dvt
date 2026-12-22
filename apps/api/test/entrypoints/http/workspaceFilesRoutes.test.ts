@@ -1,7 +1,7 @@
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   ROUTE_SCOPE,
@@ -192,37 +192,27 @@ describe('workspaceFilesRoutes', () => {
     expect(current.json().content).toBe('select order_id from orders');
   });
 
-  it('requires an explicit expected revision for every save command', async () => {
-    const { app } = buildApp();
-
-    const response = await app.inject({
-      method: 'POST',
-      url: `/workspace/files/models%2Fgenerated%2Forders_daily.sql?${SCOPE_QUERY}`,
-      payload: { content: 'select * from raw.orders' },
-    });
-
-    expectFileFailure(response, 400, {
-      type: 'bad_request',
-      reason: 'invalid_workspace_file_revision',
-      target: 'expectedRevision',
-    });
-  });
-
-  it('rejects invalid save bodies before writing content', async () => {
-    const { app } = buildApp();
-
-    const response = await app.inject({
-      method: 'POST',
-      url: `/workspace/files/models%2Fgenerated%2Forders_daily.sql?${SCOPE_QUERY}`,
-      payload: { content: null },
-    });
-
-    expectFileFailure(response, 400, {
-      type: 'bad_request',
-      reason: 'invalid_workspace_path',
-      target: 'content',
-    });
-  });
+  it.each([
+    [
+      { content: 'select * from raw.orders' },
+      'invalid_workspace_file_revision',
+      'expectedRevision',
+    ],
+    [{ content: null }, 'invalid_workspace_path', 'content'],
+  ] as const)(
+    'rejects invalid save input %j before writing content',
+    async (payload, reason, target) => {
+      const { app, repository } = buildApp();
+      const write = vi.spyOn(repository, 'saveFileContent');
+      const response = await app.inject({
+        method: 'POST',
+        url: `/workspace/files/models%2Fgenerated%2Forders_daily.sql?${SCOPE_QUERY}`,
+        payload,
+      });
+      expectFileFailure(response, 400, { type: 'bad_request', reason, target });
+      expect(write).not.toHaveBeenCalled();
+    }
+  );
 
   it('returns canonical not-found envelope for a missing workspace file', async () => {
     const { app } = buildApp();
@@ -235,51 +225,27 @@ describe('workspaceFilesRoutes', () => {
     expectFileFailure(response, 404, { type: 'not_found', reason: 'workspace_file_not_found' });
   });
 
-  it('rejects path traversal before reading from the repository', async () => {
-    const { app } = buildApp();
-
-    const response = await app.inject({
-      method: 'GET',
-      url: `/workspace/files/..%2Fpackage.json?${SCOPE_QUERY}`,
-    });
-
-    expectFileFailure(response, 400, {
-      type: 'bad_request',
-      reason: 'invalid_workspace_path',
-      target: 'path',
-    });
-  });
-
-  it('rejects unsupported workspace file types before reading content', async () => {
-    const { app } = buildApp();
-    await writeFile(path.join(getScopeRoot(), 'image.png'), 'not a text source file', 'utf8');
-
-    const response = await app.inject({
-      method: 'GET',
-      url: `/workspace/files/image.png?${SCOPE_QUERY}`,
-    });
-
-    expectFileFailure(response, 400, {
-      type: 'bad_request',
-      reason: 'invalid_workspace_path',
-      target: 'path',
-    });
-  });
-
-  it('rejects oversized workspace files before returning content', async () => {
-    const { app } = buildApp({ maxFileBytes: 10 });
-
-    const response = await app.inject({
-      method: 'GET',
-      url: `/workspace/files/models%2Fstaging%2Fstg_orders.sql?${SCOPE_QUERY}`,
-    });
-
-    expectFileFailure(response, 400, {
-      type: 'bad_request',
-      reason: 'invalid_workspace_path',
-      target: 'path',
-    });
-  });
+  it.each([
+    ['path traversal', '..%2Fpackage.json', {}],
+    ['unsupported file type', 'image.png', {}],
+    ['oversized file', 'models%2Fstaging%2Fstg_orders.sql', { maxFileBytes: 10 }],
+  ] as const)(
+    'rejects %s before returning workspace content',
+    async (_condition, file, options) => {
+      const { app } = buildApp(options);
+      if (file === 'image.png')
+        await writeFile(path.join(getScopeRoot(), file), 'not a text source file', 'utf8');
+      const response = await app.inject({
+        method: 'GET',
+        url: `/workspace/files/${file}?${SCOPE_QUERY}`,
+      });
+      expectFileFailure(response, 400, {
+        type: 'bad_request',
+        reason: 'invalid_workspace_path',
+        target: 'path',
+      });
+    }
+  );
 
   it('fails closed when the workspace file action is denied', async () => {
     const { app } = buildApp({ authorized: false });
