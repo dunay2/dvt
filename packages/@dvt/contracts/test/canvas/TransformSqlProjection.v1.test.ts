@@ -45,6 +45,41 @@ describe('Transform SQL inspection contract', () => {
     ).toBe(false);
   });
 
+  it('binds display-only fusions to one physical source and the actual change of SQL', () => {
+    const source = {
+      schemaVersion: 'connected-source-ref.v1',
+      connectionRef: {
+        schemaVersion: 'connection-ref.v1',
+        provider: 'postgres',
+        connectionId: 'warehouse',
+      },
+      sourceObjectId: 'raw.orders',
+    };
+    const provenance = { sourceRefs: [source] };
+    const step = { rule: 'SQLREAD1.PROJECTION_FUSION', path: '$' };
+    const sql = 'SELECT amount FROM raw.orders';
+    const original = 'SELECT x.a AS amount FROM (SELECT amount AS a FROM raw.orders) x';
+    const presentation = { status: 'view_projection', sql, steps: [step] };
+    const fused = { ...response, sql: original, provenance, presentation };
+    const direct = { ...fused, sql, presentation: { ...presentation, steps: [] } };
+    expect(TransformSqlProjectionResponseSchema.parse(fused)).toEqual(fused);
+    expect(TransformSqlProjectionResponseSchema.parse(direct)).toEqual(direct);
+    for (const invalid of [
+      { ...fused, sql },
+      { ...direct, sql: original },
+      { ...fused, provenance: response.provenance },
+      { ...fused, provenance: { ...response.provenance, ...provenance } },
+      { ...fused, provenance: { sourceRefs: [source, source] } },
+      { ...fused, presentation: { ...presentation, comparison: {} } },
+      {
+        ...fused,
+        presentation: { ...presentation, steps: [{ ...step, rule: 'SQLREAD1.COLUMN_PRUNING' }] },
+      },
+      { ...fused, presentation: { ...presentation, steps: Array(257).fill(step) } },
+    ])
+      expect(TransformSqlProjectionResponseSchema.safeParse(invalid).success).toBe(false);
+  });
+
   it('only admits scoped estimates for the exact pair of derived statements', () => {
     const compare = { ...request, presentation: 'compare' };
     expect(TransformSqlProjectionRequestSchema.parse(compare)).toEqual(compare);

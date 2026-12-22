@@ -5,7 +5,12 @@ export type PostgresSqlPresentationEvidence = Readonly<{
   resolvedColumns: readonly (SqlPresentationRelation &
     Readonly<{ columns: readonly string[]; scalarColumns?: readonly string[] }>)[];
   scalarSemantics?: 'pg_catalog';
-  viewDefinitions?: readonly Readonly<{ schema: string; table: string; sql: string }>[];
+  viewDefinitions?: readonly Readonly<{
+    schema: string;
+    table: string;
+    sql: string;
+    dependencies: readonly SqlPresentationRelation[];
+  }>[];
 }>;
 
 export interface IPostgresSqlPresentationEvidenceReader {

@@ -60,6 +60,35 @@ describe('Canvas Transform authorized SQL adapter', () => {
     );
   });
 
+  it('accepts a view projection only for readable inspection', async () => {
+    setWorkspaceScope(buildWorkspaceScope());
+    const source = {
+      schemaVersion: 'connected-source-ref.v1',
+      connectionRef: {
+        schemaVersion: 'connection-ref.v1',
+        provider: 'postgres',
+        connectionId: 'warehouse',
+      },
+      sourceObjectId: 'raw.orders',
+    };
+    const response = {
+      ...result,
+      provenance: { sourceRefs: [source] },
+      presentation: { status: 'view_projection', sql: result.sql, steps: [] },
+    };
+    const { apiClient } = createApiClientHarness({ getJson: async <T>() => response as T });
+    const port = createApiCanvasTransformSqlQueryPort(apiClient, { record: vi.fn() });
+    await expect(
+      port.projectTransformSql({ ...request, presentation: 'readable' })
+    ).resolves.toEqual(response);
+    await expect(
+      port.projectTransformSql({ ...request, presentation: 'compare' })
+    ).rejects.toBeInstanceOf(CanvasTransformSqlQueryError);
+    await expect(port.projectTransformSql(request)).rejects.toBeInstanceOf(
+      CanvasTransformSqlQueryError
+    );
+  });
+
   it('only admits a comparison requested for the active workspace and matching SQL bytes', async () => {
     const scope = buildWorkspaceScope();
     setWorkspaceScope(scope);

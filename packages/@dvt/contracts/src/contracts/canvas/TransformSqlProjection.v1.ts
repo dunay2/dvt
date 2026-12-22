@@ -36,6 +36,15 @@ const PresentationStepSchema = z
 export const TransformSqlPresentationSchema = z.discriminatedUnion('status', [
   z
     .object({
+      status: z.literal('view_projection'),
+      sql: SqlTextSchema,
+      steps: z
+        .array(PresentationStepSchema.extend({ rule: z.literal('SQLREAD1.PROJECTION_FUSION') }))
+        .max(256),
+    })
+    .strict(),
+  z
+    .object({
       status: z.literal('rewritten'),
       comparison: PostgresPlanComparisonSchema.optional(),
       sql: SqlTextSchema,
@@ -120,6 +129,21 @@ export const TransformSqlProjectionResponseSchema = z
     {
       message: 'PostgreSQL estimates must match both projections and their connection.',
       path: ['presentation', 'comparison'],
+    }
+  )
+  .refine(
+    ({ sql, presentation, provenance }) => {
+      if (presentation?.status !== 'view_projection') return true;
+      return (
+        provenance.sourceRefs.length === 1 &&
+        provenance.sourceRefs[0]?.connectionRef.provider === 'postgres' &&
+        provenance.modelRefs === undefined &&
+        (presentation.steps.length === 0) === (presentation.sql === sql)
+      );
+    },
+    {
+      message: 'A view projection needs one physical PostgreSQL source and an exact fusion trace.',
+      path: ['presentation'],
     }
   )
   .refine(matchesCanvasLiteralPlan, {

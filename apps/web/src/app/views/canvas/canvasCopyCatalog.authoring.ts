@@ -157,6 +157,9 @@ export const canvasViewAuthoringCopyByKey = {
   inspectorSqlOriginalLabel: 'Original SQL',
   inspectorSqlReadableLabel: 'Simplified SQL',
   inspectorSqlUnchangedMessage: 'The query is already simplified.',
+  inspectorSqlViewDirectMessage: 'The query already reads the view columns directly.',
+  inspectorSqlViewFusionMessage:
+    'The outer query was simplified. The original SQL is available for plan inspection.',
   inspectorSqlViewReferenceMessage: 'The source view reference is preserved.',
   inspectorSqlViewDefinitionMessage:
     'The internal definition of a view is outside the analysis. Raven keeps the generated query.',

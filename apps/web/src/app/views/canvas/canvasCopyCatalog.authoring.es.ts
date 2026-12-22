@@ -167,6 +167,9 @@ export const canvasViewAuthoringCopyEs = {
   inspectorSqlOriginalLabel: 'SQL original',
   inspectorSqlReadableLabel: 'SQL simplificada',
   inspectorSqlUnchangedMessage: 'La consulta ya está simplificada.',
+  inspectorSqlViewDirectMessage: 'La consulta ya lee directamente las columnas de la vista.',
+  inspectorSqlViewFusionMessage:
+    'Se simplificó la consulta exterior. Para ver el plan, elige la SQL original.',
   inspectorSqlViewReferenceMessage: 'Se conserva la referencia a la vista de origen.',
   inspectorSqlViewDefinitionMessage:
     'La definición interna de una vista queda fuera del análisis. Raven conserva la consulta generada.',
