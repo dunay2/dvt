@@ -34,6 +34,10 @@ function configurableUnary(
   return readCanvasStagedCompositionSignature(kind).editor === 'unary';
 }
 
+function isFieldProjection({ relType }: IndexedRelation['relation']): boolean {
+  return relType.case === 'project' && relType.value.expressions.length === 0;
+}
+
 export function matchesInsertionKind(
   root: IndexedRelation,
   kind: CanvasStagedOperationKind,
@@ -41,11 +45,7 @@ export function matchesInsertionKind(
 ): boolean {
   if (root.inputs.length !== 1 || root.inputs[0] !== producer) return false;
   if (kind === 'window') return projectedWindow(root.relation) != null;
-  if (kind === 'field_transform')
-    return (
-      root.relation.relType.case === 'project' &&
-      root.relation.relType.value.expressions.length === 0
-    );
+  if (kind === 'field_transform') return isFieldProjection(root.relation);
   return (
     configurableUnary(kind) &&
     root.relation.relType.case === readCanvasStagedCompositionSignature(kind).operator
