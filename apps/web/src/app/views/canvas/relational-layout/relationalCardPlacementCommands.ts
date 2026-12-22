@@ -86,8 +86,7 @@ export function createRelationalMovementCommands(
       const next = placeRelationalCard(context, id, position, emptyPositions);
       onPositionsChange?.(next);
     },
-    retainPositionsAfterRemoval: (id: string) =>
-      retainRelationalPositions(context, id, onPositionsChange),
+    retainPositions: (id?: string) => retainRelationalPositions(context, id, onPositionsChange),
     arrange: () => arrangeRelationalCards(context, onPositionsChange),
   };
 }
@@ -143,7 +142,7 @@ function finishRelationalMovement(
 
 function retainRelationalPositions(
   context: RelationalCardPlacementContext,
-  removedId: string,
+  removedId: string | undefined,
   onPositionsChange: PositionListener
 ): void {
   const settled = context.provisional.current?.positions ?? context.positionsRef.current;

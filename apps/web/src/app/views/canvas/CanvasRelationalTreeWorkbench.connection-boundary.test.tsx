@@ -19,6 +19,7 @@ import {
 import {
   instantiateWorkbenchSource,
   stageWorkbenchOperation,
+  removeWorkbenchConnection,
 } from './CanvasRelationalTreeWorkbench.gestures.test-support';
 
 const find = (slot: string): HTMLElement =>
@@ -31,6 +32,18 @@ const outputEdge = (): Element | null =>
   container.querySelector('[data-slot="canvas-relational-output-edge"]');
 const pendingEdges = (): number =>
   container.querySelectorAll('[data-slot="canvas-relational-pending-edge"]').length;
+
+function visibleFrame(): Map<string, string> {
+  const cards = new Map<string, string>();
+  for (const card of container.querySelectorAll<HTMLElement>(
+    '[data-slot="canvas-relational-card"], [data-slot="canvas-relational-tree-output"]'
+  )) {
+    const id =
+      card.querySelector<HTMLElement>('[data-relation-id]')?.dataset.relationId ?? 'output';
+    cards.set(id, [card.style.left, card.style.top].join(','));
+  }
+  return cards;
+}
 
 describe('single-consumer internal connection boundary', () => {
   setupWorkbenchTest();
@@ -155,6 +168,39 @@ describe('single-consumer internal connection boundary', () => {
       ).every((source) => source.title.includes('Participating'))
     ).toBe(true);
   });
+
+  it.each([0, 1])(
+    'preserves the displayed cards when JOIN input %i is disconnected',
+    async (port) => {
+      const { document, sources } = graphJoin();
+      const target = graphModel(document);
+      const apply = vi.fn();
+      await act(async () =>
+        root.render(
+          <CanvasRelationalTreeWorkbench
+            transformNode={target}
+            nodes={[...sources, target]}
+            edges={sources.map((source) => ({ ...edge(source.id), targetId: target.id }))}
+            copy={COPY}
+            authoring={{ canEditNode: true, onApplyNodeDraft: apply }}
+          />
+        )
+      );
+      await act(async () =>
+        container.querySelector<HTMLElement>('[data-operator="join"]')!.click()
+      );
+      await act(async () => find('canvas-relational-edit').click());
+      const before = visibleFrame();
+      expect(before.size).toBe(4);
+      const line = container.querySelector<SVGElement>(
+        `[data-slot="canvas-relational-edge-action"][data-port="${port}"]`
+      )!;
+      await removeWorkbenchConnection(line);
+      expect(pendingEdges()).toBe(1);
+      expect(visibleFrame()).toEqual(before);
+      expect(apply).not.toHaveBeenCalled();
+    }
+  );
 
   it('counts canonical consumers and keeps terminal disconnection separate from deleting cards', async () => {
     const { document, sources } = graphJoin();

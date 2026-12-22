@@ -256,6 +256,37 @@ The generic formula action cannot represent a window. An unsupported shape
 keeps its expression and a visible restriction. The command independently
 checks the same window and input bindings before accepting any changes.
 
+### Selection of the model output
+
+The output card inspects the final relation. It selects the root of
+`ProjectCanvasRelationalTree` through the same relation selection as an
+operation card. The inspector owns the visible section. It cannot change
+the identity used by Data independently. A disconnected or unapplied
+output offers no executable sample from an earlier selection.
+
+`PreviewCanvasTransformRows` runs only on an explicit request. When an
+operation and its output share the same root identity, switching between
+them preserves the sample. Moving from an internal relation to the output
+withdraws the previous result, including refresh and in-flight responses.
+Returning to an operation restores the operation inspector and does not
+reuse the previous result. Preserve the edit decision for pending changes.
+See [QA10 output selection](https://github.com/dunay2/dvt/issues/3824#issuecomment-7935091732).
+
+### Placement when changing a connection
+
+The presentation owns the model camera and card coordinates. Removing an
+edge preserves the positions of all surviving identities, including the
+output. Reconnecting uses those positions until an explicit rearrangement.
+When an inspector narrows the viewport, reveal the selected card, its
+insertion point and the adjacent output together when they fit. Respect
+the user's zoom. A reduced space still needs an accessible control to
+insert an operation. In a manually panned view leave the camera still while
+the selected card, link and terminal action remain reachable. From a card,
+End brings keyboard focus to the model output and Home returns focus to the
+first visible tree item in document order. Selection and sampling still
+require an explicit action. Neither layout nor focus changes may write a new
+semantic graph. See [QA10 geometry](https://github.com/dunay2/dvt/issues/3269#issuecomment-7935091291).
+
 ## Negative Behavior
 
 The command rejects or fails closed for:

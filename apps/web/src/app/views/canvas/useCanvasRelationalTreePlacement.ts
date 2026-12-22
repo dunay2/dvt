@@ -47,7 +47,8 @@ export function useCanvasRelationalTreePlacement({
     expanded,
     toggleDetail,
     displayedCards,
-    retainPositionsAfterRemoval,
+    displayedRootId,
+    retainPositions,
     compactJoins,
   } = session;
   const zoomRevealsDetail = !(
@@ -93,10 +94,30 @@ export function useCanvasRelationalTreePlacement({
     [fullLayout, stagedOperations, compactJoins, session.positions]
   );
   const movableCards = useMemo(() => projectCanvasRelationalMovableCards(layout), [layout]);
+  const rootId = root?.relationId ?? null;
   useLayoutEffect(() => {
+    // When the graph becomes editable as individual cards the original root
+    // survives in the detached set. Anchor the previous committed frame before paint.
+    const previous = displayedRootId.current;
+    displayedRootId.current = rootId;
+    if (
+      rootId == null &&
+      previous != null &&
+      detached.some((node) => node.relationId === previous)
+    ) {
+      retainPositions();
+    }
     compactFrame.current = layout.expansionFrame;
     displayedCards.current = movableCards;
-  }, [displayedCards, movableCards, layout.expansionFrame]);
+  }, [
+    displayedCards,
+    displayedRootId,
+    rootId,
+    detached,
+    retainPositions,
+    movableCards,
+    layout.expansionFrame,
+  ]);
   const movement = useRelationalCardMovement(movableCards, zoom, session, {
     onManualLayout,
     onDrop,
@@ -109,6 +130,6 @@ export function useCanvasRelationalTreePlacement({
     expanded,
     zoomRevealsDetail,
     toggleDetail,
-    retainPositionsAfterRemoval,
+    retainPositions,
   };
 }

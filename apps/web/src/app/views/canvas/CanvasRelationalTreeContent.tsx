@@ -10,7 +10,7 @@ import { CanvasRelationalTreeAuthoring } from './CanvasRelationalTreeAuthoring';
 import { CanvasPendingJoinDiagnostics } from './CanvasPendingJoinDiagnostics';
 import { projectCanvasRelationalTreeAuthoringView } from './canvasRelationalTreeAuthoringView';
 import { CanvasRelationalTreeInspection } from './CanvasRelationalTreeInspection';
-import type { CanvasModelOutputInspectorState } from './CanvasRelationalTreeSideInspector';
+import type { CanvasModelOutputInspectorState } from './useModelOutputSelection';
 import { CanvasRelationalFieldSelectionProvider } from './CanvasRelationalFieldSelectionProvider';
 import { CanvasRelationalOperationMenuProvider } from './operation-menu/CanvasRelationalOperationMenuContext';
 import type { CanvasTransformSqlQueryBinding } from '../../ports/canvasTransformSql';
@@ -39,6 +39,7 @@ export function CanvasRelationalTreeContent(props: CanvasRelationalTreeContentPr
   return (
     <div
       data-slot="canvas-relational-tree-surface"
+      data-inspecting-output={props.modelOutput.open || undefined}
       className="relative h-full min-h-0 w-full min-w-0 overflow-hidden"
     >
       <CanvasRelationalFieldSelectionProvider

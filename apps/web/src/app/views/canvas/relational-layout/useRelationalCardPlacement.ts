@@ -26,6 +26,7 @@ export function useRelationalCardPlacement(
   const [positions, setPositions] = useState<Positions>(() => new Map(initialPositions));
   const positionsRef = useRef(positions);
   const displayedCards = useRef<Cards>([]);
+  const displayedRootId = useRef<string | null>(null);
   const expansionFrame = useRef<Expansion>(null);
   const contentSize = useRef<ContentSize>(null);
   const [extent, setExtent] = useState<Extent>(null);
@@ -75,6 +76,7 @@ export function useRelationalCardPlacement(
   return {
     positions,
     displayedCards,
+    displayedRootId,
     ...movement,
     projectLayout,
     contentSize,
