@@ -36,9 +36,21 @@ function Request({
 }>) {
   const phase = useWorksheetFlowEntry(context, target);
   useReleaseWorksheetLink(context, target, phase === 'accepted');
+  if (phase === 'accepted' || phase === 'opening') return null;
+  return <DestinationDialog phase={phase} target={target} retry={retry} />;
+}
+
+function DestinationDialog({
+  phase,
+  target,
+  retry,
+}: Readonly<{
+  phase: Exclude<ReturnType<typeof useWorksheetFlowEntry>, 'accepted' | 'opening'>;
+  target: WorksheetDestination | null;
+  retry: () => void;
+}>) {
   const language = useApplicationLanguageStore((store) => store.language);
   const navigate = useNavigate();
-  if (phase === 'accepted' || phase === 'opening') return null;
   const copy = worksheetFlowEntryCopy[language];
   const back = () => void navigate('/canvas', { replace: true });
   const pending = phase === 'pending';
