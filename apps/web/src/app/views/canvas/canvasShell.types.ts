@@ -40,7 +40,7 @@ import type {
 } from '../../types/canvasExecutionSelectionRecovery';
 import type { RunSnapshot } from '../../ports/runs';
 import type { CanvasEdgeCommandRunner } from './useCanvasEdgeCommandRunner';
-import type { FlowRemoval } from './canvasProjectFlowRemoval';
+import type { ProjectRemoval } from './canvasProjectRemoval';
 import type { CanvasModelPreviewPreparation } from './canvasDraftLifecycle.types';
 
 export type UserPermissions = {
@@ -143,7 +143,6 @@ export type CanvasShellGraphCommands = {
   onViewportChange: (viewport: CanvasViewport) => void;
   onDrop: React.DragEventHandler<HTMLDivElement>;
   onInspectNode: CanvasInspectorCommand;
-  onRemoveEmptyModel?: (nodeId: string) => void;
   onDragOver: React.DragEventHandler<HTMLDivElement>;
   onToggleFrozenNode: (nodeId: string) => void;
   onCreateAuthoringNode?: CreateCanvasAuthoringNode;
@@ -176,7 +175,7 @@ export type CanvasShellChromeCommands = {
 };
 
 export type CanvasShellCanvasCommands = {
-  flowRemoval?: FlowRemoval | undefined;
+  projectRemoval?: ProjectRemoval | undefined;
   onAddCanvas?: (title: string) => Promise<void>;
   onSelectCanvas?: SelectProjectCanvas;
   documentPending?: boolean;

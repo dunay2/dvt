@@ -107,12 +107,14 @@ function deleteEmptyExplorerModel(
   scenario: ReturnType<typeof prepareEmptyModelDeletionScenario>
 ): void {
   cy.get(`[data-slot="canvas-explorer-panel"]:visible [data-model-id="${scenario.target.id}"]`)
-    .find('[data-slot="canvas-explorer-remove-empty-model"]')
-    .should('have.attr', 'aria-label', `Delete empty draft: ${scenario.target.name}`)
+    .find('[data-slot="delete-definition"]')
+    .should('have.attr', 'aria-label', `Delete model “${scenario.target.name}”`)
     .and('be.visible')
     .and('be.enabled')
     .focus()
     .click();
+  cy.get('[role="alertdialog"]').should('contain', scenario.target.name);
+  cy.get('[data-slot="confirm-deletion"]').click();
   waitForE2eApiCall('/workspace/graph/draft', 'PUT');
   cy.then(() => {
     if (scenario.saveReceipt == null) throw new Error('Expected the actual draft save response.');

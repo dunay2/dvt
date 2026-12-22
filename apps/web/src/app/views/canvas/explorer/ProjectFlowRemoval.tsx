@@ -1,13 +1,13 @@
 /** Bind consent to the foreground Flow and the revision that the operator actually saw. */
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import { InspectorDrafts } from '../CanvasInspectorDrafts';
-import type { FlowRemoval } from '../canvasProjectFlowRemoval';
+import type { ProjectRemoval, ProjectRemovalTarget } from '../canvasProjectRemoval';
 import { ProjectDeletionAction, useDeletionSubmission } from './ProjectDeletionAction';
 import { useProjectDeletionCopy } from './projectDeletionCopy';
 
 type Props = Readonly<{
   scopeKey: string | null | undefined;
-  removal: FlowRemoval | undefined;
+  removal: ProjectRemoval | undefined;
 }>;
 const Removal = createContext<Props | null>(null);
 
@@ -21,7 +21,7 @@ export function ProjectFlowRemoval({
 }
 
 function describeRemoval(
-  details: FlowRemoval['details'],
+  details: ProjectRemoval['details'],
   copy: ReturnType<typeof useProjectDeletionCopy>
 ): string {
   return [
@@ -33,22 +33,40 @@ function describeRemoval(
     .join(' ');
 }
 
-export function RemoveFlowAction({ id }: Readonly<{ id: string }>): JSX.Element | null {
-  const state = useContext(Removal);
+export function useProjectDeletion<T extends ProjectRemovalTarget>(
+  read: (project: ProjectRemoval) => T | undefined
+) {
+  const { scopeKey, removal } = useContext(Removal) ?? {};
   const drafts = useContext(InspectorDrafts);
+  const details = removal && read(removal);
+  const live = details
+    ? { ownerId: removal.ownerId, details, execute: removal.execute }
+    : undefined;
+  const { offer, submit } = useDeletionSubmission(scopeKey, live);
+  if (!scopeKey || !offer) return null;
+  return {
+    details: offer.details,
+    identity: JSON.stringify([scopeKey, offer.ownerId, offer.details]),
+    canSubmit: () => drafts?.size === 0,
+    submit,
+  };
+}
+
+export function RemoveFlowAction({ id }: Readonly<{ id: string }>): JSX.Element | null {
   const copy = useProjectDeletionCopy();
-  const { offer: removal, submit } = useDeletionSubmission(state?.scopeKey, state?.removal);
-  if (!state?.scopeKey) return null;
-  if (removal?.details.id !== id) return null;
-  const { details } = removal;
+  const action = useProjectDeletion((project) =>
+    project.details.id === id ? project.details : undefined
+  );
+  if (!action) return null;
+  const { details, identity, canSubmit, submit } = action;
   return (
     <ProjectDeletionAction
-      key={JSON.stringify([state.scopeKey, removal.ownerId, details])}
+      key={identity}
       slot="delete-flow"
       title={copy.flow.action(details.title)}
       description={describeRemoval(details, copy)}
       blocked={details.blocked ? copy.flow[details.blocked] : undefined}
-      canSubmit={() => drafts?.size === 0}
+      canSubmit={canSubmit}
       onConfirm={submit}
     />
   );

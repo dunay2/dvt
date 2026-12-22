@@ -34,7 +34,11 @@ describe('project explorer removal of the current Flow', () => {
         <InspectorDrafts.Provider value={drafts}>
           <ProjectFlowRemoval
             scopeKey={scope}
-            removal={access ? { ownerId, details: { ...details, ...patch }, execute } : undefined}
+            removal={
+              access
+                ? { ownerId, details: { ...details, ...patch }, definitions: new Map(), execute }
+                : undefined
+            }
           >
             <RemoveFlowAction id="b" />
           </ProjectFlowRemoval>

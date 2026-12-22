@@ -44,6 +44,14 @@ configuration for rebinding. Transform exposes its
 input columns through the existing projection editor. No input data query,
 graph write or implicit fitting belongs to this gesture.
 
+The dependency check covers the resolved source of each instance, source
+occurrences and producer references in incomplete authoring, and connected
+sources addressed by physical identity in the saved plan. A retained input
+edge of an unplaced definition stays in the semantic graph. Validate that
+edge against the saved or locally retained configuration. Compare the
+remaining visible connections to the working set by endpoint identity.
+A hidden edge cannot substitute for a missing visible connection.
+
 ```mermaid
 flowchart LR
   A[Occupied output] --> B[Scoped producer analysis]
@@ -279,6 +287,44 @@ Missing, self, chained and incompatible references fail closed. Removing one
 instance retains its source definition and siblings. Existing placed definitions
 remain valid without migration. These semantics remain on `CreateCanvasNode`
 and `SaveWorkspaceGraphDraft`, with existing permission and concurrency gates.
+
+#### Confirmed project object removal
+
+A card action and a project action convey different intent. Removing a card
+uses the placement rules above. The project explorer now collects consent for
+a specific saved definition, including an unplaced or empty draft. The
+confirmation names the kind, object, owning Flow and number of incoming
+connections that will be removed. It names the effect on generated warehouse
+source declarations. Physical tables, connections, hand-authored dbt files,
+saved views and Git history have independent owners.
+
+`RemoveCanvasNode` evaluates the selected definition on the writable,
+synchronized `CanvasDraftSession`. Never infer disposal authority from an
+empty SQL string, the active card, a filtered list or a display label. Resolve
+the saved identity, native authority and exact project revision. Refuse an
+instance, a file-owned model, an ambiguous definition, unresolved authority,
+unsubmitted work or a changed principal, scope or revision. Block removal for
+remaining instances, outgoing edges, semantic producer references or another
+Flow's use. Show a consumer name when known. Incoming edges belong to the
+consumer being removed. Preserve every producer and unrelated edge.
+
+```mermaid
+flowchart LR
+  Tree[Explorer selection] --> Consent[Confirm named scope and impact]
+  Consent --> Guard[Recheck revision, authority and uses]
+  Guard --> Session[Project removal in the same CanvasDraftSession]
+  Session --> Save[SaveWorkspaceGraphDraft]
+  Save -->|Acknowledged| Replace[Update active document and selection]
+  Save -->|Denied or conflicted| Preserve[Keep definitions and expose recovery]
+```
+
+Project the change through the existing definition exclusion, working set
+and guarded save. Publish the result after acknowledgement. The action
+shares owner, revision, receipt and operation history checks with Flow
+removal. Closing a tab is still navigation. A rejected or cancelled request
+must preserve the catalogue, all sibling documents and the user's edits.
+The browser proof covers a protected source, a model with incoming edges,
+explicit cancellation, confirmation and reload.
 
 #### Explicit empty Model draft deletion
 

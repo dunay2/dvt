@@ -15,7 +15,7 @@ export type CanvasGraphLifecycleState = {
 
 export type CanvasGraphLifecycleNodeRemovalResult =
   | {
-      outcome: 'noop' | 'rejected';
+      outcome: 'noop';
       state: CanvasGraphLifecycleState;
     }
   | {
@@ -32,8 +32,7 @@ export type CanvasGraphLifecycleNodeApi = {
   ) => CanvasGraphLifecycleState;
   remove: (
     state: CanvasGraphLifecycleState,
-    nodeId: string,
-    intent?: 'placement' | 'empty-definition'
+    nodeId: string
   ) => CanvasGraphLifecycleNodeRemovalResult;
   admitExplicit: (
     draftSession: CanvasDraftSession,

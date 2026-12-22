@@ -43,7 +43,6 @@ type CanvasGraphExplorerProps = Readonly<{
   sqlReferenceScopeKey?: string;
   onImport?: () => void;
   onManageConnections?: () => void;
-  onRemoveEmptyModel?: (id: string) => void;
   children: ReactNode;
   workspaceTask?: ReactNode;
   projectFiles?: CanvasExplorerProjectWorkspace;
@@ -63,7 +62,6 @@ export function CanvasGraphExplorer({
   sqlReferenceScopeKey,
   onImport,
   onManageConnections,
-  onRemoveEmptyModel,
   catalogue,
   sourceCatalogueCanvasId,
   canPlaceSource = false,
@@ -126,7 +124,6 @@ export function CanvasGraphExplorer({
         projectFiles,
         items,
         presentation: cataloguePresentation,
-        onRemoveEmptyModel,
         onImport,
         connections,
         onInspectNode: inspect,
@@ -262,7 +259,6 @@ function buildCanvasGraphExplorerElements({
       <CanvasExplorerList
         items={input.items}
         presentation={input.presentation}
-        onRemoveEmptyModel={input.onRemoveEmptyModel}
         onImport={input.onImport}
         connections={input.connections}
         onSelect={(id) => input.onInspectNode({ kind: 'canonical-node', nodeId: id })}

@@ -1,4 +1,4 @@
-/** Owned concern: carry explicit empty-definition removal through the existing draft session and projection. */
+/** Owned concern: carry definition exclusions through the existing draft session and projection. */
 import type { CanvasAuthoringSemanticGraph } from '../../services/workspace/workspaceGraphDraftProjection';
 import type { CanvasDraftSession } from './canvasDraftSession.types';
 import { canRemoveEmptyCanvasModel } from './canvasEmptyModelDefinition';
@@ -9,10 +9,23 @@ export function removeEmptyCanvasModelDefinition(
   id: string
 ): CanvasDraftSession {
   if (!canRemoveEmptyCanvasModel(session, id)) return session;
+  return excludeCanvasDefinition(session, id);
+}
+
+export function excludeCanvasDefinition(
+  session: CanvasDraftSession,
+  id: string
+): CanvasDraftSession {
+  if (session.removedDefinitionIds?.includes(id)) return session;
   const { [id]: _removed, ...localNodeCatalog } = session.localNodeCatalog ?? {};
   return {
     ...session,
     removedDefinitionIds: [...(session.removedDefinitionIds ?? []), id],
+    ...(session.localDefinitionEdges && {
+      localDefinitionEdges: session.localDefinitionEdges.filter(
+        (edge) => edge.sourceId !== id && edge.targetId !== id
+      ),
+    }),
     localNodeCatalog: Object.keys(localNodeCatalog).length ? localNodeCatalog : undefined,
   };
 }

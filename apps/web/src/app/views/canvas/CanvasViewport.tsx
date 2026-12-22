@@ -74,7 +74,6 @@ type CanvasViewportProps = {
   readonly sourceCatalogue?: readonly CanonicalNode[];
   readonly sourceCatalogueCanvasId?: string;
   readonly onInspectNode: CanvasInspectorCommand;
-  readonly onRemoveEmptyModel?: (nodeId: string) => void;
   readonly inspectorTarget?: CanvasInspectorResource | null;
   readonly frameTarget?: CameraFrame['inspection'];
   readonly catalogueScopeKey?: string;
@@ -587,7 +586,6 @@ function CanvasViewportWithPresenter({
         catalogue={props.sourceCatalogue}
         sourceCatalogueCanvasId={props.sourceCatalogueCanvasId}
         canPlaceSource={props.canEditEdges}
-        onRemoveEmptyModel={props.canEditEdges ? props.onRemoveEmptyModel : undefined}
         referencePlacementScope={props.referencePlacementScope}
         importedSourceIds={props.importedNodeFocusIds}
         onImportFocusComplete={props.onImportedNodeFocusComplete}

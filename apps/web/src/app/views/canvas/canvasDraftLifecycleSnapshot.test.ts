@@ -22,6 +22,43 @@ function buildNode(overrides: Partial<CanonicalNode> & Pick<CanonicalNode, 'id'>
 }
 
 describe('canvas draft lifecycle snapshot', () => {
+  it('distinguishes hidden configuration from visible links by both endpoints', () => {
+    const visible = { sourceId: 'a', targetId: 'b' };
+    const hidden = { sourceId: 'a', targetId: 'c' };
+    const nodes = ['a', 'b', 'c'].map((id) =>
+      buildNode({ id, pluginId: 'dvt', kind: 'dvt:transform' })
+    );
+    const session: CanvasDraftSession = {
+      syncState: 'editing',
+      draftRevision: 'rev-1',
+      baseline: { record: null },
+      workingSet: {
+        visibleNodeIds: ['a', 'b'],
+        visibleEdges: [visible],
+        pendingExplicitNodeIds: [],
+      },
+      localNodeCatalog: { c: nodes[2]! },
+      localDefinitionEdges: [hidden],
+    };
+    const payload = buildCurrentDraftPayload(
+      { a: { x: 1, y: 0 }, b: { x: 50, y: 0 } },
+      session,
+      { canvas: { kind: 'transformation', title: 'Flow' }, baseline: null },
+      { canonicalNodes: nodes, canonicalEdges: [{ ...hidden, id: 'a-c', relation: 'lineage' }] }
+    );
+    expect(payload.edges).toHaveLength(2);
+    expect(isCurrentDraftProjectable(payload, session)).toBe(true);
+    const hiddenOnly = payload.edges.filter((edge) => edge.targetId === 'c');
+    expect(isCurrentDraftProjectable({ ...payload, edges: hiddenOnly }, session)).toBe(false);
+    expect(isCurrentDraftProjectable(payload, { ...session, localDefinitionEdges: [] })).toBe(
+      false
+    );
+    const reversed = {
+      ...session,
+      workingSet: { ...session.workingSet, visibleEdges: [{ sourceId: 'b', targetId: 'a' }] },
+    };
+    expect(isCurrentDraftProjectable(payload, reversed)).toBe(false);
+  });
   it('persists an unplaced model definition referenced by visible instances', () => {
     const definition = buildNode({ id: 'definition' });
     const instances = ['first', 'second'].map((id) => ({

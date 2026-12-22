@@ -156,7 +156,6 @@ export function CanvasExplorerListTemplate({
   disabled?: boolean;
   onSelect: (id: string) => void;
   onDragStart?: (id: string, event: DragEvent<HTMLButtonElement>) => void;
-  onRemoveEmptyModel?: (id: string) => void;
   connections?: ReactNode;
   flows?: ReactNode;
   matchesFlow?: boolean;
