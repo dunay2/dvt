@@ -35,6 +35,16 @@ function savedIndex(): import('@dvt/substrait-analysis').SubstraitRelationIndex 
   return indexed.index;
 }
 
+/** Delete belongs to the focused connection. The midpoint owns insertion. */
+function disconnectJoinInput(operand: number): void {
+  const edge = (port: number): string =>
+    `:is([data-slot="canvas-relational-edge-action"], [data-slot="canvas-relational-pending-edge-action"])[data-port="${port}"]`;
+  cy.get(edge(operand)).should('have.length', 1).focus().should('be.focused');
+  cy.press(Cypress.Keyboard.Keys.DELETE);
+  cy.get(edge(operand)).should('not.exist');
+  cy.get(edge(1 - operand)).should('have.length', 1);
+}
+
 describe('Selected input Sort/Fetch (controlled API boundary)', () => {
   for (const operand of [0, 1])
     it(`composes, edits, reopens and removes on operand ${operand}`, () => {
@@ -59,9 +69,7 @@ describe('Selected input Sort/Fetch (controlled API boundary)', () => {
         });
       cy.get('[data-operator="join"]').click();
       cy.get('[data-slot="canvas-relational-edit"]').click();
-      cy.get(`[data-slot="canvas-relational-edge-action"][data-port="${operand}"]`)
-        .focus()
-        .trigger('keydown', { key: 'Delete' });
+      disconnectJoinInput(operand);
       cy.then(() =>
         stageWorkbenchUnary({
           operation: 'sort',

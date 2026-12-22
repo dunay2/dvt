@@ -31,10 +31,16 @@ function projection(dataType: string) {
         },
         sourceObjectId: 'raw.lines',
       },
-      fields: [{ name: 'importe', dataType }],
+      fields: [
+        { name: 'importe', dataType },
+        { name: 'puesto', dataType: 'bigint' },
+      ],
     },
     targetNodeId: 'report',
-    outputs: [{ fieldId: 'report:amount', name: 'neto_cent', sourceFieldName: 'importe' }],
+    outputs: [
+      { fieldId: 'report:amount', name: 'neto_cent', sourceFieldName: 'importe' },
+      { fieldId: 'report:rank', name: 'puesto', sourceFieldName: 'puesto' },
+    ],
   });
 }
 

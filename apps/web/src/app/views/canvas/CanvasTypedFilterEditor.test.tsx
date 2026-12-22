@@ -2,6 +2,7 @@
 import React, { act } from 'react';
 import { fireEvent, waitFor, within } from '@testing-library/dom';
 import { describe, expect, it, vi } from 'vitest';
+import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
 import {
   setupWorkbenchTest,
   root,
@@ -64,6 +65,28 @@ async function open(mode: Parameters<typeof importedFilter>[0]): Promise<Rendere
 
 describe('imported comparison form', () => {
   setupWorkbenchTest();
+  it.each([
+    ['es', 'Valor'],
+    ['en', 'Value'],
+  ] as const)('exposes the selected type as a description in %s', async (language, name) => {
+    const original = useApplicationLanguageStore.getState().language;
+    useApplicationLanguageStore.setState({ language });
+    try {
+      const { changed } = await open('decimal');
+      const form = container.querySelector('form')!;
+      const field = form.querySelector('select')!;
+      const description = (type: string): HTMLElement =>
+        within(form).getByRole('textbox', { name, description: type });
+      const box = description('numeric(38,0)');
+      const rank = Array.from(field.options).find((option) => option.textContent === 'puesto');
+      if (!rank) throw new Error('Missing ranking field');
+      await act(async () => fireEvent.change(field, { target: { value: rank.value } }));
+      expect(description('bigint')).toBe(box);
+      expect(changed).not.toHaveBeenCalled();
+    } finally {
+      await act(async () => useApplicationLanguageStore.setState({ language: original }));
+    }
+  });
   it.each(['widened', 'decimal'] as const)(
     'opens %s at the saved field, comparison and value and cancels without mutation',
     async (mode) => {
