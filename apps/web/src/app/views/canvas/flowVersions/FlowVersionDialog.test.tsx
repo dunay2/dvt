@@ -100,18 +100,16 @@ async function mount(
   const close = vi.fn();
   const onRestored = vi.fn();
   const commitFileVersion = vi.fn().mockResolvedValue({ kind: 'committed', commitSha });
-  const getFileHistory = vi
-    .fn()
-    .mockResolvedValue([
-      {
-        commitSha,
-        path,
-        authorName: 'test',
-        subject: 'Close sales',
-        shortSha: 'bbbbbbb',
-        authoredAt: '2026-01-01',
-      },
-    ]);
+  const getFileHistory = vi.fn().mockResolvedValue([
+    {
+      commitSha,
+      path,
+      authorName: 'test',
+      subject: 'Close sales',
+      shortSha: 'bbbbbbb',
+      authoredAt: '2026-01-01',
+    },
+  ]);
   const overrides = {
     ...createAppServicesTestOverrides(),
     sessionContext,
@@ -134,17 +132,15 @@ async function mount(
   }
   refresh('r1');
   useApplicationLanguageStore.setState({ language: 'es' });
-  useAuthorizationStore
-    .getState()
-    .setUserPermissions(
-      {
-        ...DEFAULT_USER_PERMISSIONS,
-        canBrowseFiles: true,
-        canSaveFiles: true,
-        canPersistGraphDraft: true,
-      },
-      'test'
-    );
+  useAuthorizationStore.getState().setUserPermissions(
+    {
+      ...DEFAULT_USER_PERMISSIONS,
+      canBrowseFiles: true,
+      canSaveFiles: true,
+      canPersistGraphDraft: true,
+    },
+    'test'
+  );
   const target = { flowId: 'flow', title: 'Ventas' };
   const intent =
     mode === 'save'
