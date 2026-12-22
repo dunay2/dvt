@@ -327,6 +327,7 @@ export const SUPPORT_CAPABILITIES: Readonly<Record<string, BrowserCoverage>> = {
   'apps/web/cypress/support/analyticalWorksheetRanking.ts': ['available'],
   'apps/web/cypress/support/analyticalWorksheetSelection.ts': ['available'],
   'apps/web/cypress/support/analyticalWorksheetEditing.ts': ['available'],
+  'apps/web/cypress/support/analyticalWorksheetWindows.ts': ['available'],
   'apps/web/cypress/support/liveWarehouseSourceImport.ts': ['available'],
   'apps/web/cypress/support/liveProtectedRuntime.ts': ['available', 'unavailable'],
   'apps/web/cypress/support/liveProtectedRequest.ts': ['available', 'unavailable'],

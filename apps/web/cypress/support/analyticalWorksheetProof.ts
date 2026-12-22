@@ -72,7 +72,7 @@ export function readProposal(
   });
 }
 
-function documentOf(
+export function documentOf(
   draft: WorkspaceGraphAuthoringDraft,
   modelId: string
 ): DvtSubstraitSemanticDocumentV1 {

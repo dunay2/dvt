@@ -10,6 +10,7 @@ import {
   verifyRankingTools,
   verifyFilterSelection,
 } from '../../support/analyticalWorksheetRanking';
+import { verifySavedWindows } from '../../support/analyticalWorksheetWindows';
 import { resetE2eApiStubs } from '../../support/e2eApiStub';
 import { hasLiveProtectedRuntimeEnv } from '../../support/liveProtectedRuntime';
 
@@ -18,6 +19,10 @@ describe('PostgreSQL analytical worksheet to saved Flow models', () => {
     if (!hasLiveProtectedRuntimeEnv()) this.skip();
     resetE2eApiStubs();
   });
+  it(
+    'reopens two saved windows and refreshes the selected sample in both directions',
+    verifySavedWindows
+  );
   it('binds filter and output samples to the saved selection', verifyFilterSelection);
   it('opens the saved grouping and dense rank for editing', verifyRankingTools);
   it('preserves both CASE forms and the next rank after a tie', verifyRankingTies);
