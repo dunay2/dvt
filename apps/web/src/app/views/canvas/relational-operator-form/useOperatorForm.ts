@@ -1,7 +1,6 @@
 /** Owned concern: discardable form state and dispatch to the existing draft command owner. */
 import { useContext, useEffect, useRef, useState } from 'react';
-import { SortField_SortDirection } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
-import type { DvtSubstraitSortKey } from '@dvt/postgres-projection';
+import { initialValues, missingOperand, type OperatorFormValues } from './operatorFormValues';
 import { useApplicationLanguageStore } from '../../../stores/applicationLanguageStore';
 import type { DvtSubstraitProjectionDraft } from '../canvasDvtSubstraitProjection';
 import type { CanvasRelationalOperatorTool } from './OperatorTool';
@@ -9,19 +8,6 @@ import { operatorFormCopy } from './operatorFormCopy';
 import { CanvasRelationAnalysisContext } from '../CanvasRelationAnalysisContext';
 import { applySelectedUnaryTool } from './applySelectedUnaryTool';
 import { useRelationRemoval } from '../useRelationRemoval';
-
-export type OperatorFormValues = Readonly<{
-  fieldId: string;
-  aggregateFunction: 'count' | 'sum';
-  measureFieldId: string;
-  partitionFieldIds: readonly string[];
-  alias: string;
-  value: string;
-  capabilityId: string;
-  sortKeys: readonly DvtSubstraitSortKey[];
-  offset: string;
-  count: string;
-}>;
 
 export function useOperatorForm({
   tool,
@@ -48,35 +34,20 @@ export function useOperatorForm({
   }, []);
   useEffect(() => () => onPendingChange?.(false), [onPendingChange]);
   const language = useApplicationLanguageStore((state) => state.language);
-  const [values, setValues] = useState<OperatorFormValues>(() => ({
-    fieldId: tool.fieldId ?? tool.fields[0]?.fieldId ?? '',
-    aggregateFunction: tool.aggregateFunction ?? 'count',
-    measureFieldId: tool.measureFieldId ?? tool.measureFields?.[0]?.fieldId ?? '',
-    partitionFieldIds: tool.partitionFieldIds ?? [],
-    alias: tool.alias ?? (tool.id === 'window' ? 'row_number' : 'total'),
-    value: tool.value ?? '',
-    capabilityId: tool.capabilityId ?? tool.comparisons?.[0]?.capabilityId ?? '',
-    sortKeys: tool.sortKeys?.length
-      ? [...tool.sortKeys]
-      : tool.fields[0] == null
-        ? []
-        : [
-            {
-              fieldId: tool.fields[0].fieldId,
-              direction: SortField_SortDirection.ASC_NULLS_LAST,
-            },
-          ],
-    offset: tool.offset == null ? '' : String(tool.offset),
-    count: tool.count == null ? '' : String(tool.count),
-  }));
+  const [values, setValues] = useState(() => initialValues(tool));
   const [error, setError] = useState(false);
   const removal = useRelationRemoval((next) => {
     onPendingChange?.(false);
     onChange(next);
     onClose();
   }, !busy);
+  const incomplete = missingOperand(tool, values);
+  const intent = tool.active ? 'edit' : 'insert';
+  const canSubmit = !busy && !incomplete;
   const commit = async () => {
-    if (busy || analysis == null || revision == null || targetRelationId == null) return;
+    if (!canSubmit) return;
+    if (!analysis || revision == null) return;
+    if (!targetRelationId) return;
     setBusy(true);
     setError(false);
     const signal = lifetime.current.signal;
@@ -86,7 +57,7 @@ export function useOperatorForm({
         tool: tool.id,
         relationId: targetRelationId,
         expectedRevision: revision,
-        intent: tool.active ? 'edit' : 'insert',
+        intent,
         signal,
       });
       signal.throwIfAborted();
@@ -101,6 +72,7 @@ export function useOperatorForm({
   };
   return {
     values,
+    incomplete,
     error,
     busy,
     copy: operatorFormCopy[language],

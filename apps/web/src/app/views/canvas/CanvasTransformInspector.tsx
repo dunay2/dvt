@@ -10,7 +10,12 @@ import type { SubstraitDocument } from '@dvt/substrait-analysis';
 import type { CanonicalNode } from '../../types/canonical';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
 import { CanvasRelationalTreeEditorFrame } from './CanvasRelationalTreeEditorFrame';
-import { useCanvasInspectorEditing } from './canvasOperationInspectorPresentation';
+import type { CanvasRelationalOperatorTool } from './relational-operator-form/OperatorTool';
+import { projectedWindow } from './canvasWindowBinding';
+import {
+  CanvasOperationExpressionHost,
+  useCanvasInspectorEditing,
+} from './canvasOperationInspectorPresentation';
 import { CanvasRelationalExpressionTree } from './CanvasRelationalExpressionTree';
 import { CanvasCalculatedRelationOutputs } from './CanvasCalculatedRelationOutputs';
 import { CanvasRelationFields } from './CanvasRelationFields';
@@ -23,6 +28,118 @@ import { resolveCanvasViewCopy } from './canvasCopyCatalog';
 import { usePendingRelationEdits } from './usePendingRelationEdits';
 import { CanvasRelationAnalysisContext } from './CanvasRelationAnalysisContext';
 import { readCanvasTransformDependencyModel } from './canvasTransformDependencyModel';
+
+function WindowAction({
+  tool,
+  edit,
+  output,
+}: Readonly<{
+  tool: CanvasRelationalOperatorTool;
+  edit?: () => void;
+  output?: boolean;
+}>) {
+  const navigation = useContext(CanvasOperationExpressionHost);
+  const language = useApplicationLanguageStore((state) => state.language);
+  const copy = resolveCanvasSemanticEditorCopy(language);
+  const label = resolveCanvasViewCopy(language).operationWindowLabel;
+  const name = tool.alias ?? tool.windowFunction ?? label;
+  if (tool.restriction)
+    return (
+      <p data-slot="canvas-operation-restriction" className="p-3 text-xs text-(--text-muted)">
+        {name} · {copy.operatorRestrictions[tool.restriction]}
+      </p>
+    );
+  if (!edit || !tool.enabled) return null;
+  return (
+    <button
+      type="button"
+      className="rounded px-2 py-1.5 text-xs text-(--status-info) hover:bg-(--surface-selected)"
+      data-slot={output ? 'canvas-edit-window-output' : 'canvas-edit-window-properties'}
+      aria-label={output ? `${copy.edit} ${name}` : undefined}
+      onClick={() => {
+        edit();
+        navigation?.openProperties();
+      }}
+    >
+      {copy.edit} · {output ? name : label}
+    </button>
+  );
+}
+
+function useTransformPresentation(relationId: string) {
+  const selected = useSelectedRelation(relationId);
+  const analysis = useContext(CanvasRelationAnalysisContext);
+  const hasExpression = useMemo(() => {
+    if (selected == null) return false;
+    if (relationExpressionRefs(selected.relation).length > 0) return true;
+    return (
+      selected.relation.relType.case === 'project' &&
+      analysis != null &&
+      readCanvasTransformDependencyModel(selected, (id) =>
+        analysis.session.locate(id, analysis.revision)
+      ).definitions.length > 0
+    );
+  }, [analysis, selected]);
+  const isWindow = selected != null && projectedWindow(selected.relation) != null;
+  const window = useSelectedRelationTool(isWindow ? relationId : null, 'window', 'edit');
+  return { hasExpression, isWindow, window };
+}
+
+type WindowEditor = NonNullable<ReturnType<typeof useSelectedRelationTool>>;
+
+function WindowProperties({
+  window,
+  open,
+  relationId,
+  onChange,
+  onClose,
+  edit,
+  onPendingChange,
+}: Readonly<{
+  window: WindowEditor;
+  open: boolean;
+  relationId: string;
+  onChange?: (document: SubstraitDocument) => void | boolean;
+  onClose: () => void;
+  edit?: () => void;
+  onPendingChange?: (pending: boolean) => void;
+}>) {
+  const language = useApplicationLanguageStore((state) => state.language);
+  if (!onChange) return <WindowAction tool={window.tool} />;
+  if (!open || !window.tool.enabled) return <WindowAction tool={window.tool} edit={edit} />;
+  return (
+    <CanvasRelationalTreeOperatorForm
+      tool={window.tool}
+      draft={window.analysis.document!}
+      targetRelationId={relationId}
+      title={resolveCanvasViewCopy(language).operationWindowLabel}
+      inline
+      onChange={onChange}
+      onClose={onClose}
+      onPendingChange={onPendingChange}
+    />
+  );
+}
+
+function useTransformEditing(relationId: string, enabled: boolean, staged: boolean) {
+  const [editingWindow, setEditingWindow] = useState(false);
+  const [outputEditing, setOutputEditing] = useCanvasInspectorEditing(relationId);
+  const editing = enabled && (staged || outputEditing);
+  const beginWindow = enabled
+    ? () => {
+        setOutputEditing(true);
+        setEditingWindow(true);
+      }
+    : undefined;
+
+  return {
+    editing,
+    beginWindow,
+    windowOpen: editing && editingWindow,
+    closeWindow: () => setEditingWindow(false),
+    begin: enabled ? () => setOutputEditing(true) : undefined,
+  };
+}
 
 export function CanvasTransformInspector({
   relationId,
@@ -41,48 +158,34 @@ export function CanvasTransformInspector({
   onPendingChange?: (pending: boolean) => void;
   sqlOutput?: ReactNode;
 }>): JSX.Element {
-  const [editingWindow, setEditingWindow] = useState(false);
-  const [outputEditing, setOutputEditing] = useCanvasInspectorEditing(relationId);
-  const editing = onChange != null && (draft != null || outputEditing);
   const [setWindowPending, setOutputsPending] = usePendingRelationEdits(onPendingChange);
-  const selected = useSelectedRelation(relationId);
-  const analysis = useContext(CanvasRelationAnalysisContext);
-  const hasExpression = useMemo(() => {
-    if (selected == null) return false;
-    if (relationExpressionRefs(selected.relation).length > 0) return true;
-    return (
-      selected.relation.relType.case === 'project' &&
-      analysis != null &&
-      readCanvasTransformDependencyModel(selected, (id) =>
-        analysis.session.locate(id, analysis.revision)
-      ).definitions.length > 0
-    );
-  }, [analysis, selected]);
-  const window = useSelectedRelationTool(relationId, 'window', 'edit');
-  const language = useApplicationLanguageStore((state) => state.language);
-  const copy = resolveCanvasSemanticEditorCopy(language);
-  const windowTitle = resolveCanvasViewCopy(language).operationWindowLabel;
+  const { hasExpression, isWindow, window } = useTransformPresentation(relationId);
+  const edit = useTransformEditing(relationId, onChange != null, draft != null);
   return (
     <CanvasRelationalTreeEditorFrame
-      operation="field_transform"
+      operation={isWindow ? 'window' : 'field_transform'}
       relationId={relationId}
       onClose={onClose}
       dataSlot="canvas-transform-inspector"
-      initialTab="output"
+      initialTab={isWindow ? 'properties' : 'output'}
       hasExpression={hasExpression}
-      editing={editing}
-      onEdit={onChange == null ? undefined : () => setOutputEditing(true)}
+      editing={edit.editing}
+      onEdit={edit.begin}
       output={
-        onChange == null ? (
-          <CanvasRelationFields relationId={relationId} />
-        ) : (
-          <CanvasCalculatedRelationOutputs
-            key={relationId}
-            relationId={relationId}
-            onChange={onChange}
-            onPendingChange={setOutputsPending}
-          />
-        )
+        <>
+          {window ? <WindowAction tool={window.tool} edit={edit.beginWindow} output /> : null}
+          {onChange == null ? (
+            <CanvasRelationFields relationId={relationId} />
+          ) : (
+            <CanvasCalculatedRelationOutputs
+              key={relationId}
+              relationId={relationId}
+              onChange={onChange}
+              managedFieldId={window?.tool.windowFieldId}
+              onPendingChange={setOutputsPending}
+            />
+          )}
+        </>
       }
       sqlOutput={sqlOutput}
     >
@@ -93,26 +196,17 @@ export function CanvasTransformInspector({
           relationId={relationId}
         />
       ) : null}
-      {!editing || onChange == null || window?.tool.enabled !== true ? null : editingWindow ? (
-        <CanvasRelationalTreeOperatorForm
-          tool={window.tool}
-          draft={window.analysis.document!}
-          targetRelationId={relationId}
-          title={windowTitle}
-          inline
+      {window ? (
+        <WindowProperties
+          window={window}
+          relationId={relationId}
+          open={edit.windowOpen}
+          edit={edit.beginWindow}
           onChange={onChange}
-          onClose={() => setEditingWindow(false)}
+          onClose={edit.closeWindow}
           onPendingChange={setWindowPending}
         />
-      ) : (
-        <button
-          type="button"
-          className="mt-3 rounded px-2 py-1.5 text-xs text-(--status-info)"
-          onClick={() => setEditingWindow(true)}
-        >
-          {copy.edit} · {windowTitle}
-        </button>
-      )}
+      ) : null}
     </CanvasRelationalTreeEditorFrame>
   );
 }

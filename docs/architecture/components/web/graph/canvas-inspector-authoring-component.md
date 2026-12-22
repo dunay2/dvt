@@ -230,6 +230,32 @@ flowchart LR
   Semantic --> Preview[Derived Preview / SQL]
 ```
 
+### Grouping and measure selection
+
+A single grouping set with one or more distinct direct input keys and one
+reproducible COUNT(*) or SUM is editable. The form addresses the keys in
+expression order and the measure after the last key. The output mapping
+identifies the visible measure. Accepting an edit preserves the grouping
+references, output identities and unaffected consumers. A missing key,
+duplicate key or changed key count aborts the edit. The inspector explains
+the restriction for other shapes and leaves the expressions inspectable.
+
+Changing from COUNT(_) to SUM requires an explicit measure. Show the input
+type and explain which operands have no PostgreSQL SUM binding. Do not select
+the first numeric field. If no operand qualifies, keep COUNT(_) available
+and explain why SUM is disabled. See [QA09](https://github.com/dunay2/dvt/issues/4135#issuecomment-7931933071).
+
+### Ranking windows
+
+A Project with a single admitted ROW_NUMBER, RANK or DENSE_RANK over
+direct keys is a Window in the graph and in the inspector. Inspect the
+catalogue identity and actual frame before offering edits. Both the
+Properties and Output actions open one typed form for the selected relation.
+Keep the function, ordering, null placement and partition bindings on reopen.
+The generic formula action cannot represent a window. An unsupported shape
+keeps its expression and a visible restriction. The command independently
+checks the same window and input bindings before accepting any changes.
+
 ## Negative Behavior
 
 The command rejects or fails closed for:

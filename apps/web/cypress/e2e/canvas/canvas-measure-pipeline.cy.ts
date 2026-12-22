@@ -1,7 +1,7 @@
 /**
  * Owned concern: prove Aggregate and Window composition, persistence and discardable removal.
  * @baseline GH-3578: applied Window forms save directly while card removal opens a draft.
- * @decision Select Properties explicitly and inspect the saved Window across Cancel and reload.
+ * @decision Exercise Properties and Output with the same saved Window across Cancel and reload.
  * @consequence Pipelines retain canonical identities and reload without writes from cancelled edits.
  * @version 1.0.1
  */
@@ -38,14 +38,27 @@ function inspectSavedWindow(relationId: string, language: 'en' | 'es'): void {
   cy.get(card).should('contain.text', resolveCanvasViewCopy(language).operationWindowLabel);
   cy.get(card).rightclick();
   activateMenu('canvas-relational-edit-operation');
-  cy.get('[data-canvas-inspector="true"]')
-    .filter(':visible')
-    .should('have.length', 1)
-    .find('[data-slot="canvas-operation-properties-tab"]')
-    .click();
-  editWorkbenchInspector('[data-slot="canvas-transform-inspector"]');
-  const action = `${resolveCanvasSemanticEditorCopy(language).edit} · ${resolveCanvasViewCopy(language).operationWindowLabel}`;
-  cy.contains('[data-slot="canvas-transform-inspector"] button', action).click();
+  const inspector = '[data-canvas-inspector="true"]';
+  if (language === 'es') {
+    cy.get(inspector).filter(':visible').find('[data-slot="canvas-operation-output-tab"]').click();
+    cy.get('[data-slot="canvas-edit-window-output"]').should('be.visible').click();
+    cy.get(inspector)
+      .filter(':visible')
+      .find('[data-slot="canvas-operation-properties-tab"]')
+      .should('have.attr', 'aria-selected', 'true');
+  } else {
+    cy.get(inspector)
+      .filter(':visible')
+      .should('have.length', 1)
+      .find('[data-slot="canvas-operation-properties-tab"]')
+      .click();
+    editWorkbenchInspector('[data-slot="canvas-transform-inspector"]');
+    const action = `${resolveCanvasSemanticEditorCopy(language).edit} · ${resolveCanvasViewCopy(language).operationWindowLabel}`;
+    cy.contains('[data-slot="canvas-transform-inspector"] button', action).click();
+  }
+  cy.contains(`${form} label`, operatorFormCopy[language].windowFunction)
+    .find('select')
+    .should('have.value', 'row_number');
   cy.get(form).find('input').should('have.value', 'ranked_customer');
   cy.contains(`${form} label`, 'ORDER BY')
     .find('select option:checked')
@@ -121,7 +134,6 @@ describe('measure-pipeline', () => {
       cy.then(() => {
         savedWriteCount = getE2eApiCalls('/workspace/graph/draft', 'PUT').length;
       });
-      cy.get('[data-slot="canvas-relational-tree-fit"]').click();
       cy.screenshot(`operators-${union ? 'union' : 'join'}-count-window`);
       cy.then(() => inspectSavedWindow(savedRootId, 'en'));
       cy.then(() =>

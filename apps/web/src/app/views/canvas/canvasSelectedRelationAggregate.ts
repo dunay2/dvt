@@ -12,7 +12,8 @@ import {
   type Rel,
 } from '@buf/substrait_substrait.bufbuild_es/substrait/algebra_pb.js';
 import { PlanSchema, type Plan } from '@buf/substrait_substrait.bufbuild_es/substrait/plan_pb.js';
-import { allocateDvtFieldId, DvtSemanticFieldNameV1Schema } from '@dvt/contracts';
+import { resolveGroupingKeys, type GroupingRequest } from './canvasGroupingKeys';
+import { allocateDvtFieldId } from '@dvt/contracts';
 import { cloneLocalRelation, SubstraitAnalysisError } from '@dvt/substrait-analysis';
 import type { CanvasRelationAnalysisSession } from './canvasRelationAnalysisSession';
 import {
@@ -25,9 +26,8 @@ import { retainCompositionOutputs } from './canvasCompositionOutputs';
 import { bindRelationOutputs, relationOutputMapping } from './canvasRelationOutputBindings';
 
 type SelectedAggregateRequest = SelectedUnaryRequest &
+  GroupingRequest &
   Readonly<{
-    fieldId: string;
-    alias: string;
     aggregateFunction?: 'count' | 'sum';
     measureFieldId?: string;
   }>;
@@ -60,11 +60,11 @@ function buildMeasure(
 function editAggregate(
   prepared: Prepared,
   plan: Plan,
-  ordinal: number,
+  ordinals: readonly number[],
   measure: AggregateFunction
 ): Rel {
   const { target, input, request, binding } = prepared;
-  const key = dvtSubstraitExpression.field(ordinal);
+  const keys = ordinals.map((ordinal) => dvtSubstraitExpression.field(ordinal));
   if (request.intent === 'insert')
     return create(RelSchema, {
       relType: {
@@ -72,8 +72,8 @@ function editAggregate(
         value: {
           common: { relAnchor: binding.relAnchor },
           input: input.relation,
-          groupingExpressions: [key],
-          groupings: [{ expressionReferences: [0] }],
+          groupingExpressions: keys,
+          groupings: [{ expressionReferences: keys.map((_, index) => index) }],
           measures: [{ measure }],
         },
       },
@@ -82,14 +82,15 @@ function editAggregate(
   if (relation.relType.case !== 'aggregate')
     throw new SubstraitAnalysisError('invalid_binding', 'Expected selected AggregateRel.');
   const aggregate = relation.relType.value;
-  if (!aggregateSelection(plan, aggregate).editable)
+  const selection = aggregateSelection(plan, aggregate, prepared.schema.fields);
+  if (!selection.editable || selection.keys.length !== keys.length)
     throw new SubstraitAnalysisError(
       'unsupported_relation',
       'This grouping is outside the admitted aggregate form.',
       request.relationId
     );
 
-  aggregate.groupingExpressions = [key];
+  aggregate.groupingExpressions = keys;
   aggregate.measures[0]!.measure = measure;
   return relation;
 }
@@ -100,39 +101,25 @@ export async function applySelectedRelationAggregate(
 ) {
   const prepared = await prepareSelectedRelationUnary(session, request, 'aggregate');
   const { target, binding, schema } = prepared;
-  const group = schema.bindings.find(
-    (field) => field.fieldId === request.fieldId && field.parentFieldId == null
-  );
-  const alias = DvtSemanticFieldNameV1Schema.parse(request.alias.trim());
-  if (group == null || alias === group.displayName)
-    throw new SubstraitAnalysisError(
-      'invalid_binding',
-      'Grouping needs an input field and a distinct measure name.',
-      request.relationId
-    );
+  const { alias, ordinals } = resolveGroupingKeys(schema, request);
   const plan = clone(PlanSchema, { ...target.plan, relations: [] });
-  const relation = editAggregate(
-    prepared,
-    plan,
-    group.outputOrdinal,
-    buildMeasure(plan, schema, request)
-  );
+  const relation = editAggregate(prepared, plan, ordinals, buildMeasure(plan, schema, request));
   const natural = [
     ...retainCompositionOutputs(
       createRelationPassthroughFields(binding.relationId, schema.bindings),
-      [group.outputOrdinal]
+      ordinals
     ),
     {
       fieldId: allocateDvtFieldId(),
       relationId: binding.relationId,
-      outputOrdinal: 1,
+      outputOrdinal: ordinals.length,
       displayName: alias,
     },
   ];
   const fields = bindRelationOutputs(
     binding.relationId,
     natural,
-    relationOutputMapping(relation, 2),
+    relationOutputMapping(relation, ordinals.length + 1),
     request.intent === 'edit' ? target.fields : []
   );
   return commitSelectedRelationUnary(session, { ...prepared, fields }, relation, plan);

@@ -14,60 +14,65 @@ import {
   projectSubstraitToPostgresSql,
 } from '@dvt/postgres-projection';
 
+function compileGroupingSet(projected: boolean): ReturnType<typeof compileModelSqlSource> {
+  const field = pgColumnRef('region');
+  const count = { FuncCall: { funcname: [pgString('count')], agg_star: true } };
+  const ast = {
+    SelectStmt: {
+      targetList: [field, count, ...(projected ? [{ GroupingFunc: { args: [field] } }] : [])].map(
+        (val) => ({
+          ResTarget: { val },
+        })
+      ),
+      fromClause: [pgRangeVar({ table: 'sales' })],
+      groupClause: [
+        {
+          GroupingSet: {
+            kind: 'GROUPING_SET_SETS',
+            content: [field, { GroupingSet: { kind: 'GROUPING_SET_EMPTY' } }],
+          },
+        },
+      ],
+    },
+  };
+  return compileModelSqlSource(ast, {
+    inputs: [
+      {
+        nodeId: 'sales',
+        sqlName: 'sales',
+        columns: [{ id: 'region', name: 'region', type: sourceFieldType('string', true) }],
+        source: {
+          names: ['public', 'sales'],
+          sourceRef: {
+            schemaVersion: 'connected-source-ref.v1',
+            sourceObjectId: 'public.sales',
+            connectionRef: {
+              schemaVersion: 'connection-ref.v1',
+              provider: 'postgres',
+              connectionId: 'warehouse',
+            },
+          },
+        },
+      },
+    ],
+  });
+}
+
 describe('selected Aggregate authoring', () => {
   it.each([true, false])(
     'refuses a single-group edit that would discard the grouping index (projected %s)',
     async (projected) => {
-      const field = pgColumnRef('region');
-      const count = { FuncCall: { funcname: [pgString('count')], agg_star: true } };
-      const ast = {
-        SelectStmt: {
-          targetList: [
-            field,
-            count,
-            ...(projected ? [{ GroupingFunc: { args: [field] } }] : []),
-          ].map((val) => ({
-            ResTarget: { val },
-          })),
-          fromClause: [pgRangeVar({ table: 'sales' })],
-          groupClause: [
-            {
-              GroupingSet: {
-                kind: 'GROUPING_SET_SETS',
-                content: [field, { GroupingSet: { kind: 'GROUPING_SET_EMPTY' } }],
-              },
-            },
-          ],
-        },
-      };
-      const { document } = compileModelSqlSource(ast, {
-        inputs: [
-          {
-            nodeId: 'sales',
-            sqlName: 'sales',
-            columns: [{ id: 'region', name: 'region', type: sourceFieldType('string', true) }],
-            source: {
-              names: ['public', 'sales'],
-              sourceRef: {
-                schemaVersion: 'connected-source-ref.v1',
-                sourceObjectId: 'public.sales',
-                connectionRef: {
-                  schemaVersion: 'connection-ref.v1',
-                  provider: 'postgres',
-                  connectionId: 'warehouse',
-                },
-              },
-            },
-          },
-        ],
-      });
-      const { index } = deriveSubstraitSchemas(document);
+      const { document } = compileGroupingSet(projected);
+      const { index, schemas } = deriveSubstraitSchemas(document);
       const aggregate = [...index.relations.values()].find(
         (entry) => entry.relation.relType.case === 'aggregate'
       )!;
       const relation = aggregate.relation.relType;
       if (relation.case !== 'aggregate') throw new Error('Expected the grouping operation');
-      expect(aggregateSelection(document.plan, relation.value).editable).toBe(false);
+      expect(
+        aggregateSelection(document.plan, relation.value, schemas.get(aggregate.inputs[0]!)!)
+          .editable
+      ).toBe(false);
       const session = new CanvasRelationAnalysisSession('grouping-total');
       session.receive(document);
       const input = await session.query(aggregate.inputs[0]!);
@@ -113,9 +118,17 @@ describe('selected Aggregate authoring', () => {
       expect(projected.sql).toContain('sum(');
       expect(projected.projection.outputs.at(-1)).toMatchObject({
         name: 'total',
-        dataType: formula === '2' ? 'i64' : 'fp64',
+        dataType: formula === '2' ? 'decimal' : 'fp64',
         nullable: true,
       });
+      if (formula === '2') {
+        expect(input.fields.at(-1)?.type.kind.case).toBe('i64');
+        expect(projected.sql).toContain('numeric(19, 0)');
+        expect((await session.query(session.rootId)).fields.at(-1)?.type.kind.value).toMatchObject({
+          precision: 38,
+          scale: 0,
+        });
+      }
       const before = (await session.query(session.rootId)).bindings.map((field) => field.fieldId);
       await applySelectedRelationAggregate(session, {
         ...request,
