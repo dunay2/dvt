@@ -104,6 +104,7 @@ Evidence documents that justify or validate relevant changes.
 - [SQL worksheet conversion diagnostics](ED-20261211-worksheet-conversion-diagnostics.md)
 - [SQL worksheet recovery for unresolved relations](ED-20261212-sql-worksheet-relation-recovery.md)
 - [StartRun receipt replay over one durable execution identity](ED-20261212-start-run-replay.md)
+- [Step-bound PostgreSQL Run publications](ED-20261223-run-publication-set.md)
 - [Substrait 0.110.0 exact profile upgrade](ED-20261211-substrait-0-110-profile.md)
 - [Substrait variadic invocation and COALESCE admission](ED-20260911-substrait-coalesce-variadic-admission.md)
 - [Summary](ED-20260417-mw-d1-external-compile-boundary-arc2.md)
