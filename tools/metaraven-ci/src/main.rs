@@ -144,7 +144,7 @@ async fn collect(repo:String,days:i64,out:PathBuf,token:Option<String>)->Result<
         }
         let jobs_complete=jobs_fetch_ok && jobs.len()==expected;
         if !jobs_complete {complete=false;warnings.push(format!("run {id} returned {} of {expected} jobs",jobs.len()));}
-        let workflow_path=optstr(&raw,"path");
+        let workflow_path=optstr(&raw,"path").map(|p|p.split_once("@refs/").map(|(head,_)|head.to_string()).unwrap_or(p));
         let sha=strv(&raw,"head_sha");
         let workflow_yaml=if let Some(path)=workflow_path.as_deref().and_then(|p|p.strip_prefix(".github/workflows/")) {
             let url=format!("https://api.github.com/repos/{repo}/contents/.github/workflows/{}?ref={sha}",url::form_urlencoded::byte_serialize(path.as_bytes()).collect::<String>());
