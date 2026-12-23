@@ -2,7 +2,7 @@
 title: DVT Operational Workload v1
 status: Approved
 owner: API / Contracts / PostgreSQL Projection / Runtime
-last_reviewed: 2026-10-15
+last_reviewed: 2026-12-23
 ---
 
 # DVT Operational Workload v1
@@ -88,7 +88,7 @@ Compatibility is an additive bounded V1 case, not a parallel V2 or migration.
 Producer and consumer deployment must be coordinated: an old worker rejects the
 new shape. The approved development cutover does not preserve old histories or
 authorize unattended deletion. General ephemeral Run, view/incremental execution,
-multiple publications and cross-connection transfer remain outside this slice.
+multiple publications inside one workload and cross-connection transfer remain outside this profile.
 
 ## One contract, explicit intent
 
@@ -154,6 +154,30 @@ digest and publication policy. Attempt-specific publication tokens and predecess
 observations belong to the existing StartRun binding, not the stable plan.
 Previewing a configured Run plan never executes SQL or publishes the result.
 Publication remains governed by [ADR-0066](../../adr/ADR-0066-postgresql-stable-table-publication.md).
+
+### PostgreSQL Run publication set
+
+For #3207 a Run admits one to three independent PostgreSQL publications on a
+single authorized connection. Each step remains a V1 workload for one result,
+including a JOIN or a Sink. The explicit roots must match the published node IDs
+exactly. Scope, active canvas, saved revision, connection and unique physical
+targets are checked for the complete set before dispatch. PostgreSQL identifiers
+are quoted and limited to 63 UTF-8 bytes. Physical identity is the tuple of
+schema and relation within that connection.
+
+The server writes one immutable `dvt-postgres` context with
+`schemaVersion: dvt-postgres-run.v1`, one connection and credential reference,
+and a bounded array of publications. A publication binds its step ID, workload
+digest, destination, observed predecessor and attempt token. Tokens include the
+Run ID, plan identity and the canonically ordered set of bindings. Activity
+lookup uses the step ID and revalidates the selected workload and binding before
+any provider effect. A missing, extra, swapped or altered binding fails closed.
+Each publisher still checks its own predecessor in its own transaction under
+ADR-0066. Confirmed sibling publications survive partial failure.
+
+Deploy API and worker together after draining existing Runs. The previous
+unversioned PostgreSQL token pair is rejected. Recreate the plan and execution
+context through PreviewPlan and StartRun. The Planner contracts remain unchanged.
 
 ## Rejection presentation
 

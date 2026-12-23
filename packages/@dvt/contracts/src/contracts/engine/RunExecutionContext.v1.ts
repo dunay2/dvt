@@ -12,8 +12,14 @@ import {
   STRICT_ISO_UTC_STRING_MESSAGE,
 } from '../../utils/contractPrimitives.js';
 import { DbtVariablesJsonSchema } from '../dbt-project/RunParameters.v1.js';
+import { PostgresIdentifierV1Schema } from '../planner/CanvasAuthoringFieldPolicy.v1.js';
 import { ConnectionRefSchema } from '../source-import/ConnectedSourceRef.v1.js';
 import { PostgresCredentialRefSchema } from '../source-import/SourceImportOperations.v1.js';
+
+import {
+  DVT_POSTGRES_MAX_PUBLICATIONS,
+  dvtPostgresTargetKey,
+} from './DvtPostgresRunBindings.v1.js';
 
 const NonBlankStringSchema = z
   .string()
@@ -82,12 +88,41 @@ export const DbtPluginContextSchema = z
   );
 export type DbtPluginContextSchemaT = z.infer<typeof DbtPluginContextSchema>;
 export const DVT_POSTGRES_PLUGIN_CONTEXT_KEY = 'dvt-postgres' as const;
-export const DvtPostgresPluginContextSchema = z
+const DvtPostgresRunBindingSchema = z
   .object({
-    connectionRef: ConnectionRefSchema.extend({ provider: z.literal('postgres') }).strict(),
-    credentialRef: CredentialReferenceSchema,
+    stepId: NonBlankStringSchema,
+    schema: PostgresIdentifierV1Schema,
+    relation: PostgresIdentifierV1Schema,
+    workloadSha256: Sha256HexStringSchema,
     publicationToken: Sha256HexStringSchema,
     expectedPredecessorToken: z.union([Sha256HexStringSchema, z.literal('absent')]),
+  })
+  .strict();
+export type DvtPostgresRunBindingV1 = z.input<typeof DvtPostgresRunBindingSchema>;
+
+const PublicationsSchema = z
+  .array(DvtPostgresRunBindingSchema)
+  .min(1)
+  .max(DVT_POSTGRES_MAX_PUBLICATIONS)
+  .refine(
+    (items) => new Set(items.map((item) => item.stepId)).size === items.length,
+    'Duplicate publication step'
+  )
+  .refine(
+    (items) => new Set(items.map(dvtPostgresTargetKey)).size === items.length,
+    'Duplicate publication target'
+  )
+  .refine(
+    (items) => new Set(items.map((item) => item.publicationToken)).size === items.length,
+    'Duplicate publication token'
+  );
+
+export const DvtPostgresPluginContextSchema = z
+  .object({
+    schemaVersion: z.literal('dvt-postgres-run.v1'),
+    connectionRef: ConnectionRefSchema.extend({ provider: z.literal('postgres') }).strict(),
+    credentialRef: CredentialReferenceSchema,
+    publications: PublicationsSchema,
   })
   .strict();
 export type DvtPostgresPluginContextSchemaT = z.infer<typeof DvtPostgresPluginContextSchema>;
@@ -115,9 +150,21 @@ export const RunExecutionContextSchema = z
     targetAdapter: ProviderSchema,
     createdAtIso: IsoUtcStringSchema,
     createdBy: NonBlankStringSchema,
-    pluginContexts: z.record(z.string().min(1), GenericPluginContextSchema),
+    pluginContexts: z.record(
+      z.string().min(1),
+      z.union([GenericPluginContextSchema, DvtPostgresPluginContextSchema])
+    ),
   })
   .superRefine((input, ctx) => {
+    for (const [key, plugin] of Object.entries(input.pluginContexts)) {
+      if (key !== DVT_POSTGRES_PLUGIN_CONTEXT_KEY && Array.isArray(plugin.publications)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['pluginContexts', key],
+          message: 'Unexpected PostgreSQL publication context',
+        });
+      }
+    }
     const dbtContext = input.pluginContexts['dbt'];
     if (dbtContext !== undefined) {
       addPluginContextIssues('dbt', DbtPluginContextSchema.safeParse(dbtContext), ctx);

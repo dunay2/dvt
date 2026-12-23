@@ -1,5 +1,6 @@
 import type { $brand } from 'zod';
 
+import type { DvtPostgresPluginContextSchemaT } from '../contracts/engine/RunExecutionContext.v1.js';
 import type { ConnectionRef } from '../contracts/source-import/ConnectedSourceRef.v1.js';
 
 import type { DbtProjectBundleRef } from './artifacts.js';
@@ -222,12 +223,7 @@ export interface DbtPluginContext {
   credentialRef: NonBlankString;
 }
 
-export interface DvtPostgresPluginContext {
-  connectionRef: ConnectionRef & { readonly provider: 'postgres' };
-  credentialRef: NonBlankString;
-  publicationToken: Sha256HexString;
-  expectedPredecessorToken: Sha256HexString | 'absent';
-}
+export type DvtPostgresPluginContext = DvtPostgresPluginContextSchemaT;
 
 export interface RunExecutionContext {
   schemaVersion: NonBlankString;
@@ -245,7 +241,7 @@ export interface RunExecutionContext {
   targetAdapter: Provider;
   createdAtIso: IsoUtcString;
   createdBy: NonBlankString;
-  pluginContexts: Record<string, GenericPluginContext>;
+  pluginContexts: Record<string, GenericPluginContext | DvtPostgresPluginContext>;
 }
 
 export interface RunContext {
