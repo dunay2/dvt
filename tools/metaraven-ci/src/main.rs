@@ -619,4 +619,93 @@ jobs:
         assert!(!path.exists());
     }
 
+    // B1/B2: map GitHub API records to the product snapshot facts.
+    #[test]
+    fn b1_run_record_preserves_remote_identity_revision_and_timestamps() {
+        let raw = serde_json::json!({
+            "id": 8123, "run_attempt": 2, "name": "CI / build",
+            "path": ".github/workflows/ci.yml@refs/heads/main",
+            "head_sha": "0123456789abcdef", "event": "pull_request",
+            "status": "completed", "conclusion": "success",
+            "html_url": "https://github.com/dunay2/dvt/actions/runs/8123",
+            "created_at": "2026-12-23T10:00:00Z",
+            "run_started_at": "2026-12-23T10:00:05Z",
+            "completed_at": "2026-12-23T10:02:05Z",
+            "updated_at": "2026-12-23T10:02:06Z"
+        });
+        let run = parse_run_record(&raw).expect("valid run record");
+        assert_eq!(run.id, 8123);
+        assert_eq!(run.attempt, 2);
+        assert_eq!(run.sha, "0123456789abcdef");
+        assert_eq!(run.event, "pull_request");
+        assert_eq!(run.status, "completed");
+        assert_eq!(run.completed_at, Some(dt("2026-12-23T10:02:05Z")));
+        assert_eq!(run.updated_at, Some(dt("2026-12-23T10:02:06Z")));
+        assert_eq!(run.workflow_path.as_deref(), Some(".github/workflows/ci.yml"));
+    }
+
+    #[test]
+    fn b1_run_without_completion_keeps_completion_unknown() {
+        let raw = serde_json::json!({
+            "id": 8124, "name": "CI", "head_sha": "abc", "event": "push",
+            "status": "in_progress", "created_at": "2026-12-23T10:00:00Z",
+            "run_started_at": "2026-12-23T10:00:05Z",
+            "updated_at": "2026-12-23T10:01:00Z"
+        });
+        let run = parse_run_record(&raw).expect("run without completion is valid");
+        assert_eq!(run.completed_at, None);
+        assert_eq!(run.updated_at, Some(dt("2026-12-23T10:01:00Z")));
+    }
+
+    #[test]
+    fn b1_run_without_remote_id_is_rejected() {
+        let raw = serde_json::json!({"name":"CI","head_sha":"abc","event":"push"});
+        assert!(parse_run_record(&raw).is_err());
+    }
+
+    #[test]
+    fn b2_job_record_preserves_job_and_step_identity_and_timing() {
+        let raw = serde_json::json!({
+            "id": 991, "name": "unit-tests", "status": "completed",
+            "conclusion": "success",
+            "started_at": "2026-12-23T10:00:10Z",
+            "completed_at": "2026-12-23T10:01:10Z",
+            "html_url": "https://github.com/dunay2/dvt/actions/runs/8123/jobs/991",
+            "steps": [{
+                "name": "Run tests", "status": "completed", "conclusion": "success",
+                "number": 3, "started_at": "2026-12-23T10:00:20Z",
+                "completed_at": "2026-12-23T10:00:50Z"
+            }]
+        });
+        let job = parse_job_record(&raw).expect("valid job record");
+        assert_eq!(job.id, 991);
+        assert_eq!(job.name, "unit-tests");
+        assert_eq!(job.started_at, Some(dt("2026-12-23T10:00:10Z")));
+        assert_eq!(job.steps.len(), 1);
+        assert_eq!(job.steps[0].name, "Run tests");
+        assert_eq!(job.steps[0].started_at, Some(dt("2026-12-23T10:00:20Z")));
+        assert_eq!(job.steps[0].completed_at, Some(dt("2026-12-23T10:00:50Z")));
+    }
+
+    #[test]
+    fn b2_missing_job_or_step_timestamps_remain_unknown() {
+        let raw = serde_json::json!({
+            "id": 992, "name": "pending", "status": "in_progress",
+            "html_url": "https://example.test/jobs/992",
+            "steps": [{"name":"checkout","status":"in_progress"}]
+        });
+        let job = parse_job_record(&raw).expect("partial job record is valid");
+        assert_eq!(job.started_at, None);
+        assert_eq!(job.completed_at, None);
+        assert_eq!(job.steps[0].started_at, None);
+        assert_eq!(job.steps[0].completed_at, None);
+    }
+
+    #[test]
+    fn b2_job_without_remote_id_is_rejected() {
+        let raw = serde_json::json!({"name":"missing-id","status":"completed","steps":[]});
+        assert!(parse_job_record(&raw).is_err());
+    }
+
+
 }
