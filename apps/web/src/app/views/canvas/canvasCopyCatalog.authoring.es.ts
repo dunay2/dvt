@@ -4,10 +4,9 @@ export const canvasViewAuthoringCopyEs = {
   // Flow selection and review precede an explicit Execution Preview.
   previewOutputLabel: 'Salida',
   previewReviewInputs: 'Revisar entradas',
-  previewChooseOutputAction: 'Elegir salida',
+  previewChooseOutputAction: 'Elegir salidas',
   previewReviewDestination: 'Revisar salida · {output}',
-  previewDifferentModel:
-    'El plan apunta a {output}. Revisa esa salida o elige otra antes de continuar.',
+  previewDifferentModel: 'El plan apunta a {output}. Revisa la selección antes de continuar.',
   previewReviewPlan: 'Ver plan',
   previewHidePlan: 'Ocultar plan',
   previewScopeTitle: 'Alcance elegido',
@@ -16,7 +15,7 @@ export const canvasViewAuthoringCopyEs = {
   previewPendingTarget: 'Por confirmar en la vista previa',
   previewNoSources: 'Sin entradas externas',
   previewReviewConfirmed: 'Plan preparado',
-  previewChooseOutputMessage: 'Elige una salida para ver su plan',
+  previewChooseOutputMessage: 'Elige de 1 a {limit} salidas para revisar el plan',
   firstModelDraftTitle: 'Modelo sin título',
   firstModelDraftNameLabel: 'Nombre del modelo',
   firstModelDraftAddSourceLabel: 'Añadir fuente',

@@ -31,7 +31,7 @@ export function useFlowOutputReview({
   const review = () =>
     activate('canvas', () => {
       showCanvas();
-      const selected = readiness.outputReview?.selected;
+      const selected = readiness.outputReview?.selected[0];
       if (selected) {
         void inspect({ kind: 'canonical-node', nodeId: selected.modelId });
         return;
@@ -45,7 +45,7 @@ export function useFlowOutputReview({
         return;
       }
       focusAfterCanvasNavigation(
-        '[data-slot="canvas-preview-output-choices"] :is(button, select), [data-slot="canvas-preview-output-choices"][tabindex]'
+        '[data-slot="canvas-preview-output-choices"] button, [data-slot="canvas-preview-output-choices"][tabindex]'
       );
     });
   const picker = multiple && requested != null && requested === canvasId ? close : null;

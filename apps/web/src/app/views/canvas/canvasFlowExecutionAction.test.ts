@@ -18,18 +18,21 @@ const orders = {
     summary: 'Ready',
     blockers: [],
     outputReview: {
+      canvasId: 'canvas',
       outputs: [
         { id: 'sink-orders', name: 'Orders table' },
         { id: 'other', name: 'Orders' },
       ],
-      selected: {
-        id: 'sink-orders',
-        name: 'Orders table',
-        modelId: 'orders',
-        model: 'Orders',
-        sources: ['sales'],
-        target: 'public.orders',
-      },
+      selected: [
+        {
+          id: 'sink-orders',
+          name: 'Orders table',
+          modelId: 'orders',
+          model: 'Orders',
+          sources: ['sales'],
+          target: 'public.orders',
+        },
+      ],
     },
   },
 } satisfies Parameters<typeof buildCanvasOperationalDrawerContribution>[0];
@@ -62,6 +65,34 @@ describe('Flow command context', () => {
       expect(onReviewPreviewOutput).toHaveBeenCalledOnce();
       expect(orders.onPreviewExecutionPlan).not.toHaveBeenCalled();
       expect(orders.onStartRun).not.toHaveBeenCalled();
+    }
+  );
+
+  it.each([
+    ['orders', true],
+    ['canarias', true],
+    ['foreign', false],
+  ] as const)(
+    'compares the inspected model %s with all reviewed outputs',
+    (activeModelId, allowed) => {
+      const { planRunReadiness } = orders;
+      const { outputReview } = planRunReadiness;
+      const second = {
+        ...outputReview.selected[0]!,
+        id: 'tf',
+        name: 'Tenerife',
+        modelId: 'canarias',
+        target: 'public.tf',
+      };
+      const selection = { ...outputReview, selected: [...outputReview.selected, second] };
+      const result = buildCanvasOperationalDrawerContribution({
+        ...orders,
+        activeModelId,
+        planRunReadiness: { ...planRunReadiness, outputReview: selection },
+      });
+      expect(result.runs.canStartRun).toBe(allowed);
+      expect(result.preview.destination).toContain('public.orders, public.tf');
+      expect(result.preview.destination).toContain('Tenerife');
     }
   );
 

@@ -4,7 +4,7 @@
  * runtime execution identity.
  */
 import type { ExecutionSelection } from '@dvt/contracts';
-import { parseExecutionSelection } from '@dvt/contracts';
+import { KNOWN_STEP_KINDS, parseExecutionSelection } from '@dvt/contracts';
 
 import type { PlanViewModel } from '../../types/plans';
 
@@ -33,4 +33,26 @@ export function collectPlanSelection(plan: PlanViewModel): ExecutionSelection {
     mode: 'explicit',
     nodeIds: [...selectedNodeIds],
   });
+}
+
+function isFlowStep(step: PlanViewModel['steps'][number]): boolean {
+  if (step.type !== KNOWN_STEP_KINDS.DVT_POSTGRES_OPERATIONAL_WORKLOAD) return false;
+  return step.nodes.length === 1 && step.nodes[0] === step.id;
+}
+
+/** One authorized PostgreSQL step per root. Selection never includes source dependencies. */
+export function matchesFlowPlan(
+  plan: PlanViewModel,
+  canvasId: string,
+  rootIds: readonly string[]
+): boolean {
+  if (!belongsToFlow(plan, canvasId)) return false;
+  const expected = new Set(rootIds);
+  if (!expected.size || expected.size !== rootIds.length) return false;
+  if (plan.steps.length !== expected.size) return false;
+  return plan.steps.every((step) => isFlowStep(step) && expected.delete(step.id));
+}
+function belongsToFlow(plan: PlanViewModel, canvasId: string): boolean {
+  const owner = plan.preview?.provenance;
+  return owner?.kind === 'dvt-protected-workspace-graph' && owner.canvasId === canvasId;
 }

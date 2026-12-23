@@ -126,27 +126,38 @@ message, not the same global summary for every row. A Preview rejection belongs
 to the exact draft signature that produced it and expires when that identity
 changes, including when no PlanRef was accepted.
 
-For the protected DVT materialization rejection, `PreviewPlan` evaluates the
-single terminal Transform selected by the confirmed Canvas graph. The Canvas
-keeps that model's identity and display name on the rejected presentation
-outcome. The typed cause identifies this specific failure before the message
-names the selected model. Other failures can have a different subject and do
-not receive a guessed model. `ObservePlanRunReadiness` consumes the same
-subject and retires it with the rejected draft signature.
+### Reviewing PostgreSQL outputs in Flow
+
+[Decision for #4357](https://github.com/dunay2/dvt/issues/4357#issuecomment-7994428457).
+The output bar, card command and Problems use one execution selection.
+A card reviews a single output. When several outputs are available the
+picker stages a choice locally. Cancelling leaves the current selection
+and plan unchanged. Confirming replaces the selection once. Workspace
+mode can infer a root only when exactly one output is admissible.
 
 ```mermaid
 flowchart LR
-  Graph[Confirmed Canvas graph] --> Scope[Single requested terminal model]
-  Scope --> Preview[Existing PreviewPlan command]
-  Preview --> Cause[Typed publication rejection]
-  Cause --> Message[Localized correction and affected model]
-  Scope --> Message
-  Message --> Readiness[Existing readiness summary]
-  Message --> Dialog[Preview dialog and technical disclosure]
+  Choices[Eligible terminals] --> Pick[Explicit roots]
+  Pick --> Scope[Union of selected closures]
+  Scope --> Readiness[ObservePlanRunReadiness]
+  Scope --> Preview[PreviewPlan upstream]
+  Preview --> Confirmed[Physical tables and retained plan]
+  Confirmed --> Start[StartRun with admitted steps]
 ```
 
-The dialog presents the correction once and keeps the code and cause
-available through a disclosure. No API request or response contract changes.
+Only complete selections within the contract limit reach PreviewPlan.
+Use a stable root order and count each shared dependency once. A change to
+any selected branch invalidates the plan. Activating an unrelated model
+blocks execution until review. Inspection never substitutes a different
+destination. Show configured destinations until a current plan confirms the
+physical tables. StartRun uses the steps from that plan. The browser has
+no authority to compile the protected graph or publish a subset.
+
+When a materialization rejection identifies only its cause, the presentation
+can attribute it to a specific terminal only for a single selected root.
+For a set of roots, keep the rejection at plan level. The original code and
+cause remain available in the Preview dialog. Expire the rejection with its
+draft signature.
 
 Autosave scheduling follows semantic draft identity and revision. Equivalent
 projection objects from unrelated renders must not postpone an authorized save

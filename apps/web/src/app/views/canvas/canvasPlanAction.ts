@@ -2,7 +2,7 @@
  * Owned concern: orchestrate Canvas plan-preview persistence before run start
  * without creating authoritative runtime execution identity.
  */
-import { DVT_REJECTIONS } from '@dvt/contracts';
+import { attachSelectionIntentToOutcome } from './canvasPreviewOutcomeProjection';
 import type { IPlansPort, PlanPreviewOutcome } from '../../ports/plans';
 import type { IGraphDbtWorkspaceArtifactPublicationCommandPort } from '../../ports/graphDbtWorkspaceArtifactPublication';
 import type { IGraphDbtModelCompilationQueryPort } from '../../ports/graphDbtModelCompilation';
@@ -53,36 +53,6 @@ export type CanvasPlanActionResult = Readonly<{
       }
   );
 
-function attachSelectionIntentToOutcome(
-  outcome: PlanPreviewOutcome,
-  selection: {
-    readonly selectionMode: 'explicit' | 'workspace';
-    readonly requestedRootNodeIds: readonly string[];
-    readonly derivedDependencyNodeIds: readonly string[];
-    readonly scopedNodeIds: readonly string[];
-  }
-): PlanPreviewOutcome {
-  if (outcome.kind === 'selection-rejected') {
-    return outcome;
-  }
-
-  return {
-    ...outcome,
-    plan: {
-      ...outcome.plan,
-      preview: {
-        ...(outcome.plan.preview ?? {}),
-        selectionIntent: {
-          mode: selection.selectionMode,
-          requestedRootNodeIds: [...selection.requestedRootNodeIds],
-          derivedDependencyNodeIds: [...selection.derivedDependencyNodeIds],
-          authorizedScopeNodeIds: [...selection.scopedNodeIds],
-        },
-      },
-    },
-  };
-}
-
 function formatPlanActionErrorMessage(error: unknown): string {
   const message = error instanceof Error ? error.message.trim() : '';
   return message && !/^Request to \/plans\/preview failed \(/.test(message)
@@ -114,9 +84,6 @@ async function previewProtectedDvtGraph(
   }: ProtectedDvtPreviewArgs,
   fail: (message: string) => CanvasPlanActionResult
 ): Promise<CanvasPlanActionResult> {
-  if (graphDraftCanvasId == null) {
-    return fail(canvasViewCopy.planGraphAuthorityRefusedMessage);
-  }
   const dvtProjection = buildProtectedDvtPreviewProjection({
     canvasId: graphDraftCanvasId,
     canonicalNodes,
@@ -133,24 +100,14 @@ async function previewProtectedDvtGraph(
     context: sessionContext.buildRunContext('preview_context'),
     provenance: {
       kind: 'dvt-protected-workspace-graph',
-      canvasId: graphDraftCanvasId,
+      canvasId: dvtProjection.review.canvasId,
     },
     persist: true,
   });
   return {
     ok: true,
     draftSignature: dvtProjection.draftSignature,
-    previewOutcome:
-      previewOutcome.kind === 'selection-rejected' &&
-      previewOutcome.rejection.cause === DVT_REJECTIONS.runDispositionUnsupported.cause
-        ? {
-            ...previewOutcome,
-            affectedModel: {
-              nodeId: dvtProjection.selectedRoot.id,
-              name: dvtProjection.selectedRoot.name,
-            },
-          }
-        : attachSelectionIntentToOutcome(previewOutcome, dvtProjection),
+    previewOutcome: attachSelectionIntentToOutcome(previewOutcome, dvtProjection),
     writtenArtifactPaths: [],
   };
 }
