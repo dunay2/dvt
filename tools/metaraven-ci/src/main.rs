@@ -306,4 +306,31 @@ jobs:
         assert!(report.contains("90.00 s"));
     }
 
+    #[test]
+    fn generate_ci_report_command_returns_slowest_runs_first() {
+        let run = |id, name: &str, wall_seconds| RunAnalysis {
+            id, attempt: 1, name: name.into(), conclusion: Some("success".into()),
+            wall_seconds: Some(wall_seconds), runner_seconds: Some(wall_seconds),
+            critical_path_seconds: None, graph_complete: false,
+            jobs: 1, unresolved_dependencies: vec![], url: format!("https://example.test/runs/{id}"),
+        };
+        let analysis = Analysis {
+            schema_version: 1, snapshot_digest: "snapshot".into(), repository: "dunay2/dvt".into(),
+            run_count: 2, complete_run_count: 0, partial_run_count: 2,
+            success_count: 2, failure_count: 0, cancelled_count: 0,
+            wall_seconds: Stats::default(), runner_seconds: Stats::default(),
+            job_seconds: Stats::default(), critical_path_seconds: Stats::default(),
+            critical_path_unknown: 2,
+            runs: vec![run(1, "fast workflow", 30.0), run(2, "slow workflow", 90.0)],
+            warnings: vec![], digest: "analysis".into(),
+        };
+
+        let report = GenerateCiReport::new(&analysis, Format::Markdown).execute();
+        let slow = report.find("slow workflow").expect("slow run is reported");
+        let fast = report.find("fast workflow").expect("fast run is reported");
+        assert!(report.contains("## Slowest runs"));
+        assert!(slow < fast, "slowest run must appear before faster runs");
+        assert!(report.contains("90.00 s"));
+    }
+
 }
