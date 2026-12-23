@@ -33,7 +33,7 @@ type Review = NonNullable<PlanRunReadinessReadModel['outputReview']>;
 type Choice = Readonly<{
   outputs: readonly CanvasPreviewOutputCandidate[];
   selected?: Review['selected'];
-  choose: (id: string) => void;
+  choose: (ids: string[]) => void;
   copy: CanvasViewCopy;
 }>;
 
@@ -52,10 +52,10 @@ function useCardAction({ outputs, selected, choose, copy }: Choice) {
           data-slot="canvas-output-plan"
           aria-label={label}
           title={label}
-          aria-pressed={selected?.id === id}
+          aria-pressed={selected?.some((item) => item.id === id) ?? false}
           onClick={(event) => {
             event.stopPropagation();
-            choose(id);
+            choose([id]);
           }}
           onDoubleClick={(event) => event.stopPropagation()}
         >
@@ -63,7 +63,7 @@ function useCardAction({ outputs, selected, choose, copy }: Choice) {
         </button>
       );
     },
-    [names, selected?.id, choose, copy.previewReviewPlan]
+    [names, selected, choose, copy.previewReviewPlan]
   );
 }
 
@@ -77,30 +77,14 @@ function OutputSelector({ outputs, selected, choose, copy }: Choice) {
         </strong>
       );
     return (
-      <Button variant="outline" size="sm" onClick={() => choose(only.id)}>
+      <Button variant="outline" size="sm" onClick={() => choose([only.id])}>
         <span className={styles.outputName} title={only.name}>
           {copy.previewReviewPlan} · {only.name}
         </span>
       </Button>
     );
   }
-  return (
-    <select
-      value={selected?.id ?? ''}
-      aria-label={copy.previewChooseOutputMessage}
-      title={copy.previewChooseOutputMessage}
-      onChange={(event) => choose(event.target.value)}
-    >
-      <option value="" disabled>
-        {copy.previewReviewPlan}…
-      </option>
-      {outputs.map(({ id, name }) => (
-        <option key={id} value={id}>
-          {name}
-        </option>
-      ))}
-    </select>
-  );
+  return <CanvasOutputPicker outputs={outputs} selected={selected} choose={choose} copy={copy} />;
 }
 
 function PlanDetails({
@@ -125,7 +109,7 @@ function PlanDetails({
         </div>
         <div>
           <dt>{copy.previewReviewModel}</dt>
-          <dd>{selected.model}</dd>
+          <dd>{selected.map((item) => item.model).join(', ')}</dd>
         </div>
         <div>
           <dt>{copy.planPreviewTargetLabel}</dt>
@@ -265,22 +249,21 @@ export function CanvasPreviewOutputChoices({
   const [open, setOpen] = useState(false);
   const select = useCanvasInteractionStore((state) => state.setSelectedNodes);
   const choose = useCallback(
-    (output: string) => {
-      select([output]);
+    (outputs: string[]) => {
+      select(outputs);
       setOpen(true);
     },
     [select]
   );
   const { choice, review, visible } = outputChoices(readiness, canSelect, copy, choose);
   const action = useCardAction(choice);
-  const locate = (output: string) => {
-    choose(output);
-    onFocusOutput?.(output);
+  const locate = (ids: string[]) => {
+    choose(ids);
+    if (ids.length === 1) onFocusOutput?.(ids[0]!);
   };
   return (
     <>
       <CanvasNodeHeaderAction.Provider value={action}>{children}</CanvasNodeHeaderAction.Provider>
-      <CanvasOutputPicker outputs={choice.outputs} choose={locate} copy={copy} />
       <PlanBar
         cardControl={cardControl}
         visible={visible}

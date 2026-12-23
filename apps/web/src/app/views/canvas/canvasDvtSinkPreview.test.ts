@@ -80,16 +80,18 @@ describe('Protected explicit Sink Preview intent', () => {
       ok: true,
       review: {
         outputs: [{ id: sink.id }, { id: alternate.id }],
-        selected: {
-          id: sink.id,
-          modelId: transform.id,
-          model: transform.name,
-          target: 'analytics.orders',
-        },
+        selected: [
+          {
+            id: sink.id,
+            modelId: transform.id,
+            model: transform.name,
+            target: 'analytics.orders',
+          },
+        ],
       },
     });
     if (!result.ok) throw new Error(result.cause);
-    expect([...result.review.selected.sources].sort()).toEqual(
+    expect([...result.review.selected[0]!.sources].sort()).toEqual(
       input.canonicalNodes
         .slice(0, -2)
         .map((node) => node.name)
@@ -155,4 +157,67 @@ describe('Protected explicit Sink Preview intent', () => {
       ).toBe(false);
     }
   );
+});
+
+function sharedInputSelection(nodeIds: string[]): ReturnType<typeof fixture> {
+  const input = fixture();
+  const model = input.canonicalNodes.at(-2)!;
+  const models = ['gc', 'tf', 'lz'].map((id) => ({ ...model, id, name: id }));
+  const incoming = input.canonicalEdges.slice(0, -1);
+  return {
+    ...input,
+    canonicalNodes: [...input.canonicalNodes, ...models],
+    canonicalEdges: [
+      ...input.canonicalEdges,
+      ...models.flatMap(({ id }) =>
+        incoming.map((edge) => ({ ...edge, id: id + '-' + edge.id, targetId: id }))
+      ),
+    ],
+    selectionIntent: { mode: 'explicit', nodeIds },
+  };
+}
+
+describe('Protected Flow output sets', () => {
+  it('unifies the three complete JOIN closures without depending on click order', () => {
+    const input = sharedInputSelection(['tf', 'dvt-sink', 'gc']);
+    const result = buildProtectedDvtPreviewProjection(input);
+    if (!result.ok) throw new Error(result.cause);
+    const roots = ['dvt-sink', 'gc', 'tf'];
+    expect(result.selection).toEqual({ mode: 'upstream', nodeIds: roots });
+    expect(result.review.selected.map((item) => item.id)).toEqual(roots);
+    expect(result.derivedDependencyNodeIds).toEqual(
+      input.canonicalNodes
+        .slice(0, 3)
+        .map((item) => item.id)
+        .sort()
+    );
+    expect(result.scopedNodeIds).toEqual([...roots, ...result.derivedDependencyNodeIds].sort());
+    const reversed = buildProtectedDvtPreviewProjection(sharedInputSelection(roots));
+    expect(reversed.ok && reversed.draftSignature).toBe(result.draftSignature);
+    const edit = (id: string): ReturnType<typeof buildProtectedDvtPreviewProjection> =>
+      buildProtectedDvtPreviewProjection({
+        ...input,
+        canonicalNodes: input.canonicalNodes.map((node) =>
+          node.id === id ? { ...node, name: 'changed' } : node
+        ),
+      });
+    expect(edit('lz')).toMatchObject({ draftSignature: result.draftSignature });
+    for (const id of roots) {
+      const updated = edit(id);
+      expect(updated.ok).toBe(true);
+      expect(updated.ok && updated.draftSignature).not.toBe(result.draftSignature);
+    }
+  });
+  it.each([
+    ['four outputs', ['dvt-sink', 'gc', 'tf', 'lz']],
+    ['duplicate', ['gc', 'gc']],
+    ['unavailable', ['tf', 'other']],
+    ['non-terminal', ['gc', 'dvt-transform']],
+    ['empty', []],
+  ] as const)('rejects %s without silently narrowing the selection', (_name, ids) => {
+    expect(buildProtectedDvtPreviewProjection(sharedInputSelection([...ids]))).toMatchObject({
+      ok: false,
+      cause: 'protected_path_required',
+    });
+  });
 });

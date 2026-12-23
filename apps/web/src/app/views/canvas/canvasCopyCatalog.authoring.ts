@@ -4,10 +4,9 @@ export const canvasViewAuthoringCopyByKey = {
   // Flow selection and review precede an explicit Execution Preview.
   previewOutputLabel: 'Output',
   previewReviewInputs: 'Review inputs',
-  previewChooseOutputAction: 'Choose output',
+  previewChooseOutputAction: 'Choose outputs',
   previewReviewDestination: 'Review output · {output}',
-  previewDifferentModel:
-    'The plan targets {output}. Review that output or choose another before continuing.',
+  previewDifferentModel: 'The plan targets {output}. Review the selection before continuing.',
   previewReviewPlan: 'View plan',
   previewHidePlan: 'Hide plan',
   previewScopeTitle: 'Selected scope',
@@ -16,7 +15,7 @@ export const canvasViewAuthoringCopyByKey = {
   previewPendingTarget: 'To confirm in preview',
   previewNoSources: 'No external inputs',
   previewReviewConfirmed: 'Prepared plan',
-  previewChooseOutputMessage: 'Choose an output to view its plan',
+  previewChooseOutputMessage: 'Choose 1 to {limit} outputs to review the plan',
   firstModelDraftTitle: 'Untitled model',
   firstModelDraftNameLabel: 'Model name',
   firstModelDraftAddSourceLabel: 'Add source',

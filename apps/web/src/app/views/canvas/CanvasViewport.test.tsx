@@ -379,7 +379,7 @@ describe('CanvasViewport', () => {
     expect(toggle.getAttribute('aria-pressed')).toBe('false');
   });
 
-  it('offers plan review from the output selector before a result has been selected', async () => {
+  it('stages up to three explicit outputs, cancels cleanly and applies the set only on review', async () => {
     const initial = useCanvasInteractionStore.getState().executionSelectionIntent;
     await renderViewport({
       canSelectNodes: true,
@@ -395,20 +395,39 @@ describe('CanvasViewport', () => {
           outputCandidates: [
             { id: 'one', name: 'Orders' },
             { id: 'two', name: 'Items' },
+            { id: 'three', name: 'Lines' },
+            { id: 'four', name: 'Customers' },
           ],
         },
       },
     });
-    const picker = screen.getByRole('combobox', { name: 'Choose an output to view its plan' });
-    expect(picker.querySelector('option:disabled')?.textContent).toContain('View plan');
-    expect(useCanvasInteractionStore.getState().executionSelectionIntent).toEqual(initial);
-    try {
-      act(() => {
-        fireEvent.change(picker, { target: { value: 'two' } });
+    const button = (name: string): HTMLElement => screen.getByRole('button', { name });
+    const box = (name: string): HTMLInputElement =>
+      screen.getByRole('checkbox', { name }) as HTMLInputElement;
+    const click = async (element: Element): Promise<void> => {
+      await act(async () => {
+        fireEvent.click(element);
       });
-      expect(useCanvasInteractionStore.getState().executionSelectionIntent.nodeIds).toEqual([
-        'two',
-      ]);
+    };
+    const intent = (): typeof initial =>
+      useCanvasInteractionStore.getState().executionSelectionIntent;
+    try {
+      await click(button('Choose outputs'));
+      expect(button('View plan').hasAttribute('disabled')).toBe(true);
+      await click(box('Orders'));
+      await click(button('Cancel'));
+      expect(intent()).toEqual(initial);
+      await click(button('Choose outputs'));
+      expect(box('Orders').checked).toBe(false);
+      for (const name of ['Orders', 'Items', 'Lines']) await click(box(name));
+      expect(box('Customers').disabled).toBe(true);
+      await click(box('Lines'));
+      expect(box('Customers').disabled).toBe(false);
+      await click(box('Customers'));
+      expect(intent()).toEqual(initial);
+      await click(button('View plan'));
+      expect(intent()).toEqual({ mode: 'explicit', nodeIds: ['one', 'two', 'four'] });
+      expect(screen.queryByRole('dialog')).toBeNull();
     } finally {
       useCanvasInteractionStore.setState({ executionSelectionIntent: initial });
     }

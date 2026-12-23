@@ -1,6 +1,7 @@
 /** Owned concern: derive the bounded protected DVT Preview intent from Canvas state. */
 import { resolvePostgresWorkspaceNodeInstances } from '@dvt/postgres-projection';
 import {
+  DVT_POSTGRES_MAX_PUBLICATIONS,
   DvtTransformResultTargetV1Schema,
   isWorkspaceGraphAuthoringEdgeEffectivelyExecutable,
   parseExecutionSelection,
@@ -21,7 +22,8 @@ import { hasValidProjectionSources } from './canvasDvtPreviewSourceAdmission';
 
 export type CanvasOutputReview = Readonly<{
   outputs: readonly Readonly<Pick<CanonicalNode, 'id' | 'name'>>[];
-  selected: ReturnType<typeof describeTerminalProjection>;
+  canvasId: string;
+  selected: readonly ReturnType<typeof describeTerminalProjection>[];
 }>;
 
 export type ProtectedDvtPreviewProjection =
@@ -29,7 +31,6 @@ export type ProtectedDvtPreviewProjection =
       readonly ok: true;
       readonly selection: ExecutionSelection;
       readonly review: CanvasOutputReview;
-      readonly selectedRoot: Readonly<Pick<CanonicalNode, 'id' | 'name'>>;
       readonly selectionMode: 'explicit';
       readonly requestedRootNodeIds: readonly string[];
       readonly derivedDependencyNodeIds: readonly string[];
@@ -46,23 +47,17 @@ export type ProtectedDvtPreviewProjection =
       readonly outputCandidates?: readonly Readonly<Pick<CanonicalNode, 'id' | 'name'>>[];
     };
 
-function buildDraftSignature(
-  canvasId: string,
-  closure: TerminalProjectionClosure,
-  selection: ExecutionSelection
-): string {
-  return JSON.stringify(
-    toCanvasAuthoringSerializableValue({
-      canvasId,
-      selection,
-      nodes: [
-        ...closure.sources,
-        closure.transform,
-        ...(closure.root === closure.transform ? [] : [closure.root]),
-      ].sort((left, right) => left.id.localeCompare(right.id)),
-      edges: closure.edges,
-    })
+function orderedById<T extends { readonly id: string }>(values: readonly T[]): T[] {
+  const unique = new Map(values.map((value) => [value.id, value]));
+  return [...unique.keys()].sort().map((id) => unique.get(id)!);
+}
+
+function selectedGraph(closures: readonly TerminalProjectionClosure[]) {
+  const nodes = orderedById(
+    closures.flatMap(({ sources, transform, root }) => [...sources, transform, root])
   );
+  const edges = orderedById(closures.flatMap((closure) => closure.edges));
+  return { nodes, edges };
 }
 
 export function buildProtectedDvtPreviewProjection(args: {
@@ -95,7 +90,7 @@ export function buildProtectedDvtPreviewProjection(args: {
   );
   const admitted = admitTerminalClosures(terminals, nodesById, edges);
   const outputs = admitted.map(({ root: { id, name } }) => ({ id, name }));
-  const chosen = selectTerminal(admitted, args.selectionIntent);
+  const chosen = selectTerminals(admitted, args.selectionIntent);
   if (chosen) return buildProtectedPreviewSelection(args.canvasId, chosen, outputs);
   return {
     ok: false,
@@ -104,13 +99,17 @@ export function buildProtectedDvtPreviewProjection(args: {
   };
 }
 
-function selectTerminal(
+function selectTerminals(
   admitted: readonly TerminalProjectionClosure[],
   intent: CanvasExecutionSelectionIntent
-) {
-  if (intent.mode === 'workspace') return admitted.length === 1 ? admitted[0] : undefined;
-  if (intent.nodeIds.length !== 1) return undefined;
-  return admitted.find(({ root }) => root.id === intent.nodeIds[0]);
+): readonly TerminalProjectionClosure[] | undefined {
+  if (intent.mode === 'workspace') return admitted.length === 1 ? admitted : undefined;
+  const ids = new Set(intent.nodeIds);
+  if (ids.size === 0 || ids.size > DVT_POSTGRES_MAX_PUBLICATIONS) return undefined;
+  if (ids.size !== intent.nodeIds.length) return undefined;
+  const candidates = new Map(admitted.map((closure) => [closure.root.id, closure]));
+  const selected = [...ids].sort().flatMap((id) => candidates.get(id) ?? []);
+  return selected.length === ids.size ? selected : undefined;
 }
 
 function projectProtectedPreviewGraph(
@@ -173,27 +172,25 @@ function admitTerminalClosures(
 
 function buildProtectedPreviewSelection(
   canvasId: string,
-  closure: TerminalProjectionClosure,
+  closures: readonly TerminalProjectionClosure[],
   outputs: CanvasOutputReview['outputs']
 ): Extract<ProtectedDvtPreviewProjection, { ok: true }> {
-  const selection = parseExecutionSelection({
-    mode: 'upstream',
-    nodeIds: [closure.root.id],
-  });
-  const dependencies = [
-    ...closure.sources.map((source) => source.id),
-    ...(closure.root === closure.transform ? [] : [closure.transform.id]),
-  ].sort();
+  const selected = closures.map(describeTerminalProjection);
+  const requestedRootNodeIds = selected.map((root) => root.id);
+  const selection = parseExecutionSelection({ mode: 'upstream', nodeIds: requestedRootNodeIds });
+  const graph = selectedGraph(closures);
+  const scopedNodeIds = graph.nodes.map((node) => node.id);
   return {
     ok: true,
     selection,
-    review: { outputs, selected: describeTerminalProjection(closure) },
-    selectedRoot: { id: closure.root.id, name: closure.root.name },
+    review: { canvasId, outputs, selected },
     selectionMode: 'explicit',
-    requestedRootNodeIds: [closure.root.id],
-    derivedDependencyNodeIds: dependencies,
-    scopedNodeIds: [...dependencies, closure.root.id].sort(),
-    draftSignature: buildDraftSignature(canvasId, closure, selection),
+    requestedRootNodeIds,
+    scopedNodeIds,
+    derivedDependencyNodeIds: scopedNodeIds.filter((id) => !requestedRootNodeIds.includes(id)),
+    draftSignature: JSON.stringify(
+      toCanvasAuthoringSerializableValue({ canvasId, selection, ...graph })
+    ),
   };
 }
 

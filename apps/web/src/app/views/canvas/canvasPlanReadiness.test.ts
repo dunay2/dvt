@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { KNOWN_STEP_KINDS } from '@dvt/contracts';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import { mockExecutionPlan } from '../../../testing/fixtures/mockDbtData';
 import { makePlanRef } from '../../testing/contractTestUtils';
@@ -31,6 +32,64 @@ function readinessFacts(overrides: Partial<PlanRunReadinessArgs> = {}): PlanRunR
 }
 
 describe('canvasPlanReadiness', () => {
+  it('only enables Run for the current reviewed Flow and every requested step', () => {
+    const ids = ['gc', 'tf', 'orders'];
+    const outputs = ids.map((id) => ({ id, name: id }));
+    const selected = outputs.map(({ id, name }) => ({
+      id,
+      name,
+      modelId: id,
+      model: name,
+      sources: ['sales'],
+      target: 'qa.' + id,
+    }));
+    const graph = {
+      executionStrategy: {
+        kind: 'dvt_protected_preview',
+        previewProfile: 'planner-generic-v1',
+        sourceFamily: 'dvt',
+      },
+      outputReview: { canvasId: 'sales', outputs, selected },
+      selectedNodeIds: ids,
+      executionAvailable: true,
+      canPlanGraph: true,
+      draftSignature: 'revision',
+      failure: null,
+    } as const;
+    const saved = persistedPlan();
+    const plan: PlanViewModel = {
+      ...saved,
+      preview: {
+        ...saved.preview,
+        provenance: { kind: 'dvt-protected-workspace-graph', canvasId: 'sales' },
+      },
+      steps: ids.map((id) => ({
+        id,
+        name: id,
+        type: KNOWN_STEP_KINDS.DVT_POSTGRES_OPERATIONAL_WORKLOAD,
+        nodes: [id],
+        policies: {},
+      })),
+    };
+    const observe = (
+      currentPlan: PlanViewModel,
+      lastPlannedDraftSignature: string | null
+    ): ReturnType<typeof deriveCanvasExecutionState>['planRunReadiness'] =>
+      deriveCanvasExecutionState({
+        graph,
+        runAdmission: { allowed: true },
+        currentPlan,
+        lastPlannedDraftSignature,
+        latestPreviewOutcome: null,
+      }).planRunReadiness;
+    expect(observe(plan, 'revision').status).toBe('ready');
+    expect(observe(plan, 'edited').target).toBeNull();
+    expect(observe(plan, null).target).toBeNull();
+    expect(observe({ ...plan, steps: plan.steps.slice(1) }, 'revision')).toMatchObject({
+      status: 'blocked',
+      target: null,
+    });
+  });
   it('keeps output choices when a prepared branch is deselected', () => {
     const outputCandidates = [
       { id: 'one', name: 'Pares' },
@@ -64,14 +123,17 @@ describe('canvasPlanReadiness', () => {
     const copy = resolveCanvasViewCopy('es');
     const output = { id: 'model', name: 'Orders' };
     const review = {
+      canvasId: 'canvas',
       outputs: [output],
-      selected: {
-        ...output,
-        modelId: output.id,
-        model: output.name,
-        sources: ['Orders source'],
-        target: 'next.orders',
-      },
+      selected: [
+        {
+          ...output,
+          modelId: output.id,
+          model: output.name,
+          sources: ['Orders source'],
+          target: 'next.orders',
+        },
+      ],
     };
     const scope = (isCurrentPlanStale: boolean): ReturnType<typeof describePlanScope> => {
       const state = observePlanRunReadiness(readinessFacts({ isCurrentPlanStale }));
@@ -177,7 +239,7 @@ describe('canvasPlanReadiness', () => {
       })
     );
     const status = presentPlanRunReadiness(evaluation, 'es');
-    expect(status.diagnostic?.message).toBe('Elige una salida para ver su plan');
+    expect(status.diagnostic?.message).toBe('Elige de 1 a 3 salidas para revisar el plan');
     expect(status.status).toBe('blocked');
   });
 

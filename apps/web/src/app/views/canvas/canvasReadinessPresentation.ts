@@ -1,4 +1,5 @@
 /** Owned concern: present typed Canvas readiness and Run failures without changing admission. */
+import { DVT_POSTGRES_MAX_PUBLICATIONS } from '@dvt/contracts';
 import { resolveDvtOperationalRejectionCopy } from '../../services/api/dvtOperationalRejectionCopy';
 import {
   getApplicationLanguage,
@@ -78,7 +79,7 @@ export function resolveCanvasExecutionGraphFailureMessage(
       return copy.planGraphAuthorityRefusedMessage;
     case 'protected_path_required':
       return (failure.outputCandidates?.length ?? 0) > 1
-        ? copy.previewChooseOutputMessage
+        ? outputSelectionHint(copy)
         : copy.previewProvenanceTransformPathRequiredMessage;
     case 'dbt_projection_failed':
       return failure.diagnostic;
@@ -203,6 +204,12 @@ function presentPreviewReadinessDiagnostic(
   };
 }
 
+export function outputSelectionHint(copy: CanvasViewCopy): string {
+  return formatCanvasCopyTemplate(copy.previewChooseOutputMessage, {
+    limit: String(DVT_POSTGRES_MAX_PUBLICATIONS),
+  });
+}
+
 export function describePlanScope(
   { selected, confirmed }: NonNullable<PlanRunReadinessReadModel['outputReview']>,
   copy: CanvasViewCopy
@@ -216,7 +223,8 @@ export function describePlanScope(
   }
   return {
     sourceLabel: copy.previewReviewSources,
-    inputs: selected.sources.join(', ') || copy.previewNoSources,
-    targets: selected.target ?? copy.previewPendingTarget,
+    inputs:
+      [...new Set(selected.flatMap((item) => item.sources))].join(', ') || copy.previewNoSources,
+    targets: selected.map((item) => item.target ?? copy.previewPendingTarget).join(', '),
   };
 }

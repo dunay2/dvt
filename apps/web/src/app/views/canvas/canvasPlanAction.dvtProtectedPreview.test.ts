@@ -1,4 +1,3 @@
-import { evaluateCanvasExecutionGraph } from './canvasExecutionGraph';
 /**
  * Owned concern: verify protected DVT Preview selection and its readiness projection.
  * @baseline ADR-0044: Diagnostic prose is not a presentation contract.
@@ -15,6 +14,7 @@ import type { CanvasExecutionStrategy } from '../../plugins/canvasExecutionStrat
 import { makePlanRef, makeRunContext } from '../../testing/contractTestUtils';
 import type { CanonicalEdge, CanonicalNode } from '../../types/canonical';
 import type { PlanViewModel } from '../../types/plans';
+import { evaluateCanvasExecutionGraph } from './canvasExecutionGraph';
 import { deriveCanvasExecutionState } from './canvasExecutionState';
 import { presentPlanRunReadiness } from './canvasReadinessPresentation';
 import { executeCanvasPlanAction } from './canvasPlanAction';
@@ -104,6 +104,34 @@ function sessionContext(): SessionContextPort {
   };
 }
 
+function selection(
+  ids = [transform.id]
+): Omit<Parameters<typeof evaluateCanvasExecutionGraph>[0], 'registeredStrategy'> {
+  return {
+    graphDraftCanvasId: 'canvas-main',
+    canonicalNodes: [source, ...ids.map((id) => ({ ...transform, id }))],
+    canonicalEdges: ids.map((id) => ({ ...lineage, id: 'line-' + id, targetId: id })),
+    selectionIntent: { mode: 'explicit' as const, nodeIds: [...ids] },
+    workspaceNodeIds: [source.id, ...ids].sort(),
+  };
+}
+
+function selectedGraph(): ReturnType<typeof evaluateCanvasExecutionGraph> {
+  return evaluateCanvasExecutionGraph({ ...selection(), registeredStrategy: strategy });
+}
+
+function previewInput(
+  previewPlan: IPlansPort['previewPlan'],
+  ids = [transform.id]
+): Parameters<typeof executeCanvasPlanAction>[0] {
+  return {
+    ...selection(ids),
+    canPlan: true,
+    execution: strategy,
+    plansService: { previewPlan },
+    sessionContext: sessionContext(),
+  };
+}
 function persistedPlan(): PlanViewModel {
   return {
     planId: 'plan-dvt-preview',
@@ -125,15 +153,8 @@ describe('executeCanvasPlanAction protected DVT branch', () => {
         .fn()
         .mockResolvedValue({ ok: false, message: 'Draft conflict' });
       const result = await executeCanvasPlanAction({
-        graphDraftCanvasId: 'canvas-main',
+        ...previewInput(previewPlan),
         canPlan,
-        canonicalEdges: [lineage],
-        canonicalNodes: [source, transform],
-        execution: strategy,
-        plansService: { previewPlan },
-        selectionIntent: { mode: 'explicit', nodeIds: [transform.id] },
-        sessionContext: sessionContext(),
-        workspaceNodeIds: [source.id, transform.id],
         flushDraftForExecution,
       });
       expect(result).toEqual({
@@ -146,56 +167,49 @@ describe('executeCanvasPlanAction protected DVT branch', () => {
     }
   );
 
-  it('requests one upstream terminal Transform without browser graph semantics', async () => {
-    const plan = persistedPlan();
-    const previewPlan = vi.fn<IPlansPort['previewPlan']>().mockResolvedValue({
-      kind: 'accepted',
-      plan: { ...plan, planRef: makePlanRef({ planId: plan.planId }) },
-    });
-
-    const result = await executeCanvasPlanAction({
-      graphDraftCanvasId: 'canvas-main',
-      canPlan: true,
-      canonicalEdges: [lineage],
-      canonicalNodes: [source, transform],
-      execution: strategy,
-      plansService: { previewPlan },
-      selectionIntent: { mode: 'explicit', nodeIds: [transform.id] },
-      sessionContext: sessionContext(),
-      workspaceNodeIds: [source.id, transform.id],
-    });
-
-    expect(result).toMatchObject({
-      ok: true,
-      writtenArtifactPaths: [],
-      previewOutcome: {
+  it.each([[['transform-orders']], [['gc', 'tf', 'transform-orders']]])(
+    'requests every upstream terminal once for %j',
+    async (ids) => {
+      const plan = persistedPlan();
+      const previewPlan = vi.fn<IPlansPort['previewPlan']>().mockResolvedValue({
         kind: 'accepted',
-        plan: {
-          preview: {
-            selectionIntent: {
-              mode: 'explicit',
-              requestedRootNodeIds: [transform.id],
-              derivedDependencyNodeIds: [source.id],
-              authorizedScopeNodeIds: [source.id, transform.id],
+        plan: { ...plan, planRef: makePlanRef({ planId: plan.planId }) },
+      });
+
+      const result = await executeCanvasPlanAction(previewInput(previewPlan, ids));
+
+      expect(result).toMatchObject({
+        ok: true,
+        writtenArtifactPaths: [],
+        previewOutcome: {
+          kind: 'accepted',
+          plan: {
+            preview: {
+              selectionIntent: {
+                mode: 'explicit',
+                requestedRootNodeIds: ids,
+                derivedDependencyNodeIds: [source.id],
+                authorizedScopeNodeIds: [source.id, ...ids].sort(),
+              },
             },
           },
         },
-      },
-    });
-    expect(previewPlan).toHaveBeenCalledOnce();
-    const request = previewPlan.mock.calls[0]?.[0];
-    expect(request).toEqual({
-      previewProfile: 'planner-generic-v1',
-      selection: { mode: 'upstream', nodeIds: [transform.id] },
-      context: expect.objectContaining({ runId: 'preview_context' }),
-      provenance: {
-        kind: 'dvt-protected-workspace-graph',
-        canvasId: 'canvas-main',
-      },
-      persist: true,
-    });
-    expect(request).not.toHaveProperty('graphSource');
-  });
+      });
+      expect(previewPlan).toHaveBeenCalledOnce();
+      const request = previewPlan.mock.calls[0]?.[0];
+      expect(request).toEqual({
+        previewProfile: 'planner-generic-v1',
+        selection: { mode: 'upstream', nodeIds: [...ids] },
+        context: expect.objectContaining({ runId: 'preview_context' }),
+        provenance: {
+          kind: 'dvt-protected-workspace-graph',
+          canvasId: 'canvas-main',
+        },
+        persist: true,
+      });
+      expect(request).not.toHaveProperty('graphSource');
+    }
+  );
 
   it.each([DVT_REJECTIONS.runDispositionUnsupported, DVT_REJECTIONS.previewTargetProjectionFailed])(
     'attributes only the terminal materialization rejection to the confirmed model',
@@ -206,15 +220,8 @@ describe('executeCanvasPlanAction protected DVT branch', () => {
         rejection,
       });
       const result = await executeCanvasPlanAction({
-        graphDraftCanvasId: 'canvas-main',
-        canPlan: true,
-        canonicalNodes: [source, transform],
-        canonicalEdges: [lineage],
-        execution: strategy,
-        plansService: { previewPlan },
+        ...previewInput(previewPlan),
         selectionIntent: { mode: 'workspace', nodeIds: [] },
-        sessionContext: sessionContext(),
-        workspaceNodeIds: [source.id, transform.id],
         flushDraftForExecution: async () => ({
           ok: true,
           canonicalNodes: [source, confirmed],
@@ -240,11 +247,22 @@ describe('executeCanvasPlanAction protected DVT branch', () => {
     }
   );
 
+  it('does not silently attribute a rejected set to its first member', async () => {
+    const rejection = DVT_REJECTIONS.runDispositionUnsupported;
+    const previewPlan = vi
+      .fn<IPlansPort['previewPlan']>()
+      .mockResolvedValue({ kind: 'selection-rejected', rejection });
+    const result = await executeCanvasPlanAction(previewInput(previewPlan, [transform.id, 'tf']));
+    expect(previewPlan).toHaveBeenCalledOnce();
+    expect(result.ok && result.previewOutcome).toEqual({
+      kind: 'selection-rejected',
+      rejection: DVT_REJECTIONS.runDispositionUnsupported,
+    });
+  });
   it('rejects a non-terminal Transform before calling Preview', async () => {
     const previewPlan = vi.fn<IPlansPort['previewPlan']>();
     const result = await executeCanvasPlanAction({
-      graphDraftCanvasId: 'canvas-main',
-      canPlan: true,
+      ...previewInput(previewPlan),
       canonicalEdges: [
         lineage,
         {
@@ -267,10 +285,6 @@ describe('executeCanvasPlanAction protected DVT branch', () => {
           tags: [],
         },
       ],
-      execution: strategy,
-      plansService: { previewPlan },
-      selectionIntent: { mode: 'explicit', nodeIds: [transform.id] },
-      sessionContext: sessionContext(),
       workspaceNodeIds: [source.id, transform.id, 'sink-orders'],
     });
 
@@ -309,14 +323,7 @@ describe('executeCanvasPlanAction protected DVT branch', () => {
   });
 
   it('enables Preview readiness for the exact protected terminal closure', () => {
-    const stateGraph = evaluateCanvasExecutionGraph({
-      graphDraftCanvasId: 'canvas-main',
-      registeredStrategy: strategy,
-      canonicalNodes: [source, transform],
-      canonicalEdges: [lineage],
-      selectionIntent: { mode: 'explicit', nodeIds: [transform.id] },
-      workspaceNodeIds: [source.id, transform.id],
-    });
+    const stateGraph = selectedGraph();
     const state = deriveCanvasExecutionState({
       graph: stateGraph,
       runAdmission: { allowed: true },
@@ -331,14 +338,7 @@ describe('executeCanvasPlanAction protected DVT branch', () => {
   });
 
   it('expires a rejected Preview when the authored graph signature changes', () => {
-    const stateGraph = evaluateCanvasExecutionGraph({
-      graphDraftCanvasId: 'canvas-main',
-      registeredStrategy: strategy,
-      canonicalNodes: [source, transform],
-      canonicalEdges: [lineage],
-      selectionIntent: { mode: 'explicit', nodeIds: [transform.id] },
-      workspaceNodeIds: [source.id, transform.id],
-    });
+    const stateGraph = selectedGraph();
     const state = deriveCanvasExecutionState({
       graph: stateGraph,
       runAdmission: { allowed: true },
@@ -384,14 +384,7 @@ describe('executeCanvasPlanAction protected DVT branch', () => {
       cause,
       reason: DVT_REJECTIONS.runDispositionUnsupported.reason,
     };
-    const stateGraph = evaluateCanvasExecutionGraph({
-      graphDraftCanvasId: 'canvas-main',
-      registeredStrategy: strategy,
-      canonicalNodes: [source, transform],
-      canonicalEdges: [lineage],
-      selectionIntent: { mode: 'explicit', nodeIds: [transform.id] },
-      workspaceNodeIds: [source.id, transform.id],
-    });
+    const stateGraph = selectedGraph();
     const state = deriveCanvasExecutionState({
       graph: stateGraph,
       runAdmission: { allowed: true },
