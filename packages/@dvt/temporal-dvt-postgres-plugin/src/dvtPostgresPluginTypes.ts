@@ -17,7 +17,7 @@ import type {
 import type { IRunExecutionContextReader } from '@dvt/artifacts';
 import type {
   DvtOperationalRunWorkloadV1,
-  DvtPostgresPluginContext,
+  DvtPostgresRunBindingV1,
   ResolvedRunContext,
   RunExecutionContext,
 } from '@dvt/contracts';
@@ -28,7 +28,11 @@ export interface DvtPostgresPluginExecutionInput {
   readonly executionIdentity: StepExecutionIdentity;
   readonly runContext: ResolvedRunContext;
   readonly runExecutionContext: RunExecutionContext;
-  readonly pluginContext: DvtPostgresPluginContext;
+  readonly pluginContext: Readonly<
+    Pick<DvtPostgresRunBindingV1, 'publicationToken' | 'expectedPredecessorToken'> & {
+      credentialRef: string;
+    }
+  >;
 }
 
 export type DvtPostgresPluginRunnerPort = TemporalStepPluginRunner<DvtPostgresPluginExecutionInput>;

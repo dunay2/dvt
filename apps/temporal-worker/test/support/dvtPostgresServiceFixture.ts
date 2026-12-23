@@ -7,6 +7,9 @@ import { resolveContentAddressedArtifactRuntime } from '@dvt/artifacts';
 import {
   DVT_POSTGRES_OPERATIONAL_WORKLOAD_REQUIRED_CAPABILITY,
   DvtPostgresPublicationEvidenceSchema,
+  DvtOperationalRunWorkloadV1Schema,
+  createDvtPostgresRunBindings,
+  type DvtOperationalRunWorkloadV1,
   RUN_PLAN_WORKFLOW,
   parseRunExecutionContext,
   parseRunExecutionContextRef,
@@ -91,7 +94,8 @@ export async function executeDvtPostgresServiceVertical(): Promise<DvtPostgresSe
     const runContextRef = await writeRunContextArtifact({
       artifactRoot,
       planRef,
-      publicationToken: digest(`publication:${runId}`),
+      runId,
+      workload: DvtOperationalRunWorkloadV1Schema.parse(plan.steps[0]!.stepTypeConfig),
     });
     await bootstrapRunMetadata({
       connectionString,
@@ -173,7 +177,8 @@ export async function executeDvtPostgresServiceVertical(): Promise<DvtPostgresSe
 async function writeRunContextArtifact(args: {
   artifactRoot: string;
   planRef: Awaited<ReturnType<typeof storeValidPlanArtifact>>;
-  publicationToken: string;
+  runId: string;
+  workload: DvtOperationalRunWorkloadV1;
 }): Promise<RunExecutionContextRef> {
   const context = parseRunExecutionContext({
     schemaVersion: 'v1.0',
@@ -194,8 +199,16 @@ async function writeRunContextArtifact(args: {
           provider: 'postgres',
         },
         credentialRef: 'postgres:warehouse-a',
-        publicationToken: args.publicationToken,
-        expectedPredecessorToken: 'absent',
+        schemaVersion: 'dvt-postgres-run.v1',
+        publications: createDvtPostgresRunBindings(
+          {
+            runId: args.runId,
+            planId: args.planRef.planId,
+            planVersion: args.planRef.planVersion,
+            planSha256: args.planRef.sha256,
+          },
+          [{ workload: args.workload, expectedPredecessorToken: 'absent' }]
+        ),
       },
     },
   });

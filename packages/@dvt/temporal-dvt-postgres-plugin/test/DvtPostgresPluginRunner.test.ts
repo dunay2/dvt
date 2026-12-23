@@ -84,6 +84,33 @@ describe('DvtPostgresPluginRunner', () => {
     });
   });
 
+  it.each([
+    { targetRelation: 'sibling' },
+    { targetSchema: 'other' },
+    { publicationToken: 'f'.repeat(64) },
+  ])('does not attribute an unrelated publication receipt %o to this step', async (change) => {
+    const runner = new DvtPostgresPluginRunner({
+      credentialResolver: { resolveCredential: async () => 'postgresql://runtime' },
+      sqlArtifactReader: { read: async () => new TextEncoder().encode('select 1') },
+      publicationCapabilityFactory: () => ({
+        publish: async () => ({
+          targetSchema: 'analytics',
+          targetRelation: 'orders_result',
+          rowsWritten: 2,
+          rowsInTarget: 2,
+          publicationToken: SHA.publication,
+          predecessorToken: SHA.predecessor,
+          publicationOutcome: 'replaced',
+          ...change,
+        }),
+        close: vi.fn(),
+      }),
+    });
+    await expect(runner.execute(buildExecutionInput())).rejects.toMatchObject({
+      code: 'DVT_PUBLICATION_RECEIPT_MISMATCH',
+    });
+  });
+
   it('rejects an invalid SQL artifact before resolving credentials', async () => {
     const resolveCredential = vi.fn();
     const runner = new DvtPostgresPluginRunner({
@@ -158,6 +185,10 @@ function buildExecutionInput(): DvtPostgresPluginExecutionInput {
     executionIdentity: context.executionIdentity,
     runContext: context.runContext,
     runExecutionContext,
-    pluginContext: runExecutionContext.pluginContexts['dvt-postgres'],
+    pluginContext: {
+      credentialRef: 'env:DVT_POSTGRES_URL',
+      publicationToken: SHA.publication,
+      expectedPredecessorToken: SHA.predecessor,
+    },
   };
 }

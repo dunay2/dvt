@@ -67,6 +67,7 @@ export class DvtPostgresPluginRunner implements DvtPostgresPluginRunnerPort {
     const artifact = input.config.targetProjection.artifact;
     const sql = decodeSql(await readSqlArtifact(this.sqlArtifactReader, artifact, signal));
     const published = await this.publishProjection(input, publication.target, sql, signal);
+    assertReceipt(published, publication.target, input.pluginContext.publicationToken);
     const completedAt = this.now();
     const semantic = input.config.semantics[0];
     if (semantic === undefined) reject('DVT_SEMANTIC_REFERENCE_REQUIRED');
@@ -153,6 +154,16 @@ export class DvtPostgresPluginRunner implements DvtPostgresPluginRunnerPort {
       }
     }
   }
+}
+
+function assertReceipt(
+  published: PostgresDvtStableTablePublishResult,
+  target: ReturnType<typeof resolveDvtPostgresPublication>['target'],
+  token: string
+): void {
+  if (published.targetSchema !== target.schema || published.targetRelation !== target.relation)
+    reject('DVT_PUBLICATION_RECEIPT_MISMATCH');
+  if (published.publicationToken !== token) reject('DVT_PUBLICATION_RECEIPT_MISMATCH');
 }
 
 function createArtifactReader(options: DvtPostgresPluginRunnerOptions): DvtSqlArtifactReader {

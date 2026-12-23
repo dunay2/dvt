@@ -1,18 +1,48 @@
-import { DvtOperationalPreviewWorkloadV1Schema } from '@dvt/contracts';
+import {
+  DvtOperationalPreviewWorkloadV1Schema,
+  parseDvtPostgresPluginContext,
+} from '@dvt/contracts';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
   DVT_POSTGRES_PLUGIN_ID,
+  type DvtPostgresPluginExecutionInput,
   DvtPostgresStepActivity,
   createDvtPostgresPluginProfile,
 } from '../src/index.js';
 
 import {
   buildDvtWorkload,
+  buildDvtSinkWorkload,
   buildRunExecutionContext,
   buildStep,
   buildStepContext,
 } from './dvtPostgresPluginFixture.js';
+
+function modifiedContext(fault: string): ReturnType<typeof buildRunExecutionContext> {
+  const table = buildDvtWorkload();
+  const sink = buildDvtSinkWorkload();
+  const context = buildRunExecutionContext(fault === 'extra sibling' ? [table] : [table, sink]);
+  const plugin = parseDvtPostgresPluginContext(context.pluginContexts['dvt-postgres']);
+  const publications = plugin.publications;
+  if (fault === 'missing sibling')
+    publications.splice(
+      publications.findIndex((entry) => entry.stepId === 'sink-a'),
+      1
+    );
+  if (fault === 'extra sibling') {
+    const pair = buildRunExecutionContext([table, sink]);
+    const extra = parseDvtPostgresPluginContext(pair.pluginContexts['dvt-postgres']);
+    publications.push(extra.publications.find((entry) => entry.stepId === 'sink-a')!);
+  }
+  if (fault === 'swapped tokens') {
+    const [a, b] = publications;
+    [a!.publicationToken, b!.publicationToken] = [b!.publicationToken, a!.publicationToken];
+  }
+  if (fault === 'changed predecessor') publications[0]!.expectedPredecessorToken = 'absent';
+
+  return { ...context, pluginContexts: { 'dvt-postgres': plugin } };
+}
 
 describe('DvtPostgresStepActivity', () => {
   it('registers only the governed DVT PostgreSQL step kind', () => {
@@ -45,9 +75,82 @@ describe('DvtPostgresStepActivity', () => {
       expect.objectContaining({
         step,
         runExecutionContext,
-        pluginContext: runExecutionContext.pluginContexts['dvt-postgres'],
+        pluginContext: expect.objectContaining({
+          publicationToken: parseDvtPostgresPluginContext(
+            runExecutionContext.pluginContexts['dvt-postgres']
+          ).publications[0]!.publicationToken,
+        }),
       })
     );
+  });
+
+  it('looks up each step by publication identity when the context is reordered', async () => {
+    const table = buildDvtWorkload();
+    const sink = buildDvtSinkWorkload();
+    const context = buildRunExecutionContext([table, sink]);
+    const plugin = parseDvtPostgresPluginContext(context.pluginContexts['dvt-postgres']);
+    const reversed = { ...plugin, publications: plugin.publications.slice().reverse() };
+    const execute = vi.fn(async ({ step }: DvtPostgresPluginExecutionInput) => ({
+      stepId: step.stepId,
+      status: 'COMPLETED' as const,
+    }));
+    const activity = new DvtPostgresStepActivity({
+      runExecutionContextReader: {
+        resolve: async () => ({ ...context, pluginContexts: { 'dvt-postgres': reversed } }),
+      },
+      runner: { execute },
+    });
+    for (const step of [buildStep(), { ...buildStep(sink), stepId: 'sink-a' }]) {
+      await activity.execute(step, buildStepContext());
+      const matched = plugin.publications.find((entry) => entry.stepId === step.stepId)!;
+      expect(execute).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          pluginContext: {
+            credentialRef: plugin.credentialRef,
+            publicationToken: matched.publicationToken,
+            expectedPredecessorToken: matched.expectedPredecessorToken,
+          },
+        })
+      );
+    }
+  });
+
+  it.each([
+    'missing sibling',
+    'extra sibling',
+    'swapped tokens',
+    'changed predecessor',
+    'other workload',
+    'other step',
+    'other Run',
+    'other plan',
+  ] as const)('rejects %s before running SQL', async (fault) => {
+    const context = modifiedContext(fault);
+    const table = buildDvtWorkload();
+    const execute = vi.fn();
+    const activity = new DvtPostgresStepActivity({
+      runExecutionContextReader: { resolve: async () => context },
+      runner: { execute },
+    });
+    const job = buildStepContext();
+    const step = buildStep(
+      fault === 'other workload'
+        ? { ...table, graph: { ...table.graph, draftRevision: 'revision-2' } }
+        : table
+    );
+    const runContext = { ...job.runContext, runId: fault === 'other Run' ? 'run-b' : 'run-a' };
+    if (fault === 'other plan')
+      runContext.runExecutionContextRef = {
+        ...runContext.runExecutionContextRef!,
+        planId: 'plan-b',
+      };
+    await expect(
+      activity.execute(fault === 'other step' ? { ...step, stepId: 'sink-a' } : step, {
+        ...job,
+        runContext,
+      })
+    ).rejects.toMatchObject({ nonRetryable: true });
+    expect(execute).not.toHaveBeenCalled();
   });
 
   it.each(['preview', 'retired-v2', 'retired-inner-profile'] as const)(
