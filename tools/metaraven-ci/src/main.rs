@@ -1,0 +1,232 @@
+use anyhow::{anyhow, bail, Context, Result};
+use base64::{engine::general_purpose::STANDARD, Engine};
+use chrono::{DateTime, Duration, Utc};
+use clap::{Parser, Subcommand, ValueEnum};
+use petgraph::{algo::toposort, graphmap::DiGraphMap};
+use reqwest::{header, Client, StatusCode};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
+use std::{collections::{BTreeMap, HashMap}, fs, path::{Path, PathBuf}, time::Duration as StdDuration};
+
+#[derive(Parser)]
+#[command(name = "metaraven", version, about = "Deterministic GitHub Actions measurement")]
+struct Cli { #[command(subcommand)] command: Command }
+#[derive(Subcommand)]
+enum Command {
+    Ci { #[command(subcommand)] command: CiCommand },
+}
+#[derive(Subcommand)]
+enum CiCommand {
+    Collect { #[arg(long)] repo: String, #[arg(long, default_value_t = 30)] days: i64, #[arg(long, default_value = "metaraven-ci-snapshot.json")] out: PathBuf, #[arg(long, env = "GITHUB_TOKEN")] token: Option<String> },
+    Analyze { #[arg(long)] snapshot: PathBuf, #[arg(long, default_value = "metaraven-ci-analysis.json")] out: PathBuf },
+    Report { #[arg(long)] analysis: PathBuf, #[arg(long, value_enum, default_value_t = Format::Markdown)] format: Format, #[arg(long)] out: Option<PathBuf> },
+    Compare { #[arg(long)] base: PathBuf, #[arg(long)] head: PathBuf, #[arg(long, default_value = "metaraven-ci-comparison.md")] out: PathBuf },
+}
+#[derive(Clone, Copy, ValueEnum)]
+enum Format { Markdown, Json, Mermaid }
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct Snapshot {
+    schema_version: u32, repository: String, collected_at: DateTime<Utc>,
+    window_start: DateTime<Utc>, window_end: DateTime<Utc>, complete: bool,
+    warnings: Vec<String>, runs: Vec<RunRecord>, digest: String,
+}
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct RunRecord {
+    id: u64, attempt: u64, name: String, workflow_path: Option<String>, sha: String,
+    event: String, status: String, conclusion: Option<String>, html_url: String,
+    created_at: Option<DateTime<Utc>>, started_at: Option<DateTime<Utc>>,
+    updated_at: Option<DateTime<Utc>>, jobs_complete: bool, jobs: Vec<JobRecord>,
+    workflow_yaml: Option<String>, workflow_yaml_resolved: bool,
+}
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct JobRecord {
+    id: u64, name: String, status: String, conclusion: Option<String>,
+    started_at: Option<DateTime<Utc>>, completed_at: Option<DateTime<Utc>>,
+    html_url: String, steps: Vec<StepRecord>,
+}
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct StepRecord {
+    name: String, status: String, conclusion: Option<String>,
+    started_at: Option<DateTime<Utc>>, completed_at: Option<DateTime<Utc>>,
+}
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct Analysis {
+    schema_version: u32, snapshot_digest: String, repository: String,
+    run_count: usize, complete_run_count: usize, partial_run_count: usize,
+    success_count: usize, failure_count: usize, cancelled_count: usize,
+    wall_seconds: Stats, runner_seconds: Stats, job_seconds: Stats,
+    critical_path_seconds: Stats, critical_path_unknown: usize,
+    runs: Vec<RunAnalysis>, warnings: Vec<String>, digest: String,
+}
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+struct Stats { n: usize, mean: Option<f64>, median: Option<f64>, variance_population: Option<f64>, p50: Option<f64>, p95: Option<f64>, min: Option<f64>, max: Option<f64> }
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct RunAnalysis { id: u64, attempt: u64, name: String, conclusion: Option<String>, wall_seconds: Option<f64>, runner_seconds: Option<f64>, critical_path_seconds: Option<f64>, graph_complete: bool, jobs: usize, unresolved_dependencies: Vec<String>, url: String }
+
+#[derive(Deserialize)]
+struct RunsResponse { workflow_runs: Vec<Value> }
+#[derive(Deserialize)]
+struct JobsResponse { jobs: Vec<Value>, total_count: Option<usize> }
+
+fn parse_time(v: &Value, key: &str) -> Option<DateTime<Utc>> {
+    v.get(key)?.as_str()?.parse::<DateTime<Utc>>().ok()
+}
+fn strv(v: &Value, key: &str) -> String { v.get(key).and_then(Value::as_str).unwrap_or_default().to_string() }
+fn optstr(v: &Value, key: &str) -> Option<String> { v.get(key).and_then(Value::as_str).map(str::to_string) }
+fn optu64(v: &Value, key: &str) -> Option<u64> { v.get(key).and_then(Value::as_u64) }
+fn elapsed(a: Option<DateTime<Utc>>, b: Option<DateTime<Utc>>) -> Option<f64> {
+    let (a,b)=(a?,b?); let ms=(b-a).num_milliseconds(); if ms < 0 { None } else { Some(ms as f64/1000.0) }
+}
+fn canonical_digest<T: Serialize>(value: &T) -> Result<String> {
+    let bytes=serde_json::to_vec(value)?; Ok(hex::encode(Sha256::digest(bytes)))
+}
+fn api_client(token: Option<&str>) -> Result<Client> {
+    let mut h=header::HeaderMap::new();
+    h.insert(header::ACCEPT, header::HeaderValue::from_static("application/vnd.github+json"));
+    h.insert(header::USER_AGENT, header::HeaderValue::from_static("metaraven-ci/0.1"));
+    if let Some(t)=token { h.insert(header::AUTHORIZATION, header::HeaderValue::from_str(&format!("Bearer {t}"))?); }
+    Ok(Client::builder().default_headers(h).timeout(StdDuration::from_secs(30)).build()?)
+}
+async fn get_json(client:&Client,url:&str)->Result<Value>{
+    let mut delay=1u64;
+    for attempt in 0..4 {
+        let response=client.get(url).send().await.with_context(||format!("GET {url}"))?;
+        if response.status()==StatusCode::FORBIDDEN || response.status()==StatusCode::TOO_MANY_REQUESTS {
+            if attempt==3 { bail!("GitHub rate limit exhausted for {url}"); }
+            tokio::time::sleep(StdDuration::from_secs(delay)).await; delay*=2; continue;
+        }
+        let response=response.error_for_status().with_context(||format!("GitHub rejected {url}"))?;
+        return Ok(response.json::<Value>().await?);
+    }
+    bail!("retry budget exhausted")
+}
+async fn collect(repo:String,days:i64,out:PathBuf,token:Option<String>)->Result<()> {
+    if days<=0 || days>90 { bail!("--days must be in 1..=90 for this bounded collector"); }
+    let parts:Vec<&str>=repo.split('/').collect(); if parts.len()!=2 || parts.iter().any(|p|p.is_empty()){bail!("--repo must be owner/name");}
+    let client=api_client(token.as_deref())?; let end=Utc::now(); let start=end-Duration::days(days);
+    let mut page=1; let mut raw_runs=Vec::new(); let mut warnings=Vec::new(); let mut complete=true;
+    loop {
+        let url=format!("https://api.github.com/repos/{repo}/actions/runs?per_page=100&page={page}&created=%3E={}",start.format("%Y-%m-%d"));
+        let body=get_json(&client,&url).await?;
+        let response:RunsResponse=serde_json::from_value(body.clone()).context("invalid workflow runs response")?;
+        let count=response.workflow_runs.len(); raw_runs.extend(response.workflow_runs);
+        let total=body.get("total_count").and_then(Value::as_u64).unwrap_or(0) as usize;
+        if count<100 || raw_runs.len()>=total { break; }
+        page+=1; if page>1000 { complete=false; warnings.push("pagination safety limit reached".into()); break; }
+    }
+    let mut runs=Vec::new();
+    for raw in raw_runs {
+        let created=parse_time(&raw,"created_at");
+        if created.is_some_and(|t|t<start || t>=end) {continue;}
+        let id=optu64(&raw,"id").ok_or_else(||anyhow!("run missing id"))?;
+        let attempt=optu64(&raw,"run_attempt").unwrap_or(1);
+        let jobs_url=format!("https://api.github.com/repos/{repo}/actions/runs/{id}/attempts/{attempt}/jobs?per_page=100");
+        let jobs_body=match get_json(&client,&jobs_url).await {Ok(v)=>v,Err(e)=>{complete=false;warnings.push(format!("run {id} jobs unavailable: {e}"));json!({"jobs":[]})}};
+        let jobs_resp:JobsResponse=serde_json::from_value(jobs_body.clone()).unwrap_or(JobsResponse{jobs:vec![],total_count:None});
+        let expected=jobs_resp.total_count.unwrap_or(jobs_resp.jobs.len());
+        let mut jobs=Vec::new();
+        for j in jobs_resp.jobs {
+            let steps=j.get("steps").and_then(Value::as_array).cloned().unwrap_or_default().into_iter().map(|s|StepRecord{
+                name:strv(&s,"name"),status:strv(&s,"status"),conclusion:optstr(&s,"conclusion"),
+                started_at:parse_time(&s,"started_at"),completed_at:parse_time(&s,"completed_at")
+            }).collect();
+            jobs.push(JobRecord{id:optu64(&j,"id").unwrap_or(0),name:strv(&j,"name"),status:strv(&j,"status"),conclusion:optstr(&j,"conclusion"),started_at:parse_time(&j,"started_at"),completed_at:parse_time(&j,"completed_at"),html_url:strv(&j,"html_url"),steps});
+        }
+        let jobs_complete=jobs.len()==expected;
+        if !jobs_complete {complete=false;warnings.push(format!("run {id} returned {} of {expected} jobs",jobs.len()));}
+        let workflow_path=optstr(&raw,"path");
+        let sha=strv(&raw,"head_sha");
+        let workflow_yaml=if let Some(path)=workflow_path.as_deref().and_then(|p|p.strip_prefix(".github/workflows/")) {
+            let url=format!("https://api.github.com/repos/{repo}/contents/.github/workflows/{}?ref={sha}",url::form_urlencoded::byte_serialize(path.as_bytes()).collect::<String>());
+            match get_json(&client,&url).await {Ok(v)=>v.get("content").and_then(Value::as_str).and_then(|s|STANDARD.decode(s.replace('\n',"")).ok()).and_then(|b|String::from_utf8(b).ok()),Err(e)=>{warnings.push(format!("run {id} workflow YAML unresolved: {e}"));None}}
+        } else {None};
+        let workflow_yaml_resolved=workflow_yaml.is_some();
+        if !workflow_yaml_resolved {warnings.push(format!("run {id} workflow definition unavailable; dependency graph may be incomplete"));}
+        runs.push(RunRecord{id,attempt,name:strv(&raw,"name"),workflow_path,sha,event:strv(&raw,"event"),status:strv(&raw,"status"),conclusion:optstr(&raw,"conclusion"),html_url:strv(&raw,"html_url"),created_at:created,started_at:parse_time(&raw,"run_started_at"),updated_at:parse_time(&raw,"updated_at"),jobs_complete,jobs,workflow_yaml,workflow_yaml_resolved});
+    }
+    runs.sort_by_key(|r|(r.id,r.attempt));
+    let mut snapshot=Snapshot{schema_version:1,repository:repo,collected_at:Utc::now(),window_start:start,window_end:end,complete,warnings,runs,digest:String::new()};
+    snapshot.digest=canonical_digest(&json!({"schema_version":snapshot.schema_version,"repository":snapshot.repository,"window_start":snapshot.window_start,"window_end":snapshot.window_end,"runs":snapshot.runs}))?;
+    fs::write(&out,serde_json::to_vec_pretty(&snapshot)?)?;
+    println!("snapshot={} runs={} complete={} digest={}",out.display(),snapshot.runs.len(),snapshot.complete,snapshot.digest);
+    Ok(())
+}
+fn stats(values:&[f64])->Stats{
+    if values.is_empty(){return Stats::default();}
+    let mut x=values.to_vec();x.sort_by(f64::total_cmp);let n=x.len();let mean=x.iter().sum::<f64>()/n as f64;
+    let variance=x.iter().map(|v|(v-mean).powi(2)).sum::<f64>()/n as f64;
+    let q=|p:f64|{let h=(n-1) as f64*p;let lo=h.floor() as usize;let hi=h.ceil() as usize;x[lo]+(h-lo as f64)*(x[hi]-x[lo])};
+    Stats{n,mean:Some(mean),median:Some(q(0.5)),variance_population:Some(variance),p50:Some(q(0.5)),p95:Some(q(0.95)),min:x.first().copied(),max:x.last().copied()}
+}
+fn graph_critical(run:&RunRecord)->(Option<f64>,bool,Vec<String>){
+    let Some(yaml)=run.workflow_yaml.as_deref() else{return(None,false,vec!["workflow YAML unavailable".into()]);};
+    let parsed:serde_yaml::Value=match serde_yaml::from_str(yaml){Ok(v)=>v,Err(e)=>return(None,false,vec![format!("workflow YAML parse failed: {e}")] )};
+    let Some(jobs)=parsed.get("jobs").and_then(serde_yaml::Value::as_mapping) else{return(None,false,vec!["jobs mapping unavailable".into()]);};
+    let mut graph=DiGraphMap::<usize,f64>::new();let mut name_to_index=HashMap::new();let mut durations=HashMap::new();let mut unresolved=Vec::new();
+    for (idx,job) in run.jobs.iter().enumerate(){graph.add_node(idx);name_to_index.insert(job.name.clone(),idx);durations.insert(idx,elapsed(job.started_at,job.completed_at));}
+    let mut expected_edges=0usize;
+    for (job_id,definition) in jobs {
+        let id=job_id.as_str().unwrap_or_default();
+        let needs=definition.get("needs");
+        let deps:Vec<String>=match needs {Some(serde_yaml::Value::String(s))=>vec![s.clone()],Some(serde_yaml::Value::Sequence(xs))=>xs.iter().filter_map(|x|x.as_str().map(str::to_string)).collect(),_=>vec![]};
+        if let Some(target)=name_to_index.get(id).copied(){for dep in deps {expected_edges+=1;if let Some(source)=name_to_index.get(&dep).copied(){graph.add_edge(source,target,0.0);}else{unresolved.push(format!("{id} needs {dep}: API job name did not resolve to YAML job id"));}}}
+        else {unresolved.push(format!("workflow job id {id} did not resolve to an API job"));if !deps.is_empty(){expected_edges+=deps.len();}}
+    }
+    if expected_edges==0 && jobs.len()!=run.jobs.len(){unresolved.push("workflow job set does not match executed jobs".into());}
+    let order=match toposort(&graph,None){Ok(o)=>o,Err(_)=>return(None,false,vec!["dependency cycle detected".into()])};
+    if !unresolved.is_empty() || !run.jobs_complete || !run.workflow_yaml_resolved{return(None,false,unresolved);}
+    let mut best:HashMap<usize,f64>=HashMap::new();
+    for node in order {let d=match durations.get(&node).copied().flatten(){Some(v)=>v,None=>return(None,false,vec![format!("job {} has invalid timestamps",run.jobs[node].name)])};
+        let predecessor=graph.neighbors_directed(node,petgraph::Direction::Incoming).filter_map(|p|best.get(&p).copied()).fold(0.0,f64::max);
+        best.insert(node,predecessor+d);
+    }
+    (best.values().copied().reduce(f64::max),true,unresolved)
+}
+fn analyze(snapshot:Snapshot,out:PathBuf)->Result<()>{
+    let mut wall=Vec::new();let mut runner=Vec::new();let mut jobtimes=Vec::new();let mut cps=Vec::new();let mut runs=Vec::new();let mut success=0;let mut failure=0;let mut cancelled=0;let mut complete=0;let mut partial=0;let mut unknown_cp=0;
+    for r in &snapshot.runs {
+        let w=elapsed(r.started_at,r.updated_at).filter(|_|r.status=="completed");
+        if let Some(v)=w{wall.push(v);}
+        let mut jt=0.0;let mut all_jobs_valid=true;
+        for j in &r.jobs {match elapsed(j.started_at,j.completed_at){Some(v)=>{jt+=v;jobtimes.push(v)},None=>all_jobs_valid=false}}
+        let rt=if all_jobs_valid && r.jobs_complete {Some(jt)} else {None};if let Some(v)=rt{runner.push(v);}
+        let (cp,graph_complete,unresolved)=graph_critical(r);if let Some(v)=cp{cps.push(v)}else{unknown_cp+=1;}
+        match r.conclusion.as_deref(){Some("success")=>success+=1,Some("failure"|"timed_out")=>failure+=1,Some("cancelled")=>cancelled+=1,_=>{}}
+        if r.jobs_complete&&r.workflow_yaml_resolved{complete+=1}else{partial+=1;}
+        runs.push(RunAnalysis{id:r.id,attempt:r.attempt,name:r.name.clone(),conclusion:r.conclusion.clone(),wall_seconds:w,runner_seconds:rt,critical_path_seconds:cp,graph_complete,jobs:r.jobs.len(),unresolved_dependencies:unresolved,url:r.html_url.clone()});
+    }
+    let mut a=Analysis{schema_version:1,snapshot_digest:snapshot.digest,repository:snapshot.repository,run_count:snapshot.runs.len(),complete_run_count:complete,partial_run_count:partial,success_count:success,failure_count:failure,cancelled_count:cancelled,wall_seconds:stats(&wall),runner_seconds:stats(&runner),job_seconds:stats(&jobtimes),critical_path_seconds:stats(&cps),critical_path_unknown:unknown_cp,runs,warnings:snapshot.warnings,digest:String::new()};
+    a.digest=canonical_digest(&json!({"schema_version":a.schema_version,"snapshot_digest":a.snapshot_digest,"repository":a.repository,"runs":a.runs,"wall":a.wall_seconds,"runner":a.runner_seconds,"critical":a.critical_path_seconds}))?;
+    fs::write(&out,serde_json::to_vec_pretty(&a)?)?;println!("analysis={} runs={} digest={}",out.display(),a.run_count,a.digest);Ok(())
+}
+fn fmt(v:Option<f64>)->String{v.map(|x|format!("{x:.2} s")).unwrap_or_else(||"UNKNOWN".into())}
+fn render_markdown(a:&Analysis)->String{
+    let mut s=format!("# MetaRaven CI Report\\n\\n- Repository: {}\\n- Runs: {}\\n- Snapshot: {}\\n- Complete/partial runs: {}/{}\\n- Success/failure/cancelled: {}/{}/{}\\n\\n| Metric | n | Mean | P50 | P95 |\\n|---|---:|---:|---:|---:|\\n",a.repository,a.run_count,a.snapshot_digest,a.complete_run_count,a.partial_run_count,a.success_count,a.failure_count,a.cancelled_count);
+    for (n,m) in [("Wall time",&a.wall_seconds),("Runner time",&a.runner_seconds),("Job duration",&a.job_seconds),("Critical path",&a.critical_path_seconds)]{s.push_str(&format!("| {n} | {} | {} | {} | {} |\\n",m.n,fmt(m.mean),fmt(m.p50),fmt(m.p95)));}
+    s.push_str(&format!("\\nCritical path UNKNOWN for {} runs.\\n\\n## Run findings\\n\\n",a.critical_path_unknown));
+    for r in &a.runs {if !r.graph_complete||!r.unresolved_dependencies.is_empty(){s.push_str(&format!("- [Run {}]({}) — graph incomplete: {}\\n",r.id,r.url,r.unresolved_dependencies.join("; ")));}}
+    if !a.warnings.is_empty(){s.push_str("\\n## Collection warnings\\n");for w in &a.warnings{s.push_str(&format!("- {w}\\n"));}}
+    s
+}
+fn render_mermaid(a:&Analysis)->String{
+    let mut s=String::from("flowchart TD\\n");for r in &a.runs {let id=format!("run{}",r.id);s.push_str(&format!("  {id}[\\\"{} · {}\\\"]\\n",r.name.replace('"',"'"),r.conclusion.as_deref().unwrap_or("unknown")));for warning in &r.unresolved_dependencies{s.push_str(&format!("  {id} -.-> u{}[\\\"{}\\\"]\\n",r.id,warning.replace('"',"'")));}}s
+}
+fn read_json<T:for<'de>Deserialize<'de>>(p:&Path)->Result<T>{Ok(serde_json::from_slice(&fs::read(p).with_context(||format!("read {}",p.display()))?)?)}
+fn compare(base:Analysis,head:Analysis,out:PathBuf)->Result<()>{
+    if base.repository!=head.repository {bail!("NOT_COMPARABLE: repositories differ");}
+    let delta=|a:Option<f64>,b:Option<f64>|match(a,b){(Some(x),Some(y))=>format!("{:+.2} s",y-x),_=>"UNKNOWN".into()};
+    let report=format!("# MetaRaven CI comparison\\n\\nRepository: {}\\n\\n| Metric | Base P50 | Head P50 | Delta |\\n|---|---:|---:|---:|\\n| Wall | {} | {} | {} |\\n| Runner | {} | {} | {} |\\n| Critical path | {} | {} | {} |\\n\\n**Comparability:** preliminary. Repository matches; workflow/event/scope cohort equivalence is not yet established by this initial implementation.\\n",base.repository,fmt(base.wall_seconds.p50),fmt(head.wall_seconds.p50),delta(base.wall_seconds.p50,head.wall_seconds.p50),fmt(base.runner_seconds.p50),fmt(head.runner_seconds.p50),delta(base.runner_seconds.p50,head.runner_seconds.p50),fmt(base.critical_path_seconds.p50),fmt(head.critical_path_seconds.p50),delta(base.critical_path_seconds.p50,head.critical_path_seconds.p50));
+    fs::write(&out,report)?;println!("comparison={}",out.display());Ok(())
+}
+#[tokio::main]
+async fn main()->Result<()>{
+    match Cli::parse().command {
+        Command::Ci{command:CiCommand::Collect{repo,days,out,token}}=>collect(repo,days,out,token).await?,
+        Command::Ci{command:CiCommand::Analyze{snapshot,out}}=>{let s:Snapshot=read_json(&snapshot)?;analyze(s,out)?;},
+        Command::Ci{command:CiCommand::Report{analysis,format,out}}=>{let a:Analysis=read_json(&analysis)?;let text=match format{Format::Markdown=>render_markdown(&a),Format::Json=>serde_json::to_string_pretty(&a)?,Format::Mermaid=>render_mermaid(&a)};if let Some(p)=out{fs::write(&p,text)?;println!("report={}",p.display());}else{print!("{text}");}},
+        Command::Ci{command:CiCommand::Compare{base,head,out}}=>compare(read_json(&base)?,read_json(&head)?,out)?,
+    }
+    Ok(())
+}
