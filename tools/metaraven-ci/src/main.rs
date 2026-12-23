@@ -63,9 +63,12 @@ struct Analysis {
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 struct Stats { n: usize, mean: Option<f64>, median: Option<f64>, variance_population: Option<f64>, p50: Option<f64>, p95: Option<f64>, min: Option<f64>, max: Option<f64> }
 #[derive(Debug, Clone, Serialize, Deserialize)]
-struct RunAnalysis { id: u64, attempt: u64, name: String, conclusion: Option<String>, wall_seconds: Option<f64>, runner_seconds: Option<f64>, critical_path_seconds: Option<f64>, graph_complete: bool, jobs: usize, unresolved_dependencies: Vec<String>, url: String }
+struct RunAnalysis { id: u64, attempt: u64, name: String, conclusion: Option<String>, wall_seconds: Option<f64>, runner_seconds: Option<f64>, critical_path_seconds: Option<f64>, graph_complete: bool, jobs: usize, job_summaries: Vec<JobSummary>, unresolved_dependencies: Vec<String>, url: String }
 
 #[derive(Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct JobSummary { id: u64, name: String, duration_seconds: Option<f64>, conclusion: Option<String>, url: String }
+
 struct RunsResponse { workflow_runs: Vec<Value> }
 #[derive(Deserialize)]
 struct JobsResponse { jobs: Vec<Value>, total_count: Option<usize> }
@@ -203,7 +206,7 @@ fn analyze(snapshot:Snapshot,out:PathBuf)->Result<()>{
         let (cp,graph_complete,unresolved)=graph_critical(r);if let Some(v)=cp{cps.push(v)}else{unknown_cp+=1;}
         match r.conclusion.as_deref(){Some("success")=>success+=1,Some("failure"|"timed_out")=>failure+=1,Some("cancelled")=>cancelled+=1,_=>{}}
         if r.jobs_complete&&r.workflow_yaml_resolved{complete+=1}else{partial+=1;}
-        runs.push(RunAnalysis{id:r.id,attempt:r.attempt,name:r.name.clone(),conclusion:r.conclusion.clone(),wall_seconds:w,runner_seconds:rt,critical_path_seconds:cp,graph_complete,jobs:r.jobs.len(),unresolved_dependencies:unresolved,url:r.html_url.clone()});
+        runs.push(RunAnalysis{id:r.id,attempt:r.attempt,name:r.name.clone(),conclusion:r.conclusion.clone(),wall_seconds:w,runner_seconds:rt,critical_path_seconds:cp,graph_complete,jobs:r.jobs.len(),job_summaries:r.jobs.iter().map(|j|JobSummary{id:j.id,name:j.name.clone(),duration_seconds:elapsed(j.started_at,j.completed_at),conclusion:j.conclusion.clone(),url:j.html_url.clone()}).collect(),unresolved_dependencies:unresolved,url:r.html_url.clone()});
     }
     let mut a=Analysis{schema_version:1,snapshot_digest:snapshot.digest,repository:snapshot.repository,run_count:snapshot.runs.len(),complete_run_count:complete,partial_run_count:partial,success_count:success,failure_count:failure,cancelled_count:cancelled,wall_seconds:stats(&wall),runner_seconds:stats(&runner),job_seconds:stats(&jobtimes),critical_path_seconds:stats(&cps),critical_path_unknown:unknown_cp,runs,warnings:snapshot.warnings,digest:String::new()};
     a.digest=canonical_digest(&json!({"schema_version":a.schema_version,"snapshot_digest":a.snapshot_digest,"repository":a.repository,"runs":a.runs,"wall":a.wall_seconds,"runner":a.runner_seconds,"critical":a.critical_path_seconds}))?;
@@ -251,6 +254,10 @@ fn render_markdown(a:&Analysis)->String{
             run.conclusion.as_deref().unwrap_or("UNKNOWN")
         ));
     }
+    let mut slowest_jobs: Vec<(&RunAnalysis, &JobSummary)> = a.runs.iter().flat_map(|run| run.job_summaries.iter().map(move |job| (run, job))).filter(|(_, job)| job.duration_seconds.is_some()).collect();
+    slowest_jobs.sort_by(|left, right| right.1.duration_seconds.unwrap().total_cmp(&left.1.duration_seconds.unwrap()).then_with(|| left.1.id.cmp(&right.1.id)));
+    s.push_str("\\n## Slowest jobs\\n\\n| Job | Workflow run | Duration | Conclusion |\\n|---|---:|---:|---:|\\n");
+    for (run, job) in slowest_jobs.iter().take(10) { s.push_str(&format!("| [{}]({}) | [{}]({}) | {} | {} |\\n", job.name, job.url, run.id, run.url, fmt(job.duration_seconds), job.conclusion.as_deref().unwrap_or("UNKNOWN"))); }
     s.push_str(&format!("\\nCritical path UNKNOWN for {} runs.\\n\\n## Run findings\\n\\n",a.critical_path_unknown));
     for r in &a.runs {if !r.graph_complete||!r.unresolved_dependencies.is_empty(){s.push_str(&format!("- [Run {}]({}) — graph incomplete: {}\\n",r.id,r.url,r.unresolved_dependencies.join("; ")));}}
     if !a.warnings.is_empty(){s.push_str("\\n## Collection warnings\\n");for w in &a.warnings{s.push_str(&format!("- {w}\\n"));}}
@@ -323,7 +330,7 @@ jobs:
             id, attempt: 1, name: name.into(), conclusion: Some("success".into()),
             wall_seconds: Some(wall_seconds), runner_seconds: Some(wall_seconds),
             critical_path_seconds: None, graph_complete: false,
-            jobs: 1, unresolved_dependencies: vec![], url: format!("https://example.test/runs/{id}"),
+            jobs: 1, job_summaries: vec![], unresolved_dependencies: vec![], url: format!("https://example.test/runs/{id}"),
         };
         let analysis = Analysis {
             schema_version: 1, snapshot_digest: "snapshot".into(), repository: "dunay2/dvt".into(),
@@ -370,5 +377,34 @@ jobs:
         assert!(slow < fast, "slowest run must appear before faster runs");
         assert!(report.contains("90.00 s"));
     }
+
+    #[test]
+    fn generate_ci_report_lists_slowest_jobs() {
+        let run = RunAnalysis {
+            id: 7, attempt: 1, name: "test workflow".into(), conclusion: Some("success".into()),
+            wall_seconds: Some(100.0), runner_seconds: Some(100.0), critical_path_seconds: None,
+            graph_complete: false, jobs: 2,
+            job_summaries: vec![
+                JobSummary { id: 11, name: "unit-tests".into(), duration_seconds: Some(20.0), conclusion: Some("success".into()), url: "https://example.test/jobs/11".into() },
+                JobSummary { id: 12, name: "browser-tests".into(), duration_seconds: Some(80.0), conclusion: Some("success".into()), url: "https://example.test/jobs/12".into() },
+            ],
+            unresolved_dependencies: vec![], url: "https://example.test/runs/7".into(),
+        };
+        let analysis = Analysis {
+            schema_version: 1, snapshot_digest: "snapshot".into(), repository: "dunay2/dvt".into(),
+            run_count: 1, complete_run_count: 0, partial_run_count: 1, success_count: 1,
+            failure_count: 0, cancelled_count: 0, wall_seconds: Stats::default(),
+            runner_seconds: Stats::default(), job_seconds: Stats::default(),
+            critical_path_seconds: Stats::default(), critical_path_unknown: 1,
+            runs: vec![run], warnings: vec![], digest: "analysis".into(),
+        };
+        let report = GenerateCiReport::new(&analysis, Format::Markdown).execute();
+        let slow = report.find("browser-tests").expect("slow job is listed");
+        let fast = report.find("unit-tests").expect("fast job is listed");
+        assert!(report.contains("## Slowest jobs"));
+        assert!(slow < fast);
+        assert!(report.contains("80.00 s"));
+    }
+
 
 }
