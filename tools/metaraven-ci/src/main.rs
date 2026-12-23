@@ -271,7 +271,7 @@ async fn main()->Result<()>{
     match Cli::parse().command {
         Command::Ci{command:CiCommand::Collect{repo,days,out,token}}=>collect(repo,days,out,token).await?,
         Command::Ci{command:CiCommand::Analyze{snapshot,out}}=>{let s:Snapshot=read_json(&snapshot)?;analyze(s,out)?;},
-        Command::Ci{command:CiCommand::Report{analysis,format,out}}=>{let a:Analysis=read_json(&analysis)?;let text=match format{Format::Markdown=>render_markdown(&a),Format::Json=>serde_json::to_string_pretty(&a)?,Format::Mermaid=>render_mermaid(&a)};if let Some(p)=out{fs::write(&p,text)?;println!("report={}",p.display());}else{print!("{text}");}},
+        Command::Ci{command:CiCommand::Report{analysis,format,out}}=>{let a:Analysis=read_json(&analysis)?;let text=GenerateCiReport::new(&a,format).execute();if let Some(p)=out{fs::write(&p,text)?;println!("report={}",p.display());}else{print!("{text}");}},
         Command::Ci{command:CiCommand::Compare{base,head,out}}=>compare(read_json(&base)?,read_json(&head)?,out)?,
     }
     Ok(())
