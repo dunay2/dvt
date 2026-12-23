@@ -46,7 +46,6 @@ export type UseCanvasExecutionActionsParams = {
   shellFeedback: ShellFeedbackPort;
   currentPlan: PlanViewModel | null;
   setCurrentPlan: (plan: PlanViewModel | null) => void;
-  showBottomDrawer: () => void;
   onRunStarted: (runId: string) => void;
 };
 

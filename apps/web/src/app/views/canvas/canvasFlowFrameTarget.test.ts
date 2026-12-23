@@ -10,7 +10,11 @@ const flow = {
 };
 const panels = { inspectorPreferredTabRequestId: 8, inspectorTarget: null };
 
-it('reveals the last model and its sample action, even with a different card still visible', () => {
+it.each([
+  { y: 560, shift: 0 },
+  { y: 580, shift: 0 },
+  { y: 600, shift: -16 },
+])('reveals only the clipped portion of a returning model at y=$y', ({ y, shift }) => {
   const inspection = resolveFlowFrameTarget(flow, panels, false);
   const anchor = { x: 0, y: 0, zoom: 0.8 };
   const frame = { clientWidth: 960, clientHeight: 600 };
@@ -20,7 +24,7 @@ it('reveals the last model and its sample action, even with a different card sti
     measured: { width: 350, height: 170 },
     data: {},
   };
-  const b = { ...a, id: 'model-b', position: { x: 480, y: 560 } };
+  const b = { ...a, id: 'model-b', position: { x: 480, y } };
   const next = cameraForFrame(
     { anchor, inspection, grouped: false, width: 960, height: 600 },
     [a, b],
@@ -28,11 +32,12 @@ it('reveals the last model and its sample action, even with a different card sti
     true
   );
   expect(outsideFrame(a, anchor, frame)).toBe(false);
-  expect(outsideFrame(b, anchor, frame)).toBe(true);
+  expect(outsideFrame(b, anchor, frame)).toBe(shift !== 0);
+  expect(next.y).toBe(shift);
   expect(outsideFrame(b, next, frame)).toBe(false);
   expect(next.zoom).toBe(anchor.zoom);
   expect(next.x).toBe(anchor.x);
-  expect(b.position).toEqual({ x: 480, y: 560 });
+  expect(b.position).toEqual({ x: 480, y });
 });
 
 it('does not follow a hidden model editor, a foreign surface or a closed model', () => {

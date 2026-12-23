@@ -157,6 +157,31 @@ export function createPublicationWorkspace(label: string): Cypress.Chainable<Pub
   });
 }
 
+/** Verify the result of the user's placements before any model navigation or zoom. */
+function verifyPlacedCards(count: number): void {
+  cy.get('[data-testid="canvas-viewport"] .react-flow__node:visible')
+    .should('have.length', count)
+    .should(($nodes) => {
+      const pane = $nodes[0]!.closest('.react-flow')!.getBoundingClientRect();
+      const bounds = Array.from($nodes, (element) => element.getBoundingClientRect());
+      for (const [index, box] of bounds.entries()) {
+        expect(box.left, 'card left').to.be.at.least(pane.left);
+        expect(box.right, 'card right').to.be.at.most(pane.right);
+        expect(box.top, 'card top').to.be.at.least(pane.top);
+        expect(box.bottom, 'card bottom').to.be.at.most(pane.bottom);
+        for (const other of bounds.slice(0, index)) {
+          expect(
+            box.right <= other.left ||
+              box.left >= other.right ||
+              box.bottom <= other.top ||
+              box.top >= other.bottom,
+            'cards stay separate'
+          ).to.equal(true);
+        }
+      }
+    });
+}
+
 export function createPublicationInputs(
   label: string,
   tables: SourcePair
@@ -181,6 +206,7 @@ export function createPublicationInputs(
       placeRegisteredSource(node.id, scope, { position: { x: 220, y: 140 + index * 240 } });
     });
   });
+  verifyPlacedCards(2);
   openCanvasContextMenuAt(1050, 400);
   clickCanvasContextMenuAction('open-add-node-catalog');
   clickCanvasAddCatalogAction('create-node', 'dvt:transform');
@@ -190,6 +216,7 @@ export function createPublicationInputs(
       modelId = id!;
     });
   cy.get('[data-slot="canvas-draft-save-status"]').should('not.exist');
+  verifyPlacedCards(3);
   connectCanvasNodes(tables[0], 'Model 1');
   cy.get('.react-flow__edge').should('have.length', 1);
   cy.get('[data-slot="canvas-draft-save-status"]').should('not.exist');

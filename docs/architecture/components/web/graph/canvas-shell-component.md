@@ -137,6 +137,17 @@ The shell groups its inputs by responsibility:
 
 ## Current topology after hard cut
 
+An admitted `StartRun` closes the plan dialog and navigates to the returned Run ID.
+Opening the outgoing Flow's SQL drawer here would resize a graph being removed and
+overwrite the user's layout. Only explicit drawer commands and operations that
+render their result in the drawer, such as a data sample, may reveal it.
+
+```mermaid
+flowchart LR
+  Receipt[StartRun receipt] --> Detail[Open Run by ID]
+  Sample[Show data sample] --> Drawer[Reveal operational drawer]
+```
+
 ```mermaid
 flowchart LR
   Controller["useCanvasController"] --> Route["Canvas.tsx"]
@@ -801,6 +812,38 @@ stateDiagram-v2
   GraphReady: route-local plan/run allowed
 ```
 
+### Placing a card in an open Flow
+
+Opening a document and placing a card are different camera intents. A saved Flow
+restores its viewport or frames its contents once. On a local drop or creation,
+the admission handler notifies the mounted viewport by card ID. The renderer
+waits for that card's measured bounds, including the ports, and retains the
+current camera whenever the card fits. This keeps the pointer positions for two
+successive drops in the same coordinate system. When revealing a clipped card
+would hide a neighbour that was fully visible, an automatic camera keeps those
+cards together using the measured group and port margins. Keep the highest
+scale that fits up to the current zoom. The larger padding on initial open
+would collapse sources during wiring. A saved or user-controlled camera keeps its zoom where the
+new card fits. The operation never brings distant, hidden branches into view.
+
+```mermaid
+flowchart LR
+  Open[Open document] --> Restore[Restore or fit once]
+  Place[Admitted placement] --> Measure[Measure this card]
+  Measure --> Visible[Keep viewport if fully visible]
+  Measure --> Clipped[Reveal clipped card]
+  Gesture[Pan, zoom or switch document] --> Cancel[Discard pending reveal]
+```
+
+The document controller owns the only initial fit for Flow, its revision
+preview and the dbt dependency graph. A second fit queued by the renderer on
+an empty document would recenter the first drop. The explicit Fit control
+remains available in all three surfaces.
+
+This one-shot intent belongs to the mounted editor. A refused command, catalogue
+refresh or filter cannot create it. The renderer does not write the draft,
+replace saved positions or select a Run target.
+
 ### Shell And Route Flow
 
 ```mermaid
@@ -913,6 +956,13 @@ current query-metadata projection: validated canonical authority, including its
 sidecar, and declared column facts. Missing or invalid native authority and
 non-native nodes retain their current metadata as invalidation inputs. Existing
 source-publication, edge/binding, scope and request-currentness guards remain.
+
+For [#3207](https://github.com/dunay2/dvt/issues/3207), compare effective
+destinations in the current Flow with the acknowledged revision of that same
+Flow. Resolve instance references with the shared PostgreSQL projection once
+per saved node set. An instance can inherit a table or declare its own target
+without copying the definition's metadata. A different unacknowledged target
+keeps preview and start blocked until its own confirmation or explicit discard.
 
 When an input changes on a Model that displayed a reconnect notice, the card
 keeps that row in place and displays “Checking inputs” until the current

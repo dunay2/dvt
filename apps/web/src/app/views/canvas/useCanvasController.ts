@@ -164,7 +164,6 @@ export function useCanvasController() {
     shellFeedback,
     currentPlan: store.currentPlan,
     setCurrentPlan: store.setCurrentPlan,
-    showBottomDrawer: store.showBottomDrawer,
     onRunStarted: navigationActions.handleRunStarted,
   });
 

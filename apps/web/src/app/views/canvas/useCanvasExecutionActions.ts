@@ -69,7 +69,6 @@ export function useCanvasExecutionActions({
   shellFeedback,
   currentPlan,
   setCurrentPlan,
-  showBottomDrawer,
   onRunStarted,
 }: UseCanvasExecutionActionsParams): UseCanvasExecutionActionsResult {
   const applicationLanguage = useApplicationLanguageStore((state) => state.language);
@@ -152,7 +151,6 @@ export function useCanvasExecutionActions({
     onRunStarted,
     runsService,
     sessionContext: executionSessionContext,
-    showBottomDrawer,
     setPlanModalOpen,
     shellFeedback,
     scopeKey: JSON.stringify([graphDraftCanvasId, scope, currentPlan?.planRef]),
