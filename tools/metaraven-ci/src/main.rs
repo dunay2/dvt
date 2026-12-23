@@ -407,4 +407,20 @@ jobs:
     }
 
 
+    #[test]
+    fn generate_ci_report_uses_real_markdown_line_breaks() {
+        let analysis = Analysis {
+            schema_version: 1, snapshot_digest: "snapshot".into(), repository: "dunay2/dvt".into(),
+            run_count: 0, complete_run_count: 0, partial_run_count: 0,
+            success_count: 0, failure_count: 0, cancelled_count: 0,
+            wall_seconds: Stats::default(), runner_seconds: Stats::default(),
+            job_seconds: Stats::default(), critical_path_seconds: Stats::default(),
+            critical_path_unknown: 0, runs: vec![], warnings: vec![], digest: "analysis".into(),
+        };
+        let report = GenerateCiReport::new(&analysis, Format::Markdown).execute();
+        assert!(report.contains("\n## Slowest runs"), "Markdown headings must start on real lines");
+        assert!(!report.contains("\\n"), "report must not contain escaped newline text");
+    }
+
+
 }
