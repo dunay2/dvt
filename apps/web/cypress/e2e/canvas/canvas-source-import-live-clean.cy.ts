@@ -178,6 +178,9 @@ function registeredSource(session: WorkspaceGraphDraftScope): Cypress.Chainable<
 }
 
 function inspectWithoutPlacement({ session, id }: RegisteredSource): void {
+  cy.get(`[data-slot="canvas-explorer-panel"] [data-element-id="${id}"]:visible`, {
+    timeout: 20_000,
+  }).should('have.length', 1);
   cy.get('.react-flow__node').should('not.exist');
   cy.reload();
   openExplorerPanel('connections');
@@ -225,6 +228,11 @@ function placeTwoInstances(source: RegisteredSource): void {
     });
     cy.get(`.react-flow__node[data-id="${instanceId}"]`, { timeout: 20_000 }).should('be.visible');
     cy.get('.react-flow__node').should('have.length', 2);
+    openExplorerPanel('resources');
+    cy.get(`[data-slot="canvas-explorer-panel"] [data-element-id="${id}"]:visible`).should(
+      'not.exist'
+    );
+    openExplorerPanel('connections');
     cy.get(`[data-slot="canvas-explorer-panel"] [data-element-id="${id}"]:visible`).should(
       'have.length',
       1
