@@ -511,4 +511,62 @@ jobs:
         assert_eq!(elapsed(Some(t), Some(t)), Some(0.0));
     }
 
+
+    // US-CI1.4/5: C04/C05; MATH-09/10. Existing application entry points.
+    #[test]
+    fn c04_parallel_jobs_sum_runner_time_not_wall_time() {
+        let mut r = graph_fixture("jobs:\n  a: {}\n  b: {}\n", &["a","b"]);
+        r.started_at = r.jobs[0].started_at;
+        r.completed_at = r.jobs[0].completed_at;
+        let snapshot = Snapshot {
+            schema_version: 1, repository: "fixture/repo".into(),
+            collected_at: dt("2026-12-23T11:00:00Z"),
+            window_start: dt("2026-12-23T00:00:00Z"),
+            window_end: dt("2026-12-24T00:00:00Z"),
+            complete: true, warnings: vec![], runs: vec![r], digest: "fixture".into(),
+        };
+        let path = std::env::temp_dir().join(format!("metaraven-parallel-{}.json", std::process::id()));
+        analyze(snapshot, path.clone()).unwrap();
+        let a: Analysis = read_json(&path).unwrap();
+        fs::remove_file(path).unwrap();
+        assert_eq!(a.runs[0].wall_seconds, Some(2.0));
+        assert_eq!(a.runs[0].runner_seconds, Some(4.0));
+        assert_eq!(a.runs[0].critical_path_seconds, Some(2.0));
+    }
+
+    #[test]
+    fn c05_same_analysis_produces_same_report_without_mutation() {
+        let a = Analysis {
+            schema_version: 1, snapshot_digest: "snapshot".into(), repository: "fixture/repo".into(),
+            run_count: 0, complete_run_count: 0, partial_run_count: 0,
+            success_count: 0, failure_count: 0, cancelled_count: 0,
+            wall_seconds: Stats::default(), runner_seconds: Stats::default(),
+            job_seconds: Stats::default(), critical_path_seconds: Stats::default(),
+            critical_path_unknown: 0, runs: vec![], warnings: vec![], digest: "analysis".into(),
+        };
+        let before = serde_json::to_vec(&a).unwrap();
+        let first = GenerateCiReport::new(&a, Format::Markdown).execute();
+        let second = GenerateCiReport::new(&a, Format::Markdown).execute();
+        assert_eq!(first, second);
+        assert_eq!(before, serde_json::to_vec(&a).unwrap());
+    }
+
+    // US-CI1.6; C06: incompatible repository must be rejected before writing.
+    #[test]
+    fn c06_different_repositories_are_not_comparable() {
+        let a = Analysis {
+            schema_version: 1, snapshot_digest: "snapshot".into(), repository: "fixture/base".into(),
+            run_count: 0, complete_run_count: 0, partial_run_count: 0,
+            success_count: 0, failure_count: 0, cancelled_count: 0,
+            wall_seconds: Stats::default(), runner_seconds: Stats::default(),
+            job_seconds: Stats::default(), critical_path_seconds: Stats::default(),
+            critical_path_unknown: 0, runs: vec![], warnings: vec![], digest: "analysis".into(),
+        };
+        let mut b = a.clone();
+        b.repository = "fixture/head".into();
+        let path = std::env::temp_dir().join(format!("metaraven-incompatible-{}.md", std::process::id()));
+        assert!(compare(a, b, path.clone()).is_err());
+        assert!(!path.exists());
+    }
+
 }
