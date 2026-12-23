@@ -65,10 +65,10 @@ struct Stats { n: usize, mean: Option<f64>, median: Option<f64>, variance_popula
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct RunAnalysis { id: u64, attempt: u64, name: String, conclusion: Option<String>, wall_seconds: Option<f64>, runner_seconds: Option<f64>, critical_path_seconds: Option<f64>, graph_complete: bool, jobs: usize, job_summaries: Vec<JobSummary>, unresolved_dependencies: Vec<String>, url: String }
 
-#[derive(Deserialize)]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct JobSummary { id: u64, name: String, duration_seconds: Option<f64>, conclusion: Option<String>, url: String }
 
+#[derive(Deserialize)]
 struct RunsResponse { workflow_runs: Vec<Value> }
 #[derive(Deserialize)]
 struct JobsResponse { jobs: Vec<Value>, total_count: Option<usize> }
@@ -357,7 +357,7 @@ jobs:
             id, attempt: 1, name: name.into(), conclusion: Some("success".into()),
             wall_seconds: Some(wall_seconds), runner_seconds: Some(wall_seconds),
             critical_path_seconds: None, graph_complete: false,
-            jobs: 1, unresolved_dependencies: vec![], url: format!("https://example.test/runs/{id}"),
+            jobs: 1, job_summaries: vec![], unresolved_dependencies: vec![], url: format!("https://example.test/runs/{id}"),
         };
         let analysis = Analysis {
             schema_version: 1, snapshot_digest: "snapshot".into(), repository: "dunay2/dvt".into(),
