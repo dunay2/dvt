@@ -439,4 +439,76 @@ jobs:
     }
 
 
+
+    // US-CI1.3/4; C03/C04, Q06/Q08; MATH-01/04/05/06/09.
+    fn graph_fixture(yaml: &str, names: &[&str]) -> RunRecord {
+        RunRecord {
+            id: 99, attempt: 1, name: "fixture".into(), workflow_path: None,
+            sha: "abc".into(), event: "push".into(), status: "completed".into(),
+            conclusion: Some("success".into()), html_url: String::new(),
+            created_at: None, started_at: None, completed_at: None, updated_at: None,
+            jobs_complete: true, workflow_yaml: Some(yaml.into()), workflow_yaml_resolved: true,
+            jobs: names.iter().enumerate().map(|(i, name)| JobRecord {
+                id: i as u64 + 1, name: (*name).into(), status: "completed".into(),
+                conclusion: Some("success".into()), started_at: Some(dt("2026-12-23T10:00:00Z")),
+                completed_at: Some(dt("2026-12-23T10:00:02Z")), html_url: String::new(), steps: vec![],
+            }).collect(),
+        }
+    }
+
+    #[test]
+    fn q06_cycle_has_no_critical_path() {
+        let r = graph_fixture("jobs:\n  a: {needs: b}\n  b: {needs: a}\n", &["a","b"]);
+        let (cp, complete, _) = graph_critical(&r);
+        assert_eq!(cp, None); assert!(!complete);
+    }
+
+    #[test]
+    fn q06_unresolved_dependency_has_no_critical_path() {
+        let r = graph_fixture("jobs:\n  a: {needs: missing}\n", &["a"]);
+        let (cp, complete, _) = graph_critical(&r);
+        assert_eq!(cp, None); assert!(!complete);
+    }
+
+    #[test]
+    fn q06_missing_duration_has_no_critical_path() {
+        let mut r = graph_fixture("jobs:\n  a: {}\n", &["a"]);
+        r.jobs[0].completed_at = None;
+        let (cp, complete, _) = graph_critical(&r);
+        assert_eq!(cp, None); assert!(!complete);
+    }
+
+    #[test]
+    fn q06_extra_executed_job_makes_graph_incomplete() {
+        let r = graph_fixture("jobs:\n  a: {}\n  b: {needs: a}\n", &["a","b","extra"]);
+        let (cp, complete, _) = graph_critical(&r);
+        assert_eq!(cp, None); assert!(!complete);
+    }
+
+    #[test]
+    fn q06_duplicate_display_name_is_ambiguous() {
+        let r = graph_fixture("jobs:\n  a: {}\n  b: {needs: a}\n", &["a","a","b"]);
+        let (cp, complete, _) = graph_critical(&r);
+        assert_eq!(cp, None); assert!(!complete);
+    }
+
+    #[test]
+    fn q08_empty_sample_is_unknown() {
+        let s = stats(&[]);
+        assert_eq!(s.n, 0); assert_eq!(s.mean, None); assert_eq!(s.p95, None);
+    }
+
+    #[test]
+    fn q08_single_observation_has_zero_variance() {
+        let s = stats(&[4.0]);
+        assert_eq!(s.n, 1); assert_eq!(s.p50, Some(4.0));
+        assert_eq!(s.p95, Some(4.0)); assert_eq!(s.variance_population, Some(0.0));
+    }
+
+    #[test]
+    fn q04_zero_duration_is_valid() {
+        let t = dt("2026-12-23T10:00:00Z");
+        assert_eq!(elapsed(Some(t), Some(t)), Some(0.0));
+    }
+
 }
