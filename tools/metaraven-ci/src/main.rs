@@ -423,4 +423,20 @@ jobs:
     }
 
 
+    #[test]
+    fn generate_ci_report_mermaid_uses_real_lines_and_declares_graph() {
+        let analysis = Analysis {
+            schema_version: 1, snapshot_digest: "snapshot".into(), repository: "dunay2/dvt".into(),
+            run_count: 0, complete_run_count: 0, partial_run_count: 0,
+            success_count: 0, failure_count: 0, cancelled_count: 0,
+            wall_seconds: Stats::default(), runner_seconds: Stats::default(),
+            job_seconds: Stats::default(), critical_path_seconds: Stats::default(),
+            critical_path_unknown: 0, runs: vec![], warnings: vec![], digest: "analysis".into(),
+        };
+        let report = GenerateCiReport::new(&analysis, Format::Mermaid).execute();
+        assert!(report.starts_with("flowchart TD\n"));
+        assert!(!report.contains("\\n"), "Mermaid must contain actual line breaks");
+    }
+
+
 }
