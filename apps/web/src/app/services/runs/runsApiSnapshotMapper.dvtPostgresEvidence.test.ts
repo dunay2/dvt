@@ -39,48 +39,46 @@ const publication = {
     outcome: 'created',
   },
   rowsWritten: 3,
+  rowsInTarget: 3,
   startedAt: '2026-09-15T10:00:01.000Z',
   completedAt: '2026-09-15T10:00:02.000Z',
   durationMs: 1000,
 } as const;
 
+function decode(value: unknown): RunSnapshot['publications'] {
+  return mapUnknownRecordToSnapshot({
+    runId: 'run-1',
+    status: 'FAILED',
+    environmentId: publication.environmentId,
+    planId: publication.plan.planId,
+    planVersion: publication.plan.planVersion,
+    publications: value,
+  })?.publications;
+}
+
 describe('runsApiSnapshotMapper DVT PostgreSQL evidence', () => {
-  it('preserves valid publication evidence from the run snapshot', () => {
-    expect(
-      mapUnknownRecordToSnapshot({
-        runId: 'run-1',
-        status: 'COMPLETED',
-        publication,
-      })?.publication
-    ).toEqual(publication);
+  it('preserves confirmed steps of a failed Run', () => {
+    expect(decode([publication])).toEqual([publication]);
   });
-
-  it('normalizes historical verification counts and rejects inconsistent new receipts', () => {
-    const verified = {
-      ...publication,
-      publication: { ...publication.publication, outcome: 'verified-existing' },
-    };
-    const read = (value: unknown): RunSnapshot['publication'] =>
-      mapUnknownRecordToSnapshot({
-        runId: 'run-1',
-        status: 'COMPLETED',
-        publication: value,
-      })?.publication;
-    expect(read(verified)).toMatchObject({ rowsWritten: 0, rowsInTarget: 3 });
-    expect(read({ ...verified, rowsInTarget: 3 })).toBeUndefined();
-    expect(read({ ...verified, rowsWritten: 0, rowsInTarget: 3 })).toMatchObject({
-      rowsWritten: 0,
-      rowsInTarget: 3,
-    });
+  it('does not convert singular evidence into a result', () => {
+    const result = mapUnknownRecordToSnapshot({ runId: 'run-1', status: 'COMPLETED', publication });
+    expect(result).not.toHaveProperty('publication');
+    expect(result?.publications).toBeUndefined();
   });
-
-  it('omits malformed publication evidence', () => {
-    expect(
-      mapUnknownRecordToSnapshot({
-        runId: 'run-1',
-        status: 'COMPLETED',
-        publication: { ...publication, workloadSha256: 'invalid' },
-      })?.publication
-    ).toBeUndefined();
+  it('discards a set with a mismatched scope, malformed or duplicate evidence', () => {
+    for (const invalid of [
+      [publication, publication],
+      [{ ...publication, workloadSha256: 'invalid' }],
+      [{ ...publication, environmentId: 'unknown' }],
+      [{ ...publication, plan: { ...publication.plan, planId: 'wrong' } }],
+      [{ ...publication, rowsInTarget: undefined }],
+      [
+        {
+          ...publication,
+          publication: { ...publication.publication, outcome: 'verified-existing' },
+        },
+      ],
+    ])
+      expect(decode(invalid)).toBeUndefined();
   });
 });

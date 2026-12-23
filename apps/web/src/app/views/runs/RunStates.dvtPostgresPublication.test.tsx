@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { RunWorkspaceState } from './RunStates';
-import { createRunPublicationSnapshot } from './test/runPublicationFixture';
+import { createRunPublicationSnapshot, confirmedOutput } from './test/runPublicationFixture';
 import {
   buildWorkspace,
   createRunStatesHarness,
@@ -137,13 +137,44 @@ describe('RunStates DVT PostgreSQL publication evidence', () => {
     expect(harness.container.textContent).not.toContain('Result evidence is not available yet');
   });
 
+  it.each(['running', 'failed', 'cancelled'] as const)(
+    'shows both confirmed targets while the Run is %s',
+    async (status) => {
+      const snapshot = createRunPublicationSnapshot({
+        status,
+        publications: [confirmedOutput('sink-1', 'gc', 'a'), confirmedOutput('sink-2', 'tf', 'b')],
+      });
+      await harness.render(
+        <RunWorkspaceState
+          workspace={buildWorkspace({ snapshot })}
+          publicationRows={(id) => <span data-reader={id} />}
+        />
+      );
+      const summary = harness.container.querySelector('[data-slot="run-itinerary-card"]')!;
+      expect(summary.textContent).toContain('dvt.gc');
+      expect(summary.textContent).toContain('dvt.tf');
+      await selectRunDetailTab(harness.container, 'Result');
+      const cards = Array.from(
+        harness.container.querySelectorAll('[data-slot="run-dvt-postgres-publication-card"]')
+      );
+      expect(cards).toHaveLength(2);
+      expect(cards[0]!.textContent).toContain('a'.repeat(64));
+      expect(cards[1]!.textContent).toContain('b'.repeat(64));
+      expect(
+        [...harness.container.querySelectorAll('[data-reader]')].map((e) =>
+          e.getAttribute('data-reader')
+        )
+      ).toEqual(['sink-1', 'sink-2']);
+    }
+  );
+
   it('places the optional row reader beside immutable evidence without requiring services', async () => {
     await harness.render(
       <RunWorkspaceState
         workspace={buildWorkspace({ snapshot: createRunPublicationSnapshot() })}
-        publicationRows={
+        publicationRows={() => (
           <section aria-label="Publication row reader">Explicit row request</section>
-        }
+        )}
       />
     );
 

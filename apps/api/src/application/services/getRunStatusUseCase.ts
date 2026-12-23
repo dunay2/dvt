@@ -2,6 +2,7 @@ import type { IStoredPlanArtifactReader, IStoredPlanRefReader } from '@dvt/artif
 import type {
   EventEnvelope,
   PlanRecord,
+  PlanRef,
   RunMetadata,
   ScopedPlanId,
   WorkflowSnapshot,
@@ -33,8 +34,10 @@ import type {
 } from '../ports/runtime.js';
 
 import { cancellationReceiptCanAffectAvailability } from './runControlPolicy.js';
+import { confirmedPostgresPublications } from './runDvtPostgresPublicationEvidence.js';
 import { runMetadataToEngineRunRef } from './runMetadataToEngineRunRef.js';
 import { projectRunOperationalTruth, sanitizeCanonicalRunStatus } from './runOperationalTruth.js';
+import { projectRunPlanEvidence } from './runPlanProvenance.js';
 import { deriveRunReadEvidenceModel, type RunReadEvidenceModel } from './runReadEvidenceModel.js';
 import { resolveRunRecoveryContextTrust } from './runRecoveryContextTrust.js';
 import { resolveRunRecoveryPlanEvidence } from './runRecoveryPlanAvailability.js';
@@ -127,7 +130,6 @@ export class GetRunStatusUseCase implements IGetRunStatusUseCase {
     const { metadata, snapshot, snapshotStaleness } = input;
     const runReadRef = toRunReadRef(metadata);
     this.recordSnapshotStalenessTelemetry(snapshotStaleness, runReadRef);
-    const evidenceModel = await this.readEvidence(metadata, snapshot, runReadRef);
     const recoveryPlan = await resolveRunRecoveryPlanEvidence(
       this.planStore,
       this.planIntegrityValidator,
@@ -138,17 +140,19 @@ export class GetRunStatusUseCase implements IGetRunStatusUseCase {
         planExecutabilityValidator: this.planExecutabilityValidator,
       }
     );
-    const [recoveryContextTrusted, startDispatch, cancellationAccepted] = await Promise.all([
-      resolveRunRecoveryContextTrust(
-        this.executionContextReader,
-        this.executionContextRequirementResolver,
-        metadata,
-        snapshot,
-        recoveryPlan.planRef
-      ),
-      this.startDispatchResolver?.resolve(metadata, snapshot),
-      this.resolveCancellationAccepted(metadata, snapshot),
-    ]);
+    const [recoveryContextTrusted, startDispatch, cancellationAccepted, evidenceModel] =
+      await Promise.all([
+        resolveRunRecoveryContextTrust(
+          this.executionContextReader,
+          this.executionContextRequirementResolver,
+          metadata,
+          snapshot,
+          recoveryPlan.planRef
+        ),
+        this.startDispatchResolver?.resolve(metadata, snapshot),
+        this.resolveCancellationAccepted(metadata, snapshot),
+        this.readEvidence(metadata, snapshot, runReadRef, recoveryPlan.planRef),
+      ]);
     const operationalTruth = projectRunOperationalTruth({
       metadata,
       status: snapshot,
@@ -172,25 +176,50 @@ export class GetRunStatusUseCase implements IGetRunStatusUseCase {
   private async readEvidence(
     metadata: RunMetadata,
     snapshot: CanonicalRunSnapshot,
-    runReadRef: RunReadRef
+    runReadRef: RunReadRef,
+    knownRef?: PlanRef
   ): Promise<RunReadEvidenceModel> {
-    const workflowSnapshot = await this.readWorkflowSnapshot(runReadRef);
-    const planRecord = await this.readPlanRecord(metadata);
-    const events = this.shouldReadEvidenceEvents(
+    const [workflowSnapshot, planRecord] = await Promise.all([
+      this.readWorkflowSnapshot(runReadRef),
+      this.readPlanRecord(metadata),
+    ]);
+    const retained = projectRunPlanEvidence(planRecord);
+    const { postgres } = retained;
+    const needsEventHistory = this.shouldReadEvidenceEvents(
       snapshot.status,
       snapshot.execution,
       workflowSnapshot
-    )
-      ? await this.readRunEvents(runReadRef)
-      : ([] as const);
+    );
+    const events =
+      needsEventHistory || (postgres && needsPublicationEvents(snapshot.status, workflowSnapshot))
+        ? await this.readRunEvents(runReadRef)
+        : [];
+    const publications = await this.readPublications(metadata, postgres, events, knownRef);
     return deriveRunReadEvidenceModel({
       snapshot,
       workflowSnapshot,
       events,
+      retained,
+      publications,
       planId: metadata.planId,
       runtimeAdapter: metadata.providerRef.provider,
       ...(planRecord === undefined ? {} : { planRecord }),
     });
+  }
+
+  private async readPublications(
+    metadata: RunMetadata,
+    plan: ReturnType<typeof projectRunPlanEvidence>['postgres'],
+    events: readonly EventEnvelope[],
+    knownRef?: PlanRef
+  ): Promise<GetRunStatusResult['publications']> {
+    if (!plan || events.length === 0) return undefined;
+    const { tenantId, projectId, environmentId, planId } = metadata;
+    const planRef =
+      knownRef ??
+      (await this.planStore?.getStoredPlanRef?.({ tenantId, projectId, environmentId, planId }));
+    if (!planRef) return undefined;
+    return confirmedPostgresPublications({ metadata, planRef }, plan.workloads, events);
   }
 
   private resolveCancellationAccepted(
@@ -215,7 +244,7 @@ export class GetRunStatusUseCase implements IGetRunStatusUseCase {
       ...(evidence.materialization === undefined
         ? {}
         : { materialization: evidence.materialization }),
-      ...(evidence.publication === undefined ? {} : { publication: evidence.publication }),
+      ...(evidence.publications === undefined ? {} : { publications: evidence.publications }),
       ...(evidence.diagnostics === undefined ? {} : { diagnostics: evidence.diagnostics }),
     };
   }
@@ -312,6 +341,17 @@ export class GetRunStatusUseCase implements IGetRunStatusUseCase {
       runRef.runId
     );
   }
+}
+
+function needsPublicationEvents(
+  status: GetRunStatusResult['status'],
+  snapshot: WorkflowSnapshot | null
+): boolean {
+  if (status === 'COMPLETED' || status === 'FAILED' || status === 'CANCELLED') return true;
+  if (status === 'PENDING') return false;
+  return (
+    snapshot !== null && Object.values(snapshot.steps).some((step) => step.status === 'COMPLETED')
+  );
 }
 
 function toRunReadRef(metadata: RunReadRef): RunReadRef {

@@ -11,11 +11,9 @@ import {
 
 import type { GetRunStatusResult } from '../ports/runtime.js';
 
-import { projectDvtPostgresPlanSummary } from './postgres/projectDvtPostgresPlanSummary.js';
 import { deriveDiagnostics } from './runDiagnostics.js';
-import { deriveDvtPostgresPublicationEvidence } from './runDvtPostgresPublicationEvidence.js';
 import { readCurrentAttempt, readNonBlankString } from './runEvidenceFields.js';
-import { projectRunPlanEvidence } from './runPlanProvenance.js';
+import type { projectRunPlanEvidence } from './runPlanProvenance.js';
 
 export type RunReadEvidenceModel = Pick<
   GetRunStatusResult,
@@ -27,7 +25,7 @@ export type RunReadEvidenceModel = Pick<
   | 'errorReason'
   | 'provenance'
   | 'materialization'
-  | 'publication'
+  | 'publications'
   | 'diagnostics'
 >;
 
@@ -52,11 +50,13 @@ export function deriveRunReadEvidenceModel(args: {
   workflowSnapshot: WorkflowSnapshot | null;
   events?: ReadonlyArray<EventEnvelope>;
   planRecord?: PlanRecord;
+  retained: ReturnType<typeof projectRunPlanEvidence>;
+  publications?: GetRunStatusResult['publications'];
   planId?: string;
   runtimeAdapter?: string;
 }): RunReadEvidenceModel {
   const { currentAttemptEvents, attemptId } = readCurrentAttempt(args.events ?? []);
-  const { plan, modelSelection, provenance } = projectRunPlanEvidence(args.planRecord);
+  const { plan, postgres, modelSelection, provenance } = args.retained;
   const planExtra = plan?.observability?.extra;
   const executor = deriveExecutor(currentAttemptEvents, args.snapshot.execution, planExtra);
   const currentStepId = deriveCurrentStepId(
@@ -79,10 +79,6 @@ export function deriveRunReadEvidenceModel(args: {
     currentAttemptEvents,
     args.snapshot.execution
   );
-  const publication = deriveDvtPostgresPublicationEvidence(
-    args.snapshot.status,
-    currentAttemptEvents
-  );
   const diagnostics = deriveDiagnostics({
     attemptId,
     snapshot: args.snapshot,
@@ -99,14 +95,14 @@ export function deriveRunReadEvidenceModel(args: {
 
   return projectDefinedRunEvidence({
     modelSelection,
-    planSummary: plan === undefined ? undefined : projectDvtPostgresPlanSummary(plan),
+    planSummary: postgres?.summary,
     executor,
     currentStepId,
     failedStepId,
     errorReason,
     provenance,
     materialization,
-    publication,
+    publications: args.publications,
     diagnostics,
   });
 }

@@ -18,7 +18,10 @@ import { RunPublicationSampleTemplate } from './RunPublicationSampleTemplate';
 import { runPublicationSampleCopy } from './runPublicationSampleCopy';
 import { useRunPublicationSample } from './useRunPublicationSample';
 
-export function RunPublicationSample({ snapshot }: Readonly<{ snapshot: RunSnapshot }>) {
+export function RunPublicationSample({
+  snapshot,
+  nodeId,
+}: Readonly<{ snapshot: RunSnapshot; nodeId: string }>) {
   const sessionContext = useSessionContext();
   const connections = useWarehouseSourceImportPort();
   const samples = useWarehouseSourceDataSampleQueryPort();
@@ -30,6 +33,7 @@ export function RunPublicationSample({ snapshot }: Readonly<{ snapshot: RunSnaps
   const language = useApplicationLanguageStore((state) => state.language);
   const { state, load } = useRunPublicationSample({
     snapshot,
+    nodeId,
     scope,
     connections,
     samples,

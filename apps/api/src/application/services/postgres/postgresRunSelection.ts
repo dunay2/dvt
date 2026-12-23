@@ -29,7 +29,7 @@ export function isPostgresPublication(step: Step): boolean {
   return step.kind === KNOWN_STEP_KINDS.DVT_POSTGRES_OPERATIONAL_WORKLOAD;
 }
 
-function readWorkloads(steps: readonly Step[]): Selection {
+export function readPostgresWorkloads(steps: readonly Step[]): Selection {
   if (steps.length === 0 || steps.length > DVT_POSTGRES_MAX_PUBLICATIONS)
     return { ok: false, ...DVT_REJECTIONS.runWorkloadCountInvalid };
   const workloads: Workload[] = [];
@@ -91,7 +91,7 @@ export function publicationConflict(
 }
 
 export function postgresRunSelection(input: RunExecutionContextPreparation): Selection {
-  const result = readWorkloads(input.plan.steps);
+  const result = readPostgresWorkloads(input.plan.steps);
   if (!result.ok) return result;
   if (!matchesRoots(input, result.workloads))
     return { ok: false, ...DVT_REJECTIONS.projectionStale };
