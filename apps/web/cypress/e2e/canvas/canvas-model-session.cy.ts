@@ -31,6 +31,30 @@ const canvasNavigation = '#shell-canvas-navigation';
 const projectRow = (id: string): string =>
   `[data-slot="comparison-explorer"] [data-element-id="${id}"]`;
 
+function visitEmptyProject(): void {
+  stubShellBootstrapApis({
+    scopes: [
+      'workspace:graph-draft:view',
+      'workspace:graph-draft:save',
+      'workspace:files:view',
+      'workspace:source-import:view',
+      'workspace:warehouse-connections:view',
+    ],
+  });
+  stubE2eJsonApi('GET', '/capabilities', {
+    apiVersion: '1.0.0',
+    minFrontendVersion: '0.0.1',
+    plugins: { dvt: { available: true } },
+  });
+  stubE2eJsonApi('GET', '/workspace/context', {
+    defaultWorkspace: E2E_PROJECT_WORKSPACE,
+    availableWorkspaces: [E2E_PROJECT_WORKSPACE],
+  });
+  stubFirstModelSourceImport();
+  stubE2eJsonApi('GET', '/workspace/files', []);
+  visitWorkbenchCanvas('es');
+}
+
 function enterSemantic(): void {
   cy.get('[data-slot="shell-model-semantic-command"]')
     .should('have.attr', 'aria-disabled', 'false')
@@ -84,27 +108,7 @@ describe('model-session', () => {
     });
   });
   it('retains the first Model privately until explicitly adding it to the project', () => {
-    stubShellBootstrapApis({
-      scopes: [
-        'workspace:graph-draft:view',
-        'workspace:graph-draft:save',
-        'workspace:files:view',
-        'workspace:source-import:view',
-        'workspace:warehouse-connections:view',
-      ],
-    });
-    stubE2eJsonApi('GET', '/capabilities', {
-      apiVersion: '1.0.0',
-      minFrontendVersion: '0.0.1',
-      plugins: { dvt: { available: true } },
-    });
-    stubE2eJsonApi('GET', '/workspace/context', {
-      defaultWorkspace: E2E_PROJECT_WORKSPACE,
-      availableWorkspaces: [E2E_PROJECT_WORKSPACE],
-    });
-    stubFirstModelSourceImport();
-    stubE2eJsonApi('GET', '/workspace/files', []);
-    visitWorkbenchCanvas('es');
+    visitEmptyProject();
 
     const count = '[data-slot="canvas-explorer-model-count"]:visible';
     const draft = '[data-slot="canvas-first-model-draft"]';

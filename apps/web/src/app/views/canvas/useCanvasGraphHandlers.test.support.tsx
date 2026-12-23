@@ -1,5 +1,5 @@
 import { CanvasViewportProjection } from './CanvasViewportProjection';
-import React, { act } from 'react';
+import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { toast } from 'sonner';
 import { vi, type Mock } from 'vitest';
