@@ -652,6 +652,8 @@ units:
       - apps/api/test/application/services/dbt/CompileDbtAnalysis.test.ts
       - >-
         apps/api/test/application/services/graphDbtWorkspaceArtifactPublication/PublishNativeDbtModel.test.ts
+      - apps/api/test/application/services/dvtRunContext.test-support.ts
+      - apps/api/test/application/services/postgresRunSelection.test.ts
     excludes:
       - apps/api/src/application/services/StoredExecutablePlanResolver.ts
       - apps/api/src/application/services/StoredPlanExecutabilityValidator.ts
@@ -11021,4 +11023,4 @@ units:
     governance:
       - https://github.com/dunay2/dvt/issues/3951#issuecomment-7138257485
       - docs/runbooks/temporal-worker-dbt-plugin-runtime-20260414.md
-projectionSha256: d8ce3e435cc9ca415180025836b331de2e485e41704712e98d89b0e1d3903a2d
+projectionSha256: c531a246285e1820fb88aabb2f3b5d0ad862634948c4ad2fe6843028991c1700
