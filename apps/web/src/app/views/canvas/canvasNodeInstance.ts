@@ -6,7 +6,7 @@
  * @version 1.0.1
  */
 import { randomUuidV4 } from '@dvt/crypto';
-import { workspaceNodeDefinitionId } from '@dvt/contracts';
+import { readWorkspaceDbtModelReference, workspaceNodeDefinitionId } from '@dvt/contracts';
 import type { CanonicalNode } from '../../types/canonical';
 
 export function createCanvasNodeInstance(
@@ -23,4 +23,28 @@ export function createCanvasNodeInstance(
   let ordinal = 2;
   while (existingNames.has(name)) name = `${definition.name} ${ordinal++}`;
   return { ...definition, id, name, definitionId: definition.id, status: 'idle' };
+}
+
+/** External definitions must identify the published dbt file without local transformation authority. */
+export function isCanvasInstanceDefinition(
+  definition: CanonicalNode | undefined,
+  id: string,
+  discovered: boolean
+): definition is CanonicalNode {
+  if (!definition || definition.id !== id) return false;
+  if (workspaceNodeDefinitionId(definition) != null) return false;
+  if (!isProjectResource(definition)) return false;
+  return discovered ? isPublishedReference(definition) : true;
+}
+
+function isProjectResource(definition: CanonicalNode): boolean {
+  if (definition.metadata?.authority === 'dbt-project-files') return false;
+  return definition.role === 'input' || definition.kind === 'dvt:transform';
+}
+
+function isPublishedReference(definition: CanonicalNode): boolean {
+  return (
+    readWorkspaceDbtModelReference(definition) != null &&
+    definition.metadata?.transformAuthoring == null
+  );
 }

@@ -1,5 +1,5 @@
 /** Local panel selection never owns navigation, document state or a data query. */
-import { useContext, useId, type ReactNode } from 'react';
+import { useContext, useId, useMemo, type ReactNode } from 'react';
 import { Boxes, Database, FolderGit2, History } from 'lucide-react';
 import { ExplorerSession, useExplorerSelection } from '../../../components/shell/workbenchContext';
 import { useAuthorizationStore } from '../../../stores/authorizationStore';
@@ -46,6 +46,14 @@ function ExplorerSelection({
   const current = available.some(({ id }) => id === selected) ? selected : 'resourcesPanel';
   const connections = current === 'connectionsPanel';
   const catalogue = current === 'resourcesPanel' || connections;
+  const panel = useMemo(
+    () => ({
+      connections: connections ? ('panel' as const) : ('hidden' as const),
+      readConnections: visible && connections,
+      showConnections: () => select('connectionsPanel'),
+    }),
+    [connections, select, visible]
+  );
   return (
     <>
       <div
@@ -58,6 +66,7 @@ function ExplorerSelection({
           <button
             key={id}
             type="button"
+            data-explorer-panel={id}
             aria-controls={panelId}
             aria-pressed={current === id}
             title={copy[id]}
@@ -70,14 +79,7 @@ function ExplorerSelection({
       </div>
       <div id={panelId} className={styles.body} role="region" aria-label={copy[current]}>
         <div className={styles.group} hidden={!catalogue}>
-          <ExplorerCatalogue.Provider
-            value={{
-              connections: connections ? 'panel' : 'hidden',
-              readConnections: visible && connections,
-            }}
-          >
-            {children}
-          </ExplorerCatalogue.Provider>
+          <ExplorerCatalogue.Provider value={panel}>{children}</ExplorerCatalogue.Provider>
         </div>
         {visible && current === 'filesPanel' && <ExplorerFiles copy={copy} search={files} />}
         {visible && current === 'runsPanel' && <ExplorerRuns copy={copy} search={runs} />}

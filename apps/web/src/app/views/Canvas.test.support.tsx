@@ -41,6 +41,8 @@ const canvasRouteState = vi.hoisted(() => ({
 
 vi.mock('@xyflow/react', () => ({
   ReactFlowProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+  useStore: (select: (state: { transform: number[]; maxZoom: number }) => boolean) =>
+    select({ transform: [0, 0, 1], maxZoom: 2 }),
   useReactFlow: () => ({
     screenToFlowPosition: (screenPosition: { x: number; y: number }) => screenPosition,
   }),

@@ -1,3 +1,4 @@
+import { CanvasViewportProjection } from './CanvasViewportProjection';
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { toast } from 'sonner';
@@ -231,7 +232,9 @@ export function renderGraphHandlersHook({
       await act(async () => {
         root.render(
           <ReactFlowProvider>
-            <HookHost />
+            <CanvasViewportProjection>
+              <HookHost />
+            </CanvasViewportProjection>
           </ReactFlowProvider>
         );
       });

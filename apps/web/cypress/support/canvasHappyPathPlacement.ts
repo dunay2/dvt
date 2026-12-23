@@ -31,7 +31,7 @@ export function reopenAndDragCreatedModel(nodeId: string, projectionGapTitle: st
 }
 
 export function inspectAndDuplicateModel(nodeId: string): void {
-  const model = `[data-slot="canvas-explorer"] [data-element-id="${nodeId}"]`;
+  const model = `[data-slot="canvas-explorer-panel"] [data-element-id="${nodeId}"]`;
   cy.get('a[data-slot="left-navigation-link"][href="/canvas"]')
     .click()
     .should('have.attr', 'aria-expanded', 'true');

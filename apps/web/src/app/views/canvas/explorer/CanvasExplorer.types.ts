@@ -16,7 +16,7 @@ export type CanvasExplorerNavigationAction = 'elements' | 'git';
 export type CanvasExplorerActivityRail = Readonly<{ codeVisible: boolean }>;
 export type CanvasExplorerHeading = Readonly<{ label: string; contextLabel?: string }>;
 export type CanvasExplorerConnectionsView = Readonly<{
-  open: boolean;
+  open: boolean | null;
   selectedId: string | null;
   expandedIds: ReadonlySet<string>;
 }>;
@@ -28,6 +28,8 @@ export type CanvasExplorerCatalogPresentation = Readonly<{
   query: string;
   open: boolean;
   sourcesOpen: boolean;
+  sourceQuery: string;
+  onSourceQuery: (query: string) => void;
   expandedIds: ReadonlySet<string>;
   connections: CanvasExplorerConnectionsPresentation;
   onQuery: (query: string) => void;
