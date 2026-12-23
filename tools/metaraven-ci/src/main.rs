@@ -122,19 +122,27 @@ async fn collect(repo:String,days:i64,out:PathBuf,token:Option<String>)->Result<
         if created.is_some_and(|t|t<start || t>=end) {continue;}
         let id=optu64(&raw,"id").ok_or_else(||anyhow!("run missing id"))?;
         let attempt=optu64(&raw,"run_attempt").unwrap_or(1);
-        let jobs_url=format!("https://api.github.com/repos/{repo}/actions/runs/{id}/attempts/{attempt}/jobs?per_page=100");
-        let jobs_body=match get_json(&client,&jobs_url).await {Ok(v)=>v,Err(e)=>{complete=false;warnings.push(format!("run {id} jobs unavailable: {e}"));json!({"jobs":[]})}};
-        let jobs_resp:JobsResponse=serde_json::from_value(jobs_body.clone()).unwrap_or(JobsResponse{jobs:vec![],total_count:None});
-        let expected=jobs_resp.total_count.unwrap_or(jobs_resp.jobs.len());
+        let mut raw_jobs=Vec::new(); let mut jobs_page=1usize; let mut expected=None; let mut jobs_fetch_ok=true;
+        loop {
+            let jobs_url=format!("https://api.github.com/repos/{repo}/actions/runs/{id}/attempts/{attempt}/jobs?per_page=100&page={jobs_page}");
+            match get_json(&client,&jobs_url).await {
+                Ok(body)=>match serde_json::from_value::<JobsResponse>(body) {
+                    Ok(response)=>{ expected=expected.or(response.total_count); let count=response.jobs.len(); raw_jobs.extend(response.jobs); if count<100 || expected.is_some_and(|n|raw_jobs.len()>=n){break;} jobs_page+=1; if jobs_page>1000 {jobs_fetch_ok=false;warnings.push(format!("run {id} jobs pagination safety limit reached"));break;} },
+                    Err(e)=>{jobs_fetch_ok=false;warnings.push(format!("run {id} jobs response invalid: {e}"));break;}
+                },
+                Err(e)=>{jobs_fetch_ok=false;warnings.push(format!("run {id} jobs unavailable: {e}"));break;}
+            }
+        }
+        let expected=expected.unwrap_or(raw_jobs.len());
         let mut jobs=Vec::new();
-        for j in jobs_resp.jobs {
+        for j in raw_jobs {
             let steps=j.get("steps").and_then(Value::as_array).cloned().unwrap_or_default().into_iter().map(|s|StepRecord{
                 name:strv(&s,"name"),status:strv(&s,"status"),conclusion:optstr(&s,"conclusion"),
                 started_at:parse_time(&s,"started_at"),completed_at:parse_time(&s,"completed_at")
             }).collect();
             jobs.push(JobRecord{id:optu64(&j,"id").unwrap_or(0),name:strv(&j,"name"),status:strv(&j,"status"),conclusion:optstr(&j,"conclusion"),started_at:parse_time(&j,"started_at"),completed_at:parse_time(&j,"completed_at"),html_url:strv(&j,"html_url"),steps});
         }
-        let jobs_complete=jobs.len()==expected;
+        let jobs_complete=jobs_fetch_ok && jobs.len()==expected;
         if !jobs_complete {complete=false;warnings.push(format!("run {id} returned {} of {expected} jobs",jobs.len()));}
         let workflow_path=optstr(&raw,"path");
         let sha=strv(&raw,"head_sha");
