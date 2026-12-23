@@ -34,62 +34,87 @@ export type RunPublicationSamplePorts = Readonly<{
   samples: IWarehouseSourceDataSampleQueryPort;
 }>;
 
-export function runPublicationSampleIdentity(
+function canReadOutput(snapshot: RunSnapshot, scope: WorkspaceScope): boolean {
+  return (
+    snapshot.status !== 'pending' &&
+    snapshot.status !== 'unknown' &&
+    snapshot.tenantId === scope.tenantId &&
+    snapshot.projectId === scope.projectId &&
+    snapshot.environment === scope.environmentId
+  );
+}
+
+export function runPublicationRequest(
   snapshot: RunSnapshot,
-  scope: WorkspaceScope
-): string | null {
-  const evidence = snapshot.publication;
-  if (snapshot.status !== 'completed' || evidence == null) return null;
+  scope: WorkspaceScope,
+  nodeId: string
+): Readonly<{ identity: string; evidence: DvtPostgresPublicationEvidence }> | undefined {
+  if (!canReadOutput(snapshot, scope)) return undefined;
+  const evidence = snapshot.publications?.find((item) => item.publication.nodeId === nodeId);
+  if (!evidence || evidence.environmentId !== scope.environmentId) return undefined;
   if (
-    snapshot.tenantId !== scope.tenantId ||
-    snapshot.projectId !== scope.projectId ||
-    snapshot.environment !== scope.environmentId ||
-    evidence.environmentId !== scope.environmentId
+    evidence.plan.planId !== snapshot.planId ||
+    evidence.plan.planVersion !== snapshot.planVersion
   )
-    return null;
-  return JSON.stringify([
+    return undefined;
+  const identity = JSON.stringify([
     scope.tenantId,
     scope.projectId,
     scope.environmentId,
     snapshot.runId,
     snapshot.logicalAttemptId,
-    evidence,
+    nodeId,
+    evidence.target,
+    evidence.publication.token,
   ]);
+  return { identity, evidence };
 }
 
-export async function loadRunPublicationSample(
+function publicationObjectId(
   evidence: DvtPostgresPublicationEvidence,
-  ports: RunPublicationSamplePorts,
-  isCurrent: () => boolean
-): Promise<SourceDataSample | null> {
-  if (!isCurrent()) return null;
-  const connections = await ports.connections.listWarehouseConnections();
-  if (!isCurrent()) return null;
+  connections: Awaited<
+    ReturnType<RunPublicationSamplePorts['connections']['listWarehouseConnections']>
+  >
+): string {
   const { target } = evidence;
   const connection = connections.find((item) => item.id === target.connectionRef.connectionId);
   if (connection == null) throw new WarehouseSourceDataSampleQueryError('connection_not_found');
   if (connection.type !== target.connectionRef.provider)
     throw new WarehouseSourceDataSampleQueryError('unavailable');
-  const objectId = buildRelationalSourceObjectId({
+  return buildRelationalSourceObjectId({
     kind: 'relation',
     relationType: 'table',
     catalog: connection.database,
     schema: target.schema,
     name: target.relation,
   });
-  const sample = await ports.samples.previewSourceObjectRows({
-    connectionId: connection.id,
-    objectId,
-    expectedPublicationToken: evidence.publication.token,
-    limit: SOURCE_DATA_SAMPLE_DEFAULT_LIMIT,
-  });
-  if (sample.connectionId !== connection.id || sample.objectId !== objectId) {
-    throw new WarehouseSourceDataSampleQueryError('unavailable');
-  }
-  return sample;
 }
 
-export function classifyRunPublicationSampleFailure(error: unknown): RunPublicationSampleFailure {
+export async function loadRunPublicationSample(
+  evidence: DvtPostgresPublicationEvidence,
+  ports: RunPublicationSamplePorts,
+  isCurrent: () => boolean
+): Promise<RunPublicationSampleState | null> {
+  if (!isCurrent()) return null;
+  try {
+    const connections = await ports.connections.listWarehouseConnections();
+    if (!isCurrent()) return null;
+    const objectId = publicationObjectId(evidence, connections);
+    const { connectionId } = evidence.target.connectionRef;
+    const sample = await ports.samples.previewSourceObjectRows({
+      connectionId,
+      objectId,
+      expectedPublicationToken: evidence.publication.token,
+      limit: SOURCE_DATA_SAMPLE_DEFAULT_LIMIT,
+    });
+    if (sample.connectionId !== connectionId || sample.objectId !== objectId)
+      throw new WarehouseSourceDataSampleQueryError('unavailable');
+    return { kind: 'ready', sample };
+  } catch (error) {
+    return { kind: 'error', reason: classifyRunPublicationSampleFailure(error) };
+  }
+}
+function classifyRunPublicationSampleFailure(error: unknown): RunPublicationSampleFailure {
   if (error instanceof WarehouseSourceDataSampleQueryError) return error.reason;
   const kind = classifyHttpError(error);
   return kind === 'auth-required' || kind === 'access-denied' ? kind : 'unavailable';

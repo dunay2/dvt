@@ -161,6 +161,17 @@ counts or a verified publication when available. A recorded zero-row write is
 a result in its own right. Missing evidence has its own state. Reading sample
 rows requires the explicit, publication-bound query described below.
 
+## Publications in the selected Run
+
+[The publication set](https://github.com/dunay2/dvt/issues/3207#issuecomment-7993534615)
+belongs to one scoped Run and logical attempt. Use the same `publications`
+collection for a single destination and several destinations. Summary shows
+confirmed targets alongside the overall status. Result offers a separate
+receipt and on-demand sample for each target, including confirmed steps of
+a failed or cancelled Run. Missing evidence leaves the target unconfirmed.
+A Flow Sink can display only its own receipt after matching node identity,
+connection and physical table. Samples cannot cross steps, tokens or attempts.
+
 ## Publication-Bound Result Sample
 
 The #3021 slice reuses `GetRunSnapshot`, `ListWarehouseConnections`, and

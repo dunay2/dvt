@@ -2,11 +2,11 @@
 import { describe, expect, it } from 'vitest';
 
 import type { DbtNodeData } from '../../components/canvas/DbtNodeComponent';
-import { createRunPublicationSnapshot } from '../runs/test/runPublicationFixture';
+import { createRunPublicationSnapshot, confirmedOutput } from '../runs/test/runPublicationFixture';
 import { resolveCanvasSinkRunEvidence } from './canvasSinkRunEvidence';
 
 const snapshot = createRunPublicationSnapshot();
-const publication = snapshot.publication!;
+const publication = snapshot.publications![0]!;
 const sink = {
   name: 'A display name, not an ID',
   status: 'idle',
@@ -54,16 +54,25 @@ describe('Canvas Sink publication ownership', () => {
     expect(resolveCanvasSinkRunEvidence('sink-1', data, snapshot)).toBeNull();
   });
 
-  it.each(['running', 'failed', 'cancelled'] as const)('ignores %s evidence', (status) => {
-    expect(resolveCanvasSinkRunEvidence('sink-1', sink, { ...snapshot, status })).toBeNull();
-  });
+  it.each(['running', 'failed', 'cancelled'] as const)(
+    'shows its own committed target on a %s Run',
+    (status) => {
+      const other = confirmedOutput('sink-2', 'other', 'a');
+      const result = resolveCanvasSinkRunEvidence('sink-1', sink, {
+        ...snapshot,
+        status,
+        publications: [other, publication],
+      });
+      expect(result).toMatchObject({ status: 'completed', rowsInTarget: 3 });
+    }
+  );
 
   it('does not attribute legacy relation-only evidence or invent absent evidence', () => {
     expect(resolveCanvasSinkRunEvidence('sink-1', sink, null)).toBeNull();
     expect(
       resolveCanvasSinkRunEvidence('sink-1', sink, {
         ...snapshot,
-        publication: undefined,
+        publications: undefined,
         materialization: {
           executor: 'postgres',
           environmentId: publication.environmentId,

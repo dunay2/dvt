@@ -222,6 +222,27 @@ export function buildRunWorkload(): DvtOperationalRunWorkloadV1 {
   };
 }
 
+export function publicationWorkload(
+  id: string,
+  relation = id,
+  connectionId = 'warehouse-a'
+): DvtOperationalRunWorkloadV1 {
+  const base = buildRunWorkload();
+  if (base.output.disposition !== 'table') throw new Error('Expected table');
+  const connectionRef = { ...base.connectionRef, connectionId };
+  return {
+    ...base,
+    connectionRef,
+    graph: { ...base.graph, selectedNodeIds: ['source-a', id], selectedEdgeIds: ['source-' + id] },
+    semantics: [{ ...base.semantics[0]!, transformNodeId: id }],
+    output: {
+      ...base.output,
+      nodeId: id,
+      target: { ...base.output.target, connectionRef, relation },
+    },
+  };
+}
+
 export function buildPreviewWorkload(): unknown {
   const run = buildRunWorkload();
   const {

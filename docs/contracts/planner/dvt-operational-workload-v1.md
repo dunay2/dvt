@@ -197,6 +197,22 @@ Deploy API and worker together after draining existing Runs. The previous
 unversioned PostgreSQL token pair is rejected. Recreate the plan and execution
 context through PreviewPlan and StartRun. The Planner contracts remain unchanged.
 
+### Recovering a publication set
+
+`GetRunStatus` and `GetRunSnapshot` expose confirmed PostgreSQL results in
+`publications`, one receipt per completed step in the authorized logical
+attempt. A step can commit before a sibling fails or the Run is cancelled.
+The Run keeps its own status. Each receipt retains its individual
+`publication.nodeId`, destination, predecessor, token and SQL identity.
+An ambiguous set or an event for a different scope, Run, plan, step or
+attempt cannot supply evidence for another publication.
+
+Each receipt carries both `rowsInTarget` and `rowsWritten`. A token verified
+against an existing table writes zero rows and reports the verified target
+count. Missing counts cannot be reconstructed. Deploy the producer, query
+and UI together with in-flight workers drained. The singular Run field and
+the inferred count are removed.
+
 ## Rejection presentation
 
 PreviewPlan and StartRun reuse their existing `code`, `cause`, and `reason`

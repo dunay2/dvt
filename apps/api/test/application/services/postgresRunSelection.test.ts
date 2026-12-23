@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { RunExecutionContextBindingUseCase } from '../../../src/application/services/RunExecutionContextBindingUseCase.js';
 
 import {
+  publicationWorkload as output,
   RUN_CONTEXT_REF,
   admission,
   authorizedContext,
@@ -12,27 +13,6 @@ import {
   dependencies,
   makeDelegate,
 } from './dvtRunContext.test-support.js';
-
-function output(
-  id: string,
-  relation = id,
-  connectionId = 'warehouse-a'
-): DvtOperationalRunWorkloadV1 {
-  const base = buildRunWorkload();
-  if (base.output.disposition !== 'table') throw new Error('Expected table');
-  const connectionRef = { ...base.connectionRef, connectionId };
-  return {
-    ...base,
-    connectionRef,
-    graph: { ...base.graph, selectedNodeIds: ['source-a', id], selectedEdgeIds: ['source-' + id] },
-    semantics: [{ ...base.semantics[0]!, transformNodeId: id }],
-    output: {
-      ...base.output,
-      nodeId: id,
-      target: { ...base.output.target, connectionRef, relation },
-    },
-  };
-}
 
 class Harness {
   readonly delegate = makeDelegate();
