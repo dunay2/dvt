@@ -37,7 +37,7 @@ struct RunRecord {
     id: u64, attempt: u64, name: String, workflow_path: Option<String>, sha: String,
     event: String, status: String, conclusion: Option<String>, html_url: String,
     created_at: Option<DateTime<Utc>>, started_at: Option<DateTime<Utc>>,
-    updated_at: Option<DateTime<Utc>>, jobs_complete: bool, jobs: Vec<JobRecord>,
+    completed_at: Option<DateTime<Utc>>, updated_at: Option<DateTime<Utc>>, jobs_complete: bool, jobs: Vec<JobRecord>,
     workflow_yaml: Option<String>, workflow_yaml_resolved: bool,
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -152,7 +152,7 @@ async fn collect(repo:String,days:i64,out:PathBuf,token:Option<String>)->Result<
         } else {None};
         let workflow_yaml_resolved=workflow_yaml.is_some();
         if !workflow_yaml_resolved {warnings.push(format!("run {id} workflow definition unavailable; dependency graph may be incomplete"));}
-        runs.push(RunRecord{id,attempt,name:strv(&raw,"name"),workflow_path,sha,event:strv(&raw,"event"),status:strv(&raw,"status"),conclusion:optstr(&raw,"conclusion"),html_url:strv(&raw,"html_url"),created_at:created,started_at:parse_time(&raw,"run_started_at"),updated_at:parse_time(&raw,"updated_at"),jobs_complete,jobs,workflow_yaml,workflow_yaml_resolved});
+        runs.push(RunRecord{id,attempt,name:strv(&raw,"name"),workflow_path,sha,event:strv(&raw,"event"),status:strv(&raw,"status"),conclusion:optstr(&raw,"conclusion"),html_url:strv(&raw,"html_url"),created_at:created,started_at:parse_time(&raw,"run_started_at"),completed_at:parse_time(&raw,"completed_at"),updated_at:parse_time(&raw,"updated_at"),jobs_complete,jobs,workflow_yaml,workflow_yaml_resolved});
     }
     runs.sort_by_key(|r|(r.id,r.attempt));
     let mut snapshot=Snapshot{schema_version:1,repository:repo,collected_at:Utc::now(),window_start:start,window_end:end,complete,warnings,runs,digest:String::new()};
@@ -195,7 +195,7 @@ fn graph_critical(run:&RunRecord)->(Option<f64>,bool,Vec<String>){
 fn analyze(snapshot:Snapshot,out:PathBuf)->Result<()>{
     let mut wall=Vec::new();let mut runner=Vec::new();let mut jobtimes=Vec::new();let mut cps=Vec::new();let mut runs=Vec::new();let mut success=0;let mut failure=0;let mut cancelled=0;let mut complete=0;let mut partial=0;let mut unknown_cp=0;
     for r in &snapshot.runs {
-        let w=elapsed(r.started_at,r.updated_at).filter(|_|r.status=="completed");
+        let w=elapsed(r.started_at,r.completed_at).filter(|_|r.status=="completed");
         if let Some(v)=w{wall.push(v);}
         let mut jt=0.0;let mut all_jobs_valid=true;
         for j in &r.jobs {match elapsed(j.started_at,j.completed_at){Some(v)=>{jt+=v;jobtimes.push(v)},None=>all_jobs_valid=false}}
@@ -237,4 +237,46 @@ async fn main()->Result<()>{
         Command::Ci{command:CiCommand::Compare{base,head,out}}=>compare(read_json(&base)?,read_json(&head)?,out)?,
     }
     Ok(())
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn dt(s:&str)->DateTime<Utc>{s.parse().unwrap()}
+    #[test]
+    fn percentile_type7_and_population_variance_are_exact(){
+        let s=stats(&[1.0,2.0,3.0,4.0,5.0]);
+        assert_eq!(s.mean,Some(3.0));
+        assert_eq!(s.variance_population,Some(2.0));
+        assert_eq!(s.p50,Some(3.0));
+        assert!((s.p95.unwrap()-4.8).abs()<1e-10);
+    }
+    #[test]
+    fn missing_workflow_completion_is_unknown_not_updated_at(){
+        let r=RunRecord{id:1,attempt:1,name:"ci".into(),workflow_path:None,sha:"abc".into(),event:"pull_request".into(),status:"completed".into(),conclusion:Some("success".into()),html_url:String::new(),created_at:None,started_at:Some(dt("2026-12-23T10:00:00Z")),completed_at:None,updated_at:Some(dt("2026-12-23T10:05:00Z")),jobs_complete:true,jobs:vec![],workflow_yaml:None,workflow_yaml_resolved:false};
+        assert_eq!(elapsed(r.started_at,r.completed_at),None);
+    }
+    #[test]
+    fn job_graph_critical_path_respects_parallelism(){
+        let yaml=r#"
+jobs:
+  a: {}
+  b: {}
+  c:
+    needs: [a, b]
+"#;
+        let run=RunRecord{id:1,attempt:1,name:"ci".into(),workflow_path:Some(".github/workflows/ci.yml".into()),sha:"abc".into(),event:"push".into(),status:"completed".into(),conclusion:Some("success".into()),html_url:String::new(),created_at:None,started_at:None,completed_at:None,updated_at:None,jobs_complete:true,jobs:vec![
+            JobRecord{id:1,name:"a".into(),status:"completed".into(),conclusion:Some("success".into()),started_at:Some(dt("2026-12-23T10:00:00Z")),completed_at:Some(dt("2026-12-23T10:00:02Z")),html_url:String::new(),steps:vec![]},
+            JobRecord{id:2,name:"b".into(),status:"completed".into(),conclusion:Some("success".into()),started_at:Some(dt("2026-12-23T10:00:00Z")),completed_at:Some(dt("2026-12-23T10:00:04Z")),html_url:String::new(),steps:vec![]},
+            JobRecord{id:3,name:"c".into(),status:"completed".into(),conclusion:Some("success".into()),started_at:Some(dt("2026-12-23T10:00:04Z")),completed_at:Some(dt("2026-12-23T10:00:07Z")),html_url:String::new(),steps:vec![]},
+        ],workflow_yaml:Some(yaml.into()),workflow_yaml_resolved:true};
+        let (cp,complete,unresolved)=graph_critical(&run);
+        assert!(complete,"{unresolved:?}");
+        assert_eq!(cp,Some(7.0));
+    }
+    #[test]
+    fn negative_interval_is_unknown(){
+        assert_eq!(elapsed(Some(dt("2026-12-23T10:00:02Z")),Some(dt("2026-12-23T10:00:01Z"))),None);
+    }
 }
