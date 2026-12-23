@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** Owned concern: prove publication-bound sampling and stale-response isolation. */
 import { SourceDataSampleResponseSchema } from '@dvt/contracts';
-import React, { act } from 'react';
+import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WorkspaceScope } from '../../ports/sessionContext';
 import type { RunSnapshot } from '../../ports/runs';
