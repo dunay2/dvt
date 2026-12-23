@@ -141,8 +141,16 @@ export function loadPublicationRows(
   rows: readonly (readonly (string | null)[])[],
   expectedColumns: readonly string[]
 ): Cypress.Chainable<SourceDataSampleResponse> {
-  let sample: SourceDataSampleResponse;
   cy.get('[data-slot="run-result-tab"]').click();
+  return readPublicationRows(token, rows, expectedColumns);
+}
+
+export function readPublicationRows(
+  token: string,
+  rows: readonly (readonly (string | null)[])[],
+  expectedColumns: readonly string[]
+): Cypress.Chainable<SourceDataSampleResponse> {
+  let sample: SourceDataSampleResponse;
   cy.get('[data-slot="run-publication-sample-load"]').should('be.enabled').click();
   cy.wait('@publicationSample', { timeout: 30_000 }).then(({ request, response }) => {
     expect(new URL(request.url).searchParams.get('expectedPublicationToken')).to.equal(token);

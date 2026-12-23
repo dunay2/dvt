@@ -1,6 +1,12 @@
 /** Test the entire interactive card, including the port radius and action rail. */
 import { MAX_CANVAS_ZOOM, MIN_CANVAS_ZOOM } from '@dvt/contracts';
-import { getNodesBounds, getViewportForBounds, type Node, type Viewport } from '@xyflow/react';
+import {
+  getNodesBounds,
+  getViewportForBounds,
+  type Node,
+  type Rect,
+  type Viewport,
+} from '@xyflow/react';
 
 export const CANVAS_FIT_VIEW_OPTIONS = { padding: 0.32, maxZoom: 0.82 } as const;
 
@@ -115,14 +121,21 @@ function revealClippedCard(node: Node, camera: Viewport, frame: Frame): Viewport
 }
 
 function centerCard(node: Node, preferredZoom: number, frame: Frame): Viewport {
-  const { width, height } = cardSize(node);
+  return centerBounds({ ...node.position, ...cardSize(node) }, preferredZoom, frame);
+}
+
+function centerBounds(
+  { x, y, width, height }: Rect,
+  preferredZoom: number,
+  frame: Frame
+): Viewport {
   const widthLimit = frame.clientWidth / (width + 4 * port);
   const heightLimit = frame.clientHeight / (height + 2 * port);
   const zoom = Math.max(MIN_CANVAS_ZOOM, Math.min(preferredZoom, widthLimit, heightLimit));
   return {
     zoom,
-    x: frame.clientWidth / 2 - (node.position.x + width / 2) * zoom,
-    y: frame.clientHeight / 2 - (node.position.y + height / 2) * zoom,
+    x: frame.clientWidth / 2 - (x + width / 2) * zoom,
+    y: frame.clientHeight / 2 - (y + height / 2) * zoom,
   };
 }
 
@@ -197,6 +210,23 @@ export function cameraForFrame(
   if (cards.some((node) => outsideFrame(node, anchor, element)))
     return fitMeasuredCards(cards, element);
   return anchor;
+}
+
+/** Keep visible neighbours in an automatic frame without drawing distant branches back in. */
+export function cameraForPlacement(
+  card: Node,
+  camera: Viewport,
+  frame: Frame,
+  neighbours: readonly Node[]
+): Viewport {
+  const revealed = revealCanvasCard(card, camera, frame);
+  if (sameCamera(camera, revealed)) return camera;
+  const visible = neighbours.filter(
+    (node) => node.id !== card.id && hasCardArea(node) && !outsideFrame(node, camera, frame)
+  );
+  if (!visible.some((node) => outsideFrame(node, revealed, frame))) return revealed;
+  const together = centerBounds(getNodesBounds([...visible, card]), camera.zoom, frame);
+  return outsideFrame(card, together, frame) ? revealed : together;
 }
 
 function fitMeasuredCards(nodes: readonly Node[], surface: Frame) {

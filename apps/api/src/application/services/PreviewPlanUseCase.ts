@@ -18,6 +18,7 @@ import type {
   IPlanner,
   PlanRecord,
   PlanRef,
+  PlannerPolicyClassSet,
   PlannerSelection,
   NonDvtPlanPreviewProvenance,
   PlanPreviewSelectionRejection,
@@ -52,6 +53,15 @@ export type PreviewPlanCommand =
       readonly inspectDbtModel?: DbtModelSqlSelection;
       readonly parameterOverrides?: readonly RunParameterOverride[];
     });
+
+function previewPolicies(
+  provenance: PreviewPlanCommand['provenance']
+): PlannerPolicyClassSet | undefined {
+  if (provenance?.kind === 'dvt-protected-workspace-graph') {
+    return { concurrency: { kind: 'sequential' } };
+  }
+  return undefined;
+}
 
 function previewSelectionInput(command: PreviewPlanCommand) {
   if (command.graphSource === undefined) {
@@ -152,6 +162,7 @@ export class PreviewPlanUseCase {
 
     const plannerInputSeed = {
       graphSource: previewSelection.value.graphSource,
+      policies: previewPolicies(command.provenance),
       selection: {
         selectedNodeIds: previewSelection.value.nodeIds,
       } satisfies PlannerSelection,

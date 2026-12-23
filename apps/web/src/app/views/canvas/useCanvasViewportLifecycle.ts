@@ -24,10 +24,13 @@ import {
   sameCamera,
   type CanvasReveal,
 } from './canvasViewportBounds';
+import {
+  useCanvasPlacementReveal,
+  type CanvasCameraMovement as Movement,
+  type CanvasCameraSurface,
+} from './canvasPlacementIntent';
 import { measureCanvasFrame } from './measureCanvasFrame';
 import { applyCanvasViewportStyle } from './canvasViewportStyle';
-
-type CanvasViewportPosition = Readonly<{ x: number; y: number; zoom: number }>;
 
 export { CANVAS_FIT_VIEW_OPTIONS };
 
@@ -35,26 +38,22 @@ function cardsMeasured(nodes: readonly Node[]): boolean {
   return nodes.length > 0 && nodes.every(({ measured }) => measured?.width && measured.height);
 }
 
-type DocumentFrame = Readonly<{
-  canvasId: string | undefined;
-  viewport: CanvasViewportPosition | null;
-  nodes: readonly Node[];
-  viewportRef: RefObject<HTMLDivElement>;
-  inspection?: Readonly<{ id: string; request: number }>;
-  onViewportChange?: (position: CanvasViewportPosition) => void;
-}>;
-
-type Movement = 'automatic' | 'control' | 'manual';
+type DocumentFrame = CanvasCameraSurface &
+  Readonly<{
+    nodes: readonly Node[];
+    inspection?: Readonly<{ id: string; request: number }>;
+  }>;
 
 /** Fit a document only once all visible cards have dimensions. Never follow an edit or manual pan. */
-export function useCanvasDocumentFraming({
-  canvasId,
-  viewport,
-  nodes: placements,
-  inspection,
-  viewportRef,
-  onViewportChange,
-}: DocumentFrame) {
+export function useCanvasDocumentFraming(surface: DocumentFrame) {
+  const {
+    canvasId,
+    viewport,
+    nodes: placements,
+    inspection,
+    viewportRef,
+    onViewportChange,
+  } = surface;
   const { fitView } = useReactFlow();
   const nodes = useMemo(() => placements.filter((node) => !node.hidden), [placements]);
   const frame = useRef({ canvasId, fitted: false });
@@ -73,6 +72,7 @@ export function useCanvasDocumentFraming({
     if (cardsMeasured(nodes)) fitInitial();
   }, [fitInitial, nodes]);
   useRestoreVisibleCards({ canvasId, movement, viewportRef, viewport, nodes, inspection });
+  useCanvasPlacementReveal(surface, frame, nodes, movement);
   return { ...canvasMovementHandlers(movement, onViewportChange), fitInitial };
 }
 
@@ -250,5 +250,3 @@ export function useCanvasViewportLifecycle({
     applyCanvasViewportStyle(viewportRef.current, canvasStyle);
   }, [canvasStyle, viewportRef]);
 }
-
-export type { CanvasViewportPosition };

@@ -2,7 +2,11 @@
  * Owned concern: route composition for the governed Canvas shell.
  */
 import { ReactFlowProvider, useReactFlow, type Edge, type Node } from '@xyflow/react';
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
+import {
+  CanvasPlacementIntent,
+  type CanvasPlacementReceiver,
+} from './canvas/canvasPlacementIntent';
 import { useNavigate, useSearchParams } from 'react-router';
 import type { DbtProjectImportResult, DbtProjectSourceTableDeclaration } from '@dvt/contracts';
 
@@ -169,9 +173,12 @@ function CanvasContent(): JSX.Element {
 }
 
 export default function Canvas(): JSX.Element {
+  const placement = useRef<CanvasPlacementReceiver | null>(null);
   return (
     <ReactFlowProvider>
-      <CanvasContent />
+      <CanvasPlacementIntent.Provider value={placement}>
+        <CanvasContent />
+      </CanvasPlacementIntent.Provider>
     </ReactFlowProvider>
   );
 }

@@ -174,6 +174,7 @@ describeIfPostgres('protected DVT Preview integration', () => {
     for (const step of result.plan.steps) {
       expect(step.dependsOn).toEqual([]);
       const workload = DvtOperationalRunWorkloadV1Schema.parse(step.stepTypeConfig);
+      expect(workload.concurrency).toEqual({ maxInFlight: 1 });
       const [table, relation] = tables.get(step.stepId)!;
       expect(workload.output).toMatchObject({ nodeId: step.stepId, target: { relation } });
       expect(workload.graph).toMatchObject({

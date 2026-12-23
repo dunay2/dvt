@@ -183,6 +183,15 @@ targets are checked for the complete set before dispatch. PostgreSQL identifiers
 are quoted and limited to 63 UTF-8 bytes. Physical identity is the tuple of
 schema and relation within that connection.
 
+For a protected Flow, `PreviewPlan` supplies the canonical `sequential` policy
+at the authorized planner boundary. Each stored step carries the same
+`concurrency.maxInFlight = 1`. The workflow applies that bound per Run under
+#2819. Worker process slots are independent of this limit. A deployment with
+one available slot does not prove that the plan is sequential. The live proof
+selects three outputs from one saved revision, starts the reviewed plan once,
+checks the order of the three publications and reads each physical result
+after reopening the Run.
+
 The server writes one immutable `dvt-postgres` context with
 `schemaVersion: dvt-postgres-run.v1`, one connection and credential reference,
 and a bounded array of publications. A publication binds its step ID, workload
