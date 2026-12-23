@@ -1,7 +1,9 @@
 name: MetaRaven CI Prototype
 on:
   pull_request:
-    paths: ["tools/metaraven-ci/**", ".github/workflows/metaraven-ci-prototype.yml"]
+    paths:
+      - tools/metaraven-ci/**
+      - .github/workflows/metaraven-ci-prototype.yml
   workflow_dispatch:
 permissions:
   contents: read
