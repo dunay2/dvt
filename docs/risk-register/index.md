@@ -16,6 +16,7 @@ Open technical and delivery risks that still need mitigation or explicit accepta
 - [A shared revision may invalidate a local input](flow-instance-source-20261215.md)
 - [Accidental replacement of dbt seed data](dbt-file-seeds-20261214.md)
 - [An import phase could be misclassified by architecture checks](typescript-import-phase-20261127.md)
+- [Attributing an output to another step or attempt](run-publication-receipts-20261223.md)
 - [Candidate security boundary is not end-to-end enforcement](local-authorization-consumer-gap-20261017.md)
 - [Canvas refresh and verified publication compatibility](raven-etl-qa-20261214.md)
 - [Canvas Save And Readiness Risks](canvas-save-readiness-20261023.md)
