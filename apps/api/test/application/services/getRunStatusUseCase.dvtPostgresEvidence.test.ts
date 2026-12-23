@@ -130,16 +130,14 @@ async function read(
         runId: 'provider-run-1',
       },
     }),
-    getSnapshot: vi
-      .fn()
-      .mockResolvedValue({
-        schemaVersion: 1,
-        runId: identity.runId,
-        status,
-        paused: false,
-        cancelling: false,
-        steps,
-      }),
+    getSnapshot: vi.fn().mockResolvedValue({
+      schemaVersion: 1,
+      runId: identity.runId,
+      status,
+      paused: false,
+      cancelling: false,
+      steps,
+    }),
     listEvents: vi.fn().mockResolvedValue(events),
   };
   const engine = {
