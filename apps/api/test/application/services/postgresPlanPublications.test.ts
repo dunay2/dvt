@@ -1,0 +1,120 @@
+import {
+  DvtOperationalRunWorkloadV1Schema,
+  parseExecutionSelection,
+  WORKSPACE_GRAPH_DRAFT_ACTIVE_SCHEMA_VERSION,
+  type WorkspaceGraphAuthoringDraft,
+} from '@dvt/contracts';
+import { PlannerFacade } from '@dvt/planner';
+import { describe, expect, it, vi } from 'vitest';
+
+import { DvtOperationalWorkloadProjector } from '../../../src/application/services/dvtOperationalWorkloadProjector.js';
+import { ResolveAuthorizedDvtPreviewSelectionService } from '../../../src/application/services/resolveAuthorizedDvtPreviewSelection.js';
+import { ResolveAuthorizedExecutableSubgraphService } from '../../../src/application/services/resolveAuthorizedExecutableSubgraph.js';
+import { instanceDraft, sharedDraft } from '../../fixtures/dvtInstancePublicationDraft.js';
+import { publicationHarness } from '../../fixtures/dvtProjectionPublicationHarness.js';
+import { buildDvtPreviewIntegrationContext } from '../../integration/dvtProtectedPreview.integration.fixtures.js';
+
+class Selection {
+  readonly scope = { tenantId: 'tenant-a', projectId: 'project-a', environmentId: 'env-a' };
+  readonly planner = new PlannerFacade();
+  readonly read = vi.fn(async () => ({
+    scope: this.scope,
+    schemaVersion: WORKSPACE_GRAPH_DRAFT_ACTIVE_SCHEMA_VERSION,
+    revision: 'flow-revision',
+    draftPayload: this.draft,
+    updatedAt: '2026-12-23T00:00:00.000Z',
+  }));
+  constructor(readonly draft: WorkspaceGraphAuthoringDraft) {}
+
+  async execute(ids: string[]): ReturnType<ResolveAuthorizedDvtPreviewSelectionService['execute']> {
+    const graphDraftResolver = new ResolveAuthorizedExecutableSubgraphService({
+      planner: this.planner,
+      workspaceGraphDraftStore: {
+        migrate: vi.fn(),
+        close: vi.fn(),
+        read: this.read,
+        save: vi.fn().mockRejectedValue(new Error('Read-only test')),
+      },
+    });
+    const service = new ResolveAuthorizedDvtPreviewSelectionService({
+      graphDraftResolver,
+      targetProjectionPublisher: publicationHarness(this.draft).publisher,
+      workloadProjector: new DvtOperationalWorkloadProjector(),
+    });
+    return service.execute(
+      {
+        selection: parseExecutionSelection({ mode: 'upstream', nodeIds: ids }),
+        provenance: { kind: 'dvt-protected-workspace-graph', canvasId: this.draft.canvas.id! },
+      },
+      buildDvtPreviewIntegrationContext(this.scope)
+    );
+  }
+}
+
+async function example(): Promise<WorkspaceGraphAuthoringDraft> {
+  const draft = await sharedDraft();
+  return instanceDraft(instanceDraft(draft, 'tf'), 'gc');
+}
+
+describe('PostgreSQL Flow projection', () => {
+  it('resolves both instance inputs from the same authorized snapshot', async () => {
+    const subject = new Selection(await example());
+    const result = await subject.execute(['tf', 'gc']);
+    if (!result.ok) throw new Error(JSON.stringify(result.rejection));
+    expect(subject.read).toHaveBeenCalledOnce();
+    expect(result.value.nodeIds).toEqual(['gc', 'tf']);
+    expect(
+      result.value.graphSource.nodes.map((node) =>
+        DvtOperationalRunWorkloadV1Schema.parse(node.stepTypeConfig)
+      )
+    ).toMatchObject(
+      ['gc', 'tf'].map((id) => ({
+        graph: { draftRevision: 'flow-revision', selectedNodeIds: ['source-' + id, id].sort() },
+        output: { nodeId: id, target: { relation: 'normalizada_' + id } },
+        targetProjection: { sourceSchemas: [{ schema: 'canarias', table: 'ventas_' + id }] },
+      }))
+    );
+  });
+
+  it('rejects a fourth root before reading anything', async () => {
+    const subject = new Selection(await example());
+    expect(await subject.execute(['gc', 'tf', 'another', 'last'])).toMatchObject({
+      ok: false,
+      rejection: { cause: 'dvt_run_workload_count_invalid' },
+    });
+    expect(subject.read).not.toHaveBeenCalled();
+  });
+
+  it('does not silently drop a source selected as a result', async () => {
+    const subject = new Selection(await example());
+    expect(await subject.execute(['tf', 'source-tf'])).toMatchObject({ ok: false });
+  });
+
+  it('rejects a repeated physical target before offering a runnable plan', async () => {
+    const draft = await example();
+    const gc = draft.nodes.find((node) => node.id === 'gc')!;
+    const tf = draft.nodes.find((node) => node.id === 'tf')!;
+    gc.instancePublication = globalThis.structuredClone(tf.instancePublication!);
+    expect(await new Selection(draft).execute(['gc', 'tf'])).toMatchObject({
+      ok: false,
+      rejection: { cause: 'dvt_run_target_duplicate' },
+    });
+  });
+
+  it.each(['nodeIds', 'edgeIds'] as const)(
+    'rejects an unrepresented authorized %s entry',
+    async (key) => {
+      const subject = new Selection(await example());
+      const derive = subject.planner.deriveExecutableSubgraph.bind(subject.planner);
+      vi.spyOn(subject.planner, 'deriveExecutableSubgraph').mockImplementation((input) => {
+        const result = derive(input);
+        if (input.selection.nodeIds.length === 2) result[key].push('not-covered');
+        return result;
+      });
+      expect(await subject.execute(['tf', 'gc'])).toMatchObject({
+        ok: false,
+        rejection: { cause: 'dvt_preview_workload_projection_failed' },
+      });
+    }
+  );
+});

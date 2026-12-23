@@ -155,6 +155,24 @@ observations belong to the existing StartRun binding, not the stable plan.
 Previewing a configured Run plan never executes SQL or publishes the result.
 Publication remains governed by [ADR-0066](../../adr/ADR-0066-postgresql-stable-table-publication.md).
 
+### Projecting more than one selected root
+
+PreviewPlan uses the saved active Flow once. The existing Planner resolves the
+whole executable selection and each requested upstream branch against this
+same revision, including instance overrides and active execution gates. The
+union of branch node IDs and edge IDs must match the admitted graph. The set
+of publication IDs must match the requested roots exactly. Order the roots
+by the canonical graph ID comparator before projection.
+
+One root still describes one addressable result, regardless of the number of
+operands of its JOIN or Set. Several roots must each produce a Run workload
+with a distinct destination and a single common PostgreSQL connection. An
+unrepresentable branch, mixed provider, repeated target or read of a selected
+destination rejects the entire independent selection. Each projection
+retains its own SQL artifact, semantic digest and exact input closure. The
+Planner receives a single generic graph and keeps responsibility for step
+ordering. No additional entry point or compatibility mode is provided.
+
 ### PostgreSQL Run publication set
 
 For #3207 a Run admits one to three independent PostgreSQL publications on a

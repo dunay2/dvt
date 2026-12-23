@@ -13,12 +13,16 @@ import type {
 } from '@dvt/contracts';
 import {
   WorkspaceGraphAuthoringDraftSchema,
+  parseExecutionSelection,
   isWorkspaceGraphAuthoringEdgeEffectivelyExecutable,
   projectWorkspaceNodeInstanceEdges,
 } from '@dvt/contracts';
 
 import type { AuthorizedExecutionContext } from '../ports/authContract.js';
-import type { IWorkspaceGraphDraftStore } from '../ports/workspaceGraphDraft.js';
+import type {
+  IWorkspaceGraphDraftStore,
+  WorkspaceGraphDraftStoredRecord,
+} from '../ports/workspaceGraphDraft.js';
 import { WORKSPACE_GRAPH_DRAFT_ACTIVE_SCHEMA_VERSION } from '../ports/workspaceGraphDraft.js';
 
 import { findExecutableGraphSourceTopologyMismatch } from './validateExecutableGraphSourceTopology.js';
@@ -83,6 +87,13 @@ export class ResolveAuthorizedExecutableSubgraphService {
     return { ok: true, value };
   }
 
+  public deriveRoot(draft: WorkspaceGraphAuthoringDraft, root: string): ExecutableSubgraph {
+    return this.deps.planner.deriveExecutableSubgraph({
+      draft,
+      selection: parseExecutionSelection({ mode: 'upstream', nodeIds: [root] }),
+    });
+  }
+
   public async executeWithAuthorizedDraft(
     input: ResolveExecutableSubgraphInput,
     context: AuthorizedExecutionContext
@@ -114,6 +125,13 @@ export class ResolveAuthorizedExecutableSubgraphService {
       );
     }
 
+    return this.resolveStored(input, stored);
+  }
+
+  private resolveStored(
+    input: ResolveExecutableSubgraphInput,
+    stored: WorkspaceGraphDraftStoredRecord
+  ): AuthorizedExecutableSubgraphResolution {
     let executableSubgraph: ExecutableSubgraph;
     let draft: WorkspaceGraphAuthoringDraft;
     try {

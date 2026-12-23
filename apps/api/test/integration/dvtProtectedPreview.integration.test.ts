@@ -12,12 +12,15 @@ import { PostgresPlanStore } from '@dvt/adapter-postgres';
 import {
   DVT_POSTGRES_OPERATIONAL_WORKLOAD_REQUIRED_CAPABILITY,
   DvtOperationalWorkloadContractV1,
+  DvtOperationalRunWorkloadV1Schema,
   KNOWN_STEP_KINDS,
   parseExecutionSelection,
+  type WorkspaceGraphAuthoringDraft,
 } from '@dvt/contracts';
 import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { instanceDraft, sharedDraft } from '../fixtures/dvtInstancePublicationDraft.js';
 import { buildDvtJoinPreviewDraft } from '../fixtures/dvtJoinPreviewFixture.js';
 import { buildDvtTerminalTransformPreviewDraft } from '../fixtures/workspaceGraphDraftFixture.js';
 
@@ -25,6 +28,44 @@ import {
   buildDvtPreviewIntegrationUseCase,
   buildDvtPreviewIntegrationContext,
 } from './dvtProtectedPreview.integration.fixtures.js';
+
+function previewDraft(
+  inputCount: 1 | 2 | 3,
+  intent: 'preview' | 'run'
+): WorkspaceGraphAuthoringDraft {
+  const baseDraft =
+    inputCount === 1
+      ? buildDvtTerminalTransformPreviewDraft()
+      : buildDvtJoinPreviewDraft(inputCount);
+  return intent === 'preview'
+    ? baseDraft
+    : {
+        ...baseDraft,
+        nodes: baseDraft.nodes.map((node) =>
+          node.id === 'transform-orders'
+            ? {
+                ...node,
+                metadata: {
+                  ...node.metadata,
+                  config: {
+                    materialized: 'table',
+                    resultTarget: {
+                      schemaVersion: 'dvt-transform-result-target.v1',
+                      connectionRef: {
+                        schemaVersion: 'connection-ref.v1',
+                        connectionId: 'local-postgres-proof',
+                        provider: 'postgres',
+                      },
+                      schema: 'analytics',
+                      relation: 'orders_result',
+                    },
+                  },
+                },
+              }
+            : node
+        ),
+      };
+}
 
 const databaseUrl = process.env['DVT_PG_URL'] ?? process.env['DATABASE_URL'];
 
@@ -65,63 +106,17 @@ describeIfPostgres('protected DVT Preview integration', () => {
     await rm(artifactRoot, { recursive: true, force: true });
   });
 
-  it.each([
-    [1, 'preview'],
-    [2, 'preview'],
-    [3, 'preview'],
-    [2, 'run'],
-  ] as const)(
-    'persists and replays %i protected inputs as one %s plan without client graphSource',
-    async (inputCount, intent) => {
-      const baseDraft =
-        inputCount === 1
-          ? buildDvtTerminalTransformPreviewDraft()
-          : buildDvtJoinPreviewDraft(inputCount);
-      const draft =
-        intent === 'preview'
-          ? baseDraft
-          : {
-              ...baseDraft,
-              nodes: baseDraft.nodes.map((node) =>
-                node.id === 'transform-orders'
-                  ? {
-                      ...node,
-                      metadata: {
-                        ...node.metadata,
-                        config: {
-                          materialized: 'table',
-                          resultTarget: {
-                            schemaVersion: 'dvt-transform-result-target.v1',
-                            connectionRef: {
-                              schemaVersion: 'connection-ref.v1',
-                              connectionId: 'local-postgres-proof',
-                              provider: 'postgres',
-                            },
-                            schema: 'analytics',
-                            relation: 'orders_result',
-                          },
-                        },
-                      },
-                    }
-                  : node
-              ),
-            };
-      const useCase = buildDvtPreviewIntegrationUseCase({ scope, draft, artifactRoot, planStore });
+  function planPreview(draft: WorkspaceGraphAuthoringDraft) {
+    const preview = buildDvtPreviewIntegrationUseCase({ scope, draft, artifactRoot, planStore });
+    const context = buildDvtPreviewIntegrationContext(scope);
+    return async (nodeIds: string[]) => {
       const command = {
         targetAdapter: 'temporal',
-        selection: parseExecutionSelection({
-          mode: 'upstream',
-          nodeIds: ['transform-orders'],
-        }),
-        provenance: {
-          kind: 'dvt-protected-workspace-graph' as const,
-          canvasId: 'dvt-terminal-preview-canvas',
-        },
+        selection: parseExecutionSelection({ mode: 'upstream', nodeIds }),
+        provenance: { kind: 'dvt-protected-workspace-graph' as const, canvasId: draft.canvas.id! },
       };
-      const context = buildDvtPreviewIntegrationContext(scope);
-
       expect(command).not.toHaveProperty('graphSource');
-      const result = await useCase.execute(command, context);
+      const result = await preview.execute(command, context);
       if (result.kind === 'selection-rejected') {
         throw new Error(JSON.stringify(result.rejection));
       }
@@ -137,6 +132,78 @@ describeIfPostgres('protected DVT Preview integration', () => {
       if (result.kind !== 'plan-invalid') {
         throw new Error('Expected persisted plan with the real missing executor capability');
       }
+      return result;
+    };
+  }
+
+  it('keeps the incoming edge of each output when two branches share a physical source', async () => {
+    const draft = instanceDraft(await sharedDraft(), 'gc');
+    const original = draft.nodes.find(
+      (node) => node.role === 'transform' && node.definitionId == null
+    )!;
+    const sourceId = draft.edges.find((edge) => edge.targetId === original.id)!.sourceId;
+    const nodes = draft.nodes.map((node) =>
+      node.id === 'gc' ? { ...node, instanceSource: undefined } : node
+    );
+    const execute = planPreview({ ...draft, nodes });
+    const result = await execute(['gc', original.id]);
+    expect(result.plan.steps).toHaveLength(2);
+    for (const step of result.plan.steps) {
+      const workload = DvtOperationalRunWorkloadV1Schema.parse(step.stepTypeConfig);
+      expect(workload.graph.selectedNodeIds).toEqual([sourceId, step.stepId].sort());
+      expect(workload.graph.selectedEdgeIds).toHaveLength(1);
+      expect(workload.targetProjection.sourceSchemas).toMatchObject([{ table: 'orders' }]);
+    }
+  });
+
+  it('stores three complete instance publications in one plan independently of root order', async () => {
+    const draft = instanceDraft(instanceDraft(await sharedDraft(), 'tf'), 'gc');
+    const original = draft.nodes.find(
+      (node) => node.role === 'transform' && node.definitionId == null
+    )!;
+    const roots = ['tf', original.id, 'gc'];
+    const execute = planPreview(draft);
+    const result = await execute(roots);
+    expect(result.plan.steps.map((step) => step.stepId).sort()).toEqual([...roots].sort());
+    const tables = new Map([
+      [original.id, ['orders', 'result']],
+      ['tf', ['ventas_tf', 'normalizada_tf']],
+      ['gc', ['ventas_gc', 'normalizada_gc']],
+    ]);
+    const artifacts = new Set<string>();
+    for (const step of result.plan.steps) {
+      expect(step.dependsOn).toEqual([]);
+      const workload = DvtOperationalRunWorkloadV1Schema.parse(step.stepTypeConfig);
+      const [table, relation] = tables.get(step.stepId)!;
+      expect(workload.output).toMatchObject({ nodeId: step.stepId, target: { relation } });
+      expect(workload.graph).toMatchObject({
+        draftRevision: 'revision-dvt-preview-1',
+        canvasId: draft.canvas.id,
+      });
+      expect(workload.graph.selectedNodeIds).toHaveLength(2);
+      expect(workload.graph.selectedEdgeIds).toHaveLength(1);
+      expect(workload.targetProjection.sourceSchemas).toMatchObject([{ table }]);
+      artifacts.add(workload.targetProjection.artifact.sha256);
+    }
+    expect(artifacts.size).toBe(3);
+    const replay = await execute([...roots].reverse());
+    expect(replay).toMatchObject({
+      planRef: result.planRef,
+      planRecord: { canonicalHash: result.planRecord.canonicalHash },
+    });
+  }, 30000);
+
+  it.each([
+    [1, 'preview'],
+    [2, 'preview'],
+    [3, 'preview'],
+    [2, 'run'],
+  ] as const)(
+    'persists and replays %i protected inputs as one %s plan without client graphSource',
+    async (inputCount, intent) => {
+      const draft = previewDraft(inputCount, intent);
+      const execute = planPreview(draft);
+      const result = await execute(['transform-orders']);
       expect(result.plan.steps).toEqual([
         expect.objectContaining({
           stepId: 'transform-orders',
@@ -171,7 +238,7 @@ describeIfPostgres('protected DVT Preview integration', () => {
         state: 'INVALID',
       });
 
-      const repeated = await useCase.execute(command, context);
+      const repeated = await execute(['transform-orders']);
       expect(repeated).toMatchObject({
         kind: 'plan-invalid',
         planRef: result.planRef,
