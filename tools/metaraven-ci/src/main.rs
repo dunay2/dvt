@@ -234,8 +234,8 @@ impl<'a> GenerateCiReport<'a> {
 }
 
 fn render_markdown(a:&Analysis)->String{
-    let mut s=format!("# MetaRaven CI Report\\n\\n- Repository: {}\\n- Runs: {}\\n- Snapshot: {}\\n- Complete/partial runs: {}/{}\\n- Success/failure/cancelled: {}/{}/{}\\n\\n| Metric | n | Mean | P50 | P95 |\\n|---|---:|---:|---:|---:|\\n",a.repository,a.run_count,a.snapshot_digest,a.complete_run_count,a.partial_run_count,a.success_count,a.failure_count,a.cancelled_count);
-    for (n,m) in [("Wall time",&a.wall_seconds),("Runner time",&a.runner_seconds),("Job duration",&a.job_seconds),("Critical path",&a.critical_path_seconds)]{s.push_str(&format!("| {n} | {} | {} | {} | {} |\\n",m.n,fmt(m.mean),fmt(m.p50),fmt(m.p95)));}
+    let mut s=format!("# MetaRaven CI Report\n\n- Repository: {}\n- Runs: {}\n- Snapshot: {}\n- Complete/partial runs: {}/{}\n- Success/failure/cancelled: {}/{}/{}\n\n| Metric | n | Mean | P50 | P95 |\n|---|---:|---:|---:|---:|\n",a.repository,a.run_count,a.snapshot_digest,a.complete_run_count,a.partial_run_count,a.success_count,a.failure_count,a.cancelled_count);
+    for (n,m) in [("Wall time",&a.wall_seconds),("Runner time",&a.runner_seconds),("Job duration",&a.job_seconds),("Critical path",&a.critical_path_seconds)]{s.push_str(&format!("| {n} | {} | {} | {} | {} |\n",m.n,fmt(m.mean),fmt(m.p50),fmt(m.p95)));}
     let mut slowest: Vec<&RunAnalysis> = a.runs.iter().collect();
     slowest.sort_by(|left, right| {
         right.wall_seconds.unwrap_or(f64::NEG_INFINITY)
@@ -243,10 +243,10 @@ fn render_markdown(a:&Analysis)->String{
             .then_with(|| left.id.cmp(&right.id))
             .then_with(|| left.attempt.cmp(&right.attempt))
     });
-    s.push_str("\\n## Slowest runs\\n\\n| Run | Workflow | Wall time | Conclusion |\\n|---:|---|---:|---|\\n");
+    s.push_str("\n## Slowest runs\n\n| Run | Workflow | Wall time | Conclusion |\n|---:|---|---:|---|\n");
     for run in slowest.iter().take(10) {
         s.push_str(&format!(
-            "| [{}]({}) | {} | {} | {} |\\n",
+            "| [{}]({}) | {} | {} | {} |\n",
             run.id,
             run.url,
             run.name.replace('|', "\\\\|"),
@@ -256,11 +256,11 @@ fn render_markdown(a:&Analysis)->String{
     }
     let mut slowest_jobs: Vec<(&RunAnalysis, &JobSummary)> = a.runs.iter().flat_map(|run| run.job_summaries.iter().map(move |job| (run, job))).filter(|(_, job)| job.duration_seconds.is_some()).collect();
     slowest_jobs.sort_by(|left, right| right.1.duration_seconds.unwrap().total_cmp(&left.1.duration_seconds.unwrap()).then_with(|| left.1.id.cmp(&right.1.id)));
-    s.push_str("\\n## Slowest jobs\\n\\n| Job | Workflow run | Duration | Conclusion |\\n|---|---:|---:|---:|\\n");
-    for (run, job) in slowest_jobs.iter().take(10) { s.push_str(&format!("| [{}]({}) | [{}]({}) | {} | {} |\\n", job.name, job.url, run.id, run.url, fmt(job.duration_seconds), job.conclusion.as_deref().unwrap_or("UNKNOWN"))); }
-    s.push_str(&format!("\\nCritical path UNKNOWN for {} runs.\\n\\n## Run findings\\n\\n",a.critical_path_unknown));
-    for r in &a.runs {if !r.graph_complete||!r.unresolved_dependencies.is_empty(){s.push_str(&format!("- [Run {}]({}) — graph incomplete: {}\\n",r.id,r.url,r.unresolved_dependencies.join("; ")));}}
-    if !a.warnings.is_empty(){s.push_str("\\n## Collection warnings\\n");for w in &a.warnings{s.push_str(&format!("- {w}\\n"));}}
+    s.push_str("\n## Slowest jobs\n\n| Job | Workflow run | Duration | Conclusion |\n|---|---:|---:|---:|\n");
+    for (run, job) in slowest_jobs.iter().take(10) { s.push_str(&format!("| [{}]({}) | [{}]({}) | {} | {} |\n", job.name, job.url, run.id, run.url, fmt(job.duration_seconds), job.conclusion.as_deref().unwrap_or("UNKNOWN"))); }
+    s.push_str(&format!("\nCritical path UNKNOWN for {} runs.\n\n## Run findings\n\n",a.critical_path_unknown));
+    for r in &a.runs {if !r.graph_complete||!r.unresolved_dependencies.is_empty(){s.push_str(&format!("- [Run {}]({}) — graph incomplete: {}\n",r.id,r.url,r.unresolved_dependencies.join("; ")));}}
+    if !a.warnings.is_empty(){s.push_str("\n## Collection warnings\n");for w in &a.warnings{s.push_str(&format!("- {w}\n"));}}
     s
 }
 fn render_mermaid(a:&Analysis)->String{
