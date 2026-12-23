@@ -175,26 +175,67 @@ fn graph_critical(run:&RunRecord)->(Option<f64>,bool,Vec<String>){
     let Some(yaml)=run.workflow_yaml.as_deref() else{return(None,false,vec!["workflow YAML unavailable".into()]);};
     let parsed:serde_yaml::Value=match serde_yaml::from_str(yaml){Ok(v)=>v,Err(e)=>return(None,false,vec![format!("workflow YAML parse failed: {e}")] )};
     let Some(jobs)=parsed.get("jobs").and_then(serde_yaml::Value::as_mapping) else{return(None,false,vec!["jobs mapping unavailable".into()]);};
-    let mut graph=DiGraphMap::<usize,f64>::new();let mut name_to_index=HashMap::new();let mut durations=HashMap::new();let mut unresolved=Vec::new();
-    for (idx,job) in run.jobs.iter().enumerate(){graph.add_node(idx);name_to_index.insert(job.name.clone(),idx);durations.insert(idx,elapsed(job.started_at,job.completed_at));}
-    let mut expected_edges=0usize;
+    let mut graph=DiGraphMap::<usize,f64>::new();
+    let mut name_to_index=HashMap::new();
+    let mut durations=HashMap::new();
+    let mut unresolved=Vec::new();
+    let mut matched=vec![false;run.jobs.len()];
+    let mut ambiguous=HashMap::<String,usize>::new();
+    for (idx,job) in run.jobs.iter().enumerate(){
+        graph.add_node(idx);
+        if name_to_index.insert(job.name.clone(),idx).is_some(){
+            ambiguous.insert(job.name.clone(),idx);
+            unresolved.push(format!("API job display name '{}' is ambiguous",job.name));
+        }
+        durations.insert(idx,elapsed(job.started_at,job.completed_at));
+    }
+    for name in ambiguous.keys(){name_to_index.remove(name);}
     for (job_id,definition) in jobs {
         let id=job_id.as_str().unwrap_or_default();
         let needs=definition.get("needs");
-        let deps:Vec<String>=match needs {Some(serde_yaml::Value::String(s))=>vec![s.clone()],Some(serde_yaml::Value::Sequence(xs))=>xs.iter().filter_map(|x|x.as_str().map(str::to_string)).collect(),_=>vec![]};
-        if let Some(target)=name_to_index.get(id).copied(){for dep in deps {expected_edges+=1;if let Some(source)=name_to_index.get(&dep).copied(){graph.add_edge(source,target,0.0);}else{unresolved.push(format!("{id} needs {dep}: API job name did not resolve to YAML job id"));}}}
-        else {unresolved.push(format!("workflow job id {id} did not resolve to an API job"));if !deps.is_empty(){expected_edges+=deps.len();}}
+        let deps:Vec<String>=match needs {
+            Some(serde_yaml::Value::String(s))=>vec![s.clone()],
+            Some(serde_yaml::Value::Sequence(xs))=>xs.iter().filter_map(|x|x.as_str().map(str::to_string)).collect(),
+            _=>vec![]
+        };
+        if let Some(target)=name_to_index.get(id).copied(){
+            matched[target]=true;
+            for dep in deps {
+                if let Some(source)=name_to_index.get(&dep).copied(){
+                    graph.add_edge(source,target,0.0);
+                } else {
+                    unresolved.push(format!("{id} needs {dep}: API job name did not resolve to YAML job id"));
+                }
+            }
+        } else {
+            unresolved.push(format!("workflow job id {id} did not resolve uniquely to an API job"));
+        }
     }
-    if expected_edges==0 && jobs.len()!=run.jobs.len(){unresolved.push("workflow job set does not match executed jobs".into());}
-    let order=match toposort(&graph,None){Ok(o)=>o,Err(_)=>return(None,false,vec!["dependency cycle detected".into()])};
-    if !unresolved.is_empty() || !run.jobs_complete || !run.workflow_yaml_resolved{return(None,false,unresolved);}
+    for (idx,was_matched) in matched.iter().enumerate(){
+        if !was_matched {
+            unresolved.push(format!("executed API job '{}' has no unique workflow definition",run.jobs[idx].name));
+        }
+    }
+    let order=match toposort(&graph,None){
+        Ok(o)=>o,
+        Err(_)=>return(None,false,vec!["dependency cycle detected".into()])
+    };
+    if !unresolved.is_empty() || !run.jobs_complete || !run.workflow_yaml_resolved{
+        return(None,false,unresolved);
+    }
     let mut best:HashMap<usize,f64>=HashMap::new();
-    for node in order {let d=match durations.get(&node).copied().flatten(){Some(v)=>v,None=>return(None,false,vec![format!("job {} has invalid timestamps",run.jobs[node].name)])};
-        let predecessor=graph.neighbors_directed(node,petgraph::Direction::Incoming).filter_map(|p|best.get(&p).copied()).fold(0.0,f64::max);
+    for node in order {
+        let d=match durations.get(&node).copied().flatten(){
+            Some(v)=>v,
+            None=>return(None,false,vec![format!("job {} has invalid timestamps",run.jobs[node].name)])
+        };
+        let predecessor=graph.neighbors_directed(node,petgraph::Direction::Incoming)
+            .filter_map(|p|best.get(&p).copied()).fold(0.0,f64::max);
         best.insert(node,predecessor+d);
     }
     (best.values().copied().reduce(f64::max),true,unresolved)
 }
+
 fn analyze(snapshot:Snapshot,out:PathBuf)->Result<()>{
     let mut wall=Vec::new();let mut runner=Vec::new();let mut jobtimes=Vec::new();let mut cps=Vec::new();let mut runs=Vec::new();let mut success=0;let mut failure=0;let mut cancelled=0;let mut complete=0;let mut partial=0;let mut unknown_cp=0;
     for r in &snapshot.runs {
@@ -264,8 +305,17 @@ fn render_markdown(a:&Analysis)->String{
     s
 }
 fn render_mermaid(a:&Analysis)->String{
-    let mut s=String::from("flowchart TD\\n");for r in &a.runs {let id=format!("run{}",r.id);s.push_str(&format!("  {id}[\\\"{} · {}\\\"]\\n",r.name.replace('"',"'"),r.conclusion.as_deref().unwrap_or("unknown")));for warning in &r.unresolved_dependencies{s.push_str(&format!("  {id} -.-> u{}[\\\"{}\\\"]\\n",r.id,warning.replace('"',"'")));}}s
+    let mut s=String::from("flowchart TD\n");
+    for r in &a.runs {
+        let id=format!("run{}",r.id);
+        s.push_str(&format!("  {id}[\"{} · {}\"]\n",r.name.replace('"',"'"),r.conclusion.as_deref().unwrap_or("unknown")));
+        for warning in &r.unresolved_dependencies {
+            s.push_str(&format!("  {id} -.-> u{}[\"{}\"]\n",r.id,warning.replace('"',"'")));
+        }
+    }
+    s
 }
+
 fn read_json<T:for<'de>Deserialize<'de>>(p:&Path)->Result<T>{Ok(serde_json::from_slice(&fs::read(p).with_context(||format!("read {}",p.display()))?)?)}
 fn compare(base:Analysis,head:Analysis,out:PathBuf)->Result<()>{
     if base.repository!=head.repository {bail!("NOT_COMPARABLE: repositories differ");}
