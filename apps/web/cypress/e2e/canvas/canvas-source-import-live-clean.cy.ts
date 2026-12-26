@@ -28,6 +28,7 @@ import {
   placeRegisteredSource,
 } from '../../support/liveWarehouseSourceImport';
 import { openWorkbenchProperties } from '../../support/relationalWorkbench/navigation';
+import { openExplorerPanel } from '../../support/workbenchExplorer';
 import { seedE2eWorkspaceSession } from '../../support/workspaceSession';
 
 function panCanvasViewport(): void {
@@ -177,17 +178,21 @@ function registeredSource(session: WorkspaceGraphDraftScope): Cypress.Chainable<
 }
 
 function inspectWithoutPlacement({ session, id }: RegisteredSource): void {
+  cy.get(`[data-slot="canvas-explorer-panel"] [data-element-id="${id}"]:visible`, {
+    timeout: 20_000,
+  }).should('have.length', 1);
   cy.get('.react-flow__node').should('not.exist');
   cy.reload();
+  openExplorerPanel('connections');
   cy.get(`[data-element-id="${id}"]:visible`, { timeout: 20_000 }).should('be.visible');
   cy.get('.react-flow__node').should('not.exist');
   const canceledTransfer = new DataTransfer();
-  cy.get(`[data-slot="canvas-explorer"] [data-element-id="${id}"]:visible`)
+  cy.get(`[data-slot="canvas-explorer-panel"] [data-element-id="${id}"]:visible`)
     .trigger('dragstart', { dataTransfer: canceledTransfer })
     .trigger('dragend', { dataTransfer: canceledTransfer });
   cy.get('.react-flow__node').should('not.exist');
   // Catalogue inspection must never create the occurrence subsequently proved by drag.
-  cy.get(`[data-slot="canvas-explorer"] [data-element-id="${id}"]:visible`).click();
+  cy.get(`[data-slot="canvas-explorer-panel"] [data-element-id="${id}"]:visible`).click();
   cy.get('[data-slot="canvas-node-workbench-panel"]').should('be.visible');
   cy.contains('[data-slot="canvas-node-workbench-panel"] [role="tab"]', 'Overview').should(
     'have.attr',
@@ -223,7 +228,12 @@ function placeTwoInstances(source: RegisteredSource): void {
     });
     cy.get(`.react-flow__node[data-id="${instanceId}"]`, { timeout: 20_000 }).should('be.visible');
     cy.get('.react-flow__node').should('have.length', 2);
-    cy.get(`[data-slot="canvas-explorer"] [data-element-id="${id}"]:visible`).should(
+    openExplorerPanel('resources');
+    cy.get(`[data-slot="canvas-explorer-panel"] [data-element-id="${id}"]:visible`).should(
+      'not.exist'
+    );
+    openExplorerPanel('connections');
+    cy.get(`[data-slot="canvas-explorer-panel"] [data-element-id="${id}"]:visible`).should(
       'have.length',
       1
     );

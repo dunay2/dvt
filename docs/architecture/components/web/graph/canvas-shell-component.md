@@ -1291,6 +1291,38 @@ Acceptance:
 >
 > Section status: Active. Owner: Frontend / Shell / Canvas. Colocation does not merge component responsibilities.
 
+### Shared Explorer panels
+
+[GH-3763-SOURCES-BELOW-CONNECTIONS](https://github.com/dunay2/dvt/issues/3763#issuecomment-7996295834)
+assigns each section to one panel. Previously the project panel also listed
+imported sources and, in a worksheet, database objects. The connections panel
+could only reveal a connection. With the new ownership, the same source
+definition is discoverable in one place across Flow, Model and SQL.
+
+```mermaid
+flowchart TD
+  Select[SelectWorkbenchExplorer] --> Project[Project]
+  Select --> Data[Connections and sources]
+  Project --> Flows
+  Project --> Models
+  Data --> Connections[ListWarehouseConnections]
+  Data --> Sources[Imported project sources]
+  Data --> Objects[Worksheet database objects]
+  Catalogue[ListProjectWorkspaceResources] --> Sources
+  Catalogue --> Models
+  Sources --> Inspect[Inspect, drag or insert a SQL reference]
+```
+
+Connections, imported sources and database objects are siblings. Closing one
+section, losing connection access or opening another connection cannot hide an
+authorized project definition. The source and project filters retain distinct
+values within the same catalogue scope. A newly registered source reveals its
+own section and leaves the project query intact. Only the active surface may
+consume that request. A manual panel change never selects a card, changes a
+run target, or replaces an editor. The model inspector owns input occurrences.
+An embedded catalogue without a panel chooser shows its sections inline with
+one search.
+
 ## Audited Explorer Presentation Ownership
 
 Planning DB design `GH-3765-AUDITED-EXPLORER-OWNER-SEPARATION` records the
@@ -1329,11 +1361,10 @@ All consume the existing CSS module and semantic tokens. The one Elements body
 is explicit; Connections and Models remain meaningful business sections even
 when their current collection has one item.
 
-The corner invariant is stable DOM identity: collapse, close, Git availability
-and inline tasks cannot replace the graph or catalogue, lose search/disclosure,
-or restore hidden controls to focus order. Source remains a model facet;
-selection stays independent of metadata disclosure, clicks inspect and drag
-places through the existing owners. The UI layout store ignores retired
+The graph and catalogue retain their DOM identity when the panel changes.
+Search and disclosure state survive, and hidden controls stay out of the
+focus order. Existing owners handle inspection and placement independently
+of metadata disclosure. The UI layout store ignores retired
 `leftNavCollapsed` state through its allowlisted hydration rather than retaining
 a migration or alias. Rejected Inspector close keeps focus and reports current
 localized copy through the existing Canvas copy contract. Tests assert these

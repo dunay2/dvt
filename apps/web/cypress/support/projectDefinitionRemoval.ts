@@ -4,6 +4,7 @@ import { parseWorkspaceGraphDraftSaveRequest } from '@dvt/contracts';
 import { getE2eApiCalls, installE2eApiFetchStub, waitForE2eApiCall } from './e2eApiStub';
 import { visitWorkbenchCanvas } from './relationalWorkbench/navigation';
 import { stubWorkbenchScenario } from './relationalWorkbench/scenario';
+import { openExplorerPanel } from './workbenchExplorer';
 
 const source = 'source-customers';
 const model = 'transform-customers';
@@ -41,9 +42,12 @@ export function registerProjectDefinitionRemoval(): void {
     cy.viewport(1280, 800);
     const draft = stubWorkbenchScenario('projection');
     visitWorkbenchCanvas('es');
+    openExplorerPanel('connections');
     cy.get(remove(source))
-      .should('be.disabled')
+      .should('be.visible')
+      .and('be.disabled')
       .and('have.attr', 'title', 'En uso por «Customer summary».');
+    openExplorerPanel('resources');
     cy.get(remove(model)).should('be.visible').click();
     cy.get(dialog)
       .should('contain', 'Customer summary')
@@ -58,11 +62,13 @@ export function registerProjectDefinitionRemoval(): void {
     cy.get(dialog).should('not.exist');
     cy.get(remove(model)).should('not.exist');
     cy.get('.react-flow__node[data-id="' + model + '"]').should('not.exist');
-    cy.get(remove(source)).should('be.enabled');
+    openExplorerPanel('connections');
+    cy.get(remove(source)).should('be.visible').and('be.enabled');
     assertProject(draft.activeCanvasId!, [source], 1);
     reloadRetainedDraft();
     cy.get(remove(model)).should('not.exist');
-    cy.get(remove(source)).should('be.enabled').click();
+    openExplorerPanel('connections');
+    cy.get(remove(source)).should('be.visible').and('be.enabled').click();
     cy.get(dialog).should('contain', 'customers').and('contain', 'base de datos');
     cy.get('[data-slot="confirm-deletion"]').click();
     cy.get(dialog).should('not.exist');

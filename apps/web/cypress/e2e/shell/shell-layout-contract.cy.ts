@@ -511,8 +511,8 @@ function assertPendingModelRouteRejection(modelViewport: string): void {
 }
 
 const connection = '[data-slot="canvas-explorer-connections"]';
-const connectionsPanel = 'button[aria-label="Explore connections"]';
-const resourcesPanel = 'button[aria-label="Explore models and sources"]';
+const connectionsPanel = 'button[aria-label="Explore connections and sources"]';
+const resourcesPanel = 'button[aria-label="Explore flows and models"]';
 const catalogueSearch = '[data-slot="canvas-explorer-catalogue-search"]';
 
 function openConnectionPanel(panel: string): void {

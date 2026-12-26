@@ -23,6 +23,7 @@ import {
   objectPath,
   prepareWorksheet,
 } from '../../support/sqlWorksheetScenario';
+import { openExplorerPanel } from '../../support/workbenchExplorer';
 import {
   E2E_PROJECT_WORKSPACE,
   visitWithE2eWorkspaceSession,
@@ -461,7 +462,7 @@ function browseWorksheetExplorer(): void {
   };
   const connections = `${panel} [data-slot="canvas-explorer-connections"]`;
   cy.get(connections).should('not.exist');
-  cy.contains(`${panel} summary`, 'Database objects').should('be.visible');
+  cy.contains(`${panel} summary`, 'Database objects').should('not.be.visible');
   const runsControl = `${panel} button[aria-label="Runs"]`;
   cy.get(runsControl).focus();
   cy.press(Cypress.Keyboard.Keys.SPACE);
@@ -478,17 +479,17 @@ function browseWorksheetExplorer(): void {
   choose('Files and Git');
   cy.contains(`${panel} summary`, 'operations/recovered.sql').click();
   cy.get(panel).should('contain.text', 'No revisions yet.');
-  choose('Explore connections');
-  cy.contains(`${panel} summary`, 'Database objects').should('not.be.visible');
+  choose('Explore connections and sources');
+  cy.contains(`${panel} summary`, 'Database objects').should('be.visible');
   choose('Details: SQL proof warehouse');
   cy.get(panel).should('contain.text', 'dvt');
   choose('Configure connections');
   cy.get('[role="dialog"]:visible').should('contain.text', connection.name);
   cy.press(Cypress.Keyboard.Keys.ESC);
   cy.get('[role="dialog"]:visible').should('not.exist');
-  choose('Explore models and sources');
+  choose('Explore flows and models');
   cy.get(connections).should('not.exist');
-  cy.contains(`${panel} summary`, 'Database objects').should('be.visible');
+  cy.contains(`${panel} summary`, 'Database objects').should('not.be.visible');
 }
 
 describe('independent SQL worksheet', () => {
@@ -904,6 +905,7 @@ describe('independent SQL worksheet', () => {
     cy.get('[data-slot="sql-worksheet-connection"]').should('have.attr', 'data-missing', 'false');
     typeSql('/* History note */ SELECT * FROM ');
     const object = `[data-object-id="${buildRelationalSourceObjectId(locator)}"]`;
+    openExplorerPanel('connections');
     const raw = 'button[aria-expanded]';
     cy.contains(raw, /^raw\s*\d+$/)
       .click()

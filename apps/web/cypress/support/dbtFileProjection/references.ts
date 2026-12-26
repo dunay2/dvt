@@ -1,5 +1,6 @@
 /** Exercise placement, independent card settings, restoration and deletion. */
 import { openWorkbenchProperties } from '../relationalWorkbench/navigation';
+import { openExplorerPanel } from '../workbenchExplorer';
 
 import { CANVAS_ID, PROJECT_ROOT } from './project';
 
@@ -50,8 +51,10 @@ export function placeProjectReferences(): void {
     .should('have.length.greaterThan', 0)
     .its('length')
     .as('definitionCardCount');
+  openExplorerPanel('connections');
   placeCatalogueResource('source.analytics.raw.orders', 0);
   placeCatalogueResource('source.analytics.raw.orders', 1);
+  openExplorerPanel('resources');
   placeCatalogueResource('model.analytics.orders', 2);
   placeCatalogueResource('model.analytics.orders', 3);
   cy.window().should((window) => {

@@ -1,4 +1,8 @@
 import { act } from 'react';
+import {
+  buildCanvasHarnessRemoteDraftRecord,
+  projectCanvasHarnessRemoteDraftRecord,
+} from './canvas/useCanvasController.test.draftRecord';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   useCanvasWorkspaceMenuContributionStore,
@@ -34,13 +38,32 @@ describe('Canvas route draft recovery', () => {
 
   it('withdraws document navigation while the previous selection is saving', async () => {
     const select = vi.fn();
+    const persistedDraft = projectCanvasHarnessRemoteDraftRecord(
+      buildCanvasHarnessRemoteDraftRecord({ nodeIds: [], nodePositions: {}, edges: [] })
+    );
     const renderStatus = (draftSaveStatus: 'saved' | 'saving'): Promise<void> =>
       renderCanvasRouteWithController(harness, {
         draftSaveStatus,
+        canAddCanvasDocument: true,
+        persistedDraft,
         handleSelectCanvasDocument: select,
       });
     const command = (): CanvasWorkspaceMenuContribution['onSelectCanvas'] =>
       useCanvasWorkspaceMenuContributionStore.getState().contribution?.onSelectCanvas;
+    await renderCanvasRouteWithController(harness, {
+      draftSaveStatus: 'saved',
+      canAddCanvasDocument: true,
+      persistedDraft: null,
+      handleSelectCanvasDocument: select,
+    });
+    expect(command()).toBeUndefined();
+    await renderCanvasRouteWithController(harness, {
+      draftSaveStatus: 'saved',
+      canAddCanvasDocument: false,
+      persistedDraft,
+      handleSelectCanvasDocument: select,
+    });
+    expect(command()).toBeUndefined();
     await renderStatus('saving');
     expect(command()).toBeUndefined();
     await renderStatus('saved');

@@ -6,7 +6,7 @@ import type { useCanvasControllerRuntime } from './useCanvasControllerRuntime';
 import type { useCanvasGraphHandlers } from './useCanvasGraphHandlers';
 import type { useCanvasMutationHandlers } from './useCanvasMutationHandlers';
 import type { useCanvasOverlayModel } from './useCanvasOverlayModel';
-import { useCanvasMaximumZoom } from './useCanvasZoomColumnDisclosure';
+import { useCanvasViewportProjection } from './CanvasViewportProjection';
 
 type PresentationArgs = Readonly<{
   environment: ReturnType<typeof useCanvasControllerEnvironment>;
@@ -23,7 +23,7 @@ export function useCanvasControllerPresentation({
   mutationHandlers,
   overlayModel,
 }: PresentationArgs) {
-  const atMaximumZoom = useCanvasMaximumZoom();
+  const { atMaximumZoom } = useCanvasViewportProjection();
   const { store, capabilities } = environment;
   const { workspaceScope, canMutateActiveCanvas, canSelectExecution, authoringRuntime } = runtime;
   const { graphModel, uiScope, visibleScope, executionScope, runDraftSessionCommand } =
