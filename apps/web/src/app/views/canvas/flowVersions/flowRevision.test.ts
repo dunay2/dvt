@@ -55,6 +55,34 @@ const save = { kind: 'save', flowId: 'a', layout } as const;
 const restore = { kind: 'restore', flowId: 'a', flow: revision } as const;
 
 describe('reviseFlow', () => {
+  it('changes only the active publication policy and refuses a cycle', () => {
+    const active: Flow = { ...revision, edges: [] };
+    const original = workspaceToDraft(active, [active, sibling]);
+    const change = {
+      kind: 'requirement',
+      flowId: 'a',
+      publicationId: 'two',
+      predecessorId: 'one',
+      required: true,
+    } as const;
+    const updated = reviseFlow(original, active.nodePositions, change)!;
+    expect(updated.canvas.publicationRequirements).toEqual([
+      { publicationId: 'two', requires: ['one'] },
+    ]);
+    expect(updated.canvases?.[0]?.canvas).toEqual(updated.canvas);
+    expect(updated.canvases?.[1]).toEqual(sibling);
+    expect(
+      reviseFlow(updated, active.nodePositions, {
+        ...change,
+        publicationId: 'one',
+        predecessorId: 'two',
+      })
+    ).toBeNull();
+    expect(reviseFlow(original, active.nodePositions, { ...change, flowId: 'b' })).toBeNull();
+    expect(reviseFlow(updated, active.nodePositions, { ...change, required: false })).toEqual(
+      original
+    );
+  });
   it('captures the current positions and presentation without consulting another graph', () => {
     const edited = { ...prior, canvas: { ...prior.canvas, layout }, nodePositions: positions };
     expect(reviseFlow(draft, positions, save)).toEqual(workspaceToDraft(edited, [edited, sibling]));

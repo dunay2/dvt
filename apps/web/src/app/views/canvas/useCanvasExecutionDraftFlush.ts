@@ -50,6 +50,9 @@ function projectFlushGraph(draftState: CanvasAuthoringDraftReadModel) {
     canonicalNodes: semanticGraph.canonicalNodes,
     canonicalEdges: semanticGraph.canonicalEdges,
     workspaceNodeIds: record.draft.nodeIds,
+    ...(record.draft.canvas.publicationRequirements
+      ? { publicationRequirements: record.draft.canvas.publicationRequirements }
+      : {}),
   };
 }
 

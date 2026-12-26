@@ -1,5 +1,5 @@
 /** Owned concern: present typed Canvas readiness and Run failures without changing admission. */
-import { DVT_POSTGRES_MAX_PUBLICATIONS } from '@dvt/contracts';
+import { DVT_POSTGRES_MAX_PUBLICATIONS, DVT_REJECTIONS } from '@dvt/contracts';
 import { resolveDvtOperationalRejectionCopy } from '../../services/api/dvtOperationalRejectionCopy';
 import {
   getApplicationLanguage,
@@ -64,6 +64,22 @@ export function resolvePlanRunBlockerMessage(
   }[blocker];
 }
 
+function protectedPreviewMessage(
+  failure: Extract<CanvasExecutableGraphFailure, { cause: 'protected_path_required' }>,
+  copy: CanvasViewCopy
+): string {
+  if (failure.review?.missing?.length) {
+    const rejection = DVT_REJECTIONS.runDependentTarget;
+    return (
+      resolveDvtOperationalRejectionCopy(rejection.cause, getApplicationLanguage()) ??
+      rejection.reason
+    );
+  }
+  return (failure.outputCandidates?.length ?? 0) > 1
+    ? outputSelectionHint(copy)
+    : copy.previewProvenanceTransformPathRequiredMessage;
+}
+
 export function resolveCanvasExecutionGraphFailureMessage(
   failure: CanvasExecutableGraphFailure,
   copy: CanvasViewCopy
@@ -78,9 +94,7 @@ export function resolveCanvasExecutionGraphFailureMessage(
     case 'graph_authority_unavailable':
       return copy.planGraphAuthorityRefusedMessage;
     case 'protected_path_required':
-      return (failure.outputCandidates?.length ?? 0) > 1
-        ? outputSelectionHint(copy)
-        : copy.previewProvenanceTransformPathRequiredMessage;
+      return protectedPreviewMessage(failure, copy);
     case 'dbt_projection_failed':
       return failure.diagnostic;
   }

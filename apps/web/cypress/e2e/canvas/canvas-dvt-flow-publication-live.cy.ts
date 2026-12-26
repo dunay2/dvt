@@ -10,11 +10,15 @@ import type { Interception } from 'cypress/types/net-stubbing';
 import { APPLICATION_LANGUAGE_STORAGE_KEY } from '../../../src/app/stores/applicationLanguageStore';
 import { buildCanvasAuthoringDraft } from '../../support/canvasDrafts/buildCanvasAuthoringDraft';
 import { buildScenarioDraft } from '../../support/canvasDrafts/scenario';
-import { clickPreviewExecutionPlan } from '../../support/canvasExecutionSelection';
+import {
+  clickPreviewExecutionPlan,
+  getVisibleCanvasNode,
+} from '../../support/canvasExecutionSelection';
 import { resetE2eApiStubs } from '../../support/e2eApiStub';
 import { seedLiveSelectedClosureDraft } from '../../support/liveCanvasDraftAuthoring';
 import {
   hasLiveProtectedRuntimeEnv,
+  readLiveGraphDraft,
   readLiveRunEvents,
   readLiveRunSnapshot,
   resolveLiveWorkspaceSession,
@@ -261,14 +265,70 @@ function visitFlow(): Cypress.Chainable<string> {
       },
     });
     cy.intercept('POST', '**/plans/preview').as('flowPlan');
-    selectOutputs();
     return cy.wrap(revision);
   });
 }
 
+function requirementCheckbox(): Cypress.Chainable<JQuery<HTMLElement>> {
+  getVisibleCanvasNode('countries').click('topLeft');
+  cy.get('[data-slot="canvas-node-workbench-tab-general"]').click();
+  return cy
+    .contains('label', 'Ordered products', { timeout: 20000 })
+    .find('input[type="checkbox"]');
+}
+
+function checkSavedRequirement(required: boolean): void {
+  readLiveGraphDraft().then(({ body }) => {
+    const { record } = body as { record: { draft: WorkspaceGraphAuthoringDraft } };
+    const rules = record.draft.canvas.publicationRequirements;
+    expect(rules).to.deep.equal(
+      required ? [{ publicationId: 'countries', requires: ['products'] }] : undefined
+    );
+  });
+}
+
+function previewWithRequirement(): void {
+  cy.get('[data-slot="canvas-node-workbench-close"]').click();
+  getVisibleCanvasNode('countries').find('[data-slot="canvas-output-plan"]').click();
+  cy.get('[data-slot="canvas-plan-scope"]')
+    .contains('button', 'Add Ordered products to the run')
+    .click();
+  clickPreviewExecutionPlan();
+  cy.wait('@flowPlan', { timeout: 30000 }).then(({ request, response }) => {
+    expect(request.body.selection).to.deep.equal({
+      mode: 'upstream',
+      nodeIds: ['countries', 'products'],
+    });
+    expect(response?.statusCode).to.equal(200);
+    const [first, second] = response!.body.plan.steps;
+    expect(first.stepId).to.equal('products');
+    expect(second.stepId).to.equal('countries');
+    expect(second.dependsOn).to.deep.equal(['products']);
+    const workload = DvtOperationalRunWorkloadV1Schema.parse(second.stepTypeConfig);
+    expect(workload.requiredPublications).to.deep.equal(['products']);
+    expect(workload.targetProjection.sourceSchemas.map((source) => source.table)).to.deep.equal([
+      'client',
+    ]);
+  });
+  cy.get(previewModal).contains('button', 'Close').click();
+}
+
 describe('Protected Flow publications', () => {
+  it('persists an independent requirement, reloads it and reviews both outputs before removing it', () => {
+    visitFlow();
+    requirementCheckbox().should('be.enabled').check();
+    cy.contains('label', 'Ordered products').find('input').should('be.checked');
+    checkSavedRequirement(true);
+    cy.reload();
+    requirementCheckbox().should('be.checked');
+    previewWithRequirement();
+    requirementCheckbox().should('be.enabled').uncheck();
+    cy.contains('label', 'Ordered products').find('input').should('not.be.checked');
+    checkSavedRequirement(false);
+  });
   it('starts one sequential Run and reopens three physical outputs', () => {
     visitFlow().then((revision) => {
+      selectOutputs();
       preview(revision, 1).then(startReviewedPlan);
       cy.get('@flowPlan.all').should('have.length', 1);
     });
@@ -276,6 +336,7 @@ describe('Protected Flow publications', () => {
 
   it('requires a new plan for the same roots after changing only the publication limit', () => {
     visitFlow().then((revision) => {
+      selectOutputs();
       preview(revision, 1).then((sequential) => {
         reviewParallelLimit();
         preview(revision, 2).then((parallel) => {

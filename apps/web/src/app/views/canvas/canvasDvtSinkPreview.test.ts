@@ -44,6 +44,37 @@ function fixture(): Parameters<typeof buildProtectedDvtPreviewProjection>[0] {
 }
 
 describe('Protected explicit Sink Preview intent', () => {
+  it('keeps the selected destination visible and invalidates the plan when only a requirement changes', () => {
+    const input = fixture();
+    const transform = input.canonicalNodes.at(-2)!;
+    const alternate = { ...transform, id: 'quality', name: 'Calidad' };
+    const setup = {
+      ...input,
+      canonicalNodes: [...input.canonicalNodes, alternate],
+      canonicalEdges: [
+        ...input.canonicalEdges,
+        ...input.canonicalEdges
+          .slice(0, -1)
+          .map((edge) => ({ ...edge, id: 'q-' + edge.id, targetId: alternate.id })),
+      ],
+    };
+    const publicationRequirements = [{ publicationId: 'dvt-sink', requires: ['quality'] }];
+    const missing = buildProtectedDvtPreviewProjection({ ...setup, publicationRequirements });
+    expect(missing).toMatchObject({
+      ok: false,
+      review: { selected: [{ id: 'dvt-sink' }], missing: ['quality'] },
+    });
+    const both = {
+      ...setup,
+      selectionIntent: { mode: 'explicit' as const, nodeIds: ['dvt-sink', 'quality'] },
+    };
+    const prior = buildProtectedDvtPreviewProjection(both);
+    const guarded = buildProtectedDvtPreviewProjection({ ...both, publicationRequirements });
+    expect(guarded).toMatchObject({ ok: true, review: { requirements: publicationRequirements } });
+    if (!prior.ok || !guarded.ok) throw new Error('Expected both outputs');
+    expect(guarded.draftSignature).not.toEqual(prior.draftSignature);
+    expect(guarded.selection).toEqual(prior.selection);
+  });
   it('lists admitted final outputs when an explicit choice addresses an input', () => {
     const input = fixture();
     const source = input.canonicalNodes[0]!;

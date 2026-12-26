@@ -3,6 +3,7 @@
  */
 import type { CanvasShellPanelsBuilderArgs } from './canvasShellBuilder.types';
 import type { CanvasShellPanels } from './canvasShell.types';
+import { requirementContribution } from './CanvasFlowRequirements';
 
 function normalizeCanvasKind(kind: string): string {
   return kind.trim().toLowerCase();
@@ -67,7 +68,16 @@ export function buildCanvasShellPanels({
       canEditNode: userPermissions.canEditEdges,
       onApplyNodeDraft: panelState.applyNodeDraft,
     },
-    inspectorWorkbenchContributions: [],
+    inspectorWorkbenchContributions: requirementContribution(
+      {
+        activeCanvas,
+        inspectorNode: panelState.inspectorNode,
+        canEditNode: panelState.canEditInspectorNode,
+      },
+      panelState.planRunReadiness,
+      panelState.flowRevision,
+      panelState.persistedDraft?.revision
+    ),
     activeRunId: panelState.activeRunId,
     registeredPlugins: panelState.registeredPlugins,
     runtimeCapabilities: panelState.runtimeCapabilities,

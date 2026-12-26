@@ -145,6 +145,40 @@ function persistedPlan(): PlanViewModel {
 }
 
 describe('executeCanvasPlanAction protected DVT branch', () => {
+  it('blocks Preview before contacting the service when the confirmed revision requires a missing publication', async () => {
+    const previewPlan = vi.fn<IPlansPort['previewPlan']>();
+    const input = previewInput(previewPlan, [transform.id, 'quality']);
+    const publicationRequirements = [{ publicationId: transform.id, requires: ['quality'] }];
+    const selectionIntent = { mode: 'explicit' as const, nodeIds: [transform.id] };
+    const graph = evaluateCanvasExecutionGraph({
+      ...selection([transform.id, 'quality']),
+      registeredStrategy: strategy,
+      selectionIntent,
+      publicationRequirements,
+    });
+    expect(graph.canPlanGraph).toBe(false);
+    expect(graph.outputReview?.missing).toEqual(['quality']);
+    const result = await executeCanvasPlanAction({
+      ...input,
+      selectionIntent,
+      flushDraftForExecution: async () => ({
+        ok: true,
+        canonicalNodes: input.canonicalNodes,
+        canonicalEdges: input.canonicalEdges,
+        workspaceNodeIds: input.workspaceNodeIds,
+        publicationRequirements,
+      }),
+    });
+    expect(result.ok).toBe(false);
+    expect(previewPlan).not.toHaveBeenCalled();
+    const direct = await executeCanvasPlanAction({
+      ...input,
+      selectionIntent,
+      publicationRequirements,
+    });
+    expect(direct.ok).toBe(false);
+    expect(previewPlan).not.toHaveBeenCalled();
+  });
   it.each([true, false])(
     'flushes only authorized requests and stops before Preview when saving fails: %s',
     async (canPlan) => {

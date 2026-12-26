@@ -3,6 +3,8 @@ import { resolvePostgresWorkspaceNodeInstances } from '@dvt/postgres-projection'
 import {
   DVT_POSTGRES_MAX_PUBLICATIONS,
   DvtTransformResultTargetV1Schema,
+  DvtPostgresRelationTargetV1Schema,
+  dvtPostgresTargetKey,
   isWorkspaceGraphAuthoringEdgeEffectivelyExecutable,
   parseExecutionSelection,
   type ExecutionSelection,
@@ -19,9 +21,12 @@ import {
 } from './canvasDvtPreviewTerminal';
 import { readDvtNodeConfig, readDvtString } from './canvasDvtSourceAuthoring';
 import { hasValidProjectionSources } from './canvasDvtPreviewSourceAdmission';
+import { predecessors, type FlowRequirements, type FlowOutput } from './canvasRequirementPolicy';
 
 export type CanvasOutputReview = Readonly<{
-  outputs: readonly Readonly<Pick<CanonicalNode, 'id' | 'name'>>[];
+  outputs: readonly FlowOutput[];
+  requirements?: FlowRequirements;
+  missing?: readonly string[];
   canvasId: string;
   selected: readonly ReturnType<typeof describeTerminalProjection>[];
   maxParallel: number;
@@ -45,7 +50,8 @@ export type ProtectedDvtPreviewProjection =
   | {
       readonly ok: false;
       readonly cause: 'protected_path_required';
-      readonly outputCandidates?: readonly Readonly<Pick<CanonicalNode, 'id' | 'name'>>[];
+      readonly outputCandidates?: readonly FlowOutput[];
+      readonly review?: CanvasOutputReview;
     };
 
 function orderedById<T extends { readonly id: string }>(values: readonly T[]): T[] {
@@ -67,6 +73,7 @@ export function buildProtectedDvtPreviewProjection(args: {
   readonly canonicalEdges: readonly CanonicalEdge[];
   readonly selectionIntent: CanvasExecutionSelectionIntent;
   readonly workspaceNodeIds: readonly string[];
+  readonly publicationRequirements?: FlowRequirements;
 }): ProtectedDvtPreviewProjection {
   if (args.canvasId === null) {
     return { ok: false, cause: 'graph_authority_unavailable' };
@@ -84,20 +91,38 @@ export function buildProtectedDvtPreviewProjection(args: {
     return { ok: false, cause: 'protected_path_required' };
   }
   const admitted = terminalClosures(projection);
-  const outputs = admitted.map(({ root: { id, name } }) => ({ id, name }));
+  const outputs = describeOutputs(admitted);
   const chosen = selectTerminals(admitted, args.selectionIntent);
-  if (chosen) {
-    return buildProtectedPreviewSelection(
-      args.canvasId,
-      chosen,
-      outputs,
-      args.selectionIntent.maxParallel ?? 1
-    );
-  }
+  if (!chosen)
+    return {
+      ok: false,
+      cause: 'protected_path_required',
+      ...(outputs.length ? { outputCandidates: outputs } : {}),
+    };
+  const review = describeReview(args, chosen, outputs);
+  if (review.missing?.length)
+    return { ok: false, cause: 'protected_path_required', outputCandidates: outputs, review };
+  return buildProtectedPreviewSelection(review, chosen);
+}
+
+function describeReview(
+  args: Parameters<typeof buildProtectedDvtPreviewProjection>[0],
+  chosen: readonly TerminalProjectionClosure[],
+  outputs: readonly FlowOutput[]
+): CanvasOutputReview {
+  const selected = chosen.map(describeTerminalProjection);
+  const ids = selected.map((output) => output.id);
+  const requirements = args.publicationRequirements?.filter((rule) =>
+    ids.includes(rule.publicationId)
+  );
+  const missing = predecessors(args.publicationRequirements, ids);
   return {
-    ok: false,
-    cause: 'protected_path_required',
-    ...(outputs.length ? { outputCandidates: outputs } : {}),
+    canvasId: args.canvasId!,
+    outputs,
+    selected,
+    maxParallel: args.selectionIntent.maxParallel ?? 1,
+    ...(requirements?.length ? { requirements } : {}),
+    ...(missing.length ? { missing } : {}),
   };
 }
 
@@ -194,12 +219,10 @@ function admitTerminalClosures(
 }
 
 function buildProtectedPreviewSelection(
-  canvasId: string,
-  closures: readonly TerminalProjectionClosure[],
-  outputs: CanvasOutputReview['outputs'],
-  maxParallel: number
+  review: CanvasOutputReview,
+  closures: readonly TerminalProjectionClosure[]
 ): Extract<ProtectedDvtPreviewProjection, { ok: true }> {
-  const selected = closures.map(describeTerminalProjection);
+  const { canvasId, selected, maxParallel, requirements } = review;
   const requestedRootNodeIds = selected.map((root) => root.id);
   const selection = parseExecutionSelection({ mode: 'upstream', nodeIds: requestedRootNodeIds });
   const graph = selectedGraph(closures);
@@ -207,15 +230,70 @@ function buildProtectedPreviewSelection(
   return {
     ok: true,
     selection,
-    review: { canvasId, outputs, selected, maxParallel },
+    review,
     selectionMode: 'explicit',
     requestedRootNodeIds,
     scopedNodeIds,
     derivedDependencyNodeIds: scopedNodeIds.filter((id) => !requestedRootNodeIds.includes(id)),
     draftSignature: JSON.stringify(
-      toCanvasAuthoringSerializableValue({ canvasId, selection, maxParallel, ...graph })
+      toCanvasAuthoringSerializableValue({
+        canvasId,
+        selection,
+        maxParallel,
+        requirements,
+        ...graph,
+      })
     ),
   };
+}
+
+function publicationTarget({ root, transform }: TerminalProjectionClosure) {
+  const config = readDvtNodeConfig(root);
+  const target =
+    root === transform
+      ? DvtTransformResultTargetV1Schema.safeParse(config.resultTarget)
+      : DvtPostgresRelationTargetV1Schema.safeParse({
+          schema: config.schema,
+          relation: config.table,
+          connectionRef: config.connectionRef,
+        });
+  return target.success ? { ...target.data, stepId: root.id } : undefined;
+}
+
+function sourceIdentity(source: CanonicalNode) {
+  const config = readDvtNodeConfig(source);
+  const schema = readDvtString(source.metadata?.schema ?? config.schema);
+  const relation = readDvtString(source.metadata?.tableName ?? config.table);
+  return schema && relation ? [dvtPostgresTargetKey({ schema, relation })] : [];
+}
+
+function describeOutputs(closures: readonly TerminalProjectionClosure[]): FlowOutput[] {
+  const targets = closures.flatMap((closure) => {
+    const target = publicationTarget(closure);
+    return target ? [target] : [];
+  });
+  return closures.map((closure) => {
+    const { id, name } = closure.root;
+    const target = targets.find((item) => item.stepId === id);
+    if (!target) return { id, name };
+    const { connectionId } = target.connectionRef;
+    const inputs = new Set(closure.sources.flatMap(sourceIdentity));
+    const parents = targets.filter(
+      (item) =>
+        item.stepId !== id &&
+        item.connectionRef.connectionId === connectionId &&
+        inputs.has(dvtPostgresTargetKey(item))
+    );
+    return {
+      id,
+      name,
+      publication: {
+        modelId: closure.transform.id,
+        connectionId,
+        inputs: parents.map((item) => item.stepId),
+      },
+    };
+  });
 }
 
 /** Only describe a configured target. Physical tables come from the persisted Preview. */
