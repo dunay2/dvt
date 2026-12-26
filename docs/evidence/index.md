@@ -92,6 +92,7 @@ Evidence documents that justify or validate relevant changes.
 - [Remove a confirmed project Flow view](ED-20261222-flow-view-removal.md)
 - [Reproducing a native model in dbt](ED-20261221-canvas-native-dbt-publication.md)
 - [Retained dbt project revision in Run history](ED-20261221-dbt-run-file-revision.md)
+- [Reviewed publication limits for a protected Flow](ED-20261226-flow-publication-limit.md)
 - [RIGHT and FULL OUTER JOIN end to end](ED-20260919-right-full-join-end-to-end.md)
 - [Run a native dbt command on a selected resource](ED-20261220-dbt-native-commands.md)
 - [Save and review a complete project Flow](ED-20261222-native-flow-versions.md)
