@@ -34,6 +34,7 @@ Open technical and delivery risks that still need mitigation or explicit accepta
 - [LOCAL storage pathname and native-creation verification limits](local-storage-native-proof-20261017.md)
 - [Logical dbt names and physical targets](dbt-logical-bindings-20261214.md)
 - [Misbinding a PostgreSQL step to a sibling publication](run-publication-set-20261223.md)
+- [Missing confirmed publications on native cancellation](native-cancellation-receipts-20261226.md)
 - [Missing or cyclic dependencies between publications](protected-publication-topology-20261226.md)
 - [Model SQL source and Apply admission](model-sql-authoring-20261117.md)
 - [Native dbt diagnostic exposure](dbt-step-diagnostics-20261220.md)

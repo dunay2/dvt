@@ -195,6 +195,22 @@ Results remain in plan order regardless of completion order.
   all confirmed outcomes precede the single failure terminal. No later layer runs.
 - Cooperative cancellation stops new admission and drains admitted work. Native
   cancellation preserves activity cleanup acknowledgement before the terminal.
+  [Confirmed outcomes on cancellation](https://github.com/dunay2/dvt/issues/4357#issuecomment-8096681545)
+  are preserved after the drain. The layer executor passes only completed
+  results in plan order to the existing result application. A non-cancellable
+  scope protects those appends. The original cancellation then reaches the
+  root finalizer. A cancelled activity contributes no synthetic receipt, and
+  no dependent layer may start. A failure to publish an admission is still
+  propagated without a replacement result.
+
+```mermaid
+flowchart LR
+  Cancel[Native cancellation] --> Drain[Await admitted activities]
+  Drain --> Confirm[Publish confirmed results in plan order]
+  Confirm --> Root[Propagate original cancellation]
+  Root --> Terminal[RunCancelled]
+```
+
 - Fatal admission/publication failure stops new admission, drains active work,
   and propagates without inventing a successful append or replacement terminal.
 - Pause remains a layer boundary. Gateways, skip propagation and rollover keep

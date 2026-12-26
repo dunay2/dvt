@@ -30,12 +30,21 @@ type Worker = { child: ChildProcess; identity: string; port: number; slots: numb
 type Pool = {
   identities: readonly { pid: number | undefined; identity: string; slots: number }[];
   stop: () => Promise<void[]>;
+  waitForExit: () => Promise<number>;
 };
 
-async function startWorker(fixture: Deployment, slots: number, index: number): Promise<Worker> {
+type Mode = 'normal' | 'interrupt' | 'recovery';
+async function startWorker(
+  fixture: Deployment,
+  slots: number,
+  index: number,
+  mode: Mode
+): Promise<Worker> {
   const port = await availablePort();
-  const identity = fixture.taskQueue + '-worker-' + index;
-  const child = spawn(process.execPath, ['--import', 'tsx', 'src/server.ts'], {
+  const identity = fixture.taskQueue + '-' + mode + '-' + index;
+  const args = ['--import', 'tsx'];
+  if (mode === 'interrupt') args.push('--import', './test/support/dvtPublicationInterruption.ts');
+  const child = spawn(process.execPath, [...args, 'src/server.ts'], {
     cwd: fileURLToPath(new URL('../..', import.meta.url)),
     stdio: 'ignore',
     env: {
@@ -76,13 +85,14 @@ async function stopWorker(child: ChildProcess): Promise<void> {
 
 export async function startPublicationWorkers(
   fixture: Deployment,
-  capacities: readonly number[]
+  capacities: readonly number[],
+  mode: Mode = 'normal'
 ): Promise<Pool> {
   const workers: Worker[] = [];
   const stop = (): Promise<void[]> => Promise.all(workers.map(({ child }) => stopWorker(child)));
   try {
     for (const [index, slots] of capacities.entries()) {
-      const worker = await startWorker(fixture, slots, index);
+      const worker = await startWorker(fixture, slots, index, mode);
       workers.push(worker);
       const ready = await waitForAsync(async () => {
         if (worker.child.exitCode !== null) return 'exited';
@@ -96,7 +106,11 @@ export async function startPublicationWorkers(
       identity,
       slots,
     }));
-    return { identities, stop };
+    return {
+      identities,
+      stop,
+      waitForExit: () => waitForAsync(async () => workers[0]!.child.exitCode ?? false, 30000),
+    };
   } catch (error) {
     await stop();
     throw error;

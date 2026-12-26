@@ -17,22 +17,29 @@ import {
 } from '@dvt/contracts';
 import { jcsCanonicalize } from '@dvt/crypto';
 
+type Sources = DvtOperationalRunWorkloadV1['targetProjection']['sourceSchemas'];
+export type Publication = Readonly<{
+  stepId: string;
+  relation: string;
+  sql: string;
+  sourceSchemas: Sources;
+  dependsOn: string[];
+  expectedPredecessorToken: string;
+}>;
+export type SqlArtifact = { storageUri: string; sha256: string; sizeBytes: number };
+type Projected = Publication & { artifact: SqlArtifact };
+
 export interface DvtPostgresPlanFixtureInput {
   readonly tenantId: string;
   readonly projectId: string;
   readonly environmentId: string;
-  readonly relations: readonly string[];
+  readonly publications: readonly Projected[];
   readonly maxInFlight: number;
-  readonly sqlArtifact: { storageUri: string; sha256: string; sizeBytes: number };
 }
 
 export function createDvtPostgresExecutionPlan(input: DvtPostgresPlanFixtureInput): ExecutionPlan {
-  const steps = input.relations.map((relation, index) =>
-    postgresStep(input, relation, 'transform-orders-' + index)
-  );
-  const inputHashSha256 = digest(
-    `dvt-postgres:${input.sqlArtifact.sha256}:${input.relations.join(',')}:${input.maxInFlight}`
-  );
+  const steps = input.publications.map((publication) => postgresStep(input, publication));
+  const inputHashSha256 = digest(jcsCanonicalize({ steps, maxInFlight: input.maxInFlight }));
   const planId = digest(
     jcsCanonicalize({
       metadata: { planVersion: CURRENT_EXECUTION_PLAN_VERSION, inputHashSha256 },
@@ -60,8 +67,7 @@ export function createDvtPostgresExecutionPlan(input: DvtPostgresPlanFixtureInpu
 
 function postgresStep(
   input: DvtPostgresPlanFixtureInput,
-  relation: string,
-  stepId: string
+  { relation, stepId, dependsOn, sourceSchemas, artifact }: Projected
 ): ExecutionPlan['steps'][number] {
   const semanticPlanSha256 = digest('semantic:select-order');
   const schemaDigestSha256 = createDvtPostgresOutputSchemaDigestV1({
@@ -73,7 +79,7 @@ function postgresStep(
   return {
     stepId,
     kind: KNOWN_STEP_KINDS.DVT_POSTGRES_OPERATIONAL_WORKLOAD,
-    dependsOn: [],
+    dependsOn,
     stepTypeConfig: DvtOperationalRunWorkloadV1Schema.parse({
       schemaVersion: 'dvt-operational-workload.v1',
       executionIntent: 'run',
@@ -101,10 +107,10 @@ function postgresStep(
         toolIdentity: DVT_POSTGRES_PROJECT_REL_TOOL_IDENTITY,
         semanticPlanSha256,
         schemaDigestSha256,
-        sourceSchemas: [],
+        sourceSchemas,
         artifact: {
           artifactKind: 'compiled-sql',
-          ...input.sqlArtifact,
+          ...artifact,
           encoding: 'utf-8',
         },
       },

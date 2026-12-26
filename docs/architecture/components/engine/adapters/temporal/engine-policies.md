@@ -331,8 +331,22 @@ establish actual overlap.
 
 Every Run must reopen three distinct physical targets. A single worker must
 never exceed its configured activity slots. These cases cover admission and
-capacity for independent publications. The dependent closure remains a
-separate test of publication ordering.
+capacity for independent publications.
+
+#### Dependent publications and interrupted acknowledgements
+
+The [recovery proof](https://github.com/dunay2/dvt/issues/4357#issuecomment-8096480381)
+uses the same host and plan store. First publish the island tables and their
+total. Prepare a new Run expecting those exact predecessor tokens. A failed
+or cancelled second publication must leave the total unchanged. Inspect the
+terminal events and compare the retained rows and markers with the first Run.
+
+For a lost acknowledgement, stop the test process after the real publisher
+returns and before the activity can return its result. Start another worker
+on the same queue. Verify the Temporal attempt, token, row transaction IDs
+and receipt before allowing the total. If the marker no longer matches,
+the activity must fail and the total must remain blocked. This recovery uses
+Temporal activity retries under the same Run and never dispatches another Run.
 
 ### 7.2 Client manager
 
