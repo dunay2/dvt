@@ -322,23 +322,23 @@ function openStage(id: string): void {
   cy.get('[data-slot="canvas-node-workbench-tab-general"]').click();
 }
 
-function assignStage(id: string, value: string): void {
+function assignStage(id: 'products' | 'countries', stage: 0 | 1 | 2): void {
   openStage(id);
-  stageSelector().select(value);
-  stageSelector().should('have.value', value);
+  stageSelector().select(String(stage));
+  stageSelector().should('have.value', String(stage));
 }
 
 describe('Protected Flow publications', () => {
   it('saves the stage order, reloads it and removes the barrier without creating a fixed rule', () => {
     visitFlow();
-    assignStage('products', '1');
+    assignStage('products', 1);
     cy.get('[data-slot="canvas-node-workbench-close"]').click();
-    assignStage('countries', '2');
+    assignStage('countries', 2);
     cy.reload();
     openStage('countries');
     stageSelector().should('have.value', '2');
     previewWithRequirement();
-    assignStage('countries', '0');
+    assignStage('countries', 0);
     checkSavedRequirement(false);
     readLiveGraphDraft().then(({ body }) => {
       const { record } = body as { record: { draft: WorkspaceGraphAuthoringDraft } };
