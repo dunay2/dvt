@@ -219,6 +219,8 @@ The [published input guard](https://github.com/dunay2/dvt/issues/4357#issuecomme
 uses the complete, verified set of bindings for this Run. The activity
 compares `dependsOn` with the set of sibling destinations in the compiled
 source schemas. It rejects missing, additional, duplicate or self dependencies.
+A step reading its own previous version uses the destination predecessor
+check. That read is not a dependency on a second publication.
 The publication capability receives the expected token for each of those
 physical inputs. Ordinary sources retain their schema lock.
 

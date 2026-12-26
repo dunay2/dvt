@@ -116,6 +116,40 @@ describe('DvtPostgresStepActivity', () => {
     }
   });
 
+  it('uses the predecessor of an in-place publication without creating a self dependency', async () => {
+    const workload = buildDvtWorkload();
+    workload.targetProjection.sourceSchemas = [
+      {
+        schema: 'analytics',
+        table: 'orders_result',
+        columns: [{ name: 'id', postgresType: 'bigint' }],
+      },
+    ];
+    const context = buildRunExecutionContext([workload]);
+    const execute = vi.fn(async ({ step }: DvtPostgresPluginExecutionInput) => ({
+      stepId: step.stepId,
+      status: 'COMPLETED' as const,
+    }));
+    const activity = new DvtPostgresStepActivity({
+      runExecutionContextReader: { resolve: async () => context },
+      runner: { execute },
+    });
+    const step = buildStep(workload);
+    await activity.execute(step, buildStepContext());
+    expect(execute).toHaveBeenCalledWith(
+      expect.objectContaining({
+        pluginContext: expect.objectContaining({
+          sourcePublications: [],
+          expectedPredecessorToken: 'd'.repeat(64),
+        }),
+      })
+    );
+    await expect(
+      activity.execute({ ...step, dependsOn: [step.stepId] }, buildStepContext())
+    ).rejects.toThrow('DVT_PUBLICATION_DEPENDENCIES_INVALID');
+    expect(execute).toHaveBeenCalledOnce();
+  });
+
   it('passes the matching publication token for each managed input', async () => {
     const source = buildDvtWorkload();
     const sink = buildDvtSinkWorkload();

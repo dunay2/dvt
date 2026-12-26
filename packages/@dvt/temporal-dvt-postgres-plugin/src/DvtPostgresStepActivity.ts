@@ -123,7 +123,9 @@ function sourcePublications(
     )
   );
   const required = new Set(step.dependsOn);
-  const matches = bindings.filter((binding) => sources.has(dvtPostgresTargetKey(binding)));
+  const matches = bindings.filter(
+    (binding) => binding.stepId !== step.stepId && sources.has(dvtPostgresTargetKey(binding))
+  );
   const invalid = required.size !== step.dependsOn.length || required.has(step.stepId);
   if (
     invalid ||

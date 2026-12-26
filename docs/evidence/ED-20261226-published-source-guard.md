@@ -46,6 +46,8 @@ independent publications.
 - The plugin tests reject unmatched and duplicate dependencies. The source
   preview proof uses the disposable database lease. The worker service test
   exercises the independent path with a real Temporal workflow.
+- A model reading its previous target uses its predecessor token. An explicit
+  self edge remains invalid. [Review](https://github.com/dunay2/dvt/pull/4526#discussion_r5061067326).
 - The protected API still rejects dependent plans. The next acceptance step
   must bind the graph edges and all inputs to the same reviewed plan.
 
