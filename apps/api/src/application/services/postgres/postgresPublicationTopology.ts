@@ -10,6 +10,7 @@ import {
   type DvtOperationalRunWorkloadV1 as Workload,
   type WorkspaceGraphAuthoringDraft,
 } from '@dvt/contracts';
+import { resolvePostgresWorkspaceNodeInstances } from '@dvt/postgres-projection';
 
 import { compareGraphIds } from '../compareGraphIds.js';
 
@@ -44,7 +45,7 @@ type Node = Draft['nodes'][number];
 
 function declaredTarget(node: Node) {
   if (node.pluginId !== 'dvt') return undefined;
-  const config = node.instancePublication ?? node.metadata?.['config'];
+  const config = node.metadata?.['config'];
   if (typeof config !== 'object' || config === null) return undefined;
   const fields = config as Record<string, unknown>;
   if (node.role === 'transform') {
@@ -65,9 +66,13 @@ export function includesPublishedInputs(draft: Draft, workloads: readonly Worklo
     sources.map(({ schema, table }) => dvtPostgresTargetKey({ schema, relation: table }))
   );
   const connection = workloads[0]!.connectionRef.connectionId;
-  return draft.nodes.every((node) => {
-    const target = declaredTarget(node);
-    if (!target || target.connectionRef.connectionId !== connection) return true;
-    return !inputKeys.has(dvtPostgresTargetKey(target)) || selected.has(node.id);
-  });
+  const visible = new Set(draft.nodeIds);
+  const nodes = resolvePostgresWorkspaceNodeInstances(draft.nodes);
+  return nodes
+    .filter((node) => visible.has(node.id))
+    .every((node) => {
+      const target = declaredTarget(node);
+      if (!target || target.connectionRef.connectionId !== connection) return true;
+      return !inputKeys.has(dvtPostgresTargetKey(target)) || selected.has(node.id);
+    });
 }

@@ -61,6 +61,25 @@ async function example(): Promise<WorkspaceGraphAuthoringDraft> {
 }
 
 describe('PostgreSQL Flow projection', () => {
+  it('requires the visible instance rather than its hidden publication definition', async () => {
+    const draft = await dependentDraft();
+    const gc = draft.nodes.find((node) => node.id === 'gc')!;
+    const definition = draft.nodes.find((node) => node.id === gc.definitionId)!;
+    definition.metadata = { ...definition.metadata, config: gc.instancePublication };
+    draft.nodeIds = draft.nodeIds.filter((id) => id !== definition.id);
+    delete draft.nodePositions[definition.id];
+    const subject = new Selection(draft);
+    const result = await subject.execute(['gc', 'tf', 'total']);
+    if (!result.ok) throw new Error(JSON.stringify(result.rejection));
+    expect(
+      result.value.graphSource.nodes.find((node) => node.nodeId === 'total')?.dependsOn
+    ).toEqual(['gc', 'tf']);
+    expect(await subject.execute(['tf', 'total'])).toMatchObject({
+      ok: false,
+      rejection: { cause: 'dvt_run_dependent_target' },
+    });
+  });
+
   it('derives both island dependencies and rejects an incomplete publication selection', async () => {
     const subject = new Selection(await dependentDraft());
     const result = await subject.execute(['tf', 'total', 'gc']);

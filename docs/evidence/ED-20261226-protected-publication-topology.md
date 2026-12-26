@@ -44,6 +44,10 @@ the authorized draft before reading credentials.
   both predecessor IDs and the same plan reference for reversed selection.
 - An omitted island and a cycle both yield a selection rejection. Altered
   dependencies fail before connection access and dispatch.
+- A hidden model definition may own the same destination as a visible
+  instance. Only the resolved visible instance is required. The test removes
+  the definition from the active placement list and checks both inclusion
+  and omission. [Review](https://github.com/dunay2/dvt/pull/4527#discussion_r5061164628).
 - Contract tests cover duplicate reads, schema, case and own-target identity.
   Client tests cover the mapped predecessors and the plan dialog.
 - The worker verifies each managed input using the publication guard.
