@@ -132,6 +132,23 @@ one connected Source repeatedly while retaining one physical graph dependency.
 Project, JOIN and Set semantic cardinality checks exclude the single optional
 Sink node and its incoming edge; they do not count a Sink as a Read occurrence.
 
+### Protected closure checks
+
+The [projection matrix](https://github.com/dunay2/dvt/issues/2524#issuecomment-8096953266)
+tests one output, multi-input expressions, a chain of operators in a single
+semantic authority, fan-out, execution gates and explicit rejection. The
+authorized graph supplies effective edges before projection. Closing a
+required edge rejects the selection before a plan can be stored. Reopening
+the same edge on the same revision restores the exact node and edge sets,
+semantic hashes, source bindings, SQL references and plan identity.
+Reordering the selected roots does not change those facts.
+
+Several independently executable branches still need one common PostgreSQL
+connection and distinct physical targets. A missing input, unsupported
+authority, mixed connection or unrepresented node or edge rejects the
+selection as a whole. A chain of native operators inside a single Transform
+does not create intermediate workloads.
+
 ## Stable plan versus attempt
 
 ### Ownership boundary
