@@ -77,6 +77,7 @@ Evidence documents that justify or validate relevant changes.
 - [PostgreSQL Model SQL LAG](ED-20261210-model-sql-lag.md)
 - [PostgreSQL Model SQL ranking windows](ED-20261210-model-sql-ranking-windows.md)
 - [PostgreSQL plan comparison in the model inspector](ED-20261220-postgres-plan-comparison.md)
+- [PostgreSQL published source version guard](ED-20261226-published-source-guard.md)
 - [PostgreSQL type fidelity for current Canvas Models](ED-20261207-postgres-model-type-fidelity.md)
 - [PostgreSQL typed sums and HAVING in editable Canvas models](ED-20261212-postgres-grouped-having.md)
 - [Preserve import classification with TypeScript import phases](ED-20261127-typescript-import-phase.md)
