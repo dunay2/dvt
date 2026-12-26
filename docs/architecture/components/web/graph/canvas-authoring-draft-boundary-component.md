@@ -147,6 +147,19 @@ flowchart LR
   Confirmed --> Start[StartRun with admitted steps]
 ```
 
+The [dependent closure proof](https://github.com/dunay2/dvt/issues/4357#issuecomment-8095889631)
+uses two island tables created only for the selected test in a disposable
+PostgreSQL database. The protected worksheet service proposes the island
+models first. A first Run publishes their tables so the consolidated query
+can bind actual, typed relations. A second Run reviews all three outputs
+and their dependencies at a limit of two. The total must start
+after both island publications complete. After reloading the Run, each
+receipt opens the corresponding table under its exact token. Gran Canaria
+must return three rows worth 90, Tenerife three worth 120 and the combined
+result six worth 210. Reopen the first Run and compare both original tokens
+against its own plan. The proof records the revision, plan fingerprint,
+publication identities, row counts, SQL digests and ordered step events.
+
 Only complete selections within the contract limit reach PreviewPlan.
 Use a stable root order and count each shared dependency once. A change to
 any selected branch or the publication limit invalidates the plan. The
