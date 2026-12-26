@@ -11,6 +11,7 @@ import {
   parseRunExecutionContextRef,
   type DvtOperationalRunWorkloadV1,
   type StartRunCommand,
+  type WorkspaceGraphAuthoringDraft,
 } from '@dvt/contracts';
 import { vi } from 'vitest';
 
@@ -44,6 +45,7 @@ export function dependencies(input: {
   readonly delegate: Dependencies['delegate'];
   readonly contextWriter: Dependencies['contextWriter'];
   readonly getConnection: PostgresDependencies['catalog']['getConnection'];
+  readonly draft?: WorkspaceGraphAuthoringDraft | undefined;
   readonly observe?: NonNullable<PostgresDependencies['predecessorReader']>['observe'];
 }): Dependencies {
   const unexpected = vi.fn(async (): Promise<never> => {
@@ -59,9 +61,11 @@ export function dependencies(input: {
             scope,
             revision: 'revision-a',
             schemaVersion: WORKSPACE_GRAPH_DRAFT_ACTIVE_SCHEMA_VERSION,
-            draftPayload: buildWorkspaceGraphDraft({
-              canvas: { id: 'canvas-a', kind: 'transformation', title: 'Sales' },
-            }),
+            draftPayload:
+              input.draft ??
+              buildWorkspaceGraphDraft({
+                canvas: { id: 'canvas-a', kind: 'transformation', title: 'Sales' },
+              }),
             updatedAt: '2026-12-15T00:00:00Z',
           }),
         },

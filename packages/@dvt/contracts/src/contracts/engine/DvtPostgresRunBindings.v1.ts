@@ -48,6 +48,28 @@ export function dvtPostgresSourcePublications<
   );
 }
 
+/** Validate control identities separately so only physical reads reach the publisher. */
+export function dvtPostgresPublicationDependencies<
+  T extends Pick<Descriptor, 'stepId' | 'schema' | 'relation'>,
+>(
+  workload: DvtOperationalRunWorkloadV1,
+  publications: readonly T[]
+): { stepIds: string[]; sources: T[] } | undefined {
+  const { nodeId } = resolveDvtPostgresPublication(workload);
+  const required = workload.requiredPublications ?? [];
+  const siblings = new Set(publications.map((p) => p.stepId));
+  if (required.some((id) => id === nodeId || !siblings.has(id))) return undefined;
+  const sources = dvtPostgresSourcePublications(
+    nodeId,
+    workload.targetProjection.sourceSchemas,
+    publications
+  );
+  return {
+    stepIds: [...new Set([...required, ...sources.map((source) => source.stepId)])],
+    sources,
+  };
+}
+
 function describePublication({
   workload,
   expectedPredecessorToken,

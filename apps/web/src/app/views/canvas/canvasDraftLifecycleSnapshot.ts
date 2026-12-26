@@ -100,6 +100,9 @@ export function buildCurrentDraftPayload(
       ...(canvasDocument.environmentId == null
         ? {}
         : { environmentId: canvasDocument.environmentId }),
+      ...(canvasDocument.publicationRequirements == null
+        ? {}
+        : { publicationRequirements: canvasDocument.publicationRequirements }),
       ...(canvasDocument.defaultPermission == null
         ? {}
         : { defaultPermission: canvasDocument.defaultPermission }),

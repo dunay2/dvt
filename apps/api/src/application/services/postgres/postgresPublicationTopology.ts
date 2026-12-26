@@ -3,7 +3,7 @@ import {
   DVT_REJECTIONS,
   DvtTransformResultTargetV1Schema,
   DvtPostgresRelationTargetV1Schema,
-  dvtPostgresSourcePublications,
+  dvtPostgresPublicationDependencies,
   dvtPostgresTargetKey,
   resolveDvtPostgresPublication,
   type DvtOperationalRejection,
@@ -30,18 +30,34 @@ export function publicationTopology(workloads: readonly Workload[]): Topology {
   const dependencies = new Map<string, readonly string[]>();
   for (const [index, workload] of workloads.entries()) {
     const { stepId } = targets[index]!;
-    const parents = dvtPostgresSourcePublications(
-      stepId,
-      workload.targetProjection.sourceSchemas,
-      targets
-    );
-    dependencies.set(stepId, parents.map(({ stepId: parent }) => parent).sort(compareGraphIds));
+    const parents = dvtPostgresPublicationDependencies(workload, targets);
+    if (!parents) return { ok: false, ...DVT_REJECTIONS.runDependentTarget };
+    dependencies.set(stepId, parents.stepIds.sort(compareGraphIds));
   }
   return { ok: true, dependencies };
 }
 
 type Draft = WorkspaceGraphAuthoringDraft;
 type Node = Draft['nodes'][number];
+
+export function requiredPublications(draft: Draft, publicationId: string): string[] | undefined {
+  const rule = draft.canvas.publicationRequirements?.find(
+    (entry) => entry.publicationId === publicationId
+  );
+  return rule?.requires.slice().sort(compareGraphIds);
+}
+
+export function matchesPublicationRequirements(
+  draft: Draft,
+  workloads: readonly Workload[]
+): boolean {
+  return workloads.every((workload) => {
+    const { nodeId } = resolveDvtPostgresPublication(workload);
+    const expected = requiredPublications(draft, nodeId) ?? [];
+    const actual = workload.requiredPublications ?? [];
+    return actual.length === expected.length && expected.every((id, index) => id === actual[index]);
+  });
+}
 
 function declaredTarget(node: Node) {
   if (node.pluginId !== 'dvt') return undefined;

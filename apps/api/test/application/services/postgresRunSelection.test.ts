@@ -1,7 +1,12 @@
-import { parseExecutionSelection, type DvtOperationalRunWorkloadV1 } from '@dvt/contracts';
+import {
+  parseExecutionSelection,
+  type DvtOperationalRunWorkloadV1,
+  type WorkspaceGraphAuthoringDraft,
+} from '@dvt/contracts';
 import { describe, expect, it, vi } from 'vitest';
 
 import { RunExecutionContextBindingUseCase } from '../../../src/application/services/RunExecutionContextBindingUseCase.js';
+import { instanceDraft, sharedDraft } from '../../fixtures/dvtInstancePublicationDraft.js';
 
 import {
   publicationWorkload as output,
@@ -31,14 +36,18 @@ class Harness {
       predecessorToken: target.relation === 'b' ? 'b'.repeat(64) : null,
     })
   );
-  readonly useCase = new RunExecutionContextBindingUseCase(
-    dependencies({
-      delegate: this.delegate,
-      contextWriter: { write: this.write },
-      getConnection: this.getConnection,
-      observe: this.observe,
-    })
-  );
+  readonly useCase: RunExecutionContextBindingUseCase;
+  constructor(draft?: WorkspaceGraphAuthoringDraft) {
+    this.useCase = new RunExecutionContextBindingUseCase(
+      dependencies({
+        delegate: this.delegate,
+        draft,
+        contextWriter: { write: this.write },
+        getConnection: this.getConnection,
+        observe: this.observe,
+      })
+    );
+  }
   readonly dispatch = this.delegate.execute;
   run(
     workloads: readonly DvtOperationalRunWorkloadV1[],
@@ -66,6 +75,37 @@ const roots = ['a', 'b', 'c'];
 const selected = roots.map((id) => output(id));
 
 describe('PostgreSQL Run selection', () => {
+  it('checks saved prerequisites against the binding and step before credentials', async () => {
+    const draft = instanceDraft(instanceDraft(await sharedDraft(), 'gc'), 'tf');
+    draft.activeCanvasId = 'canvas-a';
+    draft.canvas = {
+      ...draft.canvas,
+      id: 'canvas-a',
+      publicationRequirements: [{ publicationId: 'tf', requires: ['gc'] }],
+    };
+    const ids = ['gc', 'tf'];
+    const guarded = { ...output('tf'), requiredPublications: ['gc'] };
+    const valid = new Harness(draft);
+    expect(await valid.run([output('gc'), guarded], ids, ids, [[], ['gc']])).toMatchObject({
+      value: { kind: 'accepted' },
+    });
+    expect(valid.dispatch).toHaveBeenCalledOnce();
+    for (const [target, dependsOn] of [
+      [output('tf'), []],
+      [guarded, []],
+      [guarded, ['tf']],
+    ] as const) {
+      const rejected = new Harness(draft);
+      expect(
+        await rejected.run([output('gc'), target], ids, ids, [[], [...dependsOn]])
+      ).toMatchObject({ value: { kind: 'plan_rejected' } });
+      expect(rejected.getConnection).not.toHaveBeenCalled();
+      expect(rejected.observe).not.toHaveBeenCalled();
+      expect(rejected.write).not.toHaveBeenCalled();
+      expect(rejected.dispatch).not.toHaveBeenCalled();
+    }
+  });
+
   it('requires the complete dependency set before dispatching a dependent Run', async () => {
     const total = output('c');
     total.targetProjection.sourceSchemas = ['a', 'b'].map((table) => ({

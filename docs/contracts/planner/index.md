@@ -25,6 +25,7 @@ ExecutionPlan and planner-related schemas and admission contracts.
 - `packages/@dvt/contracts/src/contracts/planner/DvtOperationalWorkload.shared.ts`
 - `packages/@dvt/contracts/src/contracts/planner/DvtOperationalWorkload.v1.ts`
 - `packages/@dvt/contracts/src/contracts/planner/DvtPostgresOutputSchema.v1.ts`
+- `packages/@dvt/contracts/src/contracts/planner/DvtPublicationRequirements.v1.ts`
 - `packages/@dvt/contracts/src/contracts/planner/DvtRelationalAuthoringDraft.v1.ts`
 - `packages/@dvt/contracts/src/contracts/planner/DvtRelationalOperationInputs.ts`
 - `packages/@dvt/contracts/src/contracts/planner/DvtSubstraitAuthoringGroup.v1.ts`

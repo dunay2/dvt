@@ -18,6 +18,58 @@ const sourceNode = {
   tags: ['source'],
 } as const;
 
+describe('Flow publication requirements', () => {
+  const draft = {
+    canvas: {
+      id: 'flow',
+      kind: 'project',
+      title: 'Sales',
+      publicationRequirements: [{ publicationId: 'b', requires: ['a'] }],
+    },
+    nodeIds: ['a', 'b'],
+    nodePositions: { a: { x: 0, y: 0 }, b: { x: 1, y: 0 } },
+    nodes: ['a', 'b'].map((id) => ({
+      ...sourceNode,
+      id,
+      pluginId: 'dvt',
+      kind: 'transform',
+      role: 'transform',
+    })),
+    edges: [],
+  };
+
+  it('keeps the requirements in the active Flow and rejects an inconsistent mirror', () => {
+    const active = { ...draft, activeCanvasId: 'flow', canvases: [draft] };
+    expect(WorkspaceGraphAuthoringDraftSchema.parse(active).canvas).toEqual(draft.canvas);
+    expect(
+      WorkspaceGraphAuthoringDraftSchema.safeParse({
+        ...active,
+        canvas: { ...draft.canvas, publicationRequirements: undefined },
+      }).success
+    ).toBe(false);
+  });
+
+  it.each([
+    [{ publicationId: 'b', requires: ['b'] }],
+    [{ publicationId: 'b', requires: ['a', 'a'] }],
+    [{ publicationId: 'b', requires: ['missing'] }],
+    [{ publicationId: 'missing', requires: ['a'] }],
+    [{ publicationId: 'b', requires: [] }],
+    [
+      { publicationId: 'b', requires: ['a'] },
+      { publicationId: 'b', requires: ['a'] },
+    ],
+    [{ publicationId: 'b', requires: ['a'], optional: true }],
+  ])('rejects invalid prerequisite identities %j', (...publicationRequirements) => {
+    expect(
+      WorkspaceGraphAuthoringDraftSchema.safeParse({
+        ...draft,
+        canvas: { ...draft.canvas, publicationRequirements },
+      }).success
+    ).toBe(false);
+  });
+});
+
 describe('WorkspaceGraphAuthoringDraft contract', () => {
   it('accepts an empty editable graph because compile readiness is downstream', () => {
     const result = WorkspaceGraphAuthoringDraftSchema.safeParse({

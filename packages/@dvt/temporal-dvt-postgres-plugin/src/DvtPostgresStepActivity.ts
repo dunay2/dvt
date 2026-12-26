@@ -15,7 +15,7 @@ import {
 } from '@dvt/adapter-temporal';
 import {
   DVT_POSTGRES_PLUGIN_CONTEXT_KEY,
-  dvtPostgresSourcePublications,
+  dvtPostgresPublicationDependencies,
   type DvtPostgresRunBindingV1,
   DvtOperationalRunWorkloadV1Schema,
   KNOWN_STEP_KINDS,
@@ -118,20 +118,16 @@ function sourcePublications(
   bindings: readonly DvtPostgresRunBindingV1[]
 ): DvtPostgresPluginExecutionInput['pluginContext']['sourcePublications'] {
   const required = new Set(step.dependsOn);
-  const matches = dvtPostgresSourcePublications(
-    step.stepId,
-    workload.targetProjection.sourceSchemas,
-    bindings
-  );
-  const invalid = required.size !== step.dependsOn.length || required.has(step.stepId);
+  const dependencies = dvtPostgresPublicationDependencies(workload, bindings);
   if (
-    invalid ||
-    matches.length !== required.size ||
-    matches.some(({ stepId }) => !required.has(stepId))
+    !dependencies ||
+    step.dependsOn.length !== required.size ||
+    dependencies.stepIds.length !== required.size ||
+    dependencies.stepIds.some((id) => !required.has(id))
   ) {
     reject(`DVT_PUBLICATION_DEPENDENCIES_INVALID:${step.stepId}`);
   }
-  return matches.map(({ schema, relation, publicationToken }) => ({
+  return dependencies.sources.map(({ schema, relation, publicationToken }) => ({
     schema,
     relation,
     publicationToken,
