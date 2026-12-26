@@ -61,6 +61,7 @@ export function useCanvasExecutionActions({
   canonicalEdges,
   selectionIntent,
   workspaceNodeIds,
+  publicationRequirements,
   flushDraftForExecution,
   canPlan,
   runAdmission,
@@ -92,6 +93,7 @@ export function useCanvasExecutionActions({
         canonicalEdges,
         selectionIntent,
         workspaceNodeIds,
+        publicationRequirements,
         executionScope: {
           tenantId: scope.tenantId,
           projectId: scope.projectId,
@@ -105,6 +107,7 @@ export function useCanvasExecutionActions({
       canonicalEdges,
       selectionIntent,
       workspaceNodeIds,
+      publicationRequirements,
       scope.tenantId,
       scope.projectId,
       scope.environmentId,

@@ -399,6 +399,46 @@ describe('CanvasViewport', () => {
     expect(toggle.getAttribute('aria-pressed')).toBe('false');
   });
 
+  it('adds a missing requirement only when the user confirms the plan action', async () => {
+    const initial = useCanvasInteractionStore.getState().executionSelectionIntent;
+    const outputs = [
+      { id: 'a', name: 'Quality' },
+      { id: 'b', name: 'Publish' },
+    ];
+    const selected = [
+      { ...outputs[1]!, modelId: 'b', model: 'Publish', sources: [], target: 'public.b' },
+    ];
+    try {
+      await renderViewport({
+        previewReadiness: {
+          rail: 'ObservePlanRunReadiness',
+          status: 'blocked',
+          blockers: ['plan_integrity'],
+          summary: 'Blocked',
+          outputReview: {
+            canvasId: 'flow',
+            outputs,
+            selected,
+            maxParallel: 1,
+            requirements: [{ publicationId: 'b', requires: ['a'] }],
+            missing: ['a'],
+          },
+        },
+      });
+      await act(async () => fireEvent.click(screen.getByRole('button', { name: 'View plan' })));
+      expect(useCanvasInteractionStore.getState().executionSelectionIntent).toEqual(initial);
+      await act(async () =>
+        fireEvent.click(screen.getByRole('button', { name: 'Add Quality to the run' }))
+      );
+      expect(useCanvasInteractionStore.getState().executionSelectionIntent).toMatchObject({
+        mode: 'explicit',
+        nodeIds: ['b', 'a'],
+      });
+    } finally {
+      useCanvasInteractionStore.setState({ executionSelectionIntent: initial });
+    }
+  });
+
   it('stages up to three explicit outputs, cancels cleanly and applies the set only on review', async () => {
     const initial = useCanvasInteractionStore.getState().executionSelectionIntent;
     await renderViewport({

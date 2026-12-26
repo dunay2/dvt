@@ -38,6 +38,7 @@ export type CanvasPlanActionArgs = Readonly<{
   selectionIntent: CanvasExecutionSelectionIntent;
   sessionContext: Pick<SessionContextPort, 'buildRunContext' | 'getWorkspaceScopeSnapshot'>;
   workspaceNodeIds: readonly string[];
+  publicationRequirements?: import('./canvasRequirementPolicy').FlowRequirements;
   flushDraftForExecution?: () => Promise<CanvasExecutionDraftGraph>;
 }>;
 
@@ -67,6 +68,7 @@ type ProtectedDvtPreviewArgs = Pick<
   | 'canonicalEdges'
   | 'selectionIntent'
   | 'workspaceNodeIds'
+  | 'publicationRequirements'
   | 'plansService'
   | 'sessionContext'
 > & { execution: Extract<CanvasPlanExecution, { kind: 'dvt_protected_preview' }> };
@@ -78,6 +80,7 @@ async function previewProtectedDvtGraph(
     canonicalEdges,
     selectionIntent,
     workspaceNodeIds,
+    publicationRequirements,
     execution,
     plansService,
     sessionContext,
@@ -90,6 +93,7 @@ async function previewProtectedDvtGraph(
     canonicalEdges,
     selectionIntent,
     workspaceNodeIds,
+    publicationRequirements,
   });
   if (!dvtProjection.ok) {
     return fail(resolveCanvasExecutionGraphFailureMessage(dvtProjection, canvasViewCopy));
@@ -175,6 +179,7 @@ export async function executeCanvasPlanAction({
   selectionIntent,
   sessionContext,
   workspaceNodeIds,
+  publicationRequirements,
   flushDraftForExecution,
 }: CanvasPlanActionArgs): Promise<CanvasPlanActionResult> {
   const writtenArtifactPaths: string[] = [];
@@ -197,43 +202,21 @@ export async function executeCanvasPlanAction({
       canonicalNodes,
       canonicalEdges,
       workspaceNodeIds,
+      publicationRequirements,
       flushDraftForExecution,
     });
     if (!flushedDraft.ok) return fail(flushedDraft.message);
-    canonicalNodes = flushedDraft.canonicalNodes;
-    canonicalEdges = flushedDraft.canonicalEdges;
-    workspaceNodeIds = flushedDraft.workspaceNodeIds;
+    const input = {
+      ...flushedDraft,
+      graphDraftCanvasId,
+      selectionIntent,
+      plansService,
+      sessionContext,
+    };
     if (execution.kind === 'dvt_protected_preview') {
-      return await previewProtectedDvtGraph(
-        {
-          graphDraftCanvasId,
-          canonicalNodes,
-          canonicalEdges,
-          selectionIntent,
-          workspaceNodeIds,
-          execution,
-          plansService,
-          sessionContext,
-        },
-        fail
-      );
+      return await previewProtectedDvtGraph({ ...input, execution }, fail);
     }
-
-    return await previewPlannerGraph(
-      {
-        graphDraftCanvasId,
-        canPlan,
-        canonicalEdges,
-        canonicalNodes,
-        execution,
-        plansService,
-        selectionIntent,
-        sessionContext,
-        workspaceNodeIds,
-      },
-      writtenArtifactPaths,
-      fail
-    );
+    return await previewPlannerGraph({ ...input, canPlan, execution }, writtenArtifactPaths, fail);
   } catch (error) {
     return fail(formatPlanActionErrorMessage(error));
   }
@@ -302,7 +285,11 @@ async function previewPlannerGraph(
 async function prepareCanvasPlanDraft(
   args: Pick<
     CanvasPlanActionArgs,
-    'canonicalNodes' | 'canonicalEdges' | 'workspaceNodeIds' | 'flushDraftForExecution'
+    | 'canonicalNodes'
+    | 'canonicalEdges'
+    | 'workspaceNodeIds'
+    | 'publicationRequirements'
+    | 'flushDraftForExecution'
   >
 ): Promise<CanvasExecutionDraftGraph> {
   if (args.flushDraftForExecution) return args.flushDraftForExecution();
@@ -311,5 +298,6 @@ async function prepareCanvasPlanDraft(
     canonicalNodes: args.canonicalNodes,
     canonicalEdges: args.canonicalEdges,
     workspaceNodeIds: args.workspaceNodeIds,
+    publicationRequirements: args.publicationRequirements,
   };
 }

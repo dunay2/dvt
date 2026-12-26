@@ -145,6 +145,81 @@ function persistedPlan(): PlanViewModel {
 }
 
 describe('executeCanvasPlanAction protected DVT branch', () => {
+  it('offers the complete selection when an explicit predecessor reads another publication', () => {
+    const input = selection(['publish', 'quality', 'upstream']);
+    for (const node of input.canonicalNodes.slice(1)) {
+      const upstream = node.id === 'upstream';
+      node.metadata = {
+        ...node.metadata,
+        config: {
+          materialized: 'table',
+          resultTarget: {
+            schemaVersion: 'dvt-transform-result-target.v1',
+            connectionRef: {
+              schemaVersion: 'connection-ref.v1',
+              connectionId: 'postgres-main',
+              provider: 'postgres',
+            },
+            schema: upstream ? 'raw' : 'analytics',
+            relation: upstream ? 'orders' : node.id,
+          },
+        },
+      };
+    }
+    const args = {
+      ...input,
+      registeredStrategy: strategy,
+      publicationRequirements: [{ publicationId: 'publish', requires: ['quality'] }],
+    };
+    const single = evaluateCanvasExecutionGraph({
+      ...args,
+      selectionIntent: { mode: 'explicit', nodeIds: ['publish'] },
+    });
+    expect(single.outputReview?.missing).toEqual(['quality', 'upstream']);
+    expect(single.canPlanGraph).toBe(false);
+    expect(evaluateCanvasExecutionGraph(args).canPlanGraph).toBe(true);
+    const physical = evaluateCanvasExecutionGraph({
+      ...args,
+      publicationRequirements: undefined,
+      selectionIntent: { mode: 'explicit', nodeIds: ['quality'] },
+    });
+    expect(physical.outputReview?.missing).toEqual(['upstream']);
+  });
+
+  it('blocks Preview before contacting the service when the confirmed revision requires a missing publication', async () => {
+    const previewPlan = vi.fn<IPlansPort['previewPlan']>();
+    const input = previewInput(previewPlan, [transform.id, 'quality']);
+    const publicationRequirements = [{ publicationId: transform.id, requires: ['quality'] }];
+    const selectionIntent = { mode: 'explicit' as const, nodeIds: [transform.id] };
+    const graph = evaluateCanvasExecutionGraph({
+      ...selection([transform.id, 'quality']),
+      registeredStrategy: strategy,
+      selectionIntent,
+      publicationRequirements,
+    });
+    expect(graph.canPlanGraph).toBe(false);
+    expect(graph.outputReview?.missing).toEqual(['quality']);
+    const result = await executeCanvasPlanAction({
+      ...input,
+      selectionIntent,
+      flushDraftForExecution: async () => ({
+        ok: true,
+        canonicalNodes: input.canonicalNodes,
+        canonicalEdges: input.canonicalEdges,
+        workspaceNodeIds: input.workspaceNodeIds,
+        publicationRequirements,
+      }),
+    });
+    expect(result.ok).toBe(false);
+    expect(previewPlan).not.toHaveBeenCalled();
+    const direct = await executeCanvasPlanAction({
+      ...input,
+      selectionIntent,
+      publicationRequirements,
+    });
+    expect(direct.ok).toBe(false);
+    expect(previewPlan).not.toHaveBeenCalled();
+  });
   it.each([true, false])(
     'flushes only authorized requests and stops before Preview when saving fails: %s',
     async (canPlan) => {
