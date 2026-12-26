@@ -44,13 +44,17 @@ export function requirementConflict(
 ): 'cycle' | 'limit' | undefined {
   const parents = predecessors(rules, [predecessorId], outputs);
   if (predecessorId === publicationId || parents.includes(publicationId)) return 'cycle';
-  const closure = new Set([
+  const roots = new Set([
     publicationId,
-    predecessorId,
-    ...parents,
-    ...predecessors(rules, [publicationId], outputs),
+    ...(rules ?? []).map((rule) => rule.publicationId),
+    ...outputs.map((output) => output.id),
   ]);
-  if (closure.size > DVT_POSTGRES_MAX_PUBLICATIONS) return 'limit';
+  for (const root of roots) {
+    const existing = predecessors(rules, [root], outputs);
+    if (root !== publicationId && !existing.includes(publicationId)) continue;
+    const closure = new Set([root, ...existing, predecessorId, ...parents]);
+    if (closure.size > DVT_POSTGRES_MAX_PUBLICATIONS) return 'limit';
+  }
   return undefined;
 }
 

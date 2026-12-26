@@ -151,7 +151,7 @@ export function ReviewedRequirements({
   choose: (ids: string[], maxParallel: number) => void;
 }>) {
   const copy = labels[useApplicationLanguageStore((s) => s.language)];
-  if (!review.requirements?.length) return null;
+  if (!review.requirements?.length && !review.missing?.length) return null;
   const names = new Map(review.outputs.map(({ id, name }) => [id, name]));
   const name = (id: string) => names.get(id) ?? id;
   const missing = review.missing ?? [];
@@ -160,7 +160,7 @@ export function ReviewedRequirements({
     ids.length <= DVT_POSTGRES_MAX_PUBLICATIONS && missing.every((id) => names.has(id));
   return (
     <>
-      {review.requirements.map((rule) => (
+      {review.requirements?.map((rule) => (
         <p key={rule.publicationId}>
           {name(rule.publicationId)} · {copy.title} {rule.requires.map(name).join(', ')}
         </p>

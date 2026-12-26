@@ -145,6 +145,47 @@ function persistedPlan(): PlanViewModel {
 }
 
 describe('executeCanvasPlanAction protected DVT branch', () => {
+  it('offers the complete selection when an explicit predecessor reads another publication', () => {
+    const input = selection(['publish', 'quality', 'upstream']);
+    for (const node of input.canonicalNodes.slice(1)) {
+      const upstream = node.id === 'upstream';
+      node.metadata = {
+        ...node.metadata,
+        config: {
+          materialized: 'table',
+          resultTarget: {
+            schemaVersion: 'dvt-transform-result-target.v1',
+            connectionRef: {
+              schemaVersion: 'connection-ref.v1',
+              connectionId: 'postgres-main',
+              provider: 'postgres',
+            },
+            schema: upstream ? 'raw' : 'analytics',
+            relation: upstream ? 'orders' : node.id,
+          },
+        },
+      };
+    }
+    const args = {
+      ...input,
+      registeredStrategy: strategy,
+      publicationRequirements: [{ publicationId: 'publish', requires: ['quality'] }],
+    };
+    const single = evaluateCanvasExecutionGraph({
+      ...args,
+      selectionIntent: { mode: 'explicit', nodeIds: ['publish'] },
+    });
+    expect(single.outputReview?.missing).toEqual(['quality', 'upstream']);
+    expect(single.canPlanGraph).toBe(false);
+    expect(evaluateCanvasExecutionGraph(args).canPlanGraph).toBe(true);
+    const physical = evaluateCanvasExecutionGraph({
+      ...args,
+      publicationRequirements: undefined,
+      selectionIntent: { mode: 'explicit', nodeIds: ['quality'] },
+    });
+    expect(physical.outputReview?.missing).toEqual(['upstream']);
+  });
+
   it('blocks Preview before contacting the service when the confirmed revision requires a missing publication', async () => {
     const previewPlan = vi.fn<IPlansPort['previewPlan']>();
     const input = previewInput(previewPlan, [transform.id, 'quality']);

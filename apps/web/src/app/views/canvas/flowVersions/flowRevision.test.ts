@@ -55,6 +55,33 @@ const save = { kind: 'save', flowId: 'a', layout } as const;
 const restore = { kind: 'restore', flowId: 'a', flow: revision } as const;
 
 describe('reviseFlow', () => {
+  it('refuses a prerequisite that would make a downstream publication exceed the limit', () => {
+    const active: Flow = {
+      ...revision,
+      edges: [],
+      nodes: ['one', 'two', 'three', 'four'].map((id) => ({ ...prior.nodes[0]!, id, name: id })),
+      nodeIds: ['one', 'two', 'three', 'four'],
+      nodePositions: { ...revision.nodePositions, three: { x: 1, y: 1 }, four: { x: 2, y: 2 } },
+      canvas: {
+        ...revision.canvas,
+        publicationRequirements: [
+          { publicationId: 'three', requires: ['two'] },
+          { publicationId: 'two', requires: ['one'] },
+        ],
+      },
+    };
+    const original = workspaceToDraft(active, [active, sibling]);
+    expect(
+      reviseFlow(original, active.nodePositions, {
+        kind: 'requirement',
+        flowId: 'a',
+        publicationId: 'one',
+        predecessorId: 'four',
+        required: true,
+      })
+    ).toBeNull();
+  });
+
   it('changes only the active publication policy and refuses a cycle', () => {
     const active: Flow = { ...revision, edges: [] };
     const original = workspaceToDraft(active, [active, sibling]);

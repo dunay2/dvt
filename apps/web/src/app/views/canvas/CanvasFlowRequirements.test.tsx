@@ -5,7 +5,7 @@ import { fireEvent, screen } from '@testing-library/dom';
 import { describe, it, expect, vi } from 'vitest';
 import { buildCanvasShellProps, buildPlanRunReadiness } from './CanvasShell.testHarness';
 import { requirementContribution } from './CanvasFlowRequirements';
-import type { FlowRequirements } from './canvasRequirementPolicy';
+import { requirementConflict, type FlowRequirements } from './canvasRequirementPolicy';
 
 const outputs: {
   id: string;
@@ -31,6 +31,17 @@ const outputs: {
 ];
 
 describe('Flow inspector requirements', () => {
+  it('checks the limit of a downstream publication through physical reads', () => {
+    const roots = ['a', 'b', 'c', 'd'].map((id) => ({
+      id,
+      name: id,
+      publication: { modelId: id, connectionId: 'pg', inputs: id === 'c' ? ['a'] : [] },
+    }));
+    expect(requirementConflict([{ publicationId: 'a', requires: ['b'] }], roots, 'b', 'd')).toEqual(
+      'limit'
+    );
+  });
+
   it('pins the change to the selected Sink and saved revision, and protects cyclic and read-only edits', async () => {
     const root = createRoot(document.body.appendChild(document.createElement('div')));
     const command = vi.fn().mockResolvedValue('rev-2');

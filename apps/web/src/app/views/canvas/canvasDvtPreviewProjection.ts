@@ -115,7 +115,7 @@ function describeReview(
   const requirements = args.publicationRequirements?.filter((rule) =>
     ids.includes(rule.publicationId)
   );
-  const missing = predecessors(args.publicationRequirements, ids);
+  const missing = predecessors(args.publicationRequirements, ids, outputs);
   return {
     canvasId: args.canvasId!,
     outputs,
