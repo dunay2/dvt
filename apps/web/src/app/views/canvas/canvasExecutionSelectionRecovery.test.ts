@@ -150,6 +150,26 @@ describe('recoverCanvasExecutionSelection', () => {
     });
   });
 
+  it('retains a reviewed limit during refresh and clears it when a root is removed', () => {
+    const intent = { ...selectionIntent, maxParallel: 2 };
+    const unavailableRootNodeIds = ['model.removed'];
+    const refreshed = recoverCanvasExecutionSelection({
+      strategy: 'refresh_analysis',
+      selectionIntent: intent,
+      unavailableRootNodeIds,
+    });
+    expect(refreshed.nextSelectionIntent).toEqual(intent);
+    const reduced = recoverCanvasExecutionSelection({
+      strategy: 'discard_unavailable',
+      selectionIntent: intent,
+      unavailableRootNodeIds,
+    });
+    expect(reduced.nextSelectionIntent).toEqual({
+      mode: 'explicit',
+      nodeIds: ['source.raw', 'test.orders'],
+    });
+  });
+
   it('preserves complete intent when refreshing authoritative analysis', () => {
     expect(
       recoverCanvasExecutionSelection({

@@ -19,6 +19,7 @@ const orders = {
     blockers: [],
     outputReview: {
       canvasId: 'canvas',
+      maxParallel: 1,
       outputs: [
         { id: 'sink-orders', name: 'Orders table' },
         { id: 'other', name: 'Orders' },

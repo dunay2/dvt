@@ -74,7 +74,12 @@ function mismatchedPreview(
   if (graph.outputReview) {
     return (
       signature === null ||
-      !matchesFlowPlan(currentPlan, graph.outputReview.canvasId, graph.selectedNodeIds)
+      !matchesFlowPlan(
+        currentPlan,
+        graph.outputReview.canvasId,
+        graph.selectedNodeIds,
+        graph.outputReview.maxParallel
+      )
     );
   }
   return (

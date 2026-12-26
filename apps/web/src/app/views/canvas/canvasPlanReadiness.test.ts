@@ -49,7 +49,7 @@ describe('canvasPlanReadiness', () => {
         previewProfile: 'planner-generic-v1',
         sourceFamily: 'dvt',
       },
-      outputReview: { canvasId: 'sales', outputs, selected },
+      outputReview: { canvasId: 'sales', outputs, selected, maxParallel: 2 },
       selectedNodeIds: ids,
       executionAvailable: true,
       canPlanGraph: true,
@@ -68,7 +68,7 @@ describe('canvasPlanReadiness', () => {
         name: id,
         type: KNOWN_STEP_KINDS.DVT_POSTGRES_OPERATIONAL_WORKLOAD,
         nodes: [id],
-        policies: {},
+        policies: { concurrency: 2 },
       })),
     };
     const observe = (
@@ -83,6 +83,13 @@ describe('canvasPlanReadiness', () => {
         latestPreviewOutcome: null,
       }).planRunReadiness;
     expect(observe(plan, 'revision').status).toBe('ready');
+    const differentLimit = {
+      ...plan,
+      steps: plan.steps.map((step, index) =>
+        index === 0 ? { ...step, policies: { concurrency: 1 } } : step
+      ),
+    };
+    expect(observe(differentLimit, 'revision').target).toBeNull();
     expect(observe(plan, 'edited').target).toBeNull();
     expect(observe(plan, null).target).toBeNull();
     expect(observe({ ...plan, steps: plan.steps.slice(1) }, 'revision')).toMatchObject({
@@ -124,6 +131,7 @@ describe('canvasPlanReadiness', () => {
     const output = { id: 'model', name: 'Orders' };
     const review = {
       canvasId: 'canvas',
+      maxParallel: 1,
       outputs: [output],
       selected: [
         {

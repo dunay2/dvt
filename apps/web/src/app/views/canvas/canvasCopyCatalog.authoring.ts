@@ -8,6 +8,8 @@ export const canvasViewAuthoringCopyByKey = {
   previewReviewDestination: 'Review output · {output}',
   previewDifferentModel: 'The plan targets {output}. Review the selection before continuing.',
   previewReviewPlan: 'View plan',
+  previewPublicationLimit: 'Concurrent publications',
+  previewOneAtATime: 'One at a time',
   previewHidePlan: 'Hide plan',
   previewScopeTitle: 'Selected scope',
   previewReviewSources: 'Inputs',

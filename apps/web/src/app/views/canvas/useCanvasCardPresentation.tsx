@@ -58,6 +58,7 @@ export function useCanvasCardPresentation(
     if (scopeKey == null || inspectorNode == null || placementId == null) return null;
     const placed = nodes.find((node) => node.id === placementId);
     if (placed == null) return null;
+    const target = { layoutKey: scopeKey, placementId, filePlacementLayoutKey };
     if (inspectorNode.role === 'input') {
       return {
         id: 'source-card-appearance',
@@ -68,9 +69,7 @@ export function useCanvasCardPresentation(
           <SourceCardAppearancePanel
             appearance={resolveSourceCardAppearance(sourceAppearanceByNode[placementId])}
             copy={appearanceCopy}
-            onChange={(patch) =>
-              setAppearance(scopeKey, placementId, patch, filePlacementLayoutKey)
-            }
+            onChange={(patch) => setAppearance(target, patch)}
           />
         ),
       };
@@ -95,9 +94,7 @@ export function useCanvasCardPresentation(
             aria-label={label}
             data-slot="canvas-card-metrics-switch"
             checked={visibleMetricNodeIds.has(placementId)}
-            onCheckedChange={(visible) =>
-              setVisible(scopeKey, placementId, visible, filePlacementLayoutKey)
-            }
+            onCheckedChange={(visible) => setVisible(target, visible)}
           />
         </InspectorPropertyField>
       ),

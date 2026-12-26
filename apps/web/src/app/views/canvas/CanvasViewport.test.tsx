@@ -426,9 +426,28 @@ describe('CanvasViewport', () => {
       await click(box('Lines'));
       expect(box('Customers').disabled).toBe(false);
       await click(box('Customers'));
+      const limit = screen.getByRole('combobox', { name: 'Concurrent publications' });
+      expect((limit as HTMLSelectElement).value).toBe('1');
+      await act(async () => {
+        fireEvent.change(limit, { target: { value: '2' } });
+      });
+      await click(box('Items'));
+      await click(box('Customers'));
+      expect(screen.queryByRole('combobox', { name: 'Concurrent publications' })).toBeNull();
+      await click(box('Items'));
+      await click(box('Customers'));
+      const restored = screen.getByRole('combobox', { name: 'Concurrent publications' });
+      expect((restored as HTMLSelectElement).value).toBe('1');
+      await act(async () => {
+        fireEvent.change(restored, { target: { value: '2' } });
+      });
       expect(intent()).toEqual(initial);
       await click(button('View plan'));
-      expect(intent()).toEqual({ mode: 'explicit', nodeIds: ['one', 'two', 'four'] });
+      expect(intent()).toEqual({
+        mode: 'explicit',
+        nodeIds: ['one', 'two', 'four'],
+        maxParallel: 2,
+      });
       expect(screen.queryByRole('dialog')).toBeNull();
     } finally {
       useCanvasInteractionStore.setState({ executionSelectionIntent: initial });

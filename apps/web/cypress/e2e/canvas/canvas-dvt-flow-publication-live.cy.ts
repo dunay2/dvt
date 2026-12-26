@@ -112,19 +112,46 @@ function savedFlow(): WorkspaceGraphAuthoringDraft {
   return buildScenarioDraft({ ...draft, nodes, nodePositions });
 }
 
+const picker = '[data-slot="canvas-preview-output-choices"] [aria-haspopup="dialog"]';
+const limit = '[data-slot="flow-publication-limit"]';
+const previewModal = '[data-testid="plan-preview-modal"]';
+
 function selectOutputs(): void {
-  cy.get('[data-slot="canvas-preview-output-choices"] [aria-haspopup="dialog"]').click();
+  cy.get(picker).click();
   cy.get('[role="dialog"]').within(() => {
     for (const { name } of outputs) cy.contains('label', name).click();
+    cy.get(limit).should('have.value', '1');
     cy.contains('button', 'View plan').click();
   });
   cy.get('[data-slot="canvas-plan-scope"]').should('be.visible');
   cy.get('[data-slot="shell-run-command"]').should('be.disabled');
 }
+
+function reviewParallelLimit(): void {
+  cy.get(previewModal).contains('button', 'Close').click();
+  cy.get(previewModal).should('not.exist');
+  cy.get(picker).click();
+  cy.get(limit).select('2');
+  cy.get('[role="dialog"]').contains('button', 'Cancel').click();
+  cy.get('[data-slot="shell-run-command"]').should('be.enabled');
+  cy.get(picker).click();
+  cy.get(limit).should('have.value', '1').select('2');
+  cy.get('[role="dialog"]').contains('button', 'View plan').click();
+  cy.get('[data-slot="canvas-plan-scope"]').should('contain.text', 'Concurrent publications');
+  cy.get('[data-slot="shell-run-command"]').should('be.disabled');
+}
+
 type PreviewStep = Readonly<{ stepId: string; stepTypeConfig: unknown }>;
-function assertPlan({ request, response }: Interception, revision: string): string {
+function assertPlan(
+  { request, response }: Interception,
+  revision: string,
+  maxParallel: number
+): string {
   expect(request.body).not.to.have.property('graphSource');
   expect(request.body.selection).to.deep.equal({ mode: 'upstream', nodeIds: roots });
+  expect(request.body.concurrency).to.deep.equal(
+    maxParallel === 1 ? { kind: 'sequential' } : { kind: 'bounded', maxParallel }
+  );
   expect(response?.statusCode, JSON.stringify(response?.body?.rejection)).to.equal(200);
   const { plan, planRef, persisted } = response!.body;
   expect(planRef.sha256).to.match(/^[a-f0-9]{64}$/);
@@ -136,7 +163,7 @@ function assertPlan({ request, response }: Interception, revision: string): stri
   for (const step of steps) {
     const workload = DvtOperationalRunWorkloadV1Schema.parse(step.stepTypeConfig);
     const output = outputs.find(({ id }) => id === step.stepId)!;
-    expect(workload.concurrency).to.deep.equal({ maxInFlight: 1 });
+    expect(workload.concurrency).to.deep.equal({ maxInFlight: maxParallel });
     expect(workload.graph.draftRevision).to.equal(revision);
     expect(workload.targetProjection.sourceSchemas.map((source) => source.table)).to.deep.equal([
       output.table,
@@ -196,37 +223,67 @@ function reopenResults(runId: string, sha: string): void {
   checkEvents(runId);
 }
 
+function preview(revision: string, maxParallel: number): Cypress.Chainable<string> {
+  clickPreviewExecutionPlan();
+  cy.get(previewModal, { timeout: 30_000 })
+    .should('be.visible')
+    .and('contain.text', 'Concurrency ' + maxParallel);
+  cy.get('[data-slot="plan-preview-start-run"]').should('be.enabled');
+  return cy
+    .wait('@flowPlan', { timeout: 30_000 })
+    .then((exchange) => assertPlan(exchange, revision, maxParallel));
+}
+
+function startReviewedPlan(sha: string): void {
+  submitPublicationRun(resolveLiveWorkspaceSession(), false).then((runId) => {
+    cy.get('@publicationStart').then((start) => {
+      const { request } = start as unknown as Interception;
+      expect(request.body.planRef.sha256).to.equal(sha);
+      expect(request.body.selection).to.deep.equal({ mode: 'explicit', nodeIds: roots });
+    });
+    reopenResults(runId, sha);
+  });
+  cy.get('@publicationStart.all').should('have.length', 1);
+}
+
+function visitFlow(): Cypress.Chainable<string> {
+  if (!hasLiveProtectedRuntimeEnv())
+    throw new Error('Protected Flow proof requires live credentials.');
+  resetE2eApiStubs();
+  cy.viewport(1440, 900);
+  return seedLiveSelectedClosureDraft({ draft: savedFlow() }).then((revision) => {
+    visitWithLiveWorkspaceSession('/canvas', {
+      onBeforeLoad(window) {
+        window.localStorage.setItem(
+          APPLICATION_LANGUAGE_STORAGE_KEY,
+          JSON.stringify({ state: { language: 'en' }, version: 0 })
+        );
+      },
+    });
+    cy.intercept('POST', '**/plans/preview').as('flowPlan');
+    selectOutputs();
+    return cy.wrap(revision);
+  });
+}
+
 describe('Protected Flow publications', () => {
-  it('reviews one plan, starts one Run and reopens three physical outputs', () => {
-    if (!hasLiveProtectedRuntimeEnv())
-      throw new Error('Protected Flow proof requires live credentials.');
-    resetE2eApiStubs();
-    cy.viewport(1440, 900);
-    seedLiveSelectedClosureDraft({ draft: savedFlow() }).then((revision) => {
-      visitWithLiveWorkspaceSession('/canvas', {
-        onBeforeLoad(window) {
-          window.localStorage.setItem(
-            APPLICATION_LANGUAGE_STORAGE_KEY,
-            JSON.stringify({ state: { language: 'en' }, version: 0 })
-          );
-        },
-      });
-      cy.intercept('POST', '**/plans/preview').as('flowPlan');
-      selectOutputs();
-      clickPreviewExecutionPlan();
-      cy.wait('@flowPlan', { timeout: 30_000 }).then((exchange) => {
-        const sha = assertPlan(exchange, revision);
-        submitPublicationRun(resolveLiveWorkspaceSession(), false).then((runId) => {
-          cy.get('@publicationStart').then((start) => {
-            const { request } = start as unknown as Interception;
-            expect(request.body.planRef.sha256).to.equal(sha);
-            expect(request.body.selection).to.deep.equal({ mode: 'explicit', nodeIds: roots });
-          });
-          reopenResults(runId, sha);
+  it('starts one sequential Run and reopens three physical outputs', () => {
+    visitFlow().then((revision) => {
+      preview(revision, 1).then(startReviewedPlan);
+      cy.get('@flowPlan.all').should('have.length', 1);
+    });
+  });
+
+  it('requires a new plan for the same roots after changing only the publication limit', () => {
+    visitFlow().then((revision) => {
+      preview(revision, 1).then((sequential) => {
+        reviewParallelLimit();
+        preview(revision, 2).then((parallel) => {
+          expect(parallel).not.to.equal(sequential);
+          startReviewedPlan(parallel);
         });
       });
-      cy.get('@flowPlan.all').should('have.length', 1);
-      cy.get('@publicationStart.all').should('have.length', 1);
+      cy.get('@flowPlan.all').should('have.length', 2);
     });
   });
 });

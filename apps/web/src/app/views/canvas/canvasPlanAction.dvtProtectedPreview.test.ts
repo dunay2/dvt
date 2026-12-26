@@ -176,7 +176,12 @@ describe('executeCanvasPlanAction protected DVT branch', () => {
         plan: { ...plan, planRef: makePlanRef({ planId: plan.planId }) },
       });
 
-      const result = await executeCanvasPlanAction(previewInput(previewPlan, ids));
+      const input = previewInput(previewPlan, ids);
+      const selectionIntent =
+        ids.length > 1
+          ? { mode: 'explicit' as const, nodeIds: ids, maxParallel: 2 }
+          : input.selectionIntent;
+      const result = await executeCanvasPlanAction({ ...input, selectionIntent });
 
       expect(result).toMatchObject({
         ok: true,
@@ -200,6 +205,7 @@ describe('executeCanvasPlanAction protected DVT branch', () => {
       expect(request).toEqual({
         previewProfile: 'planner-generic-v1',
         selection: { mode: 'upstream', nodeIds: [...ids] },
+        concurrency: ids.length > 1 ? { kind: 'bounded', maxParallel: 2 } : { kind: 'sequential' },
         context: expect.objectContaining({ runId: 'preview_context' }),
         provenance: {
           kind: 'dvt-protected-workspace-graph',

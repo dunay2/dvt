@@ -131,23 +131,26 @@ changes, including when no PlanRef was accepted.
 [Decision for #4357](https://github.com/dunay2/dvt/issues/4357#issuecomment-7994428457).
 The output bar, card command and Problems use one execution selection.
 A card reviews a single output. When several outputs are available the
-picker stages a choice locally. Cancelling leaves the current selection
-and plan unchanged. Confirming replaces the selection once. Workspace
+picker stages the roots and publication limit locally. The initial setting
+is one at a time. Reducing the set to one output restores that setting.
+Cancelling preserves the current selection and plan. Confirming replaces
+the selection once. Workspace
 mode can infer a root only when exactly one output is admissible.
 
 ```mermaid
 flowchart LR
-  Choices[Eligible terminals] --> Pick[Explicit roots]
+  Choices[Eligible terminals] --> Pick[Explicit roots and publication limit]
   Pick --> Scope[Union of selected closures]
   Scope --> Readiness[ObservePlanRunReadiness]
   Scope --> Preview[PreviewPlan upstream]
-  Preview --> Confirmed[Physical tables and retained plan]
+  Preview --> Confirmed[Physical tables and verified step limits]
   Confirmed --> Start[StartRun with admitted steps]
 ```
 
 Only complete selections within the contract limit reach PreviewPlan.
 Use a stable root order and count each shared dependency once. A change to
-any selected branch invalidates the plan. Activating an unrelated model
+any selected branch or the publication limit invalidates the plan. The
+review displays the limit and checks each stored step before Run. Activating an unrelated model
 blocks execution until review. Inspection never substitutes a different
 destination. Show configured destinations until a current plan confirms the
 physical tables. StartRun uses the steps from that plan. The browser has

@@ -19,7 +19,8 @@ import type { CanvasViewCopy } from './canvasCopy.types';
 type Props = Readonly<{
   outputs: readonly CanvasPreviewOutputCandidate[];
   selected: readonly string[];
-  apply: (ids: string[]) => void;
+  maxParallel: number;
+  apply: (ids: string[], maxParallel: number) => void;
   close: () => void;
   copy: CanvasViewCopy;
 }>;
@@ -30,8 +31,14 @@ function toggleOutput(ids: readonly string[], id: string): readonly string[] {
   return [...ids, id];
 }
 
-function OutputDialog({ outputs, selected, apply, close, copy }: Props) {
+function OutputDialog({ outputs, selected, maxParallel, apply, close, copy }: Props) {
   const [pending, setPending] = useState(selected);
+  const [limit, setLimit] = useState(maxParallel);
+  const toggle = (id: string) => {
+    const next = toggleOutput(pending, id);
+    setPending(next);
+    if (limit > next.length) setLimit(1);
+  };
   const atLimit = pending.length >= DVT_POSTGRES_MAX_PUBLICATIONS;
   return (
     <Dialog
@@ -55,18 +62,40 @@ function OutputDialog({ outputs, selected, apply, close, copy }: Props) {
                   type="checkbox"
                   checked={checked}
                   disabled={!checked && atLimit}
-                  onChange={() => setPending((ids) => toggleOutput(ids, id))}
+                  onChange={() => toggle(id)}
                 />
                 <span className="break-all">{name}</span>
               </label>
             );
           })}
         </div>
+        {pending.length > 1 && (
+          <label className="flex items-center justify-between gap-2">
+            {copy.previewPublicationLimit}
+            <select
+              data-slot="flow-publication-limit"
+              className="rounded border bg-(--surface-panel) px-2 py-1"
+              value={limit}
+              onChange={(event) => setLimit(Number(event.currentTarget.value))}
+            >
+              <option value={1}>{copy.previewOneAtATime}</option>
+              {pending.slice(1).map((id, index) => (
+                <option key={id} value={index + 2}>
+                  {index + 2}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <DialogFooter>
           <Button type="button" variant="ghost" onClick={close}>
             {copy.inspectorCancelLabel}
           </Button>
-          <Button type="button" disabled={!pending.length} onClick={() => apply([...pending])}>
+          <Button
+            type="button"
+            disabled={!pending.length}
+            onClick={() => apply([...pending], limit)}
+          >
             {copy.previewReviewPlan}
           </Button>
         </DialogFooter>
@@ -78,11 +107,13 @@ function OutputDialog({ outputs, selected, apply, close, copy }: Props) {
 export function CanvasOutputPicker({
   outputs,
   selected,
+  maxParallel,
   choose,
   copy,
 }: Readonly<{
   outputs: Props['outputs'];
   selected?: readonly CanvasPreviewOutputCandidate[];
+  maxParallel: number;
   choose: Props['apply'];
   copy: CanvasViewCopy;
 }>) {
@@ -109,13 +140,14 @@ export function CanvasOutputPicker({
       </Button>
       {(open || closeRequest !== null) && (
         <OutputDialog
-          key={JSON.stringify([outputs, ids])}
+          key={JSON.stringify([outputs, ids, maxParallel])}
           outputs={outputs}
           selected={ids}
+          maxParallel={maxParallel}
           close={close}
-          apply={(next) => {
+          apply={(next, limit) => {
             close();
-            choose(next);
+            choose(next, limit);
           }}
           copy={copy}
         />

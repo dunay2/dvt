@@ -15,6 +15,7 @@ import {
   DvtOperationalRunWorkloadV1Schema,
   KNOWN_STEP_KINDS,
   parseExecutionSelection,
+  type DvtPreviewConcurrency,
   type WorkspaceGraphAuthoringDraft,
 } from '@dvt/contracts';
 import { Client } from 'pg';
@@ -109,10 +110,14 @@ describeIfPostgres('protected DVT Preview integration', () => {
   function planPreview(draft: WorkspaceGraphAuthoringDraft) {
     const preview = buildDvtPreviewIntegrationUseCase({ scope, draft, artifactRoot, planStore });
     const context = buildDvtPreviewIntegrationContext(scope);
-    return async (nodeIds: string[]) => {
+    return async (
+      nodeIds: string[],
+      concurrency: DvtPreviewConcurrency = { kind: 'sequential' }
+    ) => {
       const command = {
         targetAdapter: 'temporal',
         selection: parseExecutionSelection({ mode: 'upstream', nodeIds }),
+        concurrency,
         provenance: { kind: 'dvt-protected-workspace-graph' as const, canvasId: draft.canvas.id! },
       };
       expect(command).not.toHaveProperty('graphSource');
@@ -187,6 +192,16 @@ describeIfPostgres('protected DVT Preview integration', () => {
       artifacts.add(workload.targetProjection.artifact.sha256);
     }
     expect(artifacts.size).toBe(3);
+    const parallel = await execute(roots, { kind: 'bounded', maxParallel: 2 });
+    expect(parallel.planRef.sha256).not.toBe(result.planRef.sha256);
+    expect(parallel.plan.steps.map((step) => step.stepId)).toEqual(
+      result.plan.steps.map((step) => step.stepId)
+    );
+    for (const step of parallel.plan.steps) {
+      expect(DvtOperationalRunWorkloadV1Schema.parse(step.stepTypeConfig).concurrency).toEqual({
+        maxInFlight: 2,
+      });
+    }
     const replay = await execute([...roots].reverse());
     expect(replay).toMatchObject({
       planRef: result.planRef,

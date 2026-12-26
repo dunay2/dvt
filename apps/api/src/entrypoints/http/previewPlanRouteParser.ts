@@ -94,6 +94,7 @@ function buildPreviewPlanCommand(
     return {
       ...common,
       provenance: request.provenance,
+      concurrency: request.concurrency,
     };
   }
 
