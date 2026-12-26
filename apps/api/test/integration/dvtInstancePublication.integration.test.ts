@@ -47,6 +47,7 @@ async function instancePublication(): Promise<PublicationInput> {
     target,
     expectedSchemaDigestSha256: workload.targetProjection.schemaDigestSha256,
     sourceSchemas: workload.targetProjection.sourceSchemas,
+    sourcePublications: [],
     publicationToken: workload.targetProjection.artifact.sha256,
     expectedPredecessorToken: null,
   };

@@ -10,17 +10,19 @@ import { createHash } from 'node:crypto';
 import {
   DvtPostgresOutputSchemaV1Schema,
   createDvtPostgresOutputSchemaDigestV1,
-  dvtPostgresTargetKey,
   type DvtPostgresOutputSchemaV1,
 } from '@dvt/contracts';
 import type { PoolClient } from 'pg';
 
 import { parsePostgresDvtPublicationMarker } from './PostgresDvtPublicationMarker.js';
 import {
+  ACQUIRE_PUBLICATION_LOCK_SQL,
+  CURRENT_DATABASE_SQL,
   RELATION_COLUMNS_SQL,
   SOURCE_COLUMN_MISMATCH_SQL,
   TARGET_METADATA_SQL,
   TEMP_RELATION_COLUMNS_SQL,
+  lockTargetSql,
   publicationSourceLockSql,
 } from './PostgresDvtPublicationSql.js';
 import {
@@ -51,30 +53,66 @@ export async function readPostgresDvtTargetMetadata(
   return result.rows[0] ?? null;
 }
 
+export async function publishedTargetConfirmed(
+  client: PoolClient,
+  input: PostgresDvtStableTablePublishInput
+): Promise<boolean> {
+  if (!input.sourcePublications.length) return false;
+  const { schema, relation } = input.target;
+  const observed = await readPostgresDvtTargetMetadata(client, schema, relation);
+  if (parsePostgresDvtPublicationMarker(observed?.marker ?? null)?.token !== input.publicationToken)
+    return false;
+  const target = await lockPublicationTarget(client, input.target);
+  const marker = await verifiedMarker(client, target, input);
+  if (marker?.token !== input.publicationToken) reject('stale');
+  return true;
+}
+
+export async function verifiedMarker(
+  client: PoolClient,
+  target: PostgresDvtTargetMetadata | null,
+  input: PostgresDvtStableTablePublishInput
+): ReturnType<typeof validatePostgresDvtTarget> {
+  return validatePostgresDvtTarget(client, target, {
+    schema: input.target.schema,
+    relation: input.target.relation,
+    schemaDigestSha256: input.expectedSchemaDigestSha256,
+  });
+}
+
+export async function lockPublicationTarget(
+  client: PoolClient,
+  destination: PostgresDvtStableTablePublishInput['target']
+): Promise<PostgresDvtTargetMetadata | null> {
+  const databaseResult = await client.query<{ readonly database: string }>(CURRENT_DATABASE_SQL);
+  const database = databaseResult.rows[0]?.database;
+  if (database === undefined) throw new Error('POSTGRES_DATABASE_IDENTITY_UNAVAILABLE');
+  const [key1, key2] = derivePostgresDvtAdvisoryKeys(
+    database,
+    destination.schema,
+    destination.relation
+  );
+  await client.query(ACQUIRE_PUBLICATION_LOCK_SQL, [key1, key2]);
+
+  let target = await readPostgresDvtTargetMetadata(
+    client,
+    destination.schema,
+    destination.relation
+  );
+  if (target !== null) {
+    if (target.relationKind !== 'r') reject('unmanaged');
+    await client.query(lockTargetSql(destination));
+    target = await readPostgresDvtTargetMetadata(client, destination.schema, destination.relation);
+  }
+  return target;
+}
+
 export async function readPostgresDvtCandidateSchema(
   client: PoolClient,
   candidate: string
 ): Promise<DvtPostgresOutputSchemaV1> {
   const result = await client.query<ColumnRow>(TEMP_RELATION_COLUMNS_SQL, [candidate]);
   return parseColumns(result.rows);
-}
-
-function assertPublishedInputs(input: PostgresDvtStableTablePublishInput): void {
-  if (!Array.isArray(input.sourcePublications)) throw new Error('DVT_PUBLICATION_SOURCES_REQUIRED');
-  const schemas = new Set(
-    input.sourceSchemas.map(({ schema, table }) =>
-      dvtPostgresTargetKey({ schema, relation: table })
-    )
-  );
-  schemas.delete(dvtPostgresTargetKey(input.target));
-  for (const source of input.sourcePublications) {
-    if (
-      !schemas.delete(dvtPostgresTargetKey(source)) ||
-      !/^[0-9a-f]{64}$/u.test(source.publicationToken)
-    ) {
-      throw new Error('DVT_PUBLICATION_SOURCE_INVALID');
-    }
-  }
 }
 
 async function verifyPublishedInputs(
@@ -106,7 +144,6 @@ export async function verifyPostgresDvtSourceSchemas(
   input: PostgresDvtStableTablePublishInput
 ): Promise<void> {
   const sources = input.sourceSchemas;
-  assertPublishedInputs(input);
   await verifyPublishedInputs(client, input.sourcePublications);
   if (sources.length === 0) return;
   const relations = sources.map(({ schema, table }) => ({ schema, relation: table }));

@@ -192,6 +192,12 @@ describeIfPg('PostgresDvtStableTablePublisher integration', () => {
           sql: rowsSql([999]),
         })
       );
+      await expect(capability.publish(total)).resolves.toMatchObject({
+        publicationOutcome: 'verified-existing',
+        rowsWritten: 0,
+        rowsInTarget: 6,
+        publicationToken: total.publicationToken,
+      });
       const next = {
         ...total,
         publicationToken: 'd'.repeat(64),

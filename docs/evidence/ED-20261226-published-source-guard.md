@@ -35,6 +35,11 @@ independent publications.
 - PostgreSQL tests publish two inputs and read back six rows. A missing input
   fails before creating a table. Superseding one source rejects the next
   attempt and the existing total retains the original six rows.
+- Replaying the committed token after the source changes yields
+  `verified-existing`, six rows in the table and zero written. A new token
+  still fails. [Review](https://github.com/dunay2/dvt/pull/4526#discussion_r5061027346).
+- The direct callers for a worksheet self-join, instance and explicit Sink
+  pass an empty list of managed inputs. All four database cases pass.
 - A separate writer holds a table lock. The test observes the waiting reader
   in `pg_locks` and commits the new marker and rows together. The publisher
   detects the mismatch after waiting, before creating the destination.

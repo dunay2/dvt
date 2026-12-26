@@ -228,6 +228,13 @@ candidate under the same transaction. A concurrent writer must finish before
 that check or wait for the consumer. A superseded or absent publication
 cannot produce a new total. The existing destination CAS still applies.
 
+For a retry of an already committed dependent step, the destination marker
+can establish an earlier success even if an input has since advanced. A
+matching marker is a hint until the publisher rechecks it under the target
+lock, validates ownership and schema, and reads the row count. The resulting
+receipt reports `verified-existing` with zero new writes. A new token still
+requires every source check.
+
 The protected API continues to admit independent roots only. A dependent plan
 also requires an authorized complete topology and dependency closure before
 dispatch. This guard is necessary for that admission.

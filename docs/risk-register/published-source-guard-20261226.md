@@ -27,6 +27,10 @@ lock and holds it through the destination transaction. A missing or replaced
 source raises `STALE_PUBLICATION_SOURCE`. Existing source schema checks and
 destination CAS remain authoritative.
 
+An acknowledged or recovered publication can outlive the version of an
+input. Replay checks the destination token, ownership, schema and row count
+under its own lock. A retry of that committed token writes zero rows.
+
 ## Rollout and detection
 
 Drain active workers and deploy the plugin and PostgreSQL adapter together.
