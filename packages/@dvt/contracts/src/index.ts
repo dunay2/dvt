@@ -172,7 +172,6 @@ export {
   policyErrorToExecutabilityResult,
 } from './contracts/planner/PlannerPolicyVocabulary.v2.js';
 export type {
-  AdapterPolicyMapper,
   ConcurrencyPolicy,
   PlannerPolicyCategory,
   PlannerPolicyClassSet,

@@ -5,41 +5,6 @@ import { CONTRACTS_ERROR_CODE, DvtContractError } from '../../errorContract.js';
 import type { ExecutionStepRetryPolicyV1 } from './ExecutionPlan.v1.js';
 import type { ExecutabilityValidationResult } from './PlanExecutabilityValidation.v1.js';
 
-// ── Migration compatibility note ──────────────────────────────────────────────
-//
-// Stage 1.1 (Slice 2, commit 76ea442) removed the old raw-numeric PlannerPolicies
-// type from the public planner boundary. Callers that previously passed:
-//
-//   policies: { stepTimeoutMs: 60_000, maxRetries: 3, backoffMs: 1_000 }
-//
-// must migrate to the canonical class vocabulary:
-//
-//   policies: {
-//     timeout:     { kind: 'budget',     maxSeconds: 60 },
-//     retry:       { kind: 'at-most-N',  maxAttempts: 4 },  // 1 initial + 3 retries
-//     concurrency: { kind: 'bounded',    maxParallel: N },   // if applicable
-//   }
-//
-// Notes:
-//  - `stepTimeoutMs` maps to `timeout.kind='budget', maxSeconds = stepTimeoutMs / 1000`.
-//  - `maxRetries` maps to `retry.kind='at-most-N', maxAttempts = maxRetries + 1`
-//    (canonical maxAttempts counts total attempts including the first execution).
-//  - `backoffMs` has no direct mapping on the public planner input vocabulary.
-//    The planner now materializes the governed canonical retry/backoff profile
-//    onto `ExecutionStep.retryPolicy` using repository defaults for interval
-//    and coefficient values.
-//  - `maxInFlight` / numeric concurrency maps to `concurrency.kind='bounded',
-//    maxParallel = maxInFlight`.
-//  - Omitting a class uses the planner's governed default for that dimension.
-//    Explicit `unbounded` removes the corresponding limit where supported.
-//
-// The removed schema artifacts are:
-//  - PlannerPoliciesSchema (use PlannerPolicyClassSetSchema)
-//  - parsePlannerPolicies  (use parsePlannerPolicyClassSet from validation.ts)
-//  - PlannerPolicies.v2.schema.json (replaced by PlannerPolicyClassSet.v2.schema.json)
-//
-// ─────────────────────────────────────────────────────────────────────────────
-
 /**
  * Canonical retry vocabulary for planner-authored runtime-neutral policy.
  *
@@ -84,8 +49,8 @@ export const TimeoutPolicySchema = z.discriminatedUnion('kind', [
 /**
  * Canonical concurrency vocabulary for planner-authored runtime-neutral policy.
  *
- * Stage 1.1 models concurrency as a plan-wide execution limit, not a
- * per-step-kind override matrix.
+ * The workflow applies one step admission limit per Run. Worker process
+ * capacity belongs to the deployment.
  */
 export const ConcurrencyPolicySchema = z.discriminatedUnion('kind', [
   z
@@ -138,9 +103,7 @@ export interface UnsupportedPlannerPolicyDetails<
  * Typed failure for adapters that cannot faithfully honor a canonical planner
  * policy.
  *
- * Throw this from `AdapterPolicyMapper` method implementations when a canonical
- * policy class cannot be mapped to a runtime enforcement shape. The executability
- * gate converts it to `ExecutabilityValidationResult { code: 'POLICY_UNSUPPORTED' }`
+ * The executability boundary can report the rejected class and reason
  * via `policyErrorToExecutabilityResult`.
  */
 export class UnsupportedPlannerPolicyError<
@@ -161,16 +124,6 @@ export class UnsupportedPlannerPolicyError<
     this.name = 'UnsupportedPlannerPolicyError';
     this.details = details;
   }
-}
-
-/**
- * Required adapter mapping boundary from canonical planner policy vocabulary to
- * runtime-specific enforcement config.
- */
-export interface AdapterPolicyMapper<TRetry, TTimeout, TConcurrency> {
-  mapRetry(policy: RetryPolicy): TRetry;
-  mapTimeout(policy: TimeoutPolicy): TTimeout;
-  mapConcurrency(policy: ConcurrencyPolicy): TConcurrency;
 }
 
 // ── Resolved policy seam ─────────────────────────────────────────────────────
@@ -195,27 +148,7 @@ export interface ResolvedPolicies {
 // ── Executability result integration ─────────────────────────────────────────
 
 /**
- * Converts an `UnsupportedPlannerPolicyError` thrown by an adapter's policy
- * mapper into the canonical `ExecutabilityValidationResult` with
- * `code: 'POLICY_UNSUPPORTED'`.
- *
- * ### Usage
- *
- * Adapters that implement `AdapterPolicyMapper` should catch
- * `UnsupportedPlannerPolicyError` in their `IPlanExecutabilityValidator`
- * implementation and delegate to this function rather than constructing the
- * result shape manually:
- *
- * ```ts
- * try {
- *   mapper.mapRetry(plan.policies.retry);
- * } catch (err) {
- *   if (err instanceof UnsupportedPlannerPolicyError) {
- *     return policyErrorToExecutabilityResult(err, planRef.planId, adapterId);
- *   }
- *   throw err;
- * }
- * ```
+ * Project a rejected policy into the canonical POLICY_UNSUPPORTED result.
  *
  * @param err       - The caught `UnsupportedPlannerPolicyError`.
  * @param planId    - Canonical plan identifier from the `PlanRef`.

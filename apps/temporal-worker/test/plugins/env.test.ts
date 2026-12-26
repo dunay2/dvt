@@ -2,14 +2,31 @@ import { describe, expect, it } from 'vitest';
 
 import { loadEnv } from '../../src/plugins/env.js';
 
+const workerEnv = {
+  DATABASE_URL: 'postgres://localhost/dvt',
+  TEMPORAL_ADDRESS: 'temporal:7233',
+  TEMPORAL_NAMESPACE: 'default',
+  TEMPORAL_TASK_QUEUE: 'dvt-temporal',
+};
+
 describe('temporal worker env', () => {
+  it('uses the deployment capacity independently of the workflow budget', () => {
+    const env = loadEnv({ ...workerEnv, DVT_TEMPORAL_ACTIVITY_SLOTS: '3' });
+    expect(env.DVT_TEMPORAL_ACTIVITY_SLOTS).toBe(3);
+  });
+
+  it.each(['', ' ', '0', '-1', '+1', '1.5', '2e1', '0x10', '03', '1 ', 'foo', '9007199254740992'])(
+    'rejects invalid deployment capacity %j before opening resources',
+    (value) => {
+      expect(() => loadEnv({ ...workerEnv, DVT_TEMPORAL_ACTIVITY_SLOTS: value })).toThrow(
+        /DVT_TEMPORAL_ACTIVITY_SLOTS/
+      );
+    }
+  );
+
   it('loads required env with sensible defaults', () => {
-    const env = loadEnv({
-      DATABASE_URL: 'postgres://user:pass@localhost:5432/dvt',
-      TEMPORAL_ADDRESS: 'temporal:7233',
-      TEMPORAL_NAMESPACE: 'default',
-      TEMPORAL_TASK_QUEUE: 'dvt-temporal',
-    });
+    const env = loadEnv(workerEnv);
+    expect(env.DVT_TEMPORAL_ACTIVITY_SLOTS).toBe(100);
 
     expect(env.SERVICE_NAME).toBe('dvt-temporal-worker');
     expect(env.DVT_TEMPORAL_DBT_ENABLED).toBe(false);
@@ -115,42 +132,18 @@ describe('temporal worker env', () => {
     ).toThrow(/object-store/);
   });
 
-  it('requires bundle store config when DBT mode is enabled', () => {
+  it.each([
+    [undefined, /DVT_DBT_BUNDLE_STORE_BACKEND/],
+    ['s3', /DVT_DBT_BUNDLE_S3_BUCKET/],
+    ['file', /DVT_DBT_BUNDLE_FILE_ROOT/],
+  ] as const)('requires the dbt bundle configuration for backend %s', (backend, expected) => {
     expect(() =>
       loadEnv({
-        DATABASE_URL: 'postgres://user:pass@localhost:5432/dvt',
-        TEMPORAL_ADDRESS: 'temporal:7233',
-        TEMPORAL_NAMESPACE: 'default',
-        TEMPORAL_TASK_QUEUE: 'dvt-temporal',
+        ...workerEnv,
         DVT_TEMPORAL_DBT_ENABLED: 'true',
+        DVT_DBT_BUNDLE_STORE_BACKEND: backend,
       })
-    ).toThrow(/DVT_DBT_BUNDLE_STORE_BACKEND/);
-  });
-
-  it('requires bundle bucket when DBT S3 store mode is enabled', () => {
-    expect(() =>
-      loadEnv({
-        DATABASE_URL: 'postgres://user:pass@localhost:5432/dvt',
-        TEMPORAL_ADDRESS: 'temporal:7233',
-        TEMPORAL_NAMESPACE: 'default',
-        TEMPORAL_TASK_QUEUE: 'dvt-temporal',
-        DVT_TEMPORAL_DBT_ENABLED: 'true',
-        DVT_DBT_BUNDLE_STORE_BACKEND: 's3',
-      })
-    ).toThrow(/DVT_DBT_BUNDLE_S3_BUCKET/);
-  });
-
-  it('requires bundle file root when DBT file store mode is enabled', () => {
-    expect(() =>
-      loadEnv({
-        DATABASE_URL: 'postgres://user:pass@localhost:5432/dvt',
-        TEMPORAL_ADDRESS: 'temporal:7233',
-        TEMPORAL_NAMESPACE: 'default',
-        TEMPORAL_TASK_QUEUE: 'dvt-temporal',
-        DVT_TEMPORAL_DBT_ENABLED: 'true',
-        DVT_DBT_BUNDLE_STORE_BACKEND: 'file',
-      })
-    ).toThrow(/DVT_DBT_BUNDLE_FILE_ROOT/);
+    ).toThrow(expected);
   });
 
   it('requires DATABASE_URL', () => {

@@ -10,6 +10,7 @@ export interface TemporalWorkerHealthSnapshot {
   state: TemporalWorkerRuntimeState;
   service: string;
   capabilities: readonly string[];
+  readonly activitySlots: number;
   lastErrorMessage: string | null;
   lastErrorAt: string | null;
   startedAt: string | null;
@@ -17,6 +18,7 @@ export interface TemporalWorkerHealthSnapshot {
 }
 
 interface TemporalWorkerMonitorOptions {
+  readonly activitySlots: number;
   serviceName: string;
   logger: Pick<Logger, 'info' | 'error'>;
   enabledCapabilities: readonly string[];
@@ -32,6 +34,7 @@ const STATES: readonly TemporalWorkerRuntimeState[] = [
 ];
 
 export class TemporalWorkerMonitor {
+  private readonly activitySlots: number;
   private readonly serviceName: string;
   private readonly logger: Pick<Logger, 'info' | 'error'>;
   private readonly enabledCapabilities: readonly string[];
@@ -48,6 +51,7 @@ export class TemporalWorkerMonitor {
 
   public constructor(options: TemporalWorkerMonitorOptions) {
     this.serviceName = options.serviceName;
+    this.activitySlots = options.activitySlots;
     this.logger = options.logger;
     this.enabledCapabilities = Object.freeze([...new Set(options.enabledCapabilities)].sort());
     this.nowMs = options.nowMs ?? (() => Date.now());
@@ -89,6 +93,7 @@ export class TemporalWorkerMonitor {
       state: this.state,
       service: this.serviceName,
       capabilities: this.enabledCapabilities,
+      activitySlots: this.activitySlots,
       lastErrorMessage: this.lastErrorMessage,
       lastErrorAt: toIso(this.lastErrorAtMs),
       startedAt: toIso(this.startedAtMs),
@@ -104,8 +109,6 @@ export class TemporalWorkerMonitor {
 
   public renderMetrics(): string {
     const snapshot = this.getHealthSnapshot();
-    const runStateCircuitSnapshot = this.getRunStateCircuitSnapshot();
-    const runStateCircuitState = runStateCircuitSnapshot?.state ?? 'closed';
     const lines = [
       '# HELP dvt_temporal_worker_up Whether the standalone temporal worker process is alive.',
       '# TYPE dvt_temporal_worker_up gauge',
@@ -113,6 +116,9 @@ export class TemporalWorkerMonitor {
       '# HELP dvt_temporal_worker_ready Whether the worker is ready to poll Temporal.',
       '# TYPE dvt_temporal_worker_ready gauge',
       `dvt_temporal_worker_ready ${snapshot.ready ? 1 : 0}`,
+      '# HELP dvt_temporal_worker_activity_slots Configured remote activity capacity in this worker.',
+      '# TYPE dvt_temporal_worker_activity_slots gauge',
+      `dvt_temporal_worker_activity_slots ${snapshot.activitySlots}`,
       '# HELP dvt_temporal_worker_capability_enabled Configured execution capabilities exposed by this worker.',
       '# TYPE dvt_temporal_worker_capability_enabled gauge',
       ...this.enabledCapabilities.map(
@@ -139,26 +145,7 @@ export class TemporalWorkerMonitor {
       '# HELP dvt_temporal_worker_last_error_timestamp_seconds Unix timestamp of the last runtime error.',
       '# TYPE dvt_temporal_worker_last_error_timestamp_seconds gauge',
       `dvt_temporal_worker_last_error_timestamp_seconds ${this.lastErrorAtMs === null ? 0 : Math.floor(this.lastErrorAtMs / 1000)}`,
-      '# HELP dvt_temporal_worker_run_state_circuit_state Run-state command circuit state.',
-      '# TYPE dvt_temporal_worker_run_state_circuit_state gauge',
-      `dvt_temporal_worker_run_state_circuit_state{state="closed"} ${runStateCircuitState === 'closed' ? 1 : 0}`,
-      `dvt_temporal_worker_run_state_circuit_state{state="open"} ${runStateCircuitState === 'open' ? 1 : 0}`,
-      `dvt_temporal_worker_run_state_circuit_state{state="half_open"} ${runStateCircuitState === 'half_open' ? 1 : 0}`,
-      '# HELP dvt_temporal_worker_run_state_circuit_trip_total Number of circuit trips.',
-      '# TYPE dvt_temporal_worker_run_state_circuit_trip_total counter',
-      `dvt_temporal_worker_run_state_circuit_trip_total ${runStateCircuitSnapshot?.tripCount ?? 0}`,
-      '# HELP dvt_temporal_worker_run_state_circuit_rejection_total Number of fast-fail rejections while circuit is open.',
-      '# TYPE dvt_temporal_worker_run_state_circuit_rejection_total counter',
-      `dvt_temporal_worker_run_state_circuit_rejection_total ${runStateCircuitSnapshot?.rejectionCount ?? 0}`,
-      '# HELP dvt_temporal_worker_run_state_circuit_failure_total Number of guarded state-store failures observed by the breaker.',
-      '# TYPE dvt_temporal_worker_run_state_circuit_failure_total counter',
-      `dvt_temporal_worker_run_state_circuit_failure_total ${runStateCircuitSnapshot?.failureCount ?? 0}`,
-      '# HELP dvt_temporal_worker_run_state_circuit_timeout_total Number of state-store timeouts observed by the breaker.',
-      '# TYPE dvt_temporal_worker_run_state_circuit_timeout_total counter',
-      `dvt_temporal_worker_run_state_circuit_timeout_total ${runStateCircuitSnapshot?.timeoutCount ?? 0}`,
-      '# HELP dvt_temporal_worker_run_state_circuit_half_open_probe_total Number of half-open probe attempts.',
-      '# TYPE dvt_temporal_worker_run_state_circuit_half_open_probe_total counter',
-      `dvt_temporal_worker_run_state_circuit_half_open_probe_total ${runStateCircuitSnapshot?.halfOpenProbeCount ?? 0}`,
+      ...circuitMetrics(this.getRunStateCircuitSnapshot()),
     ];
 
     return `${lines.join('\n')}\n`;
@@ -180,6 +167,33 @@ export class TemporalWorkerMonitor {
       'temporal worker state changed'
     );
   }
+}
+
+function circuitMetrics(runStateCircuitSnapshot: RunStateCommandCircuitSnapshot | null): string[] {
+  const runStateCircuitState = runStateCircuitSnapshot?.state ?? 'closed';
+  return [
+    '# HELP dvt_temporal_worker_run_state_circuit_state Run-state command circuit state.',
+    '# TYPE dvt_temporal_worker_run_state_circuit_state gauge',
+    ...['closed', 'open', 'half_open'].map(
+      (state) =>
+        `dvt_temporal_worker_run_state_circuit_state{state="${state}"} ${runStateCircuitState === state ? 1 : 0}`
+    ),
+    '# HELP dvt_temporal_worker_run_state_circuit_trip_total Number of circuit trips.',
+    '# TYPE dvt_temporal_worker_run_state_circuit_trip_total counter',
+    `dvt_temporal_worker_run_state_circuit_trip_total ${runStateCircuitSnapshot?.tripCount ?? 0}`,
+    '# HELP dvt_temporal_worker_run_state_circuit_rejection_total Number of fast-fail rejections while circuit is open.',
+    '# TYPE dvt_temporal_worker_run_state_circuit_rejection_total counter',
+    `dvt_temporal_worker_run_state_circuit_rejection_total ${runStateCircuitSnapshot?.rejectionCount ?? 0}`,
+    '# HELP dvt_temporal_worker_run_state_circuit_failure_total Number of guarded state-store failures observed by the breaker.',
+    '# TYPE dvt_temporal_worker_run_state_circuit_failure_total counter',
+    `dvt_temporal_worker_run_state_circuit_failure_total ${runStateCircuitSnapshot?.failureCount ?? 0}`,
+    '# HELP dvt_temporal_worker_run_state_circuit_timeout_total Number of state-store timeouts observed by the breaker.',
+    '# TYPE dvt_temporal_worker_run_state_circuit_timeout_total counter',
+    `dvt_temporal_worker_run_state_circuit_timeout_total ${runStateCircuitSnapshot?.timeoutCount ?? 0}`,
+    '# HELP dvt_temporal_worker_run_state_circuit_half_open_probe_total Number of half-open probe attempts.',
+    '# TYPE dvt_temporal_worker_run_state_circuit_half_open_probe_total counter',
+    `dvt_temporal_worker_run_state_circuit_half_open_probe_total ${runStateCircuitSnapshot?.halfOpenProbeCount ?? 0}`,
+  ];
 }
 
 function escapeMetricLabel(value: string): string {

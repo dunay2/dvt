@@ -276,6 +276,36 @@ For broader policy context, see [determinism-tooling.md](../../dev/determinism-t
 - Worker lifecycle emits structured logs, traces, counters, and duration histograms.
 - Unexpected `worker.run()` failure is recorded explicitly instead of remaining an unobserved runtime exit.
 
+#### Remote activity capacity (#2663, #4357)
+
+```mermaid
+flowchart LR
+  Plan[PreviewPlan concurrency] --> Compiler[Planner]
+  Compiler --> Budget[RunPlanWorkflow maxInFlight per Run]
+  Budget --> Queue[Ready activities on task queue]
+  Environment[DVT_TEMPORAL_ACTIVITY_SLOTS] --> Config[Worker startup configuration]
+  Config --> Host[TemporalWorkerHost]
+  Config --> Ops[Health and configured slots gauge]
+  Host --> Slots[Worker.create remote activity slots]
+  Queue --> Slots
+```
+
+The scheduler bounds ready steps per Run (#2819). The old policy mapper
+had no production caller. Worker deployments share a task queue across Runs.
+The deployment sets `DVT_TEMPORAL_ACTIVITY_SLOTS` once at startup. An absent
+value gives 100 slots, matching the pinned TypeScript SDK default. Supply a
+positive decimal integer with no sign, spaces or leading zeros, representable
+as a safe JavaScript integer. Invalid input stops startup before resources
+are opened. Restart the worker to apply a new capacity.
+
+The same value reaches `Worker.create.maxConcurrentActivityTaskExecutions`,
+`activitySlots` in the operational health and readiness responses, and the
+`dvt_temporal_worker_activity_slots` gauge. This is the configured denominator
+for remote activities in that process. Free slots, throughput and queue depth
+require separate measurements. Workflow-task and local-activity slots keep
+their independent SDK settings. Step retry handling and activity timeouts are
+owned by the workflow code in section 4.
+
 ### 7.2 Client manager
 
 - Lazy-connect with connection de-dup (`connect()` memoizes in-flight promise).
