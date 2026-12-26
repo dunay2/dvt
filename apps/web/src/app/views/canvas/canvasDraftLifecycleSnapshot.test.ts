@@ -1,3 +1,4 @@
+import { WorkspaceGraphAuthoringDraftSchema } from '@dvt/contracts';
 import { describe, expect, it } from 'vitest';
 
 import type { CanonicalNode } from '../../types/canonical';
@@ -31,19 +32,24 @@ describe('canvas draft lifecycle snapshot', () => {
       title: 'Sales',
       publicationRequirements: [{ publicationId: 'b', requires: ['a'] }],
     };
-    const payload = buildCurrentDraftPayload(
-      { a: { x: 0, y: 0 }, b: { x: 1, y: 0 } },
-      {
-        syncState: 'editing',
-        draftRevision: 'rev-1',
-        baseline: { record: null },
-        workingSet: { visibleNodeIds: ['a', 'b'], visibleEdges: [], pendingExplicitNodeIds: [] },
-        localNodeCatalog: {},
-      },
-      { canvas, baseline: null },
-      { canonicalNodes: nodes, canonicalEdges: [] }
-    );
+    const snapshot = (visibleNodeIds: string[]): ReturnType<typeof buildCurrentDraftPayload> =>
+      buildCurrentDraftPayload(
+        { a: { x: 0, y: 0 }, b: { x: 1, y: 0 } },
+        {
+          syncState: 'editing',
+          draftRevision: 'rev-1',
+          baseline: { record: null },
+          workingSet: { visibleNodeIds, visibleEdges: [], pendingExplicitNodeIds: [] },
+          localNodeCatalog: {},
+        },
+        { canvas, baseline: null },
+        { canonicalNodes: nodes, canonicalEdges: [] }
+      );
+    const payload = snapshot(['a', 'b']);
     expect(payload.canvas).toEqual(canvas);
+    const removed = snapshot(['a']);
+    expect(removed.canvas).not.toHaveProperty('publicationRequirements');
+    expect(WorkspaceGraphAuthoringDraftSchema.parse(removed).nodeIds).toEqual(['a']);
     expect(normalizeProjectCanvasDraft(payload).canvases?.[0]?.canvas).toEqual(canvas);
   });
 

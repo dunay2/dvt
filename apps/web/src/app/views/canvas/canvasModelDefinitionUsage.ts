@@ -28,7 +28,7 @@ function hasSemanticConsumer(nodes: readonly CanonicalNode[], ids: ReadonlySet<s
 }
 
 function collectConsumerNames(
-  flow: Pick<Flow, 'nodes' | 'edges' | 'nodeIds'>,
+  flow: WorkspaceGraphAuthoringDraft,
   uses: Map<string, string>,
   sibling?: string
 ): void {
@@ -46,12 +46,15 @@ function collectConsumerNames(
 }
 
 function collectFlowReferences(
-  flow: Pick<Flow, 'edges' | 'nodeIds'>,
+  flow: WorkspaceGraphAuthoringDraft,
   uses: Map<string, string>,
   names: ReadonlyMap<string, string>,
   sibling?: string
 ): void {
-  for (const edge of flow.edges) {
+  const prerequisites = (flow.canvas.publicationRequirements ?? []).flatMap((rule) =>
+    rule.requires.map((sourceId) => ({ sourceId, targetId: rule.publicationId }))
+  );
+  for (const edge of [...flow.edges, ...prerequisites]) {
     uses.set(edge.sourceId, sibling ?? names.get(edge.targetId) ?? edge.targetId);
     if (sibling) uses.set(edge.targetId, sibling);
   }

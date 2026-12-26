@@ -208,17 +208,20 @@ function includesEndpoints(ids: ReadonlySet<string>, edge: CanvasDraftEdge): boo
 }
 
 function projectCanvasDocument(
-  canvas: CanvasAuthoringDraftBuildInput['canvas']
+  canvas: CanvasAuthoringDraftBuildInput['canvas'],
+  visibleIds: ReadonlySet<string>
 ): WorkspaceGraphAuthoringDraft['canvas'] {
-  const { id, kind, title, environmentId, layout, publicationRequirements, defaultPermission } =
-    canvas;
+  const { id, kind, title, environmentId, layout, defaultPermission } = canvas;
+  const publicationRequirements = canvas.publicationRequirements?.filter((rule) =>
+    visibleIds.has(rule.publicationId)
+  );
   return {
     kind,
     title,
     ...(id == null ? {} : { id }),
     ...(environmentId == null ? {} : { environmentId }),
     ...(layout == null ? {} : { layout }),
-    ...(publicationRequirements == null ? {} : { publicationRequirements }),
+    ...(publicationRequirements?.length ? { publicationRequirements } : {}),
     ...(defaultPermission == null ? {} : { defaultPermission }),
   };
 }
@@ -244,7 +247,7 @@ export function buildCanvasAuthoringDraft(
   ];
 
   return {
-    canvas: projectCanvasDocument(input.canvas),
+    canvas: projectCanvasDocument(input.canvas, visibleIds),
     nodeIds: [...input.nodeIds],
     nodePositions: { ...input.nodePositions },
     nodes: semanticNodeIds.map((nodeId) => {

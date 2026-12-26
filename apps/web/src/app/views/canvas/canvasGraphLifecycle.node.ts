@@ -11,6 +11,22 @@ import type {
 } from './canvasGraphLifecycle.types';
 import type { CanonicalNode } from '../../types/canonical';
 
+function removesRequiredPublication(
+  session: CanvasDraftSession,
+  removed: readonly string[]
+): boolean {
+  const rules = session.baseline.record?.draft.canvas.publicationRequirements;
+  if (!rules) return false;
+  const remaining = new Set(session.workingSet.visibleNodeIds);
+  const removedIds = new Set(removed);
+  return rules.some(
+    (rule) =>
+      remaining.has(rule.publicationId) &&
+      !removedIds.has(rule.publicationId) &&
+      rule.requires.some((id) => removedIds.has(id))
+  );
+}
+
 function applyNodeRemovalState(
   state: CanvasGraphLifecycleState,
   removedNodeIds: string[],
@@ -46,7 +62,8 @@ function remove(
   nodeId: string
 ): CanvasGraphLifecycleNodeRemovalResult {
   const nodeToRemove = state.nodes.find((node) => node.id === nodeId);
-  if (!nodeToRemove) return { outcome: 'noop', state };
+  if (!nodeToRemove || removesRequiredPublication(state.draftSession, [nodeId]))
+    return { outcome: 'noop', state };
   return {
     outcome: 'removed',
     removedNodeName: String(nodeToRemove.data?.name ?? nodeId),
@@ -79,6 +96,7 @@ function applyChanges(
     };
   }
 
+  if (removesRequiredPublication(state.draftSession, removedNodeIds)) return state;
   return applyNodeRemovalState(state, removedNodeIds, nextNodes);
 }
 

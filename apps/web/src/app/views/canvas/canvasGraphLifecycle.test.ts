@@ -41,6 +41,44 @@ function buildState(): CanvasGraphLifecycleState {
 }
 
 describe('canvasGraphLifecycle', () => {
+  it('blocks removal of a required publication until its consumer also leaves the Flow', () => {
+    const state = buildState();
+    const { visibleNodeIds: nodeIds } = state.draftSession.workingSet;
+    state.draftSession.baseline.record = {
+      revision: 'rev-1',
+      savedAt: '2026-12-26T00:00:00Z',
+      draft: {
+        canvas: {
+          kind: 'project',
+          title: 'Sales',
+          publicationRequirements: [{ publicationId: 'sink-node', requires: ['source-node'] }],
+        },
+        nodeIds,
+        edges: [],
+        nodePositions: {},
+        nodes: nodeIds.map((id) => ({
+          id,
+          name: id,
+          pluginId: 'dvt',
+          kind: 'dvt:transform',
+          role: 'transform',
+          status: 'idle',
+          tags: [],
+        })),
+      },
+    };
+    expect(canvasGraphLifecycle.node.remove(state, 'source-node')).toEqual({
+      outcome: 'noop',
+      state,
+    });
+    const removal = { type: 'remove', id: 'source-node' } as const;
+    expect(canvasGraphLifecycle.node.applyChanges(state, [removal])).toBe(state);
+    const both = canvasGraphLifecycle.node.applyChanges(state, [
+      removal,
+      { type: 'remove', id: 'sink-node' },
+    ]);
+    expect(both.draftSession.workingSet.visibleNodeIds).toEqual([]);
+  });
   it('replaces visible edges on the draft aggregate from canvas edges', () => {
     const nextSession = canvasGraphLifecycle.edge.replaceVisible(buildDraftSession(), [
       { id: 'edge-2', source: 'sink-node', target: 'source-node' },

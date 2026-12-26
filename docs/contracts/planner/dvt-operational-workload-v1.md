@@ -183,6 +183,10 @@ would yield the same dependency. The activity verifies the exact dependency
 set against the bound siblings. Only physical inputs supply source publication
 tokens to PostgreSQL. A mandatory predecessor must succeed, even when its
 table is never read by the consumer. A failed layer blocks subsequent layers.
+The draft command removes a rule with its consumer. Removing a prerequisite
+of a surviving publication is rejected before the visible graph changes.
+A batch may remove the consumer and its predecessor together. Saved
+definition removal counts a prerequisite as a use of the definition.
 This slice does not introduce failure routing, stage authoring or a separate
 policy store.
 
