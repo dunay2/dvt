@@ -16,6 +16,7 @@ import {
   type DvtPostgresRelationTargetV1,
   type DvtOperationalRejection,
   type ExecutionPlan,
+  type WorkspaceGraphAuthoringDraft,
 } from '@dvt/contracts';
 import { jcsCanonicalize } from '@dvt/crypto';
 
@@ -33,10 +34,22 @@ import {
   type IWorkspaceGraphDraftStore,
 } from '../../ports/workspaceGraphDraft.js';
 
-import { includesPublishedInputs } from './postgresPublicationTopology.js';
+import {
+  includesPublishedInputs,
+  matchesPublicationRequirements,
+} from './postgresPublicationTopology.js';
 import { isPostgresPublication, postgresRunSelection } from './postgresRunSelection.js';
 
 type DraftReader = Pick<IWorkspaceGraphDraftStore, 'read'>;
+
+function matchesSavedDependencies(
+  draft: WorkspaceGraphAuthoringDraft,
+  workloads: readonly DvtOperationalRunWorkloadV1[]
+): boolean {
+  return (
+    matchesPublicationRequirements(draft, workloads) && includesPublishedInputs(draft, workloads)
+  );
+}
 
 async function currentPreview(
   reader: DraftReader,
@@ -55,7 +68,7 @@ async function currentPreview(
   return (
     draft.success &&
     (draft.data.activeCanvasId ?? draft.data.canvas.id) === workload.graph.canvasId &&
-    includesPublishedInputs(draft.data, workloads)
+    matchesSavedDependencies(draft.data, workloads)
   );
 }
 

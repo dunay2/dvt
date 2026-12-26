@@ -152,6 +152,47 @@ describeIfPostgres('protected DVT Preview integration', () => {
     };
   }
 
+  it('requires an independent publication even when its table is not an input', async () => {
+    const draft = instanceDraft(instanceDraft(await sharedDraft(), 'tf'), 'gc');
+    const baseline = await planPreview(draft)(['gc', 'tf']);
+    draft.canvas = {
+      ...draft.canvas,
+      publicationRequirements: [{ publicationId: 'gc', requires: ['tf'] }],
+    };
+    const partial = await submitPreview(draft)(['gc']);
+    expect(partial).toMatchObject({
+      kind: 'selection-rejected',
+      rejection: { cause: 'dvt_run_dependent_target' },
+    });
+    expect(partial).not.toHaveProperty('planRef');
+    const selected = await planPreview(draft)(['gc', 'tf']);
+    expect(selected.planRef.sha256).not.toEqual(baseline.planRef.sha256);
+    expect(selected.plan.steps.map(({ stepId, dependsOn }) => ({ stepId, dependsOn }))).toEqual([
+      { stepId: 'tf', dependsOn: [] },
+      { stepId: 'gc', dependsOn: ['tf'] },
+    ]);
+    const controlled = DvtOperationalRunWorkloadV1Schema.parse(
+      selected.plan.steps[1]!.stepTypeConfig
+    );
+    expect(controlled.requiredPublications).toEqual(['tf']);
+    expect(controlled.targetProjection.sourceSchemas).toMatchObject([
+      { schema: 'canarias', table: 'ventas_gc' },
+    ]);
+    expect((await planPreview(draft)(['tf', 'gc'])).planRef).toEqual(selected.planRef);
+  });
+
+  it('rejects a cycle formed by a physical input and an explicit prerequisite', async () => {
+    const draft = await dependentDraft();
+    draft.canvas = {
+      ...draft.canvas,
+      publicationRequirements: [{ publicationId: 'gc', requires: ['total'] }],
+    };
+    expect(await submitPreview(draft)(['gc', 'tf', 'total'])).toMatchObject({
+      kind: 'selection-rejected',
+      rejection: { cause: 'dvt_run_dependent_target' },
+    });
+  });
+
   it('persists one typed source as a single table publication', async () => {
     const draft = await sharedDraft();
     const model = draft.nodes.find((node) => node.role === 'transform')!;
@@ -231,7 +272,8 @@ describeIfPostgres('protected DVT Preview integration', () => {
   });
 
   it('persists a dependent closure with the same plan identity for either selection order', async () => {
-    const execute = planPreview(await dependentDraft());
+    const draft = await dependentDraft();
+    const execute = planPreview(draft);
     const roots = ['tf', 'total', 'gc'];
     const plan = await execute(roots, { kind: 'bounded', maxParallel: 2 });
     const steps = plan.plan.steps;
@@ -249,6 +291,14 @@ describeIfPostgres('protected DVT Preview integration', () => {
     ]);
     const replay = await execute([...roots].reverse(), { kind: 'bounded', maxParallel: 2 });
     expect(replay.planRef).toEqual(plan.planRef);
+    draft.canvas = {
+      ...draft.canvas,
+      publicationRequirements: [{ publicationId: 'total', requires: ['tf'] }],
+    };
+    const guarded = await planPreview(draft)(roots, { kind: 'bounded', maxParallel: 2 });
+    expect(guarded.planRef.sha256).not.toEqual(plan.planRef.sha256);
+    expect(guarded.plan.steps[2]!.dependsOn).toEqual(['gc', 'tf']);
+    expect(guarded.plan.steps[2]!.stepTypeConfig).toMatchObject({ requiredPublications: ['tf'] });
   }, 30000);
 
   it('stores three complete instance publications in one plan independently of root order', async () => {

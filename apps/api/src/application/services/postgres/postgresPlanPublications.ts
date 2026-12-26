@@ -18,7 +18,11 @@ import { compareGraphIds } from '../compareGraphIds.js';
 import type { DvtOperationalWorkloadProjectionResult } from '../dvtOperationalWorkloadProjector.js';
 import type { AuthorizedExecutableSubgraphResolution } from '../resolveAuthorizedExecutableSubgraph.js';
 
-import { includesPublishedInputs, publicationTopology } from './postgresPublicationTopology.js';
+import {
+  includesPublishedInputs,
+  publicationTopology,
+  requiredPublications,
+} from './postgresPublicationTopology.js';
 
 type Approved = Extract<AuthorizedExecutableSubgraphResolution, { ok: true }>['value'];
 type Branch = Pick<ExecutableSubgraph, 'nodeIds' | 'edgeIds'> & { readonly root: string };
@@ -76,17 +80,29 @@ function assemblePublications(
         return { ok: true, graphSource: graphs[0]! };
       return { ok: false, ...DVT_REJECTIONS.runIntentRequired };
     }
-    workloads.push(parsed.data);
+    const required = requiredPublications(draft, node.nodeId);
+    workloads.push(required ? { ...parsed.data, requiredPublications: required } : parsed.data);
   }
   const topology = publicationTopology(workloads);
   if (!topology.ok) return topology;
   if (!includesPublishedInputs(draft, workloads))
     return { ok: false, ...DVT_REJECTIONS.runDependentTarget };
-  const ordered = nodes.map((node) => ({
+  const ordered = nodes.map((node, index) => ({
     ...node,
+    stepTypeConfig: workloads[index]!,
     dependsOn: [...topology.dependencies.get(node.nodeId)!],
   }));
   return { ok: true, graphSource: { ...graphs[0]!, nodes: ordered } };
+}
+
+function includesRequirements(
+  draft: Approved['authorizedDraft']['draft'],
+  branches: readonly Branch[]
+): boolean {
+  const roots = new Set(branches.map((branch) => branch.root));
+  return branches.every(({ root }) =>
+    (requiredPublications(draft, root) ?? []).every((id) => roots.has(id))
+  );
 }
 
 export async function projectPostgresPublications(
@@ -96,6 +112,9 @@ export async function projectPostgresPublications(
 ): Promise<DvtOperationalWorkloadProjectionResult> {
   const branches = branchesOf(graph, derive);
   if (!branches?.length) return { ok: false, ...DVT_REJECTIONS.previewWorkloadProjectionFailed };
+  const { draft } = graph.authorizedDraft;
+  if (!includesRequirements(draft, branches))
+    return { ok: false, ...DVT_REJECTIONS.runDependentTarget };
   const graphs: GenericGraphSourceV1[] = [];
   for (const branch of branches) {
     const projected = await project(branch);
@@ -105,5 +124,5 @@ export async function projectPostgresPublications(
       return { ok: false, ...DVT_REJECTIONS.projectionStale };
     graphs.push(projected.graphSource);
   }
-  return assemblePublications(graphs, graph.authorizedDraft.draft);
+  return assemblePublications(graphs, draft);
 }

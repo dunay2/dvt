@@ -49,6 +49,7 @@ Open technical and delivery risks that still need mitigation or explicit accepta
 - [Project edits can target an unauthorized or superseded scope](project-administration-20261129.md)
 - [Protect the reviewed model and its files](canvas-native-dbt-publication-20261221.md)
 - [Protected Flow publication policy and plan identity](flow-publication-limit-20261226.md)
+- [Publishing before a required predecessor succeeds](flow-publication-requirements-20261226.md)
 - [Readable SQL inspection](readable-model-sql-20261116.md)
 - [Remote activity capacity across shared Temporal queues](temporal-worker-activity-slots-20261226.md)
 - [Removal of a changed Flow view](flow-view-removal-20261222.md)

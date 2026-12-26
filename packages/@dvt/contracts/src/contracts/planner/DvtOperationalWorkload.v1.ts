@@ -17,6 +17,7 @@ import {
   DvtOperationalWorkloadSemanticRefSchema,
   addDvtOperationalWorkloadIdentityIssues,
 } from './DvtOperationalWorkload.shared.js';
+import { RequiredPublicationsSchema } from './DvtPublicationRequirements.v1.js';
 import type { PlanOwnership } from './ExecutionPlan.v1.js';
 import {
   DvtPostgresSinkPublicationV1Schema,
@@ -75,6 +76,7 @@ export const DvtOperationalRunWorkloadV1Schema = DvtOperationalWorkloadEnvelopeS
   targetProjection: DvtOperationalRunTargetProjectionRefSchema,
   output: DvtOperationalRunOutputSchema,
   publicationBoundaries: z.array(DvtPostgresSinkPublicationV1Schema).max(1),
+  requiredPublications: RequiredPublicationsSchema.optional(),
 })
   .strict()
   .superRefine((workload, context) => {
@@ -104,7 +106,15 @@ export const DvtOperationalRunWorkloadV1Schema = DvtOperationalWorkloadEnvelopeS
       });
     }
     if (workload.publicationBoundaries.length > 1) return;
-    const target = resolveDvtPostgresPublication(workload).target.connectionRef;
+    const publication = resolveDvtPostgresPublication(workload);
+    if (workload.requiredPublications?.includes(publication.nodeId)) {
+      context.addIssue({
+        code: 'custom',
+        path: ['requiredPublications'],
+        message: 'A publication cannot require itself.',
+      });
+    }
+    const target = publication.target.connectionRef;
     if (
       target.schemaVersion !== workload.connectionRef.schemaVersion ||
       target.connectionId !== workload.connectionRef.connectionId ||

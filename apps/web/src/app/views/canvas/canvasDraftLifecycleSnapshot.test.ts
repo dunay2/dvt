@@ -1,8 +1,10 @@
+import { WorkspaceGraphAuthoringDraftSchema } from '@dvt/contracts';
 import { describe, expect, it } from 'vitest';
 
 import type { CanonicalNode } from '../../types/canonical';
 import type { CanvasDraftSession } from './canvasDraftSession';
 import { readNewCanvasCardPositions } from './canvasNodePlacement';
+import { normalizeProjectCanvasDraft } from './canvasProjectCanvasLifecycle';
 import {
   buildCurrentDraftPayload,
   isCurrentDraftProjectable,
@@ -22,6 +24,35 @@ function buildNode(overrides: Partial<CanonicalNode> & Pick<CanonicalNode, 'id'>
 }
 
 describe('canvas draft lifecycle snapshot', () => {
+  it('retains the required publication when editing the Flow', () => {
+    const nodes = ['a', 'b'].map((id) => buildNode({ id, pluginId: 'dvt' }));
+    const canvas = {
+      id: 'sales',
+      kind: 'project',
+      title: 'Sales',
+      publicationRequirements: [{ publicationId: 'b', requires: ['a'] }],
+    };
+    const snapshot = (visibleNodeIds: string[]): ReturnType<typeof buildCurrentDraftPayload> =>
+      buildCurrentDraftPayload(
+        { a: { x: 0, y: 0 }, b: { x: 1, y: 0 } },
+        {
+          syncState: 'editing',
+          draftRevision: 'rev-1',
+          baseline: { record: null },
+          workingSet: { visibleNodeIds, visibleEdges: [], pendingExplicitNodeIds: [] },
+          localNodeCatalog: {},
+        },
+        { canvas, baseline: null },
+        { canonicalNodes: nodes, canonicalEdges: [] }
+      );
+    const payload = snapshot(['a', 'b']);
+    expect(payload.canvas).toEqual(canvas);
+    const removed = snapshot(['a']);
+    expect(removed.canvas).not.toHaveProperty('publicationRequirements');
+    expect(WorkspaceGraphAuthoringDraftSchema.parse(removed).nodeIds).toEqual(['a']);
+    expect(normalizeProjectCanvasDraft(payload).canvases?.[0]?.canvas).toEqual(canvas);
+  });
+
   it('distinguishes hidden configuration from visible links by both endpoints', () => {
     const visible = { sourceId: 'a', targetId: 'b' };
     const hidden = { sourceId: 'a', targetId: 'c' };

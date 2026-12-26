@@ -62,6 +62,7 @@ Evidence documents that justify or validate relevant changes.
 - [LOCAL generation persistence candidate evidence](ED-20261017-local-generation-persistence.md)
 - [LOCAL storage boundary candidate evidence](ED-20261017-local-data-storage-boundary.md)
 - [Logical dbt bindings in Canvas and SQL](ED-20261214-dbt-logical-bindings.md)
+- [Mandatory Flow publication prerequisites](ED-20261226-flow-publication-requirements.md)
 - [Manual semantic entities in Raven](ED-20261215-semantic-entities.md)
 - [Measured PostgreSQL previews](ED-20261220-postgres-preview-experiment.md)
 - [Named PostgreSQL literal inputs and calendar totals](ED-20261221-postgres-literal-cte.md)

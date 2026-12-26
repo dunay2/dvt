@@ -150,9 +150,34 @@ describe('DvtPostgresStepActivity', () => {
     expect(execute).toHaveBeenCalledOnce();
   });
 
+  it('validates a mandatory sibling without inventing a physical input', async () => {
+    const source = buildDvtWorkload();
+    const sink = { ...buildDvtSinkWorkload(), requiredPublications: ['transform-a'] };
+    const context = buildRunExecutionContext([source, sink]);
+    const execute = vi.fn(async ({ step }: DvtPostgresPluginExecutionInput) => ({
+      stepId: step.stepId,
+      status: 'COMPLETED' as const,
+    }));
+    const activity = new DvtPostgresStepActivity({
+      runExecutionContextReader: { resolve: async () => context },
+      runner: { execute },
+    });
+    const step = { ...buildStep(sink), stepId: 'sink-a' };
+    await activity.execute({ ...step, dependsOn: ['transform-a'] }, buildStepContext());
+    expect(execute).toHaveBeenCalledWith(
+      expect.objectContaining({
+        pluginContext: expect.objectContaining({ sourcePublications: [] }),
+      })
+    );
+    await expect(activity.execute({ ...step, dependsOn: [] }, buildStepContext())).rejects.toThrow(
+      'DVT_PUBLICATION_DEPENDENCIES_INVALID'
+    );
+    expect(execute).toHaveBeenCalledOnce();
+  });
+
   it('passes the matching publication token for each managed input', async () => {
     const source = buildDvtWorkload();
-    const sink = buildDvtSinkWorkload();
+    const sink = { ...buildDvtSinkWorkload(), requiredPublications: ['transform-a'] };
     sink.targetProjection.sourceSchemas = [
       {
         schema: 'analytics',

@@ -26,7 +26,13 @@ export type Scenario = Readonly<{
   start: () => Promise<Handle>;
 }>;
 
-function buildRun(fixture: Fixture, tf: Barrier, targets: string[], previous: Receipt[]): Run {
+function buildRun(
+  fixture: Fixture,
+  tf: Barrier,
+  targets: string[],
+  options: { previous: Receipt[]; requireTf: boolean }
+): Run {
+  const { previous, requireTf } = options;
   const [gc, tenerife, total] = targets;
   const source = (table: string): Run['publications'][number]['sourceSchemas'][number] => ({
     table,
@@ -64,10 +70,10 @@ function buildRun(fixture: Fixture, tf: Barrier, targets: string[], previous: Re
         sql:
           'SELECT order_id, status FROM public.' +
           gc +
-          ' UNION ALL SELECT order_id, status FROM public.' +
-          tenerife,
+          (requireTf ? '' : ' UNION ALL SELECT order_id, status FROM public.' + tenerife),
         dependsOn: ['gc', 'tf'],
-        sourceSchemas: [source(gc!), source(tenerife!)],
+        sourceSchemas: requireTf ? [source(gc!)] : [source(gc!), source(tenerife!)],
+        ...(requireTf ? { requiredPublications: ['tf'] } : {}),
         expectedPredecessorToken: expected('total'),
       },
     ],
@@ -128,7 +134,8 @@ async function publishPrevious(
 }
 
 export async function withDependentPublication(
-  check: (scenario: Scenario) => Promise<void>
+  check: (scenario: Scenario) => Promise<void>,
+  requireTf = false
 ): Promise<void> {
   await withPublicationFixture(3, async (fixture, targets, source) => {
     const tf = await createPublicationBarrier(fixture.postgres, source.name + '0');
@@ -136,10 +143,10 @@ export async function withDependentPublication(
       await fixture.postgres.query(
         'UPDATE public.' + tf.name + " SET order_id = 8, status = 'island'"
       );
-      const initial = buildRun(fixture, tf, targets[0]!, []);
+      const initial = buildRun(fixture, tf, targets[0]!, { previous: [], requireTf });
       const stored = await storePublicationPlan(fixture, initial);
       const previous = await publishPrevious(fixture, await prepareRun(fixture, initial, stored));
-      const run = buildRun(fixture, tf, targets[0]!, previous);
+      const run = buildRun(fixture, tf, targets[0]!, { previous, requireTf });
       const prepared = await prepareRun(fixture, run, stored);
       await check({ fixture, tf, previous, run, start: () => startWorkflow(prepared) });
     } finally {

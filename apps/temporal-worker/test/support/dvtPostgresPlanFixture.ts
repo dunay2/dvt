@@ -24,6 +24,7 @@ export type Publication = Readonly<{
   sql: string;
   sourceSchemas: Sources;
   dependsOn: string[];
+  requiredPublications?: string[];
   expectedPredecessorToken: string;
 }>;
 export type SqlArtifact = { storageUri: string; sha256: string; sizeBytes: number };
@@ -67,7 +68,7 @@ export function createDvtPostgresExecutionPlan(input: DvtPostgresPlanFixtureInpu
 
 function postgresStep(
   input: DvtPostgresPlanFixtureInput,
-  { relation, stepId, dependsOn, sourceSchemas, artifact }: Projected
+  { relation, stepId, dependsOn, sourceSchemas, artifact, requiredPublications }: Projected
 ): ExecutionPlan['steps'][number] {
   const semanticPlanSha256 = digest('semantic:select-order');
   const schemaDigestSha256 = createDvtPostgresOutputSchemaDigestV1({
@@ -83,6 +84,7 @@ function postgresStep(
     stepTypeConfig: DvtOperationalRunWorkloadV1Schema.parse({
       schemaVersion: 'dvt-operational-workload.v1',
       executionIntent: 'run',
+      ...(requiredPublications ? { requiredPublications } : {}),
       concurrency: { maxInFlight: input.maxInFlight },
       scope: {
         tenantId: input.tenantId,

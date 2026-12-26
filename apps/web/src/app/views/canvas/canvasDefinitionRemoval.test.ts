@@ -88,6 +88,17 @@ function consumer(): CanonicalNode {
 }
 
 describe('confirmed project definition removal', () => {
+  it('protects the prerequisite of an independent publication in the saved catalog', () => {
+    const { record, session, sales } = fixture([model('orders')]);
+    record.draft.canvas.publicationRequirements = [
+      { publicationId: 'orders', requires: ['sales'] },
+    ];
+    expect(describeDefinitions(record).get('sales')).toMatchObject({
+      blocked: 'dependency',
+      consumer: 'orders',
+    });
+    expect(removeConfirmedDefinition(session, sales)).toBeNull();
+  });
   it('detaches incoming links but keeps producers, sibling documents and the original session', () => {
     const { record, session, sales } = fixture([model('orders')]);
     const original = structuredClone(session);

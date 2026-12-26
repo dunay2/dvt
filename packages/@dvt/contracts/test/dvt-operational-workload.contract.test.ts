@@ -64,6 +64,96 @@ function buildWorkload(): DvtOperationalWorkloadV1 {
   };
 }
 
+const invalidWorkloads = [
+  [
+    'an implicit preview intent',
+    (workload: DvtOperationalWorkloadV1) => ({ ...workload, executionIntent: undefined }),
+  ],
+  [
+    'run intent without a durable output',
+    (workload: DvtOperationalWorkloadV1) => ({ ...workload, executionIntent: 'run' }),
+  ],
+  [
+    'duplicate selected nodes',
+    (workload: DvtOperationalWorkloadV1) => ({
+      ...workload,
+      graph: {
+        ...workload.graph,
+        selectedNodeIds: ['source-a', 'source-a'],
+      },
+    }),
+  ],
+  [
+    'an output outside the selected closure',
+    (workload: DvtOperationalWorkloadV1) => ({
+      ...workload,
+      output: { ...workload.output, nodeId: 'transform-other' },
+    }),
+  ],
+  [
+    'a semantic Transform outside the selected closure',
+    (workload: DvtOperationalWorkloadV1) => ({
+      ...workload,
+      semantics: [{ ...workload.semantics[0]!, transformNodeId: 'transform-other' }],
+    }),
+  ],
+  [
+    'a stale target projection semantic digest',
+    (workload: DvtOperationalWorkloadV1) => ({
+      ...workload,
+      targetProjection: {
+        ...workload.targetProjection,
+        semanticPlanSha256: 'c'.repeat(64),
+      },
+    }),
+  ],
+  [
+    'a non-PostgreSQL connection',
+    (workload: DvtOperationalWorkloadV1) => ({
+      ...workload,
+      connectionRef: { ...workload.connectionRef, provider: 'snowflake' },
+    }),
+  ],
+  [
+    'a broader projection profile',
+    (workload: DvtOperationalWorkloadV1) => ({
+      ...workload,
+      targetProjection: {
+        ...workload.targetProjection,
+        profileId: 'dvt.vtx2.postgres.v1',
+      },
+    }),
+  ],
+  [
+    'inline SQL',
+    (workload: DvtOperationalWorkloadV1) => ({
+      ...workload,
+      targetProjection: { ...workload.targetProjection, sql: 'select 1' },
+    }),
+  ],
+  [
+    'inline Substrait bytes',
+    (workload: DvtOperationalWorkloadV1) => ({
+      ...workload,
+      semantics: [{ ...workload.semantics[0]!, planBase64: 'AAAA' }],
+    }),
+  ],
+  [
+    'publication intent',
+    (workload: DvtOperationalWorkloadV1) => ({
+      ...workload,
+      publication: { kind: 'postgres-stable-table' },
+    }),
+  ],
+  [
+    'more than one semantic Transform',
+    (workload: DvtOperationalWorkloadV1) => ({
+      ...workload,
+      semantics: [...workload.semantics, { ...workload.semantics[0]!, transformNodeId: 'two' }],
+    }),
+  ],
+] as const;
+
 describe('DVT terminal Transform operational workload contract', () => {
   it.each([2, 3])('admits %i JOIN inputs as one Preview workload', (sourceCount) => {
     const workload = buildWorkload();
@@ -156,6 +246,46 @@ describe('DVT terminal Transform operational workload contract', () => {
     );
   });
 
+  it('accepts only distinct external prerequisites on a Run workload', () => {
+    const preview = buildWorkload();
+    const run = {
+      ...preview,
+      executionIntent: 'run',
+      targetProjection: {
+        ...preview.targetProjection,
+        schemaDigestSha256: 'c'.repeat(64),
+        sourceSchemas: [],
+      },
+      publicationBoundaries: [],
+      output: {
+        kind: 'transform-result',
+        nodeId: 'transform-a',
+        disposition: 'table',
+        publicationPolicy: 'postgres-stable-table-publication.v1',
+        target: {
+          schemaVersion: 'dvt-transform-result-target.v1',
+          connectionRef: preview.connectionRef,
+          schema: 'public',
+          relation: 'orders',
+        },
+      },
+    };
+    const schema = DvtOperationalWorkloadContractV1.schema;
+    expect(schema.parse({ ...run, requiredPublications: ['quality'] })).toMatchObject({
+      requiredPublications: ['quality'],
+    });
+    for (const requiredPublications of [
+      [],
+      ['transform-a'],
+      ['quality', 'quality'],
+      [' '],
+      ['a', 'b', 'c'],
+    ]) {
+      expect(schema.safeParse({ ...run, requiredPublications }).success).toBe(false);
+    }
+    expect(schema.safeParse({ ...preview, requiredPublications: ['quality'] }).success).toBe(false);
+  });
+
   it('accepts planner-resolved timeout and concurrency policy', () => {
     const parsed = DvtOperationalWorkloadContractV1.schema.parse({
       ...buildWorkload(),
@@ -167,95 +297,7 @@ describe('DVT terminal Transform operational workload contract', () => {
     expect(parsed.concurrency).toEqual({ maxInFlight: 4 });
   });
 
-  it.each([
-    [
-      'an implicit preview intent',
-      (workload: DvtOperationalWorkloadV1) => ({ ...workload, executionIntent: undefined }),
-    ],
-    [
-      'run intent without a durable output',
-      (workload: DvtOperationalWorkloadV1) => ({ ...workload, executionIntent: 'run' }),
-    ],
-    [
-      'duplicate selected nodes',
-      (workload: DvtOperationalWorkloadV1) => ({
-        ...workload,
-        graph: {
-          ...workload.graph,
-          selectedNodeIds: ['source-a', 'source-a'],
-        },
-      }),
-    ],
-    [
-      'an output outside the selected closure',
-      (workload: DvtOperationalWorkloadV1) => ({
-        ...workload,
-        output: { ...workload.output, nodeId: 'transform-other' },
-      }),
-    ],
-    [
-      'a semantic Transform outside the selected closure',
-      (workload: DvtOperationalWorkloadV1) => ({
-        ...workload,
-        semantics: [{ ...workload.semantics[0]!, transformNodeId: 'transform-other' }],
-      }),
-    ],
-    [
-      'a stale target projection semantic digest',
-      (workload: DvtOperationalWorkloadV1) => ({
-        ...workload,
-        targetProjection: {
-          ...workload.targetProjection,
-          semanticPlanSha256: 'c'.repeat(64),
-        },
-      }),
-    ],
-    [
-      'a non-PostgreSQL connection',
-      (workload: DvtOperationalWorkloadV1) => ({
-        ...workload,
-        connectionRef: { ...workload.connectionRef, provider: 'snowflake' },
-      }),
-    ],
-    [
-      'a broader projection profile',
-      (workload: DvtOperationalWorkloadV1) => ({
-        ...workload,
-        targetProjection: {
-          ...workload.targetProjection,
-          profileId: 'dvt.vtx2.postgres.v1',
-        },
-      }),
-    ],
-    [
-      'inline SQL',
-      (workload: DvtOperationalWorkloadV1) => ({
-        ...workload,
-        targetProjection: { ...workload.targetProjection, sql: 'select 1' },
-      }),
-    ],
-    [
-      'inline Substrait bytes',
-      (workload: DvtOperationalWorkloadV1) => ({
-        ...workload,
-        semantics: [{ ...workload.semantics[0]!, planBase64: 'AAAA' }],
-      }),
-    ],
-    [
-      'publication intent',
-      (workload: DvtOperationalWorkloadV1) => ({
-        ...workload,
-        publication: { kind: 'postgres-stable-table' },
-      }),
-    ],
-    [
-      'more than one semantic Transform',
-      (workload: DvtOperationalWorkloadV1) => ({
-        ...workload,
-        semantics: [...workload.semantics, { ...workload.semantics[0]!, transformNodeId: 'two' }],
-      }),
-    ],
-  ])('rejects %s', (_label, mutate) => {
+  it.each(invalidWorkloads)('rejects %s', (_label, mutate) => {
     expect(DvtOperationalWorkloadContractV1.schema.safeParse(mutate(buildWorkload())).success).toBe(
       false
     );

@@ -207,6 +207,25 @@ function includesEndpoints(ids: ReadonlySet<string>, edge: CanvasDraftEdge): boo
   return ids.has(edge.sourceId) && ids.has(edge.targetId);
 }
 
+function projectCanvasDocument(
+  canvas: CanvasAuthoringDraftBuildInput['canvas'],
+  visibleIds: ReadonlySet<string>
+): WorkspaceGraphAuthoringDraft['canvas'] {
+  const { id, kind, title, environmentId, layout, defaultPermission } = canvas;
+  const publicationRequirements = canvas.publicationRequirements?.filter((rule) =>
+    visibleIds.has(rule.publicationId)
+  );
+  return {
+    kind,
+    title,
+    ...(id == null ? {} : { id }),
+    ...(environmentId == null ? {} : { environmentId }),
+    ...(layout == null ? {} : { layout }),
+    ...(publicationRequirements?.length ? { publicationRequirements } : {}),
+    ...(defaultPermission == null ? {} : { defaultPermission }),
+  };
+}
+
 export function buildCanvasAuthoringDraft(
   input: CanvasAuthoringDraftBuildInput
 ): WorkspaceGraphAuthoringDraft {
@@ -228,16 +247,7 @@ export function buildCanvasAuthoringDraft(
   ];
 
   return {
-    canvas: {
-      ...(input.canvas.id == null ? {} : { id: input.canvas.id }),
-      kind: input.canvas.kind,
-      title: input.canvas.title,
-      ...(input.canvas.environmentId == null ? {} : { environmentId: input.canvas.environmentId }),
-      ...(input.canvas.layout == null ? {} : { layout: input.canvas.layout }),
-      ...(input.canvas.defaultPermission == null
-        ? {}
-        : { defaultPermission: input.canvas.defaultPermission }),
-    },
+    canvas: projectCanvasDocument(input.canvas, visibleIds),
     nodeIds: [...input.nodeIds],
     nodePositions: { ...input.nodePositions },
     nodes: semanticNodeIds.map((nodeId) => {

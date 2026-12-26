@@ -46,7 +46,7 @@ async function failOrCancel(scenario: Scenario, mode: 'fail' | 'cancel'): Promis
   const { fixture, tf, previous, run } = scenario;
   const [gc, tenerife, total] = run.publications;
   const yesterday = await observe(fixture, total!.relation);
-  expect(yesterday).toHaveLength(2);
+  expect(yesterday).toHaveLength(total!.sourceSchemas.length);
   const oldTf = await observe(fixture, tenerife!.relation);
   await fixture.postgres.query('UPDATE public.' + tf.name + " SET status = 'new'");
   const worker = await startPublicationWorkers(fixture, [1]);
@@ -160,7 +160,35 @@ async function rejectUnconfirmed(input: Interrupted): Promise<void> {
   expect(await observe(fixture, total!.relation)).toEqual(yesterday);
 }
 
+async function confirmedControl({ fixture, run, start }: Scenario): Promise<void> {
+  const worker = await startPublicationWorkers(fixture, [2]);
+  try {
+    const handle = await start();
+    await handle.result();
+    const { events, receipts } = await confirmed(fixture, handle, 'RunCompleted');
+    expect(
+      events.filter((event) => event.eventType === 'StepCompleted').map((event) => event.stepId)
+    ).toEqual(['gc', 'tf', 'total']);
+    expect(receipts[2]!.rowsInTarget).toEqual(1);
+    expect(
+      (await observe(fixture, run.publications[2]!.relation)).map((row) => row.order_id)
+    ).toEqual(['7']);
+  } finally {
+    await worker.stop();
+  }
+}
+
 describeIfPg('Dependent PostgreSQL publication', () => {
+  it(
+    'publishes the independent result after the mandatory predecessor succeeds',
+    () => withDependentPublication(confirmedControl, true),
+    timeout
+  );
+  it(
+    'blocks publication when its mandatory predecessor fails without a physical read',
+    () => withDependentPublication((scenario) => failOrCancel(scenario, 'fail'), true),
+    timeout
+  );
   it(
     'retains the first receipt and blocks the old total when TF fails',
     () => withDependentPublication((s) => failOrCancel(s, 'fail')),

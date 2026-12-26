@@ -149,6 +149,49 @@ authority, mixed connection or unrepresented node or edge rejects the
 selection as a whole. A chain of native operators inside a single Transform
 does not create intermediate workloads.
 
+### Mandatory publication prerequisites
+
+[Flow D1](https://github.com/dunay2/dvt/issues/4363#issuecomment-8099724509)
+adds a prerequisite between two visible PostgreSQL publications in the same
+saved Flow. The canvas document owns `publicationRequirements`. Each entry
+identifies the consumer publication and its required predecessors. A
+publication ID refers to the published result or explicit Sink, including an
+instance ID where applicable. These are execution constraints, independent
+of layout, input edges and optional stage ordering.
+
+```mermaid
+flowchart LR
+   Draft[Authorized revision] --> Review[PreviewPlan]
+   Review --> Steps[Required publications and physical inputs]
+   Steps --> Plan[CompilePlan]
+   Plan --> Start[StartRun rechecks the saved requirements]
+   Start --> First[Confirm predecessor]
+   First --> Second[Publish dependent result]
+```
+
+The authorized selection must contain all prerequisites of every selected
+publication. Missing prerequisites reject the entire selection before SQL
+projection. The Run workload carries its own `requiredPublications` when an
+explicit prerequisite exists. These identities enter the workload digest and
+the plan. The planner orders the union of physical predecessors and mandatory
+predecessors and rejects cycles. Each publication retains its own SQL, target
+and schema identity. The three-output limit applies to the complete selection.
+
+StartRun validates the step order and compares the explicit requirements to
+the saved revision before credential lookup, including when a physical input
+would yield the same dependency. The activity verifies the exact dependency
+set against the bound siblings. Only physical inputs supply source publication
+tokens to PostgreSQL. A mandatory predecessor must succeed, even when its
+table is never read by the consumer. A failed layer blocks subsequent layers.
+The draft command removes a rule with its consumer. Removing a prerequisite
+of a surviving publication is rejected before the visible graph changes.
+The keyboard adapter admits the complete React Flow deletion before either
+edge or node removal callbacks. A rejection leaves the whole selection intact.
+A batch may remove the consumer and its predecessor together. Saved
+definition removal counts a prerequisite as a use of the definition.
+This slice does not introduce failure routing, stage authoring or a separate
+policy store.
+
 ## Stable plan versus attempt
 
 ### Ownership boundary
@@ -192,10 +235,10 @@ For each source matching a physical target in the authorized Flow, the
 selection must include its producer. An in-place replacement uses its
 own predecessor check. Repeated reads of a sibling yield one dependency.
 
-The planner receives a single generic graph containing those dependencies
-and owns ordering. A cycle rejects the plan. StartRun compares every step
-with the same physical set, rejects missing, additional or repeated edges
-and checks that the current draft still covers the inputs before credentials.
+The planner receives a single generic graph containing the physical and
+mandatory dependencies and owns ordering. A cycle rejects the plan. StartRun
+compares every step with their union, rejects missing, additional or repeated
+edges and verifies the current draft before credentials.
 Unrelated ordinary sources keep their independent treatment.
 
 ### PostgreSQL Run publication set
