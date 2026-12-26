@@ -14,6 +14,7 @@ import {
 import { executeLayerSteps } from '../../src/workflows/runPlanWorkflow.stepExecution.js';
 import type {
   ExecutedStepResult,
+  LayerStepExecution,
   RuntimeWorkflowState,
 } from '../../src/workflows/runPlanWorkflow.types.js';
 
@@ -30,9 +31,29 @@ interface LayerConcurrencyHarness {
   state: RuntimeWorkflowState;
   emit: MockedFunction<typeof eventActivities.emitEvent>;
   readonly maximum: number;
+  onNativeCancellation: MockedFunction<(completed: LayerStepExecution[]) => Promise<void>>;
   run(): ReturnType<typeof executeLayerSteps>;
   finish(stepId: string, status?: ExecutedStepResult['status']): void;
   reject(stepId: string, error: unknown): void;
+}
+
+function captureAdmissions(admitted: string[]): LayerConcurrencyHarness['emit'] {
+  return vi
+    .mocked(eventActivities.emitEvent)
+    .mockReset()
+    .mockImplementation(async (event) => {
+      if (event.stepId !== undefined) admitted.push(event.stepId);
+    });
+}
+
+function initialWorkflowState(): RuntimeWorkflowState {
+  return {
+    status: 'RUNNING',
+    paused: false,
+    cancelRequested: false,
+    currentStepIndex: 0,
+    continuedAsNewCount: 0,
+  };
 }
 
 export function createLayerConcurrencyHarness(maxInFlight?: number): LayerConcurrencyHarness {
@@ -47,19 +68,8 @@ export function createLayerConcurrencyHarness(maxInFlight?: number): LayerConcur
   >();
   let active = 0;
   let maximum = 0;
-  const state: RuntimeWorkflowState = {
-    status: 'RUNNING',
-    paused: false,
-    cancelRequested: false,
-    currentStepIndex: 0,
-    continuedAsNewCount: 0,
-  };
-  const emit = vi
-    .mocked(eventActivities.emitEvent)
-    .mockReset()
-    .mockImplementation(async (event) => {
-      if (event.stepId !== undefined) admitted.push(event.stepId);
-    });
+  const state = initialWorkflowState();
+  const emit = captureAdmissions(admitted);
   vi.mocked(createStepActivities)
     .mockReset()
     .mockReturnValue({
@@ -76,7 +86,11 @@ export function createLayerConcurrencyHarness(maxInFlight?: number): LayerConcur
         }
       },
     });
+  const onNativeCancellation = vi
+    .fn<(completed: LayerStepExecution[]) => Promise<void>>()
+    .mockResolvedValue(undefined);
   const args = {
+    onNativeCancellation,
     layer: ['a', 'b', 'c'].map((stepId) => ({ stepId, kind: 'DBT_MODEL', dependsOn: [] })),
     maxInFlight,
     downstreamStepIdsByGatewayStepId: {},
@@ -98,6 +112,7 @@ export function createLayerConcurrencyHarness(maxInFlight?: number): LayerConcur
   return {
     admitted,
     executed,
+    onNativeCancellation,
     state,
     emit,
     get maximum() {

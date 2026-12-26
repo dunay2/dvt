@@ -31,7 +31,7 @@ function readActivityInput(scheduled: Scheduled): unknown {
   return JSON.parse(Buffer.from(payload.data!).toString());
 }
 
-function readStep(event: Event): Step {
+export function readStep(event: Event): Step {
   const scheduled = event.activityTaskScheduledEventAttributes!;
   const input = readActivityInput(scheduled) as {
     ctx: { runId: string };
@@ -92,9 +92,11 @@ export function publicationIntervals(proof: Proof, result: Result): Interval[] {
     expect(completed.length).toBeGreaterThanOrEqual(earlier.size - bound + 1);
   }
   expect(intervals.map((item) => item.stepId)).toEqual(
-    result.run.relations.map((_, index) => 'transform-orders-' + index)
+    result.run.publications.map(({ stepId }) => stepId)
   );
-  expect(intervals.map((item) => item.target)).toEqual(result.run.relations);
+  expect(intervals.map((item) => item.target)).toEqual(
+    result.run.publications.map(({ relation }) => relation)
+  );
   return intervals;
 }
 

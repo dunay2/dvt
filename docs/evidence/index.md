@@ -25,6 +25,7 @@ Evidence documents that justify or validate relevant changes.
 - [Code model parameter acceptance](ED-20261118-code-model-run-parameters.md)
 - [Compile standalone dbt analyses from saved files](ED-20261220-dbt-standalone-analysis.md)
 - [Confirmed Layer Outcomes Before Run Failure](ED-20261015-layer-result-evidence.md)
+- [Confirmed PostgreSQL publications during native cancellation](ED-20261226-native-cancellation-receipts.md)
 - [Confirmed PostgreSQL publications in a Run](ED-20261223-run-publication-receipts.md)
 - [CROSS JOIN end to end](ED-20260919-cross-join-end-to-end.md)
 - [Dependency maintenance compatibility evidence](ED-20261111-dependency-maintenance-validation.md)

@@ -5,8 +5,13 @@ import { waitForAsync } from './workerLifecycleBarriers.js';
 
 type Barrier = Readonly<{
   sql: string;
+  name: string;
   drop: () => Promise<unknown>;
-  withReaders: <T>(expected: number, start: () => Promise<T>) => Promise<T>;
+  withReaders: <T>(
+    expected: number,
+    start: () => Promise<T>,
+    blocked?: (value: T) => Promise<void>
+  ) => Promise<T>;
 }>;
 
 export async function createPublicationBarrier(client: Client, name: string): Promise<Barrier> {
@@ -15,9 +20,14 @@ export async function createPublicationBarrier(client: Client, name: string): Pr
   await client.query('CREATE TABLE ' + relation + ' (order_id bigint, status text)');
   await client.query('INSERT INTO ' + relation + " VALUES (7, 'ready')");
   return {
+    name,
     sql: 'SELECT order_id, status FROM ' + relation,
     drop: () => client.query('DROP TABLE ' + relation),
-    async withReaders<T>(expected: number, start: () => Promise<T>): Promise<T> {
+    async withReaders<T>(
+      expected: number,
+      start: () => Promise<T>,
+      blocked?: (value: T) => Promise<void>
+    ): Promise<T> {
       await client.query('BEGIN');
       try {
         await client.query('LOCK TABLE ' + relation + ' IN ACCESS EXCLUSIVE MODE');
@@ -35,6 +45,7 @@ export async function createPublicationBarrier(client: Client, name: string): Pr
         }, 20_000);
         if (readers !== expected)
           throw new Error('Unexpected number of waiting publishers: ' + readers);
+        await blocked?.(result);
         return result;
       } finally {
         await client.query('ROLLBACK');
