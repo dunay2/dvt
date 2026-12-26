@@ -56,6 +56,33 @@ function initialWorkflowState(): RuntimeWorkflowState {
   };
 }
 
+function createLayerInput(
+  state: RuntimeWorkflowState,
+  onNativeCancellation: LayerConcurrencyHarness['onNativeCancellation'],
+  maxInFlight?: number
+): Parameters<typeof executeLayerSteps>[0] {
+  return {
+    onNativeCancellation,
+    layer: ['a', 'b', 'c'].map((stepId) => ({ stepId, kind: 'DBT_MODEL', dependsOn: [] })),
+    maxInFlight,
+    downstreamStepIdsByGatewayStepId: {},
+    planRef: createPlanRef({ uri: 'file://plan.json', sha256: 'a'.repeat(64), planId: 'plan' }),
+    ctx: createResolvedRunContext({
+      tenantId: 't',
+      projectId: 'p',
+      environmentId: 'e',
+      runId: 'r',
+    }),
+    state,
+    runtime: {
+      gatewayDependencyFacts: {},
+      skippedSteps: new Set<string>(),
+      completedSteps: 0,
+      processedLayersInCurrentExecution: 0,
+    },
+  };
+}
+
 export function createLayerConcurrencyHarness(maxInFlight?: number): LayerConcurrencyHarness {
   const admitted: string[] = [];
   const executed: string[] = [];
@@ -89,26 +116,7 @@ export function createLayerConcurrencyHarness(maxInFlight?: number): LayerConcur
   const onNativeCancellation = vi
     .fn<(completed: LayerStepExecution[]) => Promise<void>>()
     .mockResolvedValue(undefined);
-  const args = {
-    onNativeCancellation,
-    layer: ['a', 'b', 'c'].map((stepId) => ({ stepId, kind: 'DBT_MODEL', dependsOn: [] })),
-    maxInFlight,
-    downstreamStepIdsByGatewayStepId: {},
-    planRef: createPlanRef({ uri: 'file://plan.json', sha256: 'a'.repeat(64), planId: 'plan' }),
-    ctx: createResolvedRunContext({
-      tenantId: 't',
-      projectId: 'p',
-      environmentId: 'e',
-      runId: 'r',
-    }),
-    state,
-    runtime: {
-      gatewayDependencyFacts: {},
-      skippedSteps: new Set<string>(),
-      completedSteps: 0,
-      processedLayersInCurrentExecution: 0,
-    },
-  };
+  const args = createLayerInput(state, onNativeCancellation, maxInFlight);
   return {
     admitted,
     executed,
