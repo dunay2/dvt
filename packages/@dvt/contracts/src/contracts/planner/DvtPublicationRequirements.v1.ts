@@ -35,17 +35,50 @@ export const DvtPublicationRequirementsSchema = z
 
 export type DvtPublicationRequirements = z.infer<typeof DvtPublicationRequirementsSchema>;
 
+export const DvtPublicationStagesSchema = z
+  .array(z.array(PublicationId).min(1))
+  .min(1)
+  .refine((stages) => {
+    const ids = stages.flat();
+    return ids.length <= DVT_POSTGRES_MAX_PUBLICATIONS && new Set(ids).size === ids.length;
+  }, 'Expected at most three distinct staged publications.');
+
+export type DvtPublicationStages = z.infer<typeof DvtPublicationStagesSchema>;
+
+type Policy = {
+  publicationRequirements?: DvtPublicationRequirements | undefined;
+  publicationStages?: DvtPublicationStages | undefined;
+};
+
+/** Resolve the same execution dependencies for plan review, preview and admission. */
+export function effectivePublicationRequirements(
+  policy: Policy | undefined
+): DvtPublicationRequirements | undefined {
+  const rules = policy?.publicationRequirements;
+  const stages = policy?.publicationStages;
+  if (!stages || stages.length < 2) return rules;
+  const byId = new Map((rules ?? []).map((rule) => [rule.publicationId, rule.requires]));
+  const earlier = [...stages[0]!];
+  for (const stage of stages.slice(1)) {
+    for (const id of stage) {
+      byId.set(id, [...new Set([...(byId.get(id) ?? []), ...earlier])].sort());
+    }
+    earlier.push(...stage);
+  }
+  return Array.from(byId, ([publicationId, requires]) => ({ publicationId, requires }));
+}
+
 export function validatePublicationReferences(
   graph: {
-    canvas: { publicationRequirements?: DvtPublicationRequirements | undefined };
+    canvas: Policy;
     nodeIds: readonly string[];
     nodes: readonly { id: string; pluginId: string; role: string }[];
   },
   ctx: z.RefinementCtx,
   pathPrefix: (string | number)[]
 ): void {
-  const rules = graph.canvas.publicationRequirements;
-  if (!rules) return;
+  const { publicationRequirements, publicationStages } = graph.canvas;
+  if (!publicationRequirements && !publicationStages) return;
   const visible = new Set(graph.nodeIds);
   const publications = new Set(
     graph.nodes
@@ -54,7 +87,15 @@ export function validatePublicationReferences(
       )
       .map((node) => node.id)
   );
-  for (const [index, rule] of rules.entries()) {
+  const staged = publicationStages?.flat() ?? [];
+  if (staged.some((id) => !visible.has(id) || !publications.has(id))) {
+    ctx.addIssue({
+      code: 'custom',
+      path: [...pathPrefix, 'canvas', 'publicationStages'],
+      message: 'Stages must reference visible DVT publications in this Flow.',
+    });
+  }
+  for (const [index, rule] of (publicationRequirements ?? []).entries()) {
     if (
       [rule.publicationId, ...rule.requires].some((id) => !visible.has(id) || !publications.has(id))
     ) {

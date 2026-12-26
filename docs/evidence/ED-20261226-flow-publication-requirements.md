@@ -20,6 +20,9 @@ code_refs:
   - apps/web/src/app/views/canvas/canvasDraftAuthoring.ts
   - apps/web/src/app/views/canvas/canvasDraftLifecycleSnapshot.ts
   - packages/@dvt/contracts/src/contracts/planner/DvtPublicationRequirements.v1.ts
+  - apps/web/src/app/views/canvas/CanvasFlowRequirements.tsx
+  - apps/web/src/app/views/canvas/canvasRequirementPolicy.ts
+  - apps/web/src/app/views/canvas/flowVersions/flowRevision.ts
 evidence:
   tests:
     - pnpm --dir packages/@dvt/contracts exec vitest run --maxWorkers=4
@@ -32,6 +35,9 @@ evidence:
     - pnpm --dir apps/temporal-worker exec vitest run test/host/dvtDependentPublication.integration.test.ts --reporter=verbose --maxWorkers=1
     - pnpm validate:contracts
     - pnpm golden:validate
+    - pnpm --dir apps/web test:unit:run flowRevision.test.ts canvasDraftLifecycleSnapshot.test.ts
+    - pnpm --dir apps/web test:canvas-presentation:run CanvasFlowRequirements.test.tsx
+    - node scripts/run-selected-closure-live-proof.cjs --spec apps/web/cypress/e2e/canvas/canvas-dvt-flow-publication-live.cy.ts
 ---
 
 # Mandatory Flow publication prerequisites
@@ -62,6 +68,17 @@ catalog. A surviving consumer blocks removal of its predecessor. Removing
 the consumer drops only its own rule. A joint removal is independent of
 selection order. The remaining draft passes contract validation. The viewport
 test checks React Flow admission before incident edges can be removed.
+
+## Optional stages
+
+[Design](https://github.com/dunay2/dvt/issues/4363#issuecomment-8105461983) under
+GH-4363-FLOW-PUBLICATION-STAGES. The checked cases cover the saved order,
+duplicate or foreign IDs, the active mirror, preserving mandatory rules when
+removing a stage, and rejecting a stale effective prerequisite before
+credentials. The protected preview compares the ordered and free selections
+and checks that a stage does not introduce a table read.
+[Browser proof](https://github.com/dunay2/dvt/issues/4363#issuecomment-8105613172)
+uses the live protected Flow publication spec on isolated PostgreSQL.
 
 ## Rollout
 

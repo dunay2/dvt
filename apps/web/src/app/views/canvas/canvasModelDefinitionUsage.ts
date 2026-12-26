@@ -1,5 +1,6 @@
 /** Owned concern: read all live placements, dependencies and sibling-Canvas uses before definition disposal. */
 import {
+  effectivePublicationRequirements,
   workspaceNodeDefinitionId,
   type WorkspaceGraphAuthoringDraft,
   type WorkspaceGraphAuthoringCanvasWorkspace as Flow,
@@ -51,7 +52,7 @@ function collectFlowReferences(
   names: ReadonlyMap<string, string>,
   sibling?: string
 ): void {
-  const prerequisites = (flow.canvas.publicationRequirements ?? []).flatMap((rule) =>
+  const prerequisites = (effectivePublicationRequirements(flow.canvas) ?? []).flatMap((rule) =>
     rule.requires.map((sourceId) => ({ sourceId, targetId: rule.publicationId }))
   );
   for (const edge of [...flow.edges, ...prerequisites]) {

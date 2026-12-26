@@ -27,6 +27,8 @@ import {
 } from './DvtInputBindings.v1.js';
 import {
   DvtPublicationRequirementsSchema,
+  DvtPublicationStagesSchema,
+  type DvtPublicationStages,
   type DvtPublicationRequirements,
   validatePublicationReferences,
 } from './DvtPublicationRequirements.v1.js';
@@ -102,6 +104,7 @@ export interface WorkspaceGraphAuthoringCanvasDocument {
   defaultPermission?: 'read' | 'write' | undefined;
   layout?: FlowLayout | undefined;
   publicationRequirements?: DvtPublicationRequirements | undefined;
+  publicationStages?: DvtPublicationStages | undefined;
 }
 
 export interface WorkspaceGraphAuthoringNode {
@@ -173,6 +176,7 @@ export const WorkspaceGraphAuthoringCanvasDocumentSchema = z
     defaultPermission: z.enum(['read', 'write']).optional(),
     layout: FlowLayoutV1Schema.optional(),
     publicationRequirements: DvtPublicationRequirementsSchema.optional(),
+    publicationStages: DvtPublicationStagesSchema.optional(),
   })
   .strict() satisfies z.ZodType<WorkspaceGraphAuthoringCanvasDocument>;
 

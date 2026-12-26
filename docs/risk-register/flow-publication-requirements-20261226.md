@@ -28,6 +28,11 @@ prerequisites and cycles before admission. Bind the explicit requirement
 to the plan digest and check it again against the authorized revision.
 The worker checks the dependency set and uses tokens only for physical reads.
 
+The optional stage order in #4363 introduces an additional risk when an
+editor clears a stage or a stale plan omits one. Keep mandatory conditions
+independent, rederive the union from the confirmed Flow and reject an
+incomplete selection. Check the stage and mandatory cases separately.
+
 ## Rollout and detection
 
 Drain active runs before deploying the strict contracts and consumers

@@ -181,12 +181,12 @@ describeIfPostgres('protected DVT Preview integration', () => {
     expect((await planPreview(draft)(['tf', 'gc'])).planRef).toEqual(selected.planRef);
   });
 
-  it('rejects a cycle formed by a physical input and an explicit prerequisite', async () => {
+  it.each([
+    { publicationStages: [['total'], ['gc']] },
+    { publicationRequirements: [{ publicationId: 'gc', requires: ['total'] }] },
+  ])('rejects a cycle against a physical input with %j', async (policy) => {
     const draft = await dependentDraft();
-    draft.canvas = {
-      ...draft.canvas,
-      publicationRequirements: [{ publicationId: 'gc', requires: ['total'] }],
-    };
+    draft.canvas = { ...draft.canvas, ...policy };
     expect(await submitPreview(draft)(['gc', 'tf', 'total'])).toMatchObject({
       kind: 'selection-rejected',
       rejection: { cause: 'dvt_run_dependent_target' },
@@ -299,6 +299,29 @@ describeIfPostgres('protected DVT Preview integration', () => {
     expect(guarded.planRef.sha256).not.toEqual(plan.planRef.sha256);
     expect(guarded.plan.steps[2]!.dependsOn).toEqual(['gc', 'tf']);
     expect(guarded.plan.steps[2]!.stepTypeConfig).toMatchObject({ requiredPublications: ['tf'] });
+  }, 30000);
+
+  it('orders independent publications by stage without adding a physical input', async () => {
+    const draft = instanceDraft(instanceDraft(await sharedDraft(), 'tf'), 'gc');
+    draft.canvas = { ...draft.canvas, publicationStages: [['tf'], ['gc']] };
+    const partial = await submitPreview(draft)(['gc']);
+    expect(partial).toMatchObject({ kind: 'selection-rejected' });
+    const execute = planPreview(draft);
+    const ordered = await execute(['gc', 'tf']);
+    expect(ordered.plan.steps.map(({ stepId, dependsOn }) => ({ stepId, dependsOn }))).toEqual([
+      { stepId: 'tf', dependsOn: [] },
+      { stepId: 'gc', dependsOn: ['tf'] },
+    ]);
+    const controlled = DvtOperationalRunWorkloadV1Schema.parse(
+      ordered.plan.steps[1]!.stepTypeConfig
+    );
+    expect(controlled.requiredPublications).toEqual(['tf']);
+    expect(controlled.targetProjection.sourceSchemas).toMatchObject([{ table: 'ventas_gc' }]);
+    expect((await execute(['tf', 'gc'])).planRef).toEqual(ordered.planRef);
+    draft.canvas = { ...draft.canvas, publicationStages: undefined };
+    const free = await planPreview(draft)(['gc', 'tf']);
+    expect(free.plan.steps.every((step) => !step.dependsOn.length)).toBe(true);
+    expect(free.planRef.sha256).not.toEqual(ordered.planRef.sha256);
   }, 30000);
 
   it('stores three complete instance publications in one plan independently of root order', async () => {

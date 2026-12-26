@@ -1,6 +1,7 @@
 /** Derive dependencies for the protected PostgreSQL publication set from physical identities. */
 import {
   DVT_REJECTIONS,
+  effectivePublicationRequirements,
   DvtTransformResultTargetV1Schema,
   DvtPostgresRelationTargetV1Schema,
   dvtPostgresPublicationDependencies,
@@ -41,7 +42,7 @@ type Draft = WorkspaceGraphAuthoringDraft;
 type Node = Draft['nodes'][number];
 
 export function requiredPublications(draft: Draft, publicationId: string): string[] | undefined {
-  const rule = draft.canvas.publicationRequirements?.find(
+  const rule = effectivePublicationRequirements(draft.canvas)?.find(
     (entry) => entry.publicationId === publicationId
   );
   return rule?.requires.slice().sort(compareGraphIds);

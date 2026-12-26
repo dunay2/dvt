@@ -38,6 +38,28 @@ describe('Flow publication requirements', () => {
     edges: [],
   };
 
+  it.each([[[]], [['a'], ['a']], [['a', 'unknown']], [['a'], []]])(
+    'rejects invalid publication stages %j',
+    (...publicationStages) => {
+      const canvas = { ...draft.canvas, publicationStages };
+      expect(WorkspaceGraphAuthoringDraftSchema.safeParse({ ...draft, canvas }).success).toBe(
+        false
+      );
+    }
+  );
+
+  it('rejects an active mirror with a different stage order', () => {
+    const canvas = { ...draft.canvas, publicationStages: [['a'], ['b']] };
+    const active = { ...draft, canvas, activeCanvasId: 'flow', canvases: [draft] };
+    expect(WorkspaceGraphAuthoringDraftSchema.safeParse(active).success).toBe(false);
+    expect(
+      WorkspaceGraphAuthoringDraftSchema.parse({
+        ...active,
+        canvases: [{ ...draft, canvas }],
+      }).canvas
+    ).toEqual(canvas);
+  });
+
   it('keeps the requirements in the active Flow and rejects an inconsistent mirror', () => {
     const active = { ...draft, activeCanvasId: 'flow', canvases: [draft] };
     expect(WorkspaceGraphAuthoringDraftSchema.parse(active).canvas).toEqual(draft.canvas);

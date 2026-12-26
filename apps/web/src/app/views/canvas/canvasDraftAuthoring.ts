@@ -212,6 +212,9 @@ function projectCanvasDocument(
   visibleIds: ReadonlySet<string>
 ): WorkspaceGraphAuthoringDraft['canvas'] {
   const { id, kind, title, environmentId, layout, defaultPermission } = canvas;
+  const publicationStages = canvas.publicationStages
+    ?.map((stage) => stage.filter((id) => visibleIds.has(id)))
+    .filter((stage) => stage.length);
   const publicationRequirements = canvas.publicationRequirements?.filter((rule) =>
     visibleIds.has(rule.publicationId)
   );
@@ -222,6 +225,7 @@ function projectCanvasDocument(
     ...(environmentId == null ? {} : { environmentId }),
     ...(layout == null ? {} : { layout }),
     ...(publicationRequirements?.length ? { publicationRequirements } : {}),
+    ...(publicationStages?.length ? { publicationStages } : {}),
     ...(defaultPermission == null ? {} : { defaultPermission }),
   };
 }

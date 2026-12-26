@@ -83,6 +83,16 @@ describe('Flow inspector requirements', () => {
     try {
       await show(undefined);
       expect(screen.getAllByRole('checkbox')).toHaveLength(1);
+      await act(async () =>
+        fireEvent.change(screen.getByRole('combobox'), { target: { value: '1' } })
+      );
+      expect(command).toHaveBeenLastCalledWith({
+        kind: 'stage',
+        flowId: 'sales',
+        revision: 'rev-1',
+        publicationId: 'sink',
+        stage: 1,
+      });
       await act(async () => fireEvent.click(quality()));
       expect(command).toHaveBeenCalledWith({
         kind: 'requirement',

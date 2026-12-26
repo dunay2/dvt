@@ -31,6 +31,7 @@ describe('canvas draft lifecycle snapshot', () => {
       kind: 'project',
       title: 'Sales',
       publicationRequirements: [{ publicationId: 'b', requires: ['a'] }],
+      publicationStages: [['a'], ['b']],
     };
     const snapshot = (visibleNodeIds: string[]): ReturnType<typeof buildCurrentDraftPayload> =>
       buildCurrentDraftPayload(
@@ -48,6 +49,7 @@ describe('canvas draft lifecycle snapshot', () => {
     const payload = snapshot(['a', 'b']);
     expect(payload.canvas).toEqual(canvas);
     const removed = snapshot(['a']);
+    expect(removed.canvas.publicationStages).toEqual([['a']]);
     expect(removed.canvas).not.toHaveProperty('publicationRequirements');
     expect(WorkspaceGraphAuthoringDraftSchema.parse(removed).nodeIds).toEqual(['a']);
     expect(normalizeProjectCanvasDraft(payload).canvases?.[0]?.canvas).toEqual(canvas);
