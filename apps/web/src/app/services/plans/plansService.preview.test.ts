@@ -100,6 +100,16 @@ describe('createPlansService preview behavior', () => {
     expect(postJson).toHaveBeenCalledWith('/plans/preview', buildPreviewInput());
   });
 
+  it('retains the declared predecessors when reviewing planned steps', async () => {
+    const plan = buildPlan();
+    const [input] = plan.steps as { stepId: string }[];
+    const steps = [input!, { ...input!, stepId: 'totals', dependsOn: [input!.stepId] }];
+    const postJson = vi.fn(async () => ({ ...buildPreviewPayload(), plan: { ...plan, steps } }));
+    const service = createPlansService(buildApiClientStub(postJson as ApiClient['postJson']));
+    const mapped = await previewAccepted(service);
+    expect(mapped.steps[1]?.dependsOn).toEqual([input!.stepId]);
+  });
+
   it('uses the step identity when a generic plan omits canonical nodeIds', async () => {
     const postJson = vi.fn(async () => buildPreviewPayload(buildPlan({ includeNodeIds: false })));
     const service = createPlansService(buildApiClientStub(postJson as ApiClient['postJson']));

@@ -8,7 +8,7 @@ import {
 
 import { sameScope } from '../runModelSelection.js';
 
-import { readPostgresWorkloads, publicationConflict } from './postgresRunSelection.js';
+import { readPostgresWorkloads } from './postgresRunSelection.js';
 
 export type PostgresPublicationPlan = Readonly<{
   workloads: readonly DvtOperationalRunWorkloadV1[];
@@ -19,7 +19,7 @@ export function readPostgresPublicationPlan(
   plan: ExecutionPlan
 ): PostgresPublicationPlan | undefined {
   const result = readPostgresWorkloads(plan.steps);
-  if (!result.ok || publicationConflict(result.workloads)) return undefined;
+  if (!result.ok) return undefined;
   return summarize(plan, result.workloads);
 }
 

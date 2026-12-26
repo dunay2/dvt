@@ -8,6 +8,7 @@
 import {
   DVT_REJECTIONS,
   DvtOperationalRunWorkloadV1Schema,
+  DvtOperationalPreviewWorkloadV1Schema,
   type DvtOperationalRunWorkloadV1,
   type ExecutableSubgraph,
   type GenericGraphSourceV1,
@@ -17,7 +18,7 @@ import { compareGraphIds } from '../compareGraphIds.js';
 import type { DvtOperationalWorkloadProjectionResult } from '../dvtOperationalWorkloadProjector.js';
 import type { AuthorizedExecutableSubgraphResolution } from '../resolveAuthorizedExecutableSubgraph.js';
 
-import { publicationConflict } from './postgresRunSelection.js';
+import { includesPublishedInputs, publicationTopology } from './postgresPublicationTopology.js';
 
 type Approved = Extract<AuthorizedExecutableSubgraphResolution, { ok: true }>['value'];
 type Branch = Pick<ExecutableSubgraph, 'nodeIds' | 'edgeIds'> & { readonly root: string };
@@ -60,18 +61,32 @@ function branchesOf(
 }
 
 function assemblePublications(
-  graphs: readonly GenericGraphSourceV1[]
+  graphs: readonly GenericGraphSourceV1[],
+  draft: Approved['authorizedDraft']['draft']
 ): DvtOperationalWorkloadProjectionResult {
   const nodes = graphs.flatMap((graph) => graph.nodes);
   const workloads: DvtOperationalRunWorkloadV1[] = [];
   for (const node of nodes) {
     const parsed = DvtOperationalRunWorkloadV1Schema.safeParse(node.stepTypeConfig);
-    if (!parsed.success) return { ok: false, ...DVT_REJECTIONS.runIntentRequired };
+    if (!parsed.success) {
+      if (
+        nodes.length === 1 &&
+        DvtOperationalPreviewWorkloadV1Schema.safeParse(node.stepTypeConfig).success
+      )
+        return { ok: true, graphSource: graphs[0]! };
+      return { ok: false, ...DVT_REJECTIONS.runIntentRequired };
+    }
     workloads.push(parsed.data);
   }
-  const conflict = publicationConflict(workloads);
-  if (conflict) return { ok: false, ...conflict };
-  return { ok: true, graphSource: { ...graphs[0]!, nodes } };
+  const topology = publicationTopology(workloads);
+  if (!topology.ok) return topology;
+  if (!includesPublishedInputs(draft, workloads))
+    return { ok: false, ...DVT_REJECTIONS.runDependentTarget };
+  const ordered = nodes.map((node) => ({
+    ...node,
+    dependsOn: [...topology.dependencies.get(node.nodeId)!],
+  }));
+  return { ok: true, graphSource: { ...graphs[0]!, nodes: ordered } };
 }
 
 export async function projectPostgresPublications(
@@ -90,5 +105,5 @@ export async function projectPostgresPublications(
       return { ok: false, ...DVT_REJECTIONS.projectionStale };
     graphs.push(projected.graphSource);
   }
-  return graphs.length === 1 ? { ok: true, graphSource: graphs[0]! } : assemblePublications(graphs);
+  return assemblePublications(graphs, graph.authorizedDraft.draft);
 }

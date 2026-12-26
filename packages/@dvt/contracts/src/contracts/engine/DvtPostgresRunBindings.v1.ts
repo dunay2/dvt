@@ -32,6 +32,22 @@ export function dvtPostgresTargetKey(target: Pick<Descriptor, 'schema' | 'relati
   return JSON.stringify([target.schema, target.relation]);
 }
 
+/** Match physical inputs to siblings in the same bound connection, independent of logical reads. */
+export function dvtPostgresSourcePublications<
+  T extends Pick<Descriptor, 'stepId' | 'schema' | 'relation'>,
+>(
+  stepId: string,
+  sources: DvtOperationalRunWorkloadV1['targetProjection']['sourceSchemas'],
+  publications: readonly T[]
+): T[] {
+  const keys = new Set(
+    sources.map(({ schema, table }) => dvtPostgresTargetKey({ schema, relation: table }))
+  );
+  return publications.filter(
+    (entry) => entry.stepId !== stepId && keys.has(dvtPostgresTargetKey(entry))
+  );
+}
+
 function describePublication({
   workload,
   expectedPredecessorToken,

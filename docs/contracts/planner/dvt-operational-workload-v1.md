@@ -167,15 +167,23 @@ by the canonical graph ID comparator before projection.
 One root still describes one addressable result, regardless of the number of
 operands of its JOIN or Set. Several roots must each produce a Run workload
 with a distinct destination and a single common PostgreSQL connection. An
-unrepresentable branch, mixed provider, repeated target or read of a selected
-destination rejects the entire independent selection. Each projection
-retains its own SQL artifact, semantic digest and exact input closure. The
-Planner receives a single generic graph and keeps responsibility for step
-ordering. No additional entry point or compatibility mode is provided.
+unrepresentable branch, mixed provider or repeated target rejects the set.
+Each projection retains its SQL artifact, semantic digest and exact input
+closure. The [publication topology](https://github.com/dunay2/dvt/issues/4357#issuecomment-8095343348)
+uses the [shared physical identity](https://github.com/dunay2/dvt/issues/4357#issuecomment-8095525558).
+For each source matching a physical target in the authorized Flow, the
+selection must include its producer. An in-place replacement uses its
+own predecessor check. Repeated reads of a sibling yield one dependency.
+
+The planner receives a single generic graph containing those dependencies
+and owns ordering. A cycle rejects the plan. StartRun compares every step
+with the same physical set, rejects missing, additional or repeated edges
+and checks that the current draft still covers the inputs before credentials.
+Unrelated ordinary sources keep their independent treatment.
 
 ### PostgreSQL Run publication set
 
-For #3207 a Run admits one to three independent PostgreSQL publications on a
+For #3207 a Run admits one to three PostgreSQL publications on a
 single authorized connection. Each step remains a V1 workload for one result,
 including a JOIN or a Sink. The explicit roots must match the published node IDs
 exactly. Scope, active canvas, saved revision, connection and unique physical
@@ -237,9 +245,9 @@ lock, validates ownership and schema, and reads the row count. The resulting
 receipt reports `verified-existing` with zero new writes. A new token still
 requires every source check.
 
-The protected API continues to admit independent roots only. A dependent plan
-also requires an authorized complete topology and dependency closure before
-dispatch. This guard is necessary for that admission.
+A dependent plan requires an authorized complete topology and dependency
+closure before dispatch. Only confirmed versions from the same Run may be
+consumed by a downstream publication.
 
 ### Recovering a publication set
 

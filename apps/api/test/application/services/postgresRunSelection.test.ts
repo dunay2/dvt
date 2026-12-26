@@ -43,13 +43,15 @@ class Harness {
   run(
     workloads: readonly DvtOperationalRunWorkloadV1[],
     nodeIds: string[],
-    stepIds = nodeIds
+    stepIds = nodeIds,
+    dependenciesByStep: readonly string[][] = []
   ): ReturnType<RunExecutionContextBindingUseCase['executeAdmitted']> {
     const admitted = admission(buildRunWorkload());
     const { plan } = admitted.materialized;
     const steps = workloads.map((stepTypeConfig, index) => ({
       ...plan.steps[0]!,
       stepId: stepIds[index]!,
+      dependsOn: dependenciesByStep[index] ?? [],
       stepTypeConfig,
     }));
     const selection = parseExecutionSelection({ mode: 'explicit', nodeIds });
@@ -64,6 +66,28 @@ const roots = ['a', 'b', 'c'];
 const selected = roots.map((id) => output(id));
 
 describe('PostgreSQL Run selection', () => {
+  it('requires the complete dependency set before dispatching a dependent Run', async () => {
+    const total = output('c');
+    total.targetProjection.sourceSchemas = ['a', 'b'].map((table) => ({
+      schema: 'analytics',
+      table,
+      columns: [{ name: 'id', postgresType: 'bigint' }],
+    }));
+    const workloads = [output('a'), output('b'), total];
+    const valid = new Harness();
+    expect(await valid.run(workloads, roots, roots, [[], [], ['a', 'b']])).toMatchObject({
+      value: { kind: 'accepted' },
+    });
+    expect(valid.dispatch).toHaveBeenCalledOnce();
+    for (const parents of [[], ['a'], ['b', 'b'], ['a', 'b', 'c'], ['a', 'd']]) {
+      const bad = new Harness();
+      expect(await bad.run(workloads, roots, roots, [[], [], parents])).toMatchObject({
+        value: { kind: 'plan_rejected' },
+      });
+      expect(bad.getConnection).not.toHaveBeenCalled();
+      expect(bad.dispatch).not.toHaveBeenCalled();
+    }
+  });
   it('binds three selected results once in one Run regardless of request order', async () => {
     const h = new Harness();
     expect(await h.run(selected, ['b', 'a', 'c'], roots)).toMatchObject({

@@ -1,5 +1,6 @@
 /** Build a shared worksheet model and physical source overrides through the current Flow contract. */
 import {
+  buildRelationalSourceObjectId,
   ConnectedSourceRefSchema,
   WorkspaceGraphAuthoringDraftSchema,
   type WorkspaceGraphAuthoringDraft,
@@ -22,6 +23,39 @@ export async function sharedDraft(): Promise<WorkspaceGraphAuthoringDraft> {
   page.objects[0]!.columns = columns;
   const sql = 'SELECT id_tienda, fecha, importe FROM raw.orders';
   const proposal = await h.query.execute({ ...h.input, sql }, h.context);
+  if (proposal.status !== 'valid') throw new Error(JSON.stringify(proposal));
+  return publicationHarness(proposal.draft, true).input.draft;
+}
+
+export async function dependentDraft(): Promise<WorkspaceGraphAuthoringDraft> {
+  const draft = instanceDraft(instanceDraft(await sharedDraft(), 'tf'), 'gc');
+  const h = worksheetCanvasHarness();
+  const page = h.physical.page;
+  if (page.kind !== 'object-page') throw new Error('Expected physical catalog');
+  const sample = page.objects[0]!;
+  page.objects = ['normalizada_gc', 'normalizada_tf'].map((name) => {
+    const locator = {
+      kind: 'relation' as const,
+      catalog: 'analytics',
+      schema: 'analytics',
+      name,
+      relationType: 'table' as const,
+    };
+    return {
+      ...sample,
+      locator,
+      displayName: name,
+      objectId: buildRelationalSourceObjectId(locator),
+      columns,
+    };
+  });
+  h.read.mockResolvedValue({ ...h.record, draftPayload: draft });
+  const sql =
+    'SELECT id_tienda, fecha, importe FROM analytics.normalizada_gc UNION ALL SELECT id_tienda, fecha, importe FROM analytics.normalizada_tf';
+  const proposal = await h.query.execute(
+    { ...h.input, modelId: 'total', name: 'Consolidado', sql },
+    h.context
+  );
   if (proposal.status !== 'valid') throw new Error(JSON.stringify(proposal));
   return publicationHarness(proposal.draft, true).input.draft;
 }
