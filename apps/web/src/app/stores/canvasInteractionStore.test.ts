@@ -315,26 +315,23 @@ describe('useCanvasInteractionStore', () => {
   });
 
   it('persists Source Inspector list order without changing graph layout facts', () => {
-    useCanvasInteractionStore.getState().setCanvasNodePositions(WORKSPACE_KEY, {
+    const state = useCanvasInteractionStore.getState();
+    state.setCanvasNodePositions(WORKSPACE_KEY, {
       source_node: { x: 40, y: 140 },
     });
 
-    useCanvasInteractionStore
-      .getState()
-      .setCanvasInspectorListOrder({
-        workspaceKey: WORKSPACE_KEY,
-        nodeId: 'source_node',
-        listId: 'columns',
-        orderedIds: ['amount', 'order_id', 'customer'],
-      });
-    useCanvasInteractionStore
-      .getState()
-      .setCanvasInspectorListOrder({
-        workspaceKey: WORKSPACE_KEY,
-        nodeId: 'source_node',
-        listId: 'outputs',
-        orderedIds: ['output:edge-model-2', 'output:edge-model-1'],
-      });
+    state.setCanvasInspectorListOrder({
+      workspaceKey: WORKSPACE_KEY,
+      nodeId: 'source_node',
+      listId: 'columns',
+      orderedIds: ['amount', 'order_id', 'customer'],
+    });
+    state.setCanvasInspectorListOrder({
+      workspaceKey: WORKSPACE_KEY,
+      nodeId: 'source_node',
+      listId: 'outputs',
+      orderedIds: ['output:edge-model-2', 'output:edge-model-1'],
+    });
 
     expect(useCanvasInteractionStore.getState().canvasLayouts[WORKSPACE_KEY]).toEqual({
       viewport: null,
