@@ -122,6 +122,7 @@ export async function executeDvtPostgresServiceVertical(): Promise<DvtPostgresSe
       TEMPORAL_ADDRESS: temporal.address,
       TEMPORAL_NAMESPACE: 'default',
       TEMPORAL_TASK_QUEUE: taskQueue,
+      DVT_TEMPORAL_ACTIVITY_SLOTS: '3',
       DVT_TEMPORAL_ADMIN_HOST: '127.0.0.1',
       DVT_TEMPORAL_ADMIN_PORT: String(9800 + Math.floor(Math.random() * 100)),
       DVT_TEMPORAL_DVT_POSTGRES_ENABLED: 'true',
@@ -132,6 +133,7 @@ export async function executeDvtPostgresServiceVertical(): Promise<DvtPostgresSe
     });
     const monitor = new TemporalWorkerMonitor({
       serviceName: env.SERVICE_NAME,
+      activitySlots: env.DVT_TEMPORAL_ACTIVITY_SLOTS,
       logger: { info() {}, error() {} },
       enabledCapabilities: [DVT_POSTGRES_OPERATIONAL_WORKLOAD_REQUIRED_CAPABILITY],
     });
@@ -147,7 +149,7 @@ export async function executeDvtPostgresServiceVertical(): Promise<DvtPostgresSe
       }),
       shutdownSignal: shutdown.signal,
     });
-    await waitUntilReady(env.DVT_TEMPORAL_ADMIN_PORT);
+    await waitUntilReady(env.DVT_TEMPORAL_ADMIN_PORT, env.DVT_TEMPORAL_ACTIVITY_SLOTS);
 
     await postgres.connect();
     connected = true;
@@ -266,13 +268,19 @@ async function executeWorkflow(args: {
   return DvtPostgresPublicationEvidenceSchema.parse(completed?.payload?.['resultEvidence']);
 }
 
-async function waitUntilReady(port: number): Promise<void> {
+async function waitUntilReady(port: number, expectedSlots: number): Promise<void> {
   const startedAt = Date.now();
   while (Date.now() - startedAt <= 60_000) {
     const response = await globalThis
       .fetch(`http://127.0.0.1:${port}/readyz`)
       .catch(() => undefined);
-    if (response?.status === 200) return;
+    if (response?.status === 200) {
+      const body = (await response.json()) as { activitySlots?: number };
+      if (body.activitySlots !== expectedSlots) {
+        throw new Error('DVT PostgreSQL worker reported unexpected activity capacity.');
+      }
+      return;
+    }
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
   throw new Error('DVT PostgreSQL worker did not become ready before timeout.');

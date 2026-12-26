@@ -342,7 +342,7 @@ flowchart LR
   end
 
   subgraph RUNTIME["Temporal runtime hardening"]
-    T1["🟠 Semantic concurrency vs process worker capacity conflated<br/>#2663"]
+    T1["🟢 Separate Run admission and worker activity slots<br/>#2663"]
     T2["🟠 Truthful worker saturation/capacity projection missing<br/>#2665"]
   end
 
@@ -410,7 +410,7 @@ Each entry has one explicit primary delivery owner. Coordinating issues are list
 
 #### Temporal / Artifacts
 
-- **T1 — Semantic concurrency and worker-process capacity have different owners/lifecycles.** Current evidence: `TemporalPolicyMapper`, `TemporalWorkerHost` and worker config. Primary delivery owner: [#2663](https://github.com/dunay2/dvt/issues/2663). Parent: [#2660](https://github.com/dunay2/dvt/issues/2660). Status: `OWNED`.
+- **T1 — Run admission and worker capacity.** `RunPlanWorkflow` enforces the plan bound. `TemporalWorkerHost` sets remote activity slots from the validated deployment configuration. [#2663](https://github.com/dunay2/dvt/issues/2663) under [#2660](https://github.com/dunay2/dvt/issues/2660). Saturation remains with [#2665](https://github.com/dunay2/dvt/issues/2665).
 - **T2 — Worker capacity/saturation lacks one bounded truthful projection.** Current evidence: Temporal worker host/observability. Primary delivery owner: [#2665](https://github.com/dunay2/dvt/issues/2665). Parent: [#2660](https://github.com/dunay2/dvt/issues/2660). Status: `OWNED`.
 
 The inactive SQL-specific compiled-code storage/enrichment family formerly tracked as A1/A2/A3 is retired by the #2667/#2669 hard cut in [#2967](https://github.com/dunay2/dvt/pull/2967). Generic content-addressed artifact storage and independently consumed immutable readers/references remain active and are not part of that retirement.

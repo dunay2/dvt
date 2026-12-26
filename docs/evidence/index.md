@@ -114,6 +114,7 @@ Evidence documents that justify or validate relevant changes.
 - [Summary](ed-20260429-plan-admission-hard-cut.md)
 - [Temporal Retained Start Identity Rejection](ED-20260930-temporal-start-identity.md)
 - [Temporal Retransmission Profile Admission Evidence](ED-20261001-temporal-redispatch-profile-admission.md)
+- [Temporal worker activity slots](ED-20261226-temporal-worker-activity-slots.md)
 - [Temporal Worker Shutdown Drain Evidence](ED-20261019-temporal-worker-shutdown-drain.md)
 - [Temporal Worker Terminal Outcome And Cleanup Evidence](ED-20261020-temporal-worker-termination.md)
 - [Timestamp column function evidence](ED-20260910-timestamp-column-function.md)

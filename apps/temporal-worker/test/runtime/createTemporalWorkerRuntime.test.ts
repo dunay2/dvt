@@ -4,6 +4,7 @@ import type { TemporalWorkerHostConfig, TemporalWorkerRunResult } from '@dvt/ada
 import { LOAD_OBJECT_FILE_TO_POSTGRES_STEP_KIND } from '@dvt/contracts';
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
+import { loadEnv, type Env } from '../../src/plugins/env.js';
 import { createTemporalWorkerRuntime } from '../../src/runtime/createTemporalWorkerRuntime.js';
 import { resolveTemporalWorkerRunExecutionContextReaderOptions } from '../../src/runtime/temporalWorkerRuntimeResources.js';
 
@@ -97,6 +98,7 @@ describe('createTemporalWorkerRuntime', () => {
 
     const runtime = await createTemporalWorkerRuntime(
       createEnv({
+        DVT_TEMPORAL_ACTIVITY_SLOTS: 3,
         DVT_TEMPORAL_DBT_ENABLED: true,
         DVT_TEMPORAL_WORKER_RUN_MIGRATIONS: true,
         DVT_DBT_BUNDLE_STORE_BACKEND: 's3',
@@ -121,6 +123,7 @@ describe('createTemporalWorkerRuntime', () => {
     await runtime.start();
     await runtime.stop();
 
+    expect(capturedConfig?.activitySlots).toBe(3);
     expect(probe).toHaveBeenCalledWith('dbt');
     expect(fixture.migrate).toHaveBeenCalledTimes(1);
     expect(fixture.hostStart).toHaveBeenCalledWith(fixture.connection);
@@ -445,101 +448,16 @@ describe('createTemporalWorkerRuntime', () => {
   });
 });
 
-function createEnv(
-  overrides: Partial<ReturnType<typeof buildBaseEnv>> = {}
-): ReturnType<typeof buildBaseEnv> {
-  return {
-    ...buildBaseEnv(),
-    ...overrides,
-  };
-}
-
-type RuntimeTestEnvironment = {
-  NODE_ENV: 'test' | 'production';
-  LOG_LEVEL: 'info';
-  SERVICE_NAME: string;
-  DATABASE_URL: string;
-  DVT_PG_SCHEMA: string;
-  DVT_PG_STATEMENT_TIMEOUT_MS: number;
-  DVT_PG_QUERY_TIMEOUT_MS: number;
-  DVT_POSTGRES_CREDENTIAL_BINDINGS: string | undefined;
-  DVT_RUNSTATE_CIRCUIT_BREAKER_FAILURE_THRESHOLD: number;
-  DVT_RUNSTATE_CIRCUIT_BREAKER_OPEN_DURATION_MS: number;
-  DVT_RUNSTATE_CIRCUIT_BREAKER_OPERATION_TIMEOUT_MS: number;
-  DVT_TEMPORAL_WORKER_RUN_MIGRATIONS: boolean;
-  TEMPORAL_ADDRESS: string;
-  TEMPORAL_NAMESPACE: string;
-  TEMPORAL_TASK_QUEUE: string;
-  TEMPORAL_IDENTITY: undefined;
-  TEMPORAL_CONNECT_TIMEOUT_MS: undefined;
-  TEMPORAL_REQUEST_TIMEOUT_MS: undefined;
-  TEMPORAL_MAX_START_PAYLOAD_BYTES: undefined;
-  TEMPORAL_MAX_CONTINUE_AS_NEW_PAYLOAD_BYTES: string | undefined;
-  TEMPORAL_CONTINUE_AS_NEW_AFTER_LAYERS: undefined;
-  DVT_TEMPORAL_ADMIN_HOST: string;
-  DVT_TEMPORAL_ADMIN_PORT: number;
-  DVT_TEMPORAL_DBT_ENABLED: boolean;
-  DVT_TEMPORAL_DVT_POSTGRES_ENABLED: boolean;
-  DVT_TEMPORAL_OBJECT_FILE_POSTGRES_ENABLED: boolean;
-  DVT_TEMPORAL_HTTP_JSON_ENABLED: boolean;
-  DVT_HTTP_JSON_ALLOW_LOOPBACK_FIXTURE: boolean;
-  DVT_OBJECT_FILE_SOURCE_CREDENTIAL_REF: string | undefined;
-  DVT_OBJECT_FILE_POSTGRES_TARGET_CREDENTIAL_REF: string | undefined;
-  DVT_OBJECT_FILE_S3_ENDPOINT: string | undefined;
-  DVT_OBJECT_FILE_S3_REGION: string | undefined;
-  DVT_OBJECT_FILE_S3_FORCE_PATH_STYLE: boolean;
-  DVT_DBT_BIN: string;
-  DVT_DBT_WORKDIR_ROOT: string;
-  DVT_DBT_BUNDLE_STORE_BACKEND: 'file' | 's3' | undefined;
-  DVT_DBT_BUNDLE_S3_BUCKET: string | undefined;
-  DVT_DBT_BUNDLE_FILE_ROOT: string | undefined;
-  DVT_CAS_FILE_ROOT: string | undefined;
-  DVT_WORKSPACE_FILES_ROOT: string | undefined;
-};
-
-function buildBaseEnv(): RuntimeTestEnvironment {
-  return {
-    NODE_ENV: 'test' as const,
-    LOG_LEVEL: 'info' as const,
-    SERVICE_NAME: 'dvt-temporal-worker',
+function createEnv(overrides: Partial<Env> = {}): Env {
+  const env = loadEnv({
+    NODE_ENV: 'test',
     DATABASE_URL: 'postgres://localhost/dvt',
-    DVT_PG_SCHEMA: 'dvt',
-    DVT_PG_STATEMENT_TIMEOUT_MS: 0,
-    DVT_PG_QUERY_TIMEOUT_MS: 0,
-    DVT_POSTGRES_CREDENTIAL_BINDINGS: undefined,
-    DVT_RUNSTATE_CIRCUIT_BREAKER_FAILURE_THRESHOLD: 3,
-    DVT_RUNSTATE_CIRCUIT_BREAKER_OPEN_DURATION_MS: 10000,
-    DVT_RUNSTATE_CIRCUIT_BREAKER_OPERATION_TIMEOUT_MS: 2000,
-    DVT_TEMPORAL_WORKER_RUN_MIGRATIONS: false,
     TEMPORAL_ADDRESS: 'temporal:7233',
     TEMPORAL_NAMESPACE: 'default',
     TEMPORAL_TASK_QUEUE: 'dvt-temporal',
-    TEMPORAL_IDENTITY: undefined,
-    TEMPORAL_CONNECT_TIMEOUT_MS: undefined,
-    TEMPORAL_REQUEST_TIMEOUT_MS: undefined,
-    TEMPORAL_MAX_START_PAYLOAD_BYTES: undefined,
-    TEMPORAL_MAX_CONTINUE_AS_NEW_PAYLOAD_BYTES: undefined,
-    TEMPORAL_CONTINUE_AS_NEW_AFTER_LAYERS: undefined,
-    DVT_TEMPORAL_ADMIN_HOST: '127.0.0.1',
-    DVT_TEMPORAL_ADMIN_PORT: 9468,
-    DVT_TEMPORAL_DBT_ENABLED: false,
-    DVT_TEMPORAL_DVT_POSTGRES_ENABLED: false,
-    DVT_TEMPORAL_OBJECT_FILE_POSTGRES_ENABLED: false,
-    DVT_TEMPORAL_HTTP_JSON_ENABLED: false,
-    DVT_HTTP_JSON_ALLOW_LOOPBACK_FIXTURE: false,
-    DVT_OBJECT_FILE_SOURCE_CREDENTIAL_REF: undefined,
-    DVT_OBJECT_FILE_POSTGRES_TARGET_CREDENTIAL_REF: undefined,
-    DVT_OBJECT_FILE_S3_ENDPOINT: undefined,
-    DVT_OBJECT_FILE_S3_REGION: undefined,
-    DVT_OBJECT_FILE_S3_FORCE_PATH_STYLE: false,
-    DVT_DBT_BIN: 'dbt',
     DVT_DBT_WORKDIR_ROOT: '/tmp/dvt',
-    DVT_DBT_BUNDLE_STORE_BACKEND: undefined,
-    DVT_DBT_BUNDLE_S3_BUCKET: undefined,
-    DVT_DBT_BUNDLE_FILE_ROOT: undefined,
-    DVT_CAS_FILE_ROOT: undefined,
-    DVT_WORKSPACE_FILES_ROOT: undefined,
-  };
+  });
+  return { ...env, ...overrides };
 }
 
 function createRuntimeFixture(): {
