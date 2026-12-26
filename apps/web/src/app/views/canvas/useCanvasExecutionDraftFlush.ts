@@ -2,7 +2,10 @@
 import { isDraftSaveFailure } from './canvasDraftSaveFailure';
 import { draftSaveFailureLabel } from './canvasDraftStatusState';
 import { useCallback, useRef, type Dispatch, type SetStateAction } from 'react';
-import type { WorkspaceGraphAuthoringDraft } from '@dvt/contracts';
+import {
+  effectivePublicationRequirements,
+  type WorkspaceGraphAuthoringDraft,
+} from '@dvt/contracts';
 
 import type { CanvasDraftQueryCache } from './canvasDraftQueryCache';
 import type { CanvasDraftRepository } from './canvasDraftRepository';
@@ -43,6 +46,7 @@ function projectFlushGraph(draftState: CanvasAuthoringDraftReadModel) {
     return null;
   }
 
+  const publicationRequirements = effectivePublicationRequirements(record.draft.canvas);
   const semanticGraph =
     draftState.semanticGraph ?? projectWorkspaceGraphAuthoringDraftSemanticGraph(record.draft);
 
@@ -50,9 +54,7 @@ function projectFlushGraph(draftState: CanvasAuthoringDraftReadModel) {
     canonicalNodes: semanticGraph.canonicalNodes,
     canonicalEdges: semanticGraph.canonicalEdges,
     workspaceNodeIds: record.draft.nodeIds,
-    ...(record.draft.canvas.publicationRequirements
-      ? { publicationRequirements: record.draft.canvas.publicationRequirements }
-      : {}),
+    ...(publicationRequirements ? { publicationRequirements } : {}),
   };
 }
 

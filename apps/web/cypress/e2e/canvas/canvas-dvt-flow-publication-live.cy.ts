@@ -338,6 +338,7 @@ describe('Protected Flow publications', () => {
     openStage('countries');
     stageSelector().should('have.value', '2');
     previewWithRequirement();
+    cy.get('[data-slot="shell-run-command"]').should('be.enabled');
     assignStage('countries', 0);
     checkSavedRequirement(false);
     readLiveGraphDraft().then(({ body }) => {
