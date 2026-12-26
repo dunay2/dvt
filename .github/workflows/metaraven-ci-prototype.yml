@@ -1,0 +1,22 @@
+name: MetaRaven CI Prototype
+on:
+  pull_request:
+    paths:
+      - tools/metaraven-ci/**
+      - .github/workflows/metaraven-ci-prototype.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  cargo-test:
+    name: Rust prototype tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: tools/metaraven-ci
+      - name: Run prototype tests
+        working-directory: tools/metaraven-ci
+        run: cargo test --all-targets
