@@ -31,6 +31,7 @@ export interface DvtPostgresPluginExecutionInput {
   readonly pluginContext: Readonly<
     Pick<DvtPostgresRunBindingV1, 'publicationToken' | 'expectedPredecessorToken'> & {
       credentialRef: string;
+      sourcePublications: PostgresDvtStableTablePublishInput['sourcePublications'];
     }
   >;
 }

@@ -213,6 +213,25 @@ Deploy API and worker together after draining existing Runs. The previous
 unversioned PostgreSQL token pair is rejected. Recreate the plan and execution
 context through PreviewPlan and StartRun. The Planner contracts remain unchanged.
 
+### Published inputs of a dependent step
+
+The [published input guard](https://github.com/dunay2/dvt/issues/4357#issuecomment-8095122565)
+uses the complete, verified set of bindings for this Run. The activity
+compares `dependsOn` with the set of sibling destinations in the compiled
+source schemas. It rejects missing, additional, duplicate or self dependencies.
+The publication capability receives the expected token for each of those
+physical inputs. Ordinary sources retain their schema lock.
+
+PostgreSQL acquires SHARE locks in a stable order on the managed inputs,
+validates their owner, marker, schema and exact token, then builds the
+candidate under the same transaction. A concurrent writer must finish before
+that check or wait for the consumer. A superseded or absent publication
+cannot produce a new total. The existing destination CAS still applies.
+
+The protected API continues to admit independent roots only. A dependent plan
+also requires an authorized complete topology and dependency closure before
+dispatch. This guard is necessary for that admission.
+
 ### Recovering a publication set
 
 `GetRunStatus` and `GetRunSnapshot` expose confirmed PostgreSQL results in

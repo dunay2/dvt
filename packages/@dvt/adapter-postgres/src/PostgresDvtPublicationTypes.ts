@@ -8,6 +8,7 @@
 import type { DvtOperationalRunWorkloadV1, DvtPostgresRelationTargetV1 } from '@dvt/contracts';
 
 export const POSTGRES_DVT_PUBLICATION_ERROR_CODE = {
+  staleSource: 'STALE_PUBLICATION_SOURCE',
   stale: 'STALE_PUBLICATION',
   unmanaged: 'UNMANAGED_PUBLICATION_TARGET',
   schemaMismatch: 'PUBLICATION_SCHEMA_MISMATCH',
@@ -33,6 +34,11 @@ export interface PostgresDvtStableTablePublishInput {
   readonly target: DvtPostgresRelationTargetV1;
   readonly expectedSchemaDigestSha256: string;
   readonly sourceSchemas: DvtOperationalRunWorkloadV1['targetProjection']['sourceSchemas'];
+  readonly sourcePublications: readonly Readonly<{
+    schema: string;
+    relation: string;
+    publicationToken: string;
+  }>[];
   readonly publicationToken: string;
   readonly expectedPredecessorToken: string | null;
   readonly signal?: globalThis.AbortSignal;

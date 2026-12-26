@@ -10,6 +10,7 @@ import { createHash } from 'node:crypto';
 import {
   DvtPostgresOutputSchemaV1Schema,
   createDvtPostgresOutputSchemaDigestV1,
+  dvtPostgresTargetKey,
   type DvtPostgresOutputSchemaV1,
 } from '@dvt/contracts';
 import type { PoolClient } from 'pg';
@@ -58,14 +59,59 @@ export async function readPostgresDvtCandidateSchema(
   return parseColumns(result.rows);
 }
 
+function assertPublishedInputs(input: PostgresDvtStableTablePublishInput): void {
+  if (!Array.isArray(input.sourcePublications)) throw new Error('DVT_PUBLICATION_SOURCES_REQUIRED');
+  const schemas = new Set(
+    input.sourceSchemas.map(({ schema, table }) =>
+      dvtPostgresTargetKey({ schema, relation: table })
+    )
+  );
+  schemas.delete(dvtPostgresTargetKey(input.target));
+  for (const source of input.sourcePublications) {
+    if (
+      !schemas.delete(dvtPostgresTargetKey(source)) ||
+      !/^[0-9a-f]{64}$/u.test(source.publicationToken)
+    ) {
+      throw new Error('DVT_PUBLICATION_SOURCE_INVALID');
+    }
+  }
+}
+
+async function verifyPublishedInputs(
+  client: PoolClient,
+  inputs: PostgresDvtStableTablePublishInput['sourcePublications']
+): Promise<void> {
+  if (!inputs.length) return;
+  try {
+    await client.query(publicationSourceLockSql(inputs, 'SHARE'));
+  } catch (error) {
+    if (error instanceof Error && 'code' in error && error.code === '42P01') reject('staleSource');
+    throw error;
+  }
+  for (const input of inputs) {
+    const target = await readPostgresDvtTargetMetadata(client, input.schema, input.relation);
+    const marker = parsePostgresDvtPublicationMarker(target?.marker ?? null);
+    if (!target || marker?.token !== input.publicationToken || target.relationKind !== 'r') {
+      reject('staleSource');
+    }
+    await validatePostgresDvtTarget(client, target, {
+      ...input,
+      schemaDigestSha256: marker.schemaDigestSha256,
+    });
+  }
+}
+
 export async function verifyPostgresDvtSourceSchemas(
   client: PoolClient,
-  sources: PostgresDvtStableTablePublishInput['sourceSchemas']
+  input: PostgresDvtStableTablePublishInput
 ): Promise<void> {
+  const sources = input.sourceSchemas;
+  assertPublishedInputs(input);
+  await verifyPublishedInputs(client, input.sourcePublications);
   if (sources.length === 0) return;
   const relations = sources.map(({ schema, table }) => ({ schema, relation: table }));
   // ACCESS SHARE conflicts with schema replacement and is held until the CTAS transaction ends.
-  await client.query(publicationSourceLockSql(relations));
+  await client.query(publicationSourceLockSql(relations, 'ACCESS SHARE'));
   const fields = sources.flatMap(({ schema, table, columns }) =>
     columns.map(({ name, postgresType }) => ({
       schema,

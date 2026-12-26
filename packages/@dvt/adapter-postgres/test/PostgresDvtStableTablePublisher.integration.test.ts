@@ -10,6 +10,7 @@ import {
   PostgresDvtPublicationRejectedError,
   type PostgresDvtStableTablePublishInput,
 } from '../src/index.js';
+import { renderPostgresDvtPublicationMarker } from '../src/PostgresDvtPublicationMarker.js';
 import { quoteIdentifier } from '../src/sqlUtils.js';
 
 const describeIfPg = process.env.DVT_PG_INTEGRATION === '1' ? describe : describe.skip;
@@ -58,8 +59,13 @@ describeIfPg('PostgresDvtStableTablePublisher integration', () => {
   it('creates and replaces rows while preserving the table object', async () => {
     const relation = 'orders_replace';
     const capability = new PostgresDvtPublicationCapability({ connectionString });
-    const first = input(relation, 'a', null, rowsSql([1, 2]));
-    const second = input(relation, 'b', first.publicationToken, rowsSql([3]));
+    const first = input({ relation, token: 'a', previous: null, sql: rowsSql([1, 2]) });
+    const second = input({
+      relation,
+      token: 'b',
+      previous: first.publicationToken,
+      sql: rowsSql([3]),
+    });
 
     try {
       await expect(capability.publish(first)).resolves.toMatchObject({
@@ -86,7 +92,7 @@ describeIfPg('PostgresDvtStableTablePublisher integration', () => {
   it('returns idempotent success without replacing current rows', async () => {
     const relation = 'orders_idempotent';
     const capability = new PostgresDvtPublicationCapability({ connectionString });
-    const attempt = input(relation, 'c', null, rowsSql([1, 2, 3]));
+    const attempt = input({ relation, token: 'c', previous: null, sql: rowsSql([1, 2, 3]) });
 
     try {
       await expect(capability.publish(attempt)).resolves.toMatchObject({
@@ -128,7 +134,7 @@ describeIfPg('PostgresDvtStableTablePublisher integration', () => {
         columns: [{ name: 'country', postgresType: 'text' }],
       },
     ];
-    const first = { ...input(relation, 'a', null, sql), sourceSchemas };
+    const first = { ...input({ relation, token: 'a', previous: null, sql }), sourceSchemas };
     try {
       await client.query(`CREATE TABLE ${source} (country varchar(2), unused integer)`);
       await client.query(`INSERT INTO ${source} (country) VALUES ('ES')`);
@@ -136,11 +142,17 @@ describeIfPg('PostgresDvtStableTablePublisher integration', () => {
       await client.query(`INSERT INTO ${reference} (country) VALUES ('ES')`);
       await capability.publish(first);
       await client.query(`ALTER TABLE ${source} ALTER COLUMN unused TYPE bigint`);
-      const second = { ...input(relation, 'b', first.publicationToken, sql), sourceSchemas };
+      const second = {
+        ...input({ relation, token: 'b', previous: first.publicationToken, sql }),
+        sourceSchemas,
+      };
       await expect(capability.publish(second)).resolves.toMatchObject({ rowsWritten: 1 });
       await client.query(`ALTER TABLE ${source} ALTER COLUMN country TYPE text`);
       await client.query(`UPDATE ${source} SET country = 'Africa/Abidjan'`);
-      const third = { ...input(relation, 'c', second.publicationToken, sql), sourceSchemas };
+      const third = {
+        ...input({ relation, token: 'c', previous: second.publicationToken, sql }),
+        sourceSchemas,
+      };
       await expect(capability.publish(third)).rejects.toMatchObject({
         code: POSTGRES_DVT_PUBLICATION_ERROR_CODE.sourceSchemaMismatch,
         message: expect.stringContaining('country: expected character varying(2), found text'),
@@ -154,16 +166,132 @@ describeIfPg('PostgresDvtStableTablePublisher integration', () => {
     }
   });
 
+  it('consolidates only current publications and preserves the previous total after a stale input', async () => {
+    const capability = new PostgresDvtPublicationCapability({ connectionString });
+    const first = input({ relation: 'gc', token: 'a', previous: null, sql: rowsSql([10, 30, 50]) });
+    const second = input({
+      relation: 'tf',
+      token: 'b',
+      previous: null,
+      sql: rowsSql([20, 40, 60]),
+    });
+    const total = consolidate(first, second, 'sales_total');
+    try {
+      await capability.publish(first);
+      await expect(capability.publish(total)).rejects.toMatchObject({
+        code: POSTGRES_DVT_PUBLICATION_ERROR_CODE.staleSource,
+      });
+      await expect(readIds(client, total.target.relation)).rejects.toMatchObject({ code: '42P01' });
+      await capability.publish(second);
+      await expect(capability.publish(total)).resolves.toMatchObject({ rowsWritten: 6 });
+      await capability.publish(
+        input({
+          relation: 'tf',
+          token: 'c',
+          previous: second.publicationToken,
+          sql: rowsSql([999]),
+        })
+      );
+      const next = {
+        ...total,
+        publicationToken: 'd'.repeat(64),
+        expectedPredecessorToken: total.publicationToken,
+      };
+      await expect(capability.publish(next)).rejects.toMatchObject({
+        code: POSTGRES_DVT_PUBLICATION_ERROR_CODE.staleSource,
+      });
+      expect(await readIds(client, total.target.relation)).toEqual([
+        '10',
+        '20',
+        '30',
+        '40',
+        '50',
+        '60',
+      ]);
+    } finally {
+      await capability.close();
+    }
+  });
+
+  it('waits for the writer and rechecks the committed source version before building the candidate', async () => {
+    const capability = new PostgresDvtPublicationCapability({ connectionString });
+    const first = input({ relation: 'gc_wait', token: 'a', previous: null, sql: rowsSql([90]) });
+    const second = input({ relation: 'tf_wait', token: 'b', previous: null, sql: rowsSql([120]) });
+    const total = consolidate(first, second, 'total_wait');
+    const source = quoteIdentifier(schema) + '.tf_wait';
+    try {
+      await capability.publish(first);
+      await capability.publish(second);
+      await client.query('BEGIN');
+      await client.query('LOCK TABLE ' + source + ' IN SHARE ROW EXCLUSIVE MODE');
+      const pending = expect(capability.publish(total)).rejects.toMatchObject({
+        code: POSTGRES_DVT_PUBLICATION_ERROR_CODE.staleSource,
+      });
+      try {
+        await waitForReader(client, source);
+        await client.query('UPDATE ' + source + ' SET order_id = 180');
+        const marker = renderPostgresDvtPublicationMarker({
+          token: 'f'.repeat(64),
+          schemaDigestSha256: schemaDigest,
+        });
+        await client.query('COMMENT ON TABLE ' + source + " IS '" + marker + "'");
+        await client.query('COMMIT');
+      } catch (error) {
+        await client.query('ROLLBACK');
+        await pending;
+        throw error;
+      }
+      await pending;
+      await expect(readIds(client, total.target.relation)).rejects.toMatchObject({ code: '42P01' });
+    } finally {
+      await capability.close();
+    }
+  });
+
+  it('rejects invalid publication references before executing SQL', async () => {
+    const capability = new PostgresDvtPublicationCapability({ connectionString });
+    const first = input({ relation: 'gc_invalid', token: 'a', previous: null, sql: rowsSql([90]) });
+    const second = input({
+      relation: 'tf_invalid',
+      token: 'b',
+      previous: null,
+      sql: rowsSql([120]),
+    });
+    const total = consolidate(first, second, 'total_invalid');
+    const [entry] = total.sourcePublications;
+    try {
+      for (const sourcePublications of [
+        [entry!, entry!],
+        [{ ...entry!, relation: 'unrelated' }],
+        [{ ...entry!, publicationToken: 'invalid' }],
+      ]) {
+        await expect(capability.publish({ ...total, sourcePublications })).rejects.toThrow(
+          'DVT_PUBLICATION'
+        );
+      }
+      await expect(readIds(client, total.target.relation)).rejects.toMatchObject({ code: '42P01' });
+    } finally {
+      await capability.close();
+    }
+  });
+
   it('rejects stale and unmanaged targets without mutating them', async () => {
     const capability = new PostgresDvtPublicationCapability({ connectionString });
     const managedRelation = 'orders_stale';
     const unmanagedRelation = 'orders_unmanaged';
-    const accepted = input(managedRelation, 'd', null, rowsSql([1]));
+    const accepted = input({
+      relation: managedRelation,
+      token: 'd',
+      previous: null,
+      sql: rowsSql([1]),
+    });
 
     try {
       await capability.publish(accepted);
       await expect(
-        capability.publish(input(managedRelation, 'e', null, rowsSql([2])))
+        capability.publish(
+          input({ relation: managedRelation, token: 'e', previous: null, sql: rowsSql([2]) })
+        )
       ).rejects.toMatchObject({
         name: PostgresDvtPublicationRejectedError.name,
         code: POSTGRES_DVT_PUBLICATION_ERROR_CODE.stale,
@@ -177,7 +305,9 @@ describeIfPg('PostgresDvtStableTablePublisher integration', () => {
         `INSERT INTO ${quoteIdentifier(schema)}.${quoteIdentifier(unmanagedRelation)} VALUES (7, 'ES')`
       );
       await expect(
-        capability.publish(input(unmanagedRelation, 'f', null, rowsSql([8])))
+        capability.publish(
+          input({ relation: unmanagedRelation, token: 'f', previous: null, sql: rowsSql([8]) })
+        )
       ).rejects.toMatchObject({ code: POSTGRES_DVT_PUBLICATION_ERROR_CODE.unmanaged });
       expect(await readIds(client, unmanagedRelation)).toEqual(['7']);
     } finally {
@@ -186,12 +316,64 @@ describeIfPg('PostgresDvtStableTablePublisher integration', () => {
   });
 });
 
-function input(
-  relation: string,
-  tokenCharacter: string,
-  expectedPredecessorToken: string | null,
-  sql: string
+function consolidate(
+  first: PostgresDvtStableTablePublishInput,
+  second: PostgresDvtStableTablePublishInput,
+  relation: string
 ): PostgresDvtStableTablePublishInput {
+  const sources = [first, second];
+  const sql = sources
+    .map(
+      ({ target }) =>
+        'SELECT order_id, country FROM ' +
+        quoteIdentifier(schema) +
+        '.' +
+        quoteIdentifier(target.relation)
+    )
+    .join(' UNION ALL ');
+  return {
+    ...input({ relation, token: 'e', previous: null, sql }),
+    sourceSchemas: sources.map(({ target }) => ({
+      schema,
+      table: target.relation,
+      columns: [
+        { name: 'order_id', postgresType: 'bigint' },
+        { name: 'country', postgresType: 'text' },
+      ],
+    })),
+    sourcePublications: sources.map(({ target, publicationToken }) => ({
+      schema,
+      relation: target.relation,
+      publicationToken,
+    })),
+  };
+}
+
+async function waitForReader(client: Client, relation: string): Promise<void> {
+  const deadline = Date.now() + 5_000;
+  while (Date.now() < deadline) {
+    const { rows } = await client.query<{ waiting: boolean }>(
+      `SELECT EXISTS (SELECT 1 FROM pg_locks WHERE relation = $1::regclass
+        AND mode = 'ShareLock' AND NOT granted AND pg_backend_pid() = ANY(pg_blocking_pids(pid))) AS waiting`,
+      [relation]
+    );
+    if (rows[0]!.waiting) return;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  throw new Error('Expected publication reader to wait for the writer');
+}
+
+function input({
+  relation,
+  token,
+  previous,
+  sql,
+}: {
+  relation: string;
+  token: string;
+  previous: string | null;
+  sql: string;
+}): PostgresDvtStableTablePublishInput {
   return {
     sql,
     target: {
@@ -205,8 +387,9 @@ function input(
     },
     expectedSchemaDigestSha256: schemaDigest,
     sourceSchemas: [],
-    publicationToken: tokenCharacter.repeat(64),
-    expectedPredecessorToken,
+    sourcePublications: [],
+    publicationToken: token.repeat(64),
+    expectedPredecessorToken: previous,
   };
 }
 

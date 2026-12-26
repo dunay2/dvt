@@ -63,7 +63,7 @@ export class PostgresDvtStableTablePublisher {
     input: PostgresDvtStableTablePublishInput
   ): Promise<PostgresDvtStableTablePublishResult> {
     assertNotAborted(input.signal);
-    await verifyPostgresDvtSourceSchemas(client, input.sourceSchemas);
+    await verifyPostgresDvtSourceSchemas(client, input);
     const candidate = `dvt_candidate_${input.publicationToken.slice(0, 16)}`;
     await client.query(createCandidateSql({ candidate, projectionSql: input.sql }));
     const candidateSchema = await readPostgresDvtCandidateSchema(client, candidate);
@@ -75,30 +75,7 @@ export class PostgresDvtStableTablePublisher {
     );
     assertNotAborted(input.signal);
 
-    const databaseResult = await client.query<{ readonly database: string }>(CURRENT_DATABASE_SQL);
-    const database = databaseResult.rows[0]?.database;
-    if (database === undefined) throw new Error('POSTGRES_DATABASE_IDENTITY_UNAVAILABLE');
-    const [key1, key2] = derivePostgresDvtAdvisoryKeys(
-      database,
-      input.target.schema,
-      input.target.relation
-    );
-    await client.query(ACQUIRE_PUBLICATION_LOCK_SQL, [key1, key2]);
-
-    let target = await readPostgresDvtTargetMetadata(
-      client,
-      input.target.schema,
-      input.target.relation
-    );
-    if (target !== null) {
-      if (target.relationKind !== 'r') reject('unmanaged');
-      await client.query(lockTargetSql(input.target));
-      target = await readPostgresDvtTargetMetadata(
-        client,
-        input.target.schema,
-        input.target.relation
-      );
-    }
+    const target = await lockPublicationTarget(client, input.target);
     return this.publishCandidate(
       client,
       input,
@@ -183,6 +160,33 @@ async function countRows(client: PoolClient, sql: string): Promise<number> {
 
 function reject(key: keyof typeof POSTGRES_DVT_PUBLICATION_ERROR_CODE): never {
   throw new PostgresDvtPublicationRejectedError(POSTGRES_DVT_PUBLICATION_ERROR_CODE[key]);
+}
+
+async function lockPublicationTarget(
+  client: PoolClient,
+  destination: PostgresDvtStableTablePublishInput['target']
+): Promise<PostgresDvtTargetMetadata | null> {
+  const databaseResult = await client.query<{ readonly database: string }>(CURRENT_DATABASE_SQL);
+  const database = databaseResult.rows[0]?.database;
+  if (database === undefined) throw new Error('POSTGRES_DATABASE_IDENTITY_UNAVAILABLE');
+  const [key1, key2] = derivePostgresDvtAdvisoryKeys(
+    database,
+    destination.schema,
+    destination.relation
+  );
+  await client.query(ACQUIRE_PUBLICATION_LOCK_SQL, [key1, key2]);
+
+  let target = await readPostgresDvtTargetMetadata(
+    client,
+    destination.schema,
+    destination.relation
+  );
+  if (target !== null) {
+    if (target.relationKind !== 'r') reject('unmanaged');
+    await client.query(lockTargetSql(destination));
+    target = await readPostgresDvtTargetMetadata(client, destination.schema, destination.relation);
+  }
+  return target;
 }
 
 function assertInput(input: PostgresDvtStableTablePublishInput): void {
