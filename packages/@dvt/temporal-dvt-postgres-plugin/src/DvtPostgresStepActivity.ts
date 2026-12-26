@@ -15,6 +15,8 @@ import {
 } from '@dvt/adapter-temporal';
 import {
   DVT_POSTGRES_PLUGIN_CONTEXT_KEY,
+  dvtPostgresTargetKey,
+  type DvtPostgresRunBindingV1,
   DvtOperationalRunWorkloadV1Schema,
   KNOWN_STEP_KINDS,
   parseDvtPostgresPluginContext,
@@ -41,12 +43,7 @@ export class DvtPostgresStepActivity implements StepActivity {
     if (ref === undefined) reject(`RUN_EXECUTION_CONTEXT_REQUIRED:${step.stepId}`);
 
     const runExecutionContext = await this.deps.runExecutionContextReader.resolve(ref);
-    const pluginContext = resolveStepContext(
-      step.stepId,
-      config.data,
-      context,
-      runExecutionContext
-    );
+    const pluginContext = resolveStepContext(step, config.data, context, runExecutionContext);
 
     try {
       const result = await this.deps.runner.execute({
@@ -80,11 +77,12 @@ export function createDvtPostgresPluginProfile(
 }
 
 function resolveStepContext(
-  stepId: string,
+  step: StepDefinition,
   workload: DvtOperationalRunWorkloadV1,
   activity: StepExecutionContext,
   context: RunExecutionContext
 ): DvtPostgresPluginExecutionInput['pluginContext'] {
+  const { stepId } = step;
   const raw = context.pluginContexts[DVT_POSTGRES_PLUGIN_CONTEXT_KEY];
   if (raw === undefined) reject(`DVT_PLUGIN_CONTEXT_REQUIRED:${stepId}`);
   let plugin;
@@ -107,10 +105,40 @@ function resolveStepContext(
   );
   if (!binding) reject(`DVT_PUBLICATION_BINDING_INVALID:${stepId}`);
   return {
+    sourcePublications: sourcePublications(step, workload, plugin.publications),
     credentialRef: plugin.credentialRef,
     publicationToken: binding.publicationToken,
     expectedPredecessorToken: binding.expectedPredecessorToken,
   };
+}
+
+function sourcePublications(
+  step: StepDefinition,
+  workload: DvtOperationalRunWorkloadV1,
+  bindings: readonly DvtPostgresRunBindingV1[]
+): DvtPostgresPluginExecutionInput['pluginContext']['sourcePublications'] {
+  const sources = new Set(
+    workload.targetProjection.sourceSchemas.map(({ schema, table }) =>
+      dvtPostgresTargetKey({ schema, relation: table })
+    )
+  );
+  const required = new Set(step.dependsOn);
+  const matches = bindings.filter(
+    (binding) => binding.stepId !== step.stepId && sources.has(dvtPostgresTargetKey(binding))
+  );
+  const invalid = required.size !== step.dependsOn.length || required.has(step.stepId);
+  if (
+    invalid ||
+    matches.length !== required.size ||
+    matches.some(({ stepId }) => !required.has(stepId))
+  ) {
+    reject(`DVT_PUBLICATION_DEPENDENCIES_INVALID:${step.stepId}`);
+  }
+  return matches.map(({ schema, relation, publicationToken }) => ({
+    schema,
+    relation,
+    publicationToken,
+  }));
 }
 
 function sameScope(

@@ -59,6 +59,7 @@ describe('DvtPostgresPluginRunner', () => {
       target: resolveDvtPostgresPublication(input.config).target,
       expectedSchemaDigestSha256: SHA.schema,
       sourceSchemas,
+      sourcePublications: [],
       publicationToken: SHA.publication,
       expectedPredecessorToken: SHA.predecessor,
     });
@@ -189,6 +190,7 @@ function buildExecutionInput(): DvtPostgresPluginExecutionInput {
       credentialRef: 'env:DVT_POSTGRES_URL',
       publicationToken: SHA.publication,
       expectedPredecessorToken: SHA.predecessor,
+      sourcePublications: [],
     },
   };
 }

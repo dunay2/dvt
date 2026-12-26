@@ -135,6 +135,7 @@ export class DvtPostgresPluginRunner implements DvtPostgresPluginRunnerPort {
         target,
         expectedSchemaDigestSha256: input.config.targetProjection.schemaDigestSha256,
         sourceSchemas: input.config.targetProjection.sourceSchemas,
+        sourcePublications: input.pluginContext.sourcePublications,
         publicationToken: input.pluginContext.publicationToken,
         expectedPredecessorToken:
           input.pluginContext.expectedPredecessorToken === 'absent'
