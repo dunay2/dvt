@@ -150,7 +150,10 @@ flowchart LR
 Only complete selections within the contract limit reach PreviewPlan.
 Use a stable root order and count each shared dependency once. A change to
 any selected branch or the publication limit invalidates the plan. The
-review displays the limit and checks each stored step before Run. Activating an unrelated model
+review displays the limit and checks each stored step before Run. The
+reviewed steps also show their predecessors from the server plan. The
+[Flow decision](https://github.com/dunay2/dvt/issues/4357#issuecomment-8095343348)
+requires explicit selection of producers for managed inputs. Activating an unrelated model
 blocks execution until review. Inspection never substitutes a different
 destination. Show configured destinations until a current plan confirms the
 physical tables. StartRun uses the steps from that plan. The browser has

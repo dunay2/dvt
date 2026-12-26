@@ -1,5 +1,5 @@
 /**
- * Owned concern: admit the complete set of independent PostgreSQL outputs.
+ * Owned concern: admit the complete set of PostgreSQL outputs and their exact dependencies.
  * @baseline ADR-0066: each publication has exactly one physical destination.
  * @decision Validate the whole selection before any credential or provider access.
  * @consequence No prefix, duplicate destination or mixed plan can be dispatched.
@@ -10,7 +10,6 @@ import {
   DVT_REJECTIONS,
   DvtOperationalRunWorkloadV1Schema,
   KNOWN_STEP_KINDS,
-  dvtPostgresTargetKey,
   resolveDvtPostgresPublication,
   type DvtOperationalRejection,
   type DvtOperationalRunWorkloadV1,
@@ -18,6 +17,8 @@ import {
 import { jcsCanonicalize } from '@dvt/crypto';
 
 import type { RunExecutionContextPreparation } from '../../ports/runExecutionContextPreparer.js';
+
+import { publicationTopology } from './postgresPublicationTopology.js';
 
 type Workload = DvtOperationalRunWorkloadV1;
 type Selection =
@@ -34,7 +35,7 @@ export function readPostgresWorkloads(steps: readonly Step[]): Selection {
     return { ok: false, ...DVT_REJECTIONS.runWorkloadCountInvalid };
   const workloads: Workload[] = [];
   for (const step of steps) {
-    if (!isPostgresPublication(step) || step.dependsOn.length > 0)
+    if (!isPostgresPublication(step))
       return { ok: false, ...DVT_REJECTIONS.runWorkloadCountInvalid };
     const parsed = DvtOperationalRunWorkloadV1Schema.safeParse(step.stepTypeConfig);
     if (!parsed.success) return { ok: false, ...DVT_REJECTIONS.runIntentRequired };
@@ -42,7 +43,7 @@ export function readPostgresWorkloads(steps: readonly Step[]): Selection {
       return { ok: false, ...DVT_REJECTIONS.projectionStale };
     workloads.push(parsed.data);
   }
-  return { ok: true, workloads };
+  return verifyTopology(steps, workloads);
 }
 
 function sameDraft(
@@ -71,23 +72,20 @@ function matchesRoots(
   );
 }
 
-export function publicationConflict(
-  workloads: readonly Workload[]
-): DvtOperationalRejection | undefined {
-  const connections = new Set(workloads.map((workload) => workload.connectionRef.connectionId));
-  if (connections.size !== 1) return DVT_REJECTIONS.runConnectionUnavailable;
-  const targets = new Set(
-    workloads.map((workload) =>
-      dvtPostgresTargetKey(resolveDvtPostgresPublication(workload).target)
-    )
-  );
-  if (targets.size !== workloads.length) return DVT_REJECTIONS.runTargetDuplicate;
-  const readsPublication = workloads.some((workload) =>
-    workload.targetProjection.sourceSchemas.some(({ schema, table }) =>
-      targets.has(dvtPostgresTargetKey({ schema, relation: table }))
-    )
-  );
-  return readsPublication ? DVT_REJECTIONS.runDependentTarget : undefined;
+function verifyTopology(steps: readonly Step[], workloads: readonly Workload[]): Selection {
+  const topology = publicationTopology(workloads);
+  if (!topology.ok) return topology;
+  const admitted = new Set<string>();
+  for (const { stepId, dependsOn } of steps) {
+    const expected = topology.dependencies.get(stepId)!;
+    const complete = expected.every((id) => dependsOn.includes(id));
+    const ordered = dependsOn.every((id) => admitted.has(id));
+    const sameCount = expected.length === dependsOn.length;
+    if (![complete, ordered, sameCount].every(Boolean))
+      return { ok: false, ...DVT_REJECTIONS.runDependentTarget };
+    admitted.add(stepId);
+  }
+  return { ok: true, workloads };
 }
 
 export function postgresRunSelection(input: RunExecutionContextPreparation): Selection {
@@ -95,6 +93,5 @@ export function postgresRunSelection(input: RunExecutionContextPreparation): Sel
   if (!result.ok) return result;
   if (!matchesRoots(input, result.workloads))
     return { ok: false, ...DVT_REJECTIONS.projectionStale };
-  const conflict = publicationConflict(result.workloads);
-  return conflict === undefined ? result : { ok: false, ...conflict };
+  return result;
 }

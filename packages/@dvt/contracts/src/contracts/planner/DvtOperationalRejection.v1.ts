@@ -10,7 +10,7 @@ import { defineOperationalRejection } from './OperationalRejection.v1.js';
 const runAdmission = Object.freeze({
   runWorkloadCountInvalid: defineOperationalRejection(
     'dvt_run_workload_count_invalid',
-    'DVT operational Run requires one to three independent PostgreSQL workloads.'
+    'DVT operational Run requires one to three PostgreSQL workloads.'
   ),
   runTargetDuplicate: defineOperationalRejection(
     'dvt_run_target_duplicate',
@@ -18,7 +18,7 @@ const runAdmission = Object.freeze({
   ),
   runDependentTarget: defineOperationalRejection(
     'dvt_run_dependent_target',
-    'An independent publication cannot read another selected destination.'
+    'Select all required publications and resolve dependency cycles before preview.'
   ),
   runIntentRequired: defineOperationalRejection(
     'dvt_run_intent_required',

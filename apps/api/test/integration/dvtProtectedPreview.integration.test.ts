@@ -21,7 +21,11 @@ import {
 import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { instanceDraft, sharedDraft } from '../fixtures/dvtInstancePublicationDraft.js';
+import {
+  dependentDraft,
+  instanceDraft,
+  sharedDraft,
+} from '../fixtures/dvtInstancePublicationDraft.js';
 import { buildDvtJoinPreviewDraft } from '../fixtures/dvtJoinPreviewFixture.js';
 import { buildDvtTerminalTransformPreviewDraft } from '../fixtures/workspaceGraphDraftFixture.js';
 
@@ -141,6 +145,39 @@ describeIfPostgres('protected DVT Preview integration', () => {
     };
   }
 
+  it('reports a cycle between physical publications before plan persistence', async () => {
+    const draft = instanceDraft(instanceDraft(await sharedDraft(), 'tf'), 'gc');
+    for (const [producer, consumer] of [
+      ['gc', 'tf'],
+      ['tf', 'gc'],
+    ] as const) {
+      const node = draft.nodes.find((entry) => entry.id === producer)!;
+      const publication = node.instancePublication!;
+      node.instancePublication = {
+        ...publication,
+        resultTarget: {
+          ...publication.resultTarget!,
+          schema: 'canarias',
+          relation: 'ventas_' + consumer,
+        },
+      };
+    }
+    const preview = buildDvtPreviewIntegrationUseCase({ scope, draft, artifactRoot, planStore });
+    const result = await preview.execute(
+      {
+        targetAdapter: 'temporal',
+        selection: parseExecutionSelection({ mode: 'upstream', nodeIds: ['gc', 'tf'] }),
+        concurrency: { kind: 'sequential' },
+        provenance: { kind: 'dvt-protected-workspace-graph', canvasId: draft.canvas.id! },
+      },
+      buildDvtPreviewIntegrationContext(scope)
+    );
+    expect(result).toMatchObject({
+      kind: 'selection-rejected',
+      rejection: { cause: 'dvt_run_dependent_target' },
+    });
+  });
+
   it('keeps the incoming edge of each output when two branches share a physical source', async () => {
     const draft = instanceDraft(await sharedDraft(), 'gc');
     const original = draft.nodes.find(
@@ -160,6 +197,27 @@ describeIfPostgres('protected DVT Preview integration', () => {
       expect(workload.targetProjection.sourceSchemas).toMatchObject([{ table: 'orders' }]);
     }
   });
+
+  it('persists a dependent closure with the same plan identity for either selection order', async () => {
+    const execute = planPreview(await dependentDraft());
+    const roots = ['tf', 'total', 'gc'];
+    const plan = await execute(roots, { kind: 'bounded', maxParallel: 2 });
+    const steps = plan.plan.steps;
+    expect(steps.map(({ stepId, dependsOn }) => ({ stepId, dependsOn }))).toEqual([
+      { stepId: 'gc', dependsOn: [] },
+      { stepId: 'tf', dependsOn: [] },
+      { stepId: 'total', dependsOn: ['gc', 'tf'] },
+    ]);
+    expect(
+      DvtOperationalRunWorkloadV1Schema.parse(steps[2]!.stepTypeConfig).targetProjection
+        .sourceSchemas
+    ).toMatchObject([
+      { schema: 'analytics', table: 'normalizada_gc' },
+      { schema: 'analytics', table: 'normalizada_tf' },
+    ]);
+    const replay = await execute([...roots].reverse(), { kind: 'bounded', maxParallel: 2 });
+    expect(replay.planRef).toEqual(plan.planRef);
+  }, 30000);
 
   it('stores three complete instance publications in one plan independently of root order', async () => {
     const draft = instanceDraft(instanceDraft(await sharedDraft(), 'tf'), 'gc');

@@ -46,6 +46,7 @@ function mapStep(step: PlanStep, profile: string | undefined): PlanStepViewModel
     type: step.kind,
     name: asString(config.name) ?? step.kind,
     nodes,
+    ...(step.dependsOn.length ? { dependsOn: [...step.dependsOn] } : {}),
     policies: mapStepPolicies(step, config),
   };
 }

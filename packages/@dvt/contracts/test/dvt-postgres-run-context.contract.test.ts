@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { ContractValidationError, parseRunExecutionContext } from '../src/index.js';
+import {
+  ContractValidationError,
+  dvtPostgresSourcePublications,
+  parseRunExecutionContext,
+} from '../src/index.js';
 
 const BASE_CONTEXT = {
   schemaVersion: 'v1.0',
@@ -49,6 +53,23 @@ function parse(plugin: unknown, key = 'dvt-postgres'): ReturnType<typeof parseRu
 }
 
 describe('DVT PostgreSQL run context', () => {
+  it('matches each physical producer only once and keeps schema, case and own predecessor distinct', () => {
+    const source = {
+      schema: 'public',
+      table: 'orders',
+      columns: [{ name: 'id', postgresType: 'bigint' }],
+    };
+    const inputs = [
+      source,
+      source,
+      { ...source, table: 'CUSTOMERS' },
+      { ...source, schema: 'other', table: 'customers' },
+    ];
+    expect(dvtPostgresSourcePublications('transform-b', inputs, [BINDING, SECOND])).toEqual([
+      BINDING,
+    ]);
+    expect(dvtPostgresSourcePublications('transform-a', inputs, [BINDING, SECOND])).toEqual([]);
+  });
   it('retains the exact publication set for a governed connection', () => {
     const plugin = context([BINDING, SECOND]);
     expect(parse(plugin).pluginContexts['dvt-postgres']).toEqual(plugin);

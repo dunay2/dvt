@@ -33,6 +33,7 @@ import {
   type IWorkspaceGraphDraftStore,
 } from '../../ports/workspaceGraphDraft.js';
 
+import { includesPublishedInputs } from './postgresPublicationTopology.js';
 import { isPostgresPublication, postgresRunSelection } from './postgresRunSelection.js';
 
 type DraftReader = Pick<IWorkspaceGraphDraftStore, 'read'>;
@@ -40,8 +41,9 @@ type DraftReader = Pick<IWorkspaceGraphDraftStore, 'read'>;
 async function currentPreview(
   reader: DraftReader,
   input: RunExecutionContextPreparation,
-  workload: DvtOperationalRunWorkloadV1
+  workloads: readonly DvtOperationalRunWorkloadV1[]
 ): Promise<boolean> {
+  const workload = workloads[0]!;
   const stored = await reader.read(input.scope).catch(() => null);
   if (stored?.schemaVersion !== WORKSPACE_GRAPH_DRAFT_ACTIVE_SCHEMA_VERSION) return false;
   if (
@@ -51,7 +53,9 @@ async function currentPreview(
     return false;
   const draft = WorkspaceGraphAuthoringDraftSchema.safeParse(stored.draftPayload);
   return (
-    draft.success && (draft.data.activeCanvasId ?? draft.data.canvas.id) === workload.graph.canvasId
+    draft.success &&
+    (draft.data.activeCanvasId ?? draft.data.canvas.id) === workload.graph.canvasId &&
+    includesPublishedInputs(draft.data, workloads)
   );
 }
 
@@ -102,9 +106,7 @@ export class DvtPostgresRunExecutionContextPreparer implements IRunExecutionCont
   public async prepare(input: RunExecutionContextPreparation): Promise<PreparedRunPluginContext> {
     const selection = postgresRunSelection(input);
     if (!selection.ok) return selection;
-    if (
-      !(await currentPreview(this.deps.workspaceGraphDraftStore, input, selection.workloads[0]!))
-    ) {
+    if (!(await currentPreview(this.deps.workspaceGraphDraftStore, input, selection.workloads))) {
       return { ok: false, ...DVT_REJECTIONS.projectionStale };
     }
     return this.preparePublication(input, selection.workloads);
