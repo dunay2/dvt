@@ -6,7 +6,12 @@ import {
   type WorkspaceGraphAuthoringDraft as Draft,
 } from '@dvt/contracts';
 
-import { editRequirement, type RequirementChange } from '../canvasRequirementPolicy';
+import {
+  editRequirement,
+  editStage,
+  type RequirementChange,
+  type StageChange,
+} from '../canvasRequirementPolicy';
 import { losesProducer } from '../canvasModelDefinitionUsage';
 import { normalizeProjectCanvasDraft, workspaceToDraft } from '../canvasProjectCanvasLifecycle';
 
@@ -15,6 +20,7 @@ export type FlowChange = Readonly<{ flowId: string }> &
     | Readonly<{ kind: 'save'; layout: FlowLayout }>
     | Readonly<{ kind: 'restore'; flow: Flow }>
     | RequirementChange
+    | StageChange
   );
 
 function restoredFlow(current: Flow, reviewed: Flow): Flow | null {
@@ -30,8 +36,11 @@ function revisedWorkspace(
 ): Flow | null {
   if (change.kind === 'restore') return restoredFlow(current, change.flow);
   if (change.flowId !== activeId) return null;
-  if (change.kind === 'requirement') {
-    const canvas = editRequirement(current.canvas, change);
+  if (change.kind === 'requirement' || change.kind === 'stage') {
+    const canvas =
+      change.kind === 'stage'
+        ? editStage(current.canvas, change)
+        : editRequirement(current.canvas, change);
     return canvas ? { ...current, canvas } : null;
   }
   return { ...current, canvas: { ...current.canvas, layout: change.layout } };

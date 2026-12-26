@@ -1,13 +1,17 @@
 /** Present publication controls on the confirmed Flow and the reviewed execution. */
 import { useState } from 'react';
-import { DVT_POSTGRES_MAX_PUBLICATIONS } from '@dvt/contracts';
+import { DVT_POSTGRES_MAX_PUBLICATIONS, effectivePublicationRequirements } from '@dvt/contracts';
 import { Button } from '../../components/ui/button';
 import { useApplicationLanguageStore } from '../../stores/applicationLanguageStore';
 import type { CanvasOutputReview } from './canvasDvtPreviewProjection';
 import type { CanvasShellProps } from './canvasShell.types';
 import type { CanvasNodeWorkbenchContribution } from './canvasNodeWorkbenchContribution';
 import {
+  assignStage,
   requirementConflict,
+  stageConflict,
+  type FlowStages,
+  type StageChange,
   type FlowOutput,
   type FlowRequirements,
   type RequirementChange,
@@ -16,6 +20,9 @@ import {
 const labels = {
   es: {
     title: 'Requiere que termine bien',
+    stage: 'Etapa de publicación',
+    free: 'Sin etapa',
+    order: 'Cada etapa espera a las anteriores.',
     cycle: 'Esta publicación depende del resultado actual. Se formaría un ciclo.',
     limit: 'El plan admite hasta tres publicaciones.',
     failed: 'No se guardó el cambio. Revisa la versión del Flow.',
@@ -23,6 +30,9 @@ const labels = {
   },
   en: {
     title: 'Requires successful completion',
+    stage: 'Publication stage',
+    free: 'No stage',
+    order: 'Each stage waits for all earlier stages.',
     cycle: 'This publication depends on the current result. Adding it would create a cycle.',
     limit: 'The plan allows up to three publications.',
     failed: 'The change was not saved. Check the Flow revision.',
@@ -34,23 +44,19 @@ type Editor = Readonly<{
   publicationId: string;
   outputs: readonly FlowOutput[];
   rules: FlowRequirements;
-  save?: (change: RequirementChange) => Promise<string | null>;
+  stages?: FlowStages;
+  save?: (change: RequirementChange | StageChange) => Promise<string | null>;
 }>;
 
-function useRequirementSave({ save, publicationId }: Editor) {
+function useRequirementSave({ save }: Editor) {
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
-  const submit = async (predecessorId: string, checked: boolean): Promise<void> => {
+  const submit = async (change: RequirementChange | StageChange): Promise<void> => {
     if (!save || pending) return;
     setPending(true);
     setFailed(false);
     try {
-      const result = await save({
-        kind: 'requirement',
-        publicationId,
-        predecessorId,
-        required: checked,
-      });
+      const result = await save(change);
       setFailed(result === null);
     } catch {
       setFailed(true);
@@ -69,8 +75,53 @@ function alternatives(outputs: readonly FlowOutput[], publicationId: string) {
   );
 }
 
+function StageSelector({
+  editor,
+  submit,
+  copy,
+}: Readonly<{
+  editor: Editor;
+  submit: (change: StageChange) => Promise<void>;
+  copy: (typeof labels)['es'];
+}>) {
+  const { publicationId, stages, outputs, rules } = editor;
+  const current = (stages?.findIndex((group) => group.includes(publicationId)) ?? -1) + 1;
+  const count = Math.min(DVT_POSTGRES_MAX_PUBLICATIONS, (stages?.length ?? 0) + 1);
+  const change = (stage: number): StageChange => ({ kind: 'stage', stage, publicationId });
+  return (
+    <label className="block">
+      {copy.stage}
+      <select
+        className="ml-2 rounded border bg-(--surface-panel) px-1"
+        value={current}
+        onChange={(event) => void submit(change(Number(event.currentTarget.value)))}
+      >
+        <option value="0">{copy.free}</option>
+        {Array.from({ length: count }, (_, index) => {
+          const stage = index + 1;
+          const publicationStages = assignStage(stages, change(stage));
+          const conflict = stageConflict(
+            { publicationRequirements: rules, publicationStages },
+            outputs
+          );
+          return (
+            <option key={stage} value={stage} disabled={!!conflict}>
+              {stage} {conflict && copy[conflict]}
+            </option>
+          );
+        })}
+      </select>
+      <small className="block">{copy.order}</small>
+    </label>
+  );
+}
+
 export function RequirementEditor(props: Editor) {
   const { publicationId, outputs, rules, save } = props;
+  const effective = effectivePublicationRequirements({
+    publicationRequirements: rules,
+    publicationStages: props.stages,
+  });
   const copy = labels[useApplicationLanguageStore((s) => s.language)];
   const { pending, failed, submit } = useRequirementSave(props);
   const candidates = alternatives(outputs, publicationId);
@@ -82,14 +133,21 @@ export function RequirementEditor(props: Editor) {
         const checked = required.includes(id);
         const conflict = checked
           ? undefined
-          : requirementConflict(rules, outputs, publicationId, id);
+          : requirementConflict(effective, outputs, publicationId, id);
         return (
           <label key={id} className="flex items-start gap-2">
             <input
               type="checkbox"
               checked={checked}
               disabled={!!conflict}
-              onChange={(event) => void submit(id, event.currentTarget.checked)}
+              onChange={(event) =>
+                void submit({
+                  kind: 'requirement',
+                  publicationId,
+                  predecessorId: id,
+                  required: event.currentTarget.checked,
+                })
+              }
             />
             <span className="break-all">
               {name}
@@ -98,6 +156,7 @@ export function RequirementEditor(props: Editor) {
           </label>
         );
       })}
+      <StageSelector editor={props} submit={submit} copy={copy} />
       {failed && <p role="alert">{copy.failed}</p>}
     </fieldset>
   );
@@ -122,7 +181,8 @@ export function requirementContribution(
   if (!candidates.length) return [];
   const save =
     canEditNode && revision && command
-      ? (change: RequirementChange) => command({ ...change, flowId: activeCanvas.id, revision })
+      ? (change: RequirementChange | StageChange) =>
+          command({ ...change, flowId: activeCanvas.id, revision })
       : undefined;
   return [
     {
@@ -135,6 +195,7 @@ export function requirementContribution(
           key={JSON.stringify([activeCanvas.id, revision, current.id])}
           publicationId={current.id}
           rules={activeCanvas.publicationRequirements}
+          stages={activeCanvas.publicationStages}
           outputs={outputs}
           save={save}
         />

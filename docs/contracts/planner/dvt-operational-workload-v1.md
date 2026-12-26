@@ -149,6 +149,23 @@ authority, mixed connection or unrepresented node or edge rejects the
 selection as a whole. A chain of native operators inside a single Transform
 does not create intermediate workloads.
 
+### Optional publication stages
+
+[Flow D3](https://github.com/dunay2/dvt/issues/4363#issuecomment-8105461983) adds `publicationStages`
+to the saved Flow. The ordered, nonempty groups contain at most three distinct
+visible DVT publication IDs in total. A single group has no ordering effect.
+Unassigned publications keep their own dependencies. Later groups require all
+earlier groups. The effective prerequisites are the union of the stage order
+and `publicationRequirements`. Removing the order preserves mandatory rules.
+
+The editor shows the effective prerequisites in plan review. PreviewPlan and
+StartRun independently resolve the union from the authorized revision. The
+existing step and binding contracts carry the resulting IDs. The compiler
+checks cycles against physical inputs and the worker waits for confirmation.
+The stage order creates no physical reads. Removing a predecessor of a
+surviving publication is blocked. Deleting a consumer removes its assignment
+and empty stages.
+
 ### Mandatory publication prerequisites
 
 [Flow D1](https://github.com/dunay2/dvt/issues/4363#issuecomment-8099724509)

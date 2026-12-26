@@ -1,5 +1,6 @@
 /** Owned concern: own Canvas node lifecycle transitions and local React Flow node-change application. */
 
+import { effectivePublicationRequirements } from '@dvt/contracts';
 import { applyNodeChanges, type Node, type NodeChange } from '@xyflow/react';
 
 import { canvasDraftSession, type CanvasDraftSession } from './canvasDraftSession';
@@ -31,7 +32,7 @@ function removesRequiredPublication(
 
 function canRemove(session: CanvasDraftSession, removed: readonly string[]): boolean {
   return !removesRequiredPublication(
-    session.baseline.record?.draft.canvas.publicationRequirements,
+    effectivePublicationRequirements(session.baseline.record?.draft.canvas),
     session.workingSet.visibleNodeIds,
     removed
   );

@@ -313,7 +313,38 @@ function previewWithRequirement(): void {
   cy.get(previewModal).contains('button', 'Close').click();
 }
 
+function stageSelector(): Cypress.Chainable<JQuery<HTMLSelectElement>> {
+  return cy.contains('label', 'Publication stage', { timeout: 20000 }).find('select');
+}
+
+function openStage(id: string): void {
+  getVisibleCanvasNode(id).click('topLeft');
+  cy.get('[data-slot="canvas-node-workbench-tab-general"]').click();
+}
+
+function assignStage(id: string, value: string): void {
+  openStage(id);
+  stageSelector().select(value);
+  stageSelector().should('have.value', value);
+}
+
 describe('Protected Flow publications', () => {
+  it('saves the stage order, reloads it and removes the barrier without creating a fixed rule', () => {
+    visitFlow();
+    assignStage('products', '1');
+    cy.get('[data-slot="canvas-node-workbench-close"]').click();
+    assignStage('countries', '2');
+    cy.reload();
+    openStage('countries');
+    stageSelector().should('have.value', '2');
+    previewWithRequirement();
+    assignStage('countries', '0');
+    checkSavedRequirement(false);
+    readLiveGraphDraft().then(({ body }) => {
+      const { record } = body as { record: { draft: WorkspaceGraphAuthoringDraft } };
+      expect(record.draft.canvas.publicationStages).to.deep.equal([['products']]);
+    });
+  });
   it('persists an independent requirement, reloads it and reviews both outputs before removing it', () => {
     visitFlow();
     requirementCheckbox().should('be.enabled').check();

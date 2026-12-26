@@ -55,6 +55,36 @@ const save = { kind: 'save', flowId: 'a', layout } as const;
 const restore = { kind: 'restore', flowId: 'a', flow: revision } as const;
 
 describe('reviseFlow', () => {
+  it('keeps mandatory requirements when assigning and clearing a stage', () => {
+    const active = {
+      ...revision,
+      edges: [],
+      canvas: {
+        ...revision.canvas,
+        publicationRequirements: [{ publicationId: 'two', requires: ['one'] }],
+        publicationStages: [['one']],
+      },
+    };
+    const original = workspaceToDraft(active, [active, sibling]);
+    const change = { kind: 'stage', flowId: 'a', publicationId: 'two', stage: 2 } as const;
+    const updated = reviseFlow(original, active.nodePositions, change)!;
+    expect(updated.canvas.publicationStages).toEqual([['one'], ['two']]);
+    expect(
+      reviseFlow(updated, active.nodePositions, { ...change, stage: 0 })?.canvas
+        .publicationRequirements
+    ).toEqual(active.canvas.publicationRequirements);
+    expect(updated.canvases?.[1]).toEqual(sibling);
+    expect(reviseFlow(updated, active.nodePositions, { ...change, stage: 0 })).toEqual(original);
+    expect(
+      reviseFlow(updated, active.nodePositions, {
+        kind: 'requirement',
+        flowId: 'a',
+        publicationId: 'one',
+        predecessorId: 'two',
+        required: true,
+      })
+    ).toBeNull();
+  });
   it('refuses a prerequisite that would make a downstream publication exceed the limit', () => {
     const active: Flow = {
       ...revision,

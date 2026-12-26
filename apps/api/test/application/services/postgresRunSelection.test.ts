@@ -75,6 +75,23 @@ const roots = ['a', 'b', 'c'];
 const selected = roots.map((id) => output(id));
 
 describe('PostgreSQL Run selection', () => {
+  it('rejects a free plan when the confirmed revision requires a stage barrier', async () => {
+    const draft = instanceDraft(instanceDraft(await sharedDraft(), 'gc'), 'tf');
+    draft.activeCanvasId = 'canvas-a';
+    draft.canvas = { ...draft.canvas, id: 'canvas-a', publicationStages: [['gc'], ['tf']] };
+    const ids = ['gc', 'tf'];
+    const rejected = new Harness(draft);
+    expect(
+      await rejected.run(
+        ids.map((id) => output(id)),
+        ids
+      )
+    ).toMatchObject({
+      value: { kind: 'plan_rejected' },
+    });
+    expect(rejected.getConnection).not.toHaveBeenCalled();
+    expect(rejected.dispatch).not.toHaveBeenCalled();
+  });
   it('checks saved prerequisites against the binding and step before credentials', async () => {
     const draft = instanceDraft(instanceDraft(await sharedDraft(), 'gc'), 'tf');
     draft.activeCanvasId = 'canvas-a';
