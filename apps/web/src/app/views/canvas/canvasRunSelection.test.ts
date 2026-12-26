@@ -49,17 +49,19 @@ describe('canvas run selection', () => {
         steps: steps.map((id) => ({
           id,
           nodes: [id],
+          policies: { concurrency: 2 },
           type: KNOWN_STEP_KINDS.DVT_POSTGRES_OPERATIONAL_WORKLOAD,
         })),
       } as PlanViewModel;
-      expect(matchesFlowPlan(plan, 'canvas', ids)).toBe(expected);
+      expect(matchesFlowPlan(plan, 'canvas', ids, 2)).toBe(expected);
+      expect(matchesFlowPlan(plan, 'canvas', ids, 1)).toBe(false);
       if (expected)
         expect(collectPlanSelection(plan)).toEqual({ mode: 'explicit', nodeIds: [...steps] });
       const invalid = {
         ...plan,
         steps: plan.steps.map((step) => ({ ...step, nodes: ['unrelated'] })),
       };
-      expect(matchesFlowPlan(invalid, 'canvas', ids)).toBe(false);
+      expect(matchesFlowPlan(invalid, 'canvas', ids, 2)).toBe(false);
     }
   );
 });

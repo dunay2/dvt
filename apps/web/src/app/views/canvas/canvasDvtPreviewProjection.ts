@@ -24,6 +24,7 @@ export type CanvasOutputReview = Readonly<{
   outputs: readonly Readonly<Pick<CanonicalNode, 'id' | 'name'>>[];
   canvasId: string;
   selected: readonly ReturnType<typeof describeTerminalProjection>[];
+  maxParallel: number;
 }>;
 
 export type ProtectedDvtPreviewProjection =
@@ -82,16 +83,17 @@ export function buildProtectedDvtPreviewProjection(args: {
   } catch {
     return { ok: false, cause: 'protected_path_required' };
   }
-  const { nodes, nodesById, edges } = projection;
-  const terminals = nodes.filter(
-    (node) =>
-      (node.kind === 'dvt:transform' && node.role === 'transform') ||
-      (node.kind === 'dvt:sink' && node.role === 'output')
-  );
-  const admitted = admitTerminalClosures(terminals, nodesById, edges);
+  const admitted = terminalClosures(projection);
   const outputs = admitted.map(({ root: { id, name } }) => ({ id, name }));
   const chosen = selectTerminals(admitted, args.selectionIntent);
-  if (chosen) return buildProtectedPreviewSelection(args.canvasId, chosen, outputs);
+  if (chosen) {
+    return buildProtectedPreviewSelection(
+      args.canvasId,
+      chosen,
+      outputs,
+      args.selectionIntent.maxParallel ?? 1
+    );
+  }
   return {
     ok: false,
     cause: 'protected_path_required',
@@ -99,13 +101,34 @@ export function buildProtectedDvtPreviewProjection(args: {
   };
 }
 
+function terminalClosures({
+  nodes,
+  nodesById,
+  edges,
+}: ReturnType<typeof projectProtectedPreviewGraph>) {
+  const terminals = nodes.filter(
+    (node) =>
+      (node.kind === 'dvt:transform' && node.role === 'transform') ||
+      (node.kind === 'dvt:sink' && node.role === 'output')
+  );
+  return admitTerminalClosures(terminals, nodesById, edges);
+}
+
+function acceptsLimit(maxParallel: number, count: number): boolean {
+  return Number.isInteger(maxParallel) && maxParallel >= 1 && maxParallel <= count;
+}
+
 function selectTerminals(
   admitted: readonly TerminalProjectionClosure[],
   intent: CanvasExecutionSelectionIntent
 ): readonly TerminalProjectionClosure[] | undefined {
-  if (intent.mode === 'workspace') return admitted.length === 1 ? admitted : undefined;
+  const maxParallel = intent.maxParallel ?? 1;
+  if (intent.mode === 'workspace') {
+    return admitted.length === 1 && acceptsLimit(maxParallel, 1) ? admitted : undefined;
+  }
   const ids = new Set(intent.nodeIds);
-  if (ids.size === 0 || ids.size > DVT_POSTGRES_MAX_PUBLICATIONS) return undefined;
+  if (!acceptsLimit(maxParallel, ids.size)) return undefined;
+  if (ids.size > DVT_POSTGRES_MAX_PUBLICATIONS) return undefined;
   if (ids.size !== intent.nodeIds.length) return undefined;
   const candidates = new Map(admitted.map((closure) => [closure.root.id, closure]));
   const selected = [...ids].sort().flatMap((id) => candidates.get(id) ?? []);
@@ -173,7 +196,8 @@ function admitTerminalClosures(
 function buildProtectedPreviewSelection(
   canvasId: string,
   closures: readonly TerminalProjectionClosure[],
-  outputs: CanvasOutputReview['outputs']
+  outputs: CanvasOutputReview['outputs'],
+  maxParallel: number
 ): Extract<ProtectedDvtPreviewProjection, { ok: true }> {
   const selected = closures.map(describeTerminalProjection);
   const requestedRootNodeIds = selected.map((root) => root.id);
@@ -183,13 +207,13 @@ function buildProtectedPreviewSelection(
   return {
     ok: true,
     selection,
-    review: { canvasId, outputs, selected },
+    review: { canvasId, outputs, selected, maxParallel },
     selectionMode: 'explicit',
     requestedRootNodeIds,
     scopedNodeIds,
     derivedDependencyNodeIds: scopedNodeIds.filter((id) => !requestedRootNodeIds.includes(id)),
     draftSignature: JSON.stringify(
-      toCanvasAuthoringSerializableValue({ canvasId, selection, ...graph })
+      toCanvasAuthoringSerializableValue({ canvasId, selection, maxParallel, ...graph })
     ),
   };
 }

@@ -60,19 +60,54 @@ export function registerValidationPreviewSuite(): void {
       expect(request.selection).toEqual(selection);
     });
 
-    it('accepts protected DVT Preview without a browser-owned graph source', () => {
-      const request = parsePlanPreviewRequest({
-        previewProfile: 'planner-generic-v1',
-        context,
-        selection,
-        provenance: {
-          kind: 'dvt-protected-workspace-graph',
-          canvasId: 'canvas-orders',
-        },
-        persist: true,
-      });
+    const protectedRequest = {
+      previewProfile: 'planner-generic-v1',
+      context,
+      selection: { mode: 'upstream', nodeIds: ['gc', 'tf', 'all'] },
+      provenance: { kind: 'dvt-protected-workspace-graph', canvasId: 'canvas-orders' },
+      persist: true,
+    };
 
+    it.each([
+      { kind: 'sequential' },
+      { kind: 'bounded', maxParallel: 2 },
+      { kind: 'bounded', maxParallel: 3 },
+    ])('retains the reviewed DVT concurrency %j', (concurrency) => {
+      const request = parsePlanPreviewRequest({ ...protectedRequest, concurrency });
+      expect(request).toMatchObject({ concurrency });
       expect(request).not.toHaveProperty('graphSource');
+    });
+
+    it.each([
+      undefined,
+      { kind: 'unbounded' },
+      { kind: 'bounded', maxParallel: 1 },
+      { kind: 'bounded', maxParallel: 4 },
+      { kind: 'bounded', maxParallel: 2.5 },
+      { kind: 'sequential', activitySlots: 2 },
+      { kind: 'bounded', maxParallel: 2, extra: true },
+    ])('rejects invalid publication concurrency %j', (concurrency) => {
+      expect(() => parsePlanPreviewRequest({ ...protectedRequest, concurrency })).toThrow(
+        ContractValidationError
+      );
+    });
+
+    it('rejects a limit above the selected root count or on an external graph', () => {
+      const concurrency = { kind: 'bounded', maxParallel: 2 };
+      const one = { mode: 'upstream', nodeIds: ['gc'] };
+      expect(() =>
+        parsePlanPreviewRequest({ ...protectedRequest, selection: one, concurrency })
+      ).toThrow(ContractValidationError);
+      expect(() =>
+        parsePlanPreviewRequest({
+          previewProfile: 'planner-generic-v1',
+          context,
+          selection,
+          graphSource,
+          persist: true,
+          concurrency,
+        })
+      ).toThrow(ContractValidationError);
     });
 
     it.each([

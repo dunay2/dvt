@@ -183,14 +183,21 @@ targets are checked for the complete set before dispatch. PostgreSQL identifiers
 are quoted and limited to 63 UTF-8 bytes. Physical identity is the tuple of
 schema and relation within that connection.
 
-For a protected Flow, `PreviewPlan` supplies the canonical `sequential` policy
-at the authorized planner boundary. Each stored step carries the same
-`concurrency.maxInFlight = 1`. The workflow applies that bound per Run under
-#2819. Worker process slots are independent of this limit. A deployment with
-one available slot does not prove that the plan is sequential. The live proof
-selects three outputs from one saved revision, starts the reviewed plan once,
-checks the order of the three publications and reads each physical result
-after reopening the Run.
+The [reviewed policy](https://github.com/dunay2/dvt/issues/3207#issuecomment-8000512371)
+is required in a protected Flow Preview. Supply `concurrency` as the canonical
+`sequential` policy or `bounded` with an integer `maxParallel` between two and
+the number of requested roots. The protected request rejects missing policies,
+unbounded admission, extra fields and an excess over the selection. External
+graph requests reject this field. `PreviewPlan` forwards the policy to the
+existing planner after authorized closure resolution. Each step carries the
+same `concurrency.maxInFlight`. #2819 enforces that limit per Run. #2663 owns
+the worker process capacity. StartRun uses the stored plan reference and the
+exact step set. Changing the limit requires a fresh Preview.
+
+The sequential proof selects three outputs from one saved revision, starts the
+reviewed plan once, checks publication order and reads each physical result
+after reopening the Run. T11 also measures bounded admission and process slots
+with independent activity intervals.
 
 The server writes one immutable `dvt-postgres` context with
 `schemaVersion: dvt-postgres-run.v1`, one connection and credential reference,

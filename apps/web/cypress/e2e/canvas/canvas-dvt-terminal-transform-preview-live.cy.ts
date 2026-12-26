@@ -257,6 +257,7 @@ function interceptTerminalPlanPreview(request: CyHttpMessages.IncomingHttpReques
   request.alias = 'dvtTerminalTransformPreview';
   expect(request.body).not.to.have.property('graphSource');
   expect(request.body.previewProfile).to.equal('planner-generic-v1');
+  expect(request.body.concurrency).to.deep.equal({ kind: 'sequential' });
   expect(request.body.persist).to.equal(true);
   expect(request.body.provenance).to.deep.include({
     kind: 'dvt-protected-workspace-graph',

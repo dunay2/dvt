@@ -42,6 +42,14 @@ current positions. Organize writes its settled positions through
 `PersistCanvasLayout`, including for expanded cards, without writing the
 protected draft.
 
+The [layout command decision](https://github.com/dunay2/dvt/issues/3766#issuecomment-8081321495)
+uses a named target for each card. Metric visibility and appearance share
+the placement ID and layout key. A file reference also carries its placement
+layout key. Removing an instance uses its placement ID and workspace key.
+Inspector order uses the workspace key, node ID, list ID and ordered IDs.
+Each command updates only the addressed layout. The persisted projection
+retains the same keys and values.
+
 Canonical local C&Q catalog:
 `docs/architecture/components/web/graph/canvas-workbench-command-query-catalog.md`.
 

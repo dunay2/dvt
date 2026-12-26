@@ -44,13 +44,17 @@ function isFlowStep(step: PlanViewModel['steps'][number]): boolean {
 export function matchesFlowPlan(
   plan: PlanViewModel,
   canvasId: string,
-  rootIds: readonly string[]
+  rootIds: readonly string[],
+  maxParallel: number
 ): boolean {
   if (!belongsToFlow(plan, canvasId)) return false;
   const expected = new Set(rootIds);
   if (!expected.size || expected.size !== rootIds.length) return false;
   if (plan.steps.length !== expected.size) return false;
-  return plan.steps.every((step) => isFlowStep(step) && expected.delete(step.id));
+  return plan.steps.every(
+    (step) =>
+      isFlowStep(step) && step.policies.concurrency === maxParallel && expected.delete(step.id)
+  );
 }
 function belongsToFlow(plan: PlanViewModel, canvasId: string): boolean {
   const owner = plan.preview?.provenance;

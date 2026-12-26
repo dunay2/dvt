@@ -194,6 +194,12 @@ describe('Protected Flow output sets', () => {
     expect(result.scopedNodeIds).toEqual([...roots, ...result.derivedDependencyNodeIds].sort());
     const reversed = buildProtectedDvtPreviewProjection(sharedInputSelection(roots));
     expect(reversed.ok && reversed.draftSignature).toBe(result.draftSignature);
+    const parallel = buildProtectedDvtPreviewProjection({
+      ...input,
+      selectionIntent: { mode: 'explicit', nodeIds: roots, maxParallel: 2 },
+    });
+    expect(parallel).toMatchObject({ ok: true, review: { maxParallel: 2 } });
+    expect(parallel.ok && parallel.draftSignature).not.toBe(result.draftSignature);
     const edit = (id: string): ReturnType<typeof buildProtectedDvtPreviewProjection> =>
       buildProtectedDvtPreviewProjection({
         ...input,
@@ -219,5 +225,14 @@ describe('Protected Flow output sets', () => {
       ok: false,
       cause: 'protected_path_required',
     });
+  });
+
+  it.each([0, 1.5, 3])('rejects a limit of %s for two selected outputs', (maxParallel) => {
+    const nodeIds = ['gc', 'tf'];
+    const result = buildProtectedDvtPreviewProjection({
+      ...sharedInputSelection(nodeIds),
+      selectionIntent: { mode: 'explicit', nodeIds, maxParallel },
+    });
+    expect(result).toMatchObject({ ok: false, cause: 'protected_path_required' });
   });
 });

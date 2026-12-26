@@ -97,6 +97,10 @@ async function previewProtectedDvtGraph(
   const previewOutcome = await plansService.previewPlan({
     previewProfile: execution.previewProfile,
     selection: dvtProjection.selection,
+    concurrency:
+      dvtProjection.review.maxParallel === 1
+        ? { kind: 'sequential' }
+        : { kind: 'bounded', maxParallel: dvtProjection.review.maxParallel },
     context: sessionContext.buildRunContext('preview_context'),
     provenance: {
       kind: 'dvt-protected-workspace-graph',

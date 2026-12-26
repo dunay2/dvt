@@ -70,12 +70,15 @@ describe('Flow command context', () => {
     cy.get('[role="dialog"]').within(() => {
       cy.contains('label', 'Customer orders').click();
       cy.contains('label', 'Other orders').click();
+      cy.get('[data-slot="flow-publication-limit"]').select('2');
       cy.contains('button', 'View plan').click();
     });
     cy.get('[data-slot="canvas-plan-scope"]')
       .should('be.visible')
       .and('contain.text', 'Customer orders')
-      .and('contain.text', 'Other orders');
+      .and('contain.text', 'Other orders')
+      .and('contain.text', 'Concurrent publications')
+      .and('contain.text', '2');
     cy.get('[data-slot="shell-preview-command"]').should('be.enabled');
     cy.get('[data-slot="shell-run-command"]').should('be.disabled');
     cy.then(() => expect(getE2eApiCalls(/\/preview|\/runs$/, 'POST')).to.have.length(0));

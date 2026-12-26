@@ -17,6 +17,7 @@ import type { RunParameterOverride } from '../dbt-project/RunParameters.v1.js';
 import type { ExecutionPlan, GenericGraphSourceV1 } from './ExecutionPlan.v1.js';
 import type { ExecutionSelection } from './ExecutionSelection.v1.js';
 import type { ExecutabilityValidationResult } from './PlanExecutabilityValidation.v1.js';
+import type { ConcurrencyPolicy } from './PlannerPolicyVocabulary.v2.js';
 import type {
   DvtProtectedWorkspaceGraphProvenance,
   NonDvtPlanPreviewProvenance,
@@ -44,9 +45,12 @@ type PlanPreviewRequestCommon = {
   persist: true;
 };
 
+export type DvtPreviewConcurrency = Exclude<ConcurrencyPolicy, { kind: 'unbounded' }>;
+
 export type PlanPreviewRequest =
   | (PlanPreviewRequestCommon & {
       provenance: DvtProtectedWorkspaceGraphProvenance;
+      concurrency: DvtPreviewConcurrency;
       graphSource?: never;
     })
   | (PlanPreviewRequestCommon & {

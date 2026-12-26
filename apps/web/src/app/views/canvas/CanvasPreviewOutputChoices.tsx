@@ -33,7 +33,8 @@ type Review = NonNullable<PlanRunReadinessReadModel['outputReview']>;
 type Choice = Readonly<{
   outputs: readonly CanvasPreviewOutputCandidate[];
   selected?: Review['selected'];
-  choose: (ids: string[]) => void;
+  maxParallel: number;
+  choose: (ids: string[], maxParallel?: number) => void;
   copy: CanvasViewCopy;
 }>;
 
@@ -67,7 +68,7 @@ function useCardAction({ outputs, selected, choose, copy }: Choice) {
   );
 }
 
-function OutputSelector({ outputs, selected, choose, copy }: Choice) {
+function OutputSelector({ outputs, selected, maxParallel, choose, copy }: Choice) {
   if (outputs.length === 1) {
     const only = outputs[0]!;
     if (selected)
@@ -84,7 +85,15 @@ function OutputSelector({ outputs, selected, choose, copy }: Choice) {
       </Button>
     );
   }
-  return <CanvasOutputPicker outputs={outputs} selected={selected} choose={choose} copy={copy} />;
+  return (
+    <CanvasOutputPicker
+      outputs={outputs}
+      selected={selected}
+      maxParallel={maxParallel}
+      choose={choose}
+      copy={copy}
+    />
+  );
 }
 
 function PlanDetails({
@@ -115,6 +124,12 @@ function PlanDetails({
           <dt>{copy.planPreviewTargetLabel}</dt>
           <dd>{targets}</dd>
         </div>
+        {selected.length > 1 && (
+          <div>
+            <dt>{copy.previewPublicationLimit}</dt>
+            <dd>{review.maxParallel === 1 ? copy.previewOneAtATime : review.maxParallel}</dd>
+          </div>
+        )}
       </dl>
       <p role="status">{summary}</p>
     </section>
@@ -175,6 +190,7 @@ function outputChoices(
   const choice = {
     outputs: canSelect && outputs ? outputs : noOutputs,
     selected: review?.selected,
+    maxParallel: review?.maxParallel ?? 1,
     choose,
     copy,
   };
@@ -249,16 +265,16 @@ export function CanvasPreviewOutputChoices({
   const [open, setOpen] = useState(false);
   const select = useCanvasInteractionStore((state) => state.setSelectedNodes);
   const choose = useCallback(
-    (outputs: string[]) => {
-      select(outputs);
+    (outputs: string[], maxParallel?: number) => {
+      select(outputs, maxParallel);
       setOpen(true);
     },
     [select]
   );
   const { choice, review, visible } = outputChoices(readiness, canSelect, copy, choose);
   const action = useCardAction(choice);
-  const locate = (ids: string[]) => {
-    choose(ids);
+  const locate = (ids: string[], maxParallel?: number) => {
+    choose(ids, maxParallel);
     if (ids.length === 1) onFocusOutput?.(ids[0]!);
   };
   return (
