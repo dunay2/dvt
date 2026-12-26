@@ -25,6 +25,8 @@ evidence:
     - pnpm --dir packages/@dvt/contracts exec vitest run --maxWorkers=4
     - pnpm --dir apps/api test:unit postgresRunSelection.test.ts postgresPlanPublications.test.ts RunExecutionContextBindingUseCase.dvt.test.ts
     - pnpm --dir apps/web test:unit:run canvasDraftLifecycleSnapshot.test.ts canvasDraftAuthoring.test.ts canvasProjectCanvasLifecycle.test.ts canvasGraphLifecycle.test.ts canvasDefinitionRemoval.test.ts canvasDraftDefinitionRemoval.test.ts canvasModelDefinitionUsage.test.ts
+    - pnpm --dir apps/web test:canvas-presentation:run CanvasViewport.test.tsx
+    - pnpm --dir apps/web test:canvas-architecture:run CanvasViewport.architecture.test.ts canvasInteractionCommandSurface.architecture.test.ts canvasGraphLifecycle.architecture.test.ts
     - pnpm --dir packages/@dvt/temporal-dvt-postgres-plugin exec vitest run --config vitest.config.ts
     - pnpm --dir apps/api test:integration:ci test/integration/dvtProtectedPreview.integration.test.ts
     - pnpm --dir apps/temporal-worker exec vitest run test/host/dvtDependentPublication.integration.test.ts --reporter=verbose --maxWorkers=1
@@ -58,7 +60,8 @@ total and prevents the dependent step from starting.
 A removal regression covers both the graph command and the saved definition
 catalog. A surviving consumer blocks removal of its predecessor. Removing
 the consumer drops only its own rule. A joint removal is independent of
-selection order. The remaining draft passes contract validation.
+selection order. The remaining draft passes contract validation. The viewport
+test checks React Flow admission before incident edges can be removed.
 
 ## Rollout
 

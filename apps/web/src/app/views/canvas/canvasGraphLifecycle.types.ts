@@ -1,6 +1,7 @@
 /** Owned concern: define Canvas graph lifecycle contracts for node and edge transition components. */
 
-import type { Edge, EdgeChange, Node, NodeChange } from '@xyflow/react';
+import type { Edge, EdgeChange, Node, NodeChange, OnBeforeDelete } from '@xyflow/react';
+import type { WorkspaceGraphAuthoringCanvasDocument } from '@dvt/contracts';
 
 import type { CanvasDraftSession } from './canvasDraftSession';
 import type { CanonicalNode } from '../../types/canonical';
@@ -25,6 +26,10 @@ export type CanvasGraphLifecycleNodeRemovalResult =
     };
 
 export type CanvasGraphLifecycleNodeApi = {
+  beforeDelete: (
+    rules: WorkspaceGraphAuthoringCanvasDocument['publicationRequirements'],
+    visible: readonly Node[]
+  ) => OnBeforeDelete<Node, Edge> | undefined;
   applyLocalChanges: (nodes: Node[], changes: NodeChange[]) => Node[];
   applyChanges: (
     state: CanvasGraphLifecycleState,

@@ -52,6 +52,24 @@ describe('CanvasViewport', () => {
     vi.useRealTimers();
   });
 
+  it('rejects a protected keyboard deletion before the incident edges are removed', async () => {
+    const source = { id: 'a', data: {}, position: { x: 0, y: 0 } };
+    const consumer = { ...source, id: 'b' };
+    const edge = { id: 'input', source: 'a', target: 'b' };
+    await renderViewport({
+      nodesWithImpact: [source, consumer],
+      edges: [edge],
+      publicationRequirements: [{ publicationId: 'b', requires: ['a'] }],
+    });
+    const beforeDelete = xyflowState.lastReactFlowProps?.onBeforeDelete as (selection: {
+      nodes: (typeof source)[];
+      edges: (typeof edge)[];
+    }) => Promise<boolean>;
+    await expect(beforeDelete({ nodes: [source], edges: [edge] })).resolves.toBe(false);
+    await expect(beforeDelete({ nodes: [source, consumer], edges: [edge] })).resolves.toBe(true);
+    await expect(beforeDelete({ nodes: [], edges: [edge] })).resolves.toBe(true);
+  });
+
   it('opens Add at the background pointer without inspecting, zooming or creating before selection', async () => {
     const registration = {
       ...buildTestNodeKind('dvt:transform', 'Model'),

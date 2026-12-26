@@ -72,6 +72,7 @@ type CanvasViewportSurfaceViewProps = Readonly<{
   gridSize: number;
   canvasSnapToGrid: boolean;
   viewport: { x: number; y: number; zoom: number } | null;
+  onBeforeDelete?: ReactFlowProps<Node, Edge>['onBeforeDelete'];
   onNodesChange: NonNullable<ReactFlowProps<Node, Edge>['onNodesChange']>;
   onEdgesChange: NonNullable<ReactFlowProps<Node, Edge>['onEdgesChange']>;
   onConnect?: NonNullable<ReactFlowProps<Node, Edge>['onConnect']>;
@@ -134,6 +135,7 @@ function CanvasViewportReactFlowSurface({
   gridSize,
   canvasSnapToGrid,
   viewport,
+  onBeforeDelete,
   onNodesChange,
   onEdgesChange,
   onConnect,
@@ -232,6 +234,7 @@ function CanvasViewportReactFlowSurface({
           onMoveStart={framing.onMoveStart}
           nodes={dragFrames.nodes}
           edges={columnPorts.edges}
+          onBeforeDelete={onBeforeDelete}
           onNodesChange={canMoveNodes ? dragFrames.onNodesChange : undefined}
           onEdgesChange={canEditEdges ? onEdgesChange : undefined}
           onConnect={canEditEdges ? onConnect : undefined}

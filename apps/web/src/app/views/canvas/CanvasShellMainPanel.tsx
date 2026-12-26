@@ -193,6 +193,7 @@ function CanvasShellViewport({
       viewport={graph.viewport}
       frozenNodeIds={graph.frozenNodeIds}
       onToggleFrozenNode={graphCommands.onToggleFrozenNode}
+      publicationRequirements={panels.activeCanvas?.publicationRequirements}
       onNodesChange={graphCommands.onNodesChange}
       onNodeDragStop={graphCommands.onNodeDragStop}
       onEdgesChange={graphCommands.onEdgesChange}
