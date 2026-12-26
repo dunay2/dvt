@@ -937,6 +937,7 @@ test('only the analytical worksheet selection seeds sales in its existing lease'
     seedLocalPostgresProofData: async (db) => calls.push(['postgres', db]),
     seedPcv1PostgresProofData: async (db) => calls.push(['pcv1', db]),
     seedAnalyticalWorksheet: async (db) => calls.push(['sales', db]),
+    seedIslandClosure: async (db) => calls.push(['islands', db]),
   };
   const base = [
     ['postgres', url],
@@ -954,6 +955,15 @@ test('only the analytical worksheet selection seeds sales in its existing lease'
   };
   await seedSelectedClosureLocalWarehouseProof({ DATABASE_URL: url }, selection);
   assert.deepEqual(calls, [...base, ['sales', url]]);
+  calls.length = 0;
+  await seedSelectedClosureLocalWarehouseProof(
+    { DATABASE_URL: url },
+    {
+      ...options,
+      specPaths: ['/repo/apps/web/cypress/e2e/canvas/canvas-dvt-dependent-publication-live.cy.ts'],
+    }
+  );
+  assert.deepEqual(calls, [...base, ['islands', url]]);
   const failure = new Error('The worksheet sales view could not be created');
   await assert.rejects(
     seedSelectedClosureLocalWarehouseProof(
