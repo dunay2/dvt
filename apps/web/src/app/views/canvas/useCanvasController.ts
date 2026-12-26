@@ -146,6 +146,7 @@ export function useCanvasController() {
 
   const executionActions = useCanvasExecutionActions({
     graphDraftCanvasId: resolvedGraphDraftCanvasId,
+    publicationRequirements: routeDraft?.canvas.publicationRequirements,
     plansService,
     runsService,
     workspaceFilesQuery,

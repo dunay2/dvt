@@ -14,9 +14,10 @@ type Fixture = ReturnType<typeof buildCommandArgs> & {
   args: Parameters<typeof executeFlowRevision>[0];
   change: Parameters<typeof executeFlowRevision>[1];
 };
-function fixture(): Fixture {
-  const canvas = { id: 'a', title: 'Ventas', kind: 'graph' };
-  const draft = buildEmptyDraft({ canvas });
+function fixture(
+  draft = buildEmptyDraft({ canvas: { id: 'a', title: 'Ventas', kind: 'graph' } })
+): Fixture {
+  const canvas = { ...draft.canvas, id: 'a' };
   const record = buildRecord({ draft });
   const setup = buildCommandArgs({
     currentDraftPayload: draft,
@@ -38,6 +39,44 @@ function fixture(): Fixture {
 }
 
 describe('executeFlowRevision', () => {
+  it('pins the requirement to the confirmed Flow and rejects a stale request', async () => {
+    const draft = buildEmptyDraft({
+      canvas: { id: 'a', title: 'Ventas', kind: 'graph' },
+      nodeIds: ['quality', 'sales'],
+      nodes: ['quality', 'sales'].map((id) => ({
+        id,
+        name: id,
+        role: 'transform',
+        kind: 'transform',
+        pluginId: 'dvt',
+        status: 'idle',
+        tags: [],
+      })),
+      nodePositions: { quality: { x: 1, y: 1 }, sales: { x: 2, y: 1 } },
+    });
+    const { args, draftRepository } = fixture(draft);
+    const change = {
+      kind: 'requirement',
+      flowId: 'a',
+      revision: 'rev-1',
+      publicationId: 'sales',
+      predecessorId: 'quality',
+      required: true,
+    } as const;
+    expect(await executeFlowRevision(args, { ...change, revision: 'old' }, () => true)).toBeNull();
+    expect(draftRepository.saveGraphDraft).not.toHaveBeenCalled();
+    await executeFlowRevision(args, change, () => true);
+    expect(draftRepository.saveGraphDraft).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        expectedRevision: 'rev-1',
+        draft: expect.objectContaining({
+          canvas: expect.objectContaining({
+            publicationRequirements: [{ publicationId: 'sales', requires: ['quality'] }],
+          }),
+        }),
+      })
+    );
+  });
   it('saves against the reviewed revision and returns the confirmed one for Git', async () => {
     const { args, draftRepository, change } = fixture();
     expect(await executeFlowRevision(args, change, () => true)).toBe('rev-saved');

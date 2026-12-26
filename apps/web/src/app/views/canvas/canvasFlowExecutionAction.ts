@@ -11,7 +11,12 @@ type Inputs = Readonly<{
   onReviewPreviewOutput?: () => void;
 }>;
 
-function recoveryLabel(count: number, copy: CanvasViewCopy) {
+function recoveryLabel(
+  count: number,
+  copy: CanvasViewCopy,
+  review: PlanRunReadinessReadModel['outputReview']
+) {
+  if (review?.missing?.length) return copy.previewReviewPlan;
   if (count === 0) return copy.previewReviewInputs;
   return count === 1 ? copy.previewReviewPlan : copy.previewChooseOutputAction;
 }
@@ -22,11 +27,19 @@ function outputDecision({ activeModelId, planRunReadiness }: Inputs, copy: Canva
   if (count != null) {
     return {
       reason: 'choose' as const,
-      label: recoveryLabel(count, copy),
+      label: recoveryLabel(count, copy, outputReview),
       detail: planRunReadiness.summary,
     };
   }
   if (!outputReview || !activeModelId) return undefined;
+  return selectedDestination(outputReview, activeModelId, copy);
+}
+
+function selectedDestination(
+  outputReview: NonNullable<PlanRunReadinessReadModel['outputReview']>,
+  activeModelId: string,
+  copy: CanvasViewCopy
+) {
   if (
     outputReview.selected.some(
       (item) => item.id === activeModelId || item.modelId === activeModelId

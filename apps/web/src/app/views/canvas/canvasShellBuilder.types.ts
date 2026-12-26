@@ -55,7 +55,8 @@ export type CanvasShellPanelsBuilderArgs = Readonly<{
     | 'runtimeCapabilities'
     | 'importedNodeFocusIds'
     | 'executionEnvironmentOptions'
-  >;
+  > &
+    Partial<Pick<CanvasRouteController, 'planRunReadiness' | 'flowRevision' | 'persistedDraft'>>;
   userPermissions: CanvasRouteViewState['effectiveUserPermissions'];
   routePresentation: Pick<
     CanvasRouteViewState,

@@ -9,6 +9,7 @@ import {
   TriangleAlert,
 } from 'lucide-react';
 import { CanvasOutputPicker } from './CanvasOutputPicker';
+import { ReviewedRequirements } from './CanvasFlowRequirements';
 import { CanvasNodeHeaderAction } from '../../components/canvas/CanvasNodeMenuTrigger';
 import { canvasNodeEmbeddedControlProps } from '../../components/canvas/canvasNodeInteractionBoundary';
 import { Button } from '../../components/ui/button';
@@ -97,11 +98,18 @@ function OutputSelector({ outputs, selected, maxParallel, choose, copy }: Choice
 }
 
 function PlanDetails({
+  choose,
   review,
   copy,
   summary,
   id,
-}: Readonly<{ review: Review; copy: CanvasViewCopy; summary: string; id: string }>) {
+}: Readonly<{
+  choose: Choice['choose'];
+  review: Review;
+  copy: CanvasViewCopy;
+  summary: string;
+  id: string;
+}>) {
   const { selected } = review;
   const { inputs, targets, sourceLabel } = describePlanScope(review, copy);
   return (
@@ -131,6 +139,7 @@ function PlanDetails({
           </div>
         )}
       </dl>
+      <ReviewedRequirements review={review} choose={choose} />
       <p role="status">{summary}</p>
     </section>
   );
@@ -219,7 +228,7 @@ function PlanBar({
   return (
     <div className={styles.previewChoices} data-slot="flow-bar">
       {visible && review && open && (
-        <PlanDetails id={id} review={review} copy={copy} summary={summary} />
+        <PlanDetails choose={choice.choose} id={id} review={review} copy={copy} summary={summary} />
       )}
       <div className={styles.flowRow}>
         <strong className={styles.flowTitle}>
